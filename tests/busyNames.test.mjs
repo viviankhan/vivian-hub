@@ -17,7 +17,9 @@ assert.equal(busyNameFor(ev('2026-12-01', '13:00', '14:00', 'Free')), 'Canceled:
 assert.equal(busyNameFor(ev('2026-12-03', '12:00', '13:00', 'Free')), 'Canceled: Immunology Grand Rounds')
 // Small time drift still matches; a different slot doesn't.
 assert.equal(busyNameFor(ev('2026-12-01', '14:05', '15:55')), 'Immunology Class')
-assert.equal(busyNameFor(ev('2026-12-01', '09:00', '10:30')), null)
+assert.equal(busyNameFor(ev('2026-12-01', '09:00', '10:30', 'Tentative')), 'Mouse Handling and Blood Collection Training')
+assert.equal(busyNameFor(ev('2026-12-08', '09:00', '10:30')), null)
+assert.equal(busyNameFor(ev('2026-12-01', '07:00', '08:00')), null)
 // Real titles are never renamed.
 assert.equal(busyNameFor(ev('2026-12-01', '14:00', '16:00', 'Piano lesson')), null)
 assert.equal(busyNameFor({ ...ev('2026-12-01', null, null), allDay: true }), null)

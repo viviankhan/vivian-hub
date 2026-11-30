@@ -20,6 +20,7 @@ const STATUS = new Set(['busy', 'tentative', 'free'])
 export const BUSY_NAMES = [
   { weekday: 2, start: '14:00', end: '16:00', name: 'Immunology Class' },
   { weekday: 4, start: '14:00', end: '16:00', name: 'Immunology Class' },
+  { date: '2026-12-01', start: '09:00', end: '10:30', name: 'Mouse Handling and Blood Collection Training' },
   { date: '2026-12-01', start: '13:00', end: '14:00', status: ['busy', 'tentative'], name: 'Immunology WIP Seminar Series' },
   { date: '2026-12-01', start: '13:00', end: '14:00', status: ['free'], name: 'Canceled: Current Topics in Immunology Journal Club' },
   { date: '2026-12-02', start: '16:00', end: '17:00', name: 'CLL lab meeting' },
