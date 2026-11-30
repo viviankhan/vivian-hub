@@ -7,8 +7,9 @@ name: Reminder health
 # This exists because on Oct 22, 2026 send-reminders started failing on every
 # run while the scheduler kept reporting success, and nobody knew for 11 days.
 #
-# It reads reminder_health() (supabase_reminders_hardening.sql) with the same
-# service key the narrator uses.
+# It reads reminder_health() (now from supabase_reminder_scheduler.sql) with the
+# same service key the narrator uses. That call also re-points the reminder job
+# at the next due reminder if its schedule has drifted.
 
 on:
   schedule:
@@ -56,11 +57,19 @@ jobs:
                   problems.append(('read_only', 'The database is in read-only mode, so no reminder can be sent. '
                                    'Supabase does this when the disk fills up: check Database → Disk usage.'))
               if not h.get('cron_active'):
-                  problems.append(('cron_inactive', 'The once-a-minute reminder schedule (bloom-send-reminders) is missing or paused.'))
+                  problems.append(('cron_inactive', 'The reminder schedule (bloom-send-reminders) is missing or paused '
+                                   'while reminders are waiting to go out.'))
               runs, ok, bad = h.get('runs', 0), h.get('ok_runs', 0), h.get('error_runs', 0)
-              if runs == 0:
-                  problems.append(('no_runs', 'The reminder sender has not been called in the last 30 minutes.'))
-              elif ok == 0 or bad > runs / 2:
+              # Since supabase_reminder_scheduler.sql the sender is only called when a
+              # reminder is due, so a quiet half hour with nothing due is normal.
+              # `due_recent` counts reminders that came due in the window; older
+              # versions of reminder_health() don't report it, and then every
+              # half hour is expected to have runs, as before.
+              due_recent = h.get('due_recent')
+              if runs == 0 and (due_recent is None or due_recent > 0):
+                  problems.append(('no_runs', 'The reminder sender has not been called in the last 30 minutes'
+                                   + (f", though {due_recent} reminder(s) came due." if due_recent else '.')))
+              elif runs > 0 and (ok == 0 or bad > runs / 2):
                   problems.append(('failing_runs', f'{bad} of the last {runs} reminder-sender runs failed.'
                                   + (f" Latest error: `{h['last_error']}`" if h.get('last_error') else '')))
               if h.get('stuck', 0) > 0:

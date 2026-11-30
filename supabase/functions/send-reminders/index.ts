@@ -5,8 +5,9 @@
 //
 // It is deliberately dumb: the app owns all the "what to remind about and when"
 // logic and writes concrete reminders into the `scheduled_pushes` table (see
-// src/lib/push.js). This function, run once a minute by a cron job, just finds
-// the ones whose time has come and pushes them to the device that queued them.
+// src/lib/push.js). This function, woken by a cron job whenever a reminder is
+// due (supabase_reminder_scheduler.sql), just finds the ones whose time has
+// come and pushes them to the device that queued them.
 //
 // Runs on Supabase Edge Functions (Deno). Deploy it, set the three VAPID
 // secrets, and schedule it every minute — see PUSH_SETUP.md for the walkthrough.
