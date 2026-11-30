@@ -17,6 +17,7 @@
 // someone's calendar, so it never goes to a third-party relay.
 // ─────────────────────────────────────────────────────────────
 import { parseICS } from './ical.js'
+import { busyNameFor } from './busyNames.js'
 import { supabase } from './storage.js'
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL
@@ -136,7 +137,8 @@ export function eventsToSpans(sub, events) {
     // (the array index in `id` is not stable) — Today/Week key a task's checked
     // state and "added to my schedule" adoption off this. See lib/importedTasks.
     uid: e.uid || '',
-    label: e.summary,
+    // A free/busy-only feed (Mayo Outlook) says "Busy": put the real name back.
+    label: busyNameFor(e) || e.summary,
     startDate: e.startDate,
     endDate: e.endDate,
     allDay: e.allDay,
