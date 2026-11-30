@@ -46,31 +46,38 @@ jobs:
           python3 - <<'EOF'
           import json, os
           h = json.load(open('health.json'))
+          # Each problem has a short code, so an issue that is already open can
+          # tell when the kind of problem changes (not just its numbers).
           problems = []
           if h.get('unreachable'):
-              problems.append("Couldn't reach Supabase to check reminder health.")
+              problems.append(('unreachable', "Couldn't reach Supabase to check reminder health."))
           else:
+              if h.get('read_only'):
+                  problems.append(('read_only', 'The database is in read-only mode, so no reminder can be sent. '
+                                   'Supabase does this when the disk fills up: check Database → Disk usage.'))
               if not h.get('cron_active'):
-                  problems.append('The once-a-minute reminder schedule (bloom-send-reminders) is missing or paused.')
+                  problems.append(('cron_inactive', 'The once-a-minute reminder schedule (bloom-send-reminders) is missing or paused.'))
               runs, ok, bad = h.get('runs', 0), h.get('ok_runs', 0), h.get('error_runs', 0)
               if runs == 0:
-                  problems.append('The reminder sender has not been called in the last 30 minutes.')
+                  problems.append(('no_runs', 'The reminder sender has not been called in the last 30 minutes.'))
               elif ok == 0 or bad > runs / 2:
-                  problems.append(f'{bad} of the last {runs} reminder-sender runs failed.'
-                                  + (f" Latest error: `{h['last_error']}`" if h.get('last_error') else ''))
+                  problems.append(('failing_runs', f'{bad} of the last {runs} reminder-sender runs failed.'
+                                  + (f" Latest error: `{h['last_error']}`" if h.get('last_error') else '')))
               if h.get('stuck', 0) > 0:
-                  problems.append(f"{h['stuck']} reminder(s) are past due and still unsent.")
+                  problems.append(('stuck', f"{h['stuck']} reminder(s) are past due and still unsent."))
               if h.get('failed_pushes', 0) >= 3:
-                  problems.append(f"{h['failed_pushes']} pushes were rejected in the last 30 minutes (often a VAPID key problem).")
+                  problems.append(('failed_pushes', f"{h['failed_pushes']} pushes were rejected in the last 30 minutes (often a VAPID key problem)."))
           with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
               out.write(f"healthy={'false' if problems else 'true'}\n")
-              out.write('problems<<__END__\n' + '\n'.join(f'- {p}' for p in problems) + '\n__END__\n')
+              out.write('codes=' + ','.join(sorted(c for c, _ in problems)) + '\n')
+              out.write('problems<<__END__\n' + '\n'.join(f'- {p}' for _, p in problems) + '\n__END__\n')
               out.write('raw<<__END__\n' + json.dumps(h, indent=2) + '\n__END__\n')
           EOF
 
       - uses: actions/github-script@v7
         env:
           HEALTHY: ${{ steps.health.outputs.healthy }}
+          CODES: ${{ steps.health.outputs.codes }}
           PROBLEMS: ${{ steps.health.outputs.problems }}
           RAW: ${{ steps.health.outputs.raw }}
         with:
@@ -88,7 +95,30 @@ jobs:
               }
               return
             }
-            if (open) return  // already told you; don't pile on
+            // Hidden marker recording which problems this issue has reported.
+            const marker = `<!-- reminder-health: ${process.env.CODES} -->`
+            const details = `<details><summary>Raw check</summary>\n\n\`\`\`json\n${process.env.RAW}\n\`\`\`\n</details>`
+            if (open) {
+              // Already told you. Say more only if the kind of problem changed,
+              // e.g. a "stuck reminder" issue that became "database read-only".
+              const comments = await github.paginate(github.rest.issues.listComments,
+                { owner, repo, issue_number: open.number, per_page: 100 })
+              const said = [open.body || '', ...comments.map(c => c.body || '')]
+                .map(b => (b.match(/<!-- reminder-health: ([^>]*?) -->/) || [])[1])
+                .filter(c => c !== undefined)
+              // Issues opened before this marker existed: read the codes from the text.
+              const legacy = b => [['unreachable', "Couldn't reach Supabase"], ['cron_inactive', 'missing or paused'],
+                ['no_runs', 'has not been called'], ['failing_runs', 'reminder-sender runs failed'],
+                ['stuck', 'past due and still unsent'], ['failed_pushes', 'pushes were rejected']]
+                .filter(([, text]) => b.includes(text)).map(([code]) => code).sort().join(',')
+              const last = said.length ? said[said.length - 1] : legacy(open.body || '')
+              if (last === process.env.CODES) return
+              await github.rest.issues.createComment({ owner, repo, issue_number: open.number,
+                body: ['**The problem changed.** The check now finds:', process.env.PROBLEMS, '',
+                       details, '', `[Check run](${run})`, marker].join('\n') })
+              core.setFailed('Reminders are not going out, and the problem changed')
+              return
+            }
             await github.rest.issues.create({
               owner, repo, title, assignees: [owner],
               body: [
@@ -98,8 +128,9 @@ jobs:
                 '**Where to look**',
                 '- Supabase → Edge Functions → send-reminders → Logs',
                 "- SQL Editor: `select reminder_health();` and `select * from net._http_response order by created desc limit 5;`",
-                '', `<details><summary>Raw check</summary>\n\n\`\`\`json\n${process.env.RAW}\n\`\`\`\n</details>`,
+                '', details,
                 '', `[Check run](${run}). This issue closes itself when reminders recover.`,
+                marker,
               ].join('\n'),
             })
             core.setFailed('Reminders are not going out')
