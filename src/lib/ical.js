@@ -170,11 +170,12 @@ export function parseICS(text, { pastDays = 60, futureDays = 400 } = {}) {
   const winEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + futureDays, 12)
 
   const events = []
+  const raw = []
   let cur = null
   for (const line of lines) {
     if (line === 'BEGIN:VEVENT') { cur = { exdates: new Set() }; continue }
     if (line === 'END:VEVENT') {
-      if (cur && cur.start) finalizeEvent(cur, events, winStart, winEnd)
+      if (cur && cur.start) raw.push(cur)
       cur = null
       continue
     }
@@ -190,6 +191,7 @@ export function parseICS(text, { pastDays = 60, futureDays = 400 } = {}) {
       case 'DURATION':    cur.duration = p.value.trim(); break
       case 'RRULE':       cur.rrule = p.value.trim(); break
       case 'STATUS':      cur.status = p.value.trim().toUpperCase(); break
+      case 'RECURRENCE-ID': cur.recurrenceId = parseDt(p.value, p.params); break
       case 'EXDATE': {
         const d = parseDt(p.value.split(',')[0], p.params)
         for (const one of p.value.split(',')) {
@@ -200,6 +202,20 @@ export function parseICS(text, { pastDays = 60, futureDays = 400 } = {}) {
       }
       default: break
     }
+  }
+  // One meeting of a repeating series that was moved, renamed or canceled comes
+  // as its own VEVENT with a RECURRENCE-ID naming the day it replaces. Drop that
+  // day from the series so the meeting isn't listed twice.
+  const replaced = new Map()
+  for (const ev of raw) {
+    const r = ev.recurrenceId
+    if (!r || !ev.uid) continue
+    if (!replaced.has(ev.uid)) replaced.set(ev.uid, new Set())
+    replaced.get(ev.uid).add(dateStr(r.y, r.m, r.d))
+  }
+  for (const ev of raw) {
+    if (ev.rrule && !ev.recurrenceId && replaced.has(ev.uid)) for (const d of replaced.get(ev.uid)) ev.exdates.add(d)
+    finalizeEvent(ev, events, winStart, winEnd)
   }
   return events
 }
