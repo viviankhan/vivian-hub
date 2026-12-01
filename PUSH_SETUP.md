@@ -17,7 +17,7 @@ no installs.
 
 ## Step 1 — Add the two new tables
 
-1. Open **supabase.com** → your `vivian-hub` project → **SQL Editor** (left
+1. Open **supabase.com** → your `bloom` project → **SQL Editor** (left
    sidebar).
 2. Open the file `supabase_setup.sql` from your repo, copy **all** of it, paste
    it into a new query, and click **Run**.

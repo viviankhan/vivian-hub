@@ -83,6 +83,7 @@ import { MedSkipSheet, MedCheckSheet, announceMedSkip } from './components/MedCa
 import { pendingMedChecks, dayKey } from './lib/medCheck.js'
 import { reviewLocatedTasks, lineUp, suggestTaskPlaces, DEFAULT_TASK_MINS } from './lib/locationCheck.js'
 import { loadInbox, inboxSnapshot, addToInbox, removeFromInbox, decide, INBOX_EVENT } from './lib/inbox.js'
+import { isInboxTask, publishInboxTasks } from './lib/inboxTasks.js'
 import { spotName, PLACE_NAMES_EVENT } from './lib/placeNames.js'
 import { InboxCard, DidYouDoSheet } from './components/LocationPanel.jsx'
 import { useLifelogVersion } from './components/DayNote.jsx'
@@ -2316,6 +2317,37 @@ export default function App() {
     removeFromInbox(i.id, 'done').catch(() => {})
   }, [updateCommitment, syncToggle, unskipRecurringOccurrence])
   const inboxRemove = useCallback((i) => { removeFromInbox(i.id).catch(() => {}) }, [])
+  // ── Inbox tasks (no date, not done) ──────────────────────────
+  // Published to a small shared store so the add sheet's "Inbox tasks" bubble
+  // and the Thoughts page show the same list. Giving one a day, finishing it or
+  // deleting it also clears any "didn't happen at its place" inbox entry that
+  // pointed at the same task, so it isn't left asking about a task that moved.
+  useEffect(() => {
+    const clearMissed = (id) => inboxSnapshot().items.filter(i => i.kind === 'commitment' && i.taskId === id)
+      .forEach(i => removeFromInbox(i.id).catch(() => {}))
+    const list = commitments.filter(c => isInboxTask({ ...c, block: commitmentMeta[c.id]?.block }, completions)).map(c => ({
+      ...c,
+      description: commitmentMeta[c.id]?.description ?? '',
+      subtasks: commitmentMeta[c.id]?.subtasks ?? [],
+      cats: commitmentMeta[c.id]?.cats ?? (c.cat ? [c.cat] : []),
+      color: commitmentMeta[c.id]?.color ?? null,
+      icon: commitmentMeta[c.id]?.icon ?? null,
+      location: commitmentMeta[c.id]?.location ?? null,
+      routine: commitmentMeta[c.id]?.routine ?? null,
+      autoComplete: commitmentMeta[c.id]?.autoComplete ?? false,
+      recordValues: commitmentMeta[c.id]?.recordValues ?? null,
+    }))
+    publishInboxTasks(list, {
+      schedule: (id, changes) => { updateCommitment(id, changes); if (changes?.date) clearMissed(id) },
+      // Finished without ever being scheduled: it lands on today, checked off.
+      done: (t) => {
+        updateCommitment(t.id, { date: dayKey(Date.now()), time: null }, { silent: true })
+        syncToggle(t.id, t.text, t.cat, null, true)
+        clearMissed(t.id)
+      },
+      remove: (id) => { deleteCommitment(id); clearMissed(id) },
+    })
+  }, [commitments, commitmentMeta, completions, updateCommitment, syncToggle, deleteCommitment])
   // A suggested place: yes gives the repeating task that place (in its meta);
   // no stops suggesting it.
   const acceptPlaceSuggestion = useCallback(async (sg) => {

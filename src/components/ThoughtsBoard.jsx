@@ -13,6 +13,7 @@ import { bloomBurst } from '../lib/bloom.js'
 import { compressPhoto, savePhoto, savePhotos, deletePhoto, deletePhotos, photoIds, MAX_PHOTOS } from '../lib/photos.js'
 import { PhotoPicker, PhotoStrip } from './PhotoAttach.jsx'
 import AddItemModal from './AddItemModal.jsx'
+import InboxTasksPanel from './InboxTasksPanel.jsx'
 
 // Classic sticky-note pastels.
 const COLORS = ['#FEF3B0', '#FBD1DE', '#C9E7F7', '#D2F0CE', '#F7DDB0', '#E7D6F5', '#FBC9A8']
@@ -332,6 +333,9 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
     <div>
       <div className="page-title">Thoughts</div>
       <div className="page-sub">Jot a thought — it lands on the board with a timestamp. Drag notes to rearrange them, search, sort, schedule one into your calendar, or mark it ✓ completed to count toward your progress. Add photos with 📷, and file notes into folders with 📁 or by dragging a note onto a folder.</div>
+
+      {/* Tasks with no date wait here, off the board, until they get a day */}
+      {!openFolder && <InboxTasksPanel categories={categories} routines={routines} labelModel={labelModel} addRecurringTask={addRecurringTask} />}
 
       {/* Inside a folder: the way back, its name, and removing it */}
       {openFolder && (

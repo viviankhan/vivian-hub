@@ -7,7 +7,7 @@ import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const DIST = fileURLToPath(new URL('../dist', import.meta.url)).replace(/\/$/, '')
-const BASE = '/vivian-hub/'
+const BASE = '/bloom/'
 const TYPES = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.png':'image/png', '.webmanifest':'application/manifest+json' }
 
 let serverOffline = false
@@ -57,7 +57,7 @@ const cached = await page.evaluate(async () => {
   return { shell, urls }
 })
 eq('a versioned shell cache exists', !!cached.shell, true)
-eq('index.html is cached', cached.urls.some(u => u.endsWith('/index.html') || u.endsWith('/vivian-hub/')), true)
+eq('index.html is cached', cached.urls.some(u => u.endsWith('/index.html') || u.endsWith('/bloom/')), true)
 eq('the JS bundle is cached', cached.urls.some(u => /\/assets\/.*\.js$/.test(u)), true)
 eq('the stylesheet is cached', cached.urls.some(u => /\/assets\/.*\.css$/.test(u)), true)
 
