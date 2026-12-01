@@ -69,3 +69,17 @@ still only a few hundred bytes.
 > a day) still stores its image inline in `wellness_treasures`. That is a
 > separate, older blob and is left alone here — this change deliberately does not
 > touch existing data.
+
+## Photos on Thoughts sticky notes
+
+A sticky note on the **Thoughts** board can carry up to 4 photos too: add them
+under the box before **+ Pin it**, or tap 📷 on a note that's already pinned. Tap
+a thumbnail to see it full size. They use the same store described above — the
+note keeps only the photo ids, and each image is a row of its own — so the board
+stays as light to sync as it was. Removing or completing a note removes its
+photos (it asks first).
+
+Notes can also be filed into **folders**: **📁 New folder** pins one to the
+board, 📁 on a note (or dragging the note onto a folder) puts it inside, and
+tapping the folder opens the notes in it. Deleting a folder puts its notes back
+on the board. Folders live in their own small `thought_folders` row.
