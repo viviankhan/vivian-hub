@@ -35,8 +35,12 @@ const cacheKey = (id) => `bloom_extcal_${id}`
 // webcal:// is just http(s) with a different scheme — normalize it so fetch and
 // the proxy can handle it.
 export function normalizeIcsUrl(url) {
-  const u = (url || '').trim()
-  if (/^webcal:\/\//i.test(u)) return u.replace(/^webcal:\/\//i, 'https://')
+  let u = (url || '').trim()
+  if (/^webcal:\/\//i.test(u)) u = u.replace(/^webcal:\/\//i, 'https://')
+  // Outlook publishes a calendar as two links that differ only in the ending:
+  // calendar.html (a web page) and calendar.ics (the feed). Pasting the page
+  // link is an easy mistake, so read the feed that sits next to it.
+  if (/^https?:\/\/[^/]*outlook\.[^/]+\/owa\/calendar\/.+\/calendar\.html(\?.*)?$/i.test(u)) u = u.replace(/calendar\.html(\?.*)?$/i, 'calendar.ics')
   return u
 }
 
