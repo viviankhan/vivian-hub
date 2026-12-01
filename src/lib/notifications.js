@@ -26,7 +26,7 @@
 const FIRED_KEY = 'vivian_fired_reminders'
 const SETTINGS_KEY = 'vivian_notif_settings'
 
-// The app is served from a sub-path (Vite `base`, e.g. "/vivian-hub/"). Use it
+// The app is served from a sub-path (Vite `base`, e.g. "/bloom/"). Use it
 // for the service worker URL and for links opened from a notification.
 const BASE = import.meta.env.BASE_URL || '/'
 

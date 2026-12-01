@@ -80,7 +80,7 @@ export async function deletePaper(paper) {
 }
 
 // Where to start the narrator by hand if it hasn't come round on its own.
-export const NARRATOR_URL = 'https://github.com/viviankhan/vivian-hub/actions/workflows/narrate.yml'
+export const NARRATOR_URL = 'https://github.com/viviankhan/bloom/actions/workflows/narrate.yml'
 const LATE_AFTER_MS = 40 * 60 * 1000
 
 // True when Alba should have arrived by now: the schedule runs every 15

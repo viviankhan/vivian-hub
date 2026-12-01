@@ -8,7 +8,7 @@
 // repository_dispatch; the Action decides what (if anything) needs narrating.
 //
 //     supabase secrets set GH_DISPATCH_TOKEN=github_pat_...   (see PAPERS.md)
-//     supabase secrets set GH_REPO=viviankhan/vivian-hub
+//     supabase secrets set GH_REPO=viviankhan/bloom
 //     supabase functions deploy narrate-now
 // ─────────────────────────────────────────────────────────────
 
@@ -21,7 +21,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
 
 const TOKEN = Deno.env.get('GH_DISPATCH_TOKEN') || ''
-const REPO = Deno.env.get('GH_REPO') || 'viviankhan/vivian-hub'
+const REPO = Deno.env.get('GH_REPO') || 'viviankhan/bloom'
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
 const ANON = Deno.env.get('SUPABASE_ANON_KEY') || ''
 

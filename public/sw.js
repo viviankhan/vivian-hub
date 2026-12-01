@@ -11,10 +11,10 @@
 // tap re-open Bloom. It does not by itself fire reminders while fully closed —
 // that needs a push server; see SETUP.md.
 
-// The app is served from a sub-path on GitHub Pages (e.g. /vivian-hub/).
+// The app is served from a sub-path on GitHub Pages (e.g. /bloom/).
 // Derive that base from the service worker's own URL so every path below
-// resolves correctly whether the base is "/" or "/vivian-hub/".
-const BASE = new URL('./', self.location).pathname // e.g. "/vivian-hub/"
+// resolves correctly whether the base is "/" or "/bloom/".
+const BASE = new URL('./', self.location).pathname // e.g. "/bloom/"
 
 // The cache name carries the build id (stamped in at build time — see
 // vite.config.js). A new deploy changes this file's bytes, so the browser
