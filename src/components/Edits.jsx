@@ -4,6 +4,15 @@
 
 const EDIT_LOG = [
   {
+    date: '2026-12-02',
+    summary: 'A task added for earlier today lands checked off',
+    changes: [
+      'Adding a task whose time has already ended today now checks it off, the same way adding one to a past day always has. "Walked Prince 6:00–6:34" added at 6:40 is done, not overdue. It counts toward your stats and streak like a manual check',
+      'A task that has started but not ended yet, or one with no time, stays open. Time blocks are never checked off this way',
+      'Scheduling an Inbox task into time that has already passed checks it off too',
+    ]
+  },
+  {
     date: '2026-12-01',
     summary: 'Inbox tasks — a home for tasks with no date',
     changes: [

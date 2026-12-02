@@ -84,6 +84,7 @@ import { pendingMedChecks, dayKey } from './lib/medCheck.js'
 import { reviewLocatedTasks, lineUp, suggestTaskPlaces, DEFAULT_TASK_MINS } from './lib/locationCheck.js'
 import { loadInbox, inboxSnapshot, addToInbox, removeFromInbox, decide, INBOX_EVENT } from './lib/inbox.js'
 import { isInboxTask, publishInboxTasks } from './lib/inboxTasks.js'
+import { isAlreadyOver } from './lib/alreadyOver.js'
 import { spotName, PLACE_NAMES_EVENT } from './lib/placeNames.js'
 import { InboxCard, DidYouDoSheet } from './components/LocationPanel.jsx'
 import { useLifelogVersion } from './components/DayNote.jsx'
@@ -112,9 +113,6 @@ function todayStr() {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
 }
-// A YYYY-MM-DD date that's already gone (strictly before today). Scheduling
-// something onto such a day means it already happened, so it lands checked off.
-function isPastDate(dateStr) { return !!dateStr && dateStr < todayStr() }
 
 // Routine groups tasks can be filed under. Each carries a soft "film" tint that
 // washes behind its tasks on the timeline (pink morning, blue night by default).
@@ -1694,11 +1692,13 @@ export default function App() {
 
   const addCommitment = useCallback(async (c, opts = {}) => {
     const { description, subtasks, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, recordValues, extraSlots, startExact: _shownExact, ...core } = c   // startExact: display-only (commitmentsView), never stored
-    // Scheduling an item onto a day that's already passed means it happened —
-    // land it already checked off (a real completion that counts toward
-    // progress), unless it's a time block or the caller already set done.
-    // Skipped for silent adds (undo/redo restores keep their snapshot's state).
-    const backfillDone = !opts.silent && !block && !core.done && isPastDate(core.date)
+    // Scheduling an item into time that's already over — a day that's gone, or
+    // earlier today with its end already passed — means it happened: land it
+    // already checked off (a real completion that counts toward progress),
+    // unless it's a time block or the caller already set done. See
+    // lib/alreadyOver.js. Skipped for silent adds (undo/redo restores keep
+    // their snapshot's state).
+    const backfillDone = !opts.silent && !block && !core.done && isAlreadyOver({ ...core, extraSlots })
     if (backfillDone) core.done = true
     try {
       const created = await dbAddCommitment(core)
@@ -2338,7 +2338,14 @@ export default function App() {
       recordValues: commitmentMeta[c.id]?.recordValues ?? null,
     }))
     publishInboxTasks(list, {
-      schedule: (id, changes) => { updateCommitment(id, changes); if (changes?.date) clearMissed(id) },
+      schedule: (id, changes) => {
+        updateCommitment(id, changes)
+        if (changes?.date) clearMissed(id)
+        // Scheduled into time that's already over: it happened, so it lands
+        // checked off — the same rule as adding a new task (addCommitment).
+        const t = commitments.find(c => c.id === id)
+        if (t && !changes?.block && isAlreadyOver({ ...t, ...changes })) syncToggle(id, changes?.text || t.text, changes?.cat ?? t.cat, null, true)
+      },
       // Finished without ever being scheduled: it lands on today, checked off.
       done: (t) => {
         updateCommitment(t.id, { date: dayKey(Date.now()), time: null }, { silent: true })
