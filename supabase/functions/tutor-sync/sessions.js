@@ -46,9 +46,9 @@ export function slotOf(text) {
   return SLOTS.find(s => t.includes(s)) || t.trim()
 }
 
-// "7:05 AM", "19:05", "2026-12-02 19:05", "2026-12-02T19:05:00" → "19:05".
+// "7:05 AM", "~7:17 AM", "19:05", "2026-12-02 19:05", "2026-12-02T19:05:00" → "19:05".
 export function parseClock(text) {
-  const m = String(text || '').match(/(?:^|[\sT])(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap])?\.?m?\.?/i)
+  const m = String(text || '').match(/(?:^|[^\d:])(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap])?\.?m?\.?/i)
   if (!m) return null
   let h = +m[1]
   const min = +m[2]

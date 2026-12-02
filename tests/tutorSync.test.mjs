@@ -19,6 +19,9 @@ assert.equal(S.parseClock('7:05 AM'), '07:05')
 assert.equal(S.parseClock('12:10 am'), '00:10')
 assert.equal(S.parseClock('2026-12-02 19:05'), '19:05')
 assert.equal(S.parseClock('2026-12-02T06:45:00'), '06:45')
+// A tutor that isn't sure of the minute writes "~7:17 AM".
+assert.equal(S.parseClock('~7:17 AM'), '07:17')
+assert.equal(S.parseClock('about 7:17 pm'), '19:17')
 assert.equal(S.parseClock(''), null)
 assert.equal(S.parseClock('unknown'), null)
 
