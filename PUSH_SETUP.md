@@ -17,7 +17,7 @@ no installs.
 
 ## Step 1 — Add the two new tables
 
-1. Open **supabase.com** → your `vivian-hub` project → **SQL Editor** (left
+1. Open **supabase.com** → your `bloom` project → **SQL Editor** (left
    sidebar).
 2. Open the file `supabase_setup.sql` from your repo, copy **all** of it, paste
    it into a new query, and click **Run**.
@@ -153,3 +153,34 @@ The **Reminder health** GitHub Action checks every 30 minutes and opens an issue
 assigned to you (GitHub emails you) when reminders aren't going out; it closes
 the issue once they recover. It uses the `SUPABASE_SERVICE_ROLE_KEY` and
 `VITE_SUPABASE_URL` repo secrets. Run it by hand from the Actions tab any time.
+
+### Health check update (Nov 30, 2026)
+
+Run `supabase_reminder_health_v2.sql` in the SQL Editor once (safe to re-run).
+It stops "when I get there" reminders from counting as stuck, and it adds a
+`read_only` flag so the Reminder health issue says plainly when Supabase has
+put the database in read-only mode (it does that when the disk fills up).
+
+The Reminder health action now also comments on an open issue when the kind of
+problem changes, for example from "1 reminder stuck" to "database read-only",
+instead of staying silent until the issue closes.
+
+### Reminder scheduler (Nov 30, 2026)
+
+Run `supabase_reminder_scheduler.sql` in the SQL Editor once, after the files
+above (safe to re-run). The `bloom-send-reminders` job set up in Step 4 used to
+run every minute, and every run wrote to the database (pg_cron logs each run,
+and Supabase doesn't let that logging be turned off). With Supabase sealing a
+16 MB WAL file after any write in a 2-minute window, the idle job alone kept
+the disk busy around the clock.
+
+After this file, the job sleeps until the minute of the next queued reminder
+and is paused when nothing is queued. A trigger on `scheduled_pushes` re-points
+it whenever the queue changes, a failed push puts it back on every minute until
+the retry goes out, and `reminder_health()` repairs the schedule if it ever
+drifts. The job keeps its own URL and key: the file wraps the existing command
+instead of rewriting it. Reminders still go out at the same minute as before.
+
+`select schedule, active from cron.job where jobname = 'bloom-send-reminders';`
+shows when it will wake next (times are GMT). If you ever recreate the job with
+Step 4's block, run this file again afterwards.

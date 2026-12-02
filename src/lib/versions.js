@@ -69,6 +69,7 @@ const KEY_NAMES = {
   tracker_people: 'Tracker people',
   tracker_entries: 'Tracker entries',
   tracker_cats: 'Tracker categories',
+  thought_folders: 'Thoughts folders',
   external_calendars: 'Calendar subscriptions',
   imported_adoptions: 'Imported calendar tasks',
   quick_links: 'Quick links',

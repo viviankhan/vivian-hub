@@ -1,4 +1,4 @@
-# Vivian Hub — Setup Instructions
+# Bloom — Setup Instructions
 
 This is a one-time setup. After this, the app lives at a permanent URL,
 your data never disappears, and Claude only needs to edit two small files
@@ -10,7 +10,7 @@ to update your schedule or flashcards.
 
 1. Go to **github.com** and sign in
 2. Click **+** (top right) → **New repository**
-3. Name it `vivian-hub`
+3. Name it `bloom`
 4. Set to **Public** (required for free GitHub Pages)
 5. Click **Create repository**
 6. On the next page, click **uploading an existing file**
@@ -22,7 +22,7 @@ to update your schedule or flashcards.
 ## Step 2 — Set up Supabase (free cloud database)
 
 1. Go to **supabase.com** → **Start your project** → sign in with GitHub
-2. Click **New project** → name it `vivian-hub` → pick any region → set a password → **Create**
+2. Click **New project** → name it `bloom` → pick any region → set a password → **Create**
 3. Wait ~2 minutes for it to provision
 4. In the left sidebar click **SQL Editor**
 5. Paste the contents of `supabase_setup.sql` and click **Run**
@@ -35,7 +35,7 @@ to update your schedule or flashcards.
 
 ## Step 3 — Add secrets to GitHub
 
-1. Go to your `vivian-hub` repo on GitHub
+1. Go to your `bloom` repo on GitHub
 2. Click **Settings** → **Secrets and variables** → **Actions**
 3. Click **New repository secret** and add these two:
 
@@ -62,7 +62,7 @@ to update your schedule or flashcards.
 
 Your app will be live at:
 ```
-https://YOUR-GITHUB-USERNAME.github.io/vivian-hub/
+https://YOUR-GITHUB-USERNAME.github.io/bloom/
 ```
 
 ---
@@ -130,4 +130,4 @@ To test locally before deploying:
 1. Open Command Prompt (Windows) or Terminal
 2. Navigate to the `vivian-app` folder: `cd path\to\vivian-app`
 3. Run: `npm install` then `npm run dev`
-4. Open `http://localhost:5173/vivian-hub/` in your browser
+4. Open `http://localhost:5173/bloom/` in your browser

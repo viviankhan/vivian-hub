@@ -1,0 +1,102 @@
+// Inbox tasks: a task with no date waits in the inbox. It is the first bubble
+// in the add sheet (pick one → it is scheduled, not copied) and it has a
+// dropdown of its own on the Thoughts page.
+
+import { chromium } from 'playwright'
+import { fileURLToPath } from 'node:url'
+import http from 'node:http'
+import { readFileSync, existsSync } from 'node:fs'
+import { extname, join, normalize } from 'node:path'
+const DIST = fileURLToPath(new URL('../dist', import.meta.url)).replace(/\/$/, ''), BASE = '/bloom/'
+const TYPES = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css' }
+const server = http.createServer((req, res) => {
+  let p = decodeURIComponent(req.url.split('?')[0]); if (!p.startsWith(BASE)) { res.writeHead(404); res.end(); return }
+  p = p.slice(BASE.length) || 'index.html'; const file = normalize(join(DIST, p))
+  if (!existsSync(file) || !extname(file)) { res.writeHead(200, {'Content-Type':'text/html'}); res.end(readFileSync(join(DIST,'index.html'))); return }
+  res.writeHead(200, {'Content-Type': TYPES[extname(file)] || 'application/octet-stream'}); res.end(readFileSync(file))
+})
+await new Promise(r => server.listen(4231, r))
+const browser = await chromium.launch()
+let pass = 0, fail = 0
+const ok = (n, c, x='') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, x) } }
+const SHOTS = process.env.SHOTS
+
+const ctx = await browser.newContext({ viewport:{ width:430, height:900 }, serviceWorkers: 'block' })
+const page = await ctx.newPage()
+const errors = []; page.on('pageerror', e => errors.push(String(e)))
+await page.clock.install({ time: new Date(2026, 10, 4, 9, 0) })       // Wed 4 Nov 2026
+await page.goto(`http://localhost:4231${BASE}`, { waitUntil:'networkidle' })
+await page.evaluate(() => {
+  const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+  set('recurring_tasks_v2', [])
+  set('thoughts', [])
+  set('commitments', [
+    { id:'c-1', text:'Email the core facility', date:null, time:null, durationMins:30, cat:'', done:false, createdAt:'2026-11-01T10:00:00.000Z' },
+    { id:'c-2', text:'Order antibodies', date:null, time:null, durationMins:null, cat:'', done:false, createdAt:'2026-11-02T10:00:00.000Z' },
+    { id:'c-3', text:'Renew parking pass', date:null, time:null, durationMins:null, cat:'', done:false, createdAt:'2026-11-03T10:00:00.000Z' },
+    { id:'c-4', text:'Already dated', date:'2026-11-04', time:'10:00', durationMins:30, cat:'', done:false, createdAt:'2026-11-01T10:00:00.000Z' },
+    { id:'c-5', text:'Finished long ago', date:null, time:null, durationMins:null, cat:'', done:true, createdAt:'2026-10-01T10:00:00.000Z' },
+  ])
+})
+await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(800)
+const store = (k) => page.evaluate((k) => JSON.parse(localStorage.getItem('vivian_' + k) || 'null'), k)
+const task = async (id) => (await store('commitments')).find(c => c.id === id)
+
+console.log('\n— the first bubble in the add sheet —')
+{
+  await page.locator('.today-fab').click(); await page.waitForTimeout(400)
+  const bubble = page.getByTestId('inbox-bubble')
+  ok('the add sheet has an Inbox tasks bubble', await bubble.isVisible())
+  ok('it counts the undated, unfinished tasks', /Inbox tasks\s*3/.test((await bubble.innerText()).replace(/\n/g, ' ')), await bubble.innerText())
+  ok('it is the first bubble in its row', await bubble.evaluate(el => el.parentElement.firstElementChild === el))
+  await bubble.click(); await page.waitForTimeout(300)
+  const menu = page.getByRole('dialog', { name: 'Inbox tasks' })
+  const rows = await menu.getByTestId('inbox-task').allInnerTexts()
+  ok('it opens a menu of the unscheduled tasks', rows.length === 3 && rows.some(r => /Order antibodies/.test(r)), JSON.stringify(rows))
+  ok('dated and finished tasks are not in it', !rows.some(r => /Already dated|Finished long ago/.test(r)))
+  ok('newest first', /Renew parking pass/.test(rows[0]), rows[0])
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/inbox-menu.png` })
+  await menu.getByText('Order antibodies').click(); await page.waitForTimeout(400)
+  ok('picking one opens it for scheduling', (await page.locator('.add-title-input').inputValue()) === 'Order antibodies'
+    && !(await page.getByTestId('inbox-bubble').count()))
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/inbox-picked.png` })
+  await page.getByRole('button', { name: /^Save/ }).last().click(); await page.waitForTimeout(600)
+  const all = await store('commitments')
+  ok('saving puts that task on the day you were adding to', (await task('c-2')).date === '2026-11-04', JSON.stringify(await task('c-2')))
+  ok('and does not make a copy', all.length === 5 && all.filter(c => c.text === 'Order antibodies').length === 1, String(all.length))
+}
+
+console.log('\n— the dropdown in Thoughts —')
+{
+  await page.locator('button:visible', { hasText: /^Thoughts$/ }).first().click(); await page.waitForTimeout(500)
+  const panel = page.getByTestId('inbox-tasks-panel')
+  ok('Thoughts has an Inbox tasks dropdown', await panel.isVisible() && /Inbox tasks\s*2/.test((await panel.innerText()).replace(/\n/g, ' ')), await panel.innerText())
+  ok('closed until you open it', await panel.getByTestId('inbox-task').count() === 0)
+  await panel.getByRole('button', { name: /Inbox tasks/ }).click(); await page.waitForTimeout(300)
+  ok('opening it lists the tasks', await panel.getByTestId('inbox-task').count() === 2)
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/inbox-thoughts.png` })
+  const row = (t) => panel.getByTestId('inbox-task').filter({ hasText: t })
+  await row('Renew parking pass').getByTitle('Put it on today').click(); await page.waitForTimeout(500)
+  ok('Today puts a task on today', (await task('c-3')).date === '2026-11-04' && await panel.getByTestId('inbox-task').count() === 1)
+  await row('Email the core facility').getByTitle('Mark done').click(); await page.waitForTimeout(600)
+  const done = await task('c-1')
+  ok('✓ finishes it, on today', done.done === true && done.date === '2026-11-04', JSON.stringify(done))
+  ok('the inbox is then empty', /Inbox tasks\s*0/.test((await panel.innerText()).replace(/\n/g, ' ')) && /No tasks waiting/.test(await panel.innerText()))
+}
+
+console.log('\n— clearing a date sends a task to the inbox —')
+{
+  await page.evaluate(() => {
+    const c = JSON.parse(localStorage.getItem('vivian_commitments')).map(x => x.id === 'c-4' ? { ...x, date: null, time: null } : x)
+    localStorage.setItem('vivian_commitments', JSON.stringify(c))
+  })
+  await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(800)
+  await page.locator('button:visible', { hasText: /^Timeline$/ }).first().click(); await page.waitForTimeout(500)
+  await page.locator('.today-fab').click(); await page.waitForTimeout(400)
+  ok('the bubble counts it', /Inbox tasks\s*1/.test((await page.getByTestId('inbox-bubble').innerText()).replace(/\n/g, ' ')))
+}
+
+ok('no page errors', errors.length === 0, errors.join('\n'))
+console.log(`\n${pass} passed, ${fail} failed`)
+await browser.close(); server.close()
+process.exit(fail ? 1 : 0)

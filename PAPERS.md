@@ -82,13 +82,13 @@ paper wakes the Action immediately, so the audio arrives in about 2 minutes.
 
 1. Create a fine-grained GitHub token: github.com → Settings → Developer
    settings → Fine-grained tokens → **Generate**. Repository access: only
-   `vivian-hub`. Permissions: **Contents: Read and write**, which is what
+   `bloom`. Permissions: **Contents: Read and write**, which is what
    `repository_dispatch` requires.
 2. Then:
 
 ```bash
 supabase secrets set GH_DISPATCH_TOKEN=github_pat_...
-supabase secrets set GH_REPO=viviankhan/vivian-hub
+supabase secrets set GH_REPO=viviankhan/bloom
 supabase functions deploy narrate-now
 ```
 

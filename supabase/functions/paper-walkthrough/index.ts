@@ -58,7 +58,7 @@ const ANON = Deno.env.get('SUPABASE_ANON_KEY') || ''
 // Background mode writes the result straight to the papers table.
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
 const GH_TOKEN = Deno.env.get('GH_DISPATCH_TOKEN') || ''
-const GH_REPO = Deno.env.get('GH_REPO') || 'viviankhan/vivian-hub'
+const GH_REPO = Deno.env.get('GH_REPO') || 'viviankhan/bloom'
 
 // Daily AI allowance per account (see use_ai_quota in supabase_security_fixes.sql).
 // Counts this call and says whether it fits; set the AI_DAILY_* secrets to

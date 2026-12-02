@@ -15,7 +15,7 @@ import { Icon } from './IconPicker.jsx'
 import ColorIconPicker from './ColorIconPicker.jsx'
 import ColorSwatchRow, { TASK_COLORS } from './ColorSwatchRow.jsx'
 import { suggestGlyph, iconColorOn } from '../lib/glyphs.jsx'
-import { LEAD_OPTIONS, getItemReminders, getItemSound, setItemSound, defaultLeadsLabel, leadsPhrase, getDefaultLeads } from '../lib/notifications.js'
+import { LEAD_OPTIONS, setItemReminders, getItemReminders, getItemSound, setItemSound, defaultLeadsLabel, leadsPhrase, getDefaultLeads } from '../lib/notifications.js'
 import { AlertPicker, alertName } from './AlertPicker.jsx'
 import { SOUNDS, playSound } from '../lib/sounds.js'
 import { getDurationPresets, setDurationPresets, resetDurationPresets, parseDuration, durationLabel } from '../lib/durations.js'
@@ -31,6 +31,8 @@ import { useDragReorder } from '../lib/reorder.js'
 import { Glyph } from '../lib/glyphs.jsx'
 import { compressImage } from '../lib/trackers.js'
 import { getTaskMenu, taskMenuRow, TASK_MENU_EVENT } from '../lib/taskMenuPrefs.js'
+import { useInboxTasks, inboxActions } from '../lib/inboxTasks.js'
+import InboxTasksSheet from './InboxTasksSheet.jsx'
 import DayNote from './DayNote.jsx'
 import { isMedSync, getMedIds, setMedTask } from '../lib/lifelog.js'
 
@@ -323,7 +325,7 @@ const NoteIcon2 = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="n
 const TrashIcon2 = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 7h15M9 7V5.2A1.2 1.2 0 0 1 10.2 4h3.6A1.2 1.2 0 0 1 15 5.2V7M6.5 7l1 12.5h9L17.5 7"/></svg>)
 const TargetIcon = () => (<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>)
 
-export default function AddItemModal({ existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onClose, title = 'Add to calendar' }) {
+function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onClose, title = 'Add to calendar' }) {
   const cats = (categories && categories.length) ? categories : DEFAULT_CATEGORIES
   const isEdit = !!existing
   // Editing an existing recurring task: it comes in the Recurring-tab row shape
@@ -639,6 +641,13 @@ export default function AddItemModal({ existing = null, existingRecurring = null
   // already carry their own details).
   const canUseTemplates = !isEdit && !isRecEdit && Array.isArray(templates) && templates.length > 0
   const [appliedTemplateId, setAppliedTemplateId] = useState(null)
+  // ── Inbox tasks ──────────────────────────────────────────────
+  // The first bubble opens the list of tasks that have no date yet. Picking
+  // one swaps this sheet over to that task, so saving schedules the task
+  // itself instead of making a copy of it.
+  const inboxTasks = useInboxTasks()
+  const canUseInbox = !isEdit && !isRecEdit && !!onPickInbox
+  const [inboxOpen, setInboxOpen] = useState(false)
   const applyTemplate = (t) => {
     setAppliedTemplateId(t.id)
     setLabel(t.text || '')
@@ -1159,6 +1168,11 @@ export default function AddItemModal({ existing = null, existingRecurring = null
             style={{ marginTop:10, fontSize:11, padding:'5px 12px', borderRadius:16, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600, border:'1px solid var(--border)', background:'white', color:'var(--muted)' }}>
             Clear date
           </button>
+        )}
+        {!date && !isRecEdit && (
+          <div style={{ marginTop:10, fontSize:11, color:'var(--muted)', lineHeight:1.5 }}>
+            No date: it waits in 📥 Inbox tasks (on the Thoughts page, and the first bubble when you add a task) until you give it a day.
+          </div>
         )}
       </DetailRow>
     ),
@@ -1797,7 +1811,7 @@ export default function AddItemModal({ existing = null, existingRecurring = null
         <div style={{ padding:'16px 14px calc(20px + env(safe-area-inset-bottom))' }}>
           {/* ── Task Menu picker ──────────────────────────────── */}
           {/* Pull a saved preset so the details fill in and only a time is left. */}
-          {canUseTemplates && (
+          {(canUseTemplates || canUseInbox) && (
             <div style={{ ...card, padding:'12px 14px 13px' }}>
               <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:9 }}>
                 <span style={{ fontSize:10, color:'var(--muted)', letterSpacing:1, textTransform:'uppercase' }}>From your Task Menu</span>
@@ -1809,7 +1823,16 @@ export default function AddItemModal({ existing = null, existingRecurring = null
                 )}
               </div>
               <div style={{ display:'flex', gap:6, overflowX:'auto', paddingBottom:2, WebkitOverflowScrolling:'touch' }}>
-                {templates.map(t => {
+                {canUseInbox && (
+                  <button type="button" data-testid="inbox-bubble" onClick={() => setInboxOpen(true)} title="Tasks with no date yet"
+                    style={{ flexShrink:0, display:'inline-flex', alignItems:'center', gap:7, fontSize:12.5, padding:'7px 12px', borderRadius:20, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600,
+                      border:'1px solid #BFE0E8', background:'#EEF8FA', color:'#1F6A7E' }}>
+                    <span aria-hidden="true">📥</span>
+                    <span>Inbox tasks</span>
+                    <span style={{ fontSize:10.5, fontWeight:700, padding:'1px 7px', borderRadius:9, background:'white', color:'#1F6A7E' }}>{inboxTasks.length}</span>
+                  </button>
+                )}
+                {canUseTemplates && templates.map(t => {
                   const on = appliedTemplateId === t.id
                   const tplCat = cats.find(c => c.id === (t.cats?.[0] || t.cat)) || null
                   const accent = t.color || tplCat?.color || ROW_ACCENT
@@ -1830,7 +1853,10 @@ export default function AddItemModal({ existing = null, existingRecurring = null
                 })}
               </div>
               <div style={{ fontSize:10.5, color:'var(--muted)', marginTop:8 }}>
-                {appliedTemplateId ? 'Filled in from your menu — just set a start time below.' : 'Tap one to fill in the details, then set a time.'}
+                {appliedTemplateId ? 'Filled in from your menu — just set a start time below.'
+                  : !canUseTemplates ? 'Inbox tasks are the ones with no date yet — tap to schedule one.'
+                  : canUseInbox ? 'Inbox tasks opens the ones with no date yet. Tap a preset to fill in the details, then set a time.'
+                  : 'Tap one to fill in the details, then set a time.'}
               </div>
             </div>
           )}
@@ -1978,6 +2004,39 @@ export default function AddItemModal({ existing = null, existingRecurring = null
       {alertPickerOpen && (
         <AlertPicker onClose={() => setAlertPickerOpen(false)} onAdd={(mins) => addLead(mins)} />
       )}
+
+      {inboxOpen && (
+        <div onClick={e => e.stopPropagation()}>
+          <InboxTasksSheet tasks={inboxTasks} categories={cats}
+            onPick={t => { setInboxOpen(false); onPickInbox(t) }}
+            onClose={() => setInboxOpen(false)} />
+        </div>
+      )}
     </div>
   )
+}
+
+// The add sheet as every screen opens it. When you're adding a brand-new task
+// it offers your inbox (tasks with no date) as the first bubble; pick one and
+// the sheet becomes that task's own editor, opened on the day and time you were
+// adding to — so saving moves the task out of the inbox rather than copying it.
+export default function AddItemModal(props) {
+  const [adopted, setAdopted] = useState(null)
+  const canAdopt = !props.existing && !props.existingRecurring && !!props.onSave && !props.presetText
+  if (adopted) {
+    return (
+      <AddItemSheet key={adopted.id}
+        existing={{ ...adopted, date: props.presetDate || '', time: props.presetTime || adopted.time || null, durationMins: adopted.durationMins || props.presetDur || null }}
+        lockDate={props.lockDate} categories={props.categories} routines={props.routines} labelModel={props.labelModel}
+        onSave={(c, reminderMins) => {
+          const { id, ...changes } = c
+          inboxActions().schedule?.(id, changes)
+          setItemReminders(id, reminderMins)
+        }}
+        onSaveRecurring={props.onSaveRecurring}
+        onDelete={c => inboxActions().remove?.(c.id)}
+        onClose={props.onClose} title="Schedule inbox task" />
+    )
+  }
+  return <AddItemSheet {...props} onPickInbox={canAdopt ? setAdopted : null} />
 }

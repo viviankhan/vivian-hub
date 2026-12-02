@@ -45,9 +45,15 @@ function stampServiceWorker() {
   }
 }
 
+// The app is served from a sub-path named after the repository. On GitHub the
+// deploy workflow knows the repository's name, so the path follows a rename by
+// itself; everywhere else (local dev, the tests) it is /bloom/.
+const REPO = (process.env.GITHUB_REPOSITORY || '').split('/')[1]
+const BASE = `/${REPO || 'bloom'}/`
+
 export default defineConfig({
   plugins: [react(), stampServiceWorker()],
-  base: '/vivian-hub/',
+  base: BASE,
   define: {
     __BUILD_ID__: JSON.stringify(BUILD_ID),
   },

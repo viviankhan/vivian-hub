@@ -52,6 +52,8 @@ grant execute on function claim_due_pushes(timestamptz, timestamptz, int) to ser
 -- hours of them) and at the queue itself. `stuck` counts reminders more than
 -- 3 minutes past due and still unsent: send-reminders retires anything 10
 -- minutes late, so a nonzero `stuck` means it isn't running properly.
+-- (Superseded by supabase_reminder_health_v2.sql, which leaves arrival
+-- reminders out of `stuck` and adds `read_only`. Run that after this file.)
 create or replace function reminder_health()
 returns jsonb
 language sql

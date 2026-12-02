@@ -17,6 +17,7 @@
 // someone's calendar, so it never goes to a third-party relay.
 // ─────────────────────────────────────────────────────────────
 import { parseICS } from './ical.js'
+import { busyNameFor } from './busyNames.js'
 import { supabase } from './storage.js'
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL
@@ -34,8 +35,12 @@ const cacheKey = (id) => `bloom_extcal_${id}`
 // webcal:// is just http(s) with a different scheme — normalize it so fetch and
 // the proxy can handle it.
 export function normalizeIcsUrl(url) {
-  const u = (url || '').trim()
-  if (/^webcal:\/\//i.test(u)) return u.replace(/^webcal:\/\//i, 'https://')
+  let u = (url || '').trim()
+  if (/^webcal:\/\//i.test(u)) u = u.replace(/^webcal:\/\//i, 'https://')
+  // Outlook publishes a calendar as two links that differ only in the ending:
+  // calendar.html (a web page) and calendar.ics (the feed). Pasting the page
+  // link is an easy mistake, so read the feed that sits next to it.
+  if (/^https?:\/\/[^/]*outlook\.[^/]+\/owa\/calendar\/.+\/calendar\.html(\?.*)?$/i.test(u)) u = u.replace(/calendar\.html(\?.*)?$/i, 'calendar.ics')
   return u
 }
 
@@ -136,7 +141,8 @@ export function eventsToSpans(sub, events) {
     // (the array index in `id` is not stable) — Today/Week key a task's checked
     // state and "added to my schedule" adoption off this. See lib/importedTasks.
     uid: e.uid || '',
-    label: e.summary,
+    // A free/busy-only feed (Mayo Outlook) says "Busy": put the real name back.
+    label: busyNameFor(e) || e.summary,
     startDate: e.startDate,
     endDate: e.endDate,
     allDay: e.allDay,

@@ -4,6 +4,16 @@
 
 const EDIT_LOG = [
   {
+    date: '2026-12-01',
+    summary: 'Inbox tasks — a home for tasks with no date',
+    changes: [
+      'A task whose date you clear (or that you add without one) is now an Inbox task. Before this, those tasks were kept but no screen listed them',
+      'Adding a task: the first bubble at the top of the sheet is 📥 Inbox tasks, with a count. Tap it for the list, then tap a task to schedule it on the day you were adding to. It moves the task itself, it does not make a copy',
+      'Thoughts has an 📥 Inbox tasks dropdown above the board. Open it to see every undated task; tap one to pick a day and time, tap Today to put it on today, or ✓ to mark it done (it lands on today, checked off)',
+      'The date row in the task editor now says where a task with no date goes',
+    ]
+  },
+  {
     date: '2026-10-05',
     summary: 'The AI assistant reads syllabi and agendas — PDF and Word files',
     changes: [

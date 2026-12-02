@@ -807,8 +807,14 @@ export const setCommitmentMeta = v  => dbSet('commitment_meta', v)
 
 // Thoughts board — a pool of sticky-note thoughts. One kv_store blob (array),
 // so no new table. Each note: { id, text, createdAt, x, y, rot, color, scheduled }.
+// A note may also carry `photos` (ids of rows in the photo store, see
+// lib/photos.js — the images themselves never go in this blob) and `folderId`.
 export const getThoughts = () => dbGet('thoughts').then(v => v ?? [])
 export const setThoughts = v  => dbSet('thoughts', v)
+// Folders pinned to the Thoughts board. Their own small blob (array), so the
+// notes blob keeps holding only notes. Each: { id, name, x, y, createdAt }.
+export const getThoughtFolders = () => dbGet('thought_folders').then(v => v ?? [])
+export const setThoughtFolders = v  => dbSet('thought_folders', v)
 
 // Classic sticky-note pastels (kept in sync with ThoughtsBoard's own palette).
 const THOUGHT_COLORS = ['#FEF3B0', '#FBD1DE', '#C9E7F7', '#D2F0CE', '#F7DDB0', '#E7D6F5', '#FBC9A8']
