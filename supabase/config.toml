@@ -36,3 +36,9 @@ verify_jwt = false
 # function only ever adds one place_events row.
 [functions.place-hook]
 verify_jwt = false
+
+# Tutor sessions from a Google Sheet → blocks on your day. Called by a pg_cron
+# job with the project's anon key, so the default JWT check stays on. It takes
+# no input: it reads only the sheets listed in tutor_sync_sources.
+[functions.tutor-sync]
+verify_jwt = true
