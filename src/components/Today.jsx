@@ -1477,10 +1477,12 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
   // An event that's still going when the next block starts swallows it:
   // staining 4:40–8:25 holds After Work from 5:45, and stretches to cover it,
   // so the evening reads as nested in the run-over rather than beside it.
-  // (Not a located block — Work's end is when you actually left.)
+  // (Not a located block — Work's end is when you actually left. And a located
+  // block is never the one swallowed: getting to work at 8:34, during comps
+  // 8:30–9:30, doesn't file the whole workday under comps.)
   // Two of the same name (Work and a stale copy of Work) are a duplicate, not
   // a run-over — those stay side by side, flagged as overlapping.
-  const swallows = (p, b) => p !== b && !p.located && p.start < b.start && b.start < p.end && b.end > p.end
+  const swallows = (p, b) => p !== b && !p.located && !b.located && p.start < b.start && b.start < p.end && b.end > p.end
     && p.label.toLowerCase() !== b.label.toLowerCase()
   for (const b of blocks) {
     const around = blocks.filter(p => encloses(p, b) || swallows(p, b))
@@ -1535,7 +1537,11 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
   // one step per extra block, and each band says what it overlaps. (Nested
   // blocks already stack their films, so they don't count twice.)
   const relatedBlocks = (a, b) => a === b || withinBlock(a, b.id) || withinBlock(b, a.id)
-  const overlapsWith = (b) => blocks.filter(o => !relatedBlocks(o, b) && o.start < b.end && o.end > b.start)
+  // Not flagged: an overlap that only exists because of where you were (you
+  // got to work during comps). That's what happened, not a planning mix-up.
+  // Two of the same name still are — a stale copy of Work.
+  const byLocation = (o, b) => (o.located || b.located) && o.label.toLowerCase() !== b.label.toLowerCase()
+  const overlapsWith = (b) => blocks.filter(o => !relatedBlocks(o, b) && !byLocation(o, b) && o.start < b.end && o.end > b.start)
   const filmOpacity = (start, end, holder) => {
     const e = end != null && end > start ? end : start + 1
     const others = blocks.filter(o => o.start < e && o.end > start && !(holder ? relatedBlocks(o, holder) : false)).length
@@ -2030,8 +2036,11 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
   // hasn't started yet gets a "Start now" button, letting you pull it forward
   // however small the gap before it is (a rendered break card only appears for
   // 5-min-plus gaps, so short lulls would otherwise have no way to start early).
-  const nextUpcomingRow = (isToday && !hasCurrent)
-    ? (renderTasks.find(t => t._mins!==null && t._mins>now && t._status==='upcoming' && !INFLEXIBLE_TAGS.has(t.tag) && !effectiveDone(t)) ?? null)
+  // Read off the whole day, not just the rows showing: with the next task
+  // folded away in a collapsed block, the button doesn't move on to whatever
+  // is visible hours later (tonight's walk, at 8:34 AM).
+  const nextUpcomingRow = (isToday && !tasksWithStatus.some(t=>t._status==='current'))
+    ? (tasksWithStatus.find(t => t._mins!==null && t._mins>now && t._status==='upcoming' && !INFLEXIBLE_TAGS.has(t.tag) && !effectiveDone(t)) ?? null)
     : null
   // How far through today's schedule we are (0–1), for the header progress bar:
   // elapsed span from the first task's start to the last task's end.
@@ -3152,7 +3161,16 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
           // since head→task→tail within one block are contiguous by construction.
           const gapEl = s.roundTop ? maybeGap(s.start, s.color) : null
           const out = gapEl ? [gapEl] : []
-          if (wantNow && !nowState.done && !s.collapsed && now > s.start && now < s.end) {
+          if (wantNow && !nowState.done && s.collapsed && now >= s.start && now < s.end) {
+            // Folded up with "now" inside it: the line sits right under its
+            // row, rather than skipping ahead to the next task still showing.
+            nowState.done = true
+            const outerTint = s.outer?.length ? s.outer[s.outer.length - 1] : null
+            out.push(bb(s, true),
+              <NowMarker key={'now-'+s.id} now={now} bandTint={outerTint} bandOpacity={BLOCK_FILM_OPACITY} outerTints={outerTint ? s.outer.slice(0, -1) : null} />)
+          } else if (wantNow && !nowState.done && !s.collapsed && now >= s.start && now < s.end) {
+            // (`>=`: a block that starts this very minute — Work, the moment
+            // you walk in — still holds the line.)
             nowState.done = true
             out.push(
               bb({ ...s, id:s.id+':nt', end:now, roundBottom:false }, true),

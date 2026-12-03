@@ -5,6 +5,16 @@
 const EDIT_LOG = [
   {
     date: '2026-12-03',
+    summary: 'The now-line stays where the clock is; Work is not filed under comps',
+    changes: [
+      'Getting to work during another event (comps 8:30–9:30, you walk in at 8:34) no longer files the whole workday under that event or stretches it to 5:04 PM. Comps keeps its hour, Work sits beside it, and there is no "Overlaps" warning for it',
+      'Fold up a block with the current time inside it and the now-line sits right under its row. It used to skip ahead to the next task still showing, so 8:34 AM appeared in After Work above tonight\'s walk',
+      '"Start now · shift the rest" is only offered on your actual next task. It no longer moves on to a later one when the next task is folded away',
+      'A block that starts this very minute holds the now-line, instead of the line dropping into the next block',
+    ]
+  },
+  {
+    date: '2026-12-03',
     summary: 'A run-over swallows the next block; the evening starts when you leave',
     changes: [
       'An event still going when a block starts swallows it: staining 4:40–8:25 holds After Work from 5:45, and your walk and shower nest in After Work inside it. The event keeps its own times on its label. Two blocks with the same name (a stale copy of Work) still sit side by side, flagged as overlapping',
