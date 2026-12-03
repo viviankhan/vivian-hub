@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-03',
+    summary: 'A run-over swallows the next block; the evening starts when you leave',
+    changes: [
+      'An event still going when a block starts swallows it: staining 4:40–8:25 holds After Work from 5:45, and your walk and shower nest in After Work inside it. The event keeps its own times on its label. Two blocks with the same name (a stale copy of Work) still sit side by side, flagged as overlapping',
+      'After Work is a repeating block on weekdays, 5:45–10:00 PM, with a Bus Ride at its start. I\'m off work moves that block for the day instead of making a new one',
+      'Left work late? The evening keeps waiting in the Off work card until you tap, instead of the walk you never got to reading as done. It starts from when you left Guggenheim (your check-in), Bus Ride first, and there\'s a "Starting at" time to change it',
+    ]
+  },
+  {
+    date: '2026-12-03',
     summary: 'Still at work? Your evening waits for you',
     changes: [
       'Once you are past when work should end (Work\'s planned end, or when you usually leave) and your check-ins still have you at work, the evening\'s flexible tasks come off the timeline and wait in a card: "Still at work — your evening is waiting"',

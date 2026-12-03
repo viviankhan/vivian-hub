@@ -1474,10 +1474,24 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
     const [ps, pi] = blockRank(p), [bs, bi] = blockRank(b)
     return ps > bs || (ps === bs && pi > bi)
   }
+  // An event that's still going when the next block starts swallows it:
+  // staining 4:40–8:25 holds After Work from 5:45, and stretches to cover it,
+  // so the evening reads as nested in the run-over rather than beside it.
+  // (Not a located block — Work's end is when you actually left.)
+  // Two of the same name (Work and a stale copy of Work) are a duplicate, not
+  // a run-over — those stay side by side, flagged as overlapping.
+  const swallows = (p, b) => p !== b && !p.located && p.start < b.start && b.start < p.end && b.end > p.end
+    && p.label.toLowerCase() !== b.label.toLowerCase()
   for (const b of blocks) {
-    const around = blocks.filter(p => encloses(p, b))
-    around.sort((x, y) => (x.end - x.start) - (y.end - y.start) || blocks.indexOf(y) - blocks.indexOf(x))
+    const around = blocks.filter(p => encloses(p, b) || swallows(p, b))
+    // The closest one: started most recently, then the tightest.
+    around.sort((x, y) => y.start - x.start || (x.end - x.start) - (y.end - y.start) || blocks.indexOf(y) - blocks.indexOf(x))
     b.parentId = around[0]?.id ?? null
+  }
+  // Stretch each swallowing event over what it swallowed, innermost first.
+  for (const b of [...blocks].sort((x, y) => y.start - x.start)) {
+    const p = blocks.find(q => q.id === b.parentId)
+    if (p && b.end > p.end) { p.ownEnd ??= p.end; p.end = b.end }
   }
   const blockById = (id) => blocks.find(b => b.id === id) || null
   // The block's ancestors, outermost first.
@@ -1487,18 +1501,29 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
     return out
   }
   const depthOf = (b) => ancestorsOf(b).length
+  // Of two blocks that both hold a moment, which one it belongs in: the more
+  // deeply nested; then a block you made (After Work) over a long task that
+  // only became a block because something fell inside it (staining that ran
+  // into the evening); then the one that started most recently.
+  const betterHolder = (b, best) => {
+    if (!best) return true
+    const d = depthOf(b) - depthOf(best)
+    if (d) return d > 0
+    if (!!b.auto !== !!best.auto) return !b.auto
+    return b.start > best.start
+  }
   // The innermost block whose window holds a moment — what a task starting then
   // is filed under.
   const blockAt = (mins) => {
     if (mins == null) return null
     let best = null
-    for (const b of blocks) if (mins >= b.start && mins < b.end && (!best || depthOf(b) > depthOf(best))) best = b
+    for (const b of blocks) if (mins >= b.start && mins < b.end && betterHolder(b, best)) best = b
     return best
   }
   // The innermost block wholly holding a stretch of time (for tinting a gap).
   const blockAround = (start, end) => {
     let best = null
-    for (const b of blocks) if (start >= b.start && end <= b.end && (!best || depthOf(b) > depthOf(best))) best = b
+    for (const b of blocks) if (start >= b.start && end <= b.end && betterHolder(b, best)) best = b
     return best
   }
   // A block and everything it's nested in — whether `ancestorId` is `b` or holds it.
@@ -1772,16 +1797,33 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
   // what's already done.
   const workBlock = blocks.filter(b => b.located).sort((a, b) => b.plannedEnd - a.plannedEnd)[0] || null
   const eveningFrom = Math.min(workBlock ? workBlock.plannedEnd : Infinity, usualLeaveMins ?? Infinity)
-  const afterWorkToday = todayCommitments.some(c => c.block && /^after work$/i.test(String(c.text || '').trim()))
+  // Your After Work block (a repeating block like Work, or one made for the
+  // day). "I'm off work" moves it to start then; until it's been started the
+  // card stays available.
+  const isAfterWorkName = (x) => /^after work$/i.test(String(x || '').replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)?\s*[—–-]\s*/i, '').trim())
+  const afterWorkBlock = blocks.find(b => isAfterWorkName(b.label)) || null
+  const AW_STARTED = 'bloom_afterwork_started_' + dateKey
+  const [awStarted, setAwStarted] = useState(() => { try { return localStorage.getItem(AW_STARTED) === '1' } catch { return false } })
+  const markAwStarted = (on) => { setAwStarted(on); try { if (on) localStorage.setItem(AW_STARTED, '1'); else localStorage.removeItem(AW_STARTED) } catch {} }
+  const afterWorkToday = awStarted
   const OFF_WORK_HIDE = 'bloom_offwork_hidden_' + dateKey
   const [offWorkHidden, setOffWorkHidden] = useState(() => { try { return localStorage.getItem(OFF_WORK_HIDE) === '1' } catch { return false } })
   const eveningTasks = (isToday && Number.isFinite(eveningFrom) && !afterWorkToday)
     ? allTasks.map(t => ({ ...t, _mins: taskMins(t) }))
         .filter(t => t._mins != null && t._mins >= eveningFrom && !t._slot && !deleted.includes(t.id)
-          && !INFLEXIBLE_TAGS.has(t.tag) && !EVENING_STAYS_TAGS.has(t.tag) && !t.person && !effectiveDone(t))
+          // Only what you actually ticked counts as done here — the walk you
+          // never got to because you were still at work isn't "over" just
+          // because its planned time went by.
+          && !INFLEXIBLE_TAGS.has(t.tag) && !EVENING_STAYS_TAGS.has(t.tag) && !t.person && !(hasCompletionRecord(t) && isDoneCheck(t.id, t.isCommitment)))
         .sort((a, b) => a._mins - b._mins)
     : []
-  const holdingEvening = !!workBlock?.stillThere && now >= eveningFrom && !offWorkHidden && eveningTasks.length > 0
+  // When you left work today (the check-in as you walked out), if you have:
+  // the evening starts then — the bus first — not when you got round to tapping.
+  const leftWorkMins = isToday && workBlock?.located && !workBlock.stillThere && workBlock.end > workBlock.start ? workBlock.end : null
+  const leftLate = leftWorkMins != null && Number.isFinite(eveningFrom) && leftWorkMins > eveningFrom
+  // Still at work, or left late and haven't started the evening yet: it waits
+  // in the Off work card rather than sitting on the timeline as if it happened.
+  const holdingEvening = (!!workBlock?.stillThere || leftLate) && now >= eveningFrom && !offWorkHidden && eveningTasks.length > 0
   const heldIds = new Set(holdingEvening ? eveningTasks.map(t => t.id) : [])
 
   const tasksWithStatus = allTasks
@@ -1806,7 +1848,7 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
     if (hiddenByCollapse(b)) continue
     const outer = outerTintsOf(b)
     const depth = outer.length
-    const overlaps = overlapsWith(b).map(o => `${o.label || 'block'} ${rangeLabel(o.start, o.end)}`)
+    const overlaps = overlapsWith(b).map(o => `${o.label || 'block'} ${rangeLabel(o.start, o.ownEnd ?? o.end)}`)
     const segFilm = (a, z) => filmOpacity(a, z, b)
     const inside = tasksWithStatus
       .filter(t => t._mins != null && t._mins >= b.start && t._mins < b.end)
@@ -1822,7 +1864,7 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
       continue
     }
     if (!inside.length && !kids.length) {
-      blockSegments.push({ id:b.id+':full', bid:b.id, depth, outer, overlaps, opacity:segFilm(b.start, b.end), start:b.start, end:b.end, color:b.color, label:b.label, icon:b.icon, blockStart:b.start, blockEnd:b.end, roundTop:true, roundBottom:true })
+      blockSegments.push({ id:b.id+':full', bid:b.id, depth, outer, overlaps, opacity:segFilm(b.start, b.end), start:b.start, end:b.end, color:b.color, label:b.label, icon:b.icon, blockStart:b.start, blockEnd:b.ownEnd ?? b.end, roundTop:true, roundBottom:true })
       blockHeadIds.add(b.id)
       continue
     }
@@ -1834,7 +1876,7 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
     const kidFirst = kids.some(k => k.start === firstMins)
     const kidLast  = kids.some(k => k.end === lastEnd)
     if (b.start < firstMins || kidFirst || b.auto) {
-      blockSegments.push({ id:b.id+':head', bid:b.id, depth, outer, overlaps, opacity:segFilm(b.start, Math.max(b.start, firstMins)), lead: b.start >= firstMins, start:b.start, end:Math.max(b.start, firstMins), color:b.color, label:b.label, icon:b.icon, blockStart:b.start, blockEnd:b.end, roundTop:true, roundBottom:false })
+      blockSegments.push({ id:b.id+':head', bid:b.id, depth, outer, overlaps, opacity:segFilm(b.start, Math.max(b.start, firstMins)), lead: b.start >= firstMins, start:b.start, end:Math.max(b.start, firstMins), color:b.color, label:b.label, icon:b.icon, blockStart:b.start, blockEnd:b.ownEnd ?? b.end, roundTop:true, roundBottom:false })
       blockHeadIds.add(b.id)
     }
     if (lastEnd < b.end || kidLast) {
@@ -2035,15 +2077,19 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
   const viewWeekday = new Date(dateKey + 'T12:00:00').getDay()
   const showOffWork = !!addCommitment && isToday && viewWeekday >= 1 && viewWeekday <= 5 && now < END_OF_DAY_MINS
     && !afterWorkToday && !offWorkHidden && eveningTasks.length > 0
-    && (holdingEvening || (Number.isFinite(eveningFrom) && now >= eveningFrom && eveningTasks.some(t => t._mins < now)))
+    && (holdingEvening || leftLate || (Number.isFinite(eveningFrom) && now >= eveningFrom && eveningTasks.some(t => t._mins < now)))
+  const [offWorkStartPick, setOffWorkStartPick] = useState(null)   // a time you set in the card
+  const offWorkStart = offWorkStartPick ?? leftWorkMins ?? Math.ceil(now / 5) * 5
   const [offWorkSkip, setOffWorkSkip] = useState(() => new Set())   // unchecked in the card
   const toggleOffWorkPick = (id) => setOffWorkSkip(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const hideOffWork = () => { setOffWorkHidden(true); try { localStorage.setItem(OFF_WORK_HIDE, '1') } catch {} }
   const startAfterWork = async () => {
     const keep = eveningTasks.filter(t => !offWorkSkip.has(t.id))
     const drop = eveningTasks.filter(t => offWorkSkip.has(t.id))
-    const start = Math.ceil(now / 5) * 5
-    const { placed, total } = lineUpFrom(start, keep)
+    const start = offWorkStart
+    // Getting home comes first: the bus (or any commute) leads the line.
+    const isCommute = (t) => /\b(bus|commute|drive home|train|subway|ride home)\b/i.test(String(t.title || t.label || ''))
+    const { placed, total } = lineUpFrom(start, [...keep.filter(isCommute).map(t => ({ ...t, _mins: -1 })), ...keep.filter(t => !isCommute(t))])
     const overrides = { ...timeOverrides }
     const prevOverrides = timeOverrides
     const prevDeleted = deleted
@@ -2058,23 +2104,34 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
       if (t.isCommitment && updateCommitment) { reverts.push({ id: t.id, changes: { date: dateKey, time: t._time || null } }); updateCommitment(t.id, { date: null, time: null }) }
       else hideToday.push(t.id)
     }
+    // Your After Work block starts now: a repeating one moves for today only;
+    // with none on the day, one is made for today.
+    const blockId = afterWorkBlock ? null : 'c-afterwork-' + Date.now()
+    if (afterWorkBlock) {
+      if (afterWorkBlock.isCommitment && updateCommitment) {
+        const c = todayCommitments.find(x => x.id === afterWorkBlock.id)
+        reverts.push({ id: afterWorkBlock.id, changes: { time: c?.time || null } })
+        updateCommitment(afterWorkBlock.id, { time: minsToHHMM(start) })
+      } else overrides[afterWorkBlock.id] = start
+    }
     setTimeOverrides(overrides)
     localStorage.setItem('vivian_timeshift_' + dateKey, JSON.stringify(overrides))
     if (hideToday.length) setDeleted(prev => { const next = [...prev, ...hideToday]; localStorage.setItem('vivian_deleted_' + dateKey, JSON.stringify(next)); return next })
-    const blockId = 'c-afterwork-' + Date.now()
-    if (keep.length) {
+    markAwStarted(true)
+    if (blockId && keep.length) {
       // Awaited so this undo (which also puts the times back) is the one the
       // toast offers, not the plain "added" one the add itself registers.
       await addCommitment({ id: blockId, text: 'After Work', date: dateKey, time: minsToHHMM(start), durationMins: total,
         cat: 'personal', done: false, block: true, createdAt: new Date().toISOString() })
     }
-    setOffWorkSkip(new Set())
+    setOffWorkSkip(new Set()); setOffWorkStartPick(null)
     if (pushUndo) pushUndo('started After Work', () => {
       setTimeOverrides(prevOverrides)
       localStorage.setItem('vivian_timeshift_' + dateKey, JSON.stringify(prevOverrides))
       setDeleted(prevDeleted); localStorage.setItem('vivian_deleted_' + dateKey, JSON.stringify(prevDeleted))
       reverts.forEach(r => updateCommitment && updateCommitment(r.id, r.changes))
-      if (keep.length && deleteCommitment) deleteCommitment(blockId)
+      if (blockId && keep.length && deleteCommitment) deleteCommitment(blockId)
+      markAwStarted(false)
     })
   }
 
@@ -2936,11 +2993,17 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
       {showOffWork && (
         <section data-testid="off-work" style={{ margin:'10px 0 12px', padding:'12px 14px', borderRadius:16, background:'var(--card, white)', border:'1px solid var(--border)', boxShadow:'0 4px 14px rgba(60,72,88,.05)' }}>
           <div style={{ fontSize:14.5, fontWeight:650, color:'var(--text)' }}>
-            <span aria-hidden="true">🌙</span> {holdingEvening ? 'Still at work — your evening is waiting' : 'Off work?'}
+            <span aria-hidden="true">🌙</span> {workBlock?.stillThere ? 'Still at work — your evening is waiting' : leftWorkMins != null ? `You left work at ${fmtTimeLabel(leftWorkMins)} — your evening is waiting` : 'Off work?'}
           </div>
           <div style={{ fontSize:12, color:'var(--muted)', marginTop:3, lineHeight:1.45 }}>
-            Keep checked what you still want tonight. It starts from when you tap, back to back.
+            Keep checked what you still want tonight, back to back from{leftWorkMins != null && offWorkStartPick == null ? ' when you left' : ''}:
           </div>
+          <label style={{ display:'flex', alignItems:'center', gap:8, marginTop:7, fontSize:13, color:'var(--text)' }}>
+            Starting at
+            <input type="time" data-testid="off-work-time" value={minsToHHMM(offWorkStart)}
+              onChange={e => { const [h, m] = (e.target.value || '').split(':').map(Number); if (Number.isFinite(h) && Number.isFinite(m)) setOffWorkStartPick(h * 60 + m) }}
+              style={{ padding:'4px 8px', borderRadius:9, border:'1px solid var(--border)', fontSize:13, fontFamily:'DM Sans,sans-serif', background:'white', color:'var(--text)' }} />
+          </label>
           <div style={{ marginTop:8 }}>
             {eveningTasks.map(t => {
               const on = !offWorkSkip.has(t.id)
@@ -3214,7 +3277,7 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
             const emitNow = wantNow && !nowState.done && i===nowInsertIdx
             if (emitNow) nowState.done = true
             return [...before, (
-              <div key={task._key||task.id} data-task-row={task.id} data-start-mins={task._mins ?? ''} className={spotlight===task.id ? 'task-spotlight' : undefined}>
+              <div key={task._key||task.id} data-task-row={task.id} data-start-mins={task._mins ?? ''} data-in-block={inBlockId || ''} className={spotlight===task.id ? 'task-spotlight' : undefined}>
                 {emitNow&&<NowMarker now={now} bandTint={(myBand && (joinHead || prevSameRoutine)) ? myTint : null} bandOpacity={inBlockId ? filmOpacity(task._mins, tEnd, blockById(inBlockId)) : 0.5} outerTints={myOuter}/>}
                 {gapEl}
                 {routineHead}
