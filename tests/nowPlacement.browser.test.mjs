@@ -1,10 +1,13 @@
-// Where "now" sits on the day, in a real browser against a stand-in Supabase.
+// Where things sit on the day once you get to work, in a real browser against
+// a stand-in Supabase.
 //
-// 8:34 AM: you've just got to work, during comps (8:30–9:30). Work runs on
-// where you are, so it starts at 8:34 — and it used to get filed under comps
-// as if comps had run over into it, stretching comps to 5:04 PM. Fold a block
-// up with "now" inside it and the now-line used to skip ahead to the next
-// task still showing: tonight's walk.
+// Work is set for 8:30 and runs on where you are; today you got in at 8:34.
+// What's planned inside Work rides along: comps (8:30–9:30), the flow run and
+// clock-in all move 4 minutes and stay inside Work. A meeting keeps its time,
+// and so does anything you move by hand. Comps used to stay at 8:30, poke out
+// ahead of Work, and swallow the whole workday as if it had run over. And
+// with a block folded up around "now", the now-line used to skip ahead to the
+// next task still showing: tonight's walk.
 //
 // Builds its own copy of the app (into dist-offwork/) pointed at the stand-in.
 import { chromium } from 'playwright'
@@ -37,12 +40,13 @@ function seed() {
   return {
     place_events: [{ task_id: null, kind: 'ping', lat: WORK.lat, lng: WORK.lng, at: isoDec(3, 8, 34) }],   // today: got to work at 8:34
     recurring_tasks: [
-      rec('r-work', '9:00 AM — Work', 'career', WEEKDAYS),
+      rec('r-work', '8:30 AM — Work', 'career', WEEKDAYS),
       rec('r-clockin', '9:30 AM — Clock In', 'career', WEEKDAYS),
       rec('r-afterwork', '5:45 PM — After Work', 'personal', WEEKDAYS),
       rec('r-walk', '6:30 PM — Walk Prince', 'personal'),
     ],
-    commitments: [one('c-comps', 'Comps', '08:30:00', 60), one('c-flow', 'Run Flow', '09:30:00', 255)],
+    commitments: [one('c-comps', 'Comps', '08:30:00', 60), one('c-flow', 'Run Flow', '09:30:00', 255),
+      { ...one('c-meet', 'Lab meeting', '14:00:00', 30), cat: 'meeting' }],
     kv_store: [
       { user_id: UID, key: 'recurring_meta', value: {
         'r-work': { block: true, durationMins: 510, location: WORK },
@@ -142,17 +146,17 @@ async function openAt(clock, opts) {
   page.on('pageerror', e => errors.push(String(e)))
   await page.clock.install({ time: clock })
   await page.goto(ORIGIN + BASE + '__seed')
-  await page.evaluate(({ session, UID, EMAIL, collapsed }) => {
+  await page.evaluate(({ session, UID, EMAIL, collapsed, pins }) => {
     localStorage.setItem('sb-localhost-auth-token', JSON.stringify(session))
     localStorage.setItem('bloom_last_account', JSON.stringify({ id: UID, email: EMAIL, at: Date.now() }))
     if (collapsed) localStorage.setItem('vivian_collapsed_blocks', JSON.stringify(collapsed))
-  }, { session, UID, EMAIL, collapsed: opts?.collapsed || null })
+    if (pins) localStorage.setItem('bloom_ride_pins_2026-12-03', JSON.stringify(pins))
+  }, { session, UID, EMAIL, collapsed: opts?.collapsed || null, pins: opts?.pins || null })
   await page.goto(ORIGIN + BASE)
   await page.waitForSelector('#root > *')
   await page.waitForTimeout(2500)
   return { ctx, page }
 }
-const startOf = async (page, id) => { const r = page.locator(`[data-task-row="${id}"]`).first(); return (await r.count()) ? Number(await r.getAttribute('data-start-mins')) : null }
 
 // Top edge of the now-line's dot, of a task's row, and of a piece of text.
 const yOf = async (loc) => { if (!(await loc.count())) return null; const b = await loc.first().boundingBox(); return b ? b.y : null }
@@ -160,25 +164,37 @@ const nowY = (page) => yOf(page.locator('[data-now-nodule]'))
 const rowY = (page, id) => yOf(page.locator(`[data-task-row="${id}"]`))
 const textY = (page, re) => yOf(page.getByText(re))
 
-console.log('\n— 8:34 AM, just got to work, during comps —')
+const startOf = async (page, id) => { const r = page.locator(`[data-task-row="${id}"]`).first(); return (await r.count()) ? Number(await r.getAttribute('data-start-mins')) : null }
+
+console.log('\n— 8:34 AM, just got to work —')
 let { ctx, page } = await openAt(new Date(2026, 11, 3, 8, 34))
 ok('Work starts when you got there, 8:34', await page.getByText(/8:34 AM\s*[–-]\s*5:04 PM/).count() > 0)
-ok('comps keeps its own hour', await page.getByText(/8:30\s*[–-]\s*9:30 AM/).count() > 0)
-ok('no "overlaps" warning for getting to work during comps', await page.getByTestId('block-overlap').count() === 0)
-ok('comps isn\u2019t stretched over the workday', await page.getByText(/8:30 AM\s*[–-]\s*5:04 PM/).count() === 0)
+ok('comps rides along: 8:34 – 9:34', await page.getByText(/8:34\s*[–-]\s*9:34 AM/).count() > 0)
+ok('comps isn\u2019t left at 8:30', await page.getByText(/8:30\s*[–-]\s*9:30 AM/).count() === 0)
+ok('the flow run follows: 9:34 – 1:49', await page.getByText(/9:34 AM\s*[–-]\s*1:49 PM/).count() > 0)
+ok('clock in moves to 9:34', await startOf(page, 'r-clockin') === 9 * 60 + 34, await startOf(page, 'r-clockin'))
 ok('clock in files under Run Flow, in Work', await page.locator('[data-task-row="r-clockin"]').first().getAttribute('data-in-block') === 'c-flow')
+ok('the meeting keeps its time, 2:00', await startOf(page, 'c-meet') === 14 * 60, await startOf(page, 'c-meet'))
+ok('tonight\u2019s walk is untouched, 6:30', await startOf(page, 'r-walk') === 18 * 60 + 30, await startOf(page, 'r-walk'))
+ok('nothing is flagged as overlapping', await page.getByTestId('block-overlap').count() === 0)
+ok('nothing was rewritten: comps is still saved at 8:30', String(table('commitments').find(c => c.id === 'c-comps')?.time).startsWith('08:30'))
 ok('one now-line', await page.locator('[data-now-nodule]').count() === 1, await page.locator('[data-now-nodule]').count())
-ok('it sits before Run Flow (9:30), not inside it', await nowY(page) < await textY(page, /9:30 AM\s*[–-]\s*1:45 PM/), `${await nowY(page)} vs ${await textY(page, /9:30 AM\s*[–-]\s*1:45 PM/)}`)
-ok('and after comps opens (8:30)', await nowY(page) > await textY(page, /8:30\s*[–-]\s*9:30 AM/))
+ok('it sits before the flow run', await nowY(page) < await textY(page, /9:34 AM\s*[–-]\s*1:49 PM/), `${await nowY(page)} vs ${await textY(page, /9:34 AM\s*[–-]\s*1:49 PM/)}`)
 if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-open.png', fullPage: true })
 await ctx.close()
 
-console.log('\n— 9:10, with comps and Work folded up —')
-;({ ctx, page } = await openAt(new Date(2026, 11, 3, 9, 10), { collapsed: { 'c-comps': true, 'r-work': true } }))
+console.log('\n— a time you set yourself stays put —')
+;({ ctx, page } = await openAt(new Date(2026, 11, 3, 8, 34), { pins: ['c-flow'] }))
+ok('the flow run you placed stays at 9:30', await page.getByText(/9:30 AM\s*[–-]\s*1:45 PM/).count() > 0)
+ok('comps still rides', await page.getByText(/8:34\s*[–-]\s*9:34 AM/).count() > 0)
+await ctx.close()
+
+console.log('\n— 9:10, with Work folded up —')
+;({ ctx, page } = await openAt(new Date(2026, 11, 3, 9, 10), { collapsed: { 'r-work': true } }))
 ok('Work is one row', await rowY(page, 'r-clockin') === null)
 ok('one now-line', await page.locator('[data-now-nodule]').count() === 1, await page.locator('[data-now-nodule]').count())
-ok('the now-line stays with them, above After Work', await nowY(page) < await textY(page, /5:45\s*[–-]\s*10:00 PM/), `${await nowY(page)} vs ${await textY(page, /5:45\s*[–-]\s*10:00 PM/)}`)
-ok('right under comps\u2019 row', await nowY(page) > await textY(page, /8:30\s*[–-]\s*9:30 AM/) && await nowY(page) < await textY(page, /8:34 AM\s*[–-]\s*5:04 PM/))
+ok('the now-line sits right under Work\u2019s row', await nowY(page) > await textY(page, /8:34 AM\s*[–-]\s*5:04 PM/))
+ok('above After Work', await nowY(page) < await textY(page, /5:45\s*[–-]\s*10:00 PM/), `${await nowY(page)} vs ${await textY(page, /5:45\s*[–-]\s*10:00 PM/)}`)
 ok('tonight\u2019s walk doesn\u2019t offer "Start now" (clock in is next, folded away)', await page.locator('[data-task-row="r-walk"]').getByText(/Start now/).count() === 0)
 if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-folded.png', fullPage: true })
 await ctx.close()

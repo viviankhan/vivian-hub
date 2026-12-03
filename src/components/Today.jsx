@@ -1242,11 +1242,20 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function Today({ locationSlot = null, placesExtras = null, todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
+export default function Today({ locationSlot = null, placesExtras = null, todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment: saveCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlLog = [], wlEmotions, persistWlEmotions, onOpenWellness,
   wlRules, wlAbsence = null, onResolveAbsence,
   jumpTo = null, onJumpConsumed }) {
   const [now,         setNow]         = useState(nowMins())
+  // What's riding along with a block that runs on where you are (see `rideOf`
+  // below): id → minutes moved. Giving one of those a time of your own takes
+  // it out of the ride for the day, so it stays where you put it.
+  const rideRef = useRef({ rides: {}, stored: {}, pin: () => {} })
+  const updateCommitment = saveCommitment ? (id, changes, opts) => {
+    const r = rideRef.current
+    if (changes && changes.time && r.rides[id] && hhmmToMins(changes.time) !== r.stored[id]) r.pin(id)
+    return saveCommitment(id, changes, opts)
+  } : saveCommitment
   // Which day IS today. Held in state and re-read as the clock moves, never
   // frozen at mount: an installed app is rarely relaunched, so it routinely
   // sits open (or asleep in the background) across midnight.
@@ -1306,6 +1315,9 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
     return next
   })
   const [shiftResult, setShiftResult] = useState(null)
+  const [ridePins, setRidePins] = useState(()=>{
+    try { return JSON.parse(localStorage.getItem('bloom_ride_pins_'+todayKey())||'[]') } catch { return [] }
+  })
   const [customTasks, setCustomTasks] = useState(()=>{
     try { return JSON.parse(localStorage.getItem('vivian_custom_'+todayKey())||'[]') } catch { return [] }
   })
@@ -1383,6 +1395,7 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
     setCustomTasks(ra('vivian_custom_' + viewDate))
     setDeleted(ra('vivian_deleted_' + viewDate))
     setTimeOverrides(ro('vivian_timeshift_' + viewDate))
+    setRidePins(ra('bloom_ride_pins_' + viewDate))
   }, [viewDate])
 
   // Recurring instances for this day come from the SAME shared computation the
@@ -1432,9 +1445,10 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
   // a morning at work only says you were there by then. So a sighting moves
   // the block earlier (you got in early) but never later; a Shortcut's
   // arrival (startExact) is the real time and is used as is.
+  let ridesNow = {}   // filled in below, once the located blocks are known
   const blockWindow = (x, id, baseMins, dur) => {
     const arrived = stampMins(x.startedAt)
-    const planned = blockStart(id, baseMins)
+    const planned = blockStart(id, baseMins) + (ridesNow[id] || 0)
     const s = arrived == null ? planned : (x.startExact || arrived < planned) ? arrived : planned
     const left = arrived != null ? stampMins(x.endedAt) : null
     // Still there after it was due to end (today, no departure yet): it runs
@@ -1447,13 +1461,47 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
       : s + dur
     return { start: s, end, plannedEnd: s + dur, located: arrived != null, stillThere }
   }
+  // What's planned inside a located block rides along with it. Work is set
+  // for 8:30 and you get in at 8:34: comps (8:30–9:30), the flow run after it
+  // and clock-in all move 4 minutes too, keeping their spacing, instead of
+  // comps poking out ahead of the workday. Worked out fresh each time, never
+  // saved, so nothing is rewritten and other days are untouched. What stays
+  // put: class, meetings, deadlines and urgent things, and anything you've
+  // given a time of your own today.
+  const locShifts = [
+    ...todayCommitments.filter(c => c.block && c.time && c.durationMins).map(c => ({ x:c, id:c.id, base:hhmmToMins(c.time), dur:c.durationMins })),
+    ...templateTodos.filter(o => o.block && o._time && o._dur).map(o => ({ x:o, id:o.id, base:hhmmToMins(o._time), dur:o._dur })),
+  ].map(({ x, id, base, dur }) => {
+    const planned = blockStart(id, base)
+    const w = blockWindow(x, id, base, dur)
+    return w.located && w.start !== planned ? { id, from: planned, to: planned + dur, delta: w.start - planned } : null
+  }).filter(Boolean)
+  const rideOf = (id, tag, baseMins) => {
+    if (baseMins == null || !locShifts.length || timeOverrides[id] != null || ridePins.includes(id) || INFLEXIBLE_TAGS.has(tag)) return 0
+    if (locShifts.some(sh => sh.id === id)) return 0
+    const sh = locShifts.find(sh => baseMins >= sh.from && baseMins < sh.to)
+    const to = sh ? baseMins + sh.delta : -1
+    return (to >= 0 && to < 24 * 60) ? sh.delta : 0
+  }
+  const rides = {}, storedMins = {}
+  for (const c of todayCommitments) if (c.time) { const b = hhmmToMins(c.time), d = rideOf(c.id, c.cat, b); if (d) { rides[c.id] = d; storedMins[c.id] = b } }
+  for (const o of templateTodos) if (o._time) { const d = rideOf(o.id, o.cat || o.tag, hhmmToMins(o._time)); if (d) rides[o.id] = d }
+  rideRef.current = { rides, stored: storedMins, pin: (id) => setRidePins(prev => {
+    if (prev.includes(id)) return prev
+    const next = [...prev, id]
+    try { localStorage.setItem('bloom_ride_pins_' + dateKey, JSON.stringify(next)) } catch {}
+    return next
+  }) }
+  ridesNow = rides
+  // Where an event starts today: moved by hand, else riding, else as planned.
+  const startToday = (id, baseMins) => blockStart(id, baseMins) + (rides[id] || 0)
   // An event with something scheduled inside it becomes a block for the day,
   // so what's inside nests in it (see lib/autoBlocks.js). Read off the day as
   // it stands — including any times moved for just today.
   const inRoutine = (x) => !!x.routine && (routines || []).some(r => r.id === x.routine)
   const autoBlocks = autoBlockIds([
-    ...todayCommitments.filter(c => c.time).map(c => ({ id:c.id, start:blockStart(c.id, hhmmToMins(c.time)), dur:c.durationMins || 0, block:!!c.block, inRoutine:inRoutine(c) })),
-    ...templateTodos.filter(o => o._time).map(o => ({ id:o.id, start:blockStart(o.id, hhmmToMins(o._time)), dur:o._dur || 0, block:!!o.block, inRoutine:inRoutine(o) })),
+    ...todayCommitments.filter(c => c.time).map(c => ({ id:c.id, start:startToday(c.id, hhmmToMins(c.time)), dur:c.durationMins || 0, block:!!c.block, inRoutine:inRoutine(c) })),
+    ...templateTodos.filter(o => o._time).map(o => ({ id:o.id, start:startToday(o.id, hhmmToMins(o._time)), dur:o._dur || 0, block:!!o.block, inRoutine:inRoutine(o) })),
   ])
   const isBlockLike = (x) => !!x.block || autoBlocks.has(x.id)
   const blocks = [
@@ -1706,6 +1754,13 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
       return { ...t, label: shiftLabelTime(t.label, timeOverrides[t.id]), _time: minsToHHMM(timeOverrides[t.id]) }
     }
     return t
+  }).map(t => {
+    // Riding along with a located block (see rideOf). A later piece of a task
+    // done in pieces keeps its own time.
+    const d = t._slot ? 0 : rides[t.id]
+    if (!d || t._time == null) return t
+    const m = hhmmToMins(t._time) + d
+    return { ...t, label: shiftLabelTime(t.label, m), _time: minsToHHMM(m) }
   })
   // A task's authoritative start minutes: commitments from their stored time
   // (so gutter, order, and "now" always match the shown range); todos from the
@@ -1881,7 +1936,9 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
     // swallowed by the inner block's band.
     const kidFirst = kids.some(k => k.start === firstMins)
     const kidLast  = kids.some(k => k.end === lastEnd)
-    if (b.start < firstMins || kidFirst || b.auto) {
+    // (A located block too: its times are where you were, so they're always
+    // worth reading, even when its first task starts the minute you got in.)
+    if (b.start < firstMins || kidFirst || b.auto || b.located) {
       blockSegments.push({ id:b.id+':head', bid:b.id, depth, outer, overlaps, opacity:segFilm(b.start, Math.max(b.start, firstMins)), lead: b.start >= firstMins, start:b.start, end:Math.max(b.start, firstMins), color:b.color, label:b.label, icon:b.icon, blockStart:b.start, blockEnd:b.ownEnd ?? b.end, roundTop:true, roundBottom:false })
       blockHeadIds.add(b.id)
     }

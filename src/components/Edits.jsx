@@ -5,6 +5,16 @@
 const EDIT_LOG = [
   {
     date: '2026-12-03',
+    summary: 'What is planned inside Work moves with it when you get there',
+    changes: [
+      'Work runs on where you are, and now so does everything planned inside it. Work set for 8:30 and you walk in at 8:34: comps, the flow run and clock-in all move 4 minutes and keep their spacing, instead of comps staying at 8:30 and poking out ahead of Work. Early works the same way',
+      'What stays put: class, meetings, deadlines and urgent things, anything you move by hand that day, and everything outside Work (the evening)',
+      'Nothing is rewritten. The saved times are untouched, so the editor, the Calendar and reminders still use the planned time, and other days are unaffected',
+      'Work always shows its own times at the top, even when its first task starts the minute you arrive',
+    ]
+  },
+  {
+    date: '2026-12-03',
     summary: 'The now-line stays where the clock is; Work is not filed under comps',
     changes: [
       'Getting to work during another event (comps 8:30–9:30, you walk in at 8:34) no longer files the whole workday under that event or stretches it to 5:04 PM. Comps keeps its hour, Work sits beside it, and there is no "Overlaps" warning for it',
