@@ -57,6 +57,7 @@ const spotKey = (p) => `${(p.name || '').trim().toLowerCase()}@${p.lat.toFixed(4
 // outside every place you've named is its own stop with no name (on the bus,
 // walking over), which you can name later. Rows without a location (an
 // item's arrive/leave) are skipped.
+const IN_TRANSIT_GAP_MS = 10 * 60 * 1000
 export function checkinStops(events, places) {
   const pings = (events || [])
     .filter(ev => ev && ev.kind === 'ping' && Number.isFinite(ev.lat) && Number.isFinite(ev.lng))
@@ -69,11 +70,15 @@ export function checkinStops(events, places) {
     const key = place ? spotKey(place) : null
     const last = stops[stops.length - 1]
     if (last && (key ? last.key === key : (!last.key && distanceMeters(last, p) <= DEFAULT_RADIUS_M))) continue
+    // On the move (OwnTracks reports every few hundred metres): a string of
+    // unnamed check-ins minutes apart is one trip, not a dozen stops.
+    if (last && !key && !last.key && p.at - (last.lastAt ?? last.start) < IN_TRANSIT_GAP_MS) { last.lastAt = p.at; continue }
     if (last) last.end = p.at
     stops.push(place
       ? { key, name: place.name || '', lat: place.lat, lng: place.lng, start: p.at, end: null }
       : { key: null, name: '', lat: p.lat, lng: p.lng, start: p.at, end: null })
   }
+  for (const st of stops) delete st.lastAt
   return stops
 }
 

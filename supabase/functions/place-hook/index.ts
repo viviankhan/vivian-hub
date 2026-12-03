@@ -7,6 +7,14 @@
 //     shortcut fills in where the phone is; Bloom matches it to your places.
 //         GET /functions/v1/place-hook?k=<your key>&lat=<latitude>&lng=<longitude>
 //
+//   • OwnTracks (the iPhone app that reports where you are in the background,
+//     no Shortcuts). In its HTTP mode it POSTs JSON here:
+//         POST /functions/v1/place-hook?k=<your key>
+//         { "_type": "location", "lat": 44.02, "lon": -92.47, "tst": 1764803400 }
+//     Each location becomes a check-in at the time it was taken (tst), so ones
+//     it queued without signal land when they happened. Anything else it sends
+//     (waypoints, status) is acknowledged and ignored. It wants a JSON reply.
+//
 //   • One item's arrive/leave (the first version, kept so old automations
 //     still work).
 //         GET /functions/v1/place-hook?k=<your key>&t=<item id>&e=arrive|leave
@@ -101,6 +109,42 @@ const coord = (s: string | null, max: number) => {
 Deno.serve(async (req) => {
   if (req.method !== 'GET' && req.method !== 'POST') return say('Method not allowed', 405)
   const q = new URL(req.url).searchParams
+  // OwnTracks: a JSON body instead of query fields. It reads a JSON array
+  // back (commands for the app), so it always gets [].
+  // deno-lint-ignore no-explicit-any
+  let ot: any = null
+  if (req.method === 'POST' && (req.headers.get('content-type') || '').includes('json')) {
+    try { ot = await req.json() } catch { ot = null }
+  }
+  if (ot && typeof ot === 'object') {
+    const ack = (status = 200) => new Response('[]', { status, headers: { 'Content-Type': 'application/json' } })
+    const okey = (q.get('k') || '').trim()
+    if (!okey) return ack(400)
+    if (ot._type !== 'location') return ack()
+    const olat = Number(ot.lat), olng = Number(ot.lon)
+    if (!Number.isFinite(olat) || !Number.isFinite(olng) || Math.abs(olat) > 90 || Math.abs(olng) > 180) return ack()
+    // A fix worse than ~300 m (indoors, just woke up) would put you in the wrong place.
+    if (Number.isFinite(Number(ot.acc)) && Number(ot.acc) > 300) return ack()
+    const found = await db(`place_hook_keys?key=eq.${encodeURIComponent(okey)}&select=user_id`)
+    if (!found.ok) return ack(502)
+    const [own] = await found.json()
+    if (!own) return ack(403)
+    const tsMs = Number(ot.tst) * 1000
+    const at = Number.isFinite(tsMs) && tsMs > Date.now() - 7 * 864e5 && tsMs <= Date.now() + 6e4 ? new Date(tsMs).toISOString() : new Date().toISOString()
+    // Still where the last check-in put you (within ~100 m, under half an
+    // hour ago): nothing new to say, so it isn't stored. Only moves matter —
+    // a stop runs until the next check-in somewhere else.
+    const prevQ = await db(`place_events?user_id=eq.${own.user_id}&kind=eq.ping&select=lat,lng,at&at=lte.${encodeURIComponent(at)}&order=at.desc&limit=1`)
+    const [pv] = prevQ.ok ? await prevQ.json() : []
+    if (pv && Date.parse(at) - Date.parse(pv.at) < 30 * 60 * 1000
+      && Math.abs(pv.lat - olat) < 0.0009 && Math.abs(pv.lng - olng) < 0.0013) return ack()
+    const put = await db('place_events', { method: 'POST', headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({ user_id: own.user_id, kind: 'ping', lat: olat, lng: olng, at }) })
+    if (!put.ok) return ack(502)
+    // Only a fresh fix can mean you just got somewhere.
+    if (Date.now() - Date.parse(at) < 10 * 60 * 1000) await sendArrivals(own.user_id, olat, olng)
+    return ack()
+  }
   const key = (q.get('k') || '').trim()
   const task = (q.get('t') || '').trim()
   const kind = (q.get('e') || '').trim()
