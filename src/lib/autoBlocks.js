@@ -17,8 +17,9 @@
 
 // items: [{ id, start (minutes), dur (minutes, 0 for a point in time), block, inRoutine }]
 // Returns the ids of the plain events (not already blocks) that wholly contain
-// a strictly shorter event. Two events of the same length never swallow each
-// other; one that only partly overlaps another is left alone.
+// a strictly shorter event, or that are still going when a block starts. Two
+// events of the same length never swallow each other; otherwise one that only
+// partly overlaps another is left alone.
 // The shortest event that can hold another one.
 export const MIN_CONTAINER_MINS = 30
 
@@ -34,7 +35,10 @@ export function autoBlockIds(items) {
     const holds = timed.some(x => {
       if (x.id === c.id) return false
       const xDur = x.dur || 0
-      return xDur < cDur && x.start >= c.start && x.start < cEnd && x.start + xDur <= cEnd
+      if (xDur < cDur && x.start >= c.start && x.start < cEnd && x.start + xDur <= cEnd) return true
+      // A block that starts while this is still going is swallowed by it
+      // (staining that runs into After Work), however long the block runs.
+      return !!x.block && x.start > c.start && x.start < cEnd
     })
     if (holds) out.add(c.id)
   }

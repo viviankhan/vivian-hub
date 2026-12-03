@@ -45,6 +45,10 @@ eq('a 30-minute one can',
   ids([ev('call', 570, 30), ev('note', 580, 5)]), ['call'])
 eq('untimed items are ignored',
   ids([ev('a', 540, 60), { id:'b', start:null, dur:0 }]), [])
+eq('staining still going when After Work starts swallows it',
+  ids([ev('stain', 1000, 225), { ...ev('after', 1065, 255), block:true }]), ['stain'])
+eq('…but not a block that starts after it ends',
+  ids([ev('stain', 1000, 60), { ...ev('after', 1065, 255), block:true }]), [])
 
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

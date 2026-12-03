@@ -32,22 +32,25 @@ const HOME = { lat: 44.0486, lng: -92.4924 }
 const iso = (d, h, m) => new Date(2026, 10, d, h, m).toISOString()
 const isoDec = (d, h, m) => new Date(2026, 11, d, h, m).toISOString()
 
-function seed() {
+function seed({ leftAt = null, bus = false } = {}) {
   const pings = []
   // Mon Nov 23 – Wed Dec 2: arrive 9:00, next check-in elsewhere at 5:45.
   for (const [mo, d] of [[10, 23], [10, 24], [10, 25], [10, 27], [10, 30], [11, 1], [11, 2]]) {
     const mk = (h, m) => new Date(2026, mo, d, h, m).toISOString()
     pings.push({ task_id: null, kind: 'ping', ...WORK, at: mk(9, 0) }, { task_id: null, kind: 'ping', ...HOME, at: mk(17, 45) })
   }
-  pings.push({ task_id: null, kind: 'ping', lat: WORK.lat, lng: WORK.lng, at: isoDec(3, 9, 0) })   // today: still at work
+  pings.push({ task_id: null, kind: 'ping', lat: WORK.lat, lng: WORK.lng, at: isoDec(3, 9, 0) })   // today: at work
+  if (leftAt) pings.push({ task_id: null, kind: 'ping', ...HOME, at: isoDec(3, ...leftAt) })        // …and left
   const rec = (id, label, cat, days = []) => ({ id, user_id: UID, type: 'today', label, cat, days, start_date: null, end_date: null, note: null, carry: false })
   return {
     place_events: pings.map(p => ({ task_id: p.task_id, kind: p.kind, lat: p.lat, lng: p.lng, at: p.at })),
     recurring_tasks: [
       rec('r-work', '9:00 AM — Work', 'career', ['monday', 'tuesday', 'wednesday', 'thursday', 'friday']),
+      rec('r-afterwork', '5:45 PM — After Work', 'personal', ['monday', 'tuesday', 'wednesday', 'thursday', 'friday']),
       rec('r-walk', '6:30 PM — Walk Prince', 'personal'),
       rec('r-shower', '9:30 PM — Shower', 'health'),
       rec('r-sleep', '10:30 PM — Sleep Tight', 'sleep'),
+      ...(bus ? [rec('r-bus', '5:45 PM — Bus Ride', 'personal', ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'])] : []),
     ],
     commitments: [
       { id: 'c-stain', user_id: UID, text: 'Stain', date: '2026-12-03', time: '16:40:00', duration_mins: 225, cat: 'career', done: false, created_at: '2026-12-01T00:00:00Z' },
@@ -57,9 +60,11 @@ function seed() {
     kv_store: [
       { user_id: UID, key: 'recurring_meta', value: {
         'r-work': { block: true, durationMins: 480, location: WORK },
+        'r-afterwork': { block: true, durationMins: 255, freq: 'weekly' },
         'r-walk': { routine: 'night', durationMins: 20, freq: 'daily' },
         'r-shower': { routine: 'night', durationMins: 30, freq: 'daily' },
         'r-sleep': { routine: 'night', freq: 'daily' },
+        'r-bus': { durationMins: 30, freq: 'weekly' },
       } },
       { user_id: UID, key: 'routine_groups', value: [{ id: 'morning', name: 'Morning routine', tint: '#FBE79E' }] },
     ],
@@ -146,8 +151,8 @@ const ok = (n, c, x = '') => { if (c) { pass++; console.log('  ok  ', n) } else 
 const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' })
 const errors = []
 
-async function openAt(clock) {
-  db.tables = seed()
+async function openAt(clock, opts) {
+  db.tables = seed(opts)
   const ctx = await browser.newContext({ viewport: { width: 430, height: 1400 }, serviceWorkers: 'block' })
   await ctx.route('https://nominatim.openstreetmap.org/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }))
   const page = await ctx.newPage()
@@ -169,6 +174,7 @@ console.log('\n— 4:30 PM, still working hours —')
 let { ctx, page } = await openAt(new Date(2026, 11, 3, 16, 30))
 ok('no card yet', await page.getByTestId('off-work').count() === 0)
 ok('walk is on the timeline at 6:30', await startOf(page, 'r-walk') === 18 * 60 + 30, await startOf(page, 'r-walk'))
+ok('the After Work block is on the day, 5:45 – 10:00 PM', await page.getByText(/5:45\s*[–-]\s*10:00 PM/).count() > 0)
 await ctx.close()
 
 console.log('\n— 6:10 PM, still at work —')
@@ -190,17 +196,17 @@ await page.getByTestId('off-work-start').click(); await page.waitForTimeout(1500
 ok('the card goes away', await page.getByTestId('off-work').count() === 0)
 ok('walk starts now, 6:10', await startOf(page, 'r-walk') === 18 * 60 + 10, await startOf(page, 'r-walk'))
 ok('shower right after, 6:30', await startOf(page, 'r-shower') === 18 * 60 + 30, await startOf(page, 'r-shower'))
-const blk = table('commitments').find(c => /^c-afterwork-/.test(c.id))
-ok('an After Work block from 6:10 for 50 min', blk && blk.text === 'After Work' && blk.time === '18:10' && blk.duration_mins === 50, JSON.stringify(blk))
-const meta = table('kv_store').find(r => r.key === 'commitment_meta')?.value || {}
-ok('…saved as a block', blk && meta[blk.id]?.block === true, JSON.stringify(blk && meta[blk.id]))
+ok('your After Work block moved to start at 6:10', await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_timeshift_2026-12-03') || '{}')['r-afterwork']) === 18 * 60 + 10, JSON.stringify(await page.evaluate(() => Object.entries(localStorage).filter(([k]) => /timeshift/.test(k)))))
+ok('no second After Work block was made', !table('commitments').some(c => /^c-afterwork-/.test(c.id)))
+ok('walk nests in After Work, which the staining swallows',
+  await page.locator('[data-task-row="r-walk"]').first().getAttribute('data-in-block') === 'r-afterwork')
 ok('the unchecked one-off went to Inbox tasks (no date)', table('commitments').find(c => c.id === 'c-call')?.date === null, JSON.stringify(table('commitments').find(c => c.id === 'c-call')))
 ok('DnD untouched', await page.getByText(/7:30\s*[–-]\s*9:30 PM/).count() > 0)
 ok('undo offers to take it all back', await page.getByText(/started After Work/).count() > 0)
 if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true })
 if (await page.getByRole('button', { name: 'Undo' }).count()) {
   await page.getByRole('button', { name: 'Undo' }).last().click(); await page.waitForTimeout(1500)
-  ok('undo: the block is gone', !table('commitments').some(c => /^c-afterwork-/.test(c.id)))
+  ok('undo: After Work back at 5:45', await page.getByText(/5:45\s*[–-]\s*10:00 PM/).count() > 0)
   ok('undo: the call is back on today', table('commitments').find(c => c.id === 'c-call')?.date === '2026-12-03')
   ok('undo: the card is back (still at work)', await page.getByTestId('off-work').count() === 1)
   await page.getByTestId('off-work-start').click(); await page.waitForTimeout(1500)
@@ -215,6 +221,22 @@ console.log('\n— "Keep my evening as planned" —')
 await page.getByRole('button', { name: 'Keep my evening as planned' }).click(); await page.waitForTimeout(600)
 ok('the card goes away', await page.getByTestId('off-work').count() === 0)
 ok('walk is back at 6:30', await startOf(page, 'r-walk') === 18 * 60 + 30, await startOf(page, 'r-walk'))
+await ctx.close()
+
+console.log('\n— left Guggenheim at 6:40, opened Bloom at 7:05 —')
+;({ ctx, page } = await openAt(new Date(2026, 11, 3, 19, 5), { leftAt: [18, 40], bus: true }))
+ok('the card is up', await page.getByTestId('off-work').count() === 1)
+ok('it starts from when you left, 6:40', await page.getByTestId('off-work-time').inputValue().catch(() => null) === '18:40', await page.getByTestId('off-work-time').inputValue().catch(e => String(e)))
+await page.getByTestId('off-work-start').click(); await page.waitForTimeout(1500)
+ok('the bus starts when you left, 6:40', await startOf(page, 'r-bus') === 18 * 60 + 40, await startOf(page, 'r-bus'))
+ok('walk after the bus, 7:10', await startOf(page, 'r-walk') === 19 * 60 + 10, await startOf(page, 'r-walk'))
+await ctx.close()
+
+console.log('\n— set your own start time —')
+;({ ctx, page } = await openAt(new Date(2026, 11, 3, 19, 5), { leftAt: [18, 40], bus: true }))
+await page.getByTestId('off-work-time').fill('18:50'); await page.waitForTimeout(150)
+await page.getByTestId('off-work-start').click(); await page.waitForTimeout(1500)
+ok('the bus starts at the time you set, 6:50', await startOf(page, 'r-bus') === 18 * 60 + 50, await startOf(page, 'r-bus'))
 await ctx.close()
 
 ok('no page errors', errors.length === 0, errors.join('\n'))
