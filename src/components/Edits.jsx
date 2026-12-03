@@ -4,6 +4,16 @@
 
 const EDIT_LOG = [
   {
+    date: '2026-12-03',
+    summary: 'Off work: one tap brings in your night routine',
+    changes: [
+      'Around the time you usually leave work (worked out from your iPhone check-ins, the middle of your last 10 workdays) Today shows "🌙 Off work? Start your night routine". Tap Start now and a Night routine block goes on the day from that moment, with the tasks filed under Night routine lined up back to back inside it. Stay late and you just tap later; nothing to re-time by hand',
+      'What is in it is whatever you file under Night routine in a task\'s editor. Sleep keeps its own time. Not today hides the card for the day, and Undo puts every time back',
+      'Checking off a task now checks off its subtasks too. For a repeating task it ticks that day\'s steps, only the ones for that weekday. Unchecking the task leaves the subtasks as they are',
+      'Questions to the ✨ assistant about what you did ("how long did the CD34 protocol take?") now read your subtasks as well as your notes',
+    ]
+  },
+  {
     date: '2026-12-02',
     summary: 'A task added for earlier today lands checked off',
     changes: [

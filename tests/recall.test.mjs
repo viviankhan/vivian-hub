@@ -150,5 +150,16 @@ console.log('\n— what did I do for work last week? —')
 console.log('\n— nothing found —')
 ok('says so plainly', /couldn’t find anything about “kayak”/.test(A('how did kayaking feel?').text), A('how did kayaking feel?').text)
 
+console.log('\n— what you wrote in a task\u2019s subtasks —')
+{
+  const data = { commitments: [{ id: 'c-cd34', text: 'Thaw BM & isolate CD34+', date: '2026-10-28', time: '10:40', durationMins: 365, cat: 'career', done: true, description: '',
+    subtasks: [{ id: 's1', text: 'Thaw 3 CLL bone marrow - 5 min thaw', done: true }, { id: 's2', text: 'CD34 protocol: 1 hr for 1 sample, + 15 min per extra sample', done: true }] }] }
+  const a = R.answerRecall('how long did the CD34 protocol take?', data, NOW)
+  ok('a question finds a task by its subtasks', /15 min per extra sample/.test(a.text) || (a.items || []).some(i => /15 min per extra sample/.test(JSON.stringify(i))), JSON.stringify(a).slice(0, 300))
+  ok('subtasks read as a checklist', R.subtaskLines(data.commitments[0]) === '\u2713 Thaw 3 CLL bone marrow - 5 min thaw\n\u2713 CD34 protocol: 1 hr for 1 sample, + 15 min per extra sample')
+  const did = R.doneTasks(data, at(2026, 10, 26), at(2026, 11, 1), NOW)
+  ok('what-did-I-do answers carry the subtasks', /CD34 protocol: 1 hr/.test(did[0]?.text || ''), JSON.stringify(did[0]))
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

@@ -128,6 +128,16 @@ function placeAt(stays, t) {
   return ''
 }
 
+// A task's checklist, as text: one line per subtask, ticked ones marked. People
+// write how long each step took in here ("CD34 protocol: 1 hr + 15 min per
+// extra sample"), so it's part of what happened, the same as the notes.
+export function subtaskLines(t) {
+  const subs = Array.isArray(t && t.subtasks) ? t.subtasks : []
+  return subs.filter(x => x && String(x.text || '').trim())
+    .map(x => `${x.done ? '✓' : '•'} ${String(x.text).trim()}`).join('\n')
+}
+const taskText = (c) => [c.description, subtaskLines(c)].filter(x => String(x || '').trim()).join('\n')
+
 // Flatten every record into moments: { kind, at, date, title, text, mood, photos, place, mins?, time?, taskId?, skipped? }
 export function buildMoments(data) {
   const { dayNotes = {}, journal = [], checkins = [], episodes = [], effects = [], commitments = [], stays = [] } = data
@@ -140,9 +150,9 @@ export function buildMoments(data) {
   }
   // A one-off's own notes are part of what happened too.
   for (const c of commitments || []) {
-    if (!c || !c.date || !(c.description || '').trim()) continue
+    if (!c || !c.date || !taskText(c).trim()) continue
     const at = c.time ? dateOfKey(c.date) + (+c.time.slice(0, 2) * 60 + +c.time.slice(3, 5)) * 60000 : dateOfKey(c.date) + 12 * 3600000
-    out.push({ kind: 'task', at, date: c.date, title: c.text || '', text: c.description, mood: null, photos: [], place: (c.location && c.location.name) || placeAt(stays, at), mins: c.durationMins || null, time: c.time || '', taskId: c.id })
+    out.push({ kind: 'task', at, date: c.date, title: c.text || '', text: taskText(c), mood: null, photos: [], place: (c.location && c.location.name) || placeAt(stays, at), mins: c.durationMins || null, time: c.time || '', taskId: c.id })
   }
   for (const j of journal || []) {
     const at = Date.parse(j.at); if (!Number.isFinite(at)) continue
@@ -389,7 +399,7 @@ export function doneTasks(data, from, to, now) {
     const at = startMs(c.date, c.time)
     out.push({ date: c.date, at, time: c.time || '', title: c.text || '', mins: c.durationMins || 0,
       label: (c.cats && c.cats.length ? c.cats : [c.cat]).filter(Boolean).map(id => cats.get(id) || id).join(', '),
-      text: [c.description, (data.dayNotes || {})[`${c.date}_${c.id}`]?.text].filter(Boolean).join('\n'),
+      text: [taskText(c), (data.dayNotes || {})[`${c.date}_${c.id}`]?.text].filter(Boolean).join('\n'),
       place: (c.location && c.location.name) || placeAt(data.stays || [], at), blocks })
   }
   for (const k of keys) {
