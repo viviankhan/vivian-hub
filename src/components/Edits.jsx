@@ -4,16 +4,6 @@
 
 const EDIT_LOG = [
   {
-    date: '2026-12-03',
-    summary: 'Stay late at work and your evening moves with you',
-    changes: [
-      'When your iPhone check-ins show you are still at work after the Work block was due to end, everything after it on Today slides later by the same amount. It keeps sliding while you are there, and settles at the real time once a check-in shows you left',
-      'Moved tasks say so: "Moved 45m later: you stayed at Work"',
-      'Staying put: anything you moved by hand that day, things already done, class, meetings, deadlines and urgent tasks, social plans, tasks with someone on them, sleep, and "when I get home" tasks (they already wait for you)',
-      'Nothing is re-saved. It is how Today shows the day, so leaving on time leaves everything where you planned it',
-    ]
-  },
-  {
     date: '2026-12-02',
     summary: 'A task added for earlier today lands checked off',
     changes: [

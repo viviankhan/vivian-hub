@@ -44,13 +44,6 @@ const TAG_COLORS = {
 const TAGS = ['class','lab','career','health','fitness','personal','urgent','sleep','polish']
 const INFLEXIBLE_TAGS = new Set(['class','meeting','deadline','urgent'])
 const END_OF_DAY_MINS = 22*60+30 // 10:30 PM
-// Staying late at a located block (Work): how long past its planned end before
-// the rest of the day moves along, and the most it will move while you're
-// still there with no check-in for leaving.
-const STAY_LATE_MIN_MINS = 10
-const STAY_LATE_CAP_MINS = 4 * 60
-// Kept where they are when the day moves along: plans with other people, and sleep.
-const STAYS_PUT_TAGS = new Set(['social','sleep'])
 // Breathing room left on each side of a task created by filling a free-time gap
 // — a cushion to transition out of the previous thing and into the next.
 const TRANSITION_MIN = 15
@@ -1420,14 +1413,7 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
     const planned = blockStart(id, baseMins)
     const s = arrived == null ? planned : (x.startExact || arrived < planned) ? arrived : planned
     const left = arrived != null ? stampMins(x.endedAt) : null
-    const plannedEnd = s + dur
-    // Still there after it was due to end (today, no departure yet): it runs
-    // until now — capped, in case the check-in for leaving never came.
-    const still = isToday && arrived != null && left == null && !x.endedAt
-    const end = left != null && left > s ? left
-      : still ? Math.min(Math.max(plannedEnd, now), plannedEnd + STAY_LATE_CAP_MINS)
-      : plannedEnd
-    return { start: s, end, plannedEnd, located: arrived != null }
+    return { start: s, end: left != null && left > s ? left : s + dur }
   }
   // An event with something scheduled inside it becomes a block for the day,
   // so what's inside nests in it (see lib/autoBlocks.js). Read off the day as
@@ -1697,7 +1683,7 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
       id:c.id, label:c.time?`${fmt12(c.time)} — ${c.text}`:c.text,
       title:c.text,
       note:[c.person&&`With: ${c.person}`,c.prepMin&&`Leave ${c.prepMin} min early`].filter(Boolean).join(' · '),
-      tag:c.cat||null, isCommitment:true, person:c.person||null,
+      tag:c.cat||null, isCommitment:true,
       color:c.color||null, icon:c.icon||null, _time:c.time||null, _dur:c.durationMins||null,
       // A one-off commitment can now belong to a routine (film + grouping) and
       // opt into auto-complete, just like a recurring task.
@@ -1710,32 +1696,7 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
     ...templateTodos.filter(t=>!isBlockLike(t)),
     ...customTasks,
   ]
-  // ── The evening follows you out of work ──────────────────────
-  // Stay late at a located block (Work at the office) and what comes after it
-  // moves along by however long you stayed: while you're still there it keeps
-  // sliding with the clock, and once your check-in says you've left it settles
-  // at the real time. It is a view of the day, not an edit — nothing is
-  // re-saved, so leaving on time puts everything back.
-  // What stays put: anything you moved by hand today, things that are done,
-  // fixed things (class, meetings, deadlines, urgent), plans with other people
-  // (social, or a task with someone on it), sleep, and "when I get home"
-  // tasks, which already wait for you to get there.
-  const stayedLate = blocks
-    .filter(b => b.located && b.end - b.plannedEnd >= STAY_LATE_MIN_MINS)
-    .sort((a, b) => b.end - a.end)[0] || null
-  const followsWork = (t, m) => m != null && stayedLate && m >= stayedLate.plannedEnd
-    && timeOverrides[t.id] === undefined
-    && !INFLEXIBLE_TAGS.has(t.tag) && !STAYS_PUT_TAGS.has(t.tag) && !t.person
-    && !t.location?.remindOnArrival
-    && !(hasCompletionRecord(t) && isDoneCheck(t.id, t.isCommitment))
-  const followWork = (tasks) => !stayedLate ? tasks : tasks.map(t => {
-    const m = taskMins(t)
-    if (!followsWork(t, m)) return t
-    const by = stayedLate.end - stayedLate.plannedEnd
-    return { ...t, _time: minsToHHMM(m + by), label: shiftLabelTime(t.label, m + by), _followedWork: by,
-      note: [t.note, `Moved ${durLabel(by)} later: you stayed at ${stayedLate.label || 'work'}`].filter(Boolean).join(' · ') }
-  })
-  const allTasks = followWork(applyOverrides(rawTasks))
+  const allTasks = applyOverrides(rawTasks)
 
   const timedSorted = allTasks
     .map(t=>({...t,_mins:taskMins(t)}))
@@ -3032,7 +2993,7 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
               const tEnd = (task._time && task._dur) ? hhmmToMins(task._time)+task._dur : task._mins
               advance(tEnd, r?.tint || null, 'rt-'+task.routine)
               return [...before, rtGap, (
-                <div key={task._key||task.id} data-task-row={task.id} data-start-mins={task._mins ?? ''} className={spotlight===task.id ? 'task-spotlight' : undefined}>
+                <div key={task._key||task.id} data-task-row={task.id} className={spotlight===task.id ? 'task-spotlight' : undefined}>
                   {header}
                   <TimelineBlock
                     task={task} categories={categories} status={task._status} now={now}
@@ -3096,7 +3057,7 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
             const emitNow = wantNow && !nowState.done && i===nowInsertIdx
             if (emitNow) nowState.done = true
             return [...before, (
-              <div key={task._key||task.id} data-task-row={task.id} data-start-mins={task._mins ?? ''} className={spotlight===task.id ? 'task-spotlight' : undefined}>
+              <div key={task._key||task.id} data-task-row={task.id} className={spotlight===task.id ? 'task-spotlight' : undefined}>
                 {emitNow&&<NowMarker now={now} bandTint={(myBand && (joinHead || prevSameRoutine)) ? myTint : null} bandOpacity={inBlockId ? filmOpacity(task._mins, tEnd, blockById(inBlockId)) : 0.5} outerTints={myOuter}/>}
                 {gapEl}
                 {routineHead}
