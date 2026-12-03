@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { recurringOccurrencesForDate, taskSegments, occKey, recurringActiveOn, splitTimePrefix } from '../lib/occurrences.js'
 import { findSlots } from '../lib/scheduler.js'
 import { Icon } from './IconPicker.jsx'
-import { iconColorOn, suggestGlyph } from '../lib/glyphs.jsx'
+import { iconColorOn, inkOf, suggestGlyph } from '../lib/glyphs.jsx'
 import { bloomBurst } from '../lib/bloom.js'
 import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
@@ -986,6 +986,10 @@ function TimelineBlock({ task, categories, status, now, prevColor, nextColor, ro
             <div style={{ fontSize:12, color:isCurrent?'var(--teal)':'var(--muted)', fontWeight:600, marginBottom:2, display:'flex', alignItems:'center', gap:6 }}>
               {timeLine}
               {task.isRecurring && <Icon value="glyph:repeat" size={12} color={isCurrent?'var(--teal)':'#9AA6B2'} />}
+              {/* The current time, for the task you're in. It reads here, in
+                  the card's own line, rather than floating beside the dot
+                  where it sat on top of the title or the Focus button. */}
+              {nowFrac !== null && <span data-testid="now-time" style={{ fontSize:11, fontWeight:800, color:'var(--teal)', background:'var(--cream)', padding:'1px 7px', borderRadius:8, boxShadow:'0 1px 3px rgba(0,0,0,.14)', whiteSpace:'nowrap' }}>{fmtTimeLabel(now)}</span>}
               {isOverdue && <span style={{ fontSize:10, color:'#EF4444', fontWeight:700 }}>OVERDUE</span>}
               {status==='waiting' && !isDone && (
                 <span data-testid="waiting-for-place" style={{ fontSize:10, color:'#8A6A3A', fontWeight:700, letterSpacing:.3, textTransform:'uppercase', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>
@@ -1003,7 +1007,7 @@ function TimelineBlock({ task, categories, status, now, prevColor, nextColor, ro
           </div>
           {task.note && <div style={{ fontSize:12, color:'var(--muted)', marginTop:3, lineHeight:1.4 }}>{task.note}</div>}
           <div style={{ display:'flex', gap:6, marginTop:7, flexWrap:'wrap', alignItems:'center' }}>
-            {catLabel && <span style={{ display:'inline-flex', alignItems:'center', gap:3, fontSize:9, padding:'2px 7px', borderRadius:6, background:`${color}1c`, color, fontWeight:700, letterSpacing:.6, textTransform:'uppercase' }}>{catIcon && <Icon value={catIcon} size={11} />}{catLabel}</span>}
+            {catLabel && <span style={{ display:'inline-flex', alignItems:'center', gap:3, fontSize:9, padding:'2px 7px', borderRadius:6, background:`${color}1c`, color:inkOf(color), fontWeight:700, letterSpacing:.6, textTransform:'uppercase' }}>{catIcon && <Icon value={catIcon} size={11} />}{catLabel}</span>}
             {task.subCount>0 && (
               <button onClick={e=>{ e.stopPropagation(); onToggleSub ? setSubOpen(o=>!o) : null }}
                 style={{ display:'inline-flex', alignItems:'center', gap:4, fontSize:10, fontWeight:700, padding:'2px 8px', borderRadius:12, border:'none', background:'#EEECF0', color:'var(--muted)', cursor:onToggleSub?'pointer':'default', fontFamily:'DM Sans,sans-serif' }}>
@@ -1038,22 +1042,21 @@ function TimelineBlock({ task, categories, status, now, prevColor, nextColor, ro
           )}
           {(isCurrent||isOverdue||offerStartNow) && !INFLEXIBLE_TAGS.has(task.tag) && timeMins!==null && (
             <button onClick={e=>{ e.stopPropagation(); onShiftToNow() }}
-              style={{ marginTop:9, padding:'7px 12px', borderRadius:9, border:`1px solid ${color}`, background:`${color}12`, color, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:11, fontWeight:600 }}>
+              style={{ marginTop:9, padding:'7px 12px', borderRadius:9, border:`1px solid ${inkOf(color)}`, background:`${color}12`, color:inkOf(color), cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:11, fontWeight:600 }}>
               ⏱ Start now · shift the rest
             </button>
           )}
         </div>
       </div>
       {/* NOW — a ringed dot on the spine at the elapsed point of the current
-          task, with the time on its right. This lands inside the class you're
-          in, instead of floating after it. */}
+          task. This lands inside the class you're in, instead of floating
+          after it. (The time itself is in the card's time line, above.) */}
       {nowFrac !== null && (
         <div style={{ position:'absolute', top:`${14 + nowFrac * pillH}px`, left:0, transform:'translateY(-50%)', display:'flex', alignItems:'center', zIndex:4, pointerEvents:'none' }}>
           <div style={{ width:52, flexShrink:0 }} />
           <div style={{ width:52, flexShrink:0, display:'flex', justifyContent:'center' }}>
             <div data-now-nodule="1" style={{ width:13, height:13, borderRadius:'50%', background:'white', border:'3px solid var(--teal)', boxShadow:'0 0 0 3px rgba(74,158,181,.16)' }} />
           </div>
-          <div style={{ marginLeft:6, fontSize:11, fontWeight:800, color:'var(--teal)', background:'var(--cream)', padding:'1px 7px', borderRadius:8, boxShadow:'0 1px 3px rgba(0,0,0,.14)', whiteSpace:'nowrap' }}>{fmtTimeLabel(now)}</div>
         </div>
       )}
     </div>

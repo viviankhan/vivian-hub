@@ -183,6 +183,19 @@ ok('it sits before the flow run', await nowY(page) < await textY(page, /9:34 AM\
 if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-open.png', fullPage: true })
 await ctx.close()
 
+console.log('\n— 8:50, in the middle of comps —')
+;({ ctx, page } = await openAt(new Date(2026, 11, 3, 8, 50)))
+{
+  const t = await page.getByTestId('now-time').first().boundingBox()
+  const f = await page.getByRole('button', { name: /Focus Now/ }).first().boundingBox()
+  const clear = t && f && (t.y + t.height <= f.y || f.y + f.height <= t.y || t.x + t.width <= f.x || f.x + f.width <= t.x)
+  ok('the current time reads in the task\u2019s time line', !!t && /8:50/.test(await page.getByTestId('now-time').first().innerText()))
+  ok('it doesn\u2019t sit on top of Focus Now', !!clear, JSON.stringify({ t, f }))
+  ok('the dot still marks the spot on the task', await page.locator('[data-now-nodule]').count() === 1)
+}
+if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-current.png', clip: { x: 0, y: 250, width: 430, height: 330 } })
+await ctx.close()
+
 console.log('\n— a time you set yourself stays put —')
 ;({ ctx, page } = await openAt(new Date(2026, 11, 3, 8, 34), { pins: ['c-flow'] }))
 ok('the flow run you placed stays at 9:30', await page.getByText(/9:30 AM\s*[–-]\s*1:45 PM/).count() > 0)

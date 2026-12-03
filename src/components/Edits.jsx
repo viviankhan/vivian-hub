@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-03',
+    summary: 'The current time no longer covers Focus Now; pale labels are readable',
+    changes: [
+      'In the task you are in, the current time now reads in the task\'s own time line (11:05 AM – 3:20 PM · 12:05 PM). It used to float beside the dot, on top of the title or the Focus Now button. The dot still marks where you are on the task',
+      'A light label colour (pale lilac Career) gets darker text of the same hue on its tag chip and on "Start now · shift the rest", so both can be read',
+    ]
+  },
+  {
+    date: '2026-12-03',
     summary: 'What is planned inside Work moves with it when you get there',
     changes: [
       'Work runs on where you are, and now so does everything planned inside it. Work set for 8:30 and you walk in at 8:34: comps, the flow run and clock-in all move 4 minutes and keep their spacing, instead of comps staying at 8:30 and poking out ahead of Work. Early works the same way',

@@ -105,6 +105,20 @@ export function iconColorOn(bg, dark = '#20242E', light = '#FFFFFF') {
   return L > 0.62 ? dark : light
 }
 
+// A color to WRITE in, on Bloom's light page: the color itself when it's dark
+// enough to read, else a deeper shade of the same hue. A pale lilac label made
+// its own tag chip and "Start now" button all but invisible.
+export function inkOf(color, fallback = '#5B6470') {
+  if (typeof color !== 'string' || color[0] !== '#' || (color.length !== 7 && color.length !== 4)) return color || fallback
+  const hex = color.length === 4 ? '#' + [1,2,3].map(i => color[i] + color[i]).join('') : color
+  const rgb = [1,3,5].map(i => parseInt(hex.slice(i, i+2), 16))
+  const L = (0.299*rgb[0] + 0.587*rgb[1] + 0.114*rgb[2]) / 255
+  if (L <= 0.5) return color
+  // Scale toward a brightness of about 0.36, keeping the hue.
+  const k = 0.36 / L
+  return '#' + rgb.map(v => Math.max(0, Math.min(255, Math.round(v * k))).toString(16).padStart(2, '0')).join('')
+}
+
 // Render a glyph by id in a single color (defaults to the current text color).
 export function Glyph({ id, size = 22, color = 'currentColor', style }) {
   const g = GLYPHS[id]
