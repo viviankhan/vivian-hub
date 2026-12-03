@@ -84,6 +84,8 @@ import { pendingMedChecks, dayKey } from './lib/medCheck.js'
 import { reviewLocatedTasks, lineUp, suggestTaskPlaces, DEFAULT_TASK_MINS } from './lib/locationCheck.js'
 import { loadInbox, inboxSnapshot, addToInbox, removeFromInbox, decide, INBOX_EVENT } from './lib/inbox.js'
 import { isInboxTask, publishInboxTasks } from './lib/inboxTasks.js'
+import { isAlreadyOver } from './lib/alreadyOver.js'
+import { usualLeaveMins } from './lib/offWork.js'
 import { spotName, PLACE_NAMES_EVENT } from './lib/placeNames.js'
 import { InboxCard, DidYouDoSheet } from './components/LocationPanel.jsx'
 import { useLifelogVersion } from './components/DayNote.jsx'
@@ -112,9 +114,6 @@ function todayStr() {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
 }
-// A YYYY-MM-DD date that's already gone (strictly before today). Scheduling
-// something onto such a day means it already happened, so it lands checked off.
-function isPastDate(dateStr) { return !!dateStr && dateStr < todayStr() }
 
 // Routine groups tasks can be filed under. Each carries a soft "film" tint that
 // washes behind its tasks on the timeline (pink morning, blue night by default).
@@ -987,6 +986,15 @@ export default function App() {
     return { ...placeStamps(placeEvents), ...locatedStamps(placeStops, located) }
   }, [placeEvents, placeStops, commitmentMeta, recurringTaskRows, recurringMeta])
   useEffect(() => { setCheckinStops(placeStops) }, [placeStops])
+  // When you usually leave work: from the check-ins at the places your located
+  // blocks (Work) happen. Drives when Today offers the Off work button.
+  const usualLeave = useMemo(() => {
+    const workPlaces = [
+      ...Object.values(commitmentMeta || {}).filter(m => m?.block && m.location?.autoStart).map(m => m.location),
+      ...recurringTaskRows.filter(r => recurringMeta[r.id]?.block && recurringMeta[r.id]?.location?.autoStart).map(r => recurringMeta[r.id].location),
+    ]
+    return usualLeaveMins(placeStops, workPlaces)
+  }, [placeStops, commitmentMeta, recurringTaskRows, recurringMeta])
   const occStartedAll = useMemo(() => {
     const out = { ...occStarted }
     for (const [k, v] of Object.entries(placeByOcc)) out[k] = v.start
@@ -1694,11 +1702,13 @@ export default function App() {
 
   const addCommitment = useCallback(async (c, opts = {}) => {
     const { description, subtasks, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, recordValues, extraSlots, startExact: _shownExact, ...core } = c   // startExact: display-only (commitmentsView), never stored
-    // Scheduling an item onto a day that's already passed means it happened —
-    // land it already checked off (a real completion that counts toward
-    // progress), unless it's a time block or the caller already set done.
-    // Skipped for silent adds (undo/redo restores keep their snapshot's state).
-    const backfillDone = !opts.silent && !block && !core.done && isPastDate(core.date)
+    // Scheduling an item into time that's already over — a day that's gone, or
+    // earlier today with its end already passed — means it happened: land it
+    // already checked off (a real completion that counts toward progress),
+    // unless it's a time block or the caller already set done. See
+    // lib/alreadyOver.js. Skipped for silent adds (undo/redo restores keep
+    // their snapshot's state).
+    const backfillDone = !opts.silent && !block && !core.done && isAlreadyOver({ ...core, extraSlots })
     if (backfillDone) core.done = true
     try {
       const created = await dbAddCommitment(core)
@@ -1722,7 +1732,7 @@ export default function App() {
       const extra = { ...(hasCats ? { cats } : {}), ...(color ? { color } : {}), ...(icon ? { icon } : {}), ...(location ? { location } : {}), ...(startedAt ? { startedAt } : {}), ...(block ? { block: true } : {}), ...(routine ? { routine } : {}), ...(autoComplete ? { autoComplete: true } : {}), ...(hasRecord ? { recordValues } : {}), ...(hasSlots ? { extraSlots } : {}) }
       if ((description && description.trim()) || (subtasks && subtasks.length) || hasCats || color || icon || location || startedAt || block || routine || autoComplete || hasRecord || hasSlots) {
         setCommitmentMeta_(prev => {
-          const next = { ...prev, [created.id]: { description: description || '', subtasks: subtasks || [], ...extra } }
+          const next = { ...prev, [created.id]: { description: description || '', subtasks: backfillDone ? (subtasks || []).map(x => ({ ...x, done: true })) : (subtasks || []), ...extra } }
           setCommitmentMeta(next).catch(reportSaveError)
           return next
         })
@@ -2189,6 +2199,37 @@ export default function App() {
   // (lib/art.js) for an instant re-render, then hands us the whole map to sync.
   const persistArt         = useCallback(map  => { setArtOverrides(map).catch(reportSaveError) }, [])
 
+  // Checking a task off checks off its checklist too. A one-off's subtasks
+  // live in its meta; a repeating task's are ticked for that day only (the
+  // same per-day keys the timeline writes, `${date}_${id}~${subId}`), and only
+  // the ones that apply on that weekday. Unchecking the task leaves them be.
+  const recurringMetaRef = useRef({})
+  useEffect(() => { recurringMetaRef.current = recurringMeta }, [recurringMeta])
+  const checkOffSubtasks = useCallback((id, date) => {
+    const meta = commitmentMetaRef.current[id]
+    if (!date && Array.isArray(meta?.subtasks) && meta.subtasks.some(s => !s.done)) {
+      setCommitmentMeta_(prev => {
+        const cur = prev[id]
+        if (!cur || !Array.isArray(cur.subtasks)) return prev
+        const next = { ...prev, [id]: { ...cur, subtasks: cur.subtasks.map(s => ({ ...s, done: true })) } }
+        setCommitmentMeta(next).catch(reportSaveError)
+        return next
+      })
+      return
+    }
+    const subs = date ? recurringMetaRef.current[id]?.subtasks : null
+    if (!Array.isArray(subs) || !subs.length) return
+    const [y, m, d] = date.split('-').map(Number)
+    const weekday = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'][new Date(y, m - 1, d).getDay()]
+    const keys = subs.filter(s => s && s.id && (!Array.isArray(s.days) || !s.days.length || s.days.includes(weekday)))
+      .map(s => `${date}_${id}~${s.id}`)
+    if (!keys.length) return
+    setCompletions_(prev => keys.every(k => prev[k]) ? prev : { ...prev, ...Object.fromEntries(keys.map(k => [k, true])) })
+    // One at a time: the saved copy of the ticks is read, changed and written
+    // back, so two at once can lose one.
+    keys.reduce((p, k) => p.then(() => setCompletion(k, true, { keep: true })), Promise.resolve()).catch(reportSaveError)
+  }, [])
+
   // ── Unified toggle ───────────────────────────────────────────
   const syncToggle = useCallback(async (id, label, tag, date, explicitNext, opts = {}) => {
     const storageKey = date ? `${date}_${id}` : id
@@ -2229,6 +2270,7 @@ export default function App() {
       await setCompletion(storageKey, nowDone, { keep: true })
       for (const k of twins) await setCompletion(k, nowDone, { keep: true })
     } catch (e) { reportSaveError(e) }
+    if (nowDone && !String(id).includes('~')) checkOffSubtasks(id, date)
 
     // A medication gets extra care: un-ticking it asks how you're doing (and
     // files that as the day's note); ticking it again clears the "skipped".
@@ -2263,7 +2305,7 @@ export default function App() {
       })
       deleteLogEntry(label, storageKey).catch(reportSaveError)
     }
-  }, [completions, commitments, importedAdoptions])
+  }, [completions, commitments, importedAdoptions, checkOffSubtasks])
 
   // Answers from "Did you take your meds?" (MedCheckSheet). "took" ticks the
   // dose; "now" ticks it and notes when you took it; "skip" marks it skipped
@@ -2338,7 +2380,14 @@ export default function App() {
       recordValues: commitmentMeta[c.id]?.recordValues ?? null,
     }))
     publishInboxTasks(list, {
-      schedule: (id, changes) => { updateCommitment(id, changes); if (changes?.date) clearMissed(id) },
+      schedule: (id, changes) => {
+        updateCommitment(id, changes)
+        if (changes?.date) clearMissed(id)
+        // Scheduled into time that's already over: it happened, so it lands
+        // checked off — the same rule as adding a new task (addCommitment).
+        const t = commitments.find(c => c.id === id)
+        if (t && !changes?.block && isAlreadyOver({ ...t, ...changes })) syncToggle(id, changes?.text || t.text, changes?.cat ?? t.cat, null, true)
+      },
       // Finished without ever being scheduled: it lands on today, checked off.
       done: (t) => {
         updateCommitment(t.id, { date: dayKey(Date.now()), time: null }, { silent: true })
@@ -2540,7 +2589,7 @@ export default function App() {
       )}
 
       <main className="content">
-        {tab==='today'       && <Today       {...sharedProps} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment}
+        {tab==='today'       && <Today       {...sharedProps} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment} usualLeaveMins={usualLeave}
           locationSlot={<InboxCard items={inbox.items} onToday={inboxToday} onDone={inboxDone} onRemove={inboxRemove} />}
           placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }}
           wlCheckins={wlCheckins} persistWlCheckins={persistWlCheckins}

@@ -21,6 +21,7 @@ import CalendarLegend from './CalendarLegend.jsx'
 import ImportedCalendarCard from './ImportedCalendarCard.jsx'
 import { importedOn, buildImportedRows, importedKey } from '../lib/importedTasks.js'
 import { autoBlockIds } from '../lib/autoBlocks.js'
+import { lineUpFrom } from '../lib/offWork.js'
 import ColorSwatchRow from './ColorSwatchRow.jsx'
 import { MedAlerts } from './MedCare.jsx'
 import Journal from './Journal.jsx'
@@ -972,7 +973,7 @@ function TimelineBlock({ task, categories, status, now, prevColor, nextColor, ro
           )}
           <div style={{ display:'flex', alignItems:'flex-start', gap:10 }}>
             <span style={{ flex:1, minWidth:0, fontSize:16, fontWeight:700, color:isDone?'var(--muted)':'var(--text)', textDecoration:isDone?'line-through':'none', lineHeight:1.25 }}>{title}</span>
-            <div onClick={e=>{ e.stopPropagation(); if(!isDone) bloomBurst(e.currentTarget); onToggle() }}
+            <div data-testid="task-check" onClick={e=>{ e.stopPropagation(); if(!isDone) bloomBurst(e.currentTarget); onToggle() }}
               style={{ width:24, height:24, borderRadius:'50%', flexShrink:0, marginTop:1, cursor:'pointer', border:`2px solid ${color}`, background:isDone?color:'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
               {isDone && <span style={{ color:iconColorOn(color), fontSize:13, fontWeight:700 }}>✓</span>}
             </div>
@@ -1218,7 +1219,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function Today({ locationSlot = null, placesExtras = null, todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, occExact = {}, placeStops = [], skipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
+export default function Today({ locationSlot = null, placesExtras = null, todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlLog = [], wlEmotions, persistWlEmotions, onOpenWellness,
   wlRules, wlAbsence = null, onResolveAbsence,
   jumpTo = null, onJumpConsumed }) {
@@ -1969,6 +1970,53 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
       pending[t.id][i] = { ...pending[t.id][i], time: minsToHHMM(mins) }
       updateCommitment(t.id, { extraSlots: [...pending[t.id]] })
     }
+  }
+
+  // ── Off work: bring in the After Work block ──────────────────
+  // Around the time you usually leave work (from your check-ins, see
+  // lib/offWork.js) a card offers to start After Work. Tapping it puts an
+  // After Work block on the day from now and lines up the tasks filed under
+  // that routine back to back inside it — so staying late just means tapping
+  // later, with nothing to re-time by hand. Sleep keeps its own time. What's
+  // in it is whatever you file under After Work in a task's editor. (It is the
+  // routine group that used to be the night routine, id 'night'.)
+  const nightRoutine = (routines || []).find(r => /after ?work/i.test(r.name || ''))
+    || (routines || []).find(r => r.id === 'night')
+    || (routines || []).find(r => /night|evening/i.test(r.name || '')) || null
+  const nightName = nightRoutine?.name || 'After Work'
+  const nightTasks = nightRoutine ? tasksWithStatus.filter(t => t.routine === nightRoutine.id && t._mins !== null && !t._slot
+    && t.tag !== 'sleep' && !isDoneCheck(t.id, t.isCommitment)) : []
+  const nightStartedToday = !!nightRoutine && todayCommitments.some(c => c.block && c.routine === nightRoutine.id)
+  const OFF_WORK_HIDE = 'bloom_offwork_hidden_' + dateKey
+  const [offWorkHidden, setOffWorkHidden] = useState(() => { try { return localStorage.getItem(OFF_WORK_HIDE) === '1' } catch { return false } })
+  const viewWeekday = new Date(dateKey + 'T12:00:00').getDay()
+  const offWorkDue = isToday && viewWeekday >= 1 && viewWeekday <= 5 && usualLeaveMins != null && now >= usualLeaveMins && now < END_OF_DAY_MINS
+  const showOffWork = offWorkDue && !offWorkHidden && !nightStartedToday && nightTasks.length > 0 && !!addCommitment
+  const hideOffWork = () => { setOffWorkHidden(true); try { localStorage.setItem(OFF_WORK_HIDE, '1') } catch {} }
+  const startNightRoutine = async () => {
+    const start = Math.ceil(now / 5) * 5
+    const { placed, total } = lineUpFrom(start, nightTasks)
+    const overrides = { ...timeOverrides }
+    const prevOverrides = timeOverrides
+    const reverts = []
+    for (const p of placed) {
+      const t = nightTasks.find(x => x.id === p.id)
+      if (t.isCommitment && updateCommitment) { reverts.push({ id: t.id, time: t._time || null }); updateCommitment(t.id, { time: minsToHHMM(p.start) }) }
+      else overrides[t.id] = p.start
+    }
+    setTimeOverrides(overrides)
+    localStorage.setItem('vivian_timeshift_' + dateKey, JSON.stringify(overrides))
+    const blockId = 'c-night-' + Date.now()
+    // Awaited so this undo (which also puts the times back) is the one the
+    // toast offers, not the plain "added" one the add itself registers.
+    await addCommitment({ id: blockId, text: nightName, date: dateKey, time: minsToHHMM(start), durationMins: total,
+      cat: 'personal', done: false, block: true, routine: nightRoutine.id, createdAt: new Date().toISOString() })
+    if (pushUndo) pushUndo('started ' + nightName, () => {
+      setTimeOverrides(prevOverrides)
+      localStorage.setItem('vivian_timeshift_' + dateKey, JSON.stringify(prevOverrides))
+      reverts.forEach(r => updateCommitment && updateCommitment(r.id, { time: r.time }))
+      if (deleteCommitment) deleteCommitment(blockId)
+    })
   }
 
   // ── Shift whole day to new start ─────────────────────────────
@@ -2809,6 +2857,20 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
       <BandActionsHost />
       {isToday && <MedAlerts />}
       {isToday && locationSlot}
+      {showOffWork && (
+        <section data-testid="off-work" style={{ margin:'10px 0 12px', padding:'12px 14px', borderRadius:16, background:'var(--card, white)', border:'1px solid var(--border)', boxShadow:'0 4px 14px rgba(60,72,88,.05)' }}>
+          <div style={{ fontSize:14.5, fontWeight:650, color:'var(--text)' }}><span aria-hidden="true">🌙</span> Off work? Start {nightName}</div>
+          <div style={{ fontSize:12, color:'var(--muted)', marginTop:3, lineHeight:1.45 }}>
+            You usually leave around {fmtTimeLabel(usualLeaveMins)}. Lines up {nightTasks.map(t => (t.title || t.label || '').replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)?\s*[—–-]\s*/i, '')).join(', ')} from now.
+          </div>
+          <div style={{ display:'flex', gap:8, marginTop:10 }}>
+            <button type="button" data-testid="off-work-start" onClick={startNightRoutine}
+              style={{ padding:'8px 14px', borderRadius:12, border:'none', background:'var(--forest)', color:'var(--green-light)', fontWeight:700, fontSize:13, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>Start now</button>
+            <button type="button" onClick={hideOffWork}
+              style={{ padding:'8px 14px', borderRadius:12, border:'1px solid var(--border)', background:'white', color:'var(--text)', fontWeight:600, fontSize:13, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>Not today</button>
+          </div>
+        </section>
+      )}
       <PlacesDay stops={placeStops} dateKey={dateKey} extras={isToday ? placesExtras : null} />
       <div className={hasAnytime ? 'today-split' : undefined}>
       {/* Unscheduled tasks — top of the day on mobile, sidebar on desktop. */}
@@ -2993,7 +3055,7 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
               const tEnd = (task._time && task._dur) ? hhmmToMins(task._time)+task._dur : task._mins
               advance(tEnd, r?.tint || null, 'rt-'+task.routine)
               return [...before, rtGap, (
-                <div key={task._key||task.id} data-task-row={task.id} className={spotlight===task.id ? 'task-spotlight' : undefined}>
+                <div key={task._key||task.id} data-task-row={task.id} data-start-mins={task._mins ?? ''} className={spotlight===task.id ? 'task-spotlight' : undefined}>
                   {header}
                   <TimelineBlock
                     task={task} categories={categories} status={task._status} now={now}
@@ -3057,7 +3119,7 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
             const emitNow = wantNow && !nowState.done && i===nowInsertIdx
             if (emitNow) nowState.done = true
             return [...before, (
-              <div key={task._key||task.id} data-task-row={task.id} className={spotlight===task.id ? 'task-spotlight' : undefined}>
+              <div key={task._key||task.id} data-task-row={task.id} data-start-mins={task._mins ?? ''} className={spotlight===task.id ? 'task-spotlight' : undefined}>
                 {emitNow&&<NowMarker now={now} bandTint={(myBand && (joinHead || prevSameRoutine)) ? myTint : null} bandOpacity={inBlockId ? filmOpacity(task._mins, tEnd, blockById(inBlockId)) : 0.5} outerTints={myOuter}/>}
                 {gapEl}
                 {routineHead}
