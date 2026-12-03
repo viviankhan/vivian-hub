@@ -44,6 +44,12 @@ const TAG_COLORS = {
 }
 const TAGS = ['class','lab','career','health','fitness','personal','urgent','sleep','polish']
 const INFLEXIBLE_TAGS = new Set(['class','meeting','deadline','urgent'])
+// Evening plans that never wait for you to get off work: work itself, plans
+// with friends, and sleep (see "Your evening waits" in Today).
+const EVENING_STAYS_TAGS = new Set(['career','social','sleep'])
+// The longest a located block (Work) keeps running past its planned end while
+// no check-in says you've left.
+const STAY_LATE_CAP_MINS = 4 * 60
 const END_OF_DAY_MINS = 22*60+30 // 10:30 PM
 // Breathing room left on each side of a task created by filling a free-time gap
 // — a cushion to transition out of the previous thing and into the next.
@@ -1431,7 +1437,15 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
     const planned = blockStart(id, baseMins)
     const s = arrived == null ? planned : (x.startExact || arrived < planned) ? arrived : planned
     const left = arrived != null ? stampMins(x.endedAt) : null
-    return { start: s, end: left != null && left > s ? left : s + dur }
+    // Still there after it was due to end (today, no departure yet): it runs
+    // on until now, so it doesn't read as done while you're still at work and
+    // work that runs late (staining) sits inside it. Capped, in case the
+    // check-in for leaving never comes.
+    const stillThere = isToday && arrived != null && left == null && !x.endedAt
+    const end = left != null && left > s ? left
+      : stillThere ? Math.min(Math.max(s + dur, now), s + dur + STAY_LATE_CAP_MINS)
+      : s + dur
+    return { start: s, end, plannedEnd: s + dur, located: arrived != null, stillThere }
   }
   // An event with something scheduled inside it becomes a block for the day,
   // so what's inside nests in it (see lib/autoBlocks.js). Read off the day as
@@ -1747,8 +1761,31 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
   // Pure chronological order — a completed task keeps its place on the
   // timeline (crossed off) instead of being shuffled to the bottom. Untimed
   // ("anytime") tasks sink to the end.
+  // ── Your evening waits while you're still at work ────────────
+  // Once you're past the time work should be over (Work's planned end, or the
+  // time you usually leave, from your check-ins) and your check-ins still have
+  // you at work, the evening's flexible tasks come off the timeline and wait in
+  // the Off work card. When you're done, "I'm off work" lets you pick which of
+  // them you still want and lines those up from that moment in an After Work
+  // block. What never waits: work itself (career), class, meetings,
+  // deadlines, urgent, social plans, anything with a person on it, sleep, and
+  // what's already done.
+  const workBlock = blocks.filter(b => b.located).sort((a, b) => b.plannedEnd - a.plannedEnd)[0] || null
+  const eveningFrom = Math.min(workBlock ? workBlock.plannedEnd : Infinity, usualLeaveMins ?? Infinity)
+  const afterWorkToday = todayCommitments.some(c => c.block && /^after work$/i.test(String(c.text || '').trim()))
+  const OFF_WORK_HIDE = 'bloom_offwork_hidden_' + dateKey
+  const [offWorkHidden, setOffWorkHidden] = useState(() => { try { return localStorage.getItem(OFF_WORK_HIDE) === '1' } catch { return false } })
+  const eveningTasks = (isToday && Number.isFinite(eveningFrom) && !afterWorkToday)
+    ? allTasks.map(t => ({ ...t, _mins: taskMins(t) }))
+        .filter(t => t._mins != null && t._mins >= eveningFrom && !t._slot && !deleted.includes(t.id)
+          && !INFLEXIBLE_TAGS.has(t.tag) && !EVENING_STAYS_TAGS.has(t.tag) && !t.person && !effectiveDone(t))
+        .sort((a, b) => a._mins - b._mins)
+    : []
+  const holdingEvening = !!workBlock?.stillThere && now >= eveningFrom && !offWorkHidden && eveningTasks.length > 0
+  const heldIds = new Set(holdingEvening ? eveningTasks.map(t => t.id) : [])
+
   const tasksWithStatus = allTasks
-    .filter(t=>!deleted.includes(t.id))
+    .filter(t=>!deleted.includes(t.id) && !heldIds.has(t.id))
     .map(t=>({...t,_mins:taskMins(t),_status:getStatus({...t,_mins:taskMins(t)})}))
     .sort((a,b)=>(a._mins??99999)-(b._mins??99999))
 
@@ -1989,50 +2026,55 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
     }
   }
 
-  // ── Off work: bring in the After Work block ──────────────────
-  // Around the time you usually leave work (from your check-ins, see
-  // lib/offWork.js) a card offers to start After Work. Tapping it puts an
-  // After Work block on the day from now and lines up the tasks filed under
-  // that routine back to back inside it — so staying late just means tapping
-  // later, with nothing to re-time by hand. Sleep keeps its own time. What's
-  // in it is whatever you file under After Work in a task's editor. (It is the
-  // routine group that used to be the night routine, id 'night'.)
-  const nightRoutine = (routines || []).find(r => /after ?work/i.test(r.name || ''))
-    || (routines || []).find(r => r.id === 'night')
-    || (routines || []).find(r => /night|evening/i.test(r.name || '')) || null
-  const nightName = nightRoutine?.name || 'After Work'
-  const nightTasks = nightRoutine ? tasksWithStatus.filter(t => t.routine === nightRoutine.id && t._mins !== null && !t._slot
-    && t.tag !== 'sleep' && !isDoneCheck(t.id, t.isCommitment)) : []
-  const nightStartedToday = !!nightRoutine && todayCommitments.some(c => c.block && c.routine === nightRoutine.id)
-  const OFF_WORK_HIDE = 'bloom_offwork_hidden_' + dateKey
-  const [offWorkHidden, setOffWorkHidden] = useState(() => { try { return localStorage.getItem(OFF_WORK_HIDE) === '1' } catch { return false } })
+  // ── Off work ─────────────────────────────────────────────────
+  // The card shows while your evening is waiting (above), or once you're past
+  // when you usually leave with evening tasks already gone by. "I'm off work"
+  // lines up the ones you keep checked, back to back from now, inside a new
+  // After Work block; the rest come off today (a one-off goes to Inbox tasks,
+  // a repeating one is skipped for today). Undo puts all of it back.
   const viewWeekday = new Date(dateKey + 'T12:00:00').getDay()
-  const offWorkDue = isToday && viewWeekday >= 1 && viewWeekday <= 5 && usualLeaveMins != null && now >= usualLeaveMins && now < END_OF_DAY_MINS
-  const showOffWork = offWorkDue && !offWorkHidden && !nightStartedToday && nightTasks.length > 0 && !!addCommitment
+  const showOffWork = !!addCommitment && isToday && viewWeekday >= 1 && viewWeekday <= 5 && now < END_OF_DAY_MINS
+    && !afterWorkToday && !offWorkHidden && eveningTasks.length > 0
+    && (holdingEvening || (Number.isFinite(eveningFrom) && now >= eveningFrom && eveningTasks.some(t => t._mins < now)))
+  const [offWorkSkip, setOffWorkSkip] = useState(() => new Set())   // unchecked in the card
+  const toggleOffWorkPick = (id) => setOffWorkSkip(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const hideOffWork = () => { setOffWorkHidden(true); try { localStorage.setItem(OFF_WORK_HIDE, '1') } catch {} }
-  const startNightRoutine = async () => {
+  const startAfterWork = async () => {
+    const keep = eveningTasks.filter(t => !offWorkSkip.has(t.id))
+    const drop = eveningTasks.filter(t => offWorkSkip.has(t.id))
     const start = Math.ceil(now / 5) * 5
-    const { placed, total } = lineUpFrom(start, nightTasks)
+    const { placed, total } = lineUpFrom(start, keep)
     const overrides = { ...timeOverrides }
     const prevOverrides = timeOverrides
+    const prevDeleted = deleted
     const reverts = []
     for (const p of placed) {
-      const t = nightTasks.find(x => x.id === p.id)
-      if (t.isCommitment && updateCommitment) { reverts.push({ id: t.id, time: t._time || null }); updateCommitment(t.id, { time: minsToHHMM(p.start) }) }
+      const t = keep.find(x => x.id === p.id)
+      if (t.isCommitment && updateCommitment) { reverts.push({ id: t.id, changes: { time: t._time || null } }); updateCommitment(t.id, { time: minsToHHMM(p.start) }) }
       else overrides[t.id] = p.start
+    }
+    const hideToday = []
+    for (const t of drop) {
+      if (t.isCommitment && updateCommitment) { reverts.push({ id: t.id, changes: { date: dateKey, time: t._time || null } }); updateCommitment(t.id, { date: null, time: null }) }
+      else hideToday.push(t.id)
     }
     setTimeOverrides(overrides)
     localStorage.setItem('vivian_timeshift_' + dateKey, JSON.stringify(overrides))
-    const blockId = 'c-night-' + Date.now()
-    // Awaited so this undo (which also puts the times back) is the one the
-    // toast offers, not the plain "added" one the add itself registers.
-    await addCommitment({ id: blockId, text: nightName, date: dateKey, time: minsToHHMM(start), durationMins: total,
-      cat: 'personal', done: false, block: true, routine: nightRoutine.id, createdAt: new Date().toISOString() })
-    if (pushUndo) pushUndo('started ' + nightName, () => {
+    if (hideToday.length) setDeleted(prev => { const next = [...prev, ...hideToday]; localStorage.setItem('vivian_deleted_' + dateKey, JSON.stringify(next)); return next })
+    const blockId = 'c-afterwork-' + Date.now()
+    if (keep.length) {
+      // Awaited so this undo (which also puts the times back) is the one the
+      // toast offers, not the plain "added" one the add itself registers.
+      await addCommitment({ id: blockId, text: 'After Work', date: dateKey, time: minsToHHMM(start), durationMins: total,
+        cat: 'personal', done: false, block: true, createdAt: new Date().toISOString() })
+    }
+    setOffWorkSkip(new Set())
+    if (pushUndo) pushUndo('started After Work', () => {
       setTimeOverrides(prevOverrides)
       localStorage.setItem('vivian_timeshift_' + dateKey, JSON.stringify(prevOverrides))
-      reverts.forEach(r => updateCommitment && updateCommitment(r.id, { time: r.time }))
-      if (deleteCommitment) deleteCommitment(blockId)
+      setDeleted(prevDeleted); localStorage.setItem('vivian_deleted_' + dateKey, JSON.stringify(prevDeleted))
+      reverts.forEach(r => updateCommitment && updateCommitment(r.id, r.changes))
+      if (keep.length && deleteCommitment) deleteCommitment(blockId)
     })
   }
 
@@ -2893,16 +2935,35 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
       {isToday && locationSlot}
       {showOffWork && (
         <section data-testid="off-work" style={{ margin:'10px 0 12px', padding:'12px 14px', borderRadius:16, background:'var(--card, white)', border:'1px solid var(--border)', boxShadow:'0 4px 14px rgba(60,72,88,.05)' }}>
-          <div style={{ fontSize:14.5, fontWeight:650, color:'var(--text)' }}><span aria-hidden="true">🌙</span> Off work? Start {nightName}</div>
+          <div style={{ fontSize:14.5, fontWeight:650, color:'var(--text)' }}>
+            <span aria-hidden="true">🌙</span> {holdingEvening ? 'Still at work — your evening is waiting' : 'Off work?'}
+          </div>
           <div style={{ fontSize:12, color:'var(--muted)', marginTop:3, lineHeight:1.45 }}>
-            You usually leave around {fmtTimeLabel(usualLeaveMins)}. Lines up {nightTasks.map(t => (t.title || t.label || '').replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)?\s*[—–-]\s*/i, '')).join(', ')} from now.
+            Keep checked what you still want tonight. It starts from when you tap, back to back.
+          </div>
+          <div style={{ marginTop:8 }}>
+            {eveningTasks.map(t => {
+              const on = !offWorkSkip.has(t.id)
+              const name = String(t.title || t.label || '').replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)?\s*[—–-]\s*/i, '')
+              return (
+                <div key={t._key || t.id} data-testid="off-work-item" data-id={t.id} onClick={() => toggleOffWorkPick(t.id)}
+                  style={{ display:'flex', alignItems:'center', gap:9, padding:'6px 0', cursor:'pointer' }}>
+                  <span style={{ width:18, height:18, borderRadius:5, flexShrink:0, border: on ? 'none' : '2px solid var(--border)', background: on ? 'var(--forest)' : 'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
+                    {on && <span style={{ color:'var(--green-light)', fontSize:11, fontWeight:700 }}>✓</span>}
+                  </span>
+                  <span style={{ flex:1, minWidth:0, fontSize:13.5, color: on ? 'var(--text)' : 'var(--muted)', textDecoration: on ? 'none' : 'line-through' }}>{name}</span>
+                  <span style={{ fontSize:11.5, color:'var(--muted)', flexShrink:0 }}>{fmtTimeLabel(t._mins)}{t._dur ? ` · ${t._dur}m` : ''}</span>
+                </div>
+              )
+            })}
           </div>
           <div style={{ display:'flex', gap:8, marginTop:10 }}>
-            <button type="button" data-testid="off-work-start" onClick={startNightRoutine}
-              style={{ padding:'8px 14px', borderRadius:12, border:'none', background:'var(--forest)', color:'var(--green-light)', fontWeight:700, fontSize:13, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>Start now</button>
+            <button type="button" data-testid="off-work-start" onClick={startAfterWork}
+              style={{ padding:'8px 14px', borderRadius:12, border:'none', background:'var(--forest)', color:'var(--green-light)', fontWeight:700, fontSize:13, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>I’m off work</button>
             <button type="button" onClick={hideOffWork}
-              style={{ padding:'8px 14px', borderRadius:12, border:'1px solid var(--border)', background:'white', color:'var(--text)', fontWeight:600, fontSize:13, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>Not today</button>
+              style={{ padding:'8px 14px', borderRadius:12, border:'1px solid var(--border)', background:'white', color:'var(--text)', fontWeight:600, fontSize:13, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>Keep my evening as planned</button>
           </div>
+          <div style={{ fontSize:11, color:'var(--muted)', marginTop:7, lineHeight:1.4 }}>Unchecked: a one-off goes to Inbox tasks; a repeating one is skipped today.</div>
         </section>
       )}
       <PlacesDay stops={placeStops} dateKey={dateKey} extras={isToday ? placesExtras : null} />

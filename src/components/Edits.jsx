@@ -5,6 +5,17 @@
 const EDIT_LOG = [
   {
     date: '2026-12-03',
+    summary: 'Still at work? Your evening waits for you',
+    changes: [
+      'Once you are past when work should end (Work\'s planned end, or when you usually leave) and your check-ins still have you at work, the evening\'s flexible tasks come off the timeline and wait in a card: "Still at work — your evening is waiting"',
+      'What never waits: work itself, class, meetings, deadlines, urgent, social plans, anything with a person on it, sleep, and anything already done',
+      'Tap I\'m off work and the ones you keep checked line up back to back from that moment inside an After Work block. Unchecked: a one-off goes to Inbox tasks, a repeating one is skipped for today. Undo puts it all back. Keep my evening as planned brings everything back as it was',
+      'The Work block keeps running while you are still there, instead of reading done at its planned end, so work that runs late sits inside it',
+      'After Work is now an ordinary block. The routine-based version (and the Night routine group behind it) is gone',
+    ]
+  },
+  {
+    date: '2026-12-03',
     summary: 'Set when a routine starts today',
     changes: [
       'Edit routine (tap the routine\'s name on Today, e.g. AFTER WORK) now has "Starts today at". Change it and everything in the routine that day, and its block, moves along, keeping the spacing between them. Sleep keeps its own time. Undo puts it back',
