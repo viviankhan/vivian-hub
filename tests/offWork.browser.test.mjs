@@ -1,9 +1,10 @@
-// The Off work card, in a real browser against a stand-in Supabase.
+// Off work, in a real browser against a stand-in Supabase.
 //
-// Check-ins say you usually leave work around 5:45. At 6:10 PM Today offers to
-// start After Work; tapping it puts an "After Work" block on the day
-// from now and lines up Walk Prince and Shower back to back inside it. Sleep
-// keeps its own time. Before 5:45 there's no card.
+// Check-ins say you usually leave work around 5:45, and today you're still at
+// work. From 5:00 (Work's planned end) the evening's flexible tasks come off
+// the timeline and wait in the Off work card; work, friends and sleep stay.
+// "I'm off work" lines up the checked ones from now in an After Work block and
+// takes the unchecked ones off today. Undo puts it all back.
 //
 // Builds its own copy of the app (into dist-offwork/) pointed at the stand-in.
 import { chromium } from 'playwright'
@@ -48,6 +49,11 @@ function seed() {
       rec('r-shower', '9:30 PM — Shower', 'health'),
       rec('r-sleep', '10:30 PM — Sleep Tight', 'sleep'),
     ],
+    commitments: [
+      { id: 'c-stain', user_id: UID, text: 'Stain', date: '2026-12-03', time: '16:40:00', duration_mins: 225, cat: 'career', done: false, created_at: '2026-12-01T00:00:00Z' },
+      { id: 'c-dnd', user_id: UID, text: 'DnD', date: '2026-12-03', time: '19:30:00', duration_mins: 120, cat: 'social', done: false, created_at: '2026-12-01T00:00:00Z' },
+      { id: 'c-call', user_id: UID, text: 'Call Mom back', date: '2026-12-03', time: '20:00:00', duration_mins: 15, cat: 'personal', done: false, created_at: '2026-12-01T00:00:00Z' },
+    ],
     kv_store: [
       { user_id: UID, key: 'recurring_meta', value: {
         'r-work': { block: true, durationMins: 480, location: WORK },
@@ -55,7 +61,7 @@ function seed() {
         'r-shower': { routine: 'night', durationMins: 30, freq: 'daily' },
         'r-sleep': { routine: 'night', freq: 'daily' },
       } },
-      { user_id: UID, key: 'routine_groups', value: [{ id: 'morning', name: 'Morning routine', tint: '#FBE79E' }, { id: 'night', name: 'After Work', tint: '#BBD5F0' }] },
+      { user_id: UID, key: 'routine_groups', value: [{ id: 'morning', name: 'Morning routine', tint: '#FBE79E' }] },
     ],
   }
 }
@@ -159,58 +165,56 @@ async function openAt(clock) {
 }
 const startOf = async (page, id) => { const r = page.locator(`[data-task-row="${id}"]`).first(); return (await r.count()) ? Number(await r.getAttribute('data-start-mins')) : null }
 
-console.log('\n— 5:00 PM, before you usually leave —')
-let { ctx, page } = await openAt(new Date(2026, 11, 3, 17, 0))
+console.log('\n— 4:30 PM, still working hours —')
+let { ctx, page } = await openAt(new Date(2026, 11, 3, 16, 30))
 ok('no card yet', await page.getByTestId('off-work').count() === 0)
+ok('walk is on the timeline at 6:30', await startOf(page, 'r-walk') === 18 * 60 + 30, await startOf(page, 'r-walk'))
 await ctx.close()
 
 console.log('\n— 6:10 PM, still at work —')
 ;({ ctx, page } = await openAt(new Date(2026, 11, 3, 18, 10)))
 const card = page.getByTestId('off-work')
-ok('the card is offered', await card.count() === 1)
-const text = (await card.count()) ? await card.innerText() : ''
-ok('it says when you usually leave', /usually leave around 5:45 PM/.test(text), text)
-ok('it names what it brings in', /Walk Prince/.test(text) && /Shower/.test(text), text)
-ok('sleep isn’t part of it', !/Sleep/.test(text), text)
-ok('walk is at its usual 6:30 before tapping', await startOf(page, 'r-walk') === 18 * 60 + 30, await startOf(page, 'r-walk'))
-if (await card.count()) await page.getByTestId('off-work-start').click()
-await page.waitForTimeout(1200)
+ok('the card is up', await card.count() === 1)
+ok('it says your evening is waiting', /evening is waiting/.test((await card.count()) ? await card.innerText() : ''))
+const items = await page.getByTestId('off-work-item').evaluateAll(els => els.map(e => e.dataset.id))
+ok('waiting: walk, call and shower (in order)', JSON.stringify(items) === JSON.stringify(['r-walk', 'c-call', 'r-shower']), JSON.stringify(items))
+ok('walk is off the timeline while it waits', await startOf(page, 'r-walk') === null, await startOf(page, 'r-walk'))
+ok('work (staining) stays', await page.getByText(/4:40\s*[–-]\s*8:25 PM/).count() > 0)
+ok('Work runs on while you\u2019re still there (not \u201cdone\u201d)', await page.getByText(/9:00 AM\s*[–-]\s*6:10 PM/).count() > 0)
+ok('friends (DnD) stay at 7:30', await page.getByText(/7:30\s*[–-]\s*9:30 PM/).count() > 0)
+ok('sleep stays', await startOf(page, 'r-sleep') === 22 * 60 + 30, await startOf(page, 'r-sleep'))
+
+// Keep walk and shower; let the call go.
+await page.locator('[data-testid="off-work-item"][data-id="c-call"]').click(); await page.waitForTimeout(150)
+await page.getByTestId('off-work-start').click(); await page.waitForTimeout(1500)
 ok('the card goes away', await page.getByTestId('off-work').count() === 0)
-ok('walk now starts at 6:10', await startOf(page, 'r-walk') === 18 * 60 + 10, await startOf(page, 'r-walk'))
-ok('shower follows at 6:30', await startOf(page, 'r-shower') === 18 * 60 + 30, await startOf(page, 'r-shower'))
-ok('sleep keeps 10:30', await startOf(page, 'r-sleep') === 22 * 60 + 30, await startOf(page, 'r-sleep'))
-const blk = table('commitments').find(c => /^c-night-/.test(c.id))
-ok('an After Work block was saved for today', blk && blk.text === 'After Work' && blk.date === '2026-12-03' && blk.time === '18:10' && blk.duration_mins === 50, JSON.stringify(blk))
+ok('walk starts now, 6:10', await startOf(page, 'r-walk') === 18 * 60 + 10, await startOf(page, 'r-walk'))
+ok('shower right after, 6:30', await startOf(page, 'r-shower') === 18 * 60 + 30, await startOf(page, 'r-shower'))
+const blk = table('commitments').find(c => /^c-afterwork-/.test(c.id))
+ok('an After Work block from 6:10 for 50 min', blk && blk.text === 'After Work' && blk.time === '18:10' && blk.duration_mins === 50, JSON.stringify(blk))
 const meta = table('kv_store').find(r => r.key === 'commitment_meta')?.value || {}
-ok('…as a block in the After Work group', blk && meta[blk.id]?.block === true && meta[blk.id]?.routine === 'night', JSON.stringify(blk && meta[blk.id]))
-ok('it shows on the timeline', await page.getByText('After Work', { exact: false }).count() > 0)
-ok('undo offers to take the whole thing back', await page.getByText(/started After Work/).count() > 0)
-if (await page.getByRole('button', { name: 'Undo' }).count()) {
-  await page.getByRole('button', { name: 'Undo' }).last().click(); await page.waitForTimeout(1200)
-  ok('undo: walk back at 6:30', await startOf(page, 'r-walk') === 18 * 60 + 30, await startOf(page, 'r-walk'))
-  ok('undo: the block is gone', !table('commitments').some(c => /^c-night-/.test(c.id)))
-  ok('undo: the card is back', await page.getByTestId('off-work').count() === 1)
-  await page.getByTestId('off-work-start').click(); await page.waitForTimeout(1200)
-}
+ok('…saved as a block', blk && meta[blk.id]?.block === true, JSON.stringify(blk && meta[blk.id]))
+ok('the unchecked one-off went to Inbox tasks (no date)', table('commitments').find(c => c.id === 'c-call')?.date === null, JSON.stringify(table('commitments').find(c => c.id === 'c-call')))
+ok('DnD untouched', await page.getByText(/7:30\s*[–-]\s*9:30 PM/).count() > 0)
+ok('undo offers to take it all back', await page.getByText(/started After Work/).count() > 0)
 if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true })
-console.log('\n— moving After Work to start later —')
-await page.locator('button[title="Edit routine"]').first().click(); await page.waitForTimeout(400)
-if (await page.getByTestId('routine-start').count() === 0 && await page.getByText('Edit routine', { exact: true }).count()) {
-  await page.getByText('Edit routine', { exact: true }).last().click(); await page.waitForTimeout(400)
+if (await page.getByRole('button', { name: 'Undo' }).count()) {
+  await page.getByRole('button', { name: 'Undo' }).last().click(); await page.waitForTimeout(1500)
+  ok('undo: the block is gone', !table('commitments').some(c => /^c-afterwork-/.test(c.id)))
+  ok('undo: the call is back on today', table('commitments').find(c => c.id === 'c-call')?.date === '2026-12-03')
+  ok('undo: the card is back (still at work)', await page.getByTestId('off-work').count() === 1)
+  await page.getByTestId('off-work-start').click(); await page.waitForTimeout(1500)
 }
-ok('the routine editor shows today\u2019s start', await page.getByTestId('routine-start').count() === 1)
-const startInput = page.getByTestId('routine-start').locator('input')
-ok('…prefilled with 6:10 PM', /6:10\s*PM/i.test(await startInput.inputValue()), await startInput.inputValue())
-await startInput.fill('7:00 PM'); await startInput.blur(); await page.waitForTimeout(200)
-await page.getByRole('button', { name: 'Save changes' }).click(); await page.waitForTimeout(1500)
-ok('walk moved to 7:00', await startOf(page, 'r-walk') === 19 * 60, await startOf(page, 'r-walk'))
-ok('shower kept its spacing: 7:20', await startOf(page, 'r-shower') === 19 * 60 + 20, await startOf(page, 'r-shower'))
-ok('sleep kept 10:30', await startOf(page, 'r-sleep') === 22 * 60 + 30, await startOf(page, 'r-sleep'))
-const moved = table('commitments').find(c => /^c-night-/.test(c.id))
-ok('the After Work block moved to 7:00', moved && moved.time === '19:00', JSON.stringify(moved))
 await page.reload(); await page.waitForTimeout(2500)
-ok('after a reload: no card (already started today)', await page.getByTestId('off-work').count() === 0)
-ok('after a reload: walk still at 7:00', await startOf(page, 'r-walk') === 19 * 60, await startOf(page, 'r-walk'))
+ok('after a reload: no card (After Work already started)', await page.getByTestId('off-work').count() === 0)
+ok('after a reload: walk still at 6:10', await startOf(page, 'r-walk') === 18 * 60 + 10, await startOf(page, 'r-walk'))
+await ctx.close()
+
+console.log('\n— "Keep my evening as planned" —')
+;({ ctx, page } = await openAt(new Date(2026, 11, 3, 18, 10)))
+await page.getByRole('button', { name: 'Keep my evening as planned' }).click(); await page.waitForTimeout(600)
+ok('the card goes away', await page.getByTestId('off-work').count() === 0)
+ok('walk is back at 6:30', await startOf(page, 'r-walk') === 18 * 60 + 30, await startOf(page, 'r-walk'))
 await ctx.close()
 
 ok('no page errors', errors.length === 0, errors.join('\n'))
