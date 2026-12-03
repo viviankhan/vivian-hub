@@ -34,7 +34,7 @@ const WORK = { name: 'Guggenheim Building', lat: 44.0207, lng: -92.4669, radius:
 const isoDec = (d, h, m) => new Date(2026, 11, d, h, m).toISOString()
 const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday']
 
-function seed() {
+function seed({ late = false } = {}) {
   const rec = (id, label, cat, days = []) => ({ id, user_id: UID, type: 'today', label, cat, days, start_date: null, end_date: null, note: null, carry: false })
   const one = (id, text, time, mins) => ({ id, user_id: UID, text, date: '2026-12-03', time, duration_mins: mins, cat: 'career', done: false, created_at: '2026-12-01T00:00:00Z' })
   return {
@@ -46,7 +46,8 @@ function seed() {
       rec('r-walk', '6:30 PM — Walk Prince', 'personal'),
     ],
     commitments: [one('c-comps', 'Comps', '08:30:00', 60), one('c-flow', 'Run Flow', '09:30:00', 255),
-      { ...one('c-meet', 'Lab meeting', '14:00:00', 30), cat: 'meeting' }],
+      { ...one('c-meet', 'Lab meeting', '14:00:00', 30), cat: 'meeting' },
+      ...(late ? [one('c-sort', 'Sort cells', '14:40:00', 90), { ...one('c-class', 'IMM 5100: Chapter 12b', '15:00:00', 90), cat: 'class' }] : [])],
     kv_store: [
       { user_id: UID, key: 'recurring_meta', value: {
         'r-work': { block: true, durationMins: 510, location: WORK },
@@ -194,6 +195,17 @@ console.log('\n— 8:50, in the middle of comps —')
   ok('the dot still marks the spot on the task', await page.locator('[data-now-nodule]').count() === 1)
 }
 if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-current.png', clip: { x: 0, y: 250, width: 430, height: 330 } })
+await ctx.close()
+
+console.log('\n— two tasks booked over the same time —')
+;({ ctx, page } = await openAt(new Date(2026, 11, 3, 8, 50), { late: true }))
+{
+  const noteOf = async (id) => { const n = page.locator(`[data-task-row="${id}"]`).getByTestId('task-overlap'); return (await n.count()) ? (await n.first().innerText()).trim() : '' }
+  ok('the sort (2:44–4:14) says it overlaps the class', /IMM 5100.*3:00\s*[–-]\s*4:30 PM/.test(await noteOf('c-sort')), await noteOf('c-sort'))
+  ok('the class says it overlaps the sort', /Sort cells.*2:44\s*[–-]\s*4:14 PM/.test(await noteOf('c-class')), await noteOf('c-class'))
+  ok('a five-minute clock-in isn\u2019t flagged', await noteOf('r-clockin') === '', await noteOf('r-clockin'))
+  if (process.env.SHOT) await page.locator('[data-task-row="c-sort"]').screenshot({ path: process.env.SHOT + '-clash.png' })
+}
 await ctx.close()
 
 console.log('\n— a time you set yourself stays put —')

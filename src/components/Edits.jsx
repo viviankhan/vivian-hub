@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-03',
+    summary: 'Tasks booked over the same time say so',
+    changes: [
+      'When two open tasks share time (Run flow 11:05 AM – 3:20 PM and a class at 2:00), each one now shows "Overlaps …" with the other\'s name and times, in amber above its title. The timeline draws one after the other, so before this nothing showed the clash',
+      'Only a real overlap counts: 10 minutes or more, between tasks that are not checked off. A five-minute clock-in next to check email is not flagged',
+    ]
+  },
+  {
+    date: '2026-12-03',
     summary: 'The current time no longer covers Focus Now; pale labels are readable',
     changes: [
       'In the task you are in, the current time now reads in the task\'s own time line (11:05 AM – 3:20 PM · 12:05 PM). It used to float beside the dot, on top of the title or the Focus Now button. The dot still marks where you are on the task',

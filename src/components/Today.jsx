@@ -867,7 +867,7 @@ function AnytimeCard({ tasks, categories, isDoneOf, onToggle, onOpen, onManage, 
   )
 }
 
-function TimelineBlock({ task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, bandIcon = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
+function TimelineBlock({ task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, bandIcon = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, overlaps = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
   // A repeating task's checklist (meds) starts open: its boxes are the point.
   const [subOpen, setSubOpen] = useState(() => !!task?.isRecurring && (task?.subCount || 0) > 0)
   const catFound = (categories || []).find(x => x.id === task.tag)
@@ -996,6 +996,12 @@ function TimelineBlock({ task, categories, status, now, prevColor, nextColor, ro
                   When you’re at {String(task.location?.name || 'its place').split(',')[0]}
                 </span>
               )}
+            </div>
+          )}
+          {/* Booked over the same time as something else: say what, and when. */}
+          {!isDone && overlaps?.length > 0 && (
+            <div data-testid="task-overlap" style={{ fontSize:11, fontWeight:700, color:'#8A4B0F', lineHeight:1.35, marginBottom:2 }}>
+              Overlaps {overlaps.join(', ')}
             </div>
           )}
           <div style={{ display:'flex', alignItems:'flex-start', gap:10 }}>
@@ -1894,6 +1900,36 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
     .filter(t=>!deleted.includes(t.id) && !heldIds.has(t.id))
     .map(t=>({...t,_mins:taskMins(t),_status:getStatus({...t,_mins:taskMins(t)})}))
     .sort((a,b)=>(a._mins??99999)-(b._mins??99999))
+
+  // Two tasks booked over the same time (the flow run 11:05–3:20 and a class
+  // at 2:00) each say so, the way overlapping blocks do — the timeline draws
+  // one after the other, so without the note nothing shows the clash. Only
+  // open tasks count, and only a real overlap: ten minutes or more, so a
+  // five-minute clock-in beside "check email" isn't flagged every morning.
+  const MIN_CLASH_MINS = 10
+  const taskOverlaps = {}
+  {
+    const open = tasksWithStatus.filter(t => t._mins != null && t._dur > 0 && t._status !== 'past')
+    const clip = (n) => n.length > 30 ? n.slice(0, 29).trimEnd() + '…' : n
+    for (const a of open) for (const b of open) {
+      if (a === b || a.id === b.id) continue
+      const shared = Math.min(a._mins + a._dur, b._mins + b._dur) - Math.max(a._mins, b._mins)
+      if (shared < MIN_CLASH_MINS) continue
+      const name = (b.title || stripTimePrefix(b.label) || 'task').trim()
+      ;(taskOverlaps[a._key || a.id] ||= []).push(`${clip(name)} ${rangeLabel(b._mins, b._mins + b._dur)}`)
+    }
+    // A task that runs out of a block it starts in, or into one it started
+    // before (a class at 2:00 inside a flow run that ends 3:20), clashes with
+    // that block too. Wholly inside is just nesting. Not a located block: Work
+    // runs on where you are, so that isn't a booking clash.
+    for (const a of open) for (const b of blocks) {
+      if (b.located || b.id === a.id) continue
+      const bEnd = b.ownEnd ?? b.end, aEnd = a._mins + a._dur
+      if (a._mins >= b.start && aEnd <= bEnd) continue
+      if (Math.min(aEnd, bEnd) - Math.max(a._mins, b.start) < MIN_CLASH_MINS) continue
+      ;(taskOverlaps[a._key || a.id] ||= []).push(`${clip(b.label || 'block')} ${rangeLabel(b.start, bEnd)}`)
+    }
+  }
 
   // A time block reads as one continuous film across its whole window. Tasks
   // inside it carry the film (see bandOf); these are the EMPTY stretches — the
@@ -3374,6 +3410,7 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
                   dateKey={dateKey}
                   pauseData={focusPauses[`${dateKey}:${task.id}`] || null}
                   offerStartNow={!!nextUpcomingRow && (task._key||task.id)===(nextUpcomingRow._key||nextUpcomingRow.id)}
+                  overlaps={taskOverlaps[task._key||task.id] || null}
                   onToggle={()=>syncToggle(task.id,task.label,task.tag,task.isCommitment?null:dateKey, !effectiveDone(task))}
                   onManage={()=>setManaging(task)}
                   onOpen={()=>openTask(task)}
