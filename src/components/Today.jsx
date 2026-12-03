@@ -756,11 +756,20 @@ function RoutineBandHead({ routine, onEdit, menu = [], film = true }) {
 // Rename a routine, change the film color it washes behind its tasks, or delete
 // the group — right from Today, without a trip to the Recurring tab. Deleting
 // only removes the grouping; the tasks filed under it stay where they are.
-function RoutineEditor({ routine, taskCount = 0, onSave, onDelete, onClose }) {
+// When it's on the day being viewed, its start time is here too: change it and
+// everything in the routine that day (and its block) moves along, keeping the
+// spacing between them.
+function RoutineEditor({ routine, taskCount = 0, startMins = null, onMoveStart = null, onSave, onDelete, onClose }) {
   const [name, setName] = useState(routine?.name || '')
   const [tint, setTint] = useState(routine?.tint || '#D9C7EE')
   const [confirm, setConfirm] = useState(false)
-  const save = () => { onSave({ name: name.trim() || routine?.name || 'Routine', tint }); onClose() }
+  const startHHMM = startMins != null ? minsToHHMM(startMins) : ''
+  const [start, setStart] = useState(startHHMM)
+  const save = () => {
+    onSave({ name: name.trim() || routine?.name || 'Routine', tint })
+    if (onMoveStart && start && start !== startHHMM) onMoveStart(hhmmToMins(start))
+    onClose()
+  }
   return (
     <div onClick={onClose} style={{position:'fixed',inset:0,background:'rgba(0,0,0,.5)',zIndex:610,display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
       <div onClick={e=>e.stopPropagation()} style={{background:'white',borderRadius:18,width:'100%',maxWidth:380,maxHeight:'86vh',overflowY:'auto',boxShadow:'0 24px 64px rgba(0,0,0,.3)',padding:20}}>
@@ -769,6 +778,14 @@ function RoutineEditor({ routine, taskCount = 0, onSave, onDelete, onClose }) {
         <input value={name} onChange={e=>setName(e.target.value)} placeholder="Routine name" aria-label="Routine name"
           style={{width:'100%',fontSize:14,padding:'10px 12px',borderRadius:10,border:'1px solid var(--border)',fontFamily:'DM Sans,sans-serif',outline:'none',boxSizing:'border-box',marginBottom:8}} />
         <ColorSwatchRow value={tint} onChange={setTint} size={26} />
+        {onMoveStart && startMins != null && (
+          <div style={{marginTop:12}} data-testid="routine-start">
+            <div style={{fontSize:12,fontWeight:600,color:'var(--text)',marginBottom:5}}>Starts today at</div>
+            <TimeField value={start} onChange={setStart}
+              style={{width:'100%',fontSize:14,padding:'10px 12px',borderRadius:10,border:'1px solid var(--border)',fontFamily:'DM Sans,sans-serif',outline:'none',boxSizing:'border-box'}} />
+            <div style={{fontSize:11.5,color:'var(--muted)',marginTop:5}}>Everything in it today moves along, keeping its spacing. Sleep keeps its own time.</div>
+          </div>
+        )}
         <div style={{display:'flex',gap:8,marginTop:12}}>
           <button onClick={save}
             style={{flex:1,padding:'12px',borderRadius:12,border:'none',background:'var(--forest)',color:'var(--green-light)',fontWeight:700,fontSize:14,cursor:'pointer',fontFamily:'DM Sans,sans-serif'}}>Save changes</button>
@@ -2725,6 +2742,23 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
     return items
   }
   const routineById = (rid) => (routines || []).find(x => x.id === rid) || null
+  // A routine's start on the day being viewed: its earliest timed task, or its
+  // block (After Work). Sleep keeps its own time, so it's left out.
+  const routineMoves = (rid) => ({
+    tasks: tasksWithStatus.filter(t => t.routine === rid && t._mins != null && t.tag !== 'sleep' && !INFLEXIBLE_TAGS.has(t.tag)),
+    blocks: blocks.filter(b => b.routine === rid),
+  })
+  const routineStartOnDay = (rid) => {
+    const { tasks, blocks: bs } = routineMoves(rid)
+    const starts = [...tasks.map(t => t._mins), ...bs.map(b => b.start)]
+    return starts.length ? Math.min(...starts) : null
+  }
+  const moveRoutineStart = (rid, newMins) => {
+    const from = routineStartOnDay(rid)
+    if (from == null || newMins == null || newMins === from) return
+    const { tasks, blocks: bs } = routineMoves(rid)
+    applyTimeShift({ id: rid }, newMins - from, [...tasks.map(t => t.id), ...bs.map(b => b.id)])
+  }
   // Unschedule → strip the date/time so it drops off the timeline and returns
   // to Commitments as an unscheduled item (keeps everything else).
   const handleUnschedule = (task) => {
@@ -3320,6 +3354,7 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
         onDelete={t=>{ deleteRecurringTask&&deleteRecurringTask(t.id); setEditingRec(null); setEditingRecDate(null) }}
         onClose={()=>{ setEditingRec(null); setEditingRecDate(null) }} title="Edit recurring task"/>}
       {editingRoutine&&<RoutineEditor routine={editingRoutine}
+        startMins={routineStartOnDay(editingRoutine.id)} onMoveStart={mins=>moveRoutineStart(editingRoutine.id, mins)}
         taskCount={(recurringTasks||[]).filter(t=>t.routine===editingRoutine.id).length
                  + (commitments||[]).filter(c=>c.routine===editingRoutine.id).length}
         onSave={changes=>updateRoutine&&updateRoutine(editingRoutine.id, changes)}

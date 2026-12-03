@@ -193,9 +193,24 @@ if (await page.getByRole('button', { name: 'Undo' }).count()) {
   await page.getByTestId('off-work-start').click(); await page.waitForTimeout(1200)
 }
 if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true })
+console.log('\n— moving After Work to start later —')
+await page.locator('button[title="Edit routine"]').first().click(); await page.waitForTimeout(400)
+if (await page.getByTestId('routine-start').count() === 0 && await page.getByText('Edit routine', { exact: true }).count()) {
+  await page.getByText('Edit routine', { exact: true }).last().click(); await page.waitForTimeout(400)
+}
+ok('the routine editor shows today\u2019s start', await page.getByTestId('routine-start').count() === 1)
+const startInput = page.getByTestId('routine-start').locator('input')
+ok('…prefilled with 6:10 PM', /6:10\s*PM/i.test(await startInput.inputValue()), await startInput.inputValue())
+await startInput.fill('7:00 PM'); await startInput.blur(); await page.waitForTimeout(200)
+await page.getByRole('button', { name: 'Save changes' }).click(); await page.waitForTimeout(1500)
+ok('walk moved to 7:00', await startOf(page, 'r-walk') === 19 * 60, await startOf(page, 'r-walk'))
+ok('shower kept its spacing: 7:20', await startOf(page, 'r-shower') === 19 * 60 + 20, await startOf(page, 'r-shower'))
+ok('sleep kept 10:30', await startOf(page, 'r-sleep') === 22 * 60 + 30, await startOf(page, 'r-sleep'))
+const moved = table('commitments').find(c => /^c-night-/.test(c.id))
+ok('the After Work block moved to 7:00', moved && moved.time === '19:00', JSON.stringify(moved))
 await page.reload(); await page.waitForTimeout(2500)
 ok('after a reload: no card (already started today)', await page.getByTestId('off-work').count() === 0)
-ok('after a reload: walk still at 6:10', await startOf(page, 'r-walk') === 18 * 60 + 10, await startOf(page, 'r-walk'))
+ok('after a reload: walk still at 7:00', await startOf(page, 'r-walk') === 19 * 60, await startOf(page, 'r-walk'))
 await ctx.close()
 
 ok('no page errors', errors.length === 0, errors.join('\n'))

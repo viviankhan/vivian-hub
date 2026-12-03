@@ -5,6 +5,13 @@
 const EDIT_LOG = [
   {
     date: '2026-12-03',
+    summary: 'Set when a routine starts today',
+    changes: [
+      'Edit routine (tap the routine\'s name on Today, e.g. AFTER WORK) now has "Starts today at". Change it and everything in the routine that day, and its block, moves along, keeping the spacing between them. Sleep keeps its own time. Undo puts it back',
+    ]
+  },
+  {
+    date: '2026-12-03',
     summary: 'Off work: one tap brings in your After Work block',
     changes: [
       'Around the time you usually leave work (worked out from your iPhone check-ins, the middle of your last 10 workdays) Today shows "🌙 Off work? Start After Work". Tap Start now and an After Work block goes on the day from that moment, with the tasks filed under After Work lined up back to back inside it. Stay late and you just tap later; nothing to re-time by hand',
