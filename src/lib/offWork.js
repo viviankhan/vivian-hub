@@ -3,8 +3,8 @@
 // When do you usually leave work, and what gets brought in when you do?
 //
 // The "Off work" button on Today appears around the time you normally leave
-// (worked out from your iPhone check-ins) and, tapped, starts your night
-// routine: a "Night routine" block from now, with the tasks you've filed
+// (worked out from your iPhone check-ins) and, tapped, starts your After Work
+// routine: an "After Work" block from now, with the tasks you've filed
 // under that routine lined up back to back inside it.
 // ─────────────────────────────────────────────────────────────
 import { distanceMeters } from './geofence.js'

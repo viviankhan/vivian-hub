@@ -1,7 +1,7 @@
 // The Off work card, in a real browser against a stand-in Supabase.
 //
 // Check-ins say you usually leave work around 5:45. At 6:10 PM Today offers to
-// start the night routine; tapping it puts a "Night routine" block on the day
+// start After Work; tapping it puts an "After Work" block on the day
 // from now and lines up Walk Prince and Shower back to back inside it. Sleep
 // keeps its own time. Before 5:45 there's no card.
 //
@@ -55,7 +55,7 @@ function seed() {
         'r-shower': { routine: 'night', durationMins: 30, freq: 'daily' },
         'r-sleep': { routine: 'night', freq: 'daily' },
       } },
-      { user_id: UID, key: 'routine_groups', value: [{ id: 'morning', name: 'Morning routine', tint: '#FBE79E' }, { id: 'night', name: 'Night routine', tint: '#BBD5F0' }] },
+      { user_id: UID, key: 'routine_groups', value: [{ id: 'morning', name: 'Morning routine', tint: '#FBE79E' }, { id: 'night', name: 'After Work', tint: '#BBD5F0' }] },
     ],
   }
 }
@@ -180,11 +180,11 @@ ok('walk now starts at 6:10', await startOf(page, 'r-walk') === 18 * 60 + 10, aw
 ok('shower follows at 6:30', await startOf(page, 'r-shower') === 18 * 60 + 30, await startOf(page, 'r-shower'))
 ok('sleep keeps 10:30', await startOf(page, 'r-sleep') === 22 * 60 + 30, await startOf(page, 'r-sleep'))
 const blk = table('commitments').find(c => /^c-night-/.test(c.id))
-ok('a Night routine block was saved for today', blk && blk.text === 'Night routine' && blk.date === '2026-12-03' && blk.time === '18:10' && blk.duration_mins === 50, JSON.stringify(blk))
+ok('an After Work block was saved for today', blk && blk.text === 'After Work' && blk.date === '2026-12-03' && blk.time === '18:10' && blk.duration_mins === 50, JSON.stringify(blk))
 const meta = table('kv_store').find(r => r.key === 'commitment_meta')?.value || {}
-ok('…as a block in the night routine', blk && meta[blk.id]?.block === true && meta[blk.id]?.routine === 'night', JSON.stringify(blk && meta[blk.id]))
-ok('it shows on the timeline', await page.getByText('Night routine', { exact: false }).count() > 0)
-ok('undo offers to take the whole thing back', await page.getByText(/started your night routine/).count() > 0)
+ok('…as a block in the After Work group', blk && meta[blk.id]?.block === true && meta[blk.id]?.routine === 'night', JSON.stringify(blk && meta[blk.id]))
+ok('it shows on the timeline', await page.getByText('After Work', { exact: false }).count() > 0)
+ok('undo offers to take the whole thing back', await page.getByText(/started After Work/).count() > 0)
 if (await page.getByRole('button', { name: 'Undo' }).count()) {
   await page.getByRole('button', { name: 'Undo' }).last().click(); await page.waitForTimeout(1200)
   ok('undo: walk back at 6:30', await startOf(page, 'r-walk') === 18 * 60 + 30, await startOf(page, 'r-walk'))

@@ -1972,16 +1972,18 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
     }
   }
 
-  // ── Off work: bring in the night routine ─────────────────────
+  // ── Off work: bring in the After Work block ──────────────────
   // Around the time you usually leave work (from your check-ins, see
-  // lib/offWork.js) a card offers to start your night routine. Tapping it puts
-  // a Night routine block on the day from now and lines up the tasks filed
-  // under that routine back to back inside it — so staying late just means
-  // tapping later, with nothing to re-time by hand. Sleep keeps its own time.
-  // What's in it is whatever you file under the routine in a task's editor.
-  const nightRoutine = (routines || []).find(r => r.id === 'night')
+  // lib/offWork.js) a card offers to start After Work. Tapping it puts an
+  // After Work block on the day from now and lines up the tasks filed under
+  // that routine back to back inside it — so staying late just means tapping
+  // later, with nothing to re-time by hand. Sleep keeps its own time. What's
+  // in it is whatever you file under After Work in a task's editor. (It is the
+  // routine group that used to be the night routine, id 'night'.)
+  const nightRoutine = (routines || []).find(r => /after ?work/i.test(r.name || ''))
+    || (routines || []).find(r => r.id === 'night')
     || (routines || []).find(r => /night|evening/i.test(r.name || '')) || null
-  const nightName = nightRoutine?.name || 'Night routine'
+  const nightName = nightRoutine?.name || 'After Work'
   const nightTasks = nightRoutine ? tasksWithStatus.filter(t => t.routine === nightRoutine.id && t._mins !== null && !t._slot
     && t.tag !== 'sleep' && !isDoneCheck(t.id, t.isCommitment)) : []
   const nightStartedToday = !!nightRoutine && todayCommitments.some(c => c.block && c.routine === nightRoutine.id)
@@ -2009,7 +2011,7 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
     // toast offers, not the plain "added" one the add itself registers.
     await addCommitment({ id: blockId, text: nightName, date: dateKey, time: minsToHHMM(start), durationMins: total,
       cat: 'personal', done: false, block: true, routine: nightRoutine.id, createdAt: new Date().toISOString() })
-    if (pushUndo) pushUndo('started your ' + nightName.toLowerCase(), () => {
+    if (pushUndo) pushUndo('started ' + nightName, () => {
       setTimeOverrides(prevOverrides)
       localStorage.setItem('vivian_timeshift_' + dateKey, JSON.stringify(prevOverrides))
       reverts.forEach(r => updateCommitment && updateCommitment(r.id, { time: r.time }))
@@ -2857,7 +2859,7 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
       {isToday && locationSlot}
       {showOffWork && (
         <section data-testid="off-work" style={{ margin:'10px 0 12px', padding:'12px 14px', borderRadius:16, background:'var(--card, white)', border:'1px solid var(--border)', boxShadow:'0 4px 14px rgba(60,72,88,.05)' }}>
-          <div style={{ fontSize:14.5, fontWeight:650, color:'var(--text)' }}><span aria-hidden="true">🌙</span> Off work? Start your {nightName.toLowerCase()}</div>
+          <div style={{ fontSize:14.5, fontWeight:650, color:'var(--text)' }}><span aria-hidden="true">🌙</span> Off work? Start {nightName}</div>
           <div style={{ fontSize:12, color:'var(--muted)', marginTop:3, lineHeight:1.45 }}>
             You usually leave around {fmtTimeLabel(usualLeaveMins)}. Lines up {nightTasks.map(t => (t.title || t.label || '').replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)?\s*[—–-]\s*/i, '')).join(', ')} from now.
           </div>
