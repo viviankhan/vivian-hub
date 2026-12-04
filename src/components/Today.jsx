@@ -9,6 +9,7 @@ import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
 import { findSameEvent } from '../lib/sameEvent.js'
 import { atPlace } from '../lib/locationCheck.js'
+import { isAnchored, placeLabel } from '../lib/anchored.js'
 import AiAssistant, { useAssistantQueue, runQueued, decoratePlan } from './AiAssistant.jsx'
 import { startQueue, unseenCount, workingCount, readyCount, itemLabel } from '../lib/assistantQueue.js'
 import DayRail from './DayRail.jsx'
@@ -884,6 +885,9 @@ function TimelineBlock({ task, categories, status, now, prevColor, nextColor, ro
 
   const isCurrent = status==='current' && !isDone
   const isOverdue = status==='overdue' && !isDone
+  // A set time AND a set place: the gold ring (lib/anchored.js).
+  const anchored = isAnchored(task)
+  const placeName = anchored ? placeLabel(task.location) : ''
 
   // Time range + duration (Structured-style: "7:50 – 8:11 AM (21 min)").
   let timeLine = ''
@@ -950,6 +954,7 @@ function TimelineBlock({ task, categories, status, now, prevColor, nextColor, ro
           upcoming segments stay light gray. */}
       <div style={{ width:52, flexShrink:0, display:'flex', flexDirection:'column', alignItems:'center' }}>
         <div style={{ width:3, height:14, borderRadius:3, background: prevColor ? `linear-gradient(to bottom, ${prevColor}, ${color})` : color }} />
+        <div className={anchored ? 'set-ring set-ring-pill' : undefined} data-testid={anchored ? 'set-ring' : undefined} style={{ borderRadius:31, flexShrink:0 }}>
         <div data-task-span="1"
           data-smin={timeMins != null ? timeMins : ''}
           data-emin={(timeMins != null && task._dur) ? timeMins + task._dur : ''}
@@ -975,13 +980,15 @@ function TimelineBlock({ task, categories, status, now, prevColor, nextColor, ro
               : <span style={{ color:iconColorOn(color), fontWeight:700, fontSize:20 }}>{(title || '?').charAt(0).toUpperCase()}</span>}
           </span>
         </div>
+        </div>
         <div style={{ width:3, flex:1, minHeight:14, borderRadius:3, background: nextColor ? `linear-gradient(to bottom, ${color}, ${nextColor})` : color }} />
       </div>
       {/* Card. When this row is also carrying its band's header (the block's
           name + its ⋯, laid over the top of the row), the card starts below it
           instead of underneath it. */}
       <div style={{ flex:1, minWidth:0, paddingTop:(routineTint && bandLabel) ? 36 : 8, paddingBottom:12, paddingLeft:10 }}>
-        <div onClick={()=>onOpen&&onOpen()} style={{ cursor:onOpen?'pointer':'default' }}>
+        <div onClick={()=>onOpen&&onOpen()} className={anchored ? 'set-ring' : undefined}
+          style={{ cursor:onOpen?'pointer':'default', ...(anchored ? { borderRadius:14, padding:'8px 10px', margin:'-5px 0 -5px -8px' } : null) }}>
           {timeLine && (
             <div style={{ fontSize:12, color:isCurrent?'var(--teal)':'var(--muted)', fontWeight:600, marginBottom:2, display:'flex', alignItems:'center', gap:6 }}>
               {timeLine}
@@ -1004,6 +1011,7 @@ function TimelineBlock({ task, categories, status, now, prevColor, nextColor, ro
           {task.note && <div style={{ fontSize:12, color:'var(--muted)', marginTop:3, lineHeight:1.4 }}>{task.note}</div>}
           <div style={{ display:'flex', gap:6, marginTop:7, flexWrap:'wrap', alignItems:'center' }}>
             {catLabel && <span style={{ display:'inline-flex', alignItems:'center', gap:3, fontSize:9, padding:'2px 7px', borderRadius:6, background:`${color}1c`, color, fontWeight:700, letterSpacing:.6, textTransform:'uppercase' }}>{catIcon && <Icon value={catIcon} size={11} />}{catLabel}</span>}
+            {anchored && placeName && <span className="set-place" data-testid="set-place">📍 {placeName}</span>}
             {task.subCount>0 && (
               <button onClick={e=>{ e.stopPropagation(); onToggleSub ? setSubOpen(o=>!o) : null }}
                 style={{ display:'inline-flex', alignItems:'center', gap:4, fontSize:10, fontWeight:700, padding:'2px 8px', borderRadius:12, border:'none', background:'#EEECF0', color:'var(--muted)', cursor:onToggleSub?'pointer':'default', fontFamily:'DM Sans,sans-serif' }}>

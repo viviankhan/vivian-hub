@@ -75,7 +75,8 @@ import { isOnline } from './lib/offline.js'
 import { ensureBackgroundPush, syncScheduledPushesDebounced } from './lib/push.js'
 import { buildLabelModel, historyFromData } from './lib/predictLabel.js'
 import { geolocationSupported, watchArrivals } from './lib/geofence.js'
-import { placeHooksAvailable, fetchPlaceEvents, placeStamps, checkinStops, locatedStamps } from './lib/placeHooks.js'
+import { placeHooksAvailable, fetchPlaceEvents, placeStamps, checkinStops, locatedStamps, saveOwntracksRegions } from './lib/placeHooks.js'
+import { regionsFor } from './lib/owntracks.js'
 import { getSavedPlaces, getRecentPlaces, onSavedPlaces } from './lib/places.js'
 import { startVisitTracking, setExtraPlaces, setCheckinStops, getVisits, VISITS_EVENT } from './lib/visits.js'
 import { loadLifelog, isMedSync, setDayNote, getDayNote } from './lib/lifelog.js'
@@ -986,6 +987,32 @@ export default function App() {
     return { ...placeStamps(placeEvents), ...locatedStamps(placeStops, located) }
   }, [placeEvents, placeStops, commitmentMeta, recurringTaskRows, recurringMeta])
   useEffect(() => { setCheckinStops(placeStops) }, [placeStops])
+
+  // OwnTracks watches the same places: your saved places and every named
+  // place on a task, as regions with the same pin and radius Bloom matches
+  // check-ins against (lib/owntracks.js). Saved to the cloud when the list
+  // changes; place-hook hands it to OwnTracks with its next reply. The copy
+  // in localStorage is what was last saved, and what the setup panel offers
+  // as a file.
+  useEffect(() => {
+    if (loading || !placeHooksAvailable) return
+    const regions = regionsFor([
+      ...getSavedPlaces(),
+      ...Object.values(commitmentMeta || {}).map(m => m && m.location),
+      ...recurringTaskRows.map(r => recurringMeta[r.id]?.location),
+    ])
+    if (!regions.length) return
+    const json = JSON.stringify(regions)
+    let last = null
+    try { last = localStorage.getItem('bloom_owntracks_regions') } catch {}
+    if (json === last) return
+    const t = setTimeout(() => {
+      saveOwntracksRegions(regions).then(saved => {
+        if (saved) { try { localStorage.setItem('bloom_owntracks_regions', json) } catch {} }
+      }).catch(() => {})
+    }, 4000)
+    return () => clearTimeout(t)
+  }, [loading, placeList, commitmentMeta, recurringTaskRows, recurringMeta])
   // When you usually leave work: from the check-ins at the places your located
   // blocks (Work) happen. Drives when Today offers the Off work button.
   const usualLeave = useMemo(() => {
@@ -1099,7 +1126,7 @@ export default function App() {
   const locEvidence = useMemo(() => {
     const named = (s) => s.key ? s : { ...s, name: spotName(s.lat, s.lng) }
     const stops = placeStops.map(named)
-    const points = placeEvents.filter(e => e.kind === 'ping' && Number.isFinite(e.lat) && Number.isFinite(e.lng)).map(e => {
+    const points = placeEvents.filter(e => (e.kind === 'ping' || e.kind === 'enter') && Number.isFinite(e.lat) && Number.isFinite(e.lng)).map(e => {
       const at = Date.parse(e.at)
       const s = stops.find(x => at >= x.start && at < (x.end ?? Infinity))
       return { lat: e.lat, lng: e.lng, at, name: s?.name || '' }

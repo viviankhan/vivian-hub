@@ -7,6 +7,7 @@ import './styles/index.css'
 import { applySavedAppearance } from './lib/appearance.js'
 import { authEnabled, initAuth, onAuth } from './lib/auth.js'
 import { registerServiceWorker } from './lib/notifications.js'
+import { armTilt } from './lib/tilt.js'
 
 // Apply the saved font + accent theme before the first paint, so the app never
 // flashes the default look on load. Guarded so a bad saved value can't stop the
@@ -82,6 +83,8 @@ function Root() {
   if (authEnabled && !uid) return <Auth />
   return <App key={uid || 'local'} />
 }
+
+armTilt()
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

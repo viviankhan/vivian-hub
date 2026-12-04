@@ -12,8 +12,15 @@
 //         POST /functions/v1/place-hook?k=<your key>
 //         { "_type": "location", "lat": 44.02, "lon": -92.47, "tst": 1764803400 }
 //     Each location becomes a check-in at the time it was taken (tst), so ones
-//     it queued without signal land when they happened. Anything else it sends
-//     (waypoints, status) is acknowledged and ignored. It wants a JSON reply.
+//     it queued without signal land when they happened.
+//         { "_type": "transition", "event": "enter" | "leave", "lat", "lon", "tst", "desc" }
+//     Crossing one of its regions becomes an 'enter' or 'exit' row, so a stop
+//     starts and ends the moment you cross, not at the next location report.
+//     Anything else it sends (waypoints, status) is acknowledged and ignored.
+//     It wants a JSON array back, and reads commands from it: when your
+//     places have changed since it last heard (place_regions, kept by the
+//     app), the reply carries them as a setWaypoints command, so OwnTracks'
+//     regions are the same pins and radii as the places on your tasks.
 //
 //   • One item's arrive/leave (the first version, kept so old automations
 //     still work).
@@ -106,6 +113,32 @@ const coord = (s: string | null, max: number) => {
   return Number.isFinite(n) && Math.abs(n) <= max ? n : null
 }
 
+// Your places as OwnTracks regions, when they've changed since OwnTracks was
+// last told (the app keeps place_regions up to date, see lib/owntracks.js).
+// → the commands to put in the reply: [] or one setWaypoints. Never lets a
+// problem here fail the check-in.
+// deno-lint-ignore no-explicit-any
+async function regionsReply(userId: string): Promise<any[]> {
+  try {
+    const res = await db(`place_regions?user_id=eq.${userId}&select=regions,updated_at,sent_at`)
+    if (!res.ok) return []
+    const [row] = await res.json()
+    if (!row || !Array.isArray(row.regions) || (row.sent_at && Date.parse(row.sent_at) >= Date.parse(row.updated_at))) return []
+    // deno-lint-ignore no-explicit-any
+    const waypoints = row.regions.filter((w: any) => w && typeof w.desc === 'string' && w.desc
+      && Number.isFinite(w.lat) && Math.abs(w.lat) <= 90 && Number.isFinite(w.lon) && Math.abs(w.lon) <= 180
+      && Number.isFinite(w.rad) && w.rad > 0 && Number.isFinite(w.tst))
+      // deno-lint-ignore no-explicit-any
+      .slice(0, 100).map((w: any) => ({ _type: 'waypoint', desc: w.desc.slice(0, 80), lat: w.lat, lon: w.lon, rad: Math.round(w.rad), tst: Math.round(w.tst), rid: String(w.rid || w.tst).slice(0, 40) }))
+    const mark = await db(`place_regions?user_id=eq.${userId}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ sent_at: new Date().toISOString() }) })
+    if (!mark.ok || !waypoints.length) return []
+    return [{ _type: 'cmd', action: 'setWaypoints', waypoints: { _type: 'waypoints', waypoints } }]
+  } catch (e) {
+    console.error('[place-hook] regions:', (e as Error)?.message)
+    return []
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'GET' && req.method !== 'POST') return say('Method not allowed', 405)
   const q = new URL(req.url).searchParams
@@ -117,33 +150,51 @@ Deno.serve(async (req) => {
     try { ot = await req.json() } catch { ot = null }
   }
   if (ot && typeof ot === 'object') {
-    const ack = (status = 200) => new Response('[]', { status, headers: { 'Content-Type': 'application/json' } })
+    // deno-lint-ignore no-explicit-any
+    const ack = (status = 200, reply: any[] = []) => new Response(JSON.stringify(reply), { status, headers: { 'Content-Type': 'application/json' } })
     const okey = (q.get('k') || '').trim()
     if (!okey) return ack(400)
-    if (ot._type !== 'location') return ack()
-    const olat = Number(ot.lat), olng = Number(ot.lon)
-    if (!Number.isFinite(olat) || !Number.isFinite(olng) || Math.abs(olat) > 90 || Math.abs(olng) > 180) return ack()
-    // A fix worse than ~300 m (indoors, just woke up) would put you in the wrong place.
-    if (Number.isFinite(Number(ot.acc)) && Number(ot.acc) > 300) return ack()
     const found = await db(`place_hook_keys?key=eq.${encodeURIComponent(okey)}&select=user_id`)
     if (!found.ok) return ack(502)
     const [own] = await found.json()
     if (!own) return ack(403)
+    // Whatever it sent, the reply is the chance to hand it your places.
+    const reply = await regionsReply(own.user_id)
+    const isMove = ot._type === 'transition' && (ot.event === 'enter' || ot.event === 'leave')
+    if (ot._type !== 'location' && !isMove) return ack(200, reply)
+    const olat = Number(ot.lat), olng = Number(ot.lon)
+    if (!Number.isFinite(olat) || !Number.isFinite(olng) || Math.abs(olat) > 90 || Math.abs(olng) > 180) return ack(200, reply)
     const tsMs = Number(ot.tst) * 1000
     const at = Number.isFinite(tsMs) && tsMs > Date.now() - 7 * 864e5 && tsMs <= Date.now() + 6e4 ? new Date(tsMs).toISOString() : new Date().toISOString()
+    const fresh = Date.now() - Date.parse(at) < 10 * 60 * 1000
+    const store = (kind: string) => db('place_events', { method: 'POST', headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({ user_id: own.user_id, kind, lat: olat, lng: olng, at }) })
+    if (isMove) {
+      const entered = ot.event === 'enter'
+      let put = await store(entered ? 'enter' : 'exit')
+      // Before supabase_owntracks_regions.sql is run the table only takes
+      // check-ins: an arrival is still worth keeping as one.
+      if (!put.ok && entered) put = await store('ping')
+      if (put.ok && entered && fresh) await sendArrivals(own.user_id, olat, olng)
+      return ack(200, reply)
+    }
+    // A fix worse than ~300 m (indoors, just woke up) would put you in the wrong place.
+    if (Number.isFinite(Number(ot.acc)) && Number(ot.acc) > 300) return ack(200, reply)
     // Still where the last check-in put you (within ~100 m, under half an
     // hour ago): nothing new to say, so it isn't stored. Only moves matter —
-    // a stop runs until the next check-in somewhere else.
-    const prevQ = await db(`place_events?user_id=eq.${own.user_id}&kind=eq.ping&select=lat,lng,at&at=lte.${encodeURIComponent(at)}&order=at.desc&limit=1`)
-    const [pv] = prevQ.ok ? await prevQ.json() : []
-    if (pv && Date.parse(at) - Date.parse(pv.at) < 30 * 60 * 1000
-      && Math.abs(pv.lat - olat) < 0.0009 && Math.abs(pv.lng - olng) < 0.0013) return ack()
-    const put = await db('place_events', { method: 'POST', headers: { Prefer: 'return=minimal' },
-      body: JSON.stringify({ user_id: own.user_id, kind: 'ping', lat: olat, lng: olng, at }) })
+    // a stop runs until the next check-in somewhere else. A report sent
+    // because you crossed a region (trigger "c") is always a move.
+    if (ot.t !== 'c') {
+      const prevQ = await db(`place_events?user_id=eq.${own.user_id}&kind=eq.ping&select=lat,lng,at&at=lte.${encodeURIComponent(at)}&order=at.desc&limit=1`)
+      const [pv] = prevQ.ok ? await prevQ.json() : []
+      if (pv && Date.parse(at) - Date.parse(pv.at) < 30 * 60 * 1000
+        && Math.abs(pv.lat - olat) < 0.0009 && Math.abs(pv.lng - olng) < 0.0013) return ack(200, reply)
+    }
+    const put = await store('ping')
     if (!put.ok) return ack(502)
     // Only a fresh fix can mean you just got somewhere.
-    if (Date.now() - Date.parse(at) < 10 * 60 * 1000) await sendArrivals(own.user_id, olat, olng)
-    return ack()
+    if (fresh) await sendArrivals(own.user_id, olat, olng)
+    return ack(200, reply)
   }
   const key = (q.get('k') || '').trim()
   const task = (q.get('t') || '').trim()

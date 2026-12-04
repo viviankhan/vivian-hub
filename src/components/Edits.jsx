@@ -4,6 +4,17 @@
 
 const EDIT_LOG = [
   {
+    date: '2026-12-04',
+    summary: 'A gold ring for what is set in stone; OwnTracks watches the same places',
+    changes: [
+      'Anything with a set time AND a set place (lab meeting, 1:00 at Mayo) now wears a thick gold ring on Today and in Commitments, with its place named beside its label. Things with only a time, only a place, or that wait for you to arrive (Start on arrival, Remind me when I get here) keep their plain look',
+      'The gold has a moving sheen. On a phone it follows how you hold it: tap a gold item once and allow Motion & Orientation when the iPhone asks. Without that it sweeps slowly on its own, and it sits still if you have Reduce Motion on',
+      'OwnTracks now uses the same places Bloom does. Every saved place and every named place on a task is handed to OwnTracks as a region with the same pin and radius, and kept in step as you change them. Setup is under Settings → Reminders → iPhone check-ins → OwnTracks (needs Remote commands on in OwnTracks; there is also a file to open in OwnTracks instead)',
+      'Crossing one of those regions tells Bloom right then, so a block at that place starts when you arrive and ends when you leave, instead of at the next location report',
+      'One-time setup for this: run supabase_owntracks_regions.sql, then deploy the place-hook function again',
+    ]
+  },
+  {
     date: '2026-12-03',
     summary: 'A run-over swallows the next block; the evening starts when you leave',
     changes: [

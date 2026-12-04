@@ -43,6 +43,27 @@ export function checkinUrl(key) {
   return `${supabaseUrl}/functions/v1/place-hook?k=${encodeURIComponent(key)}&lat=LAT&lng=LNG`
 }
 
+// What goes in OwnTracks → Settings → URL (HTTP mode). It posts where the
+// phone is as JSON, so the link carries only your key.
+export function owntracksUrl(key) {
+  return `${supabaseUrl}/functions/v1/place-hook?k=${encodeURIComponent(key)}`
+}
+
+// Keep the cloud's copy of your places-as-OwnTracks-regions current
+// (lib/owntracks.js regionsFor). place-hook hands them to OwnTracks in its
+// reply to the next report after they change. `resend` hands them over again
+// even if nothing changed. → true when saved.
+export async function saveOwntracksRegions(regions, { resend = false } = {}) {
+  if (!supabase || !Array.isArray(regions) || !regions.length) return false
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user?.id) return false
+  const row = { user_id: user.id, regions, updated_at: new Date().toISOString() }
+  if (resend) row.sent_at = null
+  const { error } = await supabase.from('place_regions').upsert(row)
+  if (error) { console.warn('[Bloom] OwnTracks regions:', error.message); return false }
+  return true
+}
+
 export function placeHookUrl(key, taskId, kind) {
   const q = new URLSearchParams({ k: key, t: taskId, e: kind })
   return `${supabaseUrl}/functions/v1/place-hook?${q}`

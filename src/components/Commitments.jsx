@@ -8,6 +8,7 @@ import DateField from './DateField.jsx'
 import TimeField from './TimeField.jsx'
 import { setItemReminders } from '../lib/notifications.js'
 import { addThought } from '../lib/storage.js'
+import { isAnchored, placeLabel } from '../lib/anchored.js'
 
 const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
@@ -392,6 +393,8 @@ function CommitCard({ c, todos, weekState, syncToggle, onDelete, onSchedule, onE
   const needsTime = c.date && !c.time  // has a date but no time yet
   const unscheduled = !c.date
   const end = endOf(c)
+  // A set date, time and place: the gold ring (lib/anchored.js).
+  const anchored = !!c.date && isAnchored(c)
 
   let borderColor = 'var(--border)', bg = 'white'
   if (done)         { bg = '#F8F6F8'; borderColor = '#E0D4DC' }
@@ -408,7 +411,8 @@ function CommitCard({ c, todos, weekState, syncToggle, onDelete, onSchedule, onE
   }
 
   return (
-    <div style={{ background:bg, borderRadius:12, border:`1px solid ${borderColor}`, padding:'14px 16px', marginBottom:8, opacity: done ? .55 : 1 }}>
+    <div className={anchored ? 'set-ring' : undefined} data-testid={anchored ? 'set-ring' : undefined}
+      style={{ background:bg, borderRadius:12, border:`1px solid ${anchored ? 'transparent' : borderColor}`, padding:'14px 16px', marginBottom:8, opacity: done ? .55 : 1 }}>
       <div style={{ display:'flex', gap:10, alignItems:'flex-start' }}>
         <div onClick={e => { if (!done) bloomBurst(e.currentTarget); syncToggle(c.id, c.text, c.cat) }}
           style={{ width:20, height:20, borderRadius:'50%', flexShrink:0, marginTop:2, cursor:'pointer', border: done ? 'none' : `2px solid ${accent}`, background: done ? accent : 'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
@@ -430,7 +434,8 @@ function CommitCard({ c, todos, weekState, syncToggle, onDelete, onSchedule, onE
               </span>
             )}
             {c.durationMins && !end && <span style={{ fontSize:11, color:'var(--muted)' }}>~{c.durationMins < 60 ? c.durationMins+'min' : (c.durationMins/60 % 1 === 0 ? c.durationMins/60+'h' : (c.durationMins/60).toFixed(1)+'h')}</span>}
-            {c.prepMin && <span style={{ fontSize:11, color:'var(--muted)' }}>Leave {c.prepMin} min early</span>}
+            {anchored && placeLabel(c.location) && <span className="set-place">📍 {placeLabel(c.location)}</span>}
+                        {c.prepMin && <span style={{ fontSize:11, color:'var(--muted)' }}>Leave {c.prepMin} min early</span>}
             {catList.map((ct, i) => (
               <span key={i} style={{ display:'inline-flex', alignItems:'center', gap:3, fontSize:10, padding:'2px 8px', borderRadius:10, background:ct.bg, color:ct.color, fontWeight:500 }}>{ct.icon && <Icon value={ct.icon} size={11} />}{ct.label}</span>
             ))}

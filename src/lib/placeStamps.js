@@ -58,27 +58,41 @@ const spotKey = (p) => `${(p.name || '').trim().toLowerCase()}@${p.lat.toFixed(4
 // walking over), which you can name later. Rows without a location (an
 // item's arrive/leave) are skipped.
 const IN_TRANSIT_GAP_MS = 10 * 60 * 1000
+// OwnTracks also says when you cross one of its regions (kept the same as
+// your places, see lib/owntracks.js): an 'enter' is a check-in at that place,
+// and an 'exit' ends the stop there at that moment, without waiting for the
+// next check-in from somewhere else. An exit's position may be the region's
+// pin or where the phone was as it crossed the edge, so it ends the stop
+// you're in when it's anywhere near that stop's place.
+const EXIT_NEAR_M = 400
 export function checkinStops(events, places) {
   const pings = (events || [])
-    .filter(ev => ev && ev.kind === 'ping' && Number.isFinite(ev.lat) && Number.isFinite(ev.lng))
-    .map(ev => ({ lat: ev.lat, lng: ev.lng, at: Date.parse(ev.at) }))
+    .filter(ev => ev && (ev.kind === 'ping' || ev.kind === 'enter' || ev.kind === 'exit') && Number.isFinite(ev.lat) && Number.isFinite(ev.lng))
+    .map(ev => ({ lat: ev.lat, lng: ev.lng, at: Date.parse(ev.at), kind: ev.kind }))
     .filter(p => Number.isFinite(p.at))
     .sort((a, b) => a.at - b.at)
   const stops = []
+  // The stop you're in: the latest one, unless an exit already ended it.
+  let open = null
   for (const p of pings) {
+    if (p.kind === 'exit') {
+      if (open && open.key && distanceMeters(open, p) <= (open.radius || DEFAULT_RADIUS_M) + EXIT_NEAR_M) { open.end = p.at; open = null }
+      continue
+    }
     const place = placeForCheckin(p, places)
     const key = place ? spotKey(place) : null
-    const last = stops[stops.length - 1]
+    const last = open
     if (last && (key ? last.key === key : (!last.key && distanceMeters(last, p) <= DEFAULT_RADIUS_M))) continue
     // On the move (OwnTracks reports every few hundred metres): a string of
     // unnamed check-ins minutes apart is one trip, not a dozen stops.
     if (last && !key && !last.key && p.at - (last.lastAt ?? last.start) < IN_TRANSIT_GAP_MS) { last.lastAt = p.at; continue }
     if (last) last.end = p.at
-    stops.push(place
-      ? { key, name: place.name || '', lat: place.lat, lng: place.lng, start: p.at, end: null }
-      : { key: null, name: '', lat: p.lat, lng: p.lng, start: p.at, end: null })
+    open = place
+      ? { key, name: place.name || '', lat: place.lat, lng: place.lng, radius: place.radius, start: p.at, end: null }
+      : { key: null, name: '', lat: p.lat, lng: p.lng, start: p.at, end: null }
+    stops.push(open)
   }
-  for (const st of stops) delete st.lastAt
+  for (const st of stops) { delete st.lastAt; delete st.radius }
   return stops
 }
 

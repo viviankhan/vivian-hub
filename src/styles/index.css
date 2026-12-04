@@ -2291,3 +2291,42 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 /* Photos on a Thoughts sticky note: smaller thumbnails that fit the note. */
 .thought-photos { gap: 5px; }
 .thought-photos .photo-thumb { width: 58px; height: 58px; border-radius: 6px; }
+
+/* ── Set in stone: a fixed time AND a fixed place ───────────────────────────
+   These items (lib/anchored.js) wear a thick gold ring; everything looser
+   keeps its plain look. The ring is a gradient painted only in the border
+   (masked out of the middle, so whatever is behind the item still shows).
+   Its bright band sweeps slowly on its own, and once the phone reports how
+   it's held (lib/tilt.js adds html.tilt-live and the --tilt-* variables) the
+   band follows the phone instead, like light sliding over foil. */
+.set-ring { position: relative; }
+.set-ring::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 3px;
+  background: linear-gradient(calc(115deg + var(--tilt-a, 0deg)),
+    #8A6412 0%, #C9972B 20%, #F3CF6B 38%, #FFF7D6 50%, #F3CF6B 62%, #C9972B 80%, #8A6412 100%);
+  background-size: 260% 260%;
+  background-position: var(--tilt-x, 50%) var(--tilt-y, 50%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: set-ring-sweep 5.5s ease-in-out infinite alternate;
+}
+.set-ring.set-ring-pill::before { inset: -5px; padding: 3px; }
+@keyframes set-ring-sweep {
+  from { background-position: 0% 30%; }
+  to   { background-position: 100% 70%; }
+}
+html.tilt-live .set-ring::before { animation: none; transition: background-position .15s linear; }
+@media (prefers-reduced-motion: reduce) { .set-ring::before { animation: none; } }
+.set-place {
+  display: inline-flex; align-items: center; gap: 3px; max-width: 100%;
+  font-size: 9px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase;
+  padding: 2px 7px; border-radius: 6px; background: #FBF1D3; color: #7A5A10;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
