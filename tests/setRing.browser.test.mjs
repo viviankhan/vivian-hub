@@ -63,6 +63,52 @@ await page.evaluate(() => window.dispatchEvent(new DeviceOrientationEvent('devic
 await page.clock.runFor(300); await page.waitForTimeout(300)
 const tipped = await sheen()
 ok('tilting moves it', flat === '50% 50%' && tipped !== flat, `${flat} → ${tipped}`)
+
+console.log('\n— a block with a set time and place —')
+// (the editor opened by the tap above is closed by reloading)
+await page.evaluate(() => {
+  const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+  const MAYO = { name: 'Mayo Clinic, Rochester', lat: 44.0225, lng: -92.4668 }
+  set('commitments', [{ id: 'c-notes', text: 'Write up notes', date: '2026-12-04', time: '16:00', durationMins: 60, done: false }])
+  set('recurring_tasks_v2', [
+    { id: 'r-clinic', label: '10:00 — Clinic', days: [], startDate: '2026-12-04' },
+    { id: 'r-rounds', label: '10:30 — Rounds', days: [], startDate: '2026-12-04' },
+    { id: 'r-lab', label: '13:00 — Weyand lab meeting', days: [], startDate: '2026-12-04' },
+  ])
+  set('recurring_meta', {
+    'r-clinic': { freq: 'daily', durationMins: 120, block: true, location: { ...MAYO, radius: null, autoStart: false } },
+    'r-rounds': { freq: 'daily', durationMins: 30 },
+    'r-lab': { freq: 'daily', durationMins: 60, location: { ...MAYO, radius: null, autoStart: false } },
+  })
+})
+await page.clock.setFixedTime(new Date(2026, 11, 4, 10, 45))
+await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
+const edges = page.getByTestId('set-ring-edge')
+ok('the block is edged in gold, piece by piece', await edges.count() >= 2, String(await edges.count()))
+const boxes = await edges.evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.top), Math.round(r.bottom)] }))
+ok('the pieces share their sides', new Set(boxes.map(b => b[0] + ':' + b[1])).size === 1, JSON.stringify(boxes))
+ok('and names its place in its header', await page.getByTestId('set-place').count() >= 2)
+if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace('.png', '-block.png'), fullPage: true })
+
+console.log('\n— End now ends it and ticks it —')
+await page.clock.setFixedTime(new Date(2026, 11, 4, 13, 30))
+await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
+const stored = (k) => page.evaluate((k) => JSON.parse(localStorage.getItem('vivian_' + k) || 'null'), k)
+await page.locator('span:text-is("Weyand lab meeting")').first().click(); await page.waitForTimeout(500)
+await page.getByText('1:00 PM – 2:00 PM').last().click(); await page.waitForTimeout(400)
+await page.getByTestId('end-now').click({ timeout: 3000 }); await page.waitForTimeout(800)
+const occ = (await stored('commitments')).find(c => c.id === 'occ-r-lab-2026-12-04')
+ok('a repeating task: today’s event ends at now (1:00–1:30)', !!occ && occ.time === '13:00' && occ.durationMins === 30, JSON.stringify(occ))
+ok('and is marked complete', !!occ?.done && (await stored('completions'))?.['occ-r-lab-2026-12-04'] === true, JSON.stringify(await stored('completions')))
+ok('the series is off today, so it isn’t there twice', (await stored('recurring_exceptions'))?.['r-lab:2026-12-04'] === true || Object.keys(await stored('recurring_exceptions') || {}).some(k => k.includes('r-lab')))
+ok('the editor closed', await page.getByTestId('end-now').count() === 0)
+await page.clock.setFixedTime(new Date(2026, 11, 4, 16, 20))
+await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
+await page.locator('span:text-is("Write up notes")').first().click(); await page.waitForTimeout(500)
+await page.getByText('4:00 PM – 5:00 PM').last().click(); await page.waitForTimeout(400)
+await page.getByTestId('end-now').click({ timeout: 3000 }); await page.waitForTimeout(800)
+const one = (await stored('commitments')).find(c => c.id === 'c-notes')
+ok('a one-off: ends at now (4:00–4:20) and is complete', one?.durationMins === 20 && one?.done === true, JSON.stringify(one))
 if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true })
 
 await browser.close(); server.close()

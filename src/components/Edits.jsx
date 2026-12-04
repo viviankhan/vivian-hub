@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-04',
+    summary: 'Gold for blocks too; End now finishes the task',
+    changes: [
+      'A time block with a set time and place (Clinic, 10–12 at Mayo) gets the same thick gold line, around the whole block, with its place named in its header. A block set to Start on arrival still follows you instead, so it stays plain',
+      'End now in a task\'s editor (open the task from Today, tap its time) now does the whole job in one tap: the end becomes now, the task is saved and marked complete, and the editor closes. For a repeating task that changes today\'s event only',
+      'End now in Focus mode already ticked a task; for a repeating task it now also shortens today\'s event to the time you actually spent',
+    ]
+  },
+  {
+    date: '2026-12-04',
     summary: 'A gold ring for what is set in stone; OwnTracks watches the same places',
     changes: [
       'Anything with a set time AND a set place (lab meeting, 1:00 at Mayo) now wears a thick gold ring on Today and in Commitments, with its place named beside its label. Things with only a time, only a place, or that wait for you to arrive (Start on arrival, Remind me when I get here) keep their plain look',

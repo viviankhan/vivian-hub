@@ -325,7 +325,7 @@ const NoteIcon2 = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="n
 const TrashIcon2 = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 7h15M9 7V5.2A1.2 1.2 0 0 1 10.2 4h3.6A1.2 1.2 0 0 1 15 5.2V7M6.5 7l1 12.5h9L17.5 7"/></svg>)
 const TargetIcon = () => (<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>)
 
-function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onClose, title = 'Add to calendar' }) {
+function AddItemSheet({ onEnded = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onClose, title = 'Add to calendar' }) {
   const cats = (categories && categories.length) ? categories : DEFAULT_CATEGORIES
   const isEdit = !!existing
   // Editing an existing recurring task: it comes in the Recurring-tab row shape
@@ -694,7 +694,16 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
   // shortening it if it wrapped up early. Only meaningful once the start has
   // actually passed (a positive span).
   const canEndNow = !!time && nowInScope && diffMinutes(time, nowHHMM()) !== null
-  const endNow = () => setEndTime(nowHHMM())
+  // Where the screen can tick things off (it passed `onEnded`), End now is the
+  // whole job in one tap: the end becomes now, the task is saved and marked
+  // complete, and the sheet closes. For a repeating task that's today's event
+  // only. Elsewhere (a new task, the Recurring tab) it just fills in the end.
+  const endsAndCompletes = !!onEnded && !!label.trim() && (canEditOccurrence || (isEdit && !isRecEdit && !!onSave && !repeatOn))
+  const endNow = () => {
+    const at = nowHHMM()
+    setEndTime(at)
+    if (endsAndCompletes) submit(canEditOccurrence ? 'occurrence' : undefined, { endAt: at })
+  }
   // The effective length: a valid start→end span wins; otherwise a typed/tapped
   // duration (which also works with no start time set).
   const durationMins = endInvalid ? null : (spanDur || manualDur)
@@ -857,8 +866,11 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
     }
   }
 
-  const submit = (scope) => {
+  const submit = (scope, { endAt = null } = {}) => {
     if (!canSave) return
+    // End now: the length runs from the start to this moment, and it's done.
+    const ended = !!endAt
+    const dur = ended ? (diffMinutes(time, endAt) || durationMins) : durationMins
     // Remember a tagged place so it's a one-tap suggestion next time.
     if (locHasCoords) rememberPlace(buildLocation())
     // Editing just THIS occurrence of a series → detach it: the parent hides the
@@ -876,7 +888,7 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
         text: label.trim(),
         date: targetDate,
         time: time || null,
-        durationMins: durationMins || null,
+        durationMins: dur || null,
         cat: primaryCatId,
         cats: effectiveCats,
         color: color || null,
@@ -884,13 +896,14 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
         description: description.trim() || '',
         subtasks,
         recordValues,
-        done: false,
+        done: ended,
         block: block || false,
         location: buildLocation(),
         createdAt: new Date().toISOString(),
       }
       setItemSound(occ.id, sound)
       onSaveOccurrence(occurrenceDate, occ, useDefault ? null : reminders)
+      if (ended) onEnded(occ.id, occ)
       onClose()
       return
     }
@@ -942,7 +955,7 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
       text: label.trim(),
       date: date || null,
       time: time || null,
-      durationMins: durationMins || null,
+      durationMins: dur || null,
       person: person.trim() || null,
       cat: effectiveCats[0] || null,
       cats: effectiveCats,
@@ -969,6 +982,7 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
     // null → use global defaults; otherwise this item's own lead-minute list.
     saveMed(commitment.id)
     onSave(commitment, useDefault ? null : reminders, isEdit)
+    if (ended && onEnded) onEnded(commitment.id, commitment)
     onClose()
   }
 
@@ -1199,7 +1213,7 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
             <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:6, marginBottom:4 }}>
               <span style={{ ...fieldLabel, marginBottom:0 }}>End</span>
               {canEndNow && (
-                <button type="button" onClick={endNow} title="Set the end to the current time"
+                <button type="button" data-testid="end-now" onClick={endNow} title={endsAndCompletes ? 'End it now and mark it complete' : 'Set the end to the current time'}
                   style={{ fontSize:10.5, fontWeight:700, letterSpacing:.4, border:'none', background:'none', cursor:'pointer', color:'var(--teal)', padding:0, whiteSpace:'nowrap' }}>
                   End now
                 </button>

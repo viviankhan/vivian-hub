@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react'
+import { Fragment, useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { recurringOccurrencesForDate, taskSegments, occKey, recurringActiveOn, splitTimePrefix } from '../lib/occurrences.js'
 import { findSlots } from '../lib/scheduler.js'
@@ -415,8 +415,20 @@ const NEST_INSET = 8
 function OuterFilms({ tints }) {
   if (!tints || !tints.length) return null
   return tints.map((c, i) => (
-    <div key={i} style={{ position:'absolute', top:0, bottom:0, left:44 + i*NEST_INSET, right:i*NEST_INSET, background:c, opacity:BLOCK_FILM_OPACITY, zIndex:-1 }} />
+    <Fragment key={i}>
+      <div style={{ position:'absolute', top:0, bottom:0, left:44 + i*NEST_INSET, right:i*NEST_INSET, background:c, opacity:BLOCK_FILM_OPACITY, zIndex:-1 }} />
+      {tints.gold?.[i] && <GoldEdge left={44 + i*NEST_INSET} right={i*NEST_INSET} />}
+    </Fragment>
   ))
+}
+// The gold edge of a block with a set time and place (lib/anchored.js), laid
+// over one piece of its film. A block's film is drawn row by row, so each
+// piece draws the sides and only the block's first and last pieces close the
+// top and bottom; together they read as one thick line around the block.
+function GoldEdge({ top = 0, bottom = 0, left = 44, right = 0, capTop = false, capBottom = false, radius = 16 }) {
+  return <div className="set-ring set-ring-edge" data-testid="set-ring-edge" style={{ position:'absolute', top, bottom, left, right, zIndex:-1, pointerEvents:'none',
+    '--ring-pad': `${capTop?3:0}px 3px ${capBottom?3:0}px`,
+    borderTopLeftRadius:capTop?radius:0, borderTopRightRadius:capTop?radius:0, borderBottomLeftRadius:capBottom?radius:0, borderBottomRightRadius:capBottom?radius:0 }} />
 }
 const nestLeft  = (outer) => 44 + (outer?.length || 0) * NEST_INSET
 const nestRight = (outer) => (outer?.length || 0) * NEST_INSET
@@ -426,10 +438,11 @@ const nestRight = (outer) => (outer?.length || 0) * NEST_INSET
 
 // The little round icon that marks a band — a time block or a routine. Tapping
 // it opens that container for editing.
-function BandIcon({ icon, color, onEdit, title = 'Edit time block', menu = null, name = '' }) {
+function BandIcon({ icon, color, onEdit, title = 'Edit time block', menu = null, name = '', gold = false }) {
   return (
     <button type="button" onClick={e=>{ e.stopPropagation(); bandTap(menu, name, onEdit) }} title={title}
       aria-label={menu && menu.length && name ? `${name} — more actions` : title} aria-haspopup={menu && menu.length ? 'menu' : undefined}
+      className={gold ? 'set-ring set-ring-icon' : undefined}
       style={{ width:30, height:30, flexShrink:0, borderRadius:'50%', border:'none', background:'rgba(255,255,255,.72)', cursor:onEdit?'pointer':'default', padding:0, display:'flex', alignItems:'center', justifyContent:'center' }}>
       <Icon value={icon || 'glyph:clock'} size={16} color={color} />
     </button>
@@ -516,6 +529,8 @@ function BandCheck({ checked, color, onToggle }) {
 }
 function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = false, menu = [] }) {
   const label = (seg.label || 'Block').toUpperCase()
+  // A set time and place: the gold edge, and the place beside the name.
+  const gold = !!seg.outer?.own, place = gold ? seg.outer.place : ''
   // Collapsed: one compact row standing in for the whole block + its tasks.
   if (seg.collapsed) {
     const done = onToggle ? checked : !!seg.done
@@ -523,6 +538,7 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
       <div style={{ position:'relative', minHeight:54, margin: seg.outer?.length ? 0 : '4px 0', padding: seg.outer?.length ? '4px 0' : 0, opacity: done?.7:1 }}>
         <OuterFilms tints={seg.outer} />
         <div style={{ position:'absolute', top: seg.outer?.length ? 4 : 0, bottom: seg.outer?.length ? 4 : 0, left:nestLeft(seg.outer), right:nestRight(seg.outer), background:seg.color, opacity: (seg.opacity ?? BLOCK_FILM_OPACITY) * (done ? 0.6 : 1), zIndex:-1, borderRadius:16 }} />
+        {gold && <GoldEdge top={seg.outer?.length ? 4 : 0} bottom={seg.outer?.length ? 4 : 0} left={nestLeft(seg.outer)} right={nestRight(seg.outer)} capTop capBottom />}
         <div style={{ position:'absolute', top:0, bottom:0, left:76.5, width:3, borderRadius:3, background:seg.color, opacity:.5, zIndex:-1 }} />
         <div style={{ position:'relative', display:'flex', alignItems:'center', minHeight:54 }}>
           {/* Spine spacer — the block's start time isn't repeated here; its full
@@ -530,7 +546,7 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
           <div style={{ width:52, flexShrink:0 }} />
           <div onClick={onCollapse} title="Expand time block"
             style={{ flex:1, minWidth:0, paddingLeft:11, paddingRight:8, display:'flex', alignItems:'center', gap:9, cursor:'pointer', minHeight:54 }}>
-            <BandIcon icon={seg.icon} color={seg.color} onEdit={onEdit} menu={menu} name={seg.label} />
+            <BandIcon icon={seg.icon} color={seg.color} onEdit={onEdit} menu={menu} name={seg.label} gold={gold} />
             <span style={{ fontSize:12, fontWeight:800, letterSpacing:.7, textTransform:'uppercase', color:'#39434F', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', maxWidth:'40%', textDecoration: done?'line-through':'none' }}>{label}</span>
             {done && <span style={{ flexShrink:0, display:'inline-flex', color:'#5C8A5C' }}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>}
             <span style={{ fontSize:11, color:'var(--muted)', flexShrink:1, minWidth:0, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{done?'done · ':''}{rangeLabel(seg.start, seg.end)}{seg.count>0?` · ${seg.count} inside`:''}</span>
@@ -552,6 +568,7 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
       <OuterFilms tints={seg.outer} />
       <div style={{ position:'absolute', top: seg.roundTop?6:0, bottom: seg.roundBottom?6:0, left:nestLeft(seg.outer), right:nestRight(seg.outer), background:seg.color, opacity:seg.opacity ?? BLOCK_FILM_OPACITY, zIndex:-1,
         borderTopLeftRadius:seg.roundTop?16:0, borderTopRightRadius:seg.roundTop?16:0, borderBottomLeftRadius:seg.roundBottom?16:0, borderBottomRightRadius:seg.roundBottom?16:0 }} />
+      {gold && <GoldEdge top={seg.roundTop?6:0} bottom={seg.roundBottom?6:0} left={nestLeft(seg.outer)} right={nestRight(seg.outer)} capTop={!!seg.roundTop} capBottom={!!seg.roundBottom} />}
       {/* The timeline spine continues straight through the block as one solid
           line (the icon sits on it like a node), so the day reads unbroken —
           solid, not dashed, because a block is a real container, not empty gap. */}
@@ -562,13 +579,14 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
         <div style={{ width:52, flexShrink:0 }} />
         {(seg.label || seg.showMenu) && (
           <div style={{ paddingTop:9, paddingLeft:11, paddingRight:8, flex:1, minWidth:0, display:'flex', alignItems:'center', gap:8, flexWrap:'wrap' }}>
-            {seg.label && <BandIcon icon={seg.icon} color={seg.color} onEdit={onEdit} menu={menu} name={seg.label} />}
+            {seg.label && <BandIcon icon={seg.icon} color={seg.color} onEdit={onEdit} menu={menu} name={seg.label} gold={gold} />}
             {seg.label && <span style={{ fontSize:10, fontWeight:800, letterSpacing:.9, textTransform:'uppercase', color:'#39434F', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', flexShrink:0, textDecoration:(onToggle && checked)?'line-through':'none' }}>{label}</span>}
             {/* The block's full window, so you can read its end time without
                 collapsing it. */}
             {seg.label && seg.blockStart!=null && seg.blockEnd!=null && (
               <span style={{ fontSize:11, color:'var(--muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', minWidth:0 }}>{rangeLabel(seg.blockStart, seg.blockEnd)}</span>
             )}
+            {seg.label && place && <span className="set-place" data-testid="set-place">📍 {place}</span>}
             <span style={{ marginLeft:'auto', marginRight:nestRight(seg.outer), flexShrink:0, display:'flex', alignItems:'center', gap:6 }}>
               {onToggle && seg.label && <BandCheck checked={checked} color={seg.color} onToggle={onToggle} />}
               {onCollapse && <BandChevron collapsed={false} onClick={onCollapse} />}
@@ -644,6 +662,7 @@ function GapRow({ mins, phase = 'future', remaining = mins, spanMins = mins, pre
       {routineTint && (
         <div style={{ position:'absolute', top:0, bottom:0, left:nestLeft(outerTints), right:nestRight(outerTints), background:routineTint, opacity:routineOpacity, zIndex:-1 }} />
       )}
+      {routineTint && outerTints?.own && <GoldEdge left={nestLeft(outerTints)} right={nestRight(outerTints)} />}
       <div style={{ width:52, flexShrink:0 }} />
       <div style={{ width:52, flexShrink:0, display:'flex', justifyContent:'center' }}>
         <div style={{ width:3, minHeight:h, borderRadius:3, background:`linear-gradient(to bottom, ${top}, ${bot})`, WebkitMask:dashMask, mask:dashMask }} />
@@ -929,17 +948,19 @@ function TimelineBlock({ task, categories, status, now, prevColor, nextColor, ro
         <div style={{ position:'absolute', top:filmTop?6:0, bottom:filmBottom?6:0, left:nestLeft(outerTints), right:nestRight(outerTints), background:routineTint, opacity:tintOpacity,
           borderTopLeftRadius:filmTop?16:0, borderTopRightRadius:filmTop?16:0, borderBottomLeftRadius:filmBottom?16:0, borderBottomRightRadius:filmBottom?16:0, zIndex:-1 }} />
       )}
+      {routineTint && outerTints?.own && <GoldEdge top={filmTop?6:0} bottom={filmBottom?6:0} left={nestLeft(outerTints)} right={nestRight(outerTints)} capTop={filmTop} capBottom={filmBottom} />}
       {/* Time-block (container) label, shown once at the top of its band: the
           block's icon (tap to edit) + name, the ⋯ that edits or deletes the block
           itself, and a collapse chevron. No checkbox — the tasks inside
           auto-complete on their own. */}
       {routineTint && bandLabel && (
         <div style={{ position:'absolute', top:9, left:52, right:8, zIndex:1, display:'flex', alignItems:'center', gap:7 }}>
-          <BandIcon icon={bandIcon} color={routineTint} onEdit={onBandLabel} menu={bandMenu} name={bandLabel} />
+          <BandIcon icon={bandIcon} color={routineTint} onEdit={onBandLabel} menu={bandMenu} name={bandLabel} gold={!!outerTints?.own} />
           <button type="button" onClick={(onBandLabel || bandMenu.length) ? (e => { e.stopPropagation(); bandTap(bandMenu, bandLabel, onBandLabel) }) : undefined} title={onBandLabel ? 'Edit time block' : undefined}
             style={{ fontSize:10, fontWeight:800, letterSpacing:.9, textTransform:'uppercase',
               color:'#39434F', background:'none', padding:0, border:'none', fontFamily:'DM Sans,sans-serif',
               cursor: onBandLabel ? 'pointer' : 'default', pointerEvents: onBandLabel ? 'auto' : 'none', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{(bandLabel||'').toUpperCase()}</button>
+          {outerTints?.own && outerTints.place && <span className="set-place" data-testid="set-place">📍 {outerTints.place}</span>}
           <span style={{ marginLeft:'auto', flexShrink:0, display:'flex', alignItems:'center', gap:6 }}>
             {onBandCollapse && <BandChevron collapsed={false} onClick={onBandCollapse} />}
           </span>
@@ -1083,6 +1104,7 @@ function NowMarker({ now, bandTint = null, bandOpacity = 0.5, outerTints = null 
       {bandTint && (
         <div style={{ position:'absolute', top:0, bottom:0, left:nestLeft(outerTints), right:nestRight(outerTints), background:bandTint, opacity:bandOpacity, zIndex:-1 }} />
       )}
+      {bandTint && outerTints?.own && <GoldEdge left={nestLeft(outerTints)} right={nestRight(outerTints)} />}
       <div style={{ width:52, flexShrink:0 }} />
       <div style={{ width:52, flexShrink:0, display:'flex', justifyContent:'center' }}>
         <div data-now-nodule="1" style={{ width:13, height:13, borderRadius:'50%', background:'white', border:'3px solid var(--teal)', boxShadow:'0 0 0 3px rgba(74,158,181,.16)' }} />
@@ -1467,9 +1489,11 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
   const blocks = [
     ...todayCommitments.filter(c => isBlockLike(c) && c.time && c.durationMins)
       .map(c => { const w = blockWindow(c, c.id, hhmmToMins(c.time), c.durationMins); return { id:c.id, label:(c.text||'').trim(), color: c.color || catColorOf(c.cat) || '#8AA0B8', icon: c.icon || null, cat: c.cat || null, isCommitment:true, auto: autoBlocks.has(c.id), autoComplete: !!c.autoComplete, routine: c.routine || null,
+        gold: isAnchored(c), place: placeLabel(c.location),
         ...w } }),
     ...templateTodos.filter(o => isBlockLike(o) && o._time && o._dur)
       .map(o => { const w = blockWindow(o, o.id, hhmmToMins(o._time), o._dur); return { id:o.id, label:(o.title||o.text||'').trim(), color: o.color || catColorOf(o.cat || o.tag) || '#8AA0B8', icon: o.icon || null, cat: o.cat || o.tag || null, isCommitment:false, auto: autoBlocks.has(o.id), autoComplete: !!o.autoComplete, routine: o.routine || null,
+        gold: isAnchored(o), place: placeLabel(o.location),
         ...w } }),
   ]
   // Nesting: a block that sits wholly inside another's window (lunch inside a
@@ -1536,7 +1560,14 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
   }
   // A block and everything it's nested in — whether `ancestorId` is `b` or holds it.
   const withinBlock = (b, ancestorId) => !!b && (b.id === ancestorId || ancestorsOf(b).some(a => a.id === ancestorId))
-  const outerTintsOf = (b) => b ? ancestorsOf(b).map(a => a.color) : null
+  // The films of the blocks around this one, outermost first. The list also
+  // says which of them are gold (a set time and place), and whether this
+  // block itself is (`own`, with its place's name).
+  const outerTintsOf = (b) => {
+    if (!b) return null
+    const up = ancestorsOf(b)
+    return Object.assign(up.map(a => a.color), { gold: up.map(a => !!a.gold), own: !!b.gold, place: b.place || '' })
+  }
   // Blocks that overlap without one holding the other (Work 8:30–5 and Work
   // 9:10–5:40) would otherwise hide each other: only one film is drawn per
   // row. So a stretch covered by more than one block draws its film darker,
@@ -2491,9 +2522,23 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
     updateCommitment(task.id, { extraSlots: slots.map((x, i) => i === task._slot - 1 ? { ...x, durationMins: mins } : x) })
   }
   const handleEndNow = (task, elapsedMins) => {
-    if (!effectiveDone(task)) syncToggle(task.id, task.label, task.tag, task.isCommitment ? null : dateKey, true)
-    if (task.isCommitment && updateCommitment && task._dur) {
-      setRowDur(task, Math.max(1, Math.round(elapsedMins || 0)))
+    const spent = Math.max(1, Math.round(elapsedMins || 0))
+    // A repeating task's length belongs to every day it lands on, so ending
+    // today's early makes today's a one-off with the time actually spent (the
+    // same thing editing just this event does) and ticks that.
+    if (!task.isCommitment && !task.block && task._time && task._dur && spent < task._dur && addCommitment && skipRecurringOccurrence) {
+      const title = task.title || stripTimePrefix(task.label)
+      const cat = task.cat || task.tag || null
+      const occ = { id: 'occ-' + task.id + '-' + dateKey, text: title, date: dateKey, time: task._time, durationMins: spent,
+        cat, cats: cat ? [cat] : [], color: task.color || null, icon: task.icon || null, description: task.note || '',
+        subtasks: (task.subtasks || []).map(x => ({ ...x, done: true })), done: true, block: false,
+        location: task.location || null, routine: task.routine || null, createdAt: new Date().toISOString() }
+      skipRecurringOccurrence(task.id, dateKey)
+      addCommitment(occ)
+      syncToggle(occ.id, title, cat, null, true)
+    } else {
+      if (!effectiveDone(task)) syncToggle(task.id, task.label, task.tag, task.isCommitment ? null : dateKey, true)
+      if (task.isCommitment && updateCommitment && task._dur) setRowDur(task, spent)
     }
     const key = pauseKeyFor(task)
     if (focusPauses[key]) { const n = { ...focusPauses }; delete n[key]; persistFocusPauses(n) }
@@ -3398,12 +3443,14 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
         onView={v=>setPasterOpen(v)}
         onApply={applyAssistantActions} onClose={()=>setPasterOpen(false)} />}
       {editing&&<AddItemModal existing={editing} categories={categories} routines={routines} onSave={handleSaveEdit}
+        onEnded={(id, c)=>syncToggle(id, c.text, c.cat, null, true)}
         onSaveRecurring={addRecurringTask}
         onDelete={c=>deleteCommitment&&deleteCommitment(c.id)}
         onDuplicate={c=>addCommitment&&addCommitment({ ...c, id:'c-'+Date.now(), text:(c.text||'')+' (copy)', done:false, createdAt:new Date().toISOString() })}
         onMoveToThoughts={c=>moveCommitmentToThoughts&&moveCommitmentToThoughts(c)}
         onClose={()=>setEditing(null)} title="Edit task"/>}
       {editingRec&&<AddItemModal existingRecurring={editingRec} categories={categories} routines={routines}
+        onEnded={(id, c)=>syncToggle(id, c.text, c.cat, null, true)}
         occurrenceDate={editingRecDate}
         onSaveOccurrence={(origDate, occ, reminderMins)=>{
           const pivotId = editingRec.id
@@ -3413,7 +3460,7 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
           // delete-this/future/all menu), instead of detaching it into a one-off.
           // A day change (occ.date !== origDate) always detaches so it can land
           // on the new day and vacate the old one.
-          if (occ.date === origDate && origDate === dateKey && newMins !== null && occurrenceOnlyMovedTime(editingRec, occ, reminderMins)) {
+          if (!occ.done && occ.date === origDate && origDate === dateKey && newMins !== null && occurrenceOnlyMovedTime(editingRec, occ, reminderMins)) {
             moveOccurrenceForDay(pivotId, newMins)
             setEditingRec(null); setEditingRecDate(null)
             maybePromptShift(pivotId, newMins)

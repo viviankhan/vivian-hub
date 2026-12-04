@@ -2305,7 +2305,7 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  padding: 3px;
+  padding: var(--ring-pad, 3px);
   background: linear-gradient(calc(115deg + var(--tilt-a, 0deg)),
     #8A6412 0%, #C9972B 20%, #F3CF6B 38%, #FFF7D6 50%, #F3CF6B 62%, #C9972B 80%, #8A6412 100%);
   background-size: 260% 260%;
@@ -2318,6 +2318,17 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
   animation: set-ring-sweep 5.5s ease-in-out infinite alternate;
 }
 .set-ring.set-ring-pill::before { inset: -5px; padding: 3px; }
+.set-ring.set-ring-icon::before { inset: -4px; padding: 2.5px; }
+/* A block's edge is drawn in pieces, one per row. The sheen runs straight
+   across so every piece shows the same gold at the same moment and the pieces
+   join without a seam. */
+.set-ring.set-ring-edge::before {
+  background-image: linear-gradient(90deg, #8A6412 0%, #C9972B 20%, #F3CF6B 38%, #FFF7D6 50%, #F3CF6B 62%, #C9972B 80%, #8A6412 100%);
+  background-size: 260% 100%;
+  background-position: var(--tilt-x, 50%) 50%;
+  animation-name: set-ring-sweep-x;
+}
+@keyframes set-ring-sweep-x { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
 @keyframes set-ring-sweep {
   from { background-position: 0% 30%; }
   to   { background-position: 100% 70%; }
