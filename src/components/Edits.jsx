@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-07',
+    summary: 'Fixed: "Failed to add commitment" when a shifted schedule overflows the day',
+    changes: [
+      'Shifting the schedule when the day is full sends the leftover tasks to tomorrow. Those tasks carried a "Shifted from…" note the database has no place for, so saving them failed with "Could not find the \'note\' column". They now save, and the note shows as the task\'s description',
+      'Saving a task can no longer fail this way for any other extra field either',
+    ]
+  },
+  {
+    date: '2026-12-07',
     summary: 'Slide your mood along the gradient; add your own reasons',
     changes: [
       'The gradient under the clouds is now a slider. Drag it anywhere between low and high and the clouds swell toward where you are; tap a cloud and the slider jumps to it. In-between moods are saved as they are (a 4.4 stays a 4.4)',

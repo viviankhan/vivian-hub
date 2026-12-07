@@ -1313,11 +1313,17 @@ function commitmentFromDb(row) {
   }
 }
 const COMMITMENT_FIELD_MAP = { prepMin:'prep_min', durationMins:'duration_mins', createdAt:'created_at' }
+// The columns the commitments table actually has. Anything else on a task
+// (a note, a colour…) lives in commitment_meta; sending it here makes the
+// whole insert fail ("Could not find the 'note' column"), so it is dropped.
+const COMMITMENT_COLUMNS = new Set(['id', 'text', 'date', 'time', 'prep_min', 'duration_mins', 'cat', 'person', 'done', 'created_at', 'updated_at'])
 export function commitmentChangesToDb(changes) {
   const out = {}
   for (const [k, v] of Object.entries(changes)) {
+    const col = COMMITMENT_FIELD_MAP[k] || k
+    if (!COMMITMENT_COLUMNS.has(col)) continue
     // `cat` is NOT NULL in the DB — an uncategorized task stores '' instead.
-    out[COMMITMENT_FIELD_MAP[k] || k] = (k === 'cat' && v == null) ? '' : v
+    out[col] = (k === 'cat' && v == null) ? '' : v
   }
   return out
 }
@@ -1329,8 +1335,11 @@ async function cloudCommitmentInsert(row) {
   return commitmentFromDb(data)
 }
 async function cloudCommitmentUpdate(id, changes) {
-  const { data, error } = await supabase.from('commitments')
-    .update(commitmentChangesToDb(changes)).eq('id', id).select().single()
+  const patch = commitmentChangesToDb(changes)
+  // Nothing in the change is a column: read the row back instead of sending an empty update.
+  const { data, error } = Object.keys(patch).length
+    ? await supabase.from('commitments').update(patch).eq('id', id).select().single()
+    : await supabase.from('commitments').select().eq('id', id).single()
   if (error) throw failed(`Failed to update commitment`, error)
   return commitmentFromDb(data)
 }

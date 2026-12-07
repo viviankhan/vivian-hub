@@ -1732,13 +1732,15 @@ export default function App() {
   }, [])
 
   const addCommitment = useCallback(async (c, opts = {}) => {
-    const { description, subtasks, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, recordValues, extraSlots, startExact: _shownExact, ...core } = c   // startExact: display-only (commitmentsView), never stored
+    const { description: desc0, note: noteIn, subtasks, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, recordValues, extraSlots, startExact: _shownExact, ...core } = c   // startExact: display-only (commitmentsView), never stored
     // Scheduling an item into time that's already over — a day that's gone, or
     // earlier today with its end already passed — means it happened: land it
     // already checked off (a real completion that counts toward progress),
     // unless it's a time block or the caller already set done. See
     // lib/alreadyOver.js. Skipped for silent adds (undo/redo restores keep
     // their snapshot's state).
+    // A `note` ("Shifted from … — ran out of day") is kept as the task's description; the table has no column for it.
+    const description = (desc0 && desc0.trim()) ? desc0 : (noteIn || desc0)
     const backfillDone = !opts.silent && !block && !core.done && isAlreadyOver({ ...core, extraSlots })
     if (backfillDone) core.done = true
     try {

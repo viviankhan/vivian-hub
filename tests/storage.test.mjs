@@ -38,6 +38,14 @@ const mock = await import(resolve(here, 'mock-supabase.mjs'))
 const off = await import(resolve(REPO, 'src/lib/offline.js'))
 const S = await import(shimPath)
 
+// Only real columns reach the commitments table; a stray field must not sink the insert.
+{
+  const row = S.commitmentChangesToDb({ id: 'c1', text: 'Laundry', durationMins: 30, cat: null, note: 'Shifted from 2026-12-07', color: '#fff' })
+  const want = JSON.stringify({ id: 'c1', text: 'Laundry', duration_mins: 30, cat: '' })
+  if (JSON.stringify(row) !== want) { console.log('  FAIL commitment row keeps only real columns', JSON.stringify(row)); process.exitCode = 1 }
+  else console.log('  ok   commitment row keeps only real columns')
+}
+
 let pass = 0, fail = 0
 const eq = (name, got, want) => {
   const g = JSON.stringify(got), w = JSON.stringify(want)
