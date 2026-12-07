@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-07',
+    summary: '"It did happen": tell Bloom a missed task was done',
+    changes: [
+      'The "didn\'t happen" question now has "✓ It did happen — tick it off". Tap it and the task is checked off on your timeline and Bloom drops the question. With several tasks listed, each has its own "✓ Did it"',
+      'Bloom no longer asks about tasks your timeline already shows as ticked. Tasks inside a time block, routine steps and auto-complete tasks are ticked by the clock, and Bloom was wrongly counting those as missed',
+    ]
+  },
+  {
+    date: '2026-12-07',
     summary: 'Phone use, recorded without you logging anything',
     changes: [
       'iPhone does not let a web app read Screen Time, so Bloom gets it another way: your phone tells Bloom each time you open the apps you choose. Set it up once under Location & phone signals → App use (a Shortcuts automation per app), and it runs by itself after that',

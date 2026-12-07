@@ -1139,6 +1139,7 @@ export default function App() {
   // Today shows them (moved times and removed tasks included). What Bloom
   // checks for "you missed this" and "you got there late" (components/Mind.jsx).
   // Meds are left out: they have their own "Did you take it?".
+  const routineIdSet = useMemo(() => new Set((routines || []).map(r => r.id)), [routines])
   const scheduledOn = useCallback((date) => {
     const at = (time) => { const [y, m, d] = date.split('-').map(Number); const [h, mi] = String(time).split(':').map(Number); return new Date(y, m - 1, d, h, mi || 0).getTime() }
     const readDay = (k, fb) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb } catch { return fb } }
@@ -1150,7 +1151,8 @@ export default function App() {
       const startMs = at(c.time)
       out.push({ key: `${date}_${c.id}`, id: c.id, kind: 'commitment', date, title: c.text || 'Task', cat: c.cat || '', catName: catName(c.cat),
         block: !!m.block, place: Number.isFinite(m.location?.lat) ? m.location : null,
-        startMs, endMs: startMs + (c.durationMins || DEFAULT_TASK_MINS) * 60000, done: !!c.done || `${date}_${c.id}` in completions })
+        startMs, endMs: startMs + (c.durationMins || DEFAULT_TASK_MINS) * 60000,
+        hasRecord: !!c.done || c.id in completions, done: !!c.done || !!completions[c.id], auto: !!m.autoComplete || (!!m.routine && routineIdSet.has(m.routine)) })
     }
     const shifts = readDay('vivian_timeshift_' + date, {})
     const removed = new Set(readDay('vivian_deleted_' + date, []))
@@ -1161,10 +1163,19 @@ export default function App() {
       // Ticked, or answered some other way (skipped on purpose): not a miss.
       out.push({ key: `${date}_${o.id}`, id: o.id, kind: 'recurring', date, title: o.title || o.text || 'Task', cat: o.cat || '', catName: catName(o.cat),
         block: !!o.block, place: Number.isFinite(o.location?.lat) ? o.location : null,
-        startMs, endMs: startMs + (o._dur || DEFAULT_TASK_MINS) * 60000, done: `${date}_${o.id}` in completions })
+        startMs, endMs: startMs + (o._dur || DEFAULT_TASK_MINS) * 60000,
+        hasRecord: `${date}_${o.id}` in completions, done: !!completions[`${date}_${o.id}`], auto: !!o.autoComplete || (!!o.routine && routineIdSet.has(o.routine)) })
+    }
+    // The timeline ticks some tasks by the clock, with no tap: ones set to
+    // auto-complete, routine steps, and anything inside a time block (Today's
+    // effectiveDone). Bloom assumed those happened, so they are not misses.
+    const blocks = out.filter(t => t.block)
+    for (const t of out) {
+      if (t.block || t.hasRecord) continue
+      if (t.auto || blocks.some(b => b.id !== t.id && t.startMs >= b.startMs && t.startMs < b.endMs)) { t.done = true; t.assumed = true }
     }
     return out
-  }, [commitments, commitmentMeta, recurringTasksEnriched, recurringExceptions, completions, categories, dayEditsVer, lifelogVer])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [commitments, commitmentMeta, recurringTasksEnriched, recurringExceptions, completions, categories, routineIdSet, dayEditsVer, lifelogVer])   // eslint-disable-line react-hooks/exhaustive-deps
   const locReview = useMemo(() => {
     if (loading || !placeEventsRead) return []
     const tasks = [dayKey(medNow - 86400000), dayKey(medNow)].flatMap(locatedTasksOn)
@@ -2247,6 +2258,8 @@ export default function App() {
     checkins: wlCheckins, persistCheckins: persistWlCheckins,
     effects: wlEffects, episodes: wlEpisodes, log,
     emotionPrefs: wlEmotions, timeLogs, addTimeLog: addTimeLog,
+    // "It did happen": tick it, the same as tapping its circle on the timeline.
+    markDone: (t) => syncToggle(t.id, t.title, t.cat, t.kind === 'commitment' ? null : t.date, true),
   })
   // Custom-art uploads: the Art Studio mutates the in-memory override store
   // (lib/art.js) for an instant re-render, then hands us the whole map to sync.

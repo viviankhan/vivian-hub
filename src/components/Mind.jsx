@@ -51,7 +51,7 @@ export function useMindWatch({
   ready, now, blocked = false,
   scheduledOn, planVer = null, placeStops = [], placeEvents = [],
   checkins = [], persistCheckins, effects = null, episodes = [], log = [],
-  emotionPrefs = null, timeLogs = [], addTimeLog,
+  emotionPrefs = null, timeLogs = [], addTimeLog, markDone,
 }) {
   // ── The synced blob ──────────────────────────────────────────
   const [mind, setMind_] = useState(null)
@@ -268,7 +268,7 @@ export function useMindWatch({
     const later = () => setSnoozedUntil(Date.now() + SNOOZE_MS)
     overlay = prompt.kind === 'night'
       ? <LateNightSheet key={prompt.key} prompt={prompt} options={options} myReasons={mind?.myReasons || []} onSave={(v) => answerNight(prompt, v)} onLater={later} onNever={() => markAnswered(prompt.keys)} />
-      : <FeelingSheet key={prompt.key} prompt={prompt} today={today} options={options} onSave={(v) => answerFeeling(prompt, v)} onLater={later} onNever={() => markAnswered(prompt.keys)} />
+      : <FeelingSheet key={prompt.key} prompt={prompt} today={today} options={options} onDid={(items) => { for (const i of items) { try { markDone?.(i) } catch {} } markAnswered(items.map(i => i.key)) }} onSave={(v) => answerFeeling(prompt, v)} onLater={later} onNever={() => markAnswered(prompt.keys)} />
   }
 
   const card = mind ? (
@@ -281,7 +281,7 @@ export function useMindWatch({
 }
 
 // ── "How do you feel about it?" ────────────────────────────────
-function FeelingSheet({ prompt, today, options, onSave, onLater, onNever }) {
+function FeelingSheet({ prompt, today, options, onSave, onDid, onLater, onNever }) {
   const [value, setValue] = useState({ mood: null, emotions: [], note: '' })
   const miss = prompt.kind === 'miss'
   const items = miss ? prompt.items : [prompt.item]
@@ -300,9 +300,15 @@ function FeelingSheet({ prompt, today, options, onSave, onLater, onNever }) {
         </div>
         {miss && items.length > 1 && (
           <ul className="mind-list">
-            {items.slice(0, 6).map(i => <li key={i.key}><span>{manyDays ? `${shortDay(i.startMs)} ` : ''}{fmtClock(i.startMs)}</span>{i.title}</li>)}
+            {items.slice(0, 6).map(i => <li key={i.key}><span>{manyDays ? `${shortDay(i.startMs)} ` : ''}{fmtClock(i.startMs)}</span><b>{i.title}</b>
+              <button type="button" className="mind-did" data-testid="did-one" aria-label={`${i.title} did happen`} onClick={() => onDid([i])}>✓ Did it</button></li>)}
             {items.length > 6 && <li><span /> and {items.length - 6} more</li>}
           </ul>
+        )}
+        {miss && (
+          <button type="button" className="mind-did wide" data-testid="did-all" onClick={() => onDid(items)}>
+            ✓ {items.length === 1 ? 'It did happen' : 'They all happened'} — tick {items.length === 1 ? 'it' : 'them'} off
+          </button>
         )}
         {!miss && <div className="mind-sub">Planned for {fmtClock(first.startMs)}; Bloom saw you arrive at {fmtClock(first.arrivedMs)}.</div>}
         <div className="mind-ask">How do you feel about it?</div>
