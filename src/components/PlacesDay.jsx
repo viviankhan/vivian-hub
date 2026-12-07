@@ -33,6 +33,7 @@ import { addSavedPlace } from '../lib/places.js'
 import { pushPrefs } from '../lib/prefs.js'
 import { spotName, mapsUrl } from '../lib/placeNames.js'
 import { dayPath } from '../lib/dayPath.js'
+import { getRideWord } from '../lib/ride.js'
 import { kindOfStop } from '../lib/placeLog.js'
 import { PLACE_KINDS, describeStay, kindMeta } from '../lib/placeKinds.js'
 
@@ -68,6 +69,8 @@ const smallBtn = (primary) => ({
 })
 
 // extras (today only): { now: { label, since, seen, live } | null, plans, suggestions, onAcceptSuggestion, onDismissSuggestion }
+const rideEmoji = (label) => (/train|subway|metro|tram|rail/i.test(label) ? '🚆' : /car|drive|uber|lyft|taxi/i.test(label) ? '🚗' : /bike|cycl/i.test(label) ? '🚲' : '🚌')
+
 export default function PlacesDay({ stops = [], dateKey, extras = null }) {
   // Folded to one line unless you open it (remembered on this device).
   const [open, setOpen_] = useState(() => { try { return localStorage.getItem('bloom_places_open') === '1' } catch { return false } })
@@ -78,7 +81,7 @@ export default function PlacesDay({ stops = [], dateKey, extras = null }) {
   const [no, setNo] = useState(readNo)
   const [from, to] = dayBounds(dateKey)
   const now = Date.now()
-  const rows = dayPath(stops, { from, to, now, nameOf: spotName, kindOf: kindOfStop })
+  const rows = dayPath(stops, { from, to, now, nameOf: spotName, kindOf: kindOfStop, rideWord: getRideWord() })
   // The newest long stay somewhere you haven't labelled (and haven't waved off).
   const toLabel = naming ? null : [...rows].reverse().find(r => r.kind === 'stay' && !r.named && r.mins >= ASK_LABEL_MINS && Number.isFinite(r.lat) && !no[spotId(r)]) || null
   const startNaming = (r) => { setNaming(r); setName(r.named || r.auto ? r.label : ''); setKind(r.placeKind && r.placeKind !== 'place' ? r.placeKind : '') }
@@ -103,7 +106,7 @@ export default function PlacesDay({ stops = [], dateKey, extras = null }) {
           Tap to unfold the day's path and plans. */}
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} data-testid="location-now"
         style={{ display: 'flex', alignItems: 'center', width: '100%', gap: 8, padding: 0, border: 'none', background: 'none', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif', textAlign: 'left' }}>
-        <span aria-hidden="true" style={{ fontSize: 14, flexShrink: 0 }}>📍</span>
+        <span aria-hidden="true" style={{ fontSize: 14, flexShrink: 0 }}>{here?.live && here.ride ? rideEmoji(here.label) : '📍'}</span>
         <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 14 }}>
           {extras ? (here
             ? <><b style={{ fontWeight: 650, color: 'var(--text)' }}>{here.live ? here.label : `Last seen at ${here.label}`}</b>
@@ -135,7 +138,7 @@ export default function PlacesDay({ stops = [], dateKey, extras = null }) {
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
                     <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: travel ? 500 : 650, color: travel ? 'var(--muted)' : 'var(--text)', lineHeight: 1.3 }}>
-                      {travel ? r.label : (() => {
+                      {travel ? <>{r.ride && <span aria-hidden="true" style={{ marginRight: 5 }}>{rideEmoji(r.label)}</span>}{r.label}</> : (() => {
                         const d = describeStay({ label: r.label, kind: r.placeKind, sport: r.sport })
                         return <><span aria-hidden="true" data-testid="stay-kind" data-kind={d.kind} style={{ marginRight: 5 }}>{d.emoji}</span>{d.activity ? d.text : r.label}</>
                       })()}

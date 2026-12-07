@@ -58,6 +58,24 @@ const spotKey = (p) => `${(p.name || '').trim().toLowerCase()}@${p.lat.toFixed(4
 // walking over), which you can name later. Rows without a location (an
 // item's arrive/leave) are skipped.
 const IN_TRANSIT_GAP_MS = 10 * 60 * 1000
+// Moving, told from the check-ins themselves:
+//   • check-ins further apart in time still belong to one trip when the phone
+//     covered the ground between them faster than a walk (a bus that only
+//     reports every ten minutes or so);
+//   • a leg only counts toward speed when it is long enough that GPS wobble
+//     can't fake it;
+//   • a trip is over once the phone has sat within one spot for a few minutes.
+const TRIP_GAP_MS = 45 * 60 * 1000
+const TRIP_SPEED = 2          // m/s — faster than walking
+export const RIDE_SPEED = 3   // m/s (~11 km/h) — a vehicle, not feet
+const LEG_MIN_M = 400
+const STILL_MS = 5 * 60 * 1000
+// How long after its last check-in a trip still reads as "on the way now".
+export const TRIP_FRESH_MS = 15 * 60 * 1000
+
+// A stop that is a trip carries: trip (true), speed (fastest leg, m/s),
+// moved (metres covered), seenAt (its last check-in), and lat/lng of where it
+// last was. `speed` alone can be on a still stop: how fast you got there.
 export function checkinStops(events, places) {
   const pings = (events || [])
     .filter(ev => ev && ev.kind === 'ping' && Number.isFinite(ev.lat) && Number.isFinite(ev.lng))
@@ -65,20 +83,54 @@ export function checkinStops(events, places) {
     .filter(p => Number.isFinite(p.at))
     .sort((a, b) => a.at - b.at)
   const stops = []
+  const seen = (st, p) => { st.lastAt = p.at; st.pLat = p.lat; st.pLng = p.lng }
   for (const p of pings) {
     const place = placeForCheckin(p, places)
     const key = place ? spotKey(place) : null
     const last = stops[stops.length - 1]
-    if (last && (key ? last.key === key : (!last.key && distanceMeters(last, p) <= DEFAULT_RADIUS_M))) continue
-    // On the move (OwnTracks reports every few hundred metres): a string of
-    // unnamed check-ins minutes apart is one trip, not a dozen stops.
-    if (last && !key && !last.key && p.at - (last.lastAt ?? last.start) < IN_TRANSIT_GAP_MS) { last.lastAt = p.at; continue }
+    // The leg from the last check-in to this one.
+    const from = last ? { lat: last.pLat ?? last.lat, lng: last.pLng ?? last.lng } : null
+    const d = from ? distanceMeters(from, p) : 0
+    const dt = last ? p.at - (last.lastAt ?? last.start) : 0
+    const legSpeed = d >= LEG_MIN_M && dt > 0 && dt < TRIP_GAP_MS ? d / (dt / 1000) : 0
+
+    if (last && key && last.key === key) { seen(last, p); continue }
+    if (last && !key && !last.key) {
+      // Still at the same unnamed spot.
+      if (!last.trip && distanceMeters(last, p) <= DEFAULT_RADIUS_M) { seen(last, p); continue }
+      if (last.trip && d <= DEFAULT_RADIUS_M) {
+        // On a trip but not moving: a red light, or you've got off.
+        last.stillAt = last.stillAt ?? last.lastAt
+        if (p.at - last.stillAt < STILL_MS) { seen(last, p); continue }
+        const at = last.stillAt
+        delete last.stillAt
+        last.end = at; last.lat = last.pLat; last.lng = last.pLng
+        stops.push({ key: null, name: '', lat: p.lat, lng: p.lng, start: at, end: null, lastAt: p.at, pLat: p.lat, pLng: p.lng })
+        continue
+      }
+      // On the move: a string of unnamed check-ins is one trip, not a dozen stops.
+      if (dt < IN_TRANSIT_GAP_MS || legSpeed >= TRIP_SPEED) {
+        delete last.stillAt
+        last.trip = true
+        last.moved = (last.moved || 0) + d
+        if (legSpeed > (last.speed || 0)) last.speed = legSpeed
+        seen(last, p)
+        continue
+      }
+    }
     if (last) last.end = p.at
-    stops.push(place
+    const st = place
       ? { key, name: place.name || '', kind: place.kind || '', lat: place.lat, lng: place.lng, start: p.at, end: null }
-      : { key: null, name: '', lat: p.lat, lng: p.lng, start: p.at, end: null })
+      : { key: null, name: '', lat: p.lat, lng: p.lng, start: p.at, end: null }
+    // Got here fast from the last stop: this unnamed check-in is mid-trip.
+    if (!place && legSpeed >= TRIP_SPEED) { st.trip = true; st.speed = legSpeed; st.moved = 0 }
+    seen(st, p)
+    stops.push(st)
   }
-  for (const st of stops) delete st.lastAt
+  for (const st of stops) {
+    if (st.trip) { st.seenAt = st.lastAt; st.lat = st.pLat; st.lng = st.pLng; st.speed = Math.round((st.speed || 0) * 10) / 10; st.moved = Math.round(st.moved || 0) }
+    delete st.lastAt; delete st.pLat; delete st.pLng; delete st.stillAt
+  }
   return stops
 }
 

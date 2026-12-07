@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-07',
+    summary: 'On the bus: Bloom knows when you are riding',
+    changes: [
+      'When your check-ins show you covering ground at vehicle speed, the place line on Today reads "🚌 On the bus · since 9:40 AM" instead of the name of the road you happen to be on',
+      'The whole ride is one row in your day\'s path, however far apart the check-ins were, and it ends when you reach a place or sit still for five minutes. A finished ride of five minutes or more goes in your time log as "Bus ride"',
+      'Bloom can only tell a vehicle from walking, not which vehicle. It says "bus" unless you change the word (train, car) under Settings in the card on Today',
+    ]
+  },
+  {
+    date: '2026-12-07',
     summary: 'Shifting a routine no longer throws evening tasks onto tomorrow',
     changes: [
       'A shifted task used to be sent to tomorrow if its new time landed after 10:30 PM, so moving a morning routine a few minutes could push late-evening tasks off the day. Now a task only leaves the day if it would start at midnight or later',

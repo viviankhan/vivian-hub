@@ -76,6 +76,9 @@ import { ensureBackgroundPush, syncScheduledPushesDebounced } from './lib/push.j
 import { buildLabelModel, historyFromData } from './lib/predictLabel.js'
 import { geolocationSupported, watchArrivals } from './lib/geofence.js'
 import { placeHooksAvailable, fetchPlaceEvents, placeStamps, checkinStops, locatedStamps } from './lib/placeHooks.js'
+import { RIDE_SPEED, TRIP_FRESH_MS } from './lib/placeStamps.js'
+import { rideLabel } from './lib/dayPath.js'
+import { getRideWord, RIDE_EVENT } from './lib/ride.js'
 import { getSavedPlaces, getRecentPlaces, onSavedPlaces } from './lib/places.js'
 import { startVisitTracking, setExtraPlaces, setCheckinStops, getVisits, VISITS_EVENT } from './lib/visits.js'
 import { loadLifelog, isMedSync, setDayNote, getDayNote } from './lib/lifelog.js'
@@ -1171,15 +1174,20 @@ export default function App() {
   const [askSnooze, setAskSnooze] = useState({})
   const pendingAsks = locReview.filter(t => t.action === 'ask' && !(askSnooze[t.key] > medNow))
   const todayLined = useMemo(() => lineUp(locatedTasksOn(dayKey(medNow)), locEvidence, medNow), [locatedTasksOn, locEvidence, medNow])
+  const [rideVer, setRideVer] = useState(0)
+  useEffect(() => { const h = () => setRideVer(v => v + 1); window.addEventListener(RIDE_EVENT, h); return () => window.removeEventListener(RIDE_EVENT, h) }, [])
   const locationNow = useMemo(() => {
     const short = (n) => String(n || '').split(',')[0].trim()
     const stop = [...locEvidence.stops].sort((a, b) => a.start - b.start).at(-1)
     const stay = [...locEvidence.stays].sort((a, b) => a.end - b.end).at(-1)
-    const fromStop = stop && { label: stop.key ? short(stop.name) : (stop.name || 'an unnamed spot'), since: stop.start, live: stop.end == null, seen: stop.end ?? stop.start, lat: stop.lat, lng: stop.lng }
+    // Moving right now (lib/placeStamps.js): say so, not the road it's on.
+    const moving = stop && !stop.key && stop.trip && stop.end == null && medNow - (stop.seenAt ?? stop.start) < TRIP_FRESH_MS
+    const riding = moving && (stop.speed || 0) >= RIDE_SPEED
+    const fromStop = stop && { label: moving ? (riding ? rideLabel(getRideWord()) : 'On the way') : stop.key ? short(stop.name) : (stop.name || 'an unnamed spot'), ride: !!riding, since: stop.start, live: stop.end == null, seen: stop.end ?? stop.start, lat: stop.lat, lng: stop.lng }
     const fromStay = stay && { label: short(stay.name) || 'an unnamed spot', since: stay.start, live: medNow - stay.end < 15 * 60000, seen: stay.end, lat: stay.lat, lng: stay.lng }
     const best = [fromStop, fromStay].filter(Boolean).sort((a, b) => b.seen - a.seen)[0]
     return best && medNow - best.seen < 3 * 86400000 ? best : null
-  }, [locEvidence, medNow])
+  }, [locEvidence, medNow, rideVer])
   const [suggestNo, setSuggestNo] = useState(() => { try { return JSON.parse(localStorage.getItem('bloom_place_suggest_no') || '{}') } catch { return {} } })
   const placeSuggestions = useMemo(() => {
     if (loading) return []

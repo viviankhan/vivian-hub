@@ -131,9 +131,17 @@ export function describeStay({ label = '', kind = 'place', sport = '' } = {}) {
 //   rows: dayPath() rows with `kind` filled in (see PlacesDay)
 // → [{ id, date, mins, title, kind, start }]
 export const MIN_ACTIVITY_MINS = 15
+export const MIN_RIDE_MINS = 5
 export function activityLogs(rows, { dateKey, logged = {} } = {}) {
   const out = []
   for (const r of rows || []) {
+    // A finished ride is an activity too: "Bus ride".
+    if (r.kind === 'travel' && r.ride && !r.ongoing && r.mins >= MIN_RIDE_MINS) {
+      const id = 'pl-' + Math.floor(r.start / 60000).toString(36)
+      const word = String(r.label || '').replace(/^On the /i, '') || 'bus'
+      if (!(id in logged)) out.push({ id, date: dateKey, mins: r.mins, title: word.charAt(0).toUpperCase() + word.slice(1) + ' ride', kind: 'ride', start: r.start })
+      continue
+    }
     if (r.kind !== 'stay' || r.ongoing || r.mins < MIN_ACTIVITY_MINS) continue
     const d = describeStay({ label: r.label, kind: r.placeKind, sport: r.sport })
     if (!d.activity || r.label === 'Unnamed spot') continue

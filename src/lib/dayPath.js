@@ -16,12 +16,16 @@
 // ─────────────────────────────────────────────────────────────
 
 export const TRAVEL_MINS = 15
+// A trip at vehicle speed is a ride ("On the bus"); what you ride is yours to
+// name (rideWord). How a trip is told from the check-ins: lib/placeStamps.js.
+const RIDE_SPEED = 3, TRIP_FRESH_MS = 15 * 60 * 1000
+export const rideLabel = (word) => `On the ${String(word || '').trim() || 'bus'}`
 
 // stops:  checkinStops() output [{ key, name, lat, lng, start, end }]
 // nameOf: (lat, lng) → looked-up name or ''
 // kindOf: ({ stop, label, named }) → { kind, sport } — what kind of place it
 //         is (lib/placeKinds.js); rows carry it as placeKind / sport.
-export function dayPath(stops, { from, to, now = Date.now(), nameOf = () => '', kindOf = null } = {}) {
+export function dayPath(stops, { from, to, now = Date.now(), nameOf = () => '', kindOf = null, rideWord = 'bus' } = {}) {
   const rows = []
   for (const s of stops || []) {
     const a = Math.max(s.start, from)
@@ -32,9 +36,14 @@ export function dayPath(stops, { from, to, now = Date.now(), nameOf = () => '', 
     const label = named ? String(s.name || '').split(',')[0].trim() : (nameOf(s.lat, s.lng) || '')
     const mins = Math.max(0, Math.round((b - a) / 60000))
     const k = kindOf ? (kindOf({ stop: s, label, named }) || {}) : {}
+    // A trip is travel however long it ran — except one still open whose last
+    // check-in is old: you've stopped somewhere Bloom hasn't heard from.
+    const stale = s.end == null && now - (s.seenAt ?? s.start) > TRIP_FRESH_MS
+    const trip = !named && !!s.trip && !stale
     rows.push({
       placeKind: k.kind || '', sport: k.sport || '',
-      kind: !named && mins < TRAVEL_MINS ? 'travel' : 'stay',
+      kind: !named && (mins < TRAVEL_MINS || trip) ? 'travel' : 'stay',
+      trip, ride: trip && (s.speed || 0) >= RIDE_SPEED,
       label: label || 'Unnamed spot', named, auto: !named && !!label,
       lat: s.lat, lng: s.lng,
       start: a, end: b, mins,
@@ -43,8 +52,9 @@ export function dayPath(stops, { from, to, now = Date.now(), nameOf = () => '', 
       via: [],
     })
   }
-  // The last stop is where you are: never travel, however short so far.
-  if (rows.length && rows.at(-1).ongoing) rows.at(-1).kind = 'stay'
+  // The last stop is where you are: never travel, however short so far —
+  // unless the check-ins say you are moving right now.
+  if (rows.length && rows.at(-1).ongoing && !rows.at(-1).trip) rows.at(-1).kind = 'stay'
 
   const out = []
   for (const r of rows) {
@@ -56,12 +66,13 @@ export function dayPath(stops, { from, to, now = Date.now(), nameOf = () => '', 
     if (r.kind === 'travel') {
       const passed = r.label !== 'Unnamed spot' ? [r.label] : []
       if (prev?.kind === 'travel') {
-        prev.end = r.end; prev.mins += r.mins
+        prev.end = r.end; prev.mins += r.mins; prev.ongoing = r.ongoing
+        if (r.ride && !prev.ride) { prev.ride = true; prev.label = rideLabel(rideWord) }
         for (const p of passed) if (!prev.via.includes(p)) prev.via.push(p)
         prev.stops++
         continue
       }
-      out.push({ ...r, label: 'On the way', via: passed, stops: 1 })
+      out.push({ ...r, label: r.ride ? rideLabel(rideWord) : 'On the way', via: passed, stops: 1 })
       continue
     }
     out.push(r)
