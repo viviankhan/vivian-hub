@@ -34,7 +34,7 @@ import { photoIds, savePhotos, MAX_PHOTOS } from '../lib/photos.js'
 import {
   HOUR_CHOICES, normalizeRule, wakingMinutes,
 } from '../lib/absence.js'
-import { MoodGradient } from './MoodPick.jsx'
+import { MoodGradient, cloudOf, cloudSize } from './MoodPick.jsx'
 import {
   dayKey, keyToDate, MOODS, ENERGY, moodMeta, promptForDay,
   selectableEmotions, emotionMeta, makeEmotion, EMOTION_PALETTE, checkinsForDay, daySegments, emotionWeights, effectOnDay,
@@ -619,6 +619,7 @@ export default function BloomWellness({
 
   // ── Check-in draft (a new moment each time) ──────────────────
   const [mood, setMood] = useState(null)
+  const [fine, setFine] = useState(null)   // where the slider sits, 1–5
   const [energy, setEnergy] = useState(null)
   const [emotionsSel, setEmotionsSel] = useState([])
   const [note, setNote] = useState('')
@@ -637,7 +638,7 @@ export default function BloomWellness({
     if (!mood) return
     const entry = {
       id: 'ci-' + Date.now().toString(36),
-      date: today, mood, energy: energy || 3,
+      date: today, mood, ...(fine != null && fine !== mood ? { moodFine: fine } : {}), energy: energy || 3,
       emotions: emotionsSel, note: note.trim(), photos: savePhotos(photos),
       ts: new Date().toISOString(),
     }
@@ -654,7 +655,7 @@ export default function BloomWellness({
     }
     if (checkInBtn.current) bloomBurst(checkInBtn.current)
     setTimeout(() => setReward(null), 4200)
-    setMood(null); setEnergy(null); setEmotionsSel([]); setNote(''); setPhotos([])
+    setMood(null); setFine(null); setEnergy(null); setEmotionsSel([]); setNote(''); setPhotos([])
     setEditing(false)
   }
 
@@ -876,12 +877,12 @@ export default function BloomWellness({
                   {MOODS.map(m => (
                     <button type="button" key={m.v} className={`wl-mood ${mood === m.v ? 'on' : ''}`}
                       aria-label={m.label} aria-pressed={mood === m.v}
-                      onClick={() => setMood(m.v)} style={mood === m.v ? { borderColor: m.color, background: m.color + '1A' } : {}}>
-                      <span className="wl-mood-face"><MoodCloud v={m.v} size={38} animate={mood === m.v} /></span>
+                      onClick={() => { setMood(m.v); setFine(m.v) }} style={mood === m.v ? { borderColor: m.color, background: m.color + '1A' } : {}}>
+                      <span className="wl-mood-face"><MoodCloud v={m.v} size={cloudSize(36, m.v, fine, 8)} animate={mood === m.v} /></span>
                     </button>
                   ))}
                 </div>
-                <MoodGradient />
+                <MoodGradient value={fine} onChange={(f) => { setFine(f); setMood(cloudOf(f)) }} />
 
                 <div className="wl-ask">Any complex feelings? <span className="wl-optional">the cloud's lining · up to 4</span></div>
                 <EmotionPicker options={emotionOptions} selected={emotionsSel}

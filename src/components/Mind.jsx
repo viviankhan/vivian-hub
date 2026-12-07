@@ -122,22 +122,24 @@ export function useMindWatch({
   }, [mind, askNight, lates, misses, snoozedUntil, now, rules])
 
   const markAnswered = useCallback((keys) => saveMind(m => ({ ...m, answered: { ...m.answered, ...Object.fromEntries(keys.map(k => [k, Date.now()])) } })), [saveMind])
-  const logFeeling = useCallback((p, { mood, emotions = [], note = '' }) => {
+  const logFeeling = useCallback((p, { mood, moodFine, emotions = [], note = '' }) => {
     if (mood == null || !persistCheckins) return
     const at = new Date()
     persistCheckins([...(checkins || []), {
-      id: 'ci-' + at.getTime().toString(36), date: dayKeyOf(at.getTime()), mood, energy: 3,
+      id: 'ci-' + at.getTime().toString(36), date: dayKeyOf(at.getTime()), mood, ...(moodFine != null && moodFine !== mood ? { moodFine } : {}), energy: 3,
       emotions, note: String(note || '').trim(), photos: [], ts: at.toISOString(), via: p.kind, about: promptAbout(p),
     }])
   }, [checkins, persistCheckins])
   const answerFeeling = useCallback((p, value) => { logFeeling(p, value); markAnswered(p.keys) }, [logFeeling, markAnswered])
-  const answerNight = useCallback((p, { reasons, rested, mood, emotions, note }) => {
+  const answerNight = useCallback((p, { reasons, rested, mood, moodFine, emotions, note, mine = [] }) => {
     saveMind(m => ({
       ...m,
       nights: { ...m.nights, [p.night.date]: { reasons: reasons || [], rested: rested || '', at: Date.now() } },
+      // Reasons you wrote yourself are offered next time alongside Bloom's.
+      myReasons: [...new Set([...mine, ...(m.myReasons || [])])].slice(0, 12),
       answered: { ...m.answered, [p.key]: Date.now() },
     }))
-    logFeeling(p, { mood, emotions, note })
+    logFeeling(p, { mood, moodFine, emotions, note })
   }, [saveMind, logFeeling])
 
   // ── The read ─────────────────────────────────────────────────
@@ -181,7 +183,7 @@ export function useMindWatch({
         date: key,
         night: night && { late: isLateNight(night, rules.lateAfter), noSleep: night.noSleep, sleepMins: night.sleepMins, bedText: night.bedMs ? fmtClock(night.bedMs) : '' },
         nightAnswer: mind.nights[key] || null,
-        moods: mine.map(c => c.mood),
+        moods: mine.map(c => c.moodFine ?? c.mood),
         feelings: [...new Set(mine.flatMap(c => c.emotions || []))].map(id => emotionMeta(id)?.name).filter(Boolean),
         conditions: fx.filter(f => effectOnDay(episodes, f.id, key)).map(f => f.name),
         tasksDone: doneBy.get(key) || 0, tasksUsual: usual,
@@ -253,7 +255,7 @@ export function useMindWatch({
   else if (prompt && !blocked) {
     const later = () => setSnoozedUntil(Date.now() + SNOOZE_MS)
     overlay = prompt.kind === 'night'
-      ? <LateNightSheet key={prompt.key} prompt={prompt} options={options} onSave={(v) => answerNight(prompt, v)} onLater={later} onNever={() => markAnswered(prompt.keys)} />
+      ? <LateNightSheet key={prompt.key} prompt={prompt} options={options} myReasons={mind?.myReasons || []} onSave={(v) => answerNight(prompt, v)} onLater={later} onNever={() => markAnswered(prompt.keys)} />
       : <FeelingSheet key={prompt.key} prompt={prompt} today={today} options={options} onSave={(v) => answerFeeling(prompt, v)} onLater={later} onNever={() => markAnswered(prompt.keys)} />
   }
 
@@ -306,12 +308,23 @@ function FeelingSheet({ prompt, today, options, onSave, onLater, onNever }) {
 }
 
 // ── "What kept you up?" ────────────────────────────────────────
-function LateNightSheet({ prompt, options, onSave, onLater, onNever }) {
+function LateNightSheet({ prompt, options, myReasons = [], onSave, onLater, onNever }) {
   const night = prompt.night
   const [reasons, setReasons] = useState([])
   const [rested, setRested] = useState('')
   const [value, setValue] = useState({ mood: null, emotions: [], note: '' })
   const toggle = (id) => setReasons(r => (r.includes(id) ? r.filter(x => x !== id) : [...r, id]))
+  // Your own reasons: the ones you've written before, plus any written now.
+  // Saved as "my:<your words>" beside Bloom's ids.
+  const [mine, setMine] = useState([])
+  const [adding, setAdding] = useState(false)
+  const [draft, setDraft] = useState('')
+  const own = [...new Set([...mine, ...myReasons])]
+  const addOwn = () => {
+    const t = draft.replace(/\s+/g, ' ').trim().slice(0, 60)
+    if (t) { setMine(m => (m.includes(t) ? m : [t, ...m])); setReasons(r => (r.includes('my:' + t) ? r : [...r, 'my:' + t])) }
+    setDraft(''); setAdding(false)
+  }
   const ready = reasons.length > 0 || !!rested || value.mood != null
   return (
     <div className="mind-scrim">
@@ -331,6 +344,19 @@ function LateNightSheet({ prompt, options, onSave, onLater, onNever }) {
             <button key={r.id} type="button" className={`mind-chip ${reasons.includes(r.id) ? 'on' : ''}`} aria-pressed={reasons.includes(r.id)}
               data-testid={`night-${r.id}`} onClick={() => toggle(r.id)}>{r.label}</button>
           ))}
+          {own.map(t => (
+            <button key={'my:' + t} type="button" className={`mind-chip ${reasons.includes('my:' + t) ? 'on' : ''}`} aria-pressed={reasons.includes('my:' + t)}
+              data-testid="night-own" onClick={() => toggle('my:' + t)}>{t}</button>
+          ))}
+          {adding ? (
+            <span className="mind-own">
+              <input autoFocus value={draft} maxLength={60} placeholder="Your own reason" data-testid="night-own-input" aria-label="Your own reason"
+                onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addOwn() } }} />
+              <button type="button" className="mind-chip on" data-testid="night-own-add" onClick={addOwn}>Add</button>
+            </span>
+          ) : (
+            <button type="button" className="mind-chip add" data-testid="night-own-open" onClick={() => setAdding(true)}>＋ Your own</button>
+          )}
         </div>
         <div className="mind-ask">How do you feel on that much sleep?</div>
         <div className="mind-chips">
@@ -341,7 +367,7 @@ function LateNightSheet({ prompt, options, onSave, onLater, onNever }) {
         </div>
         <div className="mind-ask">And your mood right now? <span>optional</span></div>
         <MoodPick value={value} onChange={setValue} options={options} size={40} whyPlaceholder="Anything else about the night?" />
-        <button type="button" className="rail-log" data-testid="night-save" disabled={!ready} onClick={() => onSave({ reasons, rested, ...value })}>
+        <button type="button" className="rail-log" data-testid="night-save" disabled={!ready} onClick={() => onSave({ reasons, rested, ...value, mine: mine.filter(t => reasons.includes('my:' + t)) })}>
           {ready ? 'Save' : 'Pick anything above'}
         </button>
         <div className="mind-links">

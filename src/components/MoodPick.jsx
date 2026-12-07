@@ -3,7 +3,8 @@
 // The mood picker, as one piece every prompt can use:
 //
 //   ☁  ☁  ☁  ☁  ☁          five clouds, no word under any of them
-//   ▁▂▃▅▇ low ───── high    one gradient saying which way is which
+//   low ────●──── high      one gradient you can slide along; the clouds
+//                           follow it, and tapping a cloud moves it
 //   [Sadness] [Anxiety] …   picking a cloud opens every feeling at once —
 //                           they say what KIND of low or high it is
 //   ＋ Why? (optional)       and one tap more for the words
@@ -15,16 +16,37 @@ import { useState } from 'react'
 import { MoodCloud } from '../lib/critters.jsx'
 import { MOODS, MOOD_GRADIENT, emotionsForMood } from '../lib/wellness.js'
 
-export function MoodGradient() {
+// Where on the scale a mood sits: `fine` is anywhere from 1 to 5 (4.3 is a
+// little better than good); the cloud it belongs to is the nearest whole one.
+export const cloudOf = (fine) => (fine == null ? null : Math.max(1, Math.min(5, Math.round(fine))))
+// How big to draw cloud `v` while the slider sits at `fine`: the nearer the
+// slider, the bigger, so the clouds swell and shrink as it moves.
+export const cloudSize = (base, v, fine, grow = 10) => (fine == null ? base : Math.round(base + grow * Math.max(0, 1 - Math.abs(v - fine))))
+
+// The scale. With onChange it is a slider you can drag anywhere along the
+// gradient; without, just the picture of it (the calendar's legend).
+export function MoodGradient({ value = null, onChange }) {
+  if (!onChange) {
+    return (
+      <div className="mood-grad" aria-hidden="true">
+        <i style={{ background: MOOD_GRADIENT }} />
+        <span>low</span><span>high</span>
+      </div>
+    )
+  }
   return (
-    <div className="mood-grad" aria-hidden="true">
-      <i style={{ background: MOOD_GRADIENT }} />
-      <span>low</span><span>high</span>
+    <div className={`mood-grad slide ${value == null ? 'unset' : ''}`}>
+      <i style={{ background: MOOD_GRADIENT }} aria-hidden="true" />
+      <input type="range" className="mood-slide" min="1" max="5" step="0.1" value={value ?? 3} data-testid="mood-slider"
+        aria-label="Mood, low to high" aria-valuetext={value == null ? 'Not set' : `${Number(value).toFixed(1)} of 5`}
+        onChange={e => onChange(Number(e.target.value))}
+        onPointerDown={() => { if (value == null) onChange(3) }} />
+      <span aria-hidden="true">low</span><span aria-hidden="true">high</span>
     </div>
   )
 }
 
-// value: { mood, emotions, note }   onChange(next)
+// value: { mood, moodFine, emotions, note }   onChange(next)
 // options: the feelings on offer (wellness.selectableEmotions()).
 export default function MoodPick({ value, onChange, options = [], whyPlaceholder = 'Only if you want to say.', size = 46 }) {
   const v = value || { mood: null, emotions: [], note: '' }
@@ -34,18 +56,19 @@ export default function MoodPick({ value, onChange, options = [], whyPlaceholder
     const cur = v.emotions || []
     set({ emotions: cur.includes(id) ? cur.filter(x => x !== id) : (cur.length < 4 ? [...cur, id] : cur) })
   }
+  const fine = v.mood == null ? null : (v.moodFine ?? v.mood)
   return (
     <div className="mood-pick">
       <div className="rail-moods" role="group" aria-label="Mood, low to high">
         {MOODS.map(m => (
           <button key={m.v} type="button" className={`rail-moodpick ${v.mood === m.v ? 'on' : ''}`}
             aria-label={m.label} aria-pressed={v.mood === m.v} data-testid={`mood-${m.v}`}
-            onClick={() => set({ mood: m.v })}>
-            <MoodCloud v={m.v} size={v.mood === m.v ? size + 10 : size} animate={v.mood === m.v} />
+            onClick={() => set({ mood: m.v, moodFine: m.v })}>
+            <MoodCloud v={m.v} size={cloudSize(size, m.v, fine)} animate={v.mood === m.v} />
           </button>
         ))}
       </div>
-      <MoodGradient />
+      <MoodGradient value={fine} onChange={(f) => set({ mood: cloudOf(f), moodFine: f })} />
       {v.mood != null && (
         <>
           <div className="rail-emos" data-testid="sub-moods">

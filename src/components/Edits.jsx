@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-07',
+    summary: 'Slide your mood along the gradient; add your own reasons',
+    changes: [
+      'The gradient under the clouds is now a slider. Drag it anywhere between low and high and the clouds swell toward where you are; tap a cloud and the slider jumps to it. In-between moods are saved as they are (a 4.4 stays a 4.4)',
+      'After a late night, "＋ Your own" lets you write a reason that is not in the list. Bloom keeps it and offers it next time',
+    ]
+  },
+  {
+    date: '2026-12-07',
     summary: 'Bloom watches the shape of your days: sleep, mood states, missed things, a morning mantra',
     changes: [
       'Mood pickers: the words under the clouds are gone. One low-to-high gradient sits under them instead. Tap a cloud and every feeling opens at once (they say what kind of low or high it is), with a separate "Why? (optional)" button',

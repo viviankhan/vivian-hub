@@ -56,7 +56,7 @@ import {
 } from '../lib/absence.js'
 import { getVisits } from '../lib/presence.js'
 import StretchCalendar from './StretchCalendar.jsx'
-import { MoodGradient } from './MoodPick.jsx'
+import { MoodGradient, cloudOf, cloudSize } from './MoodPick.jsx'
 import {
   dayKey, keyToDate, MOODS, emotionsForMood, moodMeta, selectableEmotions, makeEmotion, emotionMeta, EMOTION_PALETTE, checkinsForDay,
   DEFAULT_EFFECTS, POSITIVE_EFFECTS, makeEffect, EFFECT_COLORS, isActive, activeEpisode, startEpisode, endEpisode, setEpisodeNote,
@@ -377,14 +377,14 @@ export default function DayRail({
   // `times` is { start, end } in "HH:MM" on the viewed day, and only arrives
   // from a sheet in timed mode. With no start, a moment lands at this instant —
   // the original behaviour, untouched. An end turns the moment into a span.
-  const logMood = (mood, emotions, note, photos, times) => {
+  const logMood = (mood, emotions, note, photos, times, moodFine) => {
     const startIso = times?.start ? atTimeOn(today, times.start) : new Date().toISOString()
     const endIso = times?.end ? atTimeOn(today, times.end) : null
     // The images go to their own rows and only their ids ride along on the
     // check-in — savePhotos hands the ids back straight away and uploads in the
     // background, so the sheet closes without waiting on the network.
     const entry = {
-      id: 'ci-' + Date.now().toString(36), date: today, mood, energy: 3,
+      id: 'ci-' + Date.now().toString(36), date: today, mood, ...(moodFine != null && moodFine !== mood ? { moodFine } : {}), energy: 3,
       emotions: emotions || [], note: (note || '').trim(), photos: savePhotos(photos),
       ts: startIso, ...(endIso ? { endTs: endIso } : {}),
     }
@@ -420,11 +420,11 @@ export default function DayRail({
   // counts it exactly as if it had been logged at the time. Each condition is
   // written across the days you said it was there, its consecutive days joined
   // into whole spans: what you lived through, not a row of daily fragments.
-  const logCatchUp = ({ stretch, mood, note, conditions, release }) => {
+  const logCatchUp = ({ stretch, mood, moodFine, note, conditions, release }) => {
     const span = stretch || absence
     if (!span) return
     const built = buildCatchUp(span, { mood, note, conditions })
-    if (built.checkins.length) persistCheckins([...(checkins || []), ...built.checkins])
+    if (built.checkins.length) persistCheckins([...(checkins || []), ...built.checkins.map(c => (moodFine != null && moodFine !== mood ? { ...c, moodFine } : c))])
     if (built.episodes.length) {
       let next = episodes || []
       for (const ep of built.episodes) {
@@ -885,6 +885,7 @@ function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions: option
   const [start, setStart] = useState(nowHHMM)
   const [end, setEnd] = useState('')
   const [mood, setMood] = useState(null)
+  const [fine, setFine] = useState(null)   // where the slider sits, 1–5
   const [emotions, setEmotions] = useState([])
   const [note, setNote] = useState('')
   const [photos, setPhotos] = useState([])   // data URLs, only written on log
@@ -922,13 +923,13 @@ function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions: option
       <div className="rail-sheet-title">{isToday ? 'How are you, right now?' : `How were you ${onDay(dayName)}?`}</div>
       <div className="rail-moods">
         {MOODS.map(m => (
-          <button key={m.v} className={`rail-moodpick ${mood === m.v ? 'on' : ''}`} onClick={() => setMood(m.v)}
+          <button key={m.v} className={`rail-moodpick ${mood === m.v ? 'on' : ''}`} onClick={() => { setMood(m.v); setFine(m.v) }}
             aria-label={m.label} aria-pressed={mood === m.v} data-testid={`mood-${m.v}`}>
-            <MoodCloud v={m.v} size={mood === m.v ? 56 : 46} animate={mood === m.v} />
+            <MoodCloud v={m.v} size={cloudSize(46, m.v, fine)} animate={mood === m.v} />
           </button>
         ))}
       </div>
-      <MoodGradient />
+      <MoodGradient value={fine} onChange={(f) => { setFine(f); setMood(cloudOf(f)) }} />
       {mood != null && (
         <>
           {timed && (
@@ -979,7 +980,7 @@ function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions: option
                 <PhotoPicker photos={photos} onChange={setPhotos} label="Add a photo" />
               </>}
           <button className="rail-log" disabled={!whenOk(timed, start, end)}
-            onClick={() => onLog(mood, emotions, note, photos, timed ? { start, end } : null)}>
+            onClick={() => onLog(mood, emotions, note, photos, timed ? { start, end } : null, fine)}>
             {timed && end ? 'Log this stretch' : 'Log this moment'}
           </button>
         </>
@@ -1030,6 +1031,7 @@ function CatchUpSheet({ gap, rule, effects, onLog, onSkip, onCreateEffect, count
   // effectId → the day keys it covered. Everything starts as the whole stretch.
   const [picked, setPicked] = useState({})
   const [mood, setMood] = useState(null)
+  const [fine, setFine] = useState(null)   // where the slider sits, 1–5
   const [note, setNote] = useState('')
   const [noting, setNoting] = useState(false)
   const [naming, setNaming] = useState(false)
@@ -1174,13 +1176,14 @@ function CatchUpSheet({ gap, rule, effects, onLog, onSkip, onCreateEffect, count
       <div className="rail-gap-ask soft">And how did it feel, overall? <span>optional</span></div>
       <div className="rail-moods sm">
         {MOODS.map(m => (
-          <button key={m.v} className={`rail-moodpick ${mood === m.v ? 'on' : ''}`} onClick={() => setMood(mood === m.v ? null : m.v)}
+          <button key={m.v} className={`rail-moodpick ${mood === m.v ? 'on' : ''}`}
+            onClick={() => { const off = mood === m.v && fine === m.v; setMood(off ? null : m.v); setFine(off ? null : m.v) }}
             aria-label={m.label} aria-pressed={mood === m.v}>
-            <MoodCloud v={m.v} size={mood === m.v ? 46 : 38} animate={mood === m.v} />
+            <MoodCloud v={m.v} size={cloudSize(38, m.v, fine, 8)} animate={mood === m.v} />
           </button>
         ))}
       </div>
-      <MoodGradient />
+      <MoodGradient value={fine} onChange={(f) => { setFine(f); setMood(cloudOf(f)) }} />
 
       {/* The one question only hindsight can answer. Asked gently, and never
           required — sometimes a streak has no reason, and being asked to supply
@@ -1206,7 +1209,7 @@ function CatchUpSheet({ gap, rule, effects, onLog, onSkip, onCreateEffect, count
         </button>
       )}
 
-      <button className="rail-log" disabled={!ready} onClick={() => onLog({ stretch, mood, note, conditions, release })}>
+      <button className="rail-log" disabled={!ready} onClick={() => onLog({ stretch, mood, moodFine: fine, note, conditions, release })}>
         {ready ? 'That’s logged — take me back' : 'Pick anything above'}
       </button>
       <div className="rail-gap-hint">
