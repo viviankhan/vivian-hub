@@ -186,5 +186,41 @@ console.log('\n— what kind of place —')
   eq('and only once', K.activityLogs(rows, { dateKey: '2026-12-06', logged: { [logs[0].id]: 1 } }), [])
 }
 
+console.log('\n— your own times for a night —')
+{
+  const seen = { date: '2026-12-05', bedMs: ms('2026-12-05T23:10'), wakeMs: ms('2026-12-06T10:40'), sleepMins: 690, bedSrc: 'app', wakeSrc: 'app', open: false, noSleep: false }
+  const n = S.fixedNight('2026-12-05', { bed: '05:00', wake: '' }, seen)
+  eq('5:00 is the small hours after that evening', [n.bedMs, n.wakeMs, n.sleepMins, n.bedSrc, n.wakeSrc], [ms('2026-12-06T05:00'), ms('2026-12-06T10:40'), 340, 'you', 'app'])
+  eq('and now it is a late night', [S.isLateNight(seen), S.isLateNight(n)], [false, true])
+  eq('an evening time stays on the evening', S.fixedNight('2026-12-05', { bed: '22:30', wake: '06:45' }).sleepMins, 495)
+  eq('a night Bloom saw nothing of can still be told', S.withNightFixes([], { '2026-12-05': { bed: '01:00', wake: '08:00' } }).map(x => [x.date, x.sleepMins]), [['2026-12-05', 420]])
+  eq('no fix, no change', S.fixedNight('2026-12-05', null, seen), seen)
+  eq('nonsense is ignored', S.fixedNight('2026-12-05', { bed: '25:99' }, seen), seen)
+}
+
+console.log('\n— phone use, recorded by the phone —')
+{
+  const U = await load('usage.js')
+  const sig = (t, id) => ({ kind: 'signal', task_id: id, at: new Date(t).toISOString() })
+  const ev = [
+    sig('2026-12-05T22:00', 'open:Instagram'), sig('2026-12-05T22:25', 'close:Instagram'),   // 25m, exact
+    sig('2026-12-06T01:10', 'open:TikTok'), sig('2026-12-06T01:40', 'open:Messages'),        // 30m to the next open
+    sig('2026-12-06T04:50', 'open:TikTok'),                                                   // nothing after: a guess
+    sig('2026-12-06T13:00', 'active'),                                                        // the older nameless signal
+    { kind: 'ping', lat: 44, lng: -92, at: new Date('2026-12-06T02:00').toISOString() },
+  ]
+  const ses = U.appSessions(ev)
+  eq('one session per open', ses.map(x => [x.app, Math.round((x.e - x.s) / 60000), x.exact]),
+    [['Instagram', 25, true], ['TikTok', 30, false], ['Messages', 3, false], ['TikTok', 3, false], ['', 3, false]])
+  const by = U.usageByDay(ses)
+  eq('a day adds up, by app', [by['2026-12-06'].opens, by['2026-12-06'].mins, by['2026-12-06'].nightMins, by['2026-12-06'].apps[0]], [4, 39, 36, { app: 'TikTok', opens: 2, mins: 33 }])
+  eq('exact only when every stretch had its close', [by['2026-12-05'].exact, by['2026-12-06'].exact], [true, false])
+  // The point of it: the night is read from the phone, with nothing logged.
+  const night = S.findNight(S.buildMarks({ events: [...ev, sig('2026-12-06T11:30', 'open:Instagram')], sessions: U.appSessions([...ev, sig('2026-12-06T11:30', 'open:Instagram')]) }), '2026-12-05', ms('2026-12-06T14:00'))
+  eq('up until 4:53 AM, seen from the phone alone', [night.bedMs, night.bedSrc, night.wakeMs, S.isLateNight(night)], [ms('2026-12-06T04:53'), 'phone', ms('2026-12-06T11:30'), true])
+  eq('a phone left on is not hours of use', Math.round((U.appSessions([sig('2026-12-06T09:00', 'open:Maps'), sig('2026-12-06T12:00', 'open:Mail')])[0].e - ms('2026-12-06T09:00')) / 60000), 3)
+  eq('other signals are not app use', U.appSessions([sig('2026-12-06T07:00', 'awake'), sig('2026-12-06T23:00', 'plug')]), [])
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

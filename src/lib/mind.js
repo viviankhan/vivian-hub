@@ -57,6 +57,7 @@ export function normalizeMind(blob) {
     },
     answered: obj(b.answered),
     nights: obj(b.nights),
+    nightFix: obj(b.nightFix),   // { 'YYYY-MM-DD': { bed, wake, at } } — your own times for a night
     myReasons: (Array.isArray(b.myReasons) ? b.myReasons : []).map(t => String(t || '').trim()).filter(Boolean).slice(0, 12),
     phases: obj(b.phases),
     mornings: obj(b.mornings),

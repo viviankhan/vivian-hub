@@ -5,6 +5,26 @@
 const EDIT_LOG = [
   {
     date: '2026-12-07',
+    summary: 'Phone use, recorded without you logging anything',
+    changes: [
+      'iPhone does not let a web app read Screen Time, so Bloom gets it another way: your phone tells Bloom each time you open the apps you choose. Set it up once under Location & phone signals → App use (a Shortcuts automation per app), and it runs by itself after that',
+      'From that Bloom knows when you were really still up, even on days you never open Bloom, so late nights are caught without you saying so',
+      'The card on Today shows phone use for any day you tap: how many opens, about how long, first and last use, how much was between midnight and 5 AM, and which apps. It also says when a day is well above or below your usual',
+      'Add a second automation for "Is Closed" and the minutes are exact; without it they are an estimate from the gaps between opens',
+      'Needs the place-hook function redeployed once',
+    ]
+  },
+  {
+    date: '2026-12-07',
+    summary: 'Tell Bloom when you really went to sleep',
+    changes: [
+      'Bloom only knows you were awake when something showed it (Bloom open, your phone moving, a phone signal), so a late night away from Bloom read as an early one. Now you can put it right: in the card on Today, tap "Not right?" beside last night, or tap any day in the two-week strip, and enter when you fell asleep and got up',
+      'Your times replace Bloom\'s for that night everywhere: the late-night check, your usual bedtime, and the high/low read',
+      'Tapping a day in the strip also shows what Bloom went on for that day and lets you give any past day your own word, not just today',
+    ]
+  },
+  {
+    date: '2026-12-07',
     summary: 'Car, bus or walking: Bloom tells them apart',
     changes: [
       'Speed says feet or wheels. A trip at walking pace reads "🚶 Walking"; anything on wheels reads "🚗 In the car" unless Bloom knows the route',

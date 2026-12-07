@@ -52,8 +52,8 @@ export function owntracksUrl(key) {
 // A phone signal ("an app was opened", "the alarm was stopped"): the link a
 // Shortcuts automation opens, so Bloom knows the phone was in use then
 // (lib/sleep.js turns these into when you went to bed and got up).
-export function signalUrl(key, signal) {
-  return `${supabaseUrl}/functions/v1/place-hook?k=${encodeURIComponent(key)}&s=${encodeURIComponent(signal)}`
+export function signalUrl(key, signal, app = '') {
+  return `${supabaseUrl}/functions/v1/place-hook?k=${encodeURIComponent(key)}&s=${encodeURIComponent(signal)}${app.trim() ? `&n=${encodeURIComponent(app.trim())}` : ''}`
 }
 
 // The newest location check-in and the newest phone signal Bloom has

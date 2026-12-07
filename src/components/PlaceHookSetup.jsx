@@ -21,6 +21,7 @@ export default function PlaceHookSetup({ startOpen = false }) {
   // What has actually arrived, so "is it recording?" has an answer on screen.
   const [last, setLast] = useState(null)
   const [copiedWhat, setCopiedWhat] = useState('')
+  const [appName, setAppName] = useState('')
   useEffect(() => {
     if (!open) return
     let alive = true
@@ -105,6 +106,16 @@ export default function PlaceHookSetup({ startOpen = false }) {
               <div style={{ fontSize:10.5, color:'var(--muted)', lineHeight:1.45, marginTop:3 }}>{how}</div>
             </div>
           ))}
+          <div style={head}>App use: recorded without you logging</div>
+          <div style={{ fontSize:11.5, color:'var(--muted)', lineHeight:1.5 }}>
+            iPhone doesn’t let a web app read Screen Time. This is the way round it: the phone tells Bloom each time you open the apps you choose, so your late nights and your phone use are on record even on days you log nothing. In <b>Shortcuts → Automation → App</b>, pick an app, <b>Is Opened</b>, Run Immediately, and add <b>Get Contents of URL</b> with the link below. Do one per app you want named (or pick several apps in one automation and leave the name blank). A second automation with <b>Is Closed</b> and the “left” link makes the minutes exact; without it they are an estimate.
+          </div>
+          <input type="text" value={appName} onChange={e => setAppName(e.target.value)} placeholder="App name, e.g. Instagram (optional)" maxLength={40} data-testid="app-name"
+            style={{ width:'100%', boxSizing:'border-box', margin:'8px 0 0', padding:'8px 10px', border:'1px solid var(--border)', borderRadius:10, fontFamily:'inherit', fontSize:16, background:'#fff', color:'var(--text)' }} />
+          <div style={{ display:'flex', gap:8, flexWrap:'wrap', marginTop:8 }}>
+            <button type="button" disabled={!key} data-testid="signal-open" onClick={() => copyText('open', signalUrl(key, 'open', appName))} style={btn}>{copiedWhat === 'open' ? 'Copied ✓' : `Copy link: ${appName.trim() || 'an app'} opened`}</button>
+            <button type="button" disabled={!key} data-testid="signal-close" onClick={() => copyText('close', signalUrl(key, 'close', appName))} style={btn}>{copiedWhat === 'close' ? 'Copied ✓' : `Copy link: ${appName.trim() || 'an app'} left`}</button>
+          </div>
           <div style={{ fontSize:10.5, color:'var(--muted)', lineHeight:1.45, marginTop:8 }}>
             Trigger names differ a little between iOS versions. Without these, bedtime is read from the last time Bloom itself was open and the last time the phone moved.
           </div>

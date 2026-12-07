@@ -27,7 +27,7 @@ const MIN = 60000
 
 // Signals a Shortcuts automation can send (place-hook ?s=…). All of them are
 // moments you were awake — even "asleep", which is you turning Sleep on.
-export const PHONE_SIGNALS = ['active', 'awake', 'asleep', 'plug', 'unplug']
+export const PHONE_SIGNALS = ['active', 'awake', 'asleep', 'plug', 'unplug', 'open', 'close']
 
 export function dayKeyOf(ms) {
   const d = new Date(ms)
@@ -57,8 +57,10 @@ const MOVED_M = 150
 // Everything that shows you awake, as [{ s, e, src }] sorted and joined.
 //   visits: [[startMs, endMs]]                  (presence.getVisits())
 //   events: place_events rows { kind, task_id, lat, lng, at }
-export function buildMarks({ visits = [], events = [] } = {}) {
+export function buildMarks({ visits = [], events = [], sessions = [] } = {}) {
   const raw = []
+  // An app in use (lib/usage.js): awake for the whole of it.
+  for (const x of sessions || []) if (Number.isFinite(x.s) && Number.isFinite(x.e) && x.e >= x.s) raw.push({ s: x.s, e: x.e, src: 'phone' })
   for (const v of visits || []) {
     if (Array.isArray(v) && Number.isFinite(v[0]) && Number.isFinite(v[1]) && v[1] >= v[0]) raw.push({ s: v[0], e: v[1], src: 'bloom' })
   }
@@ -149,6 +151,41 @@ export function recentNights(marks, n = 14, now = Date.now()) {
 }
 
 // Minutes past the midnight that ends the night's evening: 1:30am → 90,
+// ── Your own word for a night ──────────────────────────────────
+// Bloom only sees a bedtime when something showed you awake; a night spent
+// off the phone, or on it but not in Bloom, reads earlier than it was. A fix
+// is what you say happened:  { bed: 'HH:MM', wake: 'HH:MM' | '' }  for the
+// night that began on the evening of `date`. A bed time from noon on is that
+// evening; before noon is the small hours after it. With a fix the times are
+// exact, not "at least".
+const clockMins = (hhmm) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || '')); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null }
+export function fixedNight(date, fix, seen = null) {
+  const bed = clockMins(fix?.bed), wake = clockMins(fix?.wake)
+  if (bed == null && wake == null) return seen
+  const midnight = atHour(date, 24)
+  const bedMs = bed != null ? midnight + (bed >= 720 ? bed - 1440 : bed) * MIN : (seen?.bedMs ?? null)
+  let wakeMs = wake != null ? midnight + wake * MIN : (seen?.wakeMs ?? null)
+  if (wakeMs != null && bedMs != null && wakeMs <= bedMs) wakeMs = wake != null ? wakeMs + 24 * HOUR : null
+  return {
+    date, bedMs, wakeMs,
+    sleepMins: bedMs != null && wakeMs != null ? Math.round((wakeMs - bedMs) / MIN) : null,
+    bedSrc: bed != null ? 'you' : (seen?.bedSrc || ''), wakeSrc: wake != null ? 'you' : (seen?.wakeSrc || ''),
+    open: false, noSleep: false, said: true,
+  }
+}
+// Nights with your fixes laid over them (and added where Bloom saw nothing).
+export function withNightFixes(nights, fixes = {}, { from = '', to = '' } = {}) {
+  const by = new Map((nights || []).map(n => [n.date, n]))
+  for (const [date, fix] of Object.entries(fixes || {})) {
+    if ((from && date < from) || (to && date > to)) continue
+    const n = fixedNight(date, fix, by.get(date) || null)
+    if (n) by.set(date, n)
+  }
+  return [...by.values()].sort((a, b) => a.date.localeCompare(b.date))
+}
+export const clockOf = (ms) => { if (!Number.isFinite(ms)) return ''; const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
+
+
 // 11:30pm → -30. The one number a bedtime is compared in.
 export function bedOffsetMins(night) {
   if (!night || !Number.isFinite(night.bedMs)) return null
@@ -198,7 +235,7 @@ export function fmtOffset(off) {
   return fmtClock(new Date(2000, 0, 1, Math.floor(m / 60), m % 60).getTime())
 }
 const SRC_WORDS = { phone: 'your phone', bloom: 'Bloom', move: 'a location check-in' }
-export function srcWord(src) { return SRC_WORDS[src] || 'Bloom' }
+export function srcWord(src) { return src === 'you' ? 'you' : (SRC_WORDS[src] || 'Bloom') }
 
 // Did you just get up? True when the visit you're in now began after a quiet
 // gap that looks like a night, in the morning window.

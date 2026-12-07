@@ -118,7 +118,10 @@ async function sendMorning(userId: string): Promise<number> {
 }
 
 // The signals a Shortcuts automation can send (lib/sleep.js reads them).
-const SIGNALS = ['active', 'awake', 'asleep', 'plug', 'unplug']
+// 'open' and 'close' are an app being opened or left; they may carry the
+// app's name (?n=), stored after a colon: "open:Instagram".
+const SIGNALS = ['active', 'awake', 'asleep', 'plug', 'unplug', 'open', 'close']
+const APP_REPEAT_MS = 15 * 1000
 // "App opened" fires every time you open one; a mark every few minutes is
 // plenty to know the phone was in use.
 const SIGNAL_REPEAT_MS = 4 * 60 * 1000
@@ -209,12 +212,16 @@ Deno.serve(async (req) => {
     const lastQ = await db(`place_events?user_id=eq.${owner.user_id}&kind=eq.signal&select=task_id,at&order=at.desc&limit=12`)
     // deno-lint-ignore no-explicit-any
     const recent: any[] = lastQ.ok ? await lastQ.json() : []
-    const same = recent.find(r => r.task_id === signal)
-    if (same && Date.now() - Date.parse(same.at) < SIGNAL_REPEAT_MS) return say('Already noted.')
+    const isApp = signal === 'open' || signal === 'close'
+    // The app's name: letters, digits, spaces and a few marks, kept short.
+    const app = isApp ? (q.get('n') || '').replace(/[^\p{L}\p{N} ._+&'-]/gu, '').trim().slice(0, 40) : ''
+    const stored = app ? `${signal}:${app}` : signal
+    const same = recent.find(r => r.task_id === stored)
+    if (same && Date.now() - Date.parse(same.at) < (isApp ? APP_REPEAT_MS : SIGNAL_REPEAT_MS)) return say('Already noted.')
     const put = await db('place_events', {
       method: 'POST',
       headers: { Prefer: 'return=minimal' },
-      body: JSON.stringify({ user_id: owner.user_id, kind: 'signal', task_id: signal }),
+      body: JSON.stringify({ user_id: owner.user_id, kind: 'signal', task_id: stored }),
     })
     if (!put.ok) return say('Bloom could not save that. (Has supabase_phone_signals.sql been run?)', 502)
     if (signal === 'awake') {

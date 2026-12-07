@@ -28,9 +28,10 @@ import { spotName, PLACE_NAMES_EVENT } from '../lib/placeNames.js'
 import { kindOfStop } from '../lib/placeLog.js'
 import { activityLogs } from '../lib/placeKinds.js'
 import { tripMode, modeMeta, RIDE_EVENT } from '../lib/ride.js'
+import { appSessions, usageByDay, usualMins } from '../lib/usage.js'
 import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions } from '../lib/wellness.js'
 import {
-  buildMarks, findNight, recentNights, isLateNight, lateStreak, usualBedOffset,
+  buildMarks, findNight, recentNights, isLateNight, lateStreak, usualBedOffset, fixedNight, withNightFixes,
   justWoke, dayKeyOf, shiftDay, atHour, fmtClock, fmtOffset, srcWord,
 } from '../lib/sleep.js'
 import { normalizeMind, pruneMind, missedTasks, isStudy, lateArrivals, nextPrompt, promptAbout } from '../lib/mind.js'
@@ -38,7 +39,7 @@ import { scoreDay, currentRead, readLine, median, STATES, STATE_META, NIGHT_REAS
 
 const HISTORY_DAYS = 28
 const SNOOZE_MS = 2 * 3600000
-const hm = (mins) => (mins % 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${Math.floor(mins / 60)}h`)
+const hm = (mins) => (mins < 60 ? `${mins}m` : mins % 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${Math.floor(mins / 60)}h`)
 const dayName = (key, today) => {
   if (key === today) return 'today'
   if (key === shiftDay(today, -1)) return 'yesterday'
@@ -87,9 +88,19 @@ export function useMindWatch({
     window.addEventListener(PRESENCE_EVENT, h)
     return () => window.removeEventListener(PRESENCE_EVENT, h)
   }, [])
-  const marks = useMemo(() => buildMarks({ visits: presenceVisits(), events: placeEvents }), [placeEvents, now, presenceVer])
-  const nights = useMemo(() => recentNights(marks, HISTORY_DAYS, now), [marks, now])
-  const lastNight = useMemo(() => findNight(marks, shiftDay(today, -1), now), [marks, today, now])
+  // Phone use the phone reported by itself (lib/usage.js).
+  const sessions = useMemo(() => appSessions(placeEvents), [placeEvents])
+  const usage = useMemo(() => usageByDay(sessions), [sessions])
+  const marks = useMemo(() => buildMarks({ visits: presenceVisits(), events: placeEvents, sessions }), [placeEvents, sessions, now, presenceVer])
+  // What Bloom saw, with your own times for a night laid over it.
+  const nightFix = mind?.nightFix
+  const nights = useMemo(() => withNightFixes(recentNights(marks, HISTORY_DAYS, now), nightFix, { from: shiftDay(today, -HISTORY_DAYS), to: shiftDay(today, -1) }), [marks, now, nightFix, today])
+  const lastNight = useMemo(() => { const y = shiftDay(today, -1); return fixedNight(y, nightFix?.[y], findNight(marks, y, now)) }, [marks, today, now, nightFix])
+  const saveNightFix = useCallback((date, fix) => saveMind(m => {
+    const next = { ...(m.nightFix || {}) }
+    if (fix && (fix.bed || fix.wake)) next[date] = { bed: fix.bed || '', wake: fix.wake || '', at: Date.now() }; else delete next[date]
+    return { ...m, nightFix: next }
+  }), [saveMind])
 
   // ── What you missed, what you were late to ───────────────────
   // scheduledOn is a new function every render; planVer says when its answers
@@ -195,9 +206,9 @@ export function useMindWatch({
     })
   }, [mind, effects, episodes, checkins, log, marks, nights, planHistory, today, now, rules.lateAfter])
   const read = useMemo(() => currentRead(days), [days])
-  const setPhase = useCallback((state) => saveMind(m => {
+  const setPhase = useCallback((state, date = today) => saveMind(m => {
     const phases = { ...m.phases }
-    if (phases[today] === state) delete phases[today]; else phases[today] = state
+    if (phases[date] === state) delete phases[date]; else phases[date] = state
     return { ...m, phases }
   }), [saveMind, today])
 
@@ -262,7 +273,7 @@ export function useMindWatch({
 
   const card = mind ? (
     <MindCard read={read} days={days} today={today} lastNight={lastNight} usualBed={usualBedOffset(nights)}
-      rules={rules} mine={mind.phases[today] || null} onPhase={setPhase}
+      rules={rules} usage={usage} phases={mind.phases} fixes={mind.nightFix || {}} nights={nights} onNightFix={saveNightFix} onPhase={setPhase}
       onRules={(patch) => saveMind(m => ({ ...m, rules: { ...m.rules, ...patch } }))}
       onMorning={() => setForced(true)} />
   ) : null
@@ -381,16 +392,58 @@ function LateNightSheet({ prompt, options, myReasons = [], onSave, onLater, onNe
 }
 
 // ── Bloom's read ───────────────────────────────────────────────
+// "41 opens · about 2h 50m · 6:58 AM to 4:52 AM · 35m after midnight · TikTok 1h 20m, Instagram 40m"
+function usageLine(usage, key) {
+  const d = usage[key]
+  if (!d) return Object.keys(usage).length ? 'Nothing from your phone this day.' : 'Not arriving yet. Set up “App use” in settings, under Location & phone signals, and Bloom records it without you logging anything.'
+  const usual = usualMins(usage, key)
+  const vs = usual && d.mins >= usual * 1.5 && d.mins - usual >= 45 ? ' (well above your usual)' : usual && d.mins <= usual * 0.5 && usual - d.mins >= 45 ? ' (well below your usual)' : ''
+  const apps = d.apps.filter(a => a.app !== 'Phone').slice(0, 3).map(a => `${a.app} ${a.mins ? hm(a.mins) : a.opens + '×'}`).join(', ')
+  return [
+    `${d.opens} open${d.opens === 1 ? '' : 's'}`,
+    `${d.exact ? '' : 'about '}${hm(d.mins)}${vs}`,
+    `${fmtClock(d.firstMs)} to ${fmtClock(d.lastMs)}`,
+    d.nightMins > 0 ? `${hm(d.nightMins)} between midnight and 5 AM` : '',
+    apps,
+  ].filter(Boolean).join(' · ')
+}
+
 function nightLine(night) {
   if (!night) return 'Nothing yet to tell when you went to bed.'
   if (night.noSleep) return 'Awake right through the night.'
-  const bed = night.bedMs ? `last sign of you awake ${fmtClock(night.bedMs)} (${srcWord(night.bedSrc)})` : 'no sign of you in the evening'
-  const up = night.wakeMs ? `up by ${fmtClock(night.wakeMs)}` : 'not up yet'
-  const len = Number.isFinite(night.sleepMins) ? ` · at most ${hm(night.sleepMins)} of sleep` : ''
+  const told = night.bedSrc === 'you', toldUp = night.wakeSrc === 'you'
+  const bed = night.bedMs ? (told ? `asleep ${fmtClock(night.bedMs)} (you said)` : `last sign of you awake ${fmtClock(night.bedMs)} (${srcWord(night.bedSrc)})`) : 'no sign of you in the evening'
+  const up = night.wakeMs ? `${toldUp ? 'up' : 'up by'} ${fmtClock(night.wakeMs)}` : 'not up yet'
+  const len = Number.isFinite(night.sleepMins) ? ` · ${told && toldUp ? '' : told ? 'about ' : 'at most '}${hm(night.sleepMins)} of sleep` : ''
   return `${bed} · ${up}${len}`
 }
 
-function MindCard({ read, days, today, lastNight, usualBed, rules, mine, onPhase, onRules, onMorning }) {
+// The night of one day, with times you can put right.
+function NightFix({ date, night, fix, onSave }) {
+  const [bed, setBed] = useState(fix?.bed || '')
+  const [wake, setWake] = useState(fix?.wake || '')
+  const dirty = bed !== (fix?.bed || '') || wake !== (fix?.wake || '')
+  return (
+    <div className="mind-fix" data-testid="night-fix">
+      <div className="mind-night">{nightLine(night)}</div>
+      <div className="mind-fix-row">
+        <label>Fell asleep<input type="time" value={bed} data-testid="fix-bed" onChange={e => setBed(e.target.value)} /></label>
+        <label>Got up<input type="time" value={wake} data-testid="fix-wake" onChange={e => setWake(e.target.value)} /></label>
+        <button type="button" className="mind-chip on" data-testid="fix-save" disabled={!dirty || (!bed && !wake)} onClick={() => onSave(date, { bed, wake })}>Save</button>
+        {fix && <button type="button" className="mind-link" data-testid="fix-clear" onClick={() => { setBed(''); setWake(''); onSave(date, null) }}>Use what Bloom saw</button>}
+      </div>
+      <div className="mind-note">Bloom only knows you were awake when something showed it. Put in the real times and it uses yours.</div>
+    </div>
+  )
+}
+const dayWord = (key, today) => (key === today ? 'today' : key === shiftDay(today, -1) ? 'yesterday' : new Date(key + 'T12:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }))
+const nextDayWord = (key) => new Date(shiftDay(key, 1) + 'T12:00').toLocaleDateString('en-US', { weekday: 'long' })
+
+function MindCard({ read, days, today, lastNight, usualBed, rules, usage = {}, phases = {}, fixes = {}, nights = [], onNightFix, onPhase, onRules, onMorning }) {
+  const [pick, setPick] = useState(today)
+  const picked = days.find(d => d.date === pick) || days[days.length - 1] || { date: today, why: { up: [], down: [] } }
+  const pickedNight = picked.date === today ? null : (nights.find(n => n.date === picked.date) || null)
+  const mine = phases[picked.date] || null
   const [open, setOpen_] = useState(() => { try { return localStorage.getItem('bloom_mind_open') === '1' } catch { return false } })
   const setOpen = (v) => { setOpen_(v); try { localStorage.setItem('bloom_mind_open', v ? '1' : '0') } catch {} }
   const [settings, setSettings] = useState(false)
@@ -414,24 +467,42 @@ function MindCard({ read, days, today, lastNight, usualBed, rules, mine, onPhase
           <div className="mind-kicker">Last night</div>
           <div className="mind-night" data-testid="mind-night">
             {nightLine(lastNight)}{usualBed != null ? ` Your usual is around ${fmtOffset(usualBed)}.` : ''}
+            {' '}<button type="button" className="mind-link inline" data-testid="night-wrong" onClick={() => setPick(shiftDay(today, -1))}>Not right?</button>
           </div>
           <div className="mind-kicker">The last two weeks</div>
-          <div className="mind-strip" role="img" aria-label="Day by day, the last two weeks">
+          <div className="mind-strip" role="group" aria-label="Day by day, the last two weeks. Tap a day to see or correct it.">
             {strip.map(d => {
               const m = STATE_META[d.state] || STATE_META.unknown
-              return <span key={d.date} title={`${d.date}: ${m.label}${d.confirmed ? ' (your word)' : ''}`}
-                className={`mind-day ${d.confirmed ? 'said' : ''} ${d.date === today ? 'today' : ''}`} style={{ background: m.color }} />
+              return <button type="button" key={d.date} title={`${d.date}: ${m.label}${d.confirmed ? ' (your word)' : ''}`}
+                aria-label={`${dayWord(d.date, today)}: ${m.label}`} aria-pressed={d.date === picked.date} data-testid="mind-day" data-date={d.date}
+                onClick={() => setPick(d.date)}
+                className={`mind-day ${d.confirmed ? 'said' : ''} ${d.date === picked.date ? 'today' : ''}`} style={{ background: m.color }} />
             })}
           </div>
           <div className="mind-legend">
             {STATES.map(s => <span key={s}><i style={{ background: STATE_META[s].color }} />{STATE_META[s].label}</span>)}
           </div>
-          <div className="mind-kicker">What would you call today?</div>
+          <div className="mind-pick" data-testid="mind-pick">
+            <b>{dayWord(picked.date, today).replace(/^./, c => c.toUpperCase())}</b>
+            {' · '}{picked.confirmed ? 'your word' : 'Bloom’s guess'}: {(STATE_META[picked.state] || STATE_META.unknown).label}
+            {[...(picked.why?.up || []), ...(picked.why?.down || [])].length > 0 && (
+              <ul className="mind-why">{[...(picked.why?.up || []), ...(picked.why?.down || [])].map(t => <li key={t}>{t}</li>)}</ul>
+            )}
+          </div>
+          <div className="mind-kicker">Phone use · {dayWord(picked.date, today).split(',')[0]}</div>
+          <div className="mind-night" data-testid="mind-usage">{usageLine(usage, picked.date)}</div>
+          {picked.date !== today && (
+            <>
+              <div className="mind-kicker">{dayWord(picked.date, today).split(',')[0]} night into {nextDayWord(picked.date)}</div>
+              <NightFix key={picked.date + (fixes[picked.date]?.at || '')} date={picked.date} night={pickedNight} fix={fixes[picked.date] || null} onSave={onNightFix} />
+            </>
+          )}
+          <div className="mind-kicker">What would you call {dayWord(picked.date, today).split(',')[0]}?</div>
           <div className="mind-chips">
             {STATES.map(s => (
               <button key={s} type="button" className={`mind-chip ${mine === s ? 'on' : ''}`} aria-pressed={mine === s} data-testid={`phase-${s}`}
                 style={mine === s ? { borderColor: STATE_META[s].color, background: `color-mix(in srgb, ${STATE_META[s].color} 22%, #fff)` } : undefined}
-                onClick={() => onPhase(s)}>{STATE_META[s].label}</button>
+                onClick={() => onPhase(s, picked.date)}>{STATE_META[s].label}</button>
             ))}
           </div>
           <div className="mind-note">

@@ -2352,7 +2352,14 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .mind-why { margin: 0; padding-left: 18px; font-size: 13px; color: var(--text); line-height: 1.55; }
 .mind-night { font-size: 13px; color: var(--text); line-height: 1.5; }
 .mind-strip { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; }
-.mind-day { height: 18px; border-radius: 5px; }
+.mind-day { height: 26px; border-radius: 6px; border: none; padding: 0; cursor: pointer; }
+.mind-pick { margin-top: 10px; font-size: 13px; color: var(--text); line-height: 1.5; }
+.mind-pick .mind-why { margin-top: 4px; }
+.mind-fix-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 8px 0 4px; }
+.mind-fix-row label { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--muted); }
+.mind-fix-row input { border: 1px solid var(--border); border-radius: 10px; padding: 7px 9px; font: inherit; font-size: 16px; background: #fff; color: var(--text); }
+.mind-fix-row .mind-chip:disabled { opacity: .45; }
+.mind-link.inline { display: inline; padding: 0; font-size: inherit; text-decoration: underline; }
 .mind-day.said { box-shadow: inset 0 0 0 2px rgba(0,0,0,.28); }
 .mind-day.today { outline: 2px solid var(--forest); outline-offset: 1px; }
 .mind-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 7px; font-size: 11px; color: var(--muted); }
