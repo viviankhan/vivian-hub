@@ -32,7 +32,6 @@ export const DEFAULT_MIND_RULES = {
   mantra: DEFAULT_MANTRA,
   music: true,
   logPlaces: true,
-  rideWord: 'bus',          // what you're on when you're moving at vehicle speed           // write activity stays (climbing, a meal out) into your time log
 }
 
 const hhmm = (t, fb) => (/^\d{1,2}:\d{2}$/.test(String(t || '')) ? t : fb)
@@ -55,7 +54,6 @@ export function normalizeMind(blob) {
       mantra: String(r.mantra || '').trim() || DEFAULT_MANTRA,
       music: r.music !== false,
       logPlaces: r.logPlaces !== false,
-      rideWord: String(r.rideWord || '').trim().toLowerCase().slice(0, 20) || 'bus',
     },
     answered: obj(b.answered),
     nights: obj(b.nights),

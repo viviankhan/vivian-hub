@@ -84,16 +84,34 @@ eq('lunch out and back keeps one workday', P.locatedStamps(P.checkinStops(lunch,
 console.log('\n— riding —')
 {
   const { dayPath } = await import(resolve(REPO, 'src/lib/dayPath.js'))
+  const store = {}
+  globalThis.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v) } }
+  globalThis.window = { dispatchEvent() {} }; globalThis.Event = class { constructor(t) { this.type = t } }
+  const R = await import(resolve(REPO, 'src/lib/ride.js'))
+  const how = { modeOf: R.tripMode, modeLabel: (m) => R.modeMeta(m).label }
   const road = (s, lat, lng) => ({ kind: 'ping', lat, lng, at: at(s) })
   // Leaves home 9:38; the phone reports from the highway at 9:40 and 9:51, ~5 km apart.
   const riding = [ping('2026-12-07T09:38', HOME), road('2026-12-07T09:40', 44.0380, -92.4700), road('2026-12-07T09:51', 44.0830, -92.4700)]
   const st = P.checkinStops(riding, PLACES)
   eq('two far-apart check-ins on the road are one trip, not two places', st.length, 2)
-  eq('it is a trip at vehicle speed', [st[1].trip, st[1].speed >= P.RIDE_SPEED, st[1].start, st[1].end], [true, true, ms('2026-12-07T09:40'), null])
-  const opts = { from: ms('2026-12-07T00:00'), to: ms('2026-12-08T00:00'), nameOf: () => 'US 52;US 63' }
+  eq('it is a trip at vehicle speed, from home', [st[1].trip, st[1].speed >= P.RIDE_SPEED, st[1].start, st[1].end, st[1].from === st[0].key, st[1].track.length], [true, true, ms('2026-12-07T09:40'), null, true, 2])
+  const opts = { from: ms('2026-12-07T00:00'), to: ms('2026-12-08T00:00'), nameOf: () => 'US 52;US 63', ...how }
   const live = dayPath(st, { ...opts, now: ms('2026-12-07T09:52') }).at(-1)
-  eq('right now reads as on the bus, since it began', [live.label, live.kind, live.ongoing, live.start], ['On the bus', 'travel', true, ms('2026-12-07T09:40')])
-  eq('with your own word for it', dayPath(st, { ...opts, now: ms('2026-12-07T09:52'), rideWord: 'train' }).at(-1).label, 'On the train')
+  eq('on wheels with nothing else known: the car', [live.label, live.mode, live.kind, live.ongoing, live.start], ['In the car', 'car', 'travel', true, ms('2026-12-07T09:40')])
+  eq('tell it once that this was the bus', R.labelTrip(st[1], 'bus'), true)
+  eq('and the trip reads as the bus', dayPath(st, { ...opts, now: ms('2026-12-07T09:52') }).at(-1).label, 'On the bus')
+  // Next morning: same road, check-ins at other points along it.
+  const next = P.checkinStops([ping('2026-12-08T09:35', HOME), road('2026-12-08T09:39', 44.0420, -92.4702), road('2026-12-08T09:47', 44.0700, -92.4698)], PLACES)
+  eq('the same route another day is the bus by itself', R.tripMode(next[1]), 'bus')
+  // The way back runs the route the other way.
+  const back = P.checkinStops([road('2026-12-08T18:00', 44.0830, -92.4700), road('2026-12-08T18:08', 44.0500, -92.4700)], PLACES)
+  eq('and so is the ride back along it', R.tripMode(back[0]), 'bus')
+  // Somewhere else entirely, on wheels: still the car.
+  const errand = P.checkinStops([ping('2026-12-08T12:00', HOME), road('2026-12-08T12:04', 44.0300, -92.4400), road('2026-12-08T12:10', 44.0300, -92.4000)], PLACES)
+  eq('a different road is the car', R.tripMode(errand[1]), 'car')
+  // A drive that only shares the first stretch of the bus road is not the bus.
+  const fork = P.checkinStops([ping('2026-12-08T14:00', HOME), road('2026-12-08T14:03', 44.0400, -92.4700), road('2026-12-08T14:08', 44.0500, -92.4300), road('2026-12-08T14:13', 44.0500, -92.3900)], PLACES)
+  eq('sharing only the start of the bus road is still the car', R.tripMode(fork[1]), 'car')
   const stale = dayPath(st, { ...opts, now: ms('2026-12-07T10:30') }).at(-1)
   eq('no word from the phone for a while: a place again, not a ride', [stale.kind, stale.label], ['stay', 'US 52;US 63'])
   // Gets off and stays put near a stop nobody named.
@@ -105,6 +123,9 @@ console.log('\n— riding —')
   // A walk: 500 m in 8 minutes is not a ride.
   const walk = P.checkinStops([ping('2026-12-07T09:00', HOME), road('2026-12-07T09:08', 44.0345, -92.4700)], PLACES)
   eq('a walk is not a ride', !!walk[1].trip, false)
+  // A walk the phone followed closely: a check-in every couple of minutes, ~80 m/min.
+  const stroll = P.checkinStops([ping('2026-12-07T09:00', HOME), ...Array.from({ length: 14 }, (_, k) => k + 1).map(i => road(`2026-12-07T09:${String(i).padStart(2, '0')}`, 44.0300 + i * 0.0007, -92.4700))], PLACES)
+  eq('walking pace, even along the bus road, reads as walking', [R.tripMode(stroll[1]), dayPath(stroll, { ...opts, now: ms('2026-12-07T09:15') }).at(-1).label], ['walk', 'Walking'])
   // Arriving at work ends it.
   const arrive = P.checkinStops([...riding, ping('2026-12-07T10:05', DESK)], PLACES)
   eq('reaching a named place ends the ride there', [arrive[1].end, arrive[2].name], [ms('2026-12-07T10:05'), 'Guggenheim desk'])

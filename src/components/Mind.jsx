@@ -27,7 +27,7 @@ import { dayPath } from '../lib/dayPath.js'
 import { spotName, PLACE_NAMES_EVENT } from '../lib/placeNames.js'
 import { kindOfStop } from '../lib/placeLog.js'
 import { activityLogs } from '../lib/placeKinds.js'
-import { setRideWord } from '../lib/ride.js'
+import { tripMode, modeMeta, RIDE_EVENT } from '../lib/ride.js'
 import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions } from '../lib/wellness.js'
 import {
   buildMarks, findNight, recentNights, isLateNight, lateStreak, usualBedOffset,
@@ -214,7 +214,7 @@ export function useMindWatch({
     const have = new Set((timeLogs || []).map(t => t.id))
     const fresh = []
     for (const key of [shiftDay(today, -1), today]) {
-      const rows = dayPath(placeStops, { from: atHour(key, 0), to: atHour(key, 24), now, nameOf: spotName, kindOf: kindOfStop, rideWord: rules.rideWord })
+      const rows = dayPath(placeStops, { from: atHour(key, 0), to: atHour(key, 24), now, nameOf: spotName, kindOf: kindOfStop, modeOf: tripMode, modeLabel: (m) => modeMeta(m).label })
       for (const a of activityLogs(rows, { dateKey: key, logged: mind.placeLogged })) {
         if (a.start < mind.since || have.has(a.id) || writing.current.has(a.id)) continue
         fresh.push(a)
@@ -226,9 +226,7 @@ export function useMindWatch({
       addTimeLog({ id: a.id, date: a.date, mins: a.mins, cat: '', title: a.title, via: 'place' })
     }
     saveMind(m => ({ ...m, placeLogged: { ...m.placeLogged, ...Object.fromEntries(fresh.map(a => [a.id, Date.now()])) } }))
-  }, [mind, rules.logPlaces, rules.rideWord, placeStops, timeLogs, today, now, namesVer, addTimeLog, saveMind])
-  // The pill and the day's path read the ride word from this device's copy.
-  useEffect(() => { if (mind) setRideWord(rules.rideWord) }, [mind, rules.rideWord])
+  }, [mind, rules.logPlaces, placeStops, timeLogs, today, now, namesVer, addTimeLog, saveMind])
 
   // ── The morning ──────────────────────────────────────────────
   const [forced, setForced] = useState(() => { try { return new URLSearchParams(window.location.search).has('morning') } catch { return false } })
@@ -460,7 +458,6 @@ function Toggle({ on, onChange, children }) {
 function MindSettings({ rules, onRules }) {
   const [mantra, setMantra] = useState(rules.mantra)
   const [words, setWords] = useState(rules.studyWords.join(', '))
-  const [ride, setRide] = useState(rules.rideWord)
   return (
     <div className="mind-settings" data-testid="mind-settings-panel">
       <Toggle on={rules.askLateNights} onChange={v => onRules({ askLateNights: v })}>
@@ -480,10 +477,6 @@ function MindSettings({ rules, onRules }) {
       <label className="mind-field wide">
         <span>Mantra</span>
         <textarea rows={3} value={mantra} onChange={e => setMantra(e.target.value)} onBlur={() => onRules({ mantra })} />
-      </label>
-      <label className="mind-field wide">
-        <span>When my phone is moving at vehicle speed, I’m on the… (bus, train, car)</span>
-        <input type="text" value={ride} maxLength={20} data-testid="ride-word" onChange={e => setRide(e.target.value)} onBlur={() => onRules({ rideWord: ride })} />
       </label>
       <label className="mind-field wide">
         <span>Words that mean studying (a missed task with one counts as skipped study)</span>

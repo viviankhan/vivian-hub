@@ -28,12 +28,12 @@
 // labelled gets one question — "Want to label this place?" — where you give
 // it your own name (Mom's place) and say what kind of place it is.
 // ─────────────────────────────────────────────────────────────
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { addSavedPlace } from '../lib/places.js'
 import { pushPrefs } from '../lib/prefs.js'
 import { spotName, mapsUrl } from '../lib/placeNames.js'
 import { dayPath } from '../lib/dayPath.js'
-import { getRideWord } from '../lib/ride.js'
+import { MODES, modeMeta, tripMode, labelTrip, RIDE_EVENT } from '../lib/ride.js'
 import { kindOfStop } from '../lib/placeLog.js'
 import { PLACE_KINDS, describeStay, kindMeta } from '../lib/placeKinds.js'
 
@@ -69,7 +69,6 @@ const smallBtn = (primary) => ({
 })
 
 // extras (today only): { now: { label, since, seen, live } | null, plans, suggestions, onAcceptSuggestion, onDismissSuggestion }
-const rideEmoji = (label) => (/train|subway|metro|tram|rail/i.test(label) ? '🚆' : /car|drive|uber|lyft|taxi/i.test(label) ? '🚗' : /bike|cycl/i.test(label) ? '🚲' : '🚌')
 
 export default function PlacesDay({ stops = [], dateKey, extras = null }) {
   // Folded to one line unless you open it (remembered on this device).
@@ -81,7 +80,16 @@ export default function PlacesDay({ stops = [], dateKey, extras = null }) {
   const [no, setNo] = useState(readNo)
   const [from, to] = dayBounds(dateKey)
   const now = Date.now()
-  const rows = dayPath(stops, { from, to, now, nameOf: spotName, kindOf: kindOfStop, rideWord: getRideWord() })
+  const [, setRideVer] = useState(0)
+  useEffect(() => { const h = () => setRideVer(v => v + 1); window.addEventListener(RIDE_EVENT, h); return () => window.removeEventListener(RIDE_EVENT, h) }, [])
+  const [moding, setModing] = useState(null)   // start of the trip row whose mode is being changed
+  const rows = dayPath(stops, { from, to, now, nameOf: spotName, kindOf: kindOfStop, modeOf: tripMode, modeLabel: (m) => modeMeta(m).label })
+  // "That was the bus": remembered for this route from now on (lib/ride.js).
+  const setMode = (r, mode) => {
+    const next = stops[stops.indexOf(r.stop) + 1]
+    if (labelTrip(r.stop, mode, { to: next?.key || null })) pushPrefs()
+    setModing(null)
+  }
   // The newest long stay somewhere you haven't labelled (and haven't waved off).
   const toLabel = naming ? null : [...rows].reverse().find(r => r.kind === 'stay' && !r.named && r.mins >= ASK_LABEL_MINS && Number.isFinite(r.lat) && !no[spotId(r)]) || null
   const startNaming = (r) => { setNaming(r); setName(r.named || r.auto ? r.label : ''); setKind(r.placeKind && r.placeKind !== 'place' ? r.placeKind : '') }
@@ -106,7 +114,7 @@ export default function PlacesDay({ stops = [], dateKey, extras = null }) {
           Tap to unfold the day's path and plans. */}
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} data-testid="location-now"
         style={{ display: 'flex', alignItems: 'center', width: '100%', gap: 8, padding: 0, border: 'none', background: 'none', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif', textAlign: 'left' }}>
-        <span aria-hidden="true" style={{ fontSize: 14, flexShrink: 0 }}>{here?.live && here.ride ? rideEmoji(here.label) : '📍'}</span>
+        <span aria-hidden="true" style={{ fontSize: 14, flexShrink: 0 }}>{(here?.live && here.emoji) || '📍'}</span>
         <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 14 }}>
           {extras ? (here
             ? <><b style={{ fontWeight: 650, color: 'var(--text)' }}>{here.live ? here.label : `Last seen at ${here.label}`}</b>
@@ -138,7 +146,25 @@ export default function PlacesDay({ stops = [], dateKey, extras = null }) {
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
                     <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: travel ? 500 : 650, color: travel ? 'var(--muted)' : 'var(--text)', lineHeight: 1.3 }}>
-                      {travel ? <>{r.ride && <span aria-hidden="true" style={{ marginRight: 5 }}>{rideEmoji(r.label)}</span>}{r.label}</> : (() => {
+                      {travel ? <>
+                        {r.mode && <span aria-hidden="true" style={{ marginRight: 5 }}>{modeMeta(r.mode).emoji}</span>}{r.label}
+                        {r.trip && r.stop?.track?.length > 0 && (
+                          <button type="button" aria-label="Change how you were travelling" title="Bus? Car? Walking?" data-testid="trip-mode"
+                            onClick={() => setModing(moding === r.start ? null : r.start)}
+                            style={{ marginLeft: 6, padding: '0 4px', border: 'none', background: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: 12 }}>✎</button>
+                        )}
+                        {moding === r.start && (
+                          <span data-testid="trip-modes" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '7px 0 2px' }}>
+                            {MODES.map(m => (
+                              <button key={m.id} type="button" data-testid={`trip-mode-${m.id}`} aria-pressed={r.mode === m.id} onClick={() => setMode(r, m.id)}
+                                style={{ border: `1.5px solid ${r.mode === m.id ? 'var(--forest)' : 'var(--border)'}`, background: r.mode === m.id ? 'color-mix(in srgb, var(--forest) 12%, #fff)' : '#fff', color: 'var(--text)', borderRadius: 999, padding: '5px 10px', fontSize: 12.5, fontFamily: 'inherit', cursor: 'pointer' }}>
+                                {m.emoji} {m.id === 'walk' ? 'Walk' : m.id.charAt(0).toUpperCase() + m.id.slice(1)}
+                              </button>
+                            ))}
+                            <span style={{ flexBasis: '100%', fontSize: 11, color: 'var(--muted)', fontWeight: 400 }}>Bloom will remember this route.</span>
+                          </span>
+                        )}
+                      </> : (() => {
                         const d = describeStay({ label: r.label, kind: r.placeKind, sport: r.sport })
                         return <><span aria-hidden="true" data-testid="stay-kind" data-kind={d.kind} style={{ marginRight: 5 }}>{d.emoji}</span>{d.activity ? d.text : r.label}</>
                       })()}

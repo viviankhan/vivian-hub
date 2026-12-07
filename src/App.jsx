@@ -76,9 +76,8 @@ import { ensureBackgroundPush, syncScheduledPushesDebounced } from './lib/push.j
 import { buildLabelModel, historyFromData } from './lib/predictLabel.js'
 import { geolocationSupported, watchArrivals } from './lib/geofence.js'
 import { placeHooksAvailable, fetchPlaceEvents, placeStamps, checkinStops, locatedStamps } from './lib/placeHooks.js'
-import { RIDE_SPEED, TRIP_FRESH_MS } from './lib/placeStamps.js'
-import { rideLabel } from './lib/dayPath.js'
-import { getRideWord, RIDE_EVENT } from './lib/ride.js'
+import { TRIP_FRESH_MS } from './lib/placeStamps.js'
+import { tripMode, modeMeta, RIDE_EVENT } from './lib/ride.js'
 import { getSavedPlaces, getRecentPlaces, onSavedPlaces } from './lib/places.js'
 import { startVisitTracking, setExtraPlaces, setCheckinStops, getVisits, VISITS_EVENT } from './lib/visits.js'
 import { loadLifelog, isMedSync, setDayNote, getDayNote } from './lib/lifelog.js'
@@ -1182,8 +1181,8 @@ export default function App() {
     const stay = [...locEvidence.stays].sort((a, b) => a.end - b.end).at(-1)
     // Moving right now (lib/placeStamps.js): say so, not the road it's on.
     const moving = stop && !stop.key && stop.trip && stop.end == null && medNow - (stop.seenAt ?? stop.start) < TRIP_FRESH_MS
-    const riding = moving && (stop.speed || 0) >= RIDE_SPEED
-    const fromStop = stop && { label: moving ? (riding ? rideLabel(getRideWord()) : 'On the way') : stop.key ? short(stop.name) : (stop.name || 'an unnamed spot'), ride: !!riding, since: stop.start, live: stop.end == null, seen: stop.end ?? stop.start, lat: stop.lat, lng: stop.lng }
+    const mode = moving ? modeMeta(tripMode(stop)) : null
+    const fromStop = stop && { label: moving ? mode.label : stop.key ? short(stop.name) : (stop.name || 'an unnamed spot'), emoji: mode?.emoji || '', since: stop.start, live: stop.end == null, seen: stop.end ?? stop.start, lat: stop.lat, lng: stop.lng }
     const fromStay = stay && { label: short(stay.name) || 'an unnamed spot', since: stay.start, live: medNow - stay.end < 15 * 60000, seen: stay.end, lat: stay.lat, lng: stay.lng }
     const best = [fromStop, fromStay].filter(Boolean).sort((a, b) => b.seen - a.seen)[0]
     return best && medNow - best.seen < 3 * 86400000 ? best : null

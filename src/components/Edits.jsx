@@ -5,6 +5,16 @@
 const EDIT_LOG = [
   {
     date: '2026-12-07',
+    summary: 'Car, bus or walking: Bloom tells them apart',
+    changes: [
+      'Speed says feet or wheels. A trip at walking pace reads "🚶 Walking"; anything on wheels reads "🚗 In the car" unless Bloom knows the route',
+      'Open the place line, tap the ✎ on a trip and pick Bus (or Train, Bike, Walk, Car). Bloom remembers the streets that trip ran along, and from then on a trip along the same route, in either direction, reads as the bus by itself',
+      'A drive that only shares the start of your bus route stays a car. Walking along the bus road stays a walk',
+      'This replaces the single "what I ride" word in settings',
+    ]
+  },
+  {
+    date: '2026-12-07',
     summary: 'On the bus: Bloom knows when you are riding',
     changes: [
       'When your check-ins show you covering ground at vehicle speed, the place line on Today reads "🚌 On the bus · since 9:40 AM" instead of the name of the road you happen to be on',

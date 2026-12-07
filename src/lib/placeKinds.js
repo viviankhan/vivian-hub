@@ -17,6 +17,7 @@
 // Pure: tests/placeKinds.test.mjs.
 // ─────────────────────────────────────────────────────────────
 
+import { modeMeta } from './ride.js'
 export const PLACE_KINDS = [
   { id: 'home',     label: 'Home',            emoji: '🏠' },
   { id: 'people',   label: 'Family & friends', emoji: '🫶' },
@@ -135,11 +136,11 @@ export const MIN_RIDE_MINS = 5
 export function activityLogs(rows, { dateKey, logged = {} } = {}) {
   const out = []
   for (const r of rows || []) {
-    // A finished ride is an activity too: "Bus ride".
-    if (r.kind === 'travel' && r.ride && !r.ongoing && r.mins >= MIN_RIDE_MINS) {
+    // A finished trip is an activity too: "Bus ride", "Walk".
+    if (r.kind === 'travel' && r.mode && !r.ongoing && r.mins >= MIN_RIDE_MINS) {
       const id = 'pl-' + Math.floor(r.start / 60000).toString(36)
-      const word = String(r.label || '').replace(/^On the /i, '') || 'bus'
-      if (!(id in logged)) out.push({ id, date: dateKey, mins: r.mins, title: word.charAt(0).toUpperCase() + word.slice(1) + ' ride', kind: 'ride', start: r.start })
+      const title = modeMeta(r.mode).log
+      if (title && !(id in logged)) out.push({ id, date: dateKey, mins: r.mins, title, kind: 'ride', start: r.start })
       continue
     }
     if (r.kind !== 'stay' || r.ongoing || r.mins < MIN_ACTIVITY_MINS) continue

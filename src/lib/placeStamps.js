@@ -74,8 +74,8 @@ const STILL_MS = 5 * 60 * 1000
 export const TRIP_FRESH_MS = 15 * 60 * 1000
 
 // A stop that is a trip carries: trip (true), speed (fastest leg, m/s),
-// moved (metres covered), seenAt (its last check-in), and lat/lng of where it
-// last was. `speed` alone can be on a still stop: how fast you got there.
+// moved (metres covered), seenAt (its last check-in), lat/lng of where it
+// last was, from (the named place it left) and track (its path, thinned). `speed` alone can be on a still stop: how fast you got there.
 export function checkinStops(events, places) {
   const pings = (events || [])
     .filter(ev => ev && ev.kind === 'ping' && Number.isFinite(ev.lat) && Number.isFinite(ev.lng))
@@ -83,7 +83,15 @@ export function checkinStops(events, places) {
     .filter(p => Number.isFinite(p.at))
     .sort((a, b) => a.at - b.at)
   const stops = []
-  const seen = (st, p) => { st.lastAt = p.at; st.pLat = p.lat; st.pLng = p.lng }
+  const seen = (st, p) => {
+    st.lastAt = p.at; st.pLat = p.lat; st.pLng = p.lng
+    // The path, thinned: a point each time you're 150 m on from the last kept.
+    if (!st.key) {
+      const t = st.track || (st.track = [])
+      const q = t[t.length - 1]
+      if (!q || (distanceMeters({ lat: q[0], lng: q[1] }, p) >= 150 && t.length < 60)) t.push([p.lat, p.lng])
+    }
+  }
   for (const p of pings) {
     const place = placeForCheckin(p, places)
     const key = place ? spotKey(place) : null
@@ -98,22 +106,25 @@ export function checkinStops(events, places) {
     if (last && !key && !last.key) {
       // Still at the same unnamed spot.
       if (!last.trip && distanceMeters(last, p) <= DEFAULT_RADIUS_M) { seen(last, p); continue }
-      if (last.trip && d <= DEFAULT_RADIUS_M) {
-        // On a trip but not moving: a red light, or you've got off.
-        last.stillAt = last.stillAt ?? last.lastAt
-        if (p.at - last.stillAt < STILL_MS) { seen(last, p); continue }
-        const at = last.stillAt
-        delete last.stillAt
-        last.end = at; last.lat = last.pLat; last.lng = last.pLng
-        stops.push({ key: null, name: '', lat: p.lat, lng: p.lng, start: at, end: null, lastAt: p.at, pLat: p.lat, pLng: p.lng })
-        continue
+      // On a trip but staying put — within one spot of where you were a few
+      // minutes ago: a red light, or you've got off. (Measured from that
+      // anchor, not the last check-in, so a slow walk still counts as moving.)
+      if (last.trip) {
+        const still = distanceMeters({ lat: last.aLat, lng: last.aLng }, p) <= DEFAULT_RADIUS_M
+        if (still && p.at - last.aAt >= STILL_MS) {
+          const at = last.aAt
+          last.end = at; last.lat = last.aLat; last.lng = last.aLng
+          stops.push({ key: null, name: '', lat: p.lat, lng: p.lng, start: at, end: null, lastAt: p.at, pLat: p.lat, pLng: p.lng, track: [[p.lat, p.lng]], from: null })
+          continue
+        }
+        if (still) { seen(last, p); continue }
       }
       // On the move: a string of unnamed check-ins is one trip, not a dozen stops.
       if (dt < IN_TRANSIT_GAP_MS || legSpeed >= TRIP_SPEED) {
-        delete last.stillAt
+        last.moved = (last.moved || 0) + distanceMeters(last.trip ? { lat: last.aLat, lng: last.aLng } : last, p)   // progress, from the last anchor
         last.trip = true
-        last.moved = (last.moved || 0) + d
         if (legSpeed > (last.speed || 0)) last.speed = legSpeed
+        last.aLat = p.lat; last.aLng = p.lng; last.aAt = p.at
         seen(last, p)
         continue
       }
@@ -123,13 +134,16 @@ export function checkinStops(events, places) {
       ? { key, name: place.name || '', kind: place.kind || '', lat: place.lat, lng: place.lng, start: p.at, end: null }
       : { key: null, name: '', lat: p.lat, lng: p.lng, start: p.at, end: null }
     // Got here fast from the last stop: this unnamed check-in is mid-trip.
-    if (!place && legSpeed >= TRIP_SPEED) { st.trip = true; st.speed = legSpeed; st.moved = 0 }
+    if (!place && legSpeed >= TRIP_SPEED) { st.trip = true; st.speed = legSpeed; st.moved = 0; st.aLat = p.lat; st.aLng = p.lng; st.aAt = p.at }
+    // Where the trip set off from: the named place just before it, if any.
+    if (!place) st.from = last?.key || null
     seen(st, p)
     stops.push(st)
   }
   for (const st of stops) {
-    if (st.trip) { st.seenAt = st.lastAt; st.lat = st.pLat; st.lng = st.pLng; st.speed = Math.round((st.speed || 0) * 10) / 10; st.moved = Math.round(st.moved || 0) }
-    delete st.lastAt; delete st.pLat; delete st.pLng; delete st.stillAt
+    if (st.trip) { st.seenAt = st.lastAt; if (st.end == null) { st.lat = st.pLat; st.lng = st.pLng } st.speed = Math.round((st.speed || 0) * 10) / 10; st.moved = Math.round(st.moved || 0) }
+    if (!st.trip) { delete st.track; delete st.from }
+    delete st.lastAt; delete st.pLat; delete st.pLng; delete st.aLat; delete st.aLng; delete st.aAt
   }
   return stops
 }
