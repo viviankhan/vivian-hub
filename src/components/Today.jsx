@@ -51,6 +51,10 @@ const EVENING_STAYS_TAGS = new Set(['career','social','sleep'])
 // no check-in says you've left.
 const STAY_LATE_CAP_MINS = 4 * 60
 const END_OF_DAY_MINS = 22*60+30 // 10:30 PM
+// A shifted task only leaves the day when it would start at midnight or later.
+// (It used to leave at 10:30 PM, so nudging a morning routine by a few minutes
+// threw the late-evening tasks that were ticked along with it onto tomorrow.)
+const DAY_MINS = 24*60
 // Breathing room left on each side of a task created by filling a free-time gap
 // — a cushion to transition out of the previous thing and into the next.
 const TRANSITION_MIN = 15
@@ -2156,7 +2160,7 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
     timedUndone.forEach(task => {
       if (INFLEXIBLE_TAGS.has(task.tag)) { fixed++; return }
       const newTime = task._mins + offset
-      if (newTime > END_OF_DAY_MINS) {
+      if (newTime >= DAY_MINS) {
         committed++
         // The day AFTER the one being shifted — not after the wall-clock today.
         // Read off the clock, a task pushed off the end of any other day (a day
@@ -2202,6 +2206,7 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
     const sel = new Set(selectedIds)
     const overrides = { ...timeOverrides }
     const prevOverrides = timeOverrides                 // for Undo
+    const prevDeleted = deleted                         // tasks hidden from this day, for Undo
     const commitReverts = []                            // {id, time} for Undo
     const moveSlot = slotMover(commitReverts)
     let shifted=0, committed=0, fixed=0
@@ -2214,7 +2219,7 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
     const sendToTomorrow = (t) => {
       committed++
       const key = addDays(dateKey, 1)   // the day after the one being shifted
-      if (t.isCommitment && updateCommitment) updateCommitment(t.id, { date: key, time: null })
+      if (t.isCommitment && updateCommitment) { commitReverts.push({ id: t.id, changes: { date: dateKey, time: t._time || null } }); updateCommitment(t.id, { date: key, time: null }) }
       else if (addCommitment) {
         addCommitment({ id:'shifted-'+t.id+'-'+Date.now(), text:(t.title||t.label||'').replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)\s*(?:—\s*)?/i,'').trim(), date:key, cat:t.tag, note:`Shifted from ${dateKey} — ran out of day`, done:false })
         setDeleted(prev=>{ const next=[...prev,t.id]; localStorage.setItem('vivian_deleted_'+dateKey, JSON.stringify(next)); return next })
@@ -2233,7 +2238,7 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
         if (INFLEXIBLE_TAGS.has(t.tag)) { cursor=Math.max(cursor,t._mins+dur); return }
         if (!sel.has(t.id)) { cursor=Math.max(cursor,t._mins+dur); return }   // not chosen → leave
         if (t._mins >= cursor) { cursor=t._mins+dur; return }                 // no overlap → leave in place
-        if (cursor+dur > END_OF_DAY_MINS) { if (!t._slot) sendToTomorrow(t); return }
+        if (cursor >= DAY_MINS) { if (!t._slot) sendToTomorrow(t); return }
         setStart(t, cursor); shifted++
         // A routine / block / auto-complete task's checkmark should follow its
         // NEW time, not a stale tap: drop any explicit record so it re-derives
@@ -2255,6 +2260,8 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
       pushUndo('shifted the schedule', () => {
         setTimeOverrides(prevOverrides)
         localStorage.setItem('vivian_timeshift_'+dateKey, JSON.stringify(prevOverrides))
+        // Anything sent to tomorrow comes back onto this day.
+        if (committed) { setDeleted(prevDeleted); localStorage.setItem('vivian_deleted_'+dateKey, JSON.stringify(prevDeleted)) }
         commitReverts.forEach(r => updateCommitment && updateCommitment(r.id, r.changes || { time: r.time }))
       })
     }
@@ -2298,6 +2305,7 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
     const sel = new Set(selectedIds)
     const overrides = { ...timeOverrides }
     const prevOverrides = timeOverrides
+    const prevDeleted = deleted                         // tasks hidden from this day, for Undo
     const commitReverts = []
     const moveSlot = slotMover(commitReverts)
     let shifted = 0, committed = 0
@@ -2315,7 +2323,7 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
       .forEach(t => {
         const target = t._mins + delta
         if (target < 0) return
-        if (target > END_OF_DAY_MINS) {
+        if (target >= DAY_MINS) {
           // A block that ran off the end of the day just clamps at its old start
           // rather than being torn out of its series and dumped onto tomorrow.
           if (t.isBlock) return
@@ -2324,7 +2332,7 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
           // Ran off the end of the day → send it to tomorrow, like the other shifts.
           committed++
           const key = addDays(dateKey, 1)   // the day after the one being shifted
-          if (t.isCommitment && updateCommitment) updateCommitment(t.id, { date: key, time: null })
+          if (t.isCommitment && updateCommitment) { commitReverts.push({ id: t.id, changes: { date: dateKey, time: t._time || null } }); updateCommitment(t.id, { date: key, time: null }) }
           else if (addCommitment) {
             addCommitment({ id:'shifted-'+t.id+'-'+Date.now(), text:(t.title||t.label||'').replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)\s*(?:—\s*)?/i,'').trim(), date:key, cat:t.tag, note:`Shifted from ${dateKey} — ran out of day`, done:false })
             setDeleted(prev=>{ const next=[...prev,t.id]; localStorage.setItem('vivian_deleted_'+dateKey, JSON.stringify(next)); return next })
@@ -2344,6 +2352,8 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
       pushUndo('rescheduled the routine', () => {
         setTimeOverrides(prevOverrides)
         localStorage.setItem('vivian_timeshift_'+dateKey, JSON.stringify(prevOverrides))
+        // Anything sent to tomorrow comes back onto this day.
+        if (committed) { setDeleted(prevDeleted); localStorage.setItem('vivian_deleted_'+dateKey, JSON.stringify(prevDeleted)) }
         commitReverts.forEach(r => updateCommitment && updateCommitment(r.id, r.changes || { time: r.time }))
       })
     }

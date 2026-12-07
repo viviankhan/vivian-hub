@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-07',
+    summary: 'Shifting a routine no longer throws evening tasks onto tomorrow',
+    changes: [
+      'A shifted task used to be sent to tomorrow if its new time landed after 10:30 PM, so moving a morning routine a few minutes could push late-evening tasks off the day. Now a task only leaves the day if it would start at midnight or later',
+      'Undo after a shift brings back anything that was sent to tomorrow',
+    ]
+  },
+  {
+    date: '2026-12-07',
     summary: 'Fixed: "Failed to add commitment" when a shifted schedule overflows the day',
     changes: [
       'Shifting the schedule when the day is full sends the leftover tasks to tomorrow. Those tasks carried a "Shifted from…" note the database has no place for, so saving them failed with "Could not find the \'note\' column". They now save, and the note shows as the task\'s description',
