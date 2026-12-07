@@ -11,6 +11,7 @@ const EDIT_LOG = [
       'Open the place line, tap the ✎ on a trip and pick Bus (or Train, Bike, Walk, Car). Bloom remembers the streets that trip ran along, and from then on a trip along the same route, in either direction, reads as the bus by itself',
       'A drive that only shares the start of your bus route stays a car. Walking along the bus road stays a walk',
       'This replaces the single "what I ride" word in settings',
+      'Biking is told the same two ways: by its speed range (faster than a walk, slower than a car) and by route. Mark a trip as Bike once and that route is remembered; driving it at car speed still reads as the car',
     ]
   },
   {

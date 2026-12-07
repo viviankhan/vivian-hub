@@ -3,9 +3,9 @@
 // How you were getting somewhere, for a trip told from the check-ins
 // (lib/placeStamps.js):
 //
-//   • Speed says feet or wheels: a walk tops out well under what any vehicle
-//     averages between two check-ins.
-//   • On wheels, it is the car unless the trip follows a route you have told
+//   • Speed says feet, bike or car: each has its own range between two
+//     check-ins.
+//   • At car speed, it is the car unless the trip follows a route you have told
 //     Bloom is something else. Tell it once ("that was the bus") and every
 //     later trip along the same streets reads as the bus. Speed can't tell a
 //     bus from a car; where it goes can.
@@ -24,21 +24,33 @@ export const MODES = [
 ]
 export const modeMeta = (id) => MODES.find(m => m.id === id) || { id: '', label: 'On the way', emoji: '', log: '' }
 
-// m/s. A leg faster than VEHICLE is wheels; a trip slower than WALK_MAX
-// throughout is feet. In between (a run, a bike, a bus in traffic) is left
-// as plain "On the way" unless a route says more.
-export const VEHICLE_SPEED = 3
+// m/s, on the fastest stretch of the trip:
+//   up to WALK_MAX            on foot
+//   WALK_MAX … CAR_SPEED      a bike's range (8–18 km/h)
+//   CAR_SPEED and up          a car
+// A bus crawling through town can sit in the bike's range and a fast cyclist
+// in the car's, which is what remembered routes are for. BIKE_TOP is faster
+// than anyone holds on a bike between check-ins: past it, a bike route is
+// being driven.
 export const WALK_MAX = 2.2
-const WALK_MIN_M = 250
+export const CAR_SPEED = 5
+export const BIKE_TOP = 9
+const MOVED_MIN_M = 250
 
-// From speed alone: 'walk' | 'car' | ''.
+// The fastest the trip went: its fastest long leg, or its overall pace when
+// the check-ins were too close together to time a leg.
+export function topSpeed(stop) {
+  const secs = ((stop.seenAt ?? stop.end ?? stop.start) - stop.start) / 1000
+  const avg = secs > 0 && (stop.moved || 0) >= MOVED_MIN_M ? (stop.moved || 0) / secs : 0
+  return Math.max(stop.speed || 0, avg)
+}
+// From speed alone: 'walk' | 'bike' | 'car' | ''.
 export function speedMode(stop) {
   if (!stop?.trip) return ''
-  if ((stop.speed || 0) >= VEHICLE_SPEED) return 'car'
-  const secs = ((stop.seenAt ?? stop.end ?? stop.start) - stop.start) / 1000
-  const avg = secs > 0 ? (stop.moved || 0) / secs : 0
-  if ((stop.moved || 0) >= WALK_MIN_M && avg > 0.3 && avg <= WALK_MAX && (stop.speed || 0) <= WALK_MAX) return 'walk'
-  return ''
+  const top = topSpeed(stop)
+  if (top >= CAR_SPEED) return 'car'
+  if (top > WALK_MAX) return 'bike'
+  return top > 0.3 ? 'walk' : ''
 }
 
 // ── Routes ─────────────────────────────────────────────────────
@@ -89,13 +101,13 @@ export function matchRoute(stop, routes = getRoutes()) {
 export function tripMode(stop, routes = getRoutes()) {
   if (!stop?.trip) return ''
   const bySpeed = speedMode(stop), byRoute = matchRoute(stop, routes)?.mode || ''
-  if (!byRoute) return bySpeed
-  // Speed still has the say on feet versus wheels: walking along the bus
-  // road is a walk, and driving your walking route is a drive.
-  const wheels = !!modeMeta(byRoute).vehicle
-  if (bySpeed === 'walk' && wheels) return 'walk'
-  if (bySpeed === 'car' && byRoute === 'walk') return 'car'
-  return byRoute
+  if (!byRoute || !bySpeed || byRoute === bySpeed) return byRoute || bySpeed
+  // Where a route and the speed disagree, speed has the say on what is
+  // physically possible; the route decides between things speed can't split.
+  if (bySpeed === 'walk') return 'walk'                              // strolling along the bus road
+  if (byRoute === 'walk') return bySpeed                             // riding or driving your walking route
+  if (byRoute === 'bike' && topSpeed(stop) > BIKE_TOP) return 'car'  // driving your bike route
+  return byRoute                                                     // bus in traffic, a quick cyclist…
 }
 
 // "That was the bus": remember this trip's path under that mode. A route it

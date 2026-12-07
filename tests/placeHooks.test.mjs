@@ -126,6 +126,21 @@ console.log('\n— riding —')
   // A walk the phone followed closely: a check-in every couple of minutes, ~80 m/min.
   const stroll = P.checkinStops([ping('2026-12-07T09:00', HOME), ...Array.from({ length: 14 }, (_, k) => k + 1).map(i => road(`2026-12-07T09:${String(i).padStart(2, '0')}`, 44.0300 + i * 0.0007, -92.4700))], PLACES)
   eq('walking pace, even along the bus road, reads as walking', [R.tripMode(stroll[1]), dayPath(stroll, { ...opts, now: ms('2026-12-07T09:15') }).at(-1).label], ['walk', 'Walking'])
+  // A bike: about 4 m/s (14 km/h), a check-in every three minutes, heading east from home.
+  const pedal = (day, lat) => P.checkinStops([ping(`${day}T16:00`, HOME), ...[1, 2, 3, 4].map(i => road(`${day}T16:${String(i * 3).padStart(2, '0')}`, lat, -92.4700 + i * 0.0090))], PLACES)
+  const ride = pedal('2026-12-07', 44.0300)
+  eq('bike pace reads as biking, from speed alone', [R.tripMode(ride[1]), dayPath(ride, { ...opts, now: ms('2026-12-07T16:13') }).at(-1).label], ['bike', 'On your bike'])
+  eq('walk, bike and car are three ranges', [1.3, 4, 8].map(v => R.speedMode({ trip: true, speed: v, moved: 2000, start: 0, seenAt: 2000 / v * 1000 })), ['walk', 'bike', 'car'])
+  eq('a bike route can be remembered too', R.labelTrip(ride[1], 'bike'), true)
+  // Same streets by car: 12 m/s is faster than anyone pedals.
+  const drive = P.checkinStops([ping('2026-12-09T16:00', HOME), road('2026-12-09T16:01', 44.0300, -92.4610), road('2026-12-09T16:02', 44.0300, -92.4520), road('2026-12-09T16:03', 44.0300, -92.4430)], PLACES)
+  eq('driving the bike route is still the car', R.tripMode(drive[1]), 'car')
+  // A quick cyclist, 6 m/s, on the remembered bike route stays a bike.
+  const quick = P.checkinStops([ping('2026-12-10T16:00', HOME), road('2026-12-10T16:02', 44.0300, -92.4610), road('2026-12-10T16:04', 44.0300, -92.4520), road('2026-12-10T16:06', 44.0300, -92.4430)], PLACES)
+  eq('a fast pedal on your bike route is still the bike', [R.speedMode(quick[1]), R.tripMode(quick[1])], ['car', 'bike'])
+  // The bus crawling in traffic at bike pace, on the bus road, is still the bus.
+  const crawl = P.checkinStops([ping('2026-12-11T09:35', HOME), road('2026-12-11T09:39', 44.0390, -92.4700), road('2026-12-11T09:43', 44.0480, -92.4700), road('2026-12-11T09:47', 44.0570, -92.4700)], PLACES)
+  eq('a slow bus on the bus road is still the bus', [R.speedMode(crawl[1]), R.tripMode(crawl[1])], ['bike', 'bus'])
   // Arriving at work ends it.
   const arrive = P.checkinStops([...riding, ping('2026-12-07T10:05', DESK)], PLACES)
   eq('reaching a named place ends the ride there', [arrive[1].end, arrive[2].name], [ms('2026-12-07T10:05'), 'Guggenheim desk'])
