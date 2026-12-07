@@ -55,6 +55,8 @@ function normalize(place) {
   }
   // Keep an explicit radius only when one was chosen; absent = vicinity.
   if (place.radius) out.radius = place.radius
+  // What kind of place you said it is (lib/placeKinds.js), when you said.
+  if (place.kind) out.kind = String(place.kind)
   return out
 }
 

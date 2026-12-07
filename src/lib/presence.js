@@ -22,6 +22,10 @@
 import { getWellnessPresence, setWellnessPresence } from './storage.js'
 
 const KEY = 'bloom_presence'
+// Fired once the record has been read (and again when this visit starts), so
+// anything built on the visit history — lib/sleep.js — knows it can look.
+export const PRESENCE_EVENT = 'bloom-presence'
+const announce = () => { try { window.dispatchEvent(new Event(PRESENCE_EVENT)) } catch {} }
 // How often a visible tab writes the beat. Frequent enough that a crash loses
 // only a few minutes of "I was here", rare enough to be free.
 const BEAT_MS = 3 * 60 * 1000
@@ -106,6 +110,7 @@ export async function loadPresence() {
       writeLocal(state)
     }
   } catch {}
+  announce()
   return { ...state }
 }
 
@@ -145,6 +150,7 @@ export function startPresence() {
   stopPresence()
   lastTouch = Date.now()
   touchPresence(true)
+  announce()
   const onHere = () => { if (!isHidden()) here() }
   const onLeave = () => push(true)
   timer = setInterval(() => { if (!isHidden() && Date.now() - lastTouch < IDLE_MS) touchPresence() }, BEAT_MS)

@@ -43,6 +43,33 @@ export function checkinUrl(key) {
   return `${supabaseUrl}/functions/v1/place-hook?k=${encodeURIComponent(key)}&lat=LAT&lng=LNG`
 }
 
+// OwnTracks (the app that reports where the phone is in the background): the
+// URL for its HTTP mode. It posts each location here as JSON.
+export function owntracksUrl(key) {
+  return `${supabaseUrl}/functions/v1/place-hook?k=${encodeURIComponent(key)}`
+}
+
+// A phone signal ("an app was opened", "the alarm was stopped"): the link a
+// Shortcuts automation opens, so Bloom knows the phone was in use then
+// (lib/sleep.js turns these into when you went to bed and got up).
+export function signalUrl(key, signal) {
+  return `${supabaseUrl}/functions/v1/place-hook?k=${encodeURIComponent(key)}&s=${encodeURIComponent(signal)}`
+}
+
+// The newest location check-in and the newest phone signal Bloom has
+// received, so the setup screen can say whether anything is arriving at all.
+// → { ping: { at } | null, signal: { at, name } | null, error?: string }
+export async function fetchLastReceived() {
+  if (!supabase) return { ping: null, signal: null }
+  const one = (kind) => supabase.from('place_events').select('task_id, at').eq('kind', kind).order('at', { ascending: false }).limit(1)
+  const [p, g] = await Promise.all([one('ping'), one('signal')])
+  if (p.error) return { ping: null, signal: null, error: p.error.message }
+  return {
+    ping: p.data?.[0] ? { at: Date.parse(p.data[0].at) } : null,
+    signal: g.data?.[0] ? { at: Date.parse(g.data[0].at), name: g.data[0].task_id } : null,
+  }
+}
+
 export function placeHookUrl(key, taskId, kind) {
   const q = new URLSearchParams({ k: key, t: taskId, e: kind })
   return `${supabaseUrl}/functions/v1/place-hook?${q}`

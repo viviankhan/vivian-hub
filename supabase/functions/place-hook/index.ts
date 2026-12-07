@@ -19,6 +19,12 @@
 //     still work).
 //         GET /functions/v1/place-hook?k=<your key>&t=<item id>&e=arrive|leave
 //
+//   • A phone signal — a Shortcuts automation saying the phone is in use, so
+//     Bloom can tell when you went to bed and when you got up:
+//         GET /functions/v1/place-hook?k=<your key>&s=active|awake|asleep|plug|unplug
+//     "awake" (the alarm was stopped, Sleep turned off) also sends the
+//     good-morning notification that opens the mantra session.
+//
 // No sign-in (a Shortcut can't sign in): the private key from place_hook_keys
 // says whose it is. It writes one place_events row and nothing else. See
 // supabase_place_hooks.sql for the tables.
@@ -82,6 +88,42 @@ async function sendArrivals(userId: string, lat: number, lng: number): Promise<n
     return 0
   }
 }
+
+// "Good morning" to every device of yours, when the phone says you're up.
+// Never lets a push problem fail the signal itself.
+async function sendMorning(userId: string): Promise<number> {
+  if (!pushReady) return 0
+  try {
+    const res = await db(`push_subscriptions?user_id=eq.${userId}&select=device_id,subscription`)
+    if (!res.ok) return 0
+    let sent = 0
+    for (const r of await res.json()) {
+      try {
+        await webpush.sendNotification(r.subscription, JSON.stringify({
+          title: 'Good morning', body: 'Ten quiet minutes with your mantra, whenever you’re ready.', url: './?morning=1', tag: 'bloom-morning',
+        }), { TTL: 3 * 3600 })
+        sent++
+      } catch (e) {
+        // deno-lint-ignore no-explicit-any
+        const code = (e as any)?.statusCode
+        if (code === 404 || code === 410) await db(`push_subscriptions?device_id=eq.${encodeURIComponent(r.device_id)}`, { method: 'DELETE' })
+        else console.error('[place-hook] morning push failed:', code, (e as Error)?.message)
+      }
+    }
+    return sent
+  } catch (e) {
+    console.error('[place-hook] morning:', (e as Error)?.message)
+    return 0
+  }
+}
+
+// The signals a Shortcuts automation can send (lib/sleep.js reads them).
+const SIGNALS = ['active', 'awake', 'asleep', 'plug', 'unplug']
+// "App opened" fires every time you open one; a mark every few minutes is
+// plenty to know the phone was in use.
+const SIGNAL_REPEAT_MS = 4 * 60 * 1000
+// One good-morning a night's sleep, however many times the alarm is stopped.
+const MORNING_REPEAT_MS = 6 * 60 * 60 * 1000
 
 // Plain text back, so the Shortcut's result reads as a sentence if you look.
 const say = (text: string, status = 200) =>
@@ -148,18 +190,40 @@ Deno.serve(async (req) => {
   const key = (q.get('k') || '').trim()
   const task = (q.get('t') || '').trim()
   const kind = (q.get('e') || '').trim()
+  const signal = (q.get('s') || '').trim().toLowerCase()
   const isPing = q.has('lat') || q.has('lng')
   const lat = coord(q.get('lat'), 90)
   const lng = coord(q.get('lng'), 180)
   if (!key) return say('This link is missing a part. Copy it again from Bloom.', 400)
-  if (isPing && (lat == null || lng == null)) return say('No location came with this check-in. In the Bloom check-in shortcut, LAT and LNG should be the Latitude and Longitude of Current Location.', 400)
-  if (!isPing && (!task || (kind !== 'arrive' && kind !== 'leave'))) return say('This link is missing a part. Copy it again from Bloom.', 400)
+  if (!signal && isPing && (lat == null || lng == null)) return say('No location came with this check-in. In the Bloom check-in shortcut, LAT and LNG should be the Latitude and Longitude of Current Location.', 400)
+  if (signal && !SIGNALS.includes(signal)) return say('Bloom does not know that signal. Copy the link again from Bloom.', 400)
+  if (!signal && !isPing && (!task || (kind !== 'arrive' && kind !== 'leave'))) return say('This link is missing a part. Copy it again from Bloom.', 400)
   if (task.length > 200) return say('That item id is too long.', 400)
 
   const found = await db(`place_hook_keys?key=eq.${encodeURIComponent(key)}&select=user_id`)
   if (!found.ok) return say('Bloom could not check the link right now.', 502)
   const [owner] = await found.json()
   if (!owner) return say('This link is no longer active. Copy a fresh one from Bloom.', 403)
+
+  if (signal) {
+    const lastQ = await db(`place_events?user_id=eq.${owner.user_id}&kind=eq.signal&select=task_id,at&order=at.desc&limit=12`)
+    // deno-lint-ignore no-explicit-any
+    const recent: any[] = lastQ.ok ? await lastQ.json() : []
+    const same = recent.find(r => r.task_id === signal)
+    if (same && Date.now() - Date.parse(same.at) < SIGNAL_REPEAT_MS) return say('Already noted.')
+    const put = await db('place_events', {
+      method: 'POST',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({ user_id: owner.user_id, kind: 'signal', task_id: signal }),
+    })
+    if (!put.ok) return say('Bloom could not save that. (Has supabase_phone_signals.sql been run?)', 502)
+    if (signal === 'awake') {
+      const lastAwake = recent.find(r => r.task_id === 'awake')
+      if (!lastAwake || Date.now() - Date.parse(lastAwake.at) > MORNING_REPEAT_MS) await sendMorning(owner.user_id)
+      return say('Bloom: good morning.')
+    }
+    return say('Bloom: noted.')
+  }
 
   if (isPing) {
     const last = await db(`place_events?user_id=eq.${owner.user_id}&kind=eq.ping&select=lat,lng,at&order=at.desc&limit=1`)

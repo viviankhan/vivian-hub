@@ -1,0 +1,146 @@
+// src/lib/placeKinds.js
+// ─────────────────────────────────────────────────────────────
+// What kind of place a stop was, so a stay can be written down as what you
+// did there and not only where you were:
+//
+//   Roca Climbing Gym   → exercise → "Climbing at Roca Climbing Gym"
+//   Five Guys           → food     → "Ate at Five Guys"
+//   Mom's place         → people   → "At Mom's place"   (a location, not an activity)
+//
+// The kind comes from, in order: what you chose when you labelled the place,
+// OpenStreetMap's own tags for the spot (amenity=restaurant, sport=climbing),
+// and failing both, the words in its name.
+//
+// Kinds with an `activity` are things you DO (they go in the time log as
+// well); the rest are just places you were.
+//
+// Pure: tests/placeKinds.test.mjs.
+// ─────────────────────────────────────────────────────────────
+
+export const PLACE_KINDS = [
+  { id: 'home',     label: 'Home',            emoji: '🏠' },
+  { id: 'people',   label: 'Family & friends', emoji: '🫶' },
+  { id: 'work',     label: 'Work',            emoji: '💼' },
+  { id: 'study',    label: 'Study',           emoji: '📚', activity: 'Studying',  verb: 'Studied at' },
+  { id: 'exercise', label: 'Exercise',        emoji: '🏃', activity: 'Exercise',  verb: 'Worked out at' },
+  { id: 'food',     label: 'Food & drink',    emoji: '🍽️', activity: 'Eating out', verb: 'Ate at' },
+  { id: 'health',   label: 'Health',          emoji: '🩺', activity: 'Appointment', verb: 'Appointment at' },
+  { id: 'errand',   label: 'Shops & errands', emoji: '🛒', activity: 'Errands',   verb: 'Errand at' },
+  { id: 'outdoors', label: 'Outdoors',        emoji: '🌳', activity: 'Outdoors',  verb: 'Out at' },
+  { id: 'fun',      label: 'Going out',       emoji: '🎟️', activity: 'Going out', verb: 'Out at' },
+  { id: 'place',    label: 'Somewhere else',  emoji: '📍' },
+]
+const BY_ID = new Map(PLACE_KINDS.map(k => [k.id, k]))
+export const kindMeta = (id) => BY_ID.get(id) || BY_ID.get('place')
+
+// A sport, when the map or the name says which, names the activity better
+// than "Exercise" does.
+const SPORTS = [
+  [/climb|boulder/i, 'Climbing', 'Climbed at'],
+  [/yoga/i, 'Yoga', 'Yoga at'],
+  [/pilates/i, 'Pilates', 'Pilates at'],
+  [/swim|pool|aquatic/i, 'Swimming', 'Swam at'],
+  [/danc/i, 'Dancing', 'Danced at'],
+  [/martial|judo|karate|jiu|boxing|taekwondo/i, 'Martial arts', 'Trained at'],
+  [/tennis|pickleball|squash|badminton/i, 'Racquet sports', 'Played at'],
+  [/skat|hockey|rink/i, 'Skating', 'Skated at'],
+  [/golf/i, 'Golf', 'Golfed at'],
+]
+function sportOf(text) {
+  for (const [re, activity, verb] of SPORTS) if (re.test(text)) return { activity, verb }
+  return null
+}
+
+const FOOD_AMENITY = ['restaurant', 'cafe', 'fast_food', 'bar', 'pub', 'food_court', 'ice_cream', 'biergarten']
+const HEALTH_AMENITY = ['clinic', 'doctors', 'dentist', 'hospital', 'pharmacy', 'veterinary']
+// A campus is as often where you work as where you study, so only a library
+// counts as studying without being told.
+const STUDY_AMENITY = ['library']
+const FUN_AMENITY = ['cinema', 'theatre', 'nightclub', 'arts_centre', 'community_centre', 'casino']
+const ERRAND_AMENITY = ['bank', 'post_office', 'fuel', 'car_wash', 'marketplace', 'atm']
+
+// From OpenStreetMap: { category, type, tags } — category/type as Nominatim
+// gives them (amenity / restaurant), tags any extra ones (sport=climbing).
+export function kindFromOsm({ category = '', type = '', tags = {} } = {}) {
+  const t = tags || {}
+  const amenity = category === 'amenity' ? type : (t.amenity || '')
+  const leisure = category === 'leisure' ? type : (t.leisure || '')
+  const sport = String(t.sport || '')
+  if (sport || ['sports_centre', 'fitness_centre', 'sports_hall', 'pitch', 'swimming_pool', 'ice_rink', 'track', 'dance', 'fitness_station', 'golf_course'].includes(leisure)) return 'exercise'
+  if (FOOD_AMENITY.includes(amenity)) return 'food'
+  if (HEALTH_AMENITY.includes(amenity) || category === 'healthcare' || t.healthcare) return 'health'
+  if (STUDY_AMENITY.includes(amenity)) return 'study'
+  if (FUN_AMENITY.includes(amenity) || category === 'tourism' || ['bowling_alley', 'amusement_arcade', 'escape_game', 'stadium'].includes(leisure)) return 'fun'
+  if (['park', 'garden', 'nature_reserve', 'dog_park', 'playground', 'beach_resort'].includes(leisure) || category === 'natural') return 'outdoors'
+  if (category === 'shop' || t.shop || ERRAND_AMENITY.includes(amenity)) return 'errand'
+  if (category === 'office' || t.office) return 'work'
+  return ''
+}
+
+const NAME_RULES = [
+  ['home',     /^\s*home\s*$|\bmy (place|apartment|house|apt)\b/i],
+  ['people',   /\b(mom|mum|dad|grandma|grandpa|nana|aunt|uncle|sister|brother|parents|friend)(['’]?s)?\b|['’]s (place|house|apartment)\b/i],
+  ['exercise', /\b(gym|fitness|climb\w*|boulder\w*|yoga|pilates|crossfit|ymca|rec(reation)? cent(er|re)|athletic|aquatic|dojo|martial)\b/i],
+  ['food',     /\b(restaurant|cafe|café|coffee|grill|diner|pizza|pizzeria|burger|taco|sushi|ramen|bistro|bakery|kitchen|eatery|bar|pub|brew\w*|deli|bbq|noodle|chipotle|starbucks|mcdonald|five guys|panera|subway)\b/i],
+  ['study',    /\b(library|study (room|hall|space))\b/i],
+  ['health',   /\b(clinic|hospital|pharmacy|dentist|dental|doctor|medical|therapy|therapist|urgent care)\b/i],
+  ['work',     /\b(work|office|lab|laboratory)\b/i],
+  ['errand',   /\b(store|market|grocery|target|walmart|costco|trader joe|mall|bank|post office|gas|pharmacy)\b/i],
+  ['outdoors', /\b(park|trail|lake|beach|garden|forest|preserve)\b/i],
+  ['fun',      /\b(cinema|theat(er|re)|museum|bowling|arcade|club|concert|stadium)\b/i],
+]
+export function kindFromName(name) {
+  const n = String(name || '')
+  for (const [kind, re] of NAME_RULES) if (re.test(n)) return kind
+  return ''
+}
+
+// The kind of a stop. `chosen` is what you picked when you labelled it,
+// `osm` the kind the map lookup found (lib/placeNames.js spotKind).
+export function placeKind({ name = '', chosen = '', osm = '' } = {}) {
+  return (BY_ID.has(chosen) && chosen) || (BY_ID.has(osm) && osm) || kindFromName(name) || 'place'
+}
+
+const hm = (mins) => {
+  const m = Math.max(0, Math.round(mins))
+  if (m < 60) return `${m}m`
+  return m % 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${Math.floor(m / 60)}h`
+}
+
+// A stay, written down.
+//   → { kind, emoji, activity|null, text, title }
+// text is the line on the day ("Climbed at Roca Climbing Gym"), title the
+// time-log entry ("Climbing at Roca Climbing Gym").
+export function describeStay({ label = '', kind = 'place', sport = '' } = {}) {
+  const k = kindMeta(kind)
+  const where = String(label || '').split(',')[0].trim() || 'an unnamed spot'
+  let activity = k.activity || null, verb = k.verb || 'At'
+  if (kind === 'exercise') {
+    const s = sportOf(`${sport} ${where}`)
+    if (s) { activity = s.activity; verb = s.verb }
+  }
+  return {
+    kind: k.id, emoji: k.emoji, activity,
+    text: activity ? `${verb} ${where}` : (kind === 'home' && /^home$/i.test(where) ? 'At home' : `At ${where}`),
+    title: activity ? `${activity} at ${where}` : where,
+  }
+}
+
+// The stays worth writing into the time log: finished, an activity kind, and
+// long enough to have been one (not a drive past the restaurant).
+//   rows: dayPath() rows with `kind` filled in (see PlacesDay)
+// → [{ id, date, mins, title, kind, start }]
+export const MIN_ACTIVITY_MINS = 15
+export function activityLogs(rows, { dateKey, logged = {} } = {}) {
+  const out = []
+  for (const r of rows || []) {
+    if (r.kind !== 'stay' || r.ongoing || r.mins < MIN_ACTIVITY_MINS) continue
+    const d = describeStay({ label: r.label, kind: r.placeKind, sport: r.sport })
+    if (!d.activity || r.label === 'Unnamed spot') continue
+    const id = 'pl-' + Math.floor(r.start / 60000).toString(36)
+    if (id in logged) continue
+    out.push({ id, date: dateKey, mins: r.mins, title: d.title, kind: d.kind, start: r.start })
+  }
+  return out
+}
+export { hm as fmtStay }

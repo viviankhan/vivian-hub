@@ -19,7 +19,9 @@ export const TRAVEL_MINS = 15
 
 // stops:  checkinStops() output [{ key, name, lat, lng, start, end }]
 // nameOf: (lat, lng) → looked-up name or ''
-export function dayPath(stops, { from, to, now = Date.now(), nameOf = () => '' } = {}) {
+// kindOf: ({ stop, label, named }) → { kind, sport } — what kind of place it
+//         is (lib/placeKinds.js); rows carry it as placeKind / sport.
+export function dayPath(stops, { from, to, now = Date.now(), nameOf = () => '', kindOf = null } = {}) {
   const rows = []
   for (const s of stops || []) {
     const a = Math.max(s.start, from)
@@ -29,7 +31,9 @@ export function dayPath(stops, { from, to, now = Date.now(), nameOf = () => '' }
     const named = !!s.key
     const label = named ? String(s.name || '').split(',')[0].trim() : (nameOf(s.lat, s.lng) || '')
     const mins = Math.max(0, Math.round((b - a) / 60000))
+    const k = kindOf ? (kindOf({ stop: s, label, named }) || {}) : {}
     rows.push({
+      placeKind: k.kind || '', sport: k.sport || '',
       kind: !named && mins < TRAVEL_MINS ? 'travel' : 'stay',
       label: label || 'Unnamed spot', named, auto: !named && !!label,
       lat: s.lat, lng: s.lng,

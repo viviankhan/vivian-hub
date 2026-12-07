@@ -4,6 +4,19 @@
 
 const EDIT_LOG = [
   {
+    date: '2026-12-07',
+    summary: 'Bloom watches the shape of your days: sleep, mood states, missed things, a morning mantra',
+    changes: [
+      'Mood pickers: the words under the clouds are gone. One low-to-high gradient sits under them instead. Tap a cloud and every feeling opens at once (they say what kind of low or high it is), with a separate "Why? (optional)" button',
+      'A card on Today reads the last two weeks as running high, running low, mixed, or steady, and lists what it went on (sleep, mood, feelings, how much you logged). It is a pattern-spotter built from simple rules, not a diagnosis. Your own word for a day always wins',
+      'After a late night (past 1:30 AM by default) Bloom asks what kept you up and how you feel on that much sleep. Bedtime is the last sign of you awake, so it reads "at least"',
+      'Skip something you scheduled, or reach work late, and Bloom asks how you feel about it: a mood, and why if you want to say. One question at a time, never twice for the same thing. Skipped MCAT is called out by name',
+      'When Bloom sees you are up it offers a good-morning session: about 10 minutes, soft music, your mantra fading in a phrase at a time, a bell at the end. Change the words, length and music under Settings in that card on Today',
+      'Places: a stay at a restaurant, climbing gym, cafe and so on reads as what you did there ("Climbed at…") and goes in your time log. Bloom asks if you want to name a place you stayed at ("Mom\'s place"), and you can say what kind of place it is',
+      'Check-in setup now shows the last thing Bloom actually received from your phone, and has links for phone signals (waking alarm, sleep focus, charger) so bedtime and wake-up are accurate. These need the place-hook function redeployed and supabase_phone_signals.sql run once',
+    ]
+  },
+  {
     date: '2026-12-03',
     summary: 'A run-over swallows the next block; the evening starts when you leave',
     changes: [

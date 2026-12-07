@@ -1,0 +1,461 @@
+// src/components/Mind.jsx
+// ─────────────────────────────────────────────────────────────
+// Bloom paying attention, and asking.
+//
+//   useMindWatch(…)  — the one hook App calls. It works out, from what the app
+//     already knows, when you went to bed and got up (lib/sleep.js), what you
+//     missed and what you were late to (lib/mind.js), and how you seem to be
+//     running (lib/phase.js); and it returns the card for Today plus whatever
+//     question is due:
+//
+//       <MorningPrompt>/<MorningSession>  you're up — ten minutes with the mantra
+//       <LateNightSheet>                  you were up very late — what kept you up?
+//       <FeelingSheet>                    you missed something / got in late — how do you feel?
+//       <MindCard>                        Bloom's read (manic · depressive · mixed · stable), with its reasons
+//
+// One question at a time, each asked once, every one skippable. An answer
+// with a mood is also a check-in, so it lands on the rail and in the charts
+// with what it was about.
+// ─────────────────────────────────────────────────────────────
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import MoodPick from './MoodPick.jsx'
+import MorningSession, { MorningPrompt } from './MorningSession.jsx'
+import { getWellnessMind, setWellnessMind } from '../lib/storage.js'
+import { getVisits as presenceVisits, PRESENCE_EVENT } from '../lib/presence.js'
+import { atPlace } from '../lib/locationCheck.js'
+import { dayPath } from '../lib/dayPath.js'
+import { spotName, PLACE_NAMES_EVENT } from '../lib/placeNames.js'
+import { kindOfStop } from '../lib/placeLog.js'
+import { activityLogs } from '../lib/placeKinds.js'
+import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions } from '../lib/wellness.js'
+import {
+  buildMarks, findNight, recentNights, isLateNight, lateStreak, usualBedOffset,
+  justWoke, dayKeyOf, shiftDay, atHour, fmtClock, fmtOffset, srcWord,
+} from '../lib/sleep.js'
+import { normalizeMind, pruneMind, missedTasks, isStudy, lateArrivals, nextPrompt, promptAbout } from '../lib/mind.js'
+import { scoreDay, currentRead, readLine, median, STATES, STATE_META, NIGHT_REASONS, RESTED } from '../lib/phase.js'
+
+const HISTORY_DAYS = 28
+const SNOOZE_MS = 2 * 3600000
+const hm = (mins) => (mins % 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${Math.floor(mins / 60)}h`)
+const dayName = (key, today) => {
+  if (key === today) return 'today'
+  if (key === shiftDay(today, -1)) return 'yesterday'
+  const [y, m, d] = key.split('-').map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'long' })
+}
+
+export function useMindWatch({
+  ready, now, blocked = false,
+  scheduledOn, planVer = null, placeStops = [], placeEvents = [],
+  checkins = [], persistCheckins, effects = null, episodes = [], log = [],
+  emotionPrefs = null, timeLogs = [], addTimeLog,
+}) {
+  // ── The synced blob ──────────────────────────────────────────
+  const [mind, setMind_] = useState(null)
+  useEffect(() => {
+    if (!ready) return
+    let alive = true
+    const load = () => getWellnessMind().then(v => {
+      if (!alive) return
+      const m = normalizeMind(v)
+      // First time ever: start from now, so yesterday isn't a flood of questions.
+      if (!v || !Number(v.since)) { m.since = Date.now(); setWellnessMind(m).catch(() => {}) } else m.since = Number(v.since)
+      setMind_(m)
+    }).catch(() => { if (alive) setMind_(prev => prev || { ...normalizeMind(null), since: Date.now() }) })
+    load()
+    const onVis = () => { if (!document.hidden) load() }
+    document.addEventListener('visibilitychange', onVis)
+    return () => { alive = false; document.removeEventListener('visibilitychange', onVis) }
+  }, [ready])
+  const saveMind = useCallback((fn) => {
+    setMind_(prev => {
+      if (!prev) return prev
+      const next = { ...pruneMind(fn(prev)), since: prev.since }
+      setWellnessMind(next).catch(() => {})
+      return next
+    })
+  }, [])
+  const rules = (mind || normalizeMind(null)).rules
+  const today = dayKeyOf(now)
+
+  // ── Awake marks → nights ─────────────────────────────────────
+  const [presenceVer, setPresenceVer] = useState(0)
+  useEffect(() => {
+    const h = () => setPresenceVer(v => v + 1)
+    window.addEventListener(PRESENCE_EVENT, h)
+    return () => window.removeEventListener(PRESENCE_EVENT, h)
+  }, [])
+  const marks = useMemo(() => buildMarks({ visits: presenceVisits(), events: placeEvents }), [placeEvents, now, presenceVer])
+  const nights = useMemo(() => recentNights(marks, HISTORY_DAYS, now), [marks, now])
+  const lastNight = useMemo(() => findNight(marks, shiftDay(today, -1), now), [marks, today, now])
+
+  // ── What you missed, what you were late to ───────────────────
+  // scheduledOn is a new function every render; planVer says when its answers
+  // could actually have changed.
+  const scheduledRef = useRef(scheduledOn)
+  scheduledRef.current = scheduledOn
+  const recentTasks = useMemo(() => (scheduledRef.current ? [shiftDay(today, -1), today].flatMap(d => scheduledRef.current(d)) : []), [planVer, today, ready])
+  const misses = useMemo(() => {
+    if (!mind) return []
+    return missedTasks(recentTasks, { now, graceMins: rules.missGraceMins, studyWords: rules.studyWords })
+      .filter(t => t.endMs > mind.since)
+  }, [recentTasks, now, mind, rules])
+  const lates = useMemo(() => {
+    if (!mind) return []
+    return lateArrivals(recentTasks.filter(t => t.place), placeStops, { now, graceMins: rules.lateGraceMins, near: atPlace })
+      .filter(t => t.startMs > mind.since)
+  }, [recentTasks, placeStops, now, mind, rules])
+
+  // The late night worth asking about: last night, once you're up again.
+  const askNight = useMemo(() => {
+    if (!mind || !lastNight || !isLateNight(lastNight, rules.lateAfter)) return null
+    const upAt = lastNight.noSleep ? atHour(lastNight.date, 30) : lastNight.wakeMs
+    if (!Number.isFinite(upAt) || now < upAt || upAt < mind.since) return null
+    return { ...lastNight, streak: lateStreak(nights, rules.lateAfter) }
+  }, [mind, lastNight, nights, rules, now])
+
+  const [snoozedUntil, setSnoozedUntil] = useState(0)
+  const prompt = useMemo(() => {
+    if (!mind) return null
+    return nextPrompt({ night: askNight, lates, misses, answered: mind.answered, snoozedUntil, now, rules })
+  }, [mind, askNight, lates, misses, snoozedUntil, now, rules])
+
+  const markAnswered = useCallback((keys) => saveMind(m => ({ ...m, answered: { ...m.answered, ...Object.fromEntries(keys.map(k => [k, Date.now()])) } })), [saveMind])
+  const logFeeling = useCallback((p, { mood, emotions = [], note = '' }) => {
+    if (mood == null || !persistCheckins) return
+    const at = new Date()
+    persistCheckins([...(checkins || []), {
+      id: 'ci-' + at.getTime().toString(36), date: dayKeyOf(at.getTime()), mood, energy: 3,
+      emotions, note: String(note || '').trim(), photos: [], ts: at.toISOString(), via: p.kind, about: promptAbout(p),
+    }])
+  }, [checkins, persistCheckins])
+  const answerFeeling = useCallback((p, value) => { logFeeling(p, value); markAnswered(p.keys) }, [logFeeling, markAnswered])
+  const answerNight = useCallback((p, { reasons, rested, mood, emotions, note }) => {
+    saveMind(m => ({
+      ...m,
+      nights: { ...m.nights, [p.night.date]: { reasons: reasons || [], rested: rested || '', at: Date.now() } },
+      answered: { ...m.answered, [p.key]: Date.now() },
+    }))
+    logFeeling(p, { mood, emotions, note })
+  }, [saveMind, logFeeling])
+
+  // ── The read ─────────────────────────────────────────────────
+  // What was planned and missed on each past day. Walks every repeating
+  // task's calendar, so it is worked out per day, not per tick.
+  const planHistory = useMemo(() => {
+    const out = {}
+    const scheduledOn = scheduledRef.current
+    if (!scheduledOn || !ready) return out
+    const t = Date.now()
+    for (let i = HISTORY_DAYS - 1; i >= 0; i--) {
+      const key = shiftDay(today, -i)
+      const tasks = scheduledOn(key).filter(x => !x.block)
+      const over = tasks.filter(x => (x.endMs ?? x.startMs) < t)
+      const missed = over.filter(x => !x.done)
+      out[key] = { scheduled: over.length, missed: missed.length, missedStudy: missed.filter(x => isStudy(x, rules.studyWords)).map(x => x.title) }
+    }
+    return out
+  }, [planVer, today, ready, rules.studyWords])   // eslint-disable-line react-hooks/exhaustive-deps
+
+  const days = useMemo(() => {
+    if (!mind) return []
+    const fx = (effects && effects.length) ? effects : DEFAULT_EFFECTS
+    const doneBy = new Map()
+    for (const e of log || []) {
+      const d = e.date || (e.ts ? String(e.ts).slice(0, 10) : '')
+      if (d) doneBy.set(d, (doneBy.get(d) || 0) + 1)
+    }
+    const keys = Array.from({ length: HISTORY_DAYS }, (_, i) => shiftDay(today, -(HISTORY_DAYS - 1 - i)))
+    const usual = median(keys.slice(0, -1).map(k => doneBy.get(k) || 0).filter(n => n > 0))
+    const firstMark = marks.length ? dayKeyOf(marks[0].s) : null
+    const nightBy = new Map(nights.map(n => [n.date, n]))
+    const tonight = findNight(marks, today, now)
+    if (tonight) nightBy.set(today, tonight)
+    return keys.map(key => {
+      const mine = (checkins || []).filter(c => c.date === key && c.mood != null)
+      const night = nightBy.get(key) || null
+      const a = atHour(key, 0), b = atHour(key, 24)
+      const plan = planHistory[key] || {}
+      return scoreDay({
+        date: key,
+        night: night && { late: isLateNight(night, rules.lateAfter), noSleep: night.noSleep, sleepMins: night.sleepMins, bedText: night.bedMs ? fmtClock(night.bedMs) : '' },
+        nightAnswer: mind.nights[key] || null,
+        moods: mine.map(c => c.mood),
+        feelings: [...new Set(mine.flatMap(c => c.emotions || []))].map(id => emotionMeta(id)?.name).filter(Boolean),
+        conditions: fx.filter(f => effectOnDay(episodes, f.id, key)).map(f => f.name),
+        tasksDone: doneBy.get(key) || 0, tasksUsual: usual,
+        scheduled: plan.scheduled, missed: plan.missed, missedStudy: plan.missedStudy,
+        seen: key === today || !firstMark || key < firstMark ? null : marks.some(m => m.e >= a && m.s < b),
+        self: mind.phases[key] || null,
+      })
+    })
+  }, [mind, effects, episodes, checkins, log, marks, nights, planHistory, today, now, rules.lateAfter])
+  const read = useMemo(() => currentRead(days), [days])
+  const setPhase = useCallback((state) => saveMind(m => {
+    const phases = { ...m.phases }
+    if (phases[today] === state) delete phases[today]; else phases[today] = state
+    return { ...m, phases }
+  }), [saveMind, today])
+
+  // ── Stays that were an activity → the time log ───────────────
+  const [namesVer, setNamesVer] = useState(0)
+  useEffect(() => {
+    const h = () => setNamesVer(v => v + 1)
+    window.addEventListener(PLACE_NAMES_EVENT, h)
+    return () => window.removeEventListener(PLACE_NAMES_EVENT, h)
+  }, [])
+  const writing = useRef(new Set())
+  useEffect(() => {
+    if (!mind || !rules.logPlaces || !addTimeLog || !placeStops.length) return
+    const have = new Set((timeLogs || []).map(t => t.id))
+    const fresh = []
+    for (const key of [shiftDay(today, -1), today]) {
+      const rows = dayPath(placeStops, { from: atHour(key, 0), to: atHour(key, 24), now, nameOf: spotName, kindOf: kindOfStop })
+      for (const a of activityLogs(rows, { dateKey: key, logged: mind.placeLogged })) {
+        if (a.start < mind.since || have.has(a.id) || writing.current.has(a.id)) continue
+        fresh.push(a)
+      }
+    }
+    if (!fresh.length) return
+    for (const a of fresh) {
+      writing.current.add(a.id)
+      addTimeLog({ id: a.id, date: a.date, mins: a.mins, cat: '', title: a.title, via: 'place' })
+    }
+    saveMind(m => ({ ...m, placeLogged: { ...m.placeLogged, ...Object.fromEntries(fresh.map(a => [a.id, Date.now()])) } }))
+  }, [mind, rules.logPlaces, placeStops, timeLogs, today, now, namesVer, addTimeLog, saveMind])
+
+  // ── The morning ──────────────────────────────────────────────
+  const [forced, setForced] = useState(() => { try { return new URLSearchParams(window.location.search).has('morning') } catch { return false } })
+  useEffect(() => {
+    const onMsg = (e) => { if (e.data?.type === 'notification-click' && String(e.data.url || '').includes('morning=1')) setForced(true) }
+    try { navigator.serviceWorker?.addEventListener('message', onMsg) } catch {}
+    return () => { try { navigator.serviceWorker?.removeEventListener('message', onMsg) } catch {} }
+  }, [])
+  const [session, setSession] = useState(false)
+  const woke = useMemo(() => justWoke(marks, now), [marks, now])
+  const morningDue = !!mind && !session && (forced || (rules.morning && !mind.mornings[today] && !!woke && woke.wokeMs >= mind.since))
+  const beginMorning = useCallback(() => {
+    saveMind(m => ({ ...m, mornings: { ...m.mornings, [today]: { at: Date.now(), done: false } } }))
+    setForced(false); setSession(true)
+  }, [saveMind, today])
+  const skipMorning = useCallback(() => {
+    saveMind(m => ({ ...m, mornings: { ...m.mornings, [today]: { at: Date.now(), done: false, skipped: true } } }))
+    setForced(false)
+  }, [saveMind, today])
+  const doneMorning = useCallback(() => saveMind(m => ({ ...m, mornings: { ...m.mornings, [today]: { at: Date.now(), done: true } } })), [saveMind, today])
+
+  const options = useMemo(() => selectableEmotions(), [emotionPrefs])
+
+  let overlay = null
+  if (session) overlay = <MorningSession mantra={rules.mantra} minutes={rules.morningMins} music={rules.music} onDone={doneMorning} onClose={() => setSession(false)} />
+  else if (morningDue) overlay = <MorningPrompt minutes={rules.morningMins} wokeText={woke && !forced ? `Up since about ${fmtClock(woke.wokeMs)}.` : ''} onBegin={beginMorning} onSkip={skipMorning} />
+  else if (prompt && !blocked) {
+    const later = () => setSnoozedUntil(Date.now() + SNOOZE_MS)
+    overlay = prompt.kind === 'night'
+      ? <LateNightSheet key={prompt.key} prompt={prompt} options={options} onSave={(v) => answerNight(prompt, v)} onLater={later} onNever={() => markAnswered(prompt.keys)} />
+      : <FeelingSheet key={prompt.key} prompt={prompt} today={today} options={options} onSave={(v) => answerFeeling(prompt, v)} onLater={later} onNever={() => markAnswered(prompt.keys)} />
+  }
+
+  const card = mind ? (
+    <MindCard read={read} days={days} today={today} lastNight={lastNight} usualBed={usualBedOffset(nights)}
+      rules={rules} mine={mind.phases[today] || null} onPhase={setPhase}
+      onRules={(patch) => saveMind(m => ({ ...m, rules: { ...m.rules, ...patch } }))}
+      onMorning={() => setForced(true)} />
+  ) : null
+  return { card, overlay, read, lastNight }
+}
+
+// ── "How do you feel about it?" ────────────────────────────────
+function FeelingSheet({ prompt, today, options, onSave, onLater, onNever }) {
+  const [value, setValue] = useState({ mood: null, emotions: [], note: '' })
+  const miss = prompt.kind === 'miss'
+  const items = miss ? prompt.items : [prompt.item]
+  const first = items[0]
+  const when = (t) => `${dayName(dayKeyOf(t.startMs), today)} ${fmtClock(t.startMs)}`
+  const manyDays = new Set(items.map(i => dayKeyOf(i.startMs))).size > 1
+  const shortDay = (ms) => (dayKeyOf(ms) === today ? 'Today' : new Date(ms).toLocaleDateString('en-US', { weekday: 'short' }))
+  return (
+    <div className="mind-scrim">
+      <div className="mind-sheet" role="dialog" aria-label={miss ? 'Something you missed' : 'You were late'} data-testid={miss ? 'miss-sheet' : 'late-sheet'}>
+        <div className="mind-kicker">{miss ? (items.some(i => i.study) ? 'Skipped' : 'Missed') : 'Late'}{manyDays ? '' : ` · ${when(first)}`}</div>
+        <div className="mind-title">
+          {miss
+            ? (items.length === 1 ? `${first.title} didn’t happen.` : `${items.length} things didn’t happen.`)
+            : `You got to ${first.title} ${first.lateMins} min late.`}
+        </div>
+        {miss && items.length > 1 && (
+          <ul className="mind-list">
+            {items.slice(0, 6).map(i => <li key={i.key}><span>{manyDays ? `${shortDay(i.startMs)} ` : ''}{fmtClock(i.startMs)}</span>{i.title}</li>)}
+            {items.length > 6 && <li><span /> and {items.length - 6} more</li>}
+          </ul>
+        )}
+        {!miss && <div className="mind-sub">Planned for {fmtClock(first.startMs)}; Bloom saw you arrive at {fmtClock(first.arrivedMs)}.</div>}
+        <div className="mind-ask">How do you feel about it?</div>
+        <MoodPick value={value} onChange={setValue} options={options} whyPlaceholder="What got in the way? (only if you want to)" />
+        <button type="button" className="rail-log" data-testid="feeling-save" disabled={value.mood == null} onClick={() => onSave(value)}>
+          {value.mood == null ? 'Pick a cloud' : 'Save'}
+        </button>
+        <div className="mind-links">
+          <button type="button" className="mind-link" data-testid="feeling-later" onClick={onLater}>Not now</button>
+          <button type="button" className="mind-link" data-testid="feeling-never" onClick={onNever}>Don’t ask about {items.length > 1 ? 'these' : 'this'}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── "What kept you up?" ────────────────────────────────────────
+function LateNightSheet({ prompt, options, onSave, onLater, onNever }) {
+  const night = prompt.night
+  const [reasons, setReasons] = useState([])
+  const [rested, setRested] = useState('')
+  const [value, setValue] = useState({ mood: null, emotions: [], note: '' })
+  const toggle = (id) => setReasons(r => (r.includes(id) ? r.filter(x => x !== id) : [...r, id]))
+  const ready = reasons.length > 0 || !!rested || value.mood != null
+  return (
+    <div className="mind-scrim">
+      <div className="mind-sheet" role="dialog" aria-label="A late night" data-testid="night-sheet">
+        <div className="mind-kicker">Last night{night.streak > 1 ? ` · ${night.streak} late nights in a row` : ''}</div>
+        <div className="mind-title">
+          {night.noSleep ? 'It looks like you didn’t sleep.' : `You were up until at least ${fmtClock(night.bedMs)}.`}
+        </div>
+        <div className="mind-sub">
+          {night.noSleep
+            ? 'Bloom saw you awake right through the night.'
+            : `That’s the last sign of you from ${srcWord(night.bedSrc)}${Number.isFinite(night.sleepMins) ? `, and you were up again ${hm(night.sleepMins)} later` : ''}.`}
+        </div>
+        <div className="mind-ask">What kept you up? <span>pick any</span></div>
+        <div className="mind-chips">
+          {NIGHT_REASONS.map(r => (
+            <button key={r.id} type="button" className={`mind-chip ${reasons.includes(r.id) ? 'on' : ''}`} aria-pressed={reasons.includes(r.id)}
+              data-testid={`night-${r.id}`} onClick={() => toggle(r.id)}>{r.label}</button>
+          ))}
+        </div>
+        <div className="mind-ask">How do you feel on that much sleep?</div>
+        <div className="mind-chips">
+          {RESTED.map(r => (
+            <button key={r.id} type="button" className={`mind-chip ${rested === r.id ? 'on' : ''}`} aria-pressed={rested === r.id}
+              data-testid={`rested-${r.id}`} onClick={() => setRested(rested === r.id ? '' : r.id)}>{r.label}</button>
+          ))}
+        </div>
+        <div className="mind-ask">And your mood right now? <span>optional</span></div>
+        <MoodPick value={value} onChange={setValue} options={options} size={40} whyPlaceholder="Anything else about the night?" />
+        <button type="button" className="rail-log" data-testid="night-save" disabled={!ready} onClick={() => onSave({ reasons, rested, ...value })}>
+          {ready ? 'Save' : 'Pick anything above'}
+        </button>
+        <div className="mind-links">
+          <button type="button" className="mind-link" onClick={onLater}>Not now</button>
+          <button type="button" className="mind-link" data-testid="night-never" onClick={onNever}>Don’t ask about last night</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── Bloom's read ───────────────────────────────────────────────
+function nightLine(night) {
+  if (!night) return 'Nothing yet to tell when you went to bed.'
+  if (night.noSleep) return 'Awake right through the night.'
+  const bed = night.bedMs ? `last sign of you awake ${fmtClock(night.bedMs)} (${srcWord(night.bedSrc)})` : 'no sign of you in the evening'
+  const up = night.wakeMs ? `up by ${fmtClock(night.wakeMs)}` : 'not up yet'
+  const len = Number.isFinite(night.sleepMins) ? ` · at most ${hm(night.sleepMins)} of sleep` : ''
+  return `${bed} · ${up}${len}`
+}
+
+function MindCard({ read, days, today, lastNight, usualBed, rules, mine, onPhase, onRules, onMorning }) {
+  const [open, setOpen_] = useState(() => { try { return localStorage.getItem('bloom_mind_open') === '1' } catch { return false } })
+  const setOpen = (v) => { setOpen_(v); try { localStorage.setItem('bloom_mind_open', v ? '1' : '0') } catch {} }
+  const [settings, setSettings] = useState(false)
+  const meta = STATE_META[read.state] || STATE_META.unknown
+  const strip = days.slice(-14)
+  return (
+    <section className="mind-card" data-testid="mind-card" data-state={read.state}>
+      <button type="button" className="mind-card-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="mind-dot" style={{ background: meta.color }} aria-hidden="true" />
+        <span className="mind-card-line"><b>{readLine(read)}</b></span>
+        <span className="mind-caret" style={{ transform: open ? 'rotate(180deg)' : 'none' }} aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <div className="mind-card-body">
+          {read.why.length > 0 && (
+            <>
+              <div className="mind-kicker">What Bloom is going by</div>
+              <ul className="mind-why">{read.why.map(t => <li key={t}>{t}</li>)}</ul>
+            </>
+          )}
+          <div className="mind-kicker">Last night</div>
+          <div className="mind-night" data-testid="mind-night">
+            {nightLine(lastNight)}{usualBed != null ? ` Your usual is around ${fmtOffset(usualBed)}.` : ''}
+          </div>
+          <div className="mind-kicker">The last two weeks</div>
+          <div className="mind-strip" role="img" aria-label="Day by day, the last two weeks">
+            {strip.map(d => {
+              const m = STATE_META[d.state] || STATE_META.unknown
+              return <span key={d.date} title={`${d.date}: ${m.label}${d.confirmed ? ' (your word)' : ''}`}
+                className={`mind-day ${d.confirmed ? 'said' : ''} ${d.date === today ? 'today' : ''}`} style={{ background: m.color }} />
+            })}
+          </div>
+          <div className="mind-legend">
+            {STATES.map(s => <span key={s}><i style={{ background: STATE_META[s].color }} />{STATE_META[s].label}</span>)}
+          </div>
+          <div className="mind-kicker">What would you call today?</div>
+          <div className="mind-chips">
+            {STATES.map(s => (
+              <button key={s} type="button" className={`mind-chip ${mine === s ? 'on' : ''}`} aria-pressed={mine === s} data-testid={`phase-${s}`}
+                style={mine === s ? { borderColor: STATE_META[s].color, background: `color-mix(in srgb, ${STATE_META[s].color} 22%, #fff)` } : undefined}
+                onClick={() => onPhase(s)}>{STATE_META[s].label}</button>
+            ))}
+          </div>
+          <div className="mind-note">
+            Your word for a day always replaces Bloom’s guess. This is a pattern read from your logs — sleep, mood, what got done and missed — not a diagnosis.
+          </div>
+          <div className="mind-links left">
+            <button type="button" className="mind-link" data-testid="mind-morning" onClick={onMorning}>Start the morning session</button>
+            <button type="button" className="mind-link" data-testid="mind-settings" onClick={() => setSettings(s => !s)}>{settings ? 'Hide settings' : 'Settings'}</button>
+          </div>
+          {settings && <MindSettings rules={rules} onRules={onRules} />}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function Toggle({ on, onChange, children }) {
+  return (
+    <button type="button" className={`mind-toggle ${on ? 'on' : ''}`} role="switch" aria-checked={on} onClick={() => onChange(!on)}>
+      <span className="mind-toggle-box">{on ? '✓' : ''}</span><span>{children}</span>
+    </button>
+  )
+}
+function MindSettings({ rules, onRules }) {
+  const [mantra, setMantra] = useState(rules.mantra)
+  const [words, setWords] = useState(rules.studyWords.join(', '))
+  return (
+    <div className="mind-settings" data-testid="mind-settings-panel">
+      <Toggle on={rules.askLateNights} onChange={v => onRules({ askLateNights: v })}>
+        Ask me about a night when I’m up past
+        <input type="time" className="mind-time" value={rules.lateAfter} aria-label="Late after"
+          onClick={e => e.stopPropagation()} onChange={e => e.target.value && onRules({ lateAfter: e.target.value })} />
+      </Toggle>
+      <Toggle on={rules.askMissed} onChange={v => onRules({ askMissed: v })}>Ask how I feel when I miss something I planned</Toggle>
+      <Toggle on={rules.askLate} onChange={v => onRules({ askLate: v })}>Ask how I feel when I get somewhere late</Toggle>
+      <Toggle on={rules.logPlaces} onChange={v => onRules({ logPlaces: v })}>Log time at places like a gym or a restaurant as an activity</Toggle>
+      <Toggle on={rules.morning} onChange={v => onRules({ morning: v })}>Offer the morning session when I get up</Toggle>
+      <Toggle on={rules.music} onChange={v => onRules({ music: v })}>Music in the morning session</Toggle>
+      <label className="mind-field">
+        <span>Minutes</span>
+        <input type="number" min="1" max="60" value={rules.morningMins} onChange={e => onRules({ morningMins: Number(e.target.value) || 10 })} />
+      </label>
+      <label className="mind-field wide">
+        <span>Mantra</span>
+        <textarea rows={3} value={mantra} onChange={e => setMantra(e.target.value)} onBlur={() => onRules({ mantra })} />
+      </label>
+      <label className="mind-field wide">
+        <span>Words that mean studying (a missed task with one counts as skipped study)</span>
+        <input type="text" value={words} onChange={e => setWords(e.target.value)}
+          onBlur={() => onRules({ studyWords: words.split(',').map(w => w.trim()).filter(Boolean) })} />
+      </label>
+    </div>
+  )
+}

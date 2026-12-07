@@ -85,6 +85,10 @@ export const ENERGY = [
   { v: 5, label: 'Buzzing' },
 ]
 export function moodMeta(v) { return MOODS.find(m => m.v === v) || MOODS[2] }
+// The mood scale as one gradient, low to high — what the pickers show under
+// the clouds in place of a word per cloud. The words are still each cloud's
+// accessible name; the feelings underneath say what kind of low or high it is.
+export const MOOD_GRADIENT = `linear-gradient(90deg, ${MOODS.map(m => m.color).join(', ')})`
 
 // ── Complex emotions (the cloud "linings") ─────────────────────
 // A mood (the cloud's body color) answers "how good/bad"; a complex emotion is
@@ -139,6 +143,21 @@ export function makeEmotion(name, color) {
     color: color || EMOTION_PALETTE[Math.floor(Math.random() * EMOTION_PALETTE.length)],
     custom: true,
   }
+}
+// Which way a built-in feeling leans, so a picker can put the ones that fit
+// the mood you just chose first: the lows after a low cloud, the highs after
+// a high one. Feelings you added yourself have no lean and keep their place.
+const EMOTION_LEAN = {
+  anxiety: -1, regret: -1, disgust: -1, anger: -1, sadness: -1, overwhelm: -1, loneliness: -1,
+  excitement: 1, hope: 1, gratitude: 1, contentment: 1, pride: 1,
+}
+// Every option, always — only the order changes with the mood.
+export function emotionsForMood(options, mood) {
+  const list = [...(options || [])]
+  if (mood == null || mood === 3) return list
+  const want = mood < 3 ? -1 : 1
+  const rank = (e) => { const l = EMOTION_LEAN[e.id] || 0; return l === want ? 0 : l === 0 ? 1 : 2 }
+  return list.map((e, i) => ({ e, i })).sort((a, b) => rank(a.e) - rank(b.e) || a.i - b.i).map(x => x.e)
 }
 // Resolve an id to its metadata — built-in first, then any custom emotion.
 // Hidden emotions still resolve here, so previously tagged clouds never break.

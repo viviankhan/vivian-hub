@@ -1,0 +1,190 @@
+// Bedtimes from awake marks (lib/sleep.js), Bloom's read (lib/phase.js), the
+// questions it asks (lib/mind.js) and what kind of place a stop is
+// (lib/placeKinds.js).
+import { fileURLToPath } from 'node:url'
+import { resolve } from 'node:path'
+
+process.env.TZ = 'America/Chicago'
+const REPO = fileURLToPath(new URL('..', import.meta.url))
+const load = (f) => import(resolve(REPO, 'src/lib', f))
+const S = await load('sleep.js'), P = await load('phase.js'), M = await load('mind.js'), K = await load('placeKinds.js')
+const { dayPath } = await load('dayPath.js')
+
+let pass = 0, fail = 0
+const eq = (name, got, want) => {
+  const g = JSON.stringify(got), w = JSON.stringify(want)
+  if (g === w) { pass++; console.log('  ok  ', name) }
+  else { fail++; console.log('  FAIL', name, '\n        got ', g, '\n        want', w) }
+}
+const ms = (s) => Date.parse(s)
+const clock = (t) => (t == null ? null : new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }))
+const sig = (at, name) => ({ kind: 'signal', task_id: name, at: new Date(ms(at)).toISOString() })
+const ping = (at, lat, lng) => ({ kind: 'ping', lat, lng, at: new Date(ms(at)).toISOString() })
+
+console.log('\n— a night, from the phone —')
+{
+  const marks = S.buildMarks({
+    visits: [[ms('2026-12-05T20:00'), ms('2026-12-05T20:40')]],
+    events: [sig('2026-12-05T23:10', 'active'), sig('2026-12-06T02:48', 'active'), sig('2026-12-06T07:55', 'awake'), sig('2026-12-06T12:00', 'active')],
+  })
+  const now = ms('2026-12-06T12:30')
+  const n = S.findNight(marks, '2026-12-05', now)
+  eq('bed is the last sign of you, wake the first', [clock(n.bedMs), clock(n.wakeMs), n.sleepMins, n.bedSrc, n.wakeSrc], ['2:48 AM', '7:55 AM', 307, 'phone', 'phone'])
+  eq('2:48 is 168 min past midnight', S.bedOffsetMins(n), 168)
+  eq('late past 1:30', S.isLateNight(n, '01:30'), true)
+  eq('not late if the line is 3am', S.isLateNight(n, '03:00'), false)
+  eq('a line before midnight works too', S.isLateNight({ ...n, bedMs: ms('2026-12-05T23:40') }, '23:30'), true)
+  eq('just woke: no, it is past the first sign', S.justWoke(marks, now)?.wokeMs && clock(S.justWoke(marks, now).wokeMs), '7:55 AM')
+}
+
+console.log('\n— a night, from Bloom alone —')
+{
+  const marks = S.buildMarks({ visits: [[ms('2026-12-05T22:50'), ms('2026-12-05T23:20')], [ms('2026-12-06T08:10'), ms('2026-12-06T08:12')]] })
+  const n = S.findNight(marks, '2026-12-05', ms('2026-12-06T08:12'))
+  eq('bed 11:20, up 8:10', [clock(n.bedMs), clock(n.wakeMs), n.bedSrc], ['11:20 PM', '8:10 AM', 'bloom'])
+  eq('not late', S.isLateNight(n), false)
+}
+
+console.log('\n— what is not evidence —')
+{
+  // The phone reporting from the nightstand all night is not you awake.
+  const marks = S.buildMarks({
+    visits: [[ms('2026-12-05T22:00'), ms('2026-12-05T22:05')], [ms('2026-12-06T09:00'), ms('2026-12-06T09:01')]],
+    events: [ping('2026-12-05T21:00', 44.0488, -92.4927), ping('2026-12-06T01:00', 44.0488, -92.4927), ping('2026-12-06T04:00', 44.04881, -92.49271)],
+  })
+  const n = S.findNight(marks, '2026-12-05', ms('2026-12-06T09:01'))
+  eq('same-spot check-ins are ignored', [clock(n.bedMs), clock(n.wakeMs)], ['10:05 PM', '9:00 AM'])
+  // A check-in from somewhere else at 2am is.
+  const out = S.buildMarks({
+    visits: [[ms('2026-12-05T22:00'), ms('2026-12-05T22:05')], [ms('2026-12-06T09:00'), ms('2026-12-06T09:01')]],
+    events: [ping('2026-12-05T21:00', 44.0488, -92.4927), ping('2026-12-06T02:00', 44.0207, -92.4669)],
+  })
+  eq('a move at 2am is', clock(S.findNight(out, '2026-12-05', ms('2026-12-06T09:01')).bedMs), '2:00 AM')
+  // Nothing all evening: no bedtime is claimed.
+  const sparse = S.buildMarks({ visits: [[ms('2026-12-05T14:00'), ms('2026-12-05T14:05')], [ms('2026-12-06T08:00'), ms('2026-12-06T08:01')]] })
+  const sn = S.findNight(sparse, '2026-12-05', ms('2026-12-06T08:01'))
+  eq('no sign of you in the evening → no bedtime, wake kept', [sn.bedMs, clock(sn.wakeMs), sn.sleepMins], [null, '8:00 AM', null])
+  eq('and so not late', S.isLateNight(sn), false)
+  eq('no marks at all → nothing', S.findNight([], '2026-12-05', ms('2026-12-06T08:01')), null)
+}
+
+console.log('\n— up briefly in the night; no sleep at all —')
+{
+  const marks = S.buildMarks({ events: [sig('2026-12-05T23:00', 'asleep'), sig('2026-12-06T04:30', 'active'), sig('2026-12-06T08:00', 'awake')] })
+  const n = S.findNight(marks, '2026-12-05', ms('2026-12-06T08:30'))
+  eq('the long gap is the night', [clock(n.bedMs), clock(n.wakeMs)], ['11:00 PM', '4:30 AM'])
+  const all = []
+  for (let h = 21; h <= 36; h += 2) all.push(sig(new Date(S.atHour('2026-12-05', h)).toISOString(), 'active'))
+  const none = S.findNight(S.buildMarks({ events: all }), '2026-12-05', ms('2026-12-06T12:30'))
+  eq('marks every two hours → no sleep', [none.noSleep, S.isLateNight(none)], [true, true])
+}
+
+console.log('\n— streaks and usual —')
+{
+  const night = (date, off) => ({ date, bedMs: S.atHour(date, 24) + off * 60000, wakeMs: null, noSleep: false })
+  const nights = [night('2026-12-01', -30), night('2026-12-02', 20), night('2026-12-03', 130), night('2026-12-04', 150), night('2026-12-05', 200)]
+  eq('three late in a row', S.lateStreak(nights, '01:30'), 3)
+  eq('usual bedtime is the median', [S.usualBedOffset(nights), S.fmtOffset(S.usualBedOffset(nights))], [130, '2:10 AM'])
+  eq('a missing night breaks the run', S.lateStreak([night('2026-12-02', 200), night('2026-12-05', 200)], '01:30'), 1)
+}
+
+console.log('\n— the read —')
+{
+  const day = (f) => P.scoreDay({ date: '2026-12-01', moods: [], feelings: [], conditions: [], ...f })
+  const up = day({ night: { late: true, sleepMins: 250, bedText: '3:10 AM' }, nightAnswer: { reasons: ['energy'], rested: 'fine' }, moods: [5], feelings: ['Excitement'] })
+  eq('up late, wired, fine on no sleep, mood high → manic', [up.state, up.up >= 3, up.down], ['manic', true, 0])
+  const down = day({ moods: [1, 2], feelings: ['Sadness', 'Loneliness'], missedStudy: ['MCAT practice'], seen: true })
+  eq('low mood, low feelings, skipped study → depressive', [down.state, down.why.down.includes('Skipped MCAT practice')], ['depressive', true])
+  const mixed = day({ night: { late: true, sleepMins: 200, bedText: '4 AM' }, nightAnswer: { reasons: ['racing', 'worry'], rested: 'wiped' }, moods: [1, 5], feelings: ['Sadness', 'Excitement'] })
+  eq('both sides at once → mixed', mixed.state, 'mixed')
+  eq('an ordinary day → stable', day({ moods: [3, 4], seen: true, tasksDone: 5, tasksUsual: 5 }).state, 'stable')
+  eq('nothing known → unknown', day({ seen: null }).state, 'unknown')
+  eq('one late night alone is not a state', day({ night: { late: true, sleepMins: 420, bedText: '2 AM' } }).state, 'stable')
+  eq('your word wins', [day({ moods: [5], self: 'depressive' }).state, day({ moods: [5], self: 'depressive' }).confirmed], ['depressive', true])
+  eq('a condition you logged counts', day({ conditions: ['Manic'] }).state, 'manic')
+
+  const mk = (state, i) => ({ date: `2026-12-0${i + 1}`, state, confirmed: false, why: { up: [`up ${i}`], down: [`down ${i}`] } })
+  eq('one manic day is not a stretch', P.currentRead(['stable', 'stable', 'stable', 'stable', 'manic'].map(mk)).state, 'stable')
+  const r = P.currentRead(['stable', 'stable', 'manic', 'manic', 'manic'].map(mk))
+  eq('three is', [r.state, r.days, r.since, P.readLine(r)], ['manic', 3, '2026-12-03', 'Signs of a manic stretch · 3 days'])
+  eq('highs and lows together → mixed', P.currentRead(['manic', 'depressive', 'manic', 'depressive', 'unknown'].map(mk)).state, 'mixed')
+  eq('too little → no read', P.currentRead(['unknown', 'unknown', 'unknown', 'unknown', 'stable'].map(mk)).state, 'unknown')
+  const said = ['stable', 'stable', 'stable', 'stable', 'stable'].map(mk); said[4] = { ...said[4], state: 'depressive', confirmed: true }
+  eq('what you said today is the read', [P.currentRead(said).state, P.readLine(P.currentRead(said))], ['depressive', 'Depressive, by your own word'])
+}
+
+console.log('\n— what Bloom asks —')
+{
+  const now = ms('2026-12-07T15:00')
+  const t = (key, title, start, extra = {}) => ({ key, title, startMs: ms(start), endMs: ms(start) + 60 * 60000, done: false, ...extra })
+  const tasks = [
+    t('a', 'MCAT practice', '2026-12-07T09:00', { catName: 'Study' }),
+    t('b', 'Laundry', '2026-12-07T10:00', { done: true }),
+    t('c', 'Work', '2026-12-07T08:00', { block: true }),
+    t('d', 'Call Mom', '2026-12-07T14:20'),          // ended 15:20: not over yet
+    t('e', 'Gym', '2026-12-07T13:00'),               // ended 14:00, grace 30 → missed
+  ]
+  const misses = M.missedTasks(tasks, { now, graceMins: 30, studyWords: ['mcat'] })
+  eq('over, not done, not a block', misses.map(m => [m.title, m.study]), [['MCAT practice', true], ['Gym', false]])
+
+  const place = { name: 'Lab', lat: 44.0207, lng: -92.4669, radius: 100 }
+  const near = (pt, p) => Math.abs(pt.lat - p.lat) < 0.001 && Math.abs(pt.lng - p.lng) < 0.001
+  const work = { key: 'w', title: 'Work', startMs: ms('2026-12-07T09:00'), endMs: ms('2026-12-07T17:00'), place }
+  const stop = (start, end, here = true) => ({ lat: here ? 44.0207 : 44.05, lng: -92.4669, start: ms(start), end: end ? ms(end) : null })
+  eq('arrived 9:25 → 25 min late', M.lateArrivals([work], [stop('2026-12-07T07:00', '2026-12-07T09:25', false), stop('2026-12-07T09:25', null)], { now, graceMins: 10, near }).map(l => l.lateMins), [25])
+  eq('there since 8:50 → on time', M.lateArrivals([work], [stop('2026-12-07T08:50', null)], { now, graceMins: 10, near }), [])
+  eq('7 minutes is inside the grace', M.lateArrivals([work], [stop('2026-12-07T09:07', null)], { now, graceMins: 10, near }), [])
+  eq('never seen there → not "late"', M.lateArrivals([work], [stop('2026-12-07T07:00', null, false)], { now, graceMins: 10, near }), [])
+
+  const rules = M.normalizeMind(null).rules
+  const night = { date: '2026-12-06', bedMs: ms('2026-12-07T03:00'), wakeMs: ms('2026-12-07T08:00') }
+  const lates = M.lateArrivals([work], [stop('2026-12-07T09:25', null)], { now, graceMins: 10, near })
+  const p1 = M.nextPrompt({ night, lates, misses, answered: {}, now, rules })
+  eq('the night first', [p1.kind, p1.key], ['night', 'night:2026-12-06'])
+  const p2 = M.nextPrompt({ night, lates, misses, answered: { 'night:2026-12-06': 1 }, now, rules })
+  eq('then the late arrival', [p2.kind, M.promptAbout(p2)], ['late', '25 min late to Work'])
+  const p3 = M.nextPrompt({ night, lates, misses, answered: { 'night:2026-12-06': 1, 'late:w': 1 }, now, rules })
+  eq('then everything missed, in one question', [p3.kind, p3.keys, M.promptAbout(p3)], ['miss', ['miss:a', 'miss:e'], 'Missed MCAT practice and Gym'])
+  eq('all answered → nothing', M.nextPrompt({ night, lates, misses, answered: { 'night:2026-12-06': 1, 'late:w': 1, 'miss:a': 1, 'miss:e': 1 }, now, rules }), null)
+  eq('snoozed → nothing', M.nextPrompt({ night, lates, misses, answered: {}, snoozedUntil: now + 1, now, rules }), null)
+  eq('switched off → skipped', M.nextPrompt({ night, lates: [], misses, answered: {}, now, rules: { ...rules, askLateNights: false, askMissed: false } }), null)
+
+  eq('the mantra, a phrase at a time', M.mantraPhrases(M.DEFAULT_MANTRA),
+    ['I am grateful to pursue knowledge,', 'to discipline my body,', 'to be relied upon,', 'and to be kind.'])
+  const pr = M.pruneMind({ answered: { old: now - 40 * 86400000, fresh: now - 1000 }, phases: { '2026-01-01': 'manic' }, rules: { lateAfter: 'nonsense', studyWords: ['  MCAT ', ''] } }, now)
+  eq('old answers go, your word for a day stays, rules are cleaned', [Object.keys(pr.answered), pr.phases, pr.rules.lateAfter, pr.rules.studyWords], [['fresh'], { '2026-01-01': 'manic' }, '01:30', ['mcat']])
+}
+
+console.log('\n— what kind of place —')
+{
+  eq('a restaurant, from the map', K.kindFromOsm({ category: 'amenity', type: 'restaurant' }), 'food')
+  eq('a climbing gym, from the map', K.kindFromOsm({ category: 'leisure', type: 'sports_centre', tags: { sport: 'climbing' } }), 'exercise')
+  eq('a campus is not "studying"', K.kindFromOsm({ category: 'amenity', type: 'university' }), '')
+  eq('from the name', ['Roca Climbing Gym', 'Five Guys', "Mom's place", 'Home', 'Home Depot', 'Heritage Manor Apartments'].map(K.kindFromName), ['exercise', 'food', 'people', 'home', '', ''])
+  eq('what you chose wins', K.placeKind({ name: 'Five Guys', chosen: 'work', osm: 'food' }), 'work')
+  eq('written down', [
+    K.describeStay({ label: 'Roca Climbing Gym, Rochester', kind: 'exercise', sport: 'climbing' }).text,
+    K.describeStay({ label: 'Roca Climbing Gym', kind: 'exercise' }).title,
+    K.describeStay({ label: 'Five Guys', kind: 'food' }).text,
+    K.describeStay({ label: "Mom's place", kind: 'people' }).text,
+    K.describeStay({ label: 'Home', kind: 'home' }).text,
+  ], ['Climbed at Roca Climbing Gym', 'Climbing at Roca Climbing Gym', 'Ate at Five Guys', "At Mom's place", 'At home'])
+
+  const from = ms('2026-12-06T00:00'), to = ms('2026-12-07T00:00'), now = ms('2026-12-06T23:00')
+  const stops = [
+    { key: 'home', name: 'Home', kind: 'home', lat: 44.0488, lng: -92.4927, start: ms('2026-12-05T22:00'), end: ms('2026-12-06T17:00') },
+    { key: null, name: '', lat: 44.06, lng: -92.5, start: ms('2026-12-06T17:00'), end: ms('2026-12-06T18:40') },
+    { key: null, name: '', lat: 44.07, lng: -92.51, start: ms('2026-12-06T18:40'), end: ms('2026-12-06T18:48') },
+    { key: 'mom', name: "Mom's place", kind: 'people', lat: 44.08, lng: -92.52, start: ms('2026-12-06T18:48'), end: null },
+  ]
+  const names = { '44.06': 'Roca Climbing Gym', '44.07': 'Five Guys' }
+  const rows = dayPath(stops, { from, to, now, nameOf: (lat) => names[String(lat)] || '',
+    kindOf: ({ stop, label }) => ({ kind: K.placeKind({ name: label, chosen: stop.kind || '' }), sport: '' }) })
+  eq('rows carry their kind', rows.map(r => [r.label, r.placeKind]), [['Home', 'home'], ['Roca Climbing Gym', 'exercise'], ['On the way', 'food'], ["Mom's place", 'people']])
+  const logs = K.activityLogs(rows, { dateKey: '2026-12-06' })
+  eq('the gym is logged; home, the drive-by and where you still are are not', logs.map(l => [l.title, l.mins, l.date]), [['Climbing at Roca Climbing Gym', 100, '2026-12-06']])
+  eq('and only once', K.activityLogs(rows, { dateKey: '2026-12-06', logged: { [logs[0].id]: 1 } }), [])
+}
+
+console.log(`\n${pass} passed, ${fail} failed`)
+if (fail) process.exit(1)

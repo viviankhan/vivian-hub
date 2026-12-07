@@ -1006,6 +1006,10 @@ export const getWellnessRules    = () => dbGet('wellness_rules').then(v => (v &&
 export const setWellnessRules    = v  => dbSet('wellness_rules', v)
 export const getWellnessPresence = () => dbGet('wellness_presence').then(v => (v && typeof v === 'object') ? v : null)
 export const setWellnessPresence = v  => dbSet('wellness_presence', v)
+// What Bloom asks about and what you answered: late nights, missed things,
+// your own word for a day, the morning session (see lib/mind.js).
+export const getWellnessMind = () => dbGet('wellness_mind').then(v => (v && typeof v === 'object') ? v : null)
+export const setWellnessMind = v  => dbSet('wellness_mind', v)
 // The Voyage meta-game state (unlocked planets, collected specimens, ship). One
 // synced kv_store blob; see src/lib/space.js. `null` → seed a fresh voyage.
 export const getWellnessSpace = () => dbGet('wellness_space').then(v => (v && typeof v === 'object') ? v : null)

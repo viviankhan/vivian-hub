@@ -34,6 +34,7 @@ import { photoIds, savePhotos, MAX_PHOTOS } from '../lib/photos.js'
 import {
   HOUR_CHOICES, normalizeRule, wakingMinutes,
 } from '../lib/absence.js'
+import { MoodGradient } from './MoodPick.jsx'
 import {
   dayKey, keyToDate, MOODS, ENERGY, moodMeta, promptForDay,
   selectableEmotions, emotionMeta, makeEmotion, EMOTION_PALETTE, checkinsForDay, daySegments, emotionWeights, effectOnDay,
@@ -874,12 +875,13 @@ export default function BloomWellness({
                 <div className="wl-moods">
                   {MOODS.map(m => (
                     <button type="button" key={m.v} className={`wl-mood ${mood === m.v ? 'on' : ''}`}
+                      aria-label={m.label} aria-pressed={mood === m.v}
                       onClick={() => setMood(m.v)} style={mood === m.v ? { borderColor: m.color, background: m.color + '1A' } : {}}>
                       <span className="wl-mood-face"><MoodCloud v={m.v} size={38} animate={mood === m.v} /></span>
-                      <span className="wl-mood-label">{m.label}</span>
                     </button>
                   ))}
                 </div>
+                <MoodGradient />
 
                 <div className="wl-ask">Any complex feelings? <span className="wl-optional">the cloud's lining · up to 4</span></div>
                 <EmotionPicker options={emotionOptions} selected={emotionsSel}
@@ -938,11 +940,7 @@ export default function BloomWellness({
             </div>
             <p className="wl-card-sub">Every day becomes a cloud. Tap one to revisit its moments, feelings, photos and treasures.</p>
             <CloudCalendar checkins={checkins || []} treasures={treasures} episodes={episodes} weeks={weeks} today={today} onOpen={setOpenDate} />
-            <div className="wl-day-legend wl-cal-legend">
-              {MOODS.map(m => (
-                <span key={m.v} className="wl-legend-item"><span className="wl-legend-dot" style={{ background: m.color }} />{m.label}</span>
-              ))}
-            </div>
+            <div className="wl-cal-grad"><MoodGradient /></div>
           </section>
 
           <section className="wl-card">

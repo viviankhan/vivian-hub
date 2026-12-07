@@ -83,6 +83,7 @@ const KEY_NAMES = {
   wellness_emotions: 'Emotions',
   wellness_treasures: 'Treasures',
   wellness_rules: 'Wellness rules',
+  wellness_mind: 'Check-in questions and answers',
   wellness_space: 'Wellness space',
 }
 const TABLE_NOUNS = {

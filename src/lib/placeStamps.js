@@ -75,7 +75,7 @@ export function checkinStops(events, places) {
     if (last && !key && !last.key && p.at - (last.lastAt ?? last.start) < IN_TRANSIT_GAP_MS) { last.lastAt = p.at; continue }
     if (last) last.end = p.at
     stops.push(place
-      ? { key, name: place.name || '', lat: place.lat, lng: place.lng, start: p.at, end: null }
+      ? { key, name: place.name || '', kind: place.kind || '', lat: place.lat, lng: place.lng, start: p.at, end: null }
       : { key: null, name: '', lat: p.lat, lng: p.lng, start: p.at, end: null })
   }
   for (const st of stops) delete st.lastAt

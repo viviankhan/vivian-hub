@@ -56,8 +56,9 @@ import {
 } from '../lib/absence.js'
 import { getVisits } from '../lib/presence.js'
 import StretchCalendar from './StretchCalendar.jsx'
+import { MoodGradient } from './MoodPick.jsx'
 import {
-  dayKey, keyToDate, MOODS, moodMeta, selectableEmotions, makeEmotion, emotionMeta, EMOTION_PALETTE, checkinsForDay,
+  dayKey, keyToDate, MOODS, emotionsForMood, moodMeta, selectableEmotions, makeEmotion, emotionMeta, EMOTION_PALETTE, checkinsForDay,
   DEFAULT_EFFECTS, POSITIVE_EFFECTS, makeEffect, EFFECT_COLORS, isActive, activeEpisode, startEpisode, endEpisode, setEpisodeNote,
   setEpisodePhotos, patchEpisode, patchCheckin, addEpisode, setEpisodeIntensity,
   atTimeOn, timeOf, spanOk, spanMinutes,
@@ -921,12 +922,13 @@ function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions: option
       <div className="rail-sheet-title">{isToday ? 'How are you, right now?' : `How were you ${onDay(dayName)}?`}</div>
       <div className="rail-moods">
         {MOODS.map(m => (
-          <button key={m.v} className={`rail-moodpick ${mood === m.v ? 'on' : ''}`} onClick={() => setMood(m.v)} title={m.label}>
+          <button key={m.v} className={`rail-moodpick ${mood === m.v ? 'on' : ''}`} onClick={() => setMood(m.v)}
+            aria-label={m.label} aria-pressed={mood === m.v} data-testid={`mood-${m.v}`}>
             <MoodCloud v={m.v} size={mood === m.v ? 56 : 46} animate={mood === m.v} />
-            <span>{m.label}</span>
           </button>
         ))}
       </div>
+      <MoodGradient />
       {mood != null && (
         <>
           {timed && (
@@ -934,11 +936,12 @@ function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions: option
               isToday={isToday} dayName={dayName} endPlaceholder="no end"
               openEndHint="No end time — this gets logged as a single moment." />
           )}
-          {!noting
-            ? <button className="rail-addnote" onClick={() => setNoting(true)}>＋ Say why, or add a photo (optional)</button>
-            : <>
-                <div className="rail-emos" onClick={e => e.stopPropagation()}>
-                  {options.map(e => (
+          {/* Picking a cloud opens every feeling at once — they are what say
+              which kind of low or high this is — with the ones that fit the
+              cloud first. The why is one more tap, and never required. */}
+          <div className="rail-emos-ask">What kind? <span>optional · up to 4</span></div>
+                <div className="rail-emos" data-testid="sub-moods" onClick={e => e.stopPropagation()}>
+                  {emotionsForMood(options, mood).map(e => (
                     <span key={e.id} className="rail-emo-wrap">
                       <button
                         className={`rail-emo ${emotions.includes(e.id) ? 'on' : ''} ${armed === e.id ? 'armed' : ''}`}
@@ -969,7 +972,10 @@ function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions: option
                     <ColorPickRow colors={EMOTION_PALETTE} value={draftColor} onChange={setDraftColor} />
                   </div>
                 )}
-                <textarea className="rail-note" placeholder="What's behind this feeling? (only if you want to)" value={note} onChange={e => setNote(e.target.value)} rows={2} />
+          {!noting
+            ? <button className="rail-addnote" data-testid="mood-why" onClick={() => setNoting(true)}>＋ Why? (optional)</button>
+            : <>
+                <textarea className="rail-note" autoFocus placeholder="What's behind this feeling? (only if you want to)" value={note} onChange={e => setNote(e.target.value)} rows={2} />
                 <PhotoPicker photos={photos} onChange={setPhotos} label="Add a photo" />
               </>}
           <button className="rail-log" disabled={!whenOk(timed, start, end)}
@@ -1168,12 +1174,13 @@ function CatchUpSheet({ gap, rule, effects, onLog, onSkip, onCreateEffect, count
       <div className="rail-gap-ask soft">And how did it feel, overall? <span>optional</span></div>
       <div className="rail-moods sm">
         {MOODS.map(m => (
-          <button key={m.v} className={`rail-moodpick ${mood === m.v ? 'on' : ''}`} onClick={() => setMood(mood === m.v ? null : m.v)} title={m.label}>
+          <button key={m.v} className={`rail-moodpick ${mood === m.v ? 'on' : ''}`} onClick={() => setMood(mood === m.v ? null : m.v)}
+            aria-label={m.label} aria-pressed={mood === m.v}>
             <MoodCloud v={m.v} size={mood === m.v ? 46 : 38} animate={mood === m.v} />
-            <span>{m.label}</span>
           </button>
         ))}
       </div>
+      <MoodGradient />
 
       {/* The one question only hindsight can answer. Asked gently, and never
           required — sometimes a streak has no reason, and being asked to supply

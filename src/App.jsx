@@ -88,6 +88,7 @@ import { isAlreadyOver } from './lib/alreadyOver.js'
 import { usualLeaveMins } from './lib/offWork.js'
 import { spotName, PLACE_NAMES_EVENT } from './lib/placeNames.js'
 import { InboxCard, DidYouDoSheet } from './components/LocationPanel.jsx'
+import { useMindWatch } from './components/Mind.jsx'
 import { useLifelogVersion } from './components/DayNote.jsx'
 import { Glyph } from './lib/glyphs.jsx'
 import Customization from './components/Customization.jsx'
@@ -1132,6 +1133,36 @@ export default function App() {
     }
     return out
   }, [commitments, commitmentMeta, recurringTasksEnriched, recurringExceptions, completions])   // eslint-disable-line react-hooks/exhaustive-deps
+  // Everything with a time on a day — one-offs and repeating occurrences, as
+  // Today shows them (moved times and removed tasks included). What Bloom
+  // checks for "you missed this" and "you got there late" (components/Mind.jsx).
+  // Meds are left out: they have their own "Did you take it?".
+  const scheduledOn = useCallback((date) => {
+    const at = (time) => { const [y, m, d] = date.split('-').map(Number); const [h, mi] = String(time).split(':').map(Number); return new Date(y, m - 1, d, h, mi || 0).getTime() }
+    const readDay = (k, fb) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb } catch { return fb } }
+    const catName = (id) => { const c = categories.find(x => x.id === id); return c ? (c.name || c.label || '') : '' }
+    const out = []
+    for (const c of commitments) {
+      if (c.date !== date || !c.time) continue
+      const m = commitmentMeta[c.id] || {}
+      const startMs = at(c.time)
+      out.push({ key: `${date}_${c.id}`, id: c.id, kind: 'commitment', date, title: c.text || 'Task', cat: c.cat || '', catName: catName(c.cat),
+        block: !!m.block, place: Number.isFinite(m.location?.lat) ? m.location : null,
+        startMs, endMs: startMs + (c.durationMins || DEFAULT_TASK_MINS) * 60000, done: !!c.done || `${date}_${c.id}` in completions })
+    }
+    const shifts = readDay('vivian_timeshift_' + date, {})
+    const removed = new Set(readDay('vivian_deleted_' + date, []))
+    for (const o of recurringOccurrencesForDate(recurringTasksEnriched, date, recurringExceptions)) {
+      if (!o._time || removed.has(o.id) || isMedSync(o.id) || o.location?.remindOnArrival) continue
+      const ov = shifts[o.id]
+      const startMs = Number.isFinite(ov) ? at(`${Math.floor(ov / 60)}:${ov % 60}`) : at(o._time)
+      // Ticked, or answered some other way (skipped on purpose): not a miss.
+      out.push({ key: `${date}_${o.id}`, id: o.id, kind: 'recurring', date, title: o.title || o.text || 'Task', cat: o.cat || '', catName: catName(o.cat),
+        block: !!o.block, place: Number.isFinite(o.location?.lat) ? o.location : null,
+        startMs, endMs: startMs + (o._dur || DEFAULT_TASK_MINS) * 60000, done: `${date}_${o.id}` in completions })
+    }
+    return out
+  }, [commitments, commitmentMeta, recurringTasksEnriched, recurringExceptions, completions, categories, dayEditsVer, lifelogVer])   // eslint-disable-line react-hooks/exhaustive-deps
   const locReview = useMemo(() => {
     if (loading || !placeEventsRead) return []
     const tasks = [dayKey(medNow - 86400000), dayKey(medNow)].flatMap(locatedTasksOn)
@@ -2195,6 +2226,19 @@ export default function App() {
   // The blob's question, answered or declined: either way that absence is done
   // with, and the clock starts again from this moment.
   const resolveWlAbsence = useCallback(id => { markAbsenceHandled(id); setWlAbsence_(null) }, [])
+  // Bloom's read, and its questions: a late night, something missed, getting
+  // somewhere late, the morning session. See components/Mind.jsx.
+  // (planVer changes only when what's planned or ticked does, so the hook
+  // doesn't re-walk every repeating task on each render.)
+  const planVer = useMemo(() => ({}), [commitments, commitmentMeta, recurringTaskRows, recurringMeta, recurringExceptions, completions, categories, dayEditsVer, lifelogVer])   // eslint-disable-line react-hooks/exhaustive-deps
+  const mindWatch = useMindWatch({
+    ready: !loading && placeEventsRead, now: medNow,
+    blocked: pendingMeds.length > 0 || pendingAsks.length > 0,
+    scheduledOn, planVer, placeStops, placeEvents,
+    checkins: wlCheckins, persistCheckins: persistWlCheckins,
+    effects: wlEffects, episodes: wlEpisodes, log,
+    emotionPrefs: wlEmotions, timeLogs, addTimeLog: addTimeLog,
+  })
   // Custom-art uploads: the Art Studio mutates the in-memory override store
   // (lib/art.js) for an instant re-render, then hands us the whole map to sync.
   const persistArt         = useCallback(map  => { setArtOverrides(map).catch(reportSaveError) }, [])
@@ -2590,7 +2634,7 @@ export default function App() {
 
       <main className="content">
         {tab==='today'       && <Today       {...sharedProps} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment} usualLeaveMins={usualLeave}
-          locationSlot={<InboxCard items={inbox.items} onToday={inboxToday} onDone={inboxDone} onRemove={inboxRemove} />}
+          locationSlot={<>{mindWatch.card}<InboxCard items={inbox.items} onToday={inboxToday} onDone={inboxDone} onRemove={inboxRemove} /></>}
           placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }}
           wlCheckins={wlCheckins} persistWlCheckins={persistWlCheckins}
           wlEffects={wlEffects} persistWlEffects={persistWlEffects}
@@ -2666,6 +2710,7 @@ export default function App() {
       <MedSkipSheet />
       <MedCheckSheet pending={pendingMeds} onAnswer={answerMedCheck} onLater={laterMedCheck} />
       {!pendingMeds.length && <DidYouDoSheet pending={pendingAsks} onYes={didDo} onNo={didNotDo} onLater={askLater} />}
+      {mindWatch.overlay}
       <SearchOverlay
         open={searchOpen} onClose={() => setSearchOpen(false)}
         commitments={commitments} events={events} log={log}

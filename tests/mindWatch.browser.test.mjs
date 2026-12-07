@@ -1,0 +1,168 @@
+// Bloom paying attention, in the real app (components/Mind.jsx).
+//
+// Monday 9:00 AM. Bloom was last touched at 3:05 last night, so opening it
+// now is "you're up": the morning session is offered first. Then the late
+// night is asked about, then the two MCAT sessions that didn't happen. Each
+// answer is kept; none is asked twice. The mood picker has no word under any
+// cloud, shows every feeling the moment a cloud is picked, and keeps the why
+// one tap away. The card on Today carries the read, and your word for a day
+// replaces Bloom's guess.
+
+import { chromium } from 'playwright'
+import { fileURLToPath } from 'node:url'
+import http from 'node:http'
+import { readFileSync, existsSync } from 'node:fs'
+import { extname, join, normalize } from 'node:path'
+const DIST = fileURLToPath(new URL('../dist', import.meta.url)).replace(/\/$/, ''), BASE = '/bloom/'
+const TYPES = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css' }
+const server = http.createServer((req, res) => {
+  let p = decodeURIComponent(req.url.split('?')[0]); if (!p.startsWith(BASE)) { res.writeHead(404); res.end(); return }
+  p = p.slice(BASE.length) || 'index.html'; const file = normalize(join(DIST, p))
+  if (!existsSync(file) || !extname(file)) { res.writeHead(200, {'Content-Type':'text/html'}); res.end(readFileSync(join(DIST,'index.html'))); return }
+  res.writeHead(200, {'Content-Type': TYPES[extname(file)] || 'application/octet-stream'}); res.end(readFileSync(file))
+})
+await new Promise(r => server.listen(4193, r))
+const browser = await chromium.launch()
+let pass = 0, fail = 0
+const ok = (n, c, x='') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, x) } }
+const SHOTS = process.env.SHOTS || ''
+const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` }).catch(() => {}) }
+
+async function open({ query = '', lateNight = true } = {}) {
+  const ctx = await browser.newContext({ viewport:{ width: 390, height: 844 }, deviceScaleFactor: SHOTS ? 2 : 1, serviceWorkers: 'block' })
+  const page = await ctx.newPage()
+  page.on('pageerror', e => { fail++; console.log('  FAIL page error:', e.message) })
+  await page.clock.install({ time: new Date(2026, 11, 7, 9, 0) })
+  await page.goto(`http://localhost:4193${BASE}`, { waitUntil:'networkidle' })
+  await page.evaluate(({ lateNight }) => {
+    const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+    const t = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime()
+    set('commitments', []); set('commitment_meta', {}); set('recurring_exceptions', {}); set('completions', {})
+    set('recurring_tasks_v2', [{ id: 'r-mcat', label: '07:00 — MCAT practice', days: [], startDate: '2026-12-06' }])
+    set('recurring_meta', { 'r-mcat': { freq: 'daily', durationMins: 30 } })
+    set('wellness_checkins', []); set('wellness_episodes', [])
+    set('wellness_mind', { since: t(1, 0) })
+    const visits = lateNight ? [[t(6, 20, 0), t(6, 20, 30)], [t(7, 2, 40), t(7, 3, 5)]] : [[t(6, 22, 0), t(6, 22, 30)]]
+    const seen = visits[visits.length - 1][1]
+    const presence = { seen, handled: 'gap-' + Math.floor(seen / 60000), handledAt: seen, visits }
+    localStorage.setItem('bloom_presence', JSON.stringify(presence))
+    set('wellness_presence', presence)
+  }, { lateNight })
+  await page.goto(`http://localhost:4193${BASE}${query}`, { waitUntil:'networkidle' }); await page.waitForTimeout(1500)
+  return { ctx, page }
+}
+const read = (page, k) => page.evaluate((k) => JSON.parse(localStorage.getItem('vivian_' + k) || 'null'), k)
+
+console.log('\n— you’re up: the morning session —')
+{
+  const { ctx, page } = await open()
+  const ask = page.getByTestId('morning-prompt')
+  ok('Bloom says good morning', await ask.isVisible() && /Good morning/.test(await ask.innerText()), await page.locator('body').innerText().then(t => t.slice(0, 200)))
+  await shot(page, '1-morning-prompt')
+  await page.getByTestId('morning-begin').click(); await page.waitForTimeout(400)
+  const words = page.getByTestId('morning-words')
+  ok('the mantra starts with its first phrase', (await words.innerText()) === 'I am grateful to pursue knowledge,', await words.innerText().catch(() => ''))
+  await shot(page, '2-morning-session')
+  await page.clock.runFor(10000); await page.waitForTimeout(200)
+  ok('then the next one fades in', (await words.innerText()) === 'to discipline my body,', await words.innerText().catch(() => ''))
+  await page.clock.runFor(30000); await page.waitForTimeout(200)
+  ok('then the whole of it', /I am grateful to pursue knowledge, to discipline my body, to be relied upon, and to be kind\./.test(await words.innerText().catch(() => '')), await words.innerText().catch(() => ''))
+  ok('with ten minutes on the clock', /^9:\d\d$/.test(await page.getByTestId('morning-time').innerText()), await page.getByTestId('morning-time').innerText())
+  await page.clock.runFor(10 * 60 * 1000); await page.waitForTimeout(300)
+  ok('it ends by itself', await page.getByTestId('morning-finished').isVisible())
+  ok('and is remembered as done', (await read(page, 'wellness_mind'))?.mornings?.['2026-12-07']?.done === true, JSON.stringify((await read(page, 'wellness_mind'))?.mornings))
+  await page.getByTestId('morning-close').click(); await page.waitForTimeout(400)
+  ok('not offered twice in a morning', !(await ask.isVisible()))
+  await ctx.close()
+}
+
+console.log('\n— the late night, then what was missed —')
+{
+  const { ctx, page } = await open()
+  await page.getByTestId('morning-skip').click(); await page.waitForTimeout(400)
+  const night = page.getByTestId('night-sheet')
+  ok('asks about last night', await night.isVisible() && /up until at least 3:05 AM/.test(await night.innerText()), await night.innerText().catch(() => ''))
+  await shot(page, '3-late-night')
+  await page.getByTestId('night-energy').click()
+  await page.getByTestId('rested-fine').click()
+  await page.getByTestId('night-save').click(); await page.waitForTimeout(400)
+  const mind = await read(page, 'wellness_mind')
+  ok('what you said is kept with the night', JSON.stringify(mind?.nights?.['2026-12-06']?.reasons) === '["energy"]' && mind.nights['2026-12-06'].rested === 'fine', JSON.stringify(mind?.nights))
+
+  const miss = page.getByTestId('miss-sheet')
+  ok('then the MCAT that didn’t happen', await miss.isVisible() && /MCAT practice/.test(await miss.innerText()) && /Skipped/i.test(await miss.innerText()), await miss.innerText().catch(() => ''))
+  ok('both days in one question', /2 things didn’t happen/.test(await miss.innerText()), await miss.innerText())
+  ok('no word under any cloud', (await miss.locator('.rail-moodpick span').count()) === 0)
+  ok('a gradient, low to high', await miss.locator('.mood-grad').isVisible() && /low\s*high/i.test(await miss.locator('.mood-grad').innerText()))
+  ok('no feelings until a cloud is picked', !(await miss.getByTestId('sub-moods').isVisible()))
+  await miss.getByTestId('mood-2').click(); await page.waitForTimeout(200)
+  ok('picking one shows every feeling at once', (await miss.getByTestId('sub-moods').locator('.rail-emo').count()) >= 12)
+  ok('the low ones first', (await miss.getByTestId('sub-moods').locator('.rail-emo').first().innerText()).trim() === 'Anxiety')
+  ok('and the why button', await miss.getByTestId('mood-why').isVisible())
+  await shot(page, '4-missed')
+  await miss.getByText('Regret', { exact: true }).click()
+  await miss.getByTestId('mood-why').click()
+  await miss.locator('textarea').fill('slept through it')
+  await page.getByTestId('feeling-save').click(); await page.waitForTimeout(400)
+  const cis = await read(page, 'wellness_checkins')
+  ok('the answer is a check-in, with what it was about', cis.length === 1 && cis[0].mood === 2 && cis[0].via === 'miss' && cis[0].note === 'slept through it' && /MCAT/.test(cis[0].about) && cis[0].emotions[0] === 'regret', JSON.stringify(cis))
+  ok('nothing left to ask', !(await page.locator('.mind-scrim').isVisible()))
+  await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
+  ok('and nothing is asked twice', !(await page.locator('.mind-scrim').isVisible()), await page.locator('.mind-scrim').innerText().catch(() => ''))
+
+  console.log('\n— the read —')
+  const card = page.getByTestId('mind-card')
+  ok('the card is on Today', await card.isVisible(), await page.locator('body').innerText().then(t => t.slice(0, 300)))
+  await card.locator('.mind-card-head').click(); await page.waitForTimeout(300)
+  ok('it shows last night', /last sign of you awake 3:05 AM \(Bloom\)/.test(await page.getByTestId('mind-night').innerText()), await page.getByTestId('mind-night').innerText())
+  ok('and its reasons', /lots of energy|Felt fine on little sleep|Skipped MCAT practice/.test(await card.innerText()), await card.innerText())
+  await shot(page, '5-read-card')
+  await page.getByTestId('phase-mixed').click(); await page.waitForTimeout(300)
+  ok('your word for today replaces the guess', /Mixed, by your own word/.test(await card.innerText()) && (await read(page, 'wellness_mind')).phases['2026-12-07'] === 'mixed', await card.innerText())
+  await page.getByTestId('mind-settings').click(); await page.waitForTimeout(200)
+  ok('the mantra can be changed', /I am grateful to pursue knowledge/.test(await page.getByTestId('mind-settings-panel').locator('textarea').inputValue()))
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  ok('no sideways scroll at phone width', wide <= 0, `${wide}px`)
+  await ctx.close()
+}
+
+console.log('\n— an ordinary night asks nothing —')
+{
+  const { ctx, page } = await open({ lateNight: false })
+  await page.getByTestId('morning-skip').click(); await page.waitForTimeout(400)
+  ok('no late-night question', !(await page.getByTestId('night-sheet').isVisible()))
+  ok('still asks about the MCAT', await page.getByTestId('miss-sheet').isVisible())
+  await page.getByTestId('feeling-later').click(); await page.waitForTimeout(300)
+  ok('"not now" leaves you be', !(await page.locator('.mind-scrim').isVisible()))
+  await page.clock.runFor(121 * 60 * 1000); await page.waitForTimeout(600)
+  ok('and comes back in two hours', await page.getByTestId('miss-sheet').isVisible())
+  await page.getByTestId('feeling-never').click(); await page.waitForTimeout(300)
+  ok('"don’t ask" ends it', !(await page.locator('.mind-scrim').isVisible()))
+
+  console.log('\n— the rail’s own mood sheet —')
+  await page.click('.rail-blob-btn'); await page.waitForTimeout(400)
+  await page.click('.rail-bub-cloud'); await page.waitForTimeout(300)
+  const sheet = page.locator('.rail-sheet')
+  ok('no word under any cloud', (await sheet.locator('.rail-moodpick span').count()) === 0)
+  ok('a gradient under them', await sheet.locator('.mood-grad').isVisible())
+  await sheet.getByTestId('mood-5').click(); await page.waitForTimeout(200)
+  ok('every feeling shows at once, the high ones first', (await sheet.getByTestId('sub-moods').locator('.rail-emo').first().innerText()).trim() === 'Excitement')
+  ok('with the why button', await sheet.getByTestId('mood-why').isVisible())
+  await shot(page, '6-rail-mood')
+  await sheet.getByText('Pride', { exact: true }).click()
+  await sheet.locator('.rail-log').click(); await page.waitForTimeout(400)
+  const cis = await read(page, 'wellness_checkins')
+  ok('it logs with the feeling', cis.length === 1 && cis[0].mood === 5 && cis[0].emotions[0] === 'pride', JSON.stringify(cis))
+  await ctx.close()
+}
+
+console.log('\n— the notification opens the session —')
+{
+  const { ctx, page } = await open({ query: '?morning=1', lateNight: false })
+  ok('?morning=1 offers it straight away', await page.getByTestId('morning-prompt').isVisible())
+  await ctx.close()
+}
+
+console.log(`\n${pass} passed, ${fail} failed`)
+await browser.close(); server.close()
+process.exit(fail ? 1 : 0)

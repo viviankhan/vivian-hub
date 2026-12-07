@@ -7,7 +7,7 @@
 // geocoder's fair-use limit. Until the answer comes back a spot has no name;
 // PLACE_NAMES_EVENT fires when one arrives so screens can redraw.
 // ─────────────────────────────────────────────────────────────
-import { lookupPlaceName } from './placeLookup.js'
+import { lookupPlace } from './placeLookup.js'
 
 export const PLACE_NAMES_EVENT = 'bloom-place-names'
 const KEY = 'bloom_geo_names_v3'   // v3: a failed lookup is retried, not remembered as "no name"
@@ -22,6 +22,21 @@ const read = () => {
   try { cache = JSON.parse(localStorage.getItem(KEY) || '{}') || {} } catch { cache = {} }
   return cache
 }
+// What kind of place the map said each spot is, where it said (see
+// lib/placeKinds.js). Spots named before this existed have no entry; their
+// kind is read from the name instead.
+const KIND_KEY = 'bloom_geo_kinds_v1'
+let kindCache = null
+const readKinds = () => {
+  if (kindCache) return kindCache
+  try { kindCache = JSON.parse(localStorage.getItem(KIND_KEY) || '{}') || {} } catch { kindCache = {} }
+  return kindCache
+}
+// → { kind, sport } | null
+export function spotKind(lat, lng) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null
+  return readKinds()[spot(lat, lng)] || null
+}
 const queue = []
 const pending = new Set()
 let running = false
@@ -31,11 +46,16 @@ async function pump() {
   running = true
   while (queue.length) {
     const { lat, lng, k } = queue.shift()
-    let name = ''
-    try { name = await lookupPlaceName(lat, lng) } catch {}
+    let name = '', found = null
+    try { found = await lookupPlace(lat, lng); name = found.name } catch {}
     const c = read()
     c[k] = name || { miss: Date.now() }
     try { localStorage.setItem(KEY, JSON.stringify(c)) } catch {}
+    if (name && found && found.kind) {
+      const kinds = readKinds()
+      kinds[k] = { kind: found.kind, sport: found.sport || '' }
+      try { localStorage.setItem(KIND_KEY, JSON.stringify(kinds)) } catch {}
+    }
     pending.delete(k)
     try { window.dispatchEvent(new Event(PLACE_NAMES_EVENT)) } catch {}
     await new Promise(r => setTimeout(r, 1200))

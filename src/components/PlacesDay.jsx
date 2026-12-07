@@ -21,12 +21,26 @@
 // (lib/placeNames.js) and can be renamed with the ✎ beside them, which saves
 // a place so later check-ins there carry its name. On other days the card is
 // just the path ("Where you were").
+//
+// Each stay is written down as what it was (lib/placeKinds.js): a climbing
+// gym reads "Climbed at Roca", a restaurant "Ate at Five Guys", and somewhere
+// that is just a place reads as the place. A long stay somewhere you haven't
+// labelled gets one question — "Want to label this place?" — where you give
+// it your own name (Mom's place) and say what kind of place it is.
 // ─────────────────────────────────────────────────────────────
 import { useState } from 'react'
 import { addSavedPlace } from '../lib/places.js'
 import { pushPrefs } from '../lib/prefs.js'
 import { spotName, mapsUrl } from '../lib/placeNames.js'
 import { dayPath } from '../lib/dayPath.js'
+import { kindOfStop } from '../lib/placeLog.js'
+import { PLACE_KINDS, describeStay, kindMeta } from '../lib/placeKinds.js'
+
+// A stay this long somewhere unlabelled is worth one question.
+const ASK_LABEL_MINS = 20
+const NO_KEY = 'bloom_place_label_no'
+const spotId = (r) => `${r.lat.toFixed(3)},${r.lng.toFixed(3)}`
+const readNo = () => { try { return JSON.parse(localStorage.getItem(NO_KEY) || '{}') || {} } catch { return {} } }
 
 const dayBounds = (dateKey) => {
   const [y, m, d] = dateKey.split('-').map(Number)
@@ -60,9 +74,15 @@ export default function PlacesDay({ stops = [], dateKey, extras = null }) {
   const setOpen = (f) => setOpen_(o => { const n = typeof f === 'function' ? f(o) : f; try { localStorage.setItem('bloom_places_open', n ? '1' : '0') } catch {} return n })
   const [naming, setNaming] = useState(null)   // row being named
   const [name, setName] = useState('')
+  const [kind, setKind] = useState('')
+  const [no, setNo] = useState(readNo)
   const [from, to] = dayBounds(dateKey)
   const now = Date.now()
-  const rows = dayPath(stops, { from, to, now, nameOf: spotName })
+  const rows = dayPath(stops, { from, to, now, nameOf: spotName, kindOf: kindOfStop })
+  // The newest long stay somewhere you haven't labelled (and haven't waved off).
+  const toLabel = naming ? null : [...rows].reverse().find(r => r.kind === 'stay' && !r.named && r.mins >= ASK_LABEL_MINS && Number.isFinite(r.lat) && !no[spotId(r)]) || null
+  const startNaming = (r) => { setNaming(r); setName(r.named || r.auto ? r.label : ''); setKind(r.placeKind && r.placeKind !== 'place' ? r.placeKind : '') }
+  const notThis = (r) => { const next = { ...no, [spotId(r)]: Date.now() }; setNo(next); try { localStorage.setItem(NO_KEY, JSON.stringify(next)) } catch {} }
   const here = extras?.now || null
   const plans = extras?.plans || []
   const suggestions = extras?.suggestions || []
@@ -71,9 +91,9 @@ export default function PlacesDay({ stops = [], dateKey, extras = null }) {
   const save = () => {
     const n = name.trim()
     if (!n || !naming) return
-    addSavedPlace({ name: n, lat: naming.lat, lng: naming.lng })
+    addSavedPlace({ name: n, lat: naming.lat, lng: naming.lng, ...(kind ? { kind } : {}) })
     pushPrefs()
-    setNaming(null); setName('')
+    setNaming(null); setName(''); setKind('')
   }
 
   return (
@@ -115,10 +135,13 @@ export default function PlacesDay({ stops = [], dateKey, extras = null }) {
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
                     <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: travel ? 500 : 650, color: travel ? 'var(--muted)' : 'var(--text)', lineHeight: 1.3 }}>
-                      {r.label}
-                      {!travel && !r.named && (
-                        <button type="button" aria-label={`Name ${r.label}`} title="Name this place" data-testid="name-spot"
-                          onClick={() => { setNaming(r); setName(r.auto ? r.label : '') }}
+                      {travel ? r.label : (() => {
+                        const d = describeStay({ label: r.label, kind: r.placeKind, sport: r.sport })
+                        return <><span aria-hidden="true" data-testid="stay-kind" data-kind={d.kind} style={{ marginRight: 5 }}>{d.emoji}</span>{d.activity ? d.text : r.label}</>
+                      })()}
+                      {!travel && (
+                        <button type="button" aria-label={`Label ${r.label}`} title="Label this place" data-testid="name-spot"
+                          onClick={() => startNaming(r)}
                           style={{ marginLeft: 6, padding: '0 4px', border: 'none', background: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: 12 }}>✎</button>
                       )}
                     </span>
@@ -139,13 +162,41 @@ export default function PlacesDay({ stops = [], dateKey, extras = null }) {
         </ol>
       )}
 
+      {toLabel && (
+        <div data-testid="label-ask" style={{ marginTop: 12, padding: '10px 11px', borderRadius: 12, background: '#F4F1F8' }}>
+          <div style={{ fontSize: 13, color: 'var(--text)', lineHeight: 1.45 }}>
+            You were at <b>{toLabel.auto ? toLabel.label : 'a spot with no name'}</b> for {dur(toLabel.mins)}{toLabel.ongoing ? ' so far' : ''}. Want to label it — like “Mom’s place”?
+          </div>
+          <div style={{ display: 'flex', gap: 6, marginTop: 7, flexWrap: 'wrap' }}>
+            <button type="button" data-testid="label-yes" style={smallBtn(true)} onClick={() => startNaming(toLabel)}>Label it</button>
+            <button type="button" data-testid="label-no" style={smallBtn(false)} onClick={() => notThis(toLabel)}>Not this place</button>
+            <a href={mapsUrl(toLabel.lat, toLabel.lng, toLabel.auto ? toLabel.label : '')} target="_blank" rel="noopener noreferrer"
+              style={{ ...smallBtn(false), textDecoration: 'none', color: 'var(--teal)' }}>Map ↗</a>
+          </div>
+        </div>
+      )}
+
       {naming && (
-        <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
-          <input autoFocus value={name} onChange={e => setName(e.target.value)} onKeyDown={e => e.key === 'Enter' && save()}
-            placeholder="e.g. Home, Mayo parking, Lab" aria-label="Name for this place"
-            style={{ flex: 1, minWidth: 0, padding: '8px 10px', borderRadius: 10, border: '1px solid var(--border)', fontSize: 13, fontFamily: 'DM Sans,sans-serif' }} />
-          <button type="button" onClick={save} disabled={!name.trim()} style={smallBtn(true)}>Save</button>
-          <button type="button" onClick={() => setNaming(null)} style={{ ...smallBtn(false), color: 'var(--muted)' }}>Cancel</button>
+        <div style={{ marginTop: 12 }} data-testid="label-form">
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input autoFocus value={name} onChange={e => setName(e.target.value)} onKeyDown={e => e.key === 'Enter' && save()}
+              placeholder="e.g. Mom’s place, Home, Lab" aria-label="Name for this place"
+              style={{ flex: 1, minWidth: 0, padding: '8px 10px', borderRadius: 10, border: '1px solid var(--border)', fontSize: 13, fontFamily: 'DM Sans,sans-serif' }} />
+            <button type="button" onClick={save} disabled={!name.trim()} style={smallBtn(true)} data-testid="label-save">Save</button>
+            <button type="button" onClick={() => setNaming(null)} style={{ ...smallBtn(false), color: 'var(--muted)' }}>Cancel</button>
+          </div>
+          <div style={{ ...kicker, margin: '10px 0 6px' }}>What kind of place? <span style={{ fontWeight: 500, textTransform: 'none', letterSpacing: 0 }}>optional</span></div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {PLACE_KINDS.filter(k => k.id !== 'place').map(k => (
+              <button key={k.id} type="button" aria-pressed={kind === k.id} data-testid={`kind-${k.id}`} onClick={() => setKind(kind === k.id ? '' : k.id)}
+                style={{ ...smallBtn(false), fontWeight: 600, borderColor: kind === k.id ? 'var(--forest)' : 'var(--border)', background: kind === k.id ? 'color-mix(in srgb, var(--forest) 12%, white)' : 'white' }}>
+                <span aria-hidden="true">{k.emoji}</span> {k.label}
+              </button>
+            ))}
+          </div>
+          {kind && kindMeta(kind).activity && (
+            <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 7, lineHeight: 1.4 }}>Time here will also go in your time log as “{kindMeta(kind).activity}”.</div>
+          )}
         </div>
       )}
 

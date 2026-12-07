@@ -6,6 +6,7 @@
 // Both are free and keyless; callers keep to about one lookup a second.
 // ─────────────────────────────────────────────────────────────
 import { nameFromOverpass, nameFromNominatim, overpassQuery, isStrongNominatim } from './placeLookupPure.js'
+import { kindFromOsm } from './placeKinds.js'
 
 async function withTimeout(url, opts, ms) {
   const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null
@@ -26,7 +27,11 @@ async function fromNominatim(lat, lng) {
     const res = await withTimeout(url, { headers: { Accept: 'application/json' } }, 10000)
     if (!res.ok) { note({ lat, lng, nominatim: res.status }); return { name: '', strong: false } }
     const r = await res.json()
-    return { name: nameFromNominatim(r), strong: isStrongNominatim(r) }
+    // What kind of place the map says it is (a restaurant, a climbing gym), so
+    // a stay there can be logged as what you did (lib/placeKinds.js).
+    const tags = r.extratags || {}
+    const kind = kindFromOsm({ category: r.category || r.class || '', type: r.type || '', tags })
+    return { name: nameFromNominatim(r), strong: isStrongNominatim(r), kind, sport: String(tags.sport || '') }
   } catch (e) { note({ lat, lng, nominatim: String(e?.name || e) }); return { name: '', strong: false } }
 }
 async function fromOverpass(lat, lng) {
@@ -46,10 +51,15 @@ async function fromOverpass(lat, lng) {
 // Five Guys). Only when all it has is a street, a bare house number or a
 // nameless lot does Overpass get asked what building / lot / campus the
 // point is inside. Whichever names it best wins; a street is the floor.
-export async function lookupPlaceName(lat, lng) {
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return ''
+export async function lookupPlace(lat, lng) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return { name: '', kind: '', sport: '' }
   const nom = await fromNominatim(lat, lng)
-  if (nom.strong) return nom.name
+  if (nom.strong) return { name: nom.name, kind: nom.kind || '', sport: nom.sport || '' }
   const over = await fromOverpass(lat, lng)
-  return over || nom.name
+  // Overpass named the building the point is inside; Nominatim's kind was for
+  // whatever was nearest, which is no longer the thing being named.
+  return over ? { name: over, kind: '', sport: '' } : { name: nom.name, kind: nom.kind || '', sport: nom.sport || '' }
+}
+export async function lookupPlaceName(lat, lng) {
+  return (await lookupPlace(lat, lng)).name
 }

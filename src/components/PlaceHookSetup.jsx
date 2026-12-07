@@ -5,7 +5,7 @@
 // and when located items really started and ended, even with Bloom closed.
 // See lib/placeHooks.js.
 import { useState, useEffect } from 'react'
-import { getPlaceHookKey, checkinUrl } from '../lib/placeHooks.js'
+import { getPlaceHookKey, checkinUrl, owntracksUrl, signalUrl, fetchLastReceived } from '../lib/placeHooks.js'
 
 const btn = { width:'100%', padding:'10px', borderRadius:10, border:'1px solid var(--border)', background:'white', color:'var(--text)', fontWeight:600, fontSize:13, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }
 const head = { fontSize:10, color:'var(--muted)', letterSpacing:1, textTransform:'uppercase', margin:'14px 0 4px' }
@@ -17,6 +17,30 @@ export default function PlaceHookSetup({ startOpen = false }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [copied, setCopied] = useState(false)
+
+  // What has actually arrived, so "is it recording?" has an answer on screen.
+  const [last, setLast] = useState(null)
+  const [copiedWhat, setCopiedWhat] = useState('')
+  useEffect(() => {
+    if (!open) return
+    let alive = true
+    const load = () => fetchLastReceived().then(r => { if (alive) setLast(r) }).catch(() => {})
+    load()
+    const t = setInterval(load, 30000)
+    return () => { alive = false; clearInterval(t) }
+  }, [open])
+  const copyText = async (what, text) => {
+    try { await navigator.clipboard.writeText(text); setCopiedWhat(what) }
+    catch { window.prompt('Copy this link:', text) }
+    setTimeout(() => setCopiedWhat(''), 2000)
+  }
+  const ago = (ms) => {
+    const m = Math.round((Date.now() - ms) / 60000)
+    if (m < 1) return 'just now'
+    if (m < 60) return `${m} min ago`
+    if (m < 48 * 60) return `${Math.round(m / 60)} h ago`
+    return `${Math.round(m / 1440)} days ago`
+  }
 
   const loadKey = async (fresh = false) => {
     setBusy(true); setErr('')
@@ -41,14 +65,51 @@ export default function PlaceHookSetup({ startOpen = false }) {
       <button type="button" onClick={() => setOpen(o => !o)}
         style={{ display:'flex', alignItems:'center', width:'100%', gap:8, padding:0, border:'none', background:'none', cursor:'pointer', fontFamily:'DM Sans,sans-serif', textAlign:'left' }}>
         <span style={{ flex:1, minWidth:0 }}>
-          <span style={{ display:'block', fontSize:13.5, fontWeight:500, color:'var(--text)' }}>iPhone check-ins</span>
-          <span style={{ display:'block', fontSize:11, color:'var(--muted)', marginTop:1, lineHeight:1.35 }}>Know where you were all day, even with Bloom closed. One shortcut, used by every place.</span>
+          <span style={{ display:'block', fontSize:13.5, fontWeight:500, color:'var(--text)' }}>Location &amp; phone signals</span>
+          <span style={{ display:'block', fontSize:11, color:'var(--muted)', marginTop:1, lineHeight:1.35 }}>Record where you are and when the phone is in use, even with Bloom closed.</span>
         </span>
         <span style={{ fontSize:9, color:'var(--muted)' }}>{open ? '▲' : '▼'}</span>
       </button>
       {open && (
         <div style={{ marginTop:10 }}>
-          <div style={head}>Once: make the shortcut</div>
+          <div data-testid="hook-status" style={{ fontSize:12, lineHeight:1.5, padding:'8px 10px', borderRadius:10, background: last?.ping ? '#E7F3EC' : '#FDEFD9', color: last?.ping ? '#2F6B4F' : '#9A4B0B' }}>
+            {!last ? 'Checking what Bloom has received…'
+              : last.error ? `Bloom couldn’t read your check-ins: ${last.error}`
+              : last.ping ? `Location is arriving: last check-in ${ago(last.ping.at)}.`
+              : 'No location has arrived yet. Until one does, Bloom only knows where you are while it’s open.'}
+            {last && !last.error && (last.signal ? ` Last phone signal ${ago(last.signal.at)} (${last.signal.name}).` : ' No phone signals yet.')}
+          </div>
+
+          <div style={head}>Easiest: the OwnTracks app</div>
+          <ol style={steps}>
+            <li>Install <b>OwnTracks</b> and allow location <b>Always</b>.</li>
+            <li>In its settings, set the mode to <b>HTTP</b> and paste this as the <b>URL</b>:</li>
+          </ol>
+          <button type="button" disabled={!key} onClick={() => copyText('ot', owntracksUrl(key))} style={{ ...btn, margin:'8px 0' }}>{copiedWhat === 'ot' ? 'Copied ✓' : 'Copy OwnTracks URL'}</button>
+          <div style={{ fontSize:10.5, color:'var(--muted)', lineHeight:1.45 }}>
+            It then reports where the phone is in the background, with no automations. Its “significant changes” mode is easy on the battery; “move” mode is more exact. Come back here after a walk: the line above should say a check-in arrived.
+          </div>
+
+          <div style={head}>Phone signals: so Bloom knows when you’re up</div>
+          <div style={{ fontSize:11.5, color:'var(--muted)', lineHeight:1.5 }}>
+            A web app can’t see your screen, so Bloom can’t tell the phone is on by itself. In <b>Shortcuts → Automation</b>, make an automation for each of these that runs <b>Get Contents of URL</b> with its link (Run Immediately):
+          </div>
+          {[
+            ['active', 'When I open an app', 'Trigger: App → pick the apps you use most → Is Opened. This is what tells Bloom the phone is in use late at night.'],
+            ['awake', 'When I wake up', 'Trigger: Alarm → Is Stopped, or Sleep → Waking Up. Also sends the good-morning notification.'],
+            ['asleep', 'When I go to bed', 'Trigger: Sleep → Bedtime Begins, or the Sleep Focus turning on.'],
+            ['plug', 'When I plug in to charge', 'Trigger: Charger → Is Connected. Optional.'],
+          ].map(([sig, title, how]) => (
+            <div key={sig} style={{ marginTop:8 }}>
+              <button type="button" disabled={!key} data-testid={`signal-${sig}`} onClick={() => copyText(sig, signalUrl(key, sig))} style={btn}>{copiedWhat === sig ? 'Copied ✓' : `Copy link: ${title}`}</button>
+              <div style={{ fontSize:10.5, color:'var(--muted)', lineHeight:1.45, marginTop:3 }}>{how}</div>
+            </div>
+          ))}
+          <div style={{ fontSize:10.5, color:'var(--muted)', lineHeight:1.45, marginTop:8 }}>
+            Trigger names differ a little between iOS versions. Without these, bedtime is read from the last time Bloom itself was open and the last time the phone moved.
+          </div>
+
+          <div style={head}>Or: a shortcut per place</div>
           <ol style={steps}>
             <li>In <b>Shortcuts</b>, on the <b>Shortcuts</b> tab, tap <b>+</b> and name it <b>Bloom check-in</b>.</li>
             <li>Add the action <b>Get Current Location</b>.</li>
