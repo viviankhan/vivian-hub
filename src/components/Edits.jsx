@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Strength is a slider, and good states are not rated at all',
+    changes: [
+      '"How strong is it?" is one slider now, from barely there to the worst it gets. All the way left clears it',
+      'A good or steady state (Healthy, Well-rested, Calm, Focused, and any of your own whose name says so: fine, okay, stable, better…) no longer asks how strong it is. "Healthy, 9 out of 10, worst it gets" was backwards',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'A body check after a low mood or a rough pattern',
     changes: [
       'When you log a low mood, Bloom follows up with "How is your body feeling?" Tap anything that applies (migraine, nauseous, fatigued, your own) and it starts that condition now, or say your body feels fine',

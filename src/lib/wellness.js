@@ -361,6 +361,14 @@ export const DEFAULT_EFFECTS = [
 // A couple of effects read as "good" — used only to phrase insights kindly and
 // to tint the chip; it never changes the math.
 export const POSITIVE_EFFECTS = new Set(['fx-rested', 'fx-calm', 'fx-focused'])
+// A good or steady state (well-rested, calm, healthy, fine) is not something
+// with a severity: asking "how strong, 1 to worst it gets" of "Healthy" is
+// backwards. The built-in good ones, and any you add whose name says so.
+const GOOD_STATE = /\b(health(y|ier)?|well|rested|calm|relaxed|fine|okay|ok|good|great|stable|steady|normal|focused|energi[sz]ed|energetic|happy|content|clear(-| )?headed|refreshed|peaceful|better)\b/i
+export function isGoodState(fx) {
+  if (!fx) return false
+  return POSITIVE_EFFECTS.has(fx.id) || GOOD_STATE.test(String(fx.name || ''))
+}
 
 // A soft swatch palette for custom conditions — muted, on-brand, all legible
 // with white or dark text (iconColorOn picks per swatch). Shared by both the

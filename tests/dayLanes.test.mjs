@@ -8,6 +8,7 @@ eq('energy puffs it up or shrinks it; 3 leaves it', [W.cloudScale(1), W.cloudSca
 eq('healthy lightens, sick darkens, unsaid leaves it', [W.cloudShade('#808080', 5), W.cloudShade('#808080', 1), W.cloudShade('#808080', null), W.cloudShade('#808080', 3)], ['#c6c6c6', '#404040', '#808080', '#808080'])
 eq('its colour is the feelings tagged, mixed', [W.cloudTint(['sadness']), W.cloudTint([]), W.cloudTint(['sadness', 'anger'])], ['#7fa8c9', W.CLOUD_PLAIN, '#ad999e'])
 eq('sad rains, happy glimmers, anxious is windswept', [W.weatherOf(['sadness']), W.weatherOf(['gratitude', 'pride']), W.weatherOf(['anxiety', 'loneliness']), W.weatherOf(['anger']), W.weatherOf(['emo-custom'])], [['rain'], ['glimmer'], ['wind', 'rain'], ['storm'], []])
+eq('good or steady states have no severity', ['Healthy', 'Well-rested', 'Feeling okay', 'Migraine', 'In pain', 'Unwell', 'Anxious'].map(n => W.isGoodState({ name: n })), [true, true, true, false, false, false, false])
 console.log('— lanes —')
 const apps = L.appMarks([{ app: 'ChatGPT', s: 8 * H, e: 9 * H }, { app: 'Spotify', s: 8.5 * H, e: 8.7 * H }, { app: 'Prime Video', s: 10 * H, e: 11 * H }, { app: 'Blip', s: 12 * H, e: 12 * H + 20000 }], day)
 eq('an app stretch each, overlapping ones side by side, blips dropped', apps.map(a => [a.glyph, a.col, a.label]), [['C', 0, 'ChatGPT'], ['S', 1, 'Spotify'], ['PV', 0, 'Prime Video']])

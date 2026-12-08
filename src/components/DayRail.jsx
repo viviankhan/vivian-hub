@@ -63,7 +63,7 @@ import {
   DEFAULT_EFFECTS, POSITIVE_EFFECTS, makeEffect, EFFECT_COLORS, isActive, activeEpisode, startEpisode, endEpisode, setEpisodeNote,
   setEpisodePhotos, patchEpisode, patchCheckin, addEpisode, setEpisodeIntensity,
   atTimeOn, timeOf, spanOk, spanMinutes,
-  INTENSITY_MAX, intensityLabel, intensityColor,
+  INTENSITY_MAX, intensityLabel, intensityColor, isGoodState,
   episodeMinutes, fmtDuration, applyCheckIn, awardPetals,
 } from '../lib/wellness.js'
 
@@ -822,11 +822,11 @@ const nowHHMM = () => {
 }
 const hhmmMins = (t) => { const [h, m] = String(t || '').split(':').map(Number); return (h || 0) * 60 + (m || 0) }
 
-// ── Intensity — the 1–10 dot scale a condition is felt at ───────
+// ── Intensity — how strongly a condition is felt, 1–10 ──────────
 // The same 0–10 scale a doctor asks in, so a span read back off the rail can be
-// quoted straight into a visit. The dots grow and warm left to right; every dot
-// up to the one you pick fills, the way a pain chart reads. Tapping the current
-// value again clears it — a rating is always optional.
+// quoted straight into a visit. One slider: drag it anywhere from barely there
+// to the worst it gets; all the way left clears it, since a rating is always
+// optional. (Good or steady states don't get one at all: see isGoodState.)
 function IntensityScale({ value, onChange, label = 'How strong is it?' }) {
   const v = value || 0
   return (
@@ -837,23 +837,13 @@ function IntensityScale({ value, onChange, label = 'How strong is it?' }) {
           ? <b style={{ color: intensityColor(v) }}>{v}/{INTENSITY_MAX} · {intensityLabel(v)}</b>
           : <span className="rail-scale-skip">optional</span>}
       </div>
-      <div className="rail-scale-dots" role="radiogroup" aria-label={label}>
-        {Array.from({ length: INTENSITY_MAX }, (_, i) => i + 1).map(n => {
-          const filled = n <= v
-          return (
-            <button key={n} type="button" role="radio" aria-checked={n === v} aria-label={`${n} out of ${INTENSITY_MAX}`}
-              className={`rail-scale-dot ${filled ? 'on' : ''} ${n === v ? 'peak' : ''}`}
-              onClick={() => onChange(n === v ? null : n)}
-              style={{
-                width: 13 + n * 1.4, height: 13 + n * 1.4,
-                ...(filled ? { background: intensityColor(v), borderColor: intensityColor(v) } : {}),
-              }}>
-              <span>{n}</span>
-            </button>
-          )
-        })}
+      <div className={`mood-grad slide ${v ? '' : 'unset'}`}>
+        <i style={{ background: `linear-gradient(90deg, ${[1, 4, 7, 10].map(n => intensityColor(n)).join(', ')})` }} aria-hidden="true" />
+        <input type="range" className="mood-slide" min="0" max={INTENSITY_MAX} step="1" value={v} data-testid="intensity-slider"
+          aria-label={label} aria-valuetext={v ? `${v} out of ${INTENSITY_MAX}, ${intensityLabel(v)}` : 'Not set'}
+          onChange={e => { const n = Number(e.target.value); onChange(n > 0 ? n : null) }} />
+        <span aria-hidden="true">barely there</span><span aria-hidden="true">worst it gets</span>
       </div>
-      <div className="rail-scale-ends"><span>Barely there</span><span>Worst it gets</span></div>
     </div>
   )
 }
@@ -1374,13 +1364,14 @@ function StatusSheet({ effects, episodes, byId, timed, isToday, dayName, onAdd, 
               isToday={isToday} dayName={dayName} endPlaceholder="still going"
               openEndHint="No end time — this keeps running until you end it." />
           )}
-          <IntensityScale value={intensity} onChange={setIntensity}
-            label={`How strong is the ${(byId.get(pick)?.name || '').toLowerCase()}?`} />
-          <textarea className="rail-note" placeholder={`Describe the ${(byId.get(pick)?.name || '').toLowerCase()} — as much or as little as you like`} value={note} onChange={e => setNote(e.target.value)} rows={2} />
+          {/* A good or steady state has no severity to rate. */}
+          {!isGoodState(byId.get(pick)) && <IntensityScale value={intensity} onChange={setIntensity}
+            label={`How strong is the ${(byId.get(pick)?.name || '').toLowerCase()}?`} />}
+          <textarea className="rail-note" placeholder={isGoodState(byId.get(pick)) ? 'Anything to note? (only if you want to)' : `Describe the ${(byId.get(pick)?.name || '').toLowerCase()} — as much or as little as you like`} value={note} onChange={e => setNote(e.target.value)} rows={2} />
           <PhotoPicker photos={photos} onChange={setPhotos} label="Add a photo" />
           {clash && <div className="rail-when-warn">{byId.get(pick)?.name} is already running. Give this stretch an end time, or end the running one first.</div>}
           <button className="rail-log" disabled={!whenOk(timed, start, end) || clash}
-            onClick={() => onAdd(pick, note, photos, timed ? { start, end } : null, intensity)}>
+            onClick={() => onAdd(pick, note, photos, timed ? { start, end } : null, isGoodState(byId.get(pick)) ? null : intensity)}>
             {timed && end ? 'Log this time frame' : 'Start tracking this'}
           </button>
         </>
@@ -1525,7 +1516,7 @@ function DetailPopover({ item, dateKey, isToday, onClose, onRemovePhoto, onSaveT
       <div className="rail-detail" onClick={(e) => e.stopPropagation()}>
         <div className="rail-detail-head"><span className="rail-detail-ico" style={{ background: item.fx.color, color: iconColorOn(item.fx.color) }}><EffectIcon icon={item.fx.icon} size={16} /></span><b>{item.fx.name}</b></div>
         {times}
-        {rating
+        {isGoodState(item.fx) ? null : rating
           ? (
             <div className="rail-span-edit-box">
               <IntensityScale value={v || null} onChange={(n) => onSaveIntensity?.(n)} label="How strong was it?" />
