@@ -11,7 +11,8 @@
 //   appSessions(events)  → [{ app, s, e, exact }]   one per open
 //   usageByDay(sessions) → { 'YYYY-MM-DD': { opens, mins, firstMs, lastMs, nightMins, apps: [{ app, opens, mins }] } }
 //
-// A session ends at its app's "close", else at the next open of anything,
+// A session ends at its app's own "close" (even if other apps opened over it:
+// picture-in-picture), else at the next open of anything,
 // else after GUESS_MIN — and never runs past CAP_MIN without a close, since
 // a phone left on a table is not use. Without "close" signals the minutes
 // are an estimate; the opens and the times are exact either way.
@@ -40,7 +41,19 @@ export function appSessions(events) {
     const r = rows[i]
     if (r.what !== 'open') continue
     let end = null, exact = false
-    for (let j = i + 1; j < rows.length; j++) {
+    // An app that reports its own "closed" runs until then, even while other
+    // apps open over it: a show playing picture-in-picture is still on. So
+    // look first for this app's own next event; only without a close of its
+    // own does the next app opening end it.
+    if (r.app) {
+      for (let j = i + 1; j < rows.length; j++) {
+        const n = rows[j]
+        if (n.app !== r.app) continue
+        if (n.what === 'close' && n.t - r.t <= CAP_CLOSED_MIN * MIN) { end = n.t; exact = true }
+        break
+      }
+    }
+    for (let j = i + 1; end == null && j < rows.length; j++) {
       const n = rows[j]
       if (n.what === 'close' && (n.app === r.app || !n.app || !r.app)) { end = n.t; exact = true; break }
       if (n.what === 'open') { end = n.t; break }

@@ -297,7 +297,8 @@ Deno.serve(async (req) => {
       const lq = await db(`place_events?user_id=eq.${owner.user_id}&kind=eq.signal&task_id=in.(${ids.map(x => `"${x}"`).map(encodeURIComponent).join(',')})&select=task_id,at&order=at.desc&limit=1`)
       const [lastOne] = lq.ok ? await lq.json() : []
       let wasOpen = lastOne && String(lastOne.task_id).startsWith('open') && Date.now() - Date.parse(lastOne.at) < TOGGLE_STALE_MS
-      if (wasOpen && app) {
+      // (Not for video apps: they keep playing picture-in-picture over other apps.)
+      if (wasOpen && app && !/crunchyroll|youtube|netflix|hulu|disney|prime video|max|twitch|facetime|plex|vlc|tv\b/i.test(app)) {
         // Only one app is in front at a time. If a different app has opened
         // since this one did (and not just now, as part of this same switch),
         // this one was already left — its "closed" never arrived — so this is

@@ -219,6 +219,9 @@ console.log('\n— phone use, recorded by the phone —')
   const night = S.findNight(S.buildMarks({ events: [...ev, sig('2026-12-06T11:30', 'open:Instagram')], sessions: U.appSessions([...ev, sig('2026-12-06T11:30', 'open:Instagram')]) }), '2026-12-05', ms('2026-12-06T14:00'))
   eq('up until 4:53 AM, seen from the phone alone', [night.bedMs, night.bedSrc, night.wakeMs, S.isLateNight(night)], [ms('2026-12-06T04:53'), 'phone', ms('2026-12-06T11:30'), true])
   eq('a phone left on is not hours of use', Math.round((U.appSessions([sig('2026-12-06T09:00', 'open:Maps'), sig('2026-12-06T12:00', 'open:Mail')])[0].e - ms('2026-12-06T09:00')) / 60000), 3)
+  // A show playing picture-in-picture while other apps are opened over it.
+  const pip = U.appSessions([sig('2026-12-07T23:00', 'open:Crunchyroll'), sig('2026-12-07T23:05', 'open:Messages'), sig('2026-12-07T23:07', 'close:Messages'), sig('2026-12-07T23:48', 'close:Crunchyroll')])
+  eq('an app runs until its own close, even with others opened over it', pip.map(x => [x.app, Math.round((x.e - x.s) / 60000), x.exact]), [['Crunchyroll', 48, true], ['Messages', 2, true]])
   eq('other signals are not app use', U.appSessions([sig('2026-12-06T07:00', 'awake'), sig('2026-12-06T23:00', 'plug')]), [])
 }
 
