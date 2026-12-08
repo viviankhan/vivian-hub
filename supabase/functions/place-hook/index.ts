@@ -296,7 +296,16 @@ Deno.serve(async (req) => {
       const ids = app ? [`open:${app}`, `close:${app}`] : ['open', 'close']
       const lq = await db(`place_events?user_id=eq.${owner.user_id}&kind=eq.signal&task_id=in.(${ids.map(x => `"${x}"`).map(encodeURIComponent).join(',')})&select=task_id,at&order=at.desc&limit=1`)
       const [lastOne] = lq.ok ? await lq.json() : []
-      const wasOpen = lastOne && String(lastOne.task_id).startsWith('open') && Date.now() - Date.parse(lastOne.at) < TOGGLE_STALE_MS
+      let wasOpen = lastOne && String(lastOne.task_id).startsWith('open') && Date.now() - Date.parse(lastOne.at) < TOGGLE_STALE_MS
+      if (wasOpen && app) {
+        // Only one app is in front at a time. If a different app has opened
+        // since this one did (and not just now, as part of this same switch),
+        // this one was already left — its "closed" never arrived — so this is
+        // it being opened again, not closed.
+        const oq = await db(`place_events?user_id=eq.${owner.user_id}&kind=eq.signal&task_id=like.open:*&at=gt.${encodeURIComponent(lastOne.at)}&select=task_id,at&order=at.desc&limit=1`)
+        const [other] = oq.ok ? await oq.json() : []
+        if (other && other.task_id !== `open:${app}` && Date.now() - Date.parse(other.at) > 5000) wasOpen = false
+      }
       what = wasOpen ? 'close' : 'open'
     }
     const stored = app ? `${what}:${app}` : what
