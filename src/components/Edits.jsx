@@ -5,6 +5,18 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Insights opens on "the study of you"',
+    changes: [
+      'Insights now opens on a new page, You. You are the subject and Bloom keeps the notebook: it reads when your phone is first and last used, how long it is on, what you planned against what happened, the moods you log and when you reach work',
+      'Findings: plain statements about how you run, each with how many days it rests on and how sure it is. They start broad (when you get up, how much of a plan happens) and get more specific as days add up: weekdays against weekends and the time of day your mood dips after a week; what follows what (how a late night changes the next day) after two weeks',
+      'Mark any finding True or Not me. Not me is kept, and Bloom stops leaning on it',
+      'Predictions: each evening it writes down what it expects of tomorrow (when you will get up, phone time, when you will reach work, where your mood will sit, whether a morning plan will slip). Nothing is changed afterwards',
+      'The score: every past prediction is checked against what actually happened and the hit rate is shown. That number is the honest measure of how well it knows you',
+      'It lists what is still out of reach and how many more days of records each needs. The older charts are all still there, on the tabs beside it',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Search looks through everything',
     changes: [
       'Search only ever looked at task names, events and things you finished. It now covers everything you have written or logged: a task\'s notes, subtasks, who it was with, where and its label; repeating tasks; the thought journal; day notes; the thoughts board; notes; mood check-ins (the why and the feelings); conditions and their notes; logged time; papers; saved places',

@@ -1,0 +1,56 @@
+// The study page: findings from the records, predictions written down, scored, and your marks kept.
+import { chromium } from 'playwright'
+import { fileURLToPath } from 'node:url'
+import http from 'node:http'
+import { readFileSync, existsSync } from 'node:fs'
+import { extname, join, normalize } from 'node:path'
+const DIST = fileURLToPath(new URL('../dist', import.meta.url)).replace(/\/$/, ''), BASE = '/bloom/'
+const TYPES = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css' }
+const server = http.createServer((req, res) => {
+  let p = decodeURIComponent(req.url.split('?')[0]); if (!p.startsWith(BASE)) { res.writeHead(404); res.end(); return }
+  p = p.slice(BASE.length) || 'index.html'; const file = normalize(join(DIST, p))
+  if (!existsSync(file) || !extname(file)) { res.writeHead(200, {'Content-Type':'text/html'}); res.end(readFileSync(join(DIST,'index.html'))); return }
+  res.writeHead(200, {'Content-Type': TYPES[extname(file)] || 'application/octet-stream'}); res.end(readFileSync(file))
+})
+await new Promise(r => server.listen(4193, r))
+const browser = await chromium.launch()
+let pass = 0, fail = 0
+const ok = (n, c, x='') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, x) } }
+const ctx = await browser.newContext({ viewport:{width:430,height:1000}, serviceWorkers:'block' })
+const page = await ctx.newPage()
+await page.clock.install({ time: new Date(2026, 11, 8, 15, 0) })
+await page.goto(`http://localhost:4193${BASE}`, { waitUntil:'networkidle' })
+await page.evaluate(() => {
+  const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+  const key = (i) => { const d = new Date(2026, 11, 8 - i); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+  const checkins = []
+  for (let i = 0; i < 12; i++) {
+    checkins.push({ id: 'm' + i, date: key(i), mood: 2, moodFine: 2.2, emotions: [], note: '', photos: [], ts: new Date(2026, 11, 8 - i, 9, 0).toISOString() })
+    checkins.push({ id: 'e' + i, date: key(i), mood: 4, moodFine: 4.1, emotions: [], note: '', photos: [], ts: new Date(2026, 11, 8 - i, 20, 0).toISOString() })
+  }
+  set('wellness_checkins', checkins)
+  set('commitments', []); set('commitment_meta', {})
+  set('recurring_tasks_v2', [{ id: 'r-b', label: '7:35 AM — Breakfast', days: [], startDate: null }, { id: 'r-m', label: '8:00 PM — Take notes', days: [], startDate: null }])
+  set('recurring_meta', { 'r-b': { freq: 'daily', durationMins: 15 }, 'r-m': { freq: 'daily', durationMins: 15 } })
+  const done = {}; for (let i = 1; i < 12; i++) done[`${key(i)}_r-m`] = true
+  set('completions', done)
+  // Yesterday Bloom predicted today's mood; today's average is about 2.2 so far (the 8 PM one has not happened).
+  set('study', { since: key(11), predictions: { [key(1)]: [{ id: key(1) + ':mood', kind: 'mood', forDate: key(1), lo: 2.5, hi: 3.9, text: 'If you log a mood, it will average between 2.5 and 3.9.', basis: 'test' }, { id: key(1) + ':wake', kind: 'wake', forDate: key(1), lo: 400, hi: 460, text: 'You will first pick up your phone between 6:40 AM and 7:40 AM.', basis: 'test' }] } })
+})
+await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
+for (let i = 0; i < 6 && await page.locator('.mind-scrim').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').last().click(); await page.waitForTimeout(400) }
+await page.locator('.nav-btn', { hasText: 'Insights' }).first().dispatchEvent('click'); await page.waitForTimeout(900)
+const text = async () => page.locator('[data-testid="study"]').innerText()
+ok('Insights opens on the study of you', await page.locator('[data-testid="study"]').count() === 1 && /Day 12 of observation/.test(await text()), (await text().catch(() => 'none')).slice(0, 200))
+const found = await page.$$eval('[data-testid="study-finding"]', e => e.map(x => x.innerText))
+ok('it states your mood, with what it rests on', found.some(t => /Your logged mood averages 3\.\d of 5/.test(t) && /from 12 days/.test(t)), JSON.stringify(found).slice(0, 400))
+ok('and, with a week of records, when in the day it dips', found.some(t => /lowest in the mornings \(2\.2\) and highest in the evenings \(4\.1\)/.test(t)), JSON.stringify(found).slice(0, 600))
+ok('and which plan slips', found.some(t => /“?"?Breakfast"? is the plan that slips most/.test(t)), JSON.stringify(found).slice(0, 800))
+ok('tomorrow\'s predictions are written down', await page.locator('[data-testid="study-prediction"]').count() >= 1 && Object.keys(JSON.parse(await page.evaluate(() => localStorage.getItem('vivian_study'))).predictions).includes('2026-12-09'))
+ok('yesterday\'s were checked: the mood one came true, the wake one had nothing to check', /1 of 1 predictions came true/.test(await text()) && /nothing recorded to check it against/.test(await text()), (await page.locator('[data-testid="study-score"]').innerText().catch(() => 'no score')))
+await page.locator('[data-testid="study-finding"]').first().getByRole('button', { name: 'Not me' }).click(); await page.waitForTimeout(400)
+ok('"Not me" is kept', Object.values(JSON.parse(await page.evaluate(() => localStorage.getItem('vivian_study'))).feedback || {}).includes('no') && /You said this isn’t you/.test(await text()))
+ok('it says what more days will open', /still out of reach/i.test(await text()) && /what follows what/i.test(await text()))
+await ctx.close(); await browser.close(); server.close()
+console.log(`\n${pass} passed, ${fail} failed`)
+process.exit(fail ? 1 : 0)

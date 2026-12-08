@@ -14,6 +14,7 @@
 // ─────────────────────────────────────────────────────────────
 import { useMemo, useState } from 'react'
 import PlacesDay from './PlacesDay.jsx'
+import StudyView from './StudyView.jsx'
 import { Icon } from './IconPicker.jsx'
 import { Glyph } from '../lib/glyphs.jsx'
 import Segmented, { useRememberedView } from './Segmented.jsx'
@@ -32,6 +33,7 @@ import {
 } from '../lib/wellness.js'
 
 const VIEWS = [
+  { id: 'study',  label: 'You',         glyph: 'sparkle' },
   { id: 'time',   label: 'Time',        glyph: 'clock' },
   { id: 'skills', label: 'Skills',      glyph: 'target' },
   { id: 'places', label: 'Places',      glyph: 'pin' },
@@ -192,9 +194,9 @@ function LogTimeCard({ categories, onSave, onClose }) {
 }
 
 // ── The tab ────────────────────────────────────────────────────
-export default function Informatics({ commitments = [], recurringTasks = [], completions = {}, log = [], categories = [], timeLogs = [], addTimeLog, deleteTimeLog, wlCheckins = [], wlEffects, wlEpisodes = [], placeStops = [], appUse = [], stateCard = null, placesExtras = null }) {
+export default function Informatics({ commitments = [], recurringTasks = [], completions = {}, log = [], categories = [], timeLogs = [], addTimeLog, deleteTimeLog, wlCheckins = [], wlEffects, wlEpisodes = [], placeStops = [], appUse = [], stateCard = null, placesExtras = null, scheduledOn = null }) {
   const tf = useTimeframe()
-  const [view, setView] = useRememberedView('bloom_insights_view', 'time', VIEWS.map(v => v.id))
+  const [view, setView] = useRememberedView('bloom_insights_view2', 'study', VIEWS.map(v => v.id))
   const [query, setQuery] = useState('')
   const [asked, setAsked] = useState('')      // the submitted question
   const [logOpen, setLogOpen] = useState(false)
@@ -627,6 +629,8 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
         )
       )}
 
+      {/* The front page: findings about you, predictions, and how they have gone. */}
+      {view === 'study' && <StudyView sessions={appUse} checkins={wlCheckins} scheduledOn={scheduledOn} placeStops={placeStops} recurringTasks={recurringTasks} />}
       {view === 'places' && (<>
         {/* Today's places, moved here from the top of the day. */}
         <PlacesDay stops={placeStops} dateKey={new Date().toLocaleDateString('en-CA')} extras={placesExtras} />

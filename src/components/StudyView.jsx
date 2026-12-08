@@ -1,0 +1,150 @@
+// src/components/StudyView.jsx
+// ─────────────────────────────────────────────────────────────
+// "The study of you": Informatics' front page. You are the subject and Bloom
+// keeps the notebook (lib/study.js):
+//
+//   Day 12 of observation · 9 days with enough to read
+//   WHAT BLOOM THINKS IT KNOWS   findings, broad first and sharper with days;
+//                                each says what it rests on and how sure it
+//                                is, and you can mark it true or not-me
+//   WHAT IT EXPECTS TOMORROW     predictions written down before the day
+//   HOW ITS GUESSES HAVE GONE    every past prediction checked against what
+//                                happened: the hit rate is how well it knows you
+//   STILL OUT OF REACH           what more days of records will open up
+//
+// The predictions and your true/not-me marks are kept in your account
+// (the `study` blob), so the score is the same on every device.
+// ─────────────────────────────────────────────────────────────
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { dbGet, dbSet } from '../lib/storage.js'
+import { dayRecords, findings, locked, predict, score, dayKey } from '../lib/study.js'
+
+const DAY = 86400000
+const shift = (key, n) => dayKey(new Date(key + 'T12:00:00').getTime() + n * DAY)
+const nice = (key) => new Date(key + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
+const LEVEL = { 1: 'The shape of your days', 2: 'Inside the week and the day', 3: 'What follows what' }
+
+export default function StudyView({ sessions = [], checkins = [], scheduledOn = null, placeStops = [], recurringTasks = [] }) {
+  const today = dayKey(Date.now())
+  const [blob, setBlob] = useState(null)
+  const saved = useRef(false)
+  useEffect(() => { let alive = true; dbGet('study').then(v => { if (alive) setBlob(v && typeof v === 'object' ? v : {}) }).catch(() => { if (alive) setBlob({}) }); return () => { alive = false } }, [])
+  const save = (next) => { setBlob(next); dbSet('study', next).catch(() => {}) }
+
+  // When you reached work each day: the first check-in there that morning.
+  const arrivals = useMemo(() => {
+    const work = (recurringTasks || []).find(t => t.block && t.location?.name)?.location?.name?.split(',')[0]?.trim().toLowerCase()
+    const out = {}
+    if (!work) return out
+    for (const s of placeStops || []) {
+      if (!s?.name || !String(s.name).toLowerCase().includes(work) || !Number.isFinite(s.start)) continue
+      const d = new Date(s.start), mins = d.getHours() * 60 + d.getMinutes()
+      if (mins < 5 * 60 || mins > 14 * 60) continue
+      const k = dayKey(s.start)
+      if (out[k] == null || mins < out[k]) out[k] = mins
+    }
+    return out
+  }, [placeStops, recurringTasks])
+
+  const records = useMemo(() => dayRecords({ sessions, checkins, tasksOn: scheduledOn, arrivals, today, days: 60 }), [sessions, checkins, scheduledOn, arrivals, today])
+  const F = useMemo(() => findings(records), [records])
+  const L = useMemo(() => locked(records), [records])
+
+  // Write tomorrow's predictions down once there is enough to make them, and
+  // never rewrite a day's after the fact.
+  useEffect(() => {
+    if (!blob || saved.current) return
+    const tomorrow = shift(today, 1)
+    const preds = { ...(blob.predictions || {}) }
+    let changed = false
+    if (!preds[tomorrow]) { const p = predict(records, tomorrow); if (p.length) { preds[tomorrow] = p.map(x => ({ ...x, madeAt: Date.now() })); changed = true } }
+    for (const k of Object.keys(preds)) if (k < shift(today, -60)) { delete preds[k]; changed = true }
+    if (changed || !blob.since) { saved.current = true; save({ ...blob, since: blob.since || today, predictions: preds }) }
+  }, [blob, records])   // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!blob) return <div className="in-empty">Opening the notebook…</div>
+  const fb = blob.feedback || {}
+  const mark = (id, v) => save({ ...blob, feedback: { ...fb, [id]: fb[id] === v ? undefined : v } })
+  const preds = blob.predictions || {}
+  const tomorrow = shift(today, 1)
+  // Every past prediction, checked.
+  const past = Object.keys(preds).filter(k => k <= today).sort().reverse().map(k => {
+    const rec = records.find(r => r.date === k)
+    return { date: k, items: preds[k].map(p => ({ ...p, hit: k < today || true ? score(p, rec) : null })) }
+  })
+  const judged = past.filter(d => d.date < today).flatMap(d => d.items).filter(p => p.hit !== null)
+  const hits = judged.filter(p => p.hit).length
+  const since = blob.since || today
+  const dayN = Math.round((new Date(today + 'T12:00:00') - new Date(since + 'T12:00:00')) / DAY) + 1
+  const agreed = F.filter(f => fb[f.id] !== 'no')
+
+  return (
+    <div className="study" data-testid="study">
+      <div className="study-head">
+        <div className="study-kicker">The study of you</div>
+        <div className="study-title">Day {dayN} of observation</div>
+        <div className="study-sub">{records.length} day{records.length === 1 ? '' : 's'} with enough recorded to read. Bloom counts, compares and guesses forward from your own records. It is not a diagnosis, and it says so when the evidence is thin.</div>
+      </div>
+
+      <section className="study-sec">
+        <h3>What Bloom thinks it knows</h3>
+        {F.length === 0 && <p className="study-thin">Nothing yet. It needs three days with phone or mood records before it will say anything about you.</p>}
+        {[1, 2, 3].map(lv => {
+          const rows = F.filter(f => f.level === lv)
+          if (!rows.length) return null
+          return (
+            <div key={lv} className="study-level">
+              <div className="study-level-name">{LEVEL[lv]}</div>
+              {rows.map(f => (
+                <div key={f.id} className={`study-card ${fb[f.id] === 'no' ? 'denied' : ''}`} data-testid="study-finding">
+                  <p>{f.text}</p>
+                  <div className="study-meta">
+                    <span className={`study-sure s-${f.sure.replace(/\s+/g, '-')}`}>{f.sure}</span>
+                    <span>from {f.basis}</span>
+                    <span className="study-marks">
+                      <button type="button" className={fb[f.id] === 'yes' ? 'on' : ''} aria-pressed={fb[f.id] === 'yes'} onClick={() => mark(f.id, 'yes')}>True</button>
+                      <button type="button" className={fb[f.id] === 'no' ? 'on no' : ''} aria-pressed={fb[f.id] === 'no'} onClick={() => mark(f.id, 'no')}>Not me</button>
+                    </span>
+                  </div>
+                  {fb[f.id] === 'no' && <div className="study-thin">You said this isn’t you. Bloom keeps counting, but won’t lean on it.</div>}
+                </div>
+              ))}
+            </div>
+          )
+        })}
+      </section>
+
+      <section className="study-sec">
+        <h3>What it expects of {nice(tomorrow)}</h3>
+        {(preds[tomorrow] || []).length === 0
+          ? <p className="study-thin">No predictions yet. It writes them down the evening before, once it has three days to go on.</p>
+          : (preds[tomorrow] || []).map(p => (
+            <div key={p.id} className="study-card" data-testid="study-prediction"><p>{p.text}</p><div className="study-meta"><span>{p.basis}</span></div></div>
+          ))}
+        <p className="study-thin">These are written down now and checked against what actually happens. Nothing is adjusted afterwards.</p>
+      </section>
+
+      <section className="study-sec">
+        <h3>How its guesses have gone</h3>
+        {judged.length === 0
+          ? <p className="study-thin">Nothing to score yet. The first results arrive the day after its first predictions.</p>
+          : <div className="study-score" data-testid="study-score"><b>{hits} of {judged.length}</b> predictions came true ({Math.round((hits / judged.length) * 100)}%). {agreed.length < F.length ? `You have marked ${F.length - agreed.length} finding${F.length - agreed.length === 1 ? '' : 's'} as not you.` : ''}</div>}
+        {past.filter(d => d.date < today).slice(0, 5).map(d => (
+          <div key={d.date} className="study-day">
+            <div className="study-level-name">{nice(d.date)}</div>
+            {d.items.map(p => (
+              <div key={p.id} className="study-row"><span className={`study-dot ${p.hit === true ? 'hit' : p.hit === false ? 'miss' : ''}`}>{p.hit === true ? '✓' : p.hit === false ? '✕' : '·'}</span><span>{p.text}{p.hit === null ? ' (nothing recorded to check it against)' : ''}</span></div>
+            ))}
+          </div>
+        ))}
+      </section>
+
+      {L.length > 0 && (
+        <section className="study-sec">
+          <h3>Still out of reach</h3>
+          {L.map((l, i) => <div key={i} className="study-row"><span className="study-dot">{l.need}</span><span>{l.text}. Opens after {l.need} more day{l.need === 1 ? '' : 's'} of records.</span></div>)}
+        </section>
+      )}
+    </div>
+  )
+}

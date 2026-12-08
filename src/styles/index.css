@@ -2552,3 +2552,28 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
   .morning-glow { animation: none; }
   @keyframes morning-fade { 0% { opacity: 0; } 28% { opacity: 1; } 72% { opacity: 1; } 100% { opacity: 0; } }
 }
+
+/* ── The study of you (components/StudyView.jsx) ───────────────────── */
+.study { display: flex; flex-direction: column; gap: 18px; }
+.study-head { padding: 18px 18px 16px; border-radius: 18px; background: linear-gradient(135deg, #2F3A52, #4B4A78); color: #EDEBF7; }
+.study-kicker { font: 700 10.5px/1 'DM Sans', sans-serif; letter-spacing: 1.6px; text-transform: uppercase; opacity: .7; }
+.study-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 28px; font-weight: 600; margin-top: 6px; }
+.study-sub { font: 400 12.5px/1.5 'DM Sans', sans-serif; opacity: .82; margin-top: 6px; }
+.study-sec h3 { font: 700 11px/1 'DM Sans', sans-serif; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); margin: 0 2px 10px; }
+.study-level { margin-bottom: 12px; }
+.study-level-name { font: 600 12px/1.2 'DM Sans', sans-serif; color: var(--teal); margin: 8px 2px 6px; }
+.study-card { background: var(--card, #fff); border: 1px solid var(--border); border-radius: 14px; padding: 13px 14px 11px; margin-bottom: 8px; }
+.study-card p { margin: 0; font: 500 14.5px/1.5 'DM Sans', sans-serif; color: var(--text); }
+.study-card.denied p { text-decoration: line-through; opacity: .5; }
+.study-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 9px; font: 500 11.5px/1.2 'DM Sans', sans-serif; color: var(--muted); }
+.study-sure { padding: 3px 8px; border-radius: 999px; font-weight: 700; background: #EEF1F5; color: #5B6B7A; }
+.study-sure.s-likely { background: #E6F0EA; color: #3F7A5B; } .study-sure.s-well-supported { background: #DCEEE3; color: #2E6B4A; } .study-sure.s-first-guess { background: #F5EEE3; color: #94703A; }
+.study-marks { margin-left: auto; display: inline-flex; gap: 6px; }
+.study-marks button { border: 1px solid var(--border); background: #fff; border-radius: 999px; padding: 4px 10px; font: 600 11.5px/1 'DM Sans', sans-serif; color: var(--muted); cursor: pointer; }
+.study-marks button.on { background: var(--forest); border-color: var(--forest); color: #fff; } .study-marks button.on.no { background: #B5838D; border-color: #B5838D; }
+.study-thin { font: 400 12.5px/1.5 'DM Sans', sans-serif; color: var(--muted); margin: 6px 2px 0; }
+.study-score { background: var(--card, #fff); border: 1px solid var(--border); border-radius: 14px; padding: 13px 14px; font: 500 14px/1.5 'DM Sans', sans-serif; color: var(--text); }
+.study-score b { font-size: 17px; }
+.study-row { display: flex; gap: 9px; align-items: flex-start; padding: 5px 2px; font: 400 13px/1.45 'DM Sans', sans-serif; color: var(--text); }
+.study-dot { flex-shrink: 0; width: 20px; height: 20px; border-radius: 50%; background: #EEF1F5; color: #5B6B7A; display: inline-flex; align-items: center; justify-content: center; font: 700 11px/1 'DM Sans', sans-serif; }
+.study-dot.hit { background: #DCEEE3; color: #2E6B4A; } .study-dot.miss { background: #F3E1DF; color: #A5544B; }
