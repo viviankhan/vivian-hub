@@ -10,7 +10,7 @@ const EDIT_LOG = [
       'A task has a new row, "Happens during this". Open Walk Prince, type how the other thing\'s name starts ("MCAT morning walk") and add it. From then on anything that day with that name sits inside the walk, like "meanwhile · Jacob" inside a class',
       'The task you named it on is always the outer one, whichever is longer, and the one inside lasts as long as it does. Before the session has been logged, its name holds the place inside the walk',
       'Two tasks can carry the same name (a morning and an evening walk both carrying "MCAT"): the nearer one in time takes it, and nothing more than three hours away is taken at all',
-      'Ticking the outer task shows the one inside as done too',
+      'It works both ways for done: ticking the outer task shows the one inside as done, and a session logged as finished logs the walk it rode in, unless you untick the walk yourself',
       'Insights counts the shared time once, on the thing inside and at the outer task\'s length, so "how many hours on MCAT?" is right and the walk is not added on top. A session that was logged for you already finished now counts even though it never went through the completion log',
     ]
   },

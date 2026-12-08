@@ -86,7 +86,8 @@ export function duringOpen(items, pairs) {
 // ── Insights ───────────────────────────────────────────────────
 // The walk and the session are the same half hour. It is counted once, on the
 // session (so "how many hours on MCAT?" is right), at the walk's length; the
-// walk still counts as done that day, without its minutes added again.
+// walk counts as done that day (logging the session logs the walk), without
+// its minutes added again.
 // A session Bloom was handed already finished never went through the
 // completion log, so it is added here when it's missing.
 const hhmm = (t) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return m ? +m[1] * 60 + +m[2] : null }
@@ -134,8 +135,10 @@ export function applyDuring(entries, { commitments = [], recurringTasks = [] } =
     if (mine) { mine.mins = mins; mine._during = true }
     else out.push({ date: c.date, mins, cat: c.cat || '', title, desc: c.description || '', subs: '', subList: [], kind: 'during', _during: true })
     // The host's own minutes for that day are the same minutes.
-    const hostEntry = out.find(e => e.date === c.date && e.title === host.title && e.mins > 0 && !e._during && !e._hosted)
+    // If the host was never ticked, the session being logged logs it.
+    const hostEntry = out.find(e => e.date === c.date && e.title === host.title && !e._during && !e._hosted)
     if (hostEntry) { hostEntry.mins = 0; hostEntry._hosted = true }
+    else out.push({ date: c.date, mins: 0, cat: host.t.cat || host.t.tag || '', title: host.title, desc: '', subs: '', subList: [], kind: 'during', _hosted: true })
   }
   return out
 }

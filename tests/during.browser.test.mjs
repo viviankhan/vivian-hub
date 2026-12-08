@@ -78,6 +78,7 @@ eq('one thing inside the walk', cs.length, 1)
 eq('it is the session, marked as riding along', [cs[0]?.during, /MCAT morning walk: Dot structures/.test(cs[0]?.text || '')], ['filled', true])
 eq('it reads as lasting as long as the walk, not its own 52 minutes', [/during this · 30 min/.test(cs[0]?.text || ''), /52/.test(cs[0]?.text || '')], [true, false])
 eq('and the day has one row, the walk', await rows(), 1)
+eq('the session being logged logs the walk: both read as done', await page.$$eval('[data-task-row="r-walk"], [data-testid="companion"]', ns => ns.map(n => /line-through/.test(n.innerHTML))), [true, true])
 
 console.log('\n— a long session does not swallow what comes after the walk —')
 await seed(new Function('today', `const w = (${JSON.stringify(walk(['MCAT morning walk']))}); return { commitments:[{ id:'c-m', text:'MCAT morning walk: Dot structures', date:today, time:'07:20', durationMins:52, cat:'study', done:true }], commitment_meta:{}, ...w,

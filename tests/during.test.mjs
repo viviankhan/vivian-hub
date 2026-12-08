@@ -46,9 +46,9 @@ const slim = (es) => es.map(e => [e.date, e.title, e.mins, e.cat])
 eq('a session that never went through the log is added at the walk\'s length, and the walk is not counted twice',
   slim(applyDuring([{ date: '2026-12-08', mins: 30, cat: 'personal', title: 'Walk Prince' }], { commitments: com, recurringTasks: rec })),
   [['2026-12-08', 'Walk Prince', 0, 'personal'], ['2026-12-08', 'MCAT morning walk: Dot structures', 30, 'study']])
-eq('a session already in the list takes the walk\'s length',
-  slim(applyDuring([{ date: '2026-12-08', mins: 35, cat: 'study', title: 'MCAT morning walk: Dot structures' }], { commitments: com, recurringTasks: rec })),
-  [['2026-12-08', 'MCAT morning walk: Dot structures', 30, 'study']])
+eq('a session already in the list takes the walk\'s length, and logs the walk that was never ticked',
+  slim(applyDuring([{ date: '2026-12-08', mins: 35, cat: 'study', title: 'MCAT morning walk: Dot structures' }], { commitments: com, recurringTasks: [{ ...rec[0], cat: 'personal' }] })),
+  [['2026-12-08', 'MCAT morning walk: Dot structures', 30, 'study'], ['2026-12-08', 'Walk Prince', 0, 'personal']])
 eq('a weekend session has no weekday walk to sit in, so nothing changes',
   slim(applyDuring([], { commitments: [{ ...com[0], date: '2026-12-12' }], recurringTasks: rec })), [])
 eq('with nothing declared the entries come back as they were',

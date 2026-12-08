@@ -1620,6 +1620,12 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     ...todayCommitments.filter(c => c.time && !c.block).map(c => ({ id:c.id, title:c.text, mins:blockStart(c.id, hhmmToMins(c.time)), dur:c.durationMins || 0, during:c.during })),
     ...templateTodos.filter(o => o._time && !o.block).map(o => ({ id:o.id, title:o.title || o.text, mins:blockStart(o.id, hhmmToMins(o._time)), dur:o._dur || 0, during:o.during })),
   ])
+  // A session logged as finished logs the walk it rode in: the host counts as
+  // done once anything riding in it is, unless you unticked it yourself.
+  const hostLogged = new Set([...riding].filter(([g]) => {
+    const c = todayCommitments.find(x => x.id === g)
+    return c ? !!((todos || {})[c.id] || (weekState || {})[c.id] || c.done) : !!((todos || {})[`${dateKey}_${g}`] || (weekState || {})[`${dateKey}_${g}`])
+  }).map(([, h]) => h))
   const autoBlocks = autoBlockIds([
     ...todayCommitments.filter(c => c.time && !riding.has(c.id)).map(c => ({ id:c.id, start:blockStart(c.id, hhmmToMins(c.time)), dur:c.durationMins || 0, block:!!c.block, inRoutine:inRoutine(c) })),
     ...templateTodos.filter(o => o._time && !riding.has(o.id)).map(o => ({ id:o.id, start:blockStart(o.id, hhmmToMins(o._time)), dur:o._dur || 0, block:!!o.block, inRoutine:inRoutine(o) })),
@@ -1860,6 +1866,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const tickedByHand = (task) => hasCompletionRecord(task) && isDoneCheck(task.id, task.isCommitment)
   const effectiveDone = (task) => {
     if (hasCompletionRecord(task)) return isDoneCheck(task.id, task.isCommitment)
+    if (hostLogged.has(task.id)) return true
     // A medication is never assumed taken: it's ticked when you tick it, or
     // when you answer "yes" / "taking it now" to Bloom's "Did you take it?"
     // (lib/medCheck.js). Until then it stays open.
