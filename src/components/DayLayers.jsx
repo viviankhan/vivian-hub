@@ -21,7 +21,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { findCover, knownCover, COVER_FOUND_EVENT } from '../lib/coverLookup.js'
-import { LAYERS, appMarks, songMarks, placeMarks, moodStops, sleepSpans, ribbonPieces, coverColor, coverFallbackColor, songTimeline } from '../lib/dayLanes.js'
+import { LAYERS, appMarks, songMarks, placeMarks, moodStops, sleepSpans, ribbonPieces, coverColor, coverFallbackColor, songTimeline, appBreakdown } from '../lib/dayLanes.js'
 import { dayPath } from '../lib/dayPath.js'
 import { spotName } from '../lib/placeNames.js'
 import { kindOfStop } from '../lib/placeLog.js'
@@ -152,6 +152,41 @@ function SongSheet({ mark, onClose }) {
   )
 }
 
+// A stretch on the phone, opened up: which apps and for how long, then the
+// order they came in.
+function AppSheet({ mark, onClose }) {
+  const b = appBreakdown(mark.uses)
+  const dur = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${m % 60}m`)
+  const Badge = ({ a }) => <span className="app-badge" style={{ background: a.color }}>{a.glyph}</span>
+  return (
+    <div className="mind-scrim" onClick={onClose} data-testid="app-sheet">
+      <div className="mind-sheet song-sheet" role="dialog" aria-label="On your phone" onClick={(e) => e.stopPropagation()}>
+        <div className="mind-ask">On your phone</div>
+        <div className="mind-sub">{clock(mark.s)} – {clock(mark.e)} · about {dur(b.totalMins)} in {b.apps.length} app{b.apps.length === 1 ? '' : 's'}</div>
+        <ol className="song-rows">
+          {b.apps.map((a, i) => (
+            <li key={'a' + i} className="song-row app-row" data-testid="app-line">
+              <Badge a={a} />
+              <span className="song-what"><b>{a.app}</b><span>opened {a.opens} time{a.opens === 1 ? '' : 's'}</span></span>
+              <span className="song-dur">{dur(a.mins)}</span>
+            </li>
+          ))}
+          {b.rows.length > 1 && <li className="app-sep">In order</li>}
+          {b.rows.length > 1 && b.rows.map((r, i) => (
+            <li key={'r' + i} className="song-row" data-testid="app-order">
+              <span className="song-time">{clock(r.s)}</span>
+              <Badge a={r} />
+              <span className="song-what"><b>{r.app}</b></span>
+              <span className="song-dur">{dur(r.mins)}</span>
+            </li>
+          ))}
+        </ol>
+        <div className="mind-links"><button type="button" className="rail-log" onClick={onClose}>Close</button></div>
+      </div>
+    </div>
+  )
+}
+
 function Lane({ id, marks, frac, right, onTip, onOpen = null }) {
   const lead = (m) => (m.plays && !m.cover ? m.plays[0] : null)
   const found = useSongCovers(marks.map(lead).filter(Boolean))
@@ -164,7 +199,7 @@ function Lane({ id, marks, frac, right, onTip, onOpen = null }) {
         return (
           <button key={i} type="button" className={`layer-mark ${m.travel ? 'travel' : ''} ${m.cover ? 'cover' : ''}`} aria-label={`${m.label}, ${span(m)}`}
             style={{ top: `${a * 100}%`, height: `max(18px, ${(b - a) * 100}%)`, right: (m.col || 0) * 12, '--c': m.cover ? colorOf(m.cover) : m.color }}
-            onClick={(e) => { e.stopPropagation(); if (onOpen && m.plays) { onOpen(m); return } onTip({ top: a, right: right + (m.col || 0) * 12 + 30, text: m.lines ? [span(m), ...m.lines].join('\n') : `${m.label} · ${span(m)}` }) }}>
+            onClick={(e) => { e.stopPropagation(); if (onOpen && (m.plays || m.uses)) { onOpen(m); return } onTip({ top: a, right: right + (m.col || 0) * 12 + 30, text: m.lines ? [span(m), ...m.lines].join('\n') : `${m.label} · ${span(m)}` }) }}>
             <span className="layer-trail" />
             {m.cover
               ? <span className="layer-icon cover">{m.glyph}<img src={m.cover} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none' }} /></span>
@@ -181,6 +216,7 @@ function Lane({ id, marks, frac, right, onTip, onOpen = null }) {
 export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, sessions = [], plays = [], stops = [], checkins = [], episodes = [], fxIcon = null }) {
   const [tip, setTip] = useState(null)
   const [songSheet, setSongSheet] = useState(null)   // the listening stretch opened as a popup
+  const [appSheet, setAppSheet] = useState(null)     // a stretch on the phone opened as a popup
   const on = layers.on
   const from = dayStartMs, to = dayStartMs + 86400000
   const until = isToday ? Math.min(nowMs, to) : to
@@ -213,7 +249,7 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
       {/* The tab's own space: a frosted column down the right of the day. The
           lanes sit in it, lined up with the tasks beside it, not on them. */}
       <div className="layer-panel" data-testid="layer-panel" style={{ width: panelW }} />
-      {on.apps && (apps.length ? <Lane id="apps" marks={apps} frac={frac} right={rightOf('apps')} onTip={setTip} /> : empty('apps'))}
+      {on.apps && (apps.length ? <Lane id="apps" marks={apps} frac={frac} right={rightOf('apps')} onTip={setTip} onOpen={setAppSheet} /> : empty('apps'))}
       {on.places && (places.length ? <Lane id="places" marks={places} frac={frac} right={rightOf('places')} onTip={setTip} /> : empty('places'))}
       {on.songs && (songs.length ? <Lane id="songs" marks={songs} frac={frac} right={rightOf('songs')} onTip={setTip} onOpen={setSongSheet} /> : empty('songs'))}
       {on.mood && (moods.length || episodes.length || sleeps.length ? (
@@ -259,6 +295,7 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
       ) : empty('mood'))}
       {bare.length > 0 && <span className="layer-none" data-testid="layer-none" style={{ top: `${frac(isToday ? nowMs : from + 12 * 3600000) * 100}%`, right: panelW + 6 }}>nothing recorded for {bare.join(', ')}</span>}
       {/* Over the whole app, not inside the lane's own layer. */}
+      {appSheet && createPortal(<AppSheet mark={appSheet} onClose={() => setAppSheet(null)} />, document.body)}
       {songSheet && createPortal(<SongSheet mark={songSheet} onClose={() => setSongSheet(null)} />, document.body)}
       {tip && <button type="button" className="layer-tip" style={{ top: `${tip.top * 100}%`, right: tip.right }} onClick={() => setTip(null)}>{tip.text}</button>}
     </div>

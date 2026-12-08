@@ -46,7 +46,8 @@ await page.evaluate(() => {
   localStorage.setItem('bloom_music_cache', JSON.stringify([{ at: ms(9, 40), track:'Speed Drive', artist:'Charli XCX' }, { at: ms(9, 44), track:'360', artist:'Charli XCX' }]))
 })
 await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
-for (let i = 0; i < 5 && await page.locator('.mind-scrim').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').first().click(); await page.waitForTimeout(300) }
+const clearAsks = async () => { for (let i = 0; i < 6 && await page.locator('.mind-scrim').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').last().click(); await page.waitForTimeout(400) } }
+await page.waitForTimeout(800); await clearAsks()
 
 console.log('— the bar —')
 ok('only its handle shows at first', await page.locator('[data-testid="layer-handle"]').count() === 1 && await page.locator('.layer-btn').count() === 0)
@@ -71,7 +72,7 @@ await page.locator('[data-testid="layer-handle"]').click(); await page.waitForTi
 ok('closing the tab clears the day', await page.locator('.layer-btn').count() === 0 && await page.locator('.layer-ribbon').count() === 0 && await page.locator('[data-testid="layer-panel"]').count() === 0)
 await page.locator('[data-testid="layer-handle"]').click(); await page.waitForTimeout(250)
 ok('opening it again brings back what was switched on', await page.locator('.layer-ribbon').count() === 2)
-await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
+await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(2300); await clearAsks()
 ok('and it is remembered', await page.locator('.layer-ribbon').count() === 2 && await page.locator('[data-testid="lane-songs"]').count() === 1)
 
 console.log('— clouds —')

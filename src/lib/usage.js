@@ -45,7 +45,11 @@ export function appSessions(events) {
     // apps open over it: a show playing picture-in-picture is still on. So
     // look first for this app's own next event; only without a close of its
     // own does the next app opening end it.
-    if (r.app) {
+    // That is for video only. Any other app is over the moment a different
+    // app opens: a phone shows one thing at a time. Without this, one missed
+    // or flipped signal (the links alternate open/close, so a single miss
+    // inverts them) left LinkedIn "open" for two hours under everything else.
+    if (r.app && isVideoApp(r.app)) {
       for (let j = i + 1; j < rows.length; j++) {
         const n = rows[j]
         if (n.app !== r.app) continue
@@ -56,7 +60,9 @@ export function appSessions(events) {
     for (let j = i + 1; end == null && j < rows.length; j++) {
       const n = rows[j]
       if (n.what === 'close' && (n.app === r.app || !n.app || !r.app)) { end = n.t; exact = true; break }
-      if (n.what === 'open') { end = n.t; break }
+      // The same app "opening" again a moment later is the flipped half of a pair, not a new app.
+      if (n.what === 'open' && (n.app !== r.app || !r.app)) { end = n.t; break }
+      if (n.what === 'open' && n.app === r.app) { end = n.t; break }
     }
     const cap = (exact ? CAP_CLOSED_MIN : CAP_MIN) * MIN
     if (end == null) end = r.t + GUESS_MIN * MIN

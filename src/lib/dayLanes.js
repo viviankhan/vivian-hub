@@ -41,10 +41,40 @@ export function appInitials(name) {
   return (w.length > 1 ? w[0][0] + w[1][0] : w[0][0]).toUpperCase()
 }
 
+// One mark per stretch on the phone (app use with no gap over ten minutes),
+// not one per app opening. The mark is the app you were in most, with how
+// many apps the stretch covered; tapping it opens the breakdown.
 export function appMarks(sessions, { from, to }) {
-  return spread((sessions || []).filter(x => x.app && x.e > from && x.s < to)
-    .map(x => ({ s: Math.max(x.s, from), e: Math.min(x.e, to), color: appColor(x.app), glyph: appInitials(x.app), label: x.app }))
-    .filter(x => x.e - x.s >= MIN))
+  const day = (sessions || []).filter(x => x.app && x.e > from && x.s < to)
+    .map(x => ({ app: x.app, s: Math.max(x.s, from), e: Math.min(x.e, to) }))
+    .filter(x => x.e - x.s >= 5000).sort((a, b) => a.s - b.s)
+  const runs = []
+  for (const x of day) {
+    const last = runs.at(-1)
+    if (last && x.s - last.e <= 10 * MIN) { last.e = Math.max(last.e, x.e); last.uses.push(x); continue }
+    runs.push({ s: x.s, e: x.e, uses: [x] })
+  }
+  return runs.filter(r => r.e - r.s >= MIN).map(r => {
+    const b = appBreakdown(r.uses)
+    const top = b.apps[0]
+    return { s: r.s, e: r.e, col: 0, color: top.color, glyph: top.glyph, badge: b.apps.length > 1 ? b.apps.length : null, uses: r.uses,
+      label: b.apps.length > 1 ? `${top.app} and ${b.apps.length - 1} more` : top.app }
+  })
+}
+// A stretch's app use, two ways: per app (time and how many times opened,
+// most time first), and in order (back-to-back uses of one app joined).
+export function appBreakdown(uses) {
+  const list = [...(uses || [])].sort((a, b) => a.s - b.s)
+  const by = new Map()
+  for (const u of list) { const v = by.get(u.app) || { app: u.app, ms: 0, opens: 0 }; v.ms += u.e - u.s; v.opens++; by.set(u.app, v) }
+  const apps = [...by.values()].sort((a, b) => b.ms - a.ms).map(v => ({ app: v.app, mins: Math.max(1, Math.round(v.ms / MIN)), opens: v.opens, color: appColor(v.app), glyph: appInitials(v.app) }))
+  const rows = []
+  for (const u of list) {
+    const last = rows.at(-1)
+    if (last && last.app === u.app && u.s - last.e <= 2 * MIN) { last.e = Math.max(last.e, u.e); last.opens++; continue }
+    rows.push({ app: u.app, s: u.s, e: u.e, opens: 1, color: appColor(u.app), glyph: appInitials(u.app) })
+  }
+  return { apps, rows: rows.map(r => ({ ...r, mins: Math.max(1, Math.round((r.e - r.s) / MIN)) })), totalMins: Math.max(1, Math.round(list.reduce((a, u) => a + (u.e - u.s), 0) / MIN)) }
 }
 
 // Songs, one mark per stretch of listening (plays within ten minutes of each

@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'App use: no more phantom two-hour sessions, one mark per stretch, a breakdown when you tap',
+    changes: [
+      'LinkedIn showed as open from 9:12 to 10:59 because one signal was missed, which flips that app\'s open and close from then on. An ordinary app now ends the moment a different app opens, since a phone shows one thing at a time. Video apps are the exception: a show keeps playing under other apps',
+      'The apps lane shows one mark per stretch on the phone (no gap over ten minutes): the app you were in most, with a small number for how many apps it covered, and its trail for how long',
+      'Tap it for the breakdown: time and number of opens per app, most time first, then the order they came in',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Strength is a slider, and good states are not rated at all',
     changes: [
       '"How strong is it?" is one slider now, from barely there to the worst it gets. All the way left clears it',
