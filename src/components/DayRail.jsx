@@ -281,7 +281,7 @@ export default function DayRail({
       }
       setRailH(rr.height)
       setHostW(rail.parentElement ? rail.parentElement.clientWidth : 0)
-      setHostEdge(rail.parentElement ? Math.max(0, Math.round(window.innerWidth - rail.parentElement.getBoundingClientRect().right)) : 0)
+      setHostEdge(rail.parentElement ? Math.max(0, Math.round(document.documentElement.clientWidth - rail.parentElement.getBoundingClientRect().right)) : 0)
       setTimeMap(clean)
     }
     measure()

@@ -57,6 +57,7 @@ ok('mood: a ribbon from each check-in', await page.locator('.layer-ribbon').coun
 await page.locator('[data-testid="layer-apps"]').click(); await page.waitForTimeout(300)
 ok('a layer with nothing recorded says so, once', /nothing recorded for apps/.test(await page.locator('[data-testid="layer-none"]').innerText().catch(() => '')))
 ok('the lanes sit inside the tab\'s own panel', await page.evaluate(() => { const p = document.querySelector('[data-testid="layer-panel"]')?.getBoundingClientRect(); return !!p && [...document.querySelectorAll('.layer-mark, .layer-ribbon')].every(m => { const r = m.getBoundingClientRect(); return r.left >= p.left - 1 && r.right <= p.right + 1 }) }))
+ok('and no button sits on top of a mark', await page.evaluate(() => { const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; const btns = [...document.querySelectorAll('.layer-btn, .layer-handle')].map(e => e.getBoundingClientRect()); return [...document.querySelectorAll('.layer-mark, .layer-ribbon, .layer-sleep, .layer-tip')].every(m => { const r = m.getBoundingClientRect(); return btns.every(b => !hit(r, b)) }) }))
 await page.locator('[data-testid="layer-handle"]').click(); await page.waitForTimeout(250)
 ok('closing the tab clears the day', await page.locator('.layer-btn').count() === 0 && await page.locator('.layer-ribbon').count() === 0 && await page.locator('[data-testid="layer-panel"]').count() === 0)
 await page.locator('[data-testid="layer-handle"]').click(); await page.waitForTimeout(250)

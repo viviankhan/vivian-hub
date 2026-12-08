@@ -119,8 +119,11 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
   const bare = active.filter(l => !has[l.id]).map(l => l.label.toLowerCase())
   const empty = () => null
   const shown = active.filter(l => has[l.id])
-  const rightOf = (id) => 54 + shown.findIndex(l => l.id === id) * 34
-  const panelW = 54 + Math.max(shown.length, 0) * 34 + (shown.length ? 6 : 0)
+  // The buttons take the panel's right-hand strip (BTN_STRIP wide); the lanes
+  // start clear of it, so a button never sits on top of a mark.
+  const BTN_STRIP = 62
+  const rightOf = (id) => BTN_STRIP + shown.findIndex(l => l.id === id) * 34
+  const panelW = BTN_STRIP + shown.length * 34 + (shown.length ? 6 : 0)
   return (
     <div className="rail-layers" data-testid="rail-layers" style={{ width }}>
       {/* The tab's own space: a frosted column down the right of the day. The
