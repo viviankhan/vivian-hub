@@ -19,6 +19,7 @@ import Segmented, { useRememberedView } from './Segmented.jsx'
 import { useTimeframe, TimeframePicker } from './Timeframe.jsx'
 import MindBody from './WellnessInsights.jsx'
 import LifeCards from './LifeCards.jsx'
+import { ScreenInsights } from './ScreenDay.jsx'
 import PlacesInsights, { usePlaceInsights, fmtHM } from './PlacesInsights.jsx'
 import { computeEntries, filterByDates, aggregate, answerQuestion, fmtHours, decimalHours } from '../lib/insights.js'
 import { computeSkills, skillCoverage, skillTrend } from '../lib/skills.js'
@@ -32,6 +33,7 @@ const VIEWS = [
   { id: 'time',   label: 'Time',        glyph: 'clock' },
   { id: 'skills', label: 'Skills',      glyph: 'target' },
   { id: 'places', label: 'Places',      glyph: 'pin' },
+  { id: 'screen', label: 'Phone',       glyph: 'phone' },
   { id: 'body',   label: 'Mind & body', glyph: 'pulse' },
 ]
 const DUR_CHIPS = [15, 30, 45, 60, 90, 120]
@@ -187,7 +189,7 @@ function LogTimeCard({ categories, onSave, onClose }) {
 }
 
 // ── The tab ────────────────────────────────────────────────────
-export default function Informatics({ commitments = [], recurringTasks = [], completions = {}, log = [], categories = [], timeLogs = [], addTimeLog, deleteTimeLog, wlCheckins = [], wlEffects, wlEpisodes = [], placeStops = [] }) {
+export default function Informatics({ commitments = [], recurringTasks = [], completions = {}, log = [], categories = [], timeLogs = [], addTimeLog, deleteTimeLog, wlCheckins = [], wlEffects, wlEpisodes = [], placeStops = [], appUse = [] }) {
   const tf = useTimeframe()
   const [view, setView] = useRememberedView('bloom_insights_view', 'time', VIEWS.map(v => v.id))
   const [query, setQuery] = useState('')
@@ -597,6 +599,7 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
       )}
 
       {view === 'places' && <PlacesInsights data={placeData} phrase={inRange} />}
+      {view === 'screen' && <ScreenInsights sessions={appUse} from={tf.from} to={tf.to} phrase={inRange} />}
 
       {view === 'body' && (<>
         <MindBody checkins={wlCheckins} effects={effectList} episodes={wlEpisodes} log={log}

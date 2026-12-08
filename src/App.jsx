@@ -78,6 +78,7 @@ import { geolocationSupported, watchArrivals } from './lib/geofence.js'
 import { placeHooksAvailable, fetchPlaceEvents, placeStamps, checkinStops, locatedStamps } from './lib/placeHooks.js'
 import { TRIP_FRESH_MS } from './lib/placeStamps.js'
 import { tripMode, modeMeta, RIDE_EVENT } from './lib/ride.js'
+import { appSessions } from './lib/usage.js'
 import { getSavedPlaces, getRecentPlaces, onSavedPlaces } from './lib/places.js'
 import { startVisitTracking, setExtraPlaces, setCheckinStops, getVisits, VISITS_EVENT } from './lib/visits.js'
 import { loadLifelog, isMedSync, setDayNote, getDayNote } from './lib/lifelog.js'
@@ -986,6 +987,8 @@ export default function App() {
     ].filter(l => l && l.name && Number.isFinite(l.lat) && Number.isFinite(l.lng))
     return checkinStops(placeEvents, [...placeList, ...taskPlaces], { now: stopsNow })
   }, [placeEvents, placeList, commitmentMeta, recurringTaskRows, recurringMeta, stopsNow])
+  // App use the phone reported itself (lib/usage.js): for the day's phone line and Informatics.
+  const appUse = useMemo(() => appSessions(placeEvents), [placeEvents])
   const placeByOcc = useMemo(() => {
     const located = [
       ...Object.entries(commitmentMeta || {}).filter(([, m]) => m?.location?.autoStart).map(([id, m]) => ({ id, location: m.location })),
@@ -2665,6 +2668,7 @@ export default function App() {
       <main className="content">
         {tab==='today'       && <Today       {...sharedProps} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment} usualLeaveMins={usualLeave}
           locationSlot={<>{mindWatch.card}<InboxCard items={inbox.items} onToday={inboxToday} onDone={inboxDone} onRemove={inboxRemove} /></>}
+          appUse={appUse}
           placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }}
           wlCheckins={wlCheckins} persistWlCheckins={persistWlCheckins}
           wlEffects={wlEffects} persistWlEffects={persistWlEffects}
@@ -2700,7 +2704,7 @@ export default function App() {
           emotionPrefs={wlEmotions} persistEmotionPrefs={persistWlEmotions}
           rules={wlRules} persistRules={persistWlRules}
           log={log} onOpenInsights={() => setTab('informatics')} />}
-        {tab==='informatics' && <Informatics commitments={commitmentsView} recurringTasks={recurringTasksEnriched} completions={completions} log={log} categories={categories} timeLogs={timeLogs} addTimeLog={addTimeLog} deleteTimeLog={deleteTimeLog} wlCheckins={wlCheckins} wlEffects={wlEffects} wlEpisodes={wlEpisodes} placeStops={placeStops} />}
+        {tab==='informatics' && <Informatics commitments={commitmentsView} recurringTasks={recurringTasksEnriched} completions={completions} log={log} categories={categories} timeLogs={timeLogs} addTimeLog={addTimeLog} deleteTimeLog={deleteTimeLog} wlCheckins={wlCheckins} wlEffects={wlEffects} wlEpisodes={wlEpisodes} placeStops={placeStops} appUse={appUse} />}
         {tab==='records'     && <Insights
           folders={trackerFolders} people={trackerPeople} entries={trackerEntries}
           addFolder={addTrackerFolder} updateFolder={updateTrackerFolder} deleteFolder={deleteTrackerFolder}

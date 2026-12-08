@@ -7,6 +7,7 @@ import { iconColorOn, suggestGlyph } from '../lib/glyphs.jsx'
 import { bloomBurst } from '../lib/bloom.js'
 import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
+import ScreenDay from './ScreenDay.jsx'
 import { elsewhereDuring } from '../lib/placeLog.js'
 import { findSameEvent } from '../lib/sameEvent.js'
 import { atPlace } from '../lib/locationCheck.js'
@@ -1250,7 +1251,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function Today({ locationSlot = null, placesExtras = null, todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
+export default function Today({ locationSlot = null, placesExtras = null, appUse = [], todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlLog = [], wlEmotions, persistWlEmotions, onOpenWellness,
   wlRules, wlAbsence = null, onResolveAbsence,
   jumpTo = null, onJumpConsumed }) {
@@ -3070,6 +3071,7 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
         </section>
       )}
       <PlacesDay stops={placeStops} dateKey={dateKey} extras={isToday ? placesExtras : null} />
+      <ScreenDay sessions={appUse} dateKey={dateKey} />
       {hiddenHere.length > 0 && (
         <details data-testid="hidden-here" style={{ margin:'0 0 12px', padding:'10px 14px', borderRadius:16, background:'var(--card, white)', border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif' }}>
           <summary style={{ cursor:'pointer', fontSize:13.5, color:'var(--text)' }}>

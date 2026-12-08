@@ -5,6 +5,17 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Your phone use, shown quietly on the day and in Informatics',
+    changes: [
+      'Today has one new line under the place line: "📱 2h 10m on your phone · Crunchyroll 1h 12m, Claude 31m". It only appears on days with data. Tap it for the day as a 24-hour strip, one colour per app, and the apps by time, with how much was video and how much was after midnight',
+      'Informatics has a new Phone view: total and daily average, video share, time after midnight, your most used apps, and every day as its own strip so you can see when in the day it happened',
+      'A show playing picture-in-picture under another app is counted once toward the day\'s total, and for as long as the video app itself stays open',
+      'Phone use now feeds the read, modestly and only after a few days of data: far more app-hopping than your usual leans high, three hours or more of video leans low. These are rules of thumb, and the card shows the numbers they went on',
+      'The app automations can use one link for both "opened" and "closed"; Bloom works out which it was',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Websites and services, from the whole phone',
     changes: [
       'An iPhone will not let any app see which sites you visit. A DNS service (NextDNS) installed as one settings profile sees every site and service the phone contacts, from every app and browser. Bloom now reads that log every 15 minutes and shows, for any day you tap in the card on Today, which sites and services you were on and for about how long, including after midnight',

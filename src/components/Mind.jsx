@@ -28,7 +28,7 @@ import { spotName, PLACE_NAMES_EVENT } from '../lib/placeNames.js'
 import { kindOfStop } from '../lib/placeLog.js'
 import { activityLogs } from '../lib/placeKinds.js'
 import { tripMode, modeMeta, RIDE_EVENT } from '../lib/ride.js'
-import { appSessions, usageByDay, usualMins } from '../lib/usage.js'
+import { appSessions, usageByDay, usualMins, daySummary } from '../lib/usage.js'
 import { webByDay } from '../lib/web.js'
 import { webSyncAvailable, getWebSource, saveWebSource, fetchWebVisits } from '../lib/webSync.js'
 import { SONG_STATES, fetchRecent, mergePlays, musicByDay, songSigns, suggestTags } from '../lib/music.js'
@@ -242,6 +242,14 @@ export function useMindWatch({
     const usual = median(keys.slice(0, -1).map(k => doneBy.get(k) || 0).filter(n => n > 0))
     const firstMark = marks.length ? dayKeyOf(marks[0].s) : null
     const nightBy = new Map(nights.map(n => [n.date, n]))
+    // Phone use per day, and what is usual for you (the median of the other days with any).
+    const phoneBy = new Map(keys.map(k => [k, daySummary(sessions, k)]))
+    const phoneOf = (key) => {
+      const d = phoneBy.get(key)
+      if (!d) return null
+      const others = keys.filter(k => k !== key && phoneBy.get(k)).map(k => phoneBy.get(k))
+      return { opens: d.opens, videoMins: d.videoMins, usualOpens: median(others.map(o => o.opens)), usualVideo: median(others.map(o => o.videoMins)), baseDays: others.length }
+    }
     const tonight = findNight(marks, today, now)
     if (tonight) nightBy.set(today, tonight)
     return keys.map(key => {
@@ -260,10 +268,11 @@ export function useMindWatch({
         scheduled: plan.scheduled, missed: plan.missed, missedStudy: plan.missedStudy,
         seen: key === today || !firstMark || key < firstMark ? null : marks.some(m => m.e >= a && m.s < b),
         songs: music[key] ? songSigns(music[key], mind.songTags) : null,
+        phone: key === today ? null : phoneOf(key),
         self: mind.phases[key] || null,
       })
     })
-  }, [mind, effects, episodes, checkins, log, marks, nights, planHistory, today, now, rules.lateAfter, music])
+  }, [mind, effects, episodes, checkins, log, marks, nights, planHistory, today, now, rules.lateAfter, music, sessions])
   const read = useMemo(() => currentRead(days), [days])
   const setPhase = useCallback((state, date = today) => saveMind(m => {
     const phases = { ...m.phases }

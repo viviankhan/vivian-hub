@@ -29,6 +29,8 @@ export const STATE_META = {
 }
 // A day needs this many points on a side before it counts as that side.
 export const DAY_THRESHOLD = 3
+// Days of phone data needed before a day's phone use is compared with your usual.
+export const PHONE_BASE_DAYS = 4
 
 // What kept you up, as asked after a late night (LateNightSheet).
 export const NIGHT_REASONS = [
@@ -77,6 +79,7 @@ const hm = (mins) => (mins % 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `$
 //     scheduled, missed             timed things planned / not done
 //     missedStudy: [title]          study you skipped (MCAT…)
 //     seen:       true|false|null   did you open Bloom at all (null = today / unknown)
+//     phone:      { opens, videoMins, usualOpens, usualVideo, baseDays } | null   app use that day vs your usual
 //     songs:      { manic, depressive, mixed, apathetic, examples } | null   plays of songs you tied to a state
 //     self:       'manic'|'depressive'|'mixed'|'apathetic'|'stable'|null   what YOU said it was
 //   }
@@ -138,6 +141,15 @@ export function scoreDay(f) {
     if (songs.mixed) { add(up, pts(songs.mixed), say('mixed', songs.mixed)); add(down, pts(songs.mixed), say('mixed', songs.mixed)) }
     if (songs.apathetic) { flat = pts(songs.apathetic); add(down, 1, say('apathetic', songs.apathetic)) }
     if (songs.manic || songs.depressive || songs.mixed || songs.apathetic) hasData = true
+  }
+
+  // Phone use against your own usual (lib/usage.js). Rules of thumb, and only
+  // once there are a few days to compare with: darting between apps far more
+  // than usual leans up; hours of video leans down.
+  const ph = f.phone || null
+  if (ph && ph.baseDays >= PHONE_BASE_DAYS) {
+    if (Number.isFinite(ph.usualOpens) && ph.opens >= ph.usualOpens * 1.6 && ph.opens >= ph.usualOpens + 25) { add(up, 1, `Jumping between apps: ${ph.opens} opens (you usually have about ${Math.round(ph.usualOpens)})`); hasData = true }
+    if (ph.videoMins >= 180 && ph.videoMins >= (ph.usualVideo || 0) * 1.5) { add(down, 1, `${hm(ph.videoMins)} of video`); hasData = true }
   }
 
   const usual = Number.isFinite(f.tasksUsual) ? f.tasksUsual : null

@@ -99,3 +99,60 @@ export function usualMins(byDay, exceptKey = '') {
   const mid = Math.floor(xs.length / 2)
   return xs.length % 2 ? xs[mid] : Math.round((xs[mid - 1] + xs[mid]) / 2)
 }
+
+// ── For showing a day ───────────────────────────────────────────
+// Video apps: time in them is watching. (Also what lib/phase.js counts as
+// passive screen time.)
+export const VIDEO_APP = /crunchyroll|netflix|prime video|youtube|hulu|disney|max\b|twitch|tiktok|plex|vlc|tubi|peacock|paramount/i
+export const isVideoApp = (name) => VIDEO_APP.test(String(name || ''))
+
+// A steady colour for an app's name: video apps in warm reds, the rest spread
+// round the wheel, so the same app is the same colour every day.
+export function appColor(name) {
+  const n = String(name || 'Phone')
+  let h = 0
+  for (let i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) % 360
+  if (isVideoApp(n)) return `hsl(${350 + (h % 30)} 62% 62%)`
+  if (n === 'Phone') return 'hsl(215 12% 62%)'
+  return `hsl(${60 + (h % 260)} 42% 58%)`
+}
+
+// The sessions that touch one day, cut to it, oldest first:
+//   [{ app, s, e, exact }]   plus dayStart/dayEnd for drawing a 24-hour strip.
+export function sessionsOnDay(sessions, key) {
+  const a = atHour(key, 0), b = atHour(key, 24)
+  const rows = (sessions || []).filter(x => x.e > a && x.s < b).map(x => ({ app: x.app || 'Phone', s: Math.max(x.s, a), e: Math.min(x.e, b), exact: x.exact }))
+  return { rows: rows.sort((x, y) => x.s - y.s), dayStart: a, dayEnd: b }
+}
+
+// Minutes with the phone in use, counting overlapping stretches (a show
+// playing under another app) once.
+export function unionMins(rows) {
+  let total = 0, end = -Infinity
+  for (const r of [...(rows || [])].sort((x, y) => x.s - y.s)) {
+    if (r.e <= end) continue
+    total += r.e - Math.max(r.s, end)
+    end = r.e
+  }
+  return Math.round(total / MIN)
+}
+
+// One day, summed: { mins (overlap counted once), opens, videoMins, nightMins, apps: [{ app, mins, opens }] }
+export function daySummary(sessions, key) {
+  const { rows, dayStart } = sessionsOnDay(sessions, key)
+  if (!rows.length) return null
+  const by = new Map()
+  for (const r of rows) {
+    const a = by.get(r.app) || { app: r.app, ms: 0, opens: 0 }
+    a.ms += r.e - r.s; a.opens++
+    by.set(r.app, a)
+  }
+  const five = dayStart + 5 * 3600000
+  return {
+    mins: unionMins(rows), opens: rows.length,
+    videoMins: unionMins(rows.filter(r => isVideoApp(r.app))),
+    nightMins: unionMins(rows.filter(r => r.s < five).map(r => ({ ...r, e: Math.min(r.e, five) }))),
+    firstMs: rows[0].s, lastMs: Math.max(...rows.map(r => r.e)),
+    apps: [...by.values()].map(a => ({ app: a.app, mins: Math.round(a.ms / MIN), opens: a.opens })).sort((x, y) => y.mins - x.mins || y.opens - x.opens),
+  }
+}

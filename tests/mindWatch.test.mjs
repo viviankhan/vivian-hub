@@ -222,6 +222,19 @@ console.log('\n— phone use, recorded by the phone —')
   // A show playing picture-in-picture while other apps are opened over it.
   const pip = U.appSessions([sig('2026-12-07T23:00', 'open:Crunchyroll'), sig('2026-12-07T23:05', 'open:Messages'), sig('2026-12-07T23:07', 'close:Messages'), sig('2026-12-07T23:48', 'close:Crunchyroll')])
   eq('an app runs until its own close, even with others opened over it', pip.map(x => [x.app, Math.round((x.e - x.s) / 60000), x.exact]), [['Crunchyroll', 48, true], ['Messages', 2, true]])
+  // A day summed for showing: overlap counted once, video and small hours on their own.
+  const dsum = U.daySummary([
+    { app: 'Crunchyroll', s: ms('2026-12-07T23:00'), e: ms('2026-12-08T00:40'), exact: true },
+    { app: 'Messages', s: ms('2026-12-07T23:10'), e: ms('2026-12-07T23:15'), exact: true },
+    { app: 'Claude', s: ms('2026-12-07T09:00'), e: ms('2026-12-07T09:30'), exact: true },
+  ], '2026-12-07')
+  eq('a show under another app counts once toward the day', [dsum.mins, dsum.videoMins, dsum.opens, dsum.apps.map(a => [a.app, a.mins])], [90, 60, 3, [['Crunchyroll', 60], ['Claude', 30], ['Messages', 5]]])
+  eq('the part after midnight belongs to the next day, as night use', (d => [d.mins, d.nightMins])(U.daySummary([{ app: 'Crunchyroll', s: ms('2026-12-07T23:00'), e: ms('2026-12-08T00:40'), exact: true }], '2026-12-08')), [40, 40])
+  eq('no data, no line', U.daySummary([], '2026-12-07'), null)
+  const phoneDay = (phone) => P.scoreDay({ date: '2026-12-07', moods: [], seen: true, phone })
+  eq('far more app-hopping than usual leans up, with the numbers', phoneDay({ opens: 140, videoMins: 0, usualOpens: 60, usualVideo: 0, baseDays: 6 }).why.up, ['Jumping between apps: 140 opens (you usually have about 60)'])
+  eq('hours of video lean down', phoneDay({ opens: 20, videoMins: 240, usualOpens: 60, usualVideo: 60, baseDays: 6 }).why.down, ['4h of video'])
+  eq('not until there are a few days to compare with', phoneDay({ opens: 140, videoMins: 300, usualOpens: 60, usualVideo: 0, baseDays: 2 }).why, { up: [], down: [] })
   eq('other signals are not app use', U.appSessions([sig('2026-12-06T07:00', 'awake'), sig('2026-12-06T23:00', 'plug')]), [])
 }
 
