@@ -23,12 +23,28 @@ export function fmtStamp(iso) {
   return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + ' ' + t
 }
 
+const DRAFT_KEY = 'bloom_journal_draft'
+function readDraft() { try { const v = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); return v && typeof v === 'object' ? v : {} } catch { return {} } }
+function writeDraft(d) {
+  try {
+    if (!d || (!String(d.text || '').trim() && d.mood == null && !(d.photos || []).length)) { localStorage.removeItem(DRAFT_KEY); return }
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)) }
+    // Photos can be too big to keep: the words matter most, so keep those.
+    catch { localStorage.setItem(DRAFT_KEY, JSON.stringify({ text: d.text, mood: d.mood })) }
+  } catch {}
+}
+
 export default function Journal({ onClose }) {
   const v = useLifelogVersion()
   const [entries, setEntries] = useState([])
-  const [text, setText] = useState('')
-  const [mood, setMood] = useState(null)
-  const [photos, setPhotos] = useState([])   // data URLs until saved
+  // What you were writing is kept on this device as you type, so closing the
+  // sheet, a reload, an app update or a dropped connection never loses it. It
+  // is cleared only when the thought is saved (or you empty it yourself).
+  const draft0 = readDraft()
+  const [text, setText] = useState(draft0.text || '')
+  const [mood, setMood] = useState(draft0.mood ?? null)
+  const [photos, setPhotos] = useState(Array.isArray(draft0.photos) ? draft0.photos : [])   // data URLs until saved
+  useEffect(() => { writeDraft({ text, mood, photos }) }, [text, mood, photos])
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [confirmDel, setConfirmDel] = useState(null)
@@ -43,7 +59,7 @@ export default function Journal({ onClose }) {
     try {
       const ids = photos.length ? savePhotos(photos) : []
       await addJournalEntry({ text, photos: ids, mood })
-      setText(''); setMood(null); setPhotos([])
+      setText(''); setMood(null); setPhotos([]); writeDraft(null)
     } catch (e) {
       setErr('Couldn’t save that — check your connection and try again.')
     } finally { setBusy(false) }

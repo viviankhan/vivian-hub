@@ -317,10 +317,24 @@ async function doRegisterServiceWorker() {
 
     // Reload once when a new deploy's worker takes control of an already
     // controlled page (so the running app swaps onto the fresh bundle).
+    // …but never out from under someone who is typing. A reload wipes whatever
+    // is in a text box (a half-written thought was lost exactly this way), so
+    // while a field has the cursor the update waits: it lands the moment the
+    // field is left, the app is put down, or nothing has been typed for a while.
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (reloadingForUpdate || !hadController) return
       reloadingForUpdate = true
-      window.location.reload()
+      const typing = () => {
+        const el = document.activeElement
+        return !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !/^(checkbox|radio|range|button|submit)$/i.test(el.type || '')) || el.isContentEditable)
+      }
+      const go = () => window.location.reload()
+      if (!typing()) { go(); return }
+      let lastKey = Date.now()
+      const onKey = () => { lastKey = Date.now() }
+      document.addEventListener('input', onKey, true)
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') go() })
+      const t = setInterval(() => { if (!typing() || Date.now() - lastKey > 120000) { clearInterval(t); go() } }, 3000)
     })
 
     // A freshly-found worker sits in "waiting" until it takes control. It's set

@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'A thought you are writing is never lost',
+    changes: [
+      'The thought journal keeps what you are typing on your device as you go (the words, the mood, and photos when they fit). Close the sheet, lose signal, or have the app reload, and it is still there when you open it again. It clears when you save',
+      'Bloom updates itself by reloading when a new version arrives, and that reload wiped a half-written thought. It now waits while you have a text box open: the update lands when you leave the field, put the app down, or stop typing for two minutes',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'The cloud faces step down in order',
     changes: [
       'The purple cloud (second lowest) had slanted, angry-looking eyes and read as lower than the blue one. Now the blue cloud is plainly the lowest (sad brows, a deep frown, a tear) and the purple one is just a little down',
