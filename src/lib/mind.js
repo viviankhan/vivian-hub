@@ -24,6 +24,7 @@ export const DEFAULT_MIND_RULES = {
   lateAfter: '01:30',        // a bedtime past this is "super late"
   askMissed: true,
   askCheckins: true,
+  askBody: true,             // ask how your body feels after a low mood or a rough pattern
   sleepNeedHours: 8,        // how much sleep you need before the first thing tomorrow        // offer a mood check-in when the day's behaviour gives a reason to
   missGraceMins: 30,         // how long past its end before a task counts as missed
   askLate: true,
@@ -48,6 +49,7 @@ export function normalizeMind(blob) {
       lateAfter: hhmm(r.lateAfter, DEFAULT_MIND_RULES.lateAfter),
       askMissed: r.askMissed !== false,
       askCheckins: r.askCheckins !== false,
+      askBody: r.askBody !== false,
       nightReport: r.nightReport === true,          // an optional evening summary (the read, sleep, phone, songs)
       nightReportHour: num(r.nightReportHour, 17, 23, 21),
       sleepNeedHours: num(r.sleepNeedHours, 4, 12, 8),
@@ -199,6 +201,33 @@ export function nudgeFor({ today, now = Date.now(), checkins = [], phone = null,
     || (activity && now - activity.endMs < 3 * 3600 * 1000 && now >= activity.endMs && mk('activity', `${activity.title}.`))
     || (!today0 && hour >= 15 && mk('quiet', 'Nothing logged yet today.'))
     || null
+}
+
+// "How is your body feeling?" Asked when a mood you logged was low, or when
+// the day shows a pattern that is hard on a body: at least two of a long
+// stretch on the phone after midnight, hours of video, very little sleep, and
+// several planned things missed. A low mood and a rough day often arrive with
+// something physical that never gets written down.
+//   checkins: [{ ts, mood, moodFine }]   phone: daySummary()   night: { sleepMins, noSleep } | null
+//   missed: planned things missed today   lastBodyMs: when a condition was last logged
+// → { key, keys, kind: 'low'|'pattern', reason } | null. Once a day per kind;
+// not within three hours of you already logging a condition.
+export function bodyAskFor({ today, now = Date.now(), checkins = [], phone = null, night = null, missed = 0, lastBodyMs = 0, answered = {}, rules = DEFAULT_MIND_RULES } = {}) {
+  if (rules.askBody === false || !today) return null
+  if (lastBodyMs && now - lastBodyMs < 3 * 3600000) return null
+  const asked = (k) => `body:${today}:${k}` in (answered || {})
+  if (asked('off')) return null
+  const low = (checkins || []).map(c => ({ at: Date.parse(c.ts), mood: Number(c.moodFine ?? c.mood) }))
+    .filter(c => Number.isFinite(c.at) && c.at <= now && now - c.at < 3 * 3600000 && c.mood <= 2.2)
+    .sort((a, b) => b.at - a.at)[0]
+  if (low && !asked('low')) return { kind: 'low', key: `body:${today}:low`, keys: [`body:${today}:low`], reason: 'You logged a low mood a little while ago.' }
+  const signs = []
+  if (phone && phone.nightMins >= 30) signs.push(`${hmText(phone.nightMins)} on your phone after midnight`)
+  if (phone && phone.videoMins >= 120) signs.push(`${hmText(phone.videoMins)} of video`)
+  if (night && (night.noSleep || (Number.isFinite(night.sleepMins) && night.sleepMins < 5 * 60))) signs.push(night.noSleep ? 'no sleep last night' : `about ${hmText(Math.round(night.sleepMins))} of sleep`)
+  if (missed >= 2) signs.push(`${missed} planned things missed`)
+  if (signs.length >= 2 && !asked('pattern')) return { kind: 'pattern', key: `body:${today}:pattern`, keys: [`body:${today}:pattern`], reason: `Today so far: ${signs.join(', ')}.` }
+  return null
 }
 
 const list = (names) => (names.length <= 2 ? names.join(' and ') : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`)

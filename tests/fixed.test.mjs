@@ -58,4 +58,21 @@ console.log('— moved times follow you between devices —')
       { [k(0)]: { shifts: { a: 500 }, at: 100 }, [k(1)]: { shifts: { b: 1 }, at: 80 } }), [k(0)])
   } else console.log('  (dayMoves not loadable outside the app: ' + D.err.slice(0, 80) + ')')
 }
+console.log('— how is your body feeling? —')
+{
+  const Mi = await import('../src/lib/mind.js')
+  const now = Date.parse('2026-12-08T15:00:00'), today = '2026-12-08'
+  const ci = (h, mood) => ({ ts: new Date(Date.parse('2026-12-08T00:00:00') + h * 3600000).toISOString(), mood })
+  const ask = (o) => Mi.bodyAskFor({ today, now, ...o })
+  eq('a low mood logged lately asks', ask({ checkins: [ci(14, 1)] })?.kind, 'low')
+  eq('an okay mood, or a low one hours ago, does not', [ask({ checkins: [ci(14, 3)] }), ask({ checkins: [ci(9, 1)] })], [null, null])
+  eq('two rough signs in a day ask; one alone does not', [ask({ phone: { nightMins: 45, videoMins: 150 } })?.kind, ask({ phone: { nightMins: 45, videoMins: 0 } }), ask({ night: { sleepMins: 200 }, missed: 3 })?.kind], ['pattern', null, 'pattern'])
+  eq('it says what it saw', ask({ night: { noSleep: true }, missed: 2 })?.reason, 'Today so far: no sleep last night, 2 planned things missed.')
+  eq('once a day per reason, not after you just logged a condition, never when switched off', [
+    ask({ checkins: [ci(14, 1)], answered: { 'body:2026-12-08:low': 1 } }),
+    ask({ checkins: [ci(14, 1)], lastBodyMs: now - 3600000 }),
+    ask({ checkins: [ci(14, 1)], rules: { askBody: false } }),
+    ask({ checkins: [ci(14, 1)], answered: { 'body:2026-12-08:off': 1 } }),
+  ], [null, null, null, null])
+}
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)

@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'A body check after a low mood or a rough pattern',
+    changes: [
+      'When you log a low mood, Bloom follows up with "How is your body feeling?" Tap anything that applies (migraine, nauseous, fatigued, your own) and it starts that condition now, or say your body feels fine',
+      'It also asks when the day shows at least two of: a long stretch on your phone after midnight, two hours or more of video, under five hours of sleep, two or more planned things missed. It says which ones it saw',
+      'Once a day for each reason, never within three hours of you logging a condition yourself, with "Not now" and "Not today". It can be switched off in Informatics → How you\'re running → Details → the gear',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Removing a condition from the list is one tap',
     changes: [
       'Under the condition tiles ("What are you feeling in your body or mind?") there is now an "Edit list" button. Tap it and every tile shows a ✕; tap the ✕ to remove that one, then "Done". Before, the only way was a long press on the tile',

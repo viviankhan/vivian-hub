@@ -19,7 +19,7 @@
 // ─────────────────────────────────────────────────────────────
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import MoodPick from './MoodPick.jsx'
-import { nudgeFor, sleepPlan } from '../lib/mind.js'
+import { nudgeFor, sleepPlan, bodyAskFor } from '../lib/mind.js'
 import { setSleepPlan } from '../lib/storage.js'
 import MorningSession, { MorningPrompt } from './MorningSession.jsx'
 import { getWellnessMind, setWellnessMind } from '../lib/storage.js'
@@ -35,7 +35,7 @@ import { DayStrip, AppRows } from './ScreenDay.jsx'
 import { webByDay } from '../lib/web.js'
 import { webSyncAvailable, getWebSource, saveWebSource, fetchWebVisits } from '../lib/webSync.js'
 import { SONG_STATES, fetchRecent, mergePlays, musicByDay, songSigns, suggestTags, fetchListens } from '../lib/music.js'
-import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions } from '../lib/wellness.js'
+import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions, startEpisode, isActive } from '../lib/wellness.js'
 import {
   buildMarks, findNight, recentNights, isLateNight, lateStreak, usualBedOffset, fixedNight, withNightFixes,
   justWoke, dayKeyOf, shiftDay, atHour, fmtClock, fmtOffset, srcWord,
@@ -58,7 +58,7 @@ export function useMindWatch({
   ready, now, blocked = false,
   scheduledOn, planVer = null, placeStops = [], placeEvents = [],
   checkins = [], persistCheckins, effects = null, episodes = [], log = [],
-  emotionPrefs = null, timeLogs = [], addTimeLog, markDone,
+  emotionPrefs = null, timeLogs = [], addTimeLog, markDone, persistEpisodes = null,
 }) {
   // ── The synced blob ──────────────────────────────────────────
   const [mind, setMind_] = useState(null)
@@ -368,6 +368,13 @@ export function useMindWatch({
     return nudgeFor({ today, now, checkins, phone: daySummary(sessions, today), activity: acts[0] || null, plan, answered: mind.answered, rules })
   }, [mind, askedIn, snoozedUntil, now, today, checkins, sessions, timeLogs, rules, plan])
 
+  // "How is your body feeling?" after a low mood or a rough pattern (lib/mind.js bodyAskFor).
+  const bodyAsk = useMemo(() => {
+    if (!mind || snoozedUntil > now || !persistEpisodes) return null
+    const lastBodyMs = Math.max(0, ...(episodes || []).map(e => Date.parse(e.start)).filter(Number.isFinite))
+    return bodyAskFor({ today, now, checkins, phone: daySummary(sessions, today), night: lastNight || null, missed: planHistory[today]?.missed || 0, lastBodyMs, answered: mind.answered, rules })
+  }, [mind, snoozedUntil, now, today, checkins, sessions, episodes, lastNight, planHistory, rules, persistEpisodes])
+
   let overlay = null
   if (session) overlay = <MorningSession mantra={rules.mantra} minutes={rules.morningMins} music={rules.music} onDone={doneMorning} onClose={() => setSession(false)} />
   else if (morningDue) overlay = <MorningPrompt minutes={rules.morningMins} wokeText={woke && !forced ? `Up since about ${fmtClock(woke.wokeMs)}.` : ''} onBegin={beginMorning} onSkip={skipMorning} />
@@ -395,6 +402,13 @@ export function useMindWatch({
     const close = () => { try { localStorage.setItem('bloom_night_report', today) } catch {} setReportSeen(today) }
     overlay = <NightReport read={read} today={today} lastNight={lastNight} use={usage[today] || null} songs={music[today] || null} onClose={close} />
   }
+  if (!overlay && bodyAsk && !blocked && !morningDue && !session) {
+    const fx = (effects && effects.length ? effects : DEFAULT_EFFECTS).filter(f => !f.hidden)
+    overlay = <BodySheet key={bodyAsk.key} ask={bodyAsk} effects={fx} running={(id) => isActive(episodes, id)}
+      onSave={(ids) => { let next = episodes; for (const id of ids) if (!isActive(next, id)) next = startEpisode(next, id, new Date(), bodyAsk.kind === 'low' ? 'After a low mood' : 'Bloom asked'); if (next !== episodes) persistEpisodes(next); markAnswered(bodyAsk.keys) }}
+      onLater={() => setSnoozedUntil(Date.now() + SNOOZE_MS)}
+      onNever={() => markAnswered([...bodyAsk.keys, `body:${today}:off`])} />
+  }
   const card = mind ? (<>
     <MindCard read={read} days={days} today={today} lastNight={lastNight} usualBed={usualBedOffset(nights)}
       rules={rules} sessions={sessions} music={music} songTags={songTags || {}} onTagSong={tagSong}
@@ -406,6 +420,42 @@ export function useMindWatch({
       onMorning={() => setForced(true)} />
   </>) : null
   return { card, overlay, read, lastNight, plays }
+}
+
+// ── "How is your body feeling?" ────────────────────────────────
+// Tap what applies (it starts that condition now, the same as logging it from
+// the blob), or say it's fine. Nothing is required.
+function BodySheet({ ask, effects, running, onSave, onLater, onNever }) {
+  const [picked, setPicked] = useState([])
+  const toggle = (id) => setPicked(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]))
+  return (
+    <div className="mind-scrim">
+      <div className="mind-sheet" role="dialog" aria-label="How is your body feeling?" data-testid="body-sheet">
+        <div className="mind-kicker">Body check</div>
+        <div className="mind-title">How is your body feeling?</div>
+        <div className="mind-sub" data-testid="body-reason">{ask.reason} A rough stretch often comes with something physical. Tap anything that applies.</div>
+        <div className="rail-emos" style={{ marginTop: 10 }}>
+          {effects.map(f => {
+            const on = picked.includes(f.id), going = running(f.id)
+            return (
+              <button key={f.id} type="button" className={`rail-emo ${on || going ? 'on' : ''}`} aria-pressed={on || going} disabled={going} data-testid="body-chip"
+                style={on || going ? { borderColor: f.color, background: `color-mix(in srgb, ${f.color} 16%, #fff)` } : undefined}
+                onClick={() => toggle(f.id)}>
+                <span className="rail-emo-dot" style={{ background: f.color }} />{f.name}{going ? ' · already on' : ''}
+              </button>
+            )
+          })}
+        </div>
+        <button type="button" className="rail-log" data-testid="body-save" onClick={() => onSave(picked)}>
+          {picked.length ? `Log ${picked.length === 1 ? 'it' : 'these'}` : 'Body feels fine'}
+        </button>
+        <div className="mind-links">
+          <button type="button" className="mind-link" data-testid="body-later" onClick={onLater}>Not now</button>
+          <button type="button" className="mind-link" data-testid="body-never" onClick={onNever}>Not today</button>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 // ── Tonight's report ───────────────────────────────────────────
@@ -872,6 +922,7 @@ function MindSettings({ rules, onRules, lastfm, musicNote, onSyncMusic, onLastfm
       </Toggle>
       <Toggle on={rules.askMissed} onChange={v => onRules({ askMissed: v })}>Ask how I feel when I miss something I planned</Toggle>
       <Toggle on={rules.nightReport} onChange={v => onRules({ nightReport: v })}>Give me a nightly report (once an evening, after {rules.nightReportHour > 12 ? rules.nightReportHour - 12 : rules.nightReportHour} PM, when I open Bloom)</Toggle>
+      <Toggle on={rules.askBody} onChange={v => onRules({ askBody: v })}>Ask how my body feels after a low mood, or when the day shows a rough pattern (late-night phone, hours of video, little sleep, missed plans)</Toggle>
       <Toggle on={rules.askCheckins} onChange={v => onRules({ askCheckins: v })}>Ask for a mood check-in when my day gives a reason to (late phone use, long video, back from the gym, nothing logged, up too late for tomorrow)</Toggle>
       <label className="mind-field">
         <span>Sleep I need before my first thing (hours)</span>

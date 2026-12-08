@@ -2339,7 +2339,7 @@ export default function App() {
     blocked: pendingMeds.length > 0 || pendingAsks.length > 0,
     scheduledOn, planVer, placeStops, placeEvents,
     checkins: wlCheckins, persistCheckins: persistWlCheckins,
-    effects: wlEffects, episodes: wlEpisodes, log,
+    effects: wlEffects, episodes: wlEpisodes, persistEpisodes: persistWlEpisodes, log,
     emotionPrefs: wlEmotions, timeLogs, addTimeLog: addTimeLog,
     // "It did happen": tick it, the same as tapping its circle on the timeline.
     markDone: (t) => syncToggle(t.id, t.title, t.cat, t.kind === 'commitment' ? null : t.date, true),
