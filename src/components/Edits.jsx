@@ -5,6 +5,16 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Hey Bloom: say a to-do out loud, and free time offers what is waiting',
+    changes: [
+      'A shortcut named Bloom on your iPhone can now hand Bloom what you say. "Hey Siri, Bloom", then "I need to buy paper towels", and "Buy paper towels" is on tomorrow as a to-do, with Bloom closed. Say "tonight" or "on Friday" and it goes on that day instead',
+      'The link for it is in the check-in setup, under "Hey Bloom", with the three actions the shortcut needs',
+      'A free stretch on today now offers up to two of the day\'s to-dos that have no time yet ("Buy paper towels now?"). Tap one and it takes that time',
+      'The offers hold back while your newest mood check-in of the day is low, and come back with the next okay one. With no check-in yet that day they show',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Rides and outings go on the day, not only in the time log',
     changes: [
       'A bus ride, a car ride or an outing Bloom reads from your check-ins now lands on the timeline as a finished task at the time it happened. Before, only named app time did, so twenty minutes in an app on the bus home showed as that app and nothing said you were on the bus',

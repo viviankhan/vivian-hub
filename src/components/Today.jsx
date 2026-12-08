@@ -27,6 +27,7 @@ import CalendarLegend from './CalendarLegend.jsx'
 import ImportedCalendarCard from './ImportedCalendarCard.jsx'
 import { importedOn, buildImportedRows, importedKey } from '../lib/importedTasks.js'
 import { autoBlockIds } from '../lib/autoBlocks.js'
+import { moodOkay } from '../lib/heyBloom.js'
 import { duringPairs, duringOpen, cleanDuring } from '../lib/during.js'
 import { lineUpFrom } from '../lib/offWork.js'
 import ColorSwatchRow from './ColorSwatchRow.jsx'
@@ -634,7 +635,7 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
 //  • active — now is inside it: the time counts down to what's LEFT.
 //  • past   — now is beyond it (or a past day): it becomes "Took a/an X break",
 //    muted, no Add Task (the moment has gone by with nothing scheduled).
-function GapRow({ mins, phase = 'future', remaining = mins, spanMins = mins, prevColor, nextColor, routineTint, routineOpacity = 0.5, outerTints = null, veilBg = null, onAdd, onFill = null, onStartNow = null, startLabel = '' }) {
+function GapRow({ mins, phase = 'future', remaining = mins, spanMins = mins, prevColor, nextColor, routineTint, routineOpacity = 0.5, outerTints = null, veilBg = null, onAdd, onFill = null, onStartNow = null, startLabel = '', offers = [], onOffer = null }) {
   // Proportional to real clock time, on the same scale as tasks and bands.
   // `spanMins` is the part of the break this row stands for: a running break
   // is drawn as two rows — the stretch already gone above "now", the time
@@ -726,6 +727,14 @@ function GapRow({ mins, phase = 'future', remaining = mins, spanMins = mins, pre
               style={{ display:'inline-flex', alignItems:'center', gap:5, fontSize:12, padding:'6px 14px', borderRadius:18, border:'none', background:'#E7F3F6', color:'var(--teal)', fontWeight:600, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
               <span style={{ fontSize:14, lineHeight:1 }}>＋</span> Add Task
             </button>
+            {/* To-dos waiting on this day with no time (said to "Hey Bloom",
+                or added without one): tap to do it in this free stretch. */}
+            {onOffer && offers.map(t => (
+              <button key={t.id} data-testid="gap-offer" onClick={() => onOffer(t)}
+                style={{ display:'inline-flex', alignItems:'center', gap:5, maxWidth:'100%', fontSize:12, padding:'6px 14px', borderRadius:18, border:'1px dashed var(--teal)', background:'transparent', color:'var(--teal)', fontWeight:600, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
+                <span style={{ overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{t.title || t.text}{isActive ? ' now?' : ' here?'}</span>
+              </button>
+            ))}
           </div>
         </div>
       )}
@@ -3422,6 +3431,10 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         // not just between adjacent tasks. A gap that sits wholly inside a block
         // carries that block's film (and its parents', when nested); boundary
         // gaps between regions stay plain.
+        // What a free stretch can offer: today's open to-dos that have no time
+        // yet, two at most, and only while your newest mood check-in is okay.
+        const gapOffers = (isToday && updateCommitment && moodOkay(wlCheckins, dateKey))
+          ? anytimeTasks.filter(t => t.isCommitment && !t.block && !effectiveDone(t)).slice(0, 2) : []
         const cur = { end: null, color: null, band: null }
         const maybeGap = (startMins, nextColor, upcoming = null) => {
           if (cur.end == null || startMins == null) return null
@@ -3459,6 +3472,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
               <GapRow key={'gap-'+cur.end+'-'+startMins} mins={g} phase={phase} remaining={remaining} spanMins={remaining}
                 prevColor={cur.color} nextColor={nextColor}
                 routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} onAdd={()=>addInGap(gapStart, gapEnd)} onFill={()=>fillGap(gapStart, gapEnd)}
+                offers={phase !== 'past' ? gapOffers : []} onOffer={(t)=>updateCommitment(t.id, { time: minsToHHMM(phase === 'active' ? now : gapStart) })}
                 onStartNow={canStart ? ()=>handleShiftToNow(upcoming) : null}
                 startLabel={upcoming ? (upcoming.title || stripTimePrefix(upcoming.label)) : ''} />,
             ]
@@ -3466,6 +3480,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           return <GapRow key={'gap-'+cur.end+'-'+startMins} mins={g} phase={phase} remaining={remaining}
             prevColor={cur.color} nextColor={nextColor}
             routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} onAdd={()=>addInGap(gapStart, gapEnd)} onFill={()=>fillGap(gapStart, gapEnd)}
+                offers={phase !== 'past' ? gapOffers : []} onOffer={(t)=>updateCommitment(t.id, { time: minsToHHMM(phase === 'active' ? now : gapStart) })}
             onStartNow={canStart ? ()=>handleShiftToNow(upcoming) : null}
             startLabel={upcoming ? (upcoming.title || stripTimePrefix(upcoming.label)) : ''} />
         }

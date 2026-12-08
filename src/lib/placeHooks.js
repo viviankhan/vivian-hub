@@ -49,6 +49,13 @@ export function owntracksUrl(key) {
   return `${supabaseUrl}/functions/v1/place-hook?k=${encodeURIComponent(key)}`
 }
 
+// "Hey Bloom": the link the Bloom shortcut sends what you said to
+// (supabase/functions/hey-bloom). It makes a to-do, on tomorrow unless you
+// named a day.
+export function heyBloomUrl(key) {
+  return `${supabaseUrl}/functions/v1/hey-bloom?k=${encodeURIComponent(key)}`
+}
+
 // A phone signal ("an app was opened", "the alarm was stopped"): the link a
 // Shortcuts automation opens, so Bloom knows the phone was in use then
 // (lib/sleep.js turns these into when you went to bed and got up).
