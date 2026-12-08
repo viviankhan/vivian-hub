@@ -315,10 +315,21 @@ export function useMindWatch({
     if (!fresh.length) return
     for (const a of fresh) {
       writing.current.add(a.id)
+      // A ride or an outing goes on the day as a finished task at the time it
+      // happened, the same as named app time, so the timeline shows the bus
+      // ride and what you were doing in an app during it sits with it, not
+      // alone as if you had been at your desk.
+      if (addTask) {
+        const d = new Date(a.start), hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+        const icon = { 'Bus ride': 'glyph:bus', 'Car ride': 'glyph:car', 'Walk': 'glyph:walk' }[a.title]
+        addTask({ id: 'c-' + a.id, text: a.title, date: a.date, time: hhmm, durationMins: Math.max(5, a.mins), cat: '', done: true, description: 'From your check-ins', ...(icon ? { icon } : {}), createdAt: new Date().toISOString() })
+      }
+      // The time log keeps it too: Insights counts it from there, and the
+      // check-in Bloom asks for after an activity reads it from there.
       addTimeLog({ id: a.id, date: a.date, mins: a.mins, cat: '', title: a.title, via: 'place' })
     }
     saveMind(m => ({ ...m, placeLogged: { ...m.placeLogged, ...Object.fromEntries(fresh.map(a => [a.id, Date.now()])) } }))
-  }, [mind, rules.logPlaces, placeStops, timeLogs, today, now, namesVer, addTimeLog, saveMind])
+  }, [mind, rules.logPlaces, placeStops, timeLogs, today, now, namesVer, addTimeLog, addTask, saveMind])
 
   // ── The morning ──────────────────────────────────────────────
   const [forced, setForced] = useState(() => { try { return new URLSearchParams(window.location.search).has('morning') } catch { return false } })

@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Rides and outings go on the day, not only in the time log',
+    changes: [
+      'A bus ride, a car ride or an outing Bloom reads from your check-ins now lands on the timeline as a finished task at the time it happened. Before, only named app time did, so twenty minutes in an app on the bus home showed as that app and nothing said you were on the bus',
+      'It still appears a quarter of an hour after the trip ends, so the whole journey is in before it is written down',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Happens during this: one task carries another, and you set it up in the task itself',
     changes: [
       'A task has a new row, "Happens during this". Open Walk Prince, type how the other thing\'s name starts ("MCAT morning walk") and add it. From then on anything that day with that name sits inside the walk, like "meanwhile · Jacob" inside a class',
