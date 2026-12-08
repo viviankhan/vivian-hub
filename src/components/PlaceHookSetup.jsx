@@ -88,6 +88,7 @@ export default function PlaceHookSetup({ startOpen = false }) {
           </ol>
           <button type="button" disabled={!key} onClick={() => copyText('ot', owntracksUrl(key))} style={{ ...btn, margin:'8px 0' }}>{copiedWhat === 'ot' ? 'Copied ✓' : 'Copy OwnTracks URL'}</button>
           <div style={{ fontSize:10.5, color:'var(--muted)', lineHeight:1.45 }}>
+            <b>For places you stop at (the gym, a café):</b> in OwnTracks, open <b>Regions</b> and add each one. OwnTracks then tells Bloom the moment you enter and leave it, even in “significant” mode, which otherwise says little once you’ve stopped. Or switch the mode to <b>Move</b>, which reports often and costs more battery.<br /><br />
             It then reports where the phone is in the background, with no automations. Its “significant changes” mode is easy on the battery; “move” mode is more exact. Come back here after a walk: the line above should say a check-in arrived.
           </div>
 

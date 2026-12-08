@@ -165,7 +165,12 @@ Deno.serve(async (req) => {
     const ack = (status = 200) => new Response('[]', { status, headers: { 'Content-Type': 'application/json' } })
     const okey = (q.get('k') || '').trim()
     if (!okey) return ack(400)
-    if (ot._type !== 'location') return ack()
+    // A location report, or a region (OwnTracks → Regions) being entered or
+    // left. A region event carries where it happened, so it is stored as a
+    // check-in there: exact arrivals and departures even in the app's
+    // battery-saving "significant" mode, which says little once you've stopped.
+    const isRegion = ot._type === 'transition'
+    if (ot._type !== 'location' && !isRegion) return ack()
     const olat = Number(ot.lat), olng = Number(ot.lon)
     if (!Number.isFinite(olat) || !Number.isFinite(olng) || Math.abs(olat) > 90 || Math.abs(olng) > 180) return ack()
     // A fix worse than ~300 m (indoors, just woke up) would put you in the wrong place.
@@ -181,7 +186,7 @@ Deno.serve(async (req) => {
     // a stop runs until the next check-in somewhere else.
     const prevQ = await db(`place_events?user_id=eq.${own.user_id}&kind=eq.ping&select=lat,lng,at&at=lte.${encodeURIComponent(at)}&order=at.desc&limit=1`)
     const [pv] = prevQ.ok ? await prevQ.json() : []
-    if (pv && Date.parse(at) - Date.parse(pv.at) < 30 * 60 * 1000
+    if (!isRegion && pv && Date.parse(at) - Date.parse(pv.at) < 30 * 60 * 1000
       && Math.abs(pv.lat - olat) < 0.0009 && Math.abs(pv.lng - olng) < 0.0013) return ack()
     const put = await db('place_events', { method: 'POST', headers: { Prefer: 'return=minimal' },
       body: JSON.stringify({ user_id: own.user_id, kind: 'ping', lat: olat, lng: olng, at }) })

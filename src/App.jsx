@@ -91,6 +91,7 @@ import { usualLeaveMins } from './lib/offWork.js'
 import { spotName, PLACE_NAMES_EVENT } from './lib/placeNames.js'
 import { InboxCard, DidYouDoSheet } from './components/LocationPanel.jsx'
 import { useMindWatch } from './components/Mind.jsx'
+import { elsewhereDuring } from './lib/placeLog.js'
 import { useLifelogVersion } from './components/DayNote.jsx'
 import { Glyph } from './lib/glyphs.jsx'
 import Customization from './components/Customization.jsx'
@@ -974,13 +975,17 @@ export default function App() {
   // start/end from them. These are the real times, so for any item and day
   // they cover they win over what the open app happened to see. An item opts
   // in the same way as for the open app: Start on arrival.
+  // The clock the stops are read against: a trip with no word from the phone
+  // for a while becomes an arrival (lib/placeStamps.js), so this has to tick.
+  const [stopsNow, setStopsNow] = useState(() => Date.now())
+  useEffect(() => { const id = setInterval(() => setStopsNow(Date.now()), 5 * 60000); return () => clearInterval(id) }, [])
   const placeStops = useMemo(() => {
     const taskPlaces = [
       ...Object.values(commitmentMeta || {}).map(m => m && m.location),
       ...recurringTaskRows.map(r => recurringMeta[r.id]?.location),
     ].filter(l => l && l.name && Number.isFinite(l.lat) && Number.isFinite(l.lng))
-    return checkinStops(placeEvents, [...placeList, ...taskPlaces])
-  }, [placeEvents, placeList, commitmentMeta, recurringTaskRows, recurringMeta])
+    return checkinStops(placeEvents, [...placeList, ...taskPlaces], { now: stopsNow })
+  }, [placeEvents, placeList, commitmentMeta, recurringTaskRows, recurringMeta, stopsNow])
   const placeByOcc = useMemo(() => {
     const located = [
       ...Object.entries(commitmentMeta || {}).filter(([, m]) => m?.location?.autoStart).map(([id, m]) => ({ id, location: m.location })),
@@ -1172,10 +1177,13 @@ export default function App() {
     const blocks = out.filter(t => t.block)
     for (const t of out) {
       if (t.block || t.hasRecord) continue
-      if (t.auto || blocks.some(b => b.id !== t.id && t.startMs >= b.startMs && t.startMs < b.endMs)) { t.done = true; t.assumed = true }
+      if (!(t.auto || blocks.some(b => b.id !== t.id && t.startMs >= b.startMs && t.startMs < b.endMs))) continue
+      // Not when the check-ins have you somewhere else for the whole of it (Today's effectiveDone).
+      if (elsewhereDuring(placeStops, t.startMs, t.endMs, { ownPlace: t.place })) continue
+      t.done = true; t.assumed = true
     }
     return out
-  }, [commitments, commitmentMeta, recurringTasksEnriched, recurringExceptions, completions, categories, routineIdSet, dayEditsVer, lifelogVer])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [commitments, commitmentMeta, recurringTasksEnriched, recurringExceptions, completions, categories, routineIdSet, placeStops, dayEditsVer, lifelogVer])   // eslint-disable-line react-hooks/exhaustive-deps
   const locReview = useMemo(() => {
     if (loading || !placeEventsRead) return []
     const tasks = [dayKey(medNow - 86400000), dayKey(medNow)].flatMap(locatedTasksOn)

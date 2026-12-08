@@ -4,6 +4,17 @@
 
 const EDIT_LOG = [
   {
+    date: '2026-12-08',
+    summary: 'The gym counts, one After Work block, and no ticks for things you weren\'t there for',
+    changes: [
+      'Arriving somewhere and staying now reads as being there. Before, a drive that ended with your phone going quiet (OwnTracks in "significant" mode stops reporting once you stop) stayed a drive, so an hour at the climbing gym never showed. Now the trip ends at its last check-in and the stay starts there. If that spot is within about 400 m of a place you have named, it is that place',
+      'Two blocks with the same name whose times overlap (After Work twice) now show as one block, from the earlier start to the later end. The unnamed leftover band under them is gone with it',
+      'The "Overlaps…" note no longer sits on top of the "+ Add a task" button',
+      'A task inside a block, or a routine step, is no longer ticked by the clock when your check-ins have you somewhere else doing something for the whole of it, like Walk Prince while you were at the gym. It stays open; tap it if it did happen',
+      'OwnTracks Regions are now understood: add the gym as a region in OwnTracks and Bloom gets the exact moment you arrive and leave (needs the place-hook function redeployed)',
+    ]
+  },
+  {
     date: '2026-12-07',
     summary: '"It did happen": tell Bloom a missed task was done',
     changes: [

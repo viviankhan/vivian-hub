@@ -417,10 +417,10 @@ await seed(today => ({
   recurring_tasks_v2: [], recurring_meta: {}, recurring_exceptions: {}, completions: {},
   collapsed_blocks: { 'c-w1': false, 'c-w2': false },
 }))
-const notes = await page.$$eval('[data-testid="block-overlap"]', ns => ns.map(n => n.textContent.trim()))
-eq('each band names the block it overlaps', notes, ['Overlaps Work 9:10 AM – 5:40 PM', 'Overlaps Work 8:30 AM – 5:00 PM'])
-eq('their films are darker than a lone block’s', await page.evaluate(() =>
-  [...document.querySelectorAll('div')].some(d => d.style.zIndex === '-1' && Math.abs(parseFloat(d.style.opacity) - 0.36) < 0.001)), true)
+// The same name twice is one block seen twice: one band, earliest start to latest end.
+eq('two overlapping blocks of the same name show as one', await page.$$eval('[data-testid="block-overlap"]', ns => ns.length), 0)
+eq('running from the earlier start to the later end', (await page.locator('body').innerText()).includes('8:30 AM – 5:40 PM'), true)
+// (Different names that overlap this way nest instead: the first swallows the second.)
 eq('no ⋯ buttons on the bands', await page.$$eval('button', bs => bs.filter(b => b.textContent.trim() === '···').length), 0)
 
 eq('no uncaught errors', errors, [])

@@ -7,6 +7,7 @@ import { iconColorOn, suggestGlyph } from '../lib/glyphs.jsx'
 import { bloomBurst } from '../lib/bloom.js'
 import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
+import { elsewhereDuring } from '../lib/placeLog.js'
 import { findSameEvent } from '../lib/sameEvent.js'
 import { atPlace } from '../lib/locationCheck.js'
 import AiAssistant, { useAssistantQueue, runQueued, decoratePlan } from './AiAssistant.jsx'
@@ -588,7 +589,10 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
       </div>
       {/* Centered "add" hint so a big empty block invites tapping to fill it. */}
       {tall && (
-        <div style={{ position:'absolute', left:52, right:12, top:'50%', transform:'translateY(-50%)', textAlign:'center', pointerEvents:'none' }}>
+        /* Under a two-line header (an "Overlaps…" note) the middle is taken: sit at the foot instead. */
+        <div style={seg.label && seg.overlaps?.length > 0
+          ? { position:'absolute', left:52, right:12, bottom:12, textAlign:'center', pointerEvents:'none' }
+          : { position:'absolute', left:52, right:12, top:'50%', transform:'translateY(-50%)', textAlign:'center', pointerEvents:'none' }}>
           <span style={{ fontSize:11, color:'#7A8794', fontWeight:600, background:'rgba(255,255,255,.5)', padding:'3px 10px', borderRadius:12 }}>+ Add a task in {seg.label || 'this block'}</span>
         </div>
       )}
@@ -1468,6 +1472,21 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
       .map(o => { const w = blockWindow(o, o.id, hhmmToMins(o._time), o._dur); return { id:o.id, label:(o.title||o.text||'').trim(), color: o.color || catColorOf(o.cat || o.tag) || '#8AA0B8', icon: o.icon || null, cat: o.cat || o.tag || null, isCommitment:false, auto: autoBlocks.has(o.id), autoComplete: !!o.autoComplete, routine: o.routine || null,
         ...w } }),
   ]
+  // Two blocks with the same name whose times overlap are one block seen
+  // twice (After Work as a repeating block and a copy made for today): show
+  // one, from the earlier start to the later end, not two fighting bands. The
+  // one kept is the one that starts first; the other is only hidden here.
+  for (let i = 0; i < blocks.length; i++) {
+    for (let j = blocks.length - 1; j > i; j--) {
+      const a = blocks[i], b = blocks[j]
+      const name = a.label.toLowerCase()
+      if (!name || name !== b.label.toLowerCase() || !(a.start < b.end && b.start < a.end)) continue
+      const keep = a.start <= b.start ? a : b, drop = keep === a ? b : a
+      keep.start = Math.min(a.start, b.start); keep.end = Math.max(a.end, b.end)
+      keep.dupes = [...(keep.dupes || []), drop.id, ...(drop.dupes || [])]
+      blocks[i] = keep; blocks.splice(j, 1)
+    }
+  }
   // Nesting: a block that sits wholly inside another's window (lunch inside a
   // study block) is filed under it, the way a task in its window is. Its parent
   // is the tightest block around it; two blocks with the exact same window nest
@@ -1665,6 +1684,7 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
   const hasCompletionRecord = (task) => task.isCommitment ? (task.id in (todos||{})) : ((dateKey+'_'+task.id) in (todos||{}))
   const inAnyBlock = (task) => task._mins != null && blocks.some(b => b.id !== task.id && task._mins >= b.start && task._mins < b.end)
   const isPastDay = viewDate < today
+  const dayStartMs = new Date(dateKey + 'T00:00:00').getTime()
   const effectiveDone = (task) => {
     if (hasCompletionRecord(task)) return isDoneCheck(task.id, task.isCommitment)
     // A medication is never assumed taken: it's ticked when you tick it, or
@@ -1679,7 +1699,13 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
       // Today: done once the task's own window has passed. A past day is wholly
       // over, so every such task auto-completes (matching how it looked at the
       // end of that day). A future day: nothing has happened yet.
-      if (isToday) return now >= (task._lastEnd ?? (task._mins + (task._dur || 0)))
+      // …unless the check-ins have you somewhere else doing something else
+      // for the whole of it (at the climbing gym through "Walk Prince"): then
+      // the clock doesn't get to tick it. Tap it if it did happen.
+      const end = task._lastEnd ?? (task._mins + (task._dur || 0))
+      if ((isToday ? now >= end : isPastDay) && !task.isBlockBand
+        && elsewhereDuring(placeStops, dayStartMs + task._mins * 60000, dayStartMs + end * 60000, { ownPlace: task.location })) return false
+      if (isToday) return now >= end
       return isPastDay
     }
     return false
@@ -1688,7 +1714,7 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
   // An event that became a block keeps its checkbox, read exactly as it would
   // be as a task: an explicit tick wins; otherwise only its own auto-complete,
   // its routine, or a block it sits inside ticks it by the clock.
-  const blockAsTask = (b) => ({ id:b.id, isCommitment:b.isCommitment, _mins:b.start, _dur:b.end - b.start, autoComplete:b.autoComplete, routine:b.routine })
+  const blockAsTask = (b) => ({ isBlockBand:true, id:b.id, isCommitment:b.isCommitment, _mins:b.start, _dur:b.end - b.start, autoComplete:b.autoComplete, routine:b.routine })
   const autoBlockDone = (b) => effectiveDone(blockAsTask(b))
   const toggleAutoBlock = (b) => syncToggle(b.id, b.label, b.cat, b.isCommitment ? null : dateKey, !autoBlockDone(b))
 

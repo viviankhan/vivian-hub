@@ -76,7 +76,21 @@ export const TRIP_FRESH_MS = 15 * 60 * 1000
 // A stop that is a trip carries: trip (true), speed (fastest leg, m/s),
 // moved (metres covered), seenAt (its last check-in), lat/lng of where it
 // last was, from (the named place it left) and track (its path, thinned). `speed` alone can be on a still stop: how fast you got there.
-export function checkinStops(events, places) {
+// A trip's last check-in followed by silence is an arrival: you got out there
+// and stayed. If that spot is near a place you've named, it is that place —
+// the phone's last word often comes a little short of the door.
+const ARRIVE_SNAP_M = 400
+function nearestPlace(pt, places, within) {
+  let best = null, bestD = Infinity
+  for (const p of places || []) {
+    if (!p || !Number.isFinite(p.lat) || !Number.isFinite(p.lng)) continue
+    const d = distanceMeters(pt, p)
+    if (d <= Math.max(within, (p.radius || DEFAULT_RADIUS_M) + CHECKIN_SLACK_M) && d < bestD) { best = p; bestD = d }
+  }
+  return best
+}
+
+export function checkinStops(events, places, { now = Date.now() } = {}) {
   const pings = (events || [])
     .filter(ev => ev && ev.kind === 'ping' && Number.isFinite(ev.lat) && Number.isFinite(ev.lng))
     .map(ev => ({ lat: ev.lat, lng: ev.lng, at: Date.parse(ev.at) }))
@@ -92,9 +106,27 @@ export function checkinStops(events, places) {
       if (!q || (distanceMeters({ lat: q[0], lng: q[1] }, p) >= 150 && t.length < 60)) t.push([p.lat, p.lng])
     }
   }
+  // End a trip at its last check-in and open the stay that followed it.
+  const settle = (trip) => {
+    const at = trip.lastAt, pos = { lat: trip.pLat, lng: trip.pLng }
+    trip.end = at
+    const near = nearestPlace(pos, places, ARRIVE_SNAP_M)
+    stops.push(near
+      ? { key: spotKey(near), name: near.name || '', kind: near.kind || '', lat: near.lat, lng: near.lng, start: at, end: null, lastAt: at, pLat: pos.lat, pLng: pos.lng, arrived: true }
+      : { key: null, name: '', lat: pos.lat, lng: pos.lng, start: at, end: null, lastAt: at, pLat: pos.lat, pLng: pos.lng, track: [[pos.lat, pos.lng]], from: null, arrived: true })
+  }
   for (const p of pings) {
     const place = placeForCheckin(p, places)
     const key = place ? spotKey(place) : null
+    {
+      // A trip that went quiet, and this check-in isn't it carrying on.
+      const t = stops[stops.length - 1]
+      if (t && t.trip && !t.key && p.at - t.lastAt >= IN_TRANSIT_GAP_MS) {
+        const dd = distanceMeters({ lat: t.pLat, lng: t.pLng }, p), tt = p.at - t.lastAt
+        const going = dd >= LEG_MIN_M && tt < TRIP_GAP_MS && dd / (tt / 1000) >= TRIP_SPEED
+        if (!going) settle(t)
+      }
+    }
     const last = stops[stops.length - 1]
     // The leg from the last check-in to this one.
     const from = last ? { lat: last.pLat ?? last.lat, lng: last.pLng ?? last.lng } : null
@@ -140,6 +172,9 @@ export function checkinStops(events, places) {
     seen(st, p)
     stops.push(st)
   }
+  // Still open, and nothing from the phone for a while: you've arrived.
+  const open = stops[stops.length - 1]
+  if (open && open.trip && !open.key && open.end == null && now - open.lastAt > TRIP_FRESH_MS) settle(open)
   for (const st of stops) {
     if (st.trip) { st.seenAt = st.lastAt; if (st.end == null) { st.lat = st.pLat; st.lng = st.pLng } st.speed = Math.round((st.speed || 0) * 10) / 10; st.moved = Math.round(st.moved || 0) }
     if (!st.trip) { delete st.track; delete st.from }
