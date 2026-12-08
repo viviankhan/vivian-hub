@@ -24,6 +24,7 @@ export const DEFAULT_MIND_RULES = {
   lateAfter: '01:30',        // a bedtime past this is "super late"
   askMissed: true,
   askCheckins: true,
+  askApps: true,             // ask what a long stretch in an app was for, so the time gets a name
   askBody: true,             // ask how your body feels after a low mood or a rough pattern
   sleepNeedHours: 8,        // how much sleep you need before the first thing tomorrow        // offer a mood check-in when the day's behaviour gives a reason to
   missGraceMins: 30,         // how long past its end before a task counts as missed
@@ -50,6 +51,7 @@ export function normalizeMind(blob) {
       askMissed: r.askMissed !== false,
       askCheckins: r.askCheckins !== false,
       askBody: r.askBody !== false,
+      askApps: r.askApps !== false,
       nightReport: r.nightReport === true,          // an optional evening summary (the read, sleep, phone, songs)
       nightReportHour: num(r.nightReportHour, 17, 23, 21),
       sleepNeedHours: num(r.sleepNeedHours, 4, 12, 8),
@@ -67,6 +69,7 @@ export function normalizeMind(blob) {
     nights: obj(b.nights),
     nightFix: obj(b.nightFix),
     songTags: obj(b.songTags),   // { 'artist — track': 'manic' | 'depressive' | 'mixed' | 'apathetic' }
+    appLabels: obj(b.appLabels),   // { App: { 'what it was for': times } } — names you have given app time, offered again
     listenbrainz: { user: String(obj(b.listenbrainz).user || '').trim() },   // songs are read from here by username alone (lib/music.js)
     lastfm: { user: String(obj(b.lastfm).user || '').trim(), key: String(obj(b.lastfm).key || '').trim() },   // { 'YYYY-MM-DD': { bed, wake, at } } — your own times for a night
     myReasons: (Array.isArray(b.myReasons) ? b.myReasons : []).map(t => String(t || '').trim()).filter(Boolean).slice(0, 12),
@@ -228,6 +231,31 @@ export function bodyAskFor({ today, now = Date.now(), checkins = [], phone = nul
   if (missed >= 2) signs.push(`${missed} planned things missed`)
   if (signs.length >= 2 && !asked('pattern')) return { kind: 'pattern', key: `body:${today}:pattern`, keys: [`body:${today}:pattern`], reason: `Today so far: ${signs.join(', ')}.` }
   return null
+}
+
+// "What was that for?" A long stretch in one app says where the time went but
+// not what it went on: 35 minutes in ChatGPT could be MCAT review or a
+// recipe. So when a stretch of a quarter of an hour or more in one app has
+// just ended, Bloom asks once, and the answer is logged as time with a name.
+//   sessions: appSessions()   answered: mind.answered
+// → { key, keys, app, s, e, mins } | null. The most recent unasked stretch
+// that ended 2 minutes to 3 hours ago; at most five asks a day.
+export function appAskFor({ today, now = Date.now(), sessions = [], answered = {}, rules = DEFAULT_MIND_RULES, minMins = 15 } = {}) {
+  if (rules.askApps === false || !today) return null
+  const asked = Object.keys(answered || {}).filter(k => k.startsWith(`app:${today}:`))
+  if (asked.includes(`app:${today}:off`) || asked.length >= 5) return null
+  // Back-to-back uses of one app (gaps under five minutes) are one stretch.
+  const runs = []
+  for (const x of [...(sessions || [])].filter(x => x.app && x.e > now - 6 * 3600000).sort((a, b) => a.s - b.s)) {
+    const last = runs.filter(r => r.app === x.app).at(-1)
+    if (last && x.s - last.e <= 5 * 60000) { last.e = Math.max(last.e, x.e); last.ms += x.e - x.s; continue }
+    runs.push({ app: x.app, s: x.s, e: x.e, ms: x.e - x.s })
+  }
+  const pick = runs.filter(r => r.ms >= minMins * 60000 && now - r.e >= 2 * 60000 && now - r.e <= 3 * 3600000)
+    .map(r => ({ ...r, key: `app:${today}:${r.app}:${Math.floor(r.s / 60000)}` }))
+    .filter(r => !(r.key in (answered || {})))
+    .sort((a, b) => b.e - a.e)[0]
+  return pick ? { key: pick.key, keys: [pick.key], app: pick.app, s: pick.s, e: pick.e, mins: Math.round(pick.ms / 60000) } : null
 }
 
 const list = (names) => (names.length <= 2 ? names.join(' and ') : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`)

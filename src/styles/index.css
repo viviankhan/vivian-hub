@@ -2577,3 +2577,13 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .study-row { display: flex; gap: 9px; align-items: flex-start; padding: 5px 2px; font: 400 13px/1.45 'DM Sans', sans-serif; color: var(--text); }
 .study-dot { flex-shrink: 0; width: 20px; height: 20px; border-radius: 50%; background: #EEF1F5; color: #5B6B7A; display: inline-flex; align-items: center; justify-content: center; font: 700 11px/1 'DM Sans', sans-serif; }
 .study-dot.hit { background: #DCEEE3; color: #2E6B4A; } .study-dot.miss { background: #F3E1DF; color: #A5544B; }
+.study-askbar { display: flex; gap: 8px; margin-bottom: 10px; }
+.study-askbar input { flex: 1; min-width: 0; border: 1.5px solid var(--border); border-radius: 12px; padding: 11px 13px; font: 400 14px/1.3 'DM Sans', sans-serif; background: #fff; color: var(--text); }
+.study-askbar button { border: none; border-radius: 12px; padding: 0 16px; background: var(--forest); color: #fff; font: 700 13.5px/1 'DM Sans', sans-serif; cursor: pointer; }
+.study-askbar button:disabled { opacity: .4; cursor: default; }
+.study-askbar.small { margin: 10px 0 0; } .study-askbar.small input { padding: 8px 11px; font-size: 13px; }
+.study-evidence { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 4px; }
+.study-ev { width: 100%; text-align: left; border: none; background: none; cursor: pointer; }
+.study-evbody { display: block; margin-top: 4px; white-space: pre-wrap; color: var(--muted); }
+.study-opts { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+.study-opts button { border: 1.5px solid var(--border); background: #fff; border-radius: 999px; padding: 7px 12px; font: 600 12.5px/1.2 'DM Sans', sans-serif; color: var(--text); cursor: pointer; }

@@ -75,4 +75,32 @@ console.log('— how is your body feeling? —')
     ask({ checkins: [ci(14, 1)], answered: { 'body:2026-12-08:off': 1 } }),
   ], [null, null, null, null])
 }
+console.log('— a bus is a ride with a wait in it —')
+{
+  const D = await import('../src/lib/dayPath.js'); const K = await import('../src/lib/placeKinds.js')
+  const t = (h, m) => new Date(2026, 11, 8, h, m).getTime()
+  const stops = [
+    { key: 'home', name: 'Home', lat: 44.0487, lng: -92.4926, start: t(0, 0), end: t(9, 19) },
+    { key: '', name: '', lat: 44.06, lng: -92.5, start: t(9, 19), end: t(9, 25), trip: true },
+    { key: '', name: '', lat: 44.067, lng: -92.5079, start: t(9, 25), end: t(9, 34) },
+    { key: '', name: '', lat: 44.04, lng: -92.48, start: t(9, 34), end: t(9, 44), trip: true },
+    { key: 'work', name: 'Guggenheim Building', lat: 44.02, lng: -92.467, start: t(9, 44), end: null },
+  ]
+  const rows = D.dayPath(stops, { from: t(0, 0), to: t(24, 0), now: t(11, 0), modeOf: (s) => (s.trip ? 'car' : ''), modeLabel: (m) => ({ car: 'In the car', bus: 'On the bus' }[m]) })
+  const ride = rows.find(r => r.kind === 'travel')
+  eq('this morning: one journey, read as the bus, with its wait', [rows.filter(r => r.kind === 'travel').length, ride.mode, ride.label, ride.mins, ride.waited], [1, 'bus', 'On the bus', 25, 9])
+  eq('logged whole, and only once it has been over a while', [K.activityLogs(rows, { dateKey: '2026-12-08', now: t(9, 50) }).length, K.activityLogs(rows, { dateKey: '2026-12-08', now: t(11, 0) }).map(a => [a.title, a.mins])], [0, [['Bus ride', 25]]])
+  const car = D.dayPath([stops[0], { ...stops[1], end: t(9, 44) }, stops[4]], { from: t(0, 0), to: t(24, 0), now: t(11, 0), modeOf: (s) => (s.trip ? 'car' : ''), modeLabel: (m) => m })
+  eq('a ride straight through stays a car', car.find(r => r.kind === 'travel').mode, 'car')
+}
+console.log('— what was that for? —')
+{
+  const Mi = await import('../src/lib/mind.js')
+  const now = Date.parse('2026-12-08T15:00:00'), today = '2026-12-08', m = (mins) => now - mins * 60000
+  const ask = (sessions, answered = {}, rules) => Mi.appAskFor({ today, now, sessions, answered, ...(rules ? { rules } : {}) })
+  const long = [{ app: 'ChatGPT', s: m(60), e: m(40) }, { app: 'ChatGPT', s: m(38), e: m(20) }, { app: 'Claude', s: m(15), e: m(12) }]
+  const a = ask(long)
+  eq('a quarter of an hour or more in one app, just ended: asked once, with its length', [a?.app, a?.mins, Math.round((now - a.e) / 60000)], ['ChatGPT', 38, 20])
+  eq('short uses, one still going, one already asked, or switched off: not asked', [ask([{ app: 'Claude', s: m(15), e: m(12) }]), ask([{ app: 'ChatGPT', s: m(40), e: m(1) }]), ask(long, { [a.key]: 1 }), ask(long, {}, { askApps: false })], [null, null, null, null])
+}
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)

@@ -181,3 +181,27 @@ export function score(p, rec) {
   if (!has(v)) return null
   return v >= p.lo && v <= p.hi
 }
+
+// What Bloom asks YOU. Counting can say that mornings are your lowest, not
+// why. Each question comes from a finding (or from a finding you marked
+// "not me"), offers a few likely answers and room for your own, and is asked
+// once: what you say is kept beside the finding.
+//   answers: { questionId: { choice, text, at } }   feedback: { findingId: 'yes'|'no' }
+// → up to `max` unanswered questions, most specific first.
+export function questions(found, { feedback = {}, answers = {}, max = 2 } = {}) {
+  const out = []
+  const ask = (id, about, text, options) => { if (!(id in (answers || {}))) out.push({ id, about, text, options }) }
+  for (const f of found || []) {
+    if (feedback[f.id] === 'no') { ask(`no:${f.id}`, f.id, `You said this isn’t you: “${f.text}” What is off about it?`, ['The numbers are wrong', 'It was an unusual stretch', 'True, but not the point']); continue }
+    if (f.id === 'mood-time') ask('q:mood-time', f.id, 'Your mood dips at one time of day more than others. What is it about that time?', ['Waking up itself', 'What is waiting for me', 'Being tired', 'Being alone', 'Not sure'])
+    if (f.id === 'skip') ask('q:skip', f.id, `${f.text.split(' is the plan')[0]} keeps slipping. Why?`, ['I do it but don’t tick it', 'Wrong time of day', 'I forget', 'I don’t actually need it', 'I avoid it'])
+    if (f.id === 'morning-slip') ask('q:morning-slip', f.id, 'A lot of what you plan before 10 AM doesn’t happen. What gets in the way?', ['I’m not up yet', 'Mornings take longer than I plan', 'I plan too much', 'I do them but don’t tick them'])
+    if (f.id === 'night-mood' || f.id === 'night-wake' || f.id === 'night-miss') ask('q:late', f.id, 'On the nights your phone is still going past 12:30, what is keeping you up?', ['Can’t switch my head off', 'Scrolling or watching', 'Working or studying', 'Talking to someone', 'Not tired'])
+    if (f.id === 'mood-holds') ask('q:mood-holds', f.id, 'A low day tends to bring another. What usually ends a low stretch for you?', ['Sleep', 'Seeing people', 'Getting something done', 'It just lifts', 'Not sure'])
+    if (f.id === 'follow') ask('q:follow', f.id, 'When a plan doesn’t happen, what is the usual reason?', ['Ran out of time', 'Ran out of energy', 'Something else came up', 'I planned more than a day holds'])
+    if (f.id === 'wake') ask('q:wake', f.id, 'Is the first time you touch your phone when you actually wake up?', ['Yes, within minutes', 'No, I’m up a while first', 'No, I lie there a while first'])
+  }
+  if (!(found || []).length) ask('q:goal', null, 'What would you most like Bloom to work out about you?', ['What sets off a low stretch', 'What sets off a high one', 'Why plans slip', 'How I really spend my time'])
+  const rank = (q) => (q.id.startsWith('no:') ? 0 : ['q:late', 'q:mood-holds', 'q:mood-time', 'q:skip', 'q:morning-slip'].includes(q.id) ? 1 : 2)
+  return out.sort((a, b) => rank(a) - rank(b)).slice(0, max)
+}

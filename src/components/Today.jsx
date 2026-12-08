@@ -634,7 +634,7 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
 //  • active — now is inside it: the time counts down to what's LEFT.
 //  • past   — now is beyond it (or a past day): it becomes "Took a/an X break",
 //    muted, no Add Task (the moment has gone by with nothing scheduled).
-function GapRow({ mins, phase = 'future', remaining = mins, spanMins = mins, prevColor, nextColor, routineTint, routineOpacity = 0.5, outerTints = null, veilBg = null, onAdd, onStartNow = null, startLabel = '' }) {
+function GapRow({ mins, phase = 'future', remaining = mins, spanMins = mins, prevColor, nextColor, routineTint, routineOpacity = 0.5, outerTints = null, veilBg = null, onAdd, onFill = null, onStartNow = null, startLabel = '' }) {
   // Proportional to real clock time, on the same scale as tasks and bands.
   // `spanMins` is the part of the break this row stands for: a running break
   // is drawn as two rows — the stretch already gone above "now", the time
@@ -687,9 +687,16 @@ function GapRow({ mins, phase = 'future', remaining = mins, spanMins = mins, pre
         <div style={{ width:3, minHeight:h, borderRadius:3, background:`linear-gradient(to bottom, ${top}, ${bot})`, WebkitMask:dashMask, mask:dashMask }} />
       </div>
       {isElapsed ? null : isPast ? (
-        <div style={{ flex:1, minWidth:0, paddingLeft:10, display:'flex', alignItems:'center', gap:7 }}>
+        /* A gone-by break can be claimed after the fact: tap its length and
+           say what that time actually was (a bus ride, a call). It opens the
+           add sheet on that stretch, with your premade tasks, and saves it as
+           done. Only the number is the button, and nothing asks you to. */
+        <div data-testid="past-gap" style={{ flex:1, minWidth:0, paddingLeft:10, display:'flex', alignItems:'center', gap:7 }}>
           <span style={{ display:'flex', flexShrink:0 }}><Icon value="glyph:clock" size={15} color="#9AA6B2" /></span>
-          <span style={{ fontSize:12.5, color:'var(--muted)', whiteSpace:'nowrap' }}>Took {artForMins(mins)} <b>{durLabel}</b> break</span>
+          <span style={{ fontSize:12.5, color:'var(--muted)', whiteSpace:'nowrap' }}>Took {artForMins(mins)} {onFill
+            ? <button type="button" data-testid="past-gap-fill" onClick={onFill} aria-label={`Say what this ${durLabel} was`}
+                style={{ border:'none', background:'none', padding:'6px 2px', margin:'-6px -2px', font:'inherit', fontWeight:700, color:'inherit', cursor:'pointer' }}>{durLabel}</button>
+            : <b>{durLabel}</b>} break</span>
         </div>
       ) : compact ? (
         <div style={{ flex:1, minWidth:0, paddingLeft:10, display:'flex', alignItems:'center', gap:8, flexWrap:'wrap' }}>
@@ -1766,6 +1773,12 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // so the day always leaves breathing room to move between things. The Add
   // sheet opens pre-timed and pre-sized; you just name it. When the gap is too
   // short for two full cushions, they shrink evenly rather than overrun.
+  // A break that has already gone by, claimed after the fact: the add sheet
+  // opens on exactly that stretch, and what you save is marked done.
+  const fillGap = (gapStart, gapEnd) => {
+    setAddPreset({ time: minsToHHMM(gapStart), dur: Math.max(5, gapEnd - gapStart), done: true })
+    setAddingTask(true)
+  }
   const addInGap = (gapStart, gapEnd) => {
     const gap = gapEnd - gapStart
     const MIN_TASK = 10
@@ -2800,6 +2813,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // and Week and can carry their own reminder times. (Older local-only custom
   // tasks still render from customTasks for backward compatibility.)
   const handleAdd = (commitment, reminderMins) => {
+    if (addPreset?.done && commitment && !commitment.done) commitment = { ...commitment, done: true }   // filling in a break that already happened
     if (addCommitment) addCommitment(commitment)
     setItemReminders(commitment.id, reminderMins)
     // Scheduled onto another day (the sheet's date was changed) → follow it
@@ -3444,14 +3458,14 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
               <NowMarker key={'now-gap-'+gapStart} now={now} bandTint={tint || null} bandOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : BLOCK_FILM_OPACITY} outerTints={outerTintsOf(holder)} />,
               <GapRow key={'gap-'+cur.end+'-'+startMins} mins={g} phase={phase} remaining={remaining} spanMins={remaining}
                 prevColor={cur.color} nextColor={nextColor}
-                routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} onAdd={()=>addInGap(gapStart, gapEnd)}
+                routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} onAdd={()=>addInGap(gapStart, gapEnd)} onFill={()=>fillGap(gapStart, gapEnd)}
                 onStartNow={canStart ? ()=>handleShiftToNow(upcoming) : null}
                 startLabel={upcoming ? (upcoming.title || stripTimePrefix(upcoming.label)) : ''} />,
             ]
           }
           return <GapRow key={'gap-'+cur.end+'-'+startMins} mins={g} phase={phase} remaining={remaining}
             prevColor={cur.color} nextColor={nextColor}
-            routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} onAdd={()=>addInGap(gapStart, gapEnd)}
+            routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} onAdd={()=>addInGap(gapStart, gapEnd)} onFill={()=>fillGap(gapStart, gapEnd)}
             onStartNow={canStart ? ()=>handleShiftToNow(upcoming) : null}
             startLabel={upcoming ? (upcoming.title || stripTimePrefix(upcoming.label)) : ''} />
         }

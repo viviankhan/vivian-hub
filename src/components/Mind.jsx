@@ -19,7 +19,7 @@
 // ─────────────────────────────────────────────────────────────
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import MoodPick from './MoodPick.jsx'
-import { nudgeFor, sleepPlan, bodyAskFor } from '../lib/mind.js'
+import { nudgeFor, sleepPlan, bodyAskFor, appAskFor } from '../lib/mind.js'
 import { setSleepPlan } from '../lib/storage.js'
 import MorningSession, { MorningPrompt } from './MorningSession.jsx'
 import { getWellnessMind, setWellnessMind } from '../lib/storage.js'
@@ -30,7 +30,7 @@ import { spotName, PLACE_NAMES_EVENT } from '../lib/placeNames.js'
 import { kindOfStop } from '../lib/placeLog.js'
 import { activityLogs } from '../lib/placeKinds.js'
 import { tripMode, modeMeta, RIDE_EVENT } from '../lib/ride.js'
-import { appSessions, usageByDay, usualMins, daySummary } from '../lib/usage.js'
+import { appSessions, usageByDay, usualMins, daySummary, isVideoApp } from '../lib/usage.js'
 import { DayStrip, AppRows } from './ScreenDay.jsx'
 import { webByDay } from '../lib/web.js'
 import { webSyncAvailable, getWebSource, saveWebSource, fetchWebVisits } from '../lib/webSync.js'
@@ -58,7 +58,7 @@ export function useMindWatch({
   ready, now, blocked = false,
   scheduledOn, planVer = null, placeStops = [], placeEvents = [],
   checkins = [], persistCheckins, effects = null, episodes = [], log = [],
-  emotionPrefs = null, timeLogs = [], addTimeLog, markDone, persistEpisodes = null,
+  emotionPrefs = null, timeLogs = [], addTimeLog, markDone, persistEpisodes = null, addTask = null,
 }) {
   // ── The synced blob ──────────────────────────────────────────
   const [mind, setMind_] = useState(null)
@@ -307,7 +307,7 @@ export function useMindWatch({
     const fresh = []
     for (const key of [shiftDay(today, -1), today]) {
       const rows = dayPath(placeStops, { from: atHour(key, 0), to: atHour(key, 24), now, nameOf: spotName, kindOf: kindOfStop, modeOf: tripMode, modeLabel: (m) => modeMeta(m).label })
-      for (const a of activityLogs(rows, { dateKey: key, logged: mind.placeLogged })) {
+      for (const a of activityLogs(rows, { dateKey: key, logged: mind.placeLogged, now })) {
         if (a.start < mind.since || have.has(a.id) || writing.current.has(a.id)) continue
         fresh.push(a)
       }
@@ -375,6 +375,13 @@ export function useMindWatch({
     return bodyAskFor({ today, now, checkins, phone: daySummary(sessions, today), night: lastNight || null, missed: planHistory[today]?.missed || 0, lastBodyMs, answered: mind.answered, rules })
   }, [mind, snoozedUntil, now, today, checkins, sessions, episodes, lastNight, planHistory, rules, persistEpisodes])
 
+  // "What was that for?" after a long stretch in one app (lib/mind.js appAskFor).
+  const appAsk = useMemo(() => {
+    if (!mind || snoozedUntil > now || !addTimeLog) return null
+    if (now - (mind.since || now) < 3600000) return null
+    return appAskFor({ today, now, sessions, answered: mind.answered, rules })
+  }, [mind, snoozedUntil, now, today, sessions, rules, addTimeLog])
+
   let overlay = null
   if (session) overlay = <MorningSession mantra={rules.mantra} minutes={rules.morningMins} music={rules.music} onDone={doneMorning} onClose={() => setSession(false)} />
   else if (morningDue) overlay = <MorningPrompt minutes={rules.morningMins} wokeText={woke && !forced ? `Up since about ${fmtClock(woke.wokeMs)}.` : ''} onBegin={beginMorning} onSkip={skipMorning} />
@@ -394,6 +401,26 @@ export function useMindWatch({
       onSave={(v) => { logFeeling(nudge, v); done() }}
       onLater={() => { setAskedIn(false); setSnoozedUntil(Date.now() + SNOOZE_MS) }}
       onNever={() => { setAskedIn(false); markAnswered([...nudge.keys, `nudge:${today}:off`]) }} />
+  }
+  if (!overlay && appAsk && !blocked && !morningDue && !session) {
+    // What you called earlier stretches in this app, most used first.
+    const used = { ...((mind.appLabels || {})[appAsk.app] || {}) }
+    for (const t of (timeLogs || []).filter(t => t.via === 'app' && t.app === appAsk.app)) used[t.what || t.title] = (used[t.what || t.title] || 0) + 1
+    const before = Object.entries(used).sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 6)
+    overlay = <AppAskSheet key={appAsk.key} ask={appAsk} before={before}
+      onSave={(what) => {
+        // It goes on the day as a finished task at the time it happened, so it
+        // sits on the timeline inside whatever it was part of (a sub-task of
+        // Work, or beside the task it overlapped), not off in a separate log.
+        const d = new Date(appAsk.s), hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+        const span = Math.max(appAsk.mins, Math.round((appAsk.e - appAsk.s) / 60000))
+        if (addTask) addTask({ id: 'c-app-' + Math.floor(appAsk.s / 60000).toString(36), text: what, date: dayKeyOf(appAsk.s), time: hhmm, durationMins: Math.max(5, span), cat: '', done: true, description: `In ${appAsk.app}, ${hm(appAsk.mins)} of use`, createdAt: new Date().toISOString() })
+        else addTimeLog({ id: 'app-' + Math.floor(appAsk.s / 60000).toString(36), date: dayKeyOf(appAsk.s), mins: appAsk.mins, cat: '', title: `${what} · ${appAsk.app}`, what, app: appAsk.app, via: 'app', startMs: appAsk.s, endMs: appAsk.e })
+        saveMind(m => ({ ...m, appLabels: { ...(m.appLabels || {}), [appAsk.app]: { ...((m.appLabels || {})[appAsk.app] || {}), [what]: (((m.appLabels || {})[appAsk.app] || {})[what] || 0) + 1 } }, answered: { ...m.answered, ...Object.fromEntries(appAsk.keys.map(k => [k, Date.now()])) } }))
+      }}
+      onSkip={() => markAnswered(appAsk.keys)}
+      onLater={() => setSnoozedUntil(Date.now() + SNOOZE_MS)}
+      onNever={() => markAnswered([...appAsk.keys, `app:${today}:off`])} />
   }
   // The nightly report, if you asked for one: once an evening, after the hour
   // you chose, behind any question Bloom is already asking.
@@ -420,6 +447,38 @@ export function useMindWatch({
       onMorning={() => setForced(true)} />
   </>) : null
   return { card, overlay, read, lastNight, plays }
+}
+
+// ── "What was that for?" ───────────────────────────────────────
+// A long stretch in one app, just ended. One tap on something you have called
+// it before, or a few words; it is logged as time with that name.
+function AppAskSheet({ ask, before, onSave, onSkip, onLater, onNever }) {
+  const [what, setWhat] = useState('')
+  const video = isVideoApp(ask.app)
+  const ai = /chatgpt|claude|gemini|copilot|perplexity/i.test(ask.app)
+  return (
+    <div className="mind-scrim">
+      <div className="mind-sheet" role="dialog" aria-label="What was that for?" data-testid="app-ask">
+        <div className="mind-kicker">{fmtClock(ask.s)} – {fmtClock(ask.e)}</div>
+        <div className="mind-title">{hm(ask.mins)} in {ask.app}. {video ? 'What were you watching?' : 'What was it for?'}</div>
+        <div className="mind-sub">{ai ? 'Name the task (MCAT review, lab planning, writing…) and the time is logged under it.' : 'A few words and the time is logged under it, so it shows up in search and in your hours.'}</div>
+        {before.length > 0 && (
+          <div className="rail-emos" style={{ marginTop: 10 }}>
+            {before.map(b => <button key={b} type="button" className="rail-emo" data-testid="app-ask-chip" onClick={() => onSave(b)}>{b}</button>)}
+          </div>
+        )}
+        <input className="rail-emo-input" style={{ width: '100%', marginTop: 10, boxSizing: 'border-box' }} value={what} maxLength={80} data-testid="app-ask-input"
+          placeholder={video ? 'the show or film…' : ai ? 'what you were working on…' : 'what you were doing…'}
+          onChange={e => setWhat(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && what.trim()) onSave(what.trim()) }} />
+        <button type="button" className="rail-log" data-testid="app-ask-save" disabled={!what.trim()} onClick={() => onSave(what.trim())}>Log it</button>
+        <div className="mind-links">
+          <button type="button" className="mind-link" onClick={onSkip}>Skip this one</button>
+          <button type="button" className="mind-link" onClick={onLater}>Not now</button>
+          <button type="button" className="mind-link" onClick={onNever}>Not today</button>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 // ── "How is your body feeling?" ────────────────────────────────
@@ -922,6 +981,7 @@ function MindSettings({ rules, onRules, lastfm, musicNote, onSyncMusic, onLastfm
       </Toggle>
       <Toggle on={rules.askMissed} onChange={v => onRules({ askMissed: v })}>Ask how I feel when I miss something I planned</Toggle>
       <Toggle on={rules.nightReport} onChange={v => onRules({ nightReport: v })}>Give me a nightly report (once an evening, after {rules.nightReportHour > 12 ? rules.nightReportHour - 12 : rules.nightReportHour} PM, when I open Bloom)</Toggle>
+      <Toggle on={rules.askApps} onChange={v => onRules({ askApps: v })}>After a quarter of an hour or more in one app, ask what it was for and log the time under that name</Toggle>
       <Toggle on={rules.askBody} onChange={v => onRules({ askBody: v })}>Ask how my body feels after a low mood, or when the day shows a rough pattern (late-night phone, hours of video, little sleep, missed plans)</Toggle>
       <Toggle on={rules.askCheckins} onChange={v => onRules({ askCheckins: v })}>Ask for a mood check-in when my day gives a reason to (late phone use, long video, back from the gym, nothing logged, up too late for tomorrow)</Toggle>
       <label className="mind-field">

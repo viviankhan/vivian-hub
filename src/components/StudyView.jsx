@@ -17,7 +17,14 @@
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { dbGet, dbSet } from '../lib/storage.js'
-import { dayRecords, findings, locked, predict, score, dayKey } from '../lib/study.js'
+import { dayRecords, findings, locked, predict, score, dayKey, questions } from '../lib/study.js'
+import { answer } from '../lib/ask.js'
+import { buildIndex } from '../lib/searchIndex.js'
+import { gatherRecallData } from '../lib/recallData.js'
+import { getThoughts, getTimeLogs, getNotes } from '../lib/storage.js'
+import { listPapers, papersAvailable } from '../lib/papers.js'
+import { getSavedPlaces } from '../lib/places.js'
+import { emotionMeta } from '../lib/wellness.js'
 
 const DAY = 86400000
 const shift = (key, n) => dayKey(new Date(key + 'T12:00:00').getTime() + n * DAY)
@@ -46,6 +53,20 @@ export default function StudyView({ sessions = [], checkins = [], scheduledOn = 
     return out
   }, [placeStops, recurringTasks])
 
+  // Everything recorded, for the question box (the same index search uses).
+  const [index, setIndex] = useState([])
+  useEffect(() => {
+    let alive = true
+    const safe = (p, fb) => Promise.resolve().then(p).catch(() => fb)
+    Promise.all([safe(gatherRecallData, {}), safe(getThoughts, []), safe(getTimeLogs, []), safe(getNotes, ''), safe(() => (papersAvailable ? listPapers() : []), [])])
+      .then(([life, thoughts, timeLogs, notes, papers]) => { if (alive) setIndex(buildIndex({ ...life, thoughts, timeLogs, notes, papers: Array.isArray(papers) ? papers : [], places: (() => { try { return getSavedPlaces() } catch { return [] } })(), emotionName: (id) => emotionMeta(id)?.name || '' })) })
+    return () => { alive = false }
+  }, [])
+  const [q, setQ] = useState('')
+  const [reply, setReply] = useState(null)
+  const [openRow, setOpenRow] = useState(null)
+  const [typed, setTyped] = useState({})       // free-text answers being written, by question id
+
   const records = useMemo(() => dayRecords({ sessions, checkins, tasksOn: scheduledOn, arrivals, today, days: 60 }), [sessions, checkins, scheduledOn, arrivals, today])
   const F = useMemo(() => findings(records), [records])
   const L = useMemo(() => locked(records), [records])
@@ -63,6 +84,10 @@ export default function StudyView({ sessions = [], checkins = [], scheduledOn = 
   }, [blob, records])   // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!blob) return <div className="in-empty">Opening the notebook…</div>
+  const askIt = () => { if (!q.trim()) return; setOpenRow(null); setReply({ q: q.trim(), ...answer(q, { rows: index, records, findings: F, now: Date.now() }) }) }
+  const answers = blob.answers || {}
+  const Q = questions(F, { feedback: blob.feedback || {}, answers, max: 2 })
+  const tell = (qu, choice, text = '') => save({ ...blob, answers: { ...answers, [qu.id]: { choice, text, about: qu.about, question: qu.text, at: Date.now() } } })
   const fb = blob.feedback || {}
   const mark = (id, v) => save({ ...blob, feedback: { ...fb, [id]: fb[id] === v ? undefined : v } })
   const preds = blob.predictions || {}
@@ -85,6 +110,50 @@ export default function StudyView({ sessions = [], checkins = [], scheduledOn = 
         <div className="study-title">Day {dayN} of observation</div>
         <div className="study-sub">{records.length} day{records.length === 1 ? '' : 's'} with enough recorded to read. Bloom counts, compares and guesses forward from your own records. It is not a diagnosis, and it says so when the evidence is thin.</div>
       </div>
+
+      <section className="study-sec" data-testid="study-ask">
+        <h3>Ask it anything you have recorded</h3>
+        <div className="study-askbar">
+          <input value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') askIt() }} enterKeyHint="search" data-testid="study-ask-input"
+            placeholder="How much time with Jacob? When did I last have a migraine? What did I do yesterday?" aria-label="Ask about anything you have recorded" />
+          <button type="button" onClick={askIt} disabled={!q.trim()} data-testid="study-ask-go">Ask</button>
+        </div>
+        {reply && (
+          <div className="study-card" data-testid="study-answer">
+            <p>{reply.text}</p>
+            {reply.rows?.length > 0 && (
+              <div className="study-evidence">
+                <div className="study-level-name">What that rests on</div>
+                {reply.rows.map((r, i) => (
+                  <button key={i} type="button" className="study-row study-ev" onClick={() => setOpenRow(openRow === i ? null : i)}>
+                    <span className="study-dot">{r.kind[0]}</span>
+                    <span><b>{r.title}</b>{r.date ? ` · ${nice(r.date)}` : ''} · {r.kind}{openRow === i && r.body ? <span className="study-evbody">{r.body}</span> : null}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
+      {Q.length > 0 && (
+        <section className="study-sec" data-testid="study-questions">
+          <h3>Bloom has a question for you</h3>
+          {Q.map(qu => (
+            <div key={qu.id} className="study-card" data-testid="study-question">
+              <p>{qu.text}</p>
+              <div className="study-opts">
+                {qu.options.map(o => <button key={o} type="button" onClick={() => tell(qu, o)}>{o}</button>)}
+              </div>
+              <div className="study-askbar small">
+                <input value={typed[qu.id] || ''} onChange={e => setTyped({ ...typed, [qu.id]: e.target.value })} placeholder="or in your own words…"
+                  onKeyDown={e => { if (e.key === 'Enter' && (typed[qu.id] || '').trim()) tell(qu, '', typed[qu.id].trim()) }} />
+                <button type="button" disabled={!(typed[qu.id] || '').trim()} onClick={() => tell(qu, '', typed[qu.id].trim())}>Save</button>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
 
       <section className="study-sec">
         <h3>What Bloom thinks it knows</h3>
@@ -138,6 +207,15 @@ export default function StudyView({ sessions = [], checkins = [], scheduledOn = 
           </div>
         ))}
       </section>
+
+      {Object.keys(answers).length > 0 && (
+        <section className="study-sec" data-testid="study-told">
+          <h3>What you have told it</h3>
+          {Object.entries(answers).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).map(([id, a]) => (
+            <div key={id} className="study-row"><span className="study-dot">“</span><span><span className="study-thin" style={{ display: 'block', margin: 0 }}>{a.question}</span><b>{a.text || a.choice}</b></span></div>
+          ))}
+        </section>
+      )}
 
       {L.length > 0 && (
         <section className="study-sec">
