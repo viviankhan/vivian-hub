@@ -130,3 +130,42 @@ export async function fetchRecent({ user, key, from = 0, maxPages = 12, fetchImp
   }
   return { plays: all, now }
 }
+
+// ── ListenBrainz ───────────────────────────────────────────────
+// Last.fm now charges for API keys. ListenBrainz (free, open) keeps the same
+// record: connect Spotify there once and it notes every song. A public
+// profile's listens can be read with just the username, no key:
+//   GET https://api.listenbrainz.org/1/user/<name>/listens?count=100[&max_ts=<unix s>]
+//   → { payload: { count, listens: [{ listened_at, track_metadata: { artist_name, track_name } }] } }
+// newest first; max_ts pages back in time.
+const LB_API = 'https://api.listenbrainz.org/1/user/'
+export function parseListens(json) {
+  const p = json && json.payload
+  if (!p || !Array.isArray(p.listens)) return { plays: [], oldest: null, error: json?.error || (json ? 'ListenBrainz sent something unexpected.' : 'No answer from ListenBrainz.') }
+  const plays = []
+  let oldest = null
+  for (const l of p.listens) {
+    const at = Number(l.listened_at) * 1000
+    const artist = String(l.track_metadata?.artist_name || '').trim(), track = String(l.track_metadata?.track_name || '').trim()
+    if (!Number.isFinite(at) || at <= 0) continue
+    if (oldest == null || at < oldest) oldest = at
+    if (artist && track) plays.push({ at, artist, track })
+  }
+  return { plays, oldest }
+}
+export async function fetchListens({ user, from = 0, maxPages = 10, fetchImpl = fetch } = {}) {
+  if (!user) return { plays: [], now: null, error: 'Add your ListenBrainz username first.' }
+  const all = []
+  let maxTs = null
+  for (let page = 0; page < maxPages; page++) {
+    const url = `${LB_API}${encodeURIComponent(user)}/listens?count=100${maxTs ? `&max_ts=${maxTs}` : ''}`
+    let json
+    try { const res = await fetchImpl(url); json = await res.json() } catch { return { plays: all, now: null, error: 'Couldn’t reach ListenBrainz.' } }
+    const got = parseListens(json)
+    if (got.error) return { plays: all, now: null, error: got.error }
+    all.push(...got.plays.filter(p => p.at >= from))
+    if (got.oldest == null || got.oldest < from) break
+    maxTs = Math.floor(got.oldest / 1000)
+  }
+  return { plays: all.sort((a, b) => a.at - b.at), now: null }
+}

@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Songs now come from ListenBrainz (free), not Last.fm',
+    changes: [
+      'Last.fm now charges for the key Bloom needed. Bloom reads your listening from ListenBrainz instead, which is free and needs only your username: connect Spotify there once, and every song is kept whether Bloom is open or not',
+      'The setting is on the card on Today: Details, the gear, "Listening"',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Folding a block no longer throws the blob down the day',
     changes: [
       'When the block you are in right now was folded up, the "now" dot had nowhere to go and dropped to the next open spot, sometimes hours later (10:44 AM showing under After Work), and the blob went with it. The dot now rides the folded block\'s own row, as far down it as the block is through, and the blob stays beside it',

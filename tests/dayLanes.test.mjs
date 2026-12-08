@@ -27,4 +27,18 @@ eq('the ribbon stops at sleep and does not run through the night', [pc[0].e / H,
 eq('a check-in in the small hours still shows, briefly', L.ribbonPieces([{ at: 4 * H, color: '#111111', width: 8, checkin: {} }, st[1]], z, 13 * H)[0].e, 4 * H + 20 * 60000)
 const U = await import('../src/lib/usage.js')
 eq('first pick-up of the morning', [U.firstUseOn([{ s: 2 * H, e: 2.1 * H }, { s: 8 * H, e: 8.2 * H }, { s: 7.95 * H, e: 8 * H }], 0), U.firstUseOn([{ s: 20 * H, e: 21 * H }], 0)], [7.95 * H, null])
+console.log('— ListenBrainz —')
+const M = await import('../src/lib/music.js')
+eq('an empty profile is fine', M.parseListens({ payload: { count: 0, latest_listen_ts: 0, listens: [], oldest_listen_ts: 0, user_id: 'x' } }), { plays: [], oldest: null })
+eq('listens become plays', M.parseListens({ payload: { listens: [{ listened_at: 1700000100, track_metadata: { artist_name: 'Lorde', track_name: 'Liability' } }, { listened_at: 1700000000, track_metadata: { artist_name: '', track_name: 'x' } }] } }), { plays: [{ at: 1700000100000, artist: 'Lorde', track: 'Liability' }], oldest: 1700000000000 })
+{
+  const pages = [
+    { payload: { listens: [{ listened_at: 300, track_metadata: { artist_name: 'A', track_name: 'c' } }, { listened_at: 200, track_metadata: { artist_name: 'A', track_name: 'b' } }] } },
+    { payload: { listens: [{ listened_at: 100, track_metadata: { artist_name: 'A', track_name: 'a' } }] } },
+    { payload: { listens: [] } },
+  ]
+  const urls = []
+  const got = await M.fetchListens({ user: 'Lumi X', from: 150000, fetchImpl: async (u) => { urls.push(u); return { json: async () => pages[urls.length - 1] } } })
+  eq('pages back with max_ts until it passes what is wanted, oldest first', [got.plays.map(p => p.track), urls.length, /Lumi%20X\/listens\?count=100$/.test(urls[0]), /max_ts=200$/.test(urls[1])], [['b', 'c'], 2, true, true])
+}
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)

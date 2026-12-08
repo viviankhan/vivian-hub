@@ -34,7 +34,7 @@ import { appSessions, usageByDay, usualMins, daySummary } from '../lib/usage.js'
 import { DayStrip, AppRows } from './ScreenDay.jsx'
 import { webByDay } from '../lib/web.js'
 import { webSyncAvailable, getWebSource, saveWebSource, fetchWebVisits } from '../lib/webSync.js'
-import { SONG_STATES, fetchRecent, mergePlays, musicByDay, songSigns, suggestTags } from '../lib/music.js'
+import { SONG_STATES, fetchRecent, mergePlays, musicByDay, songSigns, suggestTags, fetchListens } from '../lib/music.js'
 import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions } from '../lib/wellness.js'
 import {
   buildMarks, findNight, recentNights, isLateNight, lateStreak, usualBedOffset, fixedNight, withNightFixes,
@@ -103,32 +103,35 @@ export function useMindWatch({
   const [plays, setPlays] = useState(() => { try { return mergePlays(JSON.parse(localStorage.getItem(MUSIC_CACHE) || '[]'), []) } catch { return [] } })
   const [musicNote, setMusicNote] = useState('')
   const lastfmUser = mind?.lastfm?.user || '', lastfmKey = mind?.lastfm?.key || ''
+  // ListenBrainz needs only a username, and is used when one is set.
+  const lbUser = mind?.listenbrainz?.user || ''
+  const musicReady = !!lbUser || (!!lastfmUser && !!lastfmKey)
   const syncing = useRef(false)
   const syncMusic = useCallback(async () => {
-    if (!lastfmUser || !lastfmKey || syncing.current) return
+    if (!musicReady || syncing.current) return
     syncing.current = true
     try {
       const keepFrom = Date.now() - MUSIC_KEEP_DAYS * 86400000
       const have = mergePlays(playsRef.current, [], { since: keepFrom })
       // From an hour before the newest one held, so nothing at the join is missed.
       const from = have.length ? have[have.length - 1].at - 3600000 : keepFrom
-      const got = await fetchRecent({ user: lastfmUser, key: lastfmKey, from })
+      const got = lbUser ? await fetchListens({ user: lbUser, from }) : await fetchRecent({ user: lastfmUser, key: lastfmKey, from })
       const next = mergePlays(have, got.plays, { since: keepFrom })
       setPlays(next)
       try { localStorage.setItem(MUSIC_CACHE, JSON.stringify(next)) } catch {}
       setMusicNote(got.error ? got.error : `Up to date · ${next.length} plays in the last ${MUSIC_KEEP_DAYS} days${got.now ? ` · now: ${got.now.artist} — ${got.now.track}` : ''}`)
     } finally { syncing.current = false }
-  }, [lastfmUser, lastfmKey])
+  }, [lastfmUser, lastfmKey, lbUser, musicReady])
   const playsRef = useRef(plays)
   playsRef.current = plays
   useEffect(() => {
-    if (!lastfmUser || !lastfmKey) return
+    if (!musicReady) return
     syncMusic()
     const id = setInterval(syncMusic, 20 * 60000)
     const onVis = () => { if (document.visibilityState === 'visible') syncMusic() }
     document.addEventListener('visibilitychange', onVis)
     return () => { clearInterval(id); document.removeEventListener('visibilitychange', onVis) }
-  }, [lastfmUser, lastfmKey, syncMusic])
+  }, [musicReady, syncMusic])
   const music = useMemo(() => musicByDay(plays), [plays])
   // Websites and services, from the DNS log the server reads (lib/web.js).
   const [webRows, setWebRows] = useState([])
@@ -388,8 +391,8 @@ export function useMindWatch({
     <MindCard read={read} days={days} today={today} lastNight={lastNight} usualBed={usualBedOffset(nights)}
       rules={rules} sessions={sessions} music={music} songTags={songTags || {}} onTagSong={tagSong}
       web={web} webSource={webSource} onWebSource={async (v) => { const err = await saveWebSource(v); await loadWeb(); return err }}
-      lastfm={mind.lastfm} musicNote={musicNote} onSyncMusic={syncMusic}
-      onLastfm={(patch) => saveMind(m => ({ ...m, lastfm: { ...(m.lastfm || {}), ...patch } }))}
+      lastfm={{ ...(mind.lastfm || {}), lb: mind.listenbrainz?.user || '' }} musicNote={musicNote} onSyncMusic={syncMusic}
+      onLastfm={(patch) => saveMind(m => ('lb' in patch ? { ...m, listenbrainz: { user: patch.lb } } : { ...m, lastfm: { ...(m.lastfm || {}), ...patch } }))}
       phases={mind.phases} fixes={mind.nightFix || {}} nights={nights} onNightFix={saveNightFix} onPhase={setPhase}
       onRules={(patch) => saveMind(m => ({ ...m, rules: { ...m.rules, ...patch } }))}
       onMorning={() => setForced(true)} />
@@ -701,7 +704,7 @@ function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = []
   const phone = daySummary(sessions, picked.date)
   const songs = music[picked.date] || null
   const sites = web[picked.date] || null
-  const musicOn = !!(lastfm?.user && lastfm?.key)
+  const musicOn = !!(lastfm?.lb || (lastfm?.user && lastfm?.key))
   const tiles = [
     { id: 'sleep', icon: '🌙', label: 'Sleep', value: night && Number.isFinite(night.sleepMins) ? hm(night.sleepMins) : night?.noSleep ? 'none' : '—', sub: night?.bedMs ? `till ${fmtClock(night.bedMs)}` : 'add times' },
     phone && { id: 'phone', icon: '📱', label: 'Phone', value: hm(phone.mins), sub: phone.apps.find(a => a.app !== 'Phone')?.app || `${phone.opens} opens` },
@@ -823,6 +826,8 @@ function MindSettings({ rules, onRules, lastfm, musicNote, onSyncMusic, onLastfm
   }
   const [lfUser, setLfUser] = useState(lastfm?.user || '')
   const [lfKey, setLfKey] = useState(lastfm?.key || '')
+  const [lbName, setLbName] = useState(lastfm?.lb || '')
+  useEffect(() => { if (lastfm?.lb && !lbName) setLbName(lastfm.lb) }, [lastfm?.lb])   // eslint-disable-line react-hooks/exhaustive-deps
   const [mantra, setMantra] = useState(rules.mantra)
   const [words, setWords] = useState(rules.studyWords.join(', '))
   return (
@@ -868,20 +873,17 @@ function MindSettings({ rules, onRules, lastfm, musicNote, onSyncMusic, onLastfm
       <div className="mind-field wide" data-testid="music-setup">
         <span><b style={{ color: 'var(--text)' }}>Listening (Spotify, and YouTube on a computer)</b></span>
         <ol className="mind-steps">
-          <li>Make a free account at <a href="https://www.last.fm/join" target="_blank" rel="noreferrer">last.fm/join</a>. Last.fm keeps the record of every song, whether Bloom is open or not.</li>
-          <li>Connect Spotify: <a href="https://www.last.fm/settings/applications" target="_blank" rel="noreferrer">last.fm/settings/applications</a> → Spotify Scrobbling → Connect.</li>
-          <li>Get a key: <a href="https://www.last.fm/api/account/create" target="_blank" rel="noreferrer">last.fm/api/account/create</a>. Only “Application name” is needed (call it Bloom). Copy the <b>API key</b> it shows.</li>
-          <li>Put your Last.fm username and that key here.</li>
+          <li>Make a free account at <a href="https://listenbrainz.org" target="_blank" rel="noreferrer">listenbrainz.org</a>. It keeps the record of every song, whether Bloom is open or not.</li>
+          <li>There, in Settings → Connect services, connect Spotify and choose to record listens.</li>
+          <li>Put your ListenBrainz username here. No key is needed.</li>
         </ol>
-        <input type="text" value={lfUser} placeholder="Last.fm username" autoCapitalize="off" autoCorrect="off" data-testid="lastfm-user"
-          onChange={e => setLfUser(e.target.value)} onBlur={() => onLastfm({ user: lfUser.trim() })} />
-        <input type="text" value={lfKey} placeholder="Last.fm API key" autoCapitalize="off" autoCorrect="off" data-testid="lastfm-key"
-          onChange={e => setLfKey(e.target.value)} onBlur={() => onLastfm({ key: lfKey.trim() })} />
+        <input type="text" value={lbName} placeholder="ListenBrainz username" autoCapitalize="off" autoCorrect="off" data-testid="lb-user"
+          onChange={e => setLbName(e.target.value)} onBlur={() => onLastfm({ lb: lbName.trim() })} />
         <div className="mind-links left">
-          <button type="button" className="mind-link" data-testid="music-sync" disabled={!lfUser.trim() || !lfKey.trim()} onClick={onSyncMusic}>Check now</button>
+          <button type="button" className="mind-link" data-testid="music-sync" disabled={!lbName.trim()} onClick={() => { onLastfm({ lb: lbName.trim() }); setTimeout(onSyncMusic, 300) }}>Check now</button>
         </div>
         {musicNote && <span data-testid="music-note">{musicNote}</span>}
-        <span>YouTube: on a computer, the Web Scrobbler browser add-on sends what you play to the same Last.fm account. The YouTube app on a phone can’t report what it plays, to Bloom or anything else. Your Last.fm listening is visible on your Last.fm profile, so pick a username you’re fine with.</span>
+        <span>YouTube: on a computer, the Web Scrobbler browser add-on can send what you play to the same ListenBrainz account. The YouTube app on a phone can’t report what it plays, to Bloom or anything else. Your listens are readable by anyone who knows your ListenBrainz username.</span>
       </div>
       <label className="mind-field wide">
         <span>Words that mean studying (a missed task with one counts as skipped study)</span>

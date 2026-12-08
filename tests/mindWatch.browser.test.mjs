@@ -257,19 +257,18 @@ console.log('\n— the mood a task sat in shows on the task —')
 console.log('\n— what you were listening to —')
 {
   const { ctx, page } = await open({ lateNight: false })
-  // Last.fm, as it answers: newest first, one song playing now.
-  const uts = (d, h, m = 0) => String(Math.floor(new Date(2026, 11, d, h, m).getTime() / 1000))
-  const tr = (artist, name, d, h, m) => ({ artist: { '#text': artist }, name, album: { '#text': '' }, date: { uts: uts(d, h, m) } })
+  // ListenBrainz, as it answers: newest first, by username alone.
+  const uts = (d, h, m = 0) => Math.floor(new Date(2026, 11, d, h, m).getTime() / 1000)
+  const tr = (artist, name, d, h, m) => ({ listened_at: uts(d, h, m), track_metadata: { artist_name: artist, track_name: name } })
   let asked = 0
-  await page.route('https://ws.audioscrobbler.com/**', route => {
+  await page.route('https://api.listenbrainz.org/**', route => {
     asked++
     const u = new URL(route.request().url())
-    const ok = u.searchParams.get('user') === 'vivtest' && u.searchParams.get('api_key') === 'k123'
-    route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(ok ? { recenttracks: { '@attr': { totalPages: '1' }, track: [
-      { artist: { '#text': 'Now Artist' }, name: 'Now Song', '@attr': { nowplaying: 'true' } },
+    const ok = u.pathname === '/1/user/vivtest/listens' && !u.searchParams.get('max_ts')
+    route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ payload: { listens: ok ? [
       tr('Charli', 'Speed Drive', 7, 2, 10), tr('Charli', 'Speed Drive', 7, 2, 6), tr('Charli', 'Speed Drive', 7, 1, 58), tr('Mitski', 'Nobody', 7, 8, 30),
       tr('Phoebe', 'Funeral', 6, 23, 0),
-    ] } } : { error: 10, message: 'Invalid API key' }) })
+    ].sort((a, b) => b.listened_at - a.listened_at) : [] } }) })
   })
   await page.getByTestId('morning-skip').click().catch(() => {}); await page.waitForTimeout(300)
   for (let i = 0; i < 4 && await page.locator('.mind-scrim').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').first().click(); await page.waitForTimeout(300) }
@@ -278,11 +277,10 @@ console.log('\n— what you were listening to —')
   await page.getByTestId('mind-details').click(); await page.waitForTimeout(200)
   ok('says it isn’t connected, with a way in', await page.getByTestId('music-connect').isVisible())
   await page.getByTestId('music-connect').click(); await page.waitForTimeout(200)
-  ok('the setup has the three links', (await page.getByTestId('music-setup').locator('a').count()) === 3)
-  await page.getByTestId('lastfm-user').fill('vivtest'); await page.getByTestId('lastfm-key').fill('k123'); await page.getByTestId('lastfm-key').blur()
+  ok('the setup points at ListenBrainz', (await page.getByTestId('music-setup').locator('a[href*="listenbrainz.org"]').count()) === 1)
+  await page.getByTestId('lb-user').fill('vivtest'); await page.getByTestId('lb-user').blur()
   await page.waitForTimeout(1200)
-  ok('it reads your plays as soon as both are in', asked >= 1 && /Up to date · 5 plays/.test(await page.getByTestId('music-note').innerText()), `${asked} ${await page.getByTestId('music-note').innerText().catch(() => '')}`)
-  ok('and what’s playing now', /now: Now Artist — Now Song/.test(await page.getByTestId('music-note').innerText()))
+  ok('it reads your plays from the username alone', asked >= 1 && /Up to date · 5 plays/.test(await page.getByTestId('music-note').innerText()), `${asked} ${await page.getByTestId('music-note').innerText().catch(() => '')}`)
   await page.getByTestId('tile-songs').click(); await page.waitForTimeout(200)
   const music = page.getByTestId('mind-music')
   ok('today’s songs, most played first', /4 songs/.test(await music.innerText()) && /Speed Drive/.test(await music.getByTestId('song-row').first().innerText()) && /×3/.test(await music.getByTestId('song-row').first().innerText()), await music.innerText())
@@ -292,7 +290,7 @@ console.log('\n— what you were listening to —')
   ok('a song can be tied to a state', (await read(page, 'wellness_mind')).songTags?.['charli — speed drive'] === 'manic', JSON.stringify((await read(page, 'wellness_mind')).songTags))
   ok('and then it counts toward the day', /3 manic songs/.test(await page.getByTestId('mind-why').innerHTML()), await page.getByTestId('mind-why').innerText().catch(() => 'no reasons'))
   await shot(page, '7-listening')
-  ok('the key is kept with your settings', (await read(page, 'wellness_mind')).lastfm?.key === 'k123')
+  ok('the username is kept with your settings', (await read(page, 'wellness_mind')).listenbrainz?.user === 'vivtest')
   await ctx.close()
 }
 
