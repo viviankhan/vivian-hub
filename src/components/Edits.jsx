@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'App time is worked out from the order of signals, not their open/close label',
+    changes: [
+      'Each tracked app sends one kind of signal for both opening and closing, and the server guessed which by taking turns. When you switch apps, the new app\'s signal often lands a few thousandths of a second before the old one\'s, and the old app\'s "closed" was then read as it opening again. That is how LinkedIn collected time you never spent in it',
+      'Bloom now ignores that guess for ordinary apps and follows the signals in order: a signal from the app in front means it closed, one from the app you just left is its late close, and one from any other app means it opened',
+      'Video apps keep their own opened and closed signals, since a show plays on under other apps',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Conditions: you say positive or negative; 1–10 with 5 as average; hold to edit the list',
     changes: [
       'When you make a condition you now mark it Positive or Negative. That replaces Bloom guessing from the name',

@@ -34,7 +34,12 @@ const U = await import('../src/lib/usage.js')
 {
   const ev = (what, app, min, sec = 0) => ({ kind: 'signal', task_id: `${what}:${app}`, at: new Date(Date.UTC(2026, 11, 8, 15, min, sec)).toISOString() })
   const got = U.appSessions([ev('open', 'LinkedIn', 12), ev('open', 'Claude', 12, 8), ev('close', 'Claude', 30), ev('open', 'Outlook', 40), ev('close', 'Outlook', 45), ev('close', 'LinkedIn', 59)])
-  eq('a flipped LinkedIn signal no longer runs for hours under other apps', got.map(x => [x.app, Math.round((x.e - x.s) / 1000)]), [['LinkedIn', 8], ['Claude', 1072], ['Outlook', 300]])
+  eq('a flipped LinkedIn signal no longer runs for hours under other apps', got.map(x => [x.app, Math.round((x.e - x.s) / 1000)]), [['LinkedIn', 8], ['Claude', 1072], ['Outlook', 300], ['LinkedIn', 180]])
+  // Her real signals, 11:00–11:24, labels as the server guessed them.
+  const at = (hms, ms = 0) => new Date(Date.parse('2026-12-08T' + hms + 'Z') + ms).toISOString()
+  const real = [['open:LinkedIn', '17:00:34', 985], ['close:Messages', '17:00:35', 7], ['close:Claude', '17:23:11', 962], ['open:Claude', '17:23:20', 52], ['open:LinkedIn', '17:23:20', 91], ['open:Claude', '17:23:56', 573], ['close:LinkedIn', '17:23:56', 596], ['close:Claude', '17:24:02', 38]]
+    .map(([task_id, t, ms]) => ({ kind: 'signal', task_id, at: at(t, ms) }))
+  eq('her real switch: LinkedIn closes when Claude opens, and each later signal is read the right way round', U.appSessions(real).map(x => [x.app, Math.round((x.e - x.s) / 1000)]), [['LinkedIn', 1365], ['Claude', 37], ['LinkedIn', 5], ['Claude', 180]])
   const vid = U.appSessions([ev('open', 'Crunchyroll', 0), ev('open', 'Messages', 5), ev('close', 'Messages', 6), ev('close', 'Crunchyroll', 40)])
   eq('a show still plays on under other apps', vid.map(x => [x.app, Math.round((x.e - x.s) / 60000)]), [['Crunchyroll', 40], ['Messages', 1]])
 }

@@ -30,12 +30,41 @@ export function parseSignal(taskId) {
   return m ? { what: m[1] === 'active' ? 'open' : m[1], app: (m[2] || '').trim() } : null
 }
 
+// The shortcut links for ordinary apps don't say "opened" or "closed"; each
+// one just fires when either happens, and the server guesses which by taking
+// turns. That guess goes wrong the moment one signal is missed, or when you
+// switch apps and the new app's "opened" lands a few milliseconds before the
+// old one's "closed" (the old app then reads as opening AGAIN). So the labels
+// on those are not trusted. Reading the signals in order, with the app
+// currently in front tracked here:
+//   a signal from the app in front           → it closed
+//   a signal from the app that was in front
+//   until under two seconds ago               → its late "closed"
+//   a signal from any other app               → it opened, and is now in front
+// Video apps are left alone: they have separate opened and closed links, and
+// keep playing under other apps.
+function relabel(rows) {
+  let front = null, prev = null, switched = 0
+  const seen = new Set()
+  for (const r of rows) {
+    if (!r.app || isVideoApp(r.app)) continue
+    // The first we hear of an app, a "closed" is taken at its word: there is
+    // nothing yet to say otherwise.
+    const first = !seen.has(r.app); seen.add(r.app)
+    if (first && r.what === 'close' && r.app !== front) continue
+    if (r.app === front) { r.what = 'close'; prev = front; front = null; switched = r.t; continue }
+    if (r.app === prev && r.t - switched <= 2000) { r.what = 'close'; prev = null; continue }
+    r.what = 'open'; prev = front; front = r.app; switched = r.t
+  }
+}
+
 export function appSessions(events) {
   const rows = (events || [])
     .filter(ev => ev && ev.kind === 'signal')
     .map(ev => ({ ...parseSignal(ev.task_id), t: Date.parse(ev.at) }))
     .filter(r => r.what && Number.isFinite(r.t))
     .sort((a, b) => a.t - b.t)
+  relabel(rows)
   const out = []
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i]
