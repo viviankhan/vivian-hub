@@ -49,6 +49,11 @@ eq('first pick-up of the morning', [U.firstUseOn([{ s: 2 * H, e: 2.1 * H }, { s:
   eq('two songs going round are one row', tl(['Intro', 'A', 'B', 'A', 'B', 'A', 'B', 'End']), [['song', 'Intro', 1, 4], ['loop', 'A+B', 3, 24], ['song', 'End', 1, 3]])
   eq('a leftover half-round stays its own row; no repeats, no folding', [tl(['A', 'B', 'A', 'B', 'A']), tl(['A', 'B', 'C'])], [[['loop', 'A+B', 2, 16], ['song', 'A', 1, 3]], [['song', 'A', 1, 4], ['song', 'B', 1, 4], ['song', 'C', 1, 3]]])
 }
+{
+  const C = await import('../src/lib/coverLookup.js')
+  eq('looked up by the first artist and the plain title', [C.searchTerm({ artist: 'Glimlip, Yasper, MONODUKE', track: 'Miscellaneous' }), C.searchTerm({ artist: 'A feat. B', track: 'Song (Remastered 2011)' })], ['Glimlip Miscellaneous', 'A Song'])
+  eq('the artwork is taken at a useful size; no result is no cover', [C.artworkFrom({ results: [{ artworkUrl100: 'https://is1-ssl.mzstatic.com/image/thumb/x/y/100x100bb.jpg' }] }), C.artworkFrom({ results: [] }), C.artworkFrom(null)], ['https://is1-ssl.mzstatic.com/image/thumb/x/y/200x200bb.jpg', null, null])
+}
 console.log('— ListenBrainz —')
 const M = await import('../src/lib/music.js')
 eq('an empty profile is fine', M.parseListens({ payload: { count: 0, latest_listen_ts: 0, listens: [], oldest_listen_ts: 0, user_id: 'x' } }), { plays: [], oldest: null })

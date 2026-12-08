@@ -21,6 +21,12 @@ const ok = (n, c, x='') => { if (c) { pass++; console.log('  ok  ', n) } else { 
 const ctx = await browser.newContext({ viewport:{width:430,height:1100}, serviceWorkers:'block' })
 const page = await ctx.newPage()
 await page.clock.install({ time: new Date(2026, 11, 7, 11, 30) })
+// The cover catalogue, as it answers a script-tag request.
+await page.route('https://itunes.apple.com/**', route => {
+  const u = new URL(route.request().url())
+  route.fulfill({ contentType: 'text/javascript', body: `${u.searchParams.get('callback')}(${JSON.stringify({ results: [{ artworkUrl100: 'https://covers.test/' + encodeURIComponent(u.searchParams.get('term')) + '/100x100bb.jpg' }] })})` })
+})
+await page.route('https://covers.test/**', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#c33"/></svg>' }))
 await page.goto(`http://localhost:4196${BASE}`, { waitUntil:'networkidle' })
 await page.evaluate(() => {
   const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
@@ -52,6 +58,8 @@ await page.locator('[data-testid="layer-songs"]').click(); await page.waitForTim
 ok('songs: one stretch for two close songs', await page.locator('[data-testid="lane-songs"] .layer-mark').count() === 1)
 await page.locator('[data-testid="lane-songs"] .layer-mark').first().click(); await page.waitForTimeout(200)
 ok('tap it for the popup: each song, when, and for how long', await page.locator('[data-testid="song-sheet"]').count() === 1 && await page.locator('[data-testid="song-line"]').count() === 2 && /Speed Drive/.test(await page.locator('[data-testid="song-sheet"]').innerText()) && /min/.test(await page.locator('[data-testid="song-sheet"]').innerText()), await page.locator('[data-testid="song-sheet"]').innerText().catch(() => 'no sheet'))
+await page.waitForTimeout(4200)
+ok('a song with no cover has one found online', await page.$$eval('[data-testid="song-sheet"] .song-cover img', im => im.map(i => i.src)).then(a => a.length === 2 && a.every(u => /covers\.test\/Charli.*200x200bb\.jpg$/.test(u))), JSON.stringify(await page.$$eval('[data-testid="song-sheet"] .song-cover img', im => im.map(i => i.src))))
 await page.locator('[data-testid="song-sheet"] .rail-log').click(); await page.waitForTimeout(200)
 await page.locator('[data-testid="layer-mood"]').click(); await page.waitForTimeout(300)
 ok('mood: a ribbon from each check-in', await page.locator('.layer-ribbon').count() === 2)

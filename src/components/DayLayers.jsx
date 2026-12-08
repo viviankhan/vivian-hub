@@ -20,6 +20,7 @@
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { findCover, knownCover, COVER_FOUND_EVENT } from '../lib/coverLookup.js'
 import { LAYERS, appMarks, songMarks, placeMarks, moodStops, sleepSpans, ribbonPieces, coverColor, coverFallbackColor, songTimeline } from '../lib/dayLanes.js'
 import { dayPath } from '../lib/dayPath.js'
 import { spotName } from '../lib/placeNames.js'
@@ -107,14 +108,24 @@ const clock = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric'
 const span = (m) => (m.e - m.s > 90000 ? `${clock(m.s)} – ${clock(m.e)}` : clock(m.s))
 
 // One lane of marks: an icon, and its trail for as long as it lasted.
+// A song's cover: the one it came with, else one found online (looked up once
+// and remembered; see lib/coverLookup.js). Re-renders when one is found.
+function useSongCovers(songs) {
+  const [, bump] = useState(0)
+  useEffect(() => { const h = () => bump(v => v + 1); window.addEventListener(COVER_FOUND_EVENT, h); return () => window.removeEventListener(COVER_FOUND_EVENT, h) }, [])
+  useEffect(() => { for (const sg of songs.slice(0, 40)) if (sg && !sg.cover && sg.track && knownCover(sg) === undefined) findCover(sg) }, [songs.map(sg => `${sg?.artist}|${sg?.track}`).join('~')])   // eslint-disable-line react-hooks/exhaustive-deps
+  return (sg) => (sg && (sg.cover || knownCover(sg))) || null
+}
+
 // The stretch of listening you tapped, opened up: each song with its cover,
 // when it played and for how long; repeats folded into one row.
 function SongSheet({ mark, onClose }) {
   const rows = songTimeline(mark.plays)
+  const coverOf = useSongCovers(rows.flatMap(r => r.songs))
   const total = Math.max(1, Math.round((mark.e - mark.s) / 60000))
   const dur = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${m % 60}m`)
   const Cover = ({ song, size = 40 }) => (
-    <span className="song-cover" style={{ width: size, height: size }}>♪{song.cover && <img src={song.cover} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none' }} />}</span>
+    <span className="song-cover" style={{ width: size, height: size }}>♪{coverOf(song) && <img key={coverOf(song)} src={coverOf(song)} alt="" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none' }} />}</span>
   )
   return (
     <div className="mind-scrim" onClick={onClose} data-testid="song-sheet">
@@ -142,6 +153,9 @@ function SongSheet({ mark, onClose }) {
 }
 
 function Lane({ id, marks, frac, right, onTip, onOpen = null }) {
+  const lead = (m) => (m.plays && !m.cover ? m.plays[0] : null)
+  const found = useSongCovers(marks.map(lead).filter(Boolean))
+  marks = marks.map(m => (lead(m) && found(lead(m)) ? { ...m, cover: found(lead(m)) } : m))
   const colorOf = useCoverColors(marks.map(m => m.cover).filter(Boolean))
   return (
     <div className="layer-lane" data-testid={`lane-${id}`} style={{ right }}>

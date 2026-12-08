@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Covers are looked up online when a song arrives without one',
+    changes: [
+      'Songs that came through with no cover (most of them, it turned out) now have theirs found online: Bloom asks the iTunes catalogue for the song and uses its artwork, in the songs popup and on the lane',
+      'Each song is looked up once and remembered on that device, a few at a time, so the first open of a long stretch fills in over a few seconds',
+      'A song the catalogue does not have keeps the green note',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Leftover moved times can no longer scramble a day; tap songs for a proper timeline',
     changes: [
       'A morning of shifting things left times pinned in impossible places (Breakfast pinned at 7:35 on a day you woke at 7:57; Work pinned to start an hour after you had arrived). A pinned time counted as "you put it there", so nothing corrected it. Bloom now drops any moved time that cannot be true: a task pinned to end before you woke, a block pinned to start after you were already there, a work task pinned to before you got to work. Those go back to following when you woke and when you arrived',
