@@ -55,7 +55,15 @@ export function mergePlays(a, b, { since = 0 } = {}) {
     seen.add(id); out.push({ id, at: p.at, artist: p.artist, track: p.track, ...(p.cover !== undefined ? { cover: p.cover } : {}) })
   }
   for (const o of out) delete o.id
-  return out.sort((x, y) => x.at - y.at)
+  out.sort((x, y) => x.at - y.at)
+  // The same song reported twice within a minute and a half is one play
+  // (two sources feeding the record, or a restart), not two.
+  const last = new Map()
+  return out.filter(p => {
+    const k = trackKey(p.artist, p.track), prev = last.get(k)
+    if (prev && p.at - prev.at < 90000) { if (prev.cover == null && p.cover != null) prev.cover = p.cover; return false }
+    last.set(k, p); return true
+  })
 }
 
 // → { 'YYYY-MM-DD': { count, firstMs, lastMs, night, tracks: [{ key, artist, track, n }] } }

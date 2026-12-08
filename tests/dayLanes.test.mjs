@@ -28,9 +28,13 @@ eq('a check-in in the small hours still shows, briefly', L.ribbonPieces([{ at: 4
 const U = await import('../src/lib/usage.js')
 eq('first pick-up of the morning', [U.firstUseOn([{ s: 2 * H, e: 2.1 * H }, { s: 8 * H, e: 8.2 * H }, { s: 7.95 * H, e: 8 * H }], 0), U.firstUseOn([{ s: 20 * H, e: 21 * H }], 0)], [7.95 * H, null])
 {
+  const M0 = await import('../src/lib/music.js')
   const c1 = 'https://coverartarchive.org/release/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/front-250', c2 = c1.replace(/a/g, 'b').replace('coverbrtbrchive', 'coverartarchive')
   const sm = L.songMarks([{ at: 8 * H, track: 'A1', artist: 'x', cover: c1 }, { at: 8 * H + 3 * 60000, track: 'A2', artist: 'x', cover: c1 }, { at: 8 * H + 6 * 60000, track: 'B1', artist: 'y', cover: c2 }, { at: 8 * H + 9 * 60000, track: 'C1', artist: 'z' }], day)
-  eq('one cover per run from the same album; no cover falls back to the note', sm.map(m => [!!m.cover, m.label]), [[true, '2 songs, from A1 · x'], [true, 'B1 · y'], [false, 'C1 · z']])
+  eq('one mark for the whole stretch: the cover heard most, and how many songs', sm.map(m => [m.cover === c1, m.badge, m.label]), [[true, 4, '4 songs, from A1 · x']])
+  const rep = L.songMarks([0, 4, 8, 12, 16].map((m, i) => ({ at: 9 * H + m * 60000, track: i < 4 ? 'Loop' : 'Other', artist: 'x' })), day)
+  eq('a song on repeat reads as a count, in the list you get by tapping', rep[0].lines, ['5 songs (2 different)', 'Loop · x ×4', 'Other · x'])
+  eq('the same song reported twice in a minute is one play', M0.mergePlays([{ at: 1000000, artist: 'x', track: 'Loop' }, { at: 1030000, artist: 'x', track: 'Loop' }, { at: 1200000, artist: 'x', track: 'Loop' }], []).length, 2)
 }
 {
   const px = (rgb, n) => Array.from({ length: n }, () => [...rgb, 255]).flat()

@@ -212,7 +212,9 @@ export function currentRead(days, { window = 5 } = {}) {
   const lastSaid = [...recent].reverse().find(d => d.confirmed)
   const newest = recent[recent.length - 1]
   let state = 'unknown'
-  if (lastSaid && (lastSaid === newest || lastSaid === recent[recent.length - 2])) state = lastSaid.state
+  // …for the day you said it. Yesterday's word is yesterday's: it counts as
+  // one day of that state below, but today is read fresh.
+  if (lastSaid && lastSaid === newest) state = lastSaid.state
   else if (known.length < 2) state = 'unknown'
   else if (count('mixed') >= 2) state = 'mixed'
   else if (count('manic') + count('mixed') >= 2 && count('manic') >= count('depressive')) state = 'manic'
@@ -237,7 +239,7 @@ export function currentRead(days, { window = 5 } = {}) {
   const sides = state === 'manic' ? ['up'] : (state === 'depressive' || state === 'apathetic') ? ['down'] : state === 'stable' ? [] : ['up', 'down']
   const why = []
   for (const d of [...recent].reverse()) for (const side of sides) for (const t of d.why[side]) if (!why.includes(t)) why.push(t)
-  return { state, days: run, since, why: why.slice(0, 6), enough: known.length >= 2, confirmed: !!lastSaid && state === lastSaid.state }
+  return { state, days: run, since, why: why.slice(0, 6), enough: known.length >= 2, confirmed: !!lastSaid && lastSaid === newest && state === lastSaid.state }
 }
 
 export function readLine(read) {

@@ -47,20 +47,29 @@ export function appMarks(sessions, { from, to }) {
     .filter(x => x.e - x.s >= MIN))
 }
 
-// Songs as album covers down the lane. One cover per run of plays from the
-// same album (so an album played through is one cover, not twelve), placed
-// where the run began. Plays with no known cover fall back to a note, and
-// those within ten minutes of each other are one stretch of listening.
+// Songs, one mark per stretch of listening (plays within ten minutes of each
+// other), not one per song. The mark is the cover you heard most in that
+// stretch, with how many songs it was; its trail runs as long as you
+// listened. Tapping it lists what was played most, with counts, so a song on
+// repeat shows as "×6" and not as six covers.
 export function songMarks(plays, { from, to }) {
   const day = (plays || []).filter(p => p.at >= from && p.at < to).sort((a, b) => a.at - b.at)
-  const out = []
+  const runs = []
   for (const p of day) {
-    const last = out.at(-1)
-    if (last && (last.cover || null) === (p.cover || null) && p.at - last.e <= 10 * MIN) { last.e = p.at + 3 * MIN; last.n++; continue }
-    out.push({ s: p.at, e: p.at + 3 * MIN, n: 1, first: p, cover: p.cover || null })
+    const last = runs.at(-1)
+    if (last && p.at - last.e <= 10 * MIN) { last.e = p.at + 3 * MIN; last.plays.push(p); continue }
+    runs.push({ s: p.at, e: p.at + 3 * MIN, plays: [p] })
   }
-  return out.map(m => ({ s: m.s, e: Math.min(m.e, to), color: '#5FA98A', glyph: '♪', col: 0, cover: m.cover,
-    label: m.n === 1 ? `${m.first.track} · ${m.first.artist}` : `${m.n} songs, from ${m.first.track} · ${m.first.artist}` }))
+  return runs.map(m => {
+    const tally = (keyOf) => { const c = new Map(); for (const p of m.plays) { const k = keyOf(p); if (k) c.set(k, (c.get(k) || 0) + 1) } return [...c].sort((a, b) => b[1] - a[1]) }
+    const tracks = tally(p => `${p.track} · ${p.artist}`)
+    const cover = tally(p => p.cover || '')[0]?.[0] || null
+    const n = m.plays.length
+    const top = tracks.slice(0, 3).map(([t, k]) => (k > 1 ? `${t} ×${k}` : t))
+    return { s: m.s, e: Math.min(m.e, to), color: '#5FA98A', glyph: '♪', col: 0, cover, badge: n > 1 ? n : null,
+      label: n === 1 ? tracks[0][0] : `${n} songs, from ${m.plays[0].track} · ${m.plays[0].artist}`,
+      lines: n === 1 ? null : [`${n} songs${tracks.length < n ? ` (${tracks.length} different)` : ''}`, ...top, ...(tracks.length > 3 ? [`and ${tracks.length - 3} more`] : [])] }
+  })
 }
 
 const MODE_GLYPH = { walk: '🚶', bike: '🚲', car: '🚗', bus: '🚌' }

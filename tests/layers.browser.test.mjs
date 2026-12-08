@@ -51,7 +51,7 @@ ok('the handle slides it out: four layers', await page.locator('.layer-btn').cou
 await page.locator('[data-testid="layer-songs"]').click(); await page.waitForTimeout(300)
 ok('songs: one stretch for two close songs', await page.locator('[data-testid="lane-songs"] .layer-mark').count() === 1)
 await page.locator('[data-testid="lane-songs"] .layer-mark').first().click(); await page.waitForTimeout(200)
-ok('tap a mark to read it', /2 songs, from Speed Drive/.test(await page.locator('.layer-tip').innerText().catch(() => '')))
+ok('tap a mark to read it', /2 songs[\s\S]*Speed Drive/.test(await page.locator('.layer-tip').innerText().catch(() => '')))
 await page.locator('[data-testid="layer-mood"]').click(); await page.waitForTimeout(300)
 ok('mood: a ribbon from each check-in', await page.locator('.layer-ribbon').count() === 2)
 await page.locator('[data-testid="layer-apps"]').click(); await page.waitForTimeout(300)

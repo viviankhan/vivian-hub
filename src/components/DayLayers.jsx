@@ -115,11 +115,12 @@ function Lane({ id, marks, frac, right, onTip }) {
         return (
           <button key={i} type="button" className={`layer-mark ${m.travel ? 'travel' : ''} ${m.cover ? 'cover' : ''}`} aria-label={`${m.label}, ${span(m)}`}
             style={{ top: `${a * 100}%`, height: `max(18px, ${(b - a) * 100}%)`, right: (m.col || 0) * 12, '--c': m.cover ? colorOf(m.cover) : m.color }}
-            onClick={(e) => { e.stopPropagation(); onTip({ top: a, right: right + (m.col || 0) * 12 + 26, text: `${m.label} · ${span(m)}` }) }}>
+            onClick={(e) => { e.stopPropagation(); onTip({ top: a, right: right + (m.col || 0) * 12 + 30, text: m.lines ? [span(m), ...m.lines].join('\n') : `${m.label} · ${span(m)}` }) }}>
             <span className="layer-trail" />
             {m.cover
               ? <span className="layer-icon cover">{m.glyph}<img src={m.cover} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none' }} /></span>
               : <span className="layer-icon">{m.glyph}</span>}
+            {m.badge && <span className="layer-badge">{m.badge}</span>}
           </button>
         )
       })}

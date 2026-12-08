@@ -5,6 +5,16 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Songs lane: one cover per stretch of listening, with a count',
+    changes: [
+      'The songs lane drew a cover for every run of songs, and a green note for each song without a cover, so an hour of music was a column of the same picture. Now one stretch of listening is one mark: the cover you heard most, a small number for how many songs, and its trail for how long',
+      'Tap it for the list: the songs played most, with counts, so a song on repeat reads "×6" rather than six pictures',
+      'The same song reported twice within a minute and a half counts once',
+      'A word you gave a day ("mixed") now speaks for that day only. Yesterday\'s no longer makes today read "Mixed, by your own word"',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Each album trails its own colour',
     changes: [
       'In the songs lane, a cover now leaves a trail for as long as you listened, in the colour of the cover itself (its most colourful part, so a black cover with a red figure trails red)',
