@@ -183,7 +183,10 @@ async function notePhone(userId: string, ot: any, at: string, lng: number) {
 // The signals a Shortcuts automation can send (lib/sleep.js reads them).
 // 'open' and 'close' are an app being opened or left; they may carry the
 // app's name (?n=), stored after a colon: "open:Instagram".
-const SIGNALS = ['active', 'awake', 'asleep', 'plug', 'unplug', 'open', 'close']
+// 'toggle' is one automation ticked for both "Is Opened" and "Is Closed": the
+// shortcut can't say which happened, so it is whichever the app's last one wasn't.
+const SIGNALS = ['active', 'awake', 'asleep', 'plug', 'unplug', 'open', 'close', 'toggle']
+const TOGGLE_STALE_MS = 3 * 3600 * 1000   // an "open" older than this was never closed: start again
 const APP_REPEAT_MS = 15 * 1000
 // "App opened" fires every time you open one; a mark every few minutes is
 // plenty to know the phone was in use.
@@ -283,10 +286,20 @@ Deno.serve(async (req) => {
     const lastQ = await db(`place_events?user_id=eq.${owner.user_id}&kind=eq.signal&select=task_id,at&order=at.desc&limit=12`)
     // deno-lint-ignore no-explicit-any
     const recent: any[] = lastQ.ok ? await lastQ.json() : []
-    const isApp = signal === 'open' || signal === 'close'
+    const isApp = signal === 'open' || signal === 'close' || signal === 'toggle'
     // The app's name: letters, digits, spaces and a few marks, kept short.
     const app = isApp ? (q.get('n') || '').replace(/[^\p{L}\p{N} ._+&'-]/gu, '').trim().slice(0, 40) : ''
-    const stored = app ? `${signal}:${app}` : signal
+    let what = signal
+    if (signal === 'toggle') {
+      // Opened or closed? The opposite of this app's last one. A missed event
+      // would leave it backwards, so an "open" from hours ago counts as over.
+      const ids = app ? [`open:${app}`, `close:${app}`] : ['open', 'close']
+      const lq = await db(`place_events?user_id=eq.${owner.user_id}&kind=eq.signal&task_id=in.(${ids.map(x => `"${x}"`).map(encodeURIComponent).join(',')})&select=task_id,at&order=at.desc&limit=1`)
+      const [lastOne] = lq.ok ? await lq.json() : []
+      const wasOpen = lastOne && String(lastOne.task_id).startsWith('open') && Date.now() - Date.parse(lastOne.at) < TOGGLE_STALE_MS
+      what = wasOpen ? 'close' : 'open'
+    }
+    const stored = app ? `${what}:${app}` : what
     const same = recent.find(r => r.task_id === stored)
     if (same && Date.now() - Date.parse(same.at) < (isApp ? APP_REPEAT_MS : SIGNAL_REPEAT_MS)) return say('Already noted.')
     const put = await db('place_events', {
