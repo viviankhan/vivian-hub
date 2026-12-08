@@ -152,6 +152,8 @@ export function recurringOccurrence(task, dateStr) {
     // passed — even when it isn't filed under a routine (routine/block tasks
     // already auto-complete implicitly; see Today's effectiveDone).
     autoComplete: !!task.autoComplete,
+    // Keeps its time when the day is shifted (lib/fixed.js): true, false, or unset.
+    fixed: typeof task.fixed === 'boolean' ? task.fixed : undefined,
     // Per-task icon/color live in the recurring_meta blob (merged onto the row
     // before this runs), so a recurring task keeps the glyph + color you chose.
     icon: task.icon || null,

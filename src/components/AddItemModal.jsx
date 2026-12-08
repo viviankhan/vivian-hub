@@ -24,6 +24,7 @@ import { geolocationSupported, getCurrentLocation, searchPlaces, reverseGeocode,
 import { getSavedPlaces, getRecentPlaces, rememberPlace } from '../lib/places.js'
 import { placeHooksAvailable } from '../lib/placeHooks.js'
 import PlaceHookSetup from './PlaceHookSetup.jsx'
+import { isFixed } from '../lib/fixed.js'
 import { activeAccent } from '../lib/appearance.js'
 import { fieldType, fieldsForCats, recordLinksForCats, hasValue, recordFolders, labelMetaFor } from '../lib/labels.js'
 import { reorderLabels, canReorderLabels, addLabel, canAddLabels, nextSortOrder } from '../lib/labelOrder.js'
@@ -614,6 +615,9 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
   // Auto-complete: when on, the recurring task ticks itself off once its
   // window has passed — works for any task, not just those in a routine.
   const [autoComplete, setAutoComplete] = useState(!!(existing?.autoComplete ?? rec?.autoComplete))
+  // Fixed time: stays put when the day is shifted (lib/fixed.js). Unset until
+  // you touch it, so class and meeting labels keep counting as fixed.
+  const [fixed, setFixed] = useState(existing?.fixed ?? rec?.fixed ?? null)
   // Medication: kept in its own synced list (lifelog.js) rather than on the
   // task, and assumed taken unless un-ticked — so turning it on turns on
   // auto-complete too.
@@ -849,6 +853,7 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
       startDate,
       endDate: repeatEnd || null,
       autoComplete,
+      ...(typeof fixed === 'boolean' ? { fixed } : {}),
       // The checklist, as a template: each item's text and the weekdays it
       // shows on (none = every day). `subtasksComplete` tells App this is the
       // whole list, so a removed item really goes.
@@ -963,6 +968,7 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
       // for its day, and tick itself off once its window passes.
       routine: routine || null,
       autoComplete,
+      ...(typeof fixed === 'boolean' ? { fixed } : {}),
       extraSlots: savedSlots(),
     }
     setItemSound(commitment.id, sound)
@@ -1468,6 +1474,20 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
     ) : null,
     // Auto-complete — available for any task, not just recurring
     // ones: it ticks itself off once its scheduled window passes.
+    // Fixed time: it keeps its place when the day is shifted (lib/fixed.js).
+    fixedtime: (!!onSave || !!onSaveRecurring) ? (
+      <div data-testid="fixed-row" style={{ display:'flex', alignItems:'center', gap:12, padding:'13px 15px' }}>
+        <IconCircle color={ROW_ACCENT}><span style={{ fontSize:14 }}>📌</span></IconCircle>
+        <div style={{ flex:1, minWidth:0 }}>
+          <div style={{ fontSize:15, fontWeight:500, color:'var(--text)' }}>Fixed time</div>
+          <div style={{ fontSize:11, color:'var(--muted)', marginTop:1, lineHeight:1.35 }}>Stays where it is when you shift your day. Everything without this moves along.</div>
+        </div>
+        <button type="button" data-testid="fixed-toggle" onClick={() => setFixed(!isFixed({ fixed, tag: selectedCats[0] }))} aria-pressed={isFixed({ fixed, tag: selectedCats[0] })}
+          style={{ width:46, height:27, borderRadius:14, border:'none', cursor:'pointer', padding:3, flexShrink:0, background: isFixed({ fixed, tag: selectedCats[0] }) ? 'var(--forest)' : '#CBD2DA', transition:'background .2s', display:'flex', justifyContent: isFixed({ fixed, tag: selectedCats[0] }) ? 'flex-end' : 'flex-start' }}>
+          <span style={{ width:21, height:21, borderRadius:'50%', background:'white', boxShadow:'0 1px 3px rgba(0,0,0,.28)' }} />
+        </button>
+      </div>
+    ) : null,
     autodone: (!!onSave || !!onSaveRecurring) ? (
       <div style={{ display:'flex', alignItems:'center', gap:12, padding:'13px 15px' }}>
         <IconCircle color={ROW_ACCENT}><CheckIcon /></IconCircle>

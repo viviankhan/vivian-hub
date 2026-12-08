@@ -49,6 +49,37 @@ export function veil(mood) {
   return tone >= 0 ? `rgba(255,255,255,${(tone * 0.5).toFixed(3)})` : `rgba(22,26,48,${(-tone * 0.46).toFixed(3)})`
 }
 
+// How strongly the mood tints a moment, -1 (low, dark) to 1 (high, light).
+// Between two check-ins it slides from one to the other. Away from a lone
+// check-in it eases back to nothing, so the colour is deepest at the moment
+// you said it and thins out the further the day gets from it. That is what
+// makes it a gradient and not a flat film: the tint follows time.
+export function toneAt(checkins, ms, pts = points(checkins)) {
+  let before = null, after = null
+  for (const p of pts) { if (p.t <= ms) before = p; else { after = p; break } }
+  const near = (p) => (p ? Math.max(0, 1 - Math.abs(ms - p.t) / REACH_MS) : 0)
+  const tone = (p) => Math.max(-1, Math.min(1, (p.mood - 3) / 2))
+  const ease = (x) => x * x * (3 - 2 * x)
+  const wB = near(before), wA = near(after)
+  if (wB > 0 && wA > 0) {
+    const k = ease((ms - before.t) / ((after.t - before.t) || 1))
+    return tone(before) + (tone(after) - tone(before)) * k
+  }
+  if (wB > 0) return tone(before) * ease(wB)
+  if (wA > 0) return tone(after) * ease(wA)
+  return 0
+}
+const toneColor = (tone, k) => tone >= 0
+  ? `rgba(255,252,240,${(tone * 0.55 * k).toFixed(3)})`
+  : `rgba(52,44,104,${(-tone * 0.5 * k).toFixed(3)})`      // dusk indigo, not grey
+// The look as a CSS gradient down the task. `k` scales it: 1 on a small pill,
+// much less on a container block, which is a big area with text on it.
+export function veilCss(look, k = 1) {
+  const t = look?.tones
+  if (!t || !t.length) return 'none'
+  return `linear-gradient(to bottom, ${t.map((x, i) => `${toneColor(x, k)} ${Math.round((i / (t.length - 1)) * 100)}%`).join(', ')})`
+}
+
 export function taskLook({ startMs, endMs }, checkins, pts = points(checkins)) {
   if (!Number.isFinite(startMs)) return null
   const end = Number.isFinite(endMs) && endMs > startMs ? endMs : startMs
@@ -56,7 +87,10 @@ export function taskLook({ startMs, endMs }, checkins, pts = points(checkins)) {
   if (!a && !b) return null
   const mid = moodAt(null, (startMs + end) / 2, pts) || a || b
   const unwell = mid.health != null && mid.health <= 2.5
+  const N = 6, tones = []
+  for (let i = 0; i <= N; i++) tones.push(Number(toneAt(null, startMs + ((end - startMs) * i) / N, pts).toFixed(3)))
   return {
+    tones,
     from: veil((a || b).mood), to: veil((b || a).mood), mood: mid.mood, health: mid.health,
     shape: unwell && mid.mood >= 3.5 ? 'spiky' : unwell && mid.mood <= 2.5 ? 'drippy' : null,
   }
@@ -112,14 +146,17 @@ export function bandClip(shape) {
     return `polygon(${pts.join(', ')})`
   }
   if (shape === 'drippy') {
-    const drips = 7, prof = [12, 5, 0, 5, 12], pts = ['0% 0%', '100% 0%']
-    for (let d = drips - 1; d >= 0; d--) {
-      for (let k = prof.length - 1; k >= 0; k--) {
-        const x = ((d + k / (prof.length - 1)) / drips) * 100
-        const lift = prof[k] + (d % 2 ? 4 : 0)      // every other drip hangs a little shorter
-        pts.push(`${x.toFixed(2)}% calc(100% - ${lift}px)`)
+    // [centre %, half-width %, length px]: uneven, like something running down.
+    const D = 20, drops = [[9, 4.5, 20], [24, 3.5, 9], [43, 5, 16], [61, 3, 6], [77, 4.5, 20], [91, 3.5, 12]]
+    const pts = ['0% 0%', '100% 0%', `100% calc(100% - ${D}px)`]
+    for (let d = drops.length - 1; d >= 0; d--) {
+      const [c, hw, len] = drops[d]
+      for (let k = 8; k >= -8; k--) {
+        const u = k / 8
+        pts.push(`${(c + u * hw).toFixed(2)}% calc(100% - ${(D - len * Math.sqrt(1 - u * u)).toFixed(1)}px)`)
       }
     }
+    pts.push(`0% calc(100% - ${D}px)`)
     return `polygon(${pts.join(', ')})`
   }
   return ''

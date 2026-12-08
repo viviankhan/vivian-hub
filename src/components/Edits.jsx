@@ -5,6 +5,17 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Push something later and the rest of the day follows; a Fixed time switch; the mood tint is a real gradient',
+    changes: [
+      'Move a task or a block later and everything after it that is not done moves down by the same amount, on its own. No list to tick through. Undo puts it all back. (This had stopped working when routines became blocks: only routine steps used to carry the day with them)',
+      'Fixed things stay where they are. Every task and block has a "Fixed time" switch in its editor, and you can turn it on or off for anything. Where you have never touched it, classes, meetings, deadlines and urgent things count as fixed, as before. Fixed things show a small pin on the timeline',
+      'Moving something earlier still asks what should come with it',
+      'The mood tint on tasks and blocks was a flat grey film. It now follows time: deepest at the moment you checked in, thinning out over the hours either side, and sliding from one check-in to the next. On blocks it is half as strong so the words stay readable',
+      'A block drawn in several pieces drips only off its real bottom edge, not off every piece',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Look up a person and see every time they appear',
     changes: [
       'Bloom now reads who a task was with: the "with" field, a name leading the title ("Jacob: continue the stain"), or "with Jacob Ray" in the title or description. A first name and a full name are treated as one person',

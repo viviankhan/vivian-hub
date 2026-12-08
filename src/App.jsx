@@ -1450,10 +1450,10 @@ export default function App() {
       // Repeat rule extras (freq/interval/monthDay/durationMins) + routine group
       // aren't table columns — stash them in the synced recurring_meta blob
       // keyed by row id.
-      const { freq, interval, monthDay, durationMins, routine, icon, color, block, location, autoComplete, subtasks } = task
+      const { freq, interval, monthDay, durationMins, routine, icon, color, block, location, autoComplete, fixed, subtasks } = task
     // A repeating task's checklist (template items: id, text, optional weekdays).
     const checklist = Array.isArray(subtasks) ? subtasks.filter(x => x && (x.text || '').trim()).map(({ id, text, days }) => ({ id: id || 'st-' + Math.random().toString(36).slice(2, 8), text, ...(Array.isArray(days) && days.length ? { days } : {}) })) : undefined
-      if ((freq && freq !== 'weekly') || (interval && interval > 1) || monthDay || durationMins || routine || icon || color || block || location || autoComplete || checklist?.length) {
+      if ((freq && freq !== 'weekly') || (interval && interval > 1) || monthDay || durationMins || routine || icon || color || block || location || autoComplete || typeof fixed === 'boolean' || checklist?.length) {
         setRecurringMeta_(prev => {
           const next = { ...prev, [created.id]: {
             ...(freq ? { freq } : {}),
@@ -1466,6 +1466,7 @@ export default function App() {
             ...(block ? { block: true } : {}),
             ...(location ? { location } : {}),
             ...(autoComplete ? { autoComplete: true } : {}),
+            ...(typeof fixed === 'boolean' ? { fixed } : {}),
             ...(checklist?.length ? { subtasks: checklist } : {}),
           } }
           setRecurringMeta(next).catch(reportSaveError)
@@ -1482,7 +1483,7 @@ export default function App() {
     // Keep the rule extras (freq/interval/monthDay/durationMins) + routine group
     // in sync with the edit — set them when present, clear them when it's back
     // to plain weekly with no duration and no routine.
-    const { freq, interval, monthDay, durationMins, routine, icon, color, block, location, autoComplete, subtasks } = task
+    const { freq, interval, monthDay, durationMins, routine, icon, color, block, location, autoComplete, fixed, subtasks } = task
     // A repeating task's checklist (template items: id, text, optional weekdays).
     const checklist = Array.isArray(subtasks) ? subtasks.filter(x => x && (x.text || '').trim()).map(({ id, text, days }) => ({ id: id || 'st-' + Math.random().toString(36).slice(2, 8), text, ...(Array.isArray(days) && days.length ? { days } : {}) })) : undefined
     const extra = {
@@ -1496,6 +1497,7 @@ export default function App() {
       ...(block ? { block: true } : {}),
       ...(location ? { location } : {}),
       ...(autoComplete ? { autoComplete: true } : {}),
+      ...(typeof fixed === 'boolean' ? { fixed } : {}),
     }
     setRecurringMeta_(prev => {
       // Keep the checklist when this save didn't carry one. An editor opened
@@ -1791,7 +1793,7 @@ export default function App() {
   }, [])
 
   const addCommitment = useCallback(async (c, opts = {}) => {
-    const { description: desc0, note: noteIn, subtasks, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, recordValues, extraSlots, startExact: _shownExact, ...core } = c   // startExact: display-only (commitmentsView), never stored
+    const { description: desc0, note: noteIn, subtasks, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, fixed, recordValues, extraSlots, startExact: _shownExact, ...core } = c   // startExact: display-only (commitmentsView), never stored
     // Scheduling an item into time that's already over — a day that's gone, or
     // earlier today with its end already passed — means it happened: land it
     // already checked off (a real completion that counts toward progress),
@@ -1821,8 +1823,8 @@ export default function App() {
       // More time slots on the same day — the task was worked on in pieces
       // (e.g. 9–10 and 11–1). The row's own time is the first slot.
       const hasSlots = Array.isArray(extraSlots) && extraSlots.length > 0
-      const extra = { ...(hasCats ? { cats } : {}), ...(color ? { color } : {}), ...(icon ? { icon } : {}), ...(location ? { location } : {}), ...(startedAt ? { startedAt } : {}), ...(block ? { block: true } : {}), ...(routine ? { routine } : {}), ...(autoComplete ? { autoComplete: true } : {}), ...(hasRecord ? { recordValues } : {}), ...(hasSlots ? { extraSlots } : {}) }
-      if ((description && description.trim()) || (subtasks && subtasks.length) || hasCats || color || icon || location || startedAt || block || routine || autoComplete || hasRecord || hasSlots) {
+      const extra = { ...(hasCats ? { cats } : {}), ...(color ? { color } : {}), ...(icon ? { icon } : {}), ...(location ? { location } : {}), ...(startedAt ? { startedAt } : {}), ...(block ? { block: true } : {}), ...(routine ? { routine } : {}), ...(autoComplete ? { autoComplete: true } : {}), ...(typeof fixed === 'boolean' ? { fixed } : {}), ...(hasRecord ? { recordValues } : {}), ...(hasSlots ? { extraSlots } : {}) }
+      if ((description && description.trim()) || (subtasks && subtasks.length) || hasCats || color || icon || location || startedAt || block || routine || autoComplete || typeof fixed === 'boolean' || hasRecord || hasSlots) {
         setCommitmentMeta_(prev => {
           const next = { ...prev, [created.id]: { description: description || '', subtasks: backfillDone ? (subtasks || []).map(x => ({ ...x, done: true })) : (subtasks || []), ...extra } }
           setCommitmentMeta(next).catch(reportSaveError)
@@ -1882,7 +1884,7 @@ export default function App() {
     markImportedAdopted(key, cid)
   }, [importedAdoptions, addCommitment, markImportedAdopted])
   const updateCommitment = useCallback(async (id, changes, opts = {}) => {
-    const { description, subtasks, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, recordValues, extraSlots, startExact: _shownExact, ...core } = changes   // startExact: display-only, never stored
+    const { description, subtasks, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, fixed, recordValues, extraSlots, startExact: _shownExact, ...core } = changes   // startExact: display-only, never stored
     // Snapshot the prior values of exactly the fields being changed, so this
     // edit can be reversed later. Pure check-offs (only `done`) and pure subtask
     // check-offs (same subtask count) are skipped — they're not "edits".
@@ -1913,7 +1915,7 @@ export default function App() {
         // changed fields, so swapping the whole row in would blank the rest.
         setCommitments_(prev => prev.map(c => c.id===id ? { ...c, ...updated } : c))
       }
-      if (description !== undefined || subtasks !== undefined || cats !== undefined || color !== undefined || icon !== undefined || location !== undefined || startedAt !== undefined || block !== undefined || routine !== undefined || autoComplete !== undefined || recordValues !== undefined || extraSlots !== undefined) {
+      if (description !== undefined || subtasks !== undefined || cats !== undefined || color !== undefined || icon !== undefined || location !== undefined || startedAt !== undefined || block !== undefined || routine !== undefined || autoComplete !== undefined || fixed !== undefined || recordValues !== undefined || extraSlots !== undefined) {
         setCommitmentMeta_(prev => {
           const merged = { ...(prev[id] || {}) }
           if (description !== undefined) merged.description = description
@@ -1949,6 +1951,10 @@ export default function App() {
           if (autoComplete !== undefined) {
             if (autoComplete) merged.autoComplete = true
             else delete merged.autoComplete
+          }
+          if (fixed !== undefined) {
+            if (typeof fixed === 'boolean') merged.fixed = fixed
+            else delete merged.fixed
           }
           if (recordValues !== undefined) {
             if (recordValues && Object.keys(recordValues).length) merged.recordValues = recordValues
@@ -2484,6 +2490,7 @@ export default function App() {
       location: commitmentMeta[c.id]?.location ?? null,
       routine: commitmentMeta[c.id]?.routine ?? null,
       autoComplete: commitmentMeta[c.id]?.autoComplete ?? false,
+      fixed: commitmentMeta[c.id]?.fixed,
       recordValues: commitmentMeta[c.id]?.recordValues ?? null,
     }))
     publishInboxTasks(list, {
@@ -2577,6 +2584,7 @@ export default function App() {
     block: commitmentMeta[c.id]?.block ?? false,
     routine: commitmentMeta[c.id]?.routine ?? null,
     autoComplete: commitmentMeta[c.id]?.autoComplete ?? false,
+    fixed: commitmentMeta[c.id]?.fixed,
     recordValues: commitmentMeta[c.id]?.recordValues ?? null,
     extraSlots: commitmentMeta[c.id]?.extraSlots ?? [],
   }))

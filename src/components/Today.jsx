@@ -8,7 +8,8 @@ import { bloomBurst } from '../lib/bloom.js'
 import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
 import { elsewhereDuring } from '../lib/placeLog.js'
-import { taskLook, layersFor, pillPath, bandClip } from '../lib/dayLayers.js'
+import { isFixed } from '../lib/fixed.js'
+import { taskLook, layersFor, pillPath, bandClip, veilCss } from '../lib/dayLayers.js'
 import { appColor, isVideoApp } from '../lib/usage.js'
 import { findSameEvent } from '../lib/sameEvent.js'
 import { atPlace } from '../lib/locationCheck.js'
@@ -46,7 +47,8 @@ const TAG_COLORS = {
   carried:'#F59E0B', polish:'#EC4899', meeting:'#3B82F6', deadline:'#EF4444',
 }
 const TAGS = ['class','lab','career','health','fitness','personal','urgent','sleep','polish']
-const INFLEXIBLE_TAGS = new Set(['class','meeting','deadline','urgent'])
+// What keeps its time when the day is shifted: lib/fixed.js (the task's own
+// "Fixed time" switch; class / meeting / deadline / urgent where it's untouched).
 // Evening plans that never wait for you to get off work: work itself, plans
 // with friends, and sleep (see "Your evening waits" in Today).
 const EVENING_STAYS_TAGS = new Set(['career','social','sleep'])
@@ -520,7 +522,12 @@ function BandCheck({ checked, color, onToggle }) {
     </button>
   )
 }
+// A block is a big area with words on it: its mood tint is gentler than a pill's.
+const BAND_VEIL = 0.62
 function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = false, menu = [], look = null, layers = null }) {
+  // A block is often drawn in several pieces (one per task inside it). Drips
+  // hang only off its real bottom edge, never off each piece.
+  const bandShape = look?.shape === 'drippy' ? (seg.roundBottom ? 'drippy' : null) : (look?.shape || null)
   const label = (seg.label || 'Block').toUpperCase()
   // Collapsed: one compact row standing in for the whole block + its tasks.
   if (seg.collapsed) {
@@ -556,16 +563,16 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
     <div onClick={onAdd} title="Add a task in this block"
       style={{ position:'relative', minHeight:h, cursor:'pointer' }}>
       <OuterFilms tints={seg.outer} />
-      <div data-band-shape={look?.shape || ''} style={{ position:'absolute', top: seg.roundTop?6:0, bottom: seg.roundBottom?6:0, left:nestLeft(seg.outer), right:nestRight(seg.outer), background:seg.color, opacity:seg.opacity ?? BLOCK_FILM_OPACITY, zIndex:-1,
+      <div data-band-shape={bandShape || ''} style={{ position:'absolute', top: seg.roundTop?6:0, bottom: seg.roundBottom?6:0, left:nestLeft(seg.outer), right:nestRight(seg.outer), background:seg.color, opacity:seg.opacity ?? BLOCK_FILM_OPACITY, zIndex:-1,
         borderTopLeftRadius:seg.roundTop?16:0, borderTopRightRadius:seg.roundTop?16:0, borderBottomLeftRadius:seg.roundBottom?16:0, borderBottomRightRadius:seg.roundBottom?16:0,
-        ...(look?.shape ? { clipPath: bandClip(look.shape), WebkitClipPath: bandClip(look.shape) } : {}) }} />
+        ...(bandShape ? { clipPath: bandClip(bandShape), WebkitClipPath: bandClip(bandShape) } : {}) }} />
       {/* A container is a task too: it carries the mood it sat in the same way
           a pill does. Light where you were high, dark where you were low, and
           the same spiky or drippy outline when it felt unwell. */}
       {look && <div data-testid="band-veil" aria-hidden="true" style={{ position:'absolute', top: seg.roundTop?6:0, bottom: seg.roundBottom?6:0, left:nestLeft(seg.outer), right:nestRight(seg.outer), zIndex:-1, pointerEvents:'none',
-        background:`linear-gradient(to bottom, ${look.from}, ${look.to})`,
+        background: veilCss(look, BAND_VEIL),
         borderTopLeftRadius:seg.roundTop?16:0, borderTopRightRadius:seg.roundTop?16:0, borderBottomLeftRadius:seg.roundBottom?16:0, borderBottomRightRadius:seg.roundBottom?16:0,
-        ...(look.shape ? { clipPath: bandClip(look.shape), WebkitClipPath: bandClip(look.shape) } : {}) }} />}
+        ...(bandShape ? { clipPath: bandClip(bandShape), WebkitClipPath: bandClip(bandShape) } : {}) }} />}
       {/* The timeline spine continues straight through the block as one solid
           line (the icon sits on it like a node), so the day reads unbroken —
           solid, not dashed, because a block is a real container, not empty gap. */}
@@ -626,7 +633,7 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
 //  • active — now is inside it: the time counts down to what's LEFT.
 //  • past   — now is beyond it (or a past day): it becomes "Took a/an X break",
 //    muted, no Add Task (the moment has gone by with nothing scheduled).
-function GapRow({ mins, phase = 'future', remaining = mins, spanMins = mins, prevColor, nextColor, routineTint, routineOpacity = 0.5, outerTints = null, onAdd, onStartNow = null, startLabel = '' }) {
+function GapRow({ mins, phase = 'future', remaining = mins, spanMins = mins, prevColor, nextColor, routineTint, routineOpacity = 0.5, outerTints = null, veilBg = null, onAdd, onStartNow = null, startLabel = '' }) {
   // Proportional to real clock time, on the same scale as tasks and bands.
   // `spanMins` is the part of the break this row stands for: a running break
   // is drawn as two rows — the stretch already gone above "now", the time
@@ -670,6 +677,9 @@ function GapRow({ mins, phase = 'future', remaining = mins, spanMins = mins, pre
       <OuterFilms tints={outerTints} />
       {routineTint && (
         <div style={{ position:'absolute', top:0, bottom:0, left:nestLeft(outerTints), right:nestRight(outerTints), background:routineTint, opacity:routineOpacity, zIndex:-1 }} />
+      )}
+      {routineTint && veilBg && (
+        <div aria-hidden="true" style={{ position:'absolute', top:0, bottom:0, left:nestLeft(outerTints), right:nestRight(outerTints), background:veilBg, pointerEvents:'none', zIndex:-1 }} />
       )}
       <div style={{ width:52, flexShrink:0 }} />
       <div style={{ width:52, flexShrink:0, display:'flex', justifyContent:'center' }}>
@@ -957,6 +967,12 @@ function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companio
         <div style={{ position:'absolute', top:filmTop?6:0, bottom:filmBottom?6:0, left:nestLeft(outerTints), right:nestRight(outerTints), background:routineTint, opacity:tintOpacity,
           borderTopLeftRadius:filmTop?16:0, borderTopRightRadius:filmTop?16:0, borderBottomLeftRadius:filmBottom?16:0, borderBottomRightRadius:filmBottom?16:0, zIndex:-1 }} />
       )}
+      {/* The block's mood tint runs on behind the tasks inside it, so the
+          gradient is one unbroken wash down the whole block. */}
+      {routineTint && look && (
+        <div data-testid="row-veil" aria-hidden="true" style={{ position:'absolute', top:filmTop?6:0, bottom:filmBottom?6:0, left:nestLeft(outerTints), right:nestRight(outerTints), background: veilCss(look, BAND_VEIL), pointerEvents:'none',
+          borderTopLeftRadius:filmTop?16:0, borderTopRightRadius:filmTop?16:0, borderBottomLeftRadius:filmBottom?16:0, borderBottomRightRadius:filmBottom?16:0, zIndex:-1 }} />
+      )}
       {/* Time-block (container) label, shown once at the top of its band: the
           block's icon (tap to edit) + name, the ⋯ that edits or deletes the block
           itself, and a collapse chevron. No checkbox — the tasks inside
@@ -993,7 +1009,7 @@ function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companio
           ...(look?.shape ? { clipPath: `path('${pillPath(look.shape, 52, pillH)}')`, WebkitClipPath: `path('${pillPath(look.shape, 52, pillH)}')`, borderRadius: look.shape === 'spiky' ? 0 : 26 } : {}) }}>
           {/* …and its light: pale where you were high, dark where you were
               low, sliding from one to the other down the task. */}
-          {look && <div data-testid="mood-veil" aria-hidden="true" style={{ position:'absolute', inset:0, background:`linear-gradient(to bottom, ${look.from}, ${look.to})`, pointerEvents:'none' }} />}
+          {look && <div data-testid="mood-veil" aria-hidden="true" style={{ position:'absolute', inset:0, background: veilCss(look, 1), pointerEvents:'none' }} />}
           {/* Progress shade — lighter fill(s) marking how far along the task is:
               elapsed time while it's happening (and/or the share of subtasks
               checked off). When the task has been paused in Focus mode, the time
@@ -1026,6 +1042,7 @@ function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companio
               {timeLine}
               {task.isRecurring && <Icon value="glyph:repeat" size={12} color={isCurrent?'var(--teal)':'#9AA6B2'} />}
               {isOverdue && <span style={{ fontSize:10, color:'#EF4444', fontWeight:700 }}>OVERDUE</span>}
+              {isFixed(task) && <span data-testid="fixed-chip" title="Fixed time: stays put when you shift your day" style={{ fontSize:10, color:'#7A6A8E', fontWeight:700, letterSpacing:.3, textTransform:'uppercase', whiteSpace:'nowrap' }}>📌 fixed</span>}
               {sameTimeAs && (
                 <span data-testid="same-time" style={{ fontSize:10, color:'#7A6A8E', fontWeight:700, letterSpacing:.3, textTransform:'uppercase', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', minWidth:0 }}>
                   same time as {sameTimeAs}
@@ -1122,7 +1139,7 @@ function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companio
               <TargetIcon /> Focus Now
             </button>
           )}
-          {(isCurrent||isOverdue||offerStartNow) && !INFLEXIBLE_TAGS.has(task.tag) && timeMins!==null && (
+          {(isCurrent||isOverdue||offerStartNow) && !isFixed(task) && timeMins!==null && (
             <button onClick={e=>{ e.stopPropagation(); onShiftToNow() }}
               style={{ marginTop:9, padding:'7px 12px', borderRadius:9, border:`1px solid ${color}`, background:`${color}12`, color, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:11, fontWeight:600 }}>
               ⏱ Start now · shift the rest
@@ -1548,10 +1565,10 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const isBlockLike = (x) => !!x.block || autoBlocks.has(x.id)
   const blocks = [
     ...todayCommitments.filter(c => isBlockLike(c) && c.time && c.durationMins)
-      .map(c => { const w = blockWindow(c, c.id, hhmmToMins(c.time), c.durationMins); return { id:c.id, label:(c.text||'').trim(), color: c.color || catColorOf(c.cat) || '#8AA0B8', icon: c.icon || null, cat: c.cat || null, isCommitment:true, auto: autoBlocks.has(c.id), autoComplete: !!c.autoComplete, routine: c.routine || null,
+      .map(c => { const w = blockWindow(c, c.id, hhmmToMins(c.time), c.durationMins); return { id:c.id, label:(c.text||'').trim(), color: c.color || catColorOf(c.cat) || '#8AA0B8', icon: c.icon || null, cat: c.cat || null, isCommitment:true, auto: autoBlocks.has(c.id), autoComplete: !!c.autoComplete, fixed: c.fixed, routine: c.routine || null,
         ...w } }),
     ...templateTodos.filter(o => isBlockLike(o) && o._time && o._dur)
-      .map(o => { const w = blockWindow(o, o.id, hhmmToMins(o._time), o._dur); return { id:o.id, label:(o.title||o.text||'').trim(), color: o.color || catColorOf(o.cat || o.tag) || '#8AA0B8', icon: o.icon || null, cat: o.cat || o.tag || null, isCommitment:false, auto: autoBlocks.has(o.id), autoComplete: !!o.autoComplete, routine: o.routine || null,
+      .map(o => { const w = blockWindow(o, o.id, hhmmToMins(o._time), o._dur); return { id:o.id, label:(o.title||o.text||'').trim(), color: o.color || catColorOf(o.cat || o.tag) || '#8AA0B8', icon: o.icon || null, cat: o.cat || o.tag || null, isCommitment:false, auto: autoBlocks.has(o.id), autoComplete: !!o.autoComplete, fixed: o.fixed, routine: o.routine || null,
         ...w } }),
   ]
   // Two blocks with the same name whose times overlap are one block seen
@@ -1651,7 +1668,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // shift chooser can list them and applyTimeShift can move them alongside tasks.
   const blockShiftItems = () => blocks.map(b => ({
     id: b.id, _mins: b.start, _dur: b.end - b.start, _time: minsToHHMM(b.start),
-    title: b.label, label: b.label, tag: b.cat, isCommitment: b.isCommitment,
+    title: b.label, label: b.label, tag: b.cat, isCommitment: b.isCommitment, fixed: b.fixed,
     isBlock: true, routine: null,
   }))
   // A block whose window has fully passed today reads as "done" — and folds up
@@ -1767,6 +1784,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const inAnyBlock = (task) => task._mins != null && blocks.some(b => b.id !== task.id && task._mins >= b.start && task._mins < b.end)
   const isPastDay = viewDate < today
   const dayStartMs = new Date(dateKey + 'T00:00:00').getTime()
+  const bandVeil = (a, b) => { const lk = taskLook({ startMs: dayStartMs + a * 60000, endMs: dayStartMs + b * 60000 }, wlCheckins); return lk ? veilCss(lk, BAND_VEIL) : null }
   const effectiveDone = (task) => {
     if (hasCompletionRecord(task)) return isDoneCheck(task.id, task.isCommitment)
     // A medication is never assumed taken: it's ticked when you tick it, or
@@ -1856,7 +1874,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       color:c.color||null, icon:c.icon||null, _time:c.time||null, _dur:c.durationMins||null,
       // A one-off commitment can now belong to a routine (film + grouping) and
       // opt into auto-complete, just like a recurring task.
-      routine:c.routine||null, autoComplete:!!c.autoComplete,
+      routine:c.routine||null, autoComplete:!!c.autoComplete, fixed:c.fixed,
       startedAt:c.startedAt||null,
       subtasks:Array.isArray(c.subtasks)?c.subtasks:[],
       subCount:Array.isArray(c.subtasks)?c.subtasks.length:0,
@@ -1926,7 +1944,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           // Only what you actually ticked counts as done here — the walk you
           // never got to because you were still at work isn't "over" just
           // because its planned time went by.
-          && !INFLEXIBLE_TAGS.has(t.tag) && !EVENING_STAYS_TAGS.has(t.tag) && !t.person && !(hasCompletionRecord(t) && isDoneCheck(t.id, t.isCommitment)))
+          && !isFixed(t) && !EVENING_STAYS_TAGS.has(t.tag) && !t.person && !(hasCompletionRecord(t) && isDoneCheck(t.id, t.isCommitment)))
         .sort((a, b) => a._mins - b._mins)
     : []
   // When you left work today (the check-in as you walked out), if you have:
@@ -2161,7 +2179,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // however small the gap before it is (a rendered break card only appears for
   // 5-min-plus gaps, so short lulls would otherwise have no way to start early).
   const nextUpcomingRow = (isToday && !hasCurrent)
-    ? (renderTasks.find(t => t._mins!==null && t._mins>now && t._status==='upcoming' && !INFLEXIBLE_TAGS.has(t.tag) && !effectiveDone(t)) ?? null)
+    ? (renderTasks.find(t => t._mins!==null && t._mins>now && t._status==='upcoming' && !isFixed(t) && !effectiveDone(t)) ?? null)
     : null
   // How far through today's schedule we are (0–1), for the header progress bar:
   // elapsed span from the first task's start to the last task's end.
@@ -2284,7 +2302,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const prevOverrides = timeOverrides                 // for Undo
     let shifted = 0, committed = 0, fixed = 0
     timedUndone.forEach(task => {
-      if (INFLEXIBLE_TAGS.has(task.tag)) { fixed++; return }
+      if (isFixed(task)) { fixed++; return }
       const newTime = task._mins + offset
       if (newTime >= DAY_MINS) {
         committed++
@@ -2361,7 +2379,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       .sort((a,b)=>a._mins-b._mins)
       .forEach(t=>{
         const dur = t._dur || 0
-        if (INFLEXIBLE_TAGS.has(t.tag)) { cursor=Math.max(cursor,t._mins+dur); return }
+        if (isFixed(t)) { cursor=Math.max(cursor,t._mins+dur); return }
         if (!sel.has(t.id)) { cursor=Math.max(cursor,t._mins+dur); return }   // not chosen → leave
         if (t._mins >= cursor) { cursor=t._mins+dur; return }                 // no overlap → leave in place
         if (cursor >= DAY_MINS) { if (!t._slot) sendToTomorrow(t); return }
@@ -2406,7 +2424,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     // urgent) are left out.
     const rest = tasksWithStatus
       .filter(t => t.id!==pivotTask.id && t._mins!==null && t._mins>=pivotMins
-        && !INFLEXIBLE_TAGS.has(t.tag))
+        && !isFixed(t))
       .sort((a,b)=>a._mins-b._mins)
     if (rest.length === 0) { applyShift(pivotTask, []); return }
     const doneIds = new Set(rest.filter(t => isDoneCheck(t.id,t.isCommitment)).map(t=>t.id))
@@ -2444,7 +2462,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     // rest of the day when selected, moving by the same delta as everything else.
     const pool = [...tasksWithStatus, ...blockShiftItems()]
     pool
-      .filter(t => sel.has(t.id) && t._mins !== null && !INFLEXIBLE_TAGS.has(t.tag))
+      .filter(t => sel.has(t.id) && t._mins !== null && !isFixed(t))
       .sort((a, b) => a._mins - b._mins)
       .forEach(t => {
         const target = t._mins + delta
@@ -2475,7 +2493,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     localStorage.setItem('vivian_timeshift_'+dateKey, JSON.stringify(overrides))
     setShiftResult({ shifted, committed, fixed:0 })
     if (pushUndo && (shifted || committed)) {
-      pushUndo('rescheduled the routine', () => {
+      pushUndo('moved the rest of the day', () => {
         setTimeOverrides(prevOverrides)
         localStorage.setItem('vivian_timeshift_'+dateKey, JSON.stringify(prevOverrides))
         // Anything sent to tomorrow comes back onto this day.
@@ -2499,15 +2517,25 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const pivot = tasksWithStatus.find(t => t.id === pivotId)
     if (!pivot) { maybePromptBlockShift(pivotId, newMins); return }
     if (pivot._mins === null) return
-    if (!pivot.routine) return                       // only routines cascade
     const delta = newMins - pivot._mins
     if (delta === 0) return
+    // Pushed later: everything after it that isn't fixed (and isn't done)
+    // simply moves down by the same amount. No list to tick through; Undo
+    // puts it all back. (Pulled earlier still asks, below.)
+    if (delta > 0) {
+      const follow = [
+        ...tasksWithStatus.filter(t => t.id !== pivotId && t._mins !== null && t._mins > pivot._mins && !isFixed(t) && !effectiveDone(t)),
+        ...blockShiftItems().filter(b => b._mins > pivot._mins && !isFixed(b)),
+      ]
+      if (follow.length) applyTimeShift(pivot, delta, follow.map(t => t.id))
+      return
+    }
     // Later movable tasks by their current position — candidates to slide.
     // Blocks (e.g. "Work") that start after the pivot ride along too, so pushing
     // the morning later can bring Work down with everything else.
-    const laterBlocks = blockShiftItems().filter(b => b._mins > pivot._mins && !INFLEXIBLE_TAGS.has(b.tag))
+    const laterBlocks = blockShiftItems().filter(b => b._mins > pivot._mins && !isFixed(b))
     const rest = [
-      ...tasksWithStatus.filter(t => t.id !== pivotId && t._mins !== null && t._mins > pivot._mins && !INFLEXIBLE_TAGS.has(t.tag)),
+      ...tasksWithStatus.filter(t => t.id !== pivotId && t._mins !== null && t._mins > pivot._mins && !isFixed(t)),
       ...laterBlocks,
     ].sort((a, b) => a._mins - b._mins)
     if (!rest.length) return
@@ -2533,11 +2561,21 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     if (!block || block.start == null) return
     const delta = newMins - block.start
     if (delta === 0) return
+    // Pushed later: what is inside it comes along, and so does everything
+    // after it that isn't fixed. Automatic, with Undo.
+    if (delta > 0) {
+      const follow = [
+        ...tasksWithStatus.filter(t => t._mins !== null && t._mins >= block.start && !isFixed(t) && !effectiveDone(t)),
+        ...blockShiftItems().filter(x => x.id !== block.id && x._mins >= block.start && !isFixed(x)),
+      ]
+      if (follow.length) applyTimeShift({ id: block.id, title: block.label, label: block.label, _mins: block.start, routine: null }, delta, follow.map(t => t.id))
+      return
+    }
     // Movable tasks whose start currently lands inside the block's window, plus
     // any blocks nested in it (lunch inside a study block moves with it).
     const rest = [
-      ...tasksWithStatus.filter(t => t._mins !== null && t._mins >= block.start && t._mins < block.end && !INFLEXIBLE_TAGS.has(t.tag)),
-      ...blockShiftItems().filter(x => withinBlock(blockById(x.id), block.id) && x.id !== block.id && !INFLEXIBLE_TAGS.has(x.tag)),
+      ...tasksWithStatus.filter(t => t._mins !== null && t._mins >= block.start && t._mins < block.end && !isFixed(t)),
+      ...blockShiftItems().filter(x => withinBlock(blockById(x.id), block.id) && x.id !== block.id && !isFixed(x)),
     ].sort((a, b) => a._mins - b._mins)
     if (!rest.length) return
     const doneIds = new Set(rest.filter(t => isDoneCheck(t.id, t.isCommitment)).map(t => t.id))
@@ -2980,7 +3018,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // A routine's start on the day being viewed: its earliest timed task, or its
   // block (After Work). Sleep keeps its own time, so it's left out.
   const routineMoves = (rid) => ({
-    tasks: tasksWithStatus.filter(t => t.routine === rid && t._mins != null && t.tag !== 'sleep' && !INFLEXIBLE_TAGS.has(t.tag)),
+    tasks: tasksWithStatus.filter(t => t.routine === rid && t._mins != null && t.tag !== 'sleep' && !isFixed(t)),
     blocks: blocks.filter(b => b.routine === rid),
   })
   const routineStartOnDay = (rid) => {
@@ -3261,7 +3299,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           }
           // While the break is live, let the upcoming task be pulled forward and
           // started now — but only a real, movable, still-open timed task.
-          const canStart = upcoming && upcoming._mins != null && !INFLEXIBLE_TAGS.has(upcoming.tag) && !effectiveDone(upcoming)
+          const canStart = upcoming && upcoming._mins != null && !isFixed(upcoming) && !effectiveDone(upcoming)
           // "Now" is inside this break: draw the part already gone, then the
           // now-line, then what's left — so the line (and the blob that rides
           // it) sits 44 minutes above the next task, not three hours.
@@ -3271,18 +3309,18 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
             return [
               <GapRow key={'gap-gone-'+gapStart} mins={g} phase="elapsed" spanMins={gone}
                 prevColor={cur.color} nextColor={cur.color}
-                routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} />,
+                routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} veilBg={tint ? bandVeil(gapStart, gapEnd) : null} />,
               <NowMarker key={'now-gap-'+gapStart} now={now} bandTint={tint || null} bandOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : BLOCK_FILM_OPACITY} outerTints={outerTintsOf(holder)} />,
               <GapRow key={'gap-'+cur.end+'-'+startMins} mins={g} phase={phase} remaining={remaining} spanMins={remaining}
                 prevColor={cur.color} nextColor={nextColor}
-                routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} onAdd={()=>addInGap(gapStart, gapEnd)}
+                routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} veilBg={tint ? bandVeil(gapStart, gapEnd) : null} onAdd={()=>addInGap(gapStart, gapEnd)}
                 onStartNow={canStart ? ()=>handleShiftToNow(upcoming) : null}
                 startLabel={upcoming ? (upcoming.title || stripTimePrefix(upcoming.label)) : ''} />,
             ]
           }
           return <GapRow key={'gap-'+cur.end+'-'+startMins} mins={g} phase={phase} remaining={remaining}
             prevColor={cur.color} nextColor={nextColor}
-            routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} onAdd={()=>addInGap(gapStart, gapEnd)}
+            routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} veilBg={tint ? bandVeil(gapStart, gapEnd) : null} onAdd={()=>addInGap(gapStart, gapEnd)}
             onStartNow={canStart ? ()=>handleShiftToNow(upcoming) : null}
             startLabel={upcoming ? (upcoming.title || stripTimePrefix(upcoming.label)) : ''} />
         }

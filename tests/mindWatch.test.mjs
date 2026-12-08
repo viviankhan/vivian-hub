@@ -335,13 +335,21 @@ console.log('\n— the layers under a task —')
   const low = L.taskLook({ startMs: ms('2026-12-07T20:30'), endMs: ms('2026-12-07T21:30') }, day)
   eq('a low that felt unhealthy is dark and drippy', [low.shape, low.to.startsWith('rgba(22,26,48')], ['drippy', true])
   eq('healthy or unsaid: the plain pill', L.taskLook({ startMs: ms('2026-12-07T12:45'), endMs: ms('2026-12-07T13:15') }, day).shape, null)
+  // One check-in is not a flat film: deepest at the moment, thinning away from it.
+  const lone = [{ ts: new Date(ms('2026-12-07T21:00')).toISOString(), mood: 1 }]
+  const at = (h) => L.toneAt(lone, ms('2026-12-07T' + h))
+  eq('a lone low check-in is darkest at its own moment', at('21:00') === -1 && at('19:00') > -1 && at('19:00') < 0 && at('17:00') > at('19:00'), true)
+  eq('and gone five hours away', at('15:30'), 0)
+  const lk = L.taskLook({ startMs: ms('2026-12-07T19:00'), endMs: ms('2026-12-07T21:00') }, lone)
+  eq('so a task near it carries a real gradient', lk.tones[0] > lk.tones[lk.tones.length - 1] && new Set(lk.tones).size >= 5, true)
+  eq('drawn as one', /^linear-gradient\(to bottom, rgba\(.+ 0%, .+ 100%\)$/.test(L.veilCss(lk, 1)), true)
   eq('nothing logged near it: untouched', L.taskLook({ startMs: ms('2026-12-09T10:00'), endMs: ms('2026-12-09T11:00') }, day), null)
   const lay = L.layersFor({ startMs: ms('2026-12-07T21:00'), endMs: ms('2026-12-07T23:00') }, {
     sessions: [{ app: 'Crunchyroll', s: ms('2026-12-07T21:30'), e: ms('2026-12-07T23:55') }, { app: 'Messages', s: ms('2026-12-07T22:10'), e: ms('2026-12-07T22:14') }, { app: 'Claude', s: ms('2026-12-07T09:00'), e: ms('2026-12-07T09:30') }],
     plays: [{ at: ms('2026-12-07T21:05'), track: 'Nobody', artist: 'Mitski' }, { at: ms('2026-12-07T21:09'), track: 'Speed Drive', artist: 'Charli' }, { at: ms('2026-12-07T08:00'), track: 'x', artist: 'y' }],
   })
   eq('what was on through it', [lay.apps, lay.songs, lay.song.track], [[{ app: 'Crunchyroll', mins: 90 }, { app: 'Messages', mins: 4 }], 2, 'Nobody'])
-  eq('a container block gets the same outlines, in percentages', [L.bandClip('spiky').startsWith('polygon(0px 0.0%, 7px 8.3%'), /calc\(100% - 12px\)/.test(L.bandClip('drippy')), L.bandClip(null)], [true, true, ''])
+  eq('a container block gets the same outlines, in percentages', [L.bandClip('spiky').startsWith('polygon(0px 0.0%, 7px 8.3%'), /calc\(100% - 20px\)/.test(L.bandClip("drippy")) && /calc\(100% - 0.0px\)/.test(L.bandClip("drippy")), L.bandClip(null)], [true, true, ''])
   eq('the outlines are real paths', [L.pillPath('spiky', 52, 90).startsWith('M0.0 0.0 L5.0'), L.pillPath('drippy', 52, 90).startsWith('M0 26 A26 26'), L.pillPath(null, 52, 90)], [true, true, ''])
 }
 
