@@ -63,7 +63,7 @@ import {
   DEFAULT_EFFECTS, POSITIVE_EFFECTS, makeEffect, EFFECT_COLORS, isActive, activeEpisode, startEpisode, endEpisode, setEpisodeNote,
   setEpisodePhotos, patchEpisode, patchCheckin, addEpisode, setEpisodeIntensity,
   atTimeOn, timeOf, spanOk, spanMinutes,
-  INTENSITY_MAX, intensityLabel, intensityColor, isGoodState,
+  INTENSITY_MAX, intensityLabel, intensityColor, isGoodState, strengthLabel, strengthColor,
   episodeMinutes, fmtDuration, applyCheckIn, awardPetals,
 } from '../lib/wellness.js'
 
@@ -822,27 +822,27 @@ const nowHHMM = () => {
 }
 const hhmmMins = (t) => { const [h, m] = String(t || '').split(':').map(Number); return (h || 0) * 60 + (m || 0) }
 
-// ── Intensity — how strongly a condition is felt, 1–10 ──────────
-// The same 0–10 scale a doctor asks in, so a span read back off the rail can be
-// quoted straight into a visit. One slider: drag it anywhere from barely there
-// to the worst it gets; all the way left clears it, since a rating is always
-// optional. (Good or steady states don't get one at all: see isGoodState.)
-function IntensityScale({ value, onChange, label = 'How strong is it?' }) {
+// ── Strength — how much of a condition there is, 1–10 ──────────
+// One slider, with 5 as an ordinary amount of it. For something bad it runs
+// from barely there to the worst it gets; for something good (you say which
+// when you make the condition) from barely there to the best it gets, in
+// green. All the way left clears it: a rating is always optional.
+function IntensityScale({ value, onChange, label = 'How strong is it?', good = false }) {
   const v = value || 0
   return (
     <div className="rail-scale" onClick={e => e.stopPropagation()}>
       <div className="rail-scale-head">
         <span>{label}</span>
         {v > 0
-          ? <b style={{ color: intensityColor(v) }}>{v}/{INTENSITY_MAX} · {intensityLabel(v)}</b>
+          ? <b style={{ color: strengthColor(v, good) }} data-testid="intensity-read">{v}/{INTENSITY_MAX} · {strengthLabel(v, good)}</b>
           : <span className="rail-scale-skip">optional</span>}
       </div>
-      <div className={`mood-grad slide ${v ? '' : 'unset'}`}>
-        <i style={{ background: `linear-gradient(90deg, ${[1, 4, 7, 10].map(n => intensityColor(n)).join(', ')})` }} aria-hidden="true" />
+      <div className={`mood-grad slide three ${v ? '' : 'unset'}`}>
+        <i style={{ background: `linear-gradient(90deg, ${[1, 4, 7, 10].map(n => strengthColor(n, good)).join(', ')})` }} aria-hidden="true" />
         <input type="range" className="mood-slide" min="0" max={INTENSITY_MAX} step="1" value={v} data-testid="intensity-slider"
-          aria-label={label} aria-valuetext={v ? `${v} out of ${INTENSITY_MAX}, ${intensityLabel(v)}` : 'Not set'}
+          aria-label={label} aria-valuetext={v ? `${v} out of ${INTENSITY_MAX}, ${strengthLabel(v, good)}` : 'Not set'}
           onChange={e => { const n = Number(e.target.value); onChange(n > 0 ? n : null) }} />
-        <span aria-hidden="true">barely there</span><span aria-hidden="true">worst it gets</span>
+        <span aria-hidden="true">barely there</span><span aria-hidden="true">5 · average</span><span aria-hidden="true">{good ? 'best it gets' : 'worst it gets'}</span>
       </div>
     </div>
   )
@@ -1266,12 +1266,12 @@ function StatusSheet({ effects, episodes, byId, timed, isToday, dayName, onAdd, 
   const [editing, setEditing] = useState(false)   // "Edit list": every tile shows its ✕
   const holdRef = useRef(null)
   const longFired = useRef(false)
-  const startHold = (id) => { longFired.current = false; clearTimeout(holdRef.current); holdRef.current = setTimeout(() => { longFired.current = true; setArmed(id) }, 450) }
+  const startHold = (id) => { longFired.current = false; clearTimeout(holdRef.current); holdRef.current = setTimeout(() => { longFired.current = true; setArmed(null); setPick(null); setEditing(true) }, 450) }
   const endHold = () => clearTimeout(holdRef.current)
 
   const [draft, setDraft] = useState(null)   // { name, kind, color, icon } while adding
   const [pickIcon, setPickIcon] = useState(false)   // icon-search sheet open
-  const openAdd = () => { setArmed(null); setPick(null); setDraft({ name: '', kind: 'physical', color: EFFECT_COLORS[3], icon: 'sparkle' }) }
+  const openAdd = () => { setArmed(null); setPick(null); setDraft({ name: '', kind: 'physical', good: false, color: EFFECT_COLORS[3], icon: 'sparkle' }) }
   const commitAdd = () => { if (draft && draft.name.trim()) onAddEffect?.(draft); setDraft(null) }
 
   return (
@@ -1289,7 +1289,7 @@ function StatusSheet({ effects, episodes, byId, timed, isToday, dayName, onAdd, 
           })}
         </div>
       )}
-      <div className="rail-fxgrid">
+      <div className={`rail-fxgrid ${editing ? 'editing' : ''}`}>
         {options.map(f => {
           const on = isActive(episodes, f.id)
           // Untimed, picking a running condition is meaningless — it's already
@@ -1319,14 +1319,17 @@ function StatusSheet({ effects, episodes, byId, timed, isToday, dayName, onAdd, 
           </button>
         )}
       </div>
-      {/* Removing one used to need a long press nobody could find. */}
-      {options.length > 0 && !draft && (
-        <button type="button" className="rail-addnote" data-testid="fx-edit" style={{ alignSelf: 'flex-end' }}
-          onClick={(e) => { e.stopPropagation(); setArmed(null); setEditing(v => !v) }}>
-          {editing ? 'Done' : 'Edit list'}
-        </button>
-      )}
-      {editing && <div className="rail-gap-ask soft">Tap ✕ to remove one from this list. What you already logged with it stays.</div>}
+      {/* Hold any tile (or tap Edit list): they all wiggle with a ✕ each, so
+          several can go in one pass. Done ends it. */}
+      {editing
+        ? <>
+            <div className="rail-gap-ask soft">Tap ✕ on each one to remove. What you already logged with it stays.</div>
+            <button type="button" className="rail-log" data-testid="fx-edit" onClick={(e) => { e.stopPropagation(); setEditing(false) }}>Done</button>
+          </>
+        : options.length > 0 && !draft && (
+          <button type="button" className="rail-addnote" data-testid="fx-edit" style={{ alignSelf: 'flex-end' }}
+            onClick={(e) => { e.stopPropagation(); setArmed(null); setPick(null); setEditing(true) }}>Edit list</button>
+        )}
 
       {draft && (
         <div className="rail-fx-adder" onClick={e => e.stopPropagation()}>
@@ -1339,6 +1342,11 @@ function StatusSheet({ effects, episodes, byId, timed, isToday, dayName, onAdd, 
               placeholder="name a condition…" onChange={ev => setDraft({ ...draft, name: ev.target.value })}
               onKeyDown={ev => { if (ev.key === 'Enter') commitAdd(); if (ev.key === 'Escape') setDraft(null) }} />
             <button className="rail-emo-ok" disabled={!draft.name.trim()} onClick={commitAdd}>Add</button>
+          </div>
+          <div className="rail-fx-seg" data-testid="fx-good-seg">
+            {[[false, 'Negative'], [true, 'Positive']].map(([g, word]) => (
+              <button key={word} className={`rail-fx-seg-btn ${!!draft.good === g ? 'on' : ''}`} aria-pressed={!!draft.good === g} onClick={() => setDraft({ ...draft, good: g })}>{word}</button>
+            ))}
           </div>
           <div className="rail-fx-seg">
             {['physical', 'mental'].map(k => (
@@ -1364,14 +1372,13 @@ function StatusSheet({ effects, episodes, byId, timed, isToday, dayName, onAdd, 
               isToday={isToday} dayName={dayName} endPlaceholder="still going"
               openEndHint="No end time — this keeps running until you end it." />
           )}
-          {/* A good or steady state has no severity to rate. */}
-          {!isGoodState(byId.get(pick)) && <IntensityScale value={intensity} onChange={setIntensity}
-            label={`How strong is the ${(byId.get(pick)?.name || '').toLowerCase()}?`} />}
-          <textarea className="rail-note" placeholder={isGoodState(byId.get(pick)) ? 'Anything to note? (only if you want to)' : `Describe the ${(byId.get(pick)?.name || '').toLowerCase()} — as much or as little as you like`} value={note} onChange={e => setNote(e.target.value)} rows={2} />
+          <IntensityScale value={intensity} onChange={setIntensity} good={isGoodState(byId.get(pick))}
+            label={isGoodState(byId.get(pick)) ? `How ${(byId.get(pick)?.name || '').toLowerCase()}?` : `How strong is the ${(byId.get(pick)?.name || '').toLowerCase()}?`} />
+          <textarea className="rail-note" placeholder={`Anything about it? As much or as little as you like`} value={note} onChange={e => setNote(e.target.value)} rows={2} />
           <PhotoPicker photos={photos} onChange={setPhotos} label="Add a photo" />
           {clash && <div className="rail-when-warn">{byId.get(pick)?.name} is already running. Give this stretch an end time, or end the running one first.</div>}
           <button className="rail-log" disabled={!whenOk(timed, start, end) || clash}
-            onClick={() => onAdd(pick, note, photos, timed ? { start, end } : null, isGoodState(byId.get(pick)) ? null : intensity)}>
+            onClick={() => onAdd(pick, note, photos, timed ? { start, end } : null, intensity)}>
             {timed && end ? 'Log this time frame' : 'Start tracking this'}
           </button>
         </>
@@ -1516,10 +1523,10 @@ function DetailPopover({ item, dateKey, isToday, onClose, onRemovePhoto, onSaveT
       <div className="rail-detail" onClick={(e) => e.stopPropagation()}>
         <div className="rail-detail-head"><span className="rail-detail-ico" style={{ background: item.fx.color, color: iconColorOn(item.fx.color) }}><EffectIcon icon={item.fx.icon} size={16} /></span><b>{item.fx.name}</b></div>
         {times}
-        {isGoodState(item.fx) ? null : rating
+        {rating
           ? (
             <div className="rail-span-edit-box">
-              <IntensityScale value={v || null} onChange={(n) => onSaveIntensity?.(n)} label="How strong was it?" />
+              <IntensityScale value={v || null} onChange={(n) => onSaveIntensity?.(n)} label="How strong was it?" good={isGoodState(item.fx)} />
               <button className="rail-span-cancel" onClick={() => setRating(false)}>Done</button>
             </div>
           )

@@ -9,6 +9,8 @@ eq('healthy lightens, sick darkens, unsaid leaves it', [W.cloudShade('#808080', 
 eq('its colour is the feelings tagged, mixed', [W.cloudTint(['sadness']), W.cloudTint([]), W.cloudTint(['sadness', 'anger'])], ['#7fa8c9', W.CLOUD_PLAIN, '#ad999e'])
 eq('sad rains, happy glimmers, anxious is windswept', [W.weatherOf(['sadness']), W.weatherOf(['gratitude', 'pride']), W.weatherOf(['anxiety', 'loneliness']), W.weatherOf(['anger']), W.weatherOf(['emo-custom'])], [['rain'], ['glimmer'], ['wind', 'rain'], ['storm'], []])
 eq('good or steady states have no severity', ['Healthy', 'Well-rested', 'Feeling okay', 'Migraine', 'In pain', 'Unwell', 'Anxious'].map(n => W.isGoodState({ name: n })), [true, true, true, false, false, false, false])
+eq('what you said when making it wins over its name', [W.isGoodState({ name: 'Migraine', good: true }), W.isGoodState({ name: 'Healthy', good: false })], [true, false])
+eq('1 to 10 with 5 as average, read the right way for good and bad', [W.strengthLabel(5), W.strengthLabel(9, false), W.strengthLabel(9, true), W.strengthLabel(10, true), W.strengthLabel(1, true)], ['Average', 'Severe', 'Really good', 'Best it gets', 'Barely there'])
 console.log('— lanes —')
 const apps = L.appMarks([{ app: 'ChatGPT', s: 8 * H, e: 8.5 * H }, { app: 'Spotify', s: 8.5 * H, e: 8.6 * H }, { app: 'ChatGPT', s: 8.6 * H, e: 9 * H }, { app: 'Prime Video', s: 10 * H, e: 11 * H }, { app: 'Blip', s: 12 * H, e: 12 * H + 20000 }], day)
 eq('one mark per stretch on the phone: the app used most, and how many apps', apps.map(a => [a.glyph, a.badge, a.label, a.s / H, a.e / H]), [['C', 2, 'ChatGPT and 1 more', 8, 9], ['PV', null, 'Prime Video', 10, 11]])

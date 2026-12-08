@@ -152,6 +152,13 @@ await page.waitForTimeout(300)
   eq('one tap on ✕ removes it from the list', await page.locator('.rail-fxpick-wrap').count(), before - 1)
   await page.click('[data-testid="fx-edit"]'); await page.waitForTimeout(200)
   eq('Done puts the list back to normal', await page.locator('[data-testid="fx-del"]').count(), 0)
+  // Holding a tile does the same thing, and nothing gets selected.
+  const tile = page.locator('.rail-fxpick-wrap > .rail-fxpick:not(.on)').first()
+  const box = await tile.boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.waitForTimeout(650); await page.mouse.up(); await page.waitForTimeout(200)
+  eq('holding a tile makes the whole list editable, with a Done button', [await page.locator('.rail-fxgrid.editing').count(), await page.locator('[data-testid="fx-del"]').count() > 1, (await page.locator('[data-testid="fx-edit"]').innerText()).trim()], [1, true, 'Done'])
+  eq('and no text is selected by the hold', await page.evaluate(() => String(window.getSelection())), '')
+  await page.click('[data-testid="fx-edit"]'); await page.waitForTimeout(200)
 }
 await page.click('.rail-fxpick >> nth=0')
 await page.waitForTimeout(300)

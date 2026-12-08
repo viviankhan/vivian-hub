@@ -367,6 +367,7 @@ export const POSITIVE_EFFECTS = new Set(['fx-rested', 'fx-calm', 'fx-focused'])
 const GOOD_STATE = /\b(health(y|ier)?|well|rested|calm|relaxed|fine|okay|ok|good|great|stable|steady|normal|focused|energi[sz]ed|energetic|happy|content|clear(-| )?headed|refreshed|peaceful|better)\b/i
 export function isGoodState(fx) {
   if (!fx) return false
+  if (typeof fx.good === 'boolean') return fx.good          // you said so when you made it
   return POSITIVE_EFFECTS.has(fx.id) || GOOD_STATE.test(String(fx.name || ''))
 }
 
@@ -379,8 +380,11 @@ export const EFFECT_COLORS = ['#B5838D', '#C97A6D', '#D0956B', '#89B0AE', '#6F9F
 // full searchable icon set (see IconSearchSheet) and store "glyph:<id>" values.
 export const EFFECT_ICONS = ['brain', 'droplet', 'battery', 'flame', 'cloud', 'rain', 'storm', 'sun', 'moon', 'heart', 'pulse', 'meditation', 'yoga', 'target', 'sparkle', 'bed', 'coffee', 'bulb', 'star', 'shield', 'flower', 'leaf']
 
-export function makeEffect({ name, icon, color, kind }) {
+export function makeEffect({ name, icon, color, kind, good }) {
   return {
+    // Whether it is a good thing to have (Healthy, Calm) or a bad one (Migraine):
+    // you say so when you make it. Decides how its 1–10 reads.
+    ...(typeof good === 'boolean' ? { good } : {}),
     id: 'fx-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
     name: (name || 'New condition').trim(),
     icon: icon || 'sparkle',
@@ -402,6 +406,24 @@ export function intensityLabel(n) {
   if (v <= 6) return 'Moderate'
   if (v <= 8) return 'Severe'
   return 'Worst it gets'
+}
+// How a 1–10 reads, with 5 as an ordinary amount of it. The words lean one
+// way for something bad (a migraine) and the other for something good (calm).
+export function strengthLabel(n, good = false) {
+  const v = Math.round(n || 0)
+  if (v <= 0) return ''
+  if (v <= 2) return 'Barely there'
+  if (v <= 4) return 'Less than usual'
+  if (v === 5) return 'Average'
+  if (v <= 7) return 'More than usual'
+  if (v <= 9) return good ? 'Really good' : 'Severe'
+  return good ? 'Best it gets' : 'Worst it gets'
+}
+export function strengthColor(n, good = false) {
+  if (!good) return intensityColor(n)
+  const t = Math.max(0, Math.min(1, ((n || 1) - 1) / 9))
+  const mix = (a, b) => Math.round(a + (b - a) * t)
+  return `rgb(${mix(170, 62)}, ${mix(200, 150)}, ${mix(180, 110)})`
 }
 // The scale runs cool → hot, so the row of dots reads as a ramp at a glance and
 // a severe day is visibly a severe day in the journal.

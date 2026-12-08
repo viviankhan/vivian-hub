@@ -1830,6 +1830,13 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
 .rail-fxpick-ico { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; }
 .rail-fxpick-ico.sm { width: 26px; height: 26px; border-radius: 8px; flex-shrink: 0; }
 .rail-fxpick-wrap { position: relative; display: flex; }
+/* Holding a tile must not select its text or pop the iOS callout. */
+.rail-fxpick, .rail-fxpick * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+/* Edit mode: every tile wiggles a little (the ✕ beside it stays still). */
+.rail-fxgrid.editing .rail-fxpick-wrap > .rail-fxpick { animation: fx-wiggle .26s ease-in-out infinite alternate; }
+.rail-fxgrid.editing .rail-fxpick-wrap:nth-child(2n) > .rail-fxpick { animation-delay: -.13s; }
+@keyframes fx-wiggle { from { transform: rotate(-1.3deg); } to { transform: rotate(1.3deg); } }
+@media (prefers-reduced-motion: reduce) { .rail-fxgrid.editing .rail-fxpick-wrap > .rail-fxpick { animation: none; } }
 .rail-fxpick-wrap > .rail-fxpick { width: 100%; }
 /* A plain "+" tile that matches the condition grid but reads as an add affordance. */
 .rail-fxpick-add { border-style: dashed; justify-content: center; color: var(--teal); }

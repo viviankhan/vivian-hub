@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Conditions: you say positive or negative; 1–10 with 5 as average; hold to edit the list',
+    changes: [
+      'When you make a condition you now mark it Positive or Negative. That replaces Bloom guessing from the name',
+      'Every condition has the 1–10 slider again, with 5 marked as average. A negative one runs to "worst it gets"; a positive one runs to "best it gets" and is green',
+      'Hold any tile and the whole list wiggles, each with a ✕ that stays still, so you can remove several in one go; tap Done when finished. Holding no longer highlights the tile\'s text',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'App use: no more phantom two-hour sessions, one mark per stretch, a breakdown when you tap',
     changes: [
       'LinkedIn showed as open from 9:12 to 10:59 because one signal was missed, which flips that app\'s open and close from then on. An ordinary app now ends the moment a different app opens, since a phone shows one thing at a time. Video apps are the exception: a show keeps playing under other apps',
