@@ -56,7 +56,7 @@ import {
 } from '../lib/absence.js'
 import { getVisits } from '../lib/presence.js'
 import StretchCalendar from './StretchCalendar.jsx'
-import { MoodGradient, HealthSlider, cloudOf, cloudSize } from './MoodPick.jsx'
+import { MoodGradient, HealthSlider, EnergySlider, cloudOf, cloudSize } from './MoodPick.jsx'
 import { LayerBar, LayerLanes, useDayLayers } from './DayLayers.jsx'
 import {
   dayKey, keyToDate, MOODS, emotionsForMood, moodMeta, selectableEmotions, makeEmotion, emotionMeta, EMOTION_PALETTE, checkinsForDay,
@@ -387,14 +387,14 @@ export default function DayRail({
   // `times` is { start, end } in "HH:MM" on the viewed day, and only arrives
   // from a sheet in timed mode. With no start, a moment lands at this instant —
   // the original behaviour, untouched. An end turns the moment into a span.
-  const logMood = (mood, emotions, note, photos, times, moodFine, health) => {
+  const logMood = (mood, emotions, note, photos, times, moodFine, health, energy = null) => {
     const startIso = times?.start ? atTimeOn(today, times.start) : new Date().toISOString()
     const endIso = times?.end ? atTimeOn(today, times.end) : null
     // The images go to their own rows and only their ids ride along on the
     // check-in — savePhotos hands the ids back straight away and uploads in the
     // background, so the sheet closes without waiting on the network.
     const entry = {
-      id: 'ci-' + Date.now().toString(36), date: today, mood, ...(moodFine != null && moodFine !== mood ? { moodFine } : {}), ...(health != null ? { health } : {}), energy: 3,
+      id: 'ci-' + Date.now().toString(36), date: today, mood, ...(moodFine != null && moodFine !== mood ? { moodFine } : {}), ...(health != null ? { health } : {}), energy: energy != null ? Math.round(energy * 10) / 10 : 3,
       emotions: emotions || [], note: (note || '').trim(), photos: savePhotos(photos),
       ts: startIso, ...(endIso ? { endTs: endIso } : {}),
     }
@@ -685,7 +685,7 @@ export default function DayRail({
             <button key={m.key} className={`rail-mark rail-mood ${held ? 'held' : ''}`}
               style={held ? heldStyle : restStyle}
               title={`${moodMeta(c.mood).label} · ${clockTime(c.ts)}${c.endTs ? ' – ' + clockTime(c.endTs) : ''}`} onClick={() => setMoodDetail(c)}>
-              <MoodCloud v={c.mood} size={34} emotions={c.emotions} health={c.health ?? null} />
+              <MoodCloud v={c.mood} size={30} emotions={c.emotions} health={c.health ?? null} energy={c.energy ?? null} />
               {photoIds(c).length > 0 && <span className="rail-mark-pic"><Glyph id="camera" size={8} color="#fff" /></span>}
             </button>
           )
@@ -905,6 +905,7 @@ function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions: option
   const [mood, setMood] = useState(null)
   const [fine, setFine] = useState(null)   // where the slider sits, 1–5
   const [health, setHealth] = useState(null)   // how healthy it feels, 1–5 (unset until touched)
+  const [energy, setEnergy] = useState(null)   // 1–5; unset leaves the cloud its usual size
   const [emotions, setEmotions] = useState([])
   const [note, setNote] = useState('')
   const [photos, setPhotos] = useState([])   // data URLs, only written on log
@@ -939,12 +940,12 @@ function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions: option
 
   return (
     <div className="rail-sheet" onClick={(e) => { setArmed(null); e.stopPropagation() }}>
-      <div className="rail-sheet-title">{isToday ? 'How much energy, right now?' : `How were you ${onDay(dayName)}?`}</div>
+      <div className="rail-sheet-title">{isToday ? 'How are you, right now?' : `How were you ${onDay(dayName)}?`}</div>
       <div className="rail-moods">
         {MOODS.map(m => (
           <button key={m.v} className={`rail-moodpick ${mood === m.v ? 'on' : ''}`} onClick={() => { setMood(m.v); setFine(m.v) }}
             aria-label={m.label} aria-pressed={mood === m.v} data-testid={`mood-${m.v}`}>
-            <MoodCloud v={m.v} size={cloudSize(46, m.v, fine)} animate={mood === m.v} health={mood === m.v ? health : null} emotions={mood === m.v ? emotions : []} />
+            <MoodCloud v={m.v} size={cloudSize(46, m.v, fine)} animate={mood === m.v} health={mood === m.v ? health : null} energy={mood === m.v ? energy : null} emotions={mood === m.v ? emotions : []} />
           </button>
         ))}
       </div>
@@ -952,6 +953,7 @@ function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions: option
       {mood != null && (
         <>
           <HealthSlider value={health} onChange={setHealth} />
+          <EnergySlider value={energy} onChange={setEnergy} />
           {timed && (
             <WhenRow start={start} end={end} onStart={setStart} onEnd={setEnd}
               isToday={isToday} dayName={dayName} endPlaceholder="no end"
@@ -1000,7 +1002,7 @@ function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions: option
                 <PhotoPicker photos={photos} onChange={setPhotos} label="Add a photo" />
               </>}
           <button className="rail-log" disabled={!whenOk(timed, start, end)}
-            onClick={() => onLog(mood, emotions, note, photos, timed ? { start, end } : null, fine, health)}>
+            onClick={() => onLog(mood, emotions, note, photos, timed ? { start, end } : null, fine, health, energy)}>
             {timed && end ? 'Log this stretch' : 'Log this moment'}
           </button>
         </>
@@ -1538,7 +1540,7 @@ function DetailPopover({ item, dateKey, isToday, onClose, onRemovePhoto, onSaveT
   const emos = (c.emotions || []).map(id => emotionMeta(id)?.name).filter(Boolean)
   return (
     <div className="rail-detail" onClick={(e) => e.stopPropagation()}>
-      <div className="rail-detail-head"><MoodCloud v={c.mood} size={40} emotions={c.emotions} health={c.health ?? null} fill /><b>{moodMeta(c.mood).label}</b></div>
+      <div className="rail-detail-head"><MoodCloud v={c.mood} size={40} emotions={c.emotions} health={c.health ?? null} energy={c.energy ?? null} /><b>{moodMeta(c.mood).label}</b></div>
       {times}
       {emos.length > 0 && <div className="rail-detail-emos">{emos.join(' · ')}</div>}
       {noteBlock('No note — just the feeling.')}

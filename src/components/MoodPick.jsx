@@ -14,7 +14,7 @@
 // ─────────────────────────────────────────────────────────────
 import { useState } from 'react'
 import { MoodCloud } from '../lib/critters.jsx'
-import { MOODS, ENERGY_GRADIENT, emotionsForMood } from '../lib/wellness.js'
+import { MOODS, MOOD_GRADIENT, ENERGY_GRADIENT, ENERGY, emotionsForMood } from '../lib/wellness.js'
 
 // Where on the scale a mood sits: `fine` is anywhere from 1 to 5 (4.3 is a
 // little better than good); the cloud it belongs to is the nearest whole one.
@@ -29,19 +29,19 @@ export function MoodGradient({ value = null, onChange }) {
   if (!onChange) {
     return (
       <div className="mood-grad" aria-hidden="true">
-        <i style={{ background: ENERGY_GRADIENT }} />
-        <span>drained</span><span>buzzing</span>
+        <i style={{ background: MOOD_GRADIENT }} />
+        <span>low</span><span>high</span>
       </div>
     )
   }
   return (
     <div className={`mood-grad slide ${value == null ? 'unset' : ''}`}>
-      <i style={{ background: ENERGY_GRADIENT }} aria-hidden="true" />
+      <i style={{ background: MOOD_GRADIENT }} aria-hidden="true" />
       <input type="range" className="mood-slide" min="1" max="5" step="0.1" value={value ?? 3} data-testid="mood-slider"
-        aria-label="Energy, drained to buzzing" aria-valuetext={value == null ? 'Not set' : `${Number(value).toFixed(1)} of 5`}
+        aria-label="Mood, low to high" aria-valuetext={value == null ? 'Not set' : `${Number(value).toFixed(1)} of 5`}
         onChange={e => onChange(Number(e.target.value))}
         onPointerDown={() => { if (value == null) onChange(3) }} />
-      <span aria-hidden="true">drained</span><span aria-hidden="true">buzzing</span>
+      <span aria-hidden="true">low</span><span aria-hidden="true">high</span>
     </div>
   )
 }
@@ -53,14 +53,35 @@ export const HEALTH_GRADIENT = 'linear-gradient(90deg, #D49A9A, #E6CDA6, #A9D3B4
 export function HealthSlider({ value = null, onChange }) {
   return (
     <div className="health-pick">
-      <div className="health-ask">And how does that energy feel? <span>optional</span></div>
+      <div className="health-ask">And how healthy does it feel? <span>optional</span></div>
       <div className={`mood-grad slide ${value == null ? 'unset' : ''}`}>
         <i style={{ background: HEALTH_GRADIENT }} aria-hidden="true" />
         <input type="range" className="mood-slide" min="1" max="5" step="0.1" value={value ?? 3} data-testid="health-slider"
-          aria-label="How the energy feels, sick to healthy" aria-valuetext={value == null ? 'Not set' : `${Number(value).toFixed(1)} of 5`}
+          aria-label="How healthy it feels, unhealthy to healthy" aria-valuetext={value == null ? 'Not set' : `${Number(value).toFixed(1)} of 5`}
           onChange={e => onChange(Number(e.target.value))}
           onPointerDown={() => { if (value == null) onChange(3) }} />
-        <span aria-hidden="true">sick</span><span aria-hidden="true">healthy</span>
+        <span aria-hidden="true">unhealthy</span><span aria-hidden="true">healthy</span>
+      </div>
+    </div>
+  )
+}
+
+// Energy, apart from mood: tucked behind one button until you want it. Slide
+// it and the cloud puffs up or shrinks. 1 (drained) to 5 (buzzing), saved on
+// the check-in as `energy`; left alone it stays 3 and the cloud its usual size.
+export function EnergySlider({ value = null, onChange }) {
+  const [open, setOpen] = useState(value != null && value !== 3)
+  if (!open) return <button type="button" className="rail-addnote" data-testid="energy-open" onClick={() => setOpen(true)}>＋ Energy (optional)</button>
+  return (
+    <div className="health-pick">
+      <div className="health-ask">Energy <span>{value == null ? 'optional' : (ENERGY[Math.round(value) - 1]?.label || '').toLowerCase()}</span></div>
+      <div className={`mood-grad slide ${value == null ? 'unset' : ''}`}>
+        <i style={{ background: ENERGY_GRADIENT }} aria-hidden="true" />
+        <input type="range" className="mood-slide" min="1" max="5" step="0.1" value={value ?? 3} data-testid="energy-slider"
+          aria-label="Energy, drained to buzzing" aria-valuetext={value == null ? 'Not set' : `${Number(value).toFixed(1)} of 5`}
+          onChange={e => onChange(Number(e.target.value))}
+          onPointerDown={() => { if (value == null) onChange(3) }} />
+        <span aria-hidden="true">drained</span><span aria-hidden="true">buzzing</span>
       </div>
     </div>
   )
@@ -79,12 +100,12 @@ export default function MoodPick({ value, onChange, options = [], whyPlaceholder
   const fine = v.mood == null ? null : (v.moodFine ?? v.mood)
   return (
     <div className="mood-pick">
-      <div className="rail-moods" role="group" aria-label="Energy, drained to buzzing">
+      <div className="rail-moods" role="group" aria-label="Mood, low to high">
         {MOODS.map(m => (
           <button key={m.v} type="button" className={`rail-moodpick ${v.mood === m.v ? 'on' : ''}`}
             aria-label={m.label} aria-pressed={v.mood === m.v} data-testid={`mood-${m.v}`}
             onClick={() => set({ mood: m.v, moodFine: m.v })}>
-            <MoodCloud v={m.v} size={cloudSize(size, m.v, fine)} animate={v.mood === m.v} health={v.mood === m.v ? v.health : null} emotions={v.mood === m.v ? v.emotions : []} />
+            <MoodCloud v={m.v} size={cloudSize(size, m.v, fine)} animate={v.mood === m.v} health={v.mood === m.v ? v.health : null} energy={v.mood === m.v ? (v.energy ?? null) : null} emotions={v.mood === m.v ? v.emotions : []} />
           </button>
         ))}
       </div>
@@ -92,6 +113,7 @@ export default function MoodPick({ value, onChange, options = [], whyPlaceholder
       {v.mood != null && (
         <>
           <HealthSlider value={v.health ?? null} onChange={(h) => set({ health: h })} />
+          <EnergySlider value={v.energy ?? null} onChange={(e) => set({ energy: e })} />
           <div className="rail-emos" data-testid="sub-moods">
             {emotionsForMood(options, v.mood).map(e => {
               const on = (v.emotions || []).includes(e.id)

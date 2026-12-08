@@ -78,7 +78,7 @@ import { geolocationSupported, watchArrivals } from './lib/geofence.js'
 import { placeHooksAvailable, fetchPlaceEvents, placeStamps, checkinStops, locatedStamps } from './lib/placeHooks.js'
 import { TRIP_FRESH_MS } from './lib/placeStamps.js'
 import { tripMode, modeMeta, RIDE_EVENT } from './lib/ride.js'
-import { appSessions } from './lib/usage.js'
+import { appSessions, firstUseOn } from './lib/usage.js'
 import { routineBlocksPlan } from './lib/routineBlocks.js'
 import { guessFixed } from './lib/fixed.js'
 import { getSavedPlaces, getRecentPlaces, onSavedPlaces } from './lib/places.js'
@@ -1185,6 +1185,8 @@ export default function App() {
       if (!(t.auto || blocks.some(b => b.id !== t.id && t.startMs >= b.startMs && t.startMs < b.endMs))) continue
       // Not when the check-ins have you somewhere else for the whole of it (Today's effectiveDone).
       if (elsewhereDuring(placeStops, t.startMs, t.endMs, { ownPlace: t.place })) continue
+      // Nor when the phone was first picked up after it had already ended (still asleep).
+      { const d0 = new Date(t.startMs); d0.setHours(0, 0, 0, 0); const woke = firstUseOn(appUse, d0.getTime()); if (woke != null && t.endMs <= woke) continue }
       t.done = true; t.assumed = true
     }
     return out

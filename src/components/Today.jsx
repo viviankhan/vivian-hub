@@ -9,6 +9,7 @@ import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
 import { elsewhereDuring } from '../lib/placeLog.js'
 import { isFixed, fixedFor } from '../lib/fixed.js'
+import { firstUseOn } from '../lib/usage.js'
 import { taskLook, layersFor, pillPath, bandClip, veilCss } from '../lib/dayLayers.js'
 import { appColor, isVideoApp } from '../lib/usage.js'
 import { findSameEvent, findReplaced, sameOutings } from '../lib/sameEvent.js'
@@ -413,7 +414,7 @@ function spanHeight(mins) {
 // Time-block films cover large stretches of the day, so they sit much fainter
 // than a routine's small film — a soft tint you can read tasks over, not a
 // saturated slab. (Routine films stay at 0.5.)
-const BLOCK_FILM_OPACITY = 0.16
+const BLOCK_FILM_OPACITY = 0.26
 
 // A time block can sit inside another (lunch inside a study block, a meeting
 // inside Work). The outer block's film keeps running full-bleed behind every
@@ -523,7 +524,7 @@ function BandCheck({ checked, color, onToggle }) {
   )
 }
 // A block is a big area with words on it: its mood tint is gentler than a pill's.
-const BAND_VEIL = 0.62
+const BAND_VEIL = 0.5
 function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = false, menu = [], look = null, layers = null }) {
   // A block is often drawn in several pieces (one per task inside it). Drips
   // hang only off its real bottom edge, never off each piece.
@@ -570,7 +571,7 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
           a pill does. Light where you were high, dark where you were low, and
           the same spiky or drippy outline when it felt unwell. */}
       {look && <div data-testid="band-veil" aria-hidden="true" style={{ position:'absolute', top: seg.roundTop?6:0, bottom: seg.roundBottom?6:0, left:nestLeft(seg.outer), right:nestRight(seg.outer), zIndex:-1, pointerEvents:'none',
-        background: veilCss(look, BAND_VEIL),
+        background: veilCss(look, BAND_VEIL, seg.color),
         borderTopLeftRadius:seg.roundTop?16:0, borderTopRightRadius:seg.roundTop?16:0, borderBottomLeftRadius:seg.roundBottom?16:0, borderBottomRightRadius:seg.roundBottom?16:0,
         ...(bandShape ? { clipPath: bandClip(bandShape), WebkitClipPath: bandClip(bandShape) } : {}) }} />}
       {/* The timeline spine continues straight through the block as one solid
@@ -970,7 +971,7 @@ function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companio
       {/* The block's mood tint runs on behind the tasks inside it, so the
           gradient is one unbroken wash down the whole block. */}
       {routineTint && look && (
-        <div data-testid="row-veil" aria-hidden="true" style={{ position:'absolute', top:filmTop?6:0, bottom:filmBottom?6:0, left:nestLeft(outerTints), right:nestRight(outerTints), background: veilCss(look, BAND_VEIL), pointerEvents:'none',
+        <div data-testid="row-veil" aria-hidden="true" style={{ position:'absolute', top:filmTop?6:0, bottom:filmBottom?6:0, left:nestLeft(outerTints), right:nestRight(outerTints), background: veilCss(look, BAND_VEIL, routineTint), pointerEvents:'none',
           borderTopLeftRadius:filmTop?16:0, borderTopRightRadius:filmTop?16:0, borderBottomLeftRadius:filmBottom?16:0, borderBottomRightRadius:filmBottom?16:0, zIndex:-1 }} />
       )}
       {/* Time-block (container) label, shown once at the top of its band: the
@@ -1009,7 +1010,7 @@ function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companio
           ...(look?.shape ? { clipPath: `path('${pillPath(look.shape, 52, pillH)}')`, WebkitClipPath: `path('${pillPath(look.shape, 52, pillH)}')`, borderRadius: look.shape === 'spiky' ? 0 : 26 } : {}) }}>
           {/* …and its light: pale where you were high, dark where you were
               low, sliding from one to the other down the task. */}
-          {look && <div data-testid="mood-veil" aria-hidden="true" style={{ position:'absolute', inset:0, background: veilCss(look, 1), pointerEvents:'none' }} />}
+          {look && <div data-testid="mood-veil" aria-hidden="true" style={{ position:'absolute', inset:0, background: veilCss(look, 1, color), pointerEvents:'none' }} />}
           {/* Progress shade — lighter fill(s) marking how far along the task is:
               elapsed time while it's happening (and/or the share of subtasks
               checked off). When the task has been paused in Focus mode, the time
@@ -1784,7 +1785,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const inAnyBlock = (task) => task._mins != null && blocks.some(b => b.id !== task.id && task._mins >= b.start && task._mins < b.end)
   const isPastDay = viewDate < today
   const dayStartMs = new Date(dateKey + 'T00:00:00').getTime()
-  const bandVeil = (a, b) => { const lk = taskLook({ startMs: dayStartMs + a * 60000, endMs: dayStartMs + b * 60000 }, wlCheckins); return lk ? veilCss(lk, BAND_VEIL) : null }
+  const wokeMs = firstUseOn(appUse, dayStartMs)
+  const bandVeil = (a, b, base) => { const lk = taskLook({ startMs: dayStartMs + a * 60000, endMs: dayStartMs + b * 60000 }, wlCheckins); return lk ? veilCss(lk, BAND_VEIL, base) : null }
   const effectiveDone = (task) => {
     if (hasCompletionRecord(task)) return isDoneCheck(task.id, task.isCommitment)
     // A medication is never assumed taken: it's ticked when you tick it, or
@@ -1805,6 +1807,9 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       const end = task._lastEnd ?? (task._mins + (task._dur || 0))
       if ((isToday ? now >= end : isPastDay) && !task.isBlockBand
         && elsewhereDuring(placeStops, dayStartMs + task._mins * 60000, dayStartMs + end * 60000, { ownPlace: task.location })) return false
+      // …and not when the phone says you were still asleep: it was first
+      // picked up after this had already ended.
+      if (wokeMs != null && dayStartMs + end * 60000 <= wokeMs) return false
       if (isToday) return now >= end
       return isPastDay
     }
@@ -3338,18 +3343,18 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
             return [
               <GapRow key={'gap-gone-'+gapStart} mins={g} phase="elapsed" spanMins={gone}
                 prevColor={cur.color} nextColor={cur.color}
-                routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} veilBg={tint ? bandVeil(gapStart, gapEnd) : null} />,
+                routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} veilBg={tint ? bandVeil(gapStart, gapEnd, tint) : null} />,
               <NowMarker key={'now-gap-'+gapStart} now={now} bandTint={tint || null} bandOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : BLOCK_FILM_OPACITY} outerTints={outerTintsOf(holder)} />,
               <GapRow key={'gap-'+cur.end+'-'+startMins} mins={g} phase={phase} remaining={remaining} spanMins={remaining}
                 prevColor={cur.color} nextColor={nextColor}
-                routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} veilBg={tint ? bandVeil(gapStart, gapEnd) : null} onAdd={()=>addInGap(gapStart, gapEnd)}
+                routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} veilBg={tint ? bandVeil(gapStart, gapEnd, tint) : null} onAdd={()=>addInGap(gapStart, gapEnd)}
                 onStartNow={canStart ? ()=>handleShiftToNow(upcoming) : null}
                 startLabel={upcoming ? (upcoming.title || stripTimePrefix(upcoming.label)) : ''} />,
             ]
           }
           return <GapRow key={'gap-'+cur.end+'-'+startMins} mins={g} phase={phase} remaining={remaining}
             prevColor={cur.color} nextColor={nextColor}
-            routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} veilBg={tint ? bandVeil(gapStart, gapEnd) : null} onAdd={()=>addInGap(gapStart, gapEnd)}
+            routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} veilBg={tint ? bandVeil(gapStart, gapEnd, tint) : null} onAdd={()=>addInGap(gapStart, gapEnd)}
             onStartNow={canStart ? ()=>handleShiftToNow(upcoming) : null}
             startLabel={upcoming ? (upcoming.title || stripTimePrefix(upcoming.label)) : ''} />
         }

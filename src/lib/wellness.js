@@ -68,15 +68,14 @@ export function spanMinutes(startIso, endIso, now = Date.now()) {
 }
 
 // ── Mood & energy scales ───────────────────────────────────────
-// Five steps of ENERGY (the check-in's `mood` field holds it; older check-ins
-// read the same way). Five steps, warm and legible. `color` is the watercolor pigment of that mood's
+// Five steps, warm and legible. `color` is the watercolor pigment of that mood's
 // cloud — reused for legends and the sparkline so everything reads as one palette.
 export const MOODS = [
-  { v: 1, label: 'Drained', color: '#A9CFEE' },   // blue
-  { v: 2, label: 'Tired',   color: '#B9A6E2' },   // purple
-  { v: 3, label: 'Steady',  color: '#EFCB8C' },   // cream
-  { v: 4, label: 'Lively',  color: '#F2A7C1' },   // pink
-  { v: 5, label: 'Buzzing', color: '#A9D68C' },   // green
+  { v: 1, label: 'Rough', color: '#A9CFEE' },   // blue
+  { v: 2, label: 'Low',   color: '#B9A6E2' },   // purple
+  { v: 3, label: 'Okay',  color: '#EFCB8C' },   // cream
+  { v: 4, label: 'Good',  color: '#F2A7C1' },   // pink
+  { v: 5, label: 'Great', color: '#A9D68C' },   // green
 ]
 export const ENERGY = [
   { v: 1, label: 'Drained' },
@@ -161,10 +160,12 @@ export function emotionsForMood(options, mood) {
   return list.map((e, i) => ({ e, i })).sort((a, b) => rank(a.e) - rank(b.e) || a.i - b.i).map(x => x.e)
 }
 // ── What a cloud looks like ────────────────────────────────────
-// Three things are said at a check-in, and each shows as one thing:
-//   energy (the slider, 1–5)          → how BIG the cloud is
-//   healthy ↔ sick (second slider)    → how LIGHT or DARK it is
-//   the feelings tagged underneath    → its COLOUR, and its WEATHER
+// A cloud starts as its mood: the shape, face and colour of that step on the
+// low-to-high slider, as it always has. Each extra thing you say takes over
+// one part of it, and only when you say it:
+//   energy (optional slider, 1–5)     → it puffs up or shrinks (3 leaves it)
+//   healthy ↔ sick (optional slider)  → it lightens or darkens
+//   a feeling tagged underneath       → it takes that feeling's COLOUR, and its WEATHER
 // A sad feeling rains, a happy one glimmers, an anxious one is windswept,
 // anger carries a bolt, disgust hangs as fog. Feelings you added yourself
 // colour the cloud but bring no weather.
@@ -195,12 +196,13 @@ export function cloudShade(hex, health) {
   const [r, g, b] = hexRgb(hex)
   return t >= 0 ? rgbHex([r, g, b].map(v => v + (255 - v) * t * 0.55)) : rgbHex([r, g, b].map(v => v * (1 + t * 0.5)))
 }
-// Energy 1–5 → how much of its box the cloud fills.
+// Energy 1–5 → how much the cloud puffs up or shrinks. 3 (or unsaid) is its
+// ordinary size.
 export function cloudScale(energy) {
   const e = Math.max(1, Math.min(5, Number(energy) || 3))
-  return 0.56 + 0.11 * (e - 1)
+  return 1 + 0.15 * (e - 3)
 }
-// The slider under the clouds: thin and pale to full and warm.
+// The energy slider: thin and pale to full and warm.
 export const ENERGY_GRADIENT = 'linear-gradient(90deg, #D5DBE4, #E9DDC4, #F3CD8C, #F2A65A)'
 export function energyMeta(v) { return ENERGY.find(m => m.v === v) || ENERGY[2] }
 

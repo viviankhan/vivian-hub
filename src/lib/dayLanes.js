@@ -13,7 +13,7 @@
 // Pure: tests/dayLanes.test.mjs.
 // ─────────────────────────────────────────────────────────────
 import { appColor } from './usage.js'
-import { cloudTint, cloudShade, cloudScale } from './wellness.js'
+import { cloudTint, cloudShade, moodMeta } from './wellness.js'
 
 const MIN = 60000
 export const LAYERS = [
@@ -77,8 +77,8 @@ export function moodStops(checkins, { from, to }) {
     .filter(x => Number.isFinite(x.at) && x.at >= from && x.at < to)
     .sort((a, b) => a.at - b.at)
     .map(({ at, c }) => ({
-      at, color: cloudShade(cloudTint(c.emotions), c.health ?? null),
-      width: Math.round(4 + 12 * (cloudScale(c.moodFine ?? c.mood) - 0.56) / 0.44),
+      at, color: cloudShade((c.emotions || []).length ? cloudTint(c.emotions) : moodMeta(c.mood).color, c.health ?? null),
+      width: Math.round(4 + 3 * (Math.max(1, Math.min(5, Number(c.energy && c.energy !== 3 ? c.energy : (c.moodFine ?? c.mood)) || 3)) - 1)),
       checkin: c,
     }))
 }

@@ -5,6 +5,16 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Clouds back to how they were, with the extras on top; tints keep each task\'s own colour; blocks easier to see; asleep is not done',
+    changes: [
+      'Clouds, the low-to-high slider and their colours are back to the earlier version. The new things only take over when you use them: tap "＋ Energy" and slide it, and the cloud puffs up or shrinks; pick a feeling and the cloud takes that feeling\'s colour (and its weather); the healthy slider lightens or darkens it. Leave them alone and a cloud looks exactly as it used to',
+      'The mood tint on tasks and blocks is now a shade of the thing\'s own colour: deeper when you were low, paler when you were high. It no longer lays blue-grey over the colour you chose',
+      'Blocks are tinted more strongly so they stand out from the background',
+      'Bloom no longer ticks morning tasks by the clock when your phone was not picked up until after they ended. If you slept through "Rise and Shine", it stays open',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'A layers bar on the right edge; clouds mean energy, health and feeling; folded blocks keep their hours',
     changes: [
       'There is a small handle on the right edge of the screen. Tap it and a slim bar slides out with four buttons: apps, places, mood and body, songs. Tap it again and the bar tucks away; whatever you switched on stays on, and is remembered',

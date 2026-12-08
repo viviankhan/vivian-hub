@@ -69,15 +69,26 @@ export function toneAt(checkins, ms, pts = points(checkins)) {
   if (wA > 0) return tone(after) * ease(wA)
   return 0
 }
-const toneColor = (tone, k) => tone >= 0
-  ? `rgba(255,252,240,${(tone * 0.55 * k).toFixed(3)})`
-  : `rgba(52,44,104,${(-tone * 0.5 * k).toFixed(3)})`      // dusk indigo, not grey
-// The look as a CSS gradient down the task. `k` scales it: 1 on a small pill,
-// much less on a container block, which is a big area with text on it.
-export function veilCss(look, k = 1) {
+// Low darkens, high lightens, and both stay the thing's own colour: a deeper
+// shade of it, or a paler one. Never a different hue laid over the top.
+const rgbOf = (hex) => {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim()) || /^#?([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(String(hex || '').trim())
+  if (!m) return [120, 120, 130]
+  const h = m.length === 2 ? m[1] : m[1] + m[1] + m[2] + m[2] + m[3] + m[3]
+  return [0, 2, 4].map(n => parseInt(h.slice(n, n + 2), 16))
+}
+const toneColor = (tone, k, base) => {
+  const [r, g, b] = rgbOf(base)
+  return tone >= 0
+    ? `rgba(${[r, g, b].map(v => Math.round(v + (255 - v) * 0.78)).join(',')},${(tone * 0.5 * k).toFixed(3)})`
+    : `rgba(${[r, g, b].map(v => Math.round(v * 0.42)).join(',')},${(-tone * 0.6 * k).toFixed(3)})`
+}
+// The look as a CSS gradient down the task, in shades of `base` (the task's
+// or block's own colour). `k` scales it: 1 on a small pill, less on a block.
+export function veilCss(look, k = 1, base = '#78788A') {
   const t = look?.tones
   if (!t || !t.length) return 'none'
-  return `linear-gradient(to bottom, ${t.map((x, i) => `${toneColor(x, k)} ${Math.round((i / (t.length - 1)) * 100)}%`).join(', ')})`
+  return `linear-gradient(to bottom, ${t.map((x, i) => `${toneColor(x, k, base)} ${Math.round((i / (t.length - 1)) * 100)}%`).join(', ')})`
 }
 
 export function taskLook({ startMs, endMs }, checkins, pts = points(checkins)) {

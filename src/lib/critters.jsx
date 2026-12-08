@@ -392,20 +392,25 @@ function Watercolor({ clipId, blurId, top, pool, cheek, cheekO }) {
 
 // A single mood cloud. `v` is the mood (1..5); `emotions` add the star-mist
 // lining; `size` is the rendered px.
-// One check-in as a cloud. Its SIZE is the energy (v, 1–5), its LIGHTNESS how
-// healthy that felt (health, 1–5; unsaid leaves it alone), its COLOUR the
-// feelings tagged on it, and those feelings bring WEATHER: rain, glimmer,
-// wind, a bolt, fog. See wellness.js ("What a cloud looks like").
-export function MoodCloud({ v = 3, size = 40, emotions = [], health = null, animate = false, fill = false }) {
+// One check-in as a cloud. By default it is its mood: that step's shape, face
+// and watercolour, exactly as before. What else was said takes over one part
+// each: a tagged feeling gives it that feeling's colour (and weather), healthy
+// ↔ sick lightens or darkens it, energy puffs it up or shrinks it. See
+// wellness.js ("What a cloud looks like").
+export function MoodCloud({ v = 3, size = 40, emotions = [], health = null, energy = null, animate = false }) {
   const uid = useId().replace(/:/g, '')
   const b = BLOBS[v] || BLOBS[3]
   const puffs = cloudPuffs(SHAPES[v] || SHAPES[3])
   const reduced = prefersReduced()
   const blurId = `bs-${uid}`, clipId = `bc-${uid}`
   const mistScale = Math.max(1, 78 / size)
-  const body = cloudShade(cloudTint(emotions), health)
-  const pool = cloudShade(body, 2.2)                  // the darker wash at its base
-  const k = fill ? 1 : cloudScale(v)
+  const tagged = (emotions || []).some(id => emotionMeta(id))
+  const said = health != null && Number.isFinite(Number(health))
+  const base = tagged ? cloudTint(emotions) : b.fill
+  const body = said ? cloudShade(base, health) : base
+  const pool = tagged || said ? cloudShade(body, 2.2) : b.pool
+  const cheek = tagged || said ? pool : b.cheek
+  const k = energy == null ? 1 : cloudScale(energy)
   const weather = weatherOf(emotions)
   const wind = weather.includes('wind')
   const live = animate && !reduced
@@ -420,12 +425,12 @@ export function MoodCloud({ v = 3, size = 40, emotions = [], health = null, anim
           <path d="M-6 44 q10 -6 20 0" /><path d="M-10 58 q12 -6 24 0" /><path d="M-4 72 q9 -5 18 0" />
         </g>}
         <g className={live ? 'crit-breathe' : ''} style={{ transformOrigin: '50px 82px' }} transform={wind ? 'skewX(-11) translate(11 0)' : undefined}>
-          <Puffs puffs={puffs} fill={body} fillOpacity="0.9" />
-          <Watercolor clipId={clipId} blurId={blurId} top={lighten(body, 0.32)} pool={pool} cheek={b.cheekO ? pool : null} cheekO={b.cheekO} />
+          <Puffs puffs={puffs} fill={body} fillOpacity="0.82" />
+          <Watercolor clipId={clipId} blurId={blurId} top={lighten(body, 0.32)} pool={pool} cheek={cheek} cheekO={b.cheekO} />
           {weather.includes('fog') && <g clipPath={`url(#${clipId})`} stroke="#fff" strokeWidth="5" strokeLinecap="round" opacity="0.55"><path d="M14 66 h72" /><path d="M22 77 h56" /></g>}
           <Eyes kind={b.eyes} />
           <Mouth kind={b.mouth} />
-          <StarMist colors={mistColors(emotions)} count={weather.includes('glimmer') ? 10 : 0} seed={v * 7 + 1} markScale={mistScale} minOpacity={mistScale > 1.2 ? 0.5 : 0.3} />
+          <StarMist colors={mistColors(emotions)} count={16} seed={v * 7 + 1} markScale={mistScale} minOpacity={mistScale > 1.2 ? 0.5 : 0.3} />
         </g>
         {weather.includes('rain') && <g stroke={cloudShade(body, 1.4)} strokeWidth="3.4" strokeLinecap="round" opacity="0.85" className={live ? 'crit-rain' : ''}>
           <path d="M30 88 l-3 9" /><path d="M44 90 l-3 9" /><path d="M58 88 l-3 9" /><path d="M72 90 l-3 9" />

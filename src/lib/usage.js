@@ -156,3 +156,14 @@ export function daySummary(sessions, key) {
     apps: [...by.values()].map(a => ({ app: a.app, mins: Math.round(a.ms / MIN), opens: a.opens })).sort((x, y) => y.mins - x.mins || y.opens - x.opens),
   }
 }
+
+// When the phone was first picked up on a day: the earliest app stretch
+// between 3 AM and 2 PM. Before that you were asleep (or at least not up and
+// about), so nothing scheduled earlier gets ticked by the clock on your
+// behalf. null when the phone recorded nothing that morning.
+export function firstUseOn(sessions, dayStartMs) {
+  const lo = dayStartMs + 3 * 3600000, hi = dayStartMs + 14 * 3600000
+  let first = null
+  for (const x of sessions || []) if (x.s >= lo && x.s < hi && (first == null || x.s < first)) first = x.s
+  return first
+}
