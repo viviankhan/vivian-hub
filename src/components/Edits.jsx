@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Leftover moved times can no longer scramble a day; tap songs for a proper timeline',
+    changes: [
+      'A morning of shifting things left times pinned in impossible places (Breakfast pinned at 7:35 on a day you woke at 7:57; Work pinned to start an hour after you had arrived). A pinned time counted as "you put it there", so nothing corrected it. Bloom now drops any moved time that cannot be true: a task pinned to end before you woke, a block pinned to start after you were already there, a work task pinned to before you got to work. Those go back to following when you woke and when you arrived',
+      'Tap the cover in the songs lane and a popup opens with that stretch as a timeline: each song with its cover, when it started and how long you listened',
+      'Repeats fold into one row: a song played again and again reads "×6", and the same two to four songs going round read "2 songs on repeat ×8" with both listed',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Sleeping in fixes itself, on every device',
     changes: [
       'The sleep-in slide used to be applied once, on whichever device you opened first, and only if nothing had been moved yet. So the computer could still show Breakfast at 7:35 on a morning you woke at 8. It is now worked out fresh every time the day is drawn, the same on the phone and the computer: everything that is not fixed and that you have not moved yourself sits later by however late you woke',

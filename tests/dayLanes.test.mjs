@@ -42,6 +42,13 @@ eq('first pick-up of the morning', [U.firstUseOn([{ s: 2 * H, e: 2.1 * H }, { s:
   eq('a grey cover trails grey; nothing to read is grey too', [L.coverColor(px([120, 120, 120], 10)), L.coverColor([])], ['#787878', '#8C96A3'])
   eq('each album keeps one fallback colour', [L.coverFallbackColor('a') === L.coverFallbackColor('a'), L.coverFallbackColor('a') === L.coverFallbackColor('b')], [true, false])
 }
+{
+  const P = (names) => names.map((t, i) => ({ at: 9 * H + i * 4 * 60000, track: t, artist: 'x' }))
+  const tl = (names) => L.songTimeline(P(names)).map(r => [r.kind, r.songs.map(s => s.track).join('+'), r.times, r.mins])
+  eq('one song again and again is one row', tl(['Loop', 'Loop', 'Loop', 'Other']), [['song', 'Loop', 3, 12], ['song', 'Other', 1, 3]])
+  eq('two songs going round are one row', tl(['Intro', 'A', 'B', 'A', 'B', 'A', 'B', 'End']), [['song', 'Intro', 1, 4], ['loop', 'A+B', 3, 24], ['song', 'End', 1, 3]])
+  eq('a leftover half-round stays its own row; no repeats, no folding', [tl(['A', 'B', 'A', 'B', 'A']), tl(['A', 'B', 'C'])], [[['loop', 'A+B', 2, 16], ['song', 'A', 1, 3]], [['song', 'A', 1, 4], ['song', 'B', 1, 4], ['song', 'C', 1, 3]]])
+}
 console.log('— ListenBrainz —')
 const M = await import('../src/lib/music.js')
 eq('an empty profile is fine', M.parseListens({ payload: { count: 0, latest_listen_ts: 0, listens: [], oldest_listen_ts: 0, user_id: 'x' } }), { plays: [], oldest: null })

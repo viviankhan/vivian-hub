@@ -83,3 +83,32 @@ export function wakeShifts(tasks, wokeMin) {
   for (const t of can) if (t.base >= first) out[t.id] = t.base + delta
   return out
 }
+
+// Moved times that can't be true any more are dropped before the day is drawn.
+// A morning of repeated shifts leaves times pinned in impossible places, and a
+// pinned time is treated as "you put it there", which then blocks the rules
+// that would have fixed it. So, of the day's moved times:
+//   - a task pinned to END before you woke is not kept (nothing happens while
+//     you are asleep);
+//   - a block you arrived at (Work) pinned to start LATER than you got there
+//     is not kept (you were there);
+//   - a task planned inside a block you reached late, pinned to before you
+//     got there, is not kept (work tasks don't happen before work).
+// Dropping one hands that task back to the sleep-in and late-arrival rules.
+//   moves: { id: mins }   tasks: [{ id, base, dur, isBlock, arrived (mins|null) }]
+//   wokeMin: minutes | null
+// Returns the moves worth keeping (a new object).
+export function saneMoves(moves, tasks, wokeMin) {
+  const out = { ...(moves || {}) }
+  const list = tasks || []
+  const lateBlocks = list.filter(t => t.isBlock && t.arrived != null && t.base != null && t.arrived - t.base >= 10)
+  for (const t of list) {
+    const m = out[t.id]
+    if (m == null) continue
+    if (t.isBlock) { if (t.arrived != null && m > t.arrived) delete out[t.id]; continue }
+    if (wokeMin != null && m + (t.dur || 0) <= wokeMin) { delete out[t.id]; continue }
+    const b = t.base == null ? null : lateBlocks.find(l => l.id !== t.id && t.base >= l.base && t.base < l.base + (l.dur || 0))
+    if (b && m < b.arrived) delete out[t.id]
+  }
+  return out
+}

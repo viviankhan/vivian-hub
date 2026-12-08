@@ -66,7 +66,7 @@ export function songMarks(plays, { from, to }) {
     const cover = tally(p => p.cover || '')[0]?.[0] || null
     const n = m.plays.length
     const top = tracks.slice(0, 3).map(([t, k]) => (k > 1 ? `${t} ×${k}` : t))
-    return { s: m.s, e: Math.min(m.e, to), color: '#5FA98A', glyph: '♪', col: 0, cover, badge: n > 1 ? n : null,
+    return { s: m.s, e: Math.min(m.e, to), color: '#5FA98A', glyph: '♪', col: 0, cover, badge: n > 1 ? n : null, plays: m.plays,
       label: n === 1 ? tracks[0][0] : `${n} songs, from ${m.plays[0].track} · ${m.plays[0].artist}`,
       lines: n === 1 ? null : [`${n} songs${tracks.length < n ? ` (${tracks.length} different)` : ''}`, ...top, ...(tracks.length > 3 ? [`and ${tracks.length - 3} more`] : [])] }
   })
@@ -167,4 +167,40 @@ export function coverFallbackColor(url) {
   let h = 0
   for (const ch of String(url || '')) h = (h * 31 + ch.charCodeAt(0)) % 360
   return `hsl(${h}, 55%, 58%)`
+}
+
+// A stretch of listening as a readable timeline, for the popup. Repeats fold:
+//   one song played again and again       → one row, "×6"
+//   the same few songs going round (2–4)  → one row, "these 2 on repeat ×8"
+// How long each was listened to is the time until the next song began (at
+// most ten minutes; three for the last one, whose end isn't known).
+//   plays: [{ at, track, artist, cover }]  in order
+// → [{ kind: 'song'|'loop', songs: [{ track, artist, cover }], times, s, e, mins }]
+export function songTimeline(plays) {
+  const list = [...(plays || [])].sort((a, b) => a.at - b.at)
+  const key = (p) => `${p.track} · ${p.artist}`.toLowerCase()
+  const endOf = (i) => (i + 1 < list.length ? Math.min(list[i + 1].at, list[i].at + 10 * MIN) : list[i].at + 3 * MIN)
+  const out = []
+  let i = 0
+  while (i < list.length) {
+    let took = 1, period = 1
+    for (let p = 1; p <= 4; p++) {
+      if (i + p > list.length) break
+      const unit = list.slice(i, i + p).map(key)
+      if (p > 1 && new Set(unit).size !== p) continue
+      let len = p
+      while (i + len < list.length && key(list[i + len]) === unit[len % p]) len++
+      const cycles = Math.floor(len / p)
+      if (cycles >= 2 && cycles * p > took) { took = cycles * p; period = p }
+      if (p === 1 && len >= 2) break            // a plain run of one song: no need to look for longer patterns
+    }
+    const s = list[i].at, e = endOf(i + took - 1)
+    out.push({
+      kind: took > 1 && period > 1 ? 'loop' : 'song',
+      songs: list.slice(i, i + period).map(p => ({ track: p.track, artist: p.artist, cover: p.cover || null })),
+      times: took / period, s, e, mins: Math.max(1, Math.round((e - s) / MIN)),
+    })
+    i += took
+  }
+  return out
 }

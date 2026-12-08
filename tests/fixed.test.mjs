@@ -38,6 +38,11 @@ eq('worked out fresh: woke 7:57, everything movable is an hour later; class, han
   F.wakeShifts([{ id: 'rise', base: 420, dur: 15 }, { id: 'bfast', base: 455, dur: 15 }, { id: 'work', base: 510, dur: 550, isBlock: true }, { id: 'class', base: 840, dur: 120, tag: 'class' }, { id: 'walk', base: 1110, dur: 20, moved: true }, { id: 'sleep', base: 1350, dur: 0 }], 477),
   F.wakeShifts([{ id: 'rise', base: 420, dur: 15 }], 425), F.wakeShifts([{ id: 'rise', base: 420, dur: 15 }], 800), F.wakeShifts([{ id: 'rise', base: 420, dur: 15 }], null),
 ], [{ rise: 480, bfast: 515, work: 570, sleep: 1410 }, {}, {}, {}])
+eq('moved times that cannot be true are dropped: before waking, Work after you arrived, a work task before you got there', F.saneMoves(
+  { bfast: 455, work: 644, thaw: 570, stain: 750, sleep: 1410 },
+  [{ id: 'bfast', base: 455, dur: 15 }, { id: 'work', base: 510, dur: 550, isBlock: true, arrived: 584 }, { id: 'thaw', base: 510, dur: 180 }, { id: 'stain', base: 690, dur: 150 }, { id: 'sleep', base: 1350, dur: 0 }], 477),
+  { stain: 750, sleep: 1410 })
+eq('nothing known about waking or arriving: every move is kept', F.saneMoves({ a: 400 }, [{ id: 'a', base: 420, dur: 15 }], null), { a: 400 })
 console.log('— arrived late —')
 eq('Work reached 74 min late: Clock In, the thaw and email follow; class, a hand-moved task and the evening stay', F.arrivalShifts(
   [{ id: 'work', planned: 510, end: 1060, delta: 74 }],

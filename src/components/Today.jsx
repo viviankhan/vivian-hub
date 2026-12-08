@@ -8,7 +8,7 @@ import { bloomBurst } from '../lib/bloom.js'
 import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
 import { elsewhereDuring } from '../lib/placeLog.js'
-import { isFixed, fixedFor, arrivalShifts, wakeShifts } from '../lib/fixed.js'
+import { isFixed, fixedFor, arrivalShifts, wakeShifts, saneMoves } from '../lib/fixed.js'
 import { firstUseOn } from '../lib/usage.js'
 import { pushDayMoves, dayMovesPulled, DAY_MOVES_EVENT } from '../lib/dayMoves.js'
 import { taskLook, layersFor, pillPath, bandClip, veilCss } from '../lib/dayLayers.js'
@@ -1536,8 +1536,15 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // shared across every day.
   // Filled in just below: where arriving late at a place moved what was planned
   // inside that block (see arrivalShift).
+  // The day's moved times, minus the ones that can't be true any more (pinned
+  // before you woke, or before you got to work): lib/fixed.js saneMoves.
+  const dayStart0 = new Date(dateKey + 'T00:00:00').getTime()
+  const woke0 = firstUseOn(appUse, dayStart0)
+  const wokeMin0 = woke0 == null ? null : Math.round((woke0 - dayStart0) / 60000)
+  const arrivedMins = (x) => { if (!x.startExact || !x.startedAt) return null; const d = new Date(x.startedAt); return d.getTime() >= dayStart0 && d.getTime() < dayStart0 + 86400000 ? d.getHours() * 60 + d.getMinutes() : null }
+  const moved = saneMoves(timeOverrides, templateTodos.map(o => ({ id: o.id, base: o._time ? hhmmToMins(o._time) : null, dur: o._dur || 0, isBlock: !!o.block, arrived: o.block ? arrivedMins(o) : null })), wokeMin0)
   let arrivalShift = {}
-  const blockStart = (id, baseMins) => (timeOverrides[id] != null ? timeOverrides[id] : arrivalShift[id] != null ? arrivalShift[id] : baseMins)
+  const blockStart = (id, baseMins) => (moved[id] != null ? moved[id] : arrivalShift[id] != null ? arrivalShift[id] : baseMins)
   // A located block (Work at the office) runs on where you are, not the clock:
   // it starts when you arrived and ends when you left. Until you leave it keeps
   // its planned length from arrival. Only stamps from this same day count.
@@ -1553,7 +1560,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   {
     const woke = firstUseOn(appUse, new Date(dateKey + 'T00:00:00').getTime())
     if (woke != null) {
-      arrivalShift = wakeShifts(templateTodos.map(o => ({ id: o.id, base: o._time ? hhmmToMins(o._time) : null, dur: o._dur || 0, moved: timeOverrides[o.id] != null, fixed: o.fixed, tag: o.tag, isBlock: !!o.block })),
+      arrivalShift = wakeShifts(templateTodos.map(o => ({ id: o.id, base: o._time ? hhmmToMins(o._time) : null, dur: o._dur || 0, moved: moved[o.id] != null, fixed: o.fixed, tag: o.tag, isBlock: !!o.block })),
         Math.round((woke - new Date(dateKey + 'T00:00:00').getTime()) / 60000))
     }
   }
@@ -1569,12 +1576,12 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       const dur = x._dur || x.durationMins || 0
       const arrived = stampMins(x.startedAt)
       if (base == null || !dur || arrived == null) return null
-      const planned = timeOverrides[x.id] != null ? timeOverrides[x.id] : base
+      const planned = moved[x.id] != null ? moved[x.id] : base
       return arrived - planned >= 10 ? { id: x.id, planned, end: planned + dur, delta: arrived - planned } : null
     }).filter(Boolean)
     if (late.length) {
       // Arriving is a harder fact than waking: inside that block it wins.
-      arrivalShift = { ...arrivalShift, ...arrivalShifts(late, templateTodos.map(o => ({ id: o.id, base: o._time ? hhmmToMins(o._time) : null, moved: timeOverrides[o.id] != null, fixed: o.fixed, tag: o.tag }))) }
+      arrivalShift = { ...arrivalShift, ...arrivalShifts(late, templateTodos.map(o => ({ id: o.id, base: o._time ? hhmmToMins(o._time) : null, moved: moved[o.id] != null, fixed: o.fixed, tag: o.tag }))) }
     }
   }
   // The open app's first sighting isn't an arrival: opening Bloom at 2pm after
@@ -1883,7 +1890,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // local template/custom todos that have no stored time — otherwise a stale
   // override would fight the real time and scramble the ordering.
   const applyOverrides = (tasks) => tasks.map(t=>{
-    const ov = t.isCommitment ? undefined : (timeOverrides[t.id] !== undefined ? timeOverrides[t.id] : arrivalShift[t.id])
+    const ov = t.isCommitment ? undefined : (moved[t.id] !== undefined ? moved[t.id] : arrivalShift[t.id])
     if (ov !== undefined) {
       // Move both the shown label and the authoritative start time, so a
       // rescheduled recurring/local task actually re-sorts on the timeline
