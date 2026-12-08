@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'One outing, one entry: Walk Prince sits inside the MCAT walk',
+    changes: [
+      'When two things on a day are plainly the same outing (both names say walk, or run, gym, bike… and they are within two and a half hours of each other), the shorter one is shown inside the longer one instead of as its own row later on. So "Walk Prince" now sits inside "MCAT night walk", and the morning pair the same way',
+      'Once the outing is ticked, the one inside it reads as done too',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Fixed tag on what you already have, and the assistant sets it on new things',
     changes: [
       'Everything already on your calendar that happens at a set time (classes, meetings, seminars, appointments, receptions, deadlines) now carries the Fixed tag, stamped once. You only set it by hand on new things, and you can take it off anything',

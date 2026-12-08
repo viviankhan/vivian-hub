@@ -11,7 +11,7 @@ import { elsewhereDuring } from '../lib/placeLog.js'
 import { isFixed, fixedFor } from '../lib/fixed.js'
 import { taskLook, layersFor, pillPath, bandClip, veilCss } from '../lib/dayLayers.js'
 import { appColor, isVideoApp } from '../lib/usage.js'
-import { findSameEvent, findReplaced } from '../lib/sameEvent.js'
+import { findSameEvent, findReplaced, sameOutings } from '../lib/sameEvent.js'
 import { atPlace } from '../lib/locationCheck.js'
 import AiAssistant, { useAssistantQueue, runQueued, decoratePlan } from './AiAssistant.jsx'
 import { startQueue, unseenCount, workingCount, readyCount, itemLabel } from '../lib/assistantQueue.js'
@@ -2042,21 +2042,32 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // nesting.
   const companionsOf = new Map()
   const companionIds = new Set()
+  // The same outing logged twice (the MCAT night walk and "Walk Prince") is one
+  // thing: the shorter entry sits inside the longer one, wherever it was
+  // scheduled. See sameOutings in lib/sameEvent.js.
+  const outingHost = sameOutings(renderTimedAll.map(t => ({ id: t.id, title: t.title || stripTimePrefix(t.label || ''), mins: t._mins, dur: t._dur, isBlock: t.isBlock })))
+  for (const [guestId, hostId] of outingHost) {
+    const guest = renderTimedAll.find(t => t.id === guestId)
+    if (!guest) continue
+    if (!companionsOf.has(hostId)) companionsOf.set(hostId, [])
+    companionsOf.get(hostId).push(guest); companionIds.add(guestId)
+  }
   {
     let lead = null
     for (const t of renderTimedAll) {
+      if (outingHost.has(t.id)) continue
       const fits = lead && !t.isBlock && t._mins >= lead._mins && t._mins < lead._mins + lead._dur
         && (t._dur || 0) <= lead._dur && (bandOf(t)?.id || null) === (bandOf(lead)?.id || null)
       if (fits) { companionsOf.get(lead.id).push(t); companionIds.add(t.id); continue }
       // Two things starting at the same minute where the second is the
       // longer one: it hosts, and the first sits inside it.
       if (lead && !t.isBlock && t._mins === lead._mins && (t._dur || 0) > (lead._dur || 0)
-          && !companionsOf.get(lead.id).length && (bandOf(t)?.id || null) === (bandOf(lead)?.id || null)) {
+          && !companionsOf.get(lead.id).length && !companionsOf.has(t.id) && (bandOf(t)?.id || null) === (bandOf(lead)?.id || null)) {
         companionsOf.delete(lead.id); companionsOf.set(t.id, [lead]); companionIds.add(lead.id); lead = t
         continue
       }
       lead = (t._dur >= 10 && !t.isBlock) ? t : null
-      if (lead) companionsOf.set(lead.id, [])
+      if (lead && !companionsOf.has(lead.id)) companionsOf.set(lead.id, [])
     }
   }
   const renderTimed  = renderTimedAll.filter(t => !companionIds.has(t.id))
@@ -3497,7 +3508,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   companions={companionsOf.get(task.id) || []}
                   onOpenCompanion={(c) => openTask(c)}
                   onToggleCompanion={(c) => syncToggle(c.id, c.label, c.tag, c.isCommitment ? null : dateKey, !effectiveDone(c))}
-                  companionDone={(c) => effectiveDone(c)}
+                  companionDone={(c) => effectiveDone(c) || (outingHost.get(c.id) === task.id && effectiveDone(task))}
                   look={task._mins != null ? taskLook({ startMs: dayStartMs + task._mins * 60000, endMs: dayStartMs + (task._mins + (task._dur || 0)) * 60000 }, wlCheckins) : null}
                   layers={task._mins != null && task._dur ? layersFor({ startMs: dayStartMs + task._mins * 60000, endMs: dayStartMs + (task._mins + task._dur) * 60000 }, { sessions: appUse, plays }) : null}
                   sameTimeAs={(prev && !prev.isBlock && prev._mins != null && task._mins != null && prev._dur && task._mins < prev._mins + prev._dur && task._mins >= prev._mins) ? (prev.title || stripTimePrefix(prev.label || '') || 'the one above') : null}

@@ -75,3 +75,25 @@ export function findReplaced(a, items) {
     return s2 < e1 && s1 < e2
   })
 }
+
+// One outing, two entries: the MCAT night walk IS the walk with Prince. Two
+// tasks on a day are the same outing when both names carry the same movement
+// word and they sit within a couple of hours of each other. The longer one
+// hosts; the other is shown inside it. Returns Map(guestId → hostId).
+// items: [{ id, title, mins, dur, isBlock }]
+const OUTING = ['walk', 'run', 'jog', 'hike', 'bike', 'ride', 'gym', 'workout', 'swim', 'yoga']
+const OUTING_REACH = 150
+const outingOf = (title) => { const w = String(title || '').toLowerCase().split(/[^a-z]+/); return OUTING.find(o => w.includes(o) || w.includes(o + 's') || w.includes(o + 'ing')) || null }
+export function sameOutings(items) {
+  const out = new Map()
+  const list = (items || []).filter(t => !t.isBlock && t.mins != null).map(t => ({ ...t, word: outingOf(t.title) })).filter(t => t.word)
+  for (const g of list) {
+    if (out.has(g.id)) continue
+    const host = list
+      .filter(h => h.id !== g.id && h.word === g.word && !out.has(h.id) && Math.abs(h.mins - g.mins) <= OUTING_REACH
+        && ((h.dur || 0) > (g.dur || 0) || ((h.dur || 0) === (g.dur || 0) && h.mins < g.mins)))
+      .sort((a, b) => Math.abs(a.mins - g.mins) - Math.abs(b.mins - g.mins))[0]
+    if (host && ![...out.values()].includes(g.id)) out.set(g.id, host.id)
+  }
+  return out
+}
