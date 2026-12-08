@@ -58,7 +58,7 @@ export function useMindWatch({
   ready, now, blocked = false,
   scheduledOn, planVer = null, placeStops = [], placeEvents = [],
   checkins = [], persistCheckins, effects = null, episodes = [], log = [],
-  emotionPrefs = null, timeLogs = [], addTimeLog, markDone, persistEpisodes = null,
+  emotionPrefs = null, timeLogs = [], addTimeLog, markDone, persistEpisodes = null, addTask = null,
 }) {
   // ── The synced blob ──────────────────────────────────────────
   const [mind, setMind_] = useState(null)
@@ -404,11 +404,19 @@ export function useMindWatch({
   }
   if (!overlay && appAsk && !blocked && !morningDue && !session) {
     // What you called earlier stretches in this app, most used first.
-    const before = [...(timeLogs || []).filter(t => t.via === 'app' && t.app === appAsk.app).reduce((m, t) => m.set(t.what || t.title, (m.get(t.what || t.title) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 6)
+    const used = { ...((mind.appLabels || {})[appAsk.app] || {}) }
+    for (const t of (timeLogs || []).filter(t => t.via === 'app' && t.app === appAsk.app)) used[t.what || t.title] = (used[t.what || t.title] || 0) + 1
+    const before = Object.entries(used).sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 6)
     overlay = <AppAskSheet key={appAsk.key} ask={appAsk} before={before}
       onSave={(what) => {
-        addTimeLog({ id: 'app-' + Math.floor(appAsk.s / 60000).toString(36), date: dayKeyOf(appAsk.s), mins: appAsk.mins, cat: '', title: `${what} · ${appAsk.app}`, what, app: appAsk.app, via: 'app', startMs: appAsk.s, endMs: appAsk.e })
-        markAnswered(appAsk.keys)
+        // It goes on the day as a finished task at the time it happened, so it
+        // sits on the timeline inside whatever it was part of (a sub-task of
+        // Work, or beside the task it overlapped), not off in a separate log.
+        const d = new Date(appAsk.s), hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+        const span = Math.max(appAsk.mins, Math.round((appAsk.e - appAsk.s) / 60000))
+        if (addTask) addTask({ id: 'c-app-' + Math.floor(appAsk.s / 60000).toString(36), text: what, date: dayKeyOf(appAsk.s), time: hhmm, durationMins: Math.max(5, span), cat: '', done: true, description: `In ${appAsk.app}, ${hm(appAsk.mins)} of use`, createdAt: new Date().toISOString() })
+        else addTimeLog({ id: 'app-' + Math.floor(appAsk.s / 60000).toString(36), date: dayKeyOf(appAsk.s), mins: appAsk.mins, cat: '', title: `${what} · ${appAsk.app}`, what, app: appAsk.app, via: 'app', startMs: appAsk.s, endMs: appAsk.e })
+        saveMind(m => ({ ...m, appLabels: { ...(m.appLabels || {}), [appAsk.app]: { ...((m.appLabels || {})[appAsk.app] || {}), [what]: (((m.appLabels || {})[appAsk.app] || {})[what] || 0) + 1 } }, answered: { ...m.answered, ...Object.fromEntries(appAsk.keys.map(k => [k, Date.now()])) } }))
       }}
       onSkip={() => markAnswered(appAsk.keys)}
       onLater={() => setSnoozedUntil(Date.now() + SNOOZE_MS)}

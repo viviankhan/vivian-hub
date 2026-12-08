@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Named app time goes on the day; the break\'s number is the button',
+    changes: [
+      'When you say what a stretch in an app was for, it now goes onto the day as a finished task at the time it happened, so it sits on the timeline inside whatever it was part of. Before, it went into a separate time log and never showed on the day',
+      'On a past break, only the length ("33m") is tappable. The "what was it?" prompt beside it is gone',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Tap a past break to say what it was',
     changes: [
       '"Took a 33m break" is tappable now. It opens the add sheet on exactly that stretch, with your premade tasks (Bus ride and the rest), and what you save goes in as already done',

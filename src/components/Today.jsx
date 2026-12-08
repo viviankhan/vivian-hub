@@ -686,16 +686,17 @@ function GapRow({ mins, phase = 'future', remaining = mins, spanMins = mins, pre
         <div style={{ width:3, minHeight:h, borderRadius:3, background:`linear-gradient(to bottom, ${top}, ${bot})`, WebkitMask:dashMask, mask:dashMask }} />
       </div>
       {isElapsed ? null : isPast ? (
-        /* A gone-by break can be claimed after the fact: tap it and say what
-           that time actually was (a bus ride, a call). It opens the add sheet
-           on that stretch, with your premade tasks, and saves it as done. */
-        <button type="button" data-testid="past-gap" onClick={onFill || undefined} disabled={!onFill}
-          title={onFill ? 'Say what this time was' : undefined}
-          style={{ flex:1, minWidth:0, paddingLeft:10, display:'flex', alignItems:'center', gap:7, border:'none', background:'none', textAlign:'left', fontFamily:'inherit', cursor: onFill ? 'pointer' : 'default', padding:'4px 0 4px 10px' }}>
+        /* A gone-by break can be claimed after the fact: tap its length and
+           say what that time actually was (a bus ride, a call). It opens the
+           add sheet on that stretch, with your premade tasks, and saves it as
+           done. Only the number is the button, and nothing asks you to. */
+        <div data-testid="past-gap" style={{ flex:1, minWidth:0, paddingLeft:10, display:'flex', alignItems:'center', gap:7 }}>
           <span style={{ display:'flex', flexShrink:0 }}><Icon value="glyph:clock" size={15} color="#9AA6B2" /></span>
-          <span style={{ fontSize:12.5, color:'var(--muted)', whiteSpace:'nowrap' }}>Took {artForMins(mins)} <b>{durLabel}</b> break</span>
-          {onFill && <span style={{ fontSize:11.5, color:'var(--teal)', fontWeight:600, whiteSpace:'nowrap' }}>＋ what was it?</span>}
-        </button>
+          <span style={{ fontSize:12.5, color:'var(--muted)', whiteSpace:'nowrap' }}>Took {artForMins(mins)} {onFill
+            ? <button type="button" data-testid="past-gap-fill" onClick={onFill} aria-label={`Say what this ${durLabel} was`}
+                style={{ border:'none', background:'none', padding:'6px 2px', margin:'-6px -2px', font:'inherit', fontWeight:700, color:'inherit', cursor:'pointer' }}>{durLabel}</button>
+            : <b>{durLabel}</b>} break</span>
+        </div>
       ) : compact ? (
         <div style={{ flex:1, minWidth:0, paddingLeft:10, display:'flex', alignItems:'center', gap:8, flexWrap:'wrap' }}>
           <span style={{ display:'flex', alignItems:'center', gap:7 }}>

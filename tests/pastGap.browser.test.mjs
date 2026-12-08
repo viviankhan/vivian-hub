@@ -28,10 +28,10 @@ await page.evaluate(() => {
 await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
 for (let i = 0; i < 6 && await page.locator('.mind-scrim').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').last().click(); await page.waitForTimeout(400) }
 const gap = page.locator('[data-testid="past-gap"]').first()
-ok('a gone-by break offers to be named', /Took an? 1h? ?0?m? ?break|Took .* break/.test(await gap.innerText()) && /what was it/.test(await gap.innerText()), await gap.innerText().catch(() => 'none'))
-await gap.click(); await page.waitForTimeout(600)
+ok('a gone-by break reads as before, with nothing asking you to fill it', /^Took .* break$/.test((await gap.innerText()).replace(/\s+/g, ' ').trim()), await gap.innerText().catch(() => 'none'))
+await page.locator('[data-testid="past-gap-fill"]').first().click(); await page.waitForTimeout(600)
 const sheet = await page.evaluate(() => document.body.innerText)
-ok('tapping it opens the add sheet on that stretch', /8:30 AM\s*[–-]\s*9:30 AM/.test(sheet), (sheet.match(/\d{1,2}:\d{2} [AP]M\s*[–-]\s*\d{1,2}:\d{2} [AP]M/g) || []).join(' | '))
+ok('tapping its length opens the add sheet on that stretch', /8:30 AM\s*[–-]\s*9:30 AM/.test(sheet), (sheet.match(/\d{1,2}:\d{2} [AP]M\s*[–-]\s*\d{1,2}:\d{2} [AP]M/g) || []).join(' | '))
 await page.locator('input[placeholder="What\'s happening?"]').fill('Bus ride'); await page.waitForTimeout(200)
 const btns = await page.$$eval('button', b => b.filter(x => x.offsetParent).map(x => x.innerText.trim()).filter(t => /^(add|save|create)/i.test(t)))
 await page.getByRole('button', { name: btns[btns.length - 1] || 'Add' }).last().click(); await page.waitForTimeout(800)
