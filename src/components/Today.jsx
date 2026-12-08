@@ -525,7 +525,7 @@ function BandCheck({ checked, color, onToggle }) {
 }
 // A block is a big area with words on it: its mood tint is gentler than a pill's.
 const BAND_VEIL = 0.5
-function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = false, menu = [], look = null, layers = null }) {
+function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = false, menu = [], look = null, layers = null, nowAt = null }) {
   // A block is often drawn in several pieces (one per task inside it). Drips
   // hang only off its real bottom edge, never off each piece.
   const bandShape = look?.shape === 'drippy' ? (seg.roundBottom ? 'drippy' : null) : (look?.shape || null)
@@ -538,6 +538,13 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
         <OuterFilms tints={seg.outer} />
         <div style={{ position:'absolute', top: seg.outer?.length ? 4 : 0, bottom: seg.outer?.length ? 4 : 0, left:nestLeft(seg.outer), right:nestRight(seg.outer), background:seg.color, opacity: (seg.opacity ?? BLOCK_FILM_OPACITY) * (done ? 0.6 : 1), zIndex:-1, borderRadius:16 }} />
         <div style={{ position:'absolute', top:0, bottom:0, left:76.5, width:3, borderRadius:3, background:seg.color, opacity:.5, zIndex:-1 }} />
+        {/* "Now" is somewhere in this folded block: the dot rides its row, as
+            far down it as the block is through, so the time line (and the blob
+            that follows it) stays here and doesn't drop to whatever comes next. */}
+        {nowAt != null && seg.end > seg.start && (
+          <div data-now-nodule="1" data-testid="now-in-collapsed" title="Now"
+            style={{ position:'absolute', left:71.5, top:`calc(${Math.max(0, Math.min(1, (nowAt - seg.start) / (seg.end - seg.start))) * 100}% - 6.5px)`, width:13, height:13, boxSizing:'border-box', borderRadius:'50%', background:'white', border:'3px solid var(--teal)', boxShadow:'0 0 0 3px rgba(74,158,181,.16)', zIndex:1 }} />
+        )}
         <div style={{ position:'relative', display:'flex', alignItems:'center', minHeight:54 }}>
           {/* Spine spacer — the block's start time isn't repeated here; its full
               window already reads inline on the band. */}
@@ -3414,6 +3421,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
             menu={containerMenu(s.bid)}
             onAdd={b ? ()=>addInBlock(b, seg.start) : undefined}
             onCollapse={controls ? ()=>toggleBlockCollapsed(s.bid, !!seg.collapsed) : undefined}
+            nowAt={seg.collapsed && wantNow && now > seg.start && now < seg.end ? now : null}
             onToggle={b?.auto ? ()=>toggleAutoBlock(b) : null} checked={b?.auto ? autoBlockDone(b) : false} />
           // Gap before this segment — only for a block's true top (roundTop),
           // since head→task→tail within one block are contiguous by construction.
@@ -3427,6 +3435,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
               bb({ ...s, id:s.id+':nb', start:now, roundTop:false, label:null }, false),
             )
           } else {
+            // Folded with "now" inside: the row itself carries the dot.
+            if (wantNow && !nowState.done && s.collapsed && now > s.start && now < s.end) nowState.done = true
             out.push(bb(s, true))
           }
           advance(s.end, s.color, bandId)

@@ -81,6 +81,7 @@ if (await page.locator('.layer-btn').count()) { await page.locator('[data-testid
 await page.locator('button[aria-label="Collapse time block"]').first().click(); await page.waitForTimeout(2600)
 const pos = await where()
 ok('folded up, the check-ins made inside it stay on its row', !!pos && pos.marks.length === 2 && pos.marks.every(y => y >= pos.top - 20 && y <= pos.bottom + 20), JSON.stringify(pos))
+ok('the "now" dot is on the folded Work row, not below it', !!pos && pos.now >= pos.top - 2 && pos.now <= pos.bottom + 2 && await page.locator('[data-testid="now-in-collapsed"]').count() === 1, JSON.stringify(pos))
 ok('and the blob stays with the timeline\'s own "now" dot', !!pos && Math.abs(pos.blob - pos.now) <= 20, JSON.stringify(pos))
 
 await ctx.close(); await browser.close(); server.close()

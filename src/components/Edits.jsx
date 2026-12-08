@@ -5,6 +5,13 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Folding a block no longer throws the blob down the day',
+    changes: [
+      'When the block you are in right now was folded up, the "now" dot had nowhere to go and dropped to the next open spot, sometimes hours later (10:44 AM showing under After Work), and the blob went with it. The dot now rides the folded block\'s own row, as far down it as the block is through, and the blob stays beside it',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Getting to work late moves what was planned at work; the orange "Overlaps" and "same time as" notes are gone',
     changes: [
       'When you arrive somewhere later than its block was planned (Work at 9:44, not 8:30), everything planned inside that block starts from when you got there: Clock In, the thaw, checking email, each later by the same amount. Fixed things (a class) stay where they are, and so does anything you already moved by hand that day',
