@@ -5,6 +5,13 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Tap a past break to say what it was',
+    changes: [
+      '"Took a 33m break" is tappable now. It opens the add sheet on exactly that stretch, with your premade tasks (Bus ride and the rest), and what you save goes in as already done',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Ask Bloom about anything you recorded; it asks you back; app time gets a name; the bus is the bus',
     changes: [
       'The You page has a question box. Ask in plain words about anything recorded: "How much time with Jacob?", "When did I last have a migraine?", "How was my mood last week?", "What did I do yesterday?", "When do I usually wake up?". It answers from your records and lists what the answer rests on. Add "last week", "in November" or "the last 10 days" to narrow it',
