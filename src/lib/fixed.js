@@ -45,3 +45,18 @@ export function wakeShiftPlan(items, wokeMin) {
   if (delta < 15) return null
   return { pivotId: first.id, delta, ids: movable.filter(t => t.mins >= first.mins).map(t => t.id) }
 }
+
+// Arrived late at a place: what was planned inside that block starts from when
+// you got there, each one later by the same amount.
+//   late:  [{ id, planned, end, delta }]  blocks reached `delta` min after `planned`
+//   tasks: [{ id, base, moved, fixed/tag }]  base = planned start (min); moved = already moved by hand today
+// Returns { taskId: newStart }. Fixed things and hand-moved ones are left out.
+export function arrivalShifts(late, tasks) {
+  const out = {}
+  for (const t of tasks || []) {
+    if (t.base == null || t.moved || isFixed(t)) continue
+    const b = (late || []).find(l => l.id !== t.id && t.base >= l.planned && t.base < l.end)
+    if (b) out[t.id] = t.base + b.delta
+  }
+  return out
+}

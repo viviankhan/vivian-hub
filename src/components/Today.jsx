@@ -8,7 +8,7 @@ import { bloomBurst } from '../lib/bloom.js'
 import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
 import { elsewhereDuring } from '../lib/placeLog.js'
-import { isFixed, fixedFor, wakeShiftPlan } from '../lib/fixed.js'
+import { isFixed, fixedFor, wakeShiftPlan, arrivalShifts } from '../lib/fixed.js'
 import { firstUseOn } from '../lib/usage.js'
 import { taskLook, layersFor, pillPath, bandClip, veilCss } from '../lib/dayLayers.js'
 import { appColor, isVideoApp } from '../lib/usage.js'
@@ -601,11 +601,6 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
                   </span>
                 ))}
                 {layers.songs > 0 && <span style={{ fontSize:10.5, fontWeight:600, color:'#5B6670', padding:'2px 7px', borderRadius:999, background:'rgba(255,255,255,.55)', maxWidth:'100%', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>♪ {layers.song?.track}{layers.songs > 1 ? ` +${layers.songs - 1}` : ''}</span>}
-              </span>
-            )}
-            {seg.label && seg.overlaps?.length > 0 && (
-              <span data-testid="block-overlap" style={{ flexBasis:'100%', paddingLeft:38, marginTop:-4, fontSize:11, fontWeight:700, color:'#8A4B0F', lineHeight:1.35 }}>
-                Overlaps {seg.overlaps.join(', ')}
               </span>
             )}
           </div>
@@ -1515,7 +1510,10 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // moved for real (its own time changed) carries no override and reads its new
   // time; a recurring block moves via the override, since its template time is
   // shared across every day.
-  const blockStart = (id, baseMins) => (timeOverrides[id] != null ? timeOverrides[id] : baseMins)
+  // Filled in just below: where arriving late at a place moved what was planned
+  // inside that block (see arrivalShift).
+  let arrivalShift = {}
+  const blockStart = (id, baseMins) => (timeOverrides[id] != null ? timeOverrides[id] : arrivalShift[id] != null ? arrivalShift[id] : baseMins)
   // A located block (Work at the office) runs on where you are, not the clock:
   // it starts when you arrived and ends when you left. Until you leave it keeps
   // its planned length from arrival. Only stamps from this same day count.
@@ -1524,6 +1522,25 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const d = new Date(ts)
     const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
     return key === dateKey ? d.getHours() * 60 + d.getMinutes() : null
+  }
+  // You got to Work at 9:44, not 8:30: what was planned inside Work for the
+  // day (Clock In, the thaw, checking email) starts from when you got there,
+  // each one later by the same amount. Only a real arrival (startExact) later
+  // than planned does this; fixed things (a class) stay, and so does anything
+  // you have already moved yourself today. It is worked out, not saved, so it
+  // undoes itself if the arrival is corrected.
+  {
+    const late = [...templateTodos, ...todayCommitments].filter(x => x.block && x.startExact).map(x => {
+      const base = x._time != null ? hhmmToMins(x._time) : x.time ? hhmmToMins(x.time) : null
+      const dur = x._dur || x.durationMins || 0
+      const arrived = stampMins(x.startedAt)
+      if (base == null || !dur || arrived == null) return null
+      const planned = timeOverrides[x.id] != null ? timeOverrides[x.id] : base
+      return arrived - planned >= 10 ? { id: x.id, planned, end: planned + dur, delta: arrived - planned } : null
+    }).filter(Boolean)
+    if (late.length) {
+      arrivalShift = arrivalShifts(late, templateTodos.map(o => ({ id: o.id, base: o._time ? hhmmToMins(o._time) : null, moved: timeOverrides[o.id] != null, fixed: o.fixed, tag: o.tag })))
+    }
   }
   // The open app's first sighting isn't an arrival: opening Bloom at 2pm after
   // a morning at work only says you were there by then. So a sighting moves
@@ -1849,11 +1866,12 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // local template/custom todos that have no stored time — otherwise a stale
   // override would fight the real time and scramble the ordering.
   const applyOverrides = (tasks) => tasks.map(t=>{
-    if (!t.isCommitment && timeOverrides[t.id]!==undefined) {
+    const ov = t.isCommitment ? undefined : (timeOverrides[t.id] !== undefined ? timeOverrides[t.id] : arrivalShift[t.id])
+    if (ov !== undefined) {
       // Move both the shown label and the authoritative start time, so a
       // rescheduled recurring/local task actually re-sorts on the timeline
       // (taskMins prefers _time when present).
-      return { ...t, label: shiftLabelTime(t.label, timeOverrides[t.id]), _time: minsToHHMM(timeOverrides[t.id]) }
+      return { ...t, label: shiftLabelTime(t.label, ov), _time: minsToHHMM(ov) }
     }
     return t
   })
@@ -3537,7 +3555,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   companionDone={(c) => effectiveDone(c) || (outingHost.get(c.id) === task.id && effectiveDone(task))}
                   look={task._mins != null ? taskLook({ startMs: dayStartMs + task._mins * 60000, endMs: dayStartMs + (task._mins + (task._dur || 0)) * 60000 }, wlCheckins) : null}
                   layers={null}
-                  sameTimeAs={(prev && !prev.isBlock && prev._mins != null && task._mins != null && prev._dur && task._mins < prev._mins + prev._dur && task._mins >= prev._mins) ? (prev.title || stripTimePrefix(prev.label || '') || 'the one above') : null}
+                  sameTimeAs={null}
                   task={task} categories={categories} status={task._status} now={now}
                   routineTint={myTint} tintOpacity={inBlockId ? filmOpacity(task._mins, tEnd, blockById(inBlockId)) : 0.5} outerTints={myOuter}
                   filmTop={!prevSameRoutine && !joinHead && !routineIsBand} filmBottom={!nextSameRoutine && !joinTail}

@@ -34,4 +34,9 @@ const morning = [
 ]
 eq('woke at 7:57: the day slides an hour, class and hand-ticked things stay', F.wakeShiftPlan(morning, 477), { pivotId: 'rise', delta: 60, ids: ['rise', 'walk', 'bfast', 'clock', 'work'] })
 eq('up on time, or barely late: nothing moves', [F.wakeShiftPlan(morning, 415), F.wakeShiftPlan(morning, 432)], [null, null])
+console.log('— arrived late —')
+eq('Work reached 74 min late: Clock In, the thaw and email follow; class, a hand-moved task and the evening stay', F.arrivalShifts(
+  [{ id: 'work', planned: 510, end: 1060, delta: 74 }],
+  [{ id: 'clock', base: 510 }, { id: 'thaw', base: 510 }, { id: 'email', base: 570 }, { id: 'class', base: 840, tag: 'class' }, { id: 'stain', base: 690, moved: true }, { id: 'walk', base: 1110 }, { id: 'work', base: 510 }, { id: 'bfast', base: 455 }],
+), { clock: 584, thaw: 584, email: 644 })
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)

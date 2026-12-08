@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Getting to work late moves what was planned at work; the orange "Overlaps" and "same time as" notes are gone',
+    changes: [
+      'When you arrive somewhere later than its block was planned (Work at 9:44, not 8:30), everything planned inside that block starts from when you got there: Clock In, the thaw, checking email, each later by the same amount. Fixed things (a class) stay where they are, and so does anything you already moved by hand that day',
+      'The orange "Overlaps …" lines under block names and the "SAME TIME AS …" tags on tasks are removed. Overlapping blocks still show a slightly deeper tint where they cross',
+      'A task no longer turns into a container just because a block begins before it ends (the MCAT walk around Morning routine). It only does when most of that block falls inside it',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Blocks stop swallowing each other; the side tab is its own panel; sleep shows as the night, not a mood',
     changes: [
       'A block could "swallow" the next block that started while it was still going, and stretch over it. That chained: Morning routine took in the thaw, the thaw took in Work, Work ran into After Work, so the morning routine claimed to overlap the evening and everything sat inside the wrong thing. Now one only holds another when most of the later one falls inside it, and Work (a place you were at) is never swallowed',

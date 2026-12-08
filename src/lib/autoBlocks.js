@@ -38,7 +38,9 @@ export function autoBlockIds(items) {
       if (xDur < cDur && x.start >= c.start && x.start < cEnd && x.start + xDur <= cEnd) return true
       // A block that starts while this is still going is swallowed by it
       // (staining that runs into After Work), however long the block runs.
-      return !!x.block && x.start > c.start && x.start < cEnd
+      // …when most of that block falls inside this (a real run-over), not
+      // when a block merely begins before this ends.
+      return !!x.block && x.start > c.start && x.start < cEnd && (x.start + xDur - cEnd) < cDur
     })
     if (holds) out.add(c.id)
   }
