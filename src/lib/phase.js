@@ -176,7 +176,13 @@ export function scoreDay(f) {
   const upPts = up.reduce((a, r) => a + r.pts, 0), downPts = down.reduce((a, r) => a + r.pts, 0)
   let state = 'unknown'
   if (hasData) {
-    if (upPts >= DAY_THRESHOLD && downPts >= DAY_THRESHOLD) state = 'mixed'
+    // Mixed is a strong word: a day only reads as mixed when the highs and the
+    // lows both came from what you said about your mood (a high and a low that
+    // each felt unwell, a long swing, a song you tied to mixed, your own word
+    // for it), not from a late night on one side and a low check-in on the other.
+    // Otherwise the stronger side is the read.
+    const saidBoth = (sickHigh && sickLow) || (moods.length >= 2 && Math.max(...moods) - Math.min(...moods) >= 3) || !!(f.songs && f.songs.mixed)
+    if (upPts >= DAY_THRESHOLD && downPts >= DAY_THRESHOLD) state = saidBoth ? 'mixed' : (downPts >= upPts ? 'depressive' : 'manic')
     else if (upPts >= DAY_THRESHOLD) state = 'manic'
     else if (downPts >= DAY_THRESHOLD) state = 'depressive'
     else if (flat >= 2) state = 'apathetic'
@@ -208,7 +214,7 @@ export function currentRead(days, { window = 5 } = {}) {
   let state = 'unknown'
   if (lastSaid && (lastSaid === newest || lastSaid === recent[recent.length - 2])) state = lastSaid.state
   else if (known.length < 2) state = 'unknown'
-  else if (count('mixed') >= 2 || (count('manic') >= 2 && count('depressive') >= 2)) state = 'mixed'
+  else if (count('mixed') >= 2) state = 'mixed'
   else if (count('manic') + count('mixed') >= 2 && count('manic') >= count('depressive')) state = 'manic'
   else if (count('depressive') + count('mixed') >= 2) state = 'depressive'
   else if (count('apathetic') >= 2) state = 'apathetic'

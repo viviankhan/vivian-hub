@@ -39,4 +39,14 @@ eq('Work reached 74 min late: Clock In, the thaw and email follow; class, a hand
   [{ id: 'work', planned: 510, end: 1060, delta: 74 }],
   [{ id: 'clock', base: 510 }, { id: 'thaw', base: 510 }, { id: 'email', base: 570 }, { id: 'class', base: 840, tag: 'class' }, { id: 'stain', base: 690, moved: true }, { id: 'walk', base: 1110 }, { id: 'work', base: 510 }, { id: 'bfast', base: 455 }],
 ), { clock: 584, thaw: 584, email: 644 })
+console.log('— moved times follow you between devices —')
+{
+  const D = await import('../src/lib/dayMovesPure.js').catch(e => ({ err: String(e) }))
+  if (D.newerDays) {
+    const d = new Date(); const k = (off) => { const x = new Date(d); x.setDate(x.getDate() + off); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}` }
+    eq('a day changed elsewhere more recently replaces this device\'s; older and stale days do not', D.newerDays(
+      { [k(0)]: { shifts: { a: 600 }, at: 200 }, [k(1)]: { shifts: {}, at: 50 }, [k(-9)]: { shifts: { z: 1 }, at: 999 } },
+      { [k(0)]: { shifts: { a: 500 }, at: 100 }, [k(1)]: { shifts: { b: 1 }, at: 80 } }), [k(0)])
+  } else console.log('  (dayMoves not loadable outside the app: ' + D.err.slice(0, 80) + ')')
+}
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)

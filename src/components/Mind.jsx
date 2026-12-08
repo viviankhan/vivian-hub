@@ -388,6 +388,13 @@ export function useMindWatch({
       onLater={() => { setAskedIn(false); setSnoozedUntil(Date.now() + SNOOZE_MS) }}
       onNever={() => { setAskedIn(false); markAnswered([...nudge.keys, `nudge:${today}:off`]) }} />
   }
+  // The nightly report, if you asked for one: once an evening, after the hour
+  // you chose, behind any question Bloom is already asking.
+  const [reportSeen, setReportSeen] = useState(() => { try { return localStorage.getItem('bloom_night_report') || '' } catch { return '' } })
+  if (!overlay && mind && rules.nightReport && !blocked && new Date(now).getHours() >= rules.nightReportHour && reportSeen !== today) {
+    const close = () => { try { localStorage.setItem('bloom_night_report', today) } catch {} setReportSeen(today) }
+    overlay = <NightReport read={read} today={today} lastNight={lastNight} use={usage[today] || null} songs={music[today] || null} onClose={close} />
+  }
   const card = mind ? (<>
     <MindCard read={read} days={days} today={today} lastNight={lastNight} usualBed={usualBedOffset(nights)}
       rules={rules} sessions={sessions} music={music} songTags={songTags || {}} onTagSong={tagSong}
@@ -399,6 +406,31 @@ export function useMindWatch({
       onMorning={() => setForced(true)} />
   </>) : null
   return { card, overlay, read, lastNight, plays }
+}
+
+// ── Tonight's report ───────────────────────────────────────────
+// The day as Bloom saw it, in a few lines: the read and why, last night's
+// sleep, the phone, the songs. Shown once an evening when switched on; the
+// same things live in Informatics → How you're running at any time.
+function NightReport({ read, today, lastNight, use, songs, onClose }) {
+  const meta = STATE_META[read?.state] || STATE_META.unknown
+  const why = (read?.why || []).slice(0, 4)
+  const slept = lastNight && !lastNight.noSleep && Number.isFinite(lastNight.sleepMins) ? `Slept about ${hm(Math.round(lastNight.sleepMins))}${lastNight.wakeMs ? `, up around ${fmtClock(lastNight.wakeMs)}` : ''}` : lastNight?.noSleep ? 'No sleep last night' : null
+  const phone = use ? `Phone: about ${hm(use.mins)} across ${use.opens} open${use.opens === 1 ? '' : 's'}${use.apps?.[0] ? `, most in ${use.apps[0].app}` : ''}` : null
+  const heard = songs ? `${songs.count} song${songs.count === 1 ? '' : 's'}${songs.tracks?.[0] ? `, most played ${songs.tracks[0].track}` : ''}` : null
+  return (
+    <div className="mind-scrim">
+      <div className="mind-sheet" role="dialog" aria-label="Tonight's report" data-testid="night-report">
+        <div className="mind-sub">{new Date(today + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}</div>
+        <div className="mind-ask">Tonight’s report</div>
+        <p className="mind-sub"><b style={{ color: meta.color }}>{read?.state && read.state !== 'unknown' ? meta.label : 'Not enough to say'}</b>{read?.state && read.state !== 'unknown' && meta.blurb ? ` · ${meta.blurb}` : ''}</p>
+        {why.length > 0 && <ul className="mind-list">{why.map((w, i) => <li key={i}>{typeof w === 'string' ? w : w.text}</li>)}</ul>}
+        {[slept, phone, heard].filter(Boolean).map((line, i) => <p key={i} className="mind-sub" style={{ margin: '4px 0' }}>{line}</p>)}
+        <p className="mind-sub" style={{ color: 'var(--muted)', fontSize: 12 }}>The full picture is in Informatics → How you’re running. This is a read from what was recorded, not a diagnosis.</p>
+        <div className="mind-links"><button type="button" className="rail-log" data-testid="night-report-close" onClick={onClose}>Close</button></div>
+      </div>
+    </div>
+  )
 }
 
 // ── "How do you feel about it?" ────────────────────────────────
@@ -839,6 +871,7 @@ function MindSettings({ rules, onRules, lastfm, musicNote, onSyncMusic, onLastfm
           onClick={e => e.stopPropagation()} onChange={e => e.target.value && onRules({ lateAfter: e.target.value })} />
       </Toggle>
       <Toggle on={rules.askMissed} onChange={v => onRules({ askMissed: v })}>Ask how I feel when I miss something I planned</Toggle>
+      <Toggle on={rules.nightReport} onChange={v => onRules({ nightReport: v })}>Give me a nightly report (once an evening, after {rules.nightReportHour > 12 ? rules.nightReportHour - 12 : rules.nightReportHour} PM, when I open Bloom)</Toggle>
       <Toggle on={rules.askCheckins} onChange={v => onRules({ askCheckins: v })}>Ask for a mood check-in when my day gives a reason to (late phone use, long video, back from the gym, nothing logged, up too late for tomorrow)</Toggle>
       <label className="mind-field">
         <span>Sleep I need before my first thing (hours)</span>

@@ -13,6 +13,7 @@
 // lib/skills.js, lib/wellness.js and lib/timeframe.js; this file only lays it out.
 // ─────────────────────────────────────────────────────────────
 import { useMemo, useState } from 'react'
+import PlacesDay from './PlacesDay.jsx'
 import { Icon } from './IconPicker.jsx'
 import { Glyph } from '../lib/glyphs.jsx'
 import Segmented, { useRememberedView } from './Segmented.jsx'
@@ -36,6 +37,7 @@ const VIEWS = [
   { id: 'places', label: 'Places',      glyph: 'pin' },
   { id: 'screen', label: 'Phone',       glyph: 'phone' },
   { id: 'body',   label: 'Mind & body', glyph: 'pulse' },
+  { id: 'state',  label: 'How you’re running', glyph: 'sparkle' },
 ]
 const DUR_CHIPS = [15, 30, 45, 60, 90, 120]
 const sessions = (n) => `${n} session${n === 1 ? '' : 's'}`
@@ -190,7 +192,7 @@ function LogTimeCard({ categories, onSave, onClose }) {
 }
 
 // ── The tab ────────────────────────────────────────────────────
-export default function Informatics({ commitments = [], recurringTasks = [], completions = {}, log = [], categories = [], timeLogs = [], addTimeLog, deleteTimeLog, wlCheckins = [], wlEffects, wlEpisodes = [], placeStops = [], appUse = [] }) {
+export default function Informatics({ commitments = [], recurringTasks = [], completions = {}, log = [], categories = [], timeLogs = [], addTimeLog, deleteTimeLog, wlCheckins = [], wlEffects, wlEpisodes = [], placeStops = [], appUse = [], stateCard = null, placesExtras = null }) {
   const tf = useTimeframe()
   const [view, setView] = useRememberedView('bloom_insights_view', 'time', VIEWS.map(v => v.id))
   const [query, setQuery] = useState('')
@@ -625,7 +627,14 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
         )
       )}
 
-      {view === 'places' && <PlacesInsights data={placeData} phrase={inRange} />}
+      {view === 'places' && (<>
+        {/* Today's places, moved here from the top of the day. */}
+        <PlacesDay stops={placeStops} dateKey={new Date().toLocaleDateString('en-CA')} extras={placesExtras} />
+        <PlacesInsights data={placeData} phrase={inRange} />
+      </>)}
+      {/* Bloom's read on how you're running, with sleep, phone, songs and its
+          settings. It used to sit at the top of Today. */}
+      {view === 'state' && (stateCard || <div className="in-empty">Nothing to read yet.</div>)}
       {view === 'screen' && <ScreenInsights sessions={appUse} from={tf.from} to={tf.to} phrase={inRange} />}
 
       {view === 'body' && (<>

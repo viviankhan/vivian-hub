@@ -48,6 +48,8 @@ export function normalizeMind(blob) {
       lateAfter: hhmm(r.lateAfter, DEFAULT_MIND_RULES.lateAfter),
       askMissed: r.askMissed !== false,
       askCheckins: r.askCheckins !== false,
+      nightReport: r.nightReport === true,          // an optional evening summary (the read, sleep, phone, songs)
+      nightReportHour: num(r.nightReportHour, 17, 23, 21),
       sleepNeedHours: num(r.sleepNeedHours, 4, 12, 8),
       missGraceMins: num(r.missGraceMins, 5, 240, 30),
       askLate: r.askLate !== false,

@@ -5,6 +5,16 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Today is just your day: the location card and the read moved to Informatics; moved times follow you between devices; an optional nightly report',
+    changes: [
+      'The "where you are" card and the "how you\'re running" card are gone from the top of Today. Places are in Informatics → Places; the read, with sleep, phone, songs and its settings, is in Informatics → How you\'re running',
+      '"Mixed" is now only said when your own check-ins show a high and a low together (or you tied songs to it, or said so yourself). A late night plus one low check-in reads as low, and days that merely alternate are not called mixed',
+      'Times you move for a day are saved to your account, so the computer shows the same shifted day as the phone. Before, each device kept its own, which is why Clock In and Check email sat at their old times on the computer',
+      'Nightly report, off unless you switch it on (Informatics → How you\'re running → Details → the gear): once an evening after 9 PM, opening Bloom shows the day in a few lines: the read and why, last night\'s sleep, the phone, the songs',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Songs show as album covers in the side tab',
     changes: [
       'The songs lane now shows the album cover where you started listening to it, in place of the green note and line. An album played through is one cover; tap it for the song and time',

@@ -10,6 +10,7 @@ import PlacesDay from './PlacesDay.jsx'
 import { elsewhereDuring } from '../lib/placeLog.js'
 import { isFixed, fixedFor, wakeShiftPlan, arrivalShifts } from '../lib/fixed.js'
 import { firstUseOn } from '../lib/usage.js'
+import { pushDayMoves, dayMovesPulled, DAY_MOVES_EVENT } from '../lib/dayMoves.js'
 import { taskLook, layersFor, pillPath, bandClip, veilCss } from '../lib/dayLayers.js'
 import { appColor, isVideoApp } from '../lib/usage.js'
 import { findSameEvent, findReplaced, sameOutings } from '../lib/sameEvent.js'
@@ -1479,6 +1480,22 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     setDeleted(ra('vivian_deleted_' + viewDate))
     setTimeOverrides(ro('vivian_timeshift_' + viewDate))
   }, [viewDate])
+  // Moved times are carried between your devices (lib/dayMoves.js): send this
+  // day's when they change here, and re-read them when another device's arrive.
+  const [movesVer, setMovesVer] = useState(0)
+  useEffect(() => {
+    const h = () => {
+      setMovesVer(v => v + 1)
+      try { const next = JSON.parse(localStorage.getItem('vivian_timeshift_' + viewDate) || '{}'); setTimeOverrides(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next)) } catch {}
+    }
+    window.addEventListener(DAY_MOVES_EVENT, h)
+    return () => window.removeEventListener(DAY_MOVES_EVENT, h)
+  }, [viewDate])
+  useEffect(() => {
+    if (!dayMovesPulled()) return        // never upload before seeing what is already there
+    const t = setTimeout(() => pushDayMoves(viewDate, timeOverrides), 700)
+    return () => clearTimeout(t)
+  }, [timeOverrides, viewDate, movesVer])
 
   // Recurring instances for this day come from the SAME shared computation the
   // Week and Calendar use, so all three agree. Legacy per-date localStorage
@@ -1815,7 +1832,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // (lib/fixed.js wakeShiftPlan). Once a day, never after you have already
   // moved things yourself, and Undo puts it back.
   useEffect(() => {
-    if (!isToday || wokeMs == null) return
+    if (!isToday || wokeMs == null || !dayMovesPulled()) return   // wait for moves made on another device
     const flag = 'bloom_wake_shift_' + dateKey
     try { if (localStorage.getItem(flag)) return } catch { return }
     if (Object.keys(timeOverrides || {}).length || !tasksWithStatus.length) return
@@ -1827,7 +1844,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     if (!plan) return
     const pivot = tasksWithStatus.find(t => t.id === plan.pivotId)
     if (pivot) applyTimeShift(pivot, plan.delta, plan.ids)
-  }, [wokeMs, isToday, dateKey, (recurringTasks || []).length + (commitments || []).length])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [wokeMs, isToday, dateKey, movesVer, (recurringTasks || []).length + (commitments || []).length])   // eslint-disable-line react-hooks/exhaustive-deps
   const bandVeil = (a, b, base) => { const lk = taskLook({ startMs: dayStartMs + a * 60000, endMs: dayStartMs + b * 60000 }, wlCheckins); return lk ? veilCss(lk, BAND_VEIL, base) : null }
   // Ticked by you (or by something you answered), as opposed to ticked by the
   // clock because its time went by. Only the first stays put when the day shifts.
@@ -3284,7 +3301,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           <div style={{ fontSize:11, color:'var(--muted)', marginTop:7, lineHeight:1.4 }}>Unchecked: a one-off goes to Inbox tasks; a repeating one is skipped today.</div>
         </section>
       )}
-      <PlacesDay stops={placeStops} dateKey={dateKey} extras={isToday ? placesExtras : null} />
+      {/* Where you are and where you've been now lives in Informatics → Places,
+          and in the side tab's places lane; the day itself stays clear of it. */}
       {hiddenHere.length > 0 && (
         <details data-testid="hidden-here" style={{ margin:'0 0 12px', padding:'10px 14px', borderRadius:16, background:'var(--card, white)', border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif' }}>
           <summary style={{ cursor:'pointer', fontSize:13.5, color:'var(--text)' }}>
