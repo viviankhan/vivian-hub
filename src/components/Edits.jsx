@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Removing a condition from the list is one tap',
+    changes: [
+      'Under the condition tiles ("What are you feeling in your body or mind?") there is now an "Edit list" button. Tap it and every tile shows a ✕; tap the ✕ to remove that one, then "Done". Before, the only way was a long press on the tile',
+      'Removing one takes it off the list only. Anything you already logged with it stays in your history',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Covers are looked up online when a song arrives without one',
     changes: [
       'Songs that came through with no cover (most of them, it turned out) now have theirs found online: Bloom asks the iTunes catalogue for the song and uses its artwork, in the songs popup and on the lane',

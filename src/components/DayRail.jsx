@@ -1273,6 +1273,7 @@ function StatusSheet({ effects, episodes, byId, timed, isToday, dayName, onAdd, 
   // Long-press a condition tile to arm its delete ✕; the "＋" tile opens a
   // compact new-condition form (name · kind · colour · icon).
   const [armed, setArmed] = useState(null)
+  const [editing, setEditing] = useState(false)   // "Edit list": every tile shows its ✕
   const holdRef = useRef(null)
   const longFired = useRef(false)
   const startHold = (id) => { longFired.current = false; clearTimeout(holdRef.current); holdRef.current = setTimeout(() => { longFired.current = true; setArmed(id) }, 450) }
@@ -1308,26 +1309,34 @@ function StatusSheet({ effects, episodes, byId, timed, isToday, dayName, onAdd, 
           return (
             <span key={f.id} className="rail-fxpick-wrap">
               <button className={`rail-fxpick ${pick === f.id ? 'sel' : ''} ${on ? 'on' : ''} ${armed === f.id ? 'armed' : ''}`} disabled={lock}
-                onClick={() => { if (longFired.current) { longFired.current = false; return } if (armed) { setArmed(null); return } setPick(f.id) }}
+                onClick={() => { if (longFired.current) { longFired.current = false; return } if (editing) return; if (armed) { setArmed(null); return } setPick(f.id) }}
                 onPointerDown={() => !lock && startHold(f.id)} onPointerUp={endHold} onPointerLeave={endHold}
                 onContextMenu={ev => ev.preventDefault()}
                 style={pick === f.id ? { borderColor: f.color, background: `color-mix(in srgb, ${f.color} 16%, #fff)` } : undefined}>
                 <span className="rail-fxpick-ico" style={{ background: f.color, color: iconColorOn(f.color) }}><EffectIcon icon={f.icon} size={15} /></span>
                 <span>{f.name}</span>
               </button>
-              {armed === f.id && (
-                <button className="rail-emo-del" title="Remove this condition"
-                  onClick={ev => { ev.stopPropagation(); onDeleteEffect?.(f.id); setArmed(null) }}>✕</button>
+              {(armed === f.id || (editing && !on)) && (
+                <button className="rail-emo-del" title="Remove this condition" aria-label={`Remove ${f.name}`} data-testid="fx-del"
+                  onClick={ev => { ev.stopPropagation(); onDeleteEffect?.(f.id); setArmed(null); if (pick === f.id) setPick(null) }}>✕</button>
               )}
             </span>
           )
         })}
-        {!draft && (
+        {!draft && !editing && (
           <button className="rail-fxpick rail-fxpick-add" onClick={openAdd} title="Add a condition">
             <span className="rail-fxpick-plus">＋</span>
           </button>
         )}
       </div>
+      {/* Removing one used to need a long press nobody could find. */}
+      {options.length > 0 && !draft && (
+        <button type="button" className="rail-addnote" data-testid="fx-edit" style={{ alignSelf: 'flex-end' }}
+          onClick={(e) => { e.stopPropagation(); setArmed(null); setEditing(v => !v) }}>
+          {editing ? 'Done' : 'Edit list'}
+        </button>
+      )}
+      {editing && <div className="rail-gap-ask soft">Tap ✕ to remove one from this list. What you already logged with it stays.</div>}
 
       {draft && (
         <div className="rail-fx-adder" onClick={e => e.stopPropagation()}>

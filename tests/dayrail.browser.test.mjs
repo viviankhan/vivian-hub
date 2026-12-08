@@ -143,6 +143,16 @@ await page.click('.rail-blob-btn')
 await page.waitForTimeout(400)
 await page.click('.rail-bub-lotus')
 await page.waitForTimeout(300)
+{
+  // "Edit list": every tile shows a ✕; one tap removes that condition.
+  const before = await page.locator('.rail-fxpick-wrap').count()
+  await page.click('[data-testid="fx-edit"]'); await page.waitForTimeout(200)
+  eq('Edit list puts a ✕ on every condition that is not running right now', await page.locator('[data-testid="fx-del"]').count(), before - await page.locator('.rail-fxpick.on').count())
+  await page.locator('[data-testid="fx-del"]').last().click(); await page.waitForTimeout(300)
+  eq('one tap on ✕ removes it from the list', await page.locator('.rail-fxpick-wrap').count(), before - 1)
+  await page.click('[data-testid="fx-edit"]'); await page.waitForTimeout(200)
+  eq('Done puts the list back to normal', await page.locator('[data-testid="fx-del"]').count(), 0)
+}
 await page.click('.rail-fxpick >> nth=0')
 await page.waitForTimeout(300)
 await page.click('.rail-when-add')
