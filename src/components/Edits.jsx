@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Look up a person and see every time they appear',
+    changes: [
+      'Bloom now reads who a task was with: the "with" field, a name leading the title ("Jacob: continue the stain"), or "with Jacob Ray" in the title or description. A first name and a full name are treated as one person',
+      'Informatics lists your people under the question box with the time logged with each. Tap one, or ask "Jacob" or "Jacob Ray CLL", and you get every finished session with them, the total, and what it went on',
+      'This is people only so far. Places already have their own view; tagging things and actions the same way is not built yet',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'The day shows its layers: mood on the tasks, media on the rail, same-time things nested',
     changes: [
       'Each task now carries the mood it sat in. Its pill is lighter where you were high and darker where you were low, sliding from one to the other between your check-ins. A high that felt unhealthy makes it spiky; a low that felt unhealthy makes it drip. Container blocks do the same across their whole wash',

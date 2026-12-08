@@ -24,6 +24,7 @@ import PlacesInsights, { usePlaceInsights, fmtHM } from './PlacesInsights.jsx'
 import { computeEntries, filterByDates, aggregate, answerQuestion, fmtHours, decimalHours } from '../lib/insights.js'
 import { computeSkills, skillCoverage, skillTrend } from '../lib/skills.js'
 import { computeTopics } from '../lib/topics.js'
+import { tagPeople, computePeople, findPerson } from '../lib/people.js'
 import {
   DEFAULT_EFFECTS, moodMeta, fmtDuration, keyToDate,
   moodSeriesBetween, moodSummary, effectTotalsBetween,
@@ -200,8 +201,10 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
   const [allTopics, setAllTopics] = useState(false)  // show every topic row, not just the top ones
 
   // ── Time & skills ────────────────────────────────────────────
+  // Every entry also carries who it was with (lib/people.js), so a person can
+  // be looked up like a topic.
   const allEntries = useMemo(
-    () => computeEntries({ log, commitments, recurringTasks, completions, timeLogs }),
+    () => tagPeople(computeEntries({ log, commitments, recurringTasks, completions, timeLogs }), (commitments || []).map(c => c.person).filter(Boolean)),
     [log, commitments, recurringTasks, completions, timeLogs],
   )
   const entries = useMemo(() => filterByDates(allEntries, tf.from, tf.to), [allEntries, tf.from, tf.to])
@@ -213,7 +216,23 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
   const topics = useMemo(() => computeTopics(entries, { max: Infinity }), [entries])
   const namedTopics = topics.filter(t => !t.fallback).length
   // Asking for a topic by its exact name answers with that row's own sessions.
-  const answer = useMemo(() => asked ? answerQuestion(entries, asked, categories, { topics }) : null, [asked, entries, categories, topics])
+  const people = useMemo(() => computePeople(entries), [entries])
+  const answer = useMemo(() => {
+    if (!asked) return null
+    // "Jacob", "Jacob Ray CLL": everything logged with that person, narrowed
+    // by any other words in the question.
+    const who = findPerson(people, asked)
+    if (who) {
+      const text = (e) => `${e.title} ${e.desc || ''} ${e.subs || ''}`.toLowerCase()
+      const mine = who.person.entries.filter(e => who.words.every(w => text(e).includes(w)))
+      if (mine.length) {
+        const agg = aggregate(mine, categories)
+        return { type: 'topic', topic: [who.person.name, ...who.words.map(w => w.toUpperCase())].join(' · '), totalMins: agg.totalMins, sessions: mine.length, days: agg.days,
+          byCategory: agg.byCategory, byTask: agg.byTask.slice(0, 8), skills: computeSkills(mine, categories).slice(0, 6), entries: mine }
+      }
+    }
+    return answerQuestion(entries, asked, categories, { topics })
+  }, [asked, entries, categories, topics, people])
 
   // Momentum: the window against the same number of days before it (a week
   // against the week before, by default); and how much of the tracked time
@@ -316,6 +335,14 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
             placeholder="How many hours did I spend on…" aria-label="Ask about your time" />
           <button type="button" className="in-primary" onClick={() => ask()} disabled={!query.trim()}>Ask</button>
         </div>
+        {people.length > 0 && (
+          <div className="in-try" data-testid="in-people">
+            <span className="in-try-label">People</span>
+            {people.slice(0, 6).map(p => (
+              <button type="button" key={p.name} className="in-pill" onClick={() => ask(p.name)}>{p.name} · {fmtHours(p.mins)}</button>
+            ))}
+          </div>
+        )}
         {suggestions.length > 0 && (
           <div className="in-try">
             <span className="in-try-label">Try</span>
