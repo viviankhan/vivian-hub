@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Fixed: a stop somewhere unnamed was swallowed by the drive home',
+    changes: [
+      'Checked against the real check-ins from Dec 7: the 47 minutes at the gym were still being read as part of one 58-minute car ride, because leaving an unnamed place turned the whole stay into the trip. A stay of five minutes or more now keeps its own time, and the trip home starts when you were last seen there',
+      'That stay shows as an unnamed spot until you label it. Bloom will ask; name it and pick Exercise, and from then on it reads as climbing',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'No Shortcuts needed: Bloom reads the phone from the location app',
     changes: [
       'OwnTracks already sends the battery level and whether the phone is charging with every report. Bloom now uses that: it knows when you plugged in, when you unplugged, and when the battery was falling fast because you were on the phone. Each one is a moment you were awake, so bedtimes and wake-ups get more accurate with nothing for you to set up',

@@ -153,6 +153,14 @@ console.log('\n— riding —')
   eq('so the hour is at the gym, not in the car', gymRows.slice(-2).map(r => [r.label, r.kind, r.mins]), [['In the car', 'travel', 2], ['Roca', 'stay', 86]])
   const left = seenAs([...toGym, road('2026-12-08T20:40', 44.0340, -92.4600), ping('2026-12-08T20:46', HOME)])
   eq('the next check-in elsewhere closes the gym stay', [left[2].name, Math.round((left[2].end - left[2].start) / 60000), left[4].name], ['Roca', 96, 'Heritage Manor'])
+  // Dec 7 for real: drove to the gym (nowhere named), stayed 47 minutes, drove home.
+  const HOME2 = { name: 'Home', lat: 44.04857, lng: -92.49244, radius: 100 }
+  const z = (t, lat, lng) => ({ kind: 'ping', lat, lng, at: `2026-12-08T${t}Z` })
+  const night = P.checkinStops([z('01:57:43', 44.04924, -92.49175), z('01:58:15', 44.053149, -92.494024), z('02:03:17', 44.095572, -92.511331), z('02:07:18', 44.088707, -92.511869),
+    z('02:54:10', 44.088874, -92.512251), z('02:56:04', 44.093746, -92.514069), z('02:57:46', 44.077828, -92.507792), z('03:01:05', 44.048129, -92.49104), z('03:01:27', 44.04877, -92.49226)], [HOME2], { now: Date.parse('2026-12-08T05:15:00Z') })
+  const nightRows = dayPath(night, { from: Date.parse('2026-12-07T06:00:00Z'), to: Date.parse('2026-12-08T06:00:00Z'), now: Date.parse('2026-12-08T05:15:00Z'), ...how })
+  eq('the gym hour is a stay between two drives, not one long drive', nightRows.slice(-4).map(r => [r.kind, r.label, r.mins]),
+    [['travel', 'In the car', 9], ['stay', 'Unnamed spot', 47], ['travel', 'In the car', 7], ['stay', 'Home', 134]])
   // Nowhere named nearby: still a stay where it ended, to be named later.
   const odd = seenAs([ping('2026-12-08T12:00', HOME), road('2026-12-08T12:04', 44.0300, -92.4400), road('2026-12-08T12:09', 44.0300, -92.4000)], ms('2026-12-08T13:30'))
   eq('an arrival nowhere named is an unnamed stay there', [odd.length, odd[2].key, odd[2].trip || false, odd[2].lat, odd[2].start], [3, null, false, 44.03, ms('2026-12-08T12:09')])

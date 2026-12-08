@@ -151,6 +151,19 @@ export function checkinStops(events, places, { now = Date.now() } = {}) {
         }
         if (still) { seen(last, p); continue }
       }
+      // Setting off from somewhere you'd been sitting a while: that stay keeps
+      // its own time, and the trip starts when you were last seen there. (It
+      // used to turn the whole stay into part of the trip: an hour at the gym
+      // read as an hour in the car.)
+      if (!last.trip && (last.lastAt - last.start >= STILL_MS) && (dt < IN_TRANSIT_GAP_MS || legSpeed >= TRIP_SPEED)) {
+        const at = last.lastAt
+        last.end = at
+        const trip = { key: null, name: '', lat: last.pLat, lng: last.pLng, start: at, end: null, lastAt: at, pLat: last.pLat, pLng: last.pLng,
+          track: [[last.pLat, last.pLng]], from: null, trip: true, moved: d, speed: legSpeed || 0, aLat: p.lat, aLng: p.lng, aAt: p.at }
+        seen(trip, p)
+        stops.push(trip)
+        continue
+      }
       // On the move: a string of unnamed check-ins is one trip, not a dozen stops.
       if (dt < IN_TRANSIT_GAP_MS || legSpeed >= TRIP_SPEED) {
         last.moved = (last.moved || 0) + distanceMeters(last.trip ? { lat: last.aLat, lng: last.aLng } : last, p)   // progress, from the last anchor
