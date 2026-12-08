@@ -55,3 +55,23 @@ export function isSameEvent(a, existing, { owner = [] } = {}) {
 export function findSameEvent(a, items, opts) {
   return (items || []).find(c => !c.block && isSameEvent(a, c, opts)) || null
 }
+
+// A new FIXED thing replaces the old copies of itself. Returns every existing
+// item on that day with the same name (ignoring case, punctuation and a
+// leading "~") whose time overlaps the new one's window, or that has no time
+// at all. Stricter than isSameEvent on the name, looser on the clock: a class
+// re-sent at its corrected hour still clears the stale one.
+const plain = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+export function findReplaced(a, items) {
+  const name = plain(a?.title ?? a?.text)
+  const s1 = mins(a?.time)
+  if (!name || !a?.date) return []
+  const e1 = s1 == null ? null : s1 + (a.durationMins || 60)
+  return (items || []).filter(c => {
+    if (c.date !== a.date || plain(c.title ?? c.text) !== name) return false
+    const s2 = mins(c.time)
+    if (s1 == null || s2 == null) return true
+    const e2 = s2 + (c.durationMins || 60)
+    return s2 < e1 && s1 < e2
+  })
+}

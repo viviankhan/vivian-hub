@@ -8,10 +8,10 @@ import { bloomBurst } from '../lib/bloom.js'
 import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
 import { elsewhereDuring } from '../lib/placeLog.js'
-import { isFixed } from '../lib/fixed.js'
+import { isFixed, fixedFor } from '../lib/fixed.js'
 import { taskLook, layersFor, pillPath, bandClip, veilCss } from '../lib/dayLayers.js'
 import { appColor, isVideoApp } from '../lib/usage.js'
-import { findSameEvent } from '../lib/sameEvent.js'
+import { findSameEvent, findReplaced } from '../lib/sameEvent.js'
 import { atPlace } from '../lib/locationCheck.js'
 import AiAssistant, { useAssistantQueue, runQueued, decoratePlan } from './AiAssistant.jsx'
 import { startQueue, unseenCount, workingCount, readyCount, itemLabel } from '../lib/assistantQueue.js'
@@ -2048,7 +2048,14 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       const fits = lead && !t.isBlock && t._mins >= lead._mins && t._mins < lead._mins + lead._dur
         && (t._dur || 0) <= lead._dur && (bandOf(t)?.id || null) === (bandOf(lead)?.id || null)
       if (fits) { companionsOf.get(lead.id).push(t); companionIds.add(t.id); continue }
-      lead = (t._dur >= 30 && !t.isBlock) ? t : null
+      // Two things starting at the same minute where the second is the
+      // longer one: it hosts, and the first sits inside it.
+      if (lead && !t.isBlock && t._mins === lead._mins && (t._dur || 0) > (lead._dur || 0)
+          && !companionsOf.get(lead.id).length && (bandOf(t)?.id || null) === (bandOf(lead)?.id || null)) {
+        companionsOf.delete(lead.id); companionsOf.set(t.id, [lead]); companionIds.add(lead.id); lead = t
+        continue
+      }
+      lead = (t._dur >= 10 && !t.isBlock) ? t : null
       if (lead) companionsOf.set(lead.id, [])
     }
   }
@@ -2769,14 +2776,24 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         // A repeating task (a birthday, "gym every Mon & Thu") becomes a real
         // recurring series — the same template the add sheet's Repeat makes.
         const id = 'r-' + (Date.now() + idx) + '-' + Math.random().toString(36).slice(2, 6)
-        addRecurringTask(recurringFromTask(a, a.repeat, { id, today: todayKey() }))
+        addRecurringTask(recurringFromTask({ ...a, fixed: fixedFor(a) }, a.repeat, { id, today: todayKey() }))
         if (Array.isArray(a.reminders) && a.reminders.length) setItemReminders(id, a.reminders)
       } else if (a.kind === 'create') {
         // Already on the day under another name (a calendar screenshot of an
         // appointment Bloom has): fill in the one that's there instead of
         // adding the same visit twice. See lib/sameEvent.js.
-        const twin = findSameEvent({ title: a.title, date: a.date, time: a.time, durationMins: a.durationMins }, commitments)
+        // A fixed thing (a class, a meeting, an appointment) is the one true
+        // copy: older tasks with the same name in its timeframe are removed and
+        // this one takes their place, carrying over whether it was done.
+        const fixed = fixedFor(a)
+        const stale = fixed === true && deleteCommitment ? findReplaced({ title: a.title, date: a.date, time: a.time, durationMins: a.durationMins }, commitments) : []
+        const wasDone = stale.some(c => c.done)
+        stale.forEach(c => deleteCommitment(c.id))
+        const twin = stale.length ? null : findSameEvent({ title: a.title, date: a.date, time: a.time, durationMins: a.durationMins }, commitments)
         if (twin && updateCommitment) {
+          // Same visit under another name: keep the one that is there, and
+          // let it pick up the fixed tag if this one has it.
+          if (fixed === true && twin.fixed === undefined) updateCommitment(twin.id, { fixed: true })
           const extra = [a.description, (a.title || '').trim() && a.title.trim() !== (twin.text || '').trim() ? `Also listed as “${a.title.trim()}”.` : '']
             .filter(Boolean).filter(t => !(twin.description || '').includes(t))
           if (extra.length) updateCommitment(twin.id, { description: [twin.description, ...extra].filter(Boolean).join('\n') })
@@ -2790,7 +2807,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           id, text: a.title, date: a.date || null, time: a.time || null,
           durationMins: a.durationMins || null,
           cat: (a.categoryIds && a.categoryIds[0]) || null, cats: Array.isArray(a.categoryIds) ? a.categoryIds : [],
-          description: a.description || '', subtasks, done: loggedPast && isOver(a), person: null, prepMin: null,
+          description: a.description || '', subtasks, done: wasDone || (loggedPast && isOver(a)), person: null, prepMin: null,
+          ...(typeof fixed === 'boolean' ? { fixed } : {}),
           icon: a.icon || null, color: a.color || null,
           createdAt: new Date().toISOString(),
         }

@@ -5,6 +5,16 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Fixed tag on what you already have, and the assistant sets it on new things',
+    changes: [
+      'Everything already on your calendar that happens at a set time (classes, meetings, seminars, appointments, receptions, deadlines) now carries the Fixed tag, stamped once. You only set it by hand on new things, and you can take it off anything',
+      'The assistant decides fixed or not for each task it adds, from what the thing is. If it does not say, Bloom reads the name and label for clues ("meeting", "class", "appointment", "CTI"…). Either way the switch in the editor has the last word',
+      'When the assistant adds a fixed thing, older tasks with the same name in its timeframe that day are removed and the new one takes their place (it stays done if the old one was)',
+      'Two things at the same time nest more readily: the longer one hosts the other, down to short tasks, and when both start at the same minute the longer one is on top',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Push something later and the rest of the day follows; a Fixed time switch; the mood tint is a real gradient',
     changes: [
       'Move a task or a block later and everything after it that is not done moves down by the same amount, on its own. No list to tick through. Undo puts it all back. (This had stopped working when routines became blocks: only routine steps used to carry the day with them)',

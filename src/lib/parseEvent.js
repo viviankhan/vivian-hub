@@ -138,6 +138,7 @@ export function recurringFromTask(t, repeat, { id, today }) {
     endDate: r.endDate || null,
     ...(t.icon ? { icon: t.icon } : {}),
     ...(t.color ? { color: t.color } : {}),
+    ...(typeof t.fixed === 'boolean' ? { fixed: t.fixed } : {}),
   }
 }
 

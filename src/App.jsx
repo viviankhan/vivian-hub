@@ -80,6 +80,7 @@ import { TRIP_FRESH_MS } from './lib/placeStamps.js'
 import { tripMode, modeMeta, RIDE_EVENT } from './lib/ride.js'
 import { appSessions } from './lib/usage.js'
 import { routineBlocksPlan } from './lib/routineBlocks.js'
+import { guessFixed } from './lib/fixed.js'
 import { getSavedPlaces, getRecentPlaces, onSavedPlaces } from './lib/places.js'
 import { startVisitTracking, setExtraPlaces, setCheckinStops, getVisits, VISITS_EVENT } from './lib/visits.js'
 import { loadLifelog, isMedSync, setDayNote, getDayNote } from './lib/lifelog.js'
@@ -1638,6 +1639,28 @@ export default function App() {
       setCommitmentMeta_(prev => { const next = unfile(prev); if (next) setCommitmentMeta(next).catch(reportSaveError); return next || prev })
       if (routines.length) persistRoutines([])
     })()
+  }, [loading])   // eslint-disable-line react-hooks/exhaustive-deps
+
+  // One time: give what was already on the calendar its Fixed tag, so only new
+  // things ever need it set by hand. Anything whose label or name says it
+  // happens at a set time (a class, meeting, appointment, deadline…) and whose
+  // switch has never been touched gets fixed: true. See lib/fixed.js.
+  const fixedStamped = useRef(false)
+  useEffect(() => {
+    if (loading || fixedStamped.current) return
+    fixedStamped.current = true
+    try { if (localStorage.getItem('bloom_fixed_stamp_v1')) return; localStorage.setItem('bloom_fixed_stamp_v1', '1') } catch { return }
+    const today = todayStr()
+    const stamp = (prev, ids) => {
+      let touched = false
+      const next = { ...(prev || {}) }
+      for (const id of ids) if (typeof next[id]?.fixed !== 'boolean') { next[id] = { ...(next[id] || {}), fixed: true }; touched = true }
+      return touched ? next : null
+    }
+    const cIds = (commitments || []).filter(c => (!c.date || c.date >= today) && guessFixed({ text: c.text, cat: c.cat, cats: commitmentMeta[c.id]?.cats })).map(c => c.id)
+    const rIds = (recurringTaskRows || []).filter(r => (!r.endDate || r.endDate >= today) && guessFixed({ label: r.label, cat: r.cat })).map(r => r.id)
+    if (cIds.length) setCommitmentMeta_(prev => { const next = stamp(prev, cIds); if (next) setCommitmentMeta(next).catch(reportSaveError); return next || prev })
+    if (rIds.length) setRecurringMeta_(prev => { const next = stamp(prev, rIds); if (next) setRecurringMeta(next).catch(reportSaveError); return next || prev })
   }, [loading])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const addRoutineFn = useCallback((name, tint) => {

@@ -85,6 +85,7 @@ const RESPONSE_SCHEMA = {
           startTime:    { type: 'string', description: 'For a timed event: HH:MM 24h start, or "".' },
           endTime:      { type: 'string', description: 'For a timed event: HH:MM 24h end, or "".' },
           durationMins: { type: 'integer', description: 'Minutes for a create/reschedule, or 0.' },
+          fixed:        { type: 'boolean', description: 'For create: true when it happens at a set time the user cannot move on their own (a class, meeting, appointment, shift, interview, exam, reservation, flight, anything other people are also attending or a hard deadline). false when they could do it at any time (a chore, errand, study block, workout, reminder to self).' },
           categoryIds:  { type: 'array', items: { type: 'string' }, description: 'For create: matching category ids from the list.' },
           description:  { type: 'string', description: 'For create: a tidy write-up. Else "".' },
           icon:         { type: 'string', description: 'For create: one or two plain words naming a simple pictogram that fits it ("tooth", "dumbbell", "book", "flask", "plane", "cake"). Else "".' },
@@ -211,6 +212,7 @@ ${images.length > 1 ? `- The ${images.length} photos were sent TOGETHER because 
 - NEVER fill in today's date as a fallback. Use today's date (${today}) only when the image or instruction actually says "today"/"tonight" or shows that date. If no date appears anywhere (and the instruction doesn't give one), leave "date" as "" — the user will pick it.
 - If two time zones are given for the same moment, use the FIRST one listed unless the user says which is theirs.
 - Put everything a person needs on the day into "description": room and building, addresses, joining links, meeting IDs and passcodes, dial-ins, the presenter and their topic, what to bring, costs. Copy links, IDs, and codes EXACTLY, character for character — never shorten or tidy them.
+- Every create says whether it is fixed. fixed:true for anything at a set time the user cannot move alone: classes, lectures, seminars, meetings, appointments, shifts, interviews, exams, reservations, flights, events other people attend, hard deadlines. fixed:false for what they could do whenever: chores, errands, study, workouts, personal reminders. Bloom moves non-fixed tasks when the day runs late and leaves fixed ones where they are.
 - A single-day meeting, class, or appointment is a create with its time and durationMins (default 60 minutes for a seminar or meeting when no end is shown). Use event only for something covering more than one day.
 - Several separate items in one image (a list of assignments, a week of classes, a page of due dates) means one action for each. If the user names an existing task the items belong to, use addSubtasks on that task instead.
 - Ignore phone status bars, app chrome, toolbars, buttons, and navigation — they are not the task.
@@ -487,6 +489,7 @@ ${command || fallbackCommand}
         kind, title,
         date: clampDate(a.date), dateFrom: String(a.dateFrom || '').trim().slice(0, 120), time: clampTime(a.time),
         durationMins: Number.isFinite(a.durationMins) ? Math.max(0, Math.min(1440, Math.round(a.durationMins))) : 0,
+        ...(typeof a.fixed === 'boolean' ? { fixed: a.fixed } : {}),
         categoryIds: Array.isArray(a.categoryIds) ? a.categoryIds.filter((id: string) => validCats.has(id)).slice(0, 4) : [],
         description: String(a.description || '').trim().slice(0, 4000),
         icon: String(a.icon || '').trim().toLowerCase().slice(0, 40),
