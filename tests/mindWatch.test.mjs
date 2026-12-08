@@ -322,5 +322,28 @@ console.log('\n— up too late for tomorrow, and how healthy it feels —')
   eq('both in one day is mixed', felt([{ mood: 4.8, health: 1 }, { mood: 1.5, health: 1.5 }]).state, 'mixed')
 }
 
+console.log('\n— the layers under a task —')
+{
+  const L = await load('dayLayers.js')
+  const ci = (t, mood, health) => ({ ts: new Date(ms(t)).toISOString(), mood: Math.round(mood), moodFine: mood, ...(health != null ? { health } : {}) })
+  const day = [ci('2026-12-07T09:00', 4.6, 1.5), ci('2026-12-07T13:00', 3), ci('2026-12-07T21:00', 1.4, 2)]
+  eq('between two check-ins you were between them', Math.round(L.moodAt(day, ms('2026-12-07T11:00')).mood * 10) / 10, 3.8)
+  eq('a check-in speaks for the hours around it, not the whole day', [Math.round(L.moodAt(day, ms('2026-12-07T17:30')).mood * 10) / 10, L.moodAt(day, ms('2026-12-08T09:00'))], [2.1, null])
+  const look = L.taskLook({ startMs: ms('2026-12-07T09:00'), endMs: ms('2026-12-07T13:00') }, day)
+  eq('a task is light where you were high and settles as you came down', [look.from, look.to], ['rgba(255,255,255,0.400)', 'rgba(255,255,255,0.000)'])
+  eq('a high that felt unhealthy is spiky', L.taskLook({ startMs: ms('2026-12-07T08:30'), endMs: ms('2026-12-07T09:30') }, day).shape, 'spiky')
+  const low = L.taskLook({ startMs: ms('2026-12-07T20:30'), endMs: ms('2026-12-07T21:30') }, day)
+  eq('a low that felt unhealthy is dark and drippy', [low.shape, low.to.startsWith('rgba(22,26,48')], ['drippy', true])
+  eq('healthy or unsaid: the plain pill', L.taskLook({ startMs: ms('2026-12-07T12:45'), endMs: ms('2026-12-07T13:15') }, day).shape, null)
+  eq('nothing logged near it: untouched', L.taskLook({ startMs: ms('2026-12-09T10:00'), endMs: ms('2026-12-09T11:00') }, day), null)
+  const lay = L.layersFor({ startMs: ms('2026-12-07T21:00'), endMs: ms('2026-12-07T23:00') }, {
+    sessions: [{ app: 'Crunchyroll', s: ms('2026-12-07T21:30'), e: ms('2026-12-07T23:55') }, { app: 'Messages', s: ms('2026-12-07T22:10'), e: ms('2026-12-07T22:14') }, { app: 'Claude', s: ms('2026-12-07T09:00'), e: ms('2026-12-07T09:30') }],
+    plays: [{ at: ms('2026-12-07T21:05'), track: 'Nobody', artist: 'Mitski' }, { at: ms('2026-12-07T21:09'), track: 'Speed Drive', artist: 'Charli' }, { at: ms('2026-12-07T08:00'), track: 'x', artist: 'y' }],
+  })
+  eq('what was on through it', [lay.apps, lay.songs, lay.song.track], [[{ app: 'Crunchyroll', mins: 90 }, { app: 'Messages', mins: 4 }], 2, 'Nobody'])
+  eq('a container block gets the same outlines, in percentages', [L.bandClip('spiky').startsWith('polygon(0px 0.0%, 7px 8.3%'), /calc\(100% - 12px\)/.test(L.bandClip('drippy')), L.bandClip(null)], [true, true, ''])
+  eq('the outlines are real paths', [L.pillPath('spiky', 52, 90).startsWith('M0.0 0.0 L5.0'), L.pillPath('drippy', 52, 90).startsWith('M0 26 A26 26'), L.pillPath(null, 52, 90)], [true, true, ''])
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

@@ -394,7 +394,7 @@ export function useMindWatch({
       onRules={(patch) => saveMind(m => ({ ...m, rules: { ...m.rules, ...patch } }))}
       onMorning={() => setForced(true)} />
   </>) : null
-  return { card, overlay, read, lastNight }
+  return { card, overlay, read, lastNight, plays }
 }
 
 // ── "How do you feel about it?" ────────────────────────────────
@@ -686,6 +686,7 @@ function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = []
   const [pick, setPick] = useState(today)
   const [tile, setTile] = useState(null)   // 'sleep' | 'phone' | 'songs' | 'sites'
   const [moreWhy, setMoreWhy] = useState(false)
+  const [details, setDetails] = useState(false)   // the tiles, fixes and settings: one tap away, not in the way
   const strip = days.slice(-14)
   const picked = days.find(d => d.date === pick) || days[days.length - 1] || { date: today, state: 'unknown', why: { up: [], down: [] } }
   const isToday = picked.date === today
@@ -727,8 +728,8 @@ function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = []
           </div>
           {why.length > 0 && (
             <div className="mind-reasons" data-testid="mind-why">
-              {(moreWhy ? why : why.slice(0, 3)).map(t => <span key={t} title={t}>{shortWhy(t)}</span>)}
-              {!moreWhy && why.length > 3 && <button type="button" className="mind-more" onClick={() => setMoreWhy(true)}>+{why.length - 3}</button>}
+              {(moreWhy ? why : why.slice(0, 2)).map(t => <span key={t} title={t}>{shortWhy(t)}</span>)}
+              {!moreWhy && why.length > 2 && <button type="button" className="mind-more" onClick={() => setMoreWhy(true)}>+{why.length - 2}</button>}
             </div>
           )}
 
@@ -746,7 +747,7 @@ function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = []
             })}
           </div>
 
-          <div className="mind-tiles" style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }}>
+          {details && <div className="mind-tiles" style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }}>
             {tiles.map(t => (
               <button type="button" key={t.id} className={`mind-tile ${openTile === t.id ? 'on' : ''}`} data-testid={`tile-${t.id}`} aria-expanded={openTile === t.id} onClick={() => setTile(openTile === t.id ? null : t.id)}>
                 <span className="mind-tile-top"><span aria-hidden="true">{t.icon}</span>{t.label}</span>
@@ -754,27 +755,27 @@ function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = []
                 <span className="mind-tile-sub">{t.sub}</span>
               </button>
             ))}
-          </div>
+          </div>}
 
-          {openTile === 'sleep' && (
+          {details && openTile === 'sleep' && (
             <div className="mind-detail">
               <NightFix key={nightKey + (fixes[nightKey]?.at || '')} date={nightKey} night={night} fix={fixes[nightKey] || null} onSave={onNightFix}
                 usual={usualBed != null ? fmtOffset(usualBed) : ''} />
             </div>
           )}
-          {openTile === 'phone' && phone && (
+          {details && openTile === 'phone' && phone && (
             <div className="mind-detail" data-testid="mind-usage">
               <DayStrip sessions={sessions} dateKey={picked.date} />
               <div className="mind-fine">{phone.opens} open{phone.opens === 1 ? '' : 's'}{phone.videoMins ? ` · ${hm(phone.videoMins)} video` : ''}{phone.nightMins ? ` · ${hm(phone.nightMins)} after midnight` : ''}</div>
               <AppRows apps={phone.apps} max={6} />
             </div>
           )}
-          {openTile === 'songs' && (
+          {details && openTile === 'songs' && (
             <div className="mind-detail">
               <Listening day={songs} any connected={musicOn} tags={songTags} onTag={onTagSong} suggestions={suggestTags(music, phases, songTags)} onSetup={() => setSettings(true)} />
             </div>
           )}
-          {openTile === 'sites' && (
+          {details && openTile === 'sites' && (
             <div className="mind-detail">
               <WebDay day={sites} any source={webSource} onSetup={() => setSettings(true)} />
             </div>
@@ -791,11 +792,12 @@ function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = []
           </div>
 
           <div className="mind-foot">
-            <button type="button" className="mind-ghost" data-testid="mind-morning" onClick={onMorning}>☀ Morning session</button>
-            {(!musicOn || !webSource) && <button type="button" className="mind-ghost" data-testid="music-connect" onClick={() => setSettings(true)}>＋ Connect {[!musicOn && 'music', !webSource && 'websites'].filter(Boolean).join(' · ')}</button>}
-            <button type="button" className="mind-ghost icon" data-testid="mind-settings" aria-label={settings ? 'Hide settings' : 'Settings'} aria-expanded={settings} onClick={() => setSettings(v => !v)}>⚙</button>
+            <button type="button" className="mind-ghost" data-testid="mind-details" aria-expanded={details} onClick={() => setDetails(v => !v)}>{details ? 'Less' : 'Details'}</button>
+            {details && <button type="button" className="mind-ghost" data-testid="mind-morning" onClick={onMorning}>☀ Morning session</button>}
+            {details && (!musicOn || !webSource) && <button type="button" className="mind-ghost" data-testid="music-connect" onClick={() => { setSettings(true) }}>＋ Connect {[!musicOn && 'music', !webSource && 'websites'].filter(Boolean).join(' · ')}</button>}
+            {details && <button type="button" className="mind-ghost icon" data-testid="mind-settings" aria-label={settings ? 'Hide settings' : 'Settings'} aria-expanded={settings} onClick={() => setSettings(v => !v)}>⚙</button>}
           </div>
-          {settings && <MindSettings rules={rules} onRules={onRules} lastfm={lastfm} musicNote={musicNote} onSyncMusic={onSyncMusic} onLastfm={onLastfm} webSource={webSource} onWebSource={onWebSource} />}
+          {details && settings && <MindSettings rules={rules} onRules={onRules} lastfm={lastfm} musicNote={musicNote} onSyncMusic={onSyncMusic} onLastfm={onLastfm} webSource={webSource} onWebSource={onWebSource} />}
         </div>
       )}
     </section>

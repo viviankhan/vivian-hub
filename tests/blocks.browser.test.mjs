@@ -290,13 +290,15 @@ console.log('\n— two things at the same time —')
 await seed(today => ({
   commitments: [
     { id:'c-cls', text:'IMM 5100 class', date:today, time:'14:00', durationMins:120, cat:'', done:false },
-    { id:'c-stn', text:'Jacob continues the stain', date:today, time:'14:00', durationMins:120, cat:'', done:false },
+    { id:'c-stn', text:'Jacob: continues the stain', date:today, time:'14:00', durationMins:120, cat:'', done:false },
   ],
   commitment_meta: {}, recurring_tasks_v2: [], recurring_meta: {}, recurring_exceptions: {}, completions: {},
 }))
-eq('the second one says what it runs alongside', await page.$$eval('[data-testid="same-time"]', ns => ns.map(n => n.textContent.trim().toLowerCase())), ['same time as imm 5100 class'])
-const pills = await page.$$eval('[data-task-row]', rows => rows.map(r => { const p = [...r.querySelectorAll('div')].find(d => d.style.borderRadius === '26px' && d.style.width === '52px'); return p ? parseInt(p.style.height, 10) : null }))
-eq('and is drawn compact, not as a second two-hour stretch', [pills[0] > 100, pills[1]], [true, 52])
+eq('the second one sits inside the first, not under it', await page.$$eval('[data-testid="companion"]', ns => ns.map(n => n.textContent.includes('Jacob: continues the stain'))), [true])
+eq('so there is one row with one full-length pill', await page.$$eval('[data-task-span]', ps => ps.length), 1)
+eq('and it names who it is', await page.$$eval('[data-testid="companion"]', ns => /meanwhile.*Jacob/.test(ns[0].textContent)), true)
+await page.locator('[data-testid="companion-check"]').click(); await page.waitForTimeout(300)
+eq('it can be ticked on its own', (await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_commitments') || '[]'))).find(c => c.id === 'c-stn')?.done, true)
 
 eq('no uncaught errors', errors, [])
 

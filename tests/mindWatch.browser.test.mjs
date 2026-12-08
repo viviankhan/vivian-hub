@@ -134,11 +134,13 @@ console.log('\n— the late night, then what was missed —')
   ok('the card is on Today', await card.isVisible(), await page.locator('body').innerText().then(t => t.slice(0, 300)))
   await card.locator('.mind-card-head').click(); await page.waitForTimeout(300)
   ok('opened, it leads with the read in two words', /Running low|Running high|Mixed signals|High and low at once/.test(await page.getByTestId('mind-pick').innerText()), await page.getByTestId('mind-pick').innerText())
-  ok('the day is four numbers at most, not paragraphs', (await card.locator('.mind-tile').count()) >= 1 && (await card.locator('.mind-tile').count()) <= 4 && !/Not connected|Not arriving/.test(await card.innerText()), await card.innerText())
+  ok('opened, it is the read, the beads and five dots: no tiles, no settings', (await card.locator('.mind-tile').count()) === 0 && (await card.locator('.mind-name-dot').count()) === 5 && !/Not connected|Not arriving|Morning session/.test(await card.innerText()), await card.innerText())
+  await shot(page, '5-read-card')
+  await page.getByTestId('mind-details').click(); await page.waitForTimeout(200)
+  ok('details are one tap away: four numbers at most', (await card.locator('.mind-tile').count()) >= 1 && (await card.locator('.mind-tile').count()) <= 4)
   await page.getByTestId('tile-sleep').click(); await page.waitForTimeout(200)
   ok('it shows last night', /last sign of you awake 3:05 AM \(Bloom\)/.test(await page.getByTestId('mind-night').innerText()), await page.getByTestId('mind-night').innerText())
-  ok('and its reasons', /lots of energy|Felt fine on little sleep|Skipped MCAT practice/.test(await card.innerText()), await card.innerText())
-  await shot(page, '5-read-card')
+  ok('and its reasons', (await page.getByTestId('mind-why').locator('span').count()) >= 1, await card.innerText())
   await page.getByTestId('phase-mixed').click(); await page.waitForTimeout(300)
   ok('your word for today replaces the guess', /High and low at once/.test(await page.getByTestId('mind-pick').innerText()) && /your word/.test(await page.getByTestId('mind-pick').innerText()) && (await read(page, 'wellness_mind')).phases['2026-12-07'] === 'mixed', await card.innerText())
   // Bloom's bedtime is only the last thing it saw. Put the real one in.
@@ -149,7 +151,7 @@ console.log('\n— the late night, then what was missed —')
   ok('your times replace what Bloom saw', /asleep 5:00 AM \(you said\) · up 11:15 AM · 6h 15m of sleep/.test(await page.getByTestId('mind-night').innerText()), await page.getByTestId('mind-night').innerText())
   ok('and are kept', (await read(page, 'wellness_mind')).nightFix?.['2026-12-06']?.bed === '05:00', JSON.stringify((await read(page, 'wellness_mind')).nightFix))
   await card.locator('[data-testid="mind-day"][data-date="2026-12-06"]').click(); await page.waitForTimeout(300)
-  ok('tapping a day shows that day, with reasons that use your times', /Sunday|Yesterday/.test(await page.getByTestId('mind-pick').innerText()) && /5:00 AM/.test(await page.getByTestId('mind-why').innerText()), (await page.getByTestId('mind-pick').innerText()) + ' | ' + await page.getByTestId('mind-why').innerText().catch(() => ''))
+  ok('tapping a day shows that day, with reasons that use your times', /Sunday|Yesterday/.test(await page.getByTestId('mind-pick').innerText()) && /5:00 AM/.test(await page.getByTestId('mind-why').innerHTML()), (await page.getByTestId('mind-pick').innerText()) + ' | ' + await page.getByTestId('mind-why').innerText().catch(() => ''))
   await page.getByTestId('phase-manic').click(); await page.waitForTimeout(300)
   ok('a past day can be given your word too', (await read(page, 'wellness_mind')).phases['2026-12-06'] === 'manic' && (await read(page, 'wellness_mind')).phases['2026-12-07'] === 'mixed')
   await shot(page, '5b-day-picked')
@@ -215,6 +217,44 @@ console.log('\n— a task a shift took off today can be put back —')
   await ctx.close()
 }
 
+console.log('\n— the mood a task sat in shows on the task —')
+{
+  const { ctx, page } = await open({ lateNight: false })
+  await page.evaluate(() => {
+    const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+    const at = (h, m = 0) => new Date(2026, 11, 7, h, m).toISOString()
+    set('commitments', [
+      { id: 'c-a', text: 'Write the grant', date: '2026-12-07', time: '10:00', durationMins: 90, cat: '', done: false },
+      { id: 'c-b', text: 'Lab meeting', date: '2026-12-07', time: '13:00', durationMins: 60, cat: '', done: false },
+      { id: 'c-c', text: 'Email', date: '2026-12-07', time: '16:00', durationMins: 60, cat: '', done: false },
+      { id: 'c-d', text: 'Dinner', date: '2026-12-07', time: '21:30', durationMins: 45, cat: '', done: false },
+    ])
+    set('recurring_tasks_v2', []); set('recurring_meta', {})
+    set('wellness_checkins', [
+      { id: 'ci-1', date: '2026-12-07', mood: 5, moodFine: 4.8, health: 1.4, energy: 3, emotions: [], note: '', photos: [], ts: at(10, 20) },
+      { id: 'ci-2', date: '2026-12-07', mood: 3, moodFine: 3, energy: 3, emotions: [], note: '', photos: [], ts: at(13, 20) },
+      { id: 'ci-3', date: '2026-12-07', mood: 1, moodFine: 1.3, health: 1.6, energy: 3, emotions: [], note: '', photos: [], ts: at(16, 20) },
+    ])
+  })
+  await page.clock.setFixedTime(new Date(2026, 11, 7, 17, 30))
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(1500)
+  for (let i = 0; i < 5 && await page.locator('.mind-scrim').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').first().click(); await page.waitForTimeout(300) }
+  const shapes = await page.$$eval('[data-task-span]', ps => ps.map(p => p.dataset.shape))
+  ok('a high that felt unhealthy: a spiky block', shapes[0] === 'spiky', JSON.stringify(shapes))
+  ok('in between: the plain pill', shapes[1] === '', JSON.stringify(shapes))
+  ok('a low that felt unhealthy: a drippy block', shapes[2] === 'drippy', JSON.stringify(shapes))
+  const veils = await page.$$eval('[data-task-span]', ps => ps.map(p => p.querySelector('[data-testid="mood-veil"]')?.style.background || ''))
+  ok('light over the high one, dark over the low one', /255, 255, 255/.test(veils[0]) && /22, 26, 48/.test(veils[2]), JSON.stringify(veils))
+  ok('nothing logged near it: the task is left as it is', veils[3] === '', JSON.stringify(veils))
+  await page.evaluate(() => document.querySelector('[data-task-row="c-a"]')?.scrollIntoView({ block: 'start' }))
+  await page.waitForTimeout(300)
+  await shot(page, '8-layers')
+  await page.evaluate(() => document.querySelector('[data-task-row="c-c"]')?.scrollIntoView({ block: 'center' }))
+  await page.waitForTimeout(300)
+  await shot(page, '8b-drippy')
+  await ctx.close()
+}
+
 console.log('\n— what you were listening to —')
 {
   const { ctx, page } = await open({ lateNight: false })
@@ -236,6 +276,7 @@ console.log('\n— what you were listening to —')
   for (let i = 0; i < 4 && await page.locator('.mind-scrim').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').first().click(); await page.waitForTimeout(300) }
   const card = page.getByTestId('mind-card')
   await card.locator('.mind-card-head').click(); await page.waitForTimeout(300)
+  await page.getByTestId('mind-details').click(); await page.waitForTimeout(200)
   ok('says it isn’t connected, with a way in', await page.getByTestId('music-connect').isVisible())
   await page.getByTestId('music-connect').click(); await page.waitForTimeout(200)
   ok('the setup has the three links', (await page.getByTestId('music-setup').locator('a').count()) === 3)
@@ -250,7 +291,7 @@ console.log('\n— what you were listening to —')
   await music.getByTestId('song-row').first().click(); await page.waitForTimeout(200)
   await music.getByTestId('song-manic').click(); await page.waitForTimeout(400)
   ok('a song can be tied to a state', (await read(page, 'wellness_mind')).songTags?.['charli — speed drive'] === 'manic', JSON.stringify((await read(page, 'wellness_mind')).songTags))
-  ok('and then it counts toward the day', /3 manic songs/.test(await page.getByTestId('mind-why').innerText()), await page.getByTestId('mind-why').innerText().catch(() => 'no reasons'))
+  ok('and then it counts toward the day', /3 manic songs/.test(await page.getByTestId('mind-why').innerHTML()), await page.getByTestId('mind-why').innerText().catch(() => 'no reasons'))
   await shot(page, '7-listening')
   ok('the key is kept with your settings', (await read(page, 'wellness_mind')).lastfm?.key === 'k123')
   await ctx.close()

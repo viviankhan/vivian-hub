@@ -5,6 +5,17 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'The day shows its layers: mood on the tasks, media on the rail, same-time things nested',
+    changes: [
+      'Each task now carries the mood it sat in. Its pill is lighter where you were high and darker where you were low, sliding from one to the other between your check-ins. A high that felt unhealthy makes it spiky; a low that felt unhealthy makes it drip. Container blocks do the same across their whole wash',
+      'What was on shows where it happened: small chips on a task or block for the apps open and songs played through it ("▶ Crunchyroll 40m", "♪ Speed Drive +2"), and a thin lane down the left rail with a bar for each stretch an app was open and a dot for each song. Tap a bar or dot to see what it was',
+      'Something at the same time as another task now sits inside it ("meanwhile · Jacob"), with its own tick, not as a second row underneath',
+      'The card on Today is down to the read, the two-week beads and five dots. Sleep, phone, songs, sites and settings are behind one "Details" button',
+      'Today on the calendar has a firm ring and its number on a filled badge',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'A healthy/unhealthy slider; check-ins are a proper screen; Bloom speaks up when you are up too late for tomorrow',
     changes: [
       'Every mood picker has a second slider under the first: unhealthy to healthy. A high can feel unwell and a low can feel sound, and now you can say so. It is optional and saved with the check-in',

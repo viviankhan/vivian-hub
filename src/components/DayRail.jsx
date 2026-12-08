@@ -57,6 +57,7 @@ import {
 import { getVisits } from '../lib/presence.js'
 import StretchCalendar from './StretchCalendar.jsx'
 import { MoodGradient, HealthSlider, cloudOf, cloudSize } from './MoodPick.jsx'
+import { appColor } from '../lib/usage.js'
 import {
   dayKey, keyToDate, MOODS, emotionsForMood, moodMeta, selectableEmotions, makeEmotion, emotionMeta, EMOTION_PALETTE, checkinsForDay,
   DEFAULT_EFFECTS, POSITIVE_EFFECTS, makeEffect, EFFECT_COLORS, isActive, activeEpisode, startEpisode, endEpisode, setEpisodeNote,
@@ -161,6 +162,7 @@ export default function DayRail({
   rules, absence = null, onResolveAbsence,
   countWaiting, onReleaseDays,
   dateKey = dayKey(), isToday = true,
+  media = null,
 }) {
   // The day this rail represents. Today is interactive (the blob logs new
   // moments); a past day is a read-only record of what was tracked then.
@@ -175,6 +177,7 @@ export default function DayRail({
   const [sheet, setSheet] = useState(null)         // 'mood' | 'status' | 'catchup' | null
   const [moodDetail, setMoodDetail] = useState(null)   // a tapped cloud
   const [openTip, setOpenTip] = useState(null)         // a tapped "opened at" tick
+  const [mediaTip, setMediaTip] = useState(null)       // a tapped app bar or song dot on the media lane
   // Timed mode: the sheets offer a time (and an end time) instead of stamping
   // "now". It is a remembered preference on today, and simply how a past day
   // works — there is no "now" back there to log against.
@@ -638,6 +641,35 @@ export default function DayRail({
               </button>
             )
           })
+      })()}
+
+      {/* What was on: a thin lane down the rail's left edge. A bar for each
+          stretch an app was open (video in warm reds), a dot where a song
+          played. Tap one to see what it was. Placed through the same time map
+          as the moods, so it lines up with the timeline. */}
+      {media && (() => {
+        const dayEnd = dayStartMs + 86400000
+        const bars = (media.sessions || []).filter(x => x.e > dayStartMs && x.s < dayEnd && x.app)
+          .map(x => ({ ...x, s: Math.max(x.s, dayStartMs), e: Math.min(x.e, dayEnd) })).filter(x => x.e - x.s >= 60000)
+        const seen = new Set()
+        const notes = (media.plays || []).filter(p => p.at >= dayStartMs && p.at < dayEnd).filter(p => { const k = Math.floor(p.at / 600000); if (seen.has(k)) return false; seen.add(k); return true })
+        if (!bars.length && !notes.length) return null
+        return (
+          <div className="rail-media" data-testid="rail-media">
+            {bars.map((x, i) => {
+              const a = railFrac(x.s), b = railFrac(x.e)
+              return <button key={'b' + i} type="button" className="rail-media-bar" aria-label={`${x.app}, ${clockTime(new Date(x.s).toISOString())} to ${clockTime(new Date(x.e).toISOString())}`}
+                style={{ top: `${a * 100}%`, height: `max(5px, ${(b - a) * 100}%)`, background: appColor(x.app) }}
+                onClick={() => setMediaTip({ top: a, text: `${x.app} · ${clockTime(new Date(x.s).toISOString())}–${clockTime(new Date(x.e).toISOString())}` })} />
+            })}
+            {notes.map((p, i) => (
+              <button key={'n' + i} type="button" className="rail-media-note" aria-label={`${p.track} by ${p.artist}`}
+                style={{ top: `${railFrac(p.at) * 100}%` }}
+                onClick={() => setMediaTip({ top: railFrac(p.at), text: `♪ ${p.track} · ${p.artist}` })} />
+            ))}
+            {mediaTip && <button type="button" className="rail-media-tip" style={{ top: `${mediaTip.top * 100}%` }} onClick={() => setMediaTip(null)}>{mediaTip.text}</button>}
+          </div>
+        )
       })()}
 
       {/* Markers — mood clouds + status icons, fanned when they crowd. */}

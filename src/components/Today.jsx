@@ -8,6 +8,8 @@ import { bloomBurst } from '../lib/bloom.js'
 import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
 import { elsewhereDuring } from '../lib/placeLog.js'
+import { taskLook, layersFor, pillPath, bandClip } from '../lib/dayLayers.js'
+import { appColor, isVideoApp } from '../lib/usage.js'
 import { findSameEvent } from '../lib/sameEvent.js'
 import { atPlace } from '../lib/locationCheck.js'
 import AiAssistant, { useAssistantQueue, runQueued, decoratePlan } from './AiAssistant.jsx'
@@ -518,7 +520,7 @@ function BandCheck({ checked, color, onToggle }) {
     </button>
   )
 }
-function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = false, menu = [] }) {
+function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = false, menu = [], look = null, layers = null }) {
   const label = (seg.label || 'Block').toUpperCase()
   // Collapsed: one compact row standing in for the whole block + its tasks.
   if (seg.collapsed) {
@@ -554,8 +556,16 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
     <div onClick={onAdd} title="Add a task in this block"
       style={{ position:'relative', minHeight:h, cursor:'pointer' }}>
       <OuterFilms tints={seg.outer} />
-      <div style={{ position:'absolute', top: seg.roundTop?6:0, bottom: seg.roundBottom?6:0, left:nestLeft(seg.outer), right:nestRight(seg.outer), background:seg.color, opacity:seg.opacity ?? BLOCK_FILM_OPACITY, zIndex:-1,
-        borderTopLeftRadius:seg.roundTop?16:0, borderTopRightRadius:seg.roundTop?16:0, borderBottomLeftRadius:seg.roundBottom?16:0, borderBottomRightRadius:seg.roundBottom?16:0 }} />
+      <div data-band-shape={look?.shape || ''} style={{ position:'absolute', top: seg.roundTop?6:0, bottom: seg.roundBottom?6:0, left:nestLeft(seg.outer), right:nestRight(seg.outer), background:seg.color, opacity:seg.opacity ?? BLOCK_FILM_OPACITY, zIndex:-1,
+        borderTopLeftRadius:seg.roundTop?16:0, borderTopRightRadius:seg.roundTop?16:0, borderBottomLeftRadius:seg.roundBottom?16:0, borderBottomRightRadius:seg.roundBottom?16:0,
+        ...(look?.shape ? { clipPath: bandClip(look.shape), WebkitClipPath: bandClip(look.shape) } : {}) }} />
+      {/* A container is a task too: it carries the mood it sat in the same way
+          a pill does. Light where you were high, dark where you were low, and
+          the same spiky or drippy outline when it felt unwell. */}
+      {look && <div data-testid="band-veil" aria-hidden="true" style={{ position:'absolute', top: seg.roundTop?6:0, bottom: seg.roundBottom?6:0, left:nestLeft(seg.outer), right:nestRight(seg.outer), zIndex:-1, pointerEvents:'none',
+        background:`linear-gradient(to bottom, ${look.from}, ${look.to})`,
+        borderTopLeftRadius:seg.roundTop?16:0, borderTopRightRadius:seg.roundTop?16:0, borderBottomLeftRadius:seg.roundBottom?16:0, borderBottomRightRadius:seg.roundBottom?16:0,
+        ...(look.shape ? { clipPath: bandClip(look.shape), WebkitClipPath: bandClip(look.shape) } : {}) }} />}
       {/* The timeline spine continues straight through the block as one solid
           line (the icon sits on it like a node), so the day reads unbroken —
           solid, not dashed, because a block is a real container, not empty gap. */}
@@ -579,6 +589,16 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
             </span>
             {/* Another block shares part of this one's time (not nested): say so,
                 on its own line, so the darker film has a reason you can read. */}
+            {seg.label && layers && (layers.apps.length > 0 || layers.songs > 0) && (
+              <span data-testid="band-layers" style={{ flexBasis:'100%', paddingLeft:38, marginTop:-2, display:'flex', flexWrap:'wrap', gap:5 }}>
+                {layers.apps.slice(0, 3).map(a => (
+                  <span key={a.app} style={{ display:'inline-flex', alignItems:'center', gap:4, fontSize:10.5, fontWeight:600, color:'#5B6670', padding:'2px 7px', borderRadius:999, background:'rgba(255,255,255,.55)' }}>
+                    <i style={{ width:6, height:6, borderRadius:'50%', background:appColor(a.app), display:'inline-block' }} />{isVideoApp(a.app) ? '▶ ' : ''}{a.app} {a.mins >= 60 ? `${Math.floor(a.mins / 60)}h${a.mins % 60 ? ' ' + (a.mins % 60) + 'm' : ''}` : `${a.mins}m`}
+                  </span>
+                ))}
+                {layers.songs > 0 && <span style={{ fontSize:10.5, fontWeight:600, color:'#5B6670', padding:'2px 7px', borderRadius:999, background:'rgba(255,255,255,.55)', maxWidth:'100%', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>♪ {layers.song?.track}{layers.songs > 1 ? ` +${layers.songs - 1}` : ''}</span>}
+              </span>
+            )}
             {seg.label && seg.overlaps?.length > 0 && (
               <span data-testid="block-overlap" style={{ flexBasis:'100%', paddingLeft:38, marginTop:-4, fontSize:11, fontWeight:700, color:'#8A4B0F', lineHeight:1.35 }}>
                 Overlaps {seg.overlaps.join(', ')}
@@ -875,7 +895,7 @@ function AnytimeCard({ tasks, categories, isDoneOf, onToggle, onOpen, onManage, 
   )
 }
 
-function TimelineBlock({ sameTimeAs = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, bandIcon = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
+function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, bandIcon = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
   // A repeating task's checklist (meds) starts open: its boxes are the point.
   const [subOpen, setSubOpen] = useState(() => !!task?.isRecurring && (task?.subCount || 0) > 0)
   const catFound = (categories || []).find(x => x.id === task.tag)
@@ -965,8 +985,15 @@ function TimelineBlock({ sameTimeAs = null, task, categories, status, now, prevC
         <div data-task-span="1"
           data-smin={timeMins != null ? timeMins : ''}
           data-emin={(timeMins != null && task._dur) ? timeMins + task._dur : ''}
+          data-shape={look?.shape || ''}
           style={{ position:'relative', overflow:'hidden', width:52, height:pillH, borderRadius:26, flexShrink:0, background:color, display:'flex', alignItems:'center', justifyContent:'center',
-          boxShadow:isCurrent?`0 0 0 4px ${color}33`:'none' }}>
+          boxShadow:isCurrent && !look?.shape ?`0 0 0 4px ${color}33`:'none',
+          // The mood it sat in decides its outline: a high that felt unwell is
+          // spiky, a low that felt unwell drips (lib/dayLayers.js).
+          ...(look?.shape ? { clipPath: `path('${pillPath(look.shape, 52, pillH)}')`, WebkitClipPath: `path('${pillPath(look.shape, 52, pillH)}')`, borderRadius: look.shape === 'spiky' ? 0 : 26 } : {}) }}>
+          {/* …and its light: pale where you were high, dark where you were
+              low, sliding from one to the other down the task. */}
+          {look && <div data-testid="mood-veil" aria-hidden="true" style={{ position:'absolute', inset:0, background:`linear-gradient(to bottom, ${look.from}, ${look.to})`, pointerEvents:'none' }} />}
           {/* Progress shade — lighter fill(s) marking how far along the task is:
               elapsed time while it's happening (and/or the share of subtasks
               checked off). When the task has been paused in Focus mode, the time
@@ -1011,6 +1038,20 @@ function TimelineBlock({ sameTimeAs = null, task, categories, status, now, prevC
               )}
             </div>
           )}
+          {layers && (layers.apps.length > 0 || layers.songs > 0) && (
+            <div data-testid="task-layers" style={{ display:'flex', flexWrap:'wrap', gap:5, marginBottom:4 }}>
+              {layers.apps.slice(0, 2).map(a => (
+                <span key={a.app} style={{ display:'inline-flex', alignItems:'center', gap:4, fontSize:10.5, fontWeight:600, color:'var(--muted)', padding:'2px 7px', borderRadius:999, background:'rgba(255,255,255,.55)' }}>
+                  <i style={{ width:6, height:6, borderRadius:'50%', background:appColor(a.app), display:'inline-block' }} />{isVideoApp(a.app) ? '▶ ' : ''}{a.app} {a.mins >= 60 ? `${Math.floor(a.mins / 60)}h${a.mins % 60 ? ' ' + (a.mins % 60) + 'm' : ''}` : `${a.mins}m`}
+                </span>
+              ))}
+              {layers.songs > 0 && (
+                <span style={{ display:'inline-flex', alignItems:'center', gap:4, fontSize:10.5, fontWeight:600, color:'var(--muted)', padding:'2px 7px', borderRadius:999, background:'rgba(255,255,255,.55)', maxWidth:'100%', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
+                  ♪ {layers.song?.track}{layers.songs > 1 ? ` +${layers.songs - 1}` : ''}
+                </span>
+              )}
+            </div>
+          )}
           <div style={{ display:'flex', alignItems:'flex-start', gap:10 }}>
             <span style={{ flex:1, minWidth:0, fontSize:16, fontWeight:700, color:isDone?'var(--muted)':'var(--text)', textDecoration:isDone?'line-through':'none', lineHeight:1.25 }}>{title}</span>
             <div data-testid="task-check" onClick={e=>{ e.stopPropagation(); if(!isDone) bloomBurst(e.currentTarget); onToggle() }}
@@ -1031,6 +1072,34 @@ function TimelineBlock({ sameTimeAs = null, task, categories, status, now, prevC
             )}
             {!isDone && <button onClick={e=>{ e.stopPropagation(); onManage() }} style={{ marginLeft:'auto', fontSize:14, padding:'0 4px', border:'none', background:'none', color:'#C0C6CE', cursor:'pointer', lineHeight:1 }}>···</button>}
           </div>
+          {/* What else is going on through this one: tasks at the same time,
+              nested here instead of stacked underneath as if they came after. */}
+          {companions.length > 0 && (
+            <div data-testid="companions" onClick={e => e.stopPropagation()} style={{ marginTop:10, display:'grid', gap:6 }}>
+              {companions.map(c => {
+                const done = companionDone ? companionDone(c) : false
+                const cTitle = c.title || stripTimePrefix(c.label || '')
+                const who = c.person || (/^([A-Z][a-z]+):/.exec(cTitle) || [])[1] || ''
+                return (
+                  <div key={c._key || c.id} data-task-row={c.id} data-testid="companion" onClick={() => onOpenCompanion && onOpenCompanion(c)}
+                    style={{ display:'flex', alignItems:'center', gap:9, padding:'8px 10px', borderRadius:14, cursor:'pointer',
+                      background:'rgba(255,255,255,.62)', border:`1px solid ${c.color || color}55`, opacity: done ? .55 : 1 }}>
+                    <span style={{ width:8, height:8, borderRadius:'50%', background:c.color || color, flexShrink:0 }} />
+                    <span style={{ flex:1, minWidth:0 }}>
+                      <span style={{ display:'block', fontSize:13.5, fontWeight:650, color:'var(--text)', lineHeight:1.3, textDecoration: done ? 'line-through' : 'none' }}>{cTitle}</span>
+                      <span style={{ display:'block', fontSize:10.5, color:'var(--muted)', marginTop:1 }}>
+                        meanwhile{who ? <> · <b style={{ fontWeight:700, color:'var(--text)' }}>{who}</b></> : ''}{c._dur && c._dur !== task._dur ? ` · ${c._dur} min` : ''}
+                      </span>
+                    </span>
+                    <span data-testid="companion-check" onClick={e => { e.stopPropagation(); onToggleCompanion && onToggleCompanion(c) }}
+                      style={{ width:20, height:20, borderRadius:'50%', flexShrink:0, border:`2px solid ${c.color || color}`, background: done ? (c.color || color) : 'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
+                      {done && <span style={{ color:'#fff', fontSize:11, fontWeight:700 }}>✓</span>}
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
+          )}
           {/* Inline subtasks — check them off without opening the task. */}
           {subOpen && onToggleSub && task.subCount>0 && (
             <div onClick={e=>e.stopPropagation()} style={{ marginTop:8, marginLeft:2 }}>
@@ -1259,7 +1328,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function Today({ locationSlot = null, placesExtras = null, appUse = [], todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
+export default function Today({ locationSlot = null, placesExtras = null, appUse = [], plays = [], todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlLog = [], wlEmotions, persistWlEmotions, onOpenWellness,
   wlRules, wlAbsence = null, onResolveAbsence,
   jumpTo = null, onJumpConsumed }) {
@@ -1947,7 +2016,25 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // The timeline itself renders only the timed tasks. Timed tasks always sort
   // ahead of untimed ones, so a timed task's index is the same in either list.
   const anytimeTasks = renderTasks.filter(t => t._mins === null)
-  const renderTimed  = renderTasks.filter(t => t._mins !== null)
+  const renderTimedAll = renderTasks.filter(t => t._mins !== null)
+  // Something that runs at the same time as the task before it, and no longer
+  // than it, is not a second row under it: it sits INSIDE that task, in the
+  // space beside its pill (Jacob continuing the stain while you're in class).
+  // Only between plain tasks in the same band; a container block keeps its own
+  // nesting.
+  const companionsOf = new Map()
+  const companionIds = new Set()
+  {
+    let lead = null
+    for (const t of renderTimedAll) {
+      const fits = lead && !t.isBlock && t._mins >= lead._mins && t._mins < lead._mins + lead._dur
+        && (t._dur || 0) <= lead._dur && (bandOf(t)?.id || null) === (bandOf(lead)?.id || null)
+      if (fits) { companionsOf.get(lead.id).push(t); companionIds.add(t.id); continue }
+      lead = (t._dur >= 30 && !t.isBlock) ? t : null
+      if (lead) companionsOf.set(lead.id, [])
+    }
+  }
+  const renderTimed  = renderTimedAll.filter(t => !companionIds.has(t.id))
   const hasAnytime   = anytimeTasks.length > 0
 
   // ── Subscribed ("imported") calendar events for this day ──────
@@ -3015,6 +3102,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           emotionPrefs={wlEmotions} persistEmotionPrefs={persistWlEmotions}
           rules={wlRules} absence={wlAbsence} onResolveAbsence={onResolveAbsence}
           countWaiting={(keys) => unfinishedOn(keys).length} onReleaseDays={releaseDays}
+          media={{ sessions: appUse, plays }}
           dateKey={viewDate} isToday={isToday} />
       )}
       {/* Structured-style header: big date + week strip + progress bar */}
@@ -3209,6 +3297,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           const b = blocks.find(x=>x.id===s.bid)
           const bandId = 'blk-'+s.bid
           const bb = (seg, controls) => <BlockBand key={'seg-'+seg.id} seg={seg}
+            look={taskLook({ startMs: dayStartMs + seg.start * 60000, endMs: dayStartMs + seg.end * 60000 }, wlCheckins)}
+            layers={(seg.label && b) ? layersFor({ startMs: dayStartMs + b.start * 60000, endMs: dayStartMs + b.end * 60000 }, { sessions: appUse, plays }) : null}
             onEdit={()=>openContainer(s.bid)}
             menu={containerMenu(s.bid)}
             onAdd={b ? ()=>addInBlock(b, seg.start) : undefined}
@@ -3348,6 +3438,12 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                 {gapEl}
                 {routineHead}
                 <TimelineBlock
+                  companions={companionsOf.get(task.id) || []}
+                  onOpenCompanion={(c) => openTask(c)}
+                  onToggleCompanion={(c) => syncToggle(c.id, c.label, c.tag, c.isCommitment ? null : dateKey, !effectiveDone(c))}
+                  companionDone={(c) => effectiveDone(c)}
+                  look={task._mins != null ? taskLook({ startMs: dayStartMs + task._mins * 60000, endMs: dayStartMs + (task._mins + (task._dur || 0)) * 60000 }, wlCheckins) : null}
+                  layers={task._mins != null && task._dur ? layersFor({ startMs: dayStartMs + task._mins * 60000, endMs: dayStartMs + (task._mins + task._dur) * 60000 }, { sessions: appUse, plays }) : null}
                   sameTimeAs={(prev && !prev.isBlock && prev._mins != null && task._mins != null && prev._dur && task._mins < prev._mins + prev._dur && task._mins >= prev._mins) ? (prev.title || stripTimePrefix(prev.label || '') || 'the one above') : null}
                   task={task} categories={categories} status={task._status} now={now}
                   routineTint={myTint} tintOpacity={inBlockId ? filmOpacity(task._mins, tEnd, blockById(inBlockId)) : 0.5} outerTints={myOuter}
