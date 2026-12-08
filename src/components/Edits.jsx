@@ -5,6 +5,16 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'A healthy/unhealthy slider; check-ins are a proper screen; Bloom speaks up when you are up too late for tomorrow',
+    changes: [
+      'Every mood picker has a second slider under the first: unhealthy to healthy. A high can feel unwell and a low can feel sound, and now you can say so. It is optional and saved with the check-in',
+      'The read uses it: a high that feels unhealthy counts strongly toward running high, a low that feels unhealthy toward running low, and both in one day reads as mixed',
+      'When Bloom asks for a check-in it is a full screen again, not a line at the top that could vanish under your thumb. It stays until you answer, put it off, or say not today',
+      'If you are still up past when you would need to be asleep for the first thing tomorrow (eight hours before it, changeable in settings), Bloom asks to talk: a notification if the app is closed, the screen if it is open, once a night',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'The card on Today, redrawn: a picture, not a page',
     changes: [
       'Opened, the card used to be a long column of headings, bullet lists and sentences. Now it leads with the read in two words beside a soft orb of its colour ("Running low"), and the reasons are a few small chips',

@@ -210,6 +210,22 @@ async function maybeNudge(userId: string, stored: string) {
     const [what, app = ''] = stored.split(':')
     if (what !== 'open' && what !== 'close') return
     let kind = '', body = ''
+    // Up past when you'd need to be asleep for tomorrow's first thing (the app
+    // keeps that plan in kv_store 'sleep_plan'; see lib/mind.js sleepPlan).
+    if (what === 'open') {
+      const kq = await db(`kv_store?user_id=eq.${userId}&key=eq.sleep_plan&select=value`)
+      const [row] = kq.ok ? await kq.json() : []
+      const plan = row?.value
+      if (plan && Number.isFinite(plan.bedBy) && Number.isFinite(plan.firstStart) && Date.now() > plan.bedBy && Date.now() < plan.firstStart) {
+        const bq = await db(`place_events?user_id=eq.${userId}&kind=eq.signal&task_id=eq.${encodeURIComponent('nudge:bed')}&select=at&order=at.desc&limit=1`)
+        const [b] = bq.ok ? await bq.json() : []
+        if (!b || Date.now() - Date.parse(b.at) > 10 * 3600 * 1000) {
+          await db('place_events', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ user_id: userId, kind: 'signal', task_id: 'nudge:bed' }) })
+          await sendPush(userId, { title: 'Bloom', body: `Still up, and ${String(plan.title || 'your first thing').slice(0, 60)} is at ${String(plan.firstLabel || 'morning').slice(0, 12)}. Want to talk?`, url: './?checkin=1', tag: 'bloom-checkin' })
+          return
+        }
+      }
+    }
     if (what === 'close' && VIDEO_APP.test(app)) {
       const oq = await db(`place_events?user_id=eq.${userId}&kind=eq.signal&task_id=eq.${encodeURIComponent('open:' + app)}&select=at&order=at.desc&limit=1`)
       const [o] = oq.ok ? await oq.json() : []

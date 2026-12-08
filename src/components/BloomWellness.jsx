@@ -34,7 +34,7 @@ import { photoIds, savePhotos, MAX_PHOTOS } from '../lib/photos.js'
 import {
   HOUR_CHOICES, normalizeRule, wakingMinutes,
 } from '../lib/absence.js'
-import { MoodGradient, cloudOf, cloudSize } from './MoodPick.jsx'
+import { MoodGradient, HealthSlider, cloudOf, cloudSize } from './MoodPick.jsx'
 import {
   dayKey, keyToDate, MOODS, ENERGY, moodMeta, promptForDay,
   selectableEmotions, emotionMeta, makeEmotion, EMOTION_PALETTE, checkinsForDay, daySegments, emotionWeights, effectOnDay,
@@ -620,6 +620,7 @@ export default function BloomWellness({
   // ── Check-in draft (a new moment each time) ──────────────────
   const [mood, setMood] = useState(null)
   const [fine, setFine] = useState(null)   // where the slider sits, 1–5
+  const [health, setHealth] = useState(null)   // how healthy it feels, 1–5
   const [energy, setEnergy] = useState(null)
   const [emotionsSel, setEmotionsSel] = useState([])
   const [note, setNote] = useState('')
@@ -638,7 +639,7 @@ export default function BloomWellness({
     if (!mood) return
     const entry = {
       id: 'ci-' + Date.now().toString(36),
-      date: today, mood, ...(fine != null && fine !== mood ? { moodFine: fine } : {}), energy: energy || 3,
+      date: today, mood, ...(fine != null && fine !== mood ? { moodFine: fine } : {}), ...(health != null ? { health } : {}), energy: energy || 3,
       emotions: emotionsSel, note: note.trim(), photos: savePhotos(photos),
       ts: new Date().toISOString(),
     }
@@ -655,7 +656,7 @@ export default function BloomWellness({
     }
     if (checkInBtn.current) bloomBurst(checkInBtn.current)
     setTimeout(() => setReward(null), 4200)
-    setMood(null); setFine(null); setEnergy(null); setEmotionsSel([]); setNote(''); setPhotos([])
+    setMood(null); setFine(null); setHealth(null); setEnergy(null); setEmotionsSel([]); setNote(''); setPhotos([])
     setEditing(false)
   }
 
@@ -883,6 +884,7 @@ export default function BloomWellness({
                   ))}
                 </div>
                 <MoodGradient value={fine} onChange={(f) => { setFine(f); setMood(cloudOf(f)) }} />
+                {mood != null && <HealthSlider value={health} onChange={setHealth} />}
 
                 <div className="wl-ask">Any complex feelings? <span className="wl-optional">the cloud's lining · up to 4</span></div>
                 <EmotionPicker options={emotionOptions} selected={emotionsSel}

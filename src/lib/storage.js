@@ -887,6 +887,11 @@ export const setImportedAdoptions = v  => dbSet('imported_adoptions', v)
 // "3h on MCAT on Tuesday." Lets the Informatics page answer "how many hours did
 // I spend on X" even when nothing had a duration attached. One synced kv_store
 // blob (array), no schema migration. Each: { id, date, mins, cat, title, createdAt }.
+// When you'd need to be asleep for tomorrow's first thing (lib/mind.js sleepPlan).
+// Written by the app; read by the place-hook function, which can then notify you
+// if the phone is still in use past it.
+export const setSleepPlan = v => dbSet('sleep_plan', v)
+
 export const getTimeLogs = () => dbGet('time_logs').then(v => Array.isArray(v) ? v : [])
 export const setTimeLogs = v  => dbSet('time_logs', v)
 

@@ -23,7 +23,8 @@ export const DEFAULT_MIND_RULES = {
   askLateNights: true,
   lateAfter: '01:30',        // a bedtime past this is "super late"
   askMissed: true,
-  askCheckins: true,        // offer a mood check-in when the day's behaviour gives a reason to
+  askCheckins: true,
+  sleepNeedHours: 8,        // how much sleep you need before the first thing tomorrow        // offer a mood check-in when the day's behaviour gives a reason to
   missGraceMins: 30,         // how long past its end before a task counts as missed
   askLate: true,
   lateGraceMins: 10,         // minutes past the start before an arrival is "late"
@@ -47,6 +48,7 @@ export function normalizeMind(blob) {
       lateAfter: hhmm(r.lateAfter, DEFAULT_MIND_RULES.lateAfter),
       askMissed: r.askMissed !== false,
       askCheckins: r.askCheckins !== false,
+      sleepNeedHours: num(r.sleepNeedHours, 4, 12, 8),
       missGraceMins: num(r.missGraceMins, 5, 240, 30),
       askLate: r.askLate !== false,
       lateGraceMins: num(r.lateGraceMins, 1, 120, 10),
@@ -157,11 +159,31 @@ export function nextPrompt({ night = null, lates = [], misses = [], answered = {
 //   activity: { title, endMs } the latest finished activity stay today (or null)
 //   checkins: wellness check-ins [{ ts, date }]
 // → { kind: 'nudge', key, keys, reason } | null
+
+// When you'd need to be asleep, given the first thing on the coming morning.
+//   tasks: scheduledOn(day) for the coming morning's day [{ title, startMs, block }]
+// → { date, firstStart, bedBy, title, firstLabel } | null
+export function sleepPlan({ tasks = [], date = '', needHours = 8, fmt = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) } = {}) {
+  const dayStart = new Date(date + 'T00:00:00').getTime()
+  if (!Number.isFinite(dayStart)) return null
+  // The first timed thing from 4 AM on (a midnight-to-2 entry is last night's, not a start).
+  const first = (tasks || []).filter(t => t && Number.isFinite(t.startMs) && t.startMs >= dayStart + 4 * 3600000 && t.startMs < dayStart + 15 * 3600000)
+    .sort((a, b) => a.startMs - b.startMs)[0]
+  if (!first) return null
+  return { date, firstStart: first.startMs, bedBy: first.startMs - needHours * 3600000, title: first.title || 'your first thing', firstLabel: fmt(first.startMs) }
+}
 export const NUDGES_A_DAY = 3
 const NUDGE_QUIET_MS = 3 * 3600 * 1000     // not within this long of your last check-in
 const hmText = (mins) => (mins < 60 ? `${mins} minutes` : mins % 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${Math.floor(mins / 60)} hour${mins >= 120 ? 's' : ''}`)
-export function nudgeFor({ today, now = Date.now(), checkins = [], phone = null, activity = null, answered = {}, rules = DEFAULT_MIND_RULES, hour = new Date(now).getHours() } = {}) {
+export function nudgeFor({ today, now = Date.now(), checkins = [], phone = null, activity = null, plan = null, answered = {}, rules = DEFAULT_MIND_RULES, hour = new Date(now).getHours() } = {}) {
   if (!rules.askCheckins || !today) return null
+  // Up past when you'd need to be asleep for tomorrow's start: this one is
+  // asked whatever else was asked today, once a night.
+  if (plan && now > plan.bedBy && now < plan.firstStart && !(`nudge:${plan.date}:bed` in (answered || {}))) {
+    const left = Math.max(0, Math.round((plan.firstStart - now) / 60000))
+    return { kind: 'nudge', key: `nudge:${plan.date}:bed`, keys: [`nudge:${plan.date}:bed`], talk: true,
+      reason: `${plan.title} is at ${plan.firstLabel}. If you slept right now you’d get ${hmText(left)}.` }
+  }
   const mine = (checkins || []).map(c => Date.parse(c.ts)).filter(Number.isFinite)
   const last = mine.length ? Math.max(...mine) : 0
   if (now - last < NUDGE_QUIET_MS) return null

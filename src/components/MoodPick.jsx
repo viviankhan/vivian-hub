@@ -46,7 +46,27 @@ export function MoodGradient({ value = null, onChange }) {
   )
 }
 
-// value: { mood, moodFine, emotions, note }   onChange(next)
+// How healthy the mood feels, apart from how high it is: a high can feel
+// unwell and a low can feel sound. Unset until you touch it; 1 (unhealthy) to
+// 5 (healthy), saved on the check-in as `health`.
+export const HEALTH_GRADIENT = 'linear-gradient(90deg, #D49A9A, #E6CDA6, #A9D3B4)'
+export function HealthSlider({ value = null, onChange }) {
+  return (
+    <div className="health-pick">
+      <div className="health-ask">And how healthy does it feel? <span>optional</span></div>
+      <div className={`mood-grad slide ${value == null ? 'unset' : ''}`}>
+        <i style={{ background: HEALTH_GRADIENT }} aria-hidden="true" />
+        <input type="range" className="mood-slide" min="1" max="5" step="0.1" value={value ?? 3} data-testid="health-slider"
+          aria-label="How healthy it feels, unhealthy to healthy" aria-valuetext={value == null ? 'Not set' : `${Number(value).toFixed(1)} of 5`}
+          onChange={e => onChange(Number(e.target.value))}
+          onPointerDown={() => { if (value == null) onChange(3) }} />
+        <span aria-hidden="true">unhealthy</span><span aria-hidden="true">healthy</span>
+      </div>
+    </div>
+  )
+}
+
+// value: { mood, moodFine, health, emotions, note }   onChange(next)
 // options: the feelings on offer (wellness.selectableEmotions()).
 export default function MoodPick({ value, onChange, options = [], whyPlaceholder = 'Only if you want to say.', size = 46 }) {
   const v = value || { mood: null, emotions: [], note: '' }
@@ -71,6 +91,7 @@ export default function MoodPick({ value, onChange, options = [], whyPlaceholder
       <MoodGradient value={fine} onChange={(f) => set({ mood: cloudOf(f), moodFine: f })} />
       {v.mood != null && (
         <>
+          <HealthSlider value={v.health ?? null} onChange={(h) => set({ health: h })} />
           <div className="rail-emos" data-testid="sub-moods">
             {emotionsForMood(options, v.mood).map(e => {
               const on = (v.emotions || []).includes(e.id)

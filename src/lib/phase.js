@@ -73,6 +73,7 @@ const hm = (mins) => (mins % 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `$
 //     night:      { late, noSleep, sleepMins, bedText } | null   the night that began this evening
 //     nightAnswer:{ reasons: [id], rested: id } | null            what you said about it
 //     moods:      [1..5]            check-ins that day
+//     feels:      [{ mood, health }] how healthy each mood felt, where you said (1 unhealthy – 5 healthy)
 //     feelings:   [name]            feelings tagged on them
 //     conditions: [name]            conditions active that day
 //     tasksDone, tasksUsual         finished that day / your median day
@@ -116,6 +117,14 @@ export function scoreDay(f) {
     else if (mood <= 2.6) add(down, 1, `Mood low (${mood.toFixed(1)} of 5)`)
     if (moods.length >= 2 && Math.max(...moods) - Math.min(...moods) >= 3) { add(up, 1, 'Mood swung a long way in one day'); add(down, 1, 'Mood swung a long way in one day') }
   }
+  // How healthy each mood felt (the second slider). A high that feels unwell
+  // is the clearest sign of running high there is here; a low that feels
+  // unwell counts toward low; both on one day is a mixed day.
+  const feels = (f.feels || []).filter(x => Number.isFinite(x.mood) && Number.isFinite(x.health))
+  const sickHigh = feels.some(x => x.mood >= 3.8 && x.health <= 2.5), sickLow = feels.some(x => x.mood <= 2.4 && x.health <= 2.5)
+  if (sickHigh) add(up, 2, 'Felt high but unhealthy')
+  if (sickLow) add(down, 1, 'Felt low and unhealthy')
+  if (sickHigh && sickLow) { add(up, 1, 'High and low, both unwell, in one day'); add(down, 2, 'High and low, both unwell, in one day') }
   const feelings = [...new Set(f.feelings || [])]
   const upF = feelings.filter(n => UP_FEELINGS.test(n))
   const downF = feelings.filter(n => DOWN_FEELINGS.test(n))

@@ -305,5 +305,22 @@ console.log('\n— a check-in Bloom asks for —')
   eq('the check-in says what it was about', M.promptAbout({ kind: 'nudge', reason: '2h 10m of video today.' }), '2h 10m of video today.')
 }
 
+console.log('\n— up too late for tomorrow, and how healthy it feels —')
+{
+  const tasks = [{ title: 'Late show', startMs: ms('2026-12-08T01:00') }, { title: 'Rise and Shine', startMs: ms('2026-12-08T07:00') }, { title: 'Work', startMs: ms('2026-12-08T09:10') }]
+  const plan = M.sleepPlan({ tasks, date: '2026-12-08', needHours: 8, fmt: () => '7:00 AM' })
+  eq('asleep by eight hours before the first thing of the morning', [plan.title, plan.firstStart, plan.bedBy], ['Rise and Shine', ms('2026-12-08T07:00'), ms('2026-12-07T23:00')])
+  eq('no morning plans, no deadline', M.sleepPlan({ tasks: [{ title: 'Dinner', startMs: ms('2026-12-08T18:00') }], date: '2026-12-08' }), null)
+  const late = M.nudgeFor({ today: '2026-12-08', now: ms('2026-12-08T01:30'), hour: 1, checkins: [{ date: '2026-12-08', ts: new Date(ms('2026-12-08T01:00')).toISOString() }], plan, answered: { 'nudge:2026-12-08:off': 1 }, rules: M.DEFAULT_MIND_RULES })
+  eq('still up past it: Bloom asks to talk, whatever else it asked today', [late.key, late.talk, late.reason], ['nudge:2026-12-08:bed', true, 'Rise and Shine is at 7:00 AM. If you slept right now you’d get 5h 30m.'])
+  eq('once a night', M.nudgeFor({ today: '2026-12-08', now: ms('2026-12-08T01:30'), hour: 1, plan, answered: { 'nudge:2026-12-08:bed': 1 }, rules: M.DEFAULT_MIND_RULES }), null)
+  eq('before the deadline: nothing', M.nudgeFor({ today: '2026-12-07', now: ms('2026-12-07T22:00'), hour: 22, checkins: [{ date: '2026-12-07', ts: new Date(ms('2026-12-07T21:00')).toISOString() }], plan, rules: M.DEFAULT_MIND_RULES }), null)
+  const felt = (feels) => P.scoreDay({ date: '2026-12-07', moods: feels.map(x => x.mood), feels })
+  eq('high but unhealthy leans high', felt([{ mood: 4.6, health: 1.5 }]).why.up.includes('Felt high but unhealthy'), true)
+  eq('low and unhealthy leans low', felt([{ mood: 1.8, health: 2 }]).why.down.includes('Felt low and unhealthy'), true)
+  eq('high and healthy is just a good day', felt([{ mood: 4.6, health: 4.5 }]).why.up.includes('Felt high but unhealthy'), false)
+  eq('both in one day is mixed', felt([{ mood: 4.8, health: 1 }, { mood: 1.5, health: 1.5 }]).state, 'mixed')
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

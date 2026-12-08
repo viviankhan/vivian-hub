@@ -19,7 +19,8 @@
 // ─────────────────────────────────────────────────────────────
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import MoodPick from './MoodPick.jsx'
-import { nudgeFor } from '../lib/mind.js'
+import { nudgeFor, sleepPlan } from '../lib/mind.js'
+import { setSleepPlan } from '../lib/storage.js'
 import MorningSession, { MorningPrompt } from './MorningSession.jsx'
 import { getWellnessMind, setWellnessMind } from '../lib/storage.js'
 import { getVisits as presenceVisits, PRESENCE_EVENT } from '../lib/presence.js'
@@ -194,16 +195,16 @@ export function useMindWatch({
   }, [mind, askNight, lates, misses, snoozedUntil, now, rules])
 
   const markAnswered = useCallback((keys) => saveMind(m => ({ ...m, answered: { ...m.answered, ...Object.fromEntries(keys.map(k => [k, Date.now()])) } })), [saveMind])
-  const logFeeling = useCallback((p, { mood, moodFine, emotions = [], note = '' }) => {
+  const logFeeling = useCallback((p, { mood, moodFine, health, emotions = [], note = '' }) => {
     if (mood == null || !persistCheckins) return
     const at = new Date()
     persistCheckins([...(checkins || []), {
-      id: 'ci-' + at.getTime().toString(36), date: dayKeyOf(at.getTime()), mood, ...(moodFine != null && moodFine !== mood ? { moodFine } : {}), energy: 3,
+      id: 'ci-' + at.getTime().toString(36), date: dayKeyOf(at.getTime()), mood, ...(moodFine != null && moodFine !== mood ? { moodFine } : {}), ...(health != null ? { health } : {}), energy: 3,
       emotions, note: String(note || '').trim(), photos: [], ts: at.toISOString(), via: p.kind, about: promptAbout(p),
     }])
   }, [checkins, persistCheckins])
   const answerFeeling = useCallback((p, value) => { logFeeling(p, value); markAnswered(p.keys) }, [logFeeling, markAnswered])
-  const answerNight = useCallback((p, { reasons, rested, mood, moodFine, emotions, note, mine = [] }) => {
+  const answerNight = useCallback((p, { reasons, rested, mood, moodFine, health, emotions, note, mine = [] }) => {
     saveMind(m => ({
       ...m,
       nights: { ...m.nights, [p.night.date]: { reasons: reasons || [], rested: rested || '', at: Date.now() } },
@@ -211,7 +212,7 @@ export function useMindWatch({
       myReasons: [...new Set([...mine, ...(m.myReasons || [])])].slice(0, 12),
       answered: { ...m.answered, [p.key]: Date.now() },
     }))
-    logFeeling(p, { mood, moodFine, emotions, note })
+    logFeeling(p, { mood, moodFine, health, emotions, note })
   }, [saveMind, logFeeling])
 
   // ── The read ─────────────────────────────────────────────────
@@ -269,6 +270,7 @@ export function useMindWatch({
         night: night && { late: isLateNight(night, rules.lateAfter), noSleep: night.noSleep, sleepMins: night.sleepMins, bedText: night.bedMs ? fmtClock(night.bedMs) : '' },
         nightAnswer: mind.nights[key] || null,
         moods: mine.map(c => c.moodFine ?? c.mood),
+        feels: mine.filter(c => c.health != null).map(c => ({ mood: c.moodFine ?? c.mood, health: c.health })),
         feelings: [...new Set(mine.flatMap(c => c.emotions || []))].map(id => emotionMeta(id)?.name).filter(Boolean),
         conditions: fx.filter(f => effectOnDay(episodes, f.id, key)).map(f => f.name),
         tasksDone: doneBy.get(key) || 0, tasksUsual: usual,
@@ -343,12 +345,24 @@ export function useMindWatch({
     try { navigator.serviceWorker?.addEventListener('message', onMsg) } catch {}
     return () => { try { navigator.serviceWorker?.removeEventListener('message', onMsg) } catch {} }
   }, [])
+  // When you'd need to be asleep for the coming morning's first thing. Kept
+  // on the server too, so the phone can be told while Bloom is closed.
+  const plan = useMemo(() => {
+    const scheduledOn = scheduledRef.current
+    if (!scheduledOn || !ready) return null
+    const date = new Date(now).getHours() >= 12 ? shiftDay(today, 1) : today
+    return sleepPlan({ tasks: scheduledOn(date).filter(t => !t.block), date, needHours: rules.sleepNeedHours })
+  }, [planVer, ready, today, rules.sleepNeedHours, Math.floor(now / 3600000)])   // eslint-disable-line react-hooks/exhaustive-deps
+  const planKey = plan ? `${plan.date}|${plan.firstStart}|${plan.bedBy}|${plan.title}` : ''
+  useEffect(() => { if (ready && mind) setSleepPlan(plan).catch(() => {}) }, [planKey, ready, !!mind])   // eslint-disable-line react-hooks/exhaustive-deps
   const nudge = useMemo(() => {
     if (!mind || snoozedUntil > now) return null
     if (askedIn) return { kind: 'nudge', key: `nudge:${today}:push`, keys: [`nudge:${today}:push`], reason: '' }
+    // Not in the first hour Bloom has been watching: it has nothing to go on yet.
+    if (now - (mind.since || now) < 3600000) return null
     const acts = (timeLogs || []).filter(t => t.via === 'place' && t.date === today && t.createdAt).map(t => ({ title: t.title, endMs: Date.parse(t.createdAt) })).filter(a => Number.isFinite(a.endMs)).sort((a, b) => b.endMs - a.endMs)
-    return nudgeFor({ today, now, checkins, phone: daySummary(sessions, today), activity: acts[0] || null, answered: mind.answered, rules })
-  }, [mind, askedIn, snoozedUntil, now, today, checkins, sessions, timeLogs, rules])
+    return nudgeFor({ today, now, checkins, phone: daySummary(sessions, today), activity: acts[0] || null, plan, answered: mind.answered, rules })
+  }, [mind, askedIn, snoozedUntil, now, today, checkins, sessions, timeLogs, rules, plan])
 
   let overlay = null
   if (session) overlay = <MorningSession mantra={rules.mantra} minutes={rules.morningMins} music={rules.music} onDone={doneMorning} onClose={() => setSession(false)} />
@@ -360,28 +374,17 @@ export function useMindWatch({
       : <FeelingSheet key={prompt.key} prompt={prompt} today={today} options={options} onDid={(items) => { for (const i of items) { try { markDone?.(i) } catch {} } markAnswered(items.map(i => i.key)) }} onSave={(v) => answerFeeling(prompt, v)} onLater={later} onNever={() => markAnswered(prompt.keys)} />
   }
 
-  // Quiet by default: a one-line banner above the card. It only becomes a
-  // sheet when you tap it, or when a notification brought you here to answer.
-  const [nudgeOpen, setNudgeOpen] = useState(false)
-  if (!overlay && nudge && (askedIn || nudgeOpen) && !blocked && !morningDue && !session) {
-    const done = () => { setAskedIn(false); setNudgeOpen(false); markAnswered(nudge.keys) }
+  // A check-in Bloom asks for is a screen of its own, the same as its other
+  // questions: it waits its turn behind them, and stays until you answer it,
+  // put it off, or say not today.
+  if (!overlay && nudge && !blocked && !morningDue && !session) {
+    const done = () => { setAskedIn(false); markAnswered(nudge.keys) }
     overlay = <NudgeSheet key={nudge.key} nudge={nudge} options={options}
       onSave={(v) => { logFeeling(nudge, v); done() }}
-      onLater={() => { setAskedIn(false); setNudgeOpen(false); setSnoozedUntil(Date.now() + SNOOZE_MS) }}
-      onNever={() => { setAskedIn(false); setNudgeOpen(false); markAnswered([...nudge.keys, `nudge:${today}:off`]) }} />
+      onLater={() => { setAskedIn(false); setSnoozedUntil(Date.now() + SNOOZE_MS) }}
+      onNever={() => { setAskedIn(false); markAnswered([...nudge.keys, `nudge:${today}:off`]) }} />
   }
-  const nudgeBanner = (nudge && !askedIn && !nudgeOpen && !session) ? (
-    <div className="mind-nudge" data-testid="nudge-banner">
-      <button type="button" className="mind-nudge-main" onClick={() => setNudgeOpen(true)}>
-        <b>How are you right now?</b>
-        {nudge.reason && <span> {nudge.reason}</span>}
-      </button>
-      <button type="button" className="mind-nudge-x" aria-label="Not now" data-testid="nudge-dismiss" onClick={() => markAnswered(nudge.keys)}>×</button>
-    </div>
-  ) : null
-
   const card = mind ? (<>
-    {nudgeBanner}
     <MindCard read={read} days={days} today={today} lastNight={lastNight} usualBed={usualBedOffset(nights)}
       rules={rules} sessions={sessions} music={music} songTags={songTags || {}} onTagSong={tagSong}
       web={web} webSource={webSource} onWebSource={async (v) => { const err = await saveWebSource(v); await loadWeb(); return err }}
@@ -445,11 +448,11 @@ function NudgeSheet({ nudge, options, onSave, onLater, onNever }) {
   return (
     <div className="mind-scrim">
       <div className="mind-sheet" role="dialog" aria-label="Check in" data-testid="nudge-sheet">
-        <div className="mind-kicker">Check-in</div>
-        <div className="mind-title">How are you, right now?</div>
-        {nudge.reason && <div className="mind-sub" data-testid="nudge-reason">{nudge.reason} Bloom is asking so you don’t have to remember to.</div>}
+        <div className="mind-kicker">{nudge.talk ? 'It’s late' : 'Check-in'}</div>
+        <div className="mind-title">{nudge.talk ? 'Still up. Want to talk about it?' : 'How are you, right now?'}</div>
+        {nudge.reason && <div className="mind-sub" data-testid="nudge-reason">{nudge.reason}{nudge.talk ? '' : ' Bloom is asking so you don’t have to remember to.'}</div>}
         <div style={{ height: 8 }} />
-        <MoodPick value={value} onChange={setValue} options={options} whyPlaceholder="Anything about it? (only if you want to)" />
+        <MoodPick value={value} onChange={setValue} options={options} whyPlaceholder={nudge.talk ? 'What’s keeping you up?' : 'Anything about it? (only if you want to)'} />
         <button type="button" className="rail-log" data-testid="nudge-save" disabled={value.mood == null} onClick={() => onSave(value)}>
           {value.mood == null ? 'Pick a cloud' : 'Save'}
         </button>
@@ -828,7 +831,11 @@ function MindSettings({ rules, onRules, lastfm, musicNote, onSyncMusic, onLastfm
           onClick={e => e.stopPropagation()} onChange={e => e.target.value && onRules({ lateAfter: e.target.value })} />
       </Toggle>
       <Toggle on={rules.askMissed} onChange={v => onRules({ askMissed: v })}>Ask how I feel when I miss something I planned</Toggle>
-      <Toggle on={rules.askCheckins} onChange={v => onRules({ askCheckins: v })}>Ask for a mood check-in when my day gives a reason to (late phone use, long video, back from the gym, nothing logged)</Toggle>
+      <Toggle on={rules.askCheckins} onChange={v => onRules({ askCheckins: v })}>Ask for a mood check-in when my day gives a reason to (late phone use, long video, back from the gym, nothing logged, up too late for tomorrow)</Toggle>
+      <label className="mind-field">
+        <span>Sleep I need before my first thing (hours)</span>
+        <input type="number" min="4" max="12" value={rules.sleepNeedHours} onChange={e => onRules({ sleepNeedHours: Number(e.target.value) || 8 })} />
+      </label>
       <Toggle on={rules.askLate} onChange={v => onRules({ askLate: v })}>Ask how I feel when I get somewhere late</Toggle>
       <Toggle on={rules.logPlaces} onChange={v => onRules({ logPlaces: v })}>Log time at places like a gym or a restaurant as an activity</Toggle>
       <Toggle on={rules.morning} onChange={v => onRules({ morning: v })}>Offer the morning session when I get up</Toggle>

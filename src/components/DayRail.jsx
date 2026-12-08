@@ -56,7 +56,7 @@ import {
 } from '../lib/absence.js'
 import { getVisits } from '../lib/presence.js'
 import StretchCalendar from './StretchCalendar.jsx'
-import { MoodGradient, cloudOf, cloudSize } from './MoodPick.jsx'
+import { MoodGradient, HealthSlider, cloudOf, cloudSize } from './MoodPick.jsx'
 import {
   dayKey, keyToDate, MOODS, emotionsForMood, moodMeta, selectableEmotions, makeEmotion, emotionMeta, EMOTION_PALETTE, checkinsForDay,
   DEFAULT_EFFECTS, POSITIVE_EFFECTS, makeEffect, EFFECT_COLORS, isActive, activeEpisode, startEpisode, endEpisode, setEpisodeNote,
@@ -377,14 +377,14 @@ export default function DayRail({
   // `times` is { start, end } in "HH:MM" on the viewed day, and only arrives
   // from a sheet in timed mode. With no start, a moment lands at this instant —
   // the original behaviour, untouched. An end turns the moment into a span.
-  const logMood = (mood, emotions, note, photos, times, moodFine) => {
+  const logMood = (mood, emotions, note, photos, times, moodFine, health) => {
     const startIso = times?.start ? atTimeOn(today, times.start) : new Date().toISOString()
     const endIso = times?.end ? atTimeOn(today, times.end) : null
     // The images go to their own rows and only their ids ride along on the
     // check-in — savePhotos hands the ids back straight away and uploads in the
     // background, so the sheet closes without waiting on the network.
     const entry = {
-      id: 'ci-' + Date.now().toString(36), date: today, mood, ...(moodFine != null && moodFine !== mood ? { moodFine } : {}), energy: 3,
+      id: 'ci-' + Date.now().toString(36), date: today, mood, ...(moodFine != null && moodFine !== mood ? { moodFine } : {}), ...(health != null ? { health } : {}), energy: 3,
       emotions: emotions || [], note: (note || '').trim(), photos: savePhotos(photos),
       ts: startIso, ...(endIso ? { endTs: endIso } : {}),
     }
@@ -886,6 +886,7 @@ function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions: option
   const [end, setEnd] = useState('')
   const [mood, setMood] = useState(null)
   const [fine, setFine] = useState(null)   // where the slider sits, 1–5
+  const [health, setHealth] = useState(null)   // how healthy it feels, 1–5 (unset until touched)
   const [emotions, setEmotions] = useState([])
   const [note, setNote] = useState('')
   const [photos, setPhotos] = useState([])   // data URLs, only written on log
@@ -932,6 +933,7 @@ function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions: option
       <MoodGradient value={fine} onChange={(f) => { setFine(f); setMood(cloudOf(f)) }} />
       {mood != null && (
         <>
+          <HealthSlider value={health} onChange={setHealth} />
           {timed && (
             <WhenRow start={start} end={end} onStart={setStart} onEnd={setEnd}
               isToday={isToday} dayName={dayName} endPlaceholder="no end"
@@ -980,7 +982,7 @@ function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions: option
                 <PhotoPicker photos={photos} onChange={setPhotos} label="Add a photo" />
               </>}
           <button className="rail-log" disabled={!whenOk(timed, start, end)}
-            onClick={() => onLog(mood, emotions, note, photos, timed ? { start, end } : null, fine)}>
+            onClick={() => onLog(mood, emotions, note, photos, timed ? { start, end } : null, fine, health)}>
             {timed && end ? 'Log this stretch' : 'Log this moment'}
           </button>
         </>
@@ -1032,6 +1034,7 @@ function CatchUpSheet({ gap, rule, effects, onLog, onSkip, onCreateEffect, count
   const [picked, setPicked] = useState({})
   const [mood, setMood] = useState(null)
   const [fine, setFine] = useState(null)   // where the slider sits, 1–5
+  const [health, setHealth] = useState(null)   // how healthy it feels, 1–5 (unset until touched)
   const [note, setNote] = useState('')
   const [noting, setNoting] = useState(false)
   const [naming, setNaming] = useState(false)
