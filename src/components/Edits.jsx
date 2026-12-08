@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Settings, cut down',
+    changes: [
+      'The bar at the bottom of Settings went from eleven sections to six: Look, Reminders, Calendars, Labels, Account, More',
+      'More holds what you have not been using: undo history, saved versions, this list of changes, the task-menu arrangement (never customised) and Notes (one line, untouched since August). Nothing was deleted; each is one tap further in',
+      'Look shows three things: theme, accent colour and background. Font, layout, summary display, sound and ambient motion are behind "More options" at the bottom',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'App time is worked out from the order of signals, not their open/close label',
     changes: [
       'Each tracked app sends one kind of signal for both opening and closing, and the server guessed which by taking turns. When you switch apps, the new app\'s signal often lands a few thousandths of a second before the old one\'s, and the old app\'s "closed" was then read as it opening again. That is how LinkedIn collected time you never spent in it',

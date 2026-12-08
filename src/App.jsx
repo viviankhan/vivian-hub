@@ -225,21 +225,28 @@ function AccountPanel() {
 // ── Settings Drawer ────────────────────────────────────────────
 function SettingsDrawer({ open, onClose, settingsTab, setSettingsTab, notes, updateNotes, categories, addCategory, updateCategory, deleteCategory, reorderCategories, labelMeta, updateLabelMeta, trackerFolders, events, commitments, recurring, locatedCount, changeHistory, undoChange, clearChangeHistory, externalCalendars, calendarStatuses, addCalendar, toggleCalendar, removeCalendar, refreshOneCalendar, updateCalendar, font, setFont, theme, setTheme, season, setSeason, customColor, setCustom, background, setBackground, customBg, setCustomBg, mobileBackground, setMobileBackground, mobileCustomBg, setMobileCustomBg, layout, setLayout, soundOn, setSound, summary, setSummary, effectsOn, setEffects, admin, persistArt }) {
   if (!open) return null
+  // The bar holds what gets used. Everything else (never customised, or only
+  // there for looking back) is one tap further in, under More, so nothing is
+  // gone and the bar is six things, not eleven.
   const SECTIONS = [
     ['customize','Look','sun'],
     ['reminders','Reminders','bell'],
     ['calendars','Calendars','calendar'],
     ['categories','Labels','grid'],
-    ['taskmenu','Task menu','clipboard'],
-    ['notes','Notes','book'],
-    ['versions','Versions','repeat'],
-    ['history','History','clock'],
-    ['edits','Edits','sparkle'],
     ...(authEnabled ? [['account','Account','idcard']] : []),
-    // Owner-only: upload custom art to replace the code-drawn creatures/props.
-    ...(admin ? [['artstudio','Art','rocket']] : []),
+    ['more','More','sparkle'],
   ]
-  const activeLabel = (SECTIONS.find(s => s[0] === settingsTab) || SECTIONS[0])[1]
+  const MORE = [
+    ['history','Undo history','Things you changed, with a way to take each one back.'],
+    ['versions','Saved versions','Earlier copies of your planner to restore from.'],
+    ['edits','What changed in Bloom','The list of updates to the app.'],
+    ['taskmenu','Task menu','Which rows show when you add or edit a task.'],
+    ['notes','Notes','A scratch page.'],
+    // Owner-only: upload custom art to replace the code-drawn creatures/props.
+    ...(admin ? [['artstudio','Art studio','Replace the drawn creatures with your own art.']] : []),
+  ]
+  const inMore = MORE.some(m => m[0] === settingsTab)
+  const activeLabel = inMore ? MORE.find(m => m[0] === settingsTab)[1] : (SECTIONS.find(s => s[0] === settingsTab) || SECTIONS[0])[1]
   return (
     <>
       <div onClick={onClose} style={{ position:'fixed', inset:0, background:'rgba(0,0,0,.45)', zIndex:400 }} />
@@ -252,6 +259,28 @@ function SettingsDrawer({ open, onClose, settingsTab, setSettingsTab, notes, upd
         {/* Scrollable content */}
         <div style={{ flex:1, minHeight:0, overflowY:'auto', WebkitOverflowScrolling:'touch' }}>
           <div style={{ padding:'20px 24px' }}>
+            {inMore && (
+              <button type="button" data-testid="settings-back" onClick={() => setSettingsTab('more')}
+                style={{ border:'none', background:'none', padding:'0 0 12px', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:13, fontWeight:600, color:'var(--teal)' }}>‹ More</button>
+            )}
+            {settingsTab==='more' && (
+              <div data-testid="settings-more">
+                <div className="page-title" style={{ marginBottom:4 }}>More</div>
+                <div className="page-sub">Things you rarely need.</div>
+                <div style={{ display:'flex', flexDirection:'column', gap:8, marginTop:12 }}>
+                  {MORE.map(([id, label, hint]) => (
+                    <button key={id} type="button" onClick={() => setSettingsTab(id)}
+                      style={{ textAlign:'left', border:'1px solid var(--border)', background:'white', borderRadius:14, padding:'12px 14px', cursor:'pointer', fontFamily:'DM Sans,sans-serif', display:'flex', alignItems:'center', gap:10 }}>
+                      <span style={{ flex:1, minWidth:0 }}>
+                        <span style={{ display:'block', fontSize:14.5, fontWeight:600, color:'var(--text)' }}>{label}</span>
+                        <span style={{ display:'block', fontSize:12, color:'var(--muted)', marginTop:2 }}>{hint}</span>
+                      </span>
+                      <span style={{ color:'var(--muted)', fontSize:18 }}>›</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {settingsTab==='customize'  && <Customization font={font} onFont={setFont} theme={theme} onTheme={setTheme} season={season} onSeason={setSeason} customColor={customColor} onCustomColor={setCustom} background={background} onBackground={setBackground} customBackground={customBg} onCustomBackground={setCustomBg} mobileBackground={mobileBackground} onMobileBackground={setMobileBackground} mobileCustomBackground={mobileCustomBg} onMobileCustomBackground={setMobileCustomBg} layout={layout} onLayout={setLayout} soundOn={soundOn} onSound={setSound} summary={summary} onSummary={setSummary} effectsOn={effectsOn} onEffects={setEffects} />}
 
             {settingsTab==='reminders'  && <NotificationsSettings events={events} commitments={commitments} recurring={recurring} locatedCount={locatedCount} />}
@@ -275,7 +304,7 @@ function SettingsDrawer({ open, onClose, settingsTab, setSettingsTab, notes, upd
         <nav style={{ flexShrink:0, display:'flex', alignItems:'stretch', gap:6, background:'white', borderTop:'1px solid var(--border)', boxShadow:'0 -6px 20px rgba(60,72,88,.06)', padding:'8px 8px calc(8px + env(safe-area-inset-bottom))' }}>
           <div style={{ flex:1, minWidth:0, display:'flex', gap:2, overflowX:'auto' }}>
             {SECTIONS.map(([id,label,icon]) => {
-              const on = settingsTab === id
+              const on = settingsTab === id || (id === 'more' && inMore)
               return (
                 <button key={id} onClick={()=>setSettingsTab(id)}
                   style={{ flex:'1 0 auto', minWidth:62, border:'none', cursor:'pointer', borderRadius:12, padding:'7px 8px 6px',

@@ -89,6 +89,7 @@ function BgTile({ label, css, selected, empty, onClick }) {
 }
 
 export default function Customization({ font, onFont, theme, onTheme, season, onSeason, customColor, onCustomColor, background, onBackground, customBackground, onCustomBackground, mobileBackground, onMobileBackground, mobileCustomBackground, onMobileCustomBackground, layout, onLayout, soundOn, onSound, summary, onSummary, effectsOn, onEffects }) {
+  const [more, setMore] = useState(false)   // font, layout, summary, sound, motion: hidden until asked for
   const autoSeason = resolveSeason('auto')
   const bgFileRef = useRef(null)
   const [bgErr, setBgErr] = useState('')
@@ -112,9 +113,10 @@ export default function Customization({ font, onFont, theme, onTheme, season, on
   }
   return (
     <div>
-      <div className="page-title" style={{ marginBottom:4 }}>Customization</div>
-      <div className="page-sub">Make Bloom yours — a reading font, a season, and an accent.</div>
+      <div className="page-title" style={{ marginBottom:4 }}>Look</div>
+      <div className="page-sub">Theme, accent colour and background.</div>
 
+      {more && <>
       {/* ── Font ──────────────────────────────────────────────── */}
       <div style={sectionLabel}>Font</div>
       <div style={{ ...card, display:'flex', gap:12 }}>
@@ -128,6 +130,7 @@ export default function Customization({ font, onFont, theme, onTheme, season, on
         app; some fine details may not switch.
       </div>
 
+      </>}
       {/* ── Theme (Bloom + seasonal skins) ────────────────────── */}
       <div style={sectionLabel}>Theme</div>
       <div style={card}>
@@ -152,7 +155,7 @@ export default function Customization({ font, onFont, theme, onTheme, season, on
       </div>
 
       {/* ── Ambient motion toggle ─────────────────────────────── */}
-      {onEffects && <>
+      {more && onEffects && <>
         <div style={sectionLabel}>Ambient Motion</div>
         <div style={{ ...card, display:'flex', alignItems:'center', gap:12, marginBottom:8 }}>
           <span style={{ display:'inline-flex', color:'var(--teal)' }}>
@@ -246,6 +249,12 @@ export default function Customization({ font, onFont, theme, onTheme, season, on
         devices — no re-uploading on each new one.
       </div>
 
+      {/* Rarely changed: tucked away so the page is three choices, not eight. */}
+      <button type="button" data-testid="look-more" onClick={() => setMore(v => !v)}
+        style={{ margin:'14px 2px 6px', border:'none', background:'none', padding:0, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:13, fontWeight:600, color:'var(--teal)' }}>
+        {more ? 'Fewer options' : 'More options (font, layout, summary, sound, motion)'}
+      </button>
+      {more && <>
       {/* ── Layout ────────────────────────────────────────────── */}
       <div style={sectionLabel}>Layout</div>
       <div style={{ ...card, padding:6, display:'flex', gap:4, background:'white' }}>
@@ -299,6 +308,7 @@ export default function Customization({ font, onFont, theme, onTheme, season, on
         Plays a chime in-app when a reminder fires while Bloom is open, and when
         you preview alert sounds. Your phone still controls system notifications.
       </div>
+      </>}
     </div>
   )
 }
