@@ -81,6 +81,7 @@ import { tripMode, modeMeta, RIDE_EVENT } from './lib/ride.js'
 import { appSessions, firstUseOn } from './lib/usage.js'
 import { routineBlocksPlan } from './lib/routineBlocks.js'
 import { guessFixed } from './lib/fixed.js'
+import { cleanDuring } from './lib/during.js'
 import { pullDayMoves } from './lib/dayMoves.js'
 import { getSavedPlaces, getRecentPlaces, onSavedPlaces } from './lib/places.js'
 import { startVisitTracking, setExtraPlaces, setCheckinStops, getVisits, VISITS_EVENT } from './lib/visits.js'
@@ -1483,10 +1484,10 @@ export default function App() {
       // Repeat rule extras (freq/interval/monthDay/durationMins) + routine group
       // aren't table columns — stash them in the synced recurring_meta blob
       // keyed by row id.
-      const { freq, interval, monthDay, durationMins, routine, icon, color, block, location, autoComplete, fixed, subtasks } = task
+      const { freq, interval, monthDay, durationMins, routine, icon, color, block, location, autoComplete, fixed, subtasks, during } = task
     // A repeating task's checklist (template items: id, text, optional weekdays).
     const checklist = Array.isArray(subtasks) ? subtasks.filter(x => x && (x.text || '').trim()).map(({ id, text, days }) => ({ id: id || 'st-' + Math.random().toString(36).slice(2, 8), text, ...(Array.isArray(days) && days.length ? { days } : {}) })) : undefined
-      if ((freq && freq !== 'weekly') || (interval && interval > 1) || monthDay || durationMins || routine || icon || color || block || location || autoComplete || typeof fixed === 'boolean' || checklist?.length) {
+      if ((freq && freq !== 'weekly') || (interval && interval > 1) || monthDay || durationMins || routine || icon || color || block || location || autoComplete || typeof fixed === 'boolean' || checklist?.length || cleanDuring(during).length) {
         setRecurringMeta_(prev => {
           const next = { ...prev, [created.id]: {
             ...(freq ? { freq } : {}),
@@ -1500,6 +1501,7 @@ export default function App() {
             ...(location ? { location } : {}),
             ...(autoComplete ? { autoComplete: true } : {}),
             ...(typeof fixed === 'boolean' ? { fixed } : {}),
+            ...(cleanDuring(during).length ? { during: cleanDuring(during) } : {}),
             ...(checklist?.length ? { subtasks: checklist } : {}),
           } }
           setRecurringMeta(next).catch(reportSaveError)
@@ -1516,7 +1518,7 @@ export default function App() {
     // Keep the rule extras (freq/interval/monthDay/durationMins) + routine group
     // in sync with the edit — set them when present, clear them when it's back
     // to plain weekly with no duration and no routine.
-    const { freq, interval, monthDay, durationMins, routine, icon, color, block, location, autoComplete, fixed, subtasks } = task
+    const { freq, interval, monthDay, durationMins, routine, icon, color, block, location, autoComplete, fixed, subtasks, during } = task
     // A repeating task's checklist (template items: id, text, optional weekdays).
     const checklist = Array.isArray(subtasks) ? subtasks.filter(x => x && (x.text || '').trim()).map(({ id, text, days }) => ({ id: id || 'st-' + Math.random().toString(36).slice(2, 8), text, ...(Array.isArray(days) && days.length ? { days } : {}) })) : undefined
     const extra = {
@@ -1542,6 +1544,9 @@ export default function App() {
         ...had.filter(h => h.days?.length && !checklist.some(c => c.id === h.id)),
       ]
       if (keep && keep.length) extra.subtasks = keep
+      // What happens during it (lib/during.js): kept when this save didn't say.
+      const carried = cleanDuring(during === undefined ? prev[id]?.during : during)
+      if (carried.length) extra.during = carried
       const has = id in prev
       if (!Object.keys(extra).length && !has) return prev
       const next = { ...prev }
@@ -1858,7 +1863,7 @@ export default function App() {
   }, [])
 
   const addCommitment = useCallback(async (c, opts = {}) => {
-    const { description: desc0, note: noteIn, subtasks, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, fixed, recordValues, extraSlots, startExact: _shownExact, ...core } = c   // startExact: display-only (commitmentsView), never stored
+    const { description: desc0, note: noteIn, subtasks, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, fixed, recordValues, extraSlots, during, startExact: _shownExact, ...core } = c   // startExact: display-only (commitmentsView), never stored
     // Scheduling an item into time that's already over — a day that's gone, or
     // earlier today with its end already passed — means it happened: land it
     // already checked off (a real completion that counts toward progress),
@@ -1888,8 +1893,8 @@ export default function App() {
       // More time slots on the same day — the task was worked on in pieces
       // (e.g. 9–10 and 11–1). The row's own time is the first slot.
       const hasSlots = Array.isArray(extraSlots) && extraSlots.length > 0
-      const extra = { ...(hasCats ? { cats } : {}), ...(color ? { color } : {}), ...(icon ? { icon } : {}), ...(location ? { location } : {}), ...(startedAt ? { startedAt } : {}), ...(block ? { block: true } : {}), ...(routine ? { routine } : {}), ...(autoComplete ? { autoComplete: true } : {}), ...(typeof fixed === 'boolean' ? { fixed } : {}), ...(hasRecord ? { recordValues } : {}), ...(hasSlots ? { extraSlots } : {}) }
-      if ((description && description.trim()) || (subtasks && subtasks.length) || hasCats || color || icon || location || startedAt || block || routine || autoComplete || typeof fixed === 'boolean' || hasRecord || hasSlots) {
+      const extra = { ...(hasCats ? { cats } : {}), ...(color ? { color } : {}), ...(icon ? { icon } : {}), ...(location ? { location } : {}), ...(startedAt ? { startedAt } : {}), ...(block ? { block: true } : {}), ...(routine ? { routine } : {}), ...(autoComplete ? { autoComplete: true } : {}), ...(typeof fixed === 'boolean' ? { fixed } : {}), ...(hasRecord ? { recordValues } : {}), ...(hasSlots ? { extraSlots } : {}), ...(cleanDuring(during).length ? { during: cleanDuring(during) } : {}) }
+      if ((description && description.trim()) || (subtasks && subtasks.length) || hasCats || color || icon || location || startedAt || block || routine || autoComplete || typeof fixed === 'boolean' || hasRecord || hasSlots || cleanDuring(during).length) {
         setCommitmentMeta_(prev => {
           const next = { ...prev, [created.id]: { description: description || '', subtasks: backfillDone ? (subtasks || []).map(x => ({ ...x, done: true })) : (subtasks || []), ...extra } }
           setCommitmentMeta(next).catch(reportSaveError)
@@ -1949,7 +1954,7 @@ export default function App() {
     markImportedAdopted(key, cid)
   }, [importedAdoptions, addCommitment, markImportedAdopted])
   const updateCommitment = useCallback(async (id, changes, opts = {}) => {
-    const { description, subtasks, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, fixed, recordValues, extraSlots, startExact: _shownExact, ...core } = changes   // startExact: display-only, never stored
+    const { description, subtasks, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, fixed, recordValues, extraSlots, during, startExact: _shownExact, ...core } = changes   // startExact: display-only, never stored
     // Snapshot the prior values of exactly the fields being changed, so this
     // edit can be reversed later. Pure check-offs (only `done`) and pure subtask
     // check-offs (same subtask count) are skipped — they're not "edits".
@@ -1980,7 +1985,7 @@ export default function App() {
         // changed fields, so swapping the whole row in would blank the rest.
         setCommitments_(prev => prev.map(c => c.id===id ? { ...c, ...updated } : c))
       }
-      if (description !== undefined || subtasks !== undefined || cats !== undefined || color !== undefined || icon !== undefined || location !== undefined || startedAt !== undefined || block !== undefined || routine !== undefined || autoComplete !== undefined || fixed !== undefined || recordValues !== undefined || extraSlots !== undefined) {
+      if (description !== undefined || subtasks !== undefined || cats !== undefined || color !== undefined || icon !== undefined || location !== undefined || startedAt !== undefined || block !== undefined || routine !== undefined || autoComplete !== undefined || fixed !== undefined || recordValues !== undefined || extraSlots !== undefined || during !== undefined) {
         setCommitmentMeta_(prev => {
           const merged = { ...(prev[id] || {}) }
           if (description !== undefined) merged.description = description
@@ -2020,6 +2025,10 @@ export default function App() {
           if (fixed !== undefined) {
             if (typeof fixed === 'boolean') merged.fixed = fixed
             else delete merged.fixed
+          }
+          if (during !== undefined) {
+            if (cleanDuring(during).length) merged.during = cleanDuring(during)
+            else delete merged.during
           }
           if (recordValues !== undefined) {
             if (recordValues && Object.keys(recordValues).length) merged.recordValues = recordValues
@@ -2650,6 +2659,7 @@ export default function App() {
     routine: commitmentMeta[c.id]?.routine ?? null,
     autoComplete: commitmentMeta[c.id]?.autoComplete ?? false,
     fixed: commitmentMeta[c.id]?.fixed,
+    during: commitmentMeta[c.id]?.during ?? [],
     recordValues: commitmentMeta[c.id]?.recordValues ?? null,
     extraSlots: commitmentMeta[c.id]?.extraSlots ?? [],
   }))

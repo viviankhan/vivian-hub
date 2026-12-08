@@ -25,6 +25,7 @@ import { getSavedPlaces, getRecentPlaces, rememberPlace } from '../lib/places.js
 import { placeHooksAvailable } from '../lib/placeHooks.js'
 import PlaceHookSetup from './PlaceHookSetup.jsx'
 import { isFixed } from '../lib/fixed.js'
+import { cleanDuring } from '../lib/during.js'
 import { activeAccent } from '../lib/appearance.js'
 import { fieldType, fieldsForCats, recordLinksForCats, hasValue, recordFolders, labelMetaFor } from '../lib/labels.js'
 import { reorderLabels, canReorderLabels, addLabel, canAddLabels, nextSortOrder } from '../lib/labelOrder.js'
@@ -618,6 +619,11 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
   // Fixed time: stays put when the day is shifted (lib/fixed.js). Unset until
   // you touch it, so class and meeting labels keep counting as fixed.
   const [fixed, setFixed] = useState(existing?.fixed ?? rec?.fixed ?? null)
+  // Happens during this (lib/during.js): names of things that sit inside this
+  // task and last as long as it does (the MCAT session inside the walk).
+  const [during, setDuring] = useState(() => cleanDuring(existing?.during ?? rec?.during))
+  const [duringDraft, setDuringDraft] = useState('')
+  const addDuring = () => { const next = cleanDuring([...during, duringDraft]); setDuring(next); setDuringDraft('') }
   // Medication: kept in its own synced list (lifelog.js) rather than on the
   // task, and assumed taken unless un-ticked — so turning it on turns on
   // auto-complete too.
@@ -854,6 +860,7 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
       endDate: repeatEnd || null,
       autoComplete,
       ...(typeof fixed === 'boolean' ? { fixed } : {}),
+      during: cleanDuring([...during, duringDraft]),
       // The checklist, as a template: each item's text and the weekdays it
       // shows on (none = every day). `subtasksComplete` tells App this is the
       // whole list, so a removed item really goes.
@@ -892,6 +899,7 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
         done: false,
         block: block || false,
         location: buildLocation(),
+        during: cleanDuring([...during, duringDraft]),
         createdAt: new Date().toISOString(),
       }
       setItemSound(occ.id, sound)
@@ -969,6 +977,7 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
       routine: routine || null,
       autoComplete,
       ...(typeof fixed === 'boolean' ? { fixed } : {}),
+      during: cleanDuring([...during, duringDraft]),
       extraSlots: savedSlots(),
     }
     setItemSound(commitment.id, sound)
@@ -1487,6 +1496,36 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
           <span style={{ width:21, height:21, borderRadius:'50%', background:'white', boxShadow:'0 1px 3px rgba(0,0,0,.28)' }} />
         </button>
       </div>
+    ) : null,
+    // Happens during this: what rides inside this task (lib/during.js).
+    during: ((!!onSave || !!onSaveRecurring) && !block) ? (
+      <DetailRow icon={<span style={{ fontSize:14 }}>⤵</span>}
+        text={during.length ? `During this: ${during.join(', ')}` : 'Happens during this'} textMuted={!during.length}
+        open={expanded==='during'} onClick={() => toggleRow('during')}>
+        <div data-testid="during-row">
+          <div style={{ fontSize:11.5, color:'var(--muted)', lineHeight:1.5, marginBottom:8 }}>
+            Something that rides along with this task, like a study session on a walk. Anything that day whose name starts this way sits inside this task and lasts exactly as long as it does, however it was logged.
+          </div>
+          {during.length > 0 && (
+            <div style={{ display:'flex', flexWrap:'wrap', gap:6, marginBottom:8 }}>
+              {during.map(n => (
+                <span key={n} data-testid="during-chip" style={{ display:'inline-flex', alignItems:'center', gap:6, padding:'5px 10px', borderRadius:999, background:'var(--card, #fff)', border:'1px solid var(--border)', fontSize:13, color:'var(--text)' }}>
+                  {n}
+                  <button type="button" aria-label={`Remove ${n}`} onClick={() => setDuring(during.filter(x => x !== n))}
+                    style={{ border:'none', background:'none', padding:0, cursor:'pointer', color:'var(--muted)', fontSize:13, lineHeight:1 }}>✕</button>
+                </span>
+              ))}
+            </div>
+          )}
+          <div style={{ display:'flex', gap:8 }}>
+            <input data-testid="during-input" value={duringDraft} onChange={e => setDuringDraft(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addDuring() } }}
+              placeholder="How its name starts, e.g. MCAT morning walk" style={{ ...inp, flex:1 }} />
+            <button type="button" data-testid="during-add" onClick={addDuring} disabled={!duringDraft.trim()}
+              style={{ border:'none', borderRadius:12, padding:'0 14px', cursor: duringDraft.trim() ? 'pointer' : 'default', background: duringDraft.trim() ? 'var(--forest)' : '#CBD2DA', color:'#fff', fontWeight:600, fontSize:13 }}>Add</button>
+          </div>
+        </div>
+      </DetailRow>
     ) : null,
     autodone: (!!onSave || !!onSaveRecurring) ? (
       <div style={{ display:'flex', alignItems:'center', gap:12, padding:'13px 15px' }}>

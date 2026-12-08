@@ -154,6 +154,8 @@ export function recurringOccurrence(task, dateStr) {
     autoComplete: !!task.autoComplete,
     // Keeps its time when the day is shifted (lib/fixed.js): true, false, or unset.
     fixed: typeof task.fixed === 'boolean' ? task.fixed : undefined,
+    // What happens during this one (lib/during.js): names of things that sit inside it.
+    during: Array.isArray(task.during) ? task.during : [],
     // Per-task icon/color live in the recurring_meta blob (merged onto the row
     // before this runs), so a recurring task keeps the glyph + color you chose.
     icon: task.icon || null,

@@ -5,6 +5,17 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Happens during this: one task carries another, and you set it up in the task itself',
+    changes: [
+      'A task has a new row, "Happens during this". Open Walk Prince, type how the other thing\'s name starts ("MCAT morning walk") and add it. From then on anything that day with that name sits inside the walk, like "meanwhile · Jacob" inside a class',
+      'The task you named it on is always the outer one, whichever is longer, and the one inside lasts as long as it does. Before the session has been logged, its name holds the place inside the walk',
+      'Two tasks can carry the same name (a morning and an evening walk both carrying "MCAT"): the nearer one in time takes it, and nothing more than three hours away is taken at all',
+      'Ticking the outer task shows the one inside as done too',
+      'Insights counts the shared time once, on the thing inside and at the outer task\'s length, so "how many hours on MCAT?" is right and the walk is not added on top. A session that was logged for you already finished now counts even though it never went through the completion log',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Insights opens on "the study of you"',
     changes: [
       'Insights now opens on a new page, You. You are the subject and Bloom keeps the notebook: it reads when your phone is first and last used, how long it is on, what you planned against what happened, the moods you log and when you reach work',
