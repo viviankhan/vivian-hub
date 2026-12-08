@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Search looks through everything',
+    changes: [
+      'Search only ever looked at task names, events and things you finished. It now covers everything you have written or logged: a task\'s notes, subtasks, who it was with, where and its label; repeating tasks; the thought journal; day notes; the thoughts board; notes; mood check-ins (the why and the feelings); conditions and their notes; logged time; papers; saved places',
+      'Type any words in any order; every word has to appear somewhere in the thing. Results show the words around the match',
+      'Tap a result to read all of it right there, with a link to its day or its page',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'A thought you are writing is never lost',
     changes: [
       'The thought journal keeps what you are typing on your device as you go (the words, the mood, and photos when they fit). Close the sheet, lose signal, or have the app reload, and it is still there when you open it again. It clears when you save',

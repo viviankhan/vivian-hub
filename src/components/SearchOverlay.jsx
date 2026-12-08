@@ -1,8 +1,17 @@
 // src/components/SearchOverlay.jsx
-// A full-screen search launched from the magnifier icon. Dims the page behind
-// a light-blue frosted filter, offers live suggestions from your event data,
-// and — when you pick one — jumps the Calendar to that date.
+// A full-screen search launched from the magnifier icon. It searches
+// everything you have written or logged (lib/searchIndex.js): tasks with
+// their notes, subtasks, people and places; repeating tasks; events; what you
+// finished; the thought journal; day notes; the thoughts board; notes; mood
+// check-ins; conditions; logged time; papers; saved places. Tap a result to
+// read all of it, and jump to its day or its page from there.
 import { useState, useEffect, useRef, useMemo } from 'react'
+import { buildIndex, searchIndex } from '../lib/searchIndex.js'
+import { gatherRecallData } from '../lib/recallData.js'
+import { getThoughts, getTimeLogs } from '../lib/storage.js'
+import { listPapers, papersAvailable } from '../lib/papers.js'
+import { getSavedPlaces } from '../lib/places.js'
+import { emotionMeta } from '../lib/wellness.js'
 
 // A crisp, modern magnifying-glass. Reused by the nav button too.
 export function SearchIcon(props) {
@@ -15,7 +24,6 @@ export function SearchIcon(props) {
   )
 }
 
-const KIND_COLOR = { Commitment: '#4A9EB5', Event: null, Done: '#52B788' }
 
 // Highlight the matched substring inside a label.
 function Highlighted({ text, q }) {
@@ -32,51 +40,53 @@ function fmtDate(d) {
   return new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
-export default function SearchOverlay({ open, onClose, commitments, events, log, onJump }) {
+const KIND_TINT = { Task: '#4A9EB5', Block: '#4A9EB5', Repeating: '#6F9F8B', Event: '#7C3AED', Done: '#52B788', 'Thought journal': '#C98A3C', 'Day note': '#C98A3C', Thought: '#B5838D', Note: '#8896B0', 'Check-in': '#9A8FB0', Condition: '#C97A6D', 'Time logged': '#4A9EB5', Paper: '#256d4b', Place: '#4A9EB5' }
+const TAB_WORD = { calendar: 'Go to that day', thoughts: 'Open Thoughts', papers: 'Open Papers', wellness: 'Open Wellness', informatics: 'Open Insights', recurring: 'Open Recurring' }
+
+export default function SearchOverlay({ open, onClose, commitments, events, log, notes = '', onJump, onOpenTab }) {
   const [q, setQ] = useState('')
   const [active, setActive] = useState(0)
+  const [openRow, setOpenRow] = useState(null)   // the result being read in full
+  const [extra, setExtra] = useState(null)       // everything beyond the calendar, loaded when search opens
   const inputRef = useRef(null)
 
-  // Reset + focus each time it opens.
+  // Reset + focus each time it opens, and gather the rest of your data.
   useEffect(() => {
     if (!open) return
-    setQ(''); setActive(0)
+    setQ(''); setActive(0); setOpenRow(null)
     const t = setTimeout(() => inputRef.current?.focus(), 60)
-    return () => clearTimeout(t)
+    let alive = true
+    const safe = (p, fb) => Promise.resolve().then(p).catch(() => fb)
+    Promise.all([safe(gatherRecallData, {}), safe(getThoughts, []), safe(getTimeLogs, []), safe(() => (papersAvailable ? listPapers() : []), [])])
+      .then(([life, thoughts, timeLogs, papers]) => { if (alive) setExtra({ ...life, thoughts, timeLogs, papers: Array.isArray(papers) ? papers : [], places: (() => { try { return getSavedPlaces() } catch { return [] } })() }) })
+    return () => { alive = false; clearTimeout(t) }
   }, [open])
 
-  const results = useMemo(() => {
-    const s = q.trim().toLowerCase()
-    if (!s) return []
-    const rows = [
-      ...(commitments || []).filter(c => c.date && (c.text || '').toLowerCase().includes(s))
-        .map(c => ({ date: c.date, label: c.text, kind: 'Commitment', color: KIND_COLOR.Commitment })),
-      ...(events || []).filter(ev => (ev.label || '').toLowerCase().includes(s))
-        .map(ev => ({ date: ev.startDate, label: ev.label, kind: 'Event', color: ev.color || '#7C3AED' })),
-      ...(log || []).filter(e => (e.label || '').toLowerCase().includes(s))
-        .map(e => ({ date: e.date || (e.ts ? e.ts.split('T')[0] : ''), label: e.label, kind: 'Done', color: KIND_COLOR.Done })),
-    ].filter(r => r.date)
-    // De-dupe identical label+date, most recent first.
-    const seen = new Set()
-    return rows
-      .sort((a, b) => b.date.localeCompare(a.date))
-      .filter(r => { const k = r.kind + r.label + r.date; if (seen.has(k)) return false; seen.add(k); return true })
-      .slice(0, 30)
-  }, [q, commitments, events, log])
+  const index = useMemo(() => buildIndex({
+    ...(extra || {}),
+    // Before the rest has loaded (or if it can't), the calendar's own data still searches.
+    commitments: extra?.commitments?.length ? extra.commitments : commitments,
+    events, log, notes,
+    emotionName: (id) => emotionMeta(id)?.name || '',
+  }), [extra, commitments, events, log, notes])
+
+  const results = useMemo(() => searchIndex(index, q, { limit: 60 }), [index, q])
 
   // Keep the active row in range as results change.
-  useEffect(() => { setActive(0) }, [q])
+  useEffect(() => { setActive(0); setOpenRow(null) }, [q])
 
-  const choose = (r) => { if (!r) return; onJump(r.date); onClose() }
+  const go = (r) => { if (!r) return; if (r.tab === 'calendar' && r.date) onJump(r.date); else if (onOpenTab && r.tab && r.tab !== 'journal' && r.tab !== 'notes') onOpenTab(r.tab); else if (r.date) onJump(r.date); onClose() }
+  const choose = (r, i) => { if (!r) return; if (r.body && openRow !== i) { setOpenRow(i); return } go(r) }
 
   const onKeyDown = (e) => {
     if (e.key === 'Escape') { onClose(); return }
     if (e.key === 'ArrowDown') { e.preventDefault(); setActive(a => Math.min(a + 1, results.length - 1)) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(a => Math.max(a - 1, 0)) }
-    else if (e.key === 'Enter') { e.preventDefault(); choose(results[active]) }
+    else if (e.key === 'Enter') { e.preventDefault(); choose(results[active], active) }
   }
 
   if (!open) return null
+  const first = q.trim().split(/\s+/)[0] || ''
 
   return (
     <div className="search-overlay" onClick={onClose}>
@@ -88,30 +98,38 @@ export default function SearchOverlay({ open, onClose, commitments, events, log,
             value={q}
             onChange={e => setQ(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="Search events & commitments…"
+            placeholder="Search everything…"
             enterKeyHint="search"
             autoComplete="off"
-            aria-label="Search your calendar" />
+            aria-label="Search everything in Bloom" />
           <button className="search-esc" onClick={onClose}>Esc</button>
         </div>
         <div className="search-results">
           {!q && (
             <div className="search-hint">
-              Start typing to find a commitment, event, or something you finished —<br />
-              pick one to jump straight to it on your calendar.
+              Searches everything: tasks and their notes, the thought journal, day notes, thoughts,<br />
+              check-ins, conditions, papers, places. Type any words, in any order.
             </div>
           )}
           {q && results.length === 0 && (
-            <div className="search-empty">No matches for “{q}”.</div>
+            <div className="search-empty">No matches for “{q}”{extra ? '' : ' yet (still loading the rest)'}.</div>
           )}
           {results.map((r, i) => (
-            <div key={i}
-              className={`search-row ${i === active ? 'active' : ''}`}
+            <div key={i} data-testid="search-row"
+              className={`search-row ${i === active ? 'active' : ''} ${openRow === i ? 'open' : ''}`}
               onMouseEnter={() => setActive(i)}
-              onClick={() => choose(r)}>
-              <span className="search-kind" style={{ color: r.color }}>{r.kind === 'Done' ? '✓ Done' : r.kind}</span>
-              <span className="search-label"><Highlighted text={r.label} q={q} /></span>
-              <span className="search-date">{fmtDate(r.date)}</span>
+              onClick={() => choose(r, i)}>
+              <span className="search-kind" style={{ color: KIND_TINT[r.kind] || '#4A9EB5' }}>{r.kind === 'Done' ? '✓ Done' : r.kind}</span>
+              <span className="search-label">
+                <Highlighted text={r.title} q={first} />
+                {openRow === i
+                  ? <span className="search-full" data-testid="search-full">{r.body}</span>
+                  : r.snippet && r.snippet !== r.title && <span className="search-snip"><Highlighted text={r.snippet} q={first} /></span>}
+                {openRow === i && (r.date || TAB_WORD[r.tab]) && r.tab !== 'journal' && r.tab !== 'notes' && (
+                  <button type="button" className="search-go" onClick={(e) => { e.stopPropagation(); go(r) }}>{TAB_WORD[r.tab] || 'Go to that day'} ›</button>
+                )}
+              </span>
+              {r.date && <span className="search-date">{fmtDate(r.date)}</span>}
             </div>
           ))}
         </div>

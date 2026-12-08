@@ -2850,7 +2850,8 @@ export default function App() {
       {mindWatch.overlay}
       <SearchOverlay
         open={searchOpen} onClose={() => setSearchOpen(false)}
-        commitments={commitments} events={events} log={log}
+        commitments={commitmentsView} events={events} log={log} notes={notes}
+        onOpenTab={(t) => setTab(t)}
         onJump={date => { setTab('calendar'); setJumpTo({ date, nonce: Date.now() }) }} />
 
       {/* Undo toast — appears after any change; tap Undo to reverse it (also
