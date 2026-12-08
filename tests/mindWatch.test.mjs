@@ -256,5 +256,22 @@ console.log('\n— what you were listening to —')
   eq('no key, no call', (await Mu.fetchRecent({ user: 'u', key: '' })).error, 'Add your Last.fm username and API key first.')
 }
 
+console.log('\n— websites and services —')
+{
+  const W = await load('web.js')
+  const b = (t, root, n = 1) => ({ bucket: new Date(ms(t)).toISOString(), root, n })
+  const by = W.webByDay([
+    b('2026-12-07T23:00', 'crunchyroll.com', 4), b('2026-12-07T23:05', 'crunchyroll.com', 2), b('2026-12-07T23:10', 'vrv.co', 1),
+    b('2026-12-07T23:05', 'googlevideo.com', 9), b('2026-12-07T23:05', 'youtube.com', 2),
+    b('2026-12-07T23:00', 'icloud.com', 30), b('2026-12-07T23:20', 'app-measurement.com', 5), b('2026-12-07T23:25', 'doubleclick.net', 5),
+    b('2026-12-08T01:30', 'reddit.com', 3), b('2026-12-07T09:00', 'pubmed.ncbi.nlm.nih.gov', 1),
+  ])
+  const d = by['2026-12-07']
+  eq('a service under several names is one line, in five-minute stretches', d.sites.map(s => [s.name, s.mins]), [['Crunchyroll', 15], ['YouTube', 5], ['pubmed.ncbi.nlm.nih.gov', 5]])
+  eq('the phone’s own plumbing is left out', [d.mins, W.isNoise('icloud.com'), W.isNoise('crunchyroll.com')], [20, true, false])
+  eq('after midnight is counted on its own day, as night use', [by['2026-12-08'].sites[0].name, by['2026-12-08'].nightMins], ['Reddit', 5])
+  eq('an unknown site keeps its own name', W.siteName('nytimes.com'), 'nytimes.com')
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

@@ -29,6 +29,8 @@ import { kindOfStop } from '../lib/placeLog.js'
 import { activityLogs } from '../lib/placeKinds.js'
 import { tripMode, modeMeta, RIDE_EVENT } from '../lib/ride.js'
 import { appSessions, usageByDay, usualMins } from '../lib/usage.js'
+import { webByDay } from '../lib/web.js'
+import { webSyncAvailable, getWebSource, saveWebSource, fetchWebVisits } from '../lib/webSync.js'
 import { SONG_STATES, fetchRecent, mergePlays, musicByDay, songSigns, suggestTags } from '../lib/music.js'
 import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions } from '../lib/wellness.js'
 import {
@@ -125,6 +127,22 @@ export function useMindWatch({
     return () => { clearInterval(id); document.removeEventListener('visibilitychange', onVis) }
   }, [lastfmUser, lastfmKey, syncMusic])
   const music = useMemo(() => musicByDay(plays), [plays])
+  // Websites and services, from the DNS log the server reads (lib/web.js).
+  const [webRows, setWebRows] = useState([])
+  const [webSource, setWebSource] = useState(null)
+  const loadWeb = useCallback(async () => {
+    if (!webSyncAvailable) return
+    const src = await getWebSource()
+    setWebSource(src)
+    if (src) setWebRows(await fetchWebVisits(HISTORY_DAYS))
+  }, [])
+  useEffect(() => {
+    if (!ready) return
+    loadWeb()
+    const id = setInterval(loadWeb, 15 * 60000)
+    return () => clearInterval(id)
+  }, [ready, loadWeb])
+  const web = useMemo(() => webByDay(webRows), [webRows])
   const songTags = mind?.songTags
   const tagSong = useCallback((key, state) => saveMind(m => {
     const next = { ...(m.songTags || {}) }
@@ -315,6 +333,7 @@ export function useMindWatch({
   const card = mind ? (
     <MindCard read={read} days={days} today={today} lastNight={lastNight} usualBed={usualBedOffset(nights)}
       rules={rules} usage={usage} music={music} songTags={songTags || {}} onTagSong={tagSong}
+      web={web} webSource={webSource} onWebSource={async (v) => { const err = await saveWebSource(v); await loadWeb(); return err }}
       lastfm={mind.lastfm} musicNote={musicNote} onSyncMusic={syncMusic}
       onLastfm={(patch) => saveMind(m => ({ ...m, lastfm: { ...(m.lastfm || {}), ...patch } }))}
       phases={mind.phases} fixes={mind.nightFix || {}} nights={nights} onNightFix={saveNightFix} onPhase={setPhase}
@@ -442,6 +461,28 @@ function LateNightSheet({ prompt, options, myReasons = [], onSave, onLater, onNe
 }
 
 // ── Bloom's read ───────────────────────────────────────────────
+// The sites and services of one day, longest first.
+function WebDay({ day, any, source, onSetup }) {
+  const [all, setAll] = useState(false)
+  if (!source) return <div className="mind-night">Not connected. <button type="button" className="mind-link inline" data-testid="web-connect" onClick={onSetup}>Set up websites</button> and Bloom records which sites and services your phone uses, with nothing to log.</div>
+  if (!day) return <div className="mind-night">{any ? 'Nothing recorded this day.' : source.last_error ? `Bloom couldn’t read your log: ${source.last_error}` : 'Nothing has come through yet. The log is read every 15 minutes.'}</div>
+  const rows = all ? day.sites : day.sites.slice(0, 8)
+  return (
+    <div data-testid="mind-web">
+      <div className="mind-night">about {hm(day.mins)} online · {fmtClock(day.firstMs)} to {fmtClock(day.lastMs)}{day.nightMins ? ` · ${hm(day.nightMins)} between midnight and 5 AM` : ''}</div>
+      <ul className="song-list">
+        {rows.map(s => (
+          <li key={s.name} className="song-row" data-testid="web-row" style={{ cursor: 'default' }}>
+            <span className="song-name"><b>{s.name}</b></span>
+            <span className="song-n">about {hm(s.mins)}</span>
+          </li>
+        ))}
+      </ul>
+      {day.sites.length > 8 && <button type="button" className="mind-link" onClick={() => setAll(a => !a)}>{all ? 'Show fewer' : `All ${day.sites.length}`}</button>}
+    </div>
+  )
+}
+
 // The songs of one day, each with the state you've tied it to. Tap a song to
 // say "this is a manic song"; that then counts on every day it plays.
 function Listening({ day, any, connected, tags, onTag, suggestions = [], onSetup }) {
@@ -538,7 +579,7 @@ function NightFix({ date, night, fix, onSave }) {
 const dayWord = (key, today) => (key === today ? 'today' : key === shiftDay(today, -1) ? 'yesterday' : new Date(key + 'T12:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }))
 const nextDayWord = (key) => new Date(shiftDay(key, 1) + 'T12:00').toLocaleDateString('en-US', { weekday: 'long' })
 
-function MindCard({ read, days, today, lastNight, usualBed, rules, usage = {}, music = {}, songTags = {}, onTagSong, lastfm, musicNote, onSyncMusic, onLastfm, phases = {}, fixes = {}, nights = [], onNightFix, onPhase, onRules, onMorning }) {
+function MindCard({ read, days, today, lastNight, usualBed, rules, usage = {}, web = {}, webSource = null, onWebSource, music = {}, songTags = {}, onTagSong, lastfm, musicNote, onSyncMusic, onLastfm, phases = {}, fixes = {}, nights = [], onNightFix, onPhase, onRules, onMorning }) {
   const [pick, setPick] = useState(today)
   const picked = days.find(d => d.date === pick) || days[days.length - 1] || { date: today, why: { up: [], down: [] } }
   const pickedNight = picked.date === today ? null : (nights.find(n => n.date === picked.date) || null)
@@ -590,6 +631,8 @@ function MindCard({ read, days, today, lastNight, usualBed, rules, usage = {}, m
           </div>
           <div className="mind-kicker">Phone use · {dayWord(picked.date, today).split(',')[0]}</div>
           <div className="mind-night" data-testid="mind-usage">{usageLine(usage, picked.date)}</div>
+          <div className="mind-kicker">Websites &amp; services · {dayWord(picked.date, today).split(',')[0]}</div>
+          <WebDay day={web[picked.date]} any={Object.keys(web).length > 0} source={webSource} onSetup={() => setSettings(true)} />
           <div className="mind-kicker">Listening · {dayWord(picked.date, today).split(',')[0]}</div>
           <Listening day={music[picked.date]} any={Object.keys(music).length > 0} connected={!!(lastfm?.user && lastfm?.key)} tags={songTags} onTag={onTagSong}
             suggestions={suggestTags(music, phases, songTags)} onSetup={() => setSettings(true)} />
@@ -614,7 +657,7 @@ function MindCard({ read, days, today, lastNight, usualBed, rules, usage = {}, m
             <button type="button" className="mind-link" data-testid="mind-morning" onClick={onMorning}>Start the morning session</button>
             <button type="button" className="mind-link" data-testid="mind-settings" onClick={() => setSettings(s => !s)}>{settings ? 'Hide settings' : 'Settings'}</button>
           </div>
-          {settings && <MindSettings rules={rules} onRules={onRules} lastfm={lastfm} musicNote={musicNote} onSyncMusic={onSyncMusic} onLastfm={onLastfm} />}
+          {settings && <MindSettings rules={rules} onRules={onRules} lastfm={lastfm} musicNote={musicNote} onSyncMusic={onSyncMusic} onLastfm={onLastfm} webSource={webSource} onWebSource={onWebSource} />}
         </div>
       )}
     </section>
@@ -628,7 +671,16 @@ function Toggle({ on, onChange, children }) {
     </button>
   )
 }
-function MindSettings({ rules, onRules, lastfm, musicNote, onSyncMusic, onLastfm }) {
+function MindSettings({ rules, onRules, lastfm, musicNote, onSyncMusic, onLastfm, webSource, onWebSource }) {
+  const [dnsId, setDnsId] = useState(webSource?.profile_id || '')
+  const [dnsKey, setDnsKey] = useState('')
+  const [dnsNote, setDnsNote] = useState('')
+  const saveDns = async () => {
+    setDnsNote('Saving…')
+    const err = await onWebSource({ profileId: dnsId, apiKey: dnsKey })
+    setDnsNote(err ? `Couldn’t save: ${err}` : 'Saved. The first sites appear within 15 minutes.')
+    if (!err) setDnsKey('')
+  }
   const [lfUser, setLfUser] = useState(lastfm?.user || '')
   const [lfKey, setLfKey] = useState(lastfm?.key || '')
   const [mantra, setMantra] = useState(rules.mantra)
@@ -653,6 +705,21 @@ function MindSettings({ rules, onRules, lastfm, musicNote, onSyncMusic, onLastfm
         <span>Mantra</span>
         <textarea rows={3} value={mantra} onChange={e => setMantra(e.target.value)} onBlur={() => onRules({ mantra })} />
       </label>
+      <div className="mind-field wide" data-testid="web-setup">
+        <span><b style={{ color: 'var(--text)' }}>Websites and services (whole phone, no automations)</b></span>
+        <ol className="mind-steps">
+          <li>Make an account at <a href="https://my.nextdns.io/signup" target="_blank" rel="noreferrer">my.nextdns.io/signup</a>.</li>
+          <li>On this iPhone open <a href="https://apple.nextdns.io" target="_blank" rel="noreferrer">apple.nextdns.io</a>, enter your Configuration ID, download the profile, then Settings → Profile Downloaded → Install.</li>
+          <li>Your <b>ID</b> is the six characters shown on NextDNS’s Setup tab. Your <b>API key</b> is at the bottom of its Account page. Put both here.</li>
+        </ol>
+        <input type="text" value={dnsId} placeholder="NextDNS ID (6 characters)" autoCapitalize="off" autoCorrect="off" data-testid="dns-id" onChange={e => setDnsId(e.target.value)} />
+        <input type="password" value={dnsKey} placeholder={webSource?.hasKey ? 'API key (saved; paste to replace)' : 'NextDNS API key'} autoCapitalize="off" autoCorrect="off" data-testid="dns-key" onChange={e => setDnsKey(e.target.value)} />
+        <div className="mind-links left">
+          <button type="button" className="mind-link" data-testid="dns-save" disabled={!dnsId.trim() || !dnsKey.trim()} onClick={saveDns}>Save</button>
+        </div>
+        <span data-testid="dns-note">{dnsNote || (webSource?.last_error ? `Last try failed: ${webSource.last_error}` : webSource?.last_ok ? `Reading your log: last read ${new Date(webSource.last_ok).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.` : '')}</span>
+        <span>It sees which site or service the phone contacted and when, from every app and browser. It never sees the page, the video or what you typed. Minutes are an estimate, counted in fives.</span>
+      </div>
       <div className="mind-field wide" data-testid="music-setup">
         <span><b style={{ color: 'var(--text)' }}>Listening (Spotify, and YouTube on a computer)</b></span>
         <ol className="mind-steps">

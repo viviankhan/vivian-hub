@@ -1,0 +1,31 @@
+// src/lib/webSync.js
+// Reading the DNS log's summary rows and keeping its settings
+// (supabase_web_sync.sql; the web-sync function fills the rows).
+import { supabase } from './storage.js'
+
+export const webSyncAvailable = !!supabase
+
+// → { profile_id, last_ok, last_error, hasKey } | null   (the key itself is never read back into the page)
+export async function getWebSource() {
+  if (!supabase) return null
+  const { data, error } = await supabase.from('web_sync_sources').select('profile_id, last_ok, last_error').maybeSingle()
+  if (error || !data) return null
+  return { ...data, hasKey: true }
+}
+export async function saveWebSource({ profileId, apiKey }) {
+  if (!supabase) return 'Not signed in to the cloud.'
+  const { error } = await supabase.from('web_sync_sources').upsert({ profile_id: String(profileId || '').trim(), api_key: String(apiKey || '').trim(), last_error: null }, { onConflict: 'user_id' })
+  return error ? error.message : ''
+}
+export async function fetchWebVisits(days = 30) {
+  if (!supabase) return []
+  const since = new Date(Date.now() - days * 86400000).toISOString()
+  const out = []
+  for (let from = 0; from < 40000; from += 1000) {
+    const { data, error } = await supabase.from('web_visits').select('bucket, root, n').gte('bucket', since).order('bucket', { ascending: true }).range(from, from + 999)
+    if (error) return out
+    out.push(...(data || []))
+    if (!data || data.length < 1000) break
+  }
+  return out
+}

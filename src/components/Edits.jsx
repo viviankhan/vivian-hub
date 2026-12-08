@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Websites and services, from the whole phone',
+    changes: [
+      'An iPhone will not let any app see which sites you visit. A DNS service (NextDNS) installed as one settings profile sees every site and service the phone contacts, from every app and browser. Bloom now reads that log every 15 minutes and shows, for any day you tap in the card on Today, which sites and services you were on and for about how long, including after midnight',
+      'Set it up under Settings in that card: make the account, install the profile, paste your ID and API key. After that there is nothing to do',
+      'It knows the site, never the page, the video or what you typed. Minutes are an estimate, counted in five-minute stretches. Apple, ad and analytics traffic is left out',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Fixed: a stop somewhere unnamed was swallowed by the drive home',
     changes: [
       'Checked against the real check-ins from Dec 7: the 47 minutes at the gym were still being read as part of one 58-minute car ride, because leaving an unnamed place turned the whole stay into the trip. A stay of five minutes or more now keeps its own time, and the trip home starts when you were last seen there',

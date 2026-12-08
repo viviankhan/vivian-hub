@@ -1,0 +1,85 @@
+// src/lib/web.js
+// ─────────────────────────────────────────────────────────────
+// Websites and services, from the DNS log (supabase_web_sync.sql): which ones
+// your phone was talking to, and for about how long.
+//
+// The log is lookups, not minutes. A site counts as "in use" for each
+// five-minute stretch it got a lookup in, so minutes here are an estimate, in
+// fives. A lot of what a phone looks up is the phone itself (Apple, ad and
+// analytics services, content networks); those are left out by NOISE.
+//
+//   webByDay(rows) → { 'YYYY-MM-DD': { mins, firstMs, lastMs, nightMins, sites: [{ root, name, mins, n }] } }
+//   rows: [{ bucket (ISO), root, n }]
+// Pure: tests/mindWatch.test.mjs.
+// ─────────────────────────────────────────────────────────────
+import { dayKeyOf, atHour } from './sleep.js'
+
+const BUCKET_MIN = 5
+
+// Plumbing, not something you chose to open.
+const NOISE = /(^|\.)(apple\.com|icloud\.com|icloud-content\.com|mzstatic\.com|apple-dns\.net|aaplimg\.com|cdn-apple\.com|akadns\.net|akamai\.net|akamaiedge\.net|akamaihd\.net|edgekey\.net|edgesuite\.net|cloudfront\.net|fastly\.net|fastlylb\.net|cloudflare\.com|cloudflare-dns\.com|cloudflare\.net|googleapis\.com|gstatic\.com|googleusercontent\.com|ggpht\.com|google-analytics\.com|googletagmanager\.com|googlesyndication\.com|doubleclick\.net|app-measurement\.com|crashlytics\.com|firebaseio\.com|branch\.io|appsflyer\.com|adjust\.com|sentry\.io|segment\.io|amplitude\.com|mixpanel\.com|onesignal\.com|nextdns\.io|supabase\.co|amazonaws\.com|azureedge\.net|windows\.net|msedge\.net|trafficmanager\.net|scorecardresearch\.com|newrelic\.com|nr-data\.net|datadoghq\.com|braze\.com|bugsnag\.com)$/
+
+// Roots that are one service under several names.
+const SERVICES = [
+  ['YouTube', /(^|\.)(youtube\.com|youtu\.be|googlevideo\.com|ytimg\.com|youtube-nocookie\.com)$/],
+  ['Crunchyroll', /(^|\.)(crunchyroll\.com|vrv\.co|crunchyrollsvc\.com)$/],
+  ['Netflix', /(^|\.)(netflix\.com|nflxvideo\.net|nflximg\.net|nflxso\.net|nflxext\.com)$/],
+  ['TikTok', /(^|\.)(tiktok\.com|tiktokv\.com|tiktokcdn\.com|tiktokcdn-us\.com|byteoversea\.com|ibytedtos\.com|musical\.ly)$/],
+  ['Instagram', /(^|\.)(instagram\.com|cdninstagram\.com)$/],
+  ['Facebook', /(^|\.)(facebook\.com|fbcdn\.net|fb\.com|facebook\.net)$/],
+  ['Spotify', /(^|\.)(spotify\.com|scdn\.co|spotifycdn\.com)$/],
+  ['Reddit', /(^|\.)(reddit\.com|redd\.it|redditmedia\.com|redditstatic\.com)$/],
+  ['X', /(^|\.)(twitter\.com|x\.com|twimg\.com|t\.co)$/],
+  ['LinkedIn', /(^|\.)(linkedin\.com|licdn\.com)$/],
+  ['ChatGPT', /(^|\.)(openai\.com|chatgpt\.com|oaistatic\.com|oaiusercontent\.com)$/],
+  ['Claude', /(^|\.)(claude\.ai|anthropic\.com|claude\.com)$/],
+  ['Google', /(^|\.)(google\.com)$/],
+  ['Gmail', /(^|\.)(gmail\.com)$/],
+  ['Outlook', /(^|\.)(outlook\.com|office\.com|office365\.com|live\.com|microsoftonline\.com|office\.net)$/],
+  ['Discord', /(^|\.)(discord\.com|discordapp\.com|discord\.gg|discordapp\.net)$/],
+  ['Snapchat', /(^|\.)(snapchat\.com|sc-cdn\.net|snap-dev\.net)$/],
+  ['Twitch', /(^|\.)(twitch\.tv|ttvnw\.net|jtvnw\.net)$/],
+  ['Hulu', /(^|\.)(hulu\.com|hulustream\.com|huluim\.com)$/],
+  ['Disney+', /(^|\.)(disneyplus\.com|dssott\.com|bamgrid\.com|disney-plus\.net)$/],
+  ['Max', /(^|\.)(max\.com|hbomax\.com|hbo\.com)$/],
+  ['Prime Video', /(^|\.)(primevideo\.com|aiv-cdn\.net|aiv-delivery\.net)$/],
+  ['Amazon', /(^|\.)(amazon\.com|media-amazon\.com|ssl-images-amazon\.com)$/],
+  ['Wikipedia', /(^|\.)(wikipedia\.org|wikimedia\.org)$/],
+  ['Khan Academy', /(^|\.)(khanacademy\.org|kastatic\.org)$/],
+  ['Bloom', /(^|\.)(github\.io)$/],
+]
+export const isNoise = (root) => NOISE.test(String(root || '').toLowerCase())
+export function siteName(root) {
+  const r = String(root || '').toLowerCase()
+  for (const [name, re] of SERVICES) if (re.test(r)) return name
+  return r
+}
+
+export function webByDay(rows) {
+  // day → name → Set of bucket times, and lookups
+  const days = {}
+  for (const row of rows || []) {
+    const t = Date.parse(row?.bucket)
+    if (!Number.isFinite(t) || !row.root || isNoise(row.root)) continue
+    const key = dayKeyOf(t)
+    const d = days[key] || (days[key] = { by: new Map(), buckets: new Set() })
+    const name = siteName(row.root)
+    const s = d.by.get(name) || { root: row.root, name, buckets: new Set(), n: 0 }
+    s.buckets.add(t); s.n += Number(row.n) || 1
+    d.by.set(name, s)
+    d.buckets.add(t)
+  }
+  const out = {}
+  for (const [key, d] of Object.entries(days)) {
+    const all = [...d.buckets].sort((a, b) => a - b)
+    const five = atHour(key, 5)
+    out[key] = {
+      mins: all.length * BUCKET_MIN,
+      firstMs: all[0], lastMs: all[all.length - 1] + BUCKET_MIN * 60000,
+      nightMins: all.filter(t => t < five).length * BUCKET_MIN,
+      sites: [...d.by.values()].map(s => ({ root: s.root, name: s.name, mins: s.buckets.size * BUCKET_MIN, n: s.n }))
+        .sort((a, b) => b.mins - a.mins || b.n - a.n || a.name.localeCompare(b.name)),
+    }
+  }
+  return out
+}
