@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'The mood tint is gone; Clock In moves with the rest of the day',
+    changes: [
+      'The mood tint over tasks and blocks is removed. They show in their own colours again. (The spiky and drippy outlines for a high or low that felt unwell are still there, and the mood ribbon is still in the layers bar when you switch it on)',
+      'Shifting the day now carries tasks the clock had ticked for you. "Clock In" sat inside Work, so once 8:35 passed Bloom counted it done and left it behind when you pushed the morning later. Only things you ticked yourself stay put now; a moved task is un-ticked so it can happen at its new time',
+      'Slept in: when your phone shows you first picked it up after your morning had already started, Bloom slides the day down to when you woke, once, leaving fixed things and anything you ticked yourself. Undo puts it back. It does not do this on a day you have already moved things by hand',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Clouds back to how they were, with the extras on top; tints keep each task\'s own colour; blocks easier to see; asleep is not done',
     changes: [
       'Clouds, the low-to-high slider and their colours are back to the earlier version. The new things only take over when you use them: tap "＋ Energy" and slide it, and the cloud puffs up or shrinks; pick a feeling and the cloud takes that feeling\'s colour (and its weather); the healthy slider lightens or darkens it. Leave them alone and a cloud looks exactly as it used to',

@@ -28,3 +28,20 @@ export function fixedFor(action) {
   if (typeof action?.fixed === 'boolean') return action.fixed
   return guessFixed({ title: action?.title, cats: action?.categoryIds || [], cat: action?.cat })
 }
+
+// You slept past the start of your day. Given when the phone was first picked
+// up (wokeMin, minutes into the day), what should slide later, and by how
+// much? Everything not fixed and not ticked by hand, from the first task you
+// slept through onward, moves by the gap between that task's start and when
+// you woke (rounded up to 5 min). Nothing happens for a gap under 15 minutes,
+// or when no task had already ended by the time you woke.
+// items: [{ id, mins, dur, fixed/tag, byHand, isBlock }]
+export function wakeShiftPlan(items, wokeMin) {
+  const movable = (items || []).filter(t => t.mins != null && !isFixed(t) && !t.byHand)
+  const slept = movable.filter(t => !t.isBlock && t.mins + (t.dur || 0) <= wokeMin).sort((a, b) => a.mins - b.mins)
+  if (!slept.length) return null
+  const first = slept[0]
+  const delta = Math.ceil((wokeMin - first.mins) / 5) * 5
+  if (delta < 15) return null
+  return { pivotId: first.id, delta, ids: movable.filter(t => t.mins >= first.mins).map(t => t.id) }
+}

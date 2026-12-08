@@ -26,4 +26,12 @@ const o = (items) => [...S.sameOutings(items)]
 eq('Walk Prince goes inside the MCAT night walk', o([{ id: 'mcat', title: 'MCAT night walk: Dot structures', mins: 19 * 60 + 11, dur: 29 }, { id: 'prince', title: 'Walk Prince', mins: 20 * 60, dur: 20 }]), [['prince', 'mcat']])
 eq('morning and evening walks pair with their own', o([{ id: 'am', title: 'MCAT morning walk', mins: 550, dur: 22 }, { id: 'p1', title: 'Walk Prince', mins: 435, dur: 20 }, { id: 'pm', title: 'MCAT night walk', mins: 1151, dur: 29 }, { id: 'p2', title: 'Walk Prince', mins: 1110, dur: 20 }]), [['p1', 'am'], ['p2', 'pm']])
 eq('too far apart, or nothing in common: left alone', o([{ id: 'a', title: 'Walk Prince', mins: 435, dur: 20 }, { id: 'b', title: 'MCAT night walk', mins: 1151, dur: 29 }, { id: 'c', title: 'Stain (part 1)', mins: 690, dur: 150 }, { id: 'd', title: 'Jacob: continue the stain', mins: 840, dur: 120 }]), [])
+console.log('— slept in —')
+const morning = [
+  { id: 'rise', mins: 420, dur: 15 }, { id: 'walk', mins: 435, dur: 20 }, { id: 'bfast', mins: 455, dur: 15 },
+  { id: 'clock', mins: 510, dur: 5 }, { id: 'work', mins: 510, dur: 540, isBlock: true },
+  { id: 'class', mins: 840, dur: 120, tag: 'class' }, { id: 'meds', mins: 1200, dur: 15, byHand: true },
+]
+eq('woke at 7:57: the day slides an hour, class and hand-ticked things stay', F.wakeShiftPlan(morning, 477), { pivotId: 'rise', delta: 60, ids: ['rise', 'walk', 'bfast', 'clock', 'work'] })
+eq('up on time, or barely late: nothing moves', [F.wakeShiftPlan(morning, 415), F.wakeShiftPlan(morning, 432)], [null, null])
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)

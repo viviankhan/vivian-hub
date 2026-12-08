@@ -8,7 +8,7 @@ import { bloomBurst } from '../lib/bloom.js'
 import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
 import { elsewhereDuring } from '../lib/placeLog.js'
-import { isFixed, fixedFor } from '../lib/fixed.js'
+import { isFixed, fixedFor, wakeShiftPlan } from '../lib/fixed.js'
 import { firstUseOn } from '../lib/usage.js'
 import { taskLook, layersFor, pillPath, bandClip, veilCss } from '../lib/dayLayers.js'
 import { appColor, isVideoApp } from '../lib/usage.js'
@@ -570,10 +570,6 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
       {/* A container is a task too: it carries the mood it sat in the same way
           a pill does. Light where you were high, dark where you were low, and
           the same spiky or drippy outline when it felt unwell. */}
-      {look && <div data-testid="band-veil" aria-hidden="true" style={{ position:'absolute', top: seg.roundTop?6:0, bottom: seg.roundBottom?6:0, left:nestLeft(seg.outer), right:nestRight(seg.outer), zIndex:-1, pointerEvents:'none',
-        background: veilCss(look, BAND_VEIL, seg.color),
-        borderTopLeftRadius:seg.roundTop?16:0, borderTopRightRadius:seg.roundTop?16:0, borderBottomLeftRadius:seg.roundBottom?16:0, borderBottomRightRadius:seg.roundBottom?16:0,
-        ...(bandShape ? { clipPath: bandClip(bandShape), WebkitClipPath: bandClip(bandShape) } : {}) }} />}
       {/* The timeline spine continues straight through the block as one solid
           line (the icon sits on it like a node), so the day reads unbroken —
           solid, not dashed, because a block is a real container, not empty gap. */}
@@ -968,12 +964,6 @@ function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companio
         <div style={{ position:'absolute', top:filmTop?6:0, bottom:filmBottom?6:0, left:nestLeft(outerTints), right:nestRight(outerTints), background:routineTint, opacity:tintOpacity,
           borderTopLeftRadius:filmTop?16:0, borderTopRightRadius:filmTop?16:0, borderBottomLeftRadius:filmBottom?16:0, borderBottomRightRadius:filmBottom?16:0, zIndex:-1 }} />
       )}
-      {/* The block's mood tint runs on behind the tasks inside it, so the
-          gradient is one unbroken wash down the whole block. */}
-      {routineTint && look && (
-        <div data-testid="row-veil" aria-hidden="true" style={{ position:'absolute', top:filmTop?6:0, bottom:filmBottom?6:0, left:nestLeft(outerTints), right:nestRight(outerTints), background: veilCss(look, BAND_VEIL, routineTint), pointerEvents:'none',
-          borderTopLeftRadius:filmTop?16:0, borderTopRightRadius:filmTop?16:0, borderBottomLeftRadius:filmBottom?16:0, borderBottomRightRadius:filmBottom?16:0, zIndex:-1 }} />
-      )}
       {/* Time-block (container) label, shown once at the top of its band: the
           block's icon (tap to edit) + name, the ⋯ that edits or deletes the block
           itself, and a collapse chevron. No checkbox — the tasks inside
@@ -1010,7 +1000,6 @@ function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companio
           ...(look?.shape ? { clipPath: `path('${pillPath(look.shape, 52, pillH)}')`, WebkitClipPath: `path('${pillPath(look.shape, 52, pillH)}')`, borderRadius: look.shape === 'spiky' ? 0 : 26 } : {}) }}>
           {/* …and its light: pale where you were high, dark where you were
               low, sliding from one to the other down the task. */}
-          {look && <div data-testid="mood-veil" aria-hidden="true" style={{ position:'absolute', inset:0, background: veilCss(look, 1, color), pointerEvents:'none' }} />}
           {/* Progress shade — lighter fill(s) marking how far along the task is:
               elapsed time while it's happening (and/or the share of subtasks
               checked off). When the task has been paused in Focus mode, the time
@@ -1786,7 +1775,28 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const isPastDay = viewDate < today
   const dayStartMs = new Date(dateKey + 'T00:00:00').getTime()
   const wokeMs = firstUseOn(appUse, dayStartMs)
+  // Slept in: the first time today's phone use shows you got up after your
+  // morning had already started, slide the day down to when you actually woke
+  // (lib/fixed.js wakeShiftPlan). Once a day, never after you have already
+  // moved things yourself, and Undo puts it back.
+  useEffect(() => {
+    if (!isToday || wokeMs == null) return
+    const flag = 'bloom_wake_shift_' + dateKey
+    try { if (localStorage.getItem(flag)) return } catch { return }
+    if (Object.keys(timeOverrides || {}).length || !tasksWithStatus.length) return
+    const plan = wakeShiftPlan([
+      ...tasksWithStatus.map(t => ({ id: t.id, mins: t._mins, dur: t._dur, fixed: t.fixed, tag: t.tag, byHand: tickedByHand(t) })),
+      ...blockShiftItems().map(b => ({ id: b.id, mins: b._mins, dur: b._dur, fixed: b.fixed, tag: b.tag, isBlock: true })),
+    ], Math.round((wokeMs - dayStartMs) / 60000))
+    try { localStorage.setItem(flag, '1') } catch {}
+    if (!plan) return
+    const pivot = tasksWithStatus.find(t => t.id === plan.pivotId)
+    if (pivot) applyTimeShift(pivot, plan.delta, plan.ids)
+  }, [wokeMs, isToday, dateKey, (recurringTasks || []).length + (commitments || []).length])   // eslint-disable-line react-hooks/exhaustive-deps
   const bandVeil = (a, b, base) => { const lk = taskLook({ startMs: dayStartMs + a * 60000, endMs: dayStartMs + b * 60000 }, wlCheckins); return lk ? veilCss(lk, BAND_VEIL, base) : null }
+  // Ticked by you (or by something you answered), as opposed to ticked by the
+  // clock because its time went by. Only the first stays put when the day shifts.
+  const tickedByHand = (task) => hasCompletionRecord(task) && isDoneCheck(task.id, task.isCommitment)
   const effectiveDone = (task) => {
     if (hasCompletionRecord(task)) return isDoneCheck(task.id, task.isCommitment)
     // A medication is never assumed taken: it's ticked when you tick it, or
@@ -2547,7 +2557,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     // puts it all back. (Pulled earlier still asks, below.)
     if (delta > 0) {
       const follow = [
-        ...tasksWithStatus.filter(t => t.id !== pivotId && t._mins !== null && t._mins > pivot._mins && !isFixed(t) && !effectiveDone(t)),
+        ...tasksWithStatus.filter(t => t.id !== pivotId && t._mins !== null && t._mins > pivot._mins && !isFixed(t) && !tickedByHand(t)),
         ...blockShiftItems().filter(b => b._mins > pivot._mins && !isFixed(b)),
       ]
       if (follow.length) applyTimeShift(pivot, delta, follow.map(t => t.id))
@@ -2588,7 +2598,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     // after it that isn't fixed. Automatic, with Undo.
     if (delta > 0) {
       const follow = [
-        ...tasksWithStatus.filter(t => t._mins !== null && t._mins >= block.start && !isFixed(t) && !effectiveDone(t)),
+        ...tasksWithStatus.filter(t => t._mins !== null && t._mins >= block.start && !isFixed(t) && !tickedByHand(t)),
         ...blockShiftItems().filter(x => x.id !== block.id && x._mins >= block.start && !isFixed(x)),
       ]
       if (follow.length) applyTimeShift({ id: block.id, title: block.label, label: block.label, _mins: block.start, routine: null }, delta, follow.map(t => t.id))
@@ -3343,18 +3353,18 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
             return [
               <GapRow key={'gap-gone-'+gapStart} mins={g} phase="elapsed" spanMins={gone}
                 prevColor={cur.color} nextColor={cur.color}
-                routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} veilBg={tint ? bandVeil(gapStart, gapEnd, tint) : null} />,
+                routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} />,
               <NowMarker key={'now-gap-'+gapStart} now={now} bandTint={tint || null} bandOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : BLOCK_FILM_OPACITY} outerTints={outerTintsOf(holder)} />,
               <GapRow key={'gap-'+cur.end+'-'+startMins} mins={g} phase={phase} remaining={remaining} spanMins={remaining}
                 prevColor={cur.color} nextColor={nextColor}
-                routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} veilBg={tint ? bandVeil(gapStart, gapEnd, tint) : null} onAdd={()=>addInGap(gapStart, gapEnd)}
+                routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} onAdd={()=>addInGap(gapStart, gapEnd)}
                 onStartNow={canStart ? ()=>handleShiftToNow(upcoming) : null}
                 startLabel={upcoming ? (upcoming.title || stripTimePrefix(upcoming.label)) : ''} />,
             ]
           }
           return <GapRow key={'gap-'+cur.end+'-'+startMins} mins={g} phase={phase} remaining={remaining}
             prevColor={cur.color} nextColor={nextColor}
-            routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} veilBg={tint ? bandVeil(gapStart, gapEnd, tint) : null} onAdd={()=>addInGap(gapStart, gapEnd)}
+            routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} onAdd={()=>addInGap(gapStart, gapEnd)}
             onStartNow={canStart ? ()=>handleShiftToNow(upcoming) : null}
             startLabel={upcoming ? (upcoming.title || stripTimePrefix(upcoming.label)) : ''} />
         }

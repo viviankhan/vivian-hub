@@ -202,7 +202,7 @@ eq('the task inside lunch is on the day', await page.evaluate(() => document.bod
 // The task inside lunch sits on BOTH films: study's full-bleed, lunch's inset.
 eq('the lunch task carries the study film behind its own', await page.evaluate(() => {
   const row = document.querySelector('[data-task-row="c-read"]')
-  const films = [...row.querySelectorAll('div')].filter(d => d.style.position === 'absolute' && d.style.zIndex === '-1' && d.style.opacity === '0.16')
+  const films = [...row.querySelectorAll('div')].filter(d => d.style.position === 'absolute' && d.style.zIndex === '-1' && d.style.opacity === '0.26')
   return films.map(d => d.style.left)
 }), ['44px', '52px'])
 // The study band shows up again after lunch (its tail), so it doesn't end at
@@ -210,7 +210,7 @@ eq('the lunch task carries the study film behind its own', await page.evaluate((
 eq('study continues after lunch', await page.evaluate(() => {
   const bands = [...document.querySelectorAll('[title="Add a task in this block"]')]
   const last = bands[bands.length - 1]
-  const film = [...last.children].find(d => d.style.position === 'absolute' && d.style.opacity === '0.16')
+  const film = [...last.children].find(d => d.style.position === 'absolute' && d.style.opacity === '0.26')
   return [bands.length, film && film.style.left, film && film.style.background]
 }), [4, '44px', 'rgb(74, 158, 181)'])
 
@@ -243,7 +243,7 @@ const dolls = await bandLabels()
 eq('study and lunch both become blocks, outer first', [dolls.indexOf('STUDY') >= 0, dolls.indexOf('LUNCH') > dolls.indexOf('STUDY')], [true, true])
 eq('the innermost stays a task, sitting on both films', await page.evaluate(() => {
   const row = document.querySelector('[data-task-row="e-read"]')
-  return row ? [...row.querySelectorAll('div')].filter(d => d.style.position === 'absolute' && d.style.zIndex === '-1' && d.style.opacity === '0.16').map(d => d.style.left) : null
+  return row ? [...row.querySelectorAll('div')].filter(d => d.style.position === 'absolute' && d.style.zIndex === '-1' && d.style.opacity === '0.26').map(d => d.style.left) : null
 }), ['44px', '52px'])
 eq('an event holding nothing stays an ordinary task', [dolls.includes('GYM'), await page.evaluate(() => !!document.querySelector('[data-task-row="e-gym"]'))], [false, true])
 await openMenu('Study')
