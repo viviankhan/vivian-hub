@@ -289,5 +289,21 @@ console.log('\n— websites and services —')
   eq('an unknown site keeps its own name', W.siteName('nytimes.com'), 'nytimes.com')
 }
 
+console.log('\n— a check-in Bloom asks for —')
+{
+  const base = { today: '2026-12-08', now: ms('2026-12-08T10:00'), hour: 10, checkins: [], answered: {}, rules: M.DEFAULT_MIND_RULES }
+  eq('up on the phone after midnight: asked the next morning, with the reason', M.nudgeFor({ ...base, phone: { nightMins: 45, videoMins: 0 } }),
+    { kind: 'nudge', key: 'nudge:2026-12-08:late', keys: ['nudge:2026-12-08:late'], reason: 'You were on your phone for 45 minutes after midnight.' })
+  eq('a long sit of video', M.nudgeFor({ ...base, phone: { nightMins: 0, videoMins: 130 } })?.reason, '2h 10m of video today.')
+  eq('back from the gym', M.nudgeFor({ ...base, activity: { title: 'Climbing at Roca', endMs: ms('2026-12-08T09:20') } })?.reason, 'Climbing at Roca.')
+  eq('nothing logged by mid-afternoon', M.nudgeFor({ ...base, now: ms('2026-12-08T15:30'), hour: 15 })?.reason, 'Nothing logged yet today.')
+  eq('a quiet morning with nothing to go on: no ask', M.nudgeFor(base), null)
+  eq('not right after you checked in', M.nudgeFor({ ...base, phone: { nightMins: 45, videoMins: 0 }, checkins: [{ date: '2026-12-08', ts: new Date(ms('2026-12-08T09:00')).toISOString() }] }), null)
+  eq('each reason is asked once', M.nudgeFor({ ...base, phone: { nightMins: 45, videoMins: 130 }, answered: { 'nudge:2026-12-08:late': 1 } })?.key, 'nudge:2026-12-08:video')
+  eq('"not today" stops them for the day', M.nudgeFor({ ...base, phone: { nightMins: 45, videoMins: 130 }, answered: { 'nudge:2026-12-08:off': 1 } }), null)
+  eq('and it can be switched off', M.nudgeFor({ ...base, phone: { nightMins: 45, videoMins: 0 }, rules: { ...M.DEFAULT_MIND_RULES, askCheckins: false } }), null)
+  eq('the check-in says what it was about', M.promptAbout({ kind: 'nudge', reason: '2h 10m of video today.' }), '2h 10m of video today.')
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

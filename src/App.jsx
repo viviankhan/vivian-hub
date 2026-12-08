@@ -79,6 +79,7 @@ import { placeHooksAvailable, fetchPlaceEvents, placeStamps, checkinStops, locat
 import { TRIP_FRESH_MS } from './lib/placeStamps.js'
 import { tripMode, modeMeta, RIDE_EVENT } from './lib/ride.js'
 import { appSessions } from './lib/usage.js'
+import { routineBlocksPlan } from './lib/routineBlocks.js'
 import { getSavedPlaces, getRecentPlaces, onSavedPlaces } from './lib/places.js'
 import { startVisitTracking, setExtraPlaces, setCheckinStops, getVisits, VISITS_EVENT } from './lib/visits.js'
 import { loadLifelog, isMedSync, setDayNote, getDayNote } from './lib/lifelog.js'
@@ -699,7 +700,7 @@ export default function App() {
   const [categories,       setCategories_]      = useState([])
   const [timeLogs,         setTimeLogs_]        = useState([])   // manual hours logged on the Informatics page
   const [taskTemplates,    setTaskTemplates_]   = useState([])   // reusable date-less task presets (the Task Menu)
-  const [routines,         setRoutines_]         = useState(DEFAULT_ROUTINES)
+  const [routines,         setRoutines_]         = useState([])   // routines are gone: any still stored become time blocks on load (lib/routineBlocks.js)
   // ── Labels & records ──────────────────────────────────────────
   // `labelMeta` is what turns a plain label into a record label: the folders it
   // files into and the fields it adds to the add-task sheet (see lib/labels.js).
@@ -792,7 +793,7 @@ export default function App() {
         })
         setRoutines_(upgraded)
         if (changed) setRoutineGroups(upgraded).catch(() => {})
-      } else setRoutineGroups(DEFAULT_ROUTINES).catch(() => {})
+      }
     } catch (e) {
       console.error('[Bloom] loading your data failed:', e)
     } finally {
@@ -1608,6 +1609,35 @@ export default function App() {
   // group also unfiles any recurring task that pointed at it (clears the
   // routine key in the meta blob) so no task references a ghost group.
   const persistRoutines = useCallback(next => { setRoutines_(next); setRoutineGroups(next).catch(reportSaveError); return next }, [])
+  // ── Routines → time blocks, once ─────────────────────────────
+  // Each routine that still has timed repeating tasks becomes one repeating
+  // block spanning them; every task keeps its time and loses only its filing;
+  // the routine list empties. Runs when the data has loaded and there is
+  // anything left to convert, and never again after.
+  const routinesConverted = useRef(false)
+  useEffect(() => {
+    if (loading || routinesConverted.current) return
+    routinesConverted.current = true
+    const filed = (m) => Object.values(m || {}).some(v => v && v.routine)
+    if (!routines.length && !filed(recurringMeta) && !filed(commitmentMeta)) return
+    const plan = routineBlocksPlan({ routines, rows: recurringTaskRows, meta: recurringMeta, today: todayStr() })
+    ;(async () => {
+      for (const b of plan.blocks) if (!recurringTaskRows.some(r => r.id === b.id)) await addRecurringTaskFn(b)
+      const unfile = (prev) => {
+        let touched = false
+        const next = {}
+        for (const [k, v] of Object.entries(prev || {})) {
+          if (v && v.routine) { const { routine: _gone, ...rest } = v; if (Object.keys(rest).length) next[k] = rest; touched = true }
+          else next[k] = v
+        }
+        return touched ? next : null
+      }
+      setRecurringMeta_(prev => { const next = unfile(prev); if (next) setRecurringMeta(next).catch(reportSaveError); return next || prev })
+      setCommitmentMeta_(prev => { const next = unfile(prev); if (next) setCommitmentMeta(next).catch(reportSaveError); return next || prev })
+      if (routines.length) persistRoutines([])
+    })()
+  }, [loading])   // eslint-disable-line react-hooks/exhaustive-deps
+
   const addRoutineFn = useCallback((name, tint) => {
     const id = 'rt-' + Date.now().toString(36)
     setRoutines_(prev => persistRoutines([...prev, { id, name: (name || 'New routine').trim(), tint: tint || '#D9C7EE' }]))

@@ -404,8 +404,8 @@ export default function RecurringTasksManager({ recurringTasks, addRecurringTask
         </button>
       </div>
 
-      {/* Sub-tabs: the full schedule, or grouped by routine. */}
-      <div style={{ display:'flex', gap:4, padding:4, borderRadius:12, background:'#EAE7EE', marginBottom:14 }}>
+      {/* Routines are gone (they are time blocks now), so there is only the schedule. */}
+      <div style={{ display:'none' }}>
         {[['schedule','Schedule'],['routines','Routines']].map(([v,l])=>(
           <button key={v} onClick={()=>setView(v)}
             style={{ flex:1, padding:'9px 6px', borderRadius:9, border:'none', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:13, fontWeight:700,

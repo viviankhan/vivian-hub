@@ -23,6 +23,7 @@ export const DEFAULT_MIND_RULES = {
   askLateNights: true,
   lateAfter: '01:30',        // a bedtime past this is "super late"
   askMissed: true,
+  askCheckins: true,        // offer a mood check-in when the day's behaviour gives a reason to
   missGraceMins: 30,         // how long past its end before a task counts as missed
   askLate: true,
   lateGraceMins: 10,         // minutes past the start before an arrival is "late"
@@ -45,6 +46,7 @@ export function normalizeMind(blob) {
       askLateNights: r.askLateNights !== false,
       lateAfter: hhmm(r.lateAfter, DEFAULT_MIND_RULES.lateAfter),
       askMissed: r.askMissed !== false,
+      askCheckins: r.askCheckins !== false,
       missGraceMins: num(r.missGraceMins, 5, 240, 30),
       askLate: r.askLate !== false,
       lateGraceMins: num(r.lateGraceMins, 1, 120, 10),
@@ -146,6 +148,34 @@ export function nextPrompt({ night = null, lates = [], misses = [], answered = {
   return null
 }
 
+// ── A check-in Bloom asks for, because of what the day looks like ──────
+// You forget to log a mood; your behaviour doesn't forget to happen. When the
+// day gives a reason — up on the phone after midnight, a long stretch of
+// video, back from the gym, or simply nothing logged by mid-afternoon — Bloom
+// asks once, with the reason, and a mood is one tap.
+//   phone:    lib/usage.js daySummary for today (or null)
+//   activity: { title, endMs } the latest finished activity stay today (or null)
+//   checkins: wellness check-ins [{ ts, date }]
+// → { kind: 'nudge', key, keys, reason } | null
+export const NUDGES_A_DAY = 3
+const NUDGE_QUIET_MS = 3 * 3600 * 1000     // not within this long of your last check-in
+const hmText = (mins) => (mins < 60 ? `${mins} minutes` : mins % 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${Math.floor(mins / 60)} hour${mins >= 120 ? 's' : ''}`)
+export function nudgeFor({ today, now = Date.now(), checkins = [], phone = null, activity = null, answered = {}, rules = DEFAULT_MIND_RULES, hour = new Date(now).getHours() } = {}) {
+  if (!rules.askCheckins || !today) return null
+  const mine = (checkins || []).map(c => Date.parse(c.ts)).filter(Number.isFinite)
+  const last = mine.length ? Math.max(...mine) : 0
+  if (now - last < NUDGE_QUIET_MS) return null
+  const used = Object.keys(answered || {}).filter(k => k.startsWith(`nudge:${today}:`))
+  if (used.includes(`nudge:${today}:off`) || used.length >= NUDGES_A_DAY) return null
+  const mk = (type, reason) => (used.includes(`nudge:${today}:${type}`) ? null : { kind: 'nudge', key: `nudge:${today}:${type}`, keys: [`nudge:${today}:${type}`], reason })
+  const today0 = (checkins || []).some(c => c.date === today)
+  return (phone && phone.nightMins >= 10 && hour < 12 && mk('late', `You were on your phone for ${hmText(phone.nightMins)} after midnight.`))
+    || (phone && phone.videoMins >= 90 && mk('video', `${hmText(phone.videoMins)} of video today.`))
+    || (activity && now - activity.endMs < 3 * 3600 * 1000 && now >= activity.endMs && mk('activity', `${activity.title}.`))
+    || (!today0 && hour >= 15 && mk('quiet', 'Nothing logged yet today.'))
+    || null
+}
+
 const list = (names) => (names.length <= 2 ? names.join(' and ') : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`)
 // The line a prompt's check-in carries, so the rail can say what it was about.
 export function promptAbout(p) {
@@ -153,5 +183,6 @@ export function promptAbout(p) {
   if (p.kind === 'miss') return `Missed ${list(p.items.map(i => i.title))}`
   if (p.kind === 'late') return `${p.item.lateMins} min late to ${p.item.title}`
   if (p.kind === 'night') return p.night.noSleep ? 'Up all night' : 'Up late'
+  if (p.kind === 'nudge') return p.reason || 'Bloom asked'
   return ''
 }

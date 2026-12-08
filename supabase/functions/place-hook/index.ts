@@ -180,6 +180,63 @@ async function notePhone(userId: string, ot: any, at: string, lng: number) {
   }
 }
 
+// ── "How are you?" from what the phone is doing ─────────────────
+// You forget to log a mood; your behaviour doesn't forget to happen. So when
+// an app signal shows you up on the phone in the small hours, or closing a
+// video app after a long sit, Bloom sends one notification that opens the
+// mood check-in. At most one every six hours. The ask is recorded as a
+// signal row ("nudge:late" / "nudge:video") so it can be rate-limited.
+const NUDGE_REPEAT_MS = 6 * 3600 * 1000
+const VIDEO_APP = /crunchyroll|netflix|prime video|youtube|hulu|disney|max\b|twitch|tiktok|plex|vlc|tubi|peacock|paramount/i
+async function sendPush(userId: string, note: { title: string; body: string; url: string; tag: string }): Promise<number> {
+  if (!pushReady) return 0
+  try {
+    const res = await db(`push_subscriptions?user_id=eq.${userId}&select=device_id,subscription`)
+    if (!res.ok) return 0
+    let sent = 0
+    for (const r of await res.json()) {
+      try { await webpush.sendNotification(r.subscription, JSON.stringify(note), { TTL: 2 * 3600 }); sent++ }
+      catch (e) {
+        // deno-lint-ignore no-explicit-any
+        const code = (e as any)?.statusCode
+        if (code === 404 || code === 410) await db(`push_subscriptions?device_id=eq.${encodeURIComponent(r.device_id)}`, { method: 'DELETE' })
+      }
+    }
+    return sent
+  } catch { return 0 }
+}
+async function maybeNudge(userId: string, stored: string) {
+  try {
+    const [what, app = ''] = stored.split(':')
+    if (what !== 'open' && what !== 'close') return
+    let kind = '', body = ''
+    if (what === 'close' && VIDEO_APP.test(app)) {
+      const oq = await db(`place_events?user_id=eq.${userId}&kind=eq.signal&task_id=eq.${encodeURIComponent('open:' + app)}&select=at&order=at.desc&limit=1`)
+      const [o] = oq.ok ? await oq.json() : []
+      const mins = o ? Math.round((Date.now() - Date.parse(o.at)) / 60000) : 0
+      if (mins >= 90 && mins <= 8 * 60) { kind = 'video'; body = `That was ${Math.floor(mins / 60)}h ${mins % 60}m of ${app}. How are you feeling?` }
+    }
+    if (!kind && what === 'open') {
+      // The small hours, by the sun where the phone last was.
+      const pq = await db(`place_events?user_id=eq.${userId}&kind=eq.ping&select=lng&order=at.desc&limit=1`)
+      const [pg] = pq.ok ? await pq.json() : []
+      if (pg && Number.isFinite(pg.lng)) {
+        const d = new Date()
+        const solar = (((d.getUTCHours() + d.getUTCMinutes() / 60 + pg.lng / 15) % 24) + 24) % 24
+        if (solar >= 1 && solar < 4.5) { kind = 'late'; body = 'Still up. How are you feeling right now?' }
+      }
+    }
+    if (!kind) return
+    const nq = await db(`place_events?user_id=eq.${userId}&kind=eq.signal&task_id=like.nudge:*&select=at&order=at.desc&limit=1`)
+    const [n] = nq.ok ? await nq.json() : []
+    if (n && Date.now() - Date.parse(n.at) < NUDGE_REPEAT_MS) return
+    await db('place_events', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ user_id: userId, kind: 'signal', task_id: `nudge:${kind}` }) })
+    await sendPush(userId, { title: 'Bloom', body, url: './?checkin=1', tag: 'bloom-checkin' })
+  } catch (e) {
+    console.error('[place-hook] nudge:', (e as Error)?.message)
+  }
+}
+
 // The signals a Shortcuts automation can send (lib/sleep.js reads them).
 // 'open' and 'close' are an app being opened or left; they may carry the
 // app's name (?n=), stored after a colon: "open:Instagram".
@@ -318,6 +375,7 @@ Deno.serve(async (req) => {
       body: JSON.stringify({ user_id: owner.user_id, kind: 'signal', task_id: stored }),
     })
     if (!put.ok) return say('Bloom could not save that. (Has supabase_phone_signals.sql been run?)', 502)
+    if (isApp) await maybeNudge(owner.user_id, stored)
     if (signal === 'awake') {
       const lastAwake = recent.find(r => r.task_id === 'awake')
       if (!lastAwake || Date.now() - Date.parse(lastAwake.at) > MORNING_REPEAT_MS) await sendMorning(owner.user_id)

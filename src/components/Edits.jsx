@@ -5,6 +5,16 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Routines are time blocks now; Bloom asks for check-ins; no more "stable for 20 days"',
+    changes: [
+      'Routines are gone. Each one that had timed repeating tasks (your Morning routine) is now a repeating time block covering those tasks, like Work and After Work. The tasks keep their times. The Routines tab and the "file under a routine" choice are gone with them',
+      'Bloom asks for a mood check-in when your day gives a reason to, so you do not have to remember: phone use after midnight, a long stretch of video, getting back from the gym, or nothing logged by mid-afternoon. It shows as one quiet line above the card on Today saying why it is asking; tap it to answer, or × to wave it off. With the app closed it sends a notification for late-night phone use or after a long video sitting, at most one every six hours',
+      'Bloom no longer guesses about days before it started watching, and no longer calls a day stable just because you opened the app. That is what produced "stable for 20 days"',
+      'Two things at the same time (class and "Jacob continues the stain", both 2:00 to 4:00) no longer draw as two full-length stretches one under the other. The second is compact and says "same time as" the first',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Your phone use, shown quietly on the day and in Informatics',
     changes: [
       'Today has one new line under the place line: "📱 2h 10m on your phone · Crunchyroll 1h 12m, Claude 31m". It only appears on days with data. Tap it for the day as a 24-hour strip, one colour per app, and the apps by time, with how much was video and how much was after midnight',

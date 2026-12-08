@@ -172,7 +172,10 @@ export function scoreDay(f) {
     else if (downPts >= DAY_THRESHOLD) state = 'depressive'
     else if (flat >= 2) state = 'apathetic'
     else if (upPts >= 2 || downPts >= 2) state = 'unclear'
-    else state = 'stable'
+    // "Stable" is a claim about how you were, so it needs something that says
+    // so: a mood you logged, a night Bloom saw, an answer you gave. Opening
+    // the app or ticking tasks is not that; such a day stays "no read".
+    else state = (moods.length > 0 || !!night || !!ans) ? 'stable' : 'unknown'
   }
   const confirmed = STATES.includes(f.self)
   return {

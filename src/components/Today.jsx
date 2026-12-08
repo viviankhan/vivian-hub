@@ -876,7 +876,7 @@ function AnytimeCard({ tasks, categories, isDoneOf, onToggle, onOpen, onManage, 
   )
 }
 
-function TimelineBlock({ task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, bandIcon = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
+function TimelineBlock({ sameTimeAs = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, bandIcon = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
   // A repeating task's checklist (meds) starts open: its boxes are the point.
   const [subOpen, setSubOpen] = useState(() => !!task?.isRecurring && (task?.subCount || 0) > 0)
   const catFound = (categories || []).find(x => x.id === task.tag)
@@ -911,9 +911,13 @@ function TimelineBlock({ task, categories, status, now, prevColor, nextColor, ro
   // Same proportional scale as gaps and time-block bands. A legible minimum
   // (52px) keeps a very short task's icon + title readable; above that the pill
   // grows with real duration so an hour visibly outweighs ten minutes.
-  const durH  = task._dur ? spanHeight(task._dur) : 0
-  const pillH = task._dur ? Math.max(52, Math.round(durH)) : 52
-  const blockMinH = task._dur ? Math.max(84, Math.round(durH + 28)) : undefined
+  // Something that happens AT THE SAME TIME as the row above it doesn't get a
+  // second full-length pill: two 2-hour things at 2:00 drawn one under the
+  // other read as four hours, one after the other. It stays compact and says
+  // what it runs alongside.
+  const durH  = task._dur && !sameTimeAs ? spanHeight(task._dur) : 0
+  const pillH = task._dur && !sameTimeAs ? Math.max(52, Math.round(durH)) : 52
+  const blockMinH = task._dur && !sameTimeAs ? Math.max(84, Math.round(durH + 28)) : undefined
 
   // How far "now" sits into this task's pill (0–1), for the current task's
   // now-line + time label. Null unless this task is the one in progress.
@@ -996,6 +1000,11 @@ function TimelineBlock({ task, categories, status, now, prevColor, nextColor, ro
               {timeLine}
               {task.isRecurring && <Icon value="glyph:repeat" size={12} color={isCurrent?'var(--teal)':'#9AA6B2'} />}
               {isOverdue && <span style={{ fontSize:10, color:'#EF4444', fontWeight:700 }}>OVERDUE</span>}
+              {sameTimeAs && (
+                <span data-testid="same-time" style={{ fontSize:10, color:'#7A6A8E', fontWeight:700, letterSpacing:.3, textTransform:'uppercase', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', minWidth:0 }}>
+                  same time as {sameTimeAs}
+                </span>
+              )}
               {status==='waiting' && !isDone && (
                 <span data-testid="waiting-for-place" style={{ fontSize:10, color:'#8A6A3A', fontWeight:700, letterSpacing:.3, textTransform:'uppercase', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>
                   When you’re at {String(task.location?.name || 'its place').split(',')[0]}
@@ -3341,6 +3350,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                 {gapEl}
                 {routineHead}
                 <TimelineBlock
+                  sameTimeAs={(prev && !prev.isBlock && prev._mins != null && task._mins != null && prev._dur && task._mins < prev._mins + prev._dur && task._mins >= prev._mins) ? (prev.title || stripTimePrefix(prev.label || '') || 'the one above') : null}
                   task={task} categories={categories} status={task._status} now={now}
                   routineTint={myTint} tintOpacity={inBlockId ? filmOpacity(task._mins, tEnd, blockById(inBlockId)) : 0.5} outerTints={myOuter}
                   filmTop={!prevSameRoutine && !joinHead && !routineIsBand} filmBottom={!nextSameRoutine && !joinTail}

@@ -148,8 +148,11 @@ eq('the second tap deletes the series', await store('recurring_tasks_v2'), [])
 eq('and the band is off the day', (await bandLabels()).includes('STUDIO'), false)
 
 // ── A routine ──────────────────────────────────────────────────
-console.log('\n— a routine —')
-const withRoutine = today => ({
+console.log('\n— a routine becomes a time block —')
+// Routines are gone. One that is still stored (with timed repeating tasks
+// filed under it) turns into a repeating block spanning those tasks the first
+// time the app loads; the tasks keep their times and lose only the filing.
+await seed(today => ({
   commitments: [], commitment_meta: {},
   routine_groups: [{ id:'rt-deep', name:'Deep work', tint:'#BBD5F0' }],
   recurring_tasks_v2: [
@@ -161,159 +164,19 @@ const withRoutine = today => ({
     'r-t2': { routine:'rt-deep', durationMins:60, freq:'daily' },
   },
   recurring_exceptions: {},
-  // An explicit "not done" record for each, so the routine doesn't fold itself
-  // up into its done-summary row partway through the day the test happens to run.
   completions: { [`${today}_r-t1`]: false, [`${today}_r-t2`]: false },
-})
-await seed(withRoutine)
-eq('the routine names its own band', (await bandLabels()).includes('DEEP WORK'), true)
-eq('and the band offers its actions', await bandMenu('Deep work').count(), 1)
-await openMenu('Deep work')
-eq('which leads with clearing it off THIS day', await menuItems(),
-   ['Clear from today — 2 tasks', 'Edit routine', 'Delete the routine group…'])
-
-// Edit: rename it, and the band renames with it.
-await clickMenuItem('Edit routine')
-await page.waitForTimeout(200)
-await page.fill('input[aria-label="Routine name"]', 'Studio hours')
-await page.getByRole('button', { name: 'Save changes' }).click()
-await page.waitForTimeout(300)
-eq('a rename lands on the band', (await bandLabels()).includes('STUDIO HOURS'), true)
-eq('and on the stored group', ((await store('routine_groups')) || []).map(r => r.name), ['Studio hours'])
-
-// Delete: the group goes, its tasks stay.
-await openMenu('Studio hours')
-await clickMenuItem('Delete the routine group…')
-await page.waitForTimeout(150)
-await clickConfirm()
-await page.waitForTimeout(300)
-eq('deleting drops the routine', await store('routine_groups'), [])
-eq('but keeps its tasks on the day', await page.evaluate(() =>
-  ['Write', 'Review'].every(t => document.body.innerText.includes(t))), true)
-
-// ── A done routine sitting right above a block band ────────────
-// The layout that broke the menu: every band row pins its film with a z-index,
-// which makes it a stacking context — so a popover rendered inside one row was
-// painted UNDER the rows and bands that follow it, and every tap fell through
-// to whatever was on top (usually a block band's "add a task here"). The menu
-// is portalled out to the body now; these check the taps land where they're aimed.
-console.log('\n— a done routine stacked above a block band —')
-await seed(today => ({
-  commitments: [{ id:'c-blk', text:'Studio', date:today, time:'23:00', durationMins:59, cat:'', done:false }],
-  commitment_meta: { 'c-blk': { block:true, color:'#8B7BB8' } },
-  routine_groups: [{ id:'rt-am', name:'Morning routine', tint:'#FBE79E' }],
-  recurring_tasks_v2: [{ id:'r-am1', label:'00:05 — Stretch', days:[], startDate:null }],
-  recurring_meta: { 'r-am1': { routine:'rt-am', durationMins:15, freq:'daily' } },
-  recurring_exceptions: {},
-  // Done, so the routine renders as its collapsed summary row — the row the
-  // screenshot showed the menu vanishing behind.
-  completions: { [`${today}_r-am1`]: true },
 }))
-eq('the routine collapsed to its summary row', await page.evaluate(() =>
-  document.body.innerText.includes('First thing in the morning')), true)
-await openMenu('Morning routine')
-eq('its menu is reachable over the band below', await menuItems(),
-   ['Clear from today — 1 task', 'Edit routine', 'Delete the routine group…'])
-await clickMenuItem('Edit routine')
-await page.waitForTimeout(300)
-eq('and Edit opens the routine editor, not the add sheet', await page.evaluate(() =>
-  !!document.querySelector('input[aria-label="Routine name"]')), true)
-eq('no task sheet opened behind it', await sheetOpen(), false)
-await page.getByRole('button', { name: 'Cancel' }).click()
-await page.waitForTimeout(200)
+await page.waitForTimeout(600)
+eq('its name is on a block band', (await bandLabels()).includes('DEEP WORK'), true)
+eq('the routine list is empty', await store('routine_groups'), [])
+const rmeta = await store('recurring_meta')
+eq('a repeating block now spans its tasks', [rmeta['r-blk-rt-deep']?.block, rmeta['r-blk-rt-deep']?.durationMins, rmeta['r-blk-rt-deep']?.color], [true, 120, '#BBD5F0'])
+eq('the tasks are no longer filed under a routine', [rmeta['r-t1']?.routine, rmeta['r-t2']?.routine, rmeta['r-t1']?.durationMins], [undefined, undefined, 60])
+eq('and are still on the day', await page.evaluate(() => ['Write', 'Review'].every(t => document.body.innerText.includes(t))), true)
+eq('the block starts at the first task', ((await store('recurring_tasks_v2')) || []).find(r => r.id === 'r-blk-rt-deep')?.label, '10:00 AM — Deep work')
+await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(800)
+eq('loading again makes no second block', ((await store('recurring_tasks_v2')) || []).filter(r => /Deep work/.test(r.label)).length, 1)
 
-// …and the same for Delete, which is what actually fell through in the report.
-await openMenu('Morning routine')
-await clickMenuItem('Delete the routine group…')
-await page.waitForTimeout(200)
-eq('Delete arms in place instead of opening anything', (await menuItems())[2],
-   'Delete “Morning routine” from every day? Its tasks stay — they just stop being grouped. — tap again')
-eq('still no task sheet', await sheetOpen(), false)
-await clickConfirm()
-await page.waitForTimeout(300)
-eq('and the second tap removes the group', await store('routine_groups'), [])
-
-// ── The holiday: a routine whose tasks live inside a block ─────
-// The case that went wrong. A routine's tasks sitting inside a time block lose
-// the band to that block, so the routine used to get NO header at all — its only
-// handle was the done-summary row, whose only offer was a permanent, unrecorded
-// delete. Wanting "not today" and being given "gone forever" is the bug.
-console.log('\n— a work routine inside a work block, on a day off —')
-const holiday = today => ({
-  commitments: [{ id:'c-workblk', text:'Work', date:today, time:'09:00', durationMins:480, cat:'', done:false }],
-  commitment_meta: { 'c-workblk': { block:true, color:'#B9A7D9' } },
-  routine_groups: [{ id:'rt-work', name:'Work routine', tint:'#D9C7EE' }],
-  recurring_tasks_v2: [
-    { id:'r-w1', label:'09:30 — Standup',     days:[], startDate:null },
-    { id:'r-w2', label:'11:00 — Code review', days:[], startDate:null },
-    { id:'r-w3', label:'14:00 — Deploy',      days:[], startDate:null },
-  ],
-  recurring_meta: {
-    'r-w1': { routine:'rt-work', durationMins:30, freq:'daily' },
-    'r-w2': { routine:'rt-work', durationMins:60, freq:'daily' },
-    'r-w3': { routine:'rt-work', durationMins:60, freq:'daily' },
-  },
-  recurring_exceptions: {}, completions: {},
-  // A block folds itself up once its window has passed; hold Work open so the
-  // case doesn't depend on the hour the test runs at.
-  collapsed_blocks: { 'c-workblk': false },
-})
-await seed(holiday)
-eq('the block and the routine each offer their own actions', await page.$$eval(
-  'button[aria-label$="more actions"]', bs => bs.map(b => b.getAttribute('aria-label')).sort()),
-  ['Work routine — more actions', 'Work — more actions'])
-
-// Clearing the routine off today must not touch what it is on any other day.
-await openMenu('Work routine')
-eq('the routine leads with the one-day action', (await menuItems())[0], 'Clear from today — 3 tasks')
-await clickMenuItem('Clear from today — 3 tasks')
-await page.waitForTimeout(150)
-eq('and says so before it fires', (await menuItems())[0],
-   "Take Work routine's 3 tasks off today? Every other day keeps them. — tap again")
-await clickConfirm()
-await page.waitForTimeout(500)
-eq('its tasks leave the day', await page.evaluate(() =>
-  ['Standup', 'Code review', 'Deploy'].filter(t => document.body.innerText.includes(t))), [])
-eq('the group survives', ((await store('routine_groups')) || []).map(r => r.name), ['Work routine'])
-eq('every template survives', ((await store('recurring_tasks_v2')) || []).length, 3)
-eq('and it is a skip for THIS date only', Object.keys((await store('recurring_exceptions')) || {}).sort(),
-   [`r-w1@${todayKey}`, `r-w2@${todayKey}`, `r-w3@${todayKey}`].sort())
-
-// The block, cleared with everything in it — "the work block + everything in it".
-await seed(holiday)
-await openMenu('Work')
-eq('the block offers to take its contents with it', (await menuItems())[1],
-   'Clear from today — block + 3 tasks')
-await clickMenuItem('Clear from today — block + 3 tasks')
-await page.waitForTimeout(150)
-await clickConfirm()
-await page.waitForTimeout(500)
-eq('the block goes', (await bandLabels()).includes('WORK'), false)
-eq('its tasks go with it', await page.evaluate(() =>
-  ['Standup', 'Code review', 'Deploy'].filter(t => document.body.innerText.includes(t))), [])
-eq('and the templates are all still there', ((await store('recurring_tasks_v2')) || []).length, 3)
-
-// ── Deleting the group is undoable now ────────────────────────
-console.log('\n— deleting a routine group can be taken back —')
-await seed(holiday)
-await openMenu('Work routine')
-await clickMenuItem('Delete the routine group…')
-await page.waitForTimeout(150)
-await clickConfirm()
-await page.waitForTimeout(400)
-eq('the group goes', await store('routine_groups'), [])
-eq('its tasks are unfiled', await page.evaluate(() =>
-  Object.values(JSON.parse(localStorage.getItem('vivian_recurring_meta') || '{}')).filter(v => v.routine).length), 0)
-await page.keyboard.press('Control+z')
-await page.waitForTimeout(500)
-eq('Ctrl+Z brings the group back', ((await store('routine_groups')) || []).map(r => r.name), ['Work routine'])
-eq('with its tasks re-filed under it', await page.evaluate(() =>
-  Object.values(JSON.parse(localStorage.getItem('vivian_recurring_meta') || '{}')).filter(v => v.routine === 'rt-work').length), 3)
-
-// ── A block inside a block ─────────────────────────────────────
-// Lunch dropped into a study hour: both bands stay on the day, the lunch band
-// sits inside the study one (study's film runs on behind it, study keeps its
-// own label and ⋯), and the study block closes after lunch, not before it.
 console.log('\n— a block nested inside another —')
 const nested = today => ({
   commitments: [
@@ -422,6 +285,18 @@ eq('two overlapping blocks of the same name show as one', await page.$$eval('[da
 eq('running from the earlier start to the later end', (await page.locator('body').innerText()).includes('8:30 AM – 5:40 PM'), true)
 // (Different names that overlap this way nest instead: the first swallows the second.)
 eq('no ⋯ buttons on the bands', await page.$$eval('button', bs => bs.filter(b => b.textContent.trim() === '···').length), 0)
+
+console.log('\n— two things at the same time —')
+await seed(today => ({
+  commitments: [
+    { id:'c-cls', text:'IMM 5100 class', date:today, time:'14:00', durationMins:120, cat:'', done:false },
+    { id:'c-stn', text:'Jacob continues the stain', date:today, time:'14:00', durationMins:120, cat:'', done:false },
+  ],
+  commitment_meta: {}, recurring_tasks_v2: [], recurring_meta: {}, recurring_exceptions: {}, completions: {},
+}))
+eq('the second one says what it runs alongside', await page.$$eval('[data-testid="same-time"]', ns => ns.map(n => n.textContent.trim().toLowerCase())), ['same time as imm 5100 class'])
+const pills = await page.$$eval('[data-task-row]', rows => rows.map(r => { const p = [...r.querySelectorAll('div')].find(d => d.style.borderRadius === '26px' && d.style.width === '52px'); return p ? parseInt(p.style.height, 10) : null }))
+eq('and is drawn compact, not as a second two-hour stretch', [pills[0] > 100, pills[1]], [true, 52])
 
 eq('no uncaught errors', errors, [])
 
