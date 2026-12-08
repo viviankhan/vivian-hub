@@ -65,6 +65,10 @@ export function dayPath(stops, { from, to, now = Date.now(), nameOf = () => '', 
     if (r.kind === 'travel') {
       const passed = r.label !== 'Unnamed spot' ? [r.label] : []
       if (prev?.kind === 'travel') {
+        // A short stop in the middle of a journey (not itself a trip) is a wait:
+        // at a bus stop, for a transfer. Kept, because it is what tells a bus
+        // from a car.
+        if (!r.trip) prev.waited = (prev.waited || 0) + r.mins
         prev.end = r.end; prev.mins += r.mins; prev.ongoing = r.ongoing
         if (r.mode && !prev.mode) { prev.mode = r.mode; prev.stop = r.stop; prev.trip = true; prev.label = (modeLabel && modeLabel(r.mode)) || 'On the way' }
         for (const p of passed) if (!prev.via.includes(p)) prev.via.push(p)
@@ -75,6 +79,14 @@ export function dayPath(stops, { from, to, now = Date.now(), nameOf = () => '', 
       continue
     }
     out.push(r)
+  }
+  // Wheels with a wait of four minutes or more along the way, then on again:
+  // that is a bus (a car doesn't sit at the kerb for ten minutes mid-journey).
+  // A journey that ends in a wait doesn't count: that is just arriving.
+  for (const r of out) {
+    if (r.kind !== 'travel' || r.mode !== 'car' || !(r.waited >= 4) || r.stops < 3) continue
+    r.mode = 'bus'; r.guessed = true
+    if (modeLabel) r.label = modeLabel('bus') || r.label
   }
   return out
 }

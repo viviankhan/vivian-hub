@@ -133,10 +133,14 @@ export function describeStay({ label = '', kind = 'place', sport = '' } = {}) {
 // → [{ id, date, mins, title, kind, start }]
 export const MIN_ACTIVITY_MINS = 15
 export const MIN_RIDE_MINS = 5
-export function activityLogs(rows, { dateKey, logged = {} } = {}) {
+export function activityLogs(rows, { dateKey, logged = {}, now = Date.now() } = {}) {
   const out = []
   for (const r of rows || []) {
     // A finished trip is an activity too: "Bus ride", "Walk".
+    // …but only once it has been over for a quarter of an hour. Logged the
+    // moment the first leg stopped, a bus journey went down as the seven
+    // minutes to the stop, and the rest of it was never added.
+    if (r.kind === 'travel' && now - r.end < 15 * 60000) continue
     if (r.kind === 'travel' && r.mode && !r.ongoing && r.mins >= MIN_RIDE_MINS) {
       const id = 'pl-' + Math.floor(r.start / 60000).toString(36)
       const title = modeMeta(r.mode).log

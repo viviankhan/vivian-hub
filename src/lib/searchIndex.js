@@ -33,12 +33,12 @@ const subs = (list) => (Array.isArray(list) ? list.map(s => str(s?.text ?? s?.la
 
 export function buildIndex(d = {}) {
   const rows = []
-  const add = (kind, tab, date, title, body) => { const t = str(title).trim(), b = str(body).trim(); if (t || b) rows.push({ kind, tab, date: date || '', title: t || b.slice(0, 80), body: b }) }
+  const add = (kind, tab, date, title, body, mins = 0) => { const t = str(title).trim(), b = str(body).trim(); if (t || b) rows.push({ kind, tab, date: date || '', title: t || b.slice(0, 80), body: b, ...(mins > 0 ? { mins } : {}) }) }
   const fxName = new Map((d.effects || []).map(f => [f.id, f.name]))
   const catName = new Map((d.categories || []).map(c => [c.id, c.label || c.name || c.id]))
 
   for (const c of d.commitments || []) add(c.block ? 'Block' : 'Task', 'calendar', c.date || '', c.text || c.title,
-    join(c.description, c.note, subs(c.subtasks), c.person && `with ${c.person}`, c.location?.name, catName.get(c.cat) || c.cat, (c.cats || []).map(x => catName.get(x) || x)))
+    join(c.description, c.note, subs(c.subtasks), c.person && `with ${c.person}`, c.location?.name, catName.get(c.cat) || c.cat, (c.cats || []).map(x => catName.get(x) || x)), Number(c.durationMins) || 0)
   for (const r of d.recurring || []) add('Repeating', 'recurring', '', str(r.label).replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)?\s*(?:—\s*)?/i, ''),
     join(r.label, r.note, subs(r.subtasks), r.location?.name, catName.get(r.cat) || r.cat))
   for (const e of d.events || []) add('Event', 'calendar', e.startDate || '', e.label, join(e.note, e.description))
@@ -49,7 +49,7 @@ export function buildIndex(d = {}) {
   if (str(d.notes).trim()) for (const para of str(d.notes).split(/\n{2,}/)) add('Note', 'notes', '', '', para)
   for (const c of d.checkins || []) if (str(c.note).trim() || (c.emotions || []).length) add('Check-in', 'wellness', c.date || localDay(c.ts), '', join(c.note, (c.emotions || []).map(id => d.emotionName?.(id) || id)))
   for (const e of d.episodes || []) add('Condition', 'wellness', localDay(e.start), fxName.get(e.effectId) || '', join(e.note))
-  for (const t of d.timeLogs || []) add('Time logged', 'informatics', t.date || '', t.title, join(t.note, t.person && `with ${t.person}`))
+  for (const t of d.timeLogs || []) add('Time logged', 'informatics', t.date || '', t.title, join(t.note, t.person && `with ${t.person}`), Number(t.mins ?? t.minutes ?? t.durationMins) || 0)
   for (const p of d.papers || []) add('Paper', 'papers', day(p.created_at || p.createdAt), p.title, join(p.authors, p.journal, p.abstract, p.notes, p.summary, p.tags))
   for (const p of d.places || []) add('Place', 'informatics', '', p.name, join(p.kind))
   return rows

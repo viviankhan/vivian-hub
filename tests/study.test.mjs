@@ -41,4 +41,13 @@ console.log('— predictions, written down first, then scored —')
   eq('scored against what happened', [S.score(wake, { wake: (wake.lo + wake.hi) / 2 }), S.score(wake, { wake: wake.hi + 90 }), S.score(wake, { wake: null })], [true, false, null])
   eq('too little to go on: no predictions', S.predict(subject(2), tomorrow), [])
 }
+console.log('— what Bloom asks you —')
+{
+  const F = S.findings(subject(21))
+  const Q = S.questions(F, {})
+  eq('questions come from the findings, most specific first, two at a time', [Q.length, ['q:late', 'q:mood-time', 'q:skip', 'q:morning-slip', 'q:mood-holds'].includes(Q[0].id), Q[0].options.length >= 3], [2, true, true])
+  eq('answered ones are not asked again', S.questions(F, { answers: { 'q:late': { choice: 'x' } } }).some(q => q.id === 'q:late'), false)
+  eq('a finding marked not-me is asked about first', S.questions(F, { feedback: { wake: 'no' } })[0].id, 'no:wake')
+  eq('with nothing found yet, it asks what you want to know', S.questions([], {})[0].id, 'q:goal')
+}
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)
