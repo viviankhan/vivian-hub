@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Sleeping in fixes itself, on every device',
+    changes: [
+      'The sleep-in slide used to be applied once, on whichever device you opened first, and only if nothing had been moved yet. So the computer could still show Breakfast at 7:35 on a morning you woke at 8. It is now worked out fresh every time the day is drawn, the same on the phone and the computer: everything that is not fixed and that you have not moved yourself sits later by however late you woke',
+      'Nothing is saved by it. Moving any one task yourself takes that task out of it; fixed things never move; a gap of over four hours is treated as a phone left alone, not a lie-in',
+      'Inside a block you arrived late to (Work), the arrival time still decides, so Clock In and Check email start when you got there',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Songs lane: one cover per stretch of listening, with a count',
     changes: [
       'The songs lane drew a cover for every run of songs, and a green note for each song without a cover, so an hour of music was a column of the same picture. Now one stretch of listening is one mark: the cover you heard most, a small number for how many songs, and its trail for how long',

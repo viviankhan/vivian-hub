@@ -8,7 +8,7 @@ import { bloomBurst } from '../lib/bloom.js'
 import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
 import { elsewhereDuring } from '../lib/placeLog.js'
-import { isFixed, fixedFor, wakeShiftPlan, arrivalShifts } from '../lib/fixed.js'
+import { isFixed, fixedFor, arrivalShifts, wakeShifts } from '../lib/fixed.js'
 import { firstUseOn } from '../lib/usage.js'
 import { pushDayMoves, dayMovesPulled, DAY_MOVES_EVENT } from '../lib/dayMoves.js'
 import { taskLook, layersFor, pillPath, bandClip, veilCss } from '../lib/dayLayers.js'
@@ -1547,6 +1547,16 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
     return key === dateKey ? d.getHours() * 60 + d.getMinutes() : null
   }
+  // Slept in: the whole movable day slides down to when the phone was first
+  // picked up (lib/fixed.js wakeShifts). Worked out, never saved, so the
+  // computer and the phone agree without either having to "apply" it.
+  {
+    const woke = firstUseOn(appUse, new Date(dateKey + 'T00:00:00').getTime())
+    if (woke != null) {
+      arrivalShift = wakeShifts(templateTodos.map(o => ({ id: o.id, base: o._time ? hhmmToMins(o._time) : null, dur: o._dur || 0, moved: timeOverrides[o.id] != null, fixed: o.fixed, tag: o.tag, isBlock: !!o.block })),
+        Math.round((woke - new Date(dateKey + 'T00:00:00').getTime()) / 60000))
+    }
+  }
   // You got to Work at 9:44, not 8:30: what was planned inside Work for the
   // day (Clock In, the thaw, checking email) starts from when you got there,
   // each one later by the same amount. Only a real arrival (startExact) later
@@ -1563,7 +1573,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       return arrived - planned >= 10 ? { id: x.id, planned, end: planned + dur, delta: arrived - planned } : null
     }).filter(Boolean)
     if (late.length) {
-      arrivalShift = arrivalShifts(late, templateTodos.map(o => ({ id: o.id, base: o._time ? hhmmToMins(o._time) : null, moved: timeOverrides[o.id] != null, fixed: o.fixed, tag: o.tag })))
+      // Arriving is a harder fact than waking: inside that block it wins.
+      arrivalShift = { ...arrivalShift, ...arrivalShifts(late, templateTodos.map(o => ({ id: o.id, base: o._time ? hhmmToMins(o._time) : null, moved: timeOverrides[o.id] != null, fixed: o.fixed, tag: o.tag }))) }
     }
   }
   // The open app's first sighting isn't an arrival: opening Bloom at 2pm after
@@ -1827,24 +1838,6 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const isPastDay = viewDate < today
   const dayStartMs = new Date(dateKey + 'T00:00:00').getTime()
   const wokeMs = firstUseOn(appUse, dayStartMs)
-  // Slept in: the first time today's phone use shows you got up after your
-  // morning had already started, slide the day down to when you actually woke
-  // (lib/fixed.js wakeShiftPlan). Once a day, never after you have already
-  // moved things yourself, and Undo puts it back.
-  useEffect(() => {
-    if (!isToday || wokeMs == null || !dayMovesPulled()) return   // wait for moves made on another device
-    const flag = 'bloom_wake_shift_' + dateKey
-    try { if (localStorage.getItem(flag)) return } catch { return }
-    if (Object.keys(timeOverrides || {}).length || !tasksWithStatus.length) return
-    const plan = wakeShiftPlan([
-      ...tasksWithStatus.map(t => ({ id: t.id, mins: t._mins, dur: t._dur, fixed: t.fixed, tag: t.tag, byHand: tickedByHand(t) })),
-      ...blockShiftItems().map(b => ({ id: b.id, mins: b._mins, dur: b._dur, fixed: b.fixed, tag: b.tag, isBlock: true })),
-    ], Math.round((wokeMs - dayStartMs) / 60000))
-    try { localStorage.setItem(flag, '1') } catch {}
-    if (!plan) return
-    const pivot = tasksWithStatus.find(t => t.id === plan.pivotId)
-    if (pivot) applyTimeShift(pivot, plan.delta, plan.ids)
-  }, [wokeMs, isToday, dateKey, movesVer, (recurringTasks || []).length + (commitments || []).length])   // eslint-disable-line react-hooks/exhaustive-deps
   const bandVeil = (a, b, base) => { const lk = taskLook({ startMs: dayStartMs + a * 60000, endMs: dayStartMs + b * 60000 }, wlCheckins); return lk ? veilCss(lk, BAND_VEIL, base) : null }
   // Ticked by you (or by something you answered), as opposed to ticked by the
   // clock because its time went by. Only the first stays put when the day shifts.

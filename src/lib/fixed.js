@@ -60,3 +60,26 @@ export function arrivalShifts(late, tasks) {
   }
   return out
 }
+
+// Slept in, worked out fresh each time rather than applied once: given when
+// the phone was first picked up (wokeMin), every task and block that isn't
+// fixed and hasn't been moved by hand slides later by the gap between the
+// first thing you slept through and when you woke (rounded up to 5 min).
+// Because nothing is saved, it is the same on every device, it needs no
+// "apply", and moving any one thing yourself simply takes that thing out.
+//   tasks: [{ id, base, dur, moved, fixed/tag, isBlock }]
+// Returns { id: newStart }. Empty when you were up in time (under 15 min
+// late), when nothing had ended before you woke, or when the gap is over four
+// hours (a phone left untouched is not a lie-in).
+export function wakeShifts(tasks, wokeMin) {
+  if (wokeMin == null) return {}
+  const can = (tasks || []).filter(t => t.base != null && !t.moved && !isFixed(t))
+  const slept = can.filter(t => !t.isBlock && t.base + (t.dur || 0) <= wokeMin)
+  if (!slept.length) return {}
+  const first = Math.min(...slept.map(t => t.base))
+  const delta = Math.ceil((wokeMin - first) / 5) * 5
+  if (delta < 15 || delta > 240) return {}
+  const out = {}
+  for (const t of can) if (t.base >= first) out[t.id] = t.base + delta
+  return out
+}

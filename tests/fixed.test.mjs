@@ -34,6 +34,10 @@ const morning = [
 ]
 eq('woke at 7:57: the day slides an hour, class and hand-ticked things stay', F.wakeShiftPlan(morning, 477), { pivotId: 'rise', delta: 60, ids: ['rise', 'walk', 'bfast', 'clock', 'work'] })
 eq('up on time, or barely late: nothing moves', [F.wakeShiftPlan(morning, 415), F.wakeShiftPlan(morning, 432)], [null, null])
+eq('worked out fresh: woke 7:57, everything movable is an hour later; class, hand-moved and nothing-before stay', [
+  F.wakeShifts([{ id: 'rise', base: 420, dur: 15 }, { id: 'bfast', base: 455, dur: 15 }, { id: 'work', base: 510, dur: 550, isBlock: true }, { id: 'class', base: 840, dur: 120, tag: 'class' }, { id: 'walk', base: 1110, dur: 20, moved: true }, { id: 'sleep', base: 1350, dur: 0 }], 477),
+  F.wakeShifts([{ id: 'rise', base: 420, dur: 15 }], 425), F.wakeShifts([{ id: 'rise', base: 420, dur: 15 }], 800), F.wakeShifts([{ id: 'rise', base: 420, dur: 15 }], null),
+], [{ rise: 480, bfast: 515, work: 570, sleep: 1410 }, {}, {}, {}])
 console.log('— arrived late —')
 eq('Work reached 74 min late: Clock In, the thaw and email follow; class, a hand-moved task and the evening stay', F.arrivalShifts(
   [{ id: 'work', planned: 510, end: 1060, delta: 74 }],
