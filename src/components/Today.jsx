@@ -533,7 +533,7 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
   if (seg.collapsed) {
     const done = onToggle ? checked : !!seg.done
     return (
-      <div style={{ position:'relative', minHeight:54, margin: seg.outer?.length ? 0 : '4px 0', padding: seg.outer?.length ? '4px 0' : 0, opacity: done?.7:1 }}>
+      <div data-time-span="1" data-smin={seg.start} data-emin={seg.end} style={{ position:'relative', minHeight:54, margin: seg.outer?.length ? 0 : '4px 0', padding: seg.outer?.length ? '4px 0' : 0, opacity: done?.7:1 }}>
         <OuterFilms tints={seg.outer} />
         <div style={{ position:'absolute', top: seg.outer?.length ? 4 : 0, bottom: seg.outer?.length ? 4 : 0, left:nestLeft(seg.outer), right:nestRight(seg.outer), background:seg.color, opacity: (seg.opacity ?? BLOCK_FILM_OPACITY) * (done ? 0.6 : 1), zIndex:-1, borderRadius:16 }} />
         <div style={{ position:'absolute', top:0, bottom:0, left:76.5, width:3, borderRadius:3, background:seg.color, opacity:.5, zIndex:-1 }} />
@@ -560,7 +560,7 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
   const h = Math.max(30, Math.round(spanHeight(dur)))
   const tall = h >= 96
   return (
-    <div onClick={onAdd} title="Add a task in this block"
+    <div onClick={onAdd} title="Add a task in this block" data-time-span="1" data-smin={seg.start} data-emin={seg.end}
       style={{ position:'relative', minHeight:h, cursor:'pointer' }}>
       <OuterFilms tints={seg.outer} />
       <div data-band-shape={bandShape || ''} style={{ position:'absolute', top: seg.roundTop?6:0, bottom: seg.roundBottom?6:0, left:nestLeft(seg.outer), right:nestRight(seg.outer), background:seg.color, opacity:seg.opacity ?? BLOCK_FILM_OPACITY, zIndex:-1,
@@ -3169,7 +3169,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           emotionPrefs={wlEmotions} persistEmotionPrefs={persistWlEmotions}
           rules={wlRules} absence={wlAbsence} onResolveAbsence={onResolveAbsence}
           countWaiting={(keys) => unfinishedOn(keys).length} onReleaseDays={releaseDays}
-          media={{ sessions: appUse, plays }}
+          media={{ sessions: appUse, plays, stops: placeStops }}
           dateKey={viewDate} isToday={isToday} />
       )}
       {/* Structured-style header: big date + week strip + progress bar */}
@@ -3365,7 +3365,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           const bandId = 'blk-'+s.bid
           const bb = (seg, controls) => <BlockBand key={'seg-'+seg.id} seg={seg}
             look={taskLook({ startMs: dayStartMs + seg.start * 60000, endMs: dayStartMs + seg.end * 60000 }, wlCheckins)}
-            layers={(seg.label && b) ? layersFor({ startMs: dayStartMs + b.start * 60000, endMs: dayStartMs + b.end * 60000 }, { sessions: appUse, plays }) : null}
+            layers={null}
             onEdit={()=>openContainer(s.bid)}
             menu={containerMenu(s.bid)}
             onAdd={b ? ()=>addInBlock(b, seg.start) : undefined}
@@ -3510,7 +3510,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   onToggleCompanion={(c) => syncToggle(c.id, c.label, c.tag, c.isCommitment ? null : dateKey, !effectiveDone(c))}
                   companionDone={(c) => effectiveDone(c) || (outingHost.get(c.id) === task.id && effectiveDone(task))}
                   look={task._mins != null ? taskLook({ startMs: dayStartMs + task._mins * 60000, endMs: dayStartMs + (task._mins + (task._dur || 0)) * 60000 }, wlCheckins) : null}
-                  layers={task._mins != null && task._dur ? layersFor({ startMs: dayStartMs + task._mins * 60000, endMs: dayStartMs + (task._mins + task._dur) * 60000 }, { sessions: appUse, plays }) : null}
+                  layers={null}
                   sameTimeAs={(prev && !prev.isBlock && prev._mins != null && task._mins != null && prev._dur && task._mins < prev._mins + prev._dur && task._mins >= prev._mins) ? (prev.title || stripTimePrefix(prev.label || '') || 'the one above') : null}
                   task={task} categories={categories} status={task._status} now={now}
                   routineTint={myTint} tintOpacity={inBlockId ? filmOpacity(task._mins, tEnd, blockById(inBlockId)) : 0.5} outerTints={myOuter}

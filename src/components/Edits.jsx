@@ -5,6 +5,20 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'A layers bar on the right edge; clouds mean energy, health and feeling; folded blocks keep their hours',
+    changes: [
+      'There is a small handle on the right edge of the screen. Tap it and a slim bar slides out with four buttons: apps, places, mood and body, songs. Tap it again and the bar tucks away; whatever you switched on stays on, and is remembered',
+      'Each layer you switch on draws down the right side of the tasks, lined up with the time of day. A mark is its icon with a trail in its colour for as long as it lasted: an app and how long it was open, a pin and how long you stayed (a dashed trail for a trip), a note and the stretch of songs. Tap a mark to read it',
+      'Mood is a ribbon: its colour is the feelings you tagged, its lightness healthy to sick, its width your energy, sliding from one check-in to the next. Conditions run beside it',
+      'The line of bars down the left edge and the app and song chips under task names are gone; the layers replace them',
+      'App marks are a coloured badge with the app\'s initial. Bloom cannot get the real app icons from the phone',
+      'Clouds changed meaning. The slider is now energy, drained to buzzing, and sets how BIG the cloud is. The second slider, sick to healthy, sets how LIGHT or DARK it is. The feelings underneath give it its COLOUR and its weather: sadness, loneliness and regret rain; excitement, gratitude, contentment, pride and hope glimmer; anxiety and overwhelm are windswept; anger carries a bolt; disgust hangs as fog. A cloud with no feeling tagged is plain grey-white',
+      'Check-ins you already made read as before: their old low-to-high value is taken as energy',
+      'A folded-up block now holds on to its hours. Check-ins and marks made during it stay on its row, where before they slid off toward the next task',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'One outing, one entry: Walk Prince sits inside the MCAT walk',
     changes: [
       'When two things on a day are plainly the same outing (both names say walk, or run, gym, bike… and they are within two and a half hours of each other), the shorter one is shown inside the longer one instead of as its own row later on. So "Walk Prince" now sits inside "MCAT night walk", and the morning pair the same way',

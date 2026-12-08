@@ -346,7 +346,7 @@ function DayDetail({ date, checkins, episodes, effects, log, treasures, onAddTre
         <div className="wl-moments" style={{ marginTop: 0, borderTop: 'none', paddingTop: 0 }}>
           {moments.map(m => (
             <div key={m.id || m.ts} className="wl-moment">
-              <MoodCloud v={m.mood} emotions={m.emotions} size={38} />
+              <MoodCloud v={m.mood} emotions={m.emotions} health={m.health ?? null} size={38} />
               <div className="wl-moment-body">
                 <div className="wl-moment-top">
                   <span className="wl-moment-mood">{moodMeta(m.mood).label}</span>
@@ -762,7 +762,7 @@ export default function BloomWellness({
       <div className="wl-moments">
         {todayMoments.map(m => (
           <div key={m.id || m.ts} className="wl-moment">
-            <MoodCloud v={m.mood} emotions={m.emotions} size={40} />
+            <MoodCloud v={m.mood} emotions={m.emotions} health={m.health ?? null} size={40} />
             <div className="wl-moment-body">
               <div className="wl-moment-top">
                 <span className="wl-moment-mood">{moodMeta(m.mood).label}</span>
@@ -873,7 +873,7 @@ export default function BloomWellness({
 
             {editing ? (
               <>
-                <div className="wl-ask">Which cloud are you?</div>
+                <div className="wl-ask">How much energy?</div>
                 <div className="wl-moods">
                   {MOODS.map(m => (
                     <button type="button" key={m.v} className={`wl-mood ${mood === m.v ? 'on' : ''}`}
@@ -886,14 +886,14 @@ export default function BloomWellness({
                 <MoodGradient value={fine} onChange={(f) => { setFine(f); setMood(cloudOf(f)) }} />
                 {mood != null && <HealthSlider value={health} onChange={setHealth} />}
 
-                <div className="wl-ask">Any complex feelings? <span className="wl-optional">the cloud's lining · up to 4</span></div>
+                <div className="wl-ask">What kind? <span className="wl-optional">colours the cloud and brings its weather · up to 4</span></div>
                 <EmotionPicker options={emotionOptions} selected={emotionsSel}
                   onToggle={toggleEmotion} onAdd={addEmotion} onDelete={deleteEmotion} />
 
                 {/* Live preview — your cloud forming, with its emotion lining shimmering. */}
                 {mood && (
                   <div className="wl-preview">
-                    <span className="wl-bob"><MoodCloud v={mood} emotions={emotionsSel} size={92} animate /></span>
+                    <span className="wl-bob"><MoodCloud v={mood} emotions={emotionsSel} health={health} size={92} animate /></span>
                     <div className="wl-preview-cap">
                       {moodMeta(mood).label}
                       {emotionsSel.length ? ' · ' + emotionsSel.map(id => emotionMeta(id)?.name).filter(Boolean).join(', ') : ''}

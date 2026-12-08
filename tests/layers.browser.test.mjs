@@ -1,0 +1,83 @@
+// The layers bar on the right edge, the lanes it switches on, the cloud's
+// weather, and a collapsed block holding the blob where its hours are.
+import { chromium } from 'playwright'
+import { fileURLToPath } from 'node:url'
+import http from 'node:http'
+import { readFileSync, existsSync } from 'node:fs'
+import { extname, join, normalize } from 'node:path'
+const DIST = fileURLToPath(new URL('../dist', import.meta.url)).replace(/\/$/, ''), BASE = '/bloom/'
+const TYPES = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css' }
+const server = http.createServer((req, res) => {
+  let p = decodeURIComponent(req.url.split('?')[0]); if (!p.startsWith(BASE)) { res.writeHead(404); res.end(); return }
+  p = p.slice(BASE.length) || 'index.html'; const file = normalize(join(DIST, p))
+  if (!existsSync(file) || !extname(file)) { res.writeHead(200, {'Content-Type':'text/html'}); res.end(readFileSync(join(DIST,'index.html'))); return }
+  res.writeHead(200, {'Content-Type': TYPES[extname(file)] || 'application/octet-stream'}); res.end(readFileSync(file))
+})
+await new Promise(r => server.listen(4196, r))
+const browser = await chromium.launch()
+let pass = 0, fail = 0
+const ok = (n, c, x='') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, x) } }
+
+const ctx = await browser.newContext({ viewport:{width:430,height:1100}, serviceWorkers:'block' })
+const page = await ctx.newPage()
+await page.clock.install({ time: new Date(2026, 11, 7, 11, 30) })
+await page.goto(`http://localhost:4196${BASE}`, { waitUntil:'networkidle' })
+await page.evaluate(() => {
+  const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+  const at = (h, m = 0) => new Date(2026, 11, 7, h, m).toISOString(), ms = (h, m = 0) => new Date(2026, 11, 7, h, m).getTime()
+  set('commitments', [
+    { id:'c-w', text:'Work', date:'2026-12-07', time:'09:00', durationMins:240, cat:'', done:false },
+    { id:'c-1', text:'Check email', date:'2026-12-07', time:'09:30', durationMins:30, cat:'', done:false },
+    { id:'c-2', text:'Thaw', date:'2026-12-07', time:'10:30', durationMins:90, cat:'', done:false },
+    { id:'c-3', text:'Lunch', date:'2026-12-07', time:'13:30', durationMins:45, cat:'', done:false },
+  ])
+  set('commitment_meta', { 'c-w': { block:true, color:'#D9C7EE' } })
+  set('recurring_tasks_v2', []); set('recurring_meta', {})
+  set('wellness_checkins', [
+    { id:'ci-1', date:'2026-12-07', mood:5, moodFine:4.8, health:4.6, emotions:['gratitude'], note:'', photos:[], ts: at(9, 10) },
+    { id:'ci-2', date:'2026-12-07', mood:1, moodFine:1.4, health:1.3, emotions:['sadness'], note:'', photos:[], ts: at(11, 0) },
+  ])
+  localStorage.setItem('bloom_music_cache', JSON.stringify([{ at: ms(9, 40), track:'Speed Drive', artist:'Charli XCX' }, { at: ms(9, 44), track:'360', artist:'Charli XCX' }]))
+})
+await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
+for (let i = 0; i < 5 && await page.locator('.mind-scrim').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').first().click(); await page.waitForTimeout(300) }
+
+console.log('— the bar —')
+ok('only its handle shows at first', await page.locator('[data-testid="layer-handle"]').count() === 1 && await page.locator('.layer-btn').count() === 0)
+ok('and no layer is drawn', await page.locator('.layer-lane').count() === 0)
+ok('the old left lane and the chips are gone', await page.locator('.rail-media').count() === 0 && !/Spotify \d+m|♪ Speed/.test(await page.evaluate(() => document.body.innerText)))
+await page.locator('[data-testid="layer-handle"]').click(); await page.waitForTimeout(250)
+ok('the handle slides it out: four layers', await page.locator('.layer-btn').count() === 4)
+await page.locator('[data-testid="layer-songs"]').click(); await page.waitForTimeout(300)
+ok('songs: one stretch for two close songs', await page.locator('[data-testid="lane-songs"] .layer-mark').count() === 1)
+await page.locator('[data-testid="lane-songs"] .layer-mark').first().click(); await page.waitForTimeout(200)
+ok('tap a mark to read it', /2 songs, from Speed Drive/.test(await page.locator('.layer-tip').innerText().catch(() => '')))
+await page.locator('[data-testid="layer-mood"]').click(); await page.waitForTimeout(300)
+ok('mood: a ribbon from each check-in', await page.locator('.layer-ribbon').count() === 2)
+await page.locator('[data-testid="layer-apps"]').click(); await page.waitForTimeout(300)
+ok('a layer with nothing recorded says so, once', /nothing recorded for apps/.test(await page.locator('[data-testid="layer-none"]').innerText().catch(() => '')))
+await page.locator('[data-testid="layer-handle"]').click(); await page.waitForTimeout(250)
+ok('hiding the bar leaves the layers on', await page.locator('.layer-btn').count() === 0 && await page.locator('.layer-ribbon').count() === 2)
+await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
+ok('and it is remembered', await page.locator('.layer-ribbon').count() === 2 && await page.locator('[data-testid="lane-songs"]').count() === 1)
+
+console.log('— clouds —')
+const clouds = await page.$$eval('.rail-mood svg', e => e.map(x => [x.dataset.cloudWeather, x.dataset.cloudFill]))
+ok('a grateful one glimmers, a sad one rains', clouds.some(c => c[0] === 'glimmer') && clouds.some(c => c[0] === 'rain'), JSON.stringify(clouds))
+ok('healthy is lighter than sick', (() => { const lum = h => parseInt(h.slice(1, 3), 16) + parseInt(h.slice(3, 5), 16) + parseInt(h.slice(5, 7), 16); const g = clouds.find(c => c[0] === 'glimmer'), r = clouds.find(c => c[0] === 'rain'); return g && r && lum(g[1]) > lum(r[1]) })(), JSON.stringify(clouds))
+
+console.log('— a collapsed block keeps its hours —')
+const where = async () => page.evaluate(() => {
+  const mid = (e) => { const r = e?.getBoundingClientRect(); return r ? r.top + r.height / 2 : null }
+  const row = [...document.querySelectorAll('[data-time-span]')].find(e => e.dataset.smin === '540' && e.dataset.emin === '780')?.getBoundingClientRect()
+  const marks = [...document.querySelectorAll('.rail-mood')].map(mid)
+  return row ? { top: Math.round(row.top), bottom: Math.round(row.bottom), marks: marks.map(Math.round), blob: Math.round(mid(document.querySelector('.rail-blob-btn'))), now: Math.round(mid(document.querySelector('[data-now-nodule]'))) } : null
+})
+await page.locator('button[aria-label="Collapse time block"]').first().click(); await page.waitForTimeout(2600)
+const pos = await where()
+ok('folded up, the check-ins made inside it stay on its row', !!pos && pos.marks.length === 2 && pos.marks.every(y => y >= pos.top - 20 && y <= pos.bottom + 20), JSON.stringify(pos))
+ok('and the blob stays with the timeline\'s own "now" dot', !!pos && Math.abs(pos.blob - pos.now) <= 20, JSON.stringify(pos))
+
+await ctx.close(); await browser.close(); server.close()
+console.log(`\n${pass} passed, ${fail} failed`)
+process.exit(fail ? 1 : 0)

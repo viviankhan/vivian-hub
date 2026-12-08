@@ -1,0 +1,155 @@
+// src/components/DayLayers.jsx
+// ─────────────────────────────────────────────────────────────
+// The layers of the day, drawn down the right side of the timeline, and the
+// slim bar on the right edge of the screen that switches them on and off.
+//
+//   ‹            the handle: slides the bar out, and away again
+//   ▦  📍  ☁  ♪   apps · places · mood and body · songs
+//
+// Each layer you switch on gets a lane beside the tasks, lined up with the
+// time of day through the same map the left rail uses. A mark is its icon
+// with a trail in its colour running for as long as it lasted: an app's badge
+// and how long it was open, a pin and how long you stayed, a note and the
+// stretch of songs. Mood is a ribbon: its colour the feelings you tagged, its
+// lightness healthy ↔ sick, its width your energy, sliding from one check-in
+// to the next; conditions (a headache, cramps) run beside it.
+//
+// Nothing shows until you ask for it; what you switch on is remembered.
+// ─────────────────────────────────────────────────────────────
+import { useEffect, useMemo, useState } from 'react'
+import { LAYERS, appMarks, songMarks, placeMarks, moodStops } from '../lib/dayLanes.js'
+import { dayPath } from '../lib/dayPath.js'
+import { spotName } from '../lib/placeNames.js'
+import { kindOfStop } from '../lib/placeLog.js'
+import { tripMode, modeMeta } from '../lib/ride.js'
+
+const KEY = 'bloom_day_layers'
+const EVT = 'bloom-day-layers'
+function read() {
+  try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v && typeof v === 'object') return { open: !!v.open, on: { ...(v.on || {}) } } } catch {}
+  return { open: false, on: {} }
+}
+export function useDayLayers() {
+  const [state, setState] = useState(read)
+  useEffect(() => { const f = () => setState(read()); window.addEventListener(EVT, f); return () => window.removeEventListener(EVT, f) }, [])
+  const save = (next) => { try { localStorage.setItem(KEY, JSON.stringify(next)) } catch {} setState(next); try { window.dispatchEvent(new Event(EVT)) } catch {} }
+  return {
+    open: state.open, on: state.on,
+    setOpen: (open) => save({ ...state, open }),
+    toggle: (id) => save({ ...state, on: { ...state.on, [id]: !state.on[id] } }),
+  }
+}
+
+const ICON = {
+  apps: <><rect x="4" y="4" width="6.5" height="6.5" rx="1.6" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6" /></>,
+  places: <><path d="M12 21s-6.5-5.6-6.5-10.4a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z" /><circle cx="12" cy="10.5" r="2.3" /></>,
+  mood: <path d="M7 18.5h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7.1 9.6 4.5 4.5 0 0 0 7 18.5z" />,
+  songs: <><path d="M9 18V6l10-2v12" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="16.5" cy="16" r="2.5" /></>,
+}
+
+// The bar on the right edge of the screen.
+export function LayerBar({ layers }) {
+  const { open, on, setOpen, toggle } = layers
+  return (
+    <div className={`layer-bar ${open ? 'open' : ''}`} data-testid="layer-bar">
+      <button type="button" className="layer-handle" data-testid="layer-handle" aria-expanded={open}
+        aria-label={open ? 'Hide the layers bar' : 'Show the layers bar'} onClick={() => setOpen(!open)}>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ transform: open ? 'rotate(180deg)' : 'none' }}><path d="M15 5l-7 7 7 7" /></svg>
+      </button>
+      {open && (
+        <div className="layer-btns" role="group" aria-label="Layers on the timeline">
+          {LAYERS.map(l => (
+            <button key={l.id} type="button" className={`layer-btn ${on[l.id] ? 'on' : ''}`} data-testid={`layer-${l.id}`}
+              aria-pressed={!!on[l.id]} aria-label={l.label} title={l.label} onClick={() => toggle(l.id)}>
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">{ICON[l.id]}</svg>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+const clock = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+const span = (m) => (m.e - m.s > 90000 ? `${clock(m.s)} – ${clock(m.e)}` : clock(m.s))
+
+// One lane of marks: an icon, and its trail for as long as it lasted.
+function Lane({ id, marks, frac, right, onTip }) {
+  return (
+    <div className="layer-lane" data-testid={`lane-${id}`} style={{ right }}>
+      {marks.map((m, i) => {
+        const a = frac(m.s), b = frac(m.e)
+        return (
+          <button key={i} type="button" className={`layer-mark ${m.travel ? 'travel' : ''}`} aria-label={`${m.label}, ${span(m)}`}
+            style={{ top: `${a * 100}%`, height: `max(18px, ${(b - a) * 100}%)`, right: (m.col || 0) * 12, '--c': m.color }}
+            onClick={(e) => { e.stopPropagation(); onTip({ top: a, right: right + (m.col || 0) * 12 + 26, text: `${m.label} · ${span(m)}` }) }}>
+            <span className="layer-trail" />
+            <span className="layer-icon">{m.glyph}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+// frac(ms) → 0..1 down the rail (DayRail's railFrac). width: the timeline's px width.
+export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, sessions = [], plays = [], stops = [], checkins = [], episodes = [], fxIcon = null }) {
+  const [tip, setTip] = useState(null)
+  const on = layers.on
+  const from = dayStartMs, to = dayStartMs + 86400000
+  const until = isToday ? Math.min(nowMs, to) : to
+  const apps = useMemo(() => (on.apps ? appMarks(sessions, { from, to }) : []), [on.apps, sessions, from])   // eslint-disable-line react-hooks/exhaustive-deps
+  const songs = useMemo(() => (on.songs ? songMarks(plays, { from, to }) : []), [on.songs, plays, from])   // eslint-disable-line react-hooks/exhaustive-deps
+  const places = useMemo(() => (on.places
+    ? placeMarks(dayPath(stops, { from, to: until, now: nowMs, nameOf: spotName, kindOf: kindOfStop, modeOf: tripMode, modeLabel: (m) => modeMeta(m).label }))
+    : []), [on.places, stops, from, until])   // eslint-disable-line react-hooks/exhaustive-deps
+  const moods = useMemo(() => (on.mood ? moodStops(checkins, { from, to }) : []), [on.mood, checkins, from])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!tip) return; const t = setTimeout(() => setTip(null), 5000); return () => clearTimeout(t) }, [tip])
+  const active = LAYERS.filter(l => on[l.id])
+  if (!active.length || !width) return null
+  // Lanes stack inward from the right, clear of the tick circles; a layer
+  // with nothing in it takes no room.
+  // A layer with nothing recorded draws nothing; one quiet line says so.
+  const has = { apps: apps.length, places: places.length, songs: songs.length, mood: moods.length + episodes.length }
+  const bare = active.filter(l => !has[l.id]).map(l => l.label.toLowerCase())
+  const empty = () => null
+  const shown = active.filter(l => has[l.id])
+  const rightOf = (id) => 46 + shown.findIndex(l => l.id === id) * 40
+  return (
+    <div className="rail-layers" data-testid="rail-layers" style={{ width }}>
+      {on.apps && (apps.length ? <Lane id="apps" marks={apps} frac={frac} right={rightOf('apps')} onTip={setTip} /> : empty('apps'))}
+      {on.places && (places.length ? <Lane id="places" marks={places} frac={frac} right={rightOf('places')} onTip={setTip} /> : empty('places'))}
+      {on.songs && (songs.length ? <Lane id="songs" marks={songs} frac={frac} right={rightOf('songs')} onTip={setTip} /> : empty('songs'))}
+      {on.mood && (moods.length || episodes.length ? (
+        <div className="layer-lane" data-testid="lane-mood" style={{ right: rightOf('mood') }}>
+          {/* The ribbon: from each check-in to the next, colour sliding and width easing. */}
+          {moods.map((m, i) => {
+            const next = moods[i + 1]
+            const a = frac(m.at), b = frac(next ? next.at : Math.min(m.at + 2 * 3600000, until > m.at ? until : m.at + 3600000))
+            return (
+              <button key={'r' + i} type="button" className="layer-ribbon" aria-label={`Check-in at ${clock(m.at)}`}
+                style={{ top: `${a * 100}%`, height: `max(10px, ${(b - a) * 100}%)`,
+                  background: `linear-gradient(${m.color}, ${next ? next.color : 'transparent'})`,
+                  clipPath: `polygon(${10 - m.width / 2}px 0, ${10 + m.width / 2}px 0, ${10 + (next ? next.width : 2) / 2}px 100%, ${10 - (next ? next.width : 2) / 2}px 100%)` }}
+                onClick={(e) => { e.stopPropagation(); setTip({ top: a, right: rightOf('mood') + 26, text: `Energy ${Number(m.checkin.moodFine ?? m.checkin.mood).toFixed(1)}${m.checkin.health != null ? ` · health ${Number(m.checkin.health).toFixed(1)}` : ''} · ${clock(m.at)}` }) }} />
+            )
+          })}
+          {episodes.map((e, i) => {
+            const s = Math.max(Date.parse(e.start), from), en = e.end ? Math.min(Date.parse(e.end), to) : until
+            const a = frac(s), b = frac(Math.max(en, s))
+            return (
+              <button key={'e' + i} type="button" className="layer-mark" aria-label={e.fx.name}
+                style={{ top: `${a * 100}%`, height: `max(18px, ${(b - a) * 100}%)`, right: 22 + (i % 2) * 12, '--c': e.fx.color }}
+                onClick={(ev) => { ev.stopPropagation(); setTip({ top: a, right: rightOf('mood') + 48, text: `${e.fx.name} · ${clock(s)}${e.end ? ' – ' + clock(en) : ' – now'}` }) }}>
+                <span className="layer-trail" />
+                <span className="layer-icon">{fxIcon ? fxIcon(e.fx) : '•'}</span>
+              </button>
+            )
+          })}
+        </div>
+      ) : empty('mood'))}
+      {bare.length > 0 && <span className="layer-none" data-testid="layer-none" style={{ top: `${frac(isToday ? nowMs : from + 12 * 3600000) * 100}%` }}>nothing recorded for {bare.join(', ')}</span>}
+      {tip && <button type="button" className="layer-tip" style={{ top: `${tip.top * 100}%`, right: tip.right }} onClick={() => setTip(null)}>{tip.text}</button>}
+    </div>
+  )
+}

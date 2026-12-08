@@ -57,7 +57,7 @@ import {
 import { getVisits } from '../lib/presence.js'
 import StretchCalendar from './StretchCalendar.jsx'
 import { MoodGradient, HealthSlider, cloudOf, cloudSize } from './MoodPick.jsx'
-import { appColor } from '../lib/usage.js'
+import { LayerBar, LayerLanes, useDayLayers } from './DayLayers.jsx'
 import {
   dayKey, keyToDate, MOODS, emotionsForMood, moodMeta, selectableEmotions, makeEmotion, emotionMeta, EMOTION_PALETTE, checkinsForDay,
   DEFAULT_EFFECTS, POSITIVE_EFFECTS, makeEffect, EFFECT_COLORS, isActive, activeEpisode, startEpisode, endEpisode, setEpisodeNote,
@@ -239,6 +239,8 @@ export default function DayRail({
   const [timeMap, setTimeMap] = useState([])
   // Rail height in px, so the blob's body size can be expressed as a fraction.
   const [railH, setRailH] = useState(0)
+  const [hostW, setHostW] = useState(0)   // the timeline's width, for the layers on its right
+  const dayLayers = useDayLayers()
   useEffect(() => {
     const measure = () => {
       const rail = railRef.current
@@ -247,7 +249,11 @@ export default function DayRail({
       if (!rr.height) return
       const at = (px) => (px - rr.top) / rr.height
       const anchors = []
-      document.querySelectorAll('[data-task-span]').forEach(pl => {
+      // Tasks, and every piece of a block: an open stretch of one, and the
+      // single row a collapsed block folds into. Without the collapsed row the
+      // block's hours had nothing to hold on to, so the blob and every mark
+      // inside them slid off to wherever the next task happened to be.
+      document.querySelectorAll('[data-task-span], [data-time-span]').forEach(pl => {
         const sm = Number(pl.dataset.smin), em = Number(pl.dataset.emin)
         const b = pl.getBoundingClientRect()
         if (Number.isFinite(sm) && pl.dataset.smin !== '') anchors.push({ min: sm, frac: at(b.top) })
@@ -273,6 +279,7 @@ export default function DayRail({
         clean.push({ min: a.min, frac: f }); prev = f
       }
       setRailH(rr.height)
+      setHostW(rail.parentElement ? rail.parentElement.clientWidth : 0)
       setTimeMap(clean)
     }
     measure()
@@ -643,34 +650,13 @@ export default function DayRail({
           })
       })()}
 
-      {/* What was on: a thin lane down the rail's left edge. A bar for each
-          stretch an app was open (video in warm reds), a dot where a song
-          played. Tap one to see what it was. Placed through the same time map
-          as the moods, so it lines up with the timeline. */}
-      {media && (() => {
-        const dayEnd = dayStartMs + 86400000
-        const bars = (media.sessions || []).filter(x => x.e > dayStartMs && x.s < dayEnd && x.app)
-          .map(x => ({ ...x, s: Math.max(x.s, dayStartMs), e: Math.min(x.e, dayEnd) })).filter(x => x.e - x.s >= 60000)
-        const seen = new Set()
-        const notes = (media.plays || []).filter(p => p.at >= dayStartMs && p.at < dayEnd).filter(p => { const k = Math.floor(p.at / 600000); if (seen.has(k)) return false; seen.add(k); return true })
-        if (!bars.length && !notes.length) return null
-        return (
-          <div className="rail-media" data-testid="rail-media">
-            {bars.map((x, i) => {
-              const a = railFrac(x.s), b = railFrac(x.e)
-              return <button key={'b' + i} type="button" className="rail-media-bar" aria-label={`${x.app}, ${clockTime(new Date(x.s).toISOString())} to ${clockTime(new Date(x.e).toISOString())}`}
-                style={{ top: `${a * 100}%`, height: `max(5px, ${(b - a) * 100}%)`, background: appColor(x.app) }}
-                onClick={() => setMediaTip({ top: a, text: `${x.app} · ${clockTime(new Date(x.s).toISOString())}–${clockTime(new Date(x.e).toISOString())}` })} />
-            })}
-            {notes.map((p, i) => (
-              <button key={'n' + i} type="button" className="rail-media-note" aria-label={`${p.track} by ${p.artist}`}
-                style={{ top: `${railFrac(p.at) * 100}%` }}
-                onClick={() => setMediaTip({ top: railFrac(p.at), text: `♪ ${p.track} · ${p.artist}` })} />
-            ))}
-            {mediaTip && <button type="button" className="rail-media-tip" style={{ top: `${mediaTip.top * 100}%` }} onClick={() => setMediaTip(null)}>{mediaTip.text}</button>}
-          </div>
-        )
-      })()}
+      {/* The layers you have switched on, down the right of the timeline
+          (components/DayLayers.jsx), and the bar that switches them. */}
+      <LayerLanes layers={dayLayers} frac={railFrac} width={hostW} dayStartMs={dayStartMs} nowMs={nowMs} isToday={isToday}
+        sessions={media?.sessions || []} plays={media?.plays || []} stops={media?.stops || []}
+        checkins={todayMoments} episodes={todayEpisodes}
+        fxIcon={(fx) => <EffectIcon icon={fx.icon} size={11} />} />
+      <LayerBar layers={dayLayers} />
 
       {/* Markers — mood clouds + status icons, fanned when they crowd. */}
       {markers.map(m => {
@@ -699,7 +685,7 @@ export default function DayRail({
             <button key={m.key} className={`rail-mark rail-mood ${held ? 'held' : ''}`}
               style={held ? heldStyle : restStyle}
               title={`${moodMeta(c.mood).label} · ${clockTime(c.ts)}${c.endTs ? ' – ' + clockTime(c.endTs) : ''}`} onClick={() => setMoodDetail(c)}>
-              <MoodCloud v={c.mood} size={30} emotions={c.emotions} />
+              <MoodCloud v={c.mood} size={34} emotions={c.emotions} health={c.health ?? null} />
               {photoIds(c).length > 0 && <span className="rail-mark-pic"><Glyph id="camera" size={8} color="#fff" /></span>}
             </button>
           )
@@ -953,12 +939,12 @@ function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions: option
 
   return (
     <div className="rail-sheet" onClick={(e) => { setArmed(null); e.stopPropagation() }}>
-      <div className="rail-sheet-title">{isToday ? 'How are you, right now?' : `How were you ${onDay(dayName)}?`}</div>
+      <div className="rail-sheet-title">{isToday ? 'How much energy, right now?' : `How were you ${onDay(dayName)}?`}</div>
       <div className="rail-moods">
         {MOODS.map(m => (
           <button key={m.v} className={`rail-moodpick ${mood === m.v ? 'on' : ''}`} onClick={() => { setMood(m.v); setFine(m.v) }}
             aria-label={m.label} aria-pressed={mood === m.v} data-testid={`mood-${m.v}`}>
-            <MoodCloud v={m.v} size={cloudSize(46, m.v, fine)} animate={mood === m.v} />
+            <MoodCloud v={m.v} size={cloudSize(46, m.v, fine)} animate={mood === m.v} health={mood === m.v ? health : null} emotions={mood === m.v ? emotions : []} />
           </button>
         ))}
       </div>
@@ -1552,7 +1538,7 @@ function DetailPopover({ item, dateKey, isToday, onClose, onRemovePhoto, onSaveT
   const emos = (c.emotions || []).map(id => emotionMeta(id)?.name).filter(Boolean)
   return (
     <div className="rail-detail" onClick={(e) => e.stopPropagation()}>
-      <div className="rail-detail-head"><MoodCloud v={c.mood} size={40} emotions={c.emotions} /><b>{moodMeta(c.mood).label}</b></div>
+      <div className="rail-detail-head"><MoodCloud v={c.mood} size={40} emotions={c.emotions} health={c.health ?? null} fill /><b>{moodMeta(c.mood).label}</b></div>
       {times}
       {emos.length > 0 && <div className="rail-detail-emos">{emos.join(' · ')}</div>}
       {noteBlock('No note — just the feeling.')}

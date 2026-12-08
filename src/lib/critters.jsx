@@ -18,7 +18,7 @@
 // drawing kit is what the alien flora/fauna of the "world" will reuse.
 // ─────────────────────────────────────────────────────────────
 import { useId } from 'react'
-import { COMPANION_STAGES, emotionMeta } from './wellness.js'
+import { COMPANION_STAGES, emotionMeta, cloudTint, cloudShade, cloudScale, weatherOf } from './wellness.js'
 
 const prefersReduced = () =>
   typeof window !== 'undefined' &&
@@ -392,28 +392,48 @@ function Watercolor({ clipId, blurId, top, pool, cheek, cheekO }) {
 
 // A single mood cloud. `v` is the mood (1..5); `emotions` add the star-mist
 // lining; `size` is the rendered px.
-export function MoodCloud({ v = 3, size = 40, emotions = [], animate = false }) {
+// One check-in as a cloud. Its SIZE is the energy (v, 1–5), its LIGHTNESS how
+// healthy that felt (health, 1–5; unsaid leaves it alone), its COLOUR the
+// feelings tagged on it, and those feelings bring WEATHER: rain, glimmer,
+// wind, a bolt, fog. See wellness.js ("What a cloud looks like").
+export function MoodCloud({ v = 3, size = 40, emotions = [], health = null, animate = false, fill = false }) {
   const uid = useId().replace(/:/g, '')
   const b = BLOBS[v] || BLOBS[3]
   const puffs = cloudPuffs(SHAPES[v] || SHAPES[3])
   const reduced = prefersReduced()
   const blurId = `bs-${uid}`, clipId = `bc-${uid}`
-  // At small render sizes the mist particles round to sub-pixel and disappear;
-  // scale them up (and lift their opacity floor) so the emotion lining stays
-  // visible on the little day-rail clouds as well as the big summary ones.
   const mistScale = Math.max(1, 78 / size)
+  const body = cloudShade(cloudTint(emotions), health)
+  const pool = cloudShade(body, 2.2)                  // the darker wash at its base
+  const k = fill ? 1 : cloudScale(v)
+  const weather = weatherOf(emotions)
+  const wind = weather.includes('wind')
+  const live = animate && !reduced
   return (
-    <svg viewBox="0 0 100 100" width={size} height={size} aria-hidden="true" style={{ display: 'block', overflow: 'visible' }}>
+    <svg viewBox="0 0 100 100" width={size} height={size} aria-hidden="true" data-cloud-weather={weather.join(' ')} data-cloud-fill={body} style={{ display: 'block', overflow: 'visible' }}>
       <defs>
         <clipPath id={clipId}>{puffs.map((p, i) => <ellipse key={i} cx={p.cx} cy={p.cy} rx={p.rx} ry={p.ry} />)}</clipPath>
         <filter id={blurId} x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3" /></filter>
       </defs>
-      <g className={animate && !reduced ? 'crit-breathe' : ''} style={{ transformOrigin: '50px 82px' }}>
-        <Puffs puffs={puffs} fill={b.fill} fillOpacity="0.82" />
-        <Watercolor clipId={clipId} blurId={blurId} top={lighten(b.fill, 0.32)} pool={b.pool} cheek={b.cheek} cheekO={b.cheekO} />
-        <Eyes kind={b.eyes} />
-        <Mouth kind={b.mouth} />
-        <StarMist colors={mistColors(emotions)} count={16} seed={v * 7 + 1} markScale={mistScale} minOpacity={mistScale > 1.2 ? 0.5 : 0.3} />
+      <g transform={`translate(50 58) scale(${k.toFixed(3)}) translate(-50 -58)`}>
+        {wind && <g fill="none" stroke={cloudShade(body, 1.6)} strokeWidth="3" strokeLinecap="round" opacity="0.75" className={live ? 'crit-wind' : ''}>
+          <path d="M-6 44 q10 -6 20 0" /><path d="M-10 58 q12 -6 24 0" /><path d="M-4 72 q9 -5 18 0" />
+        </g>}
+        <g className={live ? 'crit-breathe' : ''} style={{ transformOrigin: '50px 82px' }} transform={wind ? 'skewX(-11) translate(11 0)' : undefined}>
+          <Puffs puffs={puffs} fill={body} fillOpacity="0.9" />
+          <Watercolor clipId={clipId} blurId={blurId} top={lighten(body, 0.32)} pool={pool} cheek={b.cheekO ? pool : null} cheekO={b.cheekO} />
+          {weather.includes('fog') && <g clipPath={`url(#${clipId})`} stroke="#fff" strokeWidth="5" strokeLinecap="round" opacity="0.55"><path d="M14 66 h72" /><path d="M22 77 h56" /></g>}
+          <Eyes kind={b.eyes} />
+          <Mouth kind={b.mouth} />
+          <StarMist colors={mistColors(emotions)} count={weather.includes('glimmer') ? 10 : 0} seed={v * 7 + 1} markScale={mistScale} minOpacity={mistScale > 1.2 ? 0.5 : 0.3} />
+        </g>
+        {weather.includes('rain') && <g stroke={cloudShade(body, 1.4)} strokeWidth="3.4" strokeLinecap="round" opacity="0.85" className={live ? 'crit-rain' : ''}>
+          <path d="M30 88 l-3 9" /><path d="M44 90 l-3 9" /><path d="M58 88 l-3 9" /><path d="M72 90 l-3 9" />
+        </g>}
+        {weather.includes('storm') && <path d="M52 84 l-9 12 h7 l-4 11 l13 -15 h-7 l5 -8 z" fill="#F2C14E" stroke="#C98F1E" strokeWidth="1.2" strokeLinejoin="round" />}
+        {weather.includes('glimmer') && <g fill="#FFF6D6" stroke="#F2C96A" strokeWidth="0.8" className={live ? 'crit-glimmer' : ''}>
+          <path d={starPath(18, 22, 7)} /><path d={starPath(84, 18, 6)} /><path d={starPath(92, 52, 4.5)} /><path d={starPath(8, 50, 4)} />
+        </g>}
       </g>
     </svg>
   )
