@@ -1978,19 +1978,27 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
    The lanes sit over the right of the timeline and let taps through; only
    their marks take them. */
 .day-rail > .rail-layers { position: absolute; left: 0; top: 0; bottom: 0; pointer-events: none; z-index: 4; }
-.layer-lane { position: absolute; top: 0; bottom: 0; width: 34px; pointer-events: none; }
+.day-rail > .layer-bar { z-index: 45; }
+.layer-panel { position: absolute; right: 0; top: -8px; bottom: -8px; border-radius: 18px 0 0 18px; background: rgba(252,251,249,.9); box-shadow: -3px 0 16px rgba(20,30,40,.12); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); pointer-events: auto; z-index: 0; }
+.layer-lane { position: absolute; z-index: 1; top: 0; bottom: 0; width: 34px; pointer-events: none; }
 .layer-mark { position: absolute; width: 20px; padding: 0; border: none; background: none; cursor: pointer; pointer-events: auto; }
 .layer-trail { position: absolute; left: 8px; top: 9px; bottom: 0; width: 4px; border-radius: 3px; background: linear-gradient(var(--c), color-mix(in srgb, var(--c) 30%, transparent)); opacity: .85; }
 .layer-mark.travel .layer-trail { background: repeating-linear-gradient(var(--c) 0 5px, transparent 5px 9px); }
 .layer-icon { position: absolute; left: 0; top: 0; width: 20px; height: 20px; border-radius: 50%; background: var(--c); color: #fff; display: flex; align-items: center; justify-content: center; font: 700 9px/1 'DM Sans', sans-serif; letter-spacing: -.2px; box-shadow: 0 1px 4px rgba(20,30,40,.22), 0 0 0 1.5px rgba(255,255,255,.85); }
 .layer-ribbon { position: absolute; left: 7px; width: 20px; padding: 0; border: none; cursor: pointer; pointer-events: auto; opacity: .9; }
-.layer-none { position: absolute; right: 46px; transform: translateY(-160%); white-space: nowrap; font: 600 10px/1 'DM Sans', sans-serif; color: var(--muted); background: rgba(255,255,255,.8); border-radius: 999px; padding: 4px 8px; }
-.layer-tip { position: absolute; transform: translateY(-2px); z-index: 30; pointer-events: auto; white-space: nowrap; max-width: 240px; overflow: hidden; text-overflow: ellipsis; border: none; border-radius: 999px; padding: 6px 11px; font: 600 11.5px/1.1 'DM Sans', sans-serif; color: #fff; background: rgba(40,52,64,.92); box-shadow: 0 6px 18px rgba(20,30,40,.25); cursor: pointer; }
+.layer-sleep { position: absolute; left: 3px; width: 28px; padding: 0; border: none; cursor: pointer; pointer-events: auto; border-radius: 14px; background: linear-gradient(#2F3A66, #4B4A86 55%, #8C7FB8); opacity: .82; overflow: hidden; }
+.layer-sleep-moon { position: absolute; left: 0; right: 0; top: 4px; text-align: center; font-size: 13px; line-height: 1; }
+.layer-sleep-z { position: absolute; left: 0; right: 0; top: 24px; text-align: center; color: #E7E3F7; font: 700 9px/1 'DM Sans', sans-serif; animation: layer-z 3.2s ease-in-out infinite; }
+.layer-sleep-z i { font-style: normal; font-size: 11px; margin-left: 1px; } .layer-sleep-z b { font-size: 13px; margin-left: 1px; }
+@keyframes layer-z { 0%, 100% { transform: translateY(0); opacity: .55; } 50% { transform: translateY(-3px); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .layer-sleep-z { animation: none; } }
+.layer-none { position: absolute; transform: translateY(-160%); white-space: nowrap; font: 600 10px/1 'DM Sans', sans-serif; color: var(--muted); background: rgba(255,255,255,.8); border-radius: 999px; padding: 4px 8px; }
+.layer-tip { position: absolute; transform: translateY(-2px); z-index: 5; pointer-events: auto; white-space: nowrap; max-width: 240px; overflow: hidden; text-overflow: ellipsis; border: none; border-radius: 999px; padding: 6px 11px; font: 600 11.5px/1.1 'DM Sans', sans-serif; color: #fff; background: rgba(40,52,64,.92); box-shadow: 0 6px 18px rgba(20,30,40,.25); cursor: pointer; }
 /* The bar: a handle on the right edge of the screen; open, the four layers. */
 .layer-bar { position: fixed; right: 0; top: 38%; z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
 .layer-bar > * { pointer-events: auto; }
 .layer-handle { width: 20px; height: 46px; border: none; border-radius: 12px 0 0 12px; background: rgba(255,255,255,.82); color: #5B6B7A; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: -2px 2px 10px rgba(20,30,40,.14); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-.layer-btns { display: flex; flex-direction: column; gap: 7px; padding: 8px 6px; border-radius: 16px 0 0 16px; background: rgba(255,255,255,.86); box-shadow: -2px 4px 16px rgba(20,30,40,.16); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); animation: layer-in .18s ease-out; }
+.layer-btns { display: flex; flex-direction: column; gap: 7px; padding: 8px 6px; border-radius: 16px 0 0 16px; background: rgba(255,255,255,.7); animation: layer-in .18s ease-out; }
 @keyframes layer-in { from { transform: translateX(100%); opacity: 0; } to { transform: none; opacity: 1; } }
 .layer-btn { width: 36px; height: 36px; border-radius: 50%; border: 1.5px solid #E3E8EE; background: #fff; color: #7A8794; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .layer-btn.on { background: var(--forest); border-color: var(--forest); color: #fff; }

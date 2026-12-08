@@ -56,8 +56,11 @@ await page.locator('[data-testid="layer-mood"]').click(); await page.waitForTime
 ok('mood: a ribbon from each check-in', await page.locator('.layer-ribbon').count() === 2)
 await page.locator('[data-testid="layer-apps"]').click(); await page.waitForTimeout(300)
 ok('a layer with nothing recorded says so, once', /nothing recorded for apps/.test(await page.locator('[data-testid="layer-none"]').innerText().catch(() => '')))
+ok('the lanes sit inside the tab\'s own panel', await page.evaluate(() => { const p = document.querySelector('[data-testid="layer-panel"]')?.getBoundingClientRect(); return !!p && [...document.querySelectorAll('.layer-mark, .layer-ribbon')].every(m => { const r = m.getBoundingClientRect(); return r.left >= p.left - 1 && r.right <= p.right + 1 }) }))
 await page.locator('[data-testid="layer-handle"]').click(); await page.waitForTimeout(250)
-ok('hiding the bar leaves the layers on', await page.locator('.layer-btn').count() === 0 && await page.locator('.layer-ribbon').count() === 2)
+ok('closing the tab clears the day', await page.locator('.layer-btn').count() === 0 && await page.locator('.layer-ribbon').count() === 0 && await page.locator('[data-testid="layer-panel"]').count() === 0)
+await page.locator('[data-testid="layer-handle"]').click(); await page.waitForTimeout(250)
+ok('opening it again brings back what was switched on', await page.locator('.layer-ribbon').count() === 2)
 await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
 ok('and it is remembered', await page.locator('.layer-ribbon').count() === 2 && await page.locator('[data-testid="lane-songs"]').count() === 1)
 
@@ -73,6 +76,7 @@ const where = async () => page.evaluate(() => {
   const marks = [...document.querySelectorAll('.rail-mood')].map(mid)
   return row ? { top: Math.round(row.top), bottom: Math.round(row.bottom), marks: marks.map(Math.round), blob: Math.round(mid(document.querySelector('.rail-blob-btn'))), now: Math.round(mid(document.querySelector('[data-now-nodule]'))) } : null
 })
+if (await page.locator('.layer-btn').count()) { await page.locator('[data-testid="layer-handle"]').click(); await page.waitForTimeout(250) }   // the open tab covers the right edge
 await page.locator('button[aria-label="Collapse time block"]').first().click(); await page.waitForTimeout(2600)
 const pos = await where()
 ok('folded up, the check-ins made inside it stay on its row', !!pos && pos.marks.length === 2 && pos.marks.every(y => y >= pos.top - 20 && y <= pos.bottom + 20), JSON.stringify(pos))

@@ -240,6 +240,7 @@ export default function DayRail({
   // Rail height in px, so the blob's body size can be expressed as a fraction.
   const [railH, setRailH] = useState(0)
   const [hostW, setHostW] = useState(0)   // the timeline's width, for the layers on its right
+  const [hostEdge, setHostEdge] = useState(0)   // gap between the timeline's right edge and the screen's
   const dayLayers = useDayLayers()
   useEffect(() => {
     const measure = () => {
@@ -280,6 +281,7 @@ export default function DayRail({
       }
       setRailH(rr.height)
       setHostW(rail.parentElement ? rail.parentElement.clientWidth : 0)
+      setHostEdge(rail.parentElement ? Math.max(0, Math.round(window.innerWidth - rail.parentElement.getBoundingClientRect().right)) : 0)
       setTimeMap(clean)
     }
     measure()
@@ -656,7 +658,7 @@ export default function DayRail({
         sessions={media?.sessions || []} plays={media?.plays || []} stops={media?.stops || []}
         checkins={todayMoments} episodes={todayEpisodes}
         fxIcon={(fx) => <EffectIcon icon={fx.icon} size={11} />} />
-      <LayerBar layers={dayLayers} />
+      <LayerBar layers={dayLayers} edge={hostEdge} />
 
       {/* Markers — mood clouds + status icons, fanned when they crowd. */}
       {markers.map(m => {

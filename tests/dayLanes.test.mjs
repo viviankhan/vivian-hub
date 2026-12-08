@@ -16,6 +16,15 @@ eq('songs close together are one stretch', songs.map(s => s.label), ['2 songs, f
 eq('places: a pin for a stay, the way you went for a trip', L.placeMarks([{ kind: 'stay', label: 'Home', start: 0, end: H }, { kind: 'travel', mode: 'walk', label: 'Walk', start: H, end: 2 * H }]).map(p => [p.glyph, p.label, p.travel]), [['📍', 'Home', false], ['🚶', 'Walk', true]])
 const m = L.moodStops([{ ts: new Date(9 * H).toISOString(), mood: 5, emotions: ['gratitude'], health: 5 }, { ts: new Date(20 * H).toISOString(), mood: 1, emotions: ['sadness'], health: 1 }], day)
 eq('mood ribbon: wide and light when buzzing and well, thin and dark when drained and sick', m.map(x => [x.width, x.color]), [[16, W.cloudShade('#ead79a', 5)], [4, W.cloudShade('#7fa8c9', 1)]])
+console.log('— asleep —')
+const use = [{ app: 'A', s: -1.5 * H, e: -1 * H }, { app: 'A', s: 1 * H, e: 1.1 * H }, { app: 'A', s: 7.95 * H, e: 8.2 * H }, { app: 'A', s: 12 * H, e: 12.5 * H }, { app: 'A', s: 22 * H, e: 22.6 * H }]
+const z = L.sleepSpans(use, day)
+eq('the night runs from when the phone went down to when it was picked up', z.map(x => [x.s / H, x.e / H]), [[1.1, 7.95]])
+eq('no phone record either side: no guess', L.sleepSpans([], day), [])
+const st = [{ at: 0.5 * H, color: '#111111', width: 8, checkin: {} }, { at: 10 * H, color: '#222222', width: 10, checkin: {} }]
+const pc = L.ribbonPieces(st, z, 13 * H)
+eq('the ribbon stops at sleep and does not run through the night', [pc[0].e / H, pc[0].to, pc[1].s / H], [1.1, null, 10])
+eq('a check-in in the small hours still shows, briefly', L.ribbonPieces([{ at: 4 * H, color: '#111111', width: 8, checkin: {} }, st[1]], z, 13 * H)[0].e, 4 * H + 20 * 60000)
 const U = await import('../src/lib/usage.js')
 eq('first pick-up of the morning', [U.firstUseOn([{ s: 2 * H, e: 2.1 * H }, { s: 8 * H, e: 8.2 * H }, { s: 7.95 * H, e: 8 * H }], 0), U.firstUseOn([{ s: 20 * H, e: 21 * H }], 0)], [7.95 * H, null])
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)

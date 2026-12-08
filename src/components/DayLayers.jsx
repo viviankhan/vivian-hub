@@ -6,8 +6,10 @@
 //   ‹            the handle: slides the bar out, and away again
 //   ▦  📍  ☁  ♪   apps · places · mood and body · songs
 //
-// Each layer you switch on gets a lane beside the tasks, lined up with the
-// time of day through the same map the left rail uses. A mark is its icon
+// The tab is its own space: open, it is a frosted column down the right of the
+// day, and each layer you switch on gets a lane INSIDE it, lined up with the
+// time of day through the same map the left rail uses, so you can read across
+// from a task to what was going on. Closed, nothing is drawn on the day. A mark is its icon
 // with a trail in its colour running for as long as it lasted: an app's badge
 // and how long it was open, a pin and how long you stayed, a note and the
 // stretch of songs. Mood is a ribbon: its colour the feelings you tagged, its
@@ -17,7 +19,7 @@
 // Nothing shows until you ask for it; what you switch on is remembered.
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useMemo, useState } from 'react'
-import { LAYERS, appMarks, songMarks, placeMarks, moodStops } from '../lib/dayLanes.js'
+import { LAYERS, appMarks, songMarks, placeMarks, moodStops, sleepSpans, ribbonPieces } from '../lib/dayLanes.js'
 import { dayPath } from '../lib/dayPath.js'
 import { spotName } from '../lib/placeNames.js'
 import { kindOfStop } from '../lib/placeLog.js'
@@ -48,10 +50,10 @@ const ICON = {
 }
 
 // The bar on the right edge of the screen.
-export function LayerBar({ layers }) {
+export function LayerBar({ layers, edge = 0 }) {
   const { open, on, setOpen, toggle } = layers
   return (
-    <div className={`layer-bar ${open ? 'open' : ''}`} data-testid="layer-bar">
+    <div className={`layer-bar ${open ? 'open' : ''}`} data-testid="layer-bar" style={{ right: edge }}>
       <button type="button" className="layer-handle" data-testid="layer-handle" aria-expanded={open}
         aria-label={open ? 'Hide the layers bar' : 'Show the layers bar'} onClick={() => setOpen(!open)}>
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ transform: open ? 'rotate(180deg)' : 'none' }}><path d="M15 5l-7 7 7 7" /></svg>
@@ -104,34 +106,54 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
     ? placeMarks(dayPath(stops, { from, to: until, now: nowMs, nameOf: spotName, kindOf: kindOfStop, modeOf: tripMode, modeLabel: (m) => modeMeta(m).label }))
     : []), [on.places, stops, from, until])   // eslint-disable-line react-hooks/exhaustive-deps
   const moods = useMemo(() => (on.mood ? moodStops(checkins, { from, to }) : []), [on.mood, checkins, from])   // eslint-disable-line react-hooks/exhaustive-deps
+  const sleeps = useMemo(() => (on.mood ? sleepSpans(sessions, { from, to }) : []), [on.mood, sessions, from])   // eslint-disable-line react-hooks/exhaustive-deps
+  const pieces = useMemo(() => ribbonPieces(moods, sleeps, until), [moods, sleeps, until])
   useEffect(() => { if (!tip) return; const t = setTimeout(() => setTip(null), 5000); return () => clearTimeout(t) }, [tip])
   const active = LAYERS.filter(l => on[l.id])
-  if (!active.length || !width) return null
+  // The lanes live in the side tab: closed, there is nothing on the day.
+  if (!layers.open || !width) return null
   // Lanes stack inward from the right, clear of the tick circles; a layer
   // with nothing in it takes no room.
   // A layer with nothing recorded draws nothing; one quiet line says so.
-  const has = { apps: apps.length, places: places.length, songs: songs.length, mood: moods.length + episodes.length }
+  const has = { apps: apps.length, places: places.length, songs: songs.length, mood: moods.length + episodes.length + sleeps.length }
   const bare = active.filter(l => !has[l.id]).map(l => l.label.toLowerCase())
   const empty = () => null
   const shown = active.filter(l => has[l.id])
-  const rightOf = (id) => 46 + shown.findIndex(l => l.id === id) * 40
+  const rightOf = (id) => 54 + shown.findIndex(l => l.id === id) * 34
+  const panelW = 54 + Math.max(shown.length, 0) * 34 + (shown.length ? 6 : 0)
   return (
     <div className="rail-layers" data-testid="rail-layers" style={{ width }}>
+      {/* The tab's own space: a frosted column down the right of the day. The
+          lanes sit in it, lined up with the tasks beside it, not on them. */}
+      <div className="layer-panel" data-testid="layer-panel" style={{ width: panelW }} />
       {on.apps && (apps.length ? <Lane id="apps" marks={apps} frac={frac} right={rightOf('apps')} onTip={setTip} /> : empty('apps'))}
       {on.places && (places.length ? <Lane id="places" marks={places} frac={frac} right={rightOf('places')} onTip={setTip} /> : empty('places'))}
       {on.songs && (songs.length ? <Lane id="songs" marks={songs} frac={frac} right={rightOf('songs')} onTip={setTip} /> : empty('songs'))}
-      {on.mood && (moods.length || episodes.length ? (
+      {on.mood && (moods.length || episodes.length || sleeps.length ? (
         <div className="layer-lane" data-testid="lane-mood" style={{ right: rightOf('mood') }}>
           {/* The ribbon: from each check-in to the next, colour sliding and width easing. */}
-          {moods.map((m, i) => {
-            const next = moods[i + 1]
-            const a = frac(m.at), b = frac(next ? next.at : Math.min(m.at + 2 * 3600000, until > m.at ? until : m.at + 3600000))
+          {/* Asleep: no mood here, only the night itself, from when the phone
+              went down to when it was picked up. */}
+          {sleeps.map((z, i) => {
+            const a = frac(z.s), b = frac(z.e)
+            const mins = Math.round((z.fullE - z.fullS) / 60000)
             return (
-              <button key={'r' + i} type="button" className="layer-ribbon" aria-label={`Check-in at ${clock(m.at)}`}
+              <button key={'z' + i} type="button" className="layer-sleep" data-testid="layer-sleep" aria-label="Asleep"
+                style={{ top: `${a * 100}%`, height: `max(26px, ${(b - a) * 100}%)` }}
+                onClick={(e) => { e.stopPropagation(); setTip({ top: a, right: rightOf('mood') + 30, text: `Asleep ${clock(z.fullS)} – ${clock(z.fullE)} · ${Math.floor(mins / 60)}h ${mins % 60}m` }) }}>
+                <span className="layer-sleep-moon">🌙</span>
+                <span className="layer-sleep-z">z<i>z</i><b>z</b></span>
+              </button>
+            )
+          })}
+          {pieces.map((m, i) => {
+            const a = frac(m.s), b = frac(m.e)
+            return (
+              <button key={'r' + i} type="button" className="layer-ribbon" aria-label={`Check-in at ${clock(m.s)}`}
                 style={{ top: `${a * 100}%`, height: `max(10px, ${(b - a) * 100}%)`,
-                  background: `linear-gradient(${m.color}, ${next ? next.color : 'transparent'})`,
-                  clipPath: `polygon(${10 - m.width / 2}px 0, ${10 + m.width / 2}px 0, ${10 + (next ? next.width : 2) / 2}px 100%, ${10 - (next ? next.width : 2) / 2}px 100%)` }}
-                onClick={(e) => { e.stopPropagation(); setTip({ top: a, right: rightOf('mood') + 26, text: `Energy ${Number(m.checkin.moodFine ?? m.checkin.mood).toFixed(1)}${m.checkin.health != null ? ` · health ${Number(m.checkin.health).toFixed(1)}` : ''} · ${clock(m.at)}` }) }} />
+                  background: `linear-gradient(${m.from}, ${m.to || 'transparent'})`,
+                  clipPath: `polygon(${10 - m.w0 / 2}px 0, ${10 + m.w0 / 2}px 0, ${10 + m.w1 / 2}px 100%, ${10 - m.w1 / 2}px 100%)` }}
+                onClick={(e) => { e.stopPropagation(); setTip({ top: a, right: rightOf('mood') + 30, text: `Mood ${Number(m.checkin.moodFine ?? m.checkin.mood).toFixed(1)}${m.checkin.health != null ? ` · health ${Number(m.checkin.health).toFixed(1)}` : ''} · ${clock(m.s)}` }) }} />
             )
           })}
           {episodes.map((e, i) => {
@@ -148,7 +170,7 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
           })}
         </div>
       ) : empty('mood'))}
-      {bare.length > 0 && <span className="layer-none" data-testid="layer-none" style={{ top: `${frac(isToday ? nowMs : from + 12 * 3600000) * 100}%` }}>nothing recorded for {bare.join(', ')}</span>}
+      {bare.length > 0 && <span className="layer-none" data-testid="layer-none" style={{ top: `${frac(isToday ? nowMs : from + 12 * 3600000) * 100}%`, right: panelW + 6 }}>nothing recorded for {bare.join(', ')}</span>}
       {tip && <button type="button" className="layer-tip" style={{ top: `${tip.top * 100}%`, right: tip.right }} onClick={() => setTip(null)}>{tip.text}</button>}
     </div>
   )

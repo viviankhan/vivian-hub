@@ -82,3 +82,49 @@ export function moodStops(checkins, { from, to }) {
       checkin: c,
     }))
 }
+
+// When you were asleep, read off the phone: the longest stretch of at least
+// three hours with no app open that begins between 8 PM the evening before
+// and 6 AM. It starts when you actually put the phone down (not at a planned
+// bedtime) and ends when you first picked it up. Returned cut to the day:
+// [{ s, e, fullS, fullE }]. Nothing when the phone recorded nothing either
+// side of the night, since then there is no way to tell.
+const HOUR = 60 * MIN
+export function sleepSpans(sessions, { from, to }) {
+  const out = []
+  // This morning's night, and tonight's once it has begun.
+  for (const night of [from, to]) {
+    const lo = night - 4 * HOUR, hi = night + 14 * HOUR
+    const use = (sessions || []).filter(x => x.e > lo - 8 * HOUR && x.s < hi + 8 * HOUR).sort((a, b) => a.s - b.s)
+    let best = null
+    for (let i = 0; i < use.length - 1; i++) {
+      const a = Math.max(...use.slice(0, i + 1).map(x => x.e)), b = use[i + 1].s
+      if (b - a < 3 * HOUR || a < lo || a > night + 6 * HOUR) continue
+      if (!best || b - a > best.fullE - best.fullS) best = { fullS: a, fullE: b }
+    }
+    if (!best) continue
+    const s = Math.max(best.fullS, from), e = Math.min(best.fullE, to)
+    if (e > s) out.push({ s, e, ...best })
+  }
+  return out
+}
+
+// The mood ribbon's pieces: from each check-in toward the next, but never
+// through sleep. A piece that would run into the night stops where you put
+// the phone down; nothing is drawn again until you check in after waking.
+// A check-in logged in the small hours (you woke and said so) still shows,
+// briefly, on its own.
+export function ribbonPieces(stops, sleeps, until) {
+  const out = []
+  stops.forEach((m, i) => {
+    const next = stops[i + 1]
+    let e = next ? next.at : Math.min(m.at + 2 * HOUR, Math.max(until, m.at + 20 * MIN))
+    let to = next ? next.color : null, w1 = next ? next.width : 2
+    const inSleep = (sleeps || []).find(z => m.at >= z.s && m.at < z.e)
+    const ahead = (sleeps || []).filter(z => z.s >= m.at && z.s < e).sort((a, b) => a.s - b.s)[0]
+    if (inSleep) { e = Math.min(e, m.at + 20 * MIN); to = null; w1 = 2 }
+    else if (ahead) { e = Math.max(ahead.s, m.at + 5 * MIN); to = null; w1 = 2 }
+    out.push({ s: m.at, e, from: m.color, to, w0: m.width, w1, checkin: m.checkin })
+  })
+  return out
+}

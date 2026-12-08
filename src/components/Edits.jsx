@@ -5,6 +5,16 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Blocks stop swallowing each other; the side tab is its own panel; sleep shows as the night, not a mood',
+    changes: [
+      'A block could "swallow" the next block that started while it was still going, and stretch over it. That chained: Morning routine took in the thaw, the thaw took in Work, Work ran into After Work, so the morning routine claimed to overlap the evening and everything sat inside the wrong thing. Now one only holds another when most of the later one falls inside it, and Work (a place you were at) is never swallowed',
+      'Getting to work late no longer pushes the end of Work out by the same amount. Work planned to 5:40 and reached at 9:44 still ends at 5:40, so it stops cutting into After Work and your evening tasks land in After Work again',
+      'The layers now live inside the side tab. Open it and a frosted panel runs down the right of the day with a lane for each thing you switched on, lined up with the tasks beside it. Close it and nothing is drawn over the day',
+      'Sleep: in the mood lane, the night shows as a moon band from when your phone actually went down to when you picked it up. The mood ribbon stops there and does not run through the night; a check-in you make in the small hours still shows',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'The mood tint is gone; Clock In moves with the rest of the day',
     changes: [
       'The mood tint over tasks and blocks is removed. They show in their own colours again. (The spiky and drippy outlines for a high or low that felt unwell are still there, and the mood ribbon is still in the layers bar when you switch it on)',

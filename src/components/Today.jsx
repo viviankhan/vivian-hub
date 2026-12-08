@@ -1539,10 +1539,14 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     // work that runs late (staining) sits inside it. Capped, in case the
     // check-in for leaving never comes.
     const stillThere = isToday && arrived != null && left == null && !x.endedAt
+    // Getting in late doesn't push the end of the day out: Work planned for
+    // 8:30–5:40 and reached at 9:44 still ends at 5:40, not 6:54 on top of the
+    // evening. (Getting in early still ends a planned length after you arrived.)
+    const due = s > planned ? Math.max(planned + dur, s + 30) : s + dur
     const end = left != null && left > s ? left
-      : stillThere ? Math.min(Math.max(s + dur, now), s + dur + STAY_LATE_CAP_MINS)
-      : s + dur
-    return { start: s, end, plannedEnd: s + dur, located: arrived != null, stillThere }
+      : stillThere ? Math.min(Math.max(due, now), due + STAY_LATE_CAP_MINS)
+      : due
+    return { start: s, end, plannedEnd: due, located: arrived != null, stillThere }
   }
   // An event with something scheduled inside it becomes a block for the day,
   // so what's inside nests in it (see lib/autoBlocks.js). Read off the day as
@@ -1592,7 +1596,14 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // (Not a located block — Work's end is when you actually left.)
   // Two of the same name (Work and a stale copy of Work) are a duplicate, not
   // a run-over — those stay side by side, flagged as overlapping.
-  const swallows = (p, b) => p !== b && !p.located && p.start < b.start && b.start < p.end && b.end > p.end
+  // …but only a real run-over: most of the later block has to fall inside it.
+  // A 50-minute morning routine brushing the start of a three-hour thaw, or a
+  // thaw that began a few minutes before Work did, is two things overlapping,
+  // not one holding the other. Without this the stretch below chained (morning
+  // → thaw → work → evening) and a morning block ended up "overlapping" the
+  // night. And a block you were at (Work) is never swallowed: it is the frame.
+  const swallows = (p, b) => p !== b && !p.located && !b.located && p.start < b.start && b.start < p.end && b.end > p.end
+    && (b.end - p.end) < (p.end - p.start)
     && p.label.toLowerCase() !== b.label.toLowerCase()
   for (const b of blocks) {
     const around = blocks.filter(p => encloses(p, b) || swallows(p, b))
