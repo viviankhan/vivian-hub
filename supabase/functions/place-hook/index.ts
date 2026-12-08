@@ -117,6 +117,69 @@ async function sendMorning(userId: string): Promise<number> {
   }
 }
 
+// ── What the phone says about itself, with no Shortcuts ─────────
+// OwnTracks sends battery level and charging state with each report. From two
+// reports in a row: plugged in / unplugged / draining fast (in use) / up for
+// the day. The rule is src/lib/phoneSigns.js, copied here because this
+// function deploys as one file (tests/phoneSigns.test.mjs keeps them equal).
+// <phone-signs>
+const PS_NEAR_MS = 45 * 60 * 1000      // two reports this close can time a change
+const PS_QUIET_MS = 4 * 3600 * 1000    // a gap this long is a night
+const DRAIN_PER_HOUR = 8, DRAIN_MIN = 2
+const psCharging = (bs: any) => bs === 2 || bs === 3   // OwnTracks: 1 unplugged, 2 charging, 3 full
+// prev / cur: { batt, bs, at (ms), lng }. lastAwakeMs: the last 'awake' Bloom has.
+// → signal names for the moment of `cur`.
+function phoneSigns(prev: any, cur: any, lastAwakeMs: number): string[] {
+  if (!prev || !(cur.at > prev.at)) return []
+  const out: string[] = []
+  const gap = cur.at - prev.at
+  const known = (b: any) => b === 1 || b === 2 || b === 3
+  const flipped = known(prev.bs) && known(cur.bs) && psCharging(prev.bs) !== psCharging(cur.bs)
+  if (flipped && gap <= PS_NEAR_MS) out.push(psCharging(cur.bs) ? 'plug' : 'unplug')
+  if (Number.isFinite(prev.batt) && Number.isFinite(cur.batt) && !psCharging(prev.bs) && !psCharging(cur.bs) && gap >= 2 * 60000 && gap <= PS_NEAR_MS) {
+    const drop = prev.batt - cur.batt
+    if (drop >= DRAIN_MIN && drop / (gap / 3600000) >= DRAIN_PER_HOUR) out.push('drain')
+  }
+  // Morning, by the sun where the phone is (15° of longitude an hour): close
+  // enough to tell 7 AM from 7 PM without knowing the time zone.
+  const d = new Date(cur.at)
+  const solar = (((d.getUTCHours() + d.getUTCMinutes() / 60 + (Number.isFinite(cur.lng) ? cur.lng : 0) / 15) % 24) + 24) % 24
+  const morning = solar >= 4 && solar < 13
+  const unplugged = flipped && !psCharging(cur.bs)
+  if (morning && (gap >= PS_QUIET_MS || unplugged) && !(cur.at - (lastAwakeMs || 0) < 16 * 3600 * 1000)) out.push('awake')
+  return out
+}
+// </phone-signs>
+
+// Read the last state, work out what changed, save the new state and the
+// signals. Never lets a problem here fail the check-in itself (and does
+// nothing at all until supabase_phone_state.sql has been run).
+async function notePhone(userId: string, ot: any, at: string, lng: number) {
+  try {
+    const num = (v: unknown) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v))
+    const cur = { batt: num(ot.batt), bs: num(ot.bs), at: Date.parse(at), lng }
+    if (cur.batt == null && cur.bs == null) return
+    const q = await db(`phone_state?user_id=eq.${userId}&select=batt,bs,at`)
+    if (!q.ok) return
+    const [row] = await q.json()
+    const prev = row ? { batt: row.batt, bs: row.bs, at: Date.parse(row.at), lng } : null
+    if (prev && !(cur.at > prev.at)) return   // a queued report arriving late
+    let lastAwake = 0
+    const aw = await db(`place_events?user_id=eq.${userId}&kind=eq.signal&task_id=eq.awake&select=at&order=at.desc&limit=1`)
+    if (aw.ok) { const [a] = await aw.json(); if (a) lastAwake = Date.parse(a.at) }
+    const signs = phoneSigns(prev, cur, lastAwake)
+    await db('phone_state', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({ user_id: userId, batt: cur.batt, bs: cur.bs, at }) })
+    for (const name of signs) {
+      await db('place_events', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ user_id: userId, kind: 'signal', task_id: name, at }) })
+    }
+    // Only a report that just happened is worth a "Good morning".
+    if (signs.includes('awake') && Date.now() - cur.at < 10 * 60 * 1000) await sendMorning(userId)
+  } catch (e) {
+    console.error('[place-hook] phone state:', (e as Error)?.message)
+  }
+}
+
 // The signals a Shortcuts automation can send (lib/sleep.js reads them).
 // 'open' and 'close' are an app being opened or left; they may carry the
 // app's name (?n=), stored after a colon: "open:Instagram".
@@ -174,13 +237,16 @@ Deno.serve(async (req) => {
     const olat = Number(ot.lat), olng = Number(ot.lon)
     if (!Number.isFinite(olat) || !Number.isFinite(olng) || Math.abs(olat) > 90 || Math.abs(olng) > 180) return ack()
     // A fix worse than ~300 m (indoors, just woke up) would put you in the wrong place.
-    if (Number.isFinite(Number(ot.acc)) && Number(ot.acc) > 300) return ack()
+    const vague = Number.isFinite(Number(ot.acc)) && Number(ot.acc) > 300
     const found = await db(`place_hook_keys?key=eq.${encodeURIComponent(okey)}&select=user_id`)
     if (!found.ok) return ack(502)
     const [own] = await found.json()
     if (!own) return ack(403)
     const tsMs = Number(ot.tst) * 1000
     const at = Number.isFinite(tsMs) && tsMs > Date.now() - 7 * 864e5 && tsMs <= Date.now() + 6e4 ? new Date(tsMs).toISOString() : new Date().toISOString()
+    // Battery and charging are worth reading whatever the fix is like.
+    if (!isRegion) await notePhone(own.user_id, ot, at, olng)
+    if (vague) return ack()
     // Still where the last check-in put you (within ~100 m, under half an
     // hour ago): nothing new to say, so it isn't stored. Only moves matter —
     // a stop runs until the next check-in somewhere else.

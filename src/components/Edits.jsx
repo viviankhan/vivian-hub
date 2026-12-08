@@ -5,6 +5,16 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'No Shortcuts needed: Bloom reads the phone from the location app',
+    changes: [
+      'OwnTracks already sends the battery level and whether the phone is charging with every report. Bloom now uses that: it knows when you plugged in, when you unplugged, and when the battery was falling fast because you were on the phone. Each one is a moment you were awake, so bedtimes and wake-ups get more accurate with nothing for you to set up',
+      'The good-morning notification is now sent from the first report after a quiet night, or the morning unplug. No alarm automation needed',
+      'Shortcuts are optional now. They are only for things the location app cannot know: which apps you open, and the exact minute your alarm stops',
+      'Limit: Bloom only knows what OwnTracks reports. In its "significant" mode that is almost nothing while you are at home overnight; "Move" mode reports through the night and costs more battery',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Find and put back a task that was taken off today',
     changes: [
       'When a repeating task has been taken off a day (skipped, or pushed off by a schedule shift), Today now says so under the place line: "1 taken off today · MCAT". Open it and tap Put back to return the task to the day at its usual time',

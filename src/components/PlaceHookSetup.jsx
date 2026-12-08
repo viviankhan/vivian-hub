@@ -92,9 +92,14 @@ export default function PlaceHookSetup({ startOpen = false }) {
             It then reports where the phone is in the background, with no automations. Its “significant changes” mode is easy on the battery; “move” mode is more exact. Come back here after a walk: the line above should say a check-in arrived.
           </div>
 
-          <div style={head}>Phone signals: so Bloom knows when you’re up</div>
+          <div style={head}>From OwnTracks alone, no Shortcuts</div>
           <div style={{ fontSize:11.5, color:'var(--muted)', lineHeight:1.5 }}>
-            A web app can’t see your screen, so Bloom can’t tell the phone is on by itself. In <b>Shortcuts → Automation</b>, make an automation for each of these that runs <b>Get Contents of URL</b> with its link (Run Immediately):
+            OwnTracks also tells Bloom the battery level and whether the phone is charging. From that Bloom works out when you plugged in, when you unplugged, when the battery was falling fast because you were on it, and when you’re up for the day (which sends the good-morning notification). Nothing to set up. It only knows what OwnTracks reports: in “significant” mode that is very little while you’re home at night; “Move” mode reports through the night, for more battery.
+          </div>
+
+          <div style={head}>Optional: Shortcuts, for more detail</div>
+          <div style={{ fontSize:11.5, color:'var(--muted)', lineHeight:1.5 }}>
+            Which apps you use, and the exact minute the alarm stops, are things only the phone’s own Shortcuts can report. Skip this unless you want them. In <b>Shortcuts → Automation</b>, make an automation for each of these that runs <b>Get Contents of URL</b> with its link (Run Immediately):
           </div>
           {[
             ['active', 'When I open an app', 'Trigger: App → pick the apps you use most → Is Opened. This is what tells Bloom the phone is in use late at night.'],

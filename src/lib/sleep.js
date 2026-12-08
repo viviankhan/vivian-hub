@@ -27,7 +27,8 @@ const MIN = 60000
 
 // Signals a Shortcuts automation can send (place-hook ?s=…). All of them are
 // moments you were awake — even "asleep", which is you turning Sleep on.
-export const PHONE_SIGNALS = ['active', 'awake', 'asleep', 'plug', 'unplug', 'open', 'close']
+// 'drain' comes from the location app's battery readings, not a Shortcut (lib/phoneSigns.js).
+export const PHONE_SIGNALS = ['active', 'awake', 'asleep', 'plug', 'unplug', 'open', 'close', 'drain']
 
 export function dayKeyOf(ms) {
   const d = new Date(ms)
