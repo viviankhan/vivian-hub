@@ -5,6 +5,17 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'The card on Today, redrawn: a picture, not a page',
+    changes: [
+      'Opened, the card used to be a long column of headings, bullet lists and sentences. Now it leads with the read in two words beside a soft orb of its colour ("Running low"), and the reasons are a few small chips',
+      'Two weeks are a row of beads. Tap one to look at that day',
+      'The day is up to four tiles with one number each: Sleep, Phone, Songs, Sites. Tap a tile for its detail; only one is open at a time. A tile with no data is simply not there, so there are no more "not connected" paragraphs',
+      'Naming a day is five small dots. Setup and the fine print live behind the gear',
+      'The separate phone line on Today is gone; phone use is the Phone tile, so there is one card where there were several',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Routines are time blocks now; Bloom asks for check-ins; no more "stable for 20 days"',
     changes: [
       'Routines are gone. Each one that had timed repeating tasks (your Morning routine) is now a repeating time block covering those tasks, like Work and After Work. The tasks keep their times. The Routines tab and the "file under a routine" choice are gone with them',

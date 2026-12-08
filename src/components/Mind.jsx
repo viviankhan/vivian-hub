@@ -30,6 +30,7 @@ import { kindOfStop } from '../lib/placeLog.js'
 import { activityLogs } from '../lib/placeKinds.js'
 import { tripMode, modeMeta, RIDE_EVENT } from '../lib/ride.js'
 import { appSessions, usageByDay, usualMins, daySummary } from '../lib/usage.js'
+import { DayStrip, AppRows } from './ScreenDay.jsx'
 import { webByDay } from '../lib/web.js'
 import { webSyncAvailable, getWebSource, saveWebSource, fetchWebVisits } from '../lib/webSync.js'
 import { SONG_STATES, fetchRecent, mergePlays, musicByDay, songSigns, suggestTags } from '../lib/music.js'
@@ -382,7 +383,7 @@ export function useMindWatch({
   const card = mind ? (<>
     {nudgeBanner}
     <MindCard read={read} days={days} today={today} lastNight={lastNight} usualBed={usualBedOffset(nights)}
-      rules={rules} usage={usage} music={music} songTags={songTags || {}} onTagSong={tagSong}
+      rules={rules} sessions={sessions} music={music} songTags={songTags || {}} onTagSong={tagSong}
       web={web} webSource={webSource} onWebSource={async (v) => { const err = await saveWebSource(v); await loadWeb(); return err }}
       lastfm={mind.lastfm} musicNote={musicNote} onSyncMusic={syncMusic}
       onLastfm={(patch) => saveMind(m => ({ ...m, lastfm: { ...(m.lastfm || {}), ...patch } }))}
@@ -631,104 +632,165 @@ function nightLine(night) {
   return `${bed} · ${up}${len}`
 }
 
-// The night of one day, with times you can put right.
-function NightFix({ date, night, fix, onSave }) {
+// One night: what Bloom saw, said short, and the times you can put right.
+function NightFix({ date, night, fix, onSave, usual = '' }) {
   const [bed, setBed] = useState(fix?.bed || '')
   const [wake, setWake] = useState(fix?.wake || '')
+  const [fixing, setFixing] = useState(!!fix)
   const dirty = bed !== (fix?.bed || '') || wake !== (fix?.wake || '')
   return (
     <div className="mind-fix" data-testid="night-fix">
-      <div className="mind-night">{nightLine(night)}</div>
-      <div className="mind-fix-row">
-        <label>Fell asleep<input type="time" value={bed} data-testid="fix-bed" onChange={e => setBed(e.target.value)} /></label>
-        <label>Got up<input type="time" value={wake} data-testid="fix-wake" onChange={e => setWake(e.target.value)} /></label>
-        <button type="button" className="mind-chip on" data-testid="fix-save" disabled={!dirty || (!bed && !wake)} onClick={() => onSave(date, { bed, wake })}>Save</button>
-        {fix && <button type="button" className="mind-link" data-testid="fix-clear" onClick={() => { setBed(''); setWake(''); onSave(date, null) }}>Use what Bloom saw</button>}
-      </div>
-      <div className="mind-note">Bloom only knows you were awake when something showed it. Put in the real times and it uses yours.</div>
+      <div className="mind-night" data-testid="mind-night">{nightLine(night)}</div>
+      {usual && <div className="mind-fine">Your usual bedtime is around {usual}.</div>}
+      {!fixing
+        ? <button type="button" className="mind-ghost" data-testid="night-wrong" onClick={() => setFixing(true)}>Not right? Set the times</button>
+        : (
+          <div className="mind-fix-row">
+            <label>Fell asleep<input type="time" value={bed} data-testid="fix-bed" onChange={e => setBed(e.target.value)} /></label>
+            <label>Got up<input type="time" value={wake} data-testid="fix-wake" onChange={e => setWake(e.target.value)} /></label>
+            <button type="button" className="mind-chip on" data-testid="fix-save" disabled={!dirty || (!bed && !wake)} onClick={() => onSave(date, { bed, wake })}>Save</button>
+            {fix && <button type="button" className="mind-link" data-testid="fix-clear" onClick={() => { setBed(''); setWake(''); onSave(date, null) }}>Use what Bloom saw</button>}
+          </div>
+        )}
     </div>
   )
 }
 const dayWord = (key, today) => (key === today ? 'today' : key === shiftDay(today, -1) ? 'yesterday' : new Date(key + 'T12:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }))
 const nextDayWord = (key) => new Date(shiftDay(key, 1) + 'T12:00').toLocaleDateString('en-US', { weekday: 'long' })
 
-function MindCard({ read, days, today, lastNight, usualBed, rules, usage = {}, web = {}, webSource = null, onWebSource, music = {}, songTags = {}, onTagSong, lastfm, musicNote, onSyncMusic, onLastfm, phases = {}, fixes = {}, nights = [], onNightFix, onPhase, onRules, onMorning }) {
-  const [pick, setPick] = useState(today)
-  const picked = days.find(d => d.date === pick) || days[days.length - 1] || { date: today, why: { up: [], down: [] } }
-  const pickedNight = picked.date === today ? null : (nights.find(n => n.date === picked.date) || null)
-  const mine = phases[picked.date] || null
+// ── The card on Today ──────────────────────────────────────────
+// Calm by default: one line. Opened, it is a picture, not a page:
+//
+//   ◉  Running low                       the read, in two words, with its colour
+//      Monday · Bloom's guess
+//      (up till 3:05) (mood low) (skipped MCAT)        why, as a few soft chips
+//   ● ● ● ● ● ● ● ● ● ● ● ● ● ◉         two weeks; tap a day to look at it
+//   ┌ sleep ┐ ┌ phone ┐ ┌ songs ┐ ┌ sites ┐            that day in four numbers;
+//   │ 5h 55 │ │ 2h 10 │ │  14   │ │ 1h 40 │            tap one for its detail
+//   ○ ○ ○ ○ ○                                           your own word for the day
+//
+// Nothing is shown that has no data, and nothing explains itself in a
+// paragraph: setup and the fine print live behind the gear.
+const STATE_WORDS = { manic: 'Running high', depressive: 'Running low', mixed: 'High and low at once', apathetic: 'Flat', stable: 'Steady', unclear: 'Mixed signals', unknown: 'No read yet' }
+const stateWord = (s) => STATE_WORDS[s] || STATE_WORDS.unknown
+// A reason, cut to chip length: the bracketed detail and lead-in words go (the full sentence is the chip's title).
+const shortWhy = (t) => String(t).replace(/\s*\([^)]*\)\s*$/, '').replace(/^You logged /, '').replace(/^Played /, '')
+
+function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = [], web = {}, webSource = null, onWebSource, music = {}, songTags = {}, onTagSong, lastfm, musicNote, onSyncMusic, onLastfm, phases = {}, fixes = {}, nights = [], onNightFix, onPhase, onRules, onMorning }) {
   const [open, setOpen_] = useState(() => { try { return localStorage.getItem('bloom_mind_open') === '1' } catch { return false } })
   const setOpen = (v) => { setOpen_(v); try { localStorage.setItem('bloom_mind_open', v ? '1' : '0') } catch {} }
   const [settings, setSettings] = useState(false)
-  const meta = STATE_META[read.state] || STATE_META.unknown
+  const [pick, setPick] = useState(today)
+  const [tile, setTile] = useState(null)   // 'sleep' | 'phone' | 'songs' | 'sites'
+  const [moreWhy, setMoreWhy] = useState(false)
   const strip = days.slice(-14)
+  const picked = days.find(d => d.date === pick) || days[days.length - 1] || { date: today, state: 'unknown', why: { up: [], down: [] } }
+  const isToday = picked.date === today
+  const state = isToday ? read.state : picked.state
+  const meta = STATE_META[state] || STATE_META.unknown
+  const headMeta = STATE_META[read.state] || STATE_META.unknown
+  const why = (isToday ? read.why : [...(picked.why?.up || []), ...(picked.why?.down || [])]).slice(0, 5)
+  const mine = phases[picked.date] || null
+  // The sleep you woke from on the picked day.
+  const nightKey = shiftDay(picked.date, -1)
+  const night = isToday ? lastNight : (nights.find(n => n.date === nightKey) || null)
+  const phone = daySummary(sessions, picked.date)
+  const songs = music[picked.date] || null
+  const sites = web[picked.date] || null
+  const musicOn = !!(lastfm?.user && lastfm?.key)
+  const tiles = [
+    { id: 'sleep', icon: '🌙', label: 'Sleep', value: night && Number.isFinite(night.sleepMins) ? hm(night.sleepMins) : night?.noSleep ? 'none' : '—', sub: night?.bedMs ? `till ${fmtClock(night.bedMs)}` : 'add times' },
+    phone && { id: 'phone', icon: '📱', label: 'Phone', value: hm(phone.mins), sub: phone.apps.find(a => a.app !== 'Phone')?.app || `${phone.opens} opens` },
+    songs && { id: 'songs', icon: '🎧', label: 'Songs', value: String(songs.count), sub: songs.tracks[0]?.track || '' },
+    sites && { id: 'sites', icon: '🌐', label: 'Sites', value: hm(sites.mins), sub: sites.sites[0]?.name || '' },
+  ].filter(Boolean)
+  const openTile = tiles.some(t => t.id === tile) ? tile : null
+  const dayTitle = dayWord(picked.date, today).replace(/^./, c => c.toUpperCase())
   return (
     <section className="mind-card" data-testid="mind-card" data-state={read.state}>
       <button type="button" className="mind-card-head" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className="mind-dot" style={{ background: meta.color }} aria-hidden="true" />
-        <span className="mind-card-line"><b>{readLine(read)}</b></span>
+        <span className="mind-dot" style={{ background: headMeta.color }} aria-hidden="true" />
+        <span className="mind-card-line">{open ? <span className="mind-card-quiet">How you’re running</span> : <b>{readLine(read)}</b>}</span>
         <span className="mind-caret" style={{ transform: open ? 'rotate(180deg)' : 'none' }} aria-hidden="true">▾</span>
       </button>
       {open && (
-        <div className="mind-card-body">
-          {read.why.length > 0 && (
-            <>
-              <div className="mind-kicker">What Bloom is going by</div>
-              <ul className="mind-why">{read.why.map(t => <li key={t}>{t}</li>)}</ul>
-            </>
-          )}
-          <div className="mind-kicker">Last night</div>
-          <div className="mind-night" data-testid="mind-night">
-            {nightLine(lastNight)}{usualBed != null ? ` Your usual is around ${fmtOffset(usualBed)}.` : ''}
-            {' '}<button type="button" className="mind-link inline" data-testid="night-wrong" onClick={() => setPick(shiftDay(today, -1))}>Not right?</button>
+        <div className="mind-body">
+          <div className="mind-hero" data-testid="mind-pick">
+            <span className="mind-orb" style={{ '--orb': meta.color }} aria-hidden="true" />
+            <div className="mind-hero-text">
+              <div className="mind-hero-word">{stateWord(state)}</div>
+              <div className="mind-hero-sub">{dayTitle} · {picked.confirmed || (isToday && read.confirmed) ? 'your word' : 'Bloom’s guess'}{isToday && read.days > 1 ? ` · ${read.days} days` : ''}</div>
+            </div>
           </div>
-          <div className="mind-kicker">The last two weeks</div>
-          <div className="mind-strip" role="group" aria-label="Day by day, the last two weeks. Tap a day to see or correct it.">
+          {why.length > 0 && (
+            <div className="mind-reasons" data-testid="mind-why">
+              {(moreWhy ? why : why.slice(0, 3)).map(t => <span key={t} title={t}>{shortWhy(t)}</span>)}
+              {!moreWhy && why.length > 3 && <button type="button" className="mind-more" onClick={() => setMoreWhy(true)}>+{why.length - 3}</button>}
+            </div>
+          )}
+
+          <div className="mind-ribbon" role="group" aria-label="The last two weeks. Tap a day to look at it.">
             {strip.map(d => {
               const m = STATE_META[d.state] || STATE_META.unknown
-              return <button type="button" key={d.date} title={`${d.date}: ${m.label}${d.confirmed ? ' (your word)' : ''}`}
-                aria-label={`${dayWord(d.date, today)}: ${m.label}`} aria-pressed={d.date === picked.date} data-testid="mind-day" data-date={d.date}
-                onClick={() => setPick(d.date)}
-                className={`mind-day ${d.confirmed ? 'said' : ''} ${d.date === picked.date ? 'today' : ''}`} style={{ background: m.color }} />
+              const on = d.date === picked.date
+              return (
+                <button type="button" key={d.date} className={`mind-bead ${on ? 'on' : ''} ${d.confirmed ? 'said' : ''}`} data-testid="mind-day" data-date={d.date}
+                  aria-label={`${dayWord(d.date, today)}: ${stateWord(d.state)}`} aria-pressed={on} onClick={() => { setPick(d.date); setTile(null) }}>
+                  <i style={{ background: d.state === 'unknown' ? 'transparent' : m.color, borderColor: d.state === 'unknown' ? 'var(--border)' : m.color }} />
+                  <span>{new Date(d.date + 'T12:00').toLocaleDateString('en-US', { weekday: 'narrow' })}</span>
+                </button>
+              )
             })}
           </div>
-          <div className="mind-legend">
-            {STATES.map(s => <span key={s}><i style={{ background: STATE_META[s].color }} />{STATE_META[s].label}</span>)}
-          </div>
-          <div className="mind-pick" data-testid="mind-pick">
-            <b>{dayWord(picked.date, today).replace(/^./, c => c.toUpperCase())}</b>
-            {' · '}{picked.confirmed ? 'your word' : 'Bloom’s guess'}: {(STATE_META[picked.state] || STATE_META.unknown).label}
-            {[...(picked.why?.up || []), ...(picked.why?.down || [])].length > 0 && (
-              <ul className="mind-why">{[...(picked.why?.up || []), ...(picked.why?.down || [])].map(t => <li key={t}>{t}</li>)}</ul>
-            )}
-          </div>
-          <div className="mind-kicker">Phone use · {dayWord(picked.date, today).split(',')[0]}</div>
-          <div className="mind-night" data-testid="mind-usage">{usageLine(usage, picked.date)}</div>
-          <div className="mind-kicker">Websites &amp; services · {dayWord(picked.date, today).split(',')[0]}</div>
-          <WebDay day={web[picked.date]} any={Object.keys(web).length > 0} source={webSource} onSetup={() => setSettings(true)} />
-          <div className="mind-kicker">Listening · {dayWord(picked.date, today).split(',')[0]}</div>
-          <Listening day={music[picked.date]} any={Object.keys(music).length > 0} connected={!!(lastfm?.user && lastfm?.key)} tags={songTags} onTag={onTagSong}
-            suggestions={suggestTags(music, phases, songTags)} onSetup={() => setSettings(true)} />
-          {picked.date !== today && (
-            <>
-              <div className="mind-kicker">{dayWord(picked.date, today).split(',')[0]} night into {nextDayWord(picked.date)}</div>
-              <NightFix key={picked.date + (fixes[picked.date]?.at || '')} date={picked.date} night={pickedNight} fix={fixes[picked.date] || null} onSave={onNightFix} />
-            </>
-          )}
-          <div className="mind-kicker">What would you call {dayWord(picked.date, today).split(',')[0]}?</div>
-          <div className="mind-chips">
-            {STATES.map(s => (
-              <button key={s} type="button" className={`mind-chip ${mine === s ? 'on' : ''}`} aria-pressed={mine === s} data-testid={`phase-${s}`}
-                style={mine === s ? { borderColor: STATE_META[s].color, background: `color-mix(in srgb, ${STATE_META[s].color} 22%, #fff)` } : undefined}
-                onClick={() => onPhase(s, picked.date)}>{STATE_META[s].label}</button>
+
+          <div className="mind-tiles" style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }}>
+            {tiles.map(t => (
+              <button type="button" key={t.id} className={`mind-tile ${openTile === t.id ? 'on' : ''}`} data-testid={`tile-${t.id}`} aria-expanded={openTile === t.id} onClick={() => setTile(openTile === t.id ? null : t.id)}>
+                <span className="mind-tile-top"><span aria-hidden="true">{t.icon}</span>{t.label}</span>
+                <span className="mind-tile-val">{t.value}</span>
+                <span className="mind-tile-sub">{t.sub}</span>
+              </button>
             ))}
           </div>
-          <div className="mind-note">
-            Your word for a day always replaces Bloom’s guess. This is a pattern read from your logs — sleep, mood, what got done and missed — not a diagnosis.
+
+          {openTile === 'sleep' && (
+            <div className="mind-detail">
+              <NightFix key={nightKey + (fixes[nightKey]?.at || '')} date={nightKey} night={night} fix={fixes[nightKey] || null} onSave={onNightFix}
+                usual={usualBed != null ? fmtOffset(usualBed) : ''} />
+            </div>
+          )}
+          {openTile === 'phone' && phone && (
+            <div className="mind-detail" data-testid="mind-usage">
+              <DayStrip sessions={sessions} dateKey={picked.date} />
+              <div className="mind-fine">{phone.opens} open{phone.opens === 1 ? '' : 's'}{phone.videoMins ? ` · ${hm(phone.videoMins)} video` : ''}{phone.nightMins ? ` · ${hm(phone.nightMins)} after midnight` : ''}</div>
+              <AppRows apps={phone.apps} max={6} />
+            </div>
+          )}
+          {openTile === 'songs' && (
+            <div className="mind-detail">
+              <Listening day={songs} any connected={musicOn} tags={songTags} onTag={onTagSong} suggestions={suggestTags(music, phases, songTags)} onSetup={() => setSettings(true)} />
+            </div>
+          )}
+          {openTile === 'sites' && (
+            <div className="mind-detail">
+              <WebDay day={sites} any source={webSource} onSetup={() => setSettings(true)} />
+            </div>
+          )}
+
+          <div className="mind-name-ask">{isToday ? 'What would you call today?' : `What would you call ${dayWord(picked.date, today).split(',')[0]}?`}</div>
+          <div className="mind-name">
+            {STATES.map(s => (
+              <button key={s} type="button" className={`mind-name-dot ${mine === s ? 'on' : ''}`} aria-pressed={mine === s} data-testid={`phase-${s}`}
+                style={{ '--c': STATE_META[s].color }} onClick={() => onPhase(s, picked.date)}>
+                <i /><span>{STATE_META[s].short}</span>
+              </button>
+            ))}
           </div>
-          <div className="mind-links left">
-            <button type="button" className="mind-link" data-testid="mind-morning" onClick={onMorning}>Start the morning session</button>
-            <button type="button" className="mind-link" data-testid="mind-settings" onClick={() => setSettings(s => !s)}>{settings ? 'Hide settings' : 'Settings'}</button>
+
+          <div className="mind-foot">
+            <button type="button" className="mind-ghost" data-testid="mind-morning" onClick={onMorning}>☀ Morning session</button>
+            {(!musicOn || !webSource) && <button type="button" className="mind-ghost" data-testid="music-connect" onClick={() => setSettings(true)}>＋ Connect {[!musicOn && 'music', !webSource && 'websites'].filter(Boolean).join(' · ')}</button>}
+            <button type="button" className="mind-ghost icon" data-testid="mind-settings" aria-label={settings ? 'Hide settings' : 'Settings'} aria-expanded={settings} onClick={() => setSettings(v => !v)}>⚙</button>
           </div>
           {settings && <MindSettings rules={rules} onRules={onRules} lastfm={lastfm} musicNote={musicNote} onSyncMusic={onSyncMusic} onLastfm={onLastfm} webSource={webSource} onWebSource={onWebSource} />}
         </div>

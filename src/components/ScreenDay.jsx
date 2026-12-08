@@ -40,7 +40,7 @@ export function DayStrip({ sessions, dateKey, height = 14 }) {
   )
 }
 
-function AppRows({ apps, max = 8 }) {
+export function AppRows({ apps, max = 8 }) {
   const [all, setAll] = useState(false)
   const top = Math.max(1, ...apps.map(a => a.mins))
   const rows = all ? apps : apps.slice(0, max)

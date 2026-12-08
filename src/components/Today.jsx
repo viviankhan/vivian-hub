@@ -7,7 +7,6 @@ import { iconColorOn, suggestGlyph } from '../lib/glyphs.jsx'
 import { bloomBurst } from '../lib/bloom.js'
 import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
-import ScreenDay from './ScreenDay.jsx'
 import { elsewhereDuring } from '../lib/placeLog.js'
 import { findSameEvent } from '../lib/sameEvent.js'
 import { atPlace } from '../lib/locationCheck.js'
@@ -3080,7 +3079,6 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         </section>
       )}
       <PlacesDay stops={placeStops} dateKey={dateKey} extras={isToday ? placesExtras : null} />
-      <ScreenDay sessions={appUse} dateKey={dateKey} />
       {hiddenHere.length > 0 && (
         <details data-testid="hidden-here" style={{ margin:'0 0 12px', padding:'10px 14px', borderRadius:16, background:'var(--card, white)', border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif' }}>
           <summary style={{ cursor:'pointer', fontSize:13.5, color:'var(--text)' }}>
