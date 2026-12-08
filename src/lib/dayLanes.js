@@ -47,16 +47,19 @@ export function appMarks(sessions, { from, to }) {
     .filter(x => x.e - x.s >= MIN))
 }
 
-// Songs within ten minutes of each other are one stretch of listening.
+// Songs as album covers down the lane. One cover per run of plays from the
+// same album (so an album played through is one cover, not twelve), placed
+// where the run began. Plays with no known cover fall back to a note, and
+// those within ten minutes of each other are one stretch of listening.
 export function songMarks(plays, { from, to }) {
   const day = (plays || []).filter(p => p.at >= from && p.at < to).sort((a, b) => a.at - b.at)
   const out = []
   for (const p of day) {
     const last = out.at(-1)
-    if (last && p.at - last.e <= 10 * MIN) { last.e = p.at + 3 * MIN; last.n++; last.tracks.push(p.track); continue }
-    out.push({ s: p.at, e: p.at + 3 * MIN, n: 1, tracks: [p.track], first: p })
+    if (last && (last.cover || null) === (p.cover || null) && p.at - last.e <= 10 * MIN) { last.e = p.at + 3 * MIN; last.n++; continue }
+    out.push({ s: p.at, e: p.at + 3 * MIN, n: 1, first: p, cover: p.cover || null })
   }
-  return out.map(m => ({ s: m.s, e: Math.min(m.e, to), color: '#5FA98A', glyph: '♪', col: 0,
+  return out.map(m => ({ s: m.s, e: Math.min(m.e, to), color: '#5FA98A', glyph: '♪', col: 0, cover: m.cover,
     label: m.n === 1 ? `${m.first.track} · ${m.first.artist}` : `${m.n} songs, from ${m.first.track} · ${m.first.artist}` }))
 }
 

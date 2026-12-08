@@ -82,11 +82,13 @@ function Lane({ id, marks, frac, right, onTip }) {
       {marks.map((m, i) => {
         const a = frac(m.s), b = frac(m.e)
         return (
-          <button key={i} type="button" className={`layer-mark ${m.travel ? 'travel' : ''}`} aria-label={`${m.label}, ${span(m)}`}
+          <button key={i} type="button" className={`layer-mark ${m.travel ? 'travel' : ''} ${m.cover ? 'cover' : ''}`} aria-label={`${m.label}, ${span(m)}`}
             style={{ top: `${a * 100}%`, height: `max(18px, ${(b - a) * 100}%)`, right: (m.col || 0) * 12, '--c': m.color }}
             onClick={(e) => { e.stopPropagation(); onTip({ top: a, right: right + (m.col || 0) * 12 + 26, text: `${m.label} · ${span(m)}` }) }}>
             <span className="layer-trail" />
-            <span className="layer-icon">{m.glyph}</span>
+            {m.cover
+              ? <span className="layer-icon cover">{m.glyph}<img src={m.cover} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none' }} /></span>
+              : <span className="layer-icon">{m.glyph}</span>}
           </button>
         )
       })}

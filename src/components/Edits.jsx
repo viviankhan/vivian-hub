@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Songs show as album covers in the side tab',
+    changes: [
+      'The songs lane now shows the album cover where you started listening to it, in place of the green note and line. An album played through is one cover; tap it for the song and time',
+      'A song ListenBrainz could not match to an album keeps the small green note',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Songs now come from ListenBrainz (free), not Last.fm',
     changes: [
       'Last.fm now charges for the key Bloom needed. Bloom reads your listening from ListenBrainz instead, which is free and needs only your username: connect Spotify there once, and every song is kept whether Bloom is open or not',

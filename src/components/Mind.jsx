@@ -114,7 +114,8 @@ export function useMindWatch({
       const keepFrom = Date.now() - MUSIC_KEEP_DAYS * 86400000
       const have = mergePlays(playsRef.current, [], { since: keepFrom })
       // From an hour before the newest one held, so nothing at the join is missed.
-      const from = have.length ? have[have.length - 1].at - 3600000 : keepFrom
+      // Plays kept from before covers were read have none: fetch the lot once more.
+      const from = have.length && !(lbUser && have.some(p => p.cover === undefined)) ? have[have.length - 1].at - 3600000 : keepFrom
       const got = lbUser ? await fetchListens({ user: lbUser, from }) : await fetchRecent({ user: lastfmUser, key: lastfmKey, from })
       const next = mergePlays(have, got.plays, { since: keepFrom })
       setPlays(next)

@@ -50,9 +50,11 @@ export function mergePlays(a, b, { since = 0 } = {}) {
   for (const p of [...(a || []), ...(b || [])]) {
     if (!p || !Number.isFinite(p.at) || p.at < since) continue
     const id = `${Math.round(p.at / 1000)}|${trackKey(p.artist, p.track)}`
-    if (seen.has(id)) continue
-    seen.add(id); out.push({ at: p.at, artist: p.artist, track: p.track })
+    // The same play seen twice: keep one, and whichever knows its album cover.
+    if (seen.has(id)) { const kept = out.find(o => o.id === id); if (kept && kept.cover == null && p.cover !== undefined) kept.cover = p.cover; continue }
+    seen.add(id); out.push({ id, at: p.at, artist: p.artist, track: p.track, ...(p.cover !== undefined ? { cover: p.cover } : {}) })
   }
+  for (const o of out) delete o.id
   return out.sort((x, y) => x.at - y.at)
 }
 
@@ -149,7 +151,12 @@ export function parseListens(json) {
     const artist = String(l.track_metadata?.artist_name || '').trim(), track = String(l.track_metadata?.track_name || '').trim()
     if (!Number.isFinite(at) || at <= 0) continue
     if (oldest == null || at < oldest) oldest = at
-    if (artist && track) plays.push({ at, artist, track })
+    // The album cover, when ListenBrainz matched the song to a release: the
+    // Cover Art Archive serves a small front cover by release id.
+    const map = l.track_metadata?.mbid_mapping || {}
+    const rel = map.caa_release_mbid || map.release_mbid || l.track_metadata?.additional_info?.release_mbid || ''
+    const cover = /^[0-9a-f-]{36}$/i.test(String(rel)) ? `https://coverartarchive.org/release/${rel}/front-250` : null
+    if (artist && track) plays.push({ at, artist, track, cover })
   }
   return { plays, oldest }
 }

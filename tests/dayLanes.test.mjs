@@ -27,10 +27,15 @@ eq('the ribbon stops at sleep and does not run through the night', [pc[0].e / H,
 eq('a check-in in the small hours still shows, briefly', L.ribbonPieces([{ at: 4 * H, color: '#111111', width: 8, checkin: {} }, st[1]], z, 13 * H)[0].e, 4 * H + 20 * 60000)
 const U = await import('../src/lib/usage.js')
 eq('first pick-up of the morning', [U.firstUseOn([{ s: 2 * H, e: 2.1 * H }, { s: 8 * H, e: 8.2 * H }, { s: 7.95 * H, e: 8 * H }], 0), U.firstUseOn([{ s: 20 * H, e: 21 * H }], 0)], [7.95 * H, null])
+{
+  const c1 = 'https://coverartarchive.org/release/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/front-250', c2 = c1.replace(/a/g, 'b').replace('coverbrtbrchive', 'coverartarchive')
+  const sm = L.songMarks([{ at: 8 * H, track: 'A1', artist: 'x', cover: c1 }, { at: 8 * H + 3 * 60000, track: 'A2', artist: 'x', cover: c1 }, { at: 8 * H + 6 * 60000, track: 'B1', artist: 'y', cover: c2 }, { at: 8 * H + 9 * 60000, track: 'C1', artist: 'z' }], day)
+  eq('one cover per run from the same album; no cover falls back to the note', sm.map(m => [!!m.cover, m.label]), [[true, '2 songs, from A1 · x'], [true, 'B1 · y'], [false, 'C1 · z']])
+}
 console.log('— ListenBrainz —')
 const M = await import('../src/lib/music.js')
 eq('an empty profile is fine', M.parseListens({ payload: { count: 0, latest_listen_ts: 0, listens: [], oldest_listen_ts: 0, user_id: 'x' } }), { plays: [], oldest: null })
-eq('listens become plays', M.parseListens({ payload: { listens: [{ listened_at: 1700000100, track_metadata: { artist_name: 'Lorde', track_name: 'Liability' } }, { listened_at: 1700000000, track_metadata: { artist_name: '', track_name: 'x' } }] } }), { plays: [{ at: 1700000100000, artist: 'Lorde', track: 'Liability' }], oldest: 1700000000000 })
+eq('listens become plays', M.parseListens({ payload: { listens: [{ listened_at: 1700000100, track_metadata: { artist_name: 'Lorde', track_name: 'Liability' } }, { listened_at: 1700000000, track_metadata: { artist_name: '', track_name: 'x' } }] } }), { plays: [{ at: 1700000100000, artist: 'Lorde', track: 'Liability', cover: null }], oldest: 1700000000000 })
 {
   const pages = [
     { payload: { listens: [{ listened_at: 300, track_metadata: { artist_name: 'A', track_name: 'c' } }, { listened_at: 200, track_metadata: { artist_name: 'A', track_name: 'b' } }] } },
@@ -39,6 +44,8 @@ eq('listens become plays', M.parseListens({ payload: { listens: [{ listened_at: 
   ]
   const urls = []
   const got = await M.fetchListens({ user: 'Lumi X', from: 150000, fetchImpl: async (u) => { urls.push(u); return { json: async () => pages[urls.length - 1] } } })
+  eq('a matched song knows its cover', M.parseListens({ payload: { listens: [{ listened_at: 5, track_metadata: { artist_name: 'A', track_name: 't', mbid_mapping: { release_mbid: '12345678-1234-1234-1234-123456789abc' } } }] } }).plays[0].cover, 'https://coverartarchive.org/release/12345678-1234-1234-1234-123456789abc/front-250')
+  eq('merging keeps the cover, whichever copy had it', M.mergePlays([{ at: 5000, artist: 'A', track: 't' }], [{ at: 5000, artist: 'A', track: 't', cover: 'u' }]), [{ at: 5000, artist: 'A', track: 't', cover: 'u' }])
   eq('pages back with max_ts until it passes what is wanted, oldest first', [got.plays.map(p => p.track), urls.length, /Lumi%20X\/listens\?count=100$/.test(urls[0]), /max_ts=200$/.test(urls[1])], [['b', 'c'], 2, true, true])
 }
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)
