@@ -32,6 +32,12 @@ eq('first pick-up of the morning', [U.firstUseOn([{ s: 2 * H, e: 2.1 * H }, { s:
   const sm = L.songMarks([{ at: 8 * H, track: 'A1', artist: 'x', cover: c1 }, { at: 8 * H + 3 * 60000, track: 'A2', artist: 'x', cover: c1 }, { at: 8 * H + 6 * 60000, track: 'B1', artist: 'y', cover: c2 }, { at: 8 * H + 9 * 60000, track: 'C1', artist: 'z' }], day)
   eq('one cover per run from the same album; no cover falls back to the note', sm.map(m => [!!m.cover, m.label]), [[true, '2 songs, from A1 · x'], [true, 'B1 · y'], [false, 'C1 · z']])
 }
+{
+  const px = (rgb, n) => Array.from({ length: n }, () => [...rgb, 255]).flat()
+  eq('a cover trails its colourful part, not its black background', L.coverColor([...px([0, 0, 0], 100), ...px([230, 40, 60], 20)]), '#e6283c')
+  eq('a grey cover trails grey; nothing to read is grey too', [L.coverColor(px([120, 120, 120], 10)), L.coverColor([])], ['#787878', '#8C96A3'])
+  eq('each album keeps one fallback colour', [L.coverFallbackColor('a') === L.coverFallbackColor('a'), L.coverFallbackColor('a') === L.coverFallbackColor('b')], [true, false])
+}
 console.log('— ListenBrainz —')
 const M = await import('../src/lib/music.js')
 eq('an empty profile is fine', M.parseListens({ payload: { count: 0, latest_listen_ts: 0, listens: [], oldest_listen_ts: 0, user_id: 'x' } }), { plays: [], oldest: null })

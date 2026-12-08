@@ -19,7 +19,7 @@
 // Nothing shows until you ask for it; what you switch on is remembered.
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useMemo, useState } from 'react'
-import { LAYERS, appMarks, songMarks, placeMarks, moodStops, sleepSpans, ribbonPieces } from '../lib/dayLanes.js'
+import { LAYERS, appMarks, songMarks, placeMarks, moodStops, sleepSpans, ribbonPieces, coverColor, coverFallbackColor } from '../lib/dayLanes.js'
 import { dayPath } from '../lib/dayPath.js'
 import { spotName } from '../lib/placeNames.js'
 import { kindOfStop } from '../lib/placeLog.js'
@@ -72,18 +72,49 @@ export function LayerBar({ layers, edge = 0 }) {
   )
 }
 
+// The colour each album cover trails, read off the picture itself and
+// remembered on this device. Until (or unless) the pixels can be read, the
+// album gets a steady colour of its own from its address.
+const COVER_KEY = 'bloom_cover_colors'
+const coverCache = (() => { try { return JSON.parse(localStorage.getItem(COVER_KEY) || '{}') || {} } catch { return {} } })()
+const coverTried = new Set()
+function useCoverColors(urls) {
+  const [, bump] = useState(0)
+  useEffect(() => {
+    for (const url of urls) {
+      if (!url || coverCache[url] || coverTried.has(url)) continue
+      coverTried.add(url)
+      const img = new Image()
+      img.crossOrigin = 'anonymous'
+      img.referrerPolicy = 'no-referrer'
+      img.onload = () => {
+        try {
+          const c = document.createElement('canvas'); c.width = 12; c.height = 12
+          const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, 12, 12)
+          coverCache[url] = coverColor(g.getImageData(0, 0, 12, 12).data)
+          try { const keys = Object.keys(coverCache); if (keys.length > 400) for (const k of keys.slice(0, 100)) delete coverCache[k]; localStorage.setItem(COVER_KEY, JSON.stringify(coverCache)) } catch {}
+          bump(v => v + 1)
+        } catch {}
+      }
+      img.src = url
+    }
+  }, [urls.join('|')])   // eslint-disable-line react-hooks/exhaustive-deps
+  return (url) => coverCache[url] || coverFallbackColor(url)
+}
+
 const clock = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 const span = (m) => (m.e - m.s > 90000 ? `${clock(m.s)} – ${clock(m.e)}` : clock(m.s))
 
 // One lane of marks: an icon, and its trail for as long as it lasted.
 function Lane({ id, marks, frac, right, onTip }) {
+  const colorOf = useCoverColors(marks.map(m => m.cover).filter(Boolean))
   return (
     <div className="layer-lane" data-testid={`lane-${id}`} style={{ right }}>
       {marks.map((m, i) => {
         const a = frac(m.s), b = frac(m.e)
         return (
           <button key={i} type="button" className={`layer-mark ${m.travel ? 'travel' : ''} ${m.cover ? 'cover' : ''}`} aria-label={`${m.label}, ${span(m)}`}
-            style={{ top: `${a * 100}%`, height: `max(18px, ${(b - a) * 100}%)`, right: (m.col || 0) * 12, '--c': m.color }}
+            style={{ top: `${a * 100}%`, height: `max(18px, ${(b - a) * 100}%)`, right: (m.col || 0) * 12, '--c': m.cover ? colorOf(m.cover) : m.color }}
             onClick={(e) => { e.stopPropagation(); onTip({ top: a, right: right + (m.col || 0) * 12 + 26, text: `${m.label} · ${span(m)}` }) }}>
             <span className="layer-trail" />
             {m.cover

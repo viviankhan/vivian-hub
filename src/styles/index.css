@@ -1985,9 +1985,9 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
 .layer-trail { position: absolute; left: 8px; top: 9px; bottom: 0; width: 4px; border-radius: 3px; background: linear-gradient(var(--c), color-mix(in srgb, var(--c) 30%, transparent)); opacity: .85; }
 .layer-mark.travel .layer-trail { background: repeating-linear-gradient(var(--c) 0 5px, transparent 5px 9px); }
 .layer-icon { position: absolute; left: 0; top: 0; width: 20px; height: 20px; border-radius: 50%; background: var(--c); color: #fff; display: flex; align-items: center; justify-content: center; font: 700 9px/1 'DM Sans', sans-serif; letter-spacing: -.2px; box-shadow: 0 1px 4px rgba(20,30,40,.22), 0 0 0 1.5px rgba(255,255,255,.85); }
-/* A song with a known album: its cover, no trail. The note shows underneath until (or unless) the picture loads. */
+/* A song with a known album: its cover, trailing the cover's own colour. The note shows underneath until (or unless) the picture loads. */
 .layer-mark.cover { width: 26px; margin-left: -3px; }
-.layer-mark.cover .layer-trail { display: none; }
+.layer-mark.cover .layer-trail { left: 11px; top: 22px; width: 5px; opacity: .9; }
 .layer-icon.cover { width: 26px; height: 26px; border-radius: 6px; overflow: hidden; }
 .layer-icon.cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .layer-ribbon { position: absolute; left: 7px; width: 20px; padding: 0; border: none; cursor: pointer; pointer-events: auto; opacity: .9; }

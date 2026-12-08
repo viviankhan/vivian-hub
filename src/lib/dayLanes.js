@@ -131,3 +131,31 @@ export function ribbonPieces(stops, sleeps, until) {
   })
   return out
 }
+
+// The colour an album cover leaves behind it. Given the cover's pixels (RGBA
+// bytes, any small size), the average of its more colourful pixels, so a
+// cover that is mostly black or white with one bright shape trails in that
+// shape's colour. Falls back to the plain average, then to grey.
+export function coverColor(data) {
+  let r = 0, g = 0, b = 0, w = 0, ar = 0, ag = 0, ab = 0, n = 0
+  for (let i = 0; i + 3 < (data?.length || 0); i += 4) {
+    if (data[i + 3] < 128) continue
+    const R = data[i], G = data[i + 1], B = data[i + 2]
+    const max = Math.max(R, G, B), min = Math.min(R, G, B)
+    ar += R; ag += G; ab += B; n++
+    const sat = max ? (max - min) / max : 0
+    if (sat < 0.25 || max < 50) continue
+    const k = sat * sat
+    r += R * k; g += G * k; b += B * k; w += k
+  }
+  if (!n) return '#8C96A3'
+  const c = w > n * 0.01 ? [r / w, g / w, b / w] : [ar / n, ag / n, ab / n]
+  return '#' + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('')
+}
+// When the picture's pixels can't be read (the image host doesn't allow it),
+// a steady colour made from the album's address, so each album still has its own.
+export function coverFallbackColor(url) {
+  let h = 0
+  for (const ch of String(url || '')) h = (h * 31 + ch.charCodeAt(0)) % 360
+  return `hsl(${h}, 55%, 58%)`
+}

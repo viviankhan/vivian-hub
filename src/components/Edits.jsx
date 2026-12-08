@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Each album trails its own colour',
+    changes: [
+      'In the songs lane, a cover now leaves a trail for as long as you listened, in the colour of the cover itself (its most colourful part, so a black cover with a red figure trails red)',
+      'If the picture host does not let Bloom read a cover\'s pixels, that album gets a steady colour of its own all the same',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Today is just your day: the location card and the read moved to Informatics; moved times follow you between devices; an optional nightly report',
     changes: [
       'The "where you are" card and the "how you\'re running" card are gone from the top of Today. Places are in Informatics → Places; the read, with sleep, phone, songs and its settings, is in Informatics → How you\'re running',
