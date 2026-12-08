@@ -1396,6 +1396,10 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
   // Recurring instances for this day come from the SAME shared computation the
   // Week and Calendar use, so all three agree. Legacy per-date localStorage
   // deletions (`deleted`) are still honored alongside the new synced skips.
+  // Repeating tasks taken off this day only (skipped, or sent on by a shift):
+  // listed under the place line so one can be put back.
+  const hiddenHere = recurringOccurrencesForDate(recurringTasks, dateKey, recurringExceptions).filter(t => deleted.includes(t.id))
+  const putBack = (id) => setDeleted(prev => { const next = prev.filter(x => x !== id); try { localStorage.setItem('vivian_deleted_' + dateKey, JSON.stringify(next)) } catch {} return next })
   const templateTodos = recurringOccurrencesForDate(recurringTasks, dateKey, recurringExceptions)
     .filter(t=>!deleted.includes(t.id))
     // Merge in an arrival-started timestamp (set when you reach the task's
@@ -3066,6 +3070,23 @@ export default function Today({ locationSlot = null, placesExtras = null, todos,
         </section>
       )}
       <PlacesDay stops={placeStops} dateKey={dateKey} extras={isToday ? placesExtras : null} />
+      {hiddenHere.length > 0 && (
+        <details data-testid="hidden-here" style={{ margin:'0 0 12px', padding:'10px 14px', borderRadius:16, background:'var(--card, white)', border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif' }}>
+          <summary style={{ cursor:'pointer', fontSize:13.5, color:'var(--text)' }}>
+            <b style={{ fontWeight:650 }}>{hiddenHere.length} taken off {isToday ? 'today' : 'this day'}</b>
+            <span style={{ color:'var(--muted)', fontSize:12.5 }}> · {hiddenHere.slice(0, 2).map(t => (t.title || t.text || t.label || 'Task')).join(', ')}{hiddenHere.length > 2 ? '…' : ''}</span>
+          </summary>
+          {hiddenHere.map(t => (
+            <div key={t.id} style={{ display:'flex', alignItems:'center', gap:10, padding:'8px 0 0', fontSize:13.5 }}>
+              <span style={{ color:'var(--muted)', fontSize:12, minWidth:62, fontVariantNumeric:'tabular-nums' }}>{t._time ? fmtTimeLabel(hhmmToMins(t._time)) : 'Any time'}</span>
+              <span style={{ flex:1, minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{t.title || t.text || t.label || 'Task'}</span>
+              <button type="button" data-testid="put-back" onClick={() => putBack(t.id)}
+                style={{ border:'1.5px solid var(--forest)', background:'#fff', color:'var(--forest)', borderRadius:999, padding:'4px 11px', fontFamily:'inherit', fontSize:12, fontWeight:600, cursor:'pointer', flexShrink:0 }}>Put back</button>
+            </div>
+          ))}
+          <div style={{ fontSize:11, color:'var(--muted)', marginTop:8, lineHeight:1.45 }}>Repeating tasks skipped for this day, or moved off it by a schedule shift.</div>
+        </details>
+      )}
       <div className={hasAnytime ? 'today-split' : undefined}>
       {/* Unscheduled tasks — top of the day on mobile, sidebar on desktop. */}
       {hasAnytime && (

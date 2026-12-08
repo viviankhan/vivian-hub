@@ -195,6 +195,20 @@ console.log('\n— the notification opens the session —')
   await ctx.close()
 }
 
+console.log('\n— a task a shift took off today can be put back —')
+{
+  const { ctx, page } = await open({ lateNight: false })
+  await page.evaluate(() => localStorage.setItem('vivian_deleted_2026-12-07', JSON.stringify(['r-mcat'])))
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(1500)
+  for (let i = 0; i < 4 && await page.locator('.mind-scrim').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').first().click(); await page.waitForTimeout(300) }
+  const hid = page.getByTestId('hidden-here')
+  ok('it is listed as taken off today, by name', await hid.isVisible() && /1 taken off today/.test(await hid.innerText()) && /MCAT practice/.test(await hid.innerText()), await hid.innerText().catch(() => 'none'))
+  ok('and is not on the timeline', (await page.locator('[data-task-row], .task-row, body').first().innerText()).split('MCAT practice').length <= 3)
+  await hid.locator('summary').click(); await hid.getByTestId('put-back').click(); await page.waitForTimeout(500)
+  ok('Put back returns it to the day', !(await hid.isVisible()) && JSON.parse(await page.evaluate(() => localStorage.getItem('vivian_deleted_2026-12-07'))).length === 0 && /MCAT practice/.test(await page.locator('body').innerText()))
+  await ctx.close()
+}
+
 console.log('\n— what you were listening to —')
 {
   const { ctx, page } = await open({ lateNight: false })

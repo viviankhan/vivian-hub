@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Find and put back a task that was taken off today',
+    changes: [
+      'When a repeating task has been taken off a day (skipped, or pushed off by a schedule shift), Today now says so under the place line: "1 taken off today · MCAT". Open it and tap Put back to return the task to the day at its usual time',
+      'This is how to recover the tasks the Dec 7 shift removed: that shift hid them from the day and then failed to save them to the next one',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'What you listen to, and what it says about how you are running',
     changes: [
       'Bloom now keeps your listening. Last.fm records every song Spotify plays, whether Bloom is open or not, and Bloom reads it back. Set it up under Settings in the card on Today: three links, then your Last.fm username and a key',
