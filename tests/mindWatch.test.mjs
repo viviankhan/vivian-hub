@@ -222,5 +222,39 @@ console.log('\n— phone use, recorded by the phone —')
   eq('other signals are not app use', U.appSessions([sig('2026-12-06T07:00', 'awake'), sig('2026-12-06T23:00', 'plug')]), [])
 }
 
+console.log('\n— what you were listening to —')
+{
+  const Mu = await load('music.js')
+  const uts = (t) => String(Math.floor(ms(t) / 1000))
+  const tr = (artist, name, t) => ({ artist: { '#text': artist }, name, date: { uts: uts(t) } })
+  const got = Mu.parseRecent({ recenttracks: { '@attr': { totalPages: '3' }, track: [
+    { artist: { '#text': 'A' }, name: 'Now', '@attr': { nowplaying: 'true' } },
+    tr('Charli', 'Speed Drive', '2026-12-06T02:10'), tr('Charli', 'Speed Drive', '2026-12-06T02:06'), tr('Mitski', 'Nobody', '2026-12-06T14:00'),
+    { artist: { '#text': '' }, name: 'No artist', date: { uts: uts('2026-12-06T15:00') } },
+  ] } })
+  eq('Last.fm’s answer is read: plays, the one playing now, the page count', [got.plays.length, got.now, got.pages], [3, { artist: 'A', track: 'Now' }, 3])
+  eq('an error is passed on', Mu.parseRecent({ error: 10, message: 'Invalid API key' }).error, 'Invalid API key')
+  eq('one song alone still parses', Mu.parseRecent({ recenttracks: { track: tr('X', 'Y', '2026-12-06T10:00') } }).plays.length, 1)
+  const merged = Mu.mergePlays(got.plays, [...got.plays, { at: ms('2026-11-01T10:00'), artist: 'Old', track: 'Song' }], { since: ms('2026-11-20T00:00') })
+  eq('merged without repeats, oldest first, old ones dropped', merged.map(p => p.track), ['Speed Drive', 'Speed Drive', 'Nobody'])
+  const by = Mu.musicByDay(merged)
+  eq('a day’s songs, most played first', [by['2026-12-06'].count, by['2026-12-06'].night, by['2026-12-06'].tracks.map(t => [t.track, t.n])], [3, 2, [['Speed Drive', 2], ['Nobody', 1]]])
+  const tags = { 'charli — speed drive': 'manic', 'mitski — nobody': 'depressive' }
+  const signs = Mu.songSigns(by['2026-12-06'], tags)
+  eq('plays of the songs you tied to a state', [signs.manic, signs.depressive, signs.examples.manic], [2, 1, 'Charli — Speed Drive'])
+  const day = (songs, extra = {}) => P.scoreDay({ date: '2026-12-06', moods: [], seen: true, songs, ...extra })
+  eq('songs alone lean a day, with the reason shown', [day({ manic: 2, depressive: 0, mixed: 0, apathetic: 0, examples: { manic: 'Charli — Speed Drive' } }).why.up], [['Played 2 manic songs (Charli — Speed Drive)']])
+  eq('three plays and a late night make it a manic day', day({ manic: 3, depressive: 0, mixed: 0, apathetic: 0, examples: {} }, { night: { late: true, sleepMins: 300, bedText: '4:00 AM' } }).state, 'manic')
+  eq('apathetic songs make an apathetic day', day({ manic: 0, depressive: 0, mixed: 0, apathetic: 4, examples: {} }).state, 'apathetic')
+  eq('your own word can be apathetic too', P.scoreDay({ date: '2026-12-06', moods: [4], self: 'apathetic' }).state, 'apathetic')
+  const sug = Mu.suggestTags({ '2026-12-01': by['2026-12-06'], '2026-12-02': by['2026-12-06'], '2026-12-03': by['2026-12-06'] }, { '2026-12-01': 'manic', '2026-12-02': 'manic', '2026-12-03': 'stable' }, { 'mitski — nobody': 'depressive' })
+  eq('a song that keeps turning up on days you named is offered', sug.map(x => [x.track, x.state, x.days]), [['Speed Drive', 'manic', 2]])
+  const pages = []
+  const fake = async (url) => { pages.push(new URL(url).searchParams.get('page')); return { json: async () => ({ recenttracks: { '@attr': { totalPages: '2' }, track: [tr('A', 'B' + pages.length, '2026-12-06T10:0' + pages.length)] } }) } }
+  const all = await Mu.fetchRecent({ user: 'u', key: 'k', from: ms('2026-12-01T00:00'), fetchImpl: fake })
+  eq('every page is fetched', [pages, all.plays.length], [['1', '2'], 2])
+  eq('no key, no call', (await Mu.fetchRecent({ user: 'u', key: '' })).error, 'Add your Last.fm username and API key first.')
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

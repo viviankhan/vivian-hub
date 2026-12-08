@@ -1,0 +1,132 @@
+// src/lib/music.js
+// ─────────────────────────────────────────────────────────────
+// What you were listening to, and what it says about how you're running.
+//
+// Bloom doesn't record this itself: Last.fm does, all the time, whether or
+// not Bloom is open — Spotify reports every song to it once the two are
+// connected (and a browser add-on can do the same for YouTube on a
+// computer). Bloom reads that history back with your Last.fm username and an
+// API key (components/Mind.jsx → Settings → Listening).
+//
+// You tell Bloom which songs go with which state ("this one is a manic
+// song"). After that, a day with those songs on it counts toward that state
+// in the read (lib/phase.js), with no logging from you.
+//
+//   parseRecent(json)            Last.fm's answer → { plays, now, pages }
+//   mergePlays(a, b)             one list, oldest first, no repeats
+//   musicByDay(plays)            per-day counts and top songs
+//   songSigns(day, tags)         how many plays of each state's songs
+//   suggestTags(byDay, phases, tags)   songs that keep turning up on days you named
+//
+// Pure except fetchRecent. Tested in tests/mindWatch.test.mjs.
+// ─────────────────────────────────────────────────────────────
+import { dayKeyOf, atHour } from './sleep.js'
+
+export const SONG_STATES = ['manic', 'depressive', 'mixed', 'apathetic']
+const API = 'https://ws.audioscrobbler.com/2.0/'
+
+export const trackKey = (artist, track) => `${String(artist || '').trim()} — ${String(track || '').trim()}`.toLowerCase()
+
+const text = (v) => (v && typeof v === 'object' ? (v['#text'] ?? v.name ?? '') : (v ?? ''))
+export function parseRecent(json) {
+  if (!json || json.error) return { plays: [], now: null, pages: 0, error: json?.message || (json ? 'Last.fm said no.' : 'No answer from Last.fm.') }
+  const raw = json.recenttracks?.track
+  const list = Array.isArray(raw) ? raw : raw ? [raw] : []
+  const plays = []
+  let now = null
+  for (const t of list) {
+    const artist = String(text(t.artist)).trim(), track = String(t.name || '').trim()
+    if (!artist || !track) continue
+    if (t['@attr']?.nowplaying === 'true') { now = { artist, track }; continue }
+    const at = Number(t.date?.uts) * 1000
+    if (!Number.isFinite(at) || at <= 0) continue
+    plays.push({ at, artist, track })
+  }
+  return { plays, now, pages: Number(json.recenttracks?.['@attr']?.totalPages) || 1 }
+}
+
+export function mergePlays(a, b, { since = 0 } = {}) {
+  const seen = new Set(), out = []
+  for (const p of [...(a || []), ...(b || [])]) {
+    if (!p || !Number.isFinite(p.at) || p.at < since) continue
+    const id = `${Math.round(p.at / 1000)}|${trackKey(p.artist, p.track)}`
+    if (seen.has(id)) continue
+    seen.add(id); out.push({ at: p.at, artist: p.artist, track: p.track })
+  }
+  return out.sort((x, y) => x.at - y.at)
+}
+
+// → { 'YYYY-MM-DD': { count, firstMs, lastMs, night, tracks: [{ key, artist, track, n }] } }
+// `night` counts plays between midnight and 5 AM.
+export function musicByDay(plays) {
+  const days = {}
+  for (const p of plays || []) {
+    const key = dayKeyOf(p.at)
+    const d = days[key] || (days[key] = { count: 0, firstMs: p.at, lastMs: p.at, night: 0, by: new Map() })
+    d.count++; d.firstMs = Math.min(d.firstMs, p.at); d.lastMs = Math.max(d.lastMs, p.at)
+    if (p.at < atHour(key, 5)) d.night++
+    const k = trackKey(p.artist, p.track)
+    const t = d.by.get(k) || { key: k, artist: p.artist, track: p.track, n: 0 }
+    t.n++; d.by.set(k, t)
+  }
+  const out = {}
+  for (const [key, d] of Object.entries(days)) {
+    out[key] = { count: d.count, firstMs: d.firstMs, lastMs: d.lastMs, night: d.night, tracks: [...d.by.values()].sort((a, b) => b.n - a.n || a.key.localeCompare(b.key)) }
+  }
+  return out
+}
+
+// Plays that day of songs you've tied to a state.
+// → { manic, depressive, mixed, apathetic, examples: { state: 'Artist — Track' } }
+export function songSigns(day, tags = {}) {
+  const out = { manic: 0, depressive: 0, mixed: 0, apathetic: 0, examples: {} }
+  for (const t of day?.tracks || []) {
+    const s = tags[t.key]
+    if (!SONG_STATES.includes(s)) continue
+    out[s] += t.n
+    if (!out.examples[s]) out.examples[s] = `${t.artist} — ${t.track}`
+  }
+  return out
+}
+
+// Songs that keep turning up on days you gave a name to, and aren't tied to
+// anything yet: on at least `minDays` such days, at least two thirds of them
+// the same state.
+export function suggestTags(byDay, phases = {}, tags = {}, { minDays = 2 } = {}) {
+  const tally = new Map()
+  for (const [date, d] of Object.entries(byDay || {})) {
+    const s = phases[date]
+    if (!s) continue
+    for (const t of d.tracks) {
+      const row = tally.get(t.key) || { key: t.key, artist: t.artist, track: t.track, total: 0, by: {} }
+      row.total++; row.by[s] = (row.by[s] || 0) + 1
+      tally.set(t.key, row)
+    }
+  }
+  const out = []
+  for (const row of tally.values()) {
+    if (tags[row.key]) continue
+    const [state, days] = Object.entries(row.by).sort((a, b) => b[1] - a[1])[0]
+    if (!SONG_STATES.includes(state) || days < minDays || days / row.total < 2 / 3) continue
+    out.push({ key: row.key, artist: row.artist, track: row.track, state, days })
+  }
+  return out.sort((a, b) => b.days - a.days).slice(0, 5)
+}
+
+// Everything since `from` (ms), newest pages first, up to `maxPages` × 200.
+export async function fetchRecent({ user, key, from = 0, maxPages = 12, fetchImpl = fetch } = {}) {
+  if (!user || !key) return { plays: [], now: null, error: 'Add your Last.fm username and API key first.' }
+  const all = []
+  let now = null
+  for (let page = 1; page <= maxPages; page++) {
+    const url = `${API}?method=user.getrecenttracks&user=${encodeURIComponent(user)}&api_key=${encodeURIComponent(key)}&format=json&limit=200&page=${page}${from ? `&from=${Math.floor(from / 1000)}` : ''}`
+    let json
+    try { const res = await fetchImpl(url); json = await res.json() } catch { return { plays: all, now, error: 'Couldn’t reach Last.fm.' } }
+    const got = parseRecent(json)
+    if (got.error) return { plays: all, now, error: got.error }
+    if (got.now) now = got.now
+    all.push(...got.plays)
+    if (page >= got.pages || !got.plays.length) break
+  }
+  return { plays: all, now }
+}

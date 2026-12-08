@@ -195,6 +195,46 @@ console.log('\n— the notification opens the session —')
   await ctx.close()
 }
 
+console.log('\n— what you were listening to —')
+{
+  const { ctx, page } = await open({ lateNight: false })
+  // Last.fm, as it answers: newest first, one song playing now.
+  const uts = (d, h, m = 0) => String(Math.floor(new Date(2026, 11, d, h, m).getTime() / 1000))
+  const tr = (artist, name, d, h, m) => ({ artist: { '#text': artist }, name, album: { '#text': '' }, date: { uts: uts(d, h, m) } })
+  let asked = 0
+  await page.route('https://ws.audioscrobbler.com/**', route => {
+    asked++
+    const u = new URL(route.request().url())
+    const ok = u.searchParams.get('user') === 'vivtest' && u.searchParams.get('api_key') === 'k123'
+    route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(ok ? { recenttracks: { '@attr': { totalPages: '1' }, track: [
+      { artist: { '#text': 'Now Artist' }, name: 'Now Song', '@attr': { nowplaying: 'true' } },
+      tr('Charli', 'Speed Drive', 7, 2, 10), tr('Charli', 'Speed Drive', 7, 2, 6), tr('Charli', 'Speed Drive', 7, 1, 58), tr('Mitski', 'Nobody', 7, 8, 30),
+      tr('Phoebe', 'Funeral', 6, 23, 0),
+    ] } } : { error: 10, message: 'Invalid API key' }) })
+  })
+  await page.getByTestId('morning-skip').click().catch(() => {}); await page.waitForTimeout(300)
+  for (let i = 0; i < 4 && await page.locator('.mind-scrim').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').first().click(); await page.waitForTimeout(300) }
+  const card = page.getByTestId('mind-card')
+  await card.locator('.mind-card-head').click(); await page.waitForTimeout(300)
+  ok('says it isn’t connected, with a way in', await page.getByTestId('music-connect').isVisible())
+  await page.getByTestId('music-connect').click(); await page.waitForTimeout(200)
+  ok('the setup has the three links', (await page.getByTestId('music-setup').locator('a').count()) === 3)
+  await page.getByTestId('lastfm-user').fill('vivtest'); await page.getByTestId('lastfm-key').fill('k123'); await page.getByTestId('lastfm-key').blur()
+  await page.waitForTimeout(1200)
+  ok('it reads your plays as soon as both are in', asked >= 1 && /Up to date · 5 plays/.test(await page.getByTestId('music-note').innerText()), `${asked} ${await page.getByTestId('music-note').innerText().catch(() => '')}`)
+  ok('and what’s playing now', /now: Now Artist — Now Song/.test(await page.getByTestId('music-note').innerText()))
+  const music = page.getByTestId('mind-music')
+  ok('today’s songs, most played first', /4 songs/.test(await music.innerText()) && /Speed Drive/.test(await music.getByTestId('song-row').first().innerText()) && /×3/.test(await music.getByTestId('song-row').first().innerText()), await music.innerText())
+  ok('with the small hours counted', /3 between midnight and 5 AM/.test(await music.innerText()))
+  await music.getByTestId('song-row').first().click(); await page.waitForTimeout(200)
+  await music.getByTestId('song-manic').click(); await page.waitForTimeout(400)
+  ok('a song can be tied to a state', (await read(page, 'wellness_mind')).songTags?.['charli — speed drive'] === 'manic', JSON.stringify((await read(page, 'wellness_mind')).songTags))
+  ok('and then it counts toward the day', /Played 3 manic songs \(Charli — Speed Drive\)/.test(await page.getByTestId('mind-pick').innerText()), await page.getByTestId('mind-pick').innerText())
+  await shot(page, '7-listening')
+  ok('the key is kept with your settings', (await read(page, 'wellness_mind')).lastfm?.key === 'k123')
+  await ctx.close()
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 await browser.close(); server.close()
 process.exit(fail ? 1 : 0)

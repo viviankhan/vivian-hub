@@ -17,4 +17,5 @@ alter table place_events drop constraint if exists place_events_kind_check;
 alter table place_events add constraint place_events_kind_check check (
   (kind in ('arrive', 'leave') and task_id is not null)
   or (kind = 'ping' and lat between -90 and 90 and lng between -180 and 180)
-  or (kind = 'signal' and task_id in ('active', 'awake', 'asleep', 'plug', 'unplug')));
+  -- Any signal name: app use arrives as "open:Instagram" / "close:Instagram".
+  or (kind = 'signal' and task_id is not null and length(task_id) <= 60));

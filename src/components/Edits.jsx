@@ -5,6 +5,20 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'What you listen to, and what it says about how you are running',
+    changes: [
+      'Bloom now keeps your listening. Last.fm records every song Spotify plays, whether Bloom is open or not, and Bloom reads it back. Set it up under Settings in the card on Today: three links, then your Last.fm username and a key',
+      'Tap any day in the card to see its songs: how many, from when to when, how many between midnight and 5 AM, most played first',
+      'Tap a song to say which state it goes with: manic, depressive, mixed or apathetic. From then on, a day with those songs on it counts toward that state in the read, and the read shows which songs it went on',
+      'When a song keeps turning up on days you named, Bloom offers to tie it to that state',
+      'Apathetic is now a state of its own: you can call any day apathetic, and apathetic songs can make a day read that way',
+      'YouTube: on a computer the Web Scrobbler browser add-on sends what you play to the same Last.fm account. The YouTube app on a phone cannot report what it plays',
+      'The phone links no longer need deploying by hand: a GitHub Action now deploys the place-hook function and its SQL whenever they change, once a SUPABASE_ACCESS_TOKEN secret is added to the repository',
+      'Fixed: app-use signals with an app name ("open:Instagram") would have been refused by the database. The rule that only allowed five signal names is gone',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'The gym counts, one After Work block, and no ticks for things you weren\'t there for',
     changes: [
       'Arriving somewhere and staying now reads as being there. Before, a drive that ended with your phone going quiet (OwnTracks in "significant" mode stops reporting once you stop) stayed a drive, so an hour at the climbing gym never showed. Now the trip ends at its last check-in and the stay starts there. If that spot is within about 400 m of a place you have named, it is that place',

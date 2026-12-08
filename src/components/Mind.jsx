@@ -29,6 +29,7 @@ import { kindOfStop } from '../lib/placeLog.js'
 import { activityLogs } from '../lib/placeKinds.js'
 import { tripMode, modeMeta, RIDE_EVENT } from '../lib/ride.js'
 import { appSessions, usageByDay, usualMins } from '../lib/usage.js'
+import { SONG_STATES, fetchRecent, mergePlays, musicByDay, songSigns, suggestTags } from '../lib/music.js'
 import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions } from '../lib/wellness.js'
 import {
   buildMarks, findNight, recentNights, isLateNight, lateStreak, usualBedOffset, fixedNight, withNightFixes,
@@ -37,6 +38,7 @@ import {
 import { normalizeMind, pruneMind, missedTasks, isStudy, lateArrivals, nextPrompt, promptAbout } from '../lib/mind.js'
 import { scoreDay, currentRead, readLine, median, STATES, STATE_META, NIGHT_REASONS, RESTED } from '../lib/phase.js'
 
+const MUSIC_CACHE = 'bloom_music_cache', MUSIC_KEEP_DAYS = 30
 const HISTORY_DAYS = 28
 const SNOOZE_MS = 2 * 3600000
 const hm = (mins) => (mins < 60 ? `${mins}m` : mins % 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${Math.floor(mins / 60)}h`)
@@ -91,6 +93,44 @@ export function useMindWatch({
   // Phone use the phone reported by itself (lib/usage.js).
   const sessions = useMemo(() => appSessions(placeEvents), [placeEvents])
   const usage = useMemo(() => usageByDay(sessions), [sessions])
+  // What you listened to: read back from Last.fm (lib/music.js), kept on this
+  // device between visits so only what's new is fetched.
+  const [plays, setPlays] = useState(() => { try { return mergePlays(JSON.parse(localStorage.getItem(MUSIC_CACHE) || '[]'), []) } catch { return [] } })
+  const [musicNote, setMusicNote] = useState('')
+  const lastfmUser = mind?.lastfm?.user || '', lastfmKey = mind?.lastfm?.key || ''
+  const syncing = useRef(false)
+  const syncMusic = useCallback(async () => {
+    if (!lastfmUser || !lastfmKey || syncing.current) return
+    syncing.current = true
+    try {
+      const keepFrom = Date.now() - MUSIC_KEEP_DAYS * 86400000
+      const have = mergePlays(playsRef.current, [], { since: keepFrom })
+      // From an hour before the newest one held, so nothing at the join is missed.
+      const from = have.length ? have[have.length - 1].at - 3600000 : keepFrom
+      const got = await fetchRecent({ user: lastfmUser, key: lastfmKey, from })
+      const next = mergePlays(have, got.plays, { since: keepFrom })
+      setPlays(next)
+      try { localStorage.setItem(MUSIC_CACHE, JSON.stringify(next)) } catch {}
+      setMusicNote(got.error ? got.error : `Up to date · ${next.length} plays in the last ${MUSIC_KEEP_DAYS} days${got.now ? ` · now: ${got.now.artist} — ${got.now.track}` : ''}`)
+    } finally { syncing.current = false }
+  }, [lastfmUser, lastfmKey])
+  const playsRef = useRef(plays)
+  playsRef.current = plays
+  useEffect(() => {
+    if (!lastfmUser || !lastfmKey) return
+    syncMusic()
+    const id = setInterval(syncMusic, 20 * 60000)
+    const onVis = () => { if (document.visibilityState === 'visible') syncMusic() }
+    document.addEventListener('visibilitychange', onVis)
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', onVis) }
+  }, [lastfmUser, lastfmKey, syncMusic])
+  const music = useMemo(() => musicByDay(plays), [plays])
+  const songTags = mind?.songTags
+  const tagSong = useCallback((key, state) => saveMind(m => {
+    const next = { ...(m.songTags || {}) }
+    if (!state || next[key] === state) delete next[key]; else next[key] = state
+    return { ...m, songTags: next }
+  }), [saveMind])
   const marks = useMemo(() => buildMarks({ visits: presenceVisits(), events: placeEvents, sessions }), [placeEvents, sessions, now, presenceVer])
   // What Bloom saw, with your own times for a night laid over it.
   const nightFix = mind?.nightFix
@@ -201,10 +241,11 @@ export function useMindWatch({
         tasksDone: doneBy.get(key) || 0, tasksUsual: usual,
         scheduled: plan.scheduled, missed: plan.missed, missedStudy: plan.missedStudy,
         seen: key === today || !firstMark || key < firstMark ? null : marks.some(m => m.e >= a && m.s < b),
+        songs: music[key] ? songSigns(music[key], mind.songTags) : null,
         self: mind.phases[key] || null,
       })
     })
-  }, [mind, effects, episodes, checkins, log, marks, nights, planHistory, today, now, rules.lateAfter])
+  }, [mind, effects, episodes, checkins, log, marks, nights, planHistory, today, now, rules.lateAfter, music])
   const read = useMemo(() => currentRead(days), [days])
   const setPhase = useCallback((state, date = today) => saveMind(m => {
     const phases = { ...m.phases }
@@ -273,7 +314,10 @@ export function useMindWatch({
 
   const card = mind ? (
     <MindCard read={read} days={days} today={today} lastNight={lastNight} usualBed={usualBedOffset(nights)}
-      rules={rules} usage={usage} phases={mind.phases} fixes={mind.nightFix || {}} nights={nights} onNightFix={saveNightFix} onPhase={setPhase}
+      rules={rules} usage={usage} music={music} songTags={songTags || {}} onTagSong={tagSong}
+      lastfm={mind.lastfm} musicNote={musicNote} onSyncMusic={syncMusic}
+      onLastfm={(patch) => saveMind(m => ({ ...m, lastfm: { ...(m.lastfm || {}), ...patch } }))}
+      phases={mind.phases} fixes={mind.nightFix || {}} nights={nights} onNightFix={saveNightFix} onPhase={setPhase}
       onRules={(patch) => saveMind(m => ({ ...m, rules: { ...m.rules, ...patch } }))}
       onMorning={() => setForced(true)} />
   ) : null
@@ -398,6 +442,55 @@ function LateNightSheet({ prompt, options, myReasons = [], onSave, onLater, onNe
 }
 
 // ── Bloom's read ───────────────────────────────────────────────
+// The songs of one day, each with the state you've tied it to. Tap a song to
+// say "this is a manic song"; that then counts on every day it plays.
+function Listening({ day, any, connected, tags, onTag, suggestions = [], onSetup }) {
+  const [open, setOpen] = useState(null)
+  const [all, setAll] = useState(false)
+  const chips = (key) => (
+    <span className="song-tags" data-testid="song-tags">
+      {SONG_STATES.map(s => (
+        <button key={s} type="button" className={`mind-chip sm ${tags[key] === s ? 'on' : ''}`} aria-pressed={tags[key] === s} data-testid={`song-${s}`}
+          style={tags[key] === s ? { borderColor: STATE_META[s].color, background: `color-mix(in srgb, ${STATE_META[s].color} 24%, #fff)` } : undefined}
+          onClick={() => { onTag(key, s); setOpen(null) }}>{STATE_META[s].label}</button>
+      ))}
+    </span>
+  )
+  if (!connected) return <div className="mind-night">Not connected. <button type="button" className="mind-link inline" data-testid="music-connect" onClick={onSetup}>Set up listening</button> and Bloom keeps the record of what you play.</div>
+  if (!day) return <div className="mind-night">{any ? 'Nothing played this day.' : 'No plays have come through yet. Play a song on Spotify, then tap “Check now” in Settings.'}</div>
+  const rows = all ? day.tracks : day.tracks.slice(0, 6)
+  return (
+    <div data-testid="mind-music">
+      <div className="mind-night">{day.count} song{day.count === 1 ? '' : 's'} · {fmtClock(day.firstMs)} to {fmtClock(day.lastMs)}{day.night ? ` · ${day.night} between midnight and 5 AM` : ''}</div>
+      <ul className="song-list">
+        {rows.map(t => (
+          <li key={t.key}>
+            <button type="button" className="song-row" data-testid="song-row" aria-expanded={open === t.key} onClick={() => setOpen(open === t.key ? null : t.key)}>
+              <span className="song-dot" style={{ background: tags[t.key] ? STATE_META[tags[t.key]].color : 'transparent', borderColor: tags[t.key] ? STATE_META[tags[t.key]].color : 'var(--border)' }} aria-hidden="true" />
+              <span className="song-name"><b>{t.track}</b> · {t.artist}</span>
+              <span className="song-n">{t.n > 1 ? `×${t.n}` : ''}{tags[t.key] ? ` ${STATE_META[tags[t.key]].short}` : ''}</span>
+            </button>
+            {open === t.key && chips(t.key)}
+          </li>
+        ))}
+      </ul>
+      {day.tracks.length > 6 && <button type="button" className="mind-link" onClick={() => setAll(a => !a)}>{all ? 'Show fewer' : `All ${day.tracks.length} songs`}</button>}
+      {suggestions.length > 0 && (
+        <div className="mind-note" data-testid="song-suggest">
+          Keeps turning up on days you named:
+          {suggestions.map(s => (
+            <span key={s.key} className="song-suggest">
+              {s.track} · {s.artist} — {s.days} {STATE_META[s.state].short} days
+              <button type="button" className="mind-link inline" onClick={() => onTag(s.key, s.state)}>Call it a {STATE_META[s.state].short} song</button>
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="mind-note">Tap a song to say which state it goes with. Bloom then counts it on any day it plays.</div>
+    </div>
+  )
+}
+
 // "41 opens · about 2h 50m · 6:58 AM to 4:52 AM · 35m after midnight · TikTok 1h 20m, Instagram 40m"
 function usageLine(usage, key) {
   const d = usage[key]
@@ -445,7 +538,7 @@ function NightFix({ date, night, fix, onSave }) {
 const dayWord = (key, today) => (key === today ? 'today' : key === shiftDay(today, -1) ? 'yesterday' : new Date(key + 'T12:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }))
 const nextDayWord = (key) => new Date(shiftDay(key, 1) + 'T12:00').toLocaleDateString('en-US', { weekday: 'long' })
 
-function MindCard({ read, days, today, lastNight, usualBed, rules, usage = {}, phases = {}, fixes = {}, nights = [], onNightFix, onPhase, onRules, onMorning }) {
+function MindCard({ read, days, today, lastNight, usualBed, rules, usage = {}, music = {}, songTags = {}, onTagSong, lastfm, musicNote, onSyncMusic, onLastfm, phases = {}, fixes = {}, nights = [], onNightFix, onPhase, onRules, onMorning }) {
   const [pick, setPick] = useState(today)
   const picked = days.find(d => d.date === pick) || days[days.length - 1] || { date: today, why: { up: [], down: [] } }
   const pickedNight = picked.date === today ? null : (nights.find(n => n.date === picked.date) || null)
@@ -497,6 +590,9 @@ function MindCard({ read, days, today, lastNight, usualBed, rules, usage = {}, p
           </div>
           <div className="mind-kicker">Phone use · {dayWord(picked.date, today).split(',')[0]}</div>
           <div className="mind-night" data-testid="mind-usage">{usageLine(usage, picked.date)}</div>
+          <div className="mind-kicker">Listening · {dayWord(picked.date, today).split(',')[0]}</div>
+          <Listening day={music[picked.date]} any={Object.keys(music).length > 0} connected={!!(lastfm?.user && lastfm?.key)} tags={songTags} onTag={onTagSong}
+            suggestions={suggestTags(music, phases, songTags)} onSetup={() => setSettings(true)} />
           {picked.date !== today && (
             <>
               <div className="mind-kicker">{dayWord(picked.date, today).split(',')[0]} night into {nextDayWord(picked.date)}</div>
@@ -518,7 +614,7 @@ function MindCard({ read, days, today, lastNight, usualBed, rules, usage = {}, p
             <button type="button" className="mind-link" data-testid="mind-morning" onClick={onMorning}>Start the morning session</button>
             <button type="button" className="mind-link" data-testid="mind-settings" onClick={() => setSettings(s => !s)}>{settings ? 'Hide settings' : 'Settings'}</button>
           </div>
-          {settings && <MindSettings rules={rules} onRules={onRules} />}
+          {settings && <MindSettings rules={rules} onRules={onRules} lastfm={lastfm} musicNote={musicNote} onSyncMusic={onSyncMusic} onLastfm={onLastfm} />}
         </div>
       )}
     </section>
@@ -532,7 +628,9 @@ function Toggle({ on, onChange, children }) {
     </button>
   )
 }
-function MindSettings({ rules, onRules }) {
+function MindSettings({ rules, onRules, lastfm, musicNote, onSyncMusic, onLastfm }) {
+  const [lfUser, setLfUser] = useState(lastfm?.user || '')
+  const [lfKey, setLfKey] = useState(lastfm?.key || '')
   const [mantra, setMantra] = useState(rules.mantra)
   const [words, setWords] = useState(rules.studyWords.join(', '))
   return (
@@ -555,6 +653,24 @@ function MindSettings({ rules, onRules }) {
         <span>Mantra</span>
         <textarea rows={3} value={mantra} onChange={e => setMantra(e.target.value)} onBlur={() => onRules({ mantra })} />
       </label>
+      <div className="mind-field wide" data-testid="music-setup">
+        <span><b style={{ color: 'var(--text)' }}>Listening (Spotify, and YouTube on a computer)</b></span>
+        <ol className="mind-steps">
+          <li>Make a free account at <a href="https://www.last.fm/join" target="_blank" rel="noreferrer">last.fm/join</a>. Last.fm keeps the record of every song, whether Bloom is open or not.</li>
+          <li>Connect Spotify: <a href="https://www.last.fm/settings/applications" target="_blank" rel="noreferrer">last.fm/settings/applications</a> → Spotify Scrobbling → Connect.</li>
+          <li>Get a key: <a href="https://www.last.fm/api/account/create" target="_blank" rel="noreferrer">last.fm/api/account/create</a>. Only “Application name” is needed (call it Bloom). Copy the <b>API key</b> it shows.</li>
+          <li>Put your Last.fm username and that key here.</li>
+        </ol>
+        <input type="text" value={lfUser} placeholder="Last.fm username" autoCapitalize="off" autoCorrect="off" data-testid="lastfm-user"
+          onChange={e => setLfUser(e.target.value)} onBlur={() => onLastfm({ user: lfUser.trim() })} />
+        <input type="text" value={lfKey} placeholder="Last.fm API key" autoCapitalize="off" autoCorrect="off" data-testid="lastfm-key"
+          onChange={e => setLfKey(e.target.value)} onBlur={() => onLastfm({ key: lfKey.trim() })} />
+        <div className="mind-links left">
+          <button type="button" className="mind-link" data-testid="music-sync" disabled={!lfUser.trim() || !lfKey.trim()} onClick={onSyncMusic}>Check now</button>
+        </div>
+        {musicNote && <span data-testid="music-note">{musicNote}</span>}
+        <span>YouTube: on a computer, the Web Scrobbler browser add-on sends what you play to the same Last.fm account. The YouTube app on a phone can’t report what it plays, to Bloom or anything else. Your Last.fm listening is visible on your Last.fm profile, so pick a username you’re fine with.</span>
+      </div>
       <label className="mind-field wide">
         <span>Words that mean studying (a missed task with one counts as skipped study)</span>
         <input type="text" value={words} onChange={e => setWords(e.target.value)}

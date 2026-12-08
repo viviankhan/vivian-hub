@@ -17,11 +17,12 @@
 // Pure: tests/phase.test.mjs.
 // ─────────────────────────────────────────────────────────────
 
-export const STATES = ['manic', 'depressive', 'mixed', 'stable']
+export const STATES = ['manic', 'depressive', 'mixed', 'apathetic', 'stable']
 export const STATE_META = {
   manic:      { label: 'Manic',      short: 'manic',      color: '#E8A04C', blurb: 'running high' },
   depressive: { label: 'Depressive', short: 'depressive', color: '#7E92C2', blurb: 'running low' },
   mixed:      { label: 'Mixed',      short: 'mixed',      color: '#B07CC6', blurb: 'high and low at once' },
+  apathetic:  { label: 'Apathetic',  short: 'apathetic',  color: '#9AA5A0', blurb: 'flat, not caring' },
   stable:     { label: 'Stable',     short: 'stable',     color: '#7BB79A', blurb: 'steady' },
   unclear:    { label: 'Unclear',    short: 'unclear',    color: '#C9CED6', blurb: 'a few signs, nothing settled' },
   unknown:    { label: 'No read',    short: 'no read',    color: '#E6E8EC', blurb: 'not enough to go on' },
@@ -76,7 +77,8 @@ const hm = (mins) => (mins % 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `$
 //     scheduled, missed             timed things planned / not done
 //     missedStudy: [title]          study you skipped (MCAT…)
 //     seen:       true|false|null   did you open Bloom at all (null = today / unknown)
-//     self:       'manic'|'depressive'|'mixed'|'stable'|null   what YOU said it was
+//     songs:      { manic, depressive, mixed, apathetic, examples } | null   plays of songs you tied to a state
+//     self:       'manic'|'depressive'|'mixed'|'apathetic'|'stable'|null   what YOU said it was
 //   }
 // → { date, up, down, state, why: { up: [text], down: [text] }, hasData, confirmed }
 export function scoreDay(f) {
@@ -125,6 +127,19 @@ export function scoreDay(f) {
     else if (DOWN_CONDITION.test(name)) add(down, 2, `You logged “${name}”`)
   }
 
+  // Songs you've tied to a state (lib/music.js): three plays count double.
+  let flat = 0
+  const songs = f.songs || null
+  if (songs) {
+    const pts = (n) => (n >= 3 ? 2 : n >= 1 ? 1 : 0)
+    const say = (s, n) => `Played ${n} ${s} song${n === 1 ? '' : 's'}${songs.examples?.[s] ? ` (${songs.examples[s]})` : ''}`
+    if (songs.manic) add(up, pts(songs.manic), say('manic', songs.manic))
+    if (songs.depressive) add(down, pts(songs.depressive), say('depressive', songs.depressive))
+    if (songs.mixed) { add(up, pts(songs.mixed), say('mixed', songs.mixed)); add(down, pts(songs.mixed), say('mixed', songs.mixed)) }
+    if (songs.apathetic) { flat = pts(songs.apathetic); add(down, 1, say('apathetic', songs.apathetic)) }
+    if (songs.manic || songs.depressive || songs.mixed || songs.apathetic) hasData = true
+  }
+
   const usual = Number.isFinite(f.tasksUsual) ? f.tasksUsual : null
   if (usual != null && usual >= 3 && Number.isFinite(f.tasksDone)) {
     if (f.tasksDone >= usual * 1.6 && f.tasksDone >= usual + 3) { add(up, 1, `Finished ${f.tasksDone} things (you usually finish about ${Math.round(usual)})`); hasData = true }
@@ -143,6 +158,7 @@ export function scoreDay(f) {
     if (upPts >= DAY_THRESHOLD && downPts >= DAY_THRESHOLD) state = 'mixed'
     else if (upPts >= DAY_THRESHOLD) state = 'manic'
     else if (downPts >= DAY_THRESHOLD) state = 'depressive'
+    else if (flat >= 2) state = 'apathetic'
     else if (upPts >= 2 || downPts >= 2) state = 'unclear'
     else state = 'stable'
   }
@@ -171,6 +187,7 @@ export function currentRead(days, { window = 5 } = {}) {
   else if (count('mixed') >= 2 || (count('manic') >= 2 && count('depressive') >= 2)) state = 'mixed'
   else if (count('manic') + count('mixed') >= 2 && count('manic') >= count('depressive')) state = 'manic'
   else if (count('depressive') + count('mixed') >= 2) state = 'depressive'
+  else if (count('apathetic') >= 2) state = 'apathetic'
   else if (count('stable') >= Math.max(2, Math.ceil(known.length / 2))) state = 'stable'
   else state = 'unclear'
 
@@ -182,12 +199,12 @@ export function currentRead(days, { window = 5 } = {}) {
     for (let i = all.length - 1; i >= 0; i--) {
       const d = all[i]
       if (d.state === 'unknown' || d.state === 'unclear') { if (run === 0 && i < all.length - 3) break; continue }
-      const same = d.state === state || (state === 'mixed' && (d.state === 'manic' || d.state === 'depressive')) || (d.state === 'mixed' && state !== 'stable')
+      const same = d.state === state || (state === 'mixed' && (d.state === 'manic' || d.state === 'depressive')) || (d.state === 'mixed' && state !== 'stable' && state !== 'apathetic')
       if (!same) break
       run++; since = d.date
     }
   }
-  const sides = state === 'manic' ? ['up'] : state === 'depressive' ? ['down'] : state === 'stable' ? [] : ['up', 'down']
+  const sides = state === 'manic' ? ['up'] : (state === 'depressive' || state === 'apathetic') ? ['down'] : state === 'stable' ? [] : ['up', 'down']
   const why = []
   for (const d of [...recent].reverse()) for (const side of sides) for (const t of d.why[side]) if (!why.includes(t)) why.push(t)
   return { state, days: run, since, why: why.slice(0, 6), enough: known.length >= 2, confirmed: !!lastSaid && state === lastSaid.state }

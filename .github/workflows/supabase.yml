@@ -1,0 +1,72 @@
+name: Deploy Supabase (place-hook)
+
+# Bloom's phone links (location check-ins, phone signals, app use) arrive at
+# the place-hook Edge Function. Until now a change to it had to be deployed by
+# hand:  supabase functions deploy place-hook  — and its SQL pasted into the
+# SQL Editor. This does both whenever either changes on main.
+#
+# It needs ONE secret that isn't in the repo yet:
+#   SUPABASE_ACCESS_TOKEN — supabase.com/dashboard/account/tokens → Generate
+#   new token, then GitHub → Settings → Secrets and variables → Actions → New
+#   repository secret. Until it exists this workflow says so and does nothing.
+# The project is read from the VITE_SUPABASE_URL secret the site already uses.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/functions/place-hook/**'
+      - 'supabase/config.toml'
+      - 'supabase_phone_signals.sql'
+      - '.github/workflows/supabase.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+    steps:
+      - name: Is the token there?
+        id: have
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_URL" ]; then
+            echo "::notice::Nothing deployed: add the SUPABASE_ACCESS_TOKEN secret (see the top of .github/workflows/supabase.yml)."
+            echo "ok=no" >> "$GITHUB_OUTPUT"
+          else
+            ref=$(echo "$SUPABASE_URL" | sed -E 's#^https?://([^.]+)\..*#\1#')
+            echo "ref=$ref" >> "$GITHUB_OUTPUT"
+            echo "ok=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.have.outputs.ok == 'yes'
+      - uses: supabase/setup-cli@v1
+        if: steps.have.outputs.ok == 'yes'
+        with:
+          version: latest
+      - name: Deploy place-hook
+        if: steps.have.outputs.ok == 'yes'
+        run: supabase functions deploy place-hook --project-ref "${{ steps.have.outputs.ref }}"
+      # Safe to re-run: it only replaces one check constraint.
+      - name: Apply supabase_phone_signals.sql
+        if: steps.have.outputs.ok == 'yes'
+        continue-on-error: true
+        run: |
+          body=$(jq -Rs '{query: .}' < supabase_phone_signals.sql)
+          code=$(curl -sS -o out.json -w '%{http_code}' -X POST \
+            "https://api.supabase.com/v1/projects/${{ steps.have.outputs.ref }}/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' -d "$body")
+          if [ "$code" -ge 300 ]; then
+            echo "::warning::The SQL was not applied (HTTP $code). Paste supabase_phone_signals.sql into Supabase → SQL Editor once."
+            cat out.json; exit 1
+          fi
+          echo "SQL applied."

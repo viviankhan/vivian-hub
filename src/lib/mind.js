@@ -57,7 +57,9 @@ export function normalizeMind(blob) {
     },
     answered: obj(b.answered),
     nights: obj(b.nights),
-    nightFix: obj(b.nightFix),   // { 'YYYY-MM-DD': { bed, wake, at } } — your own times for a night
+    nightFix: obj(b.nightFix),
+    songTags: obj(b.songTags),   // { 'artist — track': 'manic' | 'depressive' | 'mixed' | 'apathetic' }
+    lastfm: { user: String(obj(b.lastfm).user || '').trim(), key: String(obj(b.lastfm).key || '').trim() },   // { 'YYYY-MM-DD': { bed, wake, at } } — your own times for a night
     myReasons: (Array.isArray(b.myReasons) ? b.myReasons : []).map(t => String(t || '').trim()).filter(Boolean).slice(0, 12),
     phases: obj(b.phases),
     mornings: obj(b.mornings),
