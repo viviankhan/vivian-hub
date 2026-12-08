@@ -5,6 +5,13 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'The cloud faces step down in order',
+    changes: [
+      'The purple cloud (second lowest) had slanted, angry-looking eyes and read as lower than the blue one. Now the blue cloud is plainly the lowest (sad brows, a deep frown, a tear) and the purple one is just a little down',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Feelings: hold to edit the set, the same as conditions',
     changes: [
       'Holding a feeling chip no longer selects its text. It puts the whole set into edit mode: every chip wiggles with a ✕, you remove as many as you like, then tap Done',

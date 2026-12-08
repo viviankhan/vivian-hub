@@ -278,8 +278,12 @@ function starPath(x, y, r) {
 // Per-mood pigment + which features to draw. Colors follow the Quabble palette,
 // mapped onto Bloom's 1..5 scale (rough→great).
 const BLOBS = {
-  1: { seed: 7,  sq: 1.08, fill: '#BFDDF3', pool: '#A4CBEA', cheek: '#A9CFEE', cheekO: 0.0, eyes: 'dots',    mouth: 'worry' },
-  2: { seed: 23, sq: 0.94, fill: '#CBB9EC', pool: '#B29BE1', cheek: '#B29BE1', cheekO: 0.5, eyes: 'annoyed', mouth: 'frown' },
+  // The faces step down in order: the lowest is plainly sad (brows tilted up
+  // in the middle, a deep frown, a tear); the next is just a bit down. (It
+  // used to be the other way round: the second wore angry slanted eyes and
+  // read as lower than the first.)
+  1: { seed: 7,  sq: 1.08, fill: '#BFDDF3', pool: '#A4CBEA', cheek: '#A9CFEE', cheekO: 0.0, eyes: 'sad',     mouth: 'deepfrown' },
+  2: { seed: 23, sq: 0.94, fill: '#CBB9EC', pool: '#B29BE1', cheek: '#B29BE1', cheekO: 0.5, eyes: 'dots',    mouth: 'downturn' },
   3: { seed: 41, sq: 1.00, fill: '#F5D9A6', pool: '#EECB8B', cheek: '#EFC98A', cheekO: 0.0, eyes: 'dots',    mouth: 'flat'  },
   4: { seed: 5,  sq: 0.98, fill: '#F6BAD0', pool: '#EFA3BD', cheek: '#EE97B6', cheekO: 0.85, eyes: 'happy',  mouth: 'smile' },
   5: { seed: 63, sq: 0.95, fill: '#BEE0A2', pool: '#A6D188', cheek: '#A6D188', cheekO: 0.3, eyes: 'squish',  mouth: 'grin'  },
@@ -289,6 +293,11 @@ function Eyes({ kind }) {
   const s = { fill: 'none', stroke: FEAT, strokeWidth: 3, strokeLinecap: 'round', strokeLinejoin: 'round' }
   if (kind === 'dots') return <>
     <circle cx="38" cy="49" r="2.9" fill={FEAT} /><circle cx="62" cy="49" r="2.9" fill={FEAT} />
+  </>
+  if (kind === 'sad') return <>
+    <path d="M31,44 L43,40" {...s} strokeWidth="2.6" /><path d="M69,44 L57,40" {...s} strokeWidth="2.6" />
+    <circle cx="38" cy="50" r="2.9" fill={FEAT} /><circle cx="62" cy="50" r="2.9" fill={FEAT} />
+    <path d="M67,55 q-3,5 0,7.5 q3,-2.5 0,-7.5 z" fill="#8FC3EE" stroke="none" />
   </>
   if (kind === 'annoyed') return <>
     <path d="M33,47 L44,50" {...s} /><path d="M67,47 L56,50" {...s} />
@@ -305,6 +314,8 @@ function Mouth({ kind }) {
   const s = { fill: 'none', stroke: FEAT, strokeLinecap: 'round', strokeLinejoin: 'round' }
   if (kind === 'worry') return <path d="M41,63 q3,-4 6,0 q3,4 6,0 q3,-4 6,0" strokeWidth="2.6" {...s} />
   if (kind === 'frown') return <path d="M40,66 Q50,59 60,66" strokeWidth="2.8" {...s} />
+  if (kind === 'deepfrown') return <path d="M39,69 Q50,58 61,69" strokeWidth="3" {...s} />
+  if (kind === 'downturn')  return <path d="M43,65 Q50,61.5 57,65" strokeWidth="2.6" {...s} />
   if (kind === 'flat')  return <path d="M45,63 Q50,66 55,63" strokeWidth="2.6" {...s} />
   if (kind === 'smile') return <path d="M42,62 Q50,69 58,62" strokeWidth="2.8" {...s} />
   if (kind === 'grin')  return <path d="M39,60 Q50,74 61,60" strokeWidth="3.4" {...s} />
