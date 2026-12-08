@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-08',
+    summary: 'Feelings: hold to edit the set, the same as conditions',
+    changes: [
+      'Holding a feeling chip no longer selects its text. It puts the whole set into edit mode: every chip wiggles with a ✕, you remove as many as you like, then tap Done',
+      'The same in the Wellness tab\'s check-in',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Settings, cut down',
     changes: [
       'The bar at the bottom of Settings went from eleven sections to six: Look, Reminders, Calendars, Labels, Account, More',

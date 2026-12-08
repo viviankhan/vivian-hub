@@ -194,14 +194,16 @@ function EmotionPicker({ options, selected, onToggle, onAdd, onDelete }) {
   const [color, setColor] = useState(EMOTION_PALETTE[0])
   const holdRef = useRef(null)
   const longFired = useRef(false)
-  const startHold = (id) => { longFired.current = false; clearTimeout(holdRef.current); holdRef.current = setTimeout(() => { longFired.current = true; setArmed(id) }, 450) }
+  const startHold = (id) => { longFired.current = false; clearTimeout(holdRef.current); holdRef.current = setTimeout(() => { longFired.current = true; setArmed(null); setEditing(true) }, 450) }
   const endHold = () => clearTimeout(holdRef.current)
-  const chipClick = (id) => { if (longFired.current) { longFired.current = false; return } if (armed) { setArmed(null); return } onToggle(id) }
+  // Hold a feeling and the whole set wiggles with a ✕ each, until Done.
+  const [editing, setEditing] = useState(false)
+  const chipClick = (id) => { if (longFired.current) { longFired.current = false; return } if (editing) return; if (armed) { setArmed(null); return } onToggle(id) }
   const openAdd = () => { setArmed(null); setColor(EMOTION_PALETTE[Math.floor(Math.random() * EMOTION_PALETTE.length)]); setAdding(true) }
   const commit = () => { if (name.trim()) onAdd(name, color); setName(''); setAdding(false) }
   return (
     <>
-      <div className="wl-emotions" onClick={() => setArmed(null)}>
+      <div className={`wl-emotions ${editing ? 'editing' : ''}`} onClick={() => setArmed(null)}>
         {options.map(e => {
           const on = selected.includes(e.id)
           return (
@@ -214,15 +216,16 @@ function EmotionPicker({ options, selected, onToggle, onAdd, onDelete }) {
                 <span className="wl-emo-dot" style={{ background: e.color }} />
                 {e.name}
               </button>
-              {armed === e.id && (
-                <button className="rail-emo-del" title="Remove this emotion"
+              {(armed === e.id || editing) && (
+                <button className="rail-emo-del" title="Remove this emotion" aria-label={`Remove ${e.name}`}
                   onClick={ev => { ev.stopPropagation(); onDelete(e.id); setArmed(null) }}>✕</button>
               )}
             </span>
           )
         })}
-        {!adding && <button className="rail-emo-add" title="Add a unique emotion" onClick={(ev) => { ev.stopPropagation(); openAdd() }}>＋</button>}
+        {!adding && !editing && <button className="rail-emo-add" title="Add a unique emotion" onClick={(ev) => { ev.stopPropagation(); openAdd() }}>＋</button>}
       </div>
+      {editing && <button type="button" className="rail-log" style={{ marginTop: 10 }} onClick={(ev) => { ev.stopPropagation(); setEditing(false) }}>Done</button>}
       {adding && (
         <div className="rail-emo-adder">
           <div className="rail-emo-adder-row">

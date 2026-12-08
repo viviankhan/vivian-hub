@@ -915,11 +915,14 @@ function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions: option
   const startHold = (id) => {
     longFired.current = false
     clearTimeout(holdRef.current)
-    holdRef.current = setTimeout(() => { longFired.current = true; setArmed(id) }, 450)
+    holdRef.current = setTimeout(() => { longFired.current = true; setArmed(null); setEditingEmos(true) }, 450)
   }
   const endHold = () => clearTimeout(holdRef.current)
+  // Hold a feeling and the whole set wiggles with a ✕ each, until Done.
+  const [editingEmos, setEditingEmos] = useState(false)
   const chipClick = (id) => {
     if (longFired.current) { longFired.current = false; return }  // the press was a long-press
+    if (editingEmos) return
     if (armed) { setArmed(null); return }                        // a tap elsewhere disarms
     toggleEmo(id)
   }
@@ -955,7 +958,7 @@ function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions: option
               which kind of low or high this is — with the ones that fit the
               cloud first. The why is one more tap, and never required. */}
           <div className="rail-emos-ask">What kind? <span>optional · up to 4</span></div>
-                <div className="rail-emos" data-testid="sub-moods" onClick={e => e.stopPropagation()}>
+                <div className={`rail-emos ${editingEmos ? 'editing' : ''}`} data-testid="sub-moods" onClick={e => e.stopPropagation()}>
                   {emotionsForMood(options, mood).map(e => (
                     <span key={e.id} className="rail-emo-wrap">
                       <button
@@ -967,14 +970,18 @@ function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions: option
                         onContextMenu={ev => ev.preventDefault()}>
                         <span className="rail-emo-dot" style={{ background: e.color }} />{e.name}
                       </button>
-                      {armed === e.id && (
-                        <button className="rail-emo-del" title="Remove this emotion"
-                          onClick={ev => { ev.stopPropagation(); onDeleteEmotion?.(e.id); setArmed(null) }}>✕</button>
+                      {(armed === e.id || editingEmos) && (
+                        <button className="rail-emo-del" title="Remove this emotion" aria-label={`Remove ${e.name}`} data-testid="emo-del"
+                          onClick={ev => { ev.stopPropagation(); onDeleteEmotion?.(e.id); setArmed(null); if (emotions.includes(e.id)) toggleEmo(e.id) }}>✕</button>
                       )}
                     </span>
                   ))}
-                  {!adding && <button className="rail-emo-add" title="Add a unique emotion" onClick={openAdd}>＋</button>}
+                  {!adding && !editingEmos && <button className="rail-emo-add" title="Add a unique emotion" onClick={openAdd}>＋</button>}
                 </div>
+                {editingEmos && (
+                  <button type="button" className="rail-log" data-testid="emo-done" style={{ marginTop: 10 }}
+                    onClick={(ev) => { ev.stopPropagation(); setEditingEmos(false) }}>Done</button>
+                )}
                 {adding && (
                   <div className="rail-emo-adder" onClick={e => e.stopPropagation()}>
                     <div className="rail-emo-adder-row">

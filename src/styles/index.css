@@ -1830,6 +1830,11 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
 .rail-fxpick-ico { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; }
 .rail-fxpick-ico.sm { width: 26px; height: 26px; border-radius: 8px; flex-shrink: 0; }
 .rail-fxpick-wrap { position: relative; display: flex; }
+/* The same for feeling chips: no text selection on a hold, and a wiggle while editing. */
+.rail-emo, .rail-emo *, .wl-emo, .wl-emo * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.rail-emos.editing .rail-emo-wrap > .rail-emo, .wl-emotions.editing .wl-emo-wrap > .wl-emo { animation: fx-wiggle .26s ease-in-out infinite alternate; }
+.rail-emos.editing .rail-emo-wrap:nth-child(2n) > .rail-emo, .wl-emotions.editing .wl-emo-wrap:nth-child(2n) > .wl-emo { animation-delay: -.13s; }
+@media (prefers-reduced-motion: reduce) { .rail-emos.editing .rail-emo-wrap > .rail-emo, .wl-emotions.editing .wl-emo-wrap > .wl-emo { animation: none; } }
 /* Holding a tile must not select its text or pop the iOS callout. */
 .rail-fxpick, .rail-fxpick * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 /* Edit mode: every tile wiggles a little (the ✕ beside it stays still). */
