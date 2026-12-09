@@ -302,10 +302,11 @@ eq('it can be ticked on its own', (await page.evaluate(() => JSON.parse(localSto
 
 // Something that starts near the end of another and runs on after it is not
 // "meanwhile" it: breakfast 8:35–8:50 does not happen during a walk that ends
-// at 8:45. It keeps its own row.
+// at 8:40. It keeps its own row. (A walk of 30 minutes or more would hold the
+// coffee as a box of its own instead.)
 await seed(today => ({
   commitments: [
-    { id:'c-walk', text:'Walk the dog', date:today, time:'08:15', durationMins:30, cat:'', done:false },
+    { id:'c-walk', text:'Walk the dog', date:today, time:'08:15', durationMins:25, cat:'', done:false },
     { id:'c-bfast', text:'Breakfast', date:today, time:'08:35', durationMins:15, cat:'', done:false },
     { id:'c-coffee', text:'Coffee on the way', date:today, time:'08:20', durationMins:10, cat:'', done:false },
   ],
