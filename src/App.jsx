@@ -2555,7 +2555,11 @@ export default function App() {
   // exactly that and nothing you ticked yourself.
   logCareRef.current = (date, item, at = Date.now()) => {
     if (!item?.match) return null
-    const rows = scheduledOn(date).filter(r => !r.block)
+    // The day's timed tasks, and its untimed ones (scheduledOn leaves those out).
+    const rows = [...scheduledOn(date).filter(r => !r.block),
+      ...commitments.filter(c => c.date === date && !c.time).map(c => ({ id: c.id, kind: 'commitment', title: c.text, cat: c.cat, done: !!c.done || !!completions[c.id] })),
+      ...recurringOccurrencesForDate(recurringTasksEnriched, date, recurringExceptions).filter(o => !o._time)
+        .map(o => ({ id: o.id, kind: 'recurring', title: o.title || o.text, cat: o.cat, done: !!completions[`${date}_${o.id}`] }))]
     const task = rows.find(r => item.match.test(r.title || '') && !r.done)
     if (task) {
       const tDate = task.kind === 'commitment' ? null : date

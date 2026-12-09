@@ -319,6 +319,21 @@ console.log('\n— the night routine —')
   await g.ctx.close()
 }
 
+{
+  // An untimed "Brush teeth" on the day is the one ticked; nothing new is added.
+  const ON = { askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }
+  const g = await open({ hour: 22, minute: 20, mind: { rules: { ...ON, wakeTime: '07:00', careItems: ['teeth'] } } })
+  const p = g.page
+  await p.evaluate(() => { const c = JSON.parse(localStorage.getItem('vivian_commitments')); c.push({ id:'c-bt', text:'Brush teeth', date:'2026-12-09', time:'', durationMins:5, cat:'', done:false }); localStorage.setItem('vivian_commitments', JSON.stringify(c)); localStorage.setItem('vivian_last_tab', 'today') })
+  await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500)
+  await p.locator('.rail-blob-btn').dispatchEvent('click'); await p.waitForTimeout(400)
+  await p.getByTestId('rail-sleep-now').dispatchEvent('click'); await p.waitForTimeout(400)
+  await p.getByTestId('care-teeth').click(); await p.getByTestId('care-save').click(); await p.waitForTimeout(600)
+  const cs = await read(p, 'commitments')
+  ok('an untimed “Brush teeth” is ticked, and no second one is added', (cs.find(x => x.id === 'c-bt')?.done === true || !!(await read(p, 'completions'))?.['c-bt']) && !cs.some(x => /^c-care-teeth-/.test(x.id)), JSON.stringify(cs.map(x => [x.id, x.done])))
+  await g.ctx.close()
+}
+
 console.log('\n— the timeline button —')
 {
   // Opened from settings while on Insights, with more done than the recap names: the button takes you to Today.
