@@ -77,6 +77,12 @@ ok('no → it joins the inbox', (await page.getByTestId('inbox-item').count()) =
 ok('the sheet is gone', !(await sheet.isVisible()))
 
 console.log('\n— location status —')
+// Where you were and place suggestions live in Insights → Places, not on Today.
+await page.evaluate(() => localStorage.setItem('bloom_insights_view2', 'places'))
+await page.locator('.nav-btn', { hasText: 'Insights' }).first().dispatchEvent('click'); await page.waitForTimeout(800)
+const placesBtn = page.locator('.in-views .seg-btn', { hasText: 'Places' }).first()
+if (await placesBtn.count()) { await placesBtn.click(); await page.waitForTimeout(400) }
+await page.getByTestId('location-now').click(); await page.waitForTimeout(300)
 ok('shows where you were last seen', /Home/.test(await page.getByTestId('location-now').innerText()), await page.getByTestId('location-now').innerText().catch(() => ''))
 await page.screenshot({ path: process.env.SHOT_DIR ? process.env.SHOT_DIR + '/location-today.png' : '/dev/null' }).catch(() => {})
 
@@ -89,6 +95,7 @@ ok('the shift now has Mayo as its place', meta['r-shift']?.location?.name === 'M
 ok('and keeps its duration', meta['r-shift']?.durationMins === 120)
 
 console.log('\n— from the inbox —')
+await page.locator('.nav-btn', { hasText: 'Today' }).first().dispatchEvent('click'); await page.waitForTimeout(800)
 const item = (title) => page.getByTestId('inbox-item').filter({ hasText: title })
 await item('Weyand lab meeting').getByTestId('inbox-today').click(); await page.waitForTimeout(600)
 const commits = await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_commitments') || '[]'))

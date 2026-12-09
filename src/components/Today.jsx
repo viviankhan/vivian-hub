@@ -3643,7 +3643,16 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
             if (emittedBlocks.has(s.id) || s.start > tm) continue
             if (s.start === tm && !s.lead && withinBlock(blockAt(tm), s.bid)) continue
             emittedBlocks.add(s.id)
-            out.push(...renderSeg(s))
+            const els = renderSeg(s)
+            // A block that hasn't started yet comes after "now". If the free
+            // time before it didn't already place the now line, it goes just
+            // above the block's head, not down inside it on the first task row.
+            if (wantNow && !nowState.done && now < s.start) {
+              nowState.done = true
+              const at = els.findIndex(e => e && typeof e.key === 'string' && e.key.startsWith('seg-'))
+              els.splice(at < 0 ? 0 : at, 0, <NowMarker key={'now-pre-'+s.id} now={now} />)
+            }
+            out.push(...els)
           }
           return out
         }
