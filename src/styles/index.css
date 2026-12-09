@@ -2642,3 +2642,9 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .ms-steps .ms-more { margin-left: 0; }
 .ms-hint { font-style: normal; font-weight: 400; }
 .ms-line .mind-time { flex: 0 0 auto; width: auto; }
+
+/* One-tap "make it longer" / "end now" on a condition's card (DayRail DetailPopover). */
+.rail-extend { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; }
+.rail-extend-btn { border: 1.5px solid var(--border); background: #fff; color: var(--teal); border-radius: 999px; padding: 6px 12px;
+  font-size: 12.5px; font-weight: 700; cursor: pointer; font-family: inherit; }
+.rail-extend-btn.end { color: var(--text); }

@@ -1547,7 +1547,24 @@ function DetailPopover({ item, dateKey, isToday, onClose, onRemovePhoto, onSaveT
           )}
         {noteBlock('No description.')}
         <PhotoStrip ids={pics} onRemove={onRemovePhoto} className="rail-detail-photos" />
-        {onEndNow && <button className="rail-endnow" onClick={onEndNow}>End this now</button>}
+        {onSaveTimes && (() => {
+          // One tap to make it longer, or to stop it now: no time wheel. The end
+          // moves from where it is (or, for one still running, from where it
+          // would stop by itself), so +1 hour on a 1–2 PM span makes it 1–3 PM.
+          const nowMs = Date.now(), startMs = Date.parse(startIso)
+          const auto = autoEndMinsOf(item.fx)
+          const endMs = endIso ? Date.parse(endIso) : (auto ? startMs + auto * 60000 : nowMs)
+          const going = !endIso || endMs > nowMs
+          const push = (m) => onSaveTimes(startIso, new Date(Math.max(endMs, startMs) + m * 60000).toISOString())
+          return (
+            <div className="rail-extend" data-testid="fx-extend">
+              {going && nowMs > startMs && <button type="button" className="rail-extend-btn end" data-testid="fx-end-now" onClick={() => (!endIso && onEndNow ? onEndNow() : onSaveTimes(startIso, new Date(nowMs).toISOString()))}>End now</button>}
+              {[[30, '+30 min'], [60, '+1 hour'], [120, '+2 hours']].map(([m, w]) => (
+                <button key={m} type="button" className="rail-extend-btn" data-testid="fx-extend-btn" onClick={() => push(m)}>{w}</button>
+              ))}
+            </div>
+          )
+        })()}
         <button className="rail-log" onClick={onClose}>Close</button>
       </div>
     )
