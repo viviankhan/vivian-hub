@@ -2536,6 +2536,23 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spotNonce])
 
+  // A task you just saved stays in sight: if its new time puts it inside a
+  // folded block (one whose time has passed folds on its own), that block
+  // opens. Before, moving a task into the morning's finished block made it
+  // vanish into the fold. Gives up quietly if the task isn't on this day.
+  const [revealId, setRevealId] = useState(null)
+  useEffect(() => {
+    if (!revealId) return
+    const t = tasksWithStatus.find(x => x.id === revealId)
+    if (!t) { const giveUp = setTimeout(() => setRevealId(null), 1500); return () => clearTimeout(giveUp) }
+    // A block you saved keeps its own fold; only what holds it opens.
+    const own = blockById(t.id)
+    const b = own || (t._mins != null ? blockAt(t._mins) : null)
+    if (b) for (const x of own ? ancestorsOf(b) : [...ancestorsOf(b), b]) if (isBlockCollapsed(x)) toggleBlockCollapsed(x.id, true)
+    setRevealId(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revealId, tasksWithStatus])
+
   // Events that became blocks still count toward the day's tally.
   const autoBlockList = blocks.filter(b => b.auto)
   // A task done in pieces is still one task — count only its first row.
@@ -3106,6 +3123,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     if (addPreset?.done && commitment && !commitment.done) commitment = { ...commitment, done: true }   // filling in a break that already happened
     if (addCommitment) addCommitment(commitment)
     setItemReminders(commitment.id, reminderMins)
+    setRevealId(commitment.id)
     // Scheduled onto another day (the sheet's date was changed) → follow it
     // there and reveal it, so the save doesn't look like it did nothing.
     if (commitment.date && commitment.date !== viewDate) {
@@ -3512,6 +3530,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     if (updateCommitment) updateCommitment(id, changes)
     setItemReminders(id, reminderMins)
     setEditing(null)
+    setRevealId(id)
     // If this moved a routine task's time, offer to slide the rest of the
     // routine along. Read against the pre-update timeline, so `id`'s old time is
     // still the baseline for the delta.
@@ -4159,6 +4178,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           if (occ.date === origDate && origDate === dateKey && newMins !== null && occurrenceOnlyMovedTime(editingRec, occ, reminderMins)) {
             moveOccurrenceForDay(pivotId, newMins)
             setEditingRec(null); setEditingRecDate(null)
+            setRevealId(pivotId)
             maybePromptShift(pivotId, newMins)
             return
           }
@@ -4177,6 +4197,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           if (addCommitment) addCommitment(occ)
           setItemReminders(occ.id, reminderMins)
           setEditingRec(null); setEditingRecDate(null)
+          setRevealId(occ.id)
           maybePromptShift(pivotId, newMins)
         }}
         onSaveFuture={(origDate, newSeries, reminderMins)=>{
@@ -4193,6 +4214,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           addRecurringTask && addRecurringTask(newSeries)
           if (reminderMins != null) setItemReminders(newSeries.id, reminderMins)
           setEditingRec(null); setEditingRecDate(null)
+          setRevealId(newSeries.id)
           maybePromptShift(newSeries.id, parseTimeMins(newSeries.label))
         }}
         onSaveRecurring={t=>{
@@ -4212,6 +4234,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
             else if (tmpl && labelStartMins(tmpl.label) !== null) saved = { ...t, label: shiftLabelTime(t.label, labelStartMins(tmpl.label)) }
           }
           updateRecurringTask&&updateRecurringTask(saved.id,saved); setEditingRec(null); setEditingRecDate(null)
+          setRevealId(saved.id)
           if (labelStartMins(t.label) !== ov) maybePromptShift(pivotId, labelStartMins(t.label))
         }}
         onDeleteOccurrence={date=>{ skipRecurringOccurrence&&skipRecurringOccurrence(editingRec.id, date); setEditingRec(null); setEditingRecDate(null) }}

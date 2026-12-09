@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-09',
+    summary: 'A task you edit stays where you can see it',
+    changes: [
+      'A time block folds up on its own once its time has passed, and a folded block hides what is inside it. So if you gave a task a time inside a block that had already finished (moving it into the morning\'s Immunology block, say), it went into the fold and looked deleted. It was still saved. Now when you save a task, any folded block it lands in opens. You can fold it again with its arrow',
+      'The same happens when you add a new task, or save a repeating task for just this day, this day and after, or every day',
+    ]
+  },
+  {
+    date: '2026-12-09',
     summary: 'Drag a task to a new time; tap a pill or a block\'s icon to open it; time in Bloom is recorded',
     changes: [
       'Tap a task\'s coloured pill to open it, the same as tapping its name',
