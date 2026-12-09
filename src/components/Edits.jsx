@@ -5,6 +5,17 @@
 const EDIT_LOG = [
   {
     date: '2026-12-09',
+    summary: 'Two things at the same time are drawn side by side; a block\'s header stays on one line',
+    changes: [
+      'When something starts while another thing is still going (a reception 11–3 and a lab run from 12), the first one\'s pill now stops where the second starts. The rest of it carries on as a thin bar in its colour down the left of the second, to where it ends. Before, the lab run sat under the whole four-hour pill, as if it started at 3',
+      'Something inside both of them (Check email at 12) goes in the one that started last. That one becomes the box; the other stays a plain task, with its bar running alongside the box. Before, the reception became a box with the lab run inside it, though the lab run goes on two hours longer',
+      'A block\'s name, its time and its buttons stay on one line. A long name is cut short with "…" instead of spilling onto lines of their own',
+      'The "+ Add a task in …" hint in a block is now just "+ Add a task", and it no longer sits on top of the block\'s name and time',
+      'Overlaps under 10 minutes are drawn as before',
+    ]
+  },
+  {
+    date: '2026-12-09',
     summary: 'The blob says what your day actually holds',
     changes: [
       'Tap the blob on Today and it tells you what is on now, what is done and what is still open, by name, instead of a general line',

@@ -434,6 +434,33 @@ function OuterFilms({ tints }) {
 const nestLeft  = (outer) => 44 + (outer?.length || 0) * NEST_INSET
 const nestRight = (outer) => (outer?.length || 0) * NEST_INSET
 
+// Two things at once. A task still going when the next thing starts (a
+// reception 11–3, a lab run from 12) is drawn only down to where that next
+// thing starts. The rest of it runs on as a slim bar in its colour, down the
+// left of whatever comes after, to where it ends. So the reception and the lab
+// run read as side by side for the hours they share, not one after the other.
+// bars: [{ color, top, bottom, capTop, capBottom }]  top/bottom are CSS lengths
+// inside the row; capTop/capBottom round the end that starts or stops here.
+const RUN_ON_W = 5
+const RUN_ON_MIN = 10   // an overlap shorter than this is drawn as before
+function RunOnBars({ bars }) {
+  if (!bars || !bars.length) return null
+  return bars.map((b, i) => (
+    <div key={i} data-testid="run-on" aria-hidden="true"
+      style={{ position:'absolute', left:52 - RUN_ON_W - i * (RUN_ON_W + 3), width:RUN_ON_W, top:b.top, bottom:b.bottom, background:b.color, zIndex:1, pointerEvents:'none',
+        borderTopLeftRadius:b.capTop?3:0, borderTopRightRadius:b.capTop?3:0, borderBottomLeftRadius:b.capBottom?3:0, borderBottomRightRadius:b.capBottom?3:0 }} />
+  ))
+}
+// The bars a row draws for the tasks still running through it. `runners` are
+// the tasks cut short above it ({ color, end }); the row covers [s, e) minutes,
+// drawn on the same scale as every other height (spanHeight).
+function runOnBars(runners, s, e) {
+  return (runners || []).filter(r => r.end > s).map(r => {
+    const to = e > s ? Math.min(1, spanHeight(r.end - s) / spanHeight(e - s)) : 1
+    return { color:r.color, top:0, bottom:`${(1 - to) * 100}%`, capTop:false, capBottom:to < 1 }
+  })
+}
+
 // A "free time" gap between two timed tasks, with a quick Add Task. Its height
 // grows with the length of the gap, so the day reads at relative scale.
 
@@ -529,7 +556,7 @@ function BandCheck({ checked, color, onToggle }) {
 }
 // A block is a big area with words on it: its mood tint is gentler than a pill's.
 const BAND_VEIL = 0.5
-function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = false, menu = [], look = null, layers = null, nowAt = null }) {
+function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = false, menu = [], look = null, layers = null, nowAt = null, runOn = [] }) {
   // A block is often drawn in several pieces (one per task inside it). Drips
   // hang only off its real bottom edge, never off each piece.
   const bandShape = look?.shape === 'drippy' ? (seg.roundBottom ? 'drippy' : null) : (look?.shape || null)
@@ -540,6 +567,7 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
     return (
       <div data-time-span="1" data-smin={seg.start} data-emin={seg.end} style={{ position:'relative', minHeight:54, margin: seg.outer?.length ? 0 : '4px 0', padding: seg.outer?.length ? '4px 0' : 0, opacity: done?.7:1 }}>
         <OuterFilms tints={seg.outer} />
+        <RunOnBars bars={runOn} />
         <div style={{ position:'absolute', top: seg.outer?.length ? 4 : 0, bottom: seg.outer?.length ? 4 : 0, left:nestLeft(seg.outer), right:nestRight(seg.outer), background:seg.color, opacity: (seg.opacity ?? BLOCK_FILM_OPACITY) * (done ? 0.6 : 1), zIndex:-1, borderRadius:16 }} />
         <div style={{ position:'absolute', top:0, bottom:0, left:76.5, width:3, borderRadius:3, background:seg.color, opacity:.5, zIndex:-1 }} />
         {/* "Now" is somewhere in this folded block: the dot rides its row, as
@@ -575,6 +603,7 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
     <div onClick={onAdd} title="Add a task in this block" data-time-span="1" data-smin={seg.start} data-emin={seg.end}
       style={{ position:'relative', minHeight:h, cursor:'pointer' }}>
       <OuterFilms tints={seg.outer} />
+      <RunOnBars bars={runOn} />
       <div data-band-shape={bandShape || ''} style={{ position:'absolute', top: seg.roundTop?6:0, bottom: seg.roundBottom?6:0, left:nestLeft(seg.outer), right:nestRight(seg.outer), background:seg.color, opacity:seg.opacity ?? BLOCK_FILM_OPACITY, zIndex:-1,
         borderTopLeftRadius:seg.roundTop?16:0, borderTopRightRadius:seg.roundTop?16:0, borderBottomLeftRadius:seg.roundBottom?16:0, borderBottomRightRadius:seg.roundBottom?16:0,
         ...(bandShape ? { clipPath: bandClip(bandShape), WebkitClipPath: bandClip(bandShape) } : {}) }} />
@@ -590,22 +619,26 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
             (its range beside the label), so a gutter time here would be redundant. */}
         <div style={{ width:52, flexShrink:0 }} />
         {(seg.label || seg.showMenu) && (
-          <div style={{ paddingTop:9, paddingLeft:11, paddingRight:8, flex:1, minWidth:0, display:'flex', alignItems:'center', gap:8, flexWrap:'wrap' }}>
+          <div style={{ paddingTop:9, paddingLeft:11, paddingRight:8, flex:1, minWidth:0 }}>
+          {/* One line: icon, name, window, controls. A long name is cut short
+              with "…" rather than pushing the window and the controls onto
+              lines of their own over the block. */}
+          <div data-testid="band-head" style={{ display:'flex', alignItems:'center', gap:8, minWidth:0 }}>
             {seg.label && <BandIcon icon={seg.icon} color={seg.color} onEdit={onEdit} menu={menu} name={seg.label} />}
-            {seg.label && <span style={{ fontSize:10, fontWeight:800, letterSpacing:.9, textTransform:'uppercase', color:'#39434F', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', flexShrink:0, textDecoration:(onToggle && checked)?'line-through':'none' }}>{label}</span>}
+            {seg.label && <span title={seg.label} style={{ fontSize:10, fontWeight:800, letterSpacing:.9, textTransform:'uppercase', color:'#39434F', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', flex:'0 1 auto', minWidth:0, textDecoration:(onToggle && checked)?'line-through':'none' }}>{label}</span>}
             {/* The block's full window, so you can read its end time without
                 collapsing it. */}
             {seg.label && seg.blockStart!=null && seg.blockEnd!=null && (
-              <span style={{ fontSize:11, color:'var(--muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', minWidth:0 }}>{rangeLabel(seg.blockStart, seg.blockEnd)}</span>
+              <span style={{ fontSize:11, color:'var(--muted)', whiteSpace:'nowrap', flexShrink:0 }}>{rangeLabel(seg.blockStart, seg.blockEnd)}</span>
             )}
             <span style={{ marginLeft:'auto', marginRight:nestRight(seg.outer), flexShrink:0, display:'flex', alignItems:'center', gap:6 }}>
               {onToggle && seg.label && <BandCheck checked={checked} color={seg.color} onToggle={onToggle} />}
               {onCollapse && <BandChevron collapsed={false} onClick={onCollapse} />}
             </span>
-            {/* Another block shares part of this one's time (not nested): say so,
-                on its own line, so the darker film has a reason you can read. */}
+          </div>
+            {/* What was on the phone during this block, on a line of its own. */}
             {seg.label && layers && (layers.apps.length > 0 || layers.songs > 0) && (
-              <span data-testid="band-layers" style={{ flexBasis:'100%', paddingLeft:38, marginTop:-2, display:'flex', flexWrap:'wrap', gap:5 }}>
+              <span data-testid="band-layers" style={{ paddingLeft:38, marginTop:4, display:'flex', flexWrap:'wrap', gap:5 }}>
                 {layers.apps.slice(0, 3).map(a => (
                   <span key={a.app} style={{ display:'inline-flex', alignItems:'center', gap:4, fontSize:10.5, fontWeight:600, color:'#5B6670', padding:'2px 7px', borderRadius:999, background:'rgba(255,255,255,.55)' }}>
                     <i style={{ width:6, height:6, borderRadius:'50%', background:appColor(a.app), display:'inline-block' }} />{isVideoApp(a.app) ? '▶ ' : ''}{a.app} {a.mins >= 60 ? `${Math.floor(a.mins / 60)}h${a.mins % 60 ? ' ' + (a.mins % 60) + 'm' : ''}` : `${a.mins}m`}
@@ -617,13 +650,15 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
           </div>
         )}
       </div>
-      {/* Centered "add" hint so a big empty block invites tapping to fill it. */}
-      {tall && (
-        /* Under a two-line header (an "Overlaps…" note) the middle is taken: sit at the foot instead. */
-        <div style={seg.label && seg.overlaps?.length > 0
+      {/* An "add" hint so a big empty stretch of a block invites tapping to
+          fill it. Short (the block's name is already in its header), and only
+          where there is room for it clear of that header: in the middle of a
+          stretch with no header, at the foot of a tall one that has one. */}
+      {(seg.label ? h >= 140 : tall) && (
+        <div data-testid="band-add-hint" style={seg.label
           ? { position:'absolute', left:52, right:12, bottom:12, textAlign:'center', pointerEvents:'none' }
           : { position:'absolute', left:52, right:12, top:'50%', transform:'translateY(-50%)', textAlign:'center', pointerEvents:'none' }}>
-          <span style={{ fontSize:11, color:'#7A8794', fontWeight:600, background:'rgba(255,255,255,.5)', padding:'3px 10px', borderRadius:12 }}>+ Add a task in {seg.label || 'this block'}</span>
+          <span style={{ fontSize:11, color:'#7A8794', fontWeight:600, background:'rgba(255,255,255,.5)', padding:'3px 10px', borderRadius:12 }}>+ Add a task</span>
         </div>
       )}
     </div>
@@ -923,7 +958,7 @@ function AnytimeCard({ tasks, categories, isDoneOf, onToggle, onOpen, onManage, 
   )
 }
 
-function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
+function TimelineBlock({ shownMins = null, runOn = [], sameTimeAs = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
   // A repeating task's checklist (meds) starts open: its boxes are the point.
   const [subOpen, setSubOpen] = useState(() => !!task?.isRecurring && (task?.subCount || 0) > 0)
   const catFound = (categories || []).find(x => x.id === task.tag)
@@ -962,16 +997,20 @@ function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companio
   // second full-length pill: two 2-hour things at 2:00 drawn one under the
   // other read as four hours, one after the other. It stays compact and says
   // what it runs alongside.
-  const durH  = task._dur && !sameTimeAs ? spanHeight(task._dur) : 0
-  const pillH = task._dur && !sameTimeAs ? Math.max(52, Math.round(durH)) : 52
-  const blockMinH = task._dur && !sameTimeAs ? Math.max(84, Math.round(durH + 28)) : undefined
+  // Cut short where the next thing starts (see RunOnBars): the pill covers only
+  // the time until then, and the rest runs on as a bar beside what follows.
+  const cut = shownMins != null && task._dur && shownMins < task._dur
+  const spanDur = cut ? shownMins : task._dur
+  const durH  = spanDur && !sameTimeAs ? spanHeight(spanDur) : 0
+  const pillH = spanDur && !sameTimeAs ? Math.max(52, Math.round(durH)) : 52
+  const blockMinH = spanDur && !sameTimeAs ? Math.max(84, Math.round(durH + 28)) : undefined
 
   // How far "now" sits into this task's pill (0–1), for the current task's
   // now-line + time label. Null unless this task is the one in progress.
   // (`isCurrent` is only ever true on the day being viewed as today, so no
   // separate isToday check is needed here — and it isn't in scope.)
-  const nowFrac = (isCurrent && task._dur && timeMins !== null)
-    ? Math.max(0, Math.min(1, (now - timeMins) / task._dur)) : null
+  const nowFrac = (isCurrent && spanDur && timeMins !== null)
+    ? Math.max(0, Math.min(1, (now - timeMins) / spanDur)) : null
 
   return (
     <div style={{ position:'relative', zIndex:0, display:'flex', gap:0, minHeight:blockMinH, opacity:isDone?.5:1, transition:'opacity .3s' }}>
@@ -981,6 +1020,7 @@ function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companio
           neighbour shares the routine, the film runs to that edge (no inset +
           square corner) so consecutive tasks read as one continuous band. */}
       <OuterFilms tints={outerTints} />
+      <RunOnBars bars={cut ? [...runOn, { color, top:14 + Math.round(pillH / 2), bottom:0, capTop:true, capBottom:false }] : runOn} />
       {routineTint && (
         <div style={{ position:'absolute', top:filmTop?6:0, bottom:filmBottom?6:0, left:nestLeft(outerTints), right:nestRight(outerTints), background:routineTint, opacity:tintOpacity,
           borderTopLeftRadius:filmTop?16:0, borderTopRightRadius:filmTop?16:0, borderBottomLeftRadius:filmBottom?16:0, borderBottomRightRadius:filmBottom?16:0, zIndex:-1 }} />
@@ -1015,7 +1055,7 @@ function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companio
         <div style={{ width:3, height:14, borderRadius:3, background: prevColor ? `linear-gradient(to bottom, ${prevColor}, ${color})` : color }} />
         <div data-task-span="1"
           data-smin={timeMins != null ? timeMins : ''}
-          data-emin={(timeMins != null && task._dur) ? timeMins + task._dur : ''}
+          data-emin={(timeMins != null && spanDur) ? timeMins + spanDur : ''}
           data-shape={look?.shape || ''}
           style={{ position:'relative', overflow:'hidden', width:52, height:pillH, borderRadius:26, flexShrink:0, background:color, display:'flex', alignItems:'center', justifyContent:'center',
           boxShadow:isCurrent && !look?.shape ?`0 0 0 4px ${color}33`:'none',
@@ -1759,7 +1799,9 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // not one holding the other. Without this the stretch below chained (morning
   // → thaw → work → evening) and a morning block ended up "overlapping" the
   // night. And a block you were at (Work) is never swallowed: it is the frame.
-  const swallows = (p, b) => p !== b && !p.located && !b.located && p.start < b.start && b.start < p.end && b.end > p.end
+  // And only a block you made is swallowed: two events that became blocks by
+  // holding something (a reception 11–3, a lab run 12–5) overlap side by side.
+  const swallows = (p, b) => p !== b && !p.located && !b.located && !b.auto && p.start < b.start && b.start < p.end && b.end > p.end
     && (b.end - p.end) < (p.end - p.start)
     && p.label.toLowerCase() !== b.label.toLowerCase()
   for (const b of blocks) {
@@ -3559,6 +3601,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         const gapOffers = (isToday && updateCommitment && moodOkay(wlCheckins, dateKey))
           ? anytimeTasks.filter(t => t.isCommitment && !t.block && !effectiveDone(t)).slice(0, 2) : []
         const cur = { end: null, color: null, band: null }
+        // Tasks cut short above where we are, still running (see RunOnBars).
+        const runners = []
         const maybeGap = (startMins, nextColor, upcoming = null) => {
           if (cur.end == null || startMins == null) return null
           const g = startMins - cur.end
@@ -3618,6 +3662,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           const b = blocks.find(x=>x.id===s.bid)
           const bandId = 'blk-'+s.bid
           const bb = (seg, controls) => <BlockBand key={'seg-'+seg.id} seg={seg}
+            runOn={runOnBars(runners, seg.start, seg.end)}
             look={taskLook({ startMs: dayStartMs + seg.start * 60000, endMs: dayStartMs + seg.end * 60000 }, wlCheckins)}
             layers={null}
             onEdit={()=>openContainer(s.bid)}
@@ -3761,6 +3806,19 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
             const gapEl = maybeGap(task._mins, colorOf(task), task)
             const tEnd = (task._time && task._dur) ? (hhmmToMins(task._time)+task._dur) : task._mins
             advance(tEnd, colorOf(task), myBand?.id || null)
+            // Does the next thing start before this one ends? Then this row stops
+            // there and the rest of it runs on beside what follows.
+            let shownMins = null
+            if (task._mins != null && task._dur) {
+              const later = [
+                ...renderTimed.slice(i + 1).map(t => t._mins),
+                ...blockSegments.filter(sg => !emittedBlocks.has(sg.id)).map(sg => sg.start),
+              ].filter(m => m != null && m >= task._mins && m < tEnd)
+              const nextAt = later.length ? Math.min(...later) : null
+              if (nextAt != null && tEnd - nextAt >= RUN_ON_MIN) shownMins = nextAt - task._mins
+            }
+            const rowRunOn = task._mins != null ? runOnBars(runners, task._mins, task._mins + (shownMins ?? task._dur ?? 0)) : []
+            if (shownMins != null) runners.push({ color: colorOf(task) || '#9CA3AF', end: tEnd })
             // Only drop the between-tasks now-line if a band split didn't already
             // place it (that happens when "now" falls inside a block's gap).
             const emitNow = wantNow && !nowState.done && i===nowInsertIdx
@@ -3778,6 +3836,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   look={task._mins != null ? taskLook({ startMs: dayStartMs + task._mins * 60000, endMs: dayStartMs + (task._mins + (task._dur || 0)) * 60000 }, wlCheckins) : null}
                   layers={null}
                   sameTimeAs={null}
+                  shownMins={shownMins}
+                  runOn={rowRunOn}
                   task={task} categories={categories} status={task._status} now={now}
                   routineTint={myTint} tintOpacity={inBlockId ? filmOpacity(task._mins, tEnd, blockById(inBlockId)) : 0.5} outerTints={myOuter}
                   filmTop={!prevSameRoutine && !joinHead && !routineIsBand} filmBottom={!nextSameRoutine && !joinTail}
