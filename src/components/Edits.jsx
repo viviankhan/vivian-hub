@@ -16,6 +16,89 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-09',
+    summary: 'Saved tasks and the night routine question, reworded with ChatGPT',
+    changes: [
+      'In a task\'s More actions, "Save to Saved tasks" is now "Save a reusable copy". It copies what the editor shows right now, so a name you just changed is the name that is saved; the task on your day only changes if you save it',
+      'It confirms with "Saved to Saved tasks." If a saved task already has that name: "A saved task already uses this name." Change the name to keep both',
+      'The Saved tasks search box is there from the first saved task. Searching while a folder is open says "Searching all folders"',
+      'Folders: "Put in a folder", or "Move to a folder" once it has one; then "Choose a folder", "No folder", "New folder name" and "Create folder". Removing asks "Remove \'{name}\' from Saved tasks? Copies on your schedule will stay."',
+      'Night routine question: "Not yet" is now "Remind me in 45 min", and an × closes the question without answering. With a keyboard, opening it goes to "Yes" and Escape closes it',
+      'In the goodnight check-in list, the mood slider reads "How healthy the mood felt: 4 of 5"',
+    ]
+  },
+  {
+    date: '2026-12-09',
+    summary: 'Goodnight recap: plainer status lines, one task by name, a quieter routine question',
+    changes: [
+      'Statuses are said by name, like "Fatigue was logged for 3h 20m." or "Migraine has been marked active since 7:30 PM." A status you made yourself reads "{name} · 1h 30m logged"',
+      'If a status started again later in the day, the recap gives the time it started again, not the first time',
+      'On a busy night the recap names one finished thing and counts the rest; "See today\'s timeline" shows them all',
+      'A day with nothing logged now says "No mood or body entries today."',
+      'Night routine questions wait as a small "…" beside the blob instead of covering the task underneath. Tap it to see the question',
+      'Two or more answers saved together all stay ticked, and "Set out clothes" on a task\'s checklist gets ticked instead of a new item being added',
+      'Screen readers: each cloud on the recap is a button that says how many check-ins it holds and when, and both statuses drawn are read out',
+      'The Morning, Afternoon and Evening labels stay at the right times on the day the clocks change',
+    ]
+  },
+  {
+    date: '2026-12-09',
+    summary: 'Goodnight fixes from the Codex review',
+    changes: [
+      'Check-ins a few minutes apart now share one cloud with a number, instead of four clouds stacked on top of each other',
+      'The "how healthy does it feel" slider is about your mood, so the recap no longer calls it a body rating. In the check-in list it reads "how healthy it felt", and it sits with the clouds, not with your body',
+      'If you said yes to brushing your teeth and then untick it at goodnight, the "Brushed teeth" Bloom added for you is removed. Anything you ticked yourself is left alone',
+      '"See today\'s timeline" now takes you to Today, even when you opened the recap from settings',
+      'If the only things you finished were tasks without a time, the recap says how many you checked off again, instead of leaving them out',
+    ]
+  },
+  {
+    date: '2026-12-09',
+    summary: 'Goodnight recap redesigned with ChatGPT',
+    changes: [
+      'Your day is now one picture: your check-in clouds where they happened, and what your body was carrying below them, from morning to now. Clouds close together share a place with a number; tap one to see them',
+      'Under it, a line or two saying what the picture shows, using the words you logged, like "You logged ‘anxiety’ in the morning and ‘calm’ in the evening." No scores',
+      'Up to two finished things by name, with "See today\'s timeline" for the rest. "See check-ins" lists every check-in',
+      'A dusk-blue sheet, and the choices are "Not tonight" and "Sleep tight", always on screen',
+      'Keyboard: focus stays inside each bedtime step, and Escape skips the check-in',
+    ]
+  },
+  {
+    date: '2026-12-09',
+    summary: 'Night routine fixes',
+    changes: [
+      'A yes only ticks a task that is that thing ("Shower", "Brush teeth"), never one that just mentions it, like "Pick up meds". Meds never tick a task: your doses are confirmed the usual way',
+      'At goodnight, what you leave blank stays blank. The recap says what you did ("Tonight you brushed your teeth.") and doesn\'t list what you didn\'t',
+      'Night routine has its own settings in Sleep & evenings: on or off, which things it asks about, and notifications, which start off. A notification says only "Night routine: Open Bloom to check in.", one at a time',
+      'Fixed: a task like "Buy a bed" or "Sleep lecture" no longer counts as your sleep time',
+      'Fixed: on the nights the clocks change, the typed wake-up time still gives 8½ hours',
+      'Fixed: "Show tonight\'s now" in settings no longer runs your Sleep shortcut',
+    ]
+  },
+  {
+    date: '2026-12-09',
+    summary: 'Goodnight shows your whole day: clouds, body, done',
+    changes: [
+      'How you felt: every check-in cloud of the day in order, the times they cover, and your average mood and body rating',
+      'Your body: each status you had that day, with how long it ran',
+      'Done: how many of the planned things you finished, with a bar, and the first few by name instead of a long sentence',
+      'Logged: places and rides as small tags',
+    ]
+  },
+  {
+    date: '2026-12-09',
+    summary: 'Night routine check-ins: teeth, face, meds, shower, dinner, clothes, workout',
+    changes: [
+      'In the evening the blob asks one small thing beside itself, like "Have you showered yet?", with Yes, Not yet and Not tonight. It is never a screen of its own',
+      'Never a barrage: one question at a time, at least 40 minutes apart, and no more than four a night. Not yet asks again later',
+      'It learns when to ask: a quarter hour before the time you usually say yes, and later if you often say not yet',
+      'A yes goes on your schedule: it ticks a matching task (a "Shower" task, say), or a matching subtask, or writes it in as done at the time you said it',
+      'Sometimes it says a past night back: how you took care of yourself last night, or a night you skipped something and checked in low',
+      'Starting goodnight shows the whole list on one screen to tick, and the recap has last night and tonight',
+      'With notifications on, your phone gets the next question only, never all of them',
+    ]
+  },
+  {
+    date: '2026-12-09',
     summary: 'Save a task from your day into Saved tasks; folders and search there',
     changes: [
       'Open a task on your day (or in the Calendar), tap ⋯ at the top, then "Save to Saved tasks". It is added to the 📋 Saved tasks list with its length, labels, colour, icon, notes and steps, and no day or time. The task on your day stays as it is',

@@ -17,8 +17,11 @@
 // with a mood is also a check-in, so it lands on the rail and in the charts
 // with what it was about.
 // ─────────────────────────────────────────────────────────────
+import { CARE_ITEMS, careItem, eveningOf, nextCareAsk, nextCareReminder, careNight, careMemory } from '../lib/careRoutine.js'
 import { nextQuote, daySignals } from '../lib/blobSays.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { MoodCloud } from '../lib/critters.jsx'
+import GoodnightStrip from './GoodnightStrip.jsx'
 import MoodPick from './MoodPick.jsx'
 import { nudgeFor, sleepPlan, bodyAskFor, appAskFor } from '../lib/mind.js'
 import { setSleepPlan } from '../lib/storage.js'
@@ -43,7 +46,7 @@ import {
   justWoke, dayKeyOf, shiftDay, atHour, fmtClock, fmtOffset, srcWord, clockOffsetMins,
 } from '../lib/sleep.js'
 import { normalizeMind, pruneMind, missedTasks, isStudy, lateArrivals, nextPrompt, promptAbout } from '../lib/mind.js'
-import { goodnightDue, upcomingGoodnights, sleepClock, sleepAskMs, dayRecap, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
+import { goodnightDue, upcomingGoodnights, sleepClock, sleepAskMs, dayRecap, dayState, namedDone, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
 import { setExtraReminders } from '../lib/notifications.js'
 import { confidentGlyph } from '../lib/glyphs.jsx'
 import DayCoin, { askTilt, needsTiltPermission } from './DayCoin.jsx'
@@ -65,7 +68,7 @@ export function useMindWatch({
   ready, now, blocked = false,
   scheduledOn, planVer = null, placeStops = [], placeEvents = [],
   checkins = [], persistCheckins, effects = null, episodes = [], log = [],
-  emotionPrefs = null, timeLogs = [], addTimeLog, markDone, persistEpisodes = null, addTask = null, openUntimedOn = null,
+  emotionPrefs = null, timeLogs = [], addTimeLog, markDone, persistEpisodes = null, addTask = null, openUntimedOn = null, logCare = null, unlogCare = null, openDay = null,
 }) {
   // ── The synced blob ──────────────────────────────────────────
   const [mind, setMind_] = useState(null)
@@ -411,6 +414,50 @@ export function useMindWatch({
   const [nightOpen, setNightOpen] = useState(null)
   const [nightBegun, setNightBegun] = useState(null)
   const [nightAsk, setNightAsk] = useState(false)
+  // `nightCare` is true until the night routine list has been saved or skipped.
+  const [nightCare, setNightCare] = useState(false)
+
+  // ── The night routine (lib/careRoutine.js) ───────────────────
+  // One question at a time, when you usually do each thing, learned from your
+  // answers; and the whole list once more when you start goodnight.
+  const careDate = eveningOf(now)
+  const [careSnooze, setCareSnooze] = useState({})
+  const careItems = rules.care ? rules.careItems : []
+  const careAsk = useMemo(() => (mind && careItems.length ? nextCareAsk({ date: careDate, now, items: careItems, care: mind.care, asks: mind.careAsks, snoozed: careSnooze }) : null),
+    [mind?.care, mind?.careAsks, careDate, now, careItems.join(), careSnooze])   // eslint-disable-line react-hooks/exhaustive-deps
+  // said: 'yes' | 'later' | 'no'
+  const answerCare = useCallback((date, id, said, askedAt = Date.now()) => {
+    const at = Date.now()
+    if (said === 'later') setCareSnooze(s => ({ ...s, [id]: at + 45 * 60000 }))
+    let via = null
+    if (said === 'yes' && logCare) { try { via = logCare(date, careItem(id), at) || null } catch {} }
+    saveMind(m => ({
+      ...m,
+      care: said === 'later' ? m.care : { ...(m.care || {}), [date]: { ...((m.care || {})[date] || {}), [id]: { done: said === 'yes', at, ...(via ? { via } : {}) } } },
+      careAsks: { ...(m.careAsks || {}), [date]: { ...((m.careAsks || {})[date] || {}), [id]: [...(((m.careAsks || {})[date] || {})[id] || []), { at: askedAt, said }] } },
+    }))
+  }, [saveMind, logCare])
+  // The list from goodnight: { id: true | false } for the ones you marked.
+  const saveCareNight = useCallback((date, marks) => saveMind(m => {
+    const at = Date.now(), night = { ...((m.care || {})[date] || {}) }
+    for (const [id, done] of Object.entries(marks)) {
+      if (done == null) continue
+      const was = night[id] || {}
+      let via = was.via || null
+      // Ticked now: log it. Unticked after a yes: undo only what that yes added or ticked.
+      if (done && !was.done && logCare) { try { via = logCare(date, careItem(id), at) || null } catch {} }
+      if (!done && was.done && via) { try { unlogCare?.(via) } catch {} ; via = null }
+      night[id] = { done: !!done, at: was.done === !!done ? was.at : at, ...(via ? { via } : {}) }
+    }
+    return { ...m, care: { ...(m.care || {}), [date]: night } }
+  }), [saveMind, logCare, unlogCare])
+  const careQueueKey = `${careItems.join()}|${careDate}|${JSON.stringify(mind?.care?.[careDate] || {})}|${JSON.stringify(mind?.careAsks?.[careDate] || {})}`
+  useEffect(() => {
+    if (!mind) return
+    // One reminder at most, and only if you turned them on; what it is about stays in the app.
+    const next = rules.careNotify ? nextCareReminder({ date: careDate, now: Date.now(), items: careItems, care: mind.care, asks: mind.careAsks }) : null
+    setExtraReminders('care', next ? [{ id: `care:${careDate}:${next.id}`, at: next.at, name: 'Night routine', body: 'Open Bloom to check in.', url: import.meta.env.BASE_URL || '/' }] : [])
+  }, [!!mind, careQueueKey, rules.careNotify])   // eslint-disable-line react-hooks/exhaustive-deps
   const openUntimedRef = useRef(openUntimedOn)
   openUntimedRef.current = openUntimedOn
   const [nightForced, setNightForced] = useState(false)
@@ -441,7 +488,7 @@ export function useMindWatch({
   const saveBadge = useCallback((date, badge) => saveMind(m => ({ ...m, badges: { ...(m.badges || {}), [date]: { ...badge, at: Date.now() } } })), [saveMind])
   // The reminder for it, so it reaches you with Bloom closed (lib/notifications.js).
   // It can only say that the recap is ready: the day isn't over when it is queued.
-  const nightQueueKey = `${rules.goodnight}|${rules.wakeTime}|${planVer}|${ready}|${today}|${nightSeen(today)}|${nightSeen(shiftDay(today, -1))}`
+  const nightQueueKey = `${rules.goodnight}|${rules.wakeTime}|${askAt(today)}|${askAt(shiftDay(today, -1))}|${ready}|${today}|${nightSeen(today)}|${nightSeen(shiftDay(today, -1))}`
   useEffect(() => {
     if (!mind) return
     setExtraReminders('goodnight', !rules.goodnight ? [] : upcomingGoodnights({ now: Date.now(), askAt, seen: nightSeen }).map(g => ({
@@ -460,6 +507,12 @@ export function useMindWatch({
       ? <LateNightSheet key={prompt.key} prompt={prompt} options={options} myReasons={mind?.myReasons || []} onSave={(v) => answerNight(prompt, v)} onLater={later} onNever={() => markAnswered(prompt.keys)} />
       : <FeelingSheet key={prompt.key} prompt={prompt} today={today} options={options} onDid={(items) => { for (const i of items) { try { markDone?.(i) } catch {} } markAnswered(items.map(i => i.key)) }} onSave={(v) => answerFeeling(prompt, v)} onLater={later} onNever={() => markAnswered(prompt.keys)} />
   }
+  else if (nightBegun && nightCare && careItems.length) {
+    // Then the night routine, all of it on one screen.
+    overlay = <CareListSheet key={`care:${nightBegun}`} items={careItems} saved={mind?.care?.[nightBegun] || {}}
+      memory={careMemory({ date: nightBegun, care: mind?.care, checkins, items: careItems })}
+      onSave={(marks) => { saveCareNight(nightBegun, marks); setNightCare(false) }} onSkip={() => setNightCare(false)} />
+  }
   else if (nightBegun && nightAsk) {
     // Then the evening check-in. Skipping it goes on to the recap.
     const bed = { kind: 'bedtime', key: `bedcheck:${nightBegun}`, keys: [`bedcheck:${nightBegun}`], reason: '', date: nightBegun }
@@ -468,12 +521,13 @@ export function useMindWatch({
       onLater={() => setNightAsk(false)} onNever={() => setNightAsk(false)} />
   }
   else if (recap && nightDate && (nightOpen || nightBegun || nightForced)) {
-    const shut = () => { setNightOpen(null); setNightForced(false); setNightBegun(null); setNightAsk(false) }
-    overlay = <GoodnightSheet key={nightDate} recap={recap} saved={normalizeBadge(badges?.[nightDate])}
+    const shut = () => { setNightOpen(null); setNightForced(false); setNightBegun(null); setNightAsk(false); setNightCare(false) }
+    overlay = <GoodnightSheet key={nightDate} recap={recap} state={dayState({ date: nightDate, checkins, episodes, effects: (effects && effects.length ? effects : DEFAULT_EFFECTS), now, emotionName: (id) => emotionMeta(id)?.name || id })} care={careItems.length ? { last: careNight({ date: shiftDay(nightDate, -1), items: careItems, care: mind?.care }), tonight: careNight({ date: nightDate, items: careItems, care: mind?.care }) } : null} saved={normalizeBadge(badges?.[nightDate])}
       onGoodnight={(badge) => { setNightOpen(nightDate); saveBadge(nightDate, badge) }}
       onPick={(badge) => saveBadge(nightDate, badge)}
       onSkip={() => { markAnswered([`goodnight:${nightDate}`]); shut() }}
-      shortcut={rules.sleepShortcut}
+      shortcut={nightForced ? "" : rules.sleepShortcut}
+      onTimeline={openDay ? () => { shut(); openDay(nightDate) } : shut}
       onClose={shut} />
   }
   else if (prompt && !blocked) {
@@ -557,13 +611,20 @@ export function useMindWatch({
   // `due` is when the thought shows by itself; before that it can be started from the blob's menu.
   const bedDate = nightDue?.date || (new Date(now).getHours() < 5 ? shiftDay(today, -1) : today)
   const bedtime = mind && rules.goodnight && !nightSeen(bedDate) && !nightBegun && !nightOpen && !nightForced
-    ? { date: bedDate, due: !!nightDue, start: () => { setNightBegun(bedDate); setNightAsk(true) } } : null
+    ? { date: bedDate, due: !!nightDue, start: () => { setNightBegun(bedDate); setNightAsk(true); setNightCare(true) } } : null
   // For Settings → Connections (components/Connections.jsx).
   const connect = mind ? {
     lb: mind.listenbrainz?.user || '', note: musicNote, sync: syncMusic,
     save: (lb) => saveMind(m => ({ ...m, listenbrainz: { user: lb } })),
   } : null
-  return { card, overlay, read, lastNight, plays, badges: badges || {}, bedtime, lateFacts, connect }
+  // A night routine question for the blob on Today to ask, quietly, beside
+  // itself: never a screen of its own, and not while anything else is up.
+  const careQuestion = careAsk && !overlay && !bedtime?.due ? {
+    id: careAsk.id, ask: careAsk.ask,
+    memory: careMemory({ id: careAsk.id, date: careDate, care: mind?.care, checkins, items: careItems }),
+    answer: (said) => answerCare(careDate, careAsk.id, said),
+  } : null
+  return { card, overlay, read, lastNight, plays, badges: badges || {}, bedtime, lateFacts, careQuestion, connect }
 }
 
 // Open the card's own settings at one group ('ask' | 'night' | 'morning' |
@@ -659,7 +720,49 @@ function BodySheet({ ask, effects, running, onSave, onLater, onNever }) {
 // Bloom can't lock the phone or turn on a Focus itself; a Shortcut can.
 export const shortcutLink = (name) => `shortcuts://run-shortcut?name=${encodeURIComponent(name)}`
 
-function GoodnightSheet({ recap, saved, shortcut = '', onGoodnight, onPick, onSkip, onClose }) {
+const careList = (xs) => (xs.length <= 2 ? xs.join(' and ') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
+// Keeps keyboard focus inside a sheet: it starts on the [data-autofocus]
+// button, Tab wraps, Escape calls onEscape, and on close focus goes back where
+// it was, or to the blob if that is gone (the Zzz thought disappears).
+function useSheetFocus(ref, onEscape, key = null, on = true) {
+  const esc = useRef(onEscape)
+  esc.current = onEscape
+  useEffect(() => {
+    if (!on) return
+    const was = document.activeElement
+    return () => {
+      try {
+        if (was && was.isConnected && was !== document.body) was.focus()
+        else document.querySelector('.rail-blob-btn')?.focus()
+      } catch {}
+    }
+  }, [])
+  useEffect(() => { if (on) ref.current?.querySelector('[data-autofocus]')?.focus() }, [key])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!on) return
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); esc.current?.(); return }
+      if (e.key !== 'Tab' || !ref.current) return
+      const stops = [...ref.current.querySelectorAll('button, [href], input, textarea, [tabindex]')].filter(el => !el.disabled && el.tabIndex >= 0)
+      if (!stops.length) return
+      const first = stops[0], last = stops[stops.length - 1], at = document.activeElement
+      if (!ref.current.contains(at)) { e.preventDefault(); first.focus() }
+      else if (e.shiftKey && at === first) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus() }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [ref, on])
+}
+
+// Minutes as '3h 20m' / '45m'.
+const hmShort = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`)
+
+function GoodnightSheet({ recap, state = null, care = null, saved, shortcut = '', onGoodnight, onPick, onSkip, onClose, onTimeline = null }) {
+  // Tonight's routine, said once: an item already named among the finished tasks isn't said again.
+  const named = namedDone(recap.done)
+  const tonightCare = (care?.tonight?.done || []).map((label, i) => ({ label, did: care.tonight.did[i], item: CARE_ITEMS.find(c => c.label === label) }))
+    .filter(c => !(c.item?.match && named.names.some(t => c.item.match.test(t)))).map(c => c.did)
   const [night, setNight] = useState(false)
   const [badge, setBadge] = useState(saved || recap.badge)
   // A new quote each time the sheet opens, fitted to the day (lib/blobSays.js).
@@ -673,44 +776,34 @@ function GoodnightSheet({ recap, saved, shortcut = '', onGoodnight, onPick, onSk
   // Done closes the sheet and, when a Shortcut is named in settings, opens it.
   const done = () => { onClose(); if (shortcut) { try { window.location.href = shortcutLink(shortcut) } catch {} } }
   const leave = night ? onClose : onSkip
-  const leaveRef = useRef(leave)
-  leaveRef.current = leave
-  useEffect(() => {
-    const was = document.activeElement
-    return () => { try { was?.focus?.() } catch {} }
-  }, [])
-  // Each screen starts with focus on its main button.
-  useEffect(() => { sheet.current?.querySelector('[data-autofocus]')?.focus() }, [night])
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); leaveRef.current(); return }
-      if (e.key !== 'Tab' || !sheet.current) return
-      const stops = [...sheet.current.querySelectorAll('button, [href], input, textarea, [tabindex]:not([tabindex="-1"])')].filter(el => !el.disabled)
-      if (!stops.length) return
-      const first = stops[0], last = stops[stops.length - 1], at = document.activeElement
-      if (!sheet.current.contains(at)) { e.preventDefault(); first.focus() }
-      else if (e.shiftKey && at === first) { e.preventDefault(); last.focus() }
-      else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus() }
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [])
+  useSheetFocus(sheet, leave, night)
   return (
     <div className="mind-scrim gn-scrim">
-      <div ref={sheet} className={`mind-sheet gn-sheet ${night ? 'night' : ''}`} role="dialog" aria-modal="true" aria-label={night ? 'Goodnight' : 'Your day'} data-testid="goodnight">
+      <div ref={sheet} className={`mind-sheet gn-sheet ${night ? 'night' : 'dusk'}`} role="dialog" aria-modal="true" aria-label={night ? 'Goodnight' : 'Your day'} data-testid="goodnight">
         {!night ? (<>
-          <div className="mind-kicker">{day}</div>
-          <div className="mind-title">Your day</div>
-          {recap.lines.length > 0 && <ul className="mind-list" data-testid="goodnight-lines">{recap.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>}
-          {recap.lift
-            ? <p className="gn-lift" data-testid="goodnight-lift">{recap.lift}</p>
-            : quote && <figure className="gn-quote" data-testid="goodnight-quote">
-                <blockquote>“{quote.text}”</blockquote>
-                <figcaption>{quote.who}, {quote.where}</figcaption>
-              </figure>}
+          <div className="gn-body">
+            <div className="mind-kicker">{day}</div>
+            <div className="mind-title">Your day</div>
+            {state && <GoodnightStrip state={state} emotionName={(id) => emotionMeta(id)?.name || id} />}
+            {(recap.done.length > 0 || recap.loggedCount > 0 || tonightCare.length > 0) && (
+              <div className="gn-said" data-testid="goodnight-done">
+                {recap.done.length > 0 && <p>You finished {named.more ? `${named.names.join(', ')} and ${named.more} more` : careList(named.names)}.</p>}
+                {/* Nothing on the timeline to name (untimed tasks, say), but things were checked off: say how many. */}
+                {recap.done.length === 0 && recap.loggedCount > 0 && <p>{recap.loggedCount === 1 ? 'You checked off one item.' : `You checked off ${recap.loggedCount} items.`}</p>}
+                {tonightCare.length > 0 && <p data-testid="goodnight-care">Tonight you {careList(tonightCare)}.</p>}
+                {named.more > 0 && onTimeline && <button type="button" className="gs-more" data-testid="goodnight-timeline" onClick={onTimeline}>See today’s timeline</button>}
+              </div>
+            )}
+            {recap.lift
+              ? <p className="gn-lift" data-testid="goodnight-lift">{recap.lift}</p>
+              : quote && <figure className="gn-quote" data-testid="goodnight-quote">
+                  <blockquote>“{quote.text}”</blockquote>
+                  <figcaption>{quote.who}, {quote.where}</figcaption>
+                </figure>}
+          </div>
           <div className="gn-choices">
             <button type="button" className="rail-log gn-no" data-testid="goodnight-skip" onClick={onSkip}>Not tonight</button>
-            <button type="button" className="rail-log" data-autofocus data-testid="goodnight-go" onClick={go}>Goodnight</button>
+            <button type="button" className="rail-log" data-autofocus data-testid="goodnight-go" onClick={go}>Sleep tight</button>
           </div>
         </>) : (<>
           <div className="gn-word" data-testid="goodnight-word">Sleep tight</div>
@@ -805,11 +898,44 @@ function FeelingSheet({ prompt, today, options, onSave, onDid, onLater, onNever 
 }
 
 // ── A check-in Bloom asked for ─────────────────────────────────
+// ── The night routine ──────────────────────────────────────────
+// All of it at once, when you start goodnight. Tap what you did.
+function CareListSheet({ items, saved = {}, memory = '', onSave, onSkip }) {
+  const [marks, setMarks] = useState(() => Object.fromEntries(items.map(id => [id, saved[id] ? !!saved[id].done : null])))
+  const flip = (id) => setMarks(m => ({ ...m, [id]: m[id] ? false : true }))
+  const ref = useRef(null)
+  useSheetFocus(ref, onSkip)
+  return (
+    <div className="mind-scrim gn-scrim">
+      <div ref={ref} className="mind-sheet" role="dialog" aria-modal="true" aria-label="Tonight" data-testid="care-list">
+        <div className="mind-kicker">Night routine</div>
+        <div className="mind-title">Anything to log before bed?</div>
+        <div className="mind-sub">Tap what you did. You can leave the rest blank.</div>
+        {memory && <div className="mind-sub" data-testid="care-memory">{memory}</div>}
+        <div className="care-list" role="group" aria-label="Night routine">
+          {items.map(id => careItem(id)).filter(Boolean).map(item => (
+            <button key={item.id} type="button" className={`care-item ${marks[item.id] ? 'on' : ''}`} aria-pressed={!!marks[item.id]} data-testid={`care-${item.id}`} onClick={() => flip(item.id)}>
+              {marks[item.id] && <span className="care-tick" aria-hidden="true">✓</span>}{item.label}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="rail-log" data-autofocus data-testid="care-save" onClick={() => onSave(Object.fromEntries(items.filter(id => marks[id] || saved[id]?.done).map(id => [id, !!marks[id]])))}>Save and continue</button>
+        <div className="mind-links">
+          <button type="button" className="mind-link" data-testid="care-skip" onClick={onSkip}>Skip routine</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function NudgeSheet({ nudge, options, onSave, onLater, onNever, skipOnly = false }) {
   const [value, setValue] = useState({ mood: null, emotions: [], note: '' })
+  const ref = useRef(null)
+  // At bedtime it is a step in a modal flow: focus stays in it, Escape skips it.
+  useSheetFocus(ref, onLater, null, skipOnly)
   return (
-    <div className="mind-scrim">
-      <div className="mind-sheet" role="dialog" aria-label="Check in" data-testid="nudge-sheet">
+    <div className={`mind-scrim ${skipOnly ? 'gn-scrim' : ''}`}>
+      <div ref={ref} className="mind-sheet" role="dialog" aria-modal={skipOnly || undefined} aria-label="Check in" data-testid="nudge-sheet">
         <div className="mind-kicker">{nudge.talk ? 'It’s late' : 'Check-in'}</div>
         <div className="mind-title">{nudge.talk ? 'Still up. Want to talk about it?' : 'How are you, right now?'}</div>
         {nudge.reason && <div className="mind-sub" data-testid="nudge-reason">{nudge.reason}{nudge.talk ? '' : ' Bloom is asking so you don’t have to remember to.'}</div>}
@@ -819,7 +945,7 @@ function NudgeSheet({ nudge, options, onSave, onLater, onNever, skipOnly = false
           {value.mood == null ? 'Pick a cloud' : 'Save'}
         </button>
         <div className="mind-links">
-          {skipOnly ? <button type="button" className="mind-link" data-testid="nudge-skip" onClick={onLater}>Skip</button> : <>
+          {skipOnly ? <button type="button" className="mind-link" data-autofocus data-testid="nudge-skip" onClick={onLater}>Skip check-in</button> : <>
             <button type="button" className="mind-link" data-testid="nudge-later" onClick={onLater}>Not now</button>
             <button type="button" className="mind-link" data-testid="nudge-never" onClick={onNever}>Not today</button>
           </>}
@@ -1287,6 +1413,19 @@ function MindSettings({ rules, onRules, onGoodnight, liftLines = null, onLiftLin
         <p className="mind-note" data-testid="ms-shortcut-note">Bloom can’t lock your phone. If you type the exact name of a Shortcut here, Done opens it in the Shortcuts app, and the Shortcut does what you built it to do. Leave blank for none.</p>
         {onGoodnight && <div className="mind-links left"><button type="button" className="mind-link" data-testid="ms-goodnight-now" onClick={onGoodnight}>Show tonight’s now</button></div>}
         {onLiftLines && <LiftWords liftLines={liftLines} onLiftLines={onLiftLines} />}
+        <Toggle on={rules.care} onChange={v => onRules({ care: v })}
+          more="In the evening the blob asks about one thing at a time, beside itself: at least 40 minutes apart, four a night at most. It learns when to ask from when you say yes.">Night routine</Toggle>
+        {rules.care && <>
+          <div className="care-list care-pick" role="group" aria-label="Night routine items" data-testid="ms-care-items">
+            {CARE_ITEMS.map(item => {
+              const on = rules.careItems.includes(item.id)
+              return <button key={item.id} type="button" className={`care-item ${on ? 'on' : ''}`} aria-pressed={on}
+                onClick={() => onRules({ careItems: on ? rules.careItems.filter(x => x !== item.id) : CARE_ITEMS.map(i => i.id).filter(x => x === item.id || rules.careItems.includes(x)) })}>{item.label}</button>
+            })}
+          </div>
+          <Toggle on={rules.careNotify} onChange={v => onRules({ careNotify: v })}
+            more="With Bloom closed, your phone gets the next question only, as “Night routine: Open Bloom to check in.”">Night routine notifications</Toggle>
+        </>}
         <Toggle on={rules.nightReport} onChange={v => onRules({ nightReport: v })}
           more={`Once an evening, after ${pm} PM, the first time you open Bloom.`}>Nightly report</Toggle>
         <label className="mind-field">

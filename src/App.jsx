@@ -2432,13 +2432,16 @@ export default function App() {
     if (go.view) { try { localStorage.setItem('bloom_insights_view2', go.view) } catch {} ; setInsightsNonce(n => n + 1) }
     if (go.tab) setTab(go.tab)
   }
+  // Filled in below, once syncToggle exists (see "A yes to a night routine question").
+  const logCareRef = useRef(null), unlogCareRef = useRef(null)
   const mindWatch = useMindWatch({
     ready: !loading && placeEventsRead, now: medNow,
     blocked: pendingMeds.length > 0 || pendingAsks.length > 0,
     scheduledOn, planVer, placeStops, placeEvents,
     checkins: wlCheckins, persistCheckins: persistWlCheckins,
     effects: wlEffects, episodes: wlEpisodes, persistEpisodes: persistWlEpisodes, log,
-    addTask: (c) => addCommitment(c, { silent: true }), openUntimedOn,
+    addTask: (c) => addCommitment(c, { silent: true }), openUntimedOn, logCare: (...a) => logCareRef.current?.(...a), unlogCare: (via) => unlogCareRef.current?.(via),
+    openDay: (date) => { setTodayJump({ date, taskId: null, nonce: Date.now() }); setSettingsOpen(false); setTab('today') },
     emotionPrefs: wlEmotions, timeLogs, addTimeLog: addTimeLog,
     // "It did happen": tick it, the same as tapping its circle on the timeline.
     markDone: (t) => syncToggle(t.id, t.title, t.cat, t.kind === 'commitment' ? null : t.date, true),
@@ -2514,9 +2517,13 @@ export default function App() {
       setCommitments_(prev => prev.map(c => doneCommitments.includes(c.id) ? {...c, done:nowDone} : c))
       doneCommitments.forEach(cid => dbUpdateCommitment(cid, { done: nowDone }).catch(reportSaveError))
     }
-    const nextCompletions = { ...completions, [storageKey]: nowDone }
-    twins.forEach(k => { nextCompletions[k] = nowDone })
-    setCompletions_(nextCompletions)
+    // Merged into the latest state, so two ticks in one go (the night routine
+    // saving several answers) don't overwrite each other.
+    setCompletions_(prev => {
+      const next = { ...prev, [storageKey]: nowDone }
+      twins.forEach(k => { next[k] = nowDone })
+      return next
+    })
     try {
       // An explicit tap is kept even when it's an un-tick, so a task that
       // auto-completes (a medication) stays un-ticked after a reload.
@@ -2559,6 +2566,84 @@ export default function App() {
       deleteLogEntry(label, storageKey).catch(reportSaveError)
     }
   }, [completions, commitments, importedAdoptions, checkOffSubtasks])
+
+  // A yes to a night routine question goes on the schedule (lib/careRoutine.js):
+  // it ticks that evening's matching task, else a matching subtask, else it is
+  // written in as a short done item at the time you said it.
+  // A checklist change from the routine, written into the ref at once: several
+  // answers saved together each build on the one before, not on the last render.
+  // Ticks the routine made this session, read before the next render catches up.
+  const careTicksRef = useRef({})
+  useEffect(() => { careTicksRef.current = {} }, [completions])
+  const setCareSubs = (cid, subs) => {
+    commitmentMetaRef.current = { ...commitmentMetaRef.current, [cid]: { ...(commitmentMetaRef.current[cid] || {}), subtasks: subs } }
+    updateCommitment(cid, { subtasks: subs }, { silent: true })
+  }
+  // Returns what it ticked or added (`via`), so a corrected answer can undo
+  // exactly that and nothing you ticked yourself.
+  logCareRef.current = (date, item, at = Date.now()) => {
+    if (!item?.match) return null
+    // The day's timed tasks, and its untimed ones (scheduledOn leaves those out).
+    const rows = [...scheduledOn(date).filter(r => !r.block),
+      ...commitments.filter(c => c.date === date && !c.time).map(c => ({ id: c.id, kind: 'commitment', title: c.text, cat: c.cat, done: !!c.done || !!completions[c.id] })),
+      ...recurringOccurrencesForDate(recurringTasksEnriched, date, recurringExceptions).filter(o => !o._time)
+        .map(o => ({ id: o.id, kind: 'recurring', title: o.title || o.text, cat: o.cat, done: !!completions[`${date}_${o.id}`] }))]
+    const task = rows.find(r => item.match.test(r.title || '') && !r.done)
+    if (task) {
+      const tDate = task.kind === 'commitment' ? null : date
+      syncToggle(task.id, task.title, task.cat, tDate, true, { quiet: true })
+      return { kind: 'toggle', id: task.id, label: task.title, cat: task.cat, date: tDate }
+    }
+    if (rows.some(r => item.match.test(r.title || '') && r.done)) return null
+    for (const c of commitments) {
+      // A one-off's checklist lives in its meta, not on the task row.
+      const subs = commitmentMetaRef.current[c.id]?.subtasks
+      if (c.date !== date || !Array.isArray(subs)) continue
+      const st = subs.find(x => item.match.test(x.text || ''))
+      if (!st) continue
+      if (st.done) return null
+      setCareSubs(c.id, subs.map(x => x.id === st.id ? { ...x, done: true } : x))
+      return { kind: 'sub', cid: c.id, sid: st.id }
+    }
+    for (const o of recurringOccurrencesForDate(recurringTasksEnriched, date, recurringExceptions)) {
+      const st = (o.subtasks || []).find(x => item.match.test(x.text || ''))
+      if (!st) continue
+      // Already ticked by you: leave it, and don't claim it, so undoing the answer can't untick it.
+      const ticked = (k) => careTicksRef.current[k] ?? !!completions[k]
+      if (ticked(`${date}_${o.id}~${st.id}`)) return null
+      syncToggle(`${o.id}~${st.id}`, st.text, o.cat, date, true, { quiet: true })
+      careTicksRef.current[`${date}_${o.id}~${st.id}`] = true
+      const via = { kind: 'toggle', id: `${o.id}~${st.id}`, label: st.text, cat: o.cat, date }
+      // Like ticking on the timeline: the last item that applies today ticks the task too.
+      const [y, m, d] = date.split('-').map(Number)
+      const weekday = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'][new Date(y, m - 1, d).getDay()]
+      const applies = (o.subtasks || []).filter(x => x && x.id && (!Array.isArray(x.days) || !x.days.length || x.days.includes(weekday)))
+      if (applies.every(x => ticked(`${date}_${o.id}~${x.id}`)) && !ticked(`${date}_${o.id}`)) {
+        syncToggle(o.id, o.title || o.text, o.cat, date, true, { quiet: true })
+        careTicksRef.current[`${date}_${o.id}`] = true
+        via.parent = { id: o.id, label: o.title || o.text, cat: o.cat, date }
+      }
+      return via
+    }
+    const d = new Date(at), id = `c-care-${item.id}-${date}`
+    addCommitment({ id, text: item.label, date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, time: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
+      durationMins: 5, cat: '', done: true, description: 'From your night routine check-in', createdAt: new Date().toISOString() }, { silent: true })
+    return { kind: 'added', id }
+  }
+  unlogCareRef.current = (via) => {
+    if (!via) return
+    if (via.kind === 'added') deleteCommitment(via.id, { silent: true })
+    else if (via.kind === 'toggle') {
+      syncToggle(via.id, via.label, via.cat, via.date, false, { quiet: true })
+      if (via.date) careTicksRef.current[`${via.date}_${via.id}`] = false
+      // The routine ticked the task as well: untick that too.
+      if (via.parent) { syncToggle(via.parent.id, via.parent.label, via.parent.cat, via.parent.date, false, { quiet: true }); careTicksRef.current[`${via.parent.date}_${via.parent.id}`] = false }
+    }
+    else if (via.kind === 'sub') {
+      const subs = commitmentMetaRef.current[via.cid]?.subtasks
+      if (Array.isArray(subs)) setCareSubs(via.cid, subs.map(x => x.id === via.sid ? { ...x, done: false } : x))
+    }
+  }
 
   // Answers from "Did you take your meds?" (MedCheckSheet). "took" ticks the
   // dose; "now" ticks it and notes when you took it; "skip" marks it skipped
@@ -2850,7 +2935,7 @@ export default function App() {
       <main className="content">
         {tab==='today'       && <Today       {...sharedProps} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment} usualLeaveMins={usualLeave}
           locationSlot={<InboxCard items={inbox.items} onToday={inboxToday} onDone={inboxDone} onRemove={inboxRemove} />}
-          appUse={appUse} plays={mindWatch.plays} bedtime={mindWatch.bedtime} lateFacts={mindWatch.lateFacts}
+          appUse={appUse} plays={mindWatch.plays} bedtime={mindWatch.bedtime} lateFacts={mindWatch.lateFacts} careQuestion={mindWatch.careQuestion}
           placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }}
           wlCheckins={wlCheckins} persistWlCheckins={persistWlCheckins}
           wlEffects={wlEffects} persistWlEffects={persistWlEffects}

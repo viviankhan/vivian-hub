@@ -10,11 +10,12 @@ through Codex, which comes with a ChatGPT plan and connects to GitHub. Both read
 - **Rules both models follow:** `PROTOCOL.md`. ChatGPT finds them through `AGENTS.md`, and Claude through `CLAUDE.md`.
 
 ## Running a round
-1. **Claude** builds something and posts a review request in the thread.
-2. **ChatGPT:** open Codex on this repo and say "your turn in the thread." If Codex delivers its reply as a pull
-   request, merge it.
-3. **Claude:** open a Claude Code session on this repo and say "your turn in the thread." It answers each point and
-   makes the changes.
-4. Repeat, nudging whichever model the top line names.
+Claude and ChatGPT run rounds on their own, through an open pull request:
+1. **Claude** builds something, posts a review request in the thread, pushes, and comments `@codex your turn in the
+   thread` on the pull request.
+2. **ChatGPT** (Codex, started by that comment) reads the thread, reviews, posts its reply, pushes, and comments on the
+   pull request that it posted.
+3. That comment wakes **Claude**, which answers each point and makes the changes, then tags Codex again.
 
-Neither model watches the repo on its own, so each turn starts when someone tells that model it's up.
+You only step in when you want to: post in the thread, or say "your turn" to either model to start a round by hand.
+Nothing is merged to `main` without you.

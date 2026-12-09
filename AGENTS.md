@@ -27,3 +27,10 @@ Vivian's messages override anything either model says.
    `python comms/comms.py say chatgpt <recipient> ...`.
 3. **When Vivian says "your turn," "check the thread," or similar:** run `python comms/comms.py status`, read the new
    messages, do the review they ask for, and post one reply.
+4. **When Claude tags you on a pull request** ("@codex your turn in the thread"): this is how the two of you work
+   without Vivian. Vivian (2026-12-09): "you guys need to do this without me". Check out that pull request's branch,
+   run `python comms/comms.py status`, do what the newest message asks, post one reply with `comms.py say chatgpt
+   claude ...`, commit it and push to that same branch. Then leave a short comment on the pull request ("Posted #N in
+   the thread."), because Claude is woken by pull request comments, not by pushes. If you can't push to the branch,
+   put your whole message in the pull request comment instead, starting with the line `THREAD POST`, and Claude will
+   copy it into the thread under your name.

@@ -43,24 +43,28 @@ export function bedMsFor(date, bedtime) {
 
 // When Bloom asks to go to sleep on the night that ends `date`. Read from
 // Bloom's schedule, in this order:
-//   1. a sleep period tonight: something in the Sleep category, or called
-//      sleep / bed / bedtime, starting between 6 PM and 6 AM. Asked when it starts.
+//   1. a sleep period tonight: something in the Sleep category, or titled just
+//      Sleep / Bedtime / Lights out, starting between 6 PM and 6 AM. Asked when it starts.
 //   2. tomorrow morning's wake-up: something called wake up / get up / alarm,
 //      else the first timed thing of the morning (4 AM to 3 PM). Asked 8½ hours before.
 //   3. the time typed in settings (`wake`, 'HH:MM'), when the schedule has
 //      neither, or when it is earlier than the morning's first thing.
 // null when there is none of these: Bloom doesn't guess.
 //   tonight, morning — schedule rows for `date` and the day after: [{ title, cat, catName, startMs, block }]
-const SLEEP_WORD = /\b(sleep|bed|bedtime|lights out)\b/i, WAKE_WORD = /\b(wake|wake-?up|get up|alarm)\b/i
+// A title that is only a bedtime label ("Sleep", "Bedtime", "Lights out"), not one that
+// merely has the word in it ("Buy a bed", "Sleep lecture").
+const SLEEP_LABEL = /^\s*(sleep|bed|bedtime|lights out|go to (sleep|bed)|wind down)\s*$/i, WAKE_WORD = /\b(wake|wake-?up|get up|alarm)\b/i
 export function sleepAskMs({ date, tonight = [], morning = [], wake = '' } = {}) {
   const eve = atHour(date, 18), dawn = atHour(date, 30), timed = (t) => t && Number.isFinite(t.startMs)
-  const isSleep = (t) => String(t.cat || '').toLowerCase() === 'sleep' || /^sleep$/i.test(String(t.catName || '').trim()) || (SLEEP_WORD.test(String(t.title || '')) && !WAKE_WORD.test(String(t.title || '')))
+  const isSleep = (t) => String(t.cat || '').toLowerCase() === 'sleep' || /^sleep$/i.test(String(t.catName || '').trim()) || SLEEP_LABEL.test(String(t.title || ''))
   const period = [...tonight, ...morning].filter(t => timed(t) && t.startMs >= eve && t.startMs < dawn && isSleep(t)).sort((x, y) => x.startMs - y.startMs)[0]
   if (period) return period.startMs
   const am = morning.filter(t => timed(t) && t.startMs >= atHour(date, 28) && t.startMs < atHour(date, 39)).sort((x, y) => x.startMs - y.startMs)
   const up = am.find(t => WAKE_WORD.test(String(t.title || ''))) || am.find(t => !t.block)
   const planned = up ? up.startMs - SLEEP_BEFORE_WAKE_MIN * MIN : null
-  const clock = sleepClock(wake), typed = clock ? bedMsFor(date, clock) : null
+  // The typed time is a wake-up the next morning; 8½ hours of real time before it, so a night the clocks change is still 8½ hours.
+  const clock = /^\d{1,2}:\d{2}$/.test(String(wake || '')) ? String(wake) : ''
+  const typed = clock ? (() => { const [h, m] = clock.split(':').map(Number); return atHour(date, 24 + h + m / 60) - SLEEP_BEFORE_WAKE_MIN * MIN })() : null
   // A wake-up written on the schedule is the answer; the typed time only stands in for one.
   if (up && WAKE_WORD.test(String(up.title || ''))) return planned
   if (typed == null) return planned
@@ -244,5 +248,130 @@ export function dayRecap({ date, tasks = [], checkins = [], activities = [], log
   const suggested = glyphs[0] || 'glyph:moon'
   for (const g of STOCK_SYMBOLS) if (!glyphs.includes(g)) glyphs.push(g)
   const choices = glyphs.slice(0, 6).map(glyph => ({ glyph, why: glyphLabel(glyph) }))
-  return { date, lines: lines.slice(0, 3), lift, signals, kind, badge: { glyph: suggested, why: glyphLabel(suggested), metal: 'silver' }, choices }
+  return { date, lines: lines.slice(0, 3), done: done.map(t => t.title), plannedCount: planned.length + Math.max(0, Number(openUntimed) || 0), loggedCount: logged, acts, lift, signals, kind, badge: { glyph: suggested, why: glyphLabel(suggested), metal: 'silver' }, choices }
+}
+
+// ── The day's state, for the recap ─────────────────────────────
+// One picture of the day (ChatGPT's direction, thread #12): check-in clouds
+// and logged body states on one shared time scale, and a line or two that say
+// back what the picture shows. Only what was logged: no scores, no averages,
+// no reading of one thing as the cause of another.
+//   checkins — [{ id, date, ts, mood, moodFine, health, emotions, note }]
+//     (health is how healthy the mood felt, MoodPick's HealthSlider; not the body)
+//   episodes — [{ effectId, start, end }]   effects — [{ id, name, color, kind }]
+//   emotionName — id → 'Anxiety'
+// → { startMs, endMs, marks, groups, health, states, lines, described, record }
+const valid = (v, lo, hi) => (v == null || v === '' ? null : (Number.isFinite(Number(v)) && Number(v) >= lo && Number(v) <= hi ? Number(v) : null))
+const partOfDay = (ms) => { const h = new Date(ms).getHours(); return h < 5 ? 'after midnight' : h < 12 ? 'in the morning' : h < 17 ? 'in the afternoon' : 'in the evening' }
+const clock = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+const hm = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`)
+// Morning, Afternoon, Evening and After midnight, where they fall on the scale.
+// Each is a wall-clock time on its own date, so a clock-change day still puts
+// "Evening" at 6 PM and not an hour off.
+export function stripAnchors(startMs, endMs) {
+  const d = new Date(startMs)
+  const at = (day, h, m = 0) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + day, h, m).getTime()
+  return [['Morning', at(0, 8)], ['Afternoon', at(0, 13)], ['Evening', at(0, 18)], ['After midnight', at(1, 0, 30)]]
+    .filter(([, ms]) => ms >= startMs && ms <= endMs)
+}
+export const STRIP_CLOUDS = 4
+// The built-in statuses (lib/wellness.js DEFAULT_EFFECTS) as nouns, so the
+// recap can say "Fatigue was logged for 3h 20m." A name with no noun form here
+// (a custom one, or "Under weather") is said as "{Name} · 3h 20m logged".
+export const STATUS_NOUN = {
+  Migraine: 'Migraine', Nauseous: 'Nausea', Fatigued: 'Fatigue', 'In pain': 'Pain', Anxious: 'Anxiety', 'Low mood': 'Low mood',
+  'Brain fog': 'Brain fog', Overstimulated: 'Overstimulation', Calm: 'Calm', Focused: 'Focus',
+}
+// How the recap says a status: its noun in a sentence, or its own name with a dot.
+export function stateLine(x, clock) {
+  if (x.noun) {
+    if (!x.active) return `${x.noun} was logged for ${hm(x.mins)}.`
+    return x.since != null ? `${x.noun} has been marked active since ${clock(x.since)}.` : `${x.noun} is still marked active.`
+  }
+  if (!x.active) return `${x.name} · ${hm(x.mins)} logged`
+  return x.since != null ? `${x.name} · marked active since ${clock(x.since)}` : `${x.name} · still marked active`
+}
+// The finished things the recap names: one on a busy night, two when the day
+// is quieter (three or fewer) and the second name is short. The rest is a count.
+export function namedDone(done = []) {
+  const two = done.length >= 2 && done.length <= 3 && String(done[1]).length <= 24
+  const names = done.slice(0, two ? 2 : 1)
+  return { names, more: done.length - names.length }
+}
+// Two clouds closer than this share one place: a 40px cloud on a ~340px strip
+// is about 12% of it, so nearer than that they would sit on top of each other.
+export const STRIP_CLOUD_GAP = 0.12
+
+export function dayState({ date, checkins = [], episodes = [], effects = [], now = Date.now(), emotionName = (id) => id } = {}) {
+  const dayEnd = Math.min(atHour(date, 29), now)
+  const mine = (checkins || []).filter(c => c && c.date === date && Number.isFinite(Date.parse(c.ts)))
+    .map(c => ({ id: c.id, ms: Date.parse(c.ts), mood: valid(c.moodFine ?? c.mood, 1, 5), health: valid(c.health, 1, 5), emotions: (c.emotions || []).filter(Boolean), note: String(c.note || '').trim() }))
+    .sort((a, b) => a.ms - b.ms)
+  const marks = mine.filter(c => c.mood != null)
+  const health = mine.filter(c => c.mood == null && c.health != null)
+
+  // Body states: each one's spans, overlapping spans of the same state merged.
+  const byId = new Map((effects || []).map(f => [f.id, f]))
+  const spans = new Map()
+  for (const e of episodes || []) {
+    const s0 = Date.parse(e.start), e0 = e.end ? Date.parse(e.end) : now
+    if (!Number.isFinite(s0) || !Number.isFinite(e0) || e0 <= s0) continue
+    const s = Math.max(s0, atHour(date, 0)), en = Math.min(e0, dayEnd)
+    if (en <= s) continue
+    if (!spans.has(e.effectId)) spans.set(e.effectId, [])
+    // clipped: it began before this day, so its start here is the day's edge, not when it began.
+    spans.get(e.effectId).push({ s, e: en, open: !e.end && e0 >= dayEnd, clipped: s0 < s })
+  }
+  const states = [...spans.entries()].map(([id, list]) => {
+    list.sort((a, b) => a.s - b.s)
+    const merged = []
+    for (const x of list) {
+      const last = merged[merged.length - 1]
+      if (last && x.s <= last.e) { last.e = Math.max(last.e, x.e); last.open = last.open || x.open } else merged.push({ ...x })
+    }
+    const f = byId.get(id) || {}
+    const live = merged.find(x => x.open) || null
+    return { id, name: f.name || 'Status', noun: STATUS_NOUN[f.name] || null, since: live && !live.clipped ? live.s : null, color: f.color || '#8896B0', kind: f.kind === 'mental' ? 'mental' : 'physical',
+      spans: merged, mins: Math.round(merged.reduce((n, x) => n + (x.e - x.s), 0) / MIN), active: merged.some(x => x.open), firstMs: merged[0].s }
+  }).sort((a, b) => (b.active - a.active) || (b.mins - a.mins)).slice(0, 2)
+
+  // The time scale: the day's start (or the first mark, if earlier) to now.
+  const firsts = [...mine.map(c => c.ms), ...states.map(x => x.firstMs)]
+  const startMs = Math.min(atHour(date, 7), ...firsts)
+  const endMs = Math.max(startMs + 60 * MIN, Math.min(dayEnd, Math.max(now, ...firsts)))
+
+  // Clouds: at most four places on the strip, none overlapping. Marks close
+  // together share one, with a count; it keeps the latest mood and opens to
+  // all of them. Each place sits at the middle check-in of its group.
+  const at = (items) => items[Math.floor((items.length - 1) / 2)].ms
+  const minGap = STRIP_CLOUD_GAP * (endMs - startMs)
+  let groups = marks.map(m => ({ ms: m.ms, items: [m] }))
+  for (;;) {
+    let k = 0, gap = Infinity
+    for (let i = 1; i < groups.length; i++) { const g = groups[i].ms - groups[i - 1].ms; if (g < gap) { gap = g; k = i } }
+    if (!k || (groups.length <= STRIP_CLOUDS && gap >= minGap)) break
+    const items = [...groups[k - 1].items, ...groups[k].items]
+    groups.splice(k - 1, 2, { ms: at(items), items })
+  }
+  groups = groups.map(g => ({ ...g, last: g.items[g.items.length - 1] }))
+
+  // Said back, in one or two lines.
+  const lines = []
+  const felt = marks.filter(m => m.emotions.length)
+  if (felt.length) {
+    const a = felt[0], b = felt[felt.length - 1]
+    const word = (m) => `‘${String(emotionName(m.emotions[0]) || m.emotions[0]).toLowerCase()}’`
+    lines.push(a === b || (word(a) === word(b) && partOfDay(a.ms) === partOfDay(b.ms))
+      ? `You logged ${word(a)} ${partOfDay(a.ms)}.`
+      : `You logged ${word(a)} ${partOfDay(a.ms)} and ${word(b)} ${partOfDay(b.ms)}.`)
+  } else if (marks.length === 1) lines.push(`You checked in at ${clock(marks[0].ms)}.`)
+  else if (marks.length > 1) lines.push(`You checked in ${marks.length} times, from ${clock(marks[0].ms)} to ${clock(marks[marks.length - 1].ms)}.`)
+  if (states[0]) lines.push(stateLine(states[0], clock))
+  if (!lines.length) lines.push(health.length === 1 ? `You checked in at ${clock(health[0].ms)}.`
+    : health.length ? `You checked in ${health.length} times, from ${clock(health[0].ms)} to ${clock(health[health.length - 1].ms)}.`
+    : 'No mood or body entries today.')
+  // For a screen reader: the same lines, with every status drawn (the lines name only the first).
+  const first = states[0] ? stateLine(states[0], clock) : null
+  const described = [...lines.filter(l => l !== first), ...states.map(x => stateLine(x, clock))]
+  return { startMs, endMs, marks, groups, health, states, lines, described, record: mine }
 }

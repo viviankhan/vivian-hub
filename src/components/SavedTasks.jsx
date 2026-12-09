@@ -14,10 +14,10 @@
 // The Inbox (tasks with no day yet) has a folder of its own here. Tap one to
 // give it a time today and it leaves the Inbox; ✓ marks it done as it is.
 //
-// A task on the day joins this list from its edit sheet: ⋯ → Save to Saved
-// tasks. Here a saved task can be put in a folder or removed. Once there are
-// folders, a row of them sits above the list to show one at a time; once the
-// list is long, a search box sits above that and looks in every folder.
+// A task on the day joins this list from its edit sheet: More actions → Save
+// a reusable copy. Here a saved task can be put in a folder or removed. Once
+// there are folders, a row of them sits above the list to show one at a time;
+// a search box, there from the first saved task, looks in every folder.
 // ─────────────────────────────────────────────────────────────
 import { useState } from 'react'
 import { Icon } from './IconPicker.jsx'
@@ -65,7 +65,7 @@ export default function SavedTasks({ templates = [], unscheduled = [], inbox = [
     setFiling(false); setNewFolder('')
   }
   const remove = () => {
-    if (!onDelete || !window.confirm(`Remove “${name}” from your saved tasks? Anything already on your days stays.`)) return
+    if (!onDelete || !window.confirm(`Remove ‘${name}’ from Saved tasks? Copies on your schedule will stay.`)) return
     onDelete(pick.item.id); setPick(null)
   }
   const Row = ({ kind, item }) => (
@@ -87,6 +87,7 @@ export default function SavedTasks({ templates = [], unscheduled = [], inbox = [
             <input type="search" className="saved-search" data-testid="saved-search" placeholder="Search saved tasks"
               value={query} onChange={e => setQuery(e.target.value)} aria-label="Search saved tasks" />
           )}
+          {query && folders.length > 0 && <div className="mind-sub" data-testid="saved-searching-all">Searching all folders</div>}
           {(folders.length > 0 || hasInbox) && !query && (
             <div className="saved-folders" role="tablist" aria-label="Folders">
               <button type="button" role="tab" aria-selected={!shown} className={'saved-chip' + (!shown ? ' on' : '')} onClick={() => setFolder('')}>All</button>
@@ -98,7 +99,7 @@ export default function SavedTasks({ templates = [], unscheduled = [], inbox = [
             </div>
           )}
           <div className="song-rows">
-            {templates.length === 0 && unscheduled.length === 0 && !hasInbox && <div className="mind-sub">Nothing saved yet. To save a task, open it on your day, tap ⋯, then “Save to Saved tasks”.</div>}
+            {templates.length === 0 && unscheduled.length === 0 && !hasInbox && <div className="mind-sub">To save a task for later, open it on your day, tap More actions, then choose Save a reusable copy.</div>}
             {query && groups.length === 0 && inboxRows.length === 0 && <div className="mind-sub">No saved task matches “{query.trim()}”.</div>}
             {groups.map(g => (
               <div key={g.folder || '-'} className="saved-group">
@@ -119,7 +120,7 @@ export default function SavedTasks({ templates = [], unscheduled = [], inbox = [
           <div className="mind-links"><button type="button" className="rail-log" onClick={onClose}>Close</button></div>
         </>) : filing ? (<>
           <div className="mind-ask">{name}</div>
-          <div className="mind-sub">Which folder?</div>
+          <div className="mind-sub">Choose a folder</div>
           <div className="saved-actions">
             {folders.map(f => (
               <button key={f} type="button" className={'saved-alt' + ((pick.item.folder || '') === f ? ' on' : '')} onClick={() => fileIn(f)}>📁 {f}</button>
@@ -128,7 +129,7 @@ export default function SavedTasks({ templates = [], unscheduled = [], inbox = [
             <div className="saved-new-folder">
               <input type="text" className="saved-search" data-testid="saved-new-folder" placeholder="New folder name" value={newFolder}
                 onChange={e => setNewFolder(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && newFolder.trim()) fileIn(newFolder) }} />
-              <button type="button" className="rail-log" data-testid="saved-new-folder-add" disabled={!newFolder.trim()} onClick={() => fileIn(newFolder)}>Add</button>
+              <button type="button" className="rail-log" data-testid="saved-new-folder-add" disabled={!newFolder.trim()} onClick={() => fileIn(newFolder)}>Create folder</button>
             </div>
             <button type="button" className="saved-alt" onClick={() => setFiling(false)}>Back</button>
           </div>
@@ -148,7 +149,7 @@ export default function SavedTasks({ templates = [], unscheduled = [], inbox = [
           </div>
           {pick.kind === 'tpl' && !other && (onUpdate || onDelete) && (
             <div className="mind-links">
-              {onUpdate && <button type="button" className="mind-link" data-testid="saved-file" onClick={() => setFiling(true)}>📁 {pick.item.folder ? `In ${pick.item.folder}` : 'Put in a folder'}</button>}
+              {onUpdate && <button type="button" className="mind-link" data-testid="saved-file" onClick={() => setFiling(true)}>📁 {pick.item.folder ? 'Move to a folder' : 'Put in a folder'}</button>}
               {onDelete && <button type="button" className="mind-link" data-testid="saved-remove" onClick={remove}>Remove from saved tasks</button>}
             </div>
           )}

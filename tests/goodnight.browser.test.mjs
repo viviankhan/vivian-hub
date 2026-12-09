@@ -41,9 +41,9 @@ async function open({ hour = 22, minute = 56, mind = {}, plan = '', reducedMotio
     ])
     if (plan) set('commitments', [...JSON.parse(localStorage.getItem('vivian_commitments')), { id:'c-3', text:'Lab', date:'2026-12-10', time:plan, durationMins:60, cat:'', done:false }])
     set('commitment_meta', {}); set('recurring_exceptions', {}); set('completions', {}); set('recurring_tasks_v2', []); set('recurring_meta', {})
-    set('wellness_checkins', [{ id:'k1', date:'2026-12-09', ts:new Date(t(9, 15)).toISOString(), mood:4 }]); set('wellness_episodes', [])
+    set('wellness_checkins', [{ id:'k1', date:'2026-12-09', ts:new Date(t(9, 15)).toISOString(), mood:4 }]); set('wellness_episodes', [{ id:'ep1', effectId:'fx-fatigue', start:new Date(t(9, 14)).toISOString(), end:new Date(t(9, 17, 20)).toISOString() }])
     // Everything else Bloom might ask about is switched off, so this is only about goodnight.
-    set('wellness_mind', { since: t(1, 0), rules: { wakeTime:'07:26', askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }, ...mind })
+    set('wellness_mind', { since: t(1, 0), rules: { wakeTime:'07:26', care:false, askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }, ...mind })
     const visits = [[t(9, 8, 0), t(9, 8, 30)], [t(9, 21, 0), t(9, 21, 30)]]
     const seen = visits[1][1]
     const presence = { seen, handled: 'gap-' + Math.floor(seen / 60000), handledAt: seen, visits }
@@ -67,21 +67,25 @@ console.log('\n— four minutes before bed —')
   await zzz.click(); await page.waitForTimeout(300)
   ok('tap it: the check-in first', await page.getByTestId('nudge-sheet').isVisible() && !(await sheet.isVisible()))
   await shot(page, '0b-checkin')
-  await page.getByTestId('nudge-skip').click(); await page.waitForTimeout(300)
-  ok('then Bloom brings up the day', await sheet.isVisible(), await page.locator('body').innerText().then(t => t.slice(0, 200)))
-  const lines = await page.getByTestId('goodnight-lines').innerText().catch(() => '')
-  ok('what was finished, by name', /You finished MCAT practice\./.test(lines), lines)
-  ok('what was not done is not listed', !/Laundry/.test(lines), lines)
-  ok('and the check-in, as a plain count', /You checked in once\./.test(lines), lines)
+  for (let i = 0; i < 8; i++) await page.keyboard.press('Tab')
+  ok('Tab stays inside the check-in', await page.evaluate(() => !!document.activeElement?.closest('[data-testid="nudge-sheet"]')))
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300)
+  ok('then Bloom brings up the day (Escape skips the check-in)', await sheet.isVisible(), await page.locator('body').innerText().then(t => t.slice(0, 200)))
+  const said = await page.getByTestId('goodnight-lines').innerText().catch(() => '')
+  ok('one picture of the day: the check-in where it happened, the body state below', await page.getByTestId('gs-cloud').count() === 1 && await page.getByTestId('gs-state').count() === 1)
+  ok('said back plainly, with no scores', /You checked in at 3:00 PM\./.test(said) && /Fatigue was logged for 3h 20m\./.test(said) && !/of 5|average/.test(said), said)
+  const done = await page.getByTestId('goodnight-done').innerText().catch(() => '')
+  ok('what was finished, by name, and nothing counted against a plan', /You finished MCAT practice\./.test(done) && !/Laundry|planned/.test(done), done)
   ok('a quote to end on, with who said it', /“.+”/.test(await page.getByTestId('goodnight-quote').innerText()) && /(Lorde|hooks|Oliver|Morrison|Woolf),/.test(await page.getByTestId('goodnight-quote').innerText()), await page.getByTestId('goodnight-quote').innerText().catch(() => ''))
   ok('the day behind it can’t be read', Number((await page.locator('.gn-scrim').evaluate(el => getComputedStyle(el).backgroundColor)).match(/[\d.]+\)$/)?.[0].slice(0, -1)) >= 0.9)
   const [go, no] = [await page.getByTestId('goodnight-go').boundingBox(), await page.getByTestId('goodnight-skip').boundingBox()]
-  ok('Goodnight and Not tonight sit side by side', Math.abs(go.y - no.y) < 2 && Math.abs(go.width - no.width) < 4)
+  ok('Sleep tight and Not tonight sit side by side', (await page.getByTestId('goodnight-go').innerText()) === 'Sleep tight' && Math.abs(go.y - no.y) < 2 && Math.abs(go.width - no.width) < 4 && go.y + go.height <= 844)
   ok('focus starts inside the sheet', await page.evaluate(() => document.activeElement?.dataset?.testid) === 'goodnight-go')
   for (let i = 0; i < 6; i++) await page.keyboard.press('Tab')
   ok('and Tab keeps it there', await page.evaluate(() => !!document.activeElement?.closest('[data-testid="goodnight"]')))
   await shot(page, '1-recap')
   await page.getByTestId('goodnight-go').click(); await page.waitForTimeout(100)
+  await shot(page, '12-transition')
   ok('Done is there at once', await page.getByTestId('goodnight-close').isVisible() && (await page.getByTestId('goodnight-close').innerText()) === 'Done' && await page.evaluate(() => document.activeElement?.dataset?.testid) === 'goodnight-close')
   await page.waitForTimeout(1200)
   const coin = page.locator('[data-testid="goodnight-coin"] .coin')
@@ -150,7 +154,7 @@ console.log('\n— the wording, from ChatGPT —')
 
 console.log('\n— other times —')
 {
-  const OFF = { askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }
+  const OFF = { care:false, askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }
   const a = await open({ hour: 21, minute: 0 })
   ok('not at nine', !(await a.page.getByTestId('rail-bang').isVisible()))
   await a.ctx.close()
@@ -195,6 +199,254 @@ console.log('\n— other times —')
   await r.page.mouse.move(350, 600); await r.page.clock.runFor(500); await r.page.waitForTimeout(300)
   ok('with reduced motion the coin stays still under the mouse', x === await tf(), `${x} | ${await tf()}`)
   await r.ctx.close()
+}
+
+console.log('\n— the night routine —')
+{
+  const ON = { askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false, goodnight:false }
+  // 10:56 PM, the routine on with teeth and a shower; a "Shower" task is on tonight's schedule.
+  const r = await open({ mind: { rules: { ...ON, careItems: ['shower', 'teeth'] } } })
+  const p = r.page
+  await p.evaluate(() => { const k = 'vivian_commitments'; const c = JSON.parse(localStorage.getItem(k)); c.push({ id:'c-sh', text:'Shower', date:'2026-12-09', time:'22:30', durationMins:20, cat:'', done:false }); localStorage.setItem(k, JSON.stringify(c)) })
+  await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500)
+  ok('no screen takes over', !(await p.locator('.mind-scrim').count()))
+  const q = p.getByTestId('care-ask'), peek = p.getByTestId('care-peek')
+  ok('the question waits as a small thought, covering nothing', await peek.isVisible() && !(await q.count()) && (await peek.getAttribute('aria-label')) === 'Open routine question: Have you showered yet?')
+  // Keyboard: open with Enter, focus lands on the first answer; Escape folds it back and focus returns to the thought.
+  await peek.focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(200)
+  ok('opened from the keyboard, focus is on “Yes”', await q.isVisible() && await p.evaluate(() => document.activeElement?.dataset?.testid) === 'care-yes')
+  await p.keyboard.press('Escape'); await p.waitForTimeout(200)
+  ok('Escape folds it up and focus goes back to the thought', !(await q.count()) && await p.evaluate(() => document.activeElement?.dataset?.testid) === 'care-peek')
+  await peek.click(); await p.waitForTimeout(200)
+  await p.getByTestId('care-close').click(); await p.waitForTimeout(200)
+  ok('“Close question” folds it up without answering', !(await q.count()) && await peek.isVisible() && !((await read(p, 'wellness_mind'))?.careAsks?.['2026-12-09']))
+  await peek.click(); await p.waitForTimeout(200)
+  ok('the repeat button says when', (await p.getByTestId('care-later').innerText()).trim() === 'Remind me in 45 min')
+  ok('tapped, the blob asks one thing, beside itself', await q.isVisible() && /Have you showered yet\?/.test(await q.innerText()), await q.innerText().catch(() => ''))
+  await q.scrollIntoViewIfNeeded(); await p.waitForTimeout(300); await shot(p, '7-care-ask')
+  await p.getByTestId('care-yes').click(); await p.waitForTimeout(500)
+  const c = await read(p, 'commitments')
+  ok('a yes ticks the Shower already on the schedule', c.find(x => x.id === 'c-sh')?.done === true || !!(await read(p, 'completions'))?.['c-sh'], JSON.stringify(c.find(x => x.id === 'c-sh')))
+  ok('and is kept for the night', (await read(p, 'wellness_mind'))?.care?.['2026-12-09']?.shower?.done === true, JSON.stringify({ care: (await read(p, 'wellness_mind'))?.care, asks: (await read(p, 'wellness_mind'))?.careAsks }))
+  ok('the next question does not follow straight away', !(await q.isVisible()) && !(await peek.isVisible()))
+  await p.clock.runFor(41 * 60000); await p.waitForTimeout(800)
+  ok('forty minutes on, the next one, closed again', await peek.isVisible() && !(await q.count()))
+  await peek.click(); await p.waitForTimeout(200)
+  ok('and it is about teeth', await q.isVisible() && /brushed your teeth/.test(await q.innerText()), await q.innerText().catch(() => ''))
+  await p.getByTestId('care-yes').click(); await p.waitForTimeout(500)
+  const c2 = await read(p, 'commitments'), teeth = c2.find(x => /^c-care-teeth-/.test(x.id))
+  ok('nothing on the schedule for teeth: it is written in, done, at the time you said', !!teeth && teeth.done === true && teeth.text === 'Brushed teeth' && teeth.time === '23:37', JSON.stringify(teeth))
+  await r.ctx.close()
+}
+{
+  const ON = { askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }
+  const g = await open({ hour: 22, minute: 20, mind: { rules: { ...ON, wakeTime: '07:00', careItems: ['teeth', 'face', 'meds'] }, care: { '2026-12-08': { teeth: { done: true, at: new Date(2026, 11, 8, 23).getTime() }, meds: { done: true, at: new Date(2026, 11, 8, 22).getTime() } } } } })
+  const p = g.page
+  await p.locator('.rail-blob-btn').click({ force: true }); await p.waitForTimeout(400)
+  await p.getByTestId('rail-sleep-now').click(); await p.waitForTimeout(400)
+  ok('starting goodnight: the routine, all on one screen', await p.getByTestId('care-list').isVisible())
+  ok('with last night said back', (await p.getByTestId('care-memory').innerText()) === 'Last night you brushed your teeth and took your meds.', await p.getByTestId('care-memory').innerText().catch(() => ''))
+  await p.getByTestId('care-teeth').click(); await shot(p, '8-care-list')
+  await p.getByTestId('care-save').click(); await p.waitForTimeout(300)
+  await p.getByTestId('nudge-skip').click(); await p.waitForTimeout(300)
+  const care = await p.getByTestId('goodnight-care').innerText().catch(() => '')
+  ok('the recap says what you did tonight, once, and nothing about what you left blank or last night', /^Tonight you brushed your teeth\.$/.test(care.trim()) && !/Last night/.test(await p.getByTestId('goodnight').innerText()), care)
+  ok('what you left blank stays blank', !('face' in ((await read(p, 'wellness_mind'))?.care?.['2026-12-09'] || {})), JSON.stringify((await read(p, 'wellness_mind'))?.care?.['2026-12-09']))
+  await shot(p, '9-recap-care')
+  await g.ctx.close()
+}
+
+{
+  // Correcting a yes at goodnight: what that yes wrote in goes; what you had ticked yourself stays.
+  const ON = { askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }
+  const at = new Date(2026, 11, 9, 21, 30).getTime()
+  const g = await open({ hour: 22, minute: 20, mind: { rules: { ...ON, wakeTime: '07:00', careItems: ['teeth', 'shower'] },
+    care: { '2026-12-09': { teeth: { done: true, at, via: { kind: 'added', id: 'c-care-teeth-2026-12-09' } }, shower: { done: true, at } } } } })
+  const p = g.page
+  await p.evaluate(() => { const k = 'vivian_commitments'; const c = JSON.parse(localStorage.getItem(k))
+    c.push({ id:'c-care-teeth-2026-12-09', text:'Brushed teeth', date:'2026-12-09', time:'21:30', durationMins:5, cat:'', done:true }, { id:'c-sh', text:'Shower', date:'2026-12-09', time:'21:00', durationMins:20, cat:'', done:true })
+    localStorage.setItem(k, JSON.stringify(c)); localStorage.setItem('vivian_last_tab', 'today') })
+  await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500)
+  await p.locator('.rail-blob-btn').dispatchEvent('click'); await p.waitForTimeout(400)
+  await p.getByTestId('rail-sleep-now').click(); await p.waitForTimeout(400)
+  await p.getByTestId('care-teeth').click(); await p.getByTestId('care-save').click(); await p.waitForTimeout(500)
+  const c = await read(p, 'commitments'), night = (await read(p, 'wellness_mind'))?.care?.['2026-12-09'] || {}
+  ok('unticking a yes removes the “Brushed teeth” it wrote in', !c.some(x => x.id === 'c-care-teeth-2026-12-09') && night.teeth?.done === false && !night.teeth?.via, JSON.stringify({ ids: c.map(x => x.id), teeth: night.teeth }))
+  ok('and leaves the Shower you ticked yourself', c.find(x => x.id === 'c-sh')?.done === true && night.shower?.done === true, JSON.stringify(c.find(x => x.id === 'c-sh')))
+  await g.ctx.close()
+}
+
+{
+  // Several answers saved at once: two repeating tasks both stay ticked, and a one-off's checklist item is ticked, not duplicated.
+  const ON = { askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }
+  const g = await open({ hour: 22, minute: 20, mind: { rules: { ...ON, wakeTime: '07:00', careItems: ['teeth', 'face', 'clothes'] } } })
+  const p = g.page
+  await p.evaluate(() => {
+    const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+    set('recurring_tasks_v2', [{ id:'r-teeth', label:'21:00 — Brush teeth', freq:'daily', days:[], startDate:'2026-11-01' }, { id:'r-face', label:'21:10 — Wash face', freq:'daily', days:[], startDate:'2026-11-01' }])
+    const c = JSON.parse(localStorage.getItem('vivian_commitments')); c.push({ id:'c-ready', text:'Get ready for tomorrow', date:'2026-12-09', time:'21:30', durationMins:15, cat:'', done:false }); set('commitments', c)
+    set('commitment_meta', { 'c-ready': { description:'', subtasks:[{ id:'s1', text:'Set out clothes', done:false }, { id:'s2', text:'Pack bag', done:false }] } })
+    localStorage.setItem('vivian_last_tab', 'today')
+  })
+  await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500)
+  await p.locator('.rail-blob-btn').dispatchEvent('click'); await p.waitForTimeout(400)
+  await p.getByTestId('rail-sleep-now').dispatchEvent('click'); await p.waitForTimeout(400)
+  for (const id of ['teeth', 'face', 'clothes']) await p.getByTestId('care-' + id).click()
+  await p.getByTestId('care-save').click(); await p.waitForTimeout(600)
+  await p.getByTestId('nudge-skip').click().catch(() => {}); await p.waitForTimeout(300)
+  const head = await p.getByText(/\d+ of \d+ done/).first().innerText().catch(() => '')
+  ok('both repeating tasks are ticked at once, on the timeline straight away', /^3 of 5 done$/.test(head.trim()), head)
+  const comps = await read(p, 'completions'), meta = await read(p, 'commitment_meta'), cs = await read(p, 'commitments')
+  ok('and both are saved', Object.entries(comps || {}).filter(([k, v]) => v && /r-(teeth|face)/.test(k)).length === 2, JSON.stringify(comps))
+  ok('a one-off’s “Set out clothes” checklist item is ticked, and nothing extra is added', meta?.['c-ready']?.subtasks?.find(x => x.id === 's1')?.done === true && meta['c-ready'].subtasks.find(x => x.id === 's2')?.done === false && !cs.some(x => /^c-care-clothes-/.test(x.id)), JSON.stringify({ subs: meta?.['c-ready']?.subtasks, ids: cs.map(x => x.id) }))
+  await g.ctx.close()
+}
+
+{
+  // Two answers that land on one task's checklist both stick; an item you had ticked yourself is not claimed by the routine.
+  const ON = { askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }
+  const g = await open({ hour: 22, minute: 20, mind: { rules: { ...ON, wakeTime: '07:00', careItems: ['teeth', 'face', 'clothes'] } } })
+  const p = g.page
+  await p.evaluate(() => {
+    const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+    const c = JSON.parse(localStorage.getItem('vivian_commitments')); c.push({ id:'c-eve', text:'Evening', date:'2026-12-09', time:'21:00', durationMins:20, cat:'', done:false }); set('commitments', c)
+    set('commitment_meta', { 'c-eve': { description:'', subtasks:[{ id:'e1', text:'Brush teeth', done:false }, { id:'e2', text:'Wash face', done:false }] } })
+    set('recurring_tasks_v2', [{ id:'r-night', label:'21:30 — Tomorrow prep', freq:'daily', days:[], startDate:'2026-11-01' }])
+    set('recurring_meta', { 'r-night': { freq:'daily', subtasks:[{ id:'s-cl', text:'Set out clothes' }, { id:'s-bag', text:'Pack bag' }] } })
+    set('completions', { '2026-12-09_r-night~s-cl': true })
+    localStorage.setItem('vivian_last_tab', 'today')
+  })
+  await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500)
+  await p.locator('.rail-blob-btn').dispatchEvent('click'); await p.waitForTimeout(400)
+  await p.getByTestId('rail-sleep-now').dispatchEvent('click'); await p.waitForTimeout(400)
+  for (const id of ['teeth', 'face', 'clothes']) await p.getByTestId('care-' + id).click()
+  await p.getByTestId('care-save').click(); await p.waitForTimeout(600)
+  const subs = (await read(p, 'commitment_meta'))?.['c-eve']?.subtasks || []
+  ok('teeth and face on one checklist, saved together, are both ticked', subs.every(x => x.done === true), JSON.stringify(subs))
+  const night = (await read(p, 'wellness_mind'))?.care?.['2026-12-09'] || {}
+  ok('clothes you had already ticked is kept as yours, so undoing the answer leaves it', night.clothes?.done === true && !night.clothes?.via && (await read(p, 'completions'))?.['2026-12-09_r-night~s-cl'] === true, JSON.stringify(night.clothes))
+  await g.ctx.close()
+}
+
+{
+  // An untimed "Brush teeth" on the day is the one ticked; nothing new is added.
+  const ON = { askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }
+  const g = await open({ hour: 22, minute: 20, mind: { rules: { ...ON, wakeTime: '07:00', careItems: ['teeth'] } } })
+  const p = g.page
+  await p.evaluate(() => { const c = JSON.parse(localStorage.getItem('vivian_commitments')); c.push({ id:'c-bt', text:'Brush teeth', date:'2026-12-09', time:'', durationMins:5, cat:'', done:false }); localStorage.setItem('vivian_commitments', JSON.stringify(c)); localStorage.setItem('vivian_last_tab', 'today') })
+  await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500)
+  await p.locator('.rail-blob-btn').dispatchEvent('click'); await p.waitForTimeout(400)
+  await p.getByTestId('rail-sleep-now').dispatchEvent('click'); await p.waitForTimeout(400)
+  await p.getByTestId('care-teeth').click(); await p.getByTestId('care-save').click(); await p.waitForTimeout(600)
+  const cs = await read(p, 'commitments')
+  ok('an untimed “Brush teeth” is ticked, and no second one is added', (cs.find(x => x.id === 'c-bt')?.done === true || !!(await read(p, 'completions'))?.['c-bt']) && !cs.some(x => /^c-care-teeth-/.test(x.id)), JSON.stringify(cs.map(x => [x.id, x.done])))
+  await g.ctx.close()
+}
+
+{
+  // A repeating "Evening routine" whose checklist the routine finishes is ticked too, as on the timeline.
+  const ON = { askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }
+  const g = await open({ hour: 22, minute: 20, mind: { rules: { ...ON, wakeTime: '07:00', careItems: ['teeth', 'face'] } } })
+  const p = g.page
+  await p.evaluate(() => {
+    const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+    set('recurring_tasks_v2', [{ id:'r-eve', label:'21:00 — Evening routine', freq:'daily', days:[], startDate:'2026-11-01' }])
+    set('recurring_meta', { 'r-eve': { freq:'daily', subtasks:[{ id:'a', text:'Brush teeth' }, { id:'b', text:'Wash face' }, { id:'c', text:'Floss', days:['monday'] }] } })
+    localStorage.setItem('vivian_last_tab', 'today')
+  })
+  await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500)
+  await p.locator('.rail-blob-btn').dispatchEvent('click'); await p.waitForTimeout(400)
+  await p.getByTestId('rail-sleep-now').dispatchEvent('click'); await p.waitForTimeout(400)
+  for (const id of ['teeth', 'face']) await p.getByTestId('care-' + id).click()
+  await p.getByTestId('care-save').click(); await p.waitForTimeout(600)
+  const comps = await read(p, 'completions') || {}
+  ok('both items on a repeating task, and the task itself, are ticked (Floss is Mondays only)', comps['2026-12-09_r-eve~a'] && comps['2026-12-09_r-eve~b'] && comps['2026-12-09_r-eve'] === true, JSON.stringify(comps))
+  await p.getByTestId('nudge-skip').click().catch(() => {}); await p.waitForTimeout(300)
+  ok('and the recap counts it as finished', /Evening routine/.test(await p.getByTestId('goodnight-done').innerText().catch(() => '')))
+  await g.ctx.close()
+}
+
+{
+  // Only untimed tasks checked off: nothing to name, so the recap says how many.
+  const OFF = { care:false, askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false, wakeTime:'07:26' }
+  const g = await open({ mind: { rules: OFF } })
+  const p = g.page
+  await p.evaluate(() => {
+    const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+    set('commitments', [{ id:'u1', text:'Call pharmacy', date:'2026-12-09', time:'', durationMins:10, cat:'', done:true }, { id:'u2', text:'Email Dr. Lee', date:'2026-12-09', time:'', durationMins:10, cat:'', done:true }])
+    const at = (h) => new Date(2026, 11, 9, h).toISOString()
+    set('log', [{ date:'2026-12-09', label:'Call pharmacy', ts: at(10), storageKey:'u1' }, { date:'2026-12-09', label:'Email Dr. Lee', ts: at(11), storageKey:'u2' }])
+    localStorage.setItem('vivian_last_tab', 'today')
+  })
+  await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500)
+  await begin(p)
+  const done = await p.getByTestId('goodnight-done').innerText().catch(() => '')
+  ok('untimed tasks checked off: “You checked off 2 items.”', /You checked off 2 items\./.test(done), done)
+  await g.ctx.close()
+}
+
+console.log('\n— the timeline button —')
+{
+  // Opened from settings while on Insights, with more done than the recap names: the button takes you to Today.
+  const c = await open({ hour: 15, minute: 0 })
+  const p = c.page
+  await p.evaluate(() => localStorage.setItem('vivian_commitments', JSON.stringify(['Emails', 'Groceries', 'Gym', 'Lunch'].map((n, i) => ({ id: 'd' + i, text: n, date: '2026-12-09', time: `${10 + i}:00`, durationMins: 30, cat: '', done: true })))))
+  await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500)
+  await p.evaluate(() => localStorage.setItem('bloom_insights_view2', 'state')); await p.locator('.nav-btn', { hasText: 'Insights' }).first().dispatchEvent('click'); await p.waitForTimeout(600)
+  await p.getByTestId('mind-card').locator('.mind-card-head').click(); await p.waitForTimeout(300)
+  await p.getByTestId('mind-details').click(); await p.waitForTimeout(200)
+  await p.getByTestId('mind-settings').click(); await p.waitForTimeout(200)
+  await p.getByTestId('ms-night').click(); await p.waitForTimeout(200)
+  await p.getByTestId('ms-goodnight-now').click(); await p.waitForTimeout(400)
+  if (await p.getByTestId('nudge-skip').isVisible().catch(() => false)) { await p.getByTestId('nudge-skip').click(); await p.waitForTimeout(300) }
+  await p.getByTestId('goodnight-timeline').click(); await p.waitForTimeout(600)
+  const tab = await p.evaluate(() => localStorage.getItem('vivian_last_tab'))
+  ok('“See today’s timeline” closes the recap and opens Today', !(await p.getByTestId('goodnight').count()) && tab === 'today' && await p.locator('.rail-blob-btn').isVisible(), tab)
+  await c.ctx.close()
+}
+
+console.log('\n— a full day and an empty one —')
+{
+  const OFF = { care:false, askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false, wakeTime:'07:26' }
+  const b = await open({ mind: { rules: OFF } })
+  const p = b.page
+  await p.evaluate(() => {
+    const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+    const t = (h, m = 0) => new Date(2026, 11, 9, h, m).toISOString()
+    const names = ['IMM 5100: Chapter 14: Allergic Diseases & Hypersensitivity', 'Bloom dev', 'Walk Prince', 'MCAT morning walk', 'Breakfast', 'Anki review', 'Lab meeting', 'Emails', 'Groceries', 'Call Mom', 'Read a paper', 'Gym', 'Lunch', 'Laundry', 'Dishes', 'Plan tomorrow', 'Journal']
+    set('commitments', names.map((n, i) => ({ id: 'b' + i, text: n, date: '2026-12-09', time: `${String(7 + Math.floor(i * 0.8)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`, durationMins: 30, cat: '', done: true })))
+    set('wellness_checkins', Array.from({ length: 11 }, (_, i) => ({ id: 'k' + i, date: '2026-12-09', ts: t(8 + Math.floor(i * 1.3), (i * 17) % 60), mood: 1 + ((i * 3) % 5), health: i % 3 ? null : 3, emotions: i === 0 ? ['anxiety'] : i === 10 ? ['calm'] : [], note: i === 4 ? 'long lab day' : '' })))
+    set('wellness_episodes', [
+      { id: 'e1', effectId: 'fx-fatigue', start: t(13), end: t(15) }, { id: 'e2', effectId: 'fx-fatigue', start: t(14), end: t(16) },
+      { id: 'e3', effectId: 'fx-migraine', start: t(19, 30), end: null },
+    ])
+  })
+  await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500)
+  await begin(p)
+  ok('eleven check-ins fit in four places, grouped with counts', await p.getByTestId('gs-cloud').count() === 4 && await p.locator('.gs-count').count() >= 1)
+  const said = await p.getByTestId('goodnight-lines').innerText()
+  ok('the words you logged, morning and evening', /You logged ‘anxiety’ in the morning and ‘calm’ in the evening\./.test(said), said)
+  ok('an active state says since when, by its name', /Migraine has been marked active since 7:30 PM\./.test(said), said)
+  const sr = await p.locator('.gs-pic .sr-only').innerText()
+  ok('a screen reader hears both states drawn', /Migraine has been marked active since 7:30 PM\./.test(sr) && /Fatigue was logged for 3h\./.test(sr), sr)
+  const cloud = p.getByTestId('gs-cloud').first()
+  ok('each cloud is a labelled button you can reach by keyboard', /check-in/i.test(await cloud.getAttribute('aria-label')) && await cloud.getAttribute('aria-expanded') === 'false' && await cloud.evaluate(el => el.tabIndex >= 0))
+  ok('overlapping spans of one state are drawn once', await p.locator('.gs-track').first().locator('.gs-span').count() + await p.locator('.gs-track').nth(1).locator('.gs-span').count() === 2)
+  const done = await p.getByTestId('goodnight-done').innerText()
+  ok('a busy night names one thing, and the rest is on the timeline', /^You finished IMM 5100: Chapter 14: Allergic Diseases & Hypersensitivity and 16 more\./.test(done) && await p.getByTestId('goodnight-timeline').isVisible(), done)
+  const go = await p.getByTestId('goodnight-go').boundingBox()
+  ok('the choices stay on screen', go && go.y + go.height <= 844)
+  await shot(p, '10-busy')
+  await p.getByTestId('gs-see').click(); await p.waitForTimeout(200)
+  ok('“See check-ins” lists every one', await p.getByTestId('gs-all').locator('li').count() === 11)
+  await b.ctx.close()
+  const e = await open({ mind: { rules: OFF } })
+  await e.page.evaluate(() => { localStorage.setItem('vivian_wellness_checkins', '[]'); localStorage.setItem('vivian_wellness_episodes', '[]'); localStorage.setItem('vivian_commitments', '[]') })
+  await e.page.reload({ waitUntil: 'networkidle' }); await e.page.waitForTimeout(1500)
+  await begin(e.page)
+  ok('a day with nothing logged says so, with no empty picture', (await e.page.getByTestId('goodnight-lines').innerText()).trim() === 'No mood or body entries today.' && !(await e.page.locator('.gs-pic').count()))
+  await shot(e.page, '11-sparse')
+  await e.ctx.close()
 }
 
 await browser.close(); server.close()

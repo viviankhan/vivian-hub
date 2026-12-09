@@ -2768,6 +2768,7 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .rail-bang:focus-visible .rail-zzz { outline: 2px solid var(--forest); outline-offset: 2px; }
 .rail-bang:focus-visible { outline: none; }
 @media (prefers-reduced-motion: reduce) { .rail-zzz { animation: none; } }
+.rail-dots { font-style: normal; letter-spacing: 1px; padding: 1px 8px 5px; }
 /* "Go to sleep now" in the blob's menu. */
 .rail-bub-zzz { width: 52px; height: 52px; left: 112px; top: -62px; color: #6F8FBC; animation-delay: .15s; }
 .rail-zzz-mark { font-size: 15px; font-weight: 800; font-style: italic; line-height: 1; }
@@ -2781,3 +2782,68 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .gn-quote { margin: 14px 0 4px; }
 .gn-quote blockquote { margin: 0; font-family: 'Fraunces', Georgia, serif; font-size: 16px; line-height: 1.45; color: var(--forest); }
 .gn-quote figcaption { margin-top: 6px; font-size: 12px; opacity: .75; }
+/* The night routine (components/Mind.jsx CareAskSheet, CareListSheet). */
+.care-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 16px; }
+.care-item { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border);
+  background: #fff; color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer; }
+.care-item.on { background: var(--forest); border-color: var(--forest); color: var(--green-light); }
+.care-tick { display: inline-block; width: 1em; text-align: center; }
+.care-choices { margin-top: 16px; }
+.care-recap li { color: var(--muted); }
+.rail-care-memory { margin: 6px 0 0; font-size: 11px; line-height: 1.4; color: var(--muted); }
+.rail-care { padding-right: 26px; }
+.rail-care-close { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border: none; background: none; color: var(--muted);
+  font-size: 16px; line-height: 1; border-radius: 50%; cursor: pointer; }
+.rail-care-close:hover { background: rgba(0,0,0,.05); }
+.rail-care-close:focus-visible { outline: 2px solid var(--forest); outline-offset: 1px; }
+/* The goodnight recap's day card (components/Mind.jsx GoodnightSheet). */
+.gn-block { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--border); }
+.gn-label { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.gn-clouds { display: flex; flex-wrap: wrap; gap: 4px 2px; align-items: center; }
+.gn-note { margin-top: 7px; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.gn-clip { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.gn-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.gn-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: #fff; border: 1px solid var(--border); font-size: 13px; font-weight: 600; color: var(--text); }
+.gn-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--c, #8896B0); }
+.gn-chip b { font-weight: 500; color: var(--muted); }
+.gn-done-row { font-size: 14px; color: var(--text); }
+.gn-done-row b { font-family: 'Fraunces', Georgia, serif; font-size: 26px; color: var(--forest); margin-right: 2px; }
+.gn-bar { height: 6px; border-radius: 999px; background: #E6E9EE; margin-top: 8px; overflow: hidden; }
+.gn-bar i { display: block; height: 100%; background: var(--forest); border-radius: 999px; }
+/* The goodnight recap, to ChatGPT's direction (thread #12): a dusk-blue sheet,
+   one picture of the day, a line or two, the quote, and the two choices kept
+   in reach while the rest scrolls. */
+.gn-sheet.dusk { background: #242C42; color: #F4EFE2; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+.gn-sheet.dusk .gn-body { overflow-y: auto; padding: 22px 20px 8px; min-height: 0; flex: 1; }
+.gn-sheet.dusk .mind-kicker { color: #C9CEE0; }
+.gn-sheet.dusk .mind-title { color: #F4EFE2; font-size: 28px; margin-bottom: 14px; }
+.gn-sheet.dusk .gn-choices { padding: 12px 20px calc(16px + env(safe-area-inset-bottom)); margin: 0; background: #242C42; border-top: 1px solid rgba(201,206,224,.14); }
+.gn-sheet.dusk .gn-no { background: transparent; color: #F4EFE2; border: 1px solid rgba(201,206,224,.45); }
+.gn-sheet.dusk .gn-choices .rail-log:not(.gn-no) { background: #F4EFE2; color: #1C2236; }
+.gn-sheet.dusk .gn-quote { margin-top: 18px; }
+.gn-sheet.dusk .gn-quote blockquote, .gn-sheet.dusk .gn-lift { color: #F4EFE2; }
+.gn-sheet.dusk .gn-quote figcaption { color: #C9CEE0; opacity: 1; }
+.gn-said { margin-top: 12px; }
+.gn-said p, .gs-lines p { margin: 0 0 4px; font-size: 14.5px; line-height: 1.45; color: #F4EFE2; overflow-wrap: anywhere; }
+.gs { margin-top: 4px; }
+.gs-pic { position: relative; height: 120px; border-radius: 14px; background: rgba(255,255,255,.04); margin: 0 0 12px; }
+.gs-lane { position: absolute; left: 22px; right: 22px; }
+.gs-clouds { top: 4px; height: 48px; }
+.gs-body { top: 56px; height: 44px; }
+.gs-cloud { position: absolute; top: 0; transform: translateX(-50%); background: none; border: none; padding: 0; cursor: pointer; }
+.gs-count { position: absolute; right: -6px; top: -2px; min-width: 16px; height: 16px; border-radius: 8px; background: #F4EFE2; color: #1C2236; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
+.gs-track { position: absolute; left: 0; right: 0; height: 18px; }
+.gs-span { position: absolute; bottom: 0; height: 4px; border-radius: 2px; background: var(--c); }
+.gs-track.mental .gs-span { background: repeating-linear-gradient(90deg, var(--c) 0 6px, transparent 6px 9px); }
+.gs-span::before { content: ''; position: absolute; left: -3px; top: -2px; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.gs-span.open::after { content: ''; position: absolute; right: -6px; top: -4px; border: 6px solid transparent; border-left-color: var(--c); border-right: 0; }
+.gs-name { position: absolute; bottom: 7px; font-size: 11px; color: #C9CEE0; white-space: nowrap; }
+.gs-dot { position: absolute; top: 20px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; border: 2px solid #C9CEE0; }
+.gs-axis { position: absolute; left: 22px; right: 22px; bottom: 4px; height: 14px; }
+.gs-axis span { position: absolute; transform: translateX(-50%); font-size: 10px; letter-spacing: .04em; color: #9AA1B8; white-space: nowrap; }
+.gs-more { background: none; border: none; padding: 6px 0; color: #C9CEE0; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; min-height: 32px; }
+.gs-list { margin: 4px 0 8px; padding: 0 0 0 16px; color: #C9CEE0; font-size: 13px; line-height: 1.6; }
+.gs-list b { color: #F4EFE2; font-weight: 600; }
+
+/* Read by screen readers, not shown. */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

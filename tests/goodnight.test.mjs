@@ -108,6 +108,7 @@ console.log('\n— kept —')
     eq('no wake-up: the first timed thing of the morning', hm2(G.sleepAskMs({ date: D, morning: [row('Lab', '2026-12-10T07:00')] })), '22:30')
     eq('an empty morning and no time typed: Bloom doesn’t ask', G.sleepAskMs({ date: D }), null)
     eq('an empty morning uses the time typed', hm2(G.sleepAskMs({ date: D, wake: '07:30' })), '23:00')
+    eq('a title that only mentions bed or sleep is not a sleep period', hm2(G.sleepAskMs({ date: D, tonight: [row('Buy a bed', '2026-12-09T18:30'), row('Sleep lecture', '2026-12-09T19:00')], morning: [row('Alarm', '2026-12-10T07:00')] })), '22:30')
     eq('the typed time wins when it is earlier than the first thing', [hm2(G.sleepAskMs({ date: D, morning: [row('Lab', '2026-12-10T11:00')], wake: '07:30' })), hm2(G.sleepAskMs({ date: D, morning: [row('Lab', '2026-12-10T06:00')], wake: '07:30' }))], ['23:00', '21:30'])
     const askAt = (d) => (d === '2026-12-09' ? ms('2026-12-09T22:30') : null)
     eq('due from then, for that night only', [G.goodnightDue({ now: ms('2026-12-09T22:29'), askAt }), G.goodnightDue({ now: ms('2026-12-10T00:25'), askAt })?.date, G.upcomingGoodnights({ now: ms('2026-12-09T12:00'), askAt }).map(g => g.date)], [null, '2026-12-09', ['2026-12-09']])
@@ -116,6 +117,52 @@ console.log('\n— kept —')
   eq('no waking time until you pick one, and nothing is due without it', [M.normalizeMind(null).rules.goodnight, M.normalizeMind(null).rules.wakeTime, G.goodnightDue({ now: ms('2026-12-09T22:58'), bedtime: '' }), G.upcomingGoodnights({ now: ms('2026-12-09T12:00'), bedtime: '' })], [true, '', null, []])
   eq('coins are history: never pruned', Object.keys(M.pruneMind(m, ms('2028-01-01T00:00')).badges), ['2026-12-09'])
   eq('a coin with no symbol is no coin', [G.normalizeBadge({ metal: 'gold' }), G.normalizeBadge({ glyph: 'glyph:sun', metal: 'tin' }).metal], [null, 'silver'])
+}
+
+console.log('\n— the day strip —')
+{
+  const ci = (t, extra = {}) => ({ id: t, date: '2026-12-09', ts: new Date(ms(`2026-12-09T${t}`)).toISOString(), ...extra })
+  const now = ms('2026-12-09T22:00')
+  // Four check-ins within three minutes would sit on top of each other: one cloud, counted.
+  const close = G.dayState({ date: '2026-12-09', now, checkins: ['21:00', '21:01', '21:02', '21:03'].map(t => ci(t, { mood: 3 })) })
+  eq('check-ins minutes apart share one cloud', close.groups.map(g => g.items.length), [4])
+  // Spread across the day, each keeps its own.
+  const apart = G.dayState({ date: '2026-12-09', now, checkins: ['08:00', '12:00', '16:00', '20:00'].map(t => ci(t, { mood: 3 })) })
+  eq('check-ins hours apart each get a cloud', apart.groups.map(g => g.items.length), [1, 1, 1, 1])
+  // More than four, spread out: still at most four places, none closer than the gap.
+  const many = G.dayState({ date: '2026-12-09', now, checkins: ['08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00'].map(t => ci(t, { mood: 3 })) })
+  const gaps = many.groups.slice(1).map((g, i) => g.ms - many.groups[i].ms)
+  eq('at most four clouds, none overlapping', [many.groups.length <= G.STRIP_CLOUDS, gaps.every(g => g >= G.STRIP_CLOUD_GAP * (many.endMs - many.startMs))], [true, true])
+  eq('every check-in is in a cloud', many.groups.reduce((n, g) => n + g.items.length, 0), 7)
+  // `health` is how healthy the mood felt, not the body: never said back as a body score.
+  const h = G.dayState({ date: '2026-12-09', now, checkins: [ci('15:00', { health: 4 })] })
+  eq('a check-in with only how-healthy is a check-in, not a body rating', h.lines, ['You checked in at 3:00 PM.'])
+}
+
+console.log('\n— statuses and names, from ChatGPT (thread #14) —')
+{
+  const now = ms('2026-12-09T22:00')
+  const fx = [{ id: 'fx-fatigue', name: 'Fatigued', kind: 'physical' }, { id: 'x-tired', name: 'Running on fumes', kind: 'physical' }]
+  // An early closed span and a later open one of the same status: the time is the open one's start.
+  const st = G.dayState({ date: '2026-12-09', now, effects: fx, episodes: [
+    { id: 'a', effectId: 'fx-fatigue', start: new Date(ms('2026-12-09T01:30')).toISOString(), end: new Date(ms('2026-12-09T02:00')).toISOString() },
+    { id: 'b', effectId: 'fx-fatigue', start: new Date(ms('2026-12-09T14:00')).toISOString(), end: null } ] })
+  eq('active since the start of the span that is open, not the first one', st.lines, ['Fatigue has been marked active since 2:00 PM.'])
+  // Begun the day before: no time, because the recap only sees it from the day's edge.
+  const clip = G.dayState({ date: '2026-12-09', now, effects: fx, episodes: [{ id: 'c', effectId: 'fx-fatigue', start: new Date(ms('2026-12-08T20:00')).toISOString(), end: null }] })
+  eq('begun before the day: still marked active, no time', clip.lines, ['Fatigue is still marked active.'])
+  const custom = G.dayState({ date: '2026-12-09', now, effects: fx, episodes: [{ id: 'd', effectId: 'x-tired', start: new Date(ms('2026-12-09T09:00')).toISOString(), end: new Date(ms('2026-12-09T10:30')).toISOString() }] })
+  eq('a custom name with no noun form', custom.lines, ['Running on fumes · 1h 30m logged'])
+  eq('nothing logged', G.dayState({ date: '2026-12-09', now }).lines, ['No mood or body entries today.'])
+  eq('a busy night names one', G.namedDone(['A long study block', 'Bloom dev', 'Gym', 'Lunch']), { names: ['A long study block'], more: 3 })
+  eq('a quieter day names two when the second is short', G.namedDone(['Lab meeting', 'Gym']), { names: ['Lab meeting', 'Gym'], more: 0 })
+  eq('but one when the second is long', G.namedDone(['Gym', 'IMM 5100: Chapter 14: Allergic Diseases']), { names: ['Gym'], more: 1 })
+}
+{
+  // The clocks go back on 2026-11-01 in Chicago: the labels still sit at 8 AM, 1 PM, 6 PM and 12:30 AM by the wall clock.
+  const a = G.stripAnchors(ms('2026-11-01T07:00'), ms('2026-11-02T01:00'))
+  eq('time labels on a clock-change day', a.map(([l, t]) => [l, new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })]),
+    [['Morning', '8:00 AM'], ['Afternoon', '1:00 PM'], ['Evening', '6:00 PM'], ['After midnight', '12:30 AM']])
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)
