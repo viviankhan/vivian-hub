@@ -5,6 +5,17 @@
 const EDIT_LOG = [
   {
     date: '2026-12-09',
+    summary: 'The assistant can put tasks in your Inbox; Saved tasks has an Inbox folder; finishing a task that waited there gets a celebration',
+    changes: [
+      'Tell the assistant to make something an inbox task (or a saved task, or "no day yet") and it goes in your 📥 Inbox with no day or time, keeping the length you gave. If you named a day too ("tomorrow"), that day is written at the start of its notes, like "For Thu, Dec 10."',
+      'On the assistant\'s review card these read "Add “Refill LN2” to your Inbox" with a "📥 Inbox · no day yet" tag. In Edit, the "📥 Inbox · no day yet" button switches a task between the Inbox and a day',
+      'The 📋 Saved tasks sheet now has folders across the top for All, 📥 Inbox (with how many are in it) and 📋 Saved. All lists your saved tasks, then the Inbox under its own heading. Search looks in both',
+      'Tap an Inbox task there to give it a time today (Start now or Different time), and it leaves the Inbox. "✓ Already done" checks it off as it is',
+      'When you finish a task that was in the Inbox for 3 days or more, even if you gave it a day first, a card drops in at the top with its name and "In the Inbox 8 days. Done." while blooms open around it. Tap it, or wait a few seconds, and it goes',
+    ]
+  },
+  {
+    date: '2026-12-09',
     summary: 'Saved tasks and the night routine question, reworded with ChatGPT',
     changes: [
       'In a task\'s More actions, "Save to Saved tasks" is now "Save a reusable copy". It copies what the editor shows right now, so a name you just changed is the name that is saved; the task on your day only changes if you save it',

@@ -49,3 +49,12 @@ assert.deepEqual(savedGroups(tpls, { query: 'thaw' }).flatMap(g => g.items.map(x
 assert.deepEqual(savedGroups(tpls, { query: 'home drive' }).flatMap(g => g.items.map(x => x.id)), ['c'])
 assert.deepEqual(savedGroups(tpls, { query: 'zzz' }), [])
 console.log('savedTasks: ok')
+
+// The Inbox folder on the sheet: all of it, or what a search matches.
+import { inboxShown } from '../src/lib/savedTasks.js'
+const inbox = [{ id: 'i1', text: 'Refill LN2', durationMins: 20 }, { id: 'i2', text: 'Flush eyewashes', description: 'For Thu, Dec 10.' }]
+assert.deepEqual(inboxShown(inbox).map(t => t.id), ['i1', 'i2'])
+assert.deepEqual(inboxShown(inbox, 'ln2').map(t => t.id), ['i1'])
+assert.deepEqual(inboxShown(inbox, 'dec 10').map(t => t.id), ['i2'], 'search looks at the notes')
+assert.deepEqual(inboxShown(inbox, 'zzz'), [])
+console.log('savedTasks inbox: ok')

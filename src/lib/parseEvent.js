@@ -57,7 +57,7 @@ export function flagGuessedDates(actions, { today, command = '' } = {}) {
   const commandSaysToday = /\b(today|tonight)\b/i.test(command)
   return (actions || []).map(a => {
     if (!a || (a.kind !== 'create' && a.kind !== 'event')) return a
-    if (a.needsDate) return a
+    if (a.needsDate || a.inbox) return a
     const date = a.kind === 'event' ? a.startDate : a.date
     if (a.kind === 'create' && !date) return { ...a, needsDate: true }
     if (date === today && !commandSaysToday && !saysToday(a.dateFrom, today)) return { ...a, needsDate: true, guessedToday: true }
@@ -90,11 +90,39 @@ export function normalizeRepeat(r, date) {
 export function applyRepeatDefaults(actions) {
   return (actions || []).map(a => {
     if (!a || a.kind !== 'create') return a
+    if (a.inbox) return { ...a, repeat: null }
     const repeat = normalizeRepeat(a.repeat, a.date)
       || (YEARLY_WORDS.test(a.title || '') ? { freq: 'yearly', interval: 1, days: [], endDate: '' } : null)
     // A birthday with no date would otherwise repeat on today's date forever.
     const needsDate = a.needsDate || (!a.date && !!repeat && (repeat.freq === 'yearly' || repeat.freq === 'monthly'))
     return needsDate ? { ...a, repeat, needsDate } : { ...a, repeat }
+  })
+}
+
+// ── Inbox tasks ──────────────────────────────────────────────
+// "Make it an inbox task", "a saved task", "no day yet": what the assistant
+// makes goes in the Inbox (no date, no time) instead of on a day. The
+// parse-event function marks these `inbox`; this does it here too, from the
+// words of the request, so a function deployed before it knew about the Inbox
+// still puts them there. Only a one-off with no time is moved: something given
+// a time, or a repeating task, stays where it was planned. A day that was
+// named is kept at the start of the notes ("For Thu, Dec 10.").
+export const INBOX_WORDS = /\b(in(to)? (my |the )?inbox|inbox task|inbox\/saved|saved task|no (day|date) yet)\b/i
+const SHORT_DAY = (date) => new Date(date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+export function intoInbox(a) {
+  if (!a || a.kind !== 'create') return a
+  const day = a.date ? `For ${SHORT_DAY(a.date)}.` : ''
+  const description = day && !String(a.description || '').includes(day) ? [day, a.description].filter(Boolean).join(' ') : (a.description || '')
+  const out = { ...a, inbox: true, date: '', time: '', repeat: null, description }
+  delete out.needsDate; delete out.guessedToday
+  return out
+}
+export function markInboxAsks(actions, command = '') {
+  return (actions || []).map(a => {
+    if (!a || a.kind !== 'create') return a
+    if (a.inbox) return intoInbox(a)
+    if (!INBOX_WORDS.test(String(command || '')) || a.time || a.repeat) return a
+    return intoInbox(a)
   })
 }
 
@@ -320,7 +348,7 @@ export function readPlan(status, data, { command = '', day = todayStr(), photos 
   // A 200 with an error field + no actions = the model couldn't form a plan.
   const filled = fillMissedCards(Array.isArray(data.actions) ? data.actions : [], photos ? data.seen : [])
   if (!filled.actions.length && data.error) throw new Error(data.error)
-  let actions = applyRepeatDefaults(keepAskedReminders(filled.actions, command))
+  let actions = applyRepeatDefaults(markInboxAsks(keepAskedReminders(filled.actions, command), command))
   let summary = data.summary || ''
   if (filled.added) summary += ` (+${filled.added} more appointment${filled.added > 1 ? 's' : ''} found on the screenshots.)`
   if (photos || docs) actions = flagGuessedDates(mergeDuplicateItems(actions), { today: day, command })

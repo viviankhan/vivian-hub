@@ -1,0 +1,63 @@
+// How long a task waited in the Inbox, and the celebration for one that waited
+// a while (src/lib/inboxWait.js); the assistant putting tasks in the Inbox
+// when asked (src/lib/parseEvent.js: markInboxAsks).
+import assert from 'node:assert/strict'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { dirname, resolve } from 'node:path'
+import { inboxSinceOnChange, inboxDaysWaited, inboxCheer, INBOX_CHEER_DAYS } from '../src/lib/inboxWait.js'
+
+const now = Date.parse('2026-12-09T17:00:00Z')
+const nowIso = new Date(now).toISOString()
+
+// When the wait starts and how it is kept.
+assert.equal(inboxSinceOnChange({ date: null, createdAt: '2026-12-01T10:00:00Z' }, {}, { date: '2026-12-09' }, nowIso), '2026-12-01T10:00:00Z', 'scheduled from the Inbox: keeps when it was made')
+assert.equal(inboxSinceOnChange({ date: null, createdAt: '2026-12-01T10:00:00Z' }, { inboxSince: '2026-11-20T00:00:00Z' }, { date: '2026-12-09' }, nowIso), '2026-11-20T00:00:00Z', 'an earlier start in meta wins')
+assert.equal(inboxSinceOnChange({ date: '2026-12-09' }, {}, { date: null }, nowIso), nowIso, 'taken off its day: starts waiting now')
+assert.equal(inboxSinceOnChange({ date: '2026-12-09' }, {}, { date: '2026-12-10' }, nowIso), undefined, 'moved day to day: no change')
+assert.equal(inboxSinceOnChange({ date: null }, {}, { text: 'x' }, nowIso), undefined, 'no date in the change: no change')
+
+// Days waited.
+assert.equal(inboxDaysWaited({ date: null, createdAt: '2026-12-01T17:00:00Z' }, {}, now), 8)
+assert.equal(inboxDaysWaited({ date: '2026-12-09', createdAt: '2026-12-01T17:00:00Z' }, {}, now), null, 'a task made with a day never waited')
+assert.equal(inboxDaysWaited({ date: '2026-12-09', createdAt: '2026-12-08T00:00:00Z' }, { inboxSince: '2026-12-02T17:00:00Z' }, now), 7, 'scheduled later: counts from inboxSince')
+assert.equal(inboxDaysWaited(null, {}, now), null)
+
+// The celebration.
+assert.equal(inboxCheer({ text: 'Refill LN2', date: null, createdAt: '2026-12-08T17:00:00Z' }, {}, now), null, 'one day is not a while')
+const c = inboxCheer({ text: 'Refill LN2', date: null, createdAt: new Date(now - INBOX_CHEER_DAYS * 86400000).toISOString() }, {}, now)
+assert.deepEqual(c, { title: 'Refill LN2', days: INBOX_CHEER_DAYS, line: `In the Inbox ${INBOX_CHEER_DAYS} days. Done.` })
+
+// The assistant: "make it an inbox/saved task".
+const here = dirname(fileURLToPath(import.meta.url))
+const shim = resolve(here, '.parseEvent.inbox.shim.mjs')
+writeFileSync(shim, readFileSync(resolve(here, '../src/lib/parseEvent.js'), 'utf8')
+  .replace(/import\.meta\.env\.VITE_SUPABASE_URL/g, '""')
+  .replace(/import\.meta\.env\.VITE_SUPABASE_ANON_KEY/g, '""'))
+const P = await import(shim)
+const ask = 'I need to refill LN2 and flush eyes washes tomorrow. No time yet but make it a 20 minute inbox/saved task.'
+const planned = [
+  { kind: 'create', title: 'Refill LN2', date: '2026-12-10', time: '', durationMins: 20, description: '' },
+  { kind: 'create', title: 'Flush eyewashes', date: '2026-12-10', time: '', durationMins: 20, description: 'Both stations' },
+]
+const out = P.readPlan(200, { summary: 's', actions: planned }, { command: ask, day: '2026-12-09' }).actions
+assert.deepEqual(out.map(a => [a.inbox, a.date, a.time, a.durationMins]), [[true, '', '', 20], [true, '', '', 20]], 'both go to the Inbox, 20 minutes each')
+assert.equal(out[0].description, 'For Thu, Dec 10.', 'the day she named is kept in the notes')
+assert.equal(out[1].description, 'For Thu, Dec 10. Both stations')
+assert.ok(out.every(a => !a.needsDate), 'nothing is flagged as missing a date')
+
+// Already marked by the function: left in the Inbox, notes not doubled.
+const fromFn = P.readPlan(200, { actions: [{ kind: 'create', title: 'Refill LN2', inbox: true, date: '', time: '', durationMins: 20, description: 'For Thu, Dec 10.' }] }, { command: 'add refill LN2', day: '2026-12-09' }).actions
+assert.equal(fromFn[0].inbox, true); assert.equal(fromFn[0].description, 'For Thu, Dec 10.')
+
+// Not asked for: a day with no time stays on that day.
+const plain = P.readPlan(200, { actions: [planned[0]] }, { command: 'refill LN2 tomorrow, no time yet', day: '2026-12-09' }).actions
+assert.equal(plain[0].inbox, undefined); assert.equal(plain[0].date, '2026-12-10')
+// Asked, but something with a time or a repeat stays where it was planned.
+const timed = P.markInboxAsks([{ kind: 'create', title: 'Seminar', date: '2026-12-10', time: '12:00' }, { kind: 'create', title: 'Gym', date: '2026-12-10', repeat: { freq: 'weekly' } }], 'put the LN2 refill in my inbox')
+assert.deepEqual(timed.map(a => a.inbox), [undefined, undefined])
+assert.equal(P.INBOX_WORDS.test('put it into the inbox'), true)
+assert.equal(P.INBOX_WORDS.test('no day yet'), true)
+assert.equal(P.INBOX_WORDS.test('what is in my email'), false)
+
+console.log('inboxWait: ok')

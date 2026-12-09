@@ -94,6 +94,7 @@ import { pendingMedChecks, dayKey } from './lib/medCheck.js'
 import { reviewLocatedTasks, lineUp, suggestTaskPlaces, DEFAULT_TASK_MINS } from './lib/locationCheck.js'
 import { loadInbox, inboxSnapshot, addToInbox, removeFromInbox, decide, INBOX_EVENT } from './lib/inbox.js'
 import { isInboxTask, publishInboxTasks } from './lib/inboxTasks.js'
+import { inboxSinceOnChange, inboxCheer } from './lib/inboxWait.js'
 import { isAlreadyOver } from './lib/alreadyOver.js'
 import { usualLeaveMins } from './lib/offWork.js'
 import { spotName, PLACE_NAMES_EVENT } from './lib/placeNames.js'
@@ -103,6 +104,7 @@ import { elsewhereDuring } from './lib/placeLog.js'
 import { useLifelogVersion } from './components/DayNote.jsx'
 import { Glyph } from './lib/glyphs.jsx'
 import Customization from './components/Customization.jsx'
+import InboxCheer from './components/InboxCheer.jsx'
 import { getFontPref, setFontPref, applyFont, getThemePref, setThemePref, applyTheme,
   getCustomColor, setCustomColor,
   getLayoutPref, setLayoutPref, applyLayout, getSoundEnabled, setSoundEnabled,
@@ -1832,6 +1834,8 @@ export default function App() {
   // undo on a phone, where there's no Ctrl+Z); otherwise it's a brief result
   // message ("Undid: X" / "Nothing to undo").
   const [undoToast, setUndoToast] = useState(null)
+  // A task that waited in the Inbox a while, just finished (lib/inboxWait.js).
+  const [inboxCheerShown, setInboxCheerShown] = useState(null)
   const undoTimerRef = useRef(null)
   const showToast = useCallback((text, action = false) => {
     clearTimeout(undoTimerRef.current)
@@ -1989,7 +1993,7 @@ export default function App() {
     markImportedAdopted(key, cid)
   }, [importedAdoptions, addCommitment, markImportedAdopted])
   const updateCommitment = useCallback(async (id, changes, opts = {}) => {
-    const { description, subtasks, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, fixed, recordValues, extraSlots, during, startExact: _shownExact, ...core } = changes   // startExact: display-only, never stored
+    const { description, subtasks, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, fixed, recordValues, extraSlots, during, inboxSince: _inboxSince, startExact: _shownExact, ...core } = changes   // startExact: display-only, never stored
     // Snapshot the prior values of exactly the fields being changed, so this
     // edit can be reversed later. Pure check-offs (only `done`) and pure subtask
     // check-offs (same subtask count) are skipped — they're not "edits".
@@ -2007,6 +2011,9 @@ export default function App() {
     if (extraSlots !== undefined) before.extraSlots = Array.isArray(beforeMeta.extraSlots) ? beforeMeta.extraSlots : []
     const subLen = Array.isArray(subtasks) ? subtasks.length : null
     const beforeSubLen = Array.isArray(beforeMeta.subtasks) ? beforeMeta.subtasks.length : 0
+    // Given a day after waiting in the Inbox, or taken off its day: keep when
+    // the wait started, so finishing it later can say how long it waited.
+    const waitFrom = inboxSinceOnChange(beforeC, beforeMeta, core)
     const meaningful =
       coreKeys.some(k => k !== 'done') ||
       (description !== undefined && (beforeMeta.description || '') !== (description || '')) ||
@@ -2020,9 +2027,10 @@ export default function App() {
         // changed fields, so swapping the whole row in would blank the rest.
         setCommitments_(prev => prev.map(c => c.id===id ? { ...c, ...updated } : c))
       }
-      if (description !== undefined || subtasks !== undefined || cats !== undefined || color !== undefined || icon !== undefined || location !== undefined || startedAt !== undefined || block !== undefined || routine !== undefined || autoComplete !== undefined || fixed !== undefined || recordValues !== undefined || extraSlots !== undefined || during !== undefined) {
+      if (description !== undefined || subtasks !== undefined || cats !== undefined || color !== undefined || icon !== undefined || location !== undefined || startedAt !== undefined || block !== undefined || routine !== undefined || autoComplete !== undefined || fixed !== undefined || recordValues !== undefined || extraSlots !== undefined || during !== undefined || waitFrom !== undefined) {
         setCommitmentMeta_(prev => {
           const merged = { ...(prev[id] || {}) }
+          if (waitFrom !== undefined) merged.inboxSince = waitFrom
           if (description !== undefined) merged.description = description
           if (subtasks !== undefined) merged.subtasks = subtasks
           if (cats !== undefined) {
@@ -2484,6 +2492,11 @@ export default function App() {
     // auto-complete by time) pass the exact next value so the tap always flips
     // what's shown, not just the stored record.
     const nowDone = explicitNext === undefined ? !currentDone : !!explicitNext
+    // Finished after waiting in the Inbox for days: the bigger celebration.
+    if (nowDone && !currentDone && isCommitment && !commitmentMetaRef.current[id]?.block) {
+      const cheer = inboxCheer(commitments.find(c => c.id === id), commitmentMetaRef.current[id])
+      if (cheer) setInboxCheerShown({ ...cheer, key: Date.now() })
+    }
 
     pushUndo((nowDone ? 'checked off' : 'unchecked') + ' “' + (label || 'task') + '”', () => syncToggle(id, label, tag, date, !!currentDone))
 
@@ -3006,6 +3019,8 @@ export default function App() {
         onOpenTab={(t) => setTab(t)}
         onGo={goToPlace}
         onJump={date => { setTab('calendar'); setJumpTo({ date, nonce: Date.now() }) }} />
+
+      <InboxCheer cheer={inboxCheerShown} onDone={() => setInboxCheerShown(null)} />
 
       {/* Undo toast — appears after any change; tap Undo to reverse it (also
           Ctrl/Cmd+Z on desktop). */}
