@@ -66,7 +66,7 @@ export default function LifeCards({ from, to, phrase }) {
           <span className="in-card-meta">{journal.length} thought{journal.length === 1 ? '' : 's'} {phrase}</span>
         </div>
         {!journal.length ? (
-          <p style={{ fontSize: 13, color: 'var(--muted)', margin: 0 }}>Nothing written {phrase}. Tap 💭 on Today to jot a thought.</p>
+          <p style={{ fontSize: 13, color: 'var(--muted)', margin: 0 }}>Nothing written {phrase}. On Today, tap ⋯ in the corner, then Thought journal, to jot one.</p>
         ) : journal.slice(0, 6).map(j => (
           <div key={j.id} style={{ padding: '6px 0', borderTop: '1px solid var(--border)' }}>
             <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{fmtStamp(j.at)}{j.place ? ` · ${j.place}` : ''}{j.mood ? ` · ${moodMeta(j.mood).label}` : ''}</div>

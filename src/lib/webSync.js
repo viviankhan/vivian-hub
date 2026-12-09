@@ -20,6 +20,7 @@ export async function saveWebSource({ profileId, apiKey }) {
   const { error } = await supabase.from('web_sync_sources').upsert({ profile_id: String(profileId || '').trim(), api_key: String(apiKey || '').trim(), last_error: null }, { onConflict: 'user_id' })
   return error ? error.message : ''
 }
+export { webErrorWords, webStatus } from './web.js'
 export async function fetchWebVisits(days = 30) {
   if (!supabase) return []
   const since = new Date(Date.now() - days * 86400000).toISOString()
