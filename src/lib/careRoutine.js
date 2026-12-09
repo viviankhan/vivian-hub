@@ -158,10 +158,13 @@ const dayName = (date) => new Date(date + 'T12:00:00').toLocaleDateString('en-US
 //     less): "Monday you didn’t shower, and you checked in at 2 of 5 that night."
 //   - else last night, when you did it: "Last night you showered."
 //   - else nothing ('').
-//   checkins — [{ date, mood, moodFine }]
+//   checkins — [{ ts, mood, moodFine }]; only those that night count, 5 PM to
+//   5 AM the next morning, so a low morning isn't said back as "that night".
 export function careMemory({ id = null, date, care = {}, checkins = [], items = CARE_IDS } = {}) {
   const lowOn = (d) => {
-    const ms = (checkins || []).filter(c => c && c.date === d).map(c => c.moodFine ?? c.mood).filter(v => v != null && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 1).map(Number)
+    const [y, m, dd] = d.split('-').map(Number)
+    const from = new Date(y, m - 1, dd, 17).getTime(), to = new Date(y, m - 1, dd + 1, 5).getTime()
+    const ms = (checkins || []).filter(c => { const t = c && Date.parse(c.ts); return Number.isFinite(t) && t >= from && t < to }).map(c => c.moodFine ?? c.mood).filter(v => v != null && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 1).map(Number)
     return ms.length ? Math.min(...ms) : null
   }
   const ids = id ? [id] : items
