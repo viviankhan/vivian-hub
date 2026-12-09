@@ -334,6 +334,29 @@ console.log('\n— the night routine —')
   await g.ctx.close()
 }
 
+{
+  // A repeating "Evening routine" whose checklist the routine finishes is ticked too, as on the timeline.
+  const ON = { askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }
+  const g = await open({ hour: 22, minute: 20, mind: { rules: { ...ON, wakeTime: '07:00', careItems: ['teeth', 'face'] } } })
+  const p = g.page
+  await p.evaluate(() => {
+    const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+    set('recurring_tasks_v2', [{ id:'r-eve', label:'21:00 — Evening routine', freq:'daily', days:[], startDate:'2026-11-01' }])
+    set('recurring_meta', { 'r-eve': { freq:'daily', subtasks:[{ id:'a', text:'Brush teeth' }, { id:'b', text:'Wash face' }, { id:'c', text:'Floss', days:['monday'] }] } })
+    localStorage.setItem('vivian_last_tab', 'today')
+  })
+  await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500)
+  await p.locator('.rail-blob-btn').dispatchEvent('click'); await p.waitForTimeout(400)
+  await p.getByTestId('rail-sleep-now').dispatchEvent('click'); await p.waitForTimeout(400)
+  for (const id of ['teeth', 'face']) await p.getByTestId('care-' + id).click()
+  await p.getByTestId('care-save').click(); await p.waitForTimeout(600)
+  const comps = await read(p, 'completions') || {}
+  ok('both items on a repeating task, and the task itself, are ticked (Floss is Mondays only)', comps['2026-12-09_r-eve~a'] && comps['2026-12-09_r-eve~b'] && comps['2026-12-09_r-eve'] === true, JSON.stringify(comps))
+  await p.getByTestId('nudge-skip').click().catch(() => {}); await p.waitForTimeout(300)
+  ok('and the recap counts it as finished', /Evening routine/.test(await p.getByTestId('goodnight-done').innerText().catch(() => '')))
+  await g.ctx.close()
+}
+
 console.log('\n— the timeline button —')
 {
   // Opened from settings while on Insights, with more done than the recap names: the button takes you to Today.

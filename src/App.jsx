@@ -2547,6 +2547,9 @@ export default function App() {
   // written in as a short done item at the time you said it.
   // A checklist change from the routine, written into the ref at once: several
   // answers saved together each build on the one before, not on the last render.
+  // Ticks the routine made this session, read before the next render catches up.
+  const careTicksRef = useRef({})
+  useEffect(() => { careTicksRef.current = {} }, [completions])
   const setCareSubs = (cid, subs) => {
     commitmentMetaRef.current = { ...commitmentMetaRef.current, [cid]: { ...(commitmentMetaRef.current[cid] || {}), subtasks: subs } }
     updateCommitment(cid, { subtasks: subs }, { silent: true })
@@ -2581,9 +2584,21 @@ export default function App() {
       const st = (o.subtasks || []).find(x => item.match.test(x.text || ''))
       if (!st) continue
       // Already ticked by you: leave it, and don't claim it, so undoing the answer can't untick it.
-      if (completions[`${date}_${o.id}~${st.id}`]) return null
+      const ticked = (k) => careTicksRef.current[k] ?? !!completions[k]
+      if (ticked(`${date}_${o.id}~${st.id}`)) return null
       syncToggle(`${o.id}~${st.id}`, st.text, o.cat, date, true, { quiet: true })
-      return { kind: 'toggle', id: `${o.id}~${st.id}`, label: st.text, cat: o.cat, date }
+      careTicksRef.current[`${date}_${o.id}~${st.id}`] = true
+      const via = { kind: 'toggle', id: `${o.id}~${st.id}`, label: st.text, cat: o.cat, date }
+      // Like ticking on the timeline: the last item that applies today ticks the task too.
+      const [y, m, d] = date.split('-').map(Number)
+      const weekday = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'][new Date(y, m - 1, d).getDay()]
+      const applies = (o.subtasks || []).filter(x => x && x.id && (!Array.isArray(x.days) || !x.days.length || x.days.includes(weekday)))
+      if (applies.every(x => ticked(`${date}_${o.id}~${x.id}`)) && !ticked(`${date}_${o.id}`)) {
+        syncToggle(o.id, o.title || o.text, o.cat, date, true, { quiet: true })
+        careTicksRef.current[`${date}_${o.id}`] = true
+        via.parent = { id: o.id, label: o.title || o.text, cat: o.cat, date }
+      }
+      return via
     }
     const d = new Date(at), id = `c-care-${item.id}-${date}`
     addCommitment({ id, text: item.label, date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, time: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
@@ -2593,7 +2608,12 @@ export default function App() {
   unlogCareRef.current = (via) => {
     if (!via) return
     if (via.kind === 'added') deleteCommitment(via.id, { silent: true })
-    else if (via.kind === 'toggle') syncToggle(via.id, via.label, via.cat, via.date, false, { quiet: true })
+    else if (via.kind === 'toggle') {
+      syncToggle(via.id, via.label, via.cat, via.date, false, { quiet: true })
+      if (via.date) careTicksRef.current[`${via.date}_${via.id}`] = false
+      // The routine ticked the task as well: untick that too.
+      if (via.parent) { syncToggle(via.parent.id, via.parent.label, via.parent.cat, via.parent.date, false, { quiet: true }); careTicksRef.current[`${via.parent.date}_${via.parent.id}`] = false }
+    }
     else if (via.kind === 'sub') {
       const subs = commitmentMetaRef.current[via.cid]?.subtasks
       if (Array.isArray(subs)) setCareSubs(via.cid, subs.map(x => x.id === via.sid ? { ...x, done: false } : x))
