@@ -34,7 +34,7 @@ import {
   addCategory as dbAddCategory, updateCategory as dbUpdateCategory, deleteCategory as dbDeleteCategory,
 } from './lib/storage.js'
 import { occKey, recurringOccurrencesForDate } from './lib/occurrences.js'
-import { registerEmotionPrefs } from './lib/wellness.js'
+import { registerEmotionPrefs, expireEpisodes, knownEffects } from './lib/wellness.js'
 import { DEFAULT_ABSENCE_RULE, normalizeRule, evaluateAbsence } from './lib/absence.js'
 import { loadPresence, startPresence, markAbsenceHandled } from './lib/presence.js'
 import { runMigrationIfNeeded, seedCategoriesIfNeeded } from './lib/migrate.js'
@@ -2394,6 +2394,13 @@ export default function App() {
     if (go.view) { try { localStorage.setItem('bloom_insights_view2', go.view) } catch {} ; setInsightsNonce(n => n + 1) }
     if (go.tab) setTab(go.tab)
   }
+  // A physical condition left running stops by itself after its length (an
+  // hour unless it says otherwise): lib/wellness.js expireEpisodes.
+  useEffect(() => {
+    if (loading) return
+    const next = expireEpisodes(wlEpisodes, knownEffects(wlEffects), medNow)
+    if (next !== wlEpisodes) persistWlEpisodes(next)
+  }, [loading, wlEpisodes, wlEffects, medNow])   // eslint-disable-line react-hooks/exhaustive-deps
   const mindWatch = useMindWatch({
     ready: !loading && placeEventsRead, now: medNow,
     blocked: pendingMeds.length > 0 || pendingAsks.length > 0,

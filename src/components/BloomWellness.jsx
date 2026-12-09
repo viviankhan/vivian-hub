@@ -39,7 +39,7 @@ import {
   dayKey, keyToDate, MOODS, ENERGY, moodMeta, promptForDay,
   selectableEmotions, emotionMeta, makeEmotion, EMOTION_PALETTE, checkinsForDay, daySegments, emotionWeights, effectOnDay,
   stageForLevel, nextStage, levelFromXp, liveStreak, applyCheckIn, awardPetals, REWARDS,
-  DEFAULT_EFFECTS, knownEffects, POSITIVE_EFFECTS, makeEffect, EFFECT_COLORS,
+  DEFAULT_EFFECTS, knownEffects, autoEndMinsOf, AUTO_END_CHOICES, POSITIVE_EFFECTS, makeEffect, EFFECT_COLORS,
   activeEpisode, isActive, toggleEpisode, patchEpisode, episodeMinutes, fmtDuration,
   INTENSITY_MAX, intensityColor,
   buildDailyRecords, computeInsights, moodSeriesBetween, effectTotalsBetween, calendarWeeks, shareText,
@@ -159,6 +159,12 @@ function EffectEditor({ draft, onChange, onSave, onDelete, onClose }) {
               onClick={() => onChange({ ...draft, kind: k })}>{k === 'physical' ? 'Physical' : 'Mental'}</button>
           ))}
         </div>
+
+        <label className="wl-field-label">Stops by itself after</label>
+        <select className="wl-input" data-testid="fx-autoend" value={autoEndMinsOf(draft)}
+          onChange={(e) => onChange({ ...draft, autoEndMins: Number(e.target.value) })}>
+          {AUTO_END_CHOICES.map(([m, word]) => <option key={m} value={m}>{word}</option>)}
+        </select>
 
         <label className="wl-field-label">Color</label>
         <ColorPickRow colors={EFFECT_COLORS} value={draft.color} onChange={(c) => onChange({ ...draft, color: c })} />

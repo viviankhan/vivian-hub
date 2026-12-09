@@ -60,7 +60,7 @@ import { MoodGradient, HealthSlider, EnergySlider, cloudOf, cloudSize } from './
 import { LayerBar, LayerLanes, useDayLayers } from './DayLayers.jsx'
 import {
   dayKey, keyToDate, MOODS, emotionsForMood, moodMeta, selectableEmotions, makeEmotion, emotionMeta, EMOTION_PALETTE, checkinsForDay,
-  DEFAULT_EFFECTS, knownEffects, POSITIVE_EFFECTS, makeEffect, EFFECT_COLORS, isActive, activeEpisode, startEpisode, endEpisode, setEpisodeNote,
+  DEFAULT_EFFECTS, knownEffects, autoEndMinsOf, POSITIVE_EFFECTS, makeEffect, EFFECT_COLORS, isActive, activeEpisode, startEpisode, endEpisode, setEpisodeNote,
   setEpisodePhotos, patchEpisode, patchCheckin, addEpisode, setEpisodeIntensity,
   atTimeOn, timeOf, spanOk, spanMinutes,
   INTENSITY_MAX, intensityLabel, intensityColor, isGoodState, strengthLabel, strengthColor,
@@ -1377,7 +1377,7 @@ function StatusSheet({ effects, episodes, byId, timed, isToday, dayName, onAdd, 
           {timed && (
             <WhenRow start={start} end={end} onStart={setStart} onEnd={setEnd}
               isToday={isToday} dayName={dayName} endPlaceholder="still going"
-              openEndHint="No end time — this keeps running until you end it." />
+              openEndHint={autoEndMinsOf(byId.get(pick)) ? `No end time — this stops by itself after ${fmtDuration(autoEndMinsOf(byId.get(pick)))}. Change how long under the condition in the wellness tab.` : 'No end time — this keeps running until you end it.'} />
           )}
           <IntensityScale value={intensity} onChange={setIntensity} good={isGoodState(byId.get(pick))}
             label={isGoodState(byId.get(pick)) ? `How ${(byId.get(pick)?.name || '').toLowerCase()}?` : `How strong is the ${(byId.get(pick)?.name || '').toLowerCase()}?`} />

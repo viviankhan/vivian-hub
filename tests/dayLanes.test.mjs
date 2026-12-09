@@ -87,4 +87,15 @@ eq('listens become plays', M.parseListens({ payload: { listens: [{ listened_at: 
   eq('merging keeps the cover, whichever copy had it', M.mergePlays([{ at: 5000, artist: 'A', track: 't' }], [{ at: 5000, artist: 'A', track: 't', cover: 'u' }]), [{ at: 5000, artist: 'A', track: 't', cover: 'u' }])
   eq('pages back with max_ts until it passes what is wanted, oldest first', [got.plays.map(p => p.track), urls.length, /Lumi%20X\/listens\?count=100$/.test(urls[0]), /max_ts=200$/.test(urls[1])], [['b', 'c'], 2, true, true])
 }
+console.log('— a physical state stops by itself —')
+{
+  const t0 = Date.parse('2026-12-09T12:00:00Z'), iso = (m) => new Date(t0 + m * 60000).toISOString()
+  const fx = [{ id: 'a', kind: 'physical' }, { id: 'b', kind: 'mental' }, { id: 'c', kind: 'physical', autoEndMins: 0 }, { id: 'd', kind: 'physical', autoEndMins: 120 }]
+  const eps = ['a', 'b', 'c', 'd'].map(id => ({ id: 'e' + id, effectId: id, start: iso(0), end: null }))
+  eq('nothing before the hour is up', W.expireEpisodes(eps, fx, t0 + 59 * 60000) === eps, true)
+  eq('physical ends at one hour from its start; mental and "until I end it" run on; a longer one waits', W.expireEpisodes(eps, fx, t0 + 90 * 60000).map(e => e.end), [iso(60), null, null, null])
+  eq('each at its own length, however late it is looked at', W.expireEpisodes(eps, fx, t0 + 5000 * 60000).map(e => e.end), [iso(60), null, null, iso(120)])
+  eq('one you ended yourself is left alone', W.expireEpisodes([{ effectId: 'a', start: iso(0), end: iso(200) }], fx, t0 + 5000 * 60000)[0].end, iso(200))
+  eq('a saved list gains Hungry and Tired once, and not a second of a name it has', W.knownEffects([{ id: 'x', name: 'tired' }]).map(f => f.id), ['x', 'fx-hungry', 'fx-food-anx'])
+}
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)

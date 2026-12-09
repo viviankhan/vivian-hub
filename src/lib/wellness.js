@@ -542,6 +542,34 @@ export function endEpisode(episodes, effectId, at = new Date()) {
 export function toggleEpisode(episodes, effectId, at = new Date()) {
   return isActive(episodes, effectId) ? endEpisode(episodes, effectId, at) : startEpisode(episodes, effectId, at)
 }
+// A physical state (hungry, tired, a headache) passes; left open it would go on
+// "recording" for days after it lifted. So one started with no end stops by
+// itself: an hour for anything physical unless the condition says otherwise
+// (`autoEndMins` on its definition; 0 = runs until you end it). Mental ones
+// keep running until ended, as before, unless given a length of their own.
+export const AUTO_END_DEFAULT_MINS = 60
+export const AUTO_END_CHOICES = [[30, '30 min'], [60, '1 hour'], [120, '2 hours'], [240, '4 hours'], [720, '12 hours'], [0, 'Until I end it']]
+export function autoEndMinsOf(fx) {
+  if (!fx) return 0
+  const n = Number(fx.autoEndMins)
+  if (fx.autoEndMins != null && Number.isFinite(n) && n >= 0) return n
+  return fx.kind === 'mental' ? 0 : AUTO_END_DEFAULT_MINS
+}
+// Close every open episode that has run its length, ending it at start + length
+// (not "now": the same answer on every device, whenever each one looks).
+// Returns the same array when nothing changed.
+export function expireEpisodes(episodes, effects, now = Date.now()) {
+  const byId = new Map((effects || []).map(f => [f.id, f]))
+  let changed = false
+  const out = (episodes || []).map(e => {
+    if (e.end) return e
+    const mins = autoEndMinsOf(byId.get(e.effectId)), start = Date.parse(e.start)
+    if (!mins || !Number.isFinite(start) || now < start + mins * 60000) return e
+    changed = true
+    return { ...e, end: new Date(start + mins * 60000).toISOString(), autoEnded: true }
+  })
+  return changed ? out : (episodes || [])
+}
 // Total open-ended or closed duration of an episode, in minutes.
 export function episodeMinutes(ep, now = Date.now()) {
   const start = Date.parse(ep.start)

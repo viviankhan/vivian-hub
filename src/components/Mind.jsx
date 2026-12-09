@@ -444,21 +444,17 @@ export function useMindWatch({
   if (!overlay && bodyAsk && !blocked && !morningDue && !session) {
     const all = knownEffects(effects)
     const fx = all.filter(f => !f.hidden)
-    overlay = <BodySheet key={bodyAsk.key} ask={bodyAsk} effects={fx} canAdd={!!persistEffects} running={(id) => isActive(episodes, id)}
-      onSave={(ids, made = []) => {
-        // Anything said in your own words becomes a condition of yours, kept
-        // for next time. One already there under that name is brought back.
-        const add = made.filter(m => ids.includes(m.id))
-        if (persistEffects && (add.length || all !== effects)) {
-          const back = new Set(add.filter(m => all.some(f => f.id === m.id)).map(m => m.id))
-          persistEffects([...all.map(f => (back.has(f.id) ? { ...f, hidden: false } : f)), ...add.filter(m => !back.has(m.id))])
-        }
+    overlay = <BodySheet key={bodyAsk.key} ask={bodyAsk} effects={fx} allEffects={all} canEdit={!!persistEffects} running={(id) => isActive(episodes, id)}
+      // Adding and removing work as they do on the blob: at once, and kept.
+      // One removed earlier comes back under its old name instead of doubling.
+      onAddEffect={(fx, back) => persistEffects(back ? all.map(f => (f.id === fx.id ? { ...f, hidden: false } : f)) : [...all, fx])}
+      onDeleteEffect={(id) => persistEffects(all.map(f => (f.id === id ? { ...f, hidden: true } : f)))}
+      onSave={(ids) => {
         let next = episodes
         for (const id of ids) if (!isActive(next, id)) next = startEpisode(next, id, new Date(), bodyAsk.kind === 'low' ? 'After a low mood' : 'Bloom asked')
         if (next !== episodes) persistEpisodes(next)
         markAnswered(bodyAsk.keys)
       }}
-      allEffects={all}
       onLater={() => setSnoozedUntil(Date.now() + SNOOZE_MS)}
       onNever={() => markAnswered([...bodyAsk.keys, `body:${today}:off`])} />
   }
@@ -529,55 +525,74 @@ function AppAskSheet({ ask, before, onSave, onSkip, onLater, onNever }) {
 // ── "How is your body feeling?" ────────────────────────────────
 // Tap what applies (it starts that condition now, the same as logging it from
 // the blob), or say it's fine. Nothing is required.
-function BodySheet({ ask, effects, allEffects = effects, canAdd = false, running, onSave, onLater, onNever }) {
+function BodySheet({ ask, effects, allEffects = effects, canEdit = false, running, onSave, onAddEffect, onDeleteEffect, onLater, onNever }) {
   const [picked, setPicked] = useState([])
-  const [made, setMade] = useState([])     // typed here, not saved until you log
   const [own, setOwn] = useState('')
+  // Press and hold a choice: each one wiggles with a ✕, as on the blob. The ✕
+  // marks are never there otherwise; Done puts them away.
+  const [editing, setEditing] = useState(false)
+  const hold = useRef(null), held = useRef(false)
+  const startHold = () => { if (!canEdit) return; held.current = false; clearTimeout(hold.current); hold.current = setTimeout(() => { held.current = true; setEditing(true) }, 450) }
+  const endHold = () => clearTimeout(hold.current)
   const toggle = (id) => setPicked(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]))
-  const shown = [...effects, ...made.filter(m => !effects.some(f => f.id === m.id))]
   const addOwn = () => {
     const name = own.trim().replace(/\s+/g, ' ')
     if (!name) return
     setOwn('')
-    // Already one by that name (shown, typed a moment ago, or removed earlier): pick that one.
-    const same = [...shown, ...allEffects].find(f => String(f.name || '').trim().toLowerCase() === name.toLowerCase())
-    const fx = same || makeEffect({ name: name.charAt(0).toUpperCase() + name.slice(1), kind: guessKind(name), color: EFFECT_COLORS[(allEffects.length + made.length) % EFFECT_COLORS.length] })
-    if (!shown.some(f => f.id === fx.id)) setMade(m => [...m, fx])
+    // Already one by that name (shown, or removed earlier): that one, not a second.
+    const same = allEffects.find(f => String(f.name || '').trim().toLowerCase() === name.toLowerCase())
+    const fx = same || makeEffect({ name: name.charAt(0).toUpperCase() + name.slice(1), kind: guessKind(name), color: EFFECT_COLORS[allEffects.length % EFFECT_COLORS.length] })
+    if (!same) onAddEffect(fx, false)
+    else if (same.hidden) onAddEffect(fx, true)
     if (!running(fx.id)) setPicked(p => (p.includes(fx.id) ? p : [...p, fx.id]))
   }
+  const live = picked.filter(id => effects.some(f => f.id === id) || allEffects.every(f => f.id !== id))   // not one just removed
   return (
     <div className="mind-scrim">
       <div className="mind-sheet" role="dialog" aria-label="How is your body feeling?" data-testid="body-sheet">
         <div className="mind-kicker">Body check</div>
         <div className="mind-title">How is your body feeling?</div>
-        <div className="mind-sub" data-testid="body-reason">{ask.reason} A rough stretch often comes with something physical. Tap anything that applies{canAdd ? ', or say it in your own words' : ''}.</div>
-        <div className="rail-emos" style={{ marginTop: 10 }}>
-          {shown.map(f => {
-            const on = picked.includes(f.id), going = running(f.id)
+        <div className="mind-sub" data-testid="body-reason">{ask.reason} A rough stretch often comes with something physical. Tap anything that applies{canEdit ? ', or add your own. Press and hold one to remove it' : ''}.</div>
+        <div className={`rail-emos ${editing ? 'editing' : ''}`} style={{ marginTop: 10 }}>
+          {effects.map(f => {
+            const on = live.includes(f.id), going = running(f.id)
             return (
-              <button key={f.id} type="button" className={`rail-emo ${on || going ? 'on' : ''}`} aria-pressed={on || going} disabled={going} data-testid="body-chip"
-                style={on || going ? { borderColor: f.color, background: `color-mix(in srgb, ${f.color} 16%, #fff)` } : undefined}
-                onClick={() => toggle(f.id)}>
-                <span className="rail-emo-dot" style={{ background: f.color }} />{f.name}{going ? ' · already on' : ''}
-              </button>
+              <span key={f.id} className="rail-emo-wrap">
+                <button type="button" className={`rail-emo ${on || going ? 'on' : ''}`} aria-pressed={on || going} disabled={going} data-testid="body-chip"
+                  style={on || going ? { borderColor: f.color, background: `color-mix(in srgb, ${f.color} 16%, #fff)` } : undefined}
+                  onPointerDown={startHold} onPointerUp={endHold} onPointerLeave={endHold} onContextMenu={e => e.preventDefault()}
+                  onClick={() => { if (held.current) { held.current = false; return } if (!editing) toggle(f.id) }}>
+                  <span className="rail-emo-dot" style={{ background: f.color }} />{f.name}{going ? ' · already on' : ''}
+                </button>
+                {editing && !going && (
+                  <button type="button" className="rail-emo-del" title="Remove this condition" aria-label={`Remove ${f.name}`} data-testid="body-del"
+                    onClick={() => { onDeleteEffect(f.id); setPicked(p => p.filter(x => x !== f.id)) }}>✕</button>
+                )}
+              </span>
             )
           })}
         </div>
-        {canAdd && (
-          <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
-            <input className="rail-emo-input" value={own} maxLength={40} data-testid="body-own" aria-label="Something else, in your own words"
-              placeholder="Something else, in your own words…"
+        {canEdit && editing && <>
+          <div className="mind-sub" style={{ textAlign: 'center' }}>Tap ✕ on each one to remove. What you already logged with it stays.</div>
+          <button type="button" className="rail-log" data-testid="body-edit" onClick={() => setEditing(false)}>Done</button>
+        </>}
+        {canEdit && !editing && (
+          <div style={{ display: 'flex', gap: 6, marginTop: 4, alignItems: 'center' }}>
+            <input className="rail-emo-input" value={own} maxLength={40} data-testid="body-own" aria-label="Add a condition of your own"
+              placeholder="Add your own…"
               onChange={e => setOwn(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') addOwn() }} />
             <button type="button" className="rail-emo-ok" data-testid="body-own-add" disabled={!own.trim()} onClick={addOwn}>Add</button>
           </div>
         )}
-        <button type="button" className="rail-log" data-testid="body-save" onClick={() => onSave(picked, made)}>
-          {picked.length ? `Log ${picked.length === 1 ? 'it' : 'these'}` : 'Body feels fine'}
-        </button>
-        <div className="mind-links">
-          <button type="button" className="mind-link" data-testid="body-later" onClick={onLater}>Not now</button>
-          <button type="button" className="mind-link" data-testid="body-never" onClick={onNever}>Not today</button>
-        </div>
+        {!editing && <>
+          <button type="button" className="rail-log" data-testid="body-save" onClick={() => onSave(live)}>
+            {live.length ? `Log ${live.length === 1 ? 'it' : 'these'}` : 'Body feels fine'}
+          </button>
+          <div className="mind-links">
+            <button type="button" className="mind-link" data-testid="body-later" onClick={onLater}>Not now</button>
+            <button type="button" className="mind-link" data-testid="body-never" onClick={onNever}>Not today</button>
+          </div>
+        </>}
       </div>
     </div>
   )
