@@ -37,6 +37,7 @@ const EDIT_LOG = [
       'The "how healthy does it feel" slider is about your mood, so the recap no longer calls it a body rating. In the check-in list it reads "how healthy it felt", and it sits with the clouds, not with your body',
       'If you said yes to brushing your teeth and then untick it at goodnight, the "Brushed teeth" Bloom added for you is removed. Anything you ticked yourself is left alone',
       '"See today\'s timeline" now takes you to Today, even when you opened the recap from settings',
+      'If the only things you finished were tasks without a time, the recap says how many you checked off again, instead of leaving them out',
     ]
   },
   {

@@ -785,9 +785,11 @@ function GoodnightSheet({ recap, state = null, care = null, saved, shortcut = ''
             <div className="mind-kicker">{day}</div>
             <div className="mind-title">Your day</div>
             {state && <GoodnightStrip state={state} emotionName={(id) => emotionMeta(id)?.name || id} />}
-            {(recap.done.length > 0 || tonightCare.length > 0) && (
+            {(recap.done.length > 0 || recap.loggedCount > 0 || tonightCare.length > 0) && (
               <div className="gn-said" data-testid="goodnight-done">
                 {recap.done.length > 0 && <p>You finished {named.more ? `${named.names.join(', ')} and ${named.more} more` : careList(named.names)}.</p>}
+                {/* Nothing on the timeline to name (untimed tasks, say), but things were checked off: say how many. */}
+                {recap.done.length === 0 && recap.loggedCount > 0 && <p>{recap.loggedCount === 1 ? 'You checked off one item.' : `You checked off ${recap.loggedCount} items.`}</p>}
                 {tonightCare.length > 0 && <p data-testid="goodnight-care">Tonight you {careList(tonightCare)}.</p>}
                 {named.more > 0 && onTimeline && <button type="button" className="gs-more" data-testid="goodnight-timeline" onClick={onTimeline}>See today’s timeline</button>}
               </div>

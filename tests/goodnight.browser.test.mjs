@@ -366,6 +366,25 @@ console.log('\n— the night routine —')
   await g.ctx.close()
 }
 
+{
+  // Only untimed tasks checked off: nothing to name, so the recap says how many.
+  const OFF = { care:false, askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false, wakeTime:'07:26' }
+  const g = await open({ mind: { rules: OFF } })
+  const p = g.page
+  await p.evaluate(() => {
+    const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+    set('commitments', [{ id:'u1', text:'Call pharmacy', date:'2026-12-09', time:'', durationMins:10, cat:'', done:true }, { id:'u2', text:'Email Dr. Lee', date:'2026-12-09', time:'', durationMins:10, cat:'', done:true }])
+    const at = (h) => new Date(2026, 11, 9, h).toISOString()
+    set('log', [{ date:'2026-12-09', label:'Call pharmacy', ts: at(10), storageKey:'u1' }, { date:'2026-12-09', label:'Email Dr. Lee', ts: at(11), storageKey:'u2' }])
+    localStorage.setItem('vivian_last_tab', 'today')
+  })
+  await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500)
+  await begin(p)
+  const done = await p.getByTestId('goodnight-done').innerText().catch(() => '')
+  ok('untimed tasks checked off: “You checked off 2 items.”', /You checked off 2 items\./.test(done), done)
+  await g.ctx.close()
+}
+
 console.log('\n— the timeline button —')
 {
   // Opened from settings while on Insights, with more done than the recap names: the button takes you to Today.
