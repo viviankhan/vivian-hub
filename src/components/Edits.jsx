@@ -5,11 +5,47 @@
 const EDIT_LOG = [
   {
     date: '2026-12-09',
+    summary: 'A tidier corner; the walk sits where its session happened',
+    changes: [
+      'The bottom corner is two buttons again: + to add, and one "⋯" above it. Tap ⋯ and Saved tasks, Thought journal and Assistant fan out with their names; tap anywhere else to fold them away. The assistant\'s count shows on the ⋯ while it is folded',
+      'A task that carries another ("Walk Prince" carrying the MCAT walk) now sits at the time the session it carries actually happened, once that session is on the day as finished. The two show as one row, whatever time the walk was planned for or had been moved to',
+      'The streak calendar is drawn evenly: every number sits at the same height whether or not its day has a dot, and a stretch that crosses the end of a week is rounded off on each row',
+      'Anything saved as finished (a ride Bloom logged, time in an app) reads as done instead of overdue, and a task you have already ticked is never listed as cut to catch up',
+    ]
+  },
+  {
+    date: '2026-12-09',
+    summary: 'Saved tasks, one tap from the day',
+    changes: [
+      'A 📋 button sits with the others in the bottom corner. It opens your saved (premade) tasks, plus anything on today that has no time yet',
+      'Tap one and choose: Start now puts it on the day at this minute; Different time lets you pick the time; Cancel does nothing',
+      'A premade task is copied onto the day and the saved one stays for next time. An unscheduled task is simply given its time',
+    ]
+  },
+  {
+    date: '2026-12-09',
+    summary: 'After Work starts when you leave work; a walk inside a walk inside a task still shows',
+    changes: [
+      'A block planned to follow a place (After Work, after Work) now begins the moment you leave that place, not at its planned time. Leave at 4:39 and the bus home is the start of your evening, not a gap before it. Its end stays where it was',
+      'Walk Prince rides in the MCAT walk. When the MCAT walk itself sat inside another task ("Fanfic and MCAT"), Walk Prince had nowhere to show and vanished. It now shows alongside the MCAT walk inside that task',
+    ]
+  },
+  {
+    date: '2026-12-09',
+    summary: 'Running behind: what can be cut is cut, what can\'t steps around',
+    changes: [
+      'When the day has slid (you woke late, or got to work late) and a task now lands on something fixed, Bloom no longer leaves the two overlapping. What can be cut is cut for the day: a walk, breakfast, a chore. Work, study and medication are never cut; they move to just after the fixed thing',
+      'What was cut is listed at the top of the day ("2 cut to catch up"), each with a Keep button. Kept, it steps around the fixed thing instead',
+      'Like the slide itself, this is worked out fresh each time the day is drawn and nothing is deleted: on a morning you are up on time, nothing is cut',
+    ]
+  },
+  {
+    date: '2026-12-09',
     summary: 'Websites and services: the laptop too, told apart from the phone',
     changes: [
       'The same NextDNS ID can now go on your laptop as well as your iPhone. Give each a name when you set it up ("iPhone", "Laptop") and Bloom keeps which device each site was on',
       'The Sites tile for a day now has a line per device ("Laptop about 2h 5m · iPhone about 1h 20m"), and each site says which device it was on. A stretch with both online counts once toward the day',
-      'The setup steps under Settings in that card now cover the laptop (Mac and Windows)',
+      'The setup steps under Settings → Websites in that card now cover the laptop (Mac and Windows)',
       'To switch it on, supabase_web_sync.sql has to be run again (it adds the device column) and the web-sync function deployed again. Until then the sites still show, as one unnamed device',
     ]
   },

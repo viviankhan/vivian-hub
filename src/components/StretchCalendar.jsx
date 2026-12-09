@@ -105,7 +105,9 @@ export default function StretchCalendar({ value, onChange, byDay, suggestion = n
               className={`rail-cal-day${inRange ? ' in' : ''}${edge ? ' edge ' + edge : ''}${ms === start0 && ms === end0 ? ' one' : ''}${ms === today0 ? ' today' : ''}`}
               aria-label={`${dayLabel(ms)}${act ? `, active ${act.mins} min` : ', no activity'}`} data-day={key}>
               <span>{new Date(ms).getDate()}</span>
-              <i className="rail-cal-dot" style={{ width: size, height: size, opacity: act ? 1 : 0 }} />
+              {/* The dot sits in a slot of fixed height, so every number is at the
+                  same height whether or not its day has a dot, or a big one. */}
+              <span className="rail-cal-dotslot"><i className="rail-cal-dot" style={{ width: size, height: size, opacity: act ? 1 : 0 }} /></span>
             </button>
           )
         })}

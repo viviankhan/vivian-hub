@@ -1,0 +1,58 @@
+// Saved tasks: tap one, then Start now / Different time / Cancel.
+import { chromium } from 'playwright'
+import { fileURLToPath } from 'node:url'
+import http from 'node:http'
+import { readFileSync, existsSync } from 'node:fs'
+import { extname, join, normalize } from 'node:path'
+const DIST = fileURLToPath(new URL('../dist', import.meta.url)).replace(/\/$/, ''), BASE = '/bloom/'
+const TYPES = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css' }
+const server = http.createServer((req, res) => {
+  let p = decodeURIComponent(req.url.split('?')[0]); if (!p.startsWith(BASE)) { res.writeHead(404); res.end(); return }
+  p = p.slice(BASE.length) || 'index.html'; const file = normalize(join(DIST, p))
+  if (!existsSync(file) || !extname(file)) { res.writeHead(200, {'Content-Type':'text/html'}); res.end(readFileSync(join(DIST,'index.html'))); return }
+  res.writeHead(200, {'Content-Type': TYPES[extname(file)] || 'application/octet-stream'}); res.end(readFileSync(file))
+})
+await new Promise(r => server.listen(4190, r))
+const browser = await chromium.launch()
+let pass = 0, fail = 0
+const ok = (n, c, x='') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, x) } }
+const ctx = await browser.newContext({ viewport:{width:430,height:1000}, serviceWorkers:'block' })
+const page = await ctx.newPage()
+await page.clock.install({ time: new Date(2026, 11, 9, 16, 39) })
+await page.goto(`http://localhost:4190${BASE}`, { waitUntil:'networkidle' })
+await page.evaluate(() => {
+  const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+  set('commitments', [{ id:'c-u', text:'Call the pharmacy', date:'2026-12-09', time:null, durationMins:10, cat:'', done:false }])
+  set('commitment_meta', {}); set('recurring_tasks_v2', []); set('recurring_meta', {})
+  set('task_templates', [{ id:'tpl-bus', text:'Bus ride', durationMins:25, color:'#7FA8C9', subtasks:[{ text:'tap card' }] }, { id:'tpl-gym', text:'Climbing', durationMins:60 }])
+})
+await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
+for (let i = 0; i < 6 && await page.locator('.mind-scrim:not([data-testid])').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').last().click(); await page.waitForTimeout(400) }
+ok('the corner is the + and one more button, not a row of them', await page.locator('.today-fab').count() === 1 && await page.locator('[data-testid="fab-more"]').count() === 1 && await page.locator('[data-testid="saved-open"]').count() === 0)
+const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('vivian_commitments')))
+await page.click('[data-testid="fab-more"]'); await page.waitForTimeout(200); await page.click('[data-testid="saved-open"]'); await page.waitForTimeout(400)
+const names = await page.$$eval('[data-testid="saved-row"] .saved-name', e => e.map(x => x.textContent))
+ok('the button lists your saved tasks, and what on today has no time yet', JSON.stringify(names) === JSON.stringify(['Bus ride', 'Climbing', 'Call the pharmacy']), JSON.stringify(names))
+await page.locator('[data-testid="saved-row"]').first().click(); await page.waitForTimeout(300)
+ok('tapping one offers Start now, Different time, Cancel', await page.locator('[data-testid="saved-now"]').count() === 1 && await page.locator('[data-testid="saved-other"]').count() === 1 && await page.locator('[data-testid="saved-cancel"]').count() === 1)
+await page.click('[data-testid="saved-cancel"]'); await page.waitForTimeout(200)
+ok('Cancel changes nothing', (await stored()).length === 1 && await page.locator('[data-testid="saved-row"]').count() === 3)
+await page.locator('[data-testid="saved-row"]').first().click(); await page.waitForTimeout(200)
+await page.click('[data-testid="saved-now"]'); await page.waitForTimeout(600)
+const bus = (await stored()).find(c => c.text === 'Bus ride')
+ok('Start now puts it on today at this minute, with its length', !!bus && bus.date === '2026-12-09' && /^16:39/.test(bus.time) && bus.durationMins === 25 && !bus.done, JSON.stringify(bus))
+ok('the saved one is still there for next time', JSON.parse(await page.evaluate(() => localStorage.getItem('vivian_task_templates'))).length === 2)
+await page.click('[data-testid="fab-more"]'); await page.waitForTimeout(200); await page.click('[data-testid="saved-open"]'); await page.waitForTimeout(300)
+await page.locator('[data-testid="saved-row"]').nth(1).click(); await page.waitForTimeout(200)
+await page.click('[data-testid="saved-other"]'); await page.waitForTimeout(200)
+await page.locator('[data-testid="saved-time"]').fill('19:15'); await page.click('[data-testid="saved-at"]'); await page.waitForTimeout(600)
+const gym = (await stored()).find(c => c.text === 'Climbing')
+ok('Different time puts it at the time you give', !!gym && /^19:15/.test(gym.time) && gym.durationMins === 60, JSON.stringify(gym))
+await page.click('[data-testid="fab-more"]'); await page.waitForTimeout(200); await page.click('[data-testid="saved-open"]'); await page.waitForTimeout(300)
+await page.locator('[data-testid="saved-row"]', { hasText: 'Call the pharmacy' }).click(); await page.waitForTimeout(200)
+await page.click('[data-testid="saved-now"]'); await page.waitForTimeout(600)
+const call = (await stored()).find(c => c.id === 'c-u')
+ok('an unscheduled task is given its time, not copied', /^16:39/.test(call.time || '') && (await stored()).filter(c => c.text === 'Call the pharmacy').length === 1, JSON.stringify(call))
+await ctx.close(); await browser.close(); server.close()
+console.log(`\n${pass} passed, ${fail} failed`)
+process.exit(fail ? 1 : 0)

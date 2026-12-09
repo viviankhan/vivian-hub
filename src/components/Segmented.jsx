@@ -8,12 +8,23 @@
 // useRememberedView keeps the chosen view (or range) on this device, the same
 // way the app remembers the last-open tab: a UI preference, not synced data.
 // ─────────────────────────────────────────────────────────────
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Glyph } from '../lib/glyphs.jsx'
 
 export default function Segmented({ items, value, onChange, className = '', ariaLabel }) {
+  // When the row is wider than the screen and scrolls, keep the chosen tab in
+  // sight. Only the row scrolls; the page stays where it is.
+  const row = useRef(null)
+  useEffect(() => {
+    const el = row.current
+    if (!el || el.scrollWidth <= el.clientWidth) return
+    const on = el.querySelector('[aria-selected="true"]')
+    if (!on) return
+    const left = on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2
+    el.scrollLeft = Math.max(0, Math.min(left, el.scrollWidth - el.clientWidth))
+  }, [value])
   return (
-    <div className={`seg ${className}`} role="tablist" aria-label={ariaLabel}>
+    <div ref={row} className={`seg ${className}`} role="tablist" aria-label={ariaLabel}>
       {items.map(it => {
         const on = value === it.id
         return (

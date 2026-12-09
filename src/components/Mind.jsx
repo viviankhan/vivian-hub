@@ -932,12 +932,12 @@ function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = []
           )}
           {details && openTile === 'songs' && (
             <div className="mind-detail">
-              <Listening day={songs} any connected={musicOn} tags={songTags} onTag={onTagSong} suggestions={suggestTags(music, phases, songTags)} onSetup={() => setSettings(true)} />
+              <Listening day={songs} any connected={musicOn} tags={songTags} onTag={onTagSong} suggestions={suggestTags(music, phases, songTags)} onSetup={() => setSettings('music')} />
             </div>
           )}
           {details && openTile === 'sites' && (
             <div className="mind-detail">
-              <WebDay day={sites} any source={webSource} onSetup={() => setSettings(true)} />
+              <WebDay day={sites} any source={webSource} onSetup={() => setSettings('web')} />
             </div>
           )}
 
@@ -954,25 +954,52 @@ function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = []
           <div className="mind-foot">
             <button type="button" className="mind-ghost" data-testid="mind-details" aria-expanded={details} onClick={() => setDetails(v => !v)}>{details ? 'Less' : 'Details'}</button>
             {details && <button type="button" className="mind-ghost" data-testid="mind-morning" onClick={onMorning}>☀ Morning session</button>}
-            {details && (!musicOn || !webSource) && <button type="button" className="mind-ghost" data-testid="music-connect" onClick={() => { setSettings(true) }}>＋ Connect {[!musicOn && 'music', !webSource && 'websites'].filter(Boolean).join(' · ')}</button>}
-            {details && <button type="button" className="mind-ghost icon" data-testid="mind-settings" aria-label={settings ? 'Hide settings' : 'Settings'} aria-expanded={settings} onClick={() => setSettings(v => !v)}>⚙</button>}
+            {details && (!musicOn || !webSource) && <button type="button" className="mind-ghost" data-testid="music-connect" onClick={() => { setSettings(!musicOn ? 'music' : 'web') }}>＋ Connect {[!musicOn && 'music', !webSource && 'websites'].filter(Boolean).join(' · ')}</button>}
+            {<button type="button" className="mind-ghost icon" data-testid="mind-settings" aria-label={settings ? 'Hide settings' : 'Settings'} aria-expanded={settings} onClick={() => setSettings(v => !v)}>⚙ Settings</button>}
           </div>
-          {details && settings && <MindSettings rules={rules} onRules={onRules} lastfm={lastfm} musicNote={musicNote} onSyncMusic={onSyncMusic} onLastfm={onLastfm} webSource={webSource} onWebSource={onWebSource} />}
+          {settings && <MindSettings focus={settings} rules={rules} onRules={onRules} lastfm={lastfm} musicNote={musicNote} onSyncMusic={onSyncMusic} onLastfm={onLastfm} webSource={webSource} onWebSource={onWebSource} />}
         </div>
       )}
     </section>
   )
 }
 
-function Toggle({ on, onChange, children }) {
+// A setting reads as one short line. Anything longer waits behind a small "?"
+// that opens it in place, so the panel stays easy to scan.
+function Toggle({ on, onChange, more, extra, children }) {
+  const [why, setWhy] = useState(false)
   return (
-    <button type="button" className={`mind-toggle ${on ? 'on' : ''}`} role="switch" aria-checked={on} onClick={() => onChange(!on)}>
-      <span className="mind-toggle-box">{on ? '✓' : ''}</span><span>{children}</span>
-    </button>
+    <div className="ms-row">
+      <div className="ms-line">
+        <button type="button" className={`mind-toggle ${on ? 'on' : ''}`} role="switch" aria-checked={on} onClick={() => onChange(!on)}>
+          <span className="mind-toggle-box">{on ? '✓' : ''}</span><span>{children}</span>
+        </button>
+        {extra}
+        {more && <button type="button" className="ms-why" aria-expanded={why} aria-label="What this does" onClick={() => setWhy(v => !v)}>?</button>}
+      </div>
+      {more && why && <p className="ms-more">{more}</p>}
+    </div>
   )
 }
-function MindSettings({ rules, onRules, lastfm, musicNote, onSyncMusic, onLastfm, webSource, onWebSource }) {
+// One group of settings: a title and a one-line status; tap to open it.
+function Section({ id, open, onOpen, title, summary, testid, children }) {
+  const isOpen = open === id
+  return (
+    <div className={`ms-sec ${isOpen ? 'open' : ''}`}>
+      <button type="button" className="ms-head" aria-expanded={isOpen} data-testid={testid} onClick={() => onOpen(isOpen ? null : id)}>
+        <span className="ms-title">{title}</span>
+        <span className="ms-sum">{summary}</span>
+        <span className="ms-chev" aria-hidden="true">{isOpen ? '▴' : '▾'}</span>
+      </button>
+      {isOpen && <div className="ms-body">{children}</div>}
+    </div>
+  )
+}
+function MindSettings({ rules, onRules, lastfm, musicNote, onSyncMusic, onLastfm, webSource, onWebSource, focus = null }) {
+  const [open, setOpen] = useState(typeof focus === 'string' ? focus : null)
+  useEffect(() => { if (typeof focus === 'string') setOpen(focus) }, [focus])
   const [dnsId, setDnsId] = useState(webSource?.profile_id || '')
+  useEffect(() => { if (webSource?.profile_id && !dnsId) setDnsId(webSource.profile_id) }, [webSource?.profile_id])   // eslint-disable-line react-hooks/exhaustive-deps
   const [dnsKey, setDnsKey] = useState('')
   const [dnsNote, setDnsNote] = useState('')
   const saveDns = async () => {
@@ -981,76 +1008,108 @@ function MindSettings({ rules, onRules, lastfm, musicNote, onSyncMusic, onLastfm
     setDnsNote(err ? `Couldn’t save: ${err}` : 'Saved. The first sites appear within 15 minutes.')
     if (!err) setDnsKey('')
   }
-  const [lfUser, setLfUser] = useState(lastfm?.user || '')
-  const [lfKey, setLfKey] = useState(lastfm?.key || '')
   const [lbName, setLbName] = useState(lastfm?.lb || '')
   useEffect(() => { if (lastfm?.lb && !lbName) setLbName(lastfm.lb) }, [lastfm?.lb])   // eslint-disable-line react-hooks/exhaustive-deps
   const [mantra, setMantra] = useState(rules.mantra)
   const [words, setWords] = useState(rules.studyWords.join(', '))
+  const asks = ['askCheckins', 'askMissed', 'askLate', 'askBody', 'askApps', 'askLateNights'].filter(k => rules[k]).length
+  const pm = rules.nightReportHour > 12 ? rules.nightReportHour - 12 : rules.nightReportHour
+  const webSum = !webSource ? 'Not connected' : webSource.last_error ? 'Needs a look' : webSource.last_ok ? 'Connected' : 'Saved, waiting for first read'
+  const musicSum = lastfm?.lb ? `ListenBrainz · ${lastfm.lb}` : 'Not connected'
+  const go = (id) => setOpen(id)
   return (
     <div className="mind-settings" data-testid="mind-settings-panel">
-      <Toggle on={rules.askLateNights} onChange={v => onRules({ askLateNights: v })}>
-        Ask me about a night when I’m up past
-        <input type="time" className="mind-time" value={rules.lateAfter} aria-label="Late after"
-          onClick={e => e.stopPropagation()} onChange={e => e.target.value && onRules({ lateAfter: e.target.value })} />
-      </Toggle>
-      <Toggle on={rules.askMissed} onChange={v => onRules({ askMissed: v })}>Ask how I feel when I miss something I planned</Toggle>
-      <Toggle on={rules.nightReport} onChange={v => onRules({ nightReport: v })}>Give me a nightly report (once an evening, after {rules.nightReportHour > 12 ? rules.nightReportHour - 12 : rules.nightReportHour} PM, when I open Bloom)</Toggle>
-      <Toggle on={rules.askApps} onChange={v => onRules({ askApps: v })}>After a quarter of an hour or more in one app, ask what it was for and log the time under that name</Toggle>
-      <Toggle on={rules.askBody} onChange={v => onRules({ askBody: v })}>Ask how my body feels after a low mood, or when the day shows a rough pattern (late-night phone, hours of video, little sleep, missed plans)</Toggle>
-      <Toggle on={rules.askCheckins} onChange={v => onRules({ askCheckins: v })}>Ask for a mood check-in when my day gives a reason to (late phone use, long video, back from the gym, nothing logged, up too late for tomorrow)</Toggle>
-      <label className="mind-field">
-        <span>Sleep I need before my first thing (hours)</span>
-        <input type="number" min="4" max="12" value={rules.sleepNeedHours} onChange={e => onRules({ sleepNeedHours: Number(e.target.value) || 8 })} />
-      </label>
-      <Toggle on={rules.askLate} onChange={v => onRules({ askLate: v })}>Ask how I feel when I get somewhere late</Toggle>
-      <Toggle on={rules.logPlaces} onChange={v => onRules({ logPlaces: v })}>Log time at places like a gym or a restaurant as an activity</Toggle>
-      <Toggle on={rules.morning} onChange={v => onRules({ morning: v })}>Offer the morning session when I get up</Toggle>
-      <Toggle on={rules.music} onChange={v => onRules({ music: v })}>Music in the morning session</Toggle>
-      <label className="mind-field">
-        <span>Minutes</span>
-        <input type="number" min="1" max="60" value={rules.morningMins} onChange={e => onRules({ morningMins: Number(e.target.value) || 10 })} />
-      </label>
-      <label className="mind-field wide">
-        <span>Mantra</span>
-        <textarea rows={3} value={mantra} onChange={e => setMantra(e.target.value)} onBlur={() => onRules({ mantra })} />
-      </label>
-      <div className="mind-field wide" data-testid="web-setup">
-        <span><b style={{ color: 'var(--text)' }}>Websites and services (phone and laptop, no automations)</b></span>
-        <ol className="mind-steps">
-          <li>Make an account at <a href="https://my.nextdns.io/signup" target="_blank" rel="noreferrer">my.nextdns.io/signup</a>.</li>
-          <li>On the iPhone open <a href="https://apple.nextdns.io" target="_blank" rel="noreferrer">apple.nextdns.io</a>, enter your Configuration ID and a device name (<b>iPhone</b>), download the profile, then Settings → Profile Downloaded → Install.</li>
-          <li>On the laptop, use the same ID with a different device name (<b>Laptop</b>). A Mac takes the same page: download the profile, then System Settings → Privacy &amp; Security → Profiles → install. On Windows, install the NextDNS app from the Setup tab’s Windows section and enter the ID and name in its settings.</li>
-          <li>Your <b>ID</b> is the six characters shown on NextDNS’s Setup tab. Your <b>API key</b> is at the bottom of its Account page. Put both here.</li>
-        </ol>
-        <input type="text" value={dnsId} placeholder="NextDNS ID (6 characters)" autoCapitalize="off" autoCorrect="off" data-testid="dns-id" onChange={e => setDnsId(e.target.value)} />
-        <input type="password" value={dnsKey} placeholder={webSource?.hasKey ? 'API key (saved; paste to replace)' : 'NextDNS API key'} autoCapitalize="off" autoCorrect="off" data-testid="dns-key" onChange={e => setDnsKey(e.target.value)} />
-        <div className="mind-links left">
-          <button type="button" className="mind-link" data-testid="dns-save" disabled={!dnsId.trim() || !dnsKey.trim()} onClick={saveDns}>Save</button>
+      <Section id="ask" open={open} onOpen={go} testid="ms-ask" title="Check-ins" summary={`${asks} of 6 on`}>
+        <Toggle on={rules.askCheckins} onChange={v => onRules({ askCheckins: v })}
+          more="When the day gives a reason: late phone use, long video, back from the gym, nothing logged, or up too late for tomorrow.">Mood check-ins</Toggle>
+        <Toggle on={rules.askMissed} onChange={v => onRules({ askMissed: v })}>After a missed plan</Toggle>
+        <Toggle on={rules.askLate} onChange={v => onRules({ askLate: v })}>When I arrive late</Toggle>
+        <Toggle on={rules.askBody} onChange={v => onRules({ askBody: v })}
+          more="Asks how your body feels after a low mood, or when the day shows a rough pattern: late-night phone, hours of video, little sleep, missed plans.">Body check after a rough day</Toggle>
+        <Toggle on={rules.askApps} onChange={v => onRules({ askApps: v })}
+          more="After 15 minutes or more in one app, Bloom asks what it was for and logs the time under that name.">Name long app sessions</Toggle>
+        <Toggle on={rules.askLateNights} onChange={v => onRules({ askLateNights: v })}
+          extra={<input type="time" className="mind-time" value={rules.lateAfter} aria-label="Late after" onChange={e => e.target.value && onRules({ lateAfter: e.target.value })} />}>Late nights past</Toggle>
+      </Section>
+
+      <Section id="night" open={open} onOpen={go} testid="ms-night" title="Sleep & evenings" summary={`${rules.sleepNeedHours}h sleep · report ${rules.nightReport ? 'on' : 'off'}`}>
+        <Toggle on={rules.nightReport} onChange={v => onRules({ nightReport: v })}
+          more={`Once an evening, after ${pm} PM, the first time you open Bloom.`}>Nightly report</Toggle>
+        <label className="mind-field">
+          <span>Sleep I need (hours)</span>
+          <input type="number" min="4" max="12" value={rules.sleepNeedHours} onChange={e => onRules({ sleepNeedHours: Number(e.target.value) || 8 })} />
+        </label>
+      </Section>
+
+      <Section id="morning" open={open} onOpen={go} testid="ms-morning" title="Morning session" summary={rules.morning ? `${rules.morningMins} min${rules.music ? ' · music' : ''}` : 'Off'}>
+        <Toggle on={rules.morning} onChange={v => onRules({ morning: v })}>Offer it when I get up</Toggle>
+        <Toggle on={rules.music} onChange={v => onRules({ music: v })}>With music</Toggle>
+        <label className="mind-field">
+          <span>Minutes</span>
+          <input type="number" min="1" max="60" value={rules.morningMins} onChange={e => onRules({ morningMins: Number(e.target.value) || 10 })} />
+        </label>
+        <label className="mind-field wide">
+          <span>Mantra</span>
+          <textarea rows={3} value={mantra} onChange={e => setMantra(e.target.value)} onBlur={() => onRules({ mantra })} />
+        </label>
+      </Section>
+
+      <Section id="places" open={open} onOpen={go} testid="ms-places" title="Places & study" summary={rules.logPlaces ? 'Logging places' : 'Places off'}>
+        <Toggle on={rules.logPlaces} onChange={v => onRules({ logPlaces: v })}
+          more="Time at places like a gym or a restaurant goes in as an activity.">Log time at places</Toggle>
+        <label className="mind-field wide">
+          <span>Study words <i className="ms-hint">a missed task with one counts as skipped study</i></span>
+          <input type="text" value={words} onChange={e => setWords(e.target.value)}
+            onBlur={() => onRules({ studyWords: words.split(',').map(w => w.trim()).filter(Boolean) })} />
+        </label>
+      </Section>
+
+      <Section id="web" open={open} onOpen={go} title="Websites" summary={webSum} testid="web-head">
+        <div className="mind-field wide" data-testid="web-setup">
+          <details className="ms-steps" open={!webSource}>
+            <summary>How to connect (NextDNS)</summary>
+            <ol className="mind-steps">
+              <li>Make an account at <a href="https://my.nextdns.io/signup" target="_blank" rel="noreferrer">my.nextdns.io/signup</a>.</li>
+              <li>On your iPhone open <a href="https://apple.nextdns.io" target="_blank" rel="noreferrer">apple.nextdns.io</a>, enter your ID and a device name (<b>iPhone</b>), download the profile, then Settings → Profile Downloaded → Install.</li>
+              <li>On your laptop, use the same ID with a different device name (<b>Laptop</b>). A Mac takes the same page: download the profile, then System Settings → Privacy &amp; Security → Profiles → install. On Windows, install the NextDNS app from the Setup tab’s Windows section and enter the ID and name in its settings.</li>
+              <li>Your <b>ID</b> is on NextDNS’s Setup tab. Your <b>API key</b> is at the bottom of its Account page.</li>
+            </ol>
+          </details>
+          <input type="text" value={dnsId} placeholder="NextDNS ID (6 characters)" autoCapitalize="off" autoCorrect="off" data-testid="dns-id" onChange={e => setDnsId(e.target.value)} />
+          <input type="password" value={dnsKey} placeholder={webSource?.hasKey ? 'API key (saved; paste to replace)' : 'NextDNS API key'} autoCapitalize="off" autoCorrect="off" data-testid="dns-key" onChange={e => setDnsKey(e.target.value)} />
+          <div className="mind-links left">
+            <button type="button" className="mind-link" data-testid="dns-save" disabled={!dnsId.trim() || !dnsKey.trim()} onClick={saveDns}>Save</button>
+          </div>
+          <span data-testid="dns-note">{dnsNote || (webSource?.last_error ? `Last try failed: ${webSource.last_error}` : webSource?.last_ok ? `Last read ${new Date(webSource.last_ok).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.` : '')}</span>
+          <details className="ms-steps">
+            <summary>What it can see</summary>
+            <p className="ms-more">Which site or service each device contacted and when, from every app and browser, with the phone and the laptop shown apart by the names you gave them. Never the page, the video or what you typed. Minutes are an estimate, counted in fives: a device checking mail on its own counts too, and a browser set to its own “secure DNS” provider, a VPN or iCloud Private Relay can hide lookups from it.</p>
+          </details>
         </div>
-        <span data-testid="dns-note">{dnsNote || (webSource?.last_error ? `Last try failed: ${webSource.last_error}` : webSource?.last_ok ? `Reading your log: last read ${new Date(webSource.last_ok).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.` : '')}</span>
-        <span>It sees which site or service each device contacted and when, from every app and browser, and shows the phone and the laptop apart by the names you gave them. It never sees the page, the video or what you typed. Minutes are an estimate, counted in fives: a device checking mail on its own counts too, and a browser set to its own “secure DNS” provider, a VPN or iCloud Private Relay can hide lookups from it.</span>
-      </div>
-      <div className="mind-field wide" data-testid="music-setup">
-        <span><b style={{ color: 'var(--text)' }}>Listening (Spotify, and YouTube on a computer)</b></span>
-        <ol className="mind-steps">
-          <li>Make a free account at <a href="https://listenbrainz.org" target="_blank" rel="noreferrer">listenbrainz.org</a>. It keeps the record of every song, whether Bloom is open or not.</li>
-          <li>There, in Settings → Connect services, connect Spotify and choose to record listens.</li>
-          <li>Put your ListenBrainz username here. No key is needed.</li>
-        </ol>
-        <input type="text" value={lbName} placeholder="ListenBrainz username" autoCapitalize="off" autoCorrect="off" data-testid="lb-user"
-          onChange={e => setLbName(e.target.value)} onBlur={() => onLastfm({ lb: lbName.trim() })} />
-        <div className="mind-links left">
-          <button type="button" className="mind-link" data-testid="music-sync" disabled={!lbName.trim()} onClick={() => { onLastfm({ lb: lbName.trim() }); setTimeout(onSyncMusic, 300) }}>Check now</button>
+      </Section>
+
+      <Section id="music" open={open} onOpen={go} title="Music" summary={musicSum} testid="music-head">
+        <div className="mind-field wide" data-testid="music-setup">
+          <details className="ms-steps" open={!lastfm?.lb}>
+            <summary>How to connect (ListenBrainz)</summary>
+            <ol className="mind-steps">
+              <li>Make a free account at <a href="https://listenbrainz.org" target="_blank" rel="noreferrer">listenbrainz.org</a>.</li>
+              <li>There, in Settings → Connect services, connect Spotify and choose to record listens.</li>
+              <li>Put your username below. No key is needed.</li>
+            </ol>
+          </details>
+          <input type="text" value={lbName} placeholder="ListenBrainz username" autoCapitalize="off" autoCorrect="off" data-testid="lb-user"
+            onChange={e => setLbName(e.target.value)} onBlur={() => onLastfm({ lb: lbName.trim() })} />
+          <div className="mind-links left">
+            <button type="button" className="mind-link" data-testid="music-sync" disabled={!lbName.trim()} onClick={() => { onLastfm({ lb: lbName.trim() }); setTimeout(onSyncMusic, 300) }}>Check now</button>
+          </div>
+          {musicNote && <span data-testid="music-note">{musicNote}</span>}
+          <details className="ms-steps">
+            <summary>YouTube and privacy</summary>
+            <p className="ms-more">On a computer, the Web Scrobbler browser add-on can send YouTube plays to the same account. The YouTube phone app can’t report what it plays. Anyone who knows your ListenBrainz username can read your listens.</p>
+          </details>
         </div>
-        {musicNote && <span data-testid="music-note">{musicNote}</span>}
-        <span>YouTube: on a computer, the Web Scrobbler browser add-on can send what you play to the same ListenBrainz account. The YouTube app on a phone can’t report what it plays, to Bloom or anything else. Your listens are readable by anyone who knows your ListenBrainz username.</span>
-      </div>
-      <label className="mind-field wide">
-        <span>Words that mean studying (a missed task with one counts as skipped study)</span>
-        <input type="text" value={words} onChange={e => setWords(e.target.value)}
-          onBlur={() => onRules({ studyWords: words.split(',').map(w => w.trim()).filter(Boolean) })} />
-      </label>
+      </Section>
     </div>
   )
 }

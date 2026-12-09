@@ -3,12 +3,13 @@ import { createPortal } from 'react-dom'
 import { recurringOccurrencesForDate, taskSegments, occKey, recurringActiveOn, splitTimePrefix } from '../lib/occurrences.js'
 import { findSlots } from '../lib/scheduler.js'
 import { Icon } from './IconPicker.jsx'
+import SavedTasks from './SavedTasks.jsx'
 import { iconColorOn, suggestGlyph } from '../lib/glyphs.jsx'
 import { bloomBurst } from '../lib/bloom.js'
 import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
 import { elsewhereDuring } from '../lib/placeLog.js'
-import { isFixed, fixedFor, arrivalShifts, wakeShifts, saneMoves } from '../lib/fixed.js'
+import { isFixed, fixedFor, arrivalShifts, wakeShifts, saneMoves, behindPlan } from '../lib/fixed.js'
 import { firstUseOn } from '../lib/usage.js'
 import { pushDayMoves, dayMovesPulled, DAY_MOVES_EVENT } from '../lib/dayMoves.js'
 import { taskLook, layersFor, pillPath, bandClip, veilCss } from '../lib/dayLayers.js'
@@ -28,7 +29,7 @@ import ImportedCalendarCard from './ImportedCalendarCard.jsx'
 import { importedOn, buildImportedRows, importedKey } from '../lib/importedTasks.js'
 import { autoBlockIds } from '../lib/autoBlocks.js'
 import { moodOkay } from '../lib/heyBloom.js'
-import { duringPairs, duringOpen, cleanDuring } from '../lib/during.js'
+import { duringPairs, duringOpen, cleanDuring, matchesDuring, DURING_REACH } from '../lib/during.js'
 import { lineUpFrom } from '../lib/offWork.js'
 import ColorSwatchRow from './ColorSwatchRow.jsx'
 import { MedAlerts } from './MedCare.jsx'
@@ -1404,7 +1405,9 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const [addingTask,  setAddingTask]  = useState(false)
   const [addPreset,   setAddPreset]   = useState(null)  // {time, cat} when adding inside a block
   const [importRow,   setImportRow]   = useState(null)  // imported event being edited into the schedule
-  const [journalOpen, setJournalOpen] = useState(false) // 💭 thought journal sheet
+  const [journalOpen, setJournalOpen] = useState(false)
+  const [savedOpen, setSavedOpen] = useState(false)   // the saved-tasks sheet
+  const [fabOpen, setFabOpen] = useState(false)       // the corner's "more" menu // 💭 thought journal sheet
   const [pasterOpen,  setPasterOpen]  = useState(false) // AI assistant sheet: false | 'new' | 'queue'
   const [aiToast,     setAiToast]     = useState(null)  // { label, count } when queued suggestions land
   const [expandedRoutines, setExpandedRoutines] = useState({})  // routineId → show its done tasks individually
@@ -1427,6 +1430,11 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const [deleted, setDeleted] = useState(()=>{
     try { return JSON.parse(localStorage.getItem('vivian_deleted_'+todayKey())||'[]') } catch { return [] }
   })
+  // Tasks you said to keep on a day Bloom was cutting to catch up (see behindPlan).
+  const [keptToday, setKeptToday] = useState(()=>{
+    try { return JSON.parse(localStorage.getItem('bloom_keep_'+todayKey())||'[]') } catch { return [] }
+  })
+  const keepOne = (id) => setKeptToday(prev => { const next = prev.includes(id) ? prev : [...prev, id]; try { localStorage.setItem('bloom_keep_' + dateKey, JSON.stringify(next)) } catch {} return next })
   // time overrides: { taskId: newMins } — applied when user shifts a task
   const [timeOverrides, setTimeOverrides] = useState(()=>{
     try { return JSON.parse(localStorage.getItem('vivian_timeshift_'+todayKey())||'{}') } catch { return {} }
@@ -1497,6 +1505,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const ro = k => { try { return JSON.parse(localStorage.getItem(k) || '{}') } catch { return {} } }
     setCustomTasks(ra('vivian_custom_' + viewDate))
     setDeleted(ra('vivian_deleted_' + viewDate))
+    setKeptToday(ra('bloom_keep_' + viewDate))
     setTimeOverrides(ro('vivian_timeshift_' + viewDate))
   }, [viewDate])
   // Moved times are carried between your devices (lib/dayMoves.js): send this
@@ -1523,7 +1532,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // listed under the place line so one can be put back.
   const hiddenHere = recurringOccurrencesForDate(recurringTasks, dateKey, recurringExceptions).filter(t => deleted.includes(t.id))
   const putBack = (id) => setDeleted(prev => { const next = prev.filter(x => x !== id); try { localStorage.setItem('vivian_deleted_' + dateKey, JSON.stringify(next)) } catch {} return next })
-  const templateTodos = recurringOccurrencesForDate(recurringTasks, dateKey, recurringExceptions)
+  const templateTodosAll = recurringOccurrencesForDate(recurringTasks, dateKey, recurringExceptions)
     .filter(t=>!deleted.includes(t.id))
     // Merge in an arrival-started timestamp (set when you reach the task's
     // location), so a located recurring task shows live progress like a one-off.
@@ -1561,7 +1570,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const woke0 = firstUseOn(appUse, dayStart0)
   const wokeMin0 = woke0 == null ? null : Math.round((woke0 - dayStart0) / 60000)
   const arrivedMins = (x) => { if (!x.startExact || !x.startedAt) return null; const d = new Date(x.startedAt); return d.getTime() >= dayStart0 && d.getTime() < dayStart0 + 86400000 ? d.getHours() * 60 + d.getMinutes() : null }
-  const moved = saneMoves(timeOverrides, templateTodos.map(o => ({ id: o.id, base: o._time ? hhmmToMins(o._time) : null, dur: o._dur || 0, isBlock: !!o.block, arrived: o.block ? arrivedMins(o) : null })), wokeMin0)
+  const moved = saneMoves(timeOverrides, templateTodosAll.map(o => ({ id: o.id, base: o._time ? hhmmToMins(o._time) : null, dur: o._dur || 0, isBlock: !!o.block, arrived: o.block ? arrivedMins(o) : null })), wokeMin0)
   let arrivalShift = {}
   const blockStart = (id, baseMins) => (moved[id] != null ? moved[id] : arrivalShift[id] != null ? arrivalShift[id] : baseMins)
   // A located block (Work at the office) runs on where you are, not the clock:
@@ -1579,7 +1588,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   {
     const woke = firstUseOn(appUse, new Date(dateKey + 'T00:00:00').getTime())
     if (woke != null) {
-      arrivalShift = wakeShifts(templateTodos.map(o => ({ id: o.id, base: o._time ? hhmmToMins(o._time) : null, dur: o._dur || 0, moved: moved[o.id] != null, fixed: o.fixed, tag: o.tag, isBlock: !!o.block })),
+      arrivalShift = wakeShifts(templateTodosAll.map(o => ({ id: o.id, base: o._time ? hhmmToMins(o._time) : null, dur: o._dur || 0, moved: moved[o.id] != null, fixed: o.fixed, tag: o.tag, isBlock: !!o.block })),
         Math.round((woke - new Date(dateKey + 'T00:00:00').getTime()) / 60000))
     }
   }
@@ -1590,7 +1599,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // you have already moved yourself today. It is worked out, not saved, so it
   // undoes itself if the arrival is corrected.
   {
-    const late = [...templateTodos, ...todayCommitments].filter(x => x.block && x.startExact).map(x => {
+    const late = [...templateTodosAll, ...todayCommitments].filter(x => x.block && x.startExact).map(x => {
       const base = x._time != null ? hhmmToMins(x._time) : x.time ? hhmmToMins(x.time) : null
       const dur = x._dur || x.durationMins || 0
       const arrived = stampMins(x.startedAt)
@@ -1600,9 +1609,48 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     }).filter(Boolean)
     if (late.length) {
       // Arriving is a harder fact than waking: inside that block it wins.
-      arrivalShift = { ...arrivalShift, ...arrivalShifts(late, templateTodos.map(o => ({ id: o.id, base: o._time ? hhmmToMins(o._time) : null, moved: moved[o.id] != null, fixed: o.fixed, tag: o.tag }))) }
+      arrivalShift = { ...arrivalShift, ...arrivalShifts(late, templateTodosAll.map(o => ({ id: o.id, base: o._time ? hhmmToMins(o._time) : null, moved: moved[o.id] != null, fixed: o.fixed, tag: o.tag }))) }
     }
   }
+  // Running behind with something fixed ahead: what was slid and now lands on
+  // a fixed thing is cut for the day if it can be, or steps to just after it
+  // if it can't (lib/fixed.js behindPlan). Worked out, never saved; "Keep" on
+  // the day's note puts a cut one back, stepping around instead.
+  // Something already ticked happened where it was: it is never cut or stepped aside.
+  let cutBehind = []
+  if (Object.keys(arrivalShift).length) {
+    const fixedToday = [
+      ...templateTodosAll.filter(o => o._time && isFixed(o)).map(o => { const st = moved[o.id] != null ? moved[o.id] : hhmmToMins(o._time); return { start: st, end: st + (o._dur || 30) } }),
+      ...todayCommitments.filter(c => c.time && !c.block && isFixed({ fixed: c.fixed, tag: c.cat })).map(c => ({ start: hhmmToMins(c.time), end: hhmmToMins(c.time) + (c.durationMins || 30) })),
+    ]
+    const plan = behindPlan(arrivalShift, templateTodosAll.filter(o => !(todos || {})[dateKey + '_' + o.id]).map(o => ({ id: o.id, dur: o._dur || 0, tag: o.tag, med: isMedSync(o.id), isBlock: !!o.block, keep: keptToday.includes(o.id) })), fixedToday)
+    arrivalShift = plan.shifts
+    cutBehind = templateTodosAll.filter(o => plan.cut.includes(o.id))
+  }
+  // The walk happened when the session it carries happened. "Walk Prince"
+  // carries the MCAT walk; once that session is on the day as finished (the
+  // tutor logged it at 6:44), the walk IS at 6:44, whatever time it was
+  // planned for or slid to. That real time beats every other: the plan, a
+  // slide, a leftover move. And a walk that happened is never one that was cut.
+  for (const o of templateTodosAll) {
+    const names = cleanDuring(o.during)
+    if (!names.length || !o._time || o.block) continue
+    const at = moved[o.id] != null ? moved[o.id] : arrivalShift[o.id] != null ? arrivalShift[o.id] : hhmmToMins(o._time)
+    const session = todayCommitments
+      .filter(c => c.done && c.time && !c.block && names.some(n => matchesDuring(c.text, n)))
+      .map(c => ({ c, mins: hhmmToMins(c.time) }))
+      .filter(x => Math.abs(x.mins - at) <= DURING_REACH + 240)
+      .sort((x, y) => Math.abs(x.mins - at) - Math.abs(y.mins - at))[0]
+    if (!session) continue
+    // Already overlapping where it is planned: nothing to move, and moving it
+    // by a few minutes would only push it into whatever comes next.
+    if (session.mins >= at && session.mins < at + (o._dur || o.durationMins || 30)) { cutBehind = cutBehind.filter(x => x.id !== o.id); continue }
+    delete moved[o.id]
+    arrivalShift = { ...arrivalShift, [o.id]: session.mins }
+    cutBehind = cutBehind.filter(x => x.id !== o.id)
+  }
+  const cutIds = new Set(cutBehind.map(o => o.id))
+  const templateTodos = cutIds.size ? templateTodosAll.filter(o => !cutIds.has(o.id)) : templateTodosAll
   // The open app's first sighting isn't an arrival: opening Bloom at 2pm after
   // a morning at work only says you were there by then. So a sighting moves
   // the block earlier (you got in early) but never later; a Shortcut's
@@ -1624,7 +1672,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const end = left != null && left > s ? left
       : stillThere ? Math.min(Math.max(due, now), due + STAY_LATE_CAP_MINS)
       : due
-    return { start: s, end, plannedEnd: due, located: arrived != null, stillThere }
+    return { start: s, end, plannedEnd: due, located: arrived != null, stillThere, leftAt: left != null && left > s ? left : null }
   }
   // An event with something scheduled inside it becomes a block for the day,
   // so what's inside nests in it (see lib/autoBlocks.js). Read off the day as
@@ -1668,6 +1716,22 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       keep.start = Math.min(a.start, b.start); keep.end = Math.max(a.end, b.end)
       keep.dupes = [...(keep.dupes || []), drop.id, ...(drop.dupes || [])]
       blocks[i] = keep; blocks.splice(j, 1)
+    }
+  }
+  // What comes after a place starts when you leave it. "After Work" is planned
+  // for 5:45, but if you walked out at 4:39 your evening began at 4:39: the
+  // bus home is part of it, not a gap before it. So a block you made that is
+  // planned to follow a block you were at (within an hour before its planned
+  // end, two hours after) begins the moment you left. Its end stays where it
+  // was. Fixed blocks, and ones that only became blocks by holding something,
+  // are left alone. Worked out, not saved.
+  for (const w of blocks) {
+    if (!w.located || w.leftAt == null) continue
+    for (const b of blocks) {
+      if (b === w || b.located || b.auto || isFixed({ fixed: b.fixed, tag: b.cat })) continue
+      if (b.start < w.plannedEnd - 60 || b.start > w.plannedEnd + 120) continue
+      if (w.leftAt >= b.end - 15 || Math.abs(w.leftAt - b.start) < 5) continue
+      b.plannedStart = b.start; b.start = w.leftAt
     }
   }
   // Nesting: a block that sits wholly inside another's window (lunch inside a
@@ -2155,6 +2219,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // What you said happens during a task (lib/during.js) comes first: the task
   // you named it on hosts, whichever is longer, and the one inside takes its
   // length. A name nothing has filled yet holds its place inside the host.
+  const tuckedRiders = new Map()   // rider id → the hidden task it rides in
   const pairable = renderTimedAll.map(t => ({ id: t.id, title: t.title || stripTimePrefix(t.label || ''), mins: t._mins, dur: t._dur, isBlock: t.isBlock, during: t.during }))
   const duringHost = duringPairs(pairable)
   const duringHostIds = new Set(pairable.filter(t => !t.isBlock && cleanDuring(t.during).length).map(t => t.id))
@@ -2169,6 +2234,14 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     companionsOf.get(hostId).push({ id: `during:${hostId}:${name}`, title: name, _during: true, _placeholder: true })
   }
   const outingHost = new Map([...sameOutings(pairable)].filter(([g, h]) => !duringHost.has(g) && !duringHost.has(h) && !duringHostIds.has(g)))
+  // The walk it rode in may be folded away inside a collapsed block (the MCAT
+  // walk inside "Fanfic and MCAT"). Then the rider is folded away with it: it
+  // does not sit on the day as a separate, overdue-looking row.
+  {
+    const shown = new Set(renderTimedAll.map(t => t.id))
+    const everyTimed = tasksWithStatus.filter(t => t._mins !== null).map(t => ({ id: t.id, title: t.title || stripTimePrefix(t.label || ''), mins: t._mins, dur: t._dur, isBlock: t.isBlock }))
+    for (const [guestId, hostId] of sameOutings(everyTimed)) if (shown.has(guestId) && !shown.has(hostId)) { companionIds.add(guestId); tuckedRiders.set(guestId, hostId) }
+  }
   for (const [guestId, hostId] of outingHost) {
     const guest = renderTimedAll.find(t => t.id === guestId)
     if (!guest) continue
@@ -2179,7 +2252,9 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     let lead = null
     for (const t of renderTimedAll) {
       if (outingHost.has(t.id) || duringHost.has(t.id)) continue
-      const fits = lead && !t.isBlock && t._mins >= lead._mins && t._mins < lead._mins + lead._dur
+      // Something that carries others (the walk carrying its session) keeps a row of its own.
+      const carries = (companionsOf.get(t.id) || []).length > 0
+      const fits = lead && !carries && !t.isBlock && t._mins >= lead._mins && t._mins < lead._mins + lead._dur
         && (t._dur || 0) <= lead._dur && (bandOf(t)?.id || null) === (bandOf(lead)?.id || null)
       if (fits) { companionsOf.get(lead.id).push(t); companionIds.add(t.id); continue }
       // Two things starting at the same minute where the second is the
@@ -2191,6 +2266,20 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       }
       lead = (t._dur >= 10 && !t.isBlock) ? t : null
       if (lead && !companionsOf.has(lead.id)) companionsOf.set(lead.id, [])
+    }
+  }
+  // Something that itself sits inside another task has no row of its own to
+  // hold things in: what rides in it goes up to the task that holds it. (Walk
+  // Prince rides in the MCAT walk, which sits inside "Fanfic and MCAT": all
+  // three show together, not the walk lost off screen.)
+  const riderHost = new Map()
+  for (let pass = 0; pass < 3; pass++) {
+    for (const [hostId, list] of [...companionsOf]) {
+      if (!companionIds.has(hostId) || !list.length) continue
+      const parent = [...companionsOf].find(([pid, l]) => pid !== hostId && l.some(x => x.id === hostId))
+      if (!parent) continue
+      for (const x of list) { if (!parent[1].some(y => y.id === x.id)) parent[1].push(x); riderHost.set(x.id, hostId) }
+      companionsOf.set(hostId, [])
     }
   }
   const renderTimed  = renderTimedAll.filter(t => !companionIds.has(t.id))
@@ -3359,6 +3448,24 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       )}
       {/* Where you are and where you've been now lives in Informatics → Places,
           and in the side tab's places lane; the day itself stays clear of it. */}
+      {/* Cut to catch up: what was slid and landed on something fixed. Said
+          plainly, once, with a way to keep each. */}
+      {cutBehind.length > 0 && (
+        <details data-testid="cut-behind" style={{ margin:'0 0 12px', padding:'10px 14px', borderRadius:16, background:'var(--card, white)', border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif' }}>
+          <summary style={{ cursor:'pointer', fontSize:13.5, color:'var(--text)' }}>
+            <b style={{ fontWeight:650 }}>{cutBehind.length} cut to catch up</b>
+            <span style={{ color:'var(--muted)', fontSize:12.5 }}> · {cutBehind.slice(0, 3).map(t => (t.title || t.text || 'Task')).join(', ')}{cutBehind.length > 3 ? '…' : ''}</span>
+          </summary>
+          {cutBehind.map(t => (
+            <div key={t.id} style={{ display:'flex', alignItems:'center', gap:10, padding:'8px 0 0', fontSize:13.5 }}>
+              <span style={{ flex:1, minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{t.title || t.text || 'Task'}</span>
+              <button type="button" data-testid="keep-cut" onClick={() => keepOne(t.id)}
+                style={{ border:'1.5px solid var(--forest)', background:'#fff', color:'var(--forest)', borderRadius:999, padding:'4px 11px', fontFamily:'inherit', fontSize:12, fontWeight:600, cursor:'pointer', flexShrink:0 }}>Keep</button>
+            </div>
+          ))}
+          <div style={{ fontSize:11, color:'var(--muted)', marginTop:8, lineHeight:1.45 }}>You are running behind and these would have landed on something fixed. Work and medication are never cut; they move to just after it.</div>
+        </details>
+      )}
       {hiddenHere.length > 0 && (
         <details data-testid="hidden-here" style={{ margin:'0 0 12px', padding:'10px 14px', borderRadius:16, background:'var(--card, white)', border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif' }}>
           <summary style={{ cursor:'pointer', fontSize:13.5, color:'var(--text)' }}>
@@ -3642,7 +3749,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   companions={companionsOf.get(task.id) || []}
                   onOpenCompanion={(c) => openTask(c._placeholder ? task : c)}
                   onToggleCompanion={(c) => syncToggle(c.id, c.label, c.tag, c.isCommitment ? null : dateKey, !effectiveDone(c))}
-                  companionDone={(c) => c._placeholder ? effectiveDone(task) : (effectiveDone(c) || ((outingHost.get(c.id) === task.id || duringHost.get(c.id) === task.id) && effectiveDone(task)))}
+                  companionDone={(c) => { if (c._placeholder) return effectiveDone(task); if (effectiveDone(c)) return true; const hid = outingHost.get(c.id) || duringHost.get(c.id) || riderHost.get(c.id); const host = hid === task.id ? task : (companionsOf.get(task.id) || []).find(x => x.id === hid); return !!host && !host._placeholder && effectiveDone(host) }}
                   look={task._mins != null ? taskLook({ startMs: dayStartMs + task._mins * 60000, endMs: dayStartMs + (task._mins + (task._dur || 0)) * 60000 }, wlCheckins) : null}
                   layers={null}
                   sameTimeAs={null}
@@ -3689,29 +3796,45 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           boxShadow:'0 4px 20px rgba(0,0,0,.25)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:100}}>
         +
       </button>
-      {/* AI assistant button, stacked above the + FAB. Only shown when the AI
-          function can be reached (Supabase configured). */}
-      {aiScheduleAvailable && (
-        <button onClick={()=>{ setAiToast(null); setPasterOpen(readyCount(queueItems) ? 'queue' : 'new') }}
-          className={`today-fab-ai${workingCount(queueItems) ? ' working' : ''}`}
-          title="AI assistant — type it or add a photo" aria-label={`AI assistant${readyCount(queueItems) ? ` — ${readyCount(queueItems)} ready to review` : ''}`}
-          style={{position:'fixed',width:44,height:44,borderRadius:'50%',border:'none',
-            background:'linear-gradient(135deg,#7BBFD4,#C8BFDF)',color:'#17313f',fontSize:19,cursor:'pointer',
-            boxShadow:'0 4px 16px rgba(0,0,0,.22)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:100}}>
-          ✨
-          {readyCount(queueItems) > 0 && (
+      {/* One "more" button above the +, not three loose ones. Tap it and the
+          rest fan out with their names: saved tasks, the thought journal, the
+          assistant. It carries the assistant's badge while folded. */}
+      {fabOpen && <div onClick={()=>setFabOpen(false)} style={{ position:'fixed', inset:0, zIndex:99 }} />}
+      <div className={`today-fab-menu${fabOpen ? ' open' : ''}`}>
+        <button onClick={()=>setFabOpen(v=>!v)} className={`today-fab-more${!fabOpen && workingCount(queueItems) ? ' working' : ''}`}
+          title="More" aria-label={fabOpen ? 'Close' : 'More: saved tasks, journal, assistant'} aria-expanded={fabOpen} data-testid="fab-more">
+          <span style={{ display:'block', transform: fabOpen ? 'rotate(45deg)' : 'none', transition:'transform .15s', fontSize:20, lineHeight:1 }}>{fabOpen ? '+' : '⋯'}</span>
+          {!fabOpen && aiScheduleAvailable && readyCount(queueItems) > 0 && (
             <span data-testid="assistant-badge" className={unseenCount(queueItems) ? 'aq-badge new' : 'aq-badge'}>{readyCount(queueItems)}</span>
           )}
         </button>
-      )}
-      {/* Thought journal, beside the ✨ button (always available — it's local). */}
-      <button onClick={()=>setJournalOpen(true)} className={`today-fab-journal${aiScheduleAvailable ? '' : ' solo'}`}
-        title="Thought journal" aria-label="Thought journal"
-        style={{position:'fixed',width:44,height:44,borderRadius:'50%',border:'none',
-          background:'linear-gradient(135deg,#F3D9A4,#E9C7D6)',color:'#3b2a17',fontSize:19,cursor:'pointer',
-          boxShadow:'0 4px 16px rgba(0,0,0,.22)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:100}}>
-        💭
-      </button>
+        {fabOpen && (<>
+          <button onClick={()=>{ setFabOpen(false); setSavedOpen(true) }} className="today-fab-item" title="Saved tasks" aria-label="Saved tasks" data-testid="saved-open"
+            style={{ background:'linear-gradient(135deg,#BFE3D0,#A9CFEE)' }}><span>📋</span>Saved tasks</button>
+          <button onClick={()=>{ setFabOpen(false); setJournalOpen(true) }} className="today-fab-item" title="Thought journal" aria-label="Thought journal"
+            style={{ background:'linear-gradient(135deg,#F3D9A4,#E9C7D6)' }}><span>💭</span>Thought journal</button>
+          {aiScheduleAvailable && (
+            <button onClick={()=>{ setFabOpen(false); setAiToast(null); setPasterOpen(readyCount(queueItems) ? 'queue' : 'new') }} className="today-fab-item"
+              title="AI assistant — type it or add a photo" aria-label={`AI assistant${readyCount(queueItems) ? ` — ${readyCount(queueItems)} ready to review` : ''}`}
+              style={{ background:'linear-gradient(135deg,#7BBFD4,#C8BFDF)' }}><span>✨</span>Assistant{readyCount(queueItems) > 0 ? ` (${readyCount(queueItems)})` : ''}</button>
+          )}
+        </>)}
+      </div>
+      {savedOpen && <SavedTasks templates={taskTemplates} onClose={()=>setSavedOpen(false)}
+        unscheduled={isToday ? anytimeTasks.filter(t => t.isCommitment && !effectiveDone(t)) : []}
+        onPlaceTemplate={(t, hhmm) => {
+          const base = Date.now()
+          const cats = (Array.isArray(t.cats) && t.cats.length) ? t.cats : (t.cat ? [t.cat] : [])
+          if (addCommitment) addCommitment({
+            id: 'c-' + base + '-' + Math.random().toString(36).slice(2, 6), text: t.text || 'Task', date: todayKey(), time: hhmm,
+            durationMins: t.durationMins || null, cat: cats[0] || null, cats, color: t.color || null, icon: t.icon || null,
+            description: t.description || '', person: t.person || null, prepMin: null, done: false,
+            subtasks: Array.isArray(t.subtasks) ? t.subtasks.map((x, i) => ({ id: 'st-' + base + '-' + i, text: x.text, done: false })) : [],
+            createdAt: new Date().toISOString(),
+          })
+          if (viewDate !== todayKey()) setViewDate(todayKey())
+        }}
+        onSchedule={(t, hhmm) => { if (updateCommitment) updateCommitment(t.id, { time: hhmm }) }} />}
       {journalOpen && <Journal onClose={()=>setJournalOpen(false)} />}
       {aiToast && (
         <div className="aq-toast" role="status">
