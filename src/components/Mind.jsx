@@ -42,7 +42,7 @@ import {
   justWoke, dayKeyOf, shiftDay, atHour, fmtClock, fmtOffset, srcWord, clockOffsetMins,
 } from '../lib/sleep.js'
 import { normalizeMind, pruneMind, missedTasks, isStudy, lateArrivals, nextPrompt, promptAbout } from '../lib/mind.js'
-import { goodnightDue, upcomingGoodnights, sleepClock, dayRecap, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
+import { goodnightDue, upcomingGoodnights, sleepClock, sleepAskMs, dayRecap, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
 import { setExtraReminders } from '../lib/notifications.js'
 import { confidentGlyph } from '../lib/glyphs.jsx'
 import DayCoin, { askTilt, needsTiltPermission } from './DayCoin.jsx'
@@ -415,7 +415,13 @@ export function useMindWatch({
   const [nightForced, setNightForced] = useState(false)
   const badges = mind?.badges
   const nightSeen = useCallback((date) => !!(mind?.badges || {})[date] || `goodnight:${date}` in (mind?.answered || {}), [mind?.badges, mind?.answered])
-  const nightDue = useMemo(() => (mind && rules.goodnight ? goodnightDue({ now, bedtime: sleepClock(rules.wakeTime), lead: 0, seen: nightSeen }) : null), [mind, rules.goodnight, rules.wakeTime, now, nightSeen])
+  // When to ask on the night that ends `date`, read from the schedule (lib/goodnight.js sleepAskMs).
+  const askAt = useCallback((date) => {
+    const scheduledOn = scheduledRef.current, next = shiftDay(date, 1)
+    const rows = (d) => (scheduledOn && ready ? scheduledOn(d) : [])
+    return sleepAskMs({ date, tonight: rows(date), morning: rows(next), wake: rules.wakeTime })
+  }, [planVer, ready, rules.wakeTime])   // eslint-disable-line react-hooks/exhaustive-deps
+  const nightDue = useMemo(() => (mind && rules.goodnight ? goodnightDue({ now, askAt, seen: nightSeen }) : null), [mind, rules.goodnight, askAt, now, nightSeen])
   // Asked for from settings: the day that is ending (before 5 AM that is still yesterday).
   const nightDate = nightOpen || nightBegun || nightDue?.date || (nightForced ? (new Date(now).getHours() < 5 ? shiftDay(today, -1) : today) : null)
   const recap = useMemo(() => {
@@ -434,10 +440,10 @@ export function useMindWatch({
   const saveBadge = useCallback((date, badge) => saveMind(m => ({ ...m, badges: { ...(m.badges || {}), [date]: { ...badge, at: Date.now() } } })), [saveMind])
   // The reminder for it, so it reaches you with Bloom closed (lib/notifications.js).
   // It can only say that the recap is ready: the day isn't over when it is queued.
-  const nightQueueKey = `${rules.goodnight}|${rules.wakeTime}|${today}|${nightSeen(today)}|${nightSeen(shiftDay(today, -1))}`
+  const nightQueueKey = `${rules.goodnight}|${rules.wakeTime}|${planVer}|${ready}|${today}|${nightSeen(today)}|${nightSeen(shiftDay(today, -1))}`
   useEffect(() => {
     if (!mind) return
-    setExtraReminders('goodnight', !rules.goodnight ? [] : upcomingGoodnights({ now: Date.now(), bedtime: sleepClock(rules.wakeTime), lead: 0, seen: nightSeen }).map(g => ({
+    setExtraReminders('goodnight', !rules.goodnight ? [] : upcomingGoodnights({ now: Date.now(), askAt, seen: nightSeen }).map(g => ({
       id: `goodnight:${g.date}`, at: g.at, name: 'Bloom',
       body: 'Bloom wants to go to sleep with you.', url: import.meta.env.BASE_URL || '/',
     })))
@@ -532,8 +538,10 @@ export function useMindWatch({
       liftLines={mind.liftLines} onLiftLines={(v) => saveMind(m => ({ ...m, liftLines: v }))} />
   </>) : null
   // What the blob on Today needs to show its "Zzz" thought: the night that is due and how to start it.
-  const bedtime = nightDue && !nightBegun && !nightOpen && !nightForced
-    ? { date: nightDue.date, start: () => { setNightBegun(nightDue.date); setNightAsk(true) } } : null
+  // `due` is when the thought shows by itself; before that it can be started from the blob's menu.
+  const bedDate = nightDue?.date || (new Date(now).getHours() < 5 ? shiftDay(today, -1) : today)
+  const bedtime = mind && rules.goodnight && !nightSeen(bedDate) && !nightBegun && !nightOpen && !nightForced
+    ? { date: bedDate, due: !!nightDue, start: () => { setNightBegun(bedDate); setNightAsk(true) } } : null
   // For Settings → Connections (components/Connections.jsx).
   const connect = mind ? {
     lb: mind.listenbrainz?.user || '', note: musicNote, sync: syncMusic,
@@ -1245,10 +1253,10 @@ function MindSettings({ rules, onRules, onGoodnight, liftLines = null, onLiftLin
           extra={<input type="time" className="mind-time" value={rules.lateAfter} aria-label="Late after" onChange={e => e.target.value && onRules({ lateAfter: e.target.value })} />}>Late nights past</Toggle>
       </Section>
 
-      <Section id="night" open={open} onOpen={go} testid="ms-night" title="Sleep & evenings" summary={`${rules.sleepNeedHours}h sleep · waking ${!rules.goodnight ? 'off' : rules.wakeTime ? fmtOffset(clockOffsetMins(rules.wakeTime)) : 'not set'}`}>
+      <Section id="night" open={open} onOpen={go} testid="ms-night" title="Sleep & evenings" summary={`${rules.sleepNeedHours}h sleep · goodnight ${!rules.goodnight ? 'off' : rules.wakeTime ? `up by ${fmtOffset(clockOffsetMins(rules.wakeTime))}` : 'from your schedule'}`}>
         <Toggle on={rules.goodnight} onChange={v => onRules({ goodnight: v })}
-          extra={<input type="time" className="mind-time" value={rules.wakeTime} aria-label="When I wake up" data-testid="ms-wake" onChange={e => onRules({ wakeTime: e.target.value })} />}
-          more={`Eight and a half hours before you wake${sleepClock(rules.wakeTime) ? ` (${fmtOffset(clockOffsetMins(sleepClock(rules.wakeTime)))})` : ''}, the blob on Today thinks “Zzz”. Tap the thought for a check-in, a short recap and a calendar coin. If notifications are on, you’ll get one then.`}>I wake up at</Toggle>
+          extra={<input type="time" className="mind-time" value={rules.wakeTime} aria-label="Up by, when nothing is scheduled" data-testid="ms-wake" onChange={e => onRules({ wakeTime: e.target.value })} />}
+          more="Bloom reads your schedule. If tonight has a sleep period, the blob on Today thinks “Zzz” when it starts. Otherwise it is eight and a half hours before tomorrow’s wake-up, or the morning’s first timed thing. Tap the thought for a check-in, a short recap and a calendar coin. You can start it earlier from the blob’s menu. The time here is only for mornings with nothing scheduled, or for when you’re up before your first thing. If notifications are on, you’ll get one then.">Go to sleep with Bloom</Toggle>
         <label className="mind-field">
           <span>Shortcut to run after Done</span>
           <input type="text" value={rules.sleepShortcut} placeholder="Bloom Sleep" maxLength={60} autoCapitalize="off" autoCorrect="off" spellCheck={false} data-testid="ms-shortcut" onChange={e => onRules({ sleepShortcut: e.target.value })} />

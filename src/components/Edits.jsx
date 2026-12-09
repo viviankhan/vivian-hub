@@ -7,7 +7,7 @@ const EDIT_LOG = [
     date: '2026-12-09',
     summary: 'Goodnight: your day, a goodnight, and a coin for the calendar',
     changes: [
-      'Set the time you wake in How you\'re running → settings → Sleep & evenings. Eight and a half hours before it, the blob on Today thinks "Zzz". Nothing opens by itself and nothing happens until you pick a time',
+      'Bloom takes the first timed thing on tomorrow morning\'s schedule as when you\'re up. Eight and a half hours before it, the blob on Today thinks "Zzz". Nothing opens by itself. For mornings with nothing scheduled, or when you\'re up before your first thing, there is a time to type in How you\'re running → settings → Sleep & evenings',
       'Tap the thought: any question Bloom still had waiting, one check-in you can skip, then a short recap: what you finished, what was logged, how many times you checked in, and one line to end on',
       'Choose Goodnight or Not tonight. Goodnight turns the screen to night, says "Sleep tight" and brings up the day\'s coin: a silver coin with a symbol for the day. It catches the light as you move the mouse, or as you tilt your phone once you tap "Enable tilt". With reduced motion on it stays still',
       'The coin is saved to your calendar, under that day\'s number. Hover the day, tap it, or press Enter on it to see what was on it instead. The symbol is a finished task\'s own icon when it has one, otherwise the moon; "Change symbol" offers others',

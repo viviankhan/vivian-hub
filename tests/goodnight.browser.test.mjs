@@ -26,19 +26,20 @@ const ok = (n, c, x='') => { if (c) { pass++; console.log('  ok  ', n) } else { 
 const SHOTS = process.env.SHOTS || ''
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` }).catch(() => {}) }
 
-async function open({ hour = 22, minute = 56, mind = {}, reducedMotion = 'no-preference' } = {}) {
+async function open({ hour = 22, minute = 56, mind = {}, plan = '', reducedMotion = 'no-preference' } = {}) {
   const ctx = await browser.newContext({ viewport:{ width: 390, height: 844 }, deviceScaleFactor: SHOTS ? 2 : 1, serviceWorkers: 'block', reducedMotion })
   const page = await ctx.newPage()
   page.on('pageerror', e => { fail++; console.log('  FAIL page error:', e.message) })
   await page.clock.install({ time: new Date(2026, 11, 9, hour, minute) })
   await page.goto(`http://localhost:4197${BASE}`, { waitUntil:'networkidle' })
-  await page.evaluate(({ mind }) => {
+  await page.evaluate(({ mind, plan }) => {
     const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
     const t = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime()
     set('commitments', [
       { id:'c-1', text:'MCAT practice', date:'2026-12-09', time:'19:00', durationMins:60, cat:'', done:true },
       { id:'c-2', text:'Laundry', date:'2026-12-09', time:'20:30', durationMins:30, cat:'', done:false },
     ])
+    if (plan) set('commitments', [...JSON.parse(localStorage.getItem('vivian_commitments')), { id:'c-3', text:'Lab', date:'2026-12-10', time:plan, durationMins:60, cat:'', done:false }])
     set('commitment_meta', {}); set('recurring_exceptions', {}); set('completions', {}); set('recurring_tasks_v2', []); set('recurring_meta', {})
     set('wellness_checkins', [{ id:'k1', date:'2026-12-09', ts:new Date(t(9, 15)).toISOString(), mood:4 }]); set('wellness_episodes', [])
     // Everything else Bloom might ask about is switched off, so this is only about goodnight.
@@ -47,7 +48,7 @@ async function open({ hour = 22, minute = 56, mind = {}, reducedMotion = 'no-pre
     const seen = visits[1][1]
     const presence = { seen, handled: 'gap-' + Math.floor(seen / 60000), handledAt: seen, visits }
     localStorage.setItem('bloom_presence', JSON.stringify(presence)); set('wellness_presence', presence)
-  }, { mind })
+  }, { mind, plan })
   await page.goto(`http://localhost:4197${BASE}`, { waitUntil:'networkidle' }); await page.waitForTimeout(1500)
   return { ctx, page }
 }
@@ -156,8 +157,19 @@ console.log('\n— other times —')
   const b = await open({ mind: { rules: { ...OFF, wakeTime: '07:26', goodnight: false } } })
   ok('not when switched off', !(await b.page.getByTestId('rail-bang').isVisible()))
   await b.ctx.close()
+  const sch = await open({ mind: { rules: OFF }, plan: '07:00' })
+  ok('no time typed, Lab at 7 tomorrow: the schedule is enough', await sch.page.getByTestId('rail-bang').isVisible())
+  await sch.ctx.close()
+  const early = await open({ hour: 22, minute: 20, mind: { rules: OFF }, plan: '07:00' })
+  ok('and not before 10:30', !(await early.page.getByTestId('rail-bang').isVisible()))
+  ok('before then it can be started from the blob’s menu', await (async () => {
+    await early.page.locator('.rail-blob-btn').click(); await early.page.waitForTimeout(400); await shot(early.page, '6-menu')
+    await early.page.getByTestId('rail-sleep-now').click(); await early.page.waitForTimeout(300)
+    return early.page.getByTestId('nudge-sheet').isVisible()
+  })())
+  await early.ctx.close()
   const u = await open({ mind: { rules: OFF } })
-  ok('not until a waking time is set', !(await u.page.getByTestId('rail-bang').isVisible()))
+  ok('an empty morning and no time typed: nothing', !(await u.page.getByTestId('rail-bang').isVisible()))
   await u.ctx.close()
   const c = await open()
   await begin(c.page)

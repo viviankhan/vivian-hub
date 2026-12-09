@@ -2727,3 +2727,8 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .rail-bang:focus-visible .rail-zzz { outline: 2px solid var(--forest); outline-offset: 2px; }
 .rail-bang:focus-visible { outline: none; }
 @media (prefers-reduced-motion: reduce) { .rail-zzz { animation: none; } }
+/* "Go to sleep now" in the blob's menu. */
+.rail-bub-zzz { width: 52px; height: 52px; left: 112px; top: -62px; color: #6F8FBC; animation-delay: .15s; }
+.rail-zzz-mark { font-size: 15px; font-weight: 800; font-style: italic; line-height: 1; }
+.rail-zzz-mark small { font-size: .8em; }
+.rail-zzz-mark small + small { font-size: .62em; }

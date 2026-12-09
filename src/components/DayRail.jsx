@@ -163,7 +163,7 @@ export default function DayRail({
   countWaiting, onReleaseDays,
   dateKey = dayKey(), isToday = true,
   media = null,
-  bedtime = null,   // { start } while tonight's goodnight is waiting to be started (components/Mind.jsx)
+  bedtime = null,   // { due, start } while tonight's goodnight is waiting to be started (components/Mind.jsx)
 }) {
   // The day this rail represents. Today is interactive (the blob logs new
   // moments); a past day is a read-only record of what was tracked then.
@@ -587,7 +587,7 @@ export default function DayRail({
   // rail, where a bubble beside it would sit under the bottom nav — so past
   // halfway it speaks upward instead (see `up` below).
   // Time to sleep: the blob thinks "Zzz" until the thought is tapped.
-  const bang = isToday && !!bedtime && !menu && !sheet && !moodDetail
+  const bang = isToday && !!bedtime?.due && !menu && !sheet && !moodDetail
   const nudging = isToday && !!absence && !menu && !sheet && !moodDetail && !bang
 
   return (
@@ -778,6 +778,13 @@ export default function DayRail({
                 <RewindClock size={26} />
                 <span className="rail-bub-tag">streak</span>
               </button>
+              {/* Go to sleep now, without waiting for the blob to think of it. */}
+              {isToday && bedtime && (
+                <button className="rail-bub rail-bub-zzz" data-testid="rail-sleep-now" onClick={() => { closeAll(); bedtime.start() }} aria-label="Go to sleep now. Start goodnight.">
+                  <span className="rail-zzz-mark" aria-hidden="true">Z<small>z</small><small>z</small></span>
+                  <span className="rail-bub-tag">sleep</span>
+                </button>
+              )}
               <div className="rail-say">
                 {isToday
                   ? (timed
