@@ -28,7 +28,7 @@ import { computeSkills, skillCoverage, skillTrend } from '../lib/skills.js'
 import { computeTopics } from '../lib/topics.js'
 import { tagPeople, computePeople, findPerson } from '../lib/people.js'
 import {
-  DEFAULT_EFFECTS, moodMeta, fmtDuration, keyToDate,
+  DEFAULT_EFFECTS, knownEffects, moodMeta, fmtDuration, keyToDate,
   moodSeriesBetween, moodSummary, effectTotalsBetween,
 } from '../lib/wellness.js'
 
@@ -253,7 +253,7 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
   }, [skills, trend])
 
   // ── Mind & body (the same window, in days) ───────────────────
-  const effectList = (wlEffects && wlEffects.length) ? wlEffects : DEFAULT_EFFECTS
+  const effectList = knownEffects(wlEffects)
   const days = tf.days
   const series = useMemo(() => moodSeriesBetween(wlCheckins, tf.from, tf.to), [wlCheckins, tf.from, tf.to])
   const mood = useMemo(() => moodSummary(series), [series])

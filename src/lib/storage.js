@@ -1336,6 +1336,14 @@ export function commitmentChangesToDb(changes) {
 async function cloudCommitmentInsert(row) {
   const { data, error } = await supabase.from('commitments')
     .insert(commitmentChangesToDb(row)).select().single()
+  // The row is already there under this id. If it is the same task (the same
+  // add sent twice: a double tap, or a replay of a write that had in fact
+  // landed), that is not a failure and the row there is the answer. A
+  // different task under a taken id is still refused; nothing is overwritten.
+  if (error && error.code === '23505' && row.id) {
+    const { data: there } = await supabase.from('commitments').select().eq('id', row.id).single()
+    if (there && there.text === row.text && (there.date || null) === (row.date || null)) return commitmentFromDb(there)
+  }
   if (error) throw failed(`Failed to add commitment`, error)
   return commitmentFromDb(data)
 }

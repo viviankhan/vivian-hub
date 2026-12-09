@@ -351,13 +351,34 @@ export const DEFAULT_EFFECTS = [
   { id: 'fx-pain',      name: 'In pain',     icon: 'flame',   color: '#C97A6D', kind: 'physical' },
   { id: 'fx-sick',      name: 'Under weather',icon: 'cloud',  color: '#8FA9C0', kind: 'physical' },
   { id: 'fx-rested',    name: 'Well-rested', icon: 'sun',     color: '#6F9F8B', kind: 'physical' },
+  { id: 'fx-hungry',    name: 'Hungry',      icon: 'coffee',  color: '#D0956B', kind: 'physical' },
+  { id: 'fx-tired',     name: 'Tired',       icon: 'moon',    color: '#8896B0', kind: 'physical' },
   { id: 'fx-anxious',   name: 'Anxious',     icon: 'storm',   color: '#8896B0', kind: 'mental' },
   { id: 'fx-low',       name: 'Low mood',    icon: 'rain',    color: '#7E92A6', kind: 'mental' },
   { id: 'fx-foggy',     name: 'Brain fog',   icon: 'cloud',   color: '#A79CB5', kind: 'mental' },
   { id: 'fx-wired',     name: 'Overstimulated', icon: 'flame',color: '#D0956B', kind: 'mental' },
   { id: 'fx-calm',      name: 'Calm',        icon: 'meditation', color: '#7BB0A6', kind: 'mental' },
   { id: 'fx-focused',   name: 'Focused',     icon: 'target',  color: '#6F9F8B', kind: 'mental' },
+  { id: 'fx-food-anx',  name: 'Anxious after eating', icon: 'storm', color: '#A79CB5', kind: 'mental' },
 ]
+// Built-ins added after people already had a saved list of their own. A saved
+// list is the whole truth otherwise (removing one only hides it, so it stays
+// in the list), which means these would never reach it: they are appended
+// once, unless the list already has one by that id or that name.
+const LATER_DEFAULTS = ['fx-hungry', 'fx-tired', 'fx-food-anx']
+const knownCache = new WeakMap()   // same saved list in, same array out (it feeds useMemo deps)
+export function knownEffects(effects) {
+  if (!effects || !effects.length) return DEFAULT_EFFECTS
+  if (knownCache.has(effects)) return knownCache.get(effects)
+  const ids = new Set(effects.map(f => f.id)), names = new Set(effects.map(f => String(f.name || '').trim().toLowerCase()))
+  const extra = DEFAULT_EFFECTS.filter(f => LATER_DEFAULTS.includes(f.id) && !ids.has(f.id) && !names.has(f.name.toLowerCase()))
+  const out = extra.length ? [...effects, ...extra] : effects
+  knownCache.set(effects, out)
+  return out
+}
+// A condition typed in your own words: mental if the words say so, else physical.
+const MENTAL_WORDS = /anxi|worr|sad|scared|afraid|stress|guilt|asham|panic|lonely|angry|overwhelm|numb|hopeless|irritab|restless|dread|upset|insecure|embarrass/i
+export const guessKind = (name) => (MENTAL_WORDS.test(String(name || '')) ? 'mental' : 'physical')
 // A couple of effects read as "good" — used only to phrase insights kindly and
 // to tint the chip; it never changes the math.
 export const POSITIVE_EFFECTS = new Set(['fx-rested', 'fx-calm', 'fx-focused'])

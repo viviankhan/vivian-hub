@@ -36,7 +36,7 @@ import { webByDay, deviceLabel } from '../lib/web.js'
 import { webSyncAvailable, getWebSource, saveWebSource, fetchWebVisits, webStatus } from '../lib/webSync.js'
 import { WebConnect, MusicConnect } from './Connections.jsx'
 import { SONG_STATES, fetchRecent, mergePlays, musicByDay, songSigns, suggestTags, fetchListens } from '../lib/music.js'
-import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions, startEpisode, isActive } from '../lib/wellness.js'
+import { DEFAULT_EFFECTS, knownEffects, makeEffect, guessKind, EFFECT_COLORS, effectOnDay, emotionMeta, selectableEmotions, startEpisode, isActive } from '../lib/wellness.js'
 import {
   buildMarks, findNight, recentNights, isLateNight, lateStreak, usualBedOffset, fixedNight, withNightFixes,
   justWoke, dayKeyOf, shiftDay, atHour, fmtClock, fmtOffset, srcWord,
@@ -59,7 +59,7 @@ export function useMindWatch({
   ready, now, blocked = false,
   scheduledOn, planVer = null, placeStops = [], placeEvents = [],
   checkins = [], persistCheckins, effects = null, episodes = [], log = [],
-  emotionPrefs = null, timeLogs = [], addTimeLog, markDone, persistEpisodes = null, addTask = null,
+  emotionPrefs = null, timeLogs = [], addTimeLog, markDone, persistEpisodes = null, persistEffects = null, addTask = null,
 }) {
   // ── The synced blob ──────────────────────────────────────────
   const [mind, setMind_] = useState(null)
@@ -240,7 +240,7 @@ export function useMindWatch({
 
   const days = useMemo(() => {
     if (!mind) return []
-    const fx = (effects && effects.length) ? effects : DEFAULT_EFFECTS
+    const fx = knownEffects(effects)
     const doneBy = new Map()
     for (const e of log || []) {
       const d = e.date || (e.ts ? String(e.ts).slice(0, 10) : '')
@@ -442,9 +442,23 @@ export function useMindWatch({
     overlay = <NightReport read={read} today={today} lastNight={lastNight} use={usage[today] || null} songs={music[today] || null} onClose={close} />
   }
   if (!overlay && bodyAsk && !blocked && !morningDue && !session) {
-    const fx = (effects && effects.length ? effects : DEFAULT_EFFECTS).filter(f => !f.hidden)
-    overlay = <BodySheet key={bodyAsk.key} ask={bodyAsk} effects={fx} running={(id) => isActive(episodes, id)}
-      onSave={(ids) => { let next = episodes; for (const id of ids) if (!isActive(next, id)) next = startEpisode(next, id, new Date(), bodyAsk.kind === 'low' ? 'After a low mood' : 'Bloom asked'); if (next !== episodes) persistEpisodes(next); markAnswered(bodyAsk.keys) }}
+    const all = knownEffects(effects)
+    const fx = all.filter(f => !f.hidden)
+    overlay = <BodySheet key={bodyAsk.key} ask={bodyAsk} effects={fx} canAdd={!!persistEffects} running={(id) => isActive(episodes, id)}
+      onSave={(ids, made = []) => {
+        // Anything said in your own words becomes a condition of yours, kept
+        // for next time. One already there under that name is brought back.
+        const add = made.filter(m => ids.includes(m.id))
+        if (persistEffects && (add.length || all !== effects)) {
+          const back = new Set(add.filter(m => all.some(f => f.id === m.id)).map(m => m.id))
+          persistEffects([...all.map(f => (back.has(f.id) ? { ...f, hidden: false } : f)), ...add.filter(m => !back.has(m.id))])
+        }
+        let next = episodes
+        for (const id of ids) if (!isActive(next, id)) next = startEpisode(next, id, new Date(), bodyAsk.kind === 'low' ? 'After a low mood' : 'Bloom asked')
+        if (next !== episodes) persistEpisodes(next)
+        markAnswered(bodyAsk.keys)
+      }}
+      allEffects={all}
       onLater={() => setSnoozedUntil(Date.now() + SNOOZE_MS)}
       onNever={() => markAnswered([...bodyAsk.keys, `body:${today}:off`])} />
   }
@@ -480,6 +494,11 @@ export function openMindSettings(id) {
 // it before, or a few words; it is logged as time with that name.
 function AppAskSheet({ ask, before, onSave, onSkip, onLater, onNever }) {
   const [what, setWhat] = useState('')
+  // One answer per sheet: a double tap used to log the stretch twice, and the
+  // second copy was refused by the server ("duplicate key").
+  const sent = useRef(false)
+  const save0 = onSave
+  onSave = (v) => { if (sent.current) return; sent.current = true; save0(v) }
   const video = isVideoApp(ask.app)
   const ai = /chatgpt|claude|gemini|copilot|perplexity/i.test(ask.app)
   return (
@@ -510,17 +529,30 @@ function AppAskSheet({ ask, before, onSave, onSkip, onLater, onNever }) {
 // ── "How is your body feeling?" ────────────────────────────────
 // Tap what applies (it starts that condition now, the same as logging it from
 // the blob), or say it's fine. Nothing is required.
-function BodySheet({ ask, effects, running, onSave, onLater, onNever }) {
+function BodySheet({ ask, effects, allEffects = effects, canAdd = false, running, onSave, onLater, onNever }) {
   const [picked, setPicked] = useState([])
+  const [made, setMade] = useState([])     // typed here, not saved until you log
+  const [own, setOwn] = useState('')
   const toggle = (id) => setPicked(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]))
+  const shown = [...effects, ...made.filter(m => !effects.some(f => f.id === m.id))]
+  const addOwn = () => {
+    const name = own.trim().replace(/\s+/g, ' ')
+    if (!name) return
+    setOwn('')
+    // Already one by that name (shown, typed a moment ago, or removed earlier): pick that one.
+    const same = [...shown, ...allEffects].find(f => String(f.name || '').trim().toLowerCase() === name.toLowerCase())
+    const fx = same || makeEffect({ name: name.charAt(0).toUpperCase() + name.slice(1), kind: guessKind(name), color: EFFECT_COLORS[(allEffects.length + made.length) % EFFECT_COLORS.length] })
+    if (!shown.some(f => f.id === fx.id)) setMade(m => [...m, fx])
+    if (!running(fx.id)) setPicked(p => (p.includes(fx.id) ? p : [...p, fx.id]))
+  }
   return (
     <div className="mind-scrim">
       <div className="mind-sheet" role="dialog" aria-label="How is your body feeling?" data-testid="body-sheet">
         <div className="mind-kicker">Body check</div>
         <div className="mind-title">How is your body feeling?</div>
-        <div className="mind-sub" data-testid="body-reason">{ask.reason} A rough stretch often comes with something physical. Tap anything that applies.</div>
+        <div className="mind-sub" data-testid="body-reason">{ask.reason} A rough stretch often comes with something physical. Tap anything that applies{canAdd ? ', or say it in your own words' : ''}.</div>
         <div className="rail-emos" style={{ marginTop: 10 }}>
-          {effects.map(f => {
+          {shown.map(f => {
             const on = picked.includes(f.id), going = running(f.id)
             return (
               <button key={f.id} type="button" className={`rail-emo ${on || going ? 'on' : ''}`} aria-pressed={on || going} disabled={going} data-testid="body-chip"
@@ -531,7 +563,15 @@ function BodySheet({ ask, effects, running, onSave, onLater, onNever }) {
             )
           })}
         </div>
-        <button type="button" className="rail-log" data-testid="body-save" onClick={() => onSave(picked)}>
+        {canAdd && (
+          <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
+            <input className="rail-emo-input" value={own} maxLength={40} data-testid="body-own" aria-label="Something else, in your own words"
+              placeholder="Something else, in your own words…"
+              onChange={e => setOwn(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') addOwn() }} />
+            <button type="button" className="rail-emo-ok" data-testid="body-own-add" disabled={!own.trim()} onClick={addOwn}>Add</button>
+          </div>
+        )}
+        <button type="button" className="rail-log" data-testid="body-save" onClick={() => onSave(picked, made)}>
           {picked.length ? `Log ${picked.length === 1 ? 'it' : 'these'}` : 'Body feels fine'}
         </button>
         <div className="mind-links">

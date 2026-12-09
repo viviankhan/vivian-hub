@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-09',
+    summary: 'The body check takes your own words; Hungry and Tired are in it',
+    changes: [
+      '"How is your body feeling?" now has a box under the choices: type what it is in your own words, tap Add, and it is logged with the rest. It is kept as a condition of yours, so next time it is one tap',
+      'Three more built-in conditions: Hungry, Tired and Anxious after eating. They appear in the body check, the blob and the wellness tab alongside the ones you already have. Remove any you do not want the usual way',
+      'Fixed: "Failed to add commitment: duplicate key" after answering "What was it for?". A double tap logged the stretch twice and the second copy was refused. It is now logged once, and the same task arriving twice is no longer an error anywhere',
+    ]
+  },
+  {
+    date: '2026-12-09',
     summary: 'Search finds the app itself, and every connection is in one place',
     changes: [
       'Search now covers Bloom, not only what you wrote in it. Type "dns", "api key", "font", "sign out", "spotify", "notifications" or "mantra" and the page or setting it lives in comes up first, with the path to it. One tap opens it',

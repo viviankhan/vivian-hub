@@ -144,6 +144,12 @@ let rejected = null
 try { await S.addCommitment({ id: 'c1', text: 'Duplicate', date: '2026-09-08', cat: '' }) }
 catch (e) { rejected = e.message }
 eq('the caller is told', /duplicate key/i.test(rejected || ''), true)
+// The same add arriving twice (a double tap) is not a rejection.
+let twice = null
+const again = { id: 'c-app-x1', text: 'Bloom dev', date: '2026-09-08', time: '10:00', cat: '', done: true }
+try { await S.addCommitment(again); await S.addCommitment(again) } catch (e) { twice = e.message }
+eq('the same add sent twice is not an error', twice, null)
+eq('and there is one row of it', mock.state.tables.commitments.filter(r => r.id === 'c-app-x1').length, 1)
 eq('and it was not silently queued', off.pendingCount(), 0)
 
 console.log('\n— a dropped connection mid-write queues instead of failing —')

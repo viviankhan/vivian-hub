@@ -60,7 +60,7 @@ import { MoodGradient, HealthSlider, EnergySlider, cloudOf, cloudSize } from './
 import { LayerBar, LayerLanes, useDayLayers } from './DayLayers.jsx'
 import {
   dayKey, keyToDate, MOODS, emotionsForMood, moodMeta, selectableEmotions, makeEmotion, emotionMeta, EMOTION_PALETTE, checkinsForDay,
-  DEFAULT_EFFECTS, POSITIVE_EFFECTS, makeEffect, EFFECT_COLORS, isActive, activeEpisode, startEpisode, endEpisode, setEpisodeNote,
+  DEFAULT_EFFECTS, knownEffects, POSITIVE_EFFECTS, makeEffect, EFFECT_COLORS, isActive, activeEpisode, startEpisode, endEpisode, setEpisodeNote,
   setEpisodePhotos, patchEpisode, patchCheckin, addEpisode, setEpisodeIntensity,
   atTimeOn, timeOf, spanOk, spanMinutes,
   INTENSITY_MAX, intensityLabel, intensityColor, isGoodState, strengthLabel, strengthColor,
@@ -168,7 +168,7 @@ export default function DayRail({
   // moments); a past day is a read-only record of what was tracked then.
   const today = dateKey
   const dayStartMs = useMemo(() => { const d = keyToDate(dateKey); d.setHours(0, 0, 0, 0); return d.getTime() }, [dateKey])
-  const effectList = (effects && effects.length) ? effects : DEFAULT_EFFECTS
+  const effectList = knownEffects(effects)
   const byId = useMemo(() => new Map(effectList.map(f => [f.id, f])), [effectList])
   const [nowMs, setNowMs] = useState(Date.now())
   useEffect(() => { const t = setInterval(() => setNowMs(Date.now()), 30000); return () => clearInterval(t) }, [])
@@ -415,7 +415,7 @@ export default function DayRail({
   // word you had to invent for what you were carrying is usable in the same
   // breath you named it.
   const createEffect = (name) => {
-    const base = (effects && effects.length) ? effects : DEFAULT_EFFECTS
+    const base = knownEffects(effects)
     const fx = makeEffect({
       name, kind: 'mental',
       color: EFFECT_COLORS[base.length % EFFECT_COLORS.length],
@@ -566,13 +566,13 @@ export default function DayRail({
   // Add a custom status condition (physical/mental) to the palette.
   const addEffect = (draft) => {
     if (!draft || !(draft.name || '').trim()) return
-    const base = (effects && effects.length) ? effects : DEFAULT_EFFECTS
+    const base = knownEffects(effects)
     persistEffects?.([...base, makeEffect(draft)])
   }
   // "Delete" a condition = hide it from the palette, keeping its definition so
   // any episode already recorded against it still resolves on the rail.
   const deleteEffect = (id) => {
-    const base = (effects && effects.length) ? effects : DEFAULT_EFFECTS
+    const base = knownEffects(effects)
     persistEffects?.(base.map(f => f.id === id ? { ...f, hidden: true } : f))
   }
 

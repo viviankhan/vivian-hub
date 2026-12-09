@@ -1881,7 +1881,7 @@ export default function App() {
     if (backfillDone) core.done = true
     try {
       const created = await dbAddCommitment(core)
-      setCommitments_(prev => [created, ...prev])
+      setCommitments_(prev => [created, ...prev.filter(x => x.id !== created.id)])
       if (backfillDone) {
         // Mirror a manual check-off: record the completion and log it so the
         // item counts toward the Informatics stats and streak, same as syncToggle.
@@ -2399,7 +2399,7 @@ export default function App() {
     blocked: pendingMeds.length > 0 || pendingAsks.length > 0,
     scheduledOn, planVer, placeStops, placeEvents,
     checkins: wlCheckins, persistCheckins: persistWlCheckins,
-    effects: wlEffects, episodes: wlEpisodes, persistEpisodes: persistWlEpisodes, log,
+    effects: wlEffects, episodes: wlEpisodes, persistEpisodes: persistWlEpisodes, persistEffects: persistWlEffects, log,
     addTask: (c) => addCommitment(c, { silent: true }),
     emotionPrefs: wlEmotions, timeLogs, addTimeLog: addTimeLog,
     // "It did happen": tick it, the same as tapping its circle on the timeline.

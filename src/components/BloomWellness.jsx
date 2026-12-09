@@ -39,7 +39,7 @@ import {
   dayKey, keyToDate, MOODS, ENERGY, moodMeta, promptForDay,
   selectableEmotions, emotionMeta, makeEmotion, EMOTION_PALETTE, checkinsForDay, daySegments, emotionWeights, effectOnDay,
   stageForLevel, nextStage, levelFromXp, liveStreak, applyCheckIn, awardPetals, REWARDS,
-  DEFAULT_EFFECTS, POSITIVE_EFFECTS, makeEffect, EFFECT_COLORS,
+  DEFAULT_EFFECTS, knownEffects, POSITIVE_EFFECTS, makeEffect, EFFECT_COLORS,
   activeEpisode, isActive, toggleEpisode, patchEpisode, episodeMinutes, fmtDuration,
   INTENSITY_MAX, intensityColor,
   buildDailyRecords, computeInsights, moodSeriesBetween, effectTotalsBetween, calendarWeeks, shareText,
@@ -664,7 +664,7 @@ export default function BloomWellness({
   }
 
   // ── Conditions (status effects) ──────────────────────────────
-  const effectList = (effects && effects.length) ? effects : DEFAULT_EFFECTS
+  const effectList = knownEffects(effects)
   const [editor, setEditor] = useState(null)     // draft for the create/edit sheet
   const [share, setShare] = useState(false)
 
@@ -678,14 +678,14 @@ export default function BloomWellness({
   const openNew = () => setEditor(makeEffect({ name: '', kind: 'physical', color: EFFECT_COLORS[3], icon: 'sparkle' }))
   const openEdit = (fx) => setEditor({ ...fx })
   const saveEditor = () => {
-    const base = (effects && effects.length) ? effects : DEFAULT_EFFECTS
+    const base = knownEffects(effects)
     const exists = base.some(f => f.id === editor.id)
     const next = exists ? base.map(f => f.id === editor.id ? editor : f) : [...base, editor]
     persistEffects(next)
     setEditor(null)
   }
   const deleteEditor = () => {
-    const base = (effects && effects.length) ? effects : DEFAULT_EFFECTS
+    const base = knownEffects(effects)
     // Hide rather than remove, so any episode already tagged with this condition
     // still resolves (its name/colour) on the rail and in past-day detail.
     persistEffects(base.map(f => f.id === editor.id ? { ...f, hidden: true } : f))
