@@ -1,0 +1,65 @@
+// src/lib/appMap.js
+// ─────────────────────────────────────────────────────────────
+// Every page, settings section and setting in Bloom, as rows the search can
+// find: type "dns", "font", "spotify" or "sign out" and the place it lives
+// comes up, and tapping it opens that place. Words you might type that are
+// not on screen go in `words`.
+//
+//   go: { tab }                      a page
+//       { tab: 'informatics', view } a view inside Insights
+//       { settings, focus? }         a section of Settings (focus: a part of it)
+//       { mind }                     a group in How you're running → Settings
+//
+// When something is added to the app, or moved, its row goes here too:
+// tests/searchIndex.test.mjs checks every Settings section and page has one.
+// Pure.
+// ─────────────────────────────────────────────────────────────
+const page = (title, tab, words, where = 'Page') => ({ kind: 'Page', title, where, words, go: { tab } })
+const view = (title, v, words) => ({ kind: 'Page', title, where: `Insights → ${title}`, words, go: { tab: 'informatics', view: v } })
+const set = (title, where, words, go) => ({ kind: 'Setting', title, where, words, go })
+
+export const APP_MAP = [
+  // ── Pages ──
+  page('Today', 'today', 'timeline day schedule now tasks to-do todo unscheduled saved tasks thought journal where you were'),
+  page('Task Menu', 'taskmenu', 'task menu templates saved tasks quick add'),
+  page('Calendar', 'calendar', 'month week dates schedule'),
+  page('Wellness', 'wellness', 'mood check-in feelings emotions conditions symptoms episodes body health meds medication'),
+  page('Thoughts', 'thoughts', 'thoughts board ideas sticky notes'),
+  page('Papers', 'papers', 'papers pdf reading walkthrough listen narrate journal club'),
+  page('Events', 'events', 'events trips multi-day vacation'),
+  page('Recurring', 'recurring', 'recurring repeating routines habits every day weekly'),
+  page('Insights', 'informatics', 'insights informatics stats statistics charts trends'),
+  page('Records', 'records', 'records trackers folders logs export totals'),
+  view('You', 'study', 'study of you findings predictions patterns'),
+  view('Time', 'time', 'time logged hours where time went log time'),
+  view('Skills', 'skills', 'skills practice progress'),
+  view('Places', 'places', 'places where you were stops visits somewhere else gym'),
+  view('Phone', 'screen', 'phone screen time app use apps video minutes after midnight'),
+  view('Mind & body', 'body', 'mind body mood sleep conditions correlations'),
+  view('How you’re running', 'state', 'how you are running read manic depressive mixed stable high low sleep phone songs sites websites'),
+
+  // ── Settings ──
+  set('Look', 'Settings → Look', 'look appearance theme colour color accent font text size background wallpaper photo scene season dark light sound effects layout week strip dots customize customise', { settings: 'customize' }),
+  set('Reminders', 'Settings → Reminders', 'reminders notifications push alerts lead time before home screen install turn on notify', { settings: 'reminders' }),
+  set('Saved places', 'Settings → Reminders → Saved places', 'saved places home work gym address location arrival remind me when i get', { settings: 'reminders' }),
+  set('Calendars', 'Settings → Calendars', 'calendars google calendar apple icloud outlook ical ics subscribe link external family shared sync', { settings: 'calendars' }),
+  set('Labels', 'Settings → Labels', 'labels categories colours colors icons fields tags folders', { settings: 'categories' }),
+  set('Account', 'Settings → Account', 'account sign out log out logout email password signed in', { settings: 'account' }),
+  set('Undo history', 'Settings → More → Undo history', 'undo history changes take back restore mistake', { settings: 'history' }),
+  set('Saved versions', 'Settings → More → Saved versions', 'saved versions backup restore earlier copy recover lost data', { settings: 'versions' }),
+  set('What changed in Bloom', 'Settings → More → What changed in Bloom', 'what changed updates changelog new features release notes edits', { settings: 'edits' }),
+  set('Task menu rows', 'Settings → More → Task menu', 'task menu rows fields shown when adding editing a task', { settings: 'taskmenu' }),
+  set('Notes', 'Settings → More → Notes', 'notes scratch page notepad', { settings: 'notes' }),
+
+  // ── Connections: everything that reads from something outside Bloom ──
+  set('Connections', 'Settings → Connections', 'connections connect accounts services integrations setup set up link', { settings: 'connections' }),
+  set('Websites (NextDNS)', 'Settings → Connections → Websites', 'dns nextdns next dns api key id configuration websites sites internet browsing web monitoring laptop computer mac windows iphone device screen time online', { settings: 'connections', focus: 'web' }),
+  set('Music (ListenBrainz)', 'Settings → Connections → Music', 'music listenbrainz listen brainz spotify youtube songs listening scrobble last.fm lastfm username plays', { settings: 'connections', focus: 'music' }),
+  set('Location & phone signals', 'Settings → Connections → Location & phone signals', 'location phone signals owntracks own tracks shortcuts automation automations check-in checkin link gps where i am app use opened closed screen time battery charging bedtime wake alarm sleep hey bloom siri dictate regions', { settings: 'connections', focus: 'place' }),
+
+  // ── How you're running → Settings ──
+  set('Check-ins Bloom asks for', 'Insights → How you’re running → Settings → Check-ins', 'check-ins checkins mood ask me missed plan arrive late body check rough day name long app sessions late nights questions prompts nudges', { mind: 'ask' }),
+  set('Sleep & evenings', 'Insights → How you’re running → Settings → Sleep & evenings', 'sleep hours i need nightly report evening bedtime', { mind: 'night' }),
+  set('Morning session', 'Insights → How you’re running → Settings → Morning session', 'morning session mantra meditation minutes music good morning wake up', { mind: 'morning' }),
+  set('Places & study words', 'Insights → How you’re running → Settings → Places & study', 'log time at places gym restaurant activity study words skipped study', { mind: 'places' }),
+]

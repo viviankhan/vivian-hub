@@ -95,3 +95,24 @@ export function webByDay(rows) {
   }
   return out
 }
+
+// ── How the connection is doing ─────────────────────────────────
+// What a failed read means and what to do, in plain words. The raw message
+// (from the web-sync function) is kept for anything not recognised.
+export function webErrorWords(msg) {
+  const m = String(msg || '')
+  if (!m) return ''
+  if (/ByteString|RequestInit|headers/i.test(m)) return 'The API key saved here isn’t a key: something else was pasted into the box. Paste the key from the bottom of NextDNS’s Account page and save.'
+  if (/answered 40[13]/.test(m)) return 'NextDNS refused the API key. Copy it again from the bottom of NextDNS’s Account page and save.'
+  if (/answered 404/.test(m)) return 'NextDNS has no configuration with that ID. Check the six characters on its Setup tab.'
+  if (/answered 429/.test(m)) return 'NextDNS asked Bloom to slow down. It will try again by itself.'
+  if (/could not save visits|web_visits/.test(m)) return 'Bloom read the log but couldn’t store it. (A database step is missing: supabase_web_sync.sql.)'
+  return m
+}
+// → { word, tone: 'off' | 'bad' | 'wait' | 'ok', detail }
+export function webStatus(src) {
+  if (!src) return { word: 'Not connected', tone: 'off', detail: '' }
+  if (src.last_error) return { word: 'Needs a look', tone: 'bad', detail: webErrorWords(src.last_error) }
+  if (src.last_ok) return { word: 'Connected', tone: 'ok', detail: `Last read ${new Date(src.last_ok).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.` }
+  return { word: 'Saved, waiting for first read', tone: 'wait', detail: 'The log is read every 15 minutes.' }
+}

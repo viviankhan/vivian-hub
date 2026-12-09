@@ -269,7 +269,7 @@ export function answerPlaceQuestion(text, { stays, places, now, tracking = true 
       const known = r.name && (places || []).some(p => nameScore(p.name, q.target) > 0)
       return empty(known
         ? `I haven’t seen you at ${r.name} yet.`
-        : `I don’t have a place called “${q.target}”. Save it under Settings → Saved places (or just open Bloom while you’re there) and I’ll remember your time there.`)
+        : `I don’t have a place called “${q.target}”. Save it under Settings → Reminders → Saved places (or just open Bloom while you’re there) and I’ll remember your time there.`)
     }
   }
   const isHere = q.target === 'HERE'

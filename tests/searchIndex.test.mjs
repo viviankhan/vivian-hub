@@ -26,4 +26,38 @@ eq('and so is everything else', [find('treats'), find('holiday'), find('laundry'
   [['Repeating'], ['Event'], ['Done'], ['Day note'], ['Thought'], ['Note'], ['Check-in'], ['Check-in'], ['Condition'], ['Condition'], ['Place', 'Time logged'], ['Paper']])
 eq('every word has to be there, in any order', [find('science tfh').length, find('tfh laundry').length], [1, 0])
 eq('the snippet shows the words around the match', /…?T cell subsets figure: Tfh Bcl-6/.test(S.searchIndex(rows, 'bcl-6')[0].snippet), true)
+
+// The app itself is searchable: every page and setting, by words you would type.
+{
+  const { APP_MAP } = await import('../src/lib/appMap.js')
+  const fs = await import('node:fs')
+  const all = S.buildIndex({ app: APP_MAP, commitments: [{ text: 'Email IT about dns at work', date: '2026-12-08' }] })
+  const top = (q) => { const r = S.searchIndex(all, q)[0]; return r ? [r.title, r.go] : null }
+  eq('"dns" finds where the NextDNS key goes, ahead of a task that mentions it', [top('dns'), S.searchIndex(all, 'dns').map(r => r.kind)],
+    [['Websites (NextDNS)', { settings: 'connections', focus: 'web' }], ['Setting', 'Task']])
+  eq('it says where the place is', S.searchIndex(all, 'api key')[0].snippet, 'Settings → Connections → Websites')
+  eq('words that are not on screen still find the place',
+    [top('spotify')[0], top('owntracks')[0], top('font')[0], top('sign out')[0], top('mantra')[0], top('backup')[0], top('notifications')[0], top('screen time')?.[0] != null],
+    ['Music (ListenBrainz)', 'Location & phone signals', 'Look', 'Account', 'Morning session', 'Saved versions', 'Reminders', true])
+  eq('a group inside the card opens the card at that group', top('nightly report'), ['Sleep & evenings', { mind: 'night' }])
+  // Nothing in the app is left out of the map: every Settings section, every
+  // page and every Insights view named in the code has a row that opens it.
+  const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8')
+  const sections = [...app.matchAll(/settingsTab==='([a-z]+)'/g)].map(m => m[1]).filter(id => id !== 'more' && id !== 'artstudio')
+  const tabs = [...app.matchAll(/\{ id:'([a-z]+)',\s+label:'/g)].map(m => m[1])
+  const views = [...fs.readFileSync(new URL('../src/components/Informatics.jsx', import.meta.url), 'utf8').matchAll(/\{ id: '([a-z]+)',\s+label: /g)].map(m => m[1])
+  const has = (f) => APP_MAP.some(f)
+  eq('every Settings section is in the map', [sections.length > 8, sections.filter(id => !has(a => a.go.settings === id))], [true, []])
+  eq('every page is in the map', [tabs.length >= 10, tabs.filter(id => !has(a => a.go.tab === id && !a.go.view))], [true, []])
+  eq('every Insights view is in the map', [views.length >= 7, views.filter(id => !has(a => a.go.view === id))], [true, []])
+  const groups = [...fs.readFileSync(new URL('../src/components/Mind.jsx', import.meta.url), 'utf8').matchAll(/<Section id="([a-z]+)"/g)].map(m => m[1])
+  eq('every group of the card’s settings is in the map', groups.filter(id => !has(a => a.go.mind === id || a.go.focus === id)), [])
+}
+{
+  const Wb = await import('../src/lib/web.js').catch(() => null)
+  if (Wb) {
+    eq('a failed read is said in plain words', [/isn’t a key/.test(Wb.webErrorWords("Failed to construct 'Request': 'headers' of 'RequestInit' (Argument 2) is not a valid ByteString")), /refused the API key/.test(Wb.webErrorWords('NextDNS answered 403: {}')), Wb.webErrorWords('something new')], [true, true, 'something new'])
+    eq('and the connection has one word for how it is', [Wb.webStatus(null).word, Wb.webStatus({ last_error: 'x' }).word, Wb.webStatus({}).word, Wb.webStatus({ last_ok: '2026-12-09T05:00:00Z' }).word], ['Not connected', 'Needs a look', 'Saved, waiting for first read', 'Connected'])
+  } else { fail++; console.log('  FAIL web.js could not be loaded') }
+}
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)
