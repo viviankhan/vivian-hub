@@ -8,8 +8,9 @@ const EDIT_LOG = [
     summary: 'The blob says what your day actually holds',
     changes: [
       'Tap the blob on Today and it tells you what is on now, what is done and what is still open, by name, instead of a general line',
-      'Under that, a quote: Audre Lorde, bell hooks, Toni Morrison or Mary Oliver, with where it is from. One a day',
-      'Goodnight ends on a quote too, a different one from the blob\'s that day, unless you have written your own lines',
+      'Under that, a quote from Audre Lorde, bell hooks, Toni Morrison, Mary Oliver or Virginia Woolf, with where it is from. A new one every time, picked for what your day holds: studying, people, a low mood, a lot still open, or an empty day',
+      'Goodnight ends on a quote too, unless you have written your own lines',
+      'Between midnight and 5 AM the blob still talks about the day you are finishing, and a check-in saved at bedtime then counts toward that day\'s recap',
     ]
   },
   {

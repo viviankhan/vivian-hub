@@ -45,7 +45,7 @@ const PEACE = 'I hope the rest of your evening is peaceful.'
 {
   const r = G.dayRecap({ date: '2026-12-09', glyphOf, tasks: [task('MCAT practice', '07', 90, true, { icon: 'glyph:book' }), task('Gym', '17', 45, true)], checkins: [{ date: '2026-12-09', ts: '2026-12-09T09:00', mood: 4 }], activities: ['Dinner out'] })
   eq('what was finished, logged and checked in, and nothing read into it', r.lines, ['You finished MCAT practice and Gym.', 'You logged Dinner out.', 'You checked in once.'])
-  eq('a quote to end on, not a made-up line', [r.kind, r.lift, !!r.quote?.who], ['allDone', '', true])
+  eq('a quote to end on, not a made-up line', [r.kind, r.lift, !!r.signals], ['allDone', '', true])
   eq('the coin: the task’s own icon, in silver, called what it is', [r.badge.glyph, r.badge.metal, r.badge.why], ['glyph:book', 'silver', 'Book'])
   eq('other symbols, each named literally', r.choices.map(c => c.why), ['Book', 'Dumbbell', 'Moon', 'Star', 'Heart', 'Sun'])
 }
@@ -61,7 +61,7 @@ const PEACE = 'I hope the rest of your evening is peaceful.'
 }
 {
   const r = G.dayRecap({ date: '2026-12-09', glyphOf })
-  eq('nothing recorded: no list, just the quote and a coin', [r.lines, !!r.quote, r.badge.glyph], [[], true, 'glyph:moon'])
+  eq('nothing recorded: no list, just the quote and a coin', [r.lines, !!r.signals, r.badge.glyph], [[], true, 'glyph:moon'])
   eq('a count with no names', [G.dayRecap({ date: '2026-12-09', loggedDone: 1 }).lines, G.dayRecap({ date: '2026-12-09', loggedDone: 4 }).lines], [['You checked off one item.'], ['You checked off 4 items.']])
   const mix = G.dayRecap({ date: '2026-12-09', glyphOf, loggedDone: 3, tasks: [task('A', '07', 30, true), task('B', '08', 30, false)] })
   eq('a log total is never put beside names it might not cover', mix.lines, ['You finished A.'])
@@ -89,7 +89,7 @@ console.log('\n— your own words, by way of ChatGPT —')
   eq('the layout it is asked for, unfilled, is not taken as lines', G.parseLiftReply(q.slice(q.lastIndexOf('[heavyDone]'))), {})
   const r = G.dayRecap({ date: '2026-12-09', glyphOf, liftLines: got, tasks: [task('Gym', '17', 45, true), task('Laundry', '19', 30, false), task('Dishes', '20', 30, false)] })
   eq('your line is what gets said, with the task named', [r.kind, ['Gym is done. Nice.', 'Good job on Gym.'].includes(r.lift)], ['someDone', true])
-  eq('a kind you gave nothing for gets the quote', !!G.dayRecap({ date: '2026-12-09', glyphOf, liftLines: got, tasks: [task('Gym', '17', 45, true)] }).quote, true)
+  eq('a kind you gave nothing for gets the quote', !!G.dayRecap({ date: '2026-12-09', glyphOf, liftLines: got, tasks: [task('Gym', '17', 45, true)] }).signals, true)
   eq('the question then shows your lines', G.liftPrompt(got).includes('Good job on {it}.'), true)
 }
 

@@ -17,6 +17,7 @@
 // with a mood is also a check-in, so it lands on the rail and in the charts
 // with what it was about.
 // ─────────────────────────────────────────────────────────────
+import { nextQuote, daySignals } from '../lib/blobSays.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import MoodPick from './MoodPick.jsx'
 import { nudgeFor, sleepPlan, bodyAskFor, appAskFor } from '../lib/mind.js'
@@ -209,7 +210,7 @@ export function useMindWatch({
     if (mood == null || !persistCheckins) return
     const at = new Date()
     persistCheckins([...(checkins || []), {
-      id: 'ci-' + at.getTime().toString(36), date: dayKeyOf(at.getTime()), mood, ...(moodFine != null && moodFine !== mood ? { moodFine } : {}), ...(health != null ? { health } : {}), energy: 3,
+      id: 'ci-' + at.getTime().toString(36), date: p.date || dayKeyOf(at.getTime()), mood, ...(moodFine != null && moodFine !== mood ? { moodFine } : {}), ...(health != null ? { health } : {}), energy: 3,
       emotions, note: String(note || '').trim(), photos: [], ts: at.toISOString(), via: p.kind, about: promptAbout(p),
     }])
   }, [checkins, persistCheckins])
@@ -461,7 +462,7 @@ export function useMindWatch({
   }
   else if (nightBegun && nightAsk) {
     // Then the evening check-in. Skipping it goes on to the recap.
-    const bed = { kind: 'bedtime', key: `bedcheck:${nightBegun}`, keys: [`bedcheck:${nightBegun}`], reason: '' }
+    const bed = { kind: 'bedtime', key: `bedcheck:${nightBegun}`, keys: [`bedcheck:${nightBegun}`], reason: '', date: nightBegun }
     overlay = <NudgeSheet key={bed.key} nudge={bed} options={options} skipOnly
       onSave={(v) => { logFeeling(bed, v); setNightAsk(false) }}
       onLater={() => setNightAsk(false)} onNever={() => setNightAsk(false)} />
@@ -538,6 +539,21 @@ export function useMindWatch({
       liftLines={mind.liftLines} onLiftLines={(v) => saveMind(m => ({ ...m, liftLines: v }))} />
   </>) : null
   // What the blob on Today needs to show its "Zzz" thought: the night that is due and how to start it.
+  // Between midnight and 5 AM you are still in yesterday: the blob on Today
+  // talks about that day's timeline, not the one that has only just begun.
+  const stillYesterday = new Date(now).getHours() < 5
+  const lateFacts = useMemo(() => {
+    const scheduledOn = scheduledRef.current
+    if (!stillYesterday || !scheduledOn || !ready) return null
+    const rows = scheduledOn(shiftDay(today, -1)).filter(t => !t.block && Number.isFinite(t.startMs))
+    const cur = rows.find(t => !t.done && t.startMs <= now && now < t.endMs)
+    return {
+      done: rows.filter(t => t.done).map(t => t.title),
+      open: rows.filter(t => !t.done && t.endMs <= now).map(t => t.title),
+      current: cur ? { title: cur.title, endMs: cur.endMs } : null,
+      next: null,
+    }
+  }, [stillYesterday, ready, planVer, today, Math.floor(now / 60000)])   // eslint-disable-line react-hooks/exhaustive-deps
   // `due` is when the thought shows by itself; before that it can be started from the blob's menu.
   const bedDate = nightDue?.date || (new Date(now).getHours() < 5 ? shiftDay(today, -1) : today)
   const bedtime = mind && rules.goodnight && !nightSeen(bedDate) && !nightBegun && !nightOpen && !nightForced
@@ -547,7 +563,7 @@ export function useMindWatch({
     lb: mind.listenbrainz?.user || '', note: musicNote, sync: syncMusic,
     save: (lb) => saveMind(m => ({ ...m, listenbrainz: { user: lb } })),
   } : null
-  return { card, overlay, read, lastNight, plays, badges: badges || {}, bedtime, connect }
+  return { card, overlay, read, lastNight, plays, badges: badges || {}, bedtime, lateFacts, connect }
 }
 
 // Open the card's own settings at one group ('ask' | 'night' | 'morning' |
@@ -646,6 +662,8 @@ export const shortcutLink = (name) => `shortcuts://run-shortcut?name=${encodeURI
 function GoodnightSheet({ recap, saved, shortcut = '', onGoodnight, onPick, onSkip, onClose }) {
   const [night, setNight] = useState(false)
   const [badge, setBadge] = useState(saved || recap.badge)
+  // A new quote each time the sheet opens, fitted to the day (lib/blobSays.js).
+  const [quote] = useState(() => (recap.signals ? nextQuote(daySignals({ ...recap.signals, hour: new Date().getHours() })) : null))
   const [picking, setPicking] = useState(false)
   const [tilt, setTilt] = useState(() => (needsTiltPermission() ? 'ask' : 'none'))
   const sheet = useRef(null)
@@ -686,9 +704,9 @@ function GoodnightSheet({ recap, saved, shortcut = '', onGoodnight, onPick, onSk
           {recap.lines.length > 0 && <ul className="mind-list" data-testid="goodnight-lines">{recap.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>}
           {recap.lift
             ? <p className="gn-lift" data-testid="goodnight-lift">{recap.lift}</p>
-            : recap.quote && <figure className="gn-quote" data-testid="goodnight-quote">
-                <blockquote>“{recap.quote.text}”</blockquote>
-                <figcaption>{recap.quote.who}, {recap.quote.where}</figcaption>
+            : quote && <figure className="gn-quote" data-testid="goodnight-quote">
+                <blockquote>“{quote.text}”</blockquote>
+                <figcaption>{quote.who}, {quote.where}</figcaption>
               </figure>}
           <div className="gn-choices">
             <button type="button" className="rail-log gn-no" data-testid="goodnight-skip" onClick={onSkip}>Not tonight</button>

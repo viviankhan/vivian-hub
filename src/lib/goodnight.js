@@ -15,7 +15,6 @@
 // ─────────────────────────────────────────────────────────────
 
 import { atHour, shiftDay, dayKeyOf, clockOffsetMins } from './sleep.js'
-import { quoteFor } from './blobSays.js'
 
 const MIN = 60000
 export const GOODNIGHT_LEAD_MIN = 5
@@ -231,7 +230,8 @@ export function dayRecap({ date, tasks = [], checkins = [], activities = [], log
   const kind = heavy && anyDone ? 'heavyDone' : heavy ? 'heavy' : allDone ? 'allDone' : ratio >= 0.6 ? 'mostDone' : anyDone ? 'someDone' : (moods.length || acts.length) ? 'cared' : 'quiet'
   const mine = Array.isArray(liftLines?.[kind]) && liftLines[kind].length ? liftLines[kind] : null
   const lift = mine ? pick(mine, date).replaceAll('{it}', top || 'what you did') : ''
-  const quote = mine ? null : quoteFor(date, 1)
+  // What the quote is matched on (lib/blobSays.js daySignals); the sheet picks it.
+  const signals = mine ? null : { done: done.map(t => t.title), open: planned.filter(t => !done.includes(t)).map(t => t.title), low: heavy, night: true }
 
   // The symbol: a finished task's own icon, or one its title clearly means,
   // weighted by the time it took; otherwise the moon. The rest are offered
@@ -244,5 +244,5 @@ export function dayRecap({ date, tasks = [], checkins = [], activities = [], log
   const suggested = glyphs[0] || 'glyph:moon'
   for (const g of STOCK_SYMBOLS) if (!glyphs.includes(g)) glyphs.push(g)
   const choices = glyphs.slice(0, 6).map(glyph => ({ glyph, why: glyphLabel(glyph) }))
-  return { date, lines: lines.slice(0, 3), lift, quote, kind, badge: { glyph: suggested, why: glyphLabel(suggested), metal: 'silver' }, choices }
+  return { date, lines: lines.slice(0, 3), lift, signals, kind, badge: { glyph: suggested, why: glyphLabel(suggested), metal: 'silver' }, choices }
 }
