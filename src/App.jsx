@@ -69,7 +69,7 @@ import ThoughtsBoard from './components/ThoughtsBoard.jsx'
 import Papers from './components/Papers.jsx'
 import NotificationsSettings from './components/NotificationsSettings.jsx'
 import SearchOverlay, { SearchIcon } from './components/SearchOverlay.jsx'
-import { registerServiceWorker, syncReminders, notifyArrival, getDefaultLeads } from './lib/notifications.js'
+import { registerServiceWorker, syncReminders, notifyArrival, getDefaultLeads, EXTRA_REMINDERS_EVENT } from './lib/notifications.js'
 import SyncStatus from './components/SyncStatus.jsx'
 import { isOnline } from './lib/offline.js'
 import { ensureBackgroundPush, syncScheduledPushesDebounced } from './lib/push.js'
@@ -1299,12 +1299,16 @@ export default function App() {
     // The default-alert set can change from a cross-device sync (or the Settings
     // panel) — re-arm timers against the new leads when it does.
     window.addEventListener('bloom-default-alerts', resync)
+    // Goodnight's reminder moved (a new bedtime, or tonight's was said): local and cloud both.
+    const onExtra = () => { resync(); syncScheduledPushesDebounced(events, remindable, recurringReminderItems) }
+    window.addEventListener(EXTRA_REMINDERS_EVENT, onExtra)
     const beat = setInterval(() => { if (!document.hidden) resync() }, 60 * 1000)
     return () => {
       document.removeEventListener('visibilitychange', onVis)
       window.removeEventListener('focus', resync)
       window.removeEventListener('online', resync)
       window.removeEventListener('bloom-default-alerts', resync)
+      window.removeEventListener(EXTRA_REMINDERS_EVENT, onExtra)
       clearInterval(beat)
     }
   }, [loading, events, commitments, commitmentMeta, recurringReminderItems])
@@ -2804,7 +2808,7 @@ export default function App() {
           updateTemplate={updateTaskTemplate} deleteTemplate={deleteTaskTemplate} categories={categories}
           addCategory={addCategoryFn} deleteCategory={deleteCategoryFn}
           reorderCategories={reorderCategoriesFn} />}
-        {tab==='calendar'    && <Calendar    {...sharedProps} jumpTo={jumpTo}
+        {tab==='calendar'    && <Calendar    {...sharedProps} jumpTo={jumpTo} dayBadges={mindWatch.badges}
           openInToday={(date, taskId) => { setTodayJump({ date, taskId, nonce: Date.now() }); setTab('today') }} />}
         {tab==='thoughts'    && <ThoughtsBoard addCommitment={addCommitment} addRecurringTask={addRecurringTaskFn}
           categories={categories} routines={routines} taskTemplates={taskTemplates} labelModel={labelModel}

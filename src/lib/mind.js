@@ -7,6 +7,7 @@
 //   answered — { promptKey: ms }  questions already answered or waved off
 //   nights   — { 'YYYY-MM-DD': { reasons: [id], rested: id, at } }  what kept you up
 //   phases   — { 'YYYY-MM-DD': 'manic'|'depressive'|'mixed'|'stable' }  your own word for a day
+//   badges   — { 'YYYY-MM-DD': { glyph, metal, why, at } }  the coin a day was given at goodnight
 //   mornings — { 'YYYY-MM-DD': { at, done } }  the morning session, done or passed on
 //   placeLogged / placeAsked — which stays were already written down / asked about
 //
@@ -36,6 +37,8 @@ export const DEFAULT_MIND_RULES = {
   mantra: DEFAULT_MANTRA,
   music: true,
   logPlaces: true,
+  goodnight: true,           // a recap and a goodnight, five minutes before bedtime (lib/goodnight.js)
+  bedtime: '23:00',
 }
 
 const hhmm = (t, fb) => (/^\d{1,2}:\d{2}$/.test(String(t || '')) ? t : fb)
@@ -64,6 +67,8 @@ export function normalizeMind(blob) {
       mantra: String(r.mantra || '').trim() || DEFAULT_MANTRA,
       music: r.music !== false,
       logPlaces: r.logPlaces !== false,
+      goodnight: r.goodnight !== false,
+      bedtime: hhmm(r.bedtime, DEFAULT_MIND_RULES.bedtime),
     },
     answered: obj(b.answered),
     nights: obj(b.nights),
@@ -74,6 +79,7 @@ export function normalizeMind(blob) {
     lastfm: { user: String(obj(b.lastfm).user || '').trim(), key: String(obj(b.lastfm).key || '').trim() },   // { 'YYYY-MM-DD': { bed, wake, at } } — your own times for a night
     myReasons: (Array.isArray(b.myReasons) ? b.myReasons : []).map(t => String(t || '').trim()).filter(Boolean).slice(0, 12),
     phases: obj(b.phases),
+    badges: obj(b.badges),   // { 'YYYY-MM-DD': { glyph, metal, why, at } } — the coin each day was given at goodnight
     mornings: obj(b.mornings),
     placeLogged: obj(b.placeLogged),
     placeAsked: obj(b.placeAsked),

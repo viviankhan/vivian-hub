@@ -2641,3 +2641,63 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .ms-steps .ms-more { margin-left: 0; }
 .ms-hint { font-style: normal; font-weight: 400; }
 .ms-line .mind-time { flex: 0 0 auto; width: auto; }
+
+/* ── The day's coin (components/DayCoin.jsx) ──
+   --tx / --ty run -1 … 1 with the tilt of the phone or the mouse. They turn
+   the disc, swing the brushed-metal sheen round it, and slide the highlight. */
+.coin { --tx: 0; --ty: 0; --s: 120px; display: inline-block; width: var(--s); height: var(--s); perspective: calc(var(--s) * 4); vertical-align: middle; flex-shrink: 0; }
+.coin-gold   { --m-hi: #FFF6C9; --m-1: #F7D774; --m-2: #D9A520; --m-3: #9A6B0A; --m-ink: #6E4A05; }
+.coin-silver { --m-hi: #FFFFFF; --m-1: #E4E8EE; --m-2: #AEB6C2; --m-3: #6C7684; --m-ink: #4A525E; }
+.coin-rose   { --m-hi: #FFEDE6; --m-1: #F5C3B4; --m-2: #D98C7C; --m-3: #9C5548; --m-ink: #6E362C; }
+.coin-body { position: relative; display: block; width: 100%; height: 100%; border-radius: 50%; transform-style: preserve-3d;
+  transform: rotateY(calc(var(--tx) * 26deg)) rotateX(calc(var(--ty) * -26deg)); transition: transform .14s ease-out;
+  /* the edge of the disc, showing on the side turned toward you, and its shadow on the table */
+  box-shadow: calc(var(--tx) * var(--s) * -.035) calc(var(--ty) * var(--s) * -.035 + var(--s) * .025) 0 var(--m-3),
+    calc(var(--tx) * var(--s) * -.1) calc(var(--s) * .12) calc(var(--s) * .2) rgba(0,0,0,.38); }
+.coin-face { position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(from calc(var(--tx) * 140deg + var(--ty) * 70deg),
+    var(--m-1), var(--m-hi) 8%, var(--m-2) 20%, var(--m-3) 31%, var(--m-1) 44%, var(--m-hi) 52%, var(--m-2) 63%, var(--m-3) 77%, var(--m-2) 90%, var(--m-1)); }
+/* the raised rim, and the field inside it lit from the top left */
+.coin-face::after { content: ''; position: absolute; inset: 7%; border-radius: 50%;
+  background: linear-gradient(calc(140deg + var(--tx) * 70deg), var(--m-hi), var(--m-1) 30%, var(--m-2) 62%, var(--m-3));
+  box-shadow: inset 0 calc(var(--s) * .012) calc(var(--s) * .02) rgba(255,255,255,.75), inset 0 calc(var(--s) * -.016) calc(var(--s) * .03) rgba(0,0,0,.32), 0 0 0 calc(var(--s) * .008) rgba(0,0,0,.16); }
+.coin-glyph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--m-ink);
+  filter: drop-shadow(0 calc(var(--s) * .008) 0 rgba(255,255,255,.65)) drop-shadow(0 calc(var(--s) * -.006) 0 rgba(0,0,0,.3)); }
+.coin-shine { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; mix-blend-mode: screen;
+  background: radial-gradient(circle at calc(50% - var(--tx) * 42%) calc(34% - var(--ty) * 42%), rgba(255,255,255,.9), rgba(255,255,255,.25) 22%, rgba(255,255,255,0) 48%),
+    linear-gradient(calc(115deg + var(--tx) * 50deg), rgba(255,255,255,0) calc(40% - var(--tx) * 30%), rgba(255,255,255,.5) calc(50% - var(--tx) * 30%), rgba(255,255,255,0) calc(60% - var(--tx) * 30%)); }
+/* Nothing is moving it: it sways by itself. Registered so the two numbers can be animated. */
+@property --tx { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --ty { syntax: '<number>'; inherits: true; initial-value: 0; }
+@keyframes coin-sway { 0% { --tx: -.75; --ty: .25; } 50% { --tx: .75; --ty: -.3; } 100% { --tx: -.75; --ty: .25; } }
+.coin.live:not(.held) { animation: coin-sway 5.5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .coin.live:not(.held) { animation: none; } }
+/* On the calendar the coin fills the day under its number, in place of the day's
+   list. Hover the day, or select it, and the coin lifts away to show the list. */
+.cal-coin { position: absolute; left: 0; right: 0; top: 24px; bottom: 2px; display: grid; place-items: center; pointer-events: none; transition: opacity .18s ease, transform .18s ease; }
+.cal-coin .coin { --s: clamp(22px, 6vw, 38px) !important; }
+.cal-coin .coin-glyph svg { width: 46%; height: 46%; }
+.cal-cell.has-coin .cal-info { opacity: 0; transition: opacity .18s ease; }
+.cal-cell.has-coin.selected .cal-info { opacity: 1; }
+.cal-cell.has-coin.selected .cal-coin { opacity: 0; transform: scale(.8); }
+@media (hover: hover) {
+  .cal-cell.has-coin:hover .cal-info { opacity: 1; }
+  .cal-cell.has-coin:hover .cal-coin { opacity: 0; transform: scale(.8); }
+}
+
+/* ── Goodnight (components/Mind.jsx GoodnightSheet) ── */
+.gn-sheet { transition: background .9s ease, color .9s ease; }
+.gn-lift { font-family: 'Fraunces', Georgia, serif; font-size: 17px; line-height: 1.45; color: var(--forest); margin: 14px 0 4px; }
+.gn-sheet.night { background: linear-gradient(180deg, #131A2E, #1F2743); text-align: center; padding-top: 30px; }
+@keyframes gn-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes gn-coin-in { from { opacity: 0; transform: scale(.72); } to { opacity: 1; transform: none; } }
+.gn-word { font-family: 'Fraunces', Georgia, serif; font-size: 34px; font-weight: 600; color: #F4EFE2; letter-spacing: .3px; opacity: 0; animation: gn-in 2.4s ease .35s forwards; }
+.gn-coin { margin: 26px 0 18px; opacity: 0; animation: gn-coin-in 1.6s ease 1.9s forwards; }
+.gn-after { opacity: 0; animation: gn-in 1.4s ease 3.1s forwards; }
+.gn-why { font-size: 13px; color: #C9CEE0; line-height: 1.5; }
+.gn-why b { color: #F4EFE2; font-weight: 600; }
+.gn-picks { display: flex; justify-content: center; gap: 10px; margin: 16px 0 4px; }
+.gn-pick { border: 1.5px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); color: #E8E4D8; border-radius: 12px; width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer; }
+.gn-pick.on { border-color: #F7D774; background: rgba(247,215,116,.16); }
+.gn-sheet.night .mind-link { color: #AEB4CC; }
+@media (prefers-reduced-motion: reduce) { .gn-word, .gn-coin, .gn-after { animation-duration: .01s; animation-delay: 0s; } }

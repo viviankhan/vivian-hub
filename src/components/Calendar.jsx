@@ -8,6 +8,7 @@ import { iconColorOn } from '../lib/glyphs.jsx'
 import RecurringFilter from './RecurringFilter.jsx'
 import { getRecurringFilter, RECURRING_FILTER_EVENT, visibleRecurring } from '../lib/viewFilter.js'
 import CalendarLegend from './CalendarLegend.jsx'
+import DayCoin from './DayCoin.jsx'
 import { importedKey, assumedDuration, isTimed, courseOf, spreadGroupKey, planSpread } from '../lib/importedTasks.js'
 
 // Shading for how busy a day is (number of events on it). Derived from the
@@ -42,7 +43,7 @@ function endTimeFrom(start, mins) {
   return `${String(Math.floor(total/60)).padStart(2,'0')}:${String(total%60).padStart(2,'0')}`
 }
 
-export default function Calendar({ commitments, vacations, events, log, categories, jumpTo, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, todos, weekState, syncToggle, recurringTasks, recurringExceptions, skipRecurringOccurrence, addRecurringTask, updateRecurringTask, deleteRecurringTask, routines = [], taskTemplates = [], labelModel = null, externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, openInToday }) {
+export default function Calendar({ commitments, vacations, events, log, categories, jumpTo, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, todos, weekState, syncToggle, recurringTasks, recurringExceptions, skipRecurringOccurrence, addRecurringTask, updateRecurringTask, deleteRecurringTask, routines = [], taskTemplates = [], labelModel = null, externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, openInToday, dayBadges = {} }) {
   // monthOffset shifts by whole months from the current month: 0 = this month,
   // -1 = last month, +1 = next month, and so on — unbounded either way.
   const [monthOffset, setMonthOffset] = useState(0)
@@ -352,12 +353,18 @@ export default function Calendar({ commitments, vacations, events, log, categori
             const isTdy = dateStr === today
             // Busier days get a deeper pastel wash. Selected keeps its own bg.
             const shade = busyShade(evs.length)
+            // The coin the day was given at goodnight (components/Mind.jsx). It takes
+            // the space under the number; hovering or selecting the day lifts it
+            // away to show what was on that day.
+            const coin = dayBadges[dateStr]?.glyph ? dayBadges[dateStr] : null
             return (
               <div key={day}
-                className={`cal-cell ${isSel ? 'selected' : ''} ${isTdy ? 'today-cell' : ''}`}
+                className={`cal-cell ${isSel ? 'selected' : ''} ${isTdy ? 'today-cell' : ''} ${coin ? 'has-coin' : ''}`}
                 style={!isSel && shade ? { background: shade } : undefined}
                 onClick={() => setSelected(isSel ? null : dateStr)}>
                 <div className="cal-day-num" style={{ color: isTdy ? 'var(--teal)' : undefined, fontWeight: isTdy ? 700 : undefined }}>{day}</div>
+                {coin && <span className="cal-coin" data-testid={`cal-coin-${dateStr}`} title={coin.why || 'The day’s coin'}><DayCoin glyph={coin.glyph} metal={coin.metal} size={30} /></span>}
+                <div className="cal-info">
                 {/* Multi-day event bands — label shows on the event's start day or a week's first column */}
                 {spans.slice(0,2).map((ev, j) => {
                   const isStart = dateStr === ev.startDate
@@ -388,6 +395,7 @@ export default function Calendar({ commitments, vacations, events, log, categori
                 {(doneByDate[dateStr]?.length > 0) && (
                   <div style={{ fontSize:8, color:'#52B788', marginTop:1, fontWeight:700 }}>✓ {doneByDate[dateStr].length}</div>
                 )}
+                </div>
               </div>
             )
           })}

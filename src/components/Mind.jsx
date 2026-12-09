@@ -38,9 +38,14 @@ import { SONG_STATES, fetchRecent, mergePlays, musicByDay, songSigns, suggestTag
 import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions, startEpisode, isActive } from '../lib/wellness.js'
 import {
   buildMarks, findNight, recentNights, isLateNight, lateStreak, usualBedOffset, fixedNight, withNightFixes,
-  justWoke, dayKeyOf, shiftDay, atHour, fmtClock, fmtOffset, srcWord,
+  justWoke, dayKeyOf, shiftDay, atHour, fmtClock, fmtOffset, srcWord, clockOffsetMins,
 } from '../lib/sleep.js'
 import { normalizeMind, pruneMind, missedTasks, isStudy, lateArrivals, nextPrompt, promptAbout } from '../lib/mind.js'
+import { goodnightDue, upcomingGoodnights, dayRecap, normalizeBadge, GOODNIGHT_LEAD_MIN } from '../lib/goodnight.js'
+import { setExtraReminders } from '../lib/notifications.js'
+import { suggestGlyph } from '../lib/glyphs.jsx'
+import DayCoin, { askTilt } from './DayCoin.jsx'
+import { Icon } from './IconPicker.jsx'
 import { scoreDay, currentRead, readLine, median, STATES, STATE_META, NIGHT_REASONS, RESTED } from '../lib/phase.js'
 
 const MUSIC_CACHE = 'bloom_music_cache', MUSIC_KEEP_DAYS = 30
@@ -393,9 +398,53 @@ export function useMindWatch({
     return appAskFor({ today, now, sessions, answered: mind.answered, rules })
   }, [mind, snoozedUntil, now, today, sessions, rules, addTimeLog])
 
+  // ── Goodnight (lib/goodnight.js) ─────────────────────────────
+  // Five minutes before the bedtime you set: the day said back, something
+  // kind that is true of it, then goodnight and the day's coin. `nightOpen`
+  // holds the day while its goodnight is on screen, so saving the coin (which
+  // marks the night as said) doesn't take the screen away mid-fade.
+  const [nightOpen, setNightOpen] = useState(null)
+  const [nightForced, setNightForced] = useState(false)
+  const badges = mind?.badges
+  const nightSeen = useCallback((date) => !!(mind?.badges || {})[date] || `goodnight:${date}` in (mind?.answered || {}), [mind?.badges, mind?.answered])
+  const nightDue = useMemo(() => (mind && rules.goodnight ? goodnightDue({ now, bedtime: rules.bedtime, seen: nightSeen }) : null), [mind, rules.goodnight, rules.bedtime, now, nightSeen])
+  // Asked for from settings: the day that is ending (before 5 AM that is still yesterday).
+  const nightDate = nightOpen || nightDue?.date || (nightForced ? (new Date(now).getHours() < 5 ? shiftDay(today, -1) : today) : null)
+  const recap = useMemo(() => {
+    if (!nightDate || !mind) return null
+    const scheduledOn = scheduledRef.current
+    return dayRecap({
+      date: nightDate,
+      tasks: scheduledOn ? scheduledOn(nightDate).filter(t => !t.block) : [],
+      checkins,
+      activities: (timeLogs || []).filter(t => t.via === 'place' && t.date === nightDate).map(t => t.title),
+      loggedDone: (log || []).filter(e => (e.date || (e.ts ? String(e.ts).slice(0, 10) : '')) === nightDate).length,
+      glyphOf: suggestGlyph,
+    })
+  }, [nightDate, !!mind, planVer, checkins, timeLogs, log])   // eslint-disable-line react-hooks/exhaustive-deps
+  const saveBadge = useCallback((date, badge) => saveMind(m => ({ ...m, badges: { ...(m.badges || {}), [date]: { ...badge, at: Date.now() } } })), [saveMind])
+  // The reminder for it, so it reaches you with Bloom closed (lib/notifications.js).
+  // It can only say that the recap is ready: the day isn't over when it is queued.
+  const nightQueueKey = `${rules.goodnight}|${rules.bedtime}|${today}|${nightSeen(today)}|${nightSeen(shiftDay(today, -1))}`
+  useEffect(() => {
+    if (!mind) return
+    setExtraReminders('goodnight', !rules.goodnight ? [] : upcomingGoodnights({ now: Date.now(), bedtime: rules.bedtime, seen: nightSeen }).map(g => ({
+      id: `goodnight:${g.date}`, at: g.at, name: '🌙 Almost bedtime',
+      body: 'Your day is ready to look back on, with tonight’s coin.', url: import.meta.env.BASE_URL || '/',
+    })))
+  }, [!!mind, nightQueueKey])   // eslint-disable-line react-hooks/exhaustive-deps
+
   let overlay = null
   if (session) overlay = <MorningSession mantra={rules.mantra} minutes={rules.morningMins} music={rules.music} onDone={doneMorning} onClose={() => setSession(false)} />
   else if (morningDue) overlay = <MorningPrompt minutes={rules.morningMins} wokeText={woke && !forced ? `Up since about ${fmtClock(woke.wokeMs)}.` : ''} onBegin={beginMorning} onSkip={skipMorning} />
+  else if (recap && nightDate && (nightOpen || !blocked)) {
+    const shut = () => { setNightOpen(null); setNightForced(false) }
+    overlay = <GoodnightSheet key={nightDate} recap={recap} saved={normalizeBadge(badges?.[nightDate])}
+      onGoodnight={(badge) => { setNightOpen(nightDate); saveBadge(nightDate, badge) }}
+      onPick={(badge) => saveBadge(nightDate, badge)}
+      onSkip={() => { markAnswered([`goodnight:${nightDate}`]); shut() }}
+      onClose={shut} />
+  }
   else if (prompt && !blocked) {
     const later = () => setSnoozedUntil(Date.now() + SNOOZE_MS)
     overlay = prompt.kind === 'night'
@@ -455,9 +504,9 @@ export function useMindWatch({
       onLastfm={(patch) => saveMind(m => ('lb' in patch ? { ...m, listenbrainz: { user: patch.lb } } : { ...m, lastfm: { ...(m.lastfm || {}), ...patch } }))}
       phases={mind.phases} fixes={mind.nightFix || {}} nights={nights} onNightFix={saveNightFix} onPhase={setPhase}
       onRules={(patch) => saveMind(m => ({ ...m, rules: { ...m.rules, ...patch } }))}
-      onMorning={() => setForced(true)} />
+      onMorning={() => setForced(true)} onGoodnight={() => setNightForced(true)} />
   </>) : null
-  return { card, overlay, read, lastNight, plays }
+  return { card, overlay, read, lastNight, plays, badges: badges || {} }
 }
 
 // ── "What was that for?" ───────────────────────────────────────
@@ -523,6 +572,48 @@ function BodySheet({ ask, effects, running, onSave, onLater, onNever }) {
           <button type="button" className="mind-link" data-testid="body-later" onClick={onLater}>Not now</button>
           <button type="button" className="mind-link" data-testid="body-never" onClick={onNever}>Not today</button>
         </div>
+      </div>
+    </div>
+  )
+}
+
+// ── Goodnight ──────────────────────────────────────────────────
+// Two screens in one sheet. First the day: what happened, and a line to take
+// to bed. Then, on "Goodnight", the sheet turns to night, the word fades in,
+// and the day's coin comes up after it. That tap is also what lets an iPhone
+// report its tilt, so the coin can move with the phone. The coin is saved as
+// the day's badge the moment it appears; tapping another symbol swaps it.
+function GoodnightSheet({ recap, saved, onGoodnight, onPick, onSkip, onClose }) {
+  const [night, setNight] = useState(false)
+  const [badge, setBadge] = useState(saved || recap.badge)
+  const day = new Date(recap.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
+  const go = () => { askTilt(); setNight(true); onGoodnight(badge) }
+  const pick = (c) => { const next = { ...c, metal: badge.metal }; setBadge(next); onPick(next) }
+  return (
+    <div className="mind-scrim">
+      <div className={`mind-sheet gn-sheet ${night ? 'night' : ''}`} role="dialog" aria-label="Goodnight" data-testid="goodnight">
+        {!night ? (<>
+          <div className="mind-kicker">{day}</div>
+          <div className="mind-title">Your day</div>
+          <ul className="mind-list" data-testid="goodnight-lines">{recap.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+          <p className="gn-lift" data-testid="goodnight-lift">{recap.lift}</p>
+          <button type="button" className="rail-log" data-testid="goodnight-go" onClick={go}>Goodnight</button>
+          <div className="mind-links"><button type="button" className="mind-link" data-testid="goodnight-skip" onClick={onSkip}>Not tonight</button></div>
+        </>) : (<>
+          <div className="gn-word" data-testid="goodnight-word">Goodnight</div>
+          <div className="gn-coin" data-testid="goodnight-coin"><DayCoin glyph={badge.glyph} metal={badge.metal} size={132} live /></div>
+          <div className="gn-after">
+            <p className="gn-why">Today’s coin{badge.why ? <>: <b>{badge.why}</b></> : ''}. It’s on your calendar now.</p>
+            {recap.choices.length > 1 && <div className="gn-picks" role="group" aria-label="A different symbol">
+              {recap.choices.map(c => (
+                <button key={c.glyph} type="button" className={`gn-pick ${c.glyph === badge.glyph ? 'on' : ''}`} aria-pressed={c.glyph === badge.glyph} aria-label={c.why} title={c.why} onClick={() => pick(c)}>
+                  <Icon value={c.glyph} size={22} />
+                </button>
+              ))}
+            </div>}
+            <div className="mind-links"><button type="button" className="mind-link" data-testid="goodnight-close" onClick={onClose}>Sleep well</button></div>
+          </div>
+        </>)}
       </div>
     </div>
   )
@@ -835,7 +926,7 @@ const stateWord = (s) => STATE_WORDS[s] || STATE_WORDS.unknown
 // A reason, cut to chip length: the bracketed detail and lead-in words go (the full sentence is the chip's title).
 const shortWhy = (t) => String(t).replace(/\s*\([^)]*\)\s*$/, '').replace(/^You logged /, '').replace(/^Played /, '')
 
-function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = [], web = {}, webSource = null, onWebSource, music = {}, songTags = {}, onTagSong, lastfm, musicNote, onSyncMusic, onLastfm, phases = {}, fixes = {}, nights = [], onNightFix, onPhase, onRules, onMorning }) {
+function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = [], web = {}, webSource = null, onWebSource, music = {}, songTags = {}, onTagSong, lastfm, musicNote, onSyncMusic, onLastfm, phases = {}, fixes = {}, nights = [], onNightFix, onPhase, onRules, onMorning, onGoodnight }) {
   const [open, setOpen_] = useState(() => { try { return localStorage.getItem('bloom_mind_open') === '1' } catch { return false } })
   const setOpen = (v) => { setOpen_(v); try { localStorage.setItem('bloom_mind_open', v ? '1' : '0') } catch {} }
   const [settings, setSettings] = useState(false)
@@ -953,7 +1044,7 @@ function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = []
             {details && (!musicOn || !webSource) && <button type="button" className="mind-ghost" data-testid="music-connect" onClick={() => { setSettings(!musicOn ? 'music' : 'web') }}>＋ Connect {[!musicOn && 'music', !webSource && 'websites'].filter(Boolean).join(' · ')}</button>}
             {<button type="button" className="mind-ghost icon" data-testid="mind-settings" aria-label={settings ? 'Hide settings' : 'Settings'} aria-expanded={settings} onClick={() => setSettings(v => !v)}>⚙ Settings</button>}
           </div>
-          {settings && <MindSettings focus={settings} rules={rules} onRules={onRules} lastfm={lastfm} musicNote={musicNote} onSyncMusic={onSyncMusic} onLastfm={onLastfm} webSource={webSource} onWebSource={onWebSource} />}
+          {settings && <MindSettings focus={settings} rules={rules} onRules={onRules} onGoodnight={onGoodnight} lastfm={lastfm} musicNote={musicNote} onSyncMusic={onSyncMusic} onLastfm={onLastfm} webSource={webSource} onWebSource={onWebSource} />}
         </div>
       )}
     </section>
@@ -991,7 +1082,7 @@ function Section({ id, open, onOpen, title, summary, testid, children }) {
     </div>
   )
 }
-function MindSettings({ rules, onRules, lastfm, musicNote, onSyncMusic, onLastfm, webSource, onWebSource, focus = null }) {
+function MindSettings({ rules, onRules, onGoodnight, lastfm, musicNote, onSyncMusic, onLastfm, webSource, onWebSource, focus = null }) {
   const [open, setOpen] = useState(typeof focus === 'string' ? focus : null)
   useEffect(() => { if (typeof focus === 'string') setOpen(focus) }, [focus])
   const [dnsId, setDnsId] = useState(webSource?.profile_id || '')
@@ -1028,7 +1119,11 @@ function MindSettings({ rules, onRules, lastfm, musicNote, onSyncMusic, onLastfm
           extra={<input type="time" className="mind-time" value={rules.lateAfter} aria-label="Late after" onChange={e => e.target.value && onRules({ lateAfter: e.target.value })} />}>Late nights past</Toggle>
       </Section>
 
-      <Section id="night" open={open} onOpen={go} testid="ms-night" title="Sleep & evenings" summary={`${rules.sleepNeedHours}h sleep · report ${rules.nightReport ? 'on' : 'off'}`}>
+      <Section id="night" open={open} onOpen={go} testid="ms-night" title="Sleep & evenings" summary={`${rules.sleepNeedHours}h sleep · goodnight ${rules.goodnight ? fmtOffset(clockOffsetMins(rules.bedtime)) : 'off'}`}>
+        <Toggle on={rules.goodnight} onChange={v => onRules({ goodnight: v })}
+          extra={<input type="time" className="mind-time" value={rules.bedtime} aria-label="Bedtime" data-testid="ms-bedtime" onChange={e => e.target.value && onRules({ bedtime: e.target.value })} />}
+          more={`${GOODNIGHT_LEAD_MIN} minutes before this, Bloom looks back over the day with you, then says goodnight with a coin for the day. The coin is kept on your calendar. With reminders on, your phone is told too.`}>Goodnight before bed at</Toggle>
+        {onGoodnight && <div className="mind-links left"><button type="button" className="mind-link" data-testid="ms-goodnight-now" onClick={onGoodnight}>Show tonight’s now</button></div>}
         <Toggle on={rules.nightReport} onChange={v => onRules({ nightReport: v })}
           more={`Once an evening, after ${pm} PM, the first time you open Bloom.`}>Nightly report</Toggle>
         <label className="mind-field">

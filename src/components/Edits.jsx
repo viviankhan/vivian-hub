@@ -5,6 +5,16 @@
 const EDIT_LOG = [
   {
     date: '2026-12-09',
+    summary: 'Goodnight: your day, a kind word, and a coin for the calendar',
+    changes: [
+      'Five minutes before your bedtime Bloom brings up your day: what you finished, what you made time for, your check-ins, and one lifting line that is true of that day. It only says what was recorded, and never lists what was missed',
+      'Tap Goodnight and the screen turns to night, "Goodnight" fades in, and the day\'s coin comes up: a metal coin with a symbol for the day struck into it. It turns and catches the light as you tilt your phone or move the mouse (an iPhone asks once to allow motion), and sways gently if neither is available',
+      'The coin is the day\'s badge. On the Calendar it fills that day under its number; hover the day or select it and the coin lifts away to show what was on it. Bloom picks the symbol from where your finished time went, and you can tap a different one under the coin',
+      'Set your bedtime, switch it off, or see tonight\'s early in How you\'re running → settings → Sleep & evenings. It defaults to 11:00 PM. With reminders on, your phone gets "Almost bedtime" at the same moment',
+    ]
+  },
+  {
+    date: '2026-12-09',
     summary: 'A tidier corner; the walk sits where its session happened',
     changes: [
       'The bottom corner is two buttons again: + to add, and one "⋯" above it. Tap ⋯ and Saved tasks, Thought journal and Assistant fan out with their names; tap anywhere else to fold them away. The assistant\'s count shows on the ⋯ while it is folded',
