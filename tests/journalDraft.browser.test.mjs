@@ -19,7 +19,7 @@ const ok = (n, c, x='') => { if (c) { pass++; console.log('  ok  ', n) } else { 
 const ctx = await browser.newContext({ viewport:{width:430,height:900}, serviceWorkers:'block' })
 const page = await ctx.newPage()
 const clearAsks = async () => { for (let i = 0; i < 6 && await page.locator('.mind-scrim').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').last().click(); await page.waitForTimeout(400) } }
-const open = async () => { await clearAsks(); await page.click('button[aria-label="Thought journal"]'); await page.waitForTimeout(400) }
+const open = async () => { await clearAsks(); await page.click('[data-testid="fab-more"]'); await page.waitForTimeout(200); await page.click('button[aria-label="Thought journal"]'); await page.waitForTimeout(400) }
 await page.goto(`http://localhost:4194${BASE}`, { waitUntil:'networkidle' }); await page.waitForTimeout(1200)
 await open()
 const box = page.locator('[data-testid="journal-sheet"] textarea')

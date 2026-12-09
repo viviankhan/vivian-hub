@@ -29,7 +29,7 @@ import ImportedCalendarCard from './ImportedCalendarCard.jsx'
 import { importedOn, buildImportedRows, importedKey } from '../lib/importedTasks.js'
 import { autoBlockIds } from '../lib/autoBlocks.js'
 import { moodOkay } from '../lib/heyBloom.js'
-import { duringPairs, duringOpen, cleanDuring } from '../lib/during.js'
+import { duringPairs, duringOpen, cleanDuring, matchesDuring, DURING_REACH } from '../lib/during.js'
 import { lineUpFrom } from '../lib/offWork.js'
 import ColorSwatchRow from './ColorSwatchRow.jsx'
 import { MedAlerts } from './MedCare.jsx'
@@ -1406,7 +1406,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const [addPreset,   setAddPreset]   = useState(null)  // {time, cat} when adding inside a block
   const [importRow,   setImportRow]   = useState(null)  // imported event being edited into the schedule
   const [journalOpen, setJournalOpen] = useState(false)
-  const [savedOpen, setSavedOpen] = useState(false)   // the saved-tasks sheet // 💭 thought journal sheet
+  const [savedOpen, setSavedOpen] = useState(false)   // the saved-tasks sheet
+  const [fabOpen, setFabOpen] = useState(false)       // the corner's "more" menu // 💭 thought journal sheet
   const [pasterOpen,  setPasterOpen]  = useState(false) // AI assistant sheet: false | 'new' | 'queue'
   const [aiToast,     setAiToast]     = useState(null)  // { label, count } when queued suggestions land
   const [expandedRoutines, setExpandedRoutines] = useState({})  // routineId → show its done tasks individually
@@ -1624,6 +1625,28 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const plan = behindPlan(arrivalShift, templateTodosAll.map(o => ({ id: o.id, dur: o._dur || 0, tag: o.tag, med: isMedSync(o.id), isBlock: !!o.block, keep: keptToday.includes(o.id) })), fixedToday)
     arrivalShift = plan.shifts
     cutBehind = templateTodosAll.filter(o => plan.cut.includes(o.id))
+  }
+  // The walk happened when the session it carries happened. "Walk Prince"
+  // carries the MCAT walk; once that session is on the day as finished (the
+  // tutor logged it at 6:44), the walk IS at 6:44, whatever time it was
+  // planned for or slid to. That real time beats every other: the plan, a
+  // slide, a leftover move. And a walk that happened is never one that was cut.
+  for (const o of templateTodosAll) {
+    const names = cleanDuring(o.during)
+    if (!names.length || !o._time || o.block) continue
+    const at = moved[o.id] != null ? moved[o.id] : arrivalShift[o.id] != null ? arrivalShift[o.id] : hhmmToMins(o._time)
+    const session = todayCommitments
+      .filter(c => c.done && c.time && !c.block && names.some(n => matchesDuring(c.text, n)))
+      .map(c => ({ c, mins: hhmmToMins(c.time) }))
+      .filter(x => Math.abs(x.mins - at) <= DURING_REACH + 240)
+      .sort((x, y) => Math.abs(x.mins - at) - Math.abs(y.mins - at))[0]
+    if (!session) continue
+    // Already overlapping where it is planned: nothing to move, and moving it
+    // by a few minutes would only push it into whatever comes next.
+    if (session.mins >= at && session.mins < at + (o._dur || o.durationMins || 30)) { cutBehind = cutBehind.filter(x => x.id !== o.id); continue }
+    delete moved[o.id]
+    arrivalShift = { ...arrivalShift, [o.id]: session.mins }
+    cutBehind = cutBehind.filter(x => x.id !== o.id)
   }
   const cutIds = new Set(cutBehind.map(o => o.id))
   const templateTodos = cutIds.size ? templateTodosAll.filter(o => !cutIds.has(o.id)) : templateTodosAll
@@ -2228,7 +2251,9 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     let lead = null
     for (const t of renderTimedAll) {
       if (outingHost.has(t.id) || duringHost.has(t.id)) continue
-      const fits = lead && !t.isBlock && t._mins >= lead._mins && t._mins < lead._mins + lead._dur
+      // Something that carries others (the walk carrying its session) keeps a row of its own.
+      const carries = (companionsOf.get(t.id) || []).length > 0
+      const fits = lead && !carries && !t.isBlock && t._mins >= lead._mins && t._mins < lead._mins + lead._dur
         && (t._dur || 0) <= lead._dur && (bandOf(t)?.id || null) === (bandOf(lead)?.id || null)
       if (fits) { companionsOf.get(lead.id).push(t); companionIds.add(t.id); continue }
       // Two things starting at the same minute where the second is the
@@ -3770,38 +3795,30 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           boxShadow:'0 4px 20px rgba(0,0,0,.25)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:100}}>
         +
       </button>
-      {/* AI assistant button, stacked above the + FAB. Only shown when the AI
-          function can be reached (Supabase configured). */}
-      {aiScheduleAvailable && (
-        <button onClick={()=>{ setAiToast(null); setPasterOpen(readyCount(queueItems) ? 'queue' : 'new') }}
-          className={`today-fab-ai${workingCount(queueItems) ? ' working' : ''}`}
-          title="AI assistant — type it or add a photo" aria-label={`AI assistant${readyCount(queueItems) ? ` — ${readyCount(queueItems)} ready to review` : ''}`}
-          style={{position:'fixed',width:44,height:44,borderRadius:'50%',border:'none',
-            background:'linear-gradient(135deg,#7BBFD4,#C8BFDF)',color:'#17313f',fontSize:19,cursor:'pointer',
-            boxShadow:'0 4px 16px rgba(0,0,0,.22)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:100}}>
-          ✨
-          {readyCount(queueItems) > 0 && (
+      {/* One "more" button above the +, not three loose ones. Tap it and the
+          rest fan out with their names: saved tasks, the thought journal, the
+          assistant. It carries the assistant's badge while folded. */}
+      {fabOpen && <div onClick={()=>setFabOpen(false)} style={{ position:'fixed', inset:0, zIndex:99 }} />}
+      <div className={`today-fab-menu${fabOpen ? ' open' : ''}`}>
+        <button onClick={()=>setFabOpen(v=>!v)} className={`today-fab-more${!fabOpen && workingCount(queueItems) ? ' working' : ''}`}
+          title="More" aria-label={fabOpen ? 'Close' : 'More: saved tasks, journal, assistant'} aria-expanded={fabOpen} data-testid="fab-more">
+          <span style={{ display:'block', transform: fabOpen ? 'rotate(45deg)' : 'none', transition:'transform .15s', fontSize:20, lineHeight:1 }}>{fabOpen ? '+' : '⋯'}</span>
+          {!fabOpen && aiScheduleAvailable && readyCount(queueItems) > 0 && (
             <span data-testid="assistant-badge" className={unseenCount(queueItems) ? 'aq-badge new' : 'aq-badge'}>{readyCount(queueItems)}</span>
           )}
         </button>
-      )}
-      {/* Thought journal, beside the ✨ button (always available — it's local). */}
-      <button onClick={()=>setJournalOpen(true)} className={`today-fab-journal${aiScheduleAvailable ? '' : ' solo'}`}
-        title="Thought journal" aria-label="Thought journal"
-        style={{position:'fixed',width:44,height:44,borderRadius:'50%',border:'none',
-          background:'linear-gradient(135deg,#F3D9A4,#E9C7D6)',color:'#3b2a17',fontSize:19,cursor:'pointer',
-          boxShadow:'0 4px 16px rgba(0,0,0,.22)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:100}}>
-        💭
-      </button>
-      {/* Saved tasks: your premade tasks and anything on today with no time
-          yet, one tap from the day (components/SavedTasks.jsx). */}
-      <button onClick={()=>setSavedOpen(true)} className={`today-fab-saved${aiScheduleAvailable ? '' : ' solo'}`}
-        title="Saved tasks" aria-label="Saved tasks" data-testid="saved-open"
-        style={{position:'fixed',width:44,height:44,borderRadius:'50%',border:'none',
-          background:'linear-gradient(135deg,#BFE3D0,#A9CFEE)',color:'#17313f',fontSize:18,cursor:'pointer',
-          boxShadow:'0 4px 16px rgba(0,0,0,.22)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:100}}>
-        📋
-      </button>
+        {fabOpen && (<>
+          <button onClick={()=>{ setFabOpen(false); setSavedOpen(true) }} className="today-fab-item" title="Saved tasks" aria-label="Saved tasks" data-testid="saved-open"
+            style={{ background:'linear-gradient(135deg,#BFE3D0,#A9CFEE)' }}><span>📋</span>Saved tasks</button>
+          <button onClick={()=>{ setFabOpen(false); setJournalOpen(true) }} className="today-fab-item" title="Thought journal" aria-label="Thought journal"
+            style={{ background:'linear-gradient(135deg,#F3D9A4,#E9C7D6)' }}><span>💭</span>Thought journal</button>
+          {aiScheduleAvailable && (
+            <button onClick={()=>{ setFabOpen(false); setAiToast(null); setPasterOpen(readyCount(queueItems) ? 'queue' : 'new') }} className="today-fab-item"
+              title="AI assistant — type it or add a photo" aria-label={`AI assistant${readyCount(queueItems) ? ` — ${readyCount(queueItems)} ready to review` : ''}`}
+              style={{ background:'linear-gradient(135deg,#7BBFD4,#C8BFDF)' }}><span>✨</span>Assistant{readyCount(queueItems) > 0 ? ` (${readyCount(queueItems)})` : ''}</button>
+          )}
+        </>)}
+      </div>
       {savedOpen && <SavedTasks templates={taskTemplates} onClose={()=>setSavedOpen(false)}
         unscheduled={isToday ? anytimeTasks.filter(t => t.isCommitment && !effectiveDone(t)) : []}
         onPlaceTemplate={(t, hhmm) => {

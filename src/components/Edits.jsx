@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-09',
+    summary: 'A tidier corner; the walk sits where its session happened',
+    changes: [
+      'The bottom corner is two buttons again: + to add, and one "⋯" above it. Tap ⋯ and Saved tasks, Thought journal and Assistant fan out with their names; tap anywhere else to fold them away. The assistant\'s count shows on the ⋯ while it is folded',
+      'A task that carries another ("Walk Prince" carrying the MCAT walk) now sits at the time the session it carries actually happened, once that session is on the day as finished. The two show as one row, whatever time the walk was planned for or had been moved to',
+      'The streak calendar is drawn evenly: every number sits at the same height whether or not its day has a dot, and a stretch that crosses the end of a week is rounded off on each row',
+    ]
+  },
+  {
+    date: '2026-12-09',
     summary: 'Saved tasks, one tap from the day',
     changes: [
       'A 📋 button sits with the others in the bottom corner. It opens your saved (premade) tasks, plus anything on today that has no time yet',

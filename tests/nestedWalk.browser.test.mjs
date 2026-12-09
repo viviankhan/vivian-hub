@@ -37,6 +37,34 @@ ok('with the task folded, Walk Prince is folded away with the walk it rode in', 
 await page.locator('button[aria-label="Expand time block"]').first().click(); await page.waitForTimeout(700)
 const walk = page.locator('[data-task-row="c-mcat-n"]')
 ok('opened up, Walk Prince sits inside the MCAT walk, not as its own row', (await rowIds()).includes('c-mcat-n') && /Walk Prince/.test(await walk.innerText().catch(() => '')) && await page.evaluate(() => [...document.querySelectorAll('[data-task-row="r-p"]')].every(e => !!e.closest('[data-task-row="c-mcat-n"]'))), JSON.stringify(await rowIds()) + ' :: ' + (await walk.innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 160))
-await ctx.close(); await browser.close(); server.close()
+await ctx.close()
+// Her real evening: Walk Prince is set to carry "MCAT night walk", was slid to 4:39 PM by a
+// leftover move, and the session was logged at 6:44 PM.
+{
+  const c2 = await browser.newContext({ viewport:{width:430,height:1100}, serviceWorkers:'block' })
+  const p2 = await c2.newPage()
+  await p2.clock.install({ time: new Date(2026, 11, 8, 20, 23) })
+  await p2.goto(`http://localhost:4191${BASE}`, { waitUntil:'networkidle' })
+  await p2.evaluate(() => {
+    const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+    set('commitments', [
+      { id:'c-app-htun2', text:'Fanfic and Mcat', date:'2026-12-08', time:'17:26', durationMins:81, cat:'', done:true },
+      { id:'c-mcat-2026-12-08-night', text:'MCAT night walk: Dot structures — guided application', date:'2026-12-08', time:'18:44', durationMins:30, cat:'study', done:true },
+    ])
+    set('commitment_meta', {})
+    set('recurring_tasks_v2', [{ id:'r-p', label:'6:30 PM — Walk Prince', days:[], startDate:null }])
+    set('recurring_meta', { 'r-p': { freq:'daily', durationMins:30, during:['MCAT night walk'] } })
+    localStorage.setItem('vivian_timeshift_2026-12-08', JSON.stringify({ 'r-p': 999 }))
+  })
+  await p2.reload({ waitUntil:'networkidle' }); await p2.waitForTimeout(1500)
+  for (let i = 0; i < 6 && await p2.locator('.mind-scrim').isVisible(); i++) { await p2.locator('.mind-scrim .mind-link').last().click(); await p2.waitForTimeout(400) }
+  for (let i = 0; i < 3 && await p2.locator('button[aria-label="Expand time block"]').count(); i++) { await p2.locator('button[aria-label="Expand time block"]').first().click(); await p2.waitForTimeout(500) }
+  const row = p2.locator('[data-task-row="r-p"]').first()
+  const txt = (await row.innerText().catch(() => '')).replace(/\s+/g, ' ')
+  ok('Walk Prince sits at the time the session happened, with the session inside it', /6:44\s*[–-]\s*7:14 PM/.test(txt) && /MCAT night walk/.test(txt), txt.slice(0, 220) + ' rows: ' + JSON.stringify(await p2.$$eval('[data-task-row]', r => r.map(x => x.dataset.taskRow))))
+  ok('and the session is not a second row of its own', await p2.evaluate(() => [...document.querySelectorAll('[data-task-row="c-mcat-2026-12-08-night"]')].every(e => !!e.closest('[data-task-row="r-p"]'))))
+  await c2.close()
+}
+await browser.close(); server.close()
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

@@ -2196,7 +2196,7 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
 .rail-cal-nav:disabled { opacity: .3; cursor: default; }
 .rail-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
 .rail-cal-wd { text-align: center; font-size: 10px; font-weight: 700; color: var(--muted); padding: 2px 0 4px; }
-.rail-cal-day { position: relative; height: 38px; border: none; background: transparent; border-radius: 10px; cursor: pointer;
+.rail-cal-day { position: relative; height: 40px; border: none; background: transparent; border-radius: 10px; cursor: pointer;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0;
   font-family: inherit; font-size: 12.5px; font-weight: 600; color: var(--text); }
 .rail-cal-day:disabled { color: #C7CCD3; cursor: default; }
@@ -2206,6 +2206,11 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
 .rail-cal-day.edge.start { border-radius: 10px 0 0 10px; }
 .rail-cal-day.edge.end { border-radius: 0 10px 10px 0; }
 .rail-cal-day.one { border-radius: 10px; }
+.rail-cal-dotslot { height: 10px; display: flex; align-items: center; justify-content: center; }
+/* A stretch that runs over the end of a week: the piece on each row is closed
+   off at the row's edge, so every row reads as the same rounded band. */
+.rail-cal-grid > .rail-cal-day.in:nth-child(7n) { border-top-right-radius: 10px; border-bottom-right-radius: 10px; }
+.rail-cal-grid > .rail-cal-day.in:nth-child(7n+1) { border-top-left-radius: 10px; border-bottom-left-radius: 10px; }
 .rail-cal-dot { display: block; border-radius: 50%; background: var(--teal); }
 .rail-cal-day.edge .rail-cal-dot { background: #fff; }
 .rail-cal-legend { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: var(--muted); margin: 6px 2px 0; }
@@ -2599,3 +2604,13 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .saved-dur { flex-shrink: 0; font-size: 12px; color: var(--muted); }
 .saved-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
 .saved-alt { border: 1.5px solid var(--border); background: #fff; border-radius: 14px; padding: 12px; font: 600 14px/1 'DM Sans', sans-serif; color: var(--text); cursor: pointer; }
+
+/* The corner: + to add, and one "more" button that fans out the rest. */
+.today-fab-menu { position: fixed; right: 28px; bottom: 88px; z-index: 100; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 9px; pointer-events: none; }
+.today-fab-menu > * { pointer-events: auto; }
+.today-fab-more { position: relative; width: 44px; height: 44px; border-radius: 50%; border: none; cursor: pointer; background: rgba(255,255,255,.92); color: #3B4856; box-shadow: 0 4px 16px rgba(0,0,0,.2); display: flex; align-items: center; justify-content: center; font-weight: 700; }
+.today-fab-item { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 16px 0 12px; border: none; border-radius: 21px; cursor: pointer; color: #17313f; font: 600 14px/1 'DM Sans', sans-serif; box-shadow: 0 4px 16px rgba(0,0,0,.2); white-space: nowrap; animation: fab-in .14s ease-out; }
+.today-fab-item span { font-size: 17px; }
+@keyframes fab-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (max-width: 768px) { .today-fab-menu { right: 22px; bottom: calc(152px + env(safe-area-inset-bottom)); } }
+@media (prefers-reduced-motion: reduce) { .today-fab-item { animation: none; } }
