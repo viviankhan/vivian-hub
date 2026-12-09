@@ -5,6 +5,23 @@
 const EDIT_LOG = [
   {
     date: '2026-12-09',
+    summary: 'Saved tasks, one tap from the day',
+    changes: [
+      'A 📋 button sits with the others in the bottom corner. It opens your saved (premade) tasks, plus anything on today that has no time yet',
+      'Tap one and choose: Start now puts it on the day at this minute; Different time lets you pick the time; Cancel does nothing',
+      'A premade task is copied onto the day and the saved one stays for next time. An unscheduled task is simply given its time',
+    ]
+  },
+  {
+    date: '2026-12-09',
+    summary: 'After Work starts when you leave work; a walk inside a walk inside a task still shows',
+    changes: [
+      'A block planned to follow a place (After Work, after Work) now begins the moment you leave that place, not at its planned time. Leave at 4:39 and the bus home is the start of your evening, not a gap before it. Its end stays where it was',
+      'Walk Prince rides in the MCAT walk. When the MCAT walk itself sat inside another task ("Fanfic and MCAT"), Walk Prince had nowhere to show and vanished. It now shows alongside the MCAT walk inside that task',
+    ]
+  },
+  {
+    date: '2026-12-09',
     summary: 'Running behind: what can be cut is cut, what can\'t steps around',
     changes: [
       'When the day has slid (you woke late, or got to work late) and a task now lands on something fixed, Bloom no longer leaves the two overlapping. What can be cut is cut for the day: a walk, breakfast, a chore. Work, study and medication are never cut; they move to just after the fixed thing',
