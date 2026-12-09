@@ -75,7 +75,7 @@ const RESPONSE_SCHEMA = {
       items: {
         type: 'object',
         properties: {
-          kind:         { type: 'string', enum: ['create', 'event', 'addSubtasks', 'addDetails', 'setDone', 'reschedule', 'repeat'], description: 'Which action.' },
+          kind:         { type: 'string', enum: ['create', 'event', 'addSubtasks', 'addDetails', 'setDone', 'reschedule', 'skip', 'repeat'], description: 'Which action.' },
           taskId:       { type: 'string', description: 'For addSubtasks/addDetails/setDone/reschedule: the id of an existing task from the provided list. Never invent one.' },
           title:        { type: 'string', description: 'For create/event: the new task or event name.' },
           date:         { type: 'string', description: 'YYYY-MM-DD (create/reschedule), or for an event the START date, or "".' },
@@ -115,7 +115,7 @@ const RESPONSE_SCHEMA = {
   required: ['summary', 'actions'],
 }
 
-type Task = { id: string; title: string; date?: string; time?: string; done?: boolean; subtasks?: { text: string; done: boolean }[]; categoryIds?: string[]; durationMins?: number; fixed?: boolean; note?: string }
+type Task = { id: string; title: string; date?: string; time?: string; done?: boolean; subtasks?: { text: string; done: boolean }[]; categoryIds?: string[]; durationMins?: number; fixed?: boolean; note?: string; repeats?: boolean }
 
 // The platform ends a request at 150s with a bare error that has no CORS
 // headers — the app can't read it and just sees "couldn't reach". Each model
@@ -141,7 +141,7 @@ async function plan(req: Request): Promise<Response> {
   if (!(await underQuota(caller?.id, 'assistant', dailyLimit('AI_DAILY_ASSISTANT', 30)))) return quotaError('the assistant')
 
   let body: {
-    command?: string; text?: string; today?: string
+    command?: string; text?: string; today?: string; nowTime?: string
     categories?: { id: string; label: string }[]; tasks?: Task[]
     images?: (string | { data?: string; mimeType?: string })[]
     documents?: { name?: string; mimeType?: string; data?: string; text?: string }[]
@@ -187,8 +187,14 @@ async function plan(req: Request): Promise<Response> {
   if (fileBytes > MAX_FILE_BYTES) return json({ error: 'Those files are too large together — try one document at a time.' }, 413)
 
   const today = (body.today || new Date().toISOString().slice(0, 10)).slice(0, 10)
+  // The clock time it was asked. Between midnight and 5 AM people still mean
+  // the day that's ending by "today" — "the flow machine was booked today"
+  // said at 12:40 AM Wednesday is about Tuesday.
+  const nowTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(body.nowTime || '')) ? String(body.nowTime) : ''
+  const lateNight = !!nowTime && Number(nowTime.slice(0, 2)) < 5
+  const yesterday = (() => { const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10) })()
   const cats = Array.isArray(body.categories) ? body.categories.slice(0, 40) : []
-  const tasks = Array.isArray(body.tasks) ? body.tasks.slice(0, 150) : []
+  const tasks = Array.isArray(body.tasks) ? body.tasks.slice(0, 300) : []
 
   const catLabel = new Map(cats.map(c => [c.id, c.label]))
   const catList = cats.length ? cats.map(c => `- id "${c.id}": ${c.label}`).join('\n') : '(none)'
@@ -202,7 +208,7 @@ async function plan(req: Request): Promise<Response> {
         const catNames = (Array.isArray(t.categoryIds) ? t.categoryIds : []).map(id => catLabel.get(id)).filter(Boolean)
         const mins = Number.isFinite(t.durationMins) && (t.durationMins as number) > 0 ? ` ${t.durationMins}min` : ''
         const note = typeof t.note === 'string' && t.note.trim() ? ` — note: ${t.note.trim().replace(/\s+/g, ' ').slice(0, 160)}` : ''
-        return `- id "${t.id}": "${t.title}"${t.date ? ` (${wd}${t.date}${t.time ? ' ' + t.time : ''}${mins})` : ''}${catNames.length ? ` [${catNames.join(', ')}]` : ''}${t.fixed ? ' [fixed]' : ''}${t.done ? ' [DONE]' : ''}${subs ? ` — subtasks: ${subs}` : ''}${note}`
+        return `- id "${t.id}": "${t.title}"${t.date ? ` (${wd}${t.date}${t.time ? ' ' + t.time : ''}${mins})` : ''}${catNames.length ? ` [${catNames.join(', ')}]` : ''}${t.fixed ? ' [fixed]' : ''}${t.repeats ? ' [one day of a repeating task]' : ''}${t.done ? ' [DONE]' : ''}${subs ? ` — subtasks: ${subs}` : ''}${note}`
       }).join('\n')
     : '(the user has no existing tasks)'
 
@@ -262,7 +268,8 @@ ${command ? "- The user's instruction below says what to do with the document; w
   const prompt =
 `You are the assistant for a personal planner. Turn the user's instruction${attached ? ' and ' + attached : ''} into a PLAN of concrete actions the app will carry out after they confirm.
 
-Today is ${today} (the user's local date). Resolve relative dates against it.
+Today is ${today} (the user's local date)${nowTime ? `, and it is ${nowTime} there` : ''}. Resolve relative dates against it.${lateNight ? `
+It is the middle of the night, so the user has very likely not slept yet and is still living ${yesterday}: when they say "today" or "tonight" they mean ${yesterday}, "tomorrow" means ${today}, and "yesterday" means the day before ${yesterday}. A weekday name still means that weekday's date. Say which date you took "today" to be in the summary.` : ''}
 ${photoNote}${docNote}${docTextBlock}
 CATEGORIES (use ids only where a category applies):
 ${catList}
@@ -291,6 +298,8 @@ Each action object is one of these shapes. COPY the shape and fill in EVERY fiel
   {"kind":"setDone","taskId":"<existing id>","done":true}
 - reschedule — change an existing task's date/time:
   {"kind":"reschedule","taskId":"<existing id>","date":"2026-08-26","time":"09:00","durationMins":30}
+- skip — cancel an existing task (one day of a repeating task, or a one-off) that isn't happening and doesn't move anywhere:
+  {"kind":"skip","taskId":"<existing id>"}
 
 Rules:
 - ALWAYS return at least one action whenever the instruction describes anything to schedule, add, or change. Never return an empty "actions" array in that case — the summary alone is not enough; the app can only act on the actions.
@@ -302,6 +311,8 @@ Rules:
   - Unless the user says where to put them, keep their order: push the whole chain later by the smallest shift that clears the blocked day(s), so the first affected task takes the first open day and each later one keeps its place after it (multi-day protocols stay in sequence; the gap between steps holds). Keep each task's time of day and length. Skip Saturday and Sunday unless the user already has work tasks on weekends.
   - Don't stack a moved task on a [fixed] task at the same time on its new day; shift it to the nearest free time that day instead.
   - The summary lists every move as "title: old day → new day", and says which tasks were left alone if any could have been affected — the user checks it before accepting.
+- REPEATING TASKS: a task marked [one day of a repeating task] is that series on that one date; its id names the day. reschedule or skip on it changes that day only — the rest of the series stays as it is. To move "this week's" or "Friday's" part of a series, act on those days' ids. Never create a new task in place of moving one of these, and never turn it into a new series. Only reschedule, skip, and setDone work on these; never addSubtasks, addDetails, or repeat.
+- WORK THAT DEPENDS ON EARLIER STEPS (lab experiments, protocols, prep → run → analyze): read the titles and times as a pipeline. A prep step (thaw, block, stain, prepare, set up) feeds the run that follows it; a run feeds its export or analysis. When the user says when they will now do each step ("I'll run them Wednesday, prep Thursday, run Friday"), place every affected task on the day of its step and keep each one's time unless a time is given, rather than shifting everything by the same amount. A booking or slot the user names ("I booked the Cytek 12–5 Friday") is when that day's instrument steps happen: move those tasks into the slot, keeping their order and the gaps between them, and leave tasks already inside it alone.
 - Choosing create vs event: if it happens on ONE day, use create (a task). If it covers MORE THAN ONE day, or reads as a trip / vacation / absence / stretch of days, use event and set date=start, endDate=end. Resolve durations like "6 weeks" into an actual endDate from today. When only a start is given for a clearly multi-day thing and no end is stated, make a sensible endDate rather than collapsing it to one day.
 - On every create and event, "dateFrom" is the exact words in the instruction or photo that gave you the date ("Sat Oct 12", "tomorrow", "9/9"). If nothing stated a date, dateFrom is "" and so is date.
 - Every date MUST be a literal YYYY-MM-DD string (e.g. "2026-08-14"), never words like "August 14th".
@@ -452,6 +463,9 @@ ${command || fallbackCommand}
 
   const validCats = new Set(cats.map(c => c.id))
   const validTaskIds = new Set(tasks.map(t => t.id))
+  // One day of a repeating task ("occ:<series id>@<date>"): it can be moved,
+  // cancelled, or ticked off, but has no notes or checklist of its own to add to.
+  const isSeriesDay = (id: string) => /^occ:.+@\d{4}-\d{2}-\d{2}$/.test(String(id || ''))
   const clampTime = (t: string) => /^([01]?\d|2[0-3]):[0-5]\d$/.test(t || '') ? String(t).padStart(5, '0') : ''
   // Accept a date the model wrote strictly (2026-08-14) OR loosely (single
   // digits, US M/D/Y, or plain "August 14, 2026") and normalize to YYYY-MM-DD.
@@ -521,17 +535,20 @@ ${command || fallbackCommand}
         startTime: allDay ? '' : clampTime(a.startTime),
         endTime:   allDay ? '' : clampTime(a.endTime),
       })
+    } else if (kind === 'skip') {
+      if (!validTaskIds.has(a.taskId)) continue
+      actions.push({ kind, taskId: a.taskId })
     } else if (kind === 'repeat') {
       const repeat = cleanRepeat(a.repeat)
-      if (!validTaskIds.has(a.taskId) || !repeat) continue
+      if (!validTaskIds.has(a.taskId) || isSeriesDay(a.taskId) || !repeat) continue
       actions.push({ kind, taskId: a.taskId, repeat })
     } else if (kind === 'addSubtasks') {
       const subs = cleanSubs(a.subtasks)
-      if (!validTaskIds.has(a.taskId) || !subs.length) continue
+      if (!validTaskIds.has(a.taskId) || isSeriesDay(a.taskId) || !subs.length) continue
       actions.push({ kind, taskId: a.taskId, subtasks: subs })
     } else if (kind === 'addDetails') {
       const details = (Array.isArray(a.details) ? a.details : []).map((x: unknown) => String(x || '').trim().slice(0, 600)).filter(Boolean).slice(0, 20)
-      if (!validTaskIds.has(a.taskId) || !details.length) continue
+      if (!validTaskIds.has(a.taskId) || isSeriesDay(a.taskId) || !details.length) continue
       actions.push({ kind, taskId: a.taskId, details })
     } else if (kind === 'setDone') {
       if (!validTaskIds.has(a.taskId)) continue
