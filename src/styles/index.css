@@ -2761,6 +2761,11 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .care-choices { margin-top: 16px; }
 .care-recap li { color: var(--muted); }
 .rail-care-memory { margin: 6px 0 0; font-size: 11px; line-height: 1.4; color: var(--muted); }
+.rail-care { padding-right: 26px; }
+.rail-care-close { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border: none; background: none; color: var(--muted);
+  font-size: 16px; line-height: 1; border-radius: 50%; cursor: pointer; }
+.rail-care-close:hover { background: rgba(0,0,0,.05); }
+.rail-care-close:focus-visible { outline: 2px solid var(--forest); outline-offset: 1px; }
 /* The goodnight recap's day card (components/Mind.jsx GoodnightSheet). */
 .gn-block { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--border); }
 .gn-label { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }

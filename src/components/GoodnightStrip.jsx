@@ -21,7 +21,7 @@ export default function GoodnightStrip({ state, emotionName = (id) => id }) {
     <li key={c.id || c.ms}>
       <b>{clock(c.ms)}</b>
       {c.mood != null && <span> · mood {Math.round(c.mood)} of 5</span>}
-      {c.health != null && <span> · how healthy it felt {Math.round(c.health)} of 5</span>}
+      {c.health != null && <span> · How healthy the mood felt: {Math.round(c.health)} of 5</span>}
       {c.emotions.length > 0 && <span> · {c.emotions.map(e => String(emotionName(e) || e).toLowerCase()).join(', ')}</span>}
       {c.note && <span className="gs-note"> · “{c.note}”</span>}
     </li>
@@ -41,7 +41,7 @@ export default function GoodnightStrip({ state, emotionName = (id) => id }) {
                 {g.items.length > 1 && <span className="gs-count" aria-hidden="true">{g.items.length}</span>}
               </button>
             ))}
-            {state.health.map(h => <span key={h.ms} className="gs-dot" data-testid="gs-dot" style={{ left: x(h.ms) }} title={`How healthy it felt: ${Math.round(h.health)} of 5, at ${clock(h.ms)}`} />)}
+            {state.health.map(h => <span key={h.ms} className="gs-dot" data-testid="gs-dot" style={{ left: x(h.ms) }} title={`How healthy the mood felt: ${Math.round(h.health)} of 5, at ${clock(h.ms)}`} />)}
           </div>
           <div className="gs-lane gs-body" aria-hidden="true">
             {state.states.map((st, k) => (
