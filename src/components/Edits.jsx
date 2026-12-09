@@ -4,6 +4,15 @@
 
 const EDIT_LOG = [
   {
+    date: '2026-12-09',
+    summary: 'Running behind: what can be cut is cut, what can\'t steps around',
+    changes: [
+      'When the day has slid (you woke late, or got to work late) and a task now lands on something fixed, Bloom no longer leaves the two overlapping. What can be cut is cut for the day: a walk, breakfast, a chore. Work, study and medication are never cut; they move to just after the fixed thing',
+      'What was cut is listed at the top of the day ("2 cut to catch up"), each with a Keep button. Kept, it steps around the fixed thing instead',
+      'Like the slide itself, this is worked out fresh each time the day is drawn and nothing is deleted: on a morning you are up on time, nothing is cut',
+    ]
+  },
+  {
     date: '2026-12-08',
     summary: 'Named app time goes on the day; the break\'s number is the button',
     changes: [

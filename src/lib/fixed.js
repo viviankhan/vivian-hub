@@ -112,3 +112,35 @@ export function saneMoves(moves, tasks, wokeMin) {
   }
   return out
 }
+
+// Running behind, with something fixed ahead. Sliding the day later is not
+// enough on its own: an hour late, the 9:30 task lands on top of the 10:00
+// seminar. So every task that has been slid (by waking late or arriving
+// late) is checked against the fixed things, and where it would now collide:
+//   - what can be cut is cut for the day (a walk, breakfast, a chore);
+//   - what can't (work, study, medication) steps to just after the fixed thing.
+// "Can be cut" is anything that is not work-like and not medication. Tasks you
+// have marked to keep (the Keep button on the day) are never cut; they step
+// around instead.
+//   shifts: { id: newStart }                (from wakeShifts / arrivalShifts)
+//   tasks:  [{ id, dur, tag, med, isBlock, keep }]
+//   fixed:  [{ start, end }]                today's fixed things
+// → { shifts, cut: [ids] }
+const NOT_CUTTABLE = new Set(['career', 'work', 'study', 'class', 'meeting', 'deadline', 'urgent', 'lab', 'bills', 'school', 'research'])
+export function canBeCut(t) { return !!t && !t.isBlock && !t.med && !t.keep && !NOT_CUTTABLE.has(String(t.tag || '').toLowerCase()) }
+export function behindPlan(shifts, tasks, fixed) {
+  const out = { ...(shifts || {}) }, cut = []
+  const F = (fixed || []).filter(f => f.end > f.start).sort((a, b) => a.start - b.start)
+  if (!F.length) return { shifts: out, cut }
+  for (const t of tasks || []) {
+    if (out[t.id] == null || t.isBlock) continue
+    const dur = Math.max(5, t.dur || 0)
+    const hit = (s) => F.find(f => s < f.end && s + dur > f.start)
+    let s = out[t.id], h = hit(s)
+    if (!h) continue
+    if (canBeCut(t)) { cut.push(t.id); delete out[t.id]; continue }
+    for (let i = 0; h && i < F.length + 1; i++) { s = h.end; h = hit(s) }
+    out[t.id] = s
+  }
+  return { shifts: out, cut }
+}

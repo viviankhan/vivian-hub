@@ -8,7 +8,7 @@ import { bloomBurst } from '../lib/bloom.js'
 import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
 import { elsewhereDuring } from '../lib/placeLog.js'
-import { isFixed, fixedFor, arrivalShifts, wakeShifts, saneMoves } from '../lib/fixed.js'
+import { isFixed, fixedFor, arrivalShifts, wakeShifts, saneMoves, behindPlan } from '../lib/fixed.js'
 import { firstUseOn } from '../lib/usage.js'
 import { pushDayMoves, dayMovesPulled, DAY_MOVES_EVENT } from '../lib/dayMoves.js'
 import { taskLook, layersFor, pillPath, bandClip, veilCss } from '../lib/dayLayers.js'
@@ -1415,6 +1415,11 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const [deleted, setDeleted] = useState(()=>{
     try { return JSON.parse(localStorage.getItem('vivian_deleted_'+todayKey())||'[]') } catch { return [] }
   })
+  // Tasks you said to keep on a day Bloom was cutting to catch up (see behindPlan).
+  const [keptToday, setKeptToday] = useState(()=>{
+    try { return JSON.parse(localStorage.getItem('bloom_keep_'+todayKey())||'[]') } catch { return [] }
+  })
+  const keepOne = (id) => setKeptToday(prev => { const next = prev.includes(id) ? prev : [...prev, id]; try { localStorage.setItem('bloom_keep_' + dateKey, JSON.stringify(next)) } catch {} return next })
   // time overrides: { taskId: newMins } — applied when user shifts a task
   const [timeOverrides, setTimeOverrides] = useState(()=>{
     try { return JSON.parse(localStorage.getItem('vivian_timeshift_'+todayKey())||'{}') } catch { return {} }
@@ -1485,6 +1490,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const ro = k => { try { return JSON.parse(localStorage.getItem(k) || '{}') } catch { return {} } }
     setCustomTasks(ra('vivian_custom_' + viewDate))
     setDeleted(ra('vivian_deleted_' + viewDate))
+    setKeptToday(ra('bloom_keep_' + viewDate))
     setTimeOverrides(ro('vivian_timeshift_' + viewDate))
   }, [viewDate])
   // Moved times are carried between your devices (lib/dayMoves.js): send this
@@ -1511,7 +1517,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // listed under the place line so one can be put back.
   const hiddenHere = recurringOccurrencesForDate(recurringTasks, dateKey, recurringExceptions).filter(t => deleted.includes(t.id))
   const putBack = (id) => setDeleted(prev => { const next = prev.filter(x => x !== id); try { localStorage.setItem('vivian_deleted_' + dateKey, JSON.stringify(next)) } catch {} return next })
-  const templateTodos = recurringOccurrencesForDate(recurringTasks, dateKey, recurringExceptions)
+  const templateTodosAll = recurringOccurrencesForDate(recurringTasks, dateKey, recurringExceptions)
     .filter(t=>!deleted.includes(t.id))
     // Merge in an arrival-started timestamp (set when you reach the task's
     // location), so a located recurring task shows live progress like a one-off.
@@ -1549,7 +1555,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const woke0 = firstUseOn(appUse, dayStart0)
   const wokeMin0 = woke0 == null ? null : Math.round((woke0 - dayStart0) / 60000)
   const arrivedMins = (x) => { if (!x.startExact || !x.startedAt) return null; const d = new Date(x.startedAt); return d.getTime() >= dayStart0 && d.getTime() < dayStart0 + 86400000 ? d.getHours() * 60 + d.getMinutes() : null }
-  const moved = saneMoves(timeOverrides, templateTodos.map(o => ({ id: o.id, base: o._time ? hhmmToMins(o._time) : null, dur: o._dur || 0, isBlock: !!o.block, arrived: o.block ? arrivedMins(o) : null })), wokeMin0)
+  const moved = saneMoves(timeOverrides, templateTodosAll.map(o => ({ id: o.id, base: o._time ? hhmmToMins(o._time) : null, dur: o._dur || 0, isBlock: !!o.block, arrived: o.block ? arrivedMins(o) : null })), wokeMin0)
   let arrivalShift = {}
   const blockStart = (id, baseMins) => (moved[id] != null ? moved[id] : arrivalShift[id] != null ? arrivalShift[id] : baseMins)
   // A located block (Work at the office) runs on where you are, not the clock:
@@ -1567,7 +1573,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   {
     const woke = firstUseOn(appUse, new Date(dateKey + 'T00:00:00').getTime())
     if (woke != null) {
-      arrivalShift = wakeShifts(templateTodos.map(o => ({ id: o.id, base: o._time ? hhmmToMins(o._time) : null, dur: o._dur || 0, moved: moved[o.id] != null, fixed: o.fixed, tag: o.tag, isBlock: !!o.block })),
+      arrivalShift = wakeShifts(templateTodosAll.map(o => ({ id: o.id, base: o._time ? hhmmToMins(o._time) : null, dur: o._dur || 0, moved: moved[o.id] != null, fixed: o.fixed, tag: o.tag, isBlock: !!o.block })),
         Math.round((woke - new Date(dateKey + 'T00:00:00').getTime()) / 60000))
     }
   }
@@ -1578,7 +1584,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // you have already moved yourself today. It is worked out, not saved, so it
   // undoes itself if the arrival is corrected.
   {
-    const late = [...templateTodos, ...todayCommitments].filter(x => x.block && x.startExact).map(x => {
+    const late = [...templateTodosAll, ...todayCommitments].filter(x => x.block && x.startExact).map(x => {
       const base = x._time != null ? hhmmToMins(x._time) : x.time ? hhmmToMins(x.time) : null
       const dur = x._dur || x.durationMins || 0
       const arrived = stampMins(x.startedAt)
@@ -1588,9 +1594,25 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     }).filter(Boolean)
     if (late.length) {
       // Arriving is a harder fact than waking: inside that block it wins.
-      arrivalShift = { ...arrivalShift, ...arrivalShifts(late, templateTodos.map(o => ({ id: o.id, base: o._time ? hhmmToMins(o._time) : null, moved: moved[o.id] != null, fixed: o.fixed, tag: o.tag }))) }
+      arrivalShift = { ...arrivalShift, ...arrivalShifts(late, templateTodosAll.map(o => ({ id: o.id, base: o._time ? hhmmToMins(o._time) : null, moved: moved[o.id] != null, fixed: o.fixed, tag: o.tag }))) }
     }
   }
+  // Running behind with something fixed ahead: what was slid and now lands on
+  // a fixed thing is cut for the day if it can be, or steps to just after it
+  // if it can't (lib/fixed.js behindPlan). Worked out, never saved; "Keep" on
+  // the day's note puts a cut one back, stepping around instead.
+  let cutBehind = []
+  if (Object.keys(arrivalShift).length) {
+    const fixedToday = [
+      ...templateTodosAll.filter(o => o._time && isFixed(o)).map(o => { const st = moved[o.id] != null ? moved[o.id] : hhmmToMins(o._time); return { start: st, end: st + (o._dur || 30) } }),
+      ...todayCommitments.filter(c => c.time && !c.block && isFixed({ fixed: c.fixed, tag: c.cat })).map(c => ({ start: hhmmToMins(c.time), end: hhmmToMins(c.time) + (c.durationMins || 30) })),
+    ]
+    const plan = behindPlan(arrivalShift, templateTodosAll.map(o => ({ id: o.id, dur: o._dur || 0, tag: o.tag, med: isMedSync(o.id), isBlock: !!o.block, keep: keptToday.includes(o.id) })), fixedToday)
+    arrivalShift = plan.shifts
+    cutBehind = templateTodosAll.filter(o => plan.cut.includes(o.id))
+  }
+  const cutIds = new Set(cutBehind.map(o => o.id))
+  const templateTodos = cutIds.size ? templateTodosAll.filter(o => !cutIds.has(o.id)) : templateTodosAll
   // The open app's first sighting isn't an arrival: opening Bloom at 2pm after
   // a morning at work only says you were there by then. So a sighting moves
   // the block earlier (you got in early) but never later; a Shortcut's
@@ -3317,6 +3339,24 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       )}
       {/* Where you are and where you've been now lives in Informatics → Places,
           and in the side tab's places lane; the day itself stays clear of it. */}
+      {/* Cut to catch up: what was slid and landed on something fixed. Said
+          plainly, once, with a way to keep each. */}
+      {cutBehind.length > 0 && (
+        <details data-testid="cut-behind" style={{ margin:'0 0 12px', padding:'10px 14px', borderRadius:16, background:'var(--card, white)', border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif' }}>
+          <summary style={{ cursor:'pointer', fontSize:13.5, color:'var(--text)' }}>
+            <b style={{ fontWeight:650 }}>{cutBehind.length} cut to catch up</b>
+            <span style={{ color:'var(--muted)', fontSize:12.5 }}> · {cutBehind.slice(0, 3).map(t => (t.title || t.text || 'Task')).join(', ')}{cutBehind.length > 3 ? '…' : ''}</span>
+          </summary>
+          {cutBehind.map(t => (
+            <div key={t.id} style={{ display:'flex', alignItems:'center', gap:10, padding:'8px 0 0', fontSize:13.5 }}>
+              <span style={{ flex:1, minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{t.title || t.text || 'Task'}</span>
+              <button type="button" data-testid="keep-cut" onClick={() => keepOne(t.id)}
+                style={{ border:'1.5px solid var(--forest)', background:'#fff', color:'var(--forest)', borderRadius:999, padding:'4px 11px', fontFamily:'inherit', fontSize:12, fontWeight:600, cursor:'pointer', flexShrink:0 }}>Keep</button>
+            </div>
+          ))}
+          <div style={{ fontSize:11, color:'var(--muted)', marginTop:8, lineHeight:1.45 }}>You are running behind and these would have landed on something fixed. Work and medication are never cut; they move to just after it.</div>
+        </details>
+      )}
       {hiddenHere.length > 0 && (
         <details data-testid="hidden-here" style={{ margin:'0 0 12px', padding:'10px 14px', borderRadius:16, background:'var(--card, white)', border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif' }}>
           <summary style={{ cursor:'pointer', fontSize:13.5, color:'var(--text)' }}>

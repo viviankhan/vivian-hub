@@ -103,4 +103,21 @@ console.log('— what was that for? —')
   eq('a quarter of an hour or more in one app, just ended: asked once, with its length', [a?.app, a?.mins, Math.round((now - a.e) / 60000)], ['ChatGPT', 38, 20])
   eq('short uses, one still going, one already asked, or switched off: not asked', [ask([{ app: 'Claude', s: m(15), e: m(12) }]), ask([{ app: 'ChatGPT', s: m(40), e: m(1) }]), ask(long, { [a.key]: 1 }), ask(long, {}, { askApps: false })], [null, null, null, null])
 }
+console.log('— running behind, with something fixed ahead —')
+{
+  // Tomorrow: woke an hour late; seminar 10–11 and reception 11–3 are fixed.
+  const tasks = [
+    { id: 'rise', dur: 15, tag: 'personal' }, { id: 'walk', dur: 20, tag: 'personal' }, { id: 'bfast', dur: 15, tag: 'personal' },
+    { id: 'comps', dur: 60, tag: 'career' }, { id: 'email', dur: 15, tag: 'career' }, { id: 'meds', dur: 15, tag: 'health', med: true }, { id: 'work', dur: 550, tag: 'career', isBlock: true },
+  ]
+  const fixed = [{ start: 600, end: 660 }, { start: 660, end: 900 }]
+  const slid = { rise: 480, walk: 495, bfast: 515, comps: 570, email: 630, meds: 640, work: 570 }
+  const plan = F.behindPlan(slid, tasks, fixed)
+  eq('work that lands on the seminar steps to after the fixed things; nothing that fits is touched', [plan.shifts.rise, plan.shifts.walk, plan.shifts.bfast, plan.shifts.comps, plan.shifts.email, plan.shifts.meds, plan.shifts.work, plan.cut], [480, 495, 515, 900, 900, 900, 570, []])
+  // Woke at 9:30: the morning itself now lands on the seminar.
+  const later = F.behindPlan({ rise: 570, walk: 585, bfast: 605 }, tasks, fixed)
+  eq('a walk and breakfast that would land on it are cut; what fits before it stays', [later.cut, later.shifts], [['walk', 'bfast'], { rise: 570 }])
+  eq('one you said to keep is not cut: it steps around instead', F.behindPlan({ bfast: 605 }, [{ id: 'bfast', dur: 15, tag: 'personal', keep: true }], fixed), { shifts: { bfast: 900 }, cut: [] })
+  eq('nothing fixed that day: nothing changes', F.behindPlan(slid, tasks, []), { shifts: slid, cut: [] })
+}
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)
