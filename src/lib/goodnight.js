@@ -25,7 +25,9 @@ export const DEFAULT_BEDTIME = '23:00'
 // The bedtime that ends the day `date`. A time from noon on is that evening;
 // before noon it is the small hours after it (00:30 ends the day before).
 export function bedMsFor(date, bedtime = DEFAULT_BEDTIME) {
-  return atHour(date, 24) + clockOffsetMins(bedtime) * MIN
+  // By the wall clock, not by minutes added to midnight, so it stays at the time
+  // you set on the nights the clocks change.
+  return atHour(date, 24 + clockOffsetMins(bedtime) / 60)
 }
 
 // Is it time? → { date, at, bedMs } for the day being closed, or null.
@@ -171,15 +173,19 @@ export function parseLiftReply(text) {
 //   tasks:      the day's planned things [{ title, startMs, endMs, done }] (no time blocks)
 //   checkins:   wellness check-ins [{ date, ts, mood, moodFine }]   (mood 1 low … 5 high)
 //   activities: names of things Bloom logged from places that day ['Gym', …]
+//   openUntimed: how many things on the day with no time are still unticked (they are part of the plan too)
+//   now:        the moment of asking, for tasks the clock ticks
 //   loggedDone: how many things the done-log holds for the day (ticks with no time on the plan)
 //   liftLines:  your own lines per kind of day { kind: [..] } (see LIFT_KINDS), or null
 //   glyphOf:    (title) → 'glyph:<id>' | null     (lib/glyphs.jsx suggestGlyph)
 // → { date, lines: [..], lift, badge: { glyph, metal, why }, choices: [{ glyph, why }] }
-export function dayRecap({ date, tasks = [], checkins = [], activities = [], loggedDone = 0, glyphOf = () => null, liftLines = null } = {}) {
+export function dayRecap({ date, tasks = [], checkins = [], activities = [], loggedDone = 0, openUntimed = 0, now = Date.now(), glyphOf = () => null, liftLines = null } = {}) {
   const planned = (tasks || []).filter(t => t && !t.block)
-  const done = planned.filter(t => t.done)
+  // A task ticked by the clock (t.assumed: a routine step, something inside a
+  // block) only counts once its time is over; a real tick counts at once.
+  const done = planned.filter(t => t.done && (!t.assumed || (t.endMs ?? t.startMs) <= now))
   const doneCount = Math.max(done.length, Number(loggedDone) || 0)
-  const allDone = planned.length > 0 && done.length === planned.length
+  const allDone = planned.length > 0 && done.length === planned.length && !(Number(openUntimed) > 0)
   const mine = (checkins || []).filter(c => c && c.date === date && (c.moodFine ?? c.mood) != null)
     .sort((a, b) => String(a.ts || '').localeCompare(String(b.ts || '')))
   const moods = mine.map(c => Number(c.moodFine ?? c.mood)).filter(Number.isFinite)

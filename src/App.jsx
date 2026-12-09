@@ -1222,6 +1222,19 @@ export default function App() {
     }
     return out
   }, [commitments, commitmentMeta, recurringTasksEnriched, recurringExceptions, completions, categories, routineIdSet, placeStops, dayEditsVer, lifelogVer])   // eslint-disable-line react-hooks/exhaustive-deps
+  // What is on a day with no time and still unticked. scheduledOn only holds
+  // timed things; goodnight needs these too before it says the whole plan is done.
+  const openUntimedOn = useCallback((date) => {
+    const readDay = (k, fb) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb } catch { return fb } }
+    const removed = new Set(readDay('vivian_deleted_' + date, []))
+    let n = 0
+    for (const c of commitments) if (c.date === date && !c.time && !commitmentMeta[c.id]?.block && !c.done && !completions[c.id]) n++
+    for (const o of recurringOccurrencesForDate(recurringTasksEnriched, date, recurringExceptions)) {
+      if (o._time || o.block || removed.has(o.id) || completions[`${date}_${o.id}`]) continue
+      n++
+    }
+    return n
+  }, [commitments, commitmentMeta, recurringTasksEnriched, recurringExceptions, completions, dayEditsVer])   // eslint-disable-line react-hooks/exhaustive-deps
   const locReview = useMemo(() => {
     if (loading || !placeEventsRead) return []
     const tasks = [dayKey(medNow - 86400000), dayKey(medNow)].flatMap(locatedTasksOn)
@@ -2390,7 +2403,7 @@ export default function App() {
     scheduledOn, planVer, placeStops, placeEvents,
     checkins: wlCheckins, persistCheckins: persistWlCheckins,
     effects: wlEffects, episodes: wlEpisodes, persistEpisodes: persistWlEpisodes, log,
-    addTask: (c) => addCommitment(c, { silent: true }),
+    addTask: (c) => addCommitment(c, { silent: true }), openUntimedOn,
     emotionPrefs: wlEmotions, timeLogs, addTimeLog: addTimeLog,
     // "It did happen": tick it, the same as tapping its circle on the timeline.
     markDone: (t) => syncToggle(t.id, t.title, t.cat, t.kind === 'commitment' ? null : t.date, true),

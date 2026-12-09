@@ -32,6 +32,12 @@ eq('said already: not again', due('2026-12-09T22:58', '23:00', (d) => d === '202
   eq('past tonight’s moment: tomorrow first', G.upcomingGoodnights({ now: ms('2026-12-09T22:56'), bedtime: '23:00', days: 2 })[0].date, '2026-12-10')
 }
 
+{
+  // Chicago springs forward at 2 AM on 2026-03-08 and falls back on 2026-11-01.
+  const hm = (t) => new Date(t).toTimeString().slice(0, 5)
+  eq('a 3:30 AM bedtime is 3:30 by the clock on the night the clocks go forward', [hm(G.bedMsFor('2026-03-07', '03:30')), hm(G.bedMsFor('2026-10-31', '03:30')), hm(G.bedMsFor('2026-03-07', '23:00'))], ['03:30', '03:30', '23:00'])
+}
+
 console.log('\n— what it says —')
 const glyphOf = (t) => (/mcat/i.test(t) ? 'glyph:book' : /gym/i.test(t) ? 'glyph:dumbbell' : null)
 const task = (title, h, mins, done) => ({ title, startMs: ms(`2026-12-09T${h}:00`), endMs: ms(`2026-12-09T${h}:00`) + mins * 60000, done })
@@ -58,6 +64,18 @@ const task = (title, h, mins, done) => ({ title, startMs: ms(`2026-12-09T${h}:00
   eq('nothing recorded: says so, kindly, and still a coin', [r.lines, r.badge.glyph, r.badge.metal], [['Not much got written down today.'], 'glyph:sparkle', 'rose'])
   const up = G.dayRecap({ date: '2026-12-09', glyphOf, checkins: [{ date: '2026-12-09', ts: '2026-12-09T09:00', mood: 2 }, { date: '2026-12-09', ts: '2026-12-09T20:00', mood: 4 }] })
   eq('a mood that rose is noticed', up.lines[0], 'You kept checking in with yourself, and the day ended lighter than it began.')
+}
+
+console.log('\n— not claiming more than happened —')
+{
+  const now = ms('2026-12-09T22:55')
+  const routine = { ...task('Bedtime routine', '23', 30, true), assumed: true }
+  const early = G.dayRecap({ date: '2026-12-09', glyphOf, now, tasks: [routine] })
+  eq('a step the clock will tick at 11 is not finished at 10:55', [early.kind, early.lines], ['quiet', ['Not much got written down today.']])
+  eq('once its time is over it counts', G.dayRecap({ date: '2026-12-09', glyphOf, now: ms('2026-12-09T23:31'), tasks: [routine] }).kind, 'allDone')
+  eq('a real tick counts whenever it was made', G.dayRecap({ date: '2026-12-09', glyphOf, now, tasks: [task('Bedtime routine', '23', 30, true)] }).kind, 'allDone')
+  const r = G.dayRecap({ date: '2026-12-09', glyphOf, now, openUntimed: 1, tasks: [task('Study', '17', 45, true)] })
+  eq('an unticked thing with no time means the plan is not all done', [r.kind, r.lines[0]], ['mostDone', 'You got Study done.'])
 }
 
 console.log('\n— your own words, by way of ChatGPT —')

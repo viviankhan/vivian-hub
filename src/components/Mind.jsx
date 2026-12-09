@@ -63,7 +63,7 @@ export function useMindWatch({
   ready, now, blocked = false,
   scheduledOn, planVer = null, placeStops = [], placeEvents = [],
   checkins = [], persistCheckins, effects = null, episodes = [], log = [],
-  emotionPrefs = null, timeLogs = [], addTimeLog, markDone, persistEpisodes = null, addTask = null,
+  emotionPrefs = null, timeLogs = [], addTimeLog, markDone, persistEpisodes = null, addTask = null, openUntimedOn = null,
 }) {
   // ── The synced blob ──────────────────────────────────────────
   const [mind, setMind_] = useState(null)
@@ -404,6 +404,8 @@ export function useMindWatch({
   // holds the day while its goodnight is on screen, so saving the coin (which
   // marks the night as said) doesn't take the screen away mid-fade.
   const [nightOpen, setNightOpen] = useState(null)
+  const openUntimedRef = useRef(openUntimedOn)
+  openUntimedRef.current = openUntimedOn
   const [nightForced, setNightForced] = useState(false)
   const badges = mind?.badges
   const nightSeen = useCallback((date) => !!(mind?.badges || {})[date] || `goodnight:${date}` in (mind?.answered || {}), [mind?.badges, mind?.answered])
@@ -419,9 +421,10 @@ export function useMindWatch({
       checkins,
       activities: (timeLogs || []).filter(t => t.via === 'place' && t.date === nightDate).map(t => t.title),
       loggedDone: (log || []).filter(e => (e.date || (e.ts ? String(e.ts).slice(0, 10) : '')) === nightDate).length,
+      openUntimed: openUntimedRef.current ? openUntimedRef.current(nightDate) : 0, now,
       glyphOf: suggestGlyph, liftLines: normalizeLiftLines(mind.liftLines),
     })
-  }, [nightDate, !!mind, mind?.liftLines, planVer, checkins, timeLogs, log])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [nightDate, !!mind, mind?.liftLines, planVer, checkins, timeLogs, log, Math.floor(now / 60000)])   // eslint-disable-line react-hooks/exhaustive-deps
   const saveBadge = useCallback((date, badge) => saveMind(m => ({ ...m, badges: { ...(m.badges || {}), [date]: { ...badge, at: Date.now() } } })), [saveMind])
   // The reminder for it, so it reaches you with Bloom closed (lib/notifications.js).
   // It can only say that the recap is ready: the day isn't over when it is queued.
