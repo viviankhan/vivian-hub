@@ -20,6 +20,7 @@ on:
     paths:
       - 'supabase/functions/place-hook/**'
       - 'supabase/functions/web-sync/**'
+      - 'supabase/functions/parse-event/**'
       - 'supabase_web_sync.sql'
       - 'supabase/config.toml'
       - 'supabase_phone_signals.sql'
@@ -75,6 +76,11 @@ jobs:
             cat out.json; exit 1
           fi
           echo "SQL applied."
+      # The ✨ assistant. Its prompt is half of how it behaves, so a change to
+      # it has to ship with the app change that relies on it.
+      - name: Deploy parse-event
+        if: steps.have.outputs.ok == 'yes'
+        run: supabase functions deploy parse-event --project-ref "${{ steps.have.outputs.ref }}"
       - name: Deploy web-sync
         if: steps.have.outputs.ok == 'yes'
         run: supabase functions deploy web-sync --project-ref "${{ steps.have.outputs.ref }}"

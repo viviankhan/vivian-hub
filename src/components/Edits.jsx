@@ -5,6 +5,19 @@
 const EDIT_LOG = [
   {
     date: '2026-12-09',
+    summary: 'The ✨ assistant can move one day of a repeating task',
+    changes: [
+      'The assistant now sees each day your repeating tasks land on over the next two weeks, not only one-off tasks. Ask it to move this week\'s lab work and it finds the tasks even when they are set up to repeat',
+      'Moving one of those days moves that day only. The rest of the series stays where it was, the same as editing "this occurrence" yourself',
+      'It can cancel a task for a day too, when it is not happening and is not moving anywhere',
+      'Tell it which day each step now happens ("run Wednesday, prep Thursday, run Friday") and it puts each task on the day of its step. A booking you name ("I booked the Cytek 12–5 Friday") is where that day\'s instrument tasks go, in their usual order',
+      'Between midnight and 5 AM, "today" means the day you are finishing, and the plan says which date it took "today" to be',
+      'Each suggested move shows where the task was and where it goes, like: Move "Run flow, round 2" Fri, Dec 11 → 1:00 PM (that day only)',
+      'The assistant is also told each task\'s label, length and note, so a request about a kind of work finds tasks whose titles don\'t say so',
+    ]
+  },
+  {
+    date: '2026-12-09',
     summary: 'The blob says what your day actually holds',
     changes: [
       'Tap the blob on Today and it tells you what is on now, what is done and what is still open, by name, instead of a general line',

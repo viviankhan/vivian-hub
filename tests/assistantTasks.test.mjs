@@ -1,5 +1,5 @@
 // Which tasks the assistant is shown (src/lib/parseEvent.js: pickAssistantTasks).
-// With more than 150, the ones a request is likely about must make the cut.
+// With more than the cap (MAX_ASSISTANT_TASKS), the ones a request is likely about must make the cut.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
@@ -19,13 +19,13 @@ const eq = (name, got, want) => {
 }
 const today = '2026-11-04'
 
-console.log('\n— 271 tasks, this week\'s coffee added late (#232) —')
-const old = Array.from({ length: 231 }, (_, i) => ({ id: 'o' + i, title: 'old ' + i, date: '2026-0' + (1 + (i % 8)) + '-10', done: i % 2 === 0 }))
+console.log('\n— more tasks than the cap, this week\'s coffee added late (#232) —')
+const old = Array.from({ length: P.MAX_ASSISTANT_TASKS + 81 }, (_, i) => ({ id: 'o' + i, title: 'old ' + i, date: '2026-0' + (1 + (i % 8)) + '-10', done: i % 2 === 0 }))
 const coffee = { id: 'c-bravo', title: 'Coffee at Bravo', date: '2026-11-05', time: '08:30:00', done: false }
 const later = Array.from({ length: 39 }, (_, i) => ({ id: 'l' + i, title: 'later ' + i, date: '2026-12-' + String(1 + (i % 28)).padStart(2, '0'), done: false }))
 const all = [...old, coffee, ...later]
 const picked = P.pickAssistantTasks(all, today)
-eq('sends at most 150', picked.length, 150)
+eq('sends at most the cap', picked.length, P.MAX_ASSISTANT_TASKS)
 eq('the coffee is sent', picked.some(t => t.id === 'c-bravo'), true)
 eq('soonest upcoming first', picked[0].id, 'c-bravo')
 eq('every upcoming task is sent', later.every(l => picked.some(t => t.id === l.id)), true)

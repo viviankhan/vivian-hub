@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { recurringOccurrencesForDate, taskSegments, occKey, recurringActiveOn, splitTimePrefix } from '../lib/occurrences.js'
+import { seriesTasksForAssistant, seriesActionEffect, parseOccTaskId } from '../lib/assistantSeries.js'
 import { findSlots } from '../lib/scheduler.js'
 import { Icon } from './IconPicker.jsx'
 import SavedTasks from './SavedTasks.jsx'
@@ -2949,9 +2950,25 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     title: c.text || '',
     date: c.date || '',
     time: c.time || '',
+    // Category, length and a bit of the note let a request about a kind of
+    // work ("my experiments", "anything on the flow") find tasks whose titles
+    // don't say so, and move them without guessing how long they take.
+    ...(c.cat ? { categoryIds: [c.cat] } : {}),
+    ...(c.durationMins ? { durationMins: c.durationMins } : {}),
+    ...(c.fixed != null ? { fixed: !!c.fixed } : {}),
+    // Notes on a one-off live in `description`; `note` is the older field.
+    ...((c.description || c.note) ? { note: String(c.description || c.note).slice(0, 160) } : {}),
     done: !!(todos[c.id] || weekState[c.id] || c.done),
     subtasks: Array.isArray(c.subtasks) ? c.subtasks.map(s => ({ text: s.text, done: !!s.done })) : [],
-  })), [commitments, todos, weekState])
+  // Plus each day a repeating task lands on over the next two weeks, so "move
+  // this week's experiments" can find a lab week that's set up as a series
+  // (lib/assistantSeries.js). Moving one of those moves that day only.
+  })).concat(seriesTasksForAssistant(recurringTasks, recurringExceptions || {}, todayKey(), {
+    // A day of a series that's already ticked off goes as done, so "move the
+    // rest of the week" never moves (and un-ticks) work that's finished.
+    isDone: (id, date) => !!(todos[date + '_' + id] || weekState[date + '_' + id]),
+  })),
+  [commitments, todos, weekState, recurringTasks, recurringExceptions])
 
   // The assistant's queue runs here in the background: whatever you sent it
   // is read while you get on with things (or leave), and lands in the queue
@@ -3012,6 +3029,21 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       return new Date(y, m - 1, d, hh, mm).getTime() + (a.durationMins || 0) * 60000 <= Date.now()
     }
     (actions || []).forEach((a, idx) => {
+      if (parseOccTaskId(a && a.taskId)) {
+        // One day of a repeating task: move, cancel, or tick off that day only,
+        // the way the edit sheet's "this occurrence" does.
+        const ref = parseOccTaskId(a.taskId)
+        if (a.kind === 'setDone') {
+          const tmpl = (recurringTasks || []).find(t => t.id === ref.recurringId)
+          if (tmpl && syncToggle) syncToggle(tmpl.id, tmpl.label, tmpl.cat || tmpl.tag, ref.date, !!a.done)
+          return
+        }
+        const eff = seriesActionEffect(a, recurringTasks, recurringExceptions || {})
+        if (!eff) return
+        eff.skip.forEach(x => skipRecurringOccurrence && skipRecurringOccurrence(x.recurringId, x.date, { silent: true }))
+        if (eff.add && addCommitment) addCommitment(eff.add)
+        return
+      }
       if (a.kind === 'create' && a.repeat && addRecurringTask) {
         // A repeating task (a birthday, "gym every Mon & Thu") becomes a real
         // recurring series — the same template the add sheet's Repeat makes.
@@ -3090,6 +3122,9 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       } else if (a.kind === 'setDone') {
         const c = (commitments || []).find(x => x.id === a.taskId)
         if (c && syncToggle) syncToggle(a.taskId, c.text, c.cat, null, !!a.done)
+      } else if (a.kind === 'skip') {
+        // Cancelling a one-off task.
+        if (deleteCommitment && (commitments || []).some(c => c.id === a.taskId)) deleteCommitment(a.taskId)
       } else if (a.kind === 'reschedule') {
         if (!updateCommitment) return
         const changes = {}
