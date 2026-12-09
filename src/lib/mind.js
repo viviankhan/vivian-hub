@@ -39,6 +39,8 @@ export const DEFAULT_MIND_RULES = {
   logPlaces: true,
   goodnight: true,           // Bloom asks to go to sleep 8½ hours before you wake: a check-in, a recap, a goodnight (lib/goodnight.js)
   wakeTime: '',              // when you wake. Unset until you pick one; nothing is shown or sent before that
+  care: true,                // the night routine check-ins (lib/careRoutine.js)
+  careItems: ['dinner', 'workout', 'shower', 'meds', 'clothes', 'face', 'teeth'],   // which ones are asked about
   sleepShortcut: '',         // the name of a Shortcut on the phone that Bloom opens after goodnight (blank: none)
 }
 
@@ -71,6 +73,8 @@ export function normalizeMind(blob) {
       goodnight: r.goodnight !== false,
       wakeTime: hhmm(r.wakeTime, DEFAULT_MIND_RULES.wakeTime),
       sleepShortcut: String(r.sleepShortcut || '').trim().slice(0, 60),
+      care: r.care !== false,
+      careItems: (Array.isArray(r.careItems) ? r.careItems : DEFAULT_MIND_RULES.careItems).filter(id => DEFAULT_MIND_RULES.careItems.includes(id)),
     },
     answered: obj(b.answered),
     nights: obj(b.nights),
@@ -83,6 +87,8 @@ export function normalizeMind(blob) {
     phases: obj(b.phases),
     badges: obj(b.badges),
     liftLines: obj(b.liftLines),   // { kind: [lines] } — your own goodnight lines per kind of day (lib/goodnight.js)   // { 'YYYY-MM-DD': { glyph, metal, why, at } } — the coin each day was given at goodnight
+    care: obj(b.care),           // { 'YYYY-MM-DD': { id: { done, at } } } — the night routine, by evening (lib/careRoutine.js)
+    careAsks: obj(b.careAsks),   // { 'YYYY-MM-DD': { id: [{ at, said }] } } — when each was asked and what you said, to learn when to ask
     mornings: obj(b.mornings),
     placeLogged: obj(b.placeLogged),
     placeAsked: obj(b.placeAsked),
@@ -94,7 +100,8 @@ export function normalizeMind(blob) {
 export function pruneMind(mind, now = Date.now()) {
   const m = normalizeMind(mind)
   const keepMs = (map, days) => Object.fromEntries(Object.entries(map).filter(([, at]) => now - (Number(at?.at ?? at) || 0) < days * 86400000))
-  return { ...m, answered: keepMs(m.answered, 21), mornings: keepMs(m.mornings, 60), placeLogged: keepMs(m.placeLogged, 30), placeAsked: keepMs(m.placeAsked, 120) }
+  const keepDays = (map, days) => Object.fromEntries(Object.entries(map).filter(([d]) => now - new Date(d + 'T12:00:00').getTime() < days * 86400000))
+  return { ...m, care: keepDays(m.care, 90), careAsks: keepDays(m.careAsks, 30), answered: keepMs(m.answered, 21), mornings: keepMs(m.mornings, 60), placeLogged: keepMs(m.placeLogged, 30), placeAsked: keepMs(m.placeAsked, 120) }
 }
 
 // ── Splitting a mantra into the phrases that fade in one at a time ─────

@@ -2740,3 +2740,12 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .gn-quote { margin: 14px 0 4px; }
 .gn-quote blockquote { margin: 0; font-family: 'Fraunces', Georgia, serif; font-size: 16px; line-height: 1.45; color: var(--forest); }
 .gn-quote figcaption { margin-top: 6px; font-size: 12px; opacity: .75; }
+/* The night routine (components/Mind.jsx CareAskSheet, CareListSheet). */
+.care-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 16px; }
+.care-item { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border);
+  background: #fff; color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer; }
+.care-item.on { background: var(--forest); border-color: var(--forest); color: var(--green-light); }
+.care-tick { display: inline-block; width: 1em; text-align: center; }
+.care-choices { margin-top: 16px; }
+.care-recap li { color: var(--muted); }
+.rail-care-memory { margin: 6px 0 0; font-size: 11px; line-height: 1.4; color: var(--muted); }

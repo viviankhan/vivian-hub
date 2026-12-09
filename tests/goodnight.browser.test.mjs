@@ -43,7 +43,7 @@ async function open({ hour = 22, minute = 56, mind = {}, plan = '', reducedMotio
     set('commitment_meta', {}); set('recurring_exceptions', {}); set('completions', {}); set('recurring_tasks_v2', []); set('recurring_meta', {})
     set('wellness_checkins', [{ id:'k1', date:'2026-12-09', ts:new Date(t(9, 15)).toISOString(), mood:4 }]); set('wellness_episodes', [])
     // Everything else Bloom might ask about is switched off, so this is only about goodnight.
-    set('wellness_mind', { since: t(1, 0), rules: { wakeTime:'07:26', askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }, ...mind })
+    set('wellness_mind', { since: t(1, 0), rules: { wakeTime:'07:26', care:false, askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }, ...mind })
     const visits = [[t(9, 8, 0), t(9, 8, 30)], [t(9, 21, 0), t(9, 21, 30)]]
     const seen = visits[1][1]
     const presence = { seen, handled: 'gap-' + Math.floor(seen / 60000), handledAt: seen, visits }
@@ -150,7 +150,7 @@ console.log('\n— the wording, from ChatGPT —')
 
 console.log('\n— other times —')
 {
-  const OFF = { askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }
+  const OFF = { care:false, askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }
   const a = await open({ hour: 21, minute: 0 })
   ok('not at nine', !(await a.page.getByTestId('rail-bang').isVisible()))
   await a.ctx.close()
@@ -195,6 +195,47 @@ console.log('\n— other times —')
   await r.page.mouse.move(350, 600); await r.page.clock.runFor(500); await r.page.waitForTimeout(300)
   ok('with reduced motion the coin stays still under the mouse', x === await tf(), `${x} | ${await tf()}`)
   await r.ctx.close()
+}
+
+console.log('\n— the night routine —')
+{
+  const ON = { askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false, goodnight:false }
+  // 10:56 PM, the routine on with teeth and a shower; a "Shower" task is on tonight's schedule.
+  const r = await open({ mind: { rules: { ...ON, careItems: ['shower', 'teeth'] } } })
+  const p = r.page
+  await p.evaluate(() => { const k = 'vivian_commitments'; const c = JSON.parse(localStorage.getItem(k)); c.push({ id:'c-sh', text:'Shower', date:'2026-12-09', time:'22:30', durationMins:20, cat:'', done:false }); localStorage.setItem(k, JSON.stringify(c)) })
+  await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500)
+  ok('no screen takes over', !(await p.locator('.mind-scrim').count()))
+  const q = p.getByTestId('care-ask')
+  ok('the blob asks one thing, beside itself', await q.isVisible() && /Have you showered yet\?/.test(await q.innerText()), await q.innerText().catch(() => ''))
+  await q.scrollIntoViewIfNeeded(); await p.waitForTimeout(300); await shot(p, '7-care-ask')
+  await p.getByTestId('care-yes').click(); await p.waitForTimeout(500)
+  const c = await read(p, 'commitments')
+  ok('a yes ticks the Shower already on the schedule', c.find(x => x.id === 'c-sh')?.done === true || !!(await read(p, 'completions'))?.['c-sh'], JSON.stringify(c.find(x => x.id === 'c-sh')))
+  ok('and is kept for the night', (await read(p, 'wellness_mind'))?.care?.['2026-12-09']?.shower?.done === true, JSON.stringify({ care: (await read(p, 'wellness_mind'))?.care, asks: (await read(p, 'wellness_mind'))?.careAsks }))
+  ok('the next question does not follow straight away', !(await q.isVisible()))
+  await p.clock.runFor(41 * 60000); await p.waitForTimeout(800)
+  ok('forty minutes on, the next one', await q.isVisible() && /brushed your teeth/.test(await q.innerText()), await q.innerText().catch(() => ''))
+  await p.getByTestId('care-yes').click(); await p.waitForTimeout(500)
+  const c2 = await read(p, 'commitments'), teeth = c2.find(x => /^c-care-teeth-/.test(x.id))
+  ok('nothing on the schedule for teeth: it is written in, done, at the time you said', !!teeth && teeth.done === true && teeth.text === 'Brushed teeth' && teeth.time === '23:37', JSON.stringify(teeth))
+  await r.ctx.close()
+}
+{
+  const ON = { askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }
+  const g = await open({ hour: 22, minute: 20, mind: { rules: { ...ON, wakeTime: '07:00', careItems: ['teeth', 'face', 'meds'] }, care: { '2026-12-08': { teeth: { done: true, at: new Date(2026, 11, 8, 23).getTime() }, meds: { done: true, at: new Date(2026, 11, 8, 22).getTime() } } } } })
+  const p = g.page
+  await p.locator('.rail-blob-btn').click({ force: true }); await p.waitForTimeout(400)
+  await p.getByTestId('rail-sleep-now').click(); await p.waitForTimeout(400)
+  ok('starting goodnight: the routine, all on one screen', await p.getByTestId('care-list').isVisible())
+  ok('with last night said back', (await p.getByTestId('care-memory').innerText()) === 'Last night you brushed your teeth and took your meds.', await p.getByTestId('care-memory').innerText().catch(() => ''))
+  await p.getByTestId('care-teeth').click(); await shot(p, '8-care-list')
+  await p.getByTestId('care-save').click(); await p.waitForTimeout(300)
+  await p.getByTestId('nudge-skip').click(); await p.waitForTimeout(300)
+  const care = await p.getByTestId('goodnight-care').innerText().catch(() => '')
+  ok('the recap has last night and tonight', /Last night: Brushed teeth, Took meds\. Not: Washed face/.test(care) === false && /Last night: Brushed teeth, Took meds/.test(care) && /Tonight: Brushed teeth\. Not: Washed face, Took meds/.test(care), care)
+  await shot(p, '9-recap-care')
+  await g.ctx.close()
 }
 
 await browser.close(); server.close()

@@ -2412,13 +2412,15 @@ export default function App() {
     if (go.view) { try { localStorage.setItem('bloom_insights_view2', go.view) } catch {} ; setInsightsNonce(n => n + 1) }
     if (go.tab) setTab(go.tab)
   }
+  // Filled in below, once syncToggle exists (see "A yes to a night routine question").
+  const logCareRef = useRef(null)
   const mindWatch = useMindWatch({
     ready: !loading && placeEventsRead, now: medNow,
     blocked: pendingMeds.length > 0 || pendingAsks.length > 0,
     scheduledOn, planVer, placeStops, placeEvents,
     checkins: wlCheckins, persistCheckins: persistWlCheckins,
     effects: wlEffects, episodes: wlEpisodes, persistEpisodes: persistWlEpisodes, log,
-    addTask: (c) => addCommitment(c, { silent: true }), openUntimedOn,
+    addTask: (c) => addCommitment(c, { silent: true }), openUntimedOn, logCare: (...a) => logCareRef.current?.(...a),
     emotionPrefs: wlEmotions, timeLogs, addTimeLog: addTimeLog,
     // "It did happen": tick it, the same as tapping its circle on the timeline.
     markDone: (t) => syncToggle(t.id, t.title, t.cat, t.kind === 'commitment' ? null : t.date, true),
@@ -2534,6 +2536,29 @@ export default function App() {
       deleteLogEntry(label, storageKey).catch(reportSaveError)
     }
   }, [completions, commitments, importedAdoptions, checkOffSubtasks])
+
+  // A yes to a night routine question goes on the schedule (lib/careRoutine.js):
+  // it ticks that evening's matching task, else a matching subtask, else it is
+  // written in as a short done item at the time you said it.
+  logCareRef.current = (date, item, at = Date.now()) => {
+    if (!item?.match) return
+    const rows = scheduledOn(date).filter(r => !r.block)
+    const task = rows.find(r => item.match.test(r.title || '') && !r.done)
+    if (task) { syncToggle(task.id, task.title, task.cat, task.kind === 'commitment' ? null : date, true); return }
+    if (rows.some(r => item.match.test(r.title || '') && r.done)) return
+    for (const c of commitments) {
+      if (c.date !== date || !Array.isArray(c.subtasks)) continue
+      const st = c.subtasks.find(x => item.match.test(x.text || ''))
+      if (st) { if (!st.done) updateCommitment(c.id, { subtasks: c.subtasks.map(x => x.id === st.id ? { ...x, done: true } : x) }, { silent: true }); return }
+    }
+    for (const o of recurringOccurrencesForDate(recurringTasksEnriched, date, recurringExceptions)) {
+      const st = (o.subtasks || []).find(x => item.match.test(x.text || ''))
+      if (st) { syncToggle(`${o.id}~${st.id}`, st.text, o.cat, date, true, { quiet: true }); return }
+    }
+    const d = new Date(at)
+    addCommitment({ id: `c-care-${item.id}-${date}`, text: item.label, date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, time: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
+      durationMins: 5, cat: '', done: true, description: 'From your night routine check-in', createdAt: new Date().toISOString() }, { silent: true })
+  }
 
   // Answers from "Did you take your meds?" (MedCheckSheet). "took" ticks the
   // dose; "now" ticks it and notes when you took it; "skip" marks it skipped
@@ -2822,7 +2847,7 @@ export default function App() {
       <main className="content">
         {tab==='today'       && <Today       {...sharedProps} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment} usualLeaveMins={usualLeave}
           locationSlot={<InboxCard items={inbox.items} onToday={inboxToday} onDone={inboxDone} onRemove={inboxRemove} />}
-          appUse={appUse} plays={mindWatch.plays} bedtime={mindWatch.bedtime} lateFacts={mindWatch.lateFacts}
+          appUse={appUse} plays={mindWatch.plays} bedtime={mindWatch.bedtime} lateFacts={mindWatch.lateFacts} careQuestion={mindWatch.careQuestion}
           placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }}
           wlCheckins={wlCheckins} persistWlCheckins={persistWlCheckins}
           wlEffects={wlEffects} persistWlEffects={persistWlEffects}

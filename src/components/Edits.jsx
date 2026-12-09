@@ -5,6 +5,19 @@
 const EDIT_LOG = [
   {
     date: '2026-12-09',
+    summary: 'Night routine check-ins: teeth, face, meds, shower, dinner, clothes, workout',
+    changes: [
+      'In the evening the blob asks one small thing beside itself, like "Have you showered yet?", with Yes, Not yet and Not tonight. It is never a screen of its own',
+      'Never a barrage: one question at a time, at least 40 minutes apart, and no more than four a night. Not yet asks again later',
+      'It learns when to ask: a quarter hour before the time you usually say yes, and later if you often say not yet',
+      'A yes goes on your schedule: it ticks a matching task (a "Shower" task, say), or a matching subtask, or writes it in as done at the time you said it',
+      'Sometimes it says a past night back: how you took care of yourself last night, or a night you skipped something and checked in low',
+      'Starting goodnight shows the whole list on one screen to tick, and the recap has last night and tonight',
+      'With notifications on, your phone gets the next question only, never all of them',
+    ]
+  },
+  {
+    date: '2026-12-09',
     summary: 'The blob says what your day actually holds',
     changes: [
       'Tap the blob on Today and it tells you what is on now, what is done and what is still open, by name, instead of a general line',

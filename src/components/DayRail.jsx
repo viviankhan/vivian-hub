@@ -156,6 +156,7 @@ export default function DayRail({
   countWaiting, onReleaseDays,
   dateKey = dayKey(), isToday = true,
   media = null,
+  careQuestion = null,   // { ask, memory, answer(said) } a night routine question (lib/careRoutine.js)
   facts = null,     // today's timeline as the blob tells it: { done, open, current, next } (lib/blobSays.js)
   bedtime = null,   // { due, start } while tonight's goodnight is waiting to be started (components/Mind.jsx)
 }) {
@@ -590,6 +591,8 @@ export default function DayRail({
   // Time to sleep: the blob thinks "Zzz" until the thought is tapped.
   const bang = isToday && !!bedtime?.due && !menu && !sheet && !moodDetail
   const nudging = isToday && !!absence && !menu && !sheet && !moodDetail && !bang
+  // A night routine question waits behind both.
+  const caring = isToday && !!careQuestion && !menu && !sheet && !moodDetail && !bang && !nudging
 
   return (
     <>
@@ -712,7 +715,7 @@ export default function DayRail({
       {/* The mind blob — only on today. It centres on the timeline's live "now"
           nodule when one is on screen, else on the fractional day scale. */}
       {isToday && (
-        <div className={`rail-blob ${nudging || bang ? 'asking' : ''}`} style={{ top: `${blobFrac * 100}%`, transform: 'translateY(-50%)' }}>
+        <div className={`rail-blob ${nudging || bang || caring ? 'asking' : ''}`} style={{ top: `${blobFrac * 100}%`, transform: 'translateY(-50%)' }}>
           <button ref={blobRef} className="rail-blob-btn" onClick={blobClick}
             onPointerDown={startHoldBlob} onPointerUp={endHoldBlob} onPointerLeave={endHoldBlob} onPointerCancel={endHoldBlob}
             onContextMenu={e => e.preventDefault()}
@@ -727,6 +730,17 @@ export default function DayRail({
           {/* You were gone longer than your rule allows, and the blob noticed.
               It asks once, quietly, beside itself — no modal, nothing dimmed —
               and either answer settles it for good. */}
+          {caring && !flash && (
+            <div className={`rail-nudge rail-care ${blobFrac > 0.5 ? 'up' : ''}`} role="status" data-testid="care-ask">
+              <p className="rail-nudge-say">{careQuestion.ask}</p>
+              {careQuestion.memory && <p className="rail-care-memory" data-testid="care-memory">{careQuestion.memory}</p>}
+              <div className="rail-nudge-btns">
+                <button className="rail-nudge-yes" data-testid="care-yes" onClick={() => careQuestion.answer('yes')}>Yes</button>
+                <button className="rail-nudge-no" data-testid="care-later" onClick={() => careQuestion.answer('later')}>Not yet</button>
+                <button className="rail-nudge-no" data-testid="care-no" onClick={() => careQuestion.answer('no')}>Not tonight</button>
+              </div>
+            </div>
+          )}
           {nudging && !flash && (
             <div className={`rail-nudge ${blobFrac > 0.5 ? 'up' : ''}`} role="status">
               <p className="rail-nudge-say">{absenceLine(absence, rules)}</p>

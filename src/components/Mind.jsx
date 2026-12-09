@@ -17,6 +17,7 @@
 // with a mood is also a check-in, so it lands on the rail and in the charts
 // with what it was about.
 // ─────────────────────────────────────────────────────────────
+import { CARE_ITEMS, careItem, eveningOf, nextCareAsk, upcomingCareAsks, careNight, careMemory } from '../lib/careRoutine.js'
 import { nextQuote, daySignals } from '../lib/blobSays.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import MoodPick from './MoodPick.jsx'
@@ -65,7 +66,7 @@ export function useMindWatch({
   ready, now, blocked = false,
   scheduledOn, planVer = null, placeStops = [], placeEvents = [],
   checkins = [], persistCheckins, effects = null, episodes = [], log = [],
-  emotionPrefs = null, timeLogs = [], addTimeLog, markDone, persistEpisodes = null, addTask = null, openUntimedOn = null,
+  emotionPrefs = null, timeLogs = [], addTimeLog, markDone, persistEpisodes = null, addTask = null, openUntimedOn = null, logCare = null,
 }) {
   // ── The synced blob ──────────────────────────────────────────
   const [mind, setMind_] = useState(null)
@@ -411,6 +412,45 @@ export function useMindWatch({
   const [nightOpen, setNightOpen] = useState(null)
   const [nightBegun, setNightBegun] = useState(null)
   const [nightAsk, setNightAsk] = useState(false)
+  // `nightCare` is true until the night routine list has been saved or skipped.
+  const [nightCare, setNightCare] = useState(false)
+
+  // ── The night routine (lib/careRoutine.js) ───────────────────
+  // One question at a time, when you usually do each thing, learned from your
+  // answers; and the whole list once more when you start goodnight.
+  const careDate = eveningOf(now)
+  const [careSnooze, setCareSnooze] = useState({})
+  const careItems = rules.care ? rules.careItems : []
+  const careAsk = useMemo(() => (mind && careItems.length ? nextCareAsk({ date: careDate, now, items: careItems, care: mind.care, asks: mind.careAsks, snoozed: careSnooze }) : null),
+    [mind?.care, mind?.careAsks, careDate, now, careItems.join(), careSnooze])   // eslint-disable-line react-hooks/exhaustive-deps
+  // said: 'yes' | 'later' | 'no'
+  const answerCare = useCallback((date, id, said, askedAt = Date.now()) => {
+    const at = Date.now()
+    if (said === 'later') setCareSnooze(s => ({ ...s, [id]: at + 45 * 60000 }))
+    if (said === 'yes' && logCare) { try { logCare(date, careItem(id), at) } catch {} }
+    saveMind(m => ({
+      ...m,
+      care: said === 'later' ? m.care : { ...(m.care || {}), [date]: { ...((m.care || {})[date] || {}), [id]: { done: said === 'yes', at } } },
+      careAsks: { ...(m.careAsks || {}), [date]: { ...((m.careAsks || {})[date] || {}), [id]: [...(((m.careAsks || {})[date] || {})[id] || []), { at: askedAt, said }] } },
+    }))
+  }, [saveMind, logCare])
+  // The list from goodnight: { id: true | false } for the ones you marked.
+  const saveCareNight = useCallback((date, marks) => saveMind(m => {
+    const at = Date.now(), night = { ...((m.care || {})[date] || {}) }
+    for (const [id, done] of Object.entries(marks)) {
+      if (done == null) continue
+      if (done && !night[id]?.done && logCare) { try { logCare(date, careItem(id), at) } catch {} }
+      night[id] = { done: !!done, at: night[id]?.done === !!done ? night[id].at : at }
+    }
+    return { ...m, care: { ...(m.care || {}), [date]: night } }
+  }), [saveMind, logCare])
+  const careQueueKey = `${careItems.join()}|${careDate}|${JSON.stringify(mind?.care?.[careDate] || {})}|${Object.keys(mind?.careAsks?.[careDate] || {}).join()}`
+  useEffect(() => {
+    if (!mind) return
+    setExtraReminders('care', upcomingCareAsks({ date: careDate, now: Date.now(), items: careItems, care: mind.care, asks: mind.careAsks }).map(a => ({
+      id: `care:${careDate}:${a.id}`, at: a.at, name: 'Bloom', body: a.ask, url: import.meta.env.BASE_URL || '/',
+    })))
+  }, [!!mind, careQueueKey])   // eslint-disable-line react-hooks/exhaustive-deps
   const openUntimedRef = useRef(openUntimedOn)
   openUntimedRef.current = openUntimedOn
   const [nightForced, setNightForced] = useState(false)
@@ -460,6 +500,12 @@ export function useMindWatch({
       ? <LateNightSheet key={prompt.key} prompt={prompt} options={options} myReasons={mind?.myReasons || []} onSave={(v) => answerNight(prompt, v)} onLater={later} onNever={() => markAnswered(prompt.keys)} />
       : <FeelingSheet key={prompt.key} prompt={prompt} today={today} options={options} onDid={(items) => { for (const i of items) { try { markDone?.(i) } catch {} } markAnswered(items.map(i => i.key)) }} onSave={(v) => answerFeeling(prompt, v)} onLater={later} onNever={() => markAnswered(prompt.keys)} />
   }
+  else if (nightBegun && nightCare && careItems.length) {
+    // Then the night routine, all of it on one screen.
+    overlay = <CareListSheet key={`care:${nightBegun}`} items={careItems} saved={mind?.care?.[nightBegun] || {}}
+      memory={careMemory({ date: nightBegun, care: mind?.care, checkins, items: careItems })}
+      onSave={(marks) => { saveCareNight(nightBegun, marks); setNightCare(false) }} onSkip={() => setNightCare(false)} />
+  }
   else if (nightBegun && nightAsk) {
     // Then the evening check-in. Skipping it goes on to the recap.
     const bed = { kind: 'bedtime', key: `bedcheck:${nightBegun}`, keys: [`bedcheck:${nightBegun}`], reason: '', date: nightBegun }
@@ -468,8 +514,8 @@ export function useMindWatch({
       onLater={() => setNightAsk(false)} onNever={() => setNightAsk(false)} />
   }
   else if (recap && nightDate && (nightOpen || nightBegun || nightForced)) {
-    const shut = () => { setNightOpen(null); setNightForced(false); setNightBegun(null); setNightAsk(false) }
-    overlay = <GoodnightSheet key={nightDate} recap={recap} saved={normalizeBadge(badges?.[nightDate])}
+    const shut = () => { setNightOpen(null); setNightForced(false); setNightBegun(null); setNightAsk(false); setNightCare(false) }
+    overlay = <GoodnightSheet key={nightDate} recap={recap} care={careItems.length ? { last: careNight({ date: shiftDay(nightDate, -1), items: careItems, care: mind?.care }), tonight: careNight({ date: nightDate, items: careItems, care: mind?.care }) } : null} saved={normalizeBadge(badges?.[nightDate])}
       onGoodnight={(badge) => { setNightOpen(nightDate); saveBadge(nightDate, badge) }}
       onPick={(badge) => saveBadge(nightDate, badge)}
       onSkip={() => { markAnswered([`goodnight:${nightDate}`]); shut() }}
@@ -557,13 +603,20 @@ export function useMindWatch({
   // `due` is when the thought shows by itself; before that it can be started from the blob's menu.
   const bedDate = nightDue?.date || (new Date(now).getHours() < 5 ? shiftDay(today, -1) : today)
   const bedtime = mind && rules.goodnight && !nightSeen(bedDate) && !nightBegun && !nightOpen && !nightForced
-    ? { date: bedDate, due: !!nightDue, start: () => { setNightBegun(bedDate); setNightAsk(true) } } : null
+    ? { date: bedDate, due: !!nightDue, start: () => { setNightBegun(bedDate); setNightAsk(true); setNightCare(true) } } : null
   // For Settings → Connections (components/Connections.jsx).
   const connect = mind ? {
     lb: mind.listenbrainz?.user || '', note: musicNote, sync: syncMusic,
     save: (lb) => saveMind(m => ({ ...m, listenbrainz: { user: lb } })),
   } : null
-  return { card, overlay, read, lastNight, plays, badges: badges || {}, bedtime, lateFacts, connect }
+  // A night routine question for the blob on Today to ask, quietly, beside
+  // itself: never a screen of its own, and not while anything else is up.
+  const careQuestion = careAsk && !overlay && !bedtime?.due ? {
+    id: careAsk.id, ask: careAsk.ask,
+    memory: careMemory({ id: careAsk.id, date: careDate, care: mind?.care, checkins, items: careItems }),
+    answer: (said) => answerCare(careDate, careAsk.id, said),
+  } : null
+  return { card, overlay, read, lastNight, plays, badges: badges || {}, bedtime, lateFacts, careQuestion, connect }
 }
 
 // Open the card's own settings at one group ('ask' | 'night' | 'morning' |
@@ -659,7 +712,7 @@ function BodySheet({ ask, effects, running, onSave, onLater, onNever }) {
 // Bloom can't lock the phone or turn on a Focus itself; a Shortcut can.
 export const shortcutLink = (name) => `shortcuts://run-shortcut?name=${encodeURIComponent(name)}`
 
-function GoodnightSheet({ recap, saved, shortcut = '', onGoodnight, onPick, onSkip, onClose }) {
+function GoodnightSheet({ recap, care = null, saved, shortcut = '', onGoodnight, onPick, onSkip, onClose }) {
   const [night, setNight] = useState(false)
   const [badge, setBadge] = useState(saved || recap.badge)
   // A new quote each time the sheet opens, fitted to the day (lib/blobSays.js).
@@ -702,6 +755,12 @@ function GoodnightSheet({ recap, saved, shortcut = '', onGoodnight, onPick, onSk
           <div className="mind-kicker">{day}</div>
           <div className="mind-title">Your day</div>
           {recap.lines.length > 0 && <ul className="mind-list" data-testid="goodnight-lines">{recap.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>}
+          {care && (care.last.done.length + care.last.not.length + care.tonight.done.length + care.tonight.not.length) > 0 && (
+            <ul className="mind-list care-recap" data-testid="goodnight-care">
+              {(care.last.done.length + care.last.not.length) > 0 && <li>Last night: {care.last.done.length ? care.last.done.join(', ') : 'none of it'}{care.last.not.length ? `. Not: ${care.last.not.join(', ')}` : ''}.</li>}
+              {(care.tonight.done.length + care.tonight.not.length) > 0 && <li>Tonight: {care.tonight.done.length ? care.tonight.done.join(', ') : 'none of it yet'}{care.tonight.not.length ? `. Not: ${care.tonight.not.join(', ')}` : ''}.</li>}
+            </ul>
+          )}
           {recap.lift
             ? <p className="gn-lift" data-testid="goodnight-lift">{recap.lift}</p>
             : quote && <figure className="gn-quote" data-testid="goodnight-quote">
@@ -805,6 +864,33 @@ function FeelingSheet({ prompt, today, options, onSave, onDid, onLater, onNever 
 }
 
 // ── A check-in Bloom asked for ─────────────────────────────────
+// ── The night routine ──────────────────────────────────────────
+// All of it at once, when you start goodnight. Tap what you did.
+function CareListSheet({ items, saved = {}, memory = '', onSave, onSkip }) {
+  const [marks, setMarks] = useState(() => Object.fromEntries(items.map(id => [id, saved[id] ? !!saved[id].done : null])))
+  const flip = (id) => setMarks(m => ({ ...m, [id]: m[id] ? false : true }))
+  return (
+    <div className="mind-scrim gn-scrim">
+      <div className="mind-sheet" role="dialog" aria-modal="true" aria-label="Tonight" data-testid="care-list">
+        <div className="mind-kicker">Night routine</div>
+        <div className="mind-title">What did you do tonight?</div>
+        {memory && <div className="mind-sub" data-testid="care-memory">{memory}</div>}
+        <div className="care-list" role="group" aria-label="Night routine">
+          {items.map(id => careItem(id)).filter(Boolean).map(item => (
+            <button key={item.id} type="button" className={`care-item ${marks[item.id] ? 'on' : ''}`} aria-pressed={!!marks[item.id]} data-testid={`care-${item.id}`} onClick={() => flip(item.id)}>
+              {marks[item.id] && <span className="care-tick" aria-hidden="true">✓</span>}{item.label}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="rail-log" data-autofocus data-testid="care-save" onClick={() => onSave(Object.fromEntries(items.map(id => [id, marks[id] == null ? false : marks[id]])))}>Save</button>
+        <div className="mind-links">
+          <button type="button" className="mind-link" data-testid="care-skip" onClick={onSkip}>Skip</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function NudgeSheet({ nudge, options, onSave, onLater, onNever, skipOnly = false }) {
   const [value, setValue] = useState({ mood: null, emotions: [], note: '' })
   return (
