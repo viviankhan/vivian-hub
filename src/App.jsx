@@ -2545,6 +2545,12 @@ export default function App() {
   // A yes to a night routine question goes on the schedule (lib/careRoutine.js):
   // it ticks that evening's matching task, else a matching subtask, else it is
   // written in as a short done item at the time you said it.
+  // A checklist change from the routine, written into the ref at once: several
+  // answers saved together each build on the one before, not on the last render.
+  const setCareSubs = (cid, subs) => {
+    commitmentMetaRef.current = { ...commitmentMetaRef.current, [cid]: { ...(commitmentMetaRef.current[cid] || {}), subtasks: subs } }
+    updateCommitment(cid, { subtasks: subs }, { silent: true })
+  }
   // Returns what it ticked or added (`via`), so a corrected answer can undo
   // exactly that and nothing you ticked yourself.
   logCareRef.current = (date, item, at = Date.now()) => {
@@ -2564,12 +2570,16 @@ export default function App() {
       const st = subs.find(x => item.match.test(x.text || ''))
       if (!st) continue
       if (st.done) return null
-      updateCommitment(c.id, { subtasks: subs.map(x => x.id === st.id ? { ...x, done: true } : x) }, { silent: true })
+      setCareSubs(c.id, subs.map(x => x.id === st.id ? { ...x, done: true } : x))
       return { kind: 'sub', cid: c.id, sid: st.id }
     }
     for (const o of recurringOccurrencesForDate(recurringTasksEnriched, date, recurringExceptions)) {
       const st = (o.subtasks || []).find(x => item.match.test(x.text || ''))
-      if (st) { syncToggle(`${o.id}~${st.id}`, st.text, o.cat, date, true, { quiet: true }); return { kind: 'toggle', id: `${o.id}~${st.id}`, label: st.text, cat: o.cat, date } }
+      if (!st) continue
+      // Already ticked by you: leave it, and don't claim it, so undoing the answer can't untick it.
+      if (completions[`${date}_${o.id}~${st.id}`]) return null
+      syncToggle(`${o.id}~${st.id}`, st.text, o.cat, date, true, { quiet: true })
+      return { kind: 'toggle', id: `${o.id}~${st.id}`, label: st.text, cat: o.cat, date }
     }
     const d = new Date(at), id = `c-care-${item.id}-${date}`
     addCommitment({ id, text: item.label, date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, time: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
@@ -2582,7 +2592,7 @@ export default function App() {
     else if (via.kind === 'toggle') syncToggle(via.id, via.label, via.cat, via.date, false, { quiet: true })
     else if (via.kind === 'sub') {
       const subs = commitmentMetaRef.current[via.cid]?.subtasks
-      if (Array.isArray(subs)) updateCommitment(via.cid, { subtasks: subs.map(x => x.id === via.sid ? { ...x, done: false } : x) }, { silent: true })
+      if (Array.isArray(subs)) setCareSubs(via.cid, subs.map(x => x.id === via.sid ? { ...x, done: false } : x))
     }
   }
 

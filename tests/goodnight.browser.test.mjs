@@ -293,6 +293,32 @@ console.log('\n— the night routine —')
   await g.ctx.close()
 }
 
+{
+  // Two answers that land on one task's checklist both stick; an item you had ticked yourself is not claimed by the routine.
+  const ON = { askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }
+  const g = await open({ hour: 22, minute: 20, mind: { rules: { ...ON, wakeTime: '07:00', careItems: ['teeth', 'face', 'clothes'] } } })
+  const p = g.page
+  await p.evaluate(() => {
+    const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+    const c = JSON.parse(localStorage.getItem('vivian_commitments')); c.push({ id:'c-eve', text:'Evening', date:'2026-12-09', time:'21:00', durationMins:20, cat:'', done:false }); set('commitments', c)
+    set('commitment_meta', { 'c-eve': { description:'', subtasks:[{ id:'e1', text:'Brush teeth', done:false }, { id:'e2', text:'Wash face', done:false }] } })
+    set('recurring_tasks_v2', [{ id:'r-night', label:'21:30 — Tomorrow prep', freq:'daily', days:[], startDate:'2026-11-01' }])
+    set('recurring_meta', { 'r-night': { freq:'daily', subtasks:[{ id:'s-cl', text:'Set out clothes' }, { id:'s-bag', text:'Pack bag' }] } })
+    set('completions', { '2026-12-09_r-night~s-cl': true })
+    localStorage.setItem('vivian_last_tab', 'today')
+  })
+  await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500)
+  await p.locator('.rail-blob-btn').dispatchEvent('click'); await p.waitForTimeout(400)
+  await p.getByTestId('rail-sleep-now').dispatchEvent('click'); await p.waitForTimeout(400)
+  for (const id of ['teeth', 'face', 'clothes']) await p.getByTestId('care-' + id).click()
+  await p.getByTestId('care-save').click(); await p.waitForTimeout(600)
+  const subs = (await read(p, 'commitment_meta'))?.['c-eve']?.subtasks || []
+  ok('teeth and face on one checklist, saved together, are both ticked', subs.every(x => x.done === true), JSON.stringify(subs))
+  const night = (await read(p, 'wellness_mind'))?.care?.['2026-12-09'] || {}
+  ok('clothes you had already ticked is kept as yours, so undoing the answer leaves it', night.clothes?.done === true && !night.clothes?.via && (await read(p, 'completions'))?.['2026-12-09_r-night~s-cl'] === true, JSON.stringify(night.clothes))
+  await g.ctx.close()
+}
+
 console.log('\n— the timeline button —')
 {
   // Opened from settings while on Insights, with more done than the recap names: the button takes you to Today.
