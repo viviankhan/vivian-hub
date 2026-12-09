@@ -14,6 +14,9 @@ export async function getWebSource() {
 }
 export async function saveWebSource({ profileId, apiKey }) {
   if (!supabase) return 'Not signed in to the cloud.'
+  // A key is one short run of plain characters. Anything else (a paragraph
+  // pasted by mistake) would be saved and then fail on every read.
+  if (!/^[\x21-\x7e]{8,200}$/.test(String(apiKey || '').trim())) return 'That doesn’t look like an API key. Copy only the key from the bottom of NextDNS’s Account page.'
   const { error } = await supabase.from('web_sync_sources').upsert({ profile_id: String(profileId || '').trim(), api_key: String(apiKey || '').trim(), last_error: null }, { onConflict: 'user_id' })
   return error ? error.message : ''
 }
