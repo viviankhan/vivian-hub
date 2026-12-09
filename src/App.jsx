@@ -84,6 +84,8 @@ import { routineBlocksPlan } from './lib/routineBlocks.js'
 import { guessFixed } from './lib/fixed.js'
 import { cleanDuring } from './lib/during.js'
 import { pullDayMoves } from './lib/dayMoves.js'
+import { startBloomUse, pullBloomUse, bloomUseNow, BLOOM_USE_EVENT } from './lib/bloomUse.js'
+import { bloomAppSessions } from './lib/bloomUsePure.js'
 import { getSavedPlaces, getRecentPlaces, onSavedPlaces } from './lib/places.js'
 import { startVisitTracking, setExtraPlaces, setCheckinStops, getVisits, VISITS_EVENT } from './lib/visits.js'
 import { loadLifelog, isMedSync, setDayNote, getDayNote } from './lib/lifelog.js'
@@ -1025,8 +1027,17 @@ export default function App() {
     ].filter(l => l && l.name && Number.isFinite(l.lat) && Number.isFinite(l.lng))
     return checkinStops(placeEvents, [...placeList, ...taskPlaces], { now: stopsNow })
   }, [placeEvents, placeList, commitmentMeta, recurringTaskRows, recurringMeta, stopsNow])
-  // App use the phone reported itself (lib/usage.js): for the day's phone line and Informatics.
-  const appUse = useMemo(() => appSessions(placeEvents), [placeEvents])
+  // Time in Bloom itself, which Bloom notes on its own (lib/bloomUse.js).
+  const [bloomUse, setBloomUse] = useState(() => bloomUseNow())
+  useEffect(() => {
+    const onUse = () => setBloomUse(bloomUseNow())
+    window.addEventListener(BLOOM_USE_EVENT, onUse)
+    startBloomUse()
+    return () => window.removeEventListener(BLOOM_USE_EVENT, onUse)
+  }, [])
+  // App use the phone reported itself (lib/usage.js), and time in Bloom: for
+  // the day's phone line and Informatics.
+  const appUse = useMemo(() => [...appSessions(placeEvents), ...bloomAppSessions(bloomUse)].sort((a, b) => a.s - b.s), [placeEvents, bloomUse])
   const placeByOcc = useMemo(() => {
     const located = [
       ...Object.entries(commitmentMeta || {}).filter(([, m]) => m?.location?.autoStart).map(([id, m]) => ({ id, location: m.location })),
@@ -1710,7 +1721,8 @@ export default function App() {
   useEffect(() => {
     if (loading) return
     pullDayMoves()
-    const onVis = () => { if (document.visibilityState === 'visible') pullDayMoves() }
+    pullBloomUse()
+    const onVis = () => { if (document.visibilityState === 'visible') { pullDayMoves(); pullBloomUse() } }
     document.addEventListener('visibilitychange', onVis)
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [loading])

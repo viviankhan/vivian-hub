@@ -5,6 +5,18 @@
 const EDIT_LOG = [
   {
     date: '2026-12-09',
+    summary: 'Drag a task to a new time; tap a pill or a block\'s icon to open it; time in Bloom is recorded',
+    changes: [
+      'Tap a task\'s coloured pill to open it, the same as tapping its name',
+      'Press and hold a pill, then drag it up or down the day. The time it will land on shows above it as you go, in 5-minute steps. Let go and only that task moves; a repeating one moves for that day only. Undo puts it back. Near the top or bottom of the screen the day scrolls along with you',
+      'A quick swipe that starts on a pill still scrolls the day',
+      'Tap a time block\'s round icon to open the block. Its other actions (clear from today, delete) are on its name now',
+      'A block\'s icon, check circle and collapse button are a little bigger, and each takes a tap across a fingertip-sized square around it',
+      'Time spent in Bloom is recorded, from when it comes to the front to when it goes to the back, on every device you use it on. It shows as "Bloom" alongside the apps your phone already reports: on the day\'s layers and in Informatics. A few seconds is not counted, and a computer tab left open counts three hours at most',
+    ]
+  },
+  {
+    date: '2026-12-09',
     summary: 'Two things at the same time are drawn side by side; a block\'s header stays on one line',
     changes: [
       'When something starts while another thing is still going (a reception 11–3 and a lab run from 12), the first one\'s pill now stops where the second starts. The rest of it carries on as a thin bar in its colour down the left of the second, to where it ends. Before, the lab run sat under the whole four-hour pill, as if it started at 3',
