@@ -5,6 +5,18 @@
 const EDIT_LOG = [
   {
     date: '2026-12-09',
+    summary: 'Drag a task to a new time; tap a pill or a block\'s icon to open it; time in Bloom is recorded',
+    changes: [
+      'Tap a task\'s coloured pill to open it, the same as tapping its name',
+      'Press and hold a pill, then drag it up or down the day. The time it will land on shows above it as you go, in 5-minute steps. Let go and only that task moves; a repeating one moves for that day only. Undo puts it back. Near the top or bottom of the screen the day scrolls along with you',
+      'A quick swipe that starts on a pill still scrolls the day',
+      'Tap a time block\'s round icon to open the block. Its other actions (clear from today, delete) are on its name now',
+      'A block\'s icon, check circle and collapse button are a little bigger, and each takes a tap across a fingertip-sized square around it',
+      'Time spent in Bloom is recorded, from when it comes to the front to when it goes to the back, on every device you use it on. It shows as "Bloom" alongside the apps your phone already reports: on the day\'s layers and in Informatics. A few seconds is not counted, and a computer tab left open counts three hours at most',
+    ]
+  },
+  {
+    date: '2026-12-09',
     summary: 'Focus Now times each step',
     changes: [
       'Tap Focus Now on a task with steps and each step is a header with its own countdown and a ✓ to tap when it is done. Ticking one starts the next',
@@ -14,6 +26,18 @@ const EDIT_LOG = [
       'Every step\'s time is saved. Next time, each step starts with what it usually takes. Steps with no times yet split what is left of the task evenly',
       'Once every step has been timed twice, the task shows what its steps usually add up to, with a button to make the task that long. Nothing changes unless you tap it',
       'Leaving Focus stops the step clock. Opening it again carries on where you left off',
+    ]
+  },
+  {
+    date: '2026-12-09',
+    summary: 'Two things at the same time are drawn side by side; a block\'s header stays on one line',
+    changes: [
+      'When something starts while another thing is still going (a reception 11–3 and a lab run from 12), the first one\'s pill now stops where the second starts. The rest of it carries on as a thin bar in its colour down the left of the second, to where it ends. Before, the lab run sat under the whole four-hour pill, as if it started at 3',
+      'Something inside both of them (Check email at 12) goes in the one that started last. That one becomes the box; the other stays a plain task, with its bar running alongside the box. Before, the reception became a box with the lab run inside it, though the lab run goes on two hours longer',
+      'A block\'s name, its time and its buttons stay on one line. A long name is cut short with "…" instead of spilling onto lines of their own',
+      'The "+ Add a task in …" hint in a block is now just "+ Add a task", and it no longer sits on top of the block\'s name and time',
+      'Overlaps under 10 minutes are drawn as before',
+      'Something that starts while another thing is going only sits inside it ("meanwhile") when it is also over by the time that thing ends. Breakfast 8:35–8:50 no longer shows as happening during a walk that ends at 8:45; it has its own row',
     ]
   },
   {

@@ -39,6 +39,9 @@ const eq = (name, got, want) => {
 const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' })
 const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 } })
 const page = await ctx.newPage()
+// Every case is laid out on today's date; the clock sits at 7 AM so nothing in
+// them has already ended (an ended block folds away) whenever this runs.
+{ const d = new Date(); await page.clock.install({ time: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 7, 0) }) }
 const errors = []
 page.on('pageerror', e => errors.push(String(e)))
 page.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load resource/i.test(m.text())) errors.push('console: ' + m.text()) })
@@ -299,6 +302,71 @@ eq('so there is one row with one full-length pill', await page.$$eval('[data-tas
 eq('and it names who it is', await page.$$eval('[data-testid="companion"]', ns => /meanwhile.*Jacob/.test(ns[0].textContent)), true)
 await page.locator('[data-testid="companion-check"]').click(); await page.waitForTimeout(300)
 eq('it can be ticked on its own', (await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_commitments') || '[]'))).find(c => c.id === 'c-stn')?.done, true)
+
+// Something that starts near the end of another and runs on after it is not
+// "meanwhile" it: breakfast 8:35–8:50 does not happen during a walk that ends
+// at 8:40. It keeps its own row. (A walk of 30 minutes or more would hold the
+// coffee as a box of its own instead.)
+await seed(today => ({
+  commitments: [
+    { id:'c-walk', text:'Walk the dog', date:today, time:'08:15', durationMins:25, cat:'', done:false },
+    { id:'c-bfast', text:'Breakfast', date:today, time:'08:35', durationMins:15, cat:'', done:false },
+    { id:'c-coffee', text:'Coffee on the way', date:today, time:'08:20', durationMins:10, cat:'', done:false },
+  ],
+  commitment_meta: {}, recurring_tasks_v2: [], recurring_meta: {}, recurring_exceptions: {}, completions: {},
+}))
+eq('only what is over before the walk is sits inside it', await page.$$eval('[data-testid="companion"]', ns => ns.map(n => n.textContent.includes('Coffee on the way'))), [true])
+eq('breakfast has a row of its own', await page.locator('[data-task-row="c-bfast"]').count(), 1)
+
+// ── Two events that only partly overlap ────────────────────────
+// Vivian's Wednesday: a reception 11–3 and a lab run 12–5. They are drawn
+// side by side for the hours they share: the reception's pill stops at 12,
+// where the lab run starts, and the rest of it runs on as a slim bar beside
+// the lab run. Before, the lab run sat under the whole 4-hour pill, as if it
+// began at 3.
+console.log('\n— two events that partly overlap —')
+const wednesday = (withEmail) => new Function('today', `return {
+  commitments: [
+    { id:'c-rec', text:'Department Holiday Reception: Downtown — Hotel Ballroom', date:today, time:'11:00', durationMins:240, cat:'social', done:false },
+    { id:'c-flow', text:'Run flow, round 1', date:today, time:'12:00', durationMins:300, cat:'career', done:false },
+    ${withEmail ? "{ id:'c-mail', text:'Check email', date:today, time:'12:00', durationMins:15, cat:'career', done:false }," : ''}
+  ],
+  commitment_meta: {}, recurring_tasks_v2: [], recurring_meta: {}, recurring_exceptions: {}, completions: {},
+}`)
+await seed(wednesday(false))
+const spanOf = (id) => page.$eval(`[data-task-row="${id}"] [data-task-span]`, p => [p.dataset.smin, p.dataset.emin])
+eq('the reception’s pill stops where the lab run starts', await spanOf('c-rec'), ['660', '720'])
+eq('and the lab run’s pill is its whole five hours', await spanOf('c-flow'), ['720', '1020'])
+eq('the reception carries on as a bar beside the lab run',
+  [await page.locator('[data-task-row="c-rec"] [data-testid="run-on"]').count(), await page.locator('[data-task-row="c-flow"] [data-testid="run-on"]').count()], [1, 1])
+eq('which stops partway down it, at 3', await page.$eval('[data-task-row="c-flow"] [data-testid="run-on"]', b => b.style.bottom !== '0%' && b.style.bottom !== '0px'), true)
+eq('its time still reads 11 to 3', await page.$eval('[data-task-row="c-rec"]', r => r.innerText.includes('11:00 AM – 3:00 PM')), true)
+
+// Check email at 12 sits inside both. It goes in the lab run, which started
+// most recently; the reception stays an event, not a box around the lab run.
+await seed(wednesday(true))
+eq('the lab run holds check email, the reception holds nothing',
+  [await bandMenu('Run flow, round 1').count(), await page.locator('[data-task-row="c-rec"]').count()], [1, 1])
+eq('and the reception still runs on beside the lab run’s box',
+  await page.locator('[data-testid="run-on"]').count() >= 2, true)
+
+// A box with a long name keeps its header on one line: the name is cut short,
+// the window and the controls stay beside it, and the add hint stays clear.
+await seed(today => ({
+  commitments: [
+    { id:'c-rec', text:'Department Holiday Reception: Downtown — Hotel Ballroom', date:today, time:'11:00', durationMins:240, cat:'social', done:false },
+    { id:'c-mail', text:'Check email', date:today, time:'12:00', durationMins:15, cat:'career', done:false },
+  ],
+  commitment_meta: {}, recurring_tasks_v2: [], recurring_meta: {}, recurring_exceptions: {}, completions: {},
+}))
+const head = await page.$eval('[data-testid="band-head"]', h => ({ h: h.getBoundingClientRect().height, text: h.innerText }))
+eq('the box’s header is one line', head.h <= 34, true)
+eq('with its window on it', /11:00 AM – 3:00 PM/.test(head.text), true)
+eq('no add hint lies over the header', await page.evaluate(() => {
+  const h = document.querySelector('[data-testid="band-head"]').getBoundingClientRect()
+  return [...document.querySelectorAll('[data-testid="band-add-hint"]')].every(a => { const r = a.getBoundingClientRect(); return r.top >= h.bottom || r.bottom <= h.top })
+}), true)
+eq('and it does not repeat the long name', await page.$$eval('[data-testid="band-add-hint"]', as => as.map(a => a.textContent.trim())).then(t => t.every(x => x === '+ Add a task')), true)
 
 eq('no uncaught errors', errors, [])
 

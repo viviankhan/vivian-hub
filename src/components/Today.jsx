@@ -11,6 +11,7 @@ import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
 import { elsewhereDuring } from '../lib/placeLog.js'
 import { isFixed, fixedFor, arrivalShifts, wakeShifts, saneMoves, behindPlan } from '../lib/fixed.js'
+import { useHoldDrag, minsAtY, snapMins } from '../lib/holdDrag.js'
 import { firstUseOn } from '../lib/usage.js'
 import { pushDayMoves, dayMovesPulled, DAY_MOVES_EVENT } from '../lib/dayMoves.js'
 import { taskLook, layersFor, pillPath, bandClip, veilCss } from '../lib/dayLayers.js'
@@ -437,18 +438,65 @@ function OuterFilms({ tints }) {
 const nestLeft  = (outer) => 44 + (outer?.length || 0) * NEST_INSET
 const nestRight = (outer) => (outer?.length || 0) * NEST_INSET
 
+// Two things at once. A task still going when the next thing starts (a
+// reception 11–3, a lab run from 12) is drawn only down to where that next
+// thing starts. The rest of it runs on as a slim bar in its colour, down the
+// left of whatever comes after, to where it ends. So the reception and the lab
+// run read as side by side for the hours they share, not one after the other.
+// bars: [{ color, top, bottom, capTop, capBottom }]  top/bottom are CSS lengths
+// inside the row; capTop/capBottom round the end that starts or stops here.
+const RUN_ON_W = 5
+const RUN_ON_MIN = 10   // an overlap shorter than this is drawn as before
+function RunOnBars({ bars }) {
+  if (!bars || !bars.length) return null
+  return bars.map((b, i) => (
+    <div key={i} data-testid="run-on" aria-hidden="true"
+      style={{ position:'absolute', left:52 - RUN_ON_W - i * (RUN_ON_W + 3), width:RUN_ON_W, top:b.top, bottom:b.bottom, background:b.color, zIndex:1, pointerEvents:'none',
+        borderTopLeftRadius:b.capTop?3:0, borderTopRightRadius:b.capTop?3:0, borderBottomLeftRadius:b.capBottom?3:0, borderBottomRightRadius:b.capBottom?3:0 }} />
+  ))
+}
+// The bars a row draws for the tasks still running through it. `runners` are
+// the tasks cut short above it ({ color, end }); the row covers [s, e) minutes,
+// drawn on the same scale as every other height (spanHeight).
+function runOnBars(runners, s, e) {
+  return (runners || []).filter(r => r.end > s).map(r => {
+    const to = e > s ? Math.min(1, spanHeight(r.end - s) / spanHeight(e - s)) : 1
+    return { color:r.color, top:0, bottom:`${(1 - to) * 100}%`, capTop:false, capBottom:to < 1 }
+  })
+}
+
 // A "free time" gap between two timed tasks, with a quick Add Task. Its height
 // grows with the length of the gap, so the day reads at relative scale.
 
+// A band's buttons are small circles, but each one takes a tap anywhere in a
+// 44px square around it (the size a finger needs). The extra is a transparent
+// margin that does not push anything else along.
+const HIT = 44
+const hitBox = (size) => ({ width:HIT, height:HIT, margin:-(HIT - size) / 2, flexShrink:0, border:'none', background:'none', padding:0, display:'flex', alignItems:'center', justifyContent:'center' })
+const dot = (size, extra = {}) => ({ width:size, height:size, borderRadius:'50%', background:'rgba(255,255,255,.72)', display:'flex', alignItems:'center', justifyContent:'center', boxSizing:'border-box', ...extra })
+
 // The little round icon that marks a band — a time block or a routine. Tapping
-// it opens that container for editing.
+// it opens that container for editing. Its other actions (clear from today,
+// delete…) are on its name (BandName).
 function BandIcon({ icon, color, onEdit, title = 'Edit time block', menu = null, name = '' }) {
   return (
-    <button type="button" onClick={e=>{ e.stopPropagation(); bandTap(menu, name, onEdit) }} title={title}
-      aria-label={menu && menu.length && name ? `${name} — more actions` : title} aria-haspopup={menu && menu.length ? 'menu' : undefined}
-      style={{ width:30, height:30, flexShrink:0, borderRadius:'50%', border:'none', background:'rgba(255,255,255,.72)', cursor:onEdit?'pointer':'default', padding:0, display:'flex', alignItems:'center', justifyContent:'center' }}>
-      <Icon value={icon || 'glyph:clock'} size={16} color={color} />
+    <button type="button" data-testid="band-icon" onClick={e=>{ e.stopPropagation(); if (onEdit) onEdit(); else bandTap(menu, name, null) }} title={title}
+      aria-label={name ? `Edit ${name}` : title}
+      style={{ ...hitBox(32), cursor:(onEdit || (menu && menu.length))?'pointer':'default' }}>
+      <span style={dot(32)}><Icon value={icon || 'glyph:clock'} size={17} color={color} /></span>
     </button>
+  )
+}
+// A band's name. Tapping it brings up the band's actions.
+function BandName({ name, menu = [], onEdit = null, done = false, size = 10 }) {
+  const label = (name || 'Block').toUpperCase()
+  const can = !!(menu.length || onEdit)
+  return (
+    <button type="button" title={name} onClick={can ? (e => { e.stopPropagation(); bandTap(menu, name, onEdit) }) : undefined}
+      aria-label={menu.length ? `${name} — more actions` : undefined} aria-haspopup={menu.length ? 'menu' : undefined}
+      style={{ fontSize:size, fontWeight:800, letterSpacing:size > 10 ? .7 : .9, textTransform:'uppercase', color:'#39434F', background:'none', border:'none', fontFamily:'DM Sans,sans-serif',
+        padding:'12px 0', margin:'-12px 0', cursor:can?'pointer':'default', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', flex:'0 1 auto', minWidth:0, textAlign:'left',
+        textDecoration:done?'line-through':'none' }}>{label}</button>
   )
 }
 // The collapse/expand chevron on the right edge of a block.
@@ -456,9 +504,11 @@ function BandChevron({ collapsed, onClick }) {
   const title = collapsed ? 'Expand time block' : 'Collapse time block'
   return (
     <button type="button" onClick={e=>{ e.stopPropagation(); onClick && onClick() }} title={title} aria-label={title}
-      style={{ width:30, height:30, flexShrink:0, borderRadius:'50%', border:'none', background:'rgba(255,255,255,.72)', cursor:'pointer', padding:0, display:'flex', alignItems:'center', justifyContent:'center' }}>
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#39434F" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
-        style={{ transform: collapsed?'none':'rotate(180deg)' }}><path d="M6 9l6 6 6-6"/></svg>
+      style={{ ...hitBox(34), cursor:'pointer' }}>
+      <span style={dot(34)}>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#39434F" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
+          style={{ transform: collapsed?'none':'rotate(180deg)' }}><path d="M6 9l6 6 6-6"/></svg>
+      </span>
     </button>
   )
 }
@@ -525,14 +575,16 @@ function BandCheck({ checked, color, onToggle }) {
   return (
     <button type="button" title={title} aria-label={title} aria-pressed={checked}
       onClick={e=>{ e.stopPropagation(); if (!checked) bloomBurst(e.currentTarget); onToggle() }}
-      style={{ width:24, height:24, borderRadius:'50%', flexShrink:0, padding:0, cursor:'pointer', border:`2px solid ${color}`, background:checked?color:'rgba(255,255,255,.72)', display:'flex', alignItems:'center', justifyContent:'center' }}>
-      {checked && <span style={{ color:iconColorOn(color), fontSize:13, fontWeight:700 }}>✓</span>}
+      style={{ ...hitBox(28), cursor:'pointer' }}>
+      <span style={dot(28, { border:`2px solid ${color}`, background:checked?color:'rgba(255,255,255,.72)' })}>
+        {checked && <span style={{ color:iconColorOn(color), fontSize:14, fontWeight:700 }}>✓</span>}
+      </span>
     </button>
   )
 }
 // A block is a big area with words on it: its mood tint is gentler than a pill's.
 const BAND_VEIL = 0.5
-function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = false, menu = [], look = null, layers = null, nowAt = null }) {
+function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = false, menu = [], look = null, layers = null, nowAt = null, runOn = [] }) {
   // A block is often drawn in several pieces (one per task inside it). Drips
   // hang only off its real bottom edge, never off each piece.
   const bandShape = look?.shape === 'drippy' ? (seg.roundBottom ? 'drippy' : null) : (look?.shape || null)
@@ -543,6 +595,7 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
     return (
       <div data-time-span="1" data-smin={seg.start} data-emin={seg.end} style={{ position:'relative', minHeight:54, margin: seg.outer?.length ? 0 : '4px 0', padding: seg.outer?.length ? '4px 0' : 0, opacity: done?.7:1 }}>
         <OuterFilms tints={seg.outer} />
+        <RunOnBars bars={runOn} />
         <div style={{ position:'absolute', top: seg.outer?.length ? 4 : 0, bottom: seg.outer?.length ? 4 : 0, left:nestLeft(seg.outer), right:nestRight(seg.outer), background:seg.color, opacity: (seg.opacity ?? BLOCK_FILM_OPACITY) * (done ? 0.6 : 1), zIndex:-1, borderRadius:16 }} />
         <div style={{ position:'absolute', top:0, bottom:0, left:76.5, width:3, borderRadius:3, background:seg.color, opacity:.5, zIndex:-1 }} />
         {/* "Now" is somewhere in this folded block: the dot rides its row, as
@@ -559,10 +612,10 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
           <div onClick={onCollapse} title="Expand time block"
             style={{ flex:1, minWidth:0, paddingLeft:11, paddingRight:8, display:'flex', alignItems:'center', gap:9, cursor:'pointer', minHeight:54 }}>
             <BandIcon icon={seg.icon} color={seg.color} onEdit={onEdit} menu={menu} name={seg.label} />
-            <span style={{ fontSize:12, fontWeight:800, letterSpacing:.7, textTransform:'uppercase', color:'#39434F', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', maxWidth:'40%', textDecoration: done?'line-through':'none' }}>{label}</span>
+            <span style={{ maxWidth:'40%', minWidth:0, display:'flex' }}><BandName name={seg.label} menu={menu} onEdit={onEdit} done={done} size={12} /></span>
             {done && <span style={{ flexShrink:0, display:'inline-flex', color:'#5C8A5C' }}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>}
             <span style={{ fontSize:11, color:'var(--muted)', flexShrink:1, minWidth:0, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{done?'done · ':''}{rangeLabel(seg.start, seg.end)}{seg.count>0?` · ${seg.count} inside`:''}</span>
-            <span style={{ marginLeft:'auto', flexShrink:0, display:'flex', alignItems:'center', gap:6 }}>
+            <span style={{ marginLeft:'auto', flexShrink:0, display:'flex', alignItems:'center', gap:14 }}>
               {onToggle && <BandCheck checked={checked} color={seg.color} onToggle={onToggle} />}
               <BandChevron collapsed onClick={onCollapse} />
             </span>
@@ -578,6 +631,7 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
     <div onClick={onAdd} title="Add a task in this block" data-time-span="1" data-smin={seg.start} data-emin={seg.end}
       style={{ position:'relative', minHeight:h, cursor:'pointer' }}>
       <OuterFilms tints={seg.outer} />
+      <RunOnBars bars={runOn} />
       <div data-band-shape={bandShape || ''} style={{ position:'absolute', top: seg.roundTop?6:0, bottom: seg.roundBottom?6:0, left:nestLeft(seg.outer), right:nestRight(seg.outer), background:seg.color, opacity:seg.opacity ?? BLOCK_FILM_OPACITY, zIndex:-1,
         borderTopLeftRadius:seg.roundTop?16:0, borderTopRightRadius:seg.roundTop?16:0, borderBottomLeftRadius:seg.roundBottom?16:0, borderBottomRightRadius:seg.roundBottom?16:0,
         ...(bandShape ? { clipPath: bandClip(bandShape), WebkitClipPath: bandClip(bandShape) } : {}) }} />
@@ -593,22 +647,26 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
             (its range beside the label), so a gutter time here would be redundant. */}
         <div style={{ width:52, flexShrink:0 }} />
         {(seg.label || seg.showMenu) && (
-          <div style={{ paddingTop:9, paddingLeft:11, paddingRight:8, flex:1, minWidth:0, display:'flex', alignItems:'center', gap:8, flexWrap:'wrap' }}>
+          <div style={{ paddingTop:9, paddingLeft:11, paddingRight:8, flex:1, minWidth:0 }}>
+          {/* One line: icon, name, window, controls. A long name is cut short
+              with "…" rather than pushing the window and the controls onto
+              lines of their own over the block. */}
+          <div data-testid="band-head" style={{ display:'flex', alignItems:'center', gap:8, minWidth:0 }}>
             {seg.label && <BandIcon icon={seg.icon} color={seg.color} onEdit={onEdit} menu={menu} name={seg.label} />}
-            {seg.label && <span style={{ fontSize:10, fontWeight:800, letterSpacing:.9, textTransform:'uppercase', color:'#39434F', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', flexShrink:0, textDecoration:(onToggle && checked)?'line-through':'none' }}>{label}</span>}
+            {seg.label && <BandName name={seg.label} menu={menu} onEdit={onEdit} done={!!(onToggle && checked)} />}
             {/* The block's full window, so you can read its end time without
                 collapsing it. */}
             {seg.label && seg.blockStart!=null && seg.blockEnd!=null && (
-              <span style={{ fontSize:11, color:'var(--muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', minWidth:0 }}>{rangeLabel(seg.blockStart, seg.blockEnd)}</span>
+              <span style={{ fontSize:11, color:'var(--muted)', whiteSpace:'nowrap', flexShrink:0 }}>{rangeLabel(seg.blockStart, seg.blockEnd)}</span>
             )}
-            <span style={{ marginLeft:'auto', marginRight:nestRight(seg.outer), flexShrink:0, display:'flex', alignItems:'center', gap:6 }}>
+            <span style={{ marginLeft:'auto', marginRight:nestRight(seg.outer), flexShrink:0, display:'flex', alignItems:'center', gap:14 }}>
               {onToggle && seg.label && <BandCheck checked={checked} color={seg.color} onToggle={onToggle} />}
               {onCollapse && <BandChevron collapsed={false} onClick={onCollapse} />}
             </span>
-            {/* Another block shares part of this one's time (not nested): say so,
-                on its own line, so the darker film has a reason you can read. */}
+          </div>
+            {/* What was on the phone during this block, on a line of its own. */}
             {seg.label && layers && (layers.apps.length > 0 || layers.songs > 0) && (
-              <span data-testid="band-layers" style={{ flexBasis:'100%', paddingLeft:38, marginTop:-2, display:'flex', flexWrap:'wrap', gap:5 }}>
+              <span data-testid="band-layers" style={{ paddingLeft:38, marginTop:4, display:'flex', flexWrap:'wrap', gap:5 }}>
                 {layers.apps.slice(0, 3).map(a => (
                   <span key={a.app} style={{ display:'inline-flex', alignItems:'center', gap:4, fontSize:10.5, fontWeight:600, color:'#5B6670', padding:'2px 7px', borderRadius:999, background:'rgba(255,255,255,.55)' }}>
                     <i style={{ width:6, height:6, borderRadius:'50%', background:appColor(a.app), display:'inline-block' }} />{isVideoApp(a.app) ? '▶ ' : ''}{a.app} {a.mins >= 60 ? `${Math.floor(a.mins / 60)}h${a.mins % 60 ? ' ' + (a.mins % 60) + 'm' : ''}` : `${a.mins}m`}
@@ -620,13 +678,15 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
           </div>
         )}
       </div>
-      {/* Centered "add" hint so a big empty block invites tapping to fill it. */}
-      {tall && (
-        /* Under a two-line header (an "Overlaps…" note) the middle is taken: sit at the foot instead. */
-        <div style={seg.label && seg.overlaps?.length > 0
+      {/* An "add" hint so a big empty stretch of a block invites tapping to
+          fill it. Short (the block's name is already in its header), and only
+          where there is room for it clear of that header: in the middle of a
+          stretch with no header, at the foot of a tall one that has one. */}
+      {(seg.label ? h >= 140 : tall) && (
+        <div data-testid="band-add-hint" style={seg.label
           ? { position:'absolute', left:52, right:12, bottom:12, textAlign:'center', pointerEvents:'none' }
           : { position:'absolute', left:52, right:12, top:'50%', transform:'translateY(-50%)', textAlign:'center', pointerEvents:'none' }}>
-          <span style={{ fontSize:11, color:'#7A8794', fontWeight:600, background:'rgba(255,255,255,.5)', padding:'3px 10px', borderRadius:12 }}>+ Add a task in {seg.label || 'this block'}</span>
+          <span style={{ fontSize:11, color:'#7A8794', fontWeight:600, background:'rgba(255,255,255,.5)', padding:'3px 10px', borderRadius:12 }}>+ Add a task</span>
         </div>
       )}
     </div>
@@ -926,7 +986,7 @@ function AnytimeCard({ tasks, categories, isDoneOf, onToggle, onOpen, onManage, 
   )
 }
 
-function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
+function TimelineBlock({ onDragTo = null, shownMins = null, runOn = [], sameTimeAs = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
   // A repeating task's checklist (meds) starts open: its boxes are the point.
   const [subOpen, setSubOpen] = useState(() => !!task?.isRecurring && (task?.subCount || 0) > 0)
   const catFound = (categories || []).find(x => x.id === task.tag)
@@ -965,9 +1025,13 @@ function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companio
   // second full-length pill: two 2-hour things at 2:00 drawn one under the
   // other read as four hours, one after the other. It stays compact and says
   // what it runs alongside.
-  const durH  = task._dur && !sameTimeAs ? spanHeight(task._dur) : 0
-  const pillH = task._dur && !sameTimeAs ? Math.max(52, Math.round(durH)) : 52
-  const blockMinH = task._dur && !sameTimeAs ? Math.max(84, Math.round(durH + 28)) : undefined
+  // Cut short where the next thing starts (see RunOnBars): the pill covers only
+  // the time until then, and the rest runs on as a bar beside what follows.
+  const cut = shownMins != null && task._dur && shownMins < task._dur
+  const spanDur = cut ? shownMins : task._dur
+  const durH  = spanDur && !sameTimeAs ? spanHeight(spanDur) : 0
+  const pillH = spanDur && !sameTimeAs ? Math.max(52, Math.round(durH)) : 52
+  const blockMinH = spanDur && !sameTimeAs ? Math.max(84, Math.round(durH + 28)) : undefined
 
   // How far "now" sits into this task's pill (0–1), for the current task's
   // now-line + time label. Null unless this task is the one in progress.
@@ -975,17 +1039,65 @@ function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companio
   // separate isToday check is needed here — and it isn't in scope.)
   // Only one task carries it (`showNow`): two tasks that overlap are both
   // in progress, and each drawing its own "now" put the time in two places.
-  const nowFrac = (showNow && isCurrent && task._dur && timeMins !== null)
-    ? Math.max(0, Math.min(1, (now - timeMins) / task._dur)) : null
+  const nowFrac = (showNow && isCurrent && spanDur && timeMins !== null)
+    ? Math.max(0, Math.min(1, (now - timeMins) / spanDur)) : null
+
+  // Tap the pill to open the task; press and hold it, then drag, to give it a
+  // new time (lib/holdDrag.js). While dragging, the row follows the finger and
+  // says the time it will land on.
+  const rowRef = useRef(null), pillRef = useRef(null)
+  const dragFrom = useRef(null)   // { top, anchors } measured when the hold counts
+  const [drag, setDrag] = useState(null)   // { dy, mins }
+  const landAt = (dy) => {
+    const f = dragFrom.current
+    const m = f ? minsAtY(f.anchors, f.top + dy, PX_PER_MIN) : null
+    return m == null ? null : snapMins(m)
+  }
+  useHoldDrag(pillRef, {
+    enabled: !!(onOpen || (onDragTo && timeMins != null)),
+    onTap: () => onOpen && onOpen(),
+    onMove: ({ dy }) => {
+      if (!onDragTo || timeMins == null) return
+      if (!dragFrom.current) {
+        // Where the other pills and blocks start and end, on the page, read
+        // once: they don't move while this one is being dragged.
+        const row = rowRef.current, sy = window.scrollY
+        const anchors = []
+        document.querySelectorAll('[data-task-span], [data-time-span]').forEach(el => {
+          if (row && row.contains(el)) return
+          const r = el.getBoundingClientRect(), sm = el.dataset.smin, em = el.dataset.emin
+          if (sm !== '' && sm != null) anchors.push({ y: r.top + sy, min: Number(sm) })
+          if (em !== '' && em != null) anchors.push({ y: r.bottom + sy, min: Number(em) })
+        })
+        const top = pillRef.current.getBoundingClientRect().top + sy
+        anchors.push({ y: top, min: timeMins })
+        dragFrom.current = { top, anchors }
+      }
+      setDrag({ dy, mins: landAt(dy) })
+    },
+    onDrop: (end) => {
+      const mins = end ? landAt(end.dy) : null
+      dragFrom.current = null
+      setDrag(null)
+      if (mins != null && mins !== timeMins && onDragTo) onDragTo(mins)
+    },
+  })
 
   return (
-    <div style={{ position:'relative', zIndex:0, display:'flex', gap:0, minHeight:blockMinH, opacity:isDone?.5:1, transition:'opacity .3s' }}>
+    <div ref={rowRef} data-dragging={drag ? '1' : undefined} style={{ position:'relative', zIndex:drag ? 30 : 0, display:'flex', gap:0, minHeight:blockMinH, opacity:isDone?.5:1, transition:drag ? 'none' : 'opacity .3s',
+      ...(drag ? { transform:`translateY(${drag.dy}px)`, filter:'drop-shadow(0 8px 18px rgba(20,40,60,.22))' } : {}) }}>
+      {drag && drag.mins != null && (
+        <span data-testid="drag-time" style={{ position:'absolute', top:-14, left:52, zIndex:2, fontSize:12, fontWeight:700, color:'white', background:'var(--forest, #2F4A3A)', padding:'3px 9px', borderRadius:10, whiteSpace:'nowrap', pointerEvents:'none' }}>
+          {fmtTimeLabel(drag.mins)}{task._dur ? ` – ${fmtTimeLabel(Math.min(drag.mins + task._dur, 23 * 60 + 59))}` : ''}
+        </span>
+      )}
       {/* Routine film — a soft wash of the routine's color behind the whole row
           (pink morning / blue night by default). zIndex:-1 keeps it under the
           pill + text; the block's zIndex:0 pins it to this row. When the
           neighbour shares the routine, the film runs to that edge (no inset +
           square corner) so consecutive tasks read as one continuous band. */}
       <OuterFilms tints={outerTints} />
+      <RunOnBars bars={cut ? [...runOn, { color, top:14 + Math.round(pillH / 2), bottom:0, capTop:true, capBottom:false }] : runOn} />
       {routineTint && (
         <div style={{ position:'absolute', top:filmTop?6:0, bottom:filmBottom?6:0, left:nestLeft(outerTints), right:nestRight(outerTints), background:routineTint, opacity:tintOpacity,
           borderTopLeftRadius:filmTop?16:0, borderTopRightRadius:filmTop?16:0, borderBottomLeftRadius:filmBottom?16:0, borderBottomRightRadius:filmBottom?16:0, zIndex:-1 }} />
@@ -1018,11 +1130,13 @@ function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companio
           upcoming segments stay light gray. */}
       <div style={{ width:52, flexShrink:0, display:'flex', flexDirection:'column', alignItems:'center' }}>
         <div style={{ width:3, height:14, borderRadius:3, background: prevColor ? `linear-gradient(to bottom, ${prevColor}, ${color})` : color }} />
-        <div data-task-span="1"
+        <div data-task-span="1" ref={pillRef} data-testid="task-pill"
+          title={onDragTo ? 'Tap to open · hold and drag to move' : undefined}
           data-smin={timeMins != null ? timeMins : ''}
-          data-emin={(timeMins != null && task._dur) ? timeMins + task._dur : ''}
+          data-emin={(timeMins != null && spanDur) ? timeMins + spanDur : ''}
           data-shape={look?.shape || ''}
           style={{ position:'relative', overflow:'hidden', width:52, height:pillH, borderRadius:26, flexShrink:0, background:color, display:'flex', alignItems:'center', justifyContent:'center',
+          cursor: onDragTo ? (drag ? 'grabbing' : 'grab') : (onOpen ? 'pointer' : 'default'), userSelect:'none', WebkitUserSelect:'none', WebkitTouchCallout:'none',
           boxShadow:isCurrent && !look?.shape ?`0 0 0 4px ${color}33`:'none',
           // The mood it sat in decides its outline: a high that felt unwell is
           // spiky, a low that felt unwell drips (lib/dayLayers.js).
@@ -1779,7 +1893,9 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // not one holding the other. Without this the stretch below chained (morning
   // → thaw → work → evening) and a morning block ended up "overlapping" the
   // night. And a block you were at (Work) is never swallowed: it is the frame.
-  const swallows = (p, b) => p !== b && !p.located && !b.located && p.start < b.start && b.start < p.end && b.end > p.end
+  // And only a block you made is swallowed: two events that became blocks by
+  // holding something (a reception 11–3, a lab run 12–5) overlap side by side.
+  const swallows = (p, b) => p !== b && !p.located && !b.located && !b.auto && p.start < b.start && b.start < p.end && b.end > p.end
     && (b.end - p.end) < (p.end - p.start)
     && p.label.toLowerCase() !== b.label.toLowerCase()
   for (const b of blocks) {
@@ -2277,7 +2393,11 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       if (outingHost.has(t.id) || duringHost.has(t.id)) continue
       // Something that carries others (the walk carrying its session) keeps a row of its own.
       const carries = (companionsOf.get(t.id) || []).length > 0
+      // …and over by the time it is. Breakfast at 8:35 to 8:50 is not
+      // "meanwhile" a walk that ends at 8:45: it starts near the end and runs
+      // on after, so it keeps its own row (see RunOnBars for the overlap).
       const fits = lead && !carries && !t.isBlock && t._mins >= lead._mins && t._mins < lead._mins + lead._dur
+        && t._mins + (t._dur || 0) <= lead._mins + lead._dur
         && (t._dur || 0) <= lead._dur && (bandOf(t)?.id || null) === (bandOf(lead)?.id || null)
       if (fits) { companionsOf.get(lead.id).push(t); companionIds.add(t.id); continue }
       // Two things starting at the same minute where the second is the
@@ -2485,6 +2605,28 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       pending[t.id][i] = { ...pending[t.id][i], time: minsToHHMM(mins) }
       updateCommitment(t.id, { extraSlots: [...pending[t.id]] })
     }
+  }
+
+  // A pill dragged to a new time (TimelineBlock, lib/holdDrag.js). Only that
+  // one moves: nothing after it is pushed along. A repeating task moves for
+  // this day only, the way a shifted morning does. Undo puts it back.
+  const dragMoveTo = (t, mins) => {
+    if (!t || t._mins == null || mins == null || mins === t._mins) return
+    const commitReverts = []
+    const prevOverrides = timeOverrides
+    if (t._slot && updateCommitment) slotMover(commitReverts)(t, mins)
+    else if (t.isCommitment && updateCommitment) { commitReverts.push({ id: t.id, time: t._time || null }); updateCommitment(t.id, { time: minsToHHMM(mins) }) }
+    else {
+      const overrides = { ...timeOverrides, [t.id]: mins }
+      setTimeOverrides(overrides)
+      localStorage.setItem('vivian_timeshift_' + dateKey, JSON.stringify(overrides))
+    }
+    const name = (t.title || stripTimePrefix(t.label || '')).trim()
+    if (pushUndo) pushUndo(`moved ${name || 'a task'} to ${fmtTimeLabel(mins)}`, () => {
+      setTimeOverrides(prevOverrides)
+      localStorage.setItem('vivian_timeshift_' + dateKey, JSON.stringify(prevOverrides))
+      commitReverts.forEach(r => updateCommitment && updateCommitment(r.id, r.changes || { time: r.time }))
+    })
   }
 
   // ── Off work ─────────────────────────────────────────────────
@@ -3627,6 +3769,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         const gapOffers = (isToday && updateCommitment && moodOkay(wlCheckins, dateKey))
           ? anytimeTasks.filter(t => t.isCommitment && !t.block && !effectiveDone(t)).slice(0, 2) : []
         const cur = { end: null, color: null, band: null }
+        // Tasks cut short above where we are, still running (see RunOnBars).
+        const runners = []
         const maybeGap = (startMins, nextColor, upcoming = null) => {
           if (cur.end == null || startMins == null) return null
           const g = startMins - cur.end
@@ -3686,6 +3830,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           const b = blocks.find(x=>x.id===s.bid)
           const bandId = 'blk-'+s.bid
           const bb = (seg, controls) => <BlockBand key={'seg-'+seg.id} seg={seg}
+            runOn={runOnBars(runners, seg.start, seg.end)}
             look={taskLook({ startMs: dayStartMs + seg.start * 60000, endMs: dayStartMs + seg.end * 60000 }, wlCheckins)}
             layers={null}
             onEdit={()=>openContainer(s.bid)}
@@ -3829,6 +3974,19 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
             const gapEl = maybeGap(task._mins, colorOf(task), task)
             const tEnd = (task._time && task._dur) ? (hhmmToMins(task._time)+task._dur) : task._mins
             advance(tEnd, colorOf(task), myBand?.id || null)
+            // Does the next thing start before this one ends? Then this row stops
+            // there and the rest of it runs on beside what follows.
+            let shownMins = null
+            if (task._mins != null && task._dur) {
+              const later = [
+                ...renderTimed.slice(i + 1).map(t => t._mins),
+                ...blockSegments.filter(sg => !emittedBlocks.has(sg.id)).map(sg => sg.start),
+              ].filter(m => m != null && m >= task._mins && m < tEnd)
+              const nextAt = later.length ? Math.min(...later) : null
+              if (nextAt != null && tEnd - nextAt >= RUN_ON_MIN) shownMins = nextAt - task._mins
+            }
+            const rowRunOn = task._mins != null ? runOnBars(runners, task._mins, task._mins + (shownMins ?? task._dur ?? 0)) : []
+            if (shownMins != null) runners.push({ color: colorOf(task) || '#9CA3AF', end: tEnd })
             // Only drop the between-tasks now-line if a band split didn't already
             // place it (that happens when "now" falls inside a block's gap).
             const emitNow = wantNow && !nowState.done && i===nowInsertIdx
@@ -3846,6 +4004,9 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   look={task._mins != null ? taskLook({ startMs: dayStartMs + task._mins * 60000, endMs: dayStartMs + (task._mins + (task._dur || 0)) * 60000 }, wlCheckins) : null}
                   layers={null}
                   sameTimeAs={null}
+                  shownMins={shownMins}
+                  runOn={rowRunOn}
+                  onDragTo={(mins) => dragMoveTo(task, mins)}
                   task={task} categories={categories} status={task._status} now={now}
                   routineTint={myTint} tintOpacity={inBlockId ? filmOpacity(task._mins, tEnd, blockById(inBlockId)) : 0.5} outerTints={myOuter}
                   filmTop={!prevSameRoutine && !joinHead && !routineIsBand} filmBottom={!nextSameRoutine && !joinTail}

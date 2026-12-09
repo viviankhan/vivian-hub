@@ -16,6 +16,8 @@
 // ─────────────────────────────────────────────────────────────
 
 // items: [{ id, start (minutes), dur (minutes, 0 for a point in time), block, inRoutine }]
+// Something inside two events that only partly overlap counts for one of
+// them, not both (see below).
 // Returns the ids of the plain events (not already blocks) that wholly contain
 // a strictly shorter event, or that are still going when a block starts. Two
 // events of the same length never swallow each other; otherwise one that only
@@ -25,24 +27,36 @@ export const MIN_CONTAINER_MINS = 30
 
 export function autoBlockIds(items) {
   const timed = (items || []).filter(x => x && x.id != null && Number.isFinite(x.start) && !x.inRoutine)
+  // A quick task (check email, 15 min) never becomes a container: something
+  // at the same time is just next to it, not inside it.
+  const can = timed.filter(c => !c.block && (c.dur || 0) >= MIN_CONTAINER_MINS)
+  const holds = (c, x) => {
+    const cDur = c.dur || 0, xDur = x.dur || 0, cEnd = c.start + cDur
+    return x.id !== c.id && xDur < cDur && x.start >= c.start && x.start < cEnd && x.start + xDur <= cEnd
+  }
   const out = new Set()
-  for (const c of timed) {
-    const cDur = c.dur || 0
-    // A quick task (check email, 15 min) never becomes a container: something
-    // at the same time is just next to it, not inside it.
-    if (c.block || cDur < MIN_CONTAINER_MINS) continue
-    const cEnd = c.start + cDur
-    const holds = timed.some(x => {
-      if (x.id === c.id) return false
-      const xDur = x.dur || 0
-      if (xDur < cDur && x.start >= c.start && x.start < cEnd && x.start + xDur <= cEnd) return true
-      // A block that starts while this is still going is swallowed by it
-      // (staining that runs into After Work), however long the block runs.
-      // …when most of that block falls inside this (a real run-over), not
-      // when a block merely begins before this ends.
-      return !!x.block && x.start > c.start && x.start < cEnd && (x.start + xDur - cEnd) < cDur
-    })
-    if (holds) out.add(c.id)
+  // Something inside two events that only partly overlap (check email at 12
+  // during both a reception 11–3 and a lab run 12–5) belongs to the one it is
+  // closest to: the one that started most recently, then the shorter. Only
+  // that one becomes its container. The other stays an event, so the two are
+  // drawn overlapping rather than one boxed inside the other.
+  for (const x of timed) {
+    const around = can.filter(c => holds(c, x))
+    if (!around.length) continue
+    around.sort((a, b) => b.start - a.start || (a.dur || 0) - (b.dur || 0))
+    out.add(around[0].id)
+  }
+  for (const c of can) {
+    if (out.has(c.id)) continue
+    const cDur = c.dur || 0, cEnd = c.start + cDur
+    // An event that wholly holds another event is its container, whatever is
+    // inside that one (Russian dolls).
+    if (can.some(x => holds(c, x))) { out.add(c.id); continue }
+    // A block that starts while this is still going is swallowed by it
+    // (staining that runs into After Work), however long the block runs.
+    // …when most of that block falls inside this (a real run-over), not
+    // when a block merely begins before this ends.
+    if (timed.some(x => !!x.block && x.start > c.start && x.start < cEnd && (x.start + (x.dur || 0) - cEnd) < cDur)) out.add(c.id)
   }
   return out
 }
