@@ -70,7 +70,7 @@ import Papers from './components/Papers.jsx'
 import NotificationsSettings from './components/NotificationsSettings.jsx'
 import Connections from './components/Connections.jsx'
 import SearchOverlay, { SearchIcon } from './components/SearchOverlay.jsx'
-import { registerServiceWorker, syncReminders, notifyArrival, getDefaultLeads } from './lib/notifications.js'
+import { registerServiceWorker, syncReminders, notifyArrival, getDefaultLeads, EXTRA_REMINDERS_EVENT } from './lib/notifications.js'
 import SyncStatus from './components/SyncStatus.jsx'
 import { isOnline } from './lib/offline.js'
 import { ensureBackgroundPush, syncScheduledPushesDebounced } from './lib/push.js'
@@ -1190,12 +1190,13 @@ export default function App() {
     const at = (time) => { const [y, m, d] = date.split('-').map(Number); const [h, mi] = String(time).split(':').map(Number); return new Date(y, m - 1, d, h, mi || 0).getTime() }
     const readDay = (k, fb) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb } catch { return fb } }
     const catName = (id) => { const c = categories.find(x => x.id === id); return c ? (c.name || c.label || '') : '' }
+    const catIcon = (id) => categories.find(x => x.id === id)?.icon || ''
     const out = []
     for (const c of commitments) {
       if (c.date !== date || !c.time) continue
       const m = commitmentMeta[c.id] || {}
       const startMs = at(c.time)
-      out.push({ key: `${date}_${c.id}`, id: c.id, kind: 'commitment', date, title: c.text || 'Task', cat: c.cat || '', catName: catName(c.cat),
+      out.push({ key: `${date}_${c.id}`, id: c.id, kind: 'commitment', date, title: c.text || 'Task', cat: c.cat || '', catName: catName(c.cat), icon: m.icon || catIcon(c.cat),
         block: !!m.block, place: Number.isFinite(m.location?.lat) ? m.location : null,
         startMs, endMs: startMs + (c.durationMins || DEFAULT_TASK_MINS) * 60000,
         hasRecord: !!c.done || c.id in completions, done: !!c.done || !!completions[c.id], auto: !!m.autoComplete || (!!m.routine && routineIdSet.has(m.routine)) })
@@ -1207,7 +1208,7 @@ export default function App() {
       const ov = shifts[o.id]
       const startMs = Number.isFinite(ov) ? at(`${Math.floor(ov / 60)}:${ov % 60}`) : at(o._time)
       // Ticked, or answered some other way (skipped on purpose): not a miss.
-      out.push({ key: `${date}_${o.id}`, id: o.id, kind: 'recurring', date, title: o.title || o.text || 'Task', cat: o.cat || '', catName: catName(o.cat),
+      out.push({ key: `${date}_${o.id}`, id: o.id, kind: 'recurring', date, title: o.title || o.text || 'Task', cat: o.cat || '', catName: catName(o.cat), icon: o.icon || catIcon(o.cat),
         block: !!o.block, place: Number.isFinite(o.location?.lat) ? o.location : null,
         startMs, endMs: startMs + (o._dur || DEFAULT_TASK_MINS) * 60000,
         hasRecord: `${date}_${o.id}` in completions, done: !!completions[`${date}_${o.id}`], auto: !!o.autoComplete || (!!o.routine && routineIdSet.has(o.routine)) })
@@ -1227,6 +1228,19 @@ export default function App() {
     }
     return out
   }, [commitments, commitmentMeta, recurringTasksEnriched, recurringExceptions, completions, categories, routineIdSet, placeStops, dayEditsVer, lifelogVer])   // eslint-disable-line react-hooks/exhaustive-deps
+  // What is on a day with no time and still unticked. scheduledOn only holds
+  // timed things; goodnight needs these too before it says the whole plan is done.
+  const openUntimedOn = useCallback((date) => {
+    const readDay = (k, fb) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb } catch { return fb } }
+    const removed = new Set(readDay('vivian_deleted_' + date, []))
+    let n = 0
+    for (const c of commitments) if (c.date === date && !c.time && !commitmentMeta[c.id]?.block && !c.done && !completions[c.id]) n++
+    for (const o of recurringOccurrencesForDate(recurringTasksEnriched, date, recurringExceptions)) {
+      if (o._time || o.block || removed.has(o.id) || completions[`${date}_${o.id}`]) continue
+      n++
+    }
+    return n
+  }, [commitments, commitmentMeta, recurringTasksEnriched, recurringExceptions, completions, dayEditsVer])   // eslint-disable-line react-hooks/exhaustive-deps
   const locReview = useMemo(() => {
     if (loading || !placeEventsRead) return []
     const tasks = [dayKey(medNow - 86400000), dayKey(medNow)].flatMap(locatedTasksOn)
@@ -1304,12 +1318,16 @@ export default function App() {
     // The default-alert set can change from a cross-device sync (or the Settings
     // panel) — re-arm timers against the new leads when it does.
     window.addEventListener('bloom-default-alerts', resync)
+    // Goodnight's reminder moved (a new bedtime, or tonight's was said): local and cloud both.
+    const onExtra = () => { resync(); syncScheduledPushesDebounced(events, remindable, recurringReminderItems) }
+    window.addEventListener(EXTRA_REMINDERS_EVENT, onExtra)
     const beat = setInterval(() => { if (!document.hidden) resync() }, 60 * 1000)
     return () => {
       document.removeEventListener('visibilitychange', onVis)
       window.removeEventListener('focus', resync)
       window.removeEventListener('online', resync)
       window.removeEventListener('bloom-default-alerts', resync)
+      window.removeEventListener(EXTRA_REMINDERS_EVENT, onExtra)
       clearInterval(beat)
     }
   }, [loading, events, commitments, commitmentMeta, recurringReminderItems])
@@ -2400,7 +2418,7 @@ export default function App() {
     scheduledOn, planVer, placeStops, placeEvents,
     checkins: wlCheckins, persistCheckins: persistWlCheckins,
     effects: wlEffects, episodes: wlEpisodes, persistEpisodes: persistWlEpisodes, log,
-    addTask: (c) => addCommitment(c, { silent: true }),
+    addTask: (c) => addCommitment(c, { silent: true }), openUntimedOn,
     emotionPrefs: wlEmotions, timeLogs, addTimeLog: addTimeLog,
     // "It did happen": tick it, the same as tapping its circle on the timeline.
     markDone: (t) => syncToggle(t.id, t.title, t.cat, t.kind === 'commitment' ? null : t.date, true),
@@ -2804,7 +2822,7 @@ export default function App() {
       <main className="content">
         {tab==='today'       && <Today       {...sharedProps} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment} usualLeaveMins={usualLeave}
           locationSlot={<InboxCard items={inbox.items} onToday={inboxToday} onDone={inboxDone} onRemove={inboxRemove} />}
-          appUse={appUse} plays={mindWatch.plays}
+          appUse={appUse} plays={mindWatch.plays} bedtime={mindWatch.bedtime} lateFacts={mindWatch.lateFacts}
           placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }}
           wlCheckins={wlCheckins} persistWlCheckins={persistWlCheckins}
           wlEffects={wlEffects} persistWlEffects={persistWlEffects}
@@ -2818,7 +2836,7 @@ export default function App() {
           updateTemplate={updateTaskTemplate} deleteTemplate={deleteTaskTemplate} categories={categories}
           addCategory={addCategoryFn} deleteCategory={deleteCategoryFn}
           reorderCategories={reorderCategoriesFn} />}
-        {tab==='calendar'    && <Calendar    {...sharedProps} jumpTo={jumpTo}
+        {tab==='calendar'    && <Calendar    {...sharedProps} jumpTo={jumpTo} dayBadges={mindWatch.badges}
           openInToday={(date, taskId) => { setTodayJump({ date, taskId, nonce: Date.now() }); setTab('today') }} />}
         {tab==='thoughts'    && <ThoughtsBoard addCommitment={addCommitment} addRecurringTask={addRecurringTaskFn}
           categories={categories} routines={routines} taskTemplates={taskTemplates} labelModel={labelModel}

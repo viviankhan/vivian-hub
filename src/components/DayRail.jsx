@@ -40,6 +40,7 @@
 // than asking again tomorrow — the rewind clock is still there if you change
 // your mind.
 // ─────────────────────────────────────────────────────────────
+import { dayFacts, nextQuote, daySignals } from '../lib/blobSays.js'
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { Glyph, iconColorOn } from '../lib/glyphs.jsx'
 import { GuideBlob, MoodCloud } from '../lib/critters.jsx'
@@ -134,14 +135,6 @@ function RewindClock({ size = 34 }) {
   )
 }
 
-// A kind line for the blob to speak, shaped by what you're carrying right now.
-function affirm(activeEffects) {
-  const bad = activeEffects.find(e => !e.good)
-  const good = activeEffects.find(e => e.good)
-  if (bad) return `${bad.name.toLowerCase()} today — I see you carrying it. Be as gentle with yourself as you'd be with a friend.`
-  if (good) return `You're ${good.name.toLowerCase()} right now. Hold onto this — you've earned a good hour.`
-  return 'However today is going, you showed up for it. That counts. I\'m right here.'
-}
 
 // What the blob says once a stretch has been written down: what it was, how
 // long it ran, what was swept off those days, and then nothing more to do.
@@ -163,6 +156,8 @@ export default function DayRail({
   countWaiting, onReleaseDays,
   dateKey = dayKey(), isToday = true,
   media = null,
+  facts = null,     // today's timeline as the blob tells it: { done, open, current, next } (lib/blobSays.js)
+  bedtime = null,   // { due, start } while tonight's goodnight is waiting to be started (components/Mind.jsx)
 }) {
   // The day this rail represents. Today is interactive (the blob logs new
   // moments); a past day is a read-only record of what was tracked then.
@@ -333,7 +328,13 @@ export default function DayRail({
   const closeAll = () => { setMenu(false); setSheet(null); setMoodDetail(null) }
   // The menu fans out of whatever opened it — the blob today, the rewind clock
   // on a past day — so the bubbles always appear to come out of that thing.
+  // A new quote every time the menu opens, fitted to what the day holds (lib/blobSays.js).
+  const [quote, setQuote] = useState(null)
   const openMenu = () => {
+    if (isToday) {
+      const low = effectList.some(f => !f.good && isActive(episodes, f.id)) || (lastMoodToday != null && lastMoodToday <= 2)
+      setQuote(nextQuote(daySignals({ ...(facts || {}), low })))
+    }
     const r = (isToday ? blobRef : clockRef).current?.getBoundingClientRect()
     if (r) setAnchor({ left: r.left + r.width / 2, top: r.top + r.height / 2 })
     setMenu(true)
@@ -341,6 +342,7 @@ export default function DayRail({
 
   const todayMoments = useMemo(() => checkinsForDay(checkins, today), [checkins, today])
   const lastMood = todayMoments.length ? todayMoments[todayMoments.length - 1].mood : 4
+  const lastMoodToday = todayMoments.length ? todayMoments[todayMoments.length - 1].mood : null
 
   // The viewed day's status episodes (any span that touches it), resolved with
   // their effect. An open episode is capped at "now" today, or at the day's end
@@ -585,7 +587,9 @@ export default function DayRail({
   // through saying. Late in the day the blob has drifted to the foot of the
   // rail, where a bubble beside it would sit under the bottom nav — so past
   // halfway it speaks upward instead (see `up` below).
-  const nudging = isToday && !!absence && !menu && !sheet && !moodDetail
+  // Time to sleep: the blob thinks "Zzz" until the thought is tapped.
+  const bang = isToday && !!bedtime?.due && !menu && !sheet && !moodDetail
+  const nudging = isToday && !!absence && !menu && !sheet && !moodDetail && !bang
 
   return (
     <>
@@ -708,7 +712,7 @@ export default function DayRail({
       {/* The mind blob — only on today. It centres on the timeline's live "now"
           nodule when one is on screen, else on the fractional day scale. */}
       {isToday && (
-        <div className={`rail-blob ${nudging ? 'asking' : ''}`} style={{ top: `${blobFrac * 100}%`, transform: 'translateY(-50%)' }}>
+        <div className={`rail-blob ${nudging || bang ? 'asking' : ''}`} style={{ top: `${blobFrac * 100}%`, transform: 'translateY(-50%)' }}>
           <button ref={blobRef} className="rail-blob-btn" onClick={blobClick}
             onPointerDown={startHoldBlob} onPointerUp={endHoldBlob} onPointerLeave={endHoldBlob} onPointerCancel={endHoldBlob}
             onContextMenu={e => e.preventDefault()}
@@ -717,6 +721,9 @@ export default function DayRail({
             <GuideBlob size={54} tint="#8FB0D8" speaking={menu} timed={timed} />
           </button>
           {flash && <span className={`rail-blob-flash ${blobFrac > 0.5 ? 'up' : ''}`}>{flash}</span>}
+          {bang && !flash && (
+            <button type="button" className="rail-bang" data-testid="rail-bang" aria-label="Bloom wants to go to sleep. Start goodnight." onClick={() => bedtime.start()}><span className="rail-zzz" aria-hidden="true">Z<small>z</small><small>z</small></span></button>
+          )}
           {/* You were gone longer than your rule allows, and the blob noticed.
               It asks once, quietly, beside itself — no modal, nothing dimmed —
               and either answer settles it for good. */}
@@ -772,11 +779,21 @@ export default function DayRail({
                 <RewindClock size={26} />
                 <span className="rail-bub-tag">streak</span>
               </button>
+              {/* Go to sleep now, without waiting for the blob to think of it. */}
+              {isToday && bedtime && (
+                <button className="rail-bub rail-bub-zzz" data-testid="rail-sleep-now" onClick={() => { closeAll(); bedtime.start() }} aria-label="Go to sleep now. Start goodnight.">
+                  <span className="rail-zzz-mark" aria-hidden="true">Z<small>z</small><small>z</small></span>
+                  <span className="rail-bub-tag">sleep</span>
+                </button>
+              )}
               <div className="rail-say">
                 {isToday
                   ? (timed
                       ? 'I’m wearing my clock — you can say when a feeling started and when it lifted. Hold me to come back to the present.'
-                      : affirm(activeEffects))
+                      : <>
+                          {dayFacts({ ...(facts || {}), effects: activeEffects.map(e => e.name) }).map((l, i) => <span key={i} className="rail-say-fact" data-testid="rail-fact">{l}</span>)}
+                          {quote && <span className="rail-say-quote" data-testid="rail-quote">“{quote.text}”<span className="rail-say-who">{quote.who}, {quote.where}</span></span>}
+                        </>)
                   : `Looking back at ${dayLabel(dateKey)}. Anything you log here can carry the time it actually happened.`}
                 {/* The hold is the only way to the mode, so it has to be said
                     somewhere. Only while it's off — once the blob is wearing its

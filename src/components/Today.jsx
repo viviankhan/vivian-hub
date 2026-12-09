@@ -924,7 +924,7 @@ function AnytimeCard({ tasks, categories, isDoneOf, onToggle, onOpen, onManage, 
   )
 }
 
-function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, bandIcon = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
+function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
   // A repeating task's checklist (meds) starts open: its boxes are the point.
   const [subOpen, setSubOpen] = useState(() => !!task?.isRecurring && (task?.subCount || 0) > 0)
   const catFound = (categories || []).find(x => x.id === task.tag)
@@ -987,13 +987,16 @@ function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companio
           borderTopLeftRadius:filmTop?16:0, borderTopRightRadius:filmTop?16:0, borderBottomLeftRadius:filmBottom?16:0, borderBottomRightRadius:filmBottom?16:0, zIndex:-1 }} />
       )}
       {/* Time-block (container) label, shown once at the top of its band: the
-          block's icon (tap to edit) + name, the ⋯ that edits or deletes the block
-          itself, and a collapse chevron. No checkbox — the tasks inside
+          block's name (tap for its actions) and a collapse chevron. No round
+          icon here: this label shares the row with the task's own pill, and the
+          icon landed on top of it as a blank white disc. The label starts past
+          the pill, in line with the task's text. No checkbox — the tasks inside
           auto-complete on their own. */}
       {routineTint && bandLabel && (
-        <div style={{ position:'absolute', top:9, left:52, right:8, zIndex:1, display:'flex', alignItems:'center', gap:7 }}>
-          <BandIcon icon={bandIcon} color={routineTint} onEdit={onBandLabel} menu={bandMenu} name={bandLabel} />
-          <button type="button" onClick={(onBandLabel || bandMenu.length) ? (e => { e.stopPropagation(); bandTap(bandMenu, bandLabel, onBandLabel) }) : undefined} title={onBandLabel ? 'Edit time block' : undefined}
+        <div style={{ position:'absolute', top:9, left:114, right:8, zIndex:1, minHeight:30, display:'flex', alignItems:'center', gap:7 }}>
+          <button type="button" data-testid="band-label"
+            aria-label={bandMenu.length ? `${bandLabel} — more actions` : undefined} aria-haspopup={bandMenu.length ? 'menu' : undefined}
+            onClick={(onBandLabel || bandMenu.length) ? (e => { e.stopPropagation(); bandTap(bandMenu, bandLabel, onBandLabel) }) : undefined} title={onBandLabel ? 'Edit time block' : undefined}
             style={{ fontSize:10, fontWeight:800, letterSpacing:.9, textTransform:'uppercase',
               color:'#39434F', background:'none', padding:0, border:'none', fontFamily:'DM Sans,sans-serif',
               cursor: onBandLabel ? 'pointer' : 'default', pointerEvents: onBandLabel ? 'auto' : 'none', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{(bandLabel||'').toUpperCase()}</button>
@@ -1359,7 +1362,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function Today({ locationSlot = null, placesExtras = null, appUse = [], plays = [], todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
+export default function Today({ locationSlot = null, placesExtras = null, appUse = [], plays = [], bedtime = null, lateFacts = null, todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlLog = [], wlEmotions, persistWlEmotions, onOpenWellness,
   wlRules, wlAbsence = null, onResolveAbsence,
   jumpTo = null, onJumpConsumed }) {
@@ -2399,6 +2402,19 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // A task done in pieces is still one task — count only its first row.
   const countedTasks = tasksWithStatus.filter(t => !t._slot)
   const doneCount = countedTasks.filter(t=>t._status==='past').length + autoBlockList.filter(autoBlockDone).length
+  // What the blob says it knows about today (lib/blobSays.js dayFacts).
+  const railFacts = (() => {
+    const name = (t) => String(t.title || t.label || t.text || '').replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)\s*(?:—\s*)?/i, '').trim() || 'Task'
+    const at = (mins) => new Date(viewDate + 'T00:00:00').getTime() + mins * 60000
+    const cur = countedTasks.find(t => t._status === 'current' && !t.block)
+    const nxt = countedTasks.find(t => t._status === 'upcoming' && t._mins != null && !t.block)
+    return {
+      done: countedTasks.filter(t => t._status === 'past').map(name),
+      open: countedTasks.filter(t => t._status === 'overdue').map(name),
+      current: cur ? { title: name(cur), endMs: (cur._dur ?? cur.durationMins) ? at(cur._mins + (cur._dur ?? cur.durationMins)) : null } : null,
+      next: nxt ? { title: name(nxt), startMs: at(nxt._mins) } : null,
+    }
+  })()
   // When a task is in progress, the "now" indicator is drawn inside that task's
   // pill (see TimelineBlock), so we don't also drop a separate marker in the gap
   // after it. Only when nothing is current does the between-tasks marker show,
@@ -3412,7 +3428,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           emotionPrefs={wlEmotions} persistEmotionPrefs={persistWlEmotions}
           rules={wlRules} absence={wlAbsence} onResolveAbsence={onResolveAbsence}
           countWaiting={(keys) => unfinishedOn(keys).length} onReleaseDays={releaseDays}
-          media={{ sessions: appUse, plays, stops: placeStops }}
+          media={{ sessions: appUse, plays, stops: placeStops }} bedtime={bedtime} facts={isToday && lateFacts ? lateFacts : railFacts}
           dateKey={viewDate} isToday={isToday} />
       )}
       {/* Structured-style header: big date + week strip + progress bar */}
@@ -3796,7 +3812,6 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   routineTint={myTint} tintOpacity={inBlockId ? filmOpacity(task._mins, tEnd, blockById(inBlockId)) : 0.5} outerTints={myOuter}
                   filmTop={!prevSameRoutine && !joinHead && !routineIsBand} filmBottom={!nextSameRoutine && !joinTail}
                   bandLabel={(isFirstInBand && !joinHead) ? (myBand?.label || null) : null}
-                  bandIcon={inBlockBand?.icon || null}
                   onBandLabel={inBlockId ? () => openContainer(inBlockId) : null}
                   bandMenu={inBlockId ? containerMenu(inBlockId) : []}
                   onBandCollapse={(inBlockId && isFirstInBand && !joinHead) ? () => toggleBlockCollapsed(inBlockId, false) : null}

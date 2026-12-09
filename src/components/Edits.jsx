@@ -5,6 +5,42 @@
 const EDIT_LOG = [
   {
     date: '2026-12-09',
+    summary: 'The ✨ assistant can move one day of a repeating task',
+    changes: [
+      'The assistant now sees each day your repeating tasks land on over the next two weeks, not only one-off tasks. Ask it to move this week\'s lab work and it finds the tasks even when they are set up to repeat',
+      'Moving one of those days moves that day only. The rest of the series stays where it was, the same as editing "this occurrence" yourself',
+      'It can cancel a task for a day too, when it is not happening and is not moving anywhere',
+      'Tell it which day each step now happens ("run Wednesday, prep Thursday, run Friday") and it puts each task on the day of its step. A booking you name ("I booked the Cytek 12–5 Friday") is where that day\'s instrument tasks go, in their usual order',
+      'Between midnight and 5 AM, "today" means the day you are finishing, and the plan says which date it took "today" to be',
+      'Each suggested move shows where the task was and where it goes, like: Move "Run flow, round 2" Fri, Dec 11 → 1:00 PM (that day only)',
+      'The assistant is also told each task\'s label, length and note, so a request about a kind of work finds tasks whose titles don\'t say so',
+    ]
+  },
+  {
+    date: '2026-12-09',
+    summary: 'The blob says what your day actually holds',
+    changes: [
+      'Tap the blob on Today and it tells you what is on now, what is done and what is still open, by name, instead of a general line',
+      'Under that, a quote from Audre Lorde, bell hooks, Toni Morrison, Mary Oliver or Virginia Woolf, with where it is from. A new one every time, picked for what your day holds: studying, people, a low mood, a lot still open, or an empty day',
+      'Goodnight ends on a quote too, unless you have written your own lines',
+      'Between midnight and 5 AM the blob still talks about the day you are finishing, and a check-in saved at bedtime then counts toward that day\'s recap',
+    ]
+  },
+  {
+    date: '2026-12-09',
+    summary: 'Goodnight: your day, a goodnight, and a coin for the calendar',
+    changes: [
+      'Bloom takes the first timed thing on tomorrow morning\'s schedule as when you\'re up. Eight and a half hours before it, the blob on Today thinks "Zzz". Nothing opens by itself. For mornings with nothing scheduled, or when you\'re up before your first thing, there is a time to type in How you\'re running → settings → Sleep & evenings',
+      'Tap the thought: any question Bloom still had waiting, one check-in you can skip, then a short recap: what you finished, what was logged, how many times you checked in, and one line to end on',
+      'Choose Goodnight or Not tonight. Goodnight turns the screen to night, says "Sleep tight" and brings up the day\'s coin: a silver coin with a symbol for the day. It catches the light as you move the mouse, or as you tilt your phone once you tap "Enable tilt". With reduced motion on it stays still',
+      'The coin is saved to your calendar, under that day\'s number. Hover the day, tap it, or press Enter on it to see what was on it instead. The symbol is a finished task\'s own icon when it has one, otherwise the moon; "Change symbol" offers others',
+      'The closing line can be your own words: "Goodnight wording" in the same settings copies a question for ChatGPT and takes its reply back',
+      'With reminders on, your phone gets "Bloom wants to go to sleep with you." at the same moment',
+      'Bloom can\'t lock your phone itself. If you name a Shortcut in the same settings, Done opens it in the Shortcuts app, and the Shortcut can turn on Sleep Focus and lock the screen',
+    ]
+  },
+  {
+    date: '2026-12-09',
     summary: 'Search finds the app itself, and every connection is in one place',
     changes: [
       'Search now covers Bloom, not only what you wrote in it. Type "dns", "api key", "font", "sign out", "spotify", "notifications" or "mantra" and the page or setting it lives in comes up first, with the path to it. One tap opens it',

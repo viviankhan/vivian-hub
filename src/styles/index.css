@@ -2642,3 +2642,101 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .ms-steps .ms-more { margin-left: 0; }
 .ms-hint { font-style: normal; font-weight: 400; }
 .ms-line .mind-time { flex: 0 0 auto; width: auto; }
+
+/* ── The day's coin (components/DayCoin.jsx) ──
+   --tx / --ty run -1 … 1 with the tilt of the phone or the mouse. They turn
+   the disc, swing the brushed-metal sheen round it, and slide the highlight. */
+.coin { --tx: 0; --ty: 0; --s: 120px; display: inline-block; width: var(--s); height: var(--s); perspective: calc(var(--s) * 4); vertical-align: middle; flex-shrink: 0; }
+.coin-gold   { --m-hi: #FFF6C9; --m-1: #F7D774; --m-2: #D9A520; --m-3: #9A6B0A; --m-ink: #6E4A05; }
+.coin-silver { --m-hi: #FFFFFF; --m-1: #E4E8EE; --m-2: #AEB6C2; --m-3: #6C7684; --m-ink: #4A525E; }
+.coin-rose   { --m-hi: #FFEDE6; --m-1: #F5C3B4; --m-2: #D98C7C; --m-3: #9C5548; --m-ink: #6E362C; }
+.coin-body { position: relative; display: block; width: 100%; height: 100%; border-radius: 50%; transform-style: preserve-3d;
+  transform: rotateY(calc(var(--tx) * 26deg)) rotateX(calc(var(--ty) * -26deg)); transition: transform .14s ease-out;
+  /* the edge of the disc, showing on the side turned toward you, and its shadow on the table */
+  box-shadow: calc(var(--tx) * var(--s) * -.035) calc(var(--ty) * var(--s) * -.035 + var(--s) * .025) 0 var(--m-3),
+    calc(var(--tx) * var(--s) * -.1) calc(var(--s) * .12) calc(var(--s) * .2) rgba(0,0,0,.38); }
+.coin-face { position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(from calc(var(--tx) * 140deg + var(--ty) * 70deg),
+    var(--m-1), var(--m-hi) 8%, var(--m-2) 20%, var(--m-3) 31%, var(--m-1) 44%, var(--m-hi) 52%, var(--m-2) 63%, var(--m-3) 77%, var(--m-2) 90%, var(--m-1)); }
+/* the raised rim, and the field inside it lit from the top left */
+.coin-face::after { content: ''; position: absolute; inset: 7%; border-radius: 50%;
+  background: linear-gradient(calc(140deg + var(--tx) * 70deg), var(--m-hi), var(--m-1) 30%, var(--m-2) 62%, var(--m-3));
+  box-shadow: inset 0 calc(var(--s) * .012) calc(var(--s) * .02) rgba(255,255,255,.75), inset 0 calc(var(--s) * -.016) calc(var(--s) * .03) rgba(0,0,0,.32), 0 0 0 calc(var(--s) * .008) rgba(0,0,0,.16); }
+.coin-glyph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--m-ink);
+  filter: drop-shadow(0 calc(var(--s) * .008) 0 rgba(255,255,255,.65)) drop-shadow(0 calc(var(--s) * -.006) 0 rgba(0,0,0,.3)); }
+.coin-shine { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; mix-blend-mode: screen;
+  background: radial-gradient(circle at calc(50% - var(--tx) * 42%) calc(34% - var(--ty) * 42%), rgba(255,255,255,.9), rgba(255,255,255,.25) 22%, rgba(255,255,255,0) 48%),
+    linear-gradient(calc(115deg + var(--tx) * 50deg), rgba(255,255,255,0) calc(40% - var(--tx) * 30%), rgba(255,255,255,.5) calc(50% - var(--tx) * 30%), rgba(255,255,255,0) calc(60% - var(--tx) * 30%)); }
+/* Nothing is moving it: it sways by itself. Registered so the two numbers can be animated. */
+@property --tx { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --ty { syntax: '<number>'; inherits: true; initial-value: 0; }
+@keyframes coin-sway { 0% { --tx: -.75; --ty: .25; } 50% { --tx: .75; --ty: -.3; } 100% { --tx: -.75; --ty: .25; } }
+.coin.live:not(.held) { animation: coin-sway 5.5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .coin.live:not(.held) { animation: none; } }
+/* On the calendar the coin fills the day under its number, in place of the day's
+   list. Hover the day, or select it, and the coin lifts away to show the list. */
+.cal-coin { position: absolute; left: 0; right: 0; top: 24px; bottom: 2px; display: grid; place-items: center; pointer-events: none; transition: opacity .18s ease, transform .18s ease; }
+.cal-coin .coin { --s: clamp(22px, 6vw, 38px) !important; }
+.cal-coin .coin-glyph svg { width: 58%; height: 58%; }
+.cal-coin .coin-body { box-shadow: 0 0 0 1px var(--m-3), 0 1px 3px rgba(0,0,0,.35); }
+.cal-coin .coin-glyph { color: #2B313B; filter: none; }
+.cal-cell:focus-visible { outline: 2px solid var(--sea-deep); outline-offset: 1px; }
+.cal-cell.has-coin .cal-info { opacity: 0; transition: opacity .18s ease; }
+.cal-cell.has-coin.selected .cal-info { opacity: 1; }
+.cal-cell.has-coin.selected .cal-coin { opacity: 0; transform: scale(.8); }
+@media (hover: hover) {
+  .cal-cell.has-coin:hover .cal-info { opacity: 1; }
+  .cal-cell.has-coin:hover .cal-coin { opacity: 0; transform: scale(.8); }
+}
+
+/* ── Goodnight (components/Mind.jsx GoodnightSheet) ── */
+/* The day behind it is not readable: no "overdue" over your shoulder at bedtime. */
+.gn-scrim { background: rgba(14,19,34,.985); }
+.gn-sheet { transition: background .5s ease; }
+.gn-lift { font-family: 'Fraunces', Georgia, serif; font-size: 17px; line-height: 1.45; color: var(--forest); margin: 14px 0 4px; }
+.gn-choices { display: flex; gap: 10px; }
+.gn-choices .rail-log { flex: 1; }
+.rail-log.gn-no { background: transparent; color: var(--forest); box-shadow: inset 0 0 0 1.5px var(--border); }
+.gn-sheet.night { background: linear-gradient(180deg, #131A2E, #1F2743); text-align: center; padding-top: 30px; }
+@keyframes gn-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes gn-coin-in { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: none; } }
+.gn-word { font-family: 'Fraunces', Georgia, serif; font-size: 34px; font-weight: 600; color: #F4EFE2; letter-spacing: .3px; opacity: 0; animation: gn-in .7s ease .05s forwards; }
+.gn-coin { margin: 26px 0 18px; opacity: 0; animation: gn-coin-in .6s ease .4s forwards; }
+.gn-why { font-size: 13px; color: #C9CEE0; line-height: 1.5; margin: 0; }
+.gn-picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 14px 0 2px; }
+.gn-pick { border: 1.5px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); color: #E8E4D8; border-radius: 12px; min-width: 58px; padding: 8px 6px 6px; display: grid; justify-items: center; gap: 4px; cursor: pointer; font-family: inherit; font-size: 11px; font-weight: 600; }
+.gn-pick.on { border-color: #DDE2EA; background: rgba(221,226,234,.16); }
+.rail-log.gn-done { background: rgba(255,255,255,.12); color: #F4EFE2; }
+.gn-sheet.night .mind-link { color: #AEB4CC; }
+.gn-sheet :focus-visible { outline: 2px solid #8FB8FF; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .gn-word, .gn-coin { animation-duration: .01s; animation-delay: 0s; } }
+
+/* The blob's "Zzz" thought when it is time to sleep (components/DayRail.jsx).
+   The button is a 44px tap area with nothing drawn; the thought inside it is
+   small, sits just off the blob's head, and two dots lead back to the blob. */
+.rail-bang { position: absolute; left: 34px; bottom: 50%; width: 48px; height: 44px; z-index: 25; border: none; background: none; padding: 0; cursor: pointer; }
+.rail-zzz { position: absolute; left: 12px; bottom: 16px; padding: 3px 8px 4px; border-radius: 999px; background: #fff; border: 1px solid var(--border);
+  color: #6F8FBC; font-size: 12px; line-height: 1; font-weight: 800; font-style: italic; white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(40,60,90,.18); animation: rail-zzz 3.2s ease-in-out infinite; }
+.rail-zzz small { font-size: .8em; }
+.rail-zzz small + small { font-size: .62em; }
+.rail-zzz::before, .rail-zzz::after { content: ''; position: absolute; background: #fff; border: 1px solid var(--border); border-radius: 50%; }
+.rail-zzz::before { width: 6px; height: 6px; left: -3px; bottom: -6px; }
+.rail-zzz::after { width: 4px; height: 4px; left: -8px; bottom: -11px; }
+@keyframes rail-zzz { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+.rail-bang:focus-visible .rail-zzz { outline: 2px solid var(--forest); outline-offset: 2px; }
+.rail-bang:focus-visible { outline: none; }
+@media (prefers-reduced-motion: reduce) { .rail-zzz { animation: none; } }
+/* "Go to sleep now" in the blob's menu. */
+.rail-bub-zzz { width: 52px; height: 52px; left: 112px; top: -62px; color: #6F8FBC; animation-delay: .15s; }
+.rail-zzz-mark { font-size: 15px; font-weight: 800; font-style: italic; line-height: 1; }
+.rail-zzz-mark small { font-size: .8em; }
+.rail-zzz-mark small + small { font-size: .62em; }
+/* The blob's menu: today's facts, then a quote (lib/blobSays.js). */
+.rail-say-fact { display: block; }
+.rail-say-fact + .rail-say-fact { margin-top: 2px; }
+.rail-say-quote { display: block; margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--border); font-style: italic; }
+.rail-say-who { display: block; margin-top: 4px; font-style: normal; font-size: .82em; color: var(--muted); }
+.gn-quote { margin: 14px 0 4px; }
+.gn-quote blockquote { margin: 0; font-family: 'Fraunces', Georgia, serif; font-size: 16px; line-height: 1.45; color: var(--forest); }
+.gn-quote figcaption { margin-top: 6px; font-size: 12px; opacity: .75; }
