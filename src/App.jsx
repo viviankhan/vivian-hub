@@ -2371,6 +2371,14 @@ export default function App() {
   // somewhere late, the morning session. See components/Mind.jsx.
   // (planVer changes only when what's planned or ticked does, so the hook
   // doesn't re-walk every repeating task on each render.)
+  // What is ticked. A one-off saved as finished (a ride Bloom logged, time in
+  // an app, anything written straight to the table) is done even when no tick
+  // was ever recorded for it; a recorded tick or untick still has the last word.
+  const ticks = useMemo(() => {
+    let out = completions
+    for (const c of commitments) if (c.done && !(c.id in completions)) { if (out === completions) out = { ...completions }; out[c.id] = true }
+    return out
+  }, [completions, commitments])
   const planVer = useMemo(() => ({}), [commitments, commitmentMeta, recurringTaskRows, recurringMeta, recurringExceptions, completions, categories, dayEditsVer, lifelogVer])   // eslint-disable-line react-hooks/exhaustive-deps
   const mindWatch = useMindWatch({
     ready: !loading && placeEventsRead, now: medNow,
@@ -2424,7 +2432,7 @@ export default function App() {
     const isCommitment = commitments.some(c => c.id===id)
     const currentDone = isCommitment
       ? commitments.find(c => c.id===id)?.done
-      : !!completions[storageKey]
+      : !!ticks[storageKey]
     // Callers that track an effective done-state (e.g. routine tasks that
     // auto-complete by time) pass the exact next value so the tap always flips
     // what's shown, not just the stored record.
@@ -2668,7 +2676,7 @@ export default function App() {
   const sharedProps = {
     // Every consumer reads todos[k] || weekState[k] — both point at the same
     // completions object rather than keeping two copies in sync.
-    todos: completions, weekState: completions, syncToggle, clearCompletion, pushUndo,
+    todos: ticks, weekState: ticks, syncToggle, clearCompletion, pushUndo,
     log, appendLog, notes, updateNotes,
     fcProgress, updateFcProgress, fcStudied, updateFcStudied,
     scheduled, addScheduledTask,

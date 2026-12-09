@@ -1616,13 +1616,14 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // a fixed thing is cut for the day if it can be, or steps to just after it
   // if it can't (lib/fixed.js behindPlan). Worked out, never saved; "Keep" on
   // the day's note puts a cut one back, stepping around instead.
+  // Something already ticked happened where it was: it is never cut or stepped aside.
   let cutBehind = []
   if (Object.keys(arrivalShift).length) {
     const fixedToday = [
       ...templateTodosAll.filter(o => o._time && isFixed(o)).map(o => { const st = moved[o.id] != null ? moved[o.id] : hhmmToMins(o._time); return { start: st, end: st + (o._dur || 30) } }),
       ...todayCommitments.filter(c => c.time && !c.block && isFixed({ fixed: c.fixed, tag: c.cat })).map(c => ({ start: hhmmToMins(c.time), end: hhmmToMins(c.time) + (c.durationMins || 30) })),
     ]
-    const plan = behindPlan(arrivalShift, templateTodosAll.map(o => ({ id: o.id, dur: o._dur || 0, tag: o.tag, med: isMedSync(o.id), isBlock: !!o.block, keep: keptToday.includes(o.id) })), fixedToday)
+    const plan = behindPlan(arrivalShift, templateTodosAll.filter(o => !(todos || {})[dateKey + '_' + o.id]).map(o => ({ id: o.id, dur: o._dur || 0, tag: o.tag, med: isMedSync(o.id), isBlock: !!o.block, keep: keptToday.includes(o.id) })), fixedToday)
     arrivalShift = plan.shifts
     cutBehind = templateTodosAll.filter(o => plan.cut.includes(o.id))
   }
