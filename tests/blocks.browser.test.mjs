@@ -370,6 +370,52 @@ eq('and it does not repeat the long name', await page.$$eval('[data-testid="band
 
 eq('no uncaught errors', errors, [])
 
+// ── Where "now" sits when blocks are what's left of the day ────
+// "Now" (and the blob that rides it) has to sit at the current time, not get
+// pushed below whatever blocks come after it.
+const atClock = async (time, data) => {
+  const p = await ctx.newPage()
+  await p.clock.install({ time: new Date(time) })
+  await p.goto(URL_, { waitUntil: 'networkidle' })
+  await p.evaluate((d) => { for (const [k, v] of Object.entries(d)) localStorage.setItem('vivian_' + k, JSON.stringify(v)) }, data)
+  await p.reload({ waitUntil: 'networkidle' })
+  await p.waitForSelector('[data-now-nodule]')
+  return p
+}
+const topOf = (p, sel) => p.evaluate(s => document.querySelector(s)?.getBoundingClientRect().top ?? null, sel)
+
+console.log('\n— now before the blocks still to come —')
+{
+  const p = await atClock('2026-12-09T17:29:00', {
+    commitments: [
+      { id:'c-a',  text:'Errand',     date:'2026-12-09', time:'17:00', durationMins:40,  cat:'', done:true },
+      { id:'c-sh', text:'Shower',     date:'2026-12-09', time:'18:10', durationMins:30,  cat:'', done:false },
+      { id:'c-wd', text:'Wind down',  date:'2026-12-09', time:'23:00', durationMins:35,  cat:'', done:false },
+    ],
+    commitment_meta: { 'c-sh': { block:true, color:'#BBD5F0' }, 'c-wd': { block:true, color:'#7FC8C8' } },
+    recurring_tasks_v2: [], recurring_meta: {}, recurring_exceptions: {}, completions: {},
+  })
+  const nowTop = await topOf(p, '[data-now-nodule]')
+  const shower = await topOf(p, 'button[aria-label="Shower — more actions"]')
+  eq('the now-line sits above the next block, not at the end of the day', nowTop < shower, true)
+  await p.close()
+}
+
+console.log('\n— now at the very start of a block’s empty rest —')
+{
+  const p = await atClock('2026-10-08T16:00:00', {
+    commitments: [{ id:'c-cls', text:'Class', date:'2026-10-08', time:'14:00', durationMins:120, cat:'class', done:false }],
+    commitment_meta: {},
+    recurring_tasks_v2: [{ id:'r-work', label:'9:30 AM — Work', days:[], startDate:null }],
+    recurring_meta: { 'r-work': { block:true, color:'#D9C7EE', durationMins:510, freq:'daily' } },
+    recurring_exceptions: {}, completions: {},
+  })
+  const nowTop = await topOf(p, '[data-now-nodule]')
+  const rowBottom = await p.evaluate(() => document.querySelector('[data-task-row="c-cls"]').getBoundingClientRect().bottom)
+  eq('the now-line sits right under the class', nowTop - rowBottom < 40, true)
+  await p.close()
+}
+
 await browser.close()
 server.close()
 console.log(`\n${pass} passed, ${fail} failed`)

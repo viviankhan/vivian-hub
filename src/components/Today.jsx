@@ -3843,13 +3843,23 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           // Gap before this segment — only for a block's true top (roundTop),
           // since head→task→tail within one block are contiguous by construction.
           const gapEl = s.roundTop ? maybeGap(s.start, s.color) : null
-          const out = gapEl ? [gapEl] : []
+          const out = []
+          // "Now" hasn't reached this segment yet (a block still to come, or the
+          // empty rest of one starting this very minute): the line goes in front
+          // of it, not after every block left in the day. Only the open stretch
+          // of a block already under way carries its film.
+          if (wantNow && !nowState.done && now <= s.start) {
+            nowState.done = true
+            const inside = now === s.start && !s.roundTop
+            out.push(<NowMarker key={'now-'+s.id} now={now} bandTint={inside ? s.color : null} bandOpacity={s.opacity ?? BLOCK_FILM_OPACITY} outerTints={inside ? s.outer : null} />)
+          }
+          if (gapEl) out.push(gapEl)
           if (wantNow && !nowState.done && !s.collapsed && now > s.start && now < s.end) {
             nowState.done = true
             out.push(
               bb({ ...s, id:s.id+':nt', end:now, roundBottom:false }, true),
               <NowMarker key={'now-'+s.id} now={now} bandTint={s.color} bandOpacity={s.opacity ?? BLOCK_FILM_OPACITY} outerTints={s.outer} />,
-              bb({ ...s, id:s.id+':nb', start:now, roundTop:false, label:null }, false),
+              bb({ ...s, id:s.id+':nb', start:now, roundTop:false, label:null, showMenu:false }, false),
             )
           } else {
             // Folded with "now" inside: the row itself carries the dot.

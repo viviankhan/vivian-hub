@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-09',
+    summary: '"Now" and the blob sit at the right time when only time blocks are left in the day',
+    changes: [
+      'When everything still to come is a time block (Shower, After work, Wind down), "now" and the blob sat at the very bottom of the day, below the last block. They now sit at the current time, above the blocks still to come',
+      'Right when something inside a block ends, "now" sits under it, at the top of the block\'s empty rest, instead of below it',
+      'A block split by "now" shows its ⋯ once instead of twice',
+    ]
+  },
+  {
+    date: '2026-12-09',
     summary: 'Save a task from your day into Saved tasks; folders and search there',
     changes: [
       'Open a task on your day (or in the Calendar), tap ⋯ at the top, then "Save to Saved tasks". It is added to the 📋 Saved tasks list with its length, labels, colour, icon, notes and steps, and no day or time. The task on your day stays as it is',
