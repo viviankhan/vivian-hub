@@ -719,7 +719,7 @@ export default function DayRail({
       {/* The mind blob — only on today. It centres on the timeline's live "now"
           nodule when one is on screen, else on the fractional day scale. */}
       {isToday && (
-        <div className={`rail-blob ${nudging || bang || caring ? 'asking' : ''}`} style={{ top: `${blobFrac * 100}%`, transform: 'translateY(-50%)' }}>
+        <div className={`rail-blob ${nudging || bang || (caring && careOpen) ? 'asking' : ''}`} style={{ top: `${blobFrac * 100}%`, transform: 'translateY(-50%)' }}>
           <button ref={blobRef} className="rail-blob-btn" onClick={blobClick}
             onPointerDown={startHoldBlob} onPointerUp={endHoldBlob} onPointerLeave={endHoldBlob} onPointerCancel={endHoldBlob}
             onContextMenu={e => e.preventDefault()}

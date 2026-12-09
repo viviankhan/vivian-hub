@@ -260,12 +260,44 @@ export function dayRecap({ date, tasks = [], checkins = [], activities = [], log
 //     (health is how healthy the mood felt, MoodPick's HealthSlider; not the body)
 //   episodes — [{ effectId, start, end }]   effects — [{ id, name, color, kind }]
 //   emotionName — id → 'Anxiety'
-// → { startMs, endMs, marks, groups, health, states, lines, record }
+// → { startMs, endMs, marks, groups, health, states, lines, described, record }
 const valid = (v, lo, hi) => (v == null || v === '' ? null : (Number.isFinite(Number(v)) && Number(v) >= lo && Number(v) <= hi ? Number(v) : null))
 const partOfDay = (ms) => { const h = new Date(ms).getHours(); return h < 5 ? 'after midnight' : h < 12 ? 'in the morning' : h < 17 ? 'in the afternoon' : 'in the evening' }
 const clock = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 const hm = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`)
+// Morning, Afternoon, Evening and After midnight, where they fall on the scale.
+// Each is a wall-clock time on its own date, so a clock-change day still puts
+// "Evening" at 6 PM and not an hour off.
+export function stripAnchors(startMs, endMs) {
+  const d = new Date(startMs)
+  const at = (day, h, m = 0) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + day, h, m).getTime()
+  return [['Morning', at(0, 8)], ['Afternoon', at(0, 13)], ['Evening', at(0, 18)], ['After midnight', at(1, 0, 30)]]
+    .filter(([, ms]) => ms >= startMs && ms <= endMs)
+}
 export const STRIP_CLOUDS = 4
+// The built-in statuses (lib/wellness.js DEFAULT_EFFECTS) as nouns, so the
+// recap can say "Fatigue was logged for 3h 20m." A name with no noun form here
+// (a custom one, or "Under weather") is said as "{Name} · 3h 20m logged".
+export const STATUS_NOUN = {
+  Migraine: 'Migraine', Nauseous: 'Nausea', Fatigued: 'Fatigue', 'In pain': 'Pain', Anxious: 'Anxiety', 'Low mood': 'Low mood',
+  'Brain fog': 'Brain fog', Overstimulated: 'Overstimulation', Calm: 'Calm', Focused: 'Focus',
+}
+// How the recap says a status: its noun in a sentence, or its own name with a dot.
+export function stateLine(x, clock) {
+  if (x.noun) {
+    if (!x.active) return `${x.noun} was logged for ${hm(x.mins)}.`
+    return x.since != null ? `${x.noun} has been marked active since ${clock(x.since)}.` : `${x.noun} is still marked active.`
+  }
+  if (!x.active) return `${x.name} · ${hm(x.mins)} logged`
+  return x.since != null ? `${x.name} · marked active since ${clock(x.since)}` : `${x.name} · still marked active`
+}
+// The finished things the recap names: one on a busy night, two when the day
+// is quieter (three or fewer) and the second name is short. The rest is a count.
+export function namedDone(done = []) {
+  const two = done.length >= 2 && done.length <= 3 && String(done[1]).length <= 24
+  const names = done.slice(0, two ? 2 : 1)
+  return { names, more: done.length - names.length }
+}
 // Two clouds closer than this share one place: a 40px cloud on a ~340px strip
 // is about 12% of it, so nearer than that they would sit on top of each other.
 export const STRIP_CLOUD_GAP = 0.12
@@ -287,7 +319,8 @@ export function dayState({ date, checkins = [], episodes = [], effects = [], now
     const s = Math.max(s0, atHour(date, 0)), en = Math.min(e0, dayEnd)
     if (en <= s) continue
     if (!spans.has(e.effectId)) spans.set(e.effectId, [])
-    spans.get(e.effectId).push({ s, e: en, open: !e.end && e0 >= dayEnd })
+    // clipped: it began before this day, so its start here is the day's edge, not when it began.
+    spans.get(e.effectId).push({ s, e: en, open: !e.end && e0 >= dayEnd, clipped: s0 < s })
   }
   const states = [...spans.entries()].map(([id, list]) => {
     list.sort((a, b) => a.s - b.s)
@@ -297,7 +330,8 @@ export function dayState({ date, checkins = [], episodes = [], effects = [], now
       if (last && x.s <= last.e) { last.e = Math.max(last.e, x.e); last.open = last.open || x.open } else merged.push({ ...x })
     }
     const f = byId.get(id) || {}
-    return { id, name: f.name || 'Status', color: f.color || '#8896B0', kind: f.kind === 'mental' ? 'mental' : 'physical',
+    const live = merged.find(x => x.open) || null
+    return { id, name: f.name || 'Status', noun: STATUS_NOUN[f.name] || null, since: live && !live.clipped ? live.s : null, color: f.color || '#8896B0', kind: f.kind === 'mental' ? 'mental' : 'physical',
       spans: merged, mins: Math.round(merged.reduce((n, x) => n + (x.e - x.s), 0) / MIN), active: merged.some(x => x.open), firstMs: merged[0].s }
   }).sort((a, b) => (b.active - a.active) || (b.mins - a.mins)).slice(0, 2)
 
@@ -332,12 +366,12 @@ export function dayState({ date, checkins = [], episodes = [], effects = [], now
       : `You logged ${word(a)} ${partOfDay(a.ms)} and ${word(b)} ${partOfDay(b.ms)}.`)
   } else if (marks.length === 1) lines.push(`You checked in at ${clock(marks[0].ms)}.`)
   else if (marks.length > 1) lines.push(`You checked in ${marks.length} times, from ${clock(marks[0].ms)} to ${clock(marks[marks.length - 1].ms)}.`)
-  if (states[0]) {
-    const x = states[0], nm = `‘${x.name.toLowerCase()}’`
-    lines.push(x.active ? `You logged ${nm} at ${clock(x.firstMs)}. It’s still marked active.` : `You logged ${nm} for ${hm(x.mins)}.`)
-  }
+  if (states[0]) lines.push(stateLine(states[0], clock))
   if (!lines.length) lines.push(health.length === 1 ? `You checked in at ${clock(health[0].ms)}.`
     : health.length ? `You checked in ${health.length} times, from ${clock(health[0].ms)} to ${clock(health[health.length - 1].ms)}.`
-    : 'No mood or body check-ins logged today.')
-  return { startMs, endMs, marks, groups, health, states, lines, record: mine }
+    : 'No mood or body entries today.')
+  // For a screen reader: the same lines, with every status drawn (the lines name only the first).
+  const first = states[0] ? stateLine(states[0], clock) : null
+  const described = [...lines.filter(l => l !== first), ...states.map(x => stateLine(x, clock))]
+  return { startMs, endMs, marks, groups, health, states, lines, described, record: mine }
 }

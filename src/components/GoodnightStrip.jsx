@@ -6,16 +6,10 @@
 
 import { useState } from 'react'
 import { MoodCloud } from '../lib/critters.jsx'
+import { stripAnchors as anchors } from '../lib/goodnight.js'
 
 const clock = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 
-// Morning, Afternoon, Evening and After midnight, where they fall on the scale.
-function anchors(startMs, endMs) {
-  const d = new Date(startMs); d.setHours(0, 0, 0, 0)
-  const at = (h) => d.getTime() + h * 3600000
-  return [['Morning', at(8)], ['Afternoon', at(13)], ['Evening', at(18)], ['After midnight', at(24.5)]]
-    .filter(([, ms]) => ms >= startMs && ms <= endMs)
-}
 
 export default function GoodnightStrip({ state, emotionName = (id) => id }) {
   const [open, setOpen] = useState(null)       // the group whose check-ins are listed
@@ -35,18 +29,21 @@ export default function GoodnightStrip({ state, emotionName = (id) => id }) {
   return (
     <div className="gs" data-testid="goodnight-strip">
       {!nothing && (
-        <div className="gs-pic" role="img" aria-label={state.lines.join(' ')}>
+        <div className="gs-pic" role="group" aria-label="Your day">
+          {/* What the picture shows, for a screen reader: the lines, then every status drawn. */}
+          <p className="sr-only">{(state.described || state.lines).join(' ')}</p>
           <div className="gs-lane gs-clouds">
             {state.groups.map((g, i) => (
-              <button key={i} type="button" className="gs-cloud" style={{ left: x(g.ms) }} aria-hidden="true" tabIndex={-1}
+              <button key={i} type="button" className="gs-cloud" style={{ left: x(g.ms) }} aria-expanded={open === i}
+                aria-label={g.items.length > 1 ? `${g.items.length} check-ins, ${clock(g.items[0].ms)} to ${clock(g.items[g.items.length - 1].ms)}` : `Check-in at ${clock(g.items[0].ms)}`}
                 data-testid="gs-cloud" onClick={() => setOpen(open === i ? null : i)}>
-                <MoodCloud v={g.last.mood} size={40} emotions={g.last.emotions} health={g.last.health} />
-                {g.items.length > 1 && <span className="gs-count">{g.items.length}</span>}
+                <span aria-hidden="true"><MoodCloud v={g.last.mood} size={40} emotions={g.last.emotions} health={g.last.health} /></span>
+                {g.items.length > 1 && <span className="gs-count" aria-hidden="true">{g.items.length}</span>}
               </button>
             ))}
             {state.health.map(h => <span key={h.ms} className="gs-dot" data-testid="gs-dot" style={{ left: x(h.ms) }} title={`How healthy it felt: ${Math.round(h.health)} of 5, at ${clock(h.ms)}`} />)}
           </div>
-          <div className="gs-lane gs-body">
+          <div className="gs-lane gs-body" aria-hidden="true">
             {state.states.map((st, k) => (
               <div key={st.id} className={`gs-track ${st.kind}`} style={{ '--c': st.color, top: `${4 + k * 22}px` }} data-testid="gs-state">
                 {st.spans.map((sp, j) => (

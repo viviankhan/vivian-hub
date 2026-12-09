@@ -46,7 +46,7 @@ import {
   justWoke, dayKeyOf, shiftDay, atHour, fmtClock, fmtOffset, srcWord, clockOffsetMins,
 } from '../lib/sleep.js'
 import { normalizeMind, pruneMind, missedTasks, isStudy, lateArrivals, nextPrompt, promptAbout } from '../lib/mind.js'
-import { goodnightDue, upcomingGoodnights, sleepClock, sleepAskMs, dayRecap, dayState, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
+import { goodnightDue, upcomingGoodnights, sleepClock, sleepAskMs, dayRecap, dayState, namedDone, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
 import { setExtraReminders } from '../lib/notifications.js'
 import { confidentGlyph } from '../lib/glyphs.jsx'
 import DayCoin, { askTilt, needsTiltPermission } from './DayCoin.jsx'
@@ -743,7 +743,7 @@ function useSheetFocus(ref, onEscape, key = null, on = true) {
     const onKey = (e) => {
       if (e.key === 'Escape') { e.preventDefault(); esc.current?.(); return }
       if (e.key !== 'Tab' || !ref.current) return
-      const stops = [...ref.current.querySelectorAll('button, [href], input, textarea, [tabindex]:not([tabindex="-1"])')].filter(el => !el.disabled)
+      const stops = [...ref.current.querySelectorAll('button, [href], input, textarea, [tabindex]')].filter(el => !el.disabled && el.tabIndex >= 0)
       if (!stops.length) return
       const first = stops[0], last = stops[stops.length - 1], at = document.activeElement
       if (!ref.current.contains(at)) { e.preventDefault(); first.focus() }
@@ -760,8 +760,9 @@ const hmShort = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m
 
 function GoodnightSheet({ recap, state = null, care = null, saved, shortcut = '', onGoodnight, onPick, onSkip, onClose, onTimeline = null }) {
   // Tonight's routine, said once: an item already named among the finished tasks isn't said again.
+  const named = namedDone(recap.done)
   const tonightCare = (care?.tonight?.done || []).map((label, i) => ({ label, did: care.tonight.did[i], item: CARE_ITEMS.find(c => c.label === label) }))
-    .filter(c => !(c.item?.match && recap.done.some(t => c.item.match.test(t)))).map(c => c.did)
+    .filter(c => !(c.item?.match && named.names.some(t => c.item.match.test(t)))).map(c => c.did)
   const [night, setNight] = useState(false)
   const [badge, setBadge] = useState(saved || recap.badge)
   // A new quote each time the sheet opens, fitted to the day (lib/blobSays.js).
@@ -786,9 +787,9 @@ function GoodnightSheet({ recap, state = null, care = null, saved, shortcut = ''
             {state && <GoodnightStrip state={state} emotionName={(id) => emotionMeta(id)?.name || id} />}
             {(recap.done.length > 0 || tonightCare.length > 0) && (
               <div className="gn-said" data-testid="goodnight-done">
-                {recap.done.length > 0 && <p>You finished {recap.done.length <= 2 ? careList(recap.done) : `${recap.done.slice(0, 2).join(', ')} and ${recap.done.length - 2} more`}.</p>}
+                {recap.done.length > 0 && <p>You finished {named.more ? `${named.names.join(', ')} and ${named.more} more` : careList(named.names)}.</p>}
                 {tonightCare.length > 0 && <p data-testid="goodnight-care">Tonight you {careList(tonightCare)}.</p>}
-                {recap.done.length > 2 && onTimeline && <button type="button" className="gs-more" data-testid="goodnight-timeline" onClick={onTimeline}>See today’s timeline</button>}
+                {named.more > 0 && onTimeline && <button type="button" className="gs-more" data-testid="goodnight-timeline" onClick={onTimeline}>See today’s timeline</button>}
               </div>
             )}
             {recap.lift

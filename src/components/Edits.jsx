@@ -5,6 +5,20 @@
 const EDIT_LOG = [
   {
     date: '2026-12-09',
+    summary: 'Goodnight recap: plainer status lines, one task by name, a quieter routine question',
+    changes: [
+      'Statuses are said by name, like "Fatigue was logged for 3h 20m." or "Migraine has been marked active since 7:30 PM." A status you made yourself reads "{name} · 1h 30m logged"',
+      'If a status started again later in the day, the recap gives the time it started again, not the first time',
+      'On a busy night the recap names one finished thing and counts the rest; "See today\'s timeline" shows them all',
+      'A day with nothing logged now says "No mood or body entries today."',
+      'Night routine questions wait as a small "…" beside the blob instead of covering the task underneath. Tap it to see the question',
+      'Two or more answers saved together all stay ticked, and "Set out clothes" on a task\'s checklist gets ticked instead of a new item being added',
+      'Screen readers: each cloud on the recap is a button that says how many check-ins it holds and when, and both statuses drawn are read out',
+      'The Morning, Afternoon and Evening labels stay at the right times on the day the clocks change',
+    ]
+  },
+  {
+    date: '2026-12-09',
     summary: 'Goodnight fixes from the Codex review',
     changes: [
       'Check-ins a few minutes apart now share one cloud with a number, instead of four clouds stacked on top of each other',

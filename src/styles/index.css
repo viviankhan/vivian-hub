@@ -2798,3 +2798,6 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .gs-more { background: none; border: none; padding: 6px 0; color: #C9CEE0; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; min-height: 32px; }
 .gs-list { margin: 4px 0 8px; padding: 0 0 0 16px; color: #C9CEE0; font-size: 13px; line-height: 1.6; }
 .gs-list b { color: #F4EFE2; font-weight: 600; }
+
+/* Read by screen readers, not shown. */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

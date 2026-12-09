@@ -139,5 +139,31 @@ console.log('\n— the day strip —')
   eq('a check-in with only how-healthy is a check-in, not a body rating', h.lines, ['You checked in at 3:00 PM.'])
 }
 
+console.log('\n— statuses and names, from ChatGPT (thread #14) —')
+{
+  const now = ms('2026-12-09T22:00')
+  const fx = [{ id: 'fx-fatigue', name: 'Fatigued', kind: 'physical' }, { id: 'x-tired', name: 'Running on fumes', kind: 'physical' }]
+  // An early closed span and a later open one of the same status: the time is the open one's start.
+  const st = G.dayState({ date: '2026-12-09', now, effects: fx, episodes: [
+    { id: 'a', effectId: 'fx-fatigue', start: new Date(ms('2026-12-09T01:30')).toISOString(), end: new Date(ms('2026-12-09T02:00')).toISOString() },
+    { id: 'b', effectId: 'fx-fatigue', start: new Date(ms('2026-12-09T14:00')).toISOString(), end: null } ] })
+  eq('active since the start of the span that is open, not the first one', st.lines, ['Fatigue has been marked active since 2:00 PM.'])
+  // Begun the day before: no time, because the recap only sees it from the day's edge.
+  const clip = G.dayState({ date: '2026-12-09', now, effects: fx, episodes: [{ id: 'c', effectId: 'fx-fatigue', start: new Date(ms('2026-12-08T20:00')).toISOString(), end: null }] })
+  eq('begun before the day: still marked active, no time', clip.lines, ['Fatigue is still marked active.'])
+  const custom = G.dayState({ date: '2026-12-09', now, effects: fx, episodes: [{ id: 'd', effectId: 'x-tired', start: new Date(ms('2026-12-09T09:00')).toISOString(), end: new Date(ms('2026-12-09T10:30')).toISOString() }] })
+  eq('a custom name with no noun form', custom.lines, ['Running on fumes · 1h 30m logged'])
+  eq('nothing logged', G.dayState({ date: '2026-12-09', now }).lines, ['No mood or body entries today.'])
+  eq('a busy night names one', G.namedDone(['A long study block', 'Bloom dev', 'Gym', 'Lunch']), { names: ['A long study block'], more: 3 })
+  eq('a quieter day names two when the second is short', G.namedDone(['Lab meeting', 'Gym']), { names: ['Lab meeting', 'Gym'], more: 0 })
+  eq('but one when the second is long', G.namedDone(['Gym', 'IMM 5100: Chapter 14: Allergic Diseases']), { names: ['Gym'], more: 1 })
+}
+{
+  // The clocks go back on 2026-11-01 in Chicago: the labels still sit at 8 AM, 1 PM, 6 PM and 12:30 AM by the wall clock.
+  const a = G.stripAnchors(ms('2026-11-01T07:00'), ms('2026-11-02T01:00'))
+  eq('time labels on a clock-change day', a.map(([l, t]) => [l, new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })]),
+    [['Morning', '8:00 AM'], ['Afternoon', '1:00 PM'], ['Evening', '6:00 PM'], ['After midnight', '12:30 AM']])
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)
