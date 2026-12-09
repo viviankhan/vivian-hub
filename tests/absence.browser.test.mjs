@@ -63,12 +63,12 @@ const errors = []
 // rather than an evaluate-then-reload, because the app writes "I'm here" the
 // moment it boots: any presence planted after a first load is simply the
 // present again, and the absence under test never existed.
-const arriveAfter = async (hoursAgo, rules = null, cs = COMMITMENTS) => {
+const arriveAfter = async (hoursAgo, rules = null, cs = COMMITMENTS, visits = null) => {
   const ctx = await browser.newContext({ viewport: { width: 430, height: 940 } })
-  await ctx.addInitScript(({ seen, cs, rules }) => {
+  await ctx.addInitScript(({ seen, cs, rules, visits }) => {
     if (localStorage.getItem('__seeded')) return      // survive a reload untouched
     localStorage.setItem('__seeded', '1')
-    const rec = { seen, handled: null, handledAt: 0 }
+    const rec = { seen, handled: null, handledAt: 0, ...(visits ? { visits } : {}) }
     // Both copies: the local one and the synced mirror. Presence takes the
     // later of the two (an evening spent in the app on a laptop must not read
     // as absence on the phone), so seeding only one proves nothing.
@@ -76,7 +76,7 @@ const arriveAfter = async (hoursAgo, rules = null, cs = COMMITMENTS) => {
     localStorage.setItem('vivian_wellness_presence', JSON.stringify(rec))
     localStorage.setItem('vivian_commitments', JSON.stringify(cs))
     if (rules) localStorage.setItem('vivian_wellness_rules', JSON.stringify(rules))
-  }, { seen: Date.now() - hoursAgo * 3600 * 1000, cs, rules })
+  }, { seen: Date.now() - hoursAgo * 3600 * 1000, cs, rules, visits })
   const page = await ctx.newPage()
   page.on('pageerror', e => errors.push(String(e)))
   page.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load resource/i.test(m.text())) errors.push('console: ' + m.text()) })
@@ -280,6 +280,39 @@ const handFlash = (await hand.page.locator('.rail-blob-flash').innerText()).repl
 ok('and the blob names it as a streak', /a depressed streak across 3 days/i.test(handFlash), handFlash)
 ok('…and says what it swept up', /3 things let go of/i.test(handFlash), handFlash)
 await hand.ctx.close()
+
+// The sheet opens on the newest quiet gap. Once that gap is logged, opening
+// the sheet again must not offer it a second time.
+console.log('\n— a streak already logged is not suggested again —')
+const fiveAgo = new Date(); fiveAgo.setDate(fiveAgo.getDate() - 5); fiveAgo.setHours(12, 0, 0, 0)
+const lastLeft = fiveAgo.getTime() + 3600 * 1000
+const again = await arriveAfter(2, null, [], [[fiveAgo.getTime(), lastLeft], [Date.now() - 3 * 3600 * 1000, Date.now() - 2 * 3600 * 1000]])
+const openStreak = async () => {
+  await again.page.click('.rail-blob-btn')
+  await again.page.waitForTimeout(400)
+  if (!(await again.page.locator('.rail-bub-streak').count())) { await again.page.click('.rail-blob-btn'); await again.page.waitForTimeout(400) }
+  await again.page.click('.rail-bub-streak')
+  await again.page.waitForSelector('[data-testid=stretch-calendar]', { timeout: 5000 })
+  return {
+    start: await again.page.locator('[data-testid=stretch-start-time]').inputValue(),
+    day: (await again.page.locator('.rail-cal-end-day').first().innerText()).trim(),
+  }
+}
+const firstOpen = await openStreak()
+const leftAt = new Date(lastLeft)
+eq('it opens on the gap since you were last here',
+  firstOpen, { start: `${pad(leftAt.getHours())}:${pad(leftAt.getMinutes())}`, day: leftAt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) })
+await again.page.getByRole('button', { name: /name one/ }).click()
+await again.page.locator('.rail-cond-adder input').fill('Low')
+await again.page.keyboard.press('Enter')
+await again.page.waitForTimeout(300)
+await again.page.locator('.rail-log').click()
+await again.page.waitForTimeout(1200)
+const loggedEps = await again.page.evaluate(() => JSON.parse(localStorage.getItem('vivian_wellness_episodes') || '[]'))
+eq('the logged span is marked as a catch-up', loggedEps.map(e => e.via), ['absence'])
+const secondOpen = await openStreak()
+ok('opened again, it does not offer the logged gap', secondOpen.day !== firstOpen.day || secondOpen.start !== firstOpen.start, JSON.stringify(secondOpen))
+await again.ctx.close()
 
 eq('no uncaught errors', errors, [])
 

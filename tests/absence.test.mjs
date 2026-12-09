@@ -189,6 +189,22 @@ console.log('\n— picking a stretch on the calendar: when you were last around 
   const busy = [[at(2026, 3, 9, 9), at(2026, 3, 9, 10)], [at(2026, 3, 9, 13), at(2026, 3, 9, 14)]]
   eq('no gap long enough → the longest there is',
     A.suggestStretch(busy, { nowMs: at(2026, 3, 9, 14), rule: RULE }), { startMs: at(2026, 3, 9, 10), endMs: at(2026, 3, 9, 13) })
+  // A gap you've already logged is not offered again — the one before it is.
+  const newest = { startMs: at(2026, 3, 3, 18), endMs: at(2026, 3, 9, 10) }
+  const before = { startMs: at(2026, 3, 2, 12), endMs: at(2026, 3, 3, 14) }
+  const logged = (rec) => A.suggestStretch(iv, { nowMs: now, rule: RULE, logged: A.loggedStretches(rec) })
+  const stretch = A.makeStretch(newest.startMs, newest.endMs, RULE)
+  eq('a stretch logged with a mood is skipped', logged({ checkins: A.buildCatchUp(stretch, { mood: 2 }).checkins }), before)
+  eq('a condition logged on one day of it is enough',
+    logged({ episodes: A.buildCatchUp(stretch, { conditions: [{ effectId: 'low', days: ['2026-03-06'] }] }).episodes }), before)
+  eq('a condition span from before catch-ups were marked, on the gap\'s edges, counts',
+    logged({ episodes: [{ effectId: 'low', start: new Date(newest.startMs).toISOString(), end: new Date(newest.endMs).toISOString() }] }), before)
+  eq('an ordinary condition inside the gap does not hide it',
+    logged({ episodes: [{ effectId: 'ache', start: new Date(at(2026, 3, 5, 14)).toISOString(), end: new Date(at(2026, 3, 5, 17)).toISOString() }] }), newest)
+  eq('a check-in made at the time does not hide it',
+    logged({ checkins: [{ ts: new Date(at(2026, 3, 5, 12)).toISOString() }] }), newest)
+  eq('every gap logged → no suggestion',
+    logged({ checkins: A.buildCatchUp(A.makeStretch(before.startMs, newest.endMs, RULE), { mood: 3 }).checkins }), null)
   // A hand-chosen end in the past is kept, not stretched to now.
   const st = A.makeStretch(at(2026, 3, 3, 18), at(2026, 3, 5, 9), RULE)
   eq('a chosen end is honoured', [st.endMs, st.days.map(d => d.key)], [at(2026, 3, 5, 9), ['2026-03-03', '2026-03-04', '2026-03-05']])

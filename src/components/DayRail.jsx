@@ -53,7 +53,7 @@ import { savePhotos, deletePhoto, photoIds } from '../lib/photos.js'
 import {
   DEFAULT_ABSENCE_RULE, absenceLine, absenceLength, whenPhrase, buildCatchUp,
   makeStretch, daysAgoStart, STRETCH_CHOICES, streakPhrase,
-  activityIntervals, activityByDay, suggestStretch,
+  activityIntervals, activityByDay, suggestStretch, loggedStretches,
 } from '../lib/absence.js'
 import { getVisits } from '../lib/presence.js'
 import StretchCalendar from './StretchCalendar.jsx'
@@ -442,7 +442,7 @@ export default function DayRail({
     if (built.episodes.length) {
       let next = episodes || []
       for (const ep of built.episodes) {
-        next = addEpisode(next, ep.effectId, { start: ep.start, end: ep.end, note: ep.note, intensity: ep.intensity })
+        next = addEpisode(next, ep.effectId, { start: ep.start, end: ep.end, note: ep.note, intensity: ep.intensity, via: ep.via })
       }
       persistEpisodes(next)
     }
@@ -808,7 +808,8 @@ export default function DayRail({
           {sheet === 'catchup' && (
             <CatchUpSheet gap={absence} rule={rules} effects={effectList}
               onLog={logCatchUp} onSkip={absence ? dismissAbsence : closeAll} onCreateEffect={createEffect}
-              countWaiting={countWaiting} activity={activityIntervals({ visits: getVisits(), checkins })} />
+              countWaiting={countWaiting} activity={activityIntervals({ visits: getVisits(), checkins })}
+              logged={loggedStretches({ checkins, episodes })} />
           )}
           {sheet === 'status' && (
             <StatusSheet effects={effectList} episodes={episodes} byId={byId}
@@ -1045,13 +1046,14 @@ function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions: option
 // span it found, and opened by hand it asks how far back the streak goes. And
 // because coming back to a column of OVERDUE is the opposite of a way back in,
 // it offers — never assumes — to let go of what those days were still holding.
-function CatchUpSheet({ gap, rule, effects, onLog, onSkip, onCreateEffect, countWaiting, activity = [] }) {
+function CatchUpSheet({ gap, rule, effects, onLog, onSkip, onCreateEffect, countWaiting, activity = [], logged = [] }) {
   const found = !!gap
   // When you were last around, for the calendar — and the stretch it suggests:
-  // the newest quiet gap long enough to count under your rule.
+  // the newest quiet gap long enough to count under your rule that you haven't
+  // already logged.
   const nowRef = useRef(Date.now())
   const byDay = useMemo(() => activityByDay(activity), [activity])
-  const suggestion = useMemo(() => suggestStretch(activity, { nowMs: nowRef.current, rule }), [activity, rule])
+  const suggestion = useMemo(() => suggestStretch(activity, { nowMs: nowRef.current, rule, logged }), [activity, rule, logged])
   // Hand-logged: it opens on the suggestion (or the last three days when there
   // is none), on a calendar where both ends can be moved. The blob's own
   // answer is exact, so it is kept — unless you choose to adjust it.

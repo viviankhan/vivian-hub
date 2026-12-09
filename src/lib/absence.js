@@ -346,11 +346,42 @@ export function activityByDay(intervals) {
   return map
 }
 
+// What has already been written down for a stretch you were away: the
+// check-ins and condition spans a catch-up made. Each says when it ran and
+// whether it is certainly from a catch-up (`sure`). Condition spans logged
+// before catch-ups marked theirs carry no mark, so they come back unsure —
+// suggestStretch only counts one of those when it starts or ends exactly where
+// a gap does, which is how a catch-up writes them.
+export function loggedStretches({ checkins = [], episodes = [] } = {}) {
+  const out = []
+  for (const c of checkins || []) {
+    if (!c || c.via !== 'absence') continue
+    const s = Date.parse(c.ts), e = Date.parse(c.endTs || c.ts)
+    if (Number.isFinite(s) && Number.isFinite(e)) out.push({ startMs: s, endMs: Math.max(s, e), sure: true })
+  }
+  for (const ep of episodes || []) {
+    if (!ep || !ep.end) continue
+    const s = Date.parse(ep.start), e = Date.parse(ep.end)
+    if (Number.isFinite(s) && Number.isFinite(e) && e > s) out.push({ startMs: s, endMs: e, sure: ep.via === 'absence' })
+  }
+  return out
+}
+// Whether a gap has already been logged: a catch-up record that runs into it
+// by more than a minute, or an unmarked condition span that begins or ends on
+// one of its edges.
+function alreadyLogged(startMs, endMs, logged) {
+  const near = (a, b) => Math.abs(a - b) < 60000
+  return (logged || []).some(l => l.sure
+    ? Math.min(l.endMs, endMs) - Math.max(l.startMs, startMs) > 60000
+    : near(l.startMs, startMs) || near(l.endMs, endMs))
+}
+
 // The stretch you most likely mean: the most recent quiet gap long enough to
 // count under your rule — from the last moment you were seen before it to the
 // first moment you were back. Failing that, the longest gap in the window.
+// A gap you've already logged (see loggedStretches) is never offered again.
 // Null when there is nothing to go on.
-export function suggestStretch(intervals, { nowMs = Date.now(), rule } = {}) {
+export function suggestStretch(intervals, { nowMs = Date.now(), rule, logged = [] } = {}) {
   const r = normalizeRule(rule)
   const since = nowMs - r.maxDays * 86400000
   const list = (intervals || []).filter(p => p[1] >= since && p[0] <= nowMs)
@@ -361,6 +392,7 @@ export function suggestStretch(intervals, { nowMs = Date.now(), rule } = {}) {
   for (let i = marks.length - 1; i > 0; i--) {
     const startMs = Math.max(marks[i - 1][1], since), endMs = marks[i][0]
     if (endMs <= startMs) continue
+    if (alreadyLogged(startMs, endMs, logged)) continue
     const mins = wakingMinutes(startMs, endMs, r)
     if (mins >= r.hours * 60) return { startMs, endMs }
     if (mins > bestMins) { bestMins = mins; best = { startMs, endMs } }

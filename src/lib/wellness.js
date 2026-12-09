@@ -496,7 +496,7 @@ export function patchCheckin(checkins, id, patch) {
 // by, or for a stretch of this morning you only got round to writing down now.
 // Unlike startEpisode this never refuses a second span, except where it would
 // leave two open-ended episodes of the same condition running at once.
-export function addEpisode(episodes, effectId, { start, end = null, note = '', photos = [], intensity = null } = {}) {
+export function addEpisode(episodes, effectId, { start, end = null, note = '', photos = [], intensity = null, via = null } = {}) {
   if (!end && isActive(episodes, effectId)) return episodes || []
   const ep = {
     id: 'ep-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4),
@@ -506,6 +506,9 @@ export function addEpisode(episodes, effectId, { start, end = null, note = '', p
     note: note || '',
     photos: [...(photos || [])],
     intensity: clampIntensity(intensity),
+    // Where it came from, when that matters: 'absence' for a stretch written
+    // down afterwards, so that stretch isn't suggested again.
+    ...(via ? { via } : {}),
   }
   // Kept newest-first, like startEpisode leaves it, so "the open one" resolves
   // to the most recent span rather than whichever was appended last.

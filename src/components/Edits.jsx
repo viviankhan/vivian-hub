@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-09',
+    summary: 'Log a streak no longer suggests a stretch you already logged',
+    changes: [
+      'When you open "Log a streak", Bloom suggests the latest stretch you were away. It used to suggest that same stretch again after you had logged it. Now it skips any stretch you have logged, with a mood or with a condition, and suggests the one before it, or none',
+      'Streaks you logged before this change count too, as long as they start or end where the suggestion did',
+    ]
+  },
+  {
+    date: '2026-12-09',
     summary: 'The ✨ assistant can move one day of a repeating task',
     changes: [
       'The assistant now sees each day your repeating tasks land on over the next two weeks, not only one-off tasks. Ask it to move this week\'s lab work and it finds the tasks even when they are set up to repeat',
