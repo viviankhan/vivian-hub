@@ -8,6 +8,8 @@ const EDIT_LOG = [
     summary: 'The morning screen no longer guesses when you got up',
     changes: [
       'The "Good morning" screen used to say "Up since about 7:33 AM." That time was only the first sign of your phone after a quiet night, which can come from the phone itself (an alarm time, the location app reporting in) while you are still asleep. It now just asks about the quiet minutes',
+      'This morning the location app checked in at 7:33 while your phone was still on the charger, and Bloom took that as you being up. A check-in on its own no longer counts as waking, and it no longer sends the good-morning notification. Taking the phone off the charger in the morning still does',
+      'Last night\'s wake-up is set to 8:00, the first time you used your phone',
     ]
   },
   {
