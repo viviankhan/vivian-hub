@@ -198,7 +198,7 @@ export function dayRecap({ date, tasks = [], checkins = [], activities = [], log
   else if (done.length === 1 && doneCount === 1) lines.push(`You got ${done[0].title} done.`)
   else if (done.length) lines.push(`You got ${doneCount} things done: ${list(done.map(t => t.title))}.`)
   else if (doneCount) lines.push(`You ticked off ${doneCount} thing${doneCount === 1 ? '' : 's'}.`)
-  if (acts.length) lines.push(`You made time for ${list(acts)}.`)
+  if (acts.length) lines.push(`Also today: ${list(acts)}.`)
   if (moods.length) lines.push(rose ? 'You kept checking in with yourself, and the day ended lighter than it began.' : moods.length === 1 ? 'You took a moment to check in with yourself.' : `You checked in with yourself ${moods.length} times.`)
   if (!lines.length) lines.push('Not much got written down today.')
 

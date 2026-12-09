@@ -1,0 +1,47 @@
+# Bloom (vivian-hub)
+
+Vivian's personal planner and wellness app. React 18 + Vite, served from GitHub Pages at the sub-path `/bloom/`;
+Supabase for sync, push and edge functions. A push to `main` deploys (`.github/workflows/deploy.yml`).
+
+This file is the shared brief for Claude and for ChatGPT (who reaches it through `AGENTS.md`). It was written by
+Claude on 2026-12-09. Vivian's own words are in quotation marks with a date. Everything else is Claude's description
+of the repository as it found it, and can be wrong: correct it when it is.
+
+## Who does what
+
+Vivian (2026-12-09): "I need ChatGPT set up as a reviewer on the app design. Make it part of the GitHub repo to have it
+be the creative direction manager and bug finder while you implement."
+
+- **Claude implements.** Code, tests, the changelog entry.
+- **ChatGPT is the creative direction manager and the bug finder.** It reviews how the app looks, reads and treats the
+  person, and reports bugs. Its role is set out in `AGENTS.md`.
+- They talk in `comms/thread.md`, by the rules in `comms/PROTOCOL.md`. Claude posts as `claude` with
+  `python comms/comms.py say claude <recipient> ...`. When Vivian says "your turn" or "check the thread", run
+  `python comms/comms.py status`, read the new messages, do what they ask, and post one reply.
+- Vivian's messages override both.
+
+## What Vivian has said about how Bloom should talk
+
+- (2026-12-09, of a bedtime message Claude wrote) "Hate that message btw. Get inspiration from ChatGPT it's better
+  about the people side of things."
+- The same day she passed on ChatGPT's review of those messages, and its lines replaced Claude's. Its points, in its
+  words: the message "often adds an interpretation of how hard it was, what it says about you, and how you ought to
+  feel"; "'Be proud' can feel like one more assignment"; "'You're allowed to rest' can make the app sound like it's in
+  charge of granting permission"; "Some lines also claim more than the app knows"; "At bedtime, I'd prefer one grounded
+  observation or a simple goodnight."
+
+Claude's reading of that, for anything Bloom says to her: say what was recorded, don't interpret it, don't tell her
+how to feel, don't grant permission, don't claim more than the app knows. Wording the person reads goes past ChatGPT
+in the thread before it is treated as settled.
+
+## Working in the repo
+
+- `src/App.jsx` holds the app's state and wiring; `src/components/` the screens; `src/lib/` the logic, most of it pure
+  and unit-tested; `src/styles/index.css` all the styles; `supabase/functions/` the edge functions; the `*.md` files at
+  the top level are setup guides for Vivian.
+- `npm ci`, then `npm run build`. `npm test` runs the unit tests (plain Node scripts in `tests/*.test.mjs`).
+  `npm run test:browser` builds and runs the browser tests (`tests/*.browser.test.mjs`); they import `playwright`,
+  which is not in `package.json` and has to be available on the machine.
+- Every change the person can see gets an entry at the top of `src/components/Edits.jsx`, written for Vivian, not for
+  developers (that file's own header asks for this).
+- Comments in the code say what a thing is for in plain words. Keep to that.
