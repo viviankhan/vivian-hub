@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { recurringOccurrencesForDate, taskSegments, occKey, recurringActiveOn, splitTimePrefix } from '../lib/occurrences.js'
+import { seriesTasksForAssistant, seriesActionEffect, parseOccTaskId } from '../lib/assistantSeries.js'
 import { findSlots } from '../lib/scheduler.js'
 import { Icon } from './IconPicker.jsx'
 import SavedTasks from './SavedTasks.jsx'
@@ -21,6 +22,8 @@ import { startQueue, unseenCount, workingCount, readyCount, itemLabel } from '..
 import DayRail from './DayRail.jsx'
 import { aiScheduleAvailable, recurringFromTask } from '../lib/parseEvent.js'
 import FocusMode from './FocusMode.jsx'
+import { getStepTimes, setStepTimes } from '../lib/storage.js'
+import { addRun, usualTotalMins } from '../lib/stepTimer.js'
 import DateField from './DateField.jsx'
 import TimeField from './TimeField.jsx'
 import { setItemReminders, notifyAssistantReady } from '../lib/notifications.js'
@@ -923,7 +926,7 @@ function AnytimeCard({ tasks, categories, isDoneOf, onToggle, onOpen, onManage, 
   )
 }
 
-function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
+function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
   // A repeating task's checklist (meds) starts open: its boxes are the point.
   const [subOpen, setSubOpen] = useState(() => !!task?.isRecurring && (task?.subCount || 0) > 0)
   const catFound = (categories || []).find(x => x.id === task.tag)
@@ -970,7 +973,9 @@ function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companio
   // now-line + time label. Null unless this task is the one in progress.
   // (`isCurrent` is only ever true on the day being viewed as today, so no
   // separate isToday check is needed here — and it isn't in scope.)
-  const nowFrac = (isCurrent && task._dur && timeMins !== null)
+  // Only one task carries it (`showNow`): two tasks that overlap are both
+  // in progress, and each drawing its own "now" put the time in two places.
+  const nowFrac = (showNow && isCurrent && task._dur && timeMins !== null)
     ? Math.max(0, Math.min(1, (now - timeMins) / task._dur)) : null
 
   return (
@@ -1054,6 +1059,7 @@ function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companio
           {timeLine && (
             <div style={{ fontSize:12, color:isCurrent?'var(--teal)':'var(--muted)', fontWeight:600, marginBottom:2, display:'flex', alignItems:'center', gap:6 }}>
               {timeLine}
+              {nowFrac !== null && <span data-testid="now-in-task" style={{ fontWeight:800, whiteSpace:'nowrap' }}>· now {fmtTimeLabel(now)}</span>}
               {task.isRecurring && <Icon value="glyph:repeat" size={12} color={isCurrent?'var(--teal)':'#9AA6B2'} />}
               {isOverdue && <span style={{ fontSize:10, color:'#EF4444', fontWeight:700 }}>OVERDUE</span>}
               {isFixed(task) && <span data-testid="fixed-chip" title="Fixed time: stays put when you shift your day" style={{ fontSize:10, color:'#7A6A8E', fontWeight:700, letterSpacing:.3, textTransform:'uppercase', whiteSpace:'nowrap' }}>📌 fixed</span>}
@@ -1148,6 +1154,17 @@ function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companio
             </div>
           )}
         </div>
+        {/* What Focus Now has timed for this task's steps, against how long
+            the task is scheduled for. Changes nothing unless tapped. */}
+        {usualMins != null && task._dur && Math.abs(usualMins - task._dur) >= 3 && !isDone && onUseDuration && (
+          <div data-testid="usual-steps" onClick={e=>e.stopPropagation()} style={{ display:'flex', alignItems:'center', gap:8, flexWrap:'wrap', marginTop:8, fontSize:11.5, color:'var(--muted)' }}>
+            <span>Your steps usually take {usualMins} min</span>
+            <button type="button" onClick={()=>onUseDuration(usualMins)}
+              style={{ padding:'3px 10px', borderRadius:9, border:`1px solid ${color}`, background:'transparent', color, fontSize:11, fontWeight:700, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
+              Use {usualMins} min
+            </button>
+          </div>
+        )}
         <div style={{ display:'flex', flexWrap:'wrap', gap:8 }}>
           {isCurrent && timeMins!==null && (
             <button onClick={e=>{ e.stopPropagation(); onFocus&&onFocus() }}
@@ -1164,15 +1181,14 @@ function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companio
         </div>
       </div>
       {/* NOW — a ringed dot on the spine at the elapsed point of the current
-          task, with the time on its right. This lands inside the class you're
-          in, instead of floating after it. */}
+          task. The time itself is in the task's time line: laid next to the
+          dot it sat on top of the task's title. */}
       {nowFrac !== null && (
         <div style={{ position:'absolute', top:`${14 + nowFrac * pillH}px`, left:0, transform:'translateY(-50%)', display:'flex', alignItems:'center', zIndex:4, pointerEvents:'none' }}>
           <div style={{ width:52, flexShrink:0 }} />
           <div style={{ width:52, flexShrink:0, display:'flex', justifyContent:'center' }}>
             <div data-now-nodule="1" style={{ width:13, height:13, borderRadius:'50%', background:'white', border:'3px solid var(--teal)', boxShadow:'0 0 0 3px rgba(74,158,181,.16)' }} />
           </div>
-          <div style={{ marginLeft:6, fontSize:11, fontWeight:800, color:'var(--teal)', background:'var(--cream)', padding:'1px 7px', borderRadius:8, boxShadow:'0 1px 3px rgba(0,0,0,.14)', whiteSpace:'nowrap' }}>{fmtTimeLabel(now)}</div>
         </div>
       )}
     </div>
@@ -1386,6 +1402,10 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const [editingRoutine, setEditingRoutine] = useState(null)  // routine group being renamed/recolored
   const [shiftPlan,   setShiftPlan]   = useState(null)  // {pivot, rest, selected} — "start now" push chooser
   const [focusTask,   setFocusTask]   = useState(null)  // task shown in full-screen Focus mode
+  // Focus Now step times and sub-steps (lib/stepTimer.js), synced.
+  const [stepTimes, setStepTimesState] = useState({ runs: [], subs: {} })
+  useEffect(() => { let live = true; getStepTimes().then(v => { if (live) setStepTimesState(v) }).catch(() => {}); return () => { live = false } }, [])
+  const saveStepTimes = (fn) => setStepTimesState(prev => { const next = fn(prev); setStepTimes(next).catch(() => {}); return next })
   // Focus pauses — the wall-clock spans a task was paused in Focus mode, keyed
   // by "<date>:<taskId>". They drive the unshaded gaps in the pill (a task's
   // pill shades the time worked and leaves gaps where it was paused, instead of
@@ -2419,6 +2439,11 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // after it. Only when nothing is current does the between-tasks marker show,
   // just before the first task that hasn't started yet.
   const hasCurrent = isToday && renderTasks.some(t=>t._status==='current')
+  // The one task that draws "now" when several overlap: the first one down
+  // the timeline that is in progress and has a length to place it in.
+  // The task in Focus as it is now (its steps tick while the screen is open).
+  const focusLive = focusTask ? (renderTasks.find(t => (t._key||t.id) === (focusTask._key||focusTask.id)) || focusTask) : null
+  const nowTaskKey = (() => { const t = isToday ? renderTimed.find(x => x._status==='current' && x._dur && x._mins!=null && !effectiveDone(x)) : null; return t ? (t._key||t.id) : null })()
   const nowInsertIdx = (isToday && !hasCurrent) ? renderTimed.findIndex(t=>t._mins!==null&&t._mins>now) : -1
   // When nothing is in progress, you're on a break — so the very next task that
   // hasn't started yet gets a "Start now" button, letting you pull it forward
@@ -2902,6 +2927,15 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     if (!slots[task._slot - 1]) return
     updateCommitment(task.id, { extraSlots: slots.map((x, i) => i === task._slot - 1 ? { ...x, durationMins: mins } : x) })
   }
+  // "Use N min": set the task's length to what its steps usually take. A
+  // repeating task changes for the whole series.
+  const applyStepDuration = (task, mins) => {
+    if (task.isCommitment && updateCommitment) { setRowDur(task, mins); return }
+    if (task.isRecurring && updateRecurringTask) {
+      const tmpl = (recurringTasks || []).find(t => t.id === (task.recurringId || task.id))
+      if (tmpl) updateRecurringTask(tmpl.id, { ...tmpl, durationMins: mins })
+    }
+  }
   const handleEndNow = (task, elapsedMins) => {
     if (!effectiveDone(task)) syncToggle(task.id, task.label, task.tag, task.isCommitment ? null : dateKey, true)
     if (task.isCommitment && updateCommitment && task._dur) {
@@ -2949,9 +2983,25 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     title: c.text || '',
     date: c.date || '',
     time: c.time || '',
+    // Category, length and a bit of the note let a request about a kind of
+    // work ("my experiments", "anything on the flow") find tasks whose titles
+    // don't say so, and move them without guessing how long they take.
+    ...(c.cat ? { categoryIds: [c.cat] } : {}),
+    ...(c.durationMins ? { durationMins: c.durationMins } : {}),
+    ...(c.fixed != null ? { fixed: !!c.fixed } : {}),
+    // Notes on a one-off live in `description`; `note` is the older field.
+    ...((c.description || c.note) ? { note: String(c.description || c.note).slice(0, 160) } : {}),
     done: !!(todos[c.id] || weekState[c.id] || c.done),
     subtasks: Array.isArray(c.subtasks) ? c.subtasks.map(s => ({ text: s.text, done: !!s.done })) : [],
-  })), [commitments, todos, weekState])
+  // Plus each day a repeating task lands on over the next two weeks, so "move
+  // this week's experiments" can find a lab week that's set up as a series
+  // (lib/assistantSeries.js). Moving one of those moves that day only.
+  })).concat(seriesTasksForAssistant(recurringTasks, recurringExceptions || {}, todayKey(), {
+    // A day of a series that's already ticked off goes as done, so "move the
+    // rest of the week" never moves (and un-ticks) work that's finished.
+    isDone: (id, date) => !!(todos[date + '_' + id] || weekState[date + '_' + id]),
+  })),
+  [commitments, todos, weekState, recurringTasks, recurringExceptions])
 
   // The assistant's queue runs here in the background: whatever you sent it
   // is read while you get on with things (or leave), and lands in the queue
@@ -3012,6 +3062,21 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       return new Date(y, m - 1, d, hh, mm).getTime() + (a.durationMins || 0) * 60000 <= Date.now()
     }
     (actions || []).forEach((a, idx) => {
+      if (parseOccTaskId(a && a.taskId)) {
+        // One day of a repeating task: move, cancel, or tick off that day only,
+        // the way the edit sheet's "this occurrence" does.
+        const ref = parseOccTaskId(a.taskId)
+        if (a.kind === 'setDone') {
+          const tmpl = (recurringTasks || []).find(t => t.id === ref.recurringId)
+          if (tmpl && syncToggle) syncToggle(tmpl.id, tmpl.label, tmpl.cat || tmpl.tag, ref.date, !!a.done)
+          return
+        }
+        const eff = seriesActionEffect(a, recurringTasks, recurringExceptions || {})
+        if (!eff) return
+        eff.skip.forEach(x => skipRecurringOccurrence && skipRecurringOccurrence(x.recurringId, x.date, { silent: true }))
+        if (eff.add && addCommitment) addCommitment(eff.add)
+        return
+      }
       if (a.kind === 'create' && a.repeat && addRecurringTask) {
         // A repeating task (a birthday, "gym every Mon & Thu") becomes a real
         // recurring series — the same template the add sheet's Repeat makes.
@@ -3090,6 +3155,9 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       } else if (a.kind === 'setDone') {
         const c = (commitments || []).find(x => x.id === a.taskId)
         if (c && syncToggle) syncToggle(a.taskId, c.text, c.cat, null, !!a.done)
+      } else if (a.kind === 'skip') {
+        // Cancelling a one-off task.
+        if (deleteCommitment && (commitments || []).some(c => c.id === a.taskId)) deleteCommitment(a.taskId)
       } else if (a.kind === 'reschedule') {
         if (!updateCommitment) return
         const changes = {}
@@ -3791,6 +3859,9 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   dateKey={dateKey}
                   pauseData={focusPauses[`${dateKey}:${task.id}`] || null}
                   offerStartNow={!!nextUpcomingRow && (task._key||task.id)===(nextUpcomingRow._key||nextUpcomingRow.id)}
+                  showNow={nowTaskKey!=null && (task._key||task.id)===nowTaskKey}
+                  usualMins={task.subCount>0 ? usualTotalMins(stepTimes.runs, task.id, task.subtasks) : null}
+                  onUseDuration={(mins)=>applyStepDuration(task, mins)}
                   onToggle={()=>syncToggle(task.id,task.label,task.tag,task.isCommitment?null:dateKey, !effectiveDone(task))}
                   onManage={()=>setManaging(task)}
                   onOpen={()=>openTask(task)}
@@ -3876,6 +3947,14 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         durationMins={focusTask._dur}
         pauses={(focusPauses[pauseKeyFor(focusTask)]||{}).pauses || []}
         pausedAt={(focusPauses[pauseKeyFor(focusTask)]||{}).pausedAt || null}
+        steps={focusLive?.subtasks || []}
+        subSteps={stepTimes.subs[focusTask.id] || {}}
+        runs={stepTimes.runs}
+        taskKey={focusTask.id}
+        sessionKey={pauseKeyFor(focusTask)}
+        onStepDone={(sid)=>{ const t = focusLive || focusTask; const sub = (t.subtasks||[]).find(x=>x.id===sid); if (sub && !sub.done) toggleSubtask(t, sid) }}
+        onRun={(run)=>saveStepTimes(p=>({ ...p, runs: addRun(p.runs, { ...run, day: dateKey }) }))}
+        onAddSub={(sid, text)=>saveStepTimes(p=>{ const forTask = p.subs[focusTask.id] || {}; return { ...p, subs: { ...p.subs, [focusTask.id]: { ...forTask, [sid]: [...(forTask[sid]||[]), { id: 'ss-' + Date.now().toString(36), text }] } } } })}
         onDone={()=>{ if(!effectiveDone(focusTask)) syncToggle(focusTask.id, focusTask.label, focusTask.tag, focusTask.isCommitment?null:dateKey, true); setFocusTask(null) }}
         onPause={()=>pauseFocus(focusTask)}
         onResume={()=>resumeFocus(focusTask)}

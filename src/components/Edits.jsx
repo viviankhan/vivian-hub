@@ -51,6 +51,49 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-09',
+    summary: 'Focus Now times each step',
+    changes: [
+      'Tap Focus Now on a task with steps and each step is a header with its own countdown and a ✓ to tap when it is done. Ticking one starts the next',
+      'The ring is split into the steps, shaded dark to light, and fills in as you go until it is a whole ring',
+      'Finish a step early and the time it didn\'t use spreads over the steps still to go, and Bloom says "Good job, you finished early!". Run over and the steps still to go shrink to fit, and it says "Completed, good job!"',
+      'Tap "+ step inside this one" to break a step into smaller steps, each timed too. Ticking the bigger step instead counts all of it as one time. The smaller steps are kept for next time',
+      'Every step\'s time is saved. Next time, each step starts with what it usually takes. Steps with no times yet split what is left of the task evenly',
+      'Once every step has been timed twice, the task shows what its steps usually add up to, with a button to make the task that long. Nothing changes unless you tap it',
+      'Leaving Focus stops the step clock. Opening it again carries on where you left off',
+    ]
+  },
+  {
+    date: '2026-12-09',
+    summary: '"Now" shows once on the timeline',
+    changes: [
+      'When two tasks overlap, both drew a "now" with the time, so it showed twice. Only the first one in progress draws it now',
+      'The time sat on top of the task\'s title ("d Shine"). It now goes at the end of the task\'s time line, like "8:26 – 8:56 AM (30 min) · now 8:37 AM"',
+    ]
+  },
+  {
+    date: '2026-12-09',
+    summary: 'The morning screen no longer guesses when you got up',
+    changes: [
+      'The "Good morning" screen used to say "Up since about 7:33 AM." That time was only the first sign of your phone after a quiet night, which can come from the phone itself (an alarm time, the location app reporting in) while you are still asleep. It now just asks about the quiet minutes',
+      'This morning the location app checked in at 7:33 while your phone was still on the charger, and Bloom took that as you being up. A check-in on its own no longer counts as waking, and it no longer sends the good-morning notification. Taking the phone off the charger in the morning still does',
+      'Last night\'s wake-up is set to 8:00, the first time you used your phone',
+    ]
+  },
+  {
+    date: '2026-12-09',
+    summary: 'The ✨ assistant can move one day of a repeating task',
+    changes: [
+      'The assistant now sees each day your repeating tasks land on over the next two weeks, not only one-off tasks. Ask it to move this week\'s lab work and it finds the tasks even when they are set up to repeat',
+      'Moving one of those days moves that day only. The rest of the series stays where it was, the same as editing "this occurrence" yourself',
+      'It can cancel a task for a day too, when it is not happening and is not moving anywhere',
+      'Tell it which day each step now happens ("run Wednesday, prep Thursday, run Friday") and it puts each task on the day of its step. A booking you name ("I booked the Cytek 12–5 Friday") is where that day\'s instrument tasks go, in their usual order',
+      'Between midnight and 5 AM, "today" means the day you are finishing, and the plan says which date it took "today" to be',
+      'Each suggested move shows where the task was and where it goes, like: Move "Run flow, round 2" Fri, Dec 11 → 1:00 PM (that day only)',
+      'The assistant is also told each task\'s label, length and note, so a request about a kind of work finds tasks whose titles don\'t say so',
+    ]
+  },
+  {
+    date: '2026-12-09',
     summary: 'The blob says what your day actually holds',
     changes: [
       'Tap the blob on Today and it tells you what is on now, what is done and what is still open, by name, instead of a general line',

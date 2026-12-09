@@ -259,7 +259,7 @@ async function requestHeaders() {
 // Friday" had nothing to reschedule and added a second coffee instead. Send the
 // ones a request is likely to be about: undone tasks from the last week on,
 // soonest first; then everything else, most recent first.
-export const MAX_ASSISTANT_TASKS = 150
+export const MAX_ASSISTANT_TASKS = 300
 export function pickAssistantTasks(tasks, today = todayStr(), max = MAX_ASSISTANT_TASKS) {
   const list = (tasks || []).filter(Boolean)
   if (list.length <= max) return list
@@ -277,8 +277,10 @@ export function pickAssistantTasks(tasks, today = todayStr(), max = MAX_ASSISTAN
   return [...upcoming, ...undated, ...rest].slice(0, max)
 }
 
+const hhmm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
+
 // What gets sent, plus what reading the answer needs to know about it.
-function buildRequest(command, { categories = [], tasks = [], images = [], documents = [], today = null } = {}) {
+function buildRequest(command, { categories = [], tasks = [], images = [], documents = [], today = null, askedAt = null } = {}) {
   // A queued request answers relative to the day it was asked, not the day it ran.
   const day = /^\d{4}-\d{2}-\d{2}$/.test(String(today || '')) ? today : todayStr()
   if (!ENDPOINT) throw new Error('The AI assistant needs your Supabase URL configured.')
@@ -293,6 +295,9 @@ function buildRequest(command, { categories = [], tasks = [], images = [], docum
   const body = {
     command,
     today: day,
+    // The clock time it was asked, so "today" said at 1 AM can mean the day
+    // that's just ending (the person hasn't slept yet).
+    ...(Number.isFinite(askedAt) ? { nowTime: hhmm(askedAt) } : {}),
     categories: (categories || []).map(c => ({ id: c.id, label: c.label })),
     tasks: pickAssistantTasks(tasks, day),
     images: photos,

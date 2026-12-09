@@ -6,6 +6,7 @@
 import { useState, useEffect } from 'react'
 import { Icon } from './IconPicker.jsx'
 import { iconColorOn } from '../lib/glyphs.jsx'
+import FocusSteps from './FocusSteps.jsx'
 
 function fmt12(t) {
   if (!t) return ''
@@ -26,7 +27,7 @@ function darken(hex, amt = 0.35) {
   return `rgb(${d(r)},${d(g)},${d(b)})`
 }
 
-export default function FocusMode({ title, icon, color = '#4A9EB5', time, durationMins, pauses = [], pausedAt = null, onDone, onPause, onResume, onExtend, onEndNow, onClose }) {
+export default function FocusMode({ title, icon, color = '#4A9EB5', time, durationMins, pauses = [], pausedAt = null, steps = [], subSteps = {}, runs = [], taskKey = '', sessionKey = '', onStepDone, onRun, onAddSub, onDone, onPause, onResume, onExtend, onEndNow, onClose }) {
   const [now, setNow] = useState(Date.now())
   const [openedAt] = useState(Date.now())
   // Pausing is now a live state owned by the parent (persisted so the pill can
@@ -91,12 +92,20 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
   const btnBg = onLight ? 'rgba(0,0,0,.10)' : 'rgba(255,255,255,.22)'
   const btnBorder = onLight ? 'rgba(0,0,0,.5)' : 'rgba(255,255,255,.6)'
 
+  // With steps, the screen is the step timer (FocusSteps) and scrolls.
+  const withSteps = (steps || []).some(s => (s.text || '').trim())
+
   return (
     <div style={{ position:'fixed', inset:0, zIndex:800, background:`linear-gradient(165deg, ${color}, ${darken(color)})`,
-      display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', padding:24, color:fg }}>
+      display:'flex', flexDirection:'column', alignItems:'center', justifyContent: withSteps ? 'flex-start' : 'center', padding: withSteps ? 'max(64px, calc(env(safe-area-inset-top) + 56px)) 20px 28px' : 24, overflowY: withSteps ? 'auto' : 'visible', color:fg }}>
       <button onClick={onClose} aria-label="Exit focus"
         style={{ position:'absolute', top:'max(20px, calc(env(safe-area-inset-top) + 8px))', right:20, width:42, height:42, borderRadius:'50%', border:'none', background:btnBg, color:fg, fontSize:17, cursor:'pointer' }}>✕</button>
 
+      {withSteps ? (
+        <FocusSteps title={title} color={color} fg={fg} btnBg={btnBg} btnBorder={btnBorder} totalMins={effDur}
+          steps={steps} subSteps={subSteps} runs={runs} taskKey={taskKey} sessionKey={sessionKey} paused={paused} pausedAt={pausedAt}
+          onStepDone={onStepDone} onRun={onRun} onAddSub={onAddSub} />
+      ) : (<>
       <div style={{ position:'relative', width:300, height:300, display:'flex', alignItems:'center', justifyContent:'center', marginBottom:28 }}>
         <svg width="300" height="300" style={{ position:'absolute', transform:'rotate(-90deg)' }} aria-hidden="true">
           <circle cx="150" cy="150" r={R} fill="none" stroke={track} strokeWidth="13" />
@@ -119,6 +128,7 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
       </div>
 
       <div className="serif" style={{ fontSize:30, fontWeight:600, textAlign:'center', marginBottom:6, maxWidth:340 }}>{title}</div>
+      </>)}
       {time && (
         <div style={{ fontSize:14, opacity:.85, marginBottom:30 }}>
           {fmt12(time)}{effDur ? ` – ${fmt12(addMin(time, effDur))}` : ''}

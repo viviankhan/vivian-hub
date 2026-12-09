@@ -892,6 +892,9 @@ export const setImportedAdoptions = v  => dbSet('imported_adoptions', v)
 // if the phone is still in use past it.
 export const setSleepPlan = v => dbSet('sleep_plan', v)
 
+// Focus Now step times: { runs: [...], subs: { taskId: { stepId: [{ id, text }] } } } (lib/stepTimer.js).
+export const getStepTimes = () => dbGet('step_times').then(v => (v && typeof v === 'object') ? { runs: Array.isArray(v.runs) ? v.runs : [], subs: (v.subs && typeof v.subs === 'object') ? v.subs : {} } : { runs: [], subs: {} })
+export const setStepTimes = v  => dbSet('step_times', v)
 export const getTimeLogs = () => dbGet('time_logs').then(v => Array.isArray(v) ? v : [])
 export const setTimeLogs = v  => dbSet('time_logs', v)
 
