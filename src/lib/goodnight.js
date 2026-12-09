@@ -252,28 +252,81 @@ export function dayRecap({ date, tasks = [], checkins = [], activities = [], log
 }
 
 // ── The day's state, for the recap ─────────────────────────────
-// Every check-in cloud of the day in order, and every status that touched
-// it with how long it ran. The day runs 5 AM to 5 AM, or to `now`.
-//   checkins — [{ date, ts, mood, moodFine, health, energy, emotions }]
-//   episodes — [{ effectId, start, end, intensity }]   effects — [{ id, name, color, kind, good }]
-// → { clouds: [checkin], fromMs, toMs, avg, health, statuses: [{ id, name, color, mins, good }] }
-export function dayState({ date, checkins = [], episodes = [], effects = [], now = Date.now() } = {}) {
-  const start = atHour(date, 5), end = Math.min(atHour(date, 29), now)
-  const clouds = (checkins || []).filter(c => c && c.date === date && Number.isFinite(Number(c.moodFine ?? c.mood)))
-    .sort((a, b) => String(a.ts).localeCompare(String(b.ts)))
-  const moods = clouds.map(c => Number(c.moodFine ?? c.mood))
-  const healths = clouds.map(c => Number(c.health)).filter(Number.isFinite)
+// One picture of the day (ChatGPT's direction, thread #12): check-in clouds
+// and logged body states on one shared time scale, and a line or two that say
+// back what the picture shows. Only what was logged: no scores, no averages,
+// no reading of one thing as the cause of another.
+//   checkins — [{ id, date, ts, mood, moodFine, health, emotions, note }]
+//   episodes — [{ effectId, start, end }]   effects — [{ id, name, color, kind }]
+//   emotionName — id → 'Anxiety'
+// → { startMs, endMs, marks, groups, health, states, lines, record }
+const valid = (v, lo, hi) => (v == null || v === '' ? null : (Number.isFinite(Number(v)) && Number(v) >= lo && Number(v) <= hi ? Number(v) : null))
+const partOfDay = (ms) => { const h = new Date(ms).getHours(); return h < 5 ? 'after midnight' : h < 12 ? 'in the morning' : h < 17 ? 'in the afternoon' : 'in the evening' }
+const clock = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+const hm = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`)
+export const STRIP_CLOUDS = 4
+
+export function dayState({ date, checkins = [], episodes = [], effects = [], now = Date.now(), emotionName = (id) => id } = {}) {
+  const dayEnd = Math.min(atHour(date, 29), now)
+  const mine = (checkins || []).filter(c => c && c.date === date && Number.isFinite(Date.parse(c.ts)))
+    .map(c => ({ id: c.id, ms: Date.parse(c.ts), mood: valid(c.moodFine ?? c.mood, 1, 5), health: valid(c.health, 1, 5), emotions: (c.emotions || []).filter(Boolean), note: String(c.note || '').trim() }))
+    .sort((a, b) => a.ms - b.ms)
+  const marks = mine.filter(c => c.mood != null)
+  const health = mine.filter(c => c.mood == null && c.health != null)
+
+  // Body states: each one's spans, overlapping spans of the same state merged.
   const byId = new Map((effects || []).map(f => [f.id, f]))
-  const mins = new Map()
+  const spans = new Map()
   for (const e of episodes || []) {
-    const s = Date.parse(e.start), en = e.end ? Date.parse(e.end) : now
-    if (!Number.isFinite(s) || en <= start || s >= end) continue
-    const m = Math.round((Math.min(en, end) - Math.max(s, start)) / MIN)
-    if (m > 0) mins.set(e.effectId, (mins.get(e.effectId) || 0) + m)
+    const s0 = Date.parse(e.start), e0 = e.end ? Date.parse(e.end) : now
+    if (!Number.isFinite(s0) || !Number.isFinite(e0) || e0 <= s0) continue
+    const s = Math.max(s0, atHour(date, 0)), en = Math.min(e0, dayEnd)
+    if (en <= s) continue
+    if (!spans.has(e.effectId)) spans.set(e.effectId, [])
+    spans.get(e.effectId).push({ s, e: en, open: !e.end && e0 >= dayEnd })
   }
-  const statuses = [...mins.entries()].map(([id, m]) => { const f = byId.get(id) || {}; return { id, name: f.name || 'Status', color: f.color || '#8896B0', good: !!f.good, mins: m } })
-    .sort((a, b) => b.mins - a.mins)
-  const avg = (xs) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null)
-  const ts = clouds.map(c => Date.parse(c.ts)).filter(Number.isFinite)
-  return { clouds, fromMs: ts.length ? ts[0] : null, toMs: ts.length ? ts[ts.length - 1] : null, avg: avg(moods), health: avg(healths), statuses }
+  const states = [...spans.entries()].map(([id, list]) => {
+    list.sort((a, b) => a.s - b.s)
+    const merged = []
+    for (const x of list) {
+      const last = merged[merged.length - 1]
+      if (last && x.s <= last.e) { last.e = Math.max(last.e, x.e); last.open = last.open || x.open } else merged.push({ ...x })
+    }
+    const f = byId.get(id) || {}
+    return { id, name: f.name || 'Status', color: f.color || '#8896B0', kind: f.kind === 'mental' ? 'mental' : 'physical',
+      spans: merged, mins: Math.round(merged.reduce((n, x) => n + (x.e - x.s), 0) / MIN), active: merged.some(x => x.open), firstMs: merged[0].s }
+  }).sort((a, b) => (b.active - a.active) || (b.mins - a.mins)).slice(0, 2)
+
+  // The time scale: the day's start (or the first mark, if earlier) to now.
+  const firsts = [...mine.map(c => c.ms), ...states.map(x => x.firstMs)]
+  const startMs = Math.min(atHour(date, 7), ...firsts)
+  const endMs = Math.max(startMs + 60 * MIN, Math.min(dayEnd, Math.max(now, ...firsts)))
+
+  // Clouds: at most four places on the strip. Marks close together share one,
+  // with a count; it keeps the latest mood and opens to all of them.
+  let groups = marks.map(m => ({ ms: m.ms, items: [m] }))
+  while (groups.length > STRIP_CLOUDS) {
+    let k = 1, gap = Infinity
+    for (let i = 1; i < groups.length; i++) { const g = groups[i].ms - groups[i - 1].items[0].ms; if (g < gap) { gap = g; k = i } }
+    groups.splice(k - 1, 2, { ms: groups[k].ms, items: [...groups[k - 1].items, ...groups[k].items] })
+  }
+  groups = groups.map(g => ({ ...g, ms: g.items[Math.floor((g.items.length - 1) / 2)].ms, last: g.items[g.items.length - 1] }))
+
+  // Said back, in one or two lines.
+  const lines = []
+  const felt = marks.filter(m => m.emotions.length)
+  if (felt.length) {
+    const a = felt[0], b = felt[felt.length - 1]
+    const word = (m) => `‘${String(emotionName(m.emotions[0]) || m.emotions[0]).toLowerCase()}’`
+    lines.push(a === b || (word(a) === word(b) && partOfDay(a.ms) === partOfDay(b.ms))
+      ? `You logged ${word(a)} ${partOfDay(a.ms)}.`
+      : `You logged ${word(a)} ${partOfDay(a.ms)} and ${word(b)} ${partOfDay(b.ms)}.`)
+  } else if (marks.length === 1) lines.push(`You checked in at ${clock(marks[0].ms)}.`)
+  else if (marks.length > 1) lines.push(`You checked in ${marks.length} times, from ${clock(marks[0].ms)} to ${clock(marks[marks.length - 1].ms)}.`)
+  if (states[0]) {
+    const x = states[0], nm = `‘${x.name.toLowerCase()}’`
+    lines.push(x.active ? `You logged ${nm} at ${clock(x.firstMs)}. It’s still marked active.` : `You logged ${nm} for ${hm(x.mins)}.`)
+  }
+  if (!lines.length) lines.push(health.length ? `You rated your body at ${clock(health[0].ms)}.` : 'No mood or body check-ins logged today.')
+  return { startMs, endMs, marks, groups, health, states, lines, record: mine }
 }

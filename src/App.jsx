@@ -2544,7 +2544,7 @@ export default function App() {
     if (!item?.match) return
     const rows = scheduledOn(date).filter(r => !r.block)
     const task = rows.find(r => item.match.test(r.title || '') && !r.done)
-    if (task) { syncToggle(task.id, task.title, task.cat, task.kind === 'commitment' ? null : date, true); return }
+    if (task) { syncToggle(task.id, task.title, task.cat, task.kind === 'commitment' ? null : date, true, { quiet: true }); return }
     if (rows.some(r => item.match.test(r.title || '') && r.done)) return
     for (const c of commitments) {
       if (c.date !== date || !Array.isArray(c.subtasks)) continue

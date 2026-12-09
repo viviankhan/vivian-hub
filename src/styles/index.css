@@ -2763,3 +2763,37 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .gn-done-row b { font-family: 'Fraunces', Georgia, serif; font-size: 26px; color: var(--forest); margin-right: 2px; }
 .gn-bar { height: 6px; border-radius: 999px; background: #E6E9EE; margin-top: 8px; overflow: hidden; }
 .gn-bar i { display: block; height: 100%; background: var(--forest); border-radius: 999px; }
+/* The goodnight recap, to ChatGPT's direction (thread #12): a dusk-blue sheet,
+   one picture of the day, a line or two, the quote, and the two choices kept
+   in reach while the rest scrolls. */
+.gn-sheet.dusk { background: #242C42; color: #F4EFE2; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+.gn-sheet.dusk .gn-body { overflow-y: auto; padding: 22px 20px 8px; min-height: 0; flex: 1; }
+.gn-sheet.dusk .mind-kicker { color: #C9CEE0; }
+.gn-sheet.dusk .mind-title { color: #F4EFE2; font-size: 28px; margin-bottom: 14px; }
+.gn-sheet.dusk .gn-choices { padding: 12px 20px calc(16px + env(safe-area-inset-bottom)); margin: 0; background: #242C42; border-top: 1px solid rgba(201,206,224,.14); }
+.gn-sheet.dusk .gn-no { background: transparent; color: #F4EFE2; border: 1px solid rgba(201,206,224,.45); }
+.gn-sheet.dusk .gn-choices .rail-log:not(.gn-no) { background: #F4EFE2; color: #1C2236; }
+.gn-sheet.dusk .gn-quote { margin-top: 18px; }
+.gn-sheet.dusk .gn-quote blockquote, .gn-sheet.dusk .gn-lift { color: #F4EFE2; }
+.gn-sheet.dusk .gn-quote figcaption { color: #C9CEE0; opacity: 1; }
+.gn-said { margin-top: 12px; }
+.gn-said p, .gs-lines p { margin: 0 0 4px; font-size: 14.5px; line-height: 1.45; color: #F4EFE2; overflow-wrap: anywhere; }
+.gs { margin-top: 4px; }
+.gs-pic { position: relative; height: 120px; border-radius: 14px; background: rgba(255,255,255,.04); margin: 0 0 12px; }
+.gs-lane { position: absolute; left: 22px; right: 22px; }
+.gs-clouds { top: 4px; height: 48px; }
+.gs-body { top: 56px; height: 44px; }
+.gs-cloud { position: absolute; top: 0; transform: translateX(-50%); background: none; border: none; padding: 0; cursor: pointer; }
+.gs-count { position: absolute; right: -6px; top: -2px; min-width: 16px; height: 16px; border-radius: 8px; background: #F4EFE2; color: #1C2236; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
+.gs-track { position: absolute; left: 0; right: 0; height: 18px; }
+.gs-span { position: absolute; bottom: 0; height: 4px; border-radius: 2px; background: var(--c); }
+.gs-track.mental .gs-span { background: repeating-linear-gradient(90deg, var(--c) 0 6px, transparent 6px 9px); }
+.gs-span::before { content: ''; position: absolute; left: -3px; top: -2px; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.gs-span.open::after { content: ''; position: absolute; right: -6px; top: -4px; border: 6px solid transparent; border-left-color: var(--c); border-right: 0; }
+.gs-name { position: absolute; bottom: 7px; font-size: 11px; color: #C9CEE0; white-space: nowrap; }
+.gs-dot { position: absolute; top: 30px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; border: 2px solid #C9CEE0; }
+.gs-axis { position: absolute; left: 22px; right: 22px; bottom: 4px; height: 14px; }
+.gs-axis span { position: absolute; transform: translateX(-50%); font-size: 10px; letter-spacing: .04em; color: #9AA1B8; white-space: nowrap; }
+.gs-more { background: none; border: none; padding: 6px 0; color: #C9CEE0; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; min-height: 32px; }
+.gs-list { margin: 4px 0 8px; padding: 0 0 0 16px; color: #C9CEE0; font-size: 13px; line-height: 1.6; }
+.gs-list b { color: #F4EFE2; font-weight: 600; }

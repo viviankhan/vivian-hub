@@ -5,6 +5,17 @@
 const EDIT_LOG = [
   {
     date: '2026-12-09',
+    summary: 'Goodnight recap redesigned with ChatGPT',
+    changes: [
+      'Your day is now one picture: your check-in clouds where they happened, and what your body was carrying below them, from morning to now. Clouds close together share a place with a number; tap one to see them',
+      'Under it, a line or two saying what the picture shows, using the words you logged, like "You logged ‘anxiety’ in the morning and ‘calm’ in the evening." No scores',
+      'Up to two finished things by name, with "See today\'s timeline" for the rest. "See check-ins" lists every check-in',
+      'A dusk-blue sheet, and the choices are "Not tonight" and "Sleep tight", always on screen',
+      'Keyboard: focus stays inside each bedtime step, and Escape skips the check-in',
+    ]
+  },
+  {
+    date: '2026-12-09',
     summary: 'Night routine fixes',
     changes: [
       'A yes only ticks a task that is that thing ("Shower", "Brush teeth"), never one that just mentions it, like "Pick up meds". Meds never tick a task: your doses are confirmed the usual way',

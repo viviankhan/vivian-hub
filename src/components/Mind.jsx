@@ -21,6 +21,7 @@ import { CARE_ITEMS, careItem, eveningOf, nextCareAsk, nextCareReminder, careNig
 import { nextQuote, daySignals } from '../lib/blobSays.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MoodCloud } from '../lib/critters.jsx'
+import GoodnightStrip from './GoodnightStrip.jsx'
 import MoodPick from './MoodPick.jsx'
 import { nudgeFor, sleepPlan, bodyAskFor, appAskFor } from '../lib/mind.js'
 import { setSleepPlan } from '../lib/storage.js'
@@ -516,11 +517,12 @@ export function useMindWatch({
   }
   else if (recap && nightDate && (nightOpen || nightBegun || nightForced)) {
     const shut = () => { setNightOpen(null); setNightForced(false); setNightBegun(null); setNightAsk(false); setNightCare(false) }
-    overlay = <GoodnightSheet key={nightDate} recap={recap} state={dayState({ date: nightDate, checkins, episodes, effects: (effects && effects.length ? effects : DEFAULT_EFFECTS), now })} care={careItems.length ? { last: careNight({ date: shiftDay(nightDate, -1), items: careItems, care: mind?.care }), tonight: careNight({ date: nightDate, items: careItems, care: mind?.care }) } : null} saved={normalizeBadge(badges?.[nightDate])}
+    overlay = <GoodnightSheet key={nightDate} recap={recap} state={dayState({ date: nightDate, checkins, episodes, effects: (effects && effects.length ? effects : DEFAULT_EFFECTS), now, emotionName: (id) => emotionMeta(id)?.name || id })} care={careItems.length ? { last: careNight({ date: shiftDay(nightDate, -1), items: careItems, care: mind?.care }), tonight: careNight({ date: nightDate, items: careItems, care: mind?.care }) } : null} saved={normalizeBadge(badges?.[nightDate])}
       onGoodnight={(badge) => { setNightOpen(nightDate); saveBadge(nightDate, badge) }}
       onPick={(badge) => saveBadge(nightDate, badge)}
       onSkip={() => { markAnswered([`goodnight:${nightDate}`]); shut() }}
       shortcut={nightForced ? "" : rules.sleepShortcut}
+      onTimeline={shut}
       onClose={shut} />
   }
   else if (prompt && !blocked) {
@@ -714,10 +716,47 @@ function BodySheet({ ask, effects, running, onSave, onLater, onNever }) {
 export const shortcutLink = (name) => `shortcuts://run-shortcut?name=${encodeURIComponent(name)}`
 
 const careList = (xs) => (xs.length <= 2 ? xs.join(' and ') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
+// Keeps keyboard focus inside a sheet: it starts on the [data-autofocus]
+// button, Tab wraps, Escape calls onEscape, and on close focus goes back where
+// it was, or to the blob if that is gone (the Zzz thought disappears).
+function useSheetFocus(ref, onEscape, key = null, on = true) {
+  const esc = useRef(onEscape)
+  esc.current = onEscape
+  useEffect(() => {
+    if (!on) return
+    const was = document.activeElement
+    return () => {
+      try {
+        if (was && was.isConnected && was !== document.body) was.focus()
+        else document.querySelector('.rail-blob-btn')?.focus()
+      } catch {}
+    }
+  }, [])
+  useEffect(() => { if (on) ref.current?.querySelector('[data-autofocus]')?.focus() }, [key])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!on) return
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); esc.current?.(); return }
+      if (e.key !== 'Tab' || !ref.current) return
+      const stops = [...ref.current.querySelectorAll('button, [href], input, textarea, [tabindex]:not([tabindex="-1"])')].filter(el => !el.disabled)
+      if (!stops.length) return
+      const first = stops[0], last = stops[stops.length - 1], at = document.activeElement
+      if (!ref.current.contains(at)) { e.preventDefault(); first.focus() }
+      else if (e.shiftKey && at === first) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus() }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [ref, on])
+}
+
 // Minutes as '3h 20m' / '45m'.
 const hmShort = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`)
 
-function GoodnightSheet({ recap, state = null, care = null, saved, shortcut = '', onGoodnight, onPick, onSkip, onClose }) {
+function GoodnightSheet({ recap, state = null, care = null, saved, shortcut = '', onGoodnight, onPick, onSkip, onClose, onTimeline = null }) {
+  // Tonight's routine, said once: an item already named among the finished tasks isn't said again.
+  const tonightCare = (care?.tonight?.done || []).map((label, i) => ({ label, did: care.tonight.did[i], item: CARE_ITEMS.find(c => c.label === label) }))
+    .filter(c => !(c.item?.match && recap.done.some(t => c.item.match.test(t)))).map(c => c.did)
   const [night, setNight] = useState(false)
   const [badge, setBadge] = useState(saved || recap.badge)
   // A new quote each time the sheet opens, fitted to the day (lib/blobSays.js).
@@ -731,76 +770,32 @@ function GoodnightSheet({ recap, state = null, care = null, saved, shortcut = ''
   // Done closes the sheet and, when a Shortcut is named in settings, opens it.
   const done = () => { onClose(); if (shortcut) { try { window.location.href = shortcutLink(shortcut) } catch {} } }
   const leave = night ? onClose : onSkip
-  const leaveRef = useRef(leave)
-  leaveRef.current = leave
-  useEffect(() => {
-    const was = document.activeElement
-    return () => { try { was?.focus?.() } catch {} }
-  }, [])
-  // Each screen starts with focus on its main button.
-  useEffect(() => { sheet.current?.querySelector('[data-autofocus]')?.focus() }, [night])
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); leaveRef.current(); return }
-      if (e.key !== 'Tab' || !sheet.current) return
-      const stops = [...sheet.current.querySelectorAll('button, [href], input, textarea, [tabindex]:not([tabindex="-1"])')].filter(el => !el.disabled)
-      if (!stops.length) return
-      const first = stops[0], last = stops[stops.length - 1], at = document.activeElement
-      if (!sheet.current.contains(at)) { e.preventDefault(); first.focus() }
-      else if (e.shiftKey && at === first) { e.preventDefault(); last.focus() }
-      else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus() }
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [])
+  useSheetFocus(sheet, leave, night)
   return (
     <div className="mind-scrim gn-scrim">
-      <div ref={sheet} className={`mind-sheet gn-sheet ${night ? 'night' : ''}`} role="dialog" aria-modal="true" aria-label={night ? 'Goodnight' : 'Your day'} data-testid="goodnight">
+      <div ref={sheet} className={`mind-sheet gn-sheet ${night ? 'night' : 'dusk'}`} role="dialog" aria-modal="true" aria-label={night ? 'Goodnight' : 'Your day'} data-testid="goodnight">
         {!night ? (<>
-          <div className="mind-kicker">{day}</div>
-          <div className="mind-title">Your day</div>
-          {state && state.clouds.length > 0 && (
-            <section className="gn-block" data-testid="goodnight-clouds">
-              <div className="gn-label">How you felt</div>
-              <div className="gn-clouds">{state.clouds.map((c, i) => <MoodCloud key={c.id || i} v={c.mood} size={30} emotions={c.emotions || []} health={c.health ?? null} energy={c.energy ?? null} />)}</div>
-              <div className="gn-note">{state.clouds.length} check-in{state.clouds.length === 1 ? '' : 's'}{state.fromMs ? `, ${fmtClock(state.fromMs)}${state.toMs !== state.fromMs ? ` to ${fmtClock(state.toMs)}` : ''}` : ''}{state.avg != null ? ` · mood ${state.avg} of 5` : ''}{state.health != null ? ` · body ${state.health} of 5` : ''}</div>
-            </section>
-          )}
-          {state && state.statuses.length > 0 && (
-            <section className="gn-block" data-testid="goodnight-body">
-              <div className="gn-label">Your body</div>
-              <div className="gn-chips">{state.statuses.map(s => <span key={s.id} className="gn-chip" style={{ '--c': s.color }}><i aria-hidden="true" />{s.name}<b>{hmShort(s.mins)}</b></span>)}</div>
-            </section>
-          )}
-          {(recap.plannedCount > 0 || recap.done.length > 0 || recap.loggedCount > 0) && (
-            <section className="gn-block" data-testid="goodnight-done">
-              <div className="gn-label">Done</div>
-              <div className="gn-done-row"><b>{recap.done.length || recap.loggedCount}</b>{recap.plannedCount > 0 ? <span> of {recap.plannedCount} planned</span> : <span> checked off</span>}</div>
-              {recap.plannedCount > 0 && <div className="gn-bar"><i style={{ width: `${Math.min(100, Math.round(100 * recap.done.length / recap.plannedCount))}%` }} /></div>}
-              {recap.done.length > 0 && <div className="gn-note gn-clip">{recap.done.slice(0, 3).join(' · ')}{recap.done.length > 3 ? ` · and ${recap.done.length - 3} more` : ''}</div>}
-            </section>
-          )}
-          {recap.acts.length > 0 && (
-            <section className="gn-block">
-              <div className="gn-label">Logged</div>
-              <div className="gn-chips">{recap.acts.map(a => <span key={a} className="gn-chip plain">{a}</span>)}</div>
-            </section>
-          )}
-          {care && (care.last.done.length + care.tonight.done.length) > 0 && (
-            <ul className="mind-list care-recap gn-block" data-testid="goodnight-care">
-              {care.tonight.done.length > 0 && <li>Tonight you {careList(care.tonight.did)}.</li>}
-              {care.last.done.length > 0 && <li>Last night you {careList(care.last.did)}.</li>}
-            </ul>
-          )}
-          {recap.lift
-            ? <p className="gn-lift" data-testid="goodnight-lift">{recap.lift}</p>
-            : quote && <figure className="gn-quote" data-testid="goodnight-quote">
-                <blockquote>“{quote.text}”</blockquote>
-                <figcaption>{quote.who}, {quote.where}</figcaption>
-              </figure>}
+          <div className="gn-body">
+            <div className="mind-kicker">{day}</div>
+            <div className="mind-title">Your day</div>
+            {state && <GoodnightStrip state={state} emotionName={(id) => emotionMeta(id)?.name || id} />}
+            {(recap.done.length > 0 || tonightCare.length > 0) && (
+              <div className="gn-said" data-testid="goodnight-done">
+                {recap.done.length > 0 && <p>You finished {recap.done.length <= 2 ? careList(recap.done) : `${recap.done.slice(0, 2).join(', ')} and ${recap.done.length - 2} more`}.</p>}
+                {tonightCare.length > 0 && <p data-testid="goodnight-care">Tonight you {careList(tonightCare)}.</p>}
+                {recap.done.length > 2 && onTimeline && <button type="button" className="gs-more" data-testid="goodnight-timeline" onClick={onTimeline}>See today’s timeline</button>}
+              </div>
+            )}
+            {recap.lift
+              ? <p className="gn-lift" data-testid="goodnight-lift">{recap.lift}</p>
+              : quote && <figure className="gn-quote" data-testid="goodnight-quote">
+                  <blockquote>“{quote.text}”</blockquote>
+                  <figcaption>{quote.who}, {quote.where}</figcaption>
+                </figure>}
+          </div>
           <div className="gn-choices">
             <button type="button" className="rail-log gn-no" data-testid="goodnight-skip" onClick={onSkip}>Not tonight</button>
-            <button type="button" className="rail-log" data-autofocus data-testid="goodnight-go" onClick={go}>Goodnight</button>
+            <button type="button" className="rail-log" data-autofocus data-testid="goodnight-go" onClick={go}>Sleep tight</button>
           </div>
         </>) : (<>
           <div className="gn-word" data-testid="goodnight-word">Sleep tight</div>
@@ -900,9 +895,11 @@ function FeelingSheet({ prompt, today, options, onSave, onDid, onLater, onNever 
 function CareListSheet({ items, saved = {}, memory = '', onSave, onSkip }) {
   const [marks, setMarks] = useState(() => Object.fromEntries(items.map(id => [id, saved[id] ? !!saved[id].done : null])))
   const flip = (id) => setMarks(m => ({ ...m, [id]: m[id] ? false : true }))
+  const ref = useRef(null)
+  useSheetFocus(ref, onSkip)
   return (
     <div className="mind-scrim gn-scrim">
-      <div className="mind-sheet" role="dialog" aria-modal="true" aria-label="Tonight" data-testid="care-list">
+      <div ref={ref} className="mind-sheet" role="dialog" aria-modal="true" aria-label="Tonight" data-testid="care-list">
         <div className="mind-kicker">Night routine</div>
         <div className="mind-title">Anything to log before bed?</div>
         <div className="mind-sub">Tap what you did. You can leave the rest blank.</div>
@@ -925,9 +922,12 @@ function CareListSheet({ items, saved = {}, memory = '', onSave, onSkip }) {
 
 function NudgeSheet({ nudge, options, onSave, onLater, onNever, skipOnly = false }) {
   const [value, setValue] = useState({ mood: null, emotions: [], note: '' })
+  const ref = useRef(null)
+  // At bedtime it is a step in a modal flow: focus stays in it, Escape skips it.
+  useSheetFocus(ref, onLater, null, skipOnly)
   return (
-    <div className="mind-scrim">
-      <div className="mind-sheet" role="dialog" aria-label="Check in" data-testid="nudge-sheet">
+    <div className={`mind-scrim ${skipOnly ? 'gn-scrim' : ''}`}>
+      <div ref={ref} className="mind-sheet" role="dialog" aria-modal={skipOnly || undefined} aria-label="Check in" data-testid="nudge-sheet">
         <div className="mind-kicker">{nudge.talk ? 'It’s late' : 'Check-in'}</div>
         <div className="mind-title">{nudge.talk ? 'Still up. Want to talk about it?' : 'How are you, right now?'}</div>
         {nudge.reason && <div className="mind-sub" data-testid="nudge-reason">{nudge.reason}{nudge.talk ? '' : ' Bloom is asking so you don’t have to remember to.'}</div>}
@@ -937,7 +937,7 @@ function NudgeSheet({ nudge, options, onSave, onLater, onNever, skipOnly = false
           {value.mood == null ? 'Pick a cloud' : 'Save'}
         </button>
         <div className="mind-links">
-          {skipOnly ? <button type="button" className="mind-link" data-testid="nudge-skip" onClick={onLater}>Skip</button> : <>
+          {skipOnly ? <button type="button" className="mind-link" data-autofocus data-testid="nudge-skip" onClick={onLater}>Skip check-in</button> : <>
             <button type="button" className="mind-link" data-testid="nudge-later" onClick={onLater}>Not now</button>
             <button type="button" className="mind-link" data-testid="nudge-never" onClick={onNever}>Not today</button>
           </>}
