@@ -5,6 +5,16 @@
 const EDIT_LOG = [
   {
     date: '2026-12-09',
+    summary: 'Goodnight shows your whole day: clouds, body, done',
+    changes: [
+      'How you felt: every check-in cloud of the day in order, the times they cover, and your average mood and body rating',
+      'Your body: each status you had that day, with how long it ran',
+      'Done: how many of the planned things you finished, with a bar, and the first few by name instead of a long sentence',
+      'Logged: places and rides as small tags',
+    ]
+  },
+  {
+    date: '2026-12-09',
     summary: 'Night routine check-ins: teeth, face, meds, shower, dinner, clothes, workout',
     changes: [
       'In the evening the blob asks one small thing beside itself, like "Have you showered yet?", with Yes, Not yet and Not tonight. It is never a screen of its own',

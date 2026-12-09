@@ -20,6 +20,7 @@
 import { CARE_ITEMS, careItem, eveningOf, nextCareAsk, upcomingCareAsks, careNight, careMemory } from '../lib/careRoutine.js'
 import { nextQuote, daySignals } from '../lib/blobSays.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { MoodCloud } from '../lib/critters.jsx'
 import MoodPick from './MoodPick.jsx'
 import { nudgeFor, sleepPlan, bodyAskFor, appAskFor } from '../lib/mind.js'
 import { setSleepPlan } from '../lib/storage.js'
@@ -44,7 +45,7 @@ import {
   justWoke, dayKeyOf, shiftDay, atHour, fmtClock, fmtOffset, srcWord, clockOffsetMins,
 } from '../lib/sleep.js'
 import { normalizeMind, pruneMind, missedTasks, isStudy, lateArrivals, nextPrompt, promptAbout } from '../lib/mind.js'
-import { goodnightDue, upcomingGoodnights, sleepClock, sleepAskMs, dayRecap, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
+import { goodnightDue, upcomingGoodnights, sleepClock, sleepAskMs, dayRecap, dayState, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
 import { setExtraReminders } from '../lib/notifications.js'
 import { confidentGlyph } from '../lib/glyphs.jsx'
 import DayCoin, { askTilt, needsTiltPermission } from './DayCoin.jsx'
@@ -515,7 +516,7 @@ export function useMindWatch({
   }
   else if (recap && nightDate && (nightOpen || nightBegun || nightForced)) {
     const shut = () => { setNightOpen(null); setNightForced(false); setNightBegun(null); setNightAsk(false); setNightCare(false) }
-    overlay = <GoodnightSheet key={nightDate} recap={recap} care={careItems.length ? { last: careNight({ date: shiftDay(nightDate, -1), items: careItems, care: mind?.care }), tonight: careNight({ date: nightDate, items: careItems, care: mind?.care }) } : null} saved={normalizeBadge(badges?.[nightDate])}
+    overlay = <GoodnightSheet key={nightDate} recap={recap} state={dayState({ date: nightDate, checkins, episodes, effects: (effects && effects.length ? effects : DEFAULT_EFFECTS), now })} care={careItems.length ? { last: careNight({ date: shiftDay(nightDate, -1), items: careItems, care: mind?.care }), tonight: careNight({ date: nightDate, items: careItems, care: mind?.care }) } : null} saved={normalizeBadge(badges?.[nightDate])}
       onGoodnight={(badge) => { setNightOpen(nightDate); saveBadge(nightDate, badge) }}
       onPick={(badge) => saveBadge(nightDate, badge)}
       onSkip={() => { markAnswered([`goodnight:${nightDate}`]); shut() }}
@@ -712,7 +713,10 @@ function BodySheet({ ask, effects, running, onSave, onLater, onNever }) {
 // Bloom can't lock the phone or turn on a Focus itself; a Shortcut can.
 export const shortcutLink = (name) => `shortcuts://run-shortcut?name=${encodeURIComponent(name)}`
 
-function GoodnightSheet({ recap, care = null, saved, shortcut = '', onGoodnight, onPick, onSkip, onClose }) {
+// Minutes as '3h 20m' / '45m'.
+const hmShort = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`)
+
+function GoodnightSheet({ recap, state = null, care = null, saved, shortcut = '', onGoodnight, onPick, onSkip, onClose }) {
   const [night, setNight] = useState(false)
   const [badge, setBadge] = useState(saved || recap.badge)
   // A new quote each time the sheet opens, fitted to the day (lib/blobSays.js).
@@ -754,9 +758,35 @@ function GoodnightSheet({ recap, care = null, saved, shortcut = '', onGoodnight,
         {!night ? (<>
           <div className="mind-kicker">{day}</div>
           <div className="mind-title">Your day</div>
-          {recap.lines.length > 0 && <ul className="mind-list" data-testid="goodnight-lines">{recap.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>}
+          {state && state.clouds.length > 0 && (
+            <section className="gn-block" data-testid="goodnight-clouds">
+              <div className="gn-label">How you felt</div>
+              <div className="gn-clouds">{state.clouds.map((c, i) => <MoodCloud key={c.id || i} v={c.mood} size={30} emotions={c.emotions || []} health={c.health ?? null} energy={c.energy ?? null} />)}</div>
+              <div className="gn-note">{state.clouds.length} check-in{state.clouds.length === 1 ? '' : 's'}{state.fromMs ? `, ${fmtClock(state.fromMs)}${state.toMs !== state.fromMs ? ` to ${fmtClock(state.toMs)}` : ''}` : ''}{state.avg != null ? ` · mood ${state.avg} of 5` : ''}{state.health != null ? ` · body ${state.health} of 5` : ''}</div>
+            </section>
+          )}
+          {state && state.statuses.length > 0 && (
+            <section className="gn-block" data-testid="goodnight-body">
+              <div className="gn-label">Your body</div>
+              <div className="gn-chips">{state.statuses.map(s => <span key={s.id} className="gn-chip" style={{ '--c': s.color }}><i aria-hidden="true" />{s.name}<b>{hmShort(s.mins)}</b></span>)}</div>
+            </section>
+          )}
+          {(recap.plannedCount > 0 || recap.done.length > 0 || recap.loggedCount > 0) && (
+            <section className="gn-block" data-testid="goodnight-done">
+              <div className="gn-label">Done</div>
+              <div className="gn-done-row"><b>{recap.done.length || recap.loggedCount}</b>{recap.plannedCount > 0 ? <span> of {recap.plannedCount} planned</span> : <span> checked off</span>}</div>
+              {recap.plannedCount > 0 && <div className="gn-bar"><i style={{ width: `${Math.min(100, Math.round(100 * recap.done.length / recap.plannedCount))}%` }} /></div>}
+              {recap.done.length > 0 && <div className="gn-note gn-clip">{recap.done.slice(0, 3).join(' · ')}{recap.done.length > 3 ? ` · and ${recap.done.length - 3} more` : ''}</div>}
+            </section>
+          )}
+          {recap.acts.length > 0 && (
+            <section className="gn-block">
+              <div className="gn-label">Logged</div>
+              <div className="gn-chips">{recap.acts.map(a => <span key={a} className="gn-chip plain">{a}</span>)}</div>
+            </section>
+          )}
           {care && (care.last.done.length + care.last.not.length + care.tonight.done.length + care.tonight.not.length) > 0 && (
-            <ul className="mind-list care-recap" data-testid="goodnight-care">
+            <ul className="mind-list care-recap gn-block" data-testid="goodnight-care">
               {(care.last.done.length + care.last.not.length) > 0 && <li>Last night: {care.last.done.length ? care.last.done.join(', ') : 'none of it'}{care.last.not.length ? `. Not: ${care.last.not.join(', ')}` : ''}.</li>}
               {(care.tonight.done.length + care.tonight.not.length) > 0 && <li>Tonight: {care.tonight.done.length ? care.tonight.done.join(', ') : 'none of it yet'}{care.tonight.not.length ? `. Not: ${care.tonight.not.join(', ')}` : ''}.</li>}
             </ul>

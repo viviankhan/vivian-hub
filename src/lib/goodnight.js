@@ -244,5 +244,32 @@ export function dayRecap({ date, tasks = [], checkins = [], activities = [], log
   const suggested = glyphs[0] || 'glyph:moon'
   for (const g of STOCK_SYMBOLS) if (!glyphs.includes(g)) glyphs.push(g)
   const choices = glyphs.slice(0, 6).map(glyph => ({ glyph, why: glyphLabel(glyph) }))
-  return { date, lines: lines.slice(0, 3), lift, signals, kind, badge: { glyph: suggested, why: glyphLabel(suggested), metal: 'silver' }, choices }
+  return { date, lines: lines.slice(0, 3), done: done.map(t => t.title), plannedCount: planned.length + Math.max(0, Number(openUntimed) || 0), loggedCount: logged, acts, lift, signals, kind, badge: { glyph: suggested, why: glyphLabel(suggested), metal: 'silver' }, choices }
+}
+
+// ── The day's state, for the recap ─────────────────────────────
+// Every check-in cloud of the day in order, and every status that touched
+// it with how long it ran. The day runs 5 AM to 5 AM, or to `now`.
+//   checkins — [{ date, ts, mood, moodFine, health, energy, emotions }]
+//   episodes — [{ effectId, start, end, intensity }]   effects — [{ id, name, color, kind, good }]
+// → { clouds: [checkin], fromMs, toMs, avg, health, statuses: [{ id, name, color, mins, good }] }
+export function dayState({ date, checkins = [], episodes = [], effects = [], now = Date.now() } = {}) {
+  const start = atHour(date, 5), end = Math.min(atHour(date, 29), now)
+  const clouds = (checkins || []).filter(c => c && c.date === date && Number.isFinite(Number(c.moodFine ?? c.mood)))
+    .sort((a, b) => String(a.ts).localeCompare(String(b.ts)))
+  const moods = clouds.map(c => Number(c.moodFine ?? c.mood))
+  const healths = clouds.map(c => Number(c.health)).filter(Number.isFinite)
+  const byId = new Map((effects || []).map(f => [f.id, f]))
+  const mins = new Map()
+  for (const e of episodes || []) {
+    const s = Date.parse(e.start), en = e.end ? Date.parse(e.end) : now
+    if (!Number.isFinite(s) || en <= start || s >= end) continue
+    const m = Math.round((Math.min(en, end) - Math.max(s, start)) / MIN)
+    if (m > 0) mins.set(e.effectId, (mins.get(e.effectId) || 0) + m)
+  }
+  const statuses = [...mins.entries()].map(([id, m]) => { const f = byId.get(id) || {}; return { id, name: f.name || 'Status', color: f.color || '#8896B0', good: !!f.good, mins: m } })
+    .sort((a, b) => b.mins - a.mins)
+  const avg = (xs) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null)
+  const ts = clouds.map(c => Date.parse(c.ts)).filter(Number.isFinite)
+  return { clouds, fromMs: ts.length ? ts[0] : null, toMs: ts.length ? ts[ts.length - 1] : null, avg: avg(moods), health: avg(healths), statuses }
 }

@@ -2749,3 +2749,17 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .care-choices { margin-top: 16px; }
 .care-recap li { color: var(--muted); }
 .rail-care-memory { margin: 6px 0 0; font-size: 11px; line-height: 1.4; color: var(--muted); }
+/* The goodnight recap's day card (components/Mind.jsx GoodnightSheet). */
+.gn-block { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--border); }
+.gn-label { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.gn-clouds { display: flex; flex-wrap: wrap; gap: 4px 2px; align-items: center; }
+.gn-note { margin-top: 7px; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.gn-clip { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.gn-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.gn-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: #fff; border: 1px solid var(--border); font-size: 13px; font-weight: 600; color: var(--text); }
+.gn-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--c, #8896B0); }
+.gn-chip b { font-weight: 500; color: var(--muted); }
+.gn-done-row { font-size: 14px; color: var(--text); }
+.gn-done-row b { font-family: 'Fraunces', Georgia, serif; font-size: 26px; color: var(--forest); margin-right: 2px; }
+.gn-bar { height: 6px; border-radius: 999px; background: #E6E9EE; margin-top: 8px; overflow: hidden; }
+.gn-bar i { display: block; height: 100%; background: var(--forest); border-radius: 999px; }
