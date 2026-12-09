@@ -2492,9 +2492,13 @@ export default function App() {
       setCommitments_(prev => prev.map(c => doneCommitments.includes(c.id) ? {...c, done:nowDone} : c))
       doneCommitments.forEach(cid => dbUpdateCommitment(cid, { done: nowDone }).catch(reportSaveError))
     }
-    const nextCompletions = { ...completions, [storageKey]: nowDone }
-    twins.forEach(k => { nextCompletions[k] = nowDone })
-    setCompletions_(nextCompletions)
+    // Merged into the latest state, so two ticks in one go (the night routine
+    // saving several answers) don't overwrite each other.
+    setCompletions_(prev => {
+      const next = { ...prev, [storageKey]: nowDone }
+      twins.forEach(k => { next[k] = nowDone })
+      return next
+    })
     try {
       // An explicit tap is kept even when it's an un-tick, so a task that
       // auto-completes (a medication) stays un-ticked after a reload.
@@ -2554,11 +2558,13 @@ export default function App() {
     }
     if (rows.some(r => item.match.test(r.title || '') && r.done)) return null
     for (const c of commitments) {
-      if (c.date !== date || !Array.isArray(c.subtasks)) continue
-      const st = c.subtasks.find(x => item.match.test(x.text || ''))
+      // A one-off's checklist lives in its meta, not on the task row.
+      const subs = commitmentMetaRef.current[c.id]?.subtasks
+      if (c.date !== date || !Array.isArray(subs)) continue
+      const st = subs.find(x => item.match.test(x.text || ''))
       if (!st) continue
       if (st.done) return null
-      updateCommitment(c.id, { subtasks: c.subtasks.map(x => x.id === st.id ? { ...x, done: true } : x) }, { silent: true })
+      updateCommitment(c.id, { subtasks: subs.map(x => x.id === st.id ? { ...x, done: true } : x) }, { silent: true })
       return { kind: 'sub', cid: c.id, sid: st.id }
     }
     for (const o of recurringOccurrencesForDate(recurringTasksEnriched, date, recurringExceptions)) {
@@ -2575,8 +2581,8 @@ export default function App() {
     if (via.kind === 'added') deleteCommitment(via.id, { silent: true })
     else if (via.kind === 'toggle') syncToggle(via.id, via.label, via.cat, via.date, false, { quiet: true })
     else if (via.kind === 'sub') {
-      const c = commitments.find(x => x.id === via.cid)
-      if (c && Array.isArray(c.subtasks)) updateCommitment(c.id, { subtasks: c.subtasks.map(x => x.id === via.sid ? { ...x, done: false } : x) }, { silent: true })
+      const subs = commitmentMetaRef.current[via.cid]?.subtasks
+      if (Array.isArray(subs)) updateCommitment(via.cid, { subtasks: subs.map(x => x.id === via.sid ? { ...x, done: false } : x) }, { silent: true })
     }
   }
 

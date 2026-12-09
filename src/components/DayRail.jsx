@@ -593,6 +593,10 @@ export default function DayRail({
   const nudging = isToday && !!absence && !menu && !sheet && !moodDetail && !bang
   // A night routine question waits behind both.
   const caring = isToday && !!careQuestion && !menu && !sheet && !moodDetail && !bang && !nudging
+  // The night routine question waits as a small "…" beside the blob, over
+  // nothing on the timeline, until you tap it. Each new question starts closed.
+  const [careOpen, setCareOpen] = useState(false)
+  useEffect(() => { setCareOpen(false) }, [careQuestion?.ask])
 
   return (
     <>
@@ -730,7 +734,12 @@ export default function DayRail({
           {/* You were gone longer than your rule allows, and the blob noticed.
               It asks once, quietly, beside itself — no modal, nothing dimmed —
               and either answer settles it for good. */}
-          {caring && !flash && (
+          {caring && !flash && !careOpen && (
+            <button type="button" className="rail-bang" data-testid="care-peek" aria-label={`Bloom has a question: ${careQuestion.ask}`} onClick={() => setCareOpen(true)}>
+              <span className="rail-zzz rail-dots" aria-hidden="true">…</span>
+            </button>
+          )}
+          {caring && !flash && careOpen && (
             <div className={`rail-nudge rail-care ${blobFrac > 0.5 ? 'up' : ''}`} role="status" data-testid="care-ask">
               <p className="rail-nudge-say">{careQuestion.ask}</p>
               {careQuestion.memory && <p className="rail-care-memory" data-testid="care-memory">{careQuestion.memory}</p>}

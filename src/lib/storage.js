@@ -625,30 +625,35 @@ export async function getCompletions() {
   }
   return (await lsGet('completions')) ?? {}
 }
+// The local read-then-write runs one at a time: two ticks in the same moment
+// (the night routine saving several answers) would otherwise each read the old
+// map and the second write would drop the first tick.
+let completionLocal = Promise.resolve()
+const oneAtATime = (fn) => { const run = completionLocal.then(fn); completionLocal = run.catch(() => {}); return run }
+
 export async function setCompletion(storageKey, done, { keep = false } = {}) {
-  if (observing()) {
+  const apply = (cur) => {
+    const map = (cur && typeof cur === 'object') ? { ...cur } : {}
+    if (done) map[storageKey] = true; else if (keep) map[storageKey] = false; else delete map[storageKey]
+    return map
+  }
+  await oneAtATime(async () => {
     const cur = USE_SUPABASE ? await cacheRead(mirrorKey('completions')) : await lsGet('completions')
-    if (cur && typeof cur === 'object' && !!cur[storageKey] !== !!done) {
+    if (observing() && cur && typeof cur === 'object' && !!cur[storageKey] !== !!done) {
       noteWrite({ kind: 'done', key: storageKey, before: !!cur[storageKey], after: !!done })
     }
-  }
+    if (USE_SUPABASE) await cacheWrite(mirrorKey('completions'), apply(cur))
+    else await lsSet('completions', apply(cur))
+  })
   if (USE_SUPABASE) {
     // Checking a task off is the single most common thing done without a
     // network (on a bus, in a basement), so the tick has to stick locally
-    // whether or not the write lands.
-    const cur = await cacheRead(mirrorKey('completions'))
-    const map = (cur && typeof cur === 'object') ? { ...cur } : {}
-    if (done) map[storageKey] = true; else if (keep) map[storageKey] = false; else delete map[storageKey]
-    await cacheWrite(mirrorKey('completions'), map)
+    // (above) whether or not this write lands.
     await cloudWrite(
       { table: 'task_completions', op: 'set', id: storageKey, row: { storageKey, done: !!done, keep: !!keep } },
       () => cloudCompletionSet(storageKey, done, keep),
     )
-    return
   }
-  const all = (await lsGet('completions')) ?? {}
-  if (done) all[storageKey] = true; else if (keep) all[storageKey] = false; else delete all[storageKey]
-  await lsSet('completions', all)
 }
 
 // ── Activity log ─────────────────────────────────────────────────
