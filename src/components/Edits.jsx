@@ -40,6 +40,16 @@ const EDIT_LOG = [
     ]
   },
   {
+    date: '2026-12-09',
+    summary: 'Websites and services: the laptop too, told apart from the phone',
+    changes: [
+      'The same NextDNS ID can now go on your laptop as well as your iPhone. Give each a name when you set it up ("iPhone", "Laptop") and Bloom keeps which device each site was on',
+      'The Sites tile for a day now has a line per device ("Laptop about 2h 5m · iPhone about 1h 20m"), and each site says which device it was on. A stretch with both online counts once toward the day',
+      'The setup steps under Settings → Websites in that card now cover the laptop (Mac and Windows)',
+      'To switch it on, supabase_web_sync.sql has to be run again (it adds the device column) and the web-sync function deployed again. Until then the sites still show, as one unnamed device',
+    ]
+  },
+  {
     date: '2026-12-08',
     summary: 'Hey Bloom: say a to-do out loud, and free time offers what is waiting',
     changes: [

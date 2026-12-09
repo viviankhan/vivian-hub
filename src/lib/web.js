@@ -1,15 +1,20 @@
 // src/lib/web.js
 // ─────────────────────────────────────────────────────────────
 // Websites and services, from the DNS log (supabase_web_sync.sql): which ones
-// your phone was talking to, and for about how long.
+// your phone and your computer were talking to, and for about how long.
 //
 // The log is lookups, not minutes. A site counts as "in use" for each
 // five-minute stretch it got a lookup in, so minutes here are an estimate, in
 // fives. A lot of what a phone looks up is the phone itself (Apple, ad and
 // analytics services, content networks); those are left out by NOISE.
 //
-//   webByDay(rows) → { 'YYYY-MM-DD': { mins, firstMs, lastMs, nightMins, sites: [{ root, name, mins, n }] } }
-//   rows: [{ bucket (ISO), root, n }]
+//   webByDay(rows) → { 'YYYY-MM-DD': { mins, firstMs, lastMs, nightMins,
+//       sites: [{ root, name, mins, n, devices: [name] }], devices: [{ name, mins }] } }
+//   rows: [{ bucket (ISO), root, n, device }]
+//
+// `device` is the name each device was given when it was set up ('' when it
+// was given none). A stretch with both the phone and the laptop online counts
+// once toward the day and once toward each device.
 // Pure: tests/mindWatch.test.mjs.
 // ─────────────────────────────────────────────────────────────
 import { dayKeyOf, atHour } from './sleep.js'
@@ -55,6 +60,9 @@ export function siteName(root) {
   return r
 }
 
+// What to call a device on screen: its own name, or this for one set up without.
+export const deviceLabel = (name) => name || 'Unnamed device'
+
 export function webByDay(rows) {
   // day → name → Set of bucket times, and lookups
   const days = {}
@@ -62,12 +70,15 @@ export function webByDay(rows) {
     const t = Date.parse(row?.bucket)
     if (!Number.isFinite(t) || !row.root || isNoise(row.root)) continue
     const key = dayKeyOf(t)
-    const d = days[key] || (days[key] = { by: new Map(), buckets: new Set() })
+    const d = days[key] || (days[key] = { by: new Map(), buckets: new Set(), dev: new Map() })
     const name = siteName(row.root)
-    const s = d.by.get(name) || { root: row.root, name, buckets: new Set(), n: 0 }
-    s.buckets.add(t); s.n += Number(row.n) || 1
+    const device = String(row.device || '').trim()
+    const s = d.by.get(name) || { root: row.root, name, buckets: new Set(), n: 0, devices: new Set() }
+    s.buckets.add(t); s.n += Number(row.n) || 1; s.devices.add(device)
     d.by.set(name, s)
     d.buckets.add(t)
+    if (!d.dev.has(device)) d.dev.set(device, new Set())
+    d.dev.get(device).add(t)
   }
   const out = {}
   for (const [key, d] of Object.entries(days)) {
@@ -77,8 +88,9 @@ export function webByDay(rows) {
       mins: all.length * BUCKET_MIN,
       firstMs: all[0], lastMs: all[all.length - 1] + BUCKET_MIN * 60000,
       nightMins: all.filter(t => t < five).length * BUCKET_MIN,
-      sites: [...d.by.values()].map(s => ({ root: s.root, name: s.name, mins: s.buckets.size * BUCKET_MIN, n: s.n }))
+      sites: [...d.by.values()].map(s => ({ root: s.root, name: s.name, mins: s.buckets.size * BUCKET_MIN, n: s.n, devices: [...s.devices].sort() }))
         .sort((a, b) => b.mins - a.mins || b.n - a.n || a.name.localeCompare(b.name)),
+      devices: [...d.dev].map(([name, set]) => ({ name, mins: set.size * BUCKET_MIN })).sort((a, b) => b.mins - a.mins || a.name.localeCompare(b.name)),
     }
   }
   return out
