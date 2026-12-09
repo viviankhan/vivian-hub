@@ -43,6 +43,11 @@ eq('only that Friday is skipped', moved.skip, [{ recurringId: 'r-labwk-fri-flow'
 eq('a one-off copy at the new time, same day', [moved.add.id, moved.add.text, moved.add.date, moved.add.time, moved.add.cat],
   ['occ-r-labwk-fri-flow-2026-12-11', 'Run flow, round 2', '2026-12-11', '13:00', 'career'])
 
+const located = [{ id: 'r-gym', label: '7:00 AM — Gym', days: ['friday'], location: { name: 'Gym', autoStart: true } }]
+eq('a moved day keeps its location', S.seriesActionEffect({ kind: 'reschedule', taskId: 'occ:r-gym@2026-12-11', time: '08:00' }, located, {}).add.location, { name: 'Gym', autoStart: true })
+eq('a finished day goes as done', S.seriesTasksForAssistant(series, {}, today, { isDone: (id, d) => id === 'r-labwk-wed-flow' && d === '2026-12-09' })
+  .find(t => t.id === 'occ:r-labwk-wed-flow@2026-12-09').done, true)
+
 console.log('\n— moving to another day —')
 const toThu = S.seriesActionEffect({ kind: 'reschedule', taskId: 'occ:r-labwk-wed-flow@2026-12-09', date: '2026-12-10' }, series, {}, { now: 0 })
 eq('keeps its time when none given', [toThu.add.date, toThu.add.time], ['2026-12-10', '09:30'])

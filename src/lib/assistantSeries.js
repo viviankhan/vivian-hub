@@ -100,6 +100,10 @@ export function seriesActionEffect(action, recurringTasks, exceptions = {}, { no
       color: o.color || null,
       icon: o.icon || null,
       description: o.note || '',
+      // Keeps arriving-starts-it and what sits inside it, like the edit sheet's
+      // "this occurrence" does.
+      location: o.location || null,
+      during: Array.isArray(o.during) ? o.during : [],
       subtasks: (o.subtasks || []).map(s => ({ ...s, done: false })),
       ...(typeof o.fixed === 'boolean' ? { fixed: o.fixed } : {}),
       done: false,
