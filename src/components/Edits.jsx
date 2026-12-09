@@ -5,6 +5,13 @@
 const EDIT_LOG = [
   {
     date: '2026-12-09',
+    summary: 'The morning screen no longer guesses when you got up',
+    changes: [
+      'The "Good morning" screen used to say "Up since about 7:33 AM." That time was only the first sign of your phone after a quiet night, which can come from the phone itself (an alarm time, the location app reporting in) while you are still asleep. It now just asks about the quiet minutes',
+    ]
+  },
+  {
+    date: '2026-12-09',
     summary: 'The ✨ assistant can move one day of a repeating task',
     changes: [
       'The assistant now sees each day your repeating tasks land on over the next two weeks, not only one-off tasks. Ask it to move this week\'s lab work and it finds the tasks even when they are set up to repeat',
