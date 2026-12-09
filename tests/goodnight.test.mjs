@@ -50,12 +50,12 @@ const task = (title, h, mins, done) => ({ title, startMs: ms(`2026-12-09T${h}:00
 }
 {
   const r = G.dayRecap({ date: '2026-12-09', glyphOf, tasks: [task('MCAT practice', '07', 90, false)], checkins: [{ date: '2026-12-09', ts: '2026-12-09T15:00', mood: 2 }, { date: '2026-12-08', ts: '2026-12-08T15:00', mood: 5 }] })
-  eq('a heavy day is not called a productive one', [r.lines, /hard one|everything you have/i.test(r.lift), /proud|everything you/.test(r.lift)], [['You took a moment to check in with yourself.'], true, false])
+  eq('a heavy day is not called a productive one', [r.lines, /low|rough/i.test(r.lift), /proud|everything you/.test(r.lift)], [['You took a moment to check in with yourself.'], true, false])
   eq('its coin is rose, with a heart', [r.badge.glyph, r.badge.metal], ['glyph:heart', 'rose'])
 }
 {
   const r = G.dayRecap({ date: '2026-12-09', glyphOf })
-  eq('nothing recorded: says so, kindly, and still a coin', [r.lines, r.badge.glyph, r.badge.metal], [['Not much got written down today, and that’s okay.'], 'glyph:sparkle', 'rose'])
+  eq('nothing recorded: says so, kindly, and still a coin', [r.lines, r.badge.glyph, r.badge.metal], [['Not much got written down today.'], 'glyph:sparkle', 'rose'])
   const up = G.dayRecap({ date: '2026-12-09', glyphOf, checkins: [{ date: '2026-12-09', ts: '2026-12-09T09:00', mood: 2 }, { date: '2026-12-09', ts: '2026-12-09T20:00', mood: 4 }] })
   eq('a mood that rose is noticed', up.lines[0], 'You kept checking in with yourself, and the day ended lighter than it began.')
 }

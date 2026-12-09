@@ -73,34 +73,44 @@ export const LIFT_KINDS = [
   ['cared', 'nothing got finished, but I checked in on my mood or went somewhere'],
   ['quiet', 'nothing was recorded at all'],
 ]
+// Bloom's own lines. One grounded observation or a plain goodnight: the recap
+// has already said what happened, so the line doesn't interpret the day, say
+// how to feel about it, or grant anything.
 export const DEFAULT_LIFTS = {
   heavyDone: [
-    'Today felt heavy, and you still showed up for {it}. That isn’t small. Be as gentle with yourself tonight as you would be with a friend.',
-    'It wasn’t an easy day, and you did {it} anyway. I hope you can give yourself some credit for that. You deserve a soft landing tonight.',
+    'It was a low day, and you finished {it}. I hope it feels good to have that done.',
+    '{it} is finished. I hope the last few minutes of the day feel a little easier.',
+    'You got {it} done on a day you felt low. Sleep well.',
   ],
   heavy: [
-    'Today was a hard one, and I’m glad it’s nearly behind you. You don’t have to fix anything tonight. Getting yourself to bed is enough.',
-    'Some days just take everything you have. This was one of them, and you made it to the end. Nothing more is being asked of you tonight.',
+    'It was a low day. I hope it feels good to get under the covers.',
+    'You felt low today. I hope the room feels peaceful when you turn out the light.',
+    'Today felt rough. I hope sleep comes easily tonight.',
   ],
   allDone: [
-    'You did everything you set out to do today. I hope you let yourself feel good about that, because you’ve earned it.',
-    'Every single thing you planned, you followed through on. That’s you keeping your word to yourself. Enjoy the easy night.',
+    'You finished everything you planned today. That’s a satisfying place to stop.',
+    'Your whole plan is done. Enjoy that little moment of looking back and seeing it finished.',
+    'Everything on today’s list is checked off. Sleep well.',
   ],
   mostDone: [
-    'You got through most of what you planned, {it} included. That’s a really good day, even if your mind keeps pointing at what’s left.',
-    'Most of today’s plan is done, and you’re the one who did it. What’s left will keep. You can be proud of this one.',
+    'You got a lot of your plan done today, including {it}. I hope that feels good.',
+    'Most of what you planned got done today. Take a second to enjoy that.',
+    '{it} was one of several things you finished today. That’s a good feeling to end on.',
   ],
   someDone: [
-    'You made room for {it} today, and that took something. Whatever didn’t fit isn’t a verdict on you. It’s just tomorrow’s.',
-    'You showed up for {it} today. Be proud of that, and let the rest wait until morning.',
+    '{it} is done. It’s nice to be able to say that at the end of the day.',
+    'You finished {it} today. I hope there was a satisfying moment when you knew it was done.',
+    'Today included a finished {it}. Sleep well.',
   ],
   cared: [
-    'You paid attention to how you were doing today, and that’s its own kind of care. It counts for more than it probably feels like.',
-    'Today you looked after yourself in the ways you could. That matters. You’re allowed to call it a day.',
+    'I hope there was a moment today that felt good to you.',
+    'I hope something from today makes you smile when it comes back to you.',
+    'The day is winding down. I hope the next few minutes feel easy.',
   ],
   quiet: [
-    'Not every day has to add up to something. You’re here, the day is done, and you’re allowed to rest without earning it.',
-    'Whatever today was, it’s finished now. You don’t owe it anything else. Tomorrow you get a fresh start.',
+    'Goodnight. I hope you’re comfortable and warm.',
+    'I hope it feels good to put your head on the pillow.',
+    'I hope you get a good, deep sleep tonight.',
   ],
 }
 const KIND_IDS = LIFT_KINDS.map(k => k[0])
@@ -190,7 +200,7 @@ export function dayRecap({ date, tasks = [], checkins = [], activities = [], log
   else if (doneCount) lines.push(`You ticked off ${doneCount} thing${doneCount === 1 ? '' : 's'}.`)
   if (acts.length) lines.push(`You made time for ${list(acts)}.`)
   if (moods.length) lines.push(rose ? 'You kept checking in with yourself, and the day ended lighter than it began.' : moods.length === 1 ? 'You took a moment to check in with yourself.' : `You checked in with yourself ${moods.length} times.`)
-  if (!lines.length) lines.push('Not much got written down today, and that’s okay.')
+  if (!lines.length) lines.push('Not much got written down today.')
 
   // The lift: one line for the kind of day it was, from your own lines for
   // that kind if you have given any (liftLines), else Bloom's.
