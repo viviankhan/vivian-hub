@@ -68,7 +68,7 @@ export function useMindWatch({
   ready, now, blocked = false,
   scheduledOn, planVer = null, placeStops = [], placeEvents = [],
   checkins = [], persistCheckins, effects = null, episodes = [], log = [],
-  emotionPrefs = null, timeLogs = [], addTimeLog, markDone, persistEpisodes = null, addTask = null, openUntimedOn = null, logCare = null,
+  emotionPrefs = null, timeLogs = [], addTimeLog, markDone, persistEpisodes = null, addTask = null, openUntimedOn = null, logCare = null, unlogCare = null, openDay = null,
 }) {
   // ── The synced blob ──────────────────────────────────────────
   const [mind, setMind_] = useState(null)
@@ -429,10 +429,11 @@ export function useMindWatch({
   const answerCare = useCallback((date, id, said, askedAt = Date.now()) => {
     const at = Date.now()
     if (said === 'later') setCareSnooze(s => ({ ...s, [id]: at + 45 * 60000 }))
-    if (said === 'yes' && logCare) { try { logCare(date, careItem(id), at) } catch {} }
+    let via = null
+    if (said === 'yes' && logCare) { try { via = logCare(date, careItem(id), at) || null } catch {} }
     saveMind(m => ({
       ...m,
-      care: said === 'later' ? m.care : { ...(m.care || {}), [date]: { ...((m.care || {})[date] || {}), [id]: { done: said === 'yes', at } } },
+      care: said === 'later' ? m.care : { ...(m.care || {}), [date]: { ...((m.care || {})[date] || {}), [id]: { done: said === 'yes', at, ...(via ? { via } : {}) } } },
       careAsks: { ...(m.careAsks || {}), [date]: { ...((m.careAsks || {})[date] || {}), [id]: [...(((m.careAsks || {})[date] || {})[id] || []), { at: askedAt, said }] } },
     }))
   }, [saveMind, logCare])
@@ -441,11 +442,15 @@ export function useMindWatch({
     const at = Date.now(), night = { ...((m.care || {})[date] || {}) }
     for (const [id, done] of Object.entries(marks)) {
       if (done == null) continue
-      if (done && !night[id]?.done && logCare) { try { logCare(date, careItem(id), at) } catch {} }
-      night[id] = { done: !!done, at: night[id]?.done === !!done ? night[id].at : at }
+      const was = night[id] || {}
+      let via = was.via || null
+      // Ticked now: log it. Unticked after a yes: undo only what that yes added or ticked.
+      if (done && !was.done && logCare) { try { via = logCare(date, careItem(id), at) || null } catch {} }
+      if (!done && was.done && via) { try { unlogCare?.(via) } catch {} ; via = null }
+      night[id] = { done: !!done, at: was.done === !!done ? was.at : at, ...(via ? { via } : {}) }
     }
     return { ...m, care: { ...(m.care || {}), [date]: night } }
-  }), [saveMind, logCare])
+  }), [saveMind, logCare, unlogCare])
   const careQueueKey = `${careItems.join()}|${careDate}|${JSON.stringify(mind?.care?.[careDate] || {})}|${JSON.stringify(mind?.careAsks?.[careDate] || {})}`
   useEffect(() => {
     if (!mind) return
@@ -522,7 +527,7 @@ export function useMindWatch({
       onPick={(badge) => saveBadge(nightDate, badge)}
       onSkip={() => { markAnswered([`goodnight:${nightDate}`]); shut() }}
       shortcut={nightForced ? "" : rules.sleepShortcut}
-      onTimeline={shut}
+      onTimeline={openDay ? () => { shut(); openDay(nightDate) } : shut}
       onClose={shut} />
   }
   else if (prompt && !blocked) {

@@ -243,6 +243,46 @@ console.log('\n— the night routine —')
   await g.ctx.close()
 }
 
+{
+  // Correcting a yes at goodnight: what that yes wrote in goes; what you had ticked yourself stays.
+  const ON = { askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }
+  const at = new Date(2026, 11, 9, 21, 30).getTime()
+  const g = await open({ hour: 22, minute: 20, mind: { rules: { ...ON, wakeTime: '07:00', careItems: ['teeth', 'shower'] },
+    care: { '2026-12-09': { teeth: { done: true, at, via: { kind: 'added', id: 'c-care-teeth-2026-12-09' } }, shower: { done: true, at } } } } })
+  const p = g.page
+  await p.evaluate(() => { const k = 'vivian_commitments'; const c = JSON.parse(localStorage.getItem(k))
+    c.push({ id:'c-care-teeth-2026-12-09', text:'Brushed teeth', date:'2026-12-09', time:'21:30', durationMins:5, cat:'', done:true }, { id:'c-sh', text:'Shower', date:'2026-12-09', time:'21:00', durationMins:20, cat:'', done:true })
+    localStorage.setItem(k, JSON.stringify(c)); localStorage.setItem('vivian_last_tab', 'today') })
+  await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500)
+  await p.locator('.rail-blob-btn').dispatchEvent('click'); await p.waitForTimeout(400)
+  await p.getByTestId('rail-sleep-now').click(); await p.waitForTimeout(400)
+  await p.getByTestId('care-teeth').click(); await p.getByTestId('care-save').click(); await p.waitForTimeout(500)
+  const c = await read(p, 'commitments'), night = (await read(p, 'wellness_mind'))?.care?.['2026-12-09'] || {}
+  ok('unticking a yes removes the “Brushed teeth” it wrote in', !c.some(x => x.id === 'c-care-teeth-2026-12-09') && night.teeth?.done === false && !night.teeth?.via, JSON.stringify({ ids: c.map(x => x.id), teeth: night.teeth }))
+  ok('and leaves the Shower you ticked yourself', c.find(x => x.id === 'c-sh')?.done === true && night.shower?.done === true, JSON.stringify(c.find(x => x.id === 'c-sh')))
+  await g.ctx.close()
+}
+
+console.log('\n— the timeline button —')
+{
+  // Opened from settings while on Insights, with more done than the recap names: the button takes you to Today.
+  const c = await open({ hour: 15, minute: 0 })
+  const p = c.page
+  await p.evaluate(() => localStorage.setItem('vivian_commitments', JSON.stringify(['Emails', 'Groceries', 'Gym', 'Lunch'].map((n, i) => ({ id: 'd' + i, text: n, date: '2026-12-09', time: `${10 + i}:00`, durationMins: 30, cat: '', done: true })))))
+  await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500)
+  await p.evaluate(() => localStorage.setItem('bloom_insights_view2', 'state')); await p.locator('.nav-btn', { hasText: 'Insights' }).first().dispatchEvent('click'); await p.waitForTimeout(600)
+  await p.getByTestId('mind-card').locator('.mind-card-head').click(); await p.waitForTimeout(300)
+  await p.getByTestId('mind-details').click(); await p.waitForTimeout(200)
+  await p.getByTestId('mind-settings').click(); await p.waitForTimeout(200)
+  await p.getByTestId('ms-night').click(); await p.waitForTimeout(200)
+  await p.getByTestId('ms-goodnight-now').click(); await p.waitForTimeout(400)
+  if (await p.getByTestId('nudge-skip').isVisible().catch(() => false)) { await p.getByTestId('nudge-skip').click(); await p.waitForTimeout(300) }
+  await p.getByTestId('goodnight-timeline').click(); await p.waitForTimeout(600)
+  const tab = await p.evaluate(() => localStorage.getItem('vivian_last_tab'))
+  ok('“See today’s timeline” closes the recap and opens Today', !(await p.getByTestId('goodnight').count()) && tab === 'today' && await p.locator('.rail-blob-btn').isVisible(), tab)
+  await c.ctx.close()
+}
+
 console.log('\n— a full day and an empty one —')
 {
   const OFF = { care:false, askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false, wakeTime:'07:26' }

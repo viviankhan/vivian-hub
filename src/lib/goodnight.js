@@ -257,6 +257,7 @@ export function dayRecap({ date, tasks = [], checkins = [], activities = [], log
 // back what the picture shows. Only what was logged: no scores, no averages,
 // no reading of one thing as the cause of another.
 //   checkins — [{ id, date, ts, mood, moodFine, health, emotions, note }]
+//     (health is how healthy the mood felt, MoodPick's HealthSlider; not the body)
 //   episodes — [{ effectId, start, end }]   effects — [{ id, name, color, kind }]
 //   emotionName — id → 'Anxiety'
 // → { startMs, endMs, marks, groups, health, states, lines, record }
@@ -265,6 +266,9 @@ const partOfDay = (ms) => { const h = new Date(ms).getHours(); return h < 5 ? 'a
 const clock = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 const hm = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`)
 export const STRIP_CLOUDS = 4
+// Two clouds closer than this share one place: a 40px cloud on a ~340px strip
+// is about 12% of it, so nearer than that they would sit on top of each other.
+export const STRIP_CLOUD_GAP = 0.12
 
 export function dayState({ date, checkins = [], episodes = [], effects = [], now = Date.now(), emotionName = (id) => id } = {}) {
   const dayEnd = Math.min(atHour(date, 29), now)
@@ -302,15 +306,20 @@ export function dayState({ date, checkins = [], episodes = [], effects = [], now
   const startMs = Math.min(atHour(date, 7), ...firsts)
   const endMs = Math.max(startMs + 60 * MIN, Math.min(dayEnd, Math.max(now, ...firsts)))
 
-  // Clouds: at most four places on the strip. Marks close together share one,
-  // with a count; it keeps the latest mood and opens to all of them.
+  // Clouds: at most four places on the strip, none overlapping. Marks close
+  // together share one, with a count; it keeps the latest mood and opens to
+  // all of them. Each place sits at the middle check-in of its group.
+  const at = (items) => items[Math.floor((items.length - 1) / 2)].ms
+  const minGap = STRIP_CLOUD_GAP * (endMs - startMs)
   let groups = marks.map(m => ({ ms: m.ms, items: [m] }))
-  while (groups.length > STRIP_CLOUDS) {
-    let k = 1, gap = Infinity
-    for (let i = 1; i < groups.length; i++) { const g = groups[i].ms - groups[i - 1].items[0].ms; if (g < gap) { gap = g; k = i } }
-    groups.splice(k - 1, 2, { ms: groups[k].ms, items: [...groups[k - 1].items, ...groups[k].items] })
+  for (;;) {
+    let k = 0, gap = Infinity
+    for (let i = 1; i < groups.length; i++) { const g = groups[i].ms - groups[i - 1].ms; if (g < gap) { gap = g; k = i } }
+    if (!k || (groups.length <= STRIP_CLOUDS && gap >= minGap)) break
+    const items = [...groups[k - 1].items, ...groups[k].items]
+    groups.splice(k - 1, 2, { ms: at(items), items })
   }
-  groups = groups.map(g => ({ ...g, ms: g.items[Math.floor((g.items.length - 1) / 2)].ms, last: g.items[g.items.length - 1] }))
+  groups = groups.map(g => ({ ...g, last: g.items[g.items.length - 1] }))
 
   // Said back, in one or two lines.
   const lines = []
@@ -327,6 +336,8 @@ export function dayState({ date, checkins = [], episodes = [], effects = [], now
     const x = states[0], nm = `‘${x.name.toLowerCase()}’`
     lines.push(x.active ? `You logged ${nm} at ${clock(x.firstMs)}. It’s still marked active.` : `You logged ${nm} for ${hm(x.mins)}.`)
   }
-  if (!lines.length) lines.push(health.length ? `You rated your body at ${clock(health[0].ms)}.` : 'No mood or body check-ins logged today.')
+  if (!lines.length) lines.push(health.length === 1 ? `You checked in at ${clock(health[0].ms)}.`
+    : health.length ? `You checked in ${health.length} times, from ${clock(health[0].ms)} to ${clock(health[health.length - 1].ms)}.`
+    : 'No mood or body check-ins logged today.')
   return { startMs, endMs, marks, groups, health, states, lines, record: mine }
 }

@@ -119,5 +119,25 @@ console.log('\n— kept —')
   eq('a coin with no symbol is no coin', [G.normalizeBadge({ metal: 'gold' }), G.normalizeBadge({ glyph: 'glyph:sun', metal: 'tin' }).metal], [null, 'silver'])
 }
 
+console.log('\n— the day strip —')
+{
+  const ci = (t, extra = {}) => ({ id: t, date: '2026-12-09', ts: new Date(ms(`2026-12-09T${t}`)).toISOString(), ...extra })
+  const now = ms('2026-12-09T22:00')
+  // Four check-ins within three minutes would sit on top of each other: one cloud, counted.
+  const close = G.dayState({ date: '2026-12-09', now, checkins: ['21:00', '21:01', '21:02', '21:03'].map(t => ci(t, { mood: 3 })) })
+  eq('check-ins minutes apart share one cloud', close.groups.map(g => g.items.length), [4])
+  // Spread across the day, each keeps its own.
+  const apart = G.dayState({ date: '2026-12-09', now, checkins: ['08:00', '12:00', '16:00', '20:00'].map(t => ci(t, { mood: 3 })) })
+  eq('check-ins hours apart each get a cloud', apart.groups.map(g => g.items.length), [1, 1, 1, 1])
+  // More than four, spread out: still at most four places, none closer than the gap.
+  const many = G.dayState({ date: '2026-12-09', now, checkins: ['08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00'].map(t => ci(t, { mood: 3 })) })
+  const gaps = many.groups.slice(1).map((g, i) => g.ms - many.groups[i].ms)
+  eq('at most four clouds, none overlapping', [many.groups.length <= G.STRIP_CLOUDS, gaps.every(g => g >= G.STRIP_CLOUD_GAP * (many.endMs - many.startMs))], [true, true])
+  eq('every check-in is in a cloud', many.groups.reduce((n, g) => n + g.items.length, 0), 7)
+  // `health` is how healthy the mood felt, not the body: never said back as a body score.
+  const h = G.dayState({ date: '2026-12-09', now, checkins: [ci('15:00', { health: 4 })] })
+  eq('a check-in with only how-healthy is a check-in, not a body rating', h.lines, ['You checked in at 3:00 PM.'])
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

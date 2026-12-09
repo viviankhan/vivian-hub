@@ -2413,14 +2413,15 @@ export default function App() {
     if (go.tab) setTab(go.tab)
   }
   // Filled in below, once syncToggle exists (see "A yes to a night routine question").
-  const logCareRef = useRef(null)
+  const logCareRef = useRef(null), unlogCareRef = useRef(null)
   const mindWatch = useMindWatch({
     ready: !loading && placeEventsRead, now: medNow,
     blocked: pendingMeds.length > 0 || pendingAsks.length > 0,
     scheduledOn, planVer, placeStops, placeEvents,
     checkins: wlCheckins, persistCheckins: persistWlCheckins,
     effects: wlEffects, episodes: wlEpisodes, persistEpisodes: persistWlEpisodes, log,
-    addTask: (c) => addCommitment(c, { silent: true }), openUntimedOn, logCare: (...a) => logCareRef.current?.(...a),
+    addTask: (c) => addCommitment(c, { silent: true }), openUntimedOn, logCare: (...a) => logCareRef.current?.(...a), unlogCare: (via) => unlogCareRef.current?.(via),
+    openDay: (date) => { setTodayJump({ date, taskId: null, nonce: Date.now() }); setSettingsOpen(false); setTab('today') },
     emotionPrefs: wlEmotions, timeLogs, addTimeLog: addTimeLog,
     // "It did happen": tick it, the same as tapping its circle on the timeline.
     markDone: (t) => syncToggle(t.id, t.title, t.cat, t.kind === 'commitment' ? null : t.date, true),
@@ -2540,24 +2541,43 @@ export default function App() {
   // A yes to a night routine question goes on the schedule (lib/careRoutine.js):
   // it ticks that evening's matching task, else a matching subtask, else it is
   // written in as a short done item at the time you said it.
+  // Returns what it ticked or added (`via`), so a corrected answer can undo
+  // exactly that and nothing you ticked yourself.
   logCareRef.current = (date, item, at = Date.now()) => {
-    if (!item?.match) return
+    if (!item?.match) return null
     const rows = scheduledOn(date).filter(r => !r.block)
     const task = rows.find(r => item.match.test(r.title || '') && !r.done)
-    if (task) { syncToggle(task.id, task.title, task.cat, task.kind === 'commitment' ? null : date, true, { quiet: true }); return }
-    if (rows.some(r => item.match.test(r.title || '') && r.done)) return
+    if (task) {
+      const tDate = task.kind === 'commitment' ? null : date
+      syncToggle(task.id, task.title, task.cat, tDate, true, { quiet: true })
+      return { kind: 'toggle', id: task.id, label: task.title, cat: task.cat, date: tDate }
+    }
+    if (rows.some(r => item.match.test(r.title || '') && r.done)) return null
     for (const c of commitments) {
       if (c.date !== date || !Array.isArray(c.subtasks)) continue
       const st = c.subtasks.find(x => item.match.test(x.text || ''))
-      if (st) { if (!st.done) updateCommitment(c.id, { subtasks: c.subtasks.map(x => x.id === st.id ? { ...x, done: true } : x) }, { silent: true }); return }
+      if (!st) continue
+      if (st.done) return null
+      updateCommitment(c.id, { subtasks: c.subtasks.map(x => x.id === st.id ? { ...x, done: true } : x) }, { silent: true })
+      return { kind: 'sub', cid: c.id, sid: st.id }
     }
     for (const o of recurringOccurrencesForDate(recurringTasksEnriched, date, recurringExceptions)) {
       const st = (o.subtasks || []).find(x => item.match.test(x.text || ''))
-      if (st) { syncToggle(`${o.id}~${st.id}`, st.text, o.cat, date, true, { quiet: true }); return }
+      if (st) { syncToggle(`${o.id}~${st.id}`, st.text, o.cat, date, true, { quiet: true }); return { kind: 'toggle', id: `${o.id}~${st.id}`, label: st.text, cat: o.cat, date } }
     }
-    const d = new Date(at)
-    addCommitment({ id: `c-care-${item.id}-${date}`, text: item.label, date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, time: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
+    const d = new Date(at), id = `c-care-${item.id}-${date}`
+    addCommitment({ id, text: item.label, date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, time: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
       durationMins: 5, cat: '', done: true, description: 'From your night routine check-in', createdAt: new Date().toISOString() }, { silent: true })
+    return { kind: 'added', id }
+  }
+  unlogCareRef.current = (via) => {
+    if (!via) return
+    if (via.kind === 'added') deleteCommitment(via.id, { silent: true })
+    else if (via.kind === 'toggle') syncToggle(via.id, via.label, via.cat, via.date, false, { quiet: true })
+    else if (via.kind === 'sub') {
+      const c = commitments.find(x => x.id === via.cid)
+      if (c && Array.isArray(c.subtasks)) updateCommitment(c.id, { subtasks: c.subtasks.map(x => x.id === via.sid ? { ...x, done: false } : x) }, { silent: true })
+    }
   }
 
   // Answers from "Did you take your meds?" (MedCheckSheet). "took" ticks the

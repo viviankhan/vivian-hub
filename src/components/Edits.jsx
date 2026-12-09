@@ -5,6 +5,16 @@
 const EDIT_LOG = [
   {
     date: '2026-12-09',
+    summary: 'Goodnight fixes from the Codex review',
+    changes: [
+      'Check-ins a few minutes apart now share one cloud with a number, instead of four clouds stacked on top of each other',
+      'The "how healthy does it feel" slider is about your mood, so the recap no longer calls it a body rating. In the check-in list it reads "how healthy it felt", and it sits with the clouds, not with your body',
+      'If you said yes to brushing your teeth and then untick it at goodnight, the "Brushed teeth" Bloom added for you is removed. Anything you ticked yourself is left alone',
+      '"See today\'s timeline" now takes you to Today, even when you opened the recap from settings',
+    ]
+  },
+  {
+    date: '2026-12-09',
     summary: 'Goodnight recap redesigned with ChatGPT',
     changes: [
       'Your day is now one picture: your check-in clouds where they happened, and what your body was carrying below them, from morning to now. Clouds close together share a place with a number; tap one to see them',
