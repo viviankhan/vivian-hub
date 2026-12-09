@@ -102,6 +102,30 @@ console.log('\n— four minutes before bed —')
   await ctx.close()
 }
 
+console.log('\n— the wording, from ChatGPT —')
+{
+  const b = await open({ mind: { liftLines: { someDone: ['{it}: done. Good.'] } } })
+  ok('a line of your own is the one said', (await b.page.getByTestId('goodnight-lift').innerText()) === 'MCAT practice: done. Good.', await b.page.getByTestId('goodnight-lift').innerText().catch(() => ''))
+  await b.ctx.close()
+  // In settings: copy the question, paste the reply back.
+  const c = await open({ hour: 15, minute: 0 })
+  await c.ctx.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const p = c.page
+  await p.evaluate(() => localStorage.setItem('bloom_insights_view2', 'state')); await p.locator('.nav-btn', { hasText: 'Insights' }).first().dispatchEvent('click'); await p.waitForTimeout(600)
+  await p.getByTestId('mind-card').locator('.mind-card-head').click(); await p.waitForTimeout(300)
+  await p.getByTestId('mind-details').click(); await p.waitForTimeout(200)
+  await p.getByTestId('mind-settings').click(); await p.waitForTimeout(200)
+  await p.getByTestId('ms-night').click(); await p.waitForTimeout(200)
+  await p.getByTestId('lift-copy').click(); await p.waitForTimeout(300)
+  const copied = await p.evaluate(() => navigator.clipboard.readText()).catch(() => '')
+  ok('“Copy the question” puts the question for ChatGPT on the clipboard', /tell me honestly what you think/.test(copied) && /\[someDone\]/.test(copied), copied.slice(0, 80))
+  await p.getByTestId('lift-reply').fill('I think they are a bit much.\n\n[someDone]\n{it}, done.\nGood work on {it}.\n[quiet]\nRest.')
+  await p.getByTestId('lift-save').click(); await p.waitForTimeout(300)
+  ok('pasting its reply keeps the lines, not the opinion', JSON.stringify((await read(p, 'wellness_mind'))?.liftLines) === JSON.stringify({ someDone: ['{it}, done.', 'Good work on {it}.'], quiet: ['Rest.'] }), JSON.stringify((await read(p, 'wellness_mind'))?.liftLines))
+  await shot(p, '5-wording')
+  await c.ctx.close()
+}
+
 console.log('\n— other times —')
 {
   const a = await open({ hour: 21, minute: 0 })

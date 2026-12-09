@@ -41,7 +41,7 @@ import {
   justWoke, dayKeyOf, shiftDay, atHour, fmtClock, fmtOffset, srcWord, clockOffsetMins,
 } from '../lib/sleep.js'
 import { normalizeMind, pruneMind, missedTasks, isStudy, lateArrivals, nextPrompt, promptAbout } from '../lib/mind.js'
-import { goodnightDue, upcomingGoodnights, dayRecap, normalizeBadge, GOODNIGHT_LEAD_MIN } from '../lib/goodnight.js'
+import { goodnightDue, upcomingGoodnights, dayRecap, normalizeBadge, GOODNIGHT_LEAD_MIN, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
 import { setExtraReminders } from '../lib/notifications.js'
 import { suggestGlyph } from '../lib/glyphs.jsx'
 import DayCoin, { askTilt } from './DayCoin.jsx'
@@ -419,9 +419,9 @@ export function useMindWatch({
       checkins,
       activities: (timeLogs || []).filter(t => t.via === 'place' && t.date === nightDate).map(t => t.title),
       loggedDone: (log || []).filter(e => (e.date || (e.ts ? String(e.ts).slice(0, 10) : '')) === nightDate).length,
-      glyphOf: suggestGlyph,
+      glyphOf: suggestGlyph, liftLines: normalizeLiftLines(mind.liftLines),
     })
-  }, [nightDate, !!mind, planVer, checkins, timeLogs, log])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [nightDate, !!mind, mind?.liftLines, planVer, checkins, timeLogs, log])   // eslint-disable-line react-hooks/exhaustive-deps
   const saveBadge = useCallback((date, badge) => saveMind(m => ({ ...m, badges: { ...(m.badges || {}), [date]: { ...badge, at: Date.now() } } })), [saveMind])
   // The reminder for it, so it reaches you with Bloom closed (lib/notifications.js).
   // It can only say that the recap is ready: the day isn't over when it is queued.
@@ -504,7 +504,8 @@ export function useMindWatch({
       onLastfm={(patch) => saveMind(m => ('lb' in patch ? { ...m, listenbrainz: { user: patch.lb } } : { ...m, lastfm: { ...(m.lastfm || {}), ...patch } }))}
       phases={mind.phases} fixes={mind.nightFix || {}} nights={nights} onNightFix={saveNightFix} onPhase={setPhase}
       onRules={(patch) => saveMind(m => ({ ...m, rules: { ...m.rules, ...patch } }))}
-      onMorning={() => setForced(true)} onGoodnight={() => setNightForced(true)} />
+      onMorning={() => setForced(true)} onGoodnight={() => setNightForced(true)}
+      liftLines={mind.liftLines} onLiftLines={(v) => saveMind(m => ({ ...m, liftLines: v }))} />
   </>) : null
   return { card, overlay, read, lastNight, plays, badges: badges || {} }
 }
@@ -926,7 +927,7 @@ const stateWord = (s) => STATE_WORDS[s] || STATE_WORDS.unknown
 // A reason, cut to chip length: the bracketed detail and lead-in words go (the full sentence is the chip's title).
 const shortWhy = (t) => String(t).replace(/\s*\([^)]*\)\s*$/, '').replace(/^You logged /, '').replace(/^Played /, '')
 
-function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = [], web = {}, webSource = null, onWebSource, music = {}, songTags = {}, onTagSong, lastfm, musicNote, onSyncMusic, onLastfm, phases = {}, fixes = {}, nights = [], onNightFix, onPhase, onRules, onMorning, onGoodnight }) {
+function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = [], web = {}, webSource = null, onWebSource, music = {}, songTags = {}, onTagSong, lastfm, musicNote, onSyncMusic, onLastfm, phases = {}, fixes = {}, nights = [], onNightFix, onPhase, onRules, onMorning, onGoodnight, liftLines = null, onLiftLines }) {
   const [open, setOpen_] = useState(() => { try { return localStorage.getItem('bloom_mind_open') === '1' } catch { return false } })
   const setOpen = (v) => { setOpen_(v); try { localStorage.setItem('bloom_mind_open', v ? '1' : '0') } catch {} }
   const [settings, setSettings] = useState(false)
@@ -1044,7 +1045,7 @@ function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = []
             {details && (!musicOn || !webSource) && <button type="button" className="mind-ghost" data-testid="music-connect" onClick={() => { setSettings(!musicOn ? 'music' : 'web') }}>＋ Connect {[!musicOn && 'music', !webSource && 'websites'].filter(Boolean).join(' · ')}</button>}
             {<button type="button" className="mind-ghost icon" data-testid="mind-settings" aria-label={settings ? 'Hide settings' : 'Settings'} aria-expanded={settings} onClick={() => setSettings(v => !v)}>⚙ Settings</button>}
           </div>
-          {settings && <MindSettings focus={settings} rules={rules} onRules={onRules} onGoodnight={onGoodnight} lastfm={lastfm} musicNote={musicNote} onSyncMusic={onSyncMusic} onLastfm={onLastfm} webSource={webSource} onWebSource={onWebSource} />}
+          {settings && <MindSettings focus={settings} rules={rules} onRules={onRules} onGoodnight={onGoodnight} liftLines={liftLines} onLiftLines={onLiftLines} lastfm={lastfm} musicNote={musicNote} onSyncMusic={onSyncMusic} onLastfm={onLastfm} webSource={webSource} onWebSource={onWebSource} />}
         </div>
       )}
     </section>
@@ -1082,7 +1083,43 @@ function Section({ id, open, onOpen, title, summary, testid, children }) {
     </div>
   )
 }
-function MindSettings({ rules, onRules, onGoodnight, lastfm, musicNote, onSyncMusic, onLastfm, webSource, onWebSource, focus = null }) {
+// The goodnight line, in words you chose. Bloom can't talk to ChatGPT itself,
+// so this is the bridge: copy the question, ask it there, paste its whole
+// reply back. Only the lines under its [kind] headings are kept.
+function LiftWords({ liftLines, onLiftLines }) {
+  const [reply, setReply] = useState('')
+  const [note, setNote] = useState('')
+  const have = liftLineCount(liftLines)
+  const copy = async () => {
+    const text = liftPrompt(liftLines)
+    try { await navigator.clipboard.writeText(text); setNote('Copied. Paste it into ChatGPT.') }
+    catch { setReply(text); setNote('Couldn’t copy by itself. The question is in the box: select it all and copy.') }
+  }
+  const save = () => {
+    const got = parseLiftReply(reply), n = liftLineCount(got)
+    if (!n) { setNote('No lines found. The reply needs headings like [someDone] with the messages under them.'); return }
+    onLiftLines({ ...normalizeLiftLines(liftLines), ...got })
+    setReply(''); setNote(`Saved ${n} line${n === 1 ? '' : 's'} for ${Object.keys(got).length} kind${Object.keys(got).length === 1 ? '' : 's'} of day.`)
+  }
+  return (
+    <div className="ms-row" data-testid="lift-words">
+      <div className="mind-ask" style={{ margin: '12px 0 6px' }}>Goodnight wording <span>{have ? `${have} of your own lines in use` : 'Bloom’s own lines in use'}</span></div>
+      <p className="ms-more" style={{ marginTop: 0 }}>Ask ChatGPT what it thinks of the lines and have it write new ones: copy the question, ask it, then paste its whole reply here.</p>
+      <div className="mind-links left">
+        <button type="button" className="mind-link" data-testid="lift-copy" onClick={copy}>Copy the question</button>
+        <a className="mind-link" href="https://chatgpt.com/" target="_blank" rel="noreferrer">Open ChatGPT</a>
+        {have > 0 && <button type="button" className="mind-link" data-testid="lift-reset" onClick={() => { onLiftLines({}); setNote('Back to Bloom’s own lines.') }}>Use Bloom’s own</button>}
+      </div>
+      <label className="mind-field wide">
+        <span>ChatGPT’s reply</span>
+        <textarea rows={4} value={reply} data-testid="lift-reply" onChange={e => setReply(e.target.value)} placeholder="Paste the whole reply" />
+      </label>
+      <button type="button" className="rail-log" data-testid="lift-save" disabled={!reply.trim()} onClick={save}>Use these lines</button>
+      {note && <p className="ms-more" data-testid="lift-note">{note}</p>}
+    </div>
+  )
+}
+function MindSettings({ rules, onRules, onGoodnight, liftLines = null, onLiftLines, lastfm, musicNote, onSyncMusic, onLastfm, webSource, onWebSource, focus = null }) {
   const [open, setOpen] = useState(typeof focus === 'string' ? focus : null)
   useEffect(() => { if (typeof focus === 'string') setOpen(focus) }, [focus])
   const [dnsId, setDnsId] = useState(webSource?.profile_id || '')
@@ -1124,6 +1161,7 @@ function MindSettings({ rules, onRules, onGoodnight, lastfm, musicNote, onSyncMu
           extra={<input type="time" className="mind-time" value={rules.bedtime} aria-label="Bedtime" data-testid="ms-bedtime" onChange={e => e.target.value && onRules({ bedtime: e.target.value })} />}
           more={`${GOODNIGHT_LEAD_MIN} minutes before this, Bloom looks back over the day with you, then says goodnight with a coin for the day. The coin is kept on your calendar. With reminders on, your phone is told too.`}>Goodnight before bed at</Toggle>
         {onGoodnight && <div className="mind-links left"><button type="button" className="mind-link" data-testid="ms-goodnight-now" onClick={onGoodnight}>Show tonight’s now</button></div>}
+        {onLiftLines && <LiftWords liftLines={liftLines} onLiftLines={onLiftLines} />}
         <Toggle on={rules.nightReport} onChange={v => onRules({ nightReport: v })}
           more={`Once an evening, after ${pm} PM, the first time you open Bloom.`}>Nightly report</Toggle>
         <label className="mind-field">

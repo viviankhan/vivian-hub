@@ -60,6 +60,20 @@ const task = (title, h, mins, done) => ({ title, startMs: ms(`2026-12-09T${h}:00
   eq('a mood that rose is noticed', up.lines[0], 'You kept checking in with yourself, and the day ended lighter than it began.')
 }
 
+console.log('\n— your own words, by way of ChatGPT —')
+{
+  const q = G.liftPrompt()
+  eq('the question names every kind of day and shows the lines in use', [G.LIFT_KINDS.every(([k]) => q.includes(`[${k}]`)), q.includes(G.DEFAULT_LIFTS.quiet[0]), /tell me honestly what you think/.test(q)], [true, true, true])
+  const reply = 'Honestly, these read like a greeting card.\n\nHere you go:\n\n**[someDone]**\n1. "{it} is done. Nice."\n- Good job on {it}.\n\n[quiet]\nSleep.\n[notAKind]\nnot a kind of day, so not kept\n'
+  const got = G.parseLiftReply(reply)
+  eq('a pasted reply: only what is under a heading, cleaned up', [got.someDone, got.quiet.length, Object.keys(got)], [['{it} is done. Nice.', 'Good job on {it}.'], 1, ['someDone', 'quiet']])
+  eq('the layout it is asked for, unfilled, is not taken as lines', G.parseLiftReply(q.slice(q.lastIndexOf('[heavyDone]'))), {})
+  const r = G.dayRecap({ date: '2026-12-09', glyphOf, liftLines: got, tasks: [task('Gym', '17', 45, true), task('Laundry', '19', 30, false), task('Dishes', '20', 30, false)] })
+  eq('your line is what gets said, with the task named', [r.kind, ['Gym is done. Nice.', 'Good job on Gym.'].includes(r.lift)], ['someDone', true])
+  eq('a kind you gave nothing for keeps Bloom’s', G.DEFAULT_LIFTS.allDone.includes(G.dayRecap({ date: '2026-12-09', glyphOf, liftLines: got, tasks: [task('Gym', '17', 45, true)] }).lift), true)
+  eq('the question then shows your lines', G.liftPrompt(got).includes('Good job on {it}.'), true)
+}
+
 console.log('\n— kept —')
 {
   const m = M.normalizeMind({ rules: { bedtime: '22:15', goodnight: false }, badges: { '2026-12-09': { glyph: 'glyph:book', metal: 'gold' } } })
