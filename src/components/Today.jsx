@@ -923,7 +923,7 @@ function AnytimeCard({ tasks, categories, isDoneOf, onToggle, onOpen, onManage, 
   )
 }
 
-function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, bandIcon = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
+function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
   // A repeating task's checklist (meds) starts open: its boxes are the point.
   const [subOpen, setSubOpen] = useState(() => !!task?.isRecurring && (task?.subCount || 0) > 0)
   const catFound = (categories || []).find(x => x.id === task.tag)
@@ -986,13 +986,16 @@ function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companio
           borderTopLeftRadius:filmTop?16:0, borderTopRightRadius:filmTop?16:0, borderBottomLeftRadius:filmBottom?16:0, borderBottomRightRadius:filmBottom?16:0, zIndex:-1 }} />
       )}
       {/* Time-block (container) label, shown once at the top of its band: the
-          block's icon (tap to edit) + name, the ⋯ that edits or deletes the block
-          itself, and a collapse chevron. No checkbox — the tasks inside
+          block's name (tap for its actions) and a collapse chevron. No round
+          icon here: this label shares the row with the task's own pill, and the
+          icon landed on top of it as a blank white disc. The label starts past
+          the pill, in line with the task's text. No checkbox — the tasks inside
           auto-complete on their own. */}
       {routineTint && bandLabel && (
-        <div style={{ position:'absolute', top:9, left:52, right:8, zIndex:1, display:'flex', alignItems:'center', gap:7 }}>
-          <BandIcon icon={bandIcon} color={routineTint} onEdit={onBandLabel} menu={bandMenu} name={bandLabel} />
-          <button type="button" onClick={(onBandLabel || bandMenu.length) ? (e => { e.stopPropagation(); bandTap(bandMenu, bandLabel, onBandLabel) }) : undefined} title={onBandLabel ? 'Edit time block' : undefined}
+        <div style={{ position:'absolute', top:9, left:114, right:8, zIndex:1, minHeight:30, display:'flex', alignItems:'center', gap:7 }}>
+          <button type="button" data-testid="band-label"
+            aria-label={bandMenu.length ? `${bandLabel} — more actions` : undefined} aria-haspopup={bandMenu.length ? 'menu' : undefined}
+            onClick={(onBandLabel || bandMenu.length) ? (e => { e.stopPropagation(); bandTap(bandMenu, bandLabel, onBandLabel) }) : undefined} title={onBandLabel ? 'Edit time block' : undefined}
             style={{ fontSize:10, fontWeight:800, letterSpacing:.9, textTransform:'uppercase',
               color:'#39434F', background:'none', padding:0, border:'none', fontFamily:'DM Sans,sans-serif',
               cursor: onBandLabel ? 'pointer' : 'default', pointerEvents: onBandLabel ? 'auto' : 'none', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{(bandLabel||'').toUpperCase()}</button>
@@ -3766,7 +3769,6 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   routineTint={myTint} tintOpacity={inBlockId ? filmOpacity(task._mins, tEnd, blockById(inBlockId)) : 0.5} outerTints={myOuter}
                   filmTop={!prevSameRoutine && !joinHead && !routineIsBand} filmBottom={!nextSameRoutine && !joinTail}
                   bandLabel={(isFirstInBand && !joinHead) ? (myBand?.label || null) : null}
-                  bandIcon={inBlockBand?.icon || null}
                   onBandLabel={inBlockId ? () => openContainer(inBlockId) : null}
                   bandMenu={inBlockId ? containerMenu(inBlockId) : []}
                   onBandCollapse={(inBlockId && isFirstInBand && !joinHead) ? () => toggleBlockCollapsed(inBlockId, false) : null}
