@@ -288,6 +288,15 @@ console.log('\n— websites and services —')
   eq('the phone’s own plumbing is left out', [d.mins, W.isNoise('icloud.com'), W.isNoise('crunchyroll.com')], [20, true, false])
   eq('after midnight is counted on its own day, as night use', [by['2026-12-08'].sites[0].name, by['2026-12-08'].nightMins], ['Reddit', 5])
   eq('an unknown site keeps its own name', W.siteName('nytimes.com'), 'nytimes.com')
+  eq('rows with no device are one unnamed device', d.devices, [{ name: '', mins: 20 }])
+  const dv = (t, root, device) => ({ ...b(t, root), device })
+  const two = W.webByDay([
+    dv('2026-12-09T10:00', 'reddit.com', 'iPhone'), dv('2026-12-09T10:00', 'reddit.com', 'Laptop'), dv('2026-12-09T10:05', 'nytimes.com', 'Laptop'),
+    dv('2026-12-09T10:10', 'icloud.com', 'iPhone'),
+  ])['2026-12-09']
+  eq('both devices online at once count once toward the day, once toward each device', [two.mins, two.devices], [10, [{ name: 'Laptop', mins: 10 }, { name: 'iPhone', mins: 5 }]])
+  eq('a site says which devices it was on', two.sites.map(s => [s.name, s.mins, s.devices]), [['Reddit', 5, ['Laptop', 'iPhone']], ['nytimes.com', 5, ['Laptop']]])
+  eq('a device with no name still has something to be called', [W.deviceLabel(''), W.deviceLabel('Laptop')], ['Unnamed device', 'Laptop'])
 }
 
 console.log('\n— a check-in Bloom asks for —')

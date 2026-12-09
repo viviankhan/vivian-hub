@@ -32,7 +32,7 @@ import { activityLogs } from '../lib/placeKinds.js'
 import { tripMode, modeMeta, RIDE_EVENT } from '../lib/ride.js'
 import { appSessions, usageByDay, usualMins, daySummary, isVideoApp } from '../lib/usage.js'
 import { DayStrip, AppRows } from './ScreenDay.jsx'
-import { webByDay } from '../lib/web.js'
+import { webByDay, deviceLabel } from '../lib/web.js'
 import { webSyncAvailable, getWebSource, saveWebSource, fetchWebVisits } from '../lib/webSync.js'
 import { SONG_STATES, fetchRecent, mergePlays, musicByDay, songSigns, suggestTags, fetchListens } from '../lib/music.js'
 import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions, startEpisode, isActive } from '../lib/wellness.js'
@@ -697,16 +697,20 @@ function LateNightSheet({ prompt, options, myReasons = [], onSave, onLater, onNe
 // The sites and services of one day, longest first.
 function WebDay({ day, any, source, onSetup }) {
   const [all, setAll] = useState(false)
-  if (!source) return <div className="mind-night">Not connected. <button type="button" className="mind-link inline" data-testid="web-connect" onClick={onSetup}>Set up websites</button> and Bloom records which sites and services your phone uses, with nothing to log.</div>
+  if (!source) return <div className="mind-night">Not connected. <button type="button" className="mind-link inline" data-testid="web-connect" onClick={onSetup}>Set up websites</button> and Bloom records which sites and services your phone and laptop use, with nothing to log.</div>
   if (!day) return <div className="mind-night">{any ? 'Nothing recorded this day.' : source.last_error ? `Bloom couldn’t read your log: ${source.last_error}` : 'Nothing has come through yet. The log is read every 15 minutes.'}</div>
   const rows = all ? day.sites : day.sites.slice(0, 8)
+  // Worth saying which device only when there is more than one, or one with a name.
+  const devices = day.devices || []
+  const split = devices.length > 1 || !!devices[0]?.name
   return (
     <div data-testid="mind-web">
       <div className="mind-night">about {hm(day.mins)} online · {fmtClock(day.firstMs)} to {fmtClock(day.lastMs)}{day.nightMins ? ` · ${hm(day.nightMins)} between midnight and 5 AM` : ''}</div>
+      {split && <div className="mind-night" data-testid="web-devices">{devices.map(d => `${deviceLabel(d.name)} about ${hm(d.mins)}`).join(' · ')}</div>}
       <ul className="song-list">
         {rows.map(s => (
           <li key={s.name} className="song-row" data-testid="web-row" style={{ cursor: 'default' }}>
-            <span className="song-name"><b>{s.name}</b></span>
+            <span className="song-name"><b>{s.name}</b>{devices.length > 1 && s.devices?.length ? <span style={{ color: 'var(--muted)', fontWeight: 400 }}> · {s.devices.map(deviceLabel).join(', ')}</span> : null}</span>
             <span className="song-n">about {hm(s.mins)}</span>
           </li>
         ))}
@@ -1012,10 +1016,11 @@ function MindSettings({ rules, onRules, lastfm, musicNote, onSyncMusic, onLastfm
         <textarea rows={3} value={mantra} onChange={e => setMantra(e.target.value)} onBlur={() => onRules({ mantra })} />
       </label>
       <div className="mind-field wide" data-testid="web-setup">
-        <span><b style={{ color: 'var(--text)' }}>Websites and services (whole phone, no automations)</b></span>
+        <span><b style={{ color: 'var(--text)' }}>Websites and services (phone and laptop, no automations)</b></span>
         <ol className="mind-steps">
           <li>Make an account at <a href="https://my.nextdns.io/signup" target="_blank" rel="noreferrer">my.nextdns.io/signup</a>.</li>
-          <li>On this iPhone open <a href="https://apple.nextdns.io" target="_blank" rel="noreferrer">apple.nextdns.io</a>, enter your Configuration ID, download the profile, then Settings → Profile Downloaded → Install.</li>
+          <li>On the iPhone open <a href="https://apple.nextdns.io" target="_blank" rel="noreferrer">apple.nextdns.io</a>, enter your Configuration ID and a device name (<b>iPhone</b>), download the profile, then Settings → Profile Downloaded → Install.</li>
+          <li>On the laptop, use the same ID with a different device name (<b>Laptop</b>). A Mac takes the same page: download the profile, then System Settings → Privacy &amp; Security → Profiles → install. On Windows, install the NextDNS app from the Setup tab’s Windows section and enter the ID and name in its settings.</li>
           <li>Your <b>ID</b> is the six characters shown on NextDNS’s Setup tab. Your <b>API key</b> is at the bottom of its Account page. Put both here.</li>
         </ol>
         <input type="text" value={dnsId} placeholder="NextDNS ID (6 characters)" autoCapitalize="off" autoCorrect="off" data-testid="dns-id" onChange={e => setDnsId(e.target.value)} />
@@ -1024,7 +1029,7 @@ function MindSettings({ rules, onRules, lastfm, musicNote, onSyncMusic, onLastfm
           <button type="button" className="mind-link" data-testid="dns-save" disabled={!dnsId.trim() || !dnsKey.trim()} onClick={saveDns}>Save</button>
         </div>
         <span data-testid="dns-note">{dnsNote || (webSource?.last_error ? `Last try failed: ${webSource.last_error}` : webSource?.last_ok ? `Reading your log: last read ${new Date(webSource.last_ok).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.` : '')}</span>
-        <span>It sees which site or service the phone contacted and when, from every app and browser. It never sees the page, the video or what you typed. Minutes are an estimate, counted in fives.</span>
+        <span>It sees which site or service each device contacted and when, from every app and browser, and shows the phone and the laptop apart by the names you gave them. It never sees the page, the video or what you typed. Minutes are an estimate, counted in fives: a device checking mail on its own counts too, and a browser set to its own “secure DNS” provider, a VPN or iCloud Private Relay can hide lookups from it.</span>
       </div>
       <div className="mind-field wide" data-testid="music-setup">
         <span><b style={{ color: 'var(--text)' }}>Listening (Spotify, and YouTube on a computer)</b></span>
