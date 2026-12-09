@@ -50,5 +50,12 @@ eq('staining still going when After Work starts swallows it',
 eq('…but not a block that starts after it ends',
   ids([ev('stain', 1000, 60), { ...ev('after', 1065, 255), block:true }]), [])
 
+// Two events that only partly overlap, with something inside both (Vivian's
+// Wednesday: a reception 11–3, a lab run 12–5, check email at 12).
+eq('what sits inside two overlapping events goes to the one that started last',
+  ids([ev('reception', 660, 240), ev('flow', 720, 300), ev('email', 720, 15)]), ['flow'])
+eq('a container holding a container still counts (lab inside a seminar day)',
+  ids([ev('day', 540, 300), ev('lab', 600, 60), ev('note', 615, 10)]), ['day', 'lab'])
+
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

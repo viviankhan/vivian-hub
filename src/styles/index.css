@@ -2610,6 +2610,17 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .saved-dur { flex-shrink: 0; font-size: 12px; color: var(--muted); }
 .saved-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
 .saved-alt { border: 1.5px solid var(--border); background: #fff; border-radius: 14px; padding: 12px; font: 600 14px/1 'DM Sans', sans-serif; color: var(--text); cursor: pointer; }
+/* Saved tasks: search box, folder row, and filing a task in a folder. */
+.saved-alt.on { border-color: var(--teal); }
+.saved-search { width: 100%; box-sizing: border-box; margin: 10px 0 2px; border: 1.5px solid var(--border); border-radius: 12px; padding: 10px 12px; font: 400 16px/1.2 'DM Sans', sans-serif; color: var(--text); background: #fff; }
+.saved-folders { display: flex; gap: 6px; overflow-x: auto; margin: 10px 0 0; padding-bottom: 2px; }
+.saved-chip { flex-shrink: 0; border: 1.5px solid var(--border); background: #fff; border-radius: 999px; padding: 7px 12px; font: 600 12.5px/1 'DM Sans', sans-serif; color: var(--text); cursor: pointer; white-space: nowrap; }
+.saved-chip.on { background: var(--forest); border-color: var(--forest); color: var(--green-light); }
+.saved-group { display: flex; flex-direction: column; gap: 10px; }
+.saved-new-folder { display: flex; gap: 8px; align-items: center; }
+.saved-new-folder .saved-search { margin: 0; flex: 1; min-width: 0; }
+.saved-new-folder .rail-log { width: auto; margin: 0; padding: 11px 16px; }
+.saved-new-folder .rail-log:disabled { opacity: .5; cursor: default; }
 
 /* The corner: + to add, and one "more" button that fans out the rest. */
 .today-fab-menu { position: fixed; right: 28px; bottom: 88px; z-index: 100; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 9px; pointer-events: none; }
