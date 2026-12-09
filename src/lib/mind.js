@@ -40,6 +40,7 @@ export const DEFAULT_MIND_RULES = {
   goodnight: true,           // Bloom asks to go to sleep 8½ hours before you wake: a check-in, a recap, a goodnight (lib/goodnight.js)
   wakeTime: '',              // when you wake. Unset until you pick one; nothing is shown or sent before that
   care: true,                // the night routine check-ins (lib/careRoutine.js)
+  careNotify: false,         // push the next night routine question when Bloom is closed (off until you turn it on)
   careItems: ['dinner', 'workout', 'shower', 'meds', 'clothes', 'face', 'teeth'],   // which ones are asked about
   sleepShortcut: '',         // the name of a Shortcut on the phone that Bloom opens after goodnight (blank: none)
 }
@@ -74,6 +75,7 @@ export function normalizeMind(blob) {
       wakeTime: hhmm(r.wakeTime, DEFAULT_MIND_RULES.wakeTime),
       sleepShortcut: String(r.sleepShortcut || '').trim().slice(0, 60),
       care: r.care !== false,
+      careNotify: r.careNotify === true,
       careItems: (Array.isArray(r.careItems) ? r.careItems : DEFAULT_MIND_RULES.careItems).filter(id => DEFAULT_MIND_RULES.careItems.includes(id)),
     },
     answered: obj(b.answered),

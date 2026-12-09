@@ -17,7 +17,7 @@
 // with a mood is also a check-in, so it lands on the rail and in the charts
 // with what it was about.
 // ─────────────────────────────────────────────────────────────
-import { CARE_ITEMS, careItem, eveningOf, nextCareAsk, upcomingCareAsks, careNight, careMemory } from '../lib/careRoutine.js'
+import { CARE_ITEMS, careItem, eveningOf, nextCareAsk, nextCareReminder, careNight, careMemory } from '../lib/careRoutine.js'
 import { nextQuote, daySignals } from '../lib/blobSays.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MoodCloud } from '../lib/critters.jsx'
@@ -445,13 +445,13 @@ export function useMindWatch({
     }
     return { ...m, care: { ...(m.care || {}), [date]: night } }
   }), [saveMind, logCare])
-  const careQueueKey = `${careItems.join()}|${careDate}|${JSON.stringify(mind?.care?.[careDate] || {})}|${Object.keys(mind?.careAsks?.[careDate] || {}).join()}`
+  const careQueueKey = `${careItems.join()}|${careDate}|${JSON.stringify(mind?.care?.[careDate] || {})}|${JSON.stringify(mind?.careAsks?.[careDate] || {})}`
   useEffect(() => {
     if (!mind) return
-    setExtraReminders('care', upcomingCareAsks({ date: careDate, now: Date.now(), items: careItems, care: mind.care, asks: mind.careAsks }).map(a => ({
-      id: `care:${careDate}:${a.id}`, at: a.at, name: 'Bloom', body: a.ask, url: import.meta.env.BASE_URL || '/',
-    })))
-  }, [!!mind, careQueueKey])   // eslint-disable-line react-hooks/exhaustive-deps
+    // One reminder at most, and only if you turned them on; what it is about stays in the app.
+    const next = rules.careNotify ? nextCareReminder({ date: careDate, now: Date.now(), items: careItems, care: mind.care, asks: mind.careAsks }) : null
+    setExtraReminders('care', next ? [{ id: `care:${careDate}:${next.id}`, at: next.at, name: 'Night routine', body: 'Open Bloom to check in.', url: import.meta.env.BASE_URL || '/' }] : [])
+  }, [!!mind, careQueueKey, rules.careNotify])   // eslint-disable-line react-hooks/exhaustive-deps
   const openUntimedRef = useRef(openUntimedOn)
   openUntimedRef.current = openUntimedOn
   const [nightForced, setNightForced] = useState(false)
@@ -482,7 +482,7 @@ export function useMindWatch({
   const saveBadge = useCallback((date, badge) => saveMind(m => ({ ...m, badges: { ...(m.badges || {}), [date]: { ...badge, at: Date.now() } } })), [saveMind])
   // The reminder for it, so it reaches you with Bloom closed (lib/notifications.js).
   // It can only say that the recap is ready: the day isn't over when it is queued.
-  const nightQueueKey = `${rules.goodnight}|${rules.wakeTime}|${planVer}|${ready}|${today}|${nightSeen(today)}|${nightSeen(shiftDay(today, -1))}`
+  const nightQueueKey = `${rules.goodnight}|${rules.wakeTime}|${askAt(today)}|${askAt(shiftDay(today, -1))}|${ready}|${today}|${nightSeen(today)}|${nightSeen(shiftDay(today, -1))}`
   useEffect(() => {
     if (!mind) return
     setExtraReminders('goodnight', !rules.goodnight ? [] : upcomingGoodnights({ now: Date.now(), askAt, seen: nightSeen }).map(g => ({
@@ -520,7 +520,7 @@ export function useMindWatch({
       onGoodnight={(badge) => { setNightOpen(nightDate); saveBadge(nightDate, badge) }}
       onPick={(badge) => saveBadge(nightDate, badge)}
       onSkip={() => { markAnswered([`goodnight:${nightDate}`]); shut() }}
-      shortcut={rules.sleepShortcut}
+      shortcut={nightForced ? "" : rules.sleepShortcut}
       onClose={shut} />
   }
   else if (prompt && !blocked) {
@@ -713,6 +713,7 @@ function BodySheet({ ask, effects, running, onSave, onLater, onNever }) {
 // Bloom can't lock the phone or turn on a Focus itself; a Shortcut can.
 export const shortcutLink = (name) => `shortcuts://run-shortcut?name=${encodeURIComponent(name)}`
 
+const careList = (xs) => (xs.length <= 2 ? xs.join(' and ') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
 // Minutes as '3h 20m' / '45m'.
 const hmShort = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`)
 
@@ -785,10 +786,10 @@ function GoodnightSheet({ recap, state = null, care = null, saved, shortcut = ''
               <div className="gn-chips">{recap.acts.map(a => <span key={a} className="gn-chip plain">{a}</span>)}</div>
             </section>
           )}
-          {care && (care.last.done.length + care.last.not.length + care.tonight.done.length + care.tonight.not.length) > 0 && (
+          {care && (care.last.done.length + care.tonight.done.length) > 0 && (
             <ul className="mind-list care-recap gn-block" data-testid="goodnight-care">
-              {(care.last.done.length + care.last.not.length) > 0 && <li>Last night: {care.last.done.length ? care.last.done.join(', ') : 'none of it'}{care.last.not.length ? `. Not: ${care.last.not.join(', ')}` : ''}.</li>}
-              {(care.tonight.done.length + care.tonight.not.length) > 0 && <li>Tonight: {care.tonight.done.length ? care.tonight.done.join(', ') : 'none of it yet'}{care.tonight.not.length ? `. Not: ${care.tonight.not.join(', ')}` : ''}.</li>}
+              {care.tonight.done.length > 0 && <li>Tonight you {careList(care.tonight.did)}.</li>}
+              {care.last.done.length > 0 && <li>Last night you {careList(care.last.did)}.</li>}
             </ul>
           )}
           {recap.lift
@@ -903,7 +904,8 @@ function CareListSheet({ items, saved = {}, memory = '', onSave, onSkip }) {
     <div className="mind-scrim gn-scrim">
       <div className="mind-sheet" role="dialog" aria-modal="true" aria-label="Tonight" data-testid="care-list">
         <div className="mind-kicker">Night routine</div>
-        <div className="mind-title">What did you do tonight?</div>
+        <div className="mind-title">Anything to log before bed?</div>
+        <div className="mind-sub">Tap what you did. You can leave the rest blank.</div>
         {memory && <div className="mind-sub" data-testid="care-memory">{memory}</div>}
         <div className="care-list" role="group" aria-label="Night routine">
           {items.map(id => careItem(id)).filter(Boolean).map(item => (
@@ -912,9 +914,9 @@ function CareListSheet({ items, saved = {}, memory = '', onSave, onSkip }) {
             </button>
           ))}
         </div>
-        <button type="button" className="rail-log" data-autofocus data-testid="care-save" onClick={() => onSave(Object.fromEntries(items.map(id => [id, marks[id] == null ? false : marks[id]])))}>Save</button>
+        <button type="button" className="rail-log" data-autofocus data-testid="care-save" onClick={() => onSave(Object.fromEntries(items.filter(id => marks[id] || saved[id]?.done).map(id => [id, !!marks[id]])))}>Save and continue</button>
         <div className="mind-links">
-          <button type="button" className="mind-link" data-testid="care-skip" onClick={onSkip}>Skip</button>
+          <button type="button" className="mind-link" data-testid="care-skip" onClick={onSkip}>Skip routine</button>
         </div>
       </div>
     </div>
@@ -1403,6 +1405,19 @@ function MindSettings({ rules, onRules, onGoodnight, liftLines = null, onLiftLin
         <p className="mind-note" data-testid="ms-shortcut-note">Bloom can’t lock your phone. If you type the exact name of a Shortcut here, Done opens it in the Shortcuts app, and the Shortcut does what you built it to do. Leave blank for none.</p>
         {onGoodnight && <div className="mind-links left"><button type="button" className="mind-link" data-testid="ms-goodnight-now" onClick={onGoodnight}>Show tonight’s now</button></div>}
         {onLiftLines && <LiftWords liftLines={liftLines} onLiftLines={onLiftLines} />}
+        <Toggle on={rules.care} onChange={v => onRules({ care: v })}
+          more="In the evening the blob asks about one thing at a time, beside itself: at least 40 minutes apart, four a night at most. It learns when to ask from when you say yes.">Night routine</Toggle>
+        {rules.care && <>
+          <div className="care-list care-pick" role="group" aria-label="Night routine items" data-testid="ms-care-items">
+            {CARE_ITEMS.map(item => {
+              const on = rules.careItems.includes(item.id)
+              return <button key={item.id} type="button" className={`care-item ${on ? 'on' : ''}`} aria-pressed={on}
+                onClick={() => onRules({ careItems: on ? rules.careItems.filter(x => x !== item.id) : CARE_ITEMS.map(i => i.id).filter(x => x === item.id || rules.careItems.includes(x)) })}>{item.label}</button>
+            })}
+          </div>
+          <Toggle on={rules.careNotify} onChange={v => onRules({ careNotify: v })}
+            more="With Bloom closed, your phone gets the next question only, as “Night routine: Open Bloom to check in.”">Night routine notifications</Toggle>
+        </>}
         <Toggle on={rules.nightReport} onChange={v => onRules({ nightReport: v })}
           more={`Once an evening, after ${pm} PM, the first time you open Bloom.`}>Nightly report</Toggle>
         <label className="mind-field">

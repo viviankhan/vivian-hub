@@ -27,16 +27,18 @@ import { atHour, shiftDay, dayKeyOf } from './sleep.js'
 
 const MIN = 60000
 // `from` is the first guess, in minutes after noon (480 = 8 PM), used until
-// there are three nights to learn from. `match` finds the same thing on your
-// schedule, as a task or a task's subtask, so a yes ticks it there.
+// there are three nights to learn from. `match` is a task or subtask title that
+// IS this thing ("Shower", "Brush teeth"), so a yes ticks it there; a title
+// that only mentions it ("Pick up meds") is left alone. Meds never tick
+// anything: doses are confirmed by the dose check (lib/medCheck.js).
 export const CARE_ITEMS = [
-  { id: 'dinner',  label: 'Ate dinner',       did: 'ate dinner',                  base: 'eat dinner',                  ask: 'Have you eaten dinner yet?',             from: 360 , match: /\b(dinner|supper|meal|eat)\b/i },
-  { id: 'workout', label: 'Worked out',       did: 'worked out',                  base: 'work out',                    ask: 'Did you work out today?',                from: 420 , match: /\b(work ?out|gym|exercise|run|yoga|lift|lifting|pilates)\b/i },
-  { id: 'shower',  label: 'Showered',         did: 'showered',                    base: 'shower',                      ask: 'Have you showered yet?',                 from: 480 , match: /\b(shower|bath)\b/i },
-  { id: 'meds',    label: 'Took meds',        did: 'took your meds',              base: 'take your meds',              ask: 'Have you taken your meds tonight?',      from: 540 , match: /\b(meds?|medication|pills?)\b/i },
-  { id: 'clothes', label: 'Clothes set out',  did: 'set out clothes for the day', base: 'set out clothes for the day', ask: 'Have you set out clothes for tomorrow?', from: 540 , match: /\b(clothes|outfit)\b/i },
-  { id: 'face',    label: 'Washed face',      did: 'washed your face',            base: 'wash your face',              ask: 'Have you washed your face yet?',         from: 570 , match: /\b(face|skin ?care|cleanse)\b/i },
-  { id: 'teeth',   label: 'Brushed teeth',    did: 'brushed your teeth',          base: 'brush your teeth',            ask: 'Have you brushed your teeth yet?',       from: 570 , match: /\b(teeth|brush|floss)\b/i },
+  { id: 'dinner',  label: 'Ate dinner',       did: 'ate dinner',                  base: 'eat dinner',                  ask: 'Have you eaten dinner yet?',             from: 360 , match: /^\s*(eat )?dinner\s*$/i },
+  { id: 'workout', label: 'Worked out',       did: 'worked out',                  base: 'work out',                    ask: 'Did you work out today?',                from: 420 , match: /^\s*(work ?out|gym|exercise)\s*$/i },
+  { id: 'shower',  label: 'Showered',         did: 'showered',                    base: 'shower',                      ask: 'Have you showered yet?',                 from: 480 , match: /^\s*(take a )?shower\s*$/i },
+  { id: 'meds',    label: 'Took meds',        did: 'took your meds',              base: 'take your meds',              ask: 'Have you taken your meds tonight?',      from: 540 , match: null },
+  { id: 'clothes', label: 'Clothes set out',  did: 'set out clothes for the day', base: 'set out clothes for the day', ask: 'Have you set out clothes for tomorrow?', from: 540 , match: /^\s*(set|lay) out (my )?clothes( for tomorrow)?\s*$/i },
+  { id: 'face',    label: 'Washed face',      did: 'washed your face',            base: 'wash your face',              ask: 'Have you washed your face yet?',         from: 570 , match: /^\s*(wash (my )?face|skin ?care)\s*$/i },
+  { id: 'teeth',   label: 'Brushed teeth',    did: 'brushed your teeth',          base: 'brush your teeth',            ask: 'Have you brushed your teeth yet?',       from: 570 , match: /^\s*(brush (my )?teeth|floss)\s*$/i },
 ]
 export const CARE_IDS = CARE_ITEMS.map(i => i.id)
 const byId = Object.fromEntries(CARE_ITEMS.map(i => [i.id, i]))
@@ -113,24 +115,36 @@ export function nextCareAsk({ date, now = Date.now(), items = CARE_IDS, care = {
   return due.sort((a, b) => a.atMs - b.atMs)[0] || null
 }
 
-// The asks still ahead tonight, for reminders with Bloom closed: [{ id, at, ask }].
-// Only the next one is sent (Mind.jsx); the rest wait until that is answered.
-export function upcomingCareAsks({ date, now = Date.now(), items = CARE_IDS, care = {}, asks = {} } = {}) {
-  if (!date) return []
-  return items.map(id => byId[id]).filter(Boolean)
-    .filter(item => !care?.[date]?.[item.id] && !(asks?.[date]?.[item.id] || []).length)
-    .map(item => ({ id: item.id, ask: item.ask, at: atHour(date, 12) + careAskMin({ id: item.id, date, care, asks }) * MIN }))
-    .filter(a => a.at > now)
+// The one next question, for a reminder with Bloom closed: the earliest moment
+// any item may be asked under the same rules as in the app (its time, the 40
+// minute gap, "not yet" waits, the nightly limits) → { id, at } or null.
+export function nextCareReminder({ date, now = Date.now(), items = CARE_IDS, care = {}, asks = {} } = {}) {
+  if (!date) return null
+  const tonight = Object.values(asks?.[date] || {}).flat().filter(a => a && Number.isFinite(a.at))
+  if (tonight.length >= CARE_QUESTIONS_A_NIGHT) return null
+  const gapUntil = tonight.length ? Math.max(...tonight.map(a => a.at)) + CARE_GAP_MIN * MIN : 0
+  let best = null
+  for (const id of items) {
+    if (!byId[id] || care?.[date]?.[id]) continue
+    const asked = asks?.[date]?.[id] || []
+    if (asked.length >= CARE_ASKS_A_NIGHT) continue
+    const last = asked[asked.length - 1]
+    const at = Math.max(atHour(date, 12) + careAskMin({ id, date, care, asks }) * MIN, gapUntil, last && last.said === 'later' ? last.at + CARE_AGAIN_MIN * MIN : 0, now + MIN)
+    if (at >= atHour(date, 12) + NIGHT_END * MIN) continue
+    if (!best || at < best.at) best = { id, at }
+  }
+  return best
 }
 
-// A night's record, in item order: { done: [labels], not: [labels], open: [labels] }.
+// A night's record, in item order: { done: [labels], did: ['brushed your teeth'], not: [labels], open: [labels] }.
 export function careNight({ date, items = CARE_IDS, care = {} } = {}) {
-  const out = { done: [], not: [], open: [] }
+  const out = { done: [], did: [], not: [], open: [] }
   for (const id of items) {
     const item = byId[id], rec = care?.[date]?.[id]
     if (!item) continue
     if (!rec) out.open.push(item.label)
-    else (rec.done ? out.done : out.not).push(item.label)
+    else if (rec.done) { out.done.push(item.label); out.did.push(item.did) }
+    else out.not.push(item.label)
   }
   return out
 }
@@ -147,7 +161,7 @@ const dayName = (date) => new Date(date + 'T12:00:00').toLocaleDateString('en-US
 //   checkins — [{ date, mood, moodFine }]
 export function careMemory({ id = null, date, care = {}, checkins = [], items = CARE_IDS } = {}) {
   const lowOn = (d) => {
-    const ms = (checkins || []).filter(c => c && c.date === d).map(c => Number(c.moodFine ?? c.mood)).filter(Number.isFinite)
+    const ms = (checkins || []).filter(c => c && c.date === d).map(c => c.moodFine ?? c.mood).filter(v => v != null && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 1).map(Number)
     return ms.length ? Math.min(...ms) : null
   }
   const ids = id ? [id] : items

@@ -43,24 +43,28 @@ export function bedMsFor(date, bedtime) {
 
 // When Bloom asks to go to sleep on the night that ends `date`. Read from
 // Bloom's schedule, in this order:
-//   1. a sleep period tonight: something in the Sleep category, or called
-//      sleep / bed / bedtime, starting between 6 PM and 6 AM. Asked when it starts.
+//   1. a sleep period tonight: something in the Sleep category, or titled just
+//      Sleep / Bedtime / Lights out, starting between 6 PM and 6 AM. Asked when it starts.
 //   2. tomorrow morning's wake-up: something called wake up / get up / alarm,
 //      else the first timed thing of the morning (4 AM to 3 PM). Asked 8½ hours before.
 //   3. the time typed in settings (`wake`, 'HH:MM'), when the schedule has
 //      neither, or when it is earlier than the morning's first thing.
 // null when there is none of these: Bloom doesn't guess.
 //   tonight, morning — schedule rows for `date` and the day after: [{ title, cat, catName, startMs, block }]
-const SLEEP_WORD = /\b(sleep|bed|bedtime|lights out)\b/i, WAKE_WORD = /\b(wake|wake-?up|get up|alarm)\b/i
+// A title that is only a bedtime label ("Sleep", "Bedtime", "Lights out"), not one that
+// merely has the word in it ("Buy a bed", "Sleep lecture").
+const SLEEP_LABEL = /^\s*(sleep|bed|bedtime|lights out|go to (sleep|bed)|wind down)\s*$/i, WAKE_WORD = /\b(wake|wake-?up|get up|alarm)\b/i
 export function sleepAskMs({ date, tonight = [], morning = [], wake = '' } = {}) {
   const eve = atHour(date, 18), dawn = atHour(date, 30), timed = (t) => t && Number.isFinite(t.startMs)
-  const isSleep = (t) => String(t.cat || '').toLowerCase() === 'sleep' || /^sleep$/i.test(String(t.catName || '').trim()) || (SLEEP_WORD.test(String(t.title || '')) && !WAKE_WORD.test(String(t.title || '')))
+  const isSleep = (t) => String(t.cat || '').toLowerCase() === 'sleep' || /^sleep$/i.test(String(t.catName || '').trim()) || SLEEP_LABEL.test(String(t.title || ''))
   const period = [...tonight, ...morning].filter(t => timed(t) && t.startMs >= eve && t.startMs < dawn && isSleep(t)).sort((x, y) => x.startMs - y.startMs)[0]
   if (period) return period.startMs
   const am = morning.filter(t => timed(t) && t.startMs >= atHour(date, 28) && t.startMs < atHour(date, 39)).sort((x, y) => x.startMs - y.startMs)
   const up = am.find(t => WAKE_WORD.test(String(t.title || ''))) || am.find(t => !t.block)
   const planned = up ? up.startMs - SLEEP_BEFORE_WAKE_MIN * MIN : null
-  const clock = sleepClock(wake), typed = clock ? bedMsFor(date, clock) : null
+  // The typed time is a wake-up the next morning; 8½ hours of real time before it, so a night the clocks change is still 8½ hours.
+  const clock = /^\d{1,2}:\d{2}$/.test(String(wake || '')) ? String(wake) : ''
+  const typed = clock ? (() => { const [h, m] = clock.split(':').map(Number); return atHour(date, 24 + h + m / 60) - SLEEP_BEFORE_WAKE_MIN * MIN })() : null
   // A wake-up written on the schedule is the answer; the typed time only stands in for one.
   if (up && WAKE_WORD.test(String(up.title || ''))) return planned
   if (typed == null) return planned

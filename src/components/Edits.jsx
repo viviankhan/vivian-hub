@@ -5,6 +5,18 @@
 const EDIT_LOG = [
   {
     date: '2026-12-09',
+    summary: 'Night routine fixes',
+    changes: [
+      'A yes only ticks a task that is that thing ("Shower", "Brush teeth"), never one that just mentions it, like "Pick up meds". Meds never tick a task: your doses are confirmed the usual way',
+      'At goodnight, what you leave blank stays blank. The recap says what you did ("Tonight you brushed your teeth.") and doesn\'t list what you didn\'t',
+      'Night routine has its own settings in Sleep & evenings: on or off, which things it asks about, and notifications, which start off. A notification says only "Night routine: Open Bloom to check in.", one at a time',
+      'Fixed: a task like "Buy a bed" or "Sleep lecture" no longer counts as your sleep time',
+      'Fixed: on the nights the clocks change, the typed wake-up time still gives 8½ hours',
+      'Fixed: "Show tonight\'s now" in settings no longer runs your Sleep shortcut',
+    ]
+  },
+  {
+    date: '2026-12-09',
     summary: 'Goodnight shows your whole day: clouds, body, done',
     changes: [
       'How you felt: every check-in cloud of the day in order, the times they cover, and your average mood and body rating',
