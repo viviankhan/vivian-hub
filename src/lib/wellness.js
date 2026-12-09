@@ -544,16 +544,12 @@ export function toggleEpisode(episodes, effectId, at = new Date()) {
 }
 // A physical state (hungry, tired, a headache) passes; left open it would go on
 // "recording" for days after it lifted. So one started with no end stops by
-// itself: an hour for anything physical unless the condition says otherwise
-// (`autoEndMins` on its definition; 0 = runs until you end it). Mental ones
-// keep running until ended, as before, unless given a length of their own.
-export const AUTO_END_DEFAULT_MINS = 60
-export const AUTO_END_CHOICES = [[30, '30 min'], [60, '1 hour'], [120, '2 hours'], [240, '4 hours'], [720, '12 hours'], [0, 'Until I end it']]
+// itself an hour after it began. There is no setting for this: one that is
+// still going is made longer by tapping it on the day and moving its end.
+// Mental ones keep running until ended, as before.
+export const AUTO_END_MINS = 60
 export function autoEndMinsOf(fx) {
-  if (!fx) return 0
-  const n = Number(fx.autoEndMins)
-  if (fx.autoEndMins != null && Number.isFinite(n) && n >= 0) return n
-  return fx.kind === 'mental' ? 0 : AUTO_END_DEFAULT_MINS
+  return fx && fx.kind !== 'mental' ? AUTO_END_MINS : 0
 }
 // Close every open episode that has run its length, ending it at start + length
 // (not "now": the same answer on every device, whenever each one looks).

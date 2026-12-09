@@ -90,12 +90,12 @@ eq('listens become plays', M.parseListens({ payload: { listens: [{ listened_at: 
 console.log('— a physical state stops by itself —')
 {
   const t0 = Date.parse('2026-12-09T12:00:00Z'), iso = (m) => new Date(t0 + m * 60000).toISOString()
-  const fx = [{ id: 'a', kind: 'physical' }, { id: 'b', kind: 'mental' }, { id: 'c', kind: 'physical', autoEndMins: 0 }, { id: 'd', kind: 'physical', autoEndMins: 120 }]
-  const eps = ['a', 'b', 'c', 'd'].map(id => ({ id: 'e' + id, effectId: id, start: iso(0), end: null }))
+  const fx = [{ id: 'a', kind: 'physical' }, { id: 'b', kind: 'mental' }, { id: 'c', kind: 'physical', autoEndMins: 0 }]
+  const eps = ['a', 'b', 'c'].map(id => ({ id: 'e' + id, effectId: id, start: iso(0), end: null }))
   eq('nothing before the hour is up', W.expireEpisodes(eps, fx, t0 + 59 * 60000) === eps, true)
-  eq('physical ends at one hour from its start; mental and "until I end it" run on; a longer one waits', W.expireEpisodes(eps, fx, t0 + 90 * 60000).map(e => e.end), [iso(60), null, null, null])
-  eq('each at its own length, however late it is looked at', W.expireEpisodes(eps, fx, t0 + 5000 * 60000).map(e => e.end), [iso(60), null, null, iso(120)])
-  eq('one you ended yourself is left alone', W.expireEpisodes([{ effectId: 'a', start: iso(0), end: iso(200) }], fx, t0 + 5000 * 60000)[0].end, iso(200))
+  eq('physical ends at one hour from its start, with no setting to say otherwise; mental runs on', W.expireEpisodes(eps, fx, t0 + 90 * 60000).map(e => e.end), [iso(60), null, iso(60)])
+  eq('the same end however late it is looked at', W.expireEpisodes(eps, fx, t0 + 5000 * 60000).map(e => e.end), [iso(60), null, iso(60)])
+  eq('one you made longer yourself is left alone', W.expireEpisodes([{ effectId: 'a', start: iso(0), end: iso(200) }], fx, t0 + 5000 * 60000)[0].end, iso(200))
   eq('a saved list gains Hungry and Tired once, and not a second of a name it has', W.knownEffects([{ id: 'x', name: 'tired' }]).map(f => f.id), ['x', 'fx-hungry', 'fx-food-anx'])
 }
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)

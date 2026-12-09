@@ -1377,7 +1377,7 @@ function StatusSheet({ effects, episodes, byId, timed, isToday, dayName, onAdd, 
           {timed && (
             <WhenRow start={start} end={end} onStart={setStart} onEnd={setEnd}
               isToday={isToday} dayName={dayName} endPlaceholder="still going"
-              openEndHint={autoEndMinsOf(byId.get(pick)) ? `No end time — this stops by itself after ${fmtDuration(autoEndMinsOf(byId.get(pick)))}. Change how long under the condition in the wellness tab.` : 'No end time — this keeps running until you end it.'} />
+              openEndHint={autoEndMinsOf(byId.get(pick)) ? 'No end time — this stops by itself after an hour. Tap it on the day to make it longer.' : 'No end time — this keeps running until you end it.'} />
           )}
           <IntensityScale value={intensity} onChange={setIntensity} good={isGoodState(byId.get(pick))}
             label={isGoodState(byId.get(pick)) ? `How ${(byId.get(pick)?.name || '').toLowerCase()}?` : `How strong is the ${(byId.get(pick)?.name || '').toLowerCase()}?`} />

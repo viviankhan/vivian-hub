@@ -169,14 +169,16 @@ await pickOnWheel(8, 'PM')
 eq('the sheet’s end field takes the wheel too', await endValue(), '8:00 PM')
 
 // ── A condition that was never ended follows you into the next day ──────
-// Swollen joints logged at 7:58pm last night and never closed are still with
-// you this morning, so the rail has to carry them — while saying plainly that
-// they started yesterday rather than at the top of today.
+// Anxiety logged at 7:58pm last night and never closed is still with you this
+// morning, so the rail has to carry it — while saying plainly that it started
+// yesterday rather than at the top of today. (A mental one: a physical
+// condition left open stops by itself after an hour, lib/wellness.js
+// expireEpisodes.)
 console.log('\n— an unended condition carries into today —')
 const yesterdayAt = (h, m = 0) => { const d = new Date(today); d.setDate(d.getDate() - 1); d.setHours(h, m, 0, 0); return d.toISOString() }
 await page.evaluate(({ eps }) => {
   localStorage.setItem('vivian_wellness_episodes', JSON.stringify(eps))
-}, { eps: [{ id: 'ep-carried', effectId: 'fx-pain', start: yesterdayAt(19, 58), end: null, note: '', photos: [] }] })
+}, { eps: [{ id: 'ep-carried', effectId: 'fx-anxious', start: yesterdayAt(19, 58), end: null, note: '', photos: [] }] })
 await page.reload({ waitUntil: 'networkidle' })
 await page.waitForSelector('.rail-fx', { timeout: 15000 })
 await page.waitForTimeout(1500)

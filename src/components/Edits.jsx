@@ -8,7 +8,7 @@ const EDIT_LOG = [
     summary: 'Physical conditions stop by themselves after an hour; the body check edits its list',
     changes: [
       'A physical condition started with no end (Hungry, Tired, a headache) now stops recording by itself one hour after it began. Before, it ran until you remembered to end it, sometimes for days. Mental ones still run until you end them',
-      'Each condition can have its own length: in the wellness tab, open a condition and set "Stops by itself after" to 30 min, 1, 2, 4 or 12 hours, or Until I end it. A migraine that lasts the afternoon can be told so',
+      'If it is still going after the hour, tap it on the day and move its end later. There is no setting to keep one running',
       'Any physical condition that was still running from more than an hour ago has been closed at one hour. If one of those really did last longer, tap it on the day and correct its end time',
       'The body check now works like the blob: Add puts a condition in your list at once, and pressing and holding a choice gives each one a ✕ to remove it; Done puts the ✕ marks away. What you already logged with a removed one stays',
     ]
