@@ -68,6 +68,7 @@ import { importedKey } from './lib/importedTasks.js'
 import ThoughtsBoard from './components/ThoughtsBoard.jsx'
 import Papers from './components/Papers.jsx'
 import NotificationsSettings from './components/NotificationsSettings.jsx'
+import Connections from './components/Connections.jsx'
 import SearchOverlay, { SearchIcon } from './components/SearchOverlay.jsx'
 import { registerServiceWorker, syncReminders, notifyArrival, getDefaultLeads, EXTRA_REMINDERS_EVENT } from './lib/notifications.js'
 import SyncStatus from './components/SyncStatus.jsx'
@@ -95,7 +96,7 @@ import { isAlreadyOver } from './lib/alreadyOver.js'
 import { usualLeaveMins } from './lib/offWork.js'
 import { spotName, PLACE_NAMES_EVENT } from './lib/placeNames.js'
 import { InboxCard, DidYouDoSheet } from './components/LocationPanel.jsx'
-import { useMindWatch } from './components/Mind.jsx'
+import { useMindWatch, openMindSettings } from './components/Mind.jsx'
 import { elsewhereDuring } from './lib/placeLog.js'
 import { useLifelogVersion } from './components/DayNote.jsx'
 import { Glyph } from './lib/glyphs.jsx'
@@ -224,7 +225,7 @@ function AccountPanel() {
 }
 
 // ── Settings Drawer ────────────────────────────────────────────
-function SettingsDrawer({ open, onClose, settingsTab, setSettingsTab, notes, updateNotes, categories, addCategory, updateCategory, deleteCategory, reorderCategories, labelMeta, updateLabelMeta, trackerFolders, events, commitments, recurring, locatedCount, changeHistory, undoChange, clearChangeHistory, externalCalendars, calendarStatuses, addCalendar, toggleCalendar, removeCalendar, refreshOneCalendar, updateCalendar, font, setFont, theme, setTheme, season, setSeason, customColor, setCustom, background, setBackground, customBg, setCustomBg, mobileBackground, setMobileBackground, mobileCustomBg, setMobileCustomBg, layout, setLayout, soundOn, setSound, summary, setSummary, effectsOn, setEffects, admin, persistArt }) {
+function SettingsDrawer({ open, onClose, settingsTab, setSettingsTab, notes, updateNotes, categories, addCategory, updateCategory, deleteCategory, reorderCategories, labelMeta, updateLabelMeta, trackerFolders, events, commitments, recurring, locatedCount, changeHistory, undoChange, clearChangeHistory, connect, settingsFocus, externalCalendars, calendarStatuses, addCalendar, toggleCalendar, removeCalendar, refreshOneCalendar, updateCalendar, font, setFont, theme, setTheme, season, setSeason, customColor, setCustom, background, setBackground, customBg, setCustomBg, mobileBackground, setMobileBackground, mobileCustomBg, setMobileCustomBg, layout, setLayout, soundOn, setSound, summary, setSummary, effectsOn, setEffects, admin, persistArt }) {
   if (!open) return null
   // The bar holds what gets used. Everything else (never customised, or only
   // there for looking back) is one tap further in, under More, so nothing is
@@ -233,6 +234,7 @@ function SettingsDrawer({ open, onClose, settingsTab, setSettingsTab, notes, upd
     ['customize','Look','sun'],
     ['reminders','Reminders','bell'],
     ['calendars','Calendars','calendar'],
+    ['connections','Connections','wifi'],
     ['categories','Labels','grid'],
     ...(authEnabled ? [['account','Account','idcard']] : []),
     ['more','More','sparkle'],
@@ -285,6 +287,7 @@ function SettingsDrawer({ open, onClose, settingsTab, setSettingsTab, notes, upd
             {settingsTab==='customize'  && <Customization font={font} onFont={setFont} theme={theme} onTheme={setTheme} season={season} onSeason={setSeason} customColor={customColor} onCustomColor={setCustom} background={background} onBackground={setBackground} customBackground={customBg} onCustomBackground={setCustomBg} mobileBackground={mobileBackground} onMobileBackground={setMobileBackground} mobileCustomBackground={mobileCustomBg} onMobileCustomBackground={setMobileCustomBg} layout={layout} onLayout={setLayout} soundOn={soundOn} onSound={setSound} summary={summary} onSummary={setSummary} effectsOn={effectsOn} onEffects={setEffects} />}
 
             {settingsTab==='reminders'  && <NotificationsSettings events={events} commitments={commitments} recurring={recurring} locatedCount={locatedCount} />}
+            {settingsTab==='connections' && <Connections music={connect} focus={settingsFocus} />}
             {settingsTab==='calendars'  && <ExternalCalendars calendars={externalCalendars} statuses={calendarStatuses} onAdd={addCalendar} onToggle={toggleCalendar} onRemove={removeCalendar} onRefresh={refreshOneCalendar} onUpdate={updateCalendar} />}
             {settingsTab==='categories' && <CategoriesManager categories={categories} addCategory={addCategory} updateCategory={updateCategory} deleteCategory={deleteCategory} reorderCategories={reorderCategories}
               labelMeta={labelMeta} updateLabelMeta={updateLabelMeta} trackerFolders={trackerFolders} />}
@@ -431,6 +434,8 @@ export default function App() {
   const [papersMounted, setPapersMounted] = useState(tab === 'papers')
   useEffect(() => { if (tab === 'papers') setPapersMounted(true) }, [tab])
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [settingsFocus, setSettingsFocus] = useState(null)   // a part of a Settings section to bring into view
+  const [insightsNonce, setInsightsNonce] = useState(0)      // remounts Insights so it opens on a view search picked
   const [settingsTab,  setSettingsTab]  = useState('customize')
   // Owner-only art-upload gate (see lib/art.js). `?admin=1` in the URL turns it
   // on for this device; read once at mount so the Art Studio section only shows
@@ -2398,6 +2403,15 @@ export default function App() {
     return out
   }, [completions, commitments])
   const planVer = useMemo(() => ({}), [commitments, commitmentMeta, recurringTaskRows, recurringMeta, recurringExceptions, completions, categories, dayEditsVer, lifelogVer])   // eslint-disable-line react-hooks/exhaustive-deps
+  // Where a search result for a page or a setting takes you (lib/appMap.js).
+  const goToPlace = (go) => {
+    if (!go) return
+    if (go.settings) { setSettingsFocus(go.focus || null); setSettingsTab(go.settings); setSettingsOpen(true); return }
+    setSettingsOpen(false)
+    if (go.mind) { try { localStorage.setItem('bloom_insights_view2', 'state') } catch {} ; openMindSettings(go.mind); setInsightsNonce(n => n + 1); setTab('informatics'); return }
+    if (go.view) { try { localStorage.setItem('bloom_insights_view2', go.view) } catch {} ; setInsightsNonce(n => n + 1) }
+    if (go.tab) setTab(go.tab)
+  }
   const mindWatch = useMindWatch({
     ready: !loading && placeEventsRead, now: medNow,
     blocked: pendingMeds.length > 0 || pendingAsks.length > 0,
@@ -2844,7 +2858,7 @@ export default function App() {
           emotionPrefs={wlEmotions} persistEmotionPrefs={persistWlEmotions}
           rules={wlRules} persistRules={persistWlRules}
           log={log} onOpenInsights={() => setTab('informatics')} />}
-        {tab==='informatics' && <Informatics stateCard={mindWatch.card} scheduledOn={scheduledOn} placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }} commitments={commitmentsView} recurringTasks={recurringTasksEnriched} completions={completions} log={log} categories={categories} timeLogs={timeLogs} addTimeLog={addTimeLog} deleteTimeLog={deleteTimeLog} wlCheckins={wlCheckins} wlEffects={wlEffects} wlEpisodes={wlEpisodes} placeStops={placeStops} appUse={appUse} />}
+        {tab==='informatics' && <Informatics key={insightsNonce} stateCard={mindWatch.card} scheduledOn={scheduledOn} placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }} commitments={commitmentsView} recurringTasks={recurringTasksEnriched} completions={completions} log={log} categories={categories} timeLogs={timeLogs} addTimeLog={addTimeLog} deleteTimeLog={deleteTimeLog} wlCheckins={wlCheckins} wlEffects={wlEffects} wlEpisodes={wlEpisodes} placeStops={placeStops} appUse={appUse} />}
         {tab==='records'     && <Insights
           folders={trackerFolders} people={trackerPeople} entries={trackerEntries}
           addFolder={addTrackerFolder} updateFolder={updateTrackerFolder} deleteFolder={deleteTrackerFolder}
@@ -2857,7 +2871,8 @@ export default function App() {
 
       <SettingsDrawer
         open={settingsOpen} onClose={() => setSettingsOpen(false)}
-        settingsTab={settingsTab} setSettingsTab={setSettingsTab}
+        settingsTab={settingsTab} setSettingsTab={(t) => { setSettingsFocus(null); setSettingsTab(t) }}
+        connect={mindWatch.connect} settingsFocus={settingsFocus}
         changeHistory={changeHistory} undoChange={undoChange} clearChangeHistory={clearChangeHistory}
         notes={notes} updateNotes={updateNotes}
         categories={categories} addCategory={addCategoryFn}
@@ -2889,6 +2904,7 @@ export default function App() {
         open={searchOpen} onClose={() => setSearchOpen(false)}
         commitments={commitmentsView} events={events} log={log} notes={notes}
         onOpenTab={(t) => setTab(t)}
+        onGo={goToPlace}
         onJump={date => { setTab('calendar'); setJumpTo({ date, nonce: Date.now() }) }} />
 
       {/* Undo toast — appears after any change; tap Undo to reverse it (also

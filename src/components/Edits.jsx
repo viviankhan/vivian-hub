@@ -18,6 +18,18 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-09',
+    summary: 'Search finds the app itself, and every connection is in one place',
+    changes: [
+      'Search now covers Bloom, not only what you wrote in it. Type "dns", "api key", "font", "sign out", "spotify", "notifications" or "mantra" and the page or setting it lives in comes up first, with the path to it. One tap opens it',
+      'Every page, every Settings section, every view in Insights and every group in the How you’re running settings is in it. A check now fails the build if a new section is added without being made searchable',
+      'Settings has a new section, Connections: Websites (NextDNS), Music (ListenBrainz) and Location & phone signals together, each with whether it is working. Before, the NextDNS key could only be entered five taps deep inside a card in Insights',
+      'When a connection fails, Bloom says what is wrong and what to do ("The API key saved here isn’t a key: something else was pasted into the box") in place of the raw error, both in Connections and on the Sites tile',
+      'Fixed directions that pointed at places that had moved: Saved places is under Settings → Reminders; the thought journal is under ⋯ on Today; the Insights page is called Insights',
+      'Fixed: a search result with a highlighted word no longer breaks its title onto three lines',
+    ]
+  },
+  {
+    date: '2026-12-09',
     summary: 'A tidier corner; the walk sits where its session happened',
     changes: [
       'The bottom corner is two buttons again: + to add, and one "⋯" above it. Tap ⋯ and Saved tasks, Thought journal and Assistant fan out with their names; tap anywhere else to fold them away. The assistant\'s count shows on the ⋯ while it is folded',
@@ -50,6 +62,16 @@ const EDIT_LOG = [
       'When the day has slid (you woke late, or got to work late) and a task now lands on something fixed, Bloom no longer leaves the two overlapping. What can be cut is cut for the day: a walk, breakfast, a chore. Work, study and medication are never cut; they move to just after the fixed thing',
       'What was cut is listed at the top of the day ("2 cut to catch up"), each with a Keep button. Kept, it steps around the fixed thing instead',
       'Like the slide itself, this is worked out fresh each time the day is drawn and nothing is deleted: on a morning you are up on time, nothing is cut',
+    ]
+  },
+  {
+    date: '2026-12-09',
+    summary: 'Websites and services: the laptop too, told apart from the phone',
+    changes: [
+      'The same NextDNS ID can now go on your laptop as well as your iPhone. Give each a name when you set it up ("iPhone", "Laptop") and Bloom keeps which device each site was on',
+      'The Sites tile for a day now has a line per device ("Laptop about 2h 5m · iPhone about 1h 20m"), and each site says which device it was on. A stretch with both online counts once toward the day',
+      'The setup steps under Settings → Websites in that card now cover the laptop (Mac and Windows)',
+      'To switch it on, supabase_web_sync.sql has to be run again (it adds the device column) and the web-sync function deployed again. Until then the sites still show, as one unnamed device',
     ]
   },
   {

@@ -14,15 +14,26 @@ export async function getWebSource() {
 }
 export async function saveWebSource({ profileId, apiKey }) {
   if (!supabase) return 'Not signed in to the cloud.'
+  // A key is one short run of plain characters. Anything else (a paragraph
+  // pasted by mistake) would be saved and then fail on every read.
+  if (!/^[\x21-\x7e]{8,200}$/.test(String(apiKey || '').trim())) return 'That doesn’t look like an API key. Copy only the key from the bottom of NextDNS’s Account page.'
   const { error } = await supabase.from('web_sync_sources').upsert({ profile_id: String(profileId || '').trim(), api_key: String(apiKey || '').trim(), last_error: null }, { onConflict: 'user_id' })
   return error ? error.message : ''
 }
+export { webErrorWords, webStatus } from './web.js'
 export async function fetchWebVisits(days = 30) {
   if (!supabase) return []
   const since = new Date(Date.now() - days * 86400000).toISOString()
   const out = []
-  for (let from = 0; from < 40000; from += 1000) {
-    const { data, error } = await supabase.from('web_visits').select('bucket, root, n').gte('bucket', since).order('bucket', { ascending: true }).range(from, from + 999)
+  // `device` came later (supabase_web_sync.sql, run again): without it the
+  // rows are still read, as one unnamed device.
+  let cols = 'bucket, root, n, device'
+  for (let from = 0; from < 80000; from += 1000) {
+    let { data, error } = await supabase.from('web_visits').select(cols).gte('bucket', since).order('bucket', { ascending: true }).range(from, from + 999)
+    if (error && from === 0 && cols.includes('device')) {
+      cols = 'bucket, root, n'
+      ;({ data, error } = await supabase.from('web_visits').select(cols).gte('bucket', since).order('bucket', { ascending: true }).range(from, from + 999))
+    }
     if (error) return out
     out.push(...(data || []))
     if (!data || data.length < 1000) break

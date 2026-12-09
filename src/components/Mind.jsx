@@ -32,8 +32,9 @@ import { activityLogs } from '../lib/placeKinds.js'
 import { tripMode, modeMeta, RIDE_EVENT } from '../lib/ride.js'
 import { appSessions, usageByDay, usualMins, daySummary, isVideoApp } from '../lib/usage.js'
 import { DayStrip, AppRows } from './ScreenDay.jsx'
-import { webByDay } from '../lib/web.js'
-import { webSyncAvailable, getWebSource, saveWebSource, fetchWebVisits } from '../lib/webSync.js'
+import { webByDay, deviceLabel } from '../lib/web.js'
+import { webSyncAvailable, getWebSource, saveWebSource, fetchWebVisits, webStatus } from '../lib/webSync.js'
+import { WebConnect, MusicConnect } from './Connections.jsx'
 import { SONG_STATES, fetchRecent, mergePlays, musicByDay, songSigns, suggestTags, fetchListens } from '../lib/music.js'
 import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions, startEpisode, isActive } from '../lib/wellness.js'
 import {
@@ -533,7 +534,21 @@ export function useMindWatch({
   // What the blob on Today needs to show its "Zzz" thought: the night that is due and how to start it.
   const bedtime = nightDue && !nightBegun && !nightOpen && !nightForced
     ? { date: nightDue.date, start: () => { setNightBegun(nightDue.date); setNightAsk(true) } } : null
-  return { card, overlay, read, lastNight, plays, badges: badges || {}, bedtime }
+  // For Settings → Connections (components/Connections.jsx).
+  const connect = mind ? {
+    lb: mind.listenbrainz?.user || '', note: musicNote, sync: syncMusic,
+    save: (lb) => saveMind(m => ({ ...m, listenbrainz: { user: lb } })),
+  } : null
+  return { card, overlay, read, lastNight, plays, badges: badges || {}, bedtime, connect }
+}
+
+// Open the card's own settings at one group ('ask' | 'night' | 'morning' |
+// 'places' | 'web' | 'music'), from anywhere: search lands here. The card
+// picks it up when it is next on screen.
+let pendingMindFocus = null
+export function openMindSettings(id) {
+  pendingMindFocus = id || true
+  try { window.dispatchEvent(new Event('bloom-mind-focus')) } catch {}
 }
 
 // ── "What was that for?" ───────────────────────────────────────
@@ -706,7 +721,7 @@ function NightReport({ read, today, lastNight, use, songs, onClose }) {
         <p className="mind-sub"><b style={{ color: meta.color }}>{read?.state && read.state !== 'unknown' ? meta.label : 'Not enough to say'}</b>{read?.state && read.state !== 'unknown' && meta.blurb ? ` · ${meta.blurb}` : ''}</p>
         {why.length > 0 && <ul className="mind-list">{why.map((w, i) => <li key={i}>{typeof w === 'string' ? w : w.text}</li>)}</ul>}
         {[slept, phone, heard].filter(Boolean).map((line, i) => <p key={i} className="mind-sub" style={{ margin: '4px 0' }}>{line}</p>)}
-        <p className="mind-sub" style={{ color: 'var(--muted)', fontSize: 12 }}>The full picture is in Informatics → How you’re running. This is a read from what was recorded, not a diagnosis.</p>
+        <p className="mind-sub" style={{ color: 'var(--muted)', fontSize: 12 }}>The full picture is in Insights → How you’re running. This is a read from what was recorded, not a diagnosis.</p>
         <div className="mind-links"><button type="button" className="rail-log" data-testid="night-report-close" onClick={onClose}>Close</button></div>
       </div>
     </div>
@@ -859,16 +874,20 @@ function LateNightSheet({ prompt, options, myReasons = [], onSave, onLater, onNe
 // The sites and services of one day, longest first.
 function WebDay({ day, any, source, onSetup }) {
   const [all, setAll] = useState(false)
-  if (!source) return <div className="mind-night">Not connected. <button type="button" className="mind-link inline" data-testid="web-connect" onClick={onSetup}>Set up websites</button> and Bloom records which sites and services your phone uses, with nothing to log.</div>
-  if (!day) return <div className="mind-night">{any ? 'Nothing recorded this day.' : source.last_error ? `Bloom couldn’t read your log: ${source.last_error}` : 'Nothing has come through yet. The log is read every 15 minutes.'}</div>
+  if (!source) return <div className="mind-night">Not connected. <button type="button" className="mind-link inline" data-testid="web-connect" onClick={onSetup}>Set up websites</button> (also under Settings → Connections) and Bloom records which sites and services your phone and laptop use, with nothing to log.</div>
+  if (!day) return <div className="mind-night">{source.last_error ? <>{webStatus(source).detail} <button type="button" className="mind-link inline" onClick={onSetup}>Fix it</button></> : any ? 'Nothing recorded this day.' : 'Nothing has come through yet. The log is read every 15 minutes.'}</div>
   const rows = all ? day.sites : day.sites.slice(0, 8)
+  // Worth saying which device only when there is more than one, or one with a name.
+  const devices = day.devices || []
+  const split = devices.length > 1 || !!devices[0]?.name
   return (
     <div data-testid="mind-web">
       <div className="mind-night">about {hm(day.mins)} online · {fmtClock(day.firstMs)} to {fmtClock(day.lastMs)}{day.nightMins ? ` · ${hm(day.nightMins)} between midnight and 5 AM` : ''}</div>
+      {split && <div className="mind-night" data-testid="web-devices">{devices.map(d => `${deviceLabel(d.name)} about ${hm(d.mins)}`).join(' · ')}</div>}
       <ul className="song-list">
         {rows.map(s => (
           <li key={s.name} className="song-row" data-testid="web-row" style={{ cursor: 'default' }}>
-            <span className="song-name"><b>{s.name}</b></span>
+            <span className="song-name"><b>{s.name}</b>{devices.length > 1 && s.devices?.length ? <span style={{ color: 'var(--muted)', fontWeight: 400 }}> · {s.devices.map(deviceLabel).join(', ')}</span> : null}</span>
             <span className="song-n">about {hm(s.mins)}</span>
           </li>
         ))}
@@ -893,7 +912,7 @@ function Listening({ day, any, connected, tags, onTag, suggestions = [], onSetup
     </span>
   )
   if (!connected) return <div className="mind-night">Not connected. <button type="button" className="mind-link inline" data-testid="music-connect" onClick={onSetup}>Set up listening</button> and Bloom keeps the record of what you play.</div>
-  if (!day) return <div className="mind-night">{any ? 'Nothing played this day.' : 'No plays have come through yet. Play a song on Spotify, then tap “Check now” in Settings.'}</div>
+  if (!day) return <div className="mind-night">{any ? 'Nothing played this day.' : 'No plays have come through yet. Play a song on Spotify, then tap “Check now” under Settings → Connections → Music.'}</div>
   const rows = all ? day.tracks : day.tracks.slice(0, 6)
   return (
     <div data-testid="mind-music">
@@ -1001,6 +1020,12 @@ function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = []
   const [open, setOpen_] = useState(() => { try { return localStorage.getItem('bloom_mind_open') === '1' } catch { return false } })
   const setOpen = (v) => { setOpen_(v); try { localStorage.setItem('bloom_mind_open', v ? '1' : '0') } catch {} }
   const [settings, setSettings] = useState(false)
+  useEffect(() => {
+    const take = () => { if (!pendingMindFocus) return; const f = pendingMindFocus; pendingMindFocus = null; setOpen(true); setSettings(f) }
+    take()
+    window.addEventListener('bloom-mind-focus', take)
+    return () => window.removeEventListener('bloom-mind-focus', take)
+  }, [])   // eslint-disable-line react-hooks/exhaustive-deps
   const [pick, setPick] = useState(today)
   const [tile, setTile] = useState(null)   // 'sleep' | 'phone' | 'songs' | 'sites'
   const [moreWhy, setMoreWhy] = useState(false)
@@ -1191,28 +1216,22 @@ function LiftWords({ liftLines, onLiftLines }) {
 }
 function MindSettings({ rules, onRules, onGoodnight, liftLines = null, onLiftLines, lastfm, musicNote, onSyncMusic, onLastfm, webSource, onWebSource, focus = null }) {
   const [open, setOpen] = useState(typeof focus === 'string' ? focus : null)
-  useEffect(() => { if (typeof focus === 'string') setOpen(focus) }, [focus])
-  const [dnsId, setDnsId] = useState(webSource?.profile_id || '')
-  useEffect(() => { if (webSource?.profile_id && !dnsId) setDnsId(webSource.profile_id) }, [webSource?.profile_id])   // eslint-disable-line react-hooks/exhaustive-deps
-  const [dnsKey, setDnsKey] = useState('')
-  const [dnsNote, setDnsNote] = useState('')
-  const saveDns = async () => {
-    setDnsNote('Saving…')
-    const err = await onWebSource({ profileId: dnsId, apiKey: dnsKey })
-    setDnsNote(err ? `Couldn’t save: ${err}` : 'Saved. The first sites appear within 15 minutes.')
-    if (!err) setDnsKey('')
-  }
-  const [lbName, setLbName] = useState(lastfm?.lb || '')
-  useEffect(() => { if (lastfm?.lb && !lbName) setLbName(lastfm.lb) }, [lastfm?.lb])   // eslint-disable-line react-hooks/exhaustive-deps
+  const panel = useRef(null)
+  useEffect(() => {
+    if (typeof focus !== 'string') return
+    setOpen(focus)
+    const t = setTimeout(() => panel.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }), 120)
+    return () => clearTimeout(t)
+  }, [focus])
   const [mantra, setMantra] = useState(rules.mantra)
   const [words, setWords] = useState(rules.studyWords.join(', '))
   const asks = ['askCheckins', 'askMissed', 'askLate', 'askBody', 'askApps', 'askLateNights'].filter(k => rules[k]).length
   const pm = rules.nightReportHour > 12 ? rules.nightReportHour - 12 : rules.nightReportHour
-  const webSum = !webSource ? 'Not connected' : webSource.last_error ? 'Needs a look' : webSource.last_ok ? 'Connected' : 'Saved, waiting for first read'
+  const webSum = webStatus(webSource).word
   const musicSum = lastfm?.lb ? `ListenBrainz · ${lastfm.lb}` : 'Not connected'
   const go = (id) => setOpen(id)
   return (
-    <div className="mind-settings" data-testid="mind-settings-panel">
+    <div className="mind-settings" data-testid="mind-settings-panel" ref={panel}>
       <Section id="ask" open={open} onOpen={go} testid="ms-ask" title="Check-ins" summary={`${asks} of 6 on`}>
         <Toggle on={rules.askCheckins} onChange={v => onRules({ askCheckins: v })}
           more="When the day gives a reason: late phone use, long video, back from the gym, nothing logged, or up too late for tomorrow.">Mood check-ins</Toggle>
@@ -1269,49 +1288,11 @@ function MindSettings({ rules, onRules, onGoodnight, liftLines = null, onLiftLin
       </Section>
 
       <Section id="web" open={open} onOpen={go} title="Websites" summary={webSum} testid="web-head">
-        <div className="mind-field wide" data-testid="web-setup">
-          <details className="ms-steps" open={!webSource}>
-            <summary>How to connect (NextDNS)</summary>
-            <ol className="mind-steps">
-              <li>Make an account at <a href="https://my.nextdns.io/signup" target="_blank" rel="noreferrer">my.nextdns.io/signup</a>.</li>
-              <li>On your iPhone open <a href="https://apple.nextdns.io" target="_blank" rel="noreferrer">apple.nextdns.io</a>, enter your ID, download the profile, then Settings → Profile Downloaded → Install.</li>
-              <li>Your <b>ID</b> is on NextDNS’s Setup tab. Your <b>API key</b> is at the bottom of its Account page.</li>
-            </ol>
-          </details>
-          <input type="text" value={dnsId} placeholder="NextDNS ID (6 characters)" autoCapitalize="off" autoCorrect="off" data-testid="dns-id" onChange={e => setDnsId(e.target.value)} />
-          <input type="password" value={dnsKey} placeholder={webSource?.hasKey ? 'API key (saved; paste to replace)' : 'NextDNS API key'} autoCapitalize="off" autoCorrect="off" data-testid="dns-key" onChange={e => setDnsKey(e.target.value)} />
-          <div className="mind-links left">
-            <button type="button" className="mind-link" data-testid="dns-save" disabled={!dnsId.trim() || !dnsKey.trim()} onClick={saveDns}>Save</button>
-          </div>
-          <span data-testid="dns-note">{dnsNote || (webSource?.last_error ? `Last try failed: ${webSource.last_error}` : webSource?.last_ok ? `Last read ${new Date(webSource.last_ok).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.` : '')}</span>
-          <details className="ms-steps">
-            <summary>What it can see</summary>
-            <p className="ms-more">Which site or service your devices contacted and when, from every app and browser. Never the page, the video or what you typed. Minutes are an estimate, counted in fives.</p>
-          </details>
-        </div>
+        <WebConnect source={webSource} onSave={onWebSource} />
       </Section>
 
       <Section id="music" open={open} onOpen={go} title="Music" summary={musicSum} testid="music-head">
-        <div className="mind-field wide" data-testid="music-setup">
-          <details className="ms-steps" open={!lastfm?.lb}>
-            <summary>How to connect (ListenBrainz)</summary>
-            <ol className="mind-steps">
-              <li>Make a free account at <a href="https://listenbrainz.org" target="_blank" rel="noreferrer">listenbrainz.org</a>.</li>
-              <li>There, in Settings → Connect services, connect Spotify and choose to record listens.</li>
-              <li>Put your username below. No key is needed.</li>
-            </ol>
-          </details>
-          <input type="text" value={lbName} placeholder="ListenBrainz username" autoCapitalize="off" autoCorrect="off" data-testid="lb-user"
-            onChange={e => setLbName(e.target.value)} onBlur={() => onLastfm({ lb: lbName.trim() })} />
-          <div className="mind-links left">
-            <button type="button" className="mind-link" data-testid="music-sync" disabled={!lbName.trim()} onClick={() => { onLastfm({ lb: lbName.trim() }); setTimeout(onSyncMusic, 300) }}>Check now</button>
-          </div>
-          {musicNote && <span data-testid="music-note">{musicNote}</span>}
-          <details className="ms-steps">
-            <summary>YouTube and privacy</summary>
-            <p className="ms-more">On a computer, the Web Scrobbler browser add-on can send YouTube plays to the same account. The YouTube phone app can’t report what it plays. Anyone who knows your ListenBrainz username can read your listens.</p>
-          </details>
-        </div>
+        <MusicConnect lb={lastfm?.lb || ''} note={musicNote} onSave={(lb) => onLastfm({ lb })} onSync={onSyncMusic} />
       </Section>
     </div>
   )

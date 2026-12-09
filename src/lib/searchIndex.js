@@ -22,6 +22,9 @@
 //   timeLogs      time you logged
 //   papers        saved papers: title and any text fields
 //   places        saved places
+//   app           the app itself: pages, settings sections and settings
+//                 (lib/appMap.js), so "dns" or "font" finds where it lives.
+//                 These rows carry `where` (the path to it) and `go`.
 //
 // Pure: tests/searchIndex.test.mjs.
 // ─────────────────────────────────────────────────────────────
@@ -52,6 +55,7 @@ export function buildIndex(d = {}) {
   for (const t of d.timeLogs || []) add('Time logged', 'informatics', t.date || '', t.title, join(t.note, t.person && `with ${t.person}`), Number(t.mins ?? t.minutes ?? t.durationMins) || 0)
   for (const p of d.papers || []) add('Paper', 'papers', day(p.created_at || p.createdAt), p.title, join(p.authors, p.journal, p.abstract, p.notes, p.summary, p.tags))
   for (const p of d.places || []) add('Place', 'informatics', '', p.name, join(p.kind))
+  for (const a of d.app || []) if (str(a.title).trim()) rows.push({ kind: a.kind || 'Setting', tab: '', date: '', title: a.title, body: join(a.where, a.words), where: str(a.where), go: a.go, app: true })
   return rows
 }
 
@@ -72,7 +76,9 @@ export function searchIndex(rows, q, { limit = 60 } = {}) {
       const i = body.indexOf(w0), a = Math.max(0, i - 40), z = Math.min(r.body.length, i + 110)
       snippet = (a > 0 ? '…' : '') + r.body.slice(a, z).replace(/\s+/g, ' ') + (z < r.body.length ? '…' : '')
     }
-    out.push({ ...r, snippet, score: inTitle * 10 + (r.date ? 1 : 0) })
+    // A place in the app comes before things you wrote that mention the word:
+    // typing "reminders" is far more often a hunt for the setting.
+    out.push({ ...r, snippet: r.app ? r.where : snippet, score: inTitle * 10 + (r.date ? 1 : 0) + (r.app ? 25 : 0) })
   }
   return out.sort((a, b) => b.score - a.score || (b.date || '').localeCompare(a.date || '')).slice(0, limit)
 }

@@ -1,9 +1,12 @@
-name: Deploy Supabase (place-hook)
+name: Deploy Supabase (place-hook, web-sync)
 
 # Bloom's phone links (location check-ins, phone signals, app use) arrive at
 # the place-hook Edge Function. Until now a change to it had to be deployed by
 # hand:  supabase functions deploy place-hook  — and its SQL pasted into the
-# SQL Editor. This does both whenever either changes on main.
+# SQL Editor. This does both whenever either changes on main, and the same
+# for web-sync (the websites log) and supabase_web_sync.sql. The web-sync
+# timer is not set here: it holds a key, so it is run once by hand (the end of
+# supabase_web_sync.sql).
 #
 # It needs ONE secret that isn't in the repo yet:
 #   SUPABASE_ACCESS_TOKEN — supabase.com/dashboard/account/tokens → Generate
@@ -16,6 +19,8 @@ on:
     branches: [main]
     paths:
       - 'supabase/functions/place-hook/**'
+      - 'supabase/functions/web-sync/**'
+      - 'supabase_web_sync.sql'
       - 'supabase/config.toml'
       - 'supabase_phone_signals.sql'
       - '.github/workflows/supabase.yml'
@@ -67,6 +72,23 @@ jobs:
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' -d "$body")
           if [ "$code" -ge 300 ]; then
             echo "::warning::The SQL was not applied (HTTP $code). Paste supabase_phone_signals.sql into Supabase → SQL Editor once."
+            cat out.json; exit 1
+          fi
+          echo "SQL applied."
+      - name: Deploy web-sync
+        if: steps.have.outputs.ok == 'yes'
+        run: supabase functions deploy web-sync --project-ref "${{ steps.have.outputs.ref }}"
+      # Safe to re-run: tables are made only if missing, and the key is rebuilt.
+      - name: Apply supabase_web_sync.sql
+        if: steps.have.outputs.ok == 'yes'
+        continue-on-error: true
+        run: |
+          body=$(jq -Rs '{query: .}' < supabase_web_sync.sql)
+          code=$(curl -sS -o out.json -w '%{http_code}' -X POST \
+            "https://api.supabase.com/v1/projects/${{ steps.have.outputs.ref }}/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' -d "$body")
+          if [ "$code" -ge 300 ]; then
+            echo "::warning::The SQL was not applied (HTTP $code). Paste supabase_web_sync.sql into Supabase → SQL Editor once."
             cat out.json; exit 1
           fi
           echo "SQL applied."
