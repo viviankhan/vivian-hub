@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-09',
+    summary: 'The blob says what your day actually holds',
+    changes: [
+      'Tap the blob on Today and it tells you what is on now, what is done and what is still open, by name, instead of a general line',
+      'Under that, a quote: Audre Lorde, bell hooks, Toni Morrison or Mary Oliver, with where it is from. One a day',
+      'Goodnight ends on a quote too, a different one from the blob\'s that day, unless you have written your own lines',
+    ]
+  },
+  {
+    date: '2026-12-09',
     summary: 'Goodnight: your day, a goodnight, and a coin for the calendar',
     changes: [
       'Bloom takes the first timed thing on tomorrow morning\'s schedule as when you\'re up. Eight and a half hours before it, the blob on Today thinks "Zzz". Nothing opens by itself. For mornings with nothing scheduled, or when you\'re up before your first thing, there is a time to type in How you\'re running → settings → Sleep & evenings',

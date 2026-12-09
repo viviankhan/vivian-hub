@@ -40,6 +40,7 @@
 // than asking again tomorrow — the rewind clock is still there if you change
 // your mind.
 // ─────────────────────────────────────────────────────────────
+import { dayFacts, quoteFor } from '../lib/blobSays.js'
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { Glyph, iconColorOn } from '../lib/glyphs.jsx'
 import { GuideBlob, MoodCloud } from '../lib/critters.jsx'
@@ -134,14 +135,6 @@ function RewindClock({ size = 34 }) {
   )
 }
 
-// A kind line for the blob to speak, shaped by what you're carrying right now.
-function affirm(activeEffects) {
-  const bad = activeEffects.find(e => !e.good)
-  const good = activeEffects.find(e => e.good)
-  if (bad) return `${bad.name.toLowerCase()} today — I see you carrying it. Be as gentle with yourself as you'd be with a friend.`
-  if (good) return `You're ${good.name.toLowerCase()} right now. Hold onto this — you've earned a good hour.`
-  return 'However today is going, you showed up for it. That counts. I\'m right here.'
-}
 
 // What the blob says once a stretch has been written down: what it was, how
 // long it ran, what was swept off those days, and then nothing more to do.
@@ -163,6 +156,7 @@ export default function DayRail({
   countWaiting, onReleaseDays,
   dateKey = dayKey(), isToday = true,
   media = null,
+  facts = null,     // today's timeline as the blob tells it: { done, open, current, next } (lib/blobSays.js)
   bedtime = null,   // { due, start } while tonight's goodnight is waiting to be started (components/Mind.jsx)
 }) {
   // The day this rail represents. Today is interactive (the blob logs new
@@ -789,7 +783,12 @@ export default function DayRail({
                 {isToday
                   ? (timed
                       ? 'I’m wearing my clock — you can say when a feeling started and when it lifted. Hold me to come back to the present.'
-                      : affirm(activeEffects))
+                      : <>
+                          {dayFacts({ ...(facts || {}), effects: activeEffects.map(e => e.name) }).map((l, i) => <span key={i} className="rail-say-fact" data-testid="rail-fact">{l}</span>)}
+                          {(() => { const q = quoteFor(today); return (
+                            <span className="rail-say-quote" data-testid="rail-quote">“{q.text}”<span className="rail-say-who">{q.who}, {q.where}</span></span>
+                          ) })()}
+                        </>)
                   : `Looking back at ${dayLabel(dateKey)}. Anything you log here can carry the time it actually happened.`}
                 {/* The hold is the only way to the mode, so it has to be said
                     somewhere. Only while it's off — once the blob is wearing its

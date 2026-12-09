@@ -684,7 +684,12 @@ function GoodnightSheet({ recap, saved, shortcut = '', onGoodnight, onPick, onSk
           <div className="mind-kicker">{day}</div>
           <div className="mind-title">Your day</div>
           {recap.lines.length > 0 && <ul className="mind-list" data-testid="goodnight-lines">{recap.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>}
-          <p className="gn-lift" data-testid="goodnight-lift">{recap.lift}</p>
+          {recap.lift
+            ? <p className="gn-lift" data-testid="goodnight-lift">{recap.lift}</p>
+            : recap.quote && <figure className="gn-quote" data-testid="goodnight-quote">
+                <blockquote>“{recap.quote.text}”</blockquote>
+                <figcaption>{recap.quote.who}, {recap.quote.where}</figcaption>
+              </figure>}
           <div className="gn-choices">
             <button type="button" className="rail-log gn-no" data-testid="goodnight-skip" onClick={onSkip}>Not tonight</button>
             <button type="button" className="rail-log" data-autofocus data-testid="goodnight-go" onClick={go}>Goodnight</button>
