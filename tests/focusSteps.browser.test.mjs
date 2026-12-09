@@ -1,0 +1,131 @@
+// Two morning tasks that overlap (Rise and Shine 8:26–8:56 with five steps,
+// Walk Prince from 8:36), seen at 8:37: "now" is drawn once and doesn't sit on
+// any title. Then Focus Now on Rise and Shine: the steps are timed one at a
+// time, a step can hold steps of its own, and the times are kept.
+
+import { chromium } from 'playwright'
+import { fileURLToPath } from 'node:url'
+import http from 'node:http'
+import { readFileSync, existsSync } from 'node:fs'
+import { extname, join, normalize } from 'node:path'
+const DIST = fileURLToPath(new URL('../dist', import.meta.url)).replace(/\/$/, ''), BASE = '/bloom/'
+const TYPES = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css' }
+const server = http.createServer((req, res) => {
+  let p = decodeURIComponent(req.url.split('?')[0]); if (!p.startsWith(BASE)) { res.writeHead(404); res.end(); return }
+  p = p.slice(BASE.length) || 'index.html'; const file = normalize(join(DIST, p))
+  if (!existsSync(file) || !extname(file)) { res.writeHead(200, {'Content-Type':'text/html'}); res.end(readFileSync(join(DIST,'index.html'))); return }
+  res.writeHead(200, {'Content-Type': TYPES[extname(file)] || 'application/octet-stream'}); res.end(readFileSync(file))
+})
+await new Promise(r => server.listen(4219, r))
+const browser = await chromium.launch()
+let pass = 0, fail = 0
+const ok = (n, c, x='') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, x) } }
+const SHOTS = process.env.SHOTS || ''
+
+const ctx = await browser.newContext({ viewport:{ width:430, height:900 }, serviceWorkers: 'block' })
+const page = await ctx.newPage()
+await page.clock.install({ time: new Date(2026, 11, 9, 8, 37) })
+await page.goto(`http://localhost:4219${BASE}`, { waitUntil:'networkidle' })
+await page.evaluate(() => {
+  const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+  set('commitments', []); set('commitment_meta', {}); set('recurring_exceptions', {}); set('completions', {})
+  set('recurring_tasks_v2', [
+    { id:'r-rise', label:'08:26 — Rise and Shine', days:[], startDate:'2026-11-01' },
+    { id:'r-walk', label:'08:36 — Walk Prince', days:[], startDate:'2026-11-01' },
+  ])
+  set('recurring_meta', {
+    'r-rise': { freq:'daily', durationMins:30, subtasks: [
+      { id:'s-water', text:'Drink water' }, { id:'s-teeth', text:'Brush teeth' }, { id:'s-face', text:'Wash face' },
+      { id:'s-deo', text:'Deodorant applied' }, { id:'s-dress', text:'Get dressed' },
+    ] },
+    'r-walk': { freq:'daily', durationMins:30 },
+  })
+  set('step_times', { runs: [
+    { task:'r-rise', step:'s-teeth', text:'Brush teeth', ms: 3 * 60000, at: 1 },
+    { task:'r-rise', step:'s-teeth', text:'Brush teeth', ms: 3 * 60000, at: 2 },
+  ], subs: {} })
+})
+await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
+
+console.log('\n— now, once —')
+const nods = await page.evaluate(() => document.querySelectorAll('[data-now-nodule]').length)
+ok('one now dot on the timeline', nods === 1, `got ${nods}`)
+const inTask = await page.locator('[data-testid="now-in-task"]').allInnerTexts()
+ok('the time is in the task’s time line, once', inTask.length === 1 && /8:37/.test(inTask[0]), JSON.stringify(inTask))
+ok('both titles are whole', await page.getByText('Rise and Shine', { exact: true }).isVisible() && await page.getByText('Walk Prince', { exact: true }).isVisible())
+if (SHOTS) await page.screenshot({ path: SHOTS + '/timeline.png' })
+
+console.log('\n— Focus Now with steps —')
+await page.getByRole('button', { name: /Focus Now/ }).first().click(); await page.waitForTimeout(600)
+const stepNames = await page.locator('[data-testid="focus-step"]').allInnerTexts()
+ok('the five steps are headers', stepNames.length === 5, JSON.stringify(stepNames))
+const ringSegs = await page.locator('[data-testid="ring-seg"]').count()
+ok('the ring has a segment per step', ringSegs === 5, `got ${ringSegs}`)
+const cur = await page.locator('[data-testid="focus-step"][data-current="1"]').innerText()
+ok('the first step is being timed', /Drink water/.test(cur), cur)
+// Brush teeth has been timed twice at 3 min; the other four split what's left.
+ok('a step with a record gets its usual time', /Brush teeth\s*3 min/.test(stepNames[1]), stepNames[1])
+if (SHOTS) await page.screenshot({ path: SHOTS + '/focus-start.png' })
+
+await page.clock.runFor(60 * 1000)
+await page.locator('[data-testid="focus-step-done"]').first().click(); await page.waitForTimeout(300)
+ok('one minute of a 6¾-minute share: early', /finished early/.test(await page.locator('[data-testid="focus-word"]').innerText()))
+const after = await page.locator('[data-testid="focus-step"][data-current="1"]').innerText()
+ok('on to the next step', /Brush teeth/.test(after), after)
+let saved = await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_step_times') || '{}'))
+const run = (saved.runs || []).find(r => r.step === 's-water')
+ok('its time is kept', run && Math.abs(run.ms / 1000 - 60) < 3 && run.task === 'r-rise' && run.day === '2026-12-09', JSON.stringify(run))
+let done = await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_completions') || '{}'))
+ok('and the step is ticked on the task', done['2026-12-09_r-rise~s-water'] === true, JSON.stringify(done))
+
+console.log('\n— steps inside a step —')
+await page.locator('[data-testid="focus-substep-add"]').click()
+await page.locator('[data-testid="focus-substep-input"]').fill('Floss'); await page.keyboard.press('Enter'); await page.waitForTimeout(200)
+await page.locator('[data-testid="focus-substep-add"]').click()
+await page.locator('[data-testid="focus-substep-input"]').fill('Brush'); await page.keyboard.press('Enter'); await page.waitForTimeout(300)
+ok('two sub-steps under Brush teeth', await page.locator('[data-testid="focus-substep"]').count() === 2)
+await page.clock.runFor(30 * 1000)
+// Ticking Brush teeth itself lumps both sub-steps into one time.
+await page.locator('[data-testid="focus-step-done"]').first().click(); await page.waitForTimeout(300)
+saved = await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_step_times') || '{}'))
+const teeth = (saved.runs || []).filter(r => r.step === 's-teeth' && r.day)
+ok('ticking the step records one time for all of it', teeth.length === 1 && Math.abs(teeth[0].ms / 1000 - 30) < 3, JSON.stringify(teeth))
+ok('the sub-steps are kept for next time', (saved.subs?.['r-rise']?.['s-teeth'] || []).map(c => c.text).join(',') === 'Floss,Brush', JSON.stringify(saved.subs))
+// Wash face's share has grown to about 9½ min with the time saved so far.
+await page.clock.runFor(12 * 60 * 1000)
+await page.locator('[data-testid="focus-step-done"]').first().click(); await page.waitForTimeout(300)
+const w = await page.locator('[data-testid="focus-word"]').innerText()
+ok('over its share: completed', /^Completed, good job!$/.test(w), w)
+if (SHOTS) await page.screenshot({ path: SHOTS + '/focus-mid.png' })
+for (let i = 0; i < 2; i++) { await page.clock.runFor(20 * 1000); await page.locator('[data-testid="focus-step-done"]').first().click(); await page.waitForTimeout(300) }
+ok('all done: the ring is whole', await page.locator('[data-testid="ring-whole"]').count() === 1)
+done = await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_completions') || '{}'))
+ok('the last step ticks the task', done['2026-12-09_r-rise'] === true, JSON.stringify(done))
+if (SHOTS) await page.screenshot({ path: SHOTS + '/focus-done.png' })
+
+console.log('\n— what the steps usually take —')
+{
+  const c2 = await browser.newContext({ viewport:{ width:430, height:900 }, serviceWorkers: 'block' })
+  const p2 = await c2.newPage()
+  await p2.clock.install({ time: new Date(2026, 11, 10, 7, 0) })
+  await p2.goto(`http://localhost:4219${BASE}`, { waitUntil:'networkidle' })
+  await p2.evaluate(() => {
+    const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+    set('commitments', []); set('commitment_meta', {}); set('recurring_exceptions', {}); set('completions', {})
+    set('recurring_tasks_v2', [{ id:'r-rise', label:'08:26 — Rise and Shine', days:[], startDate:'2026-11-01' }])
+    const steps = [['s-water', 'Drink water', 1], ['s-teeth', 'Brush teeth', 3], ['s-face', 'Wash face', 4]]
+    set('recurring_meta', { 'r-rise': { freq:'daily', durationMins:30, subtasks: steps.map(([id, text]) => ({ id, text })) } })
+    set('step_times', { runs: steps.flatMap(([step, text, m]) => [1, 2].map(at => ({ task:'r-rise', step, text, ms: m * 60000, at }))), subs: {} })
+  })
+  await p2.reload({ waitUntil:'networkidle' }); await p2.waitForTimeout(1500)
+  const tip = await p2.locator('[data-testid="usual-steps"]').innerText().catch(() => '')
+  ok('the task says what its steps usually take', /usually take 8 min/.test(tip) && /Use 8 min/.test(tip), tip)
+  await p2.getByRole('button', { name: 'Use 8 min' }).click(); await p2.waitForTimeout(500)
+  ok('tapping it sets the task to 8 min', await p2.evaluate(() => document.body.innerText.includes('8:26 – 8:34 AM (8 min)')))
+  ok('and the suggestion goes', await p2.locator('[data-testid="usual-steps"]').count() === 0)
+  await c2.close()
+}
+
+await ctx.close(); await browser.close(); server.close()
+console.log(`\n${pass} passed, ${fail} failed`)
+if (fail) process.exit(1)

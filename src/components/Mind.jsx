@@ -452,7 +452,7 @@ export function useMindWatch({
 
   let overlay = null
   if (session) overlay = <MorningSession mantra={rules.mantra} minutes={rules.morningMins} music={rules.music} onDone={doneMorning} onClose={() => setSession(false)} />
-  else if (morningDue) overlay = <MorningPrompt minutes={rules.morningMins} wokeText={woke && !forced ? `Up since about ${fmtClock(woke.wokeMs)}.` : ''} onBegin={beginMorning} onSkip={skipMorning} />
+  else if (morningDue) overlay = <MorningPrompt minutes={rules.morningMins} onBegin={beginMorning} onSkip={skipMorning} />
   else if (nightBegun && nightAsk && prompt) {
     // Tapped "Zzz": what Bloom was already waiting to ask comes first.
     const later = () => setSnoozedUntil(Date.now() + SNOOZE_MS)

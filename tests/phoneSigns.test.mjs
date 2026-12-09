@@ -29,7 +29,7 @@ eq('no reading while charging', phoneSigns(r('2026-12-08T07:00', 60, 2), r('2026
 eq('too far apart to say when', phoneSigns(r('2026-12-08T07:00', 60, 1), r('2026-12-08T09:00', 30, 1), at('2026-12-08T06:00')), [])
 
 console.log('\n— up for the day —')
-eq('first word after a quiet night, in the morning', phoneSigns(r('2026-12-08T04:30', 80, 2), r('2026-12-08T13:05', 100, 3), at('2026-12-07T13:00')), ['awake'])
+eq('first word after a quiet night is not you waking (the app checks in by itself)', phoneSigns(r('2026-12-08T04:30', 80, 2), r('2026-12-08T13:05', 100, 3), at('2026-12-07T13:00')), [])
 eq('the morning unplug', phoneSigns(r('2026-12-08T12:50', 100, 3), r('2026-12-08T13:00', 100, 1), at('2026-12-07T13:00')), ['unplug', 'awake'])
 eq('only once a morning', phoneSigns(r('2026-12-08T12:50', 100, 3), r('2026-12-08T13:00', 100, 1), at('2026-12-08T12:30')), ['unplug'])
 eq('a long gap in the afternoon is not waking up', phoneSigns(r('2026-12-08T15:00', 80, 1), r('2026-12-08T21:00', 50, 1), 0), [])
