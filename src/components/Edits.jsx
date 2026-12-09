@@ -5,6 +5,17 @@
 const EDIT_LOG = [
   {
     date: '2026-12-09',
+    summary: 'Save a task from your day into Saved tasks; folders and search there',
+    changes: [
+      'Open a task on your day (or in the Calendar), tap ⋯ at the top, then "Save to Saved tasks". It is added to the 📋 Saved tasks list with its length, labels, colour, icon, notes and steps, and no day or time. The task on your day stays as it is',
+      'If a saved task already has that name, it is not added twice; the sheet says "Already in Saved tasks"',
+      'In Saved tasks, tap a task and then "Put in a folder" to file it in a folder, new or existing. Once there are folders, a row of them sits above the list: All, then each folder. Tap one to see just its tasks',
+      'Once you have 8 or more saved tasks, a search box sits at the top. It looks in every folder, at names, folders, notes and steps',
+      'Tap a saved task and then "Remove from saved tasks" to take it off the list. Anything it already put on your days stays',
+    ]
+  },
+  {
+    date: '2026-12-09',
     summary: 'Drag a task to a new time; tap a pill or a block\'s icon to open it; time in Bloom is recorded',
     changes: [
       'Tap a task\'s coloured pill to open it, the same as tapping its name',

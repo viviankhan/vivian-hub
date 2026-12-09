@@ -40,6 +40,7 @@ import { MedAlerts } from './MedCare.jsx'
 import Journal from './Journal.jsx'
 import { useLifelogVersion } from './DayNote.jsx'
 import { isMedSync } from '../lib/lifelog.js'
+import { saveTaskToSaved } from '../lib/savedTasks.js'
 
 // Concentric-circle "focus" target, for the Focus Now button.
 function TargetIcon({ size = 13 }) {
@@ -1491,7 +1492,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function Today({ locationSlot = null, placesExtras = null, appUse = [], plays = [], bedtime = null, lateFacts = null, todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
+export default function Today({ locationSlot = null, placesExtras = null, appUse = [], plays = [], bedtime = null, lateFacts = null, todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlLog = [], wlEmotions, persistWlEmotions, onOpenWellness,
   wlRules, wlAbsence = null, onResolveAbsence,
   jumpTo = null, onJumpConsumed }) {
@@ -4076,7 +4077,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           )}
         </>)}
       </div>
-      {savedOpen && <SavedTasks templates={taskTemplates} onClose={()=>setSavedOpen(false)}
+      {savedOpen && <SavedTasks templates={taskTemplates} onClose={()=>setSavedOpen(false)} onUpdate={updateTaskTemplate} onDelete={deleteTaskTemplate}
         unscheduled={isToday ? anytimeTasks.filter(t => t.isCommitment && !effectiveDone(t)) : []}
         onPlaceTemplate={(t, hhmm) => {
           const base = Date.now()
@@ -4145,8 +4146,10 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         onDelete={c=>deleteCommitment&&deleteCommitment(c.id)}
         onDuplicate={c=>addCommitment&&addCommitment({ ...c, id:'c-'+Date.now(), text:(c.text||'')+' (copy)', done:false, createdAt:new Date().toISOString() })}
         onMoveToThoughts={c=>moveCommitmentToThoughts&&moveCommitmentToThoughts(c)}
+        onSaveToSaved={addTaskTemplate ? (c=>saveTaskToSaved(taskTemplates, addTaskTemplate, c)) : null}
         onClose={()=>setEditing(null)} title="Edit task"/>}
       {editingRec&&<AddItemModal existingRecurring={editingRec} categories={categories} routines={routines}
+        onSaveToSaved={addTaskTemplate ? (r=>saveTaskToSaved(taskTemplates, addTaskTemplate, r)) : null}
         occurrenceDate={editingRecDate}
         onSaveOccurrence={(origDate, occ, reminderMins)=>{
           const pivotId = editingRec.id

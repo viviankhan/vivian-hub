@@ -2763,6 +2763,9 @@ export default function App() {
     deleteRoutine: deleteRoutineFn,
     // The Task Menu — reusable date-less presets the add sheet can pull from.
     taskTemplates,
+    // …and its changes, so a task on the day can be saved into it and the
+    // Saved tasks sheet can file them in folders and remove them.
+    addTaskTemplate, updateTaskTemplate, deleteTaskTemplate,
     summary,
   }
 

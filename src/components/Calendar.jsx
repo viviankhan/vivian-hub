@@ -9,6 +9,7 @@ import RecurringFilter from './RecurringFilter.jsx'
 import { getRecurringFilter, RECURRING_FILTER_EVENT, visibleRecurring } from '../lib/viewFilter.js'
 import CalendarLegend from './CalendarLegend.jsx'
 import DayCoin from './DayCoin.jsx'
+import { saveTaskToSaved } from '../lib/savedTasks.js'
 import { importedKey, assumedDuration, isTimed, courseOf, spreadGroupKey, planSpread } from '../lib/importedTasks.js'
 
 // Shading for how busy a day is (number of events on it). Derived from the
@@ -43,7 +44,7 @@ function endTimeFrom(start, mins) {
   return `${String(Math.floor(total/60)).padStart(2,'0')}:${String(total%60).padStart(2,'0')}`
 }
 
-export default function Calendar({ commitments, vacations, events, log, categories, jumpTo, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, todos, weekState, syncToggle, recurringTasks, recurringExceptions, skipRecurringOccurrence, addRecurringTask, updateRecurringTask, deleteRecurringTask, routines = [], taskTemplates = [], labelModel = null, externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, openInToday, dayBadges = {} }) {
+export default function Calendar({ commitments, vacations, events, log, categories, jumpTo, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, todos, weekState, syncToggle, recurringTasks, recurringExceptions, skipRecurringOccurrence, addRecurringTask, updateRecurringTask, deleteRecurringTask, routines = [], taskTemplates = [], addTaskTemplate = null, labelModel = null, externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, openInToday, dayBadges = {} }) {
   // monthOffset shifts by whole months from the current month: 0 = this month,
   // -1 = last month, +1 = next month, and so on — unbounded either way.
   const [monthOffset, setMonthOffset] = useState(0)
@@ -588,12 +589,14 @@ export default function Calendar({ commitments, vacations, events, log, categori
           onDelete={c => deleteCommitment && deleteCommitment(c.id)}
           onDuplicate={c => addCommitment && addCommitment({ ...c, id:'c-'+Date.now(), text:(c.text||'')+' (copy)', done:false, createdAt:new Date().toISOString() })}
           onMoveToThoughts={c => moveCommitmentToThoughts && moveCommitmentToThoughts(c)}
+          onSaveToSaved={addTaskTemplate ? (c => saveTaskToSaved(taskTemplates, addTaskTemplate, c)) : null}
           onClose={()=>setEditing(null)}
           title="Edit event" />
       )}
       {editingRec && (
         <AddItemModal
           existingRecurring={editingRec}
+          onSaveToSaved={addTaskTemplate ? (r => saveTaskToSaved(taskTemplates, addTaskTemplate, r)) : null}
           occurrenceDate={editingRecDate}
           categories={categories}
           routines={routines}
