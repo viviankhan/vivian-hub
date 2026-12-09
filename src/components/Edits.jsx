@@ -5,6 +5,18 @@
 const EDIT_LOG = [
   {
     date: '2026-12-09',
+    summary: 'Saved tasks and the night routine question, reworded with ChatGPT',
+    changes: [
+      'In a task\'s More actions, "Save to Saved tasks" is now "Save a reusable copy". It copies what the editor shows right now, so a name you just changed is the name that is saved; the task on your day only changes if you save it',
+      'It confirms with "Saved to Saved tasks." If a saved task already has that name: "A saved task already uses this name." Change the name to keep both',
+      'The Saved tasks search box is there from the first saved task. Searching while a folder is open says "Searching all folders"',
+      'Folders: "Put in a folder", or "Move to a folder" once it has one; then "Choose a folder", "No folder", "New folder name" and "Create folder". Removing asks "Remove \'{name}\' from Saved tasks? Copies on your schedule will stay."',
+      'Night routine question: "Not yet" is now "Remind me in 45 min", and an × closes the question without answering. With a keyboard, opening it goes to "Yes" and Escape closes it',
+      'In the goodnight check-in list, the mood slider reads "How healthy the mood felt: 4 of 5"',
+    ]
+  },
+  {
+    date: '2026-12-09',
     summary: 'Goodnight recap: plainer status lines, one task by name, a quieter routine question',
     changes: [
       'Statuses are said by name, like "Fatigue was logged for 3h 20m." or "Migraine has been marked active since 7:30 PM." A status you made yourself reads "{name} · 1h 30m logged"',

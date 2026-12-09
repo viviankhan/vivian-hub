@@ -84,5 +84,6 @@ export function savedGroups(templates = [], { query = '', folder = '' } = {}) {
   return [...groups.values()].sort((a, b) => (a.folder ? 1 : 0) - (b.folder ? 1 : 0) || a.folder.localeCompare(b.folder))
 }
 
-// The search box shows once the list is this long.
-export const SEARCH_AT = 8
+// The search box shows from the first saved task, so it stays in one place as
+// tasks are added and removed (ChatGPT, thread #17).
+export const SEARCH_AT = 1
