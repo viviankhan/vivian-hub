@@ -1491,8 +1491,13 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
   cursor: pointer; white-space: nowrap; min-width: 0; transition: background .15s, color .15s, box-shadow .15s; }
 .seg-btn:hover { color: var(--text); }
 .seg-btn.on { background: #fff; color: var(--forest); box-shadow: 0 2px 8px rgba(60,72,88,.12); }
-/* Insights has four views: on a phone, drop the icons so all four labels fit. */
-@media (max-width: 520px) { .in-views .seg-btn { padding: 6px 4px; gap: 0; } .in-views .seg-btn > :not(span) { display: none !important; } }
+/* Insights has seven views, too many to squeeze into one phone-width row:
+   each keeps its full label and the row scrolls sideways instead of the
+   labels running into each other. The chosen one is scrolled into view. */
+.in-views { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }
+.in-views::-webkit-scrollbar { display: none; }
+.in-views .seg-btn { flex: 0 0 auto; padding: 6px 14px; scroll-snap-align: center; }
+@media (max-width: 520px) { .in-views .seg-btn { gap: 0; } .in-views .seg-btn > :not(span) { display: none !important; } }
 .seg-badge { font-size: 10px; font-weight: 800; background: var(--teal); color: #fff; border-radius: 999px; padding: 1px 6px; line-height: 1.4; }
 
 /* ── Timeframe picker (Insights · Wellness) ───────────────────── */
