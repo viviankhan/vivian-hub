@@ -53,6 +53,9 @@ function remindLabel(mins) {
   return `${mins}m before`
 }
 
+const dayLabel = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+const clock = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}` }
+
 // The bold headline for a planned action.
 function headline(a, titleOf) {
   const t = a.taskId ? (titleOf(a.taskId) || 'that task') : ''
@@ -66,7 +69,18 @@ function headline(a, titleOf) {
   }
   if (a.kind === 'addDetails') return `Add details to “${t}”`
   if (a.kind === 'setDone')    return `Mark “${t}” ${a.done ? 'complete' : 'not complete'}`
-  if (a.kind === 'reschedule') return `Reschedule “${t}”`
+  if (a.kind === 'reschedule') {
+    // "Move “Run flow” Wed Dec 9 → Thu Dec 10, 9:30" — what was where, and where it goes.
+    const was = titleOf(a.taskId, true) || {}
+    const from = was.date ? dayLabel(was.date) : ''
+    const to = [a.date && a.date !== was.date ? dayLabel(a.date) : '', a.time ? clock(a.time) : ''].filter(Boolean).join(', ')
+    const only = was.repeats ? ' (that day only)' : ''
+    return to ? `Move “${t}”${from ? ' ' + from : ''} → ${to}${only}` : `Reschedule “${t}”`
+  }
+  if (a.kind === 'skip') {
+    const was = titleOf(a.taskId, true) || {}
+    return `Cancel “${t}”${was.date ? ' on ' + dayLabel(was.date) : ''}${was.repeats ? ' (that day only)' : ''}`
+  }
   if (a.kind === 'repeat')     return `Make “${t}” repeat`
   return 'Change'
 }
@@ -361,7 +375,7 @@ export function useAssistantQueue() {
 export function runQueued(item, { categories = [], tasks = [] } = {}, { save } = {}) {
   const device = pushDeviceId()
   return runAssistantJob(item.command.trim(), {
-    categories, tasks, today: item.today,
+    categories, tasks, today: item.today, askedAt: item.createdAt,
     images: (item.photos || []).map(p => ({ data: dataUrlToBase64(p.url), mimeType: p.mimeType || 'image/jpeg' })).filter(p => p.data),
     documents: (item.docs || []).map(d => d.data ? { name: d.name, mimeType: d.mimeType, data: d.data } : { name: d.name, text: d.text }),
   }, {
@@ -649,7 +663,8 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
     if (files.some(f => (f.type && f.type.startsWith('image/')) || docKind(f))) { e.preventDefault(); addFiles(files) }
   }
 
-  const titleOf = (id) => (tasks.find(t => t.id === id) || {}).title
+  // titleOf(id) is the task's title; titleOf(id, true) the whole task (for its old day).
+  const titleOf = (id, full) => { const t = tasks.find(x => x.id === id); return full ? t : (t || {}).title }
 
   const canPlan = !!command.trim() || photos.length > 0 || docs.length > 0
   const preparing = loadingPhotos + loadingDocs

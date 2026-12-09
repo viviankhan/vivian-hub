@@ -39,6 +39,9 @@ const eq = (name, got, want) => {
 const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' })
 const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 } })
 const page = await ctx.newPage()
+// Every case is laid out on today's date; the clock sits at 7 AM so nothing in
+// them has already ended (an ended block folds away) whenever this runs.
+{ const d = new Date(); await page.clock.install({ time: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 7, 0) }) }
 const errors = []
 page.on('pageerror', e => errors.push(String(e)))
 page.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load resource/i.test(m.text())) errors.push('console: ' + m.text()) })
