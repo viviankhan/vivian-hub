@@ -5,6 +5,7 @@ import { seriesTasksForAssistant, seriesActionEffect, parseOccTaskId } from '../
 import { findSlots } from '../lib/scheduler.js'
 import { Icon } from './IconPicker.jsx'
 import SavedTasks from './SavedTasks.jsx'
+import { useInboxTasks, inboxActions } from '../lib/inboxTasks.js'
 import { iconColorOn, suggestGlyph } from '../lib/glyphs.jsx'
 import { bloomBurst } from '../lib/bloom.js'
 import AddItemModal from './AddItemModal.jsx'
@@ -1545,6 +1546,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const [importRow,   setImportRow]   = useState(null)  // imported event being edited into the schedule
   const [journalOpen, setJournalOpen] = useState(false)
   const [savedOpen, setSavedOpen] = useState(false)   // the saved-tasks sheet
+  const inboxTasks = useInboxTasks()                  // no day yet: the sheet's Inbox folder
   const [fabOpen, setFabOpen] = useState(false)       // the corner's "more" menu // 💭 thought journal sheet
   const [pasterOpen,  setPasterOpen]  = useState(false) // AI assistant sheet: false | 'new' | 'queue'
   const [aiToast,     setAiToast]     = useState(null)  // { label, count } when queued suggestions land
@@ -3234,10 +3236,11 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         // copy: older tasks with the same name in its timeframe are removed and
         // this one takes their place, carrying over whether it was done.
         const fixed = fixedFor(a)
-        const stale = fixed === true && deleteCommitment ? findReplaced({ title: a.title, date: a.date, time: a.time, durationMins: a.durationMins }, commitments) : []
+        // An Inbox task has no day, so there's nothing on a day for it to be the same as.
+        const stale = fixed === true && !a.inbox && deleteCommitment ? findReplaced({ title: a.title, date: a.date, time: a.time, durationMins: a.durationMins }, commitments) : []
         const wasDone = stale.some(c => c.done)
         stale.forEach(c => deleteCommitment(c.id))
-        const twin = stale.length ? null : findSameEvent({ title: a.title, date: a.date, time: a.time, durationMins: a.durationMins }, commitments)
+        const twin = (stale.length || a.inbox) ? null : findSameEvent({ title: a.title, date: a.date, time: a.time, durationMins: a.durationMins }, commitments)
         if (twin && updateCommitment) {
           // Same visit under another name: keep the one that is there, and
           // let it pick up the fixed tag if this one has it.
@@ -3252,7 +3255,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         const id = 'c-' + base + '-' + Math.random().toString(36).slice(2, 6)
         const subtasks = (a.subtasks || []).map((s, i) => ({ id: 'st-' + base + '-' + i, text: s.text, done: !!s.done }))
         const commitment = {
-          id, text: a.title, date: a.date || null, time: a.time || null,
+          id, text: a.title, date: a.inbox ? null : (a.date || null), time: a.inbox ? null : (a.time || null),
           durationMins: a.durationMins || null,
           cat: (a.categoryIds && a.categoryIds[0]) || null, cats: Array.isArray(a.categoryIds) ? a.categoryIds : [],
           description: a.description || '', subtasks, done: wasDone || (loggedPast && isOver(a)), person: null, prepMin: null,
@@ -4091,7 +4094,13 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           })
           if (viewDate !== todayKey()) setViewDate(todayKey())
         }}
-        onSchedule={(t, hhmm) => { if (updateCommitment) updateCommitment(t.id, { time: hhmm }) }} />}
+        onSchedule={(t, hhmm) => { if (updateCommitment) updateCommitment(t.id, { time: hhmm }) }}
+        inbox={inboxTasks}
+        onScheduleInbox={(t, hhmm) => {
+          inboxActions().schedule?.(t.id, { date: todayKey(), time: hhmm })
+          if (viewDate !== todayKey()) setViewDate(todayKey())
+        }}
+        onInboxDone={(t) => inboxActions().done?.(t)} />}
       {journalOpen && <Journal onClose={()=>setJournalOpen(false)} />}
       {aiToast && (
         <div className="aq-toast" role="status">

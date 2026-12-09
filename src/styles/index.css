@@ -380,6 +380,36 @@ body {
   .bloom-petal { display: none; }
 }
 
+/* ── INBOX CHEER (a task that waited in the Inbox, now done) ── */
+.inbox-cheer {
+  position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 18px);
+  transform: translateX(-50%); z-index: 8999;
+  display: flex; align-items: center; gap: 12px;
+  width: min(360px, calc(100vw - 32px)); box-sizing: border-box;
+  padding: 14px 18px; border-radius: 20px;
+  background: linear-gradient(135deg, #FFFDF8, #F3EEFB);
+  border: 1px solid rgba(123,191,212,.45);
+  box-shadow: 0 14px 40px rgba(44,58,52,.22);
+  font-family: 'DM Sans', sans-serif; cursor: pointer;
+  animation: inbox-cheer-in .5s cubic-bezier(.2,.9,.25,1.2) both;
+}
+.inbox-cheer-ico { font-size: 30px; line-height: 1; flex-shrink: 0; animation: inbox-cheer-hop .9s ease-out .25s both; }
+.inbox-cheer-body { min-width: 0; }
+.inbox-cheer-title { font-size: 15px; font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inbox-cheer-line { font-size: 13px; color: var(--muted); margin-top: 2px; }
+@keyframes inbox-cheer-in {
+  0%   { transform: translate(-50%, -24px) scale(.92); opacity: 0; }
+  100% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+}
+@keyframes inbox-cheer-hop {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  35% { transform: translateY(-8px) rotate(-8deg); }
+  65% { transform: translateY(0) rotate(6deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .inbox-cheer, .inbox-cheer-ico { animation: none; }
+}
+
 /* ── TAG COLORS ─────────────────────────────────────────────── */
 .tag { display: inline-block; font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase; padding: 2px 8px; border-radius: 20px; font-weight: 500; margin-top: 4px; }
 .tag-health   { background: #FFF3E4; color: #7B4F1E; }

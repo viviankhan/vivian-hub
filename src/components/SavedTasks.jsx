@@ -11,6 +11,9 @@
 // A saved task is copied onto the day each time (the saved one stays for next
 // time); an unscheduled task is simply given its time.
 //
+// The Inbox (tasks with no day yet) has a folder of its own here. Tap one to
+// give it a time today and it leaves the Inbox; ✓ marks it done as it is.
+//
 // A task on the day joins this list from its edit sheet: ⋯ → Save to Saved
 // tasks. Here a saved task can be put in a folder or removed. Once there are
 // folders, a row of them sits above the list to show one at a time; once the
@@ -18,15 +21,18 @@
 // ─────────────────────────────────────────────────────────────
 import { useState } from 'react'
 import { Icon } from './IconPicker.jsx'
-import { savedFolders, savedGroups, SEARCH_AT } from '../lib/savedTasks.js'
+import { savedFolders, savedGroups, inboxShown, SEARCH_AT } from '../lib/savedTasks.js'
 
 const pad = (n) => String(n).padStart(2, '0')
 const nowHHMM = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}` }
 const nice = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return `${h % 12 || 12}:${pad(m)} ${h < 12 ? 'AM' : 'PM'}` }
 const durText = (m) => (!m ? '' : m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${Math.floor(m / 60)}h`)
 
-export default function SavedTasks({ templates = [], unscheduled = [], onPlaceTemplate, onSchedule, onUpdate = null, onDelete = null, onClose }) {
-  const [pick, setPick] = useState(null)        // { kind: 'tpl'|'task', item }
+// The two folders that aren't named by you: the Inbox, and saved tasks only.
+const INBOX = '\u0000inbox', SAVED = '\u0000saved'
+
+export default function SavedTasks({ templates = [], unscheduled = [], inbox = [], onPlaceTemplate, onSchedule, onScheduleInbox = null, onInboxDone = null, onUpdate = null, onDelete = null, onClose }) {
+  const [pick, setPick] = useState(null)        // { kind: 'tpl'|'task'|'inbox', item }
   const [other, setOther] = useState(false)     // choosing a different time
   const [time, setTime] = useState(nowHHMM())
   const [query, setQuery] = useState('')
@@ -34,11 +40,22 @@ export default function SavedTasks({ templates = [], unscheduled = [], onPlaceTe
   const [filing, setFiling] = useState(false)   // choosing a folder for `pick`
   const [newFolder, setNewFolder] = useState('')
   const folders = savedFolders(templates)
-  const shown = folders.includes(folder) ? folder : ''   // a folder emptied since is gone
-  const groups = savedGroups(templates, { query, folder: shown })
-  const showSearch = templates.length >= SEARCH_AT || !!query
+  const hasInbox = inbox.length > 0
+  // A folder emptied since is gone (and so is the Inbox once it's empty).
+  const shown = (folders.includes(folder) || (hasInbox && (folder === INBOX || folder === SAVED))) ? folder : ''
+  const onlyInbox = !query && shown === INBOX
+  const groups = onlyInbox ? [] : savedGroups(templates, { query, folder: shown === SAVED ? '' : shown })
+  const inboxRows = (!shown || shown === INBOX || query) ? inboxShown(inbox, query) : []
+  const showSearch = templates.length + inbox.length >= SEARCH_AT || !!query
   const showLoose = !query && !shown && unscheduled.length > 0
-  const place = (hhmm) => { if (!pick) return; if (pick.kind === 'tpl') onPlaceTemplate(pick.item, hhmm); else onSchedule(pick.item, hhmm); onClose() }
+  const place = (hhmm) => {
+    if (!pick) return
+    if (pick.kind === 'tpl') onPlaceTemplate(pick.item, hhmm)
+    else if (pick.kind === 'inbox') onScheduleInbox?.(pick.item, hhmm)
+    else onSchedule(pick.item, hhmm)
+    onClose()
+  }
+  const finish = () => { if (pick?.kind === 'inbox' && onInboxDone) { onInboxDone(pick.item); setPick(null) } }
   const name = pick ? (pick.item.text || pick.item.title || 'Task') : ''
   const fileIn = (f) => {
     const typed = (f || '').trim()
@@ -70,23 +87,32 @@ export default function SavedTasks({ templates = [], unscheduled = [], onPlaceTe
             <input type="search" className="saved-search" data-testid="saved-search" placeholder="Search saved tasks"
               value={query} onChange={e => setQuery(e.target.value)} aria-label="Search saved tasks" />
           )}
-          {folders.length > 0 && !query && (
+          {(folders.length > 0 || hasInbox) && !query && (
             <div className="saved-folders" role="tablist" aria-label="Folders">
               <button type="button" role="tab" aria-selected={!shown} className={'saved-chip' + (!shown ? ' on' : '')} onClick={() => setFolder('')}>All</button>
+              {hasInbox && <button type="button" role="tab" aria-selected={shown === INBOX} data-testid="saved-inbox-chip" className={'saved-chip' + (shown === INBOX ? ' on' : '')} onClick={() => setFolder(INBOX)}>📥 Inbox {inbox.length}</button>}
+              {hasInbox && templates.length > 0 && <button type="button" role="tab" aria-selected={shown === SAVED} data-testid="saved-only-chip" className={'saved-chip' + (shown === SAVED ? ' on' : '')} onClick={() => setFolder(SAVED)}>📋 Saved</button>}
               {folders.map(f => (
                 <button key={f} type="button" role="tab" aria-selected={shown === f} data-testid="saved-folder" className={'saved-chip' + (shown === f ? ' on' : '')} onClick={() => setFolder(f)}>📁 {f}</button>
               ))}
             </div>
           )}
           <div className="song-rows">
-            {templates.length === 0 && unscheduled.length === 0 && <div className="mind-sub">Nothing saved yet. To save a task, open it on your day, tap ⋯, then “Save to Saved tasks”.</div>}
-            {query && groups.length === 0 && <div className="mind-sub">No saved task matches “{query.trim()}”.</div>}
+            {templates.length === 0 && unscheduled.length === 0 && !hasInbox && <div className="mind-sub">Nothing saved yet. To save a task, open it on your day, tap ⋯, then “Save to Saved tasks”.</div>}
+            {query && groups.length === 0 && inboxRows.length === 0 && <div className="mind-sub">No saved task matches “{query.trim()}”.</div>}
             {groups.map(g => (
               <div key={g.folder || '-'} className="saved-group">
                 {headed && g.folder && folders.length > 0 && <div className="app-sep">📁 {g.folder}</div>}
                 {g.items.map(t => <Row key={t.id} kind="tpl" item={t} />)}
               </div>
             ))}
+            {inboxRows.length > 0 && (
+              <div className="saved-group" data-testid="saved-inbox">
+                {!onlyInbox && <div className="app-sep">📥 Inbox · no day yet</div>}
+                {onlyInbox && <div className="mind-sub" style={{ marginTop: 4 }}>No day yet. Give one a time and it leaves the Inbox.</div>}
+                {inboxRows.map(t => <Row key={t.id} kind="inbox" item={t} />)}
+              </div>
+            )}
             {showLoose && <div className="app-sep">On today, no time yet</div>}
             {showLoose && unscheduled.map(t => <Row key={t.id} kind="task" item={t} />)}
           </div>
@@ -117,6 +143,7 @@ export default function SavedTasks({ templates = [], unscheduled = [], onPlaceTe
               ? <button type="button" className="rail-log" data-testid="saved-now" onClick={() => place(nowHHMM())}>Start now</button>
               : <button type="button" className="rail-log" data-testid="saved-at" disabled={!time} onClick={() => place(time)}>Put it at {time ? nice(time) : '…'}</button>}
             {!other && <button type="button" className="saved-alt" data-testid="saved-other" onClick={() => setOther(true)}>Different time</button>}
+            {!other && pick.kind === 'inbox' && onInboxDone && <button type="button" className="saved-alt" data-testid="saved-inbox-done" onClick={finish}>✓ Already done</button>}
             <button type="button" className="saved-alt" data-testid="saved-cancel" onClick={() => (other ? setOther(false) : setPick(null))}>{other ? 'Back' : 'Cancel'}</button>
           </div>
           {pick.kind === 'tpl' && !other && (onUpdate || onDelete) && (

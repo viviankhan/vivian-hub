@@ -59,7 +59,7 @@ const clock = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return `${
 // The bold headline for a planned action.
 function headline(a, titleOf) {
   const t = a.taskId ? (titleOf(a.taskId) || 'that task') : ''
-  if (a.kind === 'create')  return `Create “${a.title}”`
+  if (a.kind === 'create')  return a.inbox ? `Add “${a.title}” to your Inbox` : `Create “${a.title}”`
   if (a.kind === 'event')   return `Add event “${a.title}”`
   if (a.kind === 'addSubtasks') {
     const allDone = a.subtasks.every(s => s.done)
@@ -169,7 +169,9 @@ function ActionEditor({ action, categories, onSave, onCancel }) {
     }
     // Saving the editor is the user choosing the date, so a flagged "needs a
     // date" item is settled once it has one.
-    if (d.kind === 'create' && out.date) { delete out.needsDate; delete out.guessedToday }
+    if (d.kind === 'create' && out.date) { delete out.needsDate; delete out.guessedToday; delete out.inbox }
+    // Inbox: no day and no time, on purpose — nothing to flag.
+    if (d.kind === 'create' && d.inbox && !out.date) { out.inbox = true; out.time = null; out.repeat = null; delete out.needsDate; delete out.guessedToday }
     if (d.kind === 'event' && d.startDate) {
       delete out.needsDate; delete out.guessedToday
       if (!d.endDate) out.endDate = d.startDate
@@ -217,7 +219,11 @@ function ActionEditor({ action, categories, onSave, onCancel }) {
           onClose={() => setPickIcon(false)} />
       )}
 
-      {hasWhen && (<>
+      {d.kind === 'create' && (
+        <button type="button" data-testid="assistant-inbox-toggle" onClick={() => setD(prev => prev.inbox ? { ...prev, inbox: false } : { ...prev, inbox: true, date: '', time: '', repeat: null })}
+          style={{ ...pill(!!d.inbox), marginTop:10 }}>📥 Inbox · no day yet</button>
+      )}
+      {hasWhen && !(d.kind === 'create' && d.inbox) && (<>
         <div style={row}>
           <Field label="Date" style={{ flex:1 }}>
             <input type="date" value={d.date || ''} onChange={e => set('date', e.target.value)} style={field} />
@@ -226,10 +232,12 @@ function ActionEditor({ action, categories, onSave, onCancel }) {
             <input type="time" value={d.time || ''} onChange={e => set('time', e.target.value)} style={field} />
           </Field>
         </div>
+      </>)}
+      {hasWhen && (
         <Field label="Duration (minutes)" style={{ marginTop:10 }}>
           <input type="number" min="0" step="5" inputMode="numeric" value={d.durationMins || ''} onChange={e => set('durationMins', e.target.value)} style={field} />
         </Field>
-      </>)}
+      )}
 
       {d.kind === 'event' && (<>
         <div style={row}>
@@ -262,7 +270,7 @@ function ActionEditor({ action, categories, onSave, onCancel }) {
         </div>
       )}
 
-      {(d.kind === 'create' || d.kind === 'repeat') && (
+      {(d.kind === 'repeat' || (d.kind === 'create' && !d.inbox)) && (
         <RepeatField value={d.repeat} date={d.date} allowOnce={d.kind === 'create'} onChange={r => set('repeat', r)} />
       )}
 
@@ -408,6 +416,7 @@ function ActionCard({ a, categories, titleOf, onEdit, onRemove }) {
     if (a.allDay === false) { if (a.startTime) chips.push(fmt12(a.startTime) + (a.endTime ? '–' + fmt12(a.endTime) : '')) }
     else chips.push('all day')
   } else {
+    if (a.inbox && !a.date) chips.push('📥 Inbox · no day yet')
     if (a.date) chips.push(prettyDate(a.date))
     if (a.time) chips.push(fmt12(a.time))
     if (a.durationMins) chips.push(prettyDur(a.durationMins))
@@ -464,7 +473,7 @@ function ActionCard({ a, categories, titleOf, onEdit, onRemove }) {
           ))}
         </div>
       )}
-      {reminders.length === 0 && a.kind === 'create' && (
+      {reminders.length === 0 && a.kind === 'create' && !a.inbox && (
         <div style={{ marginTop:8, fontSize:11.5, color:'var(--muted)', display:'flex', gap:6, alignItems:'center' }}>
           <span style={{ opacity:.8 }}>🔔</span><span>Your default reminders: {defaultLeadsLabel()}</span>
         </div>

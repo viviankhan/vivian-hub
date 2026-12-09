@@ -85,6 +85,7 @@ const RESPONSE_SCHEMA = {
           startTime:    { type: 'string', description: 'For a timed event: HH:MM 24h start, or "".' },
           endTime:      { type: 'string', description: 'For a timed event: HH:MM 24h end, or "".' },
           durationMins: { type: 'integer', description: 'Minutes for a create/reschedule, or 0.' },
+          inbox:        { type: 'boolean', description: 'For create: true when the user wants it in their Inbox with no day yet ("inbox task", "put it in my inbox", "saved task", "no day yet", "for someday"). Then date and time are "". Else false.' },
           fixed:        { type: 'boolean', description: 'For create: true when it happens at a set time the user cannot move on their own (a class, meeting, appointment, shift, interview, exam, reservation, flight, anything other people are also attending or a hard deadline). false when they could do it at any time (a chore, errand, study block, workout, reminder to self).' },
           categoryIds:  { type: 'array', items: { type: 'string' }, description: 'For create: matching category ids from the list.' },
           description:  { type: 'string', description: 'For create: a tidy write-up. Else "".' },
@@ -285,6 +286,8 @@ Each action object is one of these shapes. COPY the shape and fill in EVERY fiel
   {"kind":"create","title":"Dentist","date":"2026-08-25","dateFrom":"Tues Aug 25","time":"15:00","durationMins":60,"categoryIds":[],"description":"Bring insurance card","icon":"tooth","subtasks":[{"text":"call to confirm","done":false}],"reminders":[]}
 - event — a multi-day calendar EVENT spanning a range of days (a trip, a vacation, someone away/out, a conference — anything covering more than one day or phrased as an absence/trip/period). date is the START day, endDate the END day:
   {"kind":"event","title":"Danya trip to Mexico","date":"2026-08-14","dateFrom":"14–18th","endDate":"2026-08-18","allDay":true}
+- create in the INBOX — a task with no day yet, waiting until the user gives it one. inbox:true, date "", time "", and keep its length:
+  {"kind":"create","title":"Refill LN2","inbox":true,"date":"","dateFrom":"","time":"","durationMins":20,"categoryIds":[],"description":"","icon":"flask","subtasks":[],"reminders":[]}
 - create that REPEATS — add a "repeat" object. Birthdays and anniversaries are ALWAYS yearly; "every Monday and Wednesday" is weekly with those days; "every day"/"daily" is daily; "on the 1st of every month" is monthly; "every other week" is interval 2. date is the FIRST occurrence on or after today (for a birthday, its next date). endDate only when an end is stated:
   {"kind":"create","title":"Mom's birthday","date":"2027-03-14","dateFrom":"March 14","time":"","durationMins":0,"categoryIds":[],"description":"","subtasks":[],"reminders":[],"repeat":{"freq":"yearly","interval":1,"days":[],"endDate":""}}
   {"kind":"create","title":"Gym","date":"2026-08-24","dateFrom":"Mondays","time":"07:00","durationMins":60,"categoryIds":[],"description":"","subtasks":[],"reminders":[],"repeat":{"freq":"weekly","interval":1,"days":["monday","thursday"],"endDate":""}}
@@ -314,6 +317,7 @@ Rules:
 - REPEATING TASKS: a task marked [one day of a repeating task] is that series on that one date; its id names the day. reschedule or skip on it changes that day only — the rest of the series stays as it is. To move "this week's" or "Friday's" part of a series, act on those days' ids. Never create a new task in place of moving one of these, and never turn it into a new series. Only reschedule, skip, and setDone work on these; never addSubtasks, addDetails, or repeat.
 - WORK THAT DEPENDS ON EARLIER STEPS (lab experiments, protocols, prep → run → analyze): read the titles and times as a pipeline. A prep step (thaw, block, stain, prepare, set up) feeds the run that follows it; a run feeds its export or analysis. When the user says when they will now do each step ("I'll run them Wednesday, prep Thursday, run Friday"), place every affected task on the day of its step and keep each one's time unless a time is given, rather than shifting everything by the same amount. A booking or slot the user names ("I booked the Cytek 12–5 Friday") is when that day's instrument steps happen: move those tasks into the slot, keeping their order and the gaps between them, and leave tasks already inside it alone.
 - Choosing create vs event: if it happens on ONE day, use create (a task). If it covers MORE THAN ONE day, or reads as a trip / vacation / absence / stretch of days, use event and set date=start, endDate=end. Resolve durations like "6 weeks" into an actual endDate from today. When only a start is given for a clearly multi-day thing and no end is stated, make a sensible endDate rather than collapsing it to one day.
+- INBOX: when the user calls it an inbox task or a saved task, says to put it in their inbox, or says it has no day yet, make each such create with inbox:true, date "" and time "" — it goes in their Inbox, not on a day. Keep the length they gave in durationMins. If they also named a day ("tomorrow"), still leave date "" and start the description with that day as a date ("For Thu, Dec 10."), so they can see when they meant it. "No time yet" alone, with a day and no mention of the inbox, is a create on that day with time "" (not inbox).
 - On every create and event, "dateFrom" is the exact words in the instruction or photo that gave you the date ("Sat Oct 12", "tomorrow", "9/9"). If nothing stated a date, dateFrom is "" and so is date.
 - Every date MUST be a literal YYYY-MM-DD string (e.g. "2026-08-14"), never words like "August 14th".
 - The instruction may describe SEVERAL things at once — produce one action for each. Two people/plans mentioned means (at least) two actions.
@@ -511,9 +515,12 @@ ${command || fallbackCommand}
     if (kind === 'create') {
       const title = String(a.title || '').trim().slice(0, 200)
       if (!title) continue
+      // An Inbox task has no day and no time: it waits until the user gives it one.
+      const inbox = a.inbox === true && !cleanRepeat(a.repeat)
       actions.push({
         kind, title,
-        date: clampDate(a.date), dateFrom: String(a.dateFrom || '').trim().slice(0, 120), time: clampTime(a.time),
+        ...(inbox ? { inbox: true } : {}),
+        date: inbox ? '' : clampDate(a.date), dateFrom: String(a.dateFrom || '').trim().slice(0, 120), time: inbox ? '' : clampTime(a.time),
         durationMins: Number.isFinite(a.durationMins) ? Math.max(0, Math.min(1440, Math.round(a.durationMins))) : 0,
         ...(typeof a.fixed === 'boolean' ? { fixed: a.fixed } : {}),
         categoryIds: Array.isArray(a.categoryIds) ? a.categoryIds.filter((id: string) => validCats.has(id)).slice(0, 4) : [],
@@ -521,7 +528,7 @@ ${command || fallbackCommand}
         icon: String(a.icon || '').trim().toLowerCase().slice(0, 40),
         subtasks: cleanSubs(a.subtasks),
         reminders: Array.isArray(a.reminders) ? a.reminders.map((n: any) => Math.round(Number(n))).filter((n: number) => Number.isFinite(n) && n >= 0 && n <= 40320).slice(0, 6) : [],
-        repeat: cleanRepeat(a.repeat),
+        repeat: inbox ? null : cleanRepeat(a.repeat),
       })
     } else if (kind === 'event') {
       const title = String(a.title || '').trim().slice(0, 200)
@@ -578,7 +585,7 @@ ${command || fallbackCommand}
     }
     for (const a of actions) {
       if (a.kind === 'create' && a.date === today && !saysToday(a.dateFrom)) { a.date = ''; a.needsDate = true }
-      else if (a.kind === 'create' && !a.date) a.needsDate = true
+      else if (a.kind === 'create' && !a.date && !a.inbox) a.needsDate = true
       else if (a.kind === 'event' && a.startDate === today && !saysToday(a.dateFrom)) {
         a.needsDate = true
         a.startDate = ''

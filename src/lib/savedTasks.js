@@ -62,15 +62,18 @@ export function savedFolders(templates = []) {
 // folder, the notes and the steps. Without one, `folder` narrows it to one
 // folder ('' = everything). Each group is { folder, items }, unfiled first,
 // then folders A to Z; inside a group the tasks keep the order they were saved.
+// Does a task match every word of a search? Looks at the name, the folder,
+// the notes and the steps.
+function matches(t, q) {
+  const words = key(q).split(/\s+/).filter(Boolean)
+  const hay = [t.text ?? t.title, t.folder, t.description, ...(Array.isArray(t.subtasks) ? t.subtasks.map(s => s?.text) : [])].map(key).join(' ')
+  return words.every(w => hay.includes(w))
+}
 export function savedGroups(templates = [], { query = '', folder = '' } = {}) {
   const q = key(query)
   let list = [...(templates || [])]
   if (q) {
-    const words = q.split(/\s+/).filter(Boolean)
-    list = list.filter(t => {
-      const hay = [t.text, t.folder, t.description, ...(Array.isArray(t.subtasks) ? t.subtasks.map(s => s?.text) : [])].map(key).join(' ')
-      return words.every(w => hay.includes(w))
-    })
+    list = list.filter(t => matches(t, q))
   } else if (folder) {
     list = list.filter(t => key(t.folder) === key(folder))
   }
@@ -86,3 +89,10 @@ export function savedGroups(templates = [], { query = '', folder = '' } = {}) {
 
 // The search box shows once the list is this long.
 export const SEARCH_AT = 8
+
+// The Inbox tasks (no day yet) the sheet lists under the Inbox folder: all of
+// them, or the ones a search matches.
+export function inboxShown(inbox = [], query = '') {
+  const list = [...(inbox || [])]
+  return key(query) ? list.filter(t => matches(t, query)) : list
+}
