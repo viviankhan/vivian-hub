@@ -5,6 +5,27 @@
 const EDIT_LOG = [
   {
     date: '2026-12-09',
+    summary: 'Focus Now times each step',
+    changes: [
+      'Tap Focus Now on a task with steps and each step is a header with its own countdown and a ✓ to tap when it is done. Ticking one starts the next',
+      'The ring is split into the steps, shaded dark to light, and fills in as you go until it is a whole ring',
+      'Finish a step early and the time it didn\'t use spreads over the steps still to go, and Bloom says "Good job, you finished early!". Run over and the steps still to go shrink to fit, and it says "Completed, good job!"',
+      'Tap "+ step inside this one" to break a step into smaller steps, each timed too. Ticking the bigger step instead counts all of it as one time. The smaller steps are kept for next time',
+      'Every step\'s time is saved. Next time, each step starts with what it usually takes. Steps with no times yet split what is left of the task evenly',
+      'Once every step has been timed twice, the task shows what its steps usually add up to, with a button to make the task that long. Nothing changes unless you tap it',
+      'Leaving Focus stops the step clock. Opening it again carries on where you left off',
+    ]
+  },
+  {
+    date: '2026-12-09',
+    summary: '"Now" shows once on the timeline',
+    changes: [
+      'When two tasks overlap, both drew a "now" with the time, so it showed twice. Only the first one in progress draws it now',
+      'The time sat on top of the task\'s title ("d Shine"). It now goes at the end of the task\'s time line, like "8:26 – 8:56 AM (30 min) · now 8:37 AM"',
+    ]
+  },
+  {
+    date: '2026-12-09',
     summary: 'The morning screen no longer guesses when you got up',
     changes: [
       'The "Good morning" screen used to say "Up since about 7:33 AM." That time was only the first sign of your phone after a quiet night, which can come from the phone itself (an alarm time, the location app reporting in) while you are still asleep. It now just asks about the quiet minutes',
