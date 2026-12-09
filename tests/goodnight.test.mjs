@@ -39,56 +39,57 @@ eq('said already: not again', due('2026-12-09T22:58', '23:00', (d) => d === '202
 }
 
 console.log('\n— what it says —')
-const glyphOf = (t) => (/mcat/i.test(t) ? 'glyph:book' : /gym/i.test(t) ? 'glyph:dumbbell' : null)
-const task = (title, h, mins, done) => ({ title, startMs: ms(`2026-12-09T${h}:00`), endMs: ms(`2026-12-09T${h}:00`) + mins * 60000, done })
+const glyphOf = (t) => (/gym/i.test(t) ? 'glyph:dumbbell' : null)
+const task = (title, h, mins, done, extra = {}) => ({ title, startMs: ms(`2026-12-09T${h}:00`), endMs: ms(`2026-12-09T${h}:00`) + mins * 60000, done, ...extra })
+const PEACE = 'I hope the rest of your evening is peaceful.'
 {
-  const r = G.dayRecap({ date: '2026-12-09', glyphOf, tasks: [task('MCAT practice', '07', 90, true), task('Gym', '17', 45, true)], checkins: [{ date: '2026-12-09', ts: '2026-12-09T09:00', mood: 4 }] })
-  eq('everything done is said so', r.lines[0], 'You did everything you planned: MCAT practice and Gym.')
-  eq('one check-in', r.lines[1], 'You took a moment to check in with yourself.')
-  eq('the coin is where the time went, in gold', [r.badge.glyph, r.badge.metal, r.badge.why], ['glyph:book', 'gold', 'MCAT practice'])
-  eq('other symbols to choose from', r.choices.map(c => c.glyph), ['glyph:book', 'glyph:dumbbell', 'glyph:trophy', 'glyph:moon'])
+  const r = G.dayRecap({ date: '2026-12-09', glyphOf, tasks: [task('MCAT practice', '07', 90, true, { icon: 'glyph:book' }), task('Gym', '17', 45, true)], checkins: [{ date: '2026-12-09', ts: '2026-12-09T09:00', mood: 4 }], activities: ['Dinner out'] })
+  eq('what was finished, logged and checked in, and nothing read into it', r.lines, ['You finished MCAT practice and Gym.', 'You logged Dinner out.', 'You checked in once.'])
+  eq('one line to end on', [r.kind, r.lift], ['allDone', PEACE])
+  eq('the coin: the task’s own icon, in silver, called what it is', [r.badge.glyph, r.badge.metal, r.badge.why], ['glyph:book', 'silver', 'Book'])
+  eq('other symbols, each named literally', r.choices.map(c => c.why), ['Book', 'Dumbbell', 'Moon', 'Star', 'Heart', 'Sun'])
 }
 {
-  const r = G.dayRecap({ date: '2026-12-09', glyphOf, tasks: [task('MCAT practice', '07', 90, false), task('Gym', '17', 45, true), task('Laundry', '19', 30, false)] })
-  eq('some done: only what was done is named', r.lines, ['You got Gym done.'])
-  eq('and the lift names it', /Gym/.test(r.lift), true)
-  eq('silver', [r.badge.glyph, r.badge.metal], ['glyph:dumbbell', 'silver'])
+  const r = G.dayRecap({ date: '2026-12-09', glyphOf, tasks: [task('A', '07', 30, true), task('B', '08', 30, true), task('C', '09', 30, true), task('D', '10', 30, true), task('Laundry', '19', 30, false)] })
+  eq('more than two: two names and how many more', r.lines, ['You finished A, B and 2 more.'])
+  eq('no clear symbol: the moon', [r.badge.glyph, r.badge.why, r.badge.metal], ['glyph:moon', 'Moon', 'silver'])
 }
 {
-  const r = G.dayRecap({ date: '2026-12-09', glyphOf, tasks: [task('MCAT practice', '07', 90, false)], checkins: [{ date: '2026-12-09', ts: '2026-12-09T15:00', mood: 2 }, { date: '2026-12-08', ts: '2026-12-08T15:00', mood: 5 }] })
-  eq('a heavy day is not called a productive one', [r.lines, /low|rough/i.test(r.lift), /proud|everything you/.test(r.lift)], [['You took a moment to check in with yourself.'], true, false])
-  eq('its coin is rose, with a heart', [r.badge.glyph, r.badge.metal], ['glyph:heart', 'rose'])
+  const low = [{ date: '2026-12-09', ts: '2026-12-09T15:00', mood: 2 }, { date: '2026-12-09', ts: '2026-12-09T20:00', mood: 1 }, { date: '2026-12-08', ts: '2026-12-08T15:00', mood: 5 }]
+  const r = G.dayRecap({ date: '2026-12-09', glyphOf, tasks: [task('MCAT practice', '07', 90, false)], checkins: low })
+  eq('a low day: the same plain count of check-ins, the same coin', [r.lines, r.kind, r.lift, r.badge.metal, r.badge.glyph], [['You checked in 2 times.'], 'heavy', PEACE, 'silver', 'glyph:moon'])
 }
 {
   const r = G.dayRecap({ date: '2026-12-09', glyphOf })
-  eq('nothing recorded: says so, kindly, and still a coin', [r.lines, r.badge.glyph, r.badge.metal], [['Not much got written down today.'], 'glyph:sparkle', 'rose'])
-  const up = G.dayRecap({ date: '2026-12-09', glyphOf, checkins: [{ date: '2026-12-09', ts: '2026-12-09T09:00', mood: 2 }, { date: '2026-12-09', ts: '2026-12-09T20:00', mood: 4 }] })
-  eq('a mood that rose is noticed', up.lines[0], 'You kept checking in with yourself, and the day ended lighter than it began.')
+  eq('nothing recorded: no list, just the line and a coin', [r.lines, r.lift, r.badge.glyph], [[], PEACE, 'glyph:moon'])
+  eq('a count with no names', [G.dayRecap({ date: '2026-12-09', loggedDone: 1 }).lines, G.dayRecap({ date: '2026-12-09', loggedDone: 4 }).lines], [['You checked off one item.'], ['You checked off 4 items.']])
+  const mix = G.dayRecap({ date: '2026-12-09', glyphOf, loggedDone: 3, tasks: [task('A', '07', 30, true), task('B', '08', 30, false)] })
+  eq('a log total is never put beside names it might not cover', mix.lines, ['You finished A.'])
 }
 
 console.log('\n— not claiming more than happened —')
 {
   const now = ms('2026-12-09T22:55')
-  const routine = { ...task('Bedtime routine', '23', 30, true), assumed: true }
+  const routine = task('Bedtime routine', '23', 30, true, { assumed: true })
   const early = G.dayRecap({ date: '2026-12-09', glyphOf, now, tasks: [routine] })
-  eq('a step the clock will tick at 11 is not finished at 10:55', [early.kind, early.lines], ['quiet', ['Not much got written down today.']])
+  eq('a step the clock will tick at 11 is not finished at 10:55', [early.kind, early.lines], ['quiet', []])
   eq('once its time is over it counts', G.dayRecap({ date: '2026-12-09', glyphOf, now: ms('2026-12-09T23:31'), tasks: [routine] }).kind, 'allDone')
   eq('a real tick counts whenever it was made', G.dayRecap({ date: '2026-12-09', glyphOf, now, tasks: [task('Bedtime routine', '23', 30, true)] }).kind, 'allDone')
   const r = G.dayRecap({ date: '2026-12-09', glyphOf, now, openUntimed: 1, tasks: [task('Study', '17', 45, true)] })
-  eq('an unticked thing with no time means the plan is not all done', [r.kind, r.lines[0]], ['mostDone', 'You got Study done.'])
+  eq('an unticked thing with no time means the plan is not all done', [r.kind, r.lines[0]], ['mostDone', 'You finished Study.'])
 }
 
 console.log('\n— your own words, by way of ChatGPT —')
 {
   const q = G.liftPrompt()
-  eq('the question names every kind of day and shows the lines in use', [G.LIFT_KINDS.every(([k]) => q.includes(`[${k}]`)), q.includes(G.DEFAULT_LIFTS.quiet[0]), /tell me honestly what you think/.test(q)], [true, true, true])
+  eq('the question names every kind of day and shows the line in use', [G.LIFT_KINDS.every(([k]) => q.includes(`[${k}]`)), q.includes(PEACE), /tell me honestly what you think/.test(q)], [true, true, true])
   const reply = 'Honestly, these read like a greeting card.\n\nHere you go:\n\n**[someDone]**\n1. "{it} is done. Nice."\n- Good job on {it}.\n\n[quiet]\nSleep.\n[notAKind]\nnot a kind of day, so not kept\n'
   const got = G.parseLiftReply(reply)
   eq('a pasted reply: only what is under a heading, cleaned up', [got.someDone, got.quiet.length, Object.keys(got)], [['{it} is done. Nice.', 'Good job on {it}.'], 1, ['someDone', 'quiet']])
   eq('the layout it is asked for, unfilled, is not taken as lines', G.parseLiftReply(q.slice(q.lastIndexOf('[heavyDone]'))), {})
   const r = G.dayRecap({ date: '2026-12-09', glyphOf, liftLines: got, tasks: [task('Gym', '17', 45, true), task('Laundry', '19', 30, false), task('Dishes', '20', 30, false)] })
   eq('your line is what gets said, with the task named', [r.kind, ['Gym is done. Nice.', 'Good job on Gym.'].includes(r.lift)], ['someDone', true])
-  eq('a kind you gave nothing for keeps Bloom’s', G.DEFAULT_LIFTS.allDone.includes(G.dayRecap({ date: '2026-12-09', glyphOf, liftLines: got, tasks: [task('Gym', '17', 45, true)] }).lift), true)
+  eq('a kind you gave nothing for keeps Bloom’s', G.dayRecap({ date: '2026-12-09', glyphOf, liftLines: got, tasks: [task('Gym', '17', 45, true)] }).lift, PEACE)
   eq('the question then shows your lines', G.liftPrompt(got).includes('Good job on {it}.'), true)
 }
 
@@ -96,9 +97,9 @@ console.log('\n— kept —')
 {
   const m = M.normalizeMind({ rules: { bedtime: '22:15', goodnight: false }, badges: { '2026-12-09': { glyph: 'glyph:book', metal: 'gold' } } })
   eq('your bedtime and switch are kept', [m.rules.bedtime, m.rules.goodnight], ['22:15', false])
-  eq('on by default at 11', [M.normalizeMind(null).rules.goodnight, M.normalizeMind(null).rules.bedtime], [true, '23:00'])
+  eq('no bedtime until you pick one, and nothing is due without it', [M.normalizeMind(null).rules.goodnight, M.normalizeMind(null).rules.bedtime, G.goodnightDue({ now: ms('2026-12-09T22:58'), bedtime: '' }), G.upcomingGoodnights({ now: ms('2026-12-09T12:00'), bedtime: '' })], [true, '', null, []])
   eq('coins are history: never pruned', Object.keys(M.pruneMind(m, ms('2028-01-01T00:00')).badges), ['2026-12-09'])
-  eq('a coin with no symbol is no coin', [G.normalizeBadge({ metal: 'gold' }), G.normalizeBadge({ glyph: 'glyph:sun', metal: 'tin' }).metal], [null, 'gold'])
+  eq('a coin with no symbol is no coin', [G.normalizeBadge({ metal: 'gold' }), G.normalizeBadge({ glyph: 'glyph:sun', metal: 'tin' }).metal], [null, 'silver'])
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

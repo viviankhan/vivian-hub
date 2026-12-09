@@ -38,7 +38,7 @@ export const DEFAULT_MIND_RULES = {
   music: true,
   logPlaces: true,
   goodnight: true,           // a recap and a goodnight, five minutes before bedtime (lib/goodnight.js)
-  bedtime: '23:00',
+  bedtime: '',               // unset until you pick one; nothing is shown or sent before that
 }
 
 const hhmm = (t, fb) => (/^\d{1,2}:\d{2}$/.test(String(t || '')) ? t : fb)

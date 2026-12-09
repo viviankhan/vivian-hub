@@ -5,13 +5,13 @@
 const EDIT_LOG = [
   {
     date: '2026-12-09',
-    summary: 'Goodnight: your day, a kind word, and a coin for the calendar',
+    summary: 'Goodnight: your day, a goodnight, and a coin for the calendar',
     changes: [
-      'Five minutes before your bedtime Bloom brings up your day: what you finished, what you made time for, your check-ins, and one short line to end on: a plain observation or a simple goodnight. It doesn\'t tell you how the day was or how to feel about it, and never lists what was missed',
-      'Tap Goodnight and the screen turns to night, "Goodnight" fades in, and the day\'s coin comes up: a metal coin with a symbol for the day struck into it. It turns and catches the light as you tilt your phone or move the mouse (an iPhone asks once to allow motion), and sways gently if neither is available',
-      'The coin is the day\'s badge. On the Calendar it fills that day under its number; hover the day or select it and the coin lifts away to show what was on it. Bloom picks the symbol from where your finished time went, and you can tap a different one under the coin',
-      'The goodnight line can be in words you chose. In the same settings, "Copy the question" copies a question for ChatGPT: it asks what it thinks of the current lines and has it write new ones. Paste its whole reply back and Bloom keeps the lines and ignores the rest. "Use Bloom\'s own" goes back',
-      'Set your bedtime, switch it off, or see tonight\'s early in How you\'re running → settings → Sleep & evenings. It defaults to 11:00 PM. With reminders on, your phone gets "Almost bedtime" at the same moment',
+      'Set a bedtime in How you\'re running → settings → Sleep & evenings. Five minutes before it, Bloom shows a short recap: what you finished, what was logged, how many times you checked in, and one line to end on. Nothing happens until you pick a time',
+      'Choose Goodnight or Not tonight. Goodnight turns the screen to night and brings up the day\'s coin: a silver coin with a symbol for the day. It catches the light as you move the mouse, or as you tilt your phone once you tap "Enable tilt". With reduced motion on it stays still',
+      'The coin is saved to your calendar, under that day\'s number. Hover the day, tap it, or press Enter on it to see what was on it instead. The symbol is a finished task\'s own icon when it has one, otherwise the moon; "Change symbol" offers others',
+      'The closing line can be your own words: "Goodnight wording" in the same settings copies a question for ChatGPT and takes its reply back',
+      'With reminders on, your phone gets "Goodnight from Bloom" at the same moment',
     ]
   },
   {

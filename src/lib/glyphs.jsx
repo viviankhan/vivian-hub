@@ -308,6 +308,20 @@ const GLYPH_INDEX = ICON_ALL.map(it => ({
 // path. If nothing matches there, fall back to scoring meaningful words against
 // every glyph's name + keywords (exact stem hit counts most). Returns
 // "glyph:<id>" or null when there's no confident match.
+// The icon a title clearly means, or null. Only the direct INTENT map, and not
+// through words that mean many things ("practice" is not music when it is MCAT
+// practice). Used where a wrong guess is worse than none: the day's coin.
+const VAGUE = new Set(['practice', 'play', 'show', 'time', 'date', 'event', 'done', 'complete', 'finish', 'find', 'search', 'focus', 'goal', 'text', 'message', 'talk', 'order', 'move', 'moving', 'important', 'wait', 'think', 'thinking', 'video', 'series', 'stream', 'social', 'habit', 'priority', 'urgent', 'favorite', 'objective', 'milestone'])
+export function confidentGlyph(title) {
+  const raw = (title || '').toLowerCase().match(/[a-z]+/g) || []
+  for (const w of raw) {
+    if (w.length < 2 || STOPWORDS.has(w) || VAGUE.has(w)) continue
+    const hit = INTENT[w] || (!VAGUE.has(stem(w)) && INTENT[stem(w)])
+    if (hit && (ICONS[hit] || GLYPHS[hit])) return 'glyph:' + hit
+  }
+  return null
+}
+
 export function suggestGlyph(title) {
   const raw = (title || '').toLowerCase().match(/[a-z]+/g) || []
   const meaningful = raw.filter(w => w.length >= 2 && !STOPWORDS.has(w))

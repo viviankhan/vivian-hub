@@ -1185,12 +1185,13 @@ export default function App() {
     const at = (time) => { const [y, m, d] = date.split('-').map(Number); const [h, mi] = String(time).split(':').map(Number); return new Date(y, m - 1, d, h, mi || 0).getTime() }
     const readDay = (k, fb) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb } catch { return fb } }
     const catName = (id) => { const c = categories.find(x => x.id === id); return c ? (c.name || c.label || '') : '' }
+    const catIcon = (id) => categories.find(x => x.id === id)?.icon || ''
     const out = []
     for (const c of commitments) {
       if (c.date !== date || !c.time) continue
       const m = commitmentMeta[c.id] || {}
       const startMs = at(c.time)
-      out.push({ key: `${date}_${c.id}`, id: c.id, kind: 'commitment', date, title: c.text || 'Task', cat: c.cat || '', catName: catName(c.cat),
+      out.push({ key: `${date}_${c.id}`, id: c.id, kind: 'commitment', date, title: c.text || 'Task', cat: c.cat || '', catName: catName(c.cat), icon: m.icon || catIcon(c.cat),
         block: !!m.block, place: Number.isFinite(m.location?.lat) ? m.location : null,
         startMs, endMs: startMs + (c.durationMins || DEFAULT_TASK_MINS) * 60000,
         hasRecord: !!c.done || c.id in completions, done: !!c.done || !!completions[c.id], auto: !!m.autoComplete || (!!m.routine && routineIdSet.has(m.routine)) })
@@ -1202,7 +1203,7 @@ export default function App() {
       const ov = shifts[o.id]
       const startMs = Number.isFinite(ov) ? at(`${Math.floor(ov / 60)}:${ov % 60}`) : at(o._time)
       // Ticked, or answered some other way (skipped on purpose): not a miss.
-      out.push({ key: `${date}_${o.id}`, id: o.id, kind: 'recurring', date, title: o.title || o.text || 'Task', cat: o.cat || '', catName: catName(o.cat),
+      out.push({ key: `${date}_${o.id}`, id: o.id, kind: 'recurring', date, title: o.title || o.text || 'Task', cat: o.cat || '', catName: catName(o.cat), icon: o.icon || catIcon(o.cat),
         block: !!o.block, place: Number.isFinite(o.location?.lat) ? o.location : null,
         startMs, endMs: startMs + (o._dur || DEFAULT_TASK_MINS) * 60000,
         hasRecord: `${date}_${o.id}` in completions, done: !!completions[`${date}_${o.id}`], auto: !!o.autoComplete || (!!o.routine && routineIdSet.has(o.routine)) })

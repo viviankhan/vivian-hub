@@ -20,11 +20,12 @@ const MIN = 60000
 export const GOODNIGHT_LEAD_MIN = 5
 // Open Bloom up to this long after bedtime and the goodnight is still there.
 export const GOODNIGHT_OPEN_MIN = 180
-export const DEFAULT_BEDTIME = '23:00'
+// No bedtime until you set one: Bloom doesn't guess when you go to bed.
+const HHMM = /^\d{1,2}:\d{2}$/
 
 // The bedtime that ends the day `date`. A time from noon on is that evening;
 // before noon it is the small hours after it (00:30 ends the day before).
-export function bedMsFor(date, bedtime = DEFAULT_BEDTIME) {
+export function bedMsFor(date, bedtime) {
   // By the wall clock, not by minutes added to midnight, so it stays at the time
   // you set on the nights the clocks change.
   return atHour(date, 24 + clockOffsetMins(bedtime) / 60)
@@ -32,7 +33,8 @@ export function bedMsFor(date, bedtime = DEFAULT_BEDTIME) {
 
 // Is it time? → { date, at, bedMs } for the day being closed, or null.
 //   seen(date) → true once that day's goodnight was said or waved off
-export function goodnightDue({ now = Date.now(), bedtime = DEFAULT_BEDTIME, seen = () => false } = {}) {
+export function goodnightDue({ now = Date.now(), bedtime = '', seen = () => false } = {}) {
+  if (!HHMM.test(String(bedtime || ''))) return null
   const today = dayKeyOf(now)
   for (const date of [today, shiftDay(today, -1)]) {
     const bedMs = bedMsFor(date, bedtime), at = bedMs - GOODNIGHT_LEAD_MIN * MIN
@@ -42,7 +44,8 @@ export function goodnightDue({ now = Date.now(), bedtime = DEFAULT_BEDTIME, seen
 }
 
 // The goodnights still ahead, for the notification queue: [{ date, at }].
-export function upcomingGoodnights({ now = Date.now(), bedtime = DEFAULT_BEDTIME, days = 7, seen = () => false } = {}) {
+export function upcomingGoodnights({ now = Date.now(), bedtime = '', days = 7, seen = () => false } = {}) {
+  if (!HHMM.test(String(bedtime || ''))) return []
   const out = [], today = dayKeyOf(now)
   for (let i = -1; i < days; i++) {
     const date = shiftDay(today, i), at = bedMsFor(date, bedtime) - GOODNIGHT_LEAD_MIN * MIN
@@ -52,12 +55,21 @@ export function upcomingGoodnights({ now = Date.now(), bedtime = DEFAULT_BEDTIME
 }
 
 // ── The coin ───────────────────────────────────────────────────
-// Three metals. They are looks, not ranks: none of them is a lesser day.
-export const METALS = ['gold', 'silver', 'rose']
+// A memento of the day, not a score for it: every day's coin is the same
+// brushed silver unless you give one another finish. Gold and rose are kept
+// as finishes, not as ranks.
+export const METALS = ['silver', 'gold', 'rose']
+// What a symbol is called, said literally: 'glyph:book' → 'Book'.
+export const glyphLabel = (glyph) => {
+  const id = String(glyph || '').replace(/^glyph:/, '').replace(/[-_]+/g, ' ').trim()
+  return id ? id[0].toUpperCase() + id.slice(1) : ''
+}
 export const normalizeBadge = (b) => {
   if (!b || typeof b !== 'object' || typeof b.glyph !== 'string' || !b.glyph) return null
-  return { glyph: b.glyph, metal: METALS.includes(b.metal) ? b.metal : 'gold', why: String(b.why || ''), at: Number(b.at) || 0 }
+  return { glyph: b.glyph, metal: METALS.includes(b.metal) ? b.metal : 'silver', why: String(b.why || glyphLabel(b.glyph)), at: Number(b.at) || 0 }
 }
+// Symbols always offered, after the ones the day's own tasks suggest.
+const STOCK_SYMBOLS = ['glyph:moon', 'glyph:star', 'glyph:heart', 'glyph:sun']
 
 const list = (names) => (names.length <= 2 ? names.join(' and ') : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`)
 const pick = (arr, date) => arr[[...String(date)].reduce((a, c) => a + c.charCodeAt(0), 0) % arr.length]
@@ -75,46 +87,12 @@ export const LIFT_KINDS = [
   ['cared', 'nothing got finished, but I checked in on my mood or went somewhere'],
   ['quiet', 'nothing was recorded at all'],
 ]
-// Bloom's own lines. One grounded observation or a plain goodnight: the recap
-// has already said what happened, so the line doesn't interpret the day, say
-// how to feel about it, or grant anything.
-export const DEFAULT_LIFTS = {
-  heavyDone: [
-    'It was a low day, and you finished {it}. I hope it feels good to have that done.',
-    '{it} is finished. I hope the last few minutes of the day feel a little easier.',
-    'You got {it} done on a day you felt low. Sleep well.',
-  ],
-  heavy: [
-    'It was a low day. I hope it feels good to get under the covers.',
-    'You felt low today. I hope the room feels peaceful when you turn out the light.',
-    'Today felt rough. I hope sleep comes easily tonight.',
-  ],
-  allDone: [
-    'You finished everything you planned today. That’s a satisfying place to stop.',
-    'Your whole plan is done. Enjoy that little moment of looking back and seeing it finished.',
-    'Everything on today’s list is checked off. Sleep well.',
-  ],
-  mostDone: [
-    'You got a lot of your plan done today, including {it}. I hope that feels good.',
-    'Most of what you planned got done today. Take a second to enjoy that.',
-    '{it} was one of several things you finished today. That’s a good feeling to end on.',
-  ],
-  someDone: [
-    '{it} is done. It’s nice to be able to say that at the end of the day.',
-    'You finished {it} today. I hope there was a satisfying moment when you knew it was done.',
-    'Today included a finished {it}. Sleep well.',
-  ],
-  cared: [
-    'I hope there was a moment today that felt good to you.',
-    'I hope something from today makes you smile when it comes back to you.',
-    'The day is winding down. I hope the next few minutes feel easy.',
-  ],
-  quiet: [
-    'Goodnight. I hope you’re comfortable and warm.',
-    'I hope it feels good to put your head on the pillow.',
-    'I hope you get a good, deep sleep tonight.',
-  ],
-}
+// Bloom's own line. The recap has already said what happened, so the line
+// doesn't repeat it, interpret the day, say how to feel, or grant anything.
+// For now it is the same for every kind of day (ChatGPT's direction, thread
+// #2); the kinds stay so your own lines in settings can differ by day.
+export const DEFAULT_LIFT = 'I hope the rest of your evening is peaceful.'
+export const DEFAULT_LIFTS = Object.fromEntries(LIFT_KINDS.map(([k]) => [k, [DEFAULT_LIFT]]))
 const KIND_IDS = LIFT_KINDS.map(k => k[0])
 export function normalizeLiftLines(v) {
   const out = {}
@@ -170,64 +148,58 @@ export function parseLiftReply(text) {
 }
 
 // The day, said back.
-//   tasks:      the day's planned things [{ title, startMs, endMs, done }] (no time blocks)
+//   tasks:      the day's planned things [{ title, startMs, endMs, done, assumed, icon }] (no time blocks)
 //   checkins:   wellness check-ins [{ date, ts, mood, moodFine }]   (mood 1 low … 5 high)
 //   activities: names of things Bloom logged from places that day ['Gym', …]
 //   openUntimed: how many things on the day with no time are still unticked (they are part of the plan too)
 //   now:        the moment of asking, for tasks the clock ticks
-//   loggedDone: how many things the done-log holds for the day (ticks with no time on the plan)
+//   loggedDone: how many things the done-log holds for the day. Only used when no
+//               finished task can be named: the log and the plan can't be matched up
+//               safely, so a total is never put beside names it might not cover.
 //   liftLines:  your own lines per kind of day { kind: [..] } (see LIFT_KINDS), or null
-//   glyphOf:    (title) → 'glyph:<id>' | null     (lib/glyphs.jsx suggestGlyph)
-// → { date, lines: [..], lift, badge: { glyph, metal, why }, choices: [{ glyph, why }] }
+//   glyphOf:    (title) → 'glyph:<id>' | null, only when the title clearly means one
+//               (lib/glyphs.jsx confidentGlyph)
+// → { date, lines: [..] (0–3), lift, kind, badge: { glyph, metal, why }, choices: [{ glyph, why }] }
 export function dayRecap({ date, tasks = [], checkins = [], activities = [], loggedDone = 0, openUntimed = 0, now = Date.now(), glyphOf = () => null, liftLines = null } = {}) {
   const planned = (tasks || []).filter(t => t && !t.block)
   // A task ticked by the clock (t.assumed: a routine step, something inside a
   // block) only counts once its time is over; a real tick counts at once.
   const done = planned.filter(t => t.done && (!t.assumed || (t.endMs ?? t.startMs) <= now))
-  const doneCount = Math.max(done.length, Number(loggedDone) || 0)
+  const logged = done.length ? 0 : Math.max(0, Math.floor(Number(loggedDone) || 0))
+  const anyDone = done.length > 0 || logged > 0
   const allDone = planned.length > 0 && done.length === planned.length && !(Number(openUntimed) > 0)
-  const mine = (checkins || []).filter(c => c && c.date === date && (c.moodFine ?? c.mood) != null)
-    .sort((a, b) => String(a.ts || '').localeCompare(String(b.ts || '')))
-  const moods = mine.map(c => Number(c.moodFine ?? c.mood)).filter(Number.isFinite)
+  const moods = (checkins || []).filter(c => c && c.date === date && (c.moodFine ?? c.mood) != null)
+    .map(c => Number(c.moodFine ?? c.mood)).filter(Number.isFinite)
   const avg = mean(moods)
-  const rose = moods.length >= 2 && moods[moods.length - 1] - moods[0] >= 1
   const acts = [...new Set((activities || []).map(a => String(a || '').trim()).filter(Boolean))]
   const heavy = avg != null && avg <= 2.2
-  const quiet = doneCount === 0 && !acts.length
-
-  // The thing most of the done time went on: named in the lift, so it is about
-  // this day and not any day.
+  // The thing most of the done time went on; {it} in a line of your own.
   const top = [...done].sort((a, b) => ((b.endMs ?? b.startMs) - b.startMs) - ((a.endMs ?? a.startMs) - a.startMs))[0]?.title || ''
 
+  // What was recorded, and nothing read into it.
   const lines = []
-  if (allDone) lines.push(`You did everything you planned: ${list(done.map(t => t.title))}.`)
-  else if (done.length === 1 && doneCount === 1) lines.push(`You got ${done[0].title} done.`)
-  else if (done.length) lines.push(`You got ${doneCount} things done: ${list(done.map(t => t.title))}.`)
-  else if (doneCount) lines.push(`You ticked off ${doneCount} thing${doneCount === 1 ? '' : 's'}.`)
-  if (acts.length) lines.push(`Also today: ${list(acts)}.`)
-  if (moods.length) lines.push(rose ? 'You kept checking in with yourself, and the day ended lighter than it began.' : moods.length === 1 ? 'You took a moment to check in with yourself.' : `You checked in with yourself ${moods.length} times.`)
-  if (!lines.length) lines.push('Not much got written down today.')
+  if (done.length) lines.push(`You finished ${list(done.map(t => t.title))}.`)
+  else if (logged) lines.push(logged === 1 ? 'You checked off one item.' : `You checked off ${logged} items.`)
+  if (acts.length) lines.push(`You logged ${list(acts)}.`)
+  if (moods.length) lines.push(moods.length === 1 ? 'You checked in once.' : `You checked in ${moods.length} times.`)
 
-  // The lift: one line for the kind of day it was, from your own lines for
-  // that kind if you have given any (liftLines), else Bloom's.
+  // The closing line, from your own lines for this kind of day if you have
+  // given any (liftLines), else Bloom's.
   const ratio = planned.length ? done.length / planned.length : 0
-  const kind = heavy && doneCount ? 'heavyDone' : heavy ? 'heavy' : allDone ? 'allDone' : ratio >= 0.6 ? 'mostDone' : doneCount ? 'someDone' : (moods.length || acts.length) ? 'cared' : 'quiet'
+  const kind = heavy && anyDone ? 'heavyDone' : heavy ? 'heavy' : allDone ? 'allDone' : ratio >= 0.6 ? 'mostDone' : anyDone ? 'someDone' : (moods.length || acts.length) ? 'cared' : 'quiet'
   const pool = Array.isArray(liftLines?.[kind]) && liftLines[kind].length ? liftLines[kind] : DEFAULT_LIFTS[kind]
   const lift = pick(pool, date).replaceAll('{it}', top || 'what you did')
 
-  // Symbols the day could wear: where the done time went, then what was
-  // logged from places, then one for how the day went, then the moon.
+  // The symbol: a finished task's own icon, or one its title clearly means,
+  // weighted by the time it took; otherwise the moon. The rest are offered
+  // under "Change symbol", each called what it is.
   const weight = new Map()
-  const add = (glyph, mins, why) => { if (!glyph) return; const w = weight.get(glyph) || { glyph, mins: 0, why }; w.mins += mins; weight.set(glyph, w) }
-  for (const t of done) add(glyphOf(t.title), Math.max(5, Math.round(((t.endMs ?? t.startMs) - t.startMs) / MIN) || 30), t.title)
-  for (const a of acts) add(glyphOf(a), 20, a)
-  const choices = [...weight.values()].sort((a, b) => b.mins - a.mins).slice(0, 3).map(({ glyph, why }) => ({ glyph, why }))
-  const push = (glyph, why) => { if (!choices.some(c => c.glyph === glyph)) choices.push({ glyph, why }) }
-  if (allDone) push('glyph:trophy', 'Everything planned, done')
-  else if (heavy) push('glyph:heart', 'A day you were gentle through')
-  else if (avg != null && avg >= 4) push('glyph:sun', 'A bright day')
-  else push('glyph:sparkle', 'A day of your own')
-  push('glyph:moon', 'A day put to bed')
-  const metal = heavy || (quiet && !moods.length) ? 'rose' : (allDone || ratio >= 0.6) ? 'gold' : 'silver'
-  return { date, lines: lines.slice(0, 3), lift, kind, badge: { ...choices[0], metal }, choices: choices.slice(0, 5) }
+  const add = (glyph, mins) => { if (typeof glyph !== 'string' || !glyph.startsWith('glyph:')) return; weight.set(glyph, (weight.get(glyph) || 0) + mins) }
+  for (const t of done) add(String(t.icon || '').startsWith('glyph:') ? t.icon : glyphOf(t.title), Math.max(5, Math.round(((t.endMs ?? t.startMs) - t.startMs) / MIN) || 30))
+  for (const a of acts) add(glyphOf(a), 20)
+  const glyphs = [...weight.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([g]) => g)
+  const suggested = glyphs[0] || 'glyph:moon'
+  for (const g of STOCK_SYMBOLS) if (!glyphs.includes(g)) glyphs.push(g)
+  const choices = glyphs.slice(0, 6).map(glyph => ({ glyph, why: glyphLabel(glyph) }))
+  return { date, lines: lines.slice(0, 3), lift, kind, badge: { glyph: suggested, why: glyphLabel(suggested), metal: 'silver' }, choices }
 }

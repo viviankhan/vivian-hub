@@ -5,7 +5,8 @@
 // Small and still on the calendar. Large and `live` at goodnight, where it
 // turns in 3D and the light slides across it as you tilt the phone, or as the
 // mouse moves on a computer. With neither (no motion sensor, or motion not
-// allowed) it sways slowly by itself, so it always catches the light.
+// allowed) it sways slowly by itself, so it always catches the light. With
+// reduced motion asked for, it doesn't move at all.
 //
 // The look is all CSS (.coin in styles/index.css), driven by two numbers this
 // component keeps up to date: --tx and --ty, each -1 … 1.
@@ -13,14 +14,17 @@
 import { useEffect, useRef } from 'react'
 import { Icon } from './IconPicker.jsx'
 
-// iPhones only report tilt after you say yes, and only ask from a tap. Call
-// this from the tap that brings the coin up. Elsewhere there is nothing to ask.
-export function askTilt() {
-  try {
-    const D = typeof window !== 'undefined' ? window.DeviceOrientationEvent : null
-    if (D && typeof D.requestPermission === 'function') D.requestPermission().catch(() => {})
-  } catch {}
+// iPhones only report tilt after you say yes, and only ask from a tap.
+// needsTiltPermission() says whether this device is one of those; askTilt()
+// asks, from that tap, and resolves true when it was allowed.
+export function needsTiltPermission() {
+  // Only on something held in the hand: a computer with a mouse has nothing to tilt.
+  try { return typeof window !== 'undefined' && typeof window.DeviceOrientationEvent?.requestPermission === 'function' && window.matchMedia('(pointer: coarse)').matches } catch { return false }
 }
+export async function askTilt() {
+  try { return (await window.DeviceOrientationEvent.requestPermission()) === 'granted' } catch { return false }
+}
+const stillPlease = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches } catch { return false } }
 
 const clamp = (n) => Math.max(-1, Math.min(1, n))
 
@@ -28,7 +32,8 @@ export default function DayCoin({ glyph, metal = 'gold', size = 120, live = fals
   const ref = useRef(null)
   useEffect(() => {
     const el = ref.current
-    if (!live || !el) return
+    // Reduced motion: the coin stays still, whatever the mouse or the phone does.
+    if (!live || !el || stillPlease()) return
     let raf = 0, tx = 0, ty = 0, rest = null
     const paint = () => { raf = 0; el.style.setProperty('--tx', tx.toFixed(3)); el.style.setProperty('--ty', ty.toFixed(3)); el.classList.add('held') }
     const set = (x, y) => { tx = clamp(x); ty = clamp(y); if (!raf) raf = requestAnimationFrame(paint) }

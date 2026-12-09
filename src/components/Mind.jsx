@@ -41,10 +41,10 @@ import {
   justWoke, dayKeyOf, shiftDay, atHour, fmtClock, fmtOffset, srcWord, clockOffsetMins,
 } from '../lib/sleep.js'
 import { normalizeMind, pruneMind, missedTasks, isStudy, lateArrivals, nextPrompt, promptAbout } from '../lib/mind.js'
-import { goodnightDue, upcomingGoodnights, dayRecap, normalizeBadge, GOODNIGHT_LEAD_MIN, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
+import { goodnightDue, upcomingGoodnights, dayRecap, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
 import { setExtraReminders } from '../lib/notifications.js'
-import { suggestGlyph } from '../lib/glyphs.jsx'
-import DayCoin, { askTilt } from './DayCoin.jsx'
+import { confidentGlyph } from '../lib/glyphs.jsx'
+import DayCoin, { askTilt, needsTiltPermission } from './DayCoin.jsx'
 import { Icon } from './IconPicker.jsx'
 import { scoreDay, currentRead, readLine, median, STATES, STATE_META, NIGHT_REASONS, RESTED } from '../lib/phase.js'
 
@@ -422,7 +422,7 @@ export function useMindWatch({
       activities: (timeLogs || []).filter(t => t.via === 'place' && t.date === nightDate).map(t => t.title),
       loggedDone: (log || []).filter(e => (e.date || (e.ts ? String(e.ts).slice(0, 10) : '')) === nightDate).length,
       openUntimed: openUntimedRef.current ? openUntimedRef.current(nightDate) : 0, now,
-      glyphOf: suggestGlyph, liftLines: normalizeLiftLines(mind.liftLines),
+      glyphOf: confidentGlyph, liftLines: normalizeLiftLines(mind.liftLines),
     })
   }, [nightDate, !!mind, mind?.liftLines, planVer, checkins, timeLogs, log, Math.floor(now / 60000)])   // eslint-disable-line react-hooks/exhaustive-deps
   const saveBadge = useCallback((date, badge) => saveMind(m => ({ ...m, badges: { ...(m.badges || {}), [date]: { ...badge, at: Date.now() } } })), [saveMind])
@@ -432,8 +432,8 @@ export function useMindWatch({
   useEffect(() => {
     if (!mind) return
     setExtraReminders('goodnight', !rules.goodnight ? [] : upcomingGoodnights({ now: Date.now(), bedtime: rules.bedtime, seen: nightSeen }).map(g => ({
-      id: `goodnight:${g.date}`, at: g.at, name: '🌙 Almost bedtime',
-      body: 'Your day is ready to look back on, with tonight’s coin.', url: import.meta.env.BASE_URL || '/',
+      id: `goodnight:${g.date}`, at: g.at, name: 'Goodnight from Bloom',
+      body: 'Your evening recap is ready.', url: import.meta.env.BASE_URL || '/',
     })))
   }, [!!mind, nightQueueKey])   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -582,40 +582,76 @@ function BodySheet({ ask, effects, running, onSave, onLater, onNever }) {
 }
 
 // ── Goodnight ──────────────────────────────────────────────────
-// Two screens in one sheet. First the day: what happened, and a line to take
-// to bed. Then, on "Goodnight", the sheet turns to night, the word fades in,
-// and the day's coin comes up after it. That tap is also what lets an iPhone
-// report its tilt, so the coin can move with the phone. The coin is saved as
-// the day's badge the moment it appears; tapping another symbol swaps it.
+// Two screens in one sheet, over a backdrop dark enough that the day behind
+// it can't be read. First the day: what was recorded, and one line to end on,
+// with Goodnight and Not tonight side by side. Then the sheet turns to night
+// and the day's coin comes up within about a second; Done is there from the
+// first frame. The coin is saved as the day's badge the moment it appears.
+// "Change symbol" offers others, each called what it is. Tilt is never asked
+// for unprompted: where a phone needs permission, "Enable tilt" asks.
+//
+// It is a modal: focus moves into it and stays there, Escape leaves it (Not
+// tonight on the first screen, Done on the second), and focus goes back to
+// where it was.
 function GoodnightSheet({ recap, saved, onGoodnight, onPick, onSkip, onClose }) {
   const [night, setNight] = useState(false)
   const [badge, setBadge] = useState(saved || recap.badge)
+  const [picking, setPicking] = useState(false)
+  const [tilt, setTilt] = useState(() => (needsTiltPermission() ? 'ask' : 'none'))
+  const sheet = useRef(null)
   const day = new Date(recap.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
-  const go = () => { askTilt(); setNight(true); onGoodnight(badge) }
+  const go = () => { setNight(true); onGoodnight(badge) }
   const pick = (c) => { const next = { ...c, metal: badge.metal }; setBadge(next); onPick(next) }
+  const leave = night ? onClose : onSkip
+  const leaveRef = useRef(leave)
+  leaveRef.current = leave
+  useEffect(() => {
+    const was = document.activeElement
+    return () => { try { was?.focus?.() } catch {} }
+  }, [])
+  // Each screen starts with focus on its main button.
+  useEffect(() => { sheet.current?.querySelector('[data-autofocus]')?.focus() }, [night])
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); leaveRef.current(); return }
+      if (e.key !== 'Tab' || !sheet.current) return
+      const stops = [...sheet.current.querySelectorAll('button, [href], input, textarea, [tabindex]:not([tabindex="-1"])')].filter(el => !el.disabled)
+      if (!stops.length) return
+      const first = stops[0], last = stops[stops.length - 1], at = document.activeElement
+      if (!sheet.current.contains(at)) { e.preventDefault(); first.focus() }
+      else if (e.shiftKey && at === first) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus() }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
   return (
-    <div className="mind-scrim">
-      <div className={`mind-sheet gn-sheet ${night ? 'night' : ''}`} role="dialog" aria-label="Goodnight" data-testid="goodnight">
+    <div className="mind-scrim gn-scrim">
+      <div ref={sheet} className={`mind-sheet gn-sheet ${night ? 'night' : ''}`} role="dialog" aria-modal="true" aria-label={night ? 'Goodnight' : 'Your day'} data-testid="goodnight">
         {!night ? (<>
           <div className="mind-kicker">{day}</div>
           <div className="mind-title">Your day</div>
-          <ul className="mind-list" data-testid="goodnight-lines">{recap.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+          {recap.lines.length > 0 && <ul className="mind-list" data-testid="goodnight-lines">{recap.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>}
           <p className="gn-lift" data-testid="goodnight-lift">{recap.lift}</p>
-          <button type="button" className="rail-log" data-testid="goodnight-go" onClick={go}>Goodnight</button>
-          <div className="mind-links"><button type="button" className="mind-link" data-testid="goodnight-skip" onClick={onSkip}>Not tonight</button></div>
+          <div className="gn-choices">
+            <button type="button" className="rail-log gn-no" data-testid="goodnight-skip" onClick={onSkip}>Not tonight</button>
+            <button type="button" className="rail-log" data-autofocus data-testid="goodnight-go" onClick={go}>Goodnight</button>
+          </div>
         </>) : (<>
           <div className="gn-word" data-testid="goodnight-word">Goodnight</div>
-          <div className="gn-coin" data-testid="goodnight-coin"><DayCoin glyph={badge.glyph} metal={badge.metal} size={132} live /></div>
-          <div className="gn-after">
-            <p className="gn-why">Today’s coin{badge.why ? <>: <b>{badge.why}</b></> : ''}. It’s on your calendar now.</p>
-            {recap.choices.length > 1 && <div className="gn-picks" role="group" aria-label="A different symbol">
-              {recap.choices.map(c => (
-                <button key={c.glyph} type="button" className={`gn-pick ${c.glyph === badge.glyph ? 'on' : ''}`} aria-pressed={c.glyph === badge.glyph} aria-label={c.why} title={c.why} onClick={() => pick(c)}>
-                  <Icon value={c.glyph} size={22} />
-                </button>
-              ))}
-            </div>}
-            <div className="mind-links"><button type="button" className="mind-link" data-testid="goodnight-close" onClick={onClose}>Sleep well</button></div>
+          <div className="gn-coin" data-testid="goodnight-coin"><DayCoin key={tilt} glyph={badge.glyph} metal={badge.metal} size={132} live /></div>
+          <p className="gn-why" data-testid="goodnight-saved">Saved to your calendar.</p>
+          {picking && <div className="gn-picks" role="group" aria-label="Symbol">
+            {recap.choices.map(c => (
+              <button key={c.glyph} type="button" className={`gn-pick ${c.glyph === badge.glyph ? 'on' : ''}`} aria-pressed={c.glyph === badge.glyph} onClick={() => pick(c)}>
+                <Icon value={c.glyph} size={22} /><span>{c.why}</span>
+              </button>
+            ))}
+          </div>}
+          <button type="button" className="rail-log gn-done" data-autofocus data-testid="goodnight-close" onClick={onClose}>Done</button>
+          <div className="mind-links">
+            {!picking && <button type="button" className="mind-link" data-testid="goodnight-change" onClick={() => setPicking(true)}>Change symbol</button>}
+            {tilt === 'ask' && <button type="button" className="mind-link" data-testid="goodnight-tilt" onClick={async () => setTilt((await askTilt()) ? 'on' : 'no')}>Enable tilt</button>}
           </div>
         </>)}
       </div>
@@ -1159,10 +1195,10 @@ function MindSettings({ rules, onRules, onGoodnight, liftLines = null, onLiftLin
           extra={<input type="time" className="mind-time" value={rules.lateAfter} aria-label="Late after" onChange={e => e.target.value && onRules({ lateAfter: e.target.value })} />}>Late nights past</Toggle>
       </Section>
 
-      <Section id="night" open={open} onOpen={go} testid="ms-night" title="Sleep & evenings" summary={`${rules.sleepNeedHours}h sleep · goodnight ${rules.goodnight ? fmtOffset(clockOffsetMins(rules.bedtime)) : 'off'}`}>
+      <Section id="night" open={open} onOpen={go} testid="ms-night" title="Sleep & evenings" summary={`${rules.sleepNeedHours}h sleep · bedtime ${!rules.goodnight ? 'off' : rules.bedtime ? fmtOffset(clockOffsetMins(rules.bedtime)) : 'not set'}`}>
         <Toggle on={rules.goodnight} onChange={v => onRules({ goodnight: v })}
-          extra={<input type="time" className="mind-time" value={rules.bedtime} aria-label="Bedtime" data-testid="ms-bedtime" onChange={e => e.target.value && onRules({ bedtime: e.target.value })} />}
-          more={`${GOODNIGHT_LEAD_MIN} minutes before this, Bloom looks back over the day with you, then says goodnight with a coin for the day. The coin is kept on your calendar. With reminders on, your phone is told too.`}>Goodnight before bed at</Toggle>
+          extra={<input type="time" className="mind-time" value={rules.bedtime} aria-label="Bedtime" data-testid="ms-bedtime" onChange={e => onRules({ bedtime: e.target.value })} />}
+          more="Bloom shows a short recap and a calendar coin five minutes before your bedtime. If notifications are on, you’ll get a reminder.">Bedtime</Toggle>
         {onGoodnight && <div className="mind-links left"><button type="button" className="mind-link" data-testid="ms-goodnight-now" onClick={onGoodnight}>Show tonight’s now</button></div>}
         {onLiftLines && <LiftWords liftLines={liftLines} onLiftLines={onLiftLines} />}
         <Toggle on={rules.nightReport} onChange={v => onRules({ nightReport: v })}
