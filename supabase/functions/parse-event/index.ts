@@ -115,7 +115,7 @@ const RESPONSE_SCHEMA = {
   required: ['summary', 'actions'],
 }
 
-type Task = { id: string; title: string; date?: string; time?: string; done?: boolean; subtasks?: { text: string; done: boolean }[] }
+type Task = { id: string; title: string; date?: string; time?: string; done?: boolean; subtasks?: { text: string; done: boolean }[]; categoryIds?: string[]; durationMins?: number; fixed?: boolean; note?: string }
 
 // The platform ends a request at 150s with a bare error that has no CORS
 // headers — the app can't read it and just sees "couldn't reach". Each model
@@ -190,13 +190,19 @@ async function plan(req: Request): Promise<Response> {
   const cats = Array.isArray(body.categories) ? body.categories.slice(0, 40) : []
   const tasks = Array.isArray(body.tasks) ? body.tasks.slice(0, 150) : []
 
+  const catLabel = new Map(cats.map(c => [c.id, c.label]))
   const catList = cats.length ? cats.map(c => `- id "${c.id}": ${c.label}`).join('\n') : '(none)'
   const taskList = tasks.length
     ? tasks.map(t => {
         const subs = (t.subtasks || []).map(s => `${s.done ? '[x]' : '[ ]'} ${s.text}`).join('; ')
         // The weekday is spelled out so "the Thursday coffee" matches without date math.
         const wd = /^\d{4}-\d{2}-\d{2}$/.test(t.date || '') ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(t.date + 'T12:00:00Z').getUTCDay()] + ' ' : ''
-        return `- id "${t.id}": "${t.title}"${t.date ? ` (${wd}${t.date}${t.time ? ' ' + t.time : ''})` : ''}${t.done ? ' [DONE]' : ''}${subs ? ` — subtasks: ${subs}` : ''}`
+        // Category, length and note let "my experiments" or "anything on the
+        // flow" find tasks whose titles don't say so.
+        const catNames = (Array.isArray(t.categoryIds) ? t.categoryIds : []).map(id => catLabel.get(id)).filter(Boolean)
+        const mins = Number.isFinite(t.durationMins) && (t.durationMins as number) > 0 ? ` ${t.durationMins}min` : ''
+        const note = typeof t.note === 'string' && t.note.trim() ? ` — note: ${t.note.trim().replace(/\s+/g, ' ').slice(0, 160)}` : ''
+        return `- id "${t.id}": "${t.title}"${t.date ? ` (${wd}${t.date}${t.time ? ' ' + t.time : ''}${mins})` : ''}${catNames.length ? ` [${catNames.join(', ')}]` : ''}${t.fixed ? ' [fixed]' : ''}${t.done ? ' [DONE]' : ''}${subs ? ` — subtasks: ${subs}` : ''}${note}`
       }).join('\n')
     : '(the user has no existing tasks)'
 
@@ -289,7 +295,13 @@ Each action object is one of these shapes. COPY the shape and fill in EVERY fiel
 Rules:
 - ALWAYS return at least one action whenever the instruction describes anything to schedule, add, or change. Never return an empty "actions" array in that case — the summary alone is not enough; the app can only act on the actions.
 - To act on an existing task, find the best match in the list by name and use its exact id. If nothing matches what the user names, prefer a create action or leave it out — do not guess a random id.
-- "Move", "switch", "push", "change", "reschedule", or "instead" about something the user already has means reschedule — never create. Match on WHO it's with first (the sender of a screenshotted message, or the person the user names), then the day and time it was on, then the kind of thing ("coffee", "call"). Keep its title; only the date/time change. The user often has several similar plans — two coffees on the same day can be with different people — so never move a task just because it's the same kind of thing on the same day: if it doesn't name that person and another plan might, leave it alone. If no task clearly fits, don't move anything and don't add a new one silently — create it, and say in the summary that you couldn't find the original to move, so the user can check.
+- "Move", "switch", "push", "change", "reschedule", or "instead" about something the user already has means reschedule — never create. Match on WHO it's with first (the sender of a screenshotted message, or the person the user names), then the day and time it was on, then the kind of thing ("coffee", "call"). Keep its title; only the date/time change. The user often has several similar plans — two coffees on the same day can be with different people — so never move a task just because it's the same kind of thing on the same day: if it doesn't name that person and another plan might, leave it alone. (This person-matching is for plans WITH someone; when the move is about a kind of work or a blocked instrument/day, follow BLOCKED DAY OR RESOURCE below.) If no task clearly fits, don't move anything and don't add a new one silently — create it, and say in the summary that you couldn't find the original to move, so the user can check.
+- BLOCKED DAY OR RESOURCE: the user may say a shared instrument, room, or person is unavailable ("the flow machine is booked today", "the scope is down until Thursday", "the lab is closed Friday", "my PI is away this week") and that the work depending on it has to move. Then:
+  - Find EVERY not-done task in the stated window that depends on it — by title, category, note, or subtasks (an instrument's experiments, runs, acquisitions, sorts, stains, and their prep), not just the first match. "This week" / "the rest of the week" means from today through Sunday of this week. Leave tasks that don't need the blocked thing exactly where they are.
+  - Reschedule each one (kind reschedule, never create) to a day the blocker no longer applies. Never move a task ONTO a day or time the user said is blocked.
+  - Unless the user says where to put them, keep their order: push the whole chain later by the smallest shift that clears the blocked day(s), so the first affected task takes the first open day and each later one keeps its place after it (multi-day protocols stay in sequence; the gap between steps holds). Keep each task's time of day and length. Skip Saturday and Sunday unless the user already has work tasks on weekends.
+  - Don't stack a moved task on a [fixed] task at the same time on its new day; shift it to the nearest free time that day instead.
+  - The summary lists every move as "title: old day → new day", and says which tasks were left alone if any could have been affected — the user checks it before accepting.
 - Choosing create vs event: if it happens on ONE day, use create (a task). If it covers MORE THAN ONE day, or reads as a trip / vacation / absence / stretch of days, use event and set date=start, endDate=end. Resolve durations like "6 weeks" into an actual endDate from today. When only a start is given for a clearly multi-day thing and no end is stated, make a sensible endDate rather than collapsing it to one day.
 - On every create and event, "dateFrom" is the exact words in the instruction or photo that gave you the date ("Sat Oct 12", "tomorrow", "9/9"). If nothing stated a date, dateFrom is "" and so is date.
 - Every date MUST be a literal YYYY-MM-DD string (e.g. "2026-08-14"), never words like "August 14th".

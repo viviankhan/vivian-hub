@@ -2933,6 +2933,13 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     title: c.text || '',
     date: c.date || '',
     time: c.time || '',
+    // Category, length and a bit of the note let a request about a kind of
+    // work ("my experiments", "anything on the flow") find tasks whose titles
+    // don't say so, and move them without guessing how long they take.
+    ...(c.cat ? { categoryIds: [c.cat] } : {}),
+    ...(c.durationMins ? { durationMins: c.durationMins } : {}),
+    ...(c.fixed != null ? { fixed: !!c.fixed } : {}),
+    ...(c.note ? { note: String(c.note).slice(0, 160) } : {}),
     done: !!(todos[c.id] || weekState[c.id] || c.done),
     subtasks: Array.isArray(c.subtasks) ? c.subtasks.map(s => ({ text: s.text, done: !!s.done })) : [],
   })), [commitments, todos, weekState])
