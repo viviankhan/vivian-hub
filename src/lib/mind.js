@@ -7,6 +7,7 @@
 //   answered — { promptKey: ms }  questions already answered or waved off
 //   nights   — { 'YYYY-MM-DD': { reasons: [id], rested: id, at } }  what kept you up
 //   phases   — { 'YYYY-MM-DD': 'manic'|'depressive'|'mixed'|'stable' }  your own word for a day
+//   badges   — { 'YYYY-MM-DD': { glyph, metal, why, at } }  the coin a day was given at goodnight
 //   mornings — { 'YYYY-MM-DD': { at, done } }  the morning session, done or passed on
 //   placeLogged / placeAsked — which stays were already written down / asked about
 //
@@ -36,6 +37,9 @@ export const DEFAULT_MIND_RULES = {
   mantra: DEFAULT_MANTRA,
   music: true,
   logPlaces: true,
+  goodnight: true,           // Bloom asks to go to sleep 8½ hours before you wake: a check-in, a recap, a goodnight (lib/goodnight.js)
+  wakeTime: '',              // when you wake. Unset until you pick one; nothing is shown or sent before that
+  sleepShortcut: '',         // the name of a Shortcut on the phone that Bloom opens after goodnight (blank: none)
 }
 
 const hhmm = (t, fb) => (/^\d{1,2}:\d{2}$/.test(String(t || '')) ? t : fb)
@@ -64,6 +68,9 @@ export function normalizeMind(blob) {
       mantra: String(r.mantra || '').trim() || DEFAULT_MANTRA,
       music: r.music !== false,
       logPlaces: r.logPlaces !== false,
+      goodnight: r.goodnight !== false,
+      wakeTime: hhmm(r.wakeTime, DEFAULT_MIND_RULES.wakeTime),
+      sleepShortcut: String(r.sleepShortcut || '').trim().slice(0, 60),
     },
     answered: obj(b.answered),
     nights: obj(b.nights),
@@ -74,6 +81,8 @@ export function normalizeMind(blob) {
     lastfm: { user: String(obj(b.lastfm).user || '').trim(), key: String(obj(b.lastfm).key || '').trim() },   // { 'YYYY-MM-DD': { bed, wake, at } } — your own times for a night
     myReasons: (Array.isArray(b.myReasons) ? b.myReasons : []).map(t => String(t || '').trim()).filter(Boolean).slice(0, 12),
     phases: obj(b.phases),
+    badges: obj(b.badges),
+    liftLines: obj(b.liftLines),   // { kind: [lines] } — your own goodnight lines per kind of day (lib/goodnight.js)   // { 'YYYY-MM-DD': { glyph, metal, why, at } } — the coin each day was given at goodnight
     mornings: obj(b.mornings),
     placeLogged: obj(b.placeLogged),
     placeAsked: obj(b.placeAsked),
@@ -266,5 +275,6 @@ export function promptAbout(p) {
   if (p.kind === 'late') return `${p.item.lateMins} min late to ${p.item.title}`
   if (p.kind === 'night') return p.night.noSleep ? 'Up all night' : 'Up late'
   if (p.kind === 'nudge') return p.reason || 'Bloom asked'
+  if (p.kind === 'bedtime') return 'Bedtime'
   return ''
 }

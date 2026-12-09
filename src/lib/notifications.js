@@ -379,6 +379,23 @@ function saveFired(map) {
   try { localStorage.setItem(FIRED_KEY, JSON.stringify(map)) } catch {}
 }
 
+// ── Reminders that aren't a task ───────────────────────────────
+// A part of Bloom with a moment of its own to announce (goodnight, five
+// minutes before bedtime) hands its reminders in here, ready-made:
+//   [{ id, name, body, at (ms), url }]
+// They ride along with the rest: fired while Bloom is open, handed to the OS
+// or the cloud queue when it can be closed. With no start to count down to,
+// one that is missed is not caught up later.
+export const EXTRA_REMINDERS_EVENT = 'bloom-extra-reminders'
+const extraReminders = new Map()
+export function setExtraReminders(source, list) {
+  const next = (list || []).filter(r => r && r.id && Number.isFinite(r.at))
+  const sig = JSON.stringify(next)
+  if (sig === JSON.stringify(extraReminders.get(source) || [])) return
+  if (next.length) extraReminders.set(source, next); else extraReminders.delete(source)
+  try { window.dispatchEvent(new Event(EXTRA_REMINDERS_EVENT)) } catch {}
+}
+
 // ── Turn commitments + events + recurring into concrete reminders ──
 // Returns [{ id, title, body, at (ms epoch), startMs, url }]
 function buildReminders(events = [], commitments = [], recurring = []) {
@@ -474,6 +491,8 @@ function buildReminders(events = [], commitments = [], recurring = []) {
     }
   }
 
+  for (const list of extraReminders.values()) for (const r of list) out.push({ id: r.id, name: r.name, body: r.body || '', at: r.at, kind: 'moment', url: r.url || BASE })
+
   return out
 }
 
@@ -516,7 +535,7 @@ export function buildScheduledPushes(events, commitments, recurring = []) {
 // the reminder arriving at a time nobody asked to be reminded at.
 function stillWorthFiring(reminder, now) {
   // Like an end alert, "Did you take it?" is about a moment that has come.
-  if (reminder.kind === 'end' || reminder.kind === 'medcheck') return now - reminder.at <= LATE_GRACE_MS
+  if (reminder.kind === 'end' || reminder.kind === 'medcheck' || reminder.kind === 'moment') return now - reminder.at <= LATE_GRACE_MS
   return reminder.startMs > now
 }
 

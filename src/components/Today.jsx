@@ -1361,7 +1361,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function Today({ locationSlot = null, placesExtras = null, appUse = [], plays = [], todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
+export default function Today({ locationSlot = null, placesExtras = null, appUse = [], plays = [], bedtime = null, lateFacts = null, todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlLog = [], wlEmotions, persistWlEmotions, onOpenWellness,
   wlRules, wlAbsence = null, onResolveAbsence,
   jumpTo = null, onJumpConsumed }) {
@@ -2401,6 +2401,19 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // A task done in pieces is still one task — count only its first row.
   const countedTasks = tasksWithStatus.filter(t => !t._slot)
   const doneCount = countedTasks.filter(t=>t._status==='past').length + autoBlockList.filter(autoBlockDone).length
+  // What the blob says it knows about today (lib/blobSays.js dayFacts).
+  const railFacts = (() => {
+    const name = (t) => String(t.title || t.label || t.text || '').replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)\s*(?:—\s*)?/i, '').trim() || 'Task'
+    const at = (mins) => new Date(viewDate + 'T00:00:00').getTime() + mins * 60000
+    const cur = countedTasks.find(t => t._status === 'current' && !t.block)
+    const nxt = countedTasks.find(t => t._status === 'upcoming' && t._mins != null && !t.block)
+    return {
+      done: countedTasks.filter(t => t._status === 'past').map(name),
+      open: countedTasks.filter(t => t._status === 'overdue').map(name),
+      current: cur ? { title: name(cur), endMs: (cur._dur ?? cur.durationMins) ? at(cur._mins + (cur._dur ?? cur.durationMins)) : null } : null,
+      next: nxt ? { title: name(nxt), startMs: at(nxt._mins) } : null,
+    }
+  })()
   // When a task is in progress, the "now" indicator is drawn inside that task's
   // pill (see TimelineBlock), so we don't also drop a separate marker in the gap
   // after it. Only when nothing is current does the between-tasks marker show,
@@ -3385,7 +3398,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           emotionPrefs={wlEmotions} persistEmotionPrefs={persistWlEmotions}
           rules={wlRules} absence={wlAbsence} onResolveAbsence={onResolveAbsence}
           countWaiting={(keys) => unfinishedOn(keys).length} onReleaseDays={releaseDays}
-          media={{ sessions: appUse, plays, stops: placeStops }}
+          media={{ sessions: appUse, plays, stops: placeStops }} bedtime={bedtime} facts={isToday && lateFacts ? lateFacts : railFacts}
           dateKey={viewDate} isToday={isToday} />
       )}
       {/* Structured-style header: big date + week strip + progress bar */}
