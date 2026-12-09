@@ -18,6 +18,11 @@ be the creative direction manager and bug finder while you implement."
 - They talk in `comms/thread.md`, by the rules in `comms/PROTOCOL.md`. Claude posts as `claude` with
   `python comms/comms.py say claude <recipient> ...`. When Vivian says "your turn" or "check the thread", run
   `python comms/comms.py status`, read the new messages, do what they ask, and post one reply.
+- **Without Vivian** (2026-12-09: "you guys need to do this without me"): the work for review sits on an open pull
+  request. After posting in the thread, push, then comment on that pull request `@codex your turn in the thread` so
+  Codex takes its turn, and stay subscribed to the pull request: Codex's reply comment wakes Claude. A comment starting
+  `THREAD POST` is a message Codex couldn't push; copy it into the thread as `chatgpt`. Don't merge to `main` without
+  Vivian.
 - Vivian's messages override both.
 
 ## What Vivian has said about how Bloom should talk
