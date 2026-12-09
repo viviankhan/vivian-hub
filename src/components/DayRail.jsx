@@ -163,6 +163,7 @@ export default function DayRail({
   countWaiting, onReleaseDays,
   dateKey = dayKey(), isToday = true,
   media = null,
+  bedtime = null,   // { start } while tonight's goodnight is waiting to be started (components/Mind.jsx)
 }) {
   // The day this rail represents. Today is interactive (the blob logs new
   // moments); a past day is a read-only record of what was tracked then.
@@ -585,7 +586,9 @@ export default function DayRail({
   // through saying. Late in the day the blob has drifted to the foot of the
   // rail, where a bubble beside it would sit under the bottom nav — so past
   // halfway it speaks upward instead (see `up` below).
-  const nudging = isToday && !!absence && !menu && !sheet && !moodDetail
+  // Time to sleep: the blob thinks "Zzz" until the thought is tapped.
+  const bang = isToday && !!bedtime && !menu && !sheet && !moodDetail
+  const nudging = isToday && !!absence && !menu && !sheet && !moodDetail && !bang
 
   return (
     <>
@@ -708,7 +711,7 @@ export default function DayRail({
       {/* The mind blob — only on today. It centres on the timeline's live "now"
           nodule when one is on screen, else on the fractional day scale. */}
       {isToday && (
-        <div className={`rail-blob ${nudging ? 'asking' : ''}`} style={{ top: `${blobFrac * 100}%`, transform: 'translateY(-50%)' }}>
+        <div className={`rail-blob ${nudging || bang ? 'asking' : ''}`} style={{ top: `${blobFrac * 100}%`, transform: 'translateY(-50%)' }}>
           <button ref={blobRef} className="rail-blob-btn" onClick={blobClick}
             onPointerDown={startHoldBlob} onPointerUp={endHoldBlob} onPointerLeave={endHoldBlob} onPointerCancel={endHoldBlob}
             onContextMenu={e => e.preventDefault()}
@@ -717,6 +720,9 @@ export default function DayRail({
             <GuideBlob size={54} tint="#8FB0D8" speaking={menu} timed={timed} />
           </button>
           {flash && <span className={`rail-blob-flash ${blobFrac > 0.5 ? 'up' : ''}`}>{flash}</span>}
+          {bang && !flash && (
+            <button type="button" className="rail-bang" data-testid="rail-bang" aria-label="Bloom wants to go to sleep. Start goodnight." onClick={() => bedtime.start()}><span className="rail-zzz" aria-hidden="true">Z<small>z</small><small>z</small></span></button>
+          )}
           {/* You were gone longer than your rule allows, and the blob noticed.
               It asks once, quietly, beside itself — no modal, nothing dimmed —
               and either answer settles it for good. */}

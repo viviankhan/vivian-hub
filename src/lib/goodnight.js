@@ -1,11 +1,11 @@
 // src/lib/goodnight.js
 // ─────────────────────────────────────────────────────────────
-// Goodnight: five minutes before your bedtime Bloom looks back over the day
-// with you, says something kind that is true of it, and then says goodnight
+// Goodnight: eight and a half hours before the time you wake, Bloom asks to go
+// to sleep. Say yes and it looks back over the day with you, says something kind that is true of it, and then says goodnight
 // with a coin: one symbol that stands for the day, kept on the calendar as
 // that day's badge.
 //
-//   when     — goodnightDue / upcomingGoodnights, from the bedtime you set
+//   when     — sleepClock, goodnightDue / upcomingGoodnights, from the waking time you set
 //   what     — dayRecap: a few lines of what happened, the lift, and the coin
 //
 // Everything said is built from what was recorded that day. Nothing is
@@ -18,6 +18,16 @@ import { atHour, shiftDay, dayKeyOf, clockOffsetMins } from './sleep.js'
 
 const MIN = 60000
 export const GOODNIGHT_LEAD_MIN = 5
+// Bloom asks to go to sleep this long before the time you wake: 8 hours 30 minutes.
+export const SLEEP_BEFORE_WAKE_MIN = 510
+// The clock time that long before a waking time: '07:30' → '23:00'. '' when no waking time is set.
+export function sleepClock(wake) {
+  if (!/^\d{1,2}:\d{2}$/.test(String(wake || ''))) return ''
+  const [h, m] = String(wake).split(':').map(Number)
+  if (h > 23 || m > 59) return ''
+  const t = (((h * 60 + m - SLEEP_BEFORE_WAKE_MIN) % 1440) + 1440) % 1440
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
+}
 // Open Bloom up to this long after bedtime and the goodnight is still there.
 export const GOODNIGHT_OPEN_MIN = 180
 // No bedtime until you set one: Bloom doesn't guess when you go to bed.
@@ -33,22 +43,23 @@ export function bedMsFor(date, bedtime) {
 
 // Is it time? → { date, at, bedMs } for the day being closed, or null.
 //   seen(date) → true once that day's goodnight was said or waved off
-export function goodnightDue({ now = Date.now(), bedtime = '', seen = () => false } = {}) {
+//   lead — minutes before `bedtime` that it starts
+export function goodnightDue({ now = Date.now(), bedtime = '', seen = () => false, lead = GOODNIGHT_LEAD_MIN } = {}) {
   if (!HHMM.test(String(bedtime || ''))) return null
   const today = dayKeyOf(now)
   for (const date of [today, shiftDay(today, -1)]) {
-    const bedMs = bedMsFor(date, bedtime), at = bedMs - GOODNIGHT_LEAD_MIN * MIN
+    const bedMs = bedMsFor(date, bedtime), at = bedMs - lead * MIN
     if (now >= at && now < bedMs + GOODNIGHT_OPEN_MIN * MIN) return seen(date) ? null : { date, at, bedMs }
   }
   return null
 }
 
 // The goodnights still ahead, for the notification queue: [{ date, at }].
-export function upcomingGoodnights({ now = Date.now(), bedtime = '', days = 7, seen = () => false } = {}) {
+export function upcomingGoodnights({ now = Date.now(), bedtime = '', days = 7, seen = () => false, lead = GOODNIGHT_LEAD_MIN } = {}) {
   if (!HHMM.test(String(bedtime || ''))) return []
   const out = [], today = dayKeyOf(now)
   for (let i = -1; i < days; i++) {
-    const date = shiftDay(today, i), at = bedMsFor(date, bedtime) - GOODNIGHT_LEAD_MIN * MIN
+    const date = shiftDay(today, i), at = bedMsFor(date, bedtime) - lead * MIN
     if (at > now && !seen(date)) out.push({ date, at })
   }
   return out.slice(0, days)

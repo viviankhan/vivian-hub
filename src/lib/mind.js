@@ -37,8 +37,9 @@ export const DEFAULT_MIND_RULES = {
   mantra: DEFAULT_MANTRA,
   music: true,
   logPlaces: true,
-  goodnight: true,           // a recap and a goodnight, five minutes before bedtime (lib/goodnight.js)
-  bedtime: '',               // unset until you pick one; nothing is shown or sent before that
+  goodnight: true,           // Bloom asks to go to sleep 8½ hours before you wake: a check-in, a recap, a goodnight (lib/goodnight.js)
+  wakeTime: '',              // when you wake. Unset until you pick one; nothing is shown or sent before that
+  sleepShortcut: '',         // the name of a Shortcut on the phone that Bloom opens after goodnight (blank: none)
 }
 
 const hhmm = (t, fb) => (/^\d{1,2}:\d{2}$/.test(String(t || '')) ? t : fb)
@@ -68,7 +69,8 @@ export function normalizeMind(blob) {
       music: r.music !== false,
       logPlaces: r.logPlaces !== false,
       goodnight: r.goodnight !== false,
-      bedtime: hhmm(r.bedtime, DEFAULT_MIND_RULES.bedtime),
+      wakeTime: hhmm(r.wakeTime, DEFAULT_MIND_RULES.wakeTime),
+      sleepShortcut: String(r.sleepShortcut || '').trim().slice(0, 60),
     },
     answered: obj(b.answered),
     nights: obj(b.nights),
@@ -273,5 +275,6 @@ export function promptAbout(p) {
   if (p.kind === 'late') return `${p.item.lateMins} min late to ${p.item.title}`
   if (p.kind === 'night') return p.night.noSleep ? 'Up all night' : 'Up late'
   if (p.kind === 'nudge') return p.reason || 'Bloom asked'
+  if (p.kind === 'bedtime') return 'Bedtime'
   return ''
 }

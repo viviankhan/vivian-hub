@@ -1,8 +1,9 @@
 // Goodnight, in the real app (components/Mind.jsx, components/DayCoin.jsx).
 //
-// Wednesday 10:56 PM, bedtime 11. Bloom shows the day (one thing done, one
-// check-in), a line to take to bed, then on "Goodnight" the word and the
-// day's coin. The coin moves with the mouse, is kept as the day's badge, and
+// Wednesday 10:56 PM, waking at 7:26, so it is 8½ hours before waking. The
+// blob on Today thinks "Zzz". Tap the thought: a check-in, then the day (one
+// thing done, one check-in), a line to take to bed, then on "Goodnight" the
+// words "Sleep tight" and the day's coin. The coin moves with the mouse, is kept as the day's badge, and
 // is on the calendar. It is not shown twice in a night.
 
 import { chromium } from 'playwright'
@@ -41,7 +42,7 @@ async function open({ hour = 22, minute = 56, mind = {}, reducedMotion = 'no-pre
     set('commitment_meta', {}); set('recurring_exceptions', {}); set('completions', {}); set('recurring_tasks_v2', []); set('recurring_meta', {})
     set('wellness_checkins', [{ id:'k1', date:'2026-12-09', ts:new Date(t(9, 15)).toISOString(), mood:4 }]); set('wellness_episodes', [])
     // Everything else Bloom might ask about is switched off, so this is only about goodnight.
-    set('wellness_mind', { since: t(1, 0), rules: { bedtime:'23:00', askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }, ...mind })
+    set('wellness_mind', { since: t(1, 0), rules: { wakeTime:'07:26', askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }, ...mind })
     const visits = [[t(9, 8, 0), t(9, 8, 30)], [t(9, 21, 0), t(9, 21, 30)]]
     const seen = visits[1][1]
     const presence = { seen, handled: 'gap-' + Math.floor(seen / 60000), handledAt: seen, visits }
@@ -50,13 +51,23 @@ async function open({ hour = 22, minute = 56, mind = {}, reducedMotion = 'no-pre
   await page.goto(`http://localhost:4197${BASE}`, { waitUntil:'networkidle' }); await page.waitForTimeout(1500)
   return { ctx, page }
 }
+// Tap the blob's thought and skip the check-in, to reach the recap.
+const begin = async (page) => { await page.getByTestId('rail-bang').click(); await page.waitForTimeout(200); await page.getByTestId('nudge-skip').click(); await page.waitForTimeout(300) }
 const read = (page, k) => page.evaluate((k) => JSON.parse(localStorage.getItem('vivian_' + k) || 'null'), k)
 
 console.log('\n— four minutes before bed —')
 {
   const { ctx, page } = await open()
-  const sheet = page.getByTestId('goodnight')
-  ok('Bloom brings up the day', await sheet.isVisible(), await page.locator('body').innerText().then(t => t.slice(0, 200)))
+  const sheet = page.getByTestId('goodnight'), zzz = page.getByTestId('rail-bang')
+  ok('nothing opens by itself', !(await sheet.isVisible()) && !(await page.getByTestId('nudge-sheet').isVisible()))
+  ok('the blob thinks “Zzz”', await zzz.isVisible() && (await zzz.innerText()).replace(/\s/g, '') === 'Zzz', await zzz.innerText().catch(() => ''))
+  ok('and the thought says what it is for', (await zzz.getAttribute('aria-label')) === 'Bloom wants to go to sleep. Start goodnight.')
+  await shot(page, '0-zzz')
+  await zzz.click(); await page.waitForTimeout(300)
+  ok('tap it: the check-in first', await page.getByTestId('nudge-sheet').isVisible() && !(await sheet.isVisible()))
+  await shot(page, '0b-checkin')
+  await page.getByTestId('nudge-skip').click(); await page.waitForTimeout(300)
+  ok('then Bloom brings up the day', await sheet.isVisible(), await page.locator('body').innerText().then(t => t.slice(0, 200)))
   const lines = await page.getByTestId('goodnight-lines').innerText().catch(() => '')
   ok('what was finished, by name', /You finished MCAT practice\./.test(lines), lines)
   ok('what was not done is not listed', !/Laundry/.test(lines), lines)
@@ -95,7 +106,7 @@ console.log('\n— four minutes before bed —')
   await page.keyboard.press('Escape'); await page.waitForTimeout(300)
   ok('Escape closes it', !(await sheet.isVisible()))
   await page.clock.runFor(120000); await page.waitForTimeout(300)
-  ok('and it is not said twice in a night', !(await sheet.isVisible()))
+  ok('and it is not said twice in a night', !(await sheet.isVisible()) && !(await zzz.isVisible()))
   await page.getByRole('button', { name: /calendar/i }).first().click().catch(() => {}); await page.waitForTimeout(600)
   ok('the coin is on the calendar', await page.getByTestId('cal-coin-2026-12-09').isVisible(), await page.locator('body').innerText().then(t => t.slice(0, 160)))
   await shot(page, '3-calendar')
@@ -114,6 +125,7 @@ console.log('\n— four minutes before bed —')
 console.log('\n— the wording, from ChatGPT —')
 {
   const b = await open({ mind: { liftLines: { someDone: ['{it}: done. Good.'] } } })
+  await begin(b.page)
   ok('a line of your own is the one said', (await b.page.getByTestId('goodnight-lift').innerText()) === 'MCAT practice: done. Good.', await b.page.getByTestId('goodnight-lift').innerText().catch(() => ''))
   await b.ctx.close()
   // In settings: copy the question, paste the reply back.
@@ -139,19 +151,27 @@ console.log('\n— other times —')
 {
   const OFF = { askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }
   const a = await open({ hour: 21, minute: 0 })
-  ok('not at nine', !(await a.page.getByTestId('goodnight').isVisible()))
+  ok('not at nine', !(await a.page.getByTestId('rail-bang').isVisible()))
   await a.ctx.close()
-  const b = await open({ mind: { rules: { ...OFF, bedtime: '23:00', goodnight: false } } })
-  ok('not when switched off', !(await b.page.getByTestId('goodnight').isVisible()))
+  const b = await open({ mind: { rules: { ...OFF, wakeTime: '07:26', goodnight: false } } })
+  ok('not when switched off', !(await b.page.getByTestId('rail-bang').isVisible()))
   await b.ctx.close()
   const u = await open({ mind: { rules: OFF } })
-  ok('not until a bedtime is set', !(await u.page.getByTestId('goodnight').isVisible()))
+  ok('not until a waking time is set', !(await u.page.getByTestId('rail-bang').isVisible()))
   await u.ctx.close()
   const c = await open()
+  await begin(c.page)
   await c.page.keyboard.press('Escape'); await c.page.waitForTimeout(300)
-  ok('Escape on the recap is “Not tonight”: no coin for the day', !(await c.page.getByTestId('goodnight').isVisible()) && !(await read(c.page, 'wellness_mind'))?.badges?.['2026-12-09'])
+  ok('Escape on the recap is “Not tonight”: no coin for the day, and the thought is gone', !(await c.page.getByTestId('goodnight').isVisible()) && !(await c.page.getByTestId('rail-bang').isVisible()) && !(await read(c.page, 'wellness_mind'))?.badges?.['2026-12-09'])
   await c.ctx.close()
+  const s = await open({ mind: { rules: { ...OFF, wakeTime: '07:26', sleepShortcut: 'Bloom Sleep' } } })
+  await begin(s.page)
+  await s.page.getByTestId('goodnight-go').click(); await s.page.waitForTimeout(300)
+  ok('the words are “Sleep tight”', (await s.page.getByTestId('goodnight-word').innerText()) === 'Sleep tight')
+  ok('Done is set to open the Shortcut named in settings', (await s.page.getByTestId('goodnight-close').getAttribute('data-shortcut')) === 'Bloom Sleep')
+  await s.ctx.close()
   const r = await open({ reducedMotion: 'reduce' })
+  await begin(r.page)
   await r.page.getByTestId('goodnight-go').click(); await r.page.waitForTimeout(400)
   const body = r.page.locator('[data-testid="goodnight-coin"] .coin-body'), tf = () => body.evaluate(el => getComputedStyle(el).transform)
   await r.page.mouse.move(40, 200); await r.page.clock.runFor(500); await r.page.waitForTimeout(300)

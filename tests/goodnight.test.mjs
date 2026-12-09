@@ -95,9 +95,12 @@ console.log('\n— your own words, by way of ChatGPT —')
 
 console.log('\n— kept —')
 {
-  const m = M.normalizeMind({ rules: { bedtime: '22:15', goodnight: false }, badges: { '2026-12-09': { glyph: 'glyph:book', metal: 'gold' } } })
-  eq('your bedtime and switch are kept', [m.rules.bedtime, m.rules.goodnight], ['22:15', false])
-  eq('no bedtime until you pick one, and nothing is due without it', [M.normalizeMind(null).rules.goodnight, M.normalizeMind(null).rules.bedtime, G.goodnightDue({ now: ms('2026-12-09T22:58'), bedtime: '' }), G.upcomingGoodnights({ now: ms('2026-12-09T12:00'), bedtime: '' })], [true, '', null, []])
+  const m = M.normalizeMind({ rules: { wakeTime: '06:45', goodnight: false }, badges: { '2026-12-09': { glyph: 'glyph:book', metal: 'gold' } } })
+  eq('your waking time and switch are kept', [m.rules.wakeTime, m.rules.goodnight], ['06:45', false])
+  eq('Bloom asks 8½ hours before you wake', [G.sleepClock('07:30'), G.sleepClock('06:45'), G.sleepClock('12:00'), G.sleepClock(''), G.sleepClock('25:00')], ['23:00', '22:15', '03:30', '', ''])
+  eq('on the minute, not five minutes ahead of it', [G.goodnightDue({ now: ms('2026-12-09T22:59'), bedtime: G.sleepClock('07:30'), lead: 0 }), G.goodnightDue({ now: ms('2026-12-09T23:00'), bedtime: G.sleepClock('07:30'), lead: 0 })?.date, new Date(G.upcomingGoodnights({ now: ms('2026-12-09T12:00'), bedtime: G.sleepClock('07:30'), lead: 0, days: 1 })[0].at).toTimeString().slice(0, 5)], [null, '2026-12-09', '23:00'])
+  eq('a Shortcut’s name is kept, trimmed', M.normalizeMind({ rules: { sleepShortcut: '  Bloom Sleep ' } }).rules.sleepShortcut, 'Bloom Sleep')
+  eq('no waking time until you pick one, and nothing is due without it', [M.normalizeMind(null).rules.goodnight, M.normalizeMind(null).rules.wakeTime, G.goodnightDue({ now: ms('2026-12-09T22:58'), bedtime: '' }), G.upcomingGoodnights({ now: ms('2026-12-09T12:00'), bedtime: '' })], [true, '', null, []])
   eq('coins are history: never pruned', Object.keys(M.pruneMind(m, ms('2028-01-01T00:00')).badges), ['2026-12-09'])
   eq('a coin with no symbol is no coin', [G.normalizeBadge({ metal: 'gold' }), G.normalizeBadge({ glyph: 'glyph:sun', metal: 'tin' }).metal], [null, 'silver'])
 }
