@@ -12,6 +12,7 @@ const EDIT_LOG = [
       'A block\'s name, its time and its buttons stay on one line. A long name is cut short with "…" instead of spilling onto lines of their own',
       'The "+ Add a task in …" hint in a block is now just "+ Add a task", and it no longer sits on top of the block\'s name and time',
       'Overlaps under 10 minutes are drawn as before',
+      'Something that starts while another thing is going only sits inside it ("meanwhile") when it is also over by the time that thing ends. Breakfast 8:35–8:50 no longer shows as happening during a walk that ends at 8:45; it has its own row',
     ]
   },
   {

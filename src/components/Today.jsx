@@ -2299,7 +2299,11 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       if (outingHost.has(t.id) || duringHost.has(t.id)) continue
       // Something that carries others (the walk carrying its session) keeps a row of its own.
       const carries = (companionsOf.get(t.id) || []).length > 0
+      // …and over by the time it is. Breakfast at 8:35 to 8:50 is not
+      // "meanwhile" a walk that ends at 8:45: it starts near the end and runs
+      // on after, so it keeps its own row (see RunOnBars for the overlap).
       const fits = lead && !carries && !t.isBlock && t._mins >= lead._mins && t._mins < lead._mins + lead._dur
+        && t._mins + (t._dur || 0) <= lead._mins + lead._dur
         && (t._dur || 0) <= lead._dur && (bandOf(t)?.id || null) === (bandOf(lead)?.id || null)
       if (fits) { companionsOf.get(lead.id).push(t); companionIds.add(t.id); continue }
       // Two things starting at the same minute where the second is the

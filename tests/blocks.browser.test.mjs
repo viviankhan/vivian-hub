@@ -300,6 +300,20 @@ eq('and it names who it is', await page.$$eval('[data-testid="companion"]', ns =
 await page.locator('[data-testid="companion-check"]').click(); await page.waitForTimeout(300)
 eq('it can be ticked on its own', (await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_commitments') || '[]'))).find(c => c.id === 'c-stn')?.done, true)
 
+// Something that starts near the end of another and runs on after it is not
+// "meanwhile" it: breakfast 8:35–8:50 does not happen during a walk that ends
+// at 8:45. It keeps its own row.
+await seed(today => ({
+  commitments: [
+    { id:'c-walk', text:'Walk the dog', date:today, time:'08:15', durationMins:30, cat:'', done:false },
+    { id:'c-bfast', text:'Breakfast', date:today, time:'08:35', durationMins:15, cat:'', done:false },
+    { id:'c-coffee', text:'Coffee on the way', date:today, time:'08:20', durationMins:10, cat:'', done:false },
+  ],
+  commitment_meta: {}, recurring_tasks_v2: [], recurring_meta: {}, recurring_exceptions: {}, completions: {},
+}))
+eq('only what is over before the walk is sits inside it', await page.$$eval('[data-testid="companion"]', ns => ns.map(n => n.textContent.includes('Coffee on the way'))), [true])
+eq('breakfast has a row of its own', await page.locator('[data-task-row="c-bfast"]').count(), 1)
+
 // ── Two events that only partly overlap ────────────────────────
 // Vivian's Wednesday: a reception 11–3 and a lab run 12–5. They are drawn
 // side by side for the hours they share: the reception's pill stops at 12,
@@ -328,7 +342,7 @@ eq('its time still reads 11 to 3', await page.$eval('[data-task-row="c-rec"]', r
 // most recently; the reception stays an event, not a box around the lab run.
 await seed(wednesday(true))
 eq('the lab run holds check email, the reception holds nothing',
-  [(await bandLabels()).includes('RUN FLOW, ROUND 1'), await page.locator('[data-task-row="c-rec"]').count()], [true, 1])
+  [await bandMenu('Run flow, round 1').count(), await page.locator('[data-task-row="c-rec"]').count()], [1, 1])
 eq('and the reception still runs on beside the lab run’s box',
   await page.locator('[data-testid="run-on"]').count() >= 2, true)
 
