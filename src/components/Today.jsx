@@ -27,6 +27,8 @@ import CalendarLegend from './CalendarLegend.jsx'
 import ImportedCalendarCard from './ImportedCalendarCard.jsx'
 import { importedOn, buildImportedRows, importedKey } from '../lib/importedTasks.js'
 import { autoBlockIds } from '../lib/autoBlocks.js'
+import { moodOkay } from '../lib/heyBloom.js'
+import { duringPairs, duringOpen, cleanDuring } from '../lib/during.js'
 import { lineUpFrom } from '../lib/offWork.js'
 import ColorSwatchRow from './ColorSwatchRow.jsx'
 import { MedAlerts } from './MedCare.jsx'
@@ -633,7 +635,7 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
 //  • active — now is inside it: the time counts down to what's LEFT.
 //  • past   — now is beyond it (or a past day): it becomes "Took a/an X break",
 //    muted, no Add Task (the moment has gone by with nothing scheduled).
-function GapRow({ mins, phase = 'future', remaining = mins, spanMins = mins, prevColor, nextColor, routineTint, routineOpacity = 0.5, outerTints = null, veilBg = null, onAdd, onFill = null, onStartNow = null, startLabel = '' }) {
+function GapRow({ mins, phase = 'future', remaining = mins, spanMins = mins, prevColor, nextColor, routineTint, routineOpacity = 0.5, outerTints = null, veilBg = null, onAdd, onFill = null, onStartNow = null, startLabel = '', offers = [], onOffer = null }) {
   // Proportional to real clock time, on the same scale as tasks and bands.
   // `spanMins` is the part of the break this row stands for: a running break
   // is drawn as two rows — the stretch already gone above "now", the time
@@ -725,6 +727,14 @@ function GapRow({ mins, phase = 'future', remaining = mins, spanMins = mins, pre
               style={{ display:'inline-flex', alignItems:'center', gap:5, fontSize:12, padding:'6px 14px', borderRadius:18, border:'none', background:'#E7F3F6', color:'var(--teal)', fontWeight:600, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
               <span style={{ fontSize:14, lineHeight:1 }}>＋</span> Add Task
             </button>
+            {/* To-dos waiting on this day with no time (said to "Hey Bloom",
+                or added without one): tap to do it in this free stretch. */}
+            {onOffer && offers.map(t => (
+              <button key={t.id} data-testid="gap-offer" onClick={() => onOffer(t)}
+                style={{ display:'inline-flex', alignItems:'center', gap:5, maxWidth:'100%', fontSize:12, padding:'6px 14px', borderRadius:18, border:'1px dashed var(--teal)', background:'transparent', color:'var(--teal)', fontWeight:600, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
+                <span style={{ overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{t.title || t.text}{isActive ? ' now?' : ' here?'}</span>
+              </button>
+            ))}
           </div>
         </div>
       )}
@@ -1098,17 +1108,19 @@ function TimelineBlock({ sameTimeAs = null, look = null, layers = null, companio
                 const cTitle = c.title || stripTimePrefix(c.label || '')
                 const who = c.person || (/^([A-Z][a-z]+):/.exec(cTitle) || [])[1] || ''
                 return (
-                  <div key={c._key || c.id} data-task-row={c.id} data-testid="companion" onClick={() => onOpenCompanion && onOpenCompanion(c)}
+                  <div key={c._key || c.id} data-task-row={c.id} data-testid="companion" data-during={c._during ? (c._placeholder ? 'open' : 'filled') : undefined} onClick={() => onOpenCompanion && onOpenCompanion(c)}
                     style={{ display:'flex', alignItems:'center', gap:9, padding:'8px 10px', borderRadius:14, cursor:'pointer',
                       background:'rgba(255,255,255,.62)', border:`1px solid ${c.color || color}55`, opacity: done ? .55 : 1 }}>
                     <span style={{ width:8, height:8, borderRadius:'50%', background:c.color || color, flexShrink:0 }} />
                     <span style={{ flex:1, minWidth:0 }}>
                       <span style={{ display:'block', fontSize:13.5, fontWeight:650, color:'var(--text)', lineHeight:1.3, textDecoration: done ? 'line-through' : 'none' }}>{cTitle}</span>
                       <span style={{ display:'block', fontSize:10.5, color:'var(--muted)', marginTop:1 }}>
-                        meanwhile{who ? <> · <b style={{ fontWeight:700, color:'var(--text)' }}>{who}</b></> : ''}{c._dur && c._dur !== task._dur ? ` · ${c._dur} min` : ''}
+                        {c._during
+                          ? <>during this{task._dur ? ` · ${task._dur} min` : ''}{c._placeholder ? ' · shows here once it is logged' : ''}</>
+                          : <>meanwhile{who ? <> · <b style={{ fontWeight:700, color:'var(--text)' }}>{who}</b></> : ''}{c._dur && c._dur !== task._dur ? ` · ${c._dur} min` : ''}</>}
                       </span>
                     </span>
-                    <span data-testid="companion-check" onClick={e => { e.stopPropagation(); onToggleCompanion && onToggleCompanion(c) }}
+                    <span data-testid="companion-check" onClick={e => { e.stopPropagation(); if (!c._placeholder && onToggleCompanion) onToggleCompanion(c) }}
                       style={{ width:20, height:20, borderRadius:'50%', flexShrink:0, border:`2px solid ${c.color || color}`, background: done ? (c.color || color) : 'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
                       {done && <span style={{ color:'#fff', fontSize:11, fontWeight:700 }}>✓</span>}
                     </span>
@@ -1640,9 +1652,21 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // so what's inside nests in it (see lib/autoBlocks.js). Read off the day as
   // it stands — including any times moved for just today.
   const inRoutine = (x) => !!x.routine && (routines || []).some(r => r.id === x.routine)
+  // Something riding inside another task (lib/during.js) is not an event of
+  // its own here: it neither becomes a container nor turns its host into one.
+  const riding = duringPairs([
+    ...todayCommitments.filter(c => c.time && !c.block).map(c => ({ id:c.id, title:c.text, mins:blockStart(c.id, hhmmToMins(c.time)), dur:c.durationMins || 0, during:c.during })),
+    ...templateTodos.filter(o => o._time && !o.block).map(o => ({ id:o.id, title:o.title || o.text, mins:blockStart(o.id, hhmmToMins(o._time)), dur:o._dur || 0, during:o.during })),
+  ])
+  // A session logged as finished logs the walk it rode in: the host counts as
+  // done once anything riding in it is, unless you unticked it yourself.
+  const hostLogged = new Set([...riding].filter(([g]) => {
+    const c = todayCommitments.find(x => x.id === g)
+    return c ? !!((todos || {})[c.id] || (weekState || {})[c.id] || c.done) : !!((todos || {})[`${dateKey}_${g}`] || (weekState || {})[`${dateKey}_${g}`])
+  }).map(([, h]) => h))
   const autoBlocks = autoBlockIds([
-    ...todayCommitments.filter(c => c.time).map(c => ({ id:c.id, start:blockStart(c.id, hhmmToMins(c.time)), dur:c.durationMins || 0, block:!!c.block, inRoutine:inRoutine(c) })),
-    ...templateTodos.filter(o => o._time).map(o => ({ id:o.id, start:blockStart(o.id, hhmmToMins(o._time)), dur:o._dur || 0, block:!!o.block, inRoutine:inRoutine(o) })),
+    ...todayCommitments.filter(c => c.time && !riding.has(c.id)).map(c => ({ id:c.id, start:blockStart(c.id, hhmmToMins(c.time)), dur:c.durationMins || 0, block:!!c.block, inRoutine:inRoutine(c) })),
+    ...templateTodos.filter(o => o._time && !riding.has(o.id)).map(o => ({ id:o.id, start:blockStart(o.id, hhmmToMins(o._time)), dur:o._dur || 0, block:!!o.block, inRoutine:inRoutine(o) })),
   ])
   const isBlockLike = (x) => !!x.block || autoBlocks.has(x.id)
   const blocks = [
@@ -1886,6 +1910,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const tickedByHand = (task) => hasCompletionRecord(task) && isDoneCheck(task.id, task.isCommitment)
   const effectiveDone = (task) => {
     if (hasCompletionRecord(task)) return isDoneCheck(task.id, task.isCommitment)
+    if (hostLogged.has(task.id)) return true
     // A medication is never assumed taken: it's ticked when you tick it, or
     // when you answer "yes" / "taking it now" to Bloom's "Did you take it?"
     // (lib/medCheck.js). Until then it stays open.
@@ -1978,6 +2003,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       // A one-off commitment can now belong to a routine (film + grouping) and
       // opt into auto-complete, just like a recurring task.
       routine:c.routine||null, autoComplete:!!c.autoComplete, fixed:c.fixed,
+      during:Array.isArray(c.during)?c.during:[],
       startedAt:c.startedAt||null,
       subtasks:Array.isArray(c.subtasks)?c.subtasks:[],
       subCount:Array.isArray(c.subtasks)?c.subtasks.length:0,
@@ -2148,7 +2174,23 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // The same outing logged twice (the MCAT night walk and "Walk Prince") is one
   // thing: the shorter entry sits inside the longer one, wherever it was
   // scheduled. See sameOutings in lib/sameEvent.js.
-  const outingHost = sameOutings(renderTimedAll.map(t => ({ id: t.id, title: t.title || stripTimePrefix(t.label || ''), mins: t._mins, dur: t._dur, isBlock: t.isBlock })))
+  // What you said happens during a task (lib/during.js) comes first: the task
+  // you named it on hosts, whichever is longer, and the one inside takes its
+  // length. A name nothing has filled yet holds its place inside the host.
+  const pairable = renderTimedAll.map(t => ({ id: t.id, title: t.title || stripTimePrefix(t.label || ''), mins: t._mins, dur: t._dur, isBlock: t.isBlock, during: t.during }))
+  const duringHost = duringPairs(pairable)
+  const duringHostIds = new Set(pairable.filter(t => !t.isBlock && cleanDuring(t.during).length).map(t => t.id))
+  for (const [guestId, hostId] of duringHost) {
+    const guest = renderTimedAll.find(t => t.id === guestId)
+    if (!guest) continue
+    if (!companionsOf.has(hostId)) companionsOf.set(hostId, [])
+    companionsOf.get(hostId).push({ ...guest, _during: true }); companionIds.add(guestId)
+  }
+  for (const { hostId, name } of duringOpen(pairable, duringHost)) {
+    if (!companionsOf.has(hostId)) companionsOf.set(hostId, [])
+    companionsOf.get(hostId).push({ id: `during:${hostId}:${name}`, title: name, _during: true, _placeholder: true })
+  }
+  const outingHost = new Map([...sameOutings(pairable)].filter(([g, h]) => !duringHost.has(g) && !duringHost.has(h) && !duringHostIds.has(g)))
   for (const [guestId, hostId] of outingHost) {
     const guest = renderTimedAll.find(t => t.id === guestId)
     if (!guest) continue
@@ -2158,7 +2200,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   {
     let lead = null
     for (const t of renderTimedAll) {
-      if (outingHost.has(t.id)) continue
+      if (outingHost.has(t.id) || duringHost.has(t.id)) continue
       const fits = lead && !t.isBlock && t._mins >= lead._mins && t._mins < lead._mins + lead._dur
         && (t._dur || 0) <= lead._dur && (bandOf(t)?.id || null) === (bandOf(lead)?.id || null)
       if (fits) { companionsOf.get(lead.id).push(t); companionIds.add(t.id); continue }
@@ -3429,6 +3471,10 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         // not just between adjacent tasks. A gap that sits wholly inside a block
         // carries that block's film (and its parents', when nested); boundary
         // gaps between regions stay plain.
+        // What a free stretch can offer: today's open to-dos that have no time
+        // yet, two at most, and only while your newest mood check-in is okay.
+        const gapOffers = (isToday && updateCommitment && moodOkay(wlCheckins, dateKey))
+          ? anytimeTasks.filter(t => t.isCommitment && !t.block && !effectiveDone(t)).slice(0, 2) : []
         const cur = { end: null, color: null, band: null }
         const maybeGap = (startMins, nextColor, upcoming = null) => {
           if (cur.end == null || startMins == null) return null
@@ -3466,6 +3512,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
               <GapRow key={'gap-'+cur.end+'-'+startMins} mins={g} phase={phase} remaining={remaining} spanMins={remaining}
                 prevColor={cur.color} nextColor={nextColor}
                 routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} onAdd={()=>addInGap(gapStart, gapEnd)} onFill={()=>fillGap(gapStart, gapEnd)}
+                offers={phase !== 'past' ? gapOffers : []} onOffer={(t)=>updateCommitment(t.id, { time: minsToHHMM(phase === 'active' ? now : gapStart) })}
                 onStartNow={canStart ? ()=>handleShiftToNow(upcoming) : null}
                 startLabel={upcoming ? (upcoming.title || stripTimePrefix(upcoming.label)) : ''} />,
             ]
@@ -3473,6 +3520,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           return <GapRow key={'gap-'+cur.end+'-'+startMins} mins={g} phase={phase} remaining={remaining}
             prevColor={cur.color} nextColor={nextColor}
             routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} onAdd={()=>addInGap(gapStart, gapEnd)} onFill={()=>fillGap(gapStart, gapEnd)}
+                offers={phase !== 'past' ? gapOffers : []} onOffer={(t)=>updateCommitment(t.id, { time: minsToHHMM(phase === 'active' ? now : gapStart) })}
             onStartNow={canStart ? ()=>handleShiftToNow(upcoming) : null}
             startLabel={upcoming ? (upcoming.title || stripTimePrefix(upcoming.label)) : ''} />
         }
@@ -3632,9 +3680,9 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                 {routineHead}
                 <TimelineBlock
                   companions={companionsOf.get(task.id) || []}
-                  onOpenCompanion={(c) => openTask(c)}
+                  onOpenCompanion={(c) => openTask(c._placeholder ? task : c)}
                   onToggleCompanion={(c) => syncToggle(c.id, c.label, c.tag, c.isCommitment ? null : dateKey, !effectiveDone(c))}
-                  companionDone={(c) => effectiveDone(c) || (outingHost.get(c.id) === task.id && effectiveDone(task))}
+                  companionDone={(c) => c._placeholder ? effectiveDone(task) : (effectiveDone(c) || ((outingHost.get(c.id) === task.id || duringHost.get(c.id) === task.id) && effectiveDone(task)))}
                   look={task._mins != null ? taskLook({ startMs: dayStartMs + task._mins * 60000, endMs: dayStartMs + (task._mins + (task._dur || 0)) * 60000 }, wlCheckins) : null}
                   layers={null}
                   sameTimeAs={null}

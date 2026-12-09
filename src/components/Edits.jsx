@@ -14,6 +14,35 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-08',
+    summary: 'Hey Bloom: say a to-do out loud, and free time offers what is waiting',
+    changes: [
+      'A shortcut named Bloom on your iPhone can now hand Bloom what you say. "Hey Siri, Bloom", then "I need to buy paper towels", and "Buy paper towels" is on tomorrow as a to-do, with Bloom closed. Say "tonight" or "on Friday" and it goes on that day instead',
+      'The link for it is in the check-in setup, under "Hey Bloom", with the three actions the shortcut needs',
+      'A free stretch on today now offers up to two of the day\'s to-dos that have no time yet ("Buy paper towels now?"). Tap one and it takes that time',
+      'The offers hold back while your newest mood check-in of the day is low, and come back with the next okay one. With no check-in yet that day they show',
+    ]
+  },
+  {
+    date: '2026-12-08',
+    summary: 'Rides and outings go on the day, not only in the time log',
+    changes: [
+      'A bus ride, a car ride or an outing Bloom reads from your check-ins now lands on the timeline as a finished task at the time it happened. Before, only named app time did, so twenty minutes in an app on the bus home showed as that app and nothing said you were on the bus',
+      'It still appears a quarter of an hour after the trip ends, so the whole journey is in before it is written down',
+    ]
+  },
+  {
+    date: '2026-12-08',
+    summary: 'Happens during this: one task carries another, and you set it up in the task itself',
+    changes: [
+      'A task has a new row, "Happens during this". Open Walk Prince, type how the other thing\'s name starts ("MCAT morning walk") and add it. From then on anything that day with that name sits inside the walk, like "meanwhile · Jacob" inside a class',
+      'The task you named it on is always the outer one, whichever is longer, and the one inside lasts as long as it does. Before the session has been logged, its name holds the place inside the walk',
+      'Two tasks can carry the same name (a morning and an evening walk both carrying "MCAT"): the nearer one in time takes it, and nothing more than three hours away is taken at all',
+      'It works both ways for done: ticking the outer task shows the one inside as done, and a session logged as finished logs the walk it rode in, unless you untick the walk yourself',
+      'Insights counts the shared time once, on the thing inside and at the outer task\'s length, so "how many hours on MCAT?" is right and the walk is not added on top. A session that was logged for you already finished now counts even though it never went through the completion log',
+    ]
+  },
+  {
+    date: '2026-12-08',
     summary: 'Named app time goes on the day; the break\'s number is the button',
     changes: [
       'When you say what a stretch in an app was for, it now goes onto the day as a finished task at the time it happened, so it sits on the timeline inside whatever it was part of. Before, it went into a separate time log and never showed on the day',

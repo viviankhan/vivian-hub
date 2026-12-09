@@ -5,7 +5,7 @@
 // and when located items really started and ended, even with Bloom closed.
 // See lib/placeHooks.js.
 import { useState, useEffect } from 'react'
-import { getPlaceHookKey, checkinUrl, owntracksUrl, signalUrl, fetchLastReceived } from '../lib/placeHooks.js'
+import { getPlaceHookKey, checkinUrl, owntracksUrl, signalUrl, heyBloomUrl, fetchLastReceived } from '../lib/placeHooks.js'
 
 const btn = { width:'100%', padding:'10px', borderRadius:10, border:'1px solid var(--border)', background:'white', color:'var(--text)', fontWeight:600, fontSize:13, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }
 const head = { fontSize:10, color:'var(--muted)', letterSpacing:1, textTransform:'uppercase', margin:'14px 0 4px' }
@@ -96,6 +96,12 @@ export default function PlaceHookSetup({ startOpen = false }) {
           <div style={{ fontSize:11.5, color:'var(--muted)', lineHeight:1.5 }}>
             OwnTracks also tells Bloom the battery level and whether the phone is charging. From that Bloom works out when you plugged in, when you unplugged, when the battery was falling fast because you were on it, and when you’re up for the day (which sends the good-morning notification). Nothing to set up. It only knows what OwnTracks reports: in “significant” mode that is very little while you’re home at night; “Move” mode reports through the night, for more battery.
           </div>
+
+          <div style={head}>Hey Bloom: say a to-do out loud</div>
+          <div style={{ fontSize:11.5, color:'var(--muted)', lineHeight:1.5 }}>
+            Make a shortcut named <b>Bloom</b> with three actions: <b>Dictate Text</b>; <b>Get Contents of URL</b> (this link, Method POST, Request Body JSON, one Text field named <b>text</b> set to the Dictated Text); <b>Show Result</b>. Then “Hey Siri, Bloom”, wait for it to listen, and say “I need to buy paper towels”. It lands on tomorrow unless you name a day (“tonight”, “on Friday”).
+          </div>
+          <button type="button" disabled={!key} data-testid="hey-bloom-link" onClick={() => copyText('hey', heyBloomUrl(key))} style={{ ...btn, margin:'8px 0 0' }}>{copiedWhat === 'hey' ? 'Copied ✓' : 'Copy link: Hey Bloom'}</button>
 
           <div style={head}>Optional: Shortcuts, for more detail</div>
           <div style={{ fontSize:11.5, color:'var(--muted)', lineHeight:1.5 }}>

@@ -16,6 +16,7 @@
 
 import { computeSkills, skillForTopic, entryText, inferSkills } from './skills.js'
 import { computeTopics } from './topics.js'
+import { applyDuring } from './during.js'
 
 const DATE_KEY_RE = /^(\d{4}-\d{2}-\d{2})_(.+)$/
 
@@ -103,7 +104,8 @@ export function timeLogEntries(timeLogs = []) {
 export function computeEntries(data) {
   const activity = computeActivity(data)
   const spine = activity.length ? activity : computeTimeEntries(data)
-  return [...spine, ...timeLogEntries(data.timeLogs)]
+  // Something that happens during another task shares its minutes (lib/during.js).
+  return [...applyDuring(spine, data), ...timeLogEntries(data.timeLogs)]
 }
 
 // Build the flat time-entry list from the app's data.
