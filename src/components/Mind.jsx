@@ -977,8 +977,12 @@ function NightWatchSheet({ app, day, now, tonight, lengths = {}, unsaved = false
   const [moving, setMoving] = useState(() => new Set((tonight?.tasks || []).map(t => t.id)))
   const [result, setResult] = useState(null)
   const [saving, setSaving] = useState(false)
+  // Tasks already moved by an earlier try at the plan: the receipt still lists them.
+  const [movedBefore, setMovedBefore] = useState([])
   const ref = useRef(null)
-  useSheetFocus(ref, onClose, step)
+  // While something is saving the sheet stays open, so what happened is always shown.
+  const shut = () => { if (!saving) onClose() }
+  useSheetFocus(ref, shut, step)
   const thing = what.trim() || app
   const later = tonight?.tasks || []
   const moves = later.filter(t => moving.has(t.id))
@@ -1027,7 +1031,7 @@ function NightWatchSheet({ app, day, now, tonight, lengths = {}, unsaved = false
       <p className="mind-note">Bloom will remind you at {fmtClock(result.slot.untilMs)}.</p>
     </>)
     if (step === 'make') return (<>
-      {result?.expired && !result.failed.length && <p className="mind-sub" data-testid="night-expired">{result.moved.map(t => t.row.kind === 'recurring' ? `Tonight’s ${t.title} is skipped. ` : `${t.title} is in your Inbox for ${dayLabel(day)}. `).join('')}The time you chose, {fmtClock(result.untilMs)}, passed while saving. Review the updated plan.</p>}
+      {result?.expired && !result.failed.length && <p className="mind-sub" data-testid="night-expired">{result.moved.map(t => t.row.kind === 'recurring' ? `Tonight’s ${t.title} is skipped. ` : `${t.title} is in your Inbox for ${dayLabel(day)}. `).join('')}That time has passed. Review what’s left tonight.</p>}
       {result?.failed?.length > 0 && <p className="mind-sub" data-testid="night-failed">{result.moved.map(t => t.row.kind === 'recurring' ? `Tonight’s ${t.title} is skipped. ` : `${t.title} is in your Inbox for ${dayLabel(day)}. `).join('')}{listWords(result.failed.map(t => t.title))} {result.failed.length === 1 ? 'is' : 'are'} still on tonight’s schedule. Review the updated plan.</p>}
       <div className="mind-ask" data-testid="night-preview">{slot.mins > 0 ? leadWords(slot, thing) : slot.late ? `With ${listWords(slot.kept.map(t => t.title))} kept, tonight runs ${minsWords(slot.late)} past bedtime.` : `That leaves no time for ${thing} before bed.`}</div>
       {later.length > 0 && (
@@ -1049,9 +1053,9 @@ function NightWatchSheet({ app, day, now, tonight, lengths = {}, unsaved = false
           setSaving(true)
           const { failed, expired } = await onPlan(w, m, s0)
           setSaving(false)
-          const moved = m.filter(t => !failed.includes(t))
+          const moved = [...movedBefore, ...m.filter(t => !failed.includes(t))]
           // Something didn't change, or the time passed while saving: the plan waits for you to look again.
-          if (failed.length || expired) { setMoving(x => { const n = new Set(x); for (const t of failed) n.delete(t.id); return n }); setResult({ moved, failed, expired: !!expired, untilMs: s0.untilMs }); return }
+          if (failed.length || expired) { setMovedBefore(moved); setMoving(x => { const n = new Set(x); for (const t of failed) n.delete(t.id); return n }); setResult({ moved, failed, expired: !!expired, untilMs: s0.untilMs }); return }
           setResult({ slot: s0, thing: w || app, moved, failed: [] }); setStep('done-plan')
         }}>{saving ? 'Saving plan…' : 'Confirm plan'}</button>
       <button type="button" className="rail-log gn-no" data-testid="night-back" disabled={saving} onClick={() => { setResult(null); setStep('ask') }}>Go back</button>
@@ -1102,7 +1106,8 @@ function NightWatchSheet({ app, day, now, tonight, lengths = {}, unsaved = false
         <div className="mind-kicker">Tonight</div>
         {body()}
         {unsaved && step !== 'ask' && <p className="mind-note" data-testid="night-unsaved">Your answer isn’t saved to the cloud yet, so Bloom may still check in. It will try again when you’re online.</p>}
-        <div className="mind-links"><button type="button" className="mind-link" data-testid="night-close" onClick={onClose}>Close</button></div>
+        <p className="sr-only" role="status" data-testid="night-saving">{saving ? 'Saving…' : ''}</p>
+        <div className="mind-links"><button type="button" className="mind-link" data-testid="night-close" disabled={saving} onClick={shut}>Close</button></div>
       </div>
     </div>
   )
