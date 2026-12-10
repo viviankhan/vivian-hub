@@ -79,6 +79,32 @@ console.log('\n— not claiming more than happened —')
   eq('an unticked thing with no time means the plan is not all done', [r.kind, r.lines[0]], ['mostDone', 'You finished Study.'])
 }
 
+console.log('\n— the finished-day coin —')
+{
+  const now = ms('2026-12-09T22:15')
+  const day = [task('Lab', '09', 240, true), task('Gym', '17', 60, true)]
+  const sleep = task('Sleep', '23', 480, false), wind = task('Wind down', '22', 45, true, { assumed: true })
+  const r = G.dayRecap({ date: '2026-12-09', glyphOf, now, tasks: [...day, wind, sleep] })
+  eq('sleep and winding down still ahead tonight don’t stop the day being finished', [r.kind, r.finished, r.badge.full], ['allDone', true, true])
+  const miss = G.dayRecap({ date: '2026-12-09', glyphOf, now, tasks: [...day, task('Laundry', '19', 30, false), sleep] })
+  eq('something whose time is over and unticked: not finished', [miss.finished, miss.badge.full], [false, false])
+  eq('nothing done at all is never a finished day', G.dayRecap({ date: '2026-12-09', glyphOf, now, tasks: [sleep] }).finished, false)
+  eq('a low mood doesn’t take the finished coin away', G.dayRecap({ date: '2026-12-09', glyphOf, now, tasks: day, checkins: [{ date: '2026-12-09', ts: '2026-12-09T15:00', mood: 1 }] }).badge.full, true)
+  eq('kept with the coin', [G.normalizeBadge({ glyph: 'glyph:sun', full: true }).full, G.normalizeBadge({ glyph: 'glyph:sun', full: 'yes' }).full, G.normalizeBadge({ glyph: 'glyph:sun' }).full], [true, false, false])
+}
+{
+  const week = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13'].map(d => G.coinLook(d))
+  const gap = (a, b) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d) }
+  eq('every day of a week has its own color, far from the day before', week.slice(1).every((l, i) => gap(l.hue, week[i].hue) >= 30), true)
+  eq('and no two days of the week share one', new Set(week.map(l => l.hue)).size, 7)
+  eq('the same day always looks the same', JSON.stringify(G.coinLook('2026-12-09')) === JSON.stringify(G.coinLook('2026-12-09')), true)
+  eq('a pattern from the set', week.every(l => G.COIN_PATTERNS.includes(l.pattern)), true)
+  eq('more than one pattern across a week', new Set(week.map(l => l.pattern)).size > 1, true)
+  const plain = G.coinLook('2026-12-09'), full = G.coinLook('2026-12-09', { full: true })
+  eq('the finished-day coin is the same day’s color, deeper', [full.hue === plain.hue, full.full, plain.full, full.vars['--m-1'] !== plain.vars['--m-1']], [true, true, false, true])
+  eq('no date, no look', [G.coinLook(''), G.coinLook('Dec 9')], [null, null])
+}
+
 console.log('\n— your own words, by way of ChatGPT —')
 {
   const q = G.liftPrompt()

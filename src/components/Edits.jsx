@@ -17,6 +17,16 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-10',
+    summary: 'Every day\'s coin now has its own color and pattern, and a day where you finish everything gets a special coin',
+    changes: [
+      'Each day\'s coin is its own color, with one of five patterns round the rim (beads, ridges, rays, rings or petals), turned to its own angle. Days next to each other are always far apart in color. Coins you already have take their day\'s color too',
+      'When everything you planned that day is done, the coin is the finished-day coin: a gold rim, a deeper color, a rainbow sheen that moves as you tilt the phone, a soft glow and three small twinkles. Goodnight says "Everything you planned is done." under it, and on the calendar it keeps a gold ring',
+      'Things still ahead when goodnight comes, like Sleep or Wind down, no longer stop the day counting as finished. Only what was already over had to be ticked. An untimed item still open does count, and at least one thing has to be done',
+      'If you open goodnight again for a day after finishing the rest, its coin becomes the finished-day coin',
+    ]
+  },
+  {
+    date: '2026-12-10',
     summary: 'Bloom now uses what you log to look after you: "Have you eaten?", an easier day after a rough stretch, and This week',
     changes: [
       'When you log Hungry and no meal is recorded after it, Bloom asks "Have you eaten?" within the next 3 hours. "I ate" puts the meal on your day (you can say what it was), and ends Hungry if it is still on',
