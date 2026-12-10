@@ -4,7 +4,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { replyTimes } from './schedule.js'
 import { claudeWaitingLine, usageLines } from './doorbell.js'
 import { makeDraft } from './draft.js'
-import { recognizerFor, joinSpoken, listen } from './voice.js'
+import { recognizerFor, joinSpoken, listen, isApplePhone } from './voice.js'
 import { MAX_PHOTOS } from './images.js'
 import { answeredBy, expectedFrom, replyState } from './replies.js'
 import * as api from './api.js'
@@ -155,7 +155,11 @@ export function Chat({ data, act, go }) {
         draft.current.edited()
         requestAnimationFrame(() => fit(box.current))
       },
-      onEnd: problem => { setListening(false); setVoiceLine(problem); stopVoice.current = null },
+      onEnd: (problem, code) => {
+        setListening(false); setVoiceLine(problem); stopVoice.current = null
+        if (code) api.noteVoiceProblem(code, isApplePhone(window), window.matchMedia?.('(display-mode: standalone)').matches)
+      },
+      continuous: !isApplePhone(window),
     })
   }
 

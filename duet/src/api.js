@@ -137,6 +137,15 @@ export async function photoUrl(path) {
   return signedUrl
 }
 
+// Keeps a note when the microphone fails on her phone (the browser's error code, whether it is
+// an iPhone, whether DUET was opened from the home screen), so Claude can see why without asking.
+export async function noteVoiceProblem(code, apple, homeScreen) {
+  if (demo) return
+  try {
+    await logEvent('voice-problem', `mic: ${code}; iphone: ${apple ? 'yes' : 'no'}; home screen app: ${homeScreen ? 'yes' : 'no'}; ${navigator.userAgent}`.slice(0, 400), 'duet')
+  } catch { /* a note that can't be saved changes nothing she sees */ }
+}
+
 async function logEvent(kind, summary, project_id = null) {
   await supabase.from('duet_events').insert({ actor: 'vivian', kind, summary, project_id })
 }

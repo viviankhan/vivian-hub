@@ -1,7 +1,7 @@
 // Checks the microphone in DUET's chat: spoken words join what she typed, and a stopped or
 // blocked microphone shows a plain line instead of failing silently.
 import assert from 'node:assert/strict'
-import { recognizerFor, joinSpoken, voiceProblem, listen } from '../duet/src/voice.js'
+import { recognizerFor, joinSpoken, voiceProblem, listen, isApplePhone, HEARD_NOTHING } from '../duet/src/voice.js'
 
 // Which recognizer a browser offers.
 assert.equal(recognizerFor({}), null)
@@ -50,5 +50,34 @@ class Broken { start () { throw new Error('no') } stop () {} }
 const ends3 = []
 listen(Broken, { onText: () => {}, onEnd: p => ends3.push(p) })
 assert.equal(ends3.length, 1)
+
+// iPhones and iPads (which call themselves a Mac with a touch screen) listen one stretch at a time.
+assert.equal(isApplePhone({ navigator: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)' } }), true)
+assert.equal(isApplePhone({ navigator: { userAgent: 'Macintosh', platform: 'MacIntel', maxTouchPoints: 5 } }), true)
+assert.equal(isApplePhone({ navigator: { userAgent: 'Macintosh', platform: 'MacIntel', maxTouchPoints: 0 } }), false)
+assert.equal(isApplePhone(null), false)
+listen(Rec, { onText: () => {}, onEnd: () => {}, continuous: false })
+assert.equal(made.continuous, false)
+
+// Listening that ends with nothing heard says so, with a code kept for diagnosis.
+const ends4 = []
+listen(Rec, { onText: () => {}, onEnd: (p, c) => ends4.push([p, c]) })
+made.onend()
+assert.deepEqual(ends4, [[HEARD_NOTHING, 'nothing-heard']])
+
+// An unfamiliar error names its code and offers the keyboard's microphone.
+const ends5 = []
+listen(Rec, { onText: () => {}, onEnd: (p, c) => ends5.push([p, c]) })
+made.onerror({ error: 'language-not-supported' })
+made.onend()
+assert.match(ends5[0][0], /language-not-supported/)
+assert.equal(ends5[0][1], 'language-not-supported')
+
+// Words heard, then the phone ends listening by itself: no problem line, no code.
+const ends6 = []
+listen(Rec, { onText: () => {}, onEnd: (p, c) => ends6.push([p, c]) })
+made.onresult({ results: [[{ transcript: 'hi' }]] })
+made.onend()
+assert.deepEqual(ends6, [['', '']])
 
 console.log('duet voice: ok')
