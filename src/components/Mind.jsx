@@ -488,10 +488,15 @@ export function useMindWatch({
   const saveBadge = useCallback((date, badge) => saveMind(m => ({ ...m, badges: { ...(m.badges || {}), [date]: { ...badge, at: Date.now() } } })), [saveMind])
   // The reminder for it, so it reaches you with Bloom closed (lib/notifications.js).
   // It can only say that the recap is ready: the day isn't over when it is queued.
-  const nightQueueKey = `${rules.goodnight}|${rules.wakeTime}|${askAt(today)}|${askAt(shiftDay(today, -1))}|${ready}|${today}|${nightSeen(today)}|${nightSeen(shiftDay(today, -1))}`
+  // Every night it queues, worked out again when the schedule (askAt), what has
+  // been seen, or the minute changes, and re-queued only when one of their
+  // times is different: a change to Friday's wake-up moves Thursday's reminder.
+  const nightQueue = useMemo(() => (rules.goodnight ? upcomingGoodnights({ now: Date.now(), askAt, seen: nightSeen }) : []),
+    [rules.goodnight, askAt, nightSeen, Math.floor(now / 60000)])   // eslint-disable-line react-hooks/exhaustive-deps
+  const nightQueueKey = `${ready}|` + nightQueue.map(g => `${g.date}@${g.at}`).join(',')
   useEffect(() => {
     if (!mind) return
-    setExtraReminders('goodnight', !rules.goodnight ? [] : upcomingGoodnights({ now: Date.now(), askAt, seen: nightSeen }).map(g => ({
+    setExtraReminders('goodnight', nightQueue.map(g => ({
       id: `goodnight:${g.date}`, at: g.at, name: 'Bloom',
       body: 'Bloom wants to go to sleep with you.', url: import.meta.env.BASE_URL || '/',
     })))
