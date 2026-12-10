@@ -12,7 +12,7 @@ import { Glyph, iconColorOn } from '../lib/glyphs.jsx'
 import { EffectIcon } from './IconPicker.jsx'
 import MoodChart from './MoodChart.jsx'
 import {
-  moodMeta, emotionMeta, fmtDuration, keyToDate, INTENSITY_MAX, intensityColor,
+  moodMeta, emotionMeta, fmtDuration, keyToDate, INTENSITY_MAX, intensityColor, conditionIntensityColor,
   buildDailyRecords, computeInsights, emotionTally,
 } from '../lib/wellness.js'
 
@@ -106,7 +106,7 @@ export default function MindBody({ checkins = [], effects = [], episodes = [], l
                 <div className="in-row-top">
                   <span className="in-fx-ico" style={{ background: r.fx.color, color: iconColorOn(r.fx.color) }}><EffectIcon icon={r.fx.icon} size={13} /></span>
                   <span className="in-row-name">{r.fx.name}</span>
-                  <span className="in-row-meta">{r.count}× {r.peak > 0 && <b className="in-peak" style={{ color: intensityColor(r.peak) }}>peak {r.peak}/{INTENSITY_MAX}</b>}</span>
+                  <span className="in-row-meta">{r.count}× {r.peak > 0 && <b className="in-peak" style={{ color: conditionIntensityColor(r.peak, r.fx) }}>peak {r.peak}/{INTENSITY_MAX}</b>}</span>
                   <span className="in-row-val">{fmtDuration(r.mins)}</span>
                 </div>
                 <div className="in-bar" aria-hidden="true"><div className="in-bar-fill" style={{ width: `${Math.max(2, (r.mins / maxFx) * 100)}%`, background: r.fx.color }} /></div>

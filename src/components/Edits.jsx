@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'A good condition rated high now shows green, not orange',
+    changes: [
+      'A strong Healthy, Calm or other good condition reads green, with words like "More than usual" or "Really good". Before, Healthy at 6/10 showed an orange dot and "Moderate", the colour and word used for something like a migraine',
+      'Conditions you would rather not have, like a migraine, keep the Mild, Moderate, Severe wording and the cool to hot colours',
+    ],
+  },
+  {
+    date: '2026-12-10',
     summary: 'Coming back to Bloom now shows tasks moved on another device or by Claude',
     changes: [
       'Each time you switch back to Bloom it reads your tasks, ticks and task details again. Before, only a full close and reopen did that, so this morning your phone still showed the bus at 8:25 and work at 8:30 after both had been moved later',

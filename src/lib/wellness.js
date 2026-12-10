@@ -425,6 +425,11 @@ export function strengthColor(n, good = false) {
   const mix = (a, b) => Math.round(a + (b - a) * t)
   return `rgb(${mix(170, 62)}, ${mix(200, 150)}, ${mix(180, 110)})`
 }
+// The colour and words for a condition's 1–10, by whether it is a good thing to
+// have. A strong migraine reads hot (orange, red); a strong Healthy or Calm
+// reads green, because more of it is better.
+export function conditionIntensityColor(n, fx) { return strengthColor(n, isGoodState(fx)) }
+export function conditionIntensityLabel(n, fx) { return isGoodState(fx) ? strengthLabel(n, true) : intensityLabel(n) }
 // The scale runs cool → hot, so the row of dots reads as a ramp at a glance and
 // a severe day is visibly a severe day in the journal.
 export function intensityColor(n) {
