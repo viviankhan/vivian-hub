@@ -1847,12 +1847,15 @@ export default function App() {
     if (undoingRef.current) return
     undoStackRef.current.push({ label, undo })
     if (undoStackRef.current.length > 25) undoStackRef.current.shift()
+    // Anything newer replaces the celebration: its Undo was for the tick before.
+    setInboxCheerShown(null)
     // Surface the "Undo" affordance the moment the change lands.
     showToast(label, true)
   }, [showToast])
   const runUndo = useCallback(() => {
     const entry = undoStackRef.current.pop()
     if (!entry) { showToast('Nothing to undo'); return }
+    setInboxCheerShown(null)
     undoingRef.current = true
     try { entry.undo() } finally { setTimeout(() => { undoingRef.current = false }, 0) }
     showToast('Undid: ' + entry.label)
@@ -2499,7 +2502,8 @@ export default function App() {
     pushUndo((nowDone ? 'checked off' : 'unchecked') + ' “' + (label || 'task') + '”', () => syncToggle(id, label, tag, date, !!currentDone))
     // The celebration is the one piece of feedback for this tick, and carries
     // the Undo itself, so the usual Undo toast stays away.
-    if (cheer) { clearTimeout(undoTimerRef.current); setUndoToast(null); setInboxCheerShown({ ...cheer, key: Date.now() }) }
+    // The card's Undo is bound to this tick's own entry.
+    if (cheer) { clearTimeout(undoTimerRef.current); setUndoToast(null); setInboxCheerShown({ ...cheer, key: Date.now(), entry: undoStackRef.current[undoStackRef.current.length - 1] }) }
 
     // An event from a subscribed calendar that has been added to the schedule
     // exists twice over: the event itself, keyed by the feed, is what the
@@ -3021,7 +3025,16 @@ export default function App() {
         onGo={goToPlace}
         onJump={date => { setTab('calendar'); setJumpTo({ date, nonce: Date.now() }) }} />
 
-      <InboxCheer cheer={inboxCheerShown} onDone={() => setInboxCheerShown(null)} onUndo={() => { setInboxCheerShown(null); runUndo() }} />
+      <InboxCheer cheer={inboxCheerShown} onDone={() => setInboxCheerShown(null)} onUndo={() => {
+        // Undo the tick this card is about, wherever it now sits on the stack.
+        const entry = inboxCheerShown?.entry, stack = undoStackRef.current, at = entry ? stack.lastIndexOf(entry) : -1
+        setInboxCheerShown(null)
+        if (at < 0) return
+        stack.splice(at, 1)
+        undoingRef.current = true
+        try { entry.undo() } finally { setTimeout(() => { undoingRef.current = false }, 0) }
+        showToast('Undid: ' + entry.label)
+      }} />
 
       {/* Undo toast — appears after any change; tap Undo to reverse it (also
           Ctrl/Cmd+Z on desktop). */}

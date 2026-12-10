@@ -382,8 +382,10 @@ body {
 
 /* ── INBOX CHEER (a task that waited in the Inbox, now done) ── */
 .inbox-cheer {
-  /* Where the Undo toast sits: clear of the top bar, above the tab bar. */
-  position: fixed; left: 50%; bottom: 96px;
+  /* Low, where feedback goes, but clear of the top bar and above the More
+     button and the menu it opens (about 290px up on a phone), so reaching for
+     them doesn't hit the card. */
+  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 300px);
   transform: translateX(-50%); z-index: 8999;
   display: flex; align-items: center; gap: 12px;
   width: min(360px, calc(100vw - 32px)); box-sizing: border-box;

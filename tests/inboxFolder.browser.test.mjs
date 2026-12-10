@@ -100,9 +100,35 @@ await openSaved()
 await page.locator('[data-testid="saved-row"]', { hasText: 'File notes' }).click(); await page.waitForTimeout(200)
 await page.click('[data-testid="saved-inbox-done"]'); await page.waitForTimeout(400)
 ok('a week in the Inbox: the card shows', /Done after 7 days in your Inbox\./.test(await cheer.textContent().catch(() => '')))
+s = await store()
+ok('File notes is done', s.c.find(c => c.id === 'c-old').done === true)
+await page.click('[data-testid="inbox-cheer-dismiss"]'); await page.waitForTimeout(300)
+
+console.log('\n— a newer tick replaces the card (Codex) —')
+await page.evaluate(() => { const c = JSON.parse(localStorage.getItem('vivian_commitments')); c.push(
+  { id:'c-new', text:'Label boxes', date:null, time:null, durationMins:10, cat:'', done:false, createdAt: new Date(2026, 11, 3, 9, 0).toISOString() },
+  { id:'c-fresh', text:'Water plant', date:null, time:null, durationMins:5, cat:'', done:false, createdAt: new Date(2026, 11, 9, 8, 0).toISOString() },
+  { id:'c-new2', text:'Sort mail', date:null, time:null, durationMins:10, cat:'', done:false, createdAt: new Date(2026, 11, 4, 9, 0).toISOString() }); localStorage.setItem('vivian_commitments', JSON.stringify(c)) })
+await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1200)
+for (let i = 0; i < 6 && await page.locator('.mind-scrim:not([data-testid])').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').last().click(); await page.waitForTimeout(400) }
+const doneFromSheet = async (name) => { await openSaved(); await page.locator('[data-testid="saved-row"]', { hasText: name }).click(); await page.waitForTimeout(200); await page.click('[data-testid="saved-inbox-done"]'); await page.waitForTimeout(400) }
+await doneFromSheet('Label boxes')
+ok('Label boxes gets the card', /Label boxes/.test(await cheer.textContent().catch(() => '')))
+// The card mustn't sit on the More button or its menu: reaching for them would hit the card.
+await page.click('[data-testid="fab-more"]'); await page.waitForTimeout(200)
+const overlaps = async (sel) => { const a = await cheer.boundingBox(), f = await page.locator(sel).boundingBox(); return !!(a && f && a.x < f.x + f.width && f.x < a.x + a.width && a.y < f.y + f.height && f.y < a.y + a.height) }
+ok('the card leaves the More button and Saved tasks free', !(await overlaps('[data-testid="fab-more"]')) && !(await overlaps('[data-testid="saved-open"]')))
+await page.click('[data-testid="fab-more"]'); await page.waitForTimeout(200)
+ok('opening the menu leaves the card up', await cheer.count() === 1)
+await doneFromSheet('Water plant')
+ok('a newer tick (Water plant, no card of its own) replaces it', await cheer.count() === 0)
+await page.keyboard.press('Control+z'); await page.waitForTimeout(500)
+s = await store()
+ok('Undo now is for the newer tick: Label boxes stays done', s.c.find(c => c.id === 'c-new').done === true && s.c.find(c => c.id === 'c-fresh').done === false, JSON.stringify(s.c.filter(c => ['c-new','c-fresh'].includes(c.id)).map(c => [c.id, c.done])))
+await doneFromSheet('Sort mail')
 await page.click('[data-testid="inbox-cheer-undo"]'); await page.waitForTimeout(500)
 s = await store()
-ok('Undo unticks it, and the card goes', s.c.find(c => c.id === 'c-old').done === false && await cheer.count() === 0, JSON.stringify(s.c.find(c => c.id === 'c-old')))
+ok('Undo on the card unticks its own task, and the card goes', s.c.find(c => c.id === 'c-new2').done === false && s.c.find(c => c.id === 'c-new').done === true && await cheer.count() === 0, JSON.stringify(s.c.filter(c => ['c-new','c-new2'].includes(c.id)).map(c => [c.id, c.done])))
 
 console.log('\n— the Inbox folder, empty —')
 await page.evaluate(() => { const c = JSON.parse(localStorage.getItem('vivian_commitments')); localStorage.setItem('vivian_commitments', JSON.stringify(c.filter(x => x.date))) })

@@ -12,7 +12,7 @@ const EDIT_LOG = [
       'In Saved tasks, an Inbox task has "Schedule…", which picks a day as well as a time. If you asked for a day when you made it, that day shows under its name ("For Thu, Dec 10") and Schedule… starts there',
       '"✓ Already done" is now "Mark done today", and the sheet closes after it',
       'The 📥 Inbox folder is always there. It says "When you schedule a task, it leaves the Inbox." Empty, it says "Your Inbox is empty. Tasks without a date will appear here." A search with no results says "No tasks match \'…\'."',
-      'The celebration card now reads "Done after 8 days in your Inbox." It sits low on the screen where Undo usually is, has its own Undo and a "Dismiss celebration" button, and has no flowers if your phone is set to reduce motion',
+      'The celebration card now reads "Done after 8 days in your Inbox." It sits in the lower part of the screen, above the More button, and has its own Undo, which only ever undoes that task (ticking something else while it shows takes it away), and a "Dismiss celebration" button, and has no flowers if your phone is set to reduce motion',
     ]
   },
   {
