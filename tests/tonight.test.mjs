@@ -42,6 +42,8 @@ eq('never more than 6 hours early', tonightLeft({ now, bedMs, rows: [{ id: 'x', 
 
 eq('teeth brushed this morning is not tonight’s', tonightLeft({ now, bedMs, rows: [{ id: 'm', title: 'Brush teeth', startMs: at(9, 8), endMs: at(9, 8, 5), done: true }], items: ['teeth'], lengths }).care.map(c => c.title), ['Teeth'])
 eq('brushed at 10 PM is', tonightLeft({ now, bedMs, rows: [{ id: 'e', title: 'Brush teeth', startMs: at(9, 22), endMs: at(9, 22, 5), done: true }], items: ['teeth'], lengths }).care, [])
+eq('meds confirmed in the dose check are not still to do', tonightLeft({ now, bedMs, rows: [], items: ['meds', 'teeth'], lengths, medsDone: true }).care.map(c => c.title), ['Teeth'])
+eq('an open evening dose still is', tonightLeft({ now, bedMs, rows: [], items: ['meds'], lengths, medsDone: false }).care.map(c => c.title), ['Meds'])
 eq('a task ticked ahead by the clock is still to do', tonightLeft({ now, bedMs, rows: [{ ...rows[0], done: true, assumed: true }], items: [], lengths }).tasks.map(t => t.title), ['MCAT study'])
 
 console.log('\n— words —')

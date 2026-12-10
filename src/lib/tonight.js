@@ -13,7 +13,7 @@
 //   careLengths({ history, set }) → { [id]: { mins, from: 'set'|'learned'|'guess', n } }
 //     history: past timed tasks [{ title, startMs, endMs, done }]
 //     set: { [id]: minutes } typed in settings
-//   tonightLeft({ now, bedMs, rows, items, record, lengths }) → { care, tasks, needMins, freeMins, startMs }
+//   tonightLeft({ now, bedMs, rows, items, record, lengths, medsDone }) → { care, tasks, needMins, freeMins, startMs }
 //
 // Pure: tests/tonight.test.mjs.
 // ─────────────────────────────────────────────────────────────
@@ -58,11 +58,14 @@ export function careLengths({ history = [], set = {} } = {}) {
 // rows: tonight's timed tasks (this evening's and after midnight's), as
 // scheduledOn gives them. items: the routine ids you track. record: that
 // night's routine answers { [id]: { done } }.
-export function tonightLeft({ now, bedMs, rows = [], items = BEDTIME_CARE, record = {}, lengths = {} } = {}) {
+// medsDone: from the dose check (true: tonight's doses are answered; false: one is open; null: none scheduled).
+export function tonightLeft({ now, bedMs, rows = [], items = BEDTIME_CARE, record = {}, lengths = {}, medsDone = null } = {}) {
   const care = []
   const isCare = (title) => CARE_ITEMS.find(i => i.match && i.match.test(String(title || '')))
   for (const id of BEDTIME_CARE) {
     if (!items.includes(id) || record?.[id]?.done) continue
+    // A dose confirmed in the dose check is meds taken; no second question needed.
+    if (id === 'meds' && medsDone === true) continue
     // A "Shower" task on the timeline ticked this evening counts as done (a morning one doesn't).
     const item = CARE_ITEMS.find(i => i.id === id)
     if (item?.match && rows.some(t => isDone(t) && Number.isFinite(t.startMs) && t.startMs >= bedMs - EVENING_MS && t.startMs < bedMs && item.match.test(String(t.title || '')))) continue

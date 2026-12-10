@@ -2451,6 +2451,13 @@ export default function App() {
     addTask: (c) => addCommitment(c, { silent: true }), openUntimedOn, logCare: (...a) => logCareRef.current?.(...a), unlogCare: (via) => unlogCareRef.current?.(via),
     openDay: (date, taskId = null) => { setTodayJump({ date, taskId, nonce: Date.now() }); setSettingsOpen(false); setTab('today') },
     // "This first tonight": a task planned after it moves to tomorrow's Inbox; a repeating one is skipped tonight.
+    // Tonight's medication, from the dose check: true when every evening dose (5 PM on,
+    // or reminded on arrival) has an answer, false when one is still open, null with none.
+    medsDone: (date) => {
+      const enriched = recurringTaskRows.map(t => ({ ...t, ...(recurringMeta[t.id] || {}) }))
+      const doses = recurringOccurrencesForDate(enriched, date, recurringExceptions).filter(o => !o.block && isMedSync(o.id) && (o.location?.remindOnArrival || !o._time || o._time >= '17:00'))
+      return doses.length ? doses.every(o => `${date}_${o.id}` in completions) : null
+    },
     putOff: (row, forDate) => (row.kind === 'recurring' ? skipRecurringOccurrence(row.id, row.date, { silent: true }) : updateCommitment(row.id, { date: null, time: null, forDate }, { silent: true })),
     emotionPrefs: wlEmotions, timeLogs, addTimeLog: addTimeLog,
     // "It did happen": tick it, the same as tapping its circle on the timeline.

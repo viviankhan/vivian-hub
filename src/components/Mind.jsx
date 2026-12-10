@@ -71,7 +71,7 @@ export function useMindWatch({
   ready, now, blocked = false,
   scheduledOn, planVer = null, placeStops = [], placeEvents = [],
   checkins = [], persistCheckins, effects = null, episodes = [], log = [],
-  emotionPrefs = null, timeLogs = [], addTimeLog, markDone, persistEpisodes = null, addTask = null, openUntimedOn = null, logCare = null, unlogCare = null, openDay = null, putOff = null,
+  emotionPrefs = null, timeLogs = [], addTimeLog, markDone, persistEpisodes = null, addTask = null, openUntimedOn = null, logCare = null, unlogCare = null, openDay = null, putOff = null, medsDone = null,
 }) {
   // ── The synced blob ──────────────────────────────────────────
   const [mind, setMind_] = useState(null)
@@ -579,7 +579,7 @@ export function useMindWatch({
     if (!win) return null
     const scheduledOn = scheduledRef.current
     const rows = scheduledOn ? [...scheduledOn(win.date), ...scheduledOn(shiftDay(win.date, 1))] : []
-    const left = tonightLeft({ now, bedMs: win.bedMs, rows, items: rules.care ? rules.careItems : [], record: mind.care?.[win.date] || {}, lengths })
+    const left = tonightLeft({ now, bedMs: win.bedMs, rows, items: rules.care ? rules.careItems : [], record: mind.care?.[win.date] || {}, lengths, medsDone: medsDone ? medsDone(win.date) : null })
     const plan = planFor(win.date)
     return { ...win, ...left, plan, why: plan?.first ? `${plan.first.title} at ${fmtClock(plan.first.startMs)}` : '' }
   }, [!!mind, mind?.care, rules.goodnight, rules.care, rules.careItems?.join(), askAt, today, lengths, planVer, Math.floor(now / 60000)])   // eslint-disable-line react-hooks/exhaustive-deps
