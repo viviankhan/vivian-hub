@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'A study session the MCAT tutor has started but not closed no longer shows as done on your day',
+    changes: [
+      'Bloom used to mark an MCAT walk as done, with a made-up length, as soon as the tutor wrote down its start time. This morning\'s walk showed as done for 23 minutes from 8:12 before the tutor had saved how it ended',
+      'Now the block appears once the tutor saves an end time or closes the session, with the real length. A block already on your day keeps showing until then',
+    ]
+  },
+  {
+    date: '2026-12-10',
     summary: 'To-dos you jot down while doing something else are saved as tasks once you finish that step',
     changes: [
       'Write something like "I need to…", "need to…", "remember to…", "don\'t forget to…", "gotta…" or "To do:" in a sub-step you add inside a step, in a task\'s checklist or notes, or on the Notes page in Settings, and Bloom picks it out',
