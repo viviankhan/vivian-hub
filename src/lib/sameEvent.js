@@ -83,7 +83,10 @@ export function findReplaced(a, items) {
 // items: [{ id, title, mins, dur, isBlock }]
 const OUTING = ['walk', 'run', 'jog', 'hike', 'bike', 'ride', 'gym', 'workout', 'swim', 'yoga']
 const OUTING_REACH = 150
-const outingOf = (title) => { const w = String(title || '').toLowerCase().split(/[^a-z]+/); return OUTING.find(o => w.includes(o) || w.includes(o + 's') || w.includes(o + 'ing')) || null }
+// Getting somewhere on foot ("Walk to Bravo", "Walk back to work") is travel,
+// not an outing: it is never the same thing as walking the dog.
+const TRAVEL = /\b(walk|walking|run|ride|bike|drive)\s+(to|back|over|home)\b/
+const outingOf = (title) => { const t = String(title || '').toLowerCase(); if (TRAVEL.test(t)) return null; const w = t.split(/[^a-z]+/); return OUTING.find(o => w.includes(o) || w.includes(o + 's') || w.includes(o + 'ing')) || null }
 export function sameOutings(items) {
   const out = new Map()
   const list = (items || []).filter(t => !t.isBlock && t.mins != null).map(t => ({ ...t, word: outingOf(t.title) })).filter(t => t.word)

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { resolve } from 'node:path'
 
 const REPO = fileURLToPath(new URL('..', import.meta.url))
-const { isSameEvent, findSameEvent } = await import(resolve(REPO, 'src/lib/sameEvent.js'))
+const { isSameEvent, findSameEvent, sameOutings } = await import(resolve(REPO, 'src/lib/sameEvent.js'))
 
 let pass = 0, fail = 0
 const eq = (name, got, want) => {
@@ -36,6 +36,21 @@ console.log('\n— finding it —')
 eq('finds the consultation among the day', findSameEvent({ title: "Vivian's appointment", date: '2026-11-13', time: '08:30', durationMins: 60 },
   [c('Work', '2026-11-13', '09:10', 510), consult], opts)?.text, 'Consultation')
 eq('a block is never the match', findSameEvent({ title: 'Work shift', date: '2026-11-13', time: '09:10', durationMins: 510 }, [{ ...c('Work', '2026-11-13', '09:10', 510), block: true }], opts), null)
+
+// Walking somewhere is travel, not the dog walk.
+{
+  const day = [
+    { id: 'q', title: 'Quick walk with Prince', mins: 490, dur: 10 },
+    { id: 'b', title: 'Walk to Bravo Espresso', mins: 535, dur: 5 },
+    { id: 'w', title: 'Walk back to work', mins: 600, dur: 10 },
+    { id: 'n', title: 'MCAT night walk', mins: 1095, dur: 20 },
+    { id: 'p', title: 'Walk Prince', mins: 1095, dur: 30 },
+  ]
+  const m = sameOutings(day)
+  eq('a walk to a place is not inside the dog walk', m.get('b') ?? null, null)
+  eq('a walk back to work is not inside the dog walk', m.get('w') ?? null, null)
+  eq('the night walk and Walk Prince are still one outing', m.has('n') || m.has('p'), true)
+}
 
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

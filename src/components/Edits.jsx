@@ -5,6 +5,13 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'A walk to a place no longer gets folded into your dog walk',
+    changes: [
+      'Walking somewhere, like "Walk to Bravo Espresso" or "Walk back to work", is now treated as getting there, not as the same outing as a walk with Prince. Before, Bloom put the 8:55 walk to Bravo inside the 8:10 walk with Prince, so Do this now showed it as step 1 of that walk',
+    ],
+  },
+  {
+    date: '2026-12-10',
     summary: 'Do this now: the one step to do, and Focus Now, the checklist on the day and the card all keep one record of what is done',
     changes: [
       'A Do this now card sits at the top of Today. It shows the one step to do right now (for Rise and Shine: Drink water, then Brush teeth, and so on), which task it belongs to and which step of how many. Tap it to open Focus Now on that task',
