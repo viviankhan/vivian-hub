@@ -151,15 +151,18 @@ function nightNudge(watch: any, rows: any, now: number) {
   if (now < from || now >= wake) return null
   const app = nightApp(rows, now, from)
   if (!app) return null
-  // What Bloom wrote for tonight: { bed: '12:05 AM', why: 'Coffee with Jillian at 9:00 AM', todo: ['Shower', 'MCAT study'] }
+  // What Bloom wrote for tonight: { bed: '12:05 AM', why: 'Coffee with Jillian at 9:00 AM',
+  // whyDayMs: the start of that thing's day, so after midnight it reads "today", todo: ['Shower', 'MCAT study'] }
   const b = watch.brief && typeof watch.brief === 'object' ? watch.brief : {}
-  const bedLine = b.bed ? ` Bed by ${b.bed}${b.why ? ` for ${b.why}` : ''}.` : ''
+  const whyDay = Number.isFinite(b.whyDayMs) ? (now >= b.whyDayMs ? ' today' : ' tomorrow') : ''
+  const bedLine = b.bed ? ` Bed by ${b.bed}${b.why ? ` for ${b.why}${whyDay}` : ''}.` : ''
   const todo = Array.isArray(b.todo) ? b.todo.filter(Boolean).map(String).slice(0, 3) : []
-  const todoLine = todo.length ? ` Still to do: ${nwList(todo)}.` : ''
+  // "On your plan", not "to do": something done but not ticked may still be listed.
+  const todoLine = todo.length ? ` Still on your plan: ${nwList(todo)}.` : ''
   const nudged = Date.parse(watch.nudged_at)
   if (!Number.isFinite(nudged) || nudged < bed - NW_NIGHT_MS) {
     // A question: the log shows recent activity, possibly from another device.
-    return { kind: 'first', app, body: bedLine ? `Hey, still using ${app}?${bedLine}${todoLine} Tap to plan the rest of tonight.` : `Still using ${app}? Want to pick this up tomorrow?` }
+    return { kind: 'first', app, body: bedLine ? `Hey, still using ${app}?${bedLine}${todoLine} Tap to plan tonight.` : `Still using ${app}? Want to pick this up tomorrow?` }
   }
   if ((Number(watch.pushes) || 0) >= NW_MAX) return null
   const replyAt = Date.parse(watch.reply_at)

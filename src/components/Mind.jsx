@@ -587,7 +587,8 @@ export function useMindWatch({
   // Tonight's window for the server to check the log against: from when the
   // time left runs short (or bedtime) to 8½ hours after bedtime, and what to
   // say about it. Only with the DNS log connected.
-  const nightBrief = tonight ? { bed: fmtClock(tonight.bedMs), why: tonight.why, todo: [...tonight.care, ...tonight.tasks].map(x => x.title) } : null
+  // whyDayMs: the start of that thing's day, so a push after midnight says "today", not "tomorrow".
+  const nightBrief = tonight ? { bed: fmtClock(tonight.bedMs), why: tonight.why, ...(tonight.plan?.first ? { whyDayMs: new Date(tonight.plan.first.startMs).setHours(0, 0, 0, 0) } : {}), todo: [...tonight.care, ...tonight.tasks].map(x => x.title) } : null
   const nightSaveKey = tonight && rules.nightWatch ? JSON.stringify([tonight.bedMs, Math.round(tonight.startMs / 300000), nightBrief]) : ''
   useEffect(() => {
     if (!ready || !mind || !webSource) return
@@ -626,22 +627,20 @@ export function useMindWatch({
     end={watchEnd && nightPlan ? nightPlan : null}
     onTomorrow={(what) => { toInbox(what || `What I was doing on ${watchApp}`); answerNightWatch('tomorrow', what) }}
     onUrgent={(what) => { answerNightWatch('urgent', what); setWatchApp(null) }}
-    onPlan={async (what, moves, slotFor) => {
+    onPlan={async (what, moves, slot) => {
       // Only after you confirmed them: the tasks you chose move to tomorrow's
-      // Inbox (a repeating one is skipped tonight). One that didn't save stays
-      // on tonight, and the time is worked out again with it. No time left:
-      // no plan is kept, and the sheet says why.
+      // Inbox (a repeating one is skipped tonight). If one didn't save, no plan
+      // or reminder is kept: the sheet shows the plan again with it still on.
       const failed = []
       for (const t of moves) {
         let ok = false
         try { ok = putOff ? (await putOff(t.row, wakeDay)) !== false : false } catch { ok = false }
         if (!ok) failed.push(t)
       }
-      const slot = slotFor(failed)
-      if (!(slot && slot.mins > 0)) return { failed, slot: null }
+      if (failed.length) return { failed }
       saveMind(m => ({ ...m, nightPlan: { date: tonight.date, what: what || watchApp, app: watchApp, untilMs: slot.untilMs, bedMs: tonight.bedMs } }))
       answerNightWatch('planned', what, { ms: slot.untilMs, label: fmtClock(slot.untilMs) })
-      return { failed, slot }
+      return { failed }
     }}
     onEnded={(done) => {
       // Either way the server is told, so it stops checking in tonight. Not done: it waits in the Inbox.
@@ -922,20 +921,31 @@ const hmShort = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m
 // waits for "Confirm plan". "Put it in my Inbox for tomorrow" says where it
 // goes. Closing it changes nothing; the server may check in again in 30 min.
 const dayLabel = (key) => new Date(atHour(key, 12)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
-// Your thing first after a shower (if one is left); then the tasks you keep
-// tonight, the rest of the routine, and bed.
+// The order: a task you keep that has already started, then a shower (if one
+// is left), then your thing, which ends before the next task you keep starts
+// (that task stays at its time), then those tasks, the rest of the routine, and bed.
 export function nightSlot(tonight, now, kept = []) {
   if (!tonight) return null
   const shower = tonight.care.find(c => c.id === 'shower') || null
   const after = tonight.care.filter(c => c !== shower)
-  const tail = after.reduce((n, c) => n + c.mins, 0) + kept.reduce((n, t) => n + t.mins, 0)
-  const untilMs = Math.floor((tonight.bedMs - tail * 60000) / 60000) * 60000
-  const mins = Math.round((untilMs - (now + (shower ? shower.mins : 0) * 60000)) / 60000)
-  return { shower, after, kept, untilMs, mins }
+  const first = kept.filter(t => t.row.startMs <= now)
+  const later = kept.filter(t => t.row.startMs > now)
+  const tail = after.reduce((n, c) => n + c.mins, 0) + later.reduce((n, t) => n + t.mins, 0)
+  const next = later.reduce((m, t) => Math.min(m, t.row.startMs), Infinity)
+  const untilMs = Math.floor(Math.min(tonight.bedMs - tail * 60000, next) / 60000) * 60000
+  const fromMs = now + (first.reduce((n, t) => n + t.mins, 0) + (shower ? shower.mins : 0)) * 60000
+  const mins = Math.round((untilMs - fromMs) / 60000)
+  return { shower, after, first, kept: later, untilMs, mins }
+}
+// "Shower first, then Bloom until 11:48 PM." / "MCAT study first, then shower, then Bloom until …"
+const leadWords = (s, thing) => {
+  const lead = [...s.first.map(t => t.title), ...(s.shower ? ['shower'] : [])]
+  if (!lead.length) return `${thing} until ${fmtClock(s.untilMs)}.`
+  return `${lead[0][0].toUpperCase()}${lead[0].slice(1)} first, ${lead.slice(1).map(x => `then ${x}, `).join('')}then ${thing} until ${fmtClock(s.untilMs)}.`
 }
 const planWords = (s, thing, bedMs) => [
-  `${s.shower ? 'Shower first, then ' : ''}${thing} until ${fmtClock(s.untilMs)}.`,
-  (s.kept.length || s.after.length) ? `Then ${listWords([...s.kept.map(t => t.title), ...s.after.map(c => c.title)])}, and bed by ${fmtClock(bedMs)}.` : `Bed by ${fmtClock(bedMs)}.`,
+  leadWords(s, thing),
+  (s.kept.length || s.after.length) ? `Then ${listWords([...s.kept.map(t => `${t.title} at ${fmtClock(t.row.startMs)}`), ...s.after.map(c => c.title)])}, and bed by ${fmtClock(bedMs)}.` : `Bed by ${fmtClock(bedMs)}.`,
 ].join(' ')
 const moveWords = (t, day) => (t.row.kind === 'recurring' ? `Skip tonight’s ${t.title}` : `Move ${t.title} to your Inbox for ${dayLabel(day)}`)
 function NightWatchSheet({ app, day, now, tonight, lengths = {}, unsaved = false, end: endNow = null, onTomorrow, onUrgent, onPlan, onEnded, onClose }) {
@@ -945,6 +955,7 @@ function NightWatchSheet({ app, day, now, tonight, lengths = {}, unsaved = false
   const [step, setStep] = useState('ask')   // ask | make | keep | done-plan | done-inbox | ended
   const [moving, setMoving] = useState(() => new Set((tonight?.tasks || []).map(t => t.id)))
   const [result, setResult] = useState(null)
+  const [saving, setSaving] = useState(false)
   const ref = useRef(null)
   useSheetFocus(ref, onClose, step)
   const thing = what.trim() || app
@@ -962,7 +973,8 @@ function NightWatchSheet({ app, day, now, tonight, lengths = {}, unsaved = false
   const toInbox = () => { onTomorrow(what.trim()); setStep('done-inbox') }
   const reason = tonight?.plan?.first ? (() => {
     const st = tonight.plan.steps.find(x => x.text === 'leave') || tonight.plan.steps.find(x => x.text === 'up')
-    return `${tonight.plan.first.title} at ${fmtClock(tonight.plan.first.startMs)} tomorrow${st ? ` · ${st.text === 'leave' ? 'Leave by' : 'Wake up by'} ${fmtClock(st.at)}` : ''}.`
+    const when = new Date(tonight.plan.first.startMs).setHours(0, 0, 0, 0) <= now ? 'today' : 'tomorrow'
+    return `${tonight.plan.first.title} at ${fmtClock(tonight.plan.first.startMs)} ${when}${st ? ` · ${st.text === 'leave' ? 'Leave by' : 'Wake up by'} ${fmtClock(st.at)}` : ''}.`
   })() : ''
   const body = () => {
     if (end) {
@@ -981,37 +993,36 @@ function NightWatchSheet({ app, day, now, tonight, lengths = {}, unsaved = false
     if (step === 'done-plan') return (<>
       <div className="mind-ask" data-testid="night-plan">{planWords(result.slot, result.thing, tonight.bedMs)}</div>
       {result.moved.length > 0 && <p className="mind-sub" data-testid="night-moved">{result.moved.map(t => t.row.kind === 'recurring' ? `Tonight’s ${t.title} is skipped.` : `${t.title} is in your Inbox for ${dayLabel(day)}.`).join(' ')}</p>}
-      {result.failed.length > 0 && <p className="mind-sub" data-testid="night-failed">Couldn’t change {listWords(result.failed.map(t => t.title))}, so {result.failed.length === 1 ? 'it’s' : 'they’re'} still on tonight. The time above includes {result.failed.length === 1 ? 'it' : 'them'}.</p>}
       <p className="mind-note">Bloom will remind you at {fmtClock(result.slot.untilMs)}.</p>
     </>)
-    if (step === 'failed') return (<>
-      <div className="mind-ask" data-testid="night-failed">Couldn’t change {listWords(result.failed.map(t => t.title))}, so there’s no time left for {result.thing} before bed.</div>
-      {result.moved.length > 0 && <p className="mind-sub" data-testid="night-moved">{result.moved.map(t => t.row.kind === 'recurring' ? `Tonight’s ${t.title} is skipped.` : `${t.title} is in your Inbox for ${dayLabel(day)}.`).join(' ')}</p>}
-      <button type="button" className="rail-log" data-testid="night-tomorrow" onClick={toInbox}>Put it in my Inbox for tomorrow</button>
-      <button type="button" className="rail-log gn-no" data-testid="night-back" onClick={() => setStep('ask')}>Go back</button>
-    </>)
     if (step === 'make') return (<>
-      <div className="mind-ask" data-testid="night-preview">{slot.mins > 0 ? `${slot.shower ? 'Shower first, then ' : ''}${thing} until ${fmtClock(slot.untilMs)}.` : `That leaves no time for ${thing} before bed.`}</div>
+      {result?.failed?.length > 0 && <p className="mind-sub" data-testid="night-failed">{result.moved.map(t => t.row.kind === 'recurring' ? `Tonight’s ${t.title} is skipped. ` : `${t.title} is in your Inbox for ${dayLabel(day)}. `).join('')}{listWords(result.failed.map(t => t.title))} {result.failed.length === 1 ? 'is' : 'are'} still on tonight’s schedule. Review the updated plan.</p>}
+      <div className="mind-ask" data-testid="night-preview">{slot.mins > 0 ? leadWords(slot, thing) : `That leaves no time for ${thing} before bed.`}</div>
       {later.length > 0 && (
         <fieldset className="night-moves" data-testid="night-moves">
           <legend className="mind-sub">{later.length === 1 ? 'To make the time:' : 'To make the time, choose what to change:'}</legend>
           {later.map(t => (
             <label key={t.id} className="night-move">
-              <input type="checkbox" checked={moving.has(t.id)} onChange={e => setMoving(m => { const n = new Set(m); if (e.target.checked) n.add(t.id); else n.delete(t.id); return n })} />
+              <input type="checkbox" checked={moving.has(t.id)} disabled={saving} onChange={e => setMoving(m => { const n = new Set(m); if (e.target.checked) n.add(t.id); else n.delete(t.id); return n })} />
               <span>{moveWords(t, day)}</span>
             </label>
           ))}
         </fieldset>
       )}
       {nameField}
-      <button type="button" className="rail-log" data-testid="night-confirm-plan" disabled={!(slot.mins > 0)}
+      {/* Saving: one click only, and what you chose stays on screen until it settles. */}
+      <button type="button" className="rail-log" data-testid="night-confirm-plan" disabled={saving || !(slot.mins > 0)}
         onClick={async () => {
-          const m = moves, w = what.trim(), keep = later.filter(t => !moving.has(t.id))
-          const r = await onPlan(w, m, (failed) => nightSlot(tonight, now, [...keep, ...failed].sort((a, b) => a.row.startMs - b.row.startMs)))
-          setResult({ slot: r.slot, thing: w || app, moved: m.filter(t => !r.failed.includes(t)), failed: r.failed })
-          setStep(r.slot ? 'done-plan' : 'failed')
-        }}>Confirm plan</button>
-      <button type="button" className="rail-log gn-no" data-testid="night-back" onClick={() => setStep('ask')}>Go back</button>
+          const m = moves, s0 = slot, w = what.trim()
+          setSaving(true)
+          const { failed } = await onPlan(w, m, s0)
+          setSaving(false)
+          const moved = m.filter(t => !failed.includes(t))
+          // Something didn't change: it stays on tonight, and the plan waits for you to look again.
+          if (failed.length) { setMoving(x => { const n = new Set(x); for (const t of failed) n.delete(t.id); return n }); setResult({ moved, failed }); return }
+          setResult({ slot: s0, thing: w || app, moved, failed: [] }); setStep('done-plan')
+        }}>{saving ? 'Saving plan…' : 'Confirm plan'}</button>
+      <button type="button" className="rail-log gn-no" data-testid="night-back" disabled={saving} onClick={() => { setResult(null); setStep('ask') }}>Go back</button>
     </>)
     if (step === 'keep') return (<>
       <div className="mind-ask" data-testid="night-keep-ask">Keep {listWords(later.map(t => t.title))} tonight, and put what you’re working on in your Inbox for {dayLabel(day)}?</div>

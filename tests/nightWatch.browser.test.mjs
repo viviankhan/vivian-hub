@@ -149,6 +149,31 @@ const tonightSetup = () => {
   await ctx.close()
 }
 
+{
+  // ChatGPT: a task you keep stays at its time, so the time for Claude ends before it starts.
+  const { ctx, page } = await open(new Date(2026, 11, 9, 22, 30), '?night=Claude', () => {
+    const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+    set('commitments', [
+      { id:'c-coffee', text:'Coffee with Jillian', date:'2026-12-10', time:'09:00', durationMins:60, cat:'', done:false, prepMin:25 },
+      { id:'c-mcat', text:'MCAT study', date:'2026-12-09', time:'22:00', durationMins:90, cat:'', done:false },
+      { id:'c-call', text:'Call Sam', date:'2026-12-09', time:'23:20', durationMins:10, cat:'', done:false },
+    ])
+    const m = JSON.parse(localStorage.getItem('vivian_wellness_mind')); m.rules.care = true
+    set('wellness_mind', m)
+  })
+  await page.getByTestId('night-make').click(); await page.waitForTimeout(300)
+  await page.getByTestId('night-what').fill('Bloom')
+  await page.locator('label.night-move', { hasText: 'Call Sam' }).locator('input').uncheck(); await page.waitForTimeout(200)
+  const pre = await page.getByTestId('night-preview').textContent()
+  ok('keeping Call Sam at 11:20: Bloom ends when it starts', pre === 'Shower first, then Bloom until 11:20 PM.', pre)
+  await page.getByTestId('night-confirm-plan').click(); await page.waitForTimeout(500)
+  const plan = await page.getByTestId('night-plan').textContent()
+  ok('and the plan keeps it at its time', plan === 'Shower first, then Bloom until 11:20 PM. Then Call Sam at 11:20 PM, Meds, Set out clothes, Wash face and Brush teeth, and bed by 12:05 AM.', plan)
+  const st = await stored(page)
+  ok('Call Sam stays on tonight, MCAT study moved', st.list.find(c => c.id === 'c-call')?.date === '2026-12-09' && !st.list.find(c => c.id === 'c-mcat')?.date)
+  await ctx.close()
+}
+
 console.log('\n— 11:48 PM: the plan’s time is up —')
 {
   const { ctx, page } = await open(new Date(2026, 11, 9, 23, 48), '?night=Claude&end=1', () => {

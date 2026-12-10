@@ -46,18 +46,20 @@ eq('an answer to an earlier push does not count for this one', nightNudge({ ...p
 eq('at most 3 pushes a night', nightNudge({ ...pushed, nudged_at: iso(now - 60 * MIN), pushes: 3 }, inUse, now), null)
 
 console.log('\n— with what Bloom knows about tonight —')
-const brief = { bed: '12:05 AM', why: 'Coffee with Jillian at 9:00 AM', todo: ['Shower', 'Teeth', 'MCAT study'] }
+const brief = { bed: '12:05 AM', why: 'Coffee with Jillian at 9:00 AM', whyDayMs: now + 3600000, todo: ['Shower', 'Teeth', 'MCAT study'] }
 const briefed = { ...win, bed_at: iso(T('01:30')), wake_at: iso(T('10:00')), start_at: iso(T('00:30')), brief }
-eq('starts when the time runs short, before bedtime', nightNudge(briefed, inUse, now), { kind: 'first', app: 'Claude', body: 'Hey, still using Claude? Bed by 12:05 AM for Coffee with Jillian at 9:00 AM. Still to do: Shower, Teeth and MCAT study. Tap to plan the rest of tonight.' })
+eq('starts when the time runs short, before bedtime', nightNudge(briefed, inUse, now), { kind: 'first', app: 'Claude', body: 'Hey, still using Claude? Bed by 12:05 AM for Coffee with Jillian at 9:00 AM tomorrow. Still on your plan: Shower, Teeth and MCAT study. Tap to plan tonight.' })
 eq('not before that', nightNudge({ ...briefed, start_at: iso(T('01:10')) }, inUse, now), null)
+eq('after midnight it is today', nightNudge({ ...briefed, brief: { ...brief, whyDayMs: now - 60000 } }, inUse, now).body.includes('at 9:00 AM today.'), true)
+eq('with no day given, no day word', nightNudge({ ...briefed, brief: { ...brief, whyDayMs: undefined } }, inUse, now).body.includes('at 9:00 AM. Still'), true)
 eq('never more than 6 hours before bed', nightNudge({ ...briefed, start_at: iso(T('00:30') - 12 * 3600000) }, inUse, T('19:00') - 24 * 3600000 + 3600000), null)
-eq('no reason known: bed time alone', nightNudge({ ...briefed, brief: { bed: '12:05 AM', todo: [] } }, inUse, now).body, 'Hey, still using Claude? Bed by 12:05 AM. Tap to plan the rest of tonight.')
+eq('no reason known: bed time alone', nightNudge({ ...briefed, brief: { bed: '12:05 AM', todo: [] } }, inUse, now).body, 'Hey, still using Claude? Bed by 12:05 AM. Tap to plan tonight.')
 const fromStart = { ...briefed, app: 'Claude', nudged_at: iso(T('00:30')), pushes: 1 }
 eq('a later start_at does not make it a new night', nightNudge({ ...fromStart, start_at: iso(T('00:50')) }, [row('00:50', 'claude.ai'), row('00:55', 'claude.ai')], now).kind, 'again')
-eq('no answer: check-in says it again', nightNudge(fromStart, inUse, now).body, 'Still using Claude? Bed by 12:05 AM for Coffee with Jillian at 9:00 AM. Still to do: Shower, Teeth and MCAT study. Want to pick this up tomorrow?')
+eq('no answer: check-in says it again', nightNudge(fromStart, inUse, now).body, 'Still using Claude? Bed by 12:05 AM for Coffee with Jillian at 9:00 AM tomorrow. Still on your plan: Shower, Teeth and MCAT study. Want to pick this up tomorrow?')
 const planned = { ...fromStart, reply: 'planned', reply_at: iso(T('00:35')), until_at: iso(T('00:50')), until_label: '11:33 PM' }
 eq('a plan: nothing until 30 min after its end', nightNudge(planned, inUse, T('01:15')), null)
-eq('then a check-in', nightNudge(planned, [row('01:05', 'claude.ai'), row('01:10', 'claude.ai')], T('01:20')), { kind: 'again', app: 'Claude', body: "Still using Claude? It's past 11:33 PM. Bed by 12:05 AM for Coffee with Jillian at 9:00 AM." })
+eq('then a check-in', nightNudge(planned, [row('01:05', 'claude.ai'), row('01:10', 'claude.ai')], T('01:20')), { kind: 'again', app: 'Claude', body: "Still using Claude? It's past 11:33 PM. Bed by 12:05 AM for Coffee with Jillian at 9:00 AM tomorrow." })
 
 eq('activity from before the window does not count', nightNudge({ ...win, bed_at: iso(T('00:50')) }, [row('00:40', 'claude.ai'), row('00:45', 'claude.ai'), row('00:55', 'claude.ai')], now), null)
 eq('two stretches inside the window do', nightNudge({ ...win, bed_at: iso(T('00:48')) }, [row('00:40', 'claude.ai'), row('00:50', 'claude.ai'), row('00:55', 'claude.ai')], now).kind, 'first')
