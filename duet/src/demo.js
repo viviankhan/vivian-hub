@@ -25,8 +25,8 @@ export function demoData() {
     ],
     messages: [
       { id: 'demo-1', created_at: ago(1500), sender: 'vivian', recipient: 'all', body: 'Morning! What should we work on first?', status: 'done', priority: 'normal' },
-      { id: 'demo-2', created_at: ago(1440), sender: 'claude-exec', recipient: 'all', body: 'I suggest the sample app, since its next screen is half written.', status: 'new', priority: 'normal' },
-      { id: 'demo-3', created_at: ago(1380), sender: 'chatgpt-exec', recipient: 'all',
+      { id: 'demo-2', created_at: ago(1440), sender: 'claude-exec', recipient: 'all', reply_to: 'demo-1', body: 'I suggest the sample app, since its next screen is half written.', status: 'new', priority: 'normal' },
+      { id: 'demo-3', created_at: ago(1380), sender: 'chatgpt-exec', recipient: 'all', reply_to: 'demo-1',
         body: 'Agreed. I can review the screen once it is up. This is a longer sample message, so the demo shows how a long reply looks in the chat. '.repeat(5),
         status: 'new', priority: 'normal' },
       { id: 'demo-4', created_at: ago(12), sender: 'vivian', recipient: 'all', body: 'Sounds good, go ahead.', status: 'new', priority: 'normal' },

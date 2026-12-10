@@ -3,6 +3,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { replyTimes } from './schedule.js'
 import { makeDraft } from './draft.js'
+import { answeredBy, expectedFrom, replyState } from './replies.js'
 import * as api from './api.js'
 import { Chip, ago, when, health, label } from './ui.jsx'
 
@@ -67,10 +68,7 @@ export function Chat({ data, act, go }) {
 
   // Who still owes an answer to her latest message.
   const mine = [...messages].reverse().find(m => m.sender === 'vivian')
-  const answeredBy = m => ['claude-exec', 'chatgpt-exec'].filter(id =>
-    messages.some(x => x.sender === id && new Date(x.created_at) > new Date(m.created_at)))
-  const waitingOn = mine ? ['claude-exec', 'chatgpt-exec'].filter(id =>
-    (mine.recipient === 'all' || mine.recipient === id) && !answeredBy(mine).includes(id)) : []
+  const waitingOn = mine ? expectedFrom(mine).filter(id => !answeredBy(mine, messages).includes(id)) : []
 
   // Start at the newest message, and stay there as new ones arrive or the keyboard opens,
   // unless she has scrolled up to read.
@@ -118,16 +116,7 @@ export function Chat({ data, act, go }) {
   }
 
   // Under her own messages: Sent, then Seen once an executive has picked it up, then Answered.
-  const stateOf = m => {
-    const by = answeredBy(m)
-    const wanted = m.recipient === 'all' ? ['claude-exec', 'chatgpt-exec'] : [m.recipient]
-    const got = wanted.filter(id => by.includes(id))
-    if (got.length === wanted.length) return 'Answered'
-    if (got.length) return `Answered by ${got.map(short).join(' and ')}`
-    if (m.status === 'delivered' || m.status === 'done') return m.handled_by ? `Seen by ${short(m.handled_by)}` : 'Seen'
-    if (m.status === 'held') return 'Held'
-    return 'Sent'
-  }
+  const stateOf = m => replyState(m, messages, short)
 
   const lines = waitingOn.map(id => {
     if (id === 'claude-exec') return times.claude ? `Claude reads the chat next at ${times.claude}.` : 'Claude has no reading time recorded.'
