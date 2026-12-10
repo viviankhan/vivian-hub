@@ -5,6 +5,17 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'Before bed: when to go to bed for tomorrow morning, an hour ahead',
+    changes: [
+      'An hour before your bedtime reminder, a notification says "Hey, check this out." and what tomorrow starts with, like "Tomorrow starts with Coffee with Jillian at 9:00 AM." If two or more things overlap tomorrow, it says so',
+      'Tapping it opens "Before bed": "Bed by 12:05 AM", how long until then, and the steps back from your first thing: when to leave, when to be up, when to be in bed, each with why (the task says to leave 25 min early; how long your mornings usually take; 8½ hours of sleep)',
+      'How long you take to get ready and to travel is worked out from your last mornings: when you woke up and when you left home, from check-ins. It needs 3 mornings. Until then, it says what it doesn\'t know yet instead of guessing',
+      'If tomorrow has tasks that overlap, like a coffee with Jillian at the same time as lab work, it lists them under "These overlap tomorrow" and asks what you want: "Change" either one (it opens tomorrow at that task) or "Leave both"',
+      'If tomorrow morning needs you in bed earlier than usual, the bedtime reminder comes earlier too',
+    ]
+  },
+  {
+    date: '2026-12-10',
     summary: 'Inbox fixes from ChatGPT\'s review: the right wait, the right tasks, any day, one celebration',
     changes: [
       'How long a task waited in the Inbox now stops when you give it a day. A task that sat there for an hour and got done a week later no longer counts as a week. Put back in the Inbox, it starts a new wait',

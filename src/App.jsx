@@ -1211,6 +1211,7 @@ export default function App() {
       const startMs = at(c.time)
       out.push({ key: `${date}_${c.id}`, id: c.id, kind: 'commitment', date, title: c.text || 'Task', cat: c.cat || '', catName: catName(c.cat), icon: m.icon || catIcon(c.cat),
         block: !!m.block, place: Number.isFinite(m.location?.lat) ? m.location : null,
+        ...(Number.isFinite(c.prepMin) && c.prepMin > 0 ? { prepMin: c.prepMin } : {}),   // "Leave N min early"
         startMs, endMs: startMs + (c.durationMins || DEFAULT_TASK_MINS) * 60000,
         hasRecord: !!c.done || c.id in completions, done: !!c.done || !!completions[c.id], auto: !!m.autoComplete || (!!m.routine && routineIdSet.has(m.routine)) })
     }
@@ -2446,7 +2447,7 @@ export default function App() {
     checkins: wlCheckins, persistCheckins: persistWlCheckins,
     effects: wlEffects, episodes: wlEpisodes, persistEpisodes: persistWlEpisodes, log,
     addTask: (c) => addCommitment(c, { silent: true }), openUntimedOn, logCare: (...a) => logCareRef.current?.(...a), unlogCare: (via) => unlogCareRef.current?.(via),
-    openDay: (date) => { setTodayJump({ date, taskId: null, nonce: Date.now() }); setSettingsOpen(false); setTab('today') },
+    openDay: (date, taskId = null) => { setTodayJump({ date, taskId, nonce: Date.now() }); setSettingsOpen(false); setTab('today') },
     emotionPrefs: wlEmotions, timeLogs, addTimeLog: addTimeLog,
     // "It did happen": tick it, the same as tapping its circle on the timeline.
     markDone: (t) => syncToggle(t.id, t.title, t.cat, t.kind === 'commitment' ? null : t.date, true),

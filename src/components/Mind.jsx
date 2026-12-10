@@ -48,6 +48,7 @@ import {
 import { normalizeMind, pruneMind, missedTasks, isStudy, lateArrivals, nextPrompt, promptAbout } from '../lib/mind.js'
 import { goodnightDue, upcomingGoodnights, sleepClock, sleepAskMs, dayRecap, dayState, namedDone, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
 import { setExtraReminders } from '../lib/notifications.js'
+import { mornings as morningHabits, bedPlan, overlaps } from '../lib/bedPlan.js'
 import { confidentGlyph } from '../lib/glyphs.jsx'
 import DayCoin, { askTilt, needsTiltPermission } from './DayCoin.jsx'
 import { Icon } from './IconPicker.jsx'
@@ -341,6 +342,19 @@ export function useMindWatch({
     saveMind(m => ({ ...m, placeLogged: { ...m.placeLogged, ...Object.fromEntries(fresh.map(a => [a.id, Date.now()])) } }))
   }, [mind, rules.logPlaces, placeStops, timeLogs, today, now, namesVer, addTimeLog, addTask, saveMind])
 
+  // ── Before bed ───────────────────────────────────────────────
+  // Opened by the hour-before notification (?bed=DATE), or from the rail.
+  const [bedOpen, setBedOpen] = useState(() => { try { return new URLSearchParams(window.location.search).get('bed') || null } catch { return null } })
+  useEffect(() => {
+    const onMsg = (e) => {
+      if (e.data?.type !== 'notification-click') return
+      const m = /[?&]bed=(\d{4}-\d{2}-\d{2})/.exec(String(e.data.url || ''))
+      if (m) setBedOpen(m[1])
+    }
+    try { navigator.serviceWorker?.addEventListener('message', onMsg) } catch {}
+    return () => { try { navigator.serviceWorker?.removeEventListener('message', onMsg) } catch {} }
+  }, [])
+
   // ── The morning ──────────────────────────────────────────────
   const [forced, setForced] = useState(() => { try { return new URLSearchParams(window.location.search).has('morning') } catch { return false } })
   useEffect(() => {
@@ -464,11 +478,26 @@ export function useMindWatch({
   const badges = mind?.badges
   const nightSeen = useCallback((date) => !!(mind?.badges || {})[date] || `goodnight:${date}` in (mind?.answered || {}), [mind?.badges, mind?.answered])
   // When to ask on the night that ends `date`, read from the schedule (lib/goodnight.js sleepAskMs).
+  // How long you take to get out the door, and to get somewhere, from your
+  // own mornings (lib/bedPlan.js).
+  const habits = useMemo(() => morningHabits({ nights, stops: placeStops }), [nights, placeStops])
+  // Tonight's plan: why bedtime is when it is, and what overlaps tomorrow.
+  const planFor = useCallback((date) => {
+    const scheduledOn = scheduledRef.current, next = shiftDay(date, 1)
+    const morning = scheduledOn && ready ? scheduledOn(next) : []
+    const plan = bedPlan({ date, morning, mornings: habits, wake: rules.wakeTime })
+    return plan ? { ...plan, date, overlaps: overlaps(morning) } : null
+  }, [planVer, ready, rules.wakeTime, habits])   // eslint-disable-line react-hooks/exhaustive-deps
   const askAt = useCallback((date) => {
     const scheduledOn = scheduledRef.current, next = shiftDay(date, 1)
     const rows = (d) => (scheduledOn && ready ? scheduledOn(d) : [])
-    return sleepAskMs({ date, tonight: rows(date), morning: rows(next), wake: rules.wakeTime })
-  }, [planVer, ready, rules.wakeTime])   // eslint-disable-line react-hooks/exhaustive-deps
+    const base = sleepAskMs({ date, tonight: rows(date), morning: rows(next), wake: rules.wakeTime })
+    // A sleep period on the schedule is the answer. Otherwise the plan, which
+    // also counts getting ready and getting there, when it is earlier.
+    const sleepRow = [...rows(date), ...rows(next)].some(t => String(t.cat || '').toLowerCase() === 'sleep' || /^(sleep|bedtime|lights out)$/i.test(String(t.title || '').trim()))
+    const plan = sleepRow ? null : planFor(date)
+    return plan && (base == null || plan.bedMs < base) ? plan.bedMs : base
+  }, [planVer, ready, rules.wakeTime, planFor])   // eslint-disable-line react-hooks/exhaustive-deps
   const nightDue = useMemo(() => (mind && rules.goodnight ? goodnightDue({ now, askAt, seen: nightSeen }) : null), [mind, rules.goodnight, askAt, now, nightSeen])
   // Asked for from settings: the day that is ending (before 5 AM that is still yesterday).
   const nightDate = nightOpen || nightBegun || nightDue?.date || (nightForced ? (new Date(now).getHours() < 5 ? shiftDay(today, -1) : today) : null)
@@ -493,17 +522,28 @@ export function useMindWatch({
   // times is different: a change to Friday's wake-up moves Thursday's reminder.
   const nightQueue = useMemo(() => (rules.goodnight ? upcomingGoodnights({ now: Date.now(), askAt, seen: nightSeen }) : []),
     [rules.goodnight, askAt, nightSeen, Math.floor(now / 60000)])   // eslint-disable-line react-hooks/exhaustive-deps
-  const nightQueueKey = `${ready}|` + nightQueue.map(g => `${g.date}@${g.at}`).join(',')
+  const nightQueueKey = `${ready}|` + nightQueue.map(g => { const p = planFor(g.date); return `${g.date}@${g.at}:${p ? bedSoonLine(p) : ''}` }).join(',')
   useEffect(() => {
     if (!mind) return
-    setExtraReminders('goodnight', nightQueue.map(g => ({
-      id: `goodnight:${g.date}`, at: g.at, name: 'Bloom',
-      body: 'Bloom wants to go to sleep with you.', url: import.meta.env.BASE_URL || '/',
-    })))
+    const base = import.meta.env.BASE_URL || '/'
+    setExtraReminders('goodnight', nightQueue.flatMap(g => {
+      const plan = planFor(g.date)
+      const soon = g.at - BED_HEADS_UP_MIN * 60000
+      return [
+        // An hour before: what tomorrow needs from tonight (tap: the Before bed sheet).
+        ...(plan && soon > Date.now() ? [{ id: `bedsoon:${g.date}`, at: soon, name: 'Bloom', body: bedSoonLine(plan), url: `${base}?bed=${g.date}` }] : []),
+        { id: `goodnight:${g.date}`, at: g.at, name: 'Bloom', body: 'Bloom wants to go to sleep with you.', url: base },
+      ]
+    }))
   }, [!!mind, nightQueueKey])   // eslint-disable-line react-hooks/exhaustive-deps
 
   let overlay = null
-  if (session) overlay = <MorningSession mantra={rules.mantra} minutes={rules.morningMins} music={rules.music} onDone={doneMorning} onClose={() => setSession(false)} />
+  const bedSheetPlan = bedOpen && mind ? planFor(bedOpen) : null
+  if (bedOpen && mind) overlay = <BedSheet plan={bedSheetPlan} now={now} answered={mind?.answered || {}}
+    onChange={(t) => { setBedOpen(null); openDay ? openDay(shiftDay(bedOpen, 1), t.id) : null }}
+    onKeep={(o) => markAnswered([overlapKey(bedOpen, o)])}
+    onClose={() => setBedOpen(null)} />
+  else if (session) overlay = <MorningSession mantra={rules.mantra} minutes={rules.morningMins} music={rules.music} onDone={doneMorning} onClose={() => setSession(false)} />
   else if (morningDue) overlay = <MorningPrompt minutes={rules.morningMins} onBegin={beginMorning} onSkip={skipMorning} />
   else if (nightBegun && nightAsk && prompt) {
     // Tapped "Zzz": what Bloom was already waiting to ask comes first.
@@ -629,7 +669,7 @@ export function useMindWatch({
     memory: careMemory({ id: careAsk.id, date: careDate, care: mind?.care, checkins, items: careItems }),
     answer: (said) => answerCare(careDate, careAsk.id, said),
   } : null
-  return { card, overlay, read, lastNight, plays, badges: badges || {}, bedtime, lateFacts, careQuestion, connect }
+  return { card, overlay, read, lastNight, plays, badges: badges || {}, bedtime, lateFacts, careQuestion, connect, openBed: (date) => setBedOpen(date || nightDate || today) }
 }
 
 // Open the card's own settings at one group ('ask' | 'night' | 'morning' |
@@ -762,6 +802,67 @@ function useSheetFocus(ref, onEscape, key = null, on = true) {
 
 // Minutes as '3h 20m' / '45m'.
 const hmShort = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`)
+
+// ── Before bed ─────────────────────────────────────────────────
+// An hour before bed, what tomorrow needs from tonight: the time to be in bed
+// and the working behind it, and anything that overlaps tomorrow, with what
+// to do about it. It says what the schedule and your mornings show.
+export const BED_HEADS_UP_MIN = 60
+const overlapKey = (date, o) => `overlap:${date}:${o.a.id || o.a.title}:${o.b.id || o.b.title}`
+export function bedSoonLine(plan) {
+  const first = plan.first ? ` Tomorrow starts with ${plan.first.title} at ${fmtClock(plan.first.startMs)}.` : ''
+  const clash = plan.overlaps?.length ? (plan.overlaps.length === 1 ? ' Two things overlap tomorrow.' : ` ${plan.overlaps.length} things overlap tomorrow.`) : ''
+  return `Hey, check this out.${first}${clash}`
+}
+const untilText = (ms, now) => {
+  const m = Math.round((ms - now) / 60000)
+  if (m <= 0) return m === 0 ? 'Now.' : `That was ${hm(-m)} ago.`
+  return `In ${hm(m)}.`
+}
+const STEP_WORD = { leave: 'Leave', up: 'Up', bed: 'Bed' }
+function BedSheet({ plan, now, answered = {}, onChange, onKeep, onClose }) {
+  const ref = useRef(null)
+  useEffect(() => { ref.current?.querySelector('button')?.focus() }, [])
+  const open = (plan?.overlaps || []).filter(o => !(overlapKey(plan.date, o) in answered))
+  const span = (t) => `${fmtClock(t.startMs)}–${fmtClock(t.endMs)}`
+  return (
+    <div className="mind-scrim" onKeyDown={e => { if (e.key === 'Escape') onClose() }}>
+      <div className="mind-sheet" role="dialog" aria-label="Before bed" data-testid="bed-sheet" ref={ref}>
+        <div className="mind-kicker">Before bed</div>
+        {!plan ? (<>
+          <div className="mind-ask">Nothing on tomorrow morning</div>
+          <p className="mind-sub">There’s nothing timed tomorrow morning and no wake-up time in settings, so Bloom has no bedtime to work out.</p>
+        </>) : (<>
+          <div className="mind-ask" data-testid="bed-by">Bed by {fmtClock(plan.bedMs)}</div>
+          <p className="mind-sub" data-testid="bed-until">{untilText(plan.bedMs, now)}</p>
+          <ol className="bed-steps" data-testid="bed-steps">
+            {plan.steps.map((st, i) => (
+              <li key={i}><b>{fmtClock(st.at)}</b> <span>{STEP_WORD[st.text] || st.text}</span>{st.why && st.text !== plan.first?.title ? <span className="bed-why"> · {st.why}</span> : null}</li>
+            ))}
+          </ol>
+          {plan.unknown.includes('travel') && <p className="mind-sub" data-testid="bed-unknown-travel">Bloom doesn’t know how long getting there takes, so this counts from the start. Set “Prep time” on the task to count it.</p>}
+          {plan.unknown.includes('ready') && <p className="mind-sub" data-testid="bed-unknown-ready">Bloom hasn’t seen enough of your mornings to know how long you take to get ready, so this counts from when you leave.</p>}
+          {open.length > 0 && (
+            <div className="bed-clash" data-testid="bed-overlaps">
+              <div className="mind-ask" style={{ fontSize: 17 }}>These overlap tomorrow</div>
+              {open.map((o, i) => (
+                <div key={i} className="bed-clash-row" data-testid="bed-overlap">
+                  <p className="mind-sub">{o.a.title} ({span(o.a)}) and {o.b.title} ({span(o.b)}).</p>
+                  <div className="saved-actions">
+                    <button type="button" className="saved-alt" onClick={() => onChange(o.a)}>Change {o.a.title}</button>
+                    <button type="button" className="saved-alt" onClick={() => onChange(o.b)}>Change {o.b.title}</button>
+                    <button type="button" className="saved-alt" data-testid="bed-keep" onClick={() => onKeep(o)}>Leave both</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </>)}
+        <div className="mind-links"><button type="button" className="rail-log" data-testid="bed-close" onClick={onClose}>Close</button></div>
+      </div>
+    </div>
+  )
+}
 
 function GoodnightSheet({ recap, state = null, care = null, saved, shortcut = '', onGoodnight, onPick, onSkip, onClose, onTimeline = null }) {
   // Tonight's routine, said once: an item already named among the finished tasks isn't said again.
