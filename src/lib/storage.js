@@ -625,7 +625,15 @@ export async function getCompletions() {
   }
   return (await lsGet('completions')) ?? {}
 }
-export async function setCompletion(storageKey, done, { keep = false } = {}) {
+// Ticks are written one after another: each reads the stored map and writes
+// it back, so two at once would otherwise lose one of them.
+let completionChain = Promise.resolve()
+export function setCompletion(storageKey, done, opts = {}) {
+  const run = completionChain.then(() => writeCompletion(storageKey, done, opts))
+  completionChain = run.catch(() => {})
+  return run
+}
+async function writeCompletion(storageKey, done, { keep = false } = {}) {
   if (observing()) {
     const cur = USE_SUPABASE ? await cacheRead(mirrorKey('completions')) : await lsGet('completions')
     if (cur && typeof cur === 'object' && !!cur[storageKey] !== !!done) {

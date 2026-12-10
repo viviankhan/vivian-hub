@@ -2516,9 +2516,13 @@ export default function App() {
       setCommitments_(prev => prev.map(c => doneCommitments.includes(c.id) ? {...c, done:nowDone} : c))
       doneCommitments.forEach(cid => dbUpdateCommitment(cid, { done: nowDone }).catch(reportSaveError))
     }
-    const nextCompletions = { ...completions, [storageKey]: nowDone }
-    twins.forEach(k => { nextCompletions[k] = nowDone })
-    setCompletions_(nextCompletions)
+    // From the latest state, so several ticks in one go (a whole list ticked
+    // off at once) each keep the others.
+    setCompletions_(prev => {
+      const next = { ...prev, [storageKey]: nowDone }
+      twins.forEach(k => { next[k] = nowDone })
+      return next
+    })
     try {
       // An explicit tap is kept even when it's an un-tick, so a task that
       // auto-completes (a medication) stays un-ticked after a reload.

@@ -94,7 +94,10 @@ export function normalizeMind(blob) {
 export function pruneMind(mind, now = Date.now()) {
   const m = normalizeMind(mind)
   const keepMs = (map, days) => Object.fromEntries(Object.entries(map).filter(([, at]) => now - (Number(at?.at ?? at) || 0) < days * 86400000))
-  return { ...m, answered: keepMs(m.answered, 21), mornings: keepMs(m.mornings, 60), placeLogged: keepMs(m.placeLogged, 30), placeAsked: keepMs(m.placeAsked, 120) }
+  // "Don't ask about Lunch" is for good: an `…:off` answer with no date in it is
+  // kept however old it is. (Day ones, like `nudge:<date>:off`, age out.)
+  const forGood = Object.fromEntries(Object.entries(m.answered).filter(([k]) => /:off$/.test(k) && !/\d{4}-\d{2}-\d{2}/.test(k)))
+  return { ...m, answered: { ...keepMs(m.answered, 21), ...forGood }, mornings: keepMs(m.mornings, 60), placeLogged: keepMs(m.placeLogged, 30), placeAsked: keepMs(m.placeAsked, 120) }
 }
 
 // ── Splitting a mantra into the phrases that fade in one at a time ─────
@@ -276,5 +279,7 @@ export function promptAbout(p) {
   if (p.kind === 'night') return p.night.noSleep ? 'Up all night' : 'Up late'
   if (p.kind === 'nudge') return p.reason || 'Bloom asked'
   if (p.kind === 'bedtime') return 'Bedtime'
+  if (p.kind === 'pattern' && p.slot) return `${p.title}: none recorded ${p.misses.length} of the last ${p.of} days`
+  if (p.kind === 'pattern') return `${p.title}: not ticked ${p.misses.length} of its last ${p.of} days`
   return ''
 }

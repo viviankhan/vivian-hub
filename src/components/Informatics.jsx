@@ -21,6 +21,7 @@ import Segmented, { useRememberedView } from './Segmented.jsx'
 import { useTimeframe, TimeframePicker } from './Timeframe.jsx'
 import MindBody from './WellnessInsights.jsx'
 import LifeCards from './LifeCards.jsx'
+import HealthProfile from './HealthProfile.jsx'
 import { ScreenInsights } from './ScreenDay.jsx'
 import PlacesInsights, { usePlaceInsights, fmtHM } from './PlacesInsights.jsx'
 import { computeEntries, filterByDates, aggregate, answerQuestion, fmtHours, decimalHours } from '../lib/insights.js'
@@ -642,6 +643,7 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
       {view === 'screen' && <ScreenInsights sessions={appUse} from={tf.from} to={tf.to} phrase={inRange} />}
 
       {view === 'body' && (<>
+        <HealthProfile from={tf.from} to={tf.to} phrase={inRange} />
         <MindBody checkins={wlCheckins} effects={effectList} episodes={wlEpisodes} log={log}
           days={days} rangeLabel={rangeLabel} phrase={inRange} series={series} summary={mood} fxRows={fxRows} />
         <LifeCards from={tf.from} to={tf.to} phrase={inRange} />

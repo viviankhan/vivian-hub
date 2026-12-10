@@ -1581,6 +1581,27 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
 .in-card-meta { font-size: 12px; font-weight: 600; color: var(--muted); text-align: right; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .in-card-sub { font-size: 12.5px; color: var(--muted); line-height: 1.45; margin: -4px 0 12px; }
 .in-card-foot { font-size: 11.5px; color: var(--muted); line-height: 1.5; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border); }
+/* The health profile (HealthProfile.jsx): body, mind, mood, meds, meals. */
+.hp-sec { padding: 10px 0 4px; border-top: 1px solid var(--border); }
+.hp-sec:first-of-type { border-top: none; padding-top: 0; }
+.hp-sec-head { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.hp-sub { font-size: 12px; font-weight: 700; color: var(--forest); margin: 8px 0 2px; }
+.hp-row { padding: 6px 0 8px; }
+.hp-row + .hp-row { border-top: 1px dashed var(--border); }
+.hp-row-head { display: flex; align-items: center; gap: 8px; width: 100%; border: none; background: none; padding: 0; cursor: pointer; font: inherit; color: var(--text); text-align: left; }
+.hp-row-head b { font-size: 14.5px; }
+.hp-row-meta { margin-left: auto; font-size: 12px; color: var(--muted); font-weight: 600; white-space: nowrap; }
+.hp-ico { width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; flex-shrink: 0; }
+.hp-facts { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: var(--muted); line-height: 1.5; margin-top: 3px; }
+.hp-facts b { color: var(--text); font-weight: 650; }
+.hp-with { margin: 6px 0 0; padding: 0 0 0 16px; font-size: 12.5px; color: var(--text); line-height: 1.5; }
+.hp-notes { margin-top: 6px; }
+.hp-note { font-size: 13px; line-height: 1.5; color: var(--text); padding: 4px 0; white-space: pre-wrap; word-break: break-word; }
+.hp-note span { display: block; font-size: 11px; color: var(--muted); }
+.hp-more { border: none; background: none; color: var(--teal, #4C9A87); font-weight: 700; font-size: 12px; padding: 2px 0; cursor: pointer; font-family: inherit; }
+.hp-empty { font-size: 13px; color: var(--muted); margin: 0 0 4px; }
+.hp-foot { font-size: 11.5px; color: var(--muted); margin: 6px 0 0; line-height: 1.45; }
+.hp + .in-card, .hp { margin-bottom: 12px; }
 .in-link { background: none; border: none; color: var(--teal); font-weight: 600; font-size: 13px; cursor: pointer; font-family: inherit; }
 .in-empty { display: flex; gap: 12px; align-items: flex-start; font-size: 13px; color: var(--muted); line-height: 1.5; }
 .in-empty svg { flex-shrink: 0; margin-top: 2px; }
@@ -1805,11 +1826,12 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
 .rail-bub { position: absolute; margin-left: -28px; margin-top: -28px; border: none; cursor: pointer; border-radius: 50%;
   display: grid; place-items: center; background: #fff; box-shadow: 0 6px 20px rgba(40,60,90,.3);
   animation: rail-pop .28s cubic-bezier(.34,1.56,.64,1) both; }
-/* Three bubbles on an arc around the blob, far enough apart not to touch:
-   a cloud for a moment, a lotus for a condition, a clock for a whole streak
-   of days. */
+/* Bubbles on an arc around the blob, far enough apart not to touch: a cloud
+   for how you are (mood, body and mind), a clock for a whole streak of days. */
 .rail-bub-cloud { width: 58px; height: 58px; left: 58px; top: -54px; }
-.rail-bub-lotus { width: 54px; height: 54px; left: 58px; top: 54px; color: var(--teal); animation-delay: .05s; }
+/* The body-and-mind half of the cloud's sheet, under the mood. */
+.rail-fx-part { margin-top: 16px; padding-top: 4px; border-top: 1px solid var(--border); }
+.rail-fx-part > .rail-emos-ask { margin-bottom: 10px; }
 @keyframes rail-pop { from { opacity: 0; transform: translate(-16px, 4px) scale(.4); } to { opacity: 1; transform: none; } }
 .rail-say { position: absolute; left: 146px; top: -30px; margin: 0; width: min(210px, 52vw); background: #fff; border-radius: 14px;
   padding: 10px 13px; font-size: 12.5px; line-height: 1.45; color: var(--text); box-shadow: 0 8px 26px rgba(40,60,90,.26);
@@ -1912,6 +1934,8 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
    because the written part of a check-in is the bit worth protecting. */
 .rail-note-block { margin: 10px 0 2px; }
 .rail-note-block .rail-detail-note { margin: 0 0 7px; }
+.rail-note-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.rail-note-block .rail-note { margin: 0 0 7px; }
 .rail-note-del { border: 1px solid var(--border); background: #fff; color: var(--muted); border-radius: 999px;
   padding: 4px 11px; font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit; }
 .rail-note-del.armed { border-color: #d98a8a; background: #FCF2F1; color: #C4635A; }

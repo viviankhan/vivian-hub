@@ -3,9 +3,10 @@
 // The unintrusive wellness rail down the left of the Today tab. A luminescent
 // "mind" blob rides the left edge at the current time and drifts down as the day
 // goes on. Tapping it dims the rest of the screen (a film tinted to your accent)
-// and fans two bubbles out to its right: an emotion cloud (log a mood moment,
-// with an optional note about *why*) and a lotus (log a physical/mental status
-// effect, with an optional description). Either one can carry photos — they are
+// and fans bubbles out to its right. The cloud opens one sheet for how you are:
+// a mood moment (with an optional note about *why*) and a physical/mental
+// condition (with an optional description), either or both, logged together.
+// Both can carry photos — they are
 // stored a row apiece and referenced by id, so the trackers' own synced blobs
 // stay small no matter how many pictures you attach (see lib/photos.js).
 //
@@ -169,7 +170,7 @@ export default function DayRail({
   useEffect(() => { const t = setInterval(() => setNowMs(Date.now()), 30000); return () => clearInterval(t) }, [])
 
   const [menu, setMenu] = useState(false)          // radial open
-  const [sheet, setSheet] = useState(null)         // 'mood' | 'status' | 'catchup' | null
+  const [sheet, setSheet] = useState(null)         // 'mood' (mood, body and mind) | 'catchup' | null
   const [moodDetail, setMoodDetail] = useState(null)   // a tapped cloud
   const [openTip, setOpenTip] = useState(null)         // a tapped "opened at" tick
   const [mediaTip, setMediaTip] = useState(null)       // a tapped app bar or song dot on the media lane
@@ -490,6 +491,11 @@ export default function DayRail({
     persistEpisodes(next)
     setSheet(null); setMenu(false)
   }
+  // The cloud's sheet logs a mood, a condition, or both, at the same time.
+  const logMoment = ({ mood, condition, times }) => {
+    if (condition) addStatus(condition.effectId, condition.note, condition.photos, times, condition.intensity)
+    if (mood) logMood(mood.mood, mood.emotions, mood.note, mood.photos, times, mood.fine, mood.health, mood.energy)
+  }
   // Take the written note back off something already logged. The entry itself
   // stays — only the words go, the same way a photo can be pulled off one.
   const deleteMoodNote = (checkinId) => {
@@ -499,6 +505,15 @@ export default function DayRail({
   const deleteFxNote = (epId) => {
     persistEpisodes(patchEpisode(episodes, epId, { note: '' }))
     setMoodDetail(d => (d && d.epId === epId ? { ...d, note: '' } : d))
+  }
+  // Rewrite the note on something already logged (an empty one clears it).
+  const saveMoodNote = (checkinId, note) => {
+    persistCheckins(patchCheckin(checkins, checkinId, { note }))
+    setMoodDetail(d => (d && d.id === checkinId ? { ...d, note } : d))
+  }
+  const saveFxNote = (epId, note) => {
+    persistEpisodes(patchEpisode(episodes, epId, { note }))
+    setMoodDetail(d => (d && d.epId === epId ? { ...d, note } : d))
   }
   // Re-rate a span after the fact — a migraine you called a 4 that turned into
   // an 8 is exactly the kind of thing worth correcting before an appointment.
@@ -766,11 +781,8 @@ export default function DayRail({
               <div className="rail-anchor-blob">
                 {isToday ? <GuideBlob size={54} tint="#8FB0D8" speaking timed={timed} /> : <span className="rail-clock lg on"><RewindClock size={38} /></span>}
               </div>
-              <button className="rail-bub rail-bub-cloud" onClick={() => setSheet('mood')} aria-label="Log how you feel">
+              <button className="rail-bub rail-bub-cloud" onClick={() => setSheet('mood')} aria-label="Log how you feel, in mood, body or mind">
                 <MoodCloud v={lastMood} size={40} />
-              </button>
-              <button className="rail-bub rail-bub-lotus" onClick={() => setSheet('status')} aria-label="Log a status effect">
-                <Glyph id="flower" size={26} />
               </button>
               {/* A stretch of days, logged on purpose — the same sheet the blob
                   opens when it notices you were gone, for every streak it
@@ -802,24 +814,21 @@ export default function DayRail({
               </div>
             </div>
           )}
-          {sheet === 'mood' && <MomentSheet onClose={closeAll} onLog={logMood}
+          {sheet === 'mood' && <MomentSheet onClose={closeAll} onLog={logMoment}
             timed={timed} isToday={isToday} dayName={dayLabel(dateKey)}
-            emotions={emotionOptions} onAddEmotion={addEmotion} onDeleteEmotion={deleteEmotion} />}
+            emotions={emotionOptions} onAddEmotion={addEmotion} onDeleteEmotion={deleteEmotion}
+            effects={effectList} episodes={episodes} byId={byId}
+            onEndEffect={(id) => endStatus(id, false)} onAddEffect={addEffect} onDeleteEffect={deleteEffect} />}
           {sheet === 'catchup' && (
             <CatchUpSheet gap={absence} rule={rules} effects={effectList}
               onLog={logCatchUp} onSkip={absence ? dismissAbsence : closeAll} onCreateEffect={createEffect}
               countWaiting={countWaiting} activity={activityIntervals({ visits: getVisits(), checkins })} />
           )}
-          {sheet === 'status' && (
-            <StatusSheet effects={effectList} episodes={episodes} byId={byId}
-              timed={timed} isToday={isToday} dayName={dayLabel(dateKey)}
-              onAdd={addStatus} onEnd={(id) => endStatus(id, false)} onClose={closeAll}
-              onAddEffect={addEffect} onDeleteEffect={deleteEffect} />
-          )}
           {moodDetail && <DetailPopover item={moodDetail} dateKey={dateKey} isToday={isToday} onClose={closeAll}
             onSaveTimes={(startIso, endIso) => (moodDetail.isFx ? saveFxTimes(moodDetail.epId, startIso, endIso) : saveMoodTimes(moodDetail.id, startIso, endIso))}
             onEndNow={moodDetail.isFx && !moodDetail.end && isToday ? () => { endStatus(moodDetail.effectId, false); closeAll() } : null}
             onDeleteNote={() => (moodDetail.isFx ? deleteFxNote(moodDetail.epId) : deleteMoodNote(moodDetail.id))}
+            onSaveNote={(text) => (moodDetail.isFx ? saveFxNote(moodDetail.epId, text) : saveMoodNote(moodDetail.id, text))}
             onSaveIntensity={(n) => saveFxIntensity(moodDetail.epId, n)}
             onRemovePhoto={(pid) => (moodDetail.isFx ? removeFxPhoto(moodDetail.epId, pid) : removeMoodPhoto(moodDetail.id, pid))} />}
         </div>
@@ -907,8 +916,12 @@ const railTimeStyle = { border: '1.5px solid var(--border)', borderRadius: 11, p
 // Both sheets refuse to log a span that runs backwards.
 const whenOk = (timed, start, end) => !timed || !end || hhmmMins(end) > hhmmMins(start)
 
-// ── Moment sheet — pick a mood, optionally say why ──────────────
-function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions: options = [], onAddEmotion, onDeleteEmotion }) {
+// ── The cloud's sheet — how you are, in one place ───────────────
+// A mood (with how healthy and how energetic, the kind of feeling, and why)
+// and a condition in your body or mind (ConditionPart). Either one is enough;
+// pick both and they are logged together, at the same time.
+function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions: options = [], onAddEmotion, onDeleteEmotion,
+  effects = [], episodes = [], byId, onEndEffect, onAddEffect, onDeleteEffect }) {
   const [start, setStart] = useState(nowHHMM)
   const [end, setEnd] = useState('')
   const [mood, setMood] = useState(null)
@@ -919,6 +932,12 @@ function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions: option
   const [note, setNote] = useState('')
   const [photos, setPhotos] = useState([])   // data URLs, only written on log
   const [noting, setNoting] = useState(false)
+  // The condition, if one is picked: its own rating, words and photos.
+  const [pick, setPick] = useState(null)
+  const [intensity, setIntensity] = useState(null)
+  const [fxNote, setFxNote] = useState('')
+  const [fxPhotos, setFxPhotos] = useState([])
+  const clash = !!pick && !end && isActive(episodes, pick)
   const toggleEmo = (id) => setEmotions(p => p.includes(id) ? p.filter(x => x !== id) : (p.length < 4 ? [...p, id] : p))
 
   // Long-press arms an emotion chip for deletion (shows a faint ✕); the "＋"
@@ -966,11 +985,6 @@ function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions: option
         <>
           <HealthSlider value={health} onChange={setHealth} />
           <EnergySlider value={energy} onChange={setEnergy} />
-          {timed && (
-            <WhenRow start={start} end={end} onStart={setStart} onEnd={setEnd}
-              isToday={isToday} dayName={dayName} endPlaceholder="no end"
-              openEndHint="No end time — this gets logged as a single moment." />
-          )}
           {/* Picking a cloud opens every feeling at once — they are what say
               which kind of low or high this is — with the ones that fit the
               cloud first. The why is one more tap, and never required. */}
@@ -1017,9 +1031,30 @@ function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions: option
                 <textarea className="rail-note" autoFocus placeholder="What's behind this feeling? (only if you want to)" value={note} onChange={e => setNote(e.target.value)} rows={2} />
                 <PhotoPicker photos={photos} onChange={setPhotos} label="Add a photo" />
               </>}
-          <button className="rail-log" disabled={!whenOk(timed, start, end)}
-            onClick={() => onLog(mood, emotions, note, photos, timed ? { start, end } : null, fine, health, energy)}>
-            {timed && end ? 'Log this stretch' : 'Log this moment'}
+        </>
+      )}
+      <ConditionPart effects={effects} episodes={episodes} byId={byId} timed={timed} isToday={isToday}
+        pick={pick} setPick={setPick} intensity={intensity} setIntensity={setIntensity}
+        note={fxNote} setNote={setFxNote} photos={fxPhotos} setPhotos={setFxPhotos} clash={clash}
+        onEnd={onEndEffect} onAddEffect={onAddEffect} onDeleteEffect={onDeleteEffect} />
+      {(mood != null || pick) && (
+        <>
+          {timed && (
+            <WhenRow start={start} end={end} onStart={setStart} onEnd={setEnd}
+              isToday={isToday} dayName={dayName} endPlaceholder={pick ? 'still going' : 'no end'}
+              openEndHint={pick
+                ? (mood != null ? 'No end time: the feeling is logged as a single moment, and the condition keeps running until you end it.' : 'No end time — this keeps running until you end it.')
+                : 'No end time — this gets logged as a single moment.'} />
+          )}
+          <button className="rail-log" data-testid="rail-log" disabled={!whenOk(timed, start, end) || clash}
+            onClick={() => onLog({
+              mood: mood != null ? { mood, emotions, note, photos, fine, health, energy } : null,
+              condition: pick ? { effectId: pick, note: fxNote, photos: fxPhotos, intensity } : null,
+              times: timed ? { start, end } : null,
+            })}>
+            {mood != null && pick ? 'Log both'
+              : pick ? (timed && end ? 'Log this time frame' : 'Start tracking this')
+              : (timed && end ? 'Log this stretch' : 'Log this moment')}
           </button>
         </>
       )}
@@ -1272,16 +1307,12 @@ function shortDay(key) {
   return d.toLocaleDateString('en-US', { weekday: 'short' })
 }
 
-// ── Status sheet — pick / describe / end a condition ────────────
-function StatusSheet({ effects, episodes, byId, timed, isToday, dayName, onAdd, onEnd, onClose, onAddEffect, onDeleteEffect }) {
-  const [pick, setPick] = useState(null)
-  const [note, setNote] = useState('')
-  const [photos, setPhotos] = useState([])   // data URLs, only written on start
-  const [start, setStart] = useState(nowHHMM)
-  const [end, setEnd] = useState('')
-  const [intensity, setIntensity] = useState(null)
+// ── Body and mind — the condition half of the cloud's sheet ─────
+// Pick a condition, rate it, say something about it; or end one that is
+// running. The sheet around it (MomentSheet) holds the state, the "when" row
+// and the one log button, so a feeling and a condition go down together.
+function ConditionPart({ effects, episodes, byId, timed, isToday, pick, setPick, intensity, setIntensity, note, setNote, photos, setPhotos, clash, onEnd, onAddEffect, onDeleteEffect }) {
   const active = effects.filter(f => isActive(episodes, f.id))
-  const clash = !!pick && !end && isActive(episodes, pick)
   const options = effects.filter(f => !f.hidden)   // deleted conditions drop out of the picker
 
   // Long-press a condition tile to arm its delete ✕; the "＋" tile opens a
@@ -1299,8 +1330,8 @@ function StatusSheet({ effects, episodes, byId, timed, isToday, dayName, onAdd, 
   const commitAdd = () => { if (draft && draft.name.trim()) onAddEffect?.(draft); setDraft(null) }
 
   return (
-    <div className="rail-sheet" onClick={(e) => { setArmed(null); e.stopPropagation() }}>
-      <div className="rail-sheet-title">{isToday ? 'What are you feeling in your body or mind?' : `What was your body or mind carrying ${onDay(dayName)}?`}</div>
+    <div className="rail-fx-part" data-testid="fx-part" onClick={() => setArmed(null)}>
+      <div className="rail-emos-ask">In your body or mind? <span>optional</span></div>
       {isToday && active.length > 0 && (
         <div className="rail-active">
           {active.map(f => {
@@ -1323,7 +1354,7 @@ function StatusSheet({ effects, episodes, byId, timed, isToday, dayName, onAdd, 
           return (
             <span key={f.id} className="rail-fxpick-wrap">
               <button className={`rail-fxpick ${pick === f.id ? 'sel' : ''} ${on ? 'on' : ''} ${armed === f.id ? 'armed' : ''}`} disabled={lock}
-                onClick={() => { if (longFired.current) { longFired.current = false; return } if (editing) return; if (armed) { setArmed(null); return } setPick(f.id) }}
+                onClick={() => { if (longFired.current) { longFired.current = false; return } if (editing) return; if (armed) { setArmed(null); return } setPick(pick === f.id ? null : f.id) }}
                 onPointerDown={() => !lock && startHold(f.id)} onPointerUp={endHold} onPointerLeave={endHold}
                 onContextMenu={ev => ev.preventDefault()}
                 style={pick === f.id ? { borderColor: f.color, background: `color-mix(in srgb, ${f.color} 16%, #fff)` } : undefined}>
@@ -1391,20 +1422,11 @@ function StatusSheet({ effects, episodes, byId, timed, isToday, dayName, onAdd, 
 
       {pick && (
         <>
-          {timed && (
-            <WhenRow start={start} end={end} onStart={setStart} onEnd={setEnd}
-              isToday={isToday} dayName={dayName} endPlaceholder="still going"
-              openEndHint="No end time — this keeps running until you end it." />
-          )}
           <IntensityScale value={intensity} onChange={setIntensity} good={isGoodState(byId.get(pick))}
             label={isGoodState(byId.get(pick)) ? `How ${(byId.get(pick)?.name || '').toLowerCase()}?` : `How strong is the ${(byId.get(pick)?.name || '').toLowerCase()}?`} />
           <textarea className="rail-note" placeholder={`Anything about it? As much or as little as you like`} value={note} onChange={e => setNote(e.target.value)} rows={2} />
           <PhotoPicker photos={photos} onChange={setPhotos} label="Add a photo" />
           {clash && <div className="rail-when-warn">{byId.get(pick)?.name} is already running. Give this stretch an end time, or end the running one first.</div>}
-          <button className="rail-log" disabled={!whenOk(timed, start, end) || clash}
-            onClick={() => onAdd(pick, note, photos, timed ? { start, end } : null, intensity)}>
-            {timed && end ? 'Log this time frame' : 'Start tracking this'}
-          </button>
         </>
       )}
     </div>
@@ -1417,7 +1439,7 @@ function StatusSheet({ effects, episodes, byId, timed, isToday, dayName, onAdd, 
 // when it lifted. Either end can be corrected here, which is the only way to
 // repair a moment logged at the wrong time (or to close a condition you forgot
 // to end days ago).
-function DetailPopover({ item, dateKey, isToday, onClose, onRemovePhoto, onSaveTimes, onEndNow, onDeleteNote, onSaveIntensity }) {
+function DetailPopover({ item, dateKey, isToday, onClose, onRemovePhoto, onSaveTimes, onEndNow, onDeleteNote, onSaveNote, onSaveIntensity }) {
   const pics = photoIds(item)
   const isFx = !!item.isFx
   const startIso = item.ts
@@ -1428,6 +1450,9 @@ function DetailPopover({ item, dateKey, isToday, onClose, onRemovePhoto, onSaveT
   // Deleting the note takes two taps — the words are often the hardest part of
   // a check-in to write, so they never go on a single mis-tap.
   const [armed, setArmed] = useState(false)
+  // The note can be rewritten or added after the fact: what you only found the
+  // words for later (null while not editing).
+  const [noteDraft, setNoteDraft] = useState(null)
   // A rating shows as one line and opens into the full scale — the card stays a
   // card, but a span can still be re-rated before an appointment.
   const [rating, setRating] = useState(false)
@@ -1492,18 +1517,37 @@ function DetailPopover({ item, dateKey, isToday, onClose, onRemovePhoto, onSaveT
 
   // A written note, with the option to take it back off. Nothing is offered when
   // there was never a note to begin with.
-  const noteBlock = (emptyText) => (item.note
+  const noteBlock = (emptyText) => (noteDraft != null
+    ? (
+      <div className="rail-note-block" data-testid="note-editor">
+        <textarea className="rail-note" autoFocus rows={3} value={noteDraft} onChange={e => setNoteDraft(e.target.value)}
+          placeholder="Anything about it? As much or as little as you like" />
+        <div className="rail-note-btns">
+          <button className="rail-note-del" data-testid="note-save" onClick={() => { onSaveNote?.(noteDraft.trim()); setNoteDraft(null) }}>Save</button>
+          <button className="rail-note-del" onClick={() => setNoteDraft(null)}>Cancel</button>
+        </div>
+      </div>
+    )
+    : item.note
     ? (
       <div className="rail-note-block">
         <p className="rail-detail-note">{item.note}</p>
-        <button className={`rail-note-del ${armed ? 'armed' : ''}`}
-          onClick={() => { if (armed) { onDeleteNote?.(); setArmed(false) } else setArmed(true) }}
-          onBlur={() => setArmed(false)}>
-          {armed ? 'Tap again to delete' : 'Delete note'}
-        </button>
+        <div className="rail-note-btns">
+          <button className="rail-note-del" data-testid="note-edit" onClick={() => { setArmed(false); setNoteDraft(item.note) }}>Edit note</button>
+          <button className={`rail-note-del ${armed ? 'armed' : ''}`}
+            onClick={() => { if (armed) { onDeleteNote?.(); setArmed(false) } else setArmed(true) }}
+            onBlur={() => setArmed(false)}>
+            {armed ? 'Tap again to delete' : 'Delete note'}
+          </button>
+        </div>
       </div>
     )
-    : <p className="rail-detail-note muted">{emptyText}</p>)
+    : (
+      <div className="rail-note-block">
+        <p className="rail-detail-note muted">{emptyText}</p>
+        <button className="rail-note-del" data-testid="note-edit" onClick={() => setNoteDraft('')}>＋ Add a note</button>
+      </div>
+    ))
 
   const times = (
     <div className="rail-span">

@@ -14,6 +14,21 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-10',
+    summary: 'Bloom asks about lunch even with no Lunch task; the health profile shows medicines you wrote about, mood by time of day, and conditions left on',
+    changes: [
+      'Bloom now looks for anything that says you ate: a meal you ticked off yourself, an "Eating out" stop your places logged, or a note, mood or journal entry saying you had it ("had lunch with Sam"). Writing that you skipped it doesn\'t count',
+      'When no lunch was recorded on 3 or more of your last 5 days, including the latest, it asks, once a week: "No lunch recorded on 5 of your last 5 days." The same for breakfast. You don\'t need a Lunch task for this. Days count if you used Bloom that day and it was a weekday, or you planned the meal',
+      'With no task to tick, the answer is "Yes, I didn\'t log it". With a task, "I had it" still ticks those days off',
+      '"Don\'t ask about lunch" (or about any repeating task) now stays off. Before, it quietly came back after three weeks',
+      'In the health profile, Meals shows breakfast and lunch the same way: recorded on how many of the days, and the days with nothing recorded',
+      'Medications has a new part, "Written about, not on your med list". It lists a medicine you named in your journal or notes that Bloom doesn\'t have as a med, with the days and your words. It goes by how drug names are spelled, so it can miss some, like brand names',
+      'Mood now shows your average for mornings, afternoons, evenings and nights, once two of them have 3 or more check-ins',
+      'A condition that ran 16 hours or more says it was probably left on, and that time isn\'t added to how long it lasted',
+      'Under a condition, "what came with it" now says "No lunch was recorded that day on 2 of the 3 times" instead of counting only unticked Lunch tasks',
+    ]
+  },
+  {
+    date: '2026-12-10',
     summary: 'A new MCAT page shows where you are against your MCAT plan',
     changes: [
       'Open MCAT in the menu. The top card says today\'s mode from your plan: Push day, Slightly behind, On track or Flex day, with the reason in one line',
@@ -21,6 +36,42 @@ const EDIT_LOG = [
       'Next reading shows the next lesson you have not finished, its planned date and links to its reading',
       'Milestones lists each subject block with its due date, lessons done, status and mastery goal; Gates lists the dates that decide the test (first full-length, registration, go or no-go, test day)',
       'The page is filled in by your MCAT tracker every night and early morning. If the report is more than a day old, the page says so next to the time it was updated',
+    ]
+  },
+  {
+    date: '2026-12-10',
+    summary: 'A task you take off today now leaves your other devices too',
+    changes: [
+      'Unticking a task in the Off work card, or a shift pushing one past midnight, took it off today only on the device you did it on. Your other phone or computer kept showing it. That is why Take meds stayed at 5:41 PM. Now the day is saved to your account, so it is gone everywhere',
+      'If you start After Work on one device, the "evening is waiting" card doesn\'t come back on the others',
+      'A shift that pushes a repeating task past midnight no longer copies it onto tomorrow when tomorrow already has it. Take meds was copied onto Dec 10 twice, next to Dec 10\'s own Take meds. Now it is only taken off today, and the message says so',
+      'Undoing a shift now removes the copy it put on tomorrow',
+    ]
+  },
+  {
+    date: '2026-12-10',
+    summary: 'Bloom notices when something keeps not happening, like lunch, and asks; a health profile in Insights',
+    changes: [
+      'When a repeating task wasn\'t ticked off on 3 or more of its last 5 days, including the latest, Bloom asks about it once that week. It lists the days, for example "Lunch wasn\'t ticked off on 4 of its last 5 days"',
+      'For a meal, only your own tick counts. Lunch inside Work used to be ticked by the clock whether or not you ate, so it never looked missed. The sheet says when the clock did the ticking',
+      'If a condition was logged on two or more of those days, the sheet names it and the days, like "Hungry (Tue, Wed)"',
+      '"I had it. Tick them off" ticks those days. "No, I\'ve been skipping it" asks how you are, if you want to say. "Don\'t ask about Lunch" stops it for good',
+      'Ticking several things at once (this sheet, or "They all happened" on the missed-things question) now keeps every tick. Before, only the last one stuck until a reload',
+      'Insights → Mind & body opens with your Health profile for the timeframe you picked. Body and Mind list each condition apart: how many times, how long, when in the day it usually comes, how strong, and the words you wrote about it',
+      'Under a condition, "what came with it" counts the times it was logged on a day a meal wasn\'t ticked earlier, a dose was skipped that day or the day before, or your mood was low. It only shows when that happened at least twice and on at least half the times',
+      'The profile also has your moods, your medications (taken, skipped), the journal entries and task notes that mention a medication by name or say things like "started", "dose" or "refill", and your meals as you ticked them',
+      'At the bottom, "Download this as a file" saves what you logged in that timeframe (moods, conditions with your notes, journal, med notes, ticks) as a file on your phone. Places and photos are left out. Nothing is sent anywhere',
+    ]
+  },
+  {
+    date: '2026-12-10',
+    summary: 'The cloud logs your mood and anything in your body or mind, in one place',
+    changes: [
+      'Tap the blob, then the cloud. Under the clouds and the slider is "In your body or mind?" with your conditions (Migraine, Anxious, Calm and the rest). Pick a mood, a condition, or one of each',
+      'With both picked, the button reads "Log both". The feeling and the condition are saved at the same time',
+      'Tap a picked condition again to unpick it. Ending a running condition, adding your own, and Edit list work the same as before',
+      'The separate lotus bubble is gone. Its conditions are in the cloud now',
+      'Tap something already on the rail (a condition or a feeling) and its note has "Edit note". Change the words and Save. One with no note has "＋ Add a note"',
     ]
   },
   {
