@@ -2,14 +2,19 @@
 // project, in the duet_* tables. Every table only lets the DUET owner's own account in,
 // so the public web address shows nothing to anyone else.
 import { createClient } from '@supabase/supabase-js'
+import { demoData } from './demo.js'
 
 const URL_ = import.meta.env.VITE_SUPABASE_URL
 const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
 
-export const configured = Boolean(URL_ && KEY)
+// With #demo at the end of the address, DUET shows made-up sample data and saves nothing.
+export const demo = typeof location !== 'undefined' && location.hash === '#demo'
+let demoStore = demo ? demoData() : null
+
+export const configured = demo || Boolean(URL_ && KEY)
 
 // Same sign-in storage as Bloom, so a browser already signed in to Bloom is signed in here too.
-export const supabase = configured
+export const supabase = URL_ && KEY && !demo
   ? createClient(URL_, KEY, { auth: { persistSession: true, autoRefreshToken: true } })
   : null
 
@@ -39,11 +44,13 @@ function check({ data, error }) {
 }
 
 export async function claim() {
+  if (demo) return 'owner'
   return check(await supabase.rpc('duet_claim'))
 }
 
 // One read of everything the screens show. Small enough to load whole on a phone.
 export async function loadAll() {
+  if (demo) return { ...structuredClone(demoStore), loadedAt: new Date() }
   const q = t => supabase.from(t)
   const [control, projects, agents, messages, assignments, items, decisions, briefings, checkins, events] =
     await Promise.all([
@@ -81,9 +88,9 @@ export function newMessageId(prefix = 'vk') {
   return `${prefix}-${t}-${tail}`
 }
 
-export async function sendMessage({ to, project, subject, body, priority = 'normal', replyTo = null }) {
+export async function sendMessage({ id, to, project, subject, body, priority = 'normal', replyTo = null }) {
   const row = {
-    id: newMessageId('vk'),
+    id: id || newMessageId('vk'),
     sender: 'vivian',
     recipient: to,
     project_id: project || null,
@@ -94,6 +101,7 @@ export async function sendMessage({ to, project, subject, body, priority = 'norm
     channel: 'app',
     status: 'new',
   }
+  if (demo) { demoStore.messages.push({ ...row, created_at: new Date().toISOString() }); return row }
   return check(await supabase.from('duet_messages').insert(row).select().single())
 }
 
@@ -102,6 +110,7 @@ async function logEvent(kind, summary, project_id = null) {
 }
 
 export async function setPaused(paused, reason) {
+  if (demo) return demoWrite('setPaused', arguments)
   const now = new Date().toISOString()
   check(await supabase.from('duet_control')
     .update({ paused, paused_at: paused ? now : null, pause_reason: paused ? (reason || null) : null, updated_at: now })
@@ -110,25 +119,30 @@ export async function setPaused(paused, reason) {
 }
 
 export async function markSeen() {
+  if (demo) return demoWrite('markSeen', arguments)
   await supabase.from('duet_control').update({ last_seen_at: new Date().toISOString() }).not('owner_id', 'is', null)
 }
 
 export async function answerDecision(id, status, answer) {
+  if (demo) return demoWrite('answerDecision', arguments)
   check(await supabase.from('duet_decisions')
     .update({ status, answer: answer || null, answered_at: new Date().toISOString() }).eq('id', id))
   await logEvent('decision', `Vivian ${status} a decision${answer ? ': ' + answer.slice(0, 80) : ''}`)
 }
 
 export async function addItem(item) {
+  if (demo) return demoWrite('addItem', arguments)
   check(await supabase.from('duet_items').insert({ created_by: 'vivian', ...item }))
   await logEvent(item.kind, `Vivian added ${item.kind.replace('_', ' ')}: ${item.title}`, item.project_id || null)
 }
 
 export async function setItemStatus(id, status) {
+  if (demo) return demoWrite('setItemStatus', arguments)
   check(await supabase.from('duet_items').update({ status, updated_at: new Date().toISOString() }).eq('id', id))
 }
 
 export async function setProjectStatus(id, status) {
+  if (demo) return demoWrite('setProjectStatus', arguments)
   check(await supabase.from('duet_projects').update({ status, updated_at: new Date().toISOString() }).eq('id', id))
   await logEvent('project', `Vivian set ${id} to ${status}`, id)
 }
@@ -137,4 +151,24 @@ export async function setProjectStatus(id, status) {
 export async function exportAll() {
   const data = await loadAll()
   return new Blob([JSON.stringify({ exported_at: new Date().toISOString(), ...data }, null, 2)], { type: 'application/json' })
+}
+
+// In the demo, a change only alters the sample data in this tab.
+function demoWrite(what, args) {
+  const [a, b, c] = args
+  if (what === 'setPaused') Object.assign(demoStore.control, { paused: a, paused_at: a ? new Date().toISOString() : null })
+  if (what === 'answerDecision') Object.assign(demoStore.decisions.find(d => d.id === a) || {}, { status: b, answer: c || null })
+  if (what === 'addItem') demoStore.items.unshift({ id: Date.now(), created_by: 'vivian', status: 'open', created_at: new Date().toISOString(), ...a })
+  if (what === 'setItemStatus') Object.assign(demoStore.items.find(i => i.id === a) || {}, { status: b })
+  if (what === 'setProjectStatus') Object.assign(demoStore.projects.find(p => p.id === a) || {}, { status: b })
+}
+
+// Calls fn whenever a message is added or changes, so the chat updates without waiting
+// for the next 30-second refresh. Returns a function that stops listening.
+export function onMessagesChange(fn) {
+  if (demo || !supabase) return () => {}
+  const channel = supabase.channel('duet-messages')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'duet_messages' }, () => fn())
+    .subscribe()
+  return () => { supabase.removeChannel(channel) }
 }

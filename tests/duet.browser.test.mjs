@@ -1,5 +1,5 @@
 // DUET in a phone-sized browser, against a stand-in database: it signs in from a saved
-// session, shows the dashboard, sends a message from Vivian, opens a project and pauses.
+// session, opens on the chat, sends a message from Vivian, opens a project and pauses.
 // The stand-in answers the same requests Supabase would, so no real data is touched.
 import { chromium } from 'playwright'
 import http from 'node:http'
@@ -77,31 +77,42 @@ await page.addInitScript(() => {
 })
 
 await page.goto('http://localhost:4180/bloom/duet/')
-await page.getByText('Since your last visit').waitFor()
-assert.ok(await page.getByText('Ship the test?').isVisible(), 'pending decision shows on Home')
-assert.ok(await page.getByText('Checked in just now').isVisible(), 'Executive Claude health shows')
+// Chat opens first, with the newest message in view and the text box above the tab bar.
+await page.getByText('Hello from the test').waitFor()
+const box = page.getByPlaceholder('Message both')
+assert.ok(await box.isVisible(), 'the text box shows without scrolling')
+const boxTop = (await box.boundingBox()).y
+assert.ok(boxTop < 844 && boxTop > 600, 'the text box sits at the bottom of the screen')
+
+// A double tap on Send stores one message; the box empties only after it is stored.
+await box.fill('Please check in')
+const send = page.getByRole('button', { name: 'Send', exact: true })
+await send.click()
+await send.click({ force: true }).catch(() => {})
+await page.locator('.bubble-me', { hasText: 'Please check in' }).waitFor()
+const sent = writes.filter(w => w.table === 'duet_messages')
+assert.equal(sent.length, 1, 'one tap or two, one message is stored')
+assert.equal(sent[0].body.sender, 'vivian')
+assert.equal(sent[0].body.recipient, 'all')
+assert.match(sent[0].body.id, /^vk-\d{8}T\d{4}-[a-z0-9]{1,4}$/)
+assert.equal(await box.inputValue(), '')
+
+// Today shows the decision and how each executive is doing.
+await page.getByRole('button', { name: 'Today' }).click()
+assert.ok(await page.getByText('Ship the test?').isVisible(), 'pending decision shows on Today')
+assert.ok(await page.getByText(/Checked in just now/).isVisible(), 'Executive Claude health shows')
 assert.ok(await page.getByText('Not set up yet').isVisible(), 'Executive ChatGPT shows as not set up')
 
-await page.getByRole('button', { name: 'Talk' }).click()
-assert.ok(await page.getByText('Hello from the test').isVisible(), 'messages show in Talk')
-await page.getByPlaceholder('Instruction or question').fill('Please check in')
-await page.getByRole('button', { name: 'Send', exact: true }).click()
-await page.getByText('Please check in').waitFor()
-const sent = writes.find(w => w.table === 'duet_messages')
-assert.equal(sent.body.sender, 'vivian')
-assert.equal(sent.body.recipient, 'all')
-assert.match(sent.body.id, /^vk-\d{8}T\d{4}-[a-z0-9]{1,4}$/)
-
 await page.getByRole('button', { name: 'Projects' }).click()
-await page.getByText('Test objective').click()
+await page.getByText('DUET', { exact: true }).last().click()
 assert.ok(await page.getByText('First message through the mailbox').isVisible(), 'project detail shows next actions')
 
 await page.getByRole('button', { name: 'More' }).click()
 await page.getByRole('button', { name: 'Pause DUET' }).click()
-await page.getByText('DUET has been paused since').waitFor()
+await page.getByRole('button', { name: 'Resume DUET' }).waitFor()
 assert.ok(writes.some(w => w.method === 'PATCH' && w.table === 'duet_control' && w.body.paused === true), 'pause is saved')
-await page.getByRole('button', { name: 'Home' }).click()
-assert.ok(await page.getByText('Messages between the executives are held').isVisible(), 'pause banner shows on Home')
+await page.getByRole('button', { name: 'Today' }).click()
+assert.ok(await page.getByText(/DUET is paused/).isVisible(), 'pause banner shows on Today')
 
 assert.deepEqual(errors, [])
 if (process.env.DUET_SHOT) await page.screenshot({ path: process.env.DUET_SHOT, fullPage: true })

@@ -1,57 +1,108 @@
-/* DUET's look: dark navy, warm orange for Claude, blue for ChatGPT, one column for a phone. */
+/* DUET's look: dark navy, warm orange for Claude, blue for ChatGPT, one column for a phone.
+   The app fills exactly the visible part of the screen (--app-h, set in App.jsx), so the
+   chat's text box stays just above the keyboard and the page itself never scrolls. */
 :root {
-  --bg: #181f34; --panel: #222b45; --panel2: #2b3554; --text: #eef0f6; --muted: #9aa3bd;
-  --line: #36405f; --accent: #e88c5a; --blue: #78aae6; --green: #6cc28f; --amber: #e8c060; --red: #e87070;
+  --bg: #161c2e; --panel: #20283f; --panel2: #29324d; --text: #eef0f6; --muted: #98a1ba;
+  --line: #2f3854; --accent: #e88c5a; --blue: #7fb0ea; --me: #4a63c9; --green: #6cc28f; --amber: #e8c060; --red: #e87070;
   color-scheme: dark;
 }
-* { box-sizing: border-box; }
-html, body { margin: 0; background: var(--bg); color: var(--text);
-  font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-.app { max-width: 720px; margin: 0 auto; padding: env(safe-area-inset-top) 0 calc(72px + env(safe-area-inset-bottom)); }
-.top { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; }
-.top h1 { margin: 0; font-size: 22px; letter-spacing: 3px; }
-main { padding: 0 12px; }
-.section { background: var(--panel); border-radius: 14px; padding: 14px; margin: 0 0 12px; }
-.section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-h2 { font-size: 16px; margin: 0; } h3 { font-size: 14px; margin: 10px 0 4px; color: var(--muted); text-transform: capitalize; }
-p { margin: 6px 0; }
-.muted { color: var(--muted); } .small { font-size: 13px; } .warn { color: var(--amber); }
-.pre { white-space: pre-wrap; word-break: break-word; }
-.empty { color: var(--muted); font-size: 14px; margin: 4px 0; }
-.row { display: flex; gap: 8px; align-items: center; margin: 6px 0; } .row.wrap { flex-wrap: wrap; } .between { justify-content: space-between; }
-input, textarea, select { width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--line);
-  border-radius: 10px; padding: 10px; font: inherit; margin: 4px 0; }
-.row select, .row input { margin: 0; } .section-head select { width: auto; }
-button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 10px;
-  padding: 9px 14px; font: inherit; cursor: pointer; }
-button:disabled { opacity: .5; } button.primary { background: var(--accent); border-color: var(--accent); color: #1b1410; font-weight: 600; }
-button.danger { background: #5a2a2a; border-color: var(--red); }
-button.link { background: none; border: none; color: var(--blue); padding: 4px 0; }
-.banner { margin: 0 12px 12px; padding: 12px; border-radius: 12px; display: flex; gap: 10px; align-items: center; justify-content: space-between; }
-.banner-paused { background: #4a3b14; } .banner-error { background: #4a1f24; }
-.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
-.card, .decision, .item, .briefing { background: var(--panel2); border-radius: 12px; padding: 10px; margin: 6px 0; }
-.card-title { font-weight: 600; margin-bottom: 4px; }
-.chip { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 99px; background: var(--line); color: var(--text);
-  text-transform: lowercase; white-space: nowrap; }
-.chip-active, .chip-new { background: #24476e; } .chip-queued, .chip-delivered { background: #3d3f55; }
-.chip-completed, .chip-done, .chip-closed { background: #23503a; } .chip-blocked, .chip-failed, .chip-urgent { background: #6a2830; }
-.chip-paused, .chip-held, .chip-high { background: #5c4a17; } .chip-unverified, .chip-open { background: #4a3460; }
-.glance { width: 100%; border-collapse: collapse; font-size: 13px; } .glance th, .glance td { padding: 4px 2px; text-align: center; }
-.glance td:first-child { text-align: left; color: var(--muted); }
-.events { list-style: none; margin: 0; padding: 0; } .events li { padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
-.events li.more { color: var(--blue); cursor: pointer; }
-.plain { margin: 0; padding-left: 18px; font-size: 14px; }
-.thread { display: flex; flex-direction: column; gap: 8px; max-height: 60vh; overflow-y: auto; }
-.msg { background: var(--panel2); border-radius: 12px; padding: 10px; border-left: 3px solid var(--blue); }
-.msg.mine { border-left-color: var(--accent); }
-.msg-head { font-size: 13px; } .msg-subject { font-weight: 600; margin-top: 2px; }
-.msg-foot { display: flex; gap: 6px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
-.project-row { display: block; width: 100%; text-align: left; margin: 6px 0; padding: 12px; }
-.tabs { display: flex; gap: 6px; margin-bottom: 10px; } .tabs button.on { background: var(--accent); color: #1b1410; }
-.tabbar { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: #11172a; border-top: 1px solid var(--line);
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--bg); color: var(--text);
+  font: 17px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+
+.app { position: fixed; left: 0; right: 0; top: var(--app-top, 0); height: var(--app-h, 100dvh);
+  display: flex; flex-direction: column; max-width: 720px; margin: 0 auto; }
+.top { flex: none; display: flex; align-items: center; justify-content: space-between;
+  padding: calc(env(safe-area-inset-top) + 8px) 18px 8px; }
+.top h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: .5px; }
+.demo-tag { font-size: 12px; color: var(--amber); }
+
+main { flex: 1; min-height: 0; }
+.main-scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 18px 24px; }
+.main-chat { display: flex; flex-direction: column; }
+
+/* Tab bar: four large targets. It steps aside while she types, so the keyboard has room. */
+.tabbar { flex: none; display: flex; background: #10162a; border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom); }
-.tabbar button { flex: 1; border: none; border-radius: 0; background: none; color: var(--muted); padding: 14px 0; font-size: 14px; }
-.tabbar button.on { color: var(--accent); font-weight: 600; }
-ol { padding-left: 18px; }
+.tabbar button { flex: 1; border: none; border-radius: 0; background: none; color: var(--muted);
+  min-height: 52px; font-size: 15px; position: relative; }
+.tabbar button.on { color: var(--text); font-weight: 600; }
+.tabbar .dot { position: absolute; top: 12px; margin-left: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.app.typing .tabbar { display: none; }
+
+/* Text and basic controls. Inputs are 17px so an iPhone doesn't zoom in on them. */
+h2 { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; margin: 0 0 8px; }
+p { margin: 6px 0; }
+.muted { color: var(--muted); } .small { font-size: 14px; } .tiny { font-size: 12px; } .warn { color: var(--amber); }
+.pre { white-space: pre-wrap; word-break: break-word; }
+.nowrap { white-space: nowrap; } .grow { flex: 1; min-width: 0; }
+.one-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+input, textarea { width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+  border-radius: 12px; padding: 12px; font: inherit; margin: 4px 0; }
+button { background: var(--panel2); color: var(--text); border: none; border-radius: 12px;
+  min-height: 44px; padding: 10px 16px; font: inherit; cursor: pointer; }
+button:disabled { opacity: .45; }
+button.primary { background: var(--accent); color: #1b1410; font-weight: 600; }
+button.danger { background: #4d2427; color: #ffd6d6; }
+button.on { outline: 2px solid var(--accent); }
+button.wide { display: block; width: 100%; margin: 8px 0; text-align: center; }
+button.link { background: none; color: var(--blue); padding: 6px 0; min-height: 36px; }
+button.small { min-height: 36px; padding: 6px 12px; font-size: 14px; }
+.row { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+.row input { margin: 0; }
+.stack { margin: 10px 0 0; }
 a { color: var(--blue); }
+
+/* A group is a heading and its rows, with no box around it. */
+.group { margin: 18px 0 8px; }
+.line { display: flex; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.line:last-child { border-bottom: none; }
+.list-row { display: flex; width: 100%; align-items: center; gap: 12px; text-align: left; background: none;
+  border-radius: 0; border-bottom: 1px solid var(--line); padding: 14px 0; min-height: 60px; }
+.list-title { font-weight: 600; }
+.chev { color: var(--muted); font-size: 24px; }
+.plain { margin: 0; padding-left: 20px; } .plain li { margin: 4px 0; }
+.banner { margin: 8px 0; padding: 12px 14px; border-radius: 14px; display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+.banner-paused { background: #4a3b14; } .banner-error { background: #4a1f24; margin: 0 12px 8px; }
+.chip { display: inline-block; font-size: 13px; padding: 4px 10px; border-radius: 99px; background: var(--line); color: var(--text); white-space: nowrap; }
+.chip-active, .chip-new { background: #24476e; } .chip-queued { background: #3d3f55; }
+.chip-completed, .chip-done { background: #23503a; } .chip-blocked, .chip-failed { background: #6a2830; }
+.chip-paused { background: #5c4a17; } .chip-unverified { background: #4a3460; }
+.chip-button { background: none; padding: 0; min-height: 44px; }
+.dot-state { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.dot-completed { background: var(--green); } .dot-blocked { background: var(--red); } .dot-paused { background: var(--amber); }
+.decision { background: var(--panel); border-radius: 16px; padding: 14px; margin: 8px 0; }
+.decision-q { font-weight: 600; font-size: 18px; margin-bottom: 2px; }
+.back { margin-top: 2px; }
+.detail-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.detail-title { font-size: 22px; color: var(--text); text-transform: none; letter-spacing: 0; margin: 4px 0; }
+.toggle { display: flex; align-items: center; gap: 16px; justify-content: space-between; padding: 8px 0; }
+.toggle input { width: 24px; height: 24px; flex: none; margin: 0; }
+.fold summary { padding: 12px 0; color: var(--blue); cursor: pointer; }
+.signin { padding-top: 12px; }
+
+/* Chat: the messages fill the screen, the text box sits at the bottom. */
+.chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.chat-list { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 8px 14px 12px; }
+.chat-note { color: var(--muted); font-size: 14px; text-align: center; margin: 24px 16px; }
+.chat-day { text-align: center; color: var(--muted); font-size: 12px; margin: 16px 0 6px; }
+.bubble-row { display: flex; flex-direction: column; margin: 6px 0; }
+.bubble-row.left { align-items: flex-start; } .bubble-row.right { align-items: flex-end; }
+.bubble { max-width: 82%; padding: 9px 13px; border-radius: 18px; word-break: break-word; }
+.bubble-me { background: var(--me); color: #fff; border-bottom-right-radius: 6px; }
+.bubble-claude, .bubble-chatgpt, .bubble-other { background: var(--panel2); border-bottom-left-radius: 6px; }
+.bubble.aside { opacity: .8; }
+.bubble .link { color: inherit; text-decoration: underline; padding: 2px 0; min-height: 0; }
+.bubble-name { font-size: 12px; color: var(--muted); margin: 0 12px 2px; }
+.name-claude { color: var(--accent); } .name-chatgpt { color: var(--blue); }
+.bubble-subject { font-weight: 600; margin-bottom: 2px; }
+.bubble-time { font-size: 11px; color: var(--muted); margin: 3px 12px 0; }
+.chat-waiting, .chat-failed { flex: none; font-size: 13px; color: var(--muted); text-align: center; padding: 4px 16px 6px; }
+.chat-failed { color: var(--red); }
+.to-picker { flex: none; display: flex; gap: 8px; padding: 6px 12px; }
+.to-picker button { flex: 1; }
+.composer { flex: none; display: flex; align-items: flex-end; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--line); background: var(--bg); }
+.composer textarea { flex: 1; margin: 0; resize: none; min-height: 44px; max-height: 140px; border-radius: 22px; padding: 10px 14px; line-height: 1.35; }
+.to-pill { flex: none; min-height: 44px; padding: 0 12px; border-radius: 22px; font-size: 14px; color: var(--muted); }
+.send { flex: none; width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; background: var(--accent);
+  color: #1b1410; font-size: 22px; font-weight: 700; }

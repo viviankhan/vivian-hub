@@ -1,325 +1,426 @@
-// DUET's five screens: Home, Talk, Projects, Activity, More.
-import React, { useMemo, useState } from 'react'
+// DUET's four screens: Chat, Today, Projects, More. Each is one column for a phone,
+// with one main thing on it, large buttons, and details folded away until asked for.
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { replyTimes } from './schedule.js'
 import * as api from './api.js'
-import { Chip, Section, Empty, List, ago, when, health, label } from './ui.jsx'
+import { Chip, ago, when, health, label } from './ui.jsx'
 
-const EXECS = ['claude-exec', 'chatgpt-exec', 'gemini']
+const short = id => api.who(id).replace('Executive ', '')
+const sideTalkKey = 'duet.showSideTalk'
 
-// ---------- Home ----------
-export function Home({ data, since, act, go }) {
-  const { control, agents, projects, assignments, decisions, briefings, events } = data
-  const fresh = events.filter(e => since && new Date(e.created_at) > new Date(since) && e.actor !== 'vivian')
+// A long block of text shows its first part, with "Show more" to open the rest.
+function Clamp({ text, limit = 500 }) {
+  const [open, setOpen] = useState(false)
+  if (!text) return null
+  if (text.length <= limit || open) return <div className="pre">{text}</div>
+  return (
+    <>
+      <div className="pre">{text.slice(0, limit).trimEnd()}…</div>
+      <button className="link" onClick={() => setOpen(true)}>Show more</button>
+    </>
+  )
+}
+
+// A small heading, then its rows.
+function Group({ title, children }) {
+  return <section className="group">{title && <h2>{title}</h2>}{children}</section>
+}
+
+// ---------- Chat ----------
+// The group chat: Vivian, Executive Claude and Executive ChatGPT in one conversation.
+// Her messages go to both unless she picks one. Each executive answers when its next
+// run reads the chat, so the chat says when that is instead of implying it's live.
+const IN_CHAT = m => (m.sender === 'vivian' || m.recipient === 'vivian' || m.recipient === 'all')
+  && (m.subject || '').toUpperCase() !== 'CHECK-IN OK'
+
+function dayLabel(ts) {
+  const d = new Date(ts), today = new Date()
+  const y = new Date(); y.setDate(today.getDate() - 1)
+  if (d.toDateString() === today.toDateString()) return 'Today'
+  if (d.toDateString() === y.toDateString()) return 'Yesterday'
+  return d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })
+}
+const clock = ts => new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+const side = id => id === 'vivian' ? 'me' : id.startsWith('claude') ? 'claude' : id.startsWith('chatgpt') ? 'chatgpt' : 'other'
+const TO = { all: 'both', 'claude-exec': 'Claude', 'chatgpt-exec': 'ChatGPT' }
+
+export function Chat({ data, act }) {
+  const { messages, control, agents } = data
+  const [to, setTo] = useState('all')
+  const [picking, setPicking] = useState(false)
+  const [body, setBody] = useState('')
+  const [sending, setSending] = useState(false)
+  const [failed, setFailed] = useState(false)
+  // One id per draft: a second tap, or a retry after a failure, reuses it, and the database
+  // never stores the same id twice, so one draft can only ever become one message.
+  const draftId = useRef(null)
+  const list = useRef(null)
+  const stick = useRef(true)
+  const box = useRef(null)
+  const sideTalk = localStorage.getItem(sideTalkKey) === 'yes'
+
+  const shown = messages.filter(m => IN_CHAT(m) || (sideTalk && m.sender !== 'vivian')).slice(-150)
+  const times = replyTimes(agents)
+
+  // Who still owes an answer to her latest message.
+  const mine = [...messages].reverse().find(m => m.sender === 'vivian')
+  const answeredBy = m => ['claude-exec', 'chatgpt-exec'].filter(id =>
+    messages.some(x => x.sender === id && new Date(x.created_at) > new Date(m.created_at)))
+  const waitingOn = mine ? ['claude-exec', 'chatgpt-exec'].filter(id =>
+    (mine.recipient === 'all' || mine.recipient === id) && !answeredBy(mine).includes(id)) : []
+
+  // Start at the newest message, and stay there as new ones arrive or the keyboard opens,
+  // unless she has scrolled up to read.
+  const toBottom = () => { if (list.current) list.current.scrollTop = list.current.scrollHeight }
+  useLayoutEffect(() => { if (stick.current) toBottom() }, [shown.length])
+  useEffect(() => {
+    if (!list.current || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => { if (stick.current) toBottom() })
+    ro.observe(list.current)
+    return () => ro.disconnect()
+  }, [])
+  const onScroll = () => {
+    const el = list.current
+    stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+  }
+
+  const edit = e => {
+    setBody(e.target.value)
+    setFailed(false)
+    draftId.current = null
+    e.target.style.height = 'auto'
+    e.target.style.height = `${Math.min(e.target.scrollHeight, 140)}px`
+  }
+
+  // The draft stays in the box until the database confirms the message, so nothing she
+  // typed is lost if the phone drops the connection.
+  const send = async () => {
+    const text = body.trim()
+    if (!text || sending) return
+    if (!draftId.current) draftId.current = api.newMessageId('vk')
+    setSending(true)
+    setFailed(false)
+    stick.current = true
+    try {
+      await act(() => api.sendMessage({ id: draftId.current, to, body: text }))
+      draftId.current = null
+      setBody('')
+      if (box.current) box.current.style.height = 'auto'
+    } catch (e) {
+      // The same id already stored means an earlier tap got through: that is a success.
+      if (/duplicate|already exists|23505/i.test(e.message || '')) { draftId.current = null; setBody('') } else setFailed(true)
+    } finally { setSending(false) }
+  }
+
+  const onKey = e => {
+    // On a computer, Enter sends and Shift+Enter starts a new line. On a phone, the button sends.
+    if (e.key === 'Enter' && !e.shiftKey && window.matchMedia('(pointer: fine)').matches) { e.preventDefault(); send() }
+  }
+
+  // Under her own messages: Sent, then Seen once an executive has picked it up, then Answered.
+  const stateOf = m => {
+    const by = answeredBy(m)
+    const wanted = m.recipient === 'all' ? ['claude-exec', 'chatgpt-exec'] : [m.recipient]
+    const got = wanted.filter(id => by.includes(id))
+    if (got.length === wanted.length) return 'Answered'
+    if (got.length) return `Answered by ${got.map(short).join(' and ')}`
+    if (m.status === 'delivered' || m.status === 'done') return m.handled_by ? `Seen by ${short(m.handled_by)}` : 'Seen'
+    if (m.status === 'held') return 'Held'
+    return 'Sent'
+  }
+
+  const lines = waitingOn.map(id => {
+    if (id === 'claude-exec') return times.claude ? `Claude reads the chat next at ${times.claude}.` : 'Claude has no reading time recorded.'
+    if (!times.chatgptSetUp) return "ChatGPT's reading times aren't recorded in DUET yet."
+    return times.chatgpt ? `ChatGPT reads it at ${times.chatgpt}${times.chatgptShows ? `, and its answer shows here by ${times.chatgptShows}` : ''}.` : ''
+  }).filter(Boolean)
+
+  let lastDay = ''
+  return (
+    <div className="chat">
+      <div className="chat-list" ref={list} onScroll={onScroll}>
+        {control?.paused && <p className="chat-note">DUET is paused. Your messages still go through.</p>}
+        {!shown.length && (
+          <p className="chat-note">
+            Messages here go to Claude and ChatGPT together.
+            {times.claude ? ` Claude reads the chat next at ${times.claude}.` : ''}
+          </p>
+        )}
+        {shown.map(m => {
+          const day = dayLabel(m.created_at)
+          const sep = day !== lastDay ? (lastDay = day, <div className="chat-day">{day}</div>) : null
+          const s = side(m.sender)
+          const between = m.sender !== 'vivian' && m.recipient !== 'vivian' && m.recipient !== 'all'
+          return (
+            <React.Fragment key={m.id}>
+              {sep}
+              <div className={`bubble-row ${s === 'me' ? 'right' : 'left'}`}>
+                {s !== 'me' && <div className={`bubble-name name-${s}`}>{short(m.sender)}{between ? ` to ${short(m.recipient)}` : ''}</div>}
+                {s === 'me' && m.recipient !== 'all' && <div className="bubble-name">To {TO[m.recipient] || short(m.recipient)}</div>}
+                <div className={`bubble bubble-${s} ${between ? 'aside' : ''}`}>
+                  {m.subject && <div className="bubble-subject">{m.subject}</div>}
+                  <Clamp text={m.body} />
+                  {m.status === 'held' && m.notes && <div className="small warn">{m.notes.trim()}</div>}
+                </div>
+                <div className="bubble-time">{clock(m.created_at)}{s === 'me' ? ` · ${stateOf(m)}` : ''}</div>
+              </div>
+            </React.Fragment>
+          )
+        })}
+      </div>
+
+      {failed && <div className="chat-failed">Not sent. Your message is still here; tap Send to try again.</div>}
+      {!failed && lines.length > 0 && <div className="chat-waiting">{lines.map(l => <div key={l}>{l}</div>)}</div>}
+
+      {picking && (
+        <div className="to-picker">
+          {Object.entries(TO).map(([v, t]) => (
+            <button key={v} className={to === v ? 'on' : ''} onClick={() => { setTo(v); setPicking(false); box.current?.focus() }}>
+              {v === 'all' ? 'Both' : t}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="composer">
+        <button className="to-pill" aria-label="Who this goes to" onClick={() => setPicking(p => !p)}>
+          {to === 'all' ? 'Both' : TO[to]}
+        </button>
+        <textarea ref={box} rows={1} value={body} enterKeyHint="send" readOnly={sending}
+          onChange={edit} onKeyDown={onKey} placeholder={`Message ${TO[to]}`} />
+        <button className="send" aria-label="Send" disabled={!body.trim() || sending}
+          onPointerDown={e => e.preventDefault()} onClick={send}>{sending ? '…' : '↑'}</button>
+      </div>
+    </div>
+  )
+}
+
+// ---------- Today ----------
+// What needs her, how the executives are doing, and what happened recently.
+export function Today({ data, since, act }) {
+  const { control, agents, decisions, briefings, events } = data
+  const [shownEvents, setShownEvents] = useState(5)
   const pending = decisions.filter(d => d.status === 'pending')
-  const count = (rows, s) => rows.filter(r => r.status === s).length
+  const times = replyTimes(agents)
+  const fresh = since ? events.filter(e => new Date(e.created_at) > new Date(since) && e.actor !== 'vivian').length : 0
   return (
     <>
       {control?.paused && (
         <div className="banner banner-paused">
-          DUET is paused{control.pause_reason ? `: ${control.pause_reason}` : ''}. Messages between the executives are held until you resume.
+          <span>DUET is paused. The executives' messages to each other wait until you resume.</span>
           <button onClick={() => act(() => api.setPaused(false))}>Resume</button>
         </div>
       )}
 
-      <Section title="Since your last visit">
-        {!since ? <Empty>This is your first visit.</Empty>
-          : !fresh.length ? <Empty>Nothing new since {when(since)}.</Empty>
-          : <ul className="events">{fresh.slice(0, 6).map(e => <Event key={e.id} e={e} />)}
-              {fresh.length > 6 && <li className="more" onClick={() => go('activity')}>{fresh.length - 6} more in Activity</li>}</ul>}
-      </Section>
+      <Group title={pending.length ? `Needs you (${pending.length})` : 'Needs you'}>
+        {!pending.length ? <p className="muted">Nothing needs you right now.</p> : pending.map(d => <Decision key={d.id} d={d} act={act} />)}
+      </Group>
 
-      <Section title={`Waiting on you (${pending.length})`}>
-        {!pending.length ? <Empty>No decisions waiting.</Empty> : pending.map(d => <Decision key={d.id} d={d} act={act} />)}
-      </Section>
-
-      <Section title="Executives">
-        <div className="cards">
-          {EXECS.map(id => {
-            const a = agents.find(x => x.id === id)
-            const h = health(a)
-            return (
-              <div key={id} className="card">
-                <div className="card-title">{api.who(id)}</div>
-                <Chip value={h.state} />
-                <div className="muted small">{h.text}</div>
-                {a?.last_summary && <div className="small">{a.last_summary}</div>}
+      <Group title="Executives">
+        {['claude-exec', 'chatgpt-exec'].map(id => {
+          const a = agents.find(x => x.id === id)
+          const h = health(a)
+          const next = id === 'claude-exec' ? times.claude : times.chatgptSetUp ? times.chatgpt : null
+          return (
+            <div key={id} className="line">
+              <span className={`dot-state dot-${h.state}`} />
+              <div className="grow">
+                <div><b>{short(id)}</b></div>
+                <div className="muted small">{h.text}{next ? ` · next at ${next}` : ''}</div>
               </div>
-            )
-          })}
-        </div>
-      </Section>
+            </div>
+          )
+        })}
+      </Group>
 
-      <Section title="Latest briefing">
-        {briefings[0]
-          ? <div className="briefing"><div className="muted small">{api.who(briefings[0].author)} · {when(briefings[0].created_at)}</div><p className="pre">{briefings[0].body}</p></div>
-          : <Empty>No briefing yet. The first one comes from an executive's first check-in.</Empty>}
-      </Section>
+      {briefings[0] && (
+        <Group title="Latest briefing">
+          <div className="muted small">{short(briefings[0].author)} · {when(briefings[0].created_at)}</div>
+          <Clamp text={briefings[0].body} limit={300} />
+        </Group>
+      )}
 
-      <Section title="At a glance">
-        <table className="glance">
-          <thead><tr><th></th>{api.STATUSES.map(s => <th key={s}><Chip value={s} /></th>)}</tr></thead>
-          <tbody>
-            <tr><td>Projects</td>{api.STATUSES.map(s => <td key={s}>{count(projects, s)}</td>)}</tr>
-            <tr><td>Assignments</td>{api.STATUSES.map(s => <td key={s}>{count(assignments, s)}</td>)}</tr>
-          </tbody>
-        </table>
-      </Section>
+      <Group title={fresh ? `Recent (${fresh} new since your last visit)` : 'Recent'}>
+        {!events.length ? <p className="muted">Nothing yet.</p> : (
+          <>
+            {events.slice(0, shownEvents).map(e => (
+              <div key={e.id} className="line small">
+                <div className="grow"><b>{short(e.actor)}</b> {e.summary}
+                  {e.url && <> · <a href={e.url} target="_blank" rel="noreferrer">open</a></>}</div>
+                <span className="muted nowrap">{ago(e.created_at)}</span>
+              </div>
+            ))}
+            {events.length > shownEvents && <button className="link" onClick={() => setShownEvents(n => n + 20)}>Show more</button>}
+          </>
+        )}
+      </Group>
     </>
   )
 }
 
 function Decision({ d, act }) {
-  const [answer, setAnswer] = useState('')
+  const [noting, setNoting] = useState(false)
+  const [note, setNote] = useState('')
   const opts = Array.isArray(d.options) ? d.options : []
+  const answer = (status, text) => act(() => api.answerDecision(d.id, status, text))
   return (
     <div className="decision">
-      <div className="card-title">{d.question}</div>
-      {d.project_id && <div className="muted small">Project: {d.project_id} · asked by {api.who(d.asked_by)}</div>}
-      {d.context && <p className="pre small">{d.context}</p>}
-      {d.claude_view && <p className="small"><b>Claude:</b> {d.claude_view}</p>}
-      {d.chatgpt_view && <p className="small"><b>ChatGPT:</b> {d.chatgpt_view}</p>}
-      <div className="row wrap">
+      <div className="decision-q">{d.question}</div>
+      <div className="muted small">From {short(d.asked_by)}{d.project_id ? ` · ${d.project_id}` : ''}</div>
+      {d.context && <div className="small"><Clamp text={d.context} limit={200} /></div>}
+      {d.claude_view && <div className="small"><b>Claude:</b> {d.claude_view}</div>}
+      {d.chatgpt_view && <div className="small"><b>ChatGPT:</b> {d.chatgpt_view}</div>}
+      <div className="stack">
         {opts.map((o, i) => {
           const text = typeof o === 'string' ? o : o.label
-          return <button key={i} onClick={() => act(() => api.answerDecision(d.id, 'answered', text))}>{text}</button>
+          return <button key={i} className="wide" onClick={() => answer('answered', text)}>{text}</button>
         })}
-        <button className="primary" onClick={() => act(() => api.answerDecision(d.id, 'approved', answer))}>Approve</button>
-        <button onClick={() => act(() => api.answerDecision(d.id, 'declined', answer))}>Decline</button>
-      </div>
-      <div className="row">
-        <input value={answer} onChange={e => setAnswer(e.target.value)} placeholder="Add a note or your own answer" />
-        <button disabled={!answer.trim()} onClick={() => act(() => api.answerDecision(d.id, 'answered', answer))}>Send</button>
-      </div>
-    </div>
-  )
-}
-
-function Event({ e }) {
-  return (
-    <li>
-      <span className="muted small">{when(e.created_at)}</span> <b>{api.who(e.actor)}</b> {e.summary}
-      {e.url && <> · <a href={e.url} target="_blank" rel="noreferrer">open</a></>}
-    </li>
-  )
-}
-
-// ---------- Talk ----------
-export function Talk({ data, act }) {
-  const { messages, projects, control } = data
-  const [to, setTo] = useState('all')
-  const [project, setProject] = useState('')
-  const [body, setBody] = useState('')
-  const [priority, setPriority] = useState('normal')
-  const [filter, setFilter] = useState('everything')
-  const shown = messages.filter(m => filter === 'everything' || m.sender === filter || m.recipient === filter
-    || (filter === 'vivian' && m.recipient === 'all'))
-  const send = () => act(async () => { await api.sendMessage({ to, project, body: body.trim(), priority }); setBody('') })
-  return (
-    <>
-      <Section title="Conversation" right={
-        <select value={filter} onChange={e => setFilter(e.target.value)}>
-          <option value="everything">Everything</option>
-          <option value="vivian">With me</option>
-          <option value="claude-exec">Executive Claude</option>
-          <option value="chatgpt-exec">Executive ChatGPT</option>
-        </select>}>
-        {!shown.length ? <Empty>No messages yet.</Empty> : (
-          <div className="thread">
-            {shown.slice(-120).map(m => (
-              <div key={m.id} className={`msg ${m.sender === 'vivian' ? 'mine' : ''}`}>
-                <div className="msg-head">
-                  <b>{api.who(m.sender)}</b> → {api.who(m.recipient)}
-                  {m.project_id && <span className="muted"> · {m.project_id}</span>}
-                </div>
-                {m.subject && <div className="msg-subject">{m.subject}</div>}
-                <div className="pre">{m.body}</div>
-                <div className="msg-foot">
-                  <span className="muted small">{when(m.created_at)}{m.channel === 'mailbox' ? ' · via Drive mailbox' : ''}</span>
-                  <Chip value={m.status} kind="msg" />
-                  {m.priority !== 'normal' && <Chip value={m.priority} kind="prio" />}
-                </div>
-                {m.status === 'held' && <div className="small warn">{(m.notes || '').trim()}</div>}
-              </div>
-            ))}
+        {!opts.length && <button className="primary wide" onClick={() => answer('approved', note)}>Approve</button>}
+        <div className="row">
+          {!opts.length && <button className="grow" onClick={() => answer('declined', note)}>Decline</button>}
+          <button className="grow" onClick={() => setNoting(n => !n)}>{noting ? 'Cancel' : 'Answer in words'}</button>
+        </div>
+        {noting && (
+          <div className="row">
+            <input value={note} onChange={e => setNote(e.target.value)} placeholder="Your answer" />
+            <button className="primary" disabled={!note.trim()} onClick={() => answer('answered', note.trim())}>Send</button>
           </div>
         )}
-      </Section>
-      <Section title="Send a message">
-        {control?.paused && <p className="small warn">DUET is paused. Your messages still go through; theirs to each other are held.</p>}
-        <div className="row">
-          <select value={to} onChange={e => setTo(e.target.value)}>
-            <option value="all">Both executives</option>
-            <option value="claude-exec">Executive Claude</option>
-            <option value="chatgpt-exec">Executive ChatGPT</option>
-          </select>
-          <select value={project} onChange={e => setProject(e.target.value)}>
-            <option value="">No project</option>
-            {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-          <select value={priority} onChange={e => setPriority(e.target.value)}>
-            {['low', 'normal', 'high', 'urgent'].map(p => <option key={p}>{p}</option>)}
-          </select>
-        </div>
-        <textarea rows={4} value={body} onChange={e => setBody(e.target.value)} placeholder="Instruction or question" />
-        <button className="primary" disabled={!body.trim()} onClick={send}>Send</button>
-        <p className="muted small">Each executive picks up new messages at its next check-in, then marks them seen and done.</p>
-      </Section>
-    </>
+      </div>
+    </div>
   )
 }
 
 // ---------- Projects ----------
+const ORDER = ['blocked', 'active', 'queued', 'unverified', 'paused', 'completed']
+const GROUP_NAMES = { blocked: 'Blocked', active: 'Active', queued: 'Queued', unverified: 'Not yet checked', paused: 'Paused', completed: 'Done' }
+
 export function Projects({ data, act, open, setOpen }) {
-  const [status, setStatus] = useState('all')
+  const [showDone, setShowDone] = useState(false)
   if (open) {
     const p = data.projects.find(x => x.id === open)
     if (p) return <ProjectDetail p={p} data={data} act={act} back={() => setOpen(null)} />
   }
-  const list = data.projects.filter(p => status === 'all' || p.status === status)
-  return (
-    <Section title={`Projects (${data.projects.length})`} right={
-      <select value={status} onChange={e => setStatus(e.target.value)}>
-        <option value="all">All</option>
-        {api.STATUSES.map(s => <option key={s} value={s}>{label(s)}</option>)}
-      </select>}>
-      {!list.length ? <Empty>No projects here yet.</Empty> : list.map(p => {
-        const next = Array.isArray(p.next_actions) && p.next_actions[0]
-        const outstanding = data.assignments.filter(a => a.project_id === p.id && a.status !== 'completed').length
-        return (
-          <button key={p.id} className="project-row" onClick={() => setOpen(p.id)}>
-            <div className="row between"><b>{p.name}</b><Chip value={p.status} /></div>
-            {p.objective && <div className="small">{p.objective}</div>}
-            <div className="muted small">
-              {outstanding} open assignment{outstanding === 1 ? '' : 's'} · updated {ago(p.updated_at)}
-            </div>
-            {next && <div className="small">Next: {typeof next === 'string' ? next : next.label}</div>}
-          </button>
-        )
-      })}
-    </Section>
-  )
-}
-
-function ProjectDetail({ p, data, act, back }) {
-  const assignments = data.assignments.filter(a => a.project_id === p.id)
-  const items = data.items.filter(i => i.project_id === p.id)
-  const events = data.events.filter(e => e.project_id === p.id)
-  const messages = data.messages.filter(m => m.project_id === p.id)
-  const [kind, setKind] = useState('bug')
-  const [title, setTitle] = useState('')
-  const [url, setUrl] = useState('')
-  const byKind = k => items.filter(i => i.kind === k)
+  if (!data.projects.length) return <p className="muted">No projects yet.</p>
   return (
     <>
-      <button className="link" onClick={back}>‹ All projects</button>
-      <Section title={p.name} right={
-        <select value={p.status} onChange={e => act(() => api.setProjectStatus(p.id, e.target.value))}>
-          {api.STATUSES.map(s => <option key={s} value={s}>{label(s)}</option>)}
-        </select>}>
-        {p.objective && <p>{p.objective}</p>}
-        {p.current_state && <p className="small"><b>Where it stands:</b> {p.current_state}</p>}
-        <div className="muted small">Manager: {api.who(p.chatgpt_manager)} · Engineer: {api.who(p.claude_engineer)}</div>
-        {p.status === 'unverified' && <p className="small warn">Not yet checked against its sources. {p.evidence || ''}</p>}
-        {p.verified_at && <div className="muted small">Checked {when(p.verified_at)}{p.evidence ? ` · ${p.evidence}` : ''}</div>}
-      </Section>
-      <Section title="Next actions"><List items={p.next_actions} /></Section>
-      <Section title="Assignments">
-        {!assignments.length ? <Empty>No assignments yet.</Empty> : assignments.map(a => (
-          <div key={a.id} className="item">
-            <div className="row between"><b>{a.title}</b><Chip value={a.status} /></div>
-            <div className="muted small">{a.id} · {api.who(a.assigned_by)} → {api.who(a.assignee)} · {ago(a.updated_at)}</div>
-            {a.detail && <div className="small pre">{a.detail}</div>}
-            {a.evidence && <div className="small">Evidence: {a.evidence}</div>}
-          </div>
-        ))}
-      </Section>
-      <Section title="Outstanding"><List items={p.outstanding} /></Section>
-      <Section title="Done"><List items={p.completed} /></Section>
-      <Section title="Problems"><List items={p.problems} /></Section>
-      <Section title="Decisions"><List items={p.decisions} /></Section>
-      <Section title="Deliverables, links and bugs">
-        {['deliverable', 'link', 'bug', 'media_asset'].map(k => byKind(k).length > 0 && (
-          <div key={k}><h3>{label(k)}s</h3>{byKind(k).map(i => <ItemRow key={i.id} i={i} act={act} />)}</div>
-        ))}
-        {!items.length && <Empty>None yet.</Empty>}
-        <div className="row">
-          <select value={kind} onChange={e => setKind(e.target.value)}>
-            <option value="bug">Bug</option><option value="link">Link</option><option value="deliverable">Deliverable</option>
-          </select>
-          <input value={title} onChange={e => setTitle(e.target.value)} placeholder="Title" />
-        </div>
-        <input value={url} onChange={e => setUrl(e.target.value)} placeholder="Link (optional)" />
-        <button disabled={!title.trim()} onClick={() => act(async () => {
-          await api.addItem({ project_id: p.id, kind, title: title.trim(), url: url.trim() || null }); setTitle(''); setUrl('')
-        })}>Add</button>
-      </Section>
-      <Section title="Sources"><List items={(p.sources || []).map(s => s.url ? `${s.label || s.kind}: ${s.url}` : (s.label || s))} /></Section>
-      <Section title="Messages about this project">
-        {!messages.length ? <Empty>None yet.</Empty> : messages.slice(-10).map(m => (
-          <div key={m.id} className="small item"><b>{api.who(m.sender)}</b> → {api.who(m.recipient)}: {m.subject || m.body.slice(0, 140)} <Chip value={m.status} kind="msg" /></div>
-        ))}
-      </Section>
-      <Section title="History">
-        {!events.length ? <Empty>Nothing recorded yet.</Empty> : <ul className="events">{events.slice(0, 30).map(e => <Event key={e.id} e={e} />)}</ul>}
-      </Section>
+      {ORDER.map(s => {
+        const rows = data.projects.filter(p => p.status === s)
+        if (!rows.length) return null
+        if (s === 'completed' && !showDone) {
+          return <button key={s} className="link" onClick={() => setShowDone(true)}>Show {rows.length} done</button>
+        }
+        return (
+          <Group key={s} title={`${GROUP_NAMES[s]} (${rows.length})`}>
+            {rows.map(p => {
+              const next = Array.isArray(p.next_actions) && p.next_actions[0]
+              const sub = next ? `Next: ${typeof next === 'string' ? next : next.label}` : p.objective
+              return (
+                <button key={p.id} className="list-row" onClick={() => setOpen(p.id)}>
+                  <div className="grow">
+                    <div className="list-title">{p.name}</div>
+                    {sub && <div className="muted small one-line">{sub}</div>}
+                  </div>
+                  <span className="chev">›</span>
+                </button>
+              )
+            })}
+          </Group>
+        )
+      })}
     </>
   )
 }
 
-function ItemRow({ i, act }) {
+function Bullets({ title, items }) {
+  if (!Array.isArray(items) || !items.length) return null
   return (
-    <div className="item">
-      <div className="row between">
-        <span>{i.url ? <a href={i.url} target="_blank" rel="noreferrer">{i.title}</a> : i.title}</span>
-        <Chip value={i.status} kind="item" />
-      </div>
-      {i.detail && <div className="small pre">{i.detail}</div>}
-      <div className="muted small">{api.who(i.created_by)} · {when(i.created_at)}
-        {i.status === 'open' && <> · <button className="link" onClick={() => act(() => api.setItemStatus(i.id, 'closed'))}>Close</button></>}
-      </div>
-    </div>
+    <Group title={title}>
+      <ul className="plain">{items.map((x, i) => <li key={i}>{typeof x === 'string' ? x : (x.label || x.title || JSON.stringify(x))}</li>)}</ul>
+    </Group>
   )
 }
 
-// ---------- Activity ----------
-export function Activity({ data }) {
-  const [tab, setTab] = useState('events')
+function ProjectDetail({ p, data, act, back }) {
+  const assignments = data.assignments.filter(a => a.project_id === p.id && a.status !== 'completed')
+  const items = data.items.filter(i => i.project_id === p.id && i.status !== 'closed')
+  const events = data.events.filter(e => e.project_id === p.id)
+  const [changing, setChanging] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const [kind, setKind] = useState('bug')
+  const [title, setTitle] = useState('')
+  const [url, setUrl] = useState('')
+  const [history, setHistory] = useState(false)
   return (
     <>
-      <div className="tabs">
-        {[['events', 'Everything'], ['checkins', 'Check-ins'], ['agents', 'Agents']].map(([k, t]) =>
-          <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>)}
+      <button className="link back" onClick={back}>‹ Projects</button>
+      <div className="detail-head">
+        <h2 className="detail-title">{p.name}</h2>
+        <button className="chip-button" aria-label="Change status" onClick={() => setChanging(c => !c)}><Chip value={p.status} /></button>
       </div>
-      {tab === 'events' && (
-        <Section title="Recent activity">
-          {!data.events.length ? <Empty>Nothing yet.</Empty> : <ul className="events">{data.events.map(e => <Event key={e.id} e={e} />)}</ul>}
-        </Section>
+      {changing && (
+        <div className="stack">
+          {api.STATUSES.map(s => (
+            <button key={s} className={`wide ${p.status === s ? 'on' : ''}`}
+              onClick={() => { setChanging(false); act(() => api.setProjectStatus(p.id, s)) }}>{GROUP_NAMES[s] || label(s)}</button>
+          ))}
+        </div>
       )}
-      {tab === 'checkins' && (
-        <Section title="Check-ins">
-          {!data.checkins.length ? <Empty>No check-ins recorded yet.</Empty> : data.checkins.map(c => (
-            <div key={c.id} className="item">
-              <div className="row between"><b>{api.who(c.agent_id)}</b><Chip value={c.ok ? 'completed' : 'blocked'} /></div>
-              <div className="muted small">{when(c.finished_at)}{c.source ? ` · ${c.source}` : ''}</div>
-              {c.summary && <div className="small pre">{c.summary}</div>}
+      {p.objective && <p>{p.objective}</p>}
+      {p.current_state && <p className="small">{p.current_state}</p>}
+      {p.status === 'unverified' && <p className="small warn">Not yet checked against its sources.</p>}
+
+      <Bullets title="Next" items={p.next_actions} />
+      {assignments.length > 0 && (
+        <Group title="Being worked on">
+          {assignments.map(a => (
+            <div key={a.id} className="line">
+              <div className="grow">{a.title}<div className="muted small">{short(a.assignee)} · {label(a.status)}</div></div>
             </div>
           ))}
-        </Section>
+        </Group>
       )}
-      {tab === 'agents' && (
-        <Section title="Agents">
-          {data.agents.map(a => {
-            const h = health(a)
-            return (
-              <div key={a.id} className="item">
-                <div className="row between"><b>{api.who(a.id)}</b><Chip value={h.state} /></div>
-                <div className="small">{a.role}</div>
-                <div className="muted small">{h.text} · setup: {label(a.setup_state)}
-                  {a.expected_every_minutes ? ` · expected every ${Math.round(a.expected_every_minutes / 60)} h` : ''}</div>
-                {a.notes && <div className="muted small">{a.notes}</div>}
-              </div>
-            )
-          })}
-        </Section>
+      <Bullets title="Still open" items={p.outstanding} />
+      <Bullets title="Problems" items={p.problems} />
+      {items.length > 0 && (
+        <Group title="Bugs and links">
+          {items.map(i => (
+            <div key={i.id} className="line">
+              <div className="grow">{i.url ? <a href={i.url} target="_blank" rel="noreferrer">{i.title}</a> : i.title}
+                <div className="muted small">{label(i.kind)} · {short(i.created_by)}</div></div>
+              {i.status === 'open' && <button className="small" onClick={() => act(() => api.setItemStatus(i.id, 'closed'))}>Close</button>}
+            </div>
+          ))}
+        </Group>
+      )}
+      <Bullets title="Done" items={p.completed} />
+
+      {!adding ? <button className="wide" onClick={() => setAdding(true)}>Add a bug or link</button> : (
+        <Group title="Add">
+          <div className="row">
+            {[['bug', 'Bug'], ['link', 'Link'], ['deliverable', 'Deliverable']].map(([k, t]) =>
+              <button key={k} className={`grow ${kind === k ? 'on' : ''}`} onClick={() => setKind(k)}>{t}</button>)}
+          </div>
+          <input value={title} onChange={e => setTitle(e.target.value)} placeholder="What is it?" />
+          <input value={url} onChange={e => setUrl(e.target.value)} placeholder="Link (optional)" />
+          <div className="row">
+            <button className="grow" onClick={() => setAdding(false)}>Cancel</button>
+            <button className="primary grow" disabled={!title.trim()} onClick={() => act(async () => {
+              await api.addItem({ project_id: p.id, kind, title: title.trim(), url: url.trim() || null })
+              setTitle(''); setUrl(''); setAdding(false)
+            })}>Add</button>
+          </div>
+        </Group>
+      )}
+
+      {events.length > 0 && (
+        !history ? <button className="link" onClick={() => setHistory(true)}>Show history ({events.length})</button> : (
+          <Group title="History">
+            {events.slice(0, 30).map(e => (
+              <div key={e.id} className="line small"><div className="grow"><b>{short(e.actor)}</b> {e.summary}</div>
+                <span className="muted nowrap">{ago(e.created_at)}</span></div>
+            ))}
+          </Group>
+        )
       )}
     </>
   )
@@ -327,12 +428,12 @@ export function Activity({ data }) {
 
 // ---------- More ----------
 export function More({ data, act, signOut }) {
-  const { control, items, projects } = data
-  const [reason, setReason] = useState('')
+  const { control, items } = data
+  const [asking, setAsking] = useState(false)
   const [prompt, setPrompt] = useState('')
-  const [mediaProject, setMediaProject] = useState('')
-  const media = items.filter(i => i.kind === 'media_request' || i.kind === 'media_asset')
-  const bugs = items.filter(i => i.kind === 'bug')
+  const [sideTalk, setSideTalk] = useState(localStorage.getItem(sideTalkKey) === 'yes')
+  const media = items.filter(i => i.kind === 'media_request' && i.status === 'open')
+  const bugs = items.filter(i => i.kind === 'bug' && i.status === 'open')
   const download = () => act(async () => {
     const blob = await api.exportAll()
     const a = document.createElement('a')
@@ -340,59 +441,70 @@ export function More({ data, act, signOut }) {
     a.download = `duet-backup-${new Date().toISOString().slice(0, 10)}.json`
     a.click()
   })
+  const toggleSideTalk = () => {
+    const v = !sideTalk
+    setSideTalk(v)
+    localStorage.setItem(sideTalkKey, v ? 'yes' : 'no')
+  }
   return (
     <>
-      <Section title="Pause everything">
-        {control?.paused ? (
+      <Group>
+        {control?.paused
+          ? <button className="primary wide" onClick={() => act(() => api.setPaused(false))}>Resume DUET</button>
+          : <button className="wide danger" onClick={() => act(() => api.setPaused(true, ''))}>Pause DUET</button>}
+        <p className="muted small">{control?.paused
+          ? `Paused since ${when(control.paused_at)}.`
+          : "Pausing holds the executives' messages to each other. Yours still go through."}</p>
+      </Group>
+
+      <Group>
+        <label className="toggle">
+          <span>Show the executives' messages to each other in Chat</span>
+          <input type="checkbox" checked={sideTalk} onChange={toggleSideTalk} />
+        </label>
+      </Group>
+
+      <Group title={media.length ? `Images and video (${media.length} waiting)` : 'Images and video'}>
+        {media.map(i => <div key={i.id} className="line small"><div className="grow">{i.title}</div></div>)}
+        {!asking ? <button className="wide" onClick={() => setAsking(true)}>Ask Gemini for an image or video</button> : (
           <>
-            <p>DUET has been paused since {when(control.paused_at)}.</p>
-            <button className="primary" onClick={() => act(() => api.setPaused(false))}>Resume</button>
-          </>
-        ) : (
-          <>
-            <p className="small">Pausing holds every message the executives send each other. Messages to you still arrive. Each executive reads the pause at the start of its check-in and stops there.</p>
-            <input value={reason} onChange={e => setReason(e.target.value)} placeholder="Reason (optional)" />
-            <button className="danger" onClick={() => act(() => api.setPaused(true, reason.trim()))}>Pause DUET</button>
+            <textarea rows={3} value={prompt} onChange={e => setPrompt(e.target.value)} placeholder="What should Gemini make?" />
+            <p className="muted small">Gemini isn't connected, so this waits here until you run it in Gemini yourself.</p>
+            <div className="row">
+              <button className="grow" onClick={() => setAsking(false)}>Cancel</button>
+              <button className="primary grow" disabled={!prompt.trim()} onClick={() => act(async () => {
+                await api.addItem({ kind: 'media_request', title: prompt.trim().slice(0, 80), detail: prompt.trim() })
+                setPrompt(''); setAsking(false)
+              })}>Save</button>
+            </div>
           </>
         )}
-      </Section>
+      </Group>
 
-      <Section title={`Media (${media.length})`}>
-        <p className="small muted">Gemini has no automatic connection. Requests wait here; you run them in Gemini and add the result.</p>
-        {media.map(i => <ItemRow key={i.id} i={i} act={act} />)}
-        <textarea rows={2} value={prompt} onChange={e => setPrompt(e.target.value)} placeholder="What image or video should Gemini make?" />
-        <select value={mediaProject} onChange={e => setMediaProject(e.target.value)}>
-          <option value="">No project</option>
-          {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
-        <button disabled={!prompt.trim()} onClick={() => act(async () => {
-          await api.addItem({ kind: 'media_request', title: prompt.trim().slice(0, 80), detail: prompt.trim(), project_id: mediaProject || null })
-          setPrompt('')
-        })}>Add request</button>
-      </Section>
+      {bugs.length > 0 && (
+        <Group title={`Open bugs (${bugs.length})`}>
+          {bugs.map(i => (
+            <div key={i.id} className="line small">
+              <div className="grow">{i.title}</div>
+              <button className="small" onClick={() => act(() => api.setItemStatus(i.id, 'closed'))}>Close</button>
+            </div>
+          ))}
+        </Group>
+      )}
 
-      <Section title={`Bugs (${bugs.filter(b => b.status === 'open').length} open)`}>
-        {!bugs.length ? <Empty>No bugs recorded.</Empty> : bugs.map(i => <ItemRow key={i.id} i={i} act={act} />)}
-      </Section>
-
-      <Section title="Backup">
-        <p className="small">Download everything DUET holds as one file.</p>
-        <button onClick={download}>Download backup</button>
-      </Section>
-
-      <Section title="Add to your home screen">
-        <ol className="small">
-          <li>Open this page in Safari on your iPhone.</li>
-          <li>Tap the Share button, then Add to Home Screen.</li>
-          <li>Tap Add. DUET opens from its own icon after that.</li>
-        </ol>
-        <p className="small muted">On Android, open it in Chrome and choose Install app from the menu.</p>
-      </Section>
-
-      <Section title="This device">
-        <div className="muted small">Build {typeof __BUILD_ID__ !== 'undefined' ? __BUILD_ID__ : 'dev'} · data loaded {when(data.loadedAt)}</div>
-        <button onClick={signOut}>Sign out</button>
-      </Section>
+      <Group>
+        <details className="fold">
+          <summary>Add DUET to your home screen</summary>
+          <ol className="small">
+            <li>Open this page in Safari.</li>
+            <li>Tap Share, then Add to Home Screen.</li>
+            <li>Tap Add.</li>
+          </ol>
+        </details>
+        <button className="wide" onClick={download}>Download a backup</button>
+        <button className="wide" onClick={signOut}>Sign out</button>
+        <p className="muted tiny">Version {typeof __BUILD_ID__ !== 'undefined' ? __BUILD_ID__ : 'dev'}</p>
+      </Group>
     </>
   )
 }
