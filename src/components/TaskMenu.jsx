@@ -56,7 +56,9 @@ function hexToBg(hex) {
 // A trimmed-down cousin of the Add sheet: everything that can be preset on a
 // task WITHOUT a date or time. No scheduling, repeat, reminders or location —
 // those belong to the moment you actually place the task on a day.
-function TemplateEditor({ existing = null, categories = [], onSave, onClose, addCategory = null, deleteCategory = null, reorderCategories = null }) {
+// The Saved tasks sheet on the day uses it too, to make a new saved task
+// there; `heading` and `addLabel` are the words over a new one and on its button.
+export function TemplateEditor({ existing = null, categories = [], onSave, onClose, addCategory = null, deleteCategory = null, reorderCategories = null, heading = 'New menu task', addLabel = 'Add to Task Menu' }) {
   const cats = (categories && categories.length) ? categories : DEFAULT_CATEGORIES
   const isEdit = !!existing
 
@@ -195,7 +197,7 @@ function TemplateEditor({ existing = null, categories = [], onSave, onClose, add
           <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:14 }}>
             <button onClick={onClose} aria-label="Close"
               style={{ width:34, height:34, borderRadius:'50%', border:'none', background: onLight ? 'rgba(0,0,0,.10)' : 'rgba(255,255,255,.26)', color:headerFg, fontSize:16, cursor:'pointer' }}>✕</button>
-            <span style={{ fontSize:11, letterSpacing:1.5, textTransform:'uppercase', color: onLight ? 'rgba(0,0,0,.6)' : 'rgba(255,255,255,.9)', fontWeight:600 }}>{isEdit ? 'Edit task' : 'New menu task'}</span>
+            <span style={{ fontSize:11, letterSpacing:1.5, textTransform:'uppercase', color: onLight ? 'rgba(0,0,0,.6)' : 'rgba(255,255,255,.9)', fontWeight:600 }}>{isEdit ? 'Edit task' : heading}</span>
             <span style={{ width:34 }} />
           </div>
           <div style={{ display:'flex', alignItems:'center', gap:13 }}>
@@ -391,7 +393,7 @@ function TemplateEditor({ existing = null, categories = [], onSave, onClose, add
 
           <button onClick={submit} disabled={!canSave}
             style={{ width:'100%', padding:'14px', borderRadius:14, border:'none', background: canSave ? headerColor : '#E1E1E6', color: canSave ? 'white' : '#9CA3AF', cursor: canSave ? 'pointer' : 'default', fontFamily:'DM Sans,sans-serif', fontWeight:700, fontSize:15, letterSpacing:.3 }}>
-            {isEdit ? 'Save changes' : 'Add to Task Menu'}
+            {isEdit ? 'Save changes' : addLabel}
           </button>
         </div>
       </div>

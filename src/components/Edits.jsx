@@ -4,6 +4,14 @@
 
 const EDIT_LOG = [
   {
+    date: '2026-12-10',
+    summary: 'Make a new saved task right in the Saved tasks sheet',
+    changes: [
+      'The 📋 Saved tasks sheet on your day now has a "+ New saved task" button at the bottom. It opens the same form as the Task Menu page: name, length, labels, colour, icon, notes and steps, with no day or time. Tap "Add to Saved tasks" and it is in the list',
+      'If one of your folders is open when you tap it, the button reads "+ New saved task in Lab" (with that folder\'s name) and the new task goes in that folder',
+    ]
+  },
+  {
     date: '2026-12-09',
     summary: 'The assistant can put tasks in your Inbox; Saved tasks has an Inbox folder; finishing a task that waited there gets a celebration',
     changes: [
