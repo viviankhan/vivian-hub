@@ -12,6 +12,7 @@ import fs from 'node:fs'
 import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
 const mdi = require('@iconify-json/mdi/icons.json')
+import { MORE } from './iconset-more.mjs'
 
 // [groupName, [ [id, candidates, keywords], … ] ]
 const SPEC = [
@@ -278,7 +279,21 @@ const SPEC = [
   ]],
 ]
 
-// Resolve each id to the first candidate that exists in MDI.
+// The first batch keeps every id it always had (some share a picture).
+const FIRST = new Set(SPEC.flatMap(([, items]) => items.map(([id]) => id)))
+
+// Fold the second batch in: items for an existing group go on its end, a new
+// group name becomes its own section after the others.
+for (const [group, items] of MORE) {
+  const at = SPEC.find(([g]) => g === group)
+  if (at) at[1].push(...items)
+  else SPEC.push([group, items])
+}
+
+// Resolve each id to the first candidate that exists in MDI. A second-batch
+// item whose picture is already used by an earlier one is skipped, so the picker
+// never shows the same icon twice under two names.
+const usedBodies = new Set()
 const ICONS = {}
 const GROUPS = []
 const missing = []
@@ -291,8 +306,13 @@ for (const [group, items] of SPEC) {
       outItems.push([id, k])
       continue
     }
-    const name = cands.split(/\s+/).find(n => mdi.icons[n])
-    if (!name) { missing.push(`${id} (tried: ${cands})`); continue }
+    if (ICONS[id]) { missing.push(`${id} (id used twice)`); continue }
+    const name = cands.split(/\s+/).find(n => mdi.icons[n] && (FIRST.has(id) || !usedBodies.has(mdi.icons[n].body)))
+    if (!name) {
+      if (!cands.split(/\s+/).some(n => mdi.icons[n])) missing.push(`${id} (tried: ${cands})`)
+      continue
+    }
+    usedBodies.add(mdi.icons[name].body)
     ICONS[id] = { body: mdi.icons[name].body, k, group }
     outItems.push([id, k])
   }
