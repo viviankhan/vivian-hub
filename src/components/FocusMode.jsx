@@ -27,7 +27,43 @@ function darken(hex, amt = 0.35) {
   return `rgb(${d(r)},${d(g)},${d(b)})`
 }
 
-export default function FocusMode({ title, icon, color = '#4A9EB5', time, durationMins, pauses = [], pausedAt = null, steps = [], subSteps = {}, runs = [], taskKey = '', sessionKey = '', onStepDone, onRun, onAddSub, onDone, onPause, onResume, onExtend, onEndNow, onClose }) {
+// Text with links in it: each URL becomes a link (the MCAT tracker's readings).
+function Linky({ text }) {
+  const parts = String(text || '').split(/(https?:\/\/[^\s)]+)/g)
+  return <>{parts.map((p, i) => (/^https?:\/\//.test(p) ? <a key={i} href={p} target="_blank" rel="noreferrer" style={{ color:'inherit', wordBreak:'break-all' }}>{p}</a> : <span key={i}>{p}</span>))}</>
+}
+
+// What to start on: the task happening inside this one right now (a study
+// session inside a Work timer, say), its notes and steps, and for an MCAT
+// task the MCAT tracker's next reading.
+//   inner: { title, time, steps: [text] } or null   notes: text   begin: { lesson, planned, reading, text } or null
+function BeginCard({ inner, notes, begin, btnBg, btnBorder }) {
+  if (!inner && !notes && !begin) return null
+  const label = { fontSize:11, letterSpacing:'.08em', textTransform:'uppercase', opacity:.8, fontWeight:700 }
+  return (
+    <div data-testid="focus-begin" style={{ width:'100%', maxWidth:360, boxSizing:'border-box', background:btnBg, border:`1px solid ${btnBorder}`, borderRadius:16, padding:'14px 16px', marginBottom:24, fontSize:14, lineHeight:1.45, textAlign:'left' }}>
+      {inner && (<>
+        <div style={label}>Happening now</div>
+        <div data-testid="focus-inner" style={{ fontWeight:700, fontSize:17, margin:'2px 0 0' }}>{inner.title}</div>
+        {inner.time && <div style={{ opacity:.8, fontSize:12.5 }}>{inner.time}</div>}
+      </>)}
+      {notes && <div data-testid="focus-notes" style={{ marginTop: inner ? 8 : 0, whiteSpace:'pre-wrap' }}><Linky text={notes} /></div>}
+      {inner?.steps?.length > 0 && (
+        <ol style={{ margin:'8px 0 0', paddingLeft:20 }}>{inner.steps.slice(0, 8).map((t, i) => <li key={i}>{t}</li>)}</ol>
+      )}
+      {begin && (
+        <div data-testid="focus-mcat" style={{ marginTop: (inner || notes) ? 12 : 0 }}>
+          <div style={label}>To begin · next MCAT reading</div>
+          <div style={{ fontWeight:700, marginTop:2 }}>{begin.lesson}</div>
+          {begin.reading && <div style={{ marginTop:4 }}><Linky text={begin.reading} /></div>}
+          {begin.text && <div style={{ marginTop:4, opacity:.9 }}><Linky text={begin.text} /></div>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function FocusMode({ inner = null, notes = '', begin = null, title, icon, color = '#4A9EB5', time, durationMins, pauses = [], pausedAt = null, steps = [], subSteps = {}, runs = [], taskKey = '', sessionKey = '', onStepDone, onRun, onAddSub, onDone, onPause, onResume, onExtend, onEndNow, onClose }) {
   const [now, setNow] = useState(Date.now())
   const [openedAt] = useState(Date.now())
   // Pausing is now a live state owned by the parent (persisted so the pill can
@@ -96,7 +132,7 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
   const withSteps = (steps || []).some(s => (s.text || '').trim())
 
   return (
-    <div style={{ position:'fixed', inset:0, zIndex:800, background:`linear-gradient(165deg, ${color}, ${darken(color)})`,
+    <div data-testid="focus-mode" style={{ position:'fixed', inset:0, zIndex:800, background:`linear-gradient(165deg, ${color}, ${darken(color)})`,
       display:'flex', flexDirection:'column', alignItems:'center', justifyContent: withSteps ? 'flex-start' : 'center', padding: withSteps ? 'max(64px, calc(env(safe-area-inset-top) + 56px)) 20px 28px' : 24, overflowY: withSteps ? 'auto' : 'visible', color:fg }}>
       <button onClick={onClose} aria-label="Exit focus"
         style={{ position:'absolute', top:'max(20px, calc(env(safe-area-inset-top) + 8px))', right:20, width:42, height:42, borderRadius:'50%', border:'none', background:btnBg, color:fg, fontSize:17, cursor:'pointer' }}>✕</button>
@@ -135,6 +171,8 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
           {extraMins > 0 && <span style={{ opacity:.8 }}> · +{extraMins}m added</span>}
         </div>
       )}
+
+      <BeginCard inner={inner} notes={notes} begin={begin} btnBg={btnBg} btnBorder={btnBorder} />
 
       {/* Winding down: offer to add more time before the window closes. */}
       {showAddTime && (

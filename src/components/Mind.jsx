@@ -21,7 +21,7 @@ import { nextQuote, daySignals } from '../lib/blobSays.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import MoodPick from './MoodPick.jsx'
 import { nudgeFor, sleepPlan, bodyAskFor, appAskFor } from '../lib/mind.js'
-import { setSleepPlan } from '../lib/storage.js'
+import { setSleepPlan, setLunchWatch } from '../lib/storage.js'
 import MorningSession, { MorningPrompt } from './MorningSession.jsx'
 import { getWellnessMind, setWellnessMind } from '../lib/storage.js'
 import { getVisits as presenceVisits, PRESENCE_EVENT } from '../lib/presence.js'
@@ -312,15 +312,34 @@ export function useMindWatch({
   }, [addSaved, savedTasks, saveMind])
   const minsOf = (t) => { const [h, mi] = String(t).split(':').map(Number); return h * 60 + (mi || 0) }
   const lunchKey = `meal-nudge:lunch:${today}`
-  const lunchGap = useMemo(() => {
+  // Lunch is due: the reminder is on, nothing says you've had it today, and
+  // you haven't answered it today.
+  const lunchDue = useMemo(() => {
     if (!mind || !rules.lunchNudge || !ready || !scheduledRef.current) return null
     if (lunchKey in (mind.answered || {})) return null
     const items = daysBack(1)[today] || []
     if (mealOn(MEAL_SLOTS[1], items, mealCtx.textsOn(today)).had) return null
-    return freeGap(items, { date: today, from: minsOf(rules.lunchFrom), to: minsOf(rules.lunchTo), minMins: 20, now })
+    const [y, mo, d] = today.split('-').map(Number), day0 = new Date(y, mo - 1, d).getTime()
+    return { items, fromMs: day0 + minsOf(rules.lunchFrom) * 60000, toMs: day0 + minsOf(rules.lunchTo) * 60000 }
   }, [mind, rules.lunchNudge, rules.lunchFrom, rules.lunchTo, ready, today, lunchKey, daysBack, mealCtx, Math.floor(now / 60000)])   // eslint-disable-line react-hooks/exhaustive-deps
+  const lunchGap = useMemo(() => (lunchDue
+    ? freeGap(lunchDue.items, { date: today, from: minsOf(rules.lunchFrom), to: minsOf(rules.lunchTo), minMins: 20, now })
+    : null), [lunchDue, today, rules.lunchFrom, rules.lunchTo, Math.floor(now / 60000)])   // eslint-disable-line react-hooks/exhaustive-deps
+  // Opened from the lunch notification (place-hook, when the phone was in use at lunchtime).
+  const [lunchAsked, setLunchAsked] = useState(() => { try { return new URLSearchParams(window.location.search).has('lunch') } catch { return false } })
+  useEffect(() => {
+    const onMsg = (e) => { if (e.data?.type === 'notification-click' && String(e.data.url || '').includes('lunch=1')) setLunchAsked(true) }
+    try { navigator.serviceWorker?.addEventListener('message', onMsg) } catch {}
+    return () => { try { navigator.serviceWorker?.removeEventListener('message', onMsg) } catch {} }
+  }, [])
   // Its own "not now": twenty minutes, so it can still ask inside the window.
   const [lunchSnooze, setLunchSnooze] = useState(0)
+  // The window, for place-hook, while lunch is due and not put off.
+  const watchKey = lunchDue && lunchDue.toMs > now ? `${today}|${Math.max(lunchDue.fromMs, lunchSnooze)}|${lunchDue.toMs}` : ''
+  useEffect(() => {
+    if (!mind) return
+    setLunchWatch(watchKey ? { date: today, fromMs: Number(watchKey.split('|')[1]), toMs: lunchDue.toMs } : null).catch(() => {})
+  }, [!!mind, watchKey])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!mind) return
     const g = lunchGap && lunchGap.startMs > Date.now() ? lunchGap : null
@@ -615,21 +634,23 @@ export function useMindWatch({
       onNever={() => { close(); markAnswered([...pa.keys, `pattern:${pa.id}:off`]) }} />
   }
   // Lunch, while a free stretch at lunchtime lasts (see lunchGap above).
-  if (!overlay && lunchGap && lunchGap.startMs <= now && lunchSnooze <= now && !blocked && !morningDue && !session) {
+  const lunchNow = lunchDue && ((lunchGap && lunchGap.startMs <= now) || lunchAsked)
+  if (!overlay && lunchNow && lunchSnooze <= now && !blocked && !morningDue && !session) {
     const hhmm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
     // "Go have lunch": the saved Lunch goes on today's timeline from now.
-    overlay = <LunchSheet key={lunchKey} gap={lunchGap}
+    const lunchDone = () => { setLunchAsked(false); markAnswered([lunchKey]) }
+    overlay = <LunchSheet key={lunchKey} gap={lunchGap && lunchGap.startMs <= now ? lunchGap : null}
       onGo={() => {
         addTask?.({ id: 'c-lunch-' + Date.now().toString(36), text: lunchSaved?.text || 'Lunch', date: today, time: hhmm(Date.now()), durationMins: lunchSaved?.durationMins || 30,
           cat: lunchSaved?.cat || '', ...(lunchSaved?.icon ? { icon: lunchSaved.icon } : {}), done: false, createdAt: new Date().toISOString() })
-        markAnswered([lunchKey])
+        lunchDone()
       }}
       onHad={() => {
         addTask?.({ id: `c-lunch-${today}`, text: lunchSaved?.text || 'Lunch', date: today, time: null, durationMins: null, cat: lunchSaved?.cat || '', done: true, description: 'Added when you said you had it.', createdAt: new Date().toISOString() })
-        markAnswered([lunchKey])
+        lunchDone()
       }}
-      onLater={() => setLunchSnooze(Date.now() + 20 * 60000)}
-      onNever={() => markAnswered([lunchKey])} />
+      onLater={() => { setLunchAsked(false); setLunchSnooze(Date.now() + 20 * 60000) }}
+      onNever={() => lunchDone()} />
   }
   // A check-in Bloom asks for is a screen of its own, the same as its other
   // questions: it waits its turn behind them, and stays until you answer it,
@@ -1088,8 +1109,9 @@ function LunchSheet({ gap, onGo, onHad, onLater, onNever }) {
     <div className="mind-scrim">
       <div className="mind-sheet" role="dialog" aria-label="Lunch" data-testid="lunch-sheet">
         <div className="mind-kicker">Lunch</div>
-        <div className="mind-title">Nothing on your timeline until {fmtClock(gap.endMs)}.</div>
-        <div className="mind-sub">No lunch recorded today.</div>
+        {gap
+          ? <><div className="mind-title">Nothing on your timeline until {fmtClock(gap.endMs)}.</div><div className="mind-sub">No lunch recorded today.</div></>
+          : <div className="mind-title">No lunch recorded today.</div>}
         <button type="button" className="rail-log" data-testid="lunch-go" onClick={onGo}>Go have lunch</button>
         <button type="button" className="mind-did wide" data-testid="lunch-had" onClick={onHad}>✓ I already had it</button>
         <div className="mind-links">

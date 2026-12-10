@@ -24,7 +24,7 @@ import { startQueue, unseenCount, workingCount, readyCount, itemLabel } from '..
 import DayRail from './DayRail.jsx'
 import { aiScheduleAvailable, recurringFromTask } from '../lib/parseEvent.js'
 import FocusMode from './FocusMode.jsx'
-import { getStepTimes, setStepTimes } from '../lib/storage.js'
+import { getStepTimes, setStepTimes, getTaskTimers, setTaskTimers, dbGet } from '../lib/storage.js'
 import { addRun, usualTotalMins } from '../lib/stepTimer.js'
 import DateField from './DateField.jsx'
 import TimeField from './TimeField.jsx'
@@ -122,6 +122,12 @@ function rangeLabel(s, e) {
   return merOf(s) === merOf(e)
     ? `${clockNoMer(s)} – ${clockNoMer(e)} ${merOf(e)}`
     : `${clockNoMer(s)} ${merOf(s)} – ${clockNoMer(e)} ${merOf(e)}`
+}
+// How long a running timer has gone, in minutes: at least 1, and never past
+// the end of the day it started on.
+function timerMins(timer, time) {
+  const ran = Math.floor((Date.now() - timer.startMs) / 60000) + 1
+  return Math.max(1, Math.min(ran, 24 * 60 - hhmmToMins(time)))
 }
 function durParen(mins) {
   if (mins < 60) return `(${mins} min)`
@@ -989,7 +995,7 @@ function AnytimeCard({ tasks, categories, isDoneOf, onToggle, onOpen, onManage, 
   )
 }
 
-function TimelineBlock({ onDragTo = null, shownMins = null, runOn = [], sameTimeAs = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
+function TimelineBlock({ onDragTo = null, shownMins = null, runOn = [], sameTimeAs = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub, onStopTimer = null }) {
   // A repeating task's checklist (meds) starts open: its boxes are the point.
   const [subOpen, setSubOpen] = useState(() => !!task?.isRecurring && (task?.subCount || 0) > 0)
   const catFound = (categories || []).find(x => x.id === task.tag)
@@ -1009,7 +1015,9 @@ function TimelineBlock({ onDragTo = null, shownMins = null, runOn = [], sameTime
 
   // Time range + duration (Structured-style: "7:50 – 8:11 AM (21 min)").
   let timeLine = ''
-  if (task._time && task._dur) {
+  if (task._timer && task._time) {
+    timeLine = `${fmtTimeLabel(hhmmToMins(task._time))} · running ${durParen(task._dur || 1)}`
+  } else if (task._time && task._dur) {
     const s = hhmmToMins(task._time)
     timeLine = `${rangeLabel(s, s + task._dur)} ${durParen(task._dur)}`
   } else if (timeMins !== null) {
@@ -1289,7 +1297,13 @@ function TimelineBlock({ onDragTo = null, shownMins = null, runOn = [], sameTime
               <TargetIcon /> Focus Now
             </button>
           )}
-          {(isCurrent||isOverdue||offerStartNow) && !isFixed(task) && timeMins!==null && (
+          {task._timer && !isDone && onStopTimer && (
+            <button type="button" data-testid="timer-stop" onClick={e=>{ e.stopPropagation(); onStopTimer() }}
+              style={{ marginTop:9, padding:'7px 14px', borderRadius:9, border:`1px solid ${color}`, background:'#fff', color, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:11, fontWeight:700 }}>
+              ■ Stop timer
+            </button>
+          )}
+          {(isCurrent||isOverdue||offerStartNow) && !task._timer && !isFixed(task) && timeMins!==null && (
             <button onClick={e=>{ e.stopPropagation(); onShiftToNow() }}
               style={{ marginTop:9, padding:'7px 12px', borderRadius:9, border:`1px solid ${color}`, background:`${color}12`, color, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:11, fontWeight:600 }}>
               ⏱ Start now · shift the rest
@@ -1523,6 +1537,18 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const [stepTimes, setStepTimesState] = useState({ runs: [], subs: {} })
   useEffect(() => { let live = true; getStepTimes().then(v => { if (live) setStepTimesState(v) }).catch(() => {}); return () => { live = false } }, [])
   const saveStepTimes = (fn) => setStepTimesState(prev => { const next = fn(prev); setStepTimes(next).catch(() => {}); return next })
+  // Tasks started as a timer: they begin now with no end, and their pill
+  // grows until you stop them (lib/storage.js task_timers).
+  const [timers, setTimersState] = useState({})
+  useEffect(() => {
+    let live = true
+    const load = () => getTaskTimers().then(v => { if (live) setTimersState(v) }).catch(() => {})
+    load()
+    const onVis = () => { if (!document.hidden) load() }
+    document.addEventListener('visibilitychange', onVis)
+    return () => { live = false; document.removeEventListener('visibilitychange', onVis) }
+  }, [])
+  const saveTimers = (fn) => setTimersState(prev => { const next = fn(prev); setTaskTimers(next).catch(() => {}); return next })
   // Focus pauses — the wall-clock spans a task was paused in Focus mode, keyed
   // by "<date>:<taskId>". They drive the unshaded gaps in the pill (a task's
   // pill shades the time worked and leaves gaps where it was paused, instead of
@@ -2186,7 +2212,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       title:c.text,
       note:[c.person&&`With: ${c.person}`,c.prepMin&&`Leave ${c.prepMin} min early`].filter(Boolean).join(' · '),
       tag:c.cat||null, isCommitment:true,
-      color:c.color||null, icon:c.icon||null, _time:c.time||null, _dur:c.durationMins||null,
+      color:c.color||null, icon:c.icon||null, _time:c.time||null, _dur:timers[c.id] && c.time ? timerMins(timers[c.id], c.time) : (c.durationMins||null),
+      _timer:timers[c.id] && c.time ? timers[c.id] : null,
       // A one-off commitment can now belong to a routine (film + grouping) and
       // opt into auto-complete, just like a recurring task.
       routine:c.routine||null, autoComplete:!!c.autoComplete, fixed:c.fixed,
@@ -2211,6 +2238,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     // On any day other than today there's no "now" — nothing is current/overdue.
     if (!isToday) return task._mins===null ? 'anytime' : 'upcoming'
     if (task._mins===null) return 'anytime'
+    // A running timer is happening now until you stop it.
+    if (task._timer) return 'current'
     if (task._mins>now) return 'upcoming'
     // "When I get home, or at 8 if I'm already home": past its time while
     // you're somewhere else, it's waiting for you to get there — not overdue.
@@ -2574,6 +2603,29 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // the timeline that is in progress and has a length to place it in.
   // The task in Focus as it is now (its steps tick while the screen is open).
   const focusLive = focusTask ? (renderTasks.find(t => (t._key||t.id) === (focusTask._key||focusTask.id)) || focusTask) : null
+  // In Focus: a task happening right now inside the one you're focusing on
+  // (it started at or after it and ends within it; anything, for a running
+  // timer). Its notes, and for MCAT the tracker's next reading, say how to begin.
+  const focusInner = focusLive ? (renderTasks
+    .filter(t => (t._key||t.id) !== (focusLive._key||focusLive.id) && t._status === 'current' && t._mins != null && focusLive._mins != null
+      && t._mins >= focusLive._mins && (focusLive._timer || !focusLive._dur || !t._dur || t._mins + t._dur <= focusLive._mins + focusLive._dur))
+    .sort((a, b) => b._mins - a._mins)[0] || null) : null
+  const notesOf = (t) => {
+    if (!t) return ''
+    const c = (commitments || []).find(x => x.id === t.id)
+    if (c) return String(c.description || '').trim()
+    const r = (recurringTasks || []).find(x => x.id === t.id)
+    return String(r?.note || '').trim()
+  }
+  const focusSubject = focusInner || focusLive
+  const focusIsMcat = !!focusSubject && /\bmcat\b/i.test(focusSubject.title || focusSubject.label || '')
+  const [mcatNext, setMcatNext] = useState(null)
+  useEffect(() => {
+    if (!focusIsMcat) return
+    let live = true
+    dbGet('mcat_progress').then(v => { if (live) setMcatNext(v && v.next && v.next.lesson ? v.next : null) }).catch(() => {})
+    return () => { live = false }
+  }, [focusIsMcat])
   const nowTaskKey = (() => { const t = isToday ? renderTimed.find(x => x._status==='current' && x._dur && x._mins!=null && !effectiveDone(x)) : null; return t ? (t._key||t.id) : null })()
   const nowInsertIdx = (isToday && !hasCurrent) ? renderTimed.findIndex(t=>t._mins!==null&&t._mins>now) : -1
   // When nothing is in progress, you're on a break — so the very next task that
@@ -3079,6 +3131,21 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // cleared so the finished pill isn't left with a trailing gap.
   // A row's length: the task's own duration, or — for a later piece of a task
   // done in pieces — just that piece's.
+  // ── Timers ───────────────────────────────────────────────────
+  // Start: the task goes on today at this minute and runs until you stop it.
+  // Stop: its length becomes the time it ran, and it is ticked off.
+  const startTimer = (id) => saveTimers(p => ({ ...p, [id]: { startMs: Date.now() } }))
+  const stopTimer = (task) => {
+    const t = timers[task.id]
+    if (!t) return
+    const mins = Math.max(1, Math.round((Date.now() - t.startMs) / 60000))
+    if (updateCommitment) updateCommitment(task.id, { durationMins: mins })
+    if (!effectiveDone(task)) syncToggle(task.id, task.label, task.tag, null, true)
+    saveTimers(p => { const n = { ...p }; delete n[task.id]; return n })
+    const key = pauseKeyFor(task)
+    if (focusPauses[key]) { const n = { ...focusPauses }; delete n[key]; persistFocusPauses(n) }
+    if (focusTask && focusTask.id === task.id) setFocusTask(null)
+  }
   const setRowDur = (task, mins) => {
     if (!task._slot) { updateCommitment(task.id, { durationMins: mins }); return }
     const c = (commitments || []).find(x => x.id === task.id)
@@ -3942,7 +4009,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                     onToggle={()=>syncToggle(task.id,task.label,task.tag,task.isCommitment?null:dateKey, !effectiveDone(task))}
                     onManage={()=>setManaging(task)} onOpen={()=>openTask(task)}
                     onShiftToNow={()=>handleShiftToNow(task)} onFocus={()=>setFocusTask(task)}
-                    onToggleSub={(sid)=>toggleSubtask(task, sid)} />
+                    onToggleSub={(sid)=>toggleSubtask(task, sid)} onStopTimer={()=>stopTimer(task)} />
                 </div>
               )]
             }
@@ -4047,6 +4114,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   onShiftToNow={()=>handleShiftToNow(task)}
                   onFocus={()=>setFocusTask(task)}
                   onToggleSub={(sid)=>toggleSubtask(task, sid)}
+                  onStopTimer={()=>stopTimer(task)}
                 />
               </div>
             )]
@@ -4097,11 +4165,13 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       {savedOpen && <SavedTasks templates={taskTemplates} onClose={()=>setSavedOpen(false)} onUpdate={updateTaskTemplate} onDelete={deleteTaskTemplate}
         onAdd={addTaskTemplate} categories={categories}
         unscheduled={isToday ? anytimeTasks.filter(t => t.isCommitment && !effectiveDone(t)) : []}
-        onPlaceTemplate={(t, hhmm) => {
+        onPlaceTemplate={(t, hhmm, opts = {}) => {
           const base = Date.now()
           const cats = (Array.isArray(t.cats) && t.cats.length) ? t.cats : (t.cat ? [t.cat] : [])
+          const id = 'c-' + base + '-' + Math.random().toString(36).slice(2, 6)
+          if (opts.timer) startTimer(id)
           if (addCommitment) addCommitment({
-            id: 'c-' + base + '-' + Math.random().toString(36).slice(2, 6), text: t.text || 'Task', date: todayKey(), time: hhmm,
+            id, text: t.text || 'Task', date: todayKey(), time: hhmm,
             durationMins: t.durationMins || null, cat: cats[0] || null, cats, color: t.color || null, icon: t.icon || null,
             description: t.description || '', person: t.person || null, prepMin: null, done: false,
             subtasks: Array.isArray(t.subtasks) ? t.subtasks.map((x, i) => ({ id: 'st-' + base + '-' + i, text: x.text, done: false })) : [],
@@ -4109,10 +4179,11 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           })
           if (viewDate !== todayKey()) setViewDate(todayKey())
         }}
-        onSchedule={(t, hhmm) => { if (updateCommitment) updateCommitment(t.id, { time: hhmm }) }}
+        onSchedule={(t, hhmm, opts = {}) => { if (updateCommitment) updateCommitment(t.id, { time: hhmm }); if (opts.timer) startTimer(t.id) }}
         inbox={inboxTasks}
-        onScheduleInbox={(t, hhmm) => {
+        onScheduleInbox={(t, hhmm, opts = {}) => {
           inboxActions().schedule?.(t.id, { date: todayKey(), time: hhmm })
+          if (opts.timer) startTimer(t.id)
           if (viewDate !== todayKey()) setViewDate(todayKey())
         }}
         onInboxDone={(t) => inboxActions().done?.(t)} />}
@@ -4126,11 +4197,14 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       )}
 
       {focusTask&&<FocusMode
+        inner={focusInner ? { title: focusInner.title || stripTimePrefix(focusInner.label), time: focusInner._time && focusInner._dur ? `${fmt12(focusInner._time)} – ${fmt12(minsToHHMM(focusInner._mins + focusInner._dur))}` : (focusInner._time ? fmt12(focusInner._time) : ''), steps: (focusInner.subtasks || []).filter(x => !x.done).map(x => x.text) } : null}
+        notes={notesOf(focusSubject)}
+        begin={focusIsMcat ? mcatNext : null}
         title={focusTask.title || stripTimePrefix(focusTask.label)}
         icon={focusTask.icon || (categories||[]).find(x=>x.id===focusTask.tag)?.icon || ''}
         color={focusTask.color || (categories||[]).find(x=>x.id===focusTask.tag)?.color || TAG_COLORS[focusTask.tag] || 'var(--teal)'}
         time={focusTask._time}
-        durationMins={focusTask._dur}
+        durationMins={focusTask._timer ? null : focusTask._dur}
         pauses={(focusPauses[pauseKeyFor(focusTask)]||{}).pauses || []}
         pausedAt={(focusPauses[pauseKeyFor(focusTask)]||{}).pausedAt || null}
         steps={focusLive?.subtasks || []}
@@ -4141,11 +4215,11 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         onStepDone={(sid)=>{ const t = focusLive || focusTask; const sub = (t.subtasks||[]).find(x=>x.id===sid); if (sub && !sub.done) toggleSubtask(t, sid) }}
         onRun={(run)=>saveStepTimes(p=>({ ...p, runs: addRun(p.runs, { ...run, day: dateKey }) }))}
         onAddSub={(sid, text)=>saveStepTimes(p=>{ const forTask = p.subs[focusTask.id] || {}; return { ...p, subs: { ...p.subs, [focusTask.id]: { ...forTask, [sid]: [...(forTask[sid]||[]), { id: 'ss-' + Date.now().toString(36), text }] } } } })}
-        onDone={()=>{ if(!effectiveDone(focusTask)) syncToggle(focusTask.id, focusTask.label, focusTask.tag, focusTask.isCommitment?null:dateKey, true); setFocusTask(null) }}
+        onDone={()=>{ if (focusTask._timer) { stopTimer(focusTask); return } if(!effectiveDone(focusTask)) syncToggle(focusTask.id, focusTask.label, focusTask.tag, focusTask.isCommitment?null:dateKey, true); setFocusTask(null) }}
         onPause={()=>pauseFocus(focusTask)}
         onResume={()=>resumeFocus(focusTask)}
         onExtend={focusTask.isCommitment ? (mins)=>handleExtend(focusTask, mins) : null}
-        onEndNow={({elapsedMins})=>handleEndNow(focusTask, elapsedMins)}
+        onEndNow={({elapsedMins})=>(focusTask._timer ? stopTimer(focusTask) : handleEndNow(focusTask, elapsedMins))}
         onClose={()=>setFocusTask(null)} />}
       {shiftPlan&&<ShiftChooser plan={shiftPlan} routines={routines}
         onApply={(ids)=>{ shiftPlan.mode==='delta' ? applyTimeShift(shiftPlan.pivot, shiftPlan.delta, ids) : applyShift(shiftPlan.pivot, ids); setShiftPlan(null) }}

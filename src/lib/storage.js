@@ -899,6 +899,12 @@ export const setImportedAdoptions = v  => dbSet('imported_adoptions', v)
 // Written by the app; read by the place-hook function, which can then notify you
 // if the phone is still in use past it.
 export const setSleepPlan = v => dbSet('sleep_plan', v)
+// Today's lunch window while lunch is still due ({ date, fromMs, toMs }, or
+// null): place-hook sends one push if the phone is in use inside it.
+export const setLunchWatch = v => dbSet('lunch_watch', v)
+// Tasks started as timers, still running: { [taskId]: { startMs } }.
+export const getTaskTimers = () => dbGet('task_timers').then(v => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {})
+export const setTaskTimers = v => dbSet('task_timers', v)
 
 // Focus Now step times: { runs: [...], subs: { taskId: { stepId: [{ id, text }] } } } (lib/stepTimer.js).
 export const getStepTimes = () => dbGet('step_times').then(v => (v && typeof v === 'object') ? { runs: Array.isArray(v.runs) ? v.runs : [], subs: (v.subs && typeof v.subs === 'object') ? v.subs : {} } : { runs: [], subs: {} })

@@ -5,6 +5,7 @@
 // yet. Tap one and choose:
 //
 //   Start now        it goes onto the day at this minute
+//   Start timer      it goes onto the day at this minute and runs until you stop it
 //   Different time   pick the time, and it goes there
 //   Cancel           nothing happens
 //
@@ -53,11 +54,12 @@ export default function SavedTasks({ templates = [], unscheduled = [], inbox = [
   const inboxRows = (!shown || shown === INBOX || query) ? inboxShown(inbox, query) : []
   const showSearch = templates.length + inbox.length >= SEARCH_AT || !!query
   const showLoose = !query && !shown && unscheduled.length > 0
-  const place = (hhmm) => {
+  // opts.timer: start it now with no end; it runs on the day until you stop it.
+  const place = (hhmm, opts = {}) => {
     if (!pick) return
-    if (pick.kind === 'tpl') onPlaceTemplate(pick.item, hhmm)
-    else if (pick.kind === 'inbox') onScheduleInbox?.(pick.item, hhmm)
-    else onSchedule(pick.item, hhmm)
+    if (pick.kind === 'tpl') onPlaceTemplate(pick.item, hhmm, opts)
+    else if (pick.kind === 'inbox') onScheduleInbox?.(pick.item, hhmm, opts)
+    else onSchedule(pick.item, hhmm, opts)
     onClose()
   }
   const finish = () => { if (pick?.kind === 'inbox' && onInboxDone) { onInboxDone(pick.item); setPick(null) } }
@@ -158,6 +160,7 @@ export default function SavedTasks({ templates = [], unscheduled = [], inbox = [
             {!other
               ? <button type="button" className="rail-log" data-testid="saved-now" onClick={() => place(nowHHMM())}>Start now</button>
               : <button type="button" className="rail-log" data-testid="saved-at" disabled={!time} onClick={() => place(time)}>Put it at {time ? nice(time) : '…'}</button>}
+            {!other && <button type="button" className="saved-alt" data-testid="saved-timer" onClick={() => place(nowHHMM(), { timer: true })}>▶ Start timer</button>}
             {!other && <button type="button" className="saved-alt" data-testid="saved-other" onClick={() => setOther(true)}>Different time</button>}
             {!other && pick.kind === 'inbox' && onInboxDone && <button type="button" className="saved-alt" data-testid="saved-inbox-done" onClick={finish}>✓ Already done</button>}
             <button type="button" className="saved-alt" data-testid="saved-cancel" onClick={() => (other ? setOther(false) : setPick(null))}>{other ? 'Back' : 'Cancel'}</button>

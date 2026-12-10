@@ -5,6 +5,17 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'Start a task as a timer that runs until you stop it; Focus shows what\'s happening inside it and how to begin; lunch reminders when you\'re on your phone',
+    changes: [
+      'When you pick a saved task, an Inbox task or something on today with no time, there is a new choice, "▶ Start timer". It goes on today at this minute with no end, and its pill grows on the timeline as time passes. The row says "running" and how long, and has "■ Stop timer". Stopping sets its length to the time it ran and ticks it off',
+      'Focus Now on a running timer counts up. "✓ Mark done" or "End now" in Focus stops the timer the same way',
+      'In Focus, if another task is happening right now inside the one you\'re focused on (MCAT study during a Work timer, say), a card shows it under "Happening now", with its time, its notes and its unticked steps. Focus on that task itself shows its notes too',
+      'For a task with MCAT in its name, the card also shows the MCAT tracker\'s next reading under "To begin": the lesson, its reading links and its note, from the same report the MCAT page shows',
+      'With "Lunch when I\'m free" on, and no lunch recorded yet, your phone also gets one notification the first time it says an app was opened between 11 AM and 1 PM, even if your timeline isn\'t free: "On your phone at lunchtime, and no lunch recorded yet today. Time to grab some?" Tapping it opens the lunch question. It needs the Shortcuts automation that tells Bloom when apps are opened. Once lunch is recorded or answered, it stops',
+    ]
+  },
+  {
+    date: '2026-12-10',
     summary: 'The meal question shows what you already logged instead of asking your mood, lets you tick the days you had it, and can remind you to have lunch when you\'re free; what Bloom noticed can be kept as a memory',
     changes: [
       'Under each day it lists, the breakfast or lunch question now shows what you logged that day: your moods and feelings, and any note that mentions eating. It no longer asks "How are you doing?"',

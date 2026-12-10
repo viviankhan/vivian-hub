@@ -227,6 +227,23 @@ async function maybeNudge(userId: string, stored: string) {
         }
       }
     }
+    // Lunchtime, on the phone, and no lunch recorded yet: the app keeps the
+    // window in kv_store 'lunch_watch' ({ fromMs, toMs }) only while that is
+    // so (Settings → Check-ins → Lunch when I'm free). Once a day at most.
+    if (what === 'open') {
+      const lq = await db(`kv_store?user_id=eq.${userId}&key=eq.lunch_watch&select=value`)
+      const [lr] = lq.ok ? await lq.json() : []
+      const w = lr?.value, t = Date.now()
+      if (w && Number.isFinite(w.fromMs) && Number.isFinite(w.toMs) && t >= w.fromMs && t < w.toMs) {
+        const sq = await db(`place_events?user_id=eq.${userId}&kind=eq.signal&task_id=eq.${encodeURIComponent('meal:lunch')}&select=at&order=at.desc&limit=1`)
+        const [sent] = sq.ok ? await sq.json() : []
+        if (!sent || t - Date.parse(sent.at) > 10 * 3600 * 1000) {
+          await db('place_events', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ user_id: userId, kind: 'signal', task_id: 'meal:lunch' }) })
+          await sendPush(userId, { title: 'Bloom', body: 'On your phone at lunchtime, and no lunch recorded yet today. Time to grab some?', url: './?lunch=1', tag: 'bloom-lunch' })
+          return
+        }
+      }
+    }
     if (what === 'close' && VIDEO_APP.test(app)) {
       const oq = await db(`place_events?user_id=eq.${userId}&kind=eq.signal&task_id=eq.${encodeURIComponent('open:' + app)}&select=at&order=at.desc&limit=1`)
       const [o] = oq.ok ? await oq.json() : []

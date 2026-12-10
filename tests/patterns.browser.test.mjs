@@ -26,16 +26,16 @@ const browser = await chromium.launch()
 let pass = 0, fail = 0
 const ok = (n, c, x = '') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, x) } }
 
-async function open({ noTask = false, hour = 16, lunch = false } = {}) {
+async function open({ noTask = false, hour = 16, lunch = false, busy = false, query = '' } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' })
   const page = await ctx.newPage()
   page.on('pageerror', e => { fail++; console.log('  FAIL page error:', e.message) })
   await page.clock.install({ time: new Date(2026, 11, 10, hour, 0) })
   await page.goto(`http://localhost:4194${BASE}`, { waitUntil: 'networkidle' })
-  await page.evaluate(({ noTask, lunch }) => {
+  await page.evaluate(({ noTask, lunch, busy }) => {
     const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
     const t = (d, h, m = 0) => new Date(2026, 11, d, h, m).toISOString()
-    set('commitments', []); set('commitment_meta', {}); set('recurring_exceptions', {})
+    set('commitments', busy ? [{ id: 'c-busy', text: 'Lab meeting', date: '2026-12-10', time: '11:00', durationMins: 120, cat: '', done: false }] : []); set('commitment_meta', {}); set('recurring_exceptions', {})
     set('recurring_tasks_v2', [
       { id: 'r-work', label: '09:00 — Work', days: [], startDate: '2026-12-01' },
       ...(noTask ? [] : [{ id: 'r-lunch', label: '12:30 — Lunch', days: [], startDate: '2026-12-01' }]),
@@ -52,8 +52,8 @@ async function open({ noTask = false, hour = 16, lunch = false } = {}) {
     // Breakfast was never logged here either; it is switched off so lunch is what's asked.
     set('wellness_mind', { since: new Date(2026, 11, 1).getTime(), answered: { 'pattern:meal-breakfast:off': 1, ...(lunch ? { 'pattern:meal-lunch:off': 1 } : {}) },
       rules: { morning: false, askLateNights: false, goodnight: false, askCheckins: false, askApps: false, askBody: false, askLate: false, ...(lunch ? { lunchNudge: true } : {}) } })
-  }, { noTask, lunch })
-  await page.goto(`http://localhost:4194${BASE}`, { waitUntil: 'networkidle' }); await page.waitForTimeout(1500)
+  }, { noTask, lunch, busy })
+  await page.goto(`http://localhost:4194${BASE}${query}`, { waitUntil: 'networkidle' }); await page.waitForTimeout(1500)
   // Today's own missed things are asked about first, in their own sheet.
   for (let i = 0; i < 3 && await page.getByTestId('miss-sheet').isVisible(); i++) { await page.getByTestId('feeling-never').click(); await page.waitForTimeout(300) }
   return { ctx, page }
@@ -140,12 +140,29 @@ console.log('\n— at lunchtime, with nothing on the timeline —')
 {
   const { ctx, page } = await open({ noTask: true, hour: 12, lunch: true })
   const sheet = page.getByTestId('lunch-sheet')
+  const w = await read(page, 'lunch_watch')
+  ok('the lunch window is kept for the phone push', w && new Date(w.fromMs).getHours() === 11 && new Date(w.toMs).getHours() === 13, JSON.stringify(w))
   ok('Bloom asks', await sheet.isVisible(), await page.locator('body').innerText().then(t => t.slice(0, 300)))
   ok('saying until when you are free', /Nothing on your timeline until 1:00 PM\./.test(await sheet.innerText().catch(() => '')), await sheet.innerText().catch(() => ''))
   await page.getByTestId('lunch-go').click(); await page.waitForTimeout(400)
   const added = (await read(page, 'commitments') || []).filter(c => c.text === 'Lunch')
   ok('"Go have lunch" puts Lunch on the timeline from now', added.length === 1 && added[0].time === '12:00' && added[0].date === '2026-12-10' && !added[0].done, JSON.stringify(added))
   ok('and it is not asked again today', !(await sheet.isVisible()))
+  await page.waitForTimeout(400)
+  ok('and the window is cleared, so no push', (await read(page, 'lunch_watch')) === null)
+  await ctx.close()
+}
+{
+  const { ctx, page } = await open({ noTask: true, hour: 12, lunch: true, busy: true })
+  ok('with the timeline full, it does not ask by itself', !(await page.getByTestId('lunch-sheet').isVisible()))
+  await ctx.close()
+}
+{
+  const { ctx, page } = await open({ noTask: true, hour: 12, lunch: true, busy: true, query: '?lunch=1' })
+  const sheet = page.getByTestId('lunch-sheet')
+  ok('opened from the lunch push, it asks anyway', await sheet.isVisible() && /No lunch recorded today\./.test(await sheet.innerText()), await sheet.innerText().catch(() => ''))
+  await page.getByTestId('lunch-had').click(); await page.waitForTimeout(400)
+  ok('"I already had it" records a ticked Lunch for today', (await read(page, 'commitments')).some(c => c.text === 'Lunch' && c.done && !c.time && c.date === '2026-12-10'))
   await ctx.close()
 }
 {
