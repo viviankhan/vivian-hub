@@ -5,6 +5,18 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'When a later night pushes your morning into something with a set time, Bloom now moves your wake-up earlier so the morning fits',
+    changes: [
+      'Your morning here is your wake-up task (Rise and Shine) and the tasks right after it, like the walk and breakfast',
+      'When you push something later and the rest of the day slides with it, things you put on that one day, like coffee with Ann at 9, now stay where they are, the same as a class or anything marked fixed',
+      'If that slide would make your morning run into one of them, Bloom moves your wake-up and the rest of the morning earlier for that day, so the morning ends when the event starts. The note at the bottom of the screen says the new wake-up time. Undo puts it back',
+      'If the morning runs into an event some other way, for example you moved Rise and Shine yourself, Rise and Shine says so in a box, for example "Your morning runs into Coffee with Ann Tuma at 9:00 AM", with "Wake at 7:55 AM". Nothing moves until you tap it. "Keep as is" hides the box for those times',
+      'The box only shows before the wake-up time, and not when there is no room earlier in the morning (before 4 AM, or into something else with a set time)',
+      'Fixing two tasks that overlap no longer pushes one onto an event like that. The earlier task moves earlier instead',
+    ]
+  },
+  {
+    date: '2026-12-10',
     summary: 'Bloom now uses what you log to look after you: "Have you eaten?", an easier day after a rough stretch, and This week',
     changes: [
       'When you log Hungry and no meal is recorded after it, Bloom asks "Have you eaten?" within the next 3 hours. "I ate" puts the meal on your day (you can say what it was), and ends Hungry if it is still on',

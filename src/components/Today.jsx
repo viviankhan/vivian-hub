@@ -13,6 +13,7 @@ import PlacesDay from './PlacesDay.jsx'
 import { elsewhereDuring } from '../lib/placeLog.js'
 import { isFixed, fixedFor, arrivalShifts, wakeShifts, saneMoves, behindPlan } from '../lib/fixed.js'
 import { findClashes, planClashFix, clashesForTime, keepKey } from '../lib/clashes.js'
+import { morningRunIn, morningKeepKey, holdsItsTime } from '../lib/morningFit.js'
 import { useHoldDrag, minsAtY, snapMins } from '../lib/holdDrag.js'
 import { firstUseOn } from '../lib/usage.js'
 import { pushDayMoves, dayMovesPulled, DAY_MOVES_EVENT } from '../lib/dayMoves.js'
@@ -260,6 +261,7 @@ function ShiftToast({ result, onClose }) {
       {result.committed>0&&<div>📋 {result.committed} task{result.committed>1?'s':''} moved to tomorrow (ran past midnight)</div>}
       {result.dropped>0&&<div>↷ {result.dropped} repeating task{result.dropped>1?'s':''} taken off today. {result.dropped>1?'They are':'It is'} on tomorrow already.</div>}
       {result.fixed>0&&<div>📌 {result.fixed} fixed task{result.fixed>1?'s':''} (class/meeting) left in place</div>}
+      {result.wake&&<div data-testid="toast-wake">⏰ {result.wake.title || 'Your wake-up'} now starts at {fmtTimeLabel(result.wake.to)}, so the morning ends before {result.wake.event || 'the next event'} at {fmtTimeLabel(result.wake.at)}.</div>}
       <button onClick={onClose} style={{marginTop:8,fontSize:11,padding:'3px 10px',borderRadius:6,border:'1px solid rgba(255,255,255,.2)',background:'transparent',color:'var(--green-light)',cursor:'pointer',fontFamily:'DM Sans,sans-serif'}}>Dismiss</button>
     </div>
   )
@@ -465,27 +467,30 @@ function RunOnBars({ bars }) {
 // or on every day it repeats. "Keep both" is for two things that really do
 // happen at once; they are then drawn side by side.
 // clash: { withTitle, until, moves:[{ id, to, name, along, task }], onFix, onKeep }
+// The morning that runs into an event (lib/morningFit.js) uses the same box
+// with its own words: heading, line, fixLabel, keepLabel and note. Its moves
+// are for that day only, so it never asks "just today or every day".
 function ClashFlag({ clash }) {
   const [asking, setAsking] = useState(false)
   const moves = clash.moves || []
   const main = moves[0] || null
   const rest = moves.slice(1)
-  const repeating = moves.filter(m => m.task?.isRecurring)
+  const repeating = clash.todayOnly ? [] : moves.filter(m => m.task?.isRecurring)
   const names = (list) => list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : (list[0] || '')
-  const restLine = rest.length === 1
+  const restLine = clash.line !== undefined ? clash.line : rest.length === 1
     ? `${rest[0].name} moves to ${fmtTimeLabel(rest[0].to)} too.`
     : rest.length > 1 ? `${names(rest.map(m => m.name))} move along too.` : null
   const fix = () => { if (repeating.length) setAsking(true); else clash.onFix(moves, 'today') }
   const btn = (primary) => ({ minHeight:34, padding:'6px 12px', borderRadius:10, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:12, fontWeight:700,
     border: primary ? 'none' : '1px solid #D9B26A', background: primary ? '#9A6214' : 'transparent', color: primary ? 'white' : '#7A4E0E' })
   return (
-    <div data-testid="clash" role="group" aria-label="Time overlap" onClick={e => e.stopPropagation()}
+    <div data-testid={clash.testid || 'clash'} role="group" aria-label={clash.label || 'Time overlap'} onClick={e => e.stopPropagation()}
       style={{ marginTop:9, padding:'10px 12px', borderRadius:12, background:'rgba(255,246,228,.94)', border:'1px solid #E2B45A', cursor:'default' }}>
       <div style={{ fontSize:13, fontWeight:700, color:'#6E450C', lineHeight:1.35 }}>
-        Starts before {clash.withTitle} ends at {fmtTimeLabel(clash.until)}
+        {clash.heading || `Starts before ${clash.withTitle} ends at ${fmtTimeLabel(clash.until)}`}
       </div>
       {!asking && restLine && <div data-testid="clash-rest" style={{ fontSize:12, color:'#7A5A2A', marginTop:3, lineHeight:1.4 }}>{restLine}</div>}
-      {!asking && !main && <div style={{ fontSize:12, color:'#7A5A2A', marginTop:3, lineHeight:1.4 }}>Both have fixed times.</div>}
+      {!asking && !main && <div style={{ fontSize:12, color:'#7A5A2A', marginTop:3, lineHeight:1.4 }}>{clash.note || 'Both have fixed times.'}</div>}
       {asking ? (
         <>
           <div data-testid="clash-scope" style={{ fontSize:12.5, color:'#6E450C', marginTop:6, lineHeight:1.4 }}>
@@ -501,10 +506,10 @@ function ClashFlag({ clash }) {
         <div style={{ display:'flex', flexWrap:'wrap', gap:8, marginTop:8 }}>
           {main && (
             <button type="button" data-testid="clash-fix" onClick={fix} style={btn(true)}>
-              {main.id === clash.selfId ? `Move to ${fmtTimeLabel(main.to)}` : `Move ${main.name} to ${fmtTimeLabel(main.to)}`}
+              {clash.fixLabel || (main.id === clash.selfId ? `Move to ${fmtTimeLabel(main.to)}` : `Move ${main.name} to ${fmtTimeLabel(main.to)}`)}
             </button>
           )}
-          <button type="button" data-testid="clash-keep" onClick={clash.onKeep} style={btn(false)}>Keep both</button>
+          <button type="button" data-testid="clash-keep" onClick={clash.onKeep} style={btn(false)}>{clash.keepLabel || 'Keep both'}</button>
         </div>
       )}
     </div>
@@ -1237,7 +1242,7 @@ function TimelineBlock({ onDragTo = null, shownMins = null, runOn = [], sameTime
                 <button type="button" data-testid="clash-kept" title="Show the overlap again"
                   onClick={e => { e.stopPropagation(); clash.onUnkeep() }}
                   style={{ fontSize:10, color:'#7A6A8E', fontWeight:700, letterSpacing:.3, textTransform:'uppercase', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', minWidth:0, border:'none', background:'none', padding:0, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
-                  alongside {clash.withTitle}
+                  {clash.keptLabel || `alongside ${clash.withTitle}`}
                 </button>
               )}
               {sameTimeAs && (
@@ -2030,7 +2035,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const blockShiftItems = () => blocks.map(b => ({
     id: b.id, _mins: b.start, _dur: b.end - b.start, _time: minsToHHMM(b.start),
     title: b.label, label: b.label, tag: b.cat, isCommitment: b.isCommitment, fixed: b.fixed,
-    isBlock: true, routine: null,
+    isBlock: true, routine: null, auto: !!b.auto,
   }))
   // A block whose window has fully passed today reads as "done" — and folds up
   // on its own (like a finished routine) unless the user has explicitly set it
@@ -2342,6 +2347,40 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     .filter(t=>!deleted.includes(t.id) && !heldIds.has(t.id))
     .map(t=>({...t,_mins:taskMins(t),_status:getStatus({...t,_mins:taskMins(t)})}))
     .sort((a,b)=>(a._mins??99999)-(b._mins??99999))
+
+  // ── The morning and what keeps its time (lib/morningFit.js) ──
+  // Something put on this one day (coffee with Ann at 9) keeps its time like
+  // a class does: sliding the day along doesn't drag it, and the morning has
+  // to fit before it. An event that only became a block because something
+  // landed inside it counts the same way.
+  const keepsTime = (t) => !!t && (isFixed(t) || ((!t.isBlock || t.auto) && holdsItsTime({
+    title: t.title || stripTimePrefix(t.label || ''), dur: t._dur || 0, oneOff: !!t.isCommitment, inRoutine: inRoutine(t),
+  })))
+  // The day as morningRunIn reads it. `pos` gives times about to change
+  // ({ id: minutes }), so a shift can be checked before it is saved.
+  const morningItems = (pos = {}) => {
+    const out = [], seen = new Set()
+    for (const t of tasksWithStatus) {
+      if (t._mins == null || t._slot) continue
+      seen.add(t.id)
+      out.push({ id: t.id, mins: pos[t.id] ?? t._mins, dur: t._dur || 0, title: t.title || stripTimePrefix(t.label || ''),
+        fixed: isFixed(t), oneOff: !!t.isCommitment, inRoutine: inRoutine(t), done: effectiveDone(t) })
+    }
+    for (const b of blocks) {
+      if (seen.has(b.id) || b.start == null || b.end == null) continue
+      out.push({ id: b.id, mins: pos[b.id] ?? b.start, dur: b.end - b.start, title: b.label, isBlock: true, auto: !!b.auto,
+        fixed: isFixed({ fixed: b.fixed, tag: b.cat }), oneOff: !!b.isCommitment, inRoutine: inRoutine(b) })
+    }
+    return out
+  }
+  // A morning that would run into something that keeps its time, worked out
+  // for a day that isn't over and a wake-up that hasn't come yet.
+  const morningCheck = (pos = {}) => {
+    if (isPastDay) return null
+    const r = morningRunIn(morningItems(pos))
+    if (!r || (isToday && now >= r.wake.mins)) return null
+    return r
+  }
 
   // A time block reads as one continuous film across its whole window. Tasks
   // inside it carry the film (see bandOf); these are the EMPTY stretches — the
@@ -2726,28 +2765,56 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // ── Fix a clash (the button on a flagged task) ───────────────
   // What a tap would move, from lib/clashes.js: the later task to when the
   // earlier one ends, and whatever it then runs into after it. Something
-  // already ticked off stays where it is. What sits inside a moved task
-  // ("meanwhile") moves with it by the same amount.
+  // already ticked off stays where it is, and so does an event that keeps
+  // its time (coffee at 9): rather than push something onto it, the fix moves
+  // the earlier task earlier. What sits inside a moved task ("meanwhile")
+  // moves with it by the same amount.
   const clashPlanFor = (laterId) => {
     const c = clashes.get(laterId)
     if (!c) return null
     const items = clashItems.map(x => {
       const t = renderTimed.find(r => rowKey(r) === x.id)
-      return { ...x, fixed: x.fixed || (x.id !== laterId && !!t && effectiveDone(t)) }
+      return { ...x, fixed: x.fixed || (!!t && keepsTime(t)) || (x.id !== laterId && !!t && effectiveDone(t)) }
     })
-    const plan = planClashFix(items, laterId, c.withId)
+    const walls = morningItems().filter(x => x.isBlock ? (x.fixed || (x.auto && holdsItsTime({ ...x, isBlock: false }))) : holdsItsTime(x))
+      .map(x => ({ id: x.id, mins: x.mins, dur: x.dur }))
+    const plan = planClashFix(items, laterId, c.withId, { walls })
     if (!plan) return null
+    return movesWithCompanions(plan.moves)
+  }
+  // Each move as the timeline knows it, with what rides inside the task.
+  const movesWithCompanions = (list) => {
     const moves = []
-    for (const m of plan.moves) {
+    for (const m of list) {
       const t = renderTimed.find(r => rowKey(r) === m.id)
       if (!t) return null
       moves.push({ ...m, task: t, name: t.title || stripTimePrefix(t.label || '') })
       for (const x of companionsOf.get(t.id) || []) {
         if (x._during || x._placeholder || x._mins == null || outingHost.has(x.id) || effectiveDone(x)) continue
+        if (moves.some(y => y.id === x.id) || list.some(y => y.id === x.id)) continue
         moves.push({ id: x.id, from: x._mins, to: x._mins + (m.to - m.from), task: x, name: x.title || stripTimePrefix(x.label || ''), along: true })
       }
     }
     return moves
+  }
+  // The morning's fix: every task in the run, and the block it sits in, moved
+  // earlier by the same amount, for this day only.
+  const morningMovesFor = (r) => {
+    if (!r || !r.canFit) return []
+    const out = []
+    const add = (m) => { if (!out.some(y => y.id === m.id)) out.push(m) }
+    for (const m of r.moves) {
+      const b = blockShiftItems().find(x => x.id === m.id)
+      if (b) { add({ ...m, task: b, name: b.title }); continue }
+      const t = renderTimed.find(x => rowKey(x) === m.id) || tasksWithStatus.find(x => x.id === m.id && !x._slot)
+      if (!t) continue
+      add({ ...m, task: t, name: t.title || stripTimePrefix(t.label || '') })
+      for (const x of companionsOf.get(t.id) || []) {
+        if (x._during || x._placeholder || x._mins == null || outingHost.has(x.id) || effectiveDone(x) || r.moves.some(y => y.id === x.id)) continue
+        add({ id: x.id, from: x._mins, to: x._mins - r.delta, task: x, name: x.title || stripTimePrefix(x.label || ''), along: true })
+      }
+    }
+    return out
   }
   // Make the moves. scope 'today' moves a repeating task for this day only (the
   // day's own time, like a drag); 'every' changes its series time, and drops
@@ -2784,6 +2851,36 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       if (seriesReverts.length && updateRecurringTask) (async () => { for (const tm of seriesReverts) await updateRecurringTask(tm.id, tm) })()
     })
   }
+  // ── A morning that runs into something that keeps its time ──
+  // Rise and Shine at 8:30 with the walk and breakfast after it, and coffee
+  // with Ann at 9:00: the wake-up says so, and one tap moves the whole
+  // morning earlier for that day so it ends at 9:00. Undo puts it back.
+  const morningHit = morningCheck()
+  const morningKey = morningKeepKey(morningHit)
+  const morningKept = !!morningKey && clashKept.includes(morningKey)
+  const morningChain = new Set(morningHit && !morningKept ? morningHit.chain : [])
+  const morningFlag = morningHit ? (() => {
+    const r = morningHit
+    const others = r.chain.filter(id => id !== r.wake.id)
+      .map(id => { const t = tasksWithStatus.find(x => x.id === id); return t ? (t.title || stripTimePrefix(t.label || '')) : null }).filter(Boolean)
+    const list = others.length > 1 ? `${others.slice(0, -1).join(', ')} and ${others[others.length - 1]}` : (others[0] || '')
+    const moves = r.canFit ? morningMovesFor(r) : []
+    return {
+      testid: 'morning-clash', label: 'Morning runs into an event', selfId: r.wake.id, todayOnly: true,
+      withTitle: r.event.title, kept: morningKept, moves,
+      heading: `Your morning runs into ${r.event.title || 'the next event'} at ${fmtTimeLabel(r.event.mins)}`,
+      line: r.last.id === r.wake.id
+        ? `${r.last.title} ends at ${fmtTimeLabel(r.last.end)}.`
+        : `${r.last.title} ends at ${fmtTimeLabel(r.last.end)}. ${list} ${others.length > 1 ? 'move' : 'moves'} ${r.delta} min earlier too.`,
+      note: 'There isn’t room earlier in the morning.',
+      fixLabel: `Wake at ${fmtTimeLabel(r.wakeTo)}`,
+      keepLabel: 'Keep as is',
+      keptLabel: `runs into ${r.event.title || 'an event'}`,
+      onFix: (mv) => applyClashFix(mv, 'today'),
+      onKeep: () => saveClashKept([...clashKept.filter(x => x !== morningKey), morningKey]),
+      onUnkeep: () => saveClashKept(clashKept.filter(x => x !== morningKey)),
+    }
+  })() : null
   const keepClash = (laterId, keep) => {
     const k = clashKeyOf(laterId)
     if (!k) return
@@ -2949,8 +3046,10 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const moveSlot = slotMover(commitReverts)
     let shifted=0, committed=0, fixed=0, dropped=0
     const copies = []                                   // tomorrow's copies, for Undo
+    const pos = {}                                      // where things land, for the morning check below
 
     const setStart = (t, mins) => {
+      if (!t._slot) pos[t.id] = mins
       if (t._slot && updateCommitment) moveSlot(t, mins)
       else if (t.isCommitment && updateCommitment) { commitReverts.push({ id: t.id, time: t._time || null }); updateCommitment(t.id, { time: minsToHHMM(mins) }) }
       else overrides[t.id] = mins
@@ -2985,9 +3084,21 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         cursor += dur
       })
 
+    // As in applyTimeShift below: a morning slid into something that keeps
+    // its time starts earlier instead, unless the morning was what you started.
+    let wake = null
+    const fit = morningCheck(pos)
+    if (fit && fit.canFit && pos[fit.wake.id] != null && !fit.moves.some(m => m.id === pivotTask.id)) {
+      const pool = [...tasksWithStatus, ...blockShiftItems()]
+      for (const m of fit.moves) {
+        const t = pool.find(x => x.id === m.id && !x._slot)
+        if (t) setStart(t, m.to)
+      }
+      wake = { title: fit.wake.title, to: fit.wakeTo, event: fit.event.title, at: fit.event.mins }
+    }
     setTimeOverrides(overrides)
     localStorage.setItem('vivian_timeshift_'+dateKey, JSON.stringify(overrides))
-    setShiftResult({ shifted, committed, dropped, fixed })
+    setShiftResult({ shifted, committed, dropped, fixed, wake })
     // Undo restores the timeline to exactly where it was: the recurring/local
     // overrides and any commitment start times we moved. Re-timed routine steps
     // then re-derive their checkmarks from the restored times.
@@ -3046,7 +3157,9 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const moveSlot = slotMover(commitReverts)
     let shifted = 0, committed = 0, dropped = 0
     const copies = []                                   // tomorrow's copies, for Undo
+    const pos = {}                                      // where things land, for the morning check below
     const setStart = (t, mins) => {
+      if (!t._slot) pos[t.id] = mins
       if (t._slot && updateCommitment) moveSlot(t, mins)
       else if (t.isCommitment && updateCommitment) { commitReverts.push({ id: t.id, time: t._time || null }); updateCommitment(t.id, { time: minsToHHMM(mins) }) }
       else overrides[t.id] = mins
@@ -3078,9 +3191,22 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           clearCompletion(t.id, t.isCommitment ? null : dateKey)
         }
       })
+    // A later night slid the wake-up along, and now the morning runs into
+    // something that keeps its time (coffee at 9). The wake-up moves earlier
+    // so the whole morning ends before it. Not when you moved the morning
+    // yourself: then the flag on the wake-up says so and you choose.
+    let wake = null
+    const fit = morningCheck(pos)
+    if (fit && fit.canFit && pos[fit.wake.id] != null && !fit.moves.some(m => m.id === pivot.id)) {
+      for (const m of fit.moves) {
+        const t = pool.find(x => x.id === m.id && !x._slot)
+        if (t) setStart(t, m.to)
+      }
+      wake = { title: fit.wake.title, to: fit.wakeTo, event: fit.event.title, at: fit.event.mins }
+    }
     setTimeOverrides(overrides)
     localStorage.setItem('vivian_timeshift_'+dateKey, JSON.stringify(overrides))
-    setShiftResult({ shifted, committed, dropped, fixed:0 })
+    setShiftResult({ shifted, committed, dropped, fixed:0, wake })
     if (pushUndo && (shifted || committed || dropped)) {
       pushUndo('moved the rest of the day', () => {
         setTimeOverrides(prevOverrides)
@@ -3114,8 +3240,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     // puts it all back. (Pulled earlier still asks, below.)
     if (delta > 0) {
       const follow = [
-        ...tasksWithStatus.filter(t => t.id !== pivotId && t._mins !== null && t._mins > pivot._mins && !isFixed(t) && !tickedByHand(t)),
-        ...blockShiftItems().filter(b => b._mins > pivot._mins && !isFixed(b)),
+        ...tasksWithStatus.filter(t => t.id !== pivotId && t._mins !== null && t._mins > pivot._mins && !keepsTime(t) && !tickedByHand(t)),
+        ...blockShiftItems().filter(b => b._mins > pivot._mins && !keepsTime(b)),
       ]
       if (follow.length) applyTimeShift(pivot, delta, follow.map(t => t.id))
       return
@@ -3155,8 +3281,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     // after it that isn't fixed. Automatic, with Undo.
     if (delta > 0) {
       const follow = [
-        ...tasksWithStatus.filter(t => t._mins !== null && t._mins >= block.start && !isFixed(t) && !tickedByHand(t)),
-        ...blockShiftItems().filter(x => x.id !== block.id && x._mins >= block.start && !isFixed(x)),
+        ...tasksWithStatus.filter(t => t._mins !== null && t._mins >= block.start && !keepsTime(t) && !tickedByHand(t)),
+        ...blockShiftItems().filter(x => x.id !== block.id && x._mins >= block.start && !keepsTime(x)),
       ]
       if (follow.length) applyTimeShift({ id: block.id, title: block.label, label: block.label, _mins: block.start, routine: null }, delta, follow.map(t => t.id))
       return
@@ -4176,7 +4302,11 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
             const clashInfo = clashes.get(rowKey(task))
             const clashKeptHere = !!clashInfo && isClashKept(rowKey(task))
             const clashLive = !!clashInfo && !effectiveDone(task) && !isPastDay && !(isToday && task._mins + task._dur <= now)
-            const clashProp = (clashInfo && (clashKeptHere || clashLive)) ? {
+            // The wake-up carries the morning's flag; while it shows, the
+            // tasks in that morning don't add flags of their own.
+            const clashProp = (morningFlag && rowKey(task) === morningFlag.selfId) ? morningFlag
+              : (morningChain.has(rowKey(task)) && !clashKeptHere) ? null
+              : (clashInfo && (clashKeptHere || clashLive)) ? {
               selfId: rowKey(task),
               withTitle: clashItems.find(x => x.id === clashInfo.withId)?.title || 'the task before it',
               until: clashInfo.until,

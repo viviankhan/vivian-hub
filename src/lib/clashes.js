@@ -47,13 +47,28 @@ export function findClashes(items) {
 // flagged again). When the later task has a fixed time and the earlier one
 // does not, the earlier one moves to end when the later one starts instead.
 // Nothing moves past midnight: then there is no fix to offer.
+//
+// walls: [{ id, mins, dur }] things that keep their time but aren't in
+// `items` (an event that became a time block, coffee at 9 with Breakfast
+// inside it). When pushing the later task along would land something on a
+// wall, the earlier task moves earlier instead, if it can.
 // Returns { moves: [{ id, from, to }] } or null.
-export function planClashFix(items, laterId, withId) {
+export function planClashFix(items, laterId, withId, { walls = [] } = {}) {
   const list = usable(items)
   const b = list.find(t => t.id === laterId)
   const a = list.find(t => t.id === withId)
   if (!a || !b) return null
   const aEnd = a.mins + a.dur
+  const W = (walls || []).filter(w => w && Number.isFinite(w.mins) && w.dur > 0 && w.id !== a.id && w.id !== b.id)
+  const durOf = (id) => (list.find(t => t.id === id) || {}).dur || 0
+  const onWall = (moves) => moves.some(m => W.some(w => m.to < w.mins + w.dur && m.to + durOf(m.id) > w.mins))
+  const earlier = () => {
+    if (a.fixed) return null
+    const to = b.mins - a.dur
+    if (to < 0) return null
+    const moves = [{ id: a.id, from: a.mins, to }]
+    return onWall(moves) ? null : { moves }
+  }
   if (!b.fixed) {
     if (aEnd + b.dur > DAY_END) return null
     const moves = [{ id: b.id, from: b.mins, to: aEnd }]
@@ -71,14 +86,10 @@ export function planClashFix(items, laterId, withId) {
         queue.push({ start: to, end: to + n.dur })
       }
     }
+    if (onWall(moves)) return earlier() || { moves }
     return { moves }
   }
-  if (!a.fixed) {
-    const to = b.mins - a.dur
-    if (to < 0) return null
-    return { moves: [{ id: a.id, from: a.mins, to }] }
-  }
-  return null
+  return earlier()
 }
 
 // A time you are about to save (in the editor), against the rest of the day.
