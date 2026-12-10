@@ -46,6 +46,10 @@ export const SOUNDS = [
   { id: 'none',    label: 'None'    },
 ]
 
+// Wake the audio up inside a tap, so a sound played later without one (the
+// shower countdown's rings) is allowed to play.
+export function primeSound() { audio() }
+
 export function playSound(id) {
   // Respect the global In-App Sound toggle (Settings → Look). Read straight
   // from localStorage to avoid an import cycle with appearance.js.

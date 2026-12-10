@@ -89,7 +89,12 @@ import { startBloomUse, pullBloomUse, bloomUseNow, BLOOM_USE_EVENT } from './lib
 import { bloomAppSessions } from './lib/bloomUsePure.js'
 import { getSavedPlaces, getRecentPlaces, onSavedPlaces } from './lib/places.js'
 import { startVisitTracking, setExtraPlaces, setCheckinStops, getVisits, VISITS_EVENT } from './lib/visits.js'
-import { loadLifelog, isMedSync, setDayNote, getDayNote } from './lib/lifelog.js'
+import { loadLifelog, isMedSync, setDayNote, getDayNote, snapshot as lifelogSnapshot, LIFELOG_EVENT } from './lib/lifelog.js'
+import { workoutToAsk, usualWorkout, workoutOfNote, isWorkoutTask, workoutPlace } from './lib/workout.js'
+import { showerSuggestion, showerWords, SHOWER_RE, SHOWER_MINS, LEAD_MINS } from './lib/showerTime.js'
+import { primeSound } from './lib/sounds.js'
+import WorkoutLog from './components/WorkoutLog.jsx'
+import { ShowerAsk, ShowerTimer } from './components/ShowerNudge.jsx'
 import { MedSkipSheet, MedCheckSheet, announceMedSkip } from './components/MedCare.jsx'
 import { pendingMedChecks, dayKey } from './lib/medCheck.js'
 import { reviewLocatedTasks, lineUp, suggestTaskPlaces, DEFAULT_TASK_MINS } from './lib/locationCheck.js'
@@ -2574,6 +2579,119 @@ export default function App() {
     syncToggle(dose.id, dose.title, dose.cat, dose.date, true)
     if (answer === 'now') setDayNote(dose.date, dose.id, { takenAt: new Date().toISOString(), skipped: false }, { title: dose.title }).catch(() => {})
   }, [syncToggle])
+  // ── After a workout: what you did, then the shower ───────────
+  // When the app opens after a workout that isn't logged, the workout sheet
+  // asks what you did (lib/workout.js, components/WorkoutLog.jsx). Then, when
+  // you're home, the shower is still open and the day has room for it, the
+  // shower card says when (lib/showerTime.js, components/ShowerNudge.jsx).
+  const readLS = (k, fb) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb } catch { return fb } }
+  const writeLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} }
+  const [lifeNotes, setLifeNotes] = useState(null)   // null until the day notes have loaded
+  useEffect(() => {
+    const h = () => setLifeNotes(lifelogSnapshot().dayNotes)
+    loadLifelog().then(h).catch(() => {})
+    window.addEventListener(LIFELOG_EVENT, h)
+    return () => window.removeEventListener(LIFELOG_EVENT, h)
+  }, [])
+  // Logged or skipped (kept on this device), and "Later" (until the next hour or the next open).
+  const [workoutDone, setWorkoutDone] = useState(() => readLS('bloom_workout_answered', {}))
+  const [workoutLater, setWorkoutLater] = useState({})
+  const workoutAsk = useMemo(() => {
+    if (loading || !lifeNotes) return null
+    const tasks = commitments.map(c => ({ ...c, cats: commitmentMeta[c.id]?.cats, done: !!c.done || !!completions[c.id] }))
+    return workoutToAsk({ tasks, notes: lifeNotes, answered: workoutDone, later: workoutLater, now: medNow })
+  }, [loading, lifeNotes, commitments, commitmentMeta, completions, workoutDone, workoutLater, medNow])
+  // Every workout written down so far → your usual grades and exercises.
+  const workoutUsual = useMemo(() => usualWorkout(Object.values(lifeNotes || {})
+    .filter(n => n && isWorkoutTask({ text: n.title })).map(workoutOfNote).filter(Boolean)), [lifeNotes])
+  const markWorkout = useCallback((key) => setWorkoutDone(prev => {
+    const keep = Date.now() - 60 * 86400000
+    const next = Object.fromEntries(Object.entries({ ...prev, [key]: Date.now() }).filter(([, t]) => t > keep))
+    writeLS('bloom_workout_answered', next)
+    return next
+  }), [])   // eslint-disable-line react-hooks/exhaustive-deps
+  const saveWorkout = useCallback(async (ask, workout) => {
+    const c = commitments.find(x => x.id === ask.id)
+    try { await setDayNote(ask.date, ask.id, { workout }, { title: c?.text || ask.title, time: c?.time || '', durationMins: c?.durationMins ?? null }) }
+    catch (e) { reportSaveError(e) }
+    markWorkout(ask.key)
+  }, [commitments, markWorkout])
+
+  const [showerLater, setShowerLater] = useState(() => readLS('bloom_shower_later', 0))
+  const [showerAnswered, setShowerAnswered] = useState(() => readLS('bloom_shower_answered', ''))   // the day it was answered
+  const [showerTimer, setShowerTimer] = useState(() => readLS('bloom_shower_timer', null))           // { endMs, taskId, title }
+  const homeNow = useMemo(() => {
+    if (!locationNow?.live) return false
+    const label = String(locationNow.label || '').trim().toLowerCase()
+    if (/\bhome\b/.test(label)) return true
+    return getSavedPlaces().some(p => p && p.kind === 'home' && String(p.name || '').split(',')[0].trim().toLowerCase() === label)
+  }, [locationNow])
+  const showerPlan = useMemo(() => {
+    if (loading || showerTimer) return null
+    const today = todayStr()
+    if (showerAnswered === today || showerLater > medNow) return null
+    const at = (time) => { const [y, m, d] = today.split('-').map(Number); const [h, mi] = String(time).split(':').map(Number); return new Date(y, m - 1, d, h, mi || 0).getTime() }
+    const isShower = (t) => SHOWER_RE.test(t || '')
+    const plain = (t) => String(t || '').replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)\s*(?:—\s*)?/i, '').trim() || 'Shower'
+    const items = scheduledOn(today)
+    const done = commitments.some(c => c.date === today && isShower(c.text) && (c.done || completions[c.id])) || items.some(i => isShower(i.title) && i.done)
+    const openC = commitments.find(c => c.date === today && isShower(c.text) && !c.done && !completions[c.id])
+    const openR = items.find(i => i.kind === 'recurring' && isShower(i.title) && !i.hasRecord)
+    let shower = null
+    if (openC) {
+      const from = String(commitmentMeta[openC.id]?.description || '').match(/Shifted from (\d{4}-\d{2}-\d{2})/)
+      const days = from ? Math.round((new Date(today + 'T12:00:00') - new Date(from[1] + 'T12:00:00')) / 86400000) : 0
+      const carried = !from ? '' : days === 1 ? 'yesterday' : new Date(from[1] + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+      shower = { kind: 'commitment', id: openC.id, title: plain(openC.text), cat: openC.cat || 'health', mins: openC.durationMins || SHOWER_MINS, plannedMs: openC.time ? at(openC.time) : null, carried, alsoRecurring: openR ? openR.id : null }
+    } else if (openR) {
+      shower = { kind: 'recurring', id: openR.id, title: plain(openR.title), cat: openR.cat || 'health', mins: Math.round((openR.endMs - openR.startMs) / 60000) || SHOWER_MINS, plannedMs: openR.startMs, carried: '' }
+    }
+    const workout = commitments.filter(c => c.date === today && c.time && isWorkoutTask({ ...c, cats: commitmentMeta[c.id]?.cats }))
+      .map(c => ({ title: c.text, place: workoutPlace(c.text), endMs: at(c.time) + (c.durationMins || 60) * 60000 }))
+      .filter(w => w.endMs <= medNow).sort((a, b) => b.endMs - a.endMs)[0] || null
+    const busy = items.filter(i => !i.block && !i.done && i.endMs > medNow)
+    const plan = showerSuggestion({ now: medNow, home: homeNow, shower, done, workout, items: busy })
+    return plan ? { ...plan, shower } : null
+  }, [loading, showerTimer, showerAnswered, showerLater, medNow, scheduledOn, commitments, commitmentMeta, completions, homeNow])
+  const showerCard = useMemo(() => showerPlan && showerWords(showerPlan, (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })), [showerPlan])
+  // Put the shower on today at `atMs`, or in the Inbox when atMs is null. → its task id.
+  const placeShower = useCallback((plan, atMs) => {
+    const today = todayStr()
+    const sh = plan.shower
+    const d = atMs == null ? null : new Date(atMs)
+    const time = d ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : null
+    const date = d ? today : null
+    if (sh?.kind === 'commitment') {
+      // One shower covers the day: today's repeat of a daily shower is set aside when this one gets a time.
+      if (d && sh.alsoRecurring) skipRecurringOccurrence(sh.alsoRecurring, today, { silent: true })
+      updateCommitment(sh.id, { date, time, durationMins: sh.mins }); return sh.id
+    }
+    // Today's repeat of a daily shower: this day's copy becomes a one-off you can move.
+    if (sh?.kind === 'recurring') skipRecurringOccurrence(sh.id, today, { silent: true })
+    const id = 'c-shower-' + Date.now().toString(36)
+    addCommitment({ id, text: sh?.title || 'Shower', date, time, durationMins: sh?.mins || SHOWER_MINS, cat: sh?.cat || 'health', done: false, createdAt: new Date().toISOString() })
+    return id
+  }, [updateCommitment, addCommitment, skipRecurringOccurrence])
+  const answerShower = () => { const d = todayStr(); setShowerAnswered(d); writeLS('bloom_shower_answered', d) }
+  const showerYes = useCallback(() => {
+    if (!showerPlan) return
+    primeSound()   // inside the tap, so the countdown's rings can play
+    // "Start in 5 min" counts from the tap itself (the plan's clock moves once a minute).
+    const atMs = showerPlan.nowish ? Date.now() + LEAD_MINS * 60000 : showerPlan.atMs
+    const id = placeShower(showerPlan, atMs)
+    answerShower()
+    if (showerPlan.nowish) {
+      const t = { endMs: atMs, taskId: id, title: showerPlan.shower?.title || 'Shower' }
+      setShowerTimer(t); writeLS('bloom_shower_timer', t)
+    }
+  }, [showerPlan, placeShower])   // eslint-disable-line react-hooks/exhaustive-deps
+  const showerNo = useCallback(() => { if (showerPlan) placeShower(showerPlan, null); answerShower() }, [showerPlan, placeShower])   // eslint-disable-line react-hooks/exhaustive-deps
+  const showerAskLater = useCallback(() => { const until = Date.now() + 60 * 60000; setShowerLater(until); writeLS('bloom_shower_later', until) }, [])   // eslint-disable-line react-hooks/exhaustive-deps
+  const endShowerTimer = () => { setShowerTimer(null); try { localStorage.removeItem('bloom_shower_timer') } catch {} }
+  // Stopped: the shower goes in the Inbox. Ran out: it starts.
+  const showerTimerStop = useCallback(() => { const t = showerTimer; endShowerTimer(); if (t) updateCommitment(t.taskId, { date: null, time: null }) }, [showerTimer, updateCommitment])   // eslint-disable-line react-hooks/exhaustive-deps
+  const showerTimerStart = useCallback(() => { const t = showerTimer; endShowerTimer(); if (t) updateCommitment(t.taskId, { startedAt: Date.now() }) }, [showerTimer, updateCommitment])   // eslint-disable-line react-hooks/exhaustive-deps
+
   // ── The inbox (located tasks that didn't happen there) ───────
   const fmt12 = (hhmm) => { if (!hhmm) return ''; const [h, m] = hhmm.split(':').map(Number); return new Date(2000, 0, 1, h, m).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) }
   const moveToInbox = useCallback(async (t, reason) => {
@@ -2930,6 +3048,14 @@ export default function App() {
       <MedSkipSheet />
       <MedCheckSheet pending={pendingMeds} onAnswer={answerMedCheck} onLater={laterMedCheck} />
       {!pendingMeds.length && <DidYouDoSheet pending={pendingAsks} onYes={didDo} onNo={didNotDo} onLater={askLater} />}
+      {!pendingMeds.length && !pendingAsks.length && workoutAsk && (
+        <WorkoutLog ask={workoutAsk} usual={workoutUsual} onSave={saveWorkout} onSkip={(a) => markWorkout(a.key)}
+          onLater={(a) => setWorkoutLater(prev => ({ ...prev, [a.key]: Date.now() + 60 * 60000 }))} />
+      )}
+      {!pendingMeds.length && !pendingAsks.length && !workoutAsk && showerCard && (
+        <ShowerAsk words={showerCard} onYes={showerYes} onNo={showerNo} onLater={showerAskLater} />
+      )}
+      <ShowerTimer timer={showerTimer} onStop={showerTimerStop} onStart={showerTimerStart} />
       {mindWatch.overlay}
       <SearchOverlay
         open={searchOpen} onClose={() => setSearchOpen(false)}

@@ -85,7 +85,8 @@ export async function getDayNote(date, taskId) {
   const all = await load('dayNotes')
   return all[noteKey(date, taskId)] || null
 }
-// Merge `patch` ({ text?, photos?, mood?, skipped? }) into one day's note.
+// Merge `patch` ({ text?, photos?, mood?, skipped?, workout? }) into one day's note.
+// `workout` is what the workout sheet logged (lib/workout.js).
 // `meta` ({ title, time, durationMins }) records what the task was that day, so
 // the note still reads right if the task is renamed or deleted later.
 export async function setDayNote(date, taskId, patch, meta = {}) {
@@ -96,7 +97,7 @@ export async function setDayNote(date, taskId, patch, meta = {}) {
   const next = { ...prev, ...patch, taskId, date, updatedAt: now }
   if (!prev.at) { next.at = now; const p = placeNow(); if (p) next.place = p }
   for (const k of ['title', 'time', 'durationMins']) if (meta[k] != null && meta[k] !== '') next[k] = meta[k]
-  const empty = !(next.text || '').trim() && !(next.photos || []).length && !next.mood && !next.skipped && !next.takenAt
+  const empty = !(next.text || '').trim() && !(next.photos || []).length && !next.mood && !next.skipped && !next.takenAt && !next.workout
   const copy = { ...all }
   if (empty) delete copy[key]; else copy[key] = next
   await save('dayNotes', copy)

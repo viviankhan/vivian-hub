@@ -19,6 +19,7 @@
 // Pure: hand it the data (see gatherRecallData in AiAssistant) and `now`.
 // ─────────────────────────────────────────────────────────────
 import { recurringOccurrencesForDate, splitTimePrefix } from './occurrences.js'
+import { workoutLine } from './workout.js'   // a workout logged from the sheet reads as its line
 import { parsePlaceQuestion, answerPlaceQuestion, staysFor, nameScore, takeScope } from './visits.js'
 import { medAlerts, isMedAlert } from './lifelogPure.js'
 
@@ -146,7 +147,7 @@ export function buildMoments(data) {
   for (const n of Object.values(dayNotes || {})) {
     if (!n || !n.date) continue
     const at = n.time ? dateOfKey(n.date) + (+n.time.slice(0, 2) * 60 + +n.time.slice(3, 5)) * 60000 : Date.parse(n.at || '') || dateOfKey(n.date) + 12 * 3600000
-    out.push({ kind: n.skipped ? 'skip' : 'note', at, date: n.date, title: n.title || '', text: n.text || '', mood: n.mood || null, photos: n.photos || [], place: n.place || placeAt(stays, at), mins: n.durationMins || null, time: n.time || '', taskId: n.taskId, skipped: !!n.skipped })
+    out.push({ kind: n.skipped ? 'skip' : 'note', at, date: n.date, title: n.title || '', text: [n.text, n.workout ? workoutLine(n.workout) : ''].filter(Boolean).join('\n'), mood: n.mood || null, photos: n.photos || [], place: n.place || placeAt(stays, at), mins: n.durationMins || null, time: n.time || '', taskId: n.taskId, skipped: !!n.skipped })
   }
   // A one-off's own notes are part of what happened too.
   for (const c of commitments || []) {

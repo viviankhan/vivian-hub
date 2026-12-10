@@ -5,6 +5,19 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'After a workout, Bloom asks what you did; when you\'re home with time free, it says when to shower',
+    changes: [
+      'When you open Bloom after a workout (like "Climbing at Roca Climbing & Fitness" from your check-ins) that you haven\'t written down yet, a sheet opens: "What did you climb?" with where and when at the top',
+      'It lists six grades: the ones you climb most, then the ones around them (to start: 5.7, 5.8, 5.9, 5.10-, 5.10, 5.10+). Tap a grade\'s + and count how many you did To the top, Up and down, or Partway. "+ Other grade" adds any grade you type, like 5.11a',
+      'Under Exercises are buttons for sit-ups, push-ups, pull-ups, squats, lunges, plank, burpees, leg raises and stretches, with the ones you do first. Tap one to put in a number; "Same as last time" fills in your last number. Stretches opens a list to tick (left split, right split and more)',
+      'Bloom learns your usual grades and exercises from what you\'ve written in a workout\'s "How did it go?" note, and from what you log here. Save puts it in that note as one line, and the assistant can answer questions about it. "Later" asks again in an hour; "Skip this one" doesn\'t ask about that workout again',
+      'When you\'re home, your shower isn\'t done, and there\'s a reason to (a workout in the last 4 hours, a shower planned in the next 2 hours or already past its time, or one moved over from an earlier day), a card says when it fits: "You\'ve got time to shower now." with what it saw, like when you left the gym and what\'s next on your day. If something is on right now, it names the first gap that fits instead: "Shower at 10:30 PM?"',
+      '"Start in 5 min" puts the shower on your day 5 minutes from now and starts a countdown. × hides it to a small 🚿 in the corner. At zero it rings 3 times, and if you don\'t stop it the shower starts. "Stop · not yet" puts it in your Inbox. A later time puts the shower on your day at that time with its usual reminder',
+      '"Not yet" on the card also puts the shower in your Inbox. "Ask me later" asks again in an hour',
+    ]
+  },
+  {
+    date: '2026-12-10',
     summary: 'A new MCAT page shows where you are against your MCAT plan',
     changes: [
       'Open MCAT in the menu. The top card says today\'s mode from your plan: Push day, Slightly behind, On track or Flex day, with the reason in one line',

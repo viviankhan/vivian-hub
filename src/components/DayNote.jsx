@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'react'
 import { getDayNote, setDayNote, LIFELOG_EVENT } from '../lib/lifelog.js'
 import { MOODS } from '../lib/wellness.js'
 import { PhotoAttacher } from './PhotoAttach.jsx'
+import { workoutLine } from '../lib/workout.js'
 
 function prettyDay(date) {
   const d = new Date(date + 'T12:00:00')
@@ -25,6 +26,7 @@ export default function DayNote({ date, taskId, title = '', time = '', durationM
   const [text, setText] = useState('')
   const [photos, setPhotos] = useState([])
   const [mood, setMood] = useState(null)
+  const [workout, setWorkout] = useState(null)   // what the workout sheet logged, shown as one line
   const [loaded, setLoaded] = useState(false)
   const [saved, setSaved] = useState('')
   const timer = useRef(null)
@@ -35,7 +37,7 @@ export default function DayNote({ date, taskId, title = '', time = '', durationM
     let live = true
     getDayNote(date, taskId).then(n => {
       if (!live) return
-      setText(n?.text || ''); setPhotos(n?.photos || []); setMood(n?.mood || null); setLoaded(true)
+      setText(n?.text || ''); setPhotos(n?.photos || []); setMood(n?.mood || null); setWorkout(n?.workout || null); setLoaded(true)
     })
     return () => { live = false }
   }, [date, taskId])
@@ -67,6 +69,7 @@ export default function DayNote({ date, taskId, title = '', time = '', durationM
         </div>
         <div style={{ fontSize:10.5, color:'var(--muted)' }}>{saved}</div>
       </div>
+      {workout && workoutLine(workout) && <div data-testid="day-note-workout" style={{ fontSize:13, color:'var(--text)', margin:'6px 0 0', lineHeight:1.45 }}>🧗 {workoutLine(workout)}</div>}
       <textarea value={text} onChange={e => onText(e.target.value)} onBlur={flush} disabled={!loaded}
         placeholder={isMed ? 'Side effects, ran out, skipped it on purpose… anything worth knowing.' : 'What it was like, how you felt, anything you’ll want to remember.'}
         rows={3}

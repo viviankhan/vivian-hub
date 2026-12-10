@@ -2813,3 +2813,52 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .mcat-pill.is-active { background: #E8F1FB; color: #2F5F8F; }
 .mcat-pill.is-overdue { background: #FBE9E7; color: #9A3B32; }
 .mcat-tracker { font-size: 13px; color: var(--forest); text-align: center; margin-top: 6px; }
+
+/* ── Workout log and shower (WorkoutLog.jsx, ShowerNudge.jsx) ── */
+.wk-scrim { position: fixed; inset: 0; background: rgba(20,28,38,.45); z-index: 703; display: flex; align-items: flex-end; justify-content: center; }
+.wk-sheet { background: #F7F6FA; border-radius: 22px 22px 0 0; width: 100%; max-width: 480px; max-height: 88vh; display: flex; flex-direction: column; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 44px rgba(20,40,60,.28); font-family: 'DM Sans', sans-serif; box-sizing: border-box; position: relative; }
+.wk-kicker { font-size: 11px; letter-spacing: 1.3px; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.wk-title { font-size: 20px; font-weight: 800; color: var(--text); margin: 6px 0 10px; }
+.wk-body { overflow-y: auto; min-height: 0; margin: 0 -4px; padding: 0 4px; }
+.wk-grades { display: flex; flex-direction: column; gap: 6px; }
+.wk-grade { background: white; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.wk-grade.open { border-color: var(--forest); }
+.wk-grade-row { width: 100%; display: flex; align-items: center; gap: 10px; padding: 11px 14px; border: none; background: none; cursor: pointer; font-family: inherit; text-align: left; color: var(--text); }
+.wk-grade-name { font-weight: 800; font-size: 16px; min-width: 52px; }
+.wk-grade-sum { flex: 1; font-size: 12.5px; color: var(--muted); }
+.wk-plus { width: 30px; height: 30px; border-radius: 15px; background: var(--forest); color: white; display: inline-flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 700; flex: none; }
+.wk-ways { display: flex; flex-direction: column; gap: 6px; padding: 0 14px 12px; }
+.wk-step { display: flex; align-items: center; gap: 8px; }
+.wk-step-label { flex: 1; font-size: 14px; color: var(--text); }
+.wk-step button { width: 36px; height: 36px; border-radius: 18px; border: 1px solid var(--border); background: white; font-size: 18px; font-weight: 700; cursor: pointer; color: var(--text); }
+.wk-step button:disabled { opacity: .35; cursor: default; }
+.wk-step input { width: 54px; height: 36px; text-align: center; border: 1px solid var(--border); border-radius: 10px; font-size: 16px; font-weight: 700; font-family: inherit; }
+.wk-link { border: none; background: none; color: var(--forest); font-weight: 700; font-size: 13px; padding: 6px 2px; cursor: pointer; font-family: inherit; text-align: left; }
+.wk-other { display: flex; gap: 8px; }
+.wk-other input { flex: 1; height: 36px; border: 1px solid var(--border); border-radius: 10px; padding: 0 10px; font-size: 15px; font-family: inherit; }
+.wk-other button { padding: 0 16px; border-radius: 10px; border: none; background: var(--forest); color: white; font-weight: 700; font-family: inherit; }
+.wk-other button:disabled { opacity: .4; }
+.wk-section { font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); font-weight: 700; margin: 14px 0 8px; }
+.wk-moves { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.wk-move { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 4px; border-radius: 14px; border: 1px solid var(--border); background: white; cursor: pointer; font-family: inherit; font-size: 12.5px; font-weight: 600; color: var(--text); position: relative; }
+.wk-move.open { border-color: var(--forest); box-shadow: 0 0 0 2px color-mix(in srgb, var(--forest) 25%, transparent); }
+.wk-move.has { background: var(--green-light); }
+.wk-move-emoji { font-size: 22px; line-height: 1; }
+.wk-move-n { position: absolute; top: 4px; right: 6px; font-size: 11px; font-weight: 800; color: var(--forest); }
+.wk-open { margin-top: 10px; padding: 12px; background: white; border: 1px solid var(--border); border-radius: 14px; display: flex; flex-direction: column; gap: 4px; }
+.wk-chips { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+.wk-chip { padding: 7px 12px; border-radius: 16px; border: 1px solid var(--border); background: white; font-size: 13px; font-family: inherit; cursor: pointer; color: var(--text); }
+.wk-chip.on { background: var(--forest); border-color: var(--forest); color: white; }
+.wk-line { font-size: 12.5px; color: var(--muted); margin: 12px 2px 0; line-height: 1.4; }
+.wk-save { width: 100%; margin-top: 12px; padding: 13px; border-radius: 14px; border: none; background: var(--forest); color: var(--green-light); font-family: inherit; font-weight: 700; font-size: 15px; cursor: pointer; }
+.wk-save:disabled { opacity: .4; cursor: default; }
+.wk-second { width: 100%; margin-top: 8px; padding: 13px; border-radius: 14px; border: 1px solid var(--border); background: white; color: var(--text); font-family: inherit; font-weight: 700; font-size: 15px; cursor: pointer; }
+.wk-foot { display: flex; justify-content: center; gap: 8px; margin-top: 10px; color: var(--muted); font-size: 13px; }
+.wk-foot button { border: none; background: none; color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; }
+.sh-line { font-size: 14px; color: var(--text); margin: 2px 0; line-height: 1.4; }
+.sh-big { font-size: 56px; font-weight: 800; color: var(--forest); text-align: center; margin: 8px 0 4px; font-variant-numeric: tabular-nums; }
+.sh-timer { text-align: center; }
+.sh-timer.ringing .sh-big { animation: sh-ring .5s ease-in-out infinite alternate; }
+@keyframes sh-ring { from { transform: scale(1); } to { transform: scale(1.08); } }
+.sh-hide { position: absolute; top: 10px; right: 12px; width: 34px; height: 34px; border-radius: 17px; border: none; background: rgba(0,0,0,.06); font-size: 20px; cursor: pointer; color: var(--text); }
+.sh-pill { position: fixed; left: 14px; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 702; padding: 9px 14px; border-radius: 20px; border: none; background: var(--forest); color: white; font-weight: 800; font-size: 15px; font-family: 'DM Sans', sans-serif; box-shadow: 0 6px 20px rgba(0,0,0,.25); cursor: pointer; font-variant-numeric: tabular-nums; }
