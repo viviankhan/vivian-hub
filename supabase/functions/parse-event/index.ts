@@ -221,7 +221,9 @@ ATTACHED PHOTO${images.length > 1 ? `S (${images.length})` : ''}: the user photo
 ${images.length > 1 ? `- The ${images.length} photos were sent TOGETHER because they belong together — read them as ONE set before planning anything (a flyer and its agenda, an invitation and a schedule, two pages of one email, a screenshot and its follow-up). A date, event name, place, or year shown on one photo applies to the items on the others. An agenda or list of times with no date of its own takes its date from the photo that has one.
 - Don't produce duplicates: when two photos show the same event, make one action that combines what each adds.
 ` : ''}- Title it after the thing itself ("Immunology WIP Seminar", "BIO 210 midterm") — not after the app, the sender, or the subject line's boilerplate. If the image names a specific talk, class, or appointment, that name is the title.
-- Use the date and time printed in the image${images.length > 1 ? 's' : ''}. Look through ${images.length > 1 ? 'every photo' : 'the whole image'} for the date before deciding there isn't one. A weekday paired with a date ("Next Wednesday (9/9)") means that calendar date — trust the number over the weekday word. Resolve a bare weekday, "tomorrow", or "next week" against today's date. When only a month/day is shown, choose the year that puts it nearest today, upcoming if the wording points forward.
+- Use the date and time printed in the image${images.length > 1 ? 's' : ''}. Look through ${images.length > 1 ? 'every photo' : 'the whole image'} for the date before deciding there isn't one. A weekday paired with a date ("Next Wednesday (9/9)") means that calendar date — trust the number over the weekday word.
+- "Tomorrow", "tonight", "today" or a bare weekday INSIDE a photographed message counts from the day that message was SENT, not from now. Find when it was sent: a "Today 8:37 PM" / "Yesterday" divider, the time beside the message, an email's date line, or the phone's clock in the status bar. A screenshot's "Today" is the day it was taken; if the status-bar clock reads later in the day than it is now${nowTime ? ` (${nowTime})` : ''}, it was taken on an earlier day, most likely yesterday. Coffee "tomorrow" in a message sent yesterday is TODAY. Put the day the message was sent in "sentOn" (YYYY-MM-DD) on that create or event, or "" if you can't tell. With no sign it was sent earlier, resolve against today's date.
+- A reply that sets a time for its own meeting with a named person is its own appointment, even inside a thread about another event: "Baustin is coming!" → "when? we can chat about the project" → "3:30-4pm!" is a create titled after that chat (with Baustin, 15:30, 30 min) besides the happy hour itself. Take its date from the same messages. When only a month/day is shown, choose the year that puts it nearest today, upcoming if the wording points forward.
 - NEVER fill in today's date as a fallback. Use today's date (${today}) only when the image or instruction actually says "today"/"tonight" or shows that date. If no date appears anywhere (and the instruction doesn't give one), leave "date" as "" — the user will pick it.
 - If two time zones are given for the same moment, use the FIRST one listed unless the user says which is theirs.
 - Put everything a person needs on the day into "description": room and building, addresses, joining links, meeting IDs and passcodes, dial-ins, the presenter and their topic, what to bring, costs. Copy links, IDs, and codes EXACTLY, character for character — never shorten or tidy them.
@@ -318,7 +320,7 @@ Rules:
 - WORK THAT DEPENDS ON EARLIER STEPS (lab experiments, protocols, prep → run → analyze): read the titles and times as a pipeline. A prep step (thaw, block, stain, prepare, set up) feeds the run that follows it; a run feeds its export or analysis. When the user says when they will now do each step ("I'll run them Wednesday, prep Thursday, run Friday"), place every affected task on the day of its step and keep each one's time unless a time is given, rather than shifting everything by the same amount. A booking or slot the user names ("I booked the Cytek 12–5 Friday") is when that day's instrument steps happen: move those tasks into the slot, keeping their order and the gaps between them, and leave tasks already inside it alone.
 - Choosing create vs event: if it happens on ONE day, use create (a task). If it covers MORE THAN ONE day, or reads as a trip / vacation / absence / stretch of days, use event and set date=start, endDate=end. Resolve durations like "6 weeks" into an actual endDate from today. When only a start is given for a clearly multi-day thing and no end is stated, make a sensible endDate rather than collapsing it to one day.
 - INBOX: when the user calls it an inbox task or a saved task, says to put it in their inbox, or says it has no day yet, make each such create with inbox:true, date "" and time "" — it goes in their Inbox, not on a day. Keep the length they gave in durationMins. If they also named a day ("tomorrow"), still leave date "" and start the description with that day as a date ("For Thu, Dec 10."), so they can see when they meant it. "No time yet" alone, with a day and no mention of the inbox, is a create on that day with time "" (not inbox).
-- On every create and event, "dateFrom" is the exact words in the instruction or photo that gave you the date ("Sat Oct 12", "tomorrow", "9/9"). If nothing stated a date, dateFrom is "" and so is date.
+- On every create and event, "dateFrom" is the exact words in the instruction or photo that gave you the date ("Sat Oct 12", "tomorrow", "9/9"). If nothing stated a date, dateFrom is "" and so is date. When the date came from a photographed message, also give "sentOn": the day that message was sent (YYYY-MM-DD), else "".
 - Every date MUST be a literal YYYY-MM-DD string (e.g. "2026-08-14"), never words like "August 14th".
 - The instruction may describe SEVERAL things at once — produce one action for each. Two people/plans mentioned means (at least) two actions.
 - Anything that recurs gets a "repeat" object — never create it as a one-off and never make separate copies for each date. Leave "repeat" out only for something that happens once.
@@ -520,7 +522,7 @@ ${command || fallbackCommand}
       actions.push({
         kind, title,
         ...(inbox ? { inbox: true } : {}),
-        date: inbox ? '' : clampDate(a.date), dateFrom: String(a.dateFrom || '').trim().slice(0, 120), time: inbox ? '' : clampTime(a.time),
+        date: inbox ? '' : clampDate(a.date), dateFrom: String(a.dateFrom || '').trim().slice(0, 120), sentOn: clampDate(a.sentOn), time: inbox ? '' : clampTime(a.time),
         durationMins: Number.isFinite(a.durationMins) ? Math.max(0, Math.min(1440, Math.round(a.durationMins))) : 0,
         ...(typeof a.fixed === 'boolean' ? { fixed: a.fixed } : {}),
         categoryIds: Array.isArray(a.categoryIds) ? a.categoryIds.filter((id: string) => validCats.has(id)).slice(0, 4) : [],
@@ -538,7 +540,7 @@ ${command || fallbackCommand}
       if (end < start) end = start            // never let the range invert
       const allDay = a.allDay !== false
       actions.push({
-        kind, title, startDate: start, endDate: end, allDay, dateFrom: String(a.dateFrom || '').trim().slice(0, 120),
+        kind, title, startDate: start, endDate: end, allDay, dateFrom: String(a.dateFrom || '').trim().slice(0, 120), sentOn: clampDate(a.sentOn),
         startTime: allDay ? '' : clampTime(a.startTime),
         endTime:   allDay ? '' : clampTime(a.endTime),
       })
@@ -576,17 +578,22 @@ ${command || fallbackCommand}
   // action is flagged so the app asks the user for the date instead of guessing.
   if (images.length || docs.length) {
     const [, tm, td] = today.split('-').map(Number)
-    const saysToday = (from: string) => {
+    const saysToday = (from: string, sentOn = '') => {
       const f = from.toLowerCase()
       if (!f) return false
       if (/\b(today|tonight|this (morning|afternoon|evening))\b/.test(f)) return true
+      // "Tomorrow" in a message sent yesterday is today. At 12:05 AM a
+      // screenshot from last evening was almost always sent yesterday, so the
+      // small hours count too. Without this the guard below wiped the date of
+      // every "tomorrow" read after midnight and asked for it again.
+      if (/\b(tomorrow|tmrw|tmr)\b/.test(f) && (lateNight || sentOn === yesterday)) return true
       const nums = (f.match(/\d+/g) || []).map(Number)
       return nums.includes(td) && (nums.includes(tm) || MONTHS[tm - 1].some(m => f.includes(m)))
     }
     for (const a of actions) {
-      if (a.kind === 'create' && a.date === today && !saysToday(a.dateFrom)) { a.date = ''; a.needsDate = true }
+      if (a.kind === 'create' && a.date === today && !saysToday(a.dateFrom, a.sentOn)) { a.date = ''; a.needsDate = true }
       else if (a.kind === 'create' && !a.date && !a.inbox) a.needsDate = true
-      else if (a.kind === 'event' && a.startDate === today && !saysToday(a.dateFrom)) {
+      else if (a.kind === 'event' && a.startDate === today && !saysToday(a.dateFrom, a.sentOn)) {
         a.needsDate = true
         a.startDate = ''
         a.endDate = a.endDate === today ? '' : a.endDate

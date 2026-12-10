@@ -5,6 +5,16 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'The assistant keeps "tomorrow" from last night\'s messages when you send them after midnight',
+    changes: [
+      'Screenshots sent just after midnight lost their date. A "coffee at 9 tomorrow" written on Wednesday evening came back with no day, so the assistant asked you for it',
+      'Now "tomorrow" in a message sent the day before counts as today, and between midnight and 5 AM it does too, because last evening\'s screenshots almost always were',
+      'The assistant now reads when a message in a screenshot was sent (a "Today 8:37 PM" line, an email\'s date, the phone\'s clock) and counts "tomorrow" or a weekday from that day, not from now',
+      'A reply that sets a time for its own meeting, like "when? we can chat about the project" answered with "3:30-4pm", becomes its own appointment instead of being folded into the event around it',
+    ]
+  },
+  {
+    date: '2026-12-10',
     summary: 'The check-in after a low mood is now the same mood and body sheet as the cloud on Today',
     changes: [
       'After a low mood, Bloom used to ask "How is your body feeling?" with only a row of body tags. Now it opens the same sheet you get from the cloud on Today: the clouds for your mood, then "In your body or mind?" with your conditions',

@@ -36,10 +36,14 @@ function todayStr() {
 // Does the text the AI quoted for a date actually point at `today`?
 // ("today", "tonight", or that calendar day in numbers or with its month name.)
 const MONTH_NAMES = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec']
-export function saysToday(from, today) {
+// "Tomorrow" counts as today when it was said yesterday: in a message the
+// photo shows was sent the day before (`sentOn`), or read in the small hours
+// (`lateNight`), when a screenshot from the evening almost always was.
+export function saysToday(from, today, { sentOn = '', lateNight = false } = {}) {
   const f = String(from || '').toLowerCase()
   if (!f) return false
   if (/\b(today|tonight|this (morning|afternoon|evening))\b/.test(f)) return true
+  if (/\b(tomorrow|tmrw|tmr)\b/.test(f) && (lateNight || (sentOn && sentOn === dayBefore(today)))) return true
   const [, tm, td] = String(today).split('-').map(Number)
   const nums = (f.match(/\d+/g) || []).map(Number)
   return nums.includes(td) && (nums.includes(tm) || f.includes(MONTH_NAMES[tm - 1]))
@@ -53,14 +57,20 @@ export function saysToday(from, today) {
 // `needsDate` and the review screen asks for the date before anything applies.
 // The parse-event function does the same check; this repeats it so an older
 // deployment of that function (which doesn't send `dateFrom`) is covered too.
-export function flagGuessedDates(actions, { today, command = '' } = {}) {
+function dayBefore(day) {
+  const d = new Date(String(day) + 'T12:00:00Z')
+  if (isNaN(d)) return ''
+  d.setUTCDate(d.getUTCDate() - 1)
+  return d.toISOString().slice(0, 10)
+}
+export function flagGuessedDates(actions, { today, command = '', lateNight = false } = {}) {
   const commandSaysToday = /\b(today|tonight)\b/i.test(command)
   return (actions || []).map(a => {
     if (!a || (a.kind !== 'create' && a.kind !== 'event')) return a
     if (a.needsDate || a.inbox) return a
     const date = a.kind === 'event' ? a.startDate : a.date
     if (a.kind === 'create' && !date) return { ...a, needsDate: true }
-    if (date === today && !commandSaysToday && !saysToday(a.dateFrom, today)) return { ...a, needsDate: true, guessedToday: true }
+    if (date === today && !commandSaysToday && !saysToday(a.dateFrom, today, { sentOn: a.sentOn, lateNight })) return { ...a, needsDate: true, guessedToday: true }
     return a
   })
 }
@@ -331,11 +341,14 @@ function buildRequest(command, { categories = [], tasks = [], images = [], docum
     images: photos,
     ...(docs.length ? { documents: docs } : {}),
   }
-  return { body, ctx: { command, day, photos: photos.length, docs: docs.length } }
+  // Before 5 AM the person usually hasn't slept, so a "tomorrow" they read
+  // off last evening's messages is the day that has just started.
+  const lateNight = !!body.nowTime && Number(body.nowTime.slice(0, 2)) < 5
+  return { body, ctx: { command, day, photos: photos.length, docs: docs.length, lateNight } }
 }
 
 // Turn the function's answer (status + JSON) into { summary, actions }, or throw.
-export function readPlan(status, data, { command = '', day = todayStr(), photos = 0, docs = 0 } = {}) {
+export function readPlan(status, data, { command = '', day = todayStr(), photos = 0, docs = 0, lateNight = false } = {}) {
   if (status < 200 || status >= 300) {
     if (status === 404) throw new Error('The parse-event function isn’t deployed yet (see AI_SETUP.md).')
     // A photo the gateway rejected before the function saw it has no JSON body.
@@ -351,7 +364,7 @@ export function readPlan(status, data, { command = '', day = todayStr(), photos 
   let actions = applyRepeatDefaults(markInboxAsks(keepAskedReminders(filled.actions, command), command))
   let summary = data.summary || ''
   if (filled.added) summary += ` (+${filled.added} more appointment${filled.added > 1 ? 's' : ''} found on the screenshots.)`
-  if (photos || docs) actions = flagGuessedDates(mergeDuplicateItems(actions), { today: day, command })
+  if (photos || docs) actions = flagGuessedDates(mergeDuplicateItems(actions), { today: day, command, lateNight })
   return { summary, actions }
 }
 
