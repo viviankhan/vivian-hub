@@ -22,10 +22,12 @@ const EDIT_LOG = [
     date: '2026-12-10',
     summary: 'Before bed: when to go to bed for tomorrow morning, an hour ahead',
     changes: [
-      'An hour before your bedtime reminder, a notification says "Hey, check this out." and what tomorrow starts with, like "Tomorrow starts with Coffee with Jillian at 9:00 AM." If two or more things overlap tomorrow, it says so',
-      'Tapping it opens "Before bed": "Bed by 12:05 AM", how long until then, and the steps back from your first thing: when to leave, when to be up, when to be in bed, each with why (the task says to leave 25 min early; how long your mornings usually take; 8½ hours of sleep)',
-      'How long you take to get ready and to travel is worked out from your last mornings: when you woke up and when you left home, from check-ins. It needs 3 mornings. Until then, it says what it doesn\'t know yet instead of guessing',
-      'If tomorrow has tasks that overlap, like a coffee with Jillian at the same time as lab work, it lists them under "These overlap tomorrow" and asks what you want: "Change" either one (it opens tomorrow at that task) or "Leave both"',
+      'An hour before your bedtime reminder, a notification says "Hey, check this out." and what tomorrow starts with, like "Tomorrow starts with Coffee with Jillian at 9:00 AM." If plans overlap tomorrow, it says "Two plans overlap tomorrow." (or "There are overlapping plans tomorrow.")',
+      'Tapping it opens "Before bed" with the answer in big type: "Bed by 12:05 AM (Thu)" (the day shows when it is after midnight), and "2h 35m until bedtime." Under it, the steps, earliest first: "Wake up by", "Leave by", then your first thing, each with where the time comes from ("25 min from this task’s Prep time.", "Based on 9 mornings when you left about 50 min after waking.")',
+      'How long you take to get ready and to travel is worked out from your last mornings: when you woke up and when you left home, from check-ins. It needs 3 mornings. Until then the bedtime is marked "Estimate" and says what is missing',
+      'If "Wake up" on your schedule is after your first thing (a call at 7, wake up at 8), it says so ("Your wake-up is set for 8:00 AM. Call with Sam starts at 7:00 AM."), works the bedtime back from the call, and has "Review wake-up"',
+      'If tomorrow has plans that overlap, like coffee with Jillian at the same time as lab work, they are listed under "Overlapping plans tomorrow" with "What would you like to do?": "Open" either one (it opens tomorrow at that task) or "Keep both for now". They show even when there is nothing in the morning ("No morning plans")',
+      'If tonight’s schedule has a Sleep time that is different, both are shown, with "Review schedule"',
       'If tomorrow morning needs you in bed earlier than usual, the bedtime reminder comes earlier too',
     ]
   },

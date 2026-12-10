@@ -2857,8 +2857,18 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 
 /* ── Before bed (components/Mind.jsx BedSheet) ── */
 .bed-steps { list-style: none; margin: 8px 0 6px; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--text); }
-.bed-steps b { display: inline-block; min-width: 72px; font-weight: 700; }
-.bed-why { color: var(--muted); font-size: 12.5px; }
+.bed-steps b { display: inline-block; min-width: 64px; font-weight: 700; }
+.bed-why { display: block; color: var(--muted); font-size: 12.5px; margin: 1px 0 0 0; }
+/* The deadline is the answer: the strongest type on the sheet. */
+.bed-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mind-ask.bed-by { font-size: 30px; line-height: 1.1; letter-spacing: -.3px; }
+.bed-estimate { border: 1.5px solid var(--border); border-radius: 999px; padding: 3px 9px; font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.bed-note { margin: 8px 0; padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, var(--forest) 6%, transparent); }
+.bed-note .saved-alt { padding: 8px 12px; font-size: 13px; }
+.bed-clash details summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--forest); margin: 2px 0 6px; }
+.bed-clash .saved-actions { display: flex; flex-direction: column; gap: 6px; }
+/* Close stays in reach while the conflicts scroll. */
+.bed-close-row { position: sticky; bottom: 0; background: inherit; padding-bottom: 2px; }
 .bed-clash { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
 .bed-clash-row + .bed-clash-row { margin-top: 8px; }
 /* Night routine lengths in Sleep & evenings */

@@ -25,15 +25,16 @@ let p = bedPlan({ date: '2026-12-09', morning: [coffee], mornings: m })
 assert.equal(p.first.title, 'Coffee with Jillian')
 assert.equal(p.wakeMs, at(10, 7, 45), 'leave 8:35, up 50 min before')
 assert.equal(p.bedMs, at(10, 7, 45) - 510 * MIN, '8½ hours before: 11:15 PM')
-assert.deepEqual(p.steps.map(s => s.text), ['Coffee with Jillian', 'leave', 'up', 'bed'])
-assert.match(p.steps[1].why, /leave 25 min early/)
-assert.match(p.steps[2].why, /50 min after waking \(4 mornings\)/)
+assert.deepEqual(p.steps.map(s => s.text), ['up', 'leave', 'Coffee with Jillian'], 'earliest first; bed is the heading')
+assert.equal(p.steps[1].why, '25 min from this task’s Prep time.')
+assert.equal(p.steps[0].why, 'Based on 4 mornings when you left about 50 min after waking.')
+assert.equal(p.sleepMins, 510)
 assert.deepEqual(p.unknown, [])
 
 // No "leave early" on the task: the usual morning trip stands in.
 p = bedPlan({ date: '2026-12-09', morning: [{ ...coffee, prepMin: null }], mornings: m })
 assert.equal(p.wakeMs, at(10, 7, 50), 'leave 8:40 (20 min trip), up 7:50')
-assert.match(p.steps[1].why, /about 20 min \(4 mornings\)/)
+assert.equal(p.steps[1].why, 'Based on 4 mornings when getting there took about 20 min.')
 
 // Nothing learned yet: it says what it left out instead of guessing.
 p = bedPlan({ date: '2026-12-09', morning: [{ ...coffee, prepMin: null }], mornings: {} })
@@ -43,12 +44,20 @@ assert.deepEqual(p.unknown, ['travel', 'ready'])
 // A wake-up on the schedule is the answer.
 p = bedPlan({ date: '2026-12-09', morning: [{ title: 'Wake up', startMs: at(10, 6, 30), endMs: at(10, 6, 35) }, coffee], mornings: m })
 assert.equal(p.wakeMs, at(10, 6, 30))
-assert.deepEqual(p.steps.map(s => s.text), ['Coffee with Jillian', 'up', 'bed'])
+assert.deepEqual(p.steps.map(s => s.text), ['up', 'Coffee with Jillian'])
+assert.equal(p.conflict, null)
+
+// A wake-up after the first thing is a conflict: the plan works back from the first thing.
+const call = { title: 'Call with Sam', startMs: at(10, 7), endMs: at(10, 7, 30) }
+p = bedPlan({ date: '2026-12-09', morning: [{ title: 'Wake up', startMs: at(10, 8), endMs: at(10, 8, 5) }, call], mornings: m })
+assert.equal(p.conflict.wake.title, 'Wake up'); assert.equal(p.conflict.first.title, 'Call with Sam')
+assert.equal(p.wakeMs, at(10, 6, 10), 'from the call, not the 8 AM wake-up (ready 50 min)')
+assert.ok(p.unknown.includes('conflict'))
 
 // The typed wake-up stands in when it is earlier.
 p = bedPlan({ date: '2026-12-09', morning: [coffee], mornings: m, wake: '07:00' })
 assert.equal(p.wakeMs, at(10, 7))
-assert.match(p.steps.find(s => s.text === 'up').why, /settings/)
+assert.equal(p.steps.find(s => s.text === 'up').why, 'Your wake-up time in settings.')
 assert.equal(p.steps.filter(s => s.text === 'up').length, 1, 'one "up" step')
 
 // Nothing tomorrow morning and no typed wake-up: no plan.

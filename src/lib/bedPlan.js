@@ -3,10 +3,13 @@
 // Why tonight's bedtime is when it is, from tomorrow's schedule and from your
 // own mornings, step by step, so the sheet can show the working:
 //
-//   Coffee with Jillian at 9:00 AM
-//   leave by 8:35   (the task says leave 25 min early)
-//   up by 7:45      (you leave about 50 min after waking: 9 mornings)
-//   bed by 11:15 PM (8½ hours before that)
+//   7:45 AM · Wake up by   (Based on 9 mornings when you left about 50 min after waking.)
+//   8:35 AM · Leave by     (25 min from this task’s Prep time.)
+//   9:00 AM · Coffee with Jillian
+//   and so bed by 11:15 PM, 8½ hours before the wake-up.
+//
+// A "Wake up" on the schedule after the first thing is a conflict (`conflict`):
+// the plan works back from the first thing and the sheet says so.
 //
 // and what overlaps on tomorrow's schedule, so Bloom can ask what to do.
 //
@@ -74,21 +77,23 @@ export function bedPlan({ date, morning = [], mornings: m = {}, wake = '', sleep
   const steps = [], unknown = []
   const wakeRow = am.find(t => WAKE_WORD.test(String(t.title || '')))
   const first = am.find(t => real(t) && !WAKE_WORD.test(String(t.title || '')))
+  // A wake-up after the first thing ("Wake up" at 8, a call at 7) is a
+  // conflict: the plan works back from the call, and says so.
+  const conflict = wakeRow && first && first.startMs < wakeRow.startMs ? { wake: wakeRow, first } : null
   let wakeMs = null
-  if (wakeRow) {
+  if (first) steps.push({ at: first.startMs, text: first.title, why: '' })
+  if (wakeRow && !conflict) {
     wakeMs = wakeRow.startMs
-    if (first) steps.push({ at: first.startMs, text: first.title, why: 'first thing tomorrow' })
-    steps.push({ at: wakeMs, text: 'up', why: `“${wakeRow.title}” is on your schedule` })
+    steps.push({ at: wakeMs, text: 'up', why: `“${wakeRow.title}” is on your schedule.` })
   } else if (first) {
-    steps.push({ at: first.startMs, text: first.title, why: 'first thing tomorrow' })
     const away = !!first.place || Number.isFinite(first.prepMin)
     let leaveMs = null
     if (Number.isFinite(first.prepMin) && first.prepMin > 0) {
       leaveMs = first.startMs - first.prepMin * MIN
-      steps.push({ at: leaveMs, text: 'leave', why: `the task says leave ${first.prepMin} min early` })
+      steps.push({ at: leaveMs, text: 'leave', why: `${first.prepMin} min from this task’s Prep time.` })
     } else if (first.place && m.travel) {
       leaveMs = first.startMs - m.travel.mins * MIN
-      steps.push({ at: leaveMs, text: 'leave', why: `getting somewhere in the morning takes you about ${m.travel.mins} min (${m.travel.n} mornings)` })
+      steps.push({ at: leaveMs, text: 'leave', why: `Based on ${m.travel.n} mornings when getting there took about ${m.travel.mins} min.` })
     } else if (first.place) {
       leaveMs = first.startMs
       unknown.push('travel')
@@ -96,7 +101,7 @@ export function bedPlan({ date, morning = [], mornings: m = {}, wake = '', sleep
     if (away) {
       if (m.ready) {
         wakeMs = leaveMs - m.ready.mins * MIN
-        steps.push({ at: wakeMs, text: 'up', why: `you leave about ${m.ready.mins} min after waking (${m.ready.n} mornings)` })
+        steps.push({ at: wakeMs, text: 'up', why: `Based on ${m.ready.n} mornings when you left about ${m.ready.mins} min after waking.` })
       } else {
         wakeMs = leaveMs
         unknown.push('ready')
@@ -105,22 +110,24 @@ export function bedPlan({ date, morning = [], mornings: m = {}, wake = '', sleep
       wakeMs = first.startMs
       if (m.ready) {
         wakeMs = first.startMs - m.ready.mins * MIN
-        steps.push({ at: wakeMs, text: 'up', why: `you're usually ready about ${m.ready.mins} min after waking (${m.ready.n} mornings)` })
+        steps.push({ at: wakeMs, text: 'up', why: `Based on ${m.ready.n} mornings when you were ready about ${m.ready.mins} min after waking.` })
       } else unknown.push('ready')
     }
+    if (conflict) unknown.push('conflict')
   }
   // The wake-up typed in settings stands in when it is earlier, or when there's nothing else.
   const typed = /^\d{1,2}:\d{2}$/.test(String(wake || '')) ? (() => { const [h, mi] = String(wake).split(':').map(Number); return atHour(date, 24 + h + mi / 60) })() : null
-  if (!wakeRow && typed != null && (wakeMs == null || typed < wakeMs)) {
+  if ((!wakeRow || conflict) && typed != null && (wakeMs == null || typed < wakeMs)) {
     wakeMs = typed
-    steps.push({ at: typed, text: 'up', why: 'your wake-up time in settings' })
+    steps.push({ at: typed, text: 'up', why: 'Your wake-up time in settings.' })
+    // A real wake-up time now: getting ready is inside it.
+    const r = unknown.indexOf('ready'); if (r >= 0) unknown.splice(r, 1)
   }
   if (wakeMs == null) return null
   const bedMs = wakeMs - sleepMins * MIN
-  const hours = sleepMins % 60 === 30 ? `${Math.floor(sleepMins / 60)}½` : String(Math.round(sleepMins / 6) / 10)
-  steps.push({ at: bedMs, text: 'bed', why: `${hours} hours of sleep before that` })
-  const keep = steps.filter(s => s.text !== 'up' || s.at === wakeMs)
-  return { first: first || null, wakeMs, bedMs, steps: keep, unknown }
+  // Earliest first: wake up, leave, the first thing. Bed is the heading, not a step.
+  const keep = steps.filter(s => s.text !== 'up' || s.at === wakeMs).sort((a, b) => a.at - b.at)
+  return { first: first || null, wakeMs, bedMs, sleepMins, steps: keep, unknown, conflict }
 }
 
 // What overlaps on a day's schedule: pairs of timed things that share time.
