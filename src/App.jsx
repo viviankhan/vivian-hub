@@ -2440,6 +2440,7 @@ export default function App() {
     scheduledOn, planVer, placeStops, placeEvents,
     checkins: wlCheckins, persistCheckins: persistWlCheckins,
     effects: wlEffects, episodes: wlEpisodes, persistEpisodes: persistWlEpisodes, log,
+    persistEffects: persistWlEffects, persistEmotionPrefs: persistWlEmotions, game: wlGame, persistGame: persistWlGame,
     addTask: (c) => addCommitment(c, { silent: true }), openUntimedOn,
     emotionPrefs: wlEmotions, timeLogs, addTimeLog: addTimeLog,
     // "It did happen": tick it, the same as tapping its circle on the timeline.

@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'The check-in after a low mood is now the same mood and body sheet as the cloud on Today',
+    changes: [
+      'After a low mood, Bloom used to ask "How is your body feeling?" with only a row of body tags. Now it opens the same sheet you get from the cloud on Today: the clouds for your mood, then "In your body or mind?" with your conditions',
+      'Tap a cloud, tap a condition, and "Log both" saves them together. Either one alone is fine too. They are saved exactly as they are from the cloud on Today',
+      'Not now and Not today work as before',
+    ]
+  },
+  {
+    date: '2026-12-10',
     summary: 'Songs that reach ListenBrainz late now still show up on your timeline',
     changes: [
       'Bloom used to read your listening only from just before the newest song it already had. A song that reached ListenBrainz after a later one had already come through, or a check that stopped partway, left a hole in the Songs lane that never filled in',

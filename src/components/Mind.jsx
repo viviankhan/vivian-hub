@@ -20,6 +20,8 @@
 import { nextQuote, daySignals } from '../lib/blobSays.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import MoodPick from './MoodPick.jsx'
+import { MomentSheet } from './DayRail.jsx'
+import { savePhotos } from '../lib/photos.js'
 import { nudgeFor, sleepPlan, bodyAskFor, appAskFor } from '../lib/mind.js'
 import { setSleepPlan } from '../lib/storage.js'
 import MorningSession, { MorningPrompt } from './MorningSession.jsx'
@@ -37,7 +39,7 @@ import { webByDay, deviceLabel } from '../lib/web.js'
 import { webSyncAvailable, getWebSource, saveWebSource, fetchWebVisits, webStatus } from '../lib/webSync.js'
 import { WebConnect, MusicConnect } from './Connections.jsx'
 import { SONG_STATES, fetchRecent, mergePlays, musicByDay, songSigns, suggestTags, fetchListens, readFrom } from '../lib/music.js'
-import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions, startEpisode, isActive } from '../lib/wellness.js'
+import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions, startEpisode, isActive, endEpisode, setEpisodeIntensity, makeEffect, makeEmotion, applyCheckIn, awardPetals } from '../lib/wellness.js'
 import {
   buildMarks, findNight, recentNights, isLateNight, lateStreak, usualBedOffset, fixedNight, withNightFixes,
   justWoke, dayKeyOf, shiftDay, atHour, fmtClock, fmtOffset, srcWord, clockOffsetMins,
@@ -70,6 +72,7 @@ export function useMindWatch({
   scheduledOn, planVer = null, placeStops = [], placeEvents = [],
   checkins = [], persistCheckins, effects = null, episodes = [], log = [],
   emotionPrefs = null, timeLogs = [], addTimeLog, markDone, persistEpisodes = null, addTask = null, openUntimedOn = null,
+  persistEffects = null, persistEmotionPrefs = null, game = null, persistGame = null,
 }) {
   // ── The synced blob ──────────────────────────────────────────
   const [mind, setMind_] = useState(null)
@@ -564,9 +567,30 @@ export function useMindWatch({
     overlay = <NightReport read={read} today={today} lastNight={lastNight} use={usage[today] || null} songs={music[today] || null} onClose={close} />
   }
   if (!overlay && bodyAsk && !blocked && !morningDue && !session) {
-    const fx = (effects && effects.length ? effects : DEFAULT_EFFECTS).filter(f => !f.hidden)
-    overlay = <BodySheet key={bodyAsk.key} ask={bodyAsk} effects={fx} running={(id) => isActive(episodes, id)}
-      onSave={(ids) => { let next = episodes; for (const id of ids) if (!isActive(next, id)) next = startEpisode(next, id, new Date(), bodyAsk.kind === 'low' ? 'After a low mood' : 'Bloom asked'); if (next !== episodes) persistEpisodes(next); markAnswered(bodyAsk.keys) }}
+    // The same mood-and-body sheet the cloud on Today opens, and it writes the
+    // same records: a check-in for the mood, a running condition for the body.
+    const fxList = effects && effects.length ? effects : DEFAULT_EFFECTS
+    const logBody = (picked) => {
+      const out = bodyRecords({ ...picked, today, episodes, checkins, game, savePhotos })
+      if (out.episodes) persistEpisodes(out.episodes)
+      if (out.checkins && persistCheckins) persistCheckins(out.checkins)
+      if (out.game && persistGame) persistGame(out.game)
+      markAnswered(bodyAsk.keys)
+    }
+    overlay = <BodySheet key={bodyAsk.key} ask={bodyAsk} options={options} effects={fxList} episodes={episodes}
+      onLog={logBody}
+      onEndEffect={(id) => persistEpisodes(endEpisode(episodes, id))}
+      onAddEffect={persistEffects ? (draft) => { if (draft && (draft.name || '').trim()) persistEffects([...fxList, makeEffect(draft)]) } : undefined}
+      onDeleteEffect={persistEffects ? (id) => persistEffects(fxList.map(f => (f.id === id ? { ...f, hidden: true } : f))) : undefined}
+      onAddEmotion={persistEmotionPrefs ? (name, color) => {
+        const nm = (name || '').trim(), prefs = emotionPrefs || { custom: [], hidden: [] }
+        if (!nm || options.some(e => e.name.toLowerCase() === nm.toLowerCase())) return
+        persistEmotionPrefs({ custom: [...(prefs.custom || []), makeEmotion(nm, color)], hidden: prefs.hidden || [] })
+      } : undefined}
+      onDeleteEmotion={persistEmotionPrefs ? (id) => {
+        const prefs = emotionPrefs || { custom: [], hidden: [] }
+        persistEmotionPrefs({ custom: prefs.custom || [], hidden: [...new Set([...(prefs.hidden || []), id])] })
+      } : undefined}
       onLater={() => setSnoozedUntil(Date.now() + SNOOZE_MS)}
       onNever={() => markAnswered([...bodyAsk.keys, `body:${today}:off`])} />
   }
@@ -650,33 +674,53 @@ function AppAskSheet({ ask, before, onSave, onSkip, onLater, onNever }) {
   )
 }
 
-// ── "How is your body feeling?" ────────────────────────────────
-// Tap what applies (it starts that condition now, the same as logging it from
-// the blob), or say it's fine. Nothing is required.
-function BodySheet({ ask, effects, running, onSave, onLater, onNever }) {
-  const [picked, setPicked] = useState([])
-  const toggle = (id) => setPicked(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]))
+// What the body check writes, the same records the cloud on Today writes: a
+// running condition for the body (with its words, photos and strength), and a
+// check-in for the mood, paid the same as one from the cloud. Returns only the
+// lists that changed.
+export function bodyRecords({ mood, condition, today, episodes = [], checkins = [], game = null, now = new Date(), savePhotos = (p) => p || [] }) {
+  const out = {}
+  if (condition && condition.effectId) {
+    const id = condition.effectId
+    let next = startEpisode(episodes, id, now, String(condition.note || '').trim(), savePhotos(condition.photos))
+    if (condition.intensity) next = setEpisodeIntensity(next, id, condition.intensity)
+    if (next !== episodes) out.episodes = next
+  }
+  if (mood && mood.mood != null) {
+    const entry = {
+      id: 'ci-' + now.getTime().toString(36), date: today, mood: mood.mood,
+      ...(mood.fine != null && mood.fine !== mood.mood ? { moodFine: mood.fine } : {}), ...(mood.health != null ? { health: mood.health } : {}),
+      energy: mood.energy != null ? Math.round(mood.energy * 10) / 10 : 3,
+      emotions: mood.emotions || [], note: String(mood.note || '').trim(), photos: savePhotos(mood.photos),
+      ts: now.toISOString(), via: 'body',
+    }
+    const before = (checkins || []).filter(c => c.date === today).length
+    out.checkins = [...(checkins || []), entry]
+    if (game) {
+      if (before === 0) out.game = applyCheckIn(game, { key: today, hasReflection: entry.note.length > 0 }).game
+      else if (before < 5) out.game = awardPetals(game, 3)
+    }
+  }
+  return out
+}
+
+// ── Mind and body, after a low mood or a rough day ─────────────
+// The cloud's own sheet from Today (DayRail.jsx MomentSheet), held in a sheet
+// of Bloom's: tap a cloud, tap a condition, log both at once. Either one alone
+// is enough, and nothing is required.
+export function BodySheet({ ask, options, effects, episodes, onLog, onEndEffect, onAddEffect, onDeleteEffect, onAddEmotion, onDeleteEmotion, onLater, onNever }) {
+  const byId = useMemo(() => new Map(effects.map(f => [f.id, f])), [effects])
   return (
     <div className="mind-scrim">
-      <div className="mind-sheet" role="dialog" aria-label="How is your body feeling?" data-testid="body-sheet">
-        <div className="mind-kicker">Body check</div>
-        <div className="mind-title">How is your body feeling?</div>
-        <div className="mind-sub" data-testid="body-reason">{ask.reason} A rough stretch often comes with something physical. Tap anything that applies.</div>
-        <div className="rail-emos" style={{ marginTop: 10 }}>
-          {effects.map(f => {
-            const on = picked.includes(f.id), going = running(f.id)
-            return (
-              <button key={f.id} type="button" className={`rail-emo ${on || going ? 'on' : ''}`} aria-pressed={on || going} disabled={going} data-testid="body-chip"
-                style={on || going ? { borderColor: f.color, background: `color-mix(in srgb, ${f.color} 16%, #fff)` } : undefined}
-                onClick={() => toggle(f.id)}>
-                <span className="rail-emo-dot" style={{ background: f.color }} />{f.name}{going ? ' · already on' : ''}
-              </button>
-            )
-          })}
-        </div>
-        <button type="button" className="rail-log" data-testid="body-save" onClick={() => onSave(picked)}>
-          {picked.length ? `Log ${picked.length === 1 ? 'it' : 'these'}` : 'Body feels fine'}
-        </button>
+      <div className="mind-sheet" role="dialog" aria-label="How are you, mind and body?" data-testid="body-sheet">
+        <div className="mind-kicker">Check-in</div>
+        <div className="mind-title">How are you, mind and body?</div>
+        {ask.reason && <div className="mind-sub" data-testid="body-reason">{ask.reason}</div>}
+        <div style={{ height: 10 }} />
+        <MomentSheet inSheet onClose={onLater} onLog={onLog} timed={false} isToday dayName="today"
+          emotions={options} onAddEmotion={onAddEmotion} onDeleteEmotion={onDeleteEmotion}
+          effects={effects} episodes={episodes} byId={byId}
+          onEndEffect={onEndEffect} onAddEffect={onAddEffect} onDeleteEffect={onDeleteEffect} />
         <div className="mind-links">
           <button type="button" className="mind-link" data-testid="body-later" onClick={onLater}>Not now</button>
           <button type="button" className="mind-link" data-testid="body-never" onClick={onNever}>Not today</button>
