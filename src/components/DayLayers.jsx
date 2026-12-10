@@ -28,6 +28,10 @@ import { kindOfStop } from '../lib/placeLog.js'
 import { tripMode, modeMeta } from '../lib/ride.js'
 import { feelFor } from '../lib/songFeel.js'
 import { FeelSheet, feelLine } from './NowPlaying.jsx'
+import { InlineIcon, Icon } from './IconPicker.jsx'
+
+// A lane mark is a Bloom icon ("glyph:walk") or a short text mark like ♪.
+const glyphOf = g => typeof g === 'string' && g.startsWith('glyph:') ? <Icon value={g} size={13} style={{ display: 'inline-block' }} /> : g
 
 const KEY = 'bloom_day_layers'
 const EVT = 'bloom-day-layers'
@@ -224,8 +228,8 @@ function Lane({ id, marks, frac, right, onTip, onOpen = null }) {
             onClick={(e) => { e.stopPropagation(); if (onOpen && (m.plays || m.uses)) { onOpen(m); return } onTip({ top: a, right: right + (m.col || 0) * 12 + 30, text: m.lines ? [span(m), ...m.lines].join('\n') : `${m.label} · ${span(m)}` }) }}>
             <span className="layer-trail" />
             {m.cover
-              ? <span className="layer-icon cover">{m.glyph}<img src={m.cover} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none' }} /></span>
-              : <span className="layer-icon">{m.glyph}</span>}
+              ? <span className="layer-icon cover">{glyphOf(m.glyph)}<img src={m.cover} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none' }} /></span>
+              : <span className="layer-icon">{glyphOf(m.glyph)}</span>}
             {m.badge && <span className="layer-badge">{m.badge}</span>}
           </button>
         )
@@ -286,7 +290,7 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
               <button key={'z' + i} type="button" className="layer-sleep" data-testid="layer-sleep" aria-label="Asleep"
                 style={{ top: `${a * 100}%`, height: `max(26px, ${(b - a) * 100}%)` }}
                 onClick={(e) => { e.stopPropagation(); setTip({ top: a, right: rightOf('mood') + 30, text: `Asleep ${clock(z.fullS)} – ${clock(z.fullE)} · ${Math.floor(mins / 60)}h ${mins % 60}m` }) }}>
-                <span className="layer-sleep-moon">🌙</span>
+                <span className="layer-sleep-moon"><InlineIcon id="moon" size={13} /></span>
                 <span className="layer-sleep-z">z<i>z</i><b>z</b></span>
               </button>
             )

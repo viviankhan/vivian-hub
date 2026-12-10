@@ -723,7 +723,7 @@ async function runJob(db: any, req: Request, job: any) {
       // user_id ties the push to the job's owner: the database refuses a device
       // that isn't theirs, so a request can't notify someone else's phone.
       device_id: n.device_id, user_id: job.user_id, tag: String(n.tag || `assistant:${job.id}`).slice(0, 120), at: new Date().toISOString(), sent: false,
-      title: ok && count ? '✨ Suggestions ready' : '✨ Assistant',
+      title: ok && count ? 'Suggestions ready' : 'Assistant',
       body: ok && count ? `${count} suggestion${count > 1 ? 's' : ''} for “${label}” — tap to review.` : `“${label}” needs a look — tap to open your queue.`,
       // Only a path inside Bloom — never a link out to another site.
       url: typeof n.url === 'string' && /^\/(?!\/)/.test(n.url) ? n.url.slice(0, 300) : null,

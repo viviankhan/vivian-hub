@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { InlineIcon } from './components/IconPicker.jsx'
 import {
   isUsingSupabase,
   getCompletions, setCompletion,
@@ -1496,7 +1497,7 @@ export default function App() {
   // looks like it worked (local state updates) but silently reverts on next load.
   // (In-flight kv_store writes are tracked centrally in storage.js's dbSet,
   // which warns before the tab closes/reloads while a save is still pending.)
-  const reportSaveError = err => { console.error(err); alert(`⚠️ ${err.message || err}\n\nThis change was NOT saved to the cloud and may revert. Check your connection and try again.`) }
+  const reportSaveError = err => { console.error(err); alert(`${err.message || err}\n\nThis change was NOT saved to the cloud and may revert. Check your connection and try again.`) }
 
   // Notes save as you type, but the cloud write is debounced: typing a page
   // used to fire one Supabase upsert per keystroke (a real Disk IO / WAL drain).
@@ -2996,7 +2997,7 @@ export default function App() {
           background:'#2C3A34', color:'white', padding: undoToast.action ? '8px 8px 8px 18px' : '10px 18px', borderRadius:999, fontSize:13, fontWeight:600,
           boxShadow:'0 8px 30px rgba(0,0,0,.28)', fontFamily:'DM Sans,sans-serif', maxWidth:'calc(100vw - 32px)',
           display:'flex', alignItems:'center', gap:12, pointerEvents: undoToast.action ? 'auto' : 'none' }}>
-          <span style={{ minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>↩ {undoToast.text}</span>
+          <span style={{ minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}><InlineIcon id="undo" /> {undoToast.text}</span>
           {undoToast.action && (
             <button onClick={runUndo}
               style={{ flexShrink:0, background:'rgba(255,255,255,.16)', color:'white', border:'none', borderRadius:999,

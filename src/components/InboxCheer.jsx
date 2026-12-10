@@ -7,6 +7,7 @@
 // It only says what was recorded: the name, the days, done.
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useRef } from 'react'
+import { InlineIcon } from './IconPicker.jsx'
 import { bloomBurst } from '../lib/bloom.js'
 
 const SHOW_MS = 4500
@@ -30,7 +31,7 @@ export default function InboxCheer({ cheer, onDone }) {
   if (!cheer) return null
   return (
     <div className="inbox-cheer" role="status" data-testid="inbox-cheer" ref={ref} onClick={onDone}>
-      <div className="inbox-cheer-ico" aria-hidden="true">📥</div>
+      <div className="inbox-cheer-ico" aria-hidden="true"><InlineIcon id="inbox" size={30} color="#1F6A7E" /></div>
       <div className="inbox-cheer-body">
         <div className="inbox-cheer-title">{cheer.title}</div>
         <div className="inbox-cheer-line">{cheer.line}</div>

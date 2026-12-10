@@ -13,7 +13,7 @@ import { scanReceipt, receiptScanAvailable } from '../lib/parseReceipt.js'
 import { recordLinksForCats, fieldsForCats, buildTaskEntry, taskEntryId } from '../lib/labels.js'
 import LabelFields from './LabelFields.jsx'
 import ColorSwatchRow from './ColorSwatchRow.jsx'
-import { Icon } from './IconPicker.jsx'
+import { Icon, InlineIcon } from './IconPicker.jsx'
 import {
   DEFAULT_MILEAGE_RATE, DEFAULT_TAX_RATE, CATEGORY_COLORS, makeCategory,
   todayStr, fmtHours, decimalHours, fmtMoney, fmtNumber, fmtDays, num, inRange, prettyDate,
@@ -85,7 +85,7 @@ export default function TrackerFolder({
 
       {(sub === 'summary' || sub === 'entries') && (
         <RangeBar preset={preset} setPreset={setPreset} custom={custom} setCustom={setCustom}
-          right={<button onClick={() => setExportOpen(true)} style={{ ...primaryBtn(), padding: '7px 14px', fontSize: 12.5 }}>⬇ Export</button>} />
+          right={<button onClick={() => setExportOpen(true)} style={{ ...primaryBtn(), padding: '7px 14px', fontSize: 12.5 }}><InlineIcon id="download" /> Export</button>} />
       )}
 
       {sub === 'summary' && <FolderSummary folder={folder} entries={fEntries} allEntries={entries} people={people} rangeText={rangeText} prevEntries={prevEntries} taggedTasks={taggedTasks} recordedTaskIds={recordedTaskIds} />}
@@ -384,7 +384,7 @@ function EntriesView({ folder, entries, allEntries, people, onAdd, onAddMany, on
           {/* Scan a bill/receipt */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14, flexWrap: 'wrap' }}>
             <input type="file" accept="image/*" onChange={e => { onBill(e.target.files?.[0]); e.target.value = '' }} style={{ display: 'none' }} id="trk-bill" />
-            <label htmlFor="trk-bill" style={{ ...primaryBtn(!scanning), display: 'inline-block', background: '#7BBFD4', color: '#0d2a35', opacity: scanning ? .6 : 1, pointerEvents: scanning ? 'none' : 'auto' }}>📷 {receiptScanAvailable ? 'Scan a bill / receipt' : 'Attach a bill / receipt'}</label>
+            <label htmlFor="trk-bill" style={{ ...primaryBtn(!scanning), display: 'inline-block', background: '#7BBFD4', color: '#0d2a35', opacity: scanning ? .6 : 1, pointerEvents: scanning ? 'none' : 'auto' }}><InlineIcon id="camera" /> {receiptScanAvailable ? 'Scan a bill / receipt' : 'Attach a bill / receipt'}</label>
             {f.bill && <img src={f.bill} alt="Bill" style={{ height: 46, borderRadius: 8, border: '1px solid var(--border)' }} />}
             {scanMsg && <span style={{ fontSize: 12, color: scanMsg.startsWith('✓') ? '#155724' : 'var(--muted)' }}>{scanMsg}</span>}
           </div>
@@ -428,7 +428,7 @@ function EntriesView({ folder, entries, allEntries, people, onAdd, onAddMany, on
               <Field label="Work started"><input type="date" value={f.workStart} onChange={e => set('workStart', e.target.value)} style={inputStyle} /></Field>
               <Field label="Work finished"><input type="date" value={f.workEnd} min={f.workStart || undefined} onChange={e => set('workEnd', e.target.value)} style={inputStyle} /></Field>
               <Field label="Miles driven"><input type="number" min="0" step="0.1" value={f.miles} onChange={e => set('miles', e.target.value)} placeholder="0" style={inputStyle} /></Field>
-              {days != null && days >= 0 && <div style={{ alignSelf: 'end', fontSize: 12.5, color: 'var(--muted)', paddingBottom: 10 }}>⏱ Contractor took <b style={{ color: 'var(--text)' }}>{fmtDays(days)}</b></div>}
+              {days != null && days >= 0 && <div style={{ alignSelf: 'end', fontSize: 12.5, color: 'var(--muted)', paddingBottom: 10 }}><InlineIcon id="timer" /> Contractor took <b style={{ color: 'var(--text)' }}>{fmtDays(days)}</b></div>}
             </div>
           )}
 
@@ -895,7 +895,7 @@ function ExportModal({ folder, entries, people, rangeText, onClose }) {
   const setAll = v => setOn(Object.fromEntries(allCols.map(c => [c.id, v])))
   const downloadPdf = () => printReport(buildReportHtml({ title: `${folder.name} — Record`, owner: owner.trim(), rangeText, folder, people, entries: rows, columns: chosen, includeSummary, includeBills }))
   const downloadCsv = () => downloadFile(`${base}.csv`, buildCsv(chosen, rows))
-  const Check = ({ v, oc, children }) => <button onClick={oc} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12.5, padding: '6px 12px', borderRadius: 18, cursor: 'pointer', fontFamily: 'DM Sans,sans-serif', fontWeight: 600, border: `1px solid ${v ? 'var(--teal)' : 'var(--border)'}`, background: v ? '#F0FDFB' : 'white', color: v ? 'var(--teal)' : 'var(--muted)' }}><span>{v ? '☑' : '☐'}</span>{children}</button>
+  const Check = ({ v, oc, children }) => <button onClick={oc} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12.5, padding: '6px 12px', borderRadius: 18, cursor: 'pointer', fontFamily: 'DM Sans,sans-serif', fontWeight: 600, border: `1px solid ${v ? 'var(--teal)' : 'var(--border)'}`, background: v ? '#F0FDFB' : 'white', color: v ? 'var(--teal)' : 'var(--muted)' }}><InlineIcon id={v ? 'checkboxOn' : 'checkboxOff'} />{children}</button>
   const secondaryBtn = { padding: '13px 14px', borderRadius: 11, border: '1px solid var(--border)', background: 'white', color: 'var(--teal)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif', fontWeight: 700, fontSize: 13.5, width: '100%' }
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(20,28,38,.5)', zIndex: 640, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
@@ -918,8 +918,8 @@ function ExportModal({ folder, entries, people, rangeText, onClose }) {
             <Check v={includeSummary} oc={() => setIncludeSummary(v => !v)}>Money summary (PDF)</Check>
             <Check v={includeBills} oc={() => setIncludeBills(v => !v)}>Bill photos (PDF)</Check>
           </div>
-          <button onClick={downloadPdf} style={{ ...primaryBtn(), width: '100%', padding: '14px', marginBottom: 10 }}>⬇ Download PDF</button>
-          <button onClick={downloadCsv} style={secondaryBtn}>⬇ Download editable CSV</button>
+          <button onClick={downloadPdf} style={{ ...primaryBtn(), width: '100%', padding: '14px', marginBottom: 10 }}><InlineIcon id="download" /> Download PDF</button>
+          <button onClick={downloadCsv} style={secondaryBtn}><InlineIcon id="download" /> Download editable CSV</button>
           <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 12, textAlign: 'center', lineHeight: 1.5 }}>The PDF opens a print view (choose “Save as PDF”). The CSV opens in Excel or Google Sheets — fully editable.</div>
         </div>
       </div>

@@ -13,6 +13,7 @@
 // The data is lib/usage.js (app opens and closes the phone reports itself).
 // ─────────────────────────────────────────────────────────────
 import { useState } from 'react'
+import { InlineIcon } from './IconPicker.jsx'
 import { sessionsOnDay, daySummary, appColor, isVideoApp } from '../lib/usage.js'
 import { shiftDay } from '../lib/sleep.js'
 
@@ -70,7 +71,7 @@ export default function ScreenDay({ sessions = [], dateKey }) {
     <section data-testid="screen-day" style={{ margin: '0 0 12px', padding: open ? '11px 14px 13px' : '9px 14px', borderRadius: 16, background: 'var(--card, white)', border: '1px solid var(--border)', fontFamily: 'DM Sans,sans-serif' }}>
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} data-testid="screen-line"
         style={{ display: 'flex', alignItems: 'center', width: '100%', gap: 8, padding: 0, border: 'none', background: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
-        <span aria-hidden="true" style={{ fontSize: 13, flexShrink: 0 }}>📱</span>
+        <span aria-hidden="true" style={{ flexShrink: 0, display: 'inline-flex' }}><InlineIcon id="phoneIphone" size={13} /></span>
         <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 13.5 }}>
           <b style={{ fontWeight: 650, color: 'var(--text)' }}>{hm(day.mins)} on your phone</b>
           {lead && <span style={{ color: 'var(--muted)', fontSize: 12.5 }}> · {lead}</span>}

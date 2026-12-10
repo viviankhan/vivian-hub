@@ -10,6 +10,7 @@
 //     say it's handled.
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useState } from 'react'
+import { InlineIcon } from './IconPicker.jsx'
 import { MOODS } from '../lib/wellness.js'
 import { loadLifelog, snapshot, medAlerts, clearMedAlert, setDayNote, getDayNote } from '../lib/lifelog.js'
 import { useLifelogVersion } from './DayNote.jsx'
@@ -44,7 +45,7 @@ export function MedSkipSheet() {
     <div onClick={justMark} style={{ position:'fixed', inset:0, background:'rgba(20,28,38,.45)', zIndex:700, display:'flex', alignItems:'flex-end', justifyContent:'center' }}>
       <div onClick={e => e.stopPropagation()} data-testid="med-skip-sheet"
         style={{ background:'#F7F6FA', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, padding:'18px 16px calc(20px + env(safe-area-inset-bottom))', boxShadow:'0 -10px 44px rgba(20,40,60,.28)' }}>
-        <div style={{ fontSize:11, letterSpacing:1.3, textTransform:'uppercase', color:'var(--muted)', fontWeight:700 }}>💊 Skipped {skip.title || 'your med'}</div>
+        <div style={{ fontSize:11, letterSpacing:1.3, textTransform:'uppercase', color:'var(--muted)', fontWeight:700 }}><InlineIcon id="capsule" /> Skipped {skip.title || 'your med'}</div>
         <div style={{ fontSize:18, fontWeight:800, color:'var(--text)', marginTop:6, fontFamily:'DM Sans,sans-serif' }}>How are you doing?</div>
         <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginTop:12 }}>
           {MOODS.map(m => (
@@ -78,7 +79,7 @@ export function MedAlerts() {
     <div data-testid="med-alerts" style={{ margin:'0 0 12px', display:'flex', flexDirection:'column', gap:8 }}>
       {alerts.slice(0, 3).map(a => (
         <div key={a.id} style={{ display:'flex', gap:10, alignItems:'flex-start', background:'#FFF4E5', border:'1px solid #F5C98B', borderRadius:14, padding:'10px 12px' }}>
-          <span aria-hidden="true" style={{ fontSize:16, lineHeight:1.3 }}>💊</span>
+          <span aria-hidden="true" style={{ lineHeight:1.3 }}><InlineIcon id="capsule" size={16} /></span>
           <div style={{ flex:1, minWidth:0 }}>
             <div style={{ fontSize:13.5, color:'#5B3A0E', fontWeight:600, lineHeight:1.4, wordBreak:'break-word' }}>{a.text}</div>
             <div style={{ fontSize:11, color:'#8A6A3A', marginTop:2 }}>
@@ -89,7 +90,7 @@ export function MedAlerts() {
             style={{ border:'1px solid #E8B36B', background:'white', color:'#8A5A12', borderRadius:10, padding:'5px 10px', fontSize:12, fontWeight:700, cursor:'pointer', fontFamily:'DM Sans,sans-serif', flexShrink:0 }}>Handled</button>
         </div>
       ))}
-      {alerts.length > 3 && <div style={{ fontSize:11, color:'#8A6A3A' }}>+{alerts.length - 3} more — ask ✨ “what med problems have I noted?”</div>}
+      {alerts.length > 3 && <div style={{ fontSize:11, color:'#8A6A3A' }}>+{alerts.length - 3} more — ask the assistant “what med problems have I noted?”</div>}
     </div>
   )
 }
@@ -118,7 +119,7 @@ export function MedCheckSheet({ pending = [], onAnswer, onLater }) {
       <div data-testid="med-check-sheet" role="dialog" aria-label="Did you take your meds?"
         style={{ background: '#F7F6FA', borderRadius: '22px 22px 0 0', width: '100%', maxWidth: 480, padding: '18px 16px calc(20px + env(safe-area-inset-bottom))', boxShadow: '0 -10px 44px rgba(20,40,60,.28)' }}>
         <div style={{ fontSize: 11, letterSpacing: 1.3, textTransform: 'uppercase', color: 'var(--muted)', fontWeight: 700 }}>
-          💊 {dose.title || 'Your meds'} · {when}{pending.length > 1 ? ` · 1 of ${pending.length}` : ''}
+          <InlineIcon id="capsule" /> {dose.title || 'Your meds'} · {when}{pending.length > 1 ? ` · 1 of ${pending.length}` : ''}
         </div>
         {step === 'ask' ? (<>
           <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--text)', margin: '6px 0 14px', fontFamily: 'DM Sans,sans-serif' }}>Did you take {dose.yesterday ? 'it' : 'your meds'}?</div>

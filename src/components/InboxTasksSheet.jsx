@@ -2,7 +2,7 @@
 // The inbox, as a list: every task with no date that isn't done. Used two ways
 // — as the menu behind the add sheet's "Inbox tasks" bubble (tap a task to
 // schedule it), and as the body of the Inbox dropdown on the Thoughts page.
-import { Icon } from './IconPicker.jsx'
+import { Icon, InlineIcon } from './IconPicker.jsx'
 import { iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
 import { durationLabel } from '../lib/durations.js'
 
@@ -56,7 +56,7 @@ export default function InboxTasksSheet({ tasks = [], categories = [], onPick, o
       <div onClick={e => e.stopPropagation()} role="dialog" aria-label="Inbox tasks"
         style={{ background:'white', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, maxHeight:'80vh', overflowY:'auto', padding:'16px 16px calc(18px + env(safe-area-inset-bottom))', boxShadow:'0 -10px 44px rgba(20,40,60,.28)' }}>
         <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:4 }}>
-          <span style={{ fontSize:16, fontWeight:700, color:'var(--text)', fontFamily:'DM Sans,sans-serif' }}>📥 Inbox tasks</span>
+          <span style={{ fontSize:16, fontWeight:700, color:'var(--text)', fontFamily:'DM Sans,sans-serif' }}><InlineIcon id="inbox" /> Inbox tasks</span>
           <span style={{ fontSize:12, color:'var(--muted)' }}>{tasks.length ? `${tasks.length} unscheduled` : ''}</span>
           <button type="button" onClick={onClose} aria-label="Close"
             style={{ marginLeft:'auto', width:30, height:30, borderRadius:'50%', border:'none', background:'#F1F2F5', color:'var(--muted)', fontSize:14, cursor:'pointer' }}>✕</button>

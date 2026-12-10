@@ -19,17 +19,17 @@
 
 import { modeMeta } from './ride.js'
 export const PLACE_KINDS = [
-  { id: 'home',     label: 'Home',            emoji: '🏠' },
-  { id: 'people',   label: 'Family & friends', emoji: '🫶' },
-  { id: 'work',     label: 'Work',            emoji: '💼' },
-  { id: 'study',    label: 'Study',           emoji: '📚', activity: 'Studying',  verb: 'Studied at' },
-  { id: 'exercise', label: 'Exercise',        emoji: '🏃', activity: 'Exercise',  verb: 'Worked out at' },
-  { id: 'food',     label: 'Food & drink',    emoji: '🍽️', activity: 'Eating out', verb: 'Ate at' },
-  { id: 'health',   label: 'Health',          emoji: '🩺', activity: 'Appointment', verb: 'Appointment at' },
-  { id: 'errand',   label: 'Shops & errands', emoji: '🛒', activity: 'Errands',   verb: 'Errand at' },
-  { id: 'outdoors', label: 'Outdoors',        emoji: '🌳', activity: 'Outdoors',  verb: 'Out at' },
-  { id: 'fun',      label: 'Going out',       emoji: '🎟️', activity: 'Going out', verb: 'Out at' },
-  { id: 'place',    label: 'Somewhere else',  emoji: '📍' },
+  { id: 'home',     label: 'Home',            emoji: 'glyph:house' },
+  { id: 'people',   label: 'Family & friends', emoji: 'glyph:heart' },
+  { id: 'work',     label: 'Work',            emoji: 'glyph:briefcase' },
+  { id: 'study',    label: 'Study',           emoji: 'glyph:book', activity: 'Studying',  verb: 'Studied at' },
+  { id: 'exercise', label: 'Exercise',        emoji: 'glyph:run', activity: 'Exercise',  verb: 'Worked out at' },
+  { id: 'food',     label: 'Food & drink',    emoji: 'glyph:utensils', activity: 'Eating out', verb: 'Ate at' },
+  { id: 'health',   label: 'Health',          emoji: 'glyph:stethoscope', activity: 'Appointment', verb: 'Appointment at' },
+  { id: 'errand',   label: 'Shops & errands', emoji: 'glyph:cart', activity: 'Errands',   verb: 'Errand at' },
+  { id: 'outdoors', label: 'Outdoors',        emoji: 'glyph:tree', activity: 'Outdoors',  verb: 'Out at' },
+  { id: 'fun',      label: 'Going out',       emoji: 'glyph:ticket', activity: 'Going out', verb: 'Out at' },
+  { id: 'place',    label: 'Somewhere else',  emoji: 'glyph:pin' },
 ]
 const BY_ID = new Map(PLACE_KINDS.map(k => [k.id, k]))
 export const kindMeta = (id) => BY_ID.get(id) || BY_ID.get('place')

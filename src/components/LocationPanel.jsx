@@ -9,6 +9,7 @@
 //     do it? Yes ticks it; no sends it to the inbox.
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useState } from 'react'
+import { InlineIcon } from './IconPicker.jsx'
 
 const clock = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 const dayWord = (date) => {
@@ -31,7 +32,7 @@ export function InboxCard({ items = [], onToday, onDone, onRemove }) {
   if (!items.length) return null
   return (
     <section style={{ ...card, borderColor: '#F0D2A8', background: '#FFFBF4' }} data-testid="inbox-card">
-      <div style={head}>📥 Inbox · {items.length} to do</div>
+      <div style={head}><InlineIcon id="inbox" /> Inbox · {items.length} to do</div>
       <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
         {items.every(i => i.reason === 'easier-day') ? 'Plans you set aside for later.' : items.some(i => i.reason === 'easier-day') ? 'Plans that didn’t happen, and ones you set aside for later.' : 'Tasks that needed a place and didn’t happen there.'}
       </div>
@@ -68,7 +69,7 @@ export function DidYouDoSheet({ pending = [], onYes, onNo, onLater }) {
       <div data-testid="did-you-do-sheet" role="dialog" aria-label={`Did you do ${t.title}?`}
         style={{ background: '#F7F6FA', borderRadius: '22px 22px 0 0', width: '100%', maxWidth: 480, padding: '18px 16px calc(20px + env(safe-area-inset-bottom))', boxShadow: '0 -10px 44px rgba(20,40,60,.28)' }}>
         <div style={{ fontSize: 11, letterSpacing: 1.3, textTransform: 'uppercase', color: 'var(--muted)', fontWeight: 700 }}>
-          📍 {dayWord(t.date)} {clock(t.startMs)} · {short(t.place.name)}{pending.length > 1 ? ` · 1 of ${pending.length}` : ''}
+          <InlineIcon id="pin" /> {dayWord(t.date)} {clock(t.startMs)} · {short(t.place.name)}{pending.length > 1 ? ` · 1 of ${pending.length}` : ''}
         </div>
         <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--text)', margin: '6px 0 4px', fontFamily: 'DM Sans,sans-serif' }}>Did you do {t.title}?</div>
         <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 14 }}>Bloom didn’t get a check-in to tell where you were.</div>

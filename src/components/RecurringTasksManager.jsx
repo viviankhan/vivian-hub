@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react'
-import { Icon } from './IconPicker.jsx'
+import { Icon, InlineIcon } from './IconPicker.jsx'
 import TimeField from './TimeField.jsx'
 import AddItemModal from './AddItemModal.jsx'
 import ColorSwatchRow from './ColorSwatchRow.jsx'
@@ -223,7 +223,7 @@ function RoutinesView({ routines, tasks, categories, today, onEditTask, updateRe
                 name, count, delete */}
             <div style={{ display:'flex', alignItems:'center', gap:9, marginBottom:8 }}>
               <button onClick={()=>toggleCollapsed(r.id)} title={isCollapsed?'Expand routine':'Collapse routine'} aria-expanded={!isCollapsed}
-                style={{ background:'none', border:'none', cursor:'pointer', color:'var(--muted)', fontSize:11, padding:'0 2px', flexShrink:0, transform: isCollapsed?'none':'rotate(90deg)', transition:'transform .2s' }}>▶</button>
+                style={{ background:'none', border:'none', cursor:'pointer', color:'var(--muted)', fontSize:11, padding:'0 2px', flexShrink:0, transform: isCollapsed?'none':'rotate(90deg)', transition:'transform .2s' }}><InlineIcon id="play" size={11} /></button>
               <button onClick={()=>setTintOpen(o=>o===r.id?null:r.id)} title="Change film color"
                 style={{ width:24, height:24, borderRadius:7, background:r.tint, border: tintOpen===r.id ? '2px solid var(--text)' : '1px solid rgba(0,0,0,.12)', cursor:'pointer', flexShrink:0, padding:0 }} />
               <input value={r.name} onChange={e=>updateRoutine(r.id,{ name:e.target.value })} aria-label="Routine name"

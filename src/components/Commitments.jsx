@@ -2,7 +2,7 @@
 import { useState, useEffect } from 'react'
 import { findSlots } from '../lib/scheduler.js'
 import { addClockMinutes, spanMinutes } from '../lib/clockSpan.js'
-import { Icon } from './IconPicker.jsx'
+import { Icon, InlineIcon } from './IconPicker.jsx'
 import { shownIconFor } from '../lib/glyphs.jsx'
 import { bloomBurst } from '../lib/bloom.js'
 import AddItemModal from './AddItemModal.jsx'
@@ -427,7 +427,7 @@ function CommitCard({ c, todos, weekState, syncToggle, onDelete, onSchedule, onE
             {past  && !done && <span style={{ fontSize:10, padding:'2px 8px', borderRadius:10, background:'#FBF0F4', color:'#B44A6A', fontWeight:600 }}>PAST DUE</span>}
             {today && !done && <span style={{ fontSize:10, padding:'2px 8px', borderRadius:10, background:'#D4EEF4', color:'#2A7A90', fontWeight:600 }}>TODAY</span>}
             {unscheduled && !done && <span style={{ fontSize:10, padding:'2px 8px', borderRadius:10, background:'#F3F4F6', color:'#6B7280' }}>Unscheduled</span>}
-            {needsTime && !done && <span style={{ fontSize:10, padding:'2px 8px', borderRadius:10, background:'#FAF3EC', color:'#8A6030', fontWeight:500 }}>⏰ No time set</span>}
+            {needsTime && !done && <span style={{ fontSize:10, padding:'2px 8px', borderRadius:10, background:'#FAF3EC', color:'#8A6030', fontWeight:500 }}><InlineIcon id="alarm" /> No time set</span>}
           </div>
         </div>
 
@@ -449,7 +449,7 @@ function CommitCard({ c, todos, weekState, syncToggle, onDelete, onSchedule, onE
               title="Find a time slot for this"
               style={{ fontSize:10, letterSpacing:.5, textTransform:'uppercase', padding:'4px 10px', borderRadius:10, border:'1px solid #A8D8E4', background: showScheduler ? '#4A9EB5' : '#EAF5F8', color: showScheduler ? 'white' : '#2A7A90', cursor:'pointer', fontFamily:'DM Sans, sans-serif', fontWeight:600, whiteSpace:'nowrap' }}
             >
-              {showScheduler ? 'Cancel' : unscheduled ? '🗓 Find time' : '⏰ Find time'}
+              {showScheduler ? 'Cancel' : <><InlineIcon id={unscheduled ? 'calendar' : 'alarm'} /> Find time</>}
             </button>
           )}
           <button onClick={e => { e.stopPropagation(); onEdit(c) }} title="Edit"
@@ -573,7 +573,7 @@ export default function Commitments({ commitments, addCommitment, updateCommitme
   ]
 
   const emptyMessage = {
-    toschedule:  'Nothing waiting to be scheduled — everything with a date & time is on your Calendar and Week. 🎉',
+    toschedule:  'Nothing waiting to be scheduled — everything with a date & time is on your Calendar and Week.',
     pastdue:     'No past-due commitments. Nicely kept up.',
     unscheduled: 'No unscheduled commitments — every item has a date.',
     scheduled:   'Nothing fully scheduled yet. Give an item a date and time and it\'ll show here, on your Calendar, and in your Week.',
@@ -624,7 +624,7 @@ export default function Commitments({ commitments, addCommitment, updateCommitme
                 </span>
               ) : (
                 <button onClick={() => setConfirmClear(true)} style={{ fontSize:11, padding:'5px 12px', borderRadius:20, border:'1px solid #FECACA', background:'#FFF5F5', color:'#991B1B', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600 }}>
-                  🗑 Clear completed ({doneCount})
+                  <InlineIcon id="bin" /> Clear completed ({doneCount})
                 </button>
               )}
             </div>
@@ -641,7 +641,7 @@ export default function Commitments({ commitments, addCommitment, updateCommitme
 
       {visible.length === 0 ? (
         <div style={{ background:'white', borderRadius:12, border:'1px solid var(--border)', padding:24, textAlign:'center' }}>
-          <div style={{ fontSize:28, marginBottom:8 }}>🤝</div>
+          <div style={{ marginBottom:8, color:'var(--muted)' }}><InlineIcon id="handshake" size={28} /></div>
           <div style={{ fontSize:13, color:'var(--muted)' }}>{emptyMessage[filter]}</div>
         </div>
       ) : visible.map(c => (

@@ -4,6 +4,7 @@
 // cover the same date range as the rest of the page.
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useState } from 'react'
+import { InlineIcon } from './IconPicker.jsx'
 import { gatherRecallData } from '../lib/recallData.js'
 import { medAdherence } from '../lib/recall.js'
 import { moodMeta } from '../lib/wellness.js'
@@ -34,7 +35,7 @@ export default function LifeCards({ from, to, phrase }) {
         ) : meds.map(m => (
           <div key={m.id} style={{ padding: '6px 0' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
-              <b>💊 {m.title}</b>
+              <b><InlineIcon id="capsule" /> {m.title}</b>
               <span style={{ color: m.taken < m.due ? '#B45309' : '#2F6B4F', fontWeight: 600 }}>{m.taken}/{m.due} taken</span>
             </div>
             <div style={{ height: 6, borderRadius: 3, background: 'var(--border)', marginTop: 5, display: 'flex', overflow: 'hidden' }}>
