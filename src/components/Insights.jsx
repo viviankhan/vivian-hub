@@ -7,6 +7,7 @@
 // Exports to PDF and editable CSV. Self-contained per-user data.
 // ─────────────────────────────────────────────────────────────
 import { useMemo, useState } from 'react'
+import { InlineIcon } from './IconPicker.jsx'
 import { Glyph } from '../lib/glyphs.jsx'
 import TrackerFolder, { Highlights } from './TrackerFolder.jsx'
 import { TrendColumns, RankedBars, abbrMoney } from './TrackerCharts.jsx'
@@ -127,11 +128,11 @@ export default function Insights({
       <div className="page-sub">Trackers for anything worth recording — a B&amp;B, a rental, freelance. Each keeps categories of income and expenses, your time, contractors and bills, and shows profit, taxes and what’s really yours over any period. Export a tidy record (PDF or editable CSV) anytime.</div>
 
       <RangeBar preset={preset} setPreset={setPreset} custom={custom} setCustom={setCustom}
-        right={folders.length > 0 && <button onClick={() => setExportOpen(true)} style={{ ...primaryBtn(), padding: '7px 14px', fontSize: 12.5 }}>⬇ Export all</button>} />
+        right={folders.length > 0 && <button onClick={() => setExportOpen(true)} style={{ ...primaryBtn(), padding: '7px 14px', fontSize: 12.5 }}><InlineIcon id="download" /> Export all</button>} />
 
       {folders.length === 0 ? (
         <div style={{ ...card, textAlign: 'center', padding: '30px 22px' }}>
-          <div style={{ fontSize: 32, marginBottom: 8 }}>🗂️</div>
+          <div style={{ marginBottom: 8, color: 'var(--muted)' }}><InlineIcon id="folder" size={32} /></div>
           <div className="serif" style={{ fontSize: 20, fontWeight: 700, color: 'var(--forest)', marginBottom: 6 }}>Create your first tracker</div>
           <div style={{ fontSize: 13.5, color: 'var(--muted)', lineHeight: 1.5, maxWidth: 400, margin: '0 auto 16px' }}>
             A tracker is a folder for record-keeping. Pick a template, and it comes with sensible income and expense categories you can log against right away.
@@ -371,8 +372,8 @@ function OverviewExport({ perFolder, people, agg, rangeText, onClose }) {
       <div onClick={e => e.stopPropagation()} style={{ background: 'white', borderRadius: 20, width: '100%', maxWidth: 420, padding: '22px', boxShadow: '0 20px 60px rgba(20,40,60,.3)' }}>
         <div className="serif" style={{ fontSize: 20, fontWeight: 700, color: 'var(--forest)', marginBottom: 4 }}>Export all trackers</div>
         <div style={{ fontSize: 12.5, color: 'var(--muted)', marginBottom: 18 }}>Everything for <b>{rangeText}</b>, across every tracker, with a Tracker column. The CSV opens in Excel or Sheets and is fully editable.</div>
-        <button onClick={downloadPdf} style={{ ...primaryBtn(), width: '100%', padding: '14px', marginBottom: 10 }}>⬇ Combined PDF</button>
-        <button onClick={downloadCsv} style={{ ...btn, width: '100%', marginBottom: 16 }}>⬇ Combined CSV</button>
+        <button onClick={downloadPdf} style={{ ...primaryBtn(), width: '100%', padding: '14px', marginBottom: 10 }}><InlineIcon id="download" /> Combined PDF</button>
+        <button onClick={downloadCsv} style={{ ...btn, width: '100%', marginBottom: 16 }}><InlineIcon id="download" /> Combined CSV</button>
         <button onClick={onClose} style={{ width: '100%', padding: '11px', borderRadius: 11, border: 'none', background: 'transparent', color: 'var(--muted)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif', fontWeight: 600 }}>Close</button>
       </div>
     </div>

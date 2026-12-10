@@ -4,7 +4,7 @@
 //     that does NOT block scheduling tasks within it.
 //   • Vacations / time off — spans that pause recurring tasks (as before).
 import { useState } from 'react'
-import { IconPicker, Icon } from './IconPicker.jsx'
+import { IconPicker, Icon, InlineIcon } from './IconPicker.jsx'
 import DateField from './DateField.jsx'
 import TimeField from './TimeField.jsx'
 import ColorSwatchRow from './ColorSwatchRow.jsx'
@@ -106,7 +106,7 @@ function EventSection({ events, addEvent, deleteEvent }) {
         <div style={{ display:'flex', alignItems:'center', gap:10, padding:'9px 14px', background:'#EAF5F8', border:'1px solid #A8D8E4', borderRadius:10, marginBottom:6 }}>
           <span style={{ fontSize:12, color:'var(--text)', flex:1 }}>Deleted <b>{justDeleted.label}</b>.</span>
           <button onClick={undoDelete}
-            style={{ fontSize:11, padding:'5px 12px', borderRadius:16, border:'none', background:'#4A9EB5', color:'white', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600 }}>↩ Undo</button>
+            style={{ fontSize:11, padding:'5px 12px', borderRadius:16, border:'none', background:'#4A9EB5', color:'white', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600 }}><InlineIcon id="undo" /> Undo</button>
           <button onClick={() => setJustDeleted(null)}
             style={{ background:'none', border:'none', cursor:'pointer', color:'#9CA3AF', fontSize:15, padding:'0 2px' }}>✕</button>
         </div>

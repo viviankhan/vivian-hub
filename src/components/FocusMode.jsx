@@ -4,7 +4,7 @@
 // the time remaining, and Done / Exit controls. Falls back to a count-up
 // stopwatch for tasks that have no fixed end (a start time but no duration).
 import { useState, useEffect } from 'react'
-import { Icon } from './IconPicker.jsx'
+import { Icon, InlineIcon } from './IconPicker.jsx'
 import { deepForWhite, deeper } from '../lib/focusColor.js'
 import FocusSteps from './FocusSteps.jsx'
 
@@ -158,14 +158,14 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
         {onEndNow && !done && (
           <button onClick={() => onEndNow({ elapsedMins: doneMin })}
             style={{ padding:'14px 20px', borderRadius:16, border:`1.5px solid ${btnBorder}`, background:btnBg, color:fg, fontWeight:600, fontSize:15, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
-            ⏹ End now
+            <InlineIcon id="stop" /> End now
           </button>
         )}
         {canPause && (
           paused
             ? <button onClick={() => onResume && onResume()}
                 style={{ padding:'14px 24px', borderRadius:16, border:'none', background:fg, color:bg, fontWeight:700, fontSize:15, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
-                ▶ Resume
+                <InlineIcon id="play" /> Resume
               </button>
             : <button onClick={() => onPause && onPause()}
                 style={{ padding:'14px 22px', borderRadius:16, border:`1.5px solid ${btnBorder}`, background:btnBg, color:fg, fontWeight:600, fontSize:15, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>

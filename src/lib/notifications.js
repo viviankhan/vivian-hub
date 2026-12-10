@@ -482,7 +482,7 @@ function buildReminders(events = [], commitments = [], recurring = []) {
     if (r.medCheck) {
       out.push({
         id: `${r.id}:medcheck`,
-        name: `💊 Did you take ${r.text || 'your meds'}?`,
+        name: `Did you take ${r.text || 'your meds'}?`,
         kind: 'medcheck',
         body: 'Tap to answer in Bloom.',
         at: startMs + MED_CHECK_GRACE_MIN * 60 * 1000,
@@ -625,7 +625,7 @@ function headingFor(reminder, atMs = Date.now()) {
   // End-of-task alert reads as the task finishing right now.
   if (reminder.kind === 'end') return `${reminder.name} finishing now`
   if (reminder.kind === 'medcheck') return reminder.name
-  if (!reminder.startMs) return reminder.name || '🌸 Bloom'
+  if (!reminder.startMs) return reminder.name || 'Bloom'
   const mins = Math.round((reminder.startMs - atMs) / 60000)
   // At (or past) the start — the start alert reads as the task starting now.
   if (mins <= 0) return `${reminder.name} starting now`
@@ -689,7 +689,7 @@ export function notifyArrival(name) {
   if (permissionState() !== 'granted') return
   fire({
     id: 'arrive:' + Date.now(),
-    name: `📍 Started: ${name || 'task'}`,
+    name: `Started: ${name || 'task'}`,
     body: "You've arrived — Bloom started this task's progress.",
     url: BASE,
   })
@@ -701,7 +701,7 @@ export function notifyAssistantReady({ id, label, count }) {
   if (permissionState() !== 'granted') return
   fire({
     id: 'assistant:' + (id || Date.now()),
-    name: '✨ Suggestions ready',
+    name: 'Suggestions ready',
     body: `${count ? `${count} suggestion${count > 1 ? 's' : ''}` : 'Your plan'} for “${label || 'your upload'}” — tap to review.`,
     url: BASE + '?assistant=queue',
   })
@@ -711,7 +711,7 @@ export function notifyAssistantReady({ id, label, count }) {
 export function sendTestNotification() {
   fire({
     id: 'test:' + Date.now(),
-    name: '🌸 Bloom reminders are on',
+    name: 'Bloom reminders are on',
     body: "You'll get a nudge the day before and an hour before what's coming up.",
     url: BASE,
   })

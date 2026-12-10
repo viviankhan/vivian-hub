@@ -34,5 +34,12 @@ for (const [w, id] of Object.entries(g.INTENT_FOR_TESTS)) {
   assert.ok(ICONS[id] || g.hasGlyph(id), `"${w}" points at missing icon "${id}"`)
 }
 
+// Every emoji Bloom swaps for its own icon has a real icon behind it.
+const e = await import('../src/lib/emojiGlyph.js')
+for (const [emo, id] of Object.entries(e.EMOJI_MAP_FOR_TESTS)) assert.ok(ICONS[id], `${emo} points at missing icon "${id}"`)
+assert.equal(e.emojiGlyphId('☀️'), 'sun')
+assert.equal(e.emojiGlyphId('🏃‍♀️'), 'run')
+assert.equal(e.emojiGlyphId('hello'), '')
+
 fs.rmSync(dir, { recursive: true, force: true })
 console.log('icons: ok')

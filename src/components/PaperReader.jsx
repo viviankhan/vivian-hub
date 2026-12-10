@@ -13,6 +13,7 @@
 // swaps the full player bar for a small pill.
 // ─────────────────────────────────────────────────────────────
 import { useState, useEffect, useRef, useCallback, useMemo, Fragment } from 'react'
+import { InlineIcon } from './IconPicker.jsx'
 import { createPortal } from 'react-dom'
 import {
   getPaper, loadProgress, saveProgress, signedAudioUrl, signedFigureUrl,
@@ -499,7 +500,7 @@ export default function PaperReader({ paperId, showText, compact, onBack, onShow
                 title={canPlay || quickAvail ? 'Play from this section' : undefined}>
                 <span className="papers-sec-num">{si + 1}</span>
                 <span className="papers-sec-heading">{sec.heading || `Section ${si + 1}`}</span>
-                {(canPlay || quickAvail) && <span className="papers-sec-play" aria-hidden="true">▶</span>}
+                {(canPlay || quickAvail) && <span className="papers-sec-play" aria-hidden="true"><InlineIcon id="play" /></span>}
               </button>
 
               <div className="papers-body">
@@ -578,8 +579,8 @@ export default function PaperReader({ paperId, showText, compact, onBack, onShow
             onEnded={onEnded} onError={onError} />
           <div className="papers-player-btns">
             <button onClick={() => skip(-SEEK_BACK)} aria-label="Back 15 seconds">↺ 15</button>
-            <button onClick={() => goSection(-1)} aria-label="Previous section">⏮ §</button>
-            <button onClick={() => goSection(1)} aria-label="Next section">§ ⏭</button>
+            <button onClick={() => goSection(-1)} aria-label="Previous section"><InlineIcon id="skipPrev" /> §</button>
+            <button onClick={() => goSection(1)} aria-label="Next section">§ <InlineIcon id="skipNext" /></button>
             <button onClick={() => skip(SEEK_FWD)} aria-label="Forward 30 seconds">30 ↻</button>
           </div>
         </div>
@@ -602,11 +603,11 @@ export default function PaperReader({ paperId, showText, compact, onBack, onShow
             </select>
           </div>
           <div className="papers-player-btns papers-quick-btns">
-            <button onClick={() => quickSection(-1)} aria-label="Previous section">⏮ §</button>
+            <button onClick={() => quickSection(-1)} aria-label="Previous section"><InlineIcon id="skipPrev" /> §</button>
             <button className="papers-quick-play" onClick={() => (quickOn ? quickStop() : quickPlay())} aria-label={quickOn ? 'Pause' : 'Play'}>
-              {quickOn ? '❚❚ Pause' : '▶ Play'}
+              {quickOn ? <><InlineIcon id="pauseBare" /> Pause</> : <><InlineIcon id="play" /> Play</>}
             </button>
-            <button onClick={() => quickSection(1)} aria-label="Next section">§ ⏭</button>
+            <button onClick={() => quickSection(1)} aria-label="Next section">§ <InlineIcon id="skipNext" /></button>
           </div>
           {voices.length > 1 && (
             <select className="papers-voice" value={voiceName} onChange={e => changeVoice(e.target.value)} aria-label="Voice">
@@ -618,7 +619,7 @@ export default function PaperReader({ paperId, showText, compact, onBack, onShow
 
       {compact && ((canPlay && playing) || quickOn) && createPortal(
         <div className="papers-pill" style={{ bottom: navOffset + 12 }}>
-          <button className="papers-pill-toggle" onClick={() => (quickOn ? quickStop() : audioRef.current?.pause())} aria-label="Pause">❚❚</button>
+          <button className="papers-pill-toggle" onClick={() => (quickOn ? quickStop() : audioRef.current?.pause())} aria-label="Pause"><InlineIcon id="pauseBare" /></button>
           <button className="papers-pill-title" onClick={onShowText}>
             {paper.title}
             <span>{quickOn ? 'Quick voice' : formatTime(audioRef.current?.currentTime)} · §{curSection + 1}</span>

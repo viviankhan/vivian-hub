@@ -16,11 +16,11 @@
 import { distanceMeters } from './geofence.js'
 
 export const MODES = [
-  { id: 'walk',  label: 'Walking',      emoji: '🚶', log: 'Walk' },
-  { id: 'car',   label: 'In the car',   emoji: '🚗', log: 'Car ride',  vehicle: true },
-  { id: 'bus',   label: 'On the bus',   emoji: '🚌', log: 'Bus ride',  vehicle: true },
-  { id: 'train', label: 'On the train', emoji: '🚆', log: 'Train ride', vehicle: true },
-  { id: 'bike',  label: 'On your bike', emoji: '🚲', log: 'Bike ride' },
+  { id: 'walk',  label: 'Walking',      emoji: 'glyph:walk', log: 'Walk' },
+  { id: 'car',   label: 'In the car',   emoji: 'glyph:car', log: 'Car ride',  vehicle: true },
+  { id: 'bus',   label: 'On the bus',   emoji: 'glyph:bus', log: 'Bus ride',  vehicle: true },
+  { id: 'train', label: 'On the train', emoji: 'glyph:train', log: 'Train ride', vehicle: true },
+  { id: 'bike',  label: 'On your bike', emoji: 'glyph:bike', log: 'Bike ride' },
 ]
 export const modeMeta = (id) => MODES.find(m => m.id === id) || { id: '', label: 'On the way', emoji: '', log: '' }
 

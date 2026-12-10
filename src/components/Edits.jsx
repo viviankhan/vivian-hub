@@ -27,6 +27,17 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-10',
+    summary: 'Three times as many icons, and Bloom\'s own icons where phone emojis used to be',
+    changes: [
+      'The icon picker has 744 icons now, up from about 240, in the same filled style. Two new groups, Animals and People & Social, and many more for the lab, study, food, travel and home',
+      'More names pick a specific picture on their own: thaw shows a freezer, stain a dye drop, flow a dot plot, Aurora a laser, MCAT a question, climbing a carabiner, laundry a washing machine, and so on, so the same few pictures repeat less',
+      'The pin next to Fixed time, the arrow next to Happens during this and the palette on the icon badge are Bloom icons now, not phone emojis. The same goes for Inbox, folders, the camera, play and skip buttons, download and upload, the places and travel marks, and the menus on Today',
+      'The little flowers that pop when you finish a task are drawn as Bloom icons in each season\'s colours',
+      'If an emoji is saved on a label or task from before, Bloom shows its matching icon in its place',
+    ],
+  },
+  {
+    date: '2026-12-10',
     summary: 'A walk shows a walking person, not a car',
     changes: [
       'Walk to Bravo Espresso showed a car because it started out as a drive and kept the drive\'s picture when it was renamed. When a row\'s name starts with how you get there (walk, drive, bus, bike, train) and its picture shows a different way, the name wins now',
