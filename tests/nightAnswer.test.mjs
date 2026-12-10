@@ -1,0 +1,45 @@
+// Answers to "still using Claude?" (src/lib/webSync.js answerNight / sendNightAnswer):
+// kept on the phone until the cloud has them, sent one at a time, and a newer
+// answer is never cleared by an older send finishing.
+// The functions are taken from the file as text and run with a fake cloud and storage.
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+const src = readFileSync(fileURLToPath(new URL('../src/lib/webSync.js', import.meta.url)), 'utf8')
+const from = src.indexOf('const NIGHT_PENDING')
+const to = src.indexOf('\n}\n', src.indexOf('async function sendNightAnswerNow')) + 3
+const body = src.slice(from, to).replace(/export /g, '')
+
+let pass = 0, fail = 0
+const ok = (n, c, x = '') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, x) } }
+
+function setup() {
+  const store = new Map()
+  const localStorage = { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) }
+  const calls = []   // each upsert waits until the test settles it
+  const supabase = { from: () => ({ upsert: (row) => new Promise(res => calls.push({ row, res })) }) }
+  const fns = new Function('localStorage', 'supabase', `${body}; return { answerNight, sendNightAnswer }`)(localStorage, supabase)
+  return { ...fns, store, calls }
+}
+const tick = () => new Promise(r => setTimeout(r, 0))
+
+console.log('\n— an older send finishing does not clear a newer answer —')
+{
+  const { answerNight, sendNightAnswer, store, calls } = setup()
+  store.set('vivian_night_answer_pending', JSON.stringify({ reply: 'urgent' }))
+  const older = sendNightAnswer(); await tick()
+  const newer = answerNight('tomorrow', 'Bloom'); await tick()
+  ok('only one send at a time', calls.length === 1, calls.length)
+  calls[0].res({ error: null }); await older; await tick()
+  ok('the newer answer is still kept after the older one lands', JSON.parse(store.get('vivian_night_answer_pending') || 'null')?.reply === 'tomorrow')
+  ok('and it is sent next', calls.length === 2 && calls[1].row.reply === 'tomorrow', calls.map(c => c.row.reply))
+  calls[1].res({ error: { message: 'offline' } })
+  ok('it failed', (await newer) === false)
+  ok('so it is still kept to try again', JSON.parse(store.get('vivian_night_answer_pending') || 'null')?.reply === 'tomorrow')
+  const again = sendNightAnswer(); await tick()
+  calls[2].res({ error: null })
+  ok('sent once back online', (await again) === true && !store.has('vivian_night_answer_pending'))
+}
+
+console.log(`\n${pass} passed, ${fail} failed`)
+if (fail) process.exit(1)

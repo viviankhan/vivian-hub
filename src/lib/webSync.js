@@ -68,16 +68,24 @@ export async function answerNight(reply, note = '', until = null) {
   try { localStorage.setItem(NIGHT_PENDING, JSON.stringify(row)) } catch {}
   return sendNightAnswer()
 }
-// Sends a kept answer (on open, and when the phone is back online).
-export async function sendNightAnswer() {
-  let row = null
-  try { row = JSON.parse(localStorage.getItem(NIGHT_PENDING) || 'null') } catch {}
+// Sends a kept answer (on open, and when the phone is back online). One send
+// at a time, so an older answer can't land after a newer one; and the kept
+// answer is cleared only if it is still the one that was sent.
+let nightSending = Promise.resolve()
+export function sendNightAnswer() {
+  const run = nightSending.then(sendNightAnswerNow, sendNightAnswerNow)
+  nightSending = run.catch(() => {})
+  return run
+}
+async function sendNightAnswerNow() {
+  let raw = null, row = null
+  try { raw = localStorage.getItem(NIGHT_PENDING); row = JSON.parse(raw || 'null') } catch {}
   if (!row) return true
   if (!supabase) return true
   try {
     const { error } = await supabase.from('night_watch').upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
     if (error) return false
   } catch { return false }
-  try { localStorage.removeItem(NIGHT_PENDING) } catch {}
+  try { if (localStorage.getItem(NIGHT_PENDING) === raw) localStorage.removeItem(NIGHT_PENDING) } catch {}
   return true
 }
