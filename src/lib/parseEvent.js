@@ -179,6 +179,18 @@ export function markInboxAsks(actions, command = '', day = todayStr()) {
   const asks = parts.filter(p => p.asks)
   // An Inbox part that is about none of the tasks is about all of them.
   const forAll = asks.some(p => !p.one && !p.ties.length)
+  // The parts asking for the Inbox that are about this task: by name, or by
+  // naming no task at all (about every one), or the only task there is.
+  // [] = named only where the Inbox wasn't asked for; null = could be this
+  // task or another.
+  const aboutOf = (a) => {
+    const mine = parts.filter(p => p.one === a)
+    return mine.some(p => p.asks) ? mine.filter(p => p.asks)
+      : asks.some(p => p.ties.includes(a)) ? null
+      : forAll ? asks.filter(p => !p.one && !p.ties.length)
+      : mine.length ? []
+      : creates.length === 1 ? asks : null
+  }
   return (actions || []).map(a => {
     if (!a || a.kind !== 'create') return a
     const keep = !!a.time || !!a.repeat
@@ -188,23 +200,18 @@ export function markInboxAsks(actions, command = '', day = todayStr()) {
       const asked = askedDate(a, day)
       const withDay = { ...a, date: asked || '' }
       delete withDay.inbox; delete withDay.forDate
-      // Only "saved task" was said (it may mean a reusable copy): ask, offering that day.
-      if (INBOX_WORDS.test(String(command || '')) && !INBOX_SURE.test(String(command || ''))) return { ...withDay, inboxUnsure: true }
-      return intoInbox(withDay)
+      // No Inbox words at all (the function read "for someday" or the like): trust it.
+      if (!asks.length) return intoInbox(withDay)
+      // Otherwise this task's own part decides: a sure Inbox ask moves it;
+      // "saved task" alone, or no part clearly about it, asks (Codex, #141).
+      const about = aboutOf(a)
+      return about && about.some(p => p.sure) ? intoInbox(withDay) : { ...withDay, inboxUnsure: true }
     }
     if (!asks.length || keep) return a
-    const unsure = { ...a, inboxUnsure: true }
-    // The parts asking for the Inbox that are about this task: by name, or
-    // by naming no task at all (about every one), or the only task there is.
-    const mine = parts.filter(p => p.one === a)
-    const about = mine.some(p => p.asks) ? mine.filter(p => p.asks)
-      : asks.some(p => p.ties.includes(a)) ? null
-      : forAll ? asks.filter(p => !p.one && !p.ties.length)
-      : mine.length ? []
-      : creates.length === 1 ? asks : null
-    if (about === null) return unsure            // could be this task or another: ask
-    if (!about.length) return a                  // named only where the Inbox wasn't asked for
-    return about.some(p => p.sure) ? intoInbox(a) : unsure   // only "saved task": ask
+    const about = aboutOf(a)
+    if (about === null) return { ...a, inboxUnsure: true }   // could be this task or another: ask
+    if (!about.length) return a                             // named only where the Inbox wasn't asked for
+    return about.some(p => p.sure) ? intoInbox(a) : { ...a, inboxUnsure: true }   // only "saved task": ask
   })
 }
 

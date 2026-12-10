@@ -183,8 +183,9 @@ function ActionEditor({ action, categories, onSave, onCancel }) {
     if (Array.isArray(d.subtasks)) out.subtasks = d.subtasks.filter(s => (s.text || '').trim()).map(s => ({ ...s, text: s.text.trim() }))
     if (Array.isArray(d.details)) out.details = d.details.map(x => String(x).trim()).filter(Boolean)
     out.reminders = [...new Set(d.reminders)].sort((a, b) => a - b)
-    // Saving the editor settles where it goes, so the review stops asking.
-    delete out.inboxUnsure
+    // Saving the editor settles where it goes only once one is chosen: the
+    // Inbox, or a day. A title change alone leaves the question open.
+    if (out.inbox || out.date) delete out.inboxUnsure
     onSave(out)
   }
 

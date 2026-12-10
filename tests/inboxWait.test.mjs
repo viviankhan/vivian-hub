@@ -128,3 +128,12 @@ console.log('inboxWait: ok')
   // "inbox/saved" is sure.
   assert.equal(server('make it a 20 minute inbox/saved task').inbox, true)
 }
+
+// Both marked by the function, one asked for clearly, one only as a "saved task" (Codex).
+{
+  const r = P.readPlan(200, { actions: [
+    { kind: 'create', title: 'File notes', inbox: true, date: '', time: '', description: '' },
+    { kind: 'create', title: 'Bus ride', inbox: true, date: '', time: '', description: '' },
+  ] }, { command: 'Put File notes in my inbox, and make Bus ride a saved task', day: '2026-12-09' }).actions
+  assert.deepEqual(r.map(a => [a.title, !!a.inbox, !!a.inboxUnsure]), [['File notes', true, false], ['Bus ride', false, true]], 'each by its own part')
+}
