@@ -75,6 +75,14 @@ eq('routine not tracked: a “Brush teeth” task is a task', tonightLeft({ now,
 const sched = tonightLeft({ now, bedMs, rows: [{ id: 'bt', title: 'Brush teeth', startMs: at(9, 23, 30), endMs: at(9, 23, 40), done: false }], items: ['teeth'], lengths })
 eq('tracked: one Brush teeth, with the scheduled length', [sched.care.map(c => [c.title, c.mins]), sched.tasks.length], [[['Brush teeth', 10]], 0])
 
+// Codex: a task that only mentions sleep is still a task; a Sleep task isn't.
+const physio = tonightLeft({ now: at(9, 21), bedMs: at(9, 23), items: [], lengths, rows: [
+  { id: 'rp', title: 'Review sleep physiology', startMs: at(9, 21, 30), endMs: at(9, 22, 30), done: false },
+  { id: 'sl', title: 'Sleep', startMs: at(9, 22, 45), endMs: at(10, 7), done: false },
+  { id: 'bt', title: 'Bedtime', startMs: at(9, 22, 50), endMs: at(9, 23), done: false },
+  { id: 'nap', title: 'Nap', cat: 'sleep', startMs: at(9, 21), endMs: at(9, 21, 20), done: false }] })
+eq('“Review sleep physiology” counts; Sleep, Bedtime and the Sleep category don’t', [physio.tasks.map(t => t.id), physio.freeMins], [['rp'], 60])
+
 console.log('\n— words —')
 eq('two', listWords(['Shower', 'MCAT study']), 'Shower and MCAT study')
 eq('three', listWords(['Shower', 'Teeth', 'MCAT study']), 'Shower, Teeth and MCAT study')

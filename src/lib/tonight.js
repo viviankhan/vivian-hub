@@ -18,6 +18,7 @@
 // Pure: tests/tonight.test.mjs.
 // ─────────────────────────────────────────────────────────────
 import { CARE_ITEMS } from './careRoutine.js'
+import { isSleepTask } from './goodnight.js'
 
 const MIN = 60000
 // Starting guesses, in minutes, until you set one or Bloom has 3 to learn from.
@@ -38,7 +39,6 @@ const EVENING_MS = 8 * 3600000
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b); const n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2 }
 // Done by you: a task Bloom ticks by the clock (inside a block, auto-complete) is `assumed`, and isn't.
 const isDone = (t) => !!(t && t.done && !t.assumed)
-const SLEEPISH = /\b(sleep|bed ?time|go to bed|wake ?up)\b/i
 
 export function careLengths({ history = [], set = {} } = {}) {
   const out = {}
@@ -88,7 +88,7 @@ export function tonightLeft({ now, bedMs, rows = [], items = BEDTIME_CARE, recor
     if (!t || isDone(t) || t.block || !Number.isFinite(t.startMs) || !Number.isFinite(t.endMs)) continue
     // A routine task counted above (or ticked in the routine) isn't counted twice;
     // anything else, a second shower or a Dinner the bedtime routine doesn't cover, is a task.
-    if (accounted(t) || SLEEPISH.test(String(t.title || '')) || String(t.cat || '').toLowerCase() === 'sleep') continue
+    if (accounted(t) || isSleepTask(t)) continue
     if (t.startMs >= bedMs || t.endMs <= now) continue
     // What is left of it, even past bedtime: the overrun shows in freeMins.
     const mins = Math.round((t.endMs - Math.max(t.startMs, now)) / MIN)

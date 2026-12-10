@@ -55,10 +55,11 @@ export function bedMsFor(date, bedtime) {
 // merely has the word in it ("Buy a bed", "Sleep lecture").
 const SLEEP_LABEL = /^\s*(sleep|bed|bedtime|lights out|go to (sleep|bed)|wind down)\s*$/i, WAKE_WORD = /\b(wake|wake-?up|get up|alarm)\b/i
 // A sleep period on tonight's schedule (6 PM to 6 AM), the first one, or null.
+// A sleep task: in the Sleep category, or named just that ("Sleep", "Bedtime"), not one that mentions it.
+export const isSleepTask = (t) => !!t && (String(t.cat || '').toLowerCase() === 'sleep' || /^sleep$/i.test(String(t.catName || '').trim()) || SLEEP_LABEL.test(String(t.title || '')))
 export function scheduledSleep({ date, tonight = [], morning = [] } = {}) {
   const eve = atHour(date, 18), dawn = atHour(date, 30), timed = (t) => t && Number.isFinite(t.startMs)
-  const isSleep = (t) => String(t.cat || '').toLowerCase() === 'sleep' || /^sleep$/i.test(String(t.catName || '').trim()) || SLEEP_LABEL.test(String(t.title || ''))
-  return [...tonight, ...morning].filter(t => timed(t) && t.startMs >= eve && t.startMs < dawn && isSleep(t)).sort((x, y) => x.startMs - y.startMs)[0] || null
+  return [...tonight, ...morning].filter(t => timed(t) && t.startMs >= eve && t.startMs < dawn && isSleepTask(t)).sort((x, y) => x.startMs - y.startMs)[0] || null
 }
 export function sleepAskMs({ date, tonight = [], morning = [], wake = '' } = {}) {
   const timed = (t) => t && Number.isFinite(t.startMs)
