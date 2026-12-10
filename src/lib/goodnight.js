@@ -51,20 +51,66 @@ export function bedMsFor(date, bedtime) {
 //      neither, or when it is earlier than the morning's first thing.
 // null when there is none of these: Bloom doesn't guess.
 //   tonight, morning — schedule rows for `date` and the day after: [{ title, cat, catName, startMs, block }]
-const SLEEP_WORD = /\b(sleep|bed|bedtime|lights out)\b/i, WAKE_WORD = /\b(wake|wake-?up|get up|alarm)\b/i
-export function sleepAskMs({ date, tonight = [], morning = [], wake = '' } = {}) {
+const SLEEP_WORD = /\b(sleep|bed|bedtime|lights out)\b/i, WAKE_WORD = /\b(wake|wake-?up|get up|alarm|rise and shine)\b/i
+export function sleepAskMs({ date, tonight = [], morning = [], wake = '', readyMins = 0 } = {}) {
   const eve = atHour(date, 18), dawn = atHour(date, 30), timed = (t) => t && Number.isFinite(t.startMs)
   const isSleep = (t) => String(t.cat || '').toLowerCase() === 'sleep' || /^sleep$/i.test(String(t.catName || '').trim()) || (SLEEP_WORD.test(String(t.title || '')) && !WAKE_WORD.test(String(t.title || '')))
   const period = [...tonight, ...morning].filter(t => timed(t) && t.startMs >= eve && t.startMs < dawn && isSleep(t)).sort((x, y) => x.startMs - y.startMs)[0]
   if (period) return period.startMs
-  const am = morning.filter(t => timed(t) && t.startMs >= atHour(date, 28) && t.startMs < atHour(date, 39)).sort((x, y) => x.startMs - y.startMs)
-  const up = am.find(t => WAKE_WORD.test(String(t.title || ''))) || am.find(t => !t.block)
-  const planned = up ? up.startMs - SLEEP_BEFORE_WAKE_MIN * MIN : null
-  const clock = sleepClock(wake), typed = clock ? bedMsFor(date, clock) : null
-  // A wake-up written on the schedule is the answer; the typed time only stands in for one.
-  if (up && WAKE_WORD.test(String(up.title || ''))) return planned
-  if (typed == null) return planned
-  return planned == null ? typed : Math.min(typed, planned)
+  const up = wakeFor({ date: shiftDay(date, 1), morning, wake, readyMins })
+  return up ? up.at - SLEEP_BEFORE_WAKE_MIN * MIN : null
+}
+
+// When you wake on the morning of `date`: the time the alarm is for. Read in
+// this order:
+//   1. a wake-up on the schedule (wake up / get up / alarm / rise and shine),
+//      4 AM to 3 PM: its start, whatever else is set.
+//   2. the morning's first timed thing, less `readyMins` to get ready, or the
+//      time typed in settings (`wake`, 'HH:MM'), whichever is earlier.
+// null when there is none of these: Bloom doesn't guess.
+//   morning — schedule rows for `date`: [{ title, startMs, block }]
+// → { at, from: 'schedule' | 'first' | 'typed', title } | null
+export function wakeFor({ date, morning = [], wake = '', readyMins = 0 } = {}) {
+  const day = atHour(date, 0)
+  if (!Number.isFinite(day)) return null
+  const am = (morning || []).filter(t => t && Number.isFinite(t.startMs) && t.startMs >= atHour(date, 4) && t.startMs < atHour(date, 15)).sort((a, b) => a.startMs - b.startMs)
+  const named = am.find(t => WAKE_WORD.test(String(t.title || '')))
+  if (named) return { at: named.startMs, from: 'schedule', title: String(named.title) }
+  const first = am.find(t => !t.block)
+  const ready = Math.max(0, Number(readyMins) || 0)
+  const fromFirst = first ? { at: first.startMs - ready * MIN, from: 'first', title: String(first.title || '') } : null
+  const [wh, wm] = String(wake || '').split(':').map(Number)
+  const typed = HHMM.test(String(wake || '')) && wh < 24 && wm < 60 ? { at: atHour(date, wh + wm / 60), from: 'typed', title: '' } : null
+  if (!fromFirst) return typed
+  if (!typed) return fromFirst
+  return typed.at <= fromFirst.at ? typed : fromFirst
+}
+
+// The next time you wake, from `now`: this morning's if it is still ahead,
+// otherwise tomorrow's.  rowsOn(date) → schedule rows for that day.
+export function nextWake({ now = Date.now(), rowsOn = () => [], wake = '', readyMins = 0 } = {}) {
+  const today = dayKeyOf(now)
+  for (const date of [today, shiftDay(today, 1)]) {
+    const w = wakeFor({ date, morning: rowsOn(date), wake, readyMins })
+    if (w && w.at > now) return { ...w, date }
+  }
+  return null
+}
+
+// A time as a Shortcut reads it: '7:30 AM'. Plain spaces, no locale quirks
+// (some browsers put a narrow no-break space before AM, which Shortcuts may
+// not read as a time).
+export function alarmLabel(ms) {
+  if (!Number.isFinite(ms)) return ''
+  const d = new Date(ms), h = d.getHours(), m = d.getMinutes()
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
+}
+
+// The link that runs a Shortcut by name, with text handed to it as its input
+// (Apple: shortcuts://run-shortcut?name=…&input=text&text=…).
+export function shortcutRunLink(name, text = '') {
+  const base = `shortcuts://run-shortcut?name=${encodeURIComponent(String(name || '').trim())}`
+  return text ? `${base}&input=text&text=${encodeURIComponent(text)}` : base
 }
 
 // Is it time? → { date, at, bedMs } for the day being closed, or null.
@@ -94,10 +140,47 @@ export function upcomingGoodnights({ now = Date.now(), bedtime = '', days = 7, s
 }
 
 // ── The coin ───────────────────────────────────────────────────
-// A memento of the day, not a score for it: every day's coin is the same
-// brushed silver unless you give one another finish. Gold and rose are kept
-// as finishes, not as ranks.
+// Vivian (2026-12-10): "make the coins special to each day, and that includes
+// like color. And if you get everything done, the coin is like cooler."
+// So each day's coin has its own color and rim pattern, worked out from the
+// date (coinLook), and a day where everything planned was done gets the
+// finished-day coin: a gold rim, a deeper color and a rainbow sheen.
+// `metal` is kept on old coins but no longer decides the look.
 export const METALS = ['silver', 'gold', 'rose']
+export const COIN_PATTERNS = ['beads', 'reeded', 'rays', 'rings', 'petals']
+
+// A whole-number day count for 'YYYY-MM-DD' (days since 1970-01-01), or null.
+const dayNumber = (date) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date || ''))
+  return m ? Math.round(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000) : null
+}
+// The look of one day's coin. The color steps round the color wheel by the
+// golden angle from one day to the next, so days side by side never look
+// alike and the colors don't repeat in a pattern you'd notice. The rim
+// pattern and the angle it's turned to come from the date too.
+//   full — everything planned that day was done: deeper color, gold rim
+// → { hue, pattern, turn, full, vars: { '--m-hi', '--m-1', '--m-2', '--m-3', '--m-ink', '--glow' } } | null
+export function coinLook(date, { full = false } = {}) {
+  const n = dayNumber(date)
+  if (n == null) return null
+  const hue = Math.round(((n * 137.508) % 360 + 360) % 360)
+  const mix = ((n * 2654435761) >>> 0)                     // a scrambled copy of the day, for the pattern
+  const pattern = COIN_PATTERNS[mix % COIN_PATTERNS.length]
+  const turn = (mix >>> 8) % 360
+  const s = full ? 72 : 34
+  const hsl = (sat, light) => `hsl(${hue} ${sat}% ${light}%)`
+  return {
+    hue, pattern, turn, full: !!full,
+    vars: {
+      '--m-hi': hsl(Math.min(100, s + 10), full ? 92 : 95),
+      '--m-1': hsl(s, full ? 76 : 83),
+      '--m-2': hsl(s, full ? 58 : 66),
+      '--m-3': hsl(Math.min(100, s + 6), full ? 36 : 44),
+      '--m-ink': hsl(Math.min(100, s + 12), full ? 20 : 24),
+      '--glow': `hsl(${hue} 95% 62% / .55)`,
+    },
+  }
+}
 // What a symbol is called, said literally: 'glyph:book' → 'Book'.
 export const glyphLabel = (glyph) => {
   const id = String(glyph || '').replace(/^glyph:/, '').replace(/[-_]+/g, ' ').trim()
@@ -105,7 +188,7 @@ export const glyphLabel = (glyph) => {
 }
 export const normalizeBadge = (b) => {
   if (!b || typeof b !== 'object' || typeof b.glyph !== 'string' || !b.glyph) return null
-  return { glyph: b.glyph, metal: METALS.includes(b.metal) ? b.metal : 'silver', why: String(b.why || glyphLabel(b.glyph)), at: Number(b.at) || 0 }
+  return { glyph: b.glyph, metal: METALS.includes(b.metal) ? b.metal : 'silver', full: b.full === true, why: String(b.why || glyphLabel(b.glyph)), at: Number(b.at) || 0 }
 }
 // Symbols always offered, after the ones the day's own tasks suggest.
 const STOCK_SYMBOLS = ['glyph:moon', 'glyph:star', 'glyph:heart', 'glyph:sun']
@@ -198,7 +281,8 @@ export function parseLiftReply(text) {
 //   liftLines:  your own lines per kind of day { kind: [..] } (see LIFT_KINDS), or null
 //   glyphOf:    (title) → 'glyph:<id>' | null, only when the title clearly means one
 //               (lib/glyphs.jsx confidentGlyph)
-// → { date, lines: [..] (0–3), lift, kind, badge: { glyph, metal, why }, choices: [{ glyph, why }] }
+// → { date, lines: [..] (0–3), lift, kind, finished, badge: { glyph, metal, why, full }, choices: [{ glyph, why }] }
+//   finished / badge.full — everything planned that is over by `now` was done, nothing untimed is open, and at least one thing was done
 export function dayRecap({ date, tasks = [], checkins = [], activities = [], loggedDone = 0, openUntimed = 0, now = Date.now(), glyphOf = () => null, liftLines = null } = {}) {
   const planned = (tasks || []).filter(t => t && !t.block)
   // A task ticked by the clock (t.assumed: a routine step, something inside a
@@ -206,7 +290,10 @@ export function dayRecap({ date, tasks = [], checkins = [], activities = [], log
   const done = planned.filter(t => t.done && (!t.assumed || (t.endMs ?? t.startMs) <= now))
   const logged = done.length ? 0 : Math.max(0, Math.floor(Number(loggedDone) || 0))
   const anyDone = done.length > 0 || logged > 0
-  const allDone = planned.length > 0 && done.length === planned.length && !(Number(openUntimed) > 0)
+  // What is still ahead tonight (sleep, winding down, anything not over yet)
+  // can't have been missed, so it doesn't stop the day counting as finished.
+  const due = planned.filter(t => done.includes(t) || (t.endMs ?? t.startMs) <= now)
+  const allDone = done.length > 0 && done.length === due.length && !(Number(openUntimed) > 0)
   const moods = (checkins || []).filter(c => c && c.date === date && (c.moodFine ?? c.mood) != null)
     .map(c => Number(c.moodFine ?? c.mood)).filter(Number.isFinite)
   const avg = mean(moods)
@@ -226,12 +313,12 @@ export function dayRecap({ date, tasks = [], checkins = [], activities = [], log
   // given any (liftLines). Otherwise a quote (lib/blobSays.js), not a line
   // Bloom made up. Vivian (2026-12-09): "It doesn't feel good to read generic
   // bullshit lines."
-  const ratio = planned.length ? done.length / planned.length : 0
+  const ratio = due.length ? done.length / due.length : 0
   const kind = heavy && anyDone ? 'heavyDone' : heavy ? 'heavy' : allDone ? 'allDone' : ratio >= 0.6 ? 'mostDone' : anyDone ? 'someDone' : (moods.length || acts.length) ? 'cared' : 'quiet'
   const mine = Array.isArray(liftLines?.[kind]) && liftLines[kind].length ? liftLines[kind] : null
   const lift = mine ? pick(mine, date).replaceAll('{it}', top || 'what you did') : ''
   // What the quote is matched on (lib/blobSays.js daySignals); the sheet picks it.
-  const signals = mine ? null : { done: done.map(t => t.title), open: planned.filter(t => !done.includes(t)).map(t => t.title), low: heavy, night: true }
+  const signals = mine ? null : { done: done.map(t => t.title), open: due.filter(t => !done.includes(t)).map(t => t.title), low: heavy, night: true }
 
   // The symbol: a finished task's own icon, or one its title clearly means,
   // weighted by the time it took; otherwise the moon. The rest are offered
@@ -244,5 +331,5 @@ export function dayRecap({ date, tasks = [], checkins = [], activities = [], log
   const suggested = glyphs[0] || 'glyph:moon'
   for (const g of STOCK_SYMBOLS) if (!glyphs.includes(g)) glyphs.push(g)
   const choices = glyphs.slice(0, 6).map(glyph => ({ glyph, why: glyphLabel(glyph) }))
-  return { date, lines: lines.slice(0, 3), lift, signals, kind, badge: { glyph: suggested, why: glyphLabel(suggested), metal: 'silver' }, choices }
+  return { date, lines: lines.slice(0, 3), lift, signals, kind, finished: allDone, badge: { glyph: suggested, why: glyphLabel(suggested), metal: 'silver', full: allDone }, choices }
 }

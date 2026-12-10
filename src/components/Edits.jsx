@@ -8,10 +8,44 @@ const EDIT_LOG = [
     summary: 'Insights → Goals: your Claude and ChatGPT time is recorded by itself, ranked against your goals, with one thing to try for what stands out',
     changes: [
       'Time with Claude and ChatGPT is now recorded without you naming it. Bloom reads the phone\'s opened and closed signals for both apps and the website log from your laptop, and joins stretches under 12 minutes apart into one sitting',
-      'Each sitting takes the name you gave it, if you named that time ("Duet Development"). Otherwise it takes the DUET project most of that hour\'s messages were about, like "DUET · DCs across MBL to CLL"',
-      'Goals shows where your recorded time went against a ranked list of your goals. MBL/CLL is first, because you said on Dec 9 it is the highest priority. Building Bloom and DUET is its own row',
+      'Each sitting takes the name you gave it, if you named that time ("Duet Development") and the name says what the work was. Otherwise it takes the DUET project most of that hour\'s messages were about, like "DUET · DCs across MBL to CLL"',
+      'Goals shows where your recorded time went against a ranked list of your goals. MBL/CLL is first, because you said on Dec 9 it is the highest priority. Bloom does not count your work day by the hour, so MBL/CLL is listed but left out of the comparisons; they start from MCAT. Building Bloom and DUET is its own row',
       'What to try: when something stands out, it says what was recorded and one change to try. For example, sittings past midnight on 3 of the last 7 nights, or app building taking more time than your first goal',
       'Your goals are listed at the bottom. Tap Change to rename, reorder, add or remove them, or to change the words that count toward each one',
+    ]
+  },
+  {
+    date: '2026-12-10',
+    summary: 'Bloom can hand your wake time to an iPhone Shortcut that sets your alarm',
+    changes: [
+      'A web app can’t set the iPhone alarm, so Bloom gives the time to a Shortcut that can. The steps to make it are in ALARM.md',
+      'The wake time is a wake-up on your schedule (anything called wake up, get up, alarm, or Rise and Shine). With none, it is the morning’s first timed thing less your minutes to get ready (60 to start), or your up-by time if that is earlier',
+      'In How you’re running → settings → Sleep & evenings: type the Shortcut’s name under Alarm Shortcut, and set the minutes to get ready. The next wake time is shown there, with a Set alarm now button',
+      'When an alarm Shortcut is named, Done at goodnight opens it with the wake time instead of the sleep Shortcut. The alarm Shortcut can run the sleep one at its end',
+      'Goodnight now comes eight and a half hours before that same wake time, so on a morning that starts with a 9 AM plan and no wake-up, it comes an hour earlier than before',
+      'There is also a link that answers with the wake time, for a Shortcut that runs while Bloom is closed (Settings → Connections → Location & phone signals, under Wake-up alarm). It needs a connection that reaches Bloom',
+    ]
+  },
+  {
+    date: '2026-12-10',
+    summary: 'When a later night pushes your morning into something with a set time, Bloom now moves your wake-up earlier so the morning fits',
+    changes: [
+      'Your morning here is your wake-up task (Rise and Shine) and the tasks right after it, like the walk and breakfast',
+      'When you push something later and the rest of the day slides with it, things you put on that one day, like coffee with Ann at 9, now stay where they are, the same as a class or anything marked fixed',
+      'If that slide would make your morning run into one of them, Bloom moves your wake-up and the rest of the morning earlier for that day, so the morning ends when the event starts. The note at the bottom of the screen says the new wake-up time. Undo puts it back',
+      'If the morning runs into an event some other way, for example you moved Rise and Shine yourself, Rise and Shine says so in a box, for example "Your morning runs into Coffee with Ann Tuma at 9:00 AM", with "Wake at 7:55 AM". Nothing moves until you tap it. "Keep as is" hides the box for those times',
+      'The box only shows before the wake-up time, and not when there is no room earlier in the morning (before 4 AM, or into something else with a set time)',
+      'Fixing two tasks that overlap no longer pushes one onto an event like that. The earlier task moves earlier instead',
+    ]
+  },
+  {
+    date: '2026-12-10',
+    summary: 'Every day\'s coin now has its own color and pattern, and a day where you finish everything gets a special coin',
+    changes: [
+      'Each day\'s coin is its own color, with one of five patterns round the rim (beads, ridges, rays, rings or petals), turned to its own angle. Days next to each other are always far apart in color. Coins you already have take their day\'s color too',
+      'When everything you planned that day is done, the coin is the finished-day coin: a gold rim, a deeper color, a rainbow sheen that moves as you tilt the phone, a soft glow and three small twinkles. Goodnight says "Everything you planned is done." under it, and on the calendar it keeps a gold ring',
+      'Things still ahead when goodnight comes, like Sleep or Wind down, no longer stop the day counting as finished. Only what was already over had to be ticked. An untimed item still open does count, and at least one thing has to be done',
+      'If you open goodnight again for a day after finishing the rest, its coin becomes the finished-day coin',
     ]
   },
   {

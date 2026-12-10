@@ -366,7 +366,7 @@ export default function Calendar({ commitments, vacations, events, log, categori
                 onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setSelected(isSel ? null : dateStr) } }}
                 onClick={() => setSelected(isSel ? null : dateStr)}>
                 <div className="cal-day-num" style={{ color: isTdy ? 'var(--teal)' : undefined, fontWeight: isTdy ? 700 : undefined }}>{day}</div>
-                {coin && <span className="cal-coin" data-testid={`cal-coin-${dateStr}`} title={coin.why || 'Coin'}><DayCoin glyph={coin.glyph} metal={coin.metal} size={30} /></span>}
+                {coin && <span className="cal-coin" data-testid={`cal-coin-${dateStr}`} title={`${coin.why || 'Coin'}${coin.full === true ? ' · everything planned was done' : ''}`}><DayCoin glyph={coin.glyph} metal={coin.metal} date={dateStr} full={coin.full === true} size={30} /></span>}
                 <div className="cal-info">
                 {/* Multi-day event bands — label shows on the event's start day or a week's first column */}
                 {spans.slice(0,2).map((ev, j) => {

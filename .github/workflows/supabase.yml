@@ -21,6 +21,7 @@ on:
       - 'supabase/functions/place-hook/**'
       - 'supabase/functions/web-sync/**'
       - 'supabase/functions/parse-event/**'
+      - 'supabase/functions/wake-alarm/**'
       - 'supabase_web_sync.sql'
       - 'supabase/config.toml'
       - 'supabase_phone_signals.sql'
@@ -84,6 +85,10 @@ jobs:
       - name: Deploy web-sync
         if: steps.have.outputs.ok == 'yes'
         run: supabase functions deploy web-sync --project-ref "${{ steps.have.outputs.ref }}"
+      # The wake time for the alarm Shortcut (ALARM.md). Read-only.
+      - name: Deploy wake-alarm
+        if: steps.have.outputs.ok == 'yes'
+        run: supabase functions deploy wake-alarm --project-ref "${{ steps.have.outputs.ref }}"
       # Safe to re-run: tables are made only if missing, and the key is rebuilt.
       - name: Apply supabase_web_sync.sql
         if: steps.have.outputs.ok == 'yes'

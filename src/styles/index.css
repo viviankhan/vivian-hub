@@ -2734,11 +2734,12 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .coin-body { position: relative; display: block; width: 100%; height: 100%; border-radius: 50%; transform-style: preserve-3d;
   transform: rotateY(calc(var(--tx) * 26deg)) rotateX(calc(var(--ty) * -26deg)); transition: transform .14s ease-out;
   /* the edge of the disc, showing on the side turned toward you, and its shadow on the table */
-  box-shadow: calc(var(--tx) * var(--s) * -.035) calc(var(--ty) * var(--s) * -.035 + var(--s) * .025) 0 var(--m-3),
+  box-shadow: calc(var(--tx) * var(--s) * -.035) calc(var(--ty) * var(--s) * -.035 + var(--s) * .025) 0 var(--r-3, var(--m-3)),
     calc(var(--tx) * var(--s) * -.1) calc(var(--s) * .12) calc(var(--s) * .2) rgba(0,0,0,.38); }
 .coin-face { position: absolute; inset: 0; border-radius: 50%;
   background: conic-gradient(from calc(var(--tx) * 140deg + var(--ty) * 70deg),
-    var(--m-1), var(--m-hi) 8%, var(--m-2) 20%, var(--m-3) 31%, var(--m-1) 44%, var(--m-hi) 52%, var(--m-2) 63%, var(--m-3) 77%, var(--m-2) 90%, var(--m-1)); }
+    var(--r-1, var(--m-1)), var(--r-hi, var(--m-hi)) 8%, var(--r-2, var(--m-2)) 20%, var(--r-3, var(--m-3)) 31%, var(--r-1, var(--m-1)) 44%,
+    var(--r-hi, var(--m-hi)) 52%, var(--r-2, var(--m-2)) 63%, var(--r-3, var(--m-3)) 77%, var(--r-2, var(--m-2)) 90%, var(--r-1, var(--m-1))); }
 /* the raised rim, and the field inside it lit from the top left */
 .coin-face::after { content: ''; position: absolute; inset: 7%; border-radius: 50%;
   background: linear-gradient(calc(140deg + var(--tx) * 70deg), var(--m-hi), var(--m-1) 30%, var(--m-2) 62%, var(--m-3));
@@ -2748,6 +2749,35 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .coin-shine { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; mix-blend-mode: screen;
   background: radial-gradient(circle at calc(50% - var(--tx) * 42%) calc(34% - var(--ty) * 42%), rgba(255,255,255,.9), rgba(255,255,255,.25) 22%, rgba(255,255,255,0) 48%),
     linear-gradient(calc(115deg + var(--tx) * 50deg), rgba(255,255,255,0) calc(40% - var(--tx) * 30%), rgba(255,255,255,.5) calc(50% - var(--tx) * 30%), rgba(255,255,255,0) calc(60% - var(--tx) * 30%)); }
+/* Each day's own coin (lib/goodnight.js coinLook): its colors come in as --m-*
+   on the element, and one of five patterns is struck round the rim, turned to
+   the day's own angle (--turn). */
+.coin-pattern { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; transform: rotate(var(--turn, 0deg)); }
+.coin-p-beads .coin-pattern { background: repeating-conic-gradient(color-mix(in srgb, var(--m-3) 70%, transparent) 0 5deg, transparent 5deg 15deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 77%, #000 78% 85%, transparent 86%); mask: radial-gradient(circle, transparent 0 77%, #000 78% 85%, transparent 86%); }
+.coin-p-reeded .coin-pattern { background: repeating-conic-gradient(color-mix(in srgb, var(--m-3) 60%, transparent) 0 1.4deg, transparent 1.4deg 5deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 80%, #000 81% 92%, transparent 93%); mask: radial-gradient(circle, transparent 0 80%, #000 81% 92%, transparent 93%); }
+.coin-p-rays .coin-pattern { background: repeating-conic-gradient(color-mix(in srgb, var(--m-hi) 55%, transparent) 0 7deg, transparent 7deg 20deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 30%, #000 42% 72%, transparent 84%); mask: radial-gradient(circle, transparent 0 30%, #000 42% 72%, transparent 84%); }
+.coin-p-rings .coin-pattern { background: radial-gradient(circle, transparent 0 69%, color-mix(in srgb, var(--m-3) 65%, transparent) 70% 72%, transparent 73% 78%, color-mix(in srgb, var(--m-3) 65%, transparent) 79% 81%, transparent 82%); }
+.coin-p-petals .coin-pattern { background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--m-3) 45%, transparent) 0 12deg, transparent 12deg 30deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 62%, #000 70% 84%, transparent 86%); mask: radial-gradient(circle, transparent 0 62%, #000 70% 84%, transparent 86%); }
+/* The finished-day coin: everything planned that day was done. A gold rim
+   round the day's color, a rainbow sheen that moves with the tilt, a glow
+   in the day's color and three small twinkles. */
+.coin-full { --r-hi: #FFF6C9; --r-1: #F7D774; --r-2: #D9A520; --r-3: #9A6B0A; filter: drop-shadow(0 0 calc(var(--s) * .1) var(--glow)); }
+.coin-holo { position: absolute; inset: 7%; border-radius: 50%; pointer-events: none; mix-blend-mode: overlay; opacity: .55;
+  background: conic-gradient(from calc(var(--tx) * 180deg + var(--ty) * 90deg + var(--turn, 0deg)),
+    #ff6b9a, #ffd36b, #8dff8a, #6be4ff, #9b8cff, #ff6bd8, #ff6b9a); }
+.coin-spark { position: absolute; width: calc(var(--s) * .13); height: calc(var(--s) * .13); pointer-events: none;
+  background: radial-gradient(circle, #fff 0 12%, transparent 14%), conic-gradient(from 45deg, transparent 0 22%, #fff 24% 26%, transparent 28% 47%, #fff 49% 51%, transparent 53% 72%, #fff 74% 76%, transparent 78% 97%, #fff 99%);
+  -webkit-mask: radial-gradient(circle, #000 0 30%, transparent 70%); mask: radial-gradient(circle, #000 0 30%, transparent 70%);
+  animation: coin-twinkle 2.6s ease-in-out infinite; opacity: .2; }
+.coin-spark.s1 { top: 12%; left: 18%; }
+.coin-spark.s2 { top: 22%; right: 12%; animation-delay: .9s; width: calc(var(--s) * .09); height: calc(var(--s) * .09); }
+.coin-spark.s3 { bottom: 16%; left: 58%; animation-delay: 1.7s; }
+@keyframes coin-twinkle { 0%, 100% { opacity: .15; transform: scale(.6); } 45% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .coin-spark { animation: none; opacity: .7; } }
 /* Nothing is moving it: it sways by itself. Registered so the two numbers can be animated. */
 @property --tx { syntax: '<number>'; inherits: true; initial-value: 0; }
 @property --ty { syntax: '<number>'; inherits: true; initial-value: 0; }
@@ -2759,8 +2789,12 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .cal-coin { position: absolute; left: 0; right: 0; top: 24px; bottom: 2px; display: grid; place-items: center; pointer-events: none; transition: opacity .18s ease, transform .18s ease; }
 .cal-coin .coin { --s: clamp(22px, 6vw, 38px) !important; }
 .cal-coin .coin-glyph svg { width: 58%; height: 58%; }
-.cal-coin .coin-body { box-shadow: 0 0 0 1px var(--m-3), 0 1px 3px rgba(0,0,0,.35); }
-.cal-coin .coin-glyph { color: #2B313B; filter: none; }
+.cal-coin .coin-body { box-shadow: 0 0 0 1px var(--r-3, var(--m-3)), 0 1px 3px rgba(0,0,0,.35); }
+.cal-coin .coin-glyph { color: var(--m-ink, #2B313B); filter: none; }
+.cal-coin .coin-silver .coin-glyph, .cal-coin .coin-gold .coin-glyph, .cal-coin .coin-rose .coin-glyph { color: #2B313B; }
+/* Small on the calendar, the finished-day coin keeps its gold ring and glow; the twinkles would only be noise. */
+.cal-coin .coin-full .coin-body { box-shadow: 0 0 0 1.5px #D9A520, 0 1px 3px rgba(0,0,0,.35); }
+.cal-coin .coin-spark { display: none; }
 .cal-cell:focus-visible { outline: 2px solid var(--sea-deep); outline-offset: 1px; }
 .cal-cell.has-coin .cal-info { opacity: 0; transition: opacity .18s ease; }
 .cal-cell.has-coin.selected .cal-info { opacity: 1; }
@@ -2783,6 +2817,7 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 @keyframes gn-coin-in { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: none; } }
 .gn-word { font-family: 'Fraunces', Georgia, serif; font-size: 34px; font-weight: 600; color: #F4EFE2; letter-spacing: .3px; opacity: 0; animation: gn-in .7s ease .05s forwards; }
 .gn-coin { margin: 26px 0 18px; opacity: 0; animation: gn-coin-in .6s ease .4s forwards; }
+.gn-full { font-family: 'Fraunces', Georgia, serif; font-size: 15px; color: #F7D774; margin: 0 0 6px; }
 .gn-why { font-size: 13px; color: #C9CEE0; line-height: 1.5; margin: 0; }
 .gn-picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 14px 0 2px; }
 .gn-pick { border: 1.5px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); color: #E8E4D8; border-radius: 12px; min-width: 58px; padding: 8px 6px 6px; display: grid; justify-items: center; gap: 4px; cursor: pointer; font-family: inherit; font-size: 11px; font-weight: 600; }

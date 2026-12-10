@@ -79,6 +79,32 @@ console.log('\n— not claiming more than happened —')
   eq('an unticked thing with no time means the plan is not all done', [r.kind, r.lines[0]], ['mostDone', 'You finished Study.'])
 }
 
+console.log('\n— the finished-day coin —')
+{
+  const now = ms('2026-12-09T22:15')
+  const day = [task('Lab', '09', 240, true), task('Gym', '17', 60, true)]
+  const sleep = task('Sleep', '23', 480, false), wind = task('Wind down', '22', 45, true, { assumed: true })
+  const r = G.dayRecap({ date: '2026-12-09', glyphOf, now, tasks: [...day, wind, sleep] })
+  eq('sleep and winding down still ahead tonight don’t stop the day being finished', [r.kind, r.finished, r.badge.full], ['allDone', true, true])
+  const miss = G.dayRecap({ date: '2026-12-09', glyphOf, now, tasks: [...day, task('Laundry', '19', 30, false), sleep] })
+  eq('something whose time is over and unticked: not finished', [miss.finished, miss.badge.full], [false, false])
+  eq('nothing done at all is never a finished day', G.dayRecap({ date: '2026-12-09', glyphOf, now, tasks: [sleep] }).finished, false)
+  eq('a low mood doesn’t take the finished coin away', G.dayRecap({ date: '2026-12-09', glyphOf, now, tasks: day, checkins: [{ date: '2026-12-09', ts: '2026-12-09T15:00', mood: 1 }] }).badge.full, true)
+  eq('kept with the coin', [G.normalizeBadge({ glyph: 'glyph:sun', full: true }).full, G.normalizeBadge({ glyph: 'glyph:sun', full: 'yes' }).full, G.normalizeBadge({ glyph: 'glyph:sun' }).full], [true, false, false])
+}
+{
+  const week = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13'].map(d => G.coinLook(d))
+  const gap = (a, b) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d) }
+  eq('every day of a week has its own color, far from the day before', week.slice(1).every((l, i) => gap(l.hue, week[i].hue) >= 30), true)
+  eq('and no two days of the week share one', new Set(week.map(l => l.hue)).size, 7)
+  eq('the same day always looks the same', JSON.stringify(G.coinLook('2026-12-09')) === JSON.stringify(G.coinLook('2026-12-09')), true)
+  eq('a pattern from the set', week.every(l => G.COIN_PATTERNS.includes(l.pattern)), true)
+  eq('more than one pattern across a week', new Set(week.map(l => l.pattern)).size > 1, true)
+  const plain = G.coinLook('2026-12-09'), full = G.coinLook('2026-12-09', { full: true })
+  eq('the finished-day coin is the same day’s color, deeper', [full.hue === plain.hue, full.full, plain.full, full.vars['--m-1'] !== plain.vars['--m-1']], [true, true, false, true])
+  eq('no date, no look', [G.coinLook(''), G.coinLook('Dec 9')], [null, null])
+}
+
 console.log('\n— your own words, by way of ChatGPT —')
 {
   const q = G.liftPrompt()
@@ -109,6 +135,20 @@ console.log('\n— kept —')
     eq('an empty morning and no time typed: Bloom doesn’t ask', G.sleepAskMs({ date: D }), null)
     eq('an empty morning uses the time typed', hm2(G.sleepAskMs({ date: D, wake: '07:30' })), '23:00')
     eq('the typed time wins when it is earlier than the first thing', [hm2(G.sleepAskMs({ date: D, morning: [row('Lab', '2026-12-10T11:00')], wake: '07:30' })), hm2(G.sleepAskMs({ date: D, morning: [row('Lab', '2026-12-10T06:00')], wake: '07:30' }))], ['23:00', '21:30'])
+    // The wake time an alarm Shortcut is handed (wakeFor / nextWake).
+    const E = '2026-12-10', wk = (o) => { const w = G.wakeFor({ date: E, ...o }); return w ? [hm2(w.at), w.from] : null }
+    eq('Rise and Shine on the schedule is the wake-up', wk({ morning: [row('Rise and Shine', '2026-12-10T07:30', { block: true }), row('Coffee', '2026-12-10T09:00')], readyMins: 60 }), ['07:30', 'schedule'])
+    eq('no wake-up: the first thing less the minutes to get ready', wk({ morning: [row('Coffee', '2026-12-10T09:00')], readyMins: 60 }), ['08:00', 'first'])
+    eq('the up-by time when it is earlier, the first thing when that is', [wk({ morning: [row('Lab', '2026-12-10T11:00')], wake: '07:30', readyMins: 60 }), wk({ morning: [row('Lab', '2026-12-10T08:00')], wake: '07:30', readyMins: 60 })], [['07:30', 'typed'], ['07:00', 'first']])
+    eq('an empty morning: the up-by time, or nothing', [wk({ wake: '06:45' }), wk({})], [['06:45', 'typed'], null])
+    eq('the afternoon and the night before don’t count', wk({ morning: [row('Seminar', '2026-12-10T16:00'), row('Wake up', '2026-12-10T02:00')] }), null)
+    eq('goodnight follows the same wake time', hm2(G.sleepAskMs({ date: D, morning: [row('Coffee', '2026-12-10T09:00')], readyMins: 60 })), '23:30')
+    const rowsOn = (d) => (d === '2026-12-10' ? [row('Rise and Shine', '2026-12-10T07:30')] : d === '2026-12-11' ? [row('Lab', '2026-12-11T09:00')] : [])
+    eq('next: this morning’s while it is ahead, then tomorrow’s', [G.nextWake({ now: ms('2026-12-10T01:41'), rowsOn, readyMins: 60 })?.date, G.nextWake({ now: ms('2026-12-10T07:31'), rowsOn, readyMins: 60 })?.date, hm2(G.nextWake({ now: ms('2026-12-10T07:31'), rowsOn, readyMins: 60 })?.at)], ['2026-12-10', '2026-12-11', '08:00'])
+    eq('nothing ahead: none', G.nextWake({ now: ms('2026-12-10T12:00'), rowsOn: () => [] }), null)
+    eq('said the way a Shortcut reads a time', [G.alarmLabel(ms('2026-12-10T07:30')), G.alarmLabel(ms('2026-12-10T00:05')), G.alarmLabel(ms('2026-12-10T12:00'))], ['7:30 AM', '12:05 AM', '12:00 PM'])
+    eq('the run link hands the time over as text', [G.shortcutRunLink('Bloom Alarm', '7:30 AM'), G.shortcutRunLink('Bloom Sleep')], ['shortcuts://run-shortcut?name=Bloom%20Alarm&input=text&text=7%3A30%20AM', 'shortcuts://run-shortcut?name=Bloom%20Sleep'])
+    eq('alarm settings: kept, and the minutes kept in range', [M.normalizeMind({ rules: { alarmShortcut: ' Bloom Alarm ', readyMins: 500 } }).rules.alarmShortcut, M.normalizeMind({ rules: { readyMins: 500 } }).rules.readyMins, M.normalizeMind(null).rules.readyMins], ['Bloom Alarm', 180, 60])
     const askAt = (d) => (d === '2026-12-09' ? ms('2026-12-09T22:30') : null)
     eq('due from then, for that night only', [G.goodnightDue({ now: ms('2026-12-09T22:29'), askAt }), G.goodnightDue({ now: ms('2026-12-10T00:25'), askAt })?.date, G.upcomingGoodnights({ now: ms('2026-12-09T12:00'), askAt }).map(g => g.date)], [null, '2026-12-09', ['2026-12-09']])
   }
