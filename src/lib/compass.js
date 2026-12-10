@@ -46,7 +46,7 @@ export const LIMITS = {
 // Where Bloom starts. `why` is shown under each goal.
 export const DEFAULT_GOALS = [
   { id: 'mbl-cll', name: 'MBL/CLL project', why: 'You said on Dec 9 that MBL/CLL is the highest priority. Most of it happens in your work day, which Bloom does not count by the hour, so it is kept out of the comparisons below.', atWork: true,
-    words: 'mbl, cll, dendritic, dc panel, flow, aurora, stain, thaw, gating, flowjo, medina, kay, jacob, baustin, lab, bone marrow',
+    words: 'mbl, cll, dendritic, dc panel, flow, aurora, stain, thaw, gating, flowjo, lab, bone marrow',
     projects: ['mbl-cll'], cats: ['lab'] },
   { id: 'mcat', name: 'MCAT', why: 'Your MCAT 528 system runs four blocks a day.',
     words: 'mcat, khan, aamc, uworld, kaplan, cars, psych soc, bio/biochem, chem/phys, practice test, anki',
