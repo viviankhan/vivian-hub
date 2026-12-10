@@ -63,14 +63,15 @@ export function tonightLeft({ now, bedMs, rows = [], items = BEDTIME_CARE, recor
   const tonight = (t) => Number.isFinite(t.startMs) && t.startMs >= bedMs - EVENING_MS && t.startMs < bedMs
   const careOf = (title) => CARE_ITEMS.find(i => i.match && i.match.test(String(title || '')))
   const tracked = (title) => { const c = careOf(title); return c && items.includes(c.id) ? c : null }
-  const care = []
+  const care = [], doneByRow = new Set()
   for (const id of BEDTIME_CARE) {
     if (!items.includes(id) || record?.[id]?.done) continue
     // A dose confirmed in the dose check is meds taken; no second question needed.
     if (id === 'meds' && medsDone === true) continue
     // A "Shower" task on the timeline ticked this evening counts as done (a morning one doesn't).
     const item = CARE_ITEMS.find(i => i.id === id)
-    if (item?.match && rows.some(t => isDone(t) && tonight(t) && item.match.test(String(t.title || '')))) continue
+    // That shower is the one done: another "Shower" still scheduled tonight is a task of its own.
+    if (item?.match && rows.some(t => isDone(t) && tonight(t) && item.match.test(String(t.title || '')))) { doneByRow.add(id); continue }
     // A "Shower" task scheduled tonight is the same shower: its own length stands.
     const planned = item?.match ? rows.find(t => t && !isDone(t) && tonight(t) && Number.isFinite(t.endMs) && item.match.test(String(t.title || ''))) : null
     const mins = planned ? Math.round((planned.endMs - planned.startMs) / MIN) : (lengths[id]?.mins ?? CARE_MINS[id])
@@ -80,7 +81,7 @@ export function tonightLeft({ now, bedMs, rows = [], items = BEDTIME_CARE, recor
     const c = tracked(t.title)
     if (!c || !BEDTIME_CARE.includes(c.id)) return false
     const r = care.find(x => x.id === c.id)
-    return r ? r.row === t : true
+    return r ? r.row === t : !doneByRow.has(c.id)
   }
   const tasks = []
   for (const t of rows) {

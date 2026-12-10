@@ -60,6 +60,11 @@ eq('a task ticked ahead by the clock is still to do', tonightLeft({ now, bedMs, 
     { id: 's2', title: 'Shower', startMs: at(9, 22, 30), endMs: at(9, 22, 45), done: false },
   ] })
   eq('a second Shower is not dropped', [two.care.map(c => c.row?.id), two.tasks.map(t => t.id)], [['s1'], ['s2']])
+  const doneThen = tonightLeft({ now: n9, bedMs: b11, items: ['shower'], lengths, rows: [
+    { id: 's1', title: 'Shower', startMs: at(9, 19), endMs: at(9, 19, 20), done: true },
+    { id: 's2', title: 'Shower', startMs: at(9, 22), endMs: at(9, 22, 20), done: false },
+  ] })
+  eq('a 7 PM Shower done: the 10 PM one still counts', [doneThen.care, doneThen.tasks.map(t => t.id), doneThen.freeMins], [[], ['s2'], 100])
   eq('a Shower ticked in the routine is not counted again', tonightLeft({ now: n9, bedMs: b11, items: ['shower'], record: { shower: { done: true } }, lengths, rows: [
     { id: 's1', title: 'Shower', startMs: at(9, 21, 30), endMs: at(9, 21, 50), done: false }] }).tasks, [])
 }

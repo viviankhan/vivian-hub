@@ -79,12 +79,17 @@ function sendWindow(row) {
 // until the cloud has it, so an answer given offline isn't lost: without it
 // the server would keep asking. → true once saved.
 const NIGHT_PENDING = 'vivian_night_answer_pending'
+// Kept with the account it was given under, and sent only while that account
+// is signed in: a note never lands in someone else's account on a shared phone.
+const nightUser = async () => { try { return (await supabase?.auth.getSession())?.data?.session?.user?.id || null } catch { return null } }
 export async function answerNight(reply, note = '', until = null) {
   const row = {
     reply, reply_at: new Date().toISOString(), note: String(note || '').trim().slice(0, 200) || null,
     until_at: until ? new Date(until.ms).toISOString() : null, until_label: until ? until.label : null,
   }
-  try { localStorage.setItem(NIGHT_PENDING, JSON.stringify(row)) } catch {}
+  const user = await nightUser()
+  if (!user) return false
+  try { localStorage.setItem(NIGHT_PENDING, JSON.stringify({ user, row })) } catch {}
   return sendNightAnswer()
 }
 // Sends a kept answer (on open, and when the phone is back online). One send
@@ -97,10 +102,15 @@ export function sendNightAnswer() {
   return run
 }
 async function sendNightAnswerNow() {
-  let raw = null, row = null
-  try { raw = localStorage.getItem(NIGHT_PENDING); row = JSON.parse(raw || 'null') } catch {}
-  if (!row) return true
+  let raw = null, kept = null
+  try { raw = localStorage.getItem(NIGHT_PENDING); kept = JSON.parse(raw || 'null') } catch {}
+  if (!kept) return true
   if (!supabase) return true
+  // One from before this change has no account on it: it can't be told whose it is, so it is dropped.
+  if (!kept.user || !kept.row) { try { localStorage.removeItem(NIGHT_PENDING) } catch {} ; return true }
+  // Someone else is signed in: it stays for its own account, and isn't sent.
+  if (kept.user !== await nightUser()) return true
+  const row = kept.row
   try {
     const { error } = await supabase.from('night_watch').upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
     if (error) return false

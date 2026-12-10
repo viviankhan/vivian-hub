@@ -218,7 +218,8 @@ console.log('\n— 11:48 PM: the plan’s time is up —')
   await page.getByTestId('night-end-done').click(); await page.waitForTimeout(500)
   ok('I’m done: it closes, adds nothing, clears the plan', await page.getByTestId('night-sheet').count() === 0 && !(await stored(page)).list.some(c => c.text === 'Bloom')
     && await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_wellness_mind')).nightPlan == null))
-  ok('and the answer is “done”', await page.evaluate(() => (localStorage.getItem('vivian_night_answer_pending') || '').includes('"done"')))
+  // Signed out (as here), an answer isn't kept to send later: it would have no account to go to.
+  ok('signed out, no answer is kept for later', await page.evaluate(() => localStorage.getItem('vivian_night_answer_pending') === null))
   await ctx.close()
 }
 
