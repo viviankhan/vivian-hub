@@ -9,7 +9,7 @@ const short = id => api.who(id).replace('Executive ', '')
 const sideTalkKey = 'duet.showSideTalk'
 
 // A long block of text shows its first part, with "Show more" to open the rest.
-function Clamp({ text, limit = 500 }) {
+function Clamp({ text, limit = 360 }) {
   const [open, setOpen] = useState(false)
   if (!text) return null
   if (text.length <= limit || open) return <div className="pre">{text}</div>
