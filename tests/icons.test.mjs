@@ -1,0 +1,38 @@
+// tests/icons.test.mjs — which icon a row shows (src/lib/glyphs.jsx shownIconFor).
+// glyphs.jsx is JSX, so it is bundled with esbuild (Vite's own) before import.
+import { build } from 'esbuild'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+// Bundled next to node_modules so 'react' resolves.
+fs.mkdirSync('node_modules/.cache', { recursive: true })
+const dir = fs.mkdtempSync(path.join('node_modules/.cache', 'bloom-icons-'))
+const out = path.join(dir, 'glyphs.mjs')
+await build({ entryPoints: ['src/lib/glyphs.jsx'], bundle: true, format: 'esm', platform: 'node',
+  jsx: 'automatic', outfile: out, external: ['react', 'react/jsx-runtime'], logLevel: 'error' })
+const g = await import(pathToFileURL(path.resolve(out)).href)
+const { ICONS } = await import(pathToFileURL(path.resolve('src/lib/iconset.js')).href)
+
+// A walk renamed from a drive keeps its car: the title wins.
+assert.equal(g.shownIconFor('Walk to Bravo Espresso', 'glyph:car', ''), 'glyph:walk')
+assert.equal(g.shownIconFor('Walk back to work', 'glyph:car', ''), 'glyph:walk')
+assert.equal(g.shownIconFor('Drive to the lot', 'glyph:walk', ''), 'glyph:car')
+assert.equal(g.shownIconFor('Bus to work', 'glyph:car', ''), 'glyph:bus')
+// A saved icon that isn't a way of travelling is never overridden.
+assert.equal(g.shownIconFor('Walk Prince', 'glyph:dog', ''), 'glyph:dog')
+assert.equal(g.shownIconFor('Coffee with Ann', 'glyph:heart', ''), 'glyph:heart')
+// Only the first word decides: "Plan the drive" keeps whatever was picked.
+assert.equal(g.shownIconFor('Plan the drive', 'glyph:bus', ''), 'glyph:bus')
+// With no saved icon, a clear title beats the label's icon, so a label's rows differ.
+assert.equal(g.shownIconFor('Coffee with Ann', '', 'glyph:heart'), 'glyph:coffee')
+assert.equal(g.shownIconFor('Something vague', '', 'glyph:heart'), 'glyph:heart')
+
+// Every icon the title map points at exists, so no row falls back to a letter.
+for (const [w, id] of Object.entries(g.INTENT_FOR_TESTS)) {
+  assert.ok(ICONS[id] || g.hasGlyph(id), `"${w}" points at missing icon "${id}"`)
+}
+
+fs.rmSync(dir, { recursive: true, force: true })
+console.log('icons: ok')

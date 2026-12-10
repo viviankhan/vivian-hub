@@ -349,3 +349,38 @@ export function suggestGlyph(title) {
   }
   return best >= 3 ? 'glyph:' + bestId : null
 }
+
+// Ways of getting somewhere, by the word a travel row starts with ("Walk to
+// Bravo", "Drive to the lot", "Bus to work"). A row's saved icon can go stale
+// when the row is renamed (a drive turned into a walk kept its car), so when
+// the title names one way of travelling and the saved icon shows another, the
+// title wins.
+const TRAVEL_WORD = {
+  walk:'walk', walking:'walk', stroll:'walk',
+  drive:'car', driving:'car', car:'car',
+  bus:'bus', train:'train', subway:'subway', metro:'subway',
+  bike:'bike', biking:'bike', cycle:'bike', cycling:'bike',
+  fly:'plane', flight:'plane', ferry:'boat',
+}
+const TRAVEL_ICONS = new Set(['walk', 'run', 'car', 'taxi', 'bus', 'train', 'subway', 'tram', 'bike', 'scooter', 'motorcycle', 'truck', 'plane', 'boat', 'ship'])
+export function travelFix(title, icon) {
+  if (typeof icon !== 'string' || !icon.startsWith('glyph:')) return icon
+  const id = icon.slice(6)
+  if (!TRAVEL_ICONS.has(id)) return icon
+  const words = (title || '').toLowerCase().match(/[a-z]+/g) || []
+  const mode = TRAVEL_WORD[words[0]]
+  return mode && mode !== id && (ICONS[mode] || GLYPHS[mode]) ? 'glyph:' + mode : icon
+}
+
+// The icon a row shows. Its own saved icon first (with travelFix), then an icon
+// the title clearly means ("Coffee with Ann" is a cup even under a Personal
+// label), then its label's icon, then a looser guess from the title. Putting
+// the title ahead of the label is what keeps a whole label's rows from all
+// wearing the same picture.
+export function shownIconFor(title, icon, labelIcon) {
+  if (icon) return travelFix(title, icon)
+  return confidentGlyph(title) || labelIcon || suggestGlyph(title) || ''
+}
+
+// For tests/icons.test.mjs: the title-word map, to check every target exists.
+export const INTENT_FOR_TESTS = INTENT

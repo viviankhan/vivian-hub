@@ -3,7 +3,7 @@
 // — as the menu behind the add sheet's "Inbox tasks" bubble (tap a task to
 // schedule it), and as the body of the Inbox dropdown on the Thoughts page.
 import { Icon } from './IconPicker.jsx'
-import { iconColorOn } from '../lib/glyphs.jsx'
+import { iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
 import { durationLabel } from '../lib/durations.js'
 
 const FALLBACK = '#8899AA'
@@ -13,7 +13,7 @@ export function InboxTaskRow({ t, categories = [], onOpen, actions = null }) {
   const ids = (Array.isArray(t.cats) && t.cats.length) ? t.cats : (t.cat ? [t.cat] : [])
   const labels = ids.map(id => categories.find(c => c.id === id)).filter(Boolean)
   const accent = t.color || labels[0]?.color || FALLBACK
-  const icon = t.icon || labels[0]?.icon || ''
+  const icon = shownIconFor(t.text || t.title || '', t.icon, labels[0]?.icon || '')
   const subCount = Array.isArray(t.subtasks) ? t.subtasks.length : 0
   const meta = [
     t.durationMins ? durationLabel(t.durationMins) : '',

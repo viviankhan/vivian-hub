@@ -6,7 +6,7 @@ import { findSlots } from '../lib/scheduler.js'
 import { Icon } from './IconPicker.jsx'
 import SavedTasks from './SavedTasks.jsx'
 import { useInboxTasks, inboxActions } from '../lib/inboxTasks.js'
-import { iconColorOn, suggestGlyph } from '../lib/glyphs.jsx'
+import { iconColorOn, suggestGlyph, shownIconFor } from '../lib/glyphs.jsx'
 import { bloomBurst } from '../lib/bloom.js'
 import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
@@ -1023,7 +1023,7 @@ function AnytimeCard({ tasks, categories, isDoneOf, onToggle, onOpen, onManage, 
           const color    = task.color || catFound?.color || TAG_COLORS[task.tag] || '#9CA3AF'
           const catIcon  = catFound?.icon || ''
           const title    = task.title || stripTimePrefix(task.label)
-          const shownIcon = task.icon || catIcon || suggestGlyph(title)
+          const shownIcon = shownIconFor(title, task.icon, catIcon)
           const isDone   = isDoneOf(task)
           return (
             <div key={task.id} onClick={()=>onOpen&&onOpen(task)}
@@ -1064,7 +1064,7 @@ function TimelineBlock({ stepMins = null, nowStep = null, subStepsMap = {}, onSu
   // The task's own icon wins, then its category's, then one auto-suggested from
   // the title, then (last resort) a letter — so a pill is almost never a bare
   // letter the way Structured always shows a glyph.
-  const shownIcon = task.icon || catIcon || suggestGlyph(title)
+  const shownIcon = shownIconFor(title, task.icon, catIcon)
 
   const isCurrent = status==='current' && !isDone
   const isOverdue = status==='overdue' && !isDone
