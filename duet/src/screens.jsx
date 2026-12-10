@@ -1,5 +1,5 @@
-// DUET's four screens: Chat, Today, Projects, More. Each is one column for a phone,
-// with one main thing on it, large buttons, and details folded away until asked for.
+// DUET's screens. The chat is the app; Menu leads to the rest: what needs her, projects,
+// activity and settings. Each is one column for a phone, with large buttons and plain text.
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { replyTimes } from './schedule.js'
 import * as api from './api.js'
@@ -44,8 +44,9 @@ const clock = ts => new Date(ts).toLocaleTimeString([], { hour: 'numeric', minut
 const side = id => id === 'vivian' ? 'me' : id.startsWith('claude') ? 'claude' : id.startsWith('chatgpt') ? 'chatgpt' : 'other'
 const TO = { all: 'both', 'claude-exec': 'Claude', 'chatgpt-exec': 'ChatGPT' }
 
-export function Chat({ data, act }) {
-  const { messages, control, agents } = data
+export function Chat({ data, act, go }) {
+  const { messages, control, agents, decisions } = data
+  const asks = decisions.filter(d => d.status === 'pending').length
   const [to, setTo] = useState('all')
   const [picking, setPicking] = useState(false)
   const [body, setBody] = useState('')
@@ -138,6 +139,11 @@ export function Chat({ data, act }) {
   let lastDay = ''
   return (
     <div className="chat">
+      {asks > 0 && (
+        <button className="chat-asks" onClick={() => go('needs')}>
+          {asks === 1 ? '1 question is waiting for you' : `${asks} questions are waiting for you`} ›
+        </button>
+      )}
       <div className="chat-list" ref={list} onScroll={onScroll}>
         {control?.paused && <p className="chat-note">DUET is paused. Your messages still go through.</p>}
         {!shown.length && (
@@ -194,14 +200,28 @@ export function Chat({ data, act }) {
   )
 }
 
-// ---------- Today ----------
-// What needs her, how the executives are doing, and what happened recently.
-export function Today({ data, since, act }) {
-  const { control, agents, decisions, briefings, events } = data
-  const [shownEvents, setShownEvents] = useState(5)
+// ---------- Menu ----------
+export function Menu({ data, go }) {
+  const asks = data.decisions.filter(d => d.status === 'pending').length
+  const rows = [
+    ['needs', 'Needs you', asks ? `${asks} waiting` : 'Nothing waiting'],
+    ['projects', 'Projects', `${data.projects.length} projects`],
+    ['activity', 'Activity', 'How Claude and ChatGPT are doing, and what happened'],
+    ['more', 'Settings', 'Pause, images, backup, sign out'],
+  ]
+  return rows.map(([k, t, sub]) => (
+    <button key={k} className="list-row" onClick={() => go(k)}>
+      <div className="grow"><div className="list-title">{t}{k === 'needs' && asks ? <span className="dot inline" /> : null}</div>
+        <div className="muted small one-line">{sub}</div></div>
+      <span className="chev">›</span>
+    </button>
+  ))
+}
+
+// ---------- Needs you ----------
+export function Needs({ data, act }) {
+  const { control, decisions } = data
   const pending = decisions.filter(d => d.status === 'pending')
-  const times = replyTimes(agents)
-  const fresh = since ? events.filter(e => new Date(e.created_at) > new Date(since) && e.actor !== 'vivian').length : 0
   return (
     <>
       {control?.paused && (
@@ -210,12 +230,24 @@ export function Today({ data, since, act }) {
           <button onClick={() => act(() => api.setPaused(false))}>Resume</button>
         </div>
       )}
+      {!pending.length ? <p className="muted">Nothing needs you right now.</p> : pending.map(d => <Decision key={d.id} d={d} act={act} />)}
+    </>
+  )
+}
 
-      <Group title={pending.length ? `Needs you (${pending.length})` : 'Needs you'}>
-        {!pending.length ? <p className="muted">Nothing needs you right now.</p> : pending.map(d => <Decision key={d.id} d={d} act={act} />)}
-      </Group>
-
-      <Group title="Executives">
+// ---------- Activity ----------
+// How each executive is doing, the latest briefing, and what happened recently.
+// Chat messages are left out here: they are already in the chat.
+const NOT_ACTIVITY = ['message', 'chat_mirror']
+export function Activity({ data, since }) {
+  const { agents, briefings } = data
+  const events = data.events.filter(e => !NOT_ACTIVITY.includes(e.kind))
+  const [shownEvents, setShownEvents] = useState(8)
+  const times = replyTimes(agents)
+  const fresh = since ? events.filter(e => new Date(e.created_at) > new Date(since) && e.actor !== 'vivian').length : 0
+  return (
+    <>
+      <Group title="Claude and ChatGPT">
         {['claude-exec', 'chatgpt-exec'].map(id => {
           const a = agents.find(x => x.id === id)
           const h = health(a)

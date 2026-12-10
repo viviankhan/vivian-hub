@@ -1,11 +1,12 @@
-// DUET's shell: sign-in, the owner check, the data load, live updates and the tab bar.
+// DUET's shell: sign-in, the owner check, the data load, live updates and the menu.
 // The whole app is sized to the part of the screen the phone keyboard leaves visible,
 // so the chat's text box always sits just above the keyboard.
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import * as api from './api.js'
-import { Chat, Today, Projects, More } from './screens.jsx'
+import { Chat, Menu, Needs, Projects, Activity, More } from './screens.jsx'
 
-const TABS = [['chat', 'Chat'], ['today', 'Today'], ['projects', 'Projects'], ['more', 'More']]
+// The chat is the whole app; everything else is one tap away behind Menu.
+const TITLES = { menu: 'Menu', needs: 'Needs you', projects: 'Projects', activity: 'Activity', more: 'Settings' }
 const REFRESH_MS = 30000
 
 // Keeps --app-h and --app-top equal to the visible part of the screen. On an iPhone the
@@ -31,31 +32,16 @@ function useVisibleViewport() {
   }, [])
 }
 
-// True while a text box is being typed in, so the tab bar can step aside for the keyboard.
-function useTyping() {
-  const [typing, setTyping] = useState(false)
-  useEffect(() => {
-    const isField = el => el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['checkbox', 'radio', 'button'].includes(el.type)))
-    const onIn = e => { if (isField(e.target)) setTyping(true) }
-    const onOut = () => setTimeout(() => setTyping(isField(document.activeElement)), 50)
-    document.addEventListener('focusin', onIn)
-    document.addEventListener('focusout', onOut)
-    return () => { document.removeEventListener('focusin', onIn); document.removeEventListener('focusout', onOut) }
-  }, [])
-  return typing
-}
-
 export default function App() {
   const [session, setSession] = useState(undefined)
   const [access, setAccess] = useState(null)
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
-  const [tab, setTab] = useState('chat')
+  const [view, setView] = useState('chat')
   const [openProject, setOpenProject] = useState(null)
   const [since, setSince] = useState(null)
   const seenMarked = useRef(false)
   useVisibleViewport()
-  const typing = useTyping()
 
   useEffect(() => {
     if (api.demo) { setSession({ demo: true }); return }
@@ -111,27 +97,31 @@ export default function App() {
   )
   if (!data) return <Shell>{error ? <p className="warn">{error}</p> : <p className="muted">Loading…</p>}</Shell>
 
-  const pending = data.decisions.some(d => d.status === 'pending')
+  const pending = data.decisions.filter(d => d.status === 'pending').length
+  const go = v => { setView(v); if (v === 'projects') setOpenProject(null) }
   return (
-    <div className={`app ${typing ? 'typing' : ''} tab-${tab}`}>
+    <div className="app">
       <header className="top">
-        <h1>{tab === 'chat' ? 'DUET' : TABS.find(t => t[0] === tab)[1]}</h1>
+        {view === 'chat' ? <h1>DUET</h1> : (
+          <button className="link back-top" onClick={() => go(view === 'menu' ? 'chat' : 'menu')}>
+            ‹ {view === 'menu' ? 'Chat' : 'Menu'}
+          </button>
+        )}
+        {view !== 'chat' && <span className="top-title">{TITLES[view]}</span>}
         {api.demo && <span className="demo-tag">Sample data</span>}
+        {view === 'chat' && (
+          <button className="menu-button" onClick={() => go('menu')}>Menu{pending ? <span className="dot" aria-label="needs you" /> : null}</button>
+        )}
       </header>
       {error && <div className="banner banner-error"><span>{error}</span><button onClick={() => setError('')}>OK</button></div>}
-      <main className={tab === 'chat' ? 'main-chat' : 'main-scroll'}>
-        {tab === 'chat' && <Chat data={data} act={act} setData={setData} />}
-        {tab === 'today' && <Today data={data} since={since} act={act} />}
-        {tab === 'projects' && <Projects data={data} act={act} open={openProject} setOpen={setOpenProject} />}
-        {tab === 'more' && <More data={data} act={act} signOut={signOut} />}
+      <main className={view === 'chat' ? 'main-chat' : 'main-scroll'}>
+        {view === 'chat' && <Chat data={data} act={act} go={go} />}
+        {view === 'menu' && <Menu data={data} go={go} />}
+        {view === 'needs' && <Needs data={data} act={act} />}
+        {view === 'projects' && <Projects data={data} act={act} open={openProject} setOpen={setOpenProject} />}
+        {view === 'activity' && <Activity data={data} since={since} />}
+        {view === 'more' && <More data={data} act={act} signOut={signOut} />}
       </main>
-      <nav className="tabbar">
-        {TABS.map(([k, t]) => (
-          <button key={k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); if (k === 'projects') setOpenProject(null) }}>
-            {t}{k === 'today' && pending && <span className="dot" aria-label="needs you" />}
-          </button>
-        ))}
-      </nav>
     </div>
   )
 }

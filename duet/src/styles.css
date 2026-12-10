@@ -13,7 +13,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 .app { position: fixed; left: 0; right: 0; top: var(--app-top, 0); height: var(--app-h, 100dvh);
   display: flex; flex-direction: column; max-width: 720px; margin: 0 auto; }
 .top { flex: none; display: flex; align-items: center; justify-content: space-between;
-  padding: calc(env(safe-area-inset-top) + 8px) 18px 8px; }
+  padding: calc(env(safe-area-inset-top) + 6px) 16px 6px; min-height: 52px; }
 .top h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: .5px; }
 .demo-tag { font-size: 12px; color: var(--amber); }
 
@@ -21,14 +21,13 @@ main { flex: 1; min-height: 0; }
 .main-scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 18px 24px; }
 .main-chat { display: flex; flex-direction: column; }
 
-/* Tab bar: four large targets. It steps aside while she types, so the keyboard has room. */
-.tabbar { flex: none; display: flex; background: #10162a; border-top: 1px solid var(--line);
-  padding-bottom: env(safe-area-inset-bottom); }
-.tabbar button { flex: 1; border: none; border-radius: 0; background: none; color: var(--muted);
-  min-height: 52px; font-size: 15px; position: relative; }
-.tabbar button.on, .tabbar button.on:focus { color: var(--text); font-weight: 600; outline: none; }
-.tabbar .dot { position: absolute; top: 12px; margin-left: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
-.app.typing .tabbar { display: none; }
+/* Menu: one button in the corner of the chat; the other screens have a back button instead. */
+.menu-button { background: none; color: var(--blue); padding: 6px 0 6px 12px; position: relative; }
+.back-top { min-height: 44px; font-size: 17px; }
+.top-title { font-weight: 600; position: absolute; left: 50%; transform: translateX(-50%); pointer-events: none; }
+.top { position: relative; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-left: 6px; vertical-align: middle; }
+.chat-asks { flex: none; margin: 0 12px 4px; background: var(--panel); color: var(--text); text-align: left; font-size: 15px; border-radius: 14px; }
 
 /* Text and basic controls. Inputs are 17px so an iPhone doesn't zoom in on them. */
 h2 { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; margin: 0 0 8px; }
@@ -102,8 +101,10 @@ a { color: var(--blue); }
 .chat-failed { color: var(--red); }
 .to-picker { flex: none; display: flex; gap: 8px; padding: 6px 12px; }
 .to-picker button { flex: 1; }
-.composer { flex: none; display: flex; align-items: flex-end; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--line); background: var(--bg); }
+.composer { flex: none; display: flex; align-items: flex-end; gap: 8px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bg); }
 .composer textarea { flex: 1; margin: 0; resize: none; min-height: 44px; max-height: 140px; border-radius: 22px; padding: 10px 14px; line-height: 1.35; }
 .to-pill { flex: none; min-height: 44px; padding: 0 12px; border-radius: 22px; font-size: 14px; color: var(--muted); }
 .send { flex: none; width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; background: var(--accent);
   color: #1b1410; font-size: 22px; font-weight: 700; }
+/* While typing, the keyboard covers the home-indicator strip, so the extra bottom space goes. */
+.composer:focus-within { padding-bottom: 8px; }
