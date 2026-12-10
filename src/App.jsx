@@ -95,6 +95,7 @@ import { pendingMedChecks, dayKey } from './lib/medCheck.js'
 import { reviewLocatedTasks, lineUp, suggestTaskPlaces, DEFAULT_TASK_MINS } from './lib/locationCheck.js'
 import { loadInbox, inboxSnapshot, addToInbox, removeFromInbox, decide, INBOX_EVENT } from './lib/inbox.js'
 import { isInboxTask, publishInboxTasks } from './lib/inboxTasks.js'
+import { useTodoCatcher } from './lib/useTodoCatcher.js'
 import { inboxSinceOnChange, inboxCheer } from './lib/inboxWait.js'
 import { isAlreadyOver } from './lib/alreadyOver.js'
 import { usualLeaveMins } from './lib/offWork.js'
@@ -2667,6 +2668,18 @@ export default function App() {
       remove: (id) => { deleteCommitment(id); clearMissed(id) },
     })
   }, [commitments, commitmentMeta, completions, updateCommitment, syncToggle, deleteCommitment])
+  // To-dos jotted while doing something else ("I need to order sunscreen" in a
+  // routine step, a task's checklist, the Notes page) become saved tasks once
+  // that step is finished, unless one already covers them (lib/useTodoCatcher.js).
+  const catcherTasks = useMemo(() => commitments.map(c => ({ ...c,
+    description: commitmentMeta[c.id]?.description ?? '', subtasks: commitmentMeta[c.id]?.subtasks ?? [], block: commitmentMeta[c.id]?.block })), [commitments, commitmentMeta])
+  const catcherRecurring = useMemo(() => recurringTaskRows.map(t => ({ ...t, ...(recurringMeta[t.id] || {}) })), [recurringTaskRows, recurringMeta])
+  useTodoCatcher({ loading, tasks: catcherTasks, templates: taskTemplates, recurring: catcherRecurring, completions, notes, act: {
+    addTask: (row) => addCommitment(row),
+    deleteTask: (id) => deleteCommitment(id),
+    setSteps: (id, subtasks) => updateCommitment(id, { subtasks }),
+    pushUndo,
+  } })
   // A suggested place: yes gives the repeating task that place (in its meta);
   // no stops suggesting it.
   const acceptPlaceSuggestion = useCallback(async (sg) => {

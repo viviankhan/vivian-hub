@@ -906,7 +906,13 @@ export const setWakeAlarm = v => dbSet('wake_alarm', v)
 
 // Focus Now step times: { runs: [...], subs: { taskId: { stepId: [{ id, text }] } } } (lib/stepTimer.js).
 export const getStepTimes = () => dbGet('step_times').then(v => (v && typeof v === 'object') ? { runs: Array.isArray(v.runs) ? v.runs : [], subs: (v.subs && typeof v.subs === 'object') ? v.subs : {} } : { runs: [], subs: {} })
-export const setStepTimes = v  => dbSet('step_times', v)
+// Every write is announced (STEP_TIMES_EVENT, detail { value, from }), so the
+// day's checklist and the to-do catcher (lib/useTodoCatcher.js) keep one copy.
+export const STEP_TIMES_EVENT = 'bloom-step-times'
+export const setStepTimes = (v, from = null) => {
+  try { window.dispatchEvent(new CustomEvent(STEP_TIMES_EVENT, { detail: { value: v, from } })) } catch {}
+  return dbSet('step_times', v)
+}
 // When you actually did a timed session, from your own taps in Focus Now or
 // Do this now: { 'YYYY-MM-DD': [{ name, start, end, mins, host, at }] }, times
 // as HH:MM in your time zone. The MCAT tutor's log lands at its own time; this

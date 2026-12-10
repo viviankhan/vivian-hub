@@ -30,7 +30,7 @@ import FocusMode from './FocusMode.jsx'
 import { whatNow, stepPlanMins } from '../lib/doNow.js'
 import { focusSession } from './FocusSteps.jsx'
 import { deepForWhite } from '../lib/focusColor.js'
-import { getStepTimes, setStepTimes, getStudyTimes, setStudyTimes } from '../lib/storage.js'
+import { getStepTimes, setStepTimes, getStudyTimes, setStudyTimes, STEP_TIMES_EVENT } from '../lib/storage.js'
 import { addRun, usualTotalMins, timeLeft, stepTime } from '../lib/stepTimer.js'
 import DateField from './DateField.jsx'
 import TimeField from './TimeField.jsx'
@@ -1624,6 +1624,12 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // Focus Now step times and sub-steps (lib/stepTimer.js), synced.
   const [stepTimes, setStepTimesState] = useState({ runs: [], subs: {} })
   useEffect(() => { let live = true; getStepTimes().then(v => { if (live) setStepTimesState(v) }).catch(() => {}); return () => { live = false } }, [])
+  // A sub-step the to-do catcher moved out (lib/useTodoCatcher.js), or put back.
+  useEffect(() => {
+    const on = (e) => { if (e?.detail?.from === 'catcher' && e.detail.value) setStepTimesState(e.detail.value) }
+    window.addEventListener(STEP_TIMES_EVENT, on)
+    return () => window.removeEventListener(STEP_TIMES_EVENT, on)
+  }, [])
   const saveStepTimes = (fn) => setStepTimesState(prev => { const next = fn(prev); setStepTimes(next).catch(() => {}); return next })
   // Focus pauses — the wall-clock spans a task was paused in Focus mode, keyed
   // by "<date>:<taskId>". They drive the unshaded gaps in the pill (a task's

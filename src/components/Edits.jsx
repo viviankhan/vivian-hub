@@ -5,6 +5,18 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'To-dos you jot down while doing something else are saved as tasks once you finish that step',
+    changes: [
+      'Write something like "I need to…", "need to…", "remember to…", "don\'t forget to…", "gotta…" or "To do:" in a sub-step you add inside a step, in a task\'s checklist or notes, or on the Notes page in Settings, and Bloom picks it out',
+      'It is saved once that step or task is ticked (or the next day if it never is). On the Notes page it waits until you have stopped typing for two minutes',
+      'If a saved task, or a step inside one, already covers it, nothing new is added. "I need to order sunscreen" counts as covered by Sunscreen on your Shopping list',
+      'Something to buy (buy, order, pick up, get…) goes on your Shopping list as a step when that list is open. Anything else becomes a new task in the Inbox, with a note saying where you wrote it',
+      'A sub-step that was a to-do comes out of the routine step afterwards, so it does not show up again tomorrow',
+      'Bloom shows what it did, such as "Saved as a task: Call the pharmacy", with an Undo that takes the task back out and puts the sub-step back',
+    ]
+  },
+  {
+    date: '2026-12-10',
     summary: 'A walk to a place no longer gets folded into your dog walk',
     changes: [
       'Walking somewhere, like "Walk to Bravo Espresso" or "Walk back to work", is now treated as getting there, not as the same outing as a walk with Prince. Before, Bloom put the 8:55 walk to Bravo inside the 8:10 walk with Prince, so Do this now showed it as step 1 of that walk',
