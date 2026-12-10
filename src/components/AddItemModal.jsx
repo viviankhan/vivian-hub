@@ -18,6 +18,7 @@ import { suggestGlyph, iconColorOn } from '../lib/glyphs.jsx'
 import { LEAD_OPTIONS, setItemReminders, getItemReminders, getItemSound, setItemSound, defaultLeadsLabel, leadsPhrase, getDefaultLeads } from '../lib/notifications.js'
 import { AlertPicker, alertName } from './AlertPicker.jsx'
 import { SOUNDS, playSound } from '../lib/sounds.js'
+import { addClockMinutes, spanMinutes, sameDayMinutes, endsNextDay } from '../lib/clockSpan.js'
 import { getDurationPresets, setDurationPresets, resetDurationPresets, parseDuration, durationLabel } from '../lib/durations.js'
 import { predictLabel } from '../lib/predictLabel.js'
 import { geolocationSupported, getCurrentLocation, searchPlaces, reverseGeocode, RADIUS_OPTIONS, radiusLabel } from '../lib/geofence.js'
@@ -75,21 +76,10 @@ function prettyDate(dateStr) {
   if (!dateStr) return ''
   return new Date(dateStr + 'T12:00:00').toLocaleDateString('en-US', { weekday:'long', month:'long', day:'numeric' })
 }
-// Add minutes to "HH:MM" → "HH:MM" (clamped within the day).
-function addMinutes(time, mins) {
-  if (!time) return ''
-  const [h, m] = time.split(':').map(Number)
-  const t = Math.max(0, Math.min(h * 60 + m + mins, 23 * 60 + 59))
-  return `${String(Math.floor(t/60)).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`
-}
-// Minutes between two "HH:MM" strings (end - start); null if invalid/negative.
-function diffMinutes(start, end) {
-  if (!start || !end) return null
-  const [sh, sm] = start.split(':').map(Number)
-  const [eh, em] = end.split(':').map(Number)
-  const d = (eh * 60 + em) - (sh * 60 + sm)
-  return d > 0 ? d : null
-}
+// Start/end clock math lives in lib/clockSpan.js: an end earlier than the
+// start runs past midnight into the next day.
+const addMinutes = addClockMinutes
+const diffMinutes = spanMinutes
 function prettyDur(mins) {
   if (!mins) return ''
   if (mins < 60) return `${mins} min`
@@ -694,8 +684,9 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
   const fill = isEdit ? taskProgress({ date: existing?.date, time: existing?.time, durationMins: existing?.durationMins, subDone: subtasks.filter(s => s.done).length, subCount: subtasks.length, startedAt: existing?.startedAt }) : null
   const [focusOpen, setFocusOpen] = useState(false)
 
-  const spanDur = diffMinutes(time, endTime)               // from start→end, if valid
-  const endInvalid = !!(time && endTime && !spanDur)       // end set but ≤ start
+  const spanDur = diffMinutes(time, endTime)               // from start→end; an earlier end is the next day
+  const endInvalid = !!(time && endTime && !spanDur)       // end set to the same time as the start
+  const overnight = !endInvalid && endsNextDay(time, endTime)
   // "Start now" / "End now" snap a time to the current wall clock. They make
   // sense for something happening today (a one-off dated today, or an
   // unscheduled task), and for a recurring task — which lands every day, so
@@ -709,7 +700,7 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
   // "End now": set the end to the current time — extending it if it ran over, or
   // shortening it if it wrapped up early. Only meaningful once the start has
   // actually passed (a positive span).
-  const canEndNow = !!time && nowInScope && diffMinutes(time, nowHHMM()) !== null
+  const canEndNow = !!time && nowInScope && sameDayMinutes(time, nowHHMM()) !== null
   const endNow = () => setEndTime(nowHHMM())
   // The effective length: a valid start→end span wins; otherwise a typed/tapped
   // duration (which also works with no start time set).
@@ -1245,7 +1236,7 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
           </div>
         ))}
         {slotsAllowed && extraSlots.some(slotInvalid) && (
-          <div style={{ fontSize:11, color:'#DC2626', marginBottom:8 }}>Each end time must be after its start time.</div>
+          <div style={{ fontSize:11, color:'#DC2626', marginBottom:8 }}>An end time is the same as its start time.</div>
         )}
         {slotsAllowed && (
           <button type="button" onClick={addSlot}
@@ -1304,8 +1295,8 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
           </div>
         )}
         <div style={{ fontSize:11, color: endInvalid ? '#DC2626' : 'var(--muted)', marginTop:8 }}>
-          {endInvalid ? 'End time must be after the start time.'
-            : durationMins ? `${prettyDur(durationMins)} long${!time ? ' · add a start time to place it on the timeline' : ''}${savedSlots().length ? ` · ${prettyDur(durationMins + savedSlots().reduce((n, x) => n + (x.durationMins || 0), 0))} across all times` : ''}`
+          {endInvalid ? 'End time is the same as the start time.'
+            : durationMins ? `${prettyDur(durationMins)} long${overnight ? ` · ends ${fmt12(endTime)} the next day` : ''}${!time ? ' · add a start time to place it on the timeline' : ''}${savedSlots().length ? ` · ${prettyDur(durationMins + savedSlots().reduce((n, x) => n + (x.durationMins || 0), 0))} across all times` : ''}`
             : 'Tap a preset or type a length. Add a start time to also set the end.'}
         </div>
       </DetailRow>

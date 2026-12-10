@@ -1091,7 +1091,7 @@ function TimelineBlock({ onDragTo = null, shownMins = null, runOn = [], sameTime
       ...(drag ? { transform:`translateY(${drag.dy}px)`, filter:'drop-shadow(0 8px 18px rgba(20,40,60,.22))' } : {}) }}>
       {drag && drag.mins != null && (
         <span data-testid="drag-time" style={{ position:'absolute', top:-14, left:52, zIndex:2, fontSize:12, fontWeight:700, color:'white', background:'var(--forest, #2F4A3A)', padding:'3px 9px', borderRadius:10, whiteSpace:'nowrap', pointerEvents:'none' }}>
-          {fmtTimeLabel(drag.mins)}{task._dur ? ` – ${fmtTimeLabel(Math.min(drag.mins + task._dur, 23 * 60 + 59))}` : ''}
+          {fmtTimeLabel(drag.mins)}{task._dur ? ` – ${fmtTimeLabel((drag.mins + task._dur) % 1440)}` : ''}
         </span>
       )}
       {/* Routine film — a soft wash of the routine's color behind the whole row

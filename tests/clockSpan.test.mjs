@@ -1,0 +1,50 @@
+// Start and end times that run past midnight (src/lib/clockSpan.js)
+import { addClockMinutes, spanMinutes, sameDayMinutes, endsNextDay } from '../src/lib/clockSpan.js'
+import { nowProgress } from '../src/lib/occurrences.js'
+
+let pass = 0, fail = 0
+const eq = (name, got, want) => {
+  if (JSON.stringify(got) === JSON.stringify(want)) { pass++; console.log('  ok  ', name) }
+  else { fail++; console.log('  FAIL', name, '\n        got ', JSON.stringify(got), '\n        want', JSON.stringify(want)) }
+}
+
+console.log('\n— span between start and end —')
+eq('same day', spanMinutes('09:00', '10:30'), 90)
+eq('Wind down 11:00 PM to 12:10 AM', spanMinutes('23:00', '00:10'), 70)
+eq('10 PM to 6 AM', spanMinutes('22:00', '06:00'), 480)
+eq('same time is not a span', spanMinutes('23:00', '23:00'), null)
+eq('missing end', spanMinutes('23:00', ''), null)
+eq('seconds on the time are fine', spanMinutes('23:00:00', '00:10:00'), 70)
+
+console.log('\n— end from start plus a length —')
+eq('same day', addClockMinutes('09:00', 45), '09:45')
+eq('11 PM plus 1h10 is 12:10 AM', addClockMinutes('23:00', 70), '00:10')
+eq('11 PM plus 3h is 2 AM', addClockMinutes('23:00', 180), '02:00')
+eq('no start', addClockMinutes('', 30), '')
+eq('round trip', spanMinutes('23:00', addClockMinutes('23:00', 90)), 90)
+
+console.log('\n— same-day only, and the next-day flag —')
+eq('same-day diff refuses an earlier end', sameDayMinutes('23:00', '00:10'), null)
+eq('same-day diff later end', sameDayMinutes('08:00', '09:00'), 60)
+eq('ends next day', endsNextDay('23:00', '00:10'), true)
+eq('ends same day', endsNextDay('09:00', '10:00'), false)
+
+console.log('\n— progress while an overnight event is running —')
+const realNow = Date.now
+const at = (y, mo, d, h, mi) => { Date.now = () => new Date(y, mo, d, h, mi).getTime() }
+// nowProgress reads new Date(); patch the constructor's no-arg form.
+const RealDate = Date
+function withNow(ms, fn) {
+  globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [ms])) } static now() { return ms } }
+  try { return fn() } finally { globalThis.Date = RealDate }
+}
+const t2350 = new RealDate(2026, 11, 10, 23, 30).getTime()
+const t0005 = new RealDate(2026, 11, 11, 0, 5).getTime()
+const t0015 = new RealDate(2026, 11, 11, 0, 15).getTime()
+eq('11:30 PM, 40 min left', withNow(t2350, () => nowProgress('2026-12-10', '23:00', 70))?.remaining, 40)
+eq('12:05 AM, 5 min left', withNow(t0005, () => nowProgress('2026-12-10', '23:00', 70))?.remaining, 5)
+eq('12:15 AM, over', withNow(t0015, () => nowProgress('2026-12-10', '23:00', 70)), null)
+Date.now = realNow
+
+console.log(`\n${pass} passed, ${fail} failed`)
+if (fail) process.exit(1)

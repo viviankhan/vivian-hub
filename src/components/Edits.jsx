@@ -15,6 +15,17 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-10',
+    summary: 'An event can now end after midnight, like Wind down from 11:00 PM to 12:10 AM',
+    changes: [
+      'An end time earlier than the start now means the next day. 11:00 PM to 12:10 AM saves as 1 hour 10 minutes, and under the duration it says "ends 12:10 AM the next day"',
+      'The duration buttons do the same: 11:00 PM plus 2h sets the end to 1:00 AM. Before, the end stopped at 11:59 PM',
+      'The only end time Bloom still turns down is the same time as the start',
+      'A daily event keeps the same overnight length every day. The Calendar and the time shown while you drag a block now read 12:10 AM, not 11:59 PM',
+      'The time left on an overnight event keeps counting after midnight',
+    ]
+  },
+  {
+    date: '2026-12-10',
     summary: 'The check-in after a low mood is now the same mood and body sheet as the cloud on Today',
     changes: [
       'After a low mood, Bloom used to ask "How is your body feeling?" with only a row of body tags. Now it opens the same sheet you get from the cloud on Today: the clouds for your mood, then "In your body or mind?" with your conditions',
