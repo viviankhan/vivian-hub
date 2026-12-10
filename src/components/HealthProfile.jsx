@@ -1,0 +1,134 @@
+// src/components/HealthProfile.jsx
+// ─────────────────────────────────────────────────────────────
+// Insights → Mind & body: your health profile for the timeframe above.
+// Body (physical conditions), mind (mental conditions), mood, medications
+// and the notes that mention them, and meals — each condition with the words
+// you wrote about it and what came with it. Worked out by lib/healthProfile.js
+// from the same data the rest of the app reads.
+// ─────────────────────────────────────────────────────────────
+import { useEffect, useMemo, useState } from 'react'
+import { gatherRecallData } from '../lib/recallData.js'
+import { healthProfile, profileExport } from '../lib/healthProfile.js'
+import { fmtDuration, moodMeta } from '../lib/wellness.js'
+import { EffectIcon } from './IconPicker.jsx'
+import { iconColorOn } from '../lib/glyphs.jsx'
+import { useLifelogVersion } from './DayNote.jsx'
+import { fmtStamp } from './Journal.jsx'
+
+const shortDay = (key) => new Date(key + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+const PART = { morning: 'in the morning', afternoon: 'in the afternoon', evening: 'in the evening', night: 'at night' }
+const times = (n) => `${n} time${n === 1 ? '' : 's'}`
+
+function Condition({ c }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="hp-row" data-testid="hp-condition">
+      <button type="button" className="hp-row-head" onClick={() => setOpen(o => !o)} aria-expanded={open}>
+        <span className="hp-ico" style={{ background: c.color || '#9AA7B2', color: iconColorOn(c.color || '#9AA7B2') }}><EffectIcon icon={c.icon} size={13} /></span>
+        <b>{c.name}</b>
+        <span className="hp-row-meta">{times(c.times)} · {fmtDuration(c.mins)}{c.running ? ' · still going' : ''}</span>
+      </button>
+      <div className="hp-facts">
+        {c.usual && <span>Usually {PART[c.usual]}</span>}
+        {c.intensity && <span>Strength {c.intensity.avg}/10 on average{c.intensity.peak > c.intensity.avg ? `, up to ${c.intensity.peak}` : ''}</span>}
+        <span>Last {fmtStamp(c.last)}</span>
+      </div>
+      {c.with.length > 0 && (
+        <ul className="hp-with" data-testid="hp-with">
+          {c.with.map((w, i) => <li key={i}>{w.line}</li>)}
+        </ul>
+      )}
+      {c.notes.length > 0 && (
+        <div className="hp-notes">
+          {(open ? c.notes : c.notes.slice(0, 2)).map((n, i) => (
+            <div key={i} className="hp-note" data-testid="hp-note">
+              <span>{fmtStamp(n.at)}{n.intensity ? ` · ${n.intensity}/10` : ''}</span>
+              “{n.text}”
+            </div>
+          ))}
+          {!open && c.notes.length > 2 && <button type="button" className="hp-more" onClick={() => setOpen(true)}>{c.notes.length - 2} more</button>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Saves what you logged in this timeframe as a file on this device (JSON).
+// Nothing is sent anywhere.
+function download(data, from, to) {
+  const blob = new Blob([JSON.stringify(profileExport(data, { from, to, now: Date.now() }), null, 2)], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url; link.download = `bloom-health-${from}-to-${to}.json`
+  document.body.appendChild(link); link.click(); link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export default function HealthProfile({ from, to, phrase }) {
+  const v = useLifelogVersion()
+  const [data, setData] = useState(null)
+  useEffect(() => { let live = true; gatherRecallData().then(d => { if (live) setData(d) }).catch(() => {}); return () => { live = false } }, [v])
+  const p = useMemo(() => (data ? healthProfile(data, { from, to, now: Date.now() }) : null), [data, from, to])
+  if (!p) return null
+
+  return (
+    <section className="in-card hp" data-testid="health-profile">
+      <div className="in-card-head">
+        <h3 className="serif">Health profile</h3>
+        <span className="in-card-meta">{phrase}</span>
+      </div>
+      {p.empty ? (
+        <p className="hp-empty">Nothing logged {phrase}. Conditions and moods from the cloud on Today, medications, and meals you tick off all come together here.</p>
+      ) : (<>
+        <div className="hp-sec" data-testid="hp-body">
+          <div className="hp-sec-head">Body</div>
+          {p.physical.length ? p.physical.map(c => <Condition key={c.id} c={c} />) : <p className="hp-empty">No physical conditions logged {phrase}.</p>}
+        </div>
+        <div className="hp-sec" data-testid="hp-mind">
+          <div className="hp-sec-head">Mind</div>
+          {p.mental.length ? p.mental.map(c => <Condition key={c.id} c={c} />) : <p className="hp-empty">No mental conditions logged {phrase}.</p>}
+        </div>
+        <div className="hp-sec" data-testid="hp-mood">
+          <div className="hp-sec-head">Mood</div>
+          {p.mood.count ? (<>
+            <div className="hp-facts">
+              <span>{p.mood.count} check-in{p.mood.count === 1 ? '' : 's'} on {p.mood.days} day{p.mood.days === 1 ? '' : 's'}</span>
+              <span>Average {p.mood.avg} ({moodMeta(Math.round(p.mood.avg)).label})</span>
+              {p.mood.lowDays.length > 0 && <span>Low on {p.mood.lowDays.map(shortDay).join(', ')}</span>}
+            </div>
+            {p.mood.feelings.length > 0 && <div className="hp-facts"><span>Feelings tagged most: {p.mood.feelings.map(f => `${f.name} (${f.n})`).join(', ')}</span></div>}
+            {p.mood.notes.slice(0, 3).map((n, i) => <div key={i} className="hp-note"><span>{fmtStamp(n.at)} · {moodMeta(n.mood).label}</span>“{n.text}”</div>)}
+          </>) : <p className="hp-empty">No moods logged {phrase}.</p>}
+        </div>
+        <div className="hp-sec" data-testid="hp-meds">
+          <div className="hp-sec-head">Medications</div>
+          {p.meds.map(m => (
+            <div key={m.id} className="hp-facts">
+              <span><b>{m.title}</b>: {m.taken} of {m.due} taken{m.skipped.length ? `, skipped ${m.skipped.map(s => shortDay(s.date)).join(', ')}` : ''}{m.unanswered.length ? `, not answered ${m.unanswered.length} day${m.unanswered.length === 1 ? '' : 's'}` : ''}</span>
+            </div>
+          ))}
+          {!p.meds.length && <p className="hp-empty">No medications set up. Open a med’s daily task → More options → turn on “Medication”.</p>}
+          {p.medNotes.length > 0 && (<>
+            <div className="hp-sub">In your journal and notes</div>
+            {p.medNotes.slice(0, 6).map((n, i) => <div key={i} className="hp-note" data-testid="hp-mednote"><span>{fmtStamp(n.at)} · {n.from === 'journal' ? 'Journal' : n.from}</span>“{n.text}”</div>)}
+          </>)}
+        </div>
+        {p.meals.length > 0 && (
+          <div className="hp-sec" data-testid="hp-meals">
+            <div className="hp-sec-head">Meals</div>
+            {p.meals.map(m => (
+              <div key={m.id} className="hp-facts">
+                <span><b>{m.title}</b>: ticked off {m.ticked} of {m.planned} days{m.missed.length ? `; not ticked ${m.missed.map(shortDay).join(', ')}` : ''}</span>
+              </div>
+            ))}
+            <p className="hp-foot">A meal counts here only when you tick it yourself. The timeline’s own tick by the clock isn’t counted.</p>
+          </div>
+        )}
+      </>)}
+      <div className="in-card-foot">
+        “What came with it” is a count of the times two things were logged on the same day. It doesn’t say one caused the other.
+        {!p.empty && <> <button type="button" className="hp-more" data-testid="hp-download" onClick={() => download(data, from, to)}>Download this as a file</button></>}
+      </div>
+    </section>
+  )
+}

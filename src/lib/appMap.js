@@ -35,7 +35,7 @@ export const APP_MAP = [
   view('Skills', 'skills', 'skills practice progress'),
   view('Places', 'places', 'places where you were stops visits somewhere else gym'),
   view('Phone', 'screen', 'phone screen time app use apps video minutes after midnight'),
-  view('Mind & body', 'body', 'mind body mood sleep conditions correlations'),
+  view('Mind & body', 'body', 'mind body mood sleep conditions correlations health profile symptoms physical mental medications meds meals lunch'),
   view('How you’re running', 'state', 'how you are running read manic depressive mixed stable high low sleep phone songs sites websites'),
 
   // ── Settings ──

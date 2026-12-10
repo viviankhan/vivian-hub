@@ -184,7 +184,7 @@ function itemOf(m, now) {
 
 // ── Medications ────────────────────────────────────────────────
 
-function medTasks(data) {
+export function medTasks(data) {
   const ids = data.medIds || {}
   const out = []
   for (const r of data.recurring || []) if (ids[r.id]) out.push({ id: r.id, title: stripTime(r.title || r.label || r.text), rec: r })

@@ -43,6 +43,7 @@ import {
   justWoke, dayKeyOf, shiftDay, atHour, fmtClock, fmtOffset, srcWord, clockOffsetMins,
 } from '../lib/sleep.js'
 import { normalizeMind, pruneMind, missedTasks, isStudy, lateArrivals, nextPrompt, promptAbout } from '../lib/mind.js'
+import { repeatPatterns } from '../lib/patterns.js'
 import { goodnightDue, upcomingGoodnights, sleepClock, sleepAskMs, dayRecap, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
 import { setExtraReminders } from '../lib/notifications.js'
 import { confidentGlyph } from '../lib/glyphs.jsx'
@@ -225,6 +226,18 @@ export function useMindWatch({
     }))
     logFeeling(p, { mood, moodFine, health, emotions, note })
   }, [saveMind, logFeeling])
+
+  // ── Something that keeps not happening ───────────────────────
+  // A repeating task (a meal especially) not done on most of its recent days:
+  // asked about once a week, with the days it saw (lib/patterns.js).
+  const patternAsk = useMemo(() => {
+    const scheduledOn = scheduledRef.current
+    if (!mind || !scheduledOn || !ready || rules.askMissed === false) return null
+    const fx = (effects && effects.length) ? effects : DEFAULT_EFFECTS
+    const days = {}
+    for (let i = 13; i >= 0; i--) { const key = shiftDay(today, -i); days[key] = scheduledOn(key) }
+    return repeatPatterns(days, { now, since: mind.since || now, answered: mind.answered, conditionsOn: (d) => fx.filter(f => effectOnDay(episodes, f.id, d)).map(f => f.name) })[0] || null
+  }, [mind, ready, planVer, today, episodes, effects, rules.askMissed, Math.floor(now / 600000)])   // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── The read ─────────────────────────────────────────────────
   // What was planned and missed on each past day. Walks every repeating
@@ -483,6 +496,13 @@ export function useMindWatch({
       : <FeelingSheet key={prompt.key} prompt={prompt} today={today} options={options} onDid={(items) => { for (const i of items) { try { markDone?.(i) } catch {} } markAnswered(items.map(i => i.key)) }} onSave={(v) => answerFeeling(prompt, v)} onLater={later} onNever={() => markAnswered(prompt.keys)} />
   }
 
+  if (!overlay && patternAsk && !blocked && !morningDue && !session) {
+    overlay = <PatternSheet key={patternAsk.key} ask={patternAsk} today={today} options={options}
+      onDid={() => { for (const m of patternAsk.misses) { try { markDone?.(m) } catch {} } markAnswered(patternAsk.keys) }}
+      onSave={(v) => { if (v && v.mood != null) logFeeling({ kind: 'pattern', ...patternAsk, date: today }, v); markAnswered(patternAsk.keys) }}
+      onLater={() => setSnoozedUntil(Date.now() + SNOOZE_MS)}
+      onNever={() => markAnswered([...patternAsk.keys, `pattern:${patternAsk.id}:off`])} />
+  }
   // A check-in Bloom asks for is a screen of its own, the same as its other
   // questions: it waits its turn behind them, and stays until you answer it,
   // put it off, or say not today.
@@ -798,6 +818,54 @@ function FeelingSheet({ prompt, today, options, onSave, onDid, onLater, onNever 
         <div className="mind-links">
           <button type="button" className="mind-link" data-testid="feeling-later" onClick={onLater}>Not now</button>
           <button type="button" className="mind-link" data-testid="feeling-never" onClick={onNever}>Don’t ask about {items.length > 1 ? 'these' : 'this'}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── Something that keeps not happening ─────────────────────────
+// Says what was recorded: the days it wasn't ticked, and any condition logged
+// on two or more of them. Then asks whether it happened. "I had it" ticks
+// those days off; "I've been skipping it" asks how you are, if you want to say.
+function PatternSheet({ ask, today, options, onDid, onSave, onLater, onNever }) {
+  const [skipping, setSkipping] = useState(false)
+  const [value, setValue] = useState({ mood: null, emotions: [], note: '' })
+  const n = ask.misses.length
+  const dayOf = (date) => (date === today ? 'Today' : new Date(date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }))
+  const short = (date) => (date === today ? 'today' : new Date(date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short' }))
+  return (
+    <div className="mind-scrim">
+      <div className="mind-sheet" role="dialog" aria-label={`${ask.title}, the last ${ask.of} days`} data-testid="pattern-sheet">
+        <div className="mind-kicker">The last {ask.of} times</div>
+        <div className="mind-title">{ask.title} wasn’t ticked off on {n} of its last {ask.of} days.</div>
+        <ul className="mind-list" data-testid="pattern-days">
+          {ask.misses.map(m => <li key={m.key}><span>{dayOf(m.date)}</span><b>{fmtClock(m.startMs)}</b></li>)}
+        </ul>
+        {ask.meal && ask.clockTicked > 0 && (
+          <div className="mind-sub" data-testid="pattern-clock">The timeline ticked it by the clock on {ask.clockTicked === n ? (n === 1 ? 'that day' : 'all of those days') : `${ask.clockTicked} of those days`}. For a meal, Bloom only counts your own tick.</div>
+        )}
+        {ask.conditions.length > 0 && (
+          <div className="mind-sub" data-testid="pattern-conditions">Also logged on those days: {ask.conditions.map(c => `${c.name} (${c.dates.map(short).join(', ')})`).join('; ')}.</div>
+        )}
+        {!skipping ? (
+          <>
+            <div className="mind-ask">Did you have it on those days?</div>
+            <button type="button" className="mind-did wide" data-testid="pattern-did" onClick={onDid}>✓ I had it. Tick them off</button>
+            <button type="button" className="rail-log" data-testid="pattern-skipping" onClick={() => setSkipping(true)}>No, I’ve been skipping it</button>
+          </>
+        ) : (
+          <>
+            <div className="mind-ask">How are you doing?</div>
+            <MoodPick value={value} onChange={setValue} options={options} whyPlaceholder="What’s been getting in the way? (only if you want to)" />
+            <button type="button" className="rail-log" data-testid="pattern-save" onClick={() => onSave(value)}>
+              {value.mood == null ? 'Done' : 'Save'}
+            </button>
+          </>
+        )}
+        <div className="mind-links">
+          <button type="button" className="mind-link" data-testid="pattern-later" onClick={onLater}>Not now</button>
+          <button type="button" className="mind-link" data-testid="pattern-never" onClick={onNever}>Don’t ask about {ask.title}</button>
         </div>
       </div>
     </div>

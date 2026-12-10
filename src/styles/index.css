@@ -1581,6 +1581,27 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
 .in-card-meta { font-size: 12px; font-weight: 600; color: var(--muted); text-align: right; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .in-card-sub { font-size: 12.5px; color: var(--muted); line-height: 1.45; margin: -4px 0 12px; }
 .in-card-foot { font-size: 11.5px; color: var(--muted); line-height: 1.5; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border); }
+/* The health profile (HealthProfile.jsx): body, mind, mood, meds, meals. */
+.hp-sec { padding: 10px 0 4px; border-top: 1px solid var(--border); }
+.hp-sec:first-of-type { border-top: none; padding-top: 0; }
+.hp-sec-head { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.hp-sub { font-size: 12px; font-weight: 700; color: var(--forest); margin: 8px 0 2px; }
+.hp-row { padding: 6px 0 8px; }
+.hp-row + .hp-row { border-top: 1px dashed var(--border); }
+.hp-row-head { display: flex; align-items: center; gap: 8px; width: 100%; border: none; background: none; padding: 0; cursor: pointer; font: inherit; color: var(--text); text-align: left; }
+.hp-row-head b { font-size: 14.5px; }
+.hp-row-meta { margin-left: auto; font-size: 12px; color: var(--muted); font-weight: 600; white-space: nowrap; }
+.hp-ico { width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; flex-shrink: 0; }
+.hp-facts { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: var(--muted); line-height: 1.5; margin-top: 3px; }
+.hp-facts b { color: var(--text); font-weight: 650; }
+.hp-with { margin: 6px 0 0; padding: 0 0 0 16px; font-size: 12.5px; color: var(--text); line-height: 1.5; }
+.hp-notes { margin-top: 6px; }
+.hp-note { font-size: 13px; line-height: 1.5; color: var(--text); padding: 4px 0; white-space: pre-wrap; word-break: break-word; }
+.hp-note span { display: block; font-size: 11px; color: var(--muted); }
+.hp-more { border: none; background: none; color: var(--teal, #4C9A87); font-weight: 700; font-size: 12px; padding: 2px 0; cursor: pointer; font-family: inherit; }
+.hp-empty { font-size: 13px; color: var(--muted); margin: 0 0 4px; }
+.hp-foot { font-size: 11.5px; color: var(--muted); margin: 6px 0 0; line-height: 1.45; }
+.hp + .in-card, .hp { margin-bottom: 12px; }
 .in-link { background: none; border: none; color: var(--teal); font-weight: 600; font-size: 13px; cursor: pointer; font-family: inherit; }
 .in-empty { display: flex; gap: 12px; align-items: flex-start; font-size: 13px; color: var(--muted); line-height: 1.5; }
 .in-empty svg { flex-shrink: 0; margin-top: 2px; }

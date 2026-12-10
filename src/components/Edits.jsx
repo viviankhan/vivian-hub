@@ -5,6 +5,21 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'Bloom notices when something keeps not happening, like lunch, and asks; a health profile in Insights',
+    changes: [
+      'When a repeating task wasn\'t ticked off on 3 or more of its last 5 days, including the latest, Bloom asks about it once that week. It lists the days, for example "Lunch wasn\'t ticked off on 4 of its last 5 days"',
+      'For a meal, only your own tick counts. Lunch inside Work used to be ticked by the clock whether or not you ate, so it never looked missed. The sheet says when the clock did the ticking',
+      'If a condition was logged on two or more of those days, the sheet names it and the days, like "Hungry (Tue, Wed)"',
+      '"I had it. Tick them off" ticks those days. "No, I\'ve been skipping it" asks how you are, if you want to say. "Don\'t ask about Lunch" stops it for good',
+      'Ticking several things at once (this sheet, or "They all happened" on the missed-things question) now keeps every tick. Before, only the last one stuck until a reload',
+      'Insights → Mind & body opens with your Health profile for the timeframe you picked. Body and Mind list each condition apart: how many times, how long, when in the day it usually comes, how strong, and the words you wrote about it',
+      'Under a condition, "what came with it" counts the times it was logged on a day a meal wasn\'t ticked earlier, a dose was skipped that day or the day before, or your mood was low. It only shows when that happened at least twice and on at least half the times',
+      'The profile also has your moods, your medications (taken, skipped), the journal entries and task notes that mention a medication by name or say things like "started", "dose" or "refill", and your meals as you ticked them',
+      'At the bottom, "Download this as a file" saves what you logged in that timeframe (moods, conditions with your notes, journal, med notes, ticks) as a file on your phone. Places and photos are left out. Nothing is sent anywhere',
+    ]
+  },
+  {
+    date: '2026-12-10',
     summary: 'The cloud logs your mood and anything in your body or mind, in one place',
     changes: [
       'Tap the blob, then the cloud. Under the clouds and the slider is "In your body or mind?" with your conditions (Migraine, Anxious, Calm and the rest). Pick a mood, a condition, or one of each',
