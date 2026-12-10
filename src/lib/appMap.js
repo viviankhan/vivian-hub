@@ -26,6 +26,7 @@ export const APP_MAP = [
   page('Wellness', 'wellness', 'mood check-in feelings emotions conditions symptoms episodes body health meds medication'),
   page('Thoughts', 'thoughts', 'thoughts board ideas sticky notes'),
   page('Papers', 'papers', 'papers pdf reading walkthrough listen narrate journal club'),
+  page('MCAT', 'mcat', 'mcat exam test study milestones progress readings deadlines medical school'),
   page('Events', 'events', 'events trips multi-day vacation'),
   page('Recurring', 'recurring', 'recurring repeating routines habits every day weekly'),
   page('Insights', 'informatics', 'insights informatics stats statistics charts trends'),

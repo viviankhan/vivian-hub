@@ -25,10 +25,11 @@ const tpls = ['Bus Ride', 'Eat Dinner', 'Drive Home', 'Lunch', 'Gym', 'Piano', '
 await page.evaluate((tpls) => {
   const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
   set('commitments', [
-    { id:'c-flow', text:'Run flow', date:'2026-12-09', time:'12:00', durationMins:90, cats:[], color:'#5B7DB1', description:'Aurora', subtasks:[{ id:'s1', text:'Thaw', done:true }], done:false },
+    { id:'c-flow', text:'Run flow', date:'2026-12-09', time:'12:00', durationMins:90, cats:[], done:false },
     { id:'c-lunch', text:'lunch', date:'2026-12-09', time:'13:30', durationMins:30, cat:'', done:false },
   ])
-  set('commitment_meta', {}); set('recurring_tasks_v2', []); set('recurring_meta', {})
+  // A task's colour, notes and steps live in commitment_meta, not on the task row.
+  set('commitment_meta', { 'c-flow': { color:'#5B7DB1', description:'Aurora', subtasks:[{ id:'s1', text:'Thaw', done:true }] } }); set('recurring_tasks_v2', []); set('recurring_meta', {})
   set('task_templates', tpls)
 }, tpls)
 await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)

@@ -2805,3 +2805,35 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .gn-quote { margin: 14px 0 4px; }
 .gn-quote blockquote { margin: 0; font-family: 'Fraunces', Georgia, serif; font-size: 16px; line-height: 1.45; color: var(--forest); }
 .gn-quote figcaption { margin-top: 6px; font-size: 12px; opacity: .75; }
+
+/* ── MCAT page (McatReport.jsx) ─────────────────────────────── */
+.mcat-page { max-width: 720px; margin: 0 auto; padding: 8px 4px 40px; display: flex; flex-direction: column; gap: 12px; }
+.mcat-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.mcat-head h2 { margin: 0; color: var(--forest); }
+.mcat-updated { font-size: 12px; color: var(--muted); }
+.mcat-card { padding: 14px 16px; }
+.mcat-mode { border-left: 6px solid var(--muted); }
+.mcat-mode.is-on { border-left-color: #5FA77A; }
+.mcat-mode.is-flex { border-left-color: #6FA8DC; }
+.mcat-mode.is-behind { border-left-color: #E2B14A; }
+.mcat-mode.is-push { border-left-color: #D9695F; }
+.mcat-mode-label { font-weight: 700; font-size: 18px; color: var(--forest); margin-bottom: 4px; }
+.mcat-mode-text { font-size: 14px; color: var(--text); line-height: 1.4; }
+.mcat-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.mcat-sub { font-size: 12.5px; color: var(--text-light); }
+.mcat-row.mcat-sub { margin-top: 6px; }
+.mcat-bar { position: relative; height: 10px; border-radius: 999px; background: rgba(42,72,88,.08); margin-top: 10px; overflow: hidden; }
+.mcat-bar-due { position: absolute; inset: 0 auto 0 0; background: rgba(42,72,88,.16); border-radius: 999px; }
+.mcat-bar-done { position: absolute; inset: 0 auto 0 0; background: #5FA77A; border-radius: 999px; }
+.mcat-section { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
+.mcat-next-title { font-weight: 600; font-size: 16px; margin: 4px 0; }
+.mcat-links { font-size: 12.5px; margin-top: 6px; word-break: break-word; }
+.mcat-links a { color: var(--forest); }
+.mcat-list { display: flex; flex-direction: column; gap: 10px; }
+.mcat-goal { font-size: 13px; color: var(--text); margin-top: 8px; line-height: 1.4; }
+.mcat-result { font-size: 13px; margin-top: 6px; font-weight: 600; color: var(--forest); }
+.mcat-pill { font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: rgba(42,72,88,.07); color: var(--forest); white-space: nowrap; }
+.mcat-pill.is-done { background: #E6F4EA; color: #2E6B45; }
+.mcat-pill.is-active { background: #E8F1FB; color: #2F5F8F; }
+.mcat-pill.is-overdue { background: #FBE9E7; color: #9A3B32; }
+.mcat-tracker { font-size: 13px; color: var(--forest); text-align: center; margin-top: 6px; }

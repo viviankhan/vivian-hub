@@ -4095,6 +4095,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         </>)}
       </div>
       {savedOpen && <SavedTasks templates={taskTemplates} onClose={()=>setSavedOpen(false)} onUpdate={updateTaskTemplate} onDelete={deleteTaskTemplate}
+        onAdd={addTaskTemplate} categories={categories}
         unscheduled={isToday ? anytimeTasks.filter(t => t.isCommitment && !effectiveDone(t)) : []}
         onPlaceTemplate={(t, hhmm) => {
           const base = Date.now()

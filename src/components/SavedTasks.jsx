@@ -15,12 +15,16 @@
 // give it a time today and it leaves the Inbox; ✓ marks it done as it is.
 //
 // A task on the day joins this list from its edit sheet: ⋯ → Save to Saved
-// tasks. Here a saved task can be put in a folder or removed. Once there are
+// tasks. Or make one here: "+ New saved task" opens the same editor as the
+// Task Menu page (name, length, labels, look, notes, steps; no day or time).
+// Made while a folder is open, it goes in that folder. Here a saved task can
+// also be put in a folder or removed. Once there are
 // folders, a row of them sits above the list to show one at a time; once the
 // list is long, a search box sits above that and looks in every folder.
 // ─────────────────────────────────────────────────────────────
 import { useState } from 'react'
 import { Icon } from './IconPicker.jsx'
+import { TemplateEditor } from './TaskMenu.jsx'
 import { savedFolders, savedGroups, inboxShown, SEARCH_AT } from '../lib/savedTasks.js'
 
 const pad = (n) => String(n).padStart(2, '0')
@@ -31,7 +35,7 @@ const durText = (m) => (!m ? '' : m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m
 // The two folders that aren't named by you: the Inbox, and saved tasks only.
 const INBOX = '\u0000inbox', SAVED = '\u0000saved'
 
-export default function SavedTasks({ templates = [], unscheduled = [], inbox = [], onPlaceTemplate, onSchedule, onScheduleInbox = null, onInboxDone = null, onUpdate = null, onDelete = null, onClose }) {
+export default function SavedTasks({ templates = [], unscheduled = [], inbox = [], onPlaceTemplate, onSchedule, onScheduleInbox = null, onInboxDone = null, onUpdate = null, onDelete = null, onAdd = null, categories = [], onClose }) {
   const [pick, setPick] = useState(null)        // { kind: 'tpl'|'task'|'inbox', item }
   const [other, setOther] = useState(false)     // choosing a different time
   const [time, setTime] = useState(nowHHMM())
@@ -39,6 +43,7 @@ export default function SavedTasks({ templates = [], unscheduled = [], inbox = [
   const [folder, setFolder] = useState('')      // '' = every folder
   const [filing, setFiling] = useState(false)   // choosing a folder for `pick`
   const [newFolder, setNewFolder] = useState('')
+  const [making, setMaking] = useState(false)   // the editor for a new saved task is open
   const folders = savedFolders(templates)
   const hasInbox = inbox.length > 0
   // A folder emptied since is gone (and so is the Inbox once it's empty).
@@ -77,6 +82,14 @@ export default function SavedTasks({ templates = [], unscheduled = [], inbox = [
   )
   // Folder headings show when the list mixes folders: everything, or a search.
   const headed = !shown || !!query
+  // A new saved task made while one of your folders is open goes in it.
+  const openFolder = folders.includes(shown) ? shown : null
+  // The editor takes the sheet's place while it is open; closing it (✕ or
+  // saving) comes back to the list, with the new task in it.
+  if (making) return (
+    <TemplateEditor categories={categories} heading="New saved task" addLabel="Add to Saved tasks"
+      onSave={tpl => onAdd({ ...tpl, folder: openFolder })} onClose={() => setMaking(false)} />
+  )
   return (
     <div className="mind-scrim" onClick={onClose} data-testid="saved-tasks">
       <div className="mind-sheet song-sheet" role="dialog" aria-label="Saved tasks" onClick={e => e.stopPropagation()}>
@@ -98,7 +111,7 @@ export default function SavedTasks({ templates = [], unscheduled = [], inbox = [
             </div>
           )}
           <div className="song-rows">
-            {templates.length === 0 && unscheduled.length === 0 && !hasInbox && <div className="mind-sub">Nothing saved yet. To save a task, open it on your day, tap ⋯, then “Save to Saved tasks”.</div>}
+            {templates.length === 0 && unscheduled.length === 0 && !hasInbox && <div className="mind-sub">Nothing saved yet. Make one with “+ New saved task” below, or open a task on your day, tap ⋯, then “Save to Saved tasks”.</div>}
             {query && groups.length === 0 && inboxRows.length === 0 && <div className="mind-sub">No saved task matches “{query.trim()}”.</div>}
             {groups.map(g => (
               <div key={g.folder || '-'} className="saved-group">
@@ -116,7 +129,10 @@ export default function SavedTasks({ templates = [], unscheduled = [], inbox = [
             {showLoose && <div className="app-sep">On today, no time yet</div>}
             {showLoose && unscheduled.map(t => <Row key={t.id} kind="task" item={t} />)}
           </div>
-          <div className="mind-links"><button type="button" className="rail-log" onClick={onClose}>Close</button></div>
+          <div className="mind-links">
+            {onAdd && <button type="button" className="saved-alt" data-testid="saved-new" onClick={() => setMaking(true)}>+ New saved task{openFolder ? ` in ${openFolder}` : ''}</button>}
+            <button type="button" className="rail-log" onClick={onClose}>Close</button>
+          </div>
         </>) : filing ? (<>
           <div className="mind-ask">{name}</div>
           <div className="mind-sub">Which folder?</div>

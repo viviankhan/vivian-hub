@@ -67,6 +67,7 @@ import { refreshCalendar, loadCachedCalendar, clearCachedCalendar, eventsToSpans
 import { importedKey } from './lib/importedTasks.js'
 import ThoughtsBoard from './components/ThoughtsBoard.jsx'
 import Papers from './components/Papers.jsx'
+import McatReport from './components/McatReport.jsx'
 import NotificationsSettings from './components/NotificationsSettings.jsx'
 import Connections from './components/Connections.jsx'
 import SearchOverlay, { SearchIcon } from './components/SearchOverlay.jsx'
@@ -148,6 +149,7 @@ const TABS = [
   { id:'wellness',    label:'Wellness',    glyph:'flower' },
   { id:'thoughts',    label:'Thoughts',    glyph:'bulb' },
   { id:'papers',      label:'Papers',      glyph:'headphones' },
+  { id:'mcat',        label:'MCAT',        glyph:'gradcap' },
   { id:'events',      label:'Events',      glyph:'ticket' },
   { id:'recurring',   label:'Recurring',   glyph:'repeat' },
   { id:'informatics', label:'Insights',    glyph:'chart' },
@@ -2874,6 +2876,7 @@ export default function App() {
           categories={categories} routines={routines} taskTemplates={taskTemplates} labelModel={labelModel}
           appendLog={appendLog} />}
         {papersMounted && <Papers hidden={tab !== 'papers'} onShow={() => { setSettingsOpen(false); setTab('papers') }} />}
+        {tab==='mcat'        && <McatReport />}
         {tab==='events'      && <EventsManager events={events} addEvent={addEvent} deleteEvent={deleteEvent}
           vacations={vacations} addVacation={addVacation} deleteVacation={deleteVacation} />}
         {tab==='recurring'   && <RecurringTasksManager recurringTasks={{ tasks: recurringTasksEnriched }}

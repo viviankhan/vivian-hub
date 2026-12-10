@@ -20,6 +20,17 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-10',
+    summary: 'A new MCAT page shows where you are against your MCAT plan',
+    changes: [
+      'Open MCAT in the menu. The top card says today\'s mode from your plan: Push day, Slightly behind, On track or Flex day, with the reason in one line',
+      'Below it: lessons done out of 129, a bar showing done against what the plan has by today, your buffer in days before the Feb 26 content deadline, and the April 2027 test target',
+      'Next reading shows the next lesson you have not finished, its planned date and links to its reading',
+      'Milestones lists each subject block with its due date, lessons done, status and mastery goal; Gates lists the dates that decide the test (first full-length, registration, go or no-go, test day)',
+      'The page is filled in by your MCAT tracker every night and early morning. If the report is more than a day old, the page says so next to the time it was updated',
+    ]
+  },
+  {
+    date: '2026-12-10',
     summary: 'A task you take off today now leaves your other devices too',
     changes: [
       'Unticking a task in the Off work card, or a shift pushing one past midnight, took it off today only on the device you did it on. Your other phone or computer kept showing it. That is why Take meds stayed at 5:41 PM. Now the day is saved to your account, so it is gone everywhere',
@@ -52,6 +63,14 @@ const EDIT_LOG = [
       'Tap a picked condition again to unpick it. Ending a running condition, adding your own, and Edit list work the same as before',
       'The separate lotus bubble is gone. Its conditions are in the cloud now',
       'Tap something already on the rail (a condition or a feeling) and its note has "Edit note". Change the words and Save. One with no note has "＋ Add a note"',
+    ]
+  },
+  {
+    date: '2026-12-10',
+    summary: 'Make a new saved task right in the Saved tasks sheet',
+    changes: [
+      'The 📋 Saved tasks sheet on your day now has a "+ New saved task" button at the bottom. It opens the same form as the Task Menu page: name, length, labels, colour, icon, notes and steps, with no day or time. Tap "Add to Saved tasks" and it is in the list',
+      'If one of your folders is open when you tap it, the button reads "+ New saved task in Lab" (with that folder\'s name) and the new task goes in that folder',
     ]
   },
   {
