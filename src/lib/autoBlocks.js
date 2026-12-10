@@ -15,7 +15,10 @@
 // visible in it.
 // ─────────────────────────────────────────────────────────────
 
-// items: [{ id, start (minutes), dur (minutes, 0 for a point in time), block, inRoutine }]
+// items: [{ id, start (minutes), dur (minutes, 0 for a point in time), block, inRoutine, place }]
+// place: where it happens, when that is known (lib/placeClash.js). Coffee at
+// Bravo never holds a step at the lab: the two can't happen together, so they
+// stay side by side and the timeline flags them.
 // Something inside two events that only partly overlap counts for one of
 // them, not both (see below).
 // Returns the ids of the plain events (not already blocks) that wholly contain
@@ -32,6 +35,7 @@ export function autoBlockIds(items) {
   const can = timed.filter(c => !c.block && (c.dur || 0) >= MIN_CONTAINER_MINS)
   const holds = (c, x) => {
     const cDur = c.dur || 0, xDur = x.dur || 0, cEnd = c.start + cDur
+    if (c.place && x.place && c.place !== x.place) return false
     return x.id !== c.id && xDur < cDur && x.start >= c.start && x.start < cEnd && x.start + xDur <= cEnd
   }
   const out = new Set()

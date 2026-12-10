@@ -52,19 +52,22 @@ export function findClashes(items) {
 // `items` (an event that became a time block, coffee at 9 with Breakfast
 // inside it). When pushing the later task along would land something on a
 // wall, the earlier task moves earlier instead, if it can.
+// gap: minutes to leave between the two (getting from one place to the
+// other, lib/placeClash.js). The later task starts that long after the
+// earlier one ends, or the earlier one ends that long before.
 // Returns { moves: [{ id, from, to }] } or null.
-export function planClashFix(items, laterId, withId, { walls = [] } = {}) {
+export function planClashFix(items, laterId, withId, { walls = [], gap = 0 } = {}) {
   const list = usable(items)
   const b = list.find(t => t.id === laterId)
   const a = list.find(t => t.id === withId)
   if (!a || !b) return null
-  const aEnd = a.mins + a.dur
+  const aEnd = a.mins + a.dur + Math.max(0, gap || 0)
   const W = (walls || []).filter(w => w && Number.isFinite(w.mins) && w.dur > 0 && w.id !== a.id && w.id !== b.id)
   const durOf = (id) => (list.find(t => t.id === id) || {}).dur || 0
   const onWall = (moves) => moves.some(m => W.some(w => m.to < w.mins + w.dur && m.to + durOf(m.id) > w.mins))
   const earlier = () => {
     if (a.fixed) return null
-    const to = b.mins - a.dur
+    const to = b.mins - a.dur - Math.max(0, gap || 0)
     if (to < 0) return null
     const moves = [{ id: a.id, from: a.mins, to }]
     return onWall(moves) ? null : { moves }

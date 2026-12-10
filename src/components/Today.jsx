@@ -14,6 +14,7 @@ import { elsewhereDuring } from '../lib/placeLog.js'
 import { isFixed, fixedFor, arrivalShifts, wakeShifts, saneMoves, behindPlan } from '../lib/fixed.js'
 import { findClashes, planClashFix, clashesForTime, keepKey } from '../lib/clashes.js'
 import { morningRunIn, morningKeepKey, holdsItsTime } from '../lib/morningFit.js'
+import { placeOf, isTimerStep, findPlaceClashes, canShareTime } from '../lib/placeClash.js'
 import { useHoldDrag, minsAtY, snapMins } from '../lib/holdDrag.js'
 import { firstUseOn } from '../lib/usage.js'
 import { pushDayMoves, dayMovesPulled, DAY_MOVES_EVENT } from '../lib/dayMoves.js'
@@ -1899,9 +1900,12 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const c = todayCommitments.find(x => x.id === g)
     return c ? !!((todos || {})[c.id] || (weekState || {})[c.id] || c.done) : !!((todos || {})[`${dateKey}_${g}`] || (weekState || {})[`${dateKey}_${g}`])
   }).map(([, h]) => h))
+  // Where each thing happens, when its name or note says (lib/placeClash.js):
+  // the lab, Bravo, out for coffee. Two things in different places never nest.
+  const placeKeyOf = (x) => { if (x.block) return null; const p = placeOf(x); return p ? p.key : null }
   const autoBlocks = autoBlockIds([
-    ...todayCommitments.filter(c => c.time && !riding.has(c.id)).map(c => ({ id:c.id, start:blockStart(c.id, hhmmToMins(c.time)), dur:c.durationMins || 0, block:!!c.block, inRoutine:inRoutine(c) })),
-    ...templateTodos.filter(o => o._time && !riding.has(o.id)).map(o => ({ id:o.id, start:blockStart(o.id, hhmmToMins(o._time)), dur:o._dur || 0, block:!!o.block, inRoutine:inRoutine(o) })),
+    ...todayCommitments.filter(c => c.time && !riding.has(c.id)).map(c => ({ id:c.id, start:blockStart(c.id, hhmmToMins(c.time)), dur:c.durationMins || 0, block:!!c.block, inRoutine:inRoutine(c), place:placeKeyOf(c) })),
+    ...templateTodos.filter(o => o._time && !riding.has(o.id)).map(o => ({ id:o.id, start:blockStart(o.id, hhmmToMins(o._time)), dur:o._dur || 0, block:!!o.block, inRoutine:inRoutine(o), place:placeKeyOf(o) })),
   ])
   const isBlockLike = (x) => !!x.block || autoBlocks.has(x.id)
   const blocks = [
@@ -2548,7 +2552,48 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const rowKey = (t) => t._key || t.id
   const clashItems = renderTimed.filter(t => !t.isBlock && t._dur > 0)
     .map(t => ({ id: rowKey(t), taskId: t.id, mins: t._mins, dur: t._dur, fixed: isFixed(t), title: t.title || stripTimePrefix(t.label || '') }))
-  const clashes = findClashes(clashItems)
+  // ── Things in different places (lib/placeClash.js) ─────────
+  // Coffee with Ann at 9 and Thaw at the lab at 9:50 can't both happen, and
+  // Stain until 8:55 then coffee at 9:00 leaves no time to get there. These
+  // count events that hold others too (coffee holding breakfast), which plain
+  // clashes leave out. A lab step you start and leave running (Thaw) only needs
+  // you at its start and end, so an outing in between is fine when there's
+  // time to get there and back.
+  const sourceOf = (t) => (t.isCommitment ? (commitments || []).find(c => c.id === t.id)
+    : (recurringTasks || []).find(r => r.id === (t.recurringId || t.id))) || null
+  const placeOfRow = (t) => {
+    const src = sourceOf(t) || {}
+    return placeOf({ title: t.title || stripTimePrefix(t.label || ''), cat: t.tag || t.cat || src.cat, note: src.note || t.note, location: t.location || src.location })
+  }
+  const placeItems = [
+    ...renderTimed.filter(t => !t.isBlock && t._dur > 0 && !effectiveDone(t)).map(t => {
+      const title = t.title || stripTimePrefix(t.label || ''), place = placeOfRow(t)
+      return { id: rowKey(t), taskId: t.id, mins: t._mins, dur: t._dur, title, place, row: true,
+        timer: !!place && place.kind === 'lab' && isTimerStep({ title, timer: t.timer }),
+        // Lab steps are yours to move; an outing with someone else keeps its time.
+        fixed: isFixed(t) || (keepsTime(t) && !(place && place.kind === 'lab')) }
+    }),
+    ...blockShiftItems().filter(b => b.auto && b._dur > 0).map(b => {
+      const place = placeOfRow(b)
+      return { id: b.id, taskId: b.id, mins: b._mins, dur: b._dur, title: b.title, place, row: false, timer: false,
+        fixed: isFixed(b) || (keepsTime(b) && !(place && place.kind === 'lab')) }
+    }),
+  ]
+  const placeItem = (id) => placeItems.find(x => x.id === id) || null
+  // Each clash shows on the later one's row, or on the other's when the later
+  // one is an event drawn as a block.
+  const placeFlags = new Map()
+  for (const [laterId, c] of findPlaceClashes(placeItems)) {
+    const b = placeItem(laterId), a = placeItem(c.withId)
+    if (!a || !b) continue
+    const self = b.row ? b : a.row ? a : null
+    if (self && !placeFlags.has(self.id)) placeFlags.set(self.id, { ...c, a, b, self, other: self === b ? a : b })
+  }
+  const clashes = new Map([...findClashes(clashItems)].filter(([laterId, c]) => {
+    if (placeFlags.has(laterId)) return false
+    const a = placeItem(c.withId), b = placeItem(laterId)
+    return !(a && b && canShareTime(a, b))
+  }))
   // "Keep both": the pair really does happen at once (Jacob runs the flow while
   // you're at the reception). Then it is drawn side by side, as before.
   const [clashKept, setClashKept] = useState(() => { try { return JSON.parse(localStorage.getItem('vivian_clash_kept') || '[]') } catch { return [] } })
@@ -2881,6 +2926,64 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       onUnkeep: () => saveClashKept(clashKept.filter(x => x !== morningKey)),
     }
   })() : null
+  // The fix for two things in different places: the later one moves to leave
+  // time to get there, or the earlier one ends that long before; the same
+  // plan as an overlap, with the trip as the gap.
+  const placeMovesFor = (f) => {
+    const all = [
+      ...clashItems.map(x => { const p = placeItem(x.id); return { ...x, fixed: p ? p.fixed : x.fixed } }),
+      ...placeItems.filter(x => !x.row),
+    ]
+    const walls = morningItems().filter(x => x.isBlock ? (x.fixed || (x.auto && holdsItsTime({ ...x, isBlock: false }))) : holdsItsTime(x))
+      .filter(x => !all.some(y => y.id === x.id)).map(x => ({ id: x.id, mins: x.mins, dur: x.dur }))
+    const plan = planClashFix(all, f.b.id, f.a.id, { walls, gap: f.travel || 0 })
+    if (!plan) return []
+    const out = []
+    for (const m of plan.moves) {
+      const blk = blockShiftItems().find(x => x.id === m.id)
+      if (blk) { if (!out.some(y => y.id === m.id)) out.push({ ...m, task: blk, name: blk.title }); continue }
+      const one = movesWithCompanions([m])
+      if (!one) return []
+      for (const y of one) if (!out.some(z => z.id === y.id)) out.push(y)
+    }
+    return out
+  }
+  const whereWords = (x) => !x.place ? 'somewhere else'
+    : x.place.kind === 'lab' ? 'at the lab' : x.place.kind === 'home' ? 'at home'
+    : x.place.kind === 'set' ? `at ${x.place.name}` : 'somewhere else'
+  const placeKeepKey = (f) => `place:${keepKey(f.a, f.b)}`
+  const placeFlagFor = (rowId) => {
+    const f = placeFlags.get(rowId)
+    if (!f) return null
+    const key = placeKeepKey(f)
+    const kept = clashKept.includes(key)
+    const A = f.a.title || 'the task before it', B = f.b.title || 'the next task'
+    const wa = whereWords(f.a), wb = whereWords(f.b)
+    const where = (wa === 'somewhere else' && wb === 'somewhere else') || wa === wb
+      ? 'They’re in different places.'
+      : `${A} is ${wa}, and ${B} is ${wb}.`
+    const timer = f.a.timer ? f.a : f.b.timer ? f.b : null
+    const timerLine = timer ? ` You start and finish ${timer.title} at the lab.` : ''
+    const trip = f.kind === 'travel'
+      ? (f.a.place && f.b.place && Number.isFinite(f.a.place.lat) && Number.isFinite(f.b.place.lat)
+        ? ` Getting from one to the other takes about ${f.travel} min.`
+        : ` Bloom allows ${f.travel} min to get between places.`)
+      : ''
+    return {
+      testid: 'place-clash', label: 'In different places', selfId: f.self.id,
+      withTitle: f.other.title, kept, todayOnly: true,
+      moves: kept ? [] : placeMovesFor(f),
+      heading: f.kind === 'travel'
+        ? (f.gap > 0 ? `${f.gap} min to get from ${A} to ${B}` : `No time to get from ${A} to ${B}`)
+        : `${A} and ${B} overlap`,
+      line: where + timerLine + trip,
+      note: 'Bloom couldn’t find a time that fits both.',
+      keepLabel: 'Keep as is',
+      onFix: (mv) => applyClashFix(mv, 'today'),
+      onKeep: () => saveClashKept([...clashKept.filter(x => x !== key), key]),
+      onUnkeep: () => saveClashKept(clashKept.filter(x => x !== key)),
+    }
+  }
   const keepClash = (laterId, keep) => {
     const k = clashKeyOf(laterId)
     if (!k) return
@@ -4304,8 +4407,11 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
             const clashLive = !!clashInfo && !effectiveDone(task) && !isPastDay && !(isToday && task._mins + task._dur <= now)
             // The wake-up carries the morning's flag; while it shows, the
             // tasks in that morning don't add flags of their own.
+            const placeFlag = placeFlagFor(rowKey(task))
+            const placeLive = !!placeFlag && !effectiveDone(task) && !isPastDay && !(isToday && task._mins + task._dur <= now)
             const clashProp = (morningFlag && rowKey(task) === morningFlag.selfId) ? morningFlag
               : (morningChain.has(rowKey(task)) && !clashKeptHere) ? null
+              : (placeFlag && (placeFlag.kept || placeLive)) ? placeFlag
               : (clashInfo && (clashKeptHere || clashLive)) ? {
               selfId: rowKey(task),
               withTitle: clashItems.find(x => x.id === clashInfo.withId)?.title || 'the task before it',
