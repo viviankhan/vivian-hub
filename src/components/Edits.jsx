@@ -5,6 +5,18 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'Bloom now flags two things in different places that overlap, or that leave too little time to get from one to the other',
+    changes: [
+      'Bloom works out where a task happens from its name and notes: lab steps like Thaw, Blocking, Stain, Comps and Refill LN2 are at the lab; "Coffee at Bravo" is at Bravo; coffee, lunch, dinner, drinks and happy hours are out; a "Location:" line in the notes, or a place set on the task, names the place. Anything else, like Breakfast or a Zoom chat, has no known place and is never flagged for this',
+      'When two things in different places overlap, the later one says so in a box, for example "Coffee with Ann Tuma and Thaw overlap", with a button that moves the lab step to after the coffee, leaving time to get back. Lab steps after it move along. An outing with someone keeps its time; lab steps are the ones that move',
+      'When two things in different places leave less than 15 minutes between them, the box says how many minutes there are, for example "5 min to get from Stain to Coffee with Ann Tuma". If both have a place set, Bloom uses the distance between them instead of 15 minutes',
+      'Coffee no longer holds a lab step inside it on the timeline. The two show as separate rows, so the overlap is visible',
+      'Lab steps you start and leave running (Thaw, anything starting with "Start", Incubate, Spin down) only count at their first and last 10 minutes. Going out in between is fine, as long as there is time to get there and back',
+      'Nothing moves until you tap the button, Undo puts it back, and "Keep as is" hides the box for those times',
+    ]
+  },
+  {
+    date: '2026-12-10',
     summary: 'When a later night pushes your morning into something with a set time, Bloom now moves your wake-up earlier so the morning fits',
     changes: [
       'Your morning here is your wake-up task (Rise and Shine) and the tasks right after it, like the walk and breakfast',
