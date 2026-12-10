@@ -5,6 +5,16 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'Saved calendars no longer go missing, and a removed one can be put back',
+    changes: [
+      'On Dec 8 the list in Settings → Calendars was saved over with an older copy that had only the Family Calendar, so your Mayo calendar stopped showing. A Bloom window that had been open since before you added a calendar saved its own older list whenever you switched a calendar on or off, renamed it or added one',
+      'Each of those changes now touches only the calendar it is about, and is saved onto the list as it stands at that moment, so a window that is out of date can no longer drop a calendar',
+      'Coming back to Bloom reads the list again, so a calendar you add on your phone shows up on your laptop without restarting',
+      'Settings → Calendars has a Removed calendars section. A calendar you remove stays there for two months with its link, and Put back subscribes to it again. Calendars that dropped out of the list in the last week on this device show there too',
+    ],
+  },
+  {
+    date: '2026-12-10',
     summary: 'Starting a task early or late moves it to when you started it',
     changes: [
       'When you open Focus on a task, or tap Start now, before or after its card time, the task now starts when you started it and keeps its own length. Starting the 9:10 walk at 9:05 makes it 9:05 to 9:10, and the timer counts 5 minutes',

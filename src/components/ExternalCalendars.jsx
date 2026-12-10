@@ -18,6 +18,13 @@ function timeAgo(ts) {
   return `${Math.round(h / 24)} d ago`
 }
 
+// Where a feed comes from, for telling removed calendars apart without showing
+// the private part of the link.
+function hostOf(url) {
+  const u = String(url || '').replace(/^webcal:\/\//i, 'https://')
+  try { return new URL(u).hostname } catch { return '' }
+}
+
 // A small pill toggle switch.
 function Toggle({ on, onChange, label }) {
   return (
@@ -30,7 +37,7 @@ function Toggle({ on, onChange, label }) {
   )
 }
 
-export default function ExternalCalendars({ calendars = [], statuses = {}, onAdd, onToggle, onRemove, onRefresh, onUpdate }) {
+export default function ExternalCalendars({ calendars = [], statuses = {}, onAdd, onToggle, onRemove, onRefresh, onUpdate, removed = [], onPutBack }) {
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
   const [url, setUrl] = useState('')
@@ -142,6 +149,25 @@ export default function ExternalCalendars({ calendars = [], statuses = {}, onAdd
             style={{ width:'100%', background: canSave ? 'var(--forest)' : '#E5E7EB', color: canSave ? 'var(--green-light)' : '#9CA3AF', border:'none', borderRadius:10, padding:'10px', fontSize:13, fontWeight:600, cursor: canSave ? 'pointer' : 'default', fontFamily:'DM Sans,sans-serif' }}>
             Subscribe
           </button>
+        </div>
+      )}
+
+      {/* Calendars removed in the last two months, or that dropped out of the
+          list, with their links kept so one tap subscribes again. */}
+      {removed.length > 0 && (
+        <div style={{ margin:'10px 0 8px' }}>
+          <div style={{ fontSize:11, color:'var(--muted)', letterSpacing:1.5, textTransform:'uppercase', fontWeight:600, marginBottom:8 }}>Removed calendars</div>
+          {removed.map(cal => (
+            <div key={cal.id} style={{ display:'flex', alignItems:'center', gap:11, padding:'10px 14px', background:'white', borderRadius:12, border:'1px dashed var(--border)', marginBottom:8 }}>
+              <span style={{ width:12, height:12, borderRadius:'50%', background:cal.color || DEFAULT_CAL_COLOR, flexShrink:0, opacity:.5 }} />
+              <div style={{ flex:1, minWidth:0 }}>
+                <div style={{ fontSize:13.5, fontWeight:600, color:'var(--text)', opacity:.75, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{cal.name || 'Calendar'}</div>
+                <div style={{ fontSize:11, color:'var(--muted)', marginTop:2, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{hostOf(cal.url)}</div>
+              </div>
+              <button onClick={() => onPutBack && onPutBack(cal.id)}
+                style={{ fontSize:11, padding:'5px 12px', borderRadius:20, border:'1px solid var(--border)', background:'white', color:'var(--text)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600, flexShrink:0 }}>Put back</button>
+            </div>
+          ))}
         </div>
       )}
 

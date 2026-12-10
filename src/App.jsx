@@ -11,7 +11,7 @@ import {
   getCommitments, addCommitment as dbAddCommitment, updateCommitment as dbUpdateCommitment, deleteCommitment as dbDeleteCommitment,
   getVacations, addVacation as dbAddVacation, deleteVacation as dbDeleteVacation,
   getEvents, addEvent as dbAddEvent, deleteEvent as dbDeleteEvent,
-  getExternalCalendars, setExternalCalendars,
+  getExternalCalendars, setExternalCalendars, getRemovedCalendars, setRemovedCalendars,
   getImportedAdoptions, setImportedAdoptions,
   getTimeLogs, setTimeLogs,
   getChangeHistory, setChangeHistory,
@@ -66,6 +66,8 @@ import TaskMenu from './components/TaskMenu.jsx'
 import { authEnabled, getCurrentUser, isSessionUnverified, signOut } from './lib/auth.js'
 import { refreshCalendar, loadCachedCalendar, clearCachedCalendar, eventsToSpans } from './lib/calendars.js'
 import { importedKey } from './lib/importedTasks.js'
+import { applyCalendarChange, rememberRemoved, forgetRemoved, pruneRemoved, canPutBack, asSubscription } from './lib/calendarList.js'
+import { pastValues } from './lib/versions.js'
 import ThoughtsBoard from './components/ThoughtsBoard.jsx'
 import Papers from './components/Papers.jsx'
 import McatReport from './components/McatReport.jsx'
@@ -233,7 +235,7 @@ function AccountPanel() {
 }
 
 // ── Settings Drawer ────────────────────────────────────────────
-function SettingsDrawer({ open, onClose, settingsTab, setSettingsTab, notes, updateNotes, categories, addCategory, updateCategory, deleteCategory, reorderCategories, labelMeta, updateLabelMeta, trackerFolders, events, commitments, recurring, locatedCount, changeHistory, undoChange, clearChangeHistory, connect, settingsFocus, externalCalendars, calendarStatuses, addCalendar, toggleCalendar, removeCalendar, refreshOneCalendar, updateCalendar, font, setFont, theme, setTheme, season, setSeason, customColor, setCustom, background, setBackground, customBg, setCustomBg, mobileBackground, setMobileBackground, mobileCustomBg, setMobileCustomBg, layout, setLayout, soundOn, setSound, summary, setSummary, effectsOn, setEffects, admin, persistArt }) {
+function SettingsDrawer({ open, onClose, settingsTab, setSettingsTab, notes, updateNotes, categories, addCategory, updateCategory, deleteCategory, reorderCategories, labelMeta, updateLabelMeta, trackerFolders, events, commitments, recurring, locatedCount, changeHistory, undoChange, clearChangeHistory, connect, settingsFocus, externalCalendars, calendarStatuses, addCalendar, toggleCalendar, removeCalendar, refreshOneCalendar, updateCalendar, removedCalendars, putBackCalendar, font, setFont, theme, setTheme, season, setSeason, customColor, setCustom, background, setBackground, customBg, setCustomBg, mobileBackground, setMobileBackground, mobileCustomBg, setMobileCustomBg, layout, setLayout, soundOn, setSound, summary, setSummary, effectsOn, setEffects, admin, persistArt }) {
   if (!open) return null
   // The bar holds what gets used. Everything else (never customised, or only
   // there for looking back) is one tap further in, under More, so nothing is
@@ -296,7 +298,7 @@ function SettingsDrawer({ open, onClose, settingsTab, setSettingsTab, notes, upd
 
             {settingsTab==='reminders'  && <NotificationsSettings events={events} commitments={commitments} recurring={recurring} locatedCount={locatedCount} />}
             {settingsTab==='connections' && <Connections music={connect} focus={settingsFocus} />}
-            {settingsTab==='calendars'  && <ExternalCalendars calendars={externalCalendars} statuses={calendarStatuses} onAdd={addCalendar} onToggle={toggleCalendar} onRemove={removeCalendar} onRefresh={refreshOneCalendar} onUpdate={updateCalendar} />}
+            {settingsTab==='calendars'  && <ExternalCalendars calendars={externalCalendars} statuses={calendarStatuses} onAdd={addCalendar} onToggle={toggleCalendar} onRemove={removeCalendar} onRefresh={refreshOneCalendar} onUpdate={updateCalendar} removed={removedCalendars} onPutBack={putBackCalendar} />}
             {settingsTab==='categories' && <CategoriesManager categories={categories} addCategory={addCategory} updateCategory={updateCategory} deleteCategory={deleteCategory} reorderCategories={reorderCategories}
               labelMeta={labelMeta} updateLabelMeta={updateLabelMeta} trackerFolders={trackerFolders} />}
             {settingsTab==='taskmenu'   && <TaskMenuSettings />}
@@ -967,30 +969,92 @@ export default function App() {
     return () => window.removeEventListener('online', onBack)
   }, [extCalendars, syncCalendar])
 
-  // Each subscription-list change is mirrored to the synced kv blob so a
-  // calendar you add on one device shows up on the others. A cloud-save failure
-  // here is non-fatal — local state already updated — so it's just logged.
+  // Every change to the subscription list is one change to one calendar,
+  // applied to the list as the cloud has it right now (see lib/calendarList.js).
+  // Saving this window's whole copy instead is what dropped the Mayo feed on
+  // Dec 8: a window opened before it was added saved a list without it.
+  // Changes from this window run one after another so two quick taps can't
+  // read the same list and save over each other.
+  const calChain = useRef(Promise.resolve())
+  const changeCalendars = useCallback((change, onSaved) => {
+    setExtCalendars_(prev => applyCalendarChange(prev, change))
+    calChain.current = calChain.current.then(async () => {
+      const fresh = await getExternalCalendars()
+      const next = applyCalendarChange(fresh, change)
+      await setExternalCalendars(next)
+      setExtCalendars_(next)
+      if (onSaved) await onSaved(next)
+    }).catch(e => console.warn('[Bloom] calendar config save failed:', e))
+    return calChain.current
+  }, [])
+
+  // Calendars that can be put back: the ones removed in the last two months
+  // (synced), and any that dropped out of an earlier copy of the list this
+  // device still remembers (its version history, a week back).
+  const [removedCalendars, setRemovedCalendars_] = useState([])
+  const loadRemovedCalendars = useCallback(async (current) => {
+    const removed = pruneRemoved(await getRemovedCalendars().catch(() => []))
+    let earlier = []
+    try { earlier = (await pastValues('external_calendars')).flat() } catch {}
+    setRemovedCalendars_(canPutBack(current, [...removed, ...earlier]))
+  }, [])
+
+  // Read the list again when coming back to the app, so a calendar added on
+  // another device shows up here (and gets fetched) without a restart.
+  const reloadCalendars = useCallback(async () => {
+    const list = await getExternalCalendars()
+    const known = new Set(extCalRef.current.map(c => c.id))
+    setExtCalendars_(list)
+    list.filter(c => !known.has(c.id) && c.enabled !== false).forEach(c => syncCalendar(c))
+    loadRemovedCalendars(list)
+  }, [syncCalendar, loadRemovedCalendars])
+  const extCalRef = useRef([])
+  useEffect(() => { extCalRef.current = extCalendars }, [extCalendars])
+  useEffect(() => { getExternalCalendars().then(loadRemovedCalendars).catch(() => {}) }, [loadRemovedCalendars])
+  useEffect(() => {
+    const onVis = () => { if (document.visibilityState === 'visible' && isOnline()) reloadCalendars().catch(() => {}) }
+    document.addEventListener('visibilitychange', onVis)
+    window.addEventListener('bloom-sync-flushed', onVis)
+    window.addEventListener(READ_LANDED_EVENT, onVis)
+    return () => {
+      document.removeEventListener('visibilitychange', onVis)
+      window.removeEventListener('bloom-sync-flushed', onVis)
+      window.removeEventListener(READ_LANDED_EVENT, onVis)
+    }
+  }, [reloadCalendars])
+
   const addCalendar = useCallback((cal) => {
     const sub = { id: 'cal-' + Date.now().toString(36), name: cal.name, url: cal.url, color: cal.color, enabled: true, createdAt: new Date().toISOString() }
-    setExtCalendars_(prev => { const next = [...prev, sub]; setExternalCalendars(next).catch(e => console.warn("[Bloom] calendar config save failed:", e)); return next })
+    changeCalendars({ op: 'add', sub }, next => loadRemovedCalendars(next))
     syncCalendar(sub)
-  }, [syncCalendar])
+  }, [changeCalendars, syncCalendar, loadRemovedCalendars])
   const toggleCalendar = useCallback((id) => {
-    setExtCalendars_(prev => {
-      const next = prev.map(c => c.id === id ? { ...c, enabled: !(c.enabled !== false) } : c)
-      setExternalCalendars(next).catch(e => console.warn("[Bloom] calendar config save failed:", e))
-      // Turning one back on with no cached events yet → fetch it.
-      const sub = next.find(c => c.id === id)
-      if (sub && sub.enabled && !extSpans[id]) syncCalendar(sub)
-      return next
-    })
-  }, [extSpans, syncCalendar])
+    const sub = extCalendars.find(c => c.id === id)
+    changeCalendars({ op: 'toggle', id })
+    // Turning one back on with no cached events yet → fetch it.
+    if (sub && sub.enabled === false && !extSpans[id]) syncCalendar({ ...sub, enabled: true })
+  }, [extCalendars, extSpans, changeCalendars, syncCalendar])
   const removeCalendar = useCallback((id) => {
+    const sub = extCalendars.find(c => c.id === id)
     clearCachedCalendar(id)
     setExtSpans_(prev => { const n = { ...prev }; delete n[id]; return n })
     setCalStatuses_(prev => { const n = { ...prev }; delete n[id]; return n })
-    setExtCalendars_(prev => { const next = prev.filter(c => c.id !== id); setExternalCalendars(next).catch(e => console.warn("[Bloom] calendar config save failed:", e)); return next })
-  }, [])
+    changeCalendars({ op: 'remove', id }, async next => {
+      if (sub) await setRemovedCalendars(rememberRemoved(await getRemovedCalendars(), sub))
+      await loadRemovedCalendars(next)
+    })
+  }, [extCalendars, changeCalendars, loadRemovedCalendars])
+  // Subscribe again to a removed (or dropped) calendar, same link and name.
+  const putBackCalendar = useCallback((id) => {
+    const cal = removedCalendars.find(c => c.id === id)
+    if (!cal) return
+    const sub = asSubscription(cal)
+    changeCalendars({ op: 'add', sub }, async next => {
+      await setRemovedCalendars(forgetRemoved(await getRemovedCalendars(), id))
+      await loadRemovedCalendars(next)
+    })
+    syncCalendar(sub)
+  }, [removedCalendars, changeCalendars, syncCalendar, loadRemovedCalendars])
   const refreshOneCalendar = useCallback((id) => {
     const sub = extCalendars.find(c => c.id === id)
     if (sub) syncCalendar(sub)
@@ -1000,17 +1064,14 @@ export default function App() {
   // recolors the already-fetched spans in place so the change shows instantly
   // without waiting for the next sync.
   const updateCalendar = useCallback((id, changes) => {
-    setExtCalendars_(prev => {
-      const next = prev.map(c => c.id === id ? { ...c, ...changes } : c)
-      setExternalCalendars(next).catch(e => console.warn("[Bloom] calendar config save failed:", e))
-      const sub = next.find(c => c.id === id)
-      if (sub) setExtSpans_(sp => (sp[id] ? { ...sp, [id]: eventsToSpans(sub, sp[id].map(s => ({
-        uid: s.uid, summary: s.label, startDate: s.startDate, endDate: s.endDate, allDay: s.allDay,
-        startTime: s.startTime, endTime: s.endTime, location: s.location,
-      }))) } : sp))
-      return next
-    })
-  }, [])
+    changeCalendars({ op: 'update', id, changes })
+    const sub0 = extCalendars.find(c => c.id === id)
+    const sub = sub0 ? { ...sub0, ...changes, id, url: sub0.url } : null
+    if (sub) setExtSpans_(sp => (sp[id] ? { ...sp, [id]: eventsToSpans(sub, sp[id].map(s => ({
+      uid: s.uid, summary: s.label, startDate: s.startDate, endDate: s.endDate, allDay: s.allDay,
+      startTime: s.startTime, endTime: s.endTime, location: s.location,
+    }))) } : sp))
+  }, [extCalendars, changeCalendars])
 
   // Enabled calendars' events, as spans, merged into what the Calendar renders.
   const externalSpans = useMemo(
@@ -2965,7 +3026,7 @@ export default function App() {
         externalCalendars={extCalendars} calendarStatuses={calStatuses}
         addCalendar={addCalendar} toggleCalendar={toggleCalendar}
         removeCalendar={removeCalendar} refreshOneCalendar={refreshOneCalendar}
-        updateCalendar={updateCalendar}
+        updateCalendar={updateCalendar} removedCalendars={removedCalendars} putBackCalendar={putBackCalendar}
         font={font} setFont={setFont} theme={theme} setTheme={setTheme}
         season={season} setSeason={setSeason}
         customColor={customColor} setCustom={setCustom}

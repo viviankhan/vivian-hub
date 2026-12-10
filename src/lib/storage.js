@@ -882,6 +882,10 @@ export const setRoutineGroups = v  => dbSet('routine_groups', v)
 //   { id, name, url, color, enabled, createdAt }
 export const getExternalCalendars = () => dbGet('external_calendars').then(v => Array.isArray(v) ? v : [])
 export const setExternalCalendars = v  => dbSet('external_calendars', v)
+// Calendars unsubscribed in the last two months, link included, so one can be
+// put back from Settings › Calendars (see lib/calendarList.js).
+export const getRemovedCalendars = () => dbGet('external_calendars_removed').then(v => Array.isArray(v) ? v : [])
+export const setRemovedCalendars = v  => dbSet('external_calendars_removed', v)
 
 // Imported-event adoptions: a map of importedKey → the id of the commitment it
 // was copied into when you tapped "Add to my schedule". Kept as its own synced

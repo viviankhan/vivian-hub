@@ -71,6 +71,7 @@ const KEY_NAMES = {
   tracker_cats: 'Tracker categories',
   thought_folders: 'Thoughts folders',
   external_calendars: 'Calendar subscriptions',
+  external_calendars_removed: 'Removed calendars',
   imported_adoptions: 'Imported calendar tasks',
   quick_links: 'Quick links',
   fc_progress: 'Flashcard progress',
@@ -309,6 +310,19 @@ export async function changesSinceTime(ts, uid = currentStorageUser()) {
   const metas = (await allMeta()).filter(m => m.uid === uid)
   const seq = metas.filter(m => m.ts <= ts).reduce((mx, m) => Math.max(mx, m.seq), 0)
   return new Set(metas.filter(m => m.seq > seq && !m.quiet).map(targetOf)).size
+}
+
+// Earlier values of one synced setting that this device still remembers
+// (newest first), e.g. older copies of the calendar list, so something that
+// dropped out of it can be offered back.
+export async function pastValues(key, uid = currentStorageUser()) {
+  await chain
+  const metas = (await allMeta()).filter(m => m.uid === uid && m.kind === 'kv' && m.key === key).sort((a, b) => b.seq - a.seq)
+  const out = []
+  for (const m of metas) {
+    try { const v = await readBefore(m.seq); if (v != null) out.push(v) } catch {}
+  }
+  return out
 }
 
 // ── Restoring ────────────────────────────────────────────────────────────────
