@@ -135,13 +135,13 @@ await page.getByRole('button', { name: 'Save times' }).click()
 await page.waitForTimeout(600)
 eq('and the span runs open again', await storedEnd(), null)
 
-console.log('\n— the status sheet’s "when" row uses the same wheel —')
+console.log('\n— the cloud’s sheet: its body-and-mind "when" row uses the same wheel —')
 await page.keyboard.press('Escape')
 await page.click('.rail-film', { position: { x: 380, y: 120 } })
 await page.waitForTimeout(300)
 await page.click('.rail-blob-btn')
 await page.waitForTimeout(400)
-await page.click('.rail-bub-lotus')
+await page.click('.rail-bub-cloud')
 await page.waitForTimeout(300)
 {
   // "Edit list": every tile shows a ✕; one tap removes that condition.
@@ -167,6 +167,39 @@ await page.waitForTimeout(300)
 await openWheel()
 await pickOnWheel(8, 'PM')
 eq('the sheet’s end field takes the wheel too', await endValue(), '8:00 PM')
+
+// One sheet for how you are: a feeling and a condition, logged in one tap.
+console.log('\n— a mood and a condition, logged together —')
+eq('there is no separate condition bubble any more', await page.locator('.rail-bub-lotus').count(), 0)
+await endField().getByRole('button', { name: 'Done' }).click()
+await page.waitForTimeout(200)
+await endField().getByRole('button', { name: 'clear' }).click()
+await page.waitForTimeout(200)
+{
+  const before = await page.evaluate(() => ({
+    cis: JSON.parse(localStorage.getItem('vivian_wellness_checkins') || '[]').length,
+    eps: JSON.parse(localStorage.getItem('vivian_wellness_episodes') || '[]').map(e => e.id),
+  }))
+  // The condition picked above is still picked; a second tap lets it go again.
+  eq('the picked condition is not one already running', await page.locator('.rail-fxpick.sel.on').count(), 0)
+  eq('a condition alone still starts tracking', (await page.getByTestId('rail-log').innerText()).trim(), 'Start tracking this')
+  await page.getByTestId('mood-3').click()
+  await page.waitForTimeout(200)
+  await page.locator('.rail-fxpick.sel').click(); await page.waitForTimeout(200)
+  eq('tapping the picked condition again lets it go', [await page.locator('.rail-fxpick.sel').count(), (await page.getByTestId('rail-log').innerText()).trim()], [0, 'Log this moment'])
+  await page.locator('.rail-fxpick-wrap > .rail-fxpick:not(.on)').first().click(); await page.waitForTimeout(200)
+  eq('with a mood too, the button logs both', (await page.getByTestId('rail-log').innerText()).trim(), 'Log both')
+  await page.getByTestId('rail-log').click()
+  await page.waitForTimeout(600)
+  const after = await page.evaluate(() => ({
+    cis: JSON.parse(localStorage.getItem('vivian_wellness_checkins') || '[]'),
+    eps: JSON.parse(localStorage.getItem('vivian_wellness_episodes') || '[]'),
+  }))
+  eq('one check-in with the mood', [after.cis.length - before.cis, after.cis.at(-1)?.mood], [1, 3])
+  const added = after.eps.filter(e => !before.eps.includes(e.id))
+  eq('and one condition, started at the same time', [added.length, added[0]?.start?.slice(0, 16)], [1, after.cis.at(-1)?.ts?.slice(0, 16)])
+  eq('and the sheet closes', await page.locator('.rail-sheet').count(), 0)
+}
 
 // ── A condition that was never ended follows you into the next day ──────
 // Swollen joints logged at 7:58pm last night and never closed are still with

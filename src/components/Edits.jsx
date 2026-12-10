@@ -4,6 +4,16 @@
 
 const EDIT_LOG = [
   {
+    date: '2026-12-10',
+    summary: 'The cloud logs your mood and anything in your body or mind, in one place',
+    changes: [
+      'Tap the blob, then the cloud. Under the clouds and the slider is "In your body or mind?" with your conditions (Migraine, Anxious, Calm and the rest). Pick a mood, a condition, or one of each',
+      'With both picked, the button reads "Log both". The feeling and the condition are saved at the same time',
+      'Tap a picked condition again to unpick it. Ending a running condition, adding your own, and Edit list work the same as before',
+      'The separate lotus bubble is gone. Its conditions are in the cloud now',
+    ]
+  },
+  {
     date: '2026-12-09',
     summary: 'The assistant can put tasks in your Inbox; Saved tasks has an Inbox folder; finishing a task that waited there gets a celebration',
     changes: [
