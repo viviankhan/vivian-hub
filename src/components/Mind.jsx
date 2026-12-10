@@ -49,6 +49,7 @@ import { confidentGlyph } from '../lib/glyphs.jsx'
 import DayCoin, { askTilt, needsTiltPermission } from './DayCoin.jsx'
 import { Icon } from './IconPicker.jsx'
 import { scoreDay, currentRead, readLine, median, STATES, STATE_META, NIGHT_REASONS, RESTED } from '../lib/phase.js'
+import Ico from './Ico.jsx'
 
 const MUSIC_CACHE = 'bloom_music_cache', MUSIC_KEEP_DAYS = 30
 const HISTORY_DAYS = 28
@@ -1077,10 +1078,10 @@ function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = []
   const sites = web[picked.date] || null
   const musicOn = !!(lastfm?.lb || (lastfm?.user && lastfm?.key))
   const tiles = [
-    { id: 'sleep', icon: '🌙', label: 'Sleep', value: night && Number.isFinite(night.sleepMins) ? hm(night.sleepMins) : night?.noSleep ? 'none' : '—', sub: night?.bedMs ? `till ${fmtClock(night.bedMs)}` : 'add times' },
-    phone && { id: 'phone', icon: '📱', label: 'Phone', value: hm(phone.mins), sub: phone.apps.find(a => a.app !== 'Phone')?.app || `${phone.opens} opens` },
-    songs && { id: 'songs', icon: '🎧', label: 'Songs', value: String(songs.count), sub: songs.tracks[0]?.track || '' },
-    sites && { id: 'sites', icon: '🌐', label: 'Sites', value: hm(sites.mins), sub: sites.sites[0]?.name || '' },
+    { id: 'sleep', icon: 'moon', label: 'Sleep', value: night && Number.isFinite(night.sleepMins) ? hm(night.sleepMins) : night?.noSleep ? 'none' : '—', sub: night?.bedMs ? `till ${fmtClock(night.bedMs)}` : 'add times' },
+    phone && { id: 'phone', icon: 'phone', label: 'Phone', value: hm(phone.mins), sub: phone.apps.find(a => a.app !== 'Phone')?.app || `${phone.opens} opens` },
+    songs && { id: 'songs', icon: 'headphones', label: 'Songs', value: String(songs.count), sub: songs.tracks[0]?.track || '' },
+    sites && { id: 'sites', icon: 'web', label: 'Sites', value: hm(sites.mins), sub: sites.sites[0]?.name || '' },
   ].filter(Boolean)
   const openTile = tiles.some(t => t.id === tile) ? tile : null
   const dayTitle = dayWord(picked.date, today).replace(/^./, c => c.toUpperCase())
@@ -1124,7 +1125,7 @@ function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = []
           {details && <div className="mind-tiles" style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }}>
             {tiles.map(t => (
               <button type="button" key={t.id} className={`mind-tile ${openTile === t.id ? 'on' : ''}`} data-testid={`tile-${t.id}`} aria-expanded={openTile === t.id} onClick={() => setTile(openTile === t.id ? null : t.id)}>
-                <span className="mind-tile-top"><span aria-hidden="true">{t.icon}</span>{t.label}</span>
+                <span className="mind-tile-top"><Ico name={t.icon} />{t.label}</span>
                 <span className="mind-tile-val">{t.value}</span>
                 <span className="mind-tile-sub">{t.sub}</span>
               </button>
@@ -1167,9 +1168,9 @@ function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = []
 
           <div className="mind-foot">
             <button type="button" className="mind-ghost" data-testid="mind-details" aria-expanded={details} onClick={() => setDetails(v => !v)}>{details ? 'Less' : 'Details'}</button>
-            {details && <button type="button" className="mind-ghost" data-testid="mind-morning" onClick={onMorning}>☀ Morning session</button>}
+            {details && <button type="button" className="mind-ghost" data-testid="mind-morning" onClick={onMorning}><Ico name="sun" /> Morning session</button>}
             {details && (!musicOn || !webSource) && <button type="button" className="mind-ghost" data-testid="music-connect" onClick={() => { setSettings(!musicOn ? 'music' : 'web') }}>＋ Connect {[!musicOn && 'music', !webSource && 'websites'].filter(Boolean).join(' · ')}</button>}
-            {<button type="button" className="mind-ghost icon" data-testid="mind-settings" aria-label={settings ? 'Hide settings' : 'Settings'} aria-expanded={settings} onClick={() => setSettings(v => !v)}>⚙ Settings</button>}
+            {<button type="button" className="mind-ghost icon" data-testid="mind-settings" aria-label={settings ? 'Hide settings' : 'Settings'} aria-expanded={settings} onClick={() => setSettings(v => !v)}><Ico name="cog" /> Settings</button>}
           </div>
           {settings && <MindSettings focus={settings} rules={rules} onRules={onRules} onGoodnight={onGoodnight} liftLines={liftLines} onLiftLines={onLiftLines} lastfm={lastfm} musicNote={musicNote} onSyncMusic={onSyncMusic} onLastfm={onLastfm} webSource={webSource} onWebSource={onWebSource} />}
         </div>

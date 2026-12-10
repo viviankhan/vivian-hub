@@ -21,6 +21,7 @@ import {
 import { findCue, sectionStart, sectionAt, paragraphs, bodyParagraphs, markTerms, formatTime, quickUnits, CUE_HEADING, CUE_FIGURE } from '../lib/paperText.js'
 import { quickVoiceAvailable, createSpeaker, englishVoices, pickVoice, saveVoiceName, onVoicesChanged } from '../lib/quickVoice.js'
 import { imageFileToBlob } from '../lib/pdfFigures.js'
+import Ico from './Ico.jsx'
 
 const RATES = [0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5, 1.75, 2]
 const RATE_KEY = 'bloom_paper_rate'
@@ -578,8 +579,8 @@ export default function PaperReader({ paperId, showText, compact, onBack, onShow
             onEnded={onEnded} onError={onError} />
           <div className="papers-player-btns">
             <button onClick={() => skip(-SEEK_BACK)} aria-label="Back 15 seconds">↺ 15</button>
-            <button onClick={() => goSection(-1)} aria-label="Previous section">⏮ §</button>
-            <button onClick={() => goSection(1)} aria-label="Next section">§ ⏭</button>
+            <button onClick={() => goSection(-1)} aria-label="Previous section"><Ico name="skipPrev" /> §</button>
+            <button onClick={() => goSection(1)} aria-label="Next section">§ <Ico name="skipNext" /></button>
             <button onClick={() => skip(SEEK_FWD)} aria-label="Forward 30 seconds">30 ↻</button>
           </div>
         </div>
@@ -602,11 +603,11 @@ export default function PaperReader({ paperId, showText, compact, onBack, onShow
             </select>
           </div>
           <div className="papers-player-btns papers-quick-btns">
-            <button onClick={() => quickSection(-1)} aria-label="Previous section">⏮ §</button>
+            <button onClick={() => quickSection(-1)} aria-label="Previous section"><Ico name="skipPrev" /> §</button>
             <button className="papers-quick-play" onClick={() => (quickOn ? quickStop() : quickPlay())} aria-label={quickOn ? 'Pause' : 'Play'}>
               {quickOn ? '❚❚ Pause' : '▶ Play'}
             </button>
-            <button onClick={() => quickSection(1)} aria-label="Next section">§ ⏭</button>
+            <button onClick={() => quickSection(1)} aria-label="Next section">§ <Ico name="skipNext" /></button>
           </div>
           {voices.length > 1 && (
             <select className="papers-voice" value={voiceName} onChange={e => changeVoice(e.target.value)} aria-label="Voice">

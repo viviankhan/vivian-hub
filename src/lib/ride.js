@@ -16,13 +16,13 @@
 import { distanceMeters } from './geofence.js'
 
 export const MODES = [
-  { id: 'walk',  label: 'Walking',      emoji: '🚶', log: 'Walk' },
-  { id: 'car',   label: 'In the car',   emoji: '🚗', log: 'Car ride',  vehicle: true },
-  { id: 'bus',   label: 'On the bus',   emoji: '🚌', log: 'Bus ride',  vehicle: true },
-  { id: 'train', label: 'On the train', emoji: '🚆', log: 'Train ride', vehicle: true },
-  { id: 'bike',  label: 'On your bike', emoji: '🚲', log: 'Bike ride' },
+  { id: 'walk',  label: 'Walking',      icon: 'walk', log: 'Walk' },
+  { id: 'car',   label: 'In the car',   icon: 'car', log: 'Car ride',  vehicle: true },
+  { id: 'bus',   label: 'On the bus',   icon: 'bus', log: 'Bus ride',  vehicle: true },
+  { id: 'train', label: 'On the train', icon: 'train', log: 'Train ride', vehicle: true },
+  { id: 'bike',  label: 'On your bike', icon: 'bike', log: 'Bike ride' },
 ]
-export const modeMeta = (id) => MODES.find(m => m.id === id) || { id: '', label: 'On the way', emoji: '', log: '' }
+export const modeMeta = (id) => MODES.find(m => m.id === id) || { id: '', label: 'On the way', icon: '', log: '' }
 
 // m/s, on the fastest stretch of the trip:
 //   up to WALK_MAX            on foot

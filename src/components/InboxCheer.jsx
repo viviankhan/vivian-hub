@@ -8,6 +8,7 @@
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useRef } from 'react'
 import { bloomBurst } from '../lib/bloom.js'
+import Ico from './Ico.jsx'
 
 const SHOW_MS = 4500
 
@@ -30,7 +31,7 @@ export default function InboxCheer({ cheer, onDone }) {
   if (!cheer) return null
   return (
     <div className="inbox-cheer" role="status" data-testid="inbox-cheer" ref={ref} onClick={onDone}>
-      <div className="inbox-cheer-ico" aria-hidden="true">📥</div>
+      <div className="inbox-cheer-ico" aria-hidden="true"><Ico name="inbox" /></div>
       <div className="inbox-cheer-body">
         <div className="inbox-cheer-title">{cheer.title}</div>
         <div className="inbox-cheer-line">{cheer.line}</div>

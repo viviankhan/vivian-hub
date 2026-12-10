@@ -36,6 +36,7 @@ import { dayPath } from '../lib/dayPath.js'
 import { MODES, modeMeta, tripMode, labelTrip, RIDE_EVENT } from '../lib/ride.js'
 import { kindOfStop } from '../lib/placeLog.js'
 import { PLACE_KINDS, describeStay, kindMeta } from '../lib/placeKinds.js'
+import Ico from './Ico.jsx'
 
 // A stay this long somewhere unlabelled is worth one question.
 const ASK_LABEL_MINS = 20
@@ -114,7 +115,7 @@ export default function PlacesDay({ stops = [], dateKey, extras = null }) {
           Tap to unfold the day's path and plans. */}
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} data-testid="location-now"
         style={{ display: 'flex', alignItems: 'center', width: '100%', gap: 8, padding: 0, border: 'none', background: 'none', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif', textAlign: 'left' }}>
-        <span aria-hidden="true" style={{ fontSize: 14, flexShrink: 0 }}>{(here?.live && here.emoji) || '📍'}</span>
+        <Ico name={(here?.live && here.icon) || 'place'} size={16} style={{ color: 'var(--forest)' }} />
         <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 14 }}>
           {extras ? (here
             ? <><b style={{ fontWeight: 650, color: 'var(--text)' }}>{here.live ? here.label : `Last seen at ${here.label}`}</b>
@@ -147,7 +148,7 @@ export default function PlacesDay({ stops = [], dateKey, extras = null }) {
                   <span style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
                     <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: travel ? 500 : 650, color: travel ? 'var(--muted)' : 'var(--text)', lineHeight: 1.3 }}>
                       {travel ? <>
-                        {r.mode && <span aria-hidden="true" style={{ marginRight: 5 }}>{modeMeta(r.mode).emoji}</span>}{r.label}
+                        {r.mode && modeMeta(r.mode).icon && <Ico name={modeMeta(r.mode).icon} style={{ marginRight: 5 }} />}{r.label}
                         {r.trip && r.stop?.track?.length > 0 && (
                           <button type="button" aria-label="Change how you were travelling" title="Bus? Car? Walking?" data-testid="trip-mode"
                             onClick={() => setModing(moding === r.start ? null : r.start)}
@@ -158,7 +159,7 @@ export default function PlacesDay({ stops = [], dateKey, extras = null }) {
                             {MODES.map(m => (
                               <button key={m.id} type="button" data-testid={`trip-mode-${m.id}`} aria-pressed={r.mode === m.id} onClick={() => setMode(r, m.id)}
                                 style={{ border: `1.5px solid ${r.mode === m.id ? 'var(--forest)' : 'var(--border)'}`, background: r.mode === m.id ? 'color-mix(in srgb, var(--forest) 12%, #fff)' : '#fff', color: 'var(--text)', borderRadius: 999, padding: '5px 10px', fontSize: 12.5, fontFamily: 'inherit', cursor: 'pointer' }}>
-                                {m.emoji} {m.id === 'walk' ? 'Walk' : m.id.charAt(0).toUpperCase() + m.id.slice(1)}
+                                <Ico name={m.icon} /> {m.id === 'walk' ? 'Walk' : m.id.charAt(0).toUpperCase() + m.id.slice(1)}
                               </button>
                             ))}
                             <span style={{ flexBasis: '100%', fontSize: 11, color: 'var(--muted)', fontWeight: 400 }}>Bloom will remember this route.</span>
@@ -166,7 +167,7 @@ export default function PlacesDay({ stops = [], dateKey, extras = null }) {
                         )}
                       </> : (() => {
                         const d = describeStay({ label: r.label, kind: r.placeKind, sport: r.sport })
-                        return <><span aria-hidden="true" data-testid="stay-kind" data-kind={d.kind} style={{ marginRight: 5 }}>{d.emoji}</span>{d.activity ? d.text : r.label}</>
+                        return <><span aria-hidden="true" data-testid="stay-kind" data-kind={d.kind} style={{ marginRight: 5, color: 'var(--forest)' }}><Ico name={d.icon} /></span>{d.activity ? d.text : r.label}</>
                       })()}
                       {!travel && (
                         <button type="button" aria-label={`Label ${r.label}`} title="Label this place" data-testid="name-spot"
@@ -219,7 +220,7 @@ export default function PlacesDay({ stops = [], dateKey, extras = null }) {
             {PLACE_KINDS.filter(k => k.id !== 'place').map(k => (
               <button key={k.id} type="button" aria-pressed={kind === k.id} data-testid={`kind-${k.id}`} onClick={() => setKind(kind === k.id ? '' : k.id)}
                 style={{ ...smallBtn(false), fontWeight: 600, borderColor: kind === k.id ? 'var(--forest)' : 'var(--border)', background: kind === k.id ? 'color-mix(in srgb, var(--forest) 12%, white)' : 'white' }}>
-                <span aria-hidden="true">{k.emoji}</span> {k.label}
+                <Ico name={k.icon} /> {k.label}
               </button>
             ))}
           </div>

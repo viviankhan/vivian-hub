@@ -9,6 +9,7 @@ import { medAdherence } from '../lib/recall.js'
 import { moodMeta } from '../lib/wellness.js'
 import { useLifelogVersion } from './DayNote.jsx'
 import { fmtStamp } from './Journal.jsx'
+import Ico from './Ico.jsx'
 
 const toMs = (key, endOfDay = false) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d + (endOfDay ? 1 : 0)).getTime() }
 const shortDay = (key) => new Date(key + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
@@ -34,7 +35,7 @@ export default function LifeCards({ from, to, phrase }) {
         ) : meds.map(m => (
           <div key={m.id} style={{ padding: '6px 0' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
-              <b>💊 {m.title}</b>
+              <b><Ico name="pill" /> {m.title}</b>
               <span style={{ color: m.taken < m.due ? '#B45309' : '#2F6B4F', fontWeight: 600 }}>{m.taken}/{m.due} taken</span>
             </div>
             <div style={{ height: 6, borderRadius: 3, background: 'var(--border)', marginTop: 5, display: 'flex', overflow: 'hidden' }}>

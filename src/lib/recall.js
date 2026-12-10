@@ -493,7 +493,7 @@ export function answerRecall(question, data, now = Date.now()) {
     text: words.length
       ? `I couldn’t find anything about “${words.join(' ')}” in your notes, journal, meds, moods, or places.`
       : 'I’m not sure what to look up. Try “How did jogging feel?”, “Did I take my meds this week?”, or “How long was I at work?”.',
-    note: 'The more you write in a task’s “How did it go?” note or the 💭 journal, the more I can answer.',
+    note: 'The more you write in a task’s “How did it go?” note or the thought journal, the more I can answer.',
   }
 }
 

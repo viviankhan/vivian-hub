@@ -7,6 +7,7 @@
 // Exports to PDF and editable CSV. Self-contained per-user data.
 // ─────────────────────────────────────────────────────────────
 import { useMemo, useState } from 'react'
+import Ico from './Ico.jsx'
 import { Glyph } from '../lib/glyphs.jsx'
 import TrackerFolder, { Highlights } from './TrackerFolder.jsx'
 import { TrendColumns, RankedBars, abbrMoney } from './TrackerCharts.jsx'
@@ -131,7 +132,7 @@ export default function Insights({
 
       {folders.length === 0 ? (
         <div style={{ ...card, textAlign: 'center', padding: '30px 22px' }}>
-          <div style={{ fontSize: 32, marginBottom: 8 }}>🗂️</div>
+          <div style={{ fontSize: 32, marginBottom: 8, color: 'var(--forest)' }}><Ico name="chart" /></div>
           <div className="serif" style={{ fontSize: 20, fontWeight: 700, color: 'var(--forest)', marginBottom: 6 }}>Create your first tracker</div>
           <div style={{ fontSize: 13.5, color: 'var(--muted)', lineHeight: 1.5, maxWidth: 400, margin: '0 auto 16px' }}>
             A tracker is a folder for record-keeping. Pick a template, and it comes with sensible income and expense categories you can log against right away.

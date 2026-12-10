@@ -37,6 +37,7 @@ import { useInboxTasks, inboxActions } from '../lib/inboxTasks.js'
 import InboxTasksSheet from './InboxTasksSheet.jsx'
 import DayNote from './DayNote.jsx'
 import { isMedSync, getMedIds, setMedTask } from '../lib/lifelog.js'
+import Ico from './Ico.jsx'
 
 const DEFAULT_CATEGORIES = [{ id:'other', label:'Other', color:'#8899AA' }]
 
@@ -299,7 +300,7 @@ function RecordField({ field, value, onChange, currency = '$' }) {
           <div style={{ display:'flex', alignItems:'center', gap:10, flexWrap:'wrap' }}>
             <label htmlFor={`rf-${field.id}`}
               style={{ fontSize:12, padding:'8px 14px', borderRadius:10, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:700, border:'1px solid var(--border)', background:'white', color:'var(--teal)' }}>
-              📷 {value ? 'Replace photo' : 'Attach a photo'}
+              <Ico name="camera" /> {value ? 'Replace photo' : 'Attach a photo'}
             </label>
             {value && <img src={value} alt="" style={{ height:44, borderRadius:8, border:'1px solid var(--border)' }} />}
             {value && <button type="button" onClick={() => onChange('')}
@@ -1192,7 +1193,7 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
         )}
         {!date && !isRecEdit && (
           <div style={{ marginTop:10, fontSize:11, color:'var(--muted)', lineHeight:1.5 }}>
-            No date: it waits in 📥 Inbox tasks (on the Thoughts page, and the first bubble when you add a task) until you give it a day.
+            No date: it waits in Inbox tasks (on the Thoughts page, and the first bubble when you add a task) until you give it a day.
           </div>
         )}
       </DetailRow>
@@ -1492,7 +1493,7 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
     // Fixed time: it keeps its place when the day is shifted (lib/fixed.js).
     fixedtime: (!!onSave || !!onSaveRecurring) ? (
       <div data-testid="fixed-row" style={{ display:'flex', alignItems:'center', gap:12, padding:'13px 15px' }}>
-        <IconCircle color={ROW_ACCENT}><span style={{ fontSize:14 }}>📌</span></IconCircle>
+        <IconCircle color={ROW_ACCENT}><Ico name="pushpin" size={15} /></IconCircle>
         <div style={{ flex:1, minWidth:0 }}>
           <div style={{ fontSize:15, fontWeight:500, color:'var(--text)' }}>Fixed time</div>
           <div style={{ fontSize:11, color:'var(--muted)', marginTop:1, lineHeight:1.35 }}>Stays where it is when you shift your day. Everything without this moves along.</div>
@@ -1549,7 +1550,7 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
     // Medication — a daily med you want kept track of especially carefully.
     med: (!!onSave || !!onSaveRecurring) ? (
       <div style={{ display:'flex', alignItems:'center', gap:12, padding:'13px 15px' }}>
-        <IconCircle color={ROW_ACCENT}><span aria-hidden="true" style={{ fontSize:14 }}>💊</span></IconCircle>
+        <IconCircle color={ROW_ACCENT}><Ico name="pill" size={15} /></IconCircle>
         <div style={{ flex:1, minWidth:0 }}>
           <div style={{ fontSize:15, fontWeight:500, color:'var(--text)' }}>Medication</div>
           <div style={{ fontSize:11, color:'var(--muted)', marginTop:1, lineHeight:1.35 }}>Not ticked a little after its time, Bloom asks “Did you take it?”. Skipping asks how you’re doing, and notes like “ran out” stay on Today until you clear them. List each med as a checklist item below.</div>
@@ -1684,7 +1685,7 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
                     <button key={p.id || i} type="button" onClick={() => pickPlace(p)}
                       style={{ display:'inline-flex', alignItems:'center', gap:5, fontSize:11.5, padding:'6px 11px', borderRadius:16, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600, maxWidth:'100%',
                         border: on ? 'none' : '1px solid var(--border)', background: on ? 'var(--forest)' : 'white', color: on ? 'var(--green-light)' : 'var(--muted)' }}>
-                      <span style={{ opacity:.85 }}>{p.saved ? '★' : '🕘'}</span>
+                      <span style={{ opacity:.85 }}>{p.saved ? '★' : <Ico name="history" />}</span>
                       <span style={{ minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{p.name || 'Unnamed place'}</span>
                     </button>
                   )
@@ -1851,7 +1852,7 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
               </button>
               <span onClick={() => setShowColorIcon(true)}
                 style={{ position:'absolute', bottom:-5, left:-5, width:24, height:24, borderRadius:'50%', background:'white', boxShadow:'0 1px 4px rgba(0,0,0,.25)', display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer' }}>
-                <span style={{ fontSize:13, lineHeight:1 }}>🎨</span>
+                <Ico name="palette" size={13} />
               </span>
             </div>
             <div style={{ flex:1, minWidth:0 }}>
@@ -1894,7 +1895,7 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
                   <button type="button" data-testid="inbox-bubble" onClick={() => setInboxOpen(true)} title="Tasks with no date yet"
                     style={{ flexShrink:0, display:'inline-flex', alignItems:'center', gap:7, fontSize:12.5, padding:'7px 12px', borderRadius:20, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600,
                       border:'1px solid #BFE0E8', background:'#EEF8FA', color:'#1F6A7E' }}>
-                    <span aria-hidden="true">📥</span>
+                    <Ico name="inbox" />
                     <span>Inbox tasks</span>
                     <span style={{ fontSize:10.5, fontWeight:700, padding:'1px 7px', borderRadius:9, background:'white', color:'#1F6A7E' }}>{inboxTasks.length}</span>
                   </button>

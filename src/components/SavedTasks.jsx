@@ -26,6 +26,7 @@ import { useState } from 'react'
 import { Icon } from './IconPicker.jsx'
 import { TemplateEditor } from './TaskMenu.jsx'
 import { savedFolders, savedGroups, inboxShown, SEARCH_AT } from '../lib/savedTasks.js'
+import Ico from './Ico.jsx'
 
 const pad = (n) => String(n).padStart(2, '0')
 const nowHHMM = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}` }
@@ -103,10 +104,10 @@ export default function SavedTasks({ templates = [], unscheduled = [], inbox = [
           {(folders.length > 0 || hasInbox) && !query && (
             <div className="saved-folders" role="tablist" aria-label="Folders">
               <button type="button" role="tab" aria-selected={!shown} className={'saved-chip' + (!shown ? ' on' : '')} onClick={() => setFolder('')}>All</button>
-              {hasInbox && <button type="button" role="tab" aria-selected={shown === INBOX} data-testid="saved-inbox-chip" className={'saved-chip' + (shown === INBOX ? ' on' : '')} onClick={() => setFolder(INBOX)}>📥 Inbox {inbox.length}</button>}
-              {hasInbox && templates.length > 0 && <button type="button" role="tab" aria-selected={shown === SAVED} data-testid="saved-only-chip" className={'saved-chip' + (shown === SAVED ? ' on' : '')} onClick={() => setFolder(SAVED)}>📋 Saved</button>}
+              {hasInbox && <button type="button" role="tab" aria-selected={shown === INBOX} data-testid="saved-inbox-chip" className={'saved-chip' + (shown === INBOX ? ' on' : '')} onClick={() => setFolder(INBOX)}><Ico name="inbox" /> Inbox {inbox.length}</button>}
+              {hasInbox && templates.length > 0 && <button type="button" role="tab" aria-selected={shown === SAVED} data-testid="saved-only-chip" className={'saved-chip' + (shown === SAVED ? ' on' : '')} onClick={() => setFolder(SAVED)}><Ico name="clipboard" /> Saved</button>}
               {folders.map(f => (
-                <button key={f} type="button" role="tab" aria-selected={shown === f} data-testid="saved-folder" className={'saved-chip' + (shown === f ? ' on' : '')} onClick={() => setFolder(f)}>📁 {f}</button>
+                <button key={f} type="button" role="tab" aria-selected={shown === f} data-testid="saved-folder" className={'saved-chip' + (shown === f ? ' on' : '')} onClick={() => setFolder(f)}><Ico name="folder" /> {f}</button>
               ))}
             </div>
           )}
@@ -115,13 +116,13 @@ export default function SavedTasks({ templates = [], unscheduled = [], inbox = [
             {query && groups.length === 0 && inboxRows.length === 0 && <div className="mind-sub">No saved task matches “{query.trim()}”.</div>}
             {groups.map(g => (
               <div key={g.folder || '-'} className="saved-group">
-                {headed && g.folder && folders.length > 0 && <div className="app-sep">📁 {g.folder}</div>}
+                {headed && g.folder && folders.length > 0 && <div className="app-sep"><Ico name="folder" /> {g.folder}</div>}
                 {g.items.map(t => <Row key={t.id} kind="tpl" item={t} />)}
               </div>
             ))}
             {inboxRows.length > 0 && (
               <div className="saved-group" data-testid="saved-inbox">
-                {!onlyInbox && <div className="app-sep">📥 Inbox · no day yet</div>}
+                {!onlyInbox && <div className="app-sep"><Ico name="inbox" /> Inbox · no day yet</div>}
                 {onlyInbox && <div className="mind-sub" style={{ marginTop: 4 }}>No day yet. Give one a time and it leaves the Inbox.</div>}
                 {inboxRows.map(t => <Row key={t.id} kind="inbox" item={t} />)}
               </div>
@@ -138,7 +139,7 @@ export default function SavedTasks({ templates = [], unscheduled = [], inbox = [
           <div className="mind-sub">Which folder?</div>
           <div className="saved-actions">
             {folders.map(f => (
-              <button key={f} type="button" className={'saved-alt' + ((pick.item.folder || '') === f ? ' on' : '')} onClick={() => fileIn(f)}>📁 {f}</button>
+              <button key={f} type="button" className={'saved-alt' + ((pick.item.folder || '') === f ? ' on' : '')} onClick={() => fileIn(f)}><Ico name="folder" /> {f}</button>
             ))}
             {pick.item.folder && <button type="button" className="saved-alt" onClick={() => fileIn('')}>No folder</button>}
             <div className="saved-new-folder">
@@ -164,7 +165,7 @@ export default function SavedTasks({ templates = [], unscheduled = [], inbox = [
           </div>
           {pick.kind === 'tpl' && !other && (onUpdate || onDelete) && (
             <div className="mind-links">
-              {onUpdate && <button type="button" className="mind-link" data-testid="saved-file" onClick={() => setFiling(true)}>📁 {pick.item.folder ? `In ${pick.item.folder}` : 'Put in a folder'}</button>}
+              {onUpdate && <button type="button" className="mind-link" data-testid="saved-file" onClick={() => setFiling(true)}><Ico name="folder" /> {pick.item.folder ? `In ${pick.item.folder}` : 'Put in a folder'}</button>}
               {onDelete && <button type="button" className="mind-link" data-testid="saved-remove" onClick={remove}>Remove from saved tasks</button>}
             </div>
           )}

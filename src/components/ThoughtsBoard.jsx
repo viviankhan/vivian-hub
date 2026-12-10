@@ -14,6 +14,7 @@ import { compressPhoto, savePhoto, savePhotos, deletePhoto, deletePhotos, photoI
 import { PhotoPicker, PhotoStrip } from './PhotoAttach.jsx'
 import AddItemModal from './AddItemModal.jsx'
 import InboxTasksPanel from './InboxTasksPanel.jsx'
+import Ico from './Ico.jsx'
 
 // Classic sticky-note pastels.
 const COLORS = ['#FEF3B0', '#FBD1DE', '#C9E7F7', '#D2F0CE', '#F7DDB0', '#E7D6F5', '#FBC9A8']
@@ -48,7 +49,7 @@ function Sticky({ t, onSchedule, onComplete, onDelete, onAddPhotos, onRemovePhot
     }}>
       {/* little piece of "tape" */}
       {!compact && <div style={{ position:'absolute', top:-7, left:'50%', transform:'translateX(-50%) rotate(-3deg)', width:44, height:14, background:'rgba(255,255,255,.5)', border:'1px solid rgba(0,0,0,.05)' }} />}
-      {folderName && <div style={{ fontSize:9.5, fontWeight:700, color:'rgba(74,64,48,.7)' }}>📁 {folderName}</div>}
+      {folderName && <div style={{ fontSize:9.5, fontWeight:700, color:'rgba(74,64,48,.7)' }}><Ico name="folder" /> {folderName}</div>}
       {t.text && (
         <div style={{ fontSize:13.5, lineHeight:1.4, color:inkFor(t.color), whiteSpace:'pre-wrap', wordBreak:'break-word', fontWeight:500, textDecoration: settled ? 'line-through' : 'none' }}>
           {t.text}
@@ -63,14 +64,14 @@ function Sticky({ t, onSchedule, onComplete, onDelete, onAddPhotos, onRemovePhot
           ) : (
             <>
               <button onClick={e => onComplete(t, e.currentTarget)} title="Mark completed" style={noteBtn}>✓</button>
-              <button onClick={() => onSchedule(t)} title="Schedule into calendar" style={noteBtn}>📅</button>
+              <button onClick={() => onSchedule(t)} title="Schedule into calendar" aria-label="Schedule into calendar" style={noteBtn}><Ico name="calendar" /></button>
             </>
           )}
           {ids.length < MAX_PHOTOS && (
             <button onClick={() => fileRef.current && fileRef.current.click()} disabled={busy}
-              title="Add a photo" aria-label="Add a photo" style={noteBtn}>{busy ? '…' : '📷'}</button>
+              title="Add a photo" aria-label="Add a photo" style={noteBtn}>{busy ? '…' : <Ico name="camera" />}</button>
           )}
-          <button onClick={() => onFile(t)} title="Move to a folder" aria-label="Move to a folder" style={noteBtn}>📁</button>
+          <button onClick={() => onFile(t)} title="Move to a folder" aria-label="Move to a folder" style={noteBtn}><Ico name="folder" /></button>
           <button onClick={() => onDelete(t.id)} title="Remove"
             style={{ fontSize:12, lineHeight:1, background:'none', border:'none', color:'rgba(74,64,48,.5)', cursor:'pointer', padding:'3px 4px', marginLeft:'auto' }}>✕</button>
         </div>
@@ -332,7 +333,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
   return (
     <div>
       <div className="page-title">Thoughts</div>
-      <div className="page-sub">Jot a thought — it lands on the board with a timestamp. Drag notes to rearrange them, search, sort, schedule one into your calendar, or mark it ✓ completed to count toward your progress. Add photos with 📷, and file notes into folders with 📁 or by dragging a note onto a folder.</div>
+      <div className="page-sub">Jot a thought — it lands on the board with a timestamp. Drag notes to rearrange them, search, sort, schedule one into your calendar, or mark it ✓ completed to count toward your progress. Add photos with the camera button, and file notes into folders with the folder button or by dragging a note onto a folder.</div>
 
       {/* Tasks with no date wait here, off the board, until they get a day */}
       {!openFolder && <InboxTasksPanel categories={categories} routines={routines} labelModel={labelModel} addRecurringTask={addRecurringTask} />}
@@ -342,7 +343,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
         <div style={{ display:'flex', gap:8, alignItems:'center', marginBottom:12, flexWrap:'wrap' }}>
           <button onClick={() => { setOpenId(null); setQuery('') }}
             style={{ fontSize:12, padding:'7px 12px', borderRadius:20, border:'1px solid var(--border)', background:'white', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600 }}>← Board</button>
-          <span style={{ fontSize:16 }}>📁</span>
+          <span style={{ fontSize:16, color:'#8A6A3A' }}><Ico name="folder" /></span>
           <input value={openFolder.name} onChange={e => renameFolder(openFolder.id, e.target.value)} aria-label="Folder name"
             style={{ flex:1, minWidth:120, fontSize:15, fontWeight:700, padding:'6px 10px', borderRadius:10, border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif', outline:'none' }} />
           <button onClick={() => deleteFolder(openFolder)}
@@ -368,16 +369,16 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
       {/* Controls: search · view · sort */}
       <div style={{ display:'flex', gap:8, marginBottom:14, flexWrap:'wrap', alignItems:'center' }}>
         <div style={{ position:'relative', flex:1, minWidth:160 }}>
-          <span style={{ position:'absolute', left:12, top:'50%', transform:'translateY(-50%)', fontSize:13, color:'var(--muted)' }}>🔎</span>
+          <span style={{ position:'absolute', left:12, top:'50%', transform:'translateY(-50%)', fontSize:13, color:'var(--muted)', display:'flex' }}><Ico name="search" /></span>
           <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search thoughts…"
             style={{ width:'100%', fontSize:13, padding:'8px 12px 8px 32px', borderRadius:20, border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif', outline:'none' }} />
         </div>
-        <button style={tabBtn(view==='board')} onClick={() => setView('board')}>🧷 Board</button>
+        <button style={tabBtn(view==='board')} onClick={() => setView('board')}><Ico name="board" /> Board</button>
         <button style={tabBtn(view==='list')} onClick={() => setView('list')}>☰ List</button>
         {!openFolder && (
           <button onClick={addFolder}
             style={{ fontSize:11, padding:'5px 12px', borderRadius:20, border:'1px solid var(--border)', background:'white', color:'var(--muted)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600 }}>
-            📁 New folder
+            <Ico name="folder" /> New folder
           </button>
         )}
         {asList && (
@@ -392,7 +393,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
         <div style={{ textAlign:'center', padding:'40px 0', color:'var(--muted)', fontSize:13 }}>Loading your board…</div>
       ) : sorted.length === 0 && shownFolders.length === 0 ? (
         <div style={{ background:'white', borderRadius:12, border:'1px solid var(--border)', padding:28, textAlign:'center' }}>
-          <div style={{ fontSize:30, marginBottom:8 }}>🗒️</div>
+          <div style={{ fontSize:30, marginBottom:8, color:'#B59A5A' }}><Ico name="note" /></div>
           <div style={{ fontSize:13, color:'var(--muted)' }}>
             {q ? 'No thoughts match your search.' : openFolder ? 'This folder is empty — add a note above, or drag one onto it from the board.' : 'Nothing here yet — jot your first thought above.'}
           </div>
@@ -458,11 +459,11 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
             <div style={{ fontSize:14, fontWeight:700 }}>Move this note to…</div>
             {folderOf(filing) && (
               <button onClick={() => fileNote(filing.id, null)}
-                style={{ textAlign:'left', fontSize:13, padding:'10px 12px', borderRadius:10, border:'1px solid var(--border)', background:'white', cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>🧷 The board (out of its folder)</button>
+                style={{ textAlign:'left', fontSize:13, padding:'10px 12px', borderRadius:10, border:'1px solid var(--border)', background:'white', cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}><Ico name="board" /> The board (out of its folder)</button>
             )}
             {folders.filter(f => f.id !== folderOf(filing)?.id).map(f => (
               <button key={f.id} onClick={() => fileNote(filing.id, f.id)}
-                style={{ textAlign:'left', fontSize:13, padding:'10px 12px', borderRadius:10, border:'1px solid var(--border)', background:'#FBF3DD', cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>📁 {f.name || 'Folder'}</button>
+                style={{ textAlign:'left', fontSize:13, padding:'10px 12px', borderRadius:10, border:'1px solid var(--border)', background:'#FBF3DD', cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}><Ico name="folder" /> {f.name || 'Folder'}</button>
             ))}
             <div style={{ display:'flex', gap:6, marginTop:4 }}>
               <input value={newName} onChange={e => setNewName(e.target.value)} placeholder="New folder name"

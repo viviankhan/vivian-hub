@@ -176,8 +176,8 @@ self.addEventListener('message', event => {
 self.addEventListener('push', event => {
   let p = {}
   try { p = event.data ? event.data.json() : {} }
-  catch { p = { title: '🌸 Bloom', body: event.data ? event.data.text() : '' } }
-  const title = p.title || '🌸 Bloom'
+  catch { p = { title: 'Bloom', body: event.data ? event.data.text() : '' } }
+  const title = p.title || 'Bloom'
   event.waitUntil(self.registration.showNotification(title, {
     body: p.body || '',
     tag: p.tag,                       // collapse duplicates with the same tag

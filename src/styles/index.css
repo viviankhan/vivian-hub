@@ -393,7 +393,7 @@ body {
   font-family: 'DM Sans', sans-serif; cursor: pointer;
   animation: inbox-cheer-in .5s cubic-bezier(.2,.9,.25,1.2) both;
 }
-.inbox-cheer-ico { font-size: 30px; line-height: 1; flex-shrink: 0; animation: inbox-cheer-hop .9s ease-out .25s both; }
+.inbox-cheer-ico { font-size: 30px; line-height: 1; flex-shrink: 0; color: var(--forest); animation: inbox-cheer-hop .9s ease-out .25s both; }
 .inbox-cheer-body { min-width: 0; }
 .inbox-cheer-title { font-size: 15px; font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inbox-cheer-line { font-size: 13px; color: var(--muted); margin-top: 2px; }
@@ -790,7 +790,7 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
 /* Secondary "paste an event" button, stacked just above the + FAB. Centers
    align with the FAB so they read as one control stack. */
 .today-fab-ai { bottom: 88px; right: 28px; }
-/* 💭 journal sits beside ✨ (or in its place when the AI isn't set up). */
+/* The journal sits beside the assistant (or in its place when the AI isn’t set up). */
 .today-fab-journal { bottom: 88px; right: 80px; }
 .today-fab-journal.solo { right: 28px; }
 .today-fab-saved { bottom: 88px; right: 132px; }
@@ -2066,7 +2066,7 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
 .layer-badge { position: absolute; left: 15px; top: -6px; min-width: 15px; height: 15px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: #2F3B48; color: #fff; font: 700 9px/15px 'DM Sans', sans-serif; text-align: center; box-shadow: 0 0 0 1.5px rgba(255,255,255,.9); }
 .layer-ribbon { position: absolute; left: 7px; width: 20px; padding: 0; border: none; cursor: pointer; pointer-events: auto; opacity: .9; }
 .layer-sleep { position: absolute; left: 3px; width: 28px; padding: 0; border: none; cursor: pointer; pointer-events: auto; border-radius: 14px; background: linear-gradient(#2F3A66, #4B4A86 55%, #8C7FB8); opacity: .82; overflow: hidden; }
-.layer-sleep-moon { position: absolute; left: 0; right: 0; top: 4px; text-align: center; font-size: 13px; line-height: 1; }
+.layer-sleep-moon { position: absolute; left: 0; right: 0; top: 4px; text-align: center; font-size: 13px; line-height: 1; color: #F3E7B8; }
 .layer-sleep-z { position: absolute; left: 0; right: 0; top: 24px; text-align: center; color: #E7E3F7; font: 700 9px/1 'DM Sans', sans-serif; animation: layer-z 3.2s ease-in-out infinite; }
 .layer-sleep-z i { font-style: normal; font-size: 11px; margin-left: 1px; } .layer-sleep-z b { font-size: 13px; margin-left: 1px; }
 @keyframes layer-z { 0%, 100% { transform: translateY(0); opacity: .55; } 50% { transform: translateY(-3px); opacity: 1; } }

@@ -8,6 +8,7 @@ import { InboxTaskRow, InboxEmpty } from './InboxTasksSheet.jsx'
 import { useInboxTasks, inboxActions } from '../lib/inboxTasks.js'
 import { setItemReminders } from '../lib/notifications.js'
 import { bloomBurst } from '../lib/bloom.js'
+import Ico from './Ico.jsx'
 
 const OPEN_KEY = 'bloom_inbox_tasks_open'
 const readOpen = () => { try { return localStorage.getItem(OPEN_KEY) === '1' } catch { return false } }
@@ -32,7 +33,7 @@ export default function InboxTasksPanel({ categories = [], routines = [], labelM
     <div data-testid="inbox-tasks-panel" style={{ background:'white', border:'1px solid var(--border)', borderRadius:14, marginBottom:14, overflow:'hidden' }}>
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
         style={{ width:'100%', display:'flex', alignItems:'center', gap:9, padding:'12px 14px', border:'none', background:'none', cursor:'pointer', fontFamily:'DM Sans,sans-serif', textAlign:'left' }}>
-        <span style={{ fontSize:15 }}>📥</span>
+        <span style={{ fontSize:15, color:'var(--forest)' }}><Ico name="inbox" /></span>
         <span style={{ fontSize:14, fontWeight:700, color:'var(--text)' }}>Inbox tasks</span>
         <span style={{ fontSize:11, fontWeight:700, padding:'2px 8px', borderRadius:10, background: tasks.length ? '#E4F5F8' : '#F1F2F5', color: tasks.length ? '#2A7A90' : 'var(--muted)' }}>{tasks.length}</span>
         <span style={{ flex:1, minWidth:0, fontSize:11.5, color:'var(--muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>tasks with no date</span>
@@ -45,7 +46,7 @@ export default function InboxTasksPanel({ categories = [], routines = [], labelM
               actions={<>
                 <button type="button" style={smallBtn} title="Put it on today"
                   onClick={() => inboxActions().schedule?.(t.id, { date: todayStr() })}>Today</button>
-                <button type="button" style={smallBtn} title="Pick a day and time" onClick={() => setEditing(t)}>📅</button>
+                <button type="button" style={smallBtn} title="Pick a day and time" onClick={() => setEditing(t)}><Ico name="calendar" /></button>
                 <button type="button" style={smallBtn} title="Mark done" aria-label={`Mark ${t.text || 'task'} done`}
                   onClick={e => { bloomBurst(e.currentTarget); inboxActions().done?.(t) }}>✓</button>
               </>} />

@@ -103,7 +103,7 @@ const read = (page) => page.evaluate(() => ({
   ok('the shower goes on the day 5 min from now', sh && sh.date === '2026-12-09' && /^21:45/.test(sh.time || '') && sh.durationMins === 20, JSON.stringify(sh))
   ok('the countdown shows 5:00', (await page.getByTestId('shower-timer-left').innerText().catch(() => '')) === '5:00')
   await page.getByTestId('shower-timer-hide').click()
-  ok('× hides it; a small 🚿 stays', await page.getByTestId('shower-timer-pill').isVisible() && !(await page.getByTestId('shower-timer').isVisible()))
+  ok('× hides it; a small shower pill stays', await page.getByTestId('shower-timer-pill').isVisible() && !(await page.getByTestId('shower-timer').isVisible()))
   await page.clock.runFor(5 * 60000 + 500); await page.waitForTimeout(300)
   ok('at zero it rings, and shows itself again', await page.getByTestId('shower-timer-ringing').isVisible() && /Ring 1 of 3/.test(await page.getByTestId('shower-timer').innerText()))
   await page.clock.runFor(2600); await page.waitForTimeout(200)

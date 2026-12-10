@@ -14,6 +14,7 @@ import ColorSwatchRow from './ColorSwatchRow.jsx'
 import { labelMetaFor } from '../lib/labels.js'
 import { nextSortOrder, reorderLabels, canReorderLabels } from '../lib/labelOrder.js'
 import { useDragReorder } from '../lib/reorder.js'
+import Ico from './Ico.jsx'
 
 const DEFAULT_CATEGORIES = [{ id:'other', label:'Other', color:'#8899AA' }]
 
@@ -206,7 +207,7 @@ export function TemplateEditor({ existing = null, categories = [], onSave, onClo
               {shownIcon
                 ? <Icon value={shownIcon} size={26} color={headerFg} />
                 : <span style={{ color:headerFg, fontSize:24, fontWeight:700 }}>{(text.trim()[0] || '?').toUpperCase()}</span>}
-              <span style={{ position:'absolute', bottom:-5, left:-5, width:24, height:24, borderRadius:'50%', background:'white', boxShadow:'0 1px 4px rgba(0,0,0,.25)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:13, lineHeight:1 }}>🎨</span>
+              <span style={{ position:'absolute', bottom:-5, left:-5, width:24, height:24, borderRadius:'50%', background:'white', boxShadow:'0 1px 4px rgba(0,0,0,.25)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:13, lineHeight:1 }}><Ico name="palette" size={14} /></span>
             </button>
             <div style={{ flex:1, minWidth:0 }}>
               <input value={text} onChange={e => setText(e.target.value)} placeholder="Name this task" autoFocus={!isEdit}
@@ -428,7 +429,7 @@ function TemplateCard({ t, categories, onEdit, onDelete }) {
       <div style={{ flex:1, minWidth:0, cursor:'pointer' }} onClick={() => onEdit(t)}>
         <div style={{ fontSize:14.5, fontWeight:600, color:'var(--text)', marginBottom:3 }}>{t.text}</div>
         <div style={{ display:'flex', gap:7, flexWrap:'wrap', alignItems:'center' }}>
-          {t.durationMins ? <span style={{ fontSize:11, color:'var(--muted)' }}>⏱ {prettyDur(t.durationMins)}</span> : null}
+          {t.durationMins ? <span style={{ fontSize:11, color:'var(--muted)' }}><Ico name="timer" /> {prettyDur(t.durationMins)}</span> : null}
           {subCount > 0 && <span style={{ fontSize:11, color:'var(--muted)' }}>☑ {subCount} subtask{subCount>1?'s':''}</span>}
           {catList.map((c, i) => (
             <span key={i} style={{ display:'inline-flex', alignItems:'center', gap:3, fontSize:10, padding:'2px 8px', borderRadius:10, background:hexToBg(c.color), color:c.color, fontWeight:500 }}>
@@ -479,7 +480,7 @@ export default function TaskMenu({
 
       {sorted.length === 0 ? (
         <div style={{ background:'white', borderRadius:12, border:'1px solid var(--border)', padding:24, textAlign:'center' }}>
-          <div style={{ fontSize:28, marginBottom:8 }}>📋</div>
+          <div style={{ fontSize:28, marginBottom:8, color:'var(--forest)' }}><Ico name="clipboard" /></div>
           <div style={{ fontSize:13, color:'var(--muted)' }}>Your Task Menu is empty. Add tasks you do again and again — with their usual duration, tags and notes — so creating them later is one tap plus a time.</div>
         </div>
       ) : sorted.map(t => (

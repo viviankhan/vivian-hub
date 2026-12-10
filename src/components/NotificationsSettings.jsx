@@ -522,7 +522,7 @@ export default function NotificationsSettings({ events, commitments, recurring =
                 <div>
                   <div style={{ fontSize:12.5, color:'var(--text)', fontWeight:600 }}>Remember where I spend time</div>
                   <div style={{ fontSize:11, color:'var(--muted)', marginTop:2, lineHeight:1.5 }}>
-                    So you can ask the ✨ assistant “How long was I at work?” or “How long have I been here?”. Kept only on this device.
+                    So you can ask the assistant “How long was I at work?” or “How long have I been here?”. Kept only on this device.
                   </div>
                 </div>
                 <button onClick={toggleMemory} disabled={memBusy} role="switch" aria-checked={memOn} data-testid="visit-memory-toggle"

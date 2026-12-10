@@ -40,7 +40,7 @@ const names = () => page.$$eval('[data-testid="saved-row"] .saved-name', e => e.
 
 console.log('\n— the Inbox folder —')
 await openSaved()
-ok('folder row: All, Inbox (2), Saved', JSON.stringify(await page.$$eval('.saved-chip', e => e.map(x => x.textContent))) === '["All","📥 Inbox 2","📋 Saved"]', JSON.stringify(await page.$$eval('.saved-chip', e => e.map(x => x.textContent))))
+ok('folder row: All, Inbox (2), Saved', JSON.stringify(await page.$$eval('.saved-chip', e => e.map(x => x.textContent.trim()))) === '["All","Inbox 2","Saved"]', JSON.stringify(await page.$$eval('.saved-chip', e => e.map(x => x.textContent))))
 ok('All lists the saved task, then the Inbox', JSON.stringify(await names()) === '["Bus Ride","Refill LN2","Flush eyewashes"]' || JSON.stringify(await names()) === '["Bus Ride","Flush eyewashes","Refill LN2"]', JSON.stringify(await names()))
 await page.click('[data-testid="saved-inbox-chip"]'); await page.waitForTimeout(200)
 ok('Inbox shows only the tasks with no day', (await names()).sort().join() === 'Flush eyewashes,Refill LN2', JSON.stringify(await names()))

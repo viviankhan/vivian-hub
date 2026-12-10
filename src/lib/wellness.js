@@ -235,17 +235,17 @@ export function promptForDay(key = dayKey()) {
 
 // ── The companion (gamified growth) ────────────────────────────
 // A little plant that grows as you tend to it. Each stage is unlocked by level;
-// the emoji is the reward you watch change. Kept deliberately plant-themed to
+// its icon is the reward you watch change. Kept deliberately plant-themed to
 // match Bloom's whole metaphor.
 export const COMPANION_STAGES = [
-  { level: 1,  emoji: '🌱', name: 'Seedling' },
-  { level: 3,  emoji: '🌿', name: 'Sprout' },
-  { level: 6,  emoji: '☘️', name: 'Growing' },
-  { level: 10, emoji: '🪴', name: 'Potted' },
-  { level: 15, emoji: '🌷', name: 'Budding' },
-  { level: 22, emoji: '🌸', name: 'Blooming' },
-  { level: 30, emoji: '🌻', name: 'Radiant' },
-  { level: 42, emoji: '🌳', name: 'Flourishing' },
+  { level: 1,  icon: 'sprout', name: 'Seedling' },
+  { level: 3,  icon: 'leaf', name: 'Sprout' },
+  { level: 6,  icon: 'clover', name: 'Growing' },
+  { level: 10, icon: 'pot', name: 'Potted' },
+  { level: 15, icon: 'tulip', name: 'Budding' },
+  { level: 22, icon: 'flower', name: 'Blooming' },
+  { level: 30, icon: 'sunflower', name: 'Radiant' },
+  { level: 42, icon: 'tree', name: 'Flourishing' },
 ]
 export function stageForLevel(level) {
   let s = COMPANION_STAGES[0]
@@ -794,9 +794,9 @@ export function shareText({ game, tracked, stage }) {
   const lv = levelFromXp(game?.xp || 0)
   const streak = liveStreak(game)
   const lines = [
-    `${stage.emoji} My Bloom companion is a level ${lv.level} ${stage.name}!`,
-    `🔥 ${streak}-day check-in streak · 🌸 ${game?.petals || 0} petals`,
-    `📈 ${tracked} of the last 7 days checked in`,
+    `My Bloom companion is a level ${lv.level} ${stage.name}!`,
+    `${streak}-day check-in streak · ${game?.petals || 0} petals`,
+    `${tracked} of the last 7 days checked in`,
     `Growing a calmer week, one check-in at a time.`,
   ]
   return lines.join('\n')

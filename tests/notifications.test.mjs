@@ -160,7 +160,7 @@ const med = (medCheck) => ({ id: 'rec:r-med@D', leadId: 'r-med', date: DAY, time
 const mq = N.buildScheduledPushes([], [], [med(true)])
 const check = mq.find(q => q.tag === 'rec:r-med@D:medcheck')
 ok('a follow-up is queued for 30 min after the dose', !!check && new Date(check.at).getTime() === at(8, 30))
-ok('it asks the question', check && check.title === '💊 Did you take Morning meds?')
+ok('it asks the question', check && check.title === 'Did you take Morning meds?')
 ok('answered: no follow-up', !N.buildScheduledPushes([], [], [med(false)]).some(q => q.tag.endsWith(':medcheck')))
 ok('ordinary tasks get none', !N.buildScheduledPushes([], [], [{ ...med(undefined), id: 'rec:r-x@D', leadId: 'r-x' }]).some(q => q.tag.endsWith(':medcheck')))
 

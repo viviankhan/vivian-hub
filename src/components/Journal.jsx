@@ -11,6 +11,7 @@ import { MOODS, moodMeta } from '../lib/wellness.js'
 import { savePhotos } from '../lib/photos.js'
 import { PhotoPicker, PhotoStrip } from './PhotoAttach.jsx'
 import { useLifelogVersion } from './DayNote.jsx'
+import Ico from './Ico.jsx'
 
 export function fmtStamp(iso) {
   const d = new Date(iso)
@@ -75,7 +76,7 @@ export default function Journal({ onClose }) {
             <button onClick={onClose} aria-label="Close"
               style={{ width:32, height:32, borderRadius:'50%', border:'none', background:'rgba(255,255,255,.45)', color:'#3b2a17', fontSize:15, cursor:'pointer' }}>✕</button>
           </div>
-          <div style={{ fontSize:20, fontWeight:800, color:'#3b2a17', marginTop:8, fontFamily:'DM Sans,sans-serif' }}>💭 What’s on your mind?</div>
+          <div style={{ fontSize:20, fontWeight:800, color:'#3b2a17', marginTop:8, fontFamily:'DM Sans,sans-serif' }}><Ico name="thought" /> What’s on your mind?</div>
           <div style={{ fontSize:12, color:'rgba(0,0,0,.6)', marginTop:4 }}>
             Stamped {new Date().toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit' })}{where ? ` · at ${where}` : ''}
           </div>

@@ -298,6 +298,10 @@ const UI_SPEC = [
   ['train', 'train'], ['walk', 'walk'], ['bike', 'bike'], ['car', 'car'], ['bus', 'bus'], ['headphones', 'headphones'],
   ['web', 'web'], ['board', 'bulletin-board'], ['trend', 'trending-up'], ['sleep', 'power-sleep'], ['chart', 'chart-line'],
   ['pencil', 'pencil'], ['open', 'open-in-new'], ['refresh', 'refresh'], ['upload', 'upload'], ['upcoming', 'calendar-arrow-right calendar-start'],
+  ['pushpin', 'pin'], ['paperclip', 'paperclip'], ['calendarRemove', 'calendar-remove'], ['calendarSearch', 'calendar-search'],
+  ['skipForward', 'skip-forward'], ['repeatOff', 'repeat-off'], ['flowerOutline', 'flower-outline'], ['image', 'image'],
+  ['cards', 'card-multiple'], ['notebook', 'notebook'], ['clock', 'clock'], ['bloom', 'flower'], ['sunflower', 'flower-poppy'],
+  ['tram', 'tram train'], ['nature', 'nature'], ['music', 'music'], ['tea', 'tea coffee'],
 ]
 
 // Resolve each id to the first candidate that exists in MDI.

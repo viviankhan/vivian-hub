@@ -73,7 +73,7 @@ await page.fill('[data-testid="saved-new-folder"]', 'Lab'); await page.click('[d
 ok('a saved task can go in a new folder', (await saved()).find(t => t.text === 'Run flow').folder === 'Lab')
 ok('the task shows its folder', /In Lab/.test(await page.locator('[data-testid="saved-file"]').textContent()))
 await page.click('[data-testid="saved-cancel"]'); await page.waitForTimeout(200)
-ok('a folder row shows: All and Lab', JSON.stringify(await page.$$eval('.saved-chip', e => e.map(x => x.textContent))) === '["All","📁 Lab"]')
+ok('a folder row shows: All and Lab', JSON.stringify(await page.$$eval('.saved-chip', e => e.map(x => x.textContent.trim()))) === '["All","Lab"]')
 await page.click('[data-testid="saved-folder"]'); await page.waitForTimeout(200)
 ok('tapping a folder shows just its tasks', JSON.stringify(await names()) === '["Run flow"]', JSON.stringify(await names()))
 await page.fill('[data-testid="saved-search"]', 'gym')

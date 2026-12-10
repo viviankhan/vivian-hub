@@ -5,6 +5,18 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'Bloom\'s own screens use its flat icons instead of colour emoji, and the icon picker can find thousands more',
+    changes: [
+      'The colour emoji on Bloom\'s own buttons, headings and cards are gone. In their place are the same flat icons the rest of Bloom uses, in the page\'s colours: the Inbox, Saved tasks, folders, the assistant, meds, photos, places, the thought journal, timers, the task menu\'s Reschedule and Delete choices, the paper reader\'s section buttons, and more',
+      'The places card shows a flat icon for each kind of place (home, work, study, exercise, food, and so on) and for each way you travelled (walking, bike, car, bus, train). The day lanes on the Mind page do the same, and the sleep band shows a moon icon',
+      'Your companion\'s stages (Seedling to Flourishing) each have a plant icon. The flowers that pop out when you tick a task are flat icons in the season\'s colours: blossoms, leaves, maple leaves, mushrooms or snowflakes',
+      'Notifications and the text you share no longer start with an emoji: "Did you take Morning meds?", "Started: …", "Suggestions ready", "Bloom reminders are on"',
+      'Choosing an icon for a task, a category or an event now opens the icon library, not a short emoji list. Searching it also looks through every icon in the Material Design set (over 5,000), shown under "More icons". "Remove icon" takes one off',
+      'Icons you already picked as emoji on your own tasks are left as they are',
+    ]
+  },
+  {
+    date: '2026-12-10',
     summary: 'After a workout, Bloom asks what you did; when you\'re home with time free, it says when to shower',
     changes: [
       'When you open Bloom after a workout (like "Climbing at Roca Climbing & Fitness" from your check-ins) that you haven\'t written down yet, a sheet opens: "What did you climb?" with where and when at the top',
@@ -12,7 +24,7 @@ const EDIT_LOG = [
       'Under Exercises are buttons for sit-ups, push-ups, pull-ups, squats, lunges, plank, burpees, leg raises and stretches, with the ones you do first. Tap one to put in a number; "Same as last time" fills in your last number. Stretches opens a list to tick (left split, right split and more)',
       'Bloom learns your usual grades and exercises from what you\'ve written in a workout\'s "How did it go?" note, and from what you log here. Save puts it in that note as one line, and the assistant can answer questions about it. "Later" asks again in an hour; "Skip this one" doesn\'t ask about that workout again',
       'When you\'re home, your shower isn\'t done, and there\'s a reason to (a workout in the last 4 hours, a shower planned in the next 2 hours or already past its time, or one moved over from an earlier day), a card says when it fits: "You\'ve got time to shower now." with what it saw, like when you left the gym and what\'s next on your day. If something is on right now, it names the first gap that fits instead: "Shower at 10:30 PM?"',
-      '"Start in 5 min" puts the shower on your day 5 minutes from now and starts a countdown. × hides it to a small 🚿 in the corner. At zero it rings 3 times, and if you don\'t stop it the shower starts. "Stop · not yet" puts it in your Inbox. A later time puts the shower on your day at that time with its usual reminder',
+      '"Start in 5 min" puts the shower on your day 5 minutes from now and starts a countdown. × hides it to a small shower icon in the corner. At zero it rings 3 times, and if you don\'t stop it the shower starts. "Stop · not yet" puts it in your Inbox. A later time puts the shower on your day at that time with its usual reminder',
       '"Not yet" on the card also puts the shower in your Inbox. "Ask me later" asks again in an hour',
     ]
   },

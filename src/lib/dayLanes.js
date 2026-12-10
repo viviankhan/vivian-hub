@@ -102,12 +102,14 @@ export function songMarks(plays, { from, to }) {
   })
 }
 
-const MODE_GLYPH = { walk: '🚶', bike: '🚲', car: '🚗', bus: '🚌' }
+// Icon names (Ico) for each way of getting somewhere.
+const MODE_ICON = { walk: 'walk', bike: 'bike', car: 'car', bus: 'bus', train: 'train' }
 export function placeMarks(rows) {
   return (rows || []).map(r => ({
     s: r.start, e: r.end, col: 0, travel: r.kind === 'travel',
     color: r.kind === 'travel' ? '#9AA7B5' : '#4A9EB5',
-    glyph: r.kind === 'travel' ? (MODE_GLYPH[r.mode] || '→') : '📍',
+    glyph: r.kind === 'travel' && !MODE_ICON[r.mode] ? '→' : '',
+    ico: r.kind === 'travel' ? MODE_ICON[r.mode] : 'place',
     label: r.label,
   }))
 }

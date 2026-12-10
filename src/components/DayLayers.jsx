@@ -26,6 +26,7 @@ import { dayPath } from '../lib/dayPath.js'
 import { spotName } from '../lib/placeNames.js'
 import { kindOfStop } from '../lib/placeLog.js'
 import { tripMode, modeMeta } from '../lib/ride.js'
+import Ico from './Ico.jsx'
 
 const KEY = 'bloom_day_layers'
 const EVT = 'bloom-day-layers'
@@ -203,7 +204,7 @@ function Lane({ id, marks, frac, right, onTip, onOpen = null }) {
             <span className="layer-trail" />
             {m.cover
               ? <span className="layer-icon cover">{m.glyph}<img src={m.cover} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none' }} /></span>
-              : <span className="layer-icon">{m.glyph}</span>}
+              : <span className="layer-icon">{m.ico ? <Ico name={m.ico} size={13} /> : m.glyph}</span>}
             {m.badge && <span className="layer-badge">{m.badge}</span>}
           </button>
         )
@@ -264,7 +265,7 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
               <button key={'z' + i} type="button" className="layer-sleep" data-testid="layer-sleep" aria-label="Asleep"
                 style={{ top: `${a * 100}%`, height: `max(26px, ${(b - a) * 100}%)` }}
                 onClick={(e) => { e.stopPropagation(); setTip({ top: a, right: rightOf('mood') + 30, text: `Asleep ${clock(z.fullS)} – ${clock(z.fullE)} · ${Math.floor(mins / 60)}h ${mins % 60}m` }) }}>
-                <span className="layer-sleep-moon">🌙</span>
+                <span className="layer-sleep-moon"><Ico name="moon" size={13} /></span>
                 <span className="layer-sleep-z">z<i>z</i><b>z</b></span>
               </button>
             )

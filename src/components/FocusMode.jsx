@@ -7,6 +7,7 @@ import { useState, useEffect } from 'react'
 import { Icon } from './IconPicker.jsx'
 import { iconColorOn } from '../lib/glyphs.jsx'
 import FocusSteps from './FocusSteps.jsx'
+import Ico from './Ico.jsx'
 
 function fmt12(t) {
   if (!t) return ''
@@ -163,7 +164,7 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
         {onEndNow && !done && (
           <button onClick={() => onEndNow({ elapsedMins: doneMin })}
             style={{ padding:'14px 20px', borderRadius:16, border:`1.5px solid ${btnBorder}`, background:btnBg, color:fg, fontWeight:600, fontSize:15, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
-            ⏹ End now
+            <Ico name="stop" /> End now
           </button>
         )}
         {canPause && (

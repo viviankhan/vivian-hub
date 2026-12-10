@@ -15,6 +15,7 @@
 import { useState } from 'react'
 import { sessionsOnDay, daySummary, appColor, isVideoApp } from '../lib/usage.js'
 import { shiftDay } from '../lib/sleep.js'
+import Ico from './Ico.jsx'
 
 const hm = (mins) => (mins < 60 ? `${mins}m` : mins % 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${Math.floor(mins / 60)}h`)
 const clock = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
@@ -70,7 +71,7 @@ export default function ScreenDay({ sessions = [], dateKey }) {
     <section data-testid="screen-day" style={{ margin: '0 0 12px', padding: open ? '11px 14px 13px' : '9px 14px', borderRadius: 16, background: 'var(--card, white)', border: '1px solid var(--border)', fontFamily: 'DM Sans,sans-serif' }}>
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} data-testid="screen-line"
         style={{ display: 'flex', alignItems: 'center', width: '100%', gap: 8, padding: 0, border: 'none', background: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
-        <span aria-hidden="true" style={{ fontSize: 13, flexShrink: 0 }}>📱</span>
+        <Ico name="phone" size={14} style={{ color: 'var(--forest)' }} />
         <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 13.5 }}>
           <b style={{ fontWeight: 650, color: 'var(--text)' }}>{hm(day.mins)} on your phone</b>
           {lead && <span style={{ color: 'var(--muted)', fontSize: 12.5 }}> · {lead}</span>}

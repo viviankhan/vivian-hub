@@ -19,17 +19,17 @@
 
 import { modeMeta } from './ride.js'
 export const PLACE_KINDS = [
-  { id: 'home',     label: 'Home',            emoji: '🏠' },
-  { id: 'people',   label: 'Family & friends', emoji: '🫶' },
-  { id: 'work',     label: 'Work',            emoji: '💼' },
-  { id: 'study',    label: 'Study',           emoji: '📚', activity: 'Studying',  verb: 'Studied at' },
-  { id: 'exercise', label: 'Exercise',        emoji: '🏃', activity: 'Exercise',  verb: 'Worked out at' },
-  { id: 'food',     label: 'Food & drink',    emoji: '🍽️', activity: 'Eating out', verb: 'Ate at' },
-  { id: 'health',   label: 'Health',          emoji: '🩺', activity: 'Appointment', verb: 'Appointment at' },
-  { id: 'errand',   label: 'Shops & errands', emoji: '🛒', activity: 'Errands',   verb: 'Errand at' },
-  { id: 'outdoors', label: 'Outdoors',        emoji: '🌳', activity: 'Outdoors',  verb: 'Out at' },
-  { id: 'fun',      label: 'Going out',       emoji: '🎟️', activity: 'Going out', verb: 'Out at' },
-  { id: 'place',    label: 'Somewhere else',  emoji: '📍' },
+  { id: 'home',     label: 'Home',            icon: 'home' },
+  { id: 'people',   label: 'Family & friends', icon: 'people' },
+  { id: 'work',     label: 'Work',            icon: 'briefcase' },
+  { id: 'study',    label: 'Study',           icon: 'books', activity: 'Studying',  verb: 'Studied at' },
+  { id: 'exercise', label: 'Exercise',        icon: 'run', activity: 'Exercise',  verb: 'Worked out at' },
+  { id: 'food',     label: 'Food & drink',    icon: 'food', activity: 'Eating out', verb: 'Ate at' },
+  { id: 'health',   label: 'Health',          icon: 'health', activity: 'Appointment', verb: 'Appointment at' },
+  { id: 'errand',   label: 'Shops & errands', icon: 'cart', activity: 'Errands',   verb: 'Errand at' },
+  { id: 'outdoors', label: 'Outdoors',        icon: 'tree', activity: 'Outdoors',  verb: 'Out at' },
+  { id: 'fun',      label: 'Going out',       icon: 'ticket', activity: 'Going out', verb: 'Out at' },
+  { id: 'place',    label: 'Somewhere else',  icon: 'place' },
 ]
 const BY_ID = new Map(PLACE_KINDS.map(k => [k.id, k]))
 export const kindMeta = (id) => BY_ID.get(id) || BY_ID.get('place')
@@ -109,7 +109,7 @@ const hm = (mins) => {
 }
 
 // A stay, written down.
-//   → { kind, emoji, activity|null, text, title }
+//   → { kind, icon, activity|null, text, title }
 // text is the line on the day ("Climbed at Roca Climbing Gym"), title the
 // time-log entry ("Climbing at Roca Climbing Gym").
 export function describeStay({ label = '', kind = 'place', sport = '' } = {}) {
@@ -121,7 +121,7 @@ export function describeStay({ label = '', kind = 'place', sport = '' } = {}) {
     if (s) { activity = s.activity; verb = s.verb }
   }
   return {
-    kind: k.id, emoji: k.emoji, activity,
+    kind: k.id, icon: k.icon, activity,
     text: activity ? `${verb} ${where}` : (kind === 'home' && /^home$/i.test(where) ? 'At home' : `At ${where}`),
     title: activity ? `${activity} at ${where}` : where,
   }

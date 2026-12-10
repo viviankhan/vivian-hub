@@ -1278,7 +1278,7 @@ export default function App() {
     // Moving right now (lib/placeStamps.js): say so, not the road it's on.
     const moving = stop && !stop.key && stop.trip && stop.end == null && medNow - (stop.seenAt ?? stop.start) < TRIP_FRESH_MS
     const mode = moving ? modeMeta(tripMode(stop)) : null
-    const fromStop = stop && { label: moving ? mode.label : stop.key ? short(stop.name) : (stop.name || 'an unnamed spot'), emoji: mode?.emoji || '', since: stop.start, live: stop.end == null, seen: stop.end ?? stop.start, lat: stop.lat, lng: stop.lng }
+    const fromStop = stop && { label: moving ? mode.label : stop.key ? short(stop.name) : (stop.name || 'an unnamed spot'), icon: mode?.icon || '', since: stop.start, live: stop.end == null, seen: stop.end ?? stop.start, lat: stop.lat, lng: stop.lng }
     const fromStay = stay && { label: short(stay.name) || 'an unnamed spot', since: stay.start, live: medNow - stay.end < 15 * 60000, seen: stay.end, lat: stay.lat, lng: stay.lng }
     const best = [fromStop, fromStay].filter(Boolean).sort((a, b) => b.seen - a.seen)[0]
     return best && medNow - best.seen < 3 * 86400000 ? best : null
@@ -1479,7 +1479,7 @@ export default function App() {
   // looks like it worked (local state updates) but silently reverts on next load.
   // (In-flight kv_store writes are tracked centrally in storage.js's dbSet,
   // which warns before the tab closes/reloads while a save is still pending.)
-  const reportSaveError = err => { console.error(err); alert(`⚠️ ${err.message || err}\n\nThis change was NOT saved to the cloud and may revert. Check your connection and try again.`) }
+  const reportSaveError = err => { console.error(err); alert(`${err.message || err}\n\nThis change was NOT saved to the cloud and may revert. Check your connection and try again.`) }
 
   // Notes save as you type, but the cloud write is debounced: typing a page
   // used to fire one Supabase upsert per keystroke (a real Disk IO / WAL drain).

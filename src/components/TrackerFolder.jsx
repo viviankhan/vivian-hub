@@ -6,6 +6,7 @@
 // (auto-read by AI). Summary rolls it into the financial cascade + charts;
 // Setup manages categories, people, finances, fixed costs and budgets.
 import { useMemo, useState, useRef } from 'react'
+import Ico from './Ico.jsx'
 import { Glyph } from '../lib/glyphs.jsx'
 import { inputStyle, labelStyle, card, primaryBtn, Field, HmInput, Empty, Stat, RangeBar } from './trackerUi.jsx'
 import { TrendColumns, RankedBars, MoneyCascade, abbrMoney, abbrHours } from './TrackerCharts.jsx'
@@ -384,7 +385,7 @@ function EntriesView({ folder, entries, allEntries, people, onAdd, onAddMany, on
           {/* Scan a bill/receipt */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14, flexWrap: 'wrap' }}>
             <input type="file" accept="image/*" onChange={e => { onBill(e.target.files?.[0]); e.target.value = '' }} style={{ display: 'none' }} id="trk-bill" />
-            <label htmlFor="trk-bill" style={{ ...primaryBtn(!scanning), display: 'inline-block', background: '#7BBFD4', color: '#0d2a35', opacity: scanning ? .6 : 1, pointerEvents: scanning ? 'none' : 'auto' }}>📷 {receiptScanAvailable ? 'Scan a bill / receipt' : 'Attach a bill / receipt'}</label>
+            <label htmlFor="trk-bill" style={{ ...primaryBtn(!scanning), display: 'inline-block', background: '#7BBFD4', color: '#0d2a35', opacity: scanning ? .6 : 1, pointerEvents: scanning ? 'none' : 'auto' }}><Ico name="camera" /> {receiptScanAvailable ? 'Scan a bill / receipt' : 'Attach a bill / receipt'}</label>
             {f.bill && <img src={f.bill} alt="Bill" style={{ height: 46, borderRadius: 8, border: '1px solid var(--border)' }} />}
             {scanMsg && <span style={{ fontSize: 12, color: scanMsg.startsWith('✓') ? '#155724' : 'var(--muted)' }}>{scanMsg}</span>}
           </div>
@@ -428,7 +429,7 @@ function EntriesView({ folder, entries, allEntries, people, onAdd, onAddMany, on
               <Field label="Work started"><input type="date" value={f.workStart} onChange={e => set('workStart', e.target.value)} style={inputStyle} /></Field>
               <Field label="Work finished"><input type="date" value={f.workEnd} min={f.workStart || undefined} onChange={e => set('workEnd', e.target.value)} style={inputStyle} /></Field>
               <Field label="Miles driven"><input type="number" min="0" step="0.1" value={f.miles} onChange={e => set('miles', e.target.value)} placeholder="0" style={inputStyle} /></Field>
-              {days != null && days >= 0 && <div style={{ alignSelf: 'end', fontSize: 12.5, color: 'var(--muted)', paddingBottom: 10 }}>⏱ Contractor took <b style={{ color: 'var(--text)' }}>{fmtDays(days)}</b></div>}
+              {days != null && days >= 0 && <div style={{ alignSelf: 'end', fontSize: 12.5, color: 'var(--muted)', paddingBottom: 10 }}><Ico name="timer" /> Contractor took <b style={{ color: 'var(--text)' }}>{fmtDays(days)}</b></div>}
             </div>
           )}
 
