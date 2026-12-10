@@ -12,6 +12,7 @@ import { getDayNote, setDayNote, LIFELOG_EVENT } from '../lib/lifelog.js'
 import { MOODS } from '../lib/wellness.js'
 import { PhotoAttacher } from './PhotoAttach.jsx'
 import { workoutLine } from '../lib/workout.js'
+import Ico from './Ico.jsx'
 
 function prettyDay(date) {
   const d = new Date(date + 'T12:00:00')
@@ -69,7 +70,7 @@ export default function DayNote({ date, taskId, title = '', time = '', durationM
         </div>
         <div style={{ fontSize:10.5, color:'var(--muted)' }}>{saved}</div>
       </div>
-      {workout && workoutLine(workout) && <div data-testid="day-note-workout" style={{ fontSize:13, color:'var(--text)', margin:'6px 0 0', lineHeight:1.45 }}>🧗 {workoutLine(workout)}</div>}
+      {workout && workoutLine(workout) && <div data-testid="day-note-workout" style={{ fontSize:13, color:'var(--text)', margin:'6px 0 0', lineHeight:1.45 }}><Ico name="carabiner" /> {workoutLine(workout)}</div>}
       <textarea value={text} onChange={e => onText(e.target.value)} onBlur={flush} disabled={!loaded}
         placeholder={isMed ? 'Side effects, ran out, skipped it on purpose… anything worth knowing.' : 'What it was like, how you felt, anything you’ll want to remember.'}
         rows={3}

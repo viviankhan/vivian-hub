@@ -8,6 +8,7 @@ import { useState, useRef } from 'react'
 import { isImageIcon, fileToIconDataUri, Icon } from './IconPicker.jsx'
 import { iconColorOn } from '../lib/glyphs.jsx'
 import { ICON_GROUPS, ICON_ALL } from '../lib/iconset.js'
+import MoreIconResults from './MoreIcons.jsx'
 import ColorSwatchRow, { TASK_COLORS } from './ColorSwatchRow.jsx'
 
 // Re-exported for back-compat with anything importing it from here.
@@ -80,15 +81,14 @@ export default function ColorIconPicker({ color, icon, onColor, onIcon, onClose 
         {/* Grid — fixed-flex so the sheet keeps a constant height whether the
             full list or a short search result is showing (no jarring shrink). */}
         <div style={{ flex:1, minHeight:0, overflowY:'auto', padding:'2px 18px calc(16px + env(safe-area-inset-bottom))' }}>
-          {term ? (
-            glyphResults.length ? (
+          {term ? (<>
+            {glyphResults.length > 0 && (
               <div style={{ display:'flex', flexWrap:'wrap', gap:10, paddingTop:6 }}>
                 {glyphResults.map(id => <IconBtn key={id} id={id} />)}
               </div>
-            ) : (
-              <div style={{ fontSize:13, color:'var(--muted)', padding:'20px 0', textAlign:'center' }}>No icons match “{q}”.</div>
-            )
-          ) : (
+            )}
+            <MoreIconResults term={term} curatedCount={glyphResults.length} render={(id) => <IconBtn key={id} id={id} />} />
+          </>) : (
             ICON_GROUPS.map(([group, items]) => (
               <div key={group} style={{ marginBottom:16 }}>
                 <div style={{ fontSize:11, color:'var(--muted)', fontWeight:700, letterSpacing:.6, textTransform:'uppercase', margin:'10px 0 8px' }}>{group}</div>

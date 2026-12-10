@@ -68,17 +68,17 @@ const WAY_LABEL = Object.fromEntries(CLIMB_WAYS.map(w => [w.id, w.label.toLowerC
 
 // ── Exercises ──────────────────────────────────────────────────
 
-// Counted exercises: id, what the button says, an emoji for the button, the
+// Counted exercises: id, what the button says, its icon (an <Ico> name), the
 // words that mean it, and what its number counts.
 export const MOVES = [
-  { id: 'situps', label: 'Sit-ups', emoji: '🙇', re: /\bsit[\s-]?ups?\b|\bcrunch(?:es)?\b/i, unit: '' },
-  { id: 'pushups', label: 'Push-ups', emoji: '🙌', re: /\bpush[\s-]?ups?\b|\bpress[\s-]?ups?\b/i, unit: '' },
-  { id: 'pullups', label: 'Pull-ups', emoji: '💪', re: /\bpull[\s-]?ups?\b|\bchin[\s-]?ups?\b/i, unit: '' },
-  { id: 'squats', label: 'Squats', emoji: '🏋️', re: /\bsquats?\b/i, unit: '' },
-  { id: 'lunges', label: 'Lunges', emoji: '🦵', re: /\blunges?\b/i, unit: '' },
-  { id: 'plank', label: 'Plank', emoji: '🧱', re: /\bplanks?\b/i, unit: 'sec' },
-  { id: 'burpees', label: 'Burpees', emoji: '💥', re: /\bburpees?\b/i, unit: '' },
-  { id: 'legraises', label: 'Leg raises', emoji: '🦿', re: /\bleg[\s-]?raises?\b/i, unit: '' },
+  { id: 'situps', label: 'Sit-ups', icon: 'seated', re: /\bsit[\s-]?ups?\b|\bcrunch(?:es)?\b/i, unit: '' },
+  { id: 'pushups', label: 'Push-ups', icon: 'armFlex', re: /\bpush[\s-]?ups?\b|\bpress[\s-]?ups?\b/i, unit: '' },
+  { id: 'pullups', label: 'Pull-ups', icon: 'handsUp', re: /\bpull[\s-]?ups?\b|\bchin[\s-]?ups?\b/i, unit: '' },
+  { id: 'squats', label: 'Squats', icon: 'lifter', re: /\bsquats?\b/i, unit: '' },
+  { id: 'lunges', label: 'Lunges', icon: 'walk', re: /\blunges?\b/i, unit: '' },
+  { id: 'plank', label: 'Plank', icon: 'timer', re: /\bplanks?\b/i, unit: 'sec' },
+  { id: 'burpees', label: 'Burpees', icon: 'runFast', re: /\bburpees?\b/i, unit: '' },
+  { id: 'legraises', label: 'Leg raises', icon: 'gymnastics', re: /\bleg[\s-]?raises?\b/i, unit: '' },
 ]
 const MOVE_BY_ID = new Map(MOVES.map(m => [m.id, m]))
 export const moveMeta = (id) => MOVE_BY_ID.get(id) || null

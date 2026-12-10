@@ -2843,7 +2843,7 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .wk-move { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 4px; border-radius: 14px; border: 1px solid var(--border); background: white; cursor: pointer; font-family: inherit; font-size: 12.5px; font-weight: 600; color: var(--text); position: relative; }
 .wk-move.open { border-color: var(--forest); box-shadow: 0 0 0 2px color-mix(in srgb, var(--forest) 25%, transparent); }
 .wk-move.has { background: var(--green-light); }
-.wk-move-emoji { font-size: 22px; line-height: 1; }
+.wk-move-ico { color: var(--forest); }
 .wk-move-n { position: absolute; top: 4px; right: 6px; font-size: 11px; font-weight: 800; color: var(--forest); }
 .wk-open { margin-top: 10px; padding: 12px; background: white; border: 1px solid var(--border); border-radius: 14px; display: flex; flex-direction: column; gap: 4px; }
 .wk-chips { flex-direction: row; flex-wrap: wrap; gap: 6px; }

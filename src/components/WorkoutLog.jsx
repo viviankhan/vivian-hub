@@ -3,7 +3,7 @@
 // "What did you climb?" — opens by itself when the app opens after a workout
 // (lib/workout.js workoutToAsk), so logging it is the first thing there:
 //
-//   🧗 TONIGHT 8:40 PM · ROCA CLIMBING & FITNESS
+//   [carabiner] TONIGHT 8:40 PM · ROCA CLIMBING & FITNESS
 //   What did you climb?
 //
 //   5.7                                   +
@@ -14,7 +14,7 @@
 //   5.9 …        + Other grade
 //
 //   EXERCISES
-//   [🙇 Sit-ups 25] [🙌 Push-ups] [🧗 Pull-ups] [🤸 Stretches] …
+//   [Sit-ups 25] [Push-ups] [Pull-ups] [Stretches] …   (each with its icon)
 //      Sit-ups   −  25  +       last time 25
 //
 //   [Save]   Later · Skip this one
@@ -25,6 +25,7 @@
 // assistant can answer "what did I climb last week?".
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useMemo, useState } from 'react'
+import Ico from './Ico.jsx'
 import { CLIMB_WAYS, MOVES, moveMeta, normGrade, byGrade, workoutLine, isEmptyWorkout, workoutPlace } from '../lib/workout.js'
 
 const clock = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
@@ -86,7 +87,7 @@ export default function WorkoutLog({ ask, usual, onSave, onLater, onSkip }) {
   return (
     <div className="wk-scrim">
       <div className="wk-sheet" role="dialog" aria-label={ask.climbing ? 'What did you climb?' : 'What did you do?'} data-testid="workout-sheet">
-        <div className="wk-kicker">{ask.climbing ? '🧗' : '🏃'} {dayWord(ask.date, ask.endMs)} {clock(ask.startMs)}{place ? ` · ${place}` : ` · ${ask.title}`}</div>
+        <div className="wk-kicker"><Ico name={ask.climbing ? 'carabiner' : 'run'} /> {dayWord(ask.date, ask.endMs)} {clock(ask.startMs)}{place ? ` · ${place}` : ` · ${ask.title}`}</div>
         <div className="wk-title">{ask.climbing ? 'What did you climb?' : 'What did you do?'}</div>
 
         <div className="wk-body">
@@ -129,7 +130,7 @@ export default function WorkoutLog({ ask, usual, onSave, onLater, onSkip }) {
               return (
                 <button key={id} type="button" data-testid={`move-${id}`} aria-expanded={openMove === id}
                   className={'wk-move' + (openMove === id ? ' open' : '') + (n > 0 ? ' has' : '')} onClick={() => setOpenMove(openMove === id ? null : id)}>
-                  <span className="wk-move-emoji" aria-hidden="true">{m.emoji}</span>
+                  <Ico name={m.icon} size={24} className="wk-move-ico" />
                   <span>{m.label}</span>
                   {n > 0 && <span className="wk-move-n">{m.unit === 'sec' ? `${n}s` : n}</span>}
                 </button>
@@ -137,7 +138,7 @@ export default function WorkoutLog({ ask, usual, onSave, onLater, onSkip }) {
             })}
             <button type="button" data-testid="move-stretch" aria-expanded={openMove === 'stretch'}
               className={'wk-move' + (openMove === 'stretch' ? ' open' : '') + (stretches.length ? ' has' : '')} onClick={() => setOpenMove(openMove === 'stretch' ? null : 'stretch')}>
-              <span className="wk-move-emoji" aria-hidden="true">🤸</span><span>Stretches</span>
+              <Ico name="yoga" size={24} className="wk-move-ico" /><span>Stretches</span>
               {stretches.length > 0 && <span className="wk-move-n">{stretches.length}</span>}
             </button>
           </div>

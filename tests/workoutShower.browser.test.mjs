@@ -29,7 +29,7 @@ async function open({ logged = false, busy = false, carried = false } = {}) {
   page.on('dialog', d => d.accept())
   await page.clock.install({ time: new Date(2026, 11, 9, 21, 40) })
   await page.goto(`http://localhost:4207${BASE}`, { waitUntil:'networkidle' })
-  await page.evaluate(({ logged, busy }) => {
+  await page.evaluate(({ logged, busy, carried }) => {
     const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
     const t = (h, m = 0) => new Date(2026, 11, 9, h, m).getTime()
     const HOME = { name: 'Home', lat: 44.0488, lng: -92.4927 }

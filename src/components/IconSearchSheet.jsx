@@ -8,10 +8,11 @@ import { createPortal } from 'react-dom'
 import { isImageIcon, fileToIconDataUri, Icon } from './IconPicker.jsx'
 import { iconColorOn } from '../lib/glyphs.jsx'
 import { ICON_GROUPS, ICON_ALL } from '../lib/iconset.js'
+import MoreIconResults from './MoreIcons.jsx'
 
 const GLYPH_DARK = '#33373F'
 
-export default function IconSearchSheet({ icon, tint = '#2A9D8F', onPick, onClose }) {
+export default function IconSearchSheet({ icon, tint = '#2A9D8F', onPick, onClose, allowClear = false }) {
   const [q, setQ] = useState('')
   const [err, setErr] = useState('')
   const fileRef = useRef(null)
@@ -68,15 +69,14 @@ export default function IconSearchSheet({ icon, tint = '#2A9D8F', onPick, onClos
         </div>
 
         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '2px 18px calc(16px + env(safe-area-inset-bottom))' }}>
-          {term ? (
-            results.length ? (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, paddingTop: 6 }}>
+          {term ? (<>
+            {results.length > 0 && (
+              <div style={{ display:'flex', flexWrap:'wrap', gap:10, paddingTop:6 }}>
                 {results.map(id => <IconBtn key={id} id={id} />)}
               </div>
-            ) : (
-              <div style={{ fontSize: 13, color: 'var(--muted)', padding: '20px 0', textAlign: 'center' }}>No icons match “{q}”.</div>
-            )
-          ) : (
+            )}
+            <MoreIconResults term={term} curatedCount={results.length} render={(id) => <IconBtn key={id} id={id} />} />
+          </>) : (
             ICON_GROUPS.map(([group, items]) => (
               <div key={group} style={{ marginBottom: 16 }}>
                 <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700, letterSpacing: .6, textTransform: 'uppercase', margin: '10px 0 8px' }}>{group}</div>
@@ -92,6 +92,12 @@ export default function IconSearchSheet({ icon, tint = '#2A9D8F', onPick, onClos
               style={{ flex: 1, fontSize: 12, padding: '10px', borderRadius: 10, border: '1px solid var(--border)', background: 'white', color: 'var(--text)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif', fontWeight: 600 }}>
               ⬆ Upload image
             </button>
+            {allowClear && icon && (
+              <button type="button" onClick={() => { onPick(''); onClose() }}
+                style={{ fontSize: 12, padding: '10px 16px', borderRadius: 10, border: '1px solid var(--border)', background: 'white', color: 'var(--muted)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif', fontWeight: 600 }}>
+                Remove icon
+              </button>
+            )}
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
           </div>
           {isImageIcon(icon) && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 8 }}>Custom image in use.</div>}

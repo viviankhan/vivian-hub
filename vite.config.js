@@ -45,6 +45,30 @@ function stampServiceWorker() {
   }
 }
 
+// Every filled Material Design icon (@iconify-json/mdi, Apache-2.0), as
+// `virtual:mdi-all`: { name: path d }. Outline versions are left out so the
+// whole set matches the app's filled icons. It is its own file, fetched only
+// when you search for an icon or something shows one that isn't in the
+// curated set (src/lib/iconsMore.js), so the app doesn't load it at start.
+function allMaterialIcons() {
+  const ID = 'virtual:mdi-all', RID = '\0' + ID
+  return {
+    name: 'all-material-icons',
+    resolveId(id) { return id === ID ? RID : null },
+    load(id) {
+      if (id !== RID) return null
+      const mdi = JSON.parse(readFileSync(resolve(__dirname, 'node_modules/@iconify-json/mdi/icons.json'), 'utf8'))
+      const out = {}
+      for (const [name, icon] of Object.entries(mdi.icons)) {
+        if (icon.hidden || /-outline(-|$)/.test(name)) continue
+        const m = icon.body.match(/^<path fill="currentColor" d="([^"]+)"\/>$/)
+        if (m) out[name] = m[1]
+      }
+      return `export default ${JSON.stringify(out)}`
+    },
+  }
+}
+
 // The app is served from a sub-path named after the repository. On GitHub the
 // deploy workflow knows the repository's name, so the path follows a rename by
 // itself; everywhere else (local dev, the tests) it is /bloom/.
@@ -52,7 +76,7 @@ const REPO = (process.env.GITHUB_REPOSITORY || '').split('/')[1]
 const BASE = `/${REPO || 'bloom'}/`
 
 export default defineConfig({
-  plugins: [react(), stampServiceWorker()],
+  plugins: [react(), allMaterialIcons(), stampServiceWorker()],
   base: BASE,
   define: {
     __BUILD_ID__: JSON.stringify(BUILD_ID),

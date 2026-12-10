@@ -5,7 +5,7 @@
 // ShowerAsk — the card, when you're home, the shower's still open and there's
 // room for it:
 //
-//   🚿 SHOWER
+//   [shower] SHOWER
 //   You’ve got time to shower now.
 //   You were at Roca Climbing & Fitness until 9:28 PM.
 //   Nothing else on until 11:00 PM (Call Mom).
@@ -13,13 +13,14 @@
 //   [Not yet]                      Ask me later
 //
 // ShowerTimer — five minutes or less away, a countdown. × hides it (it keeps
-// going, as a small 🚿 4:32 in the corner); Stop ends it. At zero it rings
+// going, as a small shower icon and 4:32 in the corner); Stop ends it. At zero it rings
 // three times, and if nobody stops it the shower starts. Stop, during the
 // countdown or the rings, puts the shower in the Inbox.
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useRef, useState } from 'react'
 import { timerPhase, fmtCountdown, RINGS } from '../lib/showerTime.js'
 import { playSound } from '../lib/sounds.js'
+import Ico from './Ico.jsx'
 
 // words: showerWords() output. onYes / onNo / onLater: no arguments.
 export function ShowerAsk({ words, onYes, onNo, onLater }) {
@@ -30,7 +31,7 @@ export function ShowerAsk({ words, onYes, onNo, onLater }) {
   return (
     <div className="wk-scrim">
       <div className="wk-sheet" role="dialog" aria-label={words.title} data-testid="shower-ask">
-        <div className="wk-kicker">🚿 Shower</div>
+        <div className="wk-kicker"><Ico name="shower" /> Shower</div>
         <div className="wk-title">{words.title}</div>
         {words.lines.map((l, i) => <div key={i} className="sh-line">{l}</div>)}
         <button type="button" className="wk-save" data-testid="shower-yes" onClick={act(onYes)}>{words.yes}</button>
@@ -70,7 +71,7 @@ export function ShowerTimer({ timer, onStop, onStart }) {
   if (hidden && !ringing) {
     return (
       <button type="button" className="sh-pill" data-testid="shower-timer-pill" onClick={() => setHidden(false)} aria-label={`${timer.title} in ${fmtCountdown(p.msLeft)}`}>
-        🚿 {fmtCountdown(p.msLeft)}
+        <Ico name="shower" /> {fmtCountdown(p.msLeft)}
       </button>
     )
   }
@@ -78,7 +79,7 @@ export function ShowerTimer({ timer, onStop, onStart }) {
     <div className="wk-scrim sh-timer-scrim">
       <div className={'wk-sheet sh-timer' + (ringing ? ' ringing' : '')} role="dialog" aria-label={`${timer.title} timer`} data-testid="shower-timer">
         {!ringing && <button type="button" className="sh-hide" data-testid="shower-timer-hide" aria-label="Hide the timer" onClick={() => setHidden(true)}>×</button>}
-        <div className="wk-kicker">🚿 {timer.title}</div>
+        <div className="wk-kicker"><Ico name="shower" /> {timer.title}</div>
         {ringing
           ? <><div className="sh-big" data-testid="shower-timer-ringing">0:00</div><div className="sh-line">Ring {p.ring} of {RINGS}. It starts after the last one.</div></>
           : <><div className="sh-big" data-testid="shower-timer-left">{fmtCountdown(p.msLeft)}</div><div className="sh-line">Then it starts.</div></>}

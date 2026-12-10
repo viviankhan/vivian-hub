@@ -278,6 +278,28 @@ const SPEC = [
   ]],
 ]
 
+// The icons Bloom's own screens use (buttons, headings, badges), in place of
+// colour emoji: drawn by <Ico name="…"> (src/components/Ico.jsx). Not shown in
+// the icon pickers. [name, 'candidate mdi names…']
+const UI_SPEC = [
+  ['inbox', 'inbox-arrow-down inbox'], ['folder', 'folder'], ['sparkles', 'creation shimmer'], ['pill', 'pill'],
+  ['flower', 'flower'], ['tulip', 'flower-tulip'], ['poppy', 'flower-poppy'], ['sprout', 'sprout'], ['leaf', 'leaf'],
+  ['maple', 'leaf-maple'], ['tree', 'tree'], ['clover', 'clover'], ['pot', 'pot-mix'], ['snowflake', 'snowflake'], ['mushroom', 'mushroom'],
+  ['camera', 'camera'], ['place', 'map-marker'], ['pin', 'pin'], ['palette', 'palette'], ['moon', 'weather-night'],
+  ['thought', 'thought-bubble'], ['clipboard', 'clipboard-text'], ['timer', 'timer'], ['alert', 'alert'], ['calendar', 'calendar'],
+  ['calendarClock', 'calendar-clock'], ['sun', 'white-balance-sunny'], ['run', 'run'], ['runFast', 'run-fast'],
+  ['skipNext', 'skip-next'], ['skipPrev', 'skip-previous'], ['stop', 'stop'], ['shower', 'shower-head shower'], ['bell', 'bell'],
+  ['file', 'file-document'], ['alarm', 'alarm'], ['trash', 'delete'], ['carabiner', 'carabiner'], ['books', 'bookshelf'],
+  ['food', 'silverware-fork-knife'], ['briefcase', 'briefcase'], ['fire', 'fire'], ['brain', 'brain'], ['phone', 'cellphone'],
+  ['history', 'history'], ['star', 'star'], ['party', 'party-popper'], ['handshake', 'handshake'], ['cog', 'cog'],
+  ['search', 'magnify'], ['list', 'format-list-bulleted'], ['note', 'note-text'], ['repeat', 'repeat'], ['yoga', 'yoga'],
+  ['armFlex', 'arm-flex'], ['lifter', 'weight-lifter'], ['handsUp', 'human-handsup'], ['gymnastics', 'gymnastics'], ['seated', 'meditation'],
+  ['home', 'home'], ['people', 'account-heart'], ['health', 'stethoscope'], ['cart', 'cart'], ['ticket', 'ticket'],
+  ['train', 'train'], ['walk', 'walk'], ['bike', 'bike'], ['car', 'car'], ['bus', 'bus'], ['headphones', 'headphones'],
+  ['web', 'web'], ['board', 'bulletin-board'], ['trend', 'trending-up'], ['sleep', 'power-sleep'], ['chart', 'chart-line'],
+  ['pencil', 'pencil'], ['open', 'open-in-new'], ['refresh', 'refresh'], ['upload', 'upload'], ['upcoming', 'calendar-arrow-right calendar-start'],
+]
+
 // Resolve each id to the first candidate that exists in MDI.
 const ICONS = {}
 const GROUPS = []
@@ -303,6 +325,14 @@ if (missing.length) {
   console.error('⚠️  Unresolved ids (no MDI candidate matched):\n  ' + missing.join('\n  '))
 }
 
+const UI = {}
+for (const [name, cands] of UI_SPEC) {
+  const hit = cands.split(/\s+/).find(n => mdi.icons[n])
+  const d = hit && mdi.icons[hit].body.match(/^<path fill="currentColor" d="([^"]+)"\/>$/)
+  if (!d) { missing.push(`ui:${name} (tried: ${cands})`); continue }
+  UI[name] = d[1]
+}
+
 // Emit the module.
 const iconsLines = Object.entries(ICONS).map(([id, v]) =>
   `  ${JSON.stringify(id)}: { body: ${JSON.stringify(v.body)}, k: ${JSON.stringify(v.k)}, group: ${JSON.stringify(v.group)} },`
@@ -324,7 +354,13 @@ ${groupsLines}
 ];
 
 export const ICON_ALL = ICON_GROUPS.flatMap(([group, items]) => items.map(([id, k]) => ({ id, k, group })));
+
+// Icons for Bloom's own screens (<Ico name>), not offered in the pickers: name → path.
+export const UI_ICONS = {
+${Object.entries(UI).map(([n, d]) => `  ${JSON.stringify(n)}: ${JSON.stringify(d)},`).join('\n')}
+};
 `
 
 fs.writeFileSync(new URL('../src/lib/iconset.js', import.meta.url), out)
-console.log(`✓ wrote src/lib/iconset.js — ${Object.keys(ICONS).length} icons, ${GROUPS.length} groups`)
+if (missing.some(m => m.startsWith('ui:'))) console.error('⚠️  Unresolved UI icons:\n  ' + missing.filter(m => m.startsWith('ui:')).join('\n  '))
+console.log(`✓ wrote src/lib/iconset.js — ${Object.keys(ICONS).length} icons, ${GROUPS.length} groups, ${Object.keys(UI).length} UI icons`)

@@ -1,15 +1,15 @@
 // src/components/IconPicker.jsx
-// Shared icon system used across the whole app. An "icon" value is either a
-// unicode emoji ("💧") or an image data URI / URL. Set an emoji or upload an
-// image (transparent PNGs stay transparent, Discord-style) once on a category
-// or routine item, and it renders anywhere that item appears via <Icon />.
+// Shared icon system used across the whole app. An "icon" value is a Material
+// icon ("glyph:<id>", or "glyph:mdi:<name>" from the whole set), an image data
+// URI / URL, or (from before) an emoji. Set one on a category or routine item
+// (transparent PNGs stay transparent) and it renders anywhere that item
+// appears via <Icon />.
 import { useState, useRef, useEffect } from 'react'
+import IconSearchSheet from './IconSearchSheet.jsx'
 import { Glyph } from '../lib/glyphs.jsx'
 import { ICONS } from '../lib/iconset.js'
+import { moreIconPath, useMoreIcons } from '../lib/iconsMore.js'
 
-const QUICK_EMOJIS = ['☀️','🌙','💧','☕','🏃‍♀️','🧘','📚','📝','💊','🪥','🛁','🍽️','📵','🎹','💤','✨','🔬','💼','🎯','❤️','⭐','🔥','📌','🎨',
-  // Science & lab
-  '🧬','🦠','🧫','🧪','⚗️','🥼','🥽','👓','💉','🩸','🌡️','🧠','⚛️','🔭']
 
 export function isImageIcon(v) {
   return typeof v === 'string' && (v.startsWith('data:image') || v.startsWith('http'))
@@ -23,7 +23,17 @@ export function isGlyphIcon(v) {
 // string → an uploaded image; else emoji/plain text. Filled icons carry their
 // own fill="currentColor", so we drive color via the CSS color property.
 export function Icon({ value, size = 18, color, style }) {
+  // "glyph:mdi:<name>" is from the whole Material set (lib/iconsMore.js),
+  // fetched the first time one is shown; until then, an empty square holds its place.
+  const more = typeof value === 'string' && value.startsWith('glyph:mdi:') ? value.slice(10) : null
+  useMoreIcons(!!more)
   if (!value) return null
+  if (more) {
+    const d = moreIconPath(more)
+    return <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" style={{ display:'block', color: color || undefined, ...style }}>
+      {d && <path fill="currentColor" d={d} />}
+    </svg>
+  }
   if (isGlyphIcon(value)) {
     const id = value.slice(6)
     const mdi = ICONS[id]
@@ -83,55 +93,18 @@ export function useOutsideClose(open, setOpen) {
   return ref
 }
 
-// A button that opens a popover to pick an emoji, type one, or upload an image.
+// A button that opens the icon sheet: Bloom's icons by group, a search across
+// the whole Material set, or an uploaded image (IconSearchSheet). An emoji
+// chosen before still shows until you pick something else.
 export function IconPicker({ value, onChange, allowClear = false, size = 36 }) {
   const [open, setOpen] = useState(false)
-  const [err, setErr] = useState('')
-  const ref = useOutsideClose(open, setOpen)
-  const fileRef = useRef(null)
-
-  const onFile = async (e) => {
-    const f = e.target.files?.[0]
-    e.target.value = ''
-    if (!f) return
-    if (!f.type.startsWith('image/')) { setErr('Please pick an image file.'); return }
-    if (f.size > 2 * 1024 * 1024) { setErr('Image too large (max 2 MB).'); return }
-    try { const uri = await fileToIconDataUri(f); onChange(uri); setErr(''); setOpen(false) }
-    catch { setErr('Could not read that image.') }
-  }
-
   return (
-    <div ref={ref} style={{ position:'relative', flexShrink:0 }}>
-      <button onClick={() => setOpen(o => !o)} title="Icon"
-        style={{ width:size, height:size, borderRadius:8, border:'1px solid var(--border)', background:'white', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', padding:0 }}>
+    <div style={{ position:'relative', flexShrink:0 }}>
+      <button type="button" onClick={() => setOpen(true)} title="Icon" aria-label="Choose an icon"
+        style={{ width:size, height:size, borderRadius:8, border:'1px solid var(--border)', background:'white', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', padding:0, color:'#33373F' }}>
         {value ? <Icon value={value} size={Math.round(size*0.6)} /> : <span style={{ fontSize:16, color:'var(--muted)' }}>＋</span>}
       </button>
-      {open && (
-        <div style={{ position:'absolute', top:'112%', left:0, background:'white', border:'1px solid var(--border)', borderRadius:10, padding:10, boxShadow:'0 8px 24px rgba(0,0,0,.14)', zIndex:70, width:224 }}>
-          <div style={{ fontSize:10, color:'var(--muted)', marginBottom:6 }}>Pick an emoji, type one, or upload an image.</div>
-          <div style={{ display:'flex', flexWrap:'wrap', gap:4, marginBottom:8 }}>
-            {QUICK_EMOJIS.map(e => (
-              <button key={e} onClick={() => { onChange(e); setOpen(false) }}
-                style={{ fontSize:18, background:'none', border:'none', cursor:'pointer', padding:3, borderRadius:4 }}>{e}</button>
-            ))}
-          </div>
-          <input value={isImageIcon(value) ? '' : (value || '')} onChange={e => onChange(e.target.value)}
-            maxLength={8} placeholder={isImageIcon(value) ? 'Image uploaded' : 'Type / paste emoji'}
-            style={{ width:'100%', fontSize:14, padding:'6px 8px', borderRadius:8, border:'1px solid var(--border)', boxSizing:'border-box', marginBottom:8, fontFamily:'DM Sans,sans-serif', color:'var(--text)' }} />
-          <button onClick={() => fileRef.current?.click()}
-            style={{ width:'100%', fontSize:12, padding:'8px', borderRadius:8, border:'1px solid var(--border)', background:'var(--cream)', color:'var(--text)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600 }}>
-            ⬆ Upload image
-          </button>
-          <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
-          {err && <div style={{ fontSize:11, color:'#EF4444', marginTop:6 }}>{err}</div>}
-          {allowClear && value && (
-            <button onClick={() => { onChange(''); setOpen(false) }}
-              style={{ width:'100%', marginTop:6, fontSize:11, background:'none', border:'none', color:'var(--muted)', cursor:'pointer', textDecoration:'underline' }}>
-              Remove icon
-            </button>
-          )}
-        </div>
-      )}
+      {open && <IconSearchSheet icon={value} onPick={onChange} onClose={() => setOpen(false)} allowClear={allowClear} />}
     </div>
   )
 }
