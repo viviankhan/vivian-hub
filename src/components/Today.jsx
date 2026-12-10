@@ -4096,9 +4096,10 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         }}
         onSchedule={(t, hhmm) => { if (updateCommitment) updateCommitment(t.id, { time: hhmm }) }}
         inbox={inboxTasks}
-        onScheduleInbox={(t, hhmm) => {
-          inboxActions().schedule?.(t.id, { date: todayKey(), time: hhmm })
-          if (viewDate !== todayKey()) setViewDate(todayKey())
+        onScheduleInbox={(t, hhmm, date) => {
+          const day = date || todayKey()
+          inboxActions().schedule?.(t.id, { date: day, time: hhmm })
+          if (viewDate !== day) setViewDate(day)
         }}
         onInboxDone={(t) => inboxActions().done?.(t)} />}
       {journalOpen && <Journal onClose={()=>setJournalOpen(false)} />}

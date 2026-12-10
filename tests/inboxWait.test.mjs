@@ -11,22 +11,33 @@ const now = Date.parse('2026-12-09T17:00:00Z')
 const nowIso = new Date(now).toISOString()
 
 // When the wait starts and how it is kept.
-assert.equal(inboxSinceOnChange({ date: null, createdAt: '2026-12-01T10:00:00Z' }, {}, { date: '2026-12-09' }, nowIso), '2026-12-01T10:00:00Z', 'scheduled from the Inbox: keeps when it was made')
-assert.equal(inboxSinceOnChange({ date: null, createdAt: '2026-12-01T10:00:00Z' }, { inboxSince: '2026-11-20T00:00:00Z' }, { date: '2026-12-09' }, nowIso), '2026-11-20T00:00:00Z', 'an earlier start in meta wins')
-assert.equal(inboxSinceOnChange({ date: '2026-12-09' }, {}, { date: null }, nowIso), nowIso, 'taken off its day: starts waiting now')
+assert.deepEqual(inboxSinceOnChange({ date: null, createdAt: '2026-12-01T10:00:00Z' }, {}, { date: '2026-12-09' }, nowIso), { inboxSince: '2026-12-01T10:00:00Z', inboxLeft: nowIso }, 'scheduled from the Inbox: keeps when it was made, and when it left')
+assert.deepEqual(inboxSinceOnChange({ date: null, createdAt: '2026-12-01T10:00:00Z' }, { inboxSince: '2026-11-20T00:00:00Z' }, { date: '2026-12-09' }, nowIso), { inboxSince: '2026-11-20T00:00:00Z', inboxLeft: nowIso }, 'an earlier start in meta wins')
+assert.deepEqual(inboxSinceOnChange({ date: '2026-12-09' }, { inboxSince: '2026-11-20T00:00:00Z', inboxLeft: '2026-11-21T00:00:00Z' }, { date: null }, nowIso), { inboxSince: nowIso, inboxLeft: null }, 'taken off its day: a new wait starts now')
 assert.equal(inboxSinceOnChange({ date: '2026-12-09' }, {}, { date: '2026-12-10' }, nowIso), undefined, 'moved day to day: no change')
 assert.equal(inboxSinceOnChange({ date: null }, {}, { text: 'x' }, nowIso), undefined, 'no date in the change: no change')
 
 // Days waited.
-assert.equal(inboxDaysWaited({ date: null, createdAt: '2026-12-01T17:00:00Z' }, {}, now), 8)
+assert.equal(inboxDaysWaited({ date: null, createdAt: '2026-12-01T17:00:00Z' }, {}, now), 8, 'still in the Inbox: up to now')
 assert.equal(inboxDaysWaited({ date: '2026-12-09', createdAt: '2026-12-01T17:00:00Z' }, {}, now), null, 'a task made with a day never waited')
-assert.equal(inboxDaysWaited({ date: '2026-12-09', createdAt: '2026-12-08T00:00:00Z' }, { inboxSince: '2026-12-02T17:00:00Z' }, now), 7, 'scheduled later: counts from inboxSince')
+assert.equal(inboxDaysWaited({ date: '2026-12-09' }, { inboxSince: '2026-12-02T17:00:00Z', inboxLeft: '2026-12-08T17:00:00Z' }, now), 6, 'scheduled later: counts up to when it was scheduled')
+assert.equal(inboxDaysWaited({ date: '2026-12-09' }, { inboxSince: '2026-12-02T17:00:00Z' }, now), null, 'when it left is not known: no count rather than a guess')
 assert.equal(inboxDaysWaited(null, {}, now), null)
+// ChatGPT's case (#20): in the Inbox 9 to 10 AM, scheduled, checked off eight days later.
+{
+  const made = '2026-12-01T09:00:00Z', left = '2026-12-01T10:00:00Z'
+  const patch = inboxSinceOnChange({ date: null, createdAt: made }, {}, { date: '2026-12-09' }, left)
+  assert.equal(inboxDaysWaited({ date: '2026-12-09', createdAt: made }, patch, now), 0, 'an hour in the Inbox is not eight days')
+  assert.equal(inboxCheer({ text: 'File notes', date: '2026-12-09', createdAt: made }, patch, now), null)
+  // Back in the Inbox later: the new wait starts then.
+  const back = inboxSinceOnChange({ date: '2026-12-09' }, patch, { date: null }, '2026-12-05T17:00:00Z')
+  assert.equal(inboxDaysWaited({ date: null, createdAt: made }, { ...patch, ...back }, now), 4, 'counts from when it went back')
+}
 
 // The celebration.
 assert.equal(inboxCheer({ text: 'Refill LN2', date: null, createdAt: '2026-12-08T17:00:00Z' }, {}, now), null, 'one day is not a while')
 const c = inboxCheer({ text: 'Refill LN2', date: null, createdAt: new Date(now - INBOX_CHEER_DAYS * 86400000).toISOString() }, {}, now)
-assert.deepEqual(c, { title: 'Refill LN2', days: INBOX_CHEER_DAYS, line: `In the Inbox ${INBOX_CHEER_DAYS} days. Done.` })
+assert.deepEqual(c, { title: 'Refill LN2', days: INBOX_CHEER_DAYS, line: `Done after ${INBOX_CHEER_DAYS} days in your Inbox.` })
 
 // The assistant: "make it an inbox/saved task".
 const here = dirname(fileURLToPath(import.meta.url))
@@ -61,3 +72,22 @@ assert.equal(P.INBOX_WORDS.test('no day yet'), true)
 assert.equal(P.INBOX_WORDS.test('what is in my email'), false)
 
 console.log('inboxWait: ok')
+
+// Decided task by task (ChatGPT, #20).
+{
+  const two = [
+    { kind: 'create', title: 'File notes', date: '', time: '', durationMins: 15 },
+    { kind: 'create', title: 'Read chapter', date: '2026-12-10', time: '', durationMins: 30 },
+  ]
+  const r = P.markInboxAsks(two, 'Put File notes in my inbox, and add Read chapter to tomorrow without a time')
+  assert.deepEqual(r.map(a => [a.title, !!a.inbox, a.date]), [['File notes', true, ''], ['Read chapter', false, '2026-12-10']], 'only File notes goes to the Inbox; Read chapter stays on tomorrow')
+  // The function marked an Inbox task that has a time she gave: the time is kept.
+  const t = P.markInboxAsks([{ kind: 'create', title: 'Call lab', inbox: true, date: '2026-12-10', time: '14:00' }], 'call lab tomorrow at 2, inbox it')
+  assert.deepEqual([t[0].inbox, t[0].date, t[0].time], [undefined, '2026-12-10', '14:00'], 'an explicit time is never erased')
+  // Can't tell which task the Inbox part is about: the review asks.
+  const u = P.markInboxAsks([
+    { kind: 'create', title: 'Refill LN2', date: '2026-12-10', time: '' },
+    { kind: 'create', title: 'Order gloves', date: '2026-12-10', time: '' },
+  ], 'Refill LN2 inbox task, and the tips tomorrow')
+  assert.deepEqual(u.map(a => [!!a.inbox, !!a.inboxUnsure]), [[true, false], [false, true]], 'a task no part names is asked about, not moved')
+}

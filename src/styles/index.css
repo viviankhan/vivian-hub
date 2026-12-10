@@ -382,7 +382,8 @@ body {
 
 /* ── INBOX CHEER (a task that waited in the Inbox, now done) ── */
 .inbox-cheer {
-  position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 18px);
+  /* Where the Undo toast sits: clear of the top bar, above the tab bar. */
+  position: fixed; left: 50%; bottom: 96px;
   transform: translateX(-50%); z-index: 8999;
   display: flex; align-items: center; gap: 12px;
   width: min(360px, calc(100vw - 32px)); box-sizing: border-box;
@@ -394,11 +395,14 @@ body {
   animation: inbox-cheer-in .5s cubic-bezier(.2,.9,.25,1.2) both;
 }
 .inbox-cheer-ico { font-size: 30px; line-height: 1; flex-shrink: 0; animation: inbox-cheer-hop .9s ease-out .25s both; }
-.inbox-cheer-body { min-width: 0; }
+.inbox-cheer-body { min-width: 0; flex: 1; }
+.inbox-cheer-undo { flex-shrink: 0; border: 1px solid rgba(123,191,212,.55); background: #fff; color: var(--forest); border-radius: 999px; padding: 8px 14px; font: 700 13px 'DM Sans', sans-serif; cursor: pointer; }
+.inbox-cheer-close { flex-shrink: 0; width: 36px; height: 36px; border: none; background: transparent; color: var(--muted); border-radius: 50%; font-size: 20px; line-height: 1; cursor: pointer; }
+.inbox-cheer-undo:focus-visible, .inbox-cheer-close:focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; }
 .inbox-cheer-title { font-size: 15px; font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inbox-cheer-line { font-size: 13px; color: var(--muted); margin-top: 2px; }
 @keyframes inbox-cheer-in {
-  0%   { transform: translate(-50%, -24px) scale(.92); opacity: 0; }
+  0%   { transform: translate(-50%, 24px) scale(.92); opacity: 0; }
   100% { transform: translate(-50%, 0) scale(1); opacity: 1; }
 }
 @keyframes inbox-cheer-hop {
@@ -2638,6 +2642,7 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .saved-ico { flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 13px; }
 .saved-name { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .saved-dur { flex-shrink: 0; font-size: 12px; color: var(--muted); }
+.saved-for { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
 .saved-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
 .saved-alt { border: 1.5px solid var(--border); background: #fff; border-radius: 14px; padding: 12px; font: 600 14px/1 'DM Sans', sans-serif; color: var(--text); cursor: pointer; }
 /* Saved tasks: search box, folder row, and filing a task in a folder. */

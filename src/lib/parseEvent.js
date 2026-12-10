@@ -100,13 +100,21 @@ export function applyRepeatDefaults(actions) {
 }
 
 // ── Inbox tasks ──────────────────────────────────────────────
-// "Make it an inbox task", "a saved task", "no day yet": what the assistant
-// makes goes in the Inbox (no date, no time) instead of on a day. The
-// parse-event function marks these `inbox`; this does it here too, from the
-// words of the request, so a function deployed before it knew about the Inbox
-// still puts them there. Only a one-off with no time is moved: something given
-// a time, or a repeating task, stays where it was planned. A day that was
-// named is kept at the start of the notes ("For Thu, Dec 10.").
+// "Make it an inbox task", "inbox/saved task", "no day yet": what the
+// assistant makes goes in the Inbox (no date, no time) instead of on a day.
+// The parse-event function marks these `inbox`; this does it here too, from
+// the words of the request, so a function deployed before it knew about the
+// Inbox still puts them there. A day that was named is kept at the start of
+// the notes ("For Thu, Dec 10.").
+//
+// It is decided task by task. The request is cut into its parts ("Put File
+// notes in my inbox, and add Read chapter to tomorrow" is two). A task named in
+// a part that asks for the Inbox goes there; one named in a part that does not
+// stays where it was planned. When an Inbox part names no task ("…make it an
+// inbox task"), it is about all of them. When a task can't be matched to a
+// part, it stays as planned and is marked `inboxUnsure`, so the review asks.
+// Something given a time, or a repeating task, is never moved: a time she gave
+// is kept.
 export const INBOX_WORDS = /\b(in(to)? (my |the )?inbox|inbox task|inbox\/saved|saved task|no (day|date) yet)\b/i
 const SHORT_DAY = (date) => new Date(date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 export function intoInbox(a) {
@@ -114,15 +122,40 @@ export function intoInbox(a) {
   const day = a.date ? `For ${SHORT_DAY(a.date)}.` : ''
   const description = day && !String(a.description || '').includes(day) ? [day, a.description].filter(Boolean).join(' ') : (a.description || '')
   const out = { ...a, inbox: true, date: '', time: '', repeat: null, description }
-  delete out.needsDate; delete out.guessedToday
+  delete out.needsDate; delete out.guessedToday; delete out.inboxUnsure
   return out
 }
+// The parts of a request: sentences, then ", and", "; ", " and then ", " but ".
+function requestParts(command) {
+  return String(command || '').split(/[.;!?\n]+|,\s*(?:and\s+|then\s+)?|\s+and\s+(?=(?:add|put|make|schedule|create|also|then)\b)|\s+but\s+/i)
+    .map(x => x.trim()).filter(Boolean)
+}
+// The words of a title worth matching ("File notes" → file, note).
+function titleWords(title) {
+  return String(title || '').toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 3 && !/^(the|and|for|with|my|to)$/.test(w)).map(w => w.slice(0, 4))
+}
+function namesTask(part, a) {
+  const words = titleWords(a.title)
+  if (!words.length) return false
+  const hay = String(part).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(w => w.slice(0, 4))
+  return words.some(w => hay.includes(w))
+}
 export function markInboxAsks(actions, command = '') {
+  const creates = (actions || []).filter(a => a && a.kind === 'create')
+  const parts = requestParts(command)
+  const asks = parts.filter(p => INBOX_WORDS.test(p))
+  // An Inbox part that names none of the tasks is about all of them.
+  const forAll = asks.length > 0 && asks.some(p => !creates.some(a => namesTask(p, a)))
   return (actions || []).map(a => {
     if (!a || a.kind !== 'create') return a
-    if (a.inbox) return intoInbox(a)
-    if (!INBOX_WORDS.test(String(command || '')) || a.time || a.repeat) return a
-    return intoInbox(a)
+    const keep = !!a.time || !!a.repeat
+    if (a.inbox) { if (!keep) return intoInbox(a); const out = { ...a }; delete out.inbox; return out }
+    if (!asks.length || keep) return a
+    const mine = parts.filter(p => namesTask(p, a))
+    if (mine.some(p => INBOX_WORDS.test(p)) || forAll) return intoInbox(a)
+    if (mine.length) return a
+    if (creates.length === 1) return intoInbox(a)
+    return { ...a, inboxUnsure: true }
   })
 }
 

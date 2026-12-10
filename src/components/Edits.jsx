@@ -4,6 +4,18 @@
 
 const EDIT_LOG = [
   {
+    date: '2026-12-10',
+    summary: 'Inbox fixes from ChatGPT\'s review: the right wait, the right tasks, any day, one celebration',
+    changes: [
+      'How long a task waited in the Inbox now stops when you give it a day. A task that sat there for an hour and got done a week later no longer counts as a week. Put back in the Inbox, it starts a new wait',
+      'Asking the assistant for "File notes in my inbox, and Read chapter tomorrow" puts only File notes in the Inbox. A time you gave is never taken away. If it can\'t tell which task you meant, the review card asks: "Add to Inbox" or "Add to schedule"',
+      'In Saved tasks, an Inbox task has "Schedule…", which picks a day as well as a time. If you asked for a day when you made it, that day shows under its name ("For Thu, Dec 10") and Schedule… starts there',
+      '"✓ Already done" is now "Mark done today", and the sheet closes after it',
+      'The 📥 Inbox folder is always there. It says "When you schedule a task, it leaves the Inbox." Empty, it says "Your Inbox is empty. Tasks without a date will appear here." A search with no results says "No tasks match \'…\'."',
+      'The celebration card now reads "Done after 8 days in your Inbox." It sits low on the screen where Undo usually is, has its own Undo and a "Dismiss celebration" button, and has no flowers if your phone is set to reduce motion',
+    ]
+  },
+  {
     date: '2026-12-09',
     summary: 'The assistant can put tasks in your Inbox; Saved tasks has an Inbox folder; finishing a task that waited there gets a celebration',
     changes: [

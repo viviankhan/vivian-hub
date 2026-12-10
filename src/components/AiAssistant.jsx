@@ -11,7 +11,7 @@
 // request is read in the background, and its suggestions wait in the queue to
 // be edited, accepted, or deleted whenever you come back to them.
 import { useEffect, useRef, useState } from 'react'
-import { runAssistantJob, MAX_ASSISTANT_IMAGES, REPEAT_FREQS, describeRepeat, normalizeRepeat } from '../lib/parseEvent.js'
+import { runAssistantJob, MAX_ASSISTANT_IMAGES, REPEAT_FREQS, describeRepeat, normalizeRepeat, intoInbox } from '../lib/parseEvent.js'
 import { compressImage, dataUrlToBase64 } from '../lib/trackers.js'
 import { readDocument, docKind, DOC_ACCEPT, MAX_ASSISTANT_DOCS } from '../lib/docText.js'
 import { defaultLeadsLabel } from '../lib/notifications.js'
@@ -183,6 +183,8 @@ function ActionEditor({ action, categories, onSave, onCancel }) {
     if (Array.isArray(d.subtasks)) out.subtasks = d.subtasks.filter(s => (s.text || '').trim()).map(s => ({ ...s, text: s.text.trim() }))
     if (Array.isArray(d.details)) out.details = d.details.map(x => String(x).trim()).filter(Boolean)
     out.reminders = [...new Set(d.reminders)].sort((a, b) => a - b)
+    // Saving the editor settles where it goes, so the review stops asking.
+    delete out.inboxUnsure
     onSave(out)
   }
 
@@ -407,7 +409,7 @@ const card = { background:'white', borderRadius:12, border:'1px solid var(--bord
 const small = { border:'1px solid var(--border)', background:'white', borderRadius:8, padding:'3px 9px', fontSize:12, fontWeight:600, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }
 
 // One suggested change, read-only, with Edit and ✕.
-function ActionCard({ a, categories, titleOf, onEdit, onRemove }) {
+function ActionCard({ a, categories, titleOf, onEdit, onRemove, onChange }) {
   const labelsOf = (ids) => (Array.isArray(ids) ? ids : []).map(id => (categories.find(c => c.id === id) || {}).label).filter(Boolean)
   const chips = []
   if (a.kind === 'event') {
@@ -447,6 +449,14 @@ function ActionCard({ a, categories, titleOf, onEdit, onRemove }) {
           style={{ marginTop:7, display:'block', textAlign:'left', fontSize:11.5, fontWeight:700, color:'#B4341F', background:'#FBEBE7', border:'1px solid #F3C6BC', borderRadius:8, padding:'4px 9px', cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
           ⚠ {flag} · tap to set it
         </button>
+      )}
+      {a.kind === 'create' && a.inboxUnsure && onChange && (
+        // The request asked for the Inbox, but not clearly for this task: she chooses.
+        <div role="group" aria-label="Where this task goes" data-testid="assistant-where" style={{ marginTop:7, display:'flex', flexWrap:'wrap', gap:6, alignItems:'center' }}>
+          <span style={{ fontSize:11.5, color:'var(--muted)' }}>Where should this go?</span>
+          <button type="button" data-testid="assistant-where-inbox" onClick={() => onChange(intoInbox(a))} style={{ ...small, color:'var(--forest)' }}>Add to Inbox</button>
+          <button type="button" data-testid="assistant-where-day" onClick={() => { const next = { ...a }; delete next.inboxUnsure; onChange(next) }} style={{ ...small, color:'var(--forest)' }}>Add to schedule</button>
+        </div>
       )}
       {chips.length > 0 && (
         <div style={{ marginTop:7, display:'flex', flexWrap:'wrap', gap:6 }}>
@@ -552,7 +562,8 @@ function QueueItem({ item, categories, titleOf, onAccept }) {
             ) : (
               <ActionCard key={i} a={a} categories={categories} titleOf={titleOf}
                 onEdit={() => setEditingIdx(i)}
-                onRemove={() => { setActions(actions.filter((_, k) => k !== i)); setEditingIdx(null) }} />
+                onRemove={() => { setActions(actions.filter((_, k) => k !== i)); setEditingIdx(null) }}
+                onChange={next => setActions(actions.map((x, k) => k === i ? next : x))} />
             ))}
         {editingIdx !== null && <div style={{ fontSize:11.5, color:'var(--muted)', marginTop:4 }}>Tap Done on the change you’re editing to accept.</div>}
         {editingIdx === null && undated > 0 && (

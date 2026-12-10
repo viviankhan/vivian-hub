@@ -1993,7 +1993,7 @@ export default function App() {
     markImportedAdopted(key, cid)
   }, [importedAdoptions, addCommitment, markImportedAdopted])
   const updateCommitment = useCallback(async (id, changes, opts = {}) => {
-    const { description, subtasks, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, fixed, recordValues, extraSlots, during, inboxSince: _inboxSince, startExact: _shownExact, ...core } = changes   // startExact: display-only, never stored
+    const { description, subtasks, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, fixed, recordValues, extraSlots, during, inboxSince: _inboxSince, inboxLeft: _inboxLeft, startExact: _shownExact, ...core } = changes   // startExact: display-only, never stored
     // Snapshot the prior values of exactly the fields being changed, so this
     // edit can be reversed later. Pure check-offs (only `done`) and pure subtask
     // check-offs (same subtask count) are skipped — they're not "edits".
@@ -2030,7 +2030,7 @@ export default function App() {
       if (description !== undefined || subtasks !== undefined || cats !== undefined || color !== undefined || icon !== undefined || location !== undefined || startedAt !== undefined || block !== undefined || routine !== undefined || autoComplete !== undefined || fixed !== undefined || recordValues !== undefined || extraSlots !== undefined || during !== undefined || waitFrom !== undefined) {
         setCommitmentMeta_(prev => {
           const merged = { ...(prev[id] || {}) }
-          if (waitFrom !== undefined) merged.inboxSince = waitFrom
+          if (waitFrom) for (const [k, v] of Object.entries(waitFrom)) { if (v == null) delete merged[k]; else merged[k] = v }
           if (description !== undefined) merged.description = description
           if (subtasks !== undefined) merged.subtasks = subtasks
           if (cats !== undefined) {
@@ -2493,12 +2493,13 @@ export default function App() {
     // what's shown, not just the stored record.
     const nowDone = explicitNext === undefined ? !currentDone : !!explicitNext
     // Finished after waiting in the Inbox for days: the bigger celebration.
-    if (nowDone && !currentDone && isCommitment && !commitmentMetaRef.current[id]?.block) {
-      const cheer = inboxCheer(commitments.find(c => c.id === id), commitmentMetaRef.current[id])
-      if (cheer) setInboxCheerShown({ ...cheer, key: Date.now() })
-    }
+    const cheer = (nowDone && !currentDone && isCommitment && !commitmentMetaRef.current[id]?.block)
+      ? inboxCheer(commitments.find(c => c.id === id), commitmentMetaRef.current[id]) : null
 
     pushUndo((nowDone ? 'checked off' : 'unchecked') + ' “' + (label || 'task') + '”', () => syncToggle(id, label, tag, date, !!currentDone))
+    // The celebration is the one piece of feedback for this tick, and carries
+    // the Undo itself, so the usual Undo toast stays away.
+    if (cheer) { clearTimeout(undoTimerRef.current); setUndoToast(null); setInboxCheerShown({ ...cheer, key: Date.now() }) }
 
     // An event from a subscribed calendar that has been added to the schedule
     // exists twice over: the event itself, keyed by the feed, is what the
@@ -3020,7 +3021,7 @@ export default function App() {
         onGo={goToPlace}
         onJump={date => { setTab('calendar'); setJumpTo({ date, nonce: Date.now() }) }} />
 
-      <InboxCheer cheer={inboxCheerShown} onDone={() => setInboxCheerShown(null)} />
+      <InboxCheer cheer={inboxCheerShown} onDone={() => setInboxCheerShown(null)} onUndo={() => { setInboxCheerShown(null); runUndo() }} />
 
       {/* Undo toast — appears after any change; tap Undo to reverse it (also
           Ctrl/Cmd+Z on desktop). */}
