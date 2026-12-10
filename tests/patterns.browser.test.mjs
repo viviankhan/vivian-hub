@@ -49,7 +49,8 @@ async function open({ noTask = false } = {}) {
       { id: 'ep2', effectId: 'fx-hungry', start: t(9, 15), end: t(9, 16), note: '', photos: [] },
     ])
     set('wellness_effects', [{ id: 'fx-hungry', name: 'Hungry', kind: 'physical', color: '#E2A04A', icon: 'sparkle' }])
-    set('wellness_mind', { since: new Date(2026, 11, 1).getTime(),
+    // Breakfast was never logged here either; it is switched off so lunch is what's asked.
+    set('wellness_mind', { since: new Date(2026, 11, 1).getTime(), answered: { 'pattern:meal-breakfast:off': 1 },
       rules: { morning: false, askLateNights: false, goodnight: false, askCheckins: false, askApps: false, askBody: false, askLate: false } })
   }, { noTask })
   await page.goto(`http://localhost:4194${BASE}`, { waitUntil: 'networkidle' }); await page.waitForTimeout(1500)
@@ -74,7 +75,7 @@ console.log('\n— lunch, ticked only by the clock —')
   await page.getByTestId('pattern-save').click(); await page.waitForTimeout(400)
   const cis = await read(page, 'wellness_checkins')
   ok('"skipping it" logs how you are, with what it was about', cis.length === 6 && cis.at(-1).mood === 2 && /Lunch: none recorded 4 of the last 5 days/.test(cis.at(-1).about), JSON.stringify(cis))
-  ok('and it is not asked again this week', !(await sheet.isVisible()))
+  ok('and it is not asked again this week', !(await sheet.isVisible()), JSON.stringify([await sheet.innerText().catch(() => ''), (await read(page, 'wellness_mind'))?.answered]))
   await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(1500)
   for (let i = 0; i < 3 && await page.getByTestId('miss-sheet').isVisible(); i++) { await page.getByTestId('feeling-never').click(); await page.waitForTimeout(300) }
   ok('not even after a reload', !(await sheet.isVisible()))
@@ -103,7 +104,7 @@ console.log('\n— no Lunch task at all —')
   const { ctx, page } = await open({ noTask: true })
   const sheet = page.getByTestId('pattern-sheet')
   const text = await sheet.innerText().catch(() => '')
-  ok('lunch is still asked about', /No lunch recorded on 5 of your last 5 days\./.test(text), text)
+  ok('lunch is still asked about', /No lunch recorded on 4 of your last 4 days\./.test(text), text)   // Mon–Thu: with no task, Sunday isn't counted
   ok('it says what counts as a meal', /when your places log eating out, or when you write that you had it/.test(text), text)
   ok('"yes" doesn’t pretend to tick anything', /Yes, I didn’t log it/.test(text), text)
   await page.getByTestId('pattern-did').click(); await page.waitForTimeout(400)

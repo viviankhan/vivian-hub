@@ -2,6 +2,7 @@
 // by the clock still counts as not done; other tasks trust the clock.
 import assert from 'node:assert/strict'
 import { repeatPatterns, isMeal, weekKey } from '../src/lib/patterns.js'
+import { pruneMind } from '../src/lib/mind.js'
 
 const at = (date, h, m = 0) => new Date(`${date}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`).getTime()
 const now = at('2026-12-10', 18)
@@ -72,3 +73,9 @@ assert.deepEqual(repeatPatterns(day(lunch, ['none', 'none', 'none', 'none', 'non
 }
 
 console.log('patterns: all cases pass')
+
+// "Don't ask about Lunch" is kept for good; a week's answer ages out.
+{
+  const m = pruneMind({ answered: { 'pattern:r-lunch:off': 1, 'pattern:meal-lunch:2026-11-02': 1, 'nudge:2026-11-02:off': 1 } }, now)
+  assert.deepEqual(Object.keys(m.answered), ['pattern:r-lunch:off'])
+}

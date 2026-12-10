@@ -10,6 +10,7 @@ const EDIT_LOG = [
       'Bloom now looks for anything that says you ate: a meal you ticked off yourself, an "Eating out" stop your places logged, or a note, mood or journal entry saying you had it ("had lunch with Sam"). Writing that you skipped it doesn\'t count',
       'When no lunch was recorded on 3 or more of your last 5 days, including the latest, it asks, once a week: "No lunch recorded on 5 of your last 5 days." The same for breakfast. You don\'t need a Lunch task for this. Days count if you used Bloom that day and it was a weekday, or you planned the meal',
       'With no task to tick, the answer is "Yes, I didn\'t log it". With a task, "I had it" still ticks those days off',
+      '"Don\'t ask about lunch" (or about any repeating task) now stays off. Before, it quietly came back after three weeks',
       'In the health profile, Meals shows breakfast and lunch the same way: recorded on how many of the days, and the days with nothing recorded',
       'Medications has a new part, "Written about, not on your med list". It lists a medicine you named in your journal or notes that Bloom doesn\'t have as a med, with the days and your words. It goes by how drug names are spelled, so it can miss some, like brand names',
       'Mood now shows your average for mornings, afternoons, evenings and nights, once two of them have 3 or more check-ins',
