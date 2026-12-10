@@ -7,7 +7,7 @@ export function demoData() {
   return {
     control: { owner_id: 'demo', paused: false, last_seen_at: ago(300) },
     projects: [
-      { id: 'sample-app', name: 'Sample app', status: 'active', objective: 'A made-up project for the demo.',
+      { id: 'sample-app', name: 'Sample app', sort: -10, status: 'active', objective: 'A made-up project for the demo.',
         current_state: 'Halfway through.', next_actions: ['Write the next screen'], outstanding: ['One open question'],
         completed: ['First screen'], problems: [], decisions: [], sources: [], chatgpt_manager: 'chatgpt-mgr:sample-app',
         claude_engineer: 'claude-eng:sample-app', updated_at: ago(90) },
@@ -19,8 +19,7 @@ export function demoData() {
     agents: [
       { id: 'claude-exec', role: 'Executive Claude', setup_state: 'set_up', expected_every_minutes: 240,
         last_checkin_at: ago(40), last_checkin_ok: true,
-        schedule: { tz: 'America/Chicago', planned: false, times: ['06:33', '07:17', '08:17', '09:17', '10:17', '10:33', '11:17',
-          '12:17', '13:17', '14:17', '14:33', '15:17', '16:17', '17:17', '18:17', '18:33', '19:17', '20:17', '21:17', '22:17', '22:33', '23:17'] } },
+        schedule: { tz: 'America/Chicago', planned: false, times: [...Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, '0')}:17`), '06:33', '10:33', '14:33', '18:33', '22:33'] } },
       { id: 'chatgpt-exec', role: 'Executive ChatGPT', setup_state: 'not_set_up',
         schedule: { tz: 'America/Chicago', planned: true, times: ['09:00', '13:00', '17:00', '21:00'] } },
     ],

@@ -301,30 +301,32 @@ export function Projects({ data, act, open, setOpen }) {
     if (p) return <ProjectDetail p={p} data={data} act={act} back={() => setOpen(null)} />
   }
   if (!data.projects.length) return <p className="muted">No projects yet.</p>
+  // A project Vivian has named as top priority (sort below 0) stays at the top whatever its status.
+  const top = data.projects.filter(p => p.sort < 0)
+  const row = p => {
+    const next = Array.isArray(p.next_actions) && p.next_actions[0]
+    const sub = next ? `Next: ${typeof next === 'string' ? next : next.label}` : p.objective
+    return (
+      <button key={p.id} className="list-row" onClick={() => setOpen(p.id)}>
+        <div className="grow">
+          <div className="list-title">{p.name}</div>
+          {sub && <div className="muted small one-line">{sub}</div>}
+        </div>
+        <span className="chev">›</span>
+      </button>
+    )
+  }
   return (
     <>
+      {top.length > 0 && <Group title="Top priority">{top.map(row)}</Group>}
       {ORDER.map(s => {
-        const rows = data.projects.filter(p => p.status === s)
+        const rows = data.projects.filter(p => p.status === s && !(p.sort < 0))
         if (!rows.length) return null
         if (s === 'completed' && !showDone) {
           return <button key={s} className="link" onClick={() => setShowDone(true)}>Show {rows.length} done</button>
         }
         return (
-          <Group key={s} title={`${GROUP_NAMES[s]} (${rows.length})`}>
-            {rows.map(p => {
-              const next = Array.isArray(p.next_actions) && p.next_actions[0]
-              const sub = next ? `Next: ${typeof next === 'string' ? next : next.label}` : p.objective
-              return (
-                <button key={p.id} className="list-row" onClick={() => setOpen(p.id)}>
-                  <div className="grow">
-                    <div className="list-title">{p.name}</div>
-                    {sub && <div className="muted small one-line">{sub}</div>}
-                  </div>
-                  <span className="chev">›</span>
-                </button>
-              )
-            })}
-          </Group>
+          <Group key={s} title={`${GROUP_NAMES[s]} (${rows.length})`}>{rows.map(row)}</Group>
         )
       })}
     </>
