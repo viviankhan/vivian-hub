@@ -934,8 +934,15 @@ export function nightSlot(tonight, now, kept = []) {
   const next = later.reduce((m, t) => Math.min(m, t.row.startMs), Infinity)
   const untilMs = Math.floor(Math.min(tonight.bedMs - tail * 60000, next) / 60000) * 60000
   const fromMs = now + (first.reduce((n, t) => n + t.mins, 0) + (shower ? shower.mins : 0)) * 60000
-  const mins = Math.round((untilMs - fromMs) / 60000)
-  return { shower, after, first, kept: later, untilMs, mins }
+  // Walk the rest of the night from there: each kept task at its own time
+  // (or later, if the one before runs over), then the routine. Past bedtime:
+  // no time for your thing, and by how much (late, in minutes).
+  let at = untilMs
+  for (const t of [...later].sort((a, b) => a.row.startMs - b.row.startMs)) at = Math.max(at, t.row.startMs) + t.mins * 60000
+  at += after.reduce((n, c) => n + c.mins, 0) * 60000
+  const late = Math.max(0, Math.round((at - tonight.bedMs) / 60000))
+  const mins = late ? 0 : Math.round((untilMs - fromMs) / 60000)
+  return { shower, after, first, kept: later, untilMs, mins, late }
 }
 // "Shower first, then Bloom until 11:48 PM." / "MCAT study first, then shower, then Bloom until …"
 const leadWords = (s, thing) => {
@@ -997,7 +1004,7 @@ function NightWatchSheet({ app, day, now, tonight, lengths = {}, unsaved = false
     </>)
     if (step === 'make') return (<>
       {result?.failed?.length > 0 && <p className="mind-sub" data-testid="night-failed">{result.moved.map(t => t.row.kind === 'recurring' ? `Tonight’s ${t.title} is skipped. ` : `${t.title} is in your Inbox for ${dayLabel(day)}. `).join('')}{listWords(result.failed.map(t => t.title))} {result.failed.length === 1 ? 'is' : 'are'} still on tonight’s schedule. Review the updated plan.</p>}
-      <div className="mind-ask" data-testid="night-preview">{slot.mins > 0 ? leadWords(slot, thing) : `That leaves no time for ${thing} before bed.`}</div>
+      <div className="mind-ask" data-testid="night-preview">{slot.mins > 0 ? leadWords(slot, thing) : slot.late ? `With ${listWords(slot.kept.map(t => t.title))} kept, tonight runs ${minsWords(slot.late)} past bedtime.` : `That leaves no time for ${thing} before bed.`}</div>
       {later.length > 0 && (
         <fieldset className="night-moves" data-testid="night-moves">
           <legend className="mind-sub">{later.length === 1 ? 'To make the time:' : 'To make the time, choose what to change:'}</legend>

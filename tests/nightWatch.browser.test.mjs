@@ -174,6 +174,26 @@ const tonightSetup = () => {
   await ctx.close()
 }
 
+{
+  // Codex: a kept task that ends after bedtime can't leave time for Claude.
+  const { ctx, page } = await open(new Date(2026, 11, 9, 22, 30), '?night=Claude', () => {
+    const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+    set('commitments', [
+      { id:'c-coffee', text:'Coffee with Jillian', date:'2026-12-10', time:'09:00', durationMins:60, cat:'', done:false, prepMin:25 },
+      { id:'c-mcat', text:'MCAT study', date:'2026-12-09', time:'22:00', durationMins:90, cat:'', done:false },
+      { id:'c-study', text:'Problem set', date:'2026-12-09', time:'23:30', durationMins:60, cat:'', done:false },
+    ])
+    const m = JSON.parse(localStorage.getItem('vivian_wellness_mind')); m.rules.care = true
+    set('wellness_mind', m)
+  })
+  await page.getByTestId('night-make').click(); await page.waitForTimeout(300)
+  await page.locator('label.night-move', { hasText: 'Problem set' }).locator('input').uncheck(); await page.waitForTimeout(200)
+  const pre = await page.getByTestId('night-preview').textContent()
+  ok('keeping a task that ends after bedtime: it says by how much', pre === 'With Problem set kept, tonight runs 42 min past bedtime.', pre)
+  ok('and there is no plan to confirm', await page.getByTestId('night-confirm-plan').isDisabled())
+  await ctx.close()
+}
+
 console.log('\n— 11:48 PM: the plan’s time is up —')
 {
   const { ctx, page } = await open(new Date(2026, 11, 9, 23, 48), '?night=Claude&end=1', () => {

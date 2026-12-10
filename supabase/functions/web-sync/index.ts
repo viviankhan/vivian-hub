@@ -216,12 +216,14 @@ async function checkNight(userId: string): Promise<string> {
     const nudge = nightNudge(watch, await vis.json(), now)
     if (!nudge) return ''
     const first = nudge.kind === 'first'
+    const patch = (body: unknown) => db(`night_watch?user_id=eq.${userId}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(body) })
+    // A new night: last night's answer is cleared BEFORE the push goes out, so
+    // an answer given while it is still being delivered (on another phone) stays.
+    if (first) await patch({ reply: null, reply_at: null, note: null, until_at: null, until_label: null, updated_at: new Date(now).toISOString() })
     const sent = await sendPush(userId, { title: 'Bloom', body: nudge.body, url: `./?night=${encodeURIComponent(nudge.app)}`, tag: 'night-watch' })
     if (!sent) return ''
-    await db(`night_watch?user_id=eq.${userId}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({
-      app: nudge.app, nudged_at: new Date(now).toISOString(), pushes: first ? 1 : (Number(watch.pushes) || 0) + 1,
-      ...(first ? { reply: null, reply_at: null, note: null, until_at: null, until_label: null } : {}), updated_at: new Date(now).toISOString(),
-    }) })
+    // nudged_at is when this check started, so an answer saved during delivery counts as an answer to it.
+    await patch({ app: nudge.app, nudged_at: new Date(now).toISOString(), pushes: first ? 1 : (Number(watch.pushes) || 0) + 1, updated_at: new Date().toISOString() })
     return nudge.kind
   } catch (e) {
     console.error('[web-sync night]', String((e as Error)?.message || e).slice(0, 200))
