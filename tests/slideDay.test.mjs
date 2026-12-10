@@ -131,6 +131,26 @@ const day = () => [
   eq('drive, bus, Work and Clock In all move up 15', t, { drive: at(8, 15), bus: at(8, 20), clockin: at(8, 45), work: at(8, 45) })
 }
 
+// Started early (bus got in early): the walk starts at 9:05 instead of 9:10,
+// so it ends at 9:10. What follows moves up as far as coffee, which is pinned
+// and stays put; nothing moves to before the walk's new end.
+{
+  const items = [
+    { id: 'work', mins: at(9, 10), dur: 470, isBlock: true },
+    { id: 'coffee', mins: at(9, 15), dur: 40, keeps: true },
+    { id: 'back', mins: at(9, 55), dur: 10 },
+  ]
+  const t = S.closeGapTargets(items, { at: at(9, 15), gap: 5, nowMins: at(9, 10), skipId: 'walk' })
+  eq('early start: coffee stays, nothing after it moves', t, {})
+  const items2 = [
+    { id: 'a', mins: at(9, 15), dur: 10 },
+    { id: 'b', mins: at(9, 25), dur: 10 },
+    { id: 'coffee', mins: at(9, 40), dur: 40, keeps: true },
+  ]
+  const t2 = S.closeGapTargets(items2, { at: at(9, 15), gap: 5, nowMins: at(9, 10) })
+  eq('early start: the run before coffee moves up 5', t2, { a: at(9, 10), b: at(9, 20) })
+}
+
 // Nothing freed, nothing moves.
 eq('no gap, no moves', S.closeGapTargets([{ id: 'a', mins: 600, dur: 10 }], { at: 590, gap: 0 }), {})
 

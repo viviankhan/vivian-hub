@@ -50,7 +50,9 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
 
   const total = hasWindow ? endTs - startTs : 0
   const elapsed = hasWindow ? Math.min(total, Math.max(0, clock - startTs)) : Math.max(0, clock - anchor)
-  const remainingMs = hasWindow ? Math.max(0, endTs - clock) : 0
+  // Before its start it still has its whole length ahead of it, not the
+  // time to its end (opened at 9:05 for 9:10–9:15 is 5 minutes, not 10).
+  const remainingMs = hasWindow ? (clock < startTs ? total : Math.max(0, endTs - clock)) : 0
   const frac = hasWindow ? Math.max(0, Math.min(1, elapsed / total)) : 0
   const done = hasWindow && clock >= endTs
 

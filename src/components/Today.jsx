@@ -2905,7 +2905,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // ?now=1: open Focus Now on that task once the day is worked out.
   useEffect(() => {
     if (!doNowOpen || !doNow) return
-    if (doNowTask) setFocusTask(doNowTask)
+    if (doNowTask) openFocus(doNowTask)
     setDoNowOpen(false)
     try { const u = new URL(window.location.href); if (u.searchParams.has('now')) { u.searchParams.delete('now'); window.history.replaceState(null, '', u.pathname + u.search + u.hash) } } catch {}
   })
@@ -3384,6 +3384,10 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     if (isToday && now - pivotMins >= 5 && !pivotTask._slot && !keepsTime(pivotTask)) {
       if (slideRestLater(pivotTask, pivotMins - 0.5, now - pivotMins, { pivotTo: now })) return
     }
+    // Starting it early: it starts now and what follows moves up to match.
+    if (isToday && pivotMins - now >= 2 && !pivotTask._slot && !keepsTime(pivotTask)) {
+      if (startTaskNow(pivotTask)) return
+    }
     const pivotEnd = now + (pivotTask._dur || 0)
     // Everything scheduled at/after the pivot that could move. We KEEP tasks
     // already ticked off here: when you push a routine later (a slower morning),
@@ -3551,6 +3555,40 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     if (keepsTime(row) || isPastDay) return
     const end = row._mins + (row._dur || 0)
     slideRestLater(row, end - 0.5, change)
+  }
+
+  // You started a task at a different time from its card (the bus got in
+  // early, so the walk began at 9:05, not 9:10). It now starts when you
+  // started it and runs its own length. Started late, everything after it
+  // that isn't pinned moves later by the same amount; started early, what
+  // follows moves up to match, as far as the next pinned thing (coffee with
+  // Ann stays where it is). Returns true when it moved something.
+  const startTaskNow = (task) => {
+    if (!task || !isToday || task._slot || task._mins == null) return false
+    if (keepsTime(task) || tickedByHand(task)) return false
+    const off = now - task._mins
+    if (Math.abs(off) < 2) return false
+    if (off > 0) return slideRestLater(task, task._mins - 0.5, off, { pivotTo: now })
+    const gap = -off
+    const at = task._mins + (task._dur || 0)
+    const targets = closeGapTargets(slideItems(task.id), { at, gap, nowMins: now + (task._dur || 0), skipId: task.id })
+    targets[task.id] = now
+    applyTimeShift(task, -gap, Object.keys(targets), targets)
+    return true
+  }
+  // Opening Focus on a task counts as starting it, once a day per task.
+  const focusStartKey = 'vivian_focusstart_' + dateKey
+  const openFocus = (task) => {
+    if (!task) return
+    let seen = []
+    try { seen = JSON.parse(localStorage.getItem(focusStartKey) || '[]') } catch {}
+    if (!seen.includes(task.id) && !task.startedAt) {
+      const row = dayRowOf(task.id)
+      if (row && startTaskNow(row)) {
+        try { localStorage.setItem(focusStartKey, JSON.stringify([...seen, task.id])) } catch {}
+      }
+    }
+    setFocusTask(task)
   }
 
   // After a task's time is changed in the editor, offer to slide the rest of its
@@ -4285,7 +4323,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           ? `${doNow.item.title}${at && at.subId ? ` · ${at.stepText}` : ''}${idx >= 0 && steps.length > 1 ? ` · step ${idx + 1} of ${steps.length}` : ''}`
           : 'Nothing is timed right now.'
         return (
-          <button data-testid="do-now-card" onClick={() => { if (doNowTask) setFocusTask(doNowTask) }}
+          <button data-testid="do-now-card" onClick={() => { if (doNowTask) openFocus(doNowTask) }}
             style={{ display:'flex', alignItems:'center', gap:12, width:'100%', textAlign:'left', margin:'8px 0 12px', padding:'12px 14px', borderRadius:16, border:'none', cursor:'pointer', background:bg, color:'#fff', boxShadow:'0 4px 14px rgba(60,72,88,.12)' }}>
             <span style={{ flex:1, minWidth:0 }}>
               <span style={{ display:'block', fontSize:11, fontWeight:700, letterSpacing:.4, textTransform:'uppercase', opacity:.85 }}>Do this now</span>
@@ -4588,7 +4626,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                     isDone dateKey={dateKey}
                     onToggle={()=>syncToggle(task.id,task.label,task.tag,task.isCommitment?null:dateKey, !effectiveDone(task))}
                     onManage={()=>setManaging(task)} onOpen={()=>openTask(task)}
-                    onShiftToNow={()=>handleShiftToNow(task)} onFocus={()=>setFocusTask(task)}
+                    onShiftToNow={()=>handleShiftToNow(task)} onFocus={()=>openFocus(task)}
                     onToggleSub={(sid)=>toggleSubtask(task, sid)} />
                 </div>
               )]
@@ -4718,7 +4756,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   onManage={()=>setManaging(task)}
                   onOpen={()=>openTask(task)}
                   onShiftToNow={()=>handleShiftToNow(task)}
-                  onFocus={()=>setFocusTask(task)}
+                  onFocus={()=>openFocus(task)}
                   onToggleSub={(sid)=>toggleSubtask(task, sid)}
                 />
               </div>
@@ -4805,8 +4843,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         title={focusTask.title || stripTimePrefix(focusTask.label)}
         icon={focusTask.icon || (categories||[]).find(x=>x.id===focusTask.tag)?.icon || ''}
         color={focusTask.color || (categories||[]).find(x=>x.id===focusTask.tag)?.color || TAG_COLORS[focusTask.tag] || 'var(--teal)'}
-        time={focusTask._time}
-        durationMins={focusTask._dur}
+        time={(focusLive || focusTask)._time}
+        durationMins={(focusLive || focusTask)._dur}
         pauses={(focusPauses[pauseKeyFor(focusTask)]||{}).pauses || []}
         pausedAt={(focusPauses[pauseKeyFor(focusTask)]||{}).pausedAt || null}
         steps={(focusLive?.subtasks || []).length ? focusLive.subtasks : (focusLive ? insideSteps(focusLive) : [])}

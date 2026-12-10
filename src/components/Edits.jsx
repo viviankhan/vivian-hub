@@ -5,6 +5,16 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'Starting a task early or late moves it to when you started it',
+    changes: [
+      'When you open Focus on a task, or tap Start now, before or after its card time, the task now starts when you started it and keeps its own length. Starting the 9:10 walk at 9:05 makes it 9:05 to 9:10, and the timer counts 5 minutes',
+      'Started early, the tasks after it move up to match, as far as the next pinned thing. Coffee with Ann stays at its time',
+      'Started late, the tasks after it move later by the same amount, as before. Undo puts it all back',
+      'The Focus timer counted to the card\'s end time, so opening it early showed extra minutes. Before a task\'s start it now shows the task\'s length',
+    ],
+  },
+  {
+    date: '2026-12-10',
     summary: 'The song you are listening to shows on Today, so you can rate it and say how it felt',
     changes: [
       'While a song plays on Spotify, a small card in the bottom left corner of Today shows it with its cover. After it ends, it stays for about 12 minutes as "Just played". Bloom asks ListenBrainz about every 30 seconds while Bloom is open',
