@@ -201,15 +201,15 @@ export function nowProgress(dateStr, time, durationMins, startedAt = null) {
     return { remaining, frac: Math.max(0, Math.min(1, elapsedMin / durationMins)) }
   }
   if (!dateStr || !time || !durationMins) return null
+  // Real dates, so an event that runs past midnight (11 PM for 70 min) still
+  // counts as running at 12:05 AM the next day.
   const d = new Date()
-  const today = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
-  if (dateStr !== today) return null
+  const [y, mo, day] = String(dateStr).split('-').map(Number)
   const [h, m] = String(time).split(':').map(Number)
-  const startMin = h * 60 + m
-  const endMin = startMin + durationMins
-  const nowMin = d.getHours() * 60 + d.getMinutes()
-  if (nowMin < startMin || nowMin >= endMin) return null
-  return { remaining: endMin - nowMin, frac: Math.max(0, Math.min(1, (nowMin - startMin) / (endMin - startMin))) }
+  const start = new Date(y, mo - 1, day, h, m)
+  const nowMin = Math.floor((d.getTime() - start.getTime()) / 60000)
+  if (nowMin < 0 || nowMin >= durationMins) return null
+  return { remaining: durationMins - nowMin, frac: Math.max(0, Math.min(1, nowMin / durationMins)) }
 }
 
 // How far along a task is, for its progress highlight — the furthest of two
