@@ -15,7 +15,14 @@ const SAVE = (k) => `bloom_focus_steps_${k}`
 function loadSession(k) {
   try { const v = JSON.parse(localStorage.getItem(SAVE(k)) || 'null'); return v && v.acc && v.done ? v : null } catch { return null }
 }
-function saveSession(k, v) { try { localStorage.setItem(SAVE(k), JSON.stringify(v)) } catch {} }
+// Saved on every change, and announced, so the day's checklist and the Do this
+// now card can show the same step as now.
+function saveSession(k, v) {
+  try { localStorage.setItem(SAVE(k), JSON.stringify(v)) } catch {}
+  try { window.dispatchEvent(new CustomEvent('bloom-focus-steps', { detail: { key: k } })) } catch {}
+}
+// The saved session for a task, for other screens to read (null if none).
+export const focusSession = (k) => loadSession(k)
 
 // #rrggbb → [r,g,b]; anything else falls back to Bloom's teal.
 function rgbOf(hex) {
@@ -39,21 +46,22 @@ function arc(cx, cy, r, a, b) {
   return `M ${x1} ${y1} A ${r} ${r} 0 ${b - a > 0.5 ? 1 : 0} 1 ${x2} ${y2}`
 }
 
-export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMins = null, steps = [], subSteps = {}, runs = [], taskKey, sessionKey, paused, pausedAt, onStepDone, onStepUndo, onRun, onAddSub, onAllDone }) {
+export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMins = null, steps = [], subSteps = {}, runs = [], taskKey, sessionKey, paused, pausedAt, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onAllDone }) {
   const [now, setNow] = useState(Date.now())
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
   // The record as it was when the session opened, so shares don't shift under
   // you as this session's own times are saved.
   const [record] = useState(runs)
-  // Steps ticked before this session opened stay ticked and off the ring.
-  const [preDone, setPreDone] = useState(() => new Set(steps.filter(s => s.done).map(s => s.id)))
-  const list = useMemo(() => steps.filter(s => (s.text || '').trim()).map(s => ({ ...s, subs: (subSteps[s.id] || []).filter(c => (c.text || '').trim()), done: preDone.has(s.id) })), [steps, subSteps, preDone])
+  // What is ticked comes from the day's checklist (steps[].done, and each
+  // sub-step's done), the one record every screen reads. This session keeps
+  // only the times, and writes every tick and untick back to that record.
+  const list = useMemo(() => steps.filter(s => (s.text || '').trim()).map(s => ({ ...s, done: !!s.done, subs: (subSteps[s.id] || []).filter(c => (c.text || '').trim()).map(c => ({ ...c, done: !!c.done })) })), [steps, subSteps])
   const totalMs = Number.isFinite(totalMins) && totalMins > 0 ? totalMins * 60000 : null
 
   const [sess, setSess] = useState(() => {
     const saved = loadSession(sessionKey)
     if (saved) return paused ? saved : resume(saved, Date.now())
-    const s0 = emptySession()
+    const s0 = { ...emptySession(), synced: true }
     return switchTo(s0, nextKey(s0, list), Date.now(), paused)
   })
   useEffect(() => { saveSession(sessionKey, sess) }, [sessionKey, sess])
@@ -70,13 +78,68 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
   }, [paused, pausedAt])
   const clock = paused ? (pausedAt || now) : now
 
+  // On opening: the first time only (a session saved before ticks were
+  // written to the day), anything it ticked that the day's record lacks is
+  // written now. Every time after, the day's record leads: a box unticked on
+  // the day while Focus was closed opens again here.
+  const synced = useRef(false)
+  useEffect(() => {
+    if (synced.current) return
+    synced.current = true
+    if (!sess.synced) {
+      for (const st of list) {
+        if (sess.done[st.id] != null && !st.done && onStepDone) onStepDone(st.id)
+        for (const c of st.subs) if (sess.done[subKey(st.id, c.id)] != null && !c.done && onSubDone) onSubDone(st.id, c.id)
+      }
+      setSess(s => ({ ...s, synced: true }))
+      return
+    }
+    const ticked = {}
+    for (const st of list) { ticked[st.id] = st.done; for (const c of st.subs) ticked[subKey(st.id, c.id)] = c.done }
+    const stale = Object.keys(sess.done).filter(k => ticked[k] === false)
+    if (!stale.length) return
+    const at = Date.now()
+    setSess(s0 => {
+      const done = { ...s0.done }
+      for (const k of stale) delete done[k]
+      const s = { ...s0, done }
+      return s.cur && done[s.cur] == null ? s : switchTo(s, nextKey(s, list), at, paused)
+    })
+  }, [])
+  // After that, the day's record leads: a box ticked or unticked on the day
+  // (or in Do this now) is ticked or opened again here.
+  const seen = useRef(null)
+  useEffect(() => {
+    const was = seen.current
+    const nowMap = {}
+    for (const st of list) { nowMap[st.id] = st.done; for (const c of st.subs) nowMap[subKey(st.id, c.id)] = c.done }
+    seen.current = nowMap
+    if (!was) return
+    const at = Date.now()
+    let s = bank(latest.current, at), changed = false
+    for (const [k, d] of Object.entries(nowMap)) {
+      if (was[k] === undefined || was[k] === d) continue
+      if (!d && s.done[k] != null) { const done = { ...s.done }; delete done[k]; s = { ...s, done }; changed = true }
+      if (d && s.done[k] == null) {
+        const [sid, cid] = k.split('/')
+        const st = list.find(x => x.id === sid)
+        s = { ...s, done: { ...s.done, [k]: cid ? timeOn(s, k, at) : stepTime(s, sid, (st?.subs || []).map(c => c.id), at) } }
+        changed = true
+      }
+    }
+    if (!changed) return
+    const cur = s.cur
+    const curOpen = cur && s.done[cur] == null && !(nowMap[cur]) && !(cur.includes('/') && (s.done[cur.split('/')[0]] != null || nowMap[cur.split('/')[0]]))
+    setSess(curOpen ? s : switchTo(s, nextKey(s, list), at, paused))
+  }, [list])
+
   // Shares: what each step usually takes, else an even split of the task.
   const shares = useMemo(() => {
-    const ring = list.filter(s => !s.done)
+    const ring = list.filter(s => !s.done || sess.done[s.id] != null)
     return startShares(ring.map(s => ({ id: s.id, usualMs: usualTime(record, { task: taskKey, step: s.id, text: s.text })?.ms })), totalMs)
-  }, [list, record, taskKey, totalMs])
+  }, [list, record, taskKey, totalMs, sess.done])
 
-  const ringItems = list.filter(s => !s.done)
+  const ringItems = list.filter(s => !s.done || sess.done[s.id] != null)
   const curStep = sess.cur ? sess.cur.split('/')[0] : null
   const lay = layout(ringItems.map(s => ({ id: s.id, share: shares[s.id] || 0, doneMs: sess.done[s.id] })), totalMs, curStep, curStep ? stepTime(sess, curStep, (list.find(x => x.id === curStep)?.subs || []).map(c => c.id), clock) : 0)
   const segOf = (id) => lay.segs.find(x => x.id === id)
@@ -92,7 +155,7 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
 
   const [word, setWord] = useState(null)
   useEffect(() => { if (!word) return; const t = setTimeout(() => setWord(null), 4000); return () => clearTimeout(t) }, [word])
-  const allDone = ringItems.length > 0 && ringItems.every(s => sess.done[s.id] != null)
+  const allDone = ringItems.length > 0 && ringItems.every(s => sess.done[s.id] != null || s.done)
 
   const record1 = (run) => { if (run.ms >= 5000 && onRun) onRun({ ...run, task: taskKey, title, at: Date.now() }) }
 
@@ -120,6 +183,7 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
       s = { ...s, done: { ...s.done, [key]: ms } }
       record1({ step: subId, parent: stepId, text: step.subs.find(c => c.id === subId)?.text || '', ms, planMs: allot ? Math.round(allot) : null })
       said = finishWord(ms, allot)
+      if (onSubDone) onSubDone(stepId, subId)
       // Ticking a sub-step never ticks its step: once its sub-steps are done the
       // clock moves on to the step itself, and the step is ticked on its own.
     } else finishStep()
@@ -140,15 +204,14 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
     const at = Date.now()
     let s = bank(sess, at)
     const [stepId, subId] = key.split('/')
+    const st = list.find(x => x.id === stepId)
     const done = { ...s.done }
     delete done[key]
-    const stepWasDone = done[stepId] != null || preDone.has(stepId)
+    const stepWasDone = done[stepId] != null || !!st?.done
     if (subId && stepWasDone) delete done[stepId]
     s = { ...s, done }
-    if (!subId || stepWasDone) {
-      if (preDone.has(stepId)) setPreDone(p => { const n = new Set(p); n.delete(stepId); return n })
-      if (onStepUndo) onStepUndo(stepId)
-    }
+    if (subId && onSubUndo && (st?.subs.find(c => c.id === subId)?.done)) onSubUndo(stepId, subId)
+    if ((!subId || stepWasDone) && onStepUndo) onStepUndo(stepId)
     setSess(switchTo(s, key, at, paused))
   }
   const pick = (key) => { if (key !== sess.cur && sess.done[key] == null) setSess(s => switchTo(s, key, Date.now(), paused)) }
@@ -229,7 +292,7 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
                   <span style={{ display:'block', fontSize:16, fontWeight:700, textDecoration: isDone ? 'line-through' : 'none' }}>{s.text}</span>
                 </button>
                 <span style={{ fontSize:14, fontWeight:700, fontVariantNumeric:'tabular-nums', flexShrink:0, opacity:.9 }}>
-                  {s.done ? '✓' : doneMs != null ? `✓ ${fmtLeft(doneMs)}` : isCur ? fmtLeft((seg?.allotMs || 0) - used) : seg ? `${Math.max(1, Math.round(seg.allotMs / 60000))} min` : ''}
+                  {doneMs > 0 ? `✓ ${fmtLeft(doneMs)}` : isDone ? '✓' : isCur ? fmtLeft((seg?.allotMs || 0) - used) : seg ? `${Math.max(1, Math.round(seg.allotMs / 60000))} min` : ''}
                 </span>
                 {isDone && (
                   <button type="button" data-testid="focus-step-undo" onClick={() => reopen(s.id)} aria-label={`Open ${s.text} again`}
@@ -243,7 +306,7 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
               {s.subs.length > 0 && (
                 <div style={{ marginTop:8, marginLeft:20, display:'grid', gap:6 }}>
                   {s.subs.map(c => {
-                    const k = subKey(s.id, c.id), cDone = sess.done[k], cCur = sess.cur === k
+                    const k = subKey(s.id, c.id), cTime = sess.done[k], cDone = (cTime != null || c.done) ? (cTime || 0) : null, cCur = sess.cur === k
                     const cSeg = sl.segs.find(x => x.id === c.id)
                     return (
                       <div key={c.id} data-testid="focus-substep" style={{ display:'flex', alignItems:'center', gap:8, opacity: cDone != null ? .6 : 1 }}>
@@ -252,7 +315,7 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
                           {cCur ? '▸ ' : ''}{c.text}
                         </button>
                         <span style={{ fontSize:12.5, fontWeight:700, fontVariantNumeric:'tabular-nums', opacity:.85 }}>
-                          {cDone != null ? `✓ ${fmtLeft(cDone)}` : cCur ? fmtLeft((cSeg?.allotMs || 0) - timeOn(sess, k, clock)) : cSeg ? `${Math.max(1, Math.round(cSeg.allotMs / 60000))} min` : ''}
+                          {cDone != null ? (cDone > 0 ? `✓ ${fmtLeft(cDone)}` : '✓') : cCur ? fmtLeft((cSeg?.allotMs || 0) - timeOn(sess, k, clock)) : cSeg ? `${Math.max(1, Math.round(cSeg.allotMs / 60000))} min` : ''}
                         </span>
                         {cDone != null && (
                           <button type="button" data-testid="focus-substep-undo" onClick={() => reopen(k)} aria-label={`Open ${c.text} again`}

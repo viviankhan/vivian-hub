@@ -5,21 +5,20 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
-    summary: 'Do this now: one step at a time, with its own timer, and the checklist on the day shows each step\'s minutes',
+    summary: 'Do this now: the one step to do, and Focus Now, the checklist on the day and the card all keep one record of what is done',
     changes: [
-      'A Do this now card sits at the top of Today. It shows the one step to do right now (for Rise and Shine: Drink water, then Brush teeth, and so on), and what comes after it. Tap it for the full screen',
-      'The full screen shows the step in large text, a countdown for that step, a Done button and Skip for now. Each step gets its share of the time left in its task, going by how long it took the last times you timed it, or an even split until then',
-      'Tasks are taken in the order they start. When two overlap, the one that starts first comes first and the other follows it. A task at a fixed time, like a meeting, comes first once it has started, and what was left picks up after it',
-      'When nothing is timed yet, it shows what is next and when, with Start it now. A task more than 30 minutes past its end and not ticked moves to a short list at the bottom, so the day keeps going; tap one to do it now',
-      'Do this now changes nothing on your schedule. Done ticks the step the same way the checklist does, and Skip for now is kept on this phone for today only',
-      'Opening Bloom with ?now=1 at the end of the address opens Do this now straight away, for a Shortcut or a home-screen link',
-      'Checklists on the day are now white rows like the ones inside a task, open from the start, each with its minutes, and the step that is now is marked with the time left for it',
+      'A Do this now card sits at the top of Today. It shows the one step to do right now (for Rise and Shine: Drink water, then Brush teeth, and so on), which task it belongs to and which step of how many. Tap it to open Focus Now on that task',
+      'Tasks are taken in the order they start. When two overlap, the one that starts first comes first and the other follows it. A task at a fixed time, like a meeting, comes first once it has started. When nothing is on yet, the card shows what is next and when',
+      'Focus Now, the checklist on the day and the Do this now card now read one record of what is ticked today. Moving past a step in Focus Now ticks its box on the day; ticking or unticking a box on the day does the same in Focus Now. Before, the card had its own separate screen and timer and could show a different step',
+      'Sub-steps you add inside a step in Focus Now now show on the day under that step, and can be ticked there too',
+      'Opening Bloom with ?now=1 at the end of the address opens Focus Now on the task Do this now points to, for a Shortcut or a home-screen link',
+      'Checklists on the day are now white rows like the ones inside a task, open from the start, each with its minutes. The step you are on in Focus Now is marked "now"',
       'Focus Now has white text on every task. Before, a light task colour (Rise and Shine, the Morning routine) gave dark text. The colour is now deepened just enough for white to read',
       'The next task gets a Focus Now button too when it has a checklist, so you can start it a little early',
-      'A task with no checklist of its own now takes what sits inside it as its steps. Focus Now on Walk Prince splits the ring into MCAT morning walk and Rise and Shine, with Rise and Shine\'s own boxes inside its part; Do this now goes through them one by one',
+      'A task with no checklist of its own now takes what sits inside it as its steps. Focus Now on Walk Prince splits the ring into MCAT morning walk and Rise and Shine, with Rise and Shine\'s own boxes inside its part',
       'In Focus Now, ticking a sub-step (one you added inside Drink water, say) ticks only that sub-step. The step it sits under stays open until you tick it yourself',
       'A ticked step in Focus Now can be opened again: tap its name or its tick. Its sub-steps still show, its clock carries on from the time it had, and the box on the day is unticked',
-      'When you time the MCAT walk in Focus Now or Do this now, Bloom keeps when you actually did it (start, end, minutes), whatever time the tutor\'s log comes in at, so the tracker can go by your real time',
+      'When you time the MCAT walk in Focus Now, Bloom keeps when you actually did it (start, end, minutes), whatever time the tutor\'s log comes in at, so the tracker can go by your real time',
     ]
   },
   {

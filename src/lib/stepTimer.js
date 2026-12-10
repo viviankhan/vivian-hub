@@ -182,11 +182,11 @@ export function stepTime(sess, stepId, subIds, now) {
 }
 // The next thing to time: the first step not done, at its first sub-step not
 // done when it has any.
-//   steps: [{ id, done, subs: [{ id }] }]   (done: ticked before this session)
+//   steps: [{ id, done, subs: [{ id, done }] }]   (done: ticked on the day's checklist)
 export function nextKey(sess, steps) {
   for (const s of steps || []) {
     if (s.done || sess.done[s.id] != null) continue
-    const open = (s.subs || []).find(c => sess.done[subKey(s.id, c.id)] == null)
+    const open = (s.subs || []).find(c => !c.done && sess.done[subKey(s.id, c.id)] == null)
     return open ? subKey(s.id, open.id) : s.id
   }
   return null
