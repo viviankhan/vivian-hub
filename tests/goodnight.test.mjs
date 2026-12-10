@@ -137,8 +137,8 @@ console.log('\n— kept —')
     eq('the typed time wins when it is earlier than the first thing', [hm2(G.sleepAskMs({ date: D, morning: [row('Lab', '2026-12-10T11:00')], wake: '07:30' })), hm2(G.sleepAskMs({ date: D, morning: [row('Lab', '2026-12-10T06:00')], wake: '07:30' }))], ['23:00', '21:30'])
     // The wake time an alarm Shortcut is handed (wakeFor / nextWake).
     const E = '2026-12-10', wk = (o) => { const w = G.wakeFor({ date: E, ...o }); return w ? [hm2(w.at), w.from] : null }
-    eq('Rise and Shine on the schedule is the wake-up', wk({ morning: [row('Rise and Shine', '2026-12-10T07:30', { block: true }), row('Coffee with Ann', '2026-12-10T09:00')], readyMins: 60 }), ['07:30', 'schedule'])
-    eq('no wake-up: the first thing less the minutes to get ready', wk({ morning: [row('Coffee with Ann', '2026-12-10T09:00')], readyMins: 60 }), ['08:00', 'first'])
+    eq('Rise and Shine on the schedule is the wake-up', wk({ morning: [row('Rise and Shine', '2026-12-10T07:30', { block: true }), row('Coffee', '2026-12-10T09:00')], readyMins: 60 }), ['07:30', 'schedule'])
+    eq('no wake-up: the first thing less the minutes to get ready', wk({ morning: [row('Coffee', '2026-12-10T09:00')], readyMins: 60 }), ['08:00', 'first'])
     eq('the up-by time when it is earlier, the first thing when that is', [wk({ morning: [row('Lab', '2026-12-10T11:00')], wake: '07:30', readyMins: 60 }), wk({ morning: [row('Lab', '2026-12-10T08:00')], wake: '07:30', readyMins: 60 })], [['07:30', 'typed'], ['07:00', 'first']])
     eq('an empty morning: the up-by time, or nothing', [wk({ wake: '06:45' }), wk({})], [['06:45', 'typed'], null])
     eq('the afternoon and the night before don’t count', wk({ morning: [row('Seminar', '2026-12-10T16:00'), row('Wake up', '2026-12-10T02:00')] }), null)
