@@ -36,6 +36,11 @@ const gptOnClaudes = { id: 'cg-d', sender: 'chatgpt-exec', recipient: 'all', bod
 assert.equal(replyState(toClaude, [gptOnClaudes], name), 'Sent')
 assert.equal(replyState(toClaude, [{ ...claudeReply, reply_to: 'vk-2' }], name), 'Answered')
 
+// A linked reply sent only to the other executive isn't an answer she can see.
+const sideReply = { id: 'cl-e', sender: 'claude-exec', recipient: 'chatgpt-exec', body: 'Can you take this one?', reply_to: 'vk-1', created_at: later }
+assert.equal(replyState(toBoth, [sideReply], name), 'Sent')
+assert.equal(replyState(toBoth, [{ ...sideReply, recipient: 'vivian' }], name), 'Answered by Claude')
+
 // Held messages say so.
 assert.equal(replyState({ ...toBoth, status: 'held' }, [], name), 'Held')
 
