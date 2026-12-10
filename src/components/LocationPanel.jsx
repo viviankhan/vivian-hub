@@ -32,13 +32,15 @@ export function InboxCard({ items = [], onToday, onDone, onRemove }) {
   return (
     <section style={{ ...card, borderColor: '#F0D2A8', background: '#FFFBF4' }} data-testid="inbox-card">
       <div style={head}>📥 Inbox · {items.length} to do</div>
-      <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>Tasks that needed a place and didn’t happen there.</div>
+      <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
+        {items.every(i => i.reason === 'easier-day') ? 'Plans you set aside for later.' : items.some(i => i.reason === 'easier-day') ? 'Plans that didn’t happen, and ones you set aside for later.' : 'Tasks that needed a place and didn’t happen there.'}
+      </div>
       {items.map(i => (
         <div key={i.id} data-testid="inbox-item" style={{ borderTop: '1px solid #F3E4CF', marginTop: 9, paddingTop: 9 }}>
           <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{i.title}</div>
           <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2, lineHeight: 1.4 }}>
-            {dayWord(i.date)}{i.time ? ` ${i.time12}` : ''} at {short(i.place?.name) || 'its place'}
-            {i.reason === 'elsewhere' ? ` · you were ${i.seen?.name ? `at ${short(i.seen.name)}` : 'somewhere else'}` : ' · you said you didn’t'}
+            {dayWord(i.date)}{i.time ? ` ${i.time12}` : ''}{i.reason === 'easier-day' ? (i.place?.name ? ` at ${short(i.place.name)}` : '') : ` at ${short(i.place?.name) || 'its place'}`}
+            {i.reason === 'elsewhere' ? ` · you were ${i.seen?.name ? `at ${short(i.seen.name)}` : 'somewhere else'}` : i.reason === 'easier-day' ? ' · set aside for an easier day' : ' · you said you didn’t'}
           </div>
           <div style={{ display: 'flex', gap: 6, marginTop: 7, flexWrap: 'wrap' }}>
             <button type="button" data-testid="inbox-today" style={smallBtn(true)} onClick={() => onToday(i)}>Do today</button>

@@ -5,6 +5,19 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'Bloom now uses what you log to look after you: "Have you eaten?", an easier day after a rough stretch, and This week',
+    changes: [
+      'When you log Hungry and no meal is recorded after it, Bloom asks "Have you eaten?" within the next 3 hours. "I ate" puts the meal on your day (you can say what it was), and ends Hungry if it is still on',
+      'If no breakfast or lunch is recorded by 1:30 PM, or no dinner by 7:30 PM, it asks the same. With Bloom closed, a reminder comes at 1:30 PM and 7:45 PM instead. A meal counts if you ticked it, or a note or check-in says you had it. Only on days you used Bloom',
+      'After a rough stretch (two hard days out of the last three, or one and a short night), the first time you open Bloom in the morning it shows what was recorded, what stays on today (people, places, meals, sleep), and the plans that could go to your inbox for later. Nothing moves unless you tap "Move to the inbox", and you can untick any of them. They wait in the inbox with "Do today"',
+      'A hard day here means a low mood logged, or feeling sleepy, sick, in pain or under the weather. Bloom only goes by what you logged',
+      'A "This week" card at the top of How you’re running lists the last seven days as recorded: moods, the night before, meals, what you logged, and plans ticked',
+      'At most two of these a day, only between 8 AM and 10 PM, never after goodnight, and not in your first hour on Bloom. "Not yet" asks once more an hour later; "Not today" stops them for the day',
+      'You can turn all of it off in How you’re running: open it, tap Settings, then Check-ins, "Look after me"',
+    ]
+  },
+  {
+    date: '2026-12-10',
     summary: 'Tasks that overlap are now called out, with a fix, instead of thin bars down the side',
     changes: [
       'When a task starts before the one above it ends, it now says so in a box under its name, for example "Starts before Rise and Shine ends at 7:30 AM". The thin colored bars that used to show this are gone',
