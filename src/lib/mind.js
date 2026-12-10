@@ -27,6 +27,7 @@ export const DEFAULT_MIND_RULES = {
   askCheckins: true,
   askApps: true,             // ask what a long stretch in an app was for, so the time gets a name
   askBody: true,             // ask how your body feels after a low mood or a rough pattern
+  care: true,                // look after you from what you log: "Have you eaten?", an easier day after a rough stretch (lib/care.js)
   sleepNeedHours: 8,        // how much sleep you need before the first thing tomorrow        // offer a mood check-in when the day's behaviour gives a reason to
   missGraceMins: 30,         // how long past its end before a task counts as missed
   askLate: true,
@@ -55,6 +56,7 @@ export function normalizeMind(blob) {
       askMissed: r.askMissed !== false,
       askCheckins: r.askCheckins !== false,
       askBody: r.askBody !== false,
+      care: r.care !== false,
       askApps: r.askApps !== false,
       nightReport: r.nightReport === true,          // an optional evening summary (the read, sleep, phone, songs)
       nightReportHour: num(r.nightReportHour, 17, 23, 21),

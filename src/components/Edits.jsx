@@ -5,6 +5,61 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'Bloom now uses what you log to look after you: "Have you eaten?", an easier day after a rough stretch, and This week',
+    changes: [
+      'When you log Hungry and no meal is recorded after it, Bloom asks "Have you eaten?" within the next 3 hours. "I ate" puts the meal on your day (you can say what it was), and ends Hungry if it is still on',
+      'If no breakfast or lunch is recorded by 1:30 PM, or no dinner by 7:30 PM, it asks the same. With Bloom closed, a reminder comes at 1:30 PM and 7:45 PM instead. A meal counts if you ticked it, or a note or check-in says you had it. Only on days you used Bloom',
+      'After a rough stretch (two hard days out of the last three, or one and a short night), the first time you open Bloom in the morning it shows what was recorded, what stays on today (people, places, meals, sleep), and the plans that could go to your inbox for later. Nothing moves unless you tap "Move to the inbox", and you can untick any of them. They wait in the inbox with "Do today"',
+      'A hard day here means a low mood logged, or feeling sleepy, sick, in pain or under the weather. Bloom only goes by what you logged',
+      'A "This week" card at the top of How you’re running lists the last seven days as recorded: moods, the night before, meals, what you logged, and plans ticked',
+      'At most two of these a day, only between 8 AM and 10 PM, never after goodnight, and not in your first hour on Bloom. "Not yet" asks once more an hour later; "Not today" stops them for the day',
+      'You can turn all of it off in How you’re running: open it, tap Settings, then Check-ins, "Look after me"',
+    ]
+  },
+  {
+    date: '2026-12-10',
+    summary: 'Tasks that overlap are now called out, with a fix, instead of thin bars down the side',
+    changes: [
+      'When a task starts before the one above it ends, it now says so in a box under its name, for example "Starts before Rise and Shine ends at 7:30 AM". The thin colored bars that used to show this are gone',
+      '"Move to 7:30 AM" moves it to when the earlier task ends. If that makes it run into the next task, that one moves along after it too, and the box says so before you tap. Anything with a fixed time stays where it is',
+      'For a repeating task, Bloom asks whether to move it just today or every day it repeats',
+      '"Keep both" is for two things that really do happen at once. Then they are drawn side by side, and the later one says "alongside" and the other task\'s name. Tap that to bring the box back',
+      'When you add or edit a task and its time overlaps another task that day, the editor says which one, above Save. You can still save it',
+      'Undo puts the times back',
+    ]
+  },
+  {
+    date: '2026-12-10',
+    summary: 'The assistant keeps "tomorrow" from last night\'s messages when you send them after midnight',
+    changes: [
+      'Screenshots sent just after midnight lost their date. A "coffee at 9 tomorrow" written on Wednesday evening came back with no day, so the assistant asked you for it',
+      'Now "tomorrow" in a message sent the day before counts as today, and between midnight and 5 AM it does too, because last evening\'s screenshots almost always were',
+      'The assistant now reads when a message in a screenshot was sent (a "Today 8:37 PM" line, an email\'s date, the phone\'s clock) and counts "tomorrow" or a weekday from that day, not from now',
+      'A reply that sets a time for its own meeting, like "when? we can chat about the project" answered with "3:30-4pm", becomes its own appointment instead of being folded into the event around it',
+    ]
+  },
+  {
+    date: '2026-12-10',
+    summary: 'An event can now end after midnight, like Wind down from 11:00 PM to 12:10 AM',
+    changes: [
+      'An end time earlier than the start now means the next day. 11:00 PM to 12:10 AM saves as 1 hour 10 minutes, and under the duration it says "ends 12:10 AM the next day"',
+      'The duration buttons do the same: 11:00 PM plus 2h sets the end to 1:00 AM. Before, the end stopped at 11:59 PM',
+      'The only end time Bloom still turns down is the same time as the start',
+      'A daily event keeps the same overnight length every day. The Calendar and the time shown while you drag a block now read 12:10 AM, not 11:59 PM',
+      'The time left on an overnight event keeps counting after midnight',
+    ]
+  },
+  {
+    date: '2026-12-10',
+    summary: 'The check-in after a low mood is now the same mood and body sheet as the cloud on Today',
+    changes: [
+      'After a low mood, Bloom used to ask "How is your body feeling?" with only a row of body tags. Now it opens the same sheet you get from the cloud on Today: the clouds for your mood, then "In your body or mind?" with your conditions',
+      'Tap a cloud, tap a condition, and "Log both" saves them together. Either one alone is fine too. They are saved exactly as they are from the cloud on Today',
+      'Not now and Not today work as before',
+    ]
+  },
+  {
+    date: '2026-12-10',
     summary: 'Songs that reach ListenBrainz late now still show up on your timeline',
     changes: [
       'Bloom used to read your listening only from just before the newest song it already had. A song that reached ListenBrainz after a later one had already come through, or a check that stopped partway, left a hole in the Songs lane that never filled in',

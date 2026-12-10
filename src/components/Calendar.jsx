@@ -40,7 +40,7 @@ function fmt12(t) {
 function endTimeFrom(start, mins) {
   if (!start || !mins) return ''
   const [h, m] = start.split(':').map(Number)
-  const total = Math.min(h * 60 + m + mins, 23 * 60 + 59)
+  const total = (h * 60 + m + mins) % 1440   // past midnight reads as the next morning's time
   return `${String(Math.floor(total/60)).padStart(2,'0')}:${String(total%60).padStart(2,'0')}`
 }
 

@@ -1,6 +1,7 @@
 // src/components/Commitments.jsx
 import { useState, useEffect } from 'react'
 import { findSlots } from '../lib/scheduler.js'
+import { addClockMinutes, spanMinutes } from '../lib/clockSpan.js'
 import { Icon } from './IconPicker.jsx'
 import { bloomBurst } from '../lib/bloom.js'
 import AddItemModal from './AddItemModal.jsx'
@@ -38,22 +39,10 @@ function fmt12(t) {
   return `${h % 12 || 12}:${String(m).padStart(2,'0')} ${h >= 12 ? 'PM' : 'AM'}`
 }
 
-// Add minutes to a "HH:MM" string, returning "HH:MM" (clamped within a day).
-function addMinutes(time, mins) {
-  if (!time || !mins) return ''
-  const [h, m] = time.split(':').map(Number)
-  let total = h * 60 + m + mins
-  total = Math.max(0, Math.min(total, 23 * 60 + 59))
-  return `${String(Math.floor(total/60)).padStart(2,'0')}:${String(total%60).padStart(2,'0')}`
-}
-// Minutes between two "HH:MM" strings (end - start); null if invalid/negative.
-function diffMinutes(start, end) {
-  if (!start || !end) return null
-  const [sh, sm] = start.split(':').map(Number)
-  const [eh, em] = end.split(':').map(Number)
-  const d = (eh * 60 + em) - (sh * 60 + sm)
-  return d > 0 ? d : null
-}
+// Start/end clock math lives in lib/clockSpan.js: an end earlier than the
+// start runs past midnight into the next day.
+function addMinutes(time, mins) { return mins ? addClockMinutes(time, mins) : '' }
+const diffMinutes = spanMinutes
 // End time for a commitment given its start time + duration.
 function endOf(c) {
   if (!c.time || !c.durationMins) return ''
@@ -228,7 +217,7 @@ function SlotPicker({ scheduled, onPick, onCancel, targetDate, commitmentDuratio
             </div>
           </div>
           {mStart && mEnd && !manualDur && (
-            <div style={{ fontSize:11, color:'#DC2626', marginBottom:8 }}>End time must be after the start time.</div>
+            <div style={{ fontSize:11, color:'#DC2626', marginBottom:8 }}>End time is the same as the start time.</div>
           )}
           {manualDur && (
             <div style={{ fontSize:11, color:'var(--muted)', marginBottom:8 }}>

@@ -2434,16 +2434,20 @@ export default function App() {
     if (go.view) { try { localStorage.setItem('bloom_insights_view2', go.view) } catch {} ; setInsightsNonce(n => n + 1) }
     if (go.tab) setTab(go.tab)
   }
+  const setAsideRef = useRef(null)
   const mindWatch = useMindWatch({
     ready: !loading && placeEventsRead, now: medNow,
     blocked: pendingMeds.length > 0 || pendingAsks.length > 0,
     scheduledOn, planVer, placeStops, placeEvents,
     checkins: wlCheckins, persistCheckins: persistWlCheckins,
     effects: wlEffects, episodes: wlEpisodes, persistEpisodes: persistWlEpisodes, log,
+    persistEffects: persistWlEffects, persistEmotionPrefs: persistWlEmotions, game: wlGame, persistGame: persistWlGame,
     addTask: (c) => addCommitment(c, { silent: true }), openUntimedOn,
     emotionPrefs: wlEmotions, timeLogs, addTimeLog: addTimeLog,
     // "It did happen": tick it, the same as tapping its circle on the timeline.
     markDone: (t) => syncToggle(t.id, t.title, t.cat, t.kind === 'commitment' ? null : t.date, true),
+    // "An easier day?": move a plan to the inbox for later (moveToInbox is set up further down).
+    setAside: (t, reason) => setAsideRef.current?.(t, reason),
   })
   // Custom-art uploads: the Art Studio mutates the in-memory override store
   // (lib/art.js) for an instant re-render, then hands us the whole map to sync.
@@ -2587,6 +2591,12 @@ export default function App() {
     if (t.kind === 'recurring') skipRecurringOccurrence(t.id, t.date, { silent: true })
     else updateCommitment(t.id, { date: null, time: null }, { silent: true })
   }, [skipRecurringOccurrence, updateCommitment])   // eslint-disable-line react-hooks/exhaustive-deps
+  // The easier-day sheet hands over plain timeline items, which carry the start
+  // time as a clock reading rather than "HH:MM".
+  setAsideRef.current = (t, reason) => {
+    const d = new Date(t.startMs), time = Number.isFinite(t.startMs) ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : (t.time || null)
+    return moveToInbox({ ...t, time }, reason)
+  }
   const movingRef = useRef(new Set())
   useEffect(() => {
     for (const t of locReview) {

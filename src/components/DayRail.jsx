@@ -920,8 +920,10 @@ const whenOk = (timed, start, end) => !timed || !end || hhmmMins(end) > hhmmMins
 // A mood (with how healthy and how energetic, the kind of feeling, and why)
 // and a condition in your body or mind (ConditionPart). Either one is enough;
 // pick both and they are logged together, at the same time.
-function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions: options = [], onAddEmotion, onDeleteEmotion,
-  effects = [], episodes = [], byId, onEndEffect, onAddEffect, onDeleteEffect }) {
+// `inSheet` is for when another sheet holds it (the body check in Mind.jsx):
+// it then has no frame or title of its own, and the outer sheet gives those.
+export function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions: options = [], onAddEmotion, onDeleteEmotion,
+  effects = [], episodes = [], byId, onEndEffect, onAddEffect, onDeleteEffect, inSheet = false }) {
   const [start, setStart] = useState(nowHHMM)
   const [end, setEnd] = useState('')
   const [mood, setMood] = useState(null)
@@ -970,8 +972,8 @@ function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions: option
   }
 
   return (
-    <div className="rail-sheet" onClick={(e) => { setArmed(null); e.stopPropagation() }}>
-      <div className="rail-sheet-title">{isToday ? 'How are you, right now?' : `How were you ${onDay(dayName)}?`}</div>
+    <div className={`rail-sheet${inSheet ? ' in-sheet' : ''}`} onClick={(e) => { setArmed(null); e.stopPropagation() }}>
+      {!inSheet && <div className="rail-sheet-title">{isToday ? 'How are you, right now?' : `How were you ${onDay(dayName)}?`}</div>}
       <div className="rail-moods">
         {MOODS.map(m => (
           <button key={m.v} className={`rail-moodpick ${mood === m.v ? 'on' : ''}`} onClick={() => { setMood(m.v); setFine(m.v) }}

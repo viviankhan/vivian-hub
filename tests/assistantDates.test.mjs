@@ -108,5 +108,25 @@ eq('dropped for an instruction that never mentions them', P.keepAskedReminders(w
 eq('kept when asked', P.keepAskedReminders(withLeads, 'add these and remind me 2 hours before')[0].reminders, [1440, 90])
 eq('"alarm" counts as asking', P.keepAskedReminders(withLeads, 'set an alarm the day before')[0].reminders, [1440, 90])
 
+console.log('\n— "tomorrow" in last evening’s messages, read after midnight (Dec 10, 2026) —')
+{
+  const thu = '2026-12-10'
+  eq('"tomorrow" alone is not proof', P.saysToday('tomorrow', thu), false)
+  eq('"tomorrow" read in the small hours', P.saysToday('tomorrow', thu, { lateNight: true }), true)
+  eq('"tomorrow" in a message sent yesterday', P.saysToday('at 9 am tomorrow', thu, { sentOn: '2026-12-09' }), true)
+  eq('"tomorrow" in a message sent today', P.saysToday('tomorrow', thu, { sentOn: thu }), false)
+  const night = [
+    { kind: 'create', title: 'Coffee with Ann', date: thu, dateFrom: 'at 9 am tomorrow', sentOn: '2026-12-09', time: '09:00' },
+    { kind: 'create', title: 'Happy hour', date: thu, dateFrom: 'tomorrow', time: '16:00' },
+    { kind: 'create', title: 'Project chat with Baustin', date: thu, dateFrom: 'tomorrow', time: '15:30' },
+  ]
+  eq('at 12:05 AM all three keep Thursday',
+    P.flagGuessedDates(night, { today: thu, lateNight: true }).map(a => [a.date, !!a.needsDate]),
+    [[thu, false], [thu, false], [thu, false]])
+  eq('at noon only the one sent yesterday keeps it',
+    P.flagGuessedDates(night, { today: thu }).map(a => !!a.needsDate),
+    [false, true, true])
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

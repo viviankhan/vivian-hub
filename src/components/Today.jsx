@@ -12,6 +12,7 @@ import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
 import { elsewhereDuring } from '../lib/placeLog.js'
 import { isFixed, fixedFor, arrivalShifts, wakeShifts, saneMoves, behindPlan } from '../lib/fixed.js'
+import { findClashes, planClashFix, clashesForTime, keepKey } from '../lib/clashes.js'
 import { useHoldDrag, minsAtY, snapMins } from '../lib/holdDrag.js'
 import { firstUseOn } from '../lib/usage.js'
 import { pushDayMoves, dayMovesPulled, DAY_MOVES_EVENT } from '../lib/dayMoves.js'
@@ -458,6 +459,58 @@ function RunOnBars({ bars }) {
         borderTopLeftRadius:b.capTop?3:0, borderTopRightRadius:b.capTop?3:0, borderBottomLeftRadius:b.capBottom?3:0, borderBottomRightRadius:b.capBottom?3:0 }} />
   ))
 }
+// A task that starts before the one above it ends (lib/clashes.js). It says so,
+// and one tap moves it to when that one ends; what it then runs into moves
+// along after it. A repeating task asks first whether to move it just today
+// or on every day it repeats. "Keep both" is for two things that really do
+// happen at once; they are then drawn side by side.
+// clash: { withTitle, until, moves:[{ id, to, name, along, task }], onFix, onKeep }
+function ClashFlag({ clash }) {
+  const [asking, setAsking] = useState(false)
+  const moves = clash.moves || []
+  const main = moves[0] || null
+  const rest = moves.slice(1)
+  const repeating = moves.filter(m => m.task?.isRecurring)
+  const names = (list) => list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : (list[0] || '')
+  const restLine = rest.length === 1
+    ? `${rest[0].name} moves to ${fmtTimeLabel(rest[0].to)} too.`
+    : rest.length > 1 ? `${names(rest.map(m => m.name))} move along too.` : null
+  const fix = () => { if (repeating.length) setAsking(true); else clash.onFix(moves, 'today') }
+  const btn = (primary) => ({ minHeight:34, padding:'6px 12px', borderRadius:10, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:12, fontWeight:700,
+    border: primary ? 'none' : '1px solid #D9B26A', background: primary ? '#9A6214' : 'transparent', color: primary ? 'white' : '#7A4E0E' })
+  return (
+    <div data-testid="clash" role="group" aria-label="Time overlap" onClick={e => e.stopPropagation()}
+      style={{ marginTop:9, padding:'10px 12px', borderRadius:12, background:'rgba(255,246,228,.94)', border:'1px solid #E2B45A', cursor:'default' }}>
+      <div style={{ fontSize:13, fontWeight:700, color:'#6E450C', lineHeight:1.35 }}>
+        Starts before {clash.withTitle} ends at {fmtTimeLabel(clash.until)}
+      </div>
+      {!asking && restLine && <div data-testid="clash-rest" style={{ fontSize:12, color:'#7A5A2A', marginTop:3, lineHeight:1.4 }}>{restLine}</div>}
+      {!asking && !main && <div style={{ fontSize:12, color:'#7A5A2A', marginTop:3, lineHeight:1.4 }}>Both have fixed times.</div>}
+      {asking ? (
+        <>
+          <div data-testid="clash-scope" style={{ fontSize:12.5, color:'#6E450C', marginTop:6, lineHeight:1.4 }}>
+            {names(repeating.map(m => m.name))} {repeating.length > 1 ? 'repeat' : 'repeats'}.
+          </div>
+          <div style={{ display:'flex', flexWrap:'wrap', gap:8, marginTop:8 }}>
+            <button type="button" data-testid="clash-today" onClick={() => { setAsking(false); clash.onFix(moves, 'today') }} style={btn(true)}>Just today</button>
+            <button type="button" data-testid="clash-every" onClick={() => { setAsking(false); clash.onFix(moves, 'every') }} style={btn(false)}>Every day it repeats</button>
+            <button type="button" onClick={() => setAsking(false)} style={{ ...btn(false), border:'none' }}>Cancel</button>
+          </div>
+        </>
+      ) : (
+        <div style={{ display:'flex', flexWrap:'wrap', gap:8, marginTop:8 }}>
+          {main && (
+            <button type="button" data-testid="clash-fix" onClick={fix} style={btn(true)}>
+              {main.id === clash.selfId ? `Move to ${fmtTimeLabel(main.to)}` : `Move ${main.name} to ${fmtTimeLabel(main.to)}`}
+            </button>
+          )}
+          <button type="button" data-testid="clash-keep" onClick={clash.onKeep} style={btn(false)}>Keep both</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 // The bars a row draws for the tasks still running through it. `runners` are
 // the tasks cut short above it ({ color, end }); the row covers [s, e) minutes,
 // drawn on the same scale as every other height (spanHeight).
@@ -989,7 +1042,7 @@ function AnytimeCard({ tasks, categories, isDoneOf, onToggle, onOpen, onManage, 
   )
 }
 
-function TimelineBlock({ onDragTo = null, shownMins = null, runOn = [], sameTimeAs = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
+function TimelineBlock({ onDragTo = null, shownMins = null, runOn = [], sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
   // A repeating task's checklist (meds) starts open: its boxes are the point.
   const [subOpen, setSubOpen] = useState(() => !!task?.isRecurring && (task?.subCount || 0) > 0)
   const catFound = (categories || []).find(x => x.id === task.tag)
@@ -1091,7 +1144,7 @@ function TimelineBlock({ onDragTo = null, shownMins = null, runOn = [], sameTime
       ...(drag ? { transform:`translateY(${drag.dy}px)`, filter:'drop-shadow(0 8px 18px rgba(20,40,60,.22))' } : {}) }}>
       {drag && drag.mins != null && (
         <span data-testid="drag-time" style={{ position:'absolute', top:-14, left:52, zIndex:2, fontSize:12, fontWeight:700, color:'white', background:'var(--forest, #2F4A3A)', padding:'3px 9px', borderRadius:10, whiteSpace:'nowrap', pointerEvents:'none' }}>
-          {fmtTimeLabel(drag.mins)}{task._dur ? ` – ${fmtTimeLabel(Math.min(drag.mins + task._dur, 23 * 60 + 59))}` : ''}
+          {fmtTimeLabel(drag.mins)}{task._dur ? ` – ${fmtTimeLabel((drag.mins + task._dur) % 1440)}` : ''}
         </span>
       )}
       {/* Routine film — a soft wash of the routine's color behind the whole row
@@ -1180,6 +1233,13 @@ function TimelineBlock({ onDragTo = null, shownMins = null, runOn = [], sameTime
               {task.isRecurring && <Icon value="glyph:repeat" size={12} color={isCurrent?'var(--teal)':'#9AA6B2'} />}
               {isOverdue && <span style={{ fontSize:10, color:'#EF4444', fontWeight:700 }}>OVERDUE</span>}
               {isFixed(task) && <span data-testid="fixed-chip" title="Fixed time: stays put when you shift your day" style={{ fontSize:10, color:'#7A6A8E', fontWeight:700, letterSpacing:.3, textTransform:'uppercase', whiteSpace:'nowrap' }}>📌 fixed</span>}
+              {clash && clash.kept && (
+                <button type="button" data-testid="clash-kept" title="Show the overlap again"
+                  onClick={e => { e.stopPropagation(); clash.onUnkeep() }}
+                  style={{ fontSize:10, color:'#7A6A8E', fontWeight:700, letterSpacing:.3, textTransform:'uppercase', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', minWidth:0, border:'none', background:'none', padding:0, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
+                  alongside {clash.withTitle}
+                </button>
+              )}
               {sameTimeAs && (
                 <span data-testid="same-time" style={{ fontSize:10, color:'#7A6A8E', fontWeight:700, letterSpacing:.3, textTransform:'uppercase', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', minWidth:0 }}>
                   same time as {sameTimeAs}
@@ -1214,6 +1274,7 @@ function TimelineBlock({ onDragTo = null, shownMins = null, runOn = [], sameTime
             </div>
           </div>
           {task.note && <div style={{ fontSize:12, color:'var(--muted)', marginTop:3, lineHeight:1.4 }}>{task.note}</div>}
+          {clash && !clash.kept && <ClashFlag clash={clash} />}
           <div style={{ display:'flex', gap:6, marginTop:7, flexWrap:'wrap', alignItems:'center' }}>
             {catLabel && <span style={{ display:'inline-flex', alignItems:'center', gap:3, fontSize:9, padding:'2px 7px', borderRadius:6, background:`${color}1c`, color, fontWeight:700, letterSpacing:.6, textTransform:'uppercase' }}>{catIcon && <Icon value={catIcon} size={11} />}{catLabel}</span>}
             {task.subCount>0 && (
@@ -2439,6 +2500,28 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const renderTimed  = renderTimedAll.filter(t => !companionIds.has(t.id))
   const hasAnytime   = anytimeTasks.length > 0
 
+  // ── Tasks that run into each other (lib/clashes.js) ──────────
+  // Rise and Shine until 7:30 and Walk Prince from 7:15 can't both happen. The
+  // later one says so, with a tap that moves it to when the earlier one ends.
+  // Time blocks hold other things and are left out; so is anything already
+  // shown happening inside another task ("meanwhile", "during this").
+  // Keyed by the row (a task done in pieces has a row for each piece).
+  const rowKey = (t) => t._key || t.id
+  const clashItems = renderTimed.filter(t => !t.isBlock && t._dur > 0)
+    .map(t => ({ id: rowKey(t), taskId: t.id, mins: t._mins, dur: t._dur, fixed: isFixed(t), title: t.title || stripTimePrefix(t.label || '') }))
+  const clashes = findClashes(clashItems)
+  // "Keep both": the pair really does happen at once (Jacob runs the flow while
+  // you're at the reception). Then it is drawn side by side, as before.
+  const [clashKept, setClashKept] = useState(() => { try { return JSON.parse(localStorage.getItem('vivian_clash_kept') || '[]') } catch { return [] } })
+  const saveClashKept = (next) => { setClashKept(next); try { localStorage.setItem('vivian_clash_kept', JSON.stringify(next.slice(-200))) } catch {} }
+  const clashKeyOf = (laterId) => {
+    const c = clashes.get(laterId)
+    if (!c) return null
+    const a = clashItems.find(x => x.id === c.withId), b = clashItems.find(x => x.id === laterId)
+    return a && b ? keepKey(a, b) : null
+  }
+  const isClashKept = (laterId) => { const k = clashKeyOf(laterId); return !!k && clashKept.includes(k) }
+
   // ── Subscribed ("imported") calendar events for this day ──────
   // The events a subscribed calendar dropped on this day, surfaced as
   // unscheduled tasks with a recommended time. A timed event keeps its own
@@ -2638,6 +2721,83 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       localStorage.setItem('vivian_timeshift_' + dateKey, JSON.stringify(prevOverrides))
       commitReverts.forEach(r => updateCommitment && updateCommitment(r.id, r.changes || { time: r.time }))
     })
+  }
+
+  // ── Fix a clash (the button on a flagged task) ───────────────
+  // What a tap would move, from lib/clashes.js: the later task to when the
+  // earlier one ends, and whatever it then runs into after it. Something
+  // already ticked off stays where it is. What sits inside a moved task
+  // ("meanwhile") moves with it by the same amount.
+  const clashPlanFor = (laterId) => {
+    const c = clashes.get(laterId)
+    if (!c) return null
+    const items = clashItems.map(x => {
+      const t = renderTimed.find(r => rowKey(r) === x.id)
+      return { ...x, fixed: x.fixed || (x.id !== laterId && !!t && effectiveDone(t)) }
+    })
+    const plan = planClashFix(items, laterId, c.withId)
+    if (!plan) return null
+    const moves = []
+    for (const m of plan.moves) {
+      const t = renderTimed.find(r => rowKey(r) === m.id)
+      if (!t) return null
+      moves.push({ ...m, task: t, name: t.title || stripTimePrefix(t.label || '') })
+      for (const x of companionsOf.get(t.id) || []) {
+        if (x._during || x._placeholder || x._mins == null || outingHost.has(x.id) || effectiveDone(x)) continue
+        moves.push({ id: x.id, from: x._mins, to: x._mins + (m.to - m.from), task: x, name: x.title || stripTimePrefix(x.label || ''), along: true })
+      }
+    }
+    return moves
+  }
+  // Make the moves. scope 'today' moves a repeating task for this day only (the
+  // day's own time, like a drag); 'every' changes its series time, and drops
+  // any one-day move it had from today on. Undo puts all of it back.
+  const applyClashFix = (moves, scope = 'today') => {
+    if (!moves || !moves.length) return
+    const prevOverrides = timeOverrides
+    const overrides = { ...timeOverrides }
+    const commitReverts = [], seriesReverts = [], seriesSaves = []
+    const moveSlot = slotMover(commitReverts)
+    for (const m of moves) {
+      const t = m.task
+      if (t._slot && updateCommitment) moveSlot(t, m.to)
+      else if (t.isCommitment && updateCommitment) { commitReverts.push({ id: t.id, time: t._time || null }); updateCommitment(t.id, { time: minsToHHMM(m.to) }) }
+      else if (t.isRecurring && scope === 'every' && updateRecurringTask && (recurringTasks || []).some(x => x.id === (t.recurringId || t.id))) {
+        const tmpl = (recurringTasks || []).find(x => x.id === (t.recurringId || t.id))
+        seriesReverts.push(tmpl)
+        seriesSaves.push({ ...tmpl, label: shiftLabelTime(tmpl.label, m.to) })
+        clearOverrideFrom(tmpl.id, dateKey)
+        delete overrides[t.id]
+      } else overrides[t.id] = m.to
+    }
+    setTimeOverrides(overrides)
+    localStorage.setItem('vivian_timeshift_' + dateKey, JSON.stringify(overrides))
+    // One series at a time: each save rewrites the stored list, so two at once
+    // could leave only the second.
+    if (seriesSaves.length) (async () => { for (const t of seriesSaves) await updateRecurringTask(t.id, t) })()
+    const first = moves[0]
+    const others = moves.length - 1
+    if (pushUndo) pushUndo(`moved ${first.name || 'a task'} to ${fmtTimeLabel(first.to)}${others ? ` and ${others} more` : ''}`, () => {
+      setTimeOverrides(prevOverrides)
+      localStorage.setItem('vivian_timeshift_' + dateKey, JSON.stringify(prevOverrides))
+      commitReverts.forEach(r => updateCommitment && updateCommitment(r.id, r.changes || { time: r.time }))
+      if (seriesReverts.length && updateRecurringTask) (async () => { for (const tm of seriesReverts) await updateRecurringTask(tm.id, tm) })()
+    })
+  }
+  const keepClash = (laterId, keep) => {
+    const k = clashKeyOf(laterId)
+    if (!k) return
+    saveClashKept(keep ? [...clashKept.filter(x => x !== k), k] : clashKept.filter(x => x !== k))
+  }
+  // For the editor: would this time run into something on the day? Returns a
+  // plain sentence, or null.
+  const clashNoteFor = ({ id = null, date, time, durationMins, block }) => {
+    if (block || !time || !(durationMins > 0) || date !== dateKey) return null
+    const hits = clashesForTime(clashItems.filter(x => x.taskId !== id), { mins: hhmmToMins(time), dur: durationMins })
+    if (!hits.length) return null
+    const names = hits.slice(0, 3).map(h => `${h.title || 'a task'} (${fmtTimeLabel(h.mins)} – ${fmtTimeLabel(h.mins + h.dur)})`)
+    const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]
+    return `This overlaps ${list}.`
   }
 
   // ── Off work ─────────────────────────────────────────────────
@@ -3994,10 +4154,13 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
             advance(tEnd, colorOf(task), myBand?.id || null)
             // Does the next thing start before this one ends? Then this row stops
             // there and the rest of it runs on beside what follows.
+            // Two tasks that run into each other aren't drawn side by side:
+            // the later one is flagged instead (see clashes above). Only a
+            // pair you chose to keep, or a time block, is drawn alongside.
             let shownMins = null
             if (task._mins != null && task._dur) {
               const later = [
-                ...renderTimed.slice(i + 1).map(t => t._mins),
+                ...renderTimed.slice(i + 1).filter(t => !clashes.has(rowKey(t)) || isClashKept(rowKey(t))).map(t => t._mins),
                 ...blockSegments.filter(sg => !emittedBlocks.has(sg.id)).map(sg => sg.start),
               ].filter(m => m != null && m >= task._mins && m < tEnd)
               const nextAt = later.length ? Math.min(...later) : null
@@ -4009,6 +4172,20 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
             // place it (that happens when "now" falls inside a block's gap).
             const emitNow = wantNow && !nowState.done && i===nowInsertIdx
             if (emitNow) nowState.done = true
+            // This task starts before another ends: say so, with the fix.
+            const clashInfo = clashes.get(rowKey(task))
+            const clashKeptHere = !!clashInfo && isClashKept(rowKey(task))
+            const clashLive = !!clashInfo && !effectiveDone(task) && !isPastDay && !(isToday && task._mins + task._dur <= now)
+            const clashProp = (clashInfo && (clashKeptHere || clashLive)) ? {
+              selfId: rowKey(task),
+              withTitle: clashItems.find(x => x.id === clashInfo.withId)?.title || 'the task before it',
+              until: clashInfo.until,
+              kept: clashKeptHere,
+              moves: clashKeptHere ? [] : (clashPlanFor(rowKey(task)) || []),
+              onFix: (moves, scope) => applyClashFix(moves, scope),
+              onKeep: () => keepClash(rowKey(task), true),
+              onUnkeep: () => keepClash(rowKey(task), false),
+            } : null
             return [...before, (
               <div key={task._key||task.id} data-task-row={task.id} data-start-mins={task._mins ?? ''} data-in-block={inBlockId || ''} className={spotlight===task.id ? 'task-spotlight' : undefined}>
                 {emitNow&&<NowMarker now={now} bandTint={(myBand && (joinHead || prevSameRoutine)) ? myTint : null} bandOpacity={inBlockId ? filmOpacity(task._mins, tEnd, blockById(inBlockId)) : 0.5} outerTints={myOuter}/>}
@@ -4022,6 +4199,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   look={task._mins != null ? taskLook({ startMs: dayStartMs + task._mins * 60000, endMs: dayStartMs + (task._mins + (task._dur || 0)) * 60000 }, wlCheckins) : null}
                   layers={null}
                   sameTimeAs={null}
+                  clash={clashProp}
                   shownMins={shownMins}
                   runOn={rowRunOn}
                   onDragTo={(mins) => dragMoveTo(task, mins)}
@@ -4160,19 +4338,19 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         categories={categories} routines={routines} templates={taskTemplates} labelModel={labelModel}
         onSave={handleAdoptEdited} onSaveRecurring={addRecurringTask} onClose={()=>setImportRow(null)}
         title="Add to my schedule"/>}
-      {addingTask&&<AddItemModal presetDate={dateKey} presetTime={addPreset?.time||''} presetDur={addPreset?.dur||null} presetCat={addPreset?.cat||''} categories={categories} routines={routines} templates={taskTemplates} labelModel={labelModel} onSave={handleAdd} onSaveRecurring={addRecurringTask} onClose={()=>{ setAddingTask(false); setAddPreset(null) }} title="Add to Today"/>}
+      {addingTask&&<AddItemModal presetDate={dateKey} presetTime={addPreset?.time||''} presetDur={addPreset?.dur||null} presetCat={addPreset?.cat||''} categories={categories} routines={routines} templates={taskTemplates} labelModel={labelModel} onSave={handleAdd} onSaveRecurring={addRecurringTask} clashCheck={clashNoteFor} onClose={()=>{ setAddingTask(false); setAddPreset(null) }} title="Add to Today"/>}
       {/* AI assistant: command → plan → confirm → apply. */}
       {pasterOpen&&<AiAssistant categories={categories} tasks={assistantTasks} initialView={pasterOpen}
         onView={v=>setPasterOpen(v)}
         onApply={applyAssistantActions} onClose={()=>setPasterOpen(false)} />}
-      {editing&&<AddItemModal existing={editing} categories={categories} routines={routines} onSave={handleSaveEdit}
+      {editing&&<AddItemModal existing={editing} categories={categories} routines={routines} clashCheck={clashNoteFor} onSave={handleSaveEdit}
         onSaveRecurring={addRecurringTask}
         onDelete={c=>deleteCommitment&&deleteCommitment(c.id)}
         onDuplicate={c=>addCommitment&&addCommitment({ ...c, id:'c-'+Date.now(), text:(c.text||'')+' (copy)', done:false, createdAt:new Date().toISOString() })}
         onMoveToThoughts={c=>moveCommitmentToThoughts&&moveCommitmentToThoughts(c)}
         onSaveToSaved={addTaskTemplate ? (c=>saveTaskToSaved(taskTemplates, addTaskTemplate, c)) : null}
         onClose={()=>setEditing(null)} title="Edit task"/>}
-      {editingRec&&<AddItemModal existingRecurring={editingRec} categories={categories} routines={routines}
+      {editingRec&&<AddItemModal existingRecurring={editingRec} categories={categories} routines={routines} clashCheck={clashNoteFor}
         onSaveToSaved={addTaskTemplate ? (r=>saveTaskToSaved(taskTemplates, addTaskTemplate, r)) : null}
         occurrenceDate={editingRecDate}
         onSaveOccurrence={(origDate, occ, reminderMins)=>{

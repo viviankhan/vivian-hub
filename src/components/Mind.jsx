@@ -20,6 +20,8 @@
 import { nextQuote, daySignals } from '../lib/blobSays.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import MoodPick from './MoodPick.jsx'
+import { MomentSheet } from './DayRail.jsx'
+import { savePhotos } from '../lib/photos.js'
 import { nudgeFor, sleepPlan, bodyAskFor, appAskFor } from '../lib/mind.js'
 import { setSleepPlan } from '../lib/storage.js'
 import MorningSession, { MorningPrompt } from './MorningSession.jsx'
@@ -37,14 +39,15 @@ import { webByDay, deviceLabel } from '../lib/web.js'
 import { webSyncAvailable, getWebSource, saveWebSource, fetchWebVisits, webStatus } from '../lib/webSync.js'
 import { WebConnect, MusicConnect } from './Connections.jsx'
 import { SONG_STATES, fetchRecent, mergePlays, musicByDay, songSigns, suggestTags, fetchListens, readFrom } from '../lib/music.js'
-import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions, startEpisode, isActive } from '../lib/wellness.js'
+import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions, startEpisode, isActive, endEpisode, setEpisodeIntensity, makeEffect, makeEmotion, applyCheckIn, awardPetals } from '../lib/wellness.js'
 import {
   buildMarks, findNight, recentNights, isLateNight, lateStreak, usualBedOffset, fixedNight, withNightFixes,
   justWoke, dayKeyOf, shiftDay, atHour, fmtClock, fmtOffset, srcWord, clockOffsetMins,
 } from '../lib/sleep.js'
 import { normalizeMind, pruneMind, missedTasks, isStudy, lateArrivals, nextPrompt, promptAbout } from '../lib/mind.js'
 import { repeatPatterns } from '../lib/patterns.js'
-import { mealGaps, SLOTS as MEAL_SLOTS } from '../lib/meals.js'
+import { mealGaps, SLOTS as MEAL_SLOTS, isMealTitle } from '../lib/meals.js'
+import { dayFacts, roughStretch, easierDay, careFor, carePushes, weekView, isHunger, MEALS as CARE_MEALS, MEAL_NAMES, hmText as careHm } from '../lib/care.js'
 import { goodnightDue, upcomingGoodnights, sleepClock, sleepAskMs, dayRecap, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
 import { setExtraReminders } from '../lib/notifications.js'
 import { confidentGlyph } from '../lib/glyphs.jsx'
@@ -70,6 +73,7 @@ export function useMindWatch({
   scheduledOn, planVer = null, placeStops = [], placeEvents = [],
   checkins = [], persistCheckins, effects = null, episodes = [], log = [],
   emotionPrefs = null, timeLogs = [], addTimeLog, markDone, persistEpisodes = null, addTask = null, openUntimedOn = null,
+  persistEffects = null, persistEmotionPrefs = null, game = null, persistGame = null, setAside = null,
 }) {
   // ── The synced blob ──────────────────────────────────────────
   const [mind, setMind_] = useState(null)
@@ -486,6 +490,55 @@ export function useMindWatch({
     })))
   }, [!!mind, nightQueueKey])   // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ── Looking after you (lib/care.js) ──────────────────────────
+  // What was recorded each of the last seven days, and from it: "Have you
+  // eaten?", an easier day after a rough stretch, and the week card.
+  const careTexts = useCallback((d) => [
+    ...(checkins || []).filter(c => c.note && dayKeyOf(Date.parse(c.ts)) === d).map(c => ({ at: Date.parse(c.ts), text: c.note })),
+    ...(episodes || []).filter(e => e.note && dayKeyOf(Date.parse(e.start)) === d).map(e => ({ at: Date.parse(e.start), text: e.note })),
+  ], [checkins, episodes])
+  const careFx = useMemo(() => [...((effects && effects.length) ? effects : DEFAULT_EFFECTS)], [effects])
+  const careWeek = useMemo(() => {
+    const scheduledOn = scheduledRef.current
+    if (!mind || !scheduledOn || !ready) return []
+    return Array.from({ length: 7 }, (_, i) => shiftDay(today, i - 6)).map(date => ({
+      ...dayFacts({ date, items: scheduledOn(date), texts: careTexts(date), checkins, episodes, effects: careFx, now }),
+      items: date === today ? scheduledOn(date) : null,
+    }))
+  }, [!!mind, ready, planVer, today, checkins, episodes, careFx, careTexts, Math.floor(now / 600000)])   // eslint-disable-line react-hooks/exhaustive-deps
+  const careToday = careWeek.length ? careWeek[careWeek.length - 1] : null
+  // Did you use Bloom today: a tick, a mood, or a condition.
+  const careActive = !!careToday && ((careToday.items || []).some(t => t.hasRecord && !t.assumed) || careToday.moods.length > 0
+    || (episodes || []).some(e => dayKeyOf(Date.parse(e.start)) === today))
+  const careHungry = useMemo(() => {
+    const ids = new Set(careFx.filter(isHunger).map(f => f.id))
+    const t = (episodes || []).filter(e => ids.has(e.effectId)).map(e => Date.parse(e.start)).filter(ms => Number.isFinite(ms) && dayKeyOf(ms) === today && ms <= now)
+    return t.length ? { at: Math.max(...t) } : null
+  }, [careFx, episodes, today, now])
+  const careMealSince = useCallback((ms) => {
+    const items = careToday?.items || []
+    if (items.some(t => t.done && !t.assumed && isMealTitle(t.title) && t.startMs >= ms - 15 * 60000)) return true
+    return careTexts(today).some(x => x.at >= ms && CARE_MEALS.some(sl => sl.said.test(x.text)))
+  }, [careToday, careTexts, today])
+  const careAside = useMemo(() => (careToday?.items ? easierDay(careToday.items.filter(t => !t.block), now).aside : []), [careToday, Math.floor(now / 600000)])   // eslint-disable-line react-hooks/exhaustive-deps
+  const careRough = useMemo(() => roughStretch({ facts: careWeek.slice(-3), today, lastNight }), [careWeek, today, lastNight])
+  const [careSnooze, setCareSnooze] = useState(0)
+  const careAsk = useMemo(() => {
+    if (!mind || careSnooze > now) return null
+    if (now - (mind.since || now) < 3600000) return null
+    return careFor({
+      today, now, answered: mind.answered, on: rules.care, saidGoodnight: nightSeen(today),
+      todayFacts: careToday, hungry: careHungry, mealSince: careMealSince, rough: careRough, aside: setAside ? careAside : [], active: careActive,
+    })
+  }, [mind, careSnooze, now, today, rules.care, nightSeen, careToday, careHungry, careMealSince, careRough, careAside, careActive, setAside])
+  // The meal asks, queued for later today so they reach you with Bloom closed.
+  const carePushKey = careToday ? `${rules.care}|${today}|${careActive}|${JSON.stringify(careToday.meals)}|${Object.keys(mind?.answered || {}).filter(k => k.startsWith(`care:${today}:`)).join(',')}` : ''
+  useEffect(() => {
+    if (!mind) return
+    setExtraReminders('care', carePushes({ today, now: Date.now(), answered: mind.answered, on: rules.care, todayFacts: careToday, active: careActive, base: import.meta.env.BASE_URL || '/' }))
+  }, [!!mind, carePushKey])   // eslint-disable-line react-hooks/exhaustive-deps
+  const careWeekView = useMemo(() => weekView({ facts: careWeek, nights }), [careWeek, nights])
+
   let overlay = null
   if (session) overlay = <MorningSession mantra={rules.mantra} minutes={rules.morningMins} music={rules.music} onDone={doneMorning} onClose={() => setSession(false)} />
   else if (morningDue) overlay = <MorningPrompt minutes={rules.morningMins} onBegin={beginMorning} onSkip={skipMorning} />
@@ -564,13 +617,64 @@ export function useMindWatch({
     overlay = <NightReport read={read} today={today} lastNight={lastNight} use={usage[today] || null} songs={music[today] || null} onClose={close} />
   }
   if (!overlay && bodyAsk && !blocked && !morningDue && !session) {
-    const fx = (effects && effects.length ? effects : DEFAULT_EFFECTS).filter(f => !f.hidden)
-    overlay = <BodySheet key={bodyAsk.key} ask={bodyAsk} effects={fx} running={(id) => isActive(episodes, id)}
-      onSave={(ids) => { let next = episodes; for (const id of ids) if (!isActive(next, id)) next = startEpisode(next, id, new Date(), bodyAsk.kind === 'low' ? 'After a low mood' : 'Bloom asked'); if (next !== episodes) persistEpisodes(next); markAnswered(bodyAsk.keys) }}
+    // The same mood-and-body sheet the cloud on Today opens, and it writes the
+    // same records: a check-in for the mood, a running condition for the body.
+    const fxList = effects && effects.length ? effects : DEFAULT_EFFECTS
+    const logBody = (picked) => {
+      const out = bodyRecords({ ...picked, today, episodes, checkins, game, savePhotos })
+      if (out.episodes) persistEpisodes(out.episodes)
+      if (out.checkins && persistCheckins) persistCheckins(out.checkins)
+      if (out.game && persistGame) persistGame(out.game)
+      markAnswered(bodyAsk.keys)
+    }
+    overlay = <BodySheet key={bodyAsk.key} ask={bodyAsk} options={options} effects={fxList} episodes={episodes}
+      onLog={logBody}
+      onEndEffect={(id) => persistEpisodes(endEpisode(episodes, id))}
+      onAddEffect={persistEffects ? (draft) => { if (draft && (draft.name || '').trim()) persistEffects([...fxList, makeEffect(draft)]) } : undefined}
+      onDeleteEffect={persistEffects ? (id) => persistEffects(fxList.map(f => (f.id === id ? { ...f, hidden: true } : f))) : undefined}
+      onAddEmotion={persistEmotionPrefs ? (name, color) => {
+        const nm = (name || '').trim(), prefs = emotionPrefs || { custom: [], hidden: [] }
+        if (!nm || options.some(e => e.name.toLowerCase() === nm.toLowerCase())) return
+        persistEmotionPrefs({ custom: [...(prefs.custom || []), makeEmotion(nm, color)], hidden: prefs.hidden || [] })
+      } : undefined}
+      onDeleteEmotion={persistEmotionPrefs ? (id) => {
+        const prefs = emotionPrefs || { custom: [], hidden: [] }
+        persistEmotionPrefs({ custom: prefs.custom || [], hidden: [...new Set([...(prefs.hidden || []), id])] })
+      } : undefined}
       onLater={() => setSnoozedUntil(Date.now() + SNOOZE_MS)}
       onNever={() => markAnswered([...bodyAsk.keys, `body:${today}:off`])} />
   }
+
+  // Looking after you comes last: after every question Bloom is already asking.
+  if (!overlay && careAsk && !blocked && !morningDue && !session) {
+    const later = () => {
+      // "Not yet" asks once more an hour on; the second time it is an answer.
+      const again = `${careAsk.key}:later`
+      if (again in (mind.answered || {})) markAnswered(careAsk.keys); else markAnswered([again])
+      setCareSnooze(Date.now() + 3600000)
+    }
+    if (careAsk.kind === 'eat') {
+      overlay = <EatSheet key={careAsk.key} ask={careAsk}
+        onAte={(what) => {
+          const d = new Date(), hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+          const name = MEAL_NAMES[careAsk.slot] || 'Snack'
+          if (addTask) addTask({ id: 'c-ate-' + d.getTime().toString(36), text: what ? `${name}: ${what}` : name, date: today, time: hhmm, durationMins: 20, cat: '', done: true, description: 'From “Have you eaten?”', createdAt: d.toISOString() })
+          // Hungry, if it is still running, is over.
+          const hungerIds = careFx.filter(isHunger).map(f => f.id)
+          if (persistEpisodes) { let next = episodes || []; for (const id of hungerIds) if ((next || []).some(e => e.effectId === id && !e.end)) next = endEpisode(next, id); if (next !== episodes) persistEpisodes(next) }
+          markAnswered(careAsk.keys)
+        }}
+        onLater={later}
+        onNever={() => markAnswered([...careAsk.keys, `care:${today}:eat-off`])} />
+    } else if (careAsk.kind === 'easy') {
+      overlay = <EasierDaySheet key={careAsk.key} ask={careAsk} keep={easierDay((careToday?.items || []).filter(t => !t.block), now).keep} aside={careAside}
+        onAside={(picked) => { for (const t of picked) { try { setAside?.(t, 'easier-day') } catch {} } markAnswered(careAsk.keys) }}
+        onKeep={() => markAnswered(careAsk.keys)}
+        onNever={() => markAnswered([...careAsk.keys, `care:${today}:off`])} />
+    }
+  }
   const card = mind ? (<>
+    {rules.care && <WeekCare week={careWeekView} today={today} />}
     <MindCard read={read} days={days} today={today} lastNight={lastNight} usualBed={usualBedOffset(nights)}
       rules={rules} sessions={sessions} music={music} songTags={songTags || {}} onTagSong={tagSong}
       web={web} webSource={webSource} onWebSource={async (v) => { const err = await saveWebSource(v); await loadWeb(); return err }}
@@ -650,39 +754,173 @@ function AppAskSheet({ ask, before, onSave, onSkip, onLater, onNever }) {
   )
 }
 
-// ── "How is your body feeling?" ────────────────────────────────
-// Tap what applies (it starts that condition now, the same as logging it from
-// the blob), or say it's fine. Nothing is required.
-function BodySheet({ ask, effects, running, onSave, onLater, onNever }) {
-  const [picked, setPicked] = useState([])
-  const toggle = (id) => setPicked(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]))
+// What the body check writes, the same records the cloud on Today writes: a
+// running condition for the body (with its words, photos and strength), and a
+// check-in for the mood, paid the same as one from the cloud. Returns only the
+// lists that changed.
+export function bodyRecords({ mood, condition, today, episodes = [], checkins = [], game = null, now = new Date(), savePhotos = (p) => p || [] }) {
+  const out = {}
+  if (condition && condition.effectId) {
+    const id = condition.effectId
+    let next = startEpisode(episodes, id, now, String(condition.note || '').trim(), savePhotos(condition.photos))
+    if (condition.intensity) next = setEpisodeIntensity(next, id, condition.intensity)
+    if (next !== episodes) out.episodes = next
+  }
+  if (mood && mood.mood != null) {
+    const entry = {
+      id: 'ci-' + now.getTime().toString(36), date: today, mood: mood.mood,
+      ...(mood.fine != null && mood.fine !== mood.mood ? { moodFine: mood.fine } : {}), ...(mood.health != null ? { health: mood.health } : {}),
+      energy: mood.energy != null ? Math.round(mood.energy * 10) / 10 : 3,
+      emotions: mood.emotions || [], note: String(mood.note || '').trim(), photos: savePhotos(mood.photos),
+      ts: now.toISOString(), via: 'body',
+    }
+    const before = (checkins || []).filter(c => c.date === today).length
+    out.checkins = [...(checkins || []), entry]
+    if (game) {
+      if (before === 0) out.game = applyCheckIn(game, { key: today, hasReflection: entry.note.length > 0 }).game
+      else if (before < 5) out.game = awardPetals(game, 3)
+    }
+  }
+  return out
+}
+
+// ── Mind and body, after a low mood or a rough day ─────────────
+// The cloud's own sheet from Today (DayRail.jsx MomentSheet), held in a sheet
+// of Bloom's: tap a cloud, tap a condition, log both at once. Either one alone
+// is enough, and nothing is required.
+export function BodySheet({ ask, options, effects, episodes, onLog, onEndEffect, onAddEffect, onDeleteEffect, onAddEmotion, onDeleteEmotion, onLater, onNever }) {
+  const byId = useMemo(() => new Map(effects.map(f => [f.id, f])), [effects])
   return (
     <div className="mind-scrim">
-      <div className="mind-sheet" role="dialog" aria-label="How is your body feeling?" data-testid="body-sheet">
-        <div className="mind-kicker">Body check</div>
-        <div className="mind-title">How is your body feeling?</div>
-        <div className="mind-sub" data-testid="body-reason">{ask.reason} A rough stretch often comes with something physical. Tap anything that applies.</div>
-        <div className="rail-emos" style={{ marginTop: 10 }}>
-          {effects.map(f => {
-            const on = picked.includes(f.id), going = running(f.id)
-            return (
-              <button key={f.id} type="button" className={`rail-emo ${on || going ? 'on' : ''}`} aria-pressed={on || going} disabled={going} data-testid="body-chip"
-                style={on || going ? { borderColor: f.color, background: `color-mix(in srgb, ${f.color} 16%, #fff)` } : undefined}
-                onClick={() => toggle(f.id)}>
-                <span className="rail-emo-dot" style={{ background: f.color }} />{f.name}{going ? ' · already on' : ''}
-              </button>
-            )
-          })}
-        </div>
-        <button type="button" className="rail-log" data-testid="body-save" onClick={() => onSave(picked)}>
-          {picked.length ? `Log ${picked.length === 1 ? 'it' : 'these'}` : 'Body feels fine'}
-        </button>
+      <div className="mind-sheet" role="dialog" aria-label="How are you, mind and body?" data-testid="body-sheet">
+        <div className="mind-kicker">Check-in</div>
+        <div className="mind-title">How are you, mind and body?</div>
+        {ask.reason && <div className="mind-sub" data-testid="body-reason">{ask.reason}</div>}
+        <div style={{ height: 10 }} />
+        <MomentSheet inSheet onClose={onLater} onLog={onLog} timed={false} isToday dayName="today"
+          emotions={options} onAddEmotion={onAddEmotion} onDeleteEmotion={onDeleteEmotion}
+          effects={effects} episodes={episodes} byId={byId}
+          onEndEffect={onEndEffect} onAddEffect={onAddEffect} onDeleteEffect={onDeleteEffect} />
         <div className="mind-links">
           <button type="button" className="mind-link" data-testid="body-later" onClick={onLater}>Not now</button>
           <button type="button" className="mind-link" data-testid="body-never" onClick={onNever}>Not today</button>
         </div>
       </div>
     </div>
+  )
+}
+
+// ── "Have you eaten?" (lib/care.js) ───────────────────────────
+// What was recorded, the question, and one tap to say you ate. A few words
+// about what it was are optional. The answer goes on the day as a finished
+// meal, so the rest of Bloom counts it.
+function EatSheet({ ask, onAte, onLater, onNever }) {
+  const [what, setWhat] = useState('')
+  return (
+    <div className="mind-scrim">
+      <div className="mind-sheet" role="dialog" aria-label="Have you eaten?" data-testid="eat-sheet">
+        <div className="mind-kicker">Meals</div>
+        <div className="mind-title">Have you eaten?</div>
+        {ask.reason && <div className="mind-sub" data-testid="eat-reason">{ask.reason}</div>}
+        <input className="rail-emo-input" style={{ width: '100%', marginTop: 10, boxSizing: 'border-box' }} value={what} maxLength={60} data-testid="eat-what"
+          placeholder="What was it? (only if you want to)" onChange={e => setWhat(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter') onAte(what.trim()) }} />
+        <button type="button" className="rail-log" data-testid="eat-yes" onClick={() => onAte(what.trim())}>I ate</button>
+        <div className="mind-links">
+          <button type="button" className="mind-link" data-testid="eat-later" onClick={onLater}>Not yet</button>
+          <button type="button" className="mind-link" data-testid="eat-never" onClick={onNever}>Not today</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── An easier day (lib/care.js) ───────────────────────────────
+// The morning after a rough stretch: what was logged, today's plans that stay
+// (people, places, meals, sleep), and the ones that could go to the inbox for
+// later. Nothing moves until you tap the button; untick anything to keep it.
+function EasierDaySheet({ ask, keep = [], aside = [], onAside, onKeep, onNever }) {
+  const [on, setOn] = useState(() => new Set(aside.map(t => t.key)))
+  const picked = aside.filter(t => on.has(t.key))
+  const flip = (k) => setOn(prev => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n })
+  const time = (t) => fmtClock(t.startMs)
+  return (
+    <div className="mind-scrim">
+      <div className="mind-sheet" role="dialog" aria-label="An easier day?" data-testid="easy-sheet">
+        <div className="mind-kicker">This morning</div>
+        <div className="mind-title">An easier day?</div>
+        {(ask.lines || []).map(l => <div key={l} className="mind-sub" data-testid="easy-line">{l}</div>)}
+        {keep.length > 0 && (<>
+          <div className="mind-kicker" style={{ marginTop: 12 }}>Still on today</div>
+          <div className="care-list">{keep.map(t => <div key={t.key} className="care-row keep"><span>{time(t)}</span><b>{t.title}</b></div>)}</div>
+        </>)}
+        <div className="mind-kicker" style={{ marginTop: 12 }}>Could go to your inbox for later</div>
+        <div className="care-list">
+          {aside.map(t => (
+            <label key={t.key} className="care-row" data-testid="easy-item">
+              <input type="checkbox" checked={on.has(t.key)} onChange={() => flip(t.key)} />
+              <span>{time(t)}</span><b>{t.title}</b>
+            </label>
+          ))}
+        </div>
+        <button type="button" className="rail-log" data-testid="easy-aside" disabled={!picked.length} onClick={() => onAside(picked)}>
+          {picked.length ? `Move ${picked.length} to the inbox` : 'Nothing picked'}
+        </button>
+        <div className="mind-links">
+          <button type="button" className="mind-link" data-testid="easy-keep" onClick={onKeep}>Keep today as it is</button>
+          <button type="button" className="mind-link" data-testid="easy-never" onClick={onNever}>No more today</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── This week (lib/care.js weekView) ──────────────────────────
+// The last seven days as recorded, one row a day: moods, the night before,
+// meals, conditions, plans done. No reading into it.
+const MOOD_WORD = { 1: 'Rough', 2: 'Low', 3: 'Okay', 4: 'Good', 5: 'Great' }
+function WeekCare({ week, today }) {
+  const [open, setOpen_] = useState(() => { try { return localStorage.getItem('bloom_week_care_open') === '1' } catch { return false } })
+  const setOpen = (v) => { setOpen_(v); try { localStorage.setItem('bloom_week_care_open', v ? '1' : '0') } catch {} }
+  if (!week || !week.rows.length) return null
+  const t = week.totals
+  const head = [
+    t.checkins ? `${t.checkins} check-in${t.checkins === 1 ? '' : 's'}` : 'No check-ins',
+    t.lowDays ? `${t.lowDays} low day${t.lowDays === 1 ? '' : 's'}` : '',
+    t.avgSleep != null ? `about ${careHm(t.avgSleep)} a night` : '',
+  ].filter(Boolean).join(' · ')
+  const moodText = (r) => (r.moods.length ? [...new Set(r.moods.map(m => MOOD_WORD[Math.round(m)]).filter(Boolean))].join(', ') : '—')
+  const nightText = (n) => {
+    if (!n) return '—'
+    if (n.noSleep) return 'no sleep seen'
+    const a = n.bedMs ? fmtClock(n.bedMs) : '?', b = n.wakeMs ? fmtClock(n.wakeMs) : '?'
+    return `${a}–${b}${Number.isFinite(n.sleepMins) ? ` · ${careHm(n.sleepMins)}` : ''}`
+  }
+  const mealText = (m) => { const had = ['breakfast', 'lunch', 'dinner'].filter(k => m?.[k]); return had.length ? had.map(k => k[0].toUpperCase() + k.slice(1)).join(', ') : 'none recorded' }
+  return (
+    <section className="mind-card" data-testid="week-care">
+      <button type="button" className="mind-card-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="mind-card-line">{open ? <span className="mind-card-quiet">This week, as recorded</span> : <><b>This week</b> · {head}</>}</span>
+        <span className="mind-caret" style={{ transform: open ? 'rotate(180deg)' : 'none' }} aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <div className="mind-card-body">
+          <div className="mind-sub">{head}.</div>
+          {[...week.rows].reverse().map(r => (
+            <div key={r.date} className={`care-day ${r.low ? 'low' : ''}`} data-testid="week-care-day" data-date={r.date}>
+              <div className="care-day-name">{r.date === today ? 'Today' : r.day}</div>
+              <div className="care-day-facts">
+                <span><i>Mood</i>{moodText(r)}</span>
+                <span><i>Night before</i>{nightText(r.night)}</span>
+                <span><i>Meals</i>{mealText(r.meals)}</span>
+                {r.conditions.length > 0 && <span><i>Logged</i>{r.conditions.join(', ')}</span>}
+                {r.planned > 0 && <span><i>Plans</i>{r.done} of {r.planned} ticked</span>}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
   )
 }
 
@@ -1352,20 +1590,22 @@ function MindSettings({ rules, onRules, onGoodnight, liftLines = null, onLiftLin
   }, [focus])
   const [mantra, setMantra] = useState(rules.mantra)
   const [words, setWords] = useState(rules.studyWords.join(', '))
-  const asks = ['askCheckins', 'askMissed', 'askLate', 'askBody', 'askApps', 'askLateNights'].filter(k => rules[k]).length
+  const asks = ['askCheckins', 'askMissed', 'askLate', 'askBody', 'askApps', 'askLateNights', 'care'].filter(k => rules[k]).length
   const pm = rules.nightReportHour > 12 ? rules.nightReportHour - 12 : rules.nightReportHour
   const webSum = webStatus(webSource).word
   const musicSum = lastfm?.lb ? `ListenBrainz · ${lastfm.lb}` : 'Not connected'
   const go = (id) => setOpen(id)
   return (
     <div className="mind-settings" data-testid="mind-settings-panel" ref={panel}>
-      <Section id="ask" open={open} onOpen={go} testid="ms-ask" title="Check-ins" summary={`${asks} of 6 on`}>
+      <Section id="ask" open={open} onOpen={go} testid="ms-ask" title="Check-ins" summary={`${asks} of 7 on`}>
         <Toggle on={rules.askCheckins} onChange={v => onRules({ askCheckins: v })}
           more="When the day gives a reason: late phone use, long video, back from the gym, nothing logged, or up too late for tomorrow.">Mood check-ins</Toggle>
         <Toggle on={rules.askMissed} onChange={v => onRules({ askMissed: v })}>After a missed plan</Toggle>
         <Toggle on={rules.askLate} onChange={v => onRules({ askLate: v })}>When I arrive late</Toggle>
         <Toggle on={rules.askBody} onChange={v => onRules({ askBody: v })}
           more="Asks how your body feels after a low mood, or when the day shows a rough pattern: late-night phone, hours of video, little sleep, missed plans.">Body check after a rough day</Toggle>
+        <Toggle on={rules.care} onChange={v => onRules({ care: v })}
+          more="“Have you eaten?” when you log hungry, or when no meal is recorded by the afternoon or evening; an easier day after a rough stretch, with plans you can move to the inbox; and This week. At most twice a day, 8 AM to 10 PM, never after goodnight.">Look after me</Toggle>
         <Toggle on={rules.askApps} onChange={v => onRules({ askApps: v })}
           more="After 15 minutes or more in one app, Bloom asks what it was for and logs the time under that name.">Name long app sessions</Toggle>
         <Toggle on={rules.askLateNights} onChange={v => onRules({ askLateNights: v })}
