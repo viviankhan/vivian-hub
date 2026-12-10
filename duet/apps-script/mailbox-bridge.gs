@@ -5,6 +5,8 @@
 // - It brings DUET's current facts back into this sheet: the Projects tab, the Delivery tab
 //   (each of Vivian's chat messages, its linked replies and when each reached DUET) and a new
 //   State line in the Briefing tab whenever the state changes.
+// - It saves a private copy of each photo Vivian attaches in the DUET chat into a "DUET photos"
+//   folder in her own Drive, and lists them in the Photos tab, so ChatGPT can look at them.
 // It only touches this sheet and only sends rows written by chatgpt-exec. It proves who is
 // calling with Vivian's own Google sign-in token; there is no password in this script.
 
@@ -75,6 +77,7 @@ function bringStateBack() {
     (facts.delivery || []).map(r => r.concat([stamp])))
 
   const props = PropertiesService.getScriptProperties()
+  savePhotos(facts.photos || [], props)
   if (facts.state && facts.state.at && props.getProperty('stateAt') !== facts.state.at) {
     tab('Briefing').appendRow([facts.state.at, 'claude-exec', 'STATE. ' + facts.state.text])
     props.setProperty('stateAt', facts.state.at)
@@ -95,4 +98,59 @@ function replaceTab(name, head, rows) {
   range.setValues(all)
   const extra = sheet.getLastRow() - all.length
   if (extra > 0) sheet.getRange(all.length + 1, 1, extra, Math.max(head.length, sheet.getLastColumn())).clearContent()
+}
+
+// Each photo is copied once. The Photos tab lists message id, the photo's name in DUET and its
+// Drive link. The folder stays private to Vivian; nothing is shared. Drive is reached through
+// its own web API with the narrow "files this script made" permission, not the whole Drive.
+function savePhotos(photos, props) {
+  const saved = JSON.parse(props.getProperty('photos') || '{}')
+  let changed = false
+  for (const p of photos) {
+    if (saved[p.path]) continue
+    const res = UrlFetchApp.fetch(p.url, { muteHttpExceptions: true })
+    if (res.getResponseCode() !== 200) continue
+    const name = p.message_id + '-' + p.path.split('/').pop()
+    const file = driveUpload(res.getBlob(), name, photoFolder(props))
+    if (!file) continue
+    saved[p.path] = { message_id: p.message_id, name: name, link: file.webViewLink }
+    changed = true
+  }
+  if (!changed) return
+  const keep = Object.keys(saved).slice(-500)
+  const kept = {}
+  keep.forEach(k => { kept[k] = saved[k] })
+  props.setProperty('photos', JSON.stringify(kept))
+  replaceTab('Photos', ['message_id', 'photo', 'drive_link'], keep.map(k => [kept[k].message_id, kept[k].name, kept[k].link]))
+}
+
+function drive(method, url, payload, contentType) {
+  const res = UrlFetchApp.fetch(url, {
+    method: method,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+    contentType: contentType || 'application/json',
+    payload: payload,
+    muteHttpExceptions: true,
+  })
+  if (res.getResponseCode() >= 300) { console.log('Drive: ' + res.getResponseCode() + ' ' + res.getContentText().slice(0, 200)); return null }
+  return JSON.parse(res.getContentText())
+}
+
+function photoFolder(props) {
+  const id = props.getProperty('photoFolder')
+  if (id && drive('get', 'https://www.googleapis.com/drive/v3/files/' + id + '?fields=id,trashed')) return id
+  const folder = drive('post', 'https://www.googleapis.com/drive/v3/files',
+    JSON.stringify({ name: 'DUET photos', mimeType: 'application/vnd.google-apps.folder' }))
+  props.setProperty('photoFolder', folder.id)
+  return folder.id
+}
+
+function driveUpload(blob, name, folderId) {
+  const boundary = 'duet' + Date.now()
+  const meta = JSON.stringify({ name: name, parents: [folderId] })
+  const head = Utilities.newBlob('--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + meta +
+    '\r\n--' + boundary + '\r\nContent-Type: ' + blob.getContentType() + '\r\n\r\n').getBytes()
+  const tail = Utilities.newBlob('\r\n--' + boundary + '--').getBytes()
+  return drive('post', 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink',
+    head.concat(blob.getBytes()).concat(tail), 'multipart/related; boundary=' + boundary)
 }

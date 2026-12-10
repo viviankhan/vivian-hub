@@ -3,6 +3,7 @@
 // so the public web address shows nothing to anyone else.
 import { createClient } from '@supabase/supabase-js'
 import { demoData } from './demo.js'
+import { photoPath, shrink } from './images.js'
 
 const URL_ = import.meta.env.VITE_SUPABASE_URL
 const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -91,7 +92,7 @@ export function newMessageId(prefix = 'vk') {
   return `${prefix}-${t}-${tail}`
 }
 
-export async function sendMessage({ id, to, project, subject, body, priority = 'normal', replyTo = null }) {
+export async function sendMessage({ id, to, project, subject, body, priority = 'normal', replyTo = null, attachments = [] }) {
   const row = {
     id: id || newMessageId('vk'),
     sender: 'vivian',
@@ -104,8 +105,36 @@ export async function sendMessage({ id, to, project, subject, body, priority = '
     channel: 'app',
     status: 'new',
   }
+  if (attachments.length) row.attachments = attachments
   if (demo) { demoStore.messages.push({ ...row, created_at: new Date().toISOString() }); return row }
   return check(await supabase.from('duet_messages').insert(row).select().single())
+}
+
+// Stores the photos for one message, privately, and answers the list the message keeps:
+// where each one is stored and its size.
+export async function uploadPhotos(messageId, files) {
+  if (demo) return files.map(f => ({ path: URL.createObjectURL(f), type: f.type, demo: true }))
+  const { data } = await supabase.auth.getUser()
+  if (!data?.user) throw new Error('Not signed in')
+  const out = []
+  for (const [i, file] of files.entries()) {
+    const { blob, type, width, height } = await shrink(file)
+    const path = photoPath(data.user.id, messageId, i, type)
+    check(await supabase.storage.from('duet-images').upload(path, blob, { contentType: type, upsert: true }))
+    out.push({ path, type, width, height })
+  }
+  return out
+}
+
+// A link to show a stored photo. Links expire after an hour, so each is kept for 50 minutes.
+const photoLinks = new Map()
+export async function photoUrl(path) {
+  if (demo) return path
+  const kept = photoLinks.get(path)
+  if (kept && kept.until > Date.now()) return kept.url
+  const { signedUrl } = check(await supabase.storage.from('duet-images').createSignedUrl(path, 3600))
+  photoLinks.set(path, { url: signedUrl, until: Date.now() + 50 * 60000 })
+  return signedUrl
 }
 
 async function logEvent(kind, summary, project_id = null) {

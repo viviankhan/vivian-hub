@@ -2,7 +2,9 @@
 // instead of an old copy. The Mailbox bridge script (running as Vivian) calls this once a minute
 // and writes three tabs: Projects (each project as DUET has it), Delivery (each of Vivian's chat
 // messages with its id, when it was stored, and each linked reply with its times) and Briefing
-// (the current State line, added again only when it changes).
+// (the current State line, added again only when it changes). For photos Vivian attached in the
+// chat it also hands over links that expire after an hour, so the script can save a private
+// copy in her own Drive, where ChatGPT can read it.
 // Who may call: only a Google sign-in token for Vivian's own Google account (DUET_OWNER_EMAIL).
 // It only reads; nothing in DUET changes.
 
@@ -43,7 +45,7 @@ Deno.serve(async req => {
     const since = new Date(Date.now() - 48 * 3600e3).toISOString()
     const [projects, messages, control] = await Promise.all([
       read('duet_projects?select=id,name,status,chatgpt_manager,claude_engineer,next_actions,outstanding,current_state,updated_at,sort&order=sort.asc,id.asc'),
-      read(`duet_messages?select=id,sender,recipient,channel,created_at,mirrored_at,reply_to&created_at=gte.${since}&order=created_at.asc&limit=1000`),
+      read(`duet_messages?select=id,sender,recipient,channel,created_at,mirrored_at,reply_to,attachments&created_at=gte.${since}&order=created_at.asc&limit=1000`),
       read('duet_control?select=briefing_state,briefing_state_at,usage_pct,usage_noted_at,chatgpt_usage_pct,chatgpt_usage_noted_at,doorbell_state&limit=1'),
     ])
 
@@ -62,10 +64,25 @@ Deno.serve(async req => {
         delivery.push([...base, r.id, r.sender, r.recipient, utc(r.created_at), utc(reached(r)), r.channel])
     }
 
+    // Links for her photos, so the script can copy each one into Drive once.
+    const photos: Record<string, string>[] = []
+    for (const m of messages.filter((m: Record<string, unknown>) => m.sender === 'vivian'))
+      for (const a of (m.attachments || []) as Record<string, string>[]) {
+        const res = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/duet-images/${a.path}`, {
+          method: 'POST',
+          headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ expiresIn: 3600 }),
+        })
+        if (!res.ok) continue
+        const { signedURL } = await res.json()
+        photos.push({ message_id: m.id as string, path: a.path, type: a.type || 'image/jpeg', url: `${SUPABASE_URL}/storage/v1${signedURL}` })
+      }
+
     const c = control[0] || {}
     return reply({
       projects: projectRows,
       delivery,
+      photos,
       state: c.briefing_state ? { text: c.briefing_state, at: utc(c.briefing_state_at) } : null,
       usage: { claude_pct: c.usage_pct, claude_at: utc(c.usage_noted_at), chatgpt_pct: c.chatgpt_usage_pct, chatgpt_at: utc(c.chatgpt_usage_noted_at) },
     })

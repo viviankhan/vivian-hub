@@ -5,12 +5,32 @@ import { replyTimes } from './schedule.js'
 import { claudeWaitingLine, usageLines } from './doorbell.js'
 import { makeDraft } from './draft.js'
 import { recognizerFor, joinSpoken, listen } from './voice.js'
+import { MAX_PHOTOS } from './images.js'
 import { answeredBy, expectedFrom, replyState } from './replies.js'
 import * as api from './api.js'
 import { Chip, ago, when, health, label } from './ui.jsx'
 
 const short = id => api.who(id).replace('Executive ', '')
 const sideTalkKey = 'duet.showSideTalk'
+
+// A stored photo in a message. Tapping it opens it full size.
+function Photo({ item }) {
+  const [src, setSrc] = useState(null)
+  const [lost, setLost] = useState(false)
+  useEffect(() => {
+    let live = true
+    api.photoUrl(item.path).then(u => live && setSrc(u)).catch(() => live && setLost(true))
+    return () => { live = false }
+  }, [item.path])
+  if (lost) return <div className="bubble-photo empty">Photo couldn't load</div>
+  if (!src) return <div className="bubble-photo empty">Photo</div>
+  return (
+    <a href={src} target="_blank" rel="noreferrer">
+      <img className="bubble-photo" src={src} alt="Photo" loading="lazy"
+        style={item.width && item.height ? { aspectRatio: `${item.width} / ${item.height}` } : undefined} />
+    </a>
+  )
+}
 
 // A long block of text shows its first part, with "Show more" to open the rest.
 function Clamp({ text, limit = 360 }) {
@@ -70,6 +90,21 @@ export function Chat({ data, act, go }) {
   const [listening, setListening] = useState(false)
   const [voiceLine, setVoiceLine] = useState('')
   const stopVoice = useRef(null)
+  // Photos waiting to go with the next message, each with a preview.
+  const [pics, setPics] = useState([])
+  const picker = useRef(null)
+  const addPics = e => {
+    const files = Array.from(e.target.files || []).filter(f => f.type.startsWith('image/') || !f.type)
+    e.target.value = ''
+    if (!files.length) return
+    setPics(p => [...p, ...files.map(file => ({ file, preview: URL.createObjectURL(file) }))].slice(0, MAX_PHOTOS))
+    setFailed(false)
+    draft.current.edited()
+  }
+  const dropPic = i => {
+    setPics(p => { URL.revokeObjectURL(p[i].preview); return p.filter((_, j) => j !== i) })
+    draft.current.edited()
+  }
   useEffect(() => () => stopVoice.current?.(), [])
 
   const shown = messages.filter(m => IN_CHAT(m) || (sideTalk && m.sender !== 'vivian')).slice(-150)
@@ -128,15 +163,21 @@ export function Chat({ data, act, go }) {
   // typed is lost if the phone drops the connection.
   const send = async () => {
     const text = body.trim()
-    if (!text || draft.current.busy) return
+    if ((!text && !pics.length) || draft.current.busy) return
     if (listening) stopVoice.current?.()
     setSending(true)
     setFailed(false)
     stick.current = true
-    const result = await draft.current.send(text, id => api.sendMessage({ id, to, body: text }))
+    const files = pics.map(p => p.file)
+    const result = await draft.current.send(text || 'photo', async id => {
+      const attachments = files.length ? await api.uploadPhotos(id, files) : []
+      return api.sendMessage({ id, to, body: text, attachments })
+    })
     setSending(false)
     if (result === 'sent') {
       setBody('')
+      pics.forEach(p => URL.revokeObjectURL(p.preview))
+      setPics([])
       if (box.current) box.current.style.height = 'auto'
       act(async () => {}).catch(() => {})
     } else if (result === 'failed') setFailed(true)
@@ -185,6 +226,9 @@ export function Chat({ data, act, go }) {
                 {s === 'me' && m.recipient !== 'all' && <div className="bubble-name">To {TO[m.recipient] || short(m.recipient)}</div>}
                 <div className={`bubble bubble-${s} ${between ? 'aside' : ''}`}>
                   {m.subject && <div className="bubble-subject">{m.subject}</div>}
+                  {m.attachments?.length > 0 && (
+                    <div className="bubble-photos">{m.attachments.map(a => <Photo key={a.path} item={a} />)}</div>
+                  )}
                   <Clamp text={m.body} />
                   {m.status === 'held' && m.notes && <div className="small warn">{m.notes.trim()}</div>}
                 </div>
@@ -208,7 +252,22 @@ export function Chat({ data, act, go }) {
           ))}
         </div>
       )}
+      {pics.length > 0 && (
+        <div className="pic-tray">
+          {pics.map((p, i) => (
+            <div key={p.preview} className="pic">
+              <img src={p.preview} alt={`Photo ${i + 1} to send`} />
+              {!sending && <button aria-label={`Remove photo ${i + 1}`} onClick={() => dropPic(i)}>×</button>}
+            </div>
+          ))}
+        </div>
+      )}
       <div className="composer">
+        <input ref={picker} type="file" accept="image/*" multiple hidden onChange={addPics} />
+        <button className="attach" aria-label="Add photos" disabled={sending || pics.length >= MAX_PHOTOS}
+          onPointerDown={e => e.preventDefault()} onClick={() => picker.current?.click()}>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+        </button>
         <button className="to-pill" aria-label="Who this goes to" onClick={() => setPicking(p => !p)}>
           {to === 'all' ? 'Both' : TO[to]}
         </button>
@@ -222,7 +281,7 @@ export function Chat({ data, act, go }) {
               : <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>}
           </button>
         )}
-        <button className="send" aria-label="Send" disabled={!body.trim() || sending}
+        <button className="send" aria-label="Send" disabled={(!body.trim() && !pics.length) || sending}
           onPointerDown={e => e.preventDefault()} onClick={send}>{sending ? '…' : '↑'}</button>
       </div>
     </div>
