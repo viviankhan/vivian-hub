@@ -453,9 +453,9 @@ function ActionCard({ a, categories, titleOf, onEdit, onRemove, onChange }) {
       {a.kind === 'create' && a.inboxUnsure && onChange && (
         // The request asked for the Inbox, but not clearly for this task: she chooses.
         <div role="group" aria-label="Where this task goes" data-testid="assistant-where" style={{ marginTop:7, display:'flex', flexWrap:'wrap', gap:6, alignItems:'center' }}>
-          <span style={{ fontSize:11.5, color:'var(--muted)' }}>Where should this go?</span>
+          <span style={{ fontSize:11.5, color:'var(--muted)', flexBasis:'100%' }}>Where should this go? The Inbox is for one-off tasks with no day yet.</span>
           <button type="button" data-testid="assistant-where-inbox" onClick={() => onChange(intoInbox(a))} style={{ ...small, color:'var(--forest)' }}>Add to Inbox</button>
-          <button type="button" data-testid="assistant-where-day" onClick={() => { const next = { ...a }; delete next.inboxUnsure; onChange(next) }} style={{ ...small, color:'var(--forest)' }}>Add to schedule</button>
+          <button type="button" data-testid="assistant-where-day" onClick={() => { const next = { ...a }; delete next.inboxUnsure; onChange(next) }} style={{ ...small, color:'var(--forest)' }}>{a.date ? `Add to schedule · ${prettyDate(a.date)}` : 'Add to schedule'}</button>
         </div>
       )}
       {chips.length > 0 && (
@@ -508,7 +508,9 @@ function QueueItem({ item, categories, titleOf, onAccept }) {
   const undated = actions.filter(a => a && a.needsDate).length
   const ready = item.status === STATUS.READY
   const working = item.status === STATUS.PENDING || item.status === STATUS.RUNNING
-  const canAccept = ready && actions.length > 0 && editingIdx === null && undated === 0
+  // A task asking "Where should this go?" waits for the answer before anything is added.
+  const unsure = actions.filter(a => a && a.inboxUnsure).length
+  const canAccept = ready && actions.length > 0 && editingIdx === null && undated === 0 && unsure === 0
 
   const setActions = (next) => updatePlan(item.id, { ...plan, actions: next })
   const statusPill = working
@@ -569,6 +571,11 @@ function QueueItem({ item, categories, titleOf, onAccept }) {
         {editingIdx === null && undated > 0 && (
           <div style={{ fontSize:11.5, color:'#B4341F', marginTop:4, lineHeight:1.45 }}>
             Set a date for the {undated === 1 ? 'item' : `${undated} items`} marked ⚠ (or remove {undated === 1 ? 'it' : 'them'}) to accept — so nothing lands on the wrong day.
+          </div>
+        )}
+        {editingIdx === null && unsure > 0 && (
+          <div data-testid="assistant-where-needed" style={{ fontSize:11.5, color:'#B4341F', marginTop:4, lineHeight:1.45 }}>
+            Choose where {unsure === 1 ? 'the task' : `the ${unsure} tasks`} asking “Where should this go?” {unsure === 1 ? 'goes' : 'go'} to accept.
           </div>
         )}
         <div style={{ display:'flex', gap:8, marginTop:10 }}>

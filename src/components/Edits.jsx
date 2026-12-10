@@ -12,6 +12,9 @@ const EDIT_LOG = [
       'In Saved tasks, an Inbox task has "Schedule…", which picks a day as well as a time. If you asked for a day when you made it, that day shows under its name ("For Thu, Dec 10") and Schedule… starts there',
       '"✓ Already done" is now "Mark done today", and the sheet closes after it',
       'The 📥 Inbox folder is always there. It says "When you schedule a task, it leaves the Inbox." Empty, it says "Your Inbox is empty. Tasks without a date will appear here." A search with no results says "No tasks match \'…\'."',
+      'When you schedule an Inbox task it asks "When should it start?", and the button says exactly what will happen: "Schedule for Thu, Dec 10 at 9:00 AM". The day you asked for is kept with its year, so it is right even weeks later. Older tasks that only have the day in their notes show it as written and start on today',
+      'The assistant tells similar tasks apart ("Read chapter 1" and "Read chapter 2"). If it isn\'t sure where one goes, or you said "saved task" (which could mean a reusable copy), the card asks "Where should this go? The Inbox is for one-off tasks with no day yet." with the day it suggested on "Add to schedule", and Accept waits until you choose',
+      'Undo after "Mark done today" now puts the task back in your Inbox, unticked, with the same wait as before',
       'The celebration card now reads "Done after 8 days in your Inbox." It sits in the lower part of the screen, above the More button, and has its own Undo, which only ever undoes that task (ticking something else while it shows takes it away), and a "Dismiss celebration" button, and has no flowers if your phone is set to reduce motion',
     ]
   },

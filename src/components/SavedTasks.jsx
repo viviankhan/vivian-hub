@@ -30,19 +30,15 @@ import { savedFolders, savedGroups, inboxShown, SEARCH_AT } from '../lib/savedTa
 const pad = (n) => String(n).padStart(2, '0')
 const nowHHMM = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}` }
 const nice = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return `${h % 12 || 12}:${pad(m)} ${h < 12 ? 'AM' : 'PM'}` }
-// The day an Inbox task was asked for, from "For Thu, Dec 10." at the start of
-// its notes (lib/parseEvent.js intoInbox writes it): { label, date } or null.
-// The year is the next one that date falls in, from a week ago on.
-const MONTHS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec']
-export function askedDay(item, today = new Date()) {
-  const m = /^For ((?:[A-Z][a-z]{2}, )?([A-Z][a-z]{2}) (\d{1,2}))\./.exec(String(item?.description || ''))
-  if (!m) return null
-  const mon = MONTHS.indexOf(m[2].toLowerCase()), day = Number(m[3])
-  if (mon < 0 || !day) return null
-  const from = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 7)
-  let d = new Date(today.getFullYear(), mon, day)
-  if (d < from) d = new Date(today.getFullYear() + 1, mon, day)
-  return { label: m[1], date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
+// The day an Inbox task was asked for: { label, date } or null. The assistant
+// keeps it with its year (`forDate`). An older task only has it in its notes
+// ("For Thu, Dec 10.", no year): that shows as written, and Schedule… starts
+// on today (date null), since the year can't be known.
+const dayLabel = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+export function askedDay(item) {
+  if (item?.forDate && /^\d{4}-\d{2}-\d{2}$/.test(item.forDate)) return { label: dayLabel(item.forDate), date: item.forDate }
+  const m = /^For ((?:[A-Z][a-z]{2}, )?[A-Z][a-z]{2} \d{1,2})\./.exec(String(item?.description || ''))
+  return m ? { label: m[1], date: null } : null
 }
 const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
 const durText = (m) => (!m ? '' : m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${Math.floor(m / 60)}h`)
@@ -95,7 +91,7 @@ export default function SavedTasks({ templates = [], unscheduled = [], inbox = [
   const Row = ({ kind, item }) => {
     const hint = kind === 'inbox' ? askedDay(item) : null
     return (
-    <button type="button" className="saved-row" data-testid="saved-row" onClick={() => { setPick({ kind, item }); setOther(false); setFiling(false); setTime(nowHHMM()); setDay(hint && hint.date >= todayISO() ? hint.date : todayISO()) }}>
+    <button type="button" className="saved-row" data-testid="saved-row" onClick={() => { setPick({ kind, item }); setOther(false); setFiling(false); setTime(nowHHMM()); setDay(hint?.date && hint.date >= todayISO() ? hint.date : todayISO()) }}>
       <span className="saved-ico" style={{ background: item.color || '#C9D3DE' }}>{item.icon ? <Icon value={item.icon} size={16} color="#fff" /> : (item.text || item.title || '?').slice(0, 1).toUpperCase()}</span>
       <span className="saved-name">{item.text || item.title}{hint && <span className="saved-for" data-testid="saved-for">For {hint.label}</span>}</span>
       {(item.durationMins || item._dur) ? <span className="saved-dur">{durText(item.durationMins || item._dur)}</span> : null}
@@ -163,7 +159,7 @@ export default function SavedTasks({ templates = [], unscheduled = [], inbox = [
           </div>
         </>) : (<>
           <div className="mind-ask">{name}</div>
-          <div className="mind-sub">{pick.item.durationMins || pick.item._dur ? `${durText(pick.item.durationMins || pick.item._dur)}. ` : ''}{asked ? `For ${asked.label}. ` : ''}When does it start?</div>
+          <div className="mind-sub">{pick.item.durationMins || pick.item._dur ? `${durText(pick.item.durationMins || pick.item._dur)}. ` : ''}{asked ? `For ${asked.label}. ` : ''}{pick.kind === 'inbox' ? 'When should it start?' : 'When does it start?'}</div>
           {other && pick.kind === 'inbox' && (
             <input type="date" className="rail-emo-input" data-testid="saved-date" aria-label="Day" value={day} onChange={e => setDay(e.target.value)} style={{ width: '100%', boxSizing: 'border-box', margin: '10px 0 2px', fontSize: 16 }} />
           )}
@@ -173,7 +169,7 @@ export default function SavedTasks({ templates = [], unscheduled = [], inbox = [
           <div className="saved-actions">
             {!other
               ? <button type="button" className="rail-log" data-testid="saved-now" onClick={() => place(nowHHMM())}>Start now</button>
-              : <button type="button" className="rail-log" data-testid="saved-at" disabled={!time || (pick.kind === 'inbox' && !day)} onClick={() => place(time, day)}>{pick.kind === 'inbox' && day && day !== todayISO() ? `Put it on ${new Date(day + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} at ${time ? nice(time) : '…'}` : `Put it at ${time ? nice(time) : '…'}`}</button>}
+              : <button type="button" className="rail-log" data-testid="saved-at" disabled={!time || (pick.kind === 'inbox' && !day)} onClick={() => place(time, day)}>{pick.kind === 'inbox' ? `Schedule for ${day ? dayLabel(day) : '…'} at ${time ? nice(time) : '…'}` : `Put it at ${time ? nice(time) : '…'}`}</button>}
             {!other && <button type="button" className="saved-alt" data-testid="saved-other" onClick={() => setOther(true)}>{pick.kind === 'inbox' ? 'Schedule…' : 'Different time'}</button>}
             {!other && pick.kind === 'inbox' && onInboxDone && <button type="button" className="saved-alt" data-testid="saved-inbox-done" onClick={finish}>Mark done today</button>}
             <button type="button" className="saved-alt" data-testid="saved-cancel" onClick={() => (other ? setOther(false) : setPick(null))}>{other ? 'Back' : 'Cancel'}</button>

@@ -3261,6 +3261,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           description: a.description || '', subtasks, done: wasDone || (loggedPast && isOver(a)), person: null, prepMin: null,
           ...(typeof fixed === 'boolean' ? { fixed } : {}),
           icon: a.icon || null, color: a.color || null,
+          ...(a.inbox && a.forDate ? { forDate: a.forDate } : {}),   // the day asked for, kept for scheduling it
           createdAt: new Date().toISOString(),
         }
         if (addCommitment) addCommitment(commitment)

@@ -116,12 +116,16 @@ export function applyRepeatDefaults(actions) {
 // Something given a time, or a repeating task, is never moved: a time she gave
 // is kept.
 export const INBOX_WORDS = /\b(in(to)? (my |the )?inbox|inbox task|inbox\/saved|saved task|no (day|date) yet)\b/i
+// "Saved task" on its own may mean a reusable copy, not the Inbox, so those
+// parts ask instead of moving anything (ChatGPT, #22).
+const INBOX_SURE = /\b(in(to)? (my |the )?inbox|inbox task|inbox\/saved|no (day|date) yet)\b/i
 const SHORT_DAY = (date) => new Date(date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 export function intoInbox(a) {
   if (!a || a.kind !== 'create') return a
   const day = a.date ? `For ${SHORT_DAY(a.date)}.` : ''
   const description = day && !String(a.description || '').includes(day) ? [day, a.description].filter(Boolean).join(' ') : (a.description || '')
-  const out = { ...a, inbox: true, date: '', time: '', repeat: null, description }
+  // The day she asked for, with its year, so it can be offered when she schedules it.
+  const out = { ...a, inbox: true, date: '', time: '', repeat: null, description, ...(a.date ? { forDate: a.date } : {}) }
   delete out.needsDate; delete out.guessedToday; delete out.inboxUnsure
   return out
 }
@@ -130,32 +134,50 @@ function requestParts(command) {
   return String(command || '').split(/[.;!?\n]+|,\s*(?:and\s+|then\s+)?|\s+and\s+(?=(?:add|put|make|schedule|create|also|then)\b)|\s+but\s+/i)
     .map(x => x.trim()).filter(Boolean)
 }
-// The words of a title worth matching ("File notes" → file, note).
-function titleWords(title) {
-  return String(title || '').toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 3 && !/^(the|and|for|with|my|to)$/.test(w)).map(w => w.slice(0, 4))
+// The words worth matching: lower case, plurals folded ("notes" → note),
+// numbers kept whole, so "chapter 1" and "chapter 2" stay apart.
+const STOP = new Set(['the', 'and', 'for', 'with', 'my', 'to', 'a', 'an', 'in', 'on', 'of', 'it', 'at'])
+function words(text) {
+  return String(text || '').toLowerCase().split(/[^a-z0-9]+/)
+    .filter(w => w && !STOP.has(w) && (w.length >= 3 || /\d/.test(w)))
+    .map(w => (w.length > 3 && w.endsWith('s') && !/\d/.test(w)) ? w.slice(0, -1) : w)
 }
-function namesTask(part, a) {
-  const words = titleWords(a.title)
-  if (!words.length) return false
-  const hay = String(part).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(w => w.slice(0, 4))
-  return words.some(w => hay.includes(w))
+// Which task a part of the request is about: the one most of whose title
+// words it says. Two tasks tied for that: it's not clear (`ties`).
+function partNames(part, creates) {
+  const hay = new Set(words(part))
+  const scored = creates.map(a => {
+    const w = words(a.title)
+    return { a, score: w.length ? w.filter(x => hay.has(x)).length / w.length : 0 }
+  })
+  const best = Math.max(0, ...scored.map(x => x.score))
+  if (best === 0) return { one: null, ties: [] }
+  const top = scored.filter(x => x.score === best).map(x => x.a)
+  return top.length === 1 ? { one: top[0], ties: [] } : { one: null, ties: top }
 }
 export function markInboxAsks(actions, command = '') {
   const creates = (actions || []).filter(a => a && a.kind === 'create')
-  const parts = requestParts(command)
-  const asks = parts.filter(p => INBOX_WORDS.test(p))
-  // An Inbox part that names none of the tasks is about all of them.
-  const forAll = asks.length > 0 && asks.some(p => !creates.some(a => namesTask(p, a)))
+  const parts = requestParts(command).map(p => ({ text: p, asks: INBOX_WORDS.test(p), sure: INBOX_SURE.test(p), ...partNames(p, creates) }))
+  const asks = parts.filter(p => p.asks)
+  // An Inbox part that is about none of the tasks is about all of them.
+  const forAll = asks.some(p => !p.one && !p.ties.length)
   return (actions || []).map(a => {
     if (!a || a.kind !== 'create') return a
     const keep = !!a.time || !!a.repeat
     if (a.inbox) { if (!keep) return intoInbox(a); const out = { ...a }; delete out.inbox; return out }
     if (!asks.length || keep) return a
-    const mine = parts.filter(p => namesTask(p, a))
-    if (mine.some(p => INBOX_WORDS.test(p)) || forAll) return intoInbox(a)
-    if (mine.length) return a
-    if (creates.length === 1) return intoInbox(a)
-    return { ...a, inboxUnsure: true }
+    const unsure = { ...a, inboxUnsure: true }
+    // The parts asking for the Inbox that are about this task: by name, or
+    // by naming no task at all (about every one), or the only task there is.
+    const mine = parts.filter(p => p.one === a)
+    const about = mine.some(p => p.asks) ? mine.filter(p => p.asks)
+      : asks.some(p => p.ties.includes(a)) ? null
+      : forAll ? asks.filter(p => !p.one && !p.ties.length)
+      : mine.length ? []
+      : creates.length === 1 ? asks : null
+    if (about === null) return unsure            // could be this task or another: ask
+    if (!about.length) return a                  // named only where the Inbox wasn't asked for
+    return about.some(p => p.sure) ? intoInbox(a) : unsure   // only "saved task": ask
   })
 }
 

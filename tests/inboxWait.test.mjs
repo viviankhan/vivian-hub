@@ -54,6 +54,7 @@ const planned = [
 const out = P.readPlan(200, { summary: 's', actions: planned }, { command: ask, day: '2026-12-09' }).actions
 assert.deepEqual(out.map(a => [a.inbox, a.date, a.time, a.durationMins]), [[true, '', '', 20], [true, '', '', 20]], 'both go to the Inbox, 20 minutes each')
 assert.equal(out[0].description, 'For Thu, Dec 10.', 'the day she named is kept in the notes')
+assert.equal(out[0].forDate, '2026-12-10', 'and kept with its year, for scheduling it')
 assert.equal(out[1].description, 'For Thu, Dec 10. Both stations')
 assert.ok(out.every(a => !a.needsDate), 'nothing is flagged as missing a date')
 
@@ -90,4 +91,22 @@ console.log('inboxWait: ok')
     { kind: 'create', title: 'Order gloves', date: '2026-12-10', time: '' },
   ], 'Refill LN2 inbox task, and the tips tomorrow')
   assert.deepEqual(u.map(a => [!!a.inbox, !!a.inboxUnsure]), [[true, false], [false, true]], 'a task no part names is asked about, not moved')
+}
+
+// Titles that share words are told apart (ChatGPT, #22).
+{
+  const two = [
+    { kind: 'create', title: 'Read chapter 1', date: '2026-12-10', time: '' },
+    { kind: 'create', title: 'Read chapter 2', date: '2026-12-10', time: '' },
+  ]
+  const r = P.markInboxAsks(two, 'Put Read chapter 1 in my inbox, and add Read chapter 2 to tomorrow')
+  assert.deepEqual(r.map(a => [a.title, !!a.inbox, a.date, !!a.inboxUnsure]), [['Read chapter 1', true, '', false], ['Read chapter 2', false, '2026-12-10', false]], 'only chapter 1 goes to the Inbox')
+  const tie = P.markInboxAsks(two, 'Put read chapter in my inbox')
+  assert.deepEqual(tie.map(a => [!!a.inbox, !!a.inboxUnsure]), [[false, true], [false, true]], 'a part that matches both equally: ask about each')
+}
+
+// "Saved task" alone may mean a reusable copy: it asks instead (ChatGPT, #22).
+{
+  const r = P.markInboxAsks([{ kind: 'create', title: 'Bus ride', date: '2026-12-10', time: '' }], 'make bus ride a saved task')
+  assert.deepEqual([!!r[0].inbox, !!r[0].inboxUnsure, r[0].date], [false, true, '2026-12-10'], 'asks, and keeps the day it proposed')
 }

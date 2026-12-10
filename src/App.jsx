@@ -1905,7 +1905,7 @@ export default function App() {
   }, [])
 
   const addCommitment = useCallback(async (c, opts = {}) => {
-    const { description: desc0, note: noteIn, subtasks, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, fixed, recordValues, extraSlots, during, startExact: _shownExact, ...core } = c   // startExact: display-only (commitmentsView), never stored
+    const { description: desc0, note: noteIn, subtasks, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, fixed, recordValues, extraSlots, during, forDate, startExact: _shownExact, ...core } = c   // startExact: display-only (commitmentsView), never stored
     // Scheduling an item into time that's already over — a day that's gone, or
     // earlier today with its end already passed — means it happened: land it
     // already checked off (a real completion that counts toward progress),
@@ -1935,8 +1935,8 @@ export default function App() {
       // More time slots on the same day — the task was worked on in pieces
       // (e.g. 9–10 and 11–1). The row's own time is the first slot.
       const hasSlots = Array.isArray(extraSlots) && extraSlots.length > 0
-      const extra = { ...(hasCats ? { cats } : {}), ...(color ? { color } : {}), ...(icon ? { icon } : {}), ...(location ? { location } : {}), ...(startedAt ? { startedAt } : {}), ...(block ? { block: true } : {}), ...(routine ? { routine } : {}), ...(autoComplete ? { autoComplete: true } : {}), ...(typeof fixed === 'boolean' ? { fixed } : {}), ...(hasRecord ? { recordValues } : {}), ...(hasSlots ? { extraSlots } : {}), ...(cleanDuring(during).length ? { during: cleanDuring(during) } : {}) }
-      if ((description && description.trim()) || (subtasks && subtasks.length) || hasCats || color || icon || location || startedAt || block || routine || autoComplete || typeof fixed === 'boolean' || hasRecord || hasSlots || cleanDuring(during).length) {
+      const extra = { ...(hasCats ? { cats } : {}), ...(color ? { color } : {}), ...(icon ? { icon } : {}), ...(location ? { location } : {}), ...(startedAt ? { startedAt } : {}), ...(block ? { block: true } : {}), ...(routine ? { routine } : {}), ...(autoComplete ? { autoComplete: true } : {}), ...(typeof fixed === 'boolean' ? { fixed } : {}), ...(hasRecord ? { recordValues } : {}), ...(hasSlots ? { extraSlots } : {}), ...(cleanDuring(during).length ? { during: cleanDuring(during) } : {}), ...(forDate ? { forDate } : {}) }
+      if ((description && description.trim()) || (subtasks && subtasks.length) || hasCats || color || icon || location || startedAt || block || routine || autoComplete || typeof fixed === 'boolean' || hasRecord || hasSlots || cleanDuring(during).length || forDate) {
         setCommitmentMeta_(prev => {
           const next = { ...prev, [created.id]: { description: description || '', subtasks: backfillDone ? (subtasks || []).map(x => ({ ...x, done: true })) : (subtasks || []), ...extra } }
           setCommitmentMeta(next).catch(reportSaveError)
@@ -2016,7 +2016,9 @@ export default function App() {
     const beforeSubLen = Array.isArray(beforeMeta.subtasks) ? beforeMeta.subtasks.length : 0
     // Given a day after waiting in the Inbox, or taken off its day: keep when
     // the wait started, so finishing it later can say how long it waited.
-    const waitFrom = inboxSinceOnChange(beforeC, beforeMeta, core)
+    // An undo putting a task back in the Inbox passes the wait it had (or null:
+    // counted from when it was made), so the wait comes back as it was.
+    const waitFrom = ('inboxSince' in changes) ? { inboxSince: changes.inboxSince || null, inboxLeft: null } : inboxSinceOnChange(beforeC, beforeMeta, core)
     const meaningful =
       coreKeys.some(k => k !== 'done') ||
       (description !== undefined && (beforeMeta.description || '') !== (description || '')) ||
@@ -2722,6 +2724,7 @@ export default function App() {
       autoComplete: commitmentMeta[c.id]?.autoComplete ?? false,
       fixed: commitmentMeta[c.id]?.fixed,
       recordValues: commitmentMeta[c.id]?.recordValues ?? null,
+      forDate: commitmentMeta[c.id]?.forDate ?? null,
     }))
     publishInboxTasks(list, {
       schedule: (id, changes) => {
@@ -2734,9 +2737,18 @@ export default function App() {
       },
       // Finished without ever being scheduled: it lands on today, checked off.
       done: (t) => {
+        const waited = commitmentMetaRef.current[t.id]?.inboxSince || null
         updateCommitment(t.id, { date: dayKey(Date.now()), time: null }, { silent: true })
         syncToggle(t.id, t.text, t.cat, null, true)
         clearMissed(t.id)
+        // Undo puts it all back: unticked, no day, and the same Inbox wait. The
+        // entry syncToggle just made is changed in place, so the celebration's
+        // Undo (which holds that entry) does the same.
+        const entry = undoStackRef.current[undoStackRef.current.length - 1]
+        if (entry && entry.label.includes(t.text || 'task')) entry.undo = () => {
+          syncToggle(t.id, t.text, t.cat, null, false)
+          updateCommitment(t.id, { date: null, time: null, inboxSince: waited }, { silent: true })
+        }
       },
       remove: (id) => { deleteCommitment(id); clearMissed(id) },
     })
