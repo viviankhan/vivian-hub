@@ -6,10 +6,12 @@
 import { useState, useRef, useEffect } from 'react'
 import { Glyph } from '../lib/glyphs.jsx'
 import { ICONS } from '../lib/iconset.js'
+import { emojiGlyphId } from '../lib/emojiGlyph.js'
 
-const QUICK_EMOJIS = ['☀️','🌙','💧','☕','🏃‍♀️','🧘','📚','📝','💊','🪥','🛁','🍽️','📵','🎹','💤','✨','🔬','💼','🎯','❤️','⭐','🔥','📌','🎨',
+// Quick picks, drawn in Bloom's own icon style.
+const QUICK_ICONS = ['sun','moon','droplet','coffee','run','meditation','book','pencil','capsule','toothbrush','bath','utensils','noPhone','piano','sleepZ','sparkles','microscope','briefcase','target','heart','star','flame','pushpin','palette',
   // Science & lab
-  '🧬','🦠','🧫','🧪','⚗️','🥼','🥽','👓','💉','🩸','🌡️','🧠','⚛️','🔭']
+  'dna','microbe','petri','testtube','flaskRound','labcoat','goggles','roundglasses','syringe','bloodDrop','thermometer','brain','atom','telescope'].map(id => 'glyph:' + id)
 
 export function isImageIcon(v) {
   return typeof v === 'string' && (v.startsWith('data:image') || v.startsWith('http'))
@@ -37,7 +39,19 @@ export function Icon({ value, size = 18, color, style }) {
   if (isImageIcon(value)) {
     return <img src={value} alt="" style={{ width:size, height:size, objectFit:'contain', verticalAlign:'middle', display:'inline-block', ...style }} />
   }
+  // A plain emoji from older data shows as the Bloom icon that means the same thing.
+  const mapped = emojiGlyphId(value)
+  if (mapped && ICONS[mapped]) return <Icon value={'glyph:' + mapped} size={size} color={color} style={style} />
   return <span style={{ fontSize:size, lineHeight:1, ...style }}>{value}</span>
+}
+
+// A Bloom icon that sits inside a line of text, sized to the text around it.
+export function InlineIcon({ id, size = '1.05em', color, style }) {
+  const mdi = ICONS[id]
+  if (!mdi) return null
+  return <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true"
+    style={{ display:'inline-block', verticalAlign:'-0.15em', flexShrink:0, color: color || undefined, ...style }}
+    dangerouslySetInnerHTML={{ __html: mdi.body }} />
 }
 
 // Render a status-condition icon. New picks are "glyph:<id>" (a searchable
@@ -108,11 +122,11 @@ export function IconPicker({ value, onChange, allowClear = false, size = 36 }) {
       </button>
       {open && (
         <div style={{ position:'absolute', top:'112%', left:0, background:'white', border:'1px solid var(--border)', borderRadius:10, padding:10, boxShadow:'0 8px 24px rgba(0,0,0,.14)', zIndex:70, width:224 }}>
-          <div style={{ fontSize:10, color:'var(--muted)', marginBottom:6 }}>Pick an emoji, type one, or upload an image.</div>
+          <div style={{ fontSize:10, color:'var(--muted)', marginBottom:6 }}>Pick an icon, type an emoji, or upload an image.</div>
           <div style={{ display:'flex', flexWrap:'wrap', gap:4, marginBottom:8 }}>
-            {QUICK_EMOJIS.map(e => (
+            {QUICK_ICONS.map(e => (
               <button key={e} onClick={() => { onChange(e); setOpen(false) }}
-                style={{ fontSize:18, background:'none', border:'none', cursor:'pointer', padding:3, borderRadius:4 }}>{e}</button>
+                style={{ background:'none', border:'none', cursor:'pointer', padding:4, borderRadius:4, color:'var(--text)' }}><Icon value={e} size={18} /></button>
             ))}
           </div>
           <input value={isImageIcon(value) ? '' : (value || '')} onChange={e => onChange(e.target.value)}
@@ -120,7 +134,7 @@ export function IconPicker({ value, onChange, allowClear = false, size = 36 }) {
             style={{ width:'100%', fontSize:14, padding:'6px 8px', borderRadius:8, border:'1px solid var(--border)', boxSizing:'border-box', marginBottom:8, fontFamily:'DM Sans,sans-serif', color:'var(--text)' }} />
           <button onClick={() => fileRef.current?.click()}
             style={{ width:'100%', fontSize:12, padding:'8px', borderRadius:8, border:'1px solid var(--border)', background:'var(--cream)', color:'var(--text)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600 }}>
-            ⬆ Upload image
+            <InlineIcon id="upload" /> Upload image
           </button>
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
           {err && <div style={{ fontSize:11, color:'#EF4444', marginTop:6 }}>{err}</div>}

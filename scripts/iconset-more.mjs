@@ -541,6 +541,8 @@ export const MORE = [
     ['at','at','at email mention'],
     ['quote','format-quote-close','quote words saying'],
     ['thought','thought-bubble','thought thinking mind journal reflect'],
+    ['checkboxOn','checkbox-marked-outline','checkbox ticked done step'],
+    ['checkboxOff','checkbox-blank-outline','checkbox empty open step'],
     ['openNew','open-in-new','open link map outside'],
     ['flag2','flag-variant','flag mark important'],
     ['bookmarkCheck','bookmark-check','saved bookmarked'],

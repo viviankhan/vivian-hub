@@ -19,7 +19,7 @@ import { normalizePlan } from '../lib/assistantDetails.js'
 import { pushDeviceId } from '../lib/push.js'
 import { suggestGlyph, iconColorOn } from '../lib/glyphs.jsx'
 import { activeAccent } from '../lib/appearance.js'
-import { Icon } from './IconPicker.jsx'
+import { Icon, InlineIcon } from './IconPicker.jsx'
 import ColorIconPicker from './ColorIconPicker.jsx'
 import {
   STATUS, getQueue, subscribe, loadQueue, enqueue, updatePlan, removeItem, clearQueue, retry,
@@ -202,7 +202,7 @@ function ActionEditor({ action, categories, onSave, onCancel }) {
                 style={{ position:'relative', width:50, height:50, borderRadius:14, border:'none', background:tint, color:iconColorOn(tint), cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', padding:0 }}>
                 {liveIcon ? <Icon value={liveIcon} size={24} color={iconColorOn(tint)} />
                   : <span style={{ fontSize:20, fontWeight:700 }}>{((d.title || '').trim()[0] || '?').toUpperCase()}</span>}
-                <span aria-hidden="true" style={{ position:'absolute', bottom:-5, right:-5, width:20, height:20, borderRadius:'50%', background:'white', boxShadow:'0 1px 4px rgba(0,0,0,.25)', fontSize:11, lineHeight:1, display:'flex', alignItems:'center', justifyContent:'center' }}>🎨</span>
+                <span aria-hidden="true" style={{ position:'absolute', bottom:-5, right:-5, width:20, height:20, borderRadius:'50%', background:'white', boxShadow:'0 1px 4px rgba(0,0,0,.25)', fontSize:11, lineHeight:1, display:'flex', alignItems:'center', justifyContent:'center' }}><InlineIcon id="palette" size={12} color="var(--text)" /></span>
               </button>
             </div>
           )}
@@ -221,7 +221,7 @@ function ActionEditor({ action, categories, onSave, onCancel }) {
 
       {d.kind === 'create' && (
         <button type="button" data-testid="assistant-inbox-toggle" onClick={() => setD(prev => prev.inbox ? { ...prev, inbox: false } : { ...prev, inbox: true, date: '', time: '', repeat: null })}
-          style={{ ...pill(!!d.inbox), marginTop:10 }}>📥 Inbox · no day yet</button>
+          style={{ ...pill(!!d.inbox), marginTop:10 }}><InlineIcon id="inbox" /> Inbox · no day yet</button>
       )}
       {hasWhen && !(d.kind === 'create' && d.inbox) && (<>
         <div style={row}>
@@ -416,7 +416,7 @@ function ActionCard({ a, categories, titleOf, onEdit, onRemove }) {
     if (a.allDay === false) { if (a.startTime) chips.push(fmt12(a.startTime) + (a.endTime ? '–' + fmt12(a.endTime) : '')) }
     else chips.push('all day')
   } else {
-    if (a.inbox && !a.date) chips.push('📥 Inbox · no day yet')
+    if (a.inbox && !a.date) chips.push('Inbox · no day yet')
     if (a.date) chips.push(prettyDate(a.date))
     if (a.time) chips.push(fmt12(a.time))
     if (a.durationMins) chips.push(prettyDur(a.durationMins))
@@ -445,7 +445,7 @@ function ActionCard({ a, categories, titleOf, onEdit, onRemove }) {
       {flag && (
         <button type="button" onClick={onEdit}
           style={{ marginTop:7, display:'block', textAlign:'left', fontSize:11.5, fontWeight:700, color:'#B4341F', background:'#FBEBE7', border:'1px solid #F3C6BC', borderRadius:8, padding:'4px 9px', cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
-          ⚠ {flag} · tap to set it
+          <InlineIcon id="alert" /> {flag} · tap to set it
         </button>
       )}
       {chips.length > 0 && (
@@ -467,7 +467,7 @@ function ActionCard({ a, categories, titleOf, onEdit, onRemove }) {
         <div style={{ marginTop:8, display:'flex', flexDirection:'column', gap:4 }}>
           {a.subtasks.map((s, j) => (
             <div key={j} style={{ display:'flex', alignItems:'flex-start', gap:7, fontSize:12.5, color:'var(--muted)' }}>
-              <span style={{ flexShrink:0, marginTop:1 }}>{s.done ? '☑' : '☐'}</span>
+              <span style={{ flexShrink:0, marginTop:1 }}><InlineIcon id={s.done ? 'checkboxOn' : 'checkboxOff'} /></span>
               <span style={{ minWidth:0, overflowWrap:'anywhere' }}>{s.text}</span>
             </div>
           ))}
@@ -475,12 +475,12 @@ function ActionCard({ a, categories, titleOf, onEdit, onRemove }) {
       )}
       {reminders.length === 0 && a.kind === 'create' && !a.inbox && (
         <div style={{ marginTop:8, fontSize:11.5, color:'var(--muted)', display:'flex', gap:6, alignItems:'center' }}>
-          <span style={{ opacity:.8 }}>🔔</span><span>Your default reminders: {defaultLeadsLabel()}</span>
+          <span style={{ opacity:.8, display:'inline-flex' }}><InlineIcon id="bell" /></span><span>Your default reminders: {defaultLeadsLabel()}</span>
         </div>
       )}
       {reminders.length > 0 && (
         <div style={{ marginTop:8, fontSize:11.5, color:'var(--muted)', display:'flex', flexWrap:'wrap', gap:6, alignItems:'center' }}>
-          <span style={{ opacity:.8 }}>🔔</span>
+          <span style={{ opacity:.8, display:'inline-flex' }}><InlineIcon id="bell" /></span>
           {reminders.map((m, j) => <span key={j} style={{ background:'#F3F2F6', border:'1px solid var(--border)', borderRadius:8, padding:'2px 7px' }}>{remindLabel(m)}</span>)}
         </div>
       )}
@@ -512,7 +512,7 @@ function QueueItem({ item, categories, titleOf, onAccept }) {
       <div style={{ display:'flex', gap:10, alignItems:'center', cursor: ready ? 'pointer' : 'default' }} onClick={() => ready && setOpen(o => !o)}>
         {item.photos && item.photos[0]
           ? <img src={item.photos[0].url} alt="" style={{ width:42, height:42, objectFit:'cover', borderRadius:9, border:'1px solid var(--border)', flexShrink:0, background:'white' }} />
-          : <span aria-hidden="true" style={{ width:42, height:42, borderRadius:9, background:'linear-gradient(135deg,#7BBFD4,#C8BFDF)', flexShrink:0, display:'flex', alignItems:'center', justifyContent:'center', fontSize:18 }}>{(item.docs || []).length ? '📄' : '✨'}</span>}
+          : <span aria-hidden="true" style={{ width:42, height:42, borderRadius:9, background:'linear-gradient(135deg,#7BBFD4,#C8BFDF)', flexShrink:0, display:'flex', alignItems:'center', justifyContent:'center', fontSize:18 }}><InlineIcon id={(item.docs || []).length ? 'file' : 'sparkles'} size={20} color="#17313f" /></span>}
         <div style={{ flex:1, minWidth:0 }}>
           <div style={{ fontSize:13, fontWeight:700, color:'var(--text)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{itemLabel(item)}</div>
           <div style={{ fontSize:11.5, color:'var(--muted)', marginTop:2 }}>
@@ -557,7 +557,7 @@ function QueueItem({ item, categories, titleOf, onAccept }) {
         {editingIdx !== null && <div style={{ fontSize:11.5, color:'var(--muted)', marginTop:4 }}>Tap Done on the change you’re editing to accept.</div>}
         {editingIdx === null && undated > 0 && (
           <div style={{ fontSize:11.5, color:'#B4341F', marginTop:4, lineHeight:1.45 }}>
-            Set a date for the {undated === 1 ? 'item' : `${undated} items`} marked ⚠ (or remove {undated === 1 ? 'it' : 'them'}) to accept — so nothing lands on the wrong day.
+            Set a date for the {undated === 1 ? 'item' : `${undated} items`} marked with a warning sign (or remove {undated === 1 ? 'it' : 'them'}) to accept — so nothing lands on the wrong day.
           </div>
         )}
         <div style={{ display:'flex', gap:8, marginTop:10 }}>
@@ -732,7 +732,7 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
             <button onClick={onClose} aria-label="Close"
               style={{ width:32, height:32, borderRadius:'50%', border:'none', background:'rgba(255,255,255,.4)', color:'#17313f', fontSize:15, cursor:'pointer' }}>✕</button>
           </div>
-          <div style={{ fontSize:20, fontWeight:800, color:'#17313f', marginTop:8, fontFamily:'DM Sans,sans-serif' }}>✨ Tell me what to do</div>
+          <div style={{ fontSize:20, fontWeight:800, color:'#17313f', marginTop:8, fontFamily:'DM Sans,sans-serif' }}><InlineIcon id="sparkles" /> Tell me what to do</div>
           <div style={{ fontSize:12.5, color:'rgba(0,0,0,.62)', marginTop:4, lineHeight:1.5 }}>
             Add a task, paste an event, add a photo of one, attach a syllabus or agenda (PDF or Word), give an instruction about your existing tasks, or ask about your days (“How did jogging feel?”, “Did I take my meds this week?”, “How long was I at work?”). Requests go into your queue — close this anytime, and review the suggestions when they’re ready.
           </div>
@@ -800,7 +800,7 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
                   background: photos.length >= MAX_ASSISTANT_IMAGES ? '#EDEDF1' : 'white',
                   color: photos.length >= MAX_ASSISTANT_IMAGES ? '#9CA3AF' : 'var(--forest)',
                   cursor: photos.length >= MAX_ASSISTANT_IMAGES ? 'default' : 'pointer' }}>
-                📷 {photos.length ? 'Add another photo' : 'Add a photo'}
+                <InlineIcon id="camera" /> {photos.length ? 'Add another photo' : 'Add a photo'}
               </button>
               <button type="button" onClick={() => docRef.current?.click()}
                 disabled={docs.length >= MAX_ASSISTANT_DOCS}
@@ -808,7 +808,7 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
                   background: docs.length >= MAX_ASSISTANT_DOCS ? '#EDEDF1' : 'white',
                   color: docs.length >= MAX_ASSISTANT_DOCS ? '#9CA3AF' : 'var(--forest)',
                   cursor: docs.length >= MAX_ASSISTANT_DOCS ? 'default' : 'pointer' }}>
-                📄 {docs.length ? 'Add another file' : 'Add a PDF or Word file'}
+                <InlineIcon id="file" /> {docs.length ? 'Add another file' : 'Add a PDF or Word file'}
               </button>
               <span style={{ fontSize:11.5, color:'var(--muted)' }}>
                 {loadingDocs > 0

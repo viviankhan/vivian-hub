@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { recurringOccurrencesForDate, taskSegments, occKey, recurringActiveOn, splitTimePrefix } from '../lib/occurrences.js'
 import { seriesTasksForAssistant, seriesActionEffect, parseOccTaskId } from '../lib/assistantSeries.js'
 import { findSlots } from '../lib/scheduler.js'
-import { Icon } from './IconPicker.jsx'
+import { Icon, InlineIcon } from './IconPicker.jsx'
 import SavedTasks from './SavedTasks.jsx'
 import { useInboxTasks, inboxActions } from '../lib/inboxTasks.js'
 import { iconColorOn, suggestGlyph, shownIconFor } from '../lib/glyphs.jsx'
@@ -197,16 +197,16 @@ function ManageModal({ task, dateKey, onClose, onDelete, onReschedule, onUnsched
           <div className="serif" style={{fontSize:17,fontWeight:600,color:'var(--text)',marginBottom:8}}>Manage</div>
           <div style={{fontSize:13,color:'var(--muted)',marginBottom:16,padding:'9px 12px',background:'#F7F6F3',borderRadius:9,lineHeight:1.5}}>{task.label||task.text}</div>
           <div style={{display:'flex',flexDirection:'column',gap:8}}>
-            <button onClick={handleViewReschedule} style={{padding:'10px',borderRadius:10,border:'1px solid var(--border)',background:'white',cursor:'pointer',textAlign:'left',fontSize:13,color:'var(--text)',fontFamily:'DM Sans,sans-serif'}}>📅 Reschedule</button>
+            <button onClick={handleViewReschedule} style={{padding:'10px',borderRadius:10,border:'1px solid var(--border)',background:'white',cursor:'pointer',textAlign:'left',fontSize:13,color:'var(--text)',fontFamily:'DM Sans,sans-serif'}}><InlineIcon id="calendar" /> Reschedule</button>
             {task.isCommitment && onUnschedule && (
-              <button onClick={()=>{onUnschedule(task);onClose()}} style={{padding:'10px',borderRadius:10,border:'1px solid var(--border)',background:'white',cursor:'pointer',textAlign:'left',fontSize:13,color:'var(--text)',fontFamily:'DM Sans,sans-serif'}}>🗓️ Unschedule · back to Commitments</button>
+              <button onClick={()=>{onUnschedule(task);onClose()}} style={{padding:'10px',borderRadius:10,border:'1px solid var(--border)',background:'white',cursor:'pointer',textAlign:'left',fontSize:13,color:'var(--text)',fontFamily:'DM Sans,sans-serif'}}><InlineIcon id="calendar" /> Unschedule · back to Commitments</button>
             )}
-            <button onClick={()=>setView('delete')} style={{padding:'10px',borderRadius:10,border:'1px solid #FECACA',background:'#FFF5F5',cursor:'pointer',textAlign:'left',fontSize:13,color:'#991B1B',fontFamily:'DM Sans,sans-serif'}}>{isRec ? '🗓️ Delete just this day' : '🗑️ Delete & log why'}</button>
+            <button onClick={()=>setView('delete')} style={{padding:'10px',borderRadius:10,border:'1px solid #FECACA',background:'#FFF5F5',cursor:'pointer',textAlign:'left',fontSize:13,color:'#991B1B',fontFamily:'DM Sans,sans-serif'}}>{isRec ? <><InlineIcon id="calendar" /> Delete just this day</> : <><InlineIcon id="bin" /> Delete & log why</>}</button>
             {isRec && onDeleteFuture && (
-              <button onClick={()=>{onDeleteFuture(task);onClose()}} style={{padding:'10px',borderRadius:10,border:'1px solid #FECACA',background:'#FFF5F5',cursor:'pointer',textAlign:'left',fontSize:13,color:'#991B1B',fontFamily:'DM Sans,sans-serif'}}>⏭️ Delete this &amp; all future</button>
+              <button onClick={()=>{onDeleteFuture(task);onClose()}} style={{padding:'10px',borderRadius:10,border:'1px solid #FECACA',background:'#FFF5F5',cursor:'pointer',textAlign:'left',fontSize:13,color:'#991B1B',fontFamily:'DM Sans,sans-serif'}}><InlineIcon id="skipNext" /> Delete this &amp; all future</button>
             )}
             {isRec && onDeleteSeries && (
-              <button onClick={()=>{onDeleteSeries(task);onClose()}} style={{padding:'10px',borderRadius:10,border:'1px solid #FECACA',background:'#FFF5F5',cursor:'pointer',textAlign:'left',fontSize:13,color:'#991B1B',fontFamily:'DM Sans,sans-serif'}}>🔁 Delete every occurrence (all time)</button>
+              <button onClick={()=>{onDeleteSeries(task);onClose()}} style={{padding:'10px',borderRadius:10,border:'1px solid #FECACA',background:'#FFF5F5',cursor:'pointer',textAlign:'left',fontSize:13,color:'#991B1B',fontFamily:'DM Sans,sans-serif'}}><InlineIcon id="repeat" /> Delete every occurrence (all time)</button>
             )}
           </div>
           <button onClick={onClose} style={{marginTop:10,width:'100%',padding:'8px',borderRadius:10,border:'1px solid var(--border)',background:'white',color:'var(--muted)',cursor:'pointer',fontSize:12,fontFamily:'DM Sans,sans-serif'}}>Cancel</button>
@@ -236,7 +236,7 @@ function ManageModal({ task, dateKey, onClose, onDelete, onReschedule, onUnsched
           {/* Smart slot suggestions */}
           {slots.length>0&&(
             <div style={{marginBottom:12}}>
-              <div style={{fontSize:10,color:'var(--muted)',letterSpacing:1,textTransform:'uppercase',marginBottom:6}}>🧠 Best open windows</div>
+              <div style={{fontSize:10,color:'var(--muted)',letterSpacing:1,textTransform:'uppercase',marginBottom:6}}><InlineIcon id="brain" /> Best open windows</div>
               {slots.slice(0,3).map((slot,i)=>(
                 <button key={i} onClick={()=>setTime(slot.startTime)}
                   style={{display:'block',width:'100%',textAlign:'left',padding:'8px 12px',borderRadius:9,border:`1.5px solid ${time===slot.startTime?'var(--teal)':'var(--border)'}`,background:time===slot.startTime?'#F0FDFB':'white',marginBottom:5,cursor:'pointer',fontFamily:'DM Sans,sans-serif'}}>
@@ -262,12 +262,12 @@ function ShiftToast({ result, onClose }) {
   useEffect(()=>{ const t=setTimeout(onClose,6000); return ()=>clearTimeout(t) },[])
   return (
     <div style={{position:'fixed',bottom:100,left:'50%',transform:'translateX(-50%)',background:'var(--forest)',color:'var(--green-light)',borderRadius:12,padding:'12px 18px',maxWidth:340,width:'90%',zIndex:200,boxShadow:'0 8px 32px rgba(0,0,0,.3)',fontSize:12,lineHeight:1.6}}>
-      <div style={{fontWeight:700,marginBottom:4}}>⏱ Schedule shifted</div>
+      <div style={{fontWeight:700,marginBottom:4}}><InlineIcon id="timer" /> Schedule shifted</div>
       {result.shifted>0&&<div>✓ {result.shifted} task{result.shifted>1?'s':''} moved</div>}
-      {result.committed>0&&<div>📋 {result.committed} task{result.committed>1?'s':''} moved to tomorrow (ran past midnight)</div>}
+      {result.committed>0&&<div><InlineIcon id="clipboard" /> {result.committed} task{result.committed>1?'s':''} moved to tomorrow (ran past midnight)</div>}
       {result.dropped>0&&<div>↷ {result.dropped} repeating task{result.dropped>1?'s':''} taken off today. {result.dropped>1?'They are':'It is'} on tomorrow already.</div>}
-      {result.fixed>0&&<div>📌 {result.fixed} fixed task{result.fixed>1?'s':''} (class/meeting) left in place</div>}
-      {result.wake&&<div data-testid="toast-wake">⏰ {result.wake.title || 'Your wake-up'} now starts at {fmtTimeLabel(result.wake.to)}, so the morning ends before {result.wake.event || 'the next event'} at {fmtTimeLabel(result.wake.at)}.</div>}
+      {result.fixed>0&&<div><InlineIcon id="pushpin" /> {result.fixed} fixed task{result.fixed>1?'s':''} (class/meeting) left in place</div>}
+      {result.wake&&<div data-testid="toast-wake"><InlineIcon id="alarm" /> {result.wake.title || 'Your wake-up'} now starts at {fmtTimeLabel(result.wake.to)}, so the morning ends before {result.wake.event || 'the next event'} at {fmtTimeLabel(result.wake.at)}.</div>}
       <button onClick={onClose} style={{marginTop:8,fontSize:11,padding:'3px 10px',borderRadius:6,border:'1px solid rgba(255,255,255,.2)',background:'transparent',color:'var(--green-light)',cursor:'pointer',fontFamily:'DM Sans,sans-serif'}}>Dismiss</button>
     </div>
   )
@@ -736,7 +736,7 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
               <span data-testid="band-layers" style={{ paddingLeft:38, marginTop:4, display:'flex', flexWrap:'wrap', gap:5 }}>
                 {layers.apps.slice(0, 3).map(a => (
                   <span key={a.app} style={{ display:'inline-flex', alignItems:'center', gap:4, fontSize:10.5, fontWeight:600, color:'#5B6670', padding:'2px 7px', borderRadius:999, background:'rgba(255,255,255,.55)' }}>
-                    <i style={{ width:6, height:6, borderRadius:'50%', background:appColor(a.app), display:'inline-block' }} />{isVideoApp(a.app) ? '▶ ' : ''}{a.app} {a.mins >= 60 ? `${Math.floor(a.mins / 60)}h${a.mins % 60 ? ' ' + (a.mins % 60) + 'm' : ''}` : `${a.mins}m`}
+                    <i style={{ width:6, height:6, borderRadius:'50%', background:appColor(a.app), display:'inline-block' }} />{isVideoApp(a.app) ? <><InlineIcon id="play" /> </> : ''}{a.app} {a.mins >= 60 ? `${Math.floor(a.mins / 60)}h${a.mins % 60 ? ' ' + (a.mins % 60) + 'm' : ''}` : `${a.mins}m`}
                   </span>
                 ))}
                 {layers.songs > 0 && <span style={{ fontSize:10.5, fontWeight:600, color:'#5B6670', padding:'2px 7px', borderRadius:999, background:'rgba(255,255,255,.55)', maxWidth:'100%', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>♪ {layers.song?.track}{layers.songs > 1 ? ` +${layers.songs - 1}` : ''}</span>}
@@ -1243,7 +1243,7 @@ function TimelineBlock({ stepMins = null, nowStep = null, subStepsMap = {}, onSu
               {nowFrac !== null && <span data-testid="now-in-task" style={{ fontWeight:800, whiteSpace:'nowrap' }}>· now {fmtTimeLabel(now)}</span>}
               {task.isRecurring && <Icon value="glyph:repeat" size={12} color={isCurrent?'var(--teal)':'#9AA6B2'} />}
               {isOverdue && <span style={{ fontSize:10, color:'#EF4444', fontWeight:700 }}>OVERDUE</span>}
-              {isFixed(task) && <span data-testid="fixed-chip" title="Fixed time: stays put when you shift your day" style={{ fontSize:10, color:'#7A6A8E', fontWeight:700, letterSpacing:.3, textTransform:'uppercase', whiteSpace:'nowrap' }}>📌 fixed</span>}
+              {isFixed(task) && <span data-testid="fixed-chip" title="Fixed time: stays put when you shift your day" style={{ fontSize:10, color:'#7A6A8E', fontWeight:700, letterSpacing:.3, textTransform:'uppercase', whiteSpace:'nowrap' }}><InlineIcon id="pushpin" /> fixed</span>}
               {clash && clash.kept && (
                 <button type="button" data-testid="clash-kept" title="Show the overlap again"
                   onClick={e => { e.stopPropagation(); clash.onUnkeep() }}
@@ -1267,7 +1267,7 @@ function TimelineBlock({ stepMins = null, nowStep = null, subStepsMap = {}, onSu
             <div data-testid="task-layers" style={{ display:'flex', flexWrap:'wrap', gap:5, marginBottom:4 }}>
               {layers.apps.slice(0, 2).map(a => (
                 <span key={a.app} style={{ display:'inline-flex', alignItems:'center', gap:4, fontSize:10.5, fontWeight:600, color:'var(--muted)', padding:'2px 7px', borderRadius:999, background:'rgba(255,255,255,.55)' }}>
-                  <i style={{ width:6, height:6, borderRadius:'50%', background:appColor(a.app), display:'inline-block' }} />{isVideoApp(a.app) ? '▶ ' : ''}{a.app} {a.mins >= 60 ? `${Math.floor(a.mins / 60)}h${a.mins % 60 ? ' ' + (a.mins % 60) + 'm' : ''}` : `${a.mins}m`}
+                  <i style={{ width:6, height:6, borderRadius:'50%', background:appColor(a.app), display:'inline-block' }} />{isVideoApp(a.app) ? <><InlineIcon id="play" /> </> : ''}{a.app} {a.mins >= 60 ? `${Math.floor(a.mins / 60)}h${a.mins % 60 ? ' ' + (a.mins % 60) + 'm' : ''}` : `${a.mins}m`}
                 </span>
               ))}
               {layers.songs > 0 && (
@@ -1393,7 +1393,7 @@ function TimelineBlock({ stepMins = null, nowStep = null, subStepsMap = {}, onSu
           {(isCurrent||isOverdue||offerStartNow) && !isFixed(task) && timeMins!==null && (
             <button onClick={e=>{ e.stopPropagation(); onShiftToNow() }}
               style={{ marginTop:9, padding:'7px 12px', borderRadius:9, border:`1px solid ${color}`, background:`${color}12`, color, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:11, fontWeight:600 }}>
-              ⏱ Start now · shift the rest
+              <InlineIcon id="timer" /> Start now · shift the rest
             </button>
           )}
         </div>
@@ -4300,7 +4300,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       {showOffWork && (
         <section data-testid="off-work" style={{ margin:'10px 0 12px', padding:'12px 14px', borderRadius:16, background:'var(--card, white)', border:'1px solid var(--border)', boxShadow:'0 4px 14px rgba(60,72,88,.05)' }}>
           <div style={{ fontSize:14.5, fontWeight:650, color:'var(--text)' }}>
-            <span aria-hidden="true">🌙</span> {workBlock?.stillThere ? 'Still at work — your evening is waiting' : leftWorkMins != null ? `You left work at ${fmtTimeLabel(leftWorkMins)} — your evening is waiting` : 'Off work?'}
+            <InlineIcon id="moon" /> {workBlock?.stillThere ? 'Still at work — your evening is waiting' : leftWorkMins != null ? `You left work at ${fmtTimeLabel(leftWorkMins)} — your evening is waiting` : 'Off work?'}
           </div>
           <div style={{ fontSize:12, color:'var(--muted)', marginTop:3, lineHeight:1.45 }}>
             Keep checked what you still want tonight, back to back from{leftWorkMins != null && offWorkStartPick == null ? ' when you left' : ''}:
@@ -4760,13 +4760,13 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         </button>
         {fabOpen && (<>
           <button onClick={()=>{ setFabOpen(false); setSavedOpen(true) }} className="today-fab-item" title="Saved tasks" aria-label="Saved tasks" data-testid="saved-open"
-            style={{ background:'linear-gradient(135deg,#BFE3D0,#A9CFEE)' }}><span>📋</span>Saved tasks</button>
+            style={{ background:'linear-gradient(135deg,#BFE3D0,#A9CFEE)' }}><InlineIcon id="clipboard" size={18} />Saved tasks</button>
           <button onClick={()=>{ setFabOpen(false); setJournalOpen(true) }} className="today-fab-item" title="Thought journal" aria-label="Thought journal"
-            style={{ background:'linear-gradient(135deg,#F3D9A4,#E9C7D6)' }}><span>💭</span>Thought journal</button>
+            style={{ background:'linear-gradient(135deg,#F3D9A4,#E9C7D6)' }}><InlineIcon id="thought" size={18} />Thought journal</button>
           {aiScheduleAvailable && (
             <button onClick={()=>{ setFabOpen(false); setAiToast(null); setPasterOpen(readyCount(queueItems) ? 'queue' : 'new') }} className="today-fab-item"
               title="AI assistant — type it or add a photo" aria-label={`AI assistant${readyCount(queueItems) ? ` — ${readyCount(queueItems)} ready to review` : ''}`}
-              style={{ background:'linear-gradient(135deg,#7BBFD4,#C8BFDF)' }}><span>✨</span>Assistant{readyCount(queueItems) > 0 ? ` (${readyCount(queueItems)})` : ''}</button>
+              style={{ background:'linear-gradient(135deg,#7BBFD4,#C8BFDF)' }}><InlineIcon id="sparkles" size={18} />Assistant{readyCount(queueItems) > 0 ? ` (${readyCount(queueItems)})` : ''}</button>
           )}
         </>)}
       </div>
@@ -4795,7 +4795,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       {journalOpen && <Journal onClose={()=>setJournalOpen(false)} />}
       {aiToast && (
         <div className="aq-toast" role="status">
-          <span>✨ {aiToast.count ? `${aiToast.count} suggestion${aiToast.count > 1 ? 's' : ''}` : 'Suggestions'} ready for “{aiToast.label}”</span>
+          <span><InlineIcon id="sparkles" /> {aiToast.count ? `${aiToast.count} suggestion${aiToast.count > 1 ? 's' : ''}` : 'Suggestions'} ready for “{aiToast.label}”</span>
           <button onClick={()=>{ setAiToast(null); setPasterOpen('queue') }}>Review</button>
           <button aria-label="Dismiss" onClick={()=>setAiToast(null)}>✕</button>
         </div>

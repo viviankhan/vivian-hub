@@ -5,7 +5,7 @@
 // stored on the task ("glyph:<id>") and renders white on the timeline pill,
 // on the detail header, and on the Commitments card.
 import { useState, useRef } from 'react'
-import { isImageIcon, fileToIconDataUri, Icon } from './IconPicker.jsx'
+import { isImageIcon, fileToIconDataUri, Icon, InlineIcon } from './IconPicker.jsx'
 import { iconColorOn } from '../lib/glyphs.jsx'
 import { ICON_GROUPS, ICON_ALL } from '../lib/iconset.js'
 import ColorSwatchRow, { TASK_COLORS } from './ColorSwatchRow.jsx'
@@ -103,7 +103,7 @@ export default function ColorIconPicker({ color, icon, onColor, onIcon, onClose 
           <div style={{ display:'flex', gap:8, marginTop:8, paddingTop:12, borderTop:'1px solid #F1EDF2' }}>
             <button onClick={() => fileRef.current?.click()}
               style={{ flex:1, fontSize:12, padding:'10px', borderRadius:10, border:'1px solid var(--border)', background:'white', color:'var(--text)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600 }}>
-              ⬆ Upload image
+              <InlineIcon id="upload" /> Upload image
             </button>
             {icon && (
               <button onClick={() => onIcon('')}
