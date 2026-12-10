@@ -2,6 +2,7 @@
 // activity and settings. Each is one column for a phone, with large buttons and plain text.
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { replyTimes } from './schedule.js'
+import { makeDraft } from './draft.js'
 import * as api from './api.js'
 import { Chip, ago, when, health, label } from './ui.jsx'
 
@@ -54,7 +55,8 @@ export function Chat({ data, act, go }) {
   const [failed, setFailed] = useState(false)
   // One id per draft: a second tap, or a retry after a failure, reuses it, and the database
   // never stores the same id twice, so one draft can only ever become one message.
-  const draftId = useRef(null)
+  const draft = useRef(null)
+  if (!draft.current) draft.current = makeDraft(() => api.newMessageId('vk'))
   const list = useRef(null)
   const stick = useRef(true)
   const box = useRef(null)
@@ -88,7 +90,7 @@ export function Chat({ data, act, go }) {
   const edit = e => {
     setBody(e.target.value)
     setFailed(false)
-    draftId.current = null
+    draft.current.edited()
     e.target.style.height = 'auto'
     e.target.style.height = `${Math.min(e.target.scrollHeight, 140)}px`
   }
@@ -97,20 +99,17 @@ export function Chat({ data, act, go }) {
   // typed is lost if the phone drops the connection.
   const send = async () => {
     const text = body.trim()
-    if (!text || sending) return
-    if (!draftId.current) draftId.current = api.newMessageId('vk')
+    if (!text || draft.current.busy) return
     setSending(true)
     setFailed(false)
     stick.current = true
-    try {
-      await act(() => api.sendMessage({ id: draftId.current, to, body: text }))
-      draftId.current = null
+    const result = await draft.current.send(text, id => api.sendMessage({ id, to, body: text }))
+    setSending(false)
+    if (result === 'sent') {
       setBody('')
       if (box.current) box.current.style.height = 'auto'
-    } catch (e) {
-      // The same id already stored means an earlier tap got through: that is a success.
-      if (/duplicate|already exists|23505/i.test(e.message || '')) { draftId.current = null; setBody('') } else setFailed(true)
-    } finally { setSending(false) }
+      act(async () => {}).catch(() => {})
+    } else if (result === 'failed') setFailed(true)
   }
 
   const onKey = e => {
