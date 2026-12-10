@@ -5,12 +5,13 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
-    summary: 'Anytime and Inbox tasks are together under Flexible tasks, in the ⋯ by the + button',
+    summary: 'Tasks with no set time, and your Inbox, are together under Flexible tasks, in the ⋯ by the + button',
     changes: [
       'Tasks on the day with no set time are no longer a card at the top of Today (or beside it on a wide screen)',
       'Tap the ⋯ above the + and choose Flexible tasks. The number next to it is how many of them aren\'t done',
-      'It opens with Anytime today first: tick one off there, or tap it to open it. Looking at another day, it shows that day\'s',
-      'Below that is your Inbox, the tasks with no day. "Today" puts one on today with no time, so it moves up into Anytime today. 📅 gives it a day and time, ✓ marks it done',
+      'Two buttons at the top choose what you see: Today (on today, no set time) and Anytime (your Inbox, the tasks with no day). Turn on one or both; Bloom remembers your choice',
+      'In Today, tick a task off, or tap it to open it. Looking at another day, the button shows that day instead',
+      'In Anytime, "Today" puts a task on today with no time, so it moves over to Today. 📅 gives it a day and time, ✓ marks it done',
       'Saved tasks and the Thoughts page still show the Inbox too',
     ]
   },

@@ -1552,8 +1552,21 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const [journalOpen, setJournalOpen] = useState(false)
   const [savedOpen, setSavedOpen] = useState(false)   // the saved-tasks sheet
   const inboxTasks = useInboxTasks()                  // no day yet: the sheet's Inbox folder
-  const [flexOpen, setFlexOpen] = useState(false)          // Flexible tasks sheet (anytime + inbox), from the corner's ⋯
+  const [flexOpen, setFlexOpen] = useState(false)          // Flexible tasks sheet (this day's untimed tasks + the Inbox), from the corner's ⋯
   const [inboxEditing, setInboxEditing] = useState(null)   // an inbox task being given a day, from that sheet
+  // Which lists the Flexible tasks sheet shows: Today (this day, no set time),
+  // Anytime (the Inbox), or both. Remembered on this device. The last one on
+  // can't be turned off, so the sheet is never empty by accident.
+  const [flexShow, setFlexShow] = useState(() => {
+    try { const v = JSON.parse(localStorage.getItem('bloom_flex_show') || 'null'); if (v && (v.today || v.anytime)) return { today: !!v.today, anytime: !!v.anytime } } catch {}
+    return { today: true, anytime: true }
+  })
+  const toggleFlexShow = (k) => setFlexShow(prev => {
+    const next = { ...prev, [k]: !prev[k] }
+    if (!next.today && !next.anytime) return prev
+    try { localStorage.setItem('bloom_flex_show', JSON.stringify(next)) } catch {}
+    return next
+  })
   const [fabOpen, setFabOpen] = useState(false)       // the corner's "more" menu // 💭 thought journal sheet
   const [pasterOpen,  setPasterOpen]  = useState(false) // AI assistant sheet: false | 'new' | 'queue'
   const [aiToast,     setAiToast]     = useState(null)  // { label, count } when queued suggestions land
@@ -2533,7 +2546,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   useEffect(() => {
     if (!spotlight) return
     const t = tasksWithStatus.find(x => x.id === spotlight)
-    if (t && t._mins == null) setFlexOpen(true)
+    if (t && t._mins == null) { setFlexOpen(true); setFlexShow(p => ({ ...p, today: true })) }
     if (t) {
       if (t.routine && routineIds.has(t.routine) && !expandedRoutines[t.routine]) {
         setExpandedRoutines(p => ({ ...p, [t.routine]: true }))
@@ -4064,7 +4077,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         +
       </button>
       {/* One "more" button above the +, not loose ones. Tap it and the rest
-          fan out with their names: flexible tasks (the day's anytime tasks and
+          fan out with their names: flexible tasks (the day's untimed tasks and
           the Inbox), saved tasks, the thought journal, the assistant. It carries the
           assistant's badge while folded. */}
       {fabOpen && <div onClick={()=>setFabOpen(false)} style={{ position:'fixed', inset:0, zIndex:99 }} />}
@@ -4119,41 +4132,56 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         }}
         onInboxDone={(t) => inboxActions().done?.(t)} />}
       {journalOpen && <Journal onClose={()=>setJournalOpen(false)} />}
-      {/* Flexible tasks: first what's on this day with no set time, then the
-          Inbox (no day at all). Anytime rows tick off here; tapping one (or
-          its ···) closes the sheet and opens it as the timeline does. Inbox
-          rows go onto today in one tap, get a day and time, or tick off. */}
-      {flexOpen && (
+      {/* Flexible tasks. Two buttons at the top choose what shows, one or
+          both: Today (on this day, no set time) and Anytime (the Inbox: no
+          day at all). Today's rows tick off here; tapping one (or its ···)
+          closes the sheet and opens it as the timeline does. Anytime rows go
+          onto today in one tap, get a day and time, or tick off. */}
+      {flexOpen && (() => {
+        const both = flexShow.today && flexShow.anytime
+        const dayName = isToday ? 'Today' : new Date(dateKey + 'T12:00:00').toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' })
+        return (
         <div className="mind-scrim" onClick={()=>setFlexOpen(false)} data-testid="flex-sheet">
           <div className="mind-sheet" role="dialog" aria-label="Flexible tasks" onClick={e=>e.stopPropagation()}>
             <div className="mind-ask">Flexible tasks</div>
-            {hasAnytime && (
-              <section data-testid="flex-anytime" style={{ marginBottom:18 }}>
-                <div className="flex-head"><span>{isToday ? 'Anytime today' : `Anytime · ${dayLabel(dateKey)}`}</span><span>{anytimeTasks.length}</span></div>
-                <AnytimeCard tasks={anytimeTasks} categories={categories} bare
-                  isDoneOf={effectiveDone}
-                  onToggle={(t)=>syncToggle(t.id,t.label,t.tag,t.isCommitment?null:dateKey, !effectiveDone(t))}
-                  onOpen={(t)=>{ setFlexOpen(false); openTask(t) }}
-                  onManage={(t)=>{ setFlexOpen(false); setManaging(t) }} spotlight={spotlight} />
+            <div className="saved-folders" role="group" aria-label="Show" style={{ margin:'0 0 14px' }}>
+              {[['today', dayName, anytimeTasks.length], ['anytime', 'Anytime', inboxTasks.length]].map(([k, name, n]) => (
+                <button key={k} type="button" data-testid={`flex-chip-${k}`} aria-pressed={!!flexShow[k]}
+                  className={'saved-chip' + (flexShow[k] ? ' on' : '')} onClick={() => toggleFlexShow(k)}>{name} · {n}</button>
+              ))}
+            </div>
+            {flexShow.today && (
+              <section data-testid="flex-today" style={{ marginBottom: both ? 18 : 0 }}>
+                {both && <div className="flex-head"><span>{dayName}</span><span>{anytimeTasks.length}</span></div>}
+                {hasAnytime
+                  ? <AnytimeCard tasks={anytimeTasks} categories={categories} bare
+                      isDoneOf={effectiveDone}
+                      onToggle={(t)=>syncToggle(t.id,t.label,t.tag,t.isCommitment?null:dateKey, !effectiveDone(t))}
+                      onOpen={(t)=>{ setFlexOpen(false); openTask(t) }}
+                      onManage={(t)=>{ setFlexOpen(false); setManaging(t) }} spotlight={spotlight} />
+                  : <div className="mind-sub">Nothing on {isToday ? 'today' : 'this day'} without a set time.</div>}
               </section>
             )}
-            <section data-testid="flex-inbox">
-              <div className="flex-head"><span>Inbox</span><span>{inboxTasks.length}</span></div>
-              {inboxTasks.length === 0 ? <InboxEmpty /> : inboxTasks.map(t => (
-                <InboxTaskRow key={t.id} t={t} categories={categories} onOpen={setInboxEditing}
-                  actions={<>
-                    <button type="button" className="flex-btn" title="Put it on today"
-                      onClick={() => inboxActions().schedule?.(t.id, { date: todayKey() })}>Today</button>
-                    <button type="button" className="flex-btn" title="Pick a day and time" onClick={() => setInboxEditing(t)}>📅</button>
-                    <button type="button" className="flex-btn" title="Mark done" aria-label={`Mark ${t.text || 'task'} done`}
-                      onClick={e => { bloomBurst(e.currentTarget); inboxActions().done?.(t) }}>✓</button>
-                  </>} />
-              ))}
-            </section>
+            {flexShow.anytime && (
+              <section data-testid="flex-anytime">
+                {both && <div className="flex-head"><span>Anytime</span><span>{inboxTasks.length}</span></div>}
+                {inboxTasks.length === 0 ? <InboxEmpty /> : inboxTasks.map(t => (
+                  <InboxTaskRow key={t.id} t={t} categories={categories} onOpen={setInboxEditing}
+                    actions={<>
+                      <button type="button" className="flex-btn" title="Put it on today"
+                        onClick={() => inboxActions().schedule?.(t.id, { date: todayKey() })}>Today</button>
+                      <button type="button" className="flex-btn" title="Pick a day and time" onClick={() => setInboxEditing(t)}>📅</button>
+                      <button type="button" className="flex-btn" title="Mark done" aria-label={`Mark ${t.text || 'task'} done`}
+                        onClick={e => { bloomBurst(e.currentTarget); inboxActions().done?.(t) }}>✓</button>
+                    </>} />
+                ))}
+              </section>
+            )}
             <button className="mind-link" onClick={()=>setFlexOpen(false)}>Close</button>
           </div>
         </div>
-      )}
+        )
+      })()}
       {inboxEditing && (
         <AddItemModal existing={inboxEditing} categories={categories} routines={routines} labelModel={labelModel}
           onSave={(commitment, reminderMins) => {

@@ -2665,8 +2665,9 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .today-fab-more { position: relative; width: 44px; height: 44px; border-radius: 50%; border: none; cursor: pointer; background: rgba(255,255,255,.92); color: #3B4856; box-shadow: 0 4px 16px rgba(0,0,0,.2); display: flex; align-items: center; justify-content: center; font-weight: 700; }
 .today-fab-item { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 16px 0 12px; border: none; border-radius: 21px; cursor: pointer; color: #17313f; font: 600 14px/1 'DM Sans', sans-serif; box-shadow: 0 4px 16px rgba(0,0,0,.2); white-space: nowrap; animation: fab-in .14s ease-out; }
 .today-fab-item span { font-size: 17px; }
-/* Flexible tasks sheet (from the ⋯): a small heading over each part — the
-   day's anytime tasks, then the Inbox — and the Inbox rows' little buttons. */
+/* Flexible tasks sheet (from the ⋯): with both Today and Anytime showing, a
+   small heading over each list; and the Anytime (Inbox) rows' little buttons.
+   The Today / Anytime toggles reuse .saved-chip. */
 .flex-head { display: flex; align-items: center; gap: 7px; margin: 4px 0 10px; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); }
 .flex-head span:last-child { margin-left: auto; font-size: 11px; letter-spacing: 0; font-weight: 600; }
 .flex-btn { font-size: 11px; padding: 6px 10px; border-radius: 16px; border: 1px solid var(--border); background: white; color: var(--text); cursor: pointer; font-family: 'DM Sans', sans-serif; font-weight: 600; flex-shrink: 0; }
