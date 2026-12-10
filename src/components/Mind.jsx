@@ -37,7 +37,7 @@ import { tripMode, modeMeta, RIDE_EVENT } from '../lib/ride.js'
 import { appSessions, usageByDay, usualMins, daySummary, isVideoApp } from '../lib/usage.js'
 import { DayStrip, AppRows } from './ScreenDay.jsx'
 import { webByDay, deviceLabel } from '../lib/web.js'
-import { webSyncAvailable, getWebSource, saveWebSource, fetchWebVisits, webStatus, saveNightWindow, answerNight as saveNightAnswer, sendNightAnswer } from '../lib/webSync.js'
+import { webSyncAvailable, getWebSource, saveWebSource, fetchWebVisits, webStatus, saveNightWindow, retryNightWindow, answerNight as saveNightAnswer, sendNightAnswer } from '../lib/webSync.js'
 import { nightWindow } from '../lib/nightWatch.js'
 import { careLengths, tonightLeft, BEDTIME_CARE, CARE_TODO, CARE_MINS, listWords, minsWords } from '../lib/tonight.js'
 import { WebConnect, MusicConnect } from './Connections.jsx'
@@ -598,11 +598,12 @@ export function useMindWatch({
   // A plan made from the sheet ("Shower first, then this until 11:33 PM"):
   // a reminder at that time, on this phone.
   const nightPlan = mind?.nightPlan || null
-  // An answer that didn't reach the cloud is sent again: on open and when back online.
+  // An answer, or tonight's window (turned off included), that didn't reach
+  // the cloud is sent again: on open and when back online.
   const [watchUnsaved, setWatchUnsaved] = useState(false)
   useEffect(() => {
     if (!ready || !webSource) return
-    const send = () => sendNightAnswer().then(ok => setWatchUnsaved(!ok))
+    const send = () => { retryNightWindow(); return sendNightAnswer().then(ok => setWatchUnsaved(!ok)) }
     send()
     window.addEventListener('online', send)
     return () => window.removeEventListener('online', send)
@@ -623,7 +624,9 @@ export function useMindWatch({
   const wakeDay = tonight ? shiftDay(tonight.date, 1) : new Date(now).getHours() < 5 ? today : shiftDay(today, 1)
   const answerNightWatch = (...a) => saveNightAnswer(...a).then(ok => { setWatchUnsaved(!ok); return ok })
   const toInbox = (text) => { if (addTask) addTask({ id: 'c-' + Date.now(), text, date: null, time: null, forDate: wakeDay, cat: '', done: false, createdAt: new Date().toISOString() }) }
-  if (watchApp && mind) overlay = <NightWatchSheet app={watchApp} day={wakeDay} now={now} tonight={tonight} lengths={lengths} unsaved={watchUnsaved}
+  // A new key when the plan's time-up reminder is tapped with the sheet already
+  // open, so it switches to "I'm done" / "Put it in my Inbox for tomorrow".
+  if (watchApp && mind) overlay = <NightWatchSheet key={watchEnd ? 'end' : 'ask'} app={watchApp} day={wakeDay} now={now} tonight={tonight} lengths={lengths} unsaved={watchUnsaved}
     end={watchEnd && nightPlan ? nightPlan : null}
     onTomorrow={(what) => { toInbox(what || `What I was doing on ${watchApp}`); answerNightWatch('tomorrow', what) }}
     onUrgent={(what) => { answerNightWatch('urgent', what); setWatchApp(null) }}

@@ -44,10 +44,10 @@ console.log('\n— an older send finishing does not clear a newer answer —')
 console.log('\n— tonight’s window: an older save can’t land after turning it off —')
 {
   const wFrom = src.indexOf("let savedWindow = ''")
-  const wTo = src.indexOf('\n}\n', src.indexOf('export function saveNightWindow')) + 3
+  const wTo = src.indexOf('\n}\n', src.indexOf('function sendWindow')) + 3
   const calls = []
   const supabase = { from: () => ({ upsert: (row) => new Promise(res => calls.push({ row, res })) }) }
-  const saveNightWindow = new Function('supabase', `${src.slice(wFrom, wTo).replace(/export /g, '')}; return saveNightWindow`)(supabase)
+  const { saveNightWindow, retryNightWindow } = new Function('supabase', `${src.slice(wFrom, wTo).replace(/export /g, '')}; return { saveNightWindow, retryNightWindow }`)(supabase)
   const on = saveNightWindow({ bedMs: Date.UTC(2026, 11, 10, 6, 5), wakeMs: Date.UTC(2026, 11, 10, 14, 35), startMs: Date.UTC(2026, 11, 10, 5), brief: null }); await tick()
   const turnedOn = saveNightWindow({ bedMs: Date.UTC(2026, 11, 10, 6, 10), wakeMs: Date.UTC(2026, 11, 10, 14, 40), startMs: Date.UTC(2026, 11, 10, 5), brief: null })
   const off = saveNightWindow(null); await tick()
@@ -56,6 +56,16 @@ console.log('\n— tonight’s window: an older save can’t land after turning 
   ok('the one in between is skipped, and “off” is sent last', calls.length === 2 && calls[1].row.bed_at === null, calls.map(c => c.row.bed_at))
   calls[1].res({ error: null }); await turnedOn; await off
   ok('nothing is sent after it', calls.length === 2)
+  // Codex: turned off while offline, it is sent again when the phone is back.
+  const offAgain = saveNightWindow({ bedMs: 1, wakeMs: 2, startMs: 1, brief: null }); await tick()
+  calls[2].res({ error: null }); await offAgain
+  const offline = saveNightWindow(null); await tick()
+  calls[3].res({ error: { message: 'offline' } }); await offline
+  const retry = retryNightWindow(); await tick()
+  ok('an “off” that failed is sent again on retry', calls.length === 5 && calls[4].row.bed_at === null, calls.length)
+  calls[4].res({ error: null }); await retry
+  await retryNightWindow(); await tick()
+  ok('and not again once saved', calls.length === 5)
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

@@ -222,6 +222,24 @@ console.log('\n— 11:48 PM: the plan’s time is up —')
   await ctx.close()
 }
 
+{
+  // Codex: the sheet is still open on the confirmed plan when the time-up reminder is tapped.
+  const { ctx, page } = await open(new Date(2026, 11, 9, 22, 30), '?night=Claude', tonightSetup)
+  await page.getByTestId('night-make').click(); await page.waitForTimeout(300)
+  await page.getByTestId('night-what').fill('Bloom')
+  await page.getByTestId('night-confirm-plan').click(); await page.waitForTimeout(500)
+  ok('the plan is showing', await page.getByTestId('night-plan').isVisible())
+  const sent = await page.evaluate(() => {
+    if (!navigator.serviceWorker) return false
+    navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'notification-click', url: './?night=Claude&end=1' } }))
+    return true
+  })
+  await page.waitForTimeout(400)
+  if (sent) ok('tapping the time-up reminder switches the open sheet to it', (await page.getByTestId('night-end').textContent()) === 'The time you set for Bloom is up.')
+  else ok('(no service worker object in this browser: skipped)', true)
+  await ctx.close()
+}
+
 console.log('\n— 6 AM, still inside the night’s window —')
 {
   // Wake-up 7:30 → the night of Dec 9 runs 11 PM to 7:30 AM.

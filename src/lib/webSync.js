@@ -53,6 +53,15 @@ export function saveNightWindow(win) {
   const iso = (ms) => (Number.isFinite(ms) ? new Date(ms).toISOString() : null)
   const row = win ? { bed_at: iso(win.bedMs), wake_at: iso(win.wakeMs), start_at: iso(win.startMs), brief: win.brief || null } : { bed_at: null, wake_at: null, start_at: null, brief: null }
   wantedWindow = row
+  return sendWindow(row)
+}
+// The latest window asked for, sent again if it didn't save (on open, and
+// when the phone is back online): turning it off offline still reaches the cloud.
+export function retryNightWindow() {
+  if (!supabase || !wantedWindow) return Promise.resolve()
+  return sendWindow(wantedWindow)
+}
+function sendWindow(row) {
   const run = windowSaving.then(async () => {
     if (wantedWindow !== row) return   // a newer one is queued behind this
     const key = JSON.stringify(row)
