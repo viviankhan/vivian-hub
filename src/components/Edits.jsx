@@ -5,6 +5,16 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'A task you take off today now leaves your other devices too',
+    changes: [
+      'Unticking a task in the Off work card, or a shift pushing one past midnight, took it off today only on the device you did it on. Your other phone or computer kept showing it. That is why Take meds stayed at 5:41 PM. Now the day is saved to your account, so it is gone everywhere',
+      'If you start After Work on one device, the "evening is waiting" card doesn\'t come back on the others',
+      'A shift that pushes a repeating task past midnight no longer copies it onto tomorrow when tomorrow already has it. Take meds was copied onto Dec 10 twice, next to Dec 10\'s own Take meds. Now it is only taken off today, and the message says so',
+      'Undoing a shift now removes the copy it put on tomorrow',
+    ]
+  },
+  {
+    date: '2026-12-10',
     summary: 'Bloom notices when something keeps not happening, like lunch, and asks; a health profile in Insights',
     changes: [
       'When a repeating task wasn\'t ticked off on 3 or more of its last 5 days, including the latest, Bloom asks about it once that week. It lists the days, for example "Lunch wasn\'t ticked off on 4 of its last 5 days"',

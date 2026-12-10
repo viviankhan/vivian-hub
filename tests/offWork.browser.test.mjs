@@ -151,8 +151,8 @@ const ok = (n, c, x = '') => { if (c) { pass++; console.log('  ok  ', n) } else 
 const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' })
 const errors = []
 
-async function openAt(clock, opts) {
-  db.tables = seed(opts)
+async function openAt(clock, opts, { keep = false } = {}) {
+  if (!keep) db.tables = seed(opts)   // keep: a second device on the same account
   const ctx = await browser.newContext({ viewport: { width: 430, height: 1400 }, serviceWorkers: 'block' })
   await ctx.route('https://nominatim.openstreetmap.org/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }))
   const page = await ctx.newPage()
@@ -237,6 +237,21 @@ console.log('\n— set your own start time —')
 await page.getByTestId('off-work-time').fill('18:50'); await page.waitForTimeout(150)
 await page.getByTestId('off-work-start').click(); await page.waitForTimeout(1500)
 ok('the bus starts at the time you set, 6:50', await startOf(page, 'r-bus') === 18 * 60 + 50, await startOf(page, 'r-bus'))
+await ctx.close()
+
+console.log('\n— unchecked on the phone, gone on the computer too —')
+;({ ctx, page } = await openAt(new Date(2026, 11, 3, 18, 10)))
+await page.locator('[data-testid="off-work-item"][data-id="r-shower"]').click(); await page.waitForTimeout(150)
+await page.getByTestId('off-work-start').click(); await page.waitForTimeout(2000)
+ok('phone: shower is off today', await startOf(page, 'r-shower') === null, await startOf(page, 'r-shower'))
+const saved = table('kv_store').find(r => r.key === 'day_moves')?.value?.['2026-12-03']
+ok('it is saved to your account with the day', (saved?.removed || []).includes('r-shower'), JSON.stringify(saved))
+const other = await openAt(new Date(2026, 11, 3, 18, 12), null, { keep: true })
+ok('computer: shower is not on the timeline', await startOf(other.page, 'r-shower') === null, await startOf(other.page, 'r-shower'))
+const otherItems = await other.page.getByTestId('off-work-item').evaluateAll(els => els.map(e => e.dataset.id))
+ok('computer: nor waiting in an off-work card', !otherItems.includes('r-shower'), JSON.stringify(otherItems))
+ok('computer: walk is where the phone put it, 6:10', await startOf(other.page, 'r-walk') === 18 * 60 + 10, await startOf(other.page, 'r-walk'))
+await other.ctx.close()
 await ctx.close()
 
 ok('no page errors', errors.length === 0, errors.join('\n'))
