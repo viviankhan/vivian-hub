@@ -17,6 +17,7 @@
 //   musicByDay(plays)            per-day counts and top songs
 //   songSigns(day, tags)         how many plays of each state's songs
 //   suggestTags(byDay, phases, tags)   songs that keep turning up on days you named
+//   readFrom({ readTo, now, keepFrom })  where the next read starts
 //
 // Pure except fetchRecent. Tested in tests/mindWatch.test.mjs.
 // ─────────────────────────────────────────────────────────────
@@ -121,6 +122,18 @@ export function suggestTags(byDay, phases = {}, tags = {}, { minDays = 2 } = {})
     out.push({ key: row.key, artist: row.artist, track: row.track, state, days })
   }
   return out.sort((a, b) => b.days - a.days).slice(0, 5)
+}
+
+// Where the next read starts. A day back, or an hour before the last read
+// that came back whole, whichever is earlier. Reading only from the newest
+// song already held left holes that were never filled: songs can reach
+// ListenBrainz after later ones are already there, and a read can stop
+// partway (no signal, a refusal) after the newest songs came in. With no
+// whole read yet (`readTo` missing), or `everything`, it reads all it keeps.
+const HOUR = 3600000, DAY = 24 * HOUR
+export function readFrom({ readTo = null, now, keepFrom, everything = false }) {
+  if (everything || !Number.isFinite(readTo) || readTo <= 0) return keepFrom
+  return Math.max(keepFrom, Math.min(readTo - HOUR, now - DAY))
 }
 
 // Everything since `from` (ms), newest pages first, up to `maxPages` × 200.

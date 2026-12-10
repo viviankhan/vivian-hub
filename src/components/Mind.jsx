@@ -36,7 +36,7 @@ import { DayStrip, AppRows } from './ScreenDay.jsx'
 import { webByDay, deviceLabel } from '../lib/web.js'
 import { webSyncAvailable, getWebSource, saveWebSource, fetchWebVisits, webStatus } from '../lib/webSync.js'
 import { WebConnect, MusicConnect } from './Connections.jsx'
-import { SONG_STATES, fetchRecent, mergePlays, musicByDay, songSigns, suggestTags, fetchListens } from '../lib/music.js'
+import { SONG_STATES, fetchRecent, mergePlays, musicByDay, songSigns, suggestTags, fetchListens, readFrom } from '../lib/music.js'
 import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions, startEpisode, isActive } from '../lib/wellness.js'
 import {
   buildMarks, findNight, recentNights, isLateNight, lateStreak, usualBedOffset, fixedNight, withNightFixes,
@@ -51,6 +51,8 @@ import { Icon } from './IconPicker.jsx'
 import { scoreDay, currentRead, readLine, median, STATES, STATE_META, NIGHT_REASONS, RESTED } from '../lib/phase.js'
 
 const MUSIC_CACHE = 'bloom_music_cache', MUSIC_KEEP_DAYS = 30
+// When the last read of the listening record that came back whole began.
+const MUSIC_READ_TO = 'bloom_music_read_to'
 const HISTORY_DAYS = 28
 const SNOOZE_MS = 2 * 3600000
 const hm = (mins) => (mins < 60 ? `${mins}m` : mins % 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${Math.floor(mins / 60)}h`)
@@ -118,15 +120,21 @@ export function useMindWatch({
     if (!musicReady || syncing.current) return
     syncing.current = true
     try {
-      const keepFrom = Date.now() - MUSIC_KEEP_DAYS * 86400000
+      const startedAt = Date.now()
+      const keepFrom = startedAt - MUSIC_KEEP_DAYS * 86400000
       const have = mergePlays(playsRef.current, [], { since: keepFrom })
-      // From an hour before the newest one held, so nothing at the join is missed.
-      // Plays kept from before covers were read have none: fetch the lot once more.
-      const from = have.length && !(lbUser && have.some(p => p.cover === undefined)) ? have[have.length - 1].at - 3600000 : keepFrom
+      let readTo = null
+      try { readTo = Number(localStorage.getItem(MUSIC_READ_TO)) || null } catch {}
+      // The last day again each time, so songs that came in late are picked up
+      // (lib/music.js readFrom). Plays kept from before covers were read have
+      // none: fetch the lot once more.
+      const from = readFrom({ readTo, now: startedAt, keepFrom, everything: !!lbUser && have.some(p => p.cover === undefined) })
       const got = lbUser ? await fetchListens({ user: lbUser, from }) : await fetchRecent({ user: lastfmUser, key: lastfmKey, from })
       const next = mergePlays(have, got.plays, { since: keepFrom })
       setPlays(next)
       try { localStorage.setItem(MUSIC_CACHE, JSON.stringify(next)) } catch {}
+      // Only a read that came back whole moves the start of the next one on.
+      if (!got.error) try { localStorage.setItem(MUSIC_READ_TO, String(startedAt)) } catch {}
       setMusicNote(got.error ? got.error : `Up to date · ${next.length} plays in the last ${MUSIC_KEEP_DAYS} days${got.now ? ` · now: ${got.now.artist} — ${got.now.track}` : ''}`)
     } finally { syncing.current = false }
   }, [lastfmUser, lastfmKey, lbUser, musicReady])

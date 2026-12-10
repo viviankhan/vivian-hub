@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'Songs that reach ListenBrainz late now still show up on your timeline',
+    changes: [
+      'Bloom used to read your listening only from just before the newest song it already had. A song that reached ListenBrainz after a later one had already come through, or a check that stopped partway, left a hole in the Songs lane that never filled in',
+      'Now every check reads the last day again, and a check that stops partway is started over next time. Songs that came in late are added where they belong',
+      'The first check after this update reads your whole last 30 days again, so earlier holes fill in too, as long as ListenBrainz has those songs',
+    ]
+  },
+  {
+    date: '2026-12-10',
     summary: 'A new MCAT page shows where you are against your MCAT plan',
     changes: [
       'Open MCAT in the menu. The top card says today\'s mode from your plan: Push day, Slightly behind, On track or Flex day, with the reason in one line',

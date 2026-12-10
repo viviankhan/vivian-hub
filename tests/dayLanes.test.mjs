@@ -87,4 +87,17 @@ eq('listens become plays', M.parseListens({ payload: { listens: [{ listened_at: 
   eq('merging keeps the cover, whichever copy had it', M.mergePlays([{ at: 5000, artist: 'A', track: 't' }], [{ at: 5000, artist: 'A', track: 't', cover: 'u' }]), [{ at: 5000, artist: 'A', track: 't', cover: 'u' }])
   eq('pages back with max_ts until it passes what is wanted, oldest first', [got.plays.map(p => p.track), urls.length, /Lumi%20X\/listens\?count=100$/.test(urls[0]), /max_ts=200$/.test(urls[1])], [['b', 'c'], 2, true, true])
 }
+{
+  const H = 3600000, now = 100 * 24 * H, keepFrom = now - 30 * 24 * H
+  eq('no whole read yet: everything kept is read', M.readFrom({ readTo: null, now, keepFrom }), keepFrom)
+  eq('read a few minutes ago: the last day is read again', M.readFrom({ readTo: now - 20 * 60000, now, keepFrom }), now - 24 * H)
+  eq('last whole read two days ago: from an hour before it', M.readFrom({ readTo: now - 48 * H, now, keepFrom }), now - 49 * H)
+  eq('never further back than what is kept', M.readFrom({ readTo: keepFrom - 5 * H, now, keepFrom }), keepFrom)
+  eq('asked for everything', M.readFrom({ readTo: now - H, now, keepFrom, everything: true }), keepFrom)
+  // The hole: songs at 7:30–8:00 reached the record after 8:05's had been read.
+  const early = [{ at: now - 2 * H, artist: 'A', track: 'one' }], late = [{ at: now - 90 * 60000, artist: 'A', track: 'two' }], newest = [{ at: now - 60 * 60000, artist: 'A', track: 'three' }]
+  const held = M.mergePlays(early, newest)
+  const from = M.readFrom({ readTo: now - 30 * 60000, now, keepFrom })
+  eq('a song that came in late is still read and filled in', M.mergePlays(held, [...late, ...newest].filter(p => p.at >= from)).map(p => p.track), ['one', 'two', 'three'])
+}
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)

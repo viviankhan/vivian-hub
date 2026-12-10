@@ -264,14 +264,14 @@ console.log('\n— what you were listening to —')
   // ListenBrainz, as it answers: newest first, by username alone.
   const uts = (d, h, m = 0) => Math.floor(new Date(2026, 11, d, h, m).getTime() / 1000)
   const tr = (artist, name, d, h, m) => ({ listened_at: uts(d, h, m), track_metadata: { artist_name: artist, track_name: name } })
-  let asked = 0
+  let asked = 0, late = false
   await page.route('https://api.listenbrainz.org/**', route => {
     asked++
     const u = new URL(route.request().url())
     const ok = u.pathname === '/1/user/vivtest/listens' && !u.searchParams.get('max_ts')
     route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ payload: { listens: ok ? [
       tr('Charli', 'Speed Drive', 7, 2, 10), tr('Charli', 'Speed Drive', 7, 2, 6), tr('Charli', 'Speed Drive', 7, 1, 58), tr('Mitski', 'Nobody', 7, 8, 30),
-      tr('Phoebe', 'Funeral', 6, 23, 0),
+      tr('Phoebe', 'Funeral', 6, 23, 0), ...(late ? [tr('Lorde', 'Liability', 7, 3, 0)] : []),
     ].sort((a, b) => b.listened_at - a.listened_at) : [] } }) })
   })
   await page.getByTestId('morning-skip').click().catch(() => {}); await page.waitForTimeout(300)
@@ -301,6 +301,11 @@ console.log('\n— what you were listening to —')
   ok('and then it counts toward the day', /3 manic songs/.test(await page.getByTestId('mind-why').innerHTML()), await page.getByTestId('mind-why').innerText().catch(() => 'no reasons'))
   await shot(page, '7-listening')
   ok('the username is kept with your settings', (await read(page, 'wellness_mind')).listenbrainz?.user === 'vivtest')
+  // A song from 3 AM reaches ListenBrainz only now, after the 8:30 one was read.
+  late = true
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForTimeout(1200)
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('bloom_music_cache') || '[]').map(p => p.track))
+  ok('a song that reached ListenBrainz late is still filled in', kept.includes('Liability') && kept.length === 6, JSON.stringify(kept))
   await ctx.close()
 }
 
