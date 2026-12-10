@@ -40,6 +40,8 @@ eq('the reminder comes when it runs short, 15 min early', left.startMs, bedMs - 
 eq('a ticked Shower task counts as showered', tonightLeft({ now, bedMs, rows: rows.map(r => r.id === 'sh' ? { ...r, done: true } : r), items: ['shower'], lengths }).care, [])
 eq('never more than 6 hours early', tonightLeft({ now, bedMs, rows: [{ id: 'x', title: 'Thesis', startMs: now, endMs: bedMs, done: false }, { id: 'y', title: 'Lab', startMs: now, endMs: bedMs, done: false }, { id: 'z', title: 'Reading', startMs: now, endMs: bedMs, done: false }, { id: 'w', title: 'Notes', startMs: now, endMs: bedMs, done: false }, { id: 'v', title: 'Email', startMs: now, endMs: bedMs, done: false }], items: [], lengths }).startMs, bedMs - 6 * 3600000)
 
+eq('a task ticked ahead by the clock is still to do', tonightLeft({ now, bedMs, rows: [{ ...rows[0], done: true, assumed: true }], items: [], lengths }).tasks.map(t => t.title), ['MCAT study'])
+
 console.log('\n— words —')
 eq('two', listWords(['Shower', 'MCAT study']), 'Shower and MCAT study')
 eq('three', listWords(['Shower', 'Teeth', 'MCAT study']), 'Shower, Teeth and MCAT study')

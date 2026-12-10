@@ -148,6 +148,18 @@ console.log('\n— 11:48 PM: the plan’s time is up —')
   await ctx.close()
 }
 
+console.log('\n— 6 AM, still inside the night’s window —')
+{
+  // Wake-up 7:30 → the night of Dec 9 runs 11 PM to 7:30 AM.
+  const { ctx, page } = await open(new Date(2026, 11, 10, 6, 0), '?night=Claude', () => {
+    const m = JSON.parse(localStorage.getItem('vivian_wellness_mind')); m.rules.wakeTime = '07:30'
+    localStorage.setItem('vivian_wellness_mind', JSON.stringify(m))
+  })
+  await page.getByTestId('night-tomorrow').click(); await page.waitForTimeout(500)
+  ok('tomorrow is the morning of that night, not the day after', (await page.getByTestId('night-added').textContent()) === 'Added to your Inbox for Thu, Dec 10.', await page.getByTestId('night-added').textContent())
+  await ctx.close()
+}
+
 console.log('\n— the routine lengths in settings —')
 {
   const { ctx, page } = await open(new Date(2026, 11, 9, 22, 30), '?night=Claude', tonightSetup)

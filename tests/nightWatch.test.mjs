@@ -53,11 +53,14 @@ eq('not before that', nightNudge({ ...briefed, start_at: iso(T('01:10')) }, inUs
 eq('never more than 6 hours before bed', nightNudge({ ...briefed, start_at: iso(T('00:30') - 12 * 3600000) }, inUse, T('19:00') - 24 * 3600000 + 3600000), null)
 eq('no reason known: bed time alone', nightNudge({ ...briefed, brief: { bed: '12:05 AM', todo: [] } }, inUse, now).body, "Hey, you're on Claude. Bed by 12:05 AM. Tap to plan the rest of tonight.")
 const fromStart = { ...briefed, app: 'Claude', nudged_at: iso(T('00:30')), pushes: 1 }
-eq('a later start_at does not make it a new night', nightNudge({ ...fromStart, start_at: iso(T('00:50')) }, inUse, now).kind, 'again')
+eq('a later start_at does not make it a new night', nightNudge({ ...fromStart, start_at: iso(T('00:50')) }, [row('00:50', 'claude.ai'), row('00:55', 'claude.ai')], now).kind, 'again')
 eq('no answer: check-in says it again', nightNudge(fromStart, inUse, now).body, 'Still on Claude. Bed by 12:05 AM for Coffee with Jillian at 9:00 AM. Still to do: Shower, Teeth and MCAT study. Can it wait for tomorrow?')
 const planned = { ...fromStart, reply: 'planned', reply_at: iso(T('00:35')), until_at: iso(T('00:50')), until_label: '11:33 PM' }
 eq('a plan: nothing until 30 min after its end', nightNudge(planned, inUse, T('01:15')), null)
 eq('then a check-in', nightNudge(planned, [row('01:05', 'claude.ai'), row('01:10', 'claude.ai')], T('01:20')), { kind: 'again', app: 'Claude', body: "Still on Claude, and it's past 11:33 PM. Bed by 12:05 AM for Coffee with Jillian at 9:00 AM." })
+
+eq('activity from before the window does not count', nightNudge({ ...win, bed_at: iso(T('00:50')) }, [row('00:40', 'claude.ai'), row('00:45', 'claude.ai'), row('00:55', 'claude.ai')], now), null)
+eq('two stretches inside the window do', nightNudge({ ...win, bed_at: iso(T('00:48')) }, [row('00:40', 'claude.ai'), row('00:50', 'claude.ai'), row('00:55', 'claude.ai')], now).kind, 'first')
 
 console.log('\n— tonight’s window —')
 const askAt = (d) => ({ '2026-12-10': T('00:00') - 3600000, '2026-12-11': T('23:00') })[d] ?? null
@@ -69,7 +72,7 @@ console.log('\n— the function carries the same rule —')
 const cut = (text) => text.slice(text.indexOf('// <night-watch>'), text.indexOf('// </night-watch>'))
 const strip = (t) => t
   .replace(/: \[string, RegExp\]\[\]/g, '').replace(/new Map<string, Set<number>>\(\)/g, 'new Map()')
-  .replace(/: string \| null/g, '').replace(/: any\b/g, '').replace(/: number\b/g, '').replace(/\)!\./g, ').')
+  .replace(/\?: number/g, '').replace(/: string \| null/g, '').replace(/: any\b/g, '').replace(/: number\b/g, '').replace(/\)!\./g, ').').replace(/\(since as number\)/g, 'since')
   .replace(/\s+/g, ' ')
 const fn = readFileSync(resolve(REPO, 'supabase/functions/web-sync/index.ts'), 'utf8')
 eq('web-sync’s copy matches src/lib/nightWatch.js', strip(cut(fn)), strip(cut(readFileSync(resolve(REPO, 'src/lib/nightWatch.js'), 'utf8'))))

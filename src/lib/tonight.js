@@ -34,6 +34,8 @@ export const NOTICE_LEAD_MIN = 15
 export const EARLIEST_HOURS = 6
 
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b); const n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2 }
+// Done by you: a task Bloom ticks by the clock (inside a block, auto-complete) is `assumed`, and isn't.
+const isDone = (t) => !!(t && t.done && !t.assumed)
 const SLEEPISH = /\b(sleep|bed ?time|go to bed|wake ?up)\b/i
 
 export function careLengths({ history = [], set = {} } = {}) {
@@ -42,7 +44,7 @@ export function careLengths({ history = [], set = {} } = {}) {
     const typed = Number(set?.[item.id])
     if (Number.isFinite(typed) && typed > 0) { out[item.id] = { mins: Math.round(typed), from: 'set', n: 0 }; continue }
     const seen = item.match
-      ? history.filter(t => t && t.done && item.match.test(String(t.title || '')) && Number.isFinite(t.startMs) && Number.isFinite(t.endMs))
+      ? history.filter(t => isDone(t) && item.match.test(String(t.title || '')) && Number.isFinite(t.startMs) && Number.isFinite(t.endMs))
         .map(t => (t.endMs - t.startMs) / MIN).filter(m => m >= 1 && m <= 180)
       : []
     if (seen.length >= LEARN_NEEDED) out[item.id] = { mins: Math.max(1, Math.round(median(seen))), from: 'learned', n: seen.length }
@@ -61,12 +63,12 @@ export function tonightLeft({ now, bedMs, rows = [], items = BEDTIME_CARE, recor
     if (!items.includes(id) || record?.[id]?.done) continue
     // A "Shower" task on the timeline that is ticked counts as done.
     const item = CARE_ITEMS.find(i => i.id === id)
-    if (item?.match && rows.some(t => t.done && item.match.test(String(t.title || '')))) continue
+    if (item?.match && rows.some(t => isDone(t) && item.match.test(String(t.title || '')))) continue
     care.push({ id, title: CARE_TODO[id], mins: lengths[id]?.mins ?? CARE_MINS[id] })
   }
   const tasks = []
   for (const t of rows) {
-    if (!t || t.done || t.block || !Number.isFinite(t.startMs) || !Number.isFinite(t.endMs)) continue
+    if (!t || isDone(t) || t.block || !Number.isFinite(t.startMs) || !Number.isFinite(t.endMs)) continue
     if (isCare(t.title) || SLEEPISH.test(String(t.title || '')) || String(t.cat || '').toLowerCase() === 'sleep') continue
     if (t.startMs >= bedMs || t.endMs <= now) continue
     const mins = Math.round((Math.min(t.endMs, bedMs) - Math.max(t.startMs, now)) / MIN)

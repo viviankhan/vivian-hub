@@ -125,11 +125,12 @@ function nwName(root: any) {
   for (const [name, re] of NW_APPS) if (re.test(r)) return name
   return null
 }
-function nightApp(rows: any, now: number) {
+// since: only activity from the start of the window counts.
+function nightApp(rows: any, now: number, since?: number) {
   const seen = new Map<string, Set<number>>()
   for (const row of rows || []) {
     const t = Date.parse(row && row.bucket)
-    if (!Number.isFinite(t) || t < now - NW_RECENT_MS || t > now) continue
+    if (!Number.isFinite(t) || t < now - NW_RECENT_MS || t > now || (Number.isFinite(since) && t < (since as number))) continue
     const name = nwName(row.root)
     if (!name) continue
     if (!seen.has(name)) seen.set(name, new Set())
@@ -148,7 +149,7 @@ function nightNudge(watch: any, rows: any, now: number) {
   const start = Date.parse(watch.start_at)
   const from = Number.isFinite(start) ? Math.max(Math.min(start, bed), bed - NW_EARLIEST_MS) : bed
   if (now < from || now >= wake) return null
-  const app = nightApp(rows, now)
+  const app = nightApp(rows, now, from)
   if (!app) return null
   // What Bloom wrote for tonight: { bed: '12:05 AM', why: 'Coffee with Jillian at 9:00 AM', todo: ['Shower', 'MCAT study'] }
   const b = watch.brief && typeof watch.brief === 'object' ? watch.brief : {}

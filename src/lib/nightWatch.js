@@ -10,7 +10,7 @@
 // five-minute stretches in the last 20 minutes, from any device. The log is
 // read every 15 minutes, so Bloom notices 15 to 30 minutes late.
 //
-//   nightApp(rows, now) → app name | null
+//   nightApp(rows, now, since) → app name | null (only stretches from `since` on)
 //     rows: [{ bucket (ISO), root }] from web_visits
 //   nightNudge(watch, rows, now) → { kind: 'first' | 'again', app, body } | null
 //     watch: the night_watch row { bed_at, wake_at, start_at, brief, nudged_at,
@@ -59,11 +59,12 @@ function nwName(root) {
   for (const [name, re] of NW_APPS) if (re.test(r)) return name
   return null
 }
-function nightApp(rows, now) {
+// since: only activity from the start of the window counts.
+function nightApp(rows, now, since) {
   const seen = new Map()
   for (const row of rows || []) {
     const t = Date.parse(row && row.bucket)
-    if (!Number.isFinite(t) || t < now - NW_RECENT_MS || t > now) continue
+    if (!Number.isFinite(t) || t < now - NW_RECENT_MS || t > now || (Number.isFinite(since) && t < since)) continue
     const name = nwName(row.root)
     if (!name) continue
     if (!seen.has(name)) seen.set(name, new Set())
@@ -82,7 +83,7 @@ function nightNudge(watch, rows, now) {
   const start = Date.parse(watch.start_at)
   const from = Number.isFinite(start) ? Math.max(Math.min(start, bed), bed - NW_EARLIEST_MS) : bed
   if (now < from || now >= wake) return null
-  const app = nightApp(rows, now)
+  const app = nightApp(rows, now, from)
   if (!app) return null
   // What Bloom wrote for tonight: { bed: '12:05 AM', why: 'Coffee with Jillian at 9:00 AM', todo: ['Shower', 'MCAT study'] }
   const b = watch.brief && typeof watch.brief === 'object' ? watch.brief : {}

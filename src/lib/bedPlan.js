@@ -134,7 +134,8 @@ export function bedPlan({ date, morning = [], mornings: m = {}, wake = '', sleep
 // Time blocks hold other tasks on purpose, and sleep is sleep: neither counts.
 // Done things are over. → [{ a, b, s, e }] in order, at most `max`.
 export function overlaps(rows = [], { max = 4 } = {}) {
-  const list = (rows || []).filter(t => real(t) && !t.done && Number.isFinite(t.endMs) && t.endMs > t.startMs).sort((x, y) => x.startMs - y.startMs || x.endMs - y.endMs)
+  // Ticked by you, not ticked by the clock ahead of time (a task inside a block is `assumed`).
+  const list = (rows || []).filter(t => real(t) && !(t.done && !t.assumed) && Number.isFinite(t.endMs) && t.endMs > t.startMs).sort((x, y) => x.startMs - y.startMs || x.endMs - y.endMs)
   const out = []
   for (let i = 0; i < list.length; i++) {
     for (let j = i + 1; j < list.length && list[j].startMs < list[i].endMs; j++) {

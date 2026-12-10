@@ -75,6 +75,7 @@ const o = overlaps([coffee, ...lab, { title: 'Focus', startMs: at(10, 8), endMs:
 assert.deepEqual(o.map(x => [x.a.title, x.b.title]), [['Flow run', 'Coffee with Jillian'], ['Flow run', 'Stain plates']], 'blocks are left out')
 assert.equal(o[0].s, at(10, 9)); assert.equal(o[0].e, at(10, 10))
 assert.deepEqual(overlaps([coffee, { ...lab[0], done: true }]), [], 'done things are over')
+assert.equal(overlaps([coffee, { ...lab[0], done: true, assumed: true }]).length, 1, 'ticked ahead by the clock (inside a block) still counts')
 assert.deepEqual(overlaps([{ title: 'A', startMs: at(10, 9), endMs: at(10, 10) }, { title: 'B', startMs: at(10, 10), endMs: at(10, 11) }]), [], 'back to back is fine')
 
 console.log('bedPlan: ok')

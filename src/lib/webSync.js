@@ -56,12 +56,28 @@ export async function saveNightWindow(win) {
   if (!error) savedWindow = key
 }
 // Your answer to "Hey, you're on Claude…": 'tomorrow', 'urgent', or 'planned'
-// (with until: { ms, label }), and what you were doing.
+// (with until: { ms, label }), and what you were doing. Kept on the phone
+// until the cloud has it, so an answer given offline isn't lost: without it
+// the server would keep asking. → true once saved.
+const NIGHT_PENDING = 'vivian_night_answer_pending'
 export async function answerNight(reply, note = '', until = null) {
-  if (!supabase) return
-  await supabase.from('night_watch').upsert({
+  const row = {
     reply, reply_at: new Date().toISOString(), note: String(note || '').trim().slice(0, 200) || null,
     until_at: until ? new Date(until.ms).toISOString() : null, until_label: until ? until.label : null,
-    updated_at: new Date().toISOString(),
-  }, { onConflict: 'user_id' })
+  }
+  try { localStorage.setItem(NIGHT_PENDING, JSON.stringify(row)) } catch {}
+  return sendNightAnswer()
+}
+// Sends a kept answer (on open, and when the phone is back online).
+export async function sendNightAnswer() {
+  let row = null
+  try { row = JSON.parse(localStorage.getItem(NIGHT_PENDING) || 'null') } catch {}
+  if (!row) return true
+  if (!supabase) return true
+  try {
+    const { error } = await supabase.from('night_watch').upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
+    if (error) return false
+  } catch { return false }
+  try { localStorage.removeItem(NIGHT_PENDING) } catch {}
+  return true
 }

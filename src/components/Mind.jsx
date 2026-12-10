@@ -37,7 +37,7 @@ import { tripMode, modeMeta, RIDE_EVENT } from '../lib/ride.js'
 import { appSessions, usageByDay, usualMins, daySummary, isVideoApp } from '../lib/usage.js'
 import { DayStrip, AppRows } from './ScreenDay.jsx'
 import { webByDay, deviceLabel } from '../lib/web.js'
-import { webSyncAvailable, getWebSource, saveWebSource, fetchWebVisits, webStatus, saveNightWindow, answerNight as answerNightWatch } from '../lib/webSync.js'
+import { webSyncAvailable, getWebSource, saveWebSource, fetchWebVisits, webStatus, saveNightWindow, answerNight as saveNightAnswer, sendNightAnswer } from '../lib/webSync.js'
 import { nightWindow } from '../lib/nightWatch.js'
 import { careLengths, tonightLeft, BEDTIME_CARE, CARE_TODO, CARE_MINS, listWords, minsWords } from '../lib/tonight.js'
 import { WebConnect, MusicConnect } from './Connections.jsx'
@@ -597,6 +597,15 @@ export function useMindWatch({
   // A plan made from the sheet ("Shower first, then this until 11:33 PM"):
   // a reminder at that time, on this phone.
   const nightPlan = mind?.nightPlan || null
+  // An answer that didn't reach the cloud is sent again: on open and when back online.
+  const [watchUnsaved, setWatchUnsaved] = useState(false)
+  useEffect(() => {
+    if (!ready || !webSource) return
+    const send = () => sendNightAnswer().then(ok => setWatchUnsaved(!ok))
+    send()
+    window.addEventListener('online', send)
+    return () => window.removeEventListener('online', send)
+  }, [ready, !!webSource])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!mind) return
     const p = nightPlan
@@ -608,10 +617,12 @@ export function useMindWatch({
 
   let overlay = null
   const bedSheetPlan = bedOpen && mind ? planFor(bedOpen) : null
-  // The day you wake into: after midnight that is today, before it tomorrow.
-  const wakeDay = new Date(now).getHours() < 5 ? today : shiftDay(today, 1)
+  // The day you wake into: the morning after tonight's window (it can run past
+  // 5 AM); without one, after midnight that is today, before it tomorrow.
+  const wakeDay = tonight ? shiftDay(tonight.date, 1) : new Date(now).getHours() < 5 ? today : shiftDay(today, 1)
+  const answerNightWatch = (...a) => saveNightAnswer(...a).then(ok => { setWatchUnsaved(!ok); return ok })
   const toInbox = (text) => { if (addTask) addTask({ id: 'c-' + Date.now(), text, date: null, time: null, forDate: wakeDay, cat: '', done: false, createdAt: new Date().toISOString() }) }
-  if (watchApp && mind) overlay = <NightWatchSheet app={watchApp} day={wakeDay} now={now} tonight={tonight} lengths={lengths}
+  if (watchApp && mind) overlay = <NightWatchSheet app={watchApp} day={wakeDay} now={now} tonight={tonight} lengths={lengths} unsaved={watchUnsaved}
     end={watchEnd && nightPlan ? nightPlan : null}
     onTomorrow={(what) => { toInbox(what || `What I was doing on ${watchApp}`); answerNightWatch('tomorrow', what) }}
     onUrgent={(what) => { answerNightWatch('urgent', what); setWatchApp(null) }}
@@ -909,7 +920,7 @@ export function nightSlot(tonight, now) {
   const mins = Math.round((untilMs - startMs) / 60000)
   return { shower, after: tonight.care.filter(c => c !== shower), untilMs, mins }
 }
-function NightWatchSheet({ app, day, now, tonight, lengths = {}, end: endNow = null, onTomorrow, onUrgent, onPlan, onEnded, onClose }) {
+function NightWatchSheet({ app, day, now, tonight, lengths = {}, unsaved = false, end: endNow = null, onTomorrow, onUrgent, onPlan, onEnded, onClose }) {
   // The plan as it was when the sheet opened: answering clears it, and the answer still shows.
   const [end] = useState(endNow)
   const [what, setWhat] = useState('')
@@ -975,6 +986,7 @@ function NightWatchSheet({ app, day, now, tonight, lengths = {}, end: endNow = n
       <div className="mind-sheet" role="dialog" aria-modal="true" aria-label="Tonight" data-testid="night-sheet" ref={ref}>
         <div className="mind-kicker">Tonight</div>
         {body()}
+        {unsaved && done && <p className="mind-note" data-testid="night-unsaved">Your answer isn’t saved to the cloud yet, so Bloom may still check in. It will try again when you’re online.</p>}
         <div className="mind-links"><button type="button" className="mind-link" data-testid="night-close" onClick={onClose}>Close</button></div>
       </div>
     </div>

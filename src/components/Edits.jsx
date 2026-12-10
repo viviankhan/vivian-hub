@@ -15,6 +15,7 @@ const EDIT_LOG = [
       'If you say it\'s urgent, or don\'t answer, Bloom checks in 30 minutes later if the app is still in use. After a plan, 30 minutes after its end. After "I\'ll do it tomorrow", not again that night. At most 3 a night',
       'How long the routine takes: set it in Sleep & evenings ("How long your night routine takes"). Left blank, Bloom uses your timed tasks with that name from the last 3 weeks (3 or more), or a guess (shower 20 min, face 5, teeth 5, clothes 5, meds 2), and says when it is guessing',
       'The log is read every 15 minutes, so the notification can come up to 30 minutes after you start. Turn it off in Sleep & evenings: "Notice apps in use near bedtime"',
+      'Only app use from when that time starts counts, so something you stopped before then doesn\'t set it off. An answer given offline is kept on the phone and sent when you\'re back online; until then the sheet says Bloom may still check in. A task put off at 6 AM, still inside the night, goes to that same morning',
       'This needs a database step and the web-sync function deployed again before it works (supabase_night_watch.sql)',
     ]
   },
