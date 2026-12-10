@@ -78,11 +78,21 @@ Deno.serve(async req => {
         photos.push({ message_id: m.id as string, path: a.path, type: a.type || 'image/jpeg', url: `${SUPABASE_URL}/storage/v1${signedURL}` })
       }
 
+    // Her messages that ChatGPT should answer and hasn't yet, from the last 6 hours, for the
+    // optional email wake.
+    const recent = Date.now() - 6 * 3600e3
+    const forChatgpt = messages
+      .filter((m: Record<string, string>) => m.sender === 'vivian' && ['all', 'chatgpt-exec'].includes(m.recipient) &&
+        new Date(m.created_at).getTime() > recent &&
+        !messages.some((r: Record<string, string>) => r.reply_to === m.id && r.sender === 'chatgpt-exec'))
+      .map((m: Record<string, string>) => m.id)
+
     const c = control[0] || {}
     return reply({
       projects: projectRows,
       delivery,
       photos,
+      for_chatgpt: forChatgpt,
       state: c.briefing_state ? { text: c.briefing_state, at: utc(c.briefing_state_at) } : null,
       usage: { claude_pct: c.usage_pct, claude_at: utc(c.usage_noted_at), chatgpt_pct: c.chatgpt_usage_pct, chatgpt_at: utc(c.chatgpt_usage_noted_at) },
     })

@@ -7,6 +7,11 @@
 //   State line in the Briefing tab whenever the state changes.
 // - It saves a private copy of each photo Vivian attaches in the DUET chat into a "DUET photos"
 //   folder in her own Drive, and lists them in the Photos tab, so ChatGPT can look at them.
+// - Optional wake for ChatGPT (approved by Vivian in DUET on Dec 10): when she writes to ChatGPT
+//   in the DUET chat, it emails her ChatGPT Dot's own email address the message ids only, from
+//   her own Gmail, so ChatGPT can start without waiting for its hourly check. It stays off until
+//   she types that address into this script's properties as DOT_EMAIL (Project Settings >
+//   Script properties). At most one email every 2 minutes and 20 an hour; no message text in it.
 // It only touches this sheet and only sends rows written by chatgpt-exec. It proves who is
 // calling with Vivian's own Google sign-in token; there is no password in this script.
 
@@ -14,9 +19,14 @@ const DUET_IN = 'https://fdvfpbhrojniiqqdnoii.supabase.co/functions/v1/duet-mail
 const DUET_OUT = 'https://fdvfpbhrojniiqqdnoii.supabase.co/functions/v1/duet-mailbox-out'
 
 // Run this once from the editor (and allow access). It sets up the once-a-minute run.
+// It removes only this script's own earlier timers, and the first run sends only ChatGPT rows
+// from the last 30 minutes, so old rows don't flood the chat.
+const MINE = ['everyMinute', 'sendNewRows']
 function setup() {
-  ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t))
+  ScriptApp.getProjectTriggers().filter(t => MINE.includes(t.getHandlerFunction())).forEach(t => ScriptApp.deleteTrigger(t))
   ScriptApp.newTrigger('everyMinute').timeBased().everyMinutes(1).create()
+  const props = PropertiesService.getScriptProperties()
+  if (!props.getProperty('since')) props.setProperty('since', new Date(Date.now() - 30 * 60000).toISOString())
   everyMinute()
 }
 
@@ -31,9 +41,10 @@ function sendNewRows() {
   const head = values[0].map(String)
   const props = PropertiesService.getScriptProperties()
   const done = new Set(JSON.parse(props.getProperty('sent') || '[]'))
+  const since = new Date(props.getProperty('since') || 0)
   const rows = values.slice(1)
     .map(r => Object.fromEntries(head.map((h, i) => [h, r[i] instanceof Date ? r[i].toISOString() : r[i]])))
-    .filter(r => r.from === 'chatgpt-exec' && r.id && !done.has(r.id))
+    .filter(r => r.from === 'chatgpt-exec' && r.id && !done.has(r.id) && new Date(r.created_at_utc) >= since)
     .slice(0, 50)
   if (!rows.length) return
 
@@ -78,6 +89,7 @@ function bringStateBack() {
 
   const props = PropertiesService.getScriptProperties()
   savePhotos(facts.photos || [], props)
+  wakeChatGPT(facts.for_chatgpt || [], props)
   if (facts.state && facts.state.at && props.getProperty('stateAt') !== facts.state.at) {
     tab('Briefing').appendRow([facts.state.at, 'claude-exec', 'STATE. ' + facts.state.text])
     props.setProperty('stateAt', facts.state.at)
@@ -153,4 +165,20 @@ function driveUpload(blob, name, folderId) {
   const tail = Utilities.newBlob('\r\n--' + boundary + '--').getBytes()
   return drive('post', 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink',
     head.concat(blob.getBytes()).concat(tail), 'multipart/related; boundary=' + boundary)
+}
+
+// Emails her ChatGPT Dot the ids of her new DUET messages to ChatGPT, from her own Gmail.
+// Off until DOT_EMAIL is set. Ids only: ChatGPT reads the messages in this sheet.
+function wakeChatGPT(ids, props) {
+  const to = (props.getProperty('DOT_EMAIL') || '').trim()
+  if (!to || !ids.length) return
+  const woken = JSON.parse(props.getProperty('woken') || '[]')
+  const fresh = ids.filter(id => !woken.includes(id))
+  if (!fresh.length) return
+  const sentAt = JSON.parse(props.getProperty('wakeTimes') || '[]').filter(t => Date.now() - t < 3600e3)
+  if (sentAt.length >= 20 || (sentAt.length && Date.now() - sentAt[sentAt.length - 1] < 120e3)) return
+  MailApp.sendEmail(to, 'DUET: Vivian wrote to you', 'New DUET message ids: ' + fresh.join(', ') +
+    '\nRead them in the DUET Mailbox sheet (Messages tab) and answer as chatgpt-exec with reply_to set.')
+  props.setProperty('woken', JSON.stringify(woken.concat(fresh).slice(-500)))
+  props.setProperty('wakeTimes', JSON.stringify(sentAt.concat([Date.now()])))
 }
