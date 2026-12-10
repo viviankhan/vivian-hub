@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react'
 import { findSlots } from '../lib/scheduler.js'
 import { addClockMinutes, spanMinutes } from '../lib/clockSpan.js'
 import { Icon } from './IconPicker.jsx'
+import { shownIconFor } from '../lib/glyphs.jsx'
 import { bloomBurst } from '../lib/bloom.js'
 import AddItemModal from './AddItemModal.jsx'
 import DateField from './DateField.jsx'
@@ -406,7 +407,7 @@ function CommitCard({ c, todos, weekState, syncToggle, onDelete, onSchedule, onE
 
         <div style={{ flex:1, cursor:'pointer' }} onClick={() => syncToggle(c.id, c.text, c.cat)}>
           <div style={{ display:'flex', alignItems:'center', gap:7, marginBottom:4 }}>
-            {(c.icon || cat.icon) && <Icon value={c.icon || cat.icon} size={16} />}
+            {shownIconFor(c.text, c.icon, cat.icon) && <Icon value={shownIconFor(c.text, c.icon, cat.icon)} size={16} />}
             <span style={{ fontSize:14, fontWeight:600, color: done ? 'var(--muted)' : 'var(--text)', textDecoration: done ? 'line-through' : 'none', lineHeight:1.4 }}>
               {c.text}
             </span>

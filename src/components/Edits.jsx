@@ -5,6 +5,22 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'A walk shows a walking person, not a car',
+    changes: [
+      'Walk to Bravo Espresso showed a car because it started out as a drive and kept the drive\'s picture when it was renamed. When a row\'s name starts with how you get there (walk, drive, bus, bike, train) and its picture shows a different way, the name wins now',
+      'A row with no picture of its own now shows what its name is about before its label\'s picture, so "Coffee with Ann" shows a cup even though it sits under Personal',
+    ],
+  },
+  {
+    date: '2026-12-10',
+    summary: 'A good condition rated high now shows green, not orange',
+    changes: [
+      'A strong Healthy, Calm or other good condition reads green, with words like "More than usual" or "Really good". Before, Healthy at 6/10 showed an orange dot and "Moderate", the colour and word used for something like a migraine',
+      'Conditions you would rather not have, like a migraine, keep the Mild, Moderate, Severe wording and the cool to hot colours',
+    ],
+  },
+  {
+    date: '2026-12-10',
     summary: 'When you run late, the rest of your day moves with you, Work included; when a flexible task comes off, what follows moves up',
     changes: [
       'Tapping Start now on a task whose time has passed starts it now and moves everything after it later by the same amount. Before, it only nudged the tasks it ran into and left Work where it was',

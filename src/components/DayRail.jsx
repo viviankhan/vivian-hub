@@ -65,7 +65,7 @@ import {
   DEFAULT_EFFECTS, POSITIVE_EFFECTS, makeEffect, EFFECT_COLORS, isActive, activeEpisode, startEpisode, endEpisode, setEpisodeNote,
   setEpisodePhotos, patchEpisode, patchCheckin, addEpisode, setEpisodeIntensity,
   atTimeOn, timeOf, spanOk, spanMinutes,
-  INTENSITY_MAX, intensityLabel, intensityColor, isGoodState, strengthLabel, strengthColor,
+  INTENSITY_MAX, intensityLabel, intensityColor, conditionIntensityColor, conditionIntensityLabel, isGoodState, strengthLabel, strengthColor,
   episodeMinutes, fmtDuration, applyCheckIn, awardPetals,
 } from '../lib/wellness.js'
 
@@ -715,10 +715,10 @@ export default function DayRail({
         return (
           <button key={m.key} className={`rail-mark rail-fx ${e.end ? '' : 'live'} ${e.carried ? 'carried' : ''} ${held ? 'held' : ''}`}
             style={{ ...(held ? heldStyle : restStyle), background: e.fx.color, color: iconColorOn(e.fx.color) }}
-            title={`${e.fx.name}${e.intensity ? ` · ${e.intensity}/${INTENSITY_MAX} ${intensityLabel(e.intensity).toLowerCase()}` : ''}${e.note ? ' · ' + e.note : ''} · ${e.carried ? 'since ' : ''}${stampOn(e.start, dayStartMs)}${e.end ? ' – ' + stampOn(e.end, dayStartMs) : ' · still going'}`}
+            title={`${e.fx.name}${e.intensity ? ` · ${e.intensity}/${INTENSITY_MAX} ${conditionIntensityLabel(e.intensity, e.fx).toLowerCase()}` : ''}${e.note ? ' · ' + e.note : ''} · ${e.carried ? 'since ' : ''}${stampOn(e.start, dayStartMs)}${e.end ? ' – ' + stampOn(e.end, dayStartMs) : ' · still going'}`}
             onClick={() => setMoodDetail({ fx: e.fx, note: e.note, ts: e.start, end: e.end, intensity: e.intensity ?? null, effectId: e.effectId, epId: e.id, photos: photoIds(e), isFx: true })}>
             <EffectIcon icon={e.fx.icon} size={15} />
-            {e.intensity > 0 && <span className="rail-mark-int" style={{ background: intensityColor(e.intensity) }}>{e.intensity}</span>}
+            {e.intensity > 0 && <span className="rail-mark-int" style={{ background: conditionIntensityColor(e.intensity, e.fx) }}>{e.intensity}</span>}
             {photoIds(e).length > 0 && <span className="rail-mark-pic"><Glyph id="camera" size={8} color="#fff" /></span>}
           </button>
         )
@@ -1603,8 +1603,8 @@ function DetailPopover({ item, dateKey, isToday, onClose, onRemovePhoto, onSaveT
           : (
             <button className="rail-span-read rail-int-read" onClick={() => setRating(true)}
               title="Rate how strong this was">
-              <span className="rail-int-pip" style={{ background: intensityColor(v) }} />
-              <span>{v ? `Intensity ${v}/${INTENSITY_MAX} · ${intensityLabel(v)}` : 'Not rated'}</span>
+              <span className="rail-int-pip" style={{ background: v ? conditionIntensityColor(v, item.fx) : intensityColor(0) }} />
+              <span>{v ? `Intensity ${v}/${INTENSITY_MAX} · ${conditionIntensityLabel(v, item.fx)}` : 'Not rated'}</span>
               <span className="rail-span-edit">{v ? 'Edit' : 'Rate'}</span>
             </button>
           )}

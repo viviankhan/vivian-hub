@@ -7,7 +7,7 @@
 import { useState, useEffect, useRef, useLayoutEffect } from 'react'
 import { Icon } from './IconPicker.jsx'
 import ColorIconPicker from './ColorIconPicker.jsx'
-import { suggestGlyph, iconColorOn } from '../lib/glyphs.jsx'
+import { suggestGlyph, iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
 import { activeAccent } from '../lib/appearance.js'
 import { getDurationPresets, setDurationPresets, resetDurationPresets, parseDuration, durationLabel } from '../lib/durations.js'
 import ColorSwatchRow from './ColorSwatchRow.jsx'
@@ -161,7 +161,7 @@ export function TemplateEditor({ existing = null, categories = [], onSave, onClo
   const headerFg = iconColorOn(headerColor)
   const onLight = headerFg !== '#FFFFFF'
   const headerHair = onLight ? 'rgba(0,0,0,.28)' : 'rgba(255,255,255,.45)'
-  const shownIcon = effectiveIcon || primaryCat?.icon || ''
+  const shownIcon = shownIconFor(text, effectiveIcon, primaryCat?.icon || '')
   const labelNames = selectedCats.map(id => (cats.find(c => c.id === id)?.label) || id)
 
   const canSave = !!text.trim()
@@ -413,7 +413,7 @@ function TemplateCard({ t, categories, onEdit, onDelete }) {
   const cats = (categories && categories.length) ? categories : DEFAULT_CATEGORIES
   const primaryCat = cats.find(c => c.id === (t.cats?.[0] || t.cat)) || null
   const accent = t.color || primaryCat?.color || '#8899AA'
-  const shownIcon = t.icon || primaryCat?.icon || ''
+  const shownIcon = shownIconFor(t.text || t.title || '', t.icon, primaryCat?.icon || '')
   const catList = ((t.cats && t.cats.length) ? t.cats : (t.cat ? [t.cat] : []))
     .map(id => cats.find(c => c.id === id)).filter(Boolean)
   const subCount = Array.isArray(t.subtasks) ? t.subtasks.length : 0

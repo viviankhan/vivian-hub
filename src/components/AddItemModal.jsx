@@ -14,7 +14,7 @@ import { nowProgress, taskProgress, splitTimePrefix } from '../lib/occurrences.j
 import { Icon } from './IconPicker.jsx'
 import ColorIconPicker from './ColorIconPicker.jsx'
 import ColorSwatchRow, { TASK_COLORS } from './ColorSwatchRow.jsx'
-import { suggestGlyph, iconColorOn } from '../lib/glyphs.jsx'
+import { suggestGlyph, iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
 import { LEAD_OPTIONS, setItemReminders, getItemReminders, getItemSound, setItemSound, defaultLeadsLabel, leadsPhrase, getDefaultLeads } from '../lib/notifications.js'
 import { AlertPicker, alertName } from './AlertPicker.jsx'
 import { SOUNDS, playSound } from '../lib/sounds.js'
@@ -1001,7 +1001,7 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
   const headerHair = onLight ? 'rgba(0,0,0,.28)' : 'rgba(255,255,255,.45)'
   const headerBtnBg= onLight ? 'rgba(0,0,0,.10)' : 'rgba(255,255,255,.26)'
   // The task's shown icon: explicit/suggested, else the label's, else a letter.
-  const shownIcon = effectiveIcon || primaryCat?.icon || ''
+  const shownIcon = shownIconFor(label, effectiveIcon, primaryCat?.icon || '')
   const isCustomColor = !!color && !TASK_COLORS.includes(color)
   const labelNames = effectiveCats.map(id => (cats.find(c => c.id === id)?.label) || id)
   const card = { background:'white', borderRadius:16, boxShadow:'0 1px 4px rgba(60,72,88,.06)', marginBottom:16, overflow:'hidden' }

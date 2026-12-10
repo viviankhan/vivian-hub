@@ -41,7 +41,7 @@ import {
   stageForLevel, nextStage, levelFromXp, liveStreak, applyCheckIn, awardPetals, REWARDS,
   DEFAULT_EFFECTS, POSITIVE_EFFECTS, makeEffect, EFFECT_COLORS,
   activeEpisode, isActive, toggleEpisode, patchEpisode, episodeMinutes, fmtDuration,
-  INTENSITY_MAX, intensityColor,
+  INTENSITY_MAX, intensityColor, conditionIntensityColor,
   buildDailyRecords, computeInsights, moodSeriesBetween, effectTotalsBetween, calendarWeeks, shareText,
 } from '../lib/wellness.js'
 
@@ -373,7 +373,7 @@ function DayDetail({ date, checkins, episodes, effects, log, treasures, onAddTre
               {conditions.map(fx => (
                 <span key={fx.id} className="wl-lining-chip" style={{ borderColor: fx.color, color: '#4A5560' }}>
                   <span className="wl-emo-dot" style={{ background: fx.color }} /> {fx.name}
-                  {fx.peak > 0 && <b className="wl-chip-int" style={{ color: intensityColor(fx.peak) }}>{fx.peak}/{INTENSITY_MAX}</b>}
+                  {fx.peak > 0 && <b className="wl-chip-int" style={{ color: conditionIntensityColor(fx.peak, fx) }}>{fx.peak}/{INTENSITY_MAX}</b>}
                 </span>
               ))}
               {tasks.slice(0, 12).map((t, i) => (
