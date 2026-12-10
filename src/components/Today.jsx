@@ -2233,6 +2233,9 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     // Work is never ticked by the clock: you are still there until you say
     // you've left (Vivian, 2026-12-10, still at work at 5:30).
     if (isWorkItem(task) && !isPastDay) return false
+    // Planned after Work, and Work is still going: it can't have happened
+    // yet, whatever the clock says (Drive home ticked itself at 5:35).
+    { const workEnd = openWorkEnd(); if (workEnd != null && task._mins != null && task._mins >= workEnd && !isFixed(task)) return false }
     const autoRoutine = task.routine && routineIds.has(task.routine)
     if ((task.autoComplete === true || autoRoutine || inAnyBlock(task)) && task._mins!==null) {
       // Today: done once the task's own window has passed. A past day is wholly
@@ -4515,7 +4518,11 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           // becomes "took a break" once it's gone by. A wholly-past day reads as
           // past; other days stay future (no live clock to count against).
           let phase = 'future', remaining = g
-          if (isToday) {
+          // Work is running over: the planned evening hasn't started, so a
+          // break in it hasn't either.
+          const workEnd = openWorkEnd()
+          if (workEnd != null && gapStart >= workEnd) { /* stays 'future' */ }
+          else if (isToday) {
             if (now >= gapEnd) phase = 'past'
             else if (now >= gapStart) { phase = 'active'; remaining = gapEnd - now }
           } else if (isPastDay) {

@@ -8,7 +8,7 @@ const EDIT_LOG = [
     summary: 'Work stays open until you mark it done, and the evening waits for you',
     changes: [
       'Work no longer ticks itself off when its planned end passes. If you are still there, it stays open with a check you can tap',
-      'While Work runs over, the bus home and the rest of the evening wait instead of showing as overdue or as happening now',
+      'While Work runs over, the bus home and the rest of the evening wait instead of showing as overdue, as happening now, or as done. A break between them doesn\'t start counting down either',
       'Tap Work done, or Start now on the bus, and the evening moves later by however long you stayed. Pinned things stay where they are, and Undo puts it all back',
     ],
   },
