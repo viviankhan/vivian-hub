@@ -942,7 +942,9 @@ export const shortcutLink = (name) => `shortcuts://run-shortcut?name=${encodeURI
 
 function GoodnightSheet({ recap, saved, shortcut = '', onGoodnight, onPick, onSkip, onClose }) {
   const [night, setNight] = useState(false)
-  const [badge, setBadge] = useState(saved || recap.badge)
+  // A coin already saved keeps its symbol; it becomes the finished-day coin if
+  // everything has been done since it was saved.
+  const [badge, setBadge] = useState(() => (saved ? { ...saved, full: saved.full || recap.badge.full } : recap.badge))
   // A new quote each time the sheet opens, fitted to the day (lib/blobSays.js).
   const [quote] = useState(() => (recap.signals ? nextQuote(daySignals({ ...recap.signals, hour: new Date().getHours() })) : null))
   const [picking, setPicking] = useState(false)
@@ -950,7 +952,7 @@ function GoodnightSheet({ recap, saved, shortcut = '', onGoodnight, onPick, onSk
   const sheet = useRef(null)
   const day = new Date(recap.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
   const go = () => { setNight(true); onGoodnight(badge) }
-  const pick = (c) => { const next = { ...c, metal: badge.metal }; setBadge(next); onPick(next) }
+  const pick = (c) => { const next = { ...c, metal: badge.metal, full: badge.full }; setBadge(next); onPick(next) }
   // Done closes the sheet and, when a Shortcut is named in settings, opens it.
   const done = () => { onClose(); if (shortcut) { try { window.location.href = shortcutLink(shortcut) } catch {} } }
   const leave = night ? onClose : onSkip
@@ -995,7 +997,8 @@ function GoodnightSheet({ recap, saved, shortcut = '', onGoodnight, onPick, onSk
           </div>
         </>) : (<>
           <div className="gn-word" data-testid="goodnight-word">Sleep tight</div>
-          <div className="gn-coin" data-testid="goodnight-coin"><DayCoin key={tilt} glyph={badge.glyph} metal={badge.metal} size={132} live /></div>
+          <div className="gn-coin" data-testid="goodnight-coin"><DayCoin key={tilt} glyph={badge.glyph} metal={badge.metal} date={recap.date} full={badge.full === true} size={132} live /></div>
+          {badge.full === true && <p className="gn-full" data-testid="goodnight-full">Everything you planned is done.</p>}
           <p className="gn-why" data-testid="goodnight-saved">Saved to your calendar.</p>
           {picking && <div className="gn-picks" role="group" aria-label="Symbol">
             {recap.choices.map(c => (

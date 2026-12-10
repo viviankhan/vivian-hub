@@ -10,9 +10,15 @@
 //
 // The look is all CSS (.coin in styles/index.css), driven by two numbers this
 // component keeps up to date: --tx and --ty, each -1 … 1.
+//
+// With a `date`, the coin takes that day's own color and rim pattern
+// (lib/goodnight.js coinLook). `full` makes it the finished-day coin: gold
+// rim, deeper color, a rainbow sheen and a glow. Without a date it falls back
+// to plain `metal`.
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useRef } from 'react'
 import { Icon } from './IconPicker.jsx'
+import { coinLook } from '../lib/goodnight.js'
 
 // iPhones only report tilt after you say yes, and only ask from a tap.
 // needsTiltPermission() says whether this device is one of those; askTilt()
@@ -28,7 +34,8 @@ const stillPlease = () => { try { return window.matchMedia('(prefers-reduced-mot
 
 const clamp = (n) => Math.max(-1, Math.min(1, n))
 
-export default function DayCoin({ glyph, metal = 'gold', size = 120, live = false, className = '' }) {
+export default function DayCoin({ glyph, metal = 'gold', date = '', full = false, size = 120, live = false, className = '' }) {
+  const look = coinLook(date, { full })
   const ref = useRef(null)
   useEffect(() => {
     const el = ref.current
@@ -57,11 +64,18 @@ export default function DayCoin({ glyph, metal = 'gold', size = 120, live = fals
     }
   }, [live])
   return (
-    <span ref={ref} className={`coin coin-${metal} ${live ? 'live' : ''} ${className}`} style={{ '--s': `${size}px` }} data-metal={metal} data-glyph={glyph} aria-hidden="true">
+    <span ref={ref}
+      className={`coin ${look ? `coin-day coin-p-${look.pattern}` : `coin-${metal}`} ${look?.full ? 'coin-full' : ''} ${live ? 'live' : ''} ${className}`}
+      style={{ '--s': `${size}px`, ...(look ? { ...look.vars, '--turn': `${look.turn}deg` } : {}) }}
+      data-metal={look ? undefined : metal} data-hue={look?.hue} data-pattern={look?.pattern} data-full={look?.full ? 'true' : undefined}
+      data-glyph={glyph} aria-hidden="true">
       <span className="coin-body">
         <span className="coin-face" />
+        {look && <span className="coin-pattern" />}
         <span className="coin-glyph"><Icon value={glyph} size={Math.round(size * 0.46)} /></span>
+        {look?.full && <span className="coin-holo" />}
         <span className="coin-shine" />
+        {look?.full && <><span className="coin-spark s1" /><span className="coin-spark s2" /><span className="coin-spark s3" /></>}
       </span>
     </span>
   )
