@@ -41,6 +41,8 @@ export const DEFAULT_MIND_RULES = {
   goodnight: true,           // Bloom asks to go to sleep 8½ hours before you wake: a check-in, a recap, a goodnight (lib/goodnight.js)
   wakeTime: '',              // when you wake. Unset until you pick one; nothing is shown or sent before that
   sleepShortcut: '',         // the name of a Shortcut on the phone that Bloom opens after goodnight (blank: none)
+  alarmShortcut: '',         // the name of a Shortcut that sets the iPhone alarm; Bloom hands it the wake time (blank: none)
+  readyMins: 60,             // time to get ready: the alarm is this long before the morning's first thing
 }
 
 const hhmm = (t, fb) => (/^\d{1,2}:\d{2}$/.test(String(t || '')) ? t : fb)
@@ -73,6 +75,8 @@ export function normalizeMind(blob) {
       goodnight: r.goodnight !== false,
       wakeTime: hhmm(r.wakeTime, DEFAULT_MIND_RULES.wakeTime),
       sleepShortcut: String(r.sleepShortcut || '').trim().slice(0, 60),
+      alarmShortcut: String(r.alarmShortcut || '').trim().slice(0, 60),
+      readyMins: num(r.readyMins, 0, 180, DEFAULT_MIND_RULES.readyMins),
     },
     answered: obj(b.answered),
     nights: obj(b.nights),

@@ -32,6 +32,7 @@ export const APP_MAP = [
   page('Insights', 'informatics', 'insights informatics stats statistics charts trends'),
   page('Records', 'records', 'records trackers folders logs export totals'),
   view('You', 'study', 'study of you findings predictions patterns'),
+  view('Goals', 'goals', 'goals priorities worth it ranking advice what to try claude chatgpt ai work time sittings duet against my goals behaviour behavior change'),
   view('Time', 'time', 'time logged hours where time went log time'),
   view('Skills', 'skills', 'skills practice progress'),
   view('Places', 'places', 'places where you were stops visits somewhere else gym'),

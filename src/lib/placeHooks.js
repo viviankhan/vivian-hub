@@ -56,6 +56,12 @@ export function heyBloomUrl(key) {
   return `${supabaseUrl}/functions/v1/hey-bloom?k=${encodeURIComponent(key)}`
 }
 
+// The next wake time, as text ('7:30 AM', or 'none'), for the Shortcut that
+// sets the iPhone alarm (supabase/functions/wake-alarm, ALARM.md).
+export function wakeAlarmUrl(key) {
+  return `${supabaseUrl}/functions/v1/wake-alarm?k=${encodeURIComponent(key)}`
+}
+
 // A phone signal ("an app was opened", "the alarm was stopped"): the link a
 // Shortcuts automation opens, so Bloom knows the phone was in use then
 // (lib/sleep.js turns these into when you went to bed and got up).

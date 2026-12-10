@@ -37,7 +37,7 @@ const SERVICES = [
   ['X', /(^|\.)(twitter\.com|x\.com|twimg\.com|t\.co)$/],
   ['LinkedIn', /(^|\.)(linkedin\.com|licdn\.com)$/],
   ['ChatGPT', /(^|\.)(openai\.com|chatgpt\.com|oaistatic\.com|oaiusercontent\.com)$/],
-  ['Claude', /(^|\.)(claude\.ai|anthropic\.com|claude\.com)$/],
+  ['Claude', /(^|\.)(claude\.ai|anthropic\.com|claude\.com|claudeusercontent\.com)$/],
   ['Google', /(^|\.)(google\.com)$/],
   ['Gmail', /(^|\.)(gmail\.com)$/],
   ['Outlook', /(^|\.)(outlook\.com|office\.com|office365\.com|live\.com|microsoftonline\.com|office\.net)$/],
