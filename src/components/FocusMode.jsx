@@ -5,7 +5,7 @@
 // stopwatch for tasks that have no fixed end (a start time but no duration).
 import { useState, useEffect } from 'react'
 import { Icon } from './IconPicker.jsx'
-import { iconColorOn } from '../lib/glyphs.jsx'
+import { deepForWhite, deeper } from '../lib/focusColor.js'
 import FocusSteps from './FocusSteps.jsx'
 
 function fmt12(t) {
@@ -19,14 +19,6 @@ function addMin(time, mins) {
   const t = Math.min(h * 60 + m + mins, 23 * 60 + 59)
   return `${two(Math.floor(t / 60))}:${two(t % 60)}`
 }
-// Darken a #rrggbb toward black for the gradient's far stop.
-function darken(hex, amt = 0.35) {
-  if (!hex || hex[0] !== '#' || hex.length < 7) return '#2A4858'
-  const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16)
-  const d = (c) => Math.round(c * (1 - amt))
-  return `rgb(${d(r)},${d(g)},${d(b)})`
-}
-
 export default function FocusMode({ title, icon, color = '#4A9EB5', time, durationMins, pauses = [], pausedAt = null, steps = [], subSteps = {}, runs = [], taskKey = '', sessionKey = '', onStepDone, onRun, onAddSub, onDone, onPause, onResume, onExtend, onEndNow, onClose }) {
   const [now, setNow] = useState(Date.now())
   const [openedAt] = useState(Date.now())
@@ -85,24 +77,25 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
   const R = 132, C = 2 * Math.PI * R
   const offset = C * (hasWindow ? frac : 0)
 
-  // Readable foreground for this color (dark on light backdrops, light on dark).
-  const fg = iconColorOn(color)
-  const onLight = fg !== '#FFFFFF'
-  const track = onLight ? 'rgba(0,0,0,.14)' : 'rgba(255,255,255,.22)'
-  const btnBg = onLight ? 'rgba(0,0,0,.10)' : 'rgba(255,255,255,.22)'
-  const btnBorder = onLight ? 'rgba(0,0,0,.5)' : 'rgba(255,255,255,.6)'
+  // White text on every task. A light colour is deepened until white reads on
+  // it (lib/focusColor.js), so the screen looks the same for every routine.
+  const bg = deepForWhite(color)
+  const fg = '#FFFFFF'
+  const track = 'rgba(255,255,255,.22)'
+  const btnBg = 'rgba(255,255,255,.22)'
+  const btnBorder = 'rgba(255,255,255,.6)'
 
   // With steps, the screen is the step timer (FocusSteps) and scrolls.
   const withSteps = (steps || []).some(s => (s.text || '').trim())
 
   return (
-    <div style={{ position:'fixed', inset:0, zIndex:800, background:`linear-gradient(165deg, ${color}, ${darken(color)})`,
+    <div style={{ position:'fixed', inset:0, zIndex:800, background:`linear-gradient(165deg, ${bg}, ${deeper(bg)})`,
       display:'flex', flexDirection:'column', alignItems:'center', justifyContent: withSteps ? 'flex-start' : 'center', padding: withSteps ? 'max(64px, calc(env(safe-area-inset-top) + 56px)) 20px 28px' : 24, overflowY: withSteps ? 'auto' : 'visible', color:fg }}>
       <button onClick={onClose} aria-label="Exit focus"
         style={{ position:'absolute', top:'max(20px, calc(env(safe-area-inset-top) + 8px))', right:20, width:42, height:42, borderRadius:'50%', border:'none', background:btnBg, color:fg, fontSize:17, cursor:'pointer' }}>✕</button>
 
       {withSteps ? (
-        <FocusSteps title={title} color={color} fg={fg} btnBg={btnBg} btnBorder={btnBorder} totalMins={effDur}
+        <FocusSteps title={title} color={bg} fg={fg} btnBg={btnBg} btnBorder={btnBorder} totalMins={effDur}
           steps={steps} subSteps={subSteps} runs={runs} taskKey={taskKey} sessionKey={sessionKey} paused={paused} pausedAt={pausedAt}
           onStepDone={onStepDone} onRun={onRun} onAddSub={onAddSub} />
       ) : (<>
@@ -156,7 +149,7 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
       <div style={{ display:'flex', gap:12, flexWrap:'wrap', justifyContent:'center' }}>
         {onDone && (
           <button onClick={onDone}
-            style={{ padding:'14px 26px', borderRadius:16, border:'none', background:fg, color, fontWeight:700, fontSize:15, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
+            style={{ padding:'14px 26px', borderRadius:16, border:'none', background:fg, color:bg, fontWeight:700, fontSize:15, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
             ✓ Mark done
           </button>
         )}
@@ -169,7 +162,7 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
         {canPause && (
           paused
             ? <button onClick={() => onResume && onResume()}
-                style={{ padding:'14px 24px', borderRadius:16, border:'none', background:fg, color, fontWeight:700, fontSize:15, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
+                style={{ padding:'14px 24px', borderRadius:16, border:'none', background:fg, color:bg, fontWeight:700, fontSize:15, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
                 ▶ Resume
               </button>
             : <button onClick={() => onPause && onPause()}

@@ -907,6 +907,12 @@ export const setWakeAlarm = v => dbSet('wake_alarm', v)
 // Focus Now step times: { runs: [...], subs: { taskId: { stepId: [{ id, text }] } } } (lib/stepTimer.js).
 export const getStepTimes = () => dbGet('step_times').then(v => (v && typeof v === 'object') ? { runs: Array.isArray(v.runs) ? v.runs : [], subs: (v.subs && typeof v.subs === 'object') ? v.subs : {} } : { runs: [], subs: {} })
 export const setStepTimes = v  => dbSet('step_times', v)
+// When you actually did a timed session, from your own taps in Focus Now or
+// Do this now: { 'YYYY-MM-DD': [{ name, start, end, mins, host, at }] }, times
+// as HH:MM in your time zone. The MCAT tutor's log lands at its own time; this
+// is the time you studied, for the tracker to go by.
+export const getStudyTimes = () => dbGet('study_times').then(v => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {})
+export const setStudyTimes = v  => dbSet('study_times', v)
 // Your goals, ranked, for Insights → Goals (lib/compass.js): { goals: [{ id, name, why, words, projects, cats }] }.
 export const getCompass = () => dbGet('life_compass').then(v => (v && typeof v === 'object' && !Array.isArray(v)) ? v : null)
 export const setCompass = v  => dbSet('life_compass', v)

@@ -27,7 +27,11 @@ import { startQueue, unseenCount, workingCount, readyCount, itemLabel } from '..
 import DayRail from './DayRail.jsx'
 import { aiScheduleAvailable, recurringFromTask } from '../lib/parseEvent.js'
 import FocusMode from './FocusMode.jsx'
-import { getStepTimes, setStepTimes } from '../lib/storage.js'
+import DoNow from './DoNow.jsx'
+import { whatNow, stepPlanMins } from '../lib/doNow.js'
+import { loadDoNow } from '../lib/doNowStore.js'
+import { deepForWhite } from '../lib/focusColor.js'
+import { getStepTimes, setStepTimes, getStudyTimes, setStudyTimes } from '../lib/storage.js'
 import { addRun, usualTotalMins } from '../lib/stepTimer.js'
 import DateField from './DateField.jsx'
 import TimeField from './TimeField.jsx'
@@ -1048,9 +1052,9 @@ function AnytimeCard({ tasks, categories, isDoneOf, onToggle, onOpen, onManage, 
   )
 }
 
-function TimelineBlock({ onDragTo = null, shownMins = null, runOn = [], sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
-  // A repeating task's checklist (meds) starts open: its boxes are the point.
-  const [subOpen, setSubOpen] = useState(() => !!task?.isRecurring && (task?.subCount || 0) > 0)
+function TimelineBlock({ stepMins = null, nowStep = null, onDragTo = null, shownMins = null, runOn = [], sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
+  // A checklist starts open, one-off or repeating: its boxes are the point.
+  const [subOpen, setSubOpen] = useState(() => (task?.subCount || 0) > 0)
   const catFound = (categories || []).find(x => x.id === task.tag)
   const catColor = catFound?.color || TAG_COLORS[task.tag] || '#9CA3AF'
   const color    = task.color || catColor
@@ -1323,18 +1327,31 @@ function TimelineBlock({ onDragTo = null, shownMins = null, runOn = [], sameTime
               })}
             </div>
           )}
-          {/* Inline subtasks — check them off without opening the task. */}
+          {/* The checklist, ticked right here. Each step is a white row with
+              its time: its share of the task, from what it usually takes
+              (lib/doNow.js stepPlanMins). The step being done now is marked,
+              with the time it has left when Do this now is timing it. */}
           {subOpen && onToggleSub && task.subCount>0 && (
-            <div onClick={e=>e.stopPropagation()} style={{ marginTop:8, marginLeft:2 }}>
-              {(task.subtasks||[]).map(s => (
-                <div key={s.id} onClick={()=>onToggleSub(s.id)}
-                  style={{ display:'flex', alignItems:'center', gap:9, padding:'5px 0', cursor:'pointer' }}>
-                  <span style={{ width:18, height:18, borderRadius:5, flexShrink:0, border: s.done?'none':`2px solid ${color}`, background:s.done?color:'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
-                    {s.done && <span style={{ color:iconColorOn(color), fontSize:11, fontWeight:700 }}>✓</span>}
-                  </span>
-                  <span style={{ fontSize:13, color:s.done?'var(--muted)':'var(--text)', textDecoration:s.done?'line-through':'none' }}>{s.text}</span>
-                </div>
-              ))}
+            <div data-testid="checklist" onClick={e=>e.stopPropagation()} style={{ marginTop:8, display:'grid', gap:6 }}>
+              {(task.subtasks||[]).map(s => {
+                const isNow = !s.done && nowStep && nowStep.id === s.id
+                const mins = stepMins ? stepMins[s.id] : null
+                return (
+                  <div key={s.id} data-testid="checklist-step" data-now={isNow ? '1' : undefined} onClick={()=>onToggleSub(s.id)}
+                    style={{ display:'flex', alignItems:'center', gap:9, padding:'8px 10px', borderRadius:14, cursor:'pointer',
+                      background:'rgba(255,255,255,.62)', border:`${isNow ? 2 : 1}px solid ${isNow ? color : color + '55'}`, opacity: s.done ? .55 : 1 }}>
+                    <span style={{ width:20, height:20, borderRadius:6, flexShrink:0, border: s.done?'none':`2px solid ${color}`, background:s.done?color:'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
+                      {s.done && <span style={{ color:iconColorOn(color), fontSize:11, fontWeight:700 }}>✓</span>}
+                    </span>
+                    <span style={{ flex:1, minWidth:0, fontSize:13.5, fontWeight: isNow ? 750 : 600, color:'var(--text)', lineHeight:1.3, textDecoration:s.done?'line-through':'none' }}>{s.text}</span>
+                    {!s.done && (isNow || mins) && (
+                      <span style={{ fontSize:11.5, fontWeight:700, color: isNow ? color : 'var(--muted)', fontVariantNumeric:'tabular-nums', whiteSpace:'nowrap', flexShrink:0 }}>
+                        {isNow ? (nowStep.leftMins != null ? (nowStep.leftMins >= 0 ? `now · ${nowStep.leftMins} min left` : `now · ${-nowStep.leftMins} min over`) : 'now') : `${mins} min`}
+                      </span>
+                    )}
+                  </div>
+                )
+              })}
             </div>
           )}
         </div>
@@ -1350,7 +1367,7 @@ function TimelineBlock({ onDragTo = null, shownMins = null, runOn = [], sameTime
           </div>
         )}
         <div style={{ display:'flex', flexWrap:'wrap', gap:8 }}>
-          {isCurrent && timeMins!==null && (
+          {(isCurrent || (offerStartNow && task.subCount>0 && !isDone)) && timeMins!==null && (
             <button onClick={e=>{ e.stopPropagation(); onFocus&&onFocus() }}
               style={{ marginTop:9, padding:'7px 14px', borderRadius:9, border:'none', background:color, color:iconColorOn(color), cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:11, fontWeight:700, display:'inline-flex', alignItems:'center', gap:5 }}>
               <TargetIcon /> Focus Now
@@ -1586,6 +1603,9 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const [editingRoutine, setEditingRoutine] = useState(null)  // routine group being renamed/recolored
   const [shiftPlan,   setShiftPlan]   = useState(null)  // {pivot, rest, selected} — "start now" push chooser
   const [focusTask,   setFocusTask]   = useState(null)  // task shown in full-screen Focus mode
+  // "Do this now" (components/DoNow.jsx): open on a tap, or straight away when
+  // the app is opened with ?now=1 (a Shortcut or a home-screen link).
+  const [doNowOpen,   setDoNowOpen]   = useState(() => { try { return new URLSearchParams(window.location.search).get('now') === '1' } catch { return false } })
   // Focus Now step times and sub-steps (lib/stepTimer.js), synced.
   const [stepTimes, setStepTimesState] = useState({ runs: [], subs: {} })
   useEffect(() => { let live = true; getStepTimes().then(v => { if (live) setStepTimesState(v) }).catch(() => {}); return () => { live = false } }, [])
@@ -1702,6 +1722,14 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const [shiftDayTime, setShiftDayTime] = useState('')
 
   const dateKey = viewDate
+  // What Do this now keeps for the day (current step, skipped, started early).
+  const [doNowStore, setDoNowStore] = useState(() => loadDoNow(viewDate))
+  useEffect(() => {
+    setDoNowStore(loadDoNow(dateKey))
+    const on = (e) => { if (!e.detail || e.detail.date === dateKey) setDoNowStore(loadDoNow(dateKey)) }
+    window.addEventListener('bloom-donow', on)
+    return () => window.removeEventListener('bloom-donow', on)
+  }, [dateKey])
   const isToday = viewDate === today
   useLifelogVersion()   // re-read once the medication list loads or changes
 
@@ -2742,6 +2770,68 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // The task in Focus as it is now (its steps tick while the screen is open).
   const focusLive = focusTask ? (renderTasks.find(t => (t._key||t.id) === (focusTask._key||focusTask.id)) || focusTask) : null
   const nowTaskKey = (() => { const t = isToday ? renderTimed.find(x => x._status==='current' && x._dur && x._mins!=null && !effectiveDone(x)) : null; return t ? (t._key||t.id) : null })()
+  // What sits inside a task (the MCAT session during the walk, a task drawn
+  // inside it) taken as its steps, for a task with no checklist of its own.
+  //   insideSteps: one step each, its own checklist as sub-steps (Focus Now)
+  //   insideFlat:  the same, with each checklist spelled out step by step (Do this now)
+  // Step ids: 'in:<key>' for the thing itself, 'in:<key>:<subId>' for one of its boxes.
+  const insideOf = (host) => (companionsOf.get(host.id) || []).map(c => ({
+    c, key: c._key || c.id, title: c.title || stripTimePrefix(c.label || ''),
+    done: c._placeholder ? false : effectiveDone(c),
+    subs: (c.subtasks || []).filter(x => (x.text || '').trim()),
+  }))
+  const insideSteps = (host) => insideOf(host).map(x => ({ id: 'in:' + x.key, text: x.title, done: x.done }))
+  const insideSubs = (host) => Object.fromEntries(insideOf(host).filter(x => x.subs.length).map(x => ['in:' + x.key, x.subs.map(s => ({ id: s.id, text: s.text }))]))
+  const insideFlat = (host) => insideOf(host).flatMap(x => x.subs.length
+    ? x.subs.map(s => ({ id: `in:${x.key}:${s.id}`, text: s.text, done: x.done || !!s.done }))
+    : [{ id: 'in:' + x.key, text: x.title, done: x.done }])
+  // Tick one of those steps: the box in that task's checklist, or the task itself.
+  const tickInside = (host, sid) => {
+    const [, key, subId] = String(sid).split(':')
+    const x = insideOf(host).find(y => y.key === key)
+    if (!x || x.c._placeholder) return
+    if (subId) { const sub = x.subs.find(s => s.id === subId); if (sub && !sub.done) toggleSubtask(x.c, subId); return }
+    if (!x.done) syncToggle(x.c.id, x.c.label, x.c.tag, x.c.isCommitment ? null : dateKey, true)
+  }
+  // Keep the time you actually did a step that is a session in its own right
+  // (the MCAT walk), from when you started it to when you ticked it.
+  const keepStudyTime = (host, run) => {
+    if (!run || !String(run.step || '').startsWith('in:') || !(run.ms >= 60000)) return
+    const [, key] = String(run.step).split(':')
+    const x = insideOf(host).find(y => y.key === key)
+    if (!x || !x.c._during) return
+    const hm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
+    const at = run.at || Date.now()
+    const entry = { name: x.title, start: hm(at - run.ms), end: hm(at), mins: Math.round(run.ms / 60000), host: host.title || stripTimePrefix(host.label || ''), at }
+    getStudyTimes().then(all => setStudyTimes({ ...all, [dateKey]: [...(all[dateKey] || []), entry] })).catch(() => {})
+  }
+  // Today as one line for Do this now: the timed tasks (not the blocks that
+  // hold them, not the ones drawn inside another task), each with its
+  // checklist. Two that overlap are done one after the other.
+  const doNowTasks = new Map()
+  const doNowItems = !isToday ? [] : tasksWithStatus
+    .filter(t => t._mins != null && !t.isBlock && !t.isBlockBand && !companionIds.has(t.id))
+    .map(t => {
+      const key = t._key || t.id
+      doNowTasks.set(key, t)
+      return {
+        key, id: t.id, title: t.title || stripTimePrefix(t.label || ''),
+        start: t._mins, dur: t._dur || 0, done: effectiveDone(t), fixed: isFixed(t),
+        color: t.color || (categories || []).find(x => x.id === t.tag)?.color || TAG_COLORS[t.tag] || null,
+        steps: (t.subtasks || []).length ? t.subtasks.map(x => ({ id: x.id, text: x.text, done: !!x.done })) : insideFlat(t),
+        along: [],
+      }
+    })
+  const doNow = isToday ? whatNow(doNowItems, now, { skipped: new Set(doNowStore.skipped), early: new Set(doNowStore.early) }) : null
+  // The step that is "now", for the checklist on the day.
+  const doNowStep = (() => {
+    if (!doNow || doNow.mode !== 'do' || !doNow.step) return null
+    const cur = doNowStore.cur && doNowStore.cur.key === `${doNow.item.key}/${doNow.step.id}` ? doNowStore.cur : null
+    const leftMins = cur && Number.isFinite(cur.allotMs) ? Math.round((cur.startedAt + cur.allotMs - Date.now()) / 60000) : null
+    return { taskKey: doNow.item.key, id: doNow.step.id, leftMins }
+  })()
+  const nowStepFor = (task) => (doNowStep && doNowStep.taskKey === (task._key || task.id)) ? { id: doNowStep.id, leftMins: doNowStep.leftMins } : null
+  const stepMinsFor = (task) => task.subCount > 0 ? stepPlanMins({ steps: task.subtasks, durMins: task._dur, runs: stepTimes.runs, task: task.id }) : null
   const nowInsertIdx = (isToday && !hasCurrent) ? renderTimed.findIndex(t=>t._mins!==null&&t._mins>now) : -1
   // When nothing is in progress, you're on a break — so the very next task that
   // hasn't started yet gets a "Start now" button, letting you pull it forward
@@ -4039,6 +4129,25 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
 
       <BandActionsHost />
       {isToday && <MedAlerts />}
+      {isToday && doNow && doNow.mode !== 'clear' && (() => {
+        const it = doNow.item || doNow.upcoming
+        const bg = deepForWhite(it?.color || '#4A9EB5')
+        const head = doNow.mode === 'do' ? (doNow.step ? doNow.step.text : doNow.item.title) : `Next at ${fmtTimeLabel(doNow.upcoming.start)}: ${doNow.upcoming.title}`
+        const sub = doNow.mode === 'do'
+          ? `${doNow.item.title}${doNow.step && doNow.stepCount > 1 ? ` · step ${doNow.stepIndex} of ${doNow.stepCount}` : ''}${doNow.then ? ` · then ${doNow.then.kind === 'step' ? doNow.then.step.text : doNow.then.item.title}` : ''}`
+          : 'Nothing is timed right now.'
+        return (
+          <button data-testid="do-now-card" onClick={() => setDoNowOpen(true)}
+            style={{ display:'flex', alignItems:'center', gap:12, width:'100%', textAlign:'left', margin:'8px 0 12px', padding:'12px 14px', borderRadius:16, border:'none', cursor:'pointer', background:bg, color:'#fff', boxShadow:'0 4px 14px rgba(60,72,88,.12)' }}>
+            <span style={{ flex:1, minWidth:0 }}>
+              <span style={{ display:'block', fontSize:11, fontWeight:700, letterSpacing:.4, textTransform:'uppercase', opacity:.85 }}>Do this now</span>
+              <span style={{ display:'block', fontSize:16.5, fontWeight:750, lineHeight:1.25, marginTop:2 }}>{head}</span>
+              <span style={{ display:'block', fontSize:12.5, opacity:.88, marginTop:2, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{sub}</span>
+            </span>
+            <span aria-hidden="true" style={{ fontSize:20, fontWeight:700 }}>›</span>
+          </button>
+        )
+      })()}
       {isToday && locationSlot}
       {showOffWork && (
         <section data-testid="off-work" style={{ margin:'10px 0 12px', padding:'12px 14px', borderRadius:16, background:'var(--card, white)', border:'1px solid var(--border)', boxShadow:'0 4px 14px rgba(60,72,88,.05)' }}>
@@ -4326,6 +4435,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   {header}
                   <TimelineBlock
                     task={task} categories={categories} status={task._status} now={now}
+                    stepMins={stepMinsFor(task)} nowStep={nowStepFor(task)}
                     routineTint={routines.find(x=>x.id===task.routine)?.tint || null} filmTop filmBottom
                     isDone dateKey={dateKey}
                     onToggle={()=>syncToggle(task.id,task.label,task.tag,task.isCommitment?null:dateKey, !effectiveDone(task))}
@@ -4439,6 +4549,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   shownMins={shownMins}
                   runOn={rowRunOn}
                   onDragTo={(mins) => dragMoveTo(task, mins)}
+                  stepMins={stepMinsFor(task)} nowStep={nowStepFor(task)}
                   task={task} categories={categories} status={task._status} now={now}
                   routineTint={myTint} tintOpacity={inBlockId ? filmOpacity(task._mins, tEnd, blockById(inBlockId)) : 0.5} outerTints={myOuter}
                   filmTop={!prevSameRoutine && !joinHead && !routineIsBand} filmBottom={!nextSameRoutine && !joinTail}
@@ -4539,6 +4650,17 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         </div>
       )}
 
+      {doNowOpen && isToday && <DoNow
+        items={doNowItems}
+        runs={stepTimes.runs}
+        dateKey={dateKey}
+        onStepDone={(it, sid) => { const t = doNowTasks.get(it.key); if (!t) return; if (String(sid).startsWith('in:')) { tickInside(t, sid); return } const sub = (t.subtasks || []).find(x => x.id === sid); if (sub && !sub.done) toggleSubtask(t, sid) }}
+        onTaskDone={(it) => { const t = doNowTasks.get(it.key); if (t && !effectiveDone(t)) syncToggle(t.id, t.label, t.tag, t.isCommitment ? null : dateKey, true) }}
+        onRun={(run) => { saveStepTimes(p => ({ ...p, runs: addRun(p.runs, { ...run, day: dateKey }) })); const t = [...doNowTasks.values()].find(x => x.id === run.task); if (t) keepStudyTime(t, { ...run, step: String(run.step).split(':').slice(0, 2).join(':') }) }}
+        onClose={() => {
+          setDoNowOpen(false)
+          try { const u = new URL(window.location.href); if (u.searchParams.has('now')) { u.searchParams.delete('now'); window.history.replaceState(null, '', u.pathname + u.search + u.hash) } } catch {}
+        }} />}
       {focusTask&&<FocusMode
         title={focusTask.title || stripTimePrefix(focusTask.label)}
         icon={focusTask.icon || (categories||[]).find(x=>x.id===focusTask.tag)?.icon || ''}
@@ -4547,13 +4669,13 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         durationMins={focusTask._dur}
         pauses={(focusPauses[pauseKeyFor(focusTask)]||{}).pauses || []}
         pausedAt={(focusPauses[pauseKeyFor(focusTask)]||{}).pausedAt || null}
-        steps={focusLive?.subtasks || []}
-        subSteps={stepTimes.subs[focusTask.id] || {}}
+        steps={(focusLive?.subtasks || []).length ? focusLive.subtasks : (focusLive ? insideSteps(focusLive) : [])}
+        subSteps={{ ...(focusLive && !(focusLive.subtasks || []).length ? insideSubs(focusLive) : {}), ...(stepTimes.subs[focusTask.id] || {}) }}
         runs={stepTimes.runs}
         taskKey={focusTask.id}
         sessionKey={pauseKeyFor(focusTask)}
-        onStepDone={(sid)=>{ const t = focusLive || focusTask; const sub = (t.subtasks||[]).find(x=>x.id===sid); if (sub && !sub.done) toggleSubtask(t, sid) }}
-        onRun={(run)=>saveStepTimes(p=>({ ...p, runs: addRun(p.runs, { ...run, day: dateKey }) }))}
+        onStepDone={(sid)=>{ const t = focusLive || focusTask; if (String(sid).startsWith('in:')) { tickInside(t, sid); return } const sub = (t.subtasks||[]).find(x=>x.id===sid); if (sub && !sub.done) toggleSubtask(t, sid) }}
+        onRun={(run)=>{ saveStepTimes(p=>({ ...p, runs: addRun(p.runs, { ...run, day: dateKey }) })); if (!run.parent) keepStudyTime(focusLive || focusTask, run) }}
         onAddSub={(sid, text)=>saveStepTimes(p=>{ const forTask = p.subs[focusTask.id] || {}; return { ...p, subs: { ...p.subs, [focusTask.id]: { ...forTask, [sid]: [...(forTask[sid]||[]), { id: 'ss-' + Date.now().toString(36), text }] } } } })}
         onDone={()=>{ if(!effectiveDone(focusTask)) syncToggle(focusTask.id, focusTask.label, focusTask.tag, focusTask.isCommitment?null:dateKey, true); setFocusTask(null) }}
         onPause={()=>pauseFocus(focusTask)}
