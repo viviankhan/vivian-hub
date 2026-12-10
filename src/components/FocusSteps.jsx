@@ -7,7 +7,7 @@
 // records it as one time. The arithmetic is lib/stepTimer.js.
 import { useState, useEffect, useMemo, useRef } from 'react'
 import {
-  usualTime, startShares, layout, finishWord, fmtLeft, subKey, emptySession,
+  usualTime, startShares, layout, timeLeft, openPlan, roundToSum, finishWord, fmtLeft, subKey, emptySession,
   timeOn, stepTime, nextKey, switchTo, pause, resume, bank,
 } from '../lib/stepTimer.js'
 
@@ -46,7 +46,7 @@ function arc(cx, cy, r, a, b) {
   return `M ${x1} ${y1} A ${r} ${r} 0 ${b - a > 0.5 ? 1 : 0} 1 ${x2} ${y2}`
 }
 
-export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMins = null, steps = [], subSteps = {}, runs = [], taskKey, sessionKey, paused, pausedAt, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onAllDone }) {
+export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMins = null, startTs = null, endTs = null, steps = [], subSteps = {}, runs = [], taskKey, sessionKey, paused, pausedAt, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onAllDone }) {
   const [now, setNow] = useState(Date.now())
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
   // The record as it was when the session opened, so shares don't shift under
@@ -133,16 +133,25 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
     setSess(curOpen ? s : switchTo(s, nextKey(s, list), at, paused))
   }, [list])
 
-  // Shares: what each step usually takes, else an even split of the task.
-  const shares = useMemo(() => {
-    const ring = list.filter(s => !s.done || sess.done[s.id] != null)
-    return startShares(ring.map(s => ({ id: s.id, usualMs: usualTime(record, { task: taskKey, step: s.id, text: s.text })?.ms })), totalMs)
-  }, [list, record, taskKey, totalMs, sess.done])
-
+  // Each open step's share: the time left to the task's end (lib/stepTimer.js
+  // timeLeft) plus what the current step has run, shared by openPlan, the same
+  // rule as the checklist on the day. The ring holds the done steps' times
+  // and that. With no time window, what each step usually takes.
   const ringItems = list.filter(s => !s.done || sess.done[s.id] != null)
   const curStep = sess.cur ? sess.cur.split('/')[0] : null
-  const lay = layout(ringItems.map(s => ({ id: s.id, share: shares[s.id] || 0, doneMs: sess.done[s.id] })), totalMs, curStep, curStep ? stepTime(sess, curStep, (list.find(x => x.id === curStep)?.subs || []).map(c => c.id), clock) : 0)
+  const curRan = curStep ? stepTime(sess, curStep, (list.find(x => x.id === curStep)?.subs || []).map(c => c.id), clock) : 0
+  const left = timeLeft(startTs, endTs, clock)
+  const usedDone = ringItems.reduce((a, s) => a + (sess.done[s.id] || 0), 0)
+  const openItems = ringItems.filter(s => sess.done[s.id] == null).map(s => ({ id: s.id, usualMs: usualTime(record, { task: taskKey, step: s.id, text: s.text })?.ms }))
+  const budget = left != null ? left + (openItems.some(x => x.id === curStep) ? curRan : 0) : totalMs
+  const shares = openPlan(openItems, budget, curStep, curRan)
+  const ringMs = left != null ? usedDone + budget : totalMs
+  const lay = layout(ringItems.map(s => ({ id: s.id, share: shares[s.id] || 0, doneMs: sess.done[s.id] })), ringMs, curStep, curRan)
   const segOf = (id) => lay.segs.find(x => x.id === id)
+  // Whole minutes for the open steps, rounded to add up to their total the
+  // same way the checklist on the day does.
+  const openSegs = lay.segs.filter(x => x.state !== 'done')
+  const openMins = roundToSum(Object.fromEntries(openSegs.map(x => [x.id, x.allotMs])), openSegs.reduce((a, x) => a + x.allotMs, 0) / 60000)
 
   // A step's sub-steps split its share the same way.
   const subLayout = (s) => {
@@ -292,7 +301,7 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
                   <span style={{ display:'block', fontSize:16, fontWeight:700, textDecoration: isDone ? 'line-through' : 'none' }}>{s.text}</span>
                 </button>
                 <span style={{ fontSize:14, fontWeight:700, fontVariantNumeric:'tabular-nums', flexShrink:0, opacity:.9 }}>
-                  {doneMs > 0 ? `✓ ${fmtLeft(doneMs)}` : isDone ? '✓' : isCur ? fmtLeft((seg?.allotMs || 0) - used) : seg ? `${Math.max(1, Math.round(seg.allotMs / 60000))} min` : ''}
+                  {doneMs > 0 ? `✓ ${fmtLeft(doneMs)}` : isDone ? '✓' : isCur ? fmtLeft((seg?.allotMs || 0) - used) : seg ? `${openMins[s.id] ?? Math.round(seg.allotMs / 60000)} min` : ''}
                 </span>
                 {isDone && (
                   <button type="button" data-testid="focus-step-undo" onClick={() => reopen(s.id)} aria-label={`Open ${s.text} again`}

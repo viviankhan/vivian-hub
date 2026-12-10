@@ -76,6 +76,57 @@ export function startShares(items, totalMs = null) {
   return out
 }
 
+// The time the steps still open have to share: the task's whole length
+// before it starts, and from when it has started (or its start has passed),
+// only what is left to its end. Any unit, as long as all three match.
+// Every screen shares out step times from this, so they agree.
+export function timeLeft(start, end, now) {
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null
+  return now < start ? end - start : Math.max(0, end - now)
+}
+
+// How the time left is shared by the steps still open. One rule for every
+// screen (Focus Now's ring, the checklist on the day), so they agree.
+//   items: [{ id, usualMs }] the open steps, in order
+//   budgetMs: the time left to the task's end, plus what the current step has
+//             already run (it is still the current step's time)
+//   curId, curRanMs: the step being done now and how long it has run
+// → { [id]: ms }  adds up to budgetMs (more only when the current step has
+//   run past its share, and then the others share nothing)
+export function openPlan(items, budgetMs, curId = null, curRanMs = 0) {
+  const list = items || []
+  if (!list.length) return {}
+  const shares = startShares(list, Number.isFinite(budgetMs) && budgetMs > 0 ? budgetMs : null)
+  if (!(Number.isFinite(budgetMs) && budgetMs >= 0)) return shares
+  const sum = list.reduce((a, x) => a + (shares[x.id] || 0), 0)
+  const by = (x, pool, total) => (total > 0 ? pool * (shares[x.id] || 0) / total : 0)
+  const out = {}
+  const cur = list.find(x => x.id === curId) || null
+  let pool = budgetMs
+  if (cur) { out[cur.id] = Math.max(curRanMs || 0, by(cur, budgetMs, sum)); pool = Math.max(0, budgetMs - out[cur.id]) }
+  const others = list.filter(x => x !== cur)
+  const otherSum = others.reduce((a, x) => a + (shares[x.id] || 0), 0)
+  for (const x of others) out[x.id] = by(x, pool, otherSum)
+  return out
+}
+
+// Whole minutes for each id that add up to exactly totalMins (largest
+// remainder), from shares in ms. A step can get 0 when the time is that short.
+export function roundToSum(sharesMs, totalMins) {
+  const ids = Object.keys(sharesMs || {})
+  const target = Math.max(0, Math.round(totalMins || 0))
+  if (!ids.length) return {}
+  const exact = ids.map(id => ({ id, v: Math.max(0, sharesMs[id] || 0) / MIN }))
+  const sum = exact.reduce((a, x) => a + x.v, 0)
+  const scaled = exact.map(x => ({ id: x.id, v: sum > 0 ? x.v * target / sum : target / ids.length }))
+  const out = {}
+  let given = 0
+  for (const x of scaled) { out[x.id] = Math.floor(x.v); given += out[x.id] }
+  const order = [...scaled].sort((a, b) => (b.v - Math.floor(b.v)) - (a.v - Math.floor(a.v)))
+  for (let i = 0; given < target && i < order.length; i++, given++) out[order[i].id]++
+  return out
+}
+
 // Lay the steps out around the ring, as things stand.
 //   items:  [{ id, share, doneMs }]  in order; doneMs is set once a step is done
 //   totalMs: the ring's length (null: the shares and actual times, end to end)

@@ -95,7 +95,7 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
         style={{ position:'absolute', top:'max(20px, calc(env(safe-area-inset-top) + 8px))', right:20, width:42, height:42, borderRadius:'50%', border:'none', background:btnBg, color:fg, fontSize:17, cursor:'pointer' }}>✕</button>
 
       {withSteps ? (
-        <FocusSteps title={title} color={bg} fg={fg} btnBg={btnBg} btnBorder={btnBorder} totalMins={effDur}
+        <FocusSteps title={title} color={bg} fg={fg} btnBg={btnBg} btnBorder={btnBorder} totalMins={effDur} startTs={startTs} endTs={endTs}
           steps={steps} subSteps={subSteps} runs={runs} taskKey={taskKey} sessionKey={sessionKey} paused={paused} pausedAt={pausedAt}
           onStepDone={onStepDone} onStepUndo={onStepUndo} onSubDone={onSubDone} onSubUndo={onSubUndo} onRun={onRun} onAddSub={onAddSub} />
       ) : (<>

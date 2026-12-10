@@ -31,7 +31,7 @@ import { whatNow, stepPlanMins } from '../lib/doNow.js'
 import { focusSession } from './FocusSteps.jsx'
 import { deepForWhite } from '../lib/focusColor.js'
 import { getStepTimes, setStepTimes, getStudyTimes, setStudyTimes } from '../lib/storage.js'
-import { addRun, usualTotalMins } from '../lib/stepTimer.js'
+import { addRun, usualTotalMins, timeLeft, stepTime } from '../lib/stepTimer.js'
 import DateField from './DateField.jsx'
 import TimeField from './TimeField.jsx'
 import { setItemReminders, notifyAssistantReady } from '../lib/notifications.js'
@@ -1326,10 +1326,10 @@ function TimelineBlock({ stepMins = null, nowStep = null, subStepsMap = {}, onSu
               })}
             </div>
           )}
-          {/* The checklist, ticked right here. Each step is a white row with
-              its time: its share of the task, from what it usually takes
-              (lib/doNow.js stepPlanMins). The step being done now is marked,
-              with the time it has left when Do this now is timing it. */}
+          {/* The checklist, ticked right here. Each open step is a white row
+              with its minutes: its share of the time the task has left, from
+              what it usually takes (lib/doNow.js stepPlanMins), so they add
+              up to that time. The step you are on in Focus Now is marked. */}
           {subOpen && onToggleSub && task.subCount>0 && (
             <div data-testid="checklist" onClick={e=>e.stopPropagation()} style={{ marginTop:8, display:'grid', gap:6 }}>
               {(task.subtasks||[]).map(s => {
@@ -2901,7 +2901,19 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     setDoNowOpen(false)
     try { const u = new URL(window.location.href); if (u.searchParams.has('now')) { u.searchParams.delete('now'); window.history.replaceState(null, '', u.pathname + u.search + u.hash) } } catch {}
   })
-  const stepMinsFor = (task) => task.subCount > 0 ? stepPlanMins({ steps: task.subtasks, durMins: task._dur, runs: stepTimes.runs, task: task.id }) : null
+  // Each open checklist step's minutes: the time the task has left, shared out
+  // the same way Focus Now's ring does, so the rows add up to that time.
+  const stepMinsFor = (task) => {
+    if (!(task.subCount > 0)) return null
+    const open = task.subtasks.filter(x => !x.done)
+    const hasWindow = task._mins != null && task._dur > 0
+    const left = hasWindow ? (isToday ? timeLeft(task._mins, task._mins + task._dur, now) : task._dur) : null
+    // The step Focus Now is on keeps the time it has already run, as in Focus.
+    const sess = isToday ? focusSession(pauseKeyFor(task)) : null
+    const curId = sess && sess.cur ? String(sess.cur).split('/')[0] : null
+    const curRanMs = curId ? stepTime(sess, curId, (subStepsOf(task)[curId] || []).map(c => c.id), Date.now()) : 0
+    return stepPlanMins({ steps: open, leftMins: left, runs: stepTimes.runs, task: task.id, curId, curRanMs })
+  }
   const nowInsertIdx = (isToday && !hasCurrent) ? renderTimed.findIndex(t=>t._mins!==null&&t._mins>now) : -1
   // When nothing is in progress, you're on a break — so the very next task that
   // hasn't started yet gets a "Start now" button, letting you pull it forward

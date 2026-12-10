@@ -65,12 +65,31 @@ eq('all done: clear', D.whatNow(all, at(10)).mode, 'clear')
 
 console.log('\n— step time —')
 const s5 = day()[0].steps
-eq('no record: an even share of the time left', D.stepAllot({ steps: s5, stepId: 's0', leftMs: 25 * M, runs: [], task: 'rise' }), 5 * M)
-const runs = [{ task: 'rise', step: 's0', text: 'Drink water', ms: 1 * M }, { task: 'rise', step: 's0', text: 'Drink water', ms: 1 * M }]
-eq('a timed step gets what it usually takes', D.stepAllot({ steps: s5, stepId: 's0', leftMs: 25 * M, runs, task: 'rise' }), 1 * M)
-eq('time already up: 5 minutes with no record', D.stepAllot({ steps: s5, stepId: 's1', leftMs: -3 * M, runs: [], task: 'rise' }), 5 * M)
-eq('an unknown step: null', D.stepAllot({ steps: s5, stepId: 'zz', leftMs: 25 * M }), null)
-eq('planned minutes for the checklist', D.stepPlanMins({ steps: s5, durMins: 30, runs: [], task: 'rise' }), { s0: 6, s1: 6, s2: 6, s3: 6, s4: 6 })
+const T = await import(resolve(REPO, 'src/lib/stepTimer.js'))
+const sum = (o) => Object.values(o).reduce((a, v) => a + v, 0)
+eq('time left: the whole length before the task starts', T.timeLeft(at(7, 40), at(8, 10), at(7, 20)), 30)
+eq('time left: what is left once it has started', T.timeLeft(at(7, 40), at(8, 10), at(7, 53)), 17)
+eq('time left: none after its end', T.timeLeft(at(7, 40), at(8, 10), at(8, 30)), 0)
+eq('rounded minutes add up to the total', T.roundToSum({ a: 2.5 * M, b: 2.5 * M, c: 2.5 * M, d: 2.5 * M }, 10), { a: 3, b: 3, c: 2, d: 2 })
+eq('before it starts, the steps share the whole length', sum(D.stepPlanMins({ steps: s5, leftMins: 30, runs: [], task: 'rise' })), 30)
+eq('an even split with no record', D.stepPlanMins({ steps: s5, leftMins: 30, runs: [], task: 'rise' }), { s0: 6, s1: 6, s2: 6, s3: 6, s4: 6 })
+const runs = [{ task: 'rise', step: 's0', text: 'Drink water', ms: 2.5 * M }]
+// Dec 10: Rise and Shine 7:40-8:10, opened at 7:53 with 17 minutes left. The
+// rows read 2 + 7 + 7 + 7 + 7 = 30 then; now they add up to the 17.
+const at753 = D.stepPlanMins({ steps: s5, leftMins: T.timeLeft(at(7, 40), at(8, 10), at(7, 53)), runs, task: 'rise' })
+eq('opened with 17 minutes left: the steps add up to 17', sum(at753), 17)
+eq('a timed step keeps what it usually takes (2.5 min)', [2, 3].includes(at753.s0), true)
+eq('past the end: no minutes shown', D.stepPlanMins({ steps: s5, leftMins: 0, runs, task: 'rise' }), {})
+const done2 = s5.slice(2)
+eq('three steps open with 9 minutes left share the 9', sum(D.stepPlanMins({ steps: done2, leftMins: 9, runs, task: 'rise' })), 9)
+eq('the step you are on keeps what it has run', sum(D.stepPlanMins({ steps: done2, leftMins: 9, runs, task: 'rise', curId: 's2', curRanMs: 3 * M })), 12)
+// Focus Now's ring shares the same time by the same rule.
+const items = done2.map(x => ({ id: x.id, usualMs: null }))
+const plan = T.openPlan(items, 12 * M, 's2', 3 * M)
+const ring = T.layout([{ id: 's0', share: 0, doneMs: 2 * M }, { id: 's1', share: 0, doneMs: 7 * M }, ...done2.map(x => ({ id: x.id, share: plan[x.id] }))], 9 * M + 12 * M, 's2', 3 * M)
+eq('the ring gives the open steps what the checklist does', ring.segs.slice(2).map(x => Math.round(x.lenMs / M)), [4, 4, 4])
+eq('and its total is the done time plus the time left', Math.round(ring.totalMs / M), 21)
+eq('a step run past its share: the others get nothing left', T.openPlan(items, 12 * M, 's2', 14 * M), { s2: 14 * M, s3: 0, s4: 0 })
 eq('minutes in words', [D.minsWords(45), D.minsWords(60), D.minsWords(70)], ['45 min', '1 h', '1 h 10 min'])
 
 console.log(`\n${pass} passed, ${fail} failed`)

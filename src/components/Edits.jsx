@@ -13,6 +13,7 @@ const EDIT_LOG = [
       'Sub-steps you add inside a step in Focus Now now show on the day under that step, and can be ticked there too',
       'Opening Bloom with ?now=1 at the end of the address opens Focus Now on the task Do this now points to, for a Shortcut or a home-screen link',
       'Checklists on the day are now white rows like the ones inside a task, open from the start, each with its minutes. The step you are on in Focus Now is marked "now"',
+      'Step minutes now fit the time the task has. Before it starts, the steps share its whole length. Once it has started, the steps still open share only the time left to its end. Before, Rise and Shine opened at 7:53 with 17 minutes left still showed 30 minutes of steps. Focus Now\'s ring and the checklist on the day work this out the same way, so their minutes match',
       'Focus Now has white text on every task. Before, a light task colour (Rise and Shine, the Morning routine) gave dark text. The colour is now deepened just enough for white to read',
       'The next task gets a Focus Now button too when it has a checklist, so you can start it a little early',
       'A task with no checklist of its own now takes what sits inside it as its steps. Focus Now on Walk Prince splits the ring into MCAT morning walk and Rise and Shine, with Rise and Shine\'s own boxes inside its part',
