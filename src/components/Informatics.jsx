@@ -24,6 +24,7 @@ import LifeCards from './LifeCards.jsx'
 import HealthProfile from './HealthProfile.jsx'
 import { ScreenInsights } from './ScreenDay.jsx'
 import PlacesInsights, { usePlaceInsights, fmtHM } from './PlacesInsights.jsx'
+import GoalsView from './GoalsView.jsx'
 import { computeEntries, filterByDates, aggregate, answerQuestion, fmtHours, decimalHours } from '../lib/insights.js'
 import { computeSkills, skillCoverage, skillTrend } from '../lib/skills.js'
 import { computeTopics } from '../lib/topics.js'
@@ -35,6 +36,7 @@ import {
 
 const VIEWS = [
   { id: 'study',  label: 'You',         glyph: 'sparkle' },
+  { id: 'goals',  label: 'Goals',       glyph: 'star' },
   { id: 'time',   label: 'Time',        glyph: 'clock' },
   { id: 'skills', label: 'Skills',      glyph: 'target' },
   { id: 'places', label: 'Places',      glyph: 'pin' },
@@ -195,7 +197,7 @@ function LogTimeCard({ categories, onSave, onClose }) {
 }
 
 // ── The tab ────────────────────────────────────────────────────
-export default function Informatics({ commitments = [], recurringTasks = [], completions = {}, log = [], categories = [], timeLogs = [], addTimeLog, deleteTimeLog, wlCheckins = [], wlEffects, wlEpisodes = [], placeStops = [], appUse = [], stateCard = null, placesExtras = null, scheduledOn = null }) {
+export default function Informatics({ commitments = [], recurringTasks = [], completions = {}, log = [], categories = [], timeLogs = [], addTimeLog, deleteTimeLog, wlCheckins = [], wlEffects, wlEpisodes = [], placeStops = [], appUse = [], webRows = [], stateCard = null, placesExtras = null, scheduledOn = null }) {
   const tf = useTimeframe()
   const [view, setView] = useRememberedView('bloom_insights_view2', 'study', VIEWS.map(v => v.id))
   const [query, setQuery] = useState('')
@@ -478,6 +480,8 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
 
       {/* The three views. */}
       <Segmented ariaLabel="Section" className="in-views" items={VIEWS} value={view} onChange={setView} />
+
+      {view === 'goals' && <GoalsView entries={entries} from={tf.from} to={tf.to} phrase={inRange} appUse={appUse} webRows={webRows} commitments={commitments} timeLogs={timeLogs} Log={EntryLog} />}
 
       {view === 'time' && (
         totalSessions === 0 ? (

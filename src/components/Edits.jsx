@@ -5,6 +5,17 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'Insights → Goals: your Claude and ChatGPT time is recorded by itself, ranked against your goals, with one thing to try for what stands out',
+    changes: [
+      'Time with Claude and ChatGPT is now recorded without you naming it. Bloom reads the phone\'s opened and closed signals for both apps and the website log from your laptop, and joins stretches under 12 minutes apart into one sitting',
+      'Each sitting takes the name you gave it, if you named that time ("Duet Development"). Otherwise it takes the DUET project most of that hour\'s messages were about, like "DUET · DCs across MBL to CLL"',
+      'Goals shows where your recorded time went against a ranked list of your goals. MBL/CLL is first, because you said on Dec 9 it is the highest priority. Building Bloom and DUET is its own row',
+      'What to try: when something stands out, it says what was recorded and one change to try. For example, sittings past midnight on 3 of the last 7 nights, or app building taking more time than your first goal',
+      'Your goals are listed at the bottom. Tap Change to rename, reorder, add or remove them, or to change the words that count toward each one',
+    ]
+  },
+  {
+    date: '2026-12-10',
     summary: 'Bloom now uses what you log to look after you: "Have you eaten?", an easier day after a rough stretch, and This week',
     changes: [
       'When you log Hungry and no meal is recorded after it, Bloom asks "Have you eaten?" within the next 3 hours. "I ate" puts the meal on your day (you can say what it was), and ends Hungry if it is still on',
