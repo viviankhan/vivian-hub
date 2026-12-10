@@ -110,3 +110,21 @@ console.log('inboxWait: ok')
   const r = P.markInboxAsks([{ kind: 'create', title: 'Bus ride', date: '2026-12-10', time: '' }], 'make bus ride a saved task')
   assert.deepEqual([!!r[0].inbox, !!r[0].inboxUnsure, r[0].date], [false, true, '2026-12-10'], 'asks, and keeps the day it proposed')
 }
+
+// What the deployed function sends (Codex, on af05b41): inbox:true, date "",
+// the day only in the notes. The day is read back with its year, against the
+// day of the request.
+{
+  const server = (cmd, extra = {}) => P.readPlan(200, { actions: [{ kind: 'create', title: 'Refill LN2', inbox: true, date: '', time: '', durationMins: 20, description: 'For Thu, Dec 10.', ...extra }] }, { command: cmd, day: '2026-12-09' }).actions[0]
+  const a = server('make refill LN2 an inbox task for tomorrow')
+  assert.deepEqual([a.inbox, a.date, a.forDate, a.description], [true, '', '2026-12-10', 'For Thu, Dec 10.'], 'the day asked for is kept, with its year')
+  const nye = P.readPlan(200, { actions: [{ kind: 'create', title: 'Toast', inbox: true, date: '', time: '', description: 'For Fri, Jan 1.' }] }, { command: 'inbox task for new year', day: '2026-12-30' }).actions[0]
+  assert.equal(nye.forDate, '2027-01-01', 'across the new year')
+  // A newer function sends forDate itself.
+  assert.equal(server('inbox task tomorrow', { forDate: '2026-12-10', description: 'For Thu, Dec 10.' }).forDate, '2026-12-10')
+  // Flagged by the function, but only "saved task" was said: ask, offering the day.
+  const b = server('make refill LN2 a saved task for tomorrow')
+  assert.deepEqual([!!b.inbox, !!b.inboxUnsure, b.date], [false, true, '2026-12-10'], 'asks instead of moving it, with the day on "Add to schedule"')
+  // "inbox/saved" is sure.
+  assert.equal(server('make it a 20 minute inbox/saved task').inbox, true)
+}

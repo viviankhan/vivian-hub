@@ -155,7 +155,25 @@ function partNames(part, creates) {
   const top = scored.filter(x => x.score === best).map(x => x.a)
   return top.length === 1 ? { one: top[0], ties: [] } : { one: null, ties: top }
 }
-export function markInboxAsks(actions, command = '') {
+// The day an Inbox task was asked for, with its year: from the function
+// (`forDate`, or a date it left in), else from "For Thu, Dec 10." at the start
+// of the notes, read against the day of the request (the next such date, from a
+// week before it on). '' when there's none.
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+export function askedDate(a, day = todayStr()) {
+  if (a?.forDate && /^\d{4}-\d{2}-\d{2}$/.test(a.forDate)) return a.forDate
+  if (a?.date && /^\d{4}-\d{2}-\d{2}$/.test(a.date)) return a.date
+  const m = /^For (?:[A-Z][a-z]{2}, )?([A-Z][a-z]{2}) (\d{1,2})\./.exec(String(a?.description || ''))
+  const mon = m ? MONTHS.indexOf(m[1].toLowerCase()) : -1
+  if (mon < 0) return ''
+  const [y, mo, d] = String(day).split('-').map(Number)
+  const from = new Date(y, mo - 1, d - 7)
+  let at = new Date(y, mon, Number(m[2]))
+  if (at < from) at = new Date(y + 1, mon, Number(m[2]))
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`
+}
+export function markInboxAsks(actions, command = '', day = todayStr()) {
   const creates = (actions || []).filter(a => a && a.kind === 'create')
   const parts = requestParts(command).map(p => ({ text: p, asks: INBOX_WORDS.test(p), sure: INBOX_SURE.test(p), ...partNames(p, creates) }))
   const asks = parts.filter(p => p.asks)
@@ -164,7 +182,16 @@ export function markInboxAsks(actions, command = '') {
   return (actions || []).map(a => {
     if (!a || a.kind !== 'create') return a
     const keep = !!a.time || !!a.repeat
-    if (a.inbox) { if (!keep) return intoInbox(a); const out = { ...a }; delete out.inbox; return out }
+    if (a.inbox) {
+      if (keep) { const out = { ...a }; delete out.inbox; return out }
+      // Marked by the function: keep the day asked for, with its year.
+      const asked = askedDate(a, day)
+      const withDay = { ...a, date: asked || '' }
+      delete withDay.inbox; delete withDay.forDate
+      // Only "saved task" was said (it may mean a reusable copy): ask, offering that day.
+      if (INBOX_WORDS.test(String(command || '')) && !INBOX_SURE.test(String(command || ''))) return { ...withDay, inboxUnsure: true }
+      return intoInbox(withDay)
+    }
     if (!asks.length || keep) return a
     const unsure = { ...a, inboxUnsure: true }
     // The parts asking for the Inbox that are about this task: by name, or
@@ -403,7 +430,7 @@ export function readPlan(status, data, { command = '', day = todayStr(), photos 
   // A 200 with an error field + no actions = the model couldn't form a plan.
   const filled = fillMissedCards(Array.isArray(data.actions) ? data.actions : [], photos ? data.seen : [])
   if (!filled.actions.length && data.error) throw new Error(data.error)
-  let actions = applyRepeatDefaults(markInboxAsks(keepAskedReminders(filled.actions, command), command))
+  let actions = applyRepeatDefaults(markInboxAsks(keepAskedReminders(filled.actions, command), command, day))
   let summary = data.summary || ''
   if (filled.added) summary += ` (+${filled.added} more appointment${filled.added > 1 ? 's' : ''} found on the screenshots.)`
   if (photos || docs) actions = flagGuessedDates(mergeDuplicateItems(actions), { today: day, command })

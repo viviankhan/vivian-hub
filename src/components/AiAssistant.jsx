@@ -455,7 +455,7 @@ function ActionCard({ a, categories, titleOf, onEdit, onRemove, onChange }) {
         <div role="group" aria-label="Where this task goes" data-testid="assistant-where" style={{ marginTop:7, display:'flex', flexWrap:'wrap', gap:6, alignItems:'center' }}>
           <span style={{ fontSize:11.5, color:'var(--muted)', flexBasis:'100%' }}>Where should this go? The Inbox is for one-off tasks with no day yet.</span>
           <button type="button" data-testid="assistant-where-inbox" onClick={() => onChange(intoInbox(a))} style={{ ...small, color:'var(--forest)' }}>Add to Inbox</button>
-          <button type="button" data-testid="assistant-where-day" onClick={() => { const next = { ...a }; delete next.inboxUnsure; onChange(next) }} style={{ ...small, color:'var(--forest)' }}>{a.date ? `Add to schedule · ${prettyDate(a.date)}` : 'Add to schedule'}</button>
+          <button type="button" data-testid="assistant-where-day" onClick={() => { const next = { ...a }; delete next.inboxUnsure; if (!next.date) next.needsDate = true; onChange(next) }} style={{ ...small, color:'var(--forest)' }}>{a.date ? `Add to schedule · ${prettyDate(a.date)}` : 'Add to schedule'}</button>
         </div>
       )}
       {chips.length > 0 && (
