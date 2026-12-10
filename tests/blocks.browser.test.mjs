@@ -319,11 +319,11 @@ eq('only what is over before the walk is sits inside it', await page.$$eval('[da
 eq('breakfast has a row of its own', await page.locator('[data-task-row="c-bfast"]').count(), 1)
 
 // ── Two events that only partly overlap ────────────────────────
-// Vivian's Wednesday: a reception 11–3 and a lab run 12–5. They are drawn
-// side by side for the hours they share: the reception's pill stops at 12,
-// where the lab run starts, and the rest of it runs on as a slim bar beside
-// the lab run. Before, the lab run sat under the whole 4-hour pill, as if it
-// began at 3.
+// Vivian's Wednesday: a reception 11–3 and a lab run 12–5. Two plain tasks
+// can't both happen, so the lab run is flagged with a fix (lib/clashes.js).
+// Once she says "Keep both" they are drawn side by side for the hours they
+// share: the reception's pill stops at 12, where the lab run starts, and the
+// rest of it runs on as a slim bar beside the lab run.
 console.log('\n— two events that partly overlap —')
 const wednesday = (withEmail) => new Function('today', `return {
   commitments: [
@@ -334,6 +334,9 @@ const wednesday = (withEmail) => new Function('today', `return {
   commitment_meta: {}, recurring_tasks_v2: [], recurring_meta: {}, recurring_exceptions: {}, completions: {},
 }`)
 await seed(wednesday(false))
+eq('the lab run is flagged as starting before the reception ends', await page.$$eval('[data-testid="clash"]', ns => ns.map(n => n.textContent.includes('Starts before Department Holiday Reception ends at 3:00 PM'))), [true])
+eq('and nothing runs on beside it until she keeps both', await page.locator('[data-testid="run-on"]').count(), 0)
+await page.locator('[data-testid="clash-keep"]').click(); await page.waitForTimeout(300)
 const spanOf = (id) => page.$eval(`[data-task-row="${id}"] [data-task-span]`, p => [p.dataset.smin, p.dataset.emin])
 eq('the reception’s pill stops where the lab run starts', await spanOf('c-rec'), ['660', '720'])
 eq('and the lab run’s pill is its whole five hours', await spanOf('c-flow'), ['720', '1020'])
@@ -345,6 +348,7 @@ eq('its time still reads 11 to 3', await page.$eval('[data-task-row="c-rec"]', r
 // Check email at 12 sits inside both. It goes in the lab run, which started
 // most recently; the reception stays an event, not a box around the lab run.
 await seed(wednesday(true))
+if (await page.locator('[data-testid="clash-keep"]').count()) { await page.locator('[data-testid="clash-keep"]').first().click(); await page.waitForTimeout(300) }
 eq('the lab run holds check email, the reception holds nothing',
   [await bandMenu('Run flow, round 1').count(), await page.locator('[data-task-row="c-rec"]').count()], [1, 1])
 eq('and the reception still runs on beside the lab run’s box',

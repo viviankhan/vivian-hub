@@ -5,6 +5,18 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'Tasks that overlap are now called out, with a fix, instead of thin bars down the side',
+    changes: [
+      'When a task starts before the one above it ends, it now says so in a box under its name, for example "Starts before Rise and Shine ends at 7:30 AM". The thin colored bars that used to show this are gone',
+      '"Move to 7:30 AM" moves it to when the earlier task ends. If that makes it run into the next task, that one moves along after it too, and the box says so before you tap. Anything with a fixed time stays where it is',
+      'For a repeating task, Bloom asks whether to move it just today or every day it repeats',
+      '"Keep both" is for two things that really do happen at once. Then they are drawn side by side, and the later one says "alongside" and the other task\'s name. Tap that to bring the box back',
+      'When you add or edit a task and its time overlaps another task that day, the editor says which one, above Save. You can still save it',
+      'Undo puts the times back',
+    ]
+  },
+  {
+    date: '2026-12-10',
     summary: 'The assistant keeps "tomorrow" from last night\'s messages when you send them after midnight',
     changes: [
       'Screenshots sent just after midnight lost their date. A "coffee at 9 tomorrow" written on Wednesday evening came back with no day, so the assistant asked you for it',

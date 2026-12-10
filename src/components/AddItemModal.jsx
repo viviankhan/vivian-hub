@@ -319,7 +319,7 @@ const SaveIcon = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="no
 const TrashIcon2 = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 7h15M9 7V5.2A1.2 1.2 0 0 1 10.2 4h3.6A1.2 1.2 0 0 1 15 5.2V7M6.5 7l1 12.5h9L17.5 7"/></svg>)
 const TargetIcon = () => (<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>)
 
-function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onClose, title = 'Add to calendar' }) {
+function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, clashCheck = null, onClose, title = 'Add to calendar' }) {
   const cats = (categories && categories.length) ? categories : DEFAULT_CATEGORIES
   const isEdit = !!existing
   // Editing an existing recurring task: it comes in the Recurring-tab row shape
@@ -2003,6 +2003,18 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
                 title={label.trim()} time={time || ''} durationMins={durationMins || null} isMed={isMed} />
             )}
           </div>
+
+          {/* ── Runs into something already on the day ───────── */}
+          {/* The day's own screen supplies the check (Today, lib/clashes.js).
+              It only warns: saving still works. */}
+          {(() => {
+            const note = clashCheck ? clashCheck({ id: existing?.id ?? rec?.id ?? null, date, time, durationMins, block }) : null
+            return note ? (
+              <div data-testid="clash-warning" role="status" style={{ margin:'0 0 10px', padding:'9px 12px', borderRadius:12, background:'#FFF6E4', border:'1px solid #E2B45A', color:'#6E450C', fontSize:12.5, fontWeight:600, lineHeight:1.4 }}>
+                {note}
+              </div>
+            ) : null
+          })()}
 
           {/* ── Save ──────────────────────────────────────────── */}
           {/* Editing one day of a series (including a repeating time block like
