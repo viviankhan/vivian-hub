@@ -32,6 +32,8 @@ export const CARE_TODO = { dinner: 'Dinner', workout: 'Workout', shower: 'Shower
 export const NOTICE_LEAD_MIN = 15
 // And never more than this long before bed.
 export const EARLIEST_HOURS = 6
+// How far back from bed counts as this evening, for a ticked routine task.
+const EVENING_MS = 8 * 3600000
 
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b); const n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2 }
 // Done by you: a task Bloom ticks by the clock (inside a block, auto-complete) is `assumed`, and isn't.
@@ -61,9 +63,9 @@ export function tonightLeft({ now, bedMs, rows = [], items = BEDTIME_CARE, recor
   const isCare = (title) => CARE_ITEMS.find(i => i.match && i.match.test(String(title || '')))
   for (const id of BEDTIME_CARE) {
     if (!items.includes(id) || record?.[id]?.done) continue
-    // A "Shower" task on the timeline that is ticked counts as done.
+    // A "Shower" task on the timeline ticked this evening counts as done (a morning one doesn't).
     const item = CARE_ITEMS.find(i => i.id === id)
-    if (item?.match && rows.some(t => isDone(t) && item.match.test(String(t.title || '')))) continue
+    if (item?.match && rows.some(t => isDone(t) && Number.isFinite(t.startMs) && t.startMs >= bedMs - EVENING_MS && t.startMs < bedMs && item.match.test(String(t.title || '')))) continue
     care.push({ id, title: CARE_TODO[id], mins: lengths[id]?.mins ?? CARE_MINS[id] })
   }
   const tasks = []

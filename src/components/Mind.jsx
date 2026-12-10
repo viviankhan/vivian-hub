@@ -633,7 +633,8 @@ export function useMindWatch({
       answerNightWatch('planned', what, { ms: slot.untilMs, label: fmtClock(slot.untilMs) })
     }}
     onEnded={(done) => {
-      if (!done) toInbox(nightPlan.what)
+      // Not done: it waits in the Inbox, and the server is told, so it stops asking tonight.
+      if (!done) { toInbox(nightPlan.what); answerNightWatch('tomorrow', nightPlan.what) }
       saveMind(m => ({ ...m, nightPlan: null }))
       if (done) { setWatchApp(null); setWatchEnd(false) }
     }}
