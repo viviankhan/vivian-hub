@@ -154,5 +154,26 @@ const day = () => [
 // Nothing freed, nothing moves.
 eq('no gap, no moves', S.closeGapTargets([{ id: 'a', mins: 600, dur: 10 }], { at: 590, gap: 0 }), {})
 
+// Moved earlier (Blocking 1:00 to 12:35): only what sits before the next
+// pinned thing follows it up. The stain handoff and the class are pinned, so
+// lunch moves and nothing after class is offered.
+{
+  const items = [
+    { id: 'lunch', mins: at(13, 50), dur: 10 },
+    { id: 'handoff', mins: at(13, 45), dur: 5, keeps: true },
+    { id: 'class', mins: at(14), dur: 85, keeps: true },
+    { id: 'pubwalk', mins: at(16), dur: 10, trip: true },
+    { id: 'happy', mins: at(16, 10), dur: 50, keeps: true },
+    { id: 'bus', mins: at(17), dur: 25 },
+  ]
+  const t = S.pullUpTargets(items, { from: at(13), pivotId: 'blocking', delta: -25, nowMins: at(12, 35) })
+  eq('earlier: stops at the handoff, which is pinned', t, {})
+  const items2 = items.filter(x => x.id !== 'handoff')
+  const t2 = S.pullUpTargets(items2, { from: at(13), pivotId: 'blocking', delta: -25, nowMins: at(12, 35) })
+  eq('earlier: lunch moves up, nothing after class', t2, { lunch: at(13, 25) })
+  const t3 = S.pullUpTargets([{ id: 'w', mins: at(16), dur: 10, trip: true }, { id: 'h', mins: at(16, 10), dur: 50, keeps: true }], { from: at(15, 30), delta: -20 })
+  eq('earlier: the walk to a pinned event stays timed to it', t3, {})
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

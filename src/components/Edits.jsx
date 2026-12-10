@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'Moving a task earlier only offers the tasks it can actually pull up',
+    changes: [
+      'The Reschedule the rest list now shows only the tasks between the one you moved and the next pinned thing, all ticked. Before, it listed pinned things like the stain handoff and the walk to the pub, and ticked everything after class, Baustin and happy hour, which those fixed events hold in place',
+      'A walk, drive or bus that gets you to a pinned event stays timed to that event',
+      'Nothing is moved to before now, or onto something pinned',
+    ],
+  },
+  {
+    date: '2026-12-10',
     summary: 'Saved calendars no longer go missing, and a removed one can be put back',
     changes: [
       'On Dec 8 the list in Settings → Calendars was saved over with an older copy that had only the Family Calendar, so your Mayo calendar stopped showing. A Bloom window that had been open since before you added a calendar saved its own older list whenever you switched a calendar on or off, renamed it or added one',

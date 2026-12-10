@@ -115,3 +115,30 @@ export function closeGapTargets(items, { at, gap, nowMins = null, skipId = null 
   }
   return out
 }
+
+// Moved earlier by `delta` (negative) minutes from `from`: the tasks after it
+// that may follow it up. Only the run up to the next pinned thing counts;
+// anything after that pinned thing is held in place by it, so it isn't
+// affected at all. Pinned and ticked items never move, nothing moves to
+// before `nowMins`, and nothing lands on a pinned item that ends after where
+// it would go. Returns { id: newStart } for every task that would move.
+export function pullUpTargets(items, { from, pivotId = null, delta, nowMins = null } = {}) {
+  const out = {}
+  if (!(delta < 0) || !Number.isFinite(from)) return out
+  const list = (items || []).filter(x => x && x.id != null && x.id !== pivotId && Number.isFinite(x.mins))
+  const wall = list.filter(x => x.keeps && x.mins > from).sort((a, b) => a.mins - b.mins)[0]
+  const stopAt = wall ? wall.mins : Infinity
+  const pinnedEnds = list.filter(x => x.keeps).map(endOf)
+  for (const x of list) {
+    if (x.keeps || x.done || !(x.mins > from) || x.mins >= stopAt) continue
+    // The trip that gets you to the pinned thing (the walk to the pub before
+    // happy hour) stays timed to it.
+    if (x.trip && wall && endOf(x) <= wall.mins && wall.mins - endOf(x) <= LEAD_IN) continue
+    if (nowMins != null && x.mins < nowMins) continue
+    let s = x.mins + delta
+    if (nowMins != null) s = Math.max(s, nowMins)
+    for (const e of pinnedEnds) if (e <= x.mins && e > s) s = e
+    if (s < x.mins) out[x.id] = s
+  }
+  return out
+}

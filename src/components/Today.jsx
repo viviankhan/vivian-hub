@@ -12,7 +12,7 @@ import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
 import { elsewhereDuring } from '../lib/placeLog.js'
 import { isFixed, fixedFor, arrivalShifts, wakeShifts, saneMoves, behindPlan } from '../lib/fixed.js'
-import { slideTargets, followersOf, closeGapTargets } from '../lib/slideDay.js'
+import { slideTargets, followersOf, closeGapTargets, pullUpTargets } from '../lib/slideDay.js'
 import { findClashes, planClashFix, clashesForTime, keepKey } from '../lib/clashes.js'
 import { morningRunIn, morningKeepKey, holdsItsTime } from '../lib/morningFit.js'
 import { placeOf, isTimerStep, findPlaceClashes, canShareTime } from '../lib/placeClash.js'
@@ -3396,7 +3396,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     // urgent) are left out.
     const rest = tasksWithStatus
       .filter(t => t.id!==pivotTask.id && t._mins!==null && t._mins>=pivotMins
-        && !isFixed(t))
+        && !keepsTime(t))
       .sort((a,b)=>a._mins-b._mins)
     if (rest.length === 0) { applyShift(pivotTask, []); return }
     const doneIds = new Set(rest.filter(t => isDoneCheck(t.id,t.isCommitment)).map(t=>t.id))
@@ -3497,12 +3497,14 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // every block (Work included), each marked pinned when it keeps its time (a
   // class, a meeting, coffee with Ann, the Fixed time switch) and done when
   // you ticked it yourself. `skip` leaves one out (the task being moved).
+  // A row that is getting you somewhere (walk, drive, bus, ride, bike, train).
+  const TRIP_WORDS = /^\s*(walk|drive|bus|ride|bike|train|car ride)\b/i
   const slideItems = (skip = null) => {
     const out = [], seen = new Set()
     for (const t of tasksWithStatus) {
       if (t._mins == null || t._slot || t.id === skip || seen.has(t.id)) continue
       seen.add(t.id)
-      out.push({ id: t.id, mins: t._mins, dur: t._dur || 0, isBlock: false, keeps: keepsTime(t), done: tickedByHand(t) })
+      out.push({ id: t.id, mins: t._mins, dur: t._dur || 0, isBlock: false, keeps: keepsTime(t), done: tickedByHand(t), trip: TRIP_WORDS.test(t.title || stripTimePrefix(t.label || '')) })
     }
     for (const b of blockShiftItems()) {
       if (b.id === skip || seen.has(b.id)) continue
@@ -3611,24 +3613,21 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     // simply moves down by the same amount. No list to tick through; Undo
     // puts it all back. (Pulled earlier still asks, below.)
     if (delta > 0) { slideRestLater(pivot, pivot._mins, delta); return }
-    // Later movable tasks by their current position — candidates to slide.
-    // Blocks (e.g. "Work") that start after the pivot ride along too, so pushing
-    // the morning later can bring Work down with everything else.
-    const laterBlocks = blockShiftItems().filter(b => b._mins > pivot._mins && !isFixed(b))
-    const rest = [
-      ...tasksWithStatus.filter(t => t.id !== pivotId && t._mins !== null && t._mins > pivot._mins && !isFixed(t)),
-      ...laterBlocks,
-    ].sort((a, b) => a._mins - b._mins)
+    // Pulled earlier: the tasks after it up to the next pinned thing (class,
+    // a meeting, coffee with Ann, anything with Fixed time on) can follow it
+    // up by the same amount. Pinned things aren't offered, and nothing past
+    // the next pinned thing is either: that pinned thing holds it in place.
+    // All of them start ticked; untick any you want left where it is.
+    const targets = pullUpTargets(slideItems(pivot.id), { from: pivot._mins, pivotId: pivot.id, delta, nowMins: isToday ? now : null })
+    const pool = [...tasksWithStatus, ...blockShiftItems()]
+    const rest = Object.keys(targets)
+      .map(id => pool.find(t => t.id === id && !t._slot))
+      .filter(Boolean)
+      .sort((a, b) => a._mins - b._mins)
     if (!rest.length) return
-    const doneIds = new Set(rest.filter(t => isDoneCheck(t.id, t.isCommitment)).map(t => t.id))
-    // Blend of "just this routine" + "pick your own": pre-check the rest of this
-    // task's routine plus any later blocks, but show every later task so any can
-    // be added/removed.
-    const selected = new Set([
-      ...rest.filter(t => !t.isBlock && t.routine === pivot.routine).map(t => t.id),
-      ...laterBlocks.map(b => b.id),
-    ])
-    setShiftPlan({ pivot, rest, selected, doneIds, delta, mode:'delta' })
+    const doneIds = new Set()
+    const selected = new Set(rest.map(t => t.id))
+    setShiftPlan({ pivot, rest, selected, doneIds, delta, targets, mode:'delta' })
   }
 
   // Moving a time block's start (e.g. rescheduling "Work" earlier/later): offer
@@ -3653,7 +3652,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     // Movable tasks whose start currently lands inside the block's window, plus
     // any blocks nested in it (lunch inside a study block moves with it).
     const rest = [
-      ...tasksWithStatus.filter(t => t._mins !== null && t._mins >= block.start && t._mins < block.end && !isFixed(t)),
+      ...tasksWithStatus.filter(t => t._mins !== null && t._mins >= block.start && t._mins < block.end && !keepsTime(t)),
       ...blockShiftItems().filter(x => withinBlock(blockById(x.id), block.id) && x.id !== block.id && !isFixed(x)),
     ].sort((a, b) => a._mins - b._mins)
     if (!rest.length) return
@@ -4865,7 +4864,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         onEndNow={({elapsedMins})=>handleEndNow(focusTask, elapsedMins)}
         onClose={()=>setFocusTask(null)} />}
       {shiftPlan&&<ShiftChooser plan={shiftPlan} routines={routines}
-        onApply={(ids)=>{ shiftPlan.mode==='delta' ? applyTimeShift(shiftPlan.pivot, shiftPlan.delta, ids) : applyShift(shiftPlan.pivot, ids); setShiftPlan(null) }}
+        onApply={(ids)=>{ shiftPlan.mode==='delta' ? applyTimeShift(shiftPlan.pivot, shiftPlan.delta, ids, shiftPlan.targets || null) : applyShift(shiftPlan.pivot, ids); setShiftPlan(null) }}
         onCancel={()=>setShiftPlan(null)}/>}
       {shiftResult&&<ShiftToast result={shiftResult} onClose={()=>setShiftResult(null)}/>}
       {importRow&&<AddItemModal
