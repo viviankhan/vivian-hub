@@ -36,3 +36,8 @@ verify_jwt = false
 # function only ever adds one place_events row.
 [functions.place-hook]
 verify_jwt = false
+
+# The next wake time, for the Shortcut that sets the iPhone alarm. Same key
+# as the check-in links; it only reads (kv_store 'wake_alarm').
+[functions.wake-alarm]
+verify_jwt = false

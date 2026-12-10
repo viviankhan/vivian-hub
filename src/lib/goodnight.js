@@ -51,20 +51,66 @@ export function bedMsFor(date, bedtime) {
 //      neither, or when it is earlier than the morning's first thing.
 // null when there is none of these: Bloom doesn't guess.
 //   tonight, morning — schedule rows for `date` and the day after: [{ title, cat, catName, startMs, block }]
-const SLEEP_WORD = /\b(sleep|bed|bedtime|lights out)\b/i, WAKE_WORD = /\b(wake|wake-?up|get up|alarm)\b/i
-export function sleepAskMs({ date, tonight = [], morning = [], wake = '' } = {}) {
+const SLEEP_WORD = /\b(sleep|bed|bedtime|lights out)\b/i, WAKE_WORD = /\b(wake|wake-?up|get up|alarm|rise and shine)\b/i
+export function sleepAskMs({ date, tonight = [], morning = [], wake = '', readyMins = 0 } = {}) {
   const eve = atHour(date, 18), dawn = atHour(date, 30), timed = (t) => t && Number.isFinite(t.startMs)
   const isSleep = (t) => String(t.cat || '').toLowerCase() === 'sleep' || /^sleep$/i.test(String(t.catName || '').trim()) || (SLEEP_WORD.test(String(t.title || '')) && !WAKE_WORD.test(String(t.title || '')))
   const period = [...tonight, ...morning].filter(t => timed(t) && t.startMs >= eve && t.startMs < dawn && isSleep(t)).sort((x, y) => x.startMs - y.startMs)[0]
   if (period) return period.startMs
-  const am = morning.filter(t => timed(t) && t.startMs >= atHour(date, 28) && t.startMs < atHour(date, 39)).sort((x, y) => x.startMs - y.startMs)
-  const up = am.find(t => WAKE_WORD.test(String(t.title || ''))) || am.find(t => !t.block)
-  const planned = up ? up.startMs - SLEEP_BEFORE_WAKE_MIN * MIN : null
-  const clock = sleepClock(wake), typed = clock ? bedMsFor(date, clock) : null
-  // A wake-up written on the schedule is the answer; the typed time only stands in for one.
-  if (up && WAKE_WORD.test(String(up.title || ''))) return planned
-  if (typed == null) return planned
-  return planned == null ? typed : Math.min(typed, planned)
+  const up = wakeFor({ date: shiftDay(date, 1), morning, wake, readyMins })
+  return up ? up.at - SLEEP_BEFORE_WAKE_MIN * MIN : null
+}
+
+// When you wake on the morning of `date`: the time the alarm is for. Read in
+// this order:
+//   1. a wake-up on the schedule (wake up / get up / alarm / rise and shine),
+//      4 AM to 3 PM: its start, whatever else is set.
+//   2. the morning's first timed thing, less `readyMins` to get ready, or the
+//      time typed in settings (`wake`, 'HH:MM'), whichever is earlier.
+// null when there is none of these: Bloom doesn't guess.
+//   morning — schedule rows for `date`: [{ title, startMs, block }]
+// → { at, from: 'schedule' | 'first' | 'typed', title } | null
+export function wakeFor({ date, morning = [], wake = '', readyMins = 0 } = {}) {
+  const day = atHour(date, 0)
+  if (!Number.isFinite(day)) return null
+  const am = (morning || []).filter(t => t && Number.isFinite(t.startMs) && t.startMs >= atHour(date, 4) && t.startMs < atHour(date, 15)).sort((a, b) => a.startMs - b.startMs)
+  const named = am.find(t => WAKE_WORD.test(String(t.title || '')))
+  if (named) return { at: named.startMs, from: 'schedule', title: String(named.title) }
+  const first = am.find(t => !t.block)
+  const ready = Math.max(0, Number(readyMins) || 0)
+  const fromFirst = first ? { at: first.startMs - ready * MIN, from: 'first', title: String(first.title || '') } : null
+  const [wh, wm] = String(wake || '').split(':').map(Number)
+  const typed = HHMM.test(String(wake || '')) && wh < 24 && wm < 60 ? { at: atHour(date, wh + wm / 60), from: 'typed', title: '' } : null
+  if (!fromFirst) return typed
+  if (!typed) return fromFirst
+  return typed.at <= fromFirst.at ? typed : fromFirst
+}
+
+// The next time you wake, from `now`: this morning's if it is still ahead,
+// otherwise tomorrow's.  rowsOn(date) → schedule rows for that day.
+export function nextWake({ now = Date.now(), rowsOn = () => [], wake = '', readyMins = 0 } = {}) {
+  const today = dayKeyOf(now)
+  for (const date of [today, shiftDay(today, 1)]) {
+    const w = wakeFor({ date, morning: rowsOn(date), wake, readyMins })
+    if (w && w.at > now) return { ...w, date }
+  }
+  return null
+}
+
+// A time as a Shortcut reads it: '7:30 AM'. Plain spaces, no locale quirks
+// (some browsers put a narrow no-break space before AM, which Shortcuts may
+// not read as a time).
+export function alarmLabel(ms) {
+  if (!Number.isFinite(ms)) return ''
+  const d = new Date(ms), h = d.getHours(), m = d.getMinutes()
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
+}
+
+// The link that runs a Shortcut by name, with text handed to it as its input
+// (Apple: shortcuts://run-shortcut?name=…&input=text&text=…).
+export function shortcutRunLink(name, text = '') {
+  const base = `shortcuts://run-shortcut?name=${encodeURIComponent(String(name || '').trim())}`
+  return text ? `${base}&input=text&text=${encodeURIComponent(text)}` : base
 }
 
 // Is it time? → { date, at, bedMs } for the day being closed, or null.

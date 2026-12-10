@@ -899,6 +899,10 @@ export const setImportedAdoptions = v  => dbSet('imported_adoptions', v)
 // Written by the app; read by the place-hook function, which can then notify you
 // if the phone is still in use past it.
 export const setSleepPlan = v => dbSet('sleep_plan', v)
+// The next time you wake ({ date, at, label, from, title } or null; lib/goodnight.js
+// nextWake). Written by the app; read by the wake-alarm function, so a
+// Shortcut can set the iPhone alarm while Bloom is closed.
+export const setWakeAlarm = v => dbSet('wake_alarm', v)
 
 // Focus Now step times: { runs: [...], subs: { taskId: { stepId: [{ id, text }] } } } (lib/stepTimer.js).
 export const getStepTimes = () => dbGet('step_times').then(v => (v && typeof v === 'object') ? { runs: Array.isArray(v.runs) ? v.runs : [], subs: (v.subs && typeof v.subs === 'object') ? v.subs : {} } : { runs: [], subs: {} })

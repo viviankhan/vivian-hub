@@ -23,7 +23,7 @@ import MoodPick from './MoodPick.jsx'
 import { MomentSheet } from './DayRail.jsx'
 import { savePhotos } from '../lib/photos.js'
 import { nudgeFor, sleepPlan, bodyAskFor, appAskFor } from '../lib/mind.js'
-import { setSleepPlan } from '../lib/storage.js'
+import { setSleepPlan, setWakeAlarm } from '../lib/storage.js'
 import MorningSession, { MorningPrompt } from './MorningSession.jsx'
 import { getWellnessMind, setWellnessMind } from '../lib/storage.js'
 import { getVisits as presenceVisits, PRESENCE_EVENT } from '../lib/presence.js'
@@ -48,7 +48,7 @@ import { normalizeMind, pruneMind, missedTasks, isStudy, lateArrivals, nextPromp
 import { repeatPatterns } from '../lib/patterns.js'
 import { mealGaps, SLOTS as MEAL_SLOTS, isMealTitle } from '../lib/meals.js'
 import { dayFacts, roughStretch, easierDay, careFor, carePushes, weekView, isHunger, MEALS as CARE_MEALS, MEAL_NAMES, hmText as careHm } from '../lib/care.js'
-import { goodnightDue, upcomingGoodnights, sleepClock, sleepAskMs, dayRecap, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
+import { goodnightDue, upcomingGoodnights, sleepClock, sleepAskMs, nextWake, alarmLabel, shortcutRunLink, dayRecap, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
 import { setExtraReminders } from '../lib/notifications.js'
 import { confidentGlyph } from '../lib/glyphs.jsx'
 import DayCoin, { askTilt, needsTiltPermission } from './DayCoin.jsx'
@@ -417,6 +417,18 @@ export function useMindWatch({
   }, [planVer, ready, today, rules.sleepNeedHours, Math.floor(now / 3600000)])   // eslint-disable-line react-hooks/exhaustive-deps
   const planKey = plan ? `${plan.date}|${plan.firstStart}|${plan.bedBy}|${plan.title}` : ''
   useEffect(() => { if (ready && mind) setSleepPlan(plan).catch(() => {}) }, [planKey, ready, !!mind])   // eslint-disable-line react-hooks/exhaustive-deps
+  // The next time you wake, which an alarm Shortcut is handed (lib/goodnight.js
+  // nextWake). Kept on the server too, so a Shortcut can read it while Bloom is closed.
+  const upNext = useMemo(() => {
+    const scheduledOn = scheduledRef.current
+    if (!scheduledOn || !ready) return null
+    const w = nextWake({ now, rowsOn: (d) => scheduledOn(d), wake: rules.wakeTime, readyMins: rules.readyMins })
+    return w ? { ...w, label: alarmLabel(w.at) } : null
+  }, [planVer, ready, rules.wakeTime, rules.readyMins, Math.floor(now / 600000)])   // eslint-disable-line react-hooks/exhaustive-deps
+  const upKey = upNext ? `${upNext.at}|${upNext.from}|${upNext.title}` : ''
+  useEffect(() => {
+    if (ready && mind) setWakeAlarm(upNext ? { date: upNext.date, at: upNext.at, label: upNext.label, from: upNext.from, title: upNext.title.slice(0, 80) } : null).catch(() => {})
+  }, [upKey, ready, !!mind])   // eslint-disable-line react-hooks/exhaustive-deps
   const nudge = useMemo(() => {
     if (!mind || snoozedUntil > now) return null
     if (askedIn) return { kind: 'nudge', key: `nudge:${today}:push`, keys: [`nudge:${today}:push`], reason: '' }
@@ -460,8 +472,8 @@ export function useMindWatch({
   const askAt = useCallback((date) => {
     const scheduledOn = scheduledRef.current, next = shiftDay(date, 1)
     const rows = (d) => (scheduledOn && ready ? scheduledOn(d) : [])
-    return sleepAskMs({ date, tonight: rows(date), morning: rows(next), wake: rules.wakeTime })
-  }, [planVer, ready, rules.wakeTime])   // eslint-disable-line react-hooks/exhaustive-deps
+    return sleepAskMs({ date, tonight: rows(date), morning: rows(next), wake: rules.wakeTime, readyMins: rules.readyMins })
+  }, [planVer, ready, rules.wakeTime, rules.readyMins])   // eslint-disable-line react-hooks/exhaustive-deps
   const nightDue = useMemo(() => (mind && rules.goodnight ? goodnightDue({ now, askAt, seen: nightSeen }) : null), [mind, rules.goodnight, askAt, now, nightSeen])
   // Asked for from settings: the day that is ending (before 5 AM that is still yesterday).
   const nightDate = nightOpen || nightBegun || nightDue?.date || (nightForced ? (new Date(now).getHours() < 5 ? shiftDay(today, -1) : today) : null)
@@ -563,6 +575,7 @@ export function useMindWatch({
       onPick={(badge) => saveBadge(nightDate, badge)}
       onSkip={() => { markAnswered([`goodnight:${nightDate}`]); shut() }}
       shortcut={rules.sleepShortcut}
+      alarm={rules.alarmShortcut && upNext ? { name: rules.alarmShortcut, label: upNext.label } : null}
       onClose={shut} />
   }
   else if (prompt && !blocked) {
@@ -683,7 +696,7 @@ export function useMindWatch({
       phases={mind.phases} fixes={mind.nightFix || {}} nights={nights} onNightFix={saveNightFix} onPhase={setPhase}
       onRules={(patch) => saveMind(m => ({ ...m, rules: { ...m.rules, ...patch } }))}
       onMorning={() => setForced(true)} onGoodnight={() => setNightForced(true)}
-      liftLines={mind.liftLines} onLiftLines={(v) => saveMind(m => ({ ...m, liftLines: v }))} />
+      liftLines={mind.liftLines} onLiftLines={(v) => saveMind(m => ({ ...m, liftLines: v }))} nextWake={upNext} />
   </>) : null
   // What the blob on Today needs to show its "Zzz" thought: the night that is due and how to start it.
   // Between midnight and 5 AM you are still in yesterday: the blob on Today
@@ -940,7 +953,7 @@ function WeekCare({ week, today }) {
 // Bloom can't lock the phone or turn on a Focus itself; a Shortcut can.
 export const shortcutLink = (name) => `shortcuts://run-shortcut?name=${encodeURIComponent(name)}`
 
-function GoodnightSheet({ recap, saved, shortcut = '', onGoodnight, onPick, onSkip, onClose }) {
+function GoodnightSheet({ recap, saved, shortcut = '', alarm = null, onGoodnight, onPick, onSkip, onClose }) {
   const [night, setNight] = useState(false)
   // A coin already saved keeps its symbol; it becomes the finished-day coin if
   // everything has been done since it was saved.
@@ -954,7 +967,13 @@ function GoodnightSheet({ recap, saved, shortcut = '', onGoodnight, onPick, onSk
   const go = () => { setNight(true); onGoodnight(badge) }
   const pick = (c) => { const next = { ...c, metal: badge.metal, full: badge.full }; setBadge(next); onPick(next) }
   // Done closes the sheet and, when a Shortcut is named in settings, opens it.
-  const done = () => { onClose(); if (shortcut) { try { window.location.href = shortcutLink(shortcut) } catch {} } }
+  // An alarm Shortcut comes first: it is handed the wake time ('7:30 AM') and
+  // sets the iPhone alarm (it can end by running the sleep Shortcut too).
+  const done = () => {
+    onClose()
+    const link = alarm ? shortcutRunLink(alarm.name, alarm.label) : shortcut ? shortcutLink(shortcut) : ''
+    if (link) { try { window.location.href = link } catch {} }
+  }
   const leave = night ? onClose : onSkip
   const leaveRef = useRef(leave)
   leaveRef.current = leave
@@ -1007,7 +1026,7 @@ function GoodnightSheet({ recap, saved, shortcut = '', onGoodnight, onPick, onSk
               </button>
             ))}
           </div>}
-          <button type="button" className="rail-log gn-done" data-autofocus data-testid="goodnight-close" data-shortcut={shortcut || undefined} onClick={done}>Done</button>
+          <button type="button" className="rail-log gn-done" data-autofocus data-testid="goodnight-close" data-shortcut={(alarm ? alarm.name : shortcut) || undefined} data-alarm={alarm ? alarm.label : undefined} onClick={done}>Done</button>
           <div className="mind-links">
             {!picking && <button type="button" className="mind-link" data-testid="goodnight-change" onClick={() => setPicking(true)}>Change symbol</button>}
             {tilt === 'ask' && <button type="button" className="mind-link" data-testid="goodnight-tilt" onClick={async () => setTilt((await askTilt()) ? 'on' : 'no')}>Enable tilt</button>}
@@ -1384,7 +1403,7 @@ const stateWord = (s) => STATE_WORDS[s] || STATE_WORDS.unknown
 // A reason, cut to chip length: the bracketed detail and lead-in words go (the full sentence is the chip's title).
 const shortWhy = (t) => String(t).replace(/\s*\([^)]*\)\s*$/, '').replace(/^You logged /, '').replace(/^Played /, '')
 
-function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = [], web = {}, webSource = null, onWebSource, music = {}, songTags = {}, onTagSong, lastfm, musicNote, onSyncMusic, onLastfm, phases = {}, fixes = {}, nights = [], onNightFix, onPhase, onRules, onMorning, onGoodnight, liftLines = null, onLiftLines }) {
+function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = [], web = {}, webSource = null, onWebSource, music = {}, songTags = {}, onTagSong, lastfm, musicNote, onSyncMusic, onLastfm, phases = {}, fixes = {}, nights = [], onNightFix, onPhase, onRules, onMorning, onGoodnight, liftLines = null, onLiftLines, nextWake = null }) {
   const [open, setOpen_] = useState(() => { try { return localStorage.getItem('bloom_mind_open') === '1' } catch { return false } })
   const setOpen = (v) => { setOpen_(v); try { localStorage.setItem('bloom_mind_open', v ? '1' : '0') } catch {} }
   const [settings, setSettings] = useState(false)
@@ -1508,7 +1527,7 @@ function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = []
             {details && (!musicOn || !webSource) && <button type="button" className="mind-ghost" data-testid="music-connect" onClick={() => { setSettings(!musicOn ? 'music' : 'web') }}>＋ Connect {[!musicOn && 'music', !webSource && 'websites'].filter(Boolean).join(' · ')}</button>}
             {<button type="button" className="mind-ghost icon" data-testid="mind-settings" aria-label={settings ? 'Hide settings' : 'Settings'} aria-expanded={settings} onClick={() => setSettings(v => !v)}>⚙ Settings</button>}
           </div>
-          {settings && <MindSettings focus={settings} rules={rules} onRules={onRules} onGoodnight={onGoodnight} liftLines={liftLines} onLiftLines={onLiftLines} lastfm={lastfm} musicNote={musicNote} onSyncMusic={onSyncMusic} onLastfm={onLastfm} webSource={webSource} onWebSource={onWebSource} />}
+          {settings && <MindSettings focus={settings} rules={rules} onRules={onRules} onGoodnight={onGoodnight} nextWake={nextWake} liftLines={liftLines} onLiftLines={onLiftLines} lastfm={lastfm} musicNote={musicNote} onSyncMusic={onSyncMusic} onLastfm={onLastfm} webSource={webSource} onWebSource={onWebSource} />}
         </div>
       )}
     </section>
@@ -1582,7 +1601,30 @@ function LiftWords({ liftLines, onLiftLines }) {
     </div>
   )
 }
-function MindSettings({ rules, onRules, onGoodnight, liftLines = null, onLiftLines, lastfm, musicNote, onSyncMusic, onLastfm, webSource, onWebSource, focus = null }) {
+// Setting the iPhone alarm. A web app can't, so Bloom hands the wake time to a
+// Shortcut the phone runs (it uses Clock's Create Alarm). See ALARM.md.
+function AlarmSettings({ rules, onRules, nextWake }) {
+  const day = nextWake ? new Date(nextWake.at).toLocaleDateString('en-US', { weekday: 'long' }) : ''
+  const from = !nextWake ? '' : nextWake.from === 'typed' ? ', your up-by time'
+    : nextWake.from === 'first' ? `, ${rules.readyMins} min before ${nextWake.title || 'your first thing'}` : `, ${nextWake.title}`
+  return (<>
+    <label className="mind-field">
+      <span>Alarm Shortcut</span>
+      <input type="text" value={rules.alarmShortcut} placeholder="Bloom Alarm" maxLength={60} autoCapitalize="off" autoCorrect="off" spellCheck={false} data-testid="ms-alarm" onChange={e => onRules({ alarmShortcut: e.target.value })} />
+    </label>
+    <label className="mind-field">
+      <span>Minutes to get ready</span>
+      <input type="number" min="0" max="180" value={rules.readyMins} data-testid="ms-ready" onChange={e => onRules({ readyMins: Math.max(0, Math.min(180, Number(e.target.value) || 0)) })} />
+    </label>
+    <p className="mind-note" data-testid="ms-alarm-next">{nextWake ? `Next wake time: ${nextWake.label} ${day}${from}.` : 'No wake time yet: nothing is on the morning’s schedule and no up-by time is set.'}</p>
+    <p className="mind-note">Bloom can’t set your phone’s alarm itself. A Shortcut with the name typed here can: Bloom opens it with the wake time when you tap Done at goodnight, or when you tap Set alarm now. With no wake-up on the schedule, the wake time is the morning’s first thing minus the minutes to get ready, or your up-by time if that is earlier.</p>
+    {rules.alarmShortcut && nextWake && (
+      <div className="mind-links left"><button type="button" className="mind-link" data-testid="ms-alarm-now" onClick={() => { try { window.location.href = shortcutRunLink(rules.alarmShortcut, nextWake.label) } catch {} }}>Set alarm now ({nextWake.label})</button></div>
+    )}
+  </>)
+}
+
+function MindSettings({ rules, onRules, onGoodnight, nextWake = null, liftLines = null, onLiftLines, lastfm, musicNote, onSyncMusic, onLastfm, webSource, onWebSource, focus = null }) {
   const [open, setOpen] = useState(typeof focus === 'string' ? focus : null)
   const panel = useRef(null)
   useEffect(() => {
@@ -1618,13 +1660,14 @@ function MindSettings({ rules, onRules, onGoodnight, liftLines = null, onLiftLin
       <Section id="night" open={open} onOpen={go} testid="ms-night" title="Sleep & evenings" summary={`${rules.sleepNeedHours}h sleep · goodnight ${!rules.goodnight ? 'off' : rules.wakeTime ? `up by ${fmtOffset(clockOffsetMins(rules.wakeTime))}` : 'from your schedule'}`}>
         <Toggle on={rules.goodnight} onChange={v => onRules({ goodnight: v })}
           extra={<input type="time" className="mind-time" value={rules.wakeTime} aria-label="Up by, when nothing is scheduled" data-testid="ms-wake" onChange={e => onRules({ wakeTime: e.target.value })} />}
-          more="Bloom reads your schedule. If tonight has a sleep period, the blob on Today thinks “Zzz” when it starts. Otherwise it is eight and a half hours before tomorrow’s wake-up, or the morning’s first timed thing. Tap the thought for a check-in, a short recap and a calendar coin. You can start it earlier from the blob’s menu. The time here is only for mornings with nothing scheduled, or for when you’re up before your first thing. If notifications are on, you’ll get one then.">Go to sleep with Bloom</Toggle>
+          more="Bloom reads your schedule. If tonight has a sleep period, the blob on Today thinks “Zzz” when it starts. Otherwise it is eight and a half hours before tomorrow’s wake time: a wake-up on the schedule, or the morning’s first timed thing less your minutes to get ready. Tap the thought for a check-in, a short recap and a calendar coin. You can start it earlier from the blob’s menu. The time here is only for mornings with nothing scheduled, or for when you’re up before your first thing. If notifications are on, you’ll get one then.">Go to sleep with Bloom</Toggle>
         <label className="mind-field">
           <span>Shortcut to run after Done</span>
           <input type="text" value={rules.sleepShortcut} placeholder="Bloom Sleep" maxLength={60} autoCapitalize="off" autoCorrect="off" spellCheck={false} data-testid="ms-shortcut" onChange={e => onRules({ sleepShortcut: e.target.value })} />
         </label>
         <p className="mind-note" data-testid="ms-shortcut-note">Bloom can’t lock your phone. If you type the exact name of a Shortcut here, Done opens it in the Shortcuts app, and the Shortcut does what you built it to do. Leave blank for none.</p>
         {onGoodnight && <div className="mind-links left"><button type="button" className="mind-link" data-testid="ms-goodnight-now" onClick={onGoodnight}>Show tonight’s now</button></div>}
+        <AlarmSettings rules={rules} onRules={onRules} nextWake={nextWake} />
         {onLiftLines && <LiftWords liftLines={liftLines} onLiftLines={onLiftLines} />}
         <Toggle on={rules.nightReport} onChange={v => onRules({ nightReport: v })}
           more={`Once an evening, after ${pm} PM, the first time you open Bloom.`}>Nightly report</Toggle>
