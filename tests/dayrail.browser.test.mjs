@@ -223,6 +223,23 @@ await page.waitForTimeout(300)
 const spanRead = await page.locator('.rail-span-read').first().innerText()
 eq('the card says it started yesterday', /yesterday/i.test(spanRead) && /still going/i.test(spanRead), true)
 
+// A note can be added or rewritten once the words come.
+console.log('\n— writing a note on a condition after it was logged —')
+await page.getByTestId('note-edit').click()
+await page.waitForTimeout(200)
+await page.getByTestId('note-editor').locator('textarea').fill('Sweaty, rock in my stomach, heartbeat in my stomach, shaky')
+await page.getByTestId('note-save').click()
+await page.waitForTimeout(500)
+eq('the note is saved on the condition', await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_wellness_episodes') || '[]')[0]?.note), 'Sweaty, rock in my stomach, heartbeat in my stomach, shaky')
+eq('and the card shows it', (await page.locator('.rail-detail-note').first().innerText()).trim(), 'Sweaty, rock in my stomach, heartbeat in my stomach, shaky')
+await page.getByTestId('note-edit').click()
+await page.waitForTimeout(200)
+eq('Edit note opens on the words already there', await page.getByTestId('note-editor').locator('textarea').inputValue(), 'Sweaty, rock in my stomach, heartbeat in my stomach, shaky')
+await page.getByTestId('note-editor').locator('textarea').fill('Sweaty, shaky')
+await page.getByTestId('note-save').click()
+await page.waitForTimeout(500)
+eq('and saving replaces them', await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_wellness_episodes') || '[]')[0]?.note), 'Sweaty, shaky')
+
 // Closing it out from today must land the end on today and leave last night's
 // start exactly where it was.
 await page.click('.rail-span-read')

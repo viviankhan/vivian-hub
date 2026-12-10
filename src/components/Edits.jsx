@@ -11,6 +11,7 @@ const EDIT_LOG = [
       'With both picked, the button reads "Log both". The feeling and the condition are saved at the same time',
       'Tap a picked condition again to unpick it. Ending a running condition, adding your own, and Edit list work the same as before',
       'The separate lotus bubble is gone. Its conditions are in the cloud now',
+      'Tap something already on the rail (a condition or a feeling) and its note has "Edit note". Change the words and Save. One with no note has "＋ Add a note"',
     ]
   },
   {

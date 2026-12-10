@@ -506,6 +506,15 @@ export default function DayRail({
     persistEpisodes(patchEpisode(episodes, epId, { note: '' }))
     setMoodDetail(d => (d && d.epId === epId ? { ...d, note: '' } : d))
   }
+  // Rewrite the note on something already logged (an empty one clears it).
+  const saveMoodNote = (checkinId, note) => {
+    persistCheckins(patchCheckin(checkins, checkinId, { note }))
+    setMoodDetail(d => (d && d.id === checkinId ? { ...d, note } : d))
+  }
+  const saveFxNote = (epId, note) => {
+    persistEpisodes(patchEpisode(episodes, epId, { note }))
+    setMoodDetail(d => (d && d.epId === epId ? { ...d, note } : d))
+  }
   // Re-rate a span after the fact — a migraine you called a 4 that turned into
   // an 8 is exactly the kind of thing worth correcting before an appointment.
   const saveFxIntensity = (epId, n) => {
@@ -819,6 +828,7 @@ export default function DayRail({
             onSaveTimes={(startIso, endIso) => (moodDetail.isFx ? saveFxTimes(moodDetail.epId, startIso, endIso) : saveMoodTimes(moodDetail.id, startIso, endIso))}
             onEndNow={moodDetail.isFx && !moodDetail.end && isToday ? () => { endStatus(moodDetail.effectId, false); closeAll() } : null}
             onDeleteNote={() => (moodDetail.isFx ? deleteFxNote(moodDetail.epId) : deleteMoodNote(moodDetail.id))}
+            onSaveNote={(text) => (moodDetail.isFx ? saveFxNote(moodDetail.epId, text) : saveMoodNote(moodDetail.id, text))}
             onSaveIntensity={(n) => saveFxIntensity(moodDetail.epId, n)}
             onRemovePhoto={(pid) => (moodDetail.isFx ? removeFxPhoto(moodDetail.epId, pid) : removeMoodPhoto(moodDetail.id, pid))} />}
         </div>
@@ -1429,7 +1439,7 @@ function ConditionPart({ effects, episodes, byId, timed, isToday, pick, setPick,
 // when it lifted. Either end can be corrected here, which is the only way to
 // repair a moment logged at the wrong time (or to close a condition you forgot
 // to end days ago).
-function DetailPopover({ item, dateKey, isToday, onClose, onRemovePhoto, onSaveTimes, onEndNow, onDeleteNote, onSaveIntensity }) {
+function DetailPopover({ item, dateKey, isToday, onClose, onRemovePhoto, onSaveTimes, onEndNow, onDeleteNote, onSaveNote, onSaveIntensity }) {
   const pics = photoIds(item)
   const isFx = !!item.isFx
   const startIso = item.ts
@@ -1440,6 +1450,9 @@ function DetailPopover({ item, dateKey, isToday, onClose, onRemovePhoto, onSaveT
   // Deleting the note takes two taps — the words are often the hardest part of
   // a check-in to write, so they never go on a single mis-tap.
   const [armed, setArmed] = useState(false)
+  // The note can be rewritten or added after the fact: what you only found the
+  // words for later (null while not editing).
+  const [noteDraft, setNoteDraft] = useState(null)
   // A rating shows as one line and opens into the full scale — the card stays a
   // card, but a span can still be re-rated before an appointment.
   const [rating, setRating] = useState(false)
@@ -1504,18 +1517,37 @@ function DetailPopover({ item, dateKey, isToday, onClose, onRemovePhoto, onSaveT
 
   // A written note, with the option to take it back off. Nothing is offered when
   // there was never a note to begin with.
-  const noteBlock = (emptyText) => (item.note
+  const noteBlock = (emptyText) => (noteDraft != null
+    ? (
+      <div className="rail-note-block" data-testid="note-editor">
+        <textarea className="rail-note" autoFocus rows={3} value={noteDraft} onChange={e => setNoteDraft(e.target.value)}
+          placeholder="Anything about it? As much or as little as you like" />
+        <div className="rail-note-btns">
+          <button className="rail-note-del" data-testid="note-save" onClick={() => { onSaveNote?.(noteDraft.trim()); setNoteDraft(null) }}>Save</button>
+          <button className="rail-note-del" onClick={() => setNoteDraft(null)}>Cancel</button>
+        </div>
+      </div>
+    )
+    : item.note
     ? (
       <div className="rail-note-block">
         <p className="rail-detail-note">{item.note}</p>
-        <button className={`rail-note-del ${armed ? 'armed' : ''}`}
-          onClick={() => { if (armed) { onDeleteNote?.(); setArmed(false) } else setArmed(true) }}
-          onBlur={() => setArmed(false)}>
-          {armed ? 'Tap again to delete' : 'Delete note'}
-        </button>
+        <div className="rail-note-btns">
+          <button className="rail-note-del" data-testid="note-edit" onClick={() => { setArmed(false); setNoteDraft(item.note) }}>Edit note</button>
+          <button className={`rail-note-del ${armed ? 'armed' : ''}`}
+            onClick={() => { if (armed) { onDeleteNote?.(); setArmed(false) } else setArmed(true) }}
+            onBlur={() => setArmed(false)}>
+            {armed ? 'Tap again to delete' : 'Delete note'}
+          </button>
+        </div>
       </div>
     )
-    : <p className="rail-detail-note muted">{emptyText}</p>)
+    : (
+      <div className="rail-note-block">
+        <p className="rail-detail-note muted">{emptyText}</p>
+        <button className="rail-note-del" data-testid="note-edit" onClick={() => setNoteDraft('')}>＋ Add a note</button>
+      </div>
+    ))
 
   const times = (
     <div className="rail-span">

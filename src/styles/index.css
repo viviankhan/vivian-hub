@@ -1913,6 +1913,8 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
    because the written part of a check-in is the bit worth protecting. */
 .rail-note-block { margin: 10px 0 2px; }
 .rail-note-block .rail-detail-note { margin: 0 0 7px; }
+.rail-note-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.rail-note-block .rail-note { margin: 0 0 7px; }
 .rail-note-del { border: 1px solid var(--border); background: #fff; color: var(--muted); border-radius: 999px;
   padding: 4px 11px; font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit; }
 .rail-note-del.armed { border-color: #d98a8a; background: #FCF2F1; color: #C4635A; }
