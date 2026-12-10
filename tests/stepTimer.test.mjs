@@ -65,6 +65,10 @@ s = { ...s, done: { ...s.done, 'b/x': T.timeOn(s, 'b/x', 530000) } }
 eq('a ticked sub-step moves on to the next', T.nextKey(s, steps), 'b/y')
 s = T.switchTo(s, 'b/y', 530000)
 eq('a step is its own time plus its sub-steps', T.stepTime(s, 'b', ['x', 'y'], 590000), 150000)
+const allSubs = { ...s, done: { ...s.done, 'b/y': 60000 } }
+eq('every sub-step ticked: the step itself is next, still not ticked', [T.nextKey(allSubs, steps), allSubs.done.b ?? null], ['b', null])
+const one = [{ id: 'w', subs: [{ id: 'z' }] }, { id: 'v' }]
+eq('a step with one sub-step: ticking it leaves the step to tick', T.nextKey({ ...T.emptySession(), done: { 'w/z': 1000 } }, one), 'w')
 s = { ...s, done: { ...s.done, b: T.stepTime(s, 'b', ['x', 'y'], 590000) } }
 eq('ticking the step itself moves past all of it', T.nextKey(s, steps), 'c')
 

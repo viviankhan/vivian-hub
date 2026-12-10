@@ -97,6 +97,7 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
   const record1 = (run) => { if (run.ms >= 5000 && onRun) onRun({ ...run, task: taskKey, title, at: Date.now() }) }
 
   // Tick a step (lumping in any sub-steps not ticked on their own) or a sub-step.
+// A sub-step only ever ticks itself.
   const tick = (key) => {
     const at = Date.now()
     let s = bank(sess, at)
@@ -119,7 +120,8 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
       s = { ...s, done: { ...s.done, [key]: ms } }
       record1({ step: subId, parent: stepId, text: step.subs.find(c => c.id === subId)?.text || '', ms, planMs: allot ? Math.round(allot) : null })
       said = finishWord(ms, allot)
-      if (subIds.every(id => s.done[subKey(stepId, id)] != null)) finishStep()
+      // Ticking a sub-step never ticks its step: once its sub-steps are done the
+      // clock moves on to the step itself, and the step is ticked on its own.
     } else finishStep()
     const next = nextKey(s, list)
     s = switchTo(s, next, at, paused)
