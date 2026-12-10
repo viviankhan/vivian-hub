@@ -5,14 +5,6 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
-    summary: 'Bloom says "Opening Bloom…" while it starts, instead of a white screen',
-    changes: [
-      'The words show the moment the page reaches your phone and go away as soon as Bloom appears. If you ever see a plain white screen again, the page never reached your phone, which points to the connection (for example a Wi-Fi network that blocks the site) rather than Bloom',
-      'If Bloom hasn\'t started after 10 seconds, the Bloom couldn\'t load card with Clean reload still shows, as before',
-    ],
-  },
-  {
-    date: '2026-12-10',
     summary: 'Moving a task earlier only offers the tasks it can actually pull up',
     changes: [
       'The Reschedule the rest list now shows only the tasks between the one you moved and the next pinned thing, all ticked. Before, it listed pinned things like the stain handoff and the walk to the pub, and ticked everything after class, Baustin and happy hour, which those fixed events hold in place',
