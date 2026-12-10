@@ -218,14 +218,26 @@ begin
       new.status := 'held'; new.notes := coalesce(new.notes,'') || ' [held: DUET is paused]';
     end if;
   end if;
-  insert into public.duet_events(owner_id, project_id, actor, kind, summary)
-    values (new.owner_id, new.project_id, new.sender, 'message',
-            new.sender || ' → ' || new.recipient || ': ' || coalesce(new.subject, left(new.body, 80)));
   return new;
 end $$;
 drop trigger if exists duet_message_guard on public.duet_messages;
 create trigger duet_message_guard before insert on public.duet_messages
   for each row execute function public.duet_message_guard();
+
+-- Log each message in the activity list once it is really stored. This runs after the insert,
+-- so a repeated id that was skipped leaves no trace.
+create or replace function public.duet_message_logged() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.duet_events(owner_id, project_id, actor, kind, summary)
+    values (new.owner_id, new.project_id, new.sender, case when new.status = 'held' then 'held' else 'message' end,
+            new.sender || ' → ' || new.recipient || ': ' || coalesce(new.subject, left(new.body, 80))
+            || case when new.status = 'held' then ' (held)' else '' end);
+  return null;
+end $$;
+drop trigger if exists duet_message_logged on public.duet_messages;
+create trigger duet_message_logged after insert on public.duet_messages
+  for each row execute function public.duet_message_logged();
 
 -- ── Agent-side functions (called by Executive Claude through the database's admin connection) ──
 -- Post a message. A repeated id is ignored, so a retry can never make a duplicate.
