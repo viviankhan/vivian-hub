@@ -9,6 +9,8 @@
 //       tiring conditions such as Sleepy or Under the weather, on two of the
 //       last three days, or one of them and a short night). It offers to set
 //       some of today's plans aside, to the inbox; nothing moves without a tap;
+//   "A break?"         when a long sitting with Claude or ChatGPT is under way
+//       and your own moods have run lower after long ones (lib/moodLinks.js);
 //   "This week"        what was recorded over the last seven days, one row a
 //       day: moods, the night before, meals, conditions, plans done.
 //
@@ -119,11 +121,11 @@ export function easierDay(items = [], now = Date.now()) {
 //   todayFacts: dayFacts(today)   hungry: { at: ms } the latest hungry logged today, or null
 //   mealSince(ms): whether a meal is recorded after that moment
 //   rough: roughStretch() or null   aside: easierDay().aside
-//   active: whether you used Bloom today
-// → { kind: 'eat' | 'easy', key, keys, slot?, title, reason, ... } | null
+//   active: whether you used Bloom today   breakAsk: lib/moodLinks.js breakAsk() or null
+// → { kind: 'eat' | 'easy' | 'break', key, keys, slot?, title, reason, ... } | null
 export function careFor({
   today, now = Date.now(), hour = new Date(now).getHours(), answered = {}, on = true, saidGoodnight = false,
-  todayFacts = null, hungry = null, mealSince = () => false, rough = null, aside = [], active = true,
+  todayFacts = null, hungry = null, mealSince = () => false, rough = null, aside = [], active = true, breakAsk = null,
 } = {}) {
   if (!on || !today || saidGoodnight) return null
   if (hour < CARE_FROM_HOUR || hour >= CARE_TO_HOUR) return null
@@ -144,6 +146,11 @@ export function careFor({
   // The morning after a rough stretch: an easier day, if there is something to set aside.
   if (rough && hour < 12 && aside.length >= 2 && open(`care:${today}:easy`)) {
     return mk('easy', 'easy', { lines: rough.lines })
+  }
+  // A long sitting with Claude or ChatGPT under way, when a found link says
+  // moods run lower after long sittings (lib/moodLinks.js breakAsk).
+  if (breakAsk && !(`care:${today}:break-off` in (answered || {})) && open(`care:${today}:${breakAsk.id}`)) {
+    return mk('break', breakAsk.id, { lines: breakAsk.lines })
   }
   if (!eatOff && active && todayFacts) {
     const m = todayFacts.meals || {}

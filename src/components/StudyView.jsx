@@ -25,13 +25,15 @@ import { getThoughts, getTimeLogs, getNotes } from '../lib/storage.js'
 import { listPapers, papersAvailable } from '../lib/papers.js'
 import { getSavedPlaces } from '../lib/places.js'
 import { emotionMeta } from '../lib/wellness.js'
+import { linksFrom } from '../lib/moodLinks.js'
+import { getJournal } from '../lib/lifelog.js'
 
 const DAY = 86400000
 const shift = (key, n) => dayKey(new Date(key + 'T12:00:00').getTime() + n * DAY)
 const nice = (key) => new Date(key + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
-const LEVEL = { 1: 'The shape of your days', 2: 'Inside the week and the day', 3: 'What follows what' }
+const LEVEL = { 1: 'The shape of your days', 2: 'Inside the week and the day', 3: 'What follows what', 4: 'What goes with your mood' }
 
-export default function StudyView({ sessions = [], checkins = [], scheduledOn = null, placeStops = [], recurringTasks = [] }) {
+export default function StudyView({ sessions = [], checkins = [], scheduledOn = null, placeStops = [], recurringTasks = [], webRows = [], episodes = [], effects = [], plays = [] }) {
   const today = dayKey(Date.now())
   const [blob, setBlob] = useState(null)
   const saved = useRef(false)
@@ -55,11 +57,14 @@ export default function StudyView({ sessions = [], checkins = [], scheduledOn = 
 
   // Everything recorded, for the question box (the same index search uses).
   const [index, setIndex] = useState([])
+  const [logged, setLogged] = useState([])      // time logs, for the mood links
+  const [journal, setJournal] = useState([])
+  useEffect(() => { let alive = true; getJournal().then(j => { if (alive) setJournal(Array.isArray(j) ? j : []) }).catch(() => {}); return () => { alive = false } }, [])
   useEffect(() => {
     let alive = true
     const safe = (p, fb) => Promise.resolve().then(p).catch(() => fb)
     Promise.all([safe(gatherRecallData, {}), safe(getThoughts, []), safe(getTimeLogs, []), safe(getNotes, ''), safe(() => (papersAvailable ? listPapers() : []), [])])
-      .then(([life, thoughts, timeLogs, notes, papers]) => { if (alive) setIndex(buildIndex({ ...life, thoughts, timeLogs, notes, papers: Array.isArray(papers) ? papers : [], places: (() => { try { return getSavedPlaces() } catch { return [] } })(), emotionName: (id) => emotionMeta(id)?.name || '' })) })
+      .then(([life, thoughts, timeLogs, notes, papers]) => { if (alive) setLogged(Array.isArray(timeLogs) ? timeLogs : []); if (alive) setIndex(buildIndex({ ...life, thoughts, timeLogs, notes, papers: Array.isArray(papers) ? papers : [], places: (() => { try { return getSavedPlaces() } catch { return [] } })(), emotionName: (id) => emotionMeta(id)?.name || '' })) })
     return () => { alive = false }
   }, [])
   const [q, setQ] = useState('')
@@ -68,7 +73,11 @@ export default function StudyView({ sessions = [], checkins = [], scheduledOn = 
   const [typed, setTyped] = useState({})       // free-text answers being written, by question id
 
   const records = useMemo(() => dayRecords({ sessions, checkins, tasksOn: scheduledOn, arrivals, today, days: 60 }), [sessions, checkins, scheduledOn, arrivals, today])
-  const F = useMemo(() => findings(records), [records])
+  const F0 = useMemo(() => findings(records), [records])
+  // What goes with your mood (lib/moodLinks.js), shown and marked like the rest.
+  const links = useMemo(() => linksFrom({ appUse: sessions, webRows, checkins, journal, timeLogs: logged, episodes, effects, plays, now: Date.now() }).links,
+    [sessions, webRows, checkins, journal, logged, episodes, effects, plays])
+  const F = useMemo(() => [...F0, ...links], [F0, links])
   const L = useMemo(() => locked(records), [records])
 
   // Write tomorrow's predictions down once there is enough to make them, and
@@ -158,8 +167,14 @@ export default function StudyView({ sessions = [], checkins = [], scheduledOn = 
       <section className="study-sec">
         <h3>What Bloom thinks it knows</h3>
         {F.length === 0 && <p className="study-thin">Nothing yet. It needs three days with phone or mood records before it will say anything about you.</p>}
-        {[1, 2, 3].map(lv => {
+        {[1, 2, 3, 4].map(lv => {
           const rows = F.filter(f => f.level === lv)
+          if (!rows.length && lv === 4 && F.length) return (
+            <div key={lv} className="study-level">
+              <div className="study-level-name">{LEVEL[lv]}</div>
+              <p className="study-thin" data-testid="study-links-thin">Nothing to say yet. Bloom sets each mood beside what came before it (a Claude or ChatGPT sitting of an hour or more, climbing or a workout, music, a tiring state you logged). It speaks once at least 3 moods were logged after one, on 2 days or more, and 3 at other times, counting only from when it could see that thing.</p>
+            </div>
+          )
           if (!rows.length) return null
           return (
             <div key={lv} className="study-level">

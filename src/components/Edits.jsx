@@ -5,6 +5,16 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'Insights → You now sets each mood beside what came before it, and a link it finds can bring one more Look after me check-in: "A break?"',
+    changes: [
+      'A new group on the You page, What goes with your mood, compares the moods you logged after a Claude or ChatGPT sitting of an hour or more, after climbing or a workout, near music, and while a tiring state (such as Sleepy) was on, against your moods at other times. Journal entries with a mood count too',
+      'Each comparison only shows once there are at least 3 moods on each side, from 2 days or more, and it only counts moods from when Bloom could see that thing. It says how sure it is (first guess, early pattern, likely), and you can mark it True or Not me like the rest',
+      'Today one shows: moods logged while a tiring state was on. Claude and ChatGPT sittings only go back to Dec 7, and almost every mood since was logged within 3 hours of one, so that one has nothing to compare against yet',
+      'A break?: when a Claude or ChatGPT sitting has run 90 minutes with no 12-minute break, and that link has been found (early pattern or surer, and not marked Not me), Look after me can ask "A break?" with what was recorded. It keeps the same limits: at most two a day, 8 AM to 10 PM, never after goodnight, "Not today" stops it for the day, and the Look after me switch turns it off',
+    ]
+  },
+  {
+    date: '2026-12-10',
     summary: 'Insights → Goals: your Claude and ChatGPT time is recorded by itself, ranked against your goals, with one thing to try for what stands out',
     changes: [
       'Time with Claude and ChatGPT is now recorded without you naming it. Bloom reads the phone\'s opened and closed signals for both apps and the website log from your laptop, and joins stretches under 12 minutes apart into one sitting',

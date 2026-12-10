@@ -26,6 +26,9 @@ import { nudgeFor, sleepPlan, bodyAskFor, appAskFor } from '../lib/mind.js'
 import { setSleepPlan, setWakeAlarm } from '../lib/storage.js'
 import MorningSession, { MorningPrompt } from './MorningSession.jsx'
 import { getWellnessMind, setWellnessMind } from '../lib/storage.js'
+import { dbGet } from '../lib/storage.js'
+import { getJournal } from '../lib/lifelog.js'
+import { linksFrom, breakAsk as findBreakAsk } from '../lib/moodLinks.js'
 import { getVisits as presenceVisits, PRESENCE_EVENT } from '../lib/presence.js'
 import { atPlace } from '../lib/locationCheck.js'
 import { dayPath } from '../lib/dayPath.js'
@@ -535,14 +538,30 @@ export function useMindWatch({
   const careAside = useMemo(() => (careToday?.items ? easierDay(careToday.items.filter(t => !t.block), now).aside : []), [careToday, Math.floor(now / 600000)])   // eslint-disable-line react-hooks/exhaustive-deps
   const careRough = useMemo(() => roughStretch({ facts: careWeek.slice(-3), today, lastNight }), [careWeek, today, lastNight])
   const [careSnooze, setCareSnooze] = useState(0)
+  // What goes with your mood (lib/moodLinks.js): the same links the study
+  // page shows, and the break ask a found one can bring. The journal's moods
+  // and your "Not me" marks are read every 15 minutes.
+  const [linkExtra, setLinkExtra] = useState({ journal: [], feedback: {} })
+  const linkTick = Math.floor(now / 900000)
+  useEffect(() => {
+    if (!ready) return
+    let alive = true
+    Promise.all([getJournal().catch(() => []), dbGet('study').catch(() => null)])
+      .then(([journal, study]) => { if (alive) setLinkExtra({ journal: Array.isArray(journal) ? journal : [], feedback: (study && study.feedback) || {} }) })
+    return () => { alive = false }
+  }, [ready, linkTick])
+  const moodLinked = useMemo(() => linksFrom({ appUse: sessions, webRows, checkins, journal: linkExtra.journal, timeLogs, episodes, effects: careFx, plays, now }),
+    [sessions, webRows, checkins, linkExtra, timeLogs, episodes, careFx, plays, Math.floor(now / 300000)])   // eslint-disable-line react-hooks/exhaustive-deps
+  const careBreak = useMemo(() => findBreakAsk({ links: moodLinked.links, feedback: linkExtra.feedback, sittings: moodLinked.sittings, now }), [moodLinked, linkExtra, now])
   const careAsk = useMemo(() => {
     if (!mind || careSnooze > now) return null
     if (now - (mind.since || now) < 3600000) return null
     return careFor({
       today, now, answered: mind.answered, on: rules.care, saidGoodnight: nightSeen(today),
       todayFacts: careToday, hungry: careHungry, mealSince: careMealSince, rough: careRough, aside: setAside ? careAside : [], active: careActive,
+      breakAsk: careBreak,
     })
-  }, [mind, careSnooze, now, today, rules.care, nightSeen, careToday, careHungry, careMealSince, careRough, careAside, careActive, setAside])
+  }, [mind, careSnooze, now, today, rules.care, nightSeen, careToday, careHungry, careMealSince, careRough, careAside, careActive, setAside, careBreak])
   // The meal asks, queued for later today so they reach you with Bloom closed.
   const carePushKey = careToday ? `${rules.care}|${today}|${careActive}|${JSON.stringify(careToday.meals)}|${Object.keys(mind?.answered || {}).filter(k => k.startsWith(`care:${today}:`)).join(',')}` : ''
   useEffect(() => {
@@ -684,6 +703,11 @@ export function useMindWatch({
         onAside={(picked) => { for (const t of picked) { try { setAside?.(t, 'easier-day') } catch {} } markAnswered(careAsk.keys) }}
         onKeep={() => markAnswered(careAsk.keys)}
         onNever={() => markAnswered([...careAsk.keys, `care:${today}:off`])} />
+    } else if (careAsk.kind === 'break') {
+      overlay = <BreakSheet key={careAsk.key} ask={careAsk}
+        onBreak={() => markAnswered(careAsk.keys)}
+        onLater={later}
+        onNever={() => markAnswered([...careAsk.keys, `care:${today}:break-off`])} />
     }
   }
   const card = mind ? (<>
@@ -842,6 +866,27 @@ function EatSheet({ ask, onAte, onLater, onNever }) {
         <div className="mind-links">
           <button type="button" className="mind-link" data-testid="eat-later" onClick={onLater}>Not yet</button>
           <button type="button" className="mind-link" data-testid="eat-never" onClick={onNever}>Not today</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── A break? (lib/care.js, lib/moodLinks.js) ──────────────────
+// A long sitting with Claude or ChatGPT is under way, and your own moods have
+// run lower after long ones. What was recorded, and the question. Nothing
+// else happens on a tap: the answer only stops the ask for this sitting.
+function BreakSheet({ ask, onBreak, onLater, onNever }) {
+  return (
+    <div className="mind-scrim">
+      <div className="mind-sheet" role="dialog" aria-label="A break?" data-testid="break-sheet">
+        <div className="mind-kicker">Claude and ChatGPT</div>
+        <div className="mind-title">A break?</div>
+        {(ask.lines || []).map(l => <div key={l} className="mind-sub" data-testid="break-line">{l}</div>)}
+        <button type="button" className="rail-log" data-testid="break-yes" onClick={onBreak}>Taking one</button>
+        <div className="mind-links">
+          <button type="button" className="mind-link" data-testid="break-later" onClick={onLater}>Not yet</button>
+          <button type="button" className="mind-link" data-testid="break-never" onClick={onNever}>Not today</button>
         </div>
       </div>
     </div>
