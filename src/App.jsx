@@ -2624,17 +2624,21 @@ export default function App() {
     const next = (() => { const [y, m, d] = date.split('-').map(Number); const n = new Date(y, m - 1, d + 1); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}` })()
     const nextStart = new Date(Number(next.slice(0, 4)), Number(next.slice(5, 7)) - 1, Number(next.slice(8, 10))).getTime()
     const lateRows = at >= nextStart ? scheduledOn(next).filter(r => !r.block && r.startMs <= at + 30 * 60000).map(r => ({ ...r, date: next })) : []
-    const rows = [...scheduledOn(date).filter(r => !r.block).map(r => ({ ...r, date })), ...lateRows,
+    // Timed tasks only from this evening (noon on): a morning "Brush teeth" isn't tonight's.
+    const noon = new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)), 12).getTime()
+    const rows = [...scheduledOn(date).filter(r => !r.block && !(Number.isFinite(r.startMs) && r.startMs < noon)).map(r => ({ ...r, date })), ...lateRows,
       ...commitments.filter(c => c.date === date && !c.time).map(c => ({ id: c.id, kind: 'commitment', title: c.text, cat: c.cat, done: !!c.done || !!completions[c.id] })),
       ...recurringOccurrencesForDate(recurringTasksEnriched, date, recurringExceptions).filter(o => !o._time)
         .map(o => ({ id: o.id, kind: 'recurring', title: o.title || o.text, cat: o.cat, done: !!completions[`${date}_${o.id}`] }))]
-    const task = rows.find(r => item.match.test(r.title || '') && !r.done)
+    // Ticked by the clock only (inside a block, or set to finish itself) isn't ticked by you: your yes ticks it.
+    const youTicked = (r) => r.done && !r.assumed
+    const task = rows.find(r => item.match.test(r.title || '') && !youTicked(r))
     if (task) {
       const tDate = task.kind === 'commitment' ? null : (task.date || date)
       syncToggle(task.id, task.title, task.cat, tDate, true, { quiet: true })
       return { kind: 'toggle', id: task.id, label: task.title, cat: task.cat, date: tDate }
     }
-    if (rows.some(r => item.match.test(r.title || '') && r.done)) return null
+    if (rows.some(r => item.match.test(r.title || '') && youTicked(r))) return null
     for (const c of commitments) {
       // A one-off's checklist lives in its meta, not on the task row.
       const subs = commitmentMetaRef.current[c.id]?.subtasks

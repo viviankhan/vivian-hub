@@ -302,6 +302,33 @@ console.log('\n— the night routine —')
   await g.ctx.close()
 }
 
+for (const [label, tasks, meta, want, not] of [
+  ['a morning “Brush teeth” is left alone; tonight’s is ticked',
+    [{ id:'c-am', text:'Brush teeth', date:'2026-12-09', time:'08:00', durationMins:5, cat:'', done:false }, { id:'c-pm', text:'Brush teeth', date:'2026-12-09', time:'22:00', durationMins:5, cat:'', done:false }], {}, 'c-pm', 'c-am'],
+  ['a “Brush teeth” only ticked by the clock gets your tick',
+    [{ id:'c-auto', text:'Brush teeth', date:'2026-12-09', time:'23:00', durationMins:5, cat:'', done:false }], { 'c-auto': { autoComplete: true } }, 'c-auto', null],
+]) {
+  // Codex: which task a routine yes ticks.
+  const ON = { askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }
+  const g = await open({ hour: 22, minute: 20, mind: { rules: { ...ON, wakeTime: '07:00', careItems: ['teeth'] } } })
+  const p = g.page
+  await p.evaluate(([tasks, meta]) => {
+    const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+    set('commitments', [...JSON.parse(localStorage.getItem('vivian_commitments')), ...tasks]); set('commitment_meta', meta)
+    localStorage.setItem('vivian_last_tab', 'today')
+  }, [tasks, meta])
+  await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500)
+  await p.locator('.rail-blob-btn').dispatchEvent('click'); await p.waitForTimeout(400)
+  await p.getByTestId('rail-sleep-now').dispatchEvent('click'); await p.waitForTimeout(400)
+  await p.getByTestId('care-teeth').click()
+  await p.getByTestId('care-save').click(); await p.waitForTimeout(600)
+  const cs = await read(p, 'commitments'), comps = (await read(p, 'completions')) || {}
+  const isDone = (id) => !!(cs.find(x => x.id === id)?.done || comps[id])
+  const via = (await read(p, 'wellness_mind'))?.care?.['2026-12-09']?.teeth?.via
+  ok(label, isDone(want) && (!not || !isDone(not)) && !cs.some(x => /^c-care-teeth-/.test(x.id)) && via?.id === want, JSON.stringify({ ids: cs.map(x => [x.id, x.done]), comps, via }))
+  await g.ctx.close()
+}
+
 {
   // Codex: answered at 12:35 AM, a "Brush teeth" task at 12:30 AM (the next date, the same night) is the one ticked.
   const ON = { askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }
