@@ -6,6 +6,7 @@ import { findSlots } from '../lib/scheduler.js'
 import { Icon } from './IconPicker.jsx'
 import SavedTasks from './SavedTasks.jsx'
 import { useInboxTasks, inboxActions } from '../lib/inboxTasks.js'
+import { InboxTaskRow, InboxEmpty } from './InboxTasksSheet.jsx'
 import { iconColorOn, suggestGlyph } from '../lib/glyphs.jsx'
 import { bloomBurst } from '../lib/bloom.js'
 import AddItemModal from './AddItemModal.jsx'
@@ -943,18 +944,21 @@ function RoutineEditor({ routine, taskCount = 0, startMins = null, onMoveStart =
   )
 }
 
-// Unscheduled ("anytime") tasks — a day but no set time. Rendered as a compact
-// standalone list rather than on the timeline spine, since they have no place
-// on the clock. Sits at the top of the day on mobile and beside it on desktop.
-function AnytimeCard({ tasks, categories, isDoneOf, onToggle, onOpen, onManage, spotlight = null }) {
+// Unscheduled ("anytime") tasks — a day but no set time. A compact list rather
+// than rows on the timeline spine, since they have no place on the clock. It
+// lives in the corner's ⋯ menu, in the Flexible tasks sheet; `bare` drops the
+// card's own box and heading there, since the sheet has them.
+function AnytimeCard({ tasks, categories, isDoneOf, onToggle, onOpen, onManage, spotlight = null, bare = false }) {
   if (!tasks.length) return null
   return (
-    <div style={{ background:'linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.72))', border:'1px solid var(--border)', borderRadius:14, padding:'12px 14px', marginBottom:16 }}>
+    <div style={bare ? undefined : { background:'linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.72))', border:'1px solid var(--border)', borderRadius:14, padding:'12px 14px', marginBottom:16 }}>
+      {!bare && (
       <div style={{ display:'flex', alignItems:'center', gap:7, marginBottom:11 }}>
         <Icon value="glyph:list" size={15} color="#9AA6B2" />
         <span style={{ fontSize:10, fontWeight:800, letterSpacing:1.2, textTransform:'uppercase', color:'var(--muted)' }}>Anytime</span>
         <span style={{ fontSize:11, color:'var(--muted)', marginLeft:'auto', fontWeight:600 }}>{tasks.length}</span>
       </div>
+      )}
       <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
         {tasks.map(task => {
           const catFound = (categories || []).find(x => x.id === task.tag)
@@ -1548,6 +1552,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const [journalOpen, setJournalOpen] = useState(false)
   const [savedOpen, setSavedOpen] = useState(false)   // the saved-tasks sheet
   const inboxTasks = useInboxTasks()                  // no day yet: the sheet's Inbox folder
+  const [flexOpen, setFlexOpen] = useState(false)          // Flexible tasks sheet (anytime + inbox), from the corner's ⋯
+  const [inboxEditing, setInboxEditing] = useState(null)   // an inbox task being given a day, from that sheet
   const [fabOpen, setFabOpen] = useState(false)       // the corner's "more" menu // 💭 thought journal sheet
   const [pasterOpen,  setPasterOpen]  = useState(false) // AI assistant sheet: false | 'new' | 'queue'
   const [aiToast,     setAiToast]     = useState(null)  // { label, count } when queued suggestions land
@@ -2350,8 +2356,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     ? tasksWithStatus.filter(t => !inCollapsedBlock(t))
     : tasksWithStatus
   // Unscheduled ("anytime") tasks — those with a day but no set time — are
-  // lifted out of the inline timeline into their own list: the top of the day
-  // on mobile, a sidebar beside it on desktop (see .today-split in index.css).
+  // lifted out of the inline timeline into their own list, in the Flexible
+  // tasks sheet behind the corner's ⋯ (with the Inbox under them).
   // The timeline itself renders only the timed tasks. Timed tasks always sort
   // ahead of untimed ones, so a timed task's index is the same in either list.
   const anytimeTasks = renderTasks.filter(t => t._mins === null)
@@ -2527,6 +2533,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   useEffect(() => {
     if (!spotlight) return
     const t = tasksWithStatus.find(x => x.id === spotlight)
+    if (t && t._mins == null) setFlexOpen(true)
     if (t) {
       if (t.routine && routineIds.has(t.routine) && !expandedRoutines[t.routine]) {
         setExpandedRoutines(p => ({ ...p, [t.routine]: true }))
@@ -3727,26 +3734,14 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           <div style={{ fontSize:11, color:'var(--muted)', marginTop:8, lineHeight:1.45 }}>Repeating tasks skipped for this day, or moved off it by a schedule shift.</div>
         </details>
       )}
-      <div className={hasAnytime ? 'today-split' : undefined}>
-      {/* Unscheduled tasks — top of the day on mobile, sidebar on desktop. */}
-      {hasAnytime && (
-        <div className="today-split-aside">
-          <AnytimeCard tasks={anytimeTasks} categories={categories}
-            isDoneOf={effectiveDone}
-            onToggle={(t)=>syncToggle(t.id,t.label,t.tag,t.isCommitment?null:dateKey, !effectiveDone(t))}
-            onOpen={openTask} onManage={setManaging} spotlight={spotlight} />
-        </div>
-      )}
-      <div className={hasAnytime ? 'today-split-main' : undefined}>
-      {/* Timeline */}
+      {/* Timeline. Unscheduled tasks aren't on it: they're under Flexible
+          tasks in the corner's ⋯ menu. */}
       {renderTimed.length===0 && blockSegments.length===0 ? (
-        hasAnytime ? null : (
         <div style={{textAlign:'center',padding:'40px 20px',color:'var(--muted)',fontSize:13}}>
           No schedule yet.{' '}
           <button onClick={()=>setAddingTask(true)} style={{color:'var(--teal)',background:'none',border:'none',cursor:'pointer',fontSize:13,fontFamily:'DM Sans,sans-serif',textDecoration:'underline'}}>Add a task</button>
           {' '}or set up recurring tasks in the Recurring tab.
         </div>
-        )
       ) : (
         (() => {
         // How many finished tasks each routine has, for the collapse summary.
@@ -4059,8 +4054,6 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         })()
       )}
 
-      </div>{/* /today-split-main */}
-      </div>{/* /today-split */}
 
       {/* FAB — position lives in CSS (.today-fab) so it can lift above the
           mobile bottom bar; inline styles would otherwise override it. */}
@@ -4070,19 +4063,28 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           boxShadow:'0 4px 20px rgba(0,0,0,.25)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:100}}>
         +
       </button>
-      {/* One "more" button above the +, not three loose ones. Tap it and the
-          rest fan out with their names: saved tasks, the thought journal, the
-          assistant. It carries the assistant's badge while folded. */}
+      {/* One "more" button above the +, not loose ones. Tap it and the rest
+          fan out with their names: flexible tasks (the day's anytime tasks and
+          the Inbox), saved tasks, the thought journal, the assistant. It carries the
+          assistant's badge while folded. */}
       {fabOpen && <div onClick={()=>setFabOpen(false)} style={{ position:'fixed', inset:0, zIndex:99 }} />}
       <div className={`today-fab-menu${fabOpen ? ' open' : ''}`}>
         <button onClick={()=>setFabOpen(v=>!v)} className={`today-fab-more${!fabOpen && workingCount(queueItems) ? ' working' : ''}`}
-          title="More" aria-label={fabOpen ? 'Close' : 'More: saved tasks, journal, assistant'} aria-expanded={fabOpen} data-testid="fab-more">
+          title="More" aria-label={fabOpen ? 'Close' : 'More: flexible tasks, saved tasks, journal, assistant'} aria-expanded={fabOpen} data-testid="fab-more">
           <span style={{ display:'block', transform: fabOpen ? 'rotate(45deg)' : 'none', transition:'transform .15s', fontSize:20, lineHeight:1 }}>{fabOpen ? '+' : '⋯'}</span>
           {!fabOpen && aiScheduleAvailable && readyCount(queueItems) > 0 && (
             <span data-testid="assistant-badge" className={unseenCount(queueItems) ? 'aq-badge new' : 'aq-badge'}>{readyCount(queueItems)}</span>
           )}
         </button>
         {fabOpen && (<>
+          {(() => {
+            const open = anytimeTasks.filter(t => !effectiveDone(t)).length + inboxTasks.length
+            return (
+              <button onClick={()=>{ setFabOpen(false); setFlexOpen(true) }} className="today-fab-item" title="Flexible tasks"
+                aria-label={`Flexible tasks${open ? ` — ${open} not done` : ''}`} data-testid="flex-open"
+                style={{ background:'linear-gradient(135deg,#DCE6EE,#CFE5D6)' }}><span><Icon value="glyph:list" size={17} color="#17313f" /></span>Flexible tasks{open ? ` (${open})` : ''}</button>
+            )
+          })()}
           <button onClick={()=>{ setFabOpen(false); setSavedOpen(true) }} className="today-fab-item" title="Saved tasks" aria-label="Saved tasks" data-testid="saved-open"
             style={{ background:'linear-gradient(135deg,#BFE3D0,#A9CFEE)' }}><span>📋</span>Saved tasks</button>
           <button onClick={()=>{ setFabOpen(false); setJournalOpen(true) }} className="today-fab-item" title="Thought journal" aria-label="Thought journal"
@@ -4117,6 +4119,53 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         }}
         onInboxDone={(t) => inboxActions().done?.(t)} />}
       {journalOpen && <Journal onClose={()=>setJournalOpen(false)} />}
+      {/* Flexible tasks: first what's on this day with no set time, then the
+          Inbox (no day at all). Anytime rows tick off here; tapping one (or
+          its ···) closes the sheet and opens it as the timeline does. Inbox
+          rows go onto today in one tap, get a day and time, or tick off. */}
+      {flexOpen && (
+        <div className="mind-scrim" onClick={()=>setFlexOpen(false)} data-testid="flex-sheet">
+          <div className="mind-sheet" role="dialog" aria-label="Flexible tasks" onClick={e=>e.stopPropagation()}>
+            <div className="mind-ask">Flexible tasks</div>
+            {hasAnytime && (
+              <section data-testid="flex-anytime" style={{ marginBottom:18 }}>
+                <div className="flex-head"><span>{isToday ? 'Anytime today' : `Anytime · ${dayLabel(dateKey)}`}</span><span>{anytimeTasks.length}</span></div>
+                <AnytimeCard tasks={anytimeTasks} categories={categories} bare
+                  isDoneOf={effectiveDone}
+                  onToggle={(t)=>syncToggle(t.id,t.label,t.tag,t.isCommitment?null:dateKey, !effectiveDone(t))}
+                  onOpen={(t)=>{ setFlexOpen(false); openTask(t) }}
+                  onManage={(t)=>{ setFlexOpen(false); setManaging(t) }} spotlight={spotlight} />
+              </section>
+            )}
+            <section data-testid="flex-inbox">
+              <div className="flex-head"><span>Inbox</span><span>{inboxTasks.length}</span></div>
+              {inboxTasks.length === 0 ? <InboxEmpty /> : inboxTasks.map(t => (
+                <InboxTaskRow key={t.id} t={t} categories={categories} onOpen={setInboxEditing}
+                  actions={<>
+                    <button type="button" className="flex-btn" title="Put it on today"
+                      onClick={() => inboxActions().schedule?.(t.id, { date: todayKey() })}>Today</button>
+                    <button type="button" className="flex-btn" title="Pick a day and time" onClick={() => setInboxEditing(t)}>📅</button>
+                    <button type="button" className="flex-btn" title="Mark done" aria-label={`Mark ${t.text || 'task'} done`}
+                      onClick={e => { bloomBurst(e.currentTarget); inboxActions().done?.(t) }}>✓</button>
+                  </>} />
+              ))}
+            </section>
+            <button className="mind-link" onClick={()=>setFlexOpen(false)}>Close</button>
+          </div>
+        </div>
+      )}
+      {inboxEditing && (
+        <AddItemModal existing={inboxEditing} categories={categories} routines={routines} labelModel={labelModel}
+          onSave={(commitment, reminderMins) => {
+            const { id, ...changes } = commitment
+            inboxActions().schedule?.(id, changes)
+            setItemReminders(id, reminderMins)
+            setInboxEditing(null)
+          }}
+          onSaveRecurring={addRecurringTask}
+          onDelete={c => inboxActions().remove?.(c.id)}
+          onClose={() => setInboxEditing(null)} title="Schedule inbox task" />
+      )}
       {aiToast && (
         <div className="aq-toast" role="status">
           <span>✨ {aiToast.count ? `${aiToast.count} suggestion${aiToast.count > 1 ? 's' : ''}` : 'Suggestions'} ready for “{aiToast.label}”</span>
