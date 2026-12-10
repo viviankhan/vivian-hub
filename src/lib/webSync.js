@@ -44,16 +44,26 @@ export async function fetchWebVisits(days = 30) {
 // ── After bedtime (supabase_night_watch.sql) ─────────────────────
 // Tonight's window, for the web-sync function to check the log against.
 // Saved only when it changes. Off: an empty window, so nothing is sent.
-let savedWindow = ''
-// win: { bedMs, wakeMs, startMs, brief: { bed, why, todo } } | null
-export async function saveNightWindow(win) {
-  if (!supabase) return
+// One save at a time, and only the latest asked for is sent: an older save
+// can't land after a newer one (turning it off must stay off).
+let savedWindow = '', wantedWindow = null, windowSaving = Promise.resolve()
+// win: { bedMs, wakeMs, startMs, brief: { bed, why, whyDayMs, todo } } | null
+export function saveNightWindow(win) {
+  if (!supabase) return Promise.resolve()
   const iso = (ms) => (Number.isFinite(ms) ? new Date(ms).toISOString() : null)
   const row = win ? { bed_at: iso(win.bedMs), wake_at: iso(win.wakeMs), start_at: iso(win.startMs), brief: win.brief || null } : { bed_at: null, wake_at: null, start_at: null, brief: null }
-  const key = JSON.stringify(row)
-  if (key === savedWindow) return
-  const { error } = await supabase.from('night_watch').upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
-  if (!error) savedWindow = key
+  wantedWindow = row
+  const run = windowSaving.then(async () => {
+    if (wantedWindow !== row) return   // a newer one is queued behind this
+    const key = JSON.stringify(row)
+    if (key === savedWindow) return
+    try {
+      const { error } = await supabase.from('night_watch').upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
+      if (!error) savedWindow = key
+    } catch {}
+  })
+  windowSaving = run.catch(() => {})
+  return run
 }
 // Your answer to "Hey, you're on Claude…": 'tomorrow', 'urgent', or 'planned'
 // (with until: { ms, label }), and what you were doing. Kept on the phone

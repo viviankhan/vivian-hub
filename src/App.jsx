@@ -1623,7 +1623,17 @@ export default function App() {
     setRecurringExceptions_(prev => {
       if (prev[key]) { settle(true); return prev }
       const next = { ...prev, [key]: true }
-      setRecurringExceptions(next).then(() => settle(true), e => { reportSaveError(e); settle(false) })
+      setRecurringExceptions(next).then(() => settle(true), e => {
+        // Not saved: the task comes back, here and in what the phone keeps.
+        reportSaveError(e)
+        setRecurringExceptions_(cur => {
+          if (!cur[key]) return cur
+          const n = { ...cur }; delete n[key]
+          setRecurringExceptions(n).catch(() => {})
+          return n
+        })
+        settle(false)
+      })
       return next
     })
     if (!opts.silent) pushUndo('removed a repeating task for the day', () => unskipRecurringOccurrence(recurringId, date))

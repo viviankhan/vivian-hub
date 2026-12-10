@@ -41,5 +41,22 @@ console.log('\n— an older send finishing does not clear a newer answer —')
   ok('sent once back online', (await again) === true && !store.has('vivian_night_answer_pending'))
 }
 
+console.log('\n— tonight’s window: an older save can’t land after turning it off —')
+{
+  const wFrom = src.indexOf("let savedWindow = ''")
+  const wTo = src.indexOf('\n}\n', src.indexOf('export function saveNightWindow')) + 3
+  const calls = []
+  const supabase = { from: () => ({ upsert: (row) => new Promise(res => calls.push({ row, res })) }) }
+  const saveNightWindow = new Function('supabase', `${src.slice(wFrom, wTo).replace(/export /g, '')}; return saveNightWindow`)(supabase)
+  const on = saveNightWindow({ bedMs: Date.UTC(2026, 11, 10, 6, 5), wakeMs: Date.UTC(2026, 11, 10, 14, 35), startMs: Date.UTC(2026, 11, 10, 5), brief: null }); await tick()
+  const turnedOn = saveNightWindow({ bedMs: Date.UTC(2026, 11, 10, 6, 10), wakeMs: Date.UTC(2026, 11, 10, 14, 40), startMs: Date.UTC(2026, 11, 10, 5), brief: null })
+  const off = saveNightWindow(null); await tick()
+  ok('one save at a time', calls.length === 1, calls.length)
+  calls[0].res({ error: null }); await on; await tick()
+  ok('the one in between is skipped, and “off” is sent last', calls.length === 2 && calls[1].row.bed_at === null, calls.map(c => c.row.bed_at))
+  calls[1].res({ error: null }); await turnedOn; await off
+  ok('nothing is sent after it', calls.length === 2)
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)
