@@ -25,6 +25,10 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- Shown the moment the page arrives, before any script runs, and hidden as soon as Bloom
+         draws anything. If the screen is plain white instead, the page never reached the phone. -->
+    <style>#root:not(:empty) ~ #bloom-boot { display: none }</style>
+    <div id="bloom-boot" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#F7F4EF;color:#8899AA;font-family:-apple-system,sans-serif;font-size:15px">Opening Bloom…</div>
     <script type="module" src="/src/main.jsx"></script>
     <!-- Safety net: if the app bundle fails to load/parse (e.g. a stale cached
          file) or never arrives, React never mounts and #root stays empty.

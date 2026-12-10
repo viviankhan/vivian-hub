@@ -14,8 +14,41 @@
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <title>DUET</title>
   </head>
-  <body>
+  <body style="margin:0;background:#181f34">
     <div id="root"></div>
+    <!-- Shown the moment the page arrives, before any script runs, and hidden as soon as DUET
+         draws anything. If the screen is plain white instead, the page never reached the phone. -->
+    <style>#root:not(:empty) ~ #duet-boot { display: none }</style>
+    <div id="duet-boot" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#9aa3bd;font-family:-apple-system,sans-serif;font-size:15px">Opening DUET…</div>
     <script type="module" src="./src/main.jsx"></script>
+    <!-- If DUET still hasn't drawn anything after 10 seconds (a slow or blocked connection, or an
+         old saved copy that can't load), say so and offer a reload that drops DUET's saved copy
+         and fetches a fresh one. Messages live in the database, so nothing is lost. -->
+    <script>
+      setTimeout(function () {
+        var root = document.getElementById('root')
+        var boot = document.getElementById('duet-boot')
+        if (!boot || (root && root.childElementCount > 0)) return
+        boot.innerHTML = '<div style="max-width:340px;padding:24px;text-align:center;line-height:1.5">' +
+          '<div style="color:#eef1f8;font-size:20px;font-weight:700;margin-bottom:8px">DUET couldn’t load</div>' +
+          '<div style="margin-bottom:18px">The connection may be slow or blocked, or the phone kept an old copy. Your messages are safe.</div>' +
+          '<button id="duet-reload" style="padding:12px 24px;border:0;border-radius:12px;background:#e88c5a;color:#1b1410;font-weight:700;font-size:15px">Reload DUET</button></div>'
+        document.getElementById('duet-reload').onclick = function () {
+          (async function () {
+            try {
+              if ('serviceWorker' in navigator) {
+                var rs = await navigator.serviceWorker.getRegistrations()
+                await Promise.all(rs.filter(function (r) { return r.scope.indexOf('/duet/') !== -1 }).map(function (r) { return r.unregister() }))
+              }
+              if (window.caches) {
+                var ks = await caches.keys()
+                await Promise.all(ks.filter(function (k) { return k.indexOf('duet-') === 0 }).map(function (k) { return caches.delete(k) }))
+              }
+            } catch (e) {}
+            location.reload()
+          })()
+        }
+      }, 10000)
+    </script>
   </body>
 </html>
