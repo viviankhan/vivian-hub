@@ -73,7 +73,7 @@ import Connections from './components/Connections.jsx'
 import SearchOverlay, { SearchIcon } from './components/SearchOverlay.jsx'
 import { registerServiceWorker, syncReminders, notifyArrival, getDefaultLeads, EXTRA_REMINDERS_EVENT } from './lib/notifications.js'
 import SyncStatus from './components/SyncStatus.jsx'
-import { isOnline } from './lib/offline.js'
+import { isOnline, pendingCount } from './lib/offline.js'
 import { ensureBackgroundPush, syncScheduledPushesDebounced } from './lib/push.js'
 import { buildLabelModel, historyFromData } from './lib/predictLabel.js'
 import { geolocationSupported, watchArrivals } from './lib/geofence.js'
@@ -890,6 +890,27 @@ export default function App() {
       window.removeEventListener(READ_LANDED_EVENT, onFlushed)
     }
   }, [loadAll])
+
+  // Coming back to the app: read tasks, check-offs and task details again, so
+  // a change made on another device (or by Claude) shows up without having to
+  // close Bloom completely. An installed app on a phone rarely restarts, so
+  // before this a moved task kept its old time on screen for hours. Skipped
+  // while this device still has changes waiting to upload; those trigger
+  // their own re-read once they land.
+  const lastRefresh = useRef(Date.now())
+  useEffect(() => {
+    if (loading) return
+    const onVis = () => {
+      if (document.visibilityState !== 'visible') return
+      if (Date.now() - lastRefresh.current < 15000) return
+      if (!isOnline() || pendingCount() > 0) return
+      lastRefresh.current = Date.now()
+      loadAll().catch(e => console.warn('[Bloom] refresh on return failed:', e))
+    }
+    document.addEventListener('visibilitychange', onVis)
+    window.addEventListener('focus', onVis)
+    return () => { document.removeEventListener('visibilitychange', onVis); window.removeEventListener('focus', onVis) }
+  }, [loading, loadAll])
 
   // ── Subscribed (external) calendars ──────────────────────────
   // Sync one subscription: fetch + parse its .ics, map the events to read-only

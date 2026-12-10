@@ -5,6 +5,13 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'Coming back to Bloom now shows tasks moved on another device or by Claude',
+    changes: [
+      'Each time you switch back to Bloom it reads your tasks, ticks and task details again. Before, only a full close and reopen did that, so this morning your phone still showed the bus at 8:25 and work at 8:30 after both had been moved later',
+    ],
+  },
+  {
+    date: '2026-12-10',
     summary: 'A study session the MCAT tutor has started but not closed no longer shows as done on your day',
     changes: [
       'Bloom used to mark an MCAT walk as done, with a made-up length, as soon as the tutor wrote down its start time. This morning\'s walk showed as done for 23 minutes from 8:12 before the tutor had saved how it ended',
