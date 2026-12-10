@@ -1963,7 +1963,8 @@ export default function App() {
       // tagged for, not just the first.
       recordTask({ id: created.id, text: created.text, date: created.date, durationMins: created.durationMins },
         (Array.isArray(cats) && cats.length) ? cats : (core.cat ? [core.cat] : []), recordValues || {})
-    } catch (e) { reportSaveError(e) }
+      return true
+    } catch (e) { reportSaveError(e); return false }   // → whether it was saved (Tonight waits on it)
   }, [])
 
   // ── Imported-event adoptions ─────────────────────────────────
@@ -2618,13 +2619,18 @@ export default function App() {
   logCareRef.current = (date, item, at = Date.now()) => {
     if (!item?.match) return null
     // The day's timed tasks, and its untimed ones (scheduledOn leaves those out).
-    const rows = [...scheduledOn(date).filter(r => !r.block),
+    // After midnight the same night goes on into the next date: its tasks up to
+    // the time you answered count too, each kept with its own date.
+    const next = (() => { const [y, m, d] = date.split('-').map(Number); const n = new Date(y, m - 1, d + 1); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}` })()
+    const nextStart = new Date(Number(next.slice(0, 4)), Number(next.slice(5, 7)) - 1, Number(next.slice(8, 10))).getTime()
+    const lateRows = at >= nextStart ? scheduledOn(next).filter(r => !r.block && r.startMs <= at + 30 * 60000).map(r => ({ ...r, date: next })) : []
+    const rows = [...scheduledOn(date).filter(r => !r.block).map(r => ({ ...r, date })), ...lateRows,
       ...commitments.filter(c => c.date === date && !c.time).map(c => ({ id: c.id, kind: 'commitment', title: c.text, cat: c.cat, done: !!c.done || !!completions[c.id] })),
       ...recurringOccurrencesForDate(recurringTasksEnriched, date, recurringExceptions).filter(o => !o._time)
         .map(o => ({ id: o.id, kind: 'recurring', title: o.title || o.text, cat: o.cat, done: !!completions[`${date}_${o.id}`] }))]
     const task = rows.find(r => item.match.test(r.title || '') && !r.done)
     if (task) {
-      const tDate = task.kind === 'commitment' ? null : date
+      const tDate = task.kind === 'commitment' ? null : (task.date || date)
       syncToggle(task.id, task.title, task.cat, tDate, true, { quiet: true })
       return { kind: 'toggle', id: task.id, label: task.title, cat: task.cat, date: tDate }
     }

@@ -303,6 +303,27 @@ console.log('\n— the night routine —')
 }
 
 {
+  // Codex: answered at 12:35 AM, a "Brush teeth" task at 12:30 AM (the next date, the same night) is the one ticked.
+  const ON = { askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }
+  const g = await open({ hour: 24, minute: 35, mind: { rules: { ...ON, wakeTime: '08:00', careItems: ['teeth'] } } })
+  const p = g.page
+  await p.evaluate(() => {
+    const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+    const c = JSON.parse(localStorage.getItem('vivian_commitments')); c.push({ id:'c-teeth', text:'Brush teeth', date:'2026-12-10', time:'00:30', durationMins:5, cat:'', done:false }); set('commitments', c)
+    localStorage.setItem('vivian_last_tab', 'today')
+  })
+  await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500)
+  await p.locator('.rail-blob-btn').dispatchEvent('click'); await p.waitForTimeout(400)
+  await p.getByTestId('rail-sleep-now').dispatchEvent('click'); await p.waitForTimeout(400)
+  await p.getByTestId('care-teeth').click()
+  await p.getByTestId('care-save').click(); await p.waitForTimeout(600)
+  const cs = await read(p, 'commitments'), comps = await read(p, 'completions')
+  const ticked = cs.find(x => x.id === 'c-teeth')?.done || comps?.['c-teeth']
+  ok('after midnight, the scheduled “Brush teeth” is ticked, and nothing extra is added', !!ticked && !cs.some(x => /^c-care-teeth-/.test(x.id)), JSON.stringify({ ids: cs.map(x => [x.id, x.done]), comps }))
+  await g.ctx.close()
+}
+
+{
   // Two answers that land on one task's checklist both stick; an item you had ticked yourself is not claimed by the routine.
   const ON = { askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }
   const g = await open({ hour: 22, minute: 20, mind: { rules: { ...ON, wakeTime: '07:00', careItems: ['teeth', 'face', 'clothes'] } } })

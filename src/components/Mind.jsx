@@ -623,12 +623,18 @@ export function useMindWatch({
   // 5 AM); without one, after midnight that is today, before it tomorrow.
   const wakeDay = tonight ? shiftDay(tonight.date, 1) : new Date(now).getHours() < 5 ? today : shiftDay(today, 1)
   const answerNightWatch = (...a) => saveNightAnswer(...a).then(ok => { setWatchUnsaved(!ok); return ok })
-  const toInbox = (text) => { if (addTask) addTask({ id: 'c-' + Date.now(), text, date: null, time: null, forDate: wakeDay, cat: '', done: false, createdAt: new Date().toISOString() }) }
+  // → a promise of whether it was saved: "Added to your Inbox" waits on it.
+  const toInbox = async (text) => (addTask ? (await addTask({ id: 'c-' + Date.now(), text, date: null, time: null, forDate: wakeDay, cat: '', done: false, createdAt: new Date().toISOString() })) !== false : false)
   // A new key when the plan's time-up reminder is tapped with the sheet already
   // open, so it switches to "I'm done" / "Put it in my Inbox for tomorrow".
   if (watchApp && mind) overlay = <NightWatchSheet key={watchEnd ? 'end' : 'ask'} app={watchApp} day={wakeDay} now={now} tonight={tonight} lengths={lengths} unsaved={watchUnsaved}
     end={watchEnd && nightPlan ? nightPlan : null}
-    onTomorrow={(what) => { toInbox(what || `What I was doing on ${watchApp}`); answerNightWatch('tomorrow', what) }}
+    onTomorrow={async (what) => {
+      // The answer goes only once the task is saved: if it isn't, nothing is lost and you can try again.
+      const ok = await toInbox(what || `What I was doing on ${watchApp}`)
+      if (ok) answerNightWatch('tomorrow', what)
+      return ok
+    }}
     onUrgent={(what) => { answerNightWatch('urgent', what); setWatchApp(null) }}
     onPlan={async (what, moves, slot) => {
       // Only after you confirmed them: the tasks you chose move to tomorrow's
@@ -645,12 +651,14 @@ export function useMindWatch({
       answerNightWatch('planned', what, { ms: slot.untilMs, label: fmtClock(slot.untilMs) })
       return { failed }
     }}
-    onEnded={(done) => {
-      // Either way the server is told, so it stops checking in tonight. Not done: it waits in the Inbox.
-      if (!done) toInbox(nightPlan.what)
+    onEnded={async (done) => {
+      // Either way the server is told, so it stops checking in tonight. Not done: it waits in the Inbox,
+      // and only once it is saved there is the plan cleared and the answer sent.
+      if (!done && !(await toInbox(nightPlan.what))) return false
       answerNightWatch(done ? 'done' : 'tomorrow', nightPlan.what)
       saveMind(m => ({ ...m, nightPlan: null }))
       if (done) { setWatchApp(null); setWatchEnd(false) }
+      return true
     }}
     onClose={() => { setWatchApp(null); setWatchEnd(false) }} />
   else if (bedOpen && mind) overlay = <BedSheet plan={bedSheetPlan} now={now} answered={mind?.answered || {}}
@@ -980,7 +988,15 @@ function NightWatchSheet({ app, day, now, tonight, lengths = {}, unsaved = false
       <input type="text" value={what} maxLength={120} data-testid="night-what" onChange={e => setWhat(e.target.value)} />
     </label>
   )
-  const toInbox = () => { onTomorrow(what.trim()); setStep('done-inbox') }
+  const [inboxFailed, setInboxFailed] = useState(false)
+  const toInbox = async () => {
+    if (saving) return
+    setSaving(true); setInboxFailed(false)
+    const ok = await onTomorrow(what.trim())
+    setSaving(false)
+    if (ok) setStep('done-inbox'); else setInboxFailed(true)
+  }
+  const failedNote = inboxFailed && <p className="mind-sub" data-testid="night-inbox-failed">Couldn’t save it to your Inbox. Nothing was changed; try again.</p>
   const reason = tonight?.plan?.first ? (() => {
     const st = tonight.plan.steps.find(x => x.text === 'leave') || tonight.plan.steps.find(x => x.text === 'up')
     const when = new Date(tonight.plan.first.startMs).setHours(0, 0, 0, 0) <= now ? 'today' : 'tomorrow'
@@ -993,7 +1009,9 @@ function NightWatchSheet({ app, day, now, tonight, lengths = {}, unsaved = false
         <div className="mind-ask" data-testid="night-end">The time you set for {end.what} is up.</div>
         <p className="mind-sub">Bed by {fmtClock(end.bedMs)}.</p>
         <button type="button" className="rail-log" data-testid="night-end-done" onClick={() => onEnded(true)}>I’m done</button>
-        <button type="button" className="rail-log gn-no" data-testid="night-end-later" onClick={() => { onEnded(false); setStep('ended') }}>Put it in my Inbox for tomorrow</button>
+        {failedNote}
+        <button type="button" className="rail-log gn-no" data-testid="night-end-later" disabled={saving}
+          onClick={async () => { setSaving(true); setInboxFailed(false); const ok = await onEnded(false); setSaving(false); if (ok) setStep('ended'); else setInboxFailed(true) }}>Put it in my Inbox for tomorrow</button>
       </>)
     }
     if (step === 'done-inbox') return (<>
@@ -1037,7 +1055,7 @@ function NightWatchSheet({ app, day, now, tonight, lengths = {}, unsaved = false
     if (step === 'keep') return (<>
       <div className="mind-ask" data-testid="night-keep-ask">Keep {listWords(later.map(t => t.title))} tonight, and put what you’re working on in your Inbox for {dayLabel(day)}?</div>
       {nameField}
-      <button type="button" className="rail-log" data-testid="night-tomorrow" onClick={toInbox}>Put it in my Inbox for tomorrow</button>
+      {failedNote}<button type="button" className="rail-log" data-testid="night-tomorrow" disabled={saving} onClick={toInbox}>Put it in my Inbox for tomorrow</button>
       <button type="button" className="rail-log gn-no" data-testid="night-back" onClick={() => setStep('ask')}>Go back</button>
     </>)
     return (<>
@@ -1065,10 +1083,10 @@ function NightWatchSheet({ app, day, now, tonight, lengths = {}, unsaved = false
       </>) : open0 && open0.mins > 0 ? (<>
         <button type="button" className="rail-log gn-no" data-testid="night-make" onClick={() => setStep('make')}>Make time for {app}</button>
         {nameField}
-        <button type="button" className="rail-log" data-testid="night-tomorrow" onClick={toInbox}>Put it in my Inbox for tomorrow</button>
+        {failedNote}<button type="button" className="rail-log" data-testid="night-tomorrow" disabled={saving} onClick={toInbox}>Put it in my Inbox for tomorrow</button>
       </>) : (<>
         {nameField}
-        <button type="button" className="rail-log" data-testid="night-tomorrow" onClick={toInbox}>Put it in my Inbox for tomorrow</button>
+        {failedNote}<button type="button" className="rail-log" data-testid="night-tomorrow" disabled={saving} onClick={toInbox}>Put it in my Inbox for tomorrow</button>
         <button type="button" className="rail-log gn-no" data-testid="night-urgent" onClick={() => onUrgent(what.trim())}>It’s urgent, I’m doing it now</button>
       </>)}
       <p className="mind-note" data-testid="night-note">If you close this, Bloom may check in again in 30 min.</p>
