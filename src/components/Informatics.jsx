@@ -195,7 +195,7 @@ function LogTimeCard({ categories, onSave, onClose }) {
 }
 
 // ── The tab ────────────────────────────────────────────────────
-export default function Informatics({ commitments = [], recurringTasks = [], completions = {}, log = [], categories = [], timeLogs = [], addTimeLog, deleteTimeLog, wlCheckins = [], wlEffects, wlEpisodes = [], placeStops = [], appUse = [], stateCard = null, placesExtras = null, scheduledOn = null }) {
+export default function Informatics({ commitments = [], recurringTasks = [], completions = {}, log = [], categories = [], timeLogs = [], addTimeLog, deleteTimeLog, wlCheckins = [], wlEffects, wlEpisodes = [], placeStops = [], appUse = [], stateCard = null, memory = null, placesExtras = null, scheduledOn = null }) {
   const tf = useTimeframe()
   const [view, setView] = useRememberedView('bloom_insights_view2', 'study', VIEWS.map(v => v.id))
   const [query, setQuery] = useState('')
@@ -645,7 +645,7 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
       {view === 'body' && (<>
         <HealthProfile from={tf.from} to={tf.to} phrase={inRange} />
         <MindBody checkins={wlCheckins} effects={effectList} episodes={wlEpisodes} log={log}
-          days={days} rangeLabel={rangeLabel} phrase={inRange} series={series} summary={mood} fxRows={fxRows} />
+          days={days} rangeLabel={rangeLabel} phrase={inRange} series={series} summary={mood} fxRows={fxRows} memory={memory} />
         <LifeCards from={tf.from} to={tf.to} phrase={inRange} />
       </>)}
     </div>

@@ -117,4 +117,84 @@ export function mealRecord(days, { now = Date.now(), textsOn = () => [], activeO
   }).filter(r => r.days)
 }
 
+// What you already logged on the days a meal went unrecorded, so Bloom can show
+// it back instead of asking how you are all over again.
+//   dates: the days ('YYYY-MM-DD')
+//   checkins: wellness check-ins ({ date, ts, mood, emotions, note, via })
+//   moodLabel(v) → 'Low' …   emotionName(id) → 'Sadness' …
+// → [{ date, moods: ['Low', 'Okay'], emotions: ['Sadness'], notes: ['…'] }]
+// Notes are kept only when they mention eating or food. A check-in saved from
+// one of these meal questions is not a mood from that day, so it is left out.
+const FOOD = /\b(breakfast|brunch|lunch|dinner|supper|snack|meal|meals|eat|eats|ate|eating|food|hungry|hunger|appetite|starving)\b/i
+export function loggedOnDays(dates, { checkins = [], moodLabel = (v) => String(v), emotionName = (id) => id } = {}) {
+  return (dates || []).map(date => {
+    const day = (checkins || []).filter(c => c && c.date === date && c.via !== 'pattern')
+      .sort((a, b) => String(a.ts || '').localeCompare(String(b.ts || '')))
+    const moods = day.filter(c => c.mood != null).map(c => moodLabel(c.mood))
+    const emotions = [...new Set(day.flatMap(c => c.emotions || []).map(emotionName).filter(Boolean))]
+    const notes = day.map(c => String(c.note || '').trim()).filter(t => t && FOOD.test(t))
+    return { date, moods, emotions, notes }
+  })
+}
+
+// Mood on days with a meal recorded against days without, from your own
+// check-ins. Only days Bloom looks at for that meal count (the same as
+// mealRecord), and only days with a mood logged. Needs `minDays` of each.
+//   moodsOn(date) → [1..5] the moods logged that day
+// → { id, slot, title, without: { mean, days }, with: { mean, days }, from, to, delta } or null
+export function mealMoodLink(days, { slot = SLOTS[1], now = Date.now(), textsOn = () => [], activeOn = () => true, moodsOn = () => [], minDays = 3 } = {}) {
+  const dates = Object.keys(days || {}).sort()
+  const looked = dates.filter(d => endOfSlot(d, slot) <= now && activeOn(d) && counts(d, slot, days[d]))
+  const had = [], missed = []
+  for (const d of looked) {
+    const moods = (moodsOn(d) || []).filter(Number.isFinite)
+    if (!moods.length) continue
+    const m = moods.reduce((a, b) => a + b, 0) / moods.length
+    ;(mealOn(slot, days[d], textsOn(d)).had ? had : missed).push({ date: d, m })
+  }
+  if (had.length < minDays || missed.length < minDays) return null
+  const avg = (xs) => Math.round((xs.reduce((a, x) => a + x.m, 0) / xs.length) * 10) / 10
+  const all = [...had, ...missed].map(x => x.date).sort()
+  const without = { mean: avg(missed), days: missed.length }, withMeal = { mean: avg(had), days: had.length }
+  return {
+    id: `meal-${slot.id}:mood`, slot: slot.id, title: slot.title,
+    without, with: withMeal, from: all[0], to: all[all.length - 1],
+    delta: Math.round((without.mean - withMeal.mean) * 10) / 10,
+  }
+}
+
+// The link in words: what was recorded, and nothing about why.
+export function mealMoodText(link) {
+  if (!link) return ''
+  const meal = link.title.toLowerCase()
+  const days = (n) => `${n} day${n === 1 ? '' : 's'}`
+  return `On days with no ${meal} recorded, your mood averaged ${link.without.mean} (${days(link.without.days)}). On days with ${meal} recorded, ${link.with.mean} (${days(link.with.days)}).`
+}
+
+// The first free stretch in a window of a day: at least `minMins` long with
+// no timed task in it. A time block (Work, say) is not busy: a meal can
+// happen inside one. Before `now` doesn't count, so while you're in a free
+// stretch it starts now.
+//   items: the day (App's scheduledOn: { startMs, endMs, block })
+//   from, to: minutes after midnight (11 AM to 1 PM is 660 to 780)
+// → { startMs, endMs, mins } or null
+export function freeGap(items, { date, from = 660, to = 780, minMins = 20, now = -Infinity } = {}) {
+  const [y, m, d] = String(date || '').split('-').map(Number)
+  if (!y) return null
+  const day = new Date(y, m - 1, d).getTime()
+  const winA = day + from * 60000, winB = day + to * 60000
+  const busy = (items || [])
+    .filter(t => t && !t.block && Number.isFinite(t.startMs))
+    .map(t => [t.startMs, Number.isFinite(t.endMs) ? t.endMs : t.startMs + 30 * 60000])
+    .filter(([a, b]) => b > winA && a < winB)
+    .sort((p, q) => p[0] - q[0])
+  let at = Math.max(winA, Number.isFinite(now) ? Math.floor(now / 60000) * 60000 : winA)
+  for (const [a, b] of [...busy, [winB, winB]]) {
+    if (a - at >= minMins * 60000) return { startMs: at, endMs: Math.min(a, winB), mins: Math.round((Math.min(a, winB) - at) / 60000) }
+    at = Math.max(at, b)
+    if (at >= winB) break
+  }
+  return null
+}
+
 export { keyOf as mealDayKey }

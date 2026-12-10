@@ -5,6 +5,20 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'The meal question shows what you already logged instead of asking your mood, lets you tick the days you had it, and can remind you to have lunch when you\'re free; what Bloom noticed can be kept as a memory',
+    changes: [
+      'Under each day it lists, the breakfast or lunch question now shows what you logged that day: your moods and feelings, and any note that mentions eating. It no longer asks "How are you doing?"',
+      'Tap the days you had it, then "Save: had it that day". Each of those days gets the meal with no time, already ticked off, so it counts from then on. Tap a day again before saving to untick it. A meal already planned that day is ticked instead',
+      'With some days still unticked, or after "No, I\'ve been skipping it", it asks "What do you make of it?", with room to say what\'s been going on if you want to. Your words are kept with the question, not as a mood. Next time it shows what you wrote last time',
+      'For lunch, it offers "Remind me when I\'m free, 11 AM–1 PM". That keeps Lunch as a saved task (30 minutes) and turns on a new setting, "Lunch when I\'m free" (Settings → Check-ins, where you can change the two times)',
+      'With that on, and no lunch recorded yet that day, Bloom finds the first 20 minutes between those times with nothing timed on your timeline. A block like Work doesn\'t count as busy. Your phone is told when that starts, and in Bloom it asks: "Nothing on your timeline until 12:30 PM." "Go have lunch" puts Lunch on your timeline from now; "I already had it" records it; "Not now" asks again in 20 minutes; "Not today" stops for the day',
+      'Once there are 3 or more days each way in the last 30, it says your average mood on days with the meal recorded and on days without. A mood saved from a meal question isn\'t counted',
+      '"That\'s right, remember it" keeps a report as a memory, with the days it was drawn from. It is on that line and on each report in Insights → Mind & body, which also lists your memories. "Forget" removes one',
+      '"Not now" on this question works now. Before, it did nothing; now it puts the question off for two hours like the others',
+    ]
+  },
+  {
+    date: '2026-12-10',
     summary: 'Bloom asks about lunch even with no Lunch task; the health profile shows medicines you wrote about, mood by time of day, and conditions left on',
     changes: [
       'Bloom now looks for anything that says you ate: a meal you ticked off yourself, an "Eating out" stop your places logged, or a note, mood or journal entry saying you had it ("had lunch with Sam"). Writing that you skipped it doesn\'t count',

@@ -10,6 +10,8 @@
 //   badges   — { 'YYYY-MM-DD': { glyph, metal, why, at } }  the coin a day was given at goodnight
 //   mornings — { 'YYYY-MM-DD': { at, done } }  the morning session, done or passed on
 //   placeLogged / placeAsked — which stays were already written down / asked about
+//   memories — reports you said were right (lib/memories.js)
+//   patternNotes — what you wrote when asked about something that keeps not happening
 //
 // And the questions themselves: which planned things you missed, when you got
 // somewhere late, and a late night — each turned into a prompt with a stable
@@ -17,6 +19,7 @@
 //
 // Pure: tests/mind.test.mjs.
 // ─────────────────────────────────────────────────────────────
+import { normalizeMemories } from './memories.js'
 
 export const DEFAULT_MANTRA = 'I am grateful to pursue knowledge, to discipline my body, to be relied upon, and to be kind.'
 
@@ -40,6 +43,9 @@ export const DEFAULT_MIND_RULES = {
   goodnight: true,           // Bloom asks to go to sleep 8½ hours before you wake: a check-in, a recap, a goodnight (lib/goodnight.js)
   wakeTime: '',              // when you wake. Unset until you pick one; nothing is shown or sent before that
   sleepShortcut: '',         // the name of a Shortcut on the phone that Bloom opens after goodnight (blank: none)
+  lunchNudge: false,         // when lunch isn't recorded yet, ask you to go have it in the first free stretch between these times (lib/meals.js freeGap)
+  lunchFrom: '11:00',
+  lunchTo: '13:00',
 }
 
 const hhmm = (t, fb) => (/^\d{1,2}:\d{2}$/.test(String(t || '')) ? t : fb)
@@ -71,6 +77,9 @@ export function normalizeMind(blob) {
       goodnight: r.goodnight !== false,
       wakeTime: hhmm(r.wakeTime, DEFAULT_MIND_RULES.wakeTime),
       sleepShortcut: String(r.sleepShortcut || '').trim().slice(0, 60),
+      lunchNudge: r.lunchNudge === true,
+      lunchFrom: hhmm(r.lunchFrom, DEFAULT_MIND_RULES.lunchFrom),
+      lunchTo: hhmm(r.lunchTo, DEFAULT_MIND_RULES.lunchTo),
     },
     answered: obj(b.answered),
     nights: obj(b.nights),
@@ -86,7 +95,27 @@ export function normalizeMind(blob) {
     mornings: obj(b.mornings),
     placeLogged: obj(b.placeLogged),
     placeAsked: obj(b.placeAsked),
+    memories: normalizeMemories(b.memories),   // reports you said were right (lib/memories.js)
+    patternNotes: normalizePatternNotes(b.patternNotes),
   }
+}
+
+// What you wrote back when Bloom asked about something that keeps not
+// happening: { 'meal-lunch': [{ at, dates, read, remind }] }, newest first, a
+// dozen per question. `read` is your own words on it; `remind` is set when you
+// asked Bloom, there and then, to remind you when you're free. Kept as history.
+export function normalizePatternNotes(v) {
+  const out = {}
+  for (const [id, list] of Object.entries(obj(v))) {
+    const rows = (Array.isArray(list) ? list : []).filter(r => r && typeof r === 'object').map(r => ({
+      at: Number(r.at) || 0,
+      dates: (Array.isArray(r.dates) ? r.dates : []).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(String(d))).slice(0, 14),
+      read: String(r.read || '').trim().slice(0, 1000),
+      ...(r.remind === true ? { remind: true } : {}),
+    })).filter(r => r.read || r.remind).slice(0, 12)
+    if (rows.length) out[id] = rows
+  }
+  return out
 }
 
 // Drop what's too old to matter, so the blob stays small. Your own word for a

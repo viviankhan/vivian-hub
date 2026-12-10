@@ -11,6 +11,7 @@ import { useMemo } from 'react'
 import { Glyph, iconColorOn } from '../lib/glyphs.jsx'
 import { EffectIcon } from './IconPicker.jsx'
 import MoodChart from './MoodChart.jsx'
+import { memorySpan, isRemembered } from '../lib/memories.js'
 import {
   moodMeta, emotionMeta, fmtDuration, keyToDate, INTENSITY_MAX, intensityColor,
   buildDailyRecords, computeInsights, emotionTally,
@@ -20,18 +21,28 @@ function dayLabel(key) {
   try { return keyToDate(key).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) } catch { return key }
 }
 
-export default function MindBody({ checkins = [], effects = [], episodes = [], log = [], days = 30, rangeLabel = '', phrase = '', series = [], summary, fxRows = [] }) {
+// memory: { list, links, remember(report), forget(id) } from Mind.jsx: the
+// reports you kept as memories, and what Bloom noticed about meals.
+export default function MindBody({ checkins = [], effects = [], episodes = [], log = [], days = 30, rangeLabel = '', phrase = '', series = [], summary, fxRows = [], memory = null }) {
   // Patterns need history to mean anything, so they always look back at least
   // two months even when the range row is set to the past week.
   const patternDays = Math.max(60, days)
   const records = useMemo(() => buildDailyRecords({ checkins, episodes, log, effects, windowDays: patternDays }), [checkins, episodes, log, effects, patternDays])
   const { insights } = useMemo(() => computeInsights({ records, effects }), [records, effects])
+  // Each report, with the days it was drawn from, so it can be kept as a memory.
+  const span = useMemo(() => {
+    const ds = records.filter(r => r.mood != null || (r.effects || []).length).map(r => r.date).filter(Boolean).sort()
+    return { from: ds[0] || '', to: ds[ds.length - 1] || '' }
+  }, [records])
+  const reports = [...(memory?.links || []).filter(l => Math.abs(l.delta) >= 0.4).map(l => ({ id: l.id, text: l.text, from: l.from, to: l.to, good: false, strength: l.delta })),
+    ...insights.map(i => ({ ...i, from: span.from, to: span.to }))]
+  const kept = memory?.list || []
   const feelings = useMemo(() => emotionTally(series).map(t => ({ ...t, meta: emotionMeta(t.id) })).filter(t => t.meta).slice(0, 10), [series])
   const maxFx = fxRows.reduce((m, r) => Math.max(m, r.mins), 1)
 
   // Nothing at all, ever: say what the view is for. Nothing in this window:
   // say so, and still show the longer-run patterns underneath.
-  const nothingEver = !(checkins || []).length && !(episodes || []).length
+  const nothingEver = !(checkins || []).length && !(episodes || []).length && !kept.length
   const nothingHere = !summary?.days && !fxRows.length
   if (nothingEver) {
     return (
@@ -121,18 +132,41 @@ export default function MindBody({ checkins = [], effects = [], episodes = [], l
           <h3 className="serif">What relates to what</h3>
           <span className="in-card-meta">past {patternDays} days</span>
         </div>
-        {insights.length === 0 ? (
+        {reports.length === 0 ? (
           <p className="in-card-sub" style={{ margin: 0 }}>
-            Keep checking in and logging conditions for a couple of weeks. Once there’s enough history, this is where Bloom says how your mood, energy, conditions and finished tasks move together.
+            Keep checking in and logging conditions for a couple of weeks. Once there’s enough history, this is where Bloom says how your mood, energy, conditions, meals and finished tasks move together.
           </p>
         ) : (
           <ul className="in-insights">
-            {insights.slice(0, 8).map(i => (
-              <li key={i.id} className={`in-insight ${i.good ? 'good' : i.strength < 0 ? 'watch' : ''}`}>{i.text}</li>
+            {reports.slice(0, 8).map(i => (
+              <li key={i.id} className={`in-insight ${i.good ? 'good' : i.strength < 0 ? 'watch' : ''}`} data-testid="in-report">
+                {i.text}
+                {memory && (isRemembered(kept, i.id)
+                  ? <span className="in-kept">Kept in your memories</span>
+                  : <button type="button" className="in-remember" data-testid="in-remember" onClick={() => memory.remember({ ref: i.id, text: i.text, from: i.from, to: i.to })}>That’s right, remember it</button>)}
+              </li>
             ))}
           </ul>
         )}
       </section>
+
+      {kept.length > 0 && (
+        <section className="in-card" data-testid="in-memories">
+          <div className="in-card-head">
+            <h3 className="serif">Memories</h3>
+            <span className="in-card-meta">reports you said were right</span>
+          </div>
+          <ul className="in-memories">
+            {kept.map(m => (
+              <li key={m.id} data-testid="in-memory">
+                <span className="in-memory-span">{memorySpan(m)}</span>
+                <span>{m.text}</span>
+                <button type="button" className="in-forget" aria-label="Forget this memory" data-testid="in-forget" onClick={() => memory?.forget(m.id)}>Forget</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </>
   )
 }

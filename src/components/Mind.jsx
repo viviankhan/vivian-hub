@@ -37,14 +37,17 @@ import { webByDay, deviceLabel } from '../lib/web.js'
 import { webSyncAvailable, getWebSource, saveWebSource, fetchWebVisits, webStatus } from '../lib/webSync.js'
 import { WebConnect, MusicConnect } from './Connections.jsx'
 import { SONG_STATES, fetchRecent, mergePlays, musicByDay, songSigns, suggestTags, fetchListens } from '../lib/music.js'
-import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions, startEpisode, isActive } from '../lib/wellness.js'
+import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, moodMeta, selectableEmotions, startEpisode, isActive } from '../lib/wellness.js'
 import {
   buildMarks, findNight, recentNights, isLateNight, lateStreak, usualBedOffset, fixedNight, withNightFixes,
   justWoke, dayKeyOf, shiftDay, atHour, fmtClock, fmtOffset, srcWord, clockOffsetMins,
 } from '../lib/sleep.js'
 import { normalizeMind, pruneMind, missedTasks, isStudy, lateArrivals, nextPrompt, promptAbout } from '../lib/mind.js'
 import { repeatPatterns } from '../lib/patterns.js'
-import { mealGaps, SLOTS as MEAL_SLOTS } from '../lib/meals.js'
+import { mealGaps, mealOn, freeGap, loggedOnDays, mealMoodLink, mealMoodText, SLOTS as MEAL_SLOTS } from '../lib/meals.js'
+import { savedMatch, templateFromTask } from '../lib/savedTasks.js'
+import { remember, forget, isRemembered } from '../lib/memories.js'
+import { fmt12 } from '../lib/importedTasks.js'
 import { goodnightDue, upcomingGoodnights, sleepClock, sleepAskMs, dayRecap, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
 import { setExtraReminders } from '../lib/notifications.js'
 import { confidentGlyph } from '../lib/glyphs.jsx'
@@ -67,7 +70,7 @@ export function useMindWatch({
   ready, now, blocked = false,
   scheduledOn, planVer = null, placeStops = [], placeEvents = [],
   checkins = [], persistCheckins, effects = null, episodes = [], log = [],
-  emotionPrefs = null, timeLogs = [], addTimeLog, markDone, persistEpisodes = null, addTask = null, openUntimedOn = null,
+  emotionPrefs = null, timeLogs = [], addTimeLog, markDone, persistEpisodes = null, addTask = null, savedTasks = [], addSaved = null, openUntimedOn = null, doneUntimedOn = null,
 }) {
   // ── The synced blob ──────────────────────────────────────────
   const [mind, setMind_] = useState(null)
@@ -180,6 +183,8 @@ export function useMindWatch({
   // scheduledOn is a new function every render; planVer says when its answers
   // could actually have changed.
   const scheduledRef = useRef(scheduledOn)
+  const doneUntimedRef = useRef(doneUntimedOn)
+  doneUntimedRef.current = doneUntimedOn
   scheduledRef.current = scheduledOn
   const recentTasks = useMemo(() => (scheduledRef.current ? [shiftDay(today, -1), today].flatMap(d => scheduledRef.current(d)) : []), [planVer, today, ready])
   const misses = useMemo(() => {
@@ -231,28 +236,96 @@ export function useMindWatch({
   // ── Something that keeps not happening ───────────────────────
   // A repeating task (a meal especially) not done on most of its recent days:
   // asked about once a week, with the days it saw (lib/patterns.js).
-  const patternAsk = useMemo(() => {
-    const scheduledOn = scheduledRef.current
-    if (!mind || !scheduledOn || !ready || rules.askMissed === false) return null
-    const fx = (effects && effects.length) ? effects : DEFAULT_EFFECTS
-    const days = {}
-    for (let i = 13; i >= 0; i--) { const key = shiftDay(today, -i); days[key] = scheduledOn(key) }
-    const conditionsOn = (d) => fx.filter(f => effectOnDay(episodes, f.id, d)).map(f => f.name)
-    // Breakfast and lunch are asked about by what says you ate (lib/meals.js),
-    // whether or not there is a task for them. Only days you used Bloom count:
-    // a tick, a mood, or a condition that day.
+  // What Bloom reads a meal from (lib/meals.js): your notes and check-ins,
+  // and which days you used Bloom at all.
+  const mealCtx = useMemo(() => {
+    const ciDay = (c) => c.date || dayKeyOf(Date.parse(c.ts))
     const textsOn = (d) => [
       ...(checkins || []).filter(c => c.note && dayKeyOf(Date.parse(c.ts)) === d).map(c => ({ at: Date.parse(c.ts), text: c.note })),
       ...(episodes || []).filter(e => e.note && dayKeyOf(Date.parse(e.start)) === d).map(e => ({ at: Date.parse(e.start), text: e.note })),
     ]
-    const activeOn = (d) => (days[d] || []).some(t => t.hasRecord && !t.assumed)
-      || (checkins || []).some(c => dayKeyOf(Date.parse(c.ts)) === d)
-      || (episodes || []).some(e => dayKeyOf(Date.parse(e.start)) === d)
-    const meal = mealGaps(days, { now, answered: mind.answered, textsOn, activeOn, conditionsOn })[0]
-    if (meal) return meal
+    // A mood saved from one of Bloom's meal questions is not that day's mood.
+    const moodsOn = (d) => (checkins || []).filter(c => c.mood != null && c.via !== 'pattern' && ciDay(c) === d).map(c => Number(c.moodFine ?? c.mood))
+    return { textsOn, moodsOn }
+  }, [checkins, episodes])
+  const daysBack = useCallback((n) => {
+    const scheduledOn = scheduledRef.current
+    const days = {}
+    if (!scheduledOn) return days
+    // Plus what was ticked with no time on it, so a meal you said you had counts.
+    const untimed = doneUntimedRef.current
+    for (let i = n - 1; i >= 0; i--) { const key = shiftDay(today, -i); days[key] = [...scheduledOn(key), ...(untimed ? untimed(key) : [])] }
+    return days
+  }, [today, planVer])   // eslint-disable-line react-hooks/exhaustive-deps
+  const activeIn = useCallback((days) => (d) => (days[d] || []).some(t => t.hasRecord && !t.assumed)
+    || (checkins || []).some(c => dayKeyOf(Date.parse(c.ts)) === d)
+    || (episodes || []).some(e => dayKeyOf(Date.parse(e.start)) === d), [checkins, episodes])
+
+  // Mood on days with breakfast or lunch recorded against days without, over
+  // the last 30 days (lib/meals.js mealMoodLink). Shown with the meal question
+  // and in Insights → Mind & body, where it can be kept as a memory.
+  const mealLinks = useMemo(() => {
+    if (!ready || !scheduledRef.current) return []
+    const days = daysBack(30)
+    return MEAL_SLOTS.map(slot => mealMoodLink(days, { slot, now, textsOn: mealCtx.textsOn, moodsOn: mealCtx.moodsOn, activeOn: activeIn(days) }))
+      .filter(Boolean).map(l => ({ ...l, text: mealMoodText(l) }))
+  }, [ready, daysBack, mealCtx, activeIn, Math.floor(now / 600000)])   // eslint-disable-line react-hooks/exhaustive-deps
+
+  const patternAsk = useMemo(() => {
+    const scheduledOn = scheduledRef.current
+    if (!mind || !scheduledOn || !ready || rules.askMissed === false) return null
+    const fx = (effects && effects.length) ? effects : DEFAULT_EFFECTS
+    const days = daysBack(14)
+    const conditionsOn = (d) => fx.filter(f => effectOnDay(episodes, f.id, d)).map(f => f.name)
+    // Breakfast and lunch are asked about by what says you ate (lib/meals.js),
+    // whether or not there is a task for them. Only days you used Bloom count:
+    // a tick, a mood, or a condition that day.
+    const meal = mealGaps(days, { now, answered: mind.answered, textsOn: mealCtx.textsOn, activeOn: activeIn(days), conditionsOn })[0]
+    if (meal) {
+      // What you already logged on those days, shown back rather than asked again.
+      const logged = loggedOnDays(meal.misses.map(m => m.date), {
+        checkins, moodLabel: (v) => moodMeta(Math.round(v))?.label || String(v), emotionName: (id) => emotionMeta(id)?.name || '',
+      })
+      return { ...meal, logged, link: mealLinks.find(l => l.slot === meal.slot) || null, before: (mind.patternNotes || {})[meal.id]?.[0] || null }
+    }
     const mealTitle = (t) => MEAL_SLOTS.some(sl => sl.word.test(String(t || '')))
     return repeatPatterns(days, { now, since: mind.since || now, answered: mind.answered, conditionsOn }).filter(p => !mealTitle(p.title))[0] || null
-  }, [mind, ready, planVer, today, episodes, checkins, effects, rules.askMissed, Math.floor(now / 600000)])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mind, ready, planVer, today, episodes, checkins, effects, rules.askMissed, mealCtx, mealLinks, daysBack, activeIn, Math.floor(now / 600000)])   // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Keeping a report Bloom made as a memory (lib/memories.js).
+  const rememberReport = useCallback((report) => saveMind(m => ({ ...m, memories: remember(m.memories, report) })), [saveMind])
+  const forgetMemory = useCallback((id) => saveMind(m => ({ ...m, memories: forget(m.memories, id) })), [saveMind])
+  // The meal question you're in the middle of. Ticking today as "had it" can
+  // make the question stop applying; it stays open until you finish it.
+  const [heldPattern, setHeldPattern] = useState(null)
+
+  // ── Lunch when you're free ───────────────────────────────────
+  // Turned on from the lunch question or Settings → Check-ins. Lunch is kept
+  // as a saved task; each day, until lunch is recorded, Bloom finds the first
+  // stretch of 20 minutes or more between rules.lunchFrom and rules.lunchTo
+  // with nothing timed on it (lib/meals.js freeGap), tells your phone when it
+  // starts, and asks while it lasts.
+  const lunchSaved = savedMatch(savedTasks, { text: 'Lunch' })
+  const turnOnLunchNudge = useCallback(() => {
+    if (addSaved && !savedMatch(savedTasks, { text: 'Lunch' })) addSaved({ ...templateFromTask({ text: 'Lunch', durationMins: 30 }), description: 'Bloom asks you to go have it when you’re free at lunchtime.' })
+    saveMind(m => ({ ...m, rules: { ...m.rules, lunchNudge: true } }))
+  }, [addSaved, savedTasks, saveMind])
+  const minsOf = (t) => { const [h, mi] = String(t).split(':').map(Number); return h * 60 + (mi || 0) }
+  const lunchKey = `meal-nudge:lunch:${today}`
+  const lunchGap = useMemo(() => {
+    if (!mind || !rules.lunchNudge || !ready || !scheduledRef.current) return null
+    if (lunchKey in (mind.answered || {})) return null
+    const items = daysBack(1)[today] || []
+    if (mealOn(MEAL_SLOTS[1], items, mealCtx.textsOn(today)).had) return null
+    return freeGap(items, { date: today, from: minsOf(rules.lunchFrom), to: minsOf(rules.lunchTo), minMins: 20, now })
+  }, [mind, rules.lunchNudge, rules.lunchFrom, rules.lunchTo, ready, today, lunchKey, daysBack, mealCtx, Math.floor(now / 60000)])   // eslint-disable-line react-hooks/exhaustive-deps
+  // Its own "not now": twenty minutes, so it can still ask inside the window.
+  const [lunchSnooze, setLunchSnooze] = useState(0)
+  useEffect(() => {
+    if (!mind) return
+    const g = lunchGap && lunchGap.startMs > Date.now() ? lunchGap : null
+    setExtraReminders('lunch', g ? [{ id: lunchKey, at: g.startMs, name: 'Bloom', body: `Nothing on your timeline until ${fmtClock(g.endMs)}. Time for lunch?`, url: import.meta.env.BASE_URL || '/' }] : [])
+  }, [!!mind, lunchKey, lunchGap?.startMs, lunchGap?.endMs])   // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── The read ─────────────────────────────────────────────────
   // What was planned and missed on each past day. Walks every repeating
@@ -511,12 +584,52 @@ export function useMindWatch({
       : <FeelingSheet key={prompt.key} prompt={prompt} today={today} options={options} onDid={(items) => { for (const i of items) { try { markDone?.(i) } catch {} } markAnswered(items.map(i => i.key)) }} onSave={(v) => answerFeeling(prompt, v)} onLater={later} onNever={() => markAnswered(prompt.keys)} />
   }
 
-  if (!overlay && patternAsk && !blocked && !morningDue && !session) {
-    overlay = <PatternSheet key={patternAsk.key} ask={patternAsk} today={today} options={options}
-      onDid={() => { for (const m of patternAsk.misses) { const t = patternAsk.slot ? m.task : m; if (t) { try { markDone?.(t) } catch {} } } markAnswered(patternAsk.keys) }}
-      onSave={(v) => { if (v && v.mood != null) logFeeling({ kind: 'pattern', ...patternAsk, date: today }, v); markAnswered(patternAsk.keys) }}
-      onLater={() => setSnoozedUntil(Date.now() + SNOOZE_MS)}
-      onNever={() => markAnswered([...patternAsk.keys, `pattern:${patternAsk.id}:off`])} />
+  // What you write back is kept with the question (mind.patternNotes), not
+  // filed as a mood.
+  // "Not now" puts it off for two hours, the same as Bloom's other questions.
+  const pa = heldPattern || (patternAsk && snoozedUntil <= now ? patternAsk : null)
+  if (!overlay && pa && !blocked && !morningDue && !session) {
+    const close = () => setHeldPattern(null)
+    overlay = <PatternSheet key={pa.key} ask={pa} today={today}
+      remembered={!!pa.link && isRemembered(mind?.memories, pa.link.id)}
+      onHad={(list, last) => {
+        for (const m of list) {
+          // A task that keeps not being ticked: tick that day's.
+          if (!pa.slot) { try { markDone?.(m) } catch {} ; continue }
+          // A meal: tick the one planned that day, or add it to the day with no
+          // time, already ticked off.
+          if (m.task) { try { markDone?.(m.task) } catch {} ; continue }
+          addTask?.({ id: `c-${pa.slot}-${m.date}`, text: pa.title, date: m.date, time: null, durationMins: null, cat: '', done: true, description: 'Added when you said you had it.', createdAt: new Date().toISOString() })
+        }
+        if (last) { markAnswered(pa.keys); close() } else setHeldPattern(pa)
+      }}
+      onSave={({ read, remind }) => { close(); saveMind(m => {
+        const row = { at: Date.now(), dates: pa.misses.map(x => x.date), read, ...(remind ? { remind: true } : {}) }
+        const notes = (read || remind) ? { ...(m.patternNotes || {}), [pa.id]: [row, ...((m.patternNotes || {})[pa.id] || [])].slice(0, 12) } : m.patternNotes
+        return { ...m, patternNotes: notes, answered: { ...m.answered, ...Object.fromEntries(pa.keys.map(k => [k, Date.now()])) } }
+      }) }}
+      remind={pa.slot === 'lunch' ? { on: !!rules.lunchNudge, from: rules.lunchFrom, to: rules.lunchTo } : null}
+      onRemind={() => { setHeldPattern(pa); turnOnLunchNudge() }}
+      onRemember={(link) => rememberReport({ ref: link.id, text: link.text, from: link.from, to: link.to })}
+      onLater={() => { close(); setSnoozedUntil(Date.now() + SNOOZE_MS) }}
+      onNever={() => { close(); markAnswered([...pa.keys, `pattern:${pa.id}:off`]) }} />
+  }
+  // Lunch, while a free stretch at lunchtime lasts (see lunchGap above).
+  if (!overlay && lunchGap && lunchGap.startMs <= now && lunchSnooze <= now && !blocked && !morningDue && !session) {
+    const hhmm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
+    // "Go have lunch": the saved Lunch goes on today's timeline from now.
+    overlay = <LunchSheet key={lunchKey} gap={lunchGap}
+      onGo={() => {
+        addTask?.({ id: 'c-lunch-' + Date.now().toString(36), text: lunchSaved?.text || 'Lunch', date: today, time: hhmm(Date.now()), durationMins: lunchSaved?.durationMins || 30,
+          cat: lunchSaved?.cat || '', ...(lunchSaved?.icon ? { icon: lunchSaved.icon } : {}), done: false, createdAt: new Date().toISOString() })
+        markAnswered([lunchKey])
+      }}
+      onHad={() => {
+        addTask?.({ id: `c-lunch-${today}`, text: lunchSaved?.text || 'Lunch', date: today, time: null, durationMins: null, cat: lunchSaved?.cat || '', done: true, description: 'Added when you said you had it.', createdAt: new Date().toISOString() })
+        markAnswered([lunchKey])
+      }}
+      onLater={() => setLunchSnooze(Date.now() + 20 * 60000)}
+      onNever={() => markAnswered([lunchKey])} />
   }
   // A check-in Bloom asks for is a screen of its own, the same as its other
   // questions: it waits its turn behind them, and stays until you answer it,
@@ -569,7 +682,7 @@ export function useMindWatch({
       lastfm={{ ...(mind.lastfm || {}), lb: mind.listenbrainz?.user || '' }} musicNote={musicNote} onSyncMusic={syncMusic}
       onLastfm={(patch) => saveMind(m => ('lb' in patch ? { ...m, listenbrainz: { user: patch.lb } } : { ...m, lastfm: { ...(m.lastfm || {}), ...patch } }))}
       phases={mind.phases} fixes={mind.nightFix || {}} nights={nights} onNightFix={saveNightFix} onPhase={setPhase}
-      onRules={(patch) => saveMind(m => ({ ...m, rules: { ...m.rules, ...patch } }))}
+      onRules={(patch) => saveMind(m => ({ ...m, rules: { ...m.rules, ...patch } }))} onLunchOn={turnOnLunchNudge}
       onMorning={() => setForced(true)} onGoodnight={() => setNightForced(true)}
       liftLines={mind.liftLines} onLiftLines={(v) => saveMind(m => ({ ...m, liftLines: v }))} />
   </>) : null
@@ -598,7 +711,10 @@ export function useMindWatch({
     lb: mind.listenbrainz?.user || '', note: musicNote, sync: syncMusic,
     save: (lb) => saveMind(m => ({ ...m, listenbrainz: { user: lb } })),
   } : null
-  return { card, overlay, read, lastNight, plays, badges: badges || {}, bedtime, lateFacts, connect }
+  // For Insights → Mind & body: what Bloom noticed about meals, and the
+  // reports you kept as memories.
+  const memory = mind ? { list: mind.memories || [], links: mealLinks, remember: rememberReport, forget: forgetMemory } : null
+  return { card, overlay, read, lastNight, plays, badges: badges || {}, bedtime, lateFacts, connect, memory }
 }
 
 // Open the card's own settings at one group ('ask' | 'night' | 'morning' |
@@ -840,12 +956,27 @@ function FeelingSheet({ prompt, today, options, onSave, onDid, onLater, onNever 
 }
 
 // ── Something that keeps not happening ─────────────────────────
-// Says what was recorded: the days it wasn't ticked, and any condition logged
-// on two or more of them. Then asks whether it happened. "I had it" ticks
-// those days off; "I've been skipping it" asks how you are, if you want to say.
-function PatternSheet({ ask, today, options, onDid, onSave, onLater, onNever }) {
+// Says what was recorded: the days it wasn't ticked, what you already logged on
+// those days (your moods, feelings, and any note about eating), any condition
+// logged on two or more of them, and what Bloom noticed over the last month.
+// Then asks whether it happened. "I had it" ticks those days off; "I've been
+// skipping it" asks what you make of it, in your own words if you want, and
+// offers to put the meal on your weekdays. It does not ask for a mood: you
+// logged those on the days themselves, and a mood given here would be filed
+// as today's.
+// "11 AM", "12:30 PM": a clock time without ":00".
+const hourOf = (t) => fmt12(t).replace(':00 ', ' ')
+// remind: { on, from, to } for lunch only: Bloom can ask you to go have it in
+// the first free stretch between those times.
+function PatternSheet({ ask, today, remembered = false, remind = null, onHad, onSave, onRemind, onRemember, onLater, onNever }) {
   const [skipping, setSkipping] = useState(false)
-  const [value, setValue] = useState({ mood: null, emotions: [], note: '' })
+  // The days you tap as "I had it", and the ones already saved that way.
+  const [had, setHad] = useState(() => new Set())
+  const [saved, setSaved] = useState(() => new Set())
+  const flip = (date) => setHad(h => { const x = new Set(h); if (x.has(date)) x.delete(date); else x.add(date); return x })
+  const [read, setRead] = useState('')
+  const [reminding, setReminding] = useState(false)
+  const [kept, setKept] = useState(remembered)
   const n = ask.misses.length
   // A breakfast or lunch with nothing that says you had it (lib/meals.js),
   // rather than a task left unticked.
@@ -853,13 +984,43 @@ function PatternSheet({ ask, today, options, onDid, onSave, onLater, onNever }) 
   const meal = String(ask.title || '').toLowerCase()
   const dayOf = (date) => (date === today ? 'Today' : new Date(date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }))
   const short = (date) => (date === today ? 'today' : new Date(date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short' }))
+  const longDay = (ms) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  const logged = new Map((ask.logged || []).map(l => [l.date, l]))
+  const anyLogged = (ask.logged || []).some(l => l.moods.length || l.emotions.length || l.notes.length)
+  const moodsLine = (l) => {
+    const m = l.moods.length > 4 ? [...l.moods.slice(0, 4), '…'] : l.moods
+    return [m.join(', '), l.emotions.slice(0, 4).join(', ')].filter(Boolean).join(' · ')
+  }
+  const dateOf = (m) => m.date || dayKeyOf(m.startMs)
+  const picked = ask.misses.filter(m => had.has(dateOf(m)) && !saved.has(dateOf(m)))
+  const left = ask.misses.filter(m => !had.has(dateOf(m)))
+  const saveHad = () => {
+    if (!picked.length) return
+    const last = left.length === 0
+    onHad(picked, last)
+    setSaved(new Set([...saved, ...picked.map(dateOf)]))
+    // Days still unticked: on to what you make of them.
+    if (!last) setSkipping(true)
+  }
   return (
     <div className="mind-scrim">
       <div className="mind-sheet" role="dialog" aria-label={`${ask.title}, the last ${ask.of} days`} data-testid="pattern-sheet">
         <div className="mind-kicker">{slot ? `The last ${ask.of} days` : `The last ${ask.of} times`}</div>
         <div className="mind-title">{slot ? `No ${meal} recorded on ${n} of your last ${ask.of} days.` : `${ask.title} wasn’t ticked off on ${n} of its last ${ask.of} days.`}</div>
-        <ul className="mind-list" data-testid="pattern-days">
-          {ask.misses.map(m => <li key={m.key || m.date}><span>{dayOf(m.date)}</span>{!slot && <b>{fmtClock(m.startMs)}</b>}</li>)}
+        <ul className="mind-list pattern-days" data-testid="pattern-days">
+          {ask.misses.map(m => {
+            const l = logged.get(dateOf(m))
+            return (
+              <li key={m.key || m.date}>
+                <button type="button" className={`pattern-tick ${had.has(dateOf(m)) ? 'on' : ''}`} role="checkbox" aria-checked={had.has(dateOf(m))}
+                  aria-label={`${slot ? `Had ${meal}` : `Did ${ask.title}`} on ${dayOf(dateOf(m))}`} data-testid="pattern-tick"
+                  disabled={saved.has(dateOf(m)) || skipping} onClick={() => flip(dateOf(m))}>{had.has(dateOf(m)) ? '✓' : ''}</button>
+                <span>{dayOf(dateOf(m))}</span>{!slot && <b>{fmtClock(m.startMs)}</b>}
+                {anyLogged && l && <em className="pattern-logged" data-testid="pattern-logged">{moodsLine(l) || 'No check-in'}</em>}
+                {l && l.notes.slice(0, 2).map((t, i) => <q key={i} className="pattern-note" data-testid="pattern-note">{t.length > 140 ? t.slice(0, 140) + '…' : t}</q>)}
+              </li>
+            )
+          })}
         </ul>
         {slot && <div className="mind-sub" data-testid="pattern-how">Bloom counts a meal when you tick it off, when your places log eating out, or when you write that you had it.</div>}
         {ask.meal && ask.clockTicked > 0 && (
@@ -868,24 +1029,72 @@ function PatternSheet({ ask, today, options, onDid, onSave, onLater, onNever }) 
         {ask.conditions.length > 0 && (
           <div className="mind-sub" data-testid="pattern-conditions">Also logged on those days: {ask.conditions.map(c => `${c.name} (${c.dates.map(short).join(', ')})`).join('; ')}.</div>
         )}
+        {ask.link && (
+          <div className="pattern-link" data-testid="pattern-link">
+            <div className="mind-sub"><b>Over the last month.</b> {ask.link.text}</div>
+            {kept
+              ? <div className="mind-sub" data-testid="pattern-kept">Kept in your memories.</div>
+              : <button type="button" className="mind-link" data-testid="pattern-remember" onClick={() => { onRemember(ask.link); setKept(true) }}>That’s right, remember it</button>}
+          </div>
+        )}
+        {ask.before?.read && (
+          <div className="mind-sub" data-testid="pattern-before">Last time, on {longDay(ask.before.at)}, you wrote: “{ask.before.read}”</div>
+        )}
         {!skipping ? (
           <>
-            <div className="mind-ask">{slot ? `Did you have ${meal} on those days?` : 'Did you have it on those days?'}</div>
-            <button type="button" className="mind-did wide" data-testid="pattern-did" onClick={onDid}>{slot && ask.noTask ? '✓ Yes, I didn’t log it' : '✓ I had it. Tick them off'}</button>
-            <button type="button" className="rail-log" data-testid="pattern-skipping" onClick={() => setSkipping(true)}>No, I’ve been skipping it</button>
+            <div className="mind-ask">{slot ? `Did you have ${meal} on any of those days?` : 'Did you do it on any of those days?'} <span>tap the days you did</span></div>
+            {picked.length > 0 ? (
+              <button type="button" className="mind-did wide" data-testid="pattern-had" onClick={saveHad}>
+                ✓ Save: {slot ? 'had it' : 'did it'} {left.length === 0 ? `on all ${n} days` : picked.length === 1 ? 'that day' : `on those ${picked.length} days`}
+              </button>
+            ) : (
+              <button type="button" className="mind-did wide" data-testid="pattern-did" onClick={() => { setHad(new Set(ask.misses.map(dateOf))); onHad(ask.misses, true) }}>✓ {slot ? 'I had it' : 'I did it'} on all of them</button>
+            )}
+            {picked.length === 0 && <button type="button" className="rail-log" data-testid="pattern-skipping" onClick={() => setSkipping(true)}>No, I’ve been skipping it</button>}
           </>
         ) : (
           <>
-            <div className="mind-ask">How are you doing?</div>
-            <MoodPick value={value} onChange={setValue} options={options} whyPlaceholder="What’s been getting in the way? (only if you want to)" />
-            <button type="button" className="rail-log" data-testid="pattern-save" onClick={() => onSave(value)}>
-              {value.mood == null ? 'Done' : 'Save'}
+            <div className="mind-ask">What do you make of it? <span>optional</span></div>
+            <textarea className="rail-note" rows={3} value={read} maxLength={1000} data-testid="pattern-read"
+              placeholder="What you think of it, and what’s been going on, if you want to say."
+              onChange={e => setRead(e.target.value)} />
+            {remind && (reminding
+              ? <div className="mind-sub" data-testid="pattern-reminding">{ask.title} is in your saved tasks. Between {hourOf(remind.from)} and {hourOf(remind.to)}, when nothing is on your timeline for 20 minutes and no {meal} is recorded yet, Bloom will ask if you want to go have it.</div>
+              : !remind.on && (
+                <div className="pattern-plan">
+                  <div className="mind-ask">Make time for {meal}? <span>optional</span></div>
+                  <button type="button" className="mind-did wide" data-testid="pattern-remind" onClick={() => { onRemind(); setReminding(true) }}>Remind me when I’m free, {hourOf(remind.from)}–{hourOf(remind.to)}</button>
+                </div>
+              ))}
+            <button type="button" className="rail-log" data-testid="pattern-save" onClick={() => onSave({ read: read.trim(), remind: reminding })}>
+              {read.trim() ? 'Save' : 'Done'}
             </button>
           </>
         )}
         <div className="mind-links">
           <button type="button" className="mind-link" data-testid="pattern-later" onClick={onLater}>Not now</button>
           <button type="button" className="mind-link" data-testid="pattern-never" onClick={onNever}>Don’t ask about {slot ? meal : ask.title}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── Lunch, while you're free ───────────────────────────────────
+// Says what Bloom sees (nothing timed until then, no lunch recorded yet) and
+// offers the saved Lunch. "I already had it" records it for the day.
+function LunchSheet({ gap, onGo, onHad, onLater, onNever }) {
+  return (
+    <div className="mind-scrim">
+      <div className="mind-sheet" role="dialog" aria-label="Lunch" data-testid="lunch-sheet">
+        <div className="mind-kicker">Lunch</div>
+        <div className="mind-title">Nothing on your timeline until {fmtClock(gap.endMs)}.</div>
+        <div className="mind-sub">No lunch recorded today.</div>
+        <button type="button" className="rail-log" data-testid="lunch-go" onClick={onGo}>Go have lunch</button>
+        <button type="button" className="mind-did wide" data-testid="lunch-had" onClick={onHad}>✓ I already had it</button>
+        <div className="mind-links">
+          <button type="button" className="mind-link" data-testid="lunch-later" onClick={onLater}>Not now</button>
+          <button type="button" className="mind-link" data-testid="lunch-never" onClick={onNever}>Not today</button>
         </div>
       </div>
     </div>
@@ -1135,7 +1344,7 @@ const stateWord = (s) => STATE_WORDS[s] || STATE_WORDS.unknown
 // A reason, cut to chip length: the bracketed detail and lead-in words go (the full sentence is the chip's title).
 const shortWhy = (t) => String(t).replace(/\s*\([^)]*\)\s*$/, '').replace(/^You logged /, '').replace(/^Played /, '')
 
-function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = [], web = {}, webSource = null, onWebSource, music = {}, songTags = {}, onTagSong, lastfm, musicNote, onSyncMusic, onLastfm, phases = {}, fixes = {}, nights = [], onNightFix, onPhase, onRules, onMorning, onGoodnight, liftLines = null, onLiftLines }) {
+function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = [], web = {}, webSource = null, onWebSource, music = {}, songTags = {}, onTagSong, lastfm, musicNote, onSyncMusic, onLastfm, phases = {}, fixes = {}, nights = [], onNightFix, onPhase, onRules, onLunchOn, onMorning, onGoodnight, liftLines = null, onLiftLines }) {
   const [open, setOpen_] = useState(() => { try { return localStorage.getItem('bloom_mind_open') === '1' } catch { return false } })
   const setOpen = (v) => { setOpen_(v); try { localStorage.setItem('bloom_mind_open', v ? '1' : '0') } catch {} }
   const [settings, setSettings] = useState(false)
@@ -1259,7 +1468,7 @@ function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = []
             {details && (!musicOn || !webSource) && <button type="button" className="mind-ghost" data-testid="music-connect" onClick={() => { setSettings(!musicOn ? 'music' : 'web') }}>＋ Connect {[!musicOn && 'music', !webSource && 'websites'].filter(Boolean).join(' · ')}</button>}
             {<button type="button" className="mind-ghost icon" data-testid="mind-settings" aria-label={settings ? 'Hide settings' : 'Settings'} aria-expanded={settings} onClick={() => setSettings(v => !v)}>⚙ Settings</button>}
           </div>
-          {settings && <MindSettings focus={settings} rules={rules} onRules={onRules} onGoodnight={onGoodnight} liftLines={liftLines} onLiftLines={onLiftLines} lastfm={lastfm} musicNote={musicNote} onSyncMusic={onSyncMusic} onLastfm={onLastfm} webSource={webSource} onWebSource={onWebSource} />}
+          {settings && <MindSettings focus={settings} rules={rules} onRules={onRules} onLunchOn={onLunchOn} onGoodnight={onGoodnight} liftLines={liftLines} onLiftLines={onLiftLines} lastfm={lastfm} musicNote={musicNote} onSyncMusic={onSyncMusic} onLastfm={onLastfm} webSource={webSource} onWebSource={onWebSource} />}
         </div>
       )}
     </section>
@@ -1333,7 +1542,7 @@ function LiftWords({ liftLines, onLiftLines }) {
     </div>
   )
 }
-function MindSettings({ rules, onRules, onGoodnight, liftLines = null, onLiftLines, lastfm, musicNote, onSyncMusic, onLastfm, webSource, onWebSource, focus = null }) {
+function MindSettings({ rules, onRules, onLunchOn = () => {}, onGoodnight, liftLines = null, onLiftLines, lastfm, musicNote, onSyncMusic, onLastfm, webSource, onWebSource, focus = null }) {
   const [open, setOpen] = useState(typeof focus === 'string' ? focus : null)
   const panel = useRef(null)
   useEffect(() => {
@@ -1344,17 +1553,21 @@ function MindSettings({ rules, onRules, onGoodnight, liftLines = null, onLiftLin
   }, [focus])
   const [mantra, setMantra] = useState(rules.mantra)
   const [words, setWords] = useState(rules.studyWords.join(', '))
-  const asks = ['askCheckins', 'askMissed', 'askLate', 'askBody', 'askApps', 'askLateNights'].filter(k => rules[k]).length
+  const asks = ['askCheckins', 'askMissed', 'lunchNudge', 'askLate', 'askBody', 'askApps', 'askLateNights'].filter(k => rules[k]).length
   const pm = rules.nightReportHour > 12 ? rules.nightReportHour - 12 : rules.nightReportHour
   const webSum = webStatus(webSource).word
   const musicSum = lastfm?.lb ? `ListenBrainz · ${lastfm.lb}` : 'Not connected'
   const go = (id) => setOpen(id)
   return (
     <div className="mind-settings" data-testid="mind-settings-panel" ref={panel}>
-      <Section id="ask" open={open} onOpen={go} testid="ms-ask" title="Check-ins" summary={`${asks} of 6 on`}>
+      <Section id="ask" open={open} onOpen={go} testid="ms-ask" title="Check-ins" summary={`${asks} of 7 on`}>
         <Toggle on={rules.askCheckins} onChange={v => onRules({ askCheckins: v })}
           more="When the day gives a reason: late phone use, long video, back from the gym, nothing logged, or up too late for tomorrow.">Mood check-ins</Toggle>
         <Toggle on={rules.askMissed} onChange={v => onRules({ askMissed: v })}>After a missed plan</Toggle>
+        <Toggle on={rules.lunchNudge} onChange={v => (v ? onLunchOn() : onRules({ lunchNudge: false }))}
+          more="Lunch is kept as a saved task. Until lunch is recorded, Bloom asks you to go have it in the first 20 minutes with nothing on your timeline between these times."
+          extra={<span className="mind-times"><input type="time" className="mind-time" value={rules.lunchFrom} aria-label="Lunch from" data-testid="ms-lunch-from" onChange={e => e.target.value && onRules({ lunchFrom: e.target.value })} />
+            <input type="time" className="mind-time" value={rules.lunchTo} aria-label="Lunch until" data-testid="ms-lunch-to" onChange={e => e.target.value && onRules({ lunchTo: e.target.value })} /></span>}>Lunch when I’m free</Toggle>
         <Toggle on={rules.askLate} onChange={v => onRules({ askLate: v })}>When I arrive late</Toggle>
         <Toggle on={rules.askBody} onChange={v => onRules({ askBody: v })}
           more="Asks how your body feels after a low mood, or when the day shows a rough pattern: late-night phone, hours of video, little sleep, missed plans.">Body check after a rough day</Toggle>

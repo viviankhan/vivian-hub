@@ -1256,6 +1256,12 @@ export default function App() {
     }
     return n
   }, [commitments, commitmentMeta, recurringTasksEnriched, recurringExceptions, completions, dayEditsVer])   // eslint-disable-line react-hooks/exhaustive-deps
+  // Untimed things on a day that are ticked off ("Breakfast" added from Bloom's
+  // meal question, say). scheduledOn leaves them out; the meal question needs them.
+  const doneUntimedOn = useCallback((date) => commitments
+    .filter(c => c.date === date && !c.time && (c.done || completions[c.id]))
+    .map(c => ({ key: `${date}_${c.id}`, id: c.id, kind: 'commitment', date, title: c.text || '', startMs: NaN, done: true, assumed: false, hasRecord: true })),
+  [commitments, completions])
   const locReview = useMemo(() => {
     if (loading || !placeEventsRead) return []
     const tasks = [dayKey(medNow - 86400000), dayKey(medNow)].flatMap(locatedTasksOn)
@@ -2440,7 +2446,9 @@ export default function App() {
     scheduledOn, planVer, placeStops, placeEvents,
     checkins: wlCheckins, persistCheckins: persistWlCheckins,
     effects: wlEffects, episodes: wlEpisodes, persistEpisodes: persistWlEpisodes, log,
-    addTask: (c) => addCommitment(c, { silent: true }), openUntimedOn,
+    addTask: (c) => addCommitment(c, { silent: true }), openUntimedOn, doneUntimedOn,
+    // Lunch is kept as a saved task when Bloom is asked to remind you of it.
+    savedTasks: taskTemplates, addSaved: addTaskTemplate,
     emotionPrefs: wlEmotions, timeLogs, addTimeLog: addTimeLog,
     // "It did happen": tick it, the same as tapping its circle on the timeline.
     markDone: (t) => syncToggle(t.id, t.title, t.cat, t.kind === 'commitment' ? null : t.date, true),
@@ -2893,7 +2901,7 @@ export default function App() {
           emotionPrefs={wlEmotions} persistEmotionPrefs={persistWlEmotions}
           rules={wlRules} persistRules={persistWlRules}
           log={log} onOpenInsights={() => setTab('informatics')} />}
-        {tab==='informatics' && <Informatics key={insightsNonce} stateCard={mindWatch.card} scheduledOn={scheduledOn} placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }} commitments={commitmentsView} recurringTasks={recurringTasksEnriched} completions={completions} log={log} categories={categories} timeLogs={timeLogs} addTimeLog={addTimeLog} deleteTimeLog={deleteTimeLog} wlCheckins={wlCheckins} wlEffects={wlEffects} wlEpisodes={wlEpisodes} placeStops={placeStops} appUse={appUse} />}
+        {tab==='informatics' && <Informatics key={insightsNonce} stateCard={mindWatch.card} memory={mindWatch.memory} scheduledOn={scheduledOn} placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }} commitments={commitmentsView} recurringTasks={recurringTasksEnriched} completions={completions} log={log} categories={categories} timeLogs={timeLogs} addTimeLog={addTimeLog} deleteTimeLog={deleteTimeLog} wlCheckins={wlCheckins} wlEffects={wlEffects} wlEpisodes={wlEpisodes} placeStops={placeStops} appUse={appUse} />}
         {tab==='records'     && <Insights
           folders={trackerFolders} people={trackerPeople} entries={trackerEntries}
           addFolder={addTrackerFolder} updateFolder={updateTrackerFolder} deleteFolder={deleteTrackerFolder}

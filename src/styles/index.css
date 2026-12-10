@@ -2837,3 +2837,33 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .mcat-pill.is-active { background: #E8F1FB; color: #2F5F8F; }
 .mcat-pill.is-overdue { background: #FBE9E7; color: #9A3B32; }
 .mcat-tracker { font-size: 13px; color: var(--forest); text-align: center; margin-top: 6px; }
+
+/* The meal question: what was logged on each of those days under its date, */
+/* what Bloom noticed over the month, and the time to put the meal on weekdays. */
+.mind-list.pattern-days li { flex-wrap: wrap; row-gap: 2px; }
+.mind-list.pattern-days li span { min-width: 92px; padding-top: 3px; }
+.pattern-logged { font-style: normal; color: var(--text); font-size: 13px; flex: 1; min-width: 0; }
+.pattern-note { flex-basis: 100%; padding-left: 102px; font-size: 12.5px; color: var(--muted); font-style: italic; }
+.pattern-link { margin: 10px 0 4px; padding: 10px 12px; border-radius: 12px; background: #fff; border: 1px solid var(--border); }
+.pattern-link .mind-sub { margin: 0; }
+.pattern-link .mind-sub b { color: var(--text); font-weight: 600; }
+.pattern-link .mind-link { margin-top: 6px; padding-left: 0; }
+.pattern-plan { margin-top: 4px; }
+.pattern-plan-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.pattern-plan-row input[type="time"] { border: 1.5px solid var(--border); border-radius: 12px; padding: 7px 10px; font: inherit; font-size: 14px; background: #fff; color: var(--text); }
+.pattern-plan-row .mind-did { margin-left: 0; padding: 8px 12px; font-size: 13px; }
+
+/* Insights → Mind & body: keeping a report as a memory, and the memories kept. */
+.in-remember { display: block; margin-top: 5px; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; font-weight: 600; color: var(--forest); cursor: pointer; }
+.in-kept { display: block; margin-top: 5px; font-size: 12px; color: var(--muted); }
+.in-memories { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.in-memories li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 9px 12px; border-radius: 10px; background: var(--cream); font-size: 12.5px; line-height: 1.45; color: var(--text); }
+.in-memory-span { grid-column: 1 / -1; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.in-forget { align-self: start; border: 0; background: none; padding: 0; font: inherit; font-size: 12px; color: var(--muted); cursor: pointer; }
+/* A day in the meal question you can tap to say you had it that day. */
+.mind-list.pattern-days li { align-items: flex-start; }
+.pattern-tick { width: 22px; height: 22px; flex-shrink: 0; border-radius: 50%; border: 1.5px solid var(--border); background: #fff; color: #fff; font-size: 12px; font-weight: 700; line-height: 1; padding: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.pattern-tick.on { border-color: var(--forest); background: var(--forest); }
+.pattern-tick:disabled { cursor: default; opacity: .75; }
+.pattern-note { padding-left: 134px; }
+.mind-times { display: inline-flex; gap: 6px; }
