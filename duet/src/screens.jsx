@@ -2,6 +2,7 @@
 // activity and settings. Each is one column for a phone, with large buttons and plain text.
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { replyTimes } from './schedule.js'
+import { claudeWaitingLine, usageLines } from './doorbell.js'
 import { makeDraft } from './draft.js'
 import { answeredBy, expectedFrom, replyState } from './replies.js'
 import * as api from './api.js'
@@ -30,8 +31,9 @@ function Group({ title, children }) {
 
 // ---------- Chat ----------
 // The group chat: Vivian, Executive Claude and Executive ChatGPT in one conversation.
-// Her messages go to both unless she picks one. Each executive answers when its next
-// run reads the chat, so the chat says when that is instead of implying it's live.
+// Her messages go to both unless she picks one. Writing to Claude starts Claude straight away
+// once the doorbell is set up; otherwise each executive answers at its next scheduled read,
+// and the chat says when that is instead of implying it's live.
 const IN_CHAT = m => (m.sender === 'vivian' || m.recipient === 'vivian' || m.recipient === 'all')
   && (m.subject || '').toUpperCase() !== 'CHECK-IN OK'
 
@@ -119,7 +121,7 @@ export function Chat({ data, act, go }) {
   const stateOf = m => replyState(m, messages, short)
 
   const lines = waitingOn.map(id => {
-    if (id === 'claude-exec') return times.claude ? `Claude reads the chat next at ${times.claude}.` : 'Claude has no reading time recorded.'
+    if (id === 'claude-exec') return claudeWaitingLine(mine, { wakes: data.wakes, control, nextTime: times.claude })
     if (!times.chatgptSetUp) return "ChatGPT's reading times aren't recorded in DUET yet."
     return times.chatgpt ? `ChatGPT reads it at ${times.chatgpt}${times.chatgptShows ? `, and its answer shows here by ${times.chatgptShows}` : ''}.` : ''
   }).filter(Boolean)
@@ -191,18 +193,28 @@ export function Chat({ data, act, go }) {
 // ---------- Menu ----------
 export function Menu({ data, go }) {
   const asks = data.decisions.filter(d => d.status === 'pending').length
+  const usage = usageLines(data.control)
   const rows = [
+    ['usage', 'Usage', usage.length ? usage.join(' ') : 'No usage figure reported yet'],
     ['needs', 'Needs you', asks ? `${asks} waiting` : 'Nothing waiting'],
     ['projects', 'Projects', `${data.projects.length} projects`],
     ['activity', 'Activity', 'How Claude and ChatGPT are doing, and what happened'],
     ['more', 'Settings', 'Pause, images, backup, sign out'],
   ]
   return rows.map(([k, t, sub]) => (
+    k === 'usage' ? (
+      // Usage is something to read, not a screen to open: last reported figures, with when.
+      <div key={k} className="list-row">
+        <div className="grow"><div className="list-title">{t}</div>
+          {usage.length ? usage.map(l => <div key={l} className="muted small">{l}</div>) : <div className="muted small">{sub}</div>}</div>
+      </div>
+    ) : (
     <button key={k} className="list-row" onClick={() => go(k)}>
       <div className="grow"><div className="list-title">{t}{k === 'needs' && asks ? <span className="dot inline" /> : null}</div>
         <div className="muted small one-line">{sub}</div></div>
       <span className="chev">›</span>
     </button>
+    )
   ))
 }
 

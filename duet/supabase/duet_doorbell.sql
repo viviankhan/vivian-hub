@@ -67,15 +67,18 @@ $$;
 
 create or replace function public.duet_doorbell_ring(o uuid default null) returns boolean
 language plpgsql security definer set search_path = public as $$
-declare who uuid := coalesce(o, public.duet_owner_id());
+declare who uuid := coalesce(o, public.duet_owner_id()); anon text;
 begin
   if who is null or cardinality(public.duet_doorbell_pending(who)) = 0 or not public.duet_doorbell_open(who) then
     return false;
   end if;
+  -- The project's public anon key (the same one the app ships), kept in the vault as
+  -- 'duet_anon_key'. The functions gateway turns away a call with no key at all.
+  select decrypted_secret into anon from vault.decrypted_secrets where name = 'duet_anon_key';
   perform net.http_post(
     url := 'https://fdvfpbhrojniiqqdnoii.supabase.co/functions/v1/duet-doorbell',
     body := '{}'::jsonb,
-    headers := '{"Content-Type": "application/json"}'::jsonb,
+    headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || anon, 'apikey', anon),
     timeout_milliseconds := 20000);
   return true;
 end $$;

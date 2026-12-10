@@ -5,7 +5,8 @@ const ago = min => new Date(Date.now() - min * 60000).toISOString()
 
 export function demoData() {
   return {
-    control: { owner_id: 'demo', paused: false, last_seen_at: ago(300) },
+    control: { owner_id: 'demo', paused: false, last_seen_at: ago(300), usage_pct: 62, usage_noted_at: ago(3600), chatgpt_usage_pct: 35, chatgpt_usage_noted_at: ago(600) },
+    wakes: [],
     projects: [
       { id: 'sample-app', name: 'Sample app', sort: -10, status: 'active', objective: 'A made-up project for the demo.',
         current_state: 'Halfway through.', next_actions: ['Write the next screen'], outstanding: ['One open question'],

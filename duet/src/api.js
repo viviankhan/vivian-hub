@@ -52,7 +52,7 @@ export async function claim() {
 export async function loadAll() {
   if (demo) return { ...structuredClone(demoStore), loadedAt: new Date() }
   const q = t => supabase.from(t)
-  const [control, projects, agents, messages, assignments, items, decisions, briefings, checkins, events] =
+  const [control, projects, agents, messages, assignments, items, decisions, briefings, checkins, events, wakes] =
     await Promise.all([
       q('duet_control').select('*').maybeSingle(),
       q('duet_projects').select('*').order('sort').order('name'),
@@ -64,6 +64,7 @@ export async function loadAll() {
       q('duet_briefings').select('*').order('created_at', { ascending: false }).limit(20),
       q('duet_checkins').select('*').order('finished_at', { ascending: false }).limit(100),
       q('duet_events').select('*').order('created_at', { ascending: false }).limit(200),
+      q('duet_wakes').select('*').order('created_at', { ascending: false }).limit(30),
     ])
   return {
     control: check(control),
@@ -76,6 +77,8 @@ export async function loadAll() {
     briefings: check(briefings),
     checkins: check(checkins),
     events: check(events),
+    // Calls that started Claude right away (the doorbell). Missing table: treat as none.
+    wakes: wakes.error ? [] : wakes.data,
     loadedAt: new Date(),
   }
 }
@@ -169,6 +172,7 @@ export function onMessagesChange(fn) {
   if (demo || !supabase) return () => {}
   const channel = supabase.channel('duet-messages')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'duet_messages' }, () => fn())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'duet_wakes' }, () => fn())
     .subscribe()
   return () => { supabase.removeChannel(channel) }
 }
