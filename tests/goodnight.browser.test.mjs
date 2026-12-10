@@ -419,6 +419,30 @@ for (const [label, tasks, meta, want, not] of [
 }
 
 {
+  // Codex: answered at 12:35 AM, a checklist at 12:30 AM (one-off) or 12:20 AM (repeating) on the next date is tonight's.
+  const ON = { askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }
+  const g = await open({ hour: 24, minute: 35, mind: { rules: { ...ON, wakeTime: '08:00', careItems: ['teeth', 'face'] } } })
+  const p = g.page
+  await p.evaluate(() => {
+    const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+    const c = JSON.parse(localStorage.getItem('vivian_commitments')); c.push({ id:'c-late', text:'Night routine', date:'2026-12-10', time:'00:30', durationMins:10, cat:'', done:false }); set('commitments', c)
+    set('commitment_meta', { 'c-late': { description:'', subtasks:[{ id:'t1', text:'Brush teeth', done:false }] } })
+    set('recurring_tasks_v2', [{ id:'r-late', label:'00:20 — Wind down', freq:'daily', days:[], startDate:'2026-11-01' }])
+    set('recurring_meta', { 'r-late': { freq:'daily', subtasks:[{ id:'f', text:'Wash face' }] } })
+    localStorage.setItem('vivian_last_tab', 'today')
+  })
+  await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500)
+  await p.locator('.rail-blob-btn').dispatchEvent('click'); await p.waitForTimeout(400)
+  await p.getByTestId('rail-sleep-now').dispatchEvent('click'); await p.waitForTimeout(400)
+  for (const id of ['teeth', 'face']) await p.getByTestId('care-' + id).click()
+  await p.getByTestId('care-save').click(); await p.waitForTimeout(600)
+  const cs = await read(p, 'commitments'), comps = await read(p, 'completions') || {}, meta = await read(p, 'commitment_meta')
+  ok('after midnight, the 12:30 AM checklist’s “Brush teeth” is ticked, and nothing extra is added', meta?.['c-late']?.subtasks?.[0]?.done === true && !cs.some(x => /^c-care-teeth-/.test(x.id)), JSON.stringify({ subs: meta?.['c-late']?.subtasks, ids: cs.map(x => x.id) }))
+  ok('and the repeating 12:20 AM checklist is ticked on its own date', comps['2026-12-10_r-late~f'] === true && comps['2026-12-10_r-late'] === true && !comps['2026-12-09_r-late~f'] && !cs.some(x => /^c-care-face-/.test(x.id)), JSON.stringify({ comps, ids: cs.map(x => x.id) }))
+  await g.ctx.close()
+}
+
+{
   // A repeating "Evening routine" whose checklist the routine finishes is ticked too, as on the timeline.
   const ON = { askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }
   const g = await open({ hour: 22, minute: 20, mind: { rules: { ...ON, wakeTime: '07:00', careItems: ['teeth', 'face'] } } })

@@ -2623,6 +2623,9 @@ export default function App() {
     // the time you answered count too, each kept with its own date.
     const next = (() => { const [y, m, d] = date.split('-').map(Number); const n = new Date(y, m - 1, d + 1); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}` })()
     const nextStart = new Date(Number(next.slice(0, 4)), Number(next.slice(5, 7)) - 1, Number(next.slice(8, 10))).getTime()
+    // A checklist on the next date counts like a task there: answered after midnight, up to then.
+    const lateClock = (() => { const d = new Date(at + 30 * 60000); return d.getTime() >= nextStart + 86400000 ? '24:00' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` })()
+    const tonightAt = (day, time) => (day === date ? !(time && time < '12:00') : (day === next && at >= nextStart && !!time && time <= lateClock))
     const lateRows = at >= nextStart ? scheduledOn(next).filter(r => !r.block && r.startMs <= at + 30 * 60000).map(r => ({ ...r, date: next })) : []
     // Timed tasks only from this evening (noon on): a morning "Brush teeth" isn't tonight's.
     const noon = new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)), 12).getTime()
@@ -2642,32 +2645,32 @@ export default function App() {
     for (const c of commitments) {
       // A one-off's checklist lives in its meta, not on the task row.
       const subs = commitmentMetaRef.current[c.id]?.subtasks
-      // Like the timed tasks above: a morning checklist isn't tonight's.
-      if (c.date !== date || !Array.isArray(subs) || (c.time && c.time < '12:00')) continue
+      // Like the timed tasks above: a morning checklist isn't tonight's; one just after midnight is.
+      if (!Array.isArray(subs) || !tonightAt(c.date, c.time)) continue
       const st = subs.find(x => item.match.test(x.text || ''))
       if (!st) continue
       if (st.done) return null
       setCareSubs(c.id, subs.map(x => x.id === st.id ? { ...x, done: true } : x))
       return { kind: 'sub', cid: c.id, sid: st.id }
     }
-    for (const o of recurringOccurrencesForDate(recurringTasksEnriched, date, recurringExceptions)) {
-      if (o._time && o._time < '12:00') continue
+    for (const od of at >= nextStart ? [date, next] : [date]) for (const o of recurringOccurrencesForDate(recurringTasksEnriched, od, recurringExceptions)) {
+      if (!tonightAt(od, o._time)) continue
       const st = (o.subtasks || []).find(x => item.match.test(x.text || ''))
       if (!st) continue
       // Already ticked by you: leave it, and don't claim it, so undoing the answer can't untick it.
       const ticked = (k) => careTicksRef.current[k] ?? !!completions[k]
-      if (ticked(`${date}_${o.id}~${st.id}`)) return null
-      syncToggle(`${o.id}~${st.id}`, st.text, o.cat, date, true, { quiet: true })
-      careTicksRef.current[`${date}_${o.id}~${st.id}`] = true
-      const via = { kind: 'toggle', id: `${o.id}~${st.id}`, label: st.text, cat: o.cat, date }
+      if (ticked(`${od}_${o.id}~${st.id}`)) return null
+      syncToggle(`${o.id}~${st.id}`, st.text, o.cat, od, true, { quiet: true })
+      careTicksRef.current[`${od}_${o.id}~${st.id}`] = true
+      const via = { kind: 'toggle', id: `${o.id}~${st.id}`, label: st.text, cat: o.cat, date: od }
       // Like ticking on the timeline: the last item that applies today ticks the task too.
-      const [y, m, d] = date.split('-').map(Number)
+      const [y, m, d] = od.split('-').map(Number)
       const weekday = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'][new Date(y, m - 1, d).getDay()]
       const applies = (o.subtasks || []).filter(x => x && x.id && (!Array.isArray(x.days) || !x.days.length || x.days.includes(weekday)))
-      if (applies.every(x => ticked(`${date}_${o.id}~${x.id}`)) && !ticked(`${date}_${o.id}`)) {
-        syncToggle(o.id, o.title || o.text, o.cat, date, true, { quiet: true })
-        careTicksRef.current[`${date}_${o.id}`] = true
-        via.parent = { id: o.id, label: o.title || o.text, cat: o.cat, date }
+      if (applies.every(x => ticked(`${od}_${o.id}~${x.id}`)) && !ticked(`${od}_${o.id}`)) {
+        syncToggle(o.id, o.title || o.text, o.cat, od, true, { quiet: true })
+        careTicksRef.current[`${od}_${o.id}`] = true
+        via.parent = { id: o.id, label: o.title || o.text, cat: o.cat, date: od }
       }
       return via
     }

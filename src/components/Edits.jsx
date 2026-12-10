@@ -33,6 +33,7 @@ const EDIT_LOG = [
       'If "Wake up" on your schedule is after your first thing (a call at 7, wake up at 8), it says so ("Your wake-up is set for 8:00 AM. Call with Sam starts at 7:00 AM."), works the bedtime back from the call, and has "Review wake-up"',
       'If tomorrow has plans that overlap, like coffee with Jillian at the same time as lab work, they are listed under "Overlapping plans tomorrow" with "What would you like to do?": "Open" either one (it opens tomorrow at that task) or "Keep both for now". They show even when there is nothing in the morning ("No morning plans")',
       'If tonight’s schedule has a Sleep time that is different, both are shown, with "Review schedule"',
+      'Answering the bedtime questions after midnight: a "Brush teeth" on a checklist set for just after midnight (12:30 AM, say) is now ticked there, on its own date, instead of being added as a separate task',
       'If tomorrow morning needs you in bed earlier than usual, the bedtime reminder comes earlier too',
     ]
   },
