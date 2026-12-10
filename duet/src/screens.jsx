@@ -4,6 +4,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { replyTimes } from './schedule.js'
 import { claudeWaitingLine, usageLines } from './doorbell.js'
 import { makeDraft } from './draft.js'
+import { recognizerFor, joinSpoken, listen } from './voice.js'
 import { answeredBy, expectedFrom, replyState } from './replies.js'
 import * as api from './api.js'
 import { Chip, ago, when, health, label } from './ui.jsx'
@@ -64,6 +65,12 @@ export function Chat({ data, act, go }) {
   const stick = useRef(true)
   const box = useRef(null)
   const sideTalk = localStorage.getItem(sideTalkKey) === 'yes'
+  // The microphone: the phone's own speech recognition, shown only where the browser has it.
+  const Recognizer = recognizerFor(typeof window === 'undefined' ? null : window)
+  const [listening, setListening] = useState(false)
+  const [voiceLine, setVoiceLine] = useState('')
+  const stopVoice = useRef(null)
+  useEffect(() => () => stopVoice.current?.(), [])
 
   const shown = messages.filter(m => IN_CHAT(m) || (sideTalk && m.sender !== 'vivian')).slice(-150)
   const times = replyTimes(agents)
@@ -87,12 +94,34 @@ export function Chat({ data, act, go }) {
     stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
   }
 
+  const fit = el => {
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, 140)}px`
+  }
   const edit = e => {
     setBody(e.target.value)
     setFailed(false)
     draft.current.edited()
-    e.target.style.height = 'auto'
-    e.target.style.height = `${Math.min(e.target.scrollHeight, 140)}px`
+    fit(e.target)
+  }
+
+  // Tap once to speak, tap again to stop. Her words fill the box as she talks; she sends them
+  // herself, so she can fix anything the recognizer got wrong first.
+  const mic = () => {
+    if (listening) { stopVoice.current?.(); return }
+    const before = body
+    setVoiceLine('')
+    setFailed(false)
+    setListening(true)
+    stopVoice.current = listen(Recognizer, {
+      onText: said => {
+        setBody(joinSpoken(before, said))
+        draft.current.edited()
+        requestAnimationFrame(() => fit(box.current))
+      },
+      onEnd: problem => { setListening(false); setVoiceLine(problem); stopVoice.current = null },
+    })
   }
 
   // The draft stays in the box until the database confirms the message, so nothing she
@@ -100,6 +129,7 @@ export function Chat({ data, act, go }) {
   const send = async () => {
     const text = body.trim()
     if (!text || draft.current.busy) return
+    if (listening) stopVoice.current?.()
     setSending(true)
     setFailed(false)
     stick.current = true
@@ -165,6 +195,7 @@ export function Chat({ data, act, go }) {
         })}
       </div>
 
+      {voiceLine && <div className="chat-failed">{voiceLine}</div>}
       {failed && <div className="chat-failed">Not sent. Your message is still here; tap Send to try again.</div>}
       {!failed && lines.length > 0 && <div className="chat-waiting">{lines.map(l => <div key={l}>{l}</div>)}</div>}
 
@@ -182,7 +213,15 @@ export function Chat({ data, act, go }) {
           {to === 'all' ? 'Both' : TO[to]}
         </button>
         <textarea ref={box} rows={1} value={body} enterKeyHint="send" readOnly={sending}
-          onChange={edit} onKeyDown={onKey} placeholder={`Message ${TO[to]}`} />
+          onChange={edit} onKeyDown={onKey} placeholder={listening ? 'Listening…' : `Message ${TO[to]}`} />
+        {Recognizer && (
+          <button className={`mic ${listening ? 'on' : ''}`} aria-label={listening ? 'Stop listening' : 'Speak a message'}
+            aria-pressed={listening} disabled={sending} onPointerDown={e => e.preventDefault()} onClick={mic}>
+            {listening
+              ? <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" /></svg>
+              : <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>}
+          </button>
+        )}
         <button className="send" aria-label="Send" disabled={!body.trim() || sending}
           onPointerDown={e => e.preventDefault()} onClick={send}>{sending ? '…' : '↑'}</button>
       </div>
