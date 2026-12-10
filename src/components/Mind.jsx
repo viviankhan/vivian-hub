@@ -626,14 +626,22 @@ export function useMindWatch({
     end={watchEnd && nightPlan ? nightPlan : null}
     onTomorrow={(what) => { toInbox(what || `What I was doing on ${watchApp}`); answerNightWatch('tomorrow', what) }}
     onUrgent={(what) => { answerNightWatch('urgent', what); setWatchApp(null) }}
-    onPlan={async (what, slot, moves) => {
+    onPlan={async (what, moves, slotFor) => {
       // Only after you confirmed them: the tasks you chose move to tomorrow's
-      // Inbox (a repeating one is skipped tonight). → the ones that failed.
+      // Inbox (a repeating one is skipped tonight). One that didn't save stays
+      // on tonight, and the time is worked out again with it. No time left:
+      // no plan is kept, and the sheet says why.
       const failed = []
-      for (const t of moves) { try { await (putOff ? putOff(t.row, wakeDay) : null) } catch { failed.push(t) } }
+      for (const t of moves) {
+        let ok = false
+        try { ok = putOff ? (await putOff(t.row, wakeDay)) !== false : false } catch { ok = false }
+        if (!ok) failed.push(t)
+      }
+      const slot = slotFor(failed)
+      if (!(slot && slot.mins > 0)) return { failed, slot: null }
       saveMind(m => ({ ...m, nightPlan: { date: tonight.date, what: what || watchApp, app: watchApp, untilMs: slot.untilMs, bedMs: tonight.bedMs } }))
       answerNightWatch('planned', what, { ms: slot.untilMs, label: fmtClock(slot.untilMs) })
-      return failed
+      return { failed, slot }
     }}
     onEnded={(done) => {
       // Either way the server is told, so it stops checking in tonight. Not done: it waits in the Inbox.
@@ -973,8 +981,14 @@ function NightWatchSheet({ app, day, now, tonight, lengths = {}, unsaved = false
     if (step === 'done-plan') return (<>
       <div className="mind-ask" data-testid="night-plan">{planWords(result.slot, result.thing, tonight.bedMs)}</div>
       {result.moved.length > 0 && <p className="mind-sub" data-testid="night-moved">{result.moved.map(t => t.row.kind === 'recurring' ? `Tonight’s ${t.title} is skipped.` : `${t.title} is in your Inbox for ${dayLabel(day)}.`).join(' ')}</p>}
-      {result.failed.length > 0 && <p className="mind-sub" data-testid="night-failed">Couldn’t change {listWords(result.failed.map(t => t.title))}. It’s still on tonight.</p>}
+      {result.failed.length > 0 && <p className="mind-sub" data-testid="night-failed">Couldn’t change {listWords(result.failed.map(t => t.title))}, so {result.failed.length === 1 ? 'it’s' : 'they’re'} still on tonight. The time above includes {result.failed.length === 1 ? 'it' : 'them'}.</p>}
       <p className="mind-note">Bloom will remind you at {fmtClock(result.slot.untilMs)}.</p>
+    </>)
+    if (step === 'failed') return (<>
+      <div className="mind-ask" data-testid="night-failed">Couldn’t change {listWords(result.failed.map(t => t.title))}, so there’s no time left for {result.thing} before bed.</div>
+      {result.moved.length > 0 && <p className="mind-sub" data-testid="night-moved">{result.moved.map(t => t.row.kind === 'recurring' ? `Tonight’s ${t.title} is skipped.` : `${t.title} is in your Inbox for ${dayLabel(day)}.`).join(' ')}</p>}
+      <button type="button" className="rail-log" data-testid="night-tomorrow" onClick={toInbox}>Put it in my Inbox for tomorrow</button>
+      <button type="button" className="rail-log gn-no" data-testid="night-back" onClick={() => setStep('ask')}>Go back</button>
     </>)
     if (step === 'make') return (<>
       <div className="mind-ask" data-testid="night-preview">{slot.mins > 0 ? `${slot.shower ? 'Shower first, then ' : ''}${thing} until ${fmtClock(slot.untilMs)}.` : `That leaves no time for ${thing} before bed.`}</div>
@@ -991,7 +1005,12 @@ function NightWatchSheet({ app, day, now, tonight, lengths = {}, unsaved = false
       )}
       {nameField}
       <button type="button" className="rail-log" data-testid="night-confirm-plan" disabled={!(slot.mins > 0)}
-        onClick={async () => { const s = slot, m = moves, w = what.trim(); const failed = await onPlan(w, s, m); setResult({ slot: s, thing: w || app, moved: m.filter(t => !failed.includes(t)), failed }); setStep('done-plan') }}>Confirm plan</button>
+        onClick={async () => {
+          const m = moves, w = what.trim(), keep = later.filter(t => !moving.has(t.id))
+          const r = await onPlan(w, m, (failed) => nightSlot(tonight, now, [...keep, ...failed].sort((a, b) => a.row.startMs - b.row.startMs)))
+          setResult({ slot: r.slot, thing: w || app, moved: m.filter(t => !r.failed.includes(t)), failed: r.failed })
+          setStep(r.slot ? 'done-plan' : 'failed')
+        }}>Confirm plan</button>
       <button type="button" className="rail-log gn-no" data-testid="night-back" onClick={() => setStep('ask')}>Go back</button>
     </>)
     if (step === 'keep') return (<>

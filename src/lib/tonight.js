@@ -76,11 +76,18 @@ export function tonightLeft({ now, bedMs, rows = [], items = BEDTIME_CARE, recor
     const mins = planned ? Math.round((planned.endMs - planned.startMs) / MIN) : (lengths[id]?.mins ?? CARE_MINS[id])
     care.push({ id, title: CARE_TODO[id], mins, ...(planned ? { row: planned } : {}) })
   }
+  const accounted = (t) => {
+    const c = tracked(t.title)
+    if (!c || !BEDTIME_CARE.includes(c.id)) return false
+    const r = care.find(x => x.id === c.id)
+    return r ? r.row === t : true
+  }
   const tasks = []
   for (const t of rows) {
     if (!t || isDone(t) || t.block || !Number.isFinite(t.startMs) || !Number.isFinite(t.endMs)) continue
-    // A routine task you track is counted above; one you don't track is a task like any other.
-    if (tracked(t.title) || SLEEPISH.test(String(t.title || '')) || String(t.cat || '').toLowerCase() === 'sleep') continue
+    // A routine task counted above (or ticked in the routine) isn't counted twice;
+    // anything else, a second shower or a Dinner the bedtime routine doesn't cover, is a task.
+    if (accounted(t) || SLEEPISH.test(String(t.title || '')) || String(t.cat || '').toLowerCase() === 'sleep') continue
     if (t.startMs >= bedMs || t.endMs <= now) continue
     // What is left of it, even past bedtime: the overrun shows in freeMins.
     const mins = Math.round((t.endMs - Math.max(t.startMs, now)) / MIN)

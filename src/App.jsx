@@ -1615,12 +1615,15 @@ export default function App() {
   // cloud-synced and every view reads it, skipping on Today/Week/Calendar hides
   // that occurrence everywhere. Unskip restores it. Also drops any completion
   // that was recorded for the now-hidden instance so it can't linger.
+  // → a promise of whether the skip was saved (Tonight waits on it before saying so).
   const skipRecurringOccurrence = useCallback((recurringId, date, opts = {}) => {
     const key = occKey(recurringId, date)
+    let settle = null
+    const saved = new Promise(r => { settle = r })
     setRecurringExceptions_(prev => {
-      if (prev[key]) return prev
+      if (prev[key]) { settle(true); return prev }
       const next = { ...prev, [key]: true }
-      setRecurringExceptions(next).catch(reportSaveError)
+      setRecurringExceptions(next).then(() => settle(true), e => { reportSaveError(e); settle(false) })
       return next
     })
     if (!opts.silent) pushUndo('removed a repeating task for the day', () => unskipRecurringOccurrence(recurringId, date))
@@ -1632,6 +1635,7 @@ export default function App() {
       setCompletion(compKey, false).catch(reportSaveError)
       return n
     })
+    return saved
   }, [])
   const unskipRecurringOccurrence = useCallback((recurringId, date) => {
     const key = occKey(recurringId, date)
@@ -2116,7 +2120,8 @@ export default function App() {
         : ((Array.isArray(beforeMeta.cats) && beforeMeta.cats.length) ? beforeMeta.cats : (after.cat ? [after.cat] : []))
       const nextValues = recordValues !== undefined ? (recordValues || {}) : (beforeMeta.recordValues || {})
       recordTask({ id, text: after.text, date: after.date, durationMins: after.durationMins }, nextCats, nextValues)
-    } catch (e) { reportSaveError(e) }
+      return true
+    } catch (e) { reportSaveError(e); return false }   // → whether it was saved (Tonight waits on it)
   }, [])
   const deleteCommitment = useCallback(async (id, opts = {}) => {
     // Snapshot what we're removing so Ctrl+Z can put it back exactly.

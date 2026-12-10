@@ -46,6 +46,23 @@ eq('meds confirmed in the dose check are not still to do', tonightLeft({ now, be
 eq('an open evening dose still is', tonightLeft({ now, bedMs, rows: [], items: ['meds'], lengths, medsDone: false }).care.map(c => c.title), ['Meds'])
 eq('a task ticked ahead by the clock is still to do', tonightLeft({ now, bedMs, rows: [{ ...rows[0], done: true, assumed: true }], items: [], lengths }).tasks.map(t => t.title), ['MCAT study'])
 
+{
+  // Codex: Dinner and Workout are tracked, but not part of the bedtime routine, so scheduled ones are tasks.
+  const n9 = at(9, 21), b11 = at(9, 23)
+  const r = tonightLeft({ now: n9, bedMs: b11, items: ['dinner', 'workout', 'shower'], lengths, rows: [
+    { id: 'd', title: 'Dinner', startMs: at(9, 21, 15), endMs: at(9, 21, 45), done: false },
+    { id: 'g', title: 'Gym', startMs: at(9, 22), endMs: at(9, 22, 45), done: false },
+  ] })
+  eq('a scheduled Dinner and Workout count as tonight’s tasks', r.tasks.map(t => [t.title, t.mins]), [['Dinner', 30], ['Gym', 45]])
+  eq('and take their time', r.freeMins, 120 - 75 - 20)
+  const two = tonightLeft({ now: n9, bedMs: b11, items: ['shower'], lengths, rows: [
+    { id: 's1', title: 'Shower', startMs: at(9, 21, 30), endMs: at(9, 21, 50), done: false },
+    { id: 's2', title: 'Shower', startMs: at(9, 22, 30), endMs: at(9, 22, 45), done: false },
+  ] })
+  eq('a second Shower is not dropped', [two.care.map(c => c.row?.id), two.tasks.map(t => t.id)], [['s1'], ['s2']])
+  eq('a Shower ticked in the routine is not counted again', tonightLeft({ now: n9, bedMs: b11, items: ['shower'], record: { shower: { done: true } }, lengths, rows: [
+    { id: 's1', title: 'Shower', startMs: at(9, 21, 30), endMs: at(9, 21, 50), done: false }] }).tasks, [])
+}
 const mid = at(10, 0), bed30 = at(10, 0, 30)
 const late = tonightLeft({ now: mid, bedMs: bed30, rows: [{ id: 'l', title: 'Grant draft', startMs: at(10, 0, 20), endMs: at(10, 1, 20), done: false }], items: [], lengths })
 eq('a task running past bed counts in full, and shows the overrun', [late.tasks[0].mins, late.tasks[0].pastBed, late.freeMins], [60, 50, -30])
