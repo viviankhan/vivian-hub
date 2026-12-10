@@ -12,6 +12,7 @@ import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
 import { elsewhereDuring } from '../lib/placeLog.js'
 import { isFixed, fixedFor, arrivalShifts, wakeShifts, saneMoves, behindPlan } from '../lib/fixed.js'
+import { slideTargets, followersOf, closeGapTargets } from '../lib/slideDay.js'
 import { findClashes, planClashFix, clashesForTime, keepKey } from '../lib/clashes.js'
 import { morningRunIn, morningKeepKey, holdsItsTime } from '../lib/morningFit.js'
 import { placeOf, isTimerStep, findPlaceClashes, canShareTime } from '../lib/placeClash.js'
@@ -261,7 +262,7 @@ function ShiftToast({ result, onClose }) {
   return (
     <div style={{position:'fixed',bottom:100,left:'50%',transform:'translateX(-50%)',background:'var(--forest)',color:'var(--green-light)',borderRadius:12,padding:'12px 18px',maxWidth:340,width:'90%',zIndex:200,boxShadow:'0 8px 32px rgba(0,0,0,.3)',fontSize:12,lineHeight:1.6}}>
       <div style={{fontWeight:700,marginBottom:4}}>⏱ Schedule shifted</div>
-      {result.shifted>0&&<div>✓ {result.shifted} task{result.shifted>1?'s':''} moved forward</div>}
+      {result.shifted>0&&<div>✓ {result.shifted} task{result.shifted>1?'s':''} moved</div>}
       {result.committed>0&&<div>📋 {result.committed} task{result.committed>1?'s':''} moved to tomorrow (ran past midnight)</div>}
       {result.dropped>0&&<div>↷ {result.dropped} repeating task{result.dropped>1?'s':''} taken off today. {result.dropped>1?'They are':'It is'} on tomorrow already.</div>}
       {result.fixed>0&&<div>📌 {result.fixed} fixed task{result.fixed>1?'s':''} (class/meeting) left in place</div>}
@@ -3246,6 +3247,10 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   }
 
   // ── Shift whole day to new start ─────────────────────────────
+  // The first open task starts at the new time and everything after it that
+  // isn't pinned moves by the same amount, Work and other blocks included
+  // (they used to stay behind). Moving later, a task that would land on
+  // something pinned steps to just after it (lib/slideDay.js).
   const handleShiftDay = (newStartTime) => {
     if (!newStartTime) return
     const [h, m] = newStartTime.split(':').map(Number)
@@ -3259,40 +3264,12 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
 
     const earliestMins = timedUndone[0]._mins
     const offset = newStartMins - earliestMins
-
-    const newOverrides = { ...timeOverrides }
-    const prevOverrides = timeOverrides                 // for Undo
-    const prevDeleted = deleted
-    const copies = []
-    let shifted = 0, committed = 0, fixed = 0, dropped = 0
-    timedUndone.forEach(task => {
-      if (isFixed(task)) { fixed++; return }
-      const newTime = task._mins + offset
-      if (newTime >= DAY_MINS) {
-        // The day AFTER the one being shifted — not after the wall-clock today.
-        // Read off the clock, a task pushed off the end of any other day (a day
-        // navigated to, or the day still on screen when the app sat open past
-        // midnight) vanished from that day and landed on one the user was
-        // never looking at.
-        const { copyId } = sendOnToTomorrow(task)
-        if (copyId) { copies.push(copyId); committed++ } else dropped++
-      } else {
-        newOverrides[task.id] = newTime
-        shifted++
-      }
-    })
-    setTimeOverrides(newOverrides)
-    localStorage.setItem('vivian_timeshift_' + dateKey, JSON.stringify(newOverrides))
-    setShiftResult({ shifted, committed, dropped, fixed })
     setShiftDayOpen(false)
-    if (pushUndo && (shifted || committed || dropped)) {
-      pushUndo('shifted the day', () => {
-        setTimeOverrides(prevOverrides)
-        localStorage.setItem('vivian_timeshift_' + dateKey, JSON.stringify(prevOverrides))
-        setDeleted(prevDeleted); localStorage.setItem('vivian_deleted_' + dateKey, JSON.stringify(prevDeleted))
-        copies.forEach(id => deleteCommitment && deleteCommitment(id))
-      })
-    }
+    if (!offset) return
+    const items = slideItems().filter(x => x.isBlock || timedUndone.some(t => t.id === x.id))
+    const ids = followersOf(items, { from: earliestMins })
+    const targets = offset > 0 ? slideTargets(items, ids, offset) : null
+    if (ids.length) applyTimeShift({ id: timedUndone[0].id, title: timedUndone[0].title, label: timedUndone[0].label, _mins: earliestMins }, offset, ids, targets)
   }
 
   // A task with no time of its own that a shift pushes past midnight. It comes
@@ -3400,6 +3377,12 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const handleShiftToNow = (pivotTask) => {
     const pivotMins = pivotTask._mins ?? parseTimeMins(pivotTask.label)
     if (pivotMins===null) return
+    // Starting it late: it starts now, and everything after it that isn't
+    // pinned moves down by the same amount, Work included. No list to tick
+    // through; Undo puts it all back. (Starting early still asks, below.)
+    if (isToday && now - pivotMins >= 5 && !pivotTask._slot && !keepsTime(pivotTask)) {
+      if (slideRestLater(pivotTask, pivotMins - 0.5, now - pivotMins, { pivotTo: now })) return
+    }
     const pivotEnd = now + (pivotTask._dur || 0)
     // Everything scheduled at/after the pivot that could move. We KEEP tasks
     // already ticked off here: when you push a routine later (a slower morning),
@@ -3428,8 +3411,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // override. Re-timed routine/block/auto-complete steps drop their explicit
   // check so the checkmark re-derives from the clock — ticked once the new slot
   // has passed, unticked until then.
-  const applyTimeShift = (pivot, delta, selectedIds) => {
-    if (!delta) return
+  const applyTimeShift = (pivot, delta, selectedIds, targets = null) => {
+    if (!delta && !targets) return
     const sel = new Set(selectedIds)
     const overrides = { ...timeOverrides }
     const prevOverrides = timeOverrides
@@ -3452,7 +3435,10 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       .filter(t => sel.has(t.id) && t._mins !== null && !isFixed(t))
       .sort((a, b) => a._mins - b._mins)
       .forEach(t => {
-        const target = t._mins + delta
+        // Where lib/slideDay.js placed it (stepped past something pinned, or
+        // moved up only as far as now); else by the same amount as the rest.
+        const target = (!t._slot && targets && targets[t.id] != null) ? targets[t.id] : t._mins + delta
+        if (target === t._mins) return
         if (target < 0) return
         if (target >= DAY_MINS) {
           // A block that ran off the end of the day just clamps at its old start
@@ -3500,6 +3486,72 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     }
   }
 
+  // ── The rest of the day follows (lib/slideDay.js) ───────────
+  // Vivian (2026-12-10): "as tasks creep down, everything needs to match it
+  // unless it's pinned". The day as slideDay reads it: every timed task and
+  // every block (Work included), each marked pinned when it keeps its time (a
+  // class, a meeting, coffee with Ann, the Fixed time switch) and done when
+  // you ticked it yourself. `skip` leaves one out (the task being moved).
+  const slideItems = (skip = null) => {
+    const out = [], seen = new Set()
+    for (const t of tasksWithStatus) {
+      if (t._mins == null || t._slot || t.id === skip || seen.has(t.id)) continue
+      seen.add(t.id)
+      out.push({ id: t.id, mins: t._mins, dur: t._dur || 0, isBlock: false, keeps: keepsTime(t), done: tickedByHand(t) })
+    }
+    for (const b of blockShiftItems()) {
+      if (b.id === skip || seen.has(b.id)) continue
+      seen.add(b.id)
+      out.push({ id: b.id, mins: b._mins, dur: b._dur || 0, isBlock: true, keeps: keepsTime(b), done: false })
+    }
+    return out
+  }
+  // Running late from `from` by `delta` minutes: everything after it that
+  // isn't pinned or ticked moves down by the same amount, Work included, and
+  // a task that would land on something pinned steps to just after it.
+  const slideRestLater = (pivot, from, delta, { pivotTo = null } = {}) => {
+    if (!(delta > 0)) return false
+    const items = slideItems(pivot.id)
+    const ids = followersOf(items, { from, pivotId: pivot.id })
+    const targets = slideTargets(items, ids, delta)
+    if (pivotTo != null) targets[pivot.id] = pivotTo
+    const sel = pivotTo != null ? [pivot.id, ...ids] : ids
+    if (!sel.length) return false
+    applyTimeShift(pivot, delta, sel, targets)
+    return true
+  }
+  // Something flexible came off the day or got shorter (you deleted Clock
+  // In): what follows it moves up to close the gap, as far as the next pinned
+  // thing and never to before now. `freed` is how many minutes came free,
+  // ending at the task's old end.
+  const closeGapAfter = (task, freed) => {
+    if (!task || task._mins == null || !(freed > 0) || task._slot) return
+    if (keepsTime(task) || tickedByHand(task) || isPastDay) return
+    const at = task._mins + (task._dur || 0)
+    if (isToday && at <= now) return                     // its time had already gone by
+    const items = slideItems(task.id)
+    const targets = closeGapTargets(items, { at, gap: freed, nowMins: isToday ? now : null, skipId: task.id })
+    const ids = Object.keys(targets)
+    if (!ids.length) return
+    applyTimeShift({ id: task.id, title: task.title, label: task.label, _mins: task._mins }, -freed, ids, targets)
+  }
+  // The day's row for a task id, as it stood before an edit or delete.
+  const dayRowOf = (id) => tasksWithStatus.find(t => t.id === id && !t._slot && t._mins != null) || null
+  // Taken off this day: its time comes free (see closeGapAfter).
+  const closeGapFor = (id) => { const row = dayRowOf(id); if (row) closeGapAfter(row, row._dur || 0) }
+  // Its length changed but not its start: longer pushes what comes after it
+  // later, shorter lets it move up.
+  const followLengthChange = (id, newDur) => {
+    const row = dayRowOf(id)
+    if (!row || newDur == null || !Number.isFinite(Number(newDur))) return
+    const change = Number(newDur) - (row._dur || 0)
+    if (!change) return
+    if (change < 0) { closeGapAfter(row, -change); return }
+    if (keepsTime(row) || isPastDay) return
+    const end = row._mins + (row._dur || 0)
+    slideRestLater(row, end - 0.5, change)
+  }
+
   // After a task's time is changed in the editor, offer to slide the rest of its
   // routine along by the same amount. Only routine steps cascade (the common
   // "my morning ran late, push the rest" case); the chooser still lets you reach
@@ -3519,14 +3571,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     // Pushed later: everything after it that isn't fixed (and isn't done)
     // simply moves down by the same amount. No list to tick through; Undo
     // puts it all back. (Pulled earlier still asks, below.)
-    if (delta > 0) {
-      const follow = [
-        ...tasksWithStatus.filter(t => t.id !== pivotId && t._mins !== null && t._mins > pivot._mins && !keepsTime(t) && !tickedByHand(t)),
-        ...blockShiftItems().filter(b => b._mins > pivot._mins && !keepsTime(b)),
-      ]
-      if (follow.length) applyTimeShift(pivot, delta, follow.map(t => t.id))
-      return
-    }
+    if (delta > 0) { slideRestLater(pivot, pivot._mins, delta); return }
     // Later movable tasks by their current position — candidates to slide.
     // Blocks (e.g. "Work") that start after the pivot ride along too, so pushing
     // the morning later can bring Work down with everything else.
@@ -3561,11 +3606,9 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     // Pushed later: what is inside it comes along, and so does everything
     // after it that isn't fixed. Automatic, with Undo.
     if (delta > 0) {
-      const follow = [
-        ...tasksWithStatus.filter(t => t._mins !== null && t._mins >= block.start && !keepsTime(t) && !tickedByHand(t)),
-        ...blockShiftItems().filter(x => x.id !== block.id && x._mins >= block.start && !keepsTime(x)),
-      ]
-      if (follow.length) applyTimeShift({ id: block.id, title: block.label, label: block.label, _mins: block.start, routine: null }, delta, follow.map(t => t.id))
+      // What starts with the block or inside it comes along too, so `from`
+      // sits just before the block's start.
+      slideRestLater({ id: block.id, title: block.label, label: block.label, _mins: block.start, routine: null }, block.start - 0.5, delta)
       return
     }
     // Movable tasks whose start currently lands inside the block's window, plus
@@ -4090,13 +4133,21 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const handleUnschedule = (task) => {
     if (task.isCommitment && updateCommitment) {
       updateCommitment(task.id, { date: null, time: null, durationMins: null })
+      closeGapFor(task.id)
     }
   }
   const handleSaveEdit = (commitment, reminderMins) => {
     const { id, ...changes } = commitment
+    const before = dayRowOf(id)
     if (updateCommitment) updateCommitment(id, changes)
     setItemReminders(id, reminderMins)
     setEditing(null)
+    // Same start, new length: what comes after it follows.
+    if (before && commitment.date === dateKey && commitment.time && hhmmToMins(commitment.time) === before._mins
+      && commitment.durationMins != null && Number(commitment.durationMins) !== (before._dur || 0)) {
+      followLengthChange(id, commitment.durationMins)
+      return
+    }
     // If this moved a routine task's time, offer to slide the rest of the
     // routine along. Read against the pre-update timeline, so `id`'s old time is
     // still the baseline for the delta.
@@ -4117,10 +4168,14 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       localStorage.setItem('vivian_deleted_'+dateKey, JSON.stringify(next))
     }
     if (appendLog&&reason) appendLog({date:dateKey,dateLabel:dayLabel(dateKey),label:`${task.isRecurring?'Skipped':'Deleted'}: ${task.label||task.text} — ${reason}`,tag:'deleted',ts:new Date().toISOString()})
+    // What came after it moves up into the time it leaves (if it wasn't
+    // pinned). After the delete, so the first Undo puts the moves back and the
+    // next brings the task back.
+    closeGapFor(task.id)
   }
   // Delete the whole recurring series (every occurrence, all days).
   const handleDeleteSeries = (task) => {
-    if (task.isRecurring && deleteRecurringTask) deleteRecurringTask(task.id)
+    if (task.isRecurring && deleteRecurringTask) { deleteRecurringTask(task.id); closeGapFor(task.id) }
   }
   // Delete this occurrence and every future one — cap the template's end date at
   // the day before this occurrence, so today and everything after it drop off
@@ -4136,6 +4191,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     x.setDate(x.getDate() - 1)
     const endDate = `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`
     updateRecurringTask(tmpl.id, { ...tmpl, endDate })
+    closeGapFor(task.id)
     if (appendLog) appendLog({ date:dateKey, dateLabel:dayLabel(dateKey), label:`Ended recurring: ${task.label||task.text} — this day onward`, tag:'deleted', ts:new Date().toISOString() })
   }
   const handleReschedule = (task, date, time) => {
@@ -4786,7 +4842,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         onApply={applyAssistantActions} onClose={()=>setPasterOpen(false)} />}
       {editing&&<AddItemModal existing={editing} categories={categories} routines={routines} clashCheck={clashNoteFor} onSave={handleSaveEdit}
         onSaveRecurring={addRecurringTask}
-        onDelete={c=>deleteCommitment&&deleteCommitment(c.id)}
+        onDelete={c=>{ deleteCommitment&&deleteCommitment(c.id); if (c.date === dateKey) closeGapFor(c.id) }}
         onDuplicate={c=>addCommitment&&addCommitment({ ...c, id:'c-'+Date.now(), text:(c.text||'')+' (copy)', done:false, createdAt:new Date().toISOString() })}
         onMoveToThoughts={c=>moveCommitmentToThoughts&&moveCommitmentToThoughts(c)}
         onSaveToSaved={addTaskTemplate ? (c=>saveTaskToSaved(taskTemplates, addTaskTemplate, c)) : null}
@@ -4820,9 +4876,15 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
               !(recurringExceptions || {})[occKey(editingRec.id, occ.date)]) {
             skipRecurringOccurrence(editingRec.id, occ.date)
           }
+          const before = dayRowOf(pivotId)
           if (addCommitment) addCommitment(occ)
           setItemReminders(occ.id, reminderMins)
           setEditingRec(null); setEditingRecDate(null)
+          // Same day and start, new length: what comes after it follows.
+          if (before && occ.date === origDate && origDate === dateKey && newMins === before._mins && occ.durationMins != null) {
+            followLengthChange(pivotId, occ.durationMins)
+            return
+          }
           maybePromptShift(pivotId, newMins)
         }}
         onSaveFuture={(origDate, newSeries, reminderMins)=>{
@@ -4860,7 +4922,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           updateRecurringTask&&updateRecurringTask(saved.id,saved); setEditingRec(null); setEditingRecDate(null)
           if (labelStartMins(t.label) !== ov) maybePromptShift(pivotId, labelStartMins(t.label))
         }}
-        onDeleteOccurrence={date=>{ skipRecurringOccurrence&&skipRecurringOccurrence(editingRec.id, date); setEditingRec(null); setEditingRecDate(null) }}
+        onDeleteOccurrence={date=>{ skipRecurringOccurrence&&skipRecurringOccurrence(editingRec.id, date); if (date === dateKey) closeGapFor(editingRec.id); setEditingRec(null); setEditingRecDate(null) }}
         onDeleteFuture={date=>{
           // End the series the day before this occurrence — today onward drops
           // off, past days stay in history. (endDate is inclusive.)
@@ -4870,6 +4932,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
             const endDate=`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`
             updateRecurringTask(tmpl.id, { ...tmpl, endDate })
           }
+          if (date === dateKey) closeGapFor(editingRec.id)
           setEditingRec(null); setEditingRecDate(null)
         }}
         onDelete={t=>{ deleteRecurringTask&&deleteRecurringTask(t.id); setEditingRec(null); setEditingRecDate(null) }}

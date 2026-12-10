@@ -1,0 +1,138 @@
+// The rest of the day follows (src/lib/slideDay.js): running late slides
+// everything that isn't pinned, Work included; taking a flexible task off
+// lets what follows move up.
+import { fileURLToPath } from 'node:url'
+import { resolve } from 'node:path'
+
+const REPO = fileURLToPath(new URL('..', import.meta.url))
+const S = await import(resolve(REPO, 'src/lib/slideDay.js'))
+let pass = 0, fail = 0
+const eq = (name, got, want) => {
+  const g = JSON.stringify(got), w = JSON.stringify(want)
+  if (g === w) { pass++; console.log('  ok  ', name) } else { fail++; console.log('  FAIL', name, '\n        got ', g, '\n        want', w) }
+}
+const at = (h, m = 0) => h * 60 + m
+
+// Dec 10 as planned at 7:45 AM: drive 8:20, bus 8:25, Work 8:30 to 5:40,
+// Clock In 8:50 inside Work, walk to Bravo 8:55, coffee with Ann 9:00 (pinned),
+// walk back 10:00, email 10:10, class 2:00 (pinned), Baustin 3:30 (pinned).
+const day = () => [
+  { id: 'drive', mins: at(8, 20), dur: 5 },
+  { id: 'bus', mins: at(8, 25), dur: 25 },
+  { id: 'work', mins: at(8, 30), dur: 550, isBlock: true },
+  { id: 'clockin', mins: at(8, 50), dur: 5 },
+  { id: 'walkBravo', mins: at(8, 55), dur: 5 },
+  { id: 'coffee', mins: at(9), dur: 40, keeps: true },
+  { id: 'walkBack', mins: at(10), dur: 10 },
+  { id: 'email', mins: at(10, 10), dur: 20 },
+  { id: 'class', mins: at(14), dur: 85, keeps: true },
+  { id: 'baustin', mins: at(15, 30), dur: 30, keeps: true },
+]
+
+// Running 20 minutes late from the drive.
+{
+  const items = day()
+  const ids = S.followersOf(items, { from: at(8, 20), pivotId: 'drive' })
+  eq('followers: everything after the drive that is not pinned, Work included', ids, ['bus', 'work', 'clockin', 'walkBravo', 'walkBack', 'email'])
+  const t = S.slideTargets(items, ids, 20)
+  eq('bus slides 20 min', t.bus, at(8, 45))
+  eq('Work slides 20 min with everything else', t.work, at(8, 50))
+  eq('Clock In slides 20 min', t.clockin, at(9, 10))
+  eq('the walk to coffee leads into it, so it is not stepped past the coffee', t.walkBravo, at(9, 15))
+  eq('walk back slides by the same 20 (coffee is over by then)', t.walkBack, at(10, 20))
+  eq('email slides by the same 20', t.email, at(10, 30))
+  eq('pinned things are never moved', [t.coffee, t.class, t.baustin], [undefined, undefined, undefined])
+}
+
+// Something ticked by hand stays where it happened.
+{
+  const items = day().map(x => x.id === 'bus' ? { ...x, done: true } : x)
+  const ids = S.followersOf(items, { from: at(8, 20), pivotId: 'drive' })
+  eq('a ticked task does not follow', ids.includes('bus'), false)
+}
+
+// A block already under way (Work since 8:30) does not move when a task
+// inside it runs late.
+{
+  const items = day()
+  const ids = S.followersOf(items, { from: at(10), pivotId: 'walkBack' })
+  eq('Work under way stays', ids.includes('work'), false)
+  eq('email after the walk back follows', ids.includes('email'), true)
+}
+
+// A task pushed onto a pinned thing steps past it, and what was behind it
+// is pushed along so the two don't end up on top of each other.
+{
+  const items = [
+    { id: 'a', mins: at(13, 0), dur: 45 },
+    { id: 'b', mins: at(13, 45), dur: 15 },
+    { id: 'class', mins: at(14), dur: 85, keeps: true },
+    { id: 'c', mins: at(15, 25), dur: 20 },
+  ]
+  const t = S.slideTargets(items, ['a', 'b', 'c'], 30)
+  eq('a lands on class: after it', t.a, at(15, 25))
+  eq('b leads into class (ends at 2:00), so it is not stepped past it', t.b, at(14, 15))
+  eq('c would sit on a, which stepped aside: after a', t.c, at(16, 10))
+}
+
+// Something planned during a pinned thing (notes during class) stays during it.
+{
+  const items = [
+    { id: 'class', mins: at(14), dur: 85, keeps: true },
+    { id: 'notes', mins: at(14, 10), dur: 20 },
+  ]
+  eq('already inside a pinned thing: only slides', S.slideTargets(items, ['notes'], 15).notes, at(14, 25))
+}
+
+// Blocks never step around what is inside them.
+{
+  const items = [
+    { id: 'work', mins: at(8, 30), dur: 550, isBlock: true },
+    { id: 'coffee', mins: at(9), dur: 40, keeps: true },
+  ]
+  eq('Work slides onto coffee without stepping', S.slideTargets(items, ['work'], 40).work, at(9, 10))
+}
+
+// Clock In (9:10, 5 min) deleted: the walk to Bravo at 9:15 moves up to 9:10;
+// coffee is pinned, so nothing after it moves.
+{
+  const items = [
+    { id: 'bus', mins: at(8, 45), dur: 25 },
+    { id: 'work', mins: at(9, 10), dur: 470, isBlock: true },
+    { id: 'walkBravo', mins: at(9, 15), dur: 5 },
+    { id: 'coffee', mins: at(9, 20), dur: 40, keeps: true },
+    { id: 'walkBack', mins: at(10), dur: 10 },
+  ]
+  const t = S.closeGapTargets(items, { at: at(9, 15), gap: 5, nowMins: at(8, 46), skipId: 'clockin' })
+  eq('the walk to Bravo moves up into Clock In\'s time', t, { walkBravo: at(9, 10) })
+}
+
+// Moving up stops at a long free stretch, and never goes before now.
+{
+  const items = [
+    { id: 'chore', mins: at(11), dur: 30 },
+    { id: 'read', mins: at(11, 30), dur: 30 },
+    { id: 'later', mins: at(13), dur: 30 },
+  ]
+  const t = S.closeGapTargets(items, { at: at(11), gap: 30, nowMins: at(10, 45) })
+  eq('the run moves up, the task after an hour free does not', t, { chore: at(10, 45), read: at(11) })
+  eq('nothing moves to before now', t.chore >= at(10, 45), true)
+}
+
+// A block that starts inside the run moves up with it.
+{
+  const items = [
+    { id: 'drive', mins: at(8, 30), dur: 5 },
+    { id: 'bus', mins: at(8, 35), dur: 25 },
+    { id: 'work', mins: at(9), dur: 480, isBlock: true },
+    { id: 'clockin', mins: at(9), dur: 5 },
+  ]
+  const t = S.closeGapTargets(items, { at: at(8, 30), gap: 15, nowMins: at(7) })
+  eq('drive, bus, Work and Clock In all move up 15', t, { drive: at(8, 15), bus: at(8, 20), clockin: at(8, 45), work: at(8, 45) })
+}
+
+// Nothing freed, nothing moves.
+eq('no gap, no moves', S.closeGapTargets([{ id: 'a', mins: 600, dur: 10 }], { at: 590, gap: 0 }), {})
+
+console.log(`\n${pass} passed, ${fail} failed`)
+if (fail) process.exit(1)

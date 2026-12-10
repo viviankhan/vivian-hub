@@ -1,0 +1,117 @@
+// src/lib/slideDay.js
+// ─────────────────────────────────────────────────────────────
+// When one thing on the day moves, the rest of the day follows it.
+//
+// Vivian (2026-12-10): "as tasks creep down, everything needs to match it
+// unless it's pinned", and "I deleted clock in, which is flexible. That should
+// have shifted up my schedule".
+//
+// "Pinned" here is anything that keeps its time: the Fixed time switch, a
+// class or meeting, or an event put on the day with someone (coffee with Ann).
+// The caller works that out and passes it as `keeps`. Everything else moves,
+// time blocks like Work included.
+//
+//   items: [{ id, mins, dur, isBlock, keeps, done }]
+//     mins/dur  start and length in minutes from midnight
+//     isBlock   a time block (Work); it is a container, so it moves but never
+//               steps around anything inside it
+//     keeps     pinned: never moves, and nothing that moves may land on it
+//     done      ticked off by hand: it happened where it was, so it stays
+//
+// Pure: no clock, no storage. tests/slideDay.test.mjs.
+// ─────────────────────────────────────────────────────────────
+
+const endOf = (x) => x.mins + Math.max(0, x.dur || 0)
+const overlaps = (s, e, w) => s < endOf(w) && e > w.mins
+// A trip that gets you to a pinned event (the walk to Bravo before coffee at
+// 9:15) ends at or just before it. Running late, it can't sensibly step to
+// after the coffee: it stays where the slide puts it, and the day's clash
+// flag shows that you'll be late for the event.
+const LEAD_IN = 10
+
+// Running late: move `moverIds` later (or earlier) by `delta`, keeping their
+// spacing. A task that would now land on something pinned steps to just after
+// it, and anything that was going to follow it is pushed along behind it.
+// Returns { id: newStart } for every mover.
+export function slideTargets(items, moverIds, delta) {
+  const list = (items || []).filter(x => x && x.id != null && Number.isFinite(x.mins))
+  const ids = new Set(moverIds || [])
+  const movers = list.filter(x => ids.has(x.id) && !x.keeps && !x.done)
+  const walls = list.filter(x => x.keeps && !ids.has(x.id) && (x.dur || 0) > 0)
+  const out = {}
+  for (const m of movers) out[m.id] = m.mins + delta
+  if (!delta || !walls.length) return out
+  // Tasks only: a block is a frame for the day, and pinned events sit inside it.
+  const tasks = movers.filter(m => !m.isBlock).sort((a, b) => a.mins - b.mins)
+  const stepped = []                                   // { id, start, end } of tasks that had to step aside
+  for (const m of tasks) {
+    const dur = Math.max(5, m.dur || 0)
+    let s = out[m.id]
+    // Already on a pinned thing before the move (planned during a class): leave that alone.
+    const wasOn = new Set(walls.filter(w => overlaps(m.mins, m.mins + dur, w)).map(w => w.id))
+    const leadsInto = new Set(walls.filter(w => w.mins >= endOf(m) && w.mins - endOf(m) <= LEAD_IN).map(w => w.id))
+    for (let i = 0; i < walls.length + stepped.length + 1; i++) {
+      const w = walls.find(x => !wasOn.has(x.id) && !leadsInto.has(x.id) && overlaps(s, s + dur, x))
+      if (w) { s = endOf(w); continue }
+      const p = stepped.find(x => s < x.end && s + dur > x.start && !(m.mins < x.origEnd && m.mins + dur > x.origStart))
+      if (p) { s = p.end; continue }
+      break
+    }
+    if (s !== out[m.id]) stepped.push({ id: m.id, start: s, end: s + dur, origStart: m.mins, origEnd: m.mins + dur })
+    out[m.id] = s
+  }
+  return out
+}
+
+// Running late from `from` by `delta` minutes: who moves. Everything that
+// starts at or after `from` (strictly after, for the task that was moved
+// itself), unless it is pinned or ticked. Blocks that start at or after
+// `from` come along too; a block already under way when you fell behind
+// (Work since 9:10, with you in it) does not.
+export function followersOf(items, { from, pivotId = null } = {}) {
+  return (items || [])
+    .filter(x => x && x.id != null && x.id !== pivotId && Number.isFinite(x.mins))
+    .filter(x => !x.keeps && !x.done)
+    .filter(x => x.mins > from || (x.mins === from && pivotId == null))
+    .map(x => x.id)
+}
+
+// Something flexible came off the day, or got shorter (Clock In deleted):
+// what comes after it moves up to close the gap. Only the run that follows
+// it moves: the moving stops at the first pinned thing (it holds its time,
+// so nothing behind it gains anything) and at the first free stretch of
+// half an hour or more (the time freed is no use that far on). Nothing moves
+// to before `nowMins` (it can't start in the past), nor onto something
+// pinned that ends before it.
+//   at:   where the freed time ends (the removed task's old end)
+//   gap:  how many minutes were freed
+// Returns { id: newStart }.
+export const IDLE_STOP = 30
+export function closeGapTargets(items, { at, gap, nowMins = null, skipId = null } = {}) {
+  const out = {}
+  if (!(gap > 0) || !Number.isFinite(at)) return out
+  const list = (items || []).filter(x => x && x.id != null && x.id !== skipId && Number.isFinite(x.mins))
+  const wall = list.filter(x => x.keeps && x.mins >= at).sort((a, b) => a.mins - b.mins)[0]
+  const stopAt = wall ? wall.mins : Infinity
+  const tasks = list.filter(x => !x.isBlock && x.mins >= at && x.mins < stopAt).sort((a, b) => a.mins - b.mins)
+  // The run: tasks that follow on from the freed time with no long pause.
+  let reach = at, last = at
+  const run = []
+  for (const t of tasks) {
+    if (t.mins - reach >= IDLE_STOP) break
+    run.push(t)
+    reach = Math.max(reach, endOf(t))
+    last = t.mins
+  }
+  const blocks = list.filter(x => x.isBlock && x.mins >= at && x.mins <= last && x.mins < stopAt)
+  const pinnedEnds = list.filter(x => x.keeps).map(endOf)
+  for (const x of [...run, ...blocks]) {
+    if (x.keeps || x.done) continue
+    if (nowMins != null && x.mins < nowMins) continue          // already under way or gone by
+    let s = x.mins - gap
+    if (nowMins != null) s = Math.max(s, nowMins)
+    for (const e of pinnedEnds) if (e <= x.mins && e > s) s = e
+    if (s < x.mins) out[x.id] = s
+  }
+  return out
+}

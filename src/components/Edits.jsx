@@ -5,6 +5,18 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'When you run late, the rest of your day moves with you, Work included; when a flexible task comes off, what follows moves up',
+    changes: [
+      'Tapping Start now on a task whose time has passed starts it now and moves everything after it later by the same amount. Before, it only nudged the tasks it ran into and left Work where it was',
+      'Moving a task later, making it longer, moving a block like Work later, or shifting the whole day all do the same: everything after it moves by the same amount, Work and other blocks included',
+      'Pinned things stay where they are: anything with Fixed time on, a class or meeting, and an event with someone like coffee with Ann. A task you have ticked off stays too',
+      'If a task would land on a pinned event, it goes to just after it. A walk or trip that gets you to that event stays right before it, so the clash flag shows you would be late rather than moving the walk to after the coffee',
+      'Deleting a flexible task, taking it off today, or making it shorter lets what comes right after it move up into the time it leaves. This morning, deleting Clock In would have moved the walk to Bravo from 9:15 to 9:10. The moving up stops at the next pinned event or after a free half hour, and nothing moves to earlier than now',
+      'Undo puts the moved times back. After a delete, the first Undo puts the times back and the second brings the task back',
+    ],
+  },
+  {
+    date: '2026-12-10',
     summary: 'Coming back to Bloom now shows tasks moved on another device or by Claude',
     changes: [
       'Each time you switch back to Bloom it reads your tasks, ticks and task details again. Before, only a full close and reopen did that, so this morning your phone still showed the bus at 8:25 and work at 8:30 after both had been moved later',
