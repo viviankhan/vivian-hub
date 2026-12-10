@@ -18,6 +18,7 @@ const EDIT_LOG = [
       'The next task gets a Focus Now button too when it has a checklist, so you can start it a little early',
       'A task with no checklist of its own now takes what sits inside it as its steps. Focus Now on Walk Prince splits the ring into MCAT morning walk and Rise and Shine, with Rise and Shine\'s own boxes inside its part; Do this now goes through them one by one',
       'In Focus Now, ticking a sub-step (one you added inside Drink water, say) ticks only that sub-step. The step it sits under stays open until you tick it yourself',
+      'A ticked step in Focus Now can be opened again: tap its name or its tick. Its sub-steps still show, its clock carries on from the time it had, and the box on the day is unticked',
       'When you time the MCAT walk in Focus Now or Do this now, Bloom keeps when you actually did it (start, end, minutes), whatever time the tutor\'s log comes in at, so the tracker can go by your real time',
     ]
   },

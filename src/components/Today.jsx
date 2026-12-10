@@ -2793,6 +2793,14 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     if (subId) { const sub = x.subs.find(s => s.id === subId); if (sub && !sub.done) toggleSubtask(x.c, subId); return }
     if (!x.done) syncToggle(x.c.id, x.c.label, x.c.tag, x.c.isCommitment ? null : dateKey, true)
   }
+  // Open one of those steps again: untick the task it stands for.
+  const untickInside = (host, sid) => {
+    const [, key, subId] = String(sid).split(':')
+    const x = insideOf(host).find(y => y.key === key)
+    if (!x || x.c._placeholder) return
+    if (subId) { const sub = x.subs.find(s => s.id === subId); if (sub && sub.done) toggleSubtask(x.c, subId); return }
+    if (x.done) syncToggle(x.c.id, x.c.label, x.c.tag, x.c.isCommitment ? null : dateKey, false)
+  }
   // Keep the time you actually did a step that is a session in its own right
   // (the MCAT walk), from when you started it to when you ticked it.
   const keepStudyTime = (host, run) => {
@@ -4675,6 +4683,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         taskKey={focusTask.id}
         sessionKey={pauseKeyFor(focusTask)}
         onStepDone={(sid)=>{ const t = focusLive || focusTask; if (String(sid).startsWith('in:')) { tickInside(t, sid); return } const sub = (t.subtasks||[]).find(x=>x.id===sid); if (sub && !sub.done) toggleSubtask(t, sid) }}
+        onStepUndo={(sid)=>{ const t = focusLive || focusTask; if (String(sid).startsWith('in:')) { untickInside(t, sid); return } const sub = (t.subtasks||[]).find(x=>x.id===sid); if (sub && sub.done) toggleSubtask(t, sid) }}
         onRun={(run)=>{ saveStepTimes(p=>({ ...p, runs: addRun(p.runs, { ...run, day: dateKey }) })); if (!run.parent) keepStudyTime(focusLive || focusTask, run) }}
         onAddSub={(sid, text)=>saveStepTimes(p=>{ const forTask = p.subs[focusTask.id] || {}; return { ...p, subs: { ...p.subs, [focusTask.id]: { ...forTask, [sid]: [...(forTask[sid]||[]), { id: 'ss-' + Date.now().toString(36), text }] } } } })}
         onDone={()=>{ if(!effectiveDone(focusTask)) syncToggle(focusTask.id, focusTask.label, focusTask.tag, focusTask.isCommitment?null:dateKey, true); setFocusTask(null) }}

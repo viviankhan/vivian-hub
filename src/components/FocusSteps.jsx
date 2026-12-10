@@ -39,14 +39,14 @@ function arc(cx, cy, r, a, b) {
   return `M ${x1} ${y1} A ${r} ${r} 0 ${b - a > 0.5 ? 1 : 0} 1 ${x2} ${y2}`
 }
 
-export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMins = null, steps = [], subSteps = {}, runs = [], taskKey, sessionKey, paused, pausedAt, onStepDone, onRun, onAddSub, onAllDone }) {
+export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMins = null, steps = [], subSteps = {}, runs = [], taskKey, sessionKey, paused, pausedAt, onStepDone, onStepUndo, onRun, onAddSub, onAllDone }) {
   const [now, setNow] = useState(Date.now())
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
   // The record as it was when the session opened, so shares don't shift under
   // you as this session's own times are saved.
   const [record] = useState(runs)
   // Steps ticked before this session opened stay ticked and off the ring.
-  const [preDone] = useState(() => new Set(steps.filter(s => s.done).map(s => s.id)))
+  const [preDone, setPreDone] = useState(() => new Set(steps.filter(s => s.done).map(s => s.id)))
   const list = useMemo(() => steps.filter(s => (s.text || '').trim()).map(s => ({ ...s, subs: (subSteps[s.id] || []).filter(c => (c.text || '').trim()), done: preDone.has(s.id) })), [steps, subSteps, preDone])
   const totalMs = Number.isFinite(totalMins) && totalMins > 0 ? totalMins * 60000 : null
 
@@ -133,6 +133,24 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
     setSess(s)
     setWord(said)
   }
+  // Open a ticked step (or sub-step) again: it comes off the done list, its
+  // clock picks up from the time it had, and the box on the day is unticked.
+  // A sub-step opened again under a ticked step opens that step too.
+  const reopen = (key) => {
+    const at = Date.now()
+    let s = bank(sess, at)
+    const [stepId, subId] = key.split('/')
+    const done = { ...s.done }
+    delete done[key]
+    const stepWasDone = done[stepId] != null || preDone.has(stepId)
+    if (subId && stepWasDone) delete done[stepId]
+    s = { ...s, done }
+    if (!subId || stepWasDone) {
+      if (preDone.has(stepId)) setPreDone(p => { const n = new Set(p); n.delete(stepId); return n })
+      if (onStepUndo) onStepUndo(stepId)
+    }
+    setSess(switchTo(s, key, at, paused))
+  }
   const pick = (key) => { if (key !== sess.cur && sess.done[key] == null) setSess(s => switchTo(s, key, Date.now(), paused)) }
 
   // ── The ring ──
@@ -206,32 +224,40 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
               style={{ borderRadius:16, padding:'10px 12px', background: isCur ? btnBg : 'transparent', border:`1.5px solid ${isCur ? btnBorder : 'transparent'}`, opacity: isDone ? .6 : 1 }}>
               <div style={{ display:'flex', alignItems:'center', gap:10 }}>
                 <span style={{ width:10, height:10, borderRadius:'50%', flexShrink:0, background: s.done ? fg : shade(color, ringItems.indexOf(s), ringItems.length) }} />
-                <button type="button" onClick={() => !isDone && pick(s.id)} disabled={isDone}
-                  style={{ flex:1, minWidth:0, textAlign:'left', background:'none', border:'none', padding:0, color:fg, cursor: isDone ? 'default' : 'pointer', fontFamily:'DM Sans,sans-serif' }}>
+                <button type="button" data-testid="focus-step-name" onClick={() => isDone ? reopen(s.id) : pick(s.id)} aria-label={isDone ? `${s.text}, ticked. Tap to open it again` : s.text}
+                  style={{ flex:1, minWidth:0, textAlign:'left', background:'none', border:'none', padding:0, color:fg, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
                   <span style={{ display:'block', fontSize:16, fontWeight:700, textDecoration: isDone ? 'line-through' : 'none' }}>{s.text}</span>
                 </button>
                 <span style={{ fontSize:14, fontWeight:700, fontVariantNumeric:'tabular-nums', flexShrink:0, opacity:.9 }}>
                   {s.done ? '✓' : doneMs != null ? `✓ ${fmtLeft(doneMs)}` : isCur ? fmtLeft((seg?.allotMs || 0) - used) : seg ? `${Math.max(1, Math.round(seg.allotMs / 60000))} min` : ''}
                 </span>
+                {isDone && (
+                  <button type="button" data-testid="focus-step-undo" onClick={() => reopen(s.id)} aria-label={`Open ${s.text} again`}
+                    style={{ width:34, height:34, borderRadius:'50%', flexShrink:0, border:`2px solid ${fg}`, background:fg, color, fontWeight:800, fontSize:15, cursor:'pointer' }}>✓</button>
+                )}
                 {!isDone && (
                   <button type="button" data-testid="focus-step-done" onClick={() => tick(s.id)} aria-label={`${s.text} done`}
                     style={{ width:34, height:34, borderRadius:'50%', flexShrink:0, border:`2px solid ${fg}`, background: isCur ? fg : 'transparent', color: isCur ? color : fg, fontWeight:800, fontSize:15, cursor:'pointer' }}>✓</button>
                 )}
               </div>
-              {!isDone && s.subs.length > 0 && (
+              {s.subs.length > 0 && (
                 <div style={{ marginTop:8, marginLeft:20, display:'grid', gap:6 }}>
                   {s.subs.map(c => {
                     const k = subKey(s.id, c.id), cDone = sess.done[k], cCur = sess.cur === k
                     const cSeg = sl.segs.find(x => x.id === c.id)
                     return (
                       <div key={c.id} data-testid="focus-substep" style={{ display:'flex', alignItems:'center', gap:8, opacity: cDone != null ? .6 : 1 }}>
-                        <button type="button" onClick={() => cDone == null && pick(k)} disabled={cDone != null}
+                        <button type="button" onClick={() => cDone != null ? reopen(k) : pick(k)}
                           style={{ flex:1, minWidth:0, textAlign:'left', background:'none', border:'none', padding:0, color:fg, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:14, fontWeight: cCur ? 800 : 600, textDecoration: cDone != null ? 'line-through' : 'none' }}>
                           {cCur ? '▸ ' : ''}{c.text}
                         </button>
                         <span style={{ fontSize:12.5, fontWeight:700, fontVariantNumeric:'tabular-nums', opacity:.85 }}>
                           {cDone != null ? `✓ ${fmtLeft(cDone)}` : cCur ? fmtLeft((cSeg?.allotMs || 0) - timeOn(sess, k, clock)) : cSeg ? `${Math.max(1, Math.round(cSeg.allotMs / 60000))} min` : ''}
                         </span>
+                        {cDone != null && (
+                          <button type="button" data-testid="focus-substep-undo" onClick={() => reopen(k)} aria-label={`Open ${c.text} again`}
+                            style={{ width:26, height:26, borderRadius:'50%', flexShrink:0, border:`1.5px solid ${fg}`, background:fg, color, fontWeight:800, fontSize:12, cursor:'pointer' }}>✓</button>
+                        )}
                         {cDone == null && (
                           <button type="button" data-testid="focus-substep-done" onClick={() => tick(k)} aria-label={`${c.text} done`}
                             style={{ width:26, height:26, borderRadius:'50%', flexShrink:0, border:`1.5px solid ${fg}`, background: cCur ? fg : 'transparent', color: cCur ? color : fg, fontWeight:800, fontSize:12, cursor:'pointer' }}>✓</button>

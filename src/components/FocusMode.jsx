@@ -19,7 +19,7 @@ function addMin(time, mins) {
   const t = Math.min(h * 60 + m + mins, 23 * 60 + 59)
   return `${two(Math.floor(t / 60))}:${two(t % 60)}`
 }
-export default function FocusMode({ title, icon, color = '#4A9EB5', time, durationMins, pauses = [], pausedAt = null, steps = [], subSteps = {}, runs = [], taskKey = '', sessionKey = '', onStepDone, onRun, onAddSub, onDone, onPause, onResume, onExtend, onEndNow, onClose }) {
+export default function FocusMode({ title, icon, color = '#4A9EB5', time, durationMins, pauses = [], pausedAt = null, steps = [], subSteps = {}, runs = [], taskKey = '', sessionKey = '', onStepDone, onStepUndo, onRun, onAddSub, onDone, onPause, onResume, onExtend, onEndNow, onClose }) {
   const [now, setNow] = useState(Date.now())
   const [openedAt] = useState(Date.now())
   // Pausing is now a live state owned by the parent (persisted so the pill can
@@ -97,7 +97,7 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
       {withSteps ? (
         <FocusSteps title={title} color={bg} fg={fg} btnBg={btnBg} btnBorder={btnBorder} totalMins={effDur}
           steps={steps} subSteps={subSteps} runs={runs} taskKey={taskKey} sessionKey={sessionKey} paused={paused} pausedAt={pausedAt}
-          onStepDone={onStepDone} onRun={onRun} onAddSub={onAddSub} />
+          onStepDone={onStepDone} onStepUndo={onStepUndo} onRun={onRun} onAddSub={onAddSub} />
       ) : (<>
       <div style={{ position:'relative', width:300, height:300, display:'flex', alignItems:'center', justifyContent:'center', marginBottom:28 }}>
         <svg width="300" height="300" style={{ position:'absolute', transform:'rotate(-90deg)' }} aria-hidden="true">
