@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url'
 const src = readFileSync(fileURLToPath(new URL('../src/lib/webSync.js', import.meta.url)), 'utf8')
 const from = src.indexOf('const NIGHT_PENDING')
 const to = src.indexOf('\n}\n', src.indexOf('async function sendNightAnswerNow')) + 3
-const body = src.slice(from, to).replace(/export /g, '')
+const userLine = src.slice(src.indexOf('const nightUser'), src.indexOf('\n', src.indexOf('const nightUser')) + 1)
+const body = userLine + src.slice(from, to).replace(/export /g, '')
 
 let pass = 0, fail = 0
 const ok = (n, c, x = '') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, x) } }
@@ -72,10 +73,11 @@ console.log('\n— an answer stays with the account it was given under —')
 
 console.log('\n— tonight’s window: an older save can’t land after turning it off —')
 {
-  const wFrom = src.indexOf("let savedWindow = ''")
+  const wFrom = src.indexOf('const nightUser')
   const wTo = src.indexOf('\n}\n', src.indexOf('function sendWindow')) + 3
   const calls = []
-  const supabase = { from: () => ({ upsert: (row) => new Promise(res => calls.push({ row, res })) }) }
+  const who = { id: 'user-a' }
+  const supabase = { auth: { getSession: async () => ({ data: { session: who.id ? { user: { id: who.id } } : null } }) }, from: () => ({ upsert: (row) => new Promise(res => calls.push({ row, res })) }) }
   const { saveNightWindow, retryNightWindow } = new Function('supabase', `${src.slice(wFrom, wTo).replace(/export /g, '')}; return { saveNightWindow, retryNightWindow }`)(supabase)
   const on = saveNightWindow({ bedMs: Date.UTC(2026, 11, 10, 6, 5), wakeMs: Date.UTC(2026, 11, 10, 14, 35), startMs: Date.UTC(2026, 11, 10, 5), brief: null }); await tick()
   const turnedOn = saveNightWindow({ bedMs: Date.UTC(2026, 11, 10, 6, 10), wakeMs: Date.UTC(2026, 11, 10, 14, 40), startMs: Date.UTC(2026, 11, 10, 5), brief: null })
@@ -95,6 +97,14 @@ console.log('\n— tonight’s window: an older save can’t land after turning 
   calls[4].res({ error: null }); await retry
   await retryNightWindow(); await tick()
   ok('and not again once saved', calls.length === 5)
+  // Codex: another account signs in without a reload; the same "off" is still sent for it.
+  who.id = 'user-b'
+  const forB = saveNightWindow(null); await tick()
+  ok('the same window for another account is still saved', calls.length === 6 && calls[5].row.bed_at === null, calls.length)
+  calls[5].res({ error: null }); await forB
+  who.id = null
+  await saveNightWindow({ bedMs: 1, wakeMs: 2, startMs: 1, brief: null }); await tick()
+  ok('signed out: nothing is sent', calls.length === 6)
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

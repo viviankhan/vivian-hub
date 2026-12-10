@@ -44,6 +44,9 @@ export async function fetchWebVisits(days = 30) {
 // ── After bedtime (supabase_night_watch.sql) ─────────────────────
 // Tonight's window, for the web-sync function to check the log against.
 // Saved only when it changes. Off: an empty window, so nothing is sent.
+// The signed-in account. What is saved for one account is never counted as saved
+// for another, and nothing is kept for later without one.
+const nightUser = async () => { try { return (await supabase?.auth.getSession())?.data?.session?.user?.id || null } catch { return null } }
 // One save at a time, and only the latest asked for is sent: an older save
 // can't land after a newer one (turning it off must stay off).
 let savedWindow = '', wantedWindow = null, windowSaving = Promise.resolve()
@@ -64,7 +67,9 @@ export function retryNightWindow() {
 function sendWindow(row) {
   const run = windowSaving.then(async () => {
     if (wantedWindow !== row) return   // a newer one is queued behind this
-    const key = JSON.stringify(row)
+    const user = await nightUser()
+    if (!user) return
+    const key = user + ' ' + JSON.stringify(row)   // saved for this account, not just this window
     if (key === savedWindow) return
     try {
       const { error } = await supabase.from('night_watch').upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
@@ -79,9 +84,7 @@ function sendWindow(row) {
 // until the cloud has it, so an answer given offline isn't lost: without it
 // the server would keep asking. → true once saved.
 const NIGHT_PENDING = 'vivian_night_answer_pending'
-// Kept with the account it was given under, and sent only while that account
-// is signed in: a note never lands in someone else's account on a shared phone.
-const nightUser = async () => { try { return (await supabase?.auth.getSession())?.data?.session?.user?.id || null } catch { return null } }
+// An answer kept to send later goes only to the account it was given under.
 export async function answerNight(reply, note = '', until = null) {
   const row = {
     reply, reply_at: new Date().toISOString(), note: String(note || '').trim().slice(0, 200) || null,
