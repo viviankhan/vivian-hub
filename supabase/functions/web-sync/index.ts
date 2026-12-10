@@ -12,7 +12,14 @@
 // kept so the phone and the laptop can be told apart.
 //
 //     supabase functions deploy web-sync
+//
+// After each read it also checks the night (supabase_night_watch.sql): if an
+// app is in use after bedtime, it sends "Hey, get off {app}. Can it wait for
+// tomorrow?" as a push, and a check-in 30 minutes later when the answer was
+// "it's urgent" or there was none. The rule is src/lib/nightWatch.js.
 // ─────────────────────────────────────────────────────────────
+
+import webpush from 'npm:web-push@3.6.7'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
@@ -77,6 +84,122 @@ async function syncOne(src: any) {
   return { rows: out.length, pages, newest }
 }
 
+// ── After bedtime ──────────────────────────────────────────────
+// Same push identity as send-reminders and place-hook.
+const normKey = (k?: string | null) =>
+  (k || '').trim().replace(/\s+/g, '').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+const VAPID_PUBLIC = normKey(Deno.env.get('VAPID_PUBLIC_KEY')) ||
+  'BOzhhdVPYiXuL08Y1WB6y09vKPfoL5PymZNL9ijlMKzVZJgyG4hmpCYFxcnnIS71mO9sInzMs3LBKad6YaBbwgc'
+const VAPID_PRIVATE = normKey(Deno.env.get('VAPID_PRIVATE_KEY'))
+let pushReady = false
+try { webpush.setVapidDetails(Deno.env.get('VAPID_SUBJECT') || 'mailto:reminders@bloom.app', VAPID_PUBLIC, VAPID_PRIVATE); pushReady = !!VAPID_PRIVATE } catch { pushReady = false }
+
+// <night-watch>
+const NW_RECENT_MS = 20 * 60 * 1000     // "now", for a log read every 15 minutes
+const NW_MIN_STRETCHES = 2              // two five-minute stretches, not one stray lookup
+const NW_AGAIN_MS = 30 * 60 * 1000      // the check-in after "it's urgent" or no answer
+const NW_MAX = 3                        // pushes in one night, at most
+// Apps someone opens. Mail, Google, Bloom and music are left out: they look
+// things up by themselves, and music may be what she falls asleep to.
+const NW_APPS: [string, RegExp][] = [
+  ['Claude', /(^|\.)(claude\.ai|anthropic\.com|claude\.com)$/],
+  ['ChatGPT', /(^|\.)(openai\.com|chatgpt\.com|oaistatic\.com|oaiusercontent\.com)$/],
+  ['YouTube', /(^|\.)(youtube\.com|youtu\.be|googlevideo\.com|ytimg\.com|youtube-nocookie\.com)$/],
+  ['Crunchyroll', /(^|\.)(crunchyroll\.com|vrv\.co|crunchyrollsvc\.com)$/],
+  ['Netflix', /(^|\.)(netflix\.com|nflxvideo\.net|nflximg\.net|nflxso\.net|nflxext\.com)$/],
+  ['TikTok', /(^|\.)(tiktok\.com|tiktokv\.com|tiktokcdn\.com|tiktokcdn-us\.com|byteoversea\.com|ibytedtos\.com|musical\.ly)$/],
+  ['Instagram', /(^|\.)(instagram\.com|cdninstagram\.com)$/],
+  ['Facebook', /(^|\.)(facebook\.com|fbcdn\.net|fb\.com|facebook\.net)$/],
+  ['Reddit', /(^|\.)(reddit\.com|redd\.it|redditmedia\.com|redditstatic\.com)$/],
+  ['X', /(^|\.)(twitter\.com|x\.com|twimg\.com|t\.co)$/],
+  ['Discord', /(^|\.)(discord\.com|discordapp\.com|discord\.gg|discordapp\.net)$/],
+  ['Twitch', /(^|\.)(twitch\.tv|ttvnw\.net|jtvnw\.net)$/],
+  ['Hulu', /(^|\.)(hulu\.com|hulustream\.com|huluim\.com)$/],
+  ['Disney+', /(^|\.)(disneyplus\.com|dssott\.com|bamgrid\.com|disney-plus\.net)$/],
+  ['Prime Video', /(^|\.)(primevideo\.com|aiv-cdn\.net|aiv-delivery\.net)$/],
+]
+function nwName(root: any) {
+  const r = String(root || '').toLowerCase()
+  for (const [name, re] of NW_APPS) if (re.test(r)) return name
+  return null
+}
+function nightApp(rows: any, now: number) {
+  const seen = new Map<string, Set<number>>()
+  for (const row of rows || []) {
+    const t = Date.parse(row && row.bucket)
+    if (!Number.isFinite(t) || t < now - NW_RECENT_MS || t > now) continue
+    const name = nwName(row.root)
+    if (!name) continue
+    if (!seen.has(name)) seen.set(name, new Set())
+    seen.get(name)!.add(t)
+  }
+  let best: string | null = null, most = 0
+  for (const [name, set] of seen) if (set.size >= NW_MIN_STRETCHES && set.size > most) { best = name; most = set.size }
+  return best
+}
+function nightNudge(watch: any, rows: any, now: number) {
+  if (!watch) return null
+  const bed = Date.parse(watch.bed_at), wake = Date.parse(watch.wake_at)
+  if (!Number.isFinite(bed) || !Number.isFinite(wake) || now < bed || now >= wake) return null
+  const app = nightApp(rows, now)
+  if (!app) return null
+  const nudged = Date.parse(watch.nudged_at)
+  if (!Number.isFinite(nudged) || nudged < bed) return { kind: 'first', app, body: `Hey, get off ${app}. Can it wait for tomorrow?` }
+  if ((Number(watch.pushes) || 0) >= NW_MAX) return null
+  const replyAt = Date.parse(watch.reply_at)
+  const answered = Number.isFinite(replyAt) && replyAt >= nudged
+  if (answered && watch.reply === 'tomorrow') return null
+  if (now - (answered ? replyAt : nudged) < NW_AGAIN_MS) return null
+  const urgent = answered && watch.reply === 'urgent'
+  return { kind: 'again', app, body: urgent ? `Still on ${app}. Is it still urgent?` : `Still on ${app}. Can it wait for tomorrow?` }
+}
+// </night-watch>
+
+// deno-lint-ignore no-explicit-any
+async function sendPush(userId: string, note: any): Promise<number> {
+  const res = await db(`push_subscriptions?user_id=eq.${userId}&select=device_id,subscription`)
+  if (!res.ok) return 0
+  let sent = 0
+  for (const r of await res.json()) {
+    try { await webpush.sendNotification(r.subscription, JSON.stringify(note), { TTL: 1800 }); sent++ }
+    catch (e) {
+      // deno-lint-ignore no-explicit-any
+      const code = (e as any)?.statusCode
+      if (code === 404 || code === 410) await db(`push_subscriptions?device_id=eq.${encodeURIComponent(r.device_id)}`, { method: 'DELETE' })
+    }
+  }
+  return sent
+}
+
+// Nothing at all until supabase_night_watch.sql has been run and Bloom has
+// saved a bedtime. Never lets a problem here fail the log read.
+async function checkNight(userId: string): Promise<string> {
+  try {
+    if (!pushReady) return ''
+    const got = await db(`night_watch?user_id=eq.${userId}&select=*`)
+    if (!got.ok) return ''
+    const watch = (await got.json())[0]
+    if (!watch) return ''
+    const now = Date.now()
+    const since = new Date(now - NW_RECENT_MS).toISOString()
+    const vis = await db(`web_visits?user_id=eq.${userId}&bucket=gte.${encodeURIComponent(since)}&select=bucket,root`)
+    if (!vis.ok) return ''
+    const nudge = nightNudge(watch, await vis.json(), now)
+    if (!nudge) return ''
+    const first = nudge.kind === 'first'
+    const sent = await sendPush(userId, { title: 'Bloom', body: nudge.body, url: `./?night=${encodeURIComponent(nudge.app)}`, tag: 'night-watch' })
+    if (!sent) return ''
+    await db(`night_watch?user_id=eq.${userId}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({
+      app: nudge.app, nudged_at: new Date(now).toISOString(), pushes: first ? 1 : (Number(watch.pushes) || 0) + 1,
+      ...(first ? { reply: null, reply_at: null, note: null } : {}), updated_at: new Date(now).toISOString(),
+    }) })
+    return nudge.kind
+  } catch (e) {
+    console.error('[web-sync night]', String((e as Error)?.message || e).slice(0, 200))
+    return ''
+  }
+}
+
 Deno.serve(async () => {
   const found = await db('web_sync_sources?select=*')
   if (!found.ok) return Response.json({ error: 'could not read web_sync_sources' }, { status: 502 })
@@ -86,7 +209,8 @@ Deno.serve(async () => {
       const r = await syncOne(src)
       await db(`web_sync_sources?user_id=eq.${src.user_id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' },
         body: JSON.stringify({ cursor_at: new Date(r.newest).toISOString(), last_ok: new Date().toISOString(), last_error: null }) })
-      report.push({ rows: r.rows, pages: r.pages })
+      const night = await checkNight(src.user_id)
+      report.push({ rows: r.rows, pages: r.pages, ...(night ? { night } : {}) })
     } catch (e) {
       const msg = String((e as Error)?.message || e).slice(0, 300)
       console.error('[web-sync]', msg)

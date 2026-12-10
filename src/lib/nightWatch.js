@@ -1,0 +1,101 @@
+// src/lib/nightWatch.js
+// ─────────────────────────────────────────────────────────────
+// After bedtime: is an app in use, per the DNS log, and should Bloom say so?
+// (supabase_night_watch.sql; the web-sync function runs this after each read
+// of the log and sends the push.)
+//
+// The window is tonight's bedtime (the goodnight moment Bloom works out) to
+// 8½ hours later. An app counts as in use when it got lookups in two or more
+// five-minute stretches in the last 20 minutes, from any device. The log is
+// read every 15 minutes, so Bloom notices 15 to 30 minutes late.
+//
+//   nightApp(rows, now) → app name | null
+//     rows: [{ bucket (ISO), root }] from web_visits
+//   nightNudge(watch, rows, now) → { kind: 'first' | 'again', app, body } | null
+//     watch: the night_watch row { bed_at, wake_at, nudged_at, pushes, reply, reply_at }
+//
+// The first push of a night: when an app is in use in the window. After it:
+//   - "I'll do it tomorrow" → nothing more that night.
+//   - "It's urgent", or no answer (taken as urgent) → one check-in 30 minutes
+//     after (from the answer, or from the push), if an app is still in use.
+//   - At most 3 pushes a night.
+//
+// The part between the markers is copied into supabase/functions/web-sync;
+// tests/nightWatch.test.mjs checks the two are the same.
+// ─────────────────────────────────────────────────────────────
+
+// <night-watch>
+const NW_RECENT_MS = 20 * 60 * 1000     // "now", for a log read every 15 minutes
+const NW_MIN_STRETCHES = 2              // two five-minute stretches, not one stray lookup
+const NW_AGAIN_MS = 30 * 60 * 1000      // the check-in after "it's urgent" or no answer
+const NW_MAX = 3                        // pushes in one night, at most
+// Apps someone opens. Mail, Google, Bloom and music are left out: they look
+// things up by themselves, and music may be what she falls asleep to.
+const NW_APPS = [
+  ['Claude', /(^|\.)(claude\.ai|anthropic\.com|claude\.com)$/],
+  ['ChatGPT', /(^|\.)(openai\.com|chatgpt\.com|oaistatic\.com|oaiusercontent\.com)$/],
+  ['YouTube', /(^|\.)(youtube\.com|youtu\.be|googlevideo\.com|ytimg\.com|youtube-nocookie\.com)$/],
+  ['Crunchyroll', /(^|\.)(crunchyroll\.com|vrv\.co|crunchyrollsvc\.com)$/],
+  ['Netflix', /(^|\.)(netflix\.com|nflxvideo\.net|nflximg\.net|nflxso\.net|nflxext\.com)$/],
+  ['TikTok', /(^|\.)(tiktok\.com|tiktokv\.com|tiktokcdn\.com|tiktokcdn-us\.com|byteoversea\.com|ibytedtos\.com|musical\.ly)$/],
+  ['Instagram', /(^|\.)(instagram\.com|cdninstagram\.com)$/],
+  ['Facebook', /(^|\.)(facebook\.com|fbcdn\.net|fb\.com|facebook\.net)$/],
+  ['Reddit', /(^|\.)(reddit\.com|redd\.it|redditmedia\.com|redditstatic\.com)$/],
+  ['X', /(^|\.)(twitter\.com|x\.com|twimg\.com|t\.co)$/],
+  ['Discord', /(^|\.)(discord\.com|discordapp\.com|discord\.gg|discordapp\.net)$/],
+  ['Twitch', /(^|\.)(twitch\.tv|ttvnw\.net|jtvnw\.net)$/],
+  ['Hulu', /(^|\.)(hulu\.com|hulustream\.com|huluim\.com)$/],
+  ['Disney+', /(^|\.)(disneyplus\.com|dssott\.com|bamgrid\.com|disney-plus\.net)$/],
+  ['Prime Video', /(^|\.)(primevideo\.com|aiv-cdn\.net|aiv-delivery\.net)$/],
+]
+function nwName(root) {
+  const r = String(root || '').toLowerCase()
+  for (const [name, re] of NW_APPS) if (re.test(r)) return name
+  return null
+}
+function nightApp(rows, now) {
+  const seen = new Map()
+  for (const row of rows || []) {
+    const t = Date.parse(row && row.bucket)
+    if (!Number.isFinite(t) || t < now - NW_RECENT_MS || t > now) continue
+    const name = nwName(row.root)
+    if (!name) continue
+    if (!seen.has(name)) seen.set(name, new Set())
+    seen.get(name).add(t)
+  }
+  let best = null, most = 0
+  for (const [name, set] of seen) if (set.size >= NW_MIN_STRETCHES && set.size > most) { best = name; most = set.size }
+  return best
+}
+function nightNudge(watch, rows, now) {
+  if (!watch) return null
+  const bed = Date.parse(watch.bed_at), wake = Date.parse(watch.wake_at)
+  if (!Number.isFinite(bed) || !Number.isFinite(wake) || now < bed || now >= wake) return null
+  const app = nightApp(rows, now)
+  if (!app) return null
+  const nudged = Date.parse(watch.nudged_at)
+  if (!Number.isFinite(nudged) || nudged < bed) return { kind: 'first', app, body: `Hey, get off ${app}. Can it wait for tomorrow?` }
+  if ((Number(watch.pushes) || 0) >= NW_MAX) return null
+  const replyAt = Date.parse(watch.reply_at)
+  const answered = Number.isFinite(replyAt) && replyAt >= nudged
+  if (answered && watch.reply === 'tomorrow') return null
+  if (now - (answered ? replyAt : nudged) < NW_AGAIN_MS) return null
+  const urgent = answered && watch.reply === 'urgent'
+  return { kind: 'again', app, body: urgent ? `Still on ${app}. Is it still urgent?` : `Still on ${app}. Can it wait for tomorrow?` }
+}
+// </night-watch>
+
+export { nightApp, nightNudge, NW_APPS }
+
+// The window to save for tonight: from the goodnight moment to 8½ hours after.
+// askAt(date) → ms | null (Mind's). → { bedMs, wakeMs } | null
+export const NIGHT_WATCH_HOURS = 8.5
+export function nightWindow({ now, today, yesterday, askAt }) {
+  for (const date of [yesterday, today]) {
+    const bedMs = askAt(date)
+    if (!Number.isFinite(bedMs)) continue
+    const wakeMs = bedMs + NIGHT_WATCH_HOURS * 3600000
+    if (now < wakeMs) return { date, bedMs, wakeMs }
+  }
+  return null
+}

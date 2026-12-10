@@ -37,7 +37,8 @@ import { tripMode, modeMeta, RIDE_EVENT } from '../lib/ride.js'
 import { appSessions, usageByDay, usualMins, daySummary, isVideoApp } from '../lib/usage.js'
 import { DayStrip, AppRows } from './ScreenDay.jsx'
 import { webByDay, deviceLabel } from '../lib/web.js'
-import { webSyncAvailable, getWebSource, saveWebSource, fetchWebVisits, webStatus } from '../lib/webSync.js'
+import { webSyncAvailable, getWebSource, saveWebSource, fetchWebVisits, webStatus, saveNightWindow, answerNight as answerNightWatch } from '../lib/webSync.js'
+import { nightWindow } from '../lib/nightWatch.js'
 import { WebConnect, MusicConnect } from './Connections.jsx'
 import { SONG_STATES, fetchRecent, mergePlays, musicByDay, songSigns, suggestTags, fetchListens } from '../lib/music.js'
 import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions, startEpisode, isActive } from '../lib/wellness.js'
@@ -355,6 +356,21 @@ export function useMindWatch({
     return () => { try { navigator.serviceWorker?.removeEventListener('message', onMsg) } catch {} }
   }, [])
 
+  // ── After bedtime ────────────────────────────────────────────
+  // "Hey, get off Claude. Can it wait for tomorrow?" comes from the server,
+  // when the DNS log shows an app in use after bedtime (lib/nightWatch.js).
+  // Tapping it opens this (?night=Claude).
+  const [watchApp, setWatchApp] = useState(() => { try { return new URLSearchParams(window.location.search).get('night') || null } catch { return null } })
+  useEffect(() => {
+    const onMsg = (e) => {
+      if (e.data?.type !== 'notification-click') return
+      const m = /[?&]night=([^&#]+)/.exec(String(e.data.url || ''))
+      if (m) { try { setWatchApp(decodeURIComponent(m[1])) } catch { setWatchApp(m[1]) } }
+    }
+    try { navigator.serviceWorker?.addEventListener('message', onMsg) } catch {}
+    return () => { try { navigator.serviceWorker?.removeEventListener('message', onMsg) } catch {} }
+  }, [])
+
   // ── The morning ──────────────────────────────────────────────
   const [forced, setForced] = useState(() => { try { return new URLSearchParams(window.location.search).has('morning') } catch { return false } })
   useEffect(() => {
@@ -537,9 +553,26 @@ export function useMindWatch({
     }))
   }, [!!mind, nightQueueKey])   // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Tonight's window for the server to check the log against: from the
+  // goodnight moment to 8½ hours after. Only with the DNS log connected.
+  useEffect(() => {
+    if (!ready || !mind || !webSource) return
+    const win = rules.nightWatch && rules.goodnight ? nightWindow({ now: Date.now(), today, yesterday: shiftDay(today, -1), askAt }) : null
+    saveNightWindow(win)
+  }, [ready, !!mind, !!webSource, rules.nightWatch, rules.goodnight, askAt, today, Math.floor(now / 600000)])   // eslint-disable-line react-hooks/exhaustive-deps
+
   let overlay = null
   const bedSheetPlan = bedOpen && mind ? planFor(bedOpen) : null
-  if (bedOpen && mind) overlay = <BedSheet plan={bedSheetPlan} now={now} answered={mind?.answered || {}}
+  // The day you wake into: after midnight that is today, before it tomorrow.
+  const wakeDay = new Date(now).getHours() < 5 ? today : shiftDay(today, 1)
+  if (watchApp && mind) overlay = <NightWatchSheet app={watchApp} day={wakeDay}
+    onTomorrow={(what) => {
+      if (addTask) addTask({ id: 'c-' + Date.now(), text: what || `What I was doing on ${watchApp}`, date: null, time: null, forDate: wakeDay, cat: '', done: false, createdAt: new Date().toISOString() })
+      answerNightWatch('tomorrow', what)
+    }}
+    onUrgent={(what) => { answerNightWatch('urgent', what); setWatchApp(null) }}
+    onClose={() => setWatchApp(null)} />
+  else if (bedOpen && mind) overlay = <BedSheet plan={bedSheetPlan} now={now} answered={mind?.answered || {}}
     onChange={(t) => { setBedOpen(null); openDay ? openDay(shiftDay(bedOpen, 1), t.id) : null }}
     onKeep={(o) => markAnswered([overlapKey(bedOpen, o)])}
     onClose={() => setBedOpen(null)} />
@@ -802,6 +835,40 @@ function useSheetFocus(ref, onEscape, key = null, on = true) {
 
 // Minutes as '3h 20m' / '45m'.
 const hmShort = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`)
+
+// ── After bedtime ──────────────────────────────────────────────
+// From the "Hey, get off {app}" notification: what you were doing, and
+// whether it waits for tomorrow (a task in your Inbox for that day) or is
+// urgent. Closing it without an answer counts as urgent: the server checks in
+// 30 minutes later if the app is still in use.
+const dayLabel = (key) => new Date(atHour(key, 12)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+function NightWatchSheet({ app, day, onTomorrow, onUrgent, onClose }) {
+  const [what, setWhat] = useState('')
+  const [added, setAdded] = useState(false)
+  const ref = useRef(null)
+  useEffect(() => { ref.current?.querySelector(added ? 'button' : 'input')?.focus() }, [added])
+  return (
+    <div className="mind-scrim" onKeyDown={e => { if (e.key === 'Escape') onClose() }}>
+      <div className="mind-sheet" role="dialog" aria-label="After bedtime" data-testid="night-sheet" ref={ref}>
+        <div className="mind-kicker">After bedtime</div>
+        {added ? (<>
+          <div className="mind-ask" data-testid="night-added">Added to your Inbox for {dayLabel(day)}.</div>
+          <div className="mind-links"><button type="button" className="rail-log" data-testid="night-close" onClick={onClose}>Close</button></div>
+        </>) : (<>
+          <div className="mind-ask" data-testid="night-app">Bloom saw {app} in use after your bedtime.</div>
+          <label className="mind-field">
+            <span>What were you doing?</span>
+            <input type="text" value={what} maxLength={120} data-testid="night-what" onChange={e => setWhat(e.target.value)} />
+          </label>
+          <button type="button" className="rail-log" data-testid="night-tomorrow" onClick={() => { onTomorrow(what.trim()); setAdded(true) }}>I’ll do it tomorrow</button>
+          <button type="button" className="rail-log gn-no" data-testid="night-urgent" onClick={() => onUrgent(what.trim())}>It’s urgent, I’m doing it now</button>
+          <p className="mind-note" data-testid="night-note">If you don’t answer, Bloom counts it as urgent and checks in 30 minutes later.</p>
+          <div className="mind-links"><button type="button" className="mind-link" data-testid="night-close" onClick={onClose}>Close</button></div>
+        </>)}
+      </div>
+    </div>
+  )
+}
 
 // ── Before bed ─────────────────────────────────────────────────
 // An hour before bed, what tomorrow needs from tonight: the time to be in bed
@@ -1512,6 +1579,8 @@ function MindSettings({ rules, onRules, onGoodnight, liftLines = null, onLiftLin
         <Toggle on={rules.goodnight} onChange={v => onRules({ goodnight: v })}
           extra={<input type="time" className="mind-time" value={rules.wakeTime} aria-label="Up by, when nothing is scheduled" data-testid="ms-wake" onChange={e => onRules({ wakeTime: e.target.value })} />}
           more="Bloom reads your schedule. If tonight has a sleep period, the blob on Today thinks “Zzz” when it starts. Otherwise it is eight and a half hours before tomorrow’s wake-up, or the morning’s first timed thing. Tap the thought for a check-in, a short recap and a calendar coin. You can start it earlier from the blob’s menu. The time here is only for mornings with nothing scheduled, or for when you’re up before your first thing. If notifications are on, you’ll get one then.">Go to sleep with Bloom</Toggle>
+        <Toggle on={rules.nightWatch} onChange={v => onRules({ nightWatch: v })}
+          more="Needs the website log (NextDNS) connected and goodnight on. From your goodnight time until 8½ hours later, if the log shows an app like Claude, YouTube or Instagram in use, you get “Hey, get off Claude. Can it wait for tomorrow?” Tap it to say what you were doing and whether it waits for tomorrow (it goes in your Inbox for that day) or is urgent. With no answer, or urgent, Bloom checks in 30 minutes later if the app is still in use. The log is read every 15 minutes, so this comes 15 to 30 minutes after you start.">After bedtime, notice apps in use</Toggle>
         <label className="mind-field">
           <span>Shortcut to run after Done</span>
           <input type="text" value={rules.sleepShortcut} placeholder="Bloom Sleep" maxLength={60} autoCapitalize="off" autoCorrect="off" spellCheck={false} data-testid="ms-shortcut" onChange={e => onRules({ sleepShortcut: e.target.value })} />

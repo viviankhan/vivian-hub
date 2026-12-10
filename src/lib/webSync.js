@@ -40,3 +40,21 @@ export async function fetchWebVisits(days = 30) {
   }
   return out
 }
+
+// ── After bedtime (supabase_night_watch.sql) ─────────────────────
+// Tonight's window, for the web-sync function to check the log against.
+// Saved only when it changes. Off: an empty window, so nothing is sent.
+let savedWindow = ''
+export async function saveNightWindow(win) {
+  if (!supabase) return
+  const row = win ? { bed_at: new Date(win.bedMs).toISOString(), wake_at: new Date(win.wakeMs).toISOString() } : { bed_at: null, wake_at: null }
+  const key = JSON.stringify(row)
+  if (key === savedWindow) return
+  const { error } = await supabase.from('night_watch').upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
+  if (!error) savedWindow = key
+}
+// Your answer to "Hey, get off Claude…": 'tomorrow' or 'urgent', and what you were doing.
+export async function answerNight(reply, note = '') {
+  if (!supabase) return
+  await supabase.from('night_watch').upsert({ reply, reply_at: new Date().toISOString(), note: String(note || '').trim().slice(0, 200) || null, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
+}

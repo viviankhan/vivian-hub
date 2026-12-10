@@ -5,6 +5,17 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'After bedtime: "Hey, get off Claude. Can it wait for tomorrow?"',
+    changes: [
+      'From your goodnight time until 8½ hours later, if your website log (NextDNS) shows an app like Claude, ChatGPT, YouTube or Instagram in use, you get a notification: "Hey, get off Claude. Can it wait for tomorrow?" Mail, Google and music are left out, because they run by themselves and music may be what you fall asleep to',
+      'Tapping it asks "What were you doing?" Then "I’ll do it tomorrow" puts that in your Inbox for the day you wake into ("Added to your Inbox for Thu, Dec 10."), or "It’s urgent, I’m doing it now"',
+      'If you say it’s urgent, or don’t answer, Bloom checks in 30 minutes later if the app is still in use ("Still on Claude. Is it still urgent?"). After "I’ll do it tomorrow" it doesn’t ask again that night. At most 3 a night',
+      'The log is read every 15 minutes, so the first notification comes 15 to 30 minutes after you start. It can be turned off in Sleep & evenings: "After bedtime, notice apps in use"',
+      'This needs a database step and the web-sync function deployed again before it works (supabase_night_watch.sql)',
+    ]
+  },
+  {
+    date: '2026-12-10',
     summary: 'Before bed: when to go to bed for tomorrow morning, an hour ahead',
     changes: [
       'An hour before your bedtime reminder, a notification says "Hey, check this out." and what tomorrow starts with, like "Tomorrow starts with Coffee with Jillian at 9:00 AM." If two or more things overlap tomorrow, it says so',
