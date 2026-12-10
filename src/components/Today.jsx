@@ -2095,7 +2095,11 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // A block whose window has fully passed today reads as "done" — and folds up
   // on its own (like a finished routine) unless the user has explicitly set it
   // open/closed. An explicit toggle (in collapsedBlocks) always wins.
-  const blockPastWindow = (b) => isToday && b.end != null && now >= b.end
+  // Work itself (a block or task named Work), as opposed to tasks done at work.
+  const isWorkItem = (t) => /^\s*work\b/i.test(String((t && (t.title || t.label || t.text)) || '').replace(/^\s*\d{1,2}:\d{2}\s*(AM|PM)?\s*[—-]\s*/i, ''))
+  // Past its end today. Work isn't: it stays open until you mark it done (see
+  // workRunsOver below).
+  const blockPastWindow = (b) => isToday && b.end != null && now >= b.end && !workRunsOver(b)
   const isBlockCollapsed = (b) => (b.id in collapsedBlocks) ? !!collapsedBlocks[b.id] : blockPastWindow(b)
   // Add a task inside a block — a "folder" for a slice of the day. Opens the add
   // sheet pre-scheduled at the tapped time (kept inside the block's window) and
@@ -2226,6 +2230,9 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     // No record: a task auto-completes once its window has passed when it opts
     // in explicitly (task.autoComplete), belongs to a routine, or lives inside
     // a time block. The explicit flag lets tasks outside any routine do this too.
+    // Work is never ticked by the clock: you are still there until you say
+    // you've left (Vivian, 2026-12-10, still at work at 5:30).
+    if (isWorkItem(task) && !isPastDay) return false
     const autoRoutine = task.routine && routineIds.has(task.routine)
     if ((task.autoComplete === true || autoRoutine || inAnyBlock(task)) && task._mins!==null) {
       // Today: done once the task's own window has passed. A past day is wholly
@@ -2249,7 +2256,27 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // An event that became a block keeps its checkbox, read exactly as it would
   // be as a task: an explicit tick wins; otherwise only its own auto-complete,
   // its routine, or a block it sits inside ticks it by the clock.
-  const blockAsTask = (b) => ({ isBlockBand:true, id:b.id, isCommitment:b.isCommitment, _mins:b.start, _dur:b.end - b.start, autoComplete:b.autoComplete, routine:b.routine })
+  const blockAsTask = (b) => ({ isBlockBand:true, id:b.id, title:b.label, isCommitment:b.isCommitment, _mins:b.start, _dur:b.end - b.start, autoComplete:b.autoComplete, routine:b.routine })
+  // Work running past its planned end: today, past the end, and not marked
+  // done. Until you mark it done (or tap Start now on what comes next), the
+  // evening after it waits instead of going overdue one item at a time.
+  const workRunsOver = (b) => !!b && isToday && isWorkItem({ title: b.label }) && b.end != null && now >= b.end
+    && !(hasCompletionRecord(blockAsTask(b)) && isDoneCheck(b.id, b.isCommitment))
+  const openWorkEnd = () => {
+    const over = blocks.filter(workRunsOver)
+    return over.length ? Math.min(...over.map(b => b.end)) : null
+  }
+  // You marked Work done after its end: it ends now, and everything after it
+  // that isn't pinned moves later by however long you stayed.
+  const finishWork = (b) => {
+    const markDone = !(hasCompletionRecord(blockAsTask(b)) && isDoneCheck(b.id, b.isCommitment))
+    if (markDone && workRunsOver(b) && now > b.end) {
+      const over = now - b.end
+      slideRestLater({ id: b.id, title: b.label, label: b.label, _mins: b.start, routine: null }, b.end - 0.5, over)
+      if (b.isCommitment && updateCommitment) updateCommitment(b.id, { durationMins: now - b.start })
+    }
+    syncToggle(b.id, b.label, b.cat, b.isCommitment ? null : dateKey, markDone)
+  }
   const autoBlockDone = (b) => effectiveDone(blockAsTask(b))
   const toggleAutoBlock = (b) => syncToggle(b.id, b.label, b.cat, b.isCommitment ? null : dateKey, !autoBlockDone(b))
 
@@ -2333,6 +2360,9 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     if (!isToday) return task._mins===null ? 'anytime' : 'upcoming'
     if (task._mins===null) return 'anytime'
     if (task._mins>now) return 'upcoming'
+    // Work is running over: what was planned after it waits for you to leave.
+    const workEnd = openWorkEnd()
+    if (workEnd != null && task._mins >= workEnd && !isFixed(task) && !isWorkItem(task)) return 'upcoming'
     // "When I get home, or at 8 if I'm already home": past its time while
     // you're somewhere else, it's waiting for you to get there — not overdue.
     const here = placesExtras?.now
@@ -2928,7 +2958,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // however small the gap before it is (a rendered break card only appears for
   // 5-min-plus gaps, so short lulls would otherwise have no way to start early).
   const nextUpcomingRow = (isToday && !hasCurrent)
-    ? (renderTasks.find(t => t._mins!==null && t._mins>now && t._status==='upcoming' && !isFixed(t) && !effectiveDone(t)) ?? null)
+    ? (renderTasks.find(t => t._mins!==null && (t._mins>now || (openWorkEnd()!=null && t._mins>=openWorkEnd())) && t._status==='upcoming' && !isFixed(t) && !isWorkItem(t) && !effectiveDone(t)) ?? null)
     : null
   // How far through today's schedule we are (0–1), for the header progress bar:
   // elapsed span from the first task's start to the last task's end.
@@ -4539,7 +4569,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
             onAdd={b ? ()=>addInBlock(b, seg.start) : undefined}
             onCollapse={controls ? ()=>toggleBlockCollapsed(s.bid, !!seg.collapsed) : undefined}
             nowAt={seg.collapsed && wantNow && now > seg.start && now < seg.end ? now : null}
-            onToggle={b?.auto ? ()=>toggleAutoBlock(b) : null} checked={b?.auto ? autoBlockDone(b) : false} />
+            onToggle={b?.auto ? ()=>toggleAutoBlock(b) : (b && isWorkItem({ title: b.label }) && isToday ? ()=>finishWork(b) : null)} checked={b?.auto ? autoBlockDone(b) : (b && isWorkItem({ title: b.label }) ? (hasCompletionRecord(blockAsTask(b)) && isDoneCheck(b.id, b.isCommitment)) : false)} />
           // Gap before this segment — only for a block's true top (roundTop),
           // since head→task→tail within one block are contiguous by construction.
           const gapEl = s.roundTop ? maybeGap(s.start, s.color) : null

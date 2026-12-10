@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'Work stays open until you mark it done, and the evening waits for you',
+    changes: [
+      'Work no longer ticks itself off when its planned end passes. If you are still there, it stays open with a check you can tap',
+      'While Work runs over, the bus home and the rest of the evening wait instead of showing as overdue or as happening now',
+      'Tap Work done, or Start now on the bus, and the evening moves later by however long you stayed. Pinned things stay where they are, and Undo puts it all back',
+    ],
+  },
+  {
+    date: '2026-12-10',
     summary: 'Moving a task earlier only offers the tasks it can actually pull up',
     changes: [
       'The Reschedule the rest list now shows only the tasks between the one you moved and the next pinned thing, all ticked. Before, it listed pinned things like the stain handoff and the walk to the pub, and ticked everything after class, Baustin and happy hour, which those fixed events hold in place',
