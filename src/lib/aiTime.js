@@ -83,15 +83,19 @@ const overlap = (a0, a1, b0, b1) => Math.max(0, Math.min(a1, b1) - Math.max(a0, 
 //   named:    [{ title, s, e }]   blocks you named yourself (tasks with a time, or app time you named)
 //   duet:     [{ at (ms), project }]   DUET messages
 //   projects: { id: name }
-export function nameSessions(sessions, { named = [], duet = [], projects = {}, nameable = () => true } = {}) {
-  const blocks = (named || []).filter(b => b && b.title && Number.isFinite(b.s) && Number.isFinite(b.e) && b.e > b.s)
+export function nameSessions(sessions, { named = [], duet = [], projects = {}, nameable = () => true, counted = [] } = {}) {
+  const ok = (b) => b && Number.isFinite(b.s) && Number.isFinite(b.e) && b.e > b.s
+  const blocks = (named || []).filter(b => ok(b) && b.title)
+  // Stretches already counted another way (your hours at work, lib/workHours.js):
+  // their minutes aren't added again, but they don't name the sitting.
+  const other = (counted || []).filter(ok)
   return (sessions || []).map(x => {
     const len = x.e - x.s
     // Minutes inside your own blocks, counted once even where blocks overlap.
     const mine = blocks.map(b => ({ b, ms: overlap(x.s, x.e, b.s, b.e) })).filter(o => o.ms > 0).sort((p, q) => q.ms - p.ms)
     let covered = 0, edge = x.s
-    for (const o of [...mine].sort((p, q) => p.b.s - q.b.s)) {
-      const s = Math.max(o.b.s, edge, x.s), e = Math.min(o.b.e, x.e)
+    for (const b of [...mine.map(o => o.b), ...other].sort((p, q) => p.s - q.s)) {
+      const s = Math.max(b.s, edge, x.s), e = Math.min(b.e, x.e)
       if (e > s) { covered += e - s; edge = e }
     }
     const extraMins = Math.max(0, Math.round((len - covered) / MIN))

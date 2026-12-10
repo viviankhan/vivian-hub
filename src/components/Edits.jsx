@@ -5,6 +5,17 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'Insights → Goals now counts your hours at work toward MBL/CLL',
+    changes: [
+      'Your hours at work are read from the iPhone check-ins at the place your Work block happens (the Guggenheim Building): from when you arrived to when the phone was next seen somewhere else. No clock-out button is needed. On Tuesday that was 9:44 AM to 4:39 PM, 6h 55m',
+      'Those hours count toward MBL/CLL, so it is no longer left out of the ranking. Lab steps you ticked are part of those hours, not added on top, and Claude or ChatGPT time during work is not counted a second time',
+      'The MBL/CLL row shows how much of it was time at work. The advice that compares your goals still looks at time outside work, so it starts from MCAT as before',
+      'Things labelled career (Clock In, Check email) now go with MBL/CLL instead of with your applications',
+      'A day the phone sent no check-ins from work counts only the lab steps you ticked that day',
+    ]
+  },
+  {
+    date: '2026-12-10',
     summary: 'Insights → You now sets each mood beside what came before it, and a link it finds can bring one more Look after me check-in: "A break?"',
     changes: [
       'A new group on the You page, What goes with your mood, compares the moods you logged after a Claude or ChatGPT sitting of an hour or more, after climbing or a workout, near music, and while a tiring state (such as Sleepy) was on, against your moods at other times. Journal entries with a mood count too',

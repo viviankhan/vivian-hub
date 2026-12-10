@@ -481,7 +481,7 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
       {/* The three views. */}
       <Segmented ariaLabel="Section" className="in-views" items={VIEWS} value={view} onChange={setView} />
 
-      {view === 'goals' && <GoalsView entries={entries} from={tf.from} to={tf.to} phrase={inRange} appUse={appUse} webRows={webRows} commitments={commitments} timeLogs={timeLogs} Log={EntryLog} />}
+      {view === 'goals' && <GoalsView entries={entries} from={tf.from} to={tf.to} phrase={inRange} appUse={appUse} webRows={webRows} commitments={commitments} timeLogs={timeLogs} recurringTasks={recurringTasks} placeStops={placeStops} Log={EntryLog} />}
 
       {view === 'time' && (
         totalSessions === 0 ? (

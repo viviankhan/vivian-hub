@@ -11,6 +11,7 @@ import { aiSessions, nameSessions, aiEntries } from '../lib/aiTime.js'
 import { goalsOf, matchGoal, rankTime, advice, hrs, DEFAULT_GOALS, TOOLS_WEIGHT, FLOOR, STEP } from '../lib/compass.js'
 import { fetchDuetActivity, fetchDuetProjects } from '../lib/duetActivity.js'
 import { getCompass, setCompass } from '../lib/storage.js'
+import { workPlacesOf, workStays, workEntries } from '../lib/workHours.js'
 
 const startOf = (key) => new Date(key + 'T00:00:00').getTime()
 const endOf = (key) => startOf(key) + 86400000 - 1
@@ -35,7 +36,7 @@ function namedBlocks(commitments, timeLogs) {
   return out
 }
 
-export default function GoalsView({ entries = [], from, to, phrase = '', appUse = [], webRows = [], commitments = [], timeLogs = [], Log = null }) {
+export default function GoalsView({ entries = [], from, to, phrase = '', appUse = [], webRows = [], commitments = [], timeLogs = [], recurringTasks = [], placeStops = [], Log = null }) {
   const [blob, setBlob] = useState(undefined)          // undefined while loading
   const [duet, setDuet] = useState([])
   const [projects, setProjects] = useState({})
@@ -52,14 +53,28 @@ export default function GoalsView({ entries = [], from, to, phrase = '', appUse 
   const saveGoals = (list) => { const next = { ...(blob || {}), goals: list, at: Date.now() }; setBlob(next); setCompass(next).catch(() => {}) }
 
   const now = Date.now()
+  // Your hours at work, from the check-ins at the place your Work block
+  // happens, toward the goal marked as the work-day one (lib/workHours.js).
+  const workGoal = goals.find(g => g.atWork) || null
+  const workPlaces = useMemo(() => workPlacesOf(recurringTasks), [recurringTasks])
+  const stays = useMemo(() => workStays(placeStops, workPlaces, { now }), [placeStops, workPlaces])   // eslint-disable-line react-hooks/exhaustive-deps
   const sittings = useMemo(() => nameSessions(
     aiSessions({ appUse, webRows, now }),
-    { named: namedBlocks(commitments, timeLogs), duet, projects, nameable: (t) => !!matchGoal({ title: t }, goals) },
-  ), [appUse, webRows, commitments, timeLogs, duet, projects, goals])   // eslint-disable-line react-hooks/exhaustive-deps
+    { named: namedBlocks(commitments, timeLogs), duet, projects, nameable: (t) => !!matchGoal({ title: t }, goals), counted: workGoal ? stays : [] },
+  ), [appUse, webRows, commitments, timeLogs, duet, projects, goals, stays, workGoal])   // eslint-disable-line react-hooks/exhaustive-deps
   const fromMs = startOf(from), toMs = endOf(to)
   const shown = sittings.filter(x => x.s >= fromMs && x.s <= toMs)
   const extra = useMemo(() => aiEntries(sittings).filter(e => e.date >= from && e.date <= to), [sittings, from, to])
-  const rank = useMemo(() => rankTime([...entries, ...extra], goals), [entries, extra, goals])
+  const work = useMemo(() => {
+    if (!workGoal) return []
+    // Minutes each day already counted toward that goal (lab steps you
+    // ticked, time you logged), so the work hours only add the rest.
+    const already = {}
+    for (const e of entries) if (e && e.date && matchGoal(e, goals) === workGoal.id) already[e.date] = (already[e.date] || 0) + (Number(e.mins) || 0)
+    return workEntries(stays.filter(x => x.date >= from && x.date <= to), { already, title: `Hours at ${workPlaces[0]?.name || 'work'}`, goal: workGoal.id })
+  }, [workGoal, entries, goals, stays, workPlaces, from, to])
+  const workMins = stays.filter(x => x.date >= from && x.date <= to).reduce((a, x) => a + x.mins, 0)
+  const rank = useMemo(() => rankTime([...entries, ...extra, ...work], goals), [entries, extra, work, goals])
   const tips = useMemo(() => advice({ rank, goals, sittings, now, phrase, from: fromMs, to: toMs }), [rank, goals, sittings, phrase, fromMs, toMs])   // eslint-disable-line react-hooks/exhaustive-deps
   const maxScore = Math.max(1, ...rank.rows.map(r => r.mins))
   const aiTotal = shown.reduce((a, x) => a + x.mins, 0)
@@ -88,7 +103,7 @@ export default function GoalsView({ entries = [], from, to, phrase = '', appUse 
           <div className="in-rows">
             {rank.rows.filter(r => r.mins > 0 || r.kind === 'goal').map(r => {
               const isOpen = open === r.id
-              const meta = r.kind === 'goal' ? `goal ${rankOf(r.id)}${goals.find(g => g.id === r.id)?.atWork ? ' · work hours not counted' : ''}` : r.kind === 'tools' ? 'tools' : ''
+              const meta = r.kind === 'goal' ? `goal ${rankOf(r.id)}${goals.find(g => g.id === r.id)?.atWork ? (workPlaces.length ? ` · ${hrs(workMins)} at work` : ' · no work place set') : ''}` : r.kind === 'tools' ? 'tools' : ''
               return (
                 <div key={r.id}>
                   <button type="button" className="in-row tappable" onClick={() => setOpen(isOpen ? null : r.id)} aria-expanded={isOpen} disabled={!r.n}>
@@ -112,6 +127,9 @@ export default function GoalsView({ entries = [], from, to, phrase = '', appUse 
           Goals used, most important first: {goals.map((g, i) => `${i + 1}. ${g.name}`).join(' · ')}.
           {' '}Rows are ordered by minutes × the goal's weight: goal 1 weighs 1, each goal down the list {STEP} less (never under {FLOOR}), Bloom and DUET building {TOOLS_WEIGHT}, time that matches no goal nothing.
           {' '}A session matches a goal by its DUET project, then by the words in its title and notes, then by its label.
+          {workGoal && (workPlaces.length
+            ? <> Your hours at work count toward {workGoal.name}: the time your phone's check-ins had you at {workPlaces.map(p => p.name).join(' or ')}, where your Work block happens. Lab steps you ticked are part of those hours, not added on top, and Claude or ChatGPT time during them is not added again.</>
+            : <> {workGoal.name} would count your hours at work once your Work block has a place with Start on arrival.</>)}
         </div>
       </section>
 

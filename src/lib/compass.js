@@ -8,6 +8,7 @@
 //
 // Every time entry (a task you finished, time you logged, a Claude or
 // ChatGPT sitting from lib/aiTime.js) is matched to one goal:
+//   0. by the goal it names, when it names one (your hours at work);
 //   1. by its DUET project, when it has one;
 //   2. by the words in its title, note and subtasks, goals in rank order;
 //   3. by its label (category).
@@ -45,15 +46,15 @@ export const LIMITS = {
 
 // Where Bloom starts. `why` is shown under each goal.
 export const DEFAULT_GOALS = [
-  { id: 'mbl-cll', name: 'MBL/CLL project', why: 'You said on Dec 9 that MBL/CLL is the highest priority. Most of it happens in your work day, which Bloom does not count by the hour, so it is kept out of the comparisons below.', atWork: true,
+  { id: 'mbl-cll', name: 'MBL/CLL project', why: 'You said on Dec 9 that MBL/CLL is the highest priority. Your hours at work count toward it, from the check-ins at the place your Work block happens. The advice that compares goals looks at time outside work, so it starts from the next goal.', atWork: true,
     words: 'mbl, cll, dendritic, dc panel, flow, aurora, stain, thaw, gating, flowjo, lab, bone marrow',
-    projects: ['mbl-cll'], cats: ['lab'] },
+    projects: ['mbl-cll'], cats: ['lab', 'career'] },
   { id: 'mcat', name: 'MCAT', why: 'Your MCAT 528 system runs four blocks a day.',
     words: 'mcat, khan, aamc, uworld, kaplan, cars, psych soc, bio/biochem, chem/phys, practice test, anki',
     projects: ['mcat'], cats: ['study'] },
   { id: 'apps', name: 'MD-PhD / PhD applications', why: 'A project in DUET.',
     words: 'md-phd, mdphd, phd, application, personal statement, amcas, recommendation, letter, interview prep',
-    projects: ['mdphd'], cats: ['career'] },
+    projects: ['mdphd'], cats: [] },
   { id: 'class', name: 'IMM 5100', why: 'Your class this term.',
     words: 'imm 5100, imm5100, immunology class, lecture, janeway, problem set',
     projects: ['imm5100'], cats: ['class'] },
@@ -73,8 +74,9 @@ export const TOOLS = {
 const clean = (g, i) => ({
   id: String(g?.id || `g-${i}`), name: String(g?.name || '').trim() || 'Goal', why: String(g?.why || ''),
   words: String(g?.words || ''), projects: Array.isArray(g?.projects) ? g.projects.map(String) : [], cats: Array.isArray(g?.cats) ? g.cats.map(String) : [],
-  // A goal that mostly happens inside the work day. Bloom has no hour-by-hour
-  // record of that, so the rules below don't compare against it.
+  // The goal your work day is for. Your hours at work count toward it
+  // (lib/workHours.js); the rules below compare time outside work, so they
+  // skip it.
   atWork: !!g?.atWork,
 })
 export function goalsOf(blob) {
@@ -91,6 +93,8 @@ const textOf = (e) => `${e?.title || ''} ${e?.desc || ''} ${e?.subs || ''}`
 
 export function matchGoal(entry, goals) {
   const all = [...(goals || []), TOOLS]
+  // An entry that says which goal it is for (your hours at work).
+  if (entry?.goal && all.some(x => x.id === entry.goal)) return entry.goal
   if (entry?.project) {
     const g = all.find(x => (x.projects || []).includes(entry.project))
     if (g) return g.id
