@@ -5,12 +5,16 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
-    summary: 'After bedtime: "Hey, get off Claude. Can it wait for tomorrow?"',
+    summary: 'When you\'re on Claude and tonight is running short: why bedtime matters, what\'s left, what comes first',
     changes: [
-      'From your goodnight time until 8½ hours later, if your website log (NextDNS) shows an app like Claude, ChatGPT, YouTube or Instagram in use, you get a notification: "Hey, get off Claude. Can it wait for tomorrow?" Mail, Google and music are left out, because they run by themselves and music may be what you fall asleep to',
-      'Tapping it asks "What were you doing?" Then "I’ll do it tomorrow" puts that in your Inbox for the day you wake into ("Added to your Inbox for Thu, Dec 10."), or "It’s urgent, I’m doing it now"',
-      'If you say it’s urgent, or don’t answer, Bloom checks in 30 minutes later if the app is still in use ("Still on Claude. Is it still urgent?"). After "I’ll do it tomorrow" it doesn’t ask again that night. At most 3 a night',
-      'The log is read every 15 minutes, so the first notification comes 15 to 30 minutes after you start. It can be turned off in Sleep & evenings: "After bedtime, notice apps in use"',
+      'If your website log (NextDNS) shows an app like Claude, ChatGPT, YouTube or Instagram in use when the time before bed is running short, you get a notification like "Hey, you\'re on Claude. Bed by 12:05 AM for Coffee with Jillian at 9:00 AM. Still to do: Shower and MCAT study." Mail, Google and music are left out',
+      '"Running short" means the time to bedtime is about what your night routine (shower, meds, clothes, face, teeth) and tonight\'s planned tasks still need, plus 15 minutes. Without anything to do, it starts at your goodnight time. It watches until 8½ hours after bedtime',
+      'Tapping it shows why that bedtime (your first thing tomorrow, when to leave and be up), what\'s still to do with how long each takes, and whether it all fits. It asks "What were you doing?"',
+      'If you had a task planned tonight, it asks "What comes first tonight: Bloom or MCAT study?" Pick yours, and it shows the plan ("Shower first. Then Bloom until 11:48 PM. Then Meds, Teeth…, and bed by 12:05 AM."), moves MCAT study to your Inbox for tomorrow (a repeating task is skipped tonight), and reminds you at 11:48: "Is Bloom done?" If not, it waits in your Inbox for tomorrow. Pick the planned task, and what you were doing goes in your Inbox for tomorrow',
+      'With nothing planned it offers "Shower, then Bloom until 11:48 PM" or "I\'ll do it tomorrow". With no time left after the routine: "I\'ll do it tomorrow" or "It\'s urgent, I\'m doing it now"',
+      'If you say it\'s urgent, or don\'t answer, Bloom checks in 30 minutes later if the app is still in use. After a plan, 30 minutes after its end. After "I\'ll do it tomorrow", not again that night. At most 3 a night',
+      'How long the routine takes: set it in Sleep & evenings ("How long your night routine takes"). Left blank, Bloom uses your timed tasks with that name from the last 3 weeks (3 or more), or a guess (shower 20 min, face 5, teeth 5, clothes 5, meds 2), and says when it is guessing',
+      'The log is read every 15 minutes, so the notification can come up to 30 minutes after you start. Turn it off in Sleep & evenings: "Notice apps in use near bedtime"',
       'This needs a database step and the web-sync function deployed again before it works (supabase_night_watch.sql)',
     ]
   },

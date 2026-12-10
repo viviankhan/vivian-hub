@@ -99,6 +99,8 @@ const NW_RECENT_MS = 20 * 60 * 1000     // "now", for a log read every 15 minute
 const NW_MIN_STRETCHES = 2              // two five-minute stretches, not one stray lookup
 const NW_AGAIN_MS = 30 * 60 * 1000      // the check-in after "it's urgent" or no answer
 const NW_MAX = 3                        // pushes in one night, at most
+const NW_EARLIEST_MS = 6 * 3600 * 1000  // never more than this long before bed
+const NW_NIGHT_MS = 12 * 3600 * 1000    // a push this long before bed belongs to an earlier night
 // Apps someone opens. Mail, Google, Bloom and music are left out: they look
 // things up by themselves, and music may be what she falls asleep to.
 const NW_APPS: [string, RegExp][] = [
@@ -137,21 +139,42 @@ function nightApp(rows: any, now: number) {
   for (const [name, set] of seen) if (set.size >= NW_MIN_STRETCHES && set.size > most) { best = name; most = set.size }
   return best
 }
+function nwList(xs: any) { return xs.length <= 2 ? xs.join(' and ') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` }
 function nightNudge(watch: any, rows: any, now: number) {
   if (!watch) return null
   const bed = Date.parse(watch.bed_at), wake = Date.parse(watch.wake_at)
-  if (!Number.isFinite(bed) || !Number.isFinite(wake) || now < bed || now >= wake) return null
+  if (!Number.isFinite(bed) || !Number.isFinite(wake)) return null
+  // From when the time left runs short (start_at), or bedtime when Bloom didn't say.
+  const start = Date.parse(watch.start_at)
+  const from = Number.isFinite(start) ? Math.max(Math.min(start, bed), bed - NW_EARLIEST_MS) : bed
+  if (now < from || now >= wake) return null
   const app = nightApp(rows, now)
   if (!app) return null
+  // What Bloom wrote for tonight: { bed: '12:05 AM', why: 'Coffee with Jillian at 9:00 AM', todo: ['Shower', 'MCAT study'] }
+  const b = watch.brief && typeof watch.brief === 'object' ? watch.brief : {}
+  const bedLine = b.bed ? ` Bed by ${b.bed}${b.why ? ` for ${b.why}` : ''}.` : ''
+  const todo = Array.isArray(b.todo) ? b.todo.filter(Boolean).map(String).slice(0, 3) : []
+  const todoLine = todo.length ? ` Still to do: ${nwList(todo)}.` : ''
   const nudged = Date.parse(watch.nudged_at)
-  if (!Number.isFinite(nudged) || nudged < bed) return { kind: 'first', app, body: `Hey, get off ${app}. Can it wait for tomorrow?` }
+  if (!Number.isFinite(nudged) || nudged < bed - NW_NIGHT_MS) {
+    return { kind: 'first', app, body: bedLine ? `Hey, you're on ${app}.${bedLine}${todoLine} Tap to plan the rest of tonight.` : `Hey, get off ${app}. Can it wait for tomorrow?` }
+  }
   if ((Number(watch.pushes) || 0) >= NW_MAX) return null
   const replyAt = Date.parse(watch.reply_at)
   const answered = Number.isFinite(replyAt) && replyAt >= nudged
   if (answered && watch.reply === 'tomorrow') return null
+  // "This first, until 11:45": nothing until then (Bloom on the phone reminds
+  // you at 11:45), then a check-in 30 minutes after if it is still in use.
+  if (answered && watch.reply === 'planned') {
+    const until = Date.parse(watch.until_at)
+    if (Number.isFinite(until)) {
+      if (now - until < NW_AGAIN_MS) return null
+      return { kind: 'again', app, body: `Still on ${app}, and it's past ${watch.until_label || 'the time you planned'}.${bedLine}` }
+    }
+  }
   if (now - (answered ? replyAt : nudged) < NW_AGAIN_MS) return null
-  const urgent = answered && watch.reply === 'urgent'
-  return { kind: 'again', app, body: urgent ? `Still on ${app}. Is it still urgent?` : `Still on ${app}. Can it wait for tomorrow?` }
+  const urgent = answered && (watch.reply === 'urgent' || watch.reply === 'planned')
+  return { kind: 'again', app, body: urgent ? `Still on ${app}. Is it still urgent?${bedLine}` : `Still on ${app}.${bedLine}${todoLine} Can it wait for tomorrow?` }
 }
 // </night-watch>
 
@@ -191,7 +214,7 @@ async function checkNight(userId: string): Promise<string> {
     if (!sent) return ''
     await db(`night_watch?user_id=eq.${userId}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({
       app: nudge.app, nudged_at: new Date(now).toISOString(), pushes: first ? 1 : (Number(watch.pushes) || 0) + 1,
-      ...(first ? { reply: null, reply_at: null, note: null } : {}), updated_at: new Date(now).toISOString(),
+      ...(first ? { reply: null, reply_at: null, note: null, until_at: null, until_label: null } : {}), updated_at: new Date(now).toISOString(),
     }) })
     return nudge.kind
   } catch (e) {

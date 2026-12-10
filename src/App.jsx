@@ -1997,7 +1997,7 @@ export default function App() {
     markImportedAdopted(key, cid)
   }, [importedAdoptions, addCommitment, markImportedAdopted])
   const updateCommitment = useCallback(async (id, changes, opts = {}) => {
-    const { description, subtasks, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, fixed, recordValues, extraSlots, during, inboxSince: _inboxSince, inboxLeft: _inboxLeft, startExact: _shownExact, ...core } = changes   // startExact: display-only, never stored
+    const { description, subtasks, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, fixed, recordValues, extraSlots, during, forDate, inboxSince: _inboxSince, inboxLeft: _inboxLeft, startExact: _shownExact, ...core } = changes   // startExact: display-only, never stored
     // Snapshot the prior values of exactly the fields being changed, so this
     // edit can be reversed later. Pure check-offs (only `done`) and pure subtask
     // check-offs (same subtask count) are skipped — they're not "edits".
@@ -2033,9 +2033,11 @@ export default function App() {
         // changed fields, so swapping the whole row in would blank the rest.
         setCommitments_(prev => prev.map(c => c.id===id ? { ...c, ...updated } : c))
       }
-      if (description !== undefined || subtasks !== undefined || cats !== undefined || color !== undefined || icon !== undefined || location !== undefined || startedAt !== undefined || block !== undefined || routine !== undefined || autoComplete !== undefined || fixed !== undefined || recordValues !== undefined || extraSlots !== undefined || during !== undefined || waitFrom !== undefined) {
+      if (description !== undefined || subtasks !== undefined || cats !== undefined || color !== undefined || icon !== undefined || location !== undefined || startedAt !== undefined || block !== undefined || routine !== undefined || autoComplete !== undefined || fixed !== undefined || recordValues !== undefined || extraSlots !== undefined || during !== undefined || waitFrom !== undefined || forDate !== undefined) {
         setCommitmentMeta_(prev => {
           const merged = { ...(prev[id] || {}) }
+          // The day it was put off to, kept with an Inbox task ("For Thu, Dec 10").
+          if (forDate !== undefined) { if (forDate) merged.forDate = forDate; else delete merged.forDate }
           if (waitFrom) for (const [k, v] of Object.entries(waitFrom)) { if (v == null) delete merged[k]; else merged[k] = v }
           if (description !== undefined) merged.description = description
           if (subtasks !== undefined) merged.subtasks = subtasks
@@ -2448,6 +2450,8 @@ export default function App() {
     effects: wlEffects, episodes: wlEpisodes, persistEpisodes: persistWlEpisodes, log,
     addTask: (c) => addCommitment(c, { silent: true }), openUntimedOn, logCare: (...a) => logCareRef.current?.(...a), unlogCare: (via) => unlogCareRef.current?.(via),
     openDay: (date, taskId = null) => { setTodayJump({ date, taskId, nonce: Date.now() }); setSettingsOpen(false); setTab('today') },
+    // "This first tonight": a task planned after it moves to tomorrow's Inbox; a repeating one is skipped tonight.
+    putOff: (row, forDate) => (row.kind === 'recurring' ? skipRecurringOccurrence(row.id, row.date, { silent: true }) : updateCommitment(row.id, { date: null, time: null, forDate }, { silent: true })),
     emotionPrefs: wlEmotions, timeLogs, addTimeLog: addTimeLog,
     // "It did happen": tick it, the same as tapping its circle on the timeline.
     markDone: (t) => syncToggle(t.id, t.title, t.cat, t.kind === 'commitment' ? null : t.date, true),

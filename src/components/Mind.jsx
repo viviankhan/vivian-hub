@@ -39,6 +39,7 @@ import { DayStrip, AppRows } from './ScreenDay.jsx'
 import { webByDay, deviceLabel } from '../lib/web.js'
 import { webSyncAvailable, getWebSource, saveWebSource, fetchWebVisits, webStatus, saveNightWindow, answerNight as answerNightWatch } from '../lib/webSync.js'
 import { nightWindow } from '../lib/nightWatch.js'
+import { careLengths, tonightLeft, BEDTIME_CARE, CARE_TODO, CARE_MINS, listWords, minsWords } from '../lib/tonight.js'
 import { WebConnect, MusicConnect } from './Connections.jsx'
 import { SONG_STATES, fetchRecent, mergePlays, musicByDay, songSigns, suggestTags, fetchListens } from '../lib/music.js'
 import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions, startEpisode, isActive } from '../lib/wellness.js'
@@ -70,7 +71,7 @@ export function useMindWatch({
   ready, now, blocked = false,
   scheduledOn, planVer = null, placeStops = [], placeEvents = [],
   checkins = [], persistCheckins, effects = null, episodes = [], log = [],
-  emotionPrefs = null, timeLogs = [], addTimeLog, markDone, persistEpisodes = null, addTask = null, openUntimedOn = null, logCare = null, unlogCare = null, openDay = null,
+  emotionPrefs = null, timeLogs = [], addTimeLog, markDone, persistEpisodes = null, addTask = null, openUntimedOn = null, logCare = null, unlogCare = null, openDay = null, putOff = null,
 }) {
   // ── The synced blob ──────────────────────────────────────────
   const [mind, setMind_] = useState(null)
@@ -360,12 +361,15 @@ export function useMindWatch({
   // "Hey, get off Claude. Can it wait for tomorrow?" comes from the server,
   // when the DNS log shows an app in use after bedtime (lib/nightWatch.js).
   // Tapping it opens this (?night=Claude).
+  // ?night=Claude&end=1 is the reminder at the end of a plan ("until 11:33 PM").
   const [watchApp, setWatchApp] = useState(() => { try { return new URLSearchParams(window.location.search).get('night') || null } catch { return null } })
+  const [watchEnd, setWatchEnd] = useState(() => { try { return new URLSearchParams(window.location.search).get('end') === '1' } catch { return false } })
   useEffect(() => {
     const onMsg = (e) => {
       if (e.data?.type !== 'notification-click') return
-      const m = /[?&]night=([^&#]+)/.exec(String(e.data.url || ''))
-      if (m) { try { setWatchApp(decodeURIComponent(m[1])) } catch { setWatchApp(m[1]) } }
+      const url = String(e.data.url || '')
+      const m = /[?&]night=([^&#]+)/.exec(url)
+      if (m) { try { setWatchApp(decodeURIComponent(m[1])) } catch { setWatchApp(m[1]) } setWatchEnd(/[?&]end=1/.test(url)) }
     }
     try { navigator.serviceWorker?.addEventListener('message', onMsg) } catch {}
     return () => { try { navigator.serviceWorker?.removeEventListener('message', onMsg) } catch {} }
@@ -553,25 +557,71 @@ export function useMindWatch({
     }))
   }, [!!mind, nightQueueKey])   // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Tonight's window for the server to check the log against: from the
-  // goodnight moment to 8½ hours after. Only with the DNS log connected.
+  // ── Tonight: what's left before bed ─────────────────────────
+  // How long the routine takes: what you set, else learned from the last 3
+  // weeks of timed "Shower" (etc.) tasks, else a guess (lib/tonight.js).
+  const careMinsKey = JSON.stringify(rules.careMins || {})
+  const lengths = useMemo(() => {
+    const scheduledOn = scheduledRef.current
+    const history = []
+    if (scheduledOn && ready) for (let i = 1; i <= 21; i++) history.push(...scheduledOn(shiftDay(today, -i)))
+    return careLengths({ history, set: rules.careMins })
+  }, [planVer, ready, today, careMinsKey])   // eslint-disable-line react-hooks/exhaustive-deps
+  // Tonight: bedtime (and why), the routine and tasks still to do, the time left.
+  const tonight = useMemo(() => {
+    if (!mind || !rules.goodnight) return null
+    const win = nightWindow({ now, today, yesterday: shiftDay(today, -1), askAt })
+    if (!win) return null
+    const scheduledOn = scheduledRef.current
+    const rows = scheduledOn ? [...scheduledOn(win.date), ...scheduledOn(shiftDay(win.date, 1))] : []
+    const left = tonightLeft({ now, bedMs: win.bedMs, rows, items: rules.care ? rules.careItems : [], record: mind.care?.[win.date] || {}, lengths })
+    const plan = planFor(win.date)
+    return { ...win, ...left, plan, why: plan?.first ? `${plan.first.title} at ${fmtClock(plan.first.startMs)}` : '' }
+  }, [!!mind, mind?.care, rules.goodnight, rules.care, rules.careItems?.join(), askAt, today, lengths, planVer, Math.floor(now / 60000)])   // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Tonight's window for the server to check the log against: from when the
+  // time left runs short (or bedtime) to 8½ hours after bedtime, and what to
+  // say about it. Only with the DNS log connected.
+  const nightBrief = tonight ? { bed: fmtClock(tonight.bedMs), why: tonight.why, todo: [...tonight.care, ...tonight.tasks].map(x => x.title) } : null
+  const nightSaveKey = tonight && rules.nightWatch ? JSON.stringify([tonight.bedMs, Math.round(tonight.startMs / 300000), nightBrief]) : ''
   useEffect(() => {
     if (!ready || !mind || !webSource) return
-    const win = rules.nightWatch && rules.goodnight ? nightWindow({ now: Date.now(), today, yesterday: shiftDay(today, -1), askAt }) : null
-    saveNightWindow(win)
-  }, [ready, !!mind, !!webSource, rules.nightWatch, rules.goodnight, askAt, today, Math.floor(now / 600000)])   // eslint-disable-line react-hooks/exhaustive-deps
+    saveNightWindow(nightSaveKey ? { bedMs: tonight.bedMs, wakeMs: tonight.wakeMs, startMs: Math.round(tonight.startMs / 300000) * 300000, brief: nightBrief } : null)
+  }, [ready, !!mind, !!webSource, nightSaveKey])   // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A plan made from the sheet ("Shower first, then this until 11:33 PM"):
+  // a reminder at that time, on this phone.
+  const nightPlan = mind?.nightPlan || null
+  useEffect(() => {
+    if (!mind) return
+    const p = nightPlan
+    const base = import.meta.env.BASE_URL || '/'
+    setExtraReminders('nightplan', p && p.untilMs > Date.now() ? [{ id: `nightplan:${p.date}:${p.untilMs}`, at: p.untilMs, name: 'Bloom',
+      body: `It's ${fmtClock(p.untilMs)}: time to stop ${p.what}. Bed by ${fmtClock(p.bedMs)}. If it isn't done, it can wait till tomorrow.`,
+      url: `${base}?night=${encodeURIComponent(p.app)}&end=1` }] : [])
+  }, [!!mind, nightPlan?.untilMs])   // eslint-disable-line react-hooks/exhaustive-deps
 
   let overlay = null
   const bedSheetPlan = bedOpen && mind ? planFor(bedOpen) : null
   // The day you wake into: after midnight that is today, before it tomorrow.
   const wakeDay = new Date(now).getHours() < 5 ? today : shiftDay(today, 1)
-  if (watchApp && mind) overlay = <NightWatchSheet app={watchApp} day={wakeDay}
-    onTomorrow={(what) => {
-      if (addTask) addTask({ id: 'c-' + Date.now(), text: what || `What I was doing on ${watchApp}`, date: null, time: null, forDate: wakeDay, cat: '', done: false, createdAt: new Date().toISOString() })
-      answerNightWatch('tomorrow', what)
-    }}
+  const toInbox = (text) => { if (addTask) addTask({ id: 'c-' + Date.now(), text, date: null, time: null, forDate: wakeDay, cat: '', done: false, createdAt: new Date().toISOString() }) }
+  if (watchApp && mind) overlay = <NightWatchSheet app={watchApp} day={wakeDay} now={now} tonight={tonight} lengths={lengths}
+    end={watchEnd && nightPlan ? nightPlan : null}
+    onTomorrow={(what) => { toInbox(what || `What I was doing on ${watchApp}`); answerNightWatch('tomorrow', what) }}
     onUrgent={(what) => { answerNightWatch('urgent', what); setWatchApp(null) }}
-    onClose={() => setWatchApp(null)} />
+    onPlan={(what, slot, later) => {
+      // The tasks you put after it move to tomorrow's Inbox (a repeating one is skipped tonight).
+      if (putOff) for (const t of later) putOff(t.row, wakeDay)
+      saveMind(m => ({ ...m, nightPlan: { date: tonight.date, what: what || watchApp, app: watchApp, untilMs: slot.untilMs, bedMs: tonight.bedMs } }))
+      answerNightWatch('planned', what, { ms: slot.untilMs, label: fmtClock(slot.untilMs) })
+    }}
+    onEnded={(done) => {
+      if (!done) toInbox(nightPlan.what)
+      saveMind(m => ({ ...m, nightPlan: null }))
+      if (done) { setWatchApp(null); setWatchEnd(false) }
+    }}
+    onClose={() => { setWatchApp(null); setWatchEnd(false) }} />
   else if (bedOpen && mind) overlay = <BedSheet plan={bedSheetPlan} now={now} answered={mind?.answered || {}}
     onChange={(t) => { setBedOpen(null); openDay ? openDay(shiftDay(bedOpen, 1), t.id) : null }}
     onKeep={(o) => markAnswered([overlapKey(bedOpen, o)])}
@@ -836,35 +886,90 @@ function useSheetFocus(ref, onEscape, key = null, on = true) {
 // Minutes as '3h 20m' / '45m'.
 const hmShort = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`)
 
-// ── After bedtime ──────────────────────────────────────────────
-// From the "Hey, get off {app}" notification: what you were doing, and
-// whether it waits for tomorrow (a task in your Inbox for that day) or is
-// urgent. Closing it without an answer counts as urgent: the server checks in
-// 30 minutes later if the app is still in use.
+// ── Tonight: "you're on Claude" ────────────────────────────────
+// From the notification: why the bedtime, what's left tonight and how long it
+// takes, what you were doing, and what comes first. Your thing first: the
+// routine is kept, tasks planned after it move to tomorrow, and you get a
+// reminder when its time is up. The planned task first: your thing goes in
+// the Inbox for tomorrow. Closing it without an answer counts as urgent: the
+// server checks in 30 minutes later if the app is still in use.
 const dayLabel = (key) => new Date(atHour(key, 12)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
-function NightWatchSheet({ app, day, onTomorrow, onUrgent, onClose }) {
+// Your thing first: shower (if it's left) before it, the rest of the routine after.
+export function nightSlot(tonight, now) {
+  if (!tonight) return null
+  const careMins = tonight.care.reduce((n, c) => n + c.mins, 0)
+  const shower = tonight.care.find(c => c.id === 'shower') || null
+  const untilMs = Math.floor((tonight.bedMs - (careMins - (shower ? shower.mins : 0)) * 60000) / 60000) * 60000
+  const startMs = now + (shower ? shower.mins : 0) * 60000
+  const mins = Math.round((untilMs - startMs) / 60000)
+  return { shower, after: tonight.care.filter(c => c !== shower), untilMs, mins }
+}
+function NightWatchSheet({ app, day, now, tonight, lengths = {}, end: endNow = null, onTomorrow, onUrgent, onPlan, onEnded, onClose }) {
+  // The plan as it was when the sheet opened: answering clears it, and the answer still shows.
+  const [end] = useState(endNow)
   const [what, setWhat] = useState('')
-  const [added, setAdded] = useState(false)
+  const [done, setDone] = useState(null)   // { kind: 'tomorrow' | 'plan' | 'ended', ... }
   const ref = useRef(null)
-  useEffect(() => { ref.current?.querySelector(added ? 'button' : 'input')?.focus() }, [added])
+  useEffect(() => { ref.current?.querySelector(done || end ? 'button' : 'input')?.focus() }, [done, !!end])
+  const label = what.trim() || app
+  const slot = tonight ? nightSlot(tonight, now) : null
+  const later = tonight?.tasks || []
+  const guessed = (tonight?.care || []).filter(c => lengths[c.id]?.from === 'guess')
+  const planText = (s, thing) => [
+    `${s.shower ? 'Shower first. Then ' : ''}${thing} until ${fmtClock(s.untilMs)}.`,
+    s.after.length ? `Then ${listWords(s.after.map(c => c.title))}, and bed by ${fmtClock(tonight.bedMs)}.` : `Bed by ${fmtClock(tonight.bedMs)}.`,
+  ].filter(Boolean).join(' ')
+  const body = () => {
+    if (end) {
+      if (done?.kind === 'ended') return <div className="mind-ask" data-testid="night-added">Added to your Inbox for {dayLabel(day)}.</div>
+      return (<>
+        <div className="mind-ask" data-testid="night-end">It’s {fmtClock(end.untilMs)}. Is {end.what} done?</div>
+        <p className="mind-sub">Bed by {fmtClock(end.bedMs)}.</p>
+        <button type="button" className="rail-log" data-testid="night-end-done" onClick={() => onEnded(true)}>Done</button>
+        <button type="button" className="rail-log gn-no" data-testid="night-end-later" onClick={() => { onEnded(false); setDone({ kind: 'ended' }) }}>It waits till tomorrow</button>
+      </>)
+    }
+    if (done?.kind === 'tomorrow') return (<>
+      <div className="mind-ask" data-testid="night-added">Added to your Inbox for {dayLabel(day)}.</div>
+      {tonight && <p className="mind-sub" data-testid="night-rest">{[...tonight.care, ...tonight.tasks].length ? `Still tonight: ${listWords([...tonight.care, ...tonight.tasks].map(x => x.title))}. ` : ''}Bed by {fmtClock(tonight.bedMs)}.</p>}
+    </>)
+    if (done?.kind === 'plan') return (<>
+      <div className="mind-ask" data-testid="night-plan">{planText(done.slot, done.thing)}</div>
+      {done.later.length > 0 && <p className="mind-sub" data-testid="night-moved">{done.later.map(t => t.row.kind === 'recurring' ? `${t.title} is skipped tonight (it repeats).` : `${t.title} is in your Inbox for ${dayLabel(day)}.`).join(' ')}</p>}
+      <p className="mind-note">At {fmtClock(done.slot.untilMs)} Bloom reminds you. If it isn’t done then, it can wait till tomorrow.</p>
+    </>)
+    return (<>
+      <div className="mind-ask" data-testid="night-app">Bloom saw {app} in use.</div>
+      {tonight && (<>
+        <p className="mind-sub" data-testid="night-bed">Bed by {fmtClock(tonight.bedMs)}{tonight.why ? `, for ${tonight.why}` : ''}.{tonight.plan ? ` ${tonight.plan.steps.filter(st => st.text === 'leave' || st.text === 'up').sort((a, b) => b.at - a.at).map(st => `${st.text === 'leave' ? 'Leave' : 'Up'} ${fmtClock(st.at)}`).join(', ')}${tonight.plan.steps.some(st => st.text === 'leave' || st.text === 'up') ? '.' : ''}` : ''}</p>
+        {(tonight.care.length + tonight.tasks.length) > 0 && <p className="mind-sub" data-testid="night-left">Still to do tonight: {[...tonight.care, ...tonight.tasks].map(x => `${x.title} (${minsWords(x.mins)})`).join(', ')}.</p>}
+        <p className="mind-sub" data-testid="night-free">{tonight.freeMins >= 0 ? `That leaves ${minsWords(tonight.freeMins)} before bed.` : `That’s ${minsWords(-tonight.freeMins)} more than the time before bed.`}</p>
+        {guessed.length > 0 && <p className="mind-note" data-testid="night-guess">{guessed.length === 1 ? `${guessed[0].title}’s time is Bloom’s guess.` : `${listWords(guessed.map(c => c.title))} times are Bloom’s guesses.`} You can set them in Sleep & evenings.</p>}
+      </>)}
+      <label className="mind-field">
+        <span>What were you doing?</span>
+        <input type="text" value={what} maxLength={120} data-testid="night-what" onChange={e => setWhat(e.target.value)} />
+      </label>
+      {slot && slot.mins > 0 && later.length > 0 ? (<>
+        <div className="mind-ask" style={{ fontSize: 17 }} data-testid="night-first">What comes first tonight: {label} or {listWords(later.map(t => t.title))}?</div>
+        <button type="button" className="rail-log" data-testid="night-mine" onClick={() => { onPlan(what.trim(), slot, later); setDone({ kind: 'plan', slot, thing: label, later }) }}>{label} first</button>
+        <button type="button" className="rail-log gn-no" data-testid="night-planned" onClick={() => { onTomorrow(what.trim()); setDone({ kind: 'tomorrow' }) }}>{listWords(later.map(t => t.title))} first</button>
+      </>) : slot && slot.mins > 0 ? (<>
+        <button type="button" className="rail-log" data-testid="night-mine" onClick={() => { onPlan(what.trim(), slot, []); setDone({ kind: 'plan', slot, thing: label, later: [] }) }}>{slot.shower ? 'Shower, then ' : ''}{label} until {fmtClock(slot.untilMs)}</button>
+        <button type="button" className="rail-log gn-no" data-testid="night-tomorrow" onClick={() => { onTomorrow(what.trim()); setDone({ kind: 'tomorrow' }) }}>I’ll do it tomorrow</button>
+      </>) : (<>
+        <button type="button" className="rail-log" data-testid="night-tomorrow" onClick={() => { onTomorrow(what.trim()); setDone({ kind: 'tomorrow' }) }}>I’ll do it tomorrow</button>
+        <button type="button" className="rail-log gn-no" data-testid="night-urgent" onClick={() => onUrgent(what.trim())}>It’s urgent, I’m doing it now</button>
+      </>)}
+      <p className="mind-note" data-testid="night-note">If you don’t answer, Bloom counts it as urgent and checks in 30 minutes later.</p>
+    </>)
+  }
   return (
     <div className="mind-scrim" onKeyDown={e => { if (e.key === 'Escape') onClose() }}>
-      <div className="mind-sheet" role="dialog" aria-label="After bedtime" data-testid="night-sheet" ref={ref}>
-        <div className="mind-kicker">After bedtime</div>
-        {added ? (<>
-          <div className="mind-ask" data-testid="night-added">Added to your Inbox for {dayLabel(day)}.</div>
-          <div className="mind-links"><button type="button" className="rail-log" data-testid="night-close" onClick={onClose}>Close</button></div>
-        </>) : (<>
-          <div className="mind-ask" data-testid="night-app">Bloom saw {app} in use after your bedtime.</div>
-          <label className="mind-field">
-            <span>What were you doing?</span>
-            <input type="text" value={what} maxLength={120} data-testid="night-what" onChange={e => setWhat(e.target.value)} />
-          </label>
-          <button type="button" className="rail-log" data-testid="night-tomorrow" onClick={() => { onTomorrow(what.trim()); setAdded(true) }}>I’ll do it tomorrow</button>
-          <button type="button" className="rail-log gn-no" data-testid="night-urgent" onClick={() => onUrgent(what.trim())}>It’s urgent, I’m doing it now</button>
-          <p className="mind-note" data-testid="night-note">If you don’t answer, Bloom counts it as urgent and checks in 30 minutes later.</p>
-          <div className="mind-links"><button type="button" className="mind-link" data-testid="night-close" onClick={onClose}>Close</button></div>
-        </>)}
+      <div className="mind-sheet" role="dialog" aria-label="Tonight" data-testid="night-sheet" ref={ref}>
+        <div className="mind-kicker">Tonight</div>
+        {body()}
+        <div className="mind-links"><button type="button" className="mind-link" data-testid="night-close" onClick={onClose}>Close</button></div>
       </div>
     </div>
   )
@@ -1580,7 +1685,20 @@ function MindSettings({ rules, onRules, onGoodnight, liftLines = null, onLiftLin
           extra={<input type="time" className="mind-time" value={rules.wakeTime} aria-label="Up by, when nothing is scheduled" data-testid="ms-wake" onChange={e => onRules({ wakeTime: e.target.value })} />}
           more="Bloom reads your schedule. If tonight has a sleep period, the blob on Today thinks “Zzz” when it starts. Otherwise it is eight and a half hours before tomorrow’s wake-up, or the morning’s first timed thing. Tap the thought for a check-in, a short recap and a calendar coin. You can start it earlier from the blob’s menu. The time here is only for mornings with nothing scheduled, or for when you’re up before your first thing. If notifications are on, you’ll get one then.">Go to sleep with Bloom</Toggle>
         <Toggle on={rules.nightWatch} onChange={v => onRules({ nightWatch: v })}
-          more="Needs the website log (NextDNS) connected and goodnight on. From your goodnight time until 8½ hours later, if the log shows an app like Claude, YouTube or Instagram in use, you get “Hey, get off Claude. Can it wait for tomorrow?” Tap it to say what you were doing and whether it waits for tomorrow (it goes in your Inbox for that day) or is urgent. With no answer, or urgent, Bloom checks in 30 minutes later if the app is still in use. The log is read every 15 minutes, so this comes 15 to 30 minutes after you start.">After bedtime, notice apps in use</Toggle>
+          more="Needs the website log (NextDNS) connected and goodnight on. When the time before bed is about what your night routine and tonight’s tasks still need, if the log shows an app like Claude, YouTube or Instagram in use, you get a notification with your bedtime, why, and what’s still to do. Tap it to plan the rest of the night: what comes first, and what waits in your Inbox for tomorrow. With no answer, or urgent, Bloom checks in 30 minutes later if the app is still in use. The log is read every 15 minutes, so it can come up to 30 minutes late.">Notice apps in use near bedtime</Toggle>
+        <div className="mind-field" data-testid="ms-care-mins">
+          <span>How long your night routine takes (minutes)</span>
+          <div className="mind-care-mins">
+            {BEDTIME_CARE.filter(id => rules.careItems.includes(id)).map(id => (
+              <label key={id}>{CARE_TODO[id]}
+                <input type="number" min={1} max={180} inputMode="numeric" className="mind-time" data-testid={`ms-care-${id}`}
+                  value={rules.careMins?.[id] ?? ''} placeholder={String(CARE_MINS[id])}
+                  onChange={e => { const v = e.target.value; const next = { ...(rules.careMins || {}) }; if (v === '') delete next[id]; else next[id] = Number(v); onRules({ careMins: next }) }} />
+              </label>
+            ))}
+          </div>
+        </div>
+        <p className="mind-note">Blank: Bloom uses your timed tasks with that name from the last 3 weeks (3 or more), or the number shown. Used for “Still to do tonight”.</p>
         <label className="mind-field">
           <span>Shortcut to run after Done</span>
           <input type="text" value={rules.sleepShortcut} placeholder="Bloom Sleep" maxLength={60} autoCapitalize="off" autoCorrect="off" spellCheck={false} data-testid="ms-shortcut" onChange={e => onRules({ sleepShortcut: e.target.value })} />

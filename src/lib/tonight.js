@@ -1,0 +1,85 @@
+// src/lib/tonight.js
+// ─────────────────────────────────────────────────────────────
+// What is left tonight before bed, and how long it takes: the night routine
+// not yet done (shower, meds, clothes, face, teeth) and tasks still planned
+// for tonight (MCAT study). Used by the "you're on Claude" reminder
+// (lib/nightWatch.js), which comes when that time runs short.
+//
+// Vivian (2026-12-10): "hey, you're on Claude and you haven't taken your
+// shower yet, you gotta go to bed by this time… take your shower, and then you
+// got like 20 minutes to work on this. And if it doesn't work, it just waits
+// till tomorrow."
+//
+//   careLengths({ history, set }) → { [id]: { mins, from: 'set'|'learned'|'guess', n } }
+//     history: past timed tasks [{ title, startMs, endMs, done }]
+//     set: { [id]: minutes } typed in settings
+//   tonightLeft({ now, bedMs, rows, items, record, lengths }) → { care, tasks, needMins, freeMins, startMs }
+//
+// Pure: tests/tonight.test.mjs.
+// ─────────────────────────────────────────────────────────────
+import { CARE_ITEMS } from './careRoutine.js'
+
+const MIN = 60000
+// Starting guesses, in minutes, until you set one or Bloom has 3 to learn from.
+export const CARE_MINS = { dinner: 30, workout: 45, shower: 20, meds: 2, clothes: 5, face: 5, teeth: 5 }
+export const LEARN_NEEDED = 3
+// The routine that is done before bed (dinner and a workout are earlier in the evening).
+export const BEDTIME_CARE = ['shower', 'meds', 'clothes', 'face', 'teeth']
+// What each is called in a list of things to do.
+export const CARE_TODO = { dinner: 'Dinner', workout: 'Workout', shower: 'Shower', meds: 'Meds', clothes: 'Clothes for tomorrow', face: 'Wash face', teeth: 'Teeth' }
+// The reminder comes this long before the time runs out, because the DNS log
+// is read every 15 minutes.
+export const NOTICE_LEAD_MIN = 15
+// And never more than this long before bed.
+export const EARLIEST_HOURS = 6
+
+const median = (xs) => { const s = [...xs].sort((a, b) => a - b); const n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2 }
+const SLEEPISH = /\b(sleep|bed ?time|go to bed|wake ?up)\b/i
+
+export function careLengths({ history = [], set = {} } = {}) {
+  const out = {}
+  for (const item of CARE_ITEMS) {
+    const typed = Number(set?.[item.id])
+    if (Number.isFinite(typed) && typed > 0) { out[item.id] = { mins: Math.round(typed), from: 'set', n: 0 }; continue }
+    const seen = item.match
+      ? history.filter(t => t && t.done && item.match.test(String(t.title || '')) && Number.isFinite(t.startMs) && Number.isFinite(t.endMs))
+        .map(t => (t.endMs - t.startMs) / MIN).filter(m => m >= 1 && m <= 180)
+      : []
+    if (seen.length >= LEARN_NEEDED) out[item.id] = { mins: Math.max(1, Math.round(median(seen))), from: 'learned', n: seen.length }
+    else out[item.id] = { mins: CARE_MINS[item.id] || 10, from: 'guess', n: 0 }
+  }
+  return out
+}
+
+// rows: tonight's timed tasks (this evening's and after midnight's), as
+// scheduledOn gives them. items: the routine ids you track. record: that
+// night's routine answers { [id]: { done } }.
+export function tonightLeft({ now, bedMs, rows = [], items = BEDTIME_CARE, record = {}, lengths = {} } = {}) {
+  const care = []
+  const isCare = (title) => CARE_ITEMS.find(i => i.match && i.match.test(String(title || '')))
+  for (const id of BEDTIME_CARE) {
+    if (!items.includes(id) || record?.[id]?.done) continue
+    // A "Shower" task on the timeline that is ticked counts as done.
+    const item = CARE_ITEMS.find(i => i.id === id)
+    if (item?.match && rows.some(t => t.done && item.match.test(String(t.title || '')))) continue
+    care.push({ id, title: CARE_TODO[id], mins: lengths[id]?.mins ?? CARE_MINS[id] })
+  }
+  const tasks = []
+  for (const t of rows) {
+    if (!t || t.done || t.block || !Number.isFinite(t.startMs) || !Number.isFinite(t.endMs)) continue
+    if (isCare(t.title) || SLEEPISH.test(String(t.title || '')) || String(t.cat || '').toLowerCase() === 'sleep') continue
+    if (t.startMs >= bedMs || t.endMs <= now) continue
+    const mins = Math.round((Math.min(t.endMs, bedMs) - Math.max(t.startMs, now)) / MIN)
+    if (mins > 0) tasks.push({ id: t.id, title: t.title, mins, row: t })
+  }
+  tasks.sort((a, b) => a.row.startMs - b.row.startMs)
+  const needMins = [...care, ...tasks].reduce((n, x) => n + x.mins, 0)
+  const freeMins = Math.round((bedMs - now) / MIN) - needMins
+  const startMs = Math.max(bedMs - (needMins + NOTICE_LEAD_MIN) * MIN, bedMs - EARLIEST_HOURS * 3600000)
+  return { care, tasks, needMins, freeMins, startMs }
+}
+
+// "Shower and MCAT study" / "Shower, Teeth and MCAT study".
+export const listWords = (xs) => (xs.length <= 2 ? xs.join(' and ') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
+// "20 min" / "1h" / "1h 15m"
+export const minsWords = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`)

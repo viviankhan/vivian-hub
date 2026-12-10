@@ -42,6 +42,7 @@ export const DEFAULT_MIND_RULES = {
   nightWatch: true,          // after bedtime, a push when the DNS log shows an app in use (lib/nightWatch.js)
   care: true,                // the night routine check-ins (lib/careRoutine.js)
   careNotify: false,         // push the next night routine question when Bloom is closed (off until you turn it on)
+  careMins: {},              // how long each routine item takes, if you set it (lib/tonight.js guesses or learns the rest)
   careItems: ['dinner', 'workout', 'shower', 'meds', 'clothes', 'face', 'teeth'],   // which ones are asked about
   sleepShortcut: '',         // the name of a Shortcut on the phone that Bloom opens after goodnight (blank: none)
 }
@@ -78,6 +79,7 @@ export function normalizeMind(blob) {
       nightWatch: r.nightWatch !== false,
       care: r.care !== false,
       careNotify: r.careNotify === true,
+      careMins: Object.fromEntries(Object.entries(obj(r.careMins)).filter(([id, m]) => DEFAULT_MIND_RULES.careItems.includes(id) && Number(m) >= 1 && Number(m) <= 180).map(([id, m]) => [id, Math.round(Number(m))])),
       careItems: (Array.isArray(r.careItems) ? r.careItems : DEFAULT_MIND_RULES.careItems).filter(id => DEFAULT_MIND_RULES.careItems.includes(id)),
     },
     answered: obj(b.answered),
@@ -96,6 +98,7 @@ export function normalizeMind(blob) {
     mornings: obj(b.mornings),
     placeLogged: obj(b.placeLogged),
     placeAsked: obj(b.placeAsked),
+    nightPlan: b.nightPlan && typeof b.nightPlan === 'object' ? b.nightPlan : null,   // tonight's "this first, until 11:33 PM" { date, what, app, untilMs, bedMs }
   }
 }
 

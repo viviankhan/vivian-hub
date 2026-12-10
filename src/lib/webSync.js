@@ -45,16 +45,23 @@ export async function fetchWebVisits(days = 30) {
 // Tonight's window, for the web-sync function to check the log against.
 // Saved only when it changes. Off: an empty window, so nothing is sent.
 let savedWindow = ''
+// win: { bedMs, wakeMs, startMs, brief: { bed, why, todo } } | null
 export async function saveNightWindow(win) {
   if (!supabase) return
-  const row = win ? { bed_at: new Date(win.bedMs).toISOString(), wake_at: new Date(win.wakeMs).toISOString() } : { bed_at: null, wake_at: null }
+  const iso = (ms) => (Number.isFinite(ms) ? new Date(ms).toISOString() : null)
+  const row = win ? { bed_at: iso(win.bedMs), wake_at: iso(win.wakeMs), start_at: iso(win.startMs), brief: win.brief || null } : { bed_at: null, wake_at: null, start_at: null, brief: null }
   const key = JSON.stringify(row)
   if (key === savedWindow) return
   const { error } = await supabase.from('night_watch').upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
   if (!error) savedWindow = key
 }
-// Your answer to "Hey, get off Claude…": 'tomorrow' or 'urgent', and what you were doing.
-export async function answerNight(reply, note = '') {
+// Your answer to "Hey, you're on Claude…": 'tomorrow', 'urgent', or 'planned'
+// (with until: { ms, label }), and what you were doing.
+export async function answerNight(reply, note = '', until = null) {
   if (!supabase) return
-  await supabase.from('night_watch').upsert({ reply, reply_at: new Date().toISOString(), note: String(note || '').trim().slice(0, 200) || null, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
+  await supabase.from('night_watch').upsert({
+    reply, reply_at: new Date().toISOString(), note: String(note || '').trim().slice(0, 200) || null,
+    until_at: until ? new Date(until.ms).toISOString() : null, until_label: until ? until.label : null,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: 'user_id' })
 }

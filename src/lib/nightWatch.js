@@ -4,20 +4,24 @@
 // (supabase_night_watch.sql; the web-sync function runs this after each read
 // of the log and sends the push.)
 //
-// The window is tonight's bedtime (the goodnight moment Bloom works out) to
-// 8½ hours later. An app counts as in use when it got lookups in two or more
+// The window starts when the time left before bed runs short (lib/tonight.js:
+// the night routine and tasks still to do, plus 15 minutes), or at bedtime
+// (the goodnight moment Bloom works out), and ends 8½ hours after bedtime. An app counts as in use when it got lookups in two or more
 // five-minute stretches in the last 20 minutes, from any device. The log is
 // read every 15 minutes, so Bloom notices 15 to 30 minutes late.
 //
 //   nightApp(rows, now) → app name | null
 //     rows: [{ bucket (ISO), root }] from web_visits
 //   nightNudge(watch, rows, now) → { kind: 'first' | 'again', app, body } | null
-//     watch: the night_watch row { bed_at, wake_at, nudged_at, pushes, reply, reply_at }
+//     watch: the night_watch row { bed_at, wake_at, start_at, brief, nudged_at,
+//       pushes, reply, reply_at, until_at, until_label }
 //
 // The first push of a night: when an app is in use in the window. After it:
 //   - "I'll do it tomorrow" → nothing more that night.
 //   - "It's urgent", or no answer (taken as urgent) → one check-in 30 minutes
 //     after (from the answer, or from the push), if an app is still in use.
+//   - A plan ("this first, until 11:45 PM") → nothing until 30 minutes after
+//     that time, then a check-in if an app is still in use.
 //   - At most 3 pushes a night.
 //
 // The part between the markers is copied into supabase/functions/web-sync;
@@ -29,6 +33,8 @@ const NW_RECENT_MS = 20 * 60 * 1000     // "now", for a log read every 15 minute
 const NW_MIN_STRETCHES = 2              // two five-minute stretches, not one stray lookup
 const NW_AGAIN_MS = 30 * 60 * 1000      // the check-in after "it's urgent" or no answer
 const NW_MAX = 3                        // pushes in one night, at most
+const NW_EARLIEST_MS = 6 * 3600 * 1000  // never more than this long before bed
+const NW_NIGHT_MS = 12 * 3600 * 1000    // a push this long before bed belongs to an earlier night
 // Apps someone opens. Mail, Google, Bloom and music are left out: they look
 // things up by themselves, and music may be what she falls asleep to.
 const NW_APPS = [
@@ -67,21 +73,42 @@ function nightApp(rows, now) {
   for (const [name, set] of seen) if (set.size >= NW_MIN_STRETCHES && set.size > most) { best = name; most = set.size }
   return best
 }
+function nwList(xs) { return xs.length <= 2 ? xs.join(' and ') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` }
 function nightNudge(watch, rows, now) {
   if (!watch) return null
   const bed = Date.parse(watch.bed_at), wake = Date.parse(watch.wake_at)
-  if (!Number.isFinite(bed) || !Number.isFinite(wake) || now < bed || now >= wake) return null
+  if (!Number.isFinite(bed) || !Number.isFinite(wake)) return null
+  // From when the time left runs short (start_at), or bedtime when Bloom didn't say.
+  const start = Date.parse(watch.start_at)
+  const from = Number.isFinite(start) ? Math.max(Math.min(start, bed), bed - NW_EARLIEST_MS) : bed
+  if (now < from || now >= wake) return null
   const app = nightApp(rows, now)
   if (!app) return null
+  // What Bloom wrote for tonight: { bed: '12:05 AM', why: 'Coffee with Jillian at 9:00 AM', todo: ['Shower', 'MCAT study'] }
+  const b = watch.brief && typeof watch.brief === 'object' ? watch.brief : {}
+  const bedLine = b.bed ? ` Bed by ${b.bed}${b.why ? ` for ${b.why}` : ''}.` : ''
+  const todo = Array.isArray(b.todo) ? b.todo.filter(Boolean).map(String).slice(0, 3) : []
+  const todoLine = todo.length ? ` Still to do: ${nwList(todo)}.` : ''
   const nudged = Date.parse(watch.nudged_at)
-  if (!Number.isFinite(nudged) || nudged < bed) return { kind: 'first', app, body: `Hey, get off ${app}. Can it wait for tomorrow?` }
+  if (!Number.isFinite(nudged) || nudged < bed - NW_NIGHT_MS) {
+    return { kind: 'first', app, body: bedLine ? `Hey, you're on ${app}.${bedLine}${todoLine} Tap to plan the rest of tonight.` : `Hey, get off ${app}. Can it wait for tomorrow?` }
+  }
   if ((Number(watch.pushes) || 0) >= NW_MAX) return null
   const replyAt = Date.parse(watch.reply_at)
   const answered = Number.isFinite(replyAt) && replyAt >= nudged
   if (answered && watch.reply === 'tomorrow') return null
+  // "This first, until 11:45": nothing until then (Bloom on the phone reminds
+  // you at 11:45), then a check-in 30 minutes after if it is still in use.
+  if (answered && watch.reply === 'planned') {
+    const until = Date.parse(watch.until_at)
+    if (Number.isFinite(until)) {
+      if (now - until < NW_AGAIN_MS) return null
+      return { kind: 'again', app, body: `Still on ${app}, and it's past ${watch.until_label || 'the time you planned'}.${bedLine}` }
+    }
+  }
   if (now - (answered ? replyAt : nudged) < NW_AGAIN_MS) return null
-  const urgent = answered && watch.reply === 'urgent'
-  return { kind: 'again', app, body: urgent ? `Still on ${app}. Is it still urgent?` : `Still on ${app}. Can it wait for tomorrow?` }
+  const urgent = answered && (watch.reply === 'urgent' || watch.reply === 'planned')
+  return { kind: 'again', app, body: urgent ? `Still on ${app}. Is it still urgent?${bedLine}` : `Still on ${app}.${bedLine}${todoLine} Can it wait for tomorrow?` }
 }
 // </night-watch>
 
