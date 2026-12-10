@@ -1,6 +1,6 @@
 -- supabase_night_watch.sql
 -- ─────────────────────────────────────────────────────────────
--- "Hey, you're on Claude. Bed by 12:05 AM for Coffee with Jillian at 9:00 AM.
+-- "Hey, still using Claude? Bed by 12:05 AM for Coffee with Jillian at 9:00 AM.
 -- Still to do: Shower and MCAT study."
 --
 -- Bloom saves tonight's bedtime here (the goodnight moment it works out, and
@@ -25,7 +25,7 @@ create table if not exists night_watch (
   app        text,                 -- what the last push was about
   nudged_at  timestamptz,          -- when the last push went out
   pushes     integer not null default 0,   -- pushes since bed_at
-  reply      text,                 -- 'tomorrow', 'urgent' or 'planned'
+  reply      text,                 -- 'tomorrow', 'urgent', 'planned' or 'done'
   reply_at   timestamptz,
   note       text,                 -- what you said you were doing
   updated_at timestamptz not null default now()
@@ -36,7 +36,7 @@ alter table night_watch add column if not exists brief       jsonb;        -- { 
 alter table night_watch add column if not exists until_at    timestamptz;  -- "this first, until 11:45 PM"
 alter table night_watch add column if not exists until_label text;         -- "11:45 PM"
 alter table night_watch drop constraint if exists night_watch_reply_check;
-alter table night_watch add constraint night_watch_reply_check check (reply in ('tomorrow', 'urgent', 'planned'));
+alter table night_watch add constraint night_watch_reply_check check (reply in ('tomorrow', 'urgent', 'planned', 'done'));
 alter table night_watch enable row level security;
 drop policy if exists "Own night" on night_watch;
 create policy "Own night" on night_watch for all to authenticated

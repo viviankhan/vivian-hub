@@ -32,7 +32,7 @@ const rows = [
   { id: 'cof', title: 'Coffee with Jillian', startMs: at(10, 9), endMs: at(10, 10), done: false },
 ]
 const left = tonightLeft({ now, bedMs, rows, items: ['shower', 'teeth', 'face', 'dinner'], record: { face: { done: true } }, lengths })
-eq('routine not done yet, in order (dinner is earlier in the evening)', left.care.map(c => [c.title, c.mins]), [['Shower', 20], ['Teeth', 5]])
+eq('routine not done yet, in order (dinner is earlier in the evening)', left.care.map(c => [c.title, c.mins]), [['Shower', 20], ['Brush teeth', 5]])
 eq('tasks still planned tonight, what is left of them', left.tasks.map(t => [t.title, t.mins]), [['MCAT study', 60]])
 eq('the time they need', left.needMins, 85)
 eq('and what that leaves before bed', left.freeMins, 95 - 85)
@@ -40,11 +40,18 @@ eq('the reminder comes when it runs short, 15 min early', left.startMs, bedMs - 
 eq('a ticked Shower task counts as showered', tonightLeft({ now, bedMs, rows: rows.map(r => r.id === 'sh' ? { ...r, done: true } : r), items: ['shower'], lengths }).care, [])
 eq('never more than 6 hours early', tonightLeft({ now, bedMs, rows: [{ id: 'x', title: 'Thesis', startMs: now, endMs: bedMs, done: false }, { id: 'y', title: 'Lab', startMs: now, endMs: bedMs, done: false }, { id: 'z', title: 'Reading', startMs: now, endMs: bedMs, done: false }, { id: 'w', title: 'Notes', startMs: now, endMs: bedMs, done: false }, { id: 'v', title: 'Email', startMs: now, endMs: bedMs, done: false }], items: [], lengths }).startMs, bedMs - 6 * 3600000)
 
-eq('teeth brushed this morning is not tonight’s', tonightLeft({ now, bedMs, rows: [{ id: 'm', title: 'Brush teeth', startMs: at(9, 8), endMs: at(9, 8, 5), done: true }], items: ['teeth'], lengths }).care.map(c => c.title), ['Teeth'])
+eq('teeth brushed this morning is not tonight’s', tonightLeft({ now, bedMs, rows: [{ id: 'm', title: 'Brush teeth', startMs: at(9, 8), endMs: at(9, 8, 5), done: true }], items: ['teeth'], lengths }).care.map(c => c.title), ['Brush teeth'])
 eq('brushed at 10 PM is', tonightLeft({ now, bedMs, rows: [{ id: 'e', title: 'Brush teeth', startMs: at(9, 22), endMs: at(9, 22, 5), done: true }], items: ['teeth'], lengths }).care, [])
-eq('meds confirmed in the dose check are not still to do', tonightLeft({ now, bedMs, rows: [], items: ['meds', 'teeth'], lengths, medsDone: true }).care.map(c => c.title), ['Teeth'])
+eq('meds confirmed in the dose check are not still to do', tonightLeft({ now, bedMs, rows: [], items: ['meds', 'teeth'], lengths, medsDone: true }).care.map(c => c.title), ['Brush teeth'])
 eq('an open evening dose still is', tonightLeft({ now, bedMs, rows: [], items: ['meds'], lengths, medsDone: false }).care.map(c => c.title), ['Meds'])
 eq('a task ticked ahead by the clock is still to do', tonightLeft({ now, bedMs, rows: [{ ...rows[0], done: true, assumed: true }], items: [], lengths }).tasks.map(t => t.title), ['MCAT study'])
+
+const mid = at(10, 0), bed30 = at(10, 0, 30)
+const late = tonightLeft({ now: mid, bedMs: bed30, rows: [{ id: 'l', title: 'Grant draft', startMs: at(10, 0, 20), endMs: at(10, 1, 20), done: false }], items: [], lengths })
+eq('a task running past bed counts in full, and shows the overrun', [late.tasks[0].mins, late.tasks[0].pastBed, late.freeMins], [60, 50, -30])
+eq('routine not tracked: a “Brush teeth” task is a task', tonightLeft({ now, bedMs, rows: [{ id: 'bt', title: 'Brush teeth', startMs: at(9, 23, 30), endMs: at(9, 23, 40), done: false }], items: [], lengths }).tasks.map(t => [t.title, t.mins]), [['Brush teeth', 10]])
+const sched = tonightLeft({ now, bedMs, rows: [{ id: 'bt', title: 'Brush teeth', startMs: at(9, 23, 30), endMs: at(9, 23, 40), done: false }], items: ['teeth'], lengths })
+eq('tracked: one Brush teeth, with the scheduled length', [sched.care.map(c => [c.title, c.mins]), sched.tasks.length], [[['Brush teeth', 10]], 0])
 
 console.log('\n— words —')
 eq('two', listWords(['Shower', 'MCAT study']), 'Shower and MCAT study')

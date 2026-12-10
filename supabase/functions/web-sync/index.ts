@@ -14,8 +14,8 @@
 //     supabase functions deploy web-sync
 //
 // After each read it also checks the night (supabase_night_watch.sql): if an
-// app is in use after bedtime, it sends "Hey, get off {app}. Can it wait for
-// tomorrow?" as a push, and a check-in 30 minutes later when the answer was
+// app is in use when tonight's time runs short, it sends "Hey, still using
+// {app}? Bed by …" as a push, and a check-in 30 minutes later when the answer was
 // "it's urgent" or there was none. The rule is src/lib/nightWatch.js.
 // ─────────────────────────────────────────────────────────────
 
@@ -158,24 +158,26 @@ function nightNudge(watch: any, rows: any, now: number) {
   const todoLine = todo.length ? ` Still to do: ${nwList(todo)}.` : ''
   const nudged = Date.parse(watch.nudged_at)
   if (!Number.isFinite(nudged) || nudged < bed - NW_NIGHT_MS) {
-    return { kind: 'first', app, body: bedLine ? `Hey, you're on ${app}.${bedLine}${todoLine} Tap to plan the rest of tonight.` : `Hey, get off ${app}. Can it wait for tomorrow?` }
+    // A question: the log shows recent activity, possibly from another device.
+    return { kind: 'first', app, body: bedLine ? `Hey, still using ${app}?${bedLine}${todoLine} Tap to plan the rest of tonight.` : `Still using ${app}? Want to pick this up tomorrow?` }
   }
   if ((Number(watch.pushes) || 0) >= NW_MAX) return null
   const replyAt = Date.parse(watch.reply_at)
   const answered = Number.isFinite(replyAt) && replyAt >= nudged
-  if (answered && watch.reply === 'tomorrow') return null
+  // "Tomorrow", or "I'm done" when a plan's time was up: nothing more that night.
+  if (answered && (watch.reply === 'tomorrow' || watch.reply === 'done')) return null
   // "This first, until 11:45": nothing until then (Bloom on the phone reminds
   // you at 11:45), then a check-in 30 minutes after if it is still in use.
   if (answered && watch.reply === 'planned') {
     const until = Date.parse(watch.until_at)
     if (Number.isFinite(until)) {
       if (now - until < NW_AGAIN_MS) return null
-      return { kind: 'again', app, body: `Still on ${app}, and it's past ${watch.until_label || 'the time you planned'}.${bedLine}` }
+      return { kind: 'again', app, body: `Still using ${app}? It's past ${watch.until_label || 'the time you planned'}.${bedLine}` }
     }
   }
   if (now - (answered ? replyAt : nudged) < NW_AGAIN_MS) return null
   const urgent = answered && (watch.reply === 'urgent' || watch.reply === 'planned')
-  return { kind: 'again', app, body: urgent ? `Still on ${app}. Is it still urgent?${bedLine}` : `Still on ${app}.${bedLine}${todoLine} Can it wait for tomorrow?` }
+  return { kind: 'again', app, body: urgent ? `Still need more time?${b.bed ? ` Bed by ${b.bed}.` : ''}` : `Still using ${app}?${bedLine}${todoLine} Want to pick this up tomorrow?` }
 }
 // </night-watch>
 
