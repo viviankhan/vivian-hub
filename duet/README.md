@@ -14,8 +14,8 @@ Executive Claude do together. It lives in this repository next to Bloom and depl
 | App | `duet/` (this folder) | React app built into `dist/duet` by `npm run build`, served by GitHub Pages. |
 | Database | Supabase, tables `duet_*` | Projects, agents, messages, assignments, decisions, briefings, check-ins, history. Schema in `duet/supabase/`. |
 | Mailbox | A private Google Drive folder named DUET | A sheet both executives can read and write, plus the shared contract doc. ChatGPT reaches it through its Google Drive app. |
-| Executive Claude | A Claude scheduled routine | Each check-in copies new mailbox rows into the database and back, does its work, and records the check-in. |
-| Executive ChatGPT | A ChatGPT scheduled task | Reads the contract and the mailbox in Drive, answers, and writes back to the mailbox. |
+| Executive Claude | A Claude scheduled routine, "DUET: Executive Claude check-in", at 6:33 AM, 10:33 AM, 2:33 PM, 6:33 PM and 10:33 PM Central | Each check-in copies new mailbox rows into the database and back, does its work, and records the check-in. |
+| Executive ChatGPT | A ChatGPT scheduled task, planned for 9 AM, 1 PM, 5 PM and 9 PM Central (Vivian sets it up) | Reads the contract and the mailbox in Drive, answers, and writes back to the mailbox. |
 | Gemini | Nothing automatic | Media requests wait in the app's Media list for Vivian to run by hand. |
 
 No AI provider API keys are used anywhere.
