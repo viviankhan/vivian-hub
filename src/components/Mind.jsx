@@ -776,7 +776,7 @@ export function useMindWatch({
     lb: mind.listenbrainz?.user || '', note: musicNote, sync: syncMusic,
     save: (lb) => saveMind(m => ({ ...m, listenbrainz: { user: lb } })),
   } : null
-  return { card, overlay, read, lastNight, plays, badges: badges || {}, bedtime, lateFacts, connect, webRows, nowSong, songFeels, rateSong, musicOn: !!lbUser }
+  return { card, overlay, read, lastNight, plays, badges: badges || {}, bedtime, sleepPlan: plan, lateFacts, connect, webRows, nowSong, songFeels, rateSong, musicOn: !!lbUser }
 }
 
 // Open the card's own settings at one group ('ask' | 'night' | 'morning' |

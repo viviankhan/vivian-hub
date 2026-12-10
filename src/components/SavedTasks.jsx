@@ -35,7 +35,7 @@ const durText = (m) => (!m ? '' : m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m
 // The two folders that aren't named by you: the Inbox, and saved tasks only.
 const INBOX = '\u0000inbox', SAVED = '\u0000saved'
 
-export default function SavedTasks({ templates = [], unscheduled = [], inbox = [], onPlaceTemplate, onSchedule, onScheduleInbox = null, onInboxDone = null, onUpdate = null, onDelete = null, onAdd = null, categories = [], onClose }) {
+export default function SavedTasks({ templates = [], unscheduled = [], afterWork = [], inbox = [], onPlaceTemplate, onSchedule, onScheduleInbox = null, onInboxDone = null, onUpdate = null, onDelete = null, onAdd = null, categories = [], onClose }) {
   const [pick, setPick] = useState(null)        // { kind: 'tpl'|'task'|'inbox', item }
   const [other, setOther] = useState(false)     // choosing a different time
   const [time, setTime] = useState(nowHHMM())
@@ -53,6 +53,8 @@ export default function SavedTasks({ templates = [], unscheduled = [], inbox = [
   const inboxRows = (!shown || shown === INBOX || query) ? inboxShown(inbox, query) : []
   const showSearch = templates.length + inbox.length >= SEARCH_AT || !!query
   const showLoose = !query && !shown && unscheduled.length > 0
+  // Taken off today while you were still at work (Today.jsx, After work).
+  const showAfterWork = !query && !shown && afterWork.length > 0
   const place = (hhmm) => {
     if (!pick) return
     if (pick.kind === 'tpl') onPlaceTemplate(pick.item, hhmm)
@@ -111,7 +113,13 @@ export default function SavedTasks({ templates = [], unscheduled = [], inbox = [
             </div>
           )}
           <div className="song-rows">
-            {templates.length === 0 && unscheduled.length === 0 && !hasInbox && <div className="mind-sub">Nothing saved yet. Make one with “+ New saved task” below, or open a task on your day, tap ⋯, then “Save to Saved tasks”.</div>}
+            {showAfterWork && (
+              <div className="saved-group" data-testid="saved-after-work">
+                <div className="app-sep"><InlineIcon id="moon" /> After work · back on your day when you get home, as many as fit before bed</div>
+                {afterWork.map(t => <Row key={t.id} kind="task" item={t} />)}
+              </div>
+            )}
+            {templates.length === 0 && unscheduled.length === 0 && afterWork.length === 0 && !hasInbox && <div className="mind-sub">Nothing saved yet. Make one with “+ New saved task” below, or open a task on your day, tap ⋯, then “Save to Saved tasks”.</div>}
             {query && groups.length === 0 && inboxRows.length === 0 && <div className="mind-sub">No saved task matches “{query.trim()}”.</div>}
             {groups.map(g => (
               <div key={g.folder || '-'} className="saved-group">

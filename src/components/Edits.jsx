@@ -5,11 +5,13 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
-    summary: 'Work stays open until you mark it done, and the evening waits for you',
+    summary: 'If you are still at work after Work should end, the rest of your evening waits in Saved tasks',
     changes: [
-      'Work no longer ticks itself off when its planned end passes. If you are still there, it stays open with a check you can tap',
-      'While Work runs over, the bus home and the rest of the evening wait instead of showing as overdue, as happening now, or as done. A break between them doesn\'t start counting down either',
-      'Tap Work done, or Start now on the bus, and the evening moves later by however long you stayed. Pinned things stay where they are, and Undo puts it all back',
+      'Work no longer ticks itself off when its planned end passes. While you are still there, it stays open, and its end moves to the next five minutes, or to the end of something you planned inside it, like the 4:15 stain',
+      'Everything after Work that isn\'t pinned leaves the timeline and goes to an After work group in Saved tasks. Pinned things, like IMM 5100 prep, stay where they are. Nothing in that group sends a start alert',
+      'The bus and the drive home stay on the timeline and start when Work ends',
+      'When your location shows you home, Bloom puts the After work tasks back on your day, in their usual order, as many as fit before your bedtime for tomorrow\'s first pinned thing. The rest stay in Saved tasks, where you can give any of them a time',
+      'Tap Work done, or Start now on the bus, and Work ends then',
     ],
   },
   {

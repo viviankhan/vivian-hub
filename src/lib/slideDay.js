@@ -169,3 +169,17 @@ export function pullUpTargets(items, { from, pivotId = null, delta, nowMins = nu
   }
   return keepOffBench(list, out)
 }
+
+// Work is running past its end and you haven't left yet: what was planned
+// after it (the bus home, the evening) can't start before `to`, the time Work
+// now runs until. How many minutes it all has to move later so the first of
+// it starts at `to`; 0 when it already does. Pinned and ticked items don't
+// count (followersOf).
+export function catchUpDelta(items, { from, pivotId = null, to } = {}) {
+  if (!Number.isFinite(to)) return 0
+  const ids = new Set(followersOf(items, { from, pivotId }))
+  const starts = (items || []).filter(x => ids.has(x.id)).map(x => x.mins)
+  if (!starts.length) return 0
+  const first = Math.min(...starts)
+  return first < to ? to - first : 0
+}

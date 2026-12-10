@@ -189,5 +189,20 @@ eq('no gap, no moves', S.closeGapTargets([{ id: 'a', mins: 600, dur: 10 }], { at
   eq('earlier: lunch lands after a lab step that stays', t2, { lunch: at(13, 45) })
 }
 
+// Work runs past 5:00 and it's 5:41: the bus home and the evening start at
+// 5:45, when Work now ends. Pinned and ticked items don't count.
+{
+  const items = [
+    { id: 'bus', mins: at(17), dur: 25, trip: true },
+    { id: 'after', mins: at(17, 20), dur: 255, isBlock: true },
+    { id: 'drive', mins: at(17, 25), dur: 10 },
+    { id: 'meds', mins: at(22, 30), dur: 5, keeps: true },
+  ]
+  eq('catch up: the bus moves to when Work now ends', S.catchUpDelta(items, { from: at(17) - 0.5, pivotId: 'work', to: at(17, 45) }), 45)
+  eq('catch up: nothing to move once the bus is at the end', S.catchUpDelta(items, { from: at(17) - 0.5, pivotId: 'work', to: at(17) }), 0)
+  eq('catch up: only pinned items left', S.catchUpDelta([{ id: 'meds', mins: at(22, 30), keeps: true }], { from: at(17) - 0.5, to: at(17, 45) }), 0)
+  eq('catch up: a ticked bus is skipped', S.catchUpDelta([{ id: 'bus', mins: at(17), done: true }, { id: 'drive', mins: at(18) }], { from: at(17) - 0.5, to: at(18, 10) }), 10)
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

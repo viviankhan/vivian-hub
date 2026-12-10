@@ -1395,7 +1395,8 @@ export default function App() {
   useEffect(() => {
     if (loading) return
     // Time blocks (containers) aren't tasks — don't remind about them.
-    const remindable = commitments.filter(c => !commitmentMeta[c.id]?.block)
+    // Nor about what's waiting for you to get home (After work in Today.jsx).
+    const remindable = commitments.filter(c => !commitmentMeta[c.id]?.block && !(commitmentMeta[c.id]?.parked && !c.time))
     const resync = () => syncReminders(events, remindable, recurringReminderItems)
     resync()
     // Also hand the upcoming reminders to the cloud queue so they can be pushed
@@ -2079,7 +2080,7 @@ export default function App() {
     markImportedAdopted(key, cid)
   }, [importedAdoptions, addCommitment, markImportedAdopted])
   const updateCommitment = useCallback(async (id, changes, opts = {}) => {
-    const { description, subtasks, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, fixed, recordValues, extraSlots, during, inboxSince: _inboxSince, startExact: _shownExact, ...core } = changes   // startExact: display-only, never stored
+    const { description, subtasks, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, fixed, recordValues, extraSlots, during, parked, inboxSince: _inboxSince, startExact: _shownExact, ...core } = changes   // startExact: display-only, never stored
     // Snapshot the prior values of exactly the fields being changed, so this
     // edit can be reversed later. Pure check-offs (only `done`) and pure subtask
     // check-offs (same subtask count) are skipped — they're not "edits".
@@ -2113,7 +2114,7 @@ export default function App() {
         // changed fields, so swapping the whole row in would blank the rest.
         setCommitments_(prev => prev.map(c => c.id===id ? { ...c, ...updated } : c))
       }
-      if (description !== undefined || subtasks !== undefined || cats !== undefined || color !== undefined || icon !== undefined || location !== undefined || startedAt !== undefined || block !== undefined || routine !== undefined || autoComplete !== undefined || fixed !== undefined || recordValues !== undefined || extraSlots !== undefined || during !== undefined || waitFrom !== undefined) {
+      if (description !== undefined || subtasks !== undefined || cats !== undefined || color !== undefined || icon !== undefined || location !== undefined || startedAt !== undefined || block !== undefined || routine !== undefined || autoComplete !== undefined || fixed !== undefined || recordValues !== undefined || extraSlots !== undefined || during !== undefined || parked !== undefined || waitFrom !== undefined) {
         setCommitmentMeta_(prev => {
           const merged = { ...(prev[id] || {}) }
           if (waitFrom !== undefined) merged.inboxSince = waitFrom
@@ -2166,6 +2167,12 @@ export default function App() {
           if (extraSlots !== undefined) {
             if (Array.isArray(extraSlots) && extraSlots.length) merged.extraSlots = extraSlots
             else delete merged.extraSlots
+          }
+          // Taken off the day while Work ran over: when it was planned, so it
+          // can go back (components/Today.jsx, After work).
+          if (parked !== undefined) {
+            if (parked) merged.parked = parked
+            else delete merged.parked
           }
           const next = { ...prev, [id]: merged }
           setCommitmentMeta(next).catch(reportSaveError)
@@ -2834,6 +2841,7 @@ export default function App() {
     endedAt: placeByOcc[`${c.id}@${c.date}`] ? placeByOcc[`${c.id}@${c.date}`].end : (commitmentMeta[c.id]?.endedAt ?? null),
     startExact: !!placeByOcc[`${c.id}@${c.date}`],
     block: commitmentMeta[c.id]?.block ?? false,
+    parked: commitmentMeta[c.id]?.parked ?? null,
     routine: commitmentMeta[c.id]?.routine ?? null,
     autoComplete: commitmentMeta[c.id]?.autoComplete ?? false,
     fixed: commitmentMeta[c.id]?.fixed,
@@ -2962,7 +2970,7 @@ export default function App() {
       <main className="content">
         {tab==='today'       && <Today       {...sharedProps} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment} usualLeaveMins={usualLeave}
           locationSlot={<InboxCard items={inbox.items} onToday={inboxToday} onDone={inboxDone} onRemove={inboxRemove} />}
-          appUse={appUse} plays={mindWatch.plays} bedtime={mindWatch.bedtime} lateFacts={mindWatch.lateFacts}
+          appUse={appUse} plays={mindWatch.plays} bedtime={mindWatch.bedtime} sleepPlan={mindWatch.sleepPlan} lateFacts={mindWatch.lateFacts}
           nowSong={mindWatch.nowSong} songFeels={mindWatch.songFeels} rateSong={mindWatch.rateSong}
           placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }}
           wlCheckins={wlCheckins} persistWlCheckins={persistWlCheckins}

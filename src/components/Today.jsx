@@ -12,7 +12,8 @@ import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
 import { elsewhereDuring } from '../lib/placeLog.js'
 import { isFixed, fixedFor, arrivalShifts, wakeShifts, saneMoves, behindPlan } from '../lib/fixed.js'
-import { slideTargets, followersOf, closeGapTargets, pullUpTargets } from '../lib/slideDay.js'
+import { slideTargets, followersOf, closeGapTargets, pullUpTargets, catchUpDelta } from '../lib/slideDay.js'
+import { refillPlan } from '../lib/afterWork.js'
 import { findClashes, planClashFix, clashesForTime, keepKey } from '../lib/clashes.js'
 import { morningRunIn, morningKeepKey, holdsItsTime } from '../lib/morningFit.js'
 import { placeOf, isTimerStep, findPlaceClashes, canShareTime } from '../lib/placeClash.js'
@@ -1595,7 +1596,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function Today({ locationSlot = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, lateFacts = null, todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
+export default function Today({ locationSlot = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, lateFacts = null, todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlLog = [], wlEmotions, persistWlEmotions, onOpenWellness,
   wlRules, wlAbsence = null, onResolveAbsence,
   jumpTo = null, onJumpConsumed }) {
@@ -1806,7 +1807,11 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     })
   // Keep done ones too — a finished task stays on the timeline, crossed off,
   // rather than vanishing.
-  const todayCommitments = (commitments||[]).filter(c=>c.date===dateKey)
+  const todayCommitmentsAll = (commitments||[]).filter(c=>c.date===dateKey)
+  // Taken off the day while Work ran over (After work, below): they wait in
+  // Saved tasks until you're home, not on the timeline.
+  const parkedToday = todayCommitmentsAll.filter(c => c.parked && !c.time)
+  const todayCommitments = parkedToday.length ? todayCommitmentsAll.filter(c => !(c.parked && !c.time)) : todayCommitmentsAll
 
   // Time blocks (containers) — labeled windows that draw a soft film behind the
   // day. They aren't tasks; tasks whose start time lands inside one get its
@@ -1997,6 +2002,40 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       if (w.leftAt >= b.end - 15 || Math.abs(w.leftAt - b.start) < 5) continue
       b.plannedStart = b.start; b.start = w.leftAt
     }
+  }
+  // Work past its planned end today and not marked done: you're still there,
+  // so Work runs on to the next five-minute mark (the now line sits inside
+  // it) and everything after it waits behind it (see the catch-up below).
+  // Capped like a stay-late, in case you never mark it done. Worked out, not
+  // saved; plannedEnd keeps when it was meant to end.
+  const liveWorkEnd = (Math.floor(now / 5) + 1) * 5
+  for (const b of blocks) {
+    if (!isToday || !/^\s*work\b/i.test(b.label || '')) continue
+    const planned = b.plannedEnd ?? b.end
+    if (planned == null || now < planned) continue
+    const key = b.isCommitment ? b.id : dateKey + '_' + b.id
+    if ((key in (todos || {})) && !!((todos || {})[key] || (weekState || {})[key])) continue
+    // Something you planned inside Work that runs past its end (the stain you
+    // put in at 4:15 for two hours) keeps you there until it ends, unless you
+    // ticked it off.
+    let until = liveWorkEnd
+    for (const c of todayCommitments) {
+      if (c.id === b.id || c.block || !c.time || !(c.durationMins > 0)) continue
+      const cs = hhmmToMins(c.time), ce = cs + c.durationMins
+      if (cs < b.start || cs >= planned || ce <= planned) continue
+      if ((todos || {})[c.id] || (weekState || {})[c.id] || c.done) continue
+      until = Math.max(until, ce)
+    }
+    for (const o of templateTodos) {
+      if (o.id === b.id || o.block || !o._time || !(o._dur > 0)) continue
+      const os = hhmmToMins(o._time), oe = os + o._dur
+      if (os < b.start || os >= planned || oe <= planned) continue
+      if ((todos || {})[dateKey + '_' + o.id] || (weekState || {})[dateKey + '_' + o.id]) continue
+      until = Math.max(until, oe)
+    }
+    b.plannedEnd = planned
+    b.overrun = true
+    b.end = Math.max(b.end, Math.min(until, planned + STAY_LATE_CAP_MINS))
   }
   // Nesting: a block that sits wholly inside another's window (lunch inside a
   // study block) is filed under it, the way a task in its window is. Its parent
@@ -2263,22 +2302,35 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // Work running past its planned end: today, past the end, and not marked
   // done. Until you mark it done (or tap Start now on what comes next), the
   // evening after it waits instead of going overdue one item at a time.
-  const workRunsOver = (b) => !!b && isToday && isWorkItem({ title: b.label }) && b.end != null && now >= b.end
+  const workRunsOver = (b) => !!b && isToday && isWorkItem({ title: b.label }) && (b.plannedEnd ?? b.end) != null && now >= (b.plannedEnd ?? b.end)
     && !(hasCompletionRecord(blockAsTask(b)) && isDoneCheck(b.id, b.isCommitment))
   const openWorkEnd = () => {
     const over = blocks.filter(workRunsOver)
-    return over.length ? Math.min(...over.map(b => b.end)) : null
+    return over.length ? Math.min(...over.map(b => b.plannedEnd ?? b.end)) : null
   }
-  // You marked Work done after its end: it ends now, and everything after it
-  // that isn't pinned moves later by however long you stayed.
+  // You marked Work done after its end: it ends now. What comes after it has
+  // already been moving along behind it (the catch-up below); anything still
+  // planned before now moves to now.
   const finishWork = (b) => {
     const markDone = !(hasCompletionRecord(blockAsTask(b)) && isDoneCheck(b.id, b.isCommitment))
-    if (markDone && workRunsOver(b) && now > b.end) {
-      const over = now - b.end
-      slideRestLater({ id: b.id, title: b.label, label: b.label, _mins: b.start, routine: null }, b.end - 0.5, over)
-      if (b.isCommitment && updateCommitment) updateCommitment(b.id, { durationMins: now - b.start })
+    if (markDone && workRunsOver(b)) {
+      const from = (b.plannedEnd ?? b.end) - 0.5
+      const delta = catchUpDelta(slideItems(b.id), { from, pivotId: b.id, to: Math.ceil(now) })
+      if (delta > 0) slideRestLater({ id: b.id, title: b.label, label: b.label, _mins: b.start, routine: null }, from, delta)
+      if (b.isCommitment && updateCommitment) updateCommitment(b.id, { durationMins: Math.max(1, Math.round(now - b.start)) })
     }
     syncToggle(b.id, b.label, b.cat, b.isCommitment ? null : dateKey, markDone)
+  }
+  // Starting something planned after Work while Work runs over means you've
+  // left: Work ends now and is marked done, without moving anything (the
+  // start itself moves what it needs to).
+  const leaveWorkFor = (task) => {
+    if (!task || task._mins == null || isWorkItem(task)) return
+    for (const b of blocks) {
+      if (!b.overrun || !workRunsOver(b) || task._mins < (b.plannedEnd ?? b.end)) continue
+      if (b.isCommitment && updateCommitment) updateCommitment(b.id, { durationMins: Math.max(1, Math.round(now - b.start)) })
+      syncToggle(b.id, b.label, b.cat, b.isCommitment ? null : dateKey, true)
+    }
   }
   const autoBlockDone = (b) => effectiveDone(blockAsTask(b))
   const toggleAutoBlock = (b) => syncToggle(b.id, b.label, b.cat, b.isCommitment ? null : dateKey, !autoBlockDone(b))
@@ -3411,6 +3463,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const handleShiftToNow = (pivotTask) => {
     const pivotMins = pivotTask._mins ?? parseTimeMins(pivotTask.label)
     if (pivotMins===null) return
+    if (isToday) leaveWorkFor({ ...pivotTask, _mins: pivotMins })
     // Starting it late: it starts now, and everything after it that isn't
     // pinned moves down by the same amount, Work included. No list to tick
     // through; Undo puts it all back. (Starting early still asks, below.)
@@ -3449,7 +3502,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // override. Re-timed routine/block/auto-complete steps drop their explicit
   // check so the checkmark re-derives from the clock — ticked once the new slot
   // has passed, unticked until then.
-  const applyTimeShift = (pivot, delta, selectedIds, targets = null) => {
+  const applyTimeShift = (pivot, delta, selectedIds, targets = null, { quiet = false } = {}) => {
     if (!delta && !targets) return
     const sel = new Set(selectedIds)
     const overrides = { ...timeOverrides }
@@ -3511,8 +3564,10 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     }
     setTimeOverrides(overrides)
     localStorage.setItem('vivian_timeshift_'+dateKey, JSON.stringify(overrides))
-    setShiftResult({ shifted, committed, dropped, fixed:0, wake })
-    if (pushUndo && (shifted || committed || dropped)) {
+    // A quiet shift (the evening following Work as it runs over) shows no
+    // banner and leaves no Undo: it happens every few minutes on its own.
+    if (!quiet) setShiftResult({ shifted, committed, dropped, fixed:0, wake })
+    if (!quiet && pushUndo && (shifted || committed || dropped)) {
       pushUndo('moved the rest of the day', () => {
         setTimeOverrides(prevOverrides)
         localStorage.setItem('vivian_timeshift_'+dateKey, JSON.stringify(prevOverrides))
@@ -3549,7 +3604,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // Running late from `from` by `delta` minutes: everything after it that
   // isn't pinned or ticked moves down by the same amount, Work included, and
   // a task that would land on something pinned steps to just after it.
-  const slideRestLater = (pivot, from, delta, { pivotTo = null } = {}) => {
+  const slideRestLater = (pivot, from, delta, { pivotTo = null, quiet = false } = {}) => {
     if (!(delta > 0)) return false
     const items = slideItems(pivot.id)
     const ids = followersOf(items, { from, pivotId: pivot.id })
@@ -3557,9 +3612,90 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     if (pivotTo != null) targets[pivot.id] = pivotTo
     const sel = pivotTo != null ? [pivot.id, ...ids] : ids
     if (!sel.length) return false
-    applyTimeShift(pivot, delta, sel, targets)
+    applyTimeShift(pivot, delta, sel, targets, { quiet })
     return true
   }
+  // ── After work ──────────────────────────────────────────────
+  // Vivian (2026-12-10): "It has my location, having not left work,
+  // everything not pinned should teleport to the saved tasks as an 'after
+  // work' block. To be added back depending on how late I get back home. The
+  // addition depends on remaining time before I need to sleep to attend my
+  // earliest pinned task the next day. If anything was a pinned task, it
+  // stays."
+  //  - While Work runs past its end and you're not home, each task planned
+  //    after Work that isn't pinned (Fixed time, a class, someone else in it)
+  //    comes off the day into Saved tasks, under After work. Its reminders go
+  //    with it. The way home (bus, drive) stays, starting when Work now ends.
+  //  - Once you're home (your location, or Work marked done and the drive home
+  //    over), they go back in their order from now, around what's still on
+  //    the day, as many as end before you need to get ready for bed (Bloom's
+  //    bedtime for tomorrow's first thing, or Wind down if that's earlier).
+  //    The rest stay in Saved tasks.
+  const pinnedForEvening = (t) => isFixed(t) || !!(t.person && String(t.person).trim())
+  const isTripRow = (t) => TRIP_WORDS.test(t.title || stripTimePrefix(t.label || '') || t.text || '')
+  const lastStop = (() => {
+    let best = null
+    for (const x of placeStops || []) if (x && !x.trip && Number.isFinite(x.start) && (!best || x.start > best.start)) best = x
+    return best
+  })()
+  const homeStop = (x) => !!x && (x.kind === 'home' || /^\s*home\b/i.test(String(x.name || '')))
+  const workBlocks = blocks.filter(b => isWorkItem({ title: b.label }))
+  // Home today, after Work began: the minute you got in.
+  const homeSince = (() => {
+    if (!isToday || !homeStop(lastStop) || lastStop.end != null) return null
+    const w = workBlocks[0]
+    const since = (lastStop.start - dayStartMs) / 60000
+    return w && since > w.start ? Math.floor(since) : null
+  })()
+  // Before Work's planned end, nothing here applies.
+  const workOverNotHome = isToday && homeSince == null && workBlocks.some(b => b.overrun && workRunsOver(b))
+  const afterWorkDone = useRef(new Set())
+  useEffect(() => {
+    if (!isToday || !updateCommitment) return
+    const seen = afterWorkDone.current
+    // 1. Still at work past Work's end: take the evening off the day.
+    for (const b of workBlocks) {
+      if (!b.overrun || !workRunsOver(b) || homeSince != null) continue
+      for (const t of tasksWithStatus) {
+        if (!t.isCommitment || t._slot || t._mins == null || t._mins < b.plannedEnd) continue
+        if (blocks.some(x => x.id === t.id) || pinnedForEvening(t) || isTripRow(t) || tickedByHand(t)) continue
+        const k = 'park:' + dateKey + ':' + t.id
+        if (seen.has(k)) continue
+        seen.add(k)
+        updateCommitment(t.id, { time: null, parked: { date: dateKey, time: minsToHHMM(t._mins), at: new Date().toISOString() } })
+      }
+      // The way home starts when Work now ends.
+      const trips = slideItems(b.id).filter(x => x.trip && !x.isBlock && !x.keeps && !x.done && x.mins >= b.plannedEnd - 0.5 && x.mins < b.plannedEnd + 120)
+      const delta = trips.length ? b.end - Math.min(...trips.map(x => x.mins)) : 0
+      const key = 'trip:' + dateKey + ':' + b.id + ':' + b.end
+      if (delta > 0 && !seen.has(key)) {
+        seen.add(key)
+        const targets = {}
+        for (const x of trips) targets[x.id] = x.mins + delta
+        applyTimeShift({ id: b.id, title: b.label, label: b.label, _mins: b.start }, delta, trips.map(x => x.id), targets, { quiet: true })
+      }
+    }
+    // 2. Home: put back what fits before bed.
+    if (!parkedToday.length || workOverNotHome) return
+    const workDone = workBlocks.length > 0 && workBlocks.every(b => !workRunsOver(b))
+    const tripsLeft = tasksWithStatus.some(t => isTripRow(t) && t._mins != null && !tickedByHand(t) && t._mins + (t._dur || 0) > now
+      && workBlocks.some(b => t._mins >= (b.plannedEnd ?? b.end) - 0.5))
+    if (homeSince == null && !(workDone && !tripsLeft)) return
+    const key = 'refill:' + dateKey + ':' + parkedToday.map(c => c.id).join(',')
+    if (seen.has(key)) return
+    seen.add(key)
+    const from = Math.ceil(Math.max(now, homeSince ?? 0) / 5) * 5
+    const bedStart = sleepPlan && sleepPlan.date === addDays(dateKey, 1) && Number.isFinite(sleepPlan.bedBy)
+      ? Math.round((sleepPlan.bedBy - dayStartMs) / 60000) : null
+    const wind = [...blocks, ...tasksWithStatus].filter(x => /wind\s*down|bedtime|go to bed|sleep/i.test(x.label || x.title || '') && (x.start ?? x._mins) != null)
+      .map(x => x.start ?? x._mins).filter(m => m > from)
+    const until = Math.min(...[bedStart, ...wind].filter(Number.isFinite))
+    const walls = tasksWithStatus.filter(t => t._mins != null && !t._slot && !t.isBlockBand && !tickedByHand(t) && t._mins + (t._dur || 0) > from && !blocks.some(x => x.id === t.id))
+      .map(t => ({ mins: t._mins, dur: t._dur || 0 }))
+    const { placed } = refillPlan(parkedToday.map(c => ({ id: c.id, dur: c.durationMins || 0, mins: hhmmToMins(c.parked?.time || '') })),
+      { from, until: Number.isFinite(until) ? until : null, walls })
+    for (const [id, mins] of Object.entries(placed)) updateCommitment(id, { time: minsToHHMM(mins), parked: null })
+  })
   // Something flexible came off the day or got shorter (you deleted Clock
   // In): what follows it moves up to close the gap, as far as the next pinned
   // thing and never to before now. `freed` is how many minutes came free,
@@ -3601,6 +3737,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const startTaskNow = (task) => {
     if (!task || !isToday || task._slot || task._mins == null) return false
     if (keepsTime(task) || tickedByHand(task)) return false
+    leaveWorkFor(task)
     const off = now - task._mins
     if (Math.abs(off) < 2) return false
     if (off > 0) return slideRestLater(task, task._mins - 0.5, off, { pivotTo: now })
@@ -4847,6 +4984,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       {savedOpen && <SavedTasks templates={taskTemplates} onClose={()=>setSavedOpen(false)} onUpdate={updateTaskTemplate} onDelete={deleteTaskTemplate}
         onAdd={addTaskTemplate} categories={categories}
         unscheduled={isToday ? anytimeTasks.filter(t => t.isCommitment && !effectiveDone(t)) : []}
+        afterWork={isToday ? parkedToday.filter(c => !c.done) : []}
         onPlaceTemplate={(t, hhmm) => {
           const base = Date.now()
           const cats = (Array.isArray(t.cats) && t.cats.length) ? t.cats : (t.cat ? [t.cat] : [])
@@ -4859,7 +4997,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           })
           if (viewDate !== todayKey()) setViewDate(todayKey())
         }}
-        onSchedule={(t, hhmm) => { if (updateCommitment) updateCommitment(t.id, { time: hhmm }) }}
+        onSchedule={(t, hhmm) => { if (updateCommitment) updateCommitment(t.id, t.parked ? { time: hhmm, parked: null } : { time: hhmm }) }}
         inbox={inboxTasks}
         onScheduleInbox={(t, hhmm) => {
           inboxActions().schedule?.(t.id, { date: todayKey(), time: hhmm })
