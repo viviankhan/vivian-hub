@@ -2642,7 +2642,8 @@ export default function App() {
     for (const c of commitments) {
       // A one-off's checklist lives in its meta, not on the task row.
       const subs = commitmentMetaRef.current[c.id]?.subtasks
-      if (c.date !== date || !Array.isArray(subs)) continue
+      // Like the timed tasks above: a morning checklist isn't tonight's.
+      if (c.date !== date || !Array.isArray(subs) || (c.time && c.time < '12:00')) continue
       const st = subs.find(x => item.match.test(x.text || ''))
       if (!st) continue
       if (st.done) return null
@@ -2650,6 +2651,7 @@ export default function App() {
       return { kind: 'sub', cid: c.id, sid: st.id }
     }
     for (const o of recurringOccurrencesForDate(recurringTasksEnriched, date, recurringExceptions)) {
+      if (o._time && o._time < '12:00') continue
       const st = (o.subtasks || []).find(x => item.match.test(x.text || ''))
       if (!st) continue
       // Already ticked by you: leave it, and don't claim it, so undoing the answer can't untick it.

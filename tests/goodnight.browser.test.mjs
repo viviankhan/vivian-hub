@@ -330,6 +330,33 @@ for (const [label, tasks, meta, want, not] of [
 }
 
 {
+  // Codex: a morning checklist with "Brush teeth" is left alone; tonight's is ticked.
+  const ON = { askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }
+  const g = await open({ hour: 22, minute: 20, mind: { rules: { ...ON, wakeTime: '07:00', careItems: ['teeth'] } } })
+  const p = g.page
+  await p.evaluate(() => {
+    const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+    set('commitments', [...JSON.parse(localStorage.getItem('vivian_commitments')),
+      { id:'c-am', text:'Morning routine', date:'2026-12-09', time:'08:00', durationMins:15, cat:'', done:false },
+      { id:'c-pm', text:'Night routine', date:'2026-12-09', time:'22:00', durationMins:15, cat:'', done:false }])
+    set('commitment_meta', { 'c-am': { description:'', subtasks:[{ id:'a1', text:'Brush teeth', done:false }] }, 'c-pm': { description:'', subtasks:[{ id:'p1', text:'Brush teeth', done:false }] } })
+    set('recurring_tasks_v2', [{ id:'r-am', label:'07:30 — Wake routine', freq:'daily', days:[], startDate:'2026-11-01' }])
+    set('recurring_meta', { 'r-am': { subtasks:[{ id:'ra', text:'Brush teeth' }] } })
+    localStorage.setItem('vivian_last_tab', 'today')
+  })
+  await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(1500)
+  await p.locator('.rail-blob-btn').dispatchEvent('click'); await p.waitForTimeout(400)
+  await p.getByTestId('rail-sleep-now').dispatchEvent('click'); await p.waitForTimeout(400)
+  await p.getByTestId('care-teeth').click()
+  await p.getByTestId('care-save').click(); await p.waitForTimeout(600)
+  const meta = await read(p, 'commitment_meta'), comps = (await read(p, 'completions')) || {}
+  ok('a morning checklist’s “Brush teeth” is left alone; tonight’s is ticked',
+    meta?.['c-pm']?.subtasks?.[0]?.done === true && meta?.['c-am']?.subtasks?.[0]?.done === false && !Object.keys(comps).some(k => k.includes('r-am')),
+    JSON.stringify({ am: meta?.['c-am']?.subtasks, pm: meta?.['c-pm']?.subtasks, comps }))
+  await g.ctx.close()
+}
+
+{
   // Codex: answered at 12:35 AM, a "Brush teeth" task at 12:30 AM (the next date, the same night) is the one ticked.
   const ON = { askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }
   const g = await open({ hour: 24, minute: 35, mind: { rules: { ...ON, wakeTime: '08:00', careItems: ['teeth'] } } })
