@@ -2,8 +2,9 @@
 // ─────────────────────────────────────────────────────────────
 // What goes with your mood. Each mood you log (a check-in, or a journal entry
 // with a mood) is set beside what was recorded in the hours before it: a long
-// sitting with Claude or ChatGPT, climbing or a workout, music, a tiring body
-// state you logged. Moods logged after each one are averaged and compared with
+// sitting with Claude or ChatGPT, climbing or a workout, music, songs you said
+// were good for you or hard on you (lib/songFeel.js), a tiring body state you
+// logged. Moods logged after each one are averaged and compared with
 // moods logged at other times.
 //
 // These are counts from your own records, not causes and not a diagnosis.
@@ -18,16 +19,18 @@
 // 8 AM to 10 PM, an off switch).
 //
 //   moodPoints({ checkins, journal })           → [{ at, v }]
-//   linkFactors({ sittings, timeLogs, episodes, effects, plays }) → [{ id, when, spans, windowH, from }]
+//   linkFactors({ sittings, timeLogs, episodes, effects, plays, songFeels }) → [{ id, when, spans, windowH, from }]
 //   moodLinks(points, factors)                  → findings, study.js shape, level 4
 //   breakAsk({ links, feedback, sittings, now }) → { id, lines } | null
-//   linksFrom({ appUse, webRows, checkins, journal, timeLogs, episodes, effects, plays, now })
+//   linksFrom({ appUse, webRows, checkins, journal, timeLogs, episodes, effects, plays, songFeels, now })
 //        → { links, sittings }   all of the above from the app's own data
 //
 // Pure: tests/moodLinks.test.mjs.
 // ─────────────────────────────────────────────────────────────
 import { isTiring } from './care.js'
 import { aiSessions } from './aiTime.js'
+import { songTone, feelMeta } from './songFeel.js'
+import { trackKey } from './music.js'
 
 const MIN = 60000, HOUR = 3600000
 const has = (v) => v != null && Number.isFinite(v)
@@ -58,8 +61,9 @@ const MOVE = /\b(climb\w*|boulder\w*|gym|workout|work out|run|running|salsa|yoga
 
 // The things moods are compared against, as stretches of time.
 //   sittings: lib/aiTime.js aiSessions()    timeLogs: storage time logs ({ title, mins, createdAt })
-//   episodes: [{ effectId, start, end }]    effects: [{ id, name }]    plays: [{ at }]
-export function linkFactors({ sittings = [], timeLogs = [], episodes = [], effects = [], plays = [], now = Date.now() } = {}) {
+//   episodes: [{ effectId, start, end }]    effects: [{ id, name }]    plays: [{ at, artist, track }]
+//   songFeels: lib/songFeel.js answers ({ key, at, feels })
+export function linkFactors({ sittings = [], timeLogs = [], episodes = [], effects = [], plays = [], songFeels = [], now = Date.now() } = {}) {
   const out = []
   // Each factor also says from when its records go back, so moods from before
   // Bloom could see it aren't counted as "other times".
@@ -78,6 +82,18 @@ export function linkFactors({ sittings = [], timeLogs = [], episodes = [], effec
   // Music: each play stands for the few minutes around it.
   const music = (plays || []).filter(p => Number.isFinite(p?.at)).map(p => ({ s: p.at, e: p.at + 4 * MIN }))
   out.push({ id: 'music', when: 'within an hour of music playing', spans: music, windowH: 1, from: first(music.map(x => x.s)) })
+  // Songs you said were good for you, or hard on you: every play of a song
+  // whose answers lean that way, and each answered play itself (a song rated
+  // while playing may not be in the record yet).
+  const feels = songFeels || []
+  const toneSpans = (tone) => {
+    const spans = (plays || []).filter(p => Number.isFinite(p?.at) && songTone(feels, trackKey(p.artist, p.track)) === tone).map(p => ({ s: p.at, e: p.at + 4 * MIN }))
+    for (const f of feels) if (Number.isFinite(f?.at) && (f.feels || []).some(id => feelMeta(id)?.tone === tone)) spans.push({ s: f.at, e: f.at + 4 * MIN })
+    return spans
+  }
+  const musicFrom = first([...music.map(x => x.s), ...feels.map(f => f?.at).filter(Number.isFinite)])
+  out.push({ id: 'songs-good', when: 'within an hour of songs you said soothed you, lifted your mood, energized you or helped you focus', spans: toneSpans('good'), windowH: 1, from: musicFrom })
+  out.push({ id: 'songs-hard', when: 'within an hour of songs you said brought you down, agitated you or made you anxious', spans: toneSpans('hard'), windowH: 1, from: musicFrom })
   return out
 }
 
@@ -127,8 +143,8 @@ export function breakAsk({ links = [], feedback = {}, sittings = [], now = Date.
 
 // Everything above from the app's own data, so the study page and the
 // Look after me check-ins read the same links.
-export function linksFrom({ appUse = [], webRows = [], checkins = [], journal = [], timeLogs = [], episodes = [], effects = [], plays = [], now = Date.now() } = {}) {
+export function linksFrom({ appUse = [], webRows = [], checkins = [], journal = [], timeLogs = [], episodes = [], effects = [], plays = [], songFeels = [], now = Date.now() } = {}) {
   const sittings = aiSessions({ appUse, webRows, now })
-  const links = moodLinks(moodPoints({ checkins, journal }), linkFactors({ sittings, timeLogs, episodes, effects, plays, now }))
+  const links = moodLinks(moodPoints({ checkins, journal }), linkFactors({ sittings, timeLogs, episodes, effects, plays, songFeels, now }))
   return { links, sittings }
 }

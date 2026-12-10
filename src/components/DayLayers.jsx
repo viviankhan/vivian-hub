@@ -26,6 +26,8 @@ import { dayPath } from '../lib/dayPath.js'
 import { spotName } from '../lib/placeNames.js'
 import { kindOfStop } from '../lib/placeLog.js'
 import { tripMode, modeMeta } from '../lib/ride.js'
+import { feelFor } from '../lib/songFeel.js'
+import { FeelSheet, feelLine } from './NowPlaying.jsx'
 
 const KEY = 'bloom_day_layers'
 const EVT = 'bloom-day-layers'
@@ -118,15 +120,34 @@ function useSongCovers(songs) {
 }
 
 // The stretch of listening you tapped, opened up: each song with its cover,
-// when it played and for how long; repeats folded into one row.
-function SongSheet({ mark, onClose }) {
+// when it played and for how long; repeats folded into one row. Tap a song to
+// give it stars and say how it felt (NowPlaying.jsx FeelSheet); what you saved
+// shows under it.
+function SongSheet({ mark, feels = [], onRate = null, onClose }) {
   const rows = songTimeline(mark.plays)
   const coverOf = useSongCovers(rows.flatMap(r => r.songs))
+  const [rating, setRating] = useState(null)   // the play being rated
   const total = Math.max(1, Math.round((mark.e - mark.s) / 60000))
   const dur = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${m % 60}m`)
   const Cover = ({ song, size = 40 }) => (
     <span className="song-cover" style={{ width: size, height: size }}>♪{coverOf(song) && <img key={coverOf(song)} src={coverOf(song)} alt="" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none' }} />}</span>
   )
+  // One song in a row, as something to tap when rating is possible.
+  // times: how often it played in a row (its own row), or null (a line in a loop).
+  const Song = ({ song, at, times = null }) => {
+    const play = { ...song, cover: coverOf(song), at }
+    const felt = feelLine(feelFor(feels, play))
+    const words = times == null
+      ? <span>{song.track} · {song.artist}</span>
+      : <><b>{song.track}{times > 1 ? ` ×${times}` : ''}</b><span>{song.artist}</span></>
+    if (!onRate) return words
+    return (
+      <button type="button" className="song-rate" data-testid="song-rate" onClick={() => setRating(play)} aria-label={`Rate ${song.track} by ${song.artist}`}>
+        {words}
+        <span className={`song-felt ${felt ? '' : 'none'}`}>{felt || 'Tap to rate'}</span>
+      </button>
+    )
+  }
   return (
     <div className="mind-scrim" onClick={onClose} data-testid="song-sheet">
       <div className="mind-sheet song-sheet" role="dialog" aria-label="What you listened to" onClick={(e) => e.stopPropagation()}>
@@ -139,8 +160,8 @@ function SongSheet({ mark, onClose }) {
               <span className="song-covers">{r.songs.slice(0, 3).map((sg, k) => <Cover key={k} song={sg} size={r.songs.length > 1 ? 30 : 40} />)}</span>
               <span className="song-what">
                 {r.kind === 'loop'
-                  ? <><b>{r.songs.length} songs on repeat ×{r.times}</b>{r.songs.map((sg, k) => <span key={k}>{sg.track} · {sg.artist}</span>)}</>
-                  : <><b>{r.songs[0].track}{r.times > 1 ? ` ×${r.times}` : ''}</b><span>{r.songs[0].artist}</span></>}
+                  ? <><b>{r.songs.length} songs on repeat ×{r.times}</b>{r.songs.map((sg, k) => <Song key={k} song={sg} at={r.s} />)}</>
+                  : <Song song={r.songs[0]} at={r.s} times={r.times} />}
               </span>
               <span className="song-dur">{dur(r.mins)}</span>
             </li>
@@ -148,6 +169,7 @@ function SongSheet({ mark, onClose }) {
         </ol>
         <div className="mind-links"><button type="button" className="rail-log" onClick={onClose}>Close</button></div>
       </div>
+      {rating && <FeelSheet play={rating} feel={feelFor(feels, rating)} onSave={(a) => onRate(rating, a)} onClose={() => setRating(null)} />}
     </div>
   )
 }
@@ -213,7 +235,7 @@ function Lane({ id, marks, frac, right, onTip, onOpen = null }) {
 }
 
 // frac(ms) → 0..1 down the rail (DayRail's railFrac). width: the timeline's px width.
-export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, sessions = [], plays = [], stops = [], checkins = [], episodes = [], fxIcon = null }) {
+export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, sessions = [], plays = [], stops = [], checkins = [], episodes = [], fxIcon = null, feels = [], onRate = null }) {
   const [tip, setTip] = useState(null)
   const [songSheet, setSongSheet] = useState(null)   // the listening stretch opened as a popup
   const [appSheet, setAppSheet] = useState(null)     // a stretch on the phone opened as a popup
@@ -296,7 +318,7 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
       {bare.length > 0 && <span className="layer-none" data-testid="layer-none" style={{ top: `${frac(isToday ? nowMs : from + 12 * 3600000) * 100}%`, right: panelW + 6 }}>nothing recorded for {bare.join(', ')}</span>}
       {/* Over the whole app, not inside the lane's own layer. */}
       {appSheet && createPortal(<AppSheet mark={appSheet} onClose={() => setAppSheet(null)} />, document.body)}
-      {songSheet && createPortal(<SongSheet mark={songSheet} onClose={() => setSongSheet(null)} />, document.body)}
+      {songSheet && createPortal(<SongSheet mark={songSheet} feels={feels} onRate={onRate} onClose={() => setSongSheet(null)} />, document.body)}
       {tip && <button type="button" className="layer-tip" style={{ top: `${tip.top * 100}%`, right: tip.right }} onClick={() => setTip(null)}>{tip.text}</button>}
     </div>
   )

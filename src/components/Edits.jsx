@@ -5,6 +5,18 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'The song you are listening to shows on Today, so you can rate it and say how it felt',
+    changes: [
+      'While a song plays on Spotify, a small card in the bottom left corner of Today shows it with its cover. After it ends, it stays for about 12 minutes as "Just played". Bloom asks ListenBrainz about every 30 seconds while Bloom is open',
+      'Tap the card to give the song 1 to 5 stars, pick what it did (Soothed me, Lifted my mood, Energized me, Helped me focus, Moved me, Nostalgic, Brought me down, Agitated me, Made me anxious, No effect) and add a note. What you saved then shows on the card. The × hides the card until the next song',
+      'Every song in the listening sheet on the songs lane can be rated the same way, so you can rate one later. What you saved shows under it',
+      'Ratings are saved with the rest of your settings and reach your other devices',
+      'The mood study now also sets your moods beside songs you said were good for you (soothed, lifted, energized, focused) and songs you said were hard on you (brought you down, agitated, anxious). It speaks once there are enough moods on both sides, the same as the other links',
+      'Insights → How you\'re running → Listening shows how the songs you rated over the last 30 days added up',
+    ],
+  },
+  {
+    date: '2026-12-10',
     summary: 'A walk shows a walking person, not a car',
     changes: [
       'Walk to Bravo Espresso showed a car because it started out as a drive and kept the drive\'s picture when it was renamed. When a row\'s name starts with how you get there (walk, drive, bus, bike, train) and its picture shows a different way, the name wins now',
