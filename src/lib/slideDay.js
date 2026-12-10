@@ -113,6 +113,33 @@ export function closeGapTargets(items, { at, gap, nowMins = null, skipId = null 
     for (const e of pinnedEnds) if (e <= x.mins && e > s) s = e
     if (s < x.mins) out[x.id] = s
   }
+  return keepOffBench(list, out)
+}
+
+// Hands-on lab steps (thaw, blocking, the stain) need you at the bench the
+// whole time, so a task that moves up may not land inside one. `out` holds
+// the new starts; a lab step that moves counts where it lands. A task that
+// would overlap one goes to just after it, or stays put if that is no
+// earlier than where it was.
+function keepOffBench(list, out) {
+  const bench = list.filter(x => x.busy).map(x => {
+    const s = out[x.id] != null ? out[x.id] : x.mins
+    return { id: x.id, s, e: s + Math.max(0, x.dur || 0) }
+  }).filter(b => b.e > b.s)
+  for (const x of list) {
+    if (x.busy || x.isBlock || out[x.id] == null) continue
+    const dur = Math.max(0, x.dur || 0)
+    let s = out[x.id]
+    for (let moved = true, n = 0; moved && n < 20; n++) {
+      moved = false
+      for (const b of bench) {
+        if (b.id === x.id) continue
+        if (s < b.e && s + Math.max(dur, 1) > b.s) { s = b.e; moved = true }
+      }
+    }
+    if (s < x.mins) out[x.id] = s
+    else delete out[x.id]
+  }
   return out
 }
 
@@ -140,5 +167,5 @@ export function pullUpTargets(items, { from, pivotId = null, delta, nowMins = nu
     for (const e of pinnedEnds) if (e <= x.mins && e > s) s = e
     if (s < x.mins) out[x.id] = s
   }
-  return out
+  return keepOffBench(list, out)
 }

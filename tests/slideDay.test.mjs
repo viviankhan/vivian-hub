@@ -175,5 +175,19 @@ eq('no gap, no moves', S.closeGapTargets([{ id: 'a', mins: 600, dur: 10 }], { at
   eq('earlier: the walk to a pinned event stays timed to it', t3, {})
 }
 
+// A task moving up may not land inside a hands-on lab step: blocking ends
+// at 1:20 and the stain runs to the 1:45 handoff, so lunch can't go to 1:25.
+{
+  const items = [
+    { id: 'stainstart', mins: at(13, 20), dur: 25, busy: true },
+    { id: 'lunch', mins: at(13, 50), dur: 10 },
+    { id: 'class', mins: at(14), dur: 85, keeps: true },
+  ]
+  const t = S.pullUpTargets(items, { from: at(13), pivotId: 'blocking', delta: -25, nowMins: at(12) })
+  eq('earlier: the stain moves up with blocking and lunch follows it', t, { stainstart: at(12, 55), lunch: at(13, 25) })
+  const t2 = S.pullUpTargets([{ id: 'stain', mins: at(13, 20), dur: 25, busy: true, done: true }, { id: 'lunch', mins: at(13, 50), dur: 10 }], { from: at(13), delta: -25 })
+  eq('earlier: lunch lands after a lab step that stays', t2, { lunch: at(13, 45) })
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

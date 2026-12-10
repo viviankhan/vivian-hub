@@ -3504,7 +3504,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     for (const t of tasksWithStatus) {
       if (t._mins == null || t._slot || t.id === skip || seen.has(t.id)) continue
       seen.add(t.id)
-      out.push({ id: t.id, mins: t._mins, dur: t._dur || 0, isBlock: false, keeps: keepsTime(t), done: tickedByHand(t), trip: TRIP_WORDS.test(t.title || stripTimePrefix(t.label || '')) })
+      out.push({ id: t.id, mins: t._mins, dur: t._dur || 0, isBlock: false, keeps: keepsTime(t), done: tickedByHand(t), trip: TRIP_WORDS.test(t.title || stripTimePrefix(t.label || '')), busy: placeOf({ ...t, title: t.title || stripTimePrefix(t.label || ''), cat: t.cat || t.tag })?.kind === 'lab' })
     }
     for (const b of blockShiftItems()) {
       if (b.id === skip || seen.has(b.id)) continue

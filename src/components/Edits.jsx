@@ -10,6 +10,7 @@ const EDIT_LOG = [
       'The Reschedule the rest list now shows only the tasks between the one you moved and the next pinned thing, all ticked. Before, it listed pinned things like the stain handoff and the walk to the pub, and ticked everything after class, Baustin and happy hour, which those fixed events hold in place',
       'A walk, drive or bus that gets you to a pinned event stays timed to that event',
       'Nothing is moved to before now, or onto something pinned',
+      'A task that moves up can no longer land inside a hands-on lab step like blocking or the stain. It goes to just after the step, or stays where it was',
     ],
   },
   {
