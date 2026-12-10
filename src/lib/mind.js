@@ -276,6 +276,7 @@ export function promptAbout(p) {
   if (p.kind === 'night') return p.night.noSleep ? 'Up all night' : 'Up late'
   if (p.kind === 'nudge') return p.reason || 'Bloom asked'
   if (p.kind === 'bedtime') return 'Bedtime'
+  if (p.kind === 'pattern' && p.slot) return `${p.title}: none recorded ${p.misses.length} of the last ${p.of} days`
   if (p.kind === 'pattern') return `${p.title}: not ticked ${p.misses.length} of its last ${p.of} days`
   return ''
 }

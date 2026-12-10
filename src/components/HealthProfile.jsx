@@ -17,6 +17,7 @@ import { fmtStamp } from './Journal.jsx'
 
 const shortDay = (key) => new Date(key + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 const PART = { morning: 'in the morning', afternoon: 'in the afternoon', evening: 'in the evening', night: 'at night' }
+const PART_NAME = { morning: 'Mornings (5 AM–noon)', afternoon: 'Afternoons (noon–5 PM)', evening: 'Evenings (5–10 PM)', night: 'Nights (10 PM–5 AM)' }
 const times = (n) => `${n} time${n === 1 ? '' : 's'}`
 
 function Condition({ c }) {
@@ -32,6 +33,7 @@ function Condition({ c }) {
         {c.usual && <span>Usually {PART[c.usual]}</span>}
         {c.intensity && <span>Strength {c.intensity.avg}/10 on average{c.intensity.peak > c.intensity.avg ? `, up to ${c.intensity.peak}` : ''}</span>}
         <span>Last {fmtStamp(c.last)}</span>
+        {c.leftOn > 0 && <span data-testid="hp-lefton">{c.leftOn === c.times ? (c.times === 1 ? 'It' : 'Each') : c.leftOn} ran 16 hours or more, so {c.leftOn === 1 ? 'it was' : 'they were'} probably left on. That time isn’t counted.</span>}
       </div>
       {c.with.length > 0 && (
         <ul className="hp-with" data-testid="hp-with">
@@ -78,7 +80,7 @@ export default function HealthProfile({ from, to, phrase }) {
         <span className="in-card-meta">{phrase}</span>
       </div>
       {p.empty ? (
-        <p className="hp-empty">Nothing logged {phrase}. Conditions and moods from the cloud on Today, medications, and meals you tick off all come together here.</p>
+        <p className="hp-empty">Nothing logged {phrase}. Conditions and moods from the cloud on Today, medications, your journal, and meals all come together here.</p>
       ) : (<>
         <div className="hp-sec" data-testid="hp-body">
           <div className="hp-sec-head">Body</div>
@@ -96,6 +98,13 @@ export default function HealthProfile({ from, to, phrase }) {
               <span>Average {p.mood.avg} ({moodMeta(Math.round(p.mood.avg)).label})</span>
               {p.mood.lowDays.length > 0 && <span>Low on {p.mood.lowDays.map(shortDay).join(', ')}</span>}
             </div>
+            {Object.keys(p.mood.byPart).length > 0 && (
+              <div className="hp-facts" data-testid="hp-mood-parts">
+                {['morning', 'afternoon', 'evening', 'night'].filter(k => p.mood.byPart[k]).map(k => (
+                  <span key={k}>{PART_NAME[k]}: {p.mood.byPart[k].avg} ({p.mood.byPart[k].n})</span>
+                ))}
+              </div>
+            )}
             {p.mood.feelings.length > 0 && <div className="hp-facts"><span>Feelings tagged most: {p.mood.feelings.map(f => `${f.name} (${f.n})`).join(', ')}</span></div>}
             {p.mood.notes.slice(0, 3).map((n, i) => <div key={i} className="hp-note"><span>{fmtStamp(n.at)} · {moodMeta(n.mood).label}</span>“{n.text}”</div>)}
           </>) : <p className="hp-empty">No moods logged {phrase}.</p>}
@@ -108,6 +117,15 @@ export default function HealthProfile({ from, to, phrase }) {
             </div>
           ))}
           {!p.meds.length && <p className="hp-empty">No medications set up. Open a med’s daily task → More options → turn on “Medication”.</p>}
+          {p.newMeds.length > 0 && (<>
+            <div className="hp-sub">Written about, not on your med list</div>
+            {p.newMeds.map(m => (
+              <div key={m.name} data-testid="hp-newmed">
+                <div className="hp-facts"><span><b>{m.name}</b>: {m.dates.map(shortDay).join(', ')}</span></div>
+                {m.texts.slice(0, 3).map((n, i) => <div key={i} className="hp-note"><span>{fmtStamp(n.at)} · {n.from === 'journal' ? 'Journal' : n.from === 'mood' ? 'Mood' : n.from}</span>“{n.text}”</div>)}
+              </div>
+            ))}
+          </>)}
           {p.medNotes.length > 0 && (<>
             <div className="hp-sub">In your journal and notes</div>
             {p.medNotes.slice(0, 6).map((n, i) => <div key={i} className="hp-note" data-testid="hp-mednote"><span>{fmtStamp(n.at)} · {n.from === 'journal' ? 'Journal' : n.from}</span>“{n.text}”</div>)}
@@ -117,11 +135,11 @@ export default function HealthProfile({ from, to, phrase }) {
           <div className="hp-sec" data-testid="hp-meals">
             <div className="hp-sec-head">Meals</div>
             {p.meals.map(m => (
-              <div key={m.id} className="hp-facts">
-                <span><b>{m.title}</b>: ticked off {m.ticked} of {m.planned} days{m.missed.length ? `; not ticked ${m.missed.map(shortDay).join(', ')}` : ''}</span>
+              <div key={m.slot} className="hp-facts">
+                <span><b>{m.title}</b>: recorded on {m.had} of {m.days} day{m.days === 1 ? '' : 's'}{m.missedDates.length ? `; nothing recorded ${m.missedDates.map(shortDay).join(', ')}` : ''}</span>
               </div>
             ))}
-            <p className="hp-foot">A meal counts here only when you tick it yourself. The timeline’s own tick by the clock isn’t counted.</p>
+            <p className="hp-foot">Bloom counts a meal when you tick it off yourself, when your places log eating out, or when you write that you had it. The timeline’s tick by the clock isn’t counted. Only days you used Bloom are looked at: weekdays, and any day the meal was planned.</p>
           </div>
         )}
       </>)}

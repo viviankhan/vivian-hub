@@ -5,6 +5,20 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'Bloom asks about lunch even with no Lunch task; the health profile shows medicines you wrote about, mood by time of day, and conditions left on',
+    changes: [
+      'Bloom now looks for anything that says you ate: a meal you ticked off yourself, an "Eating out" stop your places logged, or a note, mood or journal entry saying you had it ("had lunch with Sam"). Writing that you skipped it doesn\'t count',
+      'When no lunch was recorded on 3 or more of your last 5 days, including the latest, it asks, once a week: "No lunch recorded on 5 of your last 5 days." The same for breakfast. You don\'t need a Lunch task for this. Days count if you used Bloom that day and it was a weekday, or you planned the meal',
+      'With no task to tick, the answer is "Yes, I didn\'t log it". With a task, "I had it" still ticks those days off',
+      'In the health profile, Meals shows breakfast and lunch the same way: recorded on how many of the days, and the days with nothing recorded',
+      'Medications has a new part, "Written about, not on your med list". It lists a medicine you named in your journal or notes that Bloom doesn\'t have as a med, with the days and your words. It goes by how drug names are spelled, so it can miss some, like brand names',
+      'Mood now shows your average for mornings, afternoons, evenings and nights, once two of them have 3 or more check-ins',
+      'A condition that ran 16 hours or more says it was probably left on, and that time isn\'t added to how long it lasted',
+      'Under a condition, "what came with it" now says "No lunch was recorded that day on 2 of the 3 times" instead of counting only unticked Lunch tasks',
+    ]
+  },
+  {
+    date: '2026-12-10',
     summary: 'A task you take off today now leaves your other devices too',
     changes: [
       'Unticking a task in the Off work card, or a shift pushing one past midnight, took it off today only on the device you did it on. Your other phone or computer kept showing it. That is why Take meds stayed at 5:41 PM. Now the day is saved to your account, so it is gone everywhere',

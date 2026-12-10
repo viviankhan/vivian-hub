@@ -48,7 +48,8 @@ await page.evaluate(() => {
     { id: 'e3', effectId: 'fx-anxious', start: iso(9, 10), end: iso(9, 11), note: 'Before lab meeting', photos: [] },
   ])
   set('wellness_checkins', [{ id: 'c1', date: '2026-12-09', mood: 2, ts: iso(9, 17), emotions: [], note: 'Long day', photos: [] }])
-  set('journal', [{ id: 'j1', at: iso(8, 21), text: 'Started folic acid today', photos: [] }, { id: 'j2', at: iso(9, 22), text: 'Lab all day', photos: [] }])
+  set('journal', [{ id: 'j1', at: iso(8, 21), text: 'Started folic acid today', photos: [] }, { id: 'j2', at: iso(9, 22), text: 'Lab all day', photos: [] },
+    { id: 'j3', at: iso(9, 18), text: 'I took prednisone again this morning', photos: [] }])
   set('wellness_mind', { since: Date.now(), rules: { morning: false, askLateNights: false, goodnight: false, askCheckins: false, askApps: false, askBody: false, askLate: false, askMissed: false } })
   localStorage.setItem('vivian_last_tab', 'informatics')
   localStorage.setItem('bloom_insights_view2', 'body')
@@ -62,15 +63,16 @@ ok('Hungry is under Body, with how often', /Hungry/.test(body) && /2 times/.test
 ok('usually in the afternoon', /Usually in the afternoon/.test(body), body)
 ok('its strength', /Strength 5\/10 on average, up to 6/.test(body), body)
 ok('the words written about it', /Sweaty, rock in my stomach, heartbeat in my stomach, shaky/.test(body), body)
-ok('what came with it: lunch', /Lunch wasn’t ticked off earlier that day on 2 of the 2 times\./.test(body), body)
+ok('what came with it: lunch', /No lunch was recorded that day on 2 of the 2 times\./.test(body), body)
 ok('and the skipped dose', /A dose was marked skipped that day or the day before on 2 of the 2 times\./.test(body), body)
 const mind = await page.getByTestId('hp-mind').innerText().catch(() => '')
 ok('Anxious is under Mind, kept apart', /Anxious/.test(mind) && !/Anxious/.test(body), mind)
 const meds = await page.getByTestId('hp-meds').innerText().catch(() => '')
 ok('the medication and its skipped day', /Take meds/.test(meds) && /skipped Tue, Dec 8/.test(meds), meds)
 ok('the journal entry about folic acid', /Started folic acid today/.test(meds) && !/Lab all day/.test(meds), meds)
+ok('a medicine written about that isn’t on the list', /Written about, not on your med list/.test(meds) && /Prednisone: Wed, Dec 9/.test(meds) && /I took prednisone again this morning/.test(meds), meds)
 const meals = await page.getByTestId('hp-meals').innerText().catch(() => '')
-ok('lunch, counted by your own ticks', /Lunch: ticked off 1 of/.test(meals), meals)
+ok('lunch, counted by what says you had it', /Lunch: recorded on 1 of \d+ days/.test(meals), meals)
 if (process.env.SHOTS) { await hp.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.SHOTS}/health-profile.png`, fullPage: true }) }
 
 await browser.close(); server.close()
