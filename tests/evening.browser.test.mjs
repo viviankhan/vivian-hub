@@ -1,0 +1,319 @@
+// The evening when Work runs late, in a real browser against a stand-in
+// Supabase, on a day built like Vivian's Thursday, Dec 10, 2026.
+//
+// What went wrong that day, each now a check here:
+//   - the bus and drive home showed as done while she was still at work
+//   - morning things she had done were taken off the day
+//   - the bus home was pushed to 9:35 PM, a little more each time Bloom redrew
+//   - "Walk Prince" was treated as a way home and kept its alert
+//   - the After Work band sat there as an empty box
+//   - an alert came for a task that had been taken off the evening
+//
+// Rules the checks hold Bloom to:
+//   1. Before Work's planned end, nothing in the evening moves.
+//   2. Still at work after it: every unpinned task after Work leaves the
+//      timeline for the After work group in Saved tasks. Pinned tasks (a class,
+//      a fixed event, anything with a person) stay. Done tasks stay.
+//   3. Nothing before Work's planned end is touched, done or not. Repeating
+//      morning tasks stay on the day with their ticks.
+//   4. The way home (bus, drive) starts when Work now ends: after the stain,
+//      one trip after the other. Opening Bloom again, or on a second device,
+//      or letting the clock run, never pushes it further than that.
+//   5. Nothing taken off the evening sends an alert.
+//   6. Home: the waiting tasks come back in order, as many as fit before bed,
+//      around anything pinned.
+//
+// Builds its own copy of the app (into dist-evening/) pointed at the stand-in.
+// Run: node tests/evening.browser.test.mjs   (needs playwright and Chromium)
+import { chromium } from 'playwright'
+import http from 'node:http'
+import { readFileSync, existsSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { extname, join, normalize } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const REPO = fileURLToPath(new URL('..', import.meta.url))
+const DIST = join(REPO, 'dist-evening')
+const PORT = 4631
+const ORIGIN = `http://localhost:${PORT}`
+const BASE = '/bloom/'
+const UID = '00000000-0000-4000-8000-0000000000ab'
+const EMAIL = 'her@example.com'
+const DAY = '2026-12-10'
+
+execFileSync('npx', ['vite', 'build', '--outDir', 'dist-evening', '--logLevel', 'error'], {
+  cwd: REPO, stdio: 'inherit',
+  env: { ...process.env, VITE_SUPABASE_URL: ORIGIN, VITE_SUPABASE_ANON_KEY: 'anon-key' },
+})
+
+const WORK = { lat: 44.0210, lng: -92.4660 }
+const HOME = { lat: 44.0486, lng: -92.4924 }
+const at = (mo, d, h, m) => new Date(2026, mo, d, h, m).toISOString()
+const hm = (h, m) => h * 60 + m
+
+function seed({ homeAt = null } = {}) {
+  const pings = []
+  // The two weeks before: home at night and in the morning, work through the day.
+  for (let d = 26; d <= 30; d++) pings.push({ kind: 'ping', ...HOME, at: at(10, d, 7, 0) }, { kind: 'ping', ...WORK, at: at(10, d, 9, 30) }, { kind: 'ping', ...HOME, at: at(10, d, 18, 30) }, { kind: 'ping', ...HOME, at: at(10, d, 23, 0) })
+  for (let d = 1; d <= 9; d++) pings.push({ kind: 'ping', ...HOME, at: at(11, d, 7, 0) }, { kind: 'ping', ...WORK, at: at(11, d, 9, 30) }, { kind: 'ping', ...HOME, at: at(11, d, 18, 30) }, { kind: 'ping', ...HOME, at: at(11, d, 23, 0) })
+  pings.push({ kind: 'ping', ...HOME, at: at(11, 10, 7, 0) }, { kind: 'ping', ...WORK, at: at(11, 10, 9, 20) })
+  if (homeAt) pings.push({ kind: 'ping', ...HOME, at: at(11, 10, ...homeAt) })
+  const rec = (id, label, cat) => ({ id, user_id: UID, type: 'today', label, cat, days: [], start_date: null, end_date: null, note: null, carry: false })
+  const c = (id, text, time, dur, cat, extra = {}) => ({ id, user_id: UID, text, date: DAY, time: time + ':00', duration_mins: dur, cat, done: false, person: null, created_at: '2026-12-09T00:00:00Z', ...extra })
+  return {
+    place_events: pings.map(p => ({ task_id: null, kind: p.kind, lat: p.lat, lng: p.lng, at: p.at })),
+    recurring_tasks: [
+      rec('r-amwalk', '7:15 AM — Walk Prince', 'personal'),
+      rec('r-breakfast', '7:35 AM — Breakfast', 'health'),
+      rec('r-afterwork', '5:45 PM — After Work', 'personal'),
+      rec('r-meds', '10:30 PM — Take meds', 'health'),
+      rec('r-wind', '11:00 PM — Wind down', 'personal'),
+    ],
+    commitments: [
+      c('c-ann', 'Coffee with Ann Tuma', '09:15', 40, 'social'),
+      c('c-work', 'Work', '09:10', 470, 'career'),
+      c('c-thaw', 'Thaw', '10:30', 124, 'career'),
+      c('c-class', 'IMM 5100: Chapter 13', '14:00', 85, 'class'),
+      c('c-stain', 'Stain', '16:15', 120, 'career'),
+      c('c-bus', 'Bus to the lot', '17:00', 25, 'personal'),
+      c('c-drive', 'Drive home', '17:25', 10, 'personal'),
+      c('c-call', 'Call Mom', '17:30', 15, 'personal', { done: true }),
+      c('c-mcat', 'MCAT reading: Stereochemistry', '17:45', 30, 'study'),
+      c('c-walk', 'Walk Prince + MCAT night walk', '18:15', 30, 'study'),
+      c('c-dinner', 'Dinner + MCAT dinner quiz', '18:45', 45, 'study'),
+      c('c-imm', 'IMM 5100 prep: Chapter 15', '19:30', 45, 'class'),
+    ],
+    task_completions: [
+      { user_id: UID, storage_key: `${DAY}_r-amwalk`, done: true },
+      { user_id: UID, storage_key: `${DAY}_r-breakfast`, done: true },
+      { user_id: UID, storage_key: 'c-call', done: true },
+    ],
+    kv_store: [
+      { user_id: UID, key: 'recurring_meta', value: {
+        'r-amwalk': { durationMins: 20, freq: 'daily' },
+        'r-breakfast': { durationMins: 20, freq: 'daily' },
+        'r-afterwork': { block: true, durationMins: 255, freq: 'daily' },
+        'r-meds': { durationMins: 10, freq: 'daily' },
+        'r-wind': { durationMins: 30, freq: 'daily' },
+      } },
+      { user_id: UID, key: 'commitment_meta', value: {
+        'c-work': { block: true },
+        'c-ann': { fixed: true },
+        'c-class': { fixed: true },
+      } },
+    ],
+  }
+}
+
+// ── stand-in Supabase (same shape as tests/offWork.browser.test.mjs) ──
+const db = { tables: {} }
+const PK = { kv_store: ['key'], task_completions: ['storage_key'], scheduled_pushes: ['device_id', 'tag'] }
+const table = t => (db.tables[t] ||= [])
+const b64u = o => Buffer.from(JSON.stringify(o)).toString('base64url')
+const exp = Math.floor(Date.UTC(2030, 0, 1) / 1000)
+const user = { id: UID, aud: 'authenticated', role: 'authenticated', email: EMAIL, app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' }
+const session = { access_token: `${b64u({ alg: 'HS256', typ: 'JWT' })}.${b64u({ sub: UID, aud: 'authenticated', role: 'authenticated', email: EMAIL, iat: exp - 3600, exp })}.sig`,
+  token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'refresh-1', user }
+function filterRows(rows, params) {
+  let out = rows
+  for (const [k, v] of params) {
+    if (['select', 'order', 'limit', 'offset', 'on_conflict', 'columns'].includes(k)) continue
+    const m = /^(eq|in|is|not\.is|gt|gte|lt|lte)\.(.*)$/s.exec(v)
+    if (!m) continue
+    const [, op, raw] = m
+    if (op === 'eq') out = out.filter(r => String(r[k]) === raw)
+    else if (op === 'in') { const set = raw.replace(/^\(|\)$/g, '').split(',').map(s => s.replace(/^"|"$/g, '')); out = out.filter(r => set.includes(String(r[k]))) }
+    else if (op === 'is') out = out.filter(r => (r[k] ?? null) === (raw === 'null' ? null : raw === 'true'))
+    else if (op === 'not.is') out = out.filter(r => (r[k] ?? null) !== null)
+    else if (op === 'gt') out = out.filter(r => String(r[k]) > raw)
+    else if (op === 'gte') out = out.filter(r => String(r[k]) >= raw)
+    else if (op === 'lt') out = out.filter(r => String(r[k]) < raw)
+    else if (op === 'lte') out = out.filter(r => String(r[k]) <= raw)
+  }
+  return out
+}
+function restApi(req, res, url, body) {
+  const name = url.pathname.split('/')[3]
+  const send = (status, payload) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Content-Range': '0-0/*' }); res.end(payload === undefined ? '' : JSON.stringify(payload)) }
+  const wantsObject = (req.headers.accept || '').includes('vnd.pgrst.object')
+  const returns = (req.headers.prefer || '').includes('return=representation')
+  const reply = (status, rows) => {
+    if (!returns && req.method !== 'GET') return send(status)
+    if (wantsObject) return rows.length === 1 ? send(status, rows[0]) : send(406, { code: 'PGRST116', message: 'JSON object requested, multiple (or no) rows returned' })
+    return send(status, rows)
+  }
+  const rows = table(name)
+  const pk = PK[name] || ['id']
+  if (req.method === 'GET') return reply(200, filterRows(rows, url.searchParams))
+  if (req.method === 'POST') {
+    const list = Array.isArray(body) ? body : [body]
+    const out = []
+    for (const r of list) {
+      const i = rows.findIndex(x => pk.every(k => x[k] === r[k]))
+      if (i >= 0) { rows[i] = { ...rows[i], ...r }; out.push(rows[i]) } else { rows.push({ ...r }); out.push(r) }
+    }
+    return reply(201, out)
+  }
+  if (req.method === 'PATCH') { const hits = filterRows(rows, url.searchParams); hits.forEach(r => Object.assign(r, body)); return reply(200, hits) }
+  if (req.method === 'DELETE') { const doomed = new Set(filterRows(rows, url.searchParams)); db.tables[name] = rows.filter(r => !doomed.has(r)); return send(204) }
+  send(405, {})
+}
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' }
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, ORIGIN)
+  let raw = ''
+  req.on('data', c => { raw += c })
+  req.on('end', () => {
+    let body = null
+    try { body = raw ? JSON.parse(raw) : null } catch {}
+    const json = (status, payload) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(payload)) }
+    const p = url.pathname
+    if (p.startsWith('/functions/v1/')) return json(404, {})
+    if (p === '/auth/v1/user') return json(200, user)
+    if (p === '/auth/v1/token') return json(200, session)
+    if (p.startsWith('/auth/v1/')) return json(200, { name: 'GoTrue' })
+    if (p.startsWith('/rest/v1/')) return restApi(req, res, url, body)
+    if (p.startsWith('/storage/v1/')) return json(200, [])
+    if (p === BASE + '__seed') { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<!doctype html><title>seed</title>') }
+    if (!p.startsWith(BASE)) { res.writeHead(404); return res.end() }
+    const rel = decodeURIComponent(p.slice(BASE.length)) || 'index.html'
+    const file = normalize(join(DIST, rel))
+    if (!file.startsWith(DIST) || !existsSync(file) || !extname(file)) { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end(readFileSync(join(DIST, 'index.html'))) }
+    res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream' })
+    res.end(readFileSync(file))
+  })
+})
+await new Promise(r => server.listen(PORT, r))
+
+let pass = 0, fail = 0
+const failures = []
+const ok = (n, c, x = '') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; failures.push(n); console.log('  FAIL', n, x) } }
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+const errors = []
+
+async function openAt(clock, opts, { keep = false } = {}) {
+  if (!keep) db.tables = seed(opts || {})
+  const ctx = await browser.newContext({ viewport: { width: 430, height: 1600 }, serviceWorkers: 'block' })
+  await ctx.route('https://nominatim.openstreetmap.org/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }))
+  await ctx.addInitScript(() => {
+    window.__shown = []
+    const N = function (title) { window.__shown.push(String(title)) }
+    N.permission = 'granted'; N.requestPermission = async () => 'granted'
+    window.Notification = N
+  })
+  const page = await ctx.newPage()
+  page.on('pageerror', e => errors.push(String(e)))
+  await page.clock.install({ time: clock })
+  await page.goto(ORIGIN + BASE + '__seed')
+  await page.evaluate(({ session, UID, EMAIL }) => {
+    localStorage.setItem('sb-localhost-auth-token', JSON.stringify(session))
+    localStorage.setItem('bloom_last_account', JSON.stringify({ id: UID, email: EMAIL, at: Date.now() }))
+  }, { session, UID, EMAIL })
+  await page.goto(ORIGIN + BASE)
+  await page.waitForSelector('#root > *')
+  await page.waitForTimeout(3000)
+  return { ctx, page }
+}
+const startOf = async (page, id) => { const r = page.locator(`[data-task-row="${id}"]`).first(); return (await r.count()) ? Number(await r.getAttribute('data-start-mins')) : null }
+const row = id => table('commitments').find(c => c.id === id) || {}
+const timeOf = id => { const t = row(id).time; return t ? hhmmToMins(t) : null }
+const hhmmToMins = t => { const [h, m] = String(t).split(':').map(Number); return h * 60 + m }
+const meta = () => (table('kv_store').find(r => r.key === 'commitment_meta') || {}).value || {}
+const parkedIds = () => Object.entries(meta()).filter(([, v]) => v && v.parked).map(([k]) => k).sort()
+const doneKeys = () => table('task_completions').filter(r => r.done).map(r => r.storage_key).sort()
+const snapshot = () => JSON.stringify(table('commitments').map(c => [c.id, c.time, c.date, !!c.done]).sort())
+const removedToday = () => ((table('kv_store').find(r => r.key === 'day_moves') || {}).value || {})[DAY]?.removed || []
+const EVENING = ['c-dinner', 'c-mcat', 'c-walk']
+
+// ── 1. Before Work's planned end ─────────────────────────────────────────
+console.log('\n— 4:30 PM, at work, before Work is due to end —')
+let { ctx, page } = await openAt(new Date(2026, 11, 10, 16, 30))
+ok('nothing is taken off the evening', parkedIds().length === 0, JSON.stringify(parkedIds()))
+ok('MCAT reading is on the timeline at 5:45', await startOf(page, 'c-mcat') === hm(17, 45), await startOf(page, 'c-mcat'))
+ok('the bus is at 5:00', timeOf('c-bus') === hm(17, 0), row('c-bus').time)
+ok('the After Work band is on the day', /after work/i.test(await page.locator('body').innerText()))
+await ctx.close()
+
+// ── 2. Still at work after Work's planned end ────────────────────────────
+console.log('\n— 5:49 PM, still at work, the stain runs to 6:15 —')
+;({ ctx, page } = await openAt(new Date(2026, 11, 10, 17, 49)))
+ok('MCAT reading, the walk and dinner wait in Saved tasks', JSON.stringify(parkedIds()) === JSON.stringify(EVENING), JSON.stringify(parkedIds()))
+for (const id of EVENING) {
+  ok(`${id} has no time and is off the timeline`, row(id).time == null && await startOf(page, id) === null, `${row(id).time} / ${await startOf(page, id)}`)
+  ok(`${id} keeps its planned time to come back to`, !!meta()[id]?.parked?.time, JSON.stringify(meta()[id]))
+}
+ok('IMM 5100 prep (a class, pinned) stays at 7:30', timeOf('c-imm') === hm(19, 30) && await startOf(page, 'c-imm') === hm(19, 30), row('c-imm').time)
+ok('Call Mom (already done) is not touched', timeOf('c-call') === hm(17, 30) && !meta()['c-call']?.parked)
+ok('coffee with Ann (fixed, morning) is not touched', timeOf('c-ann') === hm(9, 15))
+ok('class at 2:00 is not touched', timeOf('c-class') === hm(14, 0))
+ok('the stain is not touched', timeOf('c-stain') === hm(16, 15))
+ok('Work keeps its start', timeOf('c-work') === hm(9, 10))
+ok('the bus starts when the stain ends, 6:15', timeOf('c-bus') === hm(18, 15), row('c-bus').time)
+ok('the drive follows the bus, 6:40', timeOf('c-drive') === hm(18, 40), row('c-drive').time)
+ok('morning ticks are all still there', JSON.stringify(doneKeys()) === JSON.stringify(['2026-12-10_r-amwalk', '2026-12-10_r-breakfast', 'c-call']), JSON.stringify(doneKeys()))
+ok('nothing repeating is taken off today', removedToday().length === 0, JSON.stringify(removedToday()))
+ok('the morning walk is still on the timeline', await startOf(page, 'r-amwalk') === hm(7, 15), await startOf(page, 'r-amwalk'))
+ok('the bus and drive are not ticked', !table('task_completions').some(r => /c-bus|c-drive/.test(r.storage_key)))
+ok('no empty After Work band', !/after work\s+\d/i.test(await page.locator('body').innerText()))
+await page.getByTestId('saved-open').click({ force: true }).catch(() => {})
+await page.waitForTimeout(600)
+const group = page.getByTestId('saved-after-work')
+const groupText = (await group.count()) ? await group.innerText() : ''
+ok('Saved tasks shows the After work group with all three',
+  /MCAT reading/.test(groupText) && /Walk Prince/.test(groupText) && /Dinner/.test(groupText), groupText.slice(0, 200))
+
+// The clock runs on: nothing creeps.
+const before = snapshot()
+await page.keyboard.press('Escape').catch(() => {})
+await page.clock.runFor(10 * 60 * 1000)
+await page.waitForTimeout(1500)
+ok('ten minutes later (5:59), nothing has moved again', snapshot() === before, snapshot())
+ok('no alert came for a task waiting in Saved tasks', !(await page.evaluate(() => window.__shown)).some(t => /MCAT|Walk Prince|Dinner/.test(t)), JSON.stringify(await page.evaluate(() => window.__shown)))
+await page.reload(); await page.waitForTimeout(3000)
+ok('after a reload, still nothing moved', snapshot() === before, snapshot())
+await ctx.close()
+
+// A second device opening the same account a few minutes later.
+const other = await openAt(new Date(2026, 11, 10, 17, 55), null, { keep: true })
+ok('a second device changes nothing', snapshot() === before, snapshot())
+await other.ctx.close()
+
+// Later still at work: the way home follows, no further than the next five minutes.
+console.log('\n— 6:22 PM, still at work after the stain —')
+;({ ctx, page } = await openAt(new Date(2026, 11, 10, 18, 22)))
+ok('the bus starts at the next five minutes, 6:25', timeOf('c-bus') === hm(18, 25), row('c-bus').time)
+ok('the drive follows, 6:50', timeOf('c-drive') === hm(18, 50), row('c-drive').time)
+const s622 = snapshot()
+await page.clock.runFor(2 * 60 * 1000); await page.waitForTimeout(1200)
+await page.reload(); await page.waitForTimeout(3000)
+ok('reloading at 6:24 does not push the bus again', snapshot() === s622, snapshot())
+await ctx.close()
+
+// ── 3. Home ──────────────────────────────────────────────────────────────
+console.log('\n— home at 6:50, Bloom opened at 6:55 —')
+// First Bloom is open at 5:49 at work (that parks them), then she gets home.
+db.tables = seed({})
+{
+  const p1 = await openAt(new Date(2026, 11, 10, 17, 49), null, { keep: true })
+  await p1.ctx.close()
+  table('place_events').push({ task_id: null, kind: 'ping', ...HOME, at: at(11, 10, 18, 50) })
+  ;({ ctx, page } = await openAt(new Date(2026, 11, 10, 18, 55), null, { keep: true }))
+}
+const back = EVENING.map(id => [id, timeOf(id)])
+ok('all three are back on the day', back.every(([, m]) => m != null), JSON.stringify(back))
+ok('none starts before you got home', back.every(([, m]) => m == null || m >= hm(18, 50)), JSON.stringify(back))
+ok('in their usual order: reading, walk, dinner',
+  timeOf('c-mcat') != null && timeOf('c-walk') != null && timeOf('c-dinner') != null && timeOf('c-mcat') < timeOf('c-walk') && timeOf('c-walk') < timeOf('c-dinner'), JSON.stringify(back))
+const imm = [hm(19, 30), hm(20, 15)]
+const lens = { 'c-mcat': 30, 'c-walk': 30, 'c-dinner': 45 }
+ok('none overlaps IMM 5100 prep', back.every(([id, m]) => m == null || m + lens[id] <= imm[0] || m >= imm[1]), JSON.stringify(back))
+ok('all end before bed (meds at 10:30)', back.every(([id, m]) => m == null || m + lens[id] <= hm(22, 30)), JSON.stringify(back))
+ok('nothing is left waiting', parkedIds().length === 0, JSON.stringify(parkedIds()))
+ok('IMM 5100 prep still at 7:30', timeOf('c-imm') === hm(19, 30))
+await ctx.close()
+
+ok('no page errors', errors.length === 0, errors.join('\n'))
+await browser.close(); server.close()
+console.log(`\n${pass} passed, ${fail} failed`)
+if (fail) console.log('Failed:\n - ' + failures.join('\n - '))
+process.exit(fail ? 1 : 0)

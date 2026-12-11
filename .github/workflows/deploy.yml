@@ -18,7 +18,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Nothing deploys unless these pass: the unit tests, and the evening
+  # scenarios that open Bloom at set clock times on a day like Dec 10
+  # (tests/evening.browser.test.mjs).
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm test
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/evening.browser.test.mjs
+
   deploy:
+    needs: test
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}

@@ -3640,7 +3640,10 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   //    bedtime for tomorrow's first thing, or Wind down if that's earlier).
   //    The rest stay in Saved tasks.
   const pinnedForEvening = (t) => isFixed(t) || !!(t.person && String(t.person).trim())
-  const isTripRow = (t) => TRIP_WORDS.test(t.title || stripTimePrefix(t.label || '') || t.text || '')
+  // The way home: a bus, a drive, a ride, or a walk to somewhere. "Walk
+  // Prince" is not a commute (it was kept on the day as one on Dec 10).
+  const COMMUTE_WORDS = /^\s*(bus|drive|ride|bike|train|car ride)\b|^\s*walk\s+(to|back|home)\b/i
+  const isTripRow = (t) => COMMUTE_WORDS.test(t.title || stripTimePrefix(t.label || '') || t.text || '')
   const lastStop = (() => {
     let best = null
     for (const x of placeStops || []) if (x && !x.trip && Number.isFinite(x.start) && (!best || x.start > best.start)) best = x
@@ -3671,6 +3674,22 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         if (seen.has(k)) continue
         seen.add(k)
         updateCommitment(t.id, { time: null, parked: { date: dateKey, time: minsToHHMM(t._mins), at: new Date().toISOString() } })
+      }
+      // The way home starts when Work now ends (after the stain, or in the
+      // next five minutes), one trip after the other. Each trip is given its
+      // time outright, never moved by an amount, so opening Bloom again (or on
+      // a second device) can't push it further. Only ever later, never earlier.
+      const trips = tasksWithStatus.filter(t => t.isCommitment && !t._slot && t._mins != null && isTripRow(t) && !tickedByHand(t)
+        && !pinnedForEvening(t) && t._mins >= b.plannedEnd - 0.5 && t._mins < b.plannedEnd + 120)
+        .sort((x, y) => x._mins - y._mins)
+      if (trips.length && trips[0]._mins < b.end) {
+        let at = Math.ceil(b.end)
+        for (const t of trips) {
+          if (t._mins >= at) break
+          const k = 'trip:' + dateKey + ':' + t.id + ':' + at
+          if (!seen.has(k)) { seen.add(k); updateCommitment(t.id, { time: minsToHHMM(at) }) }
+          at += t._dur || 0
+        }
       }
     }
     // 2. Home: put back what fits before bed.
