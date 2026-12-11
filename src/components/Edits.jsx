@@ -5,6 +5,18 @@
 const EDIT_LOG = [
   {
     date: '2026-12-11',
+    summary: 'Friday, Dec 11 is back the way it was planned, and the moves that broke it are fixed',
+    changes: [
+      'At 1:24 AM the Q&A lunch was saved at midnight, and moving it to noon moved the whole day 12 hours later. Rise and Shine went to 7 PM, Work went to the evening, and lunch, the walk to the pub and the way home went to Saturday',
+      'Now a move of more than 3 hours, or a move from midnight, only moves the tasks it lands on. The rest of the day stays where it was',
+      'Moving Sleep later now keeps its 7:00 end. Your wake-up, the drive and Work stay put',
+      'When a task has no time yet, the time wheel opens on 9:00 AM between midnight and 6 AM. Picking 12 on it means noon unless you pick AM',
+      'Reschedule opens on today, not on a day that is already over',
+      'Friday is put back once, the next time Bloom opens: the morning from 7:00, the drive at 8:15, Work at 8:50, the afternoon and the way home. Check email is at 1:30 so it no longer sits on Lunch. Your own changes stay: Bus to work at 30 minutes, the seminar at 11:00 and the Q&A lunch at noon',
+    ],
+  },
+  {
+    date: '2026-12-11',
     summary: 'Your phone and computer no longer undo each other\'s task notes, saved tasks or check-in answers',
     changes: [
       'Task notes, subtasks and times, your saved tasks, and the mind check-ins (meals, song pictures, sleep notes) were each saved as one whole copy, so a save from one device could put back what the other had just changed',

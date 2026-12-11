@@ -5,6 +5,7 @@
 // what you type. Stores the app's canonical 24-hour "HH:MM" string, and
 // accepts: 9:30 PM · 930pm · 9pm · 21:30 · 2130 · 9:30 (24h).
 import { useState, useEffect, useRef } from 'react'
+import { wheelStart } from '../lib/wheelStart.js'
 
 const pad = n => String(n).padStart(2, '0')
 
@@ -113,11 +114,8 @@ const MINUTES = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55]
 
 // The current time, rounded to the nearest 5 minutes — what the wheel opens on
 // when no time is set yet, so it "starts at now".
-function nowRounded() {
-  const d = new Date()
-  const total = (d.getHours() * 60 + Math.round(d.getMinutes() / 5) * 5) % (24 * 60)
-  return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`
-}
+// Where the wheel opens with no time yet (lib/wheelStart.js).
+function nowRounded() { return wheelStart() }
 
 export default function TimeField({ value, onChange, style, placeholder = 'e.g. 9:30 AM', disabled, ...rest }) {
   const [text, setText] = useState(() => timeToDisplay(value))
@@ -171,6 +169,13 @@ export default function TimeField({ value, onChange, style, placeholder = 'e.g. 
     emit(`${String(hh).padStart(2, '0')}:${String(nmin).padStart(2, '0')}`)
   }
 
+  // 12 picked on a wheel that showed AM only because nothing was set yet means
+  // noon: a task at midnight is almost never what's meant. Once you pick AM
+  // yourself, or the time was already set, 12 AM stays 12 AM.
+  const merPicked = useRef(false)
+  const startedEmpty = useRef(!parseTypedTime(value))
+  const noonFor12 = (h, m) => (h === 12 && m === 'AM' && !merPicked.current && startedEmpty.current) ? 'PM' : m
+
   const invalid = text.trim() !== '' && !parseTypedTime(text)
 
   // Closing the wheel: if nothing's been set yet, accept whatever's centered
@@ -200,10 +205,10 @@ export default function TimeField({ value, onChange, style, placeholder = 'e.g. 
           <div style={{ position:'relative', display:'flex', gap:4 }}>
             {/* center highlight band — whatever sits here is the selected value */}
             <div style={{ position:'absolute', left:0, right:0, top:'50%', transform:'translateY(-50%)', height:ITEM_H, borderTop:'1px solid #EEE9F0', borderBottom:'1px solid #EEE9F0', pointerEvents:'none' }} />
-            <WheelCol items={HOURS} value={h12} onPick={h => setPart(h, M, mer)} />
+            <WheelCol items={HOURS} value={h12} onPick={h => setPart(h, M, noonFor12(h, mer))} />
             <div style={{ alignSelf:'center', fontSize:16, fontWeight:700, color:'var(--muted)' }}>:</div>
             <WheelCol items={MINUTES} value={M - (M % 5)} onPick={m => setPart(h12, m, mer)} fmt={m => String(m).padStart(2, '0')} />
-            <WheelCol items={['AM', 'PM']} value={mer} onPick={me => setPart(h12, M, me)} />
+            <WheelCol items={['AM', 'PM']} value={mer} onPick={me => { merPicked.current = true; setPart(h12, M, me) }} />
           </div>
           <button type="button" onClick={closeWheel}
             style={{ width:'100%', marginTop:8, padding:'8px', borderRadius:10, border:'none', background:'var(--forest)', color:'var(--green-light)', fontWeight:600, fontSize:12, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>Done</button>

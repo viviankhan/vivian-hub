@@ -33,6 +33,7 @@ import {
   getArtOverrides, setArtOverrides,
   READ_LANDED_EVENT,
   addCategory as dbAddCategory, updateCategory as dbUpdateCategory, deleteCategory as dbDeleteCategory,
+  dbGet,
 } from './lib/storage.js'
 import { occKey, recurringOccurrencesForDate } from './lib/occurrences.js'
 import { registerEmotionPrefs } from './lib/wellness.js'
@@ -88,7 +89,8 @@ import { appSessions, firstUseOn } from './lib/usage.js'
 import { routineBlocksPlan } from './lib/routineBlocks.js'
 import { guessFixed } from './lib/fixed.js'
 import { cleanDuring } from './lib/during.js'
-import { pullDayMoves } from './lib/dayMoves.js'
+import { pullDayMoves, pushDayMoves, DAY_MOVES_EVENT } from './lib/dayMoves.js'
+import { fridayRepairPlan, FRIDAY, REPAIR_KEY } from './lib/fridayRepair.js'
 import { startBloomUse, pullBloomUse, bloomUseNow, BLOOM_USE_EVENT } from './lib/bloomUse.js'
 import { bloomAppSessions } from './lib/bloomUsePure.js'
 import { getSavedPlaces, getRecentPlaces, onSavedPlaces } from './lib/places.js'
@@ -2301,6 +2303,37 @@ export default function App() {
       return next
     })
   }, [addCommitment, updateCommitment, deleteCommitment, addEvent, deleteEvent, restoreRoutineFn])
+
+  // Friday, Dec 11: put back what the midnight time and the late Sleep moved
+  // (lib/fridayRepair.js). Once per device, only while that day isn't over,
+  // and only for what is still where the bad move left it. Each change is in
+  // the Edits list, so it can be undone there.
+  const fridayRepaired = useRef(false)
+  useEffect(() => {
+    if (loading || fridayRepaired.current) return
+    fridayRepaired.current = true
+    try { if (localStorage.getItem(REPAIR_KEY)) return } catch { return }
+    let gone = false
+    ;(async () => {
+      let moves = null
+      try { moves = (await dbGet('day_moves'))?.[FRIDAY] || null } catch {}
+      if (gone) return
+      const plan = fridayRepairPlan(commitmentsRef.current, moves, todayStr())
+      try { localStorage.setItem(REPAIR_KEY, new Date().toISOString()) } catch {}
+      if (!plan) return
+      for (const u of plan.updates) updateCommitment(u.id, u.changes)
+      for (const id of plan.deletes) deleteCommitment(id)
+      if (plan.moves) {
+        try {
+          localStorage.setItem('vivian_timeshift_' + FRIDAY, JSON.stringify(plan.moves.shifts))
+          localStorage.setItem('vivian_deleted_' + FRIDAY, JSON.stringify(plan.moves.removed))
+        } catch {}
+        pushDayMoves(FRIDAY, plan.moves.shifts, plan.moves.removed)
+        try { window.dispatchEvent(new Event(DAY_MOVES_EVENT)) } catch {}
+      }
+    })()
+    return () => { gone = true }
+  }, [loading])   // eslint-disable-line react-hooks/exhaustive-deps
 
   // Wipe the history list (does not touch any tasks/events — just clears the log).
   const clearChangeHistory = useCallback(() => {

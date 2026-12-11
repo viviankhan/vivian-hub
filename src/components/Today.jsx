@@ -12,7 +12,7 @@ import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
 import { elsewhereDuring } from '../lib/placeLog.js'
 import { isFixed, fixedFor, arrivalShifts, wakeShifts, saneMoves, behindPlan } from '../lib/fixed.js'
-import { slideTargets, followersOf, closeGapTargets, pullUpTargets, catchUpDelta } from '../lib/slideDay.js'
+import { slideTargets, followersOf, closeGapTargets, pullUpTargets, catchUpDelta, isJump, pushOutTargets, isSleepItem } from '../lib/slideDay.js'
 import { refillPlan } from '../lib/afterWork.js'
 import { findClashes, planClashFix, clashesForTime, keepKey } from '../lib/clashes.js'
 import { morningRunIn, morningKeepKey, holdsItsTime } from '../lib/morningFit.js'
@@ -178,7 +178,9 @@ function ManageModal({ task, dateKey, onClose, onDelete, onReschedule, onUnsched
   const [view,setView]     = useState('main')
   const [reason,setReason] = useState('')
   const isRec = !!task.isRecurring
-  const [date,setDate]     = useState(dateKey)
+  // Opens on the day you're looking at, but never on a day that's already
+  // over (Dec 11 at 1 AM it opened on Dec 10, still on screen from the night).
+  const [date,setDate]     = useState(() => (dateKey && dateKey >= todayKey()) ? dateKey : todayKey())
   const [time,setTime]     = useState('')
   const [slots,setSlots]   = useState([])
   const s = { width:'100%',fontSize:13,padding:'8px 10px',borderRadius:9,border:'1px solid var(--border)',fontFamily:'DM Sans,sans-serif',outline:'none',boxSizing:'border-box' }
@@ -3957,13 +3959,34 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // moves we handle it separately below: sliding a block offers to bring the
   // tasks scheduled *inside* its window (a "clock in", say) along with it, so
   // they don't get left behind at the block's old start.
-  const maybePromptShift = (pivotId, newMins) => {
+  // Sleep started later: nothing after it moves, and it keeps its end, so it
+  // just gets shorter (Dec 11: Sleep started at 1:35 had pushed her wake-up,
+  // drive and Work an hour and a half later). `newId` is the row saved for
+  // this night when the edit made one. Returns true when it handled the move.
+  const sleepMovedLater = (row, oldStart, oldDur, newMins, newId) => {
+    if (!isSleepItem(row) || !(newMins > oldStart)) return false
+    const end = oldStart + Math.max(0, oldDur || 0)
+    const id = newId || (row.isCommitment ? row.id : null)
+    if (id && updateCommitment && end - newMins >= 60) updateCommitment(id, { durationMins: end - newMins })
+    return true
+  }
+  // A move of hours, or from midnight, is a new place for the task, not
+  // running late: only what it lands on makes room (lib/slideDay.js isJump).
+  const pushOutFrom = (pivot, start, dur) => {
+    const targets = pushOutTargets(slideItems(pivot.id), { pivotId: pivot.id, start, dur })
+    const ids = Object.keys(targets)
+    if (!ids.length) return
+    applyTimeShift(pivot, 0, ids, targets)
+  }
+  const maybePromptShift = (pivotId, newMins, { newId = null } = {}) => {
     if (newMins === null || newMins === undefined) return
     const pivot = tasksWithStatus.find(t => t.id === pivotId)
-    if (!pivot) { maybePromptBlockShift(pivotId, newMins); return }
+    if (!pivot) { maybePromptBlockShift(pivotId, newMins, { newId }); return }
     if (pivot._mins === null) return
     const delta = newMins - pivot._mins
     if (delta === 0) return
+    if (sleepMovedLater(pivot, pivot._mins, pivot._dur, newMins, newId)) return
+    if (isJump(pivot._mins, newMins)) { pushOutFrom(pivot, newMins, pivot._dur || 0); return }
     // Pushed later: everything after it that isn't fixed (and isn't done)
     // simply moves down by the same amount. No list to tick through; Undo
     // puts it all back. (Pulled earlier still asks, below.)
@@ -3991,11 +4014,14 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // stranded at the old start. `blocks` still reflects the block's OLD window
   // here (the save's state update hasn't flushed yet), so the delta and the
   // tasks-inside lookup are both against the pre-move window.
-  const maybePromptBlockShift = (pivotId, newMins) => {
+  const maybePromptBlockShift = (pivotId, newMins, { newId = null } = {}) => {
     const block = blocks.find(b => b.id === pivotId)
     if (!block || block.start == null) return
     const delta = newMins - block.start
     if (delta === 0) return
+    const blockRow = { id: block.id, title: block.label, label: block.label, _mins: block.start, routine: null }
+    if (sleepMovedLater(blockRow, block.start, (block.end ?? block.start) - block.start, newMins, newId)) return
+    if (isJump(block.start, newMins)) { pushOutFrom(blockRow, newMins, Math.max(0, (block.end ?? block.start) - block.start)); return }
     // Pushed later: what is inside it comes along, and so does everything
     // after it that isn't fixed. Automatic, with Undo.
     if (delta > 0) {
@@ -5347,7 +5373,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
             followLengthChange(pivotId, occ.durationMins)
             return
           }
-          maybePromptShift(pivotId, newMins)
+          maybePromptShift(pivotId, newMins, { newId: occ.date === dateKey ? occ.id : null })
         }}
         onSaveFuture={(origDate, newSeries, reminderMins)=>{
           // Split the series at this occurrence: end the old template the day

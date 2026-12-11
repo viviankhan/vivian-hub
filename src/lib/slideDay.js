@@ -183,3 +183,54 @@ export function catchUpDelta(items, { from, pivotId = null, to } = {}) {
   const first = Math.min(...starts)
   return first < to ? to - first : 0
 }
+
+// ── A big move is a new place, not running late ─────────────
+// Vivian, Dec 11 (1:24 AM): she set the Q&A lunch to 12:00. The time picker
+// first saved it as midnight, and moving it from midnight to noon then slid
+// everything after midnight twelve hours later: her morning landed at 7 PM
+// and the afternoon was sent to Saturday. Running late is minutes, not hours.
+// So a move of more than three hours later, or a move from midnight (where a
+// time left blank or picked by mistake sits), is a task going somewhere new:
+// only what it now lands on makes room for it (pushOutTargets), and the rest
+// of the day stays where it was.
+export const JUMP_MIN = 180
+export function isJump(oldStart, newStart) {
+  if (!Number.isFinite(oldStart) || !Number.isFinite(newStart)) return false
+  if (newStart <= oldStart) return false
+  return oldStart === 0 || newStart - oldStart > JUMP_MIN
+}
+
+// The task `pivotId` now sits at `start` for `dur` minutes. Tasks that start
+// inside that time, or inside the time of a task pushed out before them, go
+// to just after it, in their order, stepping past anything pinned. Anything
+// that starts after that run, blocks, pinned and ticked things, and tasks
+// that began before `start`, stay where they are. Returns { id: newStart }.
+export function pushOutTargets(items, { pivotId = null, start, dur = 0 } = {}) {
+  const out = {}
+  if (!Number.isFinite(start)) return out
+  const list = (items || []).filter(x => x && x.id != null && x.id !== pivotId && Number.isFinite(x.mins))
+  const walls = list.filter(x => x.keeps && (x.dur || 0) > 0)
+  const tasks = list.filter(x => !x.isBlock && !x.keeps && !x.done && x.mins >= start).sort((a, b) => a.mins - b.mins)
+  let cursor = start + Math.max(0, dur || 0)
+  for (const t of tasks) {
+    if (t.mins >= cursor) break
+    const d = Math.max(5, t.dur || 0)
+    let s = cursor
+    for (let i = 0; i < walls.length + 1; i++) {
+      const w = walls.find(x => overlaps(s, s + d, x))
+      if (!w) break
+      s = endOf(w)
+    }
+    out[t.id] = s
+    cursor = s + d
+  }
+  return out
+}
+
+// Sleep: starting it later doesn't move the morning. Wake-up, the drive and
+// Work keep their times, and sleep keeps its end (it gets shorter).
+export const isSleepItem = (t) => {
+  if (!t) return false
+  const name = String(t.title || t.label || t.text || '').replace(/^\s*\d{1,2}(:\d{2})?\s*(am|pm)?\s*[—–-]\s*/i, '')
+  return /^\s*sleep\b/i.test(name)
+}
