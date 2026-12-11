@@ -161,7 +161,6 @@ const startOf = async (page, id) => { const r = page.locator(`[data-task-row="${
 const itemState = (page) => page.getByTestId('bus-evening-item').evaluateAll(els => els.map(e => e.dataset.id + ':' + e.dataset.on))
 const dump = async (page) => (await page.getByTestId('bus-evening').count()) ? await page.getByTestId('bus-evening').innerText() : '(no card) ' + JSON.stringify(await page.getByTestId('off-work-item').evaluateAll(els => els.map(e => e.dataset.id)))
 
-const startOf = async (page, id) => { const r = page.locator(`[data-task-row="${id}"]`).first(); return (await r.count()) ? Number(await r.getAttribute('data-start-mins')) : null }
 const row = (id) => table('commitments').find(c => c.id === id)
 
 console.log('\n— 8:56 PM, home since 6:50, Work never marked done —')
