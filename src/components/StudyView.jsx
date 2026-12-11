@@ -33,7 +33,7 @@ const shift = (key, n) => dayKey(new Date(key + 'T12:00:00').getTime() + n * DAY
 const nice = (key) => new Date(key + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
 const LEVEL = { 1: 'The shape of your days', 2: 'Inside the week and the day', 3: 'What follows what', 4: 'What goes with your mood' }
 
-export default function StudyView({ sessions = [], checkins = [], scheduledOn = null, placeStops = [], recurringTasks = [], webRows = [], episodes = [], effects = [], plays = [], songFeels = [] }) {
+export default function StudyView({ sessions = [], checkins = [], scheduledOn = null, placeStops = [], recurringTasks = [], webRows = [], episodes = [], effects = [], plays = [], songFeels = [], feelChoices = [] }) {
   const today = dayKey(Date.now())
   const [blob, setBlob] = useState(null)
   const saved = useRef(false)
@@ -75,8 +75,8 @@ export default function StudyView({ sessions = [], checkins = [], scheduledOn = 
   const records = useMemo(() => dayRecords({ sessions, checkins, tasksOn: scheduledOn, arrivals, today, days: 60 }), [sessions, checkins, scheduledOn, arrivals, today])
   const F0 = useMemo(() => findings(records), [records])
   // What goes with your mood (lib/moodLinks.js), shown and marked like the rest.
-  const links = useMemo(() => linksFrom({ appUse: sessions, webRows, checkins, journal, timeLogs: logged, episodes, effects, plays, songFeels, now: Date.now() }).links,
-    [sessions, webRows, checkins, journal, logged, episodes, effects, plays, songFeels])
+  const links = useMemo(() => linksFrom({ appUse: sessions, webRows, checkins, journal, timeLogs: logged, episodes, effects, plays, songFeels, feelChoices, now: Date.now() }).links,
+    [sessions, webRows, checkins, journal, logged, episodes, effects, plays, songFeels, feelChoices])
   const F = useMemo(() => [...F0, ...links], [F0, links])
   const L = useMemo(() => locked(records), [records])
 

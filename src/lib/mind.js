@@ -11,6 +11,7 @@
 //   mornings — { 'YYYY-MM-DD': { at, done } }  the morning session, done or passed on
 //   placeLogged / placeAsked — which stays were already written down / asked about
 //   songFeels — how a play of a song felt: stars, effects, a note (lib/songFeel.js)
+//   feelChoices — your own effects kept as chips; songArt — your own picture for a song (lib/songFeel.js)
 //
 // And the questions themselves: which planned things you missed, when you got
 // somewhere late, and a late night — each turned into a prompt with a stable
@@ -18,7 +19,7 @@
 //
 // Pure: tests/mind.test.mjs.
 // ─────────────────────────────────────────────────────────────
-import { normalizeFeels } from './songFeel.js'
+import { normalizeFeels, normalizeChoices, normalizeArt } from './songFeel.js'
 
 export const DEFAULT_MANTRA = 'I am grateful to pursue knowledge, to discipline my body, to be relied upon, and to be kind.'
 
@@ -84,6 +85,8 @@ export function normalizeMind(blob) {
     nights: obj(b.nights),
     nightFix: obj(b.nightFix),
     songTags: obj(b.songTags),
+    feelChoices: normalizeChoices(b.feelChoices),   // [{ id, label, tone, hidden? }] your own song effects (lib/songFeel.js)
+    songArt: normalizeArt(b.songArt),               // { 'artist — track': photo id } your own picture for a song
     songFeels: normalizeFeels(b.songFeels),   // [{ key, artist, track, at, rated, stars, feels, note }] — how a play felt (lib/songFeel.js)   // { 'artist — track': 'manic' | 'depressive' | 'mixed' | 'apathetic' }
     appLabels: obj(b.appLabels),   // { App: { 'what it was for': times } } — names you have given app time, offered again
     listenbrainz: { user: String(obj(b.listenbrainz).user || '').trim() },   // songs are read from here by username alone (lib/music.js)

@@ -108,4 +108,53 @@ for (const l of links) assert.doesNotMatch(l.text, /\b(because|causes?|should|pr
 // With no answers, no song links.
 assert.equal(moodLinks(moodPoints({ checkins }), linkFactors({ plays, now: day(7) })).filter(l => /songs-/.test(l.id)).length, 0)
 
+// ── Your own effects and pictures ───────────────────────────────
+{
+  const sf = await import('../src/lib/songFeel.js')
+  // A kept one: an id, a name, a tone; junk and bad tones cleaned.
+  const c = sf.makeChoice('  Made me   dance ', 'good', T)
+  assert.match(c.id, /^fl-[a-z0-9]+$/); assert.equal(c.label, 'Made me dance'); assert.equal(c.tone, 'good')
+  assert.equal(sf.makeChoice('x', 'great').tone, 'neutral')
+  const choices = sf.normalizeChoices([c, { id: 'bad', label: 'nope' }, { id: 'fl-abcd', label: '' }, { ...c }, { id: 'fl-zzzz1', label: 'Gone', tone: 'hard', hidden: true }])
+  assert.deepEqual(choices.map(x => x.label), ['Made me dance', 'Gone'])
+  assert.equal(choices[1].hidden, true)
+  // A name already on offer is found again, not added twice; a removed one is not.
+  assert.equal(sf.ownMatch('soothed ME', choices).id, 'soothed')
+  assert.equal(sf.ownMatch('made me dance', choices).id, c.id)
+  assert.equal(sf.ownMatch('gone', choices), null)
+  // An answer keeps kept ids and once-only effects; unknown ids are dropped.
+  const play = { artist: 'A', track: 'Calm', at: T }
+  let list = sf.setFeel([], play, { feels: [c.id, 'fl-zzzz1', 'made-up'], own: [{ label: 'Cried a bit', tone: 'neutral' }, { label: 'cried a bit' }, { label: '' }] }, T)
+  assert.deepEqual(list[0].feels, [c.id, 'fl-zzzz1'])
+  assert.deepEqual(list[0].own, [{ label: 'Cried a bit', tone: 'neutral' }])
+  // An answer with only a once-only effect is kept.
+  list = sf.setFeel([], play, { feels: [], own: [{ label: 'Wanted to drive', tone: 'good' }] }, T)
+  assert.equal(list.length, 1)
+  // Tones of your own count toward which way a song leans.
+  assert.equal(sf.songTone(list, list[0].key), 'good')
+  list = sf.setFeel([], play, { feels: ['fl-zzzz1'] }, T)
+  assert.equal(sf.songTone(list, list[0].key, choices), 'hard', 'a removed kept effect still counts by its tone')
+  assert.deepEqual(sf.answerLabels(list[0], choices), ['Gone'])
+  // The summary names your own effects.
+  list = sf.normalizeFeels([
+    { artist: 'A', track: 'Calm', at: T, feels: [c.id] },
+    { artist: 'A', track: 'Calm', at: T + 3600000, feels: [c.id], own: [{ label: 'Sang along', tone: 'good' }] },
+  ])
+  const sum = sf.feelSummary(list, { choices })
+  assert.deepEqual(sum.byFeel.map(f => [f.label, f.n]), [['Made me dance', 2], ['Sang along', 1]])
+  assert.equal(sum.good[0].track, 'Calm')
+  // Mood links count them too.
+  const LF = linkFactors({ plays: [play], songFeels: list, feelChoices: choices, now: T + 86400000 })
+  assert.ok(LF.find(f => f.id === 'songs-good').spans.length >= 2)
+  // Your own picture: a photo id per song, junk dropped, one removed.
+  let art = sf.setArt({}, play, 'wp-abc123')
+  assert.equal(sf.artFor(art, { artist: ' a ', track: 'CALM' }), 'wp-abc123')
+  assert.deepEqual(sf.normalizeArt({ x: 'http://evil', y: 'wp-ok12', z: 5 }), { y: 'wp-ok12' })
+  art = sf.setArt(art, play, null)
+  assert.deepEqual(art, {})
+  // normalizeMind keeps both.
+  const m = normalizeMind({ feelChoices: [c], songArt: { 'a — calm': 'wp-abc123' } })
+  assert.equal(m.feelChoices[0].label, 'Made me dance'); assert.equal(m.songArt['a — calm'], 'wp-abc123')
+}
+
 console.log('songFeel: all passed')

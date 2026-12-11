@@ -27,7 +27,7 @@ import { spotName } from '../lib/placeNames.js'
 import { kindOfStop } from '../lib/placeLog.js'
 import { tripMode, modeMeta } from '../lib/ride.js'
 import { feelFor } from '../lib/songFeel.js'
-import { FeelSheet, feelLine } from './NowPlaying.jsx'
+import { FeelSheet, feelLine, useOwnArt, useSongPrefs } from './NowPlaying.jsx'
 import { InlineIcon, Icon } from './IconPicker.jsx'
 
 // A lane mark is a Bloom icon ("glyph:walk") or a short text mark like ♪.
@@ -127,20 +127,24 @@ function useSongCovers(songs) {
 // when it played and for how long; repeats folded into one row. Tap a song to
 // give it stars and say how it felt (NowPlaying.jsx FeelSheet); what you saved
 // shows under it.
+// A cover in the listening sheet: your own picture for the song if you set
+// one, else the song's own cover.
+function SheetCover({ song, size = 40, coverOf }) {
+  const url = useOwnArt(song) || coverOf(song)
+  return <span className="song-cover" style={{ width: size, height: size }}>♪{url && <img key={url} src={url} alt="" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none' }} />}</span>
+}
 function SongSheet({ mark, feels = [], onRate = null, onClose }) {
+  const prefs = useSongPrefs()
   const rows = songTimeline(mark.plays)
   const coverOf = useSongCovers(rows.flatMap(r => r.songs))
   const [rating, setRating] = useState(null)   // the play being rated
   const total = Math.max(1, Math.round((mark.e - mark.s) / 60000))
   const dur = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${m % 60}m`)
-  const Cover = ({ song, size = 40 }) => (
-    <span className="song-cover" style={{ width: size, height: size }}>♪{coverOf(song) && <img key={coverOf(song)} src={coverOf(song)} alt="" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none' }} />}</span>
-  )
   // One song in a row, as something to tap when rating is possible.
   // times: how often it played in a row (its own row), or null (a line in a loop).
   const Song = ({ song, at, times = null }) => {
     const play = { ...song, cover: coverOf(song), at }
-    const felt = feelLine(feelFor(feels, play))
+    const felt = feelLine(feelFor(feels, play), prefs?.choices)
     const words = times == null
       ? <span>{song.track} · {song.artist}</span>
       : <><b>{song.track}{times > 1 ? ` ×${times}` : ''}</b><span>{song.artist}</span></>
@@ -161,7 +165,7 @@ function SongSheet({ mark, feels = [], onRate = null, onClose }) {
           {rows.map((r, i) => (
             <li key={i} className="song-row" data-testid="song-line">
               <span className="song-time">{clock(r.s)}</span>
-              <span className="song-covers">{r.songs.slice(0, 3).map((sg, k) => <Cover key={k} song={sg} size={r.songs.length > 1 ? 30 : 40} />)}</span>
+              <span className="song-covers">{r.songs.slice(0, 3).map((sg, k) => <SheetCover key={k} song={sg} size={r.songs.length > 1 ? 30 : 40} coverOf={coverOf} />)}</span>
               <span className="song-what">
                 {r.kind === 'loop'
                   ? <><b>{r.songs.length} songs on repeat ×{r.times}</b>{r.songs.map((sg, k) => <Song key={k} song={sg} at={r.s} />)}</>
