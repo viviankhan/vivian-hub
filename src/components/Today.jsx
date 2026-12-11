@@ -3119,7 +3119,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const commitReverts = []
     const prevOverrides = timeOverrides
     if (t._slot && updateCommitment) slotMover(commitReverts)(t, mins)
-    else if (t.isCommitment && updateCommitment) { commitReverts.push({ id: t.id, time: t._time || null }); updateCommitment(t.id, { time: minsToHHMM(mins) }) }
+    else if (t.isCommitment && updateCommitment) { commitReverts.push({ id: t.id, time: savedTime(t) }); updateCommitment(t.id, { time: minsToHHMM(mins) }) }
     else {
       const overrides = { ...timeOverrides, [t.id]: mins }
       setTimeOverrides(overrides)
@@ -3199,7 +3199,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     for (const m of moves) {
       const t = m.task
       if (t._slot && updateCommitment) moveSlot(t, m.to)
-      else if (t.isCommitment && updateCommitment) { commitReverts.push({ id: t.id, time: t._time || null }); updateCommitment(t.id, { time: minsToHHMM(m.to) }) }
+      else if (t.isCommitment && updateCommitment) { commitReverts.push({ id: t.id, time: savedTime(t) }); updateCommitment(t.id, { time: minsToHHMM(m.to) }) }
       else if (t.isRecurring && scope === 'every' && updateRecurringTask && (recurringTasks || []).some(x => x.id === (t.recurringId || t.id))) {
         const tmpl = (recurringTasks || []).find(x => x.id === (t.recurringId || t.id))
         seriesReverts.push(tmpl)
@@ -3351,6 +3351,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           && !(hasCompletionRecord(t) && isDoneCheck(t.id, t.isCommitment)))
         .sort((a, b) => a._mins - b._mins)
     : []
+  // A one-off's own saved time, so Undo puts it back exactly where it was.
+  const savedTime = (t) => ((commitments || []).find(c => c.id === t.id)?.time) ?? null
   // ── On the bus home: one ask to start the evening ─────────────────────
   // When your phone shows you moving after Work's planned end, Bloom asks
   // once to start the evening. It plans tonight's flexible items from when
@@ -3397,12 +3399,12 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     for (const p of placed) {
       const t = busItems.find(x => x.id === p.id)
       if (t._parked) { reverts.push({ id: t.id, changes: { time: null, parked: t._parked } }); updateCommitment(t.id, { time: minsToHHMM(p.start), parked: null }) }
-      else if (t.isCommitment) { reverts.push({ id: t.id, changes: { time: t._time || null } }); updateCommitment(t.id, { time: minsToHHMM(p.start) }) }
+      else if (t.isCommitment) { reverts.push({ id: t.id, changes: { time: savedTime(t) } }); updateCommitment(t.id, { time: minsToHHMM(p.start) }) }
       else overrides[t.id] = p.start
     }
     for (const t of drop) {
       if (t._parked) { reverts.push({ id: t.id, changes: { date: dateKey, time: null, parked: t._parked } }); updateCommitment(t.id, { date: null, time: null, parked: null }) }
-      else if (t.isCommitment) { reverts.push({ id: t.id, changes: { date: dateKey, time: t._time || null } }); updateCommitment(t.id, { date: null, time: null }) }
+      else if (t.isCommitment) { reverts.push({ id: t.id, changes: { date: dateKey, time: savedTime(t) } }); updateCommitment(t.id, { date: null, time: null }) }
       else hideToday.push(t.id)
     }
     // Your After Work block starts when you're home, as with Start After Work.
@@ -3444,13 +3446,13 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     for (const p of placed) {
       const t = keep.find(x => x.id === p.id)
       if (t._parked && updateCommitment) { reverts.push({ id: t.id, changes: { time: null, parked: t._parked } }); updateCommitment(t.id, { time: minsToHHMM(p.start), parked: null }) }
-      else if (t.isCommitment && updateCommitment) { reverts.push({ id: t.id, changes: { time: t._time || null } }); updateCommitment(t.id, { time: minsToHHMM(p.start) }) }
+      else if (t.isCommitment && updateCommitment) { reverts.push({ id: t.id, changes: { time: savedTime(t) } }); updateCommitment(t.id, { time: minsToHHMM(p.start) }) }
       else overrides[t.id] = p.start
     }
     const hideToday = []
     for (const t of drop) {
       if (t._parked && updateCommitment) { reverts.push({ id: t.id, changes: { date: dateKey, time: null, parked: t._parked } }); updateCommitment(t.id, { date: null, time: null, parked: null }) }
-      else if (t.isCommitment && updateCommitment) { reverts.push({ id: t.id, changes: { date: dateKey, time: t._time || null } }); updateCommitment(t.id, { date: null, time: null }) }
+      else if (t.isCommitment && updateCommitment) { reverts.push({ id: t.id, changes: { date: dateKey, time: savedTime(t) } }); updateCommitment(t.id, { date: null, time: null }) }
       else hideToday.push(t.id)
     }
     // Your After Work block starts now: a repeating one moves for today only;
@@ -3547,12 +3549,12 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const setStart = (t, mins) => {
       if (!t._slot) pos[t.id] = mins
       if (t._slot && updateCommitment) moveSlot(t, mins)
-      else if (t.isCommitment && updateCommitment) { commitReverts.push({ id: t.id, time: t._time || null }); updateCommitment(t.id, { time: minsToHHMM(mins) }) }
+      else if (t.isCommitment && updateCommitment) { commitReverts.push({ id: t.id, time: savedTime(t) }); updateCommitment(t.id, { time: minsToHHMM(mins) }) }
       else overrides[t.id] = mins
     }
     const sendToTomorrow = (t) => {
       const key = addDays(dateKey, 1)   // the day after the one being shifted
-      if (t.isCommitment && updateCommitment) { committed++; commitReverts.push({ id: t.id, changes: { date: dateKey, time: t._time || null } }); updateCommitment(t.id, { date: key, time: null }) }
+      if (t.isCommitment && updateCommitment) { committed++; commitReverts.push({ id: t.id, changes: { date: dateKey, time: savedTime(t) } }); updateCommitment(t.id, { date: key, time: null }) }
       else { const { copyId } = sendOnToTomorrow(t); if (copyId) { copies.push(copyId); committed++ } else dropped++ }
     }
 
@@ -3670,7 +3672,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const setStart = (t, mins) => {
       if (!t._slot) pos[t.id] = mins
       if (t._slot && updateCommitment) moveSlot(t, mins)
-      else if (t.isCommitment && updateCommitment) { commitReverts.push({ id: t.id, time: t._time || null }); updateCommitment(t.id, { time: minsToHHMM(mins) }) }
+      else if (t.isCommitment && updateCommitment) { commitReverts.push({ id: t.id, time: savedTime(t) }); updateCommitment(t.id, { time: minsToHHMM(mins) }) }
       else overrides[t.id] = mins
     }
     // Timeline tasks plus blocks (e.g. "Work") — a block can ride along with the
@@ -3693,7 +3695,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           if (t._slot) return
           // Ran off the end of the day → send it to tomorrow, like the other shifts.
           const key = addDays(dateKey, 1)   // the day after the one being shifted
-          if (t.isCommitment && updateCommitment) { committed++; commitReverts.push({ id: t.id, changes: { date: dateKey, time: t._time || null } }); updateCommitment(t.id, { date: key, time: null }) }
+          if (t.isCommitment && updateCommitment) { committed++; commitReverts.push({ id: t.id, changes: { date: dateKey, time: savedTime(t) } }); updateCommitment(t.id, { date: key, time: null }) }
           else { const { copyId } = sendOnToTomorrow(t); if (copyId) { copies.push(copyId); committed++ } else dropped++ }
           return
         }

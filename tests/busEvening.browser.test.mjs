@@ -180,6 +180,7 @@ const dump = async (page) => (await page.getByTestId('bus-evening').count()) ? a
 
 console.log('\n— 6:02 PM, on the road home —')
 let { ctx, page } = await openAt(new Date(2026, 11, 3, 18, 2))
+const callBefore = table('commitments').find(c => c.id === 'c-call')?.time ?? null
 const card = page.getByTestId('bus-evening')
 ok('it asks "On your way home?"', await card.count() === 1 && /On your way home\?/.test(await card.innerText()), await dump(page))
 ok('only one card asks (no "Left work?" beside it)', await page.getByTestId('off-work').count() === 0)
@@ -207,7 +208,7 @@ ok('undo offers to take it all back', await page.getByText(/started your evening
 if (await page.getByRole('button', { name: 'Undo' }).count()) {
   await page.getByRole('button', { name: 'Undo' }).last().click(); await page.waitForTimeout(1500)
   ok('undo: the kitchen is back on today', table('commitments').find(c => c.id === 'c-kitchen')?.date === '2026-12-03')
-  ok('undo: the call is back at 8:00', table('commitments').find(c => c.id === 'c-call')?.time?.slice(0, 5) === '20:00', JSON.stringify(table('commitments').find(c => c.id === 'c-call')))
+  ok('undo: the call is back where it was', (table('commitments').find(c => c.id === 'c-call')?.time ?? null) === callBefore, JSON.stringify(table('commitments').find(c => c.id === 'c-call')) + ' before: ' + callBefore)
 }
 await ctx.close()
 
