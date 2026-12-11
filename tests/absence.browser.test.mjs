@@ -56,7 +56,7 @@ const ok = (name, cond, detail = '') => {
   else { fail++; console.log('  FAIL', name, detail ? '\n        ' + detail : '') }
 }
 
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' })
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
 const errors = []
 // A context that opens as though the app had been closed `hoursAgo` hours ago,
 // with a schedule for the timeline to lay out. The seeding is an init script

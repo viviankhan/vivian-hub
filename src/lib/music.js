@@ -204,9 +204,10 @@ export async function fetchListens({ user, from = 0, maxPages = 10, fetchImpl = 
 //   → { payload: { count, playing_now, listens: [{ track_metadata: { … } }] } }
 // at most one song, with no listened_at. Spotify's link to ListenBrainz does
 // not always send this, so the newest song in the record counts too while it
-// is fresh: a song that ended a few minutes ago is still the one you're
-// thinking about.
-export const JUST_PLAYED_MS = 12 * 60000
+// is fresh. The record only gets a song after it ends, sometimes minutes
+// later, so "fresh" is 45 minutes from when the song started: at 12 the card
+// went away between songs and looked broken.
+export const JUST_PLAYED_MS = 45 * 60000
 export function parsePlayingNow(json) {
   const p = json && json.payload
   if (!p || !Array.isArray(p.listens)) return { song: null, error: json?.error || (json ? 'ListenBrainz sent something unexpected.' : 'No answer from ListenBrainz.') }

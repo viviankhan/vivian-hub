@@ -34,7 +34,7 @@ const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}
 const plus = (n) => { const d = new Date(); d.setHours(12); d.setDate(d.getDate() + n); return d }
 const today = ymd(plus(0)), due = ymd(plus(8))
 
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' })
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
 const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 } })
 // The feed URL is fake; the cached copy below is what the app shows.
 await ctx.route('https://canvas.example.invalid/**', r => r.abort())

@@ -73,6 +73,10 @@ const latest = { artist: 'Lorde', track: 'Ribs', at: T - 5 * MIN, cover: null }
 assert.deepEqual(pickNowPlaying({ latest, now: T }), { artist: 'Lorde', track: 'Ribs', cover: null, at: T - 5 * MIN, live: false })
 assert.equal(pickNowPlaying({ latest, now: T - 5 * MIN + JUST_PLAYED_MS + 1 }), null)
 assert.equal(pickNowPlaying({ now: T }), null)
+// A song that started half an hour ago still shows: the card must not vanish
+// between songs while the record catches up.
+assert.equal(pickNowPlaying({ latest, now: T - 5 * MIN + 30 * MIN })?.track, 'Ribs')
+assert.ok(JUST_PLAYED_MS >= 30 * MIN)
 
 // fetchNowPlaying asks for the record only when nothing is playing.
 const calls = []

@@ -24,6 +24,7 @@ import { taskLook, layersFor, pillPath, bandClip, veilCss } from '../lib/dayLaye
 import { appColor, isVideoApp } from '../lib/usage.js'
 import { findSameEvent, findReplaced, sameOutings } from '../lib/sameEvent.js'
 import { atPlace } from '../lib/locationCheck.js'
+import { homeSpot, isHomeStop } from '../lib/homeSpot.js'
 import AiAssistant, { useAssistantQueue, runQueued, decoratePlan } from './AiAssistant.jsx'
 import { startQueue, unseenCount, workingCount, readyCount, itemLabel } from '../lib/assistantQueue.js'
 import DayRail from './DayRail.jsx'
@@ -2072,7 +2073,9 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // night. And a block you were at (Work) is never swallowed: it is the frame.
   // And only a block you made is swallowed: two events that became blocks by
   // holding something (a reception 11–3, a lab run 12–5) overlap side by side.
-  const swallows = (p, b) => p !== b && !p.located && !b.located && !b.auto && p.start < b.start && b.start < p.end && b.end > p.end
+  // Work that is only running over (you're still there) doesn't swallow the
+  // evening: that stretched it to 10 PM and dragged the bus with it.
+  const swallows = (p, b) => p !== b && !p.located && !b.located && !b.auto && !p.overrun && p.start < b.start && b.start < p.end && b.end > p.end
     && (b.end - p.end) < (p.end - p.start)
     && p.label.toLowerCase() !== b.label.toLowerCase()
   for (const b of blocks) {
@@ -2430,7 +2433,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         .map(c => ({ id: c.id, mins: hhmmToMins(c.time), dur: c.durationMins || 0 }))
         .filter(t => t.mins >= b.plannedEnd - 0.5 && t.mins < b.plannedEnd + 120)
         .sort((x, y) => x.mins - y.mins)
-      let at = Math.ceil(b.end)
+      let at = Math.ceil(b.ownEnd ?? b.end)
       for (const t of trips) {
         if (t.mins >= at) break
         out[t.id] = at
@@ -3468,6 +3471,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       .forEach(t=>{
         const dur = t._dur || 0
         if (isFixed(t)) { cursor=Math.max(cursor,t._mins+dur); return }
+        // Something you ticked yourself stays where it is, ticked (Dec 8).
+        if (tickedByHand(t)) { cursor=Math.max(cursor,t._mins+dur); return }
         if (!sel.has(t.id)) { cursor=Math.max(cursor,t._mins+dur); return }   // not chosen → leave
         if (t._mins >= cursor) { cursor=t._mins+dur; return }                 // no overlap → leave in place
         if (cursor >= DAY_MINS) { if (!t._slot) sendToTomorrow(t); return }
@@ -3577,7 +3582,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     // rest of the day when selected, moving by the same delta as everything else.
     const pool = [...tasksWithStatus, ...blockShiftItems()]
     pool
-      .filter(t => sel.has(t.id) && t._mins !== null && !isFixed(t))
+      .filter(t => sel.has(t.id) && t._mins !== null && !isFixed(t) && (t.isBlock || !tickedByHand(t)))
       .sort((a, b) => a._mins - b._mins)
       .forEach(t => {
         // Where lib/slideDay.js placed it (stepped past something pinned, or
@@ -3692,7 +3697,10 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     for (const x of placeStops || []) if (x && !x.trip && Number.isFinite(x.start) && (!best || x.start > best.start)) best = x
     return best
   })()
-  const homeStop = (x) => !!x && (x.kind === 'home' || /^\s*home\b/i.test(String(x.name || '')))
+  // Home is a saved place called Home, or else where you sleep (lib/homeSpot.js),
+  // so getting in is noticed without a named place.
+  const sleepSpot = useMemo(() => homeSpot(placeStops, { dayStartMs }), [placeStops, dayStartMs])
+  const homeStop = (x) => isHomeStop(x, sleepSpot)
   const workBlocks = blocks.filter(b => isWorkItem({ title: b.label }))
   // Home today, after Work began: the minute you got in.
   const homeSince = (() => {

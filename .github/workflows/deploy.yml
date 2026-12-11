@@ -18,9 +18,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Nothing deploys unless these pass: the unit tests, and the evening
-  # scenarios that open Bloom at set clock times on a day like Dec 10
-  # (tests/evening.browser.test.mjs).
+  # Nothing deploys unless these pass: the unit tests, and the browser
+  # scenarios that open Bloom at set clock times on a day like Dec 10: the
+  # evening and running late (evening), the Left work? card (offWork) and the
+  # song card (nowPlaying). tests.yml runs the same on every other branch.
   test:
     runs-on: ubuntu-latest
     steps:
@@ -32,7 +33,14 @@ jobs:
       - run: npm test
       - run: npm install --no-save playwright
       - run: npx playwright install --with-deps chromium
+      # The browser checks read a build at /bloom/ from dist/.
+      - run: GITHUB_REPOSITORY= npm run build
       - run: node tests/evening.browser.test.mjs
+        if: always()
+      - run: node tests/offWork.browser.test.mjs
+        if: always()
+      - run: node tests/nowPlaying.browser.test.mjs
+        if: always()
 
   deploy:
     needs: test

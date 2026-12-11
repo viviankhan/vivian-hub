@@ -33,7 +33,7 @@ const eq = (name, got, want) => {
   else { fail++; console.log('  FAIL', name, '\n        got ', g, '\n        want', w) }
 }
 
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' })
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
 const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 } })
 const page = await ctx.newPage()
 const errors = []
