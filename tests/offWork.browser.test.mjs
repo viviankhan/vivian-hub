@@ -207,7 +207,10 @@ ok('undo offers to take it all back', await page.getByText(/started After Work/)
 if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true })
 if (await page.getByRole('button', { name: 'Undo' }).count()) {
   await page.getByRole('button', { name: 'Undo' }).last().click(); await page.waitForTimeout(1500)
-  ok('undo: After Work back at 5:45', await page.getByText(/5:45\s*[–-]\s*10:00 PM/).count() > 0)
+  // Back to how it was before the tap: your After Work block's move is taken
+  // back. (Its band stays off the day while the call waits in Saved tasks.)
+  ok('undo: After Work back at 5:45', await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_timeshift_2026-12-03') || '{}')['r-afterwork']) == null,
+    JSON.stringify(await page.evaluate(() => localStorage.getItem('vivian_timeshift_2026-12-03'))))
   ok('undo: the call is back on today', table('commitments').find(c => c.id === 'c-call')?.date === '2026-12-03')
   ok('undo: the card is back (still at work)', await page.getByTestId('off-work').count() === 1)
   await page.getByTestId('off-work-start').click(); await page.waitForTimeout(1500)
