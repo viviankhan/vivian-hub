@@ -5,6 +5,16 @@
 const EDIT_LOG = [
   {
     date: '2026-12-11',
+    summary: 'Your phone and computer no longer undo each other\'s task notes, saved tasks or check-in answers',
+    changes: [
+      'Task notes, subtasks and times, your saved tasks, and the mind check-ins (meals, song pictures, sleep notes) were each saved as one whole copy, so a save from one device could put back what the other had just changed',
+      'Now each save only changes what you changed on that device. An edit made on the other device stays, and a delete stays deleted',
+      'If one tab breaks, only that tab shows "This screen stopped working" with a Try again button. The other tabs keep working, and the error is saved so it can be fixed',
+      'These two problems, and the other edits that came back undone on Dec 10, are now checked before every update to Bloom goes out',
+    ],
+  },
+  {
+    date: '2026-12-11',
     summary: 'Getting home counts as leaving work, and "Have you eaten?" no longer adds to your day',
     changes: [
       'When your check-ins log a car or bus ride home, Bloom takes it that you left work, even if Work was never marked done. Work ends when your planned way home began',

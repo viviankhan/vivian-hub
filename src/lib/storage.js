@@ -1,5 +1,6 @@
 // src/lib/storage.js
 import { createClient } from '@supabase/supabase-js'
+import { merge3 } from './merge3.js'
 import {
   ready as offlineReady, cacheRead, cacheWrite, cacheClear,
   enqueue, hasPending, isOnline, noteFailure, noteSuccess, isAuthError, requestReauth,
@@ -110,6 +111,9 @@ const kvBusy = (k) => (kvWriting.get(k) || 0) > 0
 // (that would be a cycle). 'local' is the implicit single user without Supabase.
 let kvUid = USE_SUPABASE ? null : 'local'
 const kvNs = () => (kvUid ? kvUid + ':' : '')
+// Whether someone is signed in, so saves have an owner (lib/crashLog.js asks).
+export const storageUserSet = () => !!kvUid
+
 export function setStorageUser(uid) {
   kvUid = uid || (USE_SUPABASE ? null : 'local')
   // The outbox is shared by every account that has used this device, so it has
@@ -614,6 +618,36 @@ export async function dbSet(key, value) {
   if (observing()) noteWrite({ kind: 'kv', key, before, after: value })
 }
 
+// Saving one of the values that is a whole list or map (task details, task
+// templates, the mind blob) without undoing another device's edits. `prev` is
+// what this screen showed before the change and `next` what it shows after;
+// only that change is laid onto what is saved now (lib/merge3.js). Saves for
+// one key run one after another, so a quick second edit builds on the first.
+// Without `prev` it is an ordinary whole save.
+const mergeQueues = new Map()
+export function dbMergeSet(key, next, prev) {
+  if (prev === undefined || !USE_SUPABASE) return dbSet(key, next)
+  const run = (mergeQueues.get(key) || Promise.resolve()).then(async () => {
+    await offlineReady()
+    // Our own earlier save for this key has to land before we read, or the
+    // read would miss it.
+    await (writeQueues.get(key) || Promise.resolve())
+    let saved
+    if (isOnline() && !hasPending('kv_store', key)) {
+      try {
+        const { data, error } = await supabase.from('kv_store').select('value').eq('key', key).maybeSingle()
+        if (error) throw error
+        saved = data ? data.value : null
+      } catch { saved = await cacheRead(kvMirrorKey(key)) }
+    } else {
+      saved = await cacheRead(kvMirrorKey(key))
+    }
+    return dbSet(key, saved == null ? next : merge3(prev, next, saved))
+  })
+  mergeQueues.set(key, run.catch(() => {}))
+  return run
+}
+
 // ── Task completion state ───────────────────────────────────────
 // Real per-row table — replaces the old "todos" + "week_state" blobs,
 // which were confirmed duplicate mirrors of the exact same data (every
@@ -836,7 +870,7 @@ export const setUiPrefs = v  => dbSet('ui_prefs', v)
 // has) rather than new columns on the commitments table, so it needs no
 // schema migration and can't break the core add/edit path. Still cloud-synced.
 export const getCommitmentMeta = () => dbGet('commitment_meta').then(v => v ?? {})
-export const setCommitmentMeta = v  => dbSet('commitment_meta', v)
+export const setCommitmentMeta = (v, prev) => dbMergeSet('commitment_meta', v, prev)
 
 // Thoughts board — a pool of sticky-note thoughts. One kv_store blob (array),
 // so no new table. Each note: { id, text, createdAt, x, y, rot, color, scheduled }.
@@ -970,7 +1004,7 @@ export const setChangeHistory = v  => dbSet('change_history', v)
 // kv_store blob (array), no schema migration. Each entry:
 //   { id, text, durationMins, cat, cats, color, icon, description, subtasks, person, createdAt }
 export const getTaskTemplates = () => dbGet('task_templates').then(v => Array.isArray(v) ? v : [])
-export const setTaskTemplates = v  => dbSet('task_templates', v)
+export const setTaskTemplates = (v, prev) => dbMergeSet('task_templates', v, prev)
 
 // ── Label meta (record-folder links + custom task fields) ───────
 // The extras that turn a plain label into a record label: which tracker
@@ -1073,7 +1107,7 @@ export const setWellnessPresence = v  => dbSet('wellness_presence', v)
 // What Bloom asks about and what you answered: late nights, missed things,
 // your own word for a day, the morning session (see lib/mind.js).
 export const getWellnessMind = () => dbGet('wellness_mind').then(v => (v && typeof v === 'object') ? v : null)
-export const setWellnessMind = v  => dbSet('wellness_mind', v)
+export const setWellnessMind = (v, prev) => dbMergeSet('wellness_mind', v, prev)
 // The Voyage meta-game state (unlocked planets, collected specimens, ship). One
 // synced kv_store blob; see src/lib/space.js. `null` → seed a fresh voyage.
 export const getWellnessSpace = () => dbGet('wellness_space').then(v => (v && typeof v === 'object') ? v : null)

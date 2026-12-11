@@ -1,7 +1,7 @@
 // Checks the microphone in DUET's chat: spoken words join what she typed, and a stopped or
 // blocked microphone shows a plain line instead of failing silently.
 import assert from 'node:assert/strict'
-import { recognizerFor, joinSpoken, voiceProblem, listen, isApplePhone, HEARD_NOTHING } from '../duet/src/voice.js'
+import { recognizerFor, joinSpoken, voiceProblem, listen, isApplePhone, HEARD_NOTHING, voiceTurns } from '../duet/src/voice.js'
 
 // Which recognizer a browser offers.
 assert.equal(recognizerFor({}), null)
@@ -79,5 +79,51 @@ listen(Rec, { onText: () => {}, onEnd: (p, c) => ends6.push([p, c]) })
 made.onresult({ results: [[{ transcript: 'hi' }]] })
 made.onend()
 assert.deepEqual(ends6, [['', '']])
+
+// Late words from the phone (Dec 10). The chat screen wires the microphone like this: what
+// is heard fills the box only while that listening is still the current one.
+{
+  const turns = voiceTurns()
+  let body = ''
+  let listening = false
+  const mic = () => {
+    const before = body
+    const turn = turns.start()
+    listening = true
+    return listen(Rec, {
+      onText: said => { if (turns.mayWrite(turn)) body = joinSpoken(before, said) },
+      onEnd: () => { if (!turns.mayEnd(turn)) return; turns.end(turn); listening = false },
+    })
+  }
+  const edit = text => { if (listening) turns.clear(); body = text }
+  const send = () => { turns.clear(); body = '' }
+
+  // She talks, then starts typing; the phone sends the last words after that.
+  mic()
+  const first = made
+  first.onresult({ results: [[{ transcript: 'pick up' }]] })
+  assert.equal(body, 'Pick up')
+  edit('Pick up oat milk')
+  first.onresult({ results: [[{ transcript: 'pick up milk' }]] })
+  assert.equal(body, 'Pick up oat milk', 'late words do not overwrite typing')
+
+  // She talks and sends; the late words do not put the message back in the box.
+  mic()
+  const second = made
+  second.onresult({ results: [[{ transcript: 'on my way' }]] })
+  send()
+  second.onresult({ results: [[{ transcript: 'on my way home' }]] })
+  assert.equal(body, '', 'a sent message stays sent')
+
+  // A second tap starts a new listening; the first one ending late leaves it running.
+  mic()
+  const old = made
+  mic()
+  const fresh = made
+  old.onend()
+  assert.equal(listening, true, 'the newer listening is still on')
+  fresh.onresult({ results: [[{ transcript: 'hello' }]] })
+  assert.equal(body, 'Hello')
+}
 
 console.log('duet voice: ok')

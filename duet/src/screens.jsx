@@ -4,7 +4,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { replyTimes } from './schedule.js'
 import { claudeWaitingLine, usageLines } from './doorbell.js'
 import { makeDraft } from './draft.js'
-import { recognizerFor, joinSpoken, listen, isApplePhone } from './voice.js'
+import { recognizerFor, joinSpoken, listen, isApplePhone, voiceTurns } from './voice.js'
 import { MAX_PHOTOS } from './images.js'
 import { answeredBy, expectedFrom, replyState } from './replies.js'
 import * as api from './api.js'
@@ -93,7 +93,7 @@ export function Chat({ data, act, go }) {
   // The listening that may still write into the box. Typing, sending or a new tap of the
   // mic clears it, so words the phone hands over late can't overwrite what she typed or
   // put a sent message back in the box.
-  const voiceTurn = useRef(null)
+  const voiceTurn = useRef(voiceTurns())
   // Photos waiting to go with the next message, each with a preview.
   const [pics, setPics] = useState([])
   const picker = useRef(null)
@@ -139,7 +139,7 @@ export function Chat({ data, act, go }) {
     el.style.height = `${Math.min(el.scrollHeight, 140)}px`
   }
   const edit = e => {
-    if (listening) { voiceTurn.current = null; stopVoice.current?.() }
+    if (listening) { voiceTurn.current.clear(); stopVoice.current?.() }
     setBody(e.target.value)
     setFailed(false)
     draft.current.edited()
@@ -151,21 +151,20 @@ export function Chat({ data, act, go }) {
   const mic = () => {
     if (listening) { stopVoice.current?.(); return }
     const before = body
-    const turn = {}
-    voiceTurn.current = turn
+    const turn = voiceTurn.current.start()
     setVoiceLine('')
     setFailed(false)
     setListening(true)
     stopVoice.current = listen(Recognizer, {
       onText: said => {
-        if (voiceTurn.current !== turn) return
+        if (!voiceTurn.current.mayWrite(turn)) return
         setBody(joinSpoken(before, said))
         draft.current.edited()
         requestAnimationFrame(() => fit(box.current))
       },
       onEnd: (problem, code) => {
-        if (voiceTurn.current && voiceTurn.current !== turn) return  // a newer listening is on
-        voiceTurn.current = null
+        if (!voiceTurn.current.mayEnd(turn)) return  // a newer listening is on
+        voiceTurn.current.end(turn)
         setListening(false); setVoiceLine(problem); stopVoice.current = null
         if (code) api.noteVoiceProblem(code, isApplePhone(window), window.matchMedia?.('(display-mode: standalone)').matches)
       },
@@ -178,7 +177,7 @@ export function Chat({ data, act, go }) {
   const send = async () => {
     const text = body.trim()
     if ((!text && !pics.length) || draft.current.busy) return
-    voiceTurn.current = null
+    voiceTurn.current.clear()
     if (listening) stopVoice.current?.()
     setSending(true)
     setFailed(false)

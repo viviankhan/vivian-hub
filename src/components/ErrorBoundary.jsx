@@ -3,6 +3,7 @@
 // Shows a themed fallback with the error text and a "Clean reload" that also
 // clears the service-worker caches (handy given how sticky PWA caching is).
 import React from 'react'
+import { recordCrash } from '../lib/crashLog.js'
 
 export default class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -15,6 +16,7 @@ export default class ErrorBoundary extends React.Component {
   componentDidCatch(error, info) {
     // eslint-disable-next-line no-console
     console.error('[Bloom] render crash:', error, info)
+    recordCrash('whole app', error)
   }
   hardReload = async () => {
     try {

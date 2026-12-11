@@ -71,3 +71,18 @@ export function listen(Recognizer, { onText, onEnd, lang = 'en-US', continuous =
   try { rec.start() } catch (e) { finish(voiceProblem('start'), `start: ${e && e.name}`); return () => {} }
   return () => { stoppedByHer = true; try { rec.stop() } catch { /* already stopped */ } }
 }
+
+// Which listening may still write into the message box. Typing, sending or a new tap of the
+// microphone ends the current one, so words the phone hands over late can't overwrite what she
+// typed or put a sent message back in the box (Dec 10).
+export function voiceTurns() {
+  let current = null
+  return {
+    start() { const turn = {}; current = turn; return turn },
+    mayWrite(turn) { return current === turn },
+    // A listening that ends after a newer one began leaves the newer one alone.
+    mayEnd(turn) { return !current || current === turn },
+    end(turn) { if (current === turn) current = null },
+    clear() { current = null },
+  }
+}

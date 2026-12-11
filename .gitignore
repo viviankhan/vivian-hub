@@ -20,3 +20,7 @@ dist-busevening/
 tests/.parseEvent.inbox.shim.mjs
 dist-evening
 dist-ridehome/
+tests/.syncEdits.shim.mjs
+tests/.crashLog.shim.mjs
+tests/.crashLog-storage.shim.mjs
+tests/.receiptDate.shim.mjs

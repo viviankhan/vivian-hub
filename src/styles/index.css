@@ -2966,3 +2966,11 @@ html.line-holding, html.line-holding * { -webkit-user-select: none; user-select:
 .np-adder-go .mind-link { flex: 0 0 auto; }
 @media (prefers-reduced-motion: reduce) { .mind-chips.np-editing .np-own > .mind-chip { animation: none; } }
 .np-own > .mind-chip { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* A screen that broke while drawing (components/ScreenGuard.jsx). */
+.screen-guard { margin: 32px auto; max-width: 420px; padding: 22px 20px; text-align: center;
+  border: 1px solid var(--border); border-radius: 14px; color: var(--text); }
+.screen-guard-title { font-weight: 700; font-size: 16px; margin-bottom: 6px; }
+.screen-guard-sub { color: var(--muted); font-size: 14px; margin-bottom: 14px; }
+.screen-guard-btn { padding: 9px 18px; border-radius: 10px; border: 1px solid var(--border);
+  background: transparent; color: var(--text); font-weight: 600; cursor: pointer; }

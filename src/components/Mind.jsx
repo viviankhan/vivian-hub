@@ -101,7 +101,7 @@ export function useMindWatch({
     setMind_(prev => {
       if (!prev) return prev
       const next = { ...pruneMind(fn(prev)), since: prev.since }
-      setWellnessMind(next).catch(() => {})
+      setWellnessMind(next, prev).catch(() => {})
       return next
     })
   }, [])

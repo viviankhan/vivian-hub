@@ -123,6 +123,7 @@ import { getFontPref, setFontPref, applyFont, getThemePref, setThemePref, applyT
 import { hydratePrefs, pushPrefs, reconcileBackgroundImages, pushBackgroundImage } from './lib/prefs.js'
 import { RECURRING_FILTER_EVENT } from './lib/viewFilter.js'
 import SeasonalEffects from './components/SeasonalEffects.jsx'
+import ScreenGuard from './components/ScreenGuard.jsx'
 
 // Build id baked in at build time (see vite.config.js). Shown in Settings so
 // it's obvious on-device which version is actually running after a deploy.
@@ -1512,7 +1513,7 @@ export default function App() {
         if (prev[task.id]?.startedAt) return prev            // already started
         const merged = { ...(prev[task.id] || {}), startedAt: Date.now() }
         const next = { ...prev, [task.id]: merged }
-        setCommitmentMeta(next).catch(reportSaveError)
+        setCommitmentMeta(next, prev).catch(reportSaveError)
         return next
       })
       notifyArrival(task.name)
@@ -1532,7 +1533,7 @@ export default function App() {
         setCommitmentMeta_(prev => {
           if (prev[task.id]?.endedAt) return prev
           const next = { ...prev, [task.id]: { ...(prev[task.id] || {}), endedAt: leftAt } }
-          setCommitmentMeta(next).catch(reportSaveError)
+          setCommitmentMeta(next, prev).catch(reportSaveError)
           return next
         })
       },
@@ -1797,7 +1798,7 @@ export default function App() {
         return touched ? next : null
       }
       setRecurringMeta_(prev => { const next = unfile(prev); if (next) setRecurringMeta(next).catch(reportSaveError); return next || prev })
-      setCommitmentMeta_(prev => { const next = unfile(prev); if (next) setCommitmentMeta(next).catch(reportSaveError); return next || prev })
+      setCommitmentMeta_(prev => { const next = unfile(prev); if (next) setCommitmentMeta(next, prev).catch(reportSaveError); return next || prev })
       if (routines.length) persistRoutines([])
     })()
   }, [loading])   // eslint-disable-line react-hooks/exhaustive-deps
@@ -1831,7 +1832,7 @@ export default function App() {
     }
     const cIds = (commitments || []).filter(c => (!c.date || c.date >= today) && guessFixed({ text: c.text, cat: c.cat, cats: commitmentMeta[c.id]?.cats })).map(c => c.id)
     const rIds = (recurringTaskRows || []).filter(r => (!r.endDate || r.endDate >= today) && guessFixed({ label: r.label, cat: r.cat })).map(r => r.id)
-    if (cIds.length) setCommitmentMeta_(prev => { const next = stamp(prev, cIds); if (next) setCommitmentMeta(next).catch(reportSaveError); return next || prev })
+    if (cIds.length) setCommitmentMeta_(prev => { const next = stamp(prev, cIds); if (next) setCommitmentMeta(next, prev).catch(reportSaveError); return next || prev })
     if (rIds.length) setRecurringMeta_(prev => { const next = stamp(prev, rIds); if (next) setRecurringMeta(next).catch(reportSaveError); return next || prev })
   }, [loading])   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1860,7 +1861,7 @@ export default function App() {
     })
     setCommitmentMeta_(prev => {
       const next = refile(prev, filings?.commitment)
-      if (next) setCommitmentMeta(next).catch(reportSaveError)
+      if (next) setCommitmentMeta(next, prev).catch(reportSaveError)
       return next || prev
     })
   }, [persistRoutines])
@@ -1896,7 +1897,7 @@ export default function App() {
     })
     setCommitmentMeta_(prev => {
       const next = unfile(prev, snapFilings.commitment)
-      if (next) setCommitmentMeta(next).catch(reportSaveError)
+      if (next) setCommitmentMeta(next, prev).catch(reportSaveError)
       return next || prev
     })
     if (!snapGroup) return
@@ -2024,7 +2025,7 @@ export default function App() {
       if ((description && description.trim()) || (subtasks && subtasks.length) || hasCats || color || icon || location || startedAt || block || routine || autoComplete || typeof fixed === 'boolean' || hasRecord || hasSlots || cleanDuring(during).length) {
         setCommitmentMeta_(prev => {
           const next = { ...prev, [created.id]: { description: description || '', subtasks: backfillDone ? (subtasks || []).map(x => ({ ...x, done: true })) : (subtasks || []), ...extra } }
-          setCommitmentMeta(next).catch(reportSaveError)
+          setCommitmentMeta(next, prev).catch(reportSaveError)
           return next
         })
       }
@@ -2176,7 +2177,7 @@ export default function App() {
             else delete merged.parked
           }
           const next = { ...prev, [id]: merged }
-          setCommitmentMeta(next).catch(reportSaveError)
+          setCommitmentMeta(next, prev).catch(reportSaveError)
           return next
         })
       }
@@ -2213,7 +2214,7 @@ export default function App() {
       snapMeta = prev[id] || null
       if (!(id in prev)) return prev
       const n = { ...prev }; delete n[id]
-      setCommitmentMeta(n).catch(reportSaveError)
+      setCommitmentMeta(n, prev).catch(reportSaveError)
       return n
     })
     if (snapC) {
@@ -2223,7 +2224,7 @@ export default function App() {
         try {
           const created = await dbAddCommitment(c)   // c keeps its id → same row back
           setCommitments_(prev => [created, ...prev.filter(x => x.id !== created.id)])
-          if (meta) setCommitmentMeta_(prev => { const n = { ...prev, [created.id]: meta }; setCommitmentMeta(n).catch(reportSaveError); return n })
+          if (meta) setCommitmentMeta_(prev => { const n = { ...prev, [created.id]: meta }; setCommitmentMeta(n, prev).catch(reportSaveError); return n })
           // …and so does whatever it had written into the record folders.
           recordTask({ id: created.id, text: created.text, date: created.date, durationMins: created.durationMins },
             (Array.isArray(meta?.cats) && meta.cats.length) ? meta.cats : (created.cat ? [created.cat] : []),
@@ -2473,13 +2474,13 @@ export default function App() {
   // the routine groups + time logs above.
   const addTaskTemplate = useCallback(tpl => {
     const row = { id: tpl.id || ('tpl-' + Date.now().toString(36)), createdAt: tpl.createdAt || new Date().toISOString(), ...tpl }
-    setTaskTemplates_(prev => { const next = [...prev, row]; setTaskTemplates(next).catch(reportSaveError); return next })
+    setTaskTemplates_(prev => { const next = [...prev, row]; setTaskTemplates(next, prev).catch(reportSaveError); return next })
   }, [])
   const updateTaskTemplate = useCallback((id, changes) => {
-    setTaskTemplates_(prev => { const next = prev.map(t => t.id === id ? { ...t, ...changes } : t); setTaskTemplates(next).catch(reportSaveError); return next })
+    setTaskTemplates_(prev => { const next = prev.map(t => t.id === id ? { ...t, ...changes } : t); setTaskTemplates(next, prev).catch(reportSaveError); return next })
   }, [])
   const deleteTaskTemplate = useCallback(id => {
-    setTaskTemplates_(prev => { const next = prev.filter(t => t.id !== id); setTaskTemplates(next).catch(reportSaveError); return next })
+    setTaskTemplates_(prev => { const next = prev.filter(t => t.id !== id); setTaskTemplates(next, prev).catch(reportSaveError); return next })
   }, [])
 
   // ── Wellness persist helpers (each one synced kv blob) ───────
@@ -2560,7 +2561,7 @@ export default function App() {
         const cur = prev[id]
         if (!cur || !Array.isArray(cur.subtasks)) return prev
         const next = { ...prev, [id]: { ...cur, subtasks: cur.subtasks.map(s => ({ ...s, done: true })) } }
-        setCommitmentMeta(next).catch(reportSaveError)
+        setCommitmentMeta(next, prev).catch(reportSaveError)
         return next
       })
       return
@@ -2972,7 +2973,7 @@ export default function App() {
 
       <main className="content">
         <SongPrefs.Provider value={mindWatch.songPrefs || null}>
-        {tab==='today'       && <Today       {...sharedProps} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment} usualLeaveMins={usualLeave}
+        {tab==='today' && <ScreenGuard name="today"><Today       {...sharedProps} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment} usualLeaveMins={usualLeave}
           locationSlot={<InboxCard items={inbox.items} onToday={inboxToday} onDone={inboxDone} onRemove={inboxRemove} />}
           appUse={appUse} plays={mindWatch.plays} bedtime={mindWatch.bedtime} sleepPlan={mindWatch.sleepPlan} nights={mindWatch.nights} sleepNeedHours={mindWatch.sleepNeedHours} lateFacts={mindWatch.lateFacts}
           nowSong={mindWatch.nowSong} songFeels={mindWatch.songFeels} rateSong={mindWatch.rateSong}
@@ -2984,26 +2985,26 @@ export default function App() {
           wlEmotions={wlEmotions} persistWlEmotions={persistWlEmotions}
           wlRules={wlRules} wlAbsence={wlAbsence} onResolveAbsence={resolveWlAbsence}
           jumpTo={todayJump} onJumpConsumed={() => setTodayJump(null)}
-          onOpenWellness={() => setTab('wellness')} />}
-        {tab==='taskmenu'    && <TaskMenu templates={taskTemplates} addTemplate={addTaskTemplate}
+          onOpenWellness={() => setTab('wellness')} /></ScreenGuard>}
+        {tab==='taskmenu' && <ScreenGuard name="taskmenu"><TaskMenu templates={taskTemplates} addTemplate={addTaskTemplate}
           updateTemplate={updateTaskTemplate} deleteTemplate={deleteTaskTemplate} categories={categories}
           addCategory={addCategoryFn} deleteCategory={deleteCategoryFn}
-          reorderCategories={reorderCategoriesFn} />}
-        {tab==='calendar'    && <Calendar    {...sharedProps} jumpTo={jumpTo} dayBadges={mindWatch.badges}
-          openInToday={(date, taskId) => { setTodayJump({ date, taskId, nonce: Date.now() }); setTab('today') }} />}
-        {tab==='thoughts'    && <ThoughtsBoard addCommitment={addCommitment} addRecurringTask={addRecurringTaskFn}
+          reorderCategories={reorderCategoriesFn} /></ScreenGuard>}
+        {tab==='calendar' && <ScreenGuard name="calendar"><Calendar    {...sharedProps} jumpTo={jumpTo} dayBadges={mindWatch.badges}
+          openInToday={(date, taskId) => { setTodayJump({ date, taskId, nonce: Date.now() }); setTab('today') }} /></ScreenGuard>}
+        {tab==='thoughts' && <ScreenGuard name="thoughts"><ThoughtsBoard addCommitment={addCommitment} addRecurringTask={addRecurringTaskFn}
           categories={categories} routines={routines} taskTemplates={taskTemplates} labelModel={labelModel}
-          appendLog={appendLog} />}
-        {papersMounted && <Papers hidden={tab !== 'papers'} onShow={() => { setSettingsOpen(false); setTab('papers') }} />}
-        {tab==='mcat'        && <McatReport />}
-        {tab==='events'      && <EventsManager events={events} addEvent={addEvent} deleteEvent={deleteEvent}
-          vacations={vacations} addVacation={addVacation} deleteVacation={deleteVacation} />}
-        {tab==='recurring'   && <RecurringTasksManager recurringTasks={{ tasks: recurringTasksEnriched }}
+          appendLog={appendLog} /></ScreenGuard>}
+        {papersMounted && <ScreenGuard name="papers"><Papers hidden={tab !== 'papers'} onShow={() => { setSettingsOpen(false); setTab('papers') }} /></ScreenGuard>}
+        {tab==='mcat' && <ScreenGuard name="mcat"><McatReport /></ScreenGuard>}
+        {tab==='events' && <ScreenGuard name="events"><EventsManager events={events} addEvent={addEvent} deleteEvent={deleteEvent}
+          vacations={vacations} addVacation={addVacation} deleteVacation={deleteVacation} /></ScreenGuard>}
+        {tab==='recurring' && <ScreenGuard name="recurring"><RecurringTasksManager recurringTasks={{ tasks: recurringTasksEnriched }}
           addRecurringTask={addRecurringTaskFn} updateRecurringTask={updateRecurringTaskFn}
           deleteRecurringTask={deleteRecurringTaskFn} clearRecurringTasks={clearRecurringTasksFn}
           categories={categories} taskTemplates={taskTemplates} labelModel={labelModel}
-          routines={routines} addRoutine={addRoutineFn} updateRoutine={updateRoutineFn} deleteRoutine={deleteRoutineFn} />}
-        {tab==='wellness'    && <BloomWellness
+          routines={routines} addRoutine={addRoutineFn} updateRoutine={updateRoutineFn} deleteRoutine={deleteRoutineFn} /></ScreenGuard>}
+        {tab==='wellness' && <ScreenGuard name="wellness"><BloomWellness
           checkins={wlCheckins} persistCheckins={persistWlCheckins}
           effects={wlEffects} persistEffects={persistWlEffects}
           episodes={wlEpisodes} persistEpisodes={persistWlEpisodes}
@@ -3011,16 +3012,16 @@ export default function App() {
           treasures={wlTreasures} persistTreasures={persistWlTreasures}
           emotionPrefs={wlEmotions} persistEmotionPrefs={persistWlEmotions}
           rules={wlRules} persistRules={persistWlRules}
-          log={log} onOpenInsights={() => setTab('informatics')} />}
-        {tab==='informatics' && <Informatics key={insightsNonce} stateCard={mindWatch.card} scheduledOn={scheduledOn} placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }} commitments={commitmentsView} recurringTasks={recurringTasksEnriched} completions={completions} log={log} categories={categories} timeLogs={timeLogs} addTimeLog={addTimeLog} deleteTimeLog={deleteTimeLog} wlCheckins={wlCheckins} wlEffects={wlEffects} wlEpisodes={wlEpisodes} placeStops={placeStops} appUse={appUse} webRows={mindWatch.webRows} plays={mindWatch.plays} songFeels={mindWatch.songFeels} feelChoices={mindWatch.songPrefs?.choices || []} />}
-        {tab==='records'     && <Insights
+          log={log} onOpenInsights={() => setTab('informatics')} /></ScreenGuard>}
+        {tab==='informatics' && <ScreenGuard name="informatics"><Informatics key={insightsNonce} stateCard={mindWatch.card} scheduledOn={scheduledOn} placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }} commitments={commitmentsView} recurringTasks={recurringTasksEnriched} completions={completions} log={log} categories={categories} timeLogs={timeLogs} addTimeLog={addTimeLog} deleteTimeLog={deleteTimeLog} wlCheckins={wlCheckins} wlEffects={wlEffects} wlEpisodes={wlEpisodes} placeStops={placeStops} appUse={appUse} webRows={mindWatch.webRows} plays={mindWatch.plays} songFeels={mindWatch.songFeels} feelChoices={mindWatch.songPrefs?.choices || []} /></ScreenGuard>}
+        {tab==='records' && <ScreenGuard name="records"><Insights
           folders={trackerFolders} people={trackerPeople} entries={trackerEntries}
           addFolder={addTrackerFolder} updateFolder={updateTrackerFolder} deleteFolder={deleteTrackerFolder}
           mergeFolders={mergeTrackerFolders}
           addEntry={addTrackerEntry} addEntries={addTrackerEntries} deleteEntry={deleteTrackerEntry}
           addPerson={addTrackerPerson} updatePerson={updateTrackerPerson} deletePerson={deleteTrackerPerson}
           commitments={commitmentsView} categories={categories} labelMeta={labelMeta}
-          addCategory={addCategoryFn} updateLabelMeta={saveLabelMeta} />}
+          addCategory={addCategoryFn} updateLabelMeta={saveLabelMeta} /></ScreenGuard>}
         </SongPrefs.Provider>
       </main>
 

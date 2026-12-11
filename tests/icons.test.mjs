@@ -20,6 +20,10 @@ assert.equal(g.shownIconFor('Walk to Bravo Espresso', 'glyph:car', ''), 'glyph:w
 assert.equal(g.shownIconFor('Walk back to work', 'glyph:car', ''), 'glyph:walk')
 assert.equal(g.shownIconFor('Drive to the lot', 'glyph:walk', ''), 'glyph:car')
 assert.equal(g.shownIconFor('Bus to work', 'glyph:car', ''), 'glyph:bus')
+// Past tense, as a logged trip reads (Dec 10): a walk logged as "Walked to Bravo" kept a car.
+assert.equal(g.shownIconFor('Walked to Bravo', 'glyph:car', ''), 'glyph:walk')
+assert.equal(g.shownIconFor('Drove to the lot', 'glyph:walk', ''), 'glyph:car')
+assert.equal(g.shownIconFor('Biked home', 'glyph:car', ''), 'glyph:bike')
 // A saved icon that isn't a way of travelling is never overridden.
 assert.equal(g.shownIconFor('Walk Prince', 'glyph:dog', ''), 'glyph:dog')
 assert.equal(g.shownIconFor('Coffee with Ann', 'glyph:heart', ''), 'glyph:heart')
