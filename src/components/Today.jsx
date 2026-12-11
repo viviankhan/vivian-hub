@@ -2507,7 +2507,10 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     || (!!afterWorkBlock && !afterWorkBlock.isCommitment && Number.isFinite(timeOverrides[afterWorkBlock.id]))
     || (commitments || []).some(c => c.date === dateKey && /^c-afterwork-/.test(String(c.id)))
   const OFF_WORK_HIDE = 'bloom_offwork_hidden_' + dateKey
-  const [offWorkHidden, setOffWorkHidden] = useState(() => { try { return localStorage.getItem(OFF_WORK_HIDE) === '1' } catch { return false } })
+  // "Not yet" puts the question away for half an hour; an old "keep my
+  // evening as planned" ('1') still holds for the whole day.
+  const [offWorkHiddenAt, setOffWorkHiddenAt] = useState(() => { try { return localStorage.getItem(OFF_WORK_HIDE) } catch { return null } })
+  const offWorkHidden = offWorkHiddenAt === '1' || (Number.isFinite(Number(offWorkHiddenAt)) && offWorkHiddenAt != null && now < Number(offWorkHiddenAt) + 30)
   const eveningTasks = (isToday && Number.isFinite(eveningFrom) && !afterWorkToday)
     ? allTasks.map(t => ({ ...t, _mins: taskMins(t) }))
         .filter(t => t._mins != null && t._mins >= eveningFrom && !t._slot && !deleted.includes(t.id)
@@ -3322,14 +3325,22 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const offWorkStart = offWorkStartPick ?? leftWorkMins ?? Math.ceil(now / 5) * 5
   const [offWorkSkip, setOffWorkSkip] = useState(() => new Set())   // unchecked in the card
   const toggleOffWorkPick = (id) => setOffWorkSkip(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n })
-  const hideOffWork = () => { setOffWorkHidden(true); try { localStorage.setItem(OFF_WORK_HIDE, '1') } catch {} }
+  const hideOffWork = () => { const v = String(Math.floor(now)); setOffWorkHiddenAt(v); try { localStorage.setItem(OFF_WORK_HIDE, v) } catch {} }
+  // Getting home comes first: the bus (or any commute) leads the line.
+  const isCommuteRow = (t) => /\b(bus|commute|drive home|train|subway|ride home)\b/i.test(String(t.title || t.label || ''))
+  const offWorkLine = (keep) => lineUpFrom(offWorkStart, [...keep.filter(isCommuteRow).map(t => ({ ...t, _mins: -1 })), ...keep.filter(t => !isCommuteRow(t))])
+  // Fixed things and plans with people this evening: they stay where they are.
+  const eveningPinned = (isToday && Number.isFinite(eveningFrom))
+    ? allTasks.map(t => ({ ...t, _mins: taskMins(t) }))
+        .filter(t => t._mins != null && t._mins >= eveningFrom && !t._slot && !deleted.includes(t.id) && (isFixed(t) || !!t.person)
+          && !(hasCompletionRecord(t) && isDoneCheck(t.id, t.isCommitment)))
+        .sort((a, b) => a._mins - b._mins)
+    : []
   const startAfterWork = async () => {
     const keep = eveningTasks.filter(t => !offWorkSkip.has(t.id))
     const drop = eveningTasks.filter(t => offWorkSkip.has(t.id))
     const start = offWorkStart
-    // Getting home comes first: the bus (or any commute) leads the line.
-    const isCommute = (t) => /\b(bus|commute|drive home|train|subway|ride home)\b/i.test(String(t.title || t.label || ''))
-    const { placed, total } = lineUpFrom(start, [...keep.filter(isCommute).map(t => ({ ...t, _mins: -1 })), ...keep.filter(t => !isCommute(t))])
+    const { placed, total } = offWorkLine(keep)
     const overrides = { ...timeOverrides }
     const prevOverrides = timeOverrides
     const prevDeleted = deleted
@@ -4540,41 +4551,49 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       {isToday && locationSlot}
       {showOffWork && (
         <section data-testid="off-work" style={{ margin:'10px 0 12px', padding:'12px 14px', borderRadius:16, background:'var(--card, white)', border:'1px solid var(--border)', boxShadow:'0 4px 14px rgba(60,72,88,.05)' }}>
-          <div style={{ fontSize:14.5, fontWeight:650, color:'var(--text)' }}>
-            <InlineIcon id="moon" /> {workBlock?.stillThere ? 'Still at work — your evening is waiting' : leftWorkMins != null ? `You left work at ${fmtTimeLabel(leftWorkMins)} — your evening is waiting` : 'Off work?'}
-          </div>
-          <div style={{ fontSize:12, color:'var(--muted)', marginTop:3, lineHeight:1.45 }}>
-            Keep checked what you still want tonight, back to back from{leftWorkMins != null && offWorkStartPick == null ? ' when you left' : ''}:
-          </div>
-          <label style={{ display:'flex', alignItems:'center', gap:8, marginTop:7, fontSize:13, color:'var(--text)' }}>
-            Starting at
-            <input type="time" data-testid="off-work-time" value={minsToHHMM(offWorkStart)}
-              onChange={e => { const [h, m] = (e.target.value || '').split(':').map(Number); if (Number.isFinite(h) && Number.isFinite(m)) setOffWorkStartPick(h * 60 + m) }}
-              style={{ padding:'4px 8px', borderRadius:9, border:'1px solid var(--border)', fontSize:13, fontFamily:'DM Sans,sans-serif', background:'white', color:'var(--text)' }} />
-          </label>
-          <div style={{ marginTop:8 }}>
-            {eveningTasks.map(t => {
-              const on = !offWorkSkip.has(t.id)
-              const name = String(t.title || t.label || '').replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)?\s*[—–-]\s*/i, '')
-              return (
-                <div key={t._key || t.id} data-testid="off-work-item" data-id={t.id} onClick={() => toggleOffWorkPick(t.id)}
-                  style={{ display:'flex', alignItems:'center', gap:9, padding:'6px 0', cursor:'pointer' }}>
-                  <span style={{ width:18, height:18, borderRadius:5, flexShrink:0, border: on ? 'none' : '2px solid var(--border)', background: on ? 'var(--forest)' : 'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
-                    {on && <span style={{ color:'var(--green-light)', fontSize:11, fontWeight:700 }}>✓</span>}
-                  </span>
-                  <span style={{ flex:1, minWidth:0, fontSize:13.5, color: on ? 'var(--text)' : 'var(--muted)', textDecoration: on ? 'none' : 'line-through' }}>{name}</span>
-                  <span style={{ fontSize:11.5, color:'var(--muted)', flexShrink:0 }}>{fmtTimeLabel(t._mins)}{t._dur ? ` · ${t._dur}m` : ''}</span>
-                </div>
-              )
-            })}
-          </div>
-          <div style={{ display:'flex', gap:8, marginTop:10 }}>
-            <button type="button" data-testid="off-work-start" onClick={startAfterWork}
-              style={{ padding:'8px 14px', borderRadius:12, border:'none', background:'var(--forest)', color:'var(--green-light)', fontWeight:700, fontSize:13, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>I’m off work</button>
-            <button type="button" onClick={hideOffWork}
-              style={{ padding:'8px 14px', borderRadius:12, border:'1px solid var(--border)', background:'white', color:'var(--text)', fontWeight:600, fontSize:13, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>Keep my evening as planned</button>
-          </div>
-          <div style={{ fontSize:11, color:'var(--muted)', marginTop:7, lineHeight:1.4 }}>Unchecked: a one-off goes to Inbox tasks; a repeating one is skipped today.</div>
+          {(() => {
+            const keep = eveningTasks.filter(t => !offWorkSkip.has(t.id))
+            const at = new Map(offWorkLine(keep).placed.map(p => [p.id, p.start]))
+            const nameOf = (t) => String(t.title || t.label || '').replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)?\s*[—–-]\s*/i, '')
+            return (<>
+              <div style={{ fontSize:15, fontWeight:700, color:'var(--text)' }}>
+                <InlineIcon id="moon" /> {leftWorkMins != null && !workBlock?.stillThere ? `Left work at ${fmtTimeLabel(leftWorkMins)}?` : 'Left work?'}
+              </div>
+              <div style={{ fontSize:12, color:'var(--muted)', marginTop:3, lineHeight:1.45 }}>
+                Here’s your evening from {fmtTimeLabel(offWorkStart)}. Untick anything you won’t do tonight.
+              </div>
+              <div style={{ marginTop:8 }}>
+                {eveningTasks.map(t => {
+                  const on = !offWorkSkip.has(t.id)
+                  return (
+                    <div key={t._key || t.id} data-testid="off-work-item" data-id={t.id} onClick={() => toggleOffWorkPick(t.id)}
+                      style={{ display:'flex', alignItems:'center', gap:9, padding:'6px 0', cursor:'pointer' }}>
+                      <span style={{ width:18, height:18, borderRadius:5, flexShrink:0, border: on ? 'none' : '2px solid var(--border)', background: on ? 'var(--forest)' : 'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
+                        {on && <span style={{ color:'var(--green-light)', fontSize:11, fontWeight:700 }}>✓</span>}
+                      </span>
+                      <span style={{ flex:1, minWidth:0, fontSize:13.5, color: on ? 'var(--text)' : 'var(--muted)', textDecoration: on ? 'none' : 'line-through' }}>{nameOf(t)}</span>
+                      <span style={{ fontSize:11.5, color:'var(--muted)', flexShrink:0 }}>{on && at.has(t.id) ? fmtTimeLabel(at.get(t.id)) : 'Saved tasks'}</span>
+                    </div>
+                  )
+                })}
+                {eveningPinned.map(t => (
+                  <div key={'pin-' + (t._key || t.id)} data-testid="off-work-pinned" data-id={t.id}
+                    style={{ display:'flex', alignItems:'center', gap:9, padding:'6px 0' }}>
+                    <span style={{ width:18, flexShrink:0, textAlign:'center', color:'var(--muted)', fontSize:12 }} aria-hidden="true">•</span>
+                    <span style={{ flex:1, minWidth:0, fontSize:13.5, color:'var(--text)' }}>{nameOf(t)}</span>
+                    <span style={{ fontSize:11.5, color:'var(--muted)', flexShrink:0 }}>{fmtTimeLabel(t._mins)}, stays</span>
+                  </div>
+                ))}
+              </div>
+              <div style={{ display:'flex', gap:8, marginTop:10 }}>
+                <button type="button" data-testid="off-work-start" onClick={startAfterWork}
+                  style={{ padding:'8px 14px', borderRadius:12, border:'none', background:'var(--forest)', color:'var(--green-light)', fontWeight:700, fontSize:13, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>Yes, I’ve left</button>
+                <button type="button" data-testid="off-work-not-yet" onClick={hideOffWork}
+                  style={{ padding:'8px 14px', borderRadius:12, border:'none', background:'transparent', color:'var(--muted)', fontWeight:600, fontSize:13, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>Not yet</button>
+              </div>
+              <div style={{ fontSize:11, color:'var(--muted)', marginTop:7, lineHeight:1.4 }}>Unticked one-off tasks wait in Saved tasks.</div>
+            </>)
+          })()}
         </section>
       )}
       {/* Where you are and where you've been now lives in Informatics → Places,

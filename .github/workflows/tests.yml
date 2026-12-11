@@ -18,8 +18,14 @@ jobs:
       - run: npm test
       - run: npm install --no-save playwright
       - run: npx playwright install --with-deps chromium
-      - run: GITHUB_REPOSITORY= node tests/nowPlaying.browser.test.mjs
+      # Most browser checks read a build at /bloom/ from dist/.
+      - run: GITHUB_REPOSITORY= npm run build
+      - run: node tests/nowPlaying.browser.test.mjs
+        if: always()
+      - run: node tests/offWork.browser.test.mjs
+        if: always()
       - run: node tests/evening.browser.test.mjs
+        if: always()
         env:
           TRACE_TIMES: "1"
       # Every other browser check, run once to see which pass today; not yet
@@ -28,6 +34,6 @@ jobs:
         if: always()
         run: |
           for f in tests/*.browser.test.mjs; do
-            case "$f" in *evening*|*nowPlaying*) continue;; esac
-            if GITHUB_REPOSITORY= timeout 300 node "$f" > /tmp/out.txt 2>&1; then echo "PASS $f"; else echo "FAIL $f"; grep -E "FAIL|Error" /tmp/out.txt | head -8; fi
+            case "$f" in *evening*|*nowPlaying*|*offWork*) continue;; esac
+            if timeout 300 node "$f" > /tmp/out.txt 2>&1; then echo "PASS $f"; else echo "FAIL $f"; grep -E "FAIL|Error|passed" /tmp/out.txt | head -8; fi
           done

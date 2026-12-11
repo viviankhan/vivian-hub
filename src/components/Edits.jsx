@@ -5,6 +5,18 @@
 const EDIT_LOG = [
   {
     date: '2026-12-11',
+    summary: 'The mood blob stays on the now dot, and the way home is shown after Work',
+    changes: [
+      'The mood blob on the left now sits level with the now dot whenever the dot is on the timeline. Before, any task drawn out of time order, like Work running late or a done task left in place, could pull it up or down to the wrong row',
+      'While Work runs past its end and you haven\'t ticked it, the bus and the drive home are shown starting when Work now ends, one after the other. Their saved times stay as they were, so opening Bloom again can\'t push them later',
+      'Walk Prince is no longer treated as part of the way home. Only a bus, a drive, a ride or a walk to somewhere counts',
+      'The Off work card now asks "Left work?". It lists your evening with the time each thing would start, and fixed plans like IMM 5100 prep show as staying, with no box to untick',
+      'Yes, I\'ve left lines up your evening from then. Not yet puts the question away for half an hour. Unticked one-off tasks wait in Saved tasks',
+      'Bloom now runs a set of checks on a copy of the app before every update goes live, at set clock times on a day like Dec 10, and the update waits if any of them fail',
+    ],
+  },
+  {
+    date: '2026-12-11',
     summary: 'Give a song your own picture, and add your own words for how it felt',
     changes: [
       'In the song sheet, tap the cover (the square with the small camera) to pick a picture. It becomes that song\'s picture from then on, on the card on Today and in the listening sheet. "Use the song\'s own cover" puts the old one back',
