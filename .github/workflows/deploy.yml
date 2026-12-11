@@ -23,7 +23,8 @@ jobs:
   # evening and running late (evening), the Left work? card (offWork) and the
   # song card (nowPlaying). tests.yml runs the same on every other branch.
   test:
-    runs-on: ubuntu-latest
+    # Pinned: Playwright's browser setup can't find its fonts on the newer image.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
