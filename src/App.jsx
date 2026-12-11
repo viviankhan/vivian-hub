@@ -35,7 +35,7 @@ import {
   addCategory as dbAddCategory, updateCategory as dbUpdateCategory, deleteCategory as dbDeleteCategory,
   dbGet,
 } from './lib/storage.js'
-import { occKey, recurringOccurrencesForDate } from './lib/occurrences.js'
+import { occKey, recurringOccurrencesForDate, splitTimePrefix } from './lib/occurrences.js'
 import { registerEmotionPrefs } from './lib/wellness.js'
 import { DEFAULT_ABSENCE_RULE, normalizeRule, evaluateAbsence } from './lib/absence.js'
 import { loadPresence, startPresence, markAbsenceHandled } from './lib/presence.js'
@@ -90,7 +90,7 @@ import { routineBlocksPlan } from './lib/routineBlocks.js'
 import { guessFixed } from './lib/fixed.js'
 import { cleanDuring } from './lib/during.js'
 import { pullDayMoves, pushDayMoves, DAY_MOVES_EVENT } from './lib/dayMoves.js'
-import { fridayRepairPlan, FRIDAY, REPAIR_KEY } from './lib/fridayRepair.js'
+import { fridayRepairPlan, fridayEventPins, FRIDAY, FRIDAY_PINS_KEY, REPAIR_KEY } from './lib/fridayRepair.js'
 import { startBloomUse, pullBloomUse, bloomUseNow, BLOOM_USE_EVENT } from './lib/bloomUse.js'
 import { bloomAppSessions } from './lib/bloomUsePure.js'
 import { getSavedPlaces, getRecentPlaces, onSavedPlaces } from './lib/places.js'
@@ -2099,6 +2099,7 @@ export default function App() {
     if (color !== undefined)      before.color = beforeMeta.color ?? ''
     if (icon !== undefined)       before.icon = beforeMeta.icon ?? ''
     if (location !== undefined)   before.location = beforeMeta.location ?? ''
+    if (fixed !== undefined) before.fixed = beforeMeta.fixed ?? null
     if (extraSlots !== undefined) before.extraSlots = Array.isArray(beforeMeta.extraSlots) ? beforeMeta.extraSlots : []
     const subLen = Array.isArray(subtasks) ? subtasks.length : null
     const beforeSubLen = Array.isArray(beforeMeta.subtasks) ? beforeMeta.subtasks.length : 0
@@ -2110,6 +2111,7 @@ export default function App() {
       (description !== undefined && (beforeMeta.description || '') !== (description || '')) ||
       (subLen !== null && subLen !== beforeSubLen) ||
       cats !== undefined || color !== undefined || icon !== undefined || location !== undefined ||
+      (fixed !== undefined && fixed !== beforeMeta.fixed) ||
       (extraSlots !== undefined && JSON.stringify(beforeMeta.extraSlots || []) !== JSON.stringify(extraSlots || []))
     try {
       if (Object.keys(core).length) {
@@ -2205,7 +2207,8 @@ export default function App() {
         : ((Array.isArray(beforeMeta.cats) && beforeMeta.cats.length) ? beforeMeta.cats : (after.cat ? [after.cat] : []))
       const nextValues = recordValues !== undefined ? (recordValues || {}) : (beforeMeta.recordValues || {})
       recordTask({ id, text: after.text, date: after.date, durationMins: after.durationMins }, nextCats, nextValues)
-    } catch (e) { reportSaveError(e) }
+      return true
+    } catch (e) { reportSaveError(e); return false }
   }, [])
   const deleteCommitment = useCallback(async (id, opts = {}) => {
     // Snapshot what we're removing so Ctrl+Z can put it back exactly.
@@ -2334,6 +2337,29 @@ export default function App() {
     })()
     return () => { gone = true }
   }, [loading])   // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Apply the two fixed times independently of the earlier Friday repair.
+  // Remember each task separately so a later sync can still bring in the other.
+  const fridayPinAttempts = useRef(new Set())
+  useEffect(() => {
+    if (loading || todayStr() < FRIDAY) return
+    const readApplied = () => {
+      try {
+        const ids = JSON.parse(localStorage.getItem(FRIDAY_PINS_KEY) || '[]')
+        return Array.isArray(ids) ? ids : []
+      } catch { return [] }
+    }
+    const applied = new Set(readApplied())
+    for (const { id, changes } of fridayEventPins(commitments, commitmentMeta)) {
+      if (applied.has(id) || fridayPinAttempts.current.has(id)) continue
+      fridayPinAttempts.current.add(id)
+      const keepApplied = () => {
+        try { localStorage.setItem(FRIDAY_PINS_KEY, JSON.stringify([...new Set([...readApplied(), id])])) } catch {}
+      }
+      if (Object.keys(changes).length) updateCommitment(id, changes).then(saved => { if (saved) keepApplied() })
+      else keepApplied()
+    }
+  }, [loading, commitments, commitmentMeta, updateCommitment])
 
   // Wipe the history list (does not touch any tasks/events — just clears the log).
   const clearChangeHistory = useCallback(() => {
@@ -2669,8 +2695,12 @@ export default function App() {
       const d0 = new Date()
       const medDate = date || commitments.find(c => c.id === id)?.date
         || `${d0.getFullYear()}-${String(d0.getMonth()+1).padStart(2,'0')}-${String(d0.getDate()).padStart(2,'0')}`
-      if (!nowDone && !opts.quiet) announceMedSkip({ taskId: id, date: medDate, title: String(label || '').replace(/^\d{1,2}:\d{2}\s*[AP]M\s*—\s*/i, '') })
-      else if (nowDone) getDayNote(medDate, id).then(n => { if (n?.skipped) setDayNote(medDate, id, { skipped: false }) }).catch(() => {})
+      if (!nowDone && !opts.quiet) {
+        const time = commitments.find(c => c.id === id)?.time || splitTimePrefix(label).time
+        const pastAt = time ? Date.parse(`${medDate}T${time}`) : NaN
+        announceMedSkip({ taskId: id, date: medDate, aboutAt: pastAt <= Date.now() ? pastAt : undefined,
+          title: String(label || '').replace(/^\d{1,2}:\d{2}\s*[AP]M\s*—\s*/i, '') })
+      } else if (nowDone) getDayNote(medDate, id).then(n => { if (n?.skipped) setDayNote(medDate, id, { skipped: false }) }).catch(() => {})
     }
 
     if (nowDone) {
@@ -3085,7 +3115,7 @@ export default function App() {
         effectsOn={effectsOn} setEffects={setEffects}
         admin={admin} persistArt={persistArt} />
 
-      <MedSkipSheet />
+      <MedSkipSheet checkInProps={mindWatch.checkInProps} saveCheckIn={mindWatch.saveCheckIn} />
       <MedCheckSheet pending={pendingMeds} onAnswer={answerMedCheck} onLater={laterMedCheck} />
       {!pendingMeds.length && <DidYouDoSheet pending={pendingAsks} onYes={didDo} onNo={didNotDo} onLater={askLater} />}
       {mindWatch.overlay}

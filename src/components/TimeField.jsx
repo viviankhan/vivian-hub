@@ -189,7 +189,7 @@ export default function TimeField({ value, onChange, style, placeholder = 'e.g. 
     <div ref={wrapRef} style={{ position:'relative', width: (style && style.width) || '100%' }}>
       <input
         type="text" inputMode="text" autoComplete="off"
-        value={text} disabled={disabled} placeholder={placeholder}
+        value={text} disabled={disabled} placeholder={placeholder} aria-invalid={invalid}
         onChange={e => handle(e.target.value)}
         onFocus={() => setOpen(false)}
         onBlur={() => { const iso = parseTypedTime(text); if (iso) setText(timeToDisplay(iso)) }}

@@ -5,7 +5,7 @@
 // yet. Tap one and choose:
 //
 //   Start now        it goes onto the day at this minute
-//   Different time   pick the time, and it goes there
+//   Schedule         pick the day and time in the shared scheduler
 //   Cancel           nothing happens
 //
 // A saved task is copied onto the day each time (the saved one stays for next
@@ -24,21 +24,19 @@
 // ─────────────────────────────────────────────────────────────
 import { useState } from 'react'
 import { Icon, InlineIcon } from './IconPicker.jsx'
+import TaskSchedule from './TaskSchedule.jsx'
+import useVisibleViewport from './useVisibleViewport.js'
 import { TemplateEditor } from './TaskMenu.jsx'
 import { savedFolders, savedGroups, inboxShown, SEARCH_AT } from '../lib/savedTasks.js'
 
-const pad = (n) => String(n).padStart(2, '0')
-const nowHHMM = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}` }
-const nice = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return `${h % 12 || 12}:${pad(m)} ${h < 12 ? 'AM' : 'PM'}` }
 const durText = (m) => (!m ? '' : m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${Math.floor(m / 60)}h`)
 
 // The two folders that aren't named by you: the Inbox, and saved tasks only.
 const INBOX = '\u0000inbox', SAVED = '\u0000saved'
 
-export default function SavedTasks({ templates = [], unscheduled = [], afterWork = [], inbox = [], onPlaceTemplate, onSchedule, onScheduleInbox = null, onInboxDone = null, onUpdate = null, onDelete = null, onAdd = null, categories = [], onClose }) {
+export default function SavedTasks({ templates = [], unscheduled = [], afterWork = [], inbox = [], onPlaceTemplate, onSchedule, onScheduleInbox = null, onInboxDone = null, onUpdate = null, onDelete = null, onAdd = null, categories = [], initialDate, onClose }) {
   const [pick, setPick] = useState(null)        // { kind: 'tpl'|'task'|'inbox', item }
-  const [other, setOther] = useState(false)     // choosing a different time
-  const [time, setTime] = useState(nowHHMM())
+  const viewport = useVisibleViewport()
   const [query, setQuery] = useState('')
   const [folder, setFolder] = useState('')      // '' = every folder
   const [filing, setFiling] = useState(false)   // choosing a folder for `pick`
@@ -55,11 +53,11 @@ export default function SavedTasks({ templates = [], unscheduled = [], afterWork
   const showLoose = !query && !shown && unscheduled.length > 0
   // Taken off today while you were still at work (Today.jsx, After work).
   const showAfterWork = !query && !shown && afterWork.length > 0
-  const place = (hhmm) => {
+  const place = (changes) => {
     if (!pick) return
-    if (pick.kind === 'tpl') onPlaceTemplate(pick.item, hhmm)
-    else if (pick.kind === 'inbox') onScheduleInbox?.(pick.item, hhmm)
-    else onSchedule(pick.item, hhmm)
+    if (pick.kind === 'tpl') onPlaceTemplate(pick.item, changes)
+    else if (pick.kind === 'inbox') onScheduleInbox?.(pick.item, changes)
+    else onSchedule(pick.item, changes)
     onClose()
   }
   const finish = () => { if (pick?.kind === 'inbox' && onInboxDone) { onInboxDone(pick.item); setPick(null) } }
@@ -76,7 +74,7 @@ export default function SavedTasks({ templates = [], unscheduled = [], afterWork
     onDelete(pick.item.id); setPick(null)
   }
   const Row = ({ kind, item }) => (
-    <button type="button" className="saved-row" data-testid="saved-row" onClick={() => { setPick({ kind, item }); setOther(false); setFiling(false); setTime(nowHHMM()) }}>
+    <button type="button" className="saved-row" data-testid="saved-row" onClick={() => { setPick({ kind, item }); setFiling(false) }}>
       <span className="saved-ico" style={{ background: item.color || '#C9D3DE' }}>{item.icon ? <Icon value={item.icon} size={16} color="#fff" /> : (item.text || item.title || '?').slice(0, 1).toUpperCase()}</span>
       <span className="saved-name">{item.text || item.title}</span>
       {(item.durationMins || item._dur) ? <span className="saved-dur">{durText(item.durationMins || item._dur)}</span> : null}
@@ -92,12 +90,21 @@ export default function SavedTasks({ templates = [], unscheduled = [], afterWork
     <TemplateEditor categories={categories} heading="New saved task" addLabel="Add to Saved tasks"
       onSave={tpl => onAdd({ ...tpl, folder: openFolder })} onClose={() => setMaking(false)} />
   )
+  if (pick && !filing) return (
+    <TaskSchedule title={name} initialDate={initialDate} durationMins={pick.item.durationMins || pick.item._dur}
+      onSave={place} onClose={() => setPick(null)} actions={
+        <div className="mind-links">
+          {pick.kind === 'inbox' && onInboxDone && <button type="button" className="mind-link" data-testid="saved-inbox-done" onClick={finish}>✓ Already done</button>}
+          {pick.kind === 'tpl' && onUpdate && <button type="button" className="mind-link" data-testid="saved-file" onClick={() => setFiling(true)}><InlineIcon id="folder" /> {pick.item.folder ? `In ${pick.item.folder}` : 'Put in a folder'}</button>}
+          {pick.kind === 'tpl' && onDelete && <button type="button" className="mind-link" data-testid="saved-remove" onClick={remove}>Remove from saved tasks</button>}
+        </div>
+      } />
+  )
   return (
-    <div className="mind-scrim" onClick={onClose} data-testid="saved-tasks">
-      <div className="mind-sheet song-sheet" role="dialog" aria-label="Saved tasks" onClick={e => e.stopPropagation()}>
+    <div className="mind-scrim" style={viewport} onClick={onClose} data-testid="saved-tasks">
+      <div className="mind-sheet song-sheet saved-sheet" role="dialog" aria-label="Saved tasks" onClick={e => e.stopPropagation()}>
         {!pick ? (<>
-          <div className="mind-ask">Saved tasks</div>
-          <div className="mind-sub">Tap one to put it on your day.</div>
+          <div className="saved-heading"><div className="mind-title">Saved tasks</div><button type="button" className="mind-link" onClick={onClose}>Close</button></div>
           {showSearch && (
             <input type="search" className="saved-search" data-testid="saved-search" placeholder="Search saved tasks"
               value={query} onChange={e => setQuery(e.target.value)} aria-label="Search saved tasks" />
@@ -112,7 +119,7 @@ export default function SavedTasks({ templates = [], unscheduled = [], afterWork
               ))}
             </div>
           )}
-          <div className="song-rows">
+          <div className="song-rows saved-rows">
             {showAfterWork && (
               <div className="saved-group" data-testid="saved-after-work">
                 <div className="app-sep"><InlineIcon id="moon" /> After work · back on your day when you get home, as many as fit before bed</div>
@@ -137,11 +144,10 @@ export default function SavedTasks({ templates = [], unscheduled = [], afterWork
             {showLoose && <div className="app-sep">On today, no time yet</div>}
             {showLoose && unscheduled.map(t => <Row key={t.id} kind="task" item={t} />)}
           </div>
-          <div className="mind-links">
+          <div className="mind-links saved-footer">
             {onAdd && <button type="button" className="saved-alt" data-testid="saved-new" onClick={() => setMaking(true)}>+ New saved task{openFolder ? ` in ${openFolder}` : ''}</button>}
-            <button type="button" className="rail-log" onClick={onClose}>Close</button>
           </div>
-        </>) : filing ? (<>
+        </>) : (<>
           <div className="mind-ask">{name}</div>
           <div className="mind-sub">Which folder?</div>
           <div className="saved-actions">
@@ -156,26 +162,6 @@ export default function SavedTasks({ templates = [], unscheduled = [], afterWork
             </div>
             <button type="button" className="saved-alt" onClick={() => setFiling(false)}>Back</button>
           </div>
-        </>) : (<>
-          <div className="mind-ask">{name}</div>
-          <div className="mind-sub">{pick.item.durationMins || pick.item._dur ? `${durText(pick.item.durationMins || pick.item._dur)}. ` : ''}When does it start?</div>
-          {other && (
-            <input type="time" className="rail-emo-input" data-testid="saved-time" value={time} onChange={e => setTime(e.target.value)} style={{ width: '100%', boxSizing: 'border-box', margin: '10px 0 2px', fontSize: 16 }} />
-          )}
-          <div className="saved-actions">
-            {!other
-              ? <button type="button" className="rail-log" data-testid="saved-now" onClick={() => place(nowHHMM())}>Start now</button>
-              : <button type="button" className="rail-log" data-testid="saved-at" disabled={!time} onClick={() => place(time)}>Put it at {time ? nice(time) : '…'}</button>}
-            {!other && <button type="button" className="saved-alt" data-testid="saved-other" onClick={() => setOther(true)}>Different time</button>}
-            {!other && pick.kind === 'inbox' && onInboxDone && <button type="button" className="saved-alt" data-testid="saved-inbox-done" onClick={finish}>✓ Already done</button>}
-            <button type="button" className="saved-alt" data-testid="saved-cancel" onClick={() => (other ? setOther(false) : setPick(null))}>{other ? 'Back' : 'Cancel'}</button>
-          </div>
-          {pick.kind === 'tpl' && !other && (onUpdate || onDelete) && (
-            <div className="mind-links">
-              {onUpdate && <button type="button" className="mind-link" data-testid="saved-file" onClick={() => setFiling(true)}><InlineIcon id="folder" /> {pick.item.folder ? `In ${pick.item.folder}` : 'Put in a folder'}</button>}
-              {onDelete && <button type="button" className="mind-link" data-testid="saved-remove" onClick={remove}>Remove from saved tasks</button>}
-            </div>
-          )}
         </>)}
       </div>
     </div>

@@ -516,6 +516,47 @@ export function addEpisode(episodes, effectId, { start, end = null, note = '', p
   // to the most recent span rather than whichever was appended last.
   return [ep, ...(episodes || [])].sort((a, b) => String(b.start).localeCompare(String(a.start)))
 }
+// Save one check-in, whether it came from a prompt or was logged directly.
+export function checkInRecords({ mood, condition, episodes = [], checkins = [], game, now = new Date(),
+  aboutAt, via, about, savePhotos = photos => photos || [] }) {
+  const out = {}
+  const retrospective = Number.isFinite(aboutAt)
+  const at = retrospective ? new Date(aboutAt) : now
+  const ts = at.toISOString()
+  const date = dayKey(at)
+  if (condition?.effectId && (retrospective || !isActive(episodes, condition.effectId))) {
+    out.episodes = addEpisode(episodes, condition.effectId, {
+      start: ts, end: retrospective ? ts : null, intensity: condition.intensity,
+      note: String(condition.note || '').trim(), photos: savePhotos(condition.photos),
+    })
+  }
+  if (mood?.mood != null) {
+    const note = String(mood.note || '').trim()
+    const entry = {
+      id: 'ci-' + now.getTime().toString(36) + (retrospective ? '-then' : ''), date, ts,
+      mood: mood.mood, energy: mood.energy ?? 3, emotions: mood.emotions || [], note, photos: savePhotos(mood.photos),
+      ...(mood.fine != null && mood.fine !== mood.mood ? { moodFine: mood.fine } : {}),
+      ...(mood.health != null ? { health: mood.health } : {}),
+      ...(via ? { via } : {}), ...(about ? { about } : {}),
+      ...(retrospective ? { retrospective: true } : {}),
+    }
+    out.checkins = [...checkins, entry]
+    if (game) {
+      const count = checkins.filter(c => c.date === date && !c.retrospective).length
+      if (retrospective && date !== dayKey(now)) out.game = awardPetals(game, 3)
+      else if (!retrospective && count === 0) {
+        const reward = applyCheckIn(game, { key: date, hasReflection: !!note })
+        out.game = reward.game
+        out.reward = { earned: reward.earned, leveledTo: reward.leveledTo }
+      } else if (!retrospective && count < 5) {
+        out.game = awardPetals(game, 3)
+        out.reward = { earned: 3, leveledTo: null }
+      }
+    }
+  }
+  return out
+}
+
 export function endEpisode(episodes, effectId, at = new Date()) {
   let done = false
   return (episodes || []).map(e => {

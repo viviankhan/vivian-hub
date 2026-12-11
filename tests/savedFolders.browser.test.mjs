@@ -72,8 +72,28 @@ await page.click('[data-testid="saved-file"]'); await page.waitForTimeout(200)
 await page.fill('[data-testid="saved-new-folder"]', 'Lab'); await page.click('[data-testid="saved-new-folder-add"]'); await page.waitForTimeout(300)
 ok('a saved task can go in a new folder', (await saved()).find(t => t.text === 'Run flow').folder === 'Lab')
 ok('the task shows its folder', /In Lab/.test(await page.locator('[data-testid="saved-file"]').textContent()))
-await page.click('[data-testid="saved-cancel"]'); await page.waitForTimeout(200)
-ok('a folder row shows: All and Lab', JSON.stringify(await page.$$eval('.saved-chip', e => e.map(x => x.textContent))) === '["All","📁 Lab"]')
+await page.getByTestId('task-schedule').getByRole('button', { name: 'Cancel', exact: true }).click(); await page.waitForTimeout(200)
+ok('a folder row shows: All and Lab', JSON.stringify(await page.$$eval('.saved-chip', e => e.map(x => x.textContent.trim()))) === '["All","Lab"]')
+// Simulate the visual viewport changing while the layout viewport stays put.
+await page.evaluate(() => {
+  Object.defineProperty(window.visualViewport, 'height', { configurable: true, value: 310 })
+  Object.defineProperty(window.visualViewport, 'offsetTop', { configurable: true, value: 100 })
+  window.visualViewport.dispatchEvent(new Event('resize'))
+})
+await page.locator('[data-testid="saved-search"]').focus()
+const fit = await page.evaluate(() => {
+  const search = document.querySelector('.saved-search').getBoundingClientRect()
+  const folder = document.querySelector('.saved-chip').getBoundingClientRect()
+  const folders = document.querySelector('.saved-folders').getBoundingClientRect()
+  const list = document.querySelector('.saved-rows').getBoundingClientRect()
+  return search.top >= 100 && search.bottom <= 410 && folder.bottom <= folders.bottom && folders.bottom <= list.top
+})
+ok('search and folder tabs stay visible above the keyboard', fit)
+await page.evaluate(() => {
+  delete window.visualViewport.height
+  delete window.visualViewport.offsetTop
+  window.visualViewport.dispatchEvent(new Event('resize'))
+})
 await page.click('[data-testid="saved-folder"]'); await page.waitForTimeout(200)
 ok('tapping a folder shows just its tasks', JSON.stringify(await names()) === '["Run flow"]', JSON.stringify(await names()))
 await page.fill('[data-testid="saved-search"]', 'gym')
@@ -88,7 +108,7 @@ await page.locator('[data-testid="saved-row"]', { hasText: 'Laundry' }).click();
 await page.click('[data-testid="saved-remove"]'); await page.waitForTimeout(300)
 ok('Remove takes it off the saved list', !(await saved()).some(t => t.text === 'Laundry') && !(await names()).includes('Laundry'))
 await page.locator('[data-testid="saved-row"]', { hasText: 'Run flow' }).click(); await page.waitForTimeout(200)
-await page.click('[data-testid="saved-now"]'); await page.waitForTimeout(500)
+await page.getByRole('button', { name: 'Start now', exact: true }).click(); await page.waitForTimeout(500)
 const placed = (await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_commitments')))).filter(c => c.text === 'Run flow')
 ok('a filed saved task still goes onto the day', placed.length === 2 && placed.some(c => /^11:00/.test(c.time)), JSON.stringify(placed))
 await ctx.close(); await browser.close(); server.close()

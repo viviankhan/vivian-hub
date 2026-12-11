@@ -1,0 +1,60 @@
+import { useMemo, useState } from 'react'
+import { MomentSheet, momentValues } from './DayRail.jsx'
+import { isActive } from '../lib/wellness.js'
+import useVisibleViewport from './useVisibleViewport.js'
+
+export default function PromptCheckIn({ title, reason, pastAt, testId, saveId, checkInProps, onSave, onLater, onNever,
+  laterId, neverId, laterLabel = 'Not now', neverLabel = 'Not today', children, extra, allowEmpty, scrimClass = '' }) {
+  const viewport = useVisibleViewport()
+  return (
+    <div className={`mind-scrim ${scrimClass}`} style={viewport}>
+      <div className="mind-sheet check-in-sheet" role="dialog" aria-modal="true" aria-label={title} data-testid={testId}>
+        <div className="mind-kicker">Check-in</div>
+        <div className="mind-title">{title}</div>
+        {reason && <div className="mind-sub">{reason}</div>}
+        {children}
+        <PromptMoments pastAt={pastAt} checkInProps={checkInProps} onSave={onSave} saveId={saveId} extra={extra} allowEmpty={allowEmpty} />
+        <div className="mind-links">
+          <button type="button" className="mind-link" data-testid={laterId} onClick={onLater}>{laterLabel}</button>
+          {onNever && <button type="button" className="mind-link" data-testid={neverId} onClick={onNever}>{neverLabel}</button>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function PromptMoments({ pastAt, checkInProps, onSave, saveId, extra, allowEmpty = false }) {
+  const [view, setView] = useState('now')
+  const [thenDraft, setThenDraft] = useState({})
+  const [nowDraft, setNowDraft] = useState({})
+  const { effects, episodes } = checkInProps
+  const byId = useMemo(() => new Map(effects.map(fx => [fx.id, fx])), [effects])
+  const past = Number.isFinite(pastAt)
+  const then = past && view === 'then'
+  const thenValues = momentValues(thenDraft)
+  const nowValues = momentValues(nowDraft)
+  const clash = nowValues.condition && isActive(episodes, nowValues.condition.effectId)
+  const ready = !clash && (allowEmpty || nowValues.mood || nowValues.condition || (past && (thenValues.mood || thenValues.condition)))
+  const log = () => {
+    const moments = []
+    if (past && (thenValues.mood || thenValues.condition)) moments.push({ ...thenValues, aboutAt: pastAt })
+    if (nowValues.mood || nowValues.condition) moments.push(nowValues)
+    onSave(moments)
+  }
+  return (
+    <>
+      {past && (
+        <div className="check-in-perspectives" role="group" aria-label="Which time are you checking in about?">
+          <button type="button" aria-pressed={then} className={then ? 'on' : ''} onClick={() => setView('then')}>About that time</button>
+          <button type="button" aria-pressed={!then} className={!then ? 'on' : ''} onClick={() => setView('now')}>Right now</button>
+        </div>
+      )}
+      {then && <div className="mind-sub">{new Date(pastAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</div>}
+      <MomentSheet key={then ? 'then' : 'now'} inSheet isToday={!then} retrospective={then} byId={byId} {...checkInProps}
+        draft={then ? thenDraft : nowDraft} onDraftChange={then ? setThenDraft : setNowDraft} />
+      {extra}
+      {clash && <div className="mind-sub" role="status">That condition is already running. Clear it from “Right now” before saving.</div>}
+      <button type="button" className="rail-log" data-testid={saveId} disabled={!ready} onClick={log}>Save check-in</button>
+    </>
+  )
+}

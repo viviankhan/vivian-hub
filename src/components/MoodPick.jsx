@@ -1,20 +1,6 @@
-// src/components/MoodPick.jsx
-// ─────────────────────────────────────────────────────────────
-// The mood picker, as one piece every prompt can use:
-//
-//   ☁  ☁  ☁  ☁  ☁          five clouds, no word under any of them
-//   low ────●──── high      one gradient you can slide along; the clouds
-//                           follow it, and tapping a cloud moves it
-//   [Sadness] [Anxiety] …   picking a cloud opens every feeling at once —
-//                           they say what KIND of low or high it is
-//   ＋ Why? (optional)       and one tap more for the words
-//
-// <MoodGradient> is the scale alone, for pickers that lay out their own
-// clouds (the day rail, the wellness tab).
-// ─────────────────────────────────────────────────────────────
+// The shared mood, health and energy scales used by the check-in fields.
 import { useState } from 'react'
-import { MoodCloud } from '../lib/critters.jsx'
-import { MOODS, MOOD_GRADIENT, ENERGY_GRADIENT, ENERGY, emotionsForMood } from '../lib/wellness.js'
+import { MOOD_GRADIENT, ENERGY_GRADIENT, ENERGY } from '../lib/wellness.js'
 
 // Where on the scale a mood sits: `fine` is anywhere from 1 to 5 (4.3 is a
 // little better than good); the cloud it belongs to is the nearest whole one.
@@ -83,55 +69,6 @@ export function EnergySlider({ value = null, onChange }) {
           onPointerDown={() => { if (value == null) onChange(3) }} />
         <span aria-hidden="true">drained</span><span aria-hidden="true">buzzing</span>
       </div>
-    </div>
-  )
-}
-
-// value: { mood, moodFine, health, emotions, note }   onChange(next)
-// options: the feelings on offer (wellness.selectableEmotions()).
-export default function MoodPick({ value, onChange, options = [], whyPlaceholder = 'Only if you want to say.', size = 46 }) {
-  const v = value || { mood: null, emotions: [], note: '' }
-  const [noting, setNoting] = useState(!!v.note)
-  const set = (patch) => onChange({ ...v, ...patch })
-  const toggle = (id) => {
-    const cur = v.emotions || []
-    set({ emotions: cur.includes(id) ? cur.filter(x => x !== id) : (cur.length < 4 ? [...cur, id] : cur) })
-  }
-  const fine = v.mood == null ? null : (v.moodFine ?? v.mood)
-  return (
-    <div className="mood-pick">
-      <div className="rail-moods" role="group" aria-label="Mood, low to high">
-        {MOODS.map(m => (
-          <button key={m.v} type="button" className={`rail-moodpick ${v.mood === m.v ? 'on' : ''}`}
-            aria-label={m.label} aria-pressed={v.mood === m.v} data-testid={`mood-${m.v}`}
-            onClick={() => set({ mood: m.v, moodFine: m.v })}>
-            <MoodCloud v={m.v} size={cloudSize(size, m.v, fine)} animate={v.mood === m.v} health={v.mood === m.v ? v.health : null} energy={v.mood === m.v ? (v.energy ?? null) : null} emotions={v.mood === m.v ? v.emotions : []} />
-          </button>
-        ))}
-      </div>
-      <MoodGradient value={fine} onChange={(f) => set({ mood: cloudOf(f), moodFine: f })} />
-      {v.mood != null && (
-        <>
-          <HealthSlider value={v.health ?? null} onChange={(h) => set({ health: h })} />
-          <EnergySlider value={v.energy ?? null} onChange={(e) => set({ energy: e })} />
-          <div className="rail-emos" data-testid="sub-moods">
-            {emotionsForMood(options, v.mood).map(e => {
-              const on = (v.emotions || []).includes(e.id)
-              return (
-                <button key={e.id} type="button" className={`rail-emo ${on ? 'on' : ''}`} aria-pressed={on}
-                  style={on ? { borderColor: e.color, background: `color-mix(in srgb, ${e.color} 16%, #fff)` } : undefined}
-                  onClick={() => toggle(e.id)}>
-                  <span className="rail-emo-dot" style={{ background: e.color }} />{e.name}
-                </button>
-              )
-            })}
-          </div>
-          {!noting
-            ? <button type="button" className="rail-addnote" data-testid="mood-why" onClick={() => setNoting(true)}>＋ Why? (optional)</button>
-            : <textarea className="rail-note" autoFocus rows={2} value={v.note || ''} placeholder={whyPlaceholder}
-                onChange={e => set({ note: e.target.value })} />}
-        </>
-      )}
     </div>
   )
 }

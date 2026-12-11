@@ -9,7 +9,7 @@
 //     question is due:
 //
 //       <MorningPrompt>/<MorningSession>  you're up — ten minutes with the mantra
-//       <BodySheet>                  you were up very late — what kept you up?
+//       <PromptCheckIn>                   a shared mood and condition check-in
 //       <FeelingSheet>                    you missed something / got in late — how do you feel?
 //       <MindCard>                        Bloom's read (manic · depressive · mixed · stable), with its reasons
 //
@@ -19,8 +19,7 @@
 // ─────────────────────────────────────────────────────────────
 import { nextQuote, daySignals } from '../lib/blobSays.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import MoodPick from './MoodPick.jsx'
-import { MomentSheet } from './DayRail.jsx'
+import PromptCheckIn from './PromptCheckIn.jsx'
 import { savePhotos } from '../lib/photos.js'
 import { nudgeFor, sleepPlan, bodyAskFor, appAskFor } from '../lib/mind.js'
 import { setSleepPlan, setWakeAlarm } from '../lib/storage.js'
@@ -43,7 +42,7 @@ import { webSyncAvailable, getWebSource, saveWebSource, fetchWebVisits, webStatu
 import { WebConnect, MusicConnect } from './Connections.jsx'
 import { SONG_STATES, fetchRecent, mergePlays, musicByDay, songSigns, suggestTags, fetchListens, readFrom, fetchNowPlaying, pickNowPlaying } from '../lib/music.js'
 import { setFeel, normalizeFeels, feelSummary, normalizeChoices, normalizeArt, makeChoice, ownMatch, setArt } from '../lib/songFeel.js'
-import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions, startEpisode, isActive, endEpisode, setEpisodeIntensity, makeEffect, makeEmotion, applyCheckIn, awardPetals } from '../lib/wellness.js'
+import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions, endEpisode, makeEffect, makeEmotion, checkInRecords } from '../lib/wellness.js'
 import {
   buildMarks, findNight, recentNights, isLateNight, lateStreak, usualBedOffset, fixedNight, withNightFixes,
   justWoke, dayKeyOf, shiftDay, atHour, fmtClock, fmtOffset, srcWord, clockOffsetMins,
@@ -273,15 +272,6 @@ export function useMindWatch({
   }, [mind, askNight, lates, misses, snoozedUntil, now, rules])
 
   const markAnswered = useCallback((keys) => saveMind(m => ({ ...m, answered: { ...m.answered, ...Object.fromEntries(keys.map(k => [k, Date.now()])) } })), [saveMind])
-  const logFeeling = useCallback((p, { mood, moodFine, health, emotions = [], note = '' }) => {
-    if (mood == null || !persistCheckins) return
-    const at = new Date()
-    persistCheckins([...(checkins || []), {
-      id: 'ci-' + at.getTime().toString(36), date: p.date || dayKeyOf(at.getTime()), mood, ...(moodFine != null && moodFine !== mood ? { moodFine } : {}), ...(health != null ? { health } : {}), energy: 3,
-      emotions, note: String(note || '').trim(), photos: [], ts: at.toISOString(), via: p.kind, about: promptAbout(p),
-    }])
-  }, [checkins, persistCheckins])
-  const answerFeeling = useCallback((p, value) => { logFeeling(p, value); markAnswered(p.keys) }, [logFeeling, markAnswered])
   // ── Something that keeps not happening ───────────────────────
   // A repeating task (a meal especially) not done on most of its recent days:
   // asked about once a week, with the days it saw (lib/patterns.js).
@@ -628,21 +618,27 @@ export function useMindWatch({
   const careWeekView = useMemo(() => weekView({ facts: careWeek, nights }), [careWeek, nights])
 
   const fxList = effects && effects.length ? effects : DEFAULT_EFFECTS
-  const saveCheckIn = (picked, ask) => {
-    const isNight = ask.kind === 'night'
-    const out = bodyRecords({
-      ...picked, today, episodes, checkins, game, savePhotos,
-      via: isNight ? 'night' : 'body',
-      about: isNight ? promptAbout(ask) : undefined,
-    })
-    if (out.episodes) persistEpisodes(out.episodes)
-    if (out.checkins && persistCheckins) persistCheckins(out.checkins)
-    if (out.game && persistGame) persistGame(out.game)
-    markAnswered(ask.keys)
+  const saveCheckIn = (moments, ask) => {
+    const stamp = new Date()
+    let nextEpisodes = episodes, nextCheckins = checkins, nextGame = game
+    for (const moment of moments) {
+      const out = checkInRecords({
+        ...moment, now: stamp, episodes: nextEpisodes, checkins: nextCheckins, game: nextGame, savePhotos,
+        via: ask.key?.startsWith('body:') ? 'body' : ask.kind,
+        about: ask.about ?? (ask.key?.startsWith('body:') ? undefined : promptAbout(ask)),
+      })
+      nextEpisodes = out.episodes ?? nextEpisodes
+      nextCheckins = out.checkins ?? nextCheckins
+      nextGame = out.game ?? nextGame
+    }
+    if (nextEpisodes !== episodes) persistEpisodes?.(nextEpisodes)
+    if (nextCheckins !== checkins) persistCheckins?.(nextCheckins)
+    if (nextGame !== game) persistGame?.(nextGame)
+    if (ask.keys) markAnswered(ask.keys)
   }
   const checkInProps = {
-    options, effects: fxList, episodes,
-    onEndEffect: (id) => persistEpisodes(endEpisode(episodes, id)),
+    emotions: options, effects: fxList, episodes,
+    onEndEffect: (id) => persistEpisodes?.(endEpisode(episodes, id)),
     onAddEffect: persistEffects ? (draft) => { if (draft && (draft.name || '').trim()) persistEffects([...fxList, makeEffect(draft)]) } : undefined,
     onDeleteEffect: persistEffects ? (id) => persistEffects(fxList.map(f => (f.id === id ? { ...f, hidden: true } : f))) : undefined,
     onAddEmotion: persistEmotionPrefs ? (name, color) => {
@@ -655,28 +651,31 @@ export function useMindWatch({
       persistEmotionPrefs({ custom: prefs.custom || [], hidden: [...new Set([...(prefs.hidden || []), id])] })
     } : undefined,
   }
-  const nightCheckIn = (ask, later) => (
-    <BodySheet key={ask.key} ask={ask} {...checkInProps}
-      onLog={(picked) => saveCheckIn(picked, ask)}
-      onLater={later} onNever={() => markAnswered(ask.keys)} />
-  )
+  const snooze = () => setSnoozedUntil(Date.now() + SNOOZE_MS)
+  const promptSheet = (ask) => {
+    const onSave = (moments) => saveCheckIn(moments, ask)
+    const onNever = () => markAnswered(ask.keys)
+    if (ask.kind === 'night') {
+      const at = ask.night.bedMs || ask.night.lastSeenMs
+      const reason = at ? `${ask.night.bedSrc === 'you' ? 'You logged bedtime at' : 'Last sign of activity:'} ${fmtClock(at)}.` : 'Activity was recorded overnight.'
+      return <PromptCheckIn key={ask.key} title="Last night" reason={reason} pastAt={at || undefined}
+        testId="night-sheet" saveId="night-save" checkInProps={checkInProps}
+        onSave={onSave} onLater={snooze} onNever={onNever} neverId="night-never" neverLabel="Don’t ask about last night" />
+    }
+    return <FeelingSheet key={ask.key} prompt={ask} today={today} checkInProps={checkInProps} onSave={onSave}
+      onDid={items => { for (const item of items) { try { markDone?.(item) } catch {} } markAnswered(items.map(item => item.key)) }}
+      onLater={snooze} onNever={onNever} />
+  }
 
   let overlay = null
   if (session) overlay = <MorningSession mantra={rules.mantra} minutes={rules.morningMins} music={rules.music} onDone={doneMorning} onClose={() => setSession(false)} />
   else if (morningDue) overlay = <MorningPrompt minutes={rules.morningMins} onBegin={beginMorning} onSkip={skipMorning} />
-  else if (nightBegun && nightAsk && prompt) {
-    // Tapped "Zzz": what Bloom was already waiting to ask comes first.
-    const later = () => setSnoozedUntil(Date.now() + SNOOZE_MS)
-    overlay = prompt.kind === 'night'
-      ? nightCheckIn(prompt, later)
-      : <FeelingSheet key={prompt.key} prompt={prompt} today={today} options={options} onDid={(items) => { for (const i of items) { try { markDone?.(i) } catch {} } markAnswered(items.map(i => i.key)) }} onSave={(v) => answerFeeling(prompt, v)} onLater={later} onNever={() => markAnswered(prompt.keys)} />
-  }
+  else if (nightBegun && nightAsk && prompt) overlay = promptSheet(prompt)
   else if (nightBegun && nightAsk) {
-    // Then the evening check-in. Skipping it goes on to the recap.
-    const bed = { kind: 'bedtime', key: `bedcheck:${nightBegun}`, keys: [`bedcheck:${nightBegun}`], reason: '', date: nightBegun }
-    overlay = <NudgeSheet key={bed.key} nudge={bed} options={options} skipOnly
-      onSave={(v) => { logFeeling(bed, v); setNightAsk(false) }}
-      onLater={() => setNightAsk(false)} onNever={() => setNightAsk(false)} />
+    const bed = { kind: 'bedtime', key: `bedcheck:${nightBegun}`, keys: [`bedcheck:${nightBegun}`] }
+    overlay = <PromptCheckIn key={bed.key} title="How are you, right now?" testId="nudge-sheet" saveId="nudge-save"
+      checkInProps={checkInProps} laterId="nudge-skip" laterLabel="Skip"
+      onSave={moments => { saveCheckIn(moments, bed); setNightAsk(false) }} onLater={() => setNightAsk(false)} />
   }
   else if (recap && nightDate && (nightOpen || nightBegun || nightForced)) {
     const shut = () => { setNightOpen(null); setNightForced(false); setNightBegun(null); setNightAsk(false) }
@@ -688,28 +687,19 @@ export function useMindWatch({
       alarm={rules.alarmShortcut && upNext ? { name: rules.alarmShortcut, label: upNext.label } : null}
       onClose={shut} />
   }
-  else if (prompt && !blocked) {
-    const later = () => setSnoozedUntil(Date.now() + SNOOZE_MS)
-    overlay = prompt.kind === 'night'
-      ? nightCheckIn(prompt, later)
-      : <FeelingSheet key={prompt.key} prompt={prompt} today={today} options={options} onDid={(items) => { for (const i of items) { try { markDone?.(i) } catch {} } markAnswered(items.map(i => i.key)) }} onSave={(v) => answerFeeling(prompt, v)} onLater={later} onNever={() => markAnswered(prompt.keys)} />
-  }
+  else if (prompt && !blocked) overlay = promptSheet(prompt)
 
   if (!overlay && patternAsk && !blocked && !morningDue && !session) {
-    overlay = <PatternSheet key={patternAsk.key} ask={patternAsk} today={today} options={options}
+    overlay = <PatternSheet key={patternAsk.key} ask={patternAsk} today={today} checkInProps={checkInProps}
       onDid={() => { for (const m of patternAsk.misses) { const t = patternAsk.slot ? m.task : m; if (t) { try { markDone?.(t) } catch {} } } markAnswered(patternAsk.keys) }}
-      onSave={(v) => { if (v && v.mood != null) logFeeling({ kind: 'pattern', ...patternAsk, date: today }, v); markAnswered(patternAsk.keys) }}
-      onLater={() => setSnoozedUntil(Date.now() + SNOOZE_MS)}
-      onNever={() => markAnswered([...patternAsk.keys, `pattern:${patternAsk.id}:off`])} />
+      onSave={moments => saveCheckIn(moments, { ...patternAsk, kind: 'pattern' })}
+      onLater={snooze} onNever={() => markAnswered([...patternAsk.keys, `pattern:${patternAsk.id}:off`])} />
   }
-  // A check-in Bloom asks for is a screen of its own, the same as its other
-  // questions: it waits its turn behind them, and stays until you answer it,
-  // put it off, or say not today.
   if (!overlay && nudge && !blocked && !morningDue && !session) {
-    const done = () => { setAskedIn(false); markAnswered(nudge.keys) }
-    overlay = <NudgeSheet key={nudge.key} nudge={nudge} options={options}
-      onSave={(v) => { logFeeling(nudge, v); done() }}
-      onLater={() => { setAskedIn(false); setSnoozedUntil(Date.now() + SNOOZE_MS) }}
+    overlay = <PromptCheckIn key={nudge.key} title="How are you, right now?" reason={nudge.reason} pastAt={nudge.aboutAt}
+      testId="nudge-sheet" saveId="nudge-save" laterId="nudge-later" neverId="nudge-never" checkInProps={checkInProps}
+      onSave={moments => { saveCheckIn(moments, nudge); setAskedIn(false) }}
+      onLater={() => { setAskedIn(false); snooze() }}
       onNever={() => { setAskedIn(false); markAnswered([...nudge.keys, `nudge:${today}:off`]) }} />
   }
   if (!overlay && appAsk && !blocked && !morningDue && !session) {
@@ -740,9 +730,9 @@ export function useMindWatch({
     overlay = <NightReport read={read} today={today} lastNight={lastNight} use={usage[today] || null} songs={music[today] || null} onClose={close} />
   }
   if (!overlay && bodyAsk && !blocked && !morningDue && !session) {
-    overlay = <BodySheet key={bodyAsk.key} ask={bodyAsk} {...checkInProps}
-      onLog={(picked) => saveCheckIn(picked, bodyAsk)}
-      onLater={() => setSnoozedUntil(Date.now() + SNOOZE_MS)}
+    overlay = <PromptCheckIn key={bodyAsk.key} title="How are you, mind and body?" reason={bodyAsk.reason} pastAt={bodyAsk.aboutAt}
+      testId="body-sheet" saveId="body-save" laterId="body-later" neverId="body-never" checkInProps={checkInProps}
+      onSave={moments => saveCheckIn(moments, bodyAsk)} onLater={snooze}
       onNever={() => markAnswered([...bodyAsk.keys, `body:${today}:off`])} />
   }
 
@@ -817,7 +807,7 @@ export function useMindWatch({
     lb: mind.listenbrainz?.user || '', note: musicNote, sync: syncMusic,
     save: (lb) => saveMind(m => ({ ...m, listenbrainz: { user: lb } })),
   } : null
-  return { card, overlay, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, badges: badges || {}, bedtime, sleepPlan: plan, lateFacts, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
+  return { card, overlay, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, badges: badges || {}, bedtime, sleepPlan: plan, lateFacts, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
 }
 
 // Open the card's own settings at one group ('ask' | 'night' | 'morning' |
@@ -855,67 +845,6 @@ function AppAskSheet({ ask, before, onSave, onSkip, onLater, onNever }) {
           <button type="button" className="mind-link" onClick={onSkip}>Skip this one</button>
           <button type="button" className="mind-link" onClick={onLater}>Not now</button>
           <button type="button" className="mind-link" onClick={onNever}>Not today</button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// What the body check writes, the same records the cloud on Today writes: a
-// running condition for the body (with its words, photos and strength), and a
-// check-in for the mood, paid the same as one from the cloud. Returns only the
-// lists that changed.
-export function bodyRecords({ mood, condition, today, episodes = [], checkins = [], game = null, now = new Date(), savePhotos = (p) => p || [], via = 'body', about }) {
-  const out = {}
-  if (condition && condition.effectId) {
-    const id = condition.effectId
-    let next = startEpisode(episodes, id, now, String(condition.note || '').trim(), savePhotos(condition.photos))
-    if (condition.intensity) next = setEpisodeIntensity(next, id, condition.intensity)
-    if (next !== episodes) out.episodes = next
-  }
-  if (mood && mood.mood != null) {
-    const entry = {
-      id: 'ci-' + now.getTime().toString(36), date: today, mood: mood.mood,
-      ...(mood.fine != null && mood.fine !== mood.mood ? { moodFine: mood.fine } : {}), ...(mood.health != null ? { health: mood.health } : {}),
-      energy: mood.energy != null ? Math.round(mood.energy * 10) / 10 : 3,
-      emotions: mood.emotions || [], note: String(mood.note || '').trim(), photos: savePhotos(mood.photos),
-      ts: now.toISOString(), via, ...(about ? { about } : {}),
-    }
-    const before = (checkins || []).filter(c => c.date === today).length
-    out.checkins = [...(checkins || []), entry]
-    if (game) {
-      if (before === 0) out.game = applyCheckIn(game, { key: today, hasReflection: entry.note.length > 0 }).game
-      else if (before < 5) out.game = awardPetals(game, 3)
-    }
-  }
-  return out
-}
-
-// ── Mind and body, after a low mood or a rough day ─────────────
-// The cloud's own sheet from Today (DayRail.jsx MomentSheet), held in a sheet
-// of Bloom's: tap a cloud, tap a condition, log both at once. Either one alone
-// is enough, and nothing is required.
-export function BodySheet({ ask, options, effects, episodes, onLog, onEndEffect, onAddEffect, onDeleteEffect, onAddEmotion, onDeleteEmotion, onLater, onNever }) {
-  const byId = useMemo(() => new Map(effects.map(f => [f.id, f])), [effects])
-  const night = ask.night
-  const title = night ? 'How are you, right now?' : 'How are you, mind and body?'
-  const reason = night
-    ? (night.noSleep ? 'Last sign of activity: overnight.' : `Last sign of activity: ${fmtClock(night.bedMs)}.`)
-    : ask.reason
-  return (
-    <div className="mind-scrim">
-      <div className="mind-sheet" role="dialog" aria-label={title} data-testid={night ? 'night-sheet' : 'body-sheet'}>
-        <div className="mind-kicker">Check-in</div>
-        <div className="mind-title">{title}</div>
-        {reason && <div className="mind-sub" data-testid="body-reason">{reason}</div>}
-        <div style={{ height: 10 }} />
-        <MomentSheet inSheet onClose={onLater} onLog={onLog} timed={false} isToday dayName="today"
-          emotions={options} onAddEmotion={onAddEmotion} onDeleteEmotion={onDeleteEmotion}
-          effects={effects} episodes={episodes} byId={byId}
-          onEndEffect={onEndEffect} onAddEffect={onAddEffect} onDeleteEffect={onDeleteEffect} />
-        <div className="mind-links">
-          <button type="button" className="mind-link" data-testid={night ? 'night-later' : 'body-later'} onClick={onLater}>Not now</button>
-          <button type="button" className="mind-link" data-testid={night ? 'night-never' : 'body-never'} onClick={onNever}>{night ? 'Don’t ask about last night' : 'Not today'}</button>
         </div>
       </div>
     </div>
@@ -1184,23 +1113,24 @@ function NightReport({ read, today, lastNight, use, songs, onClose }) {
 }
 
 // ── "How do you feel about it?" ────────────────────────────────
-function FeelingSheet({ prompt, today, options, onSave, onDid, onLater, onNever }) {
-  const [value, setValue] = useState({ mood: null, emotions: [], note: '' })
+function FeelingSheet({ prompt, today, checkInProps, onSave, onDid, onLater, onNever }) {
   const miss = prompt.kind === 'miss'
   const items = miss ? prompt.items : [prompt.item]
   const first = items[0]
   const when = (t) => `${dayName(dayKeyOf(t.startMs), today)} ${fmtClock(t.startMs)}`
   const manyDays = new Set(items.map(i => dayKeyOf(i.startMs))).size > 1
   const shortDay = (ms) => (dayKeyOf(ms) === today ? 'Today' : new Date(ms).toLocaleDateString('en-US', { weekday: 'short' }))
+  const title = miss
+    ? (items.length === 1 ? `${first.title} wasn’t ticked off.` : `${items.length} tasks weren’t ticked off.`)
+    : `You got to ${first.title} ${first.lateMins} min late.`
+  const reason = miss
+    ? `${items.some(i => i.study) ? 'Skipped' : 'Missed'}${manyDays ? '' : ` · ${when(first)}`}`
+    : `Planned for ${fmtClock(first.startMs)}. Arrived at ${fmtClock(first.arrivedMs)}.`
   return (
-    <div className="mind-scrim">
-      <div className="mind-sheet" role="dialog" aria-label={miss ? 'Something you missed' : 'You were late'} data-testid={miss ? 'miss-sheet' : 'late-sheet'}>
-        <div className="mind-kicker">{miss ? (items.some(i => i.study) ? 'Skipped' : 'Missed') : 'Late'}{manyDays ? '' : ` · ${when(first)}`}</div>
-        <div className="mind-title">
-          {miss
-            ? (items.length === 1 ? `${first.title} didn’t happen.` : `${items.length} things didn’t happen.`)
-            : `You got to ${first.title} ${first.lateMins} min late.`}
-        </div>
+    <PromptCheckIn title={title} reason={reason} pastAt={miss ? Math.max(...items.map(item => item.startMs)) : first.arrivedMs}
+      testId={miss ? 'miss-sheet' : 'late-sheet'} saveId="feeling-save" laterId="feeling-later" neverId="feeling-never"
+      checkInProps={checkInProps} onSave={onSave} onLater={onLater} onNever={onNever}
+      neverLabel={`Don’t ask about ${items.length > 1 ? 'these' : 'this'}`}>
         {miss && items.length > 1 && (
           <ul className="mind-list">
             {items.slice(0, 6).map(i => <li key={i.key}><span>{manyDays ? `${shortDay(i.startMs)} ` : ''}{fmtClock(i.startMs)}</span><b>{i.title}</b>
@@ -1213,96 +1143,36 @@ function FeelingSheet({ prompt, today, options, onSave, onDid, onLater, onNever 
             ✓ {items.length === 1 ? 'It did happen' : 'They all happened'} — tick {items.length === 1 ? 'it' : 'them'} off
           </button>
         )}
-        {!miss && <div className="mind-sub">Planned for {fmtClock(first.startMs)}; Bloom saw you arrive at {fmtClock(first.arrivedMs)}.</div>}
-        <div className="mind-ask">How do you feel about it?</div>
-        <MoodPick value={value} onChange={setValue} options={options} whyPlaceholder="What got in the way? (only if you want to)" />
-        <button type="button" className="rail-log" data-testid="feeling-save" disabled={value.mood == null} onClick={() => onSave(value)}>
-          {value.mood == null ? 'Pick a cloud' : 'Save'}
-        </button>
-        <div className="mind-links">
-          <button type="button" className="mind-link" data-testid="feeling-later" onClick={onLater}>Not now</button>
-          <button type="button" className="mind-link" data-testid="feeling-never" onClick={onNever}>Don’t ask about {items.length > 1 ? 'these' : 'this'}</button>
-        </div>
-      </div>
-    </div>
+    </PromptCheckIn>
   )
 }
 
-// ── Something that keeps not happening ─────────────────────────
-// Says what was recorded: the days it wasn't ticked, and any condition logged
-// on two or more of them. Then asks whether it happened. "I had it" ticks
-// those days off; "I've been skipping it" asks how you are, if you want to say.
-function PatternSheet({ ask, today, options, onDid, onSave, onLater, onNever }) {
-  const [skipping, setSkipping] = useState(false)
-  const [value, setValue] = useState({ mood: null, emotions: [], note: '' })
+// A pattern in the log gives the check-in context and a way to correct it.
+function PatternSheet({ ask, today, checkInProps, onDid, onSave, onLater, onNever }) {
   const n = ask.misses.length
-  // A breakfast or lunch with nothing that says you had it (lib/meals.js),
-  // rather than a task left unticked.
   const slot = !!ask.slot
   const meal = String(ask.title || '').toLowerCase()
-  const dayOf = (date) => (date === today ? 'Today' : new Date(date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }))
-  const short = (date) => (date === today ? 'today' : new Date(date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short' }))
+  const title = slot ? `No ${meal} recorded on ${n} of your last ${ask.of} days.` : `${ask.title} wasn’t ticked off on ${n} of its last ${ask.of} days.`
+  const dayOf = date => date === today ? 'Today' : new Date(date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+  const short = date => date === today ? 'today' : new Date(date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short' })
+  const pastAt = Math.max(...ask.misses.map(m => m.startMs ?? m.task?.startMs).filter(Number.isFinite))
   return (
-    <div className="mind-scrim">
-      <div className="mind-sheet" role="dialog" aria-label={`${ask.title}, the last ${ask.of} days`} data-testid="pattern-sheet">
-        <div className="mind-kicker">{slot ? `The last ${ask.of} days` : `The last ${ask.of} times`}</div>
-        <div className="mind-title">{slot ? `No ${meal} recorded on ${n} of your last ${ask.of} days.` : `${ask.title} wasn’t ticked off on ${n} of its last ${ask.of} days.`}</div>
-        <ul className="mind-list" data-testid="pattern-days">
-          {ask.misses.map(m => <li key={m.key || m.date}><span>{dayOf(m.date)}</span>{!slot && <b>{fmtClock(m.startMs)}</b>}</li>)}
-        </ul>
-        {slot && <div className="mind-sub" data-testid="pattern-how">Bloom counts a meal when you tick it off, when your places log eating out, or when you write that you had it.</div>}
-        {ask.meal && ask.clockTicked > 0 && (
-          <div className="mind-sub" data-testid="pattern-clock">The timeline ticked it by the clock on {ask.clockTicked === n ? (n === 1 ? 'that day' : 'all of those days') : `${ask.clockTicked} of those days`}. For a meal, Bloom only counts your own tick.</div>
-        )}
-        {ask.conditions.length > 0 && (
-          <div className="mind-sub" data-testid="pattern-conditions">Also logged on those days: {ask.conditions.map(c => `${c.name} (${c.dates.map(short).join(', ')})`).join('; ')}.</div>
-        )}
-        {!skipping ? (
-          <>
-            <div className="mind-ask">{slot ? `Did you have ${meal} on those days?` : 'Did you have it on those days?'}</div>
-            <button type="button" className="mind-did wide" data-testid="pattern-did" onClick={onDid}>{slot && ask.noTask ? '✓ Yes, I didn’t log it' : '✓ I had it. Tick them off'}</button>
-            <button type="button" className="rail-log" data-testid="pattern-skipping" onClick={() => setSkipping(true)}>No, I’ve been skipping it</button>
-          </>
-        ) : (
-          <>
-            <div className="mind-ask">How are you doing?</div>
-            <MoodPick value={value} onChange={setValue} options={options} whyPlaceholder="What’s been getting in the way? (only if you want to)" />
-            <button type="button" className="rail-log" data-testid="pattern-save" onClick={() => onSave(value)}>
-              {value.mood == null ? 'Done' : 'Save'}
-            </button>
-          </>
-        )}
-        <div className="mind-links">
-          <button type="button" className="mind-link" data-testid="pattern-later" onClick={onLater}>Not now</button>
-          <button type="button" className="mind-link" data-testid="pattern-never" onClick={onNever}>Don’t ask about {slot ? meal : ask.title}</button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// ── A check-in Bloom asked for ─────────────────────────────────
-function NudgeSheet({ nudge, options, onSave, onLater, onNever, skipOnly = false }) {
-  const [value, setValue] = useState({ mood: null, emotions: [], note: '' })
-  return (
-    <div className="mind-scrim">
-      <div className="mind-sheet" role="dialog" aria-label="Check in" data-testid="nudge-sheet">
-        <div className="mind-kicker">{nudge.talk ? 'It’s late' : 'Check-in'}</div>
-        <div className="mind-title">{nudge.talk ? 'Still up. Want to talk about it?' : 'How are you, right now?'}</div>
-        {nudge.reason && <div className="mind-sub" data-testid="nudge-reason">{nudge.reason}{nudge.talk ? '' : ' Bloom is asking so you don’t have to remember to.'}</div>}
-        <div style={{ height: 8 }} />
-        <MoodPick value={value} onChange={setValue} options={options} whyPlaceholder={nudge.talk ? 'What’s keeping you up?' : 'Anything about it? (only if you want to)'} />
-        <button type="button" className="rail-log" data-testid="nudge-save" disabled={value.mood == null} onClick={() => onSave(value)}>
-          {value.mood == null ? 'Pick a cloud' : 'Save'}
-        </button>
-        <div className="mind-links">
-          {skipOnly ? <button type="button" className="mind-link" data-testid="nudge-skip" onClick={onLater}>Skip</button> : <>
-            <button type="button" className="mind-link" data-testid="nudge-later" onClick={onLater}>Not now</button>
-            <button type="button" className="mind-link" data-testid="nudge-never" onClick={onNever}>Not today</button>
-          </>}
-        </div>
-      </div>
-    </div>
+    <PromptCheckIn title={title} pastAt={pastAt} checkInProps={checkInProps}
+      testId="pattern-sheet" saveId="pattern-save" laterId="pattern-later" neverId="pattern-never"
+      onSave={onSave} onLater={onLater} onNever={onNever} neverLabel={`Don’t ask about ${slot ? meal : ask.title}`}>
+      <ul className="mind-list" data-testid="pattern-days">
+        {ask.misses.map(m => <li key={m.key || m.date}><span>{dayOf(m.date)}</span>{!slot && <b>{fmtClock(m.startMs)}</b>}</li>)}
+      </ul>
+      {ask.meal && ask.clockTicked > 0 && (
+        <div className="mind-sub" data-testid="pattern-clock">The timeline ticked it by the clock on {ask.clockTicked === n ? (n === 1 ? 'that day' : 'all of those days') : `${ask.clockTicked} of those days`}.</div>
+      )}
+      {ask.conditions.length > 0 && (
+        <div className="mind-sub" data-testid="pattern-conditions">Also logged on those days: {ask.conditions.map(c => `${c.name} (${c.dates.map(short).join(', ')})`).join(', ')}.</div>
+      )}
+      <button type="button" className="mind-did wide" data-testid="pattern-did" onClick={onDid}>
+        {slot && ask.noTask ? '✓ I did have it' : '✓ I had it. Tick them off'}
+      </button>
+    </PromptCheckIn>
   )
 }
 

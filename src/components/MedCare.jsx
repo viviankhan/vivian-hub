@@ -11,7 +11,7 @@
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useState } from 'react'
 import { InlineIcon } from './IconPicker.jsx'
-import { MOODS } from '../lib/wellness.js'
+import PromptCheckIn from './PromptCheckIn.jsx'
 import { loadLifelog, snapshot, medAlerts, clearMedAlert, setDayNote, getDayNote } from '../lib/lifelog.js'
 import { useLifelogVersion } from './DayNote.jsx'
 
@@ -20,52 +20,47 @@ export function announceMedSkip(detail) {
   try { window.dispatchEvent(new CustomEvent(MED_SKIPPED_EVENT, { detail })) } catch {}
 }
 
-export function MedSkipSheet() {
+export function MedSkipSheet({ checkInProps, saveCheckIn }) {
   const [skip, setSkip] = useState(null)   // { taskId, date, title }
-  const [mood, setMood] = useState(null)
-  const [text, setText] = useState('')
   useEffect(() => {
     const h = (e) => {
       const d = e.detail || {}
       if (!d.taskId || !d.date) return
-      setSkip(d); setMood(null); setText('')
-      getDayNote(d.date, d.taskId).then(n => { if (n) { setMood(n.mood || null); setText(n.text || '') } }).catch(() => {})
+      setSkip(d)
     }
     window.addEventListener(MED_SKIPPED_EVENT, h)
     return () => window.removeEventListener(MED_SKIPPED_EVENT, h)
   }, [])
   if (!skip) return null
-  const close = () => setSkip(null)
-  const save = () => {
-    setDayNote(skip.date, skip.taskId, { skipped: true, mood, text: text.trim() }, { title: skip.title }).catch(() => {})
-    close()
+  return <MedSkipCheckIn key={`${skip.date}:${skip.taskId}`} skip={skip} onClose={() => setSkip(null)}
+    checkInProps={checkInProps} saveCheckIn={saveCheckIn} />
+}
+
+function MedSkipCheckIn({ skip, checkInProps, saveCheckIn, onClose }) {
+  const [text, setText] = useState(null)
+  const [previous, setPrevious] = useState(null)
+  useEffect(() => {
+    let live = true
+    getDayNote(skip.date, skip.taskId).then(note => { if (live) setPrevious(note) }).catch(() => {})
+    return () => { live = false }
+  }, [skip.date, skip.taskId])
+  const save = moments => {
+    const mood = moments.find(m => !m.aboutAt && m.mood)?.mood ?? moments.find(m => m.mood)?.mood
+    setDayNote(skip.date, skip.taskId, {
+      skipped: true, ...(mood ? { mood: mood.mood } : {}), text: (text ?? previous?.text ?? '').trim(),
+    }, { title: skip.title }).catch(() => {})
+    saveCheckIn(moments, { kind: 'med', about: `Skipped ${skip.title || 'medication'}` })
+    onClose()
   }
-  const justMark = () => { setDayNote(skip.date, skip.taskId, { skipped: true }, { title: skip.title }).catch(() => {}); close() }
-  return (
-    <div onClick={justMark} style={{ position:'fixed', inset:0, background:'rgba(20,28,38,.45)', zIndex:700, display:'flex', alignItems:'flex-end', justifyContent:'center' }}>
-      <div onClick={e => e.stopPropagation()} data-testid="med-skip-sheet"
-        style={{ background:'#F7F6FA', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, padding:'18px 16px calc(20px + env(safe-area-inset-bottom))', boxShadow:'0 -10px 44px rgba(20,40,60,.28)' }}>
-        <div style={{ fontSize:11, letterSpacing:1.3, textTransform:'uppercase', color:'var(--muted)', fontWeight:700 }}><InlineIcon id="capsule" /> Skipped {skip.title || 'your med'}</div>
-        <div style={{ fontSize:18, fontWeight:800, color:'var(--text)', marginTop:6, fontFamily:'DM Sans,sans-serif' }}>How are you doing?</div>
-        <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginTop:12 }}>
-          {MOODS.map(m => (
-            <button key={m.v} type="button" onClick={() => setMood(mood === m.v ? null : m.v)} aria-pressed={mood === m.v}
-              style={{ padding:'8px 13px', borderRadius:16, fontSize:13, fontWeight:600, cursor:'pointer', fontFamily:'DM Sans,sans-serif',
-                border: mood === m.v ? '1px solid transparent' : '1px solid var(--border)', background: mood === m.v ? m.color : 'white', color:'var(--text)' }}>{m.label}</button>
-          ))}
-        </div>
-        <textarea value={text} onChange={e => setText(e.target.value)} rows={3}
-          placeholder="Anything to note? e.g. ran out, forgot, felt sick, skipped on purpose…"
-          style={{ width:'100%', marginTop:12, fontSize:14, padding:'10px 12px', borderRadius:12, border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif', outline:'none', lineHeight:1.5, background:'white', color:'var(--text)', boxSizing:'border-box', resize:'vertical' }} />
-        <div style={{ display:'flex', gap:8, marginTop:12 }}>
-          <button type="button" onClick={justMark}
-            style={{ flex:1, padding:'12px', borderRadius:14, border:'1px solid var(--border)', background:'white', color:'var(--muted)', fontFamily:'DM Sans,sans-serif', fontWeight:700, fontSize:14, cursor:'pointer' }}>Not now</button>
-          <button type="button" onClick={save}
-            style={{ flex:2, padding:'12px', borderRadius:14, border:'none', background:'var(--forest)', color:'var(--green-light)', fontFamily:'DM Sans,sans-serif', fontWeight:700, fontSize:14, cursor:'pointer' }}>Save</button>
-        </div>
-      </div>
-    </div>
-  )
+  const justMark = () => {
+    setDayNote(skip.date, skip.taskId, { skipped: true }, { title: skip.title }).catch(() => {})
+    onClose()
+  }
+  return <PromptCheckIn title="How are you, right now?" reason={`Skipped ${skip.title || 'your medication'}.`}
+    pastAt={skip.aboutAt} testId="med-skip-sheet" scrimClass="med-check-in" checkInProps={checkInProps}
+    onSave={save} onLater={justMark} allowEmpty={!!(text ?? previous?.text ?? '').trim()}
+    extra={<textarea className="rail-note" value={text ?? previous?.text ?? ''} onChange={e => setText(e.target.value)}
+      rows={2} aria-label="Medication note" placeholder="Medication note (optional)" />} />
 }
 
 export function MedAlerts() {

@@ -222,11 +222,11 @@ export function nudgeFor({ today, now = Date.now(), checkins = [], phone = null,
   if (now - last < NUDGE_QUIET_MS) return null
   const used = Object.keys(answered || {}).filter(k => k.startsWith(`nudge:${today}:`))
   if (used.includes(`nudge:${today}:off`) || used.length >= NUDGES_A_DAY) return null
-  const mk = (type, reason) => (used.includes(`nudge:${today}:${type}`) ? null : { kind: 'nudge', key: `nudge:${today}:${type}`, keys: [`nudge:${today}:${type}`], reason })
+  const mk = (type, reason, aboutAt) => (used.includes(`nudge:${today}:${type}`) ? null : { kind: 'nudge', key: `nudge:${today}:${type}`, keys: [`nudge:${today}:${type}`], reason, ...(aboutAt ? { aboutAt } : {}) })
   const today0 = (checkins || []).some(c => c.date === today)
   return (phone && phone.nightMins >= 10 && hour < 12 && mk('late', `You were on your phone for ${hmText(phone.nightMins)} after midnight.`))
     || (phone && phone.videoMins >= 90 && mk('video', `${hmText(phone.videoMins)} of video today.`))
-    || (activity && now - activity.endMs < 3 * 3600 * 1000 && now >= activity.endMs && mk('activity', `${activity.title}.`))
+    || (activity && now - activity.endMs < 3 * 3600 * 1000 && now >= activity.endMs && mk('activity', `${activity.title}.`, activity.endMs))
     || (!today0 && hour >= 15 && mk('quiet', 'Nothing logged yet today.'))
     || null
 }
@@ -248,7 +248,7 @@ export function bodyAskFor({ today, now = Date.now(), checkins = [], phone = nul
   const low = (checkins || []).map(c => ({ at: Date.parse(c.ts), mood: Number(c.moodFine ?? c.mood) }))
     .filter(c => Number.isFinite(c.at) && c.at <= now && now - c.at < 3 * 3600000 && c.mood <= 2.2)
     .sort((a, b) => b.at - a.at)[0]
-  if (low && !asked('low')) return { kind: 'low', key: `body:${today}:low`, keys: [`body:${today}:low`], reason: 'You logged a low mood a little while ago.' }
+  if (low && !asked('low')) return { kind: 'low', key: `body:${today}:low`, keys: [`body:${today}:low`], reason: 'You logged a low mood a little while ago.', aboutAt: low.at }
   const signs = []
   if (phone && phone.nightMins >= 30) signs.push(`${hmText(phone.nightMins)} on your phone after midnight`)
   if (phone && phone.videoMins >= 120) signs.push(`${hmText(phone.videoMins)} of video`)

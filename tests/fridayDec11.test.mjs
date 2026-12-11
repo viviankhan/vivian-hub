@@ -149,5 +149,18 @@ const brokenMoves = () => ({
   eq('a day already put right is not reset', R.fridayRepairPlan([], okMoves, '2026-12-11'), null)
 }
 
-console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)
+
+{
+  const rows = [...broken(), { id: 'seminar', date: R.FRIDAY, text: 'From Academia to Industry — A Seminar', time: null },
+    { id: 'another-day', date: '2026-12-12', text: 'From Academia to Industry', time: null }]
+  eq('the seminar gets its missing time and the Q&A lunch keeps noon', R.fridayEventPins(rows, {}), [
+    { id: 'seminar', changes: { time: '11:00', fixed: true } },
+    { id: 'c-1796763422469-y9bs', changes: { fixed: true } },
+  ])
+  rows.find(row => row.id === 'seminar').time = '11:15'
+  eq('an explicitly chosen time is kept and already fixed events are left alone', R.fridayEventPins(rows, {
+    'c-1796763422469-y9bs': { fixed: true },
+  }), [{ id: 'seminar', changes: { fixed: true } }, { id: 'c-1796763422469-y9bs', changes: {} }])
+}
+console.log(`\n${pass} passed, ${fail} failed`)

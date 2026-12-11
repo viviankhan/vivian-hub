@@ -5,6 +5,16 @@
 const EDIT_LOG = [
   {
     date: '2026-12-11',
+    summary: 'One way to schedule tasks and one way to check in',
+    changes: [
+      'Use the same date and time sheet from the timeline, Saved tasks, Commitments and Inbox. Moving a one-off task keeps its notes, reminders and checklist.',
+      'Saved task folders have room to display, and the search stays above the phone keyboard.',
+      'Check-ins use the same clouds, feelings and body options. When Bloom asks about a specific time, you can log how you felt then, how you feel now, or both.',
+      'From Academia to Industry and its Q&A lunch are fixed on Friday at 11 AM and noon if their start times were missing.',
+    ],
+  },
+  {
+    date: '2026-12-11',
     summary: 'After a late night, Bloom opens the usual check-in',
     changes: [
       'Use the mood clouds and log how you feel in your body or mind. You can log either one on its own or both together.',

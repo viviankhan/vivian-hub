@@ -2,7 +2,7 @@ import { Fragment, useState, useEffect, useRef, useMemo, useLayoutEffect } from 
 import { createPortal } from 'react-dom'
 import { recurringOccurrencesForDate, taskSegments, occKey, recurringActiveOn, splitTimePrefix } from '../lib/occurrences.js'
 import { seriesTasksForAssistant, seriesActionEffect, parseOccTaskId } from '../lib/assistantSeries.js'
-import { findSlots } from '../lib/scheduler.js'
+import TaskSchedule from './TaskSchedule.jsx'
 import { Icon, InlineIcon } from './IconPicker.jsx'
 import SavedTasks from './SavedTasks.jsx'
 import { useInboxTasks, inboxActions } from '../lib/inboxTasks.js'
@@ -35,7 +35,6 @@ import { focusSession } from './FocusSteps.jsx'
 import { deepForWhite } from '../lib/focusColor.js'
 import { getStepTimes, setStepTimes, getStudyTimes, setStudyTimes, STEP_TIMES_EVENT } from '../lib/storage.js'
 import { addRun, usualTotalMins, timeLeft, stepTime } from '../lib/stepTimer.js'
-import DateField from './DateField.jsx'
 import TimeField from './TimeField.jsx'
 import { setItemReminders, notifyAssistantReady } from '../lib/notifications.js'
 import CalendarLegend from './CalendarLegend.jsx'
@@ -173,35 +172,19 @@ function labelStartMins(label) {
   return h * 60 + m
 }
 
-// ── Manage modal with smart scheduling ────────────────────────
-function ManageModal({ task, dateKey, onClose, onDelete, onReschedule, onUnschedule, onDeleteSeries, onDeleteFuture, scheduled }) {
+// ── Task actions ────────────────────────
+function ManageModal({ task, dateKey, onClose, onDelete, onReschedule, onUnschedule, onDeleteSeries, onDeleteFuture }) {
   const [view,setView]     = useState('main')
   const [reason,setReason] = useState('')
   const isRec = !!task.isRecurring
-  // Opens on the day you're looking at, but never on a day that's already
-  // over (Dec 11 at 1 AM it opened on Dec 10, still on screen from the night).
-  const [date,setDate]     = useState(() => (dateKey && dateKey >= todayKey()) ? dateKey : todayKey())
-  const [time,setTime]     = useState('')
-  const [slots,setSlots]   = useState([])
   const s = { width:'100%',fontSize:13,padding:'8px 10px',borderRadius:9,border:'1px solid var(--border)',fontFamily:'DM Sans,sans-serif',outline:'none',boxSizing:'border-box' }
 
-  const searchSlots = (d) => {
-    if (!d) { setSlots([]); return }
-    const results = findSlots(60, scheduled||[], d, 30)
-    setSlots(results.filter(r => r.date === d))
-  }
-
-  // Search immediately when switching to reschedule view
-  const handleViewReschedule = () => {
-    setView('reschedule')
-    searchSlots(date)
-  }
-
-  const handleDateChange = (d) => {
-    setDate(d)
-    setTime('')
-    searchSlots(d)
-  }
+  if (view === 'reschedule') return (
+    <TaskSchedule title={task.title || stripTimePrefix(task.label || task.text)} moving={!!task._time}
+      initialDate={dateKey} initialTime={task._time} durationMins={task.durationMins ?? task._dur}
+      allowAnytime={task.isCommitment} onSave={changes => { onReschedule(task, changes); onClose() }}
+      onClose={() => setView('main')} />
+  )
 
   return (
     <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,.5)',zIndex:600,display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
@@ -210,7 +193,7 @@ function ManageModal({ task, dateKey, onClose, onDelete, onReschedule, onUnsched
           <div className="serif" style={{fontSize:17,fontWeight:600,color:'var(--text)',marginBottom:8}}>Manage</div>
           <div style={{fontSize:13,color:'var(--muted)',marginBottom:16,padding:'9px 12px',background:'#F7F6F3',borderRadius:9,lineHeight:1.5}}>{task.label||task.text}</div>
           <div style={{display:'flex',flexDirection:'column',gap:8}}>
-            <button onClick={handleViewReschedule} style={{padding:'10px',borderRadius:10,border:'1px solid var(--border)',background:'white',cursor:'pointer',textAlign:'left',fontSize:13,color:'var(--text)',fontFamily:'DM Sans,sans-serif'}}><InlineIcon id="calendar" /> Reschedule</button>
+            <button onClick={()=>setView('reschedule')} style={{padding:'10px',borderRadius:10,border:'1px solid var(--border)',background:'white',cursor:'pointer',textAlign:'left',fontSize:13,color:'var(--text)',fontFamily:'DM Sans,sans-serif'}}><InlineIcon id="calendar" /> {task._time ? 'Reschedule' : 'Schedule'}</button>
             {task.isCommitment && onUnschedule && (
               <button onClick={()=>{onUnschedule(task);onClose()}} style={{padding:'10px',borderRadius:10,border:'1px solid var(--border)',background:'white',cursor:'pointer',textAlign:'left',fontSize:13,color:'var(--text)',fontFamily:'DM Sans,sans-serif'}}><InlineIcon id="calendar" /> Unschedule · back to Commitments</button>
             )}
@@ -230,38 +213,6 @@ function ManageModal({ task, dateKey, onClose, onDelete, onReschedule, onUnsched
           <textarea value={reason} onChange={e=>setReason(e.target.value)} placeholder="Reason (optional)…" rows={3} style={{...s,marginBottom:12,resize:'none',lineHeight:1.5}}/>
           <div style={{display:'flex',gap:8}}>
             <button onClick={()=>{onDelete(task,reason);onClose()}} style={{flex:1,padding:'10px',borderRadius:10,border:'none',background:'#EF4444',color:'white',cursor:'pointer',fontFamily:'DM Sans,sans-serif',fontWeight:600,fontSize:13}}>{isRec ? 'Delete this day' : 'Delete'}{reason?' & Log':''}</button>
-            <button onClick={()=>setView('main')} style={{padding:'10px 14px',borderRadius:10,border:'1px solid var(--border)',background:'white',color:'var(--muted)',cursor:'pointer',fontSize:12,fontFamily:'DM Sans,sans-serif'}}>Back</button>
-          </div>
-        </>}
-        {view==='reschedule'&&<>
-          <div className="serif" style={{fontSize:17,fontWeight:600,color:'var(--text)',marginBottom:12}}>Reschedule</div>
-          <div style={{display:'flex',gap:8,marginBottom:10}}>
-            <div style={{flex:1,minWidth:0}}>
-              <div style={{fontSize:10,color:'var(--muted)',letterSpacing:1,textTransform:'uppercase',marginBottom:4}}>Date</div>
-              <DateField value={date} onChange={handleDateChange} style={{...s}}/>
-            </div>
-            <div style={{flex:1,minWidth:0}}>
-              <div style={{fontSize:10,color:'var(--muted)',letterSpacing:1,textTransform:'uppercase',marginBottom:4}}>Time</div>
-              <TimeField value={time} onChange={setTime} style={{...s}}/>
-            </div>
-          </div>
-
-          {/* Smart slot suggestions */}
-          {slots.length>0&&(
-            <div style={{marginBottom:12}}>
-              <div style={{fontSize:10,color:'var(--muted)',letterSpacing:1,textTransform:'uppercase',marginBottom:6}}><InlineIcon id="brain" /> Best open windows</div>
-              {slots.slice(0,3).map((slot,i)=>(
-                <button key={i} onClick={()=>setTime(slot.startTime)}
-                  style={{display:'block',width:'100%',textAlign:'left',padding:'8px 12px',borderRadius:9,border:`1.5px solid ${time===slot.startTime?'var(--teal)':'var(--border)'}`,background:time===slot.startTime?'#F0FDFB':'white',marginBottom:5,cursor:'pointer',fontFamily:'DM Sans,sans-serif'}}>
-                  <span style={{fontSize:13,color:'var(--text)',fontWeight:500}}>{slot.startDisplay} – {slot.endDisplay}</span>
-                  <span style={{fontSize:11,color:'var(--muted)',marginLeft:8}}>{slot.context}</span>
-                </button>
-              ))}
-            </div>
-          )}
-
-          <div style={{display:'flex',gap:8}}>
-            <button onClick={()=>{onReschedule(task,date,time);onClose()}} style={{flex:1,padding:'10px',borderRadius:10,border:'none',background:'var(--forest)',color:'var(--green-light)',cursor:'pointer',fontFamily:'DM Sans,sans-serif',fontWeight:600,fontSize:13}}>Reschedule</button>
             <button onClick={()=>setView('main')} style={{padding:'10px 14px',borderRadius:10,border:'1px solid var(--border)',background:'white',color:'var(--muted)',cursor:'pointer',fontSize:12,fontFamily:'DM Sans,sans-serif'}}>Back</button>
           </div>
         </>}
@@ -1051,7 +1002,7 @@ function AnytimeCard({ tasks, categories, isDoneOf, onToggle, onOpen, onManage, 
               </div>
               <span style={{ flex:1, minWidth:0, fontSize:14, fontWeight:600, color:isDone?'var(--muted)':'var(--text)', textDecoration:isDone?'line-through':'none', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{title}</span>
               {!isDone && onManage && (
-                <button onClick={e=>{ e.stopPropagation(); onManage(task) }}
+                <button aria-label="Task actions" onClick={e=>{ e.stopPropagation(); onManage(task) }}
                   style={{ fontSize:14, padding:'0 2px', border:'none', background:'none', color:'#C0C6CE', cursor:'pointer', lineHeight:1, flexShrink:0 }}>···</button>
               )}
               <div onClick={e=>{ e.stopPropagation(); if(!isDone) bloomBurst(e.currentTarget); onToggle(task) }}
@@ -1309,7 +1260,7 @@ function TimelineBlock({ stepMins = null, nowStep = null, subStepsMap = {}, onSu
                 {onToggleSub && <span style={{ fontSize:9, transform:subOpen?'rotate(180deg)':'none', transition:'transform .2s' }}>▾</span>}
               </button>
             )}
-            {!isDone && <button onClick={e=>{ e.stopPropagation(); onManage() }} style={{ marginLeft:'auto', fontSize:14, padding:'0 4px', border:'none', background:'none', color:'#C0C6CE', cursor:'pointer', lineHeight:1 }}>···</button>}
+            {!isDone && <button aria-label="Task actions" onClick={e=>{ e.stopPropagation(); onManage() }} style={{ marginLeft:'auto', fontSize:14, padding:'0 4px', border:'none', background:'none', color:'#C0C6CE', cursor:'pointer', lineHeight:1 }}>···</button>}
           </div>
           {/* What else is going on through this one: tasks at the same time,
               nested here instead of stacked underneath as if they came after. */}
@@ -4551,7 +4502,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // to Commitments as an unscheduled item (keeps everything else).
   const handleUnschedule = (task) => {
     if (task.isCommitment && updateCommitment) {
-      updateCommitment(task.id, { date: null, time: null, durationMins: null })
+      updateCommitment(task.id, { date: null, time: null })
       closeGapFor(task.id)
     }
   }
@@ -4613,42 +4564,40 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     closeGapFor(task.id)
     if (appendLog) appendLog({ date:dateKey, dateLabel:dayLabel(dateKey), label:`Ended recurring: ${task.label||task.text} — this day onward`, tag:'deleted', ts:new Date().toISOString() })
   }
-  const handleReschedule = (task, date, time) => {
-    if (date === dateKey) {
-      // Same-day — never delete the task. Apply time override if a time was given.
-      if (time) {
-        const [h, m] = time.split(':').map(Number)
-        const newMins = h * 60 + m
-        const hadOverride = task.id in timeOverrides
-        const prevMins = timeOverrides[task.id]
-        setTimeOverrides(prev => {
-          const next = { ...prev, [task.id]: newMins }
-          localStorage.setItem('vivian_timeshift_' + dateKey, JSON.stringify(next))
+  const handleReschedule = (task, { date, time, durationMins }) => {
+    if (task.isCommitment && updateCommitment) {
+      // Keep the task ID, reminders, checklist and completion when it moves.
+      clearOverrideFrom(task.id, dateKey)
+      updateCommitment(task.id, { date, time, durationMins, ...(task.parked ? { parked: null } : {}) })
+    } else if (date === dateKey && time && durationMins === (task.durationMins ?? task._dur ?? null)) {
+      moveOccurrenceForDay(task.id, hhmmToMins(time))
+    } else if (addCommitment) {
+      // A changed date or duration makes this occurrence a one-off. The
+      // original series continues, and the move leaves nearby tasks alone.
+      const template = task.isRecurring && (recurringTasks || []).find(t => t.id === (task.recurringId || task.id))
+      if (template && skipRecurringOccurrence) {
+        skipRecurringOccurrence(template.id, dateKey)
+        if (date !== dateKey && recurringActiveOn(template, date) && !(recurringExceptions || {})[occKey(template.id, date)]) {
+          skipRecurringOccurrence(template.id, date)
+        }
+      } else {
+        setDeleted(prev => {
+          const next = [...new Set([...prev, task.id])]
+          localStorage.setItem('vivian_deleted_' + dateKey, JSON.stringify(next))
           return next
         })
-        if (pushUndo) pushUndo('moved “' + (task.title || stripTimePrefix(task.label)) + '”', () => {
-          setTimeOverrides(prev => {
-            const next = { ...prev }
-            if (hadOverride) next[task.id] = prevMins; else delete next[task.id]
-            localStorage.setItem('vivian_timeshift_' + dateKey, JSON.stringify(next))
-            return next
-          })
-        })
       }
-    } else {
-      // Different day — remove from today, land in Commitments on the target date
-      handleDelete(task, null)
-      if (addCommitment) {
-        addCommitment({
-          id: 'rescheduled-' + task.id + '-' + Date.now(),
-          text: task.label.replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)\s*(?:—\s*)?/i, '').trim() || task.label,
-          date, cat: task.tag, done: false,
-          note: 'Rescheduled from ' + dateKey,
-          ...(time ? { time } : {}),
-        })
-      }
+      const id = 'rescheduled-' + task.id + '-' + Date.now()
+      addCommitment({
+        id, text: task.title || stripTimePrefix(task.label), date, time, durationMins,
+        cat: task.tag, cats: template?.cats, done: tickedByHand(task), fixed: task.fixed,
+        description: template?.description, subtasks: task.subtasks || template?.subtasks,
+        color: task.color, icon: task.icon, location: task.location, routine: task.routine,
+        block: template?.block, autoComplete: template?.autoComplete, during: template?.during,
+      })
     }
     if (appendLog) appendLog({ date:dateKey, dateLabel:dayLabel(dateKey), label:'Rescheduled: ' + task.label + ' → ' + date + (time ? ' @ ' + fmt12(time) : ''), tag:'rescheduled', ts:new Date().toISOString() })
+    if (date !== viewDate) setViewDate(date)
   }
 
   // Show the wellness rail for today and any past day (a read-only record of
@@ -5253,27 +5202,30 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           )}
         </>)}
       </div>
-      {savedOpen && <SavedTasks templates={taskTemplates} onClose={()=>setSavedOpen(false)} onUpdate={updateTaskTemplate} onDelete={deleteTaskTemplate}
+      {savedOpen && <SavedTasks initialDate={dateKey} templates={taskTemplates} onClose={()=>setSavedOpen(false)} onUpdate={updateTaskTemplate} onDelete={deleteTaskTemplate}
         onAdd={addTaskTemplate} categories={categories}
         unscheduled={isToday ? anytimeTasks.filter(t => t.isCommitment && !effectiveDone(t)) : []}
         afterWork={isToday ? parkedToday.filter(c => !c.done) : []}
-        onPlaceTemplate={(t, hhmm) => {
+        onPlaceTemplate={(t, { date, time, durationMins }) => {
           const base = Date.now()
           const cats = (Array.isArray(t.cats) && t.cats.length) ? t.cats : (t.cat ? [t.cat] : [])
           if (addCommitment) addCommitment({
-            id: 'c-' + base + '-' + Math.random().toString(36).slice(2, 6), text: t.text || 'Task', date: todayKey(), time: hhmm,
-            durationMins: t.durationMins || null, cat: cats[0] || null, cats, color: t.color || null, icon: t.icon || null,
+            id: 'c-' + base + '-' + Math.random().toString(36).slice(2, 6), text: t.text || 'Task', date, time,
+            durationMins, cat: cats[0] || null, cats, color: t.color || null, icon: t.icon || null,
             description: t.description || '', person: t.person || null, prepMin: null, done: false,
             subtasks: Array.isArray(t.subtasks) ? t.subtasks.map((x, i) => ({ id: 'st-' + base + '-' + i, text: x.text, done: false })) : [],
             createdAt: new Date().toISOString(),
           })
-          if (viewDate !== todayKey()) setViewDate(todayKey())
+          if (viewDate !== date) setViewDate(date)
         }}
-        onSchedule={(t, hhmm) => { if (updateCommitment) updateCommitment(t.id, t.parked ? { time: hhmm, parked: null } : { time: hhmm }) }}
+        onSchedule={(t, changes) => {
+          updateCommitment?.(t.id, { ...changes, ...(t.parked ? { parked: null } : {}) })
+          if (viewDate !== changes.date) setViewDate(changes.date)
+        }}
         inbox={inboxTasks}
-        onScheduleInbox={(t, hhmm) => {
-          inboxActions().schedule?.(t.id, { date: todayKey(), time: hhmm })
-          if (viewDate !== todayKey()) setViewDate(todayKey())
+        onScheduleInbox={(t, changes) => {
+          inboxActions().schedule?.(t.id, changes)
+          if (viewDate !== changes.date) setViewDate(changes.date)
         }}
         onInboxDone={(t) => inboxActions().done?.(t)} />}
       {journalOpen && <Journal onClose={()=>setJournalOpen(false)} />}
@@ -5432,7 +5384,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         onSave={changes=>updateRoutine&&updateRoutine(editingRoutine.id, changes)}
         onDelete={deleteRoutine ? ()=>deleteRoutine(editingRoutine.id) : null}
         onClose={()=>setEditingRoutine(null)} />}
-      {managing&&<ManageModal task={managing} dateKey={dateKey} onClose={()=>setManaging(null)} onDelete={handleDelete} onReschedule={handleReschedule} onUnschedule={handleUnschedule} onDeleteSeries={handleDeleteSeries} onDeleteFuture={handleDeleteFuture} scheduled={scheduled}/>}
+      {managing&&<ManageModal task={managing} dateKey={dateKey} onClose={()=>setManaging(null)} onDelete={handleDelete} onReschedule={handleReschedule} onUnschedule={handleUnschedule} onDeleteSeries={handleDeleteSeries} onDeleteFuture={handleDeleteFuture}/>}
     </div>
   )
 }

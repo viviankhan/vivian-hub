@@ -81,3 +81,22 @@ export function fridayRepairPlan(commitments, fridayMoves, today) {
   if (!updates.length && !deletes.length && !moves) return null
   return { updates, deletes, moves }
 }
+
+export const FRIDAY_PINS_KEY = 'bloom_pin_fri1211_events_v1'
+
+// These two events had set times. Restore a missing start while preserving a
+// time Vivian has already set. Match the seminar on that date by its title;
+// the lunch has a known commitment ID.
+export function fridayEventPins(commitments, meta) {
+  const rows = (commitments || []).filter(c => c.date === FRIDAY)
+  const seminars = rows.filter(c => /^from academia to industry\b/i.test(String(c.text || '').trim()))
+  const lunch = rows.find(c => c.id === 'c-1796763422469-y9bs')
+  return [[seminars.length === 1 ? seminars[0] : null, '11:00'], [lunch, '12:00']]
+    .filter(([event]) => event)
+    .map(([event, time]) => {
+      const changes = {}
+      if (!event.time) changes.time = time
+      if (meta?.[event.id]?.fixed !== true) changes.fixed = true
+      return { id: event.id, changes }
+    })
+}

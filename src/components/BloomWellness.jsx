@@ -27,20 +27,20 @@ import Segmented, { useRememberedView } from './Segmented.jsx'
 import { useTimeframe, TimeframePicker } from './Timeframe.jsx'
 import { shiftKey } from '../lib/timeframe.js'
 import MoodChart from './MoodChart.jsx'
-import { bloomBurst } from '../lib/bloom.js'
-import { PhotoStrip, PhotoPicker, PhotoAttacher } from './PhotoAttach.jsx'
+import { MomentSheet } from './DayRail.jsx'
+import { PhotoStrip, PhotoAttacher } from './PhotoAttach.jsx'
 import TimeField from './TimeField.jsx'
-import { photoIds, savePhotos, MAX_PHOTOS } from '../lib/photos.js'
+import { photoIds, savePhotos } from '../lib/photos.js'
 import {
   HOUR_CHOICES, normalizeRule, wakingMinutes,
 } from '../lib/absence.js'
-import { MoodGradient, HealthSlider, cloudOf, cloudSize } from './MoodPick.jsx'
+import { MoodGradient } from './MoodPick.jsx'
 import {
-  dayKey, keyToDate, MOODS, ENERGY, moodMeta, promptForDay,
-  selectableEmotions, emotionMeta, makeEmotion, EMOTION_PALETTE, checkinsForDay, daySegments, emotionWeights, effectOnDay,
-  stageForLevel, nextStage, levelFromXp, liveStreak, applyCheckIn, awardPetals, REWARDS,
+  dayKey, keyToDate, moodMeta,
+  selectableEmotions, emotionMeta, makeEmotion, checkinsForDay, daySegments, emotionWeights, effectOnDay,
+  stageForLevel, nextStage, levelFromXp, liveStreak, checkInRecords, awardPetals, REWARDS,
   DEFAULT_EFFECTS, POSITIVE_EFFECTS, makeEffect, EFFECT_COLORS,
-  activeEpisode, isActive, toggleEpisode, patchEpisode, episodeMinutes, fmtDuration,
+  activeEpisode, isActive, toggleEpisode, endEpisode, patchEpisode, episodeMinutes, fmtDuration,
   INTENSITY_MAX, intensityColor, conditionIntensityColor,
   buildDailyRecords, computeInsights, moodSeriesBetween, effectTotalsBetween, calendarWeeks, shareText,
 } from '../lib/wellness.js'
@@ -184,65 +184,7 @@ function EffectEditor({ draft, onChange, onSave, onDelete, onClose }) {
   )
 }
 
-// The check-in emotion palette: tap to tag (up to 4), "＋" to add a unique
-// emotion with a chosen colour, long-press a chip for a faint ✕ that removes it
-// from the palette going forward (previously tagged clouds keep it).
-function EmotionPicker({ options, selected, onToggle, onAdd, onDelete }) {
-  const [armed, setArmed] = useState(null)
-  const [adding, setAdding] = useState(false)
-  const [name, setName] = useState('')
-  const [color, setColor] = useState(EMOTION_PALETTE[0])
-  const holdRef = useRef(null)
-  const longFired = useRef(false)
-  const startHold = (id) => { longFired.current = false; clearTimeout(holdRef.current); holdRef.current = setTimeout(() => { longFired.current = true; setArmed(null); setEditing(true) }, 450) }
-  const endHold = () => clearTimeout(holdRef.current)
-  // Hold a feeling and the whole set wiggles with a ✕ each, until Done.
-  const [editing, setEditing] = useState(false)
-  const chipClick = (id) => { if (longFired.current) { longFired.current = false; return } if (editing) return; if (armed) { setArmed(null); return } onToggle(id) }
-  const openAdd = () => { setArmed(null); setColor(EMOTION_PALETTE[Math.floor(Math.random() * EMOTION_PALETTE.length)]); setAdding(true) }
-  const commit = () => { if (name.trim()) onAdd(name, color); setName(''); setAdding(false) }
-  return (
-    <>
-      <div className={`wl-emotions ${editing ? 'editing' : ''}`} onClick={() => setArmed(null)}>
-        {options.map(e => {
-          const on = selected.includes(e.id)
-          return (
-            <span key={e.id} className="wl-emo-wrap">
-              <button className={`wl-emo ${on ? 'on' : ''} ${armed === e.id ? 'armed' : ''}`}
-                onClick={(ev) => { ev.stopPropagation(); chipClick(e.id) }}
-                onPointerDown={() => startHold(e.id)} onPointerUp={endHold} onPointerLeave={endHold}
-                onContextMenu={ev => ev.preventDefault()}
-                style={on ? { borderColor: e.color, background: e.color + '26', boxShadow: `0 0 0 3px ${e.color}33` } : {}}>
-                <span className="wl-emo-dot" style={{ background: e.color }} />
-                {e.name}
-              </button>
-              {(armed === e.id || editing) && (
-                <button className="rail-emo-del" title="Remove this emotion" aria-label={`Remove ${e.name}`}
-                  onClick={ev => { ev.stopPropagation(); onDelete(e.id); setArmed(null) }}>✕</button>
-              )}
-            </span>
-          )
-        })}
-        {!adding && !editing && <button className="rail-emo-add" title="Add a unique emotion" onClick={(ev) => { ev.stopPropagation(); openAdd() }}>＋</button>}
-      </div>
-      {editing && <button type="button" className="rail-log" style={{ marginTop: 10 }} onClick={(ev) => { ev.stopPropagation(); setEditing(false) }}>Done</button>}
-      {adding && (
-        <div className="rail-emo-adder">
-          <div className="rail-emo-adder-row">
-            <span className="rail-emo-dot lg" style={{ background: color }} />
-            <input className="rail-emo-input" autoFocus value={name} maxLength={24}
-              placeholder="name a feeling…" onChange={ev => setName(ev.target.value)}
-              onKeyDown={ev => { if (ev.key === 'Enter') commit(); if (ev.key === 'Escape') { setName(''); setAdding(false) } }} />
-            <button className="rail-emo-ok" disabled={!name.trim()} onClick={commit}>Add</button>
-          </div>
-          <ColorPickRow colors={EMOTION_PALETTE} value={color} onChange={setColor} />
-        </div>
-      )}
-    </>
-  )
-}
-
-// The shareable progress card + share/copy actions.
+// The shareable progress card and copy actions.
 function ShareSheet({ game, tracked, stage, onClose }) {
   const [copied, setCopied] = useState(false)
   const lv = levelFromXp(game?.xp || 0)
@@ -620,51 +562,25 @@ export default function BloomWellness({
   const todayWeights = useMemo(() => emotionWeights(checkins, today), [checkins, today])
   const [openDate, setOpenDate] = useState(null)   // day whose detail sheet is open
 
-  // ── Check-in draft (a new moment each time) ──────────────────
-  const [mood, setMood] = useState(null)
-  const [fine, setFine] = useState(null)   // where the slider sits, 1–5
-  const [health, setHealth] = useState(null)   // how healthy it feels, 1–5
-  const [energy, setEnergy] = useState(null)
-  const [emotionsSel, setEmotionsSel] = useState([])
-  const [note, setNote] = useState('')
-  const [photos, setPhotos] = useState([])   // data URLs; written as their own rows on submit
-  // Start in the picker when nothing's logged yet today; otherwise show the
-  // day's record and let the user add another moment.
   const [editing, setEditing] = useState(todayMoments.length === 0)
   useEffect(() => { if (todayMoments.length === 0) setEditing(true) }, [todayMoments.length])
+  const [reward, setReward] = useState(null)
 
-  const toggleEmotion = (id) => setEmotionsSel(prev => prev.includes(id) ? prev.filter(x => x !== id) : (prev.length < 4 ? [...prev, id] : prev))
-
-  const [reward, setReward] = useState(null)   // { earned, leveledTo } toast
-  const checkInBtn = useRef(null)
-
-  const submitCheckIn = () => {
-    if (!mood) return
-    const entry = {
-      id: 'ci-' + Date.now().toString(36),
-      date: today, mood, ...(fine != null && fine !== mood ? { moodFine: fine } : {}), ...(health != null ? { health } : {}), energy: energy || 3,
-      emotions: emotionsSel, note: note.trim(), photos: savePhotos(photos),
-      ts: new Date().toISOString(),
+  const submitCheckIn = (moment) => {
+    const out = checkInRecords({ ...moment, checkins, episodes, game, savePhotos })
+    if (out.checkins) persistCheckins(out.checkins)
+    if (out.episodes) persistEpisodes(out.episodes)
+    if (out.game) persistGame(out.game)
+    if (out.reward) {
+      setReward(out.reward)
+      setTimeout(() => setReward(null), 4200)
     }
-    persistCheckins([...(checkins || []), entry])
-    // First moment of the day pays the full check-in (streak + reflection);
-    // later moments give a small "extra moment" nudge, lightly capped.
-    if (todayMoments.length === 0) {
-      const res = applyCheckIn(game, { key: today, hasReflection: entry.note.length > 0 })
-      persistGame(res.game)
-      setReward({ earned: res.earned, leveledTo: res.leveledTo })
-    } else if (todayMoments.length < 5) {
-      persistGame(awardPetals(game, 3))
-      setReward({ earned: 3, leveledTo: null })
-    }
-    if (checkInBtn.current) bloomBurst(checkInBtn.current)
-    setTimeout(() => setReward(null), 4200)
-    setMood(null); setFine(null); setHealth(null); setEnergy(null); setEmotionsSel([]); setNote(''); setPhotos([])
     setEditing(false)
   }
 
   // ── Conditions (status effects) ──────────────────────────────
   const effectList = (effects && effects.length) ? effects : DEFAULT_EFFECTS
+  const byId = useMemo(() => new Map(effectList.map(fx => [fx.id, fx])), [effectList])
   const [editor, setEditor] = useState(null)     // draft for the create/edit sheet
   const [share, setShare] = useState(false)
 
@@ -871,60 +787,15 @@ export default function BloomWellness({
             <div className="wl-card-head">
               <h3 className="serif">{editing ? (todayMoments.length ? 'Another moment' : 'How are you?') : 'Today'}</h3>
               {!editing && <button type="button" className="wl-link" onClick={() => setEditing(true)}>+ Check in</button>}
-              {editing && todayMoments.length > 0 && <button type="button" className="wl-link" onClick={() => setEditing(false)}>Cancel</button>}
+              {editing && <button type="button" className="wl-link" onClick={() => setEditing(false)}>Cancel</button>}
             </div>
 
             {editing ? (
-              <>
-                <div className="wl-ask">Which cloud are you?</div>
-                <div className="wl-moods">
-                  {MOODS.map(m => (
-                    <button type="button" key={m.v} className={`wl-mood ${mood === m.v ? 'on' : ''}`}
-                      aria-label={m.label} aria-pressed={mood === m.v}
-                      onClick={() => { setMood(m.v); setFine(m.v) }} style={mood === m.v ? { borderColor: m.color, background: m.color + '1A' } : {}}>
-                      <span className="wl-mood-face"><MoodCloud v={m.v} size={cloudSize(36, m.v, fine, 8)} animate={mood === m.v} /></span>
-                    </button>
-                  ))}
-                </div>
-                <MoodGradient value={fine} onChange={(f) => { setFine(f); setMood(cloudOf(f)) }} />
-                {mood != null && <HealthSlider value={health} onChange={setHealth} />}
-
-                <div className="wl-ask">Any complex feelings? <span className="wl-optional">colours the cloud · up to 4</span></div>
-                <EmotionPicker options={emotionOptions} selected={emotionsSel}
-                  onToggle={toggleEmotion} onAdd={addEmotion} onDelete={deleteEmotion} />
-
-                {/* Live preview — your cloud forming, with its emotion lining shimmering. */}
-                {mood && (
-                  <div className="wl-preview">
-                    <span className="wl-bob"><MoodCloud v={mood} emotions={emotionsSel} health={health} energy={energy} size={92} animate /></span>
-                    <div className="wl-preview-cap">
-                      {moodMeta(mood).label}
-                      {emotionsSel.length ? ' · ' + emotionsSel.map(id => emotionMeta(id)?.name).filter(Boolean).join(', ') : ''}
-                    </div>
-                  </div>
-                )}
-
-                <div className="wl-ask">Energy?</div>
-                <div className="wl-energy">
-                  {ENERGY.map(e => (
-                    <button type="button" key={e.v} className={`wl-energy-bar ${energy && energy >= e.v ? 'on' : ''}`}
-                      onClick={() => setEnergy(e.v)} title={e.label} aria-label={e.label} style={{ height: 14 + e.v * 7 }} />
-                  ))}
-                  <span className="wl-energy-label">{energy ? ENERGY[energy - 1].label : ''}</span>
-                </div>
-
-                <div className="wl-ask">{promptForDay(today)} <span className="wl-optional">optional</span></div>
-                <textarea className="wl-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)}
-                  placeholder="A line for future-you…" />
-
-                <div className="wl-ask">A photo? <span className="wl-optional">optional · up to {MAX_PHOTOS}</span></div>
-                <PhotoPicker photos={photos} onChange={setPhotos} />
-
-                <button ref={checkInBtn} type="button" className="wl-btn primary block" disabled={!mood} onClick={submitCheckIn}>
-                  {todayMoments.length ? 'Add this moment' : 'Check in'}
-                  {mood ? ` · +${todayMoments.length ? 3 : REWARDS.checkIn + (note.trim() ? REWARDS.reflection : 0)} petals` : ''}
-                </button>
-              </>
+              <MomentSheet inSheet isToday onLog={submitCheckIn} effects={effectList} episodes={episodes} byId={byId}
+                emotions={emotionOptions} onAddEmotion={addEmotion} onDeleteEmotion={deleteEmotion}
+                onEndEffect={id => persistEpisodes(endEpisode(episodes, id))}
+                onAddEffect={draft => persistEffects([...effectList, makeEffect(draft)])}
+                onDeleteEffect={id => persistEffects(effectList.map(fx => fx.id === id ? { ...fx, hidden: true } : fx))} />
             ) : todayRecord}
           </section>
 

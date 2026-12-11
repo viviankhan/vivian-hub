@@ -1,4 +1,4 @@
-// Saved tasks: tap one, then Start now / Different time / Cancel.
+// Saved tasks: tap one, then shared date and time sheet.
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
 import http from 'node:http'
@@ -22,8 +22,11 @@ await page.clock.install({ time: new Date(2026, 11, 9, 16, 39) })
 await page.goto(`http://localhost:4190${BASE}`, { waitUntil:'networkidle' })
 await page.evaluate(() => {
   const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
-  set('commitments', [{ id:'c-u', text:'Call the pharmacy', date:'2026-12-09', time:null, durationMins:10, cat:'', done:false }])
-  set('commitment_meta', {}); set('recurring_tasks_v2', []); set('recurring_meta', {})
+  set('commitments', [
+    { id:'c-u', text:'Call the pharmacy', date:'2026-12-09', time:null, durationMins:10, cat:'', done:false },
+    { id:'c-move', text:'Call the clinic', date:'2026-12-09', time:'18:00', durationMins:10, cat:'', done:false },
+  ])
+  set('commitment_meta', { 'c-move': { description: 'Ask about the refill', fixed: true } }); set('recurring_tasks_v2', []); set('recurring_meta', {})
   set('task_templates', [{ id:'tpl-bus', text:'Bus ride', durationMins:25, color:'#7FA8C9', subtasks:[{ text:'tap card' }] }, { id:'tpl-gym', text:'Climbing', durationMins:60 }])
 })
 await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
@@ -34,23 +37,23 @@ await page.click('[data-testid="fab-more"]'); await page.waitForTimeout(200); aw
 const names = await page.$$eval('[data-testid="saved-row"] .saved-name', e => e.map(x => x.textContent))
 ok('the button lists your saved tasks, and what on today has no time yet', JSON.stringify(names) === JSON.stringify(['Bus ride', 'Climbing', 'Call the pharmacy']), JSON.stringify(names))
 await page.locator('[data-testid="saved-row"]').first().click(); await page.waitForTimeout(300)
-ok('tapping one offers Start now, Different time, Cancel', await page.locator('[data-testid="saved-now"]').count() === 1 && await page.locator('[data-testid="saved-other"]').count() === 1 && await page.locator('[data-testid="saved-cancel"]').count() === 1)
-await page.click('[data-testid="saved-cancel"]'); await page.waitForTimeout(200)
-ok('Cancel changes nothing', (await stored()).length === 1 && await page.locator('[data-testid="saved-row"]').count() === 3)
+const scheduler = page.getByTestId('task-schedule')
+ok('a saved task opens the shared date and time sheet', await scheduler.getByLabel('Date', { exact: true }).isVisible() && await scheduler.getByRole('textbox', { name: 'Start time' }).isVisible() && await scheduler.getByRole('button', { name: 'Start now' }).isVisible())
+await page.getByTestId('task-schedule').getByRole('button', { name: 'Cancel', exact: true }).click(); await page.waitForTimeout(200)
+ok('Cancel changes nothing', (await stored()).length === 2 && await page.locator('[data-testid="saved-row"]').count() === 3)
 await page.locator('[data-testid="saved-row"]').first().click(); await page.waitForTimeout(200)
-await page.click('[data-testid="saved-now"]'); await page.waitForTimeout(600)
+await page.getByRole('button', { name: 'Start now', exact: true }).click(); await page.waitForTimeout(600)
 const bus = (await stored()).find(c => c.text === 'Bus ride')
 ok('Start now puts it on today at this minute, with its length', !!bus && bus.date === '2026-12-09' && /^16:39/.test(bus.time) && bus.durationMins === 25 && !bus.done, JSON.stringify(bus))
 ok('the saved one is still there for next time', JSON.parse(await page.evaluate(() => localStorage.getItem('vivian_task_templates'))).length === 2)
 await page.click('[data-testid="fab-more"]'); await page.waitForTimeout(200); await page.click('[data-testid="saved-open"]'); await page.waitForTimeout(300)
 await page.locator('[data-testid="saved-row"]').nth(1).click(); await page.waitForTimeout(200)
-await page.click('[data-testid="saved-other"]'); await page.waitForTimeout(200)
-await page.locator('[data-testid="saved-time"]').fill('19:15'); await page.click('[data-testid="saved-at"]'); await page.waitForTimeout(600)
+await page.getByRole('textbox', { name: 'Start time' }).fill('19:15'); await page.getByTestId('task-schedule').getByRole('button', { name: 'Schedule', exact: true }).click(); await page.waitForTimeout(600)
 const gym = (await stored()).find(c => c.text === 'Climbing')
-ok('Different time puts it at the time you give', !!gym && /^19:15/.test(gym.time) && gym.durationMins === 60, JSON.stringify(gym))
+ok('Schedule puts it at the time you give', !!gym && /^19:15/.test(gym.time) && gym.durationMins === 60, JSON.stringify(gym))
 await page.click('[data-testid="fab-more"]'); await page.waitForTimeout(200); await page.click('[data-testid="saved-open"]'); await page.waitForTimeout(300)
 await page.locator('[data-testid="saved-row"]', { hasText: 'Call the pharmacy' }).click(); await page.waitForTimeout(200)
-await page.click('[data-testid="saved-now"]'); await page.waitForTimeout(600)
+await page.getByRole('button', { name: 'Start now', exact: true }).click(); await page.waitForTimeout(600)
 const call = (await stored()).find(c => c.id === 'c-u')
 ok('an unscheduled task is given its time, not copied', /^16:39/.test(call.time || '') && (await stored()).filter(c => c.text === 'Call the pharmacy').length === 1, JSON.stringify(call))
 // Making a saved task from the sheet itself.
@@ -63,6 +66,32 @@ const tpls = JSON.parse(await page.evaluate(() => localStorage.getItem('vivian_t
 ok('it is saved, with no day or time', tpls.length === 3 && tpls.some(t => t.text === 'Water the plants' && !t.date && !t.time), JSON.stringify(tpls))
 const after = await page.$$eval('[data-testid="saved-row"] .saved-name', e => e.map(x => x.textContent))
 ok('the sheet comes back with it in the list', after.includes('Water the plants'), JSON.stringify(after))
+await page.getByRole('button', { name: 'Close', exact: true }).click()
+await page.locator('[data-task-row="c-move"]').getByRole('button', { name: 'Task actions' }).click()
+await page.getByRole('button', { name: 'Reschedule', exact: true }).click()
+ok('Timeline Reschedule opens the same scheduler with the current time', await scheduler.isVisible() && /^6:00 PM$/.test(await scheduler.getByRole('textbox', { name: 'Start time' }).inputValue()))
+await scheduler.getByLabel('Date', { exact: true }).fill('12102026')
+await scheduler.getByRole('textbox', { name: 'Start time' }).fill('17:00')
+await scheduler.getByRole('button', { name: 'Save new time' }).click()
+await page.waitForTimeout(600)
+const moved = (await stored()).find(c => c.id === 'c-move')
+const meta = await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_commitment_meta')))
+ok('rescheduling keeps the same task, duration, notes and pin', moved.date === '2026-12-10' && /^17:00/.test(moved.time) && moved.durationMins === 10 && meta['c-move'].description === 'Ask about the refill' && meta['c-move'].fixed === true)
+await page.clock.setSystemTime(new Date(2026, 11, 11, 10, 0))
+await page.evaluate(() => {
+  localStorage.setItem('bloom_repair_fri1211_v1', 'already repaired')
+  localStorage.setItem('vivian_commitments', JSON.stringify([
+    { id: 'c-seminar', text: 'From Academia to Industry — A Seminar', date: '2026-12-11', time: null, durationMins: 60 },
+    { id: 'c-1796763422469-y9bs', text: 'Lunch & Special Q&A session', date: '2026-12-11', time: '12:00', durationMins: 90 },
+  ]))
+})
+await page.reload({ waitUntil: 'networkidle' })
+await page.waitForFunction(() => {
+  const meta = JSON.parse(localStorage.getItem('vivian_commitment_meta') || '{}')
+  return meta['c-seminar']?.fixed === true && meta['c-1796763422469-y9bs']?.fixed === true
+})
+const friday = await stored()
+ok('both Friday events are pinned even if the earlier repair ran, and the missing time is restored', friday.some(c => c.id === 'c-seminar' && /^11:00/.test(c.time)) && friday.some(c => c.id === 'c-1796763422469-y9bs' && /^12:00/.test(c.time)))
 await ctx.close(); await browser.close(); server.close()
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

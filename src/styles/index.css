@@ -2974,3 +2974,23 @@ html.line-holding, html.line-holding * { -webkit-user-select: none; user-select:
 .screen-guard-sub { color: var(--muted); font-size: 14px; margin-bottom: 14px; }
 .screen-guard-btn { padding: 9px 18px; border-radius: 10px; border: 1px solid var(--border);
   background: transparent; color: var(--text); font-weight: 600; cursor: pointer; }
+
+.task-time-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
+.task-field-label { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 4px; font-size: 11px; color: var(--muted); }
+.task-clock-action { border: 0; padding: 0; background: none; color: var(--teal); font: inherit; font-size: 11px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.task-schedule { max-height: min(88dvh, 100%); }
+.task-schedule-date { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; margin: 12px 0; }
+.task-schedule .task-time-fields { margin-top: 12px; }
+.saved-sheet { max-height: min(88dvh, 100%); }
+.saved-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.saved-sheet > :not(.saved-rows) { flex-shrink: 0; }
+.saved-sheet .saved-rows { min-height: min(80px, 20dvh); }
+.saved-sheet .saved-footer { margin-top: 6px; }
+.saved-footer:empty { display: none; }
+
+.check-in-sheet { max-height: min(88dvh, 100%); }
+.check-in-sheet .rail-sheet { margin-top: 12px; }
+.check-in-perspectives { display: flex; gap: 4px; padding: 4px; margin-top: 12px; border: 1px solid var(--border); border-radius: 14px; }
+.check-in-perspectives button { flex: 1; padding: 8px; border: 0; border-radius: 10px; background: transparent; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+.check-in-perspectives button.on { background: var(--forest); color: var(--green-light); }
+.med-check-in { z-index: 710; }

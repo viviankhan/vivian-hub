@@ -1083,27 +1083,28 @@ const whenOk = (timed, start, end) => !timed || !end || hhmmMins(end) > hhmmMins
 // pick both and they are logged together, at the same time.
 // `inSheet` is for when another sheet holds it (the body check in Mind.jsx):
 // it then has no frame or title of its own, and the outer sheet gives those.
-export function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions: options = [], onAddEmotion, onDeleteEmotion,
+const emptyMoment = { mood: null, fine: null, health: null, energy: null, emotions: [], note: '', photos: [], pick: null, intensity: null, fxNote: '', fxPhotos: [] }
+
+export function momentValues(draft = emptyMoment) {
+  const { mood, fine, health, energy, emotions, note, photos, pick, intensity, fxNote, fxPhotos } = { ...emptyMoment, ...draft }
+  return {
+    mood: mood == null ? null : { mood, fine, health, energy, emotions, note, photos },
+    condition: pick ? { effectId: pick, intensity, note: fxNote, photos: fxPhotos } : null,
+  }
+}
+
+export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options = [], onAddEmotion, onDeleteEmotion,
   effects = [], episodes = [], byId, onEndEffect, onAddEffect, onDeleteEffect, inSheet = false,
-  initialStart = '', initialEnd = '' }) {
-  // A sheet opened by holding the timeline arrives with the time that was held.
+  initialStart = '', initialEnd = '', draft: controlledDraft, onDraftChange, retrospective = false }) {
   const [start, setStart] = useState(() => initialStart || nowHHMM())
   const [end, setEnd] = useState(initialEnd || '')
-  const [mood, setMood] = useState(null)
-  const [fine, setFine] = useState(null)   // where the slider sits, 1–5
-  const [health, setHealth] = useState(null)   // how healthy it feels, 1–5 (unset until touched)
-  const [energy, setEnergy] = useState(null)   // 1–5; unset leaves the cloud its usual size
-  const [emotions, setEmotions] = useState([])
-  const [note, setNote] = useState('')
-  const [photos, setPhotos] = useState([])   // data URLs, only written on log
-  const [noting, setNoting] = useState(false)
-  // The condition, if one is picked: its own rating, words and photos.
-  const [pick, setPick] = useState(null)
-  const [intensity, setIntensity] = useState(null)
-  const [fxNote, setFxNote] = useState('')
-  const [fxPhotos, setFxPhotos] = useState([])
-  const clash = !!pick && !end && isActive(episodes, pick)
-  const toggleEmo = (id) => setEmotions(p => p.includes(id) ? p.filter(x => x !== id) : (p.length < 4 ? [...p, id] : p))
+  const [localDraft, setLocalDraft] = useState(emptyMoment)
+  const [noting, setNoting] = useState(!!controlledDraft?.note)
+  const values = controlledDraft ?? localDraft
+  const change = (patch) => (onDraftChange ?? setLocalDraft)(prev => ({ ...prev, ...patch }))
+  const { mood, fine, health, energy, emotions, note, photos, pick, intensity, fxNote, fxPhotos } = { ...emptyMoment, ...values }
+  const clash = !retrospective && !!pick && !end && isActive(episodes, pick)
+  const toggleEmo = (id) => change({ emotions: emotions.includes(id) ? emotions.filter(x => x !== id) : (emotions.length < 4 ? [...emotions, id] : emotions) })
 
   // Long-press arms an emotion chip for deletion (shows a faint ✕); the "＋"
   // chip reveals a small inline input for adding a unique emotion.
@@ -1141,17 +1142,17 @@ export function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions:
         : isToday ? 'How are you, right now?' : `How were you ${onDay(dayName)}?`}</div>}
       <div className="rail-moods">
         {MOODS.map(m => (
-          <button key={m.v} className={`rail-moodpick ${mood === m.v ? 'on' : ''}`} onClick={() => { setMood(m.v); setFine(m.v) }}
+          <button key={m.v} className={`rail-moodpick ${mood === m.v ? 'on' : ''}`} onClick={() => { change({ mood: m.v, fine: m.v }) }}
             aria-label={m.label} aria-pressed={mood === m.v} data-testid={`mood-${m.v}`}>
             <MoodCloud v={m.v} size={cloudSize(46, m.v, fine)} animate={mood === m.v} health={mood === m.v ? health : null} energy={mood === m.v ? energy : null} emotions={mood === m.v ? emotions : []} />
           </button>
         ))}
       </div>
-      <MoodGradient value={fine} onChange={(f) => { setFine(f); setMood(cloudOf(f)) }} />
+      <MoodGradient value={fine} onChange={(f) => { change({ mood: cloudOf(f), fine: f }) }} />
       {mood != null && (
         <>
-          <HealthSlider value={health} onChange={setHealth} />
-          <EnergySlider value={energy} onChange={setEnergy} />
+          <HealthSlider value={health} onChange={health => change({ health })} />
+          <EnergySlider value={energy} onChange={energy => change({ energy })} />
           {/* Picking a cloud opens every feeling at once — they are what say
               which kind of low or high this is — with the ones that fit the
               cloud first. The why is one more tap, and never required. */}
@@ -1195,16 +1196,16 @@ export function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions:
           {!noting
             ? <button className="rail-addnote" data-testid="mood-why" onClick={() => setNoting(true)}>＋ Why? (optional)</button>
             : <>
-                <textarea className="rail-note" autoFocus placeholder="What's behind this feeling? (only if you want to)" value={note} onChange={e => setNote(e.target.value)} rows={2} />
-                <PhotoPicker photos={photos} onChange={setPhotos} label="Add a photo" />
+                <textarea className="rail-note" autoFocus placeholder="What's behind this feeling? (only if you want to)" value={note} onChange={e => change({ note: e.target.value })} rows={2} />
+                <PhotoPicker photos={photos} onChange={photos => change({ photos })} label="Add a photo" />
               </>}
         </>
       )}
-      <ConditionPart effects={effects} episodes={episodes} byId={byId} timed={timed} isToday={isToday}
-        pick={pick} setPick={setPick} intensity={intensity} setIntensity={setIntensity}
-        note={fxNote} setNote={setFxNote} photos={fxPhotos} setPhotos={setFxPhotos} clash={clash}
+      <ConditionPart effects={effects} episodes={episodes} byId={byId} timed={timed} isToday={isToday} retrospective={retrospective}
+        pick={pick} setPick={pick => change({ pick })} intensity={intensity} setIntensity={intensity => change({ intensity })}
+        note={fxNote} setNote={fxNote => change({ fxNote })} photos={fxPhotos} setPhotos={fxPhotos => change({ fxPhotos })} clash={clash}
         onEnd={onEndEffect} onAddEffect={onAddEffect} onDeleteEffect={onDeleteEffect} />
-      {(mood != null || pick) && (
+      {onLog && (mood != null || pick) && (
         <>
           {timed && (
             <WhenRow start={start} end={end} onStart={setStart} onEnd={setEnd}
@@ -1215,8 +1216,7 @@ export function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions:
           )}
           <button className="rail-log" data-testid="rail-log" disabled={!whenOk(timed, start, end) || clash}
             onClick={() => onLog({
-              mood: mood != null ? { mood, emotions, note, photos, fine, health, energy } : null,
-              condition: pick ? { effectId: pick, note: fxNote, photos: fxPhotos, intensity } : null,
+              ...momentValues(values),
               times: timed ? { start, end } : null,
             })}>
             {mood != null && pick ? 'Log both'
@@ -1478,7 +1478,7 @@ function shortDay(key) {
 // Pick a condition, rate it, say something about it; or end one that is
 // running. The sheet around it (MomentSheet) holds the state, the "when" row
 // and the one log button, so a feeling and a condition go down together.
-function ConditionPart({ effects, episodes, byId, timed, isToday, pick, setPick, intensity, setIntensity, note, setNote, photos, setPhotos, clash, onEnd, onAddEffect, onDeleteEffect }) {
+function ConditionPart({ effects, episodes, byId, timed, isToday, retrospective, pick, setPick, intensity, setIntensity, note, setNote, photos, setPhotos, clash, onEnd, onAddEffect, onDeleteEffect }) {
   const active = effects.filter(f => isActive(episodes, f.id))
   const options = effects.filter(f => !f.hidden)   // deleted conditions drop out of the picker
 
@@ -1517,7 +1517,7 @@ function ConditionPart({ effects, episodes, byId, timed, isToday, pick, setPick,
           // Untimed, picking a running condition is meaningless — it's already
           // on. Timed, you may well be recording a *different*, finished stretch
           // of it, so the tile stays live and the log button does the checking.
-          const lock = on && !timed
+          const lock = on && !timed && !retrospective
           return (
             <span key={f.id} className="rail-fxpick-wrap">
               <button className={`rail-fxpick ${pick === f.id ? 'sel' : ''} ${on ? 'on' : ''} ${armed === f.id ? 'armed' : ''}`} disabled={lock}

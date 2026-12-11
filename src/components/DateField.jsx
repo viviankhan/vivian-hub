@@ -83,6 +83,7 @@ export default function DateField({ value, onChange, style, placeholder = 'MM/DD
       autoComplete="off"
       value={text}
       disabled={disabled}
+      aria-invalid={invalid}
       placeholder={placeholder}
       onChange={e => handle(e.target.value)}
       onBlur={() => { const iso = parseTypedDate(text); if (iso) setText(isoToDisplay(iso)) }}

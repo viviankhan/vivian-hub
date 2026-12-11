@@ -5,6 +5,7 @@
 import { useState } from 'react'
 import { InlineIcon } from './IconPicker.jsx'
 import AddItemModal from './AddItemModal.jsx'
+import TaskSchedule from './TaskSchedule.jsx'
 import { InboxTaskRow, InboxEmpty } from './InboxTasksSheet.jsx'
 import { useInboxTasks, inboxActions } from '../lib/inboxTasks.js'
 import { setItemReminders } from '../lib/notifications.js'
@@ -20,6 +21,7 @@ export default function InboxTasksPanel({ categories = [], routines = [], labelM
   const tasks = useInboxTasks()
   const [open, setOpenState] = useState(readOpen)
   const [editing, setEditing] = useState(null)
+  const [scheduling, setScheduling] = useState(null)
   const setOpen = (v) => { setOpenState(v); try { localStorage.setItem(OPEN_KEY, v ? '1' : '0') } catch {} }
 
   const save = (commitment, reminderMins) => {
@@ -42,22 +44,27 @@ export default function InboxTasksPanel({ categories = [], routines = [], labelM
       {open && (
         <div style={{ padding:'0 14px 10px' }}>
           {tasks.length === 0 ? <InboxEmpty /> : tasks.map(t => (
-            <InboxTaskRow key={t.id} t={t} categories={categories} onOpen={setEditing}
+            <InboxTaskRow key={t.id} t={t} categories={categories} onOpen={setScheduling}
               actions={<>
                 <button type="button" style={smallBtn} title="Put it on today"
                   onClick={() => inboxActions().schedule?.(t.id, { date: todayStr() })}>Today</button>
-                <button type="button" style={smallBtn} title="Pick a day and time" onClick={() => setEditing(t)}><InlineIcon id="calendar" /></button>
+                <button type="button" style={smallBtn} title="Edit task" onClick={() => setEditing(t)}><InlineIcon id="edit" /></button>
                 <button type="button" style={smallBtn} title="Mark done" aria-label={`Mark ${t.text || 'task'} done`}
                   onClick={e => { bloomBurst(e.currentTarget); inboxActions().done?.(t) }}>✓</button>
               </>} />
           ))}
         </div>
       )}
+      {scheduling && (
+        <TaskSchedule title={scheduling.text} durationMins={scheduling.durationMins}
+          onSave={changes => { inboxActions().schedule?.(scheduling.id, changes); setScheduling(null) }}
+          onClose={() => setScheduling(null)} />
+      )}
       {editing && (
         <AddItemModal existing={editing} categories={categories} routines={routines} labelModel={labelModel}
           onSave={save} onSaveRecurring={addRecurringTask}
           onDelete={c => inboxActions().remove?.(c.id)}
-          onClose={() => setEditing(null)} title="Schedule inbox task" />
+          onClose={() => setEditing(null)} title="Edit inbox task" />
       )}
     </div>
   )

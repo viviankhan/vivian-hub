@@ -8,6 +8,7 @@
 import { useState, useEffect, useRef, useLayoutEffect, Fragment } from 'react'
 import DateField from './DateField.jsx'
 import TimeField from './TimeField.jsx'
+import TaskSchedule, { TaskTimeFields } from './TaskSchedule.jsx'
 import MiniCalendar from './MiniCalendar.jsx'
 import FocusMode from './FocusMode.jsx'
 import { nowProgress, taskProgress, splitTimePrefix } from '../lib/occurrences.js'
@@ -15,7 +16,7 @@ import { Icon, InlineIcon } from './IconPicker.jsx'
 import ColorIconPicker from './ColorIconPicker.jsx'
 import ColorSwatchRow, { TASK_COLORS } from './ColorSwatchRow.jsx'
 import { suggestGlyph, iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
-import { LEAD_OPTIONS, setItemReminders, getItemReminders, getItemSound, setItemSound, defaultLeadsLabel, leadsPhrase, getDefaultLeads } from '../lib/notifications.js'
+import { LEAD_OPTIONS, getItemReminders, getItemSound, setItemSound, defaultLeadsLabel, leadsPhrase, getDefaultLeads } from '../lib/notifications.js'
 import { AlertPicker, alertName } from './AlertPicker.jsx'
 import { SOUNDS, playSound } from '../lib/sounds.js'
 import { addClockMinutes, spanMinutes, sameDayMinutes, endsNextDay } from '../lib/clockSpan.js'
@@ -1194,32 +1195,10 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
         text={time ? [`${fmt12(time)}${endTime && durationMins ? ' – '+fmt12(endTime) : ''}`, ...(slotsAllowed ? extraSlots.filter(x => x.start).map(x => `${fmt12(x.start)}${x.end && !slotInvalid(x) ? ' – '+fmt12(x.end) : ''}`) : [])].join(', ') : (durationMins ? `${prettyDur(durationMins)} · no start time` : 'Add a time')}
         textMuted={!time && !durationMins}
         open={expanded==='time'} onClick={() => toggleRow('time')}>
-        <div style={{ display:'flex', gap:8, marginBottom:8 }}>
-          <div style={{ flex:1, minWidth:0 }}>
-            <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:6, marginBottom:4 }}>
-              <span style={{ ...fieldLabel, marginBottom:0 }}>Start</span>
-              {canStartNow && (
-                <button type="button" onClick={startNow} title="Start this at the current time"
-                  style={{ fontSize:10.5, fontWeight:700, letterSpacing:.4, border:'none', background:'none', cursor:'pointer', color:'var(--teal)', padding:0, whiteSpace:'nowrap' }}>
-                  Start now
-                </button>
-              )}
-            </div>
-            <TimeField value={time} onChange={onStartChange} style={inp} />
-          </div>
-          <div style={{ flex:1, minWidth:0 }}>
-            <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:6, marginBottom:4 }}>
-              <span style={{ ...fieldLabel, marginBottom:0 }}>End</span>
-              {canEndNow && (
-                <button type="button" onClick={endNow} title="Set the end to the current time"
-                  style={{ fontSize:10.5, fontWeight:700, letterSpacing:.4, border:'none', background:'none', cursor:'pointer', color:'var(--teal)', padding:0, whiteSpace:'nowrap' }}>
-                  End now
-                </button>
-              )}
-            </div>
-            <TimeField value={endTime} onChange={setEndTime} style={{ ...inp, borderColor: endInvalid ? '#DC2626' : 'var(--border)' }} />
-          </div>
-        </div>
+        <TaskTimeFields start={time} end={endTime} onStart={onStartChange} onEnd={setEndTime}
+          endInvalid={endInvalid} input={inp}
+          startAction={canStartNow && <button type="button" className="task-clock-action" onClick={startNow}>Start now</button>}
+          endAction={canEndNow && <button type="button" className="task-clock-action" onClick={endNow}>End now</button>} />
         {/* More time frames — the same task, done again later in the day. */}
         {slotsAllowed && extraSlots.map((sl, i) => (
           <div key={sl.key} data-extra-slot style={{ display:'flex', gap:8, marginBottom:8, alignItems:'flex-end' }}>
@@ -2087,25 +2066,18 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
 }
 
 // The add sheet as every screen opens it. When you're adding a brand-new task
-// it offers your inbox (tasks with no date) as the first bubble; pick one and
-// the sheet becomes that task's own editor, opened on the day and time you were
-// adding to — so saving moves the task out of the inbox rather than copying it.
+// it offers your inbox (tasks with no date) as the first bubble; picking one
+// opens the same scheduler used by the Inbox and Saved tasks.
 export default function AddItemModal(props) {
   const [adopted, setAdopted] = useState(null)
   const canAdopt = !props.existing && !props.existingRecurring && !!props.onSave && !props.presetText
   if (adopted) {
     return (
-      <AddItemSheet key={adopted.id}
-        existing={{ ...adopted, date: props.presetDate || '', time: props.presetTime || adopted.time || null, durationMins: adopted.durationMins || props.presetDur || null }}
-        lockDate={props.lockDate} categories={props.categories} routines={props.routines} labelModel={props.labelModel}
-        onSave={(c, reminderMins) => {
-          const { id, ...changes } = c
-          inboxActions().schedule?.(id, changes)
-          setItemReminders(id, reminderMins)
-        }}
-        onSaveRecurring={props.onSaveRecurring}
-        onDelete={c => inboxActions().remove?.(c.id)}
-        onClose={props.onClose} title="Schedule inbox task" />
+      <TaskSchedule key={adopted.id} title={adopted.text} initialDate={props.presetDate}
+        initialTime={props.presetTime || adopted.time} durationMins={adopted.durationMins || props.presetDur}
+        lockDate={props.lockDate}
+        onSave={changes => { inboxActions().schedule?.(adopted.id, changes); props.onClose() }}
+        onClose={() => setAdopted(null)} />
     )
   }
   return <AddItemSheet {...props} onPickInbox={canAdopt ? setAdopted : null} />
