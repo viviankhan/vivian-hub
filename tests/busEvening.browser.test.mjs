@@ -60,7 +60,7 @@ function seed({ moving = true } = {}) {
       { id: 'c-stain', user_id: UID, text: 'Stain', date: '2026-12-03', time: '16:40:00', duration_mins: 225, cat: 'career', done: false, created_at: '2026-12-01T00:00:00Z' },
       { id: 'c-dnd', user_id: UID, text: 'DnD', date: '2026-12-03', time: '19:30:00', duration_mins: 120, cat: 'social', done: false, created_at: '2026-12-01T00:00:00Z' },
       { id: 'c-call', user_id: UID, text: 'Call Mom back', date: '2026-12-03', time: '20:00:00', duration_mins: 15, cat: 'personal', done: false, created_at: '2026-12-01T00:00:00Z' },
-      { id: 'c-kitchen', user_id: UID, text: 'Clean kitchen', date: '2026-12-03', time: '21:45:00', duration_mins: 60, cat: 'personal', done: false, created_at: '2026-12-01T00:00:00Z' },
+      { id: 'c-kitchen', user_id: UID, text: 'Clean kitchen', date: '2026-12-03', time: '21:00:00', duration_mins: 45, cat: 'personal', done: false, created_at: '2026-12-01T00:00:00Z' },
       { id: 'c-flight', user_id: UID, text: 'Flight to Denver', date: '2026-12-04', time: '05:30:00', duration_mins: 120, cat: 'personal', done: false, created_at: '2026-12-01T00:00:00Z' },
     ],
     kv_store: [
@@ -190,10 +190,10 @@ const st = await itemState(page)
 const kRow = page.locator('[data-task-row="c-kitchen"]').first()
 const kInfo = (await kRow.count()) ? await kRow.evaluate(e => ({ start: e.dataset.startMins, block: e.dataset.inBlock, text: e.innerText.slice(0, 80) })) : null
 ok('walk, call and shower fit; the kitchen doesn’t and starts unticked',
-  JSON.stringify(st) === JSON.stringify(['r-walk:1', 'c-call:1', 'r-shower:1', 'c-kitchen:0']), JSON.stringify(st) + ' kitchen row: ' + JSON.stringify(kInfo) + ' card: ' + (await dump(page)))
+  JSON.stringify(st) === JSON.stringify(['r-walk:1', 'c-call:1', 'c-kitchen:0', 'r-shower:1']), JSON.stringify(st) + ' kitchen row: ' + JSON.stringify(kInfo) + ' card: ' + (await dump(page)))
 ok('friends (DnD) and sleep show as staying', /DnD[\s\S]*stays/.test(await dump(page)) && /Sleep Tight[\s\S]*stays/.test(await dump(page)), await dump(page))
-ok('nothing has moved before the tap: kitchen still on today at 9:45',
-  table('commitments').find(c => c.id === 'c-kitchen')?.date === '2026-12-03' && table('commitments').find(c => c.id === 'c-kitchen')?.time === '21:45:00',
+ok('nothing has moved before the tap: kitchen still on today at 9:00',
+  table('commitments').find(c => c.id === 'c-kitchen')?.date === '2026-12-03' && table('commitments').find(c => c.id === 'c-kitchen')?.time === '21:00:00',
   JSON.stringify(table('commitments').find(c => c.id === 'c-kitchen')))
 ok('nothing has moved before the tap: no time changes saved', await page.evaluate(() => localStorage.getItem('vivian_timeshift_2026-12-03')) == null)
 
@@ -221,7 +221,7 @@ await page.locator('[data-testid="bus-evening-item"][data-id="c-kitchen"]').clic
 ok('a tick puts the kitchen back in', (await itemState(page)).includes('c-kitchen:1'), JSON.stringify(await itemState(page)))
 await page.getByTestId('bus-evening-not-now').click(); await page.waitForTimeout(600)
 ok('the card goes away', await page.getByTestId('bus-evening').count() === 0)
-ok('nothing moved', table('commitments').find(c => c.id === 'c-kitchen')?.time === '21:45:00' && await page.evaluate(() => localStorage.getItem('vivian_timeshift_2026-12-03')) == null)
+ok('nothing moved', table('commitments').find(c => c.id === 'c-kitchen')?.time === '21:00:00' && await page.evaluate(() => localStorage.getItem('vivian_timeshift_2026-12-03')) == null)
 await page.reload(); await page.waitForTimeout(2500)
 ok('it asks only once a day', await page.getByTestId('bus-evening').count() === 0)
 await ctx.close()

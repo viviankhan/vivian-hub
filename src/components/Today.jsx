@@ -3380,7 +3380,14 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const busTrips = offWorkItems.filter(t => isCommuteRow(t) || COMMUTE_WORDS.test(String(t.title || t.label || '')))
   const busItems = offWorkItems.filter(t => !busTrips.includes(t))
   const busHome = Math.ceil(Math.max(now + 10, ...busTrips.map(t => t._mins + (t._dur || 0)).filter(m => m > now)) / 5) * 5
-  const busPinned = eveningPinned.filter(t => t._mins + (t._dur || 0) > busHome)
+  // What stays tonight: pinned items, and pinned stretches drawn as blocks
+  // (a game night with things inside it), but not Work or After Work itself.
+  const busPinned = [
+    ...eveningPinned.filter(t => t._mins + (t._dur || 0) > busHome),
+    ...blocks.filter(b => Number.isFinite(b.start) && Number.isFinite(b.end) && b.end > busHome && b.start >= (Number.isFinite(eveningFrom) ? eveningFrom : 0)
+        && !isWorkItem({ title: b.label }) && !/after\s*work/i.test(b.label || '') && (isFixed(b) || EVENING_STAYS_TAGS.has(b.cat)))
+      .map(b => ({ id: b.id, title: b.label, label: b.label, _mins: b.start, _dur: b.end - b.start })),
+  ].sort((a, b) => a._mins - b._mins)
   const busPlan = planEvening({ items: busItems.map(t => ({ id: t.id, dur: t._dur || 0, mins: t._mins })), walls: busPinned.map(t => ({ mins: t._mins, dur: t._dur || 0 })),
     from: busHome, bedMins: busBedMins, margin: busMargin })
   const [busPick, setBusPick] = useState({})   // your ticks on the card: id → on
