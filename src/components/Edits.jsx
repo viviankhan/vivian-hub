@@ -9,7 +9,8 @@ const EDIT_LOG = [
     changes: [
       'Work no longer ticks itself off when its planned end passes. While you are still there, it stays open, and its end moves to the next five minutes, or to the end of something you planned inside it, like the 4:15 stain',
       'Everything after Work that isn\'t pinned leaves the timeline and goes to an After work group in Saved tasks. Pinned things, like IMM 5100 prep, stay where they are. Nothing in that group sends a start alert',
-      'The bus and the drive home stay on the timeline and start when Work ends',
+      'The bus and the drive home stay on the timeline at their own times. Bloom no longer moves them by itself while you are at work: on Dec 10 it kept pushing them later, to 9:35 PM',
+      'While the evening waits in Saved tasks, the After Work band is left off the day, so there is no empty box. Anything still timed in that stretch, like IMM 5100 prep, shows as usual',
       'When your location shows you home, Bloom puts the After work tasks back on your day, in their usual order, as many as fit before your bedtime for tomorrow\'s first pinned thing. The rest stay in Saved tasks, where you can give any of them a time',
       'Tap Work done, or Start now on the bus, and Work ends then',
     ],

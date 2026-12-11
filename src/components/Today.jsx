@@ -2037,6 +2037,14 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     b.overrun = true
     b.end = Math.max(b.end, Math.min(until, planned + STAY_LATE_CAP_MINS))
   }
+  // While the evening waits in Saved tasks (After work), the After Work band
+  // would be an empty box around it: leave the band off. Anything still timed
+  // in that stretch (IMM 5100 prep) shows as a normal row.
+  if (isToday && parkedToday.length) {
+    for (let i = blocks.length - 1; i >= 0; i--) {
+      if (/^\s*(\d{1,2}:\d{2}\s*[ap]m\s*[-—]\s*)?after\s*work/i.test(blocks[i].label || '')) blocks.splice(i, 1)
+    }
+  }
   // Nesting: a block that sits wholly inside another's window (lunch inside a
   // study block) is filed under it, the way a task in its window is. Its parent
   // is the tightest block around it; two blocks with the exact same window nest
@@ -3663,16 +3671,6 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         if (seen.has(k)) continue
         seen.add(k)
         updateCommitment(t.id, { time: null, parked: { date: dateKey, time: minsToHHMM(t._mins), at: new Date().toISOString() } })
-      }
-      // The way home starts when Work now ends.
-      const trips = slideItems(b.id).filter(x => x.trip && !x.isBlock && !x.keeps && !x.done && x.mins >= b.plannedEnd - 0.5 && x.mins < b.plannedEnd + 120)
-      const delta = trips.length ? b.end - Math.min(...trips.map(x => x.mins)) : 0
-      const key = 'trip:' + dateKey + ':' + b.id + ':' + b.end
-      if (delta > 0 && !seen.has(key)) {
-        seen.add(key)
-        const targets = {}
-        for (const x of trips) targets[x.id] = x.mins + delta
-        applyTimeShift({ id: b.id, title: b.label, label: b.label, _mins: b.start }, delta, trips.map(x => x.id), targets, { quiet: true })
       }
     }
     // 2. Home: put back what fits before bed.
