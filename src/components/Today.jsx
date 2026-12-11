@@ -2523,6 +2523,11 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           && !isFixed(t) && !EVENING_STAYS_TAGS.has(t.tag) && !t.person && !(hasCompletionRecord(t) && isDoneCheck(t.id, t.isCommitment)))
         .sort((a, b) => a._mins - b._mins)
     : []
+  // The Left work? card also lists what was taken off the day into Saved tasks
+  // while Work ran over, so "Yes, I've left" brings all of the evening back.
+  const parkedEvening = (isToday && !afterWorkToday) ? parkedToday.filter(c => c.parked && c.parked.date === dateKey && c.parked.time)
+    .map(c => ({ id: c.id, title: c.text, label: c.text, isCommitment: true, durationMins: c.durationMins || 0, _dur: c.durationMins || 0, _mins: hhmmToMins(c.parked.time), _parked: c.parked })) : []
+  const offWorkItems = [...eveningTasks, ...parkedEvening].sort((a, b) => a._mins - b._mins)
   // When you left work today (the check-in as you walked out), if you have:
   // the evening starts then — the bus first — not when you got round to tapping.
   const leftWorkMins = isToday && workBlock?.located && !workBlock.stillThere && workBlock.end > workBlock.start ? workBlock.end : null
@@ -3322,8 +3327,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // a repeating one is skipped for today). Undo puts all of it back.
   const viewWeekday = new Date(dateKey + 'T12:00:00').getDay()
   const showOffWork = !!addCommitment && isToday && viewWeekday >= 1 && viewWeekday <= 5 && now < END_OF_DAY_MINS
-    && !afterWorkToday && !offWorkHidden && eveningTasks.length > 0
-    && (holdingEvening || leftLate || (Number.isFinite(eveningFrom) && now >= eveningFrom && eveningTasks.some(t => t._mins < now)))
+    && !afterWorkToday && !offWorkHidden && offWorkItems.length > 0
+    && (holdingEvening || leftLate || parkedEvening.length > 0 || (Number.isFinite(eveningFrom) && now >= eveningFrom && eveningTasks.some(t => t._mins < now)))
   const [offWorkStartPick, setOffWorkStartPick] = useState(null)   // a time you set in the card
   const offWorkStart = offWorkStartPick ?? leftWorkMins ?? Math.ceil(now / 5) * 5
   const [offWorkSkip, setOffWorkSkip] = useState(() => new Set())   // unchecked in the card
@@ -3335,13 +3340,13 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // Fixed things and plans with people this evening: they stay where they are.
   const eveningPinned = (isToday && Number.isFinite(eveningFrom))
     ? allTasks.map(t => ({ ...t, _mins: taskMins(t) }))
-        .filter(t => t._mins != null && t._mins >= eveningFrom && !t._slot && !deleted.includes(t.id) && (isFixed(t) || !!t.person)
+        .filter(t => t._mins != null && t._mins >= eveningFrom && !t._slot && !deleted.includes(t.id) && (isFixed(t) || !!t.person || EVENING_STAYS_TAGS.has(t.tag))
           && !(hasCompletionRecord(t) && isDoneCheck(t.id, t.isCommitment)))
         .sort((a, b) => a._mins - b._mins)
     : []
   const startAfterWork = async () => {
-    const keep = eveningTasks.filter(t => !offWorkSkip.has(t.id))
-    const drop = eveningTasks.filter(t => offWorkSkip.has(t.id))
+    const keep = offWorkItems.filter(t => !offWorkSkip.has(t.id))
+    const drop = offWorkItems.filter(t => offWorkSkip.has(t.id))
     const start = offWorkStart
     const { placed, total } = offWorkLine(keep)
     const overrides = { ...timeOverrides }
@@ -3350,12 +3355,14 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const reverts = []
     for (const p of placed) {
       const t = keep.find(x => x.id === p.id)
-      if (t.isCommitment && updateCommitment) { reverts.push({ id: t.id, changes: { time: t._time || null } }); updateCommitment(t.id, { time: minsToHHMM(p.start) }) }
+      if (t._parked && updateCommitment) { reverts.push({ id: t.id, changes: { time: null, parked: t._parked } }); updateCommitment(t.id, { time: minsToHHMM(p.start), parked: null }) }
+      else if (t.isCommitment && updateCommitment) { reverts.push({ id: t.id, changes: { time: t._time || null } }); updateCommitment(t.id, { time: minsToHHMM(p.start) }) }
       else overrides[t.id] = p.start
     }
     const hideToday = []
     for (const t of drop) {
-      if (t.isCommitment && updateCommitment) { reverts.push({ id: t.id, changes: { date: dateKey, time: t._time || null } }); updateCommitment(t.id, { date: null, time: null }) }
+      if (t._parked && updateCommitment) { reverts.push({ id: t.id, changes: { date: dateKey, time: null, parked: t._parked } }); updateCommitment(t.id, { date: null, time: null, parked: null }) }
+      else if (t.isCommitment && updateCommitment) { reverts.push({ id: t.id, changes: { date: dateKey, time: t._time || null } }); updateCommitment(t.id, { date: null, time: null }) }
       else hideToday.push(t.id)
     }
     // Your After Work block starts now: a repeating one moves for today only;
@@ -3690,7 +3697,9 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   //    the day, as many as end before you need to get ready for bed (Bloom's
   //    bedtime for tomorrow's first thing, or Wind down if that's earlier).
   //    The rest stay in Saved tasks.
-  const pinnedForEvening = (t) => isFixed(t) || !!(t.person && String(t.person).trim())
+  // Stays put: fixed things, plans with people, and work, social or sleep items
+  // (the same ones the Left work? card leaves where they are).
+  const pinnedForEvening = (t) => isFixed(t) || !!(t.person && String(t.person).trim()) || EVENING_STAYS_TAGS.has(t.tag)
   const isTripRow = (t) => COMMUTE_WORDS.test(t.title || stripTimePrefix(t.label || '') || t.text || '')
   const lastStop = (() => {
     let best = null
@@ -4560,7 +4569,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       {showOffWork && (
         <section data-testid="off-work" style={{ margin:'10px 0 12px', padding:'12px 14px', borderRadius:16, background:'var(--card, white)', border:'1px solid var(--border)', boxShadow:'0 4px 14px rgba(60,72,88,.05)' }}>
           {(() => {
-            const keep = eveningTasks.filter(t => !offWorkSkip.has(t.id))
+            const keep = offWorkItems.filter(t => !offWorkSkip.has(t.id))
             const at = new Map(offWorkLine(keep).placed.map(p => [p.id, p.start]))
             const nameOf = (t) => String(t.title || t.label || '').replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)?\s*[—–-]\s*/i, '')
             return (<>
@@ -4571,7 +4580,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                 Here’s your evening from {fmtTimeLabel(offWorkStart)}. Untick anything you won’t do tonight.
               </div>
               <div style={{ marginTop:8 }}>
-                {eveningTasks.map(t => {
+                {offWorkItems.map(t => {
                   const on = !offWorkSkip.has(t.id)
                   return (
                     <div key={t._key || t.id} data-testid="off-work-item" data-id={t.id} onClick={() => toggleOffWorkPick(t.id)}

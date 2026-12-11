@@ -252,7 +252,13 @@ async function nowDotWhere(page, nowMins) {
   if (!d) return { ok: true, why: 'dot hidden' }
   const y = d.y + d.height / 2
   const rows = await page.locator('[data-task-row][data-start-mins]').evaluateAll(els => els.map(e => {
-    const r = e.getBoundingClientRect(); return { id: e.dataset.taskRow, start: Number(e.dataset.startMins), top: r.top + window.scrollY, bottom: r.bottom + window.scrollY }
+    const r = e.getBoundingClientRect()
+    // The dot can be drawn inside a row's wrapper, just above its card: the
+    // row then starts below the dot.
+    const m = e.querySelector('[data-now-nodule]')
+    let top = r.top
+    if (m) { let k = m; while (k.parentElement && k.parentElement !== e) k = k.parentElement; if (k.parentElement === e) top = k.getBoundingClientRect().bottom }
+    return { id: e.dataset.taskRow, start: Number(e.dataset.startMins), top: top + window.scrollY, bottom: r.bottom + window.scrollY }
   }))
   const scrollY = await page.evaluate(() => window.scrollY)
   const yy = y + scrollY
