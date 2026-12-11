@@ -224,10 +224,40 @@ const doneKeys = () => table('task_completions').filter(r => r.done).map(r => r.
 const snapshot = () => JSON.stringify(table('commitments').map(c => [c.id, c.time, c.date, !!c.done]).sort())
 const removedToday = () => ((table('kv_store').find(r => r.key === 'day_moves') || {}).value || {})[DAY]?.removed || []
 const EVENING = ['c-dinner', 'c-mcat', 'c-walk']
+// The now dot (and the mood blob that rides it) sits at the true time: below
+// everything that has ended, above everything still to come, and inside
+// whatever is running now.
+async function nowDotWhere(page, nowMins) {
+  const dot = page.locator('[data-now-nodule]').first()
+  if (!(await dot.count())) return { ok: true, why: 'no dot drawn (a running row shows now itself)' }
+  const d = await dot.boundingBox()
+  if (!d) return { ok: true, why: 'dot hidden' }
+  const y = d.y + d.height / 2
+  const rows = await page.locator('[data-task-row][data-start-mins]').evaluateAll(els => els.map(e => {
+    const r = e.getBoundingClientRect(); return { id: e.dataset.taskRow, start: Number(e.dataset.startMins), top: r.top + window.scrollY, bottom: r.bottom + window.scrollY }
+  }))
+  const scrollY = await page.evaluate(() => window.scrollY)
+  const yy = y + scrollY
+  const bad = []
+  for (const r of rows) {
+    if (!Number.isFinite(r.start) || r.bottom - r.top < 4) continue
+    const c = table('commitments').find(x => x.id === r.id)
+    const dur = c ? (c.duration_mins || 0) : 0
+    const end = r.start + dur
+    if (r.start > nowMins && yy > r.top + 2) bad.push(`dot below ${r.id}, which starts later`)
+    if (c && dur && end <= nowMins && yy < r.top) bad.push(`dot above ${r.id}, which has ended`)
+    if (c && dur && r.start <= nowMins && nowMins < end && (yy < r.top - 2 || yy > r.bottom + 2)) bad.push(`dot outside ${r.id}, which is running`)
+  }
+  return { ok: bad.length === 0, why: bad.join('; ') }
+}
 
 // ── 1. Before Work's planned end ─────────────────────────────────────────
 console.log('\n— 4:30 PM, at work, before Work is due to end —')
 let { ctx, page } = await openAt(new Date(2026, 11, 10, 16, 30))
+if (process.env.DEBUG_EVENING || !(await page.locator('[data-task-row]').count())) {
+  console.log('  (what the page shows)', (await page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 1500))
+  console.log('  (rows)', JSON.stringify(await page.locator('[data-task-row]').evaluateAll(els => els.map(e => [e.dataset.taskRow, e.dataset.startMins]))))
+}
 ok('nothing is taken off the evening', parkedIds().length === 0, JSON.stringify(parkedIds()))
 ok('MCAT reading is on the timeline at 5:45', await startOf(page, 'c-mcat') === hm(17, 45), await startOf(page, 'c-mcat'))
 ok('the bus is at 5:00', timeOf('c-bus') === hm(17, 0), row('c-bus').time)
@@ -255,6 +285,7 @@ ok('nothing repeating is taken off today', removedToday().length === 0, JSON.str
 ok('the morning walk is still on the timeline', await startOf(page, 'r-amwalk') === hm(7, 15), await startOf(page, 'r-amwalk'))
 ok('the bus and drive are not ticked', !table('task_completions').some(r => /c-bus|c-drive/.test(r.storage_key)))
 ok('no empty After Work band', !/after work\s+\d/i.test(await page.locator('body').innerText()))
+{ const w = await nowDotWhere(page, hm(17, 49)); ok('the now dot sits at 5:49 on the line', w.ok, w.why) }
 await page.getByTestId('saved-open').click({ force: true }).catch(() => {})
 await page.waitForTimeout(600)
 const group = page.getByTestId('saved-after-work')
@@ -283,10 +314,23 @@ console.log('\n— 6:22 PM, still at work after the stain —')
 ;({ ctx, page } = await openAt(new Date(2026, 11, 10, 18, 22)))
 ok('the bus starts at the next five minutes, 6:25', timeOf('c-bus') === hm(18, 25), row('c-bus').time)
 ok('the drive follows, 6:50', timeOf('c-drive') === hm(18, 50), row('c-drive').time)
+{ const w = await nowDotWhere(page, hm(18, 22)); ok('the now dot sits at 6:22, just before the bus', w.ok, w.why) }
 const s622 = snapshot()
 await page.clock.runFor(2 * 60 * 1000); await page.waitForTimeout(1200)
 await page.reload(); await page.waitForTimeout(3000)
 ok('reloading at 6:24 does not push the bus again', snapshot() === s622, snapshot())
+await ctx.close()
+
+// On the bus: Work marked done, the bus 6:15 to 6:40, now 6:17.
+console.log('\n— 6:17 PM, on the bus (Work marked done) —')
+db.tables = seed({})
+table('task_completions').push({ user_id: UID, storage_key: 'c-work', done: true })
+table('commitments').find(c => c.id === 'c-work').duration_mins = 425
+table('commitments').find(c => c.id === 'c-bus').time = '18:15:00'
+table('commitments').find(c => c.id === 'c-drive').time = '18:40:00'
+;({ ctx, page } = await openAt(new Date(2026, 11, 10, 18, 17), null, { keep: true }))
+ok('the bus stays at 6:15 once Work is done', timeOf('c-bus') === hm(18, 15), row('c-bus').time)
+{ const w = await nowDotWhere(page, hm(18, 17)); ok('the now dot sits inside the bus at 6:17', w.ok, w.why) }
 await ctx.close()
 
 // ── 3. Home ──────────────────────────────────────────────────────────────

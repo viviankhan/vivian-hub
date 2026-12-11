@@ -2425,7 +2425,12 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     if (task._mins>now) return 'upcoming'
     // Work is running over: what was planned after it waits for you to leave.
     const workEnd = openWorkEnd()
-    if (workEnd != null && task._mins >= workEnd && !isFixed(task) && !isWorkItem(task)) return 'upcoming'
+    // Never overdue then; but the bus that Bloom started at Work's live end is
+    // running now when the clock is inside it, so the now line sits in it.
+    if (workEnd != null && task._mins >= workEnd && !isFixed(task) && !isWorkItem(task)) {
+      const d = task._dur ?? task.durationMins ?? 0
+      return (d && now < task._mins + d) ? 'current' : 'upcoming'
+    }
     // "When I get home, or at 8 if I'm already home": past its time while
     // you're somewhere else, it's waiting for you to get there — not overdue.
     const here = placesExtras?.now
