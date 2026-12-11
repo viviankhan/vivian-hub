@@ -5,6 +5,13 @@
 const EDIT_LOG = [
   {
     date: '2026-12-11',
+    summary: 'After a late night, Bloom opens the usual check-in',
+    changes: [
+      'Use the mood clouds and log how you feel in your body or mind. You can log either one on its own or both together.',
+    ],
+  },
+  {
+    date: '2026-12-11',
     summary: 'Friday, Dec 11 is back the way it was planned, and the moves that broke it are fixed',
     changes: [
       'At 1:24 AM the Q&A lunch was saved at midnight, and moving it to noon moved the whole day 12 hours later. Rise and Shine went to 7 PM, Work went to the evening, and lunch, the walk to the pub and the way home went to Saturday',
