@@ -2017,6 +2017,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     if (!isToday || !/^\s*work\b/i.test(b.label || '')) continue
     const planned = b.plannedEnd ?? b.end
     if (planned == null || now < planned) continue
+    // Your phone says you left: Work ended then, whatever was planned in it.
+    if (b.leftAt != null) continue
     const key = b.isCommitment ? b.id : dateKey + '_' + b.id
     if ((key in (todos || {})) && !!((todos || {})[key] || (weekState || {})[key])) continue
     // Something you planned inside Work that runs past its end (the stain you
@@ -2044,9 +2046,12 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // While the evening waits in Saved tasks (After work), the After Work band
   // would be an empty box around it: leave the band off. Anything still timed
   // in that stretch (IMM 5100 prep) shows as a normal row.
+  // It is kept aside so "Yes, I've left" still moves your own After Work
+  // block rather than making a second one.
+  const hiddenAfterWork = []
   if (isToday && parkedToday.length) {
     for (let i = blocks.length - 1; i >= 0; i--) {
-      if (/^\s*(\d{1,2}:\d{2}\s*[ap]m\s*[-—]\s*)?after\s*work/i.test(blocks[i].label || '')) blocks.splice(i, 1)
+      if (/^\s*(\d{1,2}:\d{2}\s*[ap]m\s*[-—]\s*)?after\s*work/i.test(blocks[i].label || '')) hiddenAfterWork.push(...blocks.splice(i, 1))
     }
   }
   // Nesting: a block that sits wholly inside another's window (lunch inside a
@@ -2499,7 +2504,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // day). "I'm off work" moves it to start then; until it's been started the
   // card stays available.
   const isAfterWorkName = (x) => /^after work$/i.test(String(x || '').replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)?\s*[—–-]\s*/i, '').trim())
-  const afterWorkBlock = blocks.find(b => isAfterWorkName(b.label)) || null
+  const afterWorkBlock = blocks.find(b => isAfterWorkName(b.label)) || hiddenAfterWork.find(b => isAfterWorkName(b.label)) || null
   const AW_STARTED = 'bloom_afterwork_started_' + dateKey
   const [awStarted, setAwStarted] = useState(() => { try { return localStorage.getItem(AW_STARTED) === '1' } catch { return false } })
   const markAwStarted = (on) => { setAwStarted(on); try { if (on) localStorage.setItem(AW_STARTED, '1'); else localStorage.removeItem(AW_STARTED) } catch {} }
@@ -2530,7 +2535,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const offWorkItems = [...eveningTasks, ...parkedEvening].sort((a, b) => a._mins - b._mins)
   // When you left work today (the check-in as you walked out), if you have:
   // the evening starts then — the bus first — not when you got round to tapping.
-  const leftWorkMins = isToday && workBlock?.located && !workBlock.stillThere && workBlock.end > workBlock.start ? workBlock.end : null
+  const leftWorkMins = isToday && workBlock?.located && !workBlock.stillThere && workBlock.end > workBlock.start ? (workBlock.leftAt ?? workBlock.ownEnd ?? workBlock.end) : null
   const leftLate = leftWorkMins != null && Number.isFinite(eveningFrom) && leftWorkMins > eveningFrom
   // Still at work, or left late and haven't started the evening yet: it waits
   // in the Off work card rather than sitting on the timeline as if it happened.
