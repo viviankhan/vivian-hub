@@ -1643,7 +1643,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     window.addEventListener(STEP_TIMES_EVENT, on)
     return () => window.removeEventListener(STEP_TIMES_EVENT, on)
   }, [])
-  const saveStepTimes = (fn) => setStepTimesState(prev => { const next = fn(prev); setStepTimes(next).catch(() => {}); return next })
+  const saveStepTimes = (fn) => setStepTimesState(prev => { const next = fn(prev); setStepTimes(next, null, prev).catch(() => {}); return next })
   // Focus pauses — the wall-clock spans a task was paused in Focus mode, keyed
   // by "<date>:<taskId>". They drive the unshaded gaps in the pill (a task's
   // pill shades the time worked and leaves gaps where it was paused, instead of

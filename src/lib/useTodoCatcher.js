@@ -113,7 +113,7 @@ export function useTodoCatcher({ loading, tasks, templates, recurring, completio
         }
         if (removed.length) {
           stepTimes.current = next
-          await setStepTimes(next, 'catcher')
+          await setStepTimes(next, 'catcher', fresh)
           restoreSubs = async () => {
             const cur = await getStepTimes()
             const back = { ...cur, subs: { ...cur.subs } }
@@ -125,7 +125,7 @@ export function useTodoCatcher({ loading, tasks, templates, recurring, completio
               back.subs[r.taskId] = forTask
             }
             stepTimes.current = back
-            await setStepTimes(back, 'catcher')
+            await setStepTimes(back, 'catcher', cur)
           }
         }
       }

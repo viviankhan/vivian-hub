@@ -31,6 +31,7 @@ const EDIT_LOG = [
       'If another device changed something and you set it back to how you had it, Bloom now saves that. Before, it could skip the save because it looked like nothing had changed',
       'An edit you make while Bloom is still fetching the latest from the cloud is kept. Before, the fetch could land a moment later and put the old version back',
       'After an update goes live, opening Bloom checks for the new version instead of reusing an old copy of the page, which could show a blank screen for a few minutes',
+      'Focus step times and sub-steps from your phone and computer are kept together. Before, whichever saved last could undo the other\'s',
       'Rows that start with Walked, Drove or Biked get the matching travel icon',
       'A scanned receipt uses today\'s date where you are, not the date in London, so an evening scan no longer lands on tomorrow',
     ],

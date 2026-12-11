@@ -972,9 +972,12 @@ export const getStepTimes = () => dbGet('step_times').then(v => (v && typeof v =
 // Every write is announced (STEP_TIMES_EVENT, detail { value, from }), so the
 // day's checklist and the to-do catcher (lib/useTodoCatcher.js) keep one copy.
 export const STEP_TIMES_EVENT = 'bloom-step-times'
-export const setStepTimes = (v, from = null) => {
+// `prev` is what this device showed before the change: only the change is
+// saved, laid onto what is saved now, so another device's runs and steps
+// stay (dbMergeSet, lib/merge3.js).
+export const setStepTimes = (v, from = null, prev) => {
   try { window.dispatchEvent(new CustomEvent(STEP_TIMES_EVENT, { detail: { value: v, from } })) } catch {}
-  return dbSet('step_times', v)
+  return dbMergeSet('step_times', v, prev)
 }
 // When you actually did a timed session, from your own taps in Focus Now or
 // Do this now: { 'YYYY-MM-DD': [{ name, start, end, mins, host, at }] }, times
