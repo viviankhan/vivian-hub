@@ -2277,7 +2277,7 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
 .rail-cal-dot { display: block; border-radius: 50%; background: var(--teal); }
 .rail-cal-day.edge .rail-cal-dot { background: #fff; }
 .rail-cal-legend { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: var(--muted); margin: 6px 2px 0; }
-.rail-cal-ends { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.rail-cal-ends { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-top: 10px; }
 .rail-cal-end { border: 1.5px solid var(--border); border-radius: 12px; padding: 7px 9px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .rail-cal-end.on { border-color: var(--teal); background: color-mix(in srgb, var(--teal) 6%, #fff); }
 .rail-cal-end-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
@@ -2937,3 +2937,10 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .song-felt { font-size: 11.5px; color: var(--forest); font-weight: 600; }
 .song-felt.none { color: var(--muted); font-weight: 500; }
 @media (prefers-reduced-motion: reduce) { .np-card { animation: none; } .np-eq b { animation: none; height: 6px; } }
+
+/* Holding the timeline at a past time (components/DayRail.jsx): the press
+   mustn't select the time labels or open the phone's own menu, and while it is
+   held a mark shows the time (or the stretch) it will log. */
+html.line-holding, html.line-holding * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.line-hold-span { position: fixed; width: 13px; border-radius: 8px; background: color-mix(in srgb, var(--teal) 30%, transparent); border: 2px solid var(--teal); box-sizing: border-box; pointer-events: none; z-index: 330; }
+.line-hold-pill { position: fixed; padding: 6px 11px; border-radius: 14px; background: var(--teal); color: var(--on-accent, #fff); font-size: 13px; font-weight: 700; white-space: nowrap; pointer-events: none; z-index: 331; box-shadow: 0 4px 14px rgba(0,0,0,.16); }

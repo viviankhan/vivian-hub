@@ -50,6 +50,8 @@ import { EffectIcon } from './IconPicker.jsx'
 import IconSearchSheet from './IconSearchSheet.jsx'
 import { PhotoPicker, PhotoStrip } from './PhotoAttach.jsx'
 import TimeField from './TimeField.jsx'
+import { minsAtY, snapMins } from '../lib/holdDrag.js'
+import { fmt12, minsToHHMM } from '../lib/importedTasks.js'
 import { savePhotos, deletePhoto, photoIds } from '../lib/photos.js'
 import {
   DEFAULT_ABSENCE_RULE, absenceLine, absenceLength, whenPhrase, buildCatchUp,
@@ -315,6 +317,127 @@ export default function DayRail({
   // timeline's nodule and every trail runs true to it.
   const blobFrac = (() => { const f = fracForMin((nowMs - dayStartMs) / 60000); return f != null ? f : nowFrac })()
 
+  // ── Hold the line at a past time ───────────────────────────────
+  // Press and hold beside the timeline (the time column and the line itself,
+  // not a task's pill, which has its own hold to move it) and the same mood
+  // and body sheet opens, already set to the time you held. Keep holding and
+  // drag up or down to cover a stretch instead of one moment. On today only
+  // the past counts: there is nothing to log about an hour that hasn't come.
+  const [lineHold, setLineHold] = useState(null)   // { y, min, y2, min2 } in viewport px while held
+  const [preset, setPreset] = useState(null)       // { start, end } handed to the sheet a hold opened
+  const live = useRef({})
+  live.current = { nowMs, dayStartMs, isToday, busy: !!(menu || sheet || moodDetail) }
+  useEffect(() => {
+    const host = railRef.current?.parentElement
+    if (!host) return
+    const ZONE = 104      // px from the timeline's left edge: the time column and the line
+    const SLOP = 10       // px a finger can drift before the hold, and still be holding
+    const HOLD_MS = 450
+    let st = null
+    const root = document.documentElement
+    const anchorsNow = () => {
+      const sy = window.scrollY, out = []
+      document.querySelectorAll('[data-task-span], [data-time-span]').forEach(el => {
+        const r = el.getBoundingClientRect(), sm = el.dataset.smin, em = el.dataset.emin
+        if (sm !== '' && sm != null) out.push({ y: r.top + sy, min: Number(sm) })
+        if (em !== '' && em != null) out.push({ y: r.bottom + sy, min: Number(em) })
+      })
+      const L = live.current
+      const nod = L.isToday ? document.querySelector('[data-now-nodule]') : null
+      if (nod) {
+        const r = nod.getBoundingClientRect()
+        out.push({ y: r.top + r.height / 2 + sy, min: (L.nowMs - L.dayStartMs) / 60000 })
+      }
+      return out
+    }
+    const nowMin = () => { const L = live.current; return L.isToday ? (Date.now() - L.dayStartMs) / 60000 : 24 * 60 }
+    const minAt = (clientY) => {
+      const m = st && st.anchors.length ? minsAtY(st.anchors, clientY + window.scrollY) : null
+      return m == null ? null : snapMins(Math.min(m, nowMin()))
+    }
+    const clear = () => {
+      if (st) clearTimeout(st.timer)
+      st = null
+      root.classList.remove('line-holding')
+      setLineHold(null)
+    }
+    // The press that opened the sheet ends in a click; it mustn't land on
+    // whatever sits under the finger.
+    const swallowClick = () => {
+      const eat = (e) => { e.preventDefault(); e.stopPropagation() }
+      window.addEventListener('click', eat, true)
+      setTimeout(() => window.removeEventListener('click', eat, true), 350)
+    }
+    const down = (e) => {
+      if (e.button != null && e.button !== 0) return
+      if (live.current.busy) return
+      const hr = host.getBoundingClientRect()
+      const x = e.clientX - hr.left
+      if (x < 0 || x > ZONE) return
+      const t = e.target
+      if (t && t.closest && t.closest('button, a, input, textarea, select, label, [role="button"], [data-task-span], .rail-sheet, .rail-blob')) return
+      clear()
+      st = { id: e.pointerId, x: e.clientX, y: e.clientY, active: false, anchors: [] }
+      root.classList.add('line-holding')
+      st.timer = setTimeout(() => {
+        if (!st) return
+        st.anchors = anchorsNow()
+        const raw = st.anchors.length ? minsAtY(st.anchors, st.y + window.scrollY) : null
+        // On today, a press below "now" is in the future: let it go.
+        if (raw == null || raw > nowMin() + 2) { clear(); return }
+        st.active = true
+        try { host.setPointerCapture(st.id) } catch {}
+        try { navigator.vibrate && navigator.vibrate(12) } catch {}
+        const m = minAt(st.y)
+        setLineHold({ y: st.y, min: m, y2: st.y, min2: m })
+      }, HOLD_MS)
+    }
+    const move = (e) => {
+      if (!st || e.pointerId !== st.id) return
+      if (!st.active) {
+        if (Math.hypot(e.clientX - st.x, e.clientY - st.y) > SLOP) clear()   // a scroll, not a hold
+        return
+      }
+      e.preventDefault()
+      const m2 = minAt(e.clientY)
+      setLineHold(h => h ? { ...h, y2: e.clientY, min2: m2 } : h)
+    }
+    const up = (e) => {
+      if (!st || e.pointerId !== st.id) return
+      if (!st.active) { clear(); return }
+      const a = minAt(st.y), b = minAt(e.clientY)
+      clear()
+      if (a == null) return
+      const lo = Math.min(a, b ?? a), hi = Math.max(a, b ?? a)
+      swallowClick()
+      setMenu(false); setMoodDetail(null)
+      setPreset({ start: minsToHHMM(lo), end: hi - lo >= 5 ? minsToHHMM(hi) : '' })
+      setSheet('mood')
+    }
+    const cancel = (e) => { if (st && (!e || e.pointerId === st.id)) clear() }
+    // Once the hold counts, the page stays still under the finger.
+    const touchMove = (e) => { if (st && st.active) e.preventDefault() }
+    // A long press would otherwise select text or bring up the browser's menu.
+    const noMenu = (e) => { if (st) e.preventDefault() }
+    host.addEventListener('pointerdown', down)
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', cancel)
+    host.addEventListener('touchmove', touchMove, { passive: false })
+    host.addEventListener('contextmenu', noMenu)
+    document.addEventListener('selectstart', noMenu)
+    return () => {
+      clear()
+      host.removeEventListener('pointerdown', down)
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', cancel)
+      host.removeEventListener('touchmove', touchMove)
+      host.removeEventListener('contextmenu', noMenu)
+      document.removeEventListener('selectstart', noMenu)
+    }
+  }, [])
+
   // A moment logged "now" lands exactly where the blob is, so it would sit
   // buried under its body. Instead those clouds hover just above the blob —
   // fanned radially around its crown — and only settle onto the rail once the
@@ -326,7 +449,7 @@ export default function DayRail({
   // module registry is kept in sync by App on load and on every save, so this
   // recomputes whenever the prefs blob changes.
   const emotionOptions = useMemo(() => selectableEmotions(), [emotionPrefs])
-  const closeAll = () => { setMenu(false); setSheet(null); setMoodDetail(null) }
+  const closeAll = () => { setMenu(false); setSheet(null); setMoodDetail(null); setPreset(null) }
   // The menu fans out of whatever opened it — the blob today, the rewind clock
   // on a past day — so the bubbles always appear to come out of that thing.
   // A new quote every time the menu opens, fitted to what the day holds (lib/blobSays.js).
@@ -772,6 +895,23 @@ export default function DayRail({
       )}
       </div>
 
+      {lineHold && (() => {
+        // What the held press will log: one time, or the stretch dragged out.
+        const hl = railRef.current?.parentElement?.getBoundingClientRect().left || 0
+        const a = lineHold.min, b = lineHold.min2 ?? a
+        const lo = Math.min(a, b), hi = Math.max(a, b)
+        const span = hi - lo >= 5
+        const top = Math.min(lineHold.y, lineHold.y2), bot = Math.max(lineHold.y, lineHold.y2)
+        return (
+          <>
+            <div className="line-hold-span" aria-hidden="true" style={{ left: hl + 72, top: top - 4, height: Math.max(8, bot - top + 8) }} />
+            <div className="line-hold-pill" data-testid="line-hold-pill" role="status" style={{ left: hl + 96, top: Math.max(8, lineHold.y2 - 46) }}>
+              {span ? `${fmt12(minsToHHMM(lo))} – ${fmt12(minsToHHMM(hi))}` : fmt12(minsToHHMM(lo))}
+            </div>
+          </>
+        )
+      })()}
+
       {/* One fixed overlay holds the accent film AND everything that must sit on
           top of it — so stacking never depends on the rail's ancestor context. */}
       {(menu || sheet || moodDetail) && (
@@ -816,7 +956,8 @@ export default function DayRail({
             </div>
           )}
           {sheet === 'mood' && <MomentSheet onClose={closeAll} onLog={logMoment}
-            timed={timed} isToday={isToday} dayName={dayLabel(dateKey)}
+            timed={preset ? true : timed} isToday={isToday} dayName={dayLabel(dateKey)}
+            initialStart={preset?.start} initialEnd={preset?.end}
             emotions={emotionOptions} onAddEmotion={addEmotion} onDeleteEmotion={deleteEmotion}
             effects={effectList} episodes={episodes} byId={byId}
             onEndEffect={(id) => endStatus(id, false)} onAddEffect={addEffect} onDeleteEffect={deleteEffect} />}
@@ -924,9 +1065,11 @@ const whenOk = (timed, start, end) => !timed || !end || hhmmMins(end) > hhmmMins
 // `inSheet` is for when another sheet holds it (the body check in Mind.jsx):
 // it then has no frame or title of its own, and the outer sheet gives those.
 export function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions: options = [], onAddEmotion, onDeleteEmotion,
-  effects = [], episodes = [], byId, onEndEffect, onAddEffect, onDeleteEffect, inSheet = false }) {
-  const [start, setStart] = useState(nowHHMM)
-  const [end, setEnd] = useState('')
+  effects = [], episodes = [], byId, onEndEffect, onAddEffect, onDeleteEffect, inSheet = false,
+  initialStart = '', initialEnd = '' }) {
+  // A sheet opened by holding the timeline arrives with the time that was held.
+  const [start, setStart] = useState(() => initialStart || nowHHMM())
+  const [end, setEnd] = useState(initialEnd || '')
   const [mood, setMood] = useState(null)
   const [fine, setFine] = useState(null)   // where the slider sits, 1–5
   const [health, setHealth] = useState(null)   // how healthy it feels, 1–5 (unset until touched)
@@ -974,7 +1117,9 @@ export function MomentSheet({ onClose, onLog, timed, isToday, dayName, emotions:
 
   return (
     <div className={`rail-sheet${inSheet ? ' in-sheet' : ''}`} onClick={(e) => { setArmed(null); e.stopPropagation() }}>
-      {!inSheet && <div className="rail-sheet-title">{isToday ? 'How are you, right now?' : `How were you ${onDay(dayName)}?`}</div>}
+      {!inSheet && <div className="rail-sheet-title">{initialStart
+        ? (end && hhmmMins(end) > hhmmMins(start) ? `How were you from ${fmt12(start)} to ${fmt12(end)}?` : `How were you at ${fmt12(start)}?`)
+        : isToday ? 'How are you, right now?' : `How were you ${onDay(dayName)}?`}</div>}
       <div className="rail-moods">
         {MOODS.map(m => (
           <button key={m.v} className={`rail-moodpick ${mood === m.v ? 'on' : ''}`} onClick={() => { setMood(m.v); setFine(m.v) }}

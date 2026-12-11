@@ -124,6 +124,15 @@ export default function TimeField({ value, onChange, style, placeholder = 'e.g. 
   const [open, setOpen] = useState(false)
   const lastEmit = useRef(value || '')
   const wrapRef = useRef(null)
+  // A field on the right half of a narrow screen (an iPhone) would push the
+  // 230px wheel past the edge, so there it opens leftwards from the field's
+  // right edge instead.
+  const [toLeft, setToLeft] = useState(false)
+  useEffect(() => {
+    if (!open || !wrapRef.current || typeof window === 'undefined') return
+    const r = wrapRef.current.getBoundingClientRect()
+    setToLeft(r.left + 230 > window.innerWidth - 8 && r.right - 230 >= 8)
+  }, [open])
 
   useEffect(() => {
     if ((value || '') !== lastEmit.current) {
@@ -187,7 +196,7 @@ export default function TimeField({ value, onChange, style, placeholder = 'e.g. 
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7.5 12 12 15.5 14"/></svg>
       </button>
       {open && (
-        <div style={{ position:'absolute', zIndex:60, top:'106%', left:0, minWidth:'100%', width:'max(100%, 230px)', background:'white', border:'1px solid var(--border)', borderRadius:14, boxShadow:'0 16px 40px rgba(40,60,80,.22)', padding:'8px 8px 10px' }}>
+        <div style={{ position:'absolute', zIndex:60, top:'106%', ...(toLeft ? { right:0 } : { left:0 }), minWidth:'100%', width:'max(100%, 230px)', background:'white', border:'1px solid var(--border)', borderRadius:14, boxShadow:'0 16px 40px rgba(40,60,80,.22)', padding:'8px 8px 10px' }}>
           <div style={{ position:'relative', display:'flex', gap:4 }}>
             {/* center highlight band — whatever sits here is the selected value */}
             <div style={{ position:'absolute', left:0, right:0, top:'50%', transform:'translateY(-50%)', height:ITEM_H, borderTop:'1px solid #EEE9F0', borderBottom:'1px solid #EEE9F0', pointerEvents:'none' }} />

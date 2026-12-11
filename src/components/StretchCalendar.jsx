@@ -11,11 +11,13 @@
 // ─────────────────────────────────────────────────────────────
 import { useMemo, useState } from 'react'
 import { dayKey } from '../lib/wellness.js'
+import TimeField from './TimeField.jsx'
 
 const DAY_MS = 86400000
 const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
 
 const pad = (n) => String(n).padStart(2, '0')
+const calTimeStyle = { border: '1px solid var(--border)', borderRadius: 8, padding: '6px 8px', fontFamily: 'inherit', fontSize: 13, color: 'var(--text)', background: '#fff', boxSizing: 'border-box' }
 const hhmmOf = (ms) => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}` }
 const clock = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 const dayLabel = (ms) => new Date(ms).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
@@ -122,9 +124,13 @@ export default function StretchCalendar({ value, onChange, byDay, suggestion = n
             <span className="rail-cal-end-day">{f === 'end' && endIsNow ? 'Now' : dayLabel(ms)}</span>
             {/* Typing a time doesn't change which end the next day tap sets —
                 so "tap start day, tap end day, then fix the times" just works. */}
-            <input type="time" value={hhmmOf(ms)} aria-label={`${label} time`} data-testid={`stretch-${f}-time`}
-              onClick={e => e.stopPropagation()}
-              onChange={e => { if (e.target.value) set(withTime(midnight(ms), e.target.value)) }} />
+            {/* TimeField, not <input type="time">: iPhone Safari draws the
+                native one wider than its box, over the card's edge. */}
+            <div onClick={e => e.stopPropagation()} style={{ minWidth: 0 }}>
+              <TimeField value={hhmmOf(ms)} aria-label={`${label} time`} data-testid={`stretch-${f}-time`}
+                style={calTimeStyle}
+                onChange={(v) => { if (v) set(withTime(midnight(ms), v)) }} />
+            </div>
           </div>
         ))}
       </div>

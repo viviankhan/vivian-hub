@@ -5,6 +5,16 @@
 const EDIT_LOG = [
   {
     date: '2026-12-10',
+    summary: 'Hold the line beside your timeline to log how you were at an earlier time',
+    changes: [
+      'Press and hold the time column or the line on Today at a past time. The same mood and body sheet opens, set to that time',
+      'Keep holding and slide up or down to cover a stretch, like 1:00 to 2:30. The times show beside your finger while you hold',
+      'A press on a task still moves that task, and a press below now on Today does nothing',
+      'In the streak calendar, the Started and Ended time boxes now fit inside their cards on the phone',
+    ],
+  },
+  {
+    date: '2026-12-10',
     summary: 'If you are still at work after Work should end, the rest of your evening waits in Saved tasks',
     changes: [
       'Work no longer ticks itself off when its planned end passes. While you are still there, it stays open, and its end moves to the next five minutes, or to the end of something you planned inside it, like the 4:15 stain',
