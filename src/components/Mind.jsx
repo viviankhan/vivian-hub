@@ -51,7 +51,8 @@ import {
 import { normalizeMind, pruneMind, missedTasks, isStudy, lateArrivals, nextPrompt, promptAbout } from '../lib/mind.js'
 import { repeatPatterns } from '../lib/patterns.js'
 import { mealGaps, SLOTS as MEAL_SLOTS, isMealTitle } from '../lib/meals.js'
-import { dayFacts, roughStretch, easierDay, careFor, carePushes, weekView, isHunger, MEALS as CARE_MEALS, MEAL_NAMES, hmText as careHm } from '../lib/care.js'
+import { walkName, loggedTitle } from '../lib/walkName.js'
+import { dayFacts, roughStretch, easierDay, careFor, carePushes, weekView, isHunger, MEALS as CARE_MEALS, hmText as careHm, saysNotYet, addMeal, mealTexts } from '../lib/care.js'
 import { goodnightDue, upcomingGoodnights, sleepClock, sleepAskMs, nextWake, alarmLabel, shortcutRunLink, dayRecap, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
 import { setExtraReminders } from '../lib/notifications.js'
 import { confidentGlyph } from '../lib/glyphs.jsx'
@@ -77,7 +78,7 @@ export function useMindWatch({
   scheduledOn, planVer = null, placeStops = [], placeEvents = [],
   checkins = [], persistCheckins, effects = null, episodes = [], log = [],
   emotionPrefs = null, timeLogs = [], addTimeLog, markDone, persistEpisodes = null, addTask = null, openUntimedOn = null,
-  persistEffects = null, persistEmotionPrefs = null, game = null, persistGame = null, setAside = null,
+  persistEffects = null, persistEmotionPrefs = null, game = null, persistGame = null, setAside = null, renameTask = null,
 }) {
   // ── The synced blob ──────────────────────────────────────────
   const [mind, setMind_] = useState(null)
@@ -400,6 +401,22 @@ export function useMindWatch({
     return () => window.removeEventListener(PLACE_NAMES_EVENT, h)
   }, [])
   const writing = useRef(new Set())
+  // What's planned on a day and the day before, for naming a logged walk.
+  const planTitles = (date) => (scheduledRef.current ? [shiftDay(date, -1), date].flatMap(d => scheduledRef.current(d) || []).map(t => t.title) : [])
+  // A walk logged before walks took your name: today's plain "Walk" from your
+  // check-ins becomes "Walk Prince" once.
+  const renamedWalks = useRef(new Set())
+  useEffect(() => {
+    if (!ready || !renameTask || !scheduledRef.current) return
+    const items = scheduledRef.current(today) || []
+    const name = walkName(planTitles(today))
+    if (!name) return
+    for (const t of items) {
+      if (t.kind !== 'commitment' || t.title !== 'Walk' || !/^c-pl-/.test(String(t.id || '')) || renamedWalks.current.has(t.id)) continue
+      renamedWalks.current.add(t.id)
+      renameTask(t.id, name)
+    }
+  }, [ready, planVer, today, renameTask])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!mind || !rules.logPlaces || !addTimeLog || !placeStops.length) return
     const have = new Set((timeLogs || []).map(t => t.id))
@@ -421,7 +438,8 @@ export function useMindWatch({
       if (addTask) {
         const d = new Date(a.start), hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
         const icon = { 'Bus ride': 'glyph:bus', 'Car ride': 'glyph:car', 'Walk': 'glyph:walk' }[a.title]
-        addTask({ id: 'c-' + a.id, text: a.title, date: a.date, time: hhmm, durationMins: Math.max(5, a.mins), cat: '', done: true, description: 'From your check-ins', ...(icon ? { icon } : {}), createdAt: new Date().toISOString() })
+        // A walk takes the name you give your walks: "Walk Prince" (lib/walkName.js).
+        addTask({ id: 'c-' + a.id, text: loggedTitle(a.title, planTitles(a.date)), date: a.date, time: hhmm, durationMins: Math.max(5, a.mins), cat: '', done: true, description: 'From your check-ins', ...(icon ? { icon } : {}), createdAt: new Date().toISOString() })
       }
       // The time log keeps it too: Insights counts it from there, and the
       // check-in Bloom asks for after an activity reads it from there.
@@ -560,7 +578,8 @@ export function useMindWatch({
   const careTexts = useCallback((d) => [
     ...(checkins || []).filter(c => c.note && dayKeyOf(Date.parse(c.ts)) === d).map(c => ({ at: Date.parse(c.ts), text: c.note })),
     ...(episodes || []).filter(e => e.note && dayKeyOf(Date.parse(e.start)) === d).map(e => ({ at: Date.parse(e.start), text: e.note })),
-  ], [checkins, episodes])
+    ...mealTexts(mind?.meals, d),
+  ], [checkins, episodes, mind?.meals])
   const careFx = useMemo(() => [...((effects && effects.length) ? effects : DEFAULT_EFFECTS)], [effects])
   const careWeek = useMemo(() => {
     const scheduledOn = scheduledRef.current
@@ -737,9 +756,10 @@ export function useMindWatch({
     if (careAsk.kind === 'eat') {
       overlay = <EatSheet key={careAsk.key} ask={careAsk}
         onAte={(what) => {
-          const d = new Date(), hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-          const name = MEAL_NAMES[careAsk.slot] || 'Snack'
-          if (addTask) addTask({ id: 'c-ate-' + d.getTime().toString(36), text: what ? `${name}: ${what}` : name, date: today, time: hhmm, durationMins: 20, cat: '', done: true, description: 'From “Have you eaten?”', createdAt: d.toISOString() })
+          // "No" typed in the box is a no, not a meal.
+          if (saysNotYet(what)) { later(); return }
+          // Kept as a note, never put on the day as a task.
+          saveMind(m => ({ ...m, meals: addMeal(m.meals, { at: Date.now(), slot: careAsk.slot, what }) }))
           // Hungry, if it is still running, is over.
           const hungerIds = careFx.filter(isHunger).map(f => f.id)
           if (persistEpisodes) { let next = episodes || []; for (const id of hungerIds) if ((next || []).some(e => e.effectId === id && !e.end)) next = endEpisode(next, id); if (next !== episodes) persistEpisodes(next) }
@@ -898,8 +918,9 @@ export function BodySheet({ ask, options, effects, episodes, onLog, onEndEffect,
 
 // ── "Have you eaten?" (lib/care.js) ───────────────────────────
 // What was recorded, the question, and one tap to say you ate. A few words
-// about what it was are optional. The answer goes on the day as a finished
-// meal, so the rest of Bloom counts it.
+// about what it was are optional. The answer is kept as a note (care.js
+// addMeal), so the rest of Bloom counts the meal; nothing goes on the day.
+// Enter only closes the keyboard: the answer is the button you press.
 function EatSheet({ ask, onAte, onLater, onNever }) {
   const [what, setWhat] = useState('')
   return (
@@ -910,7 +931,7 @@ function EatSheet({ ask, onAte, onLater, onNever }) {
         {ask.reason && <div className="mind-sub" data-testid="eat-reason">{ask.reason}</div>}
         <input className="rail-emo-input" style={{ width: '100%', marginTop: 10, boxSizing: 'border-box' }} value={what} maxLength={60} data-testid="eat-what"
           placeholder="What was it? (only if you want to)" onChange={e => setWhat(e.target.value)}
-          onKeyDown={e => { if (e.key === 'Enter') onAte(what.trim()) }} />
+          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }} />
         <button type="button" className="rail-log" data-testid="eat-yes" onClick={() => onAte(what.trim())}>I ate</button>
         <div className="mind-links">
           <button type="button" className="mind-link" data-testid="eat-later" onClick={onLater}>Not yet</button>

@@ -173,6 +173,22 @@ export function slotAt(ms) {
 }
 export const MEAL_NAMES = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' }
 
+// ── Your answer to "Have you eaten?" ─────────────────────────
+// The answer is a note Bloom keeps, not a task: nothing appears on the day.
+// Typing "no" or "not yet" in the box is a no, whichever button you press.
+export const saysNotYet = (what) => /^\s*(no+|nope|nah|not yet|not really|nothing|none|haven'?t|have not|didn'?t|did not|no food)\b/i.test(String(what || ''))
+// Kept for two weeks, newest last.
+export function addMeal(meals, rec, now = Date.now()) {
+  const keep = (Array.isArray(meals) ? meals : []).filter(m => m && Number.isFinite(m.at) && m.at > now - 14 * 86400000)
+  return [...keep, { at: rec.at, slot: rec.slot || 'snack', ...(rec.what ? { what: String(rec.what).slice(0, 60) } : {}) }]
+}
+// The day's answers as words the meal checks read ("ate dinner"), so an
+// answered meal still counts as eaten.
+export function mealTexts(meals, day) {
+  return (Array.isArray(meals) ? meals : []).filter(m => m && Number.isFinite(m.at) && keyOf(m.at) === day)
+    .map(m => ({ at: m.at, text: m.slot === 'snack' ? 'ate a snack' : `ate ${m.slot}` }))
+}
+
 // ── Reminders that reach you with Bloom closed ─────────────────
 // The same two meal asks, queued for later today, for notifications. Bloom
 // can only say what is recorded when the reminder is queued, so the words say

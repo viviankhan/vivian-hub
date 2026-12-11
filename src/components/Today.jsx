@@ -81,6 +81,10 @@ const STAY_LATE_CAP_MINS = 4 * 60
 // The way home: a bus, a drive, a ride, or a walk to somewhere. "Walk
 // Prince" is not a commute (it was kept on the day as one on Dec 10).
 const COMMUTE_WORDS = /^\s*(bus|drive|ride|bike|train|car ride)\b|^\s*walk\s+(to|back|home)\b/i
+// A ride your phone logged from your check-ins (lib/placeKinds.js), not one you planned.
+const LOGGED_RIDE = /^\s*(car|bus) ride\s*$/i
+// A logged ride this long after Work began means you'd left (not a trip at lunch).
+const LEFT_BY_RIDE_AFTER = 6 * 60
 const END_OF_DAY_MINS = 22*60+30 // 10:30 PM
 // A shifted task only leaves the day when it would start at midnight or later.
 // (It used to leave at 10:30 PM, so nudging a morning routine by a few minutes
@@ -1993,6 +1997,28 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       blocks[i] = keep; blocks.splice(j, 1)
     }
   }
+  // You left work, by what your phone logged: a car or bus ride from your
+  // check-ins, well into the workday, with no tap to leave. Work ends when
+  // the way home you planned began (the 6:15 bus that led to the 6:36 drive),
+  // or when the ride began if none was planned. Without this, Work ran on all
+  // evening with no one there: the bus home was redrawn after "now", and
+  // walking Prince counted as still being at work, so the evening was taken
+  // off the day again. Worked out, not saved.
+  if (isToday) for (const b of blocks) {
+    if (b.leftAt != null || !/^\s*work\b/i.test(b.label || '')) continue
+    const due = b.plannedEnd ?? b.end
+    const from = Math.min(due - 60, b.start + LEFT_BY_RIDE_AFTER)
+    const rides = todayCommitments.filter(c => c.done && c.time && !c.block && LOGGED_RIDE.test(String(c.text || '')))
+      .map(c => hhmmToMins(c.time)).filter(m => m >= from && m > b.start && m <= now && m < Math.max(b.end, due) + 15)
+    if (!rides.length) continue
+    const ride = Math.min(...rides)
+    const way = todayCommitments.filter(c => c.time && !c.block && COMMUTE_WORDS.test(String(c.text || '')) && !LOGGED_RIDE.test(String(c.text || '')))
+      .map(c => hhmmToMins(c.time)).filter(m => m >= from && m > b.start && m <= ride && m >= ride - 90)
+    b.leftAt = way.length ? Math.min(...way) : Math.floor(ride)
+    b.end = b.leftAt
+    b.stillThere = false
+    b.leftByRide = true
+  }
   // What comes after a place starts when you leave it. "After Work" is planned
   // for 5:45, but if you walked out at 4:39 your evening began at 4:39: the
   // bus home is part of it, not a gap before it. So a block you made that is
@@ -3836,7 +3862,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     }
     // 2. Home: put back what fits before bed.
     if (!parkedToday.length || workOverNotHome) return
-    const workDone = workBlocks.length > 0 && workBlocks.every(b => !workRunsOver(b))
+    const workDone = workBlocks.length > 0 && workBlocks.every(b => !workRunsOver(b) || b.leftByRide)
     const tripsLeft = tasksWithStatus.some(t => isTripRow(t) && t._mins != null && !tickedByHand(t) && t._mins + (t._dur || 0) > now
       && workBlocks.some(b => t._mins >= (b.plannedEnd ?? b.end) - 0.5))
     if (homeSince == null && !(workDone && !tripsLeft)) return

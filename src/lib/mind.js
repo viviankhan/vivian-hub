@@ -98,6 +98,7 @@ export function normalizeMind(blob) {
     mornings: obj(b.mornings),
     placeLogged: obj(b.placeLogged),
     placeAsked: obj(b.placeAsked),
+    meals: (Array.isArray(b.meals) ? b.meals : []).filter(m => m && Number.isFinite(m.at)).slice(-60),   // [{ at, slot, what? }] your answers to "Have you eaten?" (lib/care.js addMeal)
   }
 }
 

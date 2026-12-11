@@ -5,6 +5,17 @@
 const EDIT_LOG = [
   {
     date: '2026-12-11',
+    summary: 'Getting home counts as leaving work, and "Have you eaten?" no longer adds to your day',
+    changes: [
+      'When your check-ins log a car or bus ride home, Bloom takes it that you left work, even if Work was never marked done. Work ends when your planned way home began',
+      'So the bus home no longer shows up again after 9 PM, and walking Prince no longer counts as still being at work. Your evening stays on the day',
+      'A walk your check-ins log is named the way you name your walks: "Walk Prince", not "Walk". Tonight\'s 8:10 walk was renamed',
+      'Your answer to "Have you eaten?" is kept as a note and puts nothing on your day. It still counts as a meal you had',
+      'Typing "no" or "not yet" in its box counts as Not yet, and Enter no longer answers for you',
+    ],
+  },
+  {
+    date: '2026-12-11',
     summary: 'On the bus home, Bloom asks once whether to start your evening',
     changes: [
       'When your phone shows you on the move after Work\'s planned end, Today shows "On your way home?" once that day',

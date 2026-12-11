@@ -19,3 +19,4 @@ dist-offwork/
 dist-busevening/
 tests/.parseEvent.inbox.shim.mjs
 dist-evening
+dist-ridehome/

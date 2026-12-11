@@ -2,7 +2,9 @@
 // a rough stretch, and the week as recorded. Says only what was recorded,
 // asks rarely, and never at night.
 import assert from 'node:assert/strict'
-import { dayFacts, roughStretch, easierDay, careFor, carePushes, weekView, slotAt, isTiring, isHunger, CARE_A_DAY } from '../src/lib/care.js'
+import { dayFacts, roughStretch, easierDay, careFor, carePushes, weekView, slotAt, isTiring, isHunger, CARE_A_DAY, saysNotYet, addMeal, mealTexts } from '../src/lib/care.js'
+import { mealOn } from '../src/lib/meals.js'
+import { DINNER } from '../src/lib/care.js'
 
 const at = (date, h, m = 0) => new Date(`${date}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`).getTime()
 const T = '2026-12-10', Y = '2026-12-09', Y2 = '2026-12-08'
@@ -139,6 +141,22 @@ assert.equal(slotAt(at(T, 23)), 'snack')
   assert.equal(w.rows[2].night.sleepMins, 480, 'the night before a day sits on that day')
   assert.equal(w.rows[1].night, null)
   assert.equal(w.totals.lowDays, 1); assert.equal(w.totals.checkins, 3); assert.equal(w.totals.avgSleep, 480)
+}
+
+// "Have you eaten?" answered: kept as a note, never a task. Typing "No" in the
+// box is a no (Dec 10: "Dinner: No" landed on the day at 7:43 PM).
+{
+  for (const w of ['No', 'no', 'nope', 'Not yet', "haven't", 'nothing yet', 'nah']) assert.equal(saysNotYet(w), true, w)
+  for (const w of ['', 'pasta', 'Noodles', 'nori rolls', 'a sandwich']) assert.equal(saysNotYet(w), false, w)
+  const now = at(T, 19, 43)
+  const old = { at: at(T, 8) - 20 * 86400000, slot: 'lunch' }
+  const meals = addMeal([old], { at: now, slot: 'dinner', what: 'pasta' }, now)
+  assert.equal(meals.length, 1)                          // the three-week-old one is dropped
+  assert.deepEqual(meals[0], { at: now, slot: 'dinner', what: 'pasta' })
+  const texts = mealTexts(meals, T)
+  assert.deepEqual(texts, [{ at: now, text: 'ate dinner' }])
+  assert.equal(mealOn(DINNER, [], texts).had, true)      // the answer still counts as dinner
+  assert.deepEqual(mealTexts(meals, Y), [])
 }
 
 console.log('care: ok')
