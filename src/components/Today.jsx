@@ -2009,7 +2009,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const due = b.plannedEnd ?? b.end
     const from = Math.min(due - 60, b.start + LEFT_BY_RIDE_AFTER)
     const rides = todayCommitments.filter(c => c.done && c.time && !c.block && LOGGED_RIDE.test(String(c.text || '')))
-      .map(c => hhmmToMins(c.time)).filter(m => m >= from && m > b.start && m <= now && m < Math.max(b.end, due) + 15)
+      .map(c => hhmmToMins(c.time)).filter(m => m >= from && m > b.start && m <= now)
     if (!rides.length) continue
     const ride = Math.min(...rides)
     const way = todayCommitments.filter(c => c.time && !c.block && COMMUTE_WORDS.test(String(c.text || '')) && !LOGGED_RIDE.test(String(c.text || '')))

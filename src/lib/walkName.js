@@ -13,7 +13,7 @@
 // Words that follow "walk" without being who you walk with.
 const NOT_A_NAME = new Set(['to', 'back', 'home', 'the', 'and', 'with', 'in', 'out', 'over', 'up', 'down', 'around', 'mcat', 'quiz', 'night', 'morning', 'evening', 'break', 'time'])
 
-const pattern = /\bwalk(?:ing|s|ed)?\s+(?:with\s+)?([A-Z][a-z]+)\b/g
+const pattern = /\b[Ww]alk(?:ing|s|ed)?\s+(?:[Ww]ith\s+)?([A-Z][a-z]+)\b/g
 
 export function walkName(titles = []) {
   const count = new Map()
