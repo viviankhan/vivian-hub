@@ -48,6 +48,7 @@ import { ACCENT_COLORS } from './lib/trackers.js'
 import TaskMenuSettings from './components/TaskMenuSettings.jsx'
 
 import Today       from './components/Today.jsx'
+import { SongPrefs } from './components/NowPlaying.jsx'
 import Calendar    from './components/Calendar.jsx'
 import Notes       from './components/Notes.jsx'
 import Edits       from './components/Edits.jsx'
@@ -2968,6 +2969,7 @@ export default function App() {
       )}
 
       <main className="content">
+        <SongPrefs.Provider value={mindWatch.songPrefs || null}>
         {tab==='today'       && <Today       {...sharedProps} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment} usualLeaveMins={usualLeave}
           locationSlot={<InboxCard items={inbox.items} onToday={inboxToday} onDone={inboxDone} onRemove={inboxRemove} />}
           appUse={appUse} plays={mindWatch.plays} bedtime={mindWatch.bedtime} sleepPlan={mindWatch.sleepPlan} lateFacts={mindWatch.lateFacts}
@@ -3008,7 +3010,7 @@ export default function App() {
           emotionPrefs={wlEmotions} persistEmotionPrefs={persistWlEmotions}
           rules={wlRules} persistRules={persistWlRules}
           log={log} onOpenInsights={() => setTab('informatics')} />}
-        {tab==='informatics' && <Informatics key={insightsNonce} stateCard={mindWatch.card} scheduledOn={scheduledOn} placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }} commitments={commitmentsView} recurringTasks={recurringTasksEnriched} completions={completions} log={log} categories={categories} timeLogs={timeLogs} addTimeLog={addTimeLog} deleteTimeLog={deleteTimeLog} wlCheckins={wlCheckins} wlEffects={wlEffects} wlEpisodes={wlEpisodes} placeStops={placeStops} appUse={appUse} webRows={mindWatch.webRows} plays={mindWatch.plays} songFeels={mindWatch.songFeels} />}
+        {tab==='informatics' && <Informatics key={insightsNonce} stateCard={mindWatch.card} scheduledOn={scheduledOn} placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }} commitments={commitmentsView} recurringTasks={recurringTasksEnriched} completions={completions} log={log} categories={categories} timeLogs={timeLogs} addTimeLog={addTimeLog} deleteTimeLog={deleteTimeLog} wlCheckins={wlCheckins} wlEffects={wlEffects} wlEpisodes={wlEpisodes} placeStops={placeStops} appUse={appUse} webRows={mindWatch.webRows} plays={mindWatch.plays} songFeels={mindWatch.songFeels} feelChoices={mindWatch.songPrefs?.choices || []} />}
         {tab==='records'     && <Insights
           folders={trackerFolders} people={trackerPeople} entries={trackerEntries}
           addFolder={addTrackerFolder} updateFolder={updateTrackerFolder} deleteFolder={deleteTrackerFolder}
@@ -3017,6 +3019,7 @@ export default function App() {
           addPerson={addTrackerPerson} updatePerson={updateTrackerPerson} deletePerson={deleteTrackerPerson}
           commitments={commitmentsView} categories={categories} labelMeta={labelMeta}
           addCategory={addCategoryFn} updateLabelMeta={saveLabelMeta} />}
+        </SongPrefs.Provider>
       </main>
 
       <SettingsDrawer

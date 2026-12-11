@@ -29,7 +29,7 @@
 // ─────────────────────────────────────────────────────────────
 import { isTiring } from './care.js'
 import { aiSessions } from './aiTime.js'
-import { songTone, feelMeta } from './songFeel.js'
+import { songTone, answerTones } from './songFeel.js'
 import { trackKey } from './music.js'
 
 const MIN = 60000, HOUR = 3600000
@@ -62,8 +62,8 @@ const MOVE = /\b(climb\w*|boulder\w*|gym|workout|work out|run|running|salsa|yoga
 // The things moods are compared against, as stretches of time.
 //   sittings: lib/aiTime.js aiSessions()    timeLogs: storage time logs ({ title, mins, createdAt })
 //   episodes: [{ effectId, start, end }]    effects: [{ id, name }]    plays: [{ at, artist, track }]
-//   songFeels: lib/songFeel.js answers ({ key, at, feels })
-export function linkFactors({ sittings = [], timeLogs = [], episodes = [], effects = [], plays = [], songFeels = [], now = Date.now() } = {}) {
+//   songFeels: lib/songFeel.js answers ({ key, at, feels, own }); feelChoices: your own kept effects
+export function linkFactors({ sittings = [], timeLogs = [], episodes = [], effects = [], plays = [], songFeels = [], feelChoices = [], now = Date.now() } = {}) {
   const out = []
   // Each factor also says from when its records go back, so moods from before
   // Bloom could see it aren't counted as "other times".
@@ -87,8 +87,8 @@ export function linkFactors({ sittings = [], timeLogs = [], episodes = [], effec
   // while playing may not be in the record yet).
   const feels = songFeels || []
   const toneSpans = (tone) => {
-    const spans = (plays || []).filter(p => Number.isFinite(p?.at) && songTone(feels, trackKey(p.artist, p.track)) === tone).map(p => ({ s: p.at, e: p.at + 4 * MIN }))
-    for (const f of feels) if (Number.isFinite(f?.at) && (f.feels || []).some(id => feelMeta(id)?.tone === tone)) spans.push({ s: f.at, e: f.at + 4 * MIN })
+    const spans = (plays || []).filter(p => Number.isFinite(p?.at) && songTone(feels, trackKey(p.artist, p.track), feelChoices) === tone).map(p => ({ s: p.at, e: p.at + 4 * MIN }))
+    for (const f of feels) if (Number.isFinite(f?.at) && answerTones(f, feelChoices).includes(tone)) spans.push({ s: f.at, e: f.at + 4 * MIN })
     return spans
   }
   const musicFrom = first([...music.map(x => x.s), ...feels.map(f => f?.at).filter(Number.isFinite)])
@@ -143,8 +143,8 @@ export function breakAsk({ links = [], feedback = {}, sittings = [], now = Date.
 
 // Everything above from the app's own data, so the study page and the
 // Look after me check-ins read the same links.
-export function linksFrom({ appUse = [], webRows = [], checkins = [], journal = [], timeLogs = [], episodes = [], effects = [], plays = [], songFeels = [], now = Date.now() } = {}) {
+export function linksFrom({ appUse = [], webRows = [], checkins = [], journal = [], timeLogs = [], episodes = [], effects = [], plays = [], songFeels = [], feelChoices = [], now = Date.now() } = {}) {
   const sittings = aiSessions({ appUse, webRows, now })
-  const links = moodLinks(moodPoints({ checkins, journal }), linkFactors({ sittings, timeLogs, episodes, effects, plays, songFeels, now }))
+  const links = moodLinks(moodPoints({ checkins, journal }), linkFactors({ sittings, timeLogs, episodes, effects, plays, songFeels, feelChoices, now }))
   return { links, sittings }
 }

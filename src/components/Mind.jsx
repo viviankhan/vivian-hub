@@ -42,7 +42,7 @@ import { webByDay, deviceLabel } from '../lib/web.js'
 import { webSyncAvailable, getWebSource, saveWebSource, fetchWebVisits, webStatus } from '../lib/webSync.js'
 import { WebConnect, MusicConnect } from './Connections.jsx'
 import { SONG_STATES, fetchRecent, mergePlays, musicByDay, songSigns, suggestTags, fetchListens, readFrom, fetchNowPlaying, pickNowPlaying } from '../lib/music.js'
-import { setFeel, normalizeFeels, feelSummary } from '../lib/songFeel.js'
+import { setFeel, normalizeFeels, feelSummary, normalizeChoices, normalizeArt, makeChoice, ownMatch, setArt } from '../lib/songFeel.js'
 import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions, startEpisode, isActive, endEpisode, setEpisodeIntensity, makeEffect, makeEmotion, applyCheckIn, awardPetals } from '../lib/wellness.js'
 import {
   buildMarks, findNight, recentNights, isLateNight, lateStreak, usualBedOffset, fixedNight, withNightFixes,
@@ -187,6 +187,26 @@ export function useMindWatch({
   // How each play felt (lib/songFeel.js), kept in the synced blob.
   const songFeels = useMemo(() => normalizeFeels(mind?.songFeels), [mind?.songFeels])
   const rateSong = useCallback((play, answer) => saveMind(m => ({ ...m, songFeels: setFeel(m.songFeels, play, answer) })), [saveMind])
+  // Your own effects kept as chips, and your own picture for a song. Shared
+  // with the song sheets through SongPrefs (components/NowPlaying.jsx).
+  const feelChoices = useMemo(() => normalizeChoices(mind?.feelChoices), [mind?.feelChoices])
+  const songArt = useMemo(() => normalizeArt(mind?.songArt), [mind?.songArt])
+  const songPrefs = useMemo(() => ({
+    choices: feelChoices,
+    art: songArt,
+    // Keep one of your own: returns its id, reusing one already called that.
+    addChoice: (name, tone) => {
+      const same = ownMatch(name, feelChoices)
+      if (same) return same.id
+      const c = makeChoice(name, tone)
+      if (!c.label) return null
+      saveMind(m => ({ ...m, feelChoices: normalizeChoices([...(m.feelChoices || []), c]) }))
+      return c.id
+    },
+    // Take a kept one off the chips. Answers that used it still show its name.
+    hideChoice: (id) => saveMind(m => ({ ...m, feelChoices: normalizeChoices((m.feelChoices || []).map(c => c.id === id ? { ...c, hidden: true } : c)) })),
+    setSongArt: (song, photoId) => saveMind(m => ({ ...m, songArt: setArt(m.songArt, song, photoId) })),
+  }), [feelChoices, songArt, saveMind])
   // Websites and services, from the DNS log the server reads (lib/web.js).
   const [webRows, setWebRows] = useState([])
   const [webSource, setWebSource] = useState(null)
@@ -579,8 +599,8 @@ export function useMindWatch({
       .then(([journal, study]) => { if (alive) setLinkExtra({ journal: Array.isArray(journal) ? journal : [], feedback: (study && study.feedback) || {} }) })
     return () => { alive = false }
   }, [ready, linkTick])
-  const moodLinked = useMemo(() => linksFrom({ appUse: sessions, webRows, checkins, journal: linkExtra.journal, timeLogs, episodes, effects: careFx, plays, songFeels, now }),
-    [sessions, webRows, checkins, linkExtra, timeLogs, episodes, careFx, plays, songFeels, Math.floor(now / 300000)])   // eslint-disable-line react-hooks/exhaustive-deps
+  const moodLinked = useMemo(() => linksFrom({ appUse: sessions, webRows, checkins, journal: linkExtra.journal, timeLogs, episodes, effects: careFx, plays, songFeels, feelChoices, now }),
+    [sessions, webRows, checkins, linkExtra, timeLogs, episodes, careFx, plays, songFeels, feelChoices, Math.floor(now / 300000)])   // eslint-disable-line react-hooks/exhaustive-deps
   const careBreak = useMemo(() => findBreakAsk({ links: moodLinked.links, feedback: linkExtra.feedback, sittings: moodLinked.sittings, now }), [moodLinked, linkExtra, now])
   const careAsk = useMemo(() => {
     if (!mind || careSnooze > now) return null
@@ -742,7 +762,7 @@ export function useMindWatch({
   const card = mind ? (<>
     {rules.care && <WeekCare week={careWeekView} today={today} />}
     <MindCard read={read} days={days} today={today} lastNight={lastNight} usualBed={usualBedOffset(nights)}
-      rules={rules} sessions={sessions} music={music} songTags={songTags || {}} songFeels={songFeels} onTagSong={tagSong}
+      rules={rules} sessions={sessions} music={music} songTags={songTags || {}} songFeels={songFeels} feelChoices={feelChoices} onTagSong={tagSong}
       web={web} webSource={webSource} onWebSource={async (v) => { const err = await saveWebSource(v); await loadWeb(); return err }}
       lastfm={{ ...(mind.lastfm || {}), lb: mind.listenbrainz?.user || '' }} musicNote={musicNote} onSyncMusic={syncMusic}
       onLastfm={(patch) => saveMind(m => ('lb' in patch ? { ...m, listenbrainz: { user: patch.lb } } : { ...m, lastfm: { ...(m.lastfm || {}), ...patch } }))}
@@ -776,7 +796,7 @@ export function useMindWatch({
     lb: mind.listenbrainz?.user || '', note: musicNote, sync: syncMusic,
     save: (lb) => saveMind(m => ({ ...m, listenbrainz: { user: lb } })),
   } : null
-  return { card, overlay, read, lastNight, plays, badges: badges || {}, bedtime, sleepPlan: plan, lateFacts, connect, webRows, nowSong, songFeels, rateSong, musicOn: !!lbUser }
+  return { card, overlay, read, lastNight, plays, badges: badges || {}, bedtime, sleepPlan: plan, lateFacts, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
 }
 
 // Open the card's own settings at one group ('ask' | 'night' | 'morning' |
@@ -1362,8 +1382,8 @@ function WebDay({ day, any, source, onSetup }) {
 // say "this is a manic song"; that then counts on every day it plays.
 // What your answers on how songs felt add up to over the last 30 days
 // (lib/songFeel.js); nothing shows until you have rated one.
-function SongFeels({ feels = [] }) {
-  const sum = feelSummary(feels, { from: Date.now() - 30 * 86400000 })
+function SongFeels({ feels = [], choices = [] }) {
+  const sum = feelSummary(feels, { from: Date.now() - 30 * 86400000, choices })
   if (!sum.rated) return null
   const list = (songs) => songs.map(s => `${s.track} · ${s.artist}${s.n > 1 ? ` (${s.n})` : ''}`).join(', ')
   return (
@@ -1375,7 +1395,7 @@ function SongFeels({ feels = [] }) {
   )
 }
 
-function Listening({ day, any, connected, tags, onTag, suggestions = [], onSetup, feels = [] }) {
+function Listening({ day, any, connected, tags, onTag, suggestions = [], onSetup, feels = [], choices = [] }) {
   const [open, setOpen] = useState(null)
   const [all, setAll] = useState(false)
   const chips = (key) => (
@@ -1417,7 +1437,7 @@ function Listening({ day, any, connected, tags, onTag, suggestions = [], onSetup
           ))}
         </div>
       )}
-      <SongFeels feels={feels} />
+      <SongFeels feels={feels} choices={choices} />
       <div className="mind-note">Tap a song to say which state it goes with. Bloom then counts it on any day it plays. To rate how a song felt, tap it on Today while it plays, or in the songs lane.</div>
     </div>
   )
@@ -1493,7 +1513,7 @@ const stateWord = (s) => STATE_WORDS[s] || STATE_WORDS.unknown
 // A reason, cut to chip length: the bracketed detail and lead-in words go (the full sentence is the chip's title).
 const shortWhy = (t) => String(t).replace(/\s*\([^)]*\)\s*$/, '').replace(/^You logged /, '').replace(/^Played /, '')
 
-function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = [], web = {}, webSource = null, onWebSource, music = {}, songTags = {}, songFeels = [], onTagSong, lastfm, musicNote, onSyncMusic, onLastfm, phases = {}, fixes = {}, nights = [], onNightFix, onPhase, onRules, onMorning, onGoodnight, liftLines = null, onLiftLines, nextWake = null }) {
+function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = [], web = {}, webSource = null, onWebSource, music = {}, songTags = {}, songFeels = [], feelChoices = [], onTagSong, lastfm, musicNote, onSyncMusic, onLastfm, phases = {}, fixes = {}, nights = [], onNightFix, onPhase, onRules, onMorning, onGoodnight, liftLines = null, onLiftLines, nextWake = null }) {
   const [open, setOpen_] = useState(() => { try { return localStorage.getItem('bloom_mind_open') === '1' } catch { return false } })
   const setOpen = (v) => { setOpen_(v); try { localStorage.setItem('bloom_mind_open', v ? '1' : '0') } catch {} }
   const [settings, setSettings] = useState(false)
@@ -1592,7 +1612,7 @@ function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = []
           )}
           {details && openTile === 'songs' && (
             <div className="mind-detail">
-              <Listening day={songs} any connected={musicOn} tags={songTags} onTag={onTagSong} suggestions={suggestTags(music, phases, songTags)} onSetup={() => setSettings('music')} feels={songFeels} />
+              <Listening day={songs} any connected={musicOn} tags={songTags} onTag={onTagSong} suggestions={suggestTags(music, phases, songTags)} onSetup={() => setSettings('music')} feels={songFeels} choices={feelChoices} />
             </div>
           )}
           {details && openTile === 'sites' && (

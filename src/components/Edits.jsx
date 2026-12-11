@@ -4,6 +4,17 @@
 
 const EDIT_LOG = [
   {
+    date: '2026-12-11',
+    summary: 'Give a song your own picture, and add your own words for how it felt',
+    changes: [
+      'In the song sheet, tap the cover (the square with the small camera) to pick a picture. It becomes that song\'s picture from then on, on the card on Today and in the listening sheet. "Use the song\'s own cover" puts the old one back',
+      'Under What it did, tap ＋ Your own, write what it did, and say whether it was good for you, hard on you, or neither',
+      'Keep it adds it to your chips for every song after this. Just this time puts it on this answer only, with a dashed edge',
+      'Hold one of your kept ones to take it off your list. Songs you already rated with it still show it',
+      'Your own ones count in the mood links the same way the built-in ones do, by the good or hard you picked',
+    ],
+  },
+  {
     date: '2026-12-10',
     summary: 'Hold the line beside your timeline to log how you were at an earlier time',
     changes: [
