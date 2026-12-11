@@ -203,6 +203,10 @@ async function openAt(clock, opts, { keep = false } = {}) {
   })
   const page = await ctx.newPage()
   page.on('pageerror', e => errors.push(String(e)))
+  // Anything that stops the page from starting is printed, so a failed run says why.
+  page.on('console', m => { if (m.type() === 'error' || /\[Bloom\]/.test(m.text())) console.log('  (page says)', m.type(), m.text().slice(0, 300)) })
+  page.on('requestfailed', r => console.log('  (request failed)', r.url().slice(0, 200), r.failure()?.errorText))
+  page.on('response', r => { if (r.status() >= 400) console.log('  (response)', r.status(), r.url().slice(0, 200)) })
   await page.clock.install({ time: clock })
   await page.goto(ORIGIN + BASE + '__seed')
   await page.evaluate(({ session, UID, EMAIL }) => {
