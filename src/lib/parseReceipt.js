@@ -8,6 +8,8 @@
 // the server — never in this public bundle.
 // ─────────────────────────────────────────────────────────────
 
+import { todayStr } from './trackers.js'
+
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
 const ENDPOINT = SUPABASE_URL ? `${SUPABASE_URL}/functions/v1/parse-receipt` : ''
@@ -43,7 +45,7 @@ export async function scanReceipt(base64, { categories = [] } = {}) {
       headers,
       body: JSON.stringify({
         image: base64,
-        today: new Date().toISOString().slice(0, 10),
+        today: todayStr(),
         categories: (categories || []).slice(0, 40),
       }),
     })
