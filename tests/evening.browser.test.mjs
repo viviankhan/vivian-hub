@@ -266,6 +266,12 @@ async function nowDotWhere(page, nowMins) {
     if (c && dur && end <= nowMins && yy < r.top) bad.push(`dot above ${r.id}, which has ended`)
     if (c && dur && r.start <= nowMins && nowMins < end && (yy < r.top - 2 || yy > r.bottom + 2)) bad.push(`dot outside ${r.id}, which is running`)
   }
+  // On a miss, show the rows around the dot so the cause can be read from the log.
+  if (bad.length) {
+    const near = rows.filter(r => Math.abs(r.top - yy) < 400).sort((a, b) => a.top - b.top)
+    const html = await page.locator('[data-now-nodule]').first().evaluate(el => { let p = el; for (let i = 0; i < 3 && p.parentElement; i++) p = p.parentElement; return (p.className || '') + ' | ' + (el.parentElement?.className || '') })
+    bad.push(`dot y=${Math.round(yy)} in ${html}; rows: ` + near.map(r => `${r.id}@${r.start} ${Math.round(r.top)}-${Math.round(r.bottom)}`).join(', '))
+  }
   return { ok: bad.length === 0, why: bad.join('; ') }
 }
 

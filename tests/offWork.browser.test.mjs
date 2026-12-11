@@ -24,7 +24,7 @@ const EMAIL = 'her@example.com'
 
 execFileSync('npx', ['vite', 'build', '--outDir', 'dist-offwork', '--logLevel', 'error'], {
   cwd: REPO, stdio: 'inherit',
-  env: { ...process.env, VITE_SUPABASE_URL: ORIGIN, VITE_SUPABASE_ANON_KEY: 'anon-key' },
+  env: { ...process.env, GITHUB_REPOSITORY: '', VITE_SUPABASE_URL: ORIGIN, VITE_SUPABASE_ANON_KEY: 'anon-key' },
 })
 
 const WORK = { name: 'Guggenheim Building', lat: 44.0207, lng: -92.4669, radius: 400, autoStart: true }
