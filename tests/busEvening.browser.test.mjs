@@ -192,8 +192,11 @@ const kInfo = (await kRow.count()) ? await kRow.evaluate(e => ({ start: e.datase
 ok('walk, call and shower fit; the kitchen doesn’t and starts unticked',
   JSON.stringify(st) === JSON.stringify(['r-walk:1', 'c-call:1', 'c-kitchen:0', 'r-shower:1']), JSON.stringify(st) + ' kitchen row: ' + JSON.stringify(kInfo) + ' card: ' + (await dump(page)))
 ok('friends (DnD) and sleep show as staying', /DnD[\s\S]*stays/.test(await dump(page)) && /Sleep Tight[\s\S]*stays/.test(await dump(page)), await dump(page))
-ok('nothing has moved before the tap: kitchen still on today at 9:00',
-  table('commitments').find(c => c.id === 'c-kitchen')?.date === '2026-12-03' && table('commitments').find(c => c.id === 'c-kitchen')?.time === '21:00:00',
+// (While Work ran over, the evening's one-offs already wait off the day: that
+// is the earlier step. The card itself changes nothing until the tap.)
+const kitchenBefore = JSON.stringify(table('commitments').find(c => c.id === 'c-kitchen'))
+ok('nothing has moved before the tap: kitchen still on today, not given a new time',
+  table('commitments').find(c => c.id === 'c-kitchen')?.date === '2026-12-03' && [null, '21:00:00'].includes(table('commitments').find(c => c.id === 'c-kitchen')?.time ?? null),
   JSON.stringify(table('commitments').find(c => c.id === 'c-kitchen')))
 ok('nothing has moved before the tap: no time changes saved', await page.evaluate(() => localStorage.getItem('vivian_timeshift_2026-12-03')) == null)
 
@@ -221,7 +224,8 @@ await page.locator('[data-testid="bus-evening-item"][data-id="c-kitchen"]').clic
 ok('a tick puts the kitchen back in', (await itemState(page)).includes('c-kitchen:1'), JSON.stringify(await itemState(page)))
 await page.getByTestId('bus-evening-not-now').click(); await page.waitForTimeout(600)
 ok('the card goes away', await page.getByTestId('bus-evening').count() === 0)
-ok('nothing moved', table('commitments').find(c => c.id === 'c-kitchen')?.time === '21:00:00' && await page.evaluate(() => localStorage.getItem('vivian_timeshift_2026-12-03')) == null)
+ok('nothing moved', table('commitments').find(c => c.id === 'c-kitchen')?.date === '2026-12-03' && [null, '21:00:00'].includes(table('commitments').find(c => c.id === 'c-kitchen')?.time ?? null)
+  && await page.evaluate(() => localStorage.getItem('vivian_timeshift_2026-12-03')) == null, JSON.stringify(table('commitments').find(c => c.id === 'c-kitchen')))
 await page.reload(); await page.waitForTimeout(2500)
 ok('it asks only once a day', await page.getByTestId('bus-evening').count() === 0)
 await ctx.close()
