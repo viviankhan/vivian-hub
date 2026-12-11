@@ -45,6 +45,8 @@ import { autoBlockIds } from '../lib/autoBlocks.js'
 import { moodOkay } from '../lib/heyBloom.js'
 import { duringPairs, duringOpen, cleanDuring, matchesDuring, DURING_REACH } from '../lib/during.js'
 import { lineUpFrom } from '../lib/offWork.js'
+import { learnedSleep, loadLink, doneByDay, planEvening } from '../lib/eveningPlan.js'
+import { TRIP_FRESH_MS } from '../lib/placeStamps.js'
 import ColorSwatchRow from './ColorSwatchRow.jsx'
 import { MedAlerts } from './MedCare.jsx'
 import Journal from './Journal.jsx'
@@ -1600,7 +1602,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function Today({ locationSlot = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, lateFacts = null, todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
+export default function Today({ locationSlot = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepNeedHours = 8, lateFacts = null, todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlLog = [], wlEmotions, persistWlEmotions, onOpenWellness,
   wlRules, wlAbsence = null, onResolveAbsence,
   jumpTo = null, onJumpConsumed }) {
@@ -3349,6 +3351,87 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           && !(hasCompletionRecord(t) && isDoneCheck(t.id, t.isCommitment)))
         .sort((a, b) => a._mins - b._mins)
     : []
+  // ── On the bus home: one ask to start the evening ─────────────────────
+  // When your phone shows you moving after Work's planned end, Bloom asks
+  // once to start the evening. It plans tonight's flexible items from when
+  // you'll be home until you need to be asleep for tomorrow's first thing,
+  // with the sleep your own records show your fine days came after
+  // (lib/eveningPlan.js). Items that don't fit start unticked. Nothing moves
+  // until you tap Start my evening.
+  const BUS_ASKED = 'bloom_bus_evening_' + dateKey
+  const [busAsked, setBusAsked] = useState(() => { try { return localStorage.getItem(BUS_ASKED) === '1' } catch { return false } })
+  const markBusAsked = (on) => { setBusAsked(on); try { if (on) localStorage.setItem(BUS_ASKED, '1'); else localStorage.removeItem(BUS_ASKED) } catch {} }
+  const movingNow = (() => {
+    const st = (placeStops || [])[(placeStops || []).length - 1]
+    return !!st && !!st.trip && !st.key && st.end == null && Date.now() - (st.seenAt ?? st.start) < TRIP_FRESH_MS
+  })()
+  const workDueEnd = (() => {
+    const ws = blocks.filter(b => isWorkItem({ title: b.label }))
+    return ws.length ? Math.max(...ws.map(b => b.plannedEnd ?? b.end)) : null
+  })()
+  const busSleep = useMemo(() => learnedSleep({ nights, checkins: wlCheckins, fallbackHours: sleepNeedHours }), [nights, wlCheckins, sleepNeedHours])
+  const busLoad = useMemo(() => loadLink({ days: doneByDay({ commitments, todos, from: addDays(dateKey, -42), to: addDays(dateKey, -1) }), checkins: wlCheckins }),
+    [commitments, todos, wlCheckins, dateKey])   // eslint-disable-line react-hooks/exhaustive-deps
+  const tomorrowFirst = sleepPlan && sleepPlan.date === addDays(dateKey, 1) && Number.isFinite(sleepPlan.firstStart) ? sleepPlan : null
+  const busBedMins = tomorrowFirst ? Math.round((tomorrowFirst.firstStart - busSleep.mins * 60000 - dayStartMs) / 60000) : null
+  const busMargin = busLoad && busLoad.lower ? 30 : 0
+  const busTrips = offWorkItems.filter(t => isCommuteRow(t) || COMMUTE_WORDS.test(String(t.title || t.label || '')))
+  const busItems = offWorkItems.filter(t => !busTrips.includes(t))
+  const busHome = Math.ceil(Math.max(now + 10, ...busTrips.map(t => t._mins + (t._dur || 0)).filter(m => m > now)) / 5) * 5
+  const busPinned = eveningPinned.filter(t => t._mins + (t._dur || 0) > busHome)
+  const busPlan = planEvening({ items: busItems.map(t => ({ id: t.id, dur: t._dur || 0, mins: t._mins })), walls: busPinned.map(t => ({ mins: t._mins, dur: t._dur || 0 })),
+    from: busHome, bedMins: busBedMins, margin: busMargin })
+  const [busPick, setBusPick] = useState({})   // your ticks on the card: id → on
+  const busOn = (id) => (id in busPick ? busPick[id] : !busPlan.cut.includes(id))
+  const showBusEvening = !!updateCommitment && isToday && viewWeekday >= 1 && viewWeekday <= 5 && movingNow && !busAsked && !afterWorkToday
+    && workDueEnd != null && now >= workDueEnd - 15 && busItems.length > 0
+  // Times for what you keep, in order from when you're home, around what's pinned.
+  const busLine = () => planEvening({ items: busItems.filter(t => busOn(t.id)).map(t => ({ id: t.id, dur: t._dur || 0, mins: t._mins })),
+    walls: busPinned.map(t => ({ mins: t._mins, dur: t._dur || 0 })), from: busHome, bedMins: null })
+  const startBusEvening = async () => {
+    const placed = busLine().keep
+    const drop = busItems.filter(t => !busOn(t.id))
+    const overrides = { ...timeOverrides }
+    const prevOverrides = timeOverrides, prevDeleted = deleted
+    const reverts = [], hideToday = []
+    for (const p of placed) {
+      const t = busItems.find(x => x.id === p.id)
+      if (t._parked) { reverts.push({ id: t.id, changes: { time: null, parked: t._parked } }); updateCommitment(t.id, { time: minsToHHMM(p.start), parked: null }) }
+      else if (t.isCommitment) { reverts.push({ id: t.id, changes: { time: t._time || null } }); updateCommitment(t.id, { time: minsToHHMM(p.start) }) }
+      else overrides[t.id] = p.start
+    }
+    for (const t of drop) {
+      if (t._parked) { reverts.push({ id: t.id, changes: { date: dateKey, time: null, parked: t._parked } }); updateCommitment(t.id, { date: null, time: null, parked: null }) }
+      else if (t.isCommitment) { reverts.push({ id: t.id, changes: { date: dateKey, time: t._time || null } }); updateCommitment(t.id, { date: null, time: null }) }
+      else hideToday.push(t.id)
+    }
+    // Your After Work block starts when you're home, as with Start After Work.
+    const total = placed.length ? Math.max(...placed.map(p => p.start + (busItems.find(x => x.id === p.id)._dur || 0))) - busHome : 0
+    const blockId = afterWorkBlock ? null : 'c-afterwork-' + Date.now()
+    if (afterWorkBlock) {
+      if (afterWorkBlock.isCommitment) {
+        const c = todayCommitments.find(x => x.id === afterWorkBlock.id)
+        reverts.push({ id: afterWorkBlock.id, changes: { time: c?.time || null } })
+        updateCommitment(afterWorkBlock.id, { time: minsToHHMM(busHome) })
+      } else overrides[afterWorkBlock.id] = busHome
+    }
+    setTimeOverrides(overrides)
+    localStorage.setItem('vivian_timeshift_' + dateKey, JSON.stringify(overrides))
+    if (hideToday.length) setDeleted(prev => { const next = [...prev, ...hideToday]; localStorage.setItem('vivian_deleted_' + dateKey, JSON.stringify(next)); return next })
+    markBusAsked(true); markAwStarted(true); setBusPick({})
+    if (blockId && placed.length && addCommitment) {
+      await addCommitment({ id: blockId, text: 'After Work', date: dateKey, time: minsToHHMM(busHome), durationMins: total,
+        cat: 'personal', done: false, block: true, createdAt: new Date().toISOString() })
+    }
+    if (pushUndo) pushUndo('started your evening', () => {
+      setTimeOverrides(prevOverrides)
+      localStorage.setItem('vivian_timeshift_' + dateKey, JSON.stringify(prevOverrides))
+      setDeleted(prevDeleted); localStorage.setItem('vivian_deleted_' + dateKey, JSON.stringify(prevDeleted))
+      reverts.forEach(r => updateCommitment(r.id, r.changes))
+      if (blockId && placed.length && deleteCommitment) deleteCommitment(blockId)
+      markBusAsked(false); markAwStarted(false)
+    })
+  }
   const startAfterWork = async () => {
     const keep = offWorkItems.filter(t => !offWorkSkip.has(t.id))
     const drop = offWorkItems.filter(t => offWorkSkip.has(t.id))
@@ -4571,7 +4654,60 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         )
       })()}
       {isToday && locationSlot}
-      {showOffWork && (
+      {showBusEvening && (
+        <section data-testid="bus-evening" style={{ margin:'10px 0 12px', padding:'12px 14px', borderRadius:16, background:'var(--card, white)', border:'1px solid var(--border)', boxShadow:'0 4px 14px rgba(60,72,88,.05)' }}>
+          {(() => {
+            const at = new Map(busLine().keep.map(p => [p.id, p.start]))
+            const nameOf = (t) => String(t.title || t.label || '').replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)?\s*[—–-]\s*/i, '')
+            const clock = (m) => fmtTimeLabel(((Math.round(m) % 1440) + 1440) % 1440)
+            const hrs = (m) => { const h = Math.floor(m / 60), r = m % 60; return r ? `${h} hours ${r} minutes` : `${h} hours` }
+            return (<>
+              <div style={{ fontSize:15, fontWeight:700, color:'var(--text)' }}>
+                <InlineIcon id="moon" /> On your way home?
+              </div>
+              <div data-testid="bus-evening-sleep" style={{ fontSize:12, color:'var(--muted)', marginTop:3, lineHeight:1.45 }}>
+                {tomorrowFirst && busBedMins != null
+                  ? <>Asleep by {clock(busBedMins)} gives you {hrs(busSleep.mins)} before {tomorrowFirst.title} at {tomorrowFirst.firstLabel}. {busSleep.fallback
+                      ? `${hrs(busSleep.mins)} is your sleep setting.`
+                      : `Your fine days in the last 4 weeks mostly came after ${hrs(busSleep.mins)} or more of sleep.`}</>
+                  : <>Here’s your evening from {clock(busHome)}.</>}
+                {busMargin > 0 && busLoad && <> After your busiest days, your next-day check-ins averaged mood {busLoad.busy.mood} vs {busLoad.rest.mood}, so this leaves 30 minutes free before bed.</>}
+              </div>
+              <div style={{ marginTop:8 }}>
+                {busItems.map(t => {
+                  const on = busOn(t.id)
+                  return (
+                    <div key={t._key || t.id} data-testid="bus-evening-item" data-id={t.id} data-on={on ? '1' : '0'} onClick={() => setBusPick(prev => ({ ...prev, [t.id]: !on }))}
+                      style={{ display:'flex', alignItems:'center', gap:9, padding:'6px 0', cursor:'pointer' }}>
+                      <span style={{ width:18, height:18, borderRadius:5, flexShrink:0, border: on ? 'none' : '2px solid var(--border)', background: on ? 'var(--forest)' : 'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
+                        {on && <span style={{ color:'var(--green-light)', fontSize:11, fontWeight:700 }}>✓</span>}
+                      </span>
+                      <span style={{ flex:1, minWidth:0, fontSize:13.5, color: on ? 'var(--text)' : 'var(--muted)', textDecoration: on ? 'none' : 'line-through' }}>{nameOf(t)}</span>
+                      <span style={{ fontSize:11.5, color:'var(--muted)', flexShrink:0 }}>{on && at.has(t.id) ? clock(at.get(t.id)) : 'Saved tasks'}</span>
+                    </div>
+                  )
+                })}
+                {busPinned.map(t => (
+                  <div key={'pin-' + (t._key || t.id)} data-testid="bus-evening-pinned" data-id={t.id}
+                    style={{ display:'flex', alignItems:'center', gap:9, padding:'6px 0' }}>
+                    <span style={{ width:18, flexShrink:0, textAlign:'center', color:'var(--muted)', fontSize:12 }} aria-hidden="true">•</span>
+                    <span style={{ flex:1, minWidth:0, fontSize:13.5, color:'var(--text)' }}>{nameOf(t)}</span>
+                    <span style={{ fontSize:11.5, color:'var(--muted)', flexShrink:0 }}>{clock(t._mins)}, stays</span>
+                  </div>
+                ))}
+              </div>
+              <div style={{ display:'flex', gap:8, marginTop:10 }}>
+                <button type="button" data-testid="bus-evening-start" onClick={startBusEvening}
+                  style={{ padding:'8px 14px', borderRadius:12, border:'none', background:'var(--forest)', color:'var(--green-light)', fontWeight:700, fontSize:13, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>Start my evening</button>
+                <button type="button" data-testid="bus-evening-not-now" onClick={() => markBusAsked(true)}
+                  style={{ padding:'8px 14px', borderRadius:12, border:'none', background:'transparent', color:'var(--muted)', fontWeight:600, fontSize:13, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>Not now</button>
+              </div>
+              <div style={{ fontSize:11, color:'var(--muted)', marginTop:7, lineHeight:1.4 }}>Unticked one-off tasks wait in Saved tasks.</div>
+            </>)
+          })()}
+        </section>
+      )}
+      {showOffWork && !showBusEvening && (
         <section data-testid="off-work" style={{ margin:'10px 0 12px', padding:'12px 14px', borderRadius:16, background:'var(--card, white)', border:'1px solid var(--border)', boxShadow:'0 4px 14px rgba(60,72,88,.05)' }}>
           {(() => {
             const keep = offWorkItems.filter(t => !offWorkSkip.has(t.id))

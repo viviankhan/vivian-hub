@@ -24,6 +24,8 @@ jobs:
         if: always()
       - run: node tests/offWork.browser.test.mjs
         if: always()
+      - run: node tests/busEvening.browser.test.mjs
+        if: always()
       - run: node tests/evening.browser.test.mjs
         if: always()
         env:

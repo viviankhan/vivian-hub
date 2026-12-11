@@ -39,6 +39,8 @@ jobs:
         if: always()
       - run: node tests/offWork.browser.test.mjs
         if: always()
+      - run: node tests/busEvening.browser.test.mjs
+        if: always()
       - run: node tests/nowPlaying.browser.test.mjs
         if: always()
 

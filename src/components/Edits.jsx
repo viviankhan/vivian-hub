@@ -5,6 +5,18 @@
 const EDIT_LOG = [
   {
     date: '2026-12-11',
+    summary: 'On the bus home, Bloom asks once whether to start your evening',
+    changes: [
+      'When your phone shows you on the move after Work\'s planned end, Today shows "On your way home?" once that day',
+      'It plans tonight from when you\'ll be home: your flexible things in order, around work, plans with people and sleep, which stay where they are',
+      'It works back from the first thing tomorrow morning, so you can be asleep in time for it. It uses the sleep your fine days have followed in the last 4 weeks of your records, or your sleep setting until there are enough nights',
+      'If your check-ins have been lower after your busiest days, it keeps 30 minutes free before bed and says so',
+      'Anything that doesn\'t fit starts unticked. Tick or untick anything, then tap Start my evening. Nothing moves until you tap it, and Undo puts it all back',
+      'Not now puts the question away for the rest of the day. While it\'s up, the Left work? card stays out of the way',
+    ],
+  },
+  {
+    date: '2026-12-11',
     summary: 'The mood blob stays on the now dot, and the way home is shown after Work',
     changes: [
       'The mood blob on the left now sits level with the now dot whenever the dot is on the timeline. Before, any task drawn out of time order, like Work running late or a done task left in place, could pull it up or down to the wrong row',
