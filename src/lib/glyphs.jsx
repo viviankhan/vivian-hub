@@ -374,10 +374,10 @@ export function suggestGlyph(title) {
 // the title names one way of travelling and the saved icon shows another, the
 // title wins.
 const TRAVEL_WORD = {
-  walk:'walk', walking:'walk', stroll:'walk',
-  drive:'car', driving:'car', car:'car',
+  walk:'walk', walking:'walk', walked:'walk', stroll:'walk',
+  drive:'car', driving:'car', drove:'car', car:'car',
   bus:'bus', train:'train', subway:'subway', metro:'subway',
-  bike:'bike', biking:'bike', cycle:'bike', cycling:'bike',
+  bike:'bike', biking:'bike', biked:'bike', cycle:'bike', cycling:'bike',
   fly:'plane', flight:'plane', ferry:'boat',
 }
 const TRAVEL_ICONS = new Set(['walk', 'run', 'car', 'taxi', 'bus', 'train', 'subway', 'tram', 'bike', 'scooter', 'motorcycle', 'truck', 'plane', 'boat', 'ship'])

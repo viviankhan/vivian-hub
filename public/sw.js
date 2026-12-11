@@ -116,7 +116,11 @@ self.addEventListener('fetch', event => {
     const cached = () => caches.match(req)
       .then(r => r || caches.match(BASE + 'index.html'))
       .then(r => r || caches.match(BASE))
-    const network = fetch(req).then(res => keep(CACHE, req, res))
+    // cache: 'no-cache' makes the browser check with the server instead of
+    // reusing its own HTTP copy of the page, which can point at script files a
+    // newer deploy has already removed (a blank screen for a few minutes).
+    const network = fetch(req.url, { cache: 'no-cache', credentials: 'same-origin', redirect: 'manual' })
+      .then(res => keep(CACHE, req, res))
     event.waitUntil(network.catch(() => {}))
     event.respondWith(new Promise(resolve => {
       let done = false

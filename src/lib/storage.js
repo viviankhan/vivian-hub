@@ -93,6 +93,15 @@ export function stableSignature(str) {
 const WSIG_PREFIX = 'vivian_wsig_'
 const wsigGet = (k) => { try { return localStorage.getItem(WSIG_PREFIX + kvNs() + k) } catch { return null } }
 const wsigSet = (k, v) => { try { localStorage.setItem(WSIG_PREFIX + kvNs() + k, v) } catch {} }
+// What the cloud was last seen holding counts the same as what this device last
+// wrote: after another device changed a key, setting it back must still upload.
+const wsigSeen = (k, value) => wsigSet(k, stableSignature(JSON.stringify(value)))
+// Saves to a kv key that this device has started. A cloud read that was asked
+// for before such a save finished must not land over it: it carries the value
+// the save is replacing.
+const kvWriteGen = new Map()
+const kvWriting = new Map()
+const kvBusy = (k) => (kvWriting.get(k) || 0) > 0
 
 // ── Current account (set by src/lib/auth.js) ────────────────────
 // kv_store is keyed per (user_id, key), so a write must carry the owner and its
@@ -388,6 +397,8 @@ async function runKvBatch(batch) {
   }
   try {
     await offlineReady()
+    const gens = new Map(keys.map(k => [k, kvWriteGen.get(k) || 0]))
+    const savedSince = (k) => kvBusy(k) || (kvWriteGen.get(k) || 0) !== gens.get(k)
     const cached = await Promise.all(keys.map(k => cacheRead(kvMirrorKey(k))))
     keys.forEach((k, i) => local.set(k, cached[i] === undefined ? null : cached[i]))
 
@@ -395,7 +406,7 @@ async function runKvBatch(batch) {
     // cloud is still showing the value that edit replaced.
     const ask = []
     for (const k of keys) {
-      if (hasPending('kv_store', k)) settle(k, local.get(k))
+      if (hasPending('kv_store', k) || kvBusy(k)) settle(k, local.get(k))
       else ask.push(k)
     }
     if (!ask.length) return
@@ -418,7 +429,7 @@ async function runKvBatch(batch) {
           r.late.then(async data => {
             noteSuccess()
             const got = new Map((data || []).map(row => [row.key, row.value ?? null]))
-            const changed = await Promise.all(chunk.map(k => landLate(kvMirrorKey(k), got.has(k) ? got.get(k) : null, local.get(k), () => hasPending('kv_store', k))))
+            const changed = await Promise.all(chunk.map(k => landLate(kvMirrorKey(k), got.has(k) ? got.get(k) : null, local.get(k), () => hasPending('kv_store', k) || savedSince(k))))
             if (changed.some(Boolean)) announceLateRead()
           }).catch(() => {})
           return
@@ -428,8 +439,18 @@ async function runKvBatch(batch) {
         noteSuccess()
         const got = new Map((data || []).map(r => [r.key, r.value ?? null]))
         // A key with no row reads as null, exactly as a single-row miss did.
-        await Promise.all(chunk.map(k => cacheWrite(kvMirrorKey(k), got.has(k) ? got.get(k) : null)))
-        for (const k of chunk) settle(k, got.has(k) ? got.get(k) : null)
+        await Promise.all(chunk.map(async k => {
+          // A save this device made while the read was out wins: keep showing it.
+          if (hasPending('kv_store', k) || savedSince(k)) {
+            const mine = await cacheRead(kvMirrorKey(k))
+            settle(k, mine === undefined ? local.get(k) : mine)
+            return
+          }
+          const value = got.has(k) ? got.get(k) : null
+          await cacheWrite(kvMirrorKey(k), value)
+          wsigSeen(k, value)
+          settle(k, value)
+        }))
       } catch (e) {
         // Same three outcomes as every other read: a stale session renews
         // itself quietly, a dropped connection or a struggling server is what
@@ -492,6 +513,7 @@ export async function dbGetChanged(key, sinceISO) {
   // Keep the offline mirror in step with what we just pulled, so the next
   // launch without a network shows this value rather than an older one.
   await cacheWrite(kvMirrorKey(key), value)
+  wsigSeen(key, value)
   return { status: 'changed', value, updatedAt }
 }
 // Two writes to the same key can be in flight at once (e.g. checking a
@@ -563,6 +585,8 @@ export async function dbSet(key, value) {
     // set — not the one the cloud last confirmed.
     await cacheWrite(kvMirrorKey(key), value)
     if (before !== undefined) noteWrite({ kind: 'kv', key, before, after: value })
+    kvWriteGen.set(key, (kvWriteGen.get(key) || 0) + 1)
+    kvWriting.set(key, (kvWriting.get(key) || 0) + 1)
     const prevWrite = writeQueues.get(key) || Promise.resolve()
     const thisWrite = prevWrite.then(async () => {
       pendingWrites++
@@ -577,6 +601,7 @@ export async function dbSet(key, value) {
         if (!queued) wsigSet(key, sig)
       } finally {
         pendingWrites--
+        kvWriting.set(key, Math.max(0, (kvWriting.get(key) || 1) - 1))
       }
     })
     // Swallow errors here only so the queue keeps moving for the next write —
