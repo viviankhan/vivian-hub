@@ -18,6 +18,16 @@ jobs:
       - run: npm test
       - run: npm install --no-save playwright
       - run: npx playwright install --with-deps chromium
+      - run: GITHUB_REPOSITORY= node tests/nowPlaying.browser.test.mjs
       - run: node tests/evening.browser.test.mjs
         env:
           TRACE_TIMES: "1"
+      # Every other browser check, run once to see which pass today; not yet
+      # one that stops a deploy.
+      - name: Survey of all browser checks
+        if: always()
+        run: |
+          for f in tests/*.browser.test.mjs; do
+            case "$f" in *evening*|*nowPlaying*) continue;; esac
+            if GITHUB_REPOSITORY= timeout 300 node "$f" > /tmp/out.txt 2>&1; then echo "PASS $f"; else echo "FAIL $f"; grep -E "FAIL|Error" /tmp/out.txt | head -8; fi
+          done

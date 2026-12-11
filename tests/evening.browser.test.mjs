@@ -198,6 +198,7 @@ async function openAt(clock, opts, { keep = false } = {}) {
   await ctx.route('https://nominatim.openstreetmap.org/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }))
   await ctx.addInitScript(() => {
     window.__shown = []
+    window.__bloomTrace = true
     const N = function (title) { window.__shown.push(String(title)) }
     N.permission = 'granted'; N.requestPermission = async () => 'granted'
     window.Notification = N
@@ -232,6 +233,18 @@ const EVENING = ['c-dinner', 'c-mcat', 'c-walk']
 // The now dot (and the mood blob that rides it) sits at the true time: below
 // everything that has ended, above everything still to come, and inside
 // whatever is running now.
+
+// The mood blob on the left rail should sit level with the now dot.
+async function blobOnDot(page) {
+  await page.waitForTimeout(2600)   // the rail re-measures every two seconds
+  const dot = page.locator('[data-now-nodule]').first(), blob = page.locator('.rail-blob').first()
+  if (!(await blob.count())) return { ok: false, why: 'no blob drawn' }
+  if (!(await dot.count())) return { ok: true, why: 'no dot drawn' }
+  const d = await dot.boundingBox(), b = await blob.boundingBox()
+  if (!d || !b) return { ok: false, why: 'dot or blob not on the page' }
+  const off = Math.round((b.y + b.height / 2) - (d.y + d.height / 2))
+  return { ok: Math.abs(off) <= 6, why: `blob ${off}px from the dot` }
+}
 async function nowDotWhere(page, nowMins) {
   const dot = page.locator('[data-now-nodule]').first()
   if (!(await dot.count())) return { ok: true, why: 'no dot drawn (a running row shows now itself)' }
@@ -283,14 +296,17 @@ ok('coffee with Ann (fixed, morning) is not touched', timeOf('c-ann') === hm(9, 
 ok('class at 2:00 is not touched', timeOf('c-class') === hm(14, 0))
 ok('the stain is not touched', timeOf('c-stain') === hm(16, 15))
 ok('Work keeps its start', timeOf('c-work') === hm(9, 10))
-ok('the bus starts when the stain ends, 6:15', timeOf('c-bus') === hm(18, 15), row('c-bus').time)
-ok('the drive follows the bus, 6:40', timeOf('c-drive') === hm(18, 40), row('c-drive').time)
+ok('the bus is shown starting when the stain ends, 6:15', await startOf(page, 'c-bus') === hm(18, 15), await startOf(page, 'c-bus'))
+ok('the bus keeps its saved time (shown moved, never rewritten)', timeOf('c-bus') === hm(17, 0), row('c-bus').time)
+ok('the drive is shown after the bus, 6:40', await startOf(page, 'c-drive') === hm(18, 40), await startOf(page, 'c-drive'))
+ok('the drive keeps its saved time', timeOf('c-drive') === hm(17, 25), row('c-drive').time)
 ok('morning ticks are all still there', JSON.stringify(doneKeys()) === JSON.stringify(['2026-12-10_r-amwalk', '2026-12-10_r-breakfast', 'c-call']), JSON.stringify(doneKeys()))
 ok('nothing repeating is taken off today', removedToday().length === 0, JSON.stringify(removedToday()))
 ok('the morning walk is still on the timeline', await startOf(page, 'r-amwalk') === hm(7, 15), await startOf(page, 'r-amwalk'))
 ok('the bus and drive are not ticked', !table('task_completions').some(r => /c-bus|c-drive/.test(r.storage_key)))
 ok('no empty After Work band', !/after work\s+\d/i.test(await page.locator('body').innerText()))
 { const w = await nowDotWhere(page, hm(17, 49)); ok('the now dot sits at 5:49 on the line', w.ok, w.why) }
+{ const w = await blobOnDot(page); ok('the mood blob sits on the now dot at 5:49', w.ok, w.why) }
 await page.getByTestId('saved-open').click({ force: true }).catch(() => {})
 await page.waitForTimeout(600)
 const group = page.getByTestId('saved-after-work')
@@ -317,9 +333,11 @@ await other.ctx.close()
 // Later still at work: the way home follows, no further than the next five minutes.
 console.log('\n— 6:22 PM, still at work after the stain —')
 ;({ ctx, page } = await openAt(new Date(2026, 11, 10, 18, 22)))
-ok('the bus starts at the next five minutes, 6:25', timeOf('c-bus') === hm(18, 25), row('c-bus').time)
-ok('the drive follows, 6:50', timeOf('c-drive') === hm(18, 50), row('c-drive').time)
+ok('the bus is shown at the next five minutes, 6:25', await startOf(page, 'c-bus') === hm(18, 25), await startOf(page, 'c-bus'))
+ok('and its saved time is untouched', timeOf('c-bus') === hm(17, 0), row('c-bus').time)
+ok('the drive is shown after it, 6:50', await startOf(page, 'c-drive') === hm(18, 50), await startOf(page, 'c-drive'))
 { const w = await nowDotWhere(page, hm(18, 22)); ok('the now dot sits at 6:22, just before the bus', w.ok, w.why) }
+{ const w = await blobOnDot(page); ok('the mood blob sits on the now dot at 6:22', w.ok, w.why) }
 const s622 = snapshot()
 await page.clock.runFor(2 * 60 * 1000); await page.waitForTimeout(1200)
 await page.reload(); await page.waitForTimeout(3000)
@@ -359,6 +377,27 @@ ok('none overlaps IMM 5100 prep', back.every(([id, m]) => m == null || m + lens[
 ok('all end before bed (meds at 10:30)', back.every(([id, m]) => m == null || m + lens[id] <= hm(22, 30)), JSON.stringify(back))
 ok('nothing is left waiting', parkedIds().length === 0, JSON.stringify(parkedIds()))
 ok('IMM 5100 prep still at 7:30', timeOf('c-imm') === hm(19, 30))
+await ctx.close()
+
+// ── The blob through a whole day and past midnight ─────────────────────
+console.log('\n— the mood blob across the day —')
+for (const [h, m] of [[7, 20], [9, 30], [12, 5], [16, 30], [18, 17], [21, 45], [23, 50]]) {
+  db.tables = seed({})
+  ;({ ctx, page } = await openAt(new Date(2026, 11, 10, h, m)))
+  const label = `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
+  { const w = await nowDotWhere(page, hm(h, m)); ok(`the now dot is in its place at ${label}`, w.ok, w.why) }
+  { const w = await blobOnDot(page); ok(`the mood blob sits on the now dot at ${label}`, w.ok, w.why) }
+  await ctx.close()
+}
+// Left open over midnight: at 12:03 AM it is the new day, and the blob is on its dot.
+db.tables = seed({})
+;({ ctx, page } = await openAt(new Date(2026, 11, 10, 23, 58)))
+await page.clock.runFor(5 * 60 * 1000); await page.waitForTimeout(2000)
+{ const w = await blobOnDot(page); ok('left open past midnight, the mood blob sits on the now dot', w.ok, w.why) }
+await ctx.close()
+db.tables = seed({})
+;({ ctx, page } = await openAt(new Date(2026, 11, 11, 0, 30)))
+{ const w = await blobOnDot(page); ok('opened at 12:30 AM, the mood blob sits on the now dot', w.ok, w.why) }
 await ctx.close()
 
 ok('no page errors', errors.length === 0, errors.join('\n'))

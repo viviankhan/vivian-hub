@@ -235,6 +235,7 @@ export default function DayRail({
   // time→fraction map of the rail. Every rail element (moods, trails, the blob)
   // is placed through it, so they stay locked to the timeline, not the clock.
   const [timeMap, setTimeMap] = useState([])
+  const [nodFrac, setNodFrac] = useState(null)   // the now dot's height on the rail, when it is drawn
   // Rail height in px, so the blob's body size can be expressed as a fraction.
   const [railH, setRailH] = useState(0)
   const [hostW, setHostW] = useState(0)   // the timeline's width, for the layers on its right
@@ -258,11 +259,25 @@ export default function DayRail({
         if (Number.isFinite(sm) && pl.dataset.smin !== '') anchors.push({ min: sm, frac: at(b.top) })
         if (Number.isFinite(em) && pl.dataset.emin !== '') anchors.push({ min: em, frac: at(b.bottom) })
       })
+      // The now dot is where now is. Anything that disagrees with it (a task
+      // that started before now but is drawn below the dot, or one still to
+      // come drawn above it, like a block that ran on or a done item left in
+      // place) is dropped, so it can't drag the blob off the dot. Keeping
+      // those and evening them out is what slid the blob away every day.
       const nod = isToday ? document.querySelector('[data-now-nodule]') : null
+      let nodAt = null
       if (nod) {
         const nr = nod.getBoundingClientRect()
-        anchors.push({ min: (nowMs - dayStartMs) / 60000, frac: at(nr.top + nr.height / 2) })
+        if (nr.height) {
+          nodAt = { min: (nowMs - dayStartMs) / 60000, frac: at(nr.top + nr.height / 2) }
+          for (let i = anchors.length - 1; i >= 0; i--) {
+            const a = anchors[i]
+            if ((a.min < nodAt.min && a.frac > nodAt.frac) || (a.min > nodAt.min && a.frac < nodAt.frac)) anchors.splice(i, 1)
+          }
+          anchors.push(nodAt)
+        }
       }
+      setNodFrac(nodAt ? Math.max(0, Math.min(1, nodAt.frac)) : null)
       // Pin the rail's ends to the waking-day window so moments outside the
       // scheduled range still land sensibly.
       anchors.push({ min: DAY_START * 60, frac: 0 }, { min: DAY_END * 60, frac: 1 })
@@ -315,7 +330,11 @@ export default function DayRail({
   }
   // Where the blob sits: "now" through the same map, so it centres on the
   // timeline's nodule and every trail runs true to it.
-  const blobFrac = (() => { const f = fracForMin((nowMs - dayStartMs) / 60000); return f != null ? f : nowFrac })()
+  // With the now dot drawn, the blob sits on it, full stop.
+  const blobFrac = (() => {
+    if (isToday && nodFrac != null) return nodFrac
+    const f = fracForMin((nowMs - dayStartMs) / 60000); return f != null ? f : nowFrac
+  })()
 
   // ── Hold the line at a past time ───────────────────────────────
   // Press and hold beside the timeline (the time column and the line itself,

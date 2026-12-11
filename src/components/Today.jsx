@@ -75,6 +75,9 @@ const EVENING_STAYS_TAGS = new Set(['career','social','sleep'])
 // The longest a located block (Work) keeps running past its planned end while
 // no check-in says you've left.
 const STAY_LATE_CAP_MINS = 4 * 60
+// The way home: a bus, a drive, a ride, or a walk to somewhere. "Walk
+// Prince" is not a commute (it was kept on the day as one on Dec 10).
+const COMMUTE_WORDS = /^\s*(bus|drive|ride|bike|train|car ride)\b|^\s*walk\s+(to|back|home)\b/i
 const END_OF_DAY_MINS = 22*60+30 // 10:30 PM
 // A shifted task only leaves the day when it would start at midnight or later.
 // (It used to leave at 10:30 PM, so nudging a morning routine by a few minutes
@@ -2410,7 +2413,34 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     ...templateTodos.filter(t=>!isBlockLike(t)),
     ...customTasks,
   ]
-  const allTasks = applyOverrides(rawTasks)
+  // While Work runs over and you haven't ticked it, the way home is shown
+  // starting when Work now ends (after the stain, or the next five minutes),
+  // one trip after the other. Only shown: the saved times are never changed
+  // by this, so nothing can creep on a reload or a second device, and it
+  // stops the moment you tick Work or leave. (Writing it to the database is
+  // what pushed the bus to 9:35 PM on Dec 10.)
+  const tripFollow = (() => {
+    const out = {}
+    if (!isToday) return out
+    for (const b of blocks) {
+      if (!b.overrun || !workRunsOver(b) || b.plannedEnd == null || b.leftAt != null) continue
+      const trips = todayCommitments
+        .filter(c => c.time && !c.block && COMMUTE_WORDS.test(String(c.text || '')) && !c.done && !c.fixed
+          && !(c.person && String(c.person).trim()) && !(todos || {})[c.id] && !(weekState || {})[c.id])
+        .map(c => ({ id: c.id, mins: hhmmToMins(c.time), dur: c.durationMins || 0 }))
+        .filter(t => t.mins >= b.plannedEnd - 0.5 && t.mins < b.plannedEnd + 120)
+        .sort((x, y) => x.mins - y.mins)
+      let at = Math.ceil(b.end)
+      for (const t of trips) {
+        if (t.mins >= at) break
+        out[t.id] = at
+        at += t.dur
+      }
+    }
+    return out
+  })()
+  const allTasks = applyOverrides(rawTasks).map(t => (t.isCommitment && !t._slot && tripFollow[t.id] != null)
+    ? { ...t, _time: minsToHHMM(tripFollow[t.id]), followsWork: true } : t)
 
   const timedSorted = allTasks
     .map(t=>({...t,_mins:taskMins(t)}))
@@ -3599,7 +3629,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // class, a meeting, coffee with Ann, the Fixed time switch) and done when
   // you ticked it yourself. `skip` leaves one out (the task being moved).
   // A row that is getting you somewhere (walk, drive, bus, ride, bike, train).
-  const TRIP_WORDS = /^\s*(walk|drive|bus|ride|bike|train|car ride)\b/i
+  const TRIP_WORDS = COMMUTE_WORDS
   const slideItems = (skip = null) => {
     const out = [], seen = new Set()
     for (const t of tasksWithStatus) {
@@ -3645,9 +3675,6 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   //    bedtime for tomorrow's first thing, or Wind down if that's earlier).
   //    The rest stay in Saved tasks.
   const pinnedForEvening = (t) => isFixed(t) || !!(t.person && String(t.person).trim())
-  // The way home: a bus, a drive, a ride, or a walk to somewhere. "Walk
-  // Prince" is not a commute (it was kept on the day as one on Dec 10).
-  const COMMUTE_WORDS = /^\s*(bus|drive|ride|bike|train|car ride)\b|^\s*walk\s+(to|back|home)\b/i
   const isTripRow = (t) => COMMUTE_WORDS.test(t.title || stripTimePrefix(t.label || '') || t.text || '')
   const lastStop = (() => {
     let best = null
@@ -3669,6 +3696,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   useEffect(() => {
     if (!isToday || !updateCommitment) return
     const seen = afterWorkDone.current
+    if (typeof window !== 'undefined' && window.__bloomTrace) console.log('[Bloom] trace', JSON.stringify({ now, homeSince, workOverNotHome, lastStop: lastStop && { kind: lastStop.kind, name: lastStop.name, start: lastStop.start, end: lastStop.end }, parked: parkedToday.map(c => c.id), work: workBlocks.map(b => ({ start: b.start, end: b.end, plannedEnd: b.plannedEnd, overrun: !!b.overrun, leftAt: b.leftAt })), tripFollow }))
     // 1. Still at work past Work's end: take the evening off the day.
     for (const b of workBlocks) {
       if (!b.overrun || !workRunsOver(b) || homeSince != null) continue
@@ -3679,22 +3707,6 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         if (seen.has(k)) continue
         seen.add(k)
         updateCommitment(t.id, { time: null, parked: { date: dateKey, time: minsToHHMM(t._mins), at: new Date().toISOString() } })
-      }
-      // The way home starts when Work now ends (after the stain, or in the
-      // next five minutes), one trip after the other. Each trip is given its
-      // time outright, never moved by an amount, so opening Bloom again (or on
-      // a second device) can't push it further. Only ever later, never earlier.
-      const trips = tasksWithStatus.filter(t => t.isCommitment && !t._slot && t._mins != null && isTripRow(t) && !tickedByHand(t)
-        && !pinnedForEvening(t) && t._mins >= b.plannedEnd - 0.5 && t._mins < b.plannedEnd + 120)
-        .sort((x, y) => x._mins - y._mins)
-      if (trips.length && trips[0]._mins < b.end) {
-        let at = Math.ceil(b.end)
-        for (const t of trips) {
-          if (t._mins >= at) break
-          const k = 'trip:' + dateKey + ':' + t.id + ':' + at
-          if (!seen.has(k)) { seen.add(k); updateCommitment(t.id, { time: minsToHHMM(at) }) }
-          at += t._dur || 0
-        }
       }
     }
     // 2. Home: put back what fits before bed.
