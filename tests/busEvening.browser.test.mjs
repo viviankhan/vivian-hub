@@ -187,8 +187,10 @@ ok('only one card asks (no "Left work?" beside it)', await page.getByTestId('off
 ok('it gives the sleep time from tomorrow’s flight', /Asleep by 9:30 PM gives you 8 hours before Flight to Denver/.test(await dump(page)), await dump(page))
 ok('it says where the 8 hours came from', /8 hours is your sleep setting/.test(await dump(page)), await dump(page))
 const st = await itemState(page)
+const kRow = page.locator('[data-task-row="c-kitchen"]').first()
+const kInfo = (await kRow.count()) ? await kRow.evaluate(e => ({ start: e.dataset.startMins, block: e.dataset.inBlock, text: e.innerText.slice(0, 80) })) : null
 ok('walk, call and shower fit; the kitchen doesn’t and starts unticked',
-  JSON.stringify(st) === JSON.stringify(['r-walk:1', 'c-call:1', 'r-shower:1', 'c-kitchen:0']), JSON.stringify(st))
+  JSON.stringify(st) === JSON.stringify(['r-walk:1', 'c-call:1', 'r-shower:1', 'c-kitchen:0']), JSON.stringify(st) + ' kitchen row: ' + JSON.stringify(kInfo) + ' card: ' + (await dump(page)))
 ok('friends (DnD) and sleep show as staying', /DnD[\s\S]*stays/.test(await dump(page)) && /Sleep Tight[\s\S]*stays/.test(await dump(page)), await dump(page))
 ok('nothing has moved before the tap: kitchen still on today at 9:45',
   table('commitments').find(c => c.id === 'c-kitchen')?.date === '2026-12-03' && table('commitments').find(c => c.id === 'c-kitchen')?.time === '21:45:00',
