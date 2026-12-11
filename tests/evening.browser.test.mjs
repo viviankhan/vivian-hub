@@ -43,7 +43,7 @@ const DAY = '2026-12-10'
 
 execFileSync('npx', ['vite', 'build', '--outDir', 'dist-evening', '--logLevel', 'error'], {
   cwd: REPO, stdio: 'inherit',
-  env: { ...process.env, VITE_SUPABASE_URL: ORIGIN, VITE_SUPABASE_ANON_KEY: 'anon-key' },
+  env: { ...process.env, GITHUB_REPOSITORY: '', VITE_SUPABASE_URL: ORIGIN, VITE_SUPABASE_ANON_KEY: 'anon-key' },
 })
 
 const WORK = { lat: 44.0210, lng: -92.4660 }
