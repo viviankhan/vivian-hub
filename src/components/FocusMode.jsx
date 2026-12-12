@@ -19,7 +19,7 @@ function addMin(time, mins) {
   const t = Math.min(h * 60 + m + mins, 23 * 60 + 59)
   return `${two(Math.floor(t / 60))}:${two(t % 60)}`
 }
-export default function FocusMode({ title, icon, color = '#4A9EB5', time, durationMins, pauses = [], pausedAt = null, steps = [], subSteps = {}, runs = [], taskKey = '', sessionKey = '', onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onDone, onPause, onResume, onExtend, onEndNow, onClose }) {
+export default function FocusMode({ title, icon, color = '#4A9EB5', time, durationMins, pauses = [], pausedAt = null, steps = [], subSteps = {}, runs = [], taskKey = '', sessionKey = '', onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onDone, onPause, onResume, onEndNow, onClose }) {
   const [now, setNow] = useState(Date.now())
   const [openedAt] = useState(Date.now())
   // Pausing is now a live state owned by the parent (persisted so the pill can
@@ -27,9 +27,6 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
   // null while running. When paused the clock freezes there so the ring and
   // countdown hold, and the paused span shows on the timeline pill as a gap.
   const paused = pausedAt != null
-  // Minutes added to this task from inside Focus mode (the "+5m" buttons near
-  // the end). Kept locally so the ring reacts instantly; onExtend persists it.
-  const [extraMins, setExtraMins] = useState(0)
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(t)
@@ -37,8 +34,8 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
 
   const clock = pausedAt ?? now
 
-  // Build today's start/end from the HH:MM start + duration (+ any time added).
-  const effDur = durationMins ? durationMins + extraMins : null
+  // Use the scheduled window; the stopwatch does not change it.
+  const effDur = durationMins || null
   let startTs = null, endTs = null
   if (time) {
     const [h, m] = time.split(':').map(Number)
@@ -60,18 +57,9 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
   // same control resumes it. (No "minimum progress" gate anymore — a pause just
   // leaves a gap in the pill, it no longer splits the task.)
   const doneMin = Math.round(elapsed / 60000)
-  const remainMin = hasWindow ? Math.round(remainingMs / 60000) : null
   const canPause = (!!onPause || !!onResume) && !done
 
-  // Adding time only makes sense while a timed window is winding down, so the
-  // "+5m" buttons appear in the last 5 minutes (or once it's already over).
-  // Ending early, by contrast, is useful at any point — it's a normal control.
-  const showAddTime = hasWindow && remainingMs <= 5 * 60000 && !!onExtend
-  // Report the cumulative added minutes (not the delta) so persistence stays
-  // correct regardless of how fast the buttons are tapped.
-  const addTime = (m) => { const next = extraMins + m; setExtraMins(next); if (onExtend) onExtend(next) }
-
-  const shownMs = hasWindow ? remainingMs : elapsed
+  const shownMs = hasWindow ? (done ? clock - endTs : remainingMs) : elapsed
   const mm = Math.floor(shownMs / 60000)
   const ss = Math.floor((shownMs % 60000) / 1000)
 
@@ -111,14 +99,8 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
         </svg>
         <div style={{ textAlign:'center' }}>
           {icon && <div style={{ marginBottom:12, display:'flex', justifyContent:'center' }}><Icon value={icon} size={40} color={fg} /></div>}
-          {done ? (
-            <div style={{ fontSize:34, fontWeight:700 }}>Time’s up</div>
-          ) : (
-            <>
-              <div style={{ fontSize:56, fontWeight:700, fontVariantNumeric:'tabular-nums', lineHeight:1, opacity: paused ? .55 : 1 }}>{mm}:{two(ss)}</div>
-              <div style={{ fontSize:14, opacity:.85, marginTop:6 }}>{paused ? '❚❚ paused' : (hasWindow ? 'remaining' : 'focusing')}</div>
-            </>
-          )}
+          <div data-testid="focus-task-clock" style={{ fontSize:56, fontWeight:700, fontVariantNumeric:'tabular-nums', lineHeight:1, opacity: paused ? .55 : 1 }}>{done && shownMs > 0 ? '+' : ''}{mm}:{two(ss)}</div>
+          <div style={{ fontSize:14, opacity:.85, marginTop:6 }}>{paused ? '❚❚ paused' : (done ? 'overtime' : hasWindow ? 'remaining' : 'focusing')}</div>
         </div>
       </div>
 
@@ -127,24 +109,6 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
       {time && (
         <div style={{ fontSize:14, opacity:.85, marginBottom:30 }}>
           {fmt12(time)}{effDur ? ` – ${fmt12(addMin(time, effDur))}` : ''}
-          {extraMins > 0 && <span style={{ opacity:.8 }}> · +{extraMins}m added</span>}
-        </div>
-      )}
-
-      {/* Winding down: offer to add more time before the window closes. */}
-      {showAddTime && (
-        <div style={{ display:'flex', flexDirection:'column', alignItems:'center', gap:12, marginBottom:22 }}>
-          <div style={{ fontSize:13.5, opacity:.9, textAlign:'center' }}>
-            {done ? 'Time’s up — need more?' : <>Almost done — <b>{remainMin || 1} min</b> left. Add time?</>}
-          </div>
-          <div style={{ display:'flex', gap:8, flexWrap:'wrap', justifyContent:'center' }}>
-            {[5, 10, 15].map(m => (
-              <button key={m} onClick={() => addTime(m)}
-                style={{ padding:'10px 16px', borderRadius:13, border:`1.5px solid ${btnBorder}`, background:btnBg, color:fg, fontWeight:700, fontSize:14, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
-                +{m}m
-              </button>
-            ))}
-          </div>
         </div>
       )}
 

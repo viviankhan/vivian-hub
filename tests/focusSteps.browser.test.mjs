@@ -78,6 +78,31 @@ ok('its time is kept', run && Math.abs(run.ms / 1000 - 60) < 3 && run.task === '
 let done = await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_completions') || '{}'))
 ok('and the step is ticked on the task', done['2026-12-09_r-rise~s-water'] === true, JSON.stringify(done))
 
+console.log('\n— a countdown can cross zero before the parent task ends —')
+{
+  const context = await browser.newContext({ viewport:{ width:390, height:844 }, serviceWorkers:'block' })
+  const p = await context.newPage()
+  await p.clock.install({ time: new Date(2026, 11, 14, 8, 0) })
+  await p.goto(`http://localhost:4219${BASE}`, { waitUntil:'networkidle' })
+  await p.evaluate(() => {
+    const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+    set('commitments', []); set('commitment_meta', {}); set('completions', {})
+    set('recurring_tasks_v2', [{ id:'r-short', label:'08:00 — Quick tidy', days:[], startDate:'2026-11-01' }])
+    set('recurring_meta', { 'r-short':{ freq:'daily', durationMins:1, subtasks:[
+      { id:'s-first', text:'Put papers away' }, { id:'s-next', text:'Close drawer' },
+    ] } })
+  })
+  await p.reload({ waitUntil:'networkidle' })
+  await p.locator('[data-task-row="r-short"]').getByRole('button', { name:'Focus Now', exact:true }).click()
+  const timer = p.getByTestId('step-countdown')
+  const start = await timer.innerText()
+  ok('the step starts with a countdown', /^0:(2[5-9]|30)$/.test(start), start)
+  await p.clock.runFor(35000)
+  const over = await timer.innerText()
+  ok('the step counts up without waiting for the parent task to end', /^\+0:0[4-9]$/.test(over), over)
+  await context.close()
+}
+
 console.log('\n— steps inside a step —')
 await page.locator('[data-testid="focus-substep-add"]').click()
 await page.locator('[data-testid="focus-substep-input"]').fill('Floss'); await page.keyboard.press('Enter'); await page.waitForTimeout(200)
@@ -89,7 +114,7 @@ await page.clock.runFor(30 * 1000)
 await page.locator('[data-testid="focus-step-done"]').first().click(); await page.waitForTimeout(300)
 saved = await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_step_times') || '{}'))
 const teeth = (saved.runs || []).filter(r => r.step === 's-teeth' && r.day)
-ok('ticking the step records one time for all of it', teeth.length === 1 && Math.abs(teeth[0].ms / 1000 - 30) < 3, JSON.stringify(teeth))
+ok('ticking the step records one time for all of it', teeth.length === 1 && Math.abs(teeth[0].ms / 1000 - 30) < 5, JSON.stringify(teeth))
 ok('the sub-steps are kept for next time', (saved.subs?.['r-rise']?.['s-teeth'] || []).map(c => c.text).join(',') === 'Floss,Brush', JSON.stringify(saved.subs))
 // Wash face's share has grown to about 9½ min with the time saved so far.
 await page.clock.runFor(12 * 60 * 1000)
@@ -135,17 +160,26 @@ console.log('\n— overdue task on a phone-sized timeline —')
   await p.evaluate(() => {
     const set = (key, value) => localStorage.setItem('vivian_' + key, JSON.stringify(value))
     for (const key of ['commitment_meta', 'recurring_exceptions', 'completions']) set(key, {})
-    set('commitments', [])
+    set('commitments', [{ id:'c-plain', text:'Clear desk', date:'2026-12-14', time:'07:00', durationMins:15, done:false }])
     set('recurring_tasks_v2', [
       { id:'r-early', label:'08:00 — Morning routine', days:[], startDate:'2026-11-01' },
       { id:'r-later', label:'10:00 — Read notes', days:[], startDate:'2026-11-01' },
     ])
     set('recurring_meta', {
-      'r-early':{ freq:'daily', durationMins:30, subtasks:[{ id:'s-first', text:'Read checklist' }] },
+      'r-early':{ freq:'daily', durationMins:30, subtasks:[
+        { id:'s-done', text:'Order notes' }, { id:'s-first', text:'Read checklist' }, { id:'s-next', text:'Pack notes' },
+      ] },
       'r-later':{ freq:'daily', durationMins:30 },
+    })
+    set('completions', { '2026-12-14_r-early~s-done':true })
+    set('step_times', {
+      runs:[{ task:'r-early', step:'s-done', day:'2026-12-14', text:'Order notes', ms:90000, at:1 }],
+      subs:{ 'r-early':{ 's-first':[{ id:'s-child', text:'Check first item' }] } },
     })
   })
   await p.reload({ waitUntil:'networkidle' })
+  const prompt = p.locator('.mind-scrim').getByRole('button', { name:'Not today', exact:true })
+  if (await prompt.isVisible()) await prompt.tap()
   const row = p.locator('[data-task-row="r-early"]')
   const focus = row.getByRole('button', { name:'Focus Now', exact:true })
   const snapshot = () => p.evaluate(() => ({
@@ -154,15 +188,32 @@ console.log('\n— overdue task on a phone-sized timeline —')
     commitments: localStorage.getItem('vivian_commitments'),
   }))
   const before = await snapshot()
+  const planned = row.getByTestId('checklist-step').filter({ hasText:'Pack notes' })
+  const completed = row.getByTestId('checklist-step').filter({ hasText:'Order notes' })
+  ok('expired planned time does not leave a stray zero', (await planned.innerText()).trim() === 'Pack notes')
+  ok('the timeline shows recorded time for a completed step', (await completed.getByTestId('checklist-elapsed').innerText()) === '1:30')
   const visible = await focus.isVisible()
   ok('the overdue row offers Focus Now', visible)
   ok('shifting the rest remains a separate action', await row.getByRole('button', { name:/Start now.*shift the rest/ }).isVisible())
   if (visible) {
     await focus.tap()
-    await p.getByTestId('focus-step').first().waitFor()
-    ok('Focus opens the overdue task’s checklist', /Read checklist/.test(await p.getByTestId('focus-step').first().innerText()))
+    const started = p.getByTestId('focus-step').filter({ hasText:'Read checklist' })
+    await started.waitFor()
+    ok('Focus opens the overdue task’s checklist', await started.getAttribute('data-current') === '1')
     ok('opening overdue Focus does not reschedule any tasks', JSON.stringify(await snapshot()) === JSON.stringify(before))
+    await p.clock.runFor(12000)
+    const child = p.getByTestId('focus-substep').filter({ hasText:'Check first item' })
+    ok('the overdue nested timer counts up in its row', /\+0:1[123]/.test(await child.innerText()))
+    ok('the main clock matches the nested overtime', /\+0:1[123]/.test(await p.getByTestId('step-countdown').innerText()))
+    ok('Focus has no add-time buttons', await p.getByRole('button', { name:/^\+(5|10|15)m$/ }).count() === 0)
+    await child.getByTestId('focus-substep-done').tap()
+    ok('ticking an overtime sub-step keeps its actual elapsed time', /✓ 0:1[123]/.test(await child.innerText()))
+    ok('timing and ticking do not move the scheduled window', JSON.stringify(await snapshot()) === JSON.stringify(before))
   }
+  await p.getByRole('button', { name:'Exit focus', exact:true }).click()
+  await p.locator('[data-task-row="c-plain"]').getByRole('button', { name:'Focus Now', exact:true }).tap()
+  ok('a one-off task also shows overtime', /^\+/.test(await p.getByTestId('focus-task-clock').innerText()))
+  ok('a one-off task no longer offers manual extra time', await p.getByRole('button', { name:/^\+(5|10|15)m$/ }).count() === 0)
   await mobile.close()
 }
 

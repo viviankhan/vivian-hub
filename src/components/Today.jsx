@@ -34,7 +34,7 @@ import { whatNow, stepPlanMins } from '../lib/doNow.js'
 import { focusSession } from './FocusSteps.jsx'
 import { deepForWhite } from '../lib/focusColor.js'
 import { getStepTimes, setStepTimes, getStudyTimes, setStudyTimes, STEP_TIMES_EVENT } from '../lib/storage.js'
-import { addRun, usualTotalMins, timeLeft, stepTime } from '../lib/stepTimer.js'
+import { addRun, usualTotalMins, timeLeft, stepTime, fmtLeft, subKey } from '../lib/stepTimer.js'
 import TimeField from './TimeField.jsx'
 import { setItemReminders, notifyAssistantReady } from '../lib/notifications.js'
 import CalendarLegend from './CalendarLegend.jsx'
@@ -1017,7 +1017,7 @@ function AnytimeCard({ tasks, categories, isDoneOf, onToggle, onOpen, onManage, 
   )
 }
 
-function TimelineBlock({ stepMins = null, nowStep = null, subStepsMap = {}, onSubStep = null, onDragTo = null, shownMins = null, runOn = [], sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
+function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subStepsMap = {}, onSubStep = null, onDragTo = null, shownMins = null, runOn = [], sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
   // A checklist starts open, one-off or repeating: its boxes are the point.
   const [subOpen, setSubOpen] = useState(() => (task?.subCount || 0) > 0)
   const catFound = (categories || []).find(x => x.id === task.tag)
@@ -1310,7 +1310,8 @@ function TimelineBlock({ stepMins = null, nowStep = null, subStepsMap = {}, onSu
                       {s.done && <span style={{ color:iconColorOn(color), fontSize:11, fontWeight:700 }}>✓</span>}
                     </span>
                     <span style={{ flex:1, minWidth:0, fontSize:13.5, fontWeight: isNow ? 750 : 600, color:'var(--text)', lineHeight:1.3, textDecoration:s.done?'line-through':'none' }}>{s.text}</span>
-                    {!s.done && (isNow || mins) && (
+                    {s.done && doneStepMs[s.id] > 0 && <span data-testid="checklist-elapsed" title="Time recorded in Focus" style={{ fontSize:11.5, fontWeight:700, color:'var(--muted)', fontVariantNumeric:'tabular-nums' }}>{fmtLeft(doneStepMs[s.id])}</span>}
+                    {!s.done && (isNow || mins > 0) && (
                       <span style={{ fontSize:11.5, fontWeight:700, color: isNow ? color : 'var(--muted)', fontVariantNumeric:'tabular-nums', whiteSpace:'nowrap', flexShrink:0 }}>
                         {isNow ? 'now' : `${mins} min`}
                       </span>
@@ -1326,6 +1327,7 @@ function TimelineBlock({ stepMins = null, nowStep = null, subStepsMap = {}, onSu
                           {c.done && <span style={{ color:iconColorOn(color), fontSize:9, fontWeight:700 }}>✓</span>}
                         </span>
                         <span style={{ flex:1, minWidth:0, fontSize:12.5, fontWeight: subNow ? 750 : 600, color:'var(--text)', lineHeight:1.3, textDecoration:c.done?'line-through':'none' }}>{c.text}</span>
+                        {c.done && doneStepMs[subKey(s.id, c.id)] > 0 && <span data-testid="checklist-elapsed" title="Time recorded in Focus" style={{ fontSize:11, fontWeight:700, color:'var(--muted)', fontVariantNumeric:'tabular-nums' }}>{fmtLeft(doneStepMs[subKey(s.id, c.id)])}</span>}
                         {subNow && <span style={{ fontSize:11, fontWeight:700, color }}>now</span>}
                       </div>
                     )
@@ -3047,6 +3049,22 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const curRanMs = curId ? stepTime(sess, curId, (subStepsOf(task)[curId] || []).map(c => c.id), Date.now()) : 0
     return stepPlanMins({ steps: open, leftMins: left, runs: stepTimes.runs, task: task.id, curId, curRanMs })
   }
+  // Compare timings only from this task's occurrence, not another day or
+  // an estimate. Prefer the local session (which includes very short runs).
+  const recordedStepMs = useMemo(() => {
+    const byTask = Object.create(null)
+    for (const run of stepTimes.runs || []) {
+      if (run.day !== dateKey || !run.task || !run.step || !(run.ms > 0)) continue
+      const steps = (byTask[run.task] ||= Object.create(null))
+      const key = run.parent ? subKey(run.parent, run.step) : run.step
+      if (!steps[key] || (run.at ?? 0) >= (steps[key].at ?? 0)) steps[key] = run
+    }
+    return byTask
+  }, [stepTimes.runs, dateKey])
+  const doneStepMsFor = (task) => ({
+    ...Object.fromEntries(Object.entries(recordedStepMs[task.id] || {}).map(([key, run]) => [key, run.ms])),
+    ...focusSession(pauseKeyFor(task))?.done,
+  })
   const nowInsertIdx = (isToday && !hasCurrent) ? renderTimed.findIndex(t=>t._mins!==null&&t._mins>now) : -1
   // When nothing is in progress, you're on a break — so the very next task that
   // hasn't started yet gets a "Start now" button, letting you pull it forward
@@ -4085,17 +4103,6 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     setFocusTask(null)
   }
 
-  // ── Add time from Focus mode ─────────────────────────────────
-  // Extend a running task (the "+5m" buttons that appear as it nears the end).
-  // `totalExtra` is the cumulative minutes added this session, so setting the
-  // duration to the task's original length + that total is race-free even on
-  // rapid taps. Only real commitments carry an editable duration.
-  const handleExtend = (task, totalExtra) => {
-    if (!task.isCommitment || !updateCommitment) return
-    const base = task._dur ?? 0
-    setRowDur(task, Math.max(1, base + totalExtra))
-  }
-
   // New items are real commitments dated today, so they show on the Calendar
   // and Week and can carry their own reminder times. (Older local-only custom
   // tasks still render from customTasks for backward compatibility.)
@@ -5015,7 +5022,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   {header}
                   <TimelineBlock
                     task={task} categories={categories} status={task._status} now={now}
-                    stepMins={stepMinsFor(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => setSubStep(task, sid, cid, next)}
+                    stepMins={stepMinsFor(task)} doneStepMs={doneStepMsFor(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => setSubStep(task, sid, cid, next)}
                     routineTint={routines.find(x=>x.id===task.routine)?.tint || null} filmTop filmBottom
                     isDone dateKey={dateKey}
                     onToggle={()=>syncToggle(task.id,task.label,task.tag,task.isCommitment?null:dateKey, !effectiveDone(task))}
@@ -5129,7 +5136,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   shownMins={shownMins}
                   runOn={rowRunOn}
                   onDragTo={(mins) => dragMoveTo(task, mins)}
-                  stepMins={stepMinsFor(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => setSubStep(task, sid, cid, next)}
+                  stepMins={stepMinsFor(task)} doneStepMs={doneStepMsFor(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => setSubStep(task, sid, cid, next)}
                   task={task} categories={categories} status={task._status} now={now}
                   routineTint={myTint} tintOpacity={inBlockId ? filmOpacity(task._mins, tEnd, blockById(inBlockId)) : 0.5} outerTints={myOuter}
                   filmTop={!prevSameRoutine && !joinHead && !routineIsBand} filmBottom={!nextSameRoutine && !joinTail}
@@ -5259,7 +5266,6 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         onDone={()=>{ if(!effectiveDone(focusTask)) syncToggle(focusTask.id, focusTask.label, focusTask.tag, focusTask.isCommitment?null:dateKey, true); setFocusTask(null) }}
         onPause={()=>pauseFocus(focusTask)}
         onResume={()=>resumeFocus(focusTask)}
-        onExtend={focusTask.isCommitment ? (mins)=>handleExtend(focusTask, mins) : null}
         onEndNow={({elapsedMins})=>handleEndNow(focusTask, elapsedMins)}
         onClose={()=>setFocusTask(null)} />}
       {shiftPlan&&<ShiftChooser plan={shiftPlan} routines={routines}

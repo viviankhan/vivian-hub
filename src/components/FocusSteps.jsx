@@ -166,6 +166,28 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
   useEffect(() => { if (!word) return; const t = setTimeout(() => setWord(null), 4000); return () => clearTimeout(t) }, [word])
   const allDone = ringItems.length > 0 && ringItems.every(s => sess.done[s.id] != null || s.done)
 
+  // Freeze an active timer's original target. Ring layout may grow its slice
+  // to fit elapsed time, but that must never move the countdown's zero.
+  const activeKey = sess.cur && !allDone ? sess.cur : null
+  const activeStep = activeKey ? list.find(s => s.id === curStep) : null
+  const activeSub = activeKey?.includes('/') ? activeKey.split('/')[1] : null
+  const limits = sess.timerAllotments || {}
+  const stepTarget = activeStep ? (limits[curStep] ?? segOf(curStep)?.allotMs ?? 0) : 0
+  const subUsed = activeSub ? timeOn(sess, activeKey, clock) : 0
+  const subTarget = activeStep && activeSub ? (limits[activeKey] ?? Math.min(
+    subLayout(activeStep).segs.find(x => x.id === activeSub)?.allotMs ?? 0,
+    Math.max(0, stepTarget - Math.max(0, curRan - subUsed)),
+  )) : stepTarget
+  useEffect(() => {
+    if (!activeKey || !activeStep) return
+    setSess(s => {
+      if (s.cur !== activeKey) return s
+      const saved = s.timerAllotments || {}
+      if (saved[curStep] != null && saved[activeKey] != null) return s
+      return { ...s, timerAllotments: { ...saved, [curStep]: saved[curStep] ?? stepTarget, [activeKey]: saved[activeKey] ?? subTarget } }
+    })
+  }, [activeKey, curStep, stepTarget, subTarget, !!activeStep])
+
   const record1 = (run) => { if (run.ms >= 5000 && onRun) onRun({ ...run, task: taskKey, title, at: Date.now() }) }
 
   // Tick a step (lumping in any sub-steps not ticked on their own) or a sub-step.
@@ -180,7 +202,7 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
     let said = null
     const finishStep = () => {
       const ms = stepTime(s, stepId, subIds, at)
-      const allot = segOf(stepId)?.allotMs
+      const allot = limits[stepId] ?? segOf(stepId)?.allotMs
       s = { ...s, done: { ...s.done, [stepId]: ms } }
       record1({ step: stepId, parent: null, text: step.text, ms, planMs: allot ? Math.round(allot) : null })
       said = finishWord(ms, allot)
@@ -188,7 +210,7 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
     }
     if (subId) {
       const ms = timeOn(s, key, at)
-      const allot = subLayout(step).segs.find(x => x.id === subId)?.allotMs
+      const allot = limits[key] ?? subLayout(step).segs.find(x => x.id === subId)?.allotMs
       s = { ...s, done: { ...s.done, [key]: ms } }
       record1({ step: subId, parent: stepId, text: step.subs.find(c => c.id === subId)?.text || '', ms, planMs: allot ? Math.round(allot) : null })
       said = finishWord(ms, allot)
@@ -233,11 +255,9 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
     const [sid, cid] = sess.cur.split('/')
     const st = list.find(x => x.id === sid)
     if (cid) {
-      const sl = subLayout(st), seg = sl.segs.find(x => x.id === cid)
-      return { name: st.subs.find(c => c.id === cid)?.text || '', left: (seg?.allotMs || 0) - timeOn(sess, sess.cur, clock) }
+      return { name: st?.subs.find(c => c.id === cid)?.text || '', left: subTarget - subUsed }
     }
-    const seg = segOf(sid)
-    return { name: st?.text || '', left: (seg?.allotMs || 0) - stepTime(sess, sid, st.subs.map(c => c.id), clock) }
+    return { name: st?.text || '', left: stepTarget - curRan }
   })()
 
   const [adding, setAdding] = useState(null)
@@ -301,7 +321,7 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
                   <span style={{ display:'block', fontSize:16, fontWeight:700, textDecoration: isDone ? 'line-through' : 'none' }}>{s.text}</span>
                 </button>
                 <span style={{ fontSize:14, fontWeight:700, fontVariantNumeric:'tabular-nums', flexShrink:0, opacity:.9 }}>
-                  {doneMs > 0 ? `✓ ${fmtLeft(doneMs)}` : isDone ? '✓' : isCur ? fmtLeft((seg?.allotMs || 0) - used) : seg ? `${openMins[s.id] ?? Math.round(seg.allotMs / 60000)} min` : ''}
+                  {doneMs > 0 ? `✓ ${fmtLeft(doneMs)}` : isDone ? '✓' : isCur ? fmtLeft(stepTarget - used) : (openMins[s.id] ?? 0) > 0 ? `${openMins[s.id]} min` : ''}
                 </span>
                 {isDone && (
                   <button type="button" data-testid="focus-step-undo" onClick={() => reopen(s.id)} aria-label={`Open ${s.text} again`}
@@ -324,7 +344,7 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
                           {cCur ? '▸ ' : ''}{c.text}
                         </button>
                         <span style={{ fontSize:12.5, fontWeight:700, fontVariantNumeric:'tabular-nums', opacity:.85 }}>
-                          {cDone != null ? (cDone > 0 ? `✓ ${fmtLeft(cDone)}` : '✓') : cCur ? fmtLeft((cSeg?.allotMs || 0) - timeOn(sess, k, clock)) : cSeg ? `${Math.max(1, Math.round(cSeg.allotMs / 60000))} min` : ''}
+                          {cDone != null ? (cDone > 0 ? `✓ ${fmtLeft(cDone)}` : '✓') : cCur ? fmtLeft(subTarget - subUsed) : cSeg?.allotMs >= 60000 && (openMins[s.id] ?? 0) > 0 ? `${Math.round(cSeg.allotMs / 60000)} min` : ''}
                         </span>
                         {cDone != null && (
                           <button type="button" data-testid="focus-substep-undo" onClick={() => reopen(k)} aria-label={`Open ${c.text} again`}
