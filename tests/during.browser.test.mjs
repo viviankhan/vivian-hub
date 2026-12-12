@@ -102,9 +102,10 @@ eq('with nothing set, the longer session is not inside the walk', (await compani
 await page.getByText('Walk Prince', { exact:true }).first().click()
 await page.waitForTimeout(400)
 if (!(await page.locator('[data-testid="during-input"]').count())) {
-  await page.getByText('Happens during this', { exact:true }).first().click()
+  await page.getByText('Show another task inside this one', { exact:true }).first().click()
   await page.waitForTimeout(200)
 }
+eq('the field identifies which task name to enter', await page.getByRole('textbox', { name:'Other task’s name or first few words' }).count(), 1)
 await page.locator('[data-testid="during-input"]').fill('MCAT morning walk')
 await page.locator('[data-testid="during-add"]').click()
 eq('the name shows as a chip', await page.$$eval('[data-testid="during-chip"]', ns => ns.map(n => n.textContent.replace('✕', '').trim())), ['MCAT morning walk'])

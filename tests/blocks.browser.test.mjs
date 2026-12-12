@@ -351,8 +351,8 @@ await seed(wednesday(true))
 if (await page.locator('[data-testid="clash-keep"]').count()) { await page.locator('[data-testid="clash-keep"]').first().click(); await page.waitForTimeout(300) }
 eq('the lab run holds check email, the reception holds nothing',
   [await bandMenu('Run flow, round 1').count(), await page.locator('[data-task-row="c-rec"]').count()], [1, 1])
-eq('and the reception still runs on beside the lab run’s box',
-  await page.locator('[data-testid="run-on"]').count() >= 2, true)
+eq('and the reception still runs on as a pill under the lab run’s box',
+  await page.locator('[data-testid="run-on-pill"]').count() >= 1, true)
 
 // A box with a long name keeps its header on one line: the name is cut short,
 // the window and the controls stay beside it, and the add hint stays clear.
@@ -371,6 +371,43 @@ eq('no add hint lies over the header', await page.evaluate(() => {
   return [...document.querySelectorAll('[data-testid="band-add-hint"]')].every(a => { const r = a.getBoundingClientRect(); return r.top >= h.bottom || r.bottom <= h.top })
 }), true)
 eq('and it does not repeat the long name', await page.$$eval('[data-testid="band-add-hint"]', as => as.map(a => a.textContent.trim())).then(t => t.every(x => x === '+ Add a task')), true)
+
+// On a narrow screen the continuation sits below the next block's film, not
+// above its label or controls. This is a visual arrangement, not a new time.
+console.log('\n— an earlier task continues beneath the next container —')
+await page.setViewportSize({ width:390, height:844 })
+await seed(today => ({
+  commitments: [
+    { id:'c-travel', text:'Cross town', date:today, time:'08:00', durationMins:29, cat:'', done:false },
+    { id:'c-container', text:'Afternoon plan', date:today, time:'08:05', durationMins:180, cat:'', done:false },
+    { id:'c-plan', text:'Sort papers', date:today, time:'08:13', durationMins:7, cat:'', done:false },
+  ],
+  commitment_meta: { 'c-travel':{ color:'#E18465' }, 'c-container': { block:true, color:'#4A9EB5' } },
+  recurring_tasks_v2: [], recurring_meta: {}, recurring_exceptions: {}, completions: {},
+}))
+const beforeOverlap = await store('commitments')
+const pills = await page.$$eval('[data-testid="run-on-pill"]', els => els.map(el => ({
+  pointer: getComputedStyle(el).pointerEvents, opacity: Number(getComputedStyle(el).opacity),
+  coat: Number(getComputedStyle(el).zIndex), width: el.getBoundingClientRect().width,
+  left: el.getBoundingClientRect().left, cap: parseFloat(getComputedStyle(el).borderBottomLeftRadius),
+  inset: el.style.bottom,
+})))
+eq('the continuation follows the film across the head, inside row and tail', pills.length >= 3, true)
+eq('the pill is translucent, noninteractive and under the container film',
+  pills.every(p => p.pointer === 'none' && p.opacity > 0 && p.opacity < 0.5 && p.coat < -1 && p.width >= 18), true)
+eq('the continuation rounds off where the original task ends partway through the block',
+  pills.some(p => p.cap > 0 && !['0px', '0%'].includes(p.inset)), true)
+eq('its own displayed clock window is unchanged',
+  await page.$eval('[data-task-row="c-travel"]', r => /8:00(?: AM)? – 8:29 AM/.test(r.innerText)), true)
+eq('the block still displays its full window',
+  await page.$eval('[data-testid="band-head"]', r => /8:05(?: AM)? – 11:05 AM/.test(r.innerText)), true)
+await openMenu('Afternoon plan')
+eq('the block menu can still be tapped above the pill', (await menuItems()).includes('Edit block'), true)
+await page.keyboard.press('Escape')
+await page.getByRole('button', { name:'Collapse time block', exact:true }).first().click()
+eq('the folded block still carries the overlapping pill', await page.locator('[data-testid="run-on-pill"]').count(), 1)
+eq('the folded block can still be expanded', await page.getByRole('button', { name:'Expand time block', exact:true }).count(), 1)
+eq('drawing the continuation did not change scheduled records', await store('commitments'), beforeOverlap)
 
 eq('no uncaught errors', errors, [])
 

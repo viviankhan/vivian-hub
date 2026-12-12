@@ -177,7 +177,8 @@ export function pendingTodos({ stepSubs = {}, tasks = [], completions = {}, note
     for (const [stepId, list] of Object.entries(steps || {})) {
       for (const c of list || []) {
         const key = `sub:${taskId}/${stepId}/${c?.id}`
-        if (!c?.id || caught[key]) continue
+        // New checklist entries are deliberate, not informal notes to pull out.
+        if (!c?.id || c.day || caught[key]) continue
         const found = findTodo(c.text)
         if (!found) continue
         const made = subMadeAt(c.id)

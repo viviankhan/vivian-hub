@@ -30,6 +30,8 @@ import { startQueue, unseenCount, workingCount, readyCount, itemLabel } from '..
 import DayRail from './DayRail.jsx'
 import { aiScheduleAvailable, recurringFromTask } from '../lib/parseEvent.js'
 import FocusMode from './FocusMode.jsx'
+import { NestedStepEntry, NestedReuseDialog } from './NestedStepControls.jsx'
+import { nestedStepOn, pendingNestedSteps, chooseNestedReuse } from '../lib/nestedSteps.js'
 import { whatNow, stepPlanMins } from '../lib/doNow.js'
 import { focusSession } from './FocusSteps.jsx'
 import { deepForWhite } from '../lib/focusColor.js'
@@ -423,13 +425,22 @@ const nestRight = (outer) => (outer?.length || 0) * NEST_INSET
 // inside the row; capTop/capBottom round the end that starts or stops here.
 const RUN_ON_W = 5
 const RUN_ON_MIN = 10   // an overlap shorter than this is drawn as before
-function RunOnBars({ bars }) {
+function RunOnBars({ bars, outerTints }) {
   if (!bars || !bars.length) return null
-  return bars.map((b, i) => (
-    <div key={i} data-testid="run-on" aria-hidden="true"
-      style={{ position:'absolute', left:52 - RUN_ON_W - i * (RUN_ON_W + 3), width:RUN_ON_W, top:b.top, bottom:b.bottom, background:b.color, zIndex:1, pointerEvents:'none',
+  let rail = 0, pill = 0
+  return bars.map((b, i) => {
+    if (b.behindBand) {
+      const offset = pill++ * 9
+      return <div key={i} data-testid="run-on-pill" aria-hidden="true"
+        style={{ position:'absolute', left:nestLeft(outerTints) + 4 + offset, width:22, top:b.top, bottom:b.bottom, background:b.color,
+          opacity:.24, zIndex:-2, pointerEvents:'none',
+          borderTopLeftRadius:b.capTop ? 11 : 0, borderTopRightRadius:b.capTop ? 11 : 0,
+          borderBottomLeftRadius:b.capBottom ? 11 : 0, borderBottomRightRadius:b.capBottom ? 11 : 0 }} />
+    }
+    return <div key={i} data-testid="run-on" aria-hidden="true"
+      style={{ position:'absolute', left:52 - RUN_ON_W - rail++ * (RUN_ON_W + 3), width:RUN_ON_W, top:b.top, bottom:b.bottom, background:b.color, zIndex:1, pointerEvents:'none',
         borderTopLeftRadius:b.capTop?3:0, borderTopRightRadius:b.capTop?3:0, borderBottomLeftRadius:b.capBottom?3:0, borderBottomRightRadius:b.capBottom?3:0 }} />
-  ))
+  })
 }
 // A task that starts before the one above it ends (lib/clashes.js). It says so,
 // and one tap moves it to when that one ends; what it then runs into moves
@@ -486,13 +497,15 @@ function ClashFlag({ clash }) {
   )
 }
 
-// The bars a row draws for the tasks still running through it. `runners` are
-// the tasks cut short above it ({ color, end }); the row covers [s, e) minutes,
-// drawn on the same scale as every other height (spanHeight).
-function runOnBars(runners, s, e) {
+// The bars a row draws for the tasks still running through it. A task that
+// began before the next container keeps running as a soft pill under its film,
+// not as an opaque rail over it. Other concurrent rows keep their slim rails.
+function runOnBars(runners, s, e, block = null) {
   return (runners || []).filter(r => r.end > s).map(r => {
     const to = e > s ? Math.min(1, spanHeight(r.end - s) / spanHeight(e - s)) : 1
-    return { color:r.color, top:0, bottom:`${(1 - to) * 100}%`, capTop:false, capBottom:to < 1 }
+    const behindBand = !!(block && r.start < block.start && s >= block.start && s < block.end)
+    return { color:r.color, top:0, bottom:`${(1 - to) * 100}%`, behindBand,
+      capTop:behindBand && s === block.start, capBottom:behindBand ? r.end <= e : to < 1 }
   })
 }
 
@@ -624,9 +637,9 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
   if (seg.collapsed) {
     const done = onToggle ? checked : !!seg.done
     return (
-      <div data-time-span="1" data-smin={seg.start} data-emin={seg.end} style={{ position:'relative', minHeight:54, margin: seg.outer?.length ? 0 : '4px 0', padding: seg.outer?.length ? '4px 0' : 0, opacity: done?.7:1 }}>
+      <div data-time-span="1" data-smin={seg.start} data-emin={seg.end} style={{ position:'relative', zIndex:0, minHeight:54, margin: seg.outer?.length ? 0 : '4px 0', padding: seg.outer?.length ? '4px 0' : 0, opacity: done?.7:1 }}>
         <OuterFilms tints={seg.outer} />
-        <RunOnBars bars={runOn} />
+        <RunOnBars bars={runOn} outerTints={seg.outer} />
         <div style={{ position:'absolute', top: seg.outer?.length ? 4 : 0, bottom: seg.outer?.length ? 4 : 0, left:nestLeft(seg.outer), right:nestRight(seg.outer), background:seg.color, opacity: (seg.opacity ?? BLOCK_FILM_OPACITY) * (done ? 0.6 : 1), zIndex:-1, borderRadius:16 }} />
         <div style={{ position:'absolute', top:0, bottom:0, left:76.5, width:3, borderRadius:3, background:seg.color, opacity:.5, zIndex:-1 }} />
         {/* "Now" is somewhere in this folded block: the dot rides its row, as
@@ -660,9 +673,9 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
   const tall = h >= 96
   return (
     <div onClick={onAdd} title="Add a task in this block" data-time-span="1" data-smin={seg.start} data-emin={seg.end}
-      style={{ position:'relative', minHeight:h, cursor:'pointer' }}>
+      style={{ position:'relative', zIndex:0, minHeight:h, cursor:'pointer' }}>
       <OuterFilms tints={seg.outer} />
-      <RunOnBars bars={runOn} />
+      <RunOnBars bars={runOn} outerTints={seg.outer} />
       <div data-band-shape={bandShape || ''} style={{ position:'absolute', top: seg.roundTop?6:0, bottom: seg.roundBottom?6:0, left:nestLeft(seg.outer), right:nestRight(seg.outer), background:seg.color, opacity:seg.opacity ?? BLOCK_FILM_OPACITY, zIndex:-1,
         borderTopLeftRadius:seg.roundTop?16:0, borderTopRightRadius:seg.roundTop?16:0, borderBottomLeftRadius:seg.roundBottom?16:0, borderBottomRightRadius:seg.roundBottom?16:0,
         ...(bandShape ? { clipPath: bandClip(bandShape), WebkitClipPath: bandClip(bandShape) } : {}) }} />
@@ -1017,7 +1030,7 @@ function AnytimeCard({ tasks, categories, isDoneOf, onToggle, onOpen, onManage, 
   )
 }
 
-function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subStepsMap = {}, onSubStep = null, onDragTo = null, shownMins = null, runOn = [], sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
+function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subStepsMap = {}, onSubStep = null, onAddNested = null, onDragTo = null, shownMins = null, runOn = [], sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
   // A checklist starts open, one-off or repeating: its boxes are the point.
   const [subOpen, setSubOpen] = useState(() => (task?.subCount || 0) > 0)
   const catFound = (categories || []).find(x => x.id === task.tag)
@@ -1128,7 +1141,7 @@ function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subSt
           neighbour shares the routine, the film runs to that edge (no inset +
           square corner) so consecutive tasks read as one continuous band. */}
       <OuterFilms tints={outerTints} />
-      <RunOnBars bars={cut ? [...runOn, { color, top:14 + Math.round(pillH / 2), bottom:0, capTop:true, capBottom:false }] : runOn} />
+      <RunOnBars outerTints={outerTints} bars={cut ? [...runOn, { color, top:14 + Math.round(pillH / 2), bottom:0, capTop:true, capBottom:false }] : runOn} />
       {routineTint && (
         <div style={{ position:'absolute', top:filmTop?6:0, bottom:filmBottom?6:0, left:nestLeft(outerTints), right:nestRight(outerTints), background:routineTint, opacity:tintOpacity,
           borderTopLeftRadius:filmTop?16:0, borderTopRightRadius:filmTop?16:0, borderBottomLeftRadius:filmBottom?16:0, borderBottomRightRadius:filmBottom?16:0, zIndex:-1 }} />
@@ -1270,9 +1283,12 @@ function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subSt
                 const done = companionDone ? companionDone(c) : false
                 const cTitle = c.title || stripTimePrefix(c.label || '')
                 const who = c.person || (/^([A-Z][a-z]+):/.exec(cTitle) || [])[1] || ''
+                const nestedId = 'in:' + (c._key || c.id)
+                const nested = (subStepsMap[nestedId] || []).filter(x => !x.own)
                 return (
-                  <div key={c._key || c.id} data-task-row={c.id} data-testid="companion" data-during={c._during ? (c._placeholder ? 'open' : 'filled') : undefined} onClick={() => onOpenCompanion && onOpenCompanion(c)}
-                    style={{ display:'flex', alignItems:'center', gap:9, padding:'8px 10px', borderRadius:14, cursor:'pointer',
+                  <Fragment key={c._key || c.id}>
+                  <div data-task-row={c.id} data-testid="companion" data-during={c._during ? (c._placeholder ? 'open' : 'filled') : undefined} onClick={() => onOpenCompanion && onOpenCompanion(c)}
+                    style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:9, padding:'8px 10px', borderRadius:14, cursor:'pointer',
                       background:'rgba(255,255,255,.62)', border:`1px solid ${c.color || color}55`, opacity: done ? .55 : 1 }}>
                     <span style={{ width:8, height:8, borderRadius:'50%', background:c.color || color, flexShrink:0 }} />
                     <span style={{ flex:1, minWidth:0 }}>
@@ -1287,7 +1303,16 @@ function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subSt
                       style={{ width:20, height:20, borderRadius:'50%', flexShrink:0, border:`2px solid ${c.color || color}`, background: done ? (c.color || color) : 'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
                       {done && <span style={{ color:'#fff', fontSize:11, fontWeight:700 }}>✓</span>}
                     </span>
+                    {onAddNested && !task.subCount && !c._placeholder && <NestedStepEntry label={cTitle} onAdd={text=>onAddNested(nestedId, text)} />}
                   </div>
+                  {nested.map(x => <button key={x.id} type="button" aria-pressed={x.done}
+                    data-testid="checklist-substep" onClick={()=>onSubStep && onSubStep(nestedId, x.id, !x.done)}
+                    style={{ display:'flex', alignItems:'center', gap:8, textAlign:'left', minHeight:44, padding:'6px 10px', marginLeft:26, borderRadius:12,
+                      border:`1px solid ${color}40`, background:'rgba(255,255,255,.62)', color:'var(--text)', fontSize:12.5, opacity:x.done ? .55 : 1 }}>
+                    <span aria-hidden="true">{x.done ? '✓' : '□'}</span> <span style={{ flex:1, textDecoration:x.done?'line-through':'none' }}>{x.text}</span>
+                    {x.done && doneStepMs[subKey(nestedId, x.id)] > 0 && <span data-testid="checklist-elapsed" title="Time recorded in Focus">{fmtLeft(doneStepMs[subKey(nestedId, x.id)])}</span>}
+                  </button>)}
+                  </Fragment>
                 )
               })}
             </div>
@@ -1304,7 +1329,7 @@ function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subSt
                 return (
                   <Fragment key={s.id}>
                   <div data-testid="checklist-step" data-now={isNow ? '1' : undefined} onClick={()=>onToggleSub(s.id)}
-                    style={{ display:'flex', alignItems:'center', gap:9, padding:'8px 10px', borderRadius:14, cursor:'pointer',
+                    style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:9, padding:'8px 10px', borderRadius:14, cursor:'pointer',
                       background:'rgba(255,255,255,.62)', border:`${isNow ? 2 : 1}px solid ${isNow ? color : color + '55'}`, opacity: s.done ? .55 : 1 }}>
                     <span style={{ width:20, height:20, borderRadius:6, flexShrink:0, border: s.done?'none':`2px solid ${color}`, background:s.done?color:'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
                       {s.done && <span style={{ color:iconColorOn(color), fontSize:11, fontWeight:700 }}>✓</span>}
@@ -1316,6 +1341,7 @@ function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subSt
                         {isNow ? 'now' : `${mins} min`}
                       </span>
                     )}
+                    {onAddNested && <NestedStepEntry label={s.text} onAdd={text=>onAddNested(s.id, text)} />}
                   </div>
                   {(subStepsMap[s.id] || []).map(c => {
                     const subNow = isNow && nowStep.subId === c.id
@@ -1585,6 +1611,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const [editingRecDate, setEditingRecDate] = useState(null)  // which occurrence's date (for single-event edits)
   const [editingRoutine, setEditingRoutine] = useState(null)  // routine group being renamed/recolored
   const [shiftPlan,   setShiftPlan]   = useState(null)  // {pivot, rest, selected} — "start now" push chooser
+  const [nestedReuse, setNestedReuse] = useState(null)
   const [focusTask,   setFocusTask]   = useState(null)  // task shown in full-screen Focus mode
   // Opening Bloom with ?now=1 (a Shortcut or a home-screen link) opens Focus
   // Now on the task Do this now points to.
@@ -2935,7 +2962,27 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // same record as the checklist: key <date>_<task>~<step>/<sub-step>.
   const subTickId = (task, stepId, subId) => `${task.id}~${stepId}/${subId}`
   const addedSubs = (task) => Object.fromEntries(Object.entries(stepTimes.subs[task.id] || {}).map(([sid, list]) => [sid,
-    (list || []).filter(c => (c.text || '').trim()).map(c => ({ id: c.id, text: c.text, done: !!(todos || {})[`${dateKey}_${subTickId(task, sid, c.id)}`] }))]))
+    (list || []).filter(c => (c.text || '').trim() && nestedStepOn(c, dateKey)).map(c => ({ id: c.id, text: c.text, done: !!(todos || {})[`${dateKey}_${subTickId(task, sid, c.id)}`] }))]))
+  const addNestedStep = (task, stepId, text, fromFocus = false) => {
+    const clean = text.trim()
+    if (!clean) return null
+    const id = 'ss-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
+    const entry = { id, text: clean, day: dateKey, reuse: task.isRecurring && !task.isCommitment ? 'pending' : 'task' }
+    // The Timeline can add the same kind of step directly. On a recurrence,
+    // make its future-occurrence choice right away, not on a later Focus exit.
+    saveStepTimes(p => {
+      const steps = p.subs[task.id] || {}
+      return { ...p, subs: { ...p.subs, [task.id]: { ...steps, [stepId]: [...(steps[stepId] || []), entry] } } }
+    })
+    if (!fromFocus && entry.reuse === 'pending') setNestedReuse({ taskId: task.id, day: dateKey, entries: [entry] })
+    return id
+  }
+  const closeFocus = (task) => {
+    setFocusTask(null)
+    if (!task?.isRecurring || task.isCommitment) return
+    const entries = pendingNestedSteps(stepTimes.subs[task.id], dateKey)
+    if (entries.length) setNestedReuse({ taskId: task.id, day: dateKey, entries })
+  }
   // Every step's sub-steps for a task: the boxes of a task drawn inside it,
   // then the ones you added.
   const subStepsOf = (task) => {
@@ -4100,7 +4147,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     }
     const key = pauseKeyFor(task)
     if (focusPauses[key]) { const n = { ...focusPauses }; delete n[key]; persistFocusPauses(n) }
-    setFocusTask(null)
+    closeFocus(task)
   }
 
   // New items are real commitments dated today, so they show on the Calendar
@@ -4933,7 +4980,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           const b = blocks.find(x=>x.id===s.bid)
           const bandId = 'blk-'+s.bid
           const bb = (seg, controls) => <BlockBand key={'seg-'+seg.id} seg={seg}
-            runOn={runOnBars(runners, seg.start, seg.end)}
+            runOn={runOnBars(runners, seg.start, seg.end, b)}
             look={taskLook({ startMs: dayStartMs + seg.start * 60000, endMs: dayStartMs + seg.end * 60000 }, wlCheckins)}
             layers={null}
             onEdit={()=>openContainer(s.bid)}
@@ -5022,7 +5069,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   {header}
                   <TimelineBlock
                     task={task} categories={categories} status={task._status} now={now}
-                    stepMins={stepMinsFor(task)} doneStepMs={doneStepMsFor(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => setSubStep(task, sid, cid, next)}
+                    stepMins={stepMinsFor(task)} doneStepMs={doneStepMsFor(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => setSubStep(task, sid, cid, next)} onAddNested={(sid, text) => addNestedStep(task, sid, text)}
                     routineTint={routines.find(x=>x.id===task.routine)?.tint || null} filmTop filmBottom
                     isDone dateKey={dateKey}
                     onToggle={()=>syncToggle(task.id,task.label,task.tag,task.isCommitment?null:dateKey, !effectiveDone(task))}
@@ -5092,8 +5139,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
               const nextAt = later.length ? Math.min(...later) : null
               if (nextAt != null && tEnd - nextAt >= RUN_ON_MIN) shownMins = nextAt - task._mins
             }
-            const rowRunOn = task._mins != null ? runOnBars(runners, task._mins, task._mins + (shownMins ?? task._dur ?? 0)) : []
-            if (shownMins != null) runners.push({ color: colorOf(task) || '#9CA3AF', end: tEnd })
+            const rowRunOn = task._mins != null ? runOnBars(runners, task._mins, task._mins + (shownMins ?? task._dur ?? 0), inBlockBand) : []
+            if (shownMins != null) runners.push({ color: colorOf(task) || '#9CA3AF', start: task._mins, end: tEnd })
             // Only drop the between-tasks now-line if a band split didn't already
             // place it (that happens when "now" falls inside a block's gap).
             const emitNow = wantNow && !nowState.done && i===nowInsertIdx
@@ -5136,7 +5183,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   shownMins={shownMins}
                   runOn={rowRunOn}
                   onDragTo={(mins) => dragMoveTo(task, mins)}
-                  stepMins={stepMinsFor(task)} doneStepMs={doneStepMsFor(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => setSubStep(task, sid, cid, next)}
+                  stepMins={stepMinsFor(task)} doneStepMs={doneStepMsFor(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => setSubStep(task, sid, cid, next)} onAddNested={(sid, text) => addNestedStep(task, sid, text)}
                   task={task} categories={categories} status={task._status} now={now}
                   routineTint={myTint} tintOpacity={inBlockId ? filmOpacity(task._mins, tEnd, blockById(inBlockId)) : 0.5} outerTints={myOuter}
                   filmTop={!prevSameRoutine && !joinHead && !routineIsBand} filmBottom={!nextSameRoutine && !joinTail}
@@ -5262,12 +5309,18 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         onSubDone={(sid, cid)=>setSubStep(focusLive || focusTask, sid, cid, true)}
         onSubUndo={(sid, cid)=>setSubStep(focusLive || focusTask, sid, cid, false)}
         onRun={(run)=>{ saveStepTimes(p=>({ ...p, runs: addRun(p.runs, { ...run, day: dateKey }) })); if (!run.parent) keepStudyTime(focusLive || focusTask, run) }}
-        onAddSub={(sid, text)=>saveStepTimes(p=>{ const forTask = p.subs[focusTask.id] || {}; return { ...p, subs: { ...p.subs, [focusTask.id]: { ...forTask, [sid]: [...(forTask[sid]||[]), { id: 'ss-' + Date.now().toString(36), text }] } } } })}
-        onDone={()=>{ if(!effectiveDone(focusTask)) syncToggle(focusTask.id, focusTask.label, focusTask.tag, focusTask.isCommitment?null:dateKey, true); setFocusTask(null) }}
+        onAddSub={(sid, text)=>addNestedStep(focusLive || focusTask, sid, text, true)}
+        onDone={()=>{ if(!effectiveDone(focusTask)) syncToggle(focusTask.id, focusTask.label, focusTask.tag, focusTask.isCommitment?null:dateKey, true); closeFocus(focusTask) }}
         onPause={()=>pauseFocus(focusTask)}
         onResume={()=>resumeFocus(focusTask)}
         onEndNow={({elapsedMins})=>handleEndNow(focusTask, elapsedMins)}
-        onClose={()=>setFocusTask(null)} />}
+        onClose={()=>closeFocus(focusTask)} />}
+      {nestedReuse && <NestedReuseDialog entries={nestedReuse.entries} onChoose={selected => {
+        const { taskId, day, entries } = nestedReuse
+        const offered = new Set(entries.map(c => c.id))
+        saveStepTimes(p => ({ ...p, subs: { ...p.subs, [taskId]: chooseNestedReuse(p.subs[taskId], day, selected, offered) } }))
+        setNestedReuse(null)
+      }} />}
       {shiftPlan&&<ShiftChooser plan={shiftPlan} routines={routines}
         onApply={(ids)=>{ shiftPlan.mode==='delta' ? applyTimeShift(shiftPlan.pivot, shiftPlan.delta, ids, shiftPlan.targets || null) : applyShift(shiftPlan.pivot, ids); setShiftPlan(null) }}
         onCancel={()=>setShiftPlan(null)}/>}

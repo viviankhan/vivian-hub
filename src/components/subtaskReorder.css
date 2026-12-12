@@ -1,0 +1,31 @@
+.subtask-reorder {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 4px;
+}
+
+.subtask-reorder > button {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--border, #d7dce3);
+  background: var(--card, #fff);
+  color: var(--text, #273542);
+  font: 700 20px/1 system-ui, sans-serif;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.subtask-reorder > button:disabled { opacity: .36; cursor: default; }
+.subtask-reorder > button:focus-visible { outline: 2px solid var(--teal, #287e92); outline-offset: 2px; }
+
+@media (max-width: 440px) {
+  /* Keep the full text line, especially beside a repeating task's day picker. */
+  .subtask-editor-row:has(> .subtask-reorder) { flex-wrap: wrap; }
+  .subtask-editor-row > .subtask-reorder { flex-basis: 100%; justify-content: flex-end; }
+}

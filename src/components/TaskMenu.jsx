@@ -14,6 +14,7 @@ import ColorSwatchRow from './ColorSwatchRow.jsx'
 import { labelMetaFor } from '../lib/labels.js'
 import { nextSortOrder, reorderLabels, canReorderLabels } from '../lib/labelOrder.js'
 import { useDragReorder } from '../lib/reorder.js'
+import SubtaskReorder from './SubtaskReorder.jsx'
 
 const DEFAULT_CATEGORIES = [{ id:'other', label:'Other', color:'#8899AA' }]
 
@@ -354,19 +355,12 @@ export function TemplateEditor({ existing = null, categories = [], onSave, onClo
           {/* Subtasks + notes */}
           <div style={{ ...card, padding:'6px 15px 14px' }}>
             {subtasks.map((s, i) => (
-              <div key={s.id} style={{ display:'flex', alignItems:'center', gap:8, padding:'8px 0', borderBottom:'1px solid #F1EDF2' }}>
+              <div key={s.id} className="subtask-editor-row" style={{ display:'flex', alignItems:'center', gap:8, padding:'8px 0', borderBottom:'1px solid #F1EDF2' }}>
                 <span style={{ width:18, height:18, borderRadius:5, flexShrink:0, border:'2px solid #CDD3DA' }} />
                 <GrowField value={s.text} onChange={e => editSub(s.id, e.target.value)}
                   style={{ flex:1, minWidth:0, fontSize:14, padding:'2px 0', border:'none', background:'transparent', fontFamily:'DM Sans,sans-serif', outline:'none', color:'var(--text)' }} />
-                {subtasks.length > 1 && (
-                  <span style={{ display:'inline-flex', flexDirection:'column', flexShrink:0, lineHeight:0 }}>
-                    <button onClick={() => moveSub(s.id, -1)} disabled={i === 0} aria-label="Move subtask up"
-                      style={{ background:'none', border:'none', cursor: i === 0 ? 'default' : 'pointer', color: i === 0 ? '#E2E4E9' : '#AEB6C0', fontSize:10, padding:'0 3px', lineHeight:1 }}>▲</button>
-                    <button onClick={() => moveSub(s.id, 1)} disabled={i === subtasks.length - 1} aria-label="Move subtask down"
-                      style={{ background:'none', border:'none', cursor: i === subtasks.length - 1 ? 'default' : 'pointer', color: i === subtasks.length - 1 ? '#E2E4E9' : '#AEB6C0', fontSize:10, padding:'0 3px', lineHeight:1 }}>▼</button>
-                  </span>
-                )}
                 <button onClick={() => removeSub(s.id)} aria-label="Remove subtask" style={{ background:'none', border:'none', cursor:'pointer', color:'#CBD0D8', fontSize:16, padding:'0 2px', flexShrink:0 }}>✕</button>
+                {subtasks.length > 1 && <SubtaskReorder first={i === 0} last={i === subtasks.length - 1} onMove={dir => moveSub(s.id, dir)} />}
               </div>
             ))}
             <div style={{ display:'flex', alignItems:'center', gap:10, padding:'9px 0 6px' }}>

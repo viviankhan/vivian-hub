@@ -32,6 +32,7 @@ import { activeAccent } from '../lib/appearance.js'
 import { fieldType, fieldsForCats, recordLinksForCats, hasValue, recordFolders, labelMetaFor } from '../lib/labels.js'
 import { reorderLabels, canReorderLabels, addLabel, canAddLabels, nextSortOrder } from '../lib/labelOrder.js'
 import { useDragReorder } from '../lib/reorder.js'
+import SubtaskReorder from './SubtaskReorder.jsx'
 import { Glyph } from '../lib/glyphs.jsx'
 import { compressImage } from '../lib/trackers.js'
 import { getTaskMenu, taskMenuRow, TASK_MENU_EVENT } from '../lib/taskMenuPrefs.js'
@@ -1473,14 +1474,14 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
         </button>
       </div>
     ) : null,
-    // Happens during this: what rides inside this task (lib/during.js).
+    // Show a matching task inside this one on the timeline (lib/during.js).
     during: ((!!onSave || !!onSaveRecurring) && !block) ? (
       <DetailRow icon={<InlineIcon id="subdirectory" size={15} />}
-        text={during.length ? `During this: ${during.join(', ')}` : 'Happens during this'} textMuted={!during.length}
+        text={during.length ? `Shown inside: ${during.join(', ')}` : 'Show another task inside this one'} textMuted={!during.length}
         open={expanded==='during'} onClick={() => toggleRow('during')}>
         <div data-testid="during-row">
           <div style={{ fontSize:11.5, color:'var(--muted)', lineHeight:1.5, marginBottom:8 }}>
-            Something that rides along with this task, like a study session on a walk. Anything that day whose name starts this way sits inside this task and lasts exactly as long as it does, however it was logged.
+            Show a nearby task inside this one instead of in a separate timeline row. For example, show “Study session” inside “Walk”. Bloom matches the first words of the other task’s name on the same day.
           </div>
           {during.length > 0 && (
             <div style={{ display:'flex', flexWrap:'wrap', gap:6, marginBottom:8 }}>
@@ -1496,8 +1497,8 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
           <div style={{ display:'flex', gap:8 }}>
             <input data-testid="during-input" value={duringDraft} onChange={e => setDuringDraft(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addDuring() } }}
-              placeholder="How its name starts, e.g. MCAT morning walk" style={{ ...inp, flex:1 }} />
-            <button type="button" data-testid="during-add" onClick={addDuring} disabled={!duringDraft.trim()}
+              aria-label="Other task’s name or first few words" placeholder="e.g. Study session" style={{ ...inp, flex:1, minWidth:0 }} />
+            <button type="button" data-testid="during-add" aria-label="Add task name" onClick={addDuring} disabled={!duringDraft.trim()}
               style={{ border:'none', borderRadius:12, padding:'0 14px', cursor: duringDraft.trim() ? 'pointer' : 'default', background: duringDraft.trim() ? 'var(--forest)' : '#CBD2DA', color:'#fff', fontWeight:600, fontSize:13 }}>Add</button>
           </div>
         </div>
@@ -1921,22 +1922,13 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
           <div style={{ ...card, padding:'6px 15px 14px' }}>
             {subtasks.map((s, i) => (
               <Fragment key={s.id}>
-              <div style={{ display:'flex', alignItems:'center', gap:8, padding:'8px 0', borderBottom:'1px solid #F1EDF2' }}>
+              <div className="subtask-editor-row" style={{ display:'flex', alignItems:'center', gap:8, padding:'8px 0', borderBottom:'1px solid #F1EDF2' }}>
                 <div onClick={() => toggleSub(s.id)}
                   style={{ width:20, height:20, borderRadius:6, flexShrink:0, cursor:'pointer', border: s.done ? 'none' : '2px solid #CDD3DA', background: s.done ? ROW_ACCENT : 'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
                   {s.done && <span style={{ color:'white', fontSize:12, fontWeight:700 }}>✓</span>}
                 </div>
                 <GrowField value={s.text} onChange={e => editSub(s.id, e.target.value)}
                   style={{ flex:1, minWidth:0, fontSize:14, padding:'2px 0', border:'none', background:'transparent', fontFamily:'DM Sans,sans-serif', outline:'none', textDecoration: s.done ? 'line-through' : 'none', color: s.done ? 'var(--muted)' : 'var(--text)' }} />
-                {/* Reorder handles — only meaningful with more than one subtask. */}
-                {subtasks.length > 1 && (
-                  <span style={{ display:'inline-flex', flexDirection:'column', flexShrink:0, lineHeight:0 }}>
-                    <button onClick={() => moveSub(s.id, -1)} disabled={i === 0} aria-label="Move subtask up"
-                      style={{ background:'none', border:'none', cursor: i === 0 ? 'default' : 'pointer', color: i === 0 ? '#E2E4E9' : '#AEB6C0', fontSize:10, padding:'0 3px', lineHeight:1 }}>▲</button>
-                    <button onClick={() => moveSub(s.id, 1)} disabled={i === subtasks.length - 1} aria-label="Move subtask down"
-                      style={{ background:'none', border:'none', cursor: i === subtasks.length - 1 ? 'default' : 'pointer', color: i === subtasks.length - 1 ? '#E2E4E9' : '#AEB6C0', fontSize:10, padding:'0 3px', lineHeight:1 }}>▼</button>
-                  </span>
-                )}
                 {repeatOn && (
                   <button type="button" data-testid="sub-days" onClick={() => setDaysFor(daysFor === s.id ? null : s.id)}
                     style={{ flexShrink:0, fontSize:11, fontWeight:700, padding:'3px 8px', borderRadius:10, border:'1px solid var(--border)', background: s.days?.length ? '#F1FBF5' : 'white', color: s.days?.length ? 'var(--forest)' : 'var(--muted)', cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
@@ -1944,6 +1936,7 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
                   </button>
                 )}
                 <button onClick={() => removeSub(s.id)} aria-label="Remove subtask" style={{ background:'none', border:'none', cursor:'pointer', color:'#CBD0D8', fontSize:16, padding:'0 2px', flexShrink:0 }}>✕</button>
+                {subtasks.length > 1 && <SubtaskReorder first={i === 0} last={i === subtasks.length - 1} onMove={dir => moveSub(s.id, dir)} />}
               </div>
               {repeatOn && daysFor === s.id && (
                 <div style={{ display:'flex', gap:5, flexWrap:'wrap', padding:'6px 0 8px 28px' }} data-testid="sub-day-picker">

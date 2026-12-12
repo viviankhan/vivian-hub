@@ -25,7 +25,7 @@ export const TASK_MENU_ROWS = [
   { id: 'date',     label: 'Date',          hint: 'Which day it lands on.' },
   { id: 'time',     label: 'Time & length', hint: 'Start, end and duration.' },
   { id: 'fixedtime', label: 'Fixed time',   hint: 'Stays put when you shift your day. Everything without it moves along.' },
-  { id: 'during',   label: 'Happens during this', hint: 'Something that rides inside this task and lasts as long as it does.' },
+  { id: 'during',   label: 'Show another task inside this one', hint: 'Group a nearby task into this timeline row by its name.' },
   { id: 'record',   label: 'Record details', hint: 'The fields a record label asks for. Only shows when one is picked.' },
   { id: 'repeat',   label: 'Repeat',        hint: 'Turn it into a recurring task.' },
   { id: 'routine',  label: 'Routine',       hint: 'File it under a morning/night routine.' },

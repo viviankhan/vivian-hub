@@ -360,7 +360,13 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
                 </div>
               )}
               {!isDone && onAddSub && (adding === s.id ? (
-                <form onSubmit={e => { e.preventDefault(); const t = draft.trim(); if (t) onAddSub(s.id, t); setDraft(''); setAdding(null) }}
+                <form onSubmit={e => { e.preventDefault(); const t = draft.trim(); if (t) {
+                    const id = onAddSub(s.id, t)
+                    if (id) {
+                      const key = subKey(s.id, id)
+                      setSess(prev => switchTo({ ...prev, timerAllotments: { ...prev.timerAllotments, [key]:0 } }, key, Date.now(), paused))
+                    }
+                  } setDraft(''); setAdding(null) }}
                   style={{ display:'flex', gap:6, marginTop:8, marginLeft:20 }}>
                   <input autoFocus value={draft} onChange={e => setDraft(e.target.value)} placeholder="Step inside this one" data-testid="focus-substep-input"
                     style={{ flex:1, minWidth:0, fontSize:14, padding:'7px 10px', borderRadius:10, border:`1px solid ${btnBorder}`, background:'rgba(255,255,255,.9)', color:'#1F2A33', fontFamily:'DM Sans,sans-serif' }} />
