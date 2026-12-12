@@ -1,0 +1,78 @@
+// Phone-sized regression: time edits do not move followers before choosing.
+import assert from 'node:assert/strict'
+import http from 'node:http'
+import { readFileSync, existsSync } from 'node:fs'
+import { extname, join, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { chromium } from 'playwright'
+
+const dist = fileURLToPath(new URL('../dist', import.meta.url))
+const base = '/bloom/'
+const mime = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.png':'image/png' }
+const server = http.createServer((req, res) => {
+  const path = new URL(req.url, 'http://127.0.0.1').pathname
+  if (!path.startsWith(base)) { res.writeHead(404); res.end(); return }
+  const target = resolve(dist, path.slice(base.length))
+  const file = target.startsWith(dist + sep) && extname(target) && existsSync(target) ? target : join(dist, 'index.html')
+  res.writeHead(200, { 'Content-Type': mime[extname(file)] || 'application/octet-stream' })
+  res.end(readFileSync(file))
+})
+await new Promise(r => server.listen(0, '127.0.0.1', r))
+const url = `http://127.0.0.1:${server.address().port}${base}`
+const launch = process.env.CHROMIUM_PATH ? { executablePath:process.env.CHROMIUM_PATH } : {}
+let browser
+try {
+  browser = await chromium.launch(launch)
+  const day = '2026-12-15'
+  for (const action of ['Shift none', 'Shift some', 'Shift all']) {
+    const context = await browser.newContext({ viewport:{ width:390, height:844 }, isMobile:true, hasTouch:true, serviceWorkers:'block' })
+    const page = await context.newPage()
+    page.setDefaultTimeout(9000)
+    await page.clock.install({ time:new Date(2026, 11, 15, 7, 30) })
+    await page.goto(url, { waitUntil:'networkidle' })
+    await page.evaluate(day => {
+      const row = (id, text, time, done = false) => ({ id, text, date:day, time, durationMins:10, done })
+      const set = (key, value) => localStorage.setItem('vivian_' + key, JSON.stringify(value))
+      set('commitments', [row('c-pivot','Draft outline','08:00'), row('c-one','Review notes','09:00'),
+        row('c-fixed','Booked meeting','10:00'), row('c-two','File notes','11:00'), row('c-complete','Already checked','12:00',true)])
+      set('commitment_meta', { 'c-fixed':{fixed:true} }); set('completions', {}); set('recurring_tasks_v2', [])
+    }, day)
+    await page.reload({ waitUntil:'networkidle' })
+    const skip = page.locator('.mind-scrim').getByRole('button', { name:'Not today', exact:true })
+    if (await skip.isVisible()) await skip.tap()
+    const times = () => page.evaluate(() => Object.fromEntries(JSON.parse(localStorage.getItem('vivian_commitments') || '[]').map(r => [r.id,r.time.slice(0,5)])))
+    const before = await times()
+    const pivot = page.locator('[data-task-row="c-pivot"]')
+    await pivot.getByRole('button', { name:'Task actions', exact:true }).tap()
+    await page.getByRole('button', { name:'Reschedule', exact:true }).tap()
+    const schedule = page.getByTestId('task-schedule')
+    await schedule.getByRole('textbox', { name:'Start time' }).fill('8:20 AM')
+    await schedule.getByRole('button', { name:'Save new time', exact:true }).tap()
+    const chooser = page.getByTestId('shift-choice')
+    await chooser.waitFor()
+    for (const name of ['Shift all', 'Shift some', 'Shift none']) assert.equal(await chooser.getByRole('button', { name, exact:true }).isVisible(), true)
+    assert.deepEqual(await times(), {...before, 'c-pivot':'08:20'}, 'only the edited task moves before a choice')
+    await chooser.getByRole('button', { name:action, exact:true }).tap()
+    if (action === 'Shift some') {
+      assert.equal(await chooser.getByRole('checkbox').count(), 2, 'offer only incomplete flexible tasks')
+      const move = chooser.getByRole('checkbox', {name:/Review notes/})
+      await move.check()
+      assert.deepEqual(await times(), {...before, 'c-pivot':'08:20'}, 'toggling options does not save')
+      await chooser.getByRole('button', {name:'Shift selected (1)',exact:true}).tap()
+    }
+    await chooser.waitFor({ state:'hidden' })
+    const expected = {...before, 'c-pivot':'08:20',
+      'c-one': action==='Shift none' ? '09:00' : '09:20',
+      'c-two': action==='Shift all' ? '11:20' : '11:00'}
+    assert.deepEqual(await times(), expected, 'only intended flexible tasks move')
+    if (action !== 'Shift none') {
+      await page.getByTestId('undo-toast').getByRole('button', {name:'Undo',exact:true}).tap()
+      assert.deepEqual(await times(), {...before, 'c-pivot':'08:20'}, 'undo restores followers without undoing the separate edit')
+    }
+    console.log('ok: ' + action + ' keeps fixed and completed items at their original times')
+    await context.close()
+  }
+} finally {
+  await browser?.close()
+  server.close()
+}

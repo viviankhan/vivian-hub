@@ -3128,23 +3128,24 @@ export default function App() {
 
       <InboxCheer cheer={inboxCheerShown} onDone={() => setInboxCheerShown(null)} />
 
-      {/* Undo toast — appears after any change; tap Undo to reverse it (also
-          Ctrl/Cmd+Z on desktop). */}
-      {undoToast && (
-        <div style={{ position:'fixed', left:'50%', bottom:96, transform:'translateX(-50%)', zIndex:900,
-          background:'#2C3A34', color:'white', padding: undoToast.action ? '8px 8px 8px 18px' : '10px 18px', borderRadius:999, fontSize:13, fontWeight:600,
-          boxShadow:'0 8px 30px rgba(0,0,0,.28)', fontFamily:'DM Sans,sans-serif', maxWidth:'calc(100vw - 32px)',
-          display:'flex', alignItems:'center', gap:12, pointerEvents: undoToast.action ? 'auto' : 'none' }}>
-          <span style={{ minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}><InlineIcon id="undo" /> {undoToast.text}</span>
-          {undoToast.action && (
-            <button onClick={runUndo}
-              style={{ flexShrink:0, background:'rgba(255,255,255,.16)', color:'white', border:'none', borderRadius:999,
-                padding:'6px 16px', fontSize:13, fontWeight:700, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
-              Undo
-            </button>
-          )}
-        </div>
-      )}
+      {/* Timeline shift results and global Undo share one stack, so a
+          schedule change cannot put either message over the other's buttons. */}
+      <div className="bloom-feedback-stack">
+        <div id="bloom-shift-feedback" className="bloom-shift-feedback" />
+        {undoToast && (
+          <div className="bloom-undo-toast" data-testid="undo-toast" style={{ padding: undoToast.action ? '8px 8px 8px 18px' : '10px 18px',
+            pointerEvents: undoToast.action ? 'auto' : 'none' }}>
+            <span style={{ minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}><InlineIcon id="undo" /> {undoToast.text}</span>
+            {undoToast.action && (
+              <button type="button" onClick={runUndo}
+                style={{ flexShrink:0, background:'rgba(255,255,255,.16)', color:'white', border:'none', borderRadius:999,
+                  padding:'6px 16px', fontSize:13, fontWeight:700, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
+                Undo
+              </button>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* Mobile side-nav drawer (phones only; CSS hides it on desktop). Its
           rows are drag sources — grab a grip and drag onto the bottom bar. */}

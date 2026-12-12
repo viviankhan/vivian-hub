@@ -226,8 +226,10 @@ function ManageModal({ task, dateKey, onClose, onDelete, onReschedule, onUnsched
 // ── Shift result toast ─────────────────────────────────────────
 function ShiftToast({ result, onClose }) {
   useEffect(()=>{ const t=setTimeout(onClose,6000); return ()=>clearTimeout(t) },[])
-  return (
-    <div style={{position:'fixed',bottom:100,left:'50%',transform:'translateX(-50%)',background:'var(--forest)',color:'var(--green-light)',borderRadius:12,padding:'12px 18px',maxWidth:340,width:'90%',zIndex:200,boxShadow:'0 8px 32px rgba(0,0,0,.3)',fontSize:12,lineHeight:1.6}}>
+  const stack = typeof document === 'undefined' ? null : document.getElementById('bloom-shift-feedback')
+  if (!stack) return null
+  return createPortal(
+    <div className="bloom-shift-toast" data-testid="shift-toast">
       <div style={{fontWeight:700,marginBottom:4}}><InlineIcon id="timer" /> Schedule shifted</div>
       {result.shifted>0&&<div>✓ {result.shifted} task{result.shifted>1?'s':''} moved</div>}
       {result.committed>0&&<div><InlineIcon id="clipboard" /> {result.committed} task{result.committed>1?'s':''} moved to tomorrow (ran past midnight)</div>}
@@ -235,7 +237,7 @@ function ShiftToast({ result, onClose }) {
       {result.fixed>0&&<div><InlineIcon id="pushpin" /> {result.fixed} fixed task{result.fixed>1?'s':''} (class/meeting) left in place</div>}
       {result.wake&&<div data-testid="toast-wake"><InlineIcon id="alarm" /> {result.wake.title || 'Your wake-up'} now starts at {fmtTimeLabel(result.wake.to)}, so the morning ends before {result.wake.event || 'the next event'} at {fmtTimeLabel(result.wake.at)}.</div>}
       <button onClick={onClose} style={{marginTop:8,fontSize:11,padding:'3px 10px',borderRadius:6,border:'1px solid rgba(255,255,255,.2)',background:'transparent',color:'var(--green-light)',cursor:'pointer',fontFamily:'DM Sans,sans-serif'}}>Dismiss</button>
-    </div>
+    </div>, stack
   )
 }
 
@@ -244,7 +246,8 @@ function ShiftToast({ result, onClose }) {
 // grouped by their routine, so you can shift just "the rest of this routine"
 // with one tap, or reach across the day and pick specific ones.
 function ShiftChooser({ plan, routines = [], onApply, onCancel }) {
-  const [sel, setSel] = useState(() => new Set(plan.selected))
+  const [sel, setSel] = useState(() => new Set())
+  const [chooseSome, setChooseSome] = useState(false)
   const ids = plan.rest.map(t => t.id)
   const allOn = ids.length > 0 && ids.every(id => sel.has(id))
   const toggle = (id) => setSel(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
@@ -258,13 +261,11 @@ function ShiftChooser({ plan, routines = [], onApply, onCancel }) {
     ? `${Math.floor(deltaMins/60)}h${deltaMins%60 ? ' '+(deltaMins%60)+'m' : ''}`
     : `${deltaMins}m`
   const dir = (plan.delta || 0) >= 0 ? 'later' : 'earlier'
-  const heading  = isDelta ? `Reschedule the rest?` : `Start “${pivotTitle}” now`
-  const subhead  = isDelta
-    ? `You moved “${pivotTitle}” ${deltaLabel} ${dir}. Shift the checked tasks along by the same ${deltaLabel} — unchecked tasks stay put. A re-timed routine step re-ticks itself once its new time passes.`
-    : `Choose which later tasks to shift along. Unchecked tasks stay put. A re-timed routine step just re-ticks itself once its new time passes.`
-  const applyLabel = isDelta
-    ? (sel.size ? `Reschedule ${sel.size}` : `Reschedule none`)
-    : (sel.size ? `Start now · shift ${sel.size}` : `Start now · shift none`)
+  const heading = 'Shift other tasks?'
+  const subhead = plan.startsNow
+    ? `Start “${pivotTitle}” now. Choose what to do with the other flexible items.`
+    : `The change to “${pivotTitle}” won’t move other items unless you choose to shift them.`
+  const optionStyle = {minHeight:44,padding:'10px 13px',borderRadius:12,border:'1px solid var(--border)',background:'white',color:'var(--text)',fontWeight:700,cursor:'pointer',fontFamily:'DM Sans,sans-serif'}
 
   // Bucket the tasks by routine, preserving each group's earliest time so the
   // groups read top-to-bottom in day order. Tasks with no routine fall into a
@@ -281,10 +282,23 @@ function ShiftChooser({ plan, routines = [], onApply, onCancel }) {
 
   return (
     <div onClick={onCancel} style={{position:'fixed',inset:0,background:'rgba(0,0,0,.5)',zIndex:610,display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
-      <div onClick={e=>e.stopPropagation()} style={{background:'white',borderRadius:18,width:'100%',maxWidth:400,maxHeight:'86vh',overflowY:'auto',boxShadow:'0 24px 64px rgba(0,0,0,.3)',padding:20}}>
+      <div role="dialog" aria-modal="true" aria-label={heading} data-testid="shift-choice" onClick={e=>e.stopPropagation()}
+        onKeyDown={e=>{ if (e.key === 'Escape') onCancel() }}
+        style={{background:'white',borderRadius:18,width:'100%',maxWidth:400,maxHeight:'86vh',overflowY:'auto',boxShadow:'0 24px 64px rgba(0,0,0,.3)',padding:20}}>
         <div className="serif" style={{fontSize:18,fontWeight:600,color:'var(--text)',marginBottom:3}}>{heading}</div>
         <div style={{fontSize:12.5,color:'var(--muted)',marginBottom:14}}>{subhead}</div>
-        <button onClick={()=>setSel(allOn ? new Set() : new Set(ids))}
+        {!chooseSome ? (
+          <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
+            <button type="button" style={optionStyle} onClick={()=>onApply(ids)}>Shift all</button>
+            <button type="button" style={optionStyle} onClick={()=>setChooseSome(true)}>Shift some</button>
+            <button type="button" style={optionStyle} onClick={()=>onApply([])}>Shift none</button>
+          </div>
+        ) : <>
+        <div style={{fontSize:12,color:'var(--muted)',marginBottom:8}}>
+          {isDelta && deltaMins > 0 ? `Shift checked items ${deltaLabel} ${dir}. ` : ''}
+          Unchecked items stay put.
+        </div>
+        <button type="button" onClick={()=>setSel(allOn ? new Set() : new Set(ids))}
           style={{fontSize:11,padding:'5px 12px',borderRadius:16,border:'1px solid var(--border)',background:'white',color:'var(--teal)',fontWeight:600,cursor:'pointer',fontFamily:'DM Sans,sans-serif',marginBottom:12}}>
           {allOn ? 'Deselect all' : 'Select all'}
         </button>
@@ -308,15 +322,12 @@ function ShiftChooser({ plan, routines = [], onApply, onCancel }) {
                   const isDone = plan.doneIds?.has(t.id)
                   const title = t.title || stripTimePrefix(t.label)
                   return (
-                    <div key={t.id} onClick={()=>toggle(t.id)}
-                      style={{display:'flex',alignItems:'center',gap:11,padding:'8px 4px',cursor:'pointer'}}>
-                      <div style={{width:20,height:20,borderRadius:6,flexShrink:0,border:on?'none':'2px solid #CDD3DA',background:on?'var(--teal)':'transparent',display:'flex',alignItems:'center',justifyContent:'center'}}>
-                        {on && <span style={{color:'white',fontSize:12,fontWeight:700}}>✓</span>}
-                      </div>
+                    <label key={t.id} style={{display:'flex',alignItems:'center',gap:11,padding:'8px 4px',minHeight:44,cursor:'pointer'}}>
+                      <input type="checkbox" checked={on} onChange={()=>toggle(t.id)} style={{width:20,height:20,flexShrink:0,accentColor:'var(--teal)'}} />
                       <span style={{fontSize:12,color:'var(--muted)',minWidth:64,fontVariantNumeric:'tabular-nums'}}>{fmtTimeLabel(t._mins)}</span>
                       <span style={{flex:1,minWidth:0,fontSize:14,color:'var(--text)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{title}</span>
                       {isDone && <span style={{fontSize:10,color:'var(--muted)',letterSpacing:.5,textTransform:'uppercase',fontWeight:600,flexShrink:0}}>done</span>}
-                    </div>
+                    </label>
                   )
                 })}
               </div>
@@ -324,13 +335,10 @@ function ShiftChooser({ plan, routines = [], onApply, onCancel }) {
           })}
         </div>
         <div style={{display:'flex',gap:8}}>
-          <button onClick={()=>onApply([...sel])}
-            style={{flex:1,padding:'12px',borderRadius:12,border:'none',background:'var(--forest)',color:'var(--green-light)',fontWeight:700,fontSize:14,cursor:'pointer',fontFamily:'DM Sans,sans-serif'}}>
-            {applyLabel}
-          </button>
-          <button onClick={onCancel}
-            style={{padding:'12px 16px',borderRadius:12,border:'1px solid var(--border)',background:'white',color:'var(--muted)',cursor:'pointer',fontSize:13,fontFamily:'DM Sans,sans-serif'}}>Cancel</button>
+          <button type="button" style={optionStyle} onClick={()=>onApply([...sel])}>{sel.size ? `Shift selected (${sel.size})` : 'Shift none'}</button>
+          <button type="button" style={optionStyle} onClick={()=>setChooseSome(false)}>Back</button>
         </div>
+        </>}
       </div>
     </div>
   )
@@ -3155,9 +3163,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     }
   }
 
-  // A pill dragged to a new time (TimelineBlock, lib/holdDrag.js). Only that
-  // one moves: nothing after it is pushed along. A repeating task moves for
-  // this day only, the way a shifted morning does. Undo puts it back.
+  // A drag moves only the edited task before offering to shift others.
+  // A repeating task moves for this day only. Undo puts it back.
   const dragMoveTo = (t, mins) => {
     if (!t || t._mins == null || mins == null || mins === t._mins) return
     const commitReverts = []
@@ -3175,6 +3182,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       localStorage.setItem('vivian_timeshift_' + dateKey, JSON.stringify(prevOverrides))
       commitReverts.forEach(r => updateCommitment && updateCommitment(r.id, r.changes || { time: r.time }))
     })
+    if (!t._slot) maybePromptShift(t.id, mins)
   }
 
   // ── Fix a clash (the button on a flagged task) ───────────────
@@ -3584,7 +3592,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // Actually move things: the tapped task starts now, and the tasks the user
   // chose (selectedIds) get packed in after it. Anything not chosen stays put.
   // Commitment times update for real; local todos use the label-shift override.
-  const applyShift = (pivotTask, selectedIds) => {
+  const applyShift = (pivotTask, selectedIds, { strictSelection = false } = {}) => {
     const pivotMins = pivotTask._mins ?? parseTimeMins(pivotTask.label)
     if (pivotMins===null) return
     const sel = new Set(selectedIds)
@@ -3638,7 +3646,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     // As in applyTimeShift below: a morning slid into something that keeps
     // its time starts earlier instead, unless the morning was what you started.
     let wake = null
-    const fit = morningCheck(pos)
+    const fit = strictSelection ? null : morningCheck(pos)
     if (fit && fit.canFit && pos[fit.wake.id] != null && !fit.moves.some(m => m.id === pivotTask.id)) {
       const pool = [...tasksWithStatus, ...blockShiftItems()]
       for (const m of fit.moves) {
@@ -3671,17 +3679,19 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const pivotMins = pivotTask._mins ?? parseTimeMins(pivotTask.label)
     if (pivotMins===null) return
     if (isToday) leaveWorkFor({ ...pivotTask, _mins: pivotMins })
-    // Starting it late: it starts now, and everything after it that isn't
-    // pinned moves down by the same amount, Work included. No list to tick
-    // through; Undo puts it all back. (Starting early still asks, below.)
-    if (isToday && now - pivotMins >= 5 && !pivotTask._slot && !keepsTime(pivotTask)) {
-      if (slideRestLater(pivotTask, pivotMins - 0.5, now - pivotMins, { pivotTo: now })) return
+    if (isToday && !pivotTask._slot && !keepsTime(pivotTask) && !tickedByHand(pivotTask)) {
+      const delta = now - pivotMins
+      if (Math.abs(delta) >= 2) {
+        const items = slideItems(pivotTask.id)
+        const targets = delta > 0
+          ? slideTargets(items, followersOf(items, { from:pivotMins - 0.5, pivotId:pivotTask.id }), delta)
+          : closeGapTargets(items, { at:pivotMins + (pivotTask._dur || 0), gap:-delta, nowMins:now + (pivotTask._dur || 0), skipId:pivotTask.id })
+        if (!offerShiftChoices(pivotTask, delta, targets, { pivotTo:now })) {
+          applyTimeShift(pivotTask, delta, [pivotTask.id], { [pivotTask.id]:now }, { strictSelection:true })
+        }
+        return
+      }
     }
-    // Starting it early: it starts now and what follows moves up to match.
-    if (isToday && pivotMins - now >= 2 && !pivotTask._slot && !keepsTime(pivotTask)) {
-      if (startTaskNow(pivotTask)) return
-    }
-    const pivotEnd = now + (pivotTask._dur || 0)
     // Everything scheduled at/after the pivot that could move. We KEEP tasks
     // already ticked off here: when you push a routine later (a slower morning),
     // its steps come along too — a re-timed step's checkmark then just follows
@@ -3689,17 +3699,11 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     // urgent) are left out.
     const rest = tasksWithStatus
       .filter(t => t.id!==pivotTask.id && t._mins!==null && t._mins>=pivotMins
-        && !keepsTime(t))
+        && !t._slot && !keepsTime(t) && !tickedByHand(t))
       .sort((a,b)=>a._mins-b._mins)
     if (rest.length === 0) { applyShift(pivotTask, []); return }
     const doneIds = new Set(rest.filter(t => isDoneCheck(t.id,t.isCommitment)).map(t=>t.id))
-    // Default selection: if the pivot belongs to a routine, pre-check the rest of
-    // that routine's steps — the common case is "shift the rest of THIS routine".
-    // Otherwise fall back to the still-open tasks that overlap the new slot.
-    const selected = pivotTask.routine
-      ? new Set(rest.filter(t => t.routine === pivotTask.routine).map(t=>t.id))
-      : new Set(rest.filter(t => !doneIds.has(t.id) && t._mins < pivotEnd).map(t=>t.id))
-    setShiftPlan({ pivot: pivotTask, rest, selected, doneIds })
+    setShiftPlan({ pivot: pivotTask, rest, doneIds, startsNow:true })
   }
 
   // ── Reschedule the rest after a time edit ────────────────────
@@ -3709,8 +3713,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // override. Re-timed routine/block/auto-complete steps drop their explicit
   // check so the checkmark re-derives from the clock — ticked once the new slot
   // has passed, unticked until then.
-  const applyTimeShift = (pivot, delta, selectedIds, targets = null, { quiet = false } = {}) => {
-    if (!delta && !targets) return
+  const applyTimeShift = (pivot, delta, selectedIds, targets = null, { quiet = false, strictSelection = false } = {}) => {
+    if ((!delta && !targets) || !selectedIds.length) return
     const sel = new Set(selectedIds)
     const overrides = { ...timeOverrides }
     const prevOverrides = timeOverrides
@@ -3730,7 +3734,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     // rest of the day when selected, moving by the same delta as everything else.
     const pool = [...tasksWithStatus, ...blockShiftItems()]
     pool
-      .filter(t => sel.has(t.id) && t._mins !== null && !isFixed(t) && (t.isBlock || !tickedByHand(t)))
+      .filter(t => sel.has(t.id) && t._mins !== null && !isFixed(t) && (t.isBlock || !tickedByHand(t)) && (!strictSelection || (!t._slot && !keepsTime(t))))
       .sort((a, b) => a._mins - b._mins)
       .forEach(t => {
         // Where lib/slideDay.js placed it (stepped past something pinned, or
@@ -3761,7 +3765,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     // so the whole morning ends before it. Not when you moved the morning
     // yourself: then the flag on the wake-up says so and you choose.
     let wake = null
-    const fit = morningCheck(pos)
+    const fit = strictSelection ? null : morningCheck(pos)
     if (fit && fit.canFit && pos[fit.wake.id] != null && !fit.moves.some(m => m.id === pivot.id)) {
       for (const m of fit.moves) {
         const t = pool.find(x => x.id === m.id && !x._slot)
@@ -3808,6 +3812,16 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     }
     return out
   }
+  const offerShiftChoices = (pivot, delta, targets, { pivotTo = null } = {}) => {
+    const candidates = new Map([...tasksWithStatus, ...blockShiftItems()].filter(t => !t._slot).map(t => [t.id, t]))
+    const rest = Object.keys(targets).map(id => candidates.get(id))
+      .filter(t => t && t.id !== pivot.id && !keepsTime(t) && !tickedByHand(t) && targets[t.id] !== t._mins)
+      .sort((a, b) => a._mins - b._mins)
+    if (!rest.length) return false
+    setShiftPlan({ pivot, rest, delta, targets, pivotTo, startsNow:pivotTo != null, mode:'delta' })
+    return true
+  }
+
   // Running late from `from` by `delta` minutes: everything after it that
   // isn't pinned or ticked moves down by the same amount, Work included, and
   // a task that would land on something pinned steps to just after it.
@@ -3903,7 +3917,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // In): what follows it moves up to close the gap, as far as the next pinned
   // thing and never to before now. `freed` is how many minutes came free,
   // ending at the task's old end.
-  const closeGapAfter = (task, freed) => {
+  const closeGapAfter = (task, freed, { ask = false } = {}) => {
     if (!task || task._mins == null || !(freed > 0) || task._slot) return
     if (keepsTime(task) || tickedByHand(task) || isPastDay) return
     const at = task._mins + (task._dur || 0)
@@ -3912,7 +3926,9 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const targets = closeGapTargets(items, { at, gap: freed, nowMins: isToday ? now : null, skipId: task.id })
     const ids = Object.keys(targets)
     if (!ids.length) return
-    applyTimeShift({ id: task.id, title: task.title, label: task.label, _mins: task._mins }, -freed, ids, targets)
+    const pivot = { id: task.id, title: task.title, label: task.label, _mins: task._mins }
+    if (ask) { offerShiftChoices(pivot, -freed, targets); return }
+    applyTimeShift(pivot, -freed, ids, targets)
   }
   // The day's row for a task id, as it stood before an edit or delete.
   const dayRowOf = (id) => tasksWithStatus.find(t => t.id === id && !t._slot && t._mins != null) || null
@@ -3925,10 +3941,11 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     if (!row || newDur == null || !Number.isFinite(Number(newDur))) return
     const change = Number(newDur) - (row._dur || 0)
     if (!change) return
-    if (change < 0) { closeGapAfter(row, -change); return }
+    if (change < 0) { closeGapAfter(row, -change, { ask:true }); return }
     if (keepsTime(row) || isPastDay) return
     const end = row._mins + (row._dur || 0)
-    slideRestLater(row, end - 0.5, change)
+    const items = slideItems(row.id)
+    offerShiftChoices(row, change, slideTargets(items, followersOf(items, { from:end - 0.5, pivotId:row.id }), change))
   }
 
   // You started a task at a different time from its card (the bus got in
@@ -3986,80 +4003,37 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     if (id && updateCommitment && end - newMins >= 60) updateCommitment(id, { durationMins: end - newMins })
     return true
   }
-  // A move of hours, or from midnight, is a new place for the task, not
-  // running late: only what it lands on makes room (lib/slideDay.js isJump).
-  const pushOutFrom = (pivot, start, dur) => {
-    const targets = pushOutTargets(slideItems(pivot.id), { pivotId: pivot.id, start, dur })
-    const ids = Object.keys(targets)
-    if (!ids.length) return
-    applyTimeShift(pivot, 0, ids, targets)
+  // Preview dependent changes; save the edited task by itself until the
+  // owner explicitly chooses what else to move.
+  const offerTimeEditShift = (pivot, newMins, dur, { isContainer = false, newId = null } = {}) => {
+    const delta = newMins - pivot._mins
+    if (!delta || isPastDay || sleepMovedLater(pivot, pivot._mins, dur, newMins, newId)) return
+    const items = slideItems(newId || pivot.id)
+    let targets
+    if (isJump(pivot._mins, newMins)) {
+      // A move from midnight or of several hours is a new slot. Offer a
+      // local adjustment rather than dragging the whole day's schedule.
+      targets = pushOutTargets(items, { pivotId:pivot.id, start:newMins, dur })
+    } else if (delta > 0) {
+      targets = slideTargets(items, followersOf(items, { from:pivot._mins - (isContainer ? 0.5 : 0), pivotId:pivot.id }), delta)
+    } else if (isContainer) {
+      const end = pivot._mins + dur
+      targets = slideTargets(items, items.filter(t => t.mins >= pivot._mins && t.mins < end && !t.keeps && !t.done).map(t => t.id), delta)
+      for (const id of Object.keys(targets)) if (targets[id] < (isToday ? now : 0)) delete targets[id]
+    } else {
+      targets = pullUpTargets(items, { from:pivot._mins, pivotId:pivot.id, delta, nowMins:isToday ? now : null })
+    }
+    if (newId) delete targets[newId]
+    offerShiftChoices(pivot, delta, targets)
   }
   const maybePromptShift = (pivotId, newMins, { newId = null } = {}) => {
-    if (newMins === null || newMins === undefined) return
-    const pivot = tasksWithStatus.find(t => t.id === pivotId)
-    if (!pivot) { maybePromptBlockShift(pivotId, newMins, { newId }); return }
-    if (pivot._mins === null) return
-    const delta = newMins - pivot._mins
-    if (delta === 0) return
-    if (sleepMovedLater(pivot, pivot._mins, pivot._dur, newMins, newId)) return
-    if (isJump(pivot._mins, newMins)) { pushOutFrom(pivot, newMins, pivot._dur || 0); return }
-    // Pushed later: everything after it that isn't fixed (and isn't done)
-    // simply moves down by the same amount. No list to tick through; Undo
-    // puts it all back. (Pulled earlier still asks, below.)
-    if (delta > 0) { slideRestLater(pivot, pivot._mins, delta); return }
-    // Pulled earlier: the tasks after it up to the next pinned thing (class,
-    // a meeting, coffee with Ann, anything with Fixed time on) can follow it
-    // up by the same amount. Pinned things aren't offered, and nothing past
-    // the next pinned thing is either: that pinned thing holds it in place.
-    // All of them start ticked; untick any you want left where it is.
-    const targets = pullUpTargets(slideItems(pivot.id), { from: pivot._mins, pivotId: pivot.id, delta, nowMins: isToday ? now : null })
-    const pool = [...tasksWithStatus, ...blockShiftItems()]
-    const rest = Object.keys(targets)
-      .map(id => pool.find(t => t.id === id && !t._slot))
-      .filter(Boolean)
-      .sort((a, b) => a._mins - b._mins)
-    if (!rest.length) return
-    const doneIds = new Set()
-    const selected = new Set(rest.map(t => t.id))
-    setShiftPlan({ pivot, rest, selected, doneIds, delta, targets, mode:'delta' })
-  }
-
-  // Moving a time block's start (e.g. rescheduling "Work" earlier/later): offer
-  // to slide the tasks that sit inside the block's window along by the same
-  // amount, so a "clock in" scheduled inside Work follows Work instead of being
-  // stranded at the old start. `blocks` still reflects the block's OLD window
-  // here (the save's state update hasn't flushed yet), so the delta and the
-  // tasks-inside lookup are both against the pre-move window.
-  const maybePromptBlockShift = (pivotId, newMins, { newId = null } = {}) => {
+    if (!Number.isFinite(newMins) || isPastDay) return
+    const task = dayRowOf(pivotId)
+    if (task) { offerTimeEditShift(task, newMins, task._dur || 0, { newId }); return }
     const block = blocks.find(b => b.id === pivotId)
-    if (!block || block.start == null) return
-    const delta = newMins - block.start
-    if (delta === 0) return
-    const blockRow = { id: block.id, title: block.label, label: block.label, _mins: block.start, routine: null }
-    if (sleepMovedLater(blockRow, block.start, (block.end ?? block.start) - block.start, newMins, newId)) return
-    if (isJump(block.start, newMins)) { pushOutFrom(blockRow, newMins, Math.max(0, (block.end ?? block.start) - block.start)); return }
-    // Pushed later: what is inside it comes along, and so does everything
-    // after it that isn't fixed. Automatic, with Undo.
-    if (delta > 0) {
-      // What starts with the block or inside it comes along too, so `from`
-      // sits just before the block's start.
-      slideRestLater({ id: block.id, title: block.label, label: block.label, _mins: block.start, routine: null }, block.start - 0.5, delta)
-      return
-    }
-    // Movable tasks whose start currently lands inside the block's window, plus
-    // any blocks nested in it (lunch inside a study block moves with it).
-    const rest = [
-      ...tasksWithStatus.filter(t => t._mins !== null && t._mins >= block.start && t._mins < block.end && !keepsTime(t)),
-      ...blockShiftItems().filter(x => withinBlock(blockById(x.id), block.id) && x.id !== block.id && !isFixed(x)),
-    ].sort((a, b) => a._mins - b._mins)
-    if (!rest.length) return
-    const doneIds = new Set(rest.filter(t => isDoneCheck(t.id, t.isCommitment)).map(t => t.id))
-    // Everything inside the block is pre-checked — the common case is "the block
-    // moved, bring what's in it" — but each row can still be unchecked.
-    const selected = new Set(rest.map(t => t.id))
-    // A lightweight pivot for the chooser's heading ("You moved 'Work' …").
-    const pivot = { id: block.id, title: block.label, label: block.label, _mins: block.start, routine: null }
-    setShiftPlan({ pivot, rest, selected, doneIds, delta, mode:'delta' })
+    if (block?.start == null) return
+    const pivot = { id:block.id, title:block.label, label:block.label, _mins:block.start, routine:null }
+    offerTimeEditShift(pivot, newMins, Math.max(0,(block.end ?? block.start) - block.start), { isContainer:true, newId })
   }
 
   // Move a recurring occurrence's start for just THIS day via the day-local
@@ -4575,7 +4549,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     // If this moved a routine task's time, offer to slide the rest of the
     // routine along. Read against the pre-update timeline, so `id`'s old time is
     // still the baseline for the delta.
-    maybePromptShift(id, commitment.time ? hhmmToMins(commitment.time) : null)
+    if (commitment.date === dateKey) maybePromptShift(id, commitment.time ? hhmmToMins(commitment.time) : null)
   }
   const handleDelete = (task, reason) => {
     if (task.isCommitment && deleteCommitment) {
@@ -4649,6 +4623,11 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         color: task.color, icon: task.icon, location: task.location, routine: task.routine,
         block: template?.block, autoComplete: template?.autoComplete, during: template?.during,
       })
+    }
+    if (date === dateKey && time && Number.isFinite(task._mins)) {
+      const newMins = hhmmToMins(time)
+      if (newMins === task._mins && durationMins != null) followLengthChange(task.id, durationMins)
+      else maybePromptShift(task.id, newMins)
     }
     if (appendLog) appendLog({ date:dateKey, dateLabel:dayLabel(dateKey), label:'Rescheduled: ' + task.label + ' → ' + date + (time ? ' @ ' + fmt12(time) : ''), tag:'rescheduled', ts:new Date().toISOString() })
     if (date !== viewDate) setViewDate(date)
@@ -5322,7 +5301,15 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         setNestedReuse(null)
       }} />}
       {shiftPlan&&<ShiftChooser plan={shiftPlan} routines={routines}
-        onApply={(ids)=>{ shiftPlan.mode==='delta' ? applyTimeShift(shiftPlan.pivot, shiftPlan.delta, ids, shiftPlan.targets || null) : applyShift(shiftPlan.pivot, ids); setShiftPlan(null) }}
+        onApply={(ids)=>{
+          if (shiftPlan.mode === 'delta') {
+            const { pivot, delta, targets, pivotTo } = shiftPlan
+            const selected = pivotTo != null ? [pivot.id, ...ids] : ids
+            const moves = pivotTo != null ? { ...targets, [pivot.id]:pivotTo } : targets
+            applyTimeShift(pivot, delta, selected, moves, { strictSelection:true })
+          } else applyShift(shiftPlan.pivot, ids, { strictSelection:true })
+          setShiftPlan(null)
+        }}
         onCancel={()=>setShiftPlan(null)}/>}
       {shiftResult&&<ShiftToast result={shiftResult} onClose={()=>setShiftResult(null)}/>}
       {importRow&&<AddItemModal
@@ -5384,7 +5371,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
             followLengthChange(pivotId, occ.durationMins)
             return
           }
-          maybePromptShift(pivotId, newMins, { newId: occ.date === dateKey ? occ.id : null })
+          if (occ.date === dateKey && origDate === dateKey) maybePromptShift(pivotId, newMins, { newId: occ.id })
         }}
         onSaveFuture={(origDate, newSeries, reminderMins)=>{
           // Split the series at this occurrence: end the old template the day
