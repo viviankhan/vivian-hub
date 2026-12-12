@@ -281,7 +281,7 @@ function ShiftChooser({ plan, routines = [], onApply, onCancel }) {
   }
 
   return (
-    <div onClick={onCancel} style={{position:'fixed',inset:0,background:'rgba(0,0,0,.5)',zIndex:610,display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
+    <div onClick={onCancel} style={{position:'fixed',inset:0,background:'rgba(0,0,0,.5)',zIndex:950,display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
       <div role="dialog" aria-modal="true" aria-label={heading} data-testid="shift-choice" onClick={e=>e.stopPropagation()}
         onKeyDown={e=>{ if (e.key === 'Escape') onCancel() }}
         style={{background:'white',borderRadius:18,width:'100%',maxWidth:400,maxHeight:'86vh',overflowY:'auto',boxShadow:'0 24px 64px rgba(0,0,0,.3)',padding:20}}>
