@@ -1348,8 +1348,8 @@ function TimelineBlock({ stepMins = null, nowStep = null, subStepsMap = {}, onSu
           </div>
         )}
         <div style={{ display:'flex', flexWrap:'wrap', gap:8 }}>
-          {(isCurrent || (offerStartNow && task.subCount>0 && !isDone)) && timeMins!==null && (
-            <button onClick={e=>{ e.stopPropagation(); onFocus&&onFocus() }}
+          {(isCurrent || isOverdue || (offerStartNow && task.subCount>0 && !isDone)) && timeMins!==null && onFocus && (
+            <button type="button" onClick={e=>{ e.stopPropagation(); onFocus({ reschedule: !isOverdue }) }}
               style={{ marginTop:9, padding:'7px 14px', borderRadius:9, border:'none', background:color, color:iconColorOn(color), cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:11, fontWeight:700, display:'inline-flex', alignItems:'center', gap:5 }}>
               <TargetIcon /> Focus Now
             </button>
@@ -3886,13 +3886,13 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     applyTimeShift(task, -gap, Object.keys(targets), targets)
     return true
   }
-  // Opening Focus on a task counts as starting it, once a day per task.
+  // Overdue rows can open Focus without shifting the schedule. Other entry points keep their existing behavior.
   const focusStartKey = 'vivian_focusstart_' + dateKey
-  const openFocus = (task) => {
+  const openFocus = (task, { reschedule = true } = {}) => {
     if (!task) return
     let seen = []
     try { seen = JSON.parse(localStorage.getItem(focusStartKey) || '[]') } catch {}
-    if (!seen.includes(task.id) && !task.startedAt) {
+    if (reschedule && !seen.includes(task.id) && !task.startedAt) {
       const row = dayRowOf(task.id)
       if (row && startTaskNow(row)) {
         try { localStorage.setItem(focusStartKey, JSON.stringify([...seen, task.id])) } catch {}
@@ -5020,7 +5020,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                     isDone dateKey={dateKey}
                     onToggle={()=>syncToggle(task.id,task.label,task.tag,task.isCommitment?null:dateKey, !effectiveDone(task))}
                     onManage={()=>setManaging(task)} onOpen={()=>openTask(task)}
-                    onShiftToNow={()=>handleShiftToNow(task)} onFocus={()=>openFocus(task)}
+                    onShiftToNow={()=>handleShiftToNow(task)} onFocus={(options)=>openFocus(task, options)}
                     onToggleSub={(sid)=>toggleSubtask(task, sid)} />
                 </div>
               )]
@@ -5150,7 +5150,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   onManage={()=>setManaging(task)}
                   onOpen={()=>openTask(task)}
                   onShiftToNow={()=>handleShiftToNow(task)}
-                  onFocus={()=>openFocus(task)}
+                  onFocus={(options)=>openFocus(task, options)}
                   onToggleSub={(sid)=>toggleSubtask(task, sid)}
                 />
               </div>

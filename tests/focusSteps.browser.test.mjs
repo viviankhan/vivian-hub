@@ -126,6 +126,46 @@ console.log('\n— what the steps usually take —')
   await c2.close()
 }
 
+console.log('\n— overdue task on a phone-sized timeline —')
+{
+  const mobile = await browser.newContext({ viewport:{ width:390, height:844 }, isMobile:true, hasTouch:true, serviceWorkers:'block' })
+  const p = await mobile.newPage()
+  await p.clock.install({ time: new Date(2026, 11, 14, 8, 49) })
+  await p.goto(`http://localhost:4219${BASE}`, { waitUntil:'networkidle' })
+  await p.evaluate(() => {
+    const set = (key, value) => localStorage.setItem('vivian_' + key, JSON.stringify(value))
+    for (const key of ['commitment_meta', 'recurring_exceptions', 'completions']) set(key, {})
+    set('commitments', [])
+    set('recurring_tasks_v2', [
+      { id:'r-early', label:'08:00 — Morning routine', days:[], startDate:'2026-11-01' },
+      { id:'r-later', label:'10:00 — Read notes', days:[], startDate:'2026-11-01' },
+    ])
+    set('recurring_meta', {
+      'r-early':{ freq:'daily', durationMins:30, subtasks:[{ id:'s-first', text:'Read checklist' }] },
+      'r-later':{ freq:'daily', durationMins:30 },
+    })
+  })
+  await p.reload({ waitUntil:'networkidle' })
+  const row = p.locator('[data-task-row="r-early"]')
+  const focus = row.getByRole('button', { name:'Focus Now', exact:true })
+  const snapshot = () => p.evaluate(() => ({
+    shifts: localStorage.getItem('vivian_timeshift_2026-12-14'),
+    started: localStorage.getItem('vivian_focusstart_2026-12-14'),
+    commitments: localStorage.getItem('vivian_commitments'),
+  }))
+  const before = await snapshot()
+  const visible = await focus.isVisible()
+  ok('the overdue row offers Focus Now', visible)
+  ok('shifting the rest remains a separate action', await row.getByRole('button', { name:/Start now.*shift the rest/ }).isVisible())
+  if (visible) {
+    await focus.tap()
+    await p.getByTestId('focus-step').first().waitFor()
+    ok('Focus opens the overdue task’s checklist', /Read checklist/.test(await p.getByTestId('focus-step').first().innerText()))
+    ok('opening overdue Focus does not reschedule any tasks', JSON.stringify(await snapshot()) === JSON.stringify(before))
+  }
+  await mobile.close()
+}
+
 await ctx.close(); await browser.close(); server.close()
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)
