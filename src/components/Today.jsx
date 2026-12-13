@@ -1,3 +1,4 @@
+import { currentOpenTimer, finishOpenTimer } from '../lib/openEndedTask.js'
 import { Fragment, useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { recurringOccurrencesForDate, taskSegments, occKey, recurringActiveOn, splitTimePrefix } from '../lib/occurrences.js'
@@ -1038,6 +1039,39 @@ function AnytimeCard({ tasks, categories, isDoneOf, onToggle, onOpen, onManage, 
   )
 }
 
+// Render open-ended run cards outside the timeline's folding and overlap
+// rules. Only this card re-renders each second while its timer is running.
+function OpenEndedTimerCard({ task, onEnd, busy }) {
+  const start = task.openEndedTimer.startAt
+  const [clock, setClock] = useState(Date.now)
+  useEffect(() => {
+    let next
+    const tick = () => {
+      const now = Date.now()
+      setClock(now)
+      next = setTimeout(tick, start > now ? Math.min(start - now, 3600000) : 1000)
+    }
+    const awaken = () => { clearTimeout(next); tick() }
+    tick()
+    document.addEventListener('visibilitychange', awaken)
+    return () => { clearTimeout(next); document.removeEventListener('visibilitychange', awaken) }
+  }, [start])
+  if (clock < start) return null
+  return (
+    <section data-testid="open-ended-timer" aria-label={`Running timer: ${task.text}`}
+      style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:10, padding:'10px 12px', marginBottom:8, borderRadius:12, background:'var(--surface, white)', border:'1px solid var(--border)' }}>
+      <div style={{ minWidth:0 }}>
+        <strong>{task.text}</strong><br />
+        <small>Running · {fmtLeft(clock - start)}</small>
+      </div>
+      <button type="button" disabled={busy} onClick={onEnd}
+        style={{ minHeight:44, flexShrink:0, padding:'0 12px', border:0, borderRadius:9, color:'white', background:'var(--teal)', fontWeight:700 }}>
+        {busy ? 'Saving…' : 'End now'}
+      </button>
+    </section>
+  )
+}
+
 function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subStepsMap = {}, onSubStep = null, onAddNested = null, onDragTo = null, shownMins = null, runOn = [], sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
   // A checklist starts open, one-off or repeating: its boxes are the point.
   const [subOpen, setSubOpen] = useState(() => (task?.subCount || 0) > 0)
@@ -1058,11 +1092,16 @@ function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subSt
 
   // Time range + duration (Structured-style: "7:50 – 8:11 AM (21 min)").
   let timeLine = ''
-  if (task._time && task._dur) {
+  if (task.openEndedTimer?.endAt != null) {
+    const { startAt, endAt } = task.openEndedTimer
+    const label = stamp => new Date(stamp).toLocaleTimeString([], { hour:'numeric', minute:'2-digit' })
+    const nextDay = new Date(startAt).toDateString() !== new Date(endAt).toDateString()
+    timeLine = `${label(startAt)} – ${label(endAt)}${nextDay ? ' (next day)' : ''} · ${fmtLeft(endAt - startAt)} elapsed`
+  } else if (task._time && task._dur) {
     const s = hhmmToMins(task._time)
     timeLine = `${rangeLabel(s, s + task._dur)} ${durParen(task._dur)}`
   } else if (timeMins !== null) {
-    timeLine = fmtTimeLabel(timeMins)
+    timeLine = fmtTimeLabel(timeMins) + (task.openEndedTimer && task.openEndedTimer.endAt == null ? ' · Until you end it' : '')
   }
 
   // Block + pill height scale with the task's duration, so longer tasks visibly
@@ -1264,10 +1303,10 @@ function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subSt
           )}
           <div style={{ display:'flex', alignItems:'flex-start', gap:10 }}>
             <span style={{ flex:1, minWidth:0, fontSize:16, fontWeight:700, color:isDone?'var(--muted)':'var(--text)', textDecoration:isDone?'line-through':'none', lineHeight:1.25 }}>{title}</span>
-            <div data-testid="task-check" onClick={e=>{ e.stopPropagation(); if(!isDone) bloomBurst(e.currentTarget); onToggle() }}
+            {!(task.openEndedTimer && task.openEndedTimer.endAt == null) && <div data-testid="task-check" onClick={e=>{ e.stopPropagation(); if(!isDone) bloomBurst(e.currentTarget); onToggle() }}
               style={{ width:24, height:24, borderRadius:'50%', flexShrink:0, marginTop:1, cursor:'pointer', border:`2px solid ${color}`, background:isDone?color:'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
               {isDone && <span style={{ color:iconColorOn(color), fontSize:13, fontWeight:700 }}>✓</span>}
-            </div>
+            </div>}
           </div>
           {task.note && <div style={{ fontSize:12, color:'var(--muted)', marginTop:3, lineHeight:1.4 }}>{task.note}</div>}
           {clash && !clash.kept && <ClashFlag clash={clash} />}
@@ -1384,13 +1423,13 @@ function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subSt
           </div>
         )}
         <div style={{ display:'flex', flexWrap:'wrap', gap:8 }}>
-          {(isCurrent || isOverdue || (offerStartNow && task.subCount>0 && !isDone)) && timeMins!==null && onFocus && (
+          {!(task.openEndedTimer && task.openEndedTimer.endAt == null) && (isCurrent || isOverdue || (offerStartNow && task.subCount>0 && !isDone)) && timeMins!==null && onFocus && (
             <button type="button" onClick={e=>{ e.stopPropagation(); onFocus({ reschedule: !isOverdue }) }}
               style={{ marginTop:9, padding:'7px 14px', borderRadius:9, border:'none', background:color, color:iconColorOn(color), cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:11, fontWeight:700, display:'inline-flex', alignItems:'center', gap:5 }}>
               <TargetIcon /> Focus Now
             </button>
           )}
-          {(isCurrent||isOverdue||offerStartNow) && !isFixed(task) && timeMins!==null && (
+          {!(task.openEndedTimer && task.openEndedTimer.endAt == null) && (isCurrent||isOverdue||offerStartNow) && !isFixed(task) && timeMins!==null && (
             <button onClick={e=>{ e.stopPropagation(); onShiftToNow() }}
               style={{ marginTop:9, padding:'7px 12px', borderRadius:9, border:`1px solid ${color}`, background:`${color}12`, color, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:11, fontWeight:600 }}>
               <InlineIcon id="timer" /> Start now · shift the rest
@@ -1960,7 +1999,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // the lab, Bravo, out for coffee. Two things in different places never nest.
   const placeKeyOf = (x) => { if (x.block) return null; const p = placeOf(x); return p ? p.key : null }
   const autoBlocks = autoBlockIds([
-    ...todayCommitments.filter(c => c.time && !riding.has(c.id)).map(c => ({ id:c.id, start:blockStart(c.id, hhmmToMins(c.time)), dur:c.durationMins || 0, block:!!c.block, inRoutine:inRoutine(c), place:placeKeyOf(c) })),
+    ...todayCommitments.filter(c => c.time && !currentOpenTimer(c) && !riding.has(c.id)).map(c => ({ id:c.id, start:blockStart(c.id, hhmmToMins(c.time)), dur:c.durationMins || 0, block:!!c.block, inRoutine:inRoutine(c), place:placeKeyOf(c) })),
     ...templateTodos.filter(o => o._time && !riding.has(o.id)).map(o => ({ id:o.id, start:blockStart(o.id, hhmmToMins(o._time)), dur:o._dur || 0, block:!!o.block, inRoutine:inRoutine(o), place:placeKeyOf(o) })),
   ])
   const isBlockLike = (x) => !!x.block || autoBlocks.has(x.id)
@@ -2245,6 +2284,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       ])
       for (const c of commitments || []) {
         if (c.date !== key || c.block || autoOn.has(c.id) || gone.includes(c.id)) continue
+        if (currentOpenTimer(c) && c.openEndedTimer.endAt == null) continue
         if (todos[c.id] || weekState[c.id] || c.done) continue
         out.push({ key, id: c.id, isCommitment: true, text: c.text || 'task' })
       }
@@ -2297,6 +2337,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // clock because its time went by. Only the first stays put when the day shifts.
   const tickedByHand = (task) => hasCompletionRecord(task) && isDoneCheck(task.id, task.isCommitment)
   const effectiveDone = (task) => {
+    if (task.openEndedTimer && task.openEndedTimer.endAt == null) return false
     if (hasCompletionRecord(task)) return isDoneCheck(task.id, task.isCommitment)
     if (hostLogged.has(task.id)) return true
     // A medication is never assumed taken: it's ticked when you tick it, or
@@ -2429,9 +2470,11 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       color:c.color||null, icon:c.icon||null, _time:c.time||null, _dur:c.durationMins||null,
       // A one-off commitment can now belong to a routine (film + grouping) and
       // opt into auto-complete, just like a recurring task.
-      routine:c.routine||null, autoComplete:!!c.autoComplete, fixed:c.fixed,
+      routine:c.routine||null, autoComplete:!!c.autoComplete,
+      fixed:currentOpenTimer(c) && c.openEndedTimer.endAt == null && c.openEndedTimer.startAt <= Date.now() ? true : c.fixed,
       during:Array.isArray(c.during)?c.during:[],
       startedAt:c.startedAt||null,
+      openEndedTimer:currentOpenTimer(c),
       subtasks:Array.isArray(c.subtasks)?c.subtasks:[],
       subCount:Array.isArray(c.subtasks)?c.subtasks.length:0,
       subDone:Array.isArray(c.subtasks)?c.subtasks.filter(s=>s.done).length:0,
@@ -2478,6 +2521,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     // On any day other than today there's no "now" — nothing is current/overdue.
     if (!isToday) return task._mins===null ? 'anytime' : 'upcoming'
     if (task._mins===null) return 'anytime'
+    if (task.openEndedTimer && task.openEndedTimer.endAt == null) return Date.now() >= task.openEndedTimer.startAt ? 'current' : 'upcoming'
     if (task._mins>now) return 'upcoming'
     // Work is running over: what was planned after it waits for you to leave.
     const workEnd = openWorkEnd()
@@ -2718,6 +2762,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   {
     let lead = null
     for (const t of renderTimedAll) {
+      if (t.openEndedTimer) { lead = null; continue }
       if (outingHost.has(t.id) || duringHost.has(t.id)) continue
       // Something that carries others (the walk carrying its session) keeps a row of its own.
       const carries = (companionsOf.get(t.id) || []).length > 0
@@ -4128,7 +4173,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // and Week and can carry their own reminder times. (Older local-only custom
   // tasks still render from customTasks for backward compatibility.)
   const handleAdd = (commitment, reminderMins) => {
-    if (addPreset?.done && commitment && !commitment.done) commitment = { ...commitment, done: true }   // filling in a break that already happened
+    if (addPreset?.done && commitment && !commitment.done && !commitment.openEndedTimer) commitment = { ...commitment, done: true }   // filling in a break that already happened
     if (addCommitment) addCommitment(commitment)
     setItemReminders(commitment.id, reminderMins)
     // Scheduled onto another day (the sheet's date was changed) → follow it
@@ -4537,7 +4582,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const handleSaveEdit = (commitment, reminderMins) => {
     const { id, ...changes } = commitment
     const before = dayRowOf(id)
-    if (updateCommitment) updateCommitment(id, changes)
+    if (updateCommitment) updateCommitment(id, changes, { backfillPast: true })
     setItemReminders(id, reminderMins)
     setEditing(null)
     // Same start, new length: what comes after it follows.
@@ -4596,7 +4641,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     if (task.isCommitment && updateCommitment) {
       // Keep the task ID, reminders, checklist and completion when it moves.
       clearOverrideFrom(task.id, dateKey)
-      updateCommitment(task.id, { date, time, durationMins, ...(task.parked ? { parked: null } : {}) })
+      updateCommitment(task.id, { date, time, durationMins, ...(task.parked ? { parked: null } : {}) }, { backfillPast:true })
     } else if (date === dateKey && time && durationMins === (task.durationMins ?? task._dur ?? null)) {
       moveOccurrenceForDay(task.id, hhmmToMins(time))
     } else if (addCommitment) {
@@ -4635,6 +4680,23 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
 
   // Show the wellness rail for today and any past day (a read-only record of
   // what was tracked then); future days have nothing to show, so no rail.
+  const [timerBusy, setTimerBusy] = useState({})
+  const requestEndTimer = async (task) => {
+    const changes = finishOpenTimer(task)
+    if (!changes || timerBusy[task.id] || !updateCommitment) return
+    setTimerBusy(busy => ({ ...busy, [task.id]:true }))
+    try {
+      if (await updateCommitment(task.id, changes)) {
+        await syncToggle?.(task.id, task.text, task.cat, null, true, { endedOpenTimer:true })
+      }
+    } finally {
+      setTimerBusy(busy => ({ ...busy, [task.id]:false }))
+    }
+  }
+  const scheduledOpenTimers = (commitments || []).filter(task => {
+    const timer = currentOpenTimer(task)
+    return timer && timer.endAt == null && !task.done
+  })
   const showRail = viewDate <= today
   return (
     <div className={showRail ? 'today-root has-rail' : 'today-root'}>
@@ -4661,6 +4723,9 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         dayProgress={dayProgress} isToday={isToday} centerNonce={spotNonce}
         summary={summary} todos={todos}
         recurringTasks={recurringTasks} recurringExceptions={recurringExceptions} />
+
+      {scheduledOpenTimers.map(task => <OpenEndedTimerCard key={task.id} task={task}
+        busy={timerBusy[task.id]} onEnd={() => requestEndTimer(task)} />)}
 
       {/* Subscribed-calendar visibility toggles — hide/show each imported feed
           across the whole app right from the day view. */}
@@ -5161,7 +5226,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   clash={clashProp}
                   shownMins={shownMins}
                   runOn={rowRunOn}
-                  onDragTo={(mins) => dragMoveTo(task, mins)}
+                  onDragTo={task.openEndedTimer && task.openEndedTimer.endAt == null && task.openEndedTimer.startAt <= Date.now() ? null : (mins) => dragMoveTo(task, mins)}
                   stepMins={stepMinsFor(task)} doneStepMs={doneStepMsFor(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => setSubStep(task, sid, cid, next)} onAddNested={(sid, text) => addNestedStep(task, sid, text)}
                   task={task} categories={categories} status={task._status} now={now}
                   routineTint={myTint} tintOpacity={inBlockId ? filmOpacity(task._mins, tEnd, blockById(inBlockId)) : 0.5} outerTints={myOuter}

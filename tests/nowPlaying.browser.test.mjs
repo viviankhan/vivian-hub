@@ -26,11 +26,13 @@ const page = await ctx.newPage()
 page.on('pageerror', e => { fail++; console.log('  FAIL page error:', e.message) })
 await page.clock.install({ time: new Date(2026, 11, 10, 9, 0) })
 let playing = true
+let unreachable = false
 await page.route('https://api.listenbrainz.org/**', route => {
   const u = route.request().url()
   const ms = (h, m) => Math.floor(new Date(2026, 11, 10, h, m).getTime() / 1000)
+  if (unreachable && u.includes('/playing-now')) return route.fulfill({ status: 503, body: 'offline' })
   const body = u.includes('/playing-now')
-    ? { payload: { count: playing ? 1 : 0, playing_now: playing, listens: playing ? [{ playing_now: true, track_metadata: { artist_name: 'Mitski', track_name: 'Nobody' } }] : [] } }
+    ? { payload: { count: 1, playing_now: playing, listens: [{ playing_now: true, track_metadata: { artist_name: 'Mitski', track_name: 'Nobody' } }] } }
     : { payload: { count: 2, listens: [
       { listened_at: ms(8, 44), track_metadata: { artist_name: 'Lorde', track_name: 'Ribs' } },
       { listened_at: ms(8, 40), track_metadata: { artist_name: 'Lorde', track_name: 'Royals' } },
@@ -103,11 +105,22 @@ await page.getByTestId('feel-kept-done').click()
 await page.locator('[data-testid="feel-sheet"] .mind-link').last().click(); await page.waitForTimeout(250)
 
 console.log('— after it ends —')
+await card.locator('.np-main').click()
 playing = false
 await page.clock.fastForward(31000); await page.waitForTimeout(800)
-ok('the newest song in the record shows as just played', /Just played/i.test(await card.innerText().catch(() => '')) && /Ribs/.test(await card.innerText().catch(() => '')), await card.innerText().catch(() => 'no card'))
+ok('no floating song when the provider says playback stopped', await card.count() === 0)
+ok('the rating already open stays on the original song', await page.getByTestId('feel-sheet').isVisible() && /Nobody/.test(await page.getByTestId('feel-sheet').innerText()))
+await page.locator('[data-testid="feel-sheet"] .mind-link').last().click()
+playing = true
+await page.clock.fastForward(31000); await page.waitForTimeout(800)
+ok('the card returns on a confirmed new live response', await card.isVisible())
+unreachable = true
+await page.clock.fastForward(31000); await page.waitForTimeout(800)
+ok('a failed live lookup clears the previously reported track', await card.count() === 0)
+unreachable = false
+await page.clock.fastForward(31000); await page.waitForTimeout(800)
 await card.locator('.np-x').click(); await page.waitForTimeout(200)
-ok('× hides it', await page.getByTestId('now-playing').count() === 0)
+ok('× hides it', await card.count() === 0)
 
 console.log('— from the songs lane —')
 await page.locator('[data-testid="layer-handle"]').click(); await page.waitForTimeout(250)

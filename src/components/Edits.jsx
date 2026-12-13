@@ -4,6 +4,16 @@
 
 const EDIT_LOG = [
   {
+    date: '2026-12-12',
+    summary: 'Timers, past events, and what is playing now',
+    changes: [
+      'Give a one-off task a start time and choose Run until I tap End now. Today keeps counting until you end it without shifting the rest of your day.',
+      'Moving an event into time that has already ended checks it off. An overdue task you have not rescheduled stays open.',
+      'Now Playing shows live playback only. Finished listens stay in Songs, and opening a rating still lets you finish it after the song ends.',
+      'With named iPhone Shortcuts, Bloom can ask what a session in ChatGPT, Claude, or WhatsApp was for when you return. It measures app use, not call or browser activity.',
+    ],
+  },
+  {
     date: '2026-12-11',
     summary: 'One way to schedule tasks and one way to check in',
     changes: [

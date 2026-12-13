@@ -1,5 +1,5 @@
 // When does adding a task mean "this already happened"? (src/lib/alreadyOver.js)
-import { isAlreadyOver, endMins } from '../src/lib/alreadyOver.js'
+import { isAlreadyOver, endMins, shouldBackfillSchedule } from '../src/lib/alreadyOver.js'
 
 let pass = 0, fail = 0
 const eq = (name, got, want) => {
@@ -30,6 +30,19 @@ eq('no date (an Inbox task)', isAlreadyOver({ date: null, time: '09:00' }, now),
 eq('nothing at all', isAlreadyOver(null, now), false)
 eq('end of a 9:00 + 90 min task', endMins({ time: '09:00', durationMins: 90 }), 630)
 eq('seconds in the time are fine', endMins({ time: '09:00:00', durationMins: 30 }), 570)
+
+const item = { id:'c-event', date:today, time:'15:00', durationMins:45, done:false }
+eq('move to elapsed time backfills', shouldBackfillSchedule(item, { time:'09:00' }, now), true)
+eq('move to still-in-progress time leaves it open', shouldBackfillSchedule(item, { time:'12:00' }, now), false)
+eq('move onto yesterday backfills', shouldBackfillSchedule(item, { date:'2026-12-01' }, now), true)
+eq('moving a block never backfills', shouldBackfillSchedule({ ...item, block:true }, { time:'09:00' }, now), false)
+eq('open-ended task requires End now', shouldBackfillSchedule({ ...item, openEndedTimer:{} }, { time:'09:00' }, now), false)
+eq('moving a completed task does not log again', shouldBackfillSchedule({ ...item, done:true }, { time:'09:00' }, now), false)
+eq('editing notes does not infer a past uncompleted task happened', shouldBackfillSchedule({ ...item, time:'09:00:00' }, { time:'09:00', description:'new note' }, now), false)
+eq('do not backfill until last extra slot ends', shouldBackfillSchedule({ ...item, extraSlots:[{time:'13:00'}] }, { time:'09:00' }, now), false)
+const midnight = new Date(2026, 11, 2, 0, 10)
+eq('last night still running after midnight', isAlreadyOver({date:'2026-12-01',time:'23:45',durationMins:45}, midnight), false)
+eq('last night ended after midnight but before now', isAlreadyOver({date:'2026-12-01',time:'23:45',durationMins:20}, midnight), true)
 
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

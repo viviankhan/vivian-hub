@@ -159,30 +159,41 @@ export function useMindWatch({
     return () => { clearInterval(id); document.removeEventListener('visibilitychange', onVis) }
   }, [musicReady, syncMusic])
   const music = useMemo(() => musicByDay(plays), [plays])
-  // The song playing now, or the one that just ended: asked of ListenBrainz
-  // every half minute while Bloom is on screen (lib/music.js pickNowPlaying),
-  // so the now-playing card can show it and you can say how it felt.
+  // Use only ListenBrainz's live endpoint for the Now Playing card. The
+  // separate history sync still populates the Songs lane.
   const [nowSong, setNowSong] = useState(null)
   const nowSongRef = useRef(null)
   useEffect(() => {
-    if (!lbUser) { setNowSong(null); nowSongRef.current = null; return }
-    let alive = true, busy = false
+    const show = song => { nowSongRef.current = song; setNowSong(song) }
+    show(null)
+    if (!lbUser) return
+    let alive = true, request = null
     const check = async () => {
-      if (busy || document.hidden) return
-      busy = true
+      if (request || document.hidden) return
+      const controller = new AbortController()
+      request = controller
+      const timeout = setTimeout(() => controller.abort(), 8000)
       try {
-        const got = await fetchNowPlaying({ user: lbUser })
-        if (!alive || (got.error && !got.playing && !got.latest)) return
-        const next = pickNowPlaying({ playing: got.playing, latest: got.latest, prev: nowSongRef.current, now: Date.now() })
-        nowSongRef.current = next
-        setNowSong(next)
-      } finally { busy = false }
+        const got = await fetchNowPlaying({ user: lbUser, signal: controller.signal })
+        if (!alive || request !== controller) return
+        show(pickNowPlaying({ playing: got.playing, prev: nowSongRef.current }))
+      } finally {
+        clearTimeout(timeout)
+        if (request === controller) request = null
+      }
     }
     check()
     const id = setInterval(check, 30000)
-    const onVis = () => { if (!document.hidden) check() }
+    const onVis = () => {
+      if (document.hidden) {
+        const previous = request
+        request = null
+        previous?.abort()
+        setNowSong(null)
+      } else check()
+    }
     document.addEventListener('visibilitychange', onVis)
-    return () => { alive = false; clearInterval(id); document.removeEventListener('visibilitychange', onVis) }
+    return () => { alive = false; request?.abort(); clearInterval(id); document.removeEventListener('visibilitychange', onVis) }
   }, [lbUser])
   // How each play felt (lib/songFeel.js), kept in the synced blob.
   const songFeels = useMemo(() => normalizeFeels(mind?.songFeels), [mind?.songFeels])
@@ -713,9 +724,9 @@ export function useMindWatch({
         // sits on the timeline inside whatever it was part of (a sub-task of
         // Work, or beside the task it overlapped), not off in a separate log.
         const d = new Date(appAsk.s), hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-        const span = Math.max(appAsk.mins, Math.round((appAsk.e - appAsk.s) / 60000))
-        if (addTask) addTask({ id: 'c-app-' + Math.floor(appAsk.s / 60000).toString(36), text: what, date: dayKeyOf(appAsk.s), time: hhmm, durationMins: Math.max(5, span), cat: '', done: true, description: `In ${appAsk.app}, ${hm(appAsk.mins)} of use`, createdAt: new Date().toISOString() })
-        else addTimeLog({ id: 'app-' + Math.floor(appAsk.s / 60000).toString(36), date: dayKeyOf(appAsk.s), mins: appAsk.mins, cat: '', title: `${what} · ${appAsk.app}`, what, app: appAsk.app, via: 'app', startMs: appAsk.s, endMs: appAsk.e })
+        const appId = Math.floor(appAsk.s / 60000).toString(36) + '-' + encodeURIComponent(appAsk.app)
+        if (addTask) addTask({ id: 'c-app-' + appId, text: what, date: dayKeyOf(appAsk.s), time: hhmm, durationMins: appAsk.mins, cat: '', done: true, description: `In ${appAsk.app}, ${appAsk.estimated ? 'about ' : ''}${hm(appAsk.mins)} of app use`, createdAt: new Date().toISOString() })
+        else addTimeLog({ id: 'app-' + appId, date: dayKeyOf(appAsk.s), mins: appAsk.mins, cat: '', title: `${what} · ${appAsk.app}`, what, app: appAsk.app, via: 'app', startMs: appAsk.s, endMs: appAsk.e })
         saveMind(m => ({ ...m, appLabels: { ...(m.appLabels || {}), [appAsk.app]: { ...((m.appLabels || {})[appAsk.app] || {}), [what]: (((m.appLabels || {})[appAsk.app] || {})[what] || 0) + 1 } }, answered: { ...m.answered, ...Object.fromEntries(appAsk.keys.map(k => [k, Date.now()])) } }))
       }}
       onSkip={() => markAnswered(appAsk.keys)}
@@ -830,7 +841,7 @@ function AppAskSheet({ ask, before, onSave, onSkip, onLater, onNever }) {
     <div className="mind-scrim">
       <div className="mind-sheet" role="dialog" aria-label="What was that for?" data-testid="app-ask">
         <div className="mind-kicker">{fmtClock(ask.s)} – {fmtClock(ask.e)}</div>
-        <div className="mind-title">{hm(ask.mins)} in {ask.app}. {video ? 'What were you watching?' : 'What was it for?'}</div>
+        <div className="mind-title">{ask.estimated ? 'About ' : ''}{hm(ask.mins)} in {ask.app}. {video ? 'What were you watching?' : 'What was it for?'}</div>
         <div className="mind-sub">{ai ? 'Name the task (MCAT review, lab planning, writing…) and the time is logged under it.' : 'A few words and the time is logged under it, so it shows up in search and in your hours.'}</div>
         {before.length > 0 && (
           <div className="rail-emos" style={{ marginTop: 10 }}>

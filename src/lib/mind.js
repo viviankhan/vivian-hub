@@ -130,7 +130,7 @@ export function missedTasks(tasks, { now = Date.now(), graceMins = 30, studyWord
   const oldest = now - 36 * 3600000
   const out = []
   for (const t of tasks || []) {
-    if (!t || t.done || t.block || !Number.isFinite(t.startMs)) continue
+    if (!t || t.done || t.block || t.openTimer || !Number.isFinite(t.startMs)) continue
     const end = Number.isFinite(t.endMs) ? t.endMs : t.startMs + 30 * 60000
     if (end + graceMins * 60000 > now || end < oldest) continue
     out.push({ ...t, endMs: end, study: isStudy(t, studyWords) })
@@ -263,24 +263,38 @@ export function bodyAskFor({ today, now = Date.now(), checkins = [], phone = nul
 // recipe. So when a stretch of a quarter of an hour or more in one app has
 // just ended, Bloom asks once, and the answer is logged as time with a name.
 //   sessions: appSessions()   answered: mind.answered
-// → { key, keys, app, s, e, mins } | null. The most recent unasked stretch
-// that ended 2 minutes to 3 hours ago; at most five asks a day.
+// Direct leave signals can be shown on return to Bloom. Without a leave
+// signal, wait for the inferred end to settle; it is not a confirmed close.
+// Keep ordinary-app prompts at 15 minutes. Only reliably ended AI and
+// WhatsApp app sessions qualify at five minutes (not proof of a call).
+const focusedApp = app => /^(?:claude|chatgpt|whatsapp)(?:\s|$)/i.test(app)
 export function appAskFor({ today, now = Date.now(), sessions = [], answered = {}, rules = DEFAULT_MIND_RULES, minMins = 15 } = {}) {
   if (rules.askApps === false || !today) return null
   const asked = Object.keys(answered || {}).filter(k => k.startsWith(`app:${today}:`))
   if (asked.includes(`app:${today}:off`) || asked.length >= 5) return null
-  // Back-to-back uses of one app (gaps under five minutes) are one stretch.
-  const runs = []
-  for (const x of [...(sessions || [])].filter(x => x.app && x.e > now - 6 * 3600000).sort((a, b) => a.s - b.s)) {
-    const last = runs.filter(r => r.app === x.app).at(-1)
-    if (last && x.s - last.e <= 5 * 60000) { last.e = Math.max(last.e, x.e); last.ms += x.e - x.s; continue }
-    runs.push({ app: x.app, s: x.s, e: x.e, ms: x.e - x.s })
+  // Merge nearby uses of the same app only, without counting overlapped minutes twice.
+  const runs = [], lastByApp = new Map()
+  for (const x of [...(sessions || [])].filter(x => x.app && Number.isFinite(x.s) && Number.isFinite(x.e) && x.s < x.e && x.e > now - 6 * 3600000).sort((a, b) => a.s - b.s)) {
+    const last = lastByApp.get(x.app)
+    if (last && x.s - last.e <= 5 * 60000) {
+      last.ms += Math.max(0, x.e - Math.max(last.e, x.s))
+      if (x.e >= last.e) last.reportedClose = !!x.reportedClose
+      last.e = Math.max(last.e, x.e)
+      last.exact &&= !!x.exact
+      continue
+    }
+    const run = { app: x.app, s: x.s, e: x.e, ms: x.e - x.s, exact: !!x.exact, reportedClose: !!x.reportedClose }
+    runs.push(run); lastByApp.set(x.app, run)
   }
-  const pick = runs.filter(r => r.ms >= minMins * 60000 && now - r.e >= 2 * 60000 && now - r.e <= 3 * 3600000)
+  const pick = runs.filter(r => {
+    const paired = r.exact && r.reportedClose
+    const threshold = paired && focusedApp(r.app) ? Math.min(minMins, 5) : minMins
+    return r.ms >= threshold * 60000 && now - r.e >= (paired ? 0 : 2 * 60000) && now - r.e <= 3 * 3600000
+  })
     .map(r => ({ ...r, key: `app:${today}:${r.app}:${Math.floor(r.s / 60000)}` }))
     .filter(r => !(r.key in (answered || {})))
     .sort((a, b) => b.e - a.e)[0]
-  return pick ? { key: pick.key, keys: [pick.key], app: pick.app, s: pick.s, e: pick.e, mins: Math.round(pick.ms / 60000) } : null
+  return pick ? { key: pick.key, keys: [pick.key], app: pick.app, s: pick.s, e: pick.e, mins: Math.round(pick.ms / 60000), estimated: !pick.exact || !pick.reportedClose } : null
 }
 
 const list = (names) => (names.length <= 2 ? names.join(' and ') : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`)

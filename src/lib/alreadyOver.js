@@ -39,8 +39,26 @@ export function isAlreadyOver(task, now = new Date()) {
   const date = task && task.date
   if (!date) return false
   const today = dayKeyOf(now)
-  if (date < today) return true
   if (date > today) return false
   const end = endMins(task)
-  return end != null && end <= now.getHours() * 60 + now.getMinutes()
+  if (end == null) return date < today
+  const [y, m, d] = date.split('-').map(Number)
+  return new Date(y, m - 1, d, 0, end).getTime() <= now.getTime()
+}
+
+
+// Only an explicit scheduling change means "log this as having happened".
+// Viewing a past date, moving other tasks as a side effect, and editing a
+// title or note must not check off an old unfinished task.
+export function shouldBackfillSchedule(before, changes, now = new Date()) {
+  if (!before?.id || before.done) return false
+  const next = { ...before, ...changes }
+  if (next.block || next.openEndedTimer || next.done) return false
+  const slots = task => (Array.isArray(task.extraSlots) ? task.extraSlots : [])
+    .map(s => [minsOf(s?.time), Number(s?.durationMins) || 0]).sort((a,b) => a[0]-b[0] || a[1]-b[1])
+  const moved = (before.date || null) !== (next.date || null)
+    || minsOf(before.time) !== minsOf(next.time)
+    || (Number(before.durationMins) || 0) !== (Number(next.durationMins) || 0)
+    || JSON.stringify(slots(before)) !== JSON.stringify(slots(next))
+  return moved && isAlreadyOver(next, now)
 }

@@ -202,15 +202,12 @@ export async function fetchListens({ user, from = 0, maxPages = 10, fetchImpl = 
 // ListenBrainz also says what is playing at this moment, by username alone:
 //   GET https://api.listenbrainz.org/1/user/<name>/playing-now
 //   → { payload: { count, playing_now, listens: [{ track_metadata: { … } }] } }
-// at most one song, with no listened_at. Spotify's link to ListenBrainz does
-// not always send this, so the newest song in the record counts too while it
-// is fresh. The record only gets a song after it ends, sometimes minutes
-// later, so "fresh" is 45 minutes from when the song started: at 12 the card
-// went away between songs and looked broken.
-export const JUST_PLAYED_MS = 45 * 60000
+// The live endpoint is ephemeral and explicitly labels active playback.
+// Historical listens never imply a song is still playing.
 export function parsePlayingNow(json) {
   const p = json && json.payload
   if (!p || !Array.isArray(p.listens)) return { song: null, error: json?.error || (json ? 'ListenBrainz sent something unexpected.' : 'No answer from ListenBrainz.') }
+  if (p.playing_now !== true) return { song: null }
   const l = p.listens[0]
   const artist = String(l?.track_metadata?.artist_name || '').trim(), track = String(l?.track_metadata?.track_name || '').trim()
   if (!artist || !track) return { song: null }
@@ -220,29 +217,21 @@ export function parsePlayingNow(json) {
   return { song: { artist, track, cover } }
 }
 
-// Which song the now-playing card shows.
-//   playing: parsePlayingNow().song (or null)   latest: the newest play in the record
-//   prev: what the card showed last time, so a song keeps the time it was first
-//   seen playing   now: ms
-// → { artist, track, cover, at, live } | null
-export function pickNowPlaying({ playing = null, latest = null, prev = null, now = Date.now() } = {}) {
-  if (playing) {
-    const same = prev && prev.live && trackKey(prev.artist, prev.track) === trackKey(playing.artist, playing.track)
-    return { artist: playing.artist, track: playing.track, cover: playing.cover || (same ? prev.cover : null) || null, at: same ? prev.at : now, live: true }
-  }
-  if (latest && Number.isFinite(latest.at) && now - latest.at <= JUST_PLAYED_MS && latest.at <= now + 60000) {
-    return { artist: latest.artist, track: latest.track, cover: latest.cover || null, at: latest.at, live: false }
-  }
-  return null
+// Keep the first-seen timestamp stable across polls of the same song.
+export function pickNowPlaying({ playing = null, prev = null, now = Date.now() } = {}) {
+  if (!playing) return null
+  const same = prev && prev.live && trackKey(prev.artist, prev.track) === trackKey(playing.artist, playing.track)
+  return { artist: playing.artist, track: playing.track, cover: playing.cover || (same ? prev.cover : null) || null, at: same ? prev.at : now, live: true }
 }
 
-export async function fetchNowPlaying({ user, fetchImpl = fetch } = {}) {
-  if (!user) return { song: null, error: 'Add your ListenBrainz username first.' }
-  let playing = { song: null }, latest = null, error = null
-  try { const res = await fetchImpl(`${LB_API}${encodeURIComponent(user)}/playing-now`); playing = parsePlayingNow(await res.json()) } catch { error = 'Couldn’t reach ListenBrainz.' }
-  if (playing.error) error = playing.error
-  if (!playing.song) {
-    try { const res = await fetchImpl(`${LB_API}${encodeURIComponent(user)}/listens?count=1`); const got = parseListens(await res.json()); if (!got.error) latest = got.plays[0] || null } catch { error = error || 'Couldn’t reach ListenBrainz.' }
+export async function fetchNowPlaying({ user, signal, fetchImpl = fetch } = {}) {
+  if (!user) return { playing: null, error: 'Add your ListenBrainz username first.' }
+  try {
+    const res = await fetchImpl(`${LB_API}${encodeURIComponent(user)}/playing-now`, { cache: 'no-store', signal })
+    if (res.ok === false) return { playing: null, error: 'Couldn’t reach ListenBrainz.' }
+    const got = parsePlayingNow(await res.json())
+    return { playing: got.song, error: got.error || null }
+  } catch {
+    return { playing: null, error: 'Couldn’t reach ListenBrainz.' }
   }
-  return { playing: playing.song, latest, error }
 }

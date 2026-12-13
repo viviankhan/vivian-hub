@@ -61,7 +61,10 @@ function relabel(rows) {
 export function appSessions(events) {
   const rows = (events || [])
     .filter(ev => ev && ev.kind === 'signal')
-    .map(ev => ({ ...parseSignal(ev.task_id), t: Date.parse(ev.at) }))
+    .map(ev => {
+      const signal = parseSignal(ev.task_id)
+      return { ...signal, t: Date.parse(ev.at), reportedClose: signal?.what === 'close' }
+    })
     .filter(r => r.what && Number.isFinite(r.t))
     .sort((a, b) => a.t - b.t)
   relabel(rows)
@@ -69,7 +72,7 @@ export function appSessions(events) {
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i]
     if (r.what !== 'open') continue
-    let end = null, exact = false
+    let end = null, exact = false, reportedClose = false
     // An app that reports its own "closed" runs until then, even while other
     // apps open over it: a show playing picture-in-picture is still on. So
     // look first for this app's own next event; only without a close of its
@@ -82,13 +85,13 @@ export function appSessions(events) {
       for (let j = i + 1; j < rows.length; j++) {
         const n = rows[j]
         if (n.app !== r.app) continue
-        if (n.what === 'close' && n.t - r.t <= CAP_CLOSED_MIN * MIN) { end = n.t; exact = true }
+        if (n.what === 'close' && n.t - r.t <= CAP_CLOSED_MIN * MIN) { end = n.t; exact = true; reportedClose = !!n.app && n.app === r.app && n.reportedClose }
         break
       }
     }
     for (let j = i + 1; end == null && j < rows.length; j++) {
       const n = rows[j]
-      if (n.what === 'close' && (n.app === r.app || !n.app || !r.app)) { end = n.t; exact = true; break }
+      if (n.what === 'close' && (n.app === r.app || !n.app || !r.app)) { end = n.t; exact = true; reportedClose = !!n.app && n.app === r.app && n.reportedClose; break }
       // The same app "opening" again a moment later is the flipped half of a pair, not a new app.
       if (n.what === 'open' && (n.app !== r.app || !r.app)) { end = n.t; break }
       if (n.what === 'open' && n.app === r.app) { end = n.t; break }
@@ -96,7 +99,7 @@ export function appSessions(events) {
     const cap = (exact ? CAP_CLOSED_MIN : CAP_MIN) * MIN
     if (end == null) end = r.t + GUESS_MIN * MIN
     else if (end - r.t > cap) { end = r.t + (exact ? cap : GUESS_MIN * MIN); exact = false }
-    out.push({ app: r.app, s: r.t, e: Math.max(end, r.t), exact })
+    out.push({ app: r.app, s: r.t, e: Math.max(end, r.t), exact, ...(exact && reportedClose ? { reportedClose: true } : {}) })
   }
   return out
 }

@@ -1,3 +1,4 @@
+import { currentOpenTimer } from '../lib/openEndedTask.js'
 import { useState, useEffect, useRef } from 'react'
 import { Icon } from './IconPicker.jsx'
 import AddItemModal from './AddItemModal.jsx'
@@ -155,7 +156,7 @@ export default function Calendar({ commitments, vacations, events, log, categori
   }
   const handleEdit = (commitment, reminderMins) => {
     const { id, ...changes } = commitment
-    if (updateCommitment) updateCommitment(id, changes)
+    if (updateCommitment) updateCommitment(id, changes, { backfillPast: true })
     setItemReminders(id, reminderMins)
     setEditing(null)
   }
@@ -270,6 +271,8 @@ export default function Calendar({ commitments, vacations, events, log, categori
   // its window has passed (today) or the whole day is over (a past day).
   const effectiveDone = (e, dateStr, dayBlocks) => {
     const key = e.isRecurring ? `${dateStr}_${e.id}` : e.id
+    const timer = currentOpenTimer(e.raw)
+    if (timer && timer.endAt == null) return false
     if (todos && key in todos) return !!todos[key]
     if (!e.isRecurring && e.done) return true
     const autoRoutine = e.routine && routineIdSet.has(e.routine)

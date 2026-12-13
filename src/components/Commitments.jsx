@@ -204,7 +204,7 @@ export default function Commitments({ commitments, addCommitment, updateCommitme
 
   const handleSaveEdit = (commitment, reminderMins) => {
     const { id, ...changes } = commitment
-    updateCommitment(id, changes)
+    updateCommitment(id, changes, { backfillPast: true })
     setItemReminders(id, reminderMins)
     setEditing(null)
   }
@@ -257,7 +257,7 @@ export default function Commitments({ commitments, addCommitment, updateCommitme
   const scheduledCount = (commitments||[]).filter(isFullyScheduled).length
 
   const handleSchedule = (id, changes) => {
-    updateCommitment(id, changes)
+    updateCommitment(id, changes, { backfillPast: true })
   }
 
   // Filter tabs: label, id, count, and an accent color when active.

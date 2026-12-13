@@ -1,3 +1,4 @@
+import { currentOpenTimer, newOpenTimer } from './lib/openEndedTask.js'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { InlineIcon } from './components/IconPicker.jsx'
 import {
@@ -103,7 +104,7 @@ import { loadInbox, inboxSnapshot, addToInbox, removeFromInbox, decide, INBOX_EV
 import { isInboxTask, publishInboxTasks } from './lib/inboxTasks.js'
 import { useTodoCatcher } from './lib/useTodoCatcher.js'
 import { inboxSinceOnChange, inboxCheer } from './lib/inboxWait.js'
-import { isAlreadyOver } from './lib/alreadyOver.js'
+import { isAlreadyOver, shouldBackfillSchedule } from './lib/alreadyOver.js'
 import { usualLeaveMins } from './lib/offWork.js'
 import { spotName, PLACE_NAMES_EVENT } from './lib/placeNames.js'
 import { InboxCard, DidYouDoSheet } from './components/LocationPanel.jsx'
@@ -1267,6 +1268,8 @@ export default function App() {
     for (const c of commitments) {
       const m = commitmentMeta[c.id] || {}
       if (c.date !== date || !c.time || !m.location?.lat || m.block) continue
+      const timer = currentOpenTimer({ ...c, openEndedTimer:m.openEndedTimer })
+      if (timer && timer.endAt == null) continue
       const startMs = at(c.time)
       out.push({ key: `${date}_${c.id}`, id: c.id, kind: 'commitment', date, time: c.time, title: c.text || 'Task', cat: c.cat || '', place: m.location,
         startMs, endMs: startMs + (c.durationMins || DEFAULT_TASK_MINS) * 60000, done: !!c.done })
@@ -1298,10 +1301,12 @@ export default function App() {
     for (const c of commitments) {
       if (c.date !== date || !c.time) continue
       const m = commitmentMeta[c.id] || {}
-      const startMs = at(c.time)
+      const timer = currentOpenTimer({ ...c, openEndedTimer:m.openEndedTimer })
+      const startMs = timer?.startAt ?? at(c.time)
       out.push({ key: `${date}_${c.id}`, id: c.id, kind: 'commitment', date, title: c.text || 'Task', cat: c.cat || '', catName: catName(c.cat), icon: m.icon || catIcon(c.cat),
         block: !!m.block, place: Number.isFinite(m.location?.lat) ? m.location : null,
-        startMs, endMs: startMs + (c.durationMins || DEFAULT_TASK_MINS) * 60000,
+        startMs, endMs: timer?.endAt ?? (startMs + (c.durationMins || DEFAULT_TASK_MINS) * 60000),
+        openTimer: !!timer && timer.endAt == null,
         hasRecord: !!c.done || c.id in completions, done: !!c.done || !!completions[c.id], auto: !!m.autoComplete || (!!m.routine && routineIdSet.has(m.routine)) })
     }
     const shifts = readDay('vivian_timeshift_' + date, {})
@@ -1321,7 +1326,7 @@ export default function App() {
     // effectiveDone). Bloom assumed those happened, so they are not misses.
     const blocks = out.filter(t => t.block)
     for (const t of out) {
-      if (t.block || t.hasRecord) continue
+      if (t.block || t.hasRecord || t.openTimer) continue
       if (!(t.auto || blocks.some(b => b.id !== t.id && t.startMs >= b.startMs && t.startMs < b.endMs))) continue
       // Not when the check-ins have you somewhere else for the whole of it (Today's effectiveDone).
       if (elsewhereDuring(placeStops, t.startMs, t.endMs, { ownPlace: t.place })) continue
@@ -1449,12 +1454,28 @@ export default function App() {
   // back to it, and every few minutes while it's on screen.
   useEffect(() => {
     if (loading || !placeHooksAvailable) return
-    let alive = true
-    const load = () => { if (document.visibilityState === 'visible') fetchPlaceEvents().then(rows => { if (alive) { setPlaceEvents(rows); setPlaceEventsRead(true) } }) }
-    load()
+    let alive = true, read = 0, retry
+    const load = () => {
+      if (document.visibilityState !== 'visible') return
+      const request = ++read
+      fetchPlaceEvents().then(rows => {
+        if (!alive || request !== read) return
+        setPlaceEvents(rows)
+        setPlaceEventsRead(true)
+        setMedNow(Date.now())
+      })
+    }
+    // An app's exit shortcut can arrive just after our foreground read.
+    const onReturn = () => {
+      clearTimeout(retry)
+      if (document.visibilityState !== 'visible') return
+      load()
+      retry = setTimeout(load, 6000)
+    }
+    onReturn()
     const t = setInterval(load, 5 * 60 * 1000)
-    document.addEventListener('visibilitychange', load)
-    return () => { alive = false; clearInterval(t); document.removeEventListener('visibilitychange', load) }
+    document.addEventListener('visibilitychange', onReturn)
+    return () => { alive = false; clearTimeout(retry); clearInterval(t); document.removeEventListener('visibilitychange', onReturn) }
   }, [loading])
 
   // ── Location arrival auto-start ──────────────────────────────
@@ -1993,7 +2014,7 @@ export default function App() {
   }, [])
 
   const addCommitment = useCallback(async (c, opts = {}) => {
-    const { description: desc0, note: noteIn, subtasks, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, fixed, recordValues, extraSlots, during, startExact: _shownExact, ...core } = c   // startExact: display-only (commitmentsView), never stored
+    const { description: desc0, note: noteIn, subtasks, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, fixed, recordValues, extraSlots, during, openEndedTimer, startExact: _shownExact, ...core } = c   // startExact: display-only (commitmentsView), never stored
     // Scheduling an item into time that's already over — a day that's gone, or
     // earlier today with its end already passed — means it happened: land it
     // already checked off (a real completion that counts toward progress),
@@ -2002,8 +2023,9 @@ export default function App() {
     // their snapshot's state).
     // A `note` ("Shifted from … — ran out of day") is kept as the task's description; the table has no column for it.
     const description = (desc0 && desc0.trim()) ? desc0 : (noteIn || desc0)
-    const backfillDone = !opts.silent && !block && !core.done && isAlreadyOver({ ...core, extraSlots })
-    if (backfillDone) core.done = true
+    const backfillDone = !opts.silent && !block && !openEndedTimer && !core.done && isAlreadyOver({ ...core, extraSlots })
+    if (openEndedTimer && openEndedTimer.endAt == null) core.done = false
+    else if (backfillDone) core.done = true
     try {
       const created = await dbAddCommitment(core)
       setCommitments_(prev => [created, ...prev])
@@ -2023,8 +2045,8 @@ export default function App() {
       // More time slots on the same day — the task was worked on in pieces
       // (e.g. 9–10 and 11–1). The row's own time is the first slot.
       const hasSlots = Array.isArray(extraSlots) && extraSlots.length > 0
-      const extra = { ...(hasCats ? { cats } : {}), ...(color ? { color } : {}), ...(icon ? { icon } : {}), ...(location ? { location } : {}), ...(startedAt ? { startedAt } : {}), ...(block ? { block: true } : {}), ...(routine ? { routine } : {}), ...(autoComplete ? { autoComplete: true } : {}), ...(typeof fixed === 'boolean' ? { fixed } : {}), ...(hasRecord ? { recordValues } : {}), ...(hasSlots ? { extraSlots } : {}), ...(cleanDuring(during).length ? { during: cleanDuring(during) } : {}) }
-      if ((description && description.trim()) || (subtasks && subtasks.length) || hasCats || color || icon || location || startedAt || block || routine || autoComplete || typeof fixed === 'boolean' || hasRecord || hasSlots || cleanDuring(during).length) {
+      const extra = { ...(openEndedTimer ? { openEndedTimer } : {}), ...(hasCats ? { cats } : {}), ...(color ? { color } : {}), ...(icon ? { icon } : {}), ...(location ? { location } : {}), ...(startedAt ? { startedAt } : {}), ...(block ? { block: true } : {}), ...(routine ? { routine } : {}), ...(autoComplete ? { autoComplete: true } : {}), ...(typeof fixed === 'boolean' ? { fixed } : {}), ...(hasRecord ? { recordValues } : {}), ...(hasSlots ? { extraSlots } : {}), ...(cleanDuring(during).length ? { during: cleanDuring(during) } : {}) }
+      if ((description && description.trim()) || (subtasks && subtasks.length) || hasCats || color || icon || location || startedAt || openEndedTimer || block || routine || autoComplete || typeof fixed === 'boolean' || hasRecord || hasSlots || cleanDuring(during).length) {
         setCommitmentMeta_(prev => {
           const next = { ...prev, [created.id]: { description: description || '', subtasks: backfillDone ? (subtasks || []).map(x => ({ ...x, done: true })) : (subtasks || []), ...extra } }
           setCommitmentMeta(next, prev).catch(reportSaveError)
@@ -2084,12 +2106,21 @@ export default function App() {
     markImportedAdopted(key, cid)
   }, [importedAdoptions, addCommitment, markImportedAdopted])
   const updateCommitment = useCallback(async (id, changes, opts = {}) => {
-    const { description, subtasks, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, fixed, recordValues, extraSlots, during, parked, inboxSince: _inboxSince, startExact: _shownExact, ...core } = changes   // startExact: display-only, never stored
+    const { description, subtasks, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, fixed, recordValues, extraSlots, during, parked, openEndedTimer: nextOpenTimer, inboxSince: _inboxSince, startExact: _shownExact, ...core } = changes   // startExact: display-only, never stored
     // Snapshot the prior values of exactly the fields being changed, so this
     // edit can be reversed later. Pure check-offs (only `done`) and pure subtask
     // check-offs (same subtask count) are skipped — they're not "edits".
     const beforeC = commitmentsRef.current.find(x => x.id === id) || {}
     const beforeMeta = commitmentMetaRef.current[id] || {}
+    let openEndedTimer = nextOpenTimer
+    if (openEndedTimer === undefined && beforeMeta.openEndedTimer && beforeMeta.openEndedTimer.endAt == null) {
+      if (block || core.durationMins > 0) openEndedTimer = null
+      else if ((core.date !== undefined && core.date !== beforeC.date) || (core.time !== undefined && core.time !== beforeC.time)) {
+        openEndedTimer = newOpenTimer({ ...beforeC, ...core })
+      }
+    }
+    const timerAfter = openEndedTimer !== undefined ? openEndedTimer : beforeMeta.openEndedTimer
+    if (timerAfter && timerAfter.endAt == null && core.done === true) delete core.done
     const coreKeys = Object.keys(core)
     const before = {}
     for (const k of coreKeys) if (k !== 'done') before[k] = beforeC[k] ?? null
@@ -2099,6 +2130,7 @@ export default function App() {
     if (color !== undefined)      before.color = beforeMeta.color ?? ''
     if (icon !== undefined)       before.icon = beforeMeta.icon ?? ''
     if (location !== undefined)   before.location = beforeMeta.location ?? ''
+    if (openEndedTimer !== undefined) before.openEndedTimer = beforeMeta.openEndedTimer ?? null
     if (fixed !== undefined) before.fixed = beforeMeta.fixed ?? null
     if (extraSlots !== undefined) before.extraSlots = Array.isArray(beforeMeta.extraSlots) ? beforeMeta.extraSlots : []
     const subLen = Array.isArray(subtasks) ? subtasks.length : null
@@ -2111,7 +2143,7 @@ export default function App() {
       (description !== undefined && (beforeMeta.description || '') !== (description || '')) ||
       (subLen !== null && subLen !== beforeSubLen) ||
       cats !== undefined || color !== undefined || icon !== undefined || location !== undefined ||
-      (fixed !== undefined && fixed !== beforeMeta.fixed) ||
+      (fixed !== undefined && fixed !== beforeMeta.fixed) || openEndedTimer !== undefined ||
       (extraSlots !== undefined && JSON.stringify(beforeMeta.extraSlots || []) !== JSON.stringify(extraSlots || []))
     try {
       if (Object.keys(core).length) {
@@ -2120,9 +2152,13 @@ export default function App() {
         // changed fields, so swapping the whole row in would blank the rest.
         setCommitments_(prev => prev.map(c => c.id===id ? { ...c, ...updated } : c))
       }
-      if (description !== undefined || subtasks !== undefined || cats !== undefined || color !== undefined || icon !== undefined || location !== undefined || startedAt !== undefined || block !== undefined || routine !== undefined || autoComplete !== undefined || fixed !== undefined || recordValues !== undefined || extraSlots !== undefined || during !== undefined || parked !== undefined || waitFrom !== undefined) {
+      if (description !== undefined || subtasks !== undefined || cats !== undefined || color !== undefined || icon !== undefined || location !== undefined || startedAt !== undefined || block !== undefined || routine !== undefined || autoComplete !== undefined || fixed !== undefined || recordValues !== undefined || extraSlots !== undefined || during !== undefined || parked !== undefined || openEndedTimer !== undefined || waitFrom !== undefined) {
         setCommitmentMeta_(prev => {
           const merged = { ...(prev[id] || {}) }
+          if (openEndedTimer !== undefined) {
+            if (openEndedTimer) merged.openEndedTimer = openEndedTimer
+            else delete merged.openEndedTimer
+          }
           if (waitFrom !== undefined) merged.inboxSince = waitFrom
           if (description !== undefined) merged.description = description
           if (subtasks !== undefined) merged.subtasks = subtasks
@@ -2188,7 +2224,7 @@ export default function App() {
       // Auto-complete the parent when all its subtasks are checked (and
       // un-complete it if one gets unchecked). Only kicks in when the item
       // actually has subtasks — a plain task is never forced done.
-      if (Array.isArray(subtasks) && subtasks.length > 0) {
+      if (Array.isArray(subtasks) && subtasks.length > 0 && !timerAfter) {
         const allDone = subtasks.every(s => s.done)
         setCommitments_(prev => {
           const cur = prev.find(x => x.id === id)
@@ -2649,6 +2685,8 @@ export default function App() {
     // auto-complete by time) pass the exact next value so the tap always flips
     // what's shown, not just the stored record.
     const nowDone = explicitNext === undefined ? !currentDone : !!explicitNext
+    const timer = isCommitment && commitmentMetaRef.current[id]?.openEndedTimer
+    if (nowDone && timer && timer.endAt == null && !opts.endedOpenTimer) return
     // Finished after waiting in the Inbox for days: the bigger celebration.
     if (nowDone && !currentDone && isCommitment && !commitmentMetaRef.current[id]?.block) {
       const cheer = inboxCheer(commitments.find(c => c.id === id), commitmentMetaRef.current[id])
@@ -2727,6 +2765,19 @@ export default function App() {
       deleteLogEntry(label, storageKey).catch(reportSaveError)
     }
   }, [completions, commitments, importedAdoptions, checkOffSubtasks])
+
+  // An intentional save into elapsed time should work from every editor,
+  // not just the new-task form and Inbox. Wait for the schedule save before
+  // recording the checkmark; automatic timeline moves never opt in.
+  const saveCommitmentSchedule = useCallback(async (id, changes, opts = {}) => {
+    const before = commitmentsRef.current.find(c => c.id === id)
+    const meta = commitmentMetaRef.current[id] || {}
+    const backfill = opts.backfillPast === true && !opts.silent && !isMedSync(id) && !completions[id]
+      && shouldBackfillSchedule(before && { ...before, ...meta }, changes)
+    const saved = await updateCommitment(id, changes, opts)
+    if (saved && backfill) await syncToggle(id, changes.text ?? before.text, changes.cat ?? before.cat, null, true)
+    return saved
+  }, [completions, updateCommitment, syncToggle])
 
   // Answers from "Did you take your meds?" (MedCheckSheet). "took" ticks the
   // dose; "now" ticks it and notes when you took it; "skip" marks it skipped
@@ -2808,13 +2859,8 @@ export default function App() {
       recordValues: commitmentMeta[c.id]?.recordValues ?? null,
     }))
     publishInboxTasks(list, {
-      schedule: (id, changes) => {
-        updateCommitment(id, changes)
-        if (changes?.date) clearMissed(id)
-        // Scheduled into time that's already over: it happened, so it lands
-        // checked off — the same rule as adding a new task (addCommitment).
-        const t = commitments.find(c => c.id === id)
-        if (t && !changes?.block && isAlreadyOver({ ...t, ...changes })) syncToggle(id, changes?.text || t.text, changes?.cat ?? t.cat, null, true)
+      schedule: async (id, changes) => {
+        if (await saveCommitmentSchedule(id, changes, { backfillPast: true }) && changes?.date) clearMissed(id)
       },
       // Finished without ever being scheduled: it lands on today, checked off.
       done: (t) => {
@@ -2824,7 +2870,7 @@ export default function App() {
       },
       remove: (id) => { deleteCommitment(id); clearMissed(id) },
     })
-  }, [commitments, commitmentMeta, completions, updateCommitment, syncToggle, deleteCommitment])
+  }, [commitments, commitmentMeta, completions, updateCommitment, saveCommitmentSchedule, syncToggle, deleteCommitment])
   // To-dos jotted while doing something else ("I need to order sunscreen" in a
   // routine step, a task's checklist, the Notes page) become saved tasks once
   // that step is finished, unless one already covers them (lib/useTodoCatcher.js).
@@ -2909,6 +2955,7 @@ export default function App() {
     startExact: !!placeByOcc[`${c.id}@${c.date}`],
     block: commitmentMeta[c.id]?.block ?? false,
     parked: commitmentMeta[c.id]?.parked ?? null,
+    openEndedTimer: commitmentMeta[c.id]?.openEndedTimer ?? null,
     routine: commitmentMeta[c.id]?.routine ?? null,
     autoComplete: commitmentMeta[c.id]?.autoComplete ?? false,
     fixed: commitmentMeta[c.id]?.fixed,
@@ -2924,7 +2971,7 @@ export default function App() {
     log, appendLog, notes, updateNotes,
     fcProgress, updateFcProgress, fcStudied, updateFcStudied,
     scheduled, addScheduledTask,
-    commitments: commitmentsView, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts,
+    commitments: commitmentsView, addCommitment, updateCommitment: saveCommitmentSchedule, deleteCommitment, moveCommitmentToThoughts,
     vacations, addVacation, deleteVacation,
     // The Calendar sees the user's own events plus the read-only spans from any
     // enabled subscribed calendars (Mom's family calendar, etc.). Editing/adding

@@ -1,7 +1,7 @@
 // src/components/NowPlaying.jsx
 // ─────────────────────────────────────────────────────────────
-// The song you're listening to, on Today, while it plays and for a few
-// minutes after it ends (lib/music.js pickNowPlaying). Tap it to give it stars
+// The song ListenBrainz says is playing now (lib/music.js pickNowPlaying).
+// Tap it to give it stars
 // and say what it did: soothed you, lifted your mood, agitated you, and so on,
 // with a note if you like (lib/songFeel.js). The same sheet opens from a song
 // in the listening sheet on the songs lane (components/DayLayers.jsx).
@@ -236,30 +236,28 @@ export function FeelSheet({ play, feel = null, live = false, onSave, onClose }) 
   )
 }
 
-// The card in the corner of Today. Hidden once you close it, until the next song.
+// The live card in the corner of Today. A rating stays on its chosen song.
 export default function NowPlaying({ song, feels = [], onRate }) {
   const prefs = useSongPrefs()
-  const [open, setOpen] = useState(false)
+  const [ratingSong, setRatingSong] = useState(null)
   const [hidden, setHidden] = useState('')
-  if (!song) return null
-  const id = `${trackKey(song.artist, song.track)}@${song.at}`
-  const feel = feelFor(feels, song)
-  if (hidden === id && !open) return null
+  const id = song ? `${trackKey(song.artist, song.track)}@${song.at}` : ''
+  const feel = song ? feelFor(feels, song) : null
   return (
     <>
-      <div className={`np-card ${song.live ? 'live' : ''}`} data-testid="now-playing">
-        <button type="button" className="np-main" onClick={() => setOpen(true)} aria-label={`${song.live ? 'Playing now' : 'Just played'}: ${song.track} by ${song.artist}. Rate it`}>
+      {song && hidden !== id && <div className="np-card live" data-testid="now-playing">
+        <button type="button" className="np-main" onClick={() => setRatingSong(song)} aria-label={`Playing now: ${song.track} by ${song.artist}. Rate it`}>
           <Cover song={song} size={40} />
           <span className="np-what">
-            <span className="np-kicker">{song.live ? <><i className="np-eq" aria-hidden="true"><b /><b /><b /></i>Playing now</> : 'Just played'}</span>
+            <span className="np-kicker"><i className="np-eq" aria-hidden="true"><b /><b /><b /></i>Playing now</span>
             <b>{song.track}</b>
             <span>{song.artist}</span>
           </span>
           <span className={`np-rate ${feel ? 'done' : ''}`} data-testid="now-playing-rate">{feel ? feelLine(feel, prefs?.choices) : 'Rate'}</span>
         </button>
         <button type="button" className="np-x" aria-label="Hide until the next song" onClick={() => setHidden(id)}>×</button>
-      </div>
-      {open && <FeelSheet play={song} feel={feel} live={song.live} onSave={(a) => onRate?.(song, a)} onClose={() => setOpen(false)} />}
+      </div>}
+      {ratingSong && <FeelSheet play={ratingSong} feel={feelFor(feels, ratingSong)} live={!!song && id === `${trackKey(ratingSong.artist, ratingSong.track)}@${ratingSong.at}`} onSave={a => onRate?.(ratingSong, a)} onClose={() => setRatingSong(null)} />}
     </>
   )
 }

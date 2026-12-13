@@ -3,7 +3,7 @@
 // read your answers (src/lib/moodLinks.js).
 import assert from 'node:assert/strict'
 import { FEELS, normalizeFeels, feelFor, setFeel, songTone, feelSummary, SAME_PLAY_MS } from '../src/lib/songFeel.js'
-import { parsePlayingNow, pickNowPlaying, fetchNowPlaying, JUST_PLAYED_MS, trackKey } from '../src/lib/music.js'
+import { parsePlayingNow, pickNowPlaying, fetchNowPlaying, trackKey } from '../src/lib/music.js'
 import { linkFactors, moodLinks, moodPoints } from '../src/lib/moodLinks.js'
 import { normalizeMind } from '../src/lib/mind.js'
 
@@ -68,26 +68,24 @@ assert.deepEqual(live1, { artist: 'Mitski', track: 'Nobody', cover: null, at: T,
 assert.equal(pickNowPlaying({ playing: { artist: 'Mitski', track: 'Nobody' }, prev: live1, now: T + 30000 }).at, T)
 // A new song starts its own time.
 assert.equal(pickNowPlaying({ playing: { artist: 'Mitski', track: 'Washing Machine Heart' }, prev: live1, now: T + 200000 }).at, T + 200000)
-// Nothing live: the newest song in the record, while it's fresh.
-const latest = { artist: 'Lorde', track: 'Ribs', at: T - 5 * MIN, cover: null }
-assert.deepEqual(pickNowPlaying({ latest, now: T }), { artist: 'Lorde', track: 'Ribs', cover: null, at: T - 5 * MIN, live: false })
-assert.equal(pickNowPlaying({ latest, now: T - 5 * MIN + JUST_PLAYED_MS + 1 }), null)
-assert.equal(pickNowPlaying({ now: T }), null)
-// A song that started half an hour ago still shows: the card must not vanish
-// between songs while the record catches up.
-assert.equal(pickNowPlaying({ latest, now: T - 5 * MIN + 30 * MIN })?.track, 'Ribs')
-assert.ok(JUST_PLAYED_MS >= 30 * MIN)
+// Recent history still belongs in the Songs lane, never the live card.
+const latest = { artist: 'Lorde', track: 'Ribs', at: T - MIN, cover: null }
+assert.equal(pickNowPlaying({ latest, prev: live1, now: T }), null)
+assert.equal(parsePlayingNow({ payload: { ...lbNow.payload, playing_now: false } }).song, null)
+assert.equal(parsePlayingNow({ payload: { listens: lbNow.payload.listens } }).song, null)
 
-// fetchNowPlaying asks for the record only when nothing is playing.
 const calls = []
-const fake = (answers) => async (url) => { calls.push(url); return { json: async () => answers(url) } }
-let got = await fetchNowPlaying({ user: 'viv', fetchImpl: fake(() => lbNow) })
+const fake = (answer) => async (url, opts) => { calls.push({url, opts}); return { json: async () => answer } }
+const signal = new AbortController().signal
+let got = await fetchNowPlaying({ user: 'viv', signal, fetchImpl: fake(lbNow) })
 assert.equal(got.playing.track, 'Nobody'); assert.equal(calls.length, 1)
-assert.match(calls[0], /\/1\/user\/viv\/playing-now$/)
+assert.match(calls[0].url, /\/1\/user\/viv\/playing-now$/)
+assert.equal(calls[0].opts.cache, 'no-store')
+assert.equal(calls[0].opts.signal, signal)
 calls.length = 0
-got = await fetchNowPlaying({ user: 'viv', fetchImpl: fake((u) => (u.includes('playing-now') ? { payload: { listens: [] } } : { payload: { listens: [{ listened_at: T / 1000, track_metadata: { artist_name: 'Lorde', track_name: 'Ribs' } }] } })) })
-assert.equal(got.playing, null); assert.equal(got.latest.track, 'Ribs'); assert.equal(calls.length, 2)
-assert.match(calls[1], /listens\?count=1$/)
+got = await fetchNowPlaying({ user: 'viv', fetchImpl: fake({ payload: { listens: [] } }) })
+assert.equal(got.playing, null); assert.equal(calls.length, 1)
+assert.ok((await fetchNowPlaying({ user: 'viv', fetchImpl: async () => ({ok:false, json:async () => lbNow}) })).error)
 got = await fetchNowPlaying({ user: 'viv', fetchImpl: async () => { throw new Error('offline') } })
 assert.ok(got.error); assert.equal(got.playing, null)
 assert.ok((await fetchNowPlaying({ user: '' })).error)
