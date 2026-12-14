@@ -2774,8 +2774,10 @@ export default function App() {
     const meta = commitmentMetaRef.current[id] || {}
     const backfill = opts.backfillPast === true && !opts.silent && !isMedSync(id) && !completions[id]
       && shouldBackfillSchedule(before && { ...before, ...meta }, changes)
+    const finishedTimer = !!before && !before.done && !completions[id] && !opts.silent
+      && !!meta.openEndedTimer && meta.openEndedTimer.endAt == null && changes.openEndedTimer?.endAt != null
     const saved = await updateCommitment(id, changes, opts)
-    if (saved && backfill) await syncToggle(id, changes.text ?? before.text, changes.cat ?? before.cat, null, true)
+    if (saved && (backfill || finishedTimer)) await syncToggle(id, changes.text ?? before.text, changes.cat ?? before.cat, null, true, { endedOpenTimer: finishedTimer })
     return saved
   }, [completions, updateCommitment, syncToggle])
 

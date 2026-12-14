@@ -1,14 +1,25 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { MomentSheet, momentValues } from './DayRail.jsx'
 import { isActive } from '../lib/wellness.js'
 import useVisibleViewport from './useVisibleViewport.js'
 
-export default function PromptCheckIn({ title, reason, pastAt, testId, saveId, checkInProps, onSave, onLater, onNever,
+export function SleepSheetClose({ onClose }) {
+  return <button type="button" className="sleep-sheet-close" aria-label="Close bedtime" data-testid="sleep-sheet-close" onClick={onClose}>×</button>
+}
+
+export default function PromptCheckIn({ title, reason, pastAt, testId, saveId, checkInProps, onSave, onLater, onNever, onClose,
   laterId, neverId, laterLabel = 'Not now', neverLabel = 'Not today', children, extra, allowEmpty, scrimClass = '' }) {
   const viewport = useVisibleViewport()
+  useEffect(() => {
+    if (!onClose) return
+    const key = e => { if (e.key === 'Escape') { e.preventDefault(); onClose() } }
+    document.addEventListener('keydown', key)
+    return () => document.removeEventListener('keydown', key)
+  }, [onClose])
   return (
     <div className={`mind-scrim ${scrimClass}`} style={viewport}>
-      <div className="mind-sheet check-in-sheet" role="dialog" aria-modal="true" aria-label={title} data-testid={testId}>
+      <div className={`mind-sheet check-in-sheet${onClose ? " sleep-check-in" : ""}`} role="dialog" aria-modal="true" aria-label={title} data-testid={testId}>
+        {onClose && <SleepSheetClose onClose={onClose} />}
         <div className="mind-kicker">Check-in</div>
         <div className="mind-title">{title}</div>
         {reason && <div className="mind-sub">{reason}</div>}

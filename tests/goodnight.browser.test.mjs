@@ -20,14 +20,14 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, {'Content-Type': TYPES[extname(file)] || 'application/octet-stream'}); res.end(readFileSync(file))
 })
 await new Promise(r => server.listen(4197, r))
-const browser = await chromium.launch()
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, args:['--no-sandbox'] } : {})
 let pass = 0, fail = 0
 const ok = (n, c, x='') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, x) } }
 const SHOTS = process.env.SHOTS || ''
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` }).catch(() => {}) }
 
-async function open({ hour = 22, minute = 56, mind = {}, plan = '', reducedMotion = 'no-preference' } = {}) {
-  const ctx = await browser.newContext({ viewport:{ width: 390, height: 844 }, deviceScaleFactor: SHOTS ? 2 : 1, serviceWorkers: 'block', reducedMotion })
+async function open({ hour = 22, minute = 56, mind = {}, plan = '', reducedMotion = 'no-preference', phone = false } = {}) {
+  const ctx = await browser.newContext({ viewport:{ width: 390, height: phone ? 667 : 844 }, deviceScaleFactor: SHOTS ? 2 : 1, serviceWorkers: 'block', reducedMotion, isMobile:phone, hasTouch:phone })
   const page = await ctx.newPage()
   page.on('pageerror', e => { fail++; console.log('  FAIL page error:', e.message) })
   await page.clock.install({ time: new Date(2026, 11, 9, hour, minute) })
@@ -180,7 +180,10 @@ console.log('\n— other times —')
   const c = await open()
   await begin(c.page)
   await c.page.keyboard.press('Escape'); await c.page.waitForTimeout(300)
-  ok('Escape on the recap is “Not tonight”: no coin for the day, and the thought is gone', !(await c.page.getByTestId('goodnight').isVisible()) && !(await c.page.getByTestId('rail-bang').isVisible()) && !(await read(c.page, 'wellness_mind'))?.badges?.['2026-12-09'])
+  ok('Escape closes without saving, keeping the sleep thought available', !(await c.page.getByTestId('goodnight').isVisible()) && (await c.page.getByTestId('rail-bang').isVisible()) && !(await read(c.page, 'wellness_mind'))?.badges?.['2026-12-09'] && !(await read(c.page, 'wellness_mind'))?.answered?.['goodnight:2026-12-09'])
+  await begin(c.page)
+  await c.page.getByTestId('goodnight-skip').click()
+  ok('Not tonight still dismisses the thought for tonight without giving a coin', !(await c.page.getByTestId('rail-bang').isVisible()) && !(await read(c.page, 'wellness_mind'))?.badges?.['2026-12-09'])
   await c.ctx.close()
   const s = await open({ mind: { rules: { ...OFF, wakeTime: '07:26', sleepShortcut: 'Bloom Sleep' } } })
   await begin(s.page)
@@ -204,6 +207,55 @@ console.log('\n— other times —')
   await r.page.mouse.move(350, 600); await r.page.clock.runFor(500); await r.page.waitForTimeout(300)
   ok('with reduced motion the coin stays still under the mouse', x === await tf(), `${x} | ${await tf()}`)
   await r.ctx.close()
+}
+
+console.log('\n— tap Close from every bedtime step on a short phone screen —')
+{
+  const {ctx, page} = await open({ phone:true, mind:{ rules:{
+    wakeTime:'07:26', sleepShortcut:'Bloom Sleep', askMissed:false, askCheckins:false,
+    askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false, care:false,
+  } } })
+  const icon = page.getByTestId('rail-bang'), close = page.getByRole('button', {name:'Close bedtime'})
+  const bedtime = page.getByTestId('goodnight'), checkin = page.getByTestId('nudge-sheet')
+  const snapshot = async () => ({ mind:await read(page, 'wellness_mind'), checkins:await read(page, 'wellness_checkins') })
+  const before = await snapshot()
+  await icon.tap()
+  ok('tapping Zzz offers a 44px Close target before filling in the check-in',
+    await checkin.isVisible() && (await close.boundingBox())?.height >= 44)
+  // A keyboard can shrink the visible viewport without changing the CSS vh.
+  await page.evaluate(() => {
+    Object.defineProperties(window.visualViewport, { height:{ configurable:true, value:310 }, offsetTop:{ configurable:true, value:48 } })
+    window.visualViewport.dispatchEvent(new Event('resize'))
+  })
+  await page.waitForFunction(() => document.querySelector('.sleep-check-in')?.closest('.mind-scrim')?.style.height === '310px')
+  const bounds = await close.boundingBox()
+  ok('Close stays on-screen when the visual viewport shrinks for a keyboard',
+    !!bounds && bounds.y >= 48 && bounds.y + bounds.height <= 358)
+  if (await close.isVisible()) await close.tap()
+  await page.evaluate(() => {
+    delete window.visualViewport.height
+    delete window.visualViewport.offsetTop
+    window.visualViewport.dispatchEvent(new Event('resize'))
+  })
+  ok('Close at the check-in returns to the Timeline and changes no records',
+    !(await checkin.isVisible()) && !(await bedtime.isVisible()) && await icon.isVisible() && JSON.stringify(await snapshot()) === JSON.stringify(before))
+  if (await icon.isVisible()) {
+    await icon.tap()
+    await page.getByTestId('nudge-skip').tap()
+    await close.tap()
+    ok('Close at the recap preserves the choice to reopen tonight (unlike Not tonight)',
+      !(await bedtime.isVisible()) && await icon.isVisible() && JSON.stringify(await snapshot()) === JSON.stringify(before))
+    await icon.tap()
+    await page.getByTestId('nudge-skip').tap()
+    await page.getByTestId('goodnight-go').tap()
+    const after = await snapshot()
+    ok('Sleep tight still has a separate Done action for the Shortcut',
+      (await page.getByTestId('goodnight-close').getAttribute('data-shortcut')) === 'Bloom Sleep')
+    await close.tap()
+    ok('Close leaves Sleep tight without a new write and stays on the Timeline',
+      !(await bedtime.isVisible()) && page.url().startsWith('http://localhost:4197/') && JSON.stringify(await snapshot()) === JSON.stringify(after))
+  }
+  await ctx.close()
 }
 
 await browser.close(); server.close()

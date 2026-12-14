@@ -12,17 +12,17 @@ function localDay(d = new Date()) {
   return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-')
 }
 
-export function TaskTimeFields({ start, end, onStart, onEnd, startAction, endAction, endInvalid, hideEnd = false, input = inputStyle }) {
+export function TaskTimeFields({ start, end, onStart, onEnd, startAction, endAction, endInvalid, endOptional = false, input = inputStyle }) {
   return (
     <div className="task-time-fields">
       <div>
         <div className="task-field-label"><span>Start</span>{startAction}</div>
         <TimeField value={start} onChange={onStart} style={input} aria-label="Start time" />
       </div>
-      {!hideEnd && <div>
-        <div className="task-field-label"><span>End</span>{endAction}</div>
+      <div>
+        <div className="task-field-label"><span>{endOptional ? 'End (optional)' : 'End'}</span>{endAction}</div>
         <TimeField value={end} onChange={onEnd} style={{ ...input, ...(endInvalid ? { borderColor: '#DC2626' } : {}) }} aria-label="End time" />
-      </div>}
+      </div>
     </div>
   )
 }

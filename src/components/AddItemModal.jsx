@@ -9,7 +9,7 @@ import { useState, useEffect, useRef, useLayoutEffect, Fragment } from 'react'
 import DateField from './DateField.jsx'
 import TimeField from './TimeField.jsx'
 import TaskSchedule, { TaskTimeFields } from './TaskSchedule.jsx'
-import { currentOpenTimer, newOpenTimer } from '../lib/openEndedTask.js'
+import { currentOpenTimer, finishOpenTimer, newOpenTimer } from '../lib/openEndedTask.js'
 import MiniCalendar from './MiniCalendar.jsx'
 import FocusMode from './FocusMode.jsx'
 import { nowProgress, taskProgress, splitTimePrefix } from '../lib/occurrences.js'
@@ -475,7 +475,6 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
   // duration. `manualDur` holds the length when there's no end time to derive
   // it from (e.g. a duration with no fixed start). The quick presets are
   // user-editable and stored per-device.
-  const [openEnded, setOpenEnded] = useState(() => !!existing?.openEndedTimer && existing.openEndedTimer.endAt == null)
   const [manualDur, setManualDur] = useState(existing?.durationMins ?? rec?.durationMins ?? presetDur ?? null)
   const [durText, setDurText]     = useState('')
   // More time frames on the same day — the same task done in pieces (9–10 and
@@ -708,16 +707,22 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
   const endNow = () => setEndTime(nowHHMM())
   // The effective length: a valid start→end span wins; otherwise a typed/tapped
   // duration (which also works with no start time set).
-  const openEndedAllowed = !!onSave && !repeatOn && !isRecEdit && !block && !existing?.done
-  const timerEnabled = openEndedAllowed && openEnded
-  const durationMins = timerEnabled || endInvalid ? null : (spanDur || manualDur)
+  const existingTimer = currentOpenTimer({ ...existing, date, time })
+  const durationMins = endInvalid ? null : (spanDur || manualDur)
+  // A dated, flexible one-off task with an empty End is already open-ended.
+  // Keep fixed appointments, medications, and old records as point events.
+  const timerEnabled = !!onSave && !repeatOn && !isRecEdit && !block && !isMed && !existing?.done
+    && !isFixed({ fixed, tag: effectiveCats[0] }) && !!date && !!time && !endTime && !durationMins
+    && !extraSlots.some(x => x.start) && (date >= localTodayStr() || !!existingTimer)
+    && (!existing || !!existingTimer || existing.date !== date || existing.time?.slice(0,5) !== time.slice(0,5) || existing.durationMins > 0)
+  const onEndChange = value => { setEndTime(value); if (!value) setManualDur(null) }
   // Date is optional — a task with no date is a valid "unscheduled" commitment
   // (used by the Commitments tab). Today/Calendar preset or lock the date.
   // A weekly repeat needs at least one weekday chosen.
   const repeatInvalid = repeatFreq === 'weekly' && repeatDays.length === 0
   // Extra time frames only apply to a one-off task with a start time (a series
   // keeps a single time per occurrence).
-  const slotsAllowed = !!onSave && !repeatOn && !!time && !timerEnabled
+  const slotsAllowed = !!onSave && !repeatOn && !!time
   const slotInvalid = (sl) => !!(sl.start && sl.end && !diffMinutes(sl.start, sl.end))
   const anySlotInvalid = slotsAllowed && extraSlots.some(slotInvalid)
   const addSlot = () => setExtraSlots(prev => {
@@ -743,7 +748,7 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
         .map(x => ({ time: x.start, durationMins: diffMinutes(x.start, x.end) || null }))
         .sort((a, b) => a.time.localeCompare(b.time))
     : []
-  const canSave = !!label.trim() && !endInvalid && !repeatInvalid && !anySlotInvalid && (!timerEnabled || (!!date && !!time && (date >= localTodayStr() || !!currentOpenTimer({ ...existing, date, time }))))
+  const canSave = !!label.trim() && !endInvalid && !repeatInvalid && !anySlotInvalid
 
   // Quick-set / manual: record the length. When there's a start time we also
   // fill the end from it; with no start we just remember the duration.
@@ -953,6 +958,11 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
     const base = existing
       ? { ...existing }
       : { id: 'c-' + Date.now(), prepMin: null, person: null, done: false, createdAt: new Date().toISOString() }
+    const finishAt = existingTimer?.endAt == null && existingTimer && endTime && spanDur
+      ? Date.parse(date + 'T' + time.slice(0,5) + ':00') + spanDur * 60000
+      : null
+    const finishedTimer = finishAt != null && finishAt <= Date.now()
+      ? finishOpenTimer({ ...existing, date, time }, finishAt) : null
     const commitment = {
       ...base,
       text: label.trim(),
@@ -983,8 +993,9 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
       during: cleanDuring([...during, duringDraft]),
       extraSlots: savedSlots(),
       openEndedTimer: timerEnabled
-        ? currentOpenTimer({ ...existing, date, time }) ?? newOpenTimer({ date, time })
+        ? existingTimer ?? newOpenTimer({ date, time })
         : existing?.openEndedTimer?.endAt != null ? undefined : existing?.openEndedTimer ? null : undefined,
+      ...(finishedTimer || {}),
     }
     setItemSound(commitment.id, sound)
     // null → use global defaults; otherwise this item's own lead-minute list.
@@ -1200,21 +1211,13 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
     // Time
     time: (
       <DetailRow icon={<ClockIcon />}
-        text={time ? [`${fmt12(time)}${timerEnabled ? ' · Until I end it' : endTime && durationMins ? ' – '+fmt12(endTime) : ''}`, ...(slotsAllowed ? extraSlots.filter(x => x.start).map(x => `${fmt12(x.start)}${x.end && !slotInvalid(x) ? ' – '+fmt12(x.end) : ''}`) : [])].join(', ') : (durationMins ? `${prettyDur(durationMins)} · no start time` : 'Add a time')}
+        text={time ? [`${fmt12(time)}${timerEnabled ? ' · No end time' : endTime && durationMins ? ' – '+fmt12(endTime) : ''}`, ...(slotsAllowed ? extraSlots.filter(x => x.start).map(x => `${fmt12(x.start)}${x.end && !slotInvalid(x) ? ' – '+fmt12(x.end) : ''}`) : [])].join(', ') : (durationMins ? `${prettyDur(durationMins)} · no start time` : 'Add a time')}
         textMuted={!time && !durationMins}
         open={expanded==='time'} onClick={() => toggleRow('time')}>
-        {openEndedAllowed && (
-          <label style={{ display:'flex', alignItems:'center', gap:8, marginBottom:10, fontSize:13, fontWeight:650 }}>
-            <input type="checkbox" checked={timerEnabled} onChange={e => {
-              setOpenEnded(e.target.checked)
-              if (e.target.checked) { setEndTime(''); setManualDur(null); setDurText('') }
-            }} /> Run until I tap End now
-          </label>
-        )}
-        <TaskTimeFields start={time} end={endTime} onStart={onStartChange} onEnd={timerEnabled ? undefined : setEndTime} hideEnd={timerEnabled}
-          endInvalid={endInvalid} input={inp}
+        <TaskTimeFields start={time} end={endTime} onStart={onStartChange} onEnd={onEndChange}
+          endInvalid={endInvalid} endOptional={!!onSave && !repeatOn && !isRecEdit && !block && !isMed && !isFixed({ fixed, tag: effectiveCats[0] })} input={inp}
           startAction={canStartNow && <button type="button" className="task-clock-action" onClick={startNow}>Start now</button>}
-          endAction={!timerEnabled && canEndNow && <button type="button" className="task-clock-action" onClick={endNow}>End now</button>} />
+          endAction={canEndNow && <button type="button" className="task-clock-action" onClick={endNow}>End now</button>} />
         {/* More time frames — the same task, done again later in the day. */}
         {slotsAllowed && extraSlots.map((sl, i) => (
           <div key={sl.key} data-extra-slot style={{ display:'flex', gap:8, marginBottom:8, alignItems:'flex-end' }}>
@@ -1240,9 +1243,8 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
           </button>
         )}
         {timerEnabled && <div style={{ fontSize:11, color:'var(--muted)', marginTop:8 }}>
-          {date && time ? 'The scheduled timer keeps counting until you tap End now on Today.' : 'Choose a day and a start time. No end time is needed.'}
+          Leave End empty to keep the task running. Set an end time or tap End now to finish.
         </div>}
-        {!timerEnabled && <>
         {/* Duration presets + a manual entry. Presets fill the length (and
             the end time, when a start is set); the field takes anything
             like "90", "1h30", "45 min". Both work with or without a start. */}
@@ -1298,7 +1300,6 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
             : durationMins ? `${prettyDur(durationMins)} long${overnight ? ` · ends ${fmt12(endTime)} the next day` : ''}${!time ? ' · add a start time to place it on the timeline' : ''}${savedSlots().length ? ` · ${prettyDur(durationMins + savedSlots().reduce((n, x) => n + (x.durationMins || 0), 0))} across all times` : ''}`
             : 'Tap a preset or type a length. Add a start time to also set the end.'}
         </div>
-        </>}
       </DetailRow>
     ),
     // Record details — the fields a record label asks for. Tag a task with a

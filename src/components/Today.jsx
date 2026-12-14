@@ -1042,9 +1042,8 @@ function AnytimeCard({ tasks, categories, isDoneOf, onToggle, onOpen, onManage, 
   )
 }
 
-// Render open-ended run cards outside the timeline's folding and overlap
-// rules. Only this card re-renders each second while its timer is running.
-function OpenEndedTimerCard({ task, onEnd, busy }) {
+// Count in the task's own timeline row, without re-rendering the rest of the day.
+function OpenEndedTimerLine({ task, onEnd, busy }) {
   const start = task.openEndedTimer.startAt
   const [clock, setClock] = useState(Date.now)
   useEffect(() => {
@@ -1062,12 +1061,9 @@ function OpenEndedTimerCard({ task, onEnd, busy }) {
   if (clock < start) return null
   return (
     <section data-testid="open-ended-timer" aria-label={`Running timer: ${task.text}`}
-      style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:10, padding:'10px 12px', marginBottom:8, borderRadius:12, background:'var(--surface, white)', border:'1px solid var(--border)' }}>
-      <div style={{ minWidth:0 }}>
-        <strong>{task.text}</strong><br />
-        <small>Running · {fmtLeft(clock - start)}</small>
-      </div>
-      <button type="button" disabled={busy} onClick={onEnd}
+      style={{ display:'flex', justifyContent:'space-between', alignItems:'center', flexWrap:'wrap', gap:7, margin:'5px 0 1px' }}>
+      <span style={{ color:'var(--teal)', fontSize:12, fontWeight:700, fontVariantNumeric:'tabular-nums' }}>Running · {fmtLeft(clock - start)}</span>
+      <button type="button" disabled={busy} onClick={event=>{ event.stopPropagation(); onEnd() }}
         style={{ minHeight:44, flexShrink:0, padding:'0 12px', border:0, borderRadius:9, color:'white', background:'var(--teal)', fontWeight:700 }}>
         {busy ? 'Saving…' : 'End now'}
       </button>
@@ -1076,7 +1072,7 @@ function OpenEndedTimerCard({ task, onEnd, busy }) {
 }
 
 const durLabelForOverlap = mins => mins < 60 ? `${mins}m` : `${Math.floor(mins/60)}h${mins%60 ? ` ${mins%60}m` : ''}`
-function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subStepsMap = {}, onSubStep = null, onAddNested = null, onDragTo = null, shownMins = null, runOn = [], cutLane = null, sameTimeAs = null, historicalOverlap = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
+function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subStepsMap = {}, onSubStep = null, onAddNested = null, onDragTo = null, shownMins = null, runOn = [], cutLane = null, sameTimeAs = null, historicalOverlap = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub, onEndOpenTimer, openTimerBusy }) {
   // A checklist starts open, one-off or repeating: its boxes are the point.
   const [subOpen, setSubOpen] = useState(() => (task?.subCount || 0) > 0)
   const catFound = (categories || []).find(x => x.id === task.tag)
@@ -1091,6 +1087,7 @@ function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subSt
   // letter the way Structured always shows a glyph.
   const shownIcon = shownIconFor(title, task.icon, catIcon)
 
+  const openTimerPending = !!task.openEndedTimer && task.openEndedTimer.endAt == null
   const isCurrent = status==='current' && !isDone
   const isOverdue = status==='overdue' && !isDone
 
@@ -1105,7 +1102,7 @@ function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subSt
     const s = hhmmToMins(task._time)
     timeLine = `${rangeLabel(s, s + task._dur)} ${durParen(task._dur)}`
   } else if (timeMins !== null) {
-    timeLine = fmtTimeLabel(timeMins) + (task.openEndedTimer && task.openEndedTimer.endAt == null ? ' · Until you end it' : '')
+    timeLine = fmtTimeLabel(timeMins)
   }
 
   // Block + pill height scale with the task's duration, so longer tasks visibly
@@ -1225,17 +1222,17 @@ function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subSt
           upcoming segments stay light gray. */}
       <div style={{ width:52, flexShrink:0, display:'flex', flexDirection:'column', alignItems:'center' }}>
         <div style={{ width:3, height:14, borderRadius:3, background: prevColor ? `linear-gradient(to bottom, ${prevColor}, ${color})` : color }} />
-        <div data-task-span="1" ref={pillRef} data-testid="task-pill"
+        <div data-task-span="1" ref={pillRef} data-testid={openTimerPending ? 'open-timer-marker' : 'task-pill'}
           title={onDragTo ? 'Tap to open · hold and drag to move' : undefined}
           data-smin={timeMins != null ? timeMins : ''}
           data-emin={(timeMins != null && spanDur) ? timeMins + spanDur : ''}
           data-shape={look?.shape || ''}
-          style={{ position:'relative', overflow:'hidden', width:52, height:pillH, borderRadius:26, flexShrink:0, background:color, display:'flex', alignItems:'center', justifyContent:'center',
+          style={{ position:'relative', overflow:'hidden', width:openTimerPending ? 36 : 52, height:openTimerPending ? 36 : pillH, borderRadius:26, flexShrink:0, background:openTimerPending ? 'transparent' : color, border:openTimerPending ? `2px solid ${color}` : 'none', display:'flex', alignItems:'center', justifyContent:'center',
           cursor: onDragTo ? (drag ? 'grabbing' : 'grab') : (onOpen ? 'pointer' : 'default'), userSelect:'none', WebkitUserSelect:'none', WebkitTouchCallout:'none',
           boxShadow:isCurrent && !look?.shape ?`0 0 0 4px ${color}33`:'none',
           // The mood it sat in decides its outline: a high that felt unwell is
           // spiky, a low that felt unwell drips (lib/dayLayers.js).
-          ...(look?.shape ? { clipPath: `path('${pillPath(look.shape, 52, pillH)}')`, WebkitClipPath: `path('${pillPath(look.shape, 52, pillH)}')`, borderRadius: look.shape === 'spiky' ? 0 : 26 } : {}) }}>
+          ...(!openTimerPending && look?.shape ? { clipPath: `path('${pillPath(look.shape, 52, pillH)}')`, WebkitClipPath: `path('${pillPath(look.shape, 52, pillH)}')`, borderRadius: look.shape === 'spiky' ? 0 : 26 } : {}) }}>
           {/* …and its light: pale where you were high, dark where you were
               low, sliding from one to the other down the task. */}
           {/* Progress shade — lighter fill(s) marking how far along the task is:
@@ -1254,8 +1251,8 @@ function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subSt
           })()}
           <span style={{ position:'relative', display:'flex' }}>
             {shownIcon
-              ? <Icon value={shownIcon} size={24} color={iconColorOn(color)} />
-              : <span style={{ color:iconColorOn(color), fontWeight:700, fontSize:20 }}>{(title || '?').charAt(0).toUpperCase()}</span>}
+              ? <Icon value={shownIcon} size={openTimerPending ? 17 : 24} color={openTimerPending ? color : iconColorOn(color)} />
+              : <span style={{ color:openTimerPending ? color : iconColorOn(color), fontWeight:700, fontSize:20 }}>{(title || '?').charAt(0).toUpperCase()}</span>}
           </span>
         </div>
         <div style={{ width:3, flex:1, minHeight:14, borderRadius:3, background: nextColor ? `linear-gradient(to bottom, ${color}, ${nextColor})` : color }} />
@@ -1317,6 +1314,8 @@ function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subSt
               {isDone && <span style={{ color:iconColorOn(color), fontSize:13, fontWeight:700 }}>✓</span>}
             </div>}
           </div>
+          {task.openEndedTimer && task.openEndedTimer.endAt == null && onEndOpenTimer &&
+            <OpenEndedTimerLine task={{ ...task, text:title }} onEnd={onEndOpenTimer} busy={openTimerBusy} />}
           {task.note && <div style={{ fontSize:12, color:'var(--muted)', marginTop:3, lineHeight:1.4 }}>{task.note}</div>}
           {clash && !clash.kept && <ClashFlag clash={clash} />}
           <div style={{ display:'flex', gap:6, marginTop:7, flexWrap:'wrap', alignItems:'center' }}>
@@ -1995,7 +1994,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // Something riding inside another task (lib/during.js) is not an event of
   // its own here: it neither becomes a container nor turns its host into one.
   const riding = duringPairs([
-    ...todayCommitments.filter(c => c.time && !c.block).map(c => ({ id:c.id, title:c.text, mins:blockStart(c.id, hhmmToMins(c.time)), dur:c.durationMins || 0, during:c.during })),
+    ...todayCommitments.filter(c => c.time && !c.block && !(currentOpenTimer(c) && c.openEndedTimer.endAt == null)).map(c => ({ id:c.id, title:c.text, mins:blockStart(c.id, hhmmToMins(c.time)), dur:c.durationMins || 0, during:c.during })),
     ...templateTodos.filter(o => o._time && !o.block).map(o => ({ id:o.id, title:o.title || o.text, mins:blockStart(o.id, hhmmToMins(o._time)), dur:o._dur || 0, during:o.during })),
   ])
   // A session logged as finished logs the walk it rode in: the host counts as
@@ -2712,12 +2711,13 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // The tasks actually rendered on the timeline — everything except those tucked
   // inside a collapsed block (they're represented by the block's summary row).
   // A task is tucked away when its block, or any block that one sits in, is collapsed.
+  const hasOpenTimer = t => !!t?.openEndedTimer && t.openEndedTimer.endAt == null
   const inCollapsedBlock = (t) => {
     const b = t && blockAt(t._mins)
     return !!b && [b, ...ancestorsOf(b)].some(x => collapsedBlockIds.has(x.id))
   }
   const renderTasks = collapsedBlockIds.size
-    ? tasksWithStatus.filter(t => !inCollapsedBlock(t))
+    ? tasksWithStatus.filter(t => hasOpenTimer(t) || !inCollapsedBlock(t))
     : tasksWithStatus
   // Unscheduled ("anytime") tasks — those with a day but no set time — are
   // lifted out of the inline timeline into their own list: the top of the day
@@ -2740,7 +2740,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // you named it on hosts, whichever is longer, and the one inside takes its
   // length. A name nothing has filled yet holds its place inside the host.
   const tuckedRiders = new Map()   // rider id → the hidden task it rides in
-  const pairable = renderTimedAll.map(t => ({ id: t.id, title: t.title || stripTimePrefix(t.label || ''), mins: t._mins, dur: t._dur, isBlock: t.isBlock, during: t.during }))
+  const pairable = renderTimedAll.filter(t => !hasOpenTimer(t)).map(t => ({ id: t.id, title: t.title || stripTimePrefix(t.label || ''), mins: t._mins, dur: t._dur, isBlock: t.isBlock, during: t.during }))
   const duringHost = duringPairs(pairable)
   const duringHostIds = new Set(pairable.filter(t => !t.isBlock && cleanDuring(t.during).length).map(t => t.id))
   for (const [guestId, hostId] of duringHost) {
@@ -2759,7 +2759,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // does not sit on the day as a separate, overdue-looking row.
   {
     const shown = new Set(renderTimedAll.map(t => t.id))
-    const everyTimed = tasksWithStatus.filter(t => t._mins !== null).map(t => ({ id: t.id, title: t.title || stripTimePrefix(t.label || ''), mins: t._mins, dur: t._dur, isBlock: t.isBlock }))
+    const everyTimed = tasksWithStatus.filter(t => t._mins !== null && !hasOpenTimer(t)).map(t => ({ id: t.id, title: t.title || stripTimePrefix(t.label || ''), mins: t._mins, dur: t._dur, isBlock: t.isBlock }))
     for (const [guestId, hostId] of sameOutings(everyTimed)) if (shown.has(guestId) && !shown.has(hostId)) { companionIds.add(guestId); tuckedRiders.set(guestId, hostId) }
   }
   for (const [guestId, hostId] of outingHost) {
@@ -4604,6 +4604,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     if (updateCommitment) updateCommitment(id, changes, { backfillPast: true })
     setItemReminders(id, reminderMins)
     setEditing(null)
+    // An end on an open timer records what happened, not a request to move the rest.
+    if (before?.openEndedTimer && before.openEndedTimer.endAt == null && commitment.durationMins != null) return
     // Same start, new length: what comes after it follows.
     if (before && commitment.date === dateKey && commitment.time && hhmmToMins(commitment.time) === before._mins
       && commitment.durationMins != null && Number(commitment.durationMins) !== (before._dur || 0)) {
@@ -4705,17 +4707,11 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     if (!changes || timerBusy[task.id] || !updateCommitment) return
     setTimerBusy(busy => ({ ...busy, [task.id]:true }))
     try {
-      if (await updateCommitment(task.id, changes)) {
-        await syncToggle?.(task.id, task.text, task.cat, null, true, { endedOpenTimer:true })
-      }
+      await updateCommitment(task.id, changes)
     } finally {
       setTimerBusy(busy => ({ ...busy, [task.id]:false }))
     }
   }
-  const scheduledOpenTimers = (commitments || []).filter(task => {
-    const timer = currentOpenTimer(task)
-    return timer && timer.endAt == null && !task.done
-  })
   const showRail = viewDate <= today
   return (
     <div className={showRail ? 'today-root has-rail' : 'today-root'}>
@@ -4742,9 +4738,6 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         dayProgress={dayProgress} isToday={isToday} centerNonce={spotNonce}
         summary={summary} todos={todos}
         recurringTasks={recurringTasks} recurringExceptions={recurringExceptions} />
-
-      {scheduledOpenTimers.map(task => <OpenEndedTimerCard key={task.id} task={task}
-        busy={timerBusy[task.id]} onEnd={() => requestEndTimer(task)} />)}
 
       {/* Subscribed-calendar visibility toggles — hide/show each imported feed
           across the whole app right from the day view. */}
@@ -5126,7 +5119,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
             // Finished routine tasks collapse into a single summary row unless
             // their routine has been expanded. The first one emits the row (or
             // the expanded header); the rest are hidden while collapsed.
-            const isDoneRoutine = task.routine && routineIds.has(task.routine) && task._status==='past'
+            const isDoneRoutine = task.routine && routineIds.has(task.routine) && task._status==='past' && !(task.openEndedTimer && task.openEndedTimer.endAt == null)
             if (isDoneRoutine) {
               const r = routines.find(x=>x.id===task.routine)
               const isExp = !!expandedRoutines[task.routine]
@@ -5276,6 +5269,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   historicalOverlap={clashKeptHere ? null : historicalOverlapOf(task)}
                   clash={clashProp}
                   shownMins={shownMins}
+                  onEndOpenTimer={() => requestEndTimer({ ...task, date:dateKey, time:task._time, done:effectiveDone(task) })}
+                  openTimerBusy={timerBusy[task.id]}
                   cutLane={cutLane}
                   runOn={rowRunOn}
                   onDragTo={task.openEndedTimer && task.openEndedTimer.endAt == null && task.openEndedTimer.startAt <= Date.now() ? null : (mins) => dragMoveTo(task, mins)}

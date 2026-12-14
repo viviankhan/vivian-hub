@@ -2829,6 +2829,14 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 /* The day behind it is not readable: no "overdue" over your shoulder at bedtime. */
 .gn-scrim { background: rgba(14,19,34,.985); }
 .gn-sheet { transition: background .5s ease; }
+/* Always a separate exit from logging a check-in, skipping the night, or
+   opening the sleep Shortcut. Keep the 44px target in reach while scrolling. */
+.sleep-check-in { max-height: min(88vh, 100%); }
+.sleep-sheet-close { position: sticky; top: 0; float: right; z-index: 2; width: 44px; height: 44px;
+  margin: -4px -4px 4px 8px; border: 1px solid var(--border); border-radius: 50%;
+  background: var(--cream, #F7F6FA); color: var(--forest); font-family: inherit;
+  font-size: 28px; line-height: 1; cursor: pointer; }
+.gn-sheet.night .sleep-sheet-close { background: #28334e; border-color: #667293; color: #F4EFE2; }
 .gn-lift { font-family: 'Fraunces', Georgia, serif; font-size: 17px; line-height: 1.45; color: var(--forest); margin: 14px 0 4px; }
 .gn-choices { display: flex; gap: 10px; }
 .gn-choices .rail-log { flex: 1; }

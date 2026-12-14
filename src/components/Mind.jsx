@@ -19,7 +19,7 @@
 // ─────────────────────────────────────────────────────────────
 import { nextQuote, daySignals } from '../lib/blobSays.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import PromptCheckIn from './PromptCheckIn.jsx'
+import PromptCheckIn, { SleepSheetClose } from './PromptCheckIn.jsx'
 import { savePhotos } from '../lib/photos.js'
 import { nudgeFor, sleepPlan, bodyAskFor, appAskFor } from '../lib/mind.js'
 import { setSleepPlan, setWakeAlarm } from '../lib/storage.js'
@@ -663,7 +663,15 @@ export function useMindWatch({
     } : undefined,
   }
   const snooze = () => setSnoozedUntil(Date.now() + SNOOZE_MS)
-  const promptSheet = (ask) => {
+  const closeBedtime = () => {
+    setNightOpen(null)
+    setNightForced(false)
+    setNightBegun(null)
+    setNightAsk(false)
+    // Don't immediately put back a check-in that was shown inside bedtime.
+    if (nightBegun && nightAsk && prompt) snooze()
+  }
+  const promptSheet = (ask, onClose) => {
     const onSave = (moments) => saveCheckIn(moments, ask)
     const onNever = () => markAnswered(ask.keys)
     if (ask.kind === 'night') {
@@ -671,32 +679,31 @@ export function useMindWatch({
       const reason = at ? `${ask.night.bedSrc === 'you' ? 'You logged bedtime at' : 'Last sign of activity:'} ${fmtClock(at)}.` : 'Activity was recorded overnight.'
       return <PromptCheckIn key={ask.key} title="Last night" reason={reason} pastAt={at || undefined}
         testId="night-sheet" saveId="night-save" checkInProps={checkInProps}
-        onSave={onSave} onLater={snooze} onNever={onNever} neverId="night-never" neverLabel="Don’t ask about last night" />
+        onSave={onSave} onLater={snooze} onNever={onNever} onClose={onClose} neverId="night-never" neverLabel="Don’t ask about last night" />
     }
     return <FeelingSheet key={ask.key} prompt={ask} today={today} checkInProps={checkInProps} onSave={onSave}
       onDid={items => { for (const item of items) { try { markDone?.(item) } catch {} } markAnswered(items.map(item => item.key)) }}
-      onLater={snooze} onNever={onNever} />
+      onLater={snooze} onNever={onNever} onClose={onClose} />
   }
 
   let overlay = null
   if (session) overlay = <MorningSession mantra={rules.mantra} minutes={rules.morningMins} music={rules.music} onDone={doneMorning} onClose={() => setSession(false)} />
   else if (morningDue) overlay = <MorningPrompt minutes={rules.morningMins} onBegin={beginMorning} onSkip={skipMorning} />
-  else if (nightBegun && nightAsk && prompt) overlay = promptSheet(prompt)
+  else if (nightBegun && nightAsk && prompt) overlay = promptSheet(prompt, closeBedtime)
   else if (nightBegun && nightAsk) {
     const bed = { kind: 'bedtime', key: `bedcheck:${nightBegun}`, keys: [`bedcheck:${nightBegun}`] }
     overlay = <PromptCheckIn key={bed.key} title="How are you, right now?" testId="nudge-sheet" saveId="nudge-save"
-      checkInProps={checkInProps} laterId="nudge-skip" laterLabel="Skip"
+      checkInProps={checkInProps} laterId="nudge-skip" laterLabel="Skip" onClose={closeBedtime}
       onSave={moments => { saveCheckIn(moments, bed); setNightAsk(false) }} onLater={() => setNightAsk(false)} />
   }
   else if (recap && nightDate && (nightOpen || nightBegun || nightForced)) {
-    const shut = () => { setNightOpen(null); setNightForced(false); setNightBegun(null); setNightAsk(false) }
     overlay = <GoodnightSheet key={nightDate} recap={recap} saved={normalizeBadge(badges?.[nightDate])}
       onGoodnight={(badge) => { setNightOpen(nightDate); saveBadge(nightDate, badge) }}
       onPick={(badge) => saveBadge(nightDate, badge)}
-      onSkip={() => { markAnswered([`goodnight:${nightDate}`]); shut() }}
+      onSkip={() => { markAnswered([`goodnight:${nightDate}`]); closeBedtime() }}
       shortcut={rules.sleepShortcut}
       alarm={rules.alarmShortcut && upNext ? { name: rules.alarmShortcut, label: upNext.label } : null}
-      onClose={shut} />
+      onClose={closeBedtime} />
   }
   else if (prompt && !blocked) overlay = promptSheet(prompt)
 
@@ -1008,7 +1015,7 @@ function WeekCare({ week, today }) {
 // for unprompted: where a phone needs permission, "Enable tilt" asks.
 //
 // It is a modal: focus moves into it and stays there, Escape leaves it (Not
-// tonight on the first screen, Done on the second), and focus goes back to
+// recording nothing or running a shortcut), and focus goes back to
 // where it was.
 // The link that asks the phone's Shortcuts app to run a Shortcut by name.
 // Bloom can't lock the phone or turn on a Focus itself; a Shortcut can.
@@ -1035,9 +1042,8 @@ function GoodnightSheet({ recap, saved, shortcut = '', alarm = null, onGoodnight
     const link = alarm ? shortcutRunLink(alarm.name, alarm.label) : shortcut ? shortcutLink(shortcut) : ''
     if (link) { try { window.location.href = link } catch {} }
   }
-  const leave = night ? onClose : onSkip
-  const leaveRef = useRef(leave)
-  leaveRef.current = leave
+  const leaveRef = useRef(onClose)
+  leaveRef.current = onClose
   useEffect(() => {
     const was = document.activeElement
     return () => { try { was?.focus?.() } catch {} }
@@ -1061,6 +1067,7 @@ function GoodnightSheet({ recap, saved, shortcut = '', alarm = null, onGoodnight
   return (
     <div className="mind-scrim gn-scrim">
       <div ref={sheet} className={`mind-sheet gn-sheet ${night ? 'night' : ''}`} role="dialog" aria-modal="true" aria-label={night ? 'Goodnight' : 'Your day'} data-testid="goodnight">
+        <SleepSheetClose onClose={onClose} />
         {!night ? (<>
           <div className="mind-kicker">{day}</div>
           <div className="mind-title">Your day</div>
@@ -1124,7 +1131,7 @@ function NightReport({ read, today, lastNight, use, songs, onClose }) {
 }
 
 // ── "How do you feel about it?" ────────────────────────────────
-function FeelingSheet({ prompt, today, checkInProps, onSave, onDid, onLater, onNever }) {
+function FeelingSheet({ prompt, today, checkInProps, onSave, onDid, onLater, onNever, onClose }) {
   const miss = prompt.kind === 'miss'
   const items = miss ? prompt.items : [prompt.item]
   const first = items[0]
@@ -1140,7 +1147,7 @@ function FeelingSheet({ prompt, today, checkInProps, onSave, onDid, onLater, onN
   return (
     <PromptCheckIn title={title} reason={reason} pastAt={miss ? Math.max(...items.map(item => item.startMs)) : first.arrivedMs}
       testId={miss ? 'miss-sheet' : 'late-sheet'} saveId="feeling-save" laterId="feeling-later" neverId="feeling-never"
-      checkInProps={checkInProps} onSave={onSave} onLater={onLater} onNever={onNever}
+      checkInProps={checkInProps} onSave={onSave} onLater={onLater} onNever={onNever} onClose={onClose}
       neverLabel={`Don’t ask about ${items.length > 1 ? 'these' : 'this'}`}>
         {miss && items.length > 1 && (
           <ul className="mind-list">

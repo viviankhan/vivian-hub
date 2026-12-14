@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-13',
+    summary: 'Bedtime has a Close button, and a blank end time runs on the timeline',
+    changes: [
+      'Tap the × to leave any step of the bedtime flow. Closing does not save a check-in, skip bedtime, or launch a Shortcut.',
+      'For a flexible one-off task, leave End blank. The timer runs on its own Timeline row after the start. Set an end time or tap End now to draw the finished span as a pill.',
+    ],
+  },
+  {
+    date: '2026-12-13',
     summary: 'Overlaps show as translucent pills',
     changes: ['The part of a task that overlaps another row or time container stays visible as a translucent pill. This also works when the earlier task itself becomes a container. Your saved times do not move.'],
   },
