@@ -1072,7 +1072,8 @@ function OpenEndedTimerCard({ task, onEnd, busy }) {
   )
 }
 
-function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subStepsMap = {}, onSubStep = null, onAddNested = null, onDragTo = null, shownMins = null, runOn = [], sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
+const durLabelForOverlap = mins => mins < 60 ? `${mins}m` : `${Math.floor(mins/60)}h${mins%60 ? ` ${mins%60}m` : ''}`
+function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subStepsMap = {}, onSubStep = null, onAddNested = null, onDragTo = null, shownMins = null, runOn = [], sameTimeAs = null, historicalOverlap = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
   // A checklist starts open, one-off or repeating: its boxes are the point.
   const [subOpen, setSubOpen] = useState(() => (task?.subCount || 0) > 0)
   const catFound = (categories || []).find(x => x.id === task.tag)
@@ -1175,7 +1176,7 @@ function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subSt
   })
 
   return (
-    <div ref={rowRef} data-dragging={drag ? '1' : undefined} style={{ position:'relative', zIndex:drag ? 30 : 0, display:'flex', gap:0, minHeight:blockMinH, opacity:isDone?.5:1, transition:drag ? 'none' : 'opacity .3s',
+    <div ref={rowRef} data-dragging={drag ? '1' : undefined} style={{ position:'relative', zIndex:drag ? 30 : 0, display:'flex', gap:0, minHeight:blockMinH, opacity:isDone && !historicalOverlap ? .5 : 1, transition:drag ? 'none' : 'opacity .3s',
       ...(drag ? { transform:`translateY(${drag.dy}px)`, filter:'drop-shadow(0 8px 18px rgba(20,40,60,.22))' } : {}) }}>
       {drag && drag.mins != null && (
         <span data-testid="drag-time" style={{ position:'absolute', top:-14, left:52, zIndex:2, fontSize:12, fontWeight:700, color:'white', background:'var(--forest, #2F4A3A)', padding:'3px 9px', borderRadius:10, whiteSpace:'nowrap', pointerEvents:'none' }}>
@@ -1285,6 +1286,11 @@ function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subSt
                   When you’re at {String(task.location?.name || 'its place').split(',')[0]}
                 </span>
               )}
+            </div>
+          )}
+          {historicalOverlap && (
+            <div data-testid="historical-overlap" style={{ fontSize:11, lineHeight:1.35, fontWeight:650, color:'#55456A', background:'rgba(248,243,254,.9)', borderRadius:8, padding:'4px 7px', margin:'3px 0 5px', width:'fit-content', maxWidth:'100%', overflowWrap:'anywhere' }}>
+              Overlaps {historicalOverlap.title} · {durLabelForOverlap(historicalOverlap.mins)}
             </div>
           )}
           {layers && (layers.apps.length > 0 || layers.songs > 0) && (
@@ -2847,7 +2853,17 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const self = b.row ? b : a.row ? a : null
     if (self && !placeFlags.has(self.id)) placeFlags.set(self.id, { ...c, a, b, self, other: self === b ? a : b })
   }
-  const clashes = new Map([...findClashes(clashItems)].filter(([laterId, c]) => {
+  const timeOverlaps = findClashes(clashItems)
+  // Finished timeline rows still need to show simultaneous time. The warning
+  // and move actions are for upcoming/current conflicts, not for history.
+  const rowIsHistorical = t => effectiveDone(t) || isPastDay || (isToday && t._mins + (t._dur || 0) <= now)
+  const historicalOverlapOf = t => {
+    if (!rowIsHistorical(t)) return null
+    const hit = timeOverlaps.get(rowKey(t))
+    const other = hit && clashItems.find(x => x.id === hit.withId)
+    return other ? { title: other.title, mins: hit.overlap } : null
+  }
+  const clashes = new Map([...timeOverlaps].filter(([laterId, c]) => {
     if (placeFlags.has(laterId)) return false
     const a = placeItem(c.withId), b = placeItem(laterId)
     return !(a && b && canShareTime(a, b))
@@ -5115,6 +5131,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                     task={task} categories={categories} status={task._status} now={now}
                     stepMins={stepMinsFor(task)} doneStepMs={doneStepMsFor(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => setSubStep(task, sid, cid, next)} onAddNested={(sid, text) => addNestedStep(task, sid, text)}
                     routineTint={routines.find(x=>x.id===task.routine)?.tint || null} filmTop filmBottom
+                    historicalOverlap={historicalOverlapOf(task)}
                     isDone dateKey={dateKey}
                     onToggle={()=>syncToggle(task.id,task.label,task.tag,task.isCommitment?null:dateKey, !effectiveDone(task))}
                     onManage={()=>setManaging(task)} onOpen={()=>openTask(task)}
@@ -5177,7 +5194,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
             let shownMins = null
             if (task._mins != null && task._dur) {
               const later = [
-                ...renderTimed.slice(i + 1).filter(t => !clashes.has(rowKey(t)) || isClashKept(rowKey(t))).map(t => t._mins),
+                ...renderTimed.slice(i + 1).filter(t => !clashes.has(rowKey(t)) || isClashKept(rowKey(t)) || rowIsHistorical(t)).map(t => t._mins),
                 ...blockSegments.filter(sg => !emittedBlocks.has(sg.id)).map(sg => sg.start),
               ].filter(m => m != null && m >= task._mins && m < tEnd)
               const nextAt = later.length ? Math.min(...later) : null
@@ -5192,7 +5209,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
             // This task starts before another ends: say so, with the fix.
             const clashInfo = clashes.get(rowKey(task))
             const clashKeptHere = !!clashInfo && isClashKept(rowKey(task))
-            const clashLive = !!clashInfo && !effectiveDone(task) && !isPastDay && !(isToday && task._mins + task._dur <= now)
+            const clashLive = !!clashInfo && !rowIsHistorical(task)
             // The wake-up carries the morning's flag; while it shows, the
             // tasks in that morning don't add flags of their own.
             const placeFlag = placeFlagFor(rowKey(task))
@@ -5223,6 +5240,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   look={task._mins != null ? taskLook({ startMs: dayStartMs + task._mins * 60000, endMs: dayStartMs + (task._mins + (task._dur || 0)) * 60000 }, wlCheckins) : null}
                   layers={null}
                   sameTimeAs={null}
+                  historicalOverlap={clashKeptHere ? null : historicalOverlapOf(task)}
                   clash={clashProp}
                   shownMins={shownMins}
                   runOn={rowRunOn}

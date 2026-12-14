@@ -4,6 +4,11 @@
 
 const EDIT_LOG = [
   {
+    date: '2026-12-13',
+    summary: 'Overlapping tasks still look simultaneous after they end',
+    changes: ['Finished timeline rows show which tasks overlap and for how long. Bloom keeps your recorded times and saves no schedule changes.'],
+  },
+  {
     date: '2026-12-12',
     summary: 'Timers, past events, and what is playing now',
     changes: [
