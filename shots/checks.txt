@@ -7,3 +7,12 @@ PASS tests/offWork
 PASS tests/busEvening
 PASS tests/rideHome
 PASS tests/nowPlaying
+PASS tests/historyOverlap
+PASS tests/containerOverlap
+FAIL tests/blocks
+PASS tests/openEndedTask
+PASS tests/evening
+PASS tests/offWork
+PASS tests/busEvening
+PASS tests/rideHome
+PASS tests/nowPlaying

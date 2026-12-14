@@ -1,0 +1,97 @@
+
+— a one-off time block —
+  ok   its band is on the timeline
+  ok   and the band offers its actions
+  ok   which offers the block’s own edit + removal
+  ok   and the tap did not fall through to the band
+  ok   deleting takes the band off the day
+  ok   and the block itself is gone
+
+— a repeating time block —
+  ok   its band is on the timeline
+  ok   and its delete is scoped like a series
+  ok   one day drops off
+  ok   as a skip for that date only
+  ok   the series itself is untouched
+  ok   “every day” arms, saying what it will do
+  ok   and nothing is deleted yet
+  ok   the second tap deletes the series
+  ok   and the band is off the day
+
+— a routine becomes a time block —
+  ok   its name is on a block band
+  ok   the routine list is empty
+  ok   a repeating block now spans its tasks
+  ok   the tasks are no longer filed under a routine
+  ok   and are still on the day
+  ok   the block starts at the first task
+  ok   loading again makes no second block
+
+— a block nested inside another —
+  ok   both blocks are on the timeline
+  ok   the outer block is labelled before the inner one
+  ok   each keeps its own actions
+  ok   the task inside lunch is on the day
+  ok   the lunch task carries the study film behind its own
+  ok   study continues after lunch
+  ok   collapsing study hides lunch inside it
+  FAIL and the task inside lunch 
+        got  true 
+        want false
+
+— plain events that hold other events —
+  ok   study and lunch both become blocks, outer first
+  ok   the innermost stays a task, sitting on both films
+  ok   an event holding nothing stays an ordinary task
+  ok   its menu edits the event
+  ok   nothing was rewritten as a block
+  ok   study and lunch each have a checkbox on their band
+  ok   and count toward the day
+  ok   ticking study marks it done
+  ok   the tally goes up by one
+  ok   no add sheet opened behind the tap
+  ok   and it unticks again
+
+— overlapping blocks —
+  ok   two overlapping blocks of the same name show as one
+  ok   running from the earlier start to the later end
+  ok   no ⋯ buttons on the bands
+
+— two things at the same time —
+  ok   the second one sits inside the first, not under it
+  ok   so there is one row with one full-length pill
+  ok   and it names who it is
+  ok   it can be ticked on its own
+  ok   only what is over before the walk is sits inside it
+  ok   breakfast has a row of its own
+
+— two events that partly overlap —
+  FAIL the lab run is flagged as starting before the reception ends 
+        got  [false] 
+        want [true]
+  ok   and nothing runs on beside it until she keeps both
+  ok   the reception’s pill stops where the lab run starts
+  ok   and the lab run’s pill is its whole five hours
+  ok   only the earlier task paints a layered pill
+  ok   the earlier pill keeps the full 240-minute height
+  ok   its time still reads 11 to 3
+  ok   the lab run holds check email, the reception holds nothing
+  ok   and the reception still runs on as a pill under the lab run’s box
+  ok   the box’s header is one line
+  ok   with its window on it
+  ok   no add hint lies over the header
+  ok   and it does not repeat the long name
+
+— an earlier task continues beneath the next container —
+  ok   the earlier task keeps one continuous pill
+  ok   the pill is translucent, noninteractive and under the container film
+  ok   the continuation rounds off where the original task ends partway through the block
+  ok   its own displayed clock window is unchanged
+  ok   the block still displays its full window
+  ok   the block menu can still be tapped above the pill
+  ok   the folded block still carries the overlapping pill
+  ok   the folded block can still be expanded
+  ok   drawing the continuation did not change scheduled records
+  ok   no uncaught errors
+
+71 passed, 2 failed
