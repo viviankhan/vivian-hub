@@ -4,6 +4,15 @@
 
 const EDIT_LOG = [
   {
+    date: '2026-12-14',
+    summary: 'Overlapping tasks layer cleanly, and a task with no end time counts as what you are doing',
+    changes: [
+      'Where two tasks overlap, no connecting line is drawn over the faded earlier pill, and the later pill stays solid on top of it, finished or not.',
+      'A task that runs into a time block, like Drive Home into After Work, stays a task. Its faded pill sits behind the block instead of turning into an empty block of its own.',
+      'While a task with no end time is running, Do this now shows it, and the free time after it only counts down to the next task instead of offering to start it. Past an hour the timer reads 1:23:02.',
+    ],
+  },
+  {
     date: '2026-12-13',
     summary: 'Overlaps layer the original timeline pills',
     changes: ['An earlier pill stays its full length in the same lane, translucent behind the next pill or container. No extra overlap labels or side rails, and no changes to saved times.'],

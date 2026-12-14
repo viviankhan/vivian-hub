@@ -31,6 +31,14 @@ jobs:
             if timeout 300 node "$f.browser.test.mjs" > "shots/$(basename $f).txt" 2>&1; then echo "PASS $f" >> shots/checks.txt; else echo "FAIL $f" >> shots/checks.txt; fi
           done
           cat shots/checks.txt
+      # The same blocks check against main as it is, to tell old failures from new ones.
+      - name: Blocks check on main
+        run: |
+          git fetch origin main
+          git checkout origin/main -- src
+          GITHUB_REPOSITORY= npm run build
+          timeout 300 node tests/blocks.browser.test.mjs > shots/blocks-main.txt 2>&1 || true
+          git checkout HEAD -- src
       # Saved back onto this branch, so the pictures can be read with git.
       - name: Save the pictures on the branch
         run: |
