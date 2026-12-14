@@ -2458,6 +2458,23 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     ...templateTodos.filter(t=>!isBlockLike(t)),
     ...customTasks,
   ]
+  const lastStop = (() => {
+    let best = null
+    for (const x of placeStops || []) if (x && !x.trip && Number.isFinite(x.start) && (!best || x.start > best.start)) best = x
+    return best
+  })()
+  // Home is a saved place called Home, or else where you sleep (lib/homeSpot.js),
+  // so getting in is noticed without a named place.
+  const sleepSpot = useMemo(() => homeSpot(placeStops, { dayStartMs }), [placeStops, dayStartMs])
+  const homeStop = (x) => isHomeStop(x, sleepSpot)
+  const workBlocks = blocks.filter(b => isWorkItem({ title: b.label }))
+  // Home today, after Work began: the minute you got in.
+  const homeSince = (() => {
+    if (!isToday || !homeStop(lastStop) || lastStop.end != null) return null
+    const w = workBlocks[0]
+    const since = (lastStop.start - dayStartMs) / 60000
+    return w && since > w.start ? Math.floor(since) : null
+  })()
   // While Work runs over and you haven't ticked it, the way home is shown
   // starting when Work now ends (after the stain, or the next five minutes),
   // one trip after the other. Only shown: the saved times are never changed
@@ -2466,7 +2483,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // what pushed the bus to 9:35 PM on Dec 10.)
   const tripFollow = (() => {
     const out = {}
-    if (!isToday) return out
+    // A fresh Home check-in wins over a still-unticked Work block.
+    if (!isToday || homeSince != null) return out
     for (const b of blocks) {
       if (!b.overrun || !workRunsOver(b) || b.plannedEnd == null || b.leftAt != null) continue
       const trips = todayCommitments
@@ -3977,23 +3995,6 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // (the same ones the Left work? card leaves where they are).
   const pinnedForEvening = (t) => isFixed(t) || !!(t.person && String(t.person).trim()) || EVENING_STAYS_TAGS.has(t.tag)
   const isTripRow = (t) => COMMUTE_WORDS.test(t.title || stripTimePrefix(t.label || '') || t.text || '')
-  const lastStop = (() => {
-    let best = null
-    for (const x of placeStops || []) if (x && !x.trip && Number.isFinite(x.start) && (!best || x.start > best.start)) best = x
-    return best
-  })()
-  // Home is a saved place called Home, or else where you sleep (lib/homeSpot.js),
-  // so getting in is noticed without a named place.
-  const sleepSpot = useMemo(() => homeSpot(placeStops, { dayStartMs }), [placeStops, dayStartMs])
-  const homeStop = (x) => isHomeStop(x, sleepSpot)
-  const workBlocks = blocks.filter(b => isWorkItem({ title: b.label }))
-  // Home today, after Work began: the minute you got in.
-  const homeSince = (() => {
-    if (!isToday || !homeStop(lastStop) || lastStop.end != null) return null
-    const w = workBlocks[0]
-    const since = (lastStop.start - dayStartMs) / 60000
-    return w && since > w.start ? Math.floor(since) : null
-  })()
   // Before Work's planned end, nothing here applies.
   const workOverNotHome = isToday && homeSince == null && workBlocks.some(b => b.overrun && workRunsOver(b))
   const afterWorkDone = useRef(new Set())
