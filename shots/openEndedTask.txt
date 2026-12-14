@@ -1,0 +1,1 @@
+open-ended timer passes mobile create, start, no premature completion, 31-minute run, reload, End now, persisted duration, and neighboring schedule checks
