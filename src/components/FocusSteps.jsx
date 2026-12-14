@@ -8,7 +8,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import {
   usualTime, startShares, layout, timeLeft, openPlan, roundToSum, finishWord, fmtLeft, subKey, emptySession,
-  timeOn, stepTime, nextKey, switchTo, pause, resume, bank,
+  timeOn, stepTime, observedStepStart, nextKey, switchTo, pause, resume, bank,
 } from '../lib/stepTimer.js'
 
 const SAVE = (k) => `bloom_focus_steps_${k}`
@@ -204,7 +204,7 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
       const ms = stepTime(s, stepId, subIds, at)
       const allot = (plannedMins[stepId] > 0 ? plannedMins[stepId] * 60000 : undefined) ?? limits[stepId] ?? segOf(stepId)?.allotMs
       s = { ...s, done: { ...s.done, [stepId]: ms } }
-      record1({ step: stepId, parent: null, text: step.text, ms, planMs: allot ? Math.round(allot) : null })
+      record1({ step: stepId, parent: null, text: step.text, ms, observedStartAt: observedStepStart(s, stepId, subIds, at), planMs: allot ? Math.round(allot) : null })
       said = finishWord(ms, allot)
       if (onStepDone) onStepDone(stepId)
     }

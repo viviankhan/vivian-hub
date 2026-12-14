@@ -2,7 +2,7 @@ import { sleepBandRecord } from '../lib/sleep.js'
 import { currentOpenTimer, finishOpenTimer } from '../lib/openEndedTask.js'
 import { Fragment, useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { recurringOccurrencesForDate, taskSegments, occKey, recurringActiveOn, splitTimePrefix } from '../lib/occurrences.js'
+import { recurringOccurrencesForDate, taskSegments, occKey, splitTimePrefix } from '../lib/occurrences.js'
 import { seriesTasksForAssistant, seriesActionEffect, parseOccTaskId } from '../lib/assistantSeries.js'
 import TaskSchedule from './TaskSchedule.jsx'
 import { Icon, InlineIcon } from './IconPicker.jsx'
@@ -39,7 +39,7 @@ import { whatNow, stepPlanMins } from '../lib/doNow.js'
 import { focusSession } from './FocusSteps.jsx'
 import { deepForWhite } from '../lib/focusColor.js'
 import { getStepTimes, setStepTimes, getStudyTimes, setStudyTimes, STEP_TIMES_EVENT } from '../lib/storage.js'
-import { addRun, usualTotalMins, timeLeft, stepTime, fmtLeft, subKey } from '../lib/stepTimer.js'
+import { addRun, putStudyTime, usualTotalMins, timeLeft, stepTime, fmtLeft, subKey } from '../lib/stepTimer.js'
 import TimeField from './TimeField.jsx'
 import { setItemReminders, notifyAssistantReady } from '../lib/notifications.js'
 import CalendarLegend from './CalendarLegend.jsx'
@@ -3176,8 +3176,9 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     if (!x || !x.c._during) return
     const hm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
     const at = run.at || Date.now()
-    const entry = { name: x.title, start: hm(at - run.ms), end: hm(at), mins: Math.round(run.ms / 60000), host: host.title || stripTimePrefix(host.label || ''), at }
-    getStudyTimes().then(all => setStudyTimes({ ...all, [dateKey]: [...(all[dateKey] || []), entry] })).catch(() => {})
+    const startAt = Number.isFinite(run.observedStartAt) ? run.observedStartAt : null
+    const entry = { id: JSON.stringify([host.id, run.step]), name: x.title, start: startAt == null ? '' : hm(startAt), end: hm(at), mins: Math.round(run.ms / 60000), activeMs: run.ms, startAt, host: host.title || stripTimePrefix(host.label || ''), at }
+    getStudyTimes().then(all => setStudyTimes({ ...all, [dateKey]: putStudyTime(all[dateKey], entry) })).catch(() => {})
   }
   // Today as one line for Do this now: the timed tasks (not the blocks that
   // hold them, not the ones drawn inside another task), each with its
@@ -4705,9 +4706,6 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       })) === false) return
       if (template && skipRecurringOccurrence) {
         skipRecurringOccurrence(template.id, dateKey)
-        if (date !== dateKey && recurringActiveOn(template, date) && !(recurringExceptions || {})[occKey(template.id, date)]) {
-          skipRecurringOccurrence(template.id, date)
-        }
       } else {
         setDeleted(prev => {
           const next = [...new Set([...prev, task.id])]
@@ -5484,13 +5482,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           // whatever day it now lands (occ.date). Other days stay as-is.
           if (!addCommitment || (await addCommitment(occ)) === false) return false
           skipRecurringOccurrence && skipRecurringOccurrence(editingRec.id, origDate)
-          // If it moved onto a day the series already lands on, skip that day's
-          // instance too, so the moved copy doesn't sit next to a duplicate.
-          if (occ.date !== origDate && skipRecurringOccurrence &&
-              recurringActiveOn(editingRec, occ.date) &&
-              !(recurringExceptions || {})[occKey(editingRec.id, occ.date)]) {
-            skipRecurringOccurrence(editingRec.id, occ.date)
-          }
+          // The destination date's own occurrence is separate; leave it alone.
           setItemReminders(occ.id, reminderMins)
           setEditingRec(null); setEditingRecDate(null)
           if (occ.date === dateKey && origDate === dateKey) maybePromptShift(pivotId, newMins, { newId:occ.id, newDuration:occ.durationMins })

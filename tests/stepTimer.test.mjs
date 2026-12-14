@@ -72,5 +72,19 @@ eq('a step with one sub-step: ticking it leaves the step to tick', T.nextKey({ .
 s = { ...s, done: { ...s.done, b: T.stepTime(s, 'b', ['x', 'y'], 590000) } }
 eq('ticking the step itself moves past all of it', T.nextKey(s, steps), 'c')
 
+
+const t0 = Date.parse('2026-12-10T23:50:00Z')
+const first = T.switchTo(T.emptySession(), 'walk/x', t0)
+const stopped = T.pause(first, t0 + 10 * M)
+const resumed = T.resume(JSON.parse(JSON.stringify(stopped)), t0 + 30 * M)
+const t1 = t0 + 40 * M
+eq('pause and reload preserve the observed start across midnight',
+  [T.observedStepStart(resumed, 'walk', ['x'], t1), T.stepTime(resumed, 'walk', ['x'], t1)],
+  [t0, 20 * M])
+const legacy = T.resume({ ...T.emptySession(), cur: 'walk/x', acc: { 'walk/x': M } }, t0)
+eq('legacy elapsed timing does not invent a wall-clock start', T.observedStepStart(legacy, 'walk', ['x'], t0 + M), null)
+eq('re-finishing a study occurrence replaces its cumulative duration',
+  T.putStudyTime([{ id: 'walk', activeMs: 20 * M }, { id: 'other', activeMs: M }], { id: 'walk', activeMs: 22 * M }),
+  [{ id: 'other', activeMs: M }, { id: 'walk', activeMs: 22 * M }])
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)
