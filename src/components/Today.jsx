@@ -56,6 +56,7 @@ import { useLifelogVersion } from './DayNote.jsx'
 import { isMedSync } from '../lib/lifelog.js'
 import { saveTaskToSaved } from '../lib/savedTasks.js'
 import NowPlaying from './NowPlaying.jsx'
+import { shiftKey } from '../lib/timeframe.js'
 
 // Concentric-circle "focus" target, for the Focus Now button.
 function TargetIcon({ size = 13 }) {
@@ -968,7 +969,7 @@ function RoutineEditor({ routine, taskCount = 0, startMins = null, onMoveStart =
 // Unscheduled ("anytime") tasks — a day but no set time. Rendered as a compact
 // standalone list rather than on the timeline spine, since they have no place
 // on the clock. Sits at the top of the day on mobile and beside it on desktop.
-function AnytimeCard({ tasks, categories, isDoneOf, onToggle, onOpen, onManage, spotlight = null }) {
+function AnytimeCard({ tasks, categories, isDoneOf, onToggle, onOpen, onManage, onTomorrow = null, spotlight = null }) {
   if (!tasks.length) return null
   return (
     <div style={{ background:'linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.72))', border:'1px solid var(--border)', borderRadius:14, padding:'12px 14px', marginBottom:16 }}>
@@ -995,6 +996,10 @@ function AnytimeCard({ tasks, categories, isDoneOf, onToggle, onOpen, onManage, 
                   : <span style={{ color:iconColorOn(color), fontWeight:700, fontSize:15 }}>{(title || '?').charAt(0).toUpperCase()}</span>}
               </div>
               <span style={{ flex:1, minWidth:0, fontSize:14, fontWeight:600, color:isDone?'var(--muted)':'var(--text)', textDecoration:isDone?'line-through':'none', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{title}</span>
+              {!isDone && onTomorrow && task.isCommitment && (
+                <button type="button" data-testid="anytime-tomorrow" aria-label={`Move ${title} to tomorrow`} onClick={e=>{ e.stopPropagation(); onTomorrow(task) }}
+                  style={{ fontSize:11, fontWeight:700, padding:'5px 9px', minHeight:28, borderRadius:999, border:'1px solid var(--border)', background:'white', color:'var(--muted)', cursor:'pointer', flexShrink:0 }}>Tomorrow</button>
+              )}
               {!isDone && onManage && (
                 <button aria-label="Task actions" onClick={e=>{ e.stopPropagation(); onManage(task) }}
                   style={{ fontSize:14, padding:'0 2px', border:'none', background:'none', color:'#C0C6CE', cursor:'pointer', lineHeight:1, flexShrink:0 }}>···</button>
@@ -1436,7 +1441,7 @@ function NowMarker({ now, bandTint = null, bandOpacity = 0.5, outerTints = null 
   // vertical margin and carries the block's film full-bleed behind it, so the
   // blue reads as one continuous wash with just a thin "now" line over it.
   return (
-    <div style={{ position:'relative', zIndex:0, display:'flex', gap:0, alignItems:'center', margin: bandTint?0:'4px 0' }}>
+    <div data-testid="now-marker" style={{ position:'relative', zIndex:0, display:'flex', gap:0, alignItems:'center', margin: bandTint?0:'4px 0' }}>
       {bandTint && <OuterFilms tints={outerTints} />}
       {bandTint && (
         <div style={{ position:'absolute', top:0, bottom:0, left:nestLeft(outerTints), right:nestRight(outerTints), background:bandTint, opacity:bandOpacity, zIndex:-1 }} />
@@ -2682,8 +2687,12 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const b = t && blockAt(t._mins)
     return !!b && [b, ...ancestorsOf(b)].some(x => collapsedBlockIds.has(x.id))
   }
+  // A fixed event still to come (coffee with Ann, a class) keeps its own row
+  // even inside a folded-up block or beside a longer task, so it can't be
+  // missed. Vivian, Dec 11: an event "should stay visible even when overlapped".
+  const fixedAhead = (t) => !t.isBlock && isFixed(t) && t._status !== 'done' && !(isToday && t._mins != null && t._mins + (t._dur || 0) <= now)
   const renderTasks = collapsedBlockIds.size
-    ? tasksWithStatus.filter(t => hasOpenTimer(t) || !inCollapsedBlock(t))
+    ? tasksWithStatus.filter(t => hasOpenTimer(t) || fixedAhead(t) || !inCollapsedBlock(t))
     : tasksWithStatus
   // Unscheduled ("anytime") tasks — those with a day but no set time — are
   // lifted out of the inline timeline into their own list: the top of the day
@@ -2744,13 +2753,13 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       // …and over by the time it is. Breakfast at 8:35 to 8:50 is not
       // "meanwhile" a walk that ends at 8:45: it starts near the end and runs
       // on after, so it keeps its own row (the full pill remains layered in the same lane).
-      const fits = lead && !carries && !t.isBlock && t._mins >= lead._mins && t._mins < lead._mins + lead._dur
+      const fits = lead && !carries && !t.isBlock && !fixedAhead(t) && t._mins >= lead._mins && t._mins < lead._mins + lead._dur
         && t._mins + (t._dur || 0) <= lead._mins + lead._dur
         && (t._dur || 0) <= lead._dur && (bandOf(t)?.id || null) === (bandOf(lead)?.id || null)
       if (fits) { companionsOf.get(lead.id).push(t); companionIds.add(t.id); continue }
       // Two things starting at the same minute where the second is the
       // longer one: it hosts, and the first sits inside it.
-      if (lead && !t.isBlock && t._mins === lead._mins && (t._dur || 0) > (lead._dur || 0)
+      if (lead && !t.isBlock && !fixedAhead(lead) && t._mins === lead._mins && (t._dur || 0) > (lead._dur || 0)
           && !companionsOf.get(lead.id).length && !companionsOf.has(t.id) && (bandOf(t)?.id || null) === (bandOf(lead)?.id || null)) {
         companionsOf.delete(lead.id); companionsOf.set(t.id, [lead]); companionIds.add(lead.id); lead = t
         continue
@@ -3230,6 +3239,24 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const plan = planClashFix(items, laterId, c.withId, { walls })
     if (!plan) return null
     return movesWithCompanions(plan.moves)
+  }
+  // A one-off with a day but no time that won't happen today goes to
+  // tomorrow as it is: same length, notes and steps, still without a time.
+  // Vivian, Dec 11: items like these "should be pushed to the next day".
+  const moveToTomorrow = (t) => {
+    const from = t.date || dateKey
+    updateCommitment(t.id, { date: shiftKey(from, 1) })
+    if (pushUndo) pushUndo(`moved ${t.title || stripTimePrefix(t.label || '') || 'a task'} to tomorrow`, () => updateCommitment(t.id, { date: from }))
+  }
+  // Why a flagged task has no move to offer. "Both have fixed times" only when
+  // they both do; otherwise moving it would run into something that keeps its
+  // time, or past midnight.
+  const noMoveNote = (laterId, withId) => {
+    const holds = (id) => {
+      const x = clashItems.find(y => y.id === id), t = renderTimed.find(r => rowKey(r) === id)
+      return !!x && (x.fixed || (!!t && keepsTime(t)))
+    }
+    return holds(laterId) && holds(withId) ? 'Both have fixed times.' : 'Moving it would run into something that keeps its time.'
   }
   // Each move as the timeline knows it, with what rides inside the task.
   const movesWithCompanions = (list) => {
@@ -4880,7 +4907,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           <AnytimeCard tasks={anytimeTasks} categories={categories}
             isDoneOf={effectiveDone}
             onToggle={(t)=>syncToggle(t.id,t.label,t.tag,t.isCommitment?null:dateKey, !effectiveDone(t))}
-            onOpen={openTask} onManage={setManaging} spotlight={spotlight} />
+            onOpen={openTask} onManage={setManaging} spotlight={spotlight}
+            onTomorrow={isToday && updateCommitment ? moveToTomorrow : null} />
         </div>
       )}
       <div className={hasAnytime ? 'today-split-main' : undefined}>
@@ -5184,6 +5212,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
               until: clashInfo.until,
               kept: clashKeptHere,
               moves: clashKeptHere ? [] : (clashPlanFor(rowKey(task)) || []),
+              note: noMoveNote(rowKey(task), clashInfo.withId),
               onFix: (moves, scope) => applyClashFix(moves, scope),
               onKeep: () => keepClash(rowKey(task), true),
               onUnkeep: () => keepClash(rowKey(task), false),
@@ -5247,6 +5276,19 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       {/* The song playing now (or just played), to rate and say how it felt. */}
       <NowPlaying song={nowSong} feels={songFeels} onRate={rateSong} />
 
+      {/* Long days: one tap back to now, or up to the top of the day. Vivian,
+          Dec 11: long days "make scrolling painful". */}
+      {renderTimed.length >= 8 && (
+        <div className="today-jump" data-testid="today-jump">
+          {isToday && (
+            <button type="button" data-testid="jump-now" aria-label="Jump to now" onClick={() => {
+              const el = document.querySelector('[data-testid="now-marker"], [data-testid="now-in-task"], [data-testid="now-in-collapsed"]')
+              if (el) el.scrollIntoView({ behavior:'smooth', block:'center' })
+            }}>Now</button>
+          )}
+          <button type="button" data-testid="jump-top" aria-label="Back to top" onClick={() => window.scrollTo({ top:0, behavior:'smooth' })}>Top</button>
+        </div>
+      )}
       {/* FAB — position lives in CSS (.today-fab) so it can lift above the
           mobile bottom bar; inline styles would otherwise override it. */}
       <button onClick={()=>setAddingTask(true)} className="today-fab"
