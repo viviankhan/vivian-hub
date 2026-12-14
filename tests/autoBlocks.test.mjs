@@ -56,6 +56,13 @@ eq('what sits inside two overlapping events goes to the one that started last',
   ids([ev('reception', 660, 240), ev('flow', 720, 300), ev('email', 720, 15)]), ['flow'])
 eq('a container holding a container still counts (lab inside a seminar day)',
   ids([ev('day', 540, 300), ev('lab', 600, 60), ev('note', 615, 10)]), ['day', 'lab'])
+// Vivian's evening: Drive Home 6–8 runs into After Work (6:15–10:30), and
+// Put things away at 7 sits in both. It belongs to After Work, so the drive
+// stays a task whose pill is drawn behind the block.
+eq('a task inside a later time block does not turn an earlier drive into a container',
+  ids([ev('drive', 1080, 120), { ...ev('after', 1095, 255), block:true }, ev('unpack', 1140, 25)]), [])
+eq('…but something only inside the drive still does',
+  ids([ev('drive', 1080, 120), { ...ev('after', 1260, 90), block:true }, ev('podcast', 1100, 30)]), ['drive'])
 
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

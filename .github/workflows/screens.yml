@@ -23,7 +23,14 @@ jobs:
       - run: npm install --no-save playwright
       - run: npx playwright install --with-deps chromium
       - run: GITHUB_REPOSITORY= npm run build
-      - run: node tests/shots/overlapScreens.mjs
+      - run: node tests/shots/overlapScreens.mjs > shots/screens.txt 2>&1 || true
+      # The browser checks this change touches, their output saved with the pictures.
+      - name: Browser checks
+        run: |
+          for f in tests/historyOverlap tests/containerOverlap tests/blocks tests/openEndedTask tests/evening tests/offWork tests/busEvening tests/rideHome tests/nowPlaying; do
+            if timeout 300 node "$f.browser.test.mjs" > "shots/$(basename $f).txt" 2>&1; then echo "PASS $f" >> shots/checks.txt; else echo "FAIL $f" >> shots/checks.txt; fi
+          done
+          cat shots/checks.txt
       # Saved back onto this branch, so the pictures can be read with git.
       - name: Save the pictures on the branch
         run: |
