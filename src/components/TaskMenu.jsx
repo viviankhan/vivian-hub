@@ -103,10 +103,9 @@ export function TemplateEditor({ existing = null, categories = [], onSave, onClo
   const commitNewLabel = async () => {
     const text = newLabelText.trim()
     if (!text || !addCategory) return
-    let id = text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 24) || 'label'
-    if (cats.some(c => c.id === id)) id = `${id}-${Date.now().toString().slice(-4)}`
-    await addCategory({ id, label: text, color: newLabelColor, icon: '', sortOrder: nextSortOrder(cats) })
-    setSelectedCats(prev => [...prev, id])
+    const created = await addCategory({ label: text, color: newLabelColor, icon: '', sortOrder: nextSortOrder(cats) })
+    if (!created?.id) return
+    setSelectedCats(prev => [...prev, created.id])
     setNewLabelText(''); setAddingLabel(false)
   }
   const removeLabel = (id) => {

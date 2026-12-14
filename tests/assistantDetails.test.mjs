@@ -40,6 +40,11 @@ eq("room and joining instructions suppress the warning", ["Location: Room 204", 
 eq("unconfirmed locations do not suppress warnings", ["Location: TBD", "Location: Not provided", "Online: Teams", "Presenter: www.example.org"].map(description => D.needsMeetingVenue({ ...draft, description })), [true, true, true, true])
 eq("ordinary tasks are not flagged", D.needsMeetingVenue({ kind:"create", title:"Read chapter 4" }), false)
 
+const workshop = { kind:'create', title:'Grant Writing Workshop', description:'Location: Grant Writing Workshop Next Month\nQuestions: office@example.org' }
+eq('a workshop title is not a venue', D.needsMeetingVenue(workshop), true)
+eq('remove the bogus venue without dropping the contact', D.normalizeActions([workshop])[0].description, 'Questions: office@example.org')
+eq('a registration CTA is not a way to join', D.needsMeetingVenue({ kind:'create', title:'K-Award Mock Study Section', description:'Join: Registration is now open' }), true)
+eq('a real place is not stripped', D.normalizeActions([{ ...workshop, description:'Location: Gonda 9-102, Dubai Lecture Hall' }])[0].description, 'Location: Gonda 9-102, Dubai Lecture Hall')
 const plain = [{ kind: 'addSubtasks', taskId: 'c-y', subtasks: [{ text: 'read chapter 4', done: true }] }]
 eq('nothing to move: the same plan back', D.normalizePlan({ summary: '', actions: plain }).actions === plain, true)
 

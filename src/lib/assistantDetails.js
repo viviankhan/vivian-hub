@@ -39,7 +39,16 @@ export function isDetailLine(text) {
 const VENUE_LINE = /^\s*(?:[-•]\s*)?(location|where|room|venue|address|building|in[- ]person|join(?: link)?|virtual|online|zoom|teams|google meet|webex|dial[- ]in|meeting (?:id|number))\s*:\s*(.+)$/i
 const UNKNOWN_VENUE = /^(?:\(?\s*)?(?:tbd|tba|unknown|n\/a|none|not (?:provided|stated|listed|specified|known)|to be (?:announced|confirmed|determined)|see (?:the )?invite)\b/i
 const JOIN_URL = /https:\/\/(?:[a-z0-9-]+\.)*(?:zoom\.us|zoomgov\.com|teams\.microsoft\.com|teams\.live\.com|meet\.google\.com|webex\.com)\//i
-const MEETING_WORD = /\b(?:meetings?|seminars?|conferences?|webinars?|appointments?|lectures?|colloqui(?:um|a)|grand rounds)\b/i
+const MEETING_WORD = /\b(?:meetings?|seminars?|conferences?|webinars?|appointments?|lectures?|workshops?|study sections?|training sessions?|colloqui(?:um|a)|grand rounds)\b/i
+
+const venueWords = text => String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+function isNotAVenue(body, title) {
+  const text = venueWords(body)
+  const titleText = venueWords(title)
+  const headline = text.replace(/\s+(?:(?:next|this)\s+(?:month|week)|(?:in\s+)?(?:january|february|march|april|may|june|july|august|september|october|november|december))$/, '')
+  return (!!titleText && (text === titleText || headline === titleText)) ||
+    /^(?:registration\b|register\b|sign up\b|rsvp\b|see (?:event|registration) page\b)/.test(text)
+}
 
 export function needsMeetingVenue(action, categories = []) {
   if (action?.kind !== 'create' || action.inbox) return false
@@ -51,7 +60,7 @@ export function needsMeetingVenue(action, categories = []) {
     const match = line.match(VENUE_LINE)
     if (!match) return JOIN_URL.test(line)
     const body = match[2].trim()
-    return !!body && !UNKNOWN_VENUE.test(body) && !/^(?:virtual|online|in[- ]person|hybrid|zoom|teams|google meet|webex)[.!]?$/i.test(body)
+    return !!body && !isNotAVenue(body, title) && !UNKNOWN_VENUE.test(body) && !/^(?:virtual|online|in[- ]person|hybrid|zoom|teams|google meet|webex)[.!]?$/i.test(body)
   })
 }
 
@@ -63,12 +72,26 @@ export function splitDetails(subtasks) {
 
 export function normalizeActions(actions) {
   const out = []
-  for (const a of actions || []) {
+  for (const original of actions || []) {
+    let a = original
+    if (a?.kind === 'create' && a.description) {
+      // An event headline or a registration CTA isn't a place or join method.
+      const lines = String(a.description).split(/\r?\n/)
+      const kept = lines.filter(line => {
+        const match = line.match(VENUE_LINE)
+        return !match || !isNotAVenue(match[2].trim(), a.title)
+      })
+      if (kept.length !== lines.length) a = { ...a, description: kept.join('\n').trim() }
+    }
     if (!a || !Array.isArray(a.subtasks) || !a.subtasks.length) { out.push(a); continue }
     const { steps, details } = splitDetails(a.subtasks)
     if (!details.length) { out.push(a); continue }
     if (a.kind === 'create') {
-      out.push({ ...a, subtasks: steps, description: [a.description, ...details].filter(Boolean).join('\n') })
+      const genuine = details.filter(line => {
+        const match = line.match(VENUE_LINE)
+        return !match || !isNotAVenue(match[2].trim(), a.title)
+      })
+      out.push({ ...a, subtasks: steps, description: [a.description, ...genuine].filter(Boolean).join('\n') })
     } else if (a.kind === 'addSubtasks') {
       out.push({ kind: 'addDetails', taskId: a.taskId, details })
       if (steps.length) out.push({ ...a, subtasks: steps })

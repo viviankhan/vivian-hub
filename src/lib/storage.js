@@ -1792,8 +1792,11 @@ export async function getCategories() {
   return (await lsGet('categories')) ?? []
 }
 async function addCategoryUnrecorded(cat) {
+  // The name is display text, not identity. A name-derived id can collide
+  // with a row this device hasn't synced (or another device's new label).
+  // Restoring a saved row deliberately passes its original id.
+  const row = { ...cat, id: cat.id || 'cat-' + newUuid(), icon: cat.icon || '', sortOrder: cat.sortOrder ?? 0 }
   if (USE_SUPABASE) {
-    const row = { ...cat, id: cat.id || localId('cat-'), icon: cat.icon || '', sortOrder: cat.sortOrder ?? 0 }
     const { queued, result } = await cloudWrite(
       { table: 'categories', op: 'insert', id: row.id, row },
       () => cloudCategoryInsert(row),
@@ -1803,8 +1806,8 @@ async function addCategoryUnrecorded(cat) {
     return created
   }
   const all = (await lsGet('categories')) ?? []
-  await lsSet('categories', [...all, cat])
-  return cat
+  await lsSet('categories', [...all, row])
+  return row
 }
 async function updateCategoryUnrecorded(id, changes) {
   if (USE_SUPABASE) {

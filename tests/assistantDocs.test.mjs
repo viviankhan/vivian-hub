@@ -137,6 +137,8 @@ const res = await P.runAssistant('', { documents: [
   { name: 'syllabus.docx', kind: 'docx', text: 'Week | Date | Due' },
 ] })
 eq('with no instruction, a document alone is enough', sent && sent.url, 'https://example.test/functions/v1/parse-event')
+eq('the attachment request explicitly asks for source-grounded room and join notes',
+  ['Location:', 'Join:', 'leave that line out'].every(t => sent.body.command.includes(t)), true)
 eq('a PDF as the file, a Word file as its text', sent.body.documents, [
   { name: 'agenda.pdf', mimeType: 'application/pdf', data: 'JVBERi0=' },
   { name: 'syllabus.docx', text: 'Week | Date | Due' },

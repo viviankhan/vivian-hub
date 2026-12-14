@@ -14,7 +14,7 @@ const EDIT_LOG = [
     date: '2026-12-14',
     summary: 'Keep drafts when a save fails',
     changes: [
-      'If Add label fails, your name and color stay in the editor. Bloom leaves the task’s existing labels alone and lets you retry.',
+      'New labels get their own ID so a name already used on another device can’t block the save. If a save fails, your draft stays in the editor.',
       'Bloom keeps the task editor open if it cannot save. When a Timeline edit saves to another date, the Timeline follows the task there.',
     ],
   },

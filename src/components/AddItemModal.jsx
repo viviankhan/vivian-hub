@@ -421,12 +421,10 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
     const same = existingCats.find(c => (c.label || '').toLowerCase() === text.toLowerCase())
     let id = same?.id
     if (!id) {
-      id = text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 24) || 'label'
-      if (existingCats.some(c => c.id === id)) id = `${id}-${Date.now().toString().slice(-4)}`
       newLabelPending.current = true
       setNewLabelBusy(true)
       try {
-        const created = await addLabel({ id, label: text, color: newLabelColor, icon: '', sortOrder: nextSortOrder(existingCats) })
+        const created = await addLabel({ label: text, color: newLabelColor, icon: '', sortOrder: nextSortOrder(existingCats) })
         if (!created?.id) throw new Error('Missing saved label')
         id = created.id
       } catch {

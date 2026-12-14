@@ -61,6 +61,8 @@ function restApi(req, res, url, body) {
   if (req.method === 'GET') return reply(200, filterRows(rows, url.searchParams))
   if (req.method === 'POST' && name === 'categories' && !Array.isArray(body) && !req.labelInsertResumed) {
     if (denyInsert) { denyInsert = false; return send(400, { code:'ZZ001', message:'Fixture rejected this save' }) }
+    // Production can have a key the device didn't see in its last read.
+    if (body.id === 'education') return send(409, { code:'23505', message:'duplicate key value violates unique constraint "categories_pkey"' })
     req.labelInsertResumed = true
     return setTimeout(() => restApi(req, res, url, body), 350)
   }
@@ -129,7 +131,7 @@ async function open() {
       { user_id:UID, key:'wellness_mind', value:{ since:Date.parse(DAY)-86400000, rules:{ morning:false, goodnight:false, care:false, askCheckins:false, askMissed:false, askLateNights:false, askBody:false } } },
     ],
   }
-  const ctx = await browser.newContext({ viewport:{ width:390, height:844 }, isMobile:true, hasTouch:true, serviceWorkers:'block' })
+  const ctx = await browser.newContext({ viewport:{ width:390, height:844 }, isMobile:true, hasTouch:true, timezoneId:'America/Chicago', serviceWorkers:'block' })
   await ctx.route('**/*', r => r.request().url().startsWith(ORIGIN + '/') ? r.continue() : r.abort())
   const page = await ctx.newPage()
   page.on('pageerror', e => errors.push(String(e)))
@@ -168,9 +170,12 @@ try {
   await page.clock.runFor(1000)
   await page.getByText('Personal, Education',{exact:true}).waitFor()
   ok('retry creates exactly one category and adds it beside the existing label', table('categories').filter(x=>x.label==='Education').length===1)
+  const savedLabelId = table('categories').find(x=>x.label==='Education')?.id
+  ok('the label does not reuse the conflicting name-derived ID', /^cat-[0-9a-f-]{36}$/.test(savedLabelId || ''))
   await page.getByRole('button',{name:'Save changes',exact:true}).tap()
-  await settle(page,()=>table('kv_store').some(x=>JSON.stringify(x.value).includes('education')))
-  ok('saving the task persists its new label',table('kv_store').some(x=>JSON.stringify(x.value).includes('education')))
+  const hasSavedLabel = () => !!savedLabelId && table('kv_store').some(x=>x.key==='commitment_meta' && x.value?.['c-fixed']?.cats?.includes(savedLabelId))
+  await settle(page,hasSavedLabel)
+  ok('saving the task persists the actual label ID beside its previous label',hasSavedLabel())
   await page.getByText('Fixed meeting',{exact:true}).first().tap()
   await page.getByText('Monday, December 14',{exact:true}).last().tap()
   await page.getByRole('button',{name:'15',exact:true}).last().tap()

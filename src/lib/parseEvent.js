@@ -338,8 +338,15 @@ function buildRequest(command, { categories = [], tasks = [], images = [], docum
     .filter(d => d && (d.data || d.text))
     .map(d => (d.data ? { name: d.name || 'document', mimeType: d.mimeType, data: d.data } : { name: d.name || 'document', text: d.text }))
   if (!String(command || '').trim() && !photos.length && !docs.length) throw new Error('Type an instruction or add a photo or document first.')
+  // This also reaches older deployed parsers, which read only the command
+  // and attachment fields. Keep the user's own request separate for date,
+  // repeat and reminder checks, and never override an explicit omission.
+  const original = String(command || '').trim()
+  const attachmentRequest = (photos.length || docs.length)
+    ? `${original || 'Schedule what the attachments describe.'}\n\nUnless I asked to omit it, check every attached page or photo for the venue and joining instructions for each meeting. Copy the exact room, building, and address into a Location: line and the exact online joining details into a Join: line in the notes. Keep both for a hybrid meeting. An event headline, registration link, contact email, or speaker affiliation is not a venue or join method. If the room or join link isn’t stated, leave that line out and keep registration separately.`
+    : original
   const body = {
-    command,
+    command: attachmentRequest.length <= 12000 ? attachmentRequest : original,
     today: day,
     // The clock time it was asked, so "today" said at 1 AM can mean the day
     // that's just ending (the person hasn't slept yet).
