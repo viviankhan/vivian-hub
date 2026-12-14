@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-14',
+    summary: 'Moving a block brings what’s in it, and overlapping pills keep their color',
+    changes: [
+      'When you change a time, the shift choices now include tasks whose planned start has come but that you haven’t ticked or started. Moving a block like Morning routine also offers the unticked tasks that were inside it.',
+      'When two tasks overlap, the earlier pill keeps its full color down to where the next one starts. Only the part behind the next pill or block is see-through, and the next pill is drawn on top, so the overlap shows. A pale pill now only means it’s ticked.',
+    ],
+  },
+  {
+    date: '2026-12-14',
     summary: 'Sleep follows what you recorded, and repeating tasks wait while Work runs late',
     changes: [
       'The Sleep block starts at the bedtime you logged, or when you saved Goodnight, and ends at the wake-up you logged. With nothing recorded it stays where you planned it, marked Plan.',

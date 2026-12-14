@@ -355,7 +355,7 @@ export default function Calendar({ commitments, vacations, events, log, categori
     const nowMins = nowFor(date)
     const result = manualScheduleShift(pool, { pivot, newMins:hhmm(next.time), newDuration:next.durationMins, newId, nowMins })
     if (!result) return
-    const rest = pool.filter(r=>!r.keeps && !r.done && (nowMins == null || r.mins > nowMins)
+    const rest = pool.filter(r=>!r.keeps && !r.done && !r.started
       && movedClock(result.targets[r.id]) != null && result.targets[r.id] !== r.mins)
       .sort((a,b)=>a.mins-b.mins)
     if (rest.length) setShiftPlan({ ...result, mode:'delta', pivot, rest, date })

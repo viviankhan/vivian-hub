@@ -336,7 +336,8 @@ const wednesday = (withEmail) => new Function('today', `return {
 }`)
 await seed(wednesday(false))
 eq('the lab run is flagged as starting before the reception ends', await page.$$eval('[data-testid="clash"]', ns => ns.map(n => n.textContent.includes('Starts before Department Holiday Reception') && n.textContent.includes('ends at 3:00 PM'))), [true])
-eq('and nothing runs on beside it until she keeps both', await page.locator('[data-testid="layered-task-pill"]').count(), 0)
+// Vivian (2026-12-14): "if it's overlapping the pill above isn't showing that".
+eq('the reception’s pill runs on behind the flagged lab run', await page.locator('[data-task-row="c-rec"] [data-testid="layered-task-pill"]').count(), 1)
 await page.locator('[data-testid="clash-keep"]').click(); await page.waitForTimeout(300)
 const spanOf = (id) => page.$eval(`[data-task-row="${id}"] [data-task-span]`, p => [p.dataset.smin, p.dataset.emin])
 eq('the reception’s pill stops where the lab run starts', await spanOf('c-rec'), ['660', '720'])
