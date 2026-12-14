@@ -31,6 +31,15 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-14',
+    summary: 'The finished-day coin only counts what you ticked',
+    changes: [
+      'The gold coin and “Everything you planned is done” now need every task you planned that day ticked by you. A tick Bloom made by the clock, like a routine step or a task inside a block, does not count toward it.',
+      'A task still running or planned for later that evening, and a block you are still in, count as not done yet. Tonight’s sleep, and anything that starts at goodnight or after, are left out.',
+      'If you untick something after the gold coin was given, the coin keeps its gold look, but “Everything you planned is done” no longer shows when you open it again, and the calendar no longer says so when you hover over that day.',
+    ],
+  },
+  {
+    date: '2026-12-14',
     summary: 'Overlapping tasks layer cleanly, and a task with no end time counts as what you are doing',
     changes: [
       'Where two tasks overlap, no connecting line is drawn over the faded earlier pill, and the later pill stays solid on top of it, finished or not.',

@@ -45,7 +45,7 @@ function endTimeFrom(start, mins) {
   return `${String(Math.floor(total/60)).padStart(2,'0')}:${String(total%60).padStart(2,'0')}`
 }
 
-export default function Calendar({ commitments, vacations, events, log, categories, jumpTo, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, todos, weekState, syncToggle, recurringTasks, recurringExceptions, skipRecurringOccurrence, addRecurringTask, updateRecurringTask, deleteRecurringTask, routines = [], taskTemplates = [], addTaskTemplate = null, labelModel = null, externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, openInToday, dayBadges = {} }) {
+export default function Calendar({ commitments, vacations, events, log, categories, jumpTo, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, todos, weekState, syncToggle, recurringTasks, recurringExceptions, skipRecurringOccurrence, addRecurringTask, updateRecurringTask, deleteRecurringTask, routines = [], taskTemplates = [], addTaskTemplate = null, labelModel = null, externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, openInToday, dayBadges = {}, doneDays = {} }) {
   // monthOffset shifts by whole months from the current month: 0 = this month,
   // -1 = last month, +1 = next month, and so on — unbounded either way.
   const [monthOffset, setMonthOffset] = useState(0)
@@ -359,7 +359,9 @@ export default function Calendar({ commitments, vacations, events, log, categori
             const shade = busyShade(evs.length)
             // The coin the day was given at goodnight (components/Mind.jsx). It takes
             // the space under the number; hovering or selecting the day lifts it
-            // away to show what was on that day.
+            // away to show what was on that day. A finished-day coin keeps its look,
+            // but "everything planned was done" is only said while it is still true
+            // (doneDays, from components/Mind.jsx).
             const coin = dayBadges[dateStr]?.glyph ? dayBadges[dateStr] : null
             return (
               <div key={day}
@@ -369,7 +371,7 @@ export default function Calendar({ commitments, vacations, events, log, categori
                 onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setSelected(isSel ? null : dateStr) } }}
                 onClick={() => setSelected(isSel ? null : dateStr)}>
                 <div className="cal-day-num" style={{ color: isTdy ? 'var(--teal)' : undefined, fontWeight: isTdy ? 700 : undefined }}>{day}</div>
-                {coin && <span className="cal-coin" data-testid={`cal-coin-${dateStr}`} title={`${coin.why || 'Coin'}${coin.full === true ? ' · everything planned was done' : ''}`}><DayCoin glyph={coin.glyph} metal={coin.metal} date={dateStr} full={coin.full === true} size={30} /></span>}
+                {coin && <span className="cal-coin" data-testid={`cal-coin-${dateStr}`} title={`${coin.why || 'Coin'}${coin.full === true && doneDays[dateStr] === true ? ' · everything planned was done' : ''}`}><DayCoin glyph={coin.glyph} metal={coin.metal} date={dateStr} full={coin.full === true} size={30} /></span>}
                 <div className="cal-info">
                 {/* Multi-day event bands — label shows on the event's start day or a week's first column */}
                 {spans.slice(0,2).map((ev, j) => {

@@ -52,7 +52,7 @@ import { repeatPatterns } from '../lib/patterns.js'
 import { mealGaps, SLOTS as MEAL_SLOTS, isMealTitle } from '../lib/meals.js'
 import { walkName, loggedTitle } from '../lib/walkName.js'
 import { dayFacts, roughStretch, easierDay, careFor, carePushes, weekView, isHunger, MEALS as CARE_MEALS, hmText as careHm, saysNotYet, addMeal, mealTexts } from '../lib/care.js'
-import { goodnightDue, upcomingGoodnights, sleepClock, sleepAskMs, nextWake, alarmLabel, shortcutRunLink, dayRecap, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
+import { goodnightDue, upcomingGoodnights, sleepClock, sleepAskMs, nextWake, alarmLabel, shortcutRunLink, dayRecap, goodnightCoin, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
 import { setExtraReminders } from '../lib/notifications.js'
 import { confidentGlyph } from '../lib/glyphs.jsx'
 import DayCoin, { askTilt, needsTiltPermission } from './DayCoin.jsx'
@@ -537,19 +537,33 @@ export function useMindWatch({
   const nightDue = useMemo(() => (mind && rules.goodnight ? goodnightDue({ now, askAt, seen: nightSeen }) : null), [mind, rules.goodnight, askAt, now, nightSeen])
   // Asked for from settings: the day that is ending (before 5 AM that is still yesterday).
   const nightDate = nightOpen || nightBegun || nightDue?.date || (nightForced ? (new Date(now).getHours() < 5 ? shiftDay(today, -1) : today) : null)
-  const recap = useMemo(() => {
-    if (!nightDate || !mind) return null
+  // The day said back, as it stands now (lib/goodnight.js dayRecap). Time blocks
+  // go in too, so one still under way keeps the day from counting as finished.
+  const recapFor = (date) => {
     const scheduledOn = scheduledRef.current
+    const bedMs = askAt(date)
     return dayRecap({
-      date: nightDate,
-      tasks: scheduledOn ? scheduledOn(nightDate).filter(t => !t.block) : [],
+      date,
+      tasks: scheduledOn ? scheduledOn(date) : [],
       checkins,
-      activities: (timeLogs || []).filter(t => t.via === 'place' && t.date === nightDate).map(t => t.title),
-      loggedDone: (log || []).filter(e => (e.date || (e.ts ? String(e.ts).slice(0, 10) : '')) === nightDate).length,
-      openUntimed: openUntimedRef.current ? openUntimedRef.current(nightDate) : 0, now,
-      glyphOf: confidentGlyph, liftLines: normalizeLiftLines(mind.liftLines),
+      activities: (timeLogs || []).filter(t => t.via === 'place' && t.date === date).map(t => t.title),
+      loggedDone: (log || []).filter(e => (e.date || (e.ts ? String(e.ts).slice(0, 10) : '')) === date).length,
+      openUntimed: openUntimedRef.current ? openUntimedRef.current(date) : 0, now,
+      bedMs: Number.isFinite(bedMs) ? bedMs : null,
+      glyphOf: confidentGlyph, liftLines: normalizeLiftLines(mind?.liftLines),
     })
-  }, [nightDate, !!mind, mind?.liftLines, planVer, checkins, timeLogs, log, Math.floor(now / 60000)])   // eslint-disable-line react-hooks/exhaustive-deps
+  }
+  const recap = useMemo(() => (nightDate && mind ? recapFor(nightDate) : null),
+    [nightDate, !!mind, mind?.liftLines, planVer, askAt, checkins, timeLogs, log, Math.floor(now / 60000)])   // eslint-disable-line react-hooks/exhaustive-deps
+  // Of the days whose saved coin is the finished-day coin, the ones where
+  // everything planned is still ticked today. The coin keeps its look either
+  // way; only these get "everything planned was done" said of them (Calendar).
+  const doneDays = useMemo(() => {
+    const out = {}
+    if (!mind || !ready) return out
+    for (const [date, b] of Object.entries(badges || {})) if (b?.full === true && recapFor(date).finished) out[date] = true
+    return out
+  }, [badges, !!mind, ready, planVer, askAt, log, today])   // eslint-disable-line react-hooks/exhaustive-deps
   const saveBadge = useCallback((date, badge) => saveMind(m => ({ ...m, badges: { ...(m.badges || {}), [date]: { ...badge, at: Date.now() } } })), [saveMind])
   // The reminder for it, so it reaches you with Bloom closed (lib/notifications.js).
   // It can only say that the recap is ready: the day isn't over when it is queued.
@@ -825,7 +839,7 @@ export function useMindWatch({
     lb: mind.listenbrainz?.user || '', note: musicNote, sync: syncMusic,
     save: (lb) => saveMind(m => ({ ...m, listenbrainz: { user: lb } })),
   } : null
-  return { card, overlay, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, badges: badges || {}, bedtime, sleepPlan: plan, lateFacts, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
+  return { card, overlay, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, lateFacts, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
 }
 
 // Open the card's own settings at one group ('ask' | 'night' | 'morning' |
@@ -1023,9 +1037,10 @@ export const shortcutLink = (name) => `shortcuts://run-shortcut?name=${encodeURI
 
 function GoodnightSheet({ recap, saved, shortcut = '', alarm = null, onGoodnight, onPick, onSkip, onClose }) {
   const [night, setNight] = useState(false)
-  // A coin already saved keeps its symbol; it becomes the finished-day coin if
-  // everything has been done since it was saved.
-  const [badge, setBadge] = useState(() => (saved ? { ...saved, full: saved.full || recap.badge.full } : recap.badge))
+  // A coin already saved keeps its symbol, and its finished-day look as a
+  // memento; "Everything you planned is done" is only said while it is true
+  // now (lib/goodnight.js goodnightCoin).
+  const [badge, setBadge] = useState(() => goodnightCoin(saved, recap).badge)
   // A new quote each time the sheet opens, fitted to the day (lib/blobSays.js).
   const [quote] = useState(() => (recap.signals ? nextQuote(daySignals({ ...recap.signals, hour: new Date().getHours() })) : null))
   const [picking, setPicking] = useState(false)
@@ -1085,7 +1100,7 @@ function GoodnightSheet({ recap, saved, shortcut = '', alarm = null, onGoodnight
         </>) : (<>
           <div className="gn-word" data-testid="goodnight-word">Sleep tight</div>
           <div className="gn-coin" data-testid="goodnight-coin"><DayCoin key={tilt} glyph={badge.glyph} metal={badge.metal} date={recap.date} full={badge.full === true} size={132} live /></div>
-          {badge.full === true && <p className="gn-full" data-testid="goodnight-full">Everything you planned is done.</p>}
+          {goodnightCoin(saved, recap).saysDone && <p className="gn-full" data-testid="goodnight-full">Everything you planned is done.</p>}
           <p className="gn-why" data-testid="goodnight-saved">Saved to your calendar.</p>
           {picking && <div className="gn-picks" role="group" aria-label="Symbol">
             {recap.choices.map(c => (
