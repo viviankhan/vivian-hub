@@ -87,6 +87,14 @@ eq('the ride and music also show their shared time', (await overlap('c-music')).
 eq('the earlier activity visibly runs alongside the ride', await row('c-ride').getByTestId('run-on').count() > 0, true)
 eq('the overlap callout is not faded with completed tasks',
   await row('c-ride').getByTestId('historical-overlap').evaluate(e => getComputedStyle(e.closest('[style*=opacity]')).opacity), '1')
+const shape = await row('c-ride').getByTestId('run-on').first().evaluate(e => {
+  const css = getComputedStyle(e)
+  return { width:e.getBoundingClientRect().width, opacity:Number(css.opacity), z:Number(css.zIndex), events:css.pointerEvents }
+})
+eq('ordinary overlap is a wide translucent pill behind the row, never a thin line',
+  shape.width >= 30 && shape.opacity > .2 && shape.opacity < .5 && shape.z < 0 && shape.events === 'none', true)
+eq('the ride still reads its own original time and completed state',
+  /6:42.*8:35 PM/.test(await row('c-ride').innerText()) && await row('c-ride').getByTestId('task-check').innerText() === '✓', true)
 eq('completed items do not show buttons to move them', await page.getByTestId('clash-fix').count(),0)
 eq('timing was not changed', await page.evaluate(()=>JSON.parse(localStorage.getItem('vivian_commitments')).map(x=>[x.time,x.durationMins,x.done])),[['18:41',84,true],['18:42',113,true],['20:05',34,true]])
 
@@ -99,6 +107,11 @@ await seed(day=>({
 }))
 eq('upcoming overlap still offers the original clash controls', await row('c-next-b').getByTestId('clash-keep').count(),1)
 eq('an upcoming conflict is not presented as history', await page.getByTestId('historical-overlap').count(),0)
+const beforeKeep = await page.evaluate(() => localStorage.getItem('vivian_commitments'))
+await row('c-next-b').getByTestId('clash-keep').tap()
+eq('kept nearby plans use the same readable pill without rewriting the schedule',
+  await row('c-next-b').getByTestId('run-on').first().evaluate(e => e.getBoundingClientRect().width >= 30)
+    && await page.evaluate(() => localStorage.getItem('vivian_commitments')) === beforeKeep, true)
 eq('no uncaught errors',errors,[])
 await browser.close();server.close()
 console.log(`${pass} passed, ${fail} failed`)

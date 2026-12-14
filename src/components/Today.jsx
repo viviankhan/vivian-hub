@@ -427,28 +427,31 @@ const nestRight = (outer) => (outer?.length || 0) * NEST_INSET
 
 // Two things at once. A task still going when the next thing starts (a
 // reception 11–3, a lab run from 12) is drawn only down to where that next
-// thing starts. The rest of it runs on as a slim bar in its colour, down the
+// thing starts. The rest runs on as a soft pill in its colour, down the
 // left of whatever comes after, to where it ends. So the reception and the lab
 // run read as side by side for the hours they share, not one after the other.
 // bars: [{ color, top, bottom, capTop, capBottom }]  top/bottom are CSS lengths
 // inside the row; capTop/capBottom round the end that starts or stops here.
-const RUN_ON_W = 5
+const RUN_ON_W = 38
 const RUN_ON_MIN = 10   // an overlap shorter than this is drawn as before
 function RunOnBars({ bars, outerTints }) {
   if (!bars || !bars.length) return null
-  let rail = 0, pill = 0
+  let alongside = 0, pill = 0
   return bars.map((b, i) => {
     if (b.behindBand) {
       const offset = pill++ * 9
       return <div key={i} data-testid="run-on-pill" aria-hidden="true"
-        style={{ position:'absolute', left:nestLeft(outerTints) + 4 + offset, width:22, top:b.top, bottom:b.bottom, background:b.color,
-          opacity:.24, zIndex:-2, pointerEvents:'none',
-          borderTopLeftRadius:b.capTop ? 11 : 0, borderTopRightRadius:b.capTop ? 11 : 0,
-          borderBottomLeftRadius:b.capBottom ? 11 : 0, borderBottomRightRadius:b.capBottom ? 11 : 0 }} />
+        style={{ position:'absolute', left:nestLeft(outerTints) + 5 + offset, width:38, top:b.top, bottom:b.bottom, background:b.color,
+          opacity:.34, zIndex:-2, pointerEvents:'none',
+          borderTopLeftRadius:b.capTop ? 19 : 0, borderTopRightRadius:b.capTop ? 19 : 0,
+          borderBottomLeftRadius:b.capBottom ? 19 : 0, borderBottomRightRadius:b.capBottom ? 19 : 0 }} />
     }
+    const left = Math.max(4, 33 - (b.lane ?? alongside++) * 10)
+    const radius = RUN_ON_W / 2
     return <div key={i} data-testid="run-on" aria-hidden="true"
-      style={{ position:'absolute', left:52 - RUN_ON_W - rail++ * (RUN_ON_W + 3), width:RUN_ON_W, top:b.top, bottom:b.bottom, background:b.color, zIndex:1, pointerEvents:'none',
-        borderTopLeftRadius:b.capTop?3:0, borderTopRightRadius:b.capTop?3:0, borderBottomLeftRadius:b.capBottom?3:0, borderBottomRightRadius:b.capBottom?3:0 }} />
+      style={{ position:'absolute', left, width:RUN_ON_W, top:b.top, bottom:b.bottom, background:b.color, opacity:.34, zIndex:-2, pointerEvents:'none',
+        borderTopLeftRadius:b.capTop?radius:0, borderTopRightRadius:b.capTop?radius:0,
+        borderBottomLeftRadius:b.capBottom?radius:0, borderBottomRightRadius:b.capBottom?radius:0 }} />
   })
 }
 // A task that starts before the one above it ends (lib/clashes.js). It says so,
@@ -506,15 +509,15 @@ function ClashFlag({ clash }) {
   )
 }
 
-// The bars a row draws for the tasks still running through it. A task that
-// began before the next container keeps running as a soft pill under its film,
-// not as an opaque rail over it. Other concurrent rows keep their slim rails.
+// A task that began before the next row keeps running as a soft pill
+// behind it, including when the next row is a time container.
 function runOnBars(runners, s, e, block = null) {
   return (runners || []).filter(r => r.end > s).map(r => {
-    const to = e > s ? Math.min(1, spanHeight(r.end - s) / spanHeight(e - s)) : 1
     const behindBand = !!(block && r.start < block.start && s >= block.start && s < block.end)
+    const end = behindBand ? Math.min(r.end, block.ownEnd ?? block.end) : r.end
+    const to = e > s ? Math.min(1, spanHeight(end - s) / spanHeight(e - s)) : 1
     return { color:r.color, top:0, bottom:`${(1 - to) * 100}%`, behindBand,
-      capTop:behindBand && s === block.start, capBottom:behindBand ? r.end <= e : to < 1 }
+      capTop:behindBand && s === block.start, capBottom:end <= e, lane:r.lane }
   })
 }
 
@@ -1073,7 +1076,7 @@ function OpenEndedTimerCard({ task, onEnd, busy }) {
 }
 
 const durLabelForOverlap = mins => mins < 60 ? `${mins}m` : `${Math.floor(mins/60)}h${mins%60 ? ` ${mins%60}m` : ''}`
-function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subStepsMap = {}, onSubStep = null, onAddNested = null, onDragTo = null, shownMins = null, runOn = [], sameTimeAs = null, historicalOverlap = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
+function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subStepsMap = {}, onSubStep = null, onAddNested = null, onDragTo = null, shownMins = null, runOn = [], cutLane = null, sameTimeAs = null, historicalOverlap = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub }) {
   // A checklist starts open, one-off or repeating: its boxes are the point.
   const [subOpen, setSubOpen] = useState(() => (task?.subCount || 0) > 0)
   const catFound = (categories || []).find(x => x.id === task.tag)
@@ -1176,7 +1179,7 @@ function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subSt
   })
 
   return (
-    <div ref={rowRef} data-dragging={drag ? '1' : undefined} style={{ position:'relative', zIndex:drag ? 30 : 0, display:'flex', gap:0, minHeight:blockMinH, opacity:isDone && !historicalOverlap ? .5 : 1, transition:drag ? 'none' : 'opacity .3s',
+    <div ref={rowRef} data-dragging={drag ? '1' : undefined} style={{ position:'relative', zIndex:drag ? 30 : 0, display:'flex', gap:0, minHeight:blockMinH, opacity:isDone && !historicalOverlap && !cut && !runOn.some(b=>b.behindBand) ? .5 : 1, transition:drag ? 'none' : 'opacity .3s',
       ...(drag ? { transform:`translateY(${drag.dy}px)`, filter:'drop-shadow(0 8px 18px rgba(20,40,60,.22))' } : {}) }}>
       {drag && drag.mins != null && (
         <span data-testid="drag-time" style={{ position:'absolute', top:-14, left:52, zIndex:2, fontSize:12, fontWeight:700, color:'white', background:'var(--forest, #2F4A3A)', padding:'3px 9px', borderRadius:10, whiteSpace:'nowrap', pointerEvents:'none' }}>
@@ -1189,7 +1192,7 @@ function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subSt
           neighbour shares the routine, the film runs to that edge (no inset +
           square corner) so consecutive tasks read as one continuous band. */}
       <OuterFilms tints={outerTints} />
-      <RunOnBars outerTints={outerTints} bars={cut ? [...runOn, { color, top:14 + Math.round(pillH / 2), bottom:0, capTop:true, capBottom:false }] : runOn} />
+      <RunOnBars outerTints={outerTints} bars={cut ? [...runOn, { color, top:14 + Math.round(pillH / 2), bottom:0, capTop:true, capBottom:false, lane:cutLane }] : runOn} />
       {routineTint && (
         <div style={{ position:'absolute', top:filmTop?6:0, bottom:filmBottom?6:0, left:nestLeft(outerTints), right:nestRight(outerTints), background:routineTint, opacity:tintOpacity,
           borderTopLeftRadius:filmTop?16:0, borderTopRightRadius:filmTop?16:0, borderBottomLeftRadius:filmBottom?16:0, borderBottomRightRadius:filmBottom?16:0, zIndex:-1 }} />
@@ -4977,6 +4980,27 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         const cur = { end: null, color: null, band: null }
         // Tasks cut short above where we are, still running (see RunOnBars).
         const runners = []
+        // Container overlap is calculated from the visible timeline's timing
+        // records, not an earlier row's paint order. A finished routine can
+        // fold or use its own row layout and still cross into the next band.
+        const containerSources = [
+          ...renderTimed.filter(t => t._mins != null && t._dur > 0)
+            .map(t => ({ start:t._mins, end:t._mins + t._dur,
+              color:t.color || (categories || []).find(x=>x.id === t.tag)?.color || TAG_COLORS[t.tag] || '#9CA3AF' })),
+          // A task can become a block after acquiring another item inside.
+          // Preserve its own end, not any time added by the nested band.
+          ...blocks.filter(b => b.auto).map(b => ({ start:b.start, end:b.ownEnd ?? b.end, color:b.color, block:b })),
+        ]
+        const overlapBarsForBand = (start, end, band) => {
+          if (!band) return runOnBars(runners, start, end)
+          const bandEnd = band.ownEnd ?? band.end
+          if (start < band.start || start >= bandEnd) return runOnBars(runners, start, end)
+          const crossing = containerSources.filter(t => t.start < band.start && t.end > start && !(t.block && relatedBlocks(t.block, band)))
+          return [
+            ...runOnBars(crossing, start, end, band),
+            ...runOnBars(runners.filter(t => t.start >= band.start), start, end),
+          ]
+        }
         const maybeGap = (startMins, nextColor, upcoming = null) => {
           if (cur.end == null || startMins == null) return null
           const g = startMins - cur.end
@@ -5040,7 +5064,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           const b = blocks.find(x=>x.id===s.bid)
           const bandId = 'blk-'+s.bid
           const bb = (seg, controls) => <BlockBand key={'seg-'+seg.id} seg={seg}
-            runOn={runOnBars(runners, seg.start, seg.end, b)}
+            runOn={overlapBarsForBand(seg.start, seg.end, b)}
             look={taskLook({ startMs: dayStartMs + seg.start * 60000, endMs: dayStartMs + seg.end * 60000 }, wlCheckins)}
             layers={null}
             onEdit={()=>openContainer(s.bid)}
@@ -5124,13 +5148,17 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
               // Expanded: advance per task; only the first shows the leading gap.
               const tEnd = (task._time && task._dur) ? hhmmToMins(task._time)+task._dur : task._mins
               advance(tEnd, r?.tint || null, 'rt-'+task.routine)
+              const historyBand = blockAt(task._mins)
               return [...before, rtGap, (
                 <div key={task._key||task.id} data-task-row={task.id} data-start-mins={task._mins ?? ''} className={spotlight===task.id ? 'task-spotlight' : undefined}>
                   {header}
                   <TimelineBlock
                     task={task} categories={categories} status={task._status} now={now}
                     stepMins={stepMinsFor(task)} doneStepMs={doneStepMsFor(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => setSubStep(task, sid, cid, next)} onAddNested={(sid, text) => addNestedStep(task, sid, text)}
-                    routineTint={routines.find(x=>x.id===task.routine)?.tint || null} filmTop filmBottom
+                    routineTint={historyBand?.color || r?.tint || null} filmTop filmBottom
+                    outerTints={outerTintsOf(historyBand)}
+                    tintOpacity={historyBand ? filmOpacity(task._mins, tEnd, historyBand) : .5}
+                    runOn={historyBand ? overlapBarsForBand(task._mins, tEnd, historyBand) : []}
                     historicalOverlap={historicalOverlapOf(task)}
                     isDone dateKey={dateKey}
                     onToggle={()=>syncToggle(task.id,task.label,task.tag,task.isCommitment?null:dateKey, !effectiveDone(task))}
@@ -5188,9 +5216,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
             advance(tEnd, colorOf(task), myBand?.id || null)
             // Does the next thing start before this one ends? Then this row stops
             // there and the rest of it runs on beside what follows.
-            // Two tasks that run into each other aren't drawn side by side:
-            // the later one is flagged instead (see clashes above). Only a
-            // pair you chose to keep, or a time block, is drawn alongside.
+            // An open clash offers a fix instead. Kept pairs, historical
+            // rows, and time blocks can show the earlier task alongside.
             let shownMins = null
             if (task._mins != null && task._dur) {
               const later = [
@@ -5200,8 +5227,14 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
               const nextAt = later.length ? Math.min(...later) : null
               if (nextAt != null && tEnd - nextAt >= RUN_ON_MIN) shownMins = nextAt - task._mins
             }
-            const rowRunOn = task._mins != null ? runOnBars(runners, task._mins, task._mins + (shownMins ?? task._dur ?? 0), inBlockBand) : []
-            if (shownMins != null) runners.push({ color: colorOf(task) || '#9CA3AF', start: task._mins, end: tEnd })
+            const rowRunOn = task._mins != null ? overlapBarsForBand(task._mins, task._mins + (shownMins ?? task._dur ?? 0), inBlockBand) : []
+            let cutLane = null
+            if (shownMins != null) {
+              const lanes = new Set(runners.filter(r => r.end > task._mins + shownMins).map(r => r.lane))
+              cutLane = 0
+              while (lanes.has(cutLane)) cutLane++
+              runners.push({ color: colorOf(task) || '#9CA3AF', start: task._mins, end: tEnd, lane:cutLane })
+            }
             // Only drop the between-tasks now-line if a band split didn't already
             // place it (that happens when "now" falls inside a block's gap).
             const emitNow = wantNow && !nowState.done && i===nowInsertIdx
@@ -5243,6 +5276,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   historicalOverlap={clashKeptHere ? null : historicalOverlapOf(task)}
                   clash={clashProp}
                   shownMins={shownMins}
+                  cutLane={cutLane}
                   runOn={rowRunOn}
                   onDragTo={task.openEndedTimer && task.openEndedTimer.endAt == null && task.openEndedTimer.startAt <= Date.now() ? null : (mins) => dragMoveTo(task, mins)}
                   stepMins={stepMinsFor(task)} doneStepMs={doneStepMsFor(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => setSubStep(task, sid, cid, next)} onAddNested={(sid, text) => addNestedStep(task, sid, text)}
