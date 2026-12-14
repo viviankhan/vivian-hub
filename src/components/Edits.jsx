@@ -5,10 +5,10 @@
 const EDIT_LOG = [
   {
     date: '2026-12-14',
-    summary: 'Sleep follows what you recorded, and repeating tasks wait in After work',
+    summary: 'Sleep follows what you recorded, and repeating tasks wait while Work runs late',
     changes: [
       'The Sleep block starts at the bedtime you logged, or when you saved Goodnight, and ends at the wake-up you logged. With nothing recorded it stays where you planned it, marked Plan.',
-      'When Work runs late and you’re not home, repeating tasks planned after Work wait in Saved tasks under After work too, and come back when you get home if they fit before bed. Meds, Wind down and Sleep stay where they are.',
+      'When Work runs late and you’re not home, repeating tasks planned after Work come off the day too, and come back when you get home if they fit before bed. They come back on their own, with no tap. Meds, Wind down and Sleep stay where they are.',
     ],
   },
   {

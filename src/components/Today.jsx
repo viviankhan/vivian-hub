@@ -3930,15 +3930,6 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   //    The rest stay in Saved tasks.
   // Stays put: fixed things, plans with people, and work, social or sleep items
   // (the same ones the Left work? card leaves where they are).
-  // Today's copy of a repeating task that comes off the day while Work runs
-  // over: the same name, length, look and category, waiting with no time.
-  const parkedCopyOf = (t, parked) => ({
-    id: 'aw-' + (t.recurringId || t.id) + '-' + dateKey,
-    text: String(t.title || t.label || t.text || '').replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)\s*(?:—\s*)?/i, '').trim(),
-    date: dateKey, time: null, durationMins: t._dur || t.durationMins || null,
-    ...(t.tag || t.cat ? { cat: t.tag || t.cat } : {}), ...(t.icon ? { icon: t.icon } : {}), ...(t.color ? { color: t.color } : {}),
-    done: false,
-  })
   const pinnedForEvening = (t) => isFixed(t) || !!(t.person && String(t.person).trim()) || EVENING_STAYS_TAGS.has(t.tag)
   const isTripRow = (t) => COMMUTE_WORDS.test(t.title || stripTimePrefix(t.label || '') || t.text || '')
   const lastStop = (() => {
@@ -3961,6 +3952,19 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // Before Work's planned end, nothing here applies.
   const workOverNotHome = isToday && homeSince == null && workBlocks.some(b => b.overrun && workRunsOver(b))
   const afterWorkDone = useRef(new Set())
+  // Repeating tasks waiting while Work runs over: { id: { mins, dur } }. Kept
+  // with the day's moves under "aw:<id>" (the time each was planned for), so
+  // your other devices know too; no task has that id, so nothing else reads it.
+  const awRepeats = Object.fromEntries(Object.entries(timeOverrides || {})
+    .filter(([k, v]) => k.startsWith('aw:') && Number.isFinite(v))
+    .map(([k, v]) => { const id = k.slice(3); const t = allTasks.find(x => x.id === id); return [id, { mins: v, dur: t?._dur || t?.durationMins || 0 }] }))
+  const saveAwRepeats = (v) => {
+    const next = Object.fromEntries(Object.entries(timeOverrides || {}).filter(([k]) => !k.startsWith('aw:')))
+    for (const [id, w] of Object.entries(v)) next['aw:' + id] = w.mins
+    setTimeOverrides(next)
+    try { localStorage.setItem('vivian_timeshift_' + dateKey, JSON.stringify(next)) } catch {}
+    return next
+  }
   useEffect(() => {
     if (!isToday || !updateCommitment) return
     const seen = afterWorkDone.current
@@ -3969,32 +3973,47 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     for (const b of workBlocks) {
       if (!b.overrun || !workRunsOver(b) || homeSince != null) continue
       for (const t of tasksWithStatus) {
-        // Repeating ones come off too, except the bedtime anchors (meds, Wind
-        // down, sleep) and the After Work band itself.
-        const repeating = !t.isCommitment && t.isRecurring && !REPEAT_STAYS.test(t.title || stripTimePrefix(t.label || '') || '')
-        if ((!t.isCommitment && !repeating) || t._slot || t._mins == null || t._mins < b.plannedEnd) continue
+        if (!t.isCommitment || t._slot || t._mins == null || t._mins < b.plannedEnd) continue
         if (blocks.some(x => x.id === t.id) || pinnedForEvening(t) || isTripRow(t) || tickedByHand(t)) continue
         const k = 'park:' + dateKey + ':' + t.id
         if (seen.has(k)) continue
         seen.add(k)
-        const parked = { date: dateKey, time: minsToHHMM(t._mins), at: new Date().toISOString() }
-        if (!repeating) { updateCommitment(t.id, { time: null, parked }); continue }
-        // A repeating task: today's one comes off the day and a one-off copy
-        // waits in Saved tasks with the rest, so the other days keep theirs.
-        if (!addCommitment || !skipRecurringOccurrence) continue
-        const copy = parkedCopyOf(t, parked)
-        if ((commitments || []).some(c => c.id === copy.id)) continue   // another device got there first
-        skipRecurringOccurrence(t.recurringId || t.id, dateKey, { silent: true })
-        Promise.resolve(addCommitment(copy, { silent: true })).then(made => { if (made) updateCommitment(made.id, { parked }) })
+        updateCommitment(t.id, { time: null, parked: { date: dateKey, time: minsToHHMM(t._mins), at: new Date().toISOString() } })
+      }
+      // Repeating ones wait too, as themselves: off today only, with the time
+      // they were planned for kept to bring them back. Meds, Wind down and
+      // Sleep set bedtime and stay.
+      // (Work you checked in to has the Left work? card, which holds them.)
+      const waiting = { ...awRepeats }
+      for (const t of b.located ? [] : tasksWithStatus) {
+        if (t.isCommitment || !t.isRecurring || t._slot || t._mins == null || t._mins < b.plannedEnd) continue
+        if (REPEAT_STAYS.test(t.title || stripTimePrefix(t.label || '') || '')) continue
+        if (blocks.some(x => x.id === t.id) || pinnedForEvening(t) || isTripRow(t) || tickedByHand(t) || waiting[t.id] != null) continue
+        waiting[t.id] = { mins: t._mins, dur: t._dur || 0 }
+      }
+      if (Object.keys(waiting).length !== Object.keys(awRepeats).length) {
+        saveAwRepeats(waiting)
+        const ids = Object.keys(waiting)
+        setDeleted(prev => { const next = [...new Set([...prev, ...ids])]; try { localStorage.setItem('vivian_deleted_' + dateKey, JSON.stringify(next)) } catch {} return next })
       }
     }
-    // 2. Home: put back what fits before bed.
-    if (!parkedToday.length || workOverNotHome) return
+    // 2. Home: put back what fits before bed. That includes repeating tasks
+    // the Left work? card was holding (a repeating one stays itself, moved for
+    // today only), so nothing waits on a tap. Meds, Wind down and Sleep set
+    // bedtime and stay where they are.
+    const heldRepeats = [
+      ...Object.entries(awRepeats).map(([id, w]) => ({ id, _mins: w.mins, _dur: w.dur, waited: true })),
+      ...(holdingEvening && homeSince != null
+        ? eveningTasks.filter(t => !t.isCommitment && t.isRecurring && awRepeats[t.id] == null && !REPEAT_STAYS.test(t.title || stripTimePrefix(t.label || '') || '')
+            && !pinnedForEvening(t) && !isTripRow(t) && !tickedByHand(t))
+        : []),
+    ]
+    if ((!parkedToday.length && !heldRepeats.length) || workOverNotHome) return
     const workDone = workBlocks.length > 0 && workBlocks.every(b => !workRunsOver(b) || b.leftByRide)
     const tripsLeft = tasksWithStatus.some(t => isTripRow(t) && t._mins != null && !tickedByHand(t) && t._mins + (t._dur || 0) > now
       && workBlocks.some(b => t._mins >= (b.plannedEnd ?? b.end) - 0.5))
     if (homeSince == null && !(workDone && !tripsLeft)) return
-    const key = 'refill:' + dateKey + ':' + parkedToday.map(c => c.id).join(',')
+    const key = 'refill:' + dateKey + ':' + [...parkedToday.map(c => c.id), ...heldRepeats.map(t => t.id)].join(',')
     if (seen.has(key)) return
     seen.add(key)
     const from = Math.ceil(Math.max(now, homeSince ?? 0) / 5) * 5
@@ -4005,9 +4024,28 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const until = Math.min(...[bedStart, ...wind].filter(Number.isFinite))
     const walls = tasksWithStatus.filter(t => t._mins != null && !t._slot && !t.isBlockBand && !tickedByHand(t) && t._mins + (t._dur || 0) > from && !blocks.some(x => x.id === t.id))
       .map(t => ({ mins: t._mins, dur: t._dur || 0 }))
-    const { placed } = refillPlan(parkedToday.map(c => ({ id: c.id, dur: c.durationMins || 0, mins: hhmmToMins(c.parked?.time || '') })),
-      { from, until: Number.isFinite(until) ? until : null, walls })
-    for (const [id, mins] of Object.entries(placed)) updateCommitment(id, { time: minsToHHMM(mins), parked: null })
+    const { placed } = refillPlan([
+      ...parkedToday.map(c => ({ id: c.id, dur: c.durationMins || 0, mins: hhmmToMins(c.parked?.time || '') })),
+      ...heldRepeats.map(t => ({ id: t.id, dur: t._dur || 0, mins: t._mins })),
+    ], { from, until: Number.isFinite(until) ? until : null, walls })
+    const repeatIds = new Set(heldRepeats.map(t => t.id))
+    const moved = {}
+    for (const [id, mins] of Object.entries(placed)) {
+      if (repeatIds.has(id)) moved[id] = mins
+      else updateCommitment(id, { time: minsToHHMM(mins), parked: null })
+    }
+    if (heldRepeats.length) {
+      // The evening has begun: the card stops holding, and the repeating ones
+      // that fit sit at their new times for today (carried to your other
+      // devices with the day's moves). One that doesn't fit stays at its own time.
+      const next = { ...Object.fromEntries(Object.entries(timeOverrides || {}).filter(([k]) => !k.startsWith('aw:'))), ...moved }
+      setTimeOverrides(next)
+      try { localStorage.setItem('vivian_timeshift_' + dateKey, JSON.stringify(next)) } catch {}
+      // The ones that waited come back on the day if they fit; the rest stay off today.
+      const back = new Set(Object.keys(moved))
+      if (back.size) setDeleted(prev => { const n = prev.filter(id => !back.has(id)); try { localStorage.setItem('vivian_deleted_' + dateKey, JSON.stringify(n)) } catch {} return n })
+      markAwStarted(true)
+    }
   })
   // Something flexible came off the day or got shorter (you deleted Clock
   // In): what follows it moves up to close the gap, as far as the next pinned
