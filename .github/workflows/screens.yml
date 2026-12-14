@@ -1,0 +1,26 @@
+# Pictures of the Today timeline at iPhone size, saved as a download on the run.
+# Only on Claude's working branch, to look at a change before it goes to main.
+name: Screens
+
+on:
+  push:
+    branches: [claude/project-thread-qgpetl]
+  workflow_dispatch:
+
+jobs:
+  screens:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: GITHUB_REPOSITORY= npm run build
+      - run: node tests/shots/overlapScreens.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: shots/
