@@ -73,12 +73,12 @@ const seed = async (build) => {
 
 const snap = () => page.evaluate(() => JSON.parse(localStorage.getItem('vivian_commitments')))
 const menu = () => page.getByRole('button',{name:'After Work — more actions',exact:true}).first()
-const getPills = () => page.getByTestId('run-on-pill').evaluateAll(els => els.map(el => ({
-  width:el.getBoundingClientRect().width, height:el.getBoundingClientRect().height, opacity:+getComputedStyle(el).opacity,
-  stack:+getComputedStyle(el).zIndex, pointer:getComputedStyle(el).pointerEvents,
-  bottom:el.style.bottom,
+const getPills = () => page.getByTestId('layered-task-pill').evaluateAll(els => els.map(el => ({
+  pointer:getComputedStyle(el).pointerEvents, opacity:Number(getComputedStyle(el).opacity),
+  z:Number(getComputedStyle(el).zIndex), width:el.getBoundingClientRect().width, height:el.getBoundingClientRect().height,
+  top:el.getBoundingClientRect().top, bottom:el.getBoundingClientRect().bottom,
 })))
-const keptStyle = p => p.width >= 32 && p.height > 0 && p.opacity > .15 && p.opacity < .5 && p.stack < -1 && p.pointer === 'none'
+const keptStyle = p => p.width === 52 && p.height === 288 && p.opacity > 0 && p.opacity < .6 && p.pointer === 'none'
 const completedRoutine = day=>({
   commitments:[
     { id:'c-drive', text:'Drive Home', date:day, time:'18:00', durationMins:120, cat:'personal', done:true },
@@ -93,9 +93,10 @@ const completedRoutine = day=>({
 await seed(completedRoutine)
 const before=await snap()
 let pills=await getPills()
-eq('completed former task still reaches behind the named container after automatic grouping',pills.length >= 3,true)
+eq('completed former task still reaches behind the named container after automatic grouping',pills.length === 1,true)
 eq('container continuation is a broad translucent pill under the film and cannot intercept taps',pills.length > 0 && pills.every(keptStyle),true)
-eq('overlap stops within the block rather than following it to 10:30',pills.some(p=>!['0%','0px'].includes(p.bottom)),true)
+eq('overlap stops within the block rather than following it to 10:30',pills[0]?.height === 288,true)
+if (process.env.SHOT) await page.screenshot({path:process.env.SHOT})
 await menu().tap()
 eq('visually layered container still opens the actual edit actions',await page.getByRole('menuitem',{name:'Edit block',exact:true}).isVisible(),true)
 await page.keyboard.press('Escape')

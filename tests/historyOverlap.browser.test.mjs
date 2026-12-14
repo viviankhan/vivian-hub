@@ -80,19 +80,22 @@ await seed(day=>({
   completions:{'c-first':true,'c-ride':true,'c-music':true},
 }))
 const row = id => page.locator(`[data-task-row="${id}"]`)
-const overlap = id => row(id).getByTestId('historical-overlap').allTextContents()
-eq('both original tasks remain separate rows', [await row('c-first').count(),await row('c-ride').count()],[1,1])
-eq('the ride names its overlap with the prior activity', (await overlap('c-ride')).map(x=>x.replace(/\s+/g,' ')), ['Overlaps Listening session · 1h 23m'])
-eq('the ride and music also show their shared time', (await overlap('c-music')).map(x=>x.replace(/\s+/g,' ')), ['Overlaps Car ride · 30m'])
-eq('the earlier activity visibly runs alongside the ride', await row('c-ride').getByTestId('run-on').count() > 0, true)
-eq('the overlap callout is not faded with completed tasks',
-  await row('c-ride').getByTestId('historical-overlap').evaluate(e => getComputedStyle(e.closest('[style*=opacity]')).opacity), '1')
-const shape = await row('c-ride').getByTestId('run-on').first().evaluate(e => {
-  const css = getComputedStyle(e)
-  return { width:e.getBoundingClientRect().width, opacity:Number(css.opacity), z:Number(css.zIndex), events:css.pointerEvents }
+const layout = id => row(id).getByTestId('layered-task-pill').evaluate(e => {
+  const css = getComputedStyle(e), r = e.getBoundingClientRect()
+  return { left:r.left, top:r.top, bottom:r.bottom, width:r.width, height:r.height, opacity:Number(css.opacity), events:css.pointerEvents }
 })
-eq('ordinary overlap is a wide translucent pill behind the row, never a thin line',
-  shape.width >= 30 && shape.opacity > .2 && shape.opacity < .5 && shape.z < 0 && shape.events === 'none', true)
+eq('both original tasks remain separate rows', [await row('c-first').count(),await row('c-ride').count()],[1,1])
+eq('no added rails or overlap badges',await page.locator('[data-testid="run-on"], [data-testid="run-on-pill"], [data-testid="historical-overlap"]').count(),0)
+const a = await layout('c-first'), b = await layout('c-ride')
+const ride = await row('c-ride').getByTestId('task-pill').boundingBox()
+const music = await row('c-music').getByTestId('task-pill').boundingBox()
+eq('earlier pills keep the original length and 52px lane', [a.height,b.height,a.width,b.width,a.left,b.left],[202,271,52,52,ride.x,music.x])
+eq('the earlier pill reaches behind the next one, translucent and noninteractive',
+   a.top < ride.y && a.bottom > ride.y && b.top < music.y && b.bottom > music.y && a.opacity > 0 && a.opacity < .6 && a.events === 'none',true)
+if (process.env.SHOT) {
+  await row('c-ride').scrollIntoViewIfNeeded()
+  await page.screenshot({path:process.env.SHOT})
+}
 eq('the ride still reads its own original time and completed state',
   /6:42.*8:35 PM/.test(await row('c-ride').innerText()) && await row('c-ride').getByTestId('task-check').innerText() === '✓', true)
 eq('completed items do not show buttons to move them', await page.getByTestId('clash-fix').count(),0)
@@ -110,7 +113,7 @@ eq('an upcoming conflict is not presented as history', await page.getByTestId('h
 const beforeKeep = await page.evaluate(() => localStorage.getItem('vivian_commitments'))
 await row('c-next-b').getByTestId('clash-keep').tap()
 eq('kept nearby plans use the same readable pill without rewriting the schedule',
-  await row('c-next-b').getByTestId('run-on').first().evaluate(e => e.getBoundingClientRect().width >= 30)
+  await row('c-next-a').getByTestId('layered-task-pill').evaluate(e => e.getBoundingClientRect().width === 52)
     && await page.evaluate(() => localStorage.getItem('vivian_commitments')) === beforeKeep, true)
 eq('no uncaught errors',errors,[])
 await browser.close();server.close()

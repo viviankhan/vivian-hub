@@ -5,6 +5,11 @@
 const EDIT_LOG = [
   {
     date: '2026-12-13',
+    summary: 'Overlaps layer the original timeline pills',
+    changes: ['An earlier pill stays its full length in the same lane, translucent behind the next pill or container. No extra overlap labels or side rails, and no changes to saved times.'],
+  },
+  {
+    date: '2026-12-13',
     summary: 'Bedtime has a Close button, and a blank end time runs on the timeline',
     changes: [
       'Tap the × to leave any step of the bedtime flow. Closing does not save a check-in, skip bedtime, or launch a Shortcut.',

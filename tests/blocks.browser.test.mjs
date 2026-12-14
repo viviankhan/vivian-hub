@@ -335,14 +335,14 @@ const wednesday = (withEmail) => new Function('today', `return {
 }`)
 await seed(wednesday(false))
 eq('the lab run is flagged as starting before the reception ends', await page.$$eval('[data-testid="clash"]', ns => ns.map(n => n.textContent.includes('Starts before Department Holiday Reception ends at 3:00 PM'))), [true])
-eq('and nothing runs on beside it until she keeps both', await page.locator('[data-testid="run-on"]').count(), 0)
+eq('and nothing runs on beside it until she keeps both', await page.locator('[data-testid="layered-task-pill"]').count(), 0)
 await page.locator('[data-testid="clash-keep"]').click(); await page.waitForTimeout(300)
 const spanOf = (id) => page.$eval(`[data-task-row="${id}"] [data-task-span]`, p => [p.dataset.smin, p.dataset.emin])
 eq('the reception’s pill stops where the lab run starts', await spanOf('c-rec'), ['660', '720'])
 eq('and the lab run’s pill is its whole five hours', await spanOf('c-flow'), ['720', '1020'])
-eq('the reception carries on as a bar beside the lab run',
-  [await page.locator('[data-task-row="c-rec"] [data-testid="run-on"]').count(), await page.locator('[data-task-row="c-flow"] [data-testid="run-on"]').count()], [1, 1])
-eq('which stops partway down it, at 3', await page.$eval('[data-task-row="c-flow"] [data-testid="run-on"]', b => b.style.bottom !== '0%' && b.style.bottom !== '0px'), true)
+eq('only the earlier task paints a layered pill',
+  [await page.locator('[data-task-row="c-rec"] [data-testid="layered-task-pill"]').count(), await page.locator('[data-task-row="c-flow"] [data-testid="layered-task-pill"]').count()], [1, 0])
+eq('the earlier pill keeps the full 240-minute height', await page.$eval('[data-task-row="c-rec"] [data-testid="layered-task-pill"]', b => b.getBoundingClientRect().height),354)
 eq('its time still reads 11 to 3', await page.$eval('[data-task-row="c-rec"]', r => r.innerText.includes('11:00 AM – 3:00 PM')), true)
 
 // Check email at 12 sits inside both. It goes in the lab run, which started
@@ -352,7 +352,7 @@ if (await page.locator('[data-testid="clash-keep"]').count()) { await page.locat
 eq('the lab run holds check email, the reception holds nothing',
   [await bandMenu('Run flow, round 1').count(), await page.locator('[data-task-row="c-rec"]').count()], [1, 1])
 eq('and the reception still runs on as a pill under the lab run’s box',
-  await page.locator('[data-testid="run-on-pill"]').count() >= 1, true)
+  await page.locator('[data-testid="layered-task-pill"]').count() >= 1, true)
 
 // A box with a long name keeps its header on one line: the name is cut short,
 // the window and the controls stay beside it, and the add hint stays clear.
@@ -386,17 +386,17 @@ await seed(today => ({
   recurring_tasks_v2: [], recurring_meta: {}, recurring_exceptions: {}, completions: {},
 }))
 const beforeOverlap = await store('commitments')
-const pills = await page.$$eval('[data-testid="run-on-pill"]', els => els.map(el => ({
+const pills = await page.$$eval('[data-testid="layered-task-pill"]', els => els.map(el => ({
   pointer: getComputedStyle(el).pointerEvents, opacity: Number(getComputedStyle(el).opacity),
   coat: Number(getComputedStyle(el).zIndex), width: el.getBoundingClientRect().width,
   left: el.getBoundingClientRect().left, cap: parseFloat(getComputedStyle(el).borderBottomLeftRadius),
-  inset: el.style.bottom,
+  height: el.getBoundingClientRect().height,
 })))
-eq('the continuation follows the film across the head, inside row and tail', pills.length >= 3, true)
+eq('the earlier task keeps one continuous pill', pills.length === 1, true)
 eq('the pill is translucent, noninteractive and under the container film',
-  pills.every(p => p.pointer === 'none' && p.opacity > 0 && p.opacity < 0.5 && p.coat < -1 && p.width >= 18), true)
+  pills.every(p => p.pointer === 'none' && p.opacity > 0 && p.opacity < 0.5 && p.coat < -1 && p.width === 52), true)
 eq('the continuation rounds off where the original task ends partway through the block',
-  pills.some(p => p.cap > 0 && !['0px', '0%'].includes(p.inset)), true)
+  pills.some(p => p.cap === 26 && p.height === 70), true)
 eq('its own displayed clock window is unchanged',
   await page.$eval('[data-task-row="c-travel"]', r => /8:00(?: AM)? – 8:29 AM/.test(r.innerText)), true)
 eq('the block still displays its full window',
@@ -405,7 +405,7 @@ await openMenu('Afternoon plan')
 eq('the block menu can still be tapped above the pill', (await menuItems()).includes('Edit block'), true)
 await page.keyboard.press('Escape')
 await page.getByRole('button', { name:'Collapse time block', exact:true }).first().click()
-eq('the folded block still carries the overlapping pill', await page.locator('[data-testid="run-on-pill"]').count(), 1)
+eq('the folded block still carries the overlapping pill', await page.locator('[data-testid="layered-task-pill"]').count(), 1)
 eq('the folded block can still be expanded', await page.getByRole('button', { name:'Expand time block', exact:true }).count(), 1)
 eq('drawing the continuation did not change scheduled records', await store('commitments'), beforeOverlap)
 
