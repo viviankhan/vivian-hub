@@ -21,6 +21,7 @@ const EDIT_LOG = [
       'An event with a fixed time, like a meeting, now stays in view when the block it sits inside is folded, so you can see it coming.',
       'A one-off task with no time today has a Tomorrow button. Tap it to move the task to tomorrow. Undo puts it back.',
       'When Bloom can’t move a task because something after it keeps its time, the note now says that, instead of saying both have fixed times.',
+      'Editing any block keeps the color and icon it showed, not just Sleep.',
       'When tasks move up to fill a gap, two of them no longer land on the same minute. Each one starts after the one before it ends.',
       'Medication “last 7 days” counts seven calendar days, also in the week the clocks change.',
     ],
