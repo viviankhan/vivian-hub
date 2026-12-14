@@ -1,7 +1,7 @@
 PASS absence
 PASS addToDay
 PASS appAsk
-PASS blocks
+FAIL blocks
 PASS busEvening
 PASS calendarManualShift
 PASS calendarMoveOccurrence
@@ -58,3 +58,4 @@ PASS subtaskCheck
 PASS subtaskReorder
 FAIL thoughts
 PASS timelineJump
+PASS walkPrince
