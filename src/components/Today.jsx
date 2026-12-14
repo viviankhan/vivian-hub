@@ -320,9 +320,14 @@ const nestRight = (outer) => (outer?.length || 0) * NEST_INSET
 // part that runs on behind the next pill or block is see-through. A ticked
 // task's own part is faded, as on any other done row.
 const durationPillHeight = mins => Math.max(52, Math.round(spanHeight(mins)))
-function LayeredPill({ mins, color, solidPx = 0, done = false }) {
-  const full = durationPillHeight(mins)
-  const solid = Math.min(full, Math.max(0, Math.round(solidPx)))
+// Rows have a minimum height, so a short pill can end before the next row
+// starts even though its time runs into it. Then it reaches just into the next
+// row (`overlapMins` of it, 18 to 40px) so the layering still shows.
+function LayeredPill({ mins, color, solidPx = 0, done = false, overlapMins = 0 }) {
+  let full = durationPillHeight(mins)
+  const own = Math.max(0, Math.round(solidPx))
+  if (own > 0 && overlapMins > 0 && full < own + 18) full = own + Math.round(Math.max(18, Math.min(40, spanHeight(overlapMins))))
+  const solid = Math.min(full, own)
   return <>
     <div aria-hidden="true" data-testid="layered-task-pill" style={{
       position:'absolute', left:0, top:0, width:52, height:full,
@@ -1124,7 +1129,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
           // The mood it sat in decides its outline: a high that felt unwell is
           // spiky, a low that felt unwell drips (lib/dayLayers.js).
           ...(!openTimerPending && !cut && look?.shape ? { clipPath: `path('${pillPath(look.shape, 52, pillH)}')`, WebkitClipPath: `path('${pillPath(look.shape, 52, pillH)}')`, borderRadius: look.shape === 'spiky' ? 0 : 26 } : {}) }}>
-          {cut && <LayeredPill mins={task._dur} color={color} solidPx={rowH ?? pillH} done={isDone} />}
+          {cut && <LayeredPill mins={task._dur} color={color} solidPx={rowH ?? pillH} done={isDone} overlapMins={task._dur - shownMins} />}
           {/* …and its light: pale where you were high, dark where you were
               low, sliding from one to the other down the task. */}
           {/* Progress shade — lighter fill(s) marking how far along the task is:
