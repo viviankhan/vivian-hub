@@ -5,7 +5,7 @@ node:fs:573
 Error: ENOENT: no such file or directory, open '/home/runner/work/vivian-hub/vivian-hub/dist-save-receipt/index.html'
     at Object.openSync (node:fs:573:18)
     at readFileSync (node:fs:452:35)
-    at IncomingMessage.<anonymous> (file:///home/runner/work/vivian-hub/vivian-hub/tests/saveReceipt.browser.test.mjs:105:142)
+    at IncomingMessage.<anonymous> (file:///home/runner/work/vivian-hub/vivian-hub/tests/saveReceipt.browser.test.mjs:107:142)
     at IncomingMessage.emit (node:events:524:28)
     at endReadableNT (node:internal/streams/readable:1698:12)
     at process.processTicksAndRejections (node:internal/process/task_queues:82:21) {

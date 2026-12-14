@@ -81,9 +81,7 @@
 — an earlier task continues beneath the next container —
   ok   the earlier task keeps one continuous pill
   ok   the pill is translucent, noninteractive and under the container film
-  FAIL the continuation reaches into the block and rounds off there 
-        got  false 
-        want true
+  ok   the continuation reaches into the block and rounds off there [[26,163]]
   ok   its own displayed clock window is unchanged
   ok   the block still displays its full window
   ok   the block menu can still be tapped above the pill
@@ -92,4 +90,4 @@
   ok   drawing the continuation did not change scheduled records
   ok   no uncaught errors
 
-72 passed, 1 failed
+73 passed, 0 failed

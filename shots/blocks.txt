@@ -82,8 +82,8 @@
   ok   the earlier task keeps one continuous pill
   ok   the pill is translucent, noninteractive and under the container film
   pills seen [{"cap":26,"height":163}]
-  FAIL the continuation reaches into the block and rounds off there 
-        got  "[[26,163]]" 
+  FAIL the continuation reaches into the block and rounds off there [[26,163]] 
+        got  false 
         want true
   ok   its own displayed clock window is unchanged
   ok   the block still displays its full window

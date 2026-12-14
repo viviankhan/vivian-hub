@@ -1,8 +1,8 @@
 PASS absence
 PASS addToDay
-FAIL appAsk
+PASS appAsk
 FAIL assistantVenue
-FAIL blocks
+PASS blocks
 PASS busEvening
 PASS calendarManualShift
 PASS calendarMoveOccurrence
@@ -27,11 +27,11 @@ PASS inboxFolder
 PASS inboxTasks
 PASS journalDraft
 PASS labels
-FAIL layers
+PASS layers
 PASS locationInbox
 PASS mcatSnapshot
 PASS medCheck
-FAIL mindWatch
+PASS mindWatch
 PASS nestedSteps
 PASS nestedWalk
 PASS nowPlaying
