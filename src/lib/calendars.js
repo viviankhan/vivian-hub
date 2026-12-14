@@ -74,7 +74,7 @@ async function viaSupabaseProxy(target) {
     if (res.ok) break
     lastStatus = res.status
     try { lastBody = (await res.text()).slice(0, 120) } catch {}
-    console.warn('[Bloom] proxy error', res.status, JSON.stringify(headers), lastBody)
+    console.warn('[Bloom] proxy error', res.status, lastBody)  // never log the request headers: they hold the sign-in token
     if (res.status !== 401 && res.status !== 403) break
     res = null
   }
