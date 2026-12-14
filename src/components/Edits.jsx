@@ -21,6 +21,16 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-14',
+    summary: 'Saved tasks: folder chips show whole, search finds After work, and a saved task’s length can be fixed',
+    changes: [
+      'The folder chips under the search box show at full height on iPhone. When there are more than fit, the row scrolls sideways.',
+      'Searching Saved tasks also finds what waits under After work and today’s tasks with no time. Each one has a small tag saying where it is.',
+      'Tap a saved task, then Edit saved task, to change its name, length or anything else. Use it to set Drive Home back to its real length.',
+      'Save to Saved tasks keeps the length the task sheet shows at that moment. A task you ran with no end time is saved with no length, since that one run’s time is not how long it usually takes.',
+    ],
+  },
+  {
+    date: '2026-12-14',
     summary: 'Overlapping tasks layer cleanly, and a task with no end time counts as what you are doing',
     changes: [
       'Where two tasks overlap, no connecting line is drawn over the faded earlier pill, and the later pill stays solid on top of it, finished or not.',

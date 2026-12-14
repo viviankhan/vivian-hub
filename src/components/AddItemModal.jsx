@@ -671,7 +671,14 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
   // "Save to Saved tasks" keeps the sheet open and says what happened under
   // the header: added, or already there under that name.
   const [savedNote, setSavedNote] = useState('')
-  const saveToSaved = () => { setMenuOpen(false); const r = onSaveToSaved(existing || rec); setSavedNote(r === 'already' ? 'Already in Saved tasks' : 'Added to Saved tasks') }
+  // It saves the name and length as this sheet shows them now, so a length
+  // fixed here a moment ago (and not yet saved) is the one kept, not the old one.
+  const saveToSaved = () => {
+    setMenuOpen(false)
+    const shown = { ...(existing || rec), text: label.trim() || (existing || rec)?.text, durationMins: durationMins || null, _dur: null }
+    const r = onSaveToSaved(shown)
+    setSavedNote(r === 'already' ? 'Already in Saved tasks' : 'Added to Saved tasks')
+  }
   const runMenu = (fn) => { setMenuOpen(false); onClose(); fn(existing || rec) }
 
   // Live "happening now" state — re-tick so the remaining-time and shade update.

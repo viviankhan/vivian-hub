@@ -2704,8 +2704,17 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 /* Saved tasks: search box, folder row, and filing a task in a folder. */
 .saved-alt.on { border-color: var(--teal); }
 .saved-search { width: 100%; box-sizing: border-box; margin: 10px 0 2px; border: 1.5px solid var(--border); border-radius: 12px; padding: 10px 12px; font: 400 16px/1.2 'DM Sans', sans-serif; color: var(--text); background: #fff; }
-.saved-folders { display: flex; gap: 6px; overflow-x: auto; margin: 10px 0 0; padding-bottom: 2px; }
-.saved-chip { flex-shrink: 0; border: 1.5px solid var(--border); background: #fff; border-radius: 999px; padding: 7px 12px; font: 600 12.5px/1 'DM Sans', sans-serif; color: var(--text); cursor: pointer; white-space: nowrap; }
+/* The folder chips: one row that scrolls sideways when it is wider than the
+   phone. Its height is set outright (chip + room for the border), so the
+   sheet's column layout can never squeeze it to half a chip on iPhone. */
+.saved-folders { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; overflow-x: auto; overflow-y: hidden;
+  min-height: 42px; box-sizing: border-box; margin: 10px 0 0; padding: 3px 2px; -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain; scrollbar-width: none; }
+.saved-folders::-webkit-scrollbar { display: none; }
+.saved-chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; min-height: 34px; box-sizing: border-box;
+  border: 1.5px solid var(--border); background: #fff; border-radius: 999px; padding: 0 13px; font: 600 13px/1.2 'DM Sans', sans-serif; color: var(--text); cursor: pointer; white-space: nowrap; }
+/* Where a search result sits, when it is not a saved task: "After work". */
+.saved-where { flex-shrink: 0; font-size: 11px; font-weight: 600; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
 .saved-chip.on { background: var(--forest); border-color: var(--forest); color: var(--green-light); }
 .saved-group { display: flex; flex-direction: column; gap: 10px; }
 .saved-new-folder { display: flex; gap: 8px; align-items: center; }

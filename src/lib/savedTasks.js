@@ -14,6 +14,16 @@ export function taskName(task) {
   return splitTimePrefix(task.text ?? task.label ?? task.title ?? '').title
 }
 
+// The length a saved task takes from a task on the day: the length it was
+// planned for. A task run with no end time ("Run until I tap End now") holds
+// how long that one run went on, which can be hours when End now was tapped
+// late, so it gives no length; set one on the saved task instead.
+export function plannedLength(task) {
+  if (task?.openEndedTimer) return null
+  const mins = Number(task?.durationMins || task?._dur)
+  return Number.isFinite(mins) && mins > 0 ? Math.round(mins) : null
+}
+
 // A saved task built from a task on the day: its name, length, labels, look,
 // notes, steps and person, with no date or time. Steps come back unticked.
 export function templateFromTask(task, now = new Date()) {
@@ -25,7 +35,7 @@ export function templateFromTask(task, now = new Date()) {
   return {
     id: 'tpl-' + now.getTime().toString(36) + Math.random().toString(36).slice(2, 5),
     text: taskName(task) || 'Task',
-    durationMins: Number(task?.durationMins || task?._dur) || null,
+    durationMins: plannedLength(task),
     cat: cats[0] || null,
     cats,
     color: task?.color || null,
@@ -66,7 +76,7 @@ export function savedFolders(templates = []) {
 // the notes and the steps.
 function matches(t, q) {
   const words = key(q).split(/\s+/).filter(Boolean)
-  const hay = [t.text ?? t.title, t.folder, t.description, ...(Array.isArray(t.subtasks) ? t.subtasks.map(s => s?.text) : [])].map(key).join(' ')
+  const hay = [taskName(t), t.folder, t.description, ...(Array.isArray(t.subtasks) ? t.subtasks.map(s => s?.text) : [])].map(key).join(' ')
   return words.every(w => hay.includes(w))
 }
 export function savedGroups(templates = [], { query = '', folder = '' } = {}) {
@@ -95,4 +105,10 @@ export const SEARCH_AT = 8
 export function inboxShown(inbox = [], query = '') {
   const list = [...(inbox || [])]
   return key(query) ? list.filter(t => matches(t, query)) : list
+}
+
+// While you search, what else on the sheet matches: the After work group and
+// today's tasks with no time. Nothing when there is no search.
+export function alsoMatching(list = [], query = '') {
+  return key(query) ? (list || []).filter(t => matches(t, query)) : []
 }
