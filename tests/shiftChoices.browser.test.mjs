@@ -119,6 +119,44 @@ try {
     console.log('ok: end-only edit gives three choices for '+kind)
     await context.close()
   }
+
+  {
+    const context = await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block',timezoneId:'America/Chicago'})
+    const page = await context.newPage()
+    page.setDefaultTimeout(10000)
+    await page.clock.install({time:new Date('2026-12-15T07:30:00-06:00')})
+    await page.goto(url, {waitUntil:'networkidle'})
+    await page.evaluate(day=>{
+      const put=(k,v)=>localStorage.setItem('vivian_'+k,JSON.stringify(v))
+      const row=(id,text,time,durationMins=30)=>({id,text,time,date:day,durationMins,done:false})
+      put('commitments',[
+        row('c-before','Before appointment','07:45',5),
+        row('c-pinned','Fixed appointment','08:00'),
+        row('c-after-a','First flexible task','08:30',15),
+        row('c-standing','Other fixed appointment','09:30'),
+        row('c-after-b','Second flexible task','10:30',10),
+      ])
+      put('commitment_meta',{'c-pinned':{fixed:true},'c-standing':{fixed:true}})
+      put('recurring_tasks_v2',[])
+      put('wellness_mind',{since:Date.now(),rules:{morning:false,goodnight:false,askMissed:false,askCheckins:false,askLateNights:false,askBody:false}})
+    },day)
+    await page.reload({waitUntil:'networkidle'})
+    for(let i=0;i<4 && await page.locator('.mind-scrim').isVisible();i++) await page.locator('.mind-scrim .mind-link').last().tap()
+    await page.getByText('Fixed appointment',{exact:true}).first().tap()
+    await page.getByText('8:00 AM – 8:30 AM',{exact:true}).last().tap()
+    const input=page.getByRole('textbox',{name:'Start time',exact:true})
+    await input.fill('8:15 AM'); await input.blur()
+    await page.getByRole('button',{name:'Save changes',exact:true}).tap()
+    const chooser=page.getByTestId('shift-choice')
+    await chooser.waitFor()
+    const times=()=>page.evaluate(()=>Object.fromEntries(JSON.parse(localStorage.getItem('vivian_commitments')).map(t=>[t.id,t.time.slice(0,5)])))
+    assert.deepEqual(await times(),{'c-before':'07:45','c-pinned':'08:15','c-after-a':'08:30','c-standing':'09:30','c-after-b':'10:30'})
+    await chooser.getByRole('button',{name:'Shift all',exact:true}).tap()
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('vivian_commitments')).find(t=>t.id==='c-after-b').time.startsWith('10:45'))
+    assert.deepEqual(await times(),{'c-before':'07:45','c-pinned':'08:15','c-after-a':'08:45','c-standing':'09:30','c-after-b':'10:45'})
+    console.log('ok: editing a fixed task offers to shift flexible followers without moving another fixed task')
+    await context.close()
+  }
 } finally {
   await browser?.close()
   server.close()

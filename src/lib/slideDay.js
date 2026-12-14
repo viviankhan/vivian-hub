@@ -282,7 +282,16 @@ export function manualScheduleShift(items, { pivot, newMins, newDuration, newId,
     .map(x => ({ ...x, done: x.done || (nowMins != null && x.mins < nowMins) }))
   let delta = startDelta, targets
   const sleep = isSleepItem(pivot)
-  if (startDelta && !sleep && isJump(oldStart, newMins)) {
+  if (pivot.fixed) {
+    // Fixed controls whether this item can move *as a consequence* of a
+    // different edit. If the owner just moved it directly, offer to move
+    // flexible followers, also beyond the next fixed item. The other fixed
+    // items remain walls, never candidates.
+    if (!endDelta || oldEnd > 1440 || newEnd > 1440) return null
+    delta = endDelta
+    targets = slideTargets(movable, followersOf(movable, { from:oldEnd - 0.5, pivotId:pivot.id }), delta)
+    if (delta < 0) for (const item of movable) if (targets[item.id] >= item.mins) delete targets[item.id]
+  } else if (startDelta && !sleep && isJump(oldStart, newMins)) {
     // A new slot shouldn't drag the entire day with it.
     targets = pushOutTargets(movable, { pivotId:pivot.id, start:newMins, dur })
   } else if (sleep || dur !== oldDur) {

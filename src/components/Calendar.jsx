@@ -1,10 +1,15 @@
+import ShiftChooser from './ShiftChooser.jsx'
+import { occurrenceOnlyMovedTime } from '../lib/occurrenceEdit.js'
+import { manualScheduleShift } from '../lib/slideDay.js'
+import { isFixed } from '../lib/fixed.js'
 import { currentOpenTimer } from '../lib/openEndedTask.js'
 import { useState, useEffect, useRef } from 'react'
 import { Icon } from './IconPicker.jsx'
 import AddItemModal from './AddItemModal.jsx'
 import { setItemReminders } from '../lib/notifications.js'
 import { autoBlockIds } from '../lib/autoBlocks.js'
-import { recurringOccurrencesForDate, recurringActiveOn, occKey } from '../lib/occurrences.js'
+import { recurringOccurrencesForDate, splitTimePrefix } from '../lib/occurrences.js'
+import { DAY_MOVES_EVENT, pushDayMoves } from '../lib/dayMoves.js'
 import { iconColorOn } from '../lib/glyphs.jsx'
 import RecurringFilter from './RecurringFilter.jsx'
 import { getRecurringFilter, RECURRING_FILTER_EVENT, visibleRecurring } from '../lib/viewFilter.js'
@@ -37,6 +42,18 @@ function fmt12(t) {
   const [h, m] = t.split(':').map(Number)
   return `${h % 12 || 12}:${String(m).padStart(2,'0')} ${h >= 12 ? 'PM' : 'AM'}`
 }
+// Read only explicit, saved occurrence moves. Keep inferred wake/arrival
+// projections separate; those are not calendar appointment times.
+function savedMoves(date) {
+  try { return JSON.parse(localStorage.getItem('vivian_timeshift_' + date) || '{}') || {} }
+  catch { return {} }
+}
+function movedClock(mins) {
+  return Number.isInteger(mins) && mins >= 0 && mins < 1440
+    ? `${String(Math.floor(mins/60)).padStart(2,'0')}:${String(mins%60).padStart(2,'0')}`
+    : null
+}
+const atTime = (label, time) => time ? `${fmt12(time)} — ${splitTimePrefix(label).title}` : label
 // End time from a start "HH:MM" + duration in minutes (for start–end display).
 function endTimeFrom(start, mins) {
   if (!start || !mins) return ''
@@ -45,7 +62,7 @@ function endTimeFrom(start, mins) {
   return `${String(Math.floor(total/60)).padStart(2,'0')}:${String(total%60).padStart(2,'0')}`
 }
 
-export default function Calendar({ commitments, vacations, events, log, categories, jumpTo, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, todos, weekState, syncToggle, recurringTasks, recurringExceptions, skipRecurringOccurrence, addRecurringTask, updateRecurringTask, deleteRecurringTask, routines = [], taskTemplates = [], addTaskTemplate = null, labelModel = null, externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, openInToday, dayBadges = {}, doneDays = {} }) {
+export default function Calendar({ commitments, vacations, events, log, categories, jumpTo, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, todos, weekState, syncToggle, recurringTasks, recurringExceptions, skipRecurringOccurrence, pushUndo, addRecurringTask, updateRecurringTask, deleteRecurringTask, routines = [], taskTemplates = [], addTaskTemplate = null, labelModel = null, externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, openInToday, dayBadges = {}, doneDays = {} }) {
   // monthOffset shifts by whole months from the current month: 0 = this month,
   // -1 = last month, +1 = next month, and so on — unbounded either way.
   const [monthOffset, setMonthOffset] = useState(0)
@@ -57,15 +74,30 @@ export default function Calendar({ commitments, vacations, events, log, categori
   // start date chosen in it.
   const [spreading, setSpreading] = useState(null)
   const [spreadStart, setSpreadStart] = useState('')
+  const [shiftPlan, setShiftPlan] = useState(null)
   const [editingRecDate, setEditingRecDate] = useState(null)  // occurrence date for single-event edits
   // Which repeating groups / everyday habits show here (synced with the Week view).
   const [recFilter, setRecFilter] = useState(getRecurringFilter)
+  const [, setMovesVersion] = useState(0)
+  useEffect(() => {
+    const refresh = () => setMovesVersion(v => v + 1)
+    window.addEventListener(DAY_MOVES_EVENT, refresh)
+    return () => window.removeEventListener(DAY_MOVES_EVENT, refresh)
+  }, [])
+
   useEffect(() => {
     const h = () => setRecFilter(getRecurringFilter())
     window.addEventListener(RECURRING_FILTER_EVENT, h)
     return () => window.removeEventListener(RECURRING_FILTER_EVENT, h)
   }, [])
   const today = todayStr()
+  const withoutOccurrenceClock = task => {
+    if (!editingRec?.savedOccurrenceTime || splitTimePrefix(task.label).time !== editingRec.savedOccurrenceTime) return task
+    const template = (recurringTasks || []).find(r => r.id === editingRec.id)
+    if (!template) return task
+    const base = splitTimePrefix(template.label).time
+    return { ...task, label: base ? atTime(task.label,base) : splitTimePrefix(task.label).title }
+  }
 
   // ── Tap for details, hold to teleport ────────────────────────
   // A task row on a day behaves like one on Today: a tap opens its full editor
@@ -134,7 +166,11 @@ export default function Calendar({ commitments, vacations, events, log, categori
   // same one Today shows when you tap a repeating task.
   const openRecurring = (id, dateStr) => {
     const t = (recurringTasks || []).find(r => r.id === id)
-    if (t) { setEditingRecDate(dateStr); setEditingRec(t) }
+    if (t) {
+      const clock = movedClock(savedMoves(dateStr)[id])
+      setEditingRecDate(dateStr)
+      setEditingRec(clock ? { ...t, label: atTime(t.label,clock), savedOccurrenceTime:clock } : t)
+    }
   }
 
   // ── Effective done, mirroring Today & Week ───────────────────
@@ -154,11 +190,15 @@ export default function Calendar({ commitments, vacations, events, log, categori
     if (addCommitment) addCommitment(commitment)
     setItemReminders(commitment.id, reminderMins)
   }
-  const handleEdit = (commitment, reminderMins) => {
+  const handleEdit = async (commitment, reminderMins) => {
     const { id, ...changes } = commitment
-    if (updateCommitment) updateCommitment(id, changes, { backfillPast: true })
+    const old = editing
+    if (!updateCommitment || (await updateCommitment(id, changes, { backfillPast: true })) === false) return false
     setItemReminders(id, reminderMins)
     setEditing(null)
+    if (old?.date === changes.date && !(old.openEndedTimer && old.openEndedTimer.endAt == null)) {
+      offerCalendarShift(old.date, old, changes)
+    }
   }
   const toggleSubtask = (raw, sid) => {
     if (!updateCommitment) return
@@ -234,17 +274,21 @@ export default function Calendar({ commitments, vacations, events, log, categori
   // user via the Repeating filter; everyday habits are hidden here by default so
   // they don't land on every cell.
   const calendarRecurring = visibleRecurring(recurringTasks, recFilter)
-  const recurringEventsOn = (dateStr) => recurringOccurrencesForDate(calendarRecurring, dateStr, recurringExceptions).filter(o => !o.block).map(o => {
+  const recurringEventsOn = (dateStr) => {
+    const moves = savedMoves(dateStr)
+    return recurringOccurrencesForDate(calendarRecurring, dateStr, recurringExceptions).filter(o => !o.block).map(o => {
+    const clock = movedClock(moves[o.id])
     const cat = resolveCat(o.cat)
     return {
       id: o.id, date: dateStr, isRecurring: true,
-      text: o.text, label: o.label, cat: o.cat,
+      text: o.text, label: atTime(o.label,clock), cat: o.cat,
       done: !!(todos && todos[`${dateStr}_${o.id}`]),
-      _mins: o._time ? hhmm(o._time) : null, _dur: o._dur || null,
+      _mins: hhmm(clock || o._time), _dur: o._dur || null,
       autoComplete: !!o.autoComplete, routine: o.routine || null,
       color: cat.color, icon: cat.icon, catLabel: cat.label,
     }
-  })
+    })
+  }
 
   // Time blocks on a date (block commitments + repeating block occurrences), so
   // a task sitting inside one auto-completes here just as it does on Today/Week.
@@ -281,6 +325,79 @@ export default function Calendar({ commitments, vacations, events, log, categori
       return dateStr === today ? nowMins >= e._mins + (e._dur || 0) : dateStr < today
     }
     return false
+  }
+
+  const keepsTime = task => isFixed(task) || (task.fixed !== false && !!task.person)
+  const shiftRows = date => {
+    const moves = savedMoves(date)
+    const repeating = recurringOccurrencesForDate(recurringTasks, date, recurringExceptions)
+    const rows = [
+      ...(commitments || []).filter(c=>c.date === date && c.time && !c.parked).map(c=>({ ...c, mins:hhmm(c.time), dur:c.durationMins || 0 })),
+      ...repeating.map(o=>({ ...o, time:movedClock(moves[o.id]) || o._time, mins:hhmm(movedClock(moves[o.id]) || o._time), dur:o._dur || 0, isRecurring:true })),
+    ]
+    const dayBlocks = blocksOn(date)
+    return rows.filter(r=>Number.isFinite(r.mins)).map(r=>({
+      ...r, title:r.text || splitTimePrefix(r.label || '').title, _mins:r.mins, isBlock:!!r.block,
+      keeps:keepsTime(r) || !!r.startedAt || !!r.openEndedTimer || !!r.extraSlots?.length,
+      done:effectiveDone({ ...r, raw:r, _mins:r.mins, _dur:r.dur }, date, dayBlocks),
+    }))
+  }
+  const latestRows = useRef(shiftRows)
+  latestRows.current = shiftRows
+  const nowFor = date => {
+    const n = new Date()
+    return date === todayStr() ? n.getHours()*60+n.getMinutes() : null
+  }
+  const offerCalendarShift = (date, old, next, newId = null) => {
+    if (!date || date < todayStr()) return
+    const pool = shiftRows(date)
+    const pivot = { id:old.id, mins:hhmm(old.time), dur:old.durationMins || 0, title:old.text || splitTimePrefix(old.label || '').title, isBlock:!!old.block, fixed:keepsTime(old) }
+    const nowMins = nowFor(date)
+    const result = manualScheduleShift(pool, { pivot, newMins:hhmm(next.time), newDuration:next.durationMins, newId, nowMins })
+    if (!result) return
+    const rest = pool.filter(r=>!r.keeps && !r.done && (nowMins == null || r.mins > nowMins)
+      && movedClock(result.targets[r.id]) != null && result.targets[r.id] !== r.mins)
+      .sort((a,b)=>a.mins-b.mins)
+    if (rest.length) setShiftPlan({ ...result, mode:'delta', pivot, rest, date })
+  }
+  const writeMoves = (date, shifts) => {
+    const removed = (()=>{ try { return JSON.parse(localStorage.getItem('vivian_deleted_'+date) || '[]') } catch { return [] } })()
+    localStorage.setItem('vivian_timeshift_'+date,JSON.stringify(shifts))
+    pushDayMoves(date,shifts,Array.isArray(removed)?removed:[])
+    window.dispatchEvent(new Event(DAY_MOVES_EVENT))
+  }
+  const applyCalendarShift = async ids => {
+    const plan = shiftPlan
+    setShiftPlan(null)
+    if (!ids.length || plan.date < todayStr()) return
+    const moves = savedMoves(plan.date), changed = [], recurring = []
+    const cutoff = nowFor(plan.date)
+    for (const before of plan.rest) {
+      if (!ids.includes(before.id)) continue
+      const row = latestRows.current(plan.date).find(r=>r.id===before.id)
+      const target = plan.targets[before.id]
+      if (!row || row.mins !== before.mins || row.keeps || row.done || (cutoff != null && (row.mins <= cutoff || target <= cutoff))) continue
+      if (row.isRecurring) recurring.push({ id:row.id, before:moves[row.id], after:target })
+      else if (await updateCommitment?.(row.id,{time:movedClock(target)})) changed.push({ id:row.id, before:row.time, after:target })
+    }
+    const verified = recurring.filter(r=>savedMoves(plan.date)[r.id] === r.before)
+    if (verified.length) {
+      const next = savedMoves(plan.date)
+      verified.forEach(r=>{ next[r.id]=r.after })
+      writeMoves(plan.date,next)
+    }
+    if (verified.length || changed.length) pushUndo?.('moved the rest of the day',()=>{
+      const next = savedMoves(plan.date)
+      let did = false
+      for (const r of verified) if (next[r.id] === r.after) {
+        if (r.before == null) delete next[r.id]
+        else next[r.id] = r.before
+        did = true
+      }
+      if (did) writeMoves(plan.date,next)
+      const live = latestRows.current(plan.date)
+      for (const r of changed) if (live.find(x=>x.id===r.id)?.mins === r.after) updateCommitment?.(r.id,{time:r.before})
+    })
   }
   const selectedRecurring = selected ? recurringEventsOn(selected) : []
   const selectedBlocks = selected ? blocksOn(selected) : []
@@ -572,6 +689,7 @@ export default function Calendar({ commitments, vacations, events, log, categori
         <span style={{ fontSize:11, color:'var(--muted)' }}>Busier</span>
       </div>
 
+      {shiftPlan && <ShiftChooser plan={shiftPlan} routines={routines} onApply={applyCalendarShift} onCancel={()=>setShiftPlan(null)} />}
       {adding && (
         <AddItemModal
           routines={routines}
@@ -605,24 +723,33 @@ export default function Calendar({ commitments, vacations, events, log, categori
           occurrenceDate={editingRecDate}
           categories={categories}
           routines={routines}
-          onSaveOccurrence={(origDate, occ, reminderMins) => {
-            // Detach this one day: hide the series on its ORIGINAL day and add a
-            // one-off on whatever day it now lands (occ.date) — so moving a single
-            // occurrence to another day vacates the old day and shows on the new.
-            skipRecurringOccurrence && skipRecurringOccurrence(editingRec.id, origDate)
-            // If it moved onto a day the series already lands on, skip that day's
-            // instance too, so the moved copy doesn't sit next to a duplicate.
-            if (occ.date !== origDate && skipRecurringOccurrence &&
-                recurringActiveOn(editingRec, occ.date) &&
-                !(recurringExceptions || {})[occKey(editingRec.id, occ.date)]) {
-              skipRecurringOccurrence(editingRec.id, occ.date)
+          onSaveOccurrence={async (origDate, occ, reminderMins) => {
+            const old = { ...editingRec, time:editingRec.savedOccurrenceTime || splitTimePrefix(editingRec.label).time }
+            if (occ.date === origDate && occ.time && occurrenceOnlyMovedTime(editingRec, occ, reminderMins)) {
+              const prev = savedMoves(origDate)
+              const mins = hhmm(occ.time)
+              if (mins !== hhmm(old.time)) {
+                writeMoves(origDate,{...prev,[old.id]:mins})
+                pushUndo?.('moved the task',()=>{
+                  const live=savedMoves(origDate)
+                  if (live[old.id] !== mins) return
+                  if (prev[old.id] == null) delete live[old.id]
+                  else live[old.id] = prev[old.id]
+                  writeMoves(origDate,live)
+                })
+                offerCalendarShift(origDate,old,occ)
+              }
+              setEditingRec(null); setEditingRecDate(null)
+              return old.id
             }
-            addCommitment && addCommitment(occ)
-            // Carry over any custom reminders set on this occurrence — without
-            // this, editing one day's reminders from the Calendar silently
-            // dropped them (Today's occurrence editor already kept them).
+            // This edit replaces only its original occurrence. A different
+            // occurrence already scheduled on the destination is independent.
+            if (!addCommitment || (await addCommitment(occ)) === false) return false
+            skipRecurringOccurrence?.(editingRec.id, origDate)
             setItemReminders(occ.id, reminderMins)
             setEditingRec(null); setEditingRecDate(null)
+            if (occ.date === origDate) offerCalendarShift(origDate,old,occ,occ.id)
+            return occ.id
           }}
           onSaveFuture={(origDate, newSeries, reminderMins) => {
             // Split the series here: cap the old template the day before this
@@ -633,11 +760,11 @@ export default function Calendar({ commitments, vacations, events, log, categori
               const endDate=`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`
               updateRecurringTask(tmpl.id, { ...tmpl, endDate })
             }
-            addRecurringTask && addRecurringTask(newSeries)
+            addRecurringTask && addRecurringTask(withoutOccurrenceClock(newSeries))
             if (reminderMins != null) setItemReminders(newSeries.id, reminderMins)
             setEditingRec(null); setEditingRecDate(null)
           }}
-          onSaveRecurring={t => { updateRecurringTask && updateRecurringTask(t.id, t); setEditingRec(null); setEditingRecDate(null) }}
+          onSaveRecurring={t => { updateRecurringTask && updateRecurringTask(t.id, withoutOccurrenceClock(t)); setEditingRec(null); setEditingRecDate(null) }}
           onDeleteOccurrence={date => { skipRecurringOccurrence && skipRecurringOccurrence(editingRec.id, date); setEditingRec(null); setEditingRecDate(null) }}
           onDeleteFuture={date => {
             const tmpl=(recurringTasks||[]).find(t=>t.id===editingRec.id)

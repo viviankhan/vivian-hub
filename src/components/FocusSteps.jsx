@@ -8,7 +8,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import {
   usualTime, startShares, layout, timeLeft, openPlan, roundToSum, finishWord, fmtLeft, subKey, emptySession,
-  timeOn, stepTime, nextKey, switchTo, pause, resume, bank,
+  timeOn, stepTime, observedStepStart, nextKey, switchTo, pause, resume, bank,
 } from '../lib/stepTimer.js'
 
 const SAVE = (k) => `bloom_focus_steps_${k}`
@@ -121,9 +121,7 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
       if (was[k] === undefined || was[k] === d) continue
       if (!d && s.done[k] != null) { const done = { ...s.done }; delete done[k]; s = { ...s, done }; changed = true }
       if (d && s.done[k] == null) {
-        const [sid, cid] = k.split('/')
-        const st = list.find(x => x.id === sid)
-        s = { ...s, done: { ...s.done, [k]: cid ? timeOn(s, k, at) : stepTime(s, sid, (st?.subs || []).map(c => c.id), at) } }
+        s = { ...s, done: { ...s.done, [k]: 0 } }
         changed = true
       }
     }
@@ -203,15 +201,15 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
     const finishStep = () => {
       const ms = stepTime(s, stepId, subIds, at)
       const allot = (plannedMins[stepId] > 0 ? plannedMins[stepId] * 60000 : undefined) ?? limits[stepId] ?? segOf(stepId)?.allotMs
-      s = { ...s, done: { ...s.done, [stepId]: ms } }
-      record1({ step: stepId, parent: null, text: step.text, ms, planMs: allot ? Math.round(allot) : null })
+      s = { ...s, done: { ...s.done, [stepId]: ms }, doneAt: { ...s.doneAt, [stepId]: at } }
+      record1({ step: stepId, parent: null, text: step.text, ms, observedStartAt: observedStepStart(s, stepId, subIds, at), planMs: allot ? Math.round(allot) : null })
       said = finishWord(ms, allot)
       if (onStepDone) onStepDone(stepId)
     }
     if (subId) {
       const ms = timeOn(s, key, at)
       const allot = (plannedMins[key] > 0 ? plannedMins[key] * 60000 : undefined) ?? limits[key] ?? subLayout(step).segs.find(x => x.id === subId)?.allotMs
-      s = { ...s, done: { ...s.done, [key]: ms } }
+      s = { ...s, done: { ...s.done, [key]: ms }, doneAt: { ...s.doneAt, [key]: at } }
       record1({ step: subId, parent: stepId, text: step.subs.find(c => c.id === subId)?.text || '', ms, planMs: allot ? Math.round(allot) : null })
       said = finishWord(ms, allot)
       if (onSubDone) onSubDone(stepId, subId)
