@@ -1,7 +1,7 @@
 PASS absence
 PASS addToDay
 PASS appAsk
-FAIL blocks
+PASS blocks
 PASS busEvening
 PASS calendarManualShift
 PASS calendarMoveOccurrence

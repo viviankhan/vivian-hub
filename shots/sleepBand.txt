@@ -1,1 +1,16 @@
-Passed: phone-size Goodnight, plan preserved, manual records replace saved notice
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+locator.innerText: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByTestId('band-head').filter({ hasText: 'Sleep' }).first()
+
+    at /home/runner/work/vivian-hub/vivian-hub/tests/sleepBand.browser.test.mjs:50:85 {
+  log: [
+    "  - waiting for getByTestId('band-head').filter({ hasText: 'Sleep' }).first()"
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v20.20.2

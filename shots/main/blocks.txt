@@ -35,9 +35,7 @@
   ok   the lunch task carries the study film behind its own
   ok   study continues after lunch
   ok   collapsing study hides lunch inside it
-  FAIL and the task inside lunch 
-        got  true 
-        want false
+  ok   and the task inside lunch
 
 — plain events that hold other events —
   ok   study and lunch both become blocks, outer first
@@ -66,9 +64,7 @@
   ok   breakfast has a row of its own
 
 — two events that partly overlap —
-  FAIL the lab run is flagged as starting before the reception ends 
-        got  [false] 
-        want [true]
+  ok   the lab run is flagged as starting before the reception ends
   ok   and nothing runs on beside it until she keeps both
   ok   the reception’s pill stops where the lab run starts
   ok   and the lab run’s pill is its whole five hours
@@ -94,4 +90,4 @@
   ok   drawing the continuation did not change scheduled records
   ok   no uncaught errors
 
-71 passed, 2 failed
+73 passed, 0 failed

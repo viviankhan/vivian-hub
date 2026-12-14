@@ -1,8 +1,11 @@
 PASS absence
 PASS addToDay
-FAIL appAsk
+PASS appAsk
 PASS blocks
 PASS busEvening
+PASS calendarManualShift
+PASS calendarMoveOccurrence
+FAIL calendarSavedMoves
 PASS checklist
 PASS containerOverlap
 PASS dayrail
@@ -12,7 +15,9 @@ FAIL during
 PASS evening
 FAIL extraSlots
 FAIL fixedShift
+PASS focusCompletionBadge
 PASS focusSteps
+PASS focusStudyMeasurement
 FAIL goodnight
 PASS healthProfile
 PASS heyBloom
@@ -23,6 +28,7 @@ PASS journalDraft
 PASS labels
 PASS layers
 PASS locationInbox
+PASS mcatSnapshot
 PASS medCheck
 PASS mindWatch
 PASS nestedSteps
@@ -43,7 +49,7 @@ PASS savedTasks
 PASS seriesTime
 PASS shiftChoices
 PASS shiftFeedback
-PASS sleepBand
+FAIL sleepBand
 PASS sleepSchedule
 PASS spreadOut
 PASS stepMinutes

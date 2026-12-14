@@ -11,17 +11,24 @@
   ok   with nine saved, a search box shows
   ok   no folders yet, so no folder row
   ok   search narrows the list
+  ok   search finds a task waiting under After work, tagged with where it is
+  ok   …and the saved Drive Home, with no tag
   ok   search looks at notes too
   ok   a saved task can go in a new folder
   ok   the task shows its folder
   ok   a folder row shows: All and Lab
+  ok   at 390 px wide every folder chip is whole and at least 32 px tall
   ok   search and folder tabs stay visible above the keyboard
   ok   tapping a folder shows just its tasks
   ok   a search looks in every folder
-  ok   All shows loose tasks first, then each folder
+  ok   All shows the After work group, then loose tasks, then each folder
+
+— fix a saved task's length —
+  ok   Edit saved task changes its length and keeps its name
+  ok   saving goes back to that task
 
 — remove a saved task —
   ok   Remove takes it off the saved list
   ok   a filed saved task still goes onto the day
 
-19 passed, 0 failed
+24 passed, 0 failed

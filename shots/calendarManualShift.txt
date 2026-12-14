@@ -1,0 +1,25 @@
+TIMELINE 8:00 AM
+10:45 – 11:15 AM (30 min)
+Audit Study
+PERSONAL
+···
+ Start now · shift the rest
+CALENDAR PERSONAL
+10:45 AM — Audit Study
+REPEATS
+✎
+✕
+CALENDAR EDIT START 10:45 AM
+DIALOG true
+AFTER PERSONAL
+10:15 AM — Audit Study
+REPEATS
+✎
+✕
+COMMITMENTS [
+  [ 'c-pivot', '12:00', 30 ],
+  [ 'c-fixed', '12:05', 30 ],
+  [ 'c-flex', '13:00', 30 ],
+  [ 'c-neighbor', '14:00', 30 ],
+  [ 'c-done', '15:00', 30 ]
+]

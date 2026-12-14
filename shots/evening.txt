@@ -1,6 +1,6 @@
 
 — 4:30 PM, at work, before Work is due to end —
-  (page says) log [Bloom] build 2026-12-14T07:04:57Z
+  (page says) log [Bloom] build 2026-12-14T09:08:01Z
   (page says) log [Bloom] trace {"now":990,"homeSince":null,"workOverNotHome":false,"lastStop":null,"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":990,"homeSince":null,"workOverNotHome":false,"lastStop":null,"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":990,"homeSince":null,"workOverNotHome":false,"lastStop":null,"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
@@ -15,9 +15,6 @@
   (page says) log [Bloom] trace {"now":990,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":990,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":990,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
-  (page says) log [Bloom] trace {"now":990,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
-  (response) 502 https://overpass-api.de/api/interpreter
-  (page says) error Failed to load resource: the server responded with a status of 502 ()
   (page says) log [Bloom] trace {"now":990,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
   (response) 502 https://overpass-api.de/api/interpreter
   (page says) error Failed to load resource: the server responded with a status of 502 ()
@@ -28,7 +25,7 @@
   ok   the After Work band is on the day
 
 — 5:49 PM, still at work, the stain runs to 6:15 —
-  (page says) log [Bloom] build 2026-12-14T07:04:57Z
+  (page says) log [Bloom] build 2026-12-14T09:08:01Z
   (page says) log [Bloom] trace {"now":1069,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":[],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
   (page says) log [Bloom] trace {"now":1069,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":[],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
   (page says) log [Bloom] trace {"now":1069,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":[],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
@@ -45,6 +42,7 @@
   (page says) log [Bloom] trace {"now":1069,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
   (page says) log [Bloom] trace {"now":1069,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
   (page says) log [Bloom] trace {"now":1069,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
+  (page says) log [Bloom] trace {"now":1069,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk"],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
   (page says) log [Bloom] trace {"now":1069,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
   (page says) log [Bloom] trace {"now":1069,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
   (response) 502 https://overpass-api.de/api/interpreter
@@ -54,6 +52,10 @@
   (page says) error Failed to load resource: the server responded with a status of 502 ()
   (page says) log [Bloom] trace {"now":1069,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
   ok   MCAT reading, the walk and dinner wait in Saved tasks
+  ok   Piano is off the timeline while Work runs over
+  ok   Piano waits with the time it was planned for, saved with the day
+  ok   the repeating Piano itself is untouched
+  ok   Take meds and Wind down stay on the day
   ok   c-dinner has no time and is off the timeline
   ok   c-dinner keeps its planned time to come back to
   ok   c-mcat has no time and is off the timeline
@@ -71,7 +73,7 @@
   ok   the drive is shown after the bus, 6:40
   ok   the drive keeps its saved time
   ok   morning ticks are all still there
-  ok   nothing repeating is taken off today
+  ok   only Piano is taken off today
   ok   the morning walk is still on the timeline
   ok   the bus and drive are not ticked
   ok   no empty After Work band
@@ -116,7 +118,7 @@
   ok   ten minutes later (5:59), nothing has moved again
   ok   no alert came for a task waiting in Saved tasks
   (request failed) https://overpass-api.de/api/interpreter net::ERR_ABORTED
-  (page says) log [Bloom] build 2026-12-14T07:04:57Z
+  (page says) log [Bloom] build 2026-12-14T09:08:01Z
   (page says) log [Bloom] trace {"now":1079,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
   (page says) log [Bloom] trace {"now":1079,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
   (page says) log [Bloom] trace {"now":1079,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
@@ -134,11 +136,10 @@
   (page says) log [Bloom] trace {"now":1079,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
   (page says) log [Bloom] trace {"now":1079,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
   ok   after a reload, still nothing moved
-  (page says) log [Bloom] build 2026-12-14T07:04:57Z
+  (page says) log [Bloom] build 2026-12-14T09:08:01Z
   (page says) log [Bloom] trace {"now":1075,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
   (page says) log [Bloom] trace {"now":1075,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
   (page says) log [Bloom] trace {"now":1075,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
-  (page says) log [Bloom] trace {"now":1075,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
   (page says) log [Bloom] trace {"now":1075,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
   (page says) log [Bloom] trace {"now":1075,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
   (page says) log [Bloom] trace {"now":1075,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
@@ -161,7 +162,7 @@
   ok   a second device changes nothing
 
 — 6:22 PM, still at work after the stain —
-  (page says) log [Bloom] build 2026-12-14T07:04:57Z
+  (page says) log [Bloom] build 2026-12-14T09:08:01Z
   (page says) log [Bloom] trace {"now":1102,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":[],"work":[{"start":550,"end":1105,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1105,"c-drive":1130}}
   (page says) log [Bloom] trace {"now":1102,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":[],"work":[{"start":550,"end":1105,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1105,"c-drive":1130}}
   (page says) log [Bloom] trace {"now":1102,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":[],"work":[{"start":550,"end":1105,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1105,"c-drive":1130}}
@@ -177,29 +178,32 @@
   (page says) log [Bloom] trace {"now":1102,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1105,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1105,"c-drive":1130}}
   (page says) log [Bloom] trace {"now":1102,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1105,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1105,"c-drive":1130}}
   (page says) log [Bloom] trace {"now":1102,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1105,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1105,"c-drive":1130}}
+  (page says) log [Bloom] trace {"now":1102,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1105,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1105,"c-drive":1130}}
+  (page says) log [Bloom] trace {"now":1102,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1105,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1105,"c-drive":1130}}
+  (page says) log [Bloom] trace {"now":1102,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk"],"work":[{"start":550,"end":1105,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1105,"c-drive":1130}}
   (page says) log [Bloom] trace {"now":1102,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1105,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1105,"c-drive":1130}}
   (page says) log [Bloom] trace {"now":1102,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1105,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1105,"c-drive":1130}}
-  (response) 429 https://overpass-api.de/api/interpreter
-  (page says) error Failed to load resource: the server responded with a status of 429 ()
-  (page says) log [Bloom] trace {"now":1102,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1105,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1105,"c-drive":1130}}
-  (response) 429 https://overpass-api.de/api/interpreter
-  (page says) error Failed to load resource: the server responded with a status of 429 ()
+  (response) 502 https://overpass-api.de/api/interpreter
+  (page says) error Failed to load resource: the server responded with a status of 502 ()
   (page says) log [Bloom] trace {"now":1102,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1105,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1105,"c-drive":1130}}
   ok   the bus is shown at the next five minutes, 6:25
   ok   and its saved time is untouched
   ok   the drive is shown after it, 6:50
   ok   the now dot sits at 6:22, just before the bus
   ok   the mood blob sits on the now dot at 6:22
+  (request failed) https://overpass-api.de/api/interpreter net::ERR_ABORTED
+  (page says) log [Bloom] trace {"now":1102,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1105,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1105,"c-drive":1130}}
   (page says) log [Bloom] trace {"now":1102,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1105,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1105,"c-drive":1130}}
   (page says) log [Bloom] trace {"now":1102,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1105,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1105,"c-drive":1130}}
   (page says) log [Bloom] trace {"now":1102,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1105,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1105,"c-drive":1130}}
   (page says) log [Bloom] trace {"now":1103,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1105,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1105,"c-drive":1130}}
   (page says) log [Bloom] trace {"now":1103,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1105,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1105,"c-drive":1130}}
   (page says) log [Bloom] trace {"now":1104,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1105,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1105,"c-drive":1130}}
-  (page says) log [Bloom] build 2026-12-14T07:04:57Z
+  (page says) log [Bloom] build 2026-12-14T09:08:01Z
   (page says) log [Bloom] trace {"now":1104,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1105,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1105,"c-drive":1130}}
   (page says) log [Bloom] trace {"now":1104,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1105,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1105,"c-drive":1130}}
   (page says) log [Bloom] trace {"now":1104,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1105,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1105,"c-drive":1130}}
+  (page says) log [Bloom] trace {"now":1104,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1105,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1105,"c-drive":1130}}
   (page says) log [Bloom] trace {"now":1104,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1105,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1105,"c-drive":1130}}
   (page says) log [Bloom] trace {"now":1104,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1105,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1105,"c-drive":1130}}
   (page says) log [Bloom] trace {"now":1104,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1105,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1105,"c-drive":1130}}
@@ -215,7 +219,7 @@
   ok   reloading at 6:24 does not push the bus again
 
 — 6:17 PM, on the bus (Work marked done) —
-  (page says) log [Bloom] build 2026-12-14T07:04:57Z
+  (page says) log [Bloom] build 2026-12-14T09:08:01Z
   (page says) log [Bloom] trace {"now":1097,"homeSince":null,"workOverNotHome":false,"lastStop":null,"parked":[],"work":[{"start":550,"end":975,"plannedEnd":975,"overrun":false,"leftAt":null}],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":1097,"homeSince":null,"workOverNotHome":false,"lastStop":null,"parked":[],"work":[{"start":550,"end":975,"plannedEnd":975,"overrun":false,"leftAt":null}],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":1097,"homeSince":null,"workOverNotHome":false,"lastStop":null,"parked":[],"work":[{"start":550,"end":975,"plannedEnd":975,"overrun":false,"leftAt":null}],"tripFollow":{}}
@@ -231,17 +235,14 @@
   (page says) log [Bloom] trace {"now":1097,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":975,"plannedEnd":975,"overrun":false,"leftAt":null}],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":1097,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":975,"plannedEnd":975,"overrun":false,"leftAt":null}],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":1097,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":975,"plannedEnd":975,"overrun":false,"leftAt":null}],"tripFollow":{}}
-  (request failed) https://overpass-api.de/api/interpreter net::ERR_CONNECTION_REFUSED
-  (page says) error Failed to load resource: net::ERR_CONNECTION_REFUSED
-  (page says) log [Bloom] trace {"now":1097,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":975,"plannedEnd":975,"overrun":false,"leftAt":null}],"tripFollow":{}}
-  (request failed) https://overpass-api.de/api/interpreter net::ERR_CONNECTION_REFUSED
-  (page says) error Failed to load resource: net::ERR_CONNECTION_REFUSED
+  (response) 502 https://overpass-api.de/api/interpreter
+  (page says) error Failed to load resource: the server responded with a status of 502 ()
   (page says) log [Bloom] trace {"now":1097,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":975,"plannedEnd":975,"overrun":false,"leftAt":null}],"tripFollow":{}}
   ok   the bus stays at 6:15 once Work is done
   ok   the now dot sits inside the bus at 6:17
 
 — home at 6:50, Bloom opened at 6:55 —
-  (page says) log [Bloom] build 2026-12-14T07:04:57Z
+  (page says) log [Bloom] build 2026-12-14T09:08:01Z
   (page says) log [Bloom] trace {"now":1069,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":[],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
   (page says) log [Bloom] trace {"now":1069,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":[],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
   (page says) log [Bloom] trace {"now":1069,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":[],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
@@ -257,18 +258,24 @@
   (page says) log [Bloom] trace {"now":1069,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
   (page says) log [Bloom] trace {"now":1069,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
   (page says) log [Bloom] trace {"now":1069,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
+  (page says) log [Bloom] trace {"now":1069,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
+  (page says) log [Bloom] trace {"now":1069,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
+  (page says) log [Bloom] trace {"now":1069,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat"],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
+  (page says) log [Bloom] trace {"now":1069,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk"],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
   (page says) log [Bloom] trace {"now":1069,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
   (page says) log [Bloom] trace {"now":1069,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
-  (request failed) https://overpass-api.de/api/interpreter net::ERR_CONNECTION_REFUSED
-  (page says) error Failed to load resource: net::ERR_CONNECTION_REFUSED
+  (response) 502 https://overpass-api.de/api/interpreter
+  (page says) error Failed to load resource: the server responded with a status of 502 ()
   (page says) log [Bloom] trace {"now":1069,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
-  (request failed) https://overpass-api.de/api/interpreter net::ERR_CONNECTION_REFUSED
-  (page says) error Failed to load resource: net::ERR_CONNECTION_REFUSED
+  (response) 502 https://overpass-api.de/api/interpreter
+  (page says) error Failed to load resource: the server responded with a status of 502 ()
   (page says) log [Bloom] trace {"now":1069,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1095,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1095,"c-drive":1120}}
-  (page says) log [Bloom] build 2026-12-14T07:04:57Z
+  (page says) log [Bloom] build 2026-12-14T09:08:01Z
   (page says) log [Bloom] trace {"now":1135,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1140,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1140,"c-drive":1165}}
   (page says) log [Bloom] trace {"now":1135,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1140,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1140,"c-drive":1165}}
   (page says) log [Bloom] trace {"now":1135,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1140,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1140,"c-drive":1165}}
+  (page says) log [Bloom] trace {"now":1135,"homeSince":1130,"workOverNotHome":false,"lastStop":{"name":"","start":1796928600000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1140,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1140,"c-drive":1165}}
+  (page says) log [Bloom] trace {"now":1135,"homeSince":1130,"workOverNotHome":false,"lastStop":{"name":"","start":1796928600000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1140,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1140,"c-drive":1165}}
   (page says) log [Bloom] trace {"now":1135,"homeSince":1130,"workOverNotHome":false,"lastStop":{"name":"","start":1796928600000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1140,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1140,"c-drive":1165}}
   (page says) log [Bloom] trace {"now":1135,"homeSince":1130,"workOverNotHome":false,"lastStop":{"name":"","start":1796928600000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1140,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1140,"c-drive":1165}}
   (page says) log [Bloom] trace {"now":1135,"homeSince":1130,"workOverNotHome":false,"lastStop":{"name":"","start":1796928600000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1140,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1140,"c-drive":1165}}
@@ -284,30 +291,25 @@
   (page says) log [Bloom] trace {"now":1135,"homeSince":1130,"workOverNotHome":false,"lastStop":{"name":"","start":1796928600000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1140,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1140,"c-drive":1165}}
   (page says) log [Bloom] trace {"now":1135,"homeSince":1130,"workOverNotHome":false,"lastStop":{"name":"","start":1796928600000,"end":null},"parked":["c-walk","c-dinner"],"work":[{"start":550,"end":1140,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1140,"c-drive":1165}}
   (page says) log [Bloom] trace {"now":1135,"homeSince":1130,"workOverNotHome":false,"lastStop":{"name":"","start":1796928600000,"end":null},"parked":["c-dinner"],"work":[{"start":550,"end":1140,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1140,"c-drive":1165}}
-  (page says) log [Bloom] trace {"now":1135,"homeSince":1130,"workOverNotHome":false,"lastStop":{"name":"","start":1796928600000,"end":null},"parked":["c-dinner"],"work":[{"start":550,"end":1140,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1140,"c-drive":1165}}
   (page says) log [Bloom] trace {"now":1135,"homeSince":1130,"workOverNotHome":false,"lastStop":{"name":"","start":1796928600000,"end":null},"parked":[],"work":[{"start":550,"end":1140,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1140,"c-drive":1165}}
   (page says) log [Bloom] trace {"now":1135,"homeSince":1130,"workOverNotHome":false,"lastStop":{"name":"","start":1796928600000,"end":null},"parked":[],"work":[{"start":550,"end":1140,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1140,"c-drive":1165}}
+  (response) 502 https://overpass-api.de/api/interpreter
+  (page says) error Failed to load resource: the server responded with a status of 502 ()
   (page says) log [Bloom] trace {"now":1135,"homeSince":1130,"workOverNotHome":false,"lastStop":{"name":"","start":1796928600000,"end":null},"parked":[],"work":[{"start":550,"end":1140,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1140,"c-drive":1165}}
-  (page says) log [Bloom] trace {"now":1135,"homeSince":1130,"workOverNotHome":false,"lastStop":{"name":"","start":1796928600000,"end":null},"parked":[],"work":[{"start":550,"end":1140,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1140,"c-drive":1165}}
-  (page says) log [Bloom] trace {"now":1135,"homeSince":1130,"workOverNotHome":false,"lastStop":{"name":"","start":1796928600000,"end":null},"parked":[],"work":[{"start":550,"end":1140,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1140,"c-drive":1165}}
-  (page says) log [Bloom] trace {"now":1135,"homeSince":1130,"workOverNotHome":false,"lastStop":{"name":"","start":1796928600000,"end":null},"parked":[],"work":[{"start":550,"end":1140,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1140,"c-drive":1165}}
-  (page says) log [Bloom] trace {"now":1135,"homeSince":1130,"workOverNotHome":false,"lastStop":{"name":"","start":1796928600000,"end":null},"parked":[],"work":[{"start":550,"end":1140,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1140,"c-drive":1165}}
-  (request failed) https://overpass-api.de/api/interpreter net::ERR_CONNECTION_REFUSED
-  (page says) error Failed to load resource: net::ERR_CONNECTION_REFUSED
-  (page says) log [Bloom] trace {"now":1135,"homeSince":1130,"workOverNotHome":false,"lastStop":{"name":"","start":1796928600000,"end":null},"parked":[],"work":[{"start":550,"end":1140,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1140,"c-drive":1165}}
-  (request failed) https://overpass-api.de/api/interpreter net::ERR_CONNECTION_REFUSED
-  (page says) error Failed to load resource: net::ERR_CONNECTION_REFUSED
+  (response) 429 https://overpass-api.de/api/interpreter
+  (page says) error Failed to load resource: the server responded with a status of 429 ()
   (page says) log [Bloom] trace {"now":1135,"homeSince":1130,"workOverNotHome":false,"lastStop":{"name":"","start":1796928600000,"end":null},"parked":[],"work":[{"start":550,"end":1140,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1140,"c-drive":1165}}
   ok   all three are back on the day
   ok   none starts before you got home
   ok   in their usual order: reading, walk, dinner
   ok   none overlaps IMM 5100 prep
   ok   all end before bed (meds at 10:30)
+  ok   Piano is back on the day too, after you got home and before bed
   ok   nothing is left waiting
   ok   IMM 5100 prep still at 7:30
 
 — the mood blob across the day —
-  (page says) log [Bloom] build 2026-12-14T07:04:57Z
+  (page says) log [Bloom] build 2026-12-14T09:08:01Z
   (page says) log [Bloom] trace {"now":440,"homeSince":null,"workOverNotHome":false,"lastStop":null,"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":440,"homeSince":null,"workOverNotHome":false,"lastStop":null,"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":440,"homeSince":null,"workOverNotHome":false,"lastStop":null,"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
@@ -322,16 +324,10 @@
   (page says) log [Bloom] trace {"now":440,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":440,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":440,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
-  (page says) log [Bloom] trace {"now":440,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
-  (request failed) https://overpass-api.de/api/interpreter net::ERR_CONNECTION_REFUSED
-  (page says) error Failed to load resource: net::ERR_CONNECTION_REFUSED
-  (page says) log [Bloom] trace {"now":440,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
-  (request failed) https://overpass-api.de/api/interpreter net::ERR_CONNECTION_REFUSED
-  (page says) error Failed to load resource: net::ERR_CONNECTION_REFUSED
   (page says) log [Bloom] trace {"now":440,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
   ok   the now dot is in its place at 7:20 AM
   ok   the mood blob sits on the now dot at 7:20 AM
-  (page says) log [Bloom] build 2026-12-14T07:04:57Z
+  (page says) log [Bloom] build 2026-12-14T09:08:01Z
   (page says) log [Bloom] trace {"now":570,"homeSince":null,"workOverNotHome":false,"lastStop":null,"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":570,"homeSince":null,"workOverNotHome":false,"lastStop":null,"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":570,"homeSince":null,"workOverNotHome":false,"lastStop":null,"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
@@ -347,15 +343,12 @@
   (page says) log [Bloom] trace {"now":570,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":570,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":570,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
-  (request failed) https://overpass-api.de/api/interpreter net::ERR_CONNECTION_REFUSED
-  (page says) error Failed to load resource: net::ERR_CONNECTION_REFUSED
-  (page says) log [Bloom] trace {"now":570,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
-  (request failed) https://overpass-api.de/api/interpreter net::ERR_CONNECTION_REFUSED
-  (page says) error Failed to load resource: net::ERR_CONNECTION_REFUSED
+  (response) 429 https://overpass-api.de/api/interpreter
+  (page says) error Failed to load resource: the server responded with a status of 429 ()
   (page says) log [Bloom] trace {"now":570,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
   ok   the now dot is in its place at 9:30 AM
   ok   the mood blob sits on the now dot at 9:30 AM
-  (page says) log [Bloom] build 2026-12-14T07:04:57Z
+  (page says) log [Bloom] build 2026-12-14T09:08:01Z
   (page says) log [Bloom] trace {"now":725,"homeSince":null,"workOverNotHome":false,"lastStop":null,"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":725,"homeSince":null,"workOverNotHome":false,"lastStop":null,"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":725,"homeSince":null,"workOverNotHome":false,"lastStop":null,"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
@@ -371,16 +364,15 @@
   (page says) log [Bloom] trace {"now":725,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":725,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":725,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
+  (response) 502 https://overpass-api.de/api/interpreter
+  (page says) error Failed to load resource: the server responded with a status of 502 ()
   (page says) log [Bloom] trace {"now":725,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
-  (request failed) https://overpass-api.de/api/interpreter net::ERR_CONNECTION_REFUSED
-  (page says) error Failed to load resource: net::ERR_CONNECTION_REFUSED
-  (page says) log [Bloom] trace {"now":725,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
-  (request failed) https://overpass-api.de/api/interpreter net::ERR_CONNECTION_REFUSED
-  (page says) error Failed to load resource: net::ERR_CONNECTION_REFUSED
+  (response) 502 https://overpass-api.de/api/interpreter
+  (page says) error Failed to load resource: the server responded with a status of 502 ()
   (page says) log [Bloom] trace {"now":725,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
   ok   the now dot is in its place at 12:05 PM
   ok   the mood blob sits on the now dot at 12:05 PM
-  (page says) log [Bloom] build 2026-12-14T07:04:57Z
+  (page says) log [Bloom] build 2026-12-14T09:08:01Z
   (page says) log [Bloom] trace {"now":990,"homeSince":null,"workOverNotHome":false,"lastStop":null,"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":990,"homeSince":null,"workOverNotHome":false,"lastStop":null,"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":990,"homeSince":null,"workOverNotHome":false,"lastStop":null,"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
@@ -395,16 +387,10 @@
   (page says) log [Bloom] trace {"now":990,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":990,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":990,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
-  (page says) log [Bloom] trace {"now":990,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
-  (request failed) https://overpass-api.de/api/interpreter net::ERR_CONNECTION_REFUSED
-  (page says) error Failed to load resource: net::ERR_CONNECTION_REFUSED
-  (page says) log [Bloom] trace {"now":990,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
-  (request failed) https://overpass-api.de/api/interpreter net::ERR_CONNECTION_REFUSED
-  (page says) error Failed to load resource: net::ERR_CONNECTION_REFUSED
   (page says) log [Bloom] trace {"now":990,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1020,"plannedEnd":1020,"overrun":false,"leftAt":null}],"tripFollow":{}}
   ok   the now dot is in its place at 4:30 PM
   ok   the mood blob sits on the now dot at 4:30 PM
-  (page says) log [Bloom] build 2026-12-14T07:04:57Z
+  (page says) log [Bloom] build 2026-12-14T09:08:01Z
   (page says) log [Bloom] trace {"now":1097,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":[],"work":[{"start":550,"end":1100,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1100,"c-drive":1125}}
   (page says) log [Bloom] trace {"now":1097,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":[],"work":[{"start":550,"end":1100,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1100,"c-drive":1125}}
   (page says) log [Bloom] trace {"now":1097,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":[],"work":[{"start":550,"end":1100,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1100,"c-drive":1125}}
@@ -420,17 +406,19 @@
   (page says) log [Bloom] trace {"now":1097,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1100,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1100,"c-drive":1125}}
   (page says) log [Bloom] trace {"now":1097,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1100,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1100,"c-drive":1125}}
   (page says) log [Bloom] trace {"now":1097,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1100,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1100,"c-drive":1125}}
+  (page says) log [Bloom] trace {"now":1097,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1100,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1100,"c-drive":1125}}
+  (page says) log [Bloom] trace {"now":1097,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk"],"work":[{"start":550,"end":1100,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1100,"c-drive":1125}}
   (page says) log [Bloom] trace {"now":1097,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1100,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1100,"c-drive":1125}}
-  (request failed) https://overpass-api.de/api/interpreter net::ERR_CONNECTION_REFUSED
-  (page says) error Failed to load resource: net::ERR_CONNECTION_REFUSED
   (page says) log [Bloom] trace {"now":1097,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1100,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1100,"c-drive":1125}}
+  (response) 502 https://overpass-api.de/api/interpreter
+  (page says) error Failed to load resource: the server responded with a status of 502 ()
   (page says) log [Bloom] trace {"now":1097,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1100,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1100,"c-drive":1125}}
-  (request failed) https://overpass-api.de/api/interpreter net::ERR_CONNECTION_REFUSED
-  (page says) error Failed to load resource: net::ERR_CONNECTION_REFUSED
+  (response) 429 https://overpass-api.de/api/interpreter
+  (page says) error Failed to load resource: the server responded with a status of 429 ()
   (page says) log [Bloom] trace {"now":1097,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1100,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1100,"c-drive":1125}}
   ok   the now dot is in its place at 6:17 PM
   ok   the mood blob sits on the now dot at 6:17 PM
-  (page says) log [Bloom] build 2026-12-14T07:04:57Z
+  (page says) log [Bloom] build 2026-12-14T09:08:01Z
   (page says) log [Bloom] trace {"now":1305,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":[],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
   (page says) log [Bloom] trace {"now":1305,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":[],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
   (page says) log [Bloom] trace {"now":1305,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":[],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
@@ -447,16 +435,18 @@
   (page says) log [Bloom] trace {"now":1305,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
   (page says) log [Bloom] trace {"now":1305,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
   (page says) log [Bloom] trace {"now":1305,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
-  (request failed) https://overpass-api.de/api/interpreter net::ERR_CONNECTION_REFUSED
-  (page says) error Failed to load resource: net::ERR_CONNECTION_REFUSED
+  (page says) log [Bloom] trace {"now":1305,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat"],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
+  (page says) log [Bloom] trace {"now":1305,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat"],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
+  (page says) log [Bloom] trace {"now":1305,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk"],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
+  (page says) log [Bloom] trace {"now":1305,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk"],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
   (page says) log [Bloom] trace {"now":1305,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
   (page says) log [Bloom] trace {"now":1305,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
-  (request failed) https://overpass-api.de/api/interpreter net::ERR_CONNECTION_REFUSED
-  (page says) error Failed to load resource: net::ERR_CONNECTION_REFUSED
+  (response) 429 https://overpass-api.de/api/interpreter
+  (page says) error Failed to load resource: the server responded with a status of 429 ()
   (page says) log [Bloom] trace {"now":1305,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
   ok   the now dot is in its place at 9:45 PM
   ok   the mood blob sits on the now dot at 9:45 PM
-  (page says) log [Bloom] build 2026-12-14T07:04:57Z
+  (page says) log [Bloom] build 2026-12-14T09:08:01Z
   (page says) log [Bloom] trace {"now":1430,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":[],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
   (page says) log [Bloom] trace {"now":1430,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":[],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
   (page says) log [Bloom] trace {"now":1430,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":[],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
@@ -473,17 +463,20 @@
   (page says) log [Bloom] trace {"now":1430,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
   (page says) log [Bloom] trace {"now":1430,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
   (page says) log [Bloom] trace {"now":1430,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
-  (page says) log [Bloom] trace {"now":1430,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
-  (request failed) https://overpass-api.de/api/interpreter net::ERR_CONNECTION_REFUSED
-  (page says) error Failed to load resource: net::ERR_CONNECTION_REFUSED
+  (page says) log [Bloom] trace {"now":1430,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat"],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
+  (page says) log [Bloom] trace {"now":1430,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk"],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
+  (page says) log [Bloom] trace {"now":1430,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk"],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
   (page says) log [Bloom] trace {"now":1430,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
   (page says) log [Bloom] trace {"now":1430,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
   (request failed) https://overpass-api.de/api/interpreter net::ERR_CONNECTION_REFUSED
   (page says) error Failed to load resource: net::ERR_CONNECTION_REFUSED
   (page says) log [Bloom] trace {"now":1430,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
   ok   the now dot is in its place at 11:50 PM
+  (request failed) https://overpass-api.de/api/interpreter net::ERR_CONNECTION_REFUSED
+  (page says) error Failed to load resource: net::ERR_CONNECTION_REFUSED
+  (page says) log [Bloom] trace {"now":1430,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
   ok   the mood blob sits on the now dot at 11:50 PM
-  (page says) log [Bloom] build 2026-12-14T07:04:57Z
+  (page says) log [Bloom] build 2026-12-14T09:08:01Z
   (page says) log [Bloom] trace {"now":1438,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":[],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
   (page says) log [Bloom] trace {"now":1438,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":[],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
   (page says) log [Bloom] trace {"now":1438,"homeSince":null,"workOverNotHome":true,"lastStop":null,"parked":[],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
@@ -499,12 +492,14 @@
   (page says) log [Bloom] trace {"now":1438,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
   (page says) log [Bloom] trace {"now":1438,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
   (page says) log [Bloom] trace {"now":1438,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
-  (request failed) https://overpass-api.de/api/interpreter net::ERR_CONNECTION_REFUSED
-  (page says) error Failed to load resource: net::ERR_CONNECTION_REFUSED
+  (page says) log [Bloom] trace {"now":1438,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
+  (page says) log [Bloom] trace {"now":1438,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat"],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
   (page says) log [Bloom] trace {"now":1438,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
   (page says) log [Bloom] trace {"now":1438,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
   (request failed) https://overpass-api.de/api/interpreter net::ERR_CONNECTION_REFUSED
   (page says) error Failed to load resource: net::ERR_CONNECTION_REFUSED
+  (page says) log [Bloom] trace {"now":1438,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
+  (request failed) https://overpass-api.de/api/interpreter net::ERR_ABORTED
   (page says) log [Bloom] trace {"now":1438,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
   (page says) log [Bloom] trace {"now":1438,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
   (page says) log [Bloom] trace {"now":1438,"homeSince":null,"workOverNotHome":true,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":["c-mcat","c-walk","c-dinner"],"work":[{"start":550,"end":1260,"plannedEnd":1020,"overrun":true,"leftAt":null}],"tripFollow":{"c-bus":1260,"c-drive":1285}}
@@ -526,11 +521,10 @@
   (page says) log [Bloom] trace {"now":3,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":3,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[],"tripFollow":{}}
   ok   left open past midnight, the mood blob sits on the now dot
-  (page says) log [Bloom] build 2026-12-14T07:04:57Z
+  (page says) log [Bloom] build 2026-12-14T09:08:01Z
   (page says) log [Bloom] trace {"now":30,"homeSince":null,"workOverNotHome":false,"lastStop":null,"parked":[],"work":[],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":30,"homeSince":null,"workOverNotHome":false,"lastStop":null,"parked":[],"work":[],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":30,"homeSince":null,"workOverNotHome":false,"lastStop":null,"parked":[],"work":[],"tripFollow":{}}
-  (page says) log [Bloom] trace {"now":30,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":30,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":30,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[],"tripFollow":{}}
   (page says) log [Bloom] trace {"now":30,"homeSince":null,"workOverNotHome":false,"lastStop":{"name":"","start":1796894400000,"end":null},"parked":[],"work":[],"tripFollow":{}}
@@ -552,4 +546,4 @@
   ok   opened at 12:30 AM, the mood blob sits on the now dot
   ok   no page errors
 
-65 passed, 0 failed
+70 passed, 0 failed
