@@ -5,6 +5,17 @@
 const EDIT_LOG = [
   {
     date: '2026-12-14',
+    summary: 'Jump to now, Scroll to top, and step minutes you can change',
+    changes: [
+      'Jump to now and Scroll to top sit above the + button. Jump to now also brings you back to today from another day.',
+      'Tap the minutes beside a checklist step to change how long that step should take.',
+      'Tap the time on a task that sits inside another one to change its time straight away.',
+      'The task sheet shows steps inside steps, and you can add them there too.',
+      'The presets at the top of a new task wrap onto more lines instead of scrolling sideways. Three show at first, and Show all presets shows the rest.',
+    ],
+  },
+  {
+    date: '2026-12-14',
     summary: 'Today: fixed events stay in view, and a Tomorrow button for loose tasks',
     changes: [
       'An event with a fixed time, like a meeting, now stays in view when the block it sits inside is folded, so you can see it coming.',
