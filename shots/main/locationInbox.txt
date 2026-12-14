@@ -1,0 +1,31 @@
+
+— seen at home during the lab meeting → inbox —
+  ok   the inbox shows the lab meeting
+  ok   and says where you were
+  ok   it is off today’s schedule
+
+— no sighting for the gym → asked —
+  ok   "Did you do Gym session?"
+  ok   no → it joins the inbox
+  ok   the sheet is gone
+
+— location status —
+  ok   shows where you were last seen
+
+— a place, suggested —
+  ok   clinic shift → Mayo Clinic?
+  ok   the shift now has Mayo as its place
+  ok   and keeps its duration
+
+— from the inbox —
+  ok   do today → a task for today
+  ok   done → ticked on its own day
+  ok   and back on that day
+  ok   the inbox is empty
+
+— nothing asked twice —
+  ok   no sheet after a reload
+  ok   no inbox after a reload
+  ok   no sideways scroll
+
+17 passed, 0 failed

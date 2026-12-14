@@ -1,0 +1,59 @@
+
+— the detail card: closing a running condition from the wheel —
+  ok   it opens on "still going"
+  ok   the wheel fills the end field
+  ok   and Done keeps it
+  ok   the span is closed at 4pm
+
+— and the same wheel, re-opened, moves it again —
+  ok   the editor seeds from the saved end
+  ok   moved to 6pm, not cleared
+
+— "clear" still puts it back to still-going —
+  ok   the field empties
+  ok   and the span runs open again
+
+— the cloud’s sheet: its body-and-mind "when" row uses the same wheel —
+  ok   Edit list puts a ✕ on every condition that is not running right now
+  ok   one tap on ✕ removes it from the list
+  ok   Done puts the list back to normal
+  ok   holding a tile makes the whole list editable, with a Done button
+  ok   and no text is selected by the hold
+  ok   the sheet’s end field takes the wheel too
+
+— a mood and a condition, logged together —
+  ok   there is no separate condition bubble any more
+  ok   the picked condition is not one already running
+  ok   a condition alone still starts tracking
+  ok   tapping the picked condition again lets it go
+  ok   with a mood too, the button logs both
+  ok   one check-in with the mood
+  ok   and one condition, started at the same time
+  ok   and the sheet closes
+
+— an unended condition carries into today —
+  ok   it is on today’s rail
+  ok   marked as carried in
+  ok   its trail runs from the top of the day
+  ok   the card says it started yesterday
+
+— writing a note on a condition after it was logged —
+  ok   the note is saved on the condition
+  ok   and the card shows it
+  ok   Edit note opens on the words already there
+  ok   and saving replaces them
+  ok   the start stays on last night
+  ok   and the end lands on today
+
+— saying a condition ended before midnight —
+  ok   the end names last night as its day
+  ok   and it is stored on last night, not tonight
+  ok   with the start still untouched
+
+— and moving that end to another day —
+  ok   it re-opens on the day it was saved to
+  ok   tapping the chip walks it forward a day
+  ok   and round again, so nothing is a dead end
+  ok   no uncaught errors
+
+39 passed, 0 failed

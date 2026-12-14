@@ -1,0 +1,2 @@
+ok: 390×844 feedback fits; Dismiss and Undo remain tappable
+ok: 320×568 feedback fits; Dismiss and Undo remain tappable

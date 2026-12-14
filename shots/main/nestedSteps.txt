@@ -1,0 +1,3 @@
+existing nested steps appear in Edit task; drafts cancel; saved step persists to next day
+nested Focus count-up, selection, Timeline authoring, and next occurrence passed
+Focus-created nested row also stays visible under its companion pill

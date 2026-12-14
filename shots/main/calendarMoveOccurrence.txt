@@ -1,0 +1,1 @@
+Moving just one Calendar occurrence preserves the other occurrence on the destination date.

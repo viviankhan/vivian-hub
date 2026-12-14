@@ -1,0 +1,151 @@
+
+— four minutes before bed —
+  ok   nothing opens by itself
+  ok   the blob thinks “Zzz”
+  ok   and the thought says what it is for
+  ok   tap it: the check-in first
+  ok   then Bloom brings up the day
+  ok   what was finished, by name
+  ok   what was not done is not listed
+  ok   and the check-in, as a plain count
+  ok   a quote to end on, with who said it
+  ok   the day behind it can’t be read
+  ok   Goodnight and Not tonight sit side by side
+  ok   focus starts inside the sheet
+  ok   and Tab keeps it there
+  ok   Done is there at once
+  ok   the coin is up within about a second
+  FAIL MCAT practice has no clear symbol, so it is the moon glyph:quiz
+  ok   in the day’s own color and pattern
+  ok   Laundry is still open, so not the finished-day coin
+  ok   “Saved to your calendar.”
+  ok   kept as the day’s badge
+  ok   no tilt is asked for where none is needed
+  ok   the coin turns with the mouse
+  FAIL “Change symbol” offers others, each called what it is Quiz,Moon,Star,Heart,Sun
+  ok   pick one and that is the day’s badge
+  ok   Escape closes it
+  ok   and it is not said twice in a night
+  ok   the coin is on the calendar
+  ok   it stands in for the day’s list
+  ok   without moving the number
+  ok   Enter on the day and the coin gives way to the list
+
+— the wording, from ChatGPT —
+  ok   a line of your own is the one said
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByTestId('mind-card').locator('.mind-card-head')
+    - locator resolved to <button type="button" aria-expanded="false" class="mind-card-head">…</button>
+  - attempting click action
+    - waiting for element to be visible, enabled and stable
+    - element is visible, enabled and stable
+    - scrolling into view if needed
+    - done scrolling
+    - <div role="dialog" class="mind-sheet" data-testid="eat-sheet" aria-label="Have you eaten?">…</div> from <div class="mind-scrim">…</div> subtree intercepts pointer events
+  - retrying click action
+    - waiting for element to be visible, enabled and stable
+    - element is visible, enabled and stable
+    - scrolling into view if needed
+    - done scrolling
+    - <div class="mind-links">…</div> from <div class="mind-scrim">…</div> subtree intercepts pointer events
+  - retrying click action
+    - waiting 20ms
+    2 × waiting for element to be visible, enabled and stable
+      - element is visible, enabled and stable
+      - scrolling into view if needed
+      - done scrolling
+      - <div role="dialog" class="mind-sheet" data-testid="eat-sheet" aria-label="Have you eaten?">…</div> from <div class="mind-scrim">…</div> subtree intercepts pointer events
+    - retrying click action
+      - waiting 100ms
+    14 × waiting for element to be visible, enabled and stable
+       - element is visible, enabled and stable
+       - scrolling into view if needed
+       - done scrolling
+       - <div role="dialog" class="mind-sheet" data-testid="eat-sheet" aria-label="Have you eaten?">…</div> from <div class="mind-scrim">…</div> subtree intercepts pointer events
+     - retrying click action
+       - waiting 500ms
+       - waiting for element to be visible, enabled and stable
+       - element is visible, enabled and stable
+       - scrolling into view if needed
+       - done scrolling
+       - <div class="mind-links">…</div> from <div class="mind-scrim">…</div> subtree intercepts pointer events
+     - retrying click action
+       - waiting 500ms
+       - waiting for element to be visible, enabled and stable
+       - element is visible, enabled and stable
+       - scrolling into view if needed
+       - done scrolling
+       - <div role="dialog" class="mind-sheet" data-testid="eat-sheet" aria-label="Have you eaten?">…</div> from <div class="mind-scrim">…</div> subtree intercepts pointer events
+     - retrying click action
+       - waiting 500ms
+       - waiting for element to be visible, enabled and stable
+       - element is visible, enabled and stable
+       - scrolling into view if needed
+       - done scrolling
+       - <div role="dialog" class="mind-sheet" data-testid="eat-sheet" aria-label="Have you eaten?">…</div> from <div class="mind-scrim">…</div> subtree intercepts pointer events
+     - retrying click action
+       - waiting 500ms
+
+    at /home/runner/work/vivian-hub/vivian-hub/tests/goodnight.browser.test.mjs:139:63 {
+  log: [
+    "  - waiting for getByTestId('mind-card').locator('.mind-card-head')",
+    '    - locator resolved to <button type="button" aria-expanded="false" class="mind-card-head">…</button>',
+    '  - attempting click action',
+    '    - waiting for element to be visible, enabled and stable',
+    '    - element is visible, enabled and stable',
+    '    - scrolling into view if needed',
+    '    - done scrolling',
+    '    - <div role="dialog" class="mind-sheet" data-testid="eat-sheet" aria-label="Have you eaten?">…</div> from <div class="mind-scrim">…</div> subtree intercepts pointer events',
+    '  - retrying click action',
+    '    - waiting for element to be visible, enabled and stable',
+    '    - element is visible, enabled and stable',
+    '    - scrolling into view if needed',
+    '    - done scrolling',
+    '    - <div class="mind-links">…</div> from <div class="mind-scrim">…</div> subtree intercepts pointer events',
+    '  - retrying click action',
+    '    - waiting 20ms',
+    '    2 × waiting for element to be visible, enabled and stable',
+    '      - element is visible, enabled and stable',
+    '      - scrolling into view if needed',
+    '      - done scrolling',
+    '      - <div role="dialog" class="mind-sheet" data-testid="eat-sheet" aria-label="Have you eaten?">…</div> from <div class="mind-scrim">…</div> subtree intercepts pointer events',
+    '    - retrying click action',
+    '      - waiting 100ms',
+    '    14 × waiting for element to be visible, enabled and stable',
+    '       - element is visible, enabled and stable',
+    '       - scrolling into view if needed',
+    '       - done scrolling',
+    '       - <div role="dialog" class="mind-sheet" data-testid="eat-sheet" aria-label="Have you eaten?">…</div> from <div class="mind-scrim">…</div> subtree intercepts pointer events',
+    '     - retrying click action',
+    '       - waiting 500ms',
+    '       - waiting for element to be visible, enabled and stable',
+    '       - element is visible, enabled and stable',
+    '       - scrolling into view if needed',
+    '       - done scrolling',
+    '       - <div class="mind-links">…</div> from <div class="mind-scrim">…</div> subtree intercepts pointer events',
+    '     - retrying click action',
+    '       - waiting 500ms',
+    '       - waiting for element to be visible, enabled and stable',
+    '       - element is visible, enabled and stable',
+    '       - scrolling into view if needed',
+    '       - done scrolling',
+    '       - <div role="dialog" class="mind-sheet" data-testid="eat-sheet" aria-label="Have you eaten?">…</div> from <div class="mind-scrim">…</div> subtree intercepts pointer events',
+    '     - retrying click action',
+    '       - waiting 500ms',
+    '       - waiting for element to be visible, enabled and stable',
+    '       - element is visible, enabled and stable',
+    '       - scrolling into view if needed',
+    '       - done scrolling',
+    '       - <div role="dialog" class="mind-sheet" data-testid="eat-sheet" aria-label="Have you eaten?">…</div> from <div class="mind-scrim">…</div> subtree intercepts pointer events',
+    '     - retrying click action',
+    '       - waiting 500ms'
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v20.20.2

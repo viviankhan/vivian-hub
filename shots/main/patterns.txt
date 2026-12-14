@@ -1,0 +1,25 @@
+
+— lunch, ticked only by the clock —
+  ok   Bloom asks about it
+  ok   saying how many of its days
+  ok   listing them
+  ok   that the clock ticked them
+  ok   and what else was logged those days
+  ok   saving logs how you are, with what it was about
+  ok   and it is not asked again this week
+  ok   not even after a reload
+
+— "I had it" ticks those days off —
+  ok   each of the four days is ticked
+
+— "Don’t ask about Lunch" —
+  ok   it is turned off for good
+
+— no Lunch task at all —
+  ok   lunch is still asked about
+  ok   shows the same clouds and body options
+  ok   "yes" doesn’t pretend to tick anything
+  ok   nothing was ticked
+  ok   and it is answered for the week
+
+15 passed, 0 failed

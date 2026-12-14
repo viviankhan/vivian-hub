@@ -1,0 +1,8 @@
+  ok   today
+  ok   tomorrow
+  ok   later this week, same month → weekday
+  ok   later this month → the date
+  ok   another month → month/day
+  ok   another year → month/day/year
+
+6 passed, 0 failed

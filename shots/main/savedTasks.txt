@@ -1,0 +1,16 @@
+  ok   the corner is the + and one more button, not a row of them
+  ok   the button lists your saved tasks, and what on today has no time yet
+  ok   a saved task opens the shared date and time sheet
+  ok   Cancel changes nothing
+  ok   Start now puts it on today at this minute, with its length
+  ok   the saved one is still there for next time
+  ok   Schedule puts it at the time you give
+  ok   an unscheduled task is given its time, not copied
+  ok   the sheet has a + New saved task button
+  ok   it is saved, with no day or time
+  ok   the sheet comes back with it in the list
+  ok   Timeline Reschedule opens the same scheduler with the current time
+  ok   rescheduling keeps the same task, duration, notes and pin
+  ok   both Friday events are pinned even if the earlier repair ran, and the missing time is restored
+
+14 passed, 0 failed

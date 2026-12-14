@@ -1,0 +1,7 @@
+ok: Shift none keeps fixed and completed items at their original times
+ok: Shift some keeps fixed and completed items at their original times
+ok: Shift all keeps fixed and completed items at their original times
+ok: end-only edit gives three choices for ordinary task
+ok: end-only edit gives three choices for container
+ok: end-only edit gives three choices for repeating task
+ok: editing a fixed task offers to shift flexible followers without moving another fixed task

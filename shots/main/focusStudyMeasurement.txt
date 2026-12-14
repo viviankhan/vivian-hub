@@ -1,0 +1,1 @@
+Focus mobile: actual start survives pause, active time excludes break, cumulative re-finish stays one record.

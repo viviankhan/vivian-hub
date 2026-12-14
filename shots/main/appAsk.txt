@@ -1,0 +1,21 @@
+  ok   Claude shows the phone-reported app prompt on return
+  ok   Claude wording is app use, never assumed call
+  ok   Claude logs confirmed label and measured start/duration
+  ok   Claude answer reached durable storage
+  ok   Claude is not asked again after answer
+  ok   ChatGPT shows the phone-reported app prompt on return
+  ok   ChatGPT wording is app use, never assumed call
+  ok   ChatGPT logs confirmed label and measured start/duration
+  ok   ChatGPT answer reached durable storage
+  ok   ChatGPT is not asked again after answer
+  ok   WhatsApp shows the phone-reported app prompt on return
+  ok   WhatsApp wording is app use, never assumed call
+  ok   WhatsApp logs confirmed label and measured start/duration
+  ok   WhatsApp answer reached durable storage
+  ok   WhatsApp is not asked again after answer
+  ok   an opening alone does not fabricate a prompt
+  ok   the short retry finds a close that arrived after Bloom opened
+  ok   no call or app evidence means no prompt
+  ok   no uncaught browser errors
+
+19 passed, 0 failed

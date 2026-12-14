@@ -1,0 +1,14 @@
+  ok   the health profile is on Mind & body
+  ok   Hungry is under Body, with how often
+  ok   usually in the afternoon
+  ok   its strength
+  ok   the words written about it
+  ok   what came with it: lunch
+  ok   and the skipped dose
+  ok   Anxious is under Mind, kept apart
+  ok   the medication and its skipped day
+  ok   the journal entry about folic acid
+  ok   a medicine written about that isn’t on the list
+  ok   lunch, counted by what says you had it
+
+12 passed, 0 failed

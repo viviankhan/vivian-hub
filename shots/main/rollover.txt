@@ -1,0 +1,69 @@
+
+— midnight, with the app still open —
+  ok   the evening opens on its own day
+  ok   with that day filled in on the wheel
+  ok   morning comes and the timeline has moved with it
+  ok   the wheel followed too
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('[data-task-row="r-winddown"] div[style*="width: 24px"][style*="border-radius: 50%"]').first()
+    - locator resolved to <div data-testid="task-check"></div>
+  - attempting click action
+    2 × waiting for element to be visible, enabled and stable
+      - element is visible, enabled and stable
+      - scrolling into view if needed
+      - done scrolling
+      - <button type="button" class="layer-handle" aria-expanded="false" data-testid="layer-handle" aria-label="Show the layers bar">…</button> from <div class="day-rail">…</div> subtree intercepts pointer events
+    - retrying click action
+    - waiting 20ms
+    2 × waiting for element to be visible, enabled and stable
+      - element is visible, enabled and stable
+      - scrolling into view if needed
+      - done scrolling
+      - <button type="button" class="layer-handle" aria-expanded="false" data-testid="layer-handle" aria-label="Show the layers bar">…</button> from <div class="day-rail">…</div> subtree intercepts pointer events
+    - retrying click action
+      - waiting 100ms
+    56 × waiting for element to be visible, enabled and stable
+       - element is visible, enabled and stable
+       - scrolling into view if needed
+       - done scrolling
+       - <button type="button" class="layer-handle" aria-expanded="false" data-testid="layer-handle" aria-label="Show the layers bar">…</button> from <div class="day-rail">…</div> subtree intercepts pointer events
+     - retrying click action
+       - waiting 500ms
+
+    at tick (/home/runner/work/vivian-hub/vivian-hub/tests/rollover.browser.test.mjs:90:116)
+    at /home/runner/work/vivian-hub/vivian-hub/tests/rollover.browser.test.mjs:127:7 {
+  log: [
+    `  - waiting for locator('[data-task-row="r-winddown"] div[style*="width: 24px"][style*="border-radius: 50%"]').first()`,
+    '    - locator resolved to <div data-testid="task-check"></div>',
+    '  - attempting click action',
+    '    2 × waiting for element to be visible, enabled and stable',
+    '      - element is visible, enabled and stable',
+    '      - scrolling into view if needed',
+    '      - done scrolling',
+    '      - <button type="button" class="layer-handle" aria-expanded="false" data-testid="layer-handle" aria-label="Show the layers bar">…</button> from <div class="day-rail">…</div> subtree intercepts pointer events',
+    '    - retrying click action',
+    '    - waiting 20ms',
+    '    2 × waiting for element to be visible, enabled and stable',
+    '      - element is visible, enabled and stable',
+    '      - scrolling into view if needed',
+    '      - done scrolling',
+    '      - <button type="button" class="layer-handle" aria-expanded="false" data-testid="layer-handle" aria-label="Show the layers bar">…</button> from <div class="day-rail">…</div> subtree intercepts pointer events',
+    '    - retrying click action',
+    '      - waiting 100ms',
+    '    56 × waiting for element to be visible, enabled and stable',
+    '       - element is visible, enabled and stable',
+    '       - scrolling into view if needed',
+    '       - done scrolling',
+    '       - <button type="button" class="layer-handle" aria-expanded="false" data-testid="layer-handle" aria-label="Show the layers bar">…</button> from <div class="day-rail">…</div> subtree intercepts pointer events',
+    '     - retrying click action',
+    '       - waiting 500ms'
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v20.20.2

@@ -1,0 +1,15 @@
+— type 12:10 AM as the end —
+  ok   no error about the end time
+  ok   says it ends the next day
+  ok   the summary reads 11:00 PM – 12:10 AM
+  ok   the series saves 70 minutes
+  ok   the timeline shows 11:00 PM – 12:10 AM
+  ok   no page errors
+— tap the 2h duration —
+  ok   the end moves to 1:00 AM
+  ok   no error
+  ok   the series saves 120 minutes
+— the same time as the start is still turned down —
+  ok   says the end is the same as the start
+
+10 passed, 0 failed

@@ -1,0 +1,15 @@
+
+— spread out a Canvas pile-up —
+  ok   offers to spread the Orgo II pile, not the lone English essay
+  ok   names the class and how many
+  ok   adopts all four as tasks of your own
+  ok   each with its own id
+  ok   spaced from today through the due date
+  ok   nothing lands before today
+  ok   the English essay is left alone
+  ok   moved copies say when they are really due
+  ok   the button goes away once they are spread
+  ok   the Canvas originals stay on the due date, marked Added
+  ok   no page errors
+
+11 passed, 0 failed

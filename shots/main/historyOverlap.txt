@@ -1,0 +1,12 @@
+  ok   both original tasks remain separate rows
+  ok   no added rails or overlap badges
+  ok   earlier pills keep the original length and 52px lane
+  ok   the earlier pill reaches behind the next one, translucent and noninteractive
+  ok   the ride still reads its own original time and completed state
+  ok   completed items do not show buttons to move them
+  ok   timing was not changed
+  ok   upcoming overlap still offers the original clash controls
+  ok   an upcoming conflict is not presented as history
+  ok   kept nearby plans use the same readable pill without rewriting the schedule
+  ok   no uncaught errors
+11 passed, 0 failed

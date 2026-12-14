@@ -1,0 +1,11 @@
+  ok   completed former task still reaches behind the named container after automatic grouping
+  ok   container continuation is a broad translucent pill under the film and cannot intercept taps
+  ok   overlap stops within the block rather than following it to 10:30
+  ok   visually layered container still opens the actual edit actions
+  ok   collapsed container still draws the pill
+  ok   expanding works normally
+  ok   visual layering leaves exact saved times and done flags alone
+  ok   upcoming source remains an ordinary task row
+  ok   upcoming ordinary source also uses the broad pill
+  ok   no browser errors
+10 passed, 0 failed

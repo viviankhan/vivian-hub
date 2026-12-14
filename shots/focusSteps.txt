@@ -28,65 +28,22 @@
 
 — what the steps usually take —
   ok   the task says what its steps usually take
-node:internal/modules/run_main:123
-    triggerUncaughtException(
-    ^
+  ok   tapping it sets the task to 8 min
+  ok   and the suggestion goes
 
-locator.click: Timeout 30000ms exceeded.
-Call log:
-  - waiting for getByRole('button', { name: 'Use 8 min' })
-    - locator resolved to <button type="button">Use 8 min</button>
-  - attempting click action
-    2 × waiting for element to be visible, enabled and stable
-      - element is visible, enabled and stable
-      - scrolling into view if needed
-      - done scrolling
-      - <button type="button">Scroll to top</button> from <div role="group" class="today-jump" aria-label="Timeline navigation">…</div> subtree intercepts pointer events
-    - retrying click action
-    - waiting 20ms
-    2 × waiting for element to be visible, enabled and stable
-      - element is visible, enabled and stable
-      - scrolling into view if needed
-      - done scrolling
-      - <button type="button">Scroll to top</button> from <div role="group" class="today-jump" aria-label="Timeline navigation">…</div> subtree intercepts pointer events
-    - retrying click action
-      - waiting 100ms
-    56 × waiting for element to be visible, enabled and stable
-       - element is visible, enabled and stable
-       - scrolling into view if needed
-       - done scrolling
-       - <button type="button">Scroll to top</button> from <div role="group" class="today-jump" aria-label="Timeline navigation">…</div> subtree intercepts pointer events
-     - retrying click action
-       - waiting 500ms
+— overdue task on a phone-sized timeline —
+  ok   expired planned time does not leave a stray zero
+  ok   the timeline shows recorded time for a completed step
+  ok   the overdue row offers Focus Now
+  ok   shifting the rest remains a separate action
+  ok   Focus opens the overdue task’s checklist
+  ok   opening overdue Focus does not reschedule any tasks
+  ok   the overdue nested timer counts up in its row
+  ok   the main clock matches the nested overtime
+  ok   Focus has no add-time buttons
+  ok   ticking an overtime sub-step keeps its actual elapsed time
+  ok   timing and ticking do not move the scheduled window
+  ok   a one-off task also shows overtime
+  ok   a one-off task no longer offers manual extra time
 
-    at /home/runner/work/vivian-hub/vivian-hub/tests/focusSteps.browser.test.mjs:149:55 {
-  log: [
-    "  - waiting for getByRole('button', { name: 'Use 8 min' })",
-    '    - locator resolved to <button type="button">Use 8 min</button>',
-    '  - attempting click action',
-    '    2 × waiting for element to be visible, enabled and stable',
-    '      - element is visible, enabled and stable',
-    '      - scrolling into view if needed',
-    '      - done scrolling',
-    '      - <button type="button">Scroll to top</button> from <div role="group" class="today-jump" aria-label="Timeline navigation">…</div> subtree intercepts pointer events',
-    '    - retrying click action',
-    '    - waiting 20ms',
-    '    2 × waiting for element to be visible, enabled and stable',
-    '      - element is visible, enabled and stable',
-    '      - scrolling into view if needed',
-    '      - done scrolling',
-    '      - <button type="button">Scroll to top</button> from <div role="group" class="today-jump" aria-label="Timeline navigation">…</div> subtree intercepts pointer events',
-    '    - retrying click action',
-    '      - waiting 100ms',
-    '    56 × waiting for element to be visible, enabled and stable',
-    '       - element is visible, enabled and stable',
-    '       - scrolling into view if needed',
-    '       - done scrolling',
-    '       - <button type="button">Scroll to top</button> from <div role="group" class="today-jump" aria-label="Timeline navigation">…</div> subtree intercepts pointer events',
-    '     - retrying click action',
-    '       - waiting 500ms'
-  ],
-  name: 'TimeoutError'
-}
-
-Node.js v20.20.2
+35 passed, 0 failed

@@ -1,0 +1,32 @@
+
+— 6:02 PM, on the road home —
+  ok   it asks "On your way home?"
+  ok   only one card asks (no "Left work?" beside it)
+  ok   it gives the sleep time from tomorrow’s flight
+  ok   it says where the 8 hours came from
+  ok   walk, call and shower fit; the kitchen doesn’t and starts unticked
+  ok   friends (DnD) and sleep show as staying
+  ok   nothing has moved before the tap: kitchen still on today, not given a new time
+  ok   nothing has moved before the tap: no time changes saved
+  ok   the card goes away
+  ok   and the Left work card doesn’t replace it
+  ok   walk starts when you’re home, 6:15
+  ok   the call follows, 6:35
+  ok   shower after, 6:50, before DnD
+  ok   the kitchen went to Saved tasks
+  ok   DnD untouched
+  ok   undo offers to take it all back
+  ok   undo: the kitchen is back on today
+  ok   undo: the call is back where it was
+
+— "Not now", then a reload —
+  ok   a tick puts the kitchen back in
+  ok   the card goes away
+  ok   nothing moved
+  ok   it asks only once a day
+
+— 6:02 PM, still at work (no trip) —
+  ok   no bus card
+  ok   no page errors
+
+24 passed, 0 failed

@@ -5,65 +5,27 @@
   ok   all three boxes, already open
   ok   each box is ticked for today
   ok   two of three: the task is not done yet
-node:internal/modules/run_main:123
-    triggerUncaughtException(
-    ^
+  ok   the last box ticks the task
 
-locator.click: Timeout 30000ms exceeded.
-Call log:
-  - waiting for getByText('Methotrexate', { exact: true })
-    - locator resolved to <span>Methotrexate</span>
-  - attempting click action
-    2 × waiting for element to be visible, enabled and stable
-      - element is visible, enabled and stable
-      - scrolling into view if needed
-      - done scrolling
-      - <div role="group" class="today-jump" aria-label="Timeline navigation">…</div> intercepts pointer events
-    - retrying click action
-    - waiting 20ms
-    2 × waiting for element to be visible, enabled and stable
-      - element is visible, enabled and stable
-      - scrolling into view if needed
-      - done scrolling
-      - <div role="group" class="today-jump" aria-label="Timeline navigation">…</div> intercepts pointer events
-    - retrying click action
-      - waiting 100ms
-    56 × waiting for element to be visible, enabled and stable
-       - element is visible, enabled and stable
-       - scrolling into view if needed
-       - done scrolling
-       - <div role="group" class="today-jump" aria-label="Timeline navigation">…</div> intercepts pointer events
-     - retrying click action
-       - waiting 500ms
+— Thursday —
+  ok   no methotrexate box
+  ok   two boxes
 
-    at /home/runner/work/vivian-hub/vivian-hub/tests/checklist.browser.test.mjs:51:57 {
-  log: [
-    "  - waiting for getByText('Methotrexate', { exact: true })",
-    '    - locator resolved to <span>Methotrexate</span>',
-    '  - attempting click action',
-    '    2 × waiting for element to be visible, enabled and stable',
-    '      - element is visible, enabled and stable',
-    '      - scrolling into view if needed',
-    '      - done scrolling',
-    '      - <div role="group" class="today-jump" aria-label="Timeline navigation">…</div> intercepts pointer events',
-    '    - retrying click action',
-    '    - waiting 20ms',
-    '    2 × waiting for element to be visible, enabled and stable',
-    '      - element is visible, enabled and stable',
-    '      - scrolling into view if needed',
-    '      - done scrolling',
-    '      - <div role="group" class="today-jump" aria-label="Timeline navigation">…</div> intercepts pointer events',
-    '    - retrying click action',
-    '      - waiting 100ms',
-    '    56 × waiting for element to be visible, enabled and stable',
-    '       - element is visible, enabled and stable',
-    '       - scrolling into view if needed',
-    '       - done scrolling',
-    '       - <div role="group" class="today-jump" aria-label="Timeline navigation">…</div> intercepts pointer events',
-    '     - retrying click action',
-    '       - waiting 500ms'
-  ],
-  name: 'TimeoutError'
-}
+— "when I get home", still at work at 9:30 PM —
+  ok   not overdue while you are at work
+  ok   it says it is waiting for home
+  ok   and offers no "start now"
+  ok   home and still not taken: overdue
 
-Node.js v20.20.2
+— adding a med in the editor —
+  ok   the editor lists every med, Friday-only ones too
+  ok   methotrexate shows its day
+  ok   the new med is saved on the series
+  ok   with its days
+  ok   methotrexate keeps Fridays
+  ok   and Thursday shows three boxes now
+
+— removing one —
+  ok   a removed Friday-only med really goes
+
+19 passed, 0 failed

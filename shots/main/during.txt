@@ -1,0 +1,28 @@
+
+— the session sits inside the walk it was named on —
+  ok   one thing inside the walk
+  ok   it is the session, marked as riding along
+  FAIL it reads as lasting as long as the walk, not its own 52 minutes 
+        got  [false,true] 
+        want [true,false]
+  ok   and the day has one row, the walk
+  ok   the session being logged logs the walk: both read as done
+
+— a long session does not swallow what comes after the walk —
+  ok   the session is inside the walk and breakfast is its own row
+
+— before it is logged, its name holds the place —
+  ok   the name sits inside the walk
+
+— something else that day is left alone —
+  ok   lunch reading is its own row; only the open name is inside the walk
+
+— setting it up from the walk itself —
+  ok   with nothing set, the longer session is not inside the walk
+  ok   the field identifies which task name to enter
+  ok   the name shows as a chip
+  ok   it is saved on the walk
+  ok   and the session moved inside it
+  ok   no uncaught errors
+
+13 passed, 1 failed

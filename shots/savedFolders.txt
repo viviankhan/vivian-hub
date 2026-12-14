@@ -24,21 +24,11 @@
   ok   All shows the After work group, then loose tasks, then each folder
 
 — fix a saved task's length —
-node:internal/modules/run_main:123
-    triggerUncaughtException(
-    ^
+  ok   Edit saved task changes its length and keeps its name
+  ok   saving goes back to that task
 
-locator.click: Error: strict mode violation: locator('[data-testid="saved-row"]').filter({ hasText: 'Drive Home' }).filter({ hasNot: locator('[data-testid="saved-where"]') }) resolved to 2 elements:
-    1) <button type="button" class="saved-row" data-testid="saved-row">…</button> aka getByTestId('saved-after-work').getByTestId('saved-row')
-    2) <button type="button" class="saved-row" data-testid="saved-row">…</button> aka getByRole('button', { name: 'D Drive Home 30 min' })
+— remove a saved task —
+  ok   Remove takes it off the saved list
+  ok   a filed saved task still goes onto the day
 
-Call log:
-  - waiting for locator('[data-testid="saved-row"]').filter({ hasText: 'Drive Home' }).filter({ hasNot: locator('[data-testid="saved-where"]') })
-
-    at /home/runner/work/vivian-hub/vivian-hub/tests/savedFolders.browser.test.mjs:121:140 {
-  log: [
-    `  - waiting for locator('[data-testid="saved-row"]').filter({ hasText: 'Drive Home' }).filter({ hasNot: locator('[data-testid="saved-where"]') })`
-  ]
-}
-
-Node.js v20.20.2
+24 passed, 0 failed

@@ -1,0 +1,24 @@
+— the bar —
+  ok   only its handle shows at first
+  ok   and no layer is drawn
+  ok   the old left lane and the chips are gone
+  ok   the handle slides it out: four layers
+  ok   songs: one stretch for two close songs
+  ok   tap it for the popup: each song, when, and for how long
+  ok   a song with no cover has one found online
+  ok   mood: a ribbon from each check-in
+  ok   a layer with nothing recorded says so, once
+  ok   the lanes sit inside the tab's own panel
+  ok   and no button sits on top of a mark
+  ok   closing the tab clears the day
+  ok   opening it again brings back what was switched on
+  ok   and it is remembered
+— clouds —
+  ok   a grateful one glimmers, a sad one rains
+  ok   healthy is lighter than sick
+— a collapsed block keeps its hours —
+  ok   folded up, the check-ins made inside it stay on its row
+  ok   the "now" dot is on the folded Work row, not below it
+  ok   and the blob stays with the timeline's own "now" dot
+
+19 passed, 0 failed

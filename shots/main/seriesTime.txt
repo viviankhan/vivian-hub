@@ -1,0 +1,10 @@
+— change the time, apply to all events —
+  ok   the series moves to 9:45
+  ok   today's old 10:25 move is dropped
+  ok   and a later day's move too
+  ok   the timeline shows 9:45
+— rename only, apply to all events —
+  ok   the series keeps its own 10:00 (today's move doesn't leak into it)
+  ok   today's 10:25 move stays
+
+6 passed, 0 failed

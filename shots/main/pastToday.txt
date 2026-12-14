@@ -1,0 +1,10 @@
+  ok   all three were added
+  ok   9:00–10:30, added at 12:25: checked off
+  ok   …and logged, so it counts toward stats
+  ok   later today: still open
+  ok   started but not over: still open
+  ok   explicitly moved to a finished time: saved done and stays done after reload
+  ok   the historical move counts only once
+  ok   merely opening or saving a missed appointment never assumes it happened
+
+8 passed, 0 failed

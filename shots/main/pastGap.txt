@@ -1,0 +1,5 @@
+  ok   a gone-by break reads as before, with nothing asking you to fill it
+  ok   tapping its length opens the add sheet on that stretch
+  ok   what you save sits on that stretch and is already done
+
+3 passed, 0 failed

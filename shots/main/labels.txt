@@ -1,0 +1,24 @@
+
+— settings: dragging a label up the chain —
+  ok   the chain starts in the seeded order
+  ok   the dragged label is first now
+  ok   everything it passed keeps its order
+  ok   no label was lost on the way
+
+— and it survives a reload —
+  ok   the saved order is what comes back
+
+— the arrow keys move it too —
+  ok   the focused label moved down one
+
+— the add-task sheet shows the same chain —
+  ok   the chips run in the saved order
+  ok   a plain tap still just picks the label
+
+— the task menu: press and hold a chip to carry it —
+  ok   the held chip took the slot it was dropped on
+  ok   carrying a chip did not also select it
+  ok   settings agrees with the task menu
+  ok   no uncaught errors
+
+12 passed, 0 failed

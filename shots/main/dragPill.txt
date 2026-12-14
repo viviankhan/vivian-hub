@@ -1,0 +1,27 @@
+
+— a tap on a pill opens the task —
+  ok   the editor opens
+
+— hold and drag a pill to a new time —
+  ok   while dragging it says where it will land
+  ok   let go, it is at the new time
+  ok   and nothing else moved
+  ok   the drag did not open the editor
+  ok   undo puts it back
+
+— a quick swipe that starts on a pill scrolls —
+  ok   the page scrolled
+  ok   the task stayed where it was
+  ok   and nothing opened
+
+— a repeating task moves for this day only —
+  ok   it is moved for today, later than 7
+  ok   the series keeps its time
+
+— a time block’s buttons —
+  ok   tapping its icon opens the block
+  ok   tapping its name brings up its actions
+  ok   each button takes a tap across 44px
+  ok   no uncaught errors
+
+15 passed, 0 failed

@@ -1,0 +1,11 @@
+  ok   failed occurrence save is reported and the draft stays open
+  ok   failed occurrence insert does not remove the recurring night
+  ok   all three choices are offered
+  ok   saved sleep has the submitted start and end, with no second PATCH
+  ok   time-only edit preserves the block, color and icon
+  ok   no other event changes before a shift is accepted
+  ok   the edited night persists and Shift none leaves the morning intact
+  ok   setting the original wake time offers no shift
+  ok   moving the full Sleep window can shift flexible tasks while fixed ones stay
+  ok   no uncaught browser errors
+10 passed, 0 failed

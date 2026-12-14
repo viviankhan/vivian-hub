@@ -1,0 +1,33 @@
+— the card —
+  ok   the song playing now shows on Today
+  ok   with a Rate button
+  ok   clear of the + and more buttons
+— rating it —
+  ok   tapping it opens the sheet
+  ok   saving closes the sheet
+  ok   and the card shows what was saved
+  ok   kept in the synced settings
+  ok   "No effect" stands alone
+  ok   closing without saving keeps the old answer
+— your own feelings and picture —
+  ok   a kept one becomes a chip, picked
+  ok   one used just this once shows on this answer only
+  ok   the sheet fits the phone across
+  ok   picking a picture puts it on the song
+  ok   the kept one is in your list
+  ok   the once-only one is not in your list but is on the answer
+  ok   the picture is kept for the song
+  ok   the card shows the picture too
+  ok   holding a kept one offers to take it off
+— after it ends —
+  ok   no floating song when the provider says playback stopped
+  ok   the rating already open stays on the original song
+  ok   the card returns on a confirmed new live response
+  ok   a failed live lookup clears the previously reported track
+  ok   × hides it
+— from the songs lane —
+  ok   each song in the listening sheet can be rated
+  ok   the listening sheet stays open after rating
+  ok   and shows what was saved under the song
+
+26 passed, 0 failed

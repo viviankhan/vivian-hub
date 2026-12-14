@@ -1,3 +1,13 @@
-  ok   Jump to now centers the now marker on a long day
-  ok   top button returns to top of day
+  ok   no shortcut before scrolling
+  ok   More contains no navigation shortcut
+  ok   scrolling down shows only Jump to now
+  ok   one 44px target sits just above More
+  ok   visible disc is smaller than tap target
+  ok   jump centers the now marker
+  ok   programmatic jump did not reveal a direction button
+  ok   scrolling up shows only Scroll to top
+  ok   revealed shortcut is keyboard reachable
+  ok   idle timer does not hide keyboard focus
+  ok   top action clears shortcut, restoring keyboard focus to More
+  ok   unused shortcut disappears when scrolling stops
   ok   Jump to now returns from yesterday and scrolls on today

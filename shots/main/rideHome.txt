@@ -1,0 +1,15 @@
+
+— 8:56 PM, home since 6:50, Work never marked done —
+  ok   Walk Prince + MCAT night walk is still on tonight at its time
+  ok   MCAT reading: Stereochemistry is still on tonight at its time
+  ok   Dinner + MCAT dinner quiz is still on tonight at its time
+  ok   the bus to the lot stays at 6:15, not redrawn after now
+  ok   the drive home stays at 6:40
+  ok   the logged walk is named Walk Prince
+  ok   the reading row shows on the timeline
+
+— Same evening with no ride logged: still at work as far as Bloom knows —
+  ok   without a ride, the evening waits in Saved tasks as before
+  ok   no page errors
+
+9 passed, 0 failed

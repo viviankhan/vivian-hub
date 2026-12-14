@@ -1,0 +1,6 @@
+  ok   with the task folded, Walk Prince is folded away with the walk it rode in
+  ok   opened up, Walk Prince sits inside the MCAT walk, not as its own row
+  ok   Walk Prince sits at the time the session happened, with the session inside it
+  ok   and the session is not a second row of its own
+
+4 passed, 0 failed

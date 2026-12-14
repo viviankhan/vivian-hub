@@ -1,0 +1,8 @@
+  ok   one-off: every subtask is checked off
+  ok   one-off: the subtask text is kept
+  ok   unchecking the task leaves its subtasks checked
+  ok   repeating: today’s steps are ticked for today
+  ok   repeating: a Friday-only step isn’t ticked on a Thursday
+  ok   repeating: the task itself is ticked
+
+6 passed, 0 failed

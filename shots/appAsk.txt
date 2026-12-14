@@ -10,7 +10,7 @@
   ok   ChatGPT is not asked again after answer
   ok   WhatsApp shows the phone-reported app prompt on return
   ok   WhatsApp wording is app use, never assumed call
-  ok   WhatsApp logs confirmed label and measured start/duration
+  FAIL WhatsApp logs confirmed label and measured start/duration 
   ok   WhatsApp answer reached durable storage
   ok   WhatsApp is not asked again after answer
   ok   an opening alone does not fabricate a prompt
@@ -18,4 +18,4 @@
   ok   no call or app evidence means no prompt
   ok   no uncaught browser errors
 
-19 passed, 0 failed
+18 passed, 1 failed

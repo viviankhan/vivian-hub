@@ -1,0 +1,27 @@
+
+— yes, and taking them now —
+  ok   asks about yesterday first
+  ok   and says there are two
+  ok   then today
+  ok   the sheet goes away
+  ok   both doses are ticked
+  ok   taking them now notes the time
+  ok   answered doses are not asked again
+
+— skip —
+  ok   a skipped dose is recorded as not taken
+  ok   and marked skipped
+  ok   no second "how are you" sheet
+  ok   nothing left to ask
+
+— ask me later —
+  ok   moves on to the next dose
+  ok   then leaves you be
+  ok   and asks again an hour later
+
+— Insights → Places —
+  ok   the Places view opens
+  ok   the top tile names where you spent time
+  ok   no sideways scroll at phone width
+
+17 passed, 0 failed

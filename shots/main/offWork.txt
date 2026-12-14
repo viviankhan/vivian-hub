@@ -1,0 +1,52 @@
+
+— 4:30 PM, still working hours —
+  ok   no card yet
+  ok   walk is on the timeline at 6:30
+  ok   the After Work block is on the day, 5:45 – 10:00 PM
+
+— 6:10 PM, still at work —
+  ok   the card is up
+  ok   it asks "Left work?" and shows your evening
+  ok   waiting: walk, call and shower (in order)
+  ok   walk is off the timeline while it waits
+  ok   work (staining) stays
+  ok   Work runs on while you’re still there (not “done”)
+  ok   friends (DnD) stay at 7:30
+  ok   sleep stays
+  ok   the card goes away
+  ok   walk starts now, 6:10
+  ok   shower right after, 6:30
+  ok   your After Work block moved to start at 6:10
+  ok   no second After Work block was made
+  ok   walk nests in After Work, which the staining swallows
+  ok   the unchecked one-off went to Inbox tasks (no date)
+  ok   DnD untouched
+  ok   undo offers to take it all back
+  ok   undo: After Work back at 5:45
+  ok   undo: the call is back on today
+  ok   undo: the card is back (still at work)
+  ok   after a reload: no card (After Work already started)
+  ok   after a reload: walk still at 6:10
+
+— "Not yet" —
+  ok   the card asks "Left work?"
+  ok   plans with friends show as staying, with nothing to untick
+  ok   the card goes away
+  ok   walk is back at 6:30
+  ok   half an hour later it asks again
+
+— left Guggenheim at 6:40, opened Bloom at 7:05 —
+  ok   the card is up
+  ok   it starts from when you left, 6:40
+  ok   the bus starts when you left, 6:40
+  ok   walk after the bus, 7:10
+
+— unchecked on the phone, gone on the computer too —
+  ok   phone: shower is off today
+  ok   it is saved to your account with the day
+  ok   computer: shower is not on the timeline
+  ok   computer: nor waiting in an off-work card
+  ok   computer: walk is where the phone put it, 6:10
+  ok   no page errors
+
+40 passed, 0 failed
