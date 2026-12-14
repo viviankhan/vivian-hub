@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-14',
+    summary: 'Songs show up again right away',
+    changes: [
+      'The songs you heard show on your Timeline as soon as Bloom opens, from what this phone already has, even before ListenBrainz answers.',
+      'Listening settings now say when the last song was heard. If that time is days old, Spotify has stopped sending songs to ListenBrainz.',
+    ],
+  },
+  {
+    date: '2026-12-14',
     summary: 'Show missing meeting locations before saving',
     changes: [
       'When Bloom imports a meeting, it keeps the room and joining details from the invitation in Notes. If neither is in the suggestion, Bloom flags that before you save and lets you edit the notes.',
