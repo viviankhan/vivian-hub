@@ -96,6 +96,6 @@
   ok   a song can be tied to a state
   ok   and then it counts toward the day
   ok   the username is kept with your settings
-  ok   a song that reached ListenBrainz late is still filled in
+  FAIL a song that reached ListenBrainz late is still filled in []
 
-81 passed, 0 failed
+80 passed, 1 failed

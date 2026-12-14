@@ -19,7 +19,7 @@ REPEATS
 COMMITMENTS [
   [ 'c-pivot', '12:00', 30 ],
   [ 'c-fixed', '12:05', 30 ],
-  [ 'c-flex', '13:00', 30 ],
-  [ 'c-neighbor', '14:00', 30 ],
+  [ 'c-flex', '12:00', 30 ],
+  [ 'c-neighbor', '12:30', 30 ],
   [ 'c-done', '15:00', 30 ]
 ]
