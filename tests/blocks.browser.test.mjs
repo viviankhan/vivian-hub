@@ -400,6 +400,7 @@ eq('the pill is translucent, noninteractive and under the container film',
 // A short task's row is taller than its pill, so the pill reaches a little
 // into the block to show the overlap (Vivian, 2026-12-14: "if it's
 // overlapping the pill above isn't showing that"), and rounds off there.
+console.log('  pills seen', JSON.stringify(pills.map(p => ({ cap:p.cap, height:Math.round(p.height) }))))
 eq('the continuation reaches into the block and rounds off there',
   pills.some(p => p.cap === 26 && p.height > 70 && p.height <= 130), true)
 eq('its own displayed clock window is unchanged',
