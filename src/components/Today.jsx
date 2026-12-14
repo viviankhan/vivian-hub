@@ -2541,7 +2541,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // in the day's moves; the Left work? card lists them too, at their planned time.
   const waitingRepeats = (isToday && !afterWorkToday) ? Object.entries(timeOverrides || {})
     .filter(([k, v]) => k.startsWith('aw:') && Number.isFinite(v))
-    .map(([k, v]) => { const t = allTasks.find(x => x.id === k.slice(3)); return t && !(hasCompletionRecord(t) && isDoneCheck(t.id, t.isCommitment)) ? { ...t, _mins: v, _awWaiting: true } : null })
+    .map(([k, v]) => { const t = allTasks.find(x => x.id === k.slice(3)) || hiddenHere.find(x => x.id === k.slice(3)); return t && !(hasCompletionRecord(t) && isDoneCheck(t.id, t.isCommitment)) ? { ...t, _mins: v, _awWaiting: true } : null })
     .filter(Boolean) : []
   const offWorkItems = [...eveningTasks.filter(t => !waitingRepeats.some(w => w.id === t.id)), ...parkedEvening, ...waitingRepeats].sort((a, b) => a._mins - b._mins)
   // When you left work today (the check-in as you walked out), if you have:
@@ -3969,7 +3969,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // your other devices know too; no task has that id, so nothing else reads it.
   const awRepeats = Object.fromEntries(Object.entries(timeOverrides || {})
     .filter(([k, v]) => k.startsWith('aw:') && Number.isFinite(v))
-    .map(([k, v]) => { const id = k.slice(3); const t = allTasks.find(x => x.id === id); return [id, { mins: v, dur: t?._dur || t?.durationMins || 0 }] }))
+    .map(([k, v]) => { const id = k.slice(3); const t = allTasks.find(x => x.id === id) || hiddenHere.find(x => x.id === id); return [id, { mins: v, dur: t?._dur || t?.durationMins || 0 }] }))
   const saveAwRepeats = (v) => {
     const next = Object.fromEntries(Object.entries(timeOverrides || {}).filter(([k]) => !k.startsWith('aw:')))
     for (const [id, w] of Object.entries(v)) next['aw:' + id] = w.mins
