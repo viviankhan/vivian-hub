@@ -72,6 +72,15 @@ eq('a duplicate fills in what the first copy missed', [merged[1].description, me
   ['Mayo Family Clinic Northwest, Building A, Entrance A2, Second Floor', 60])
 eq('the more specific title wins', merged[4].title, 'OB/GYN consult with Megan Weinhold, APRN')
 eq('and keeps the other copy’s location', merged[4].description, 'Eisenberg Building, Fourth Floor, Desk 4A')
+const hybrid = P.mergeDuplicateItems([
+  { kind:"create", title:"Guest talk", date:"2026-12-14", time:"12:15", description:"Presenter: Ada from Example University\nTopic: A sufficiently long abstract" },
+  { kind:"create", title:"Guest talk", date:"2026-12-14", time:"12:15", description:"Location: Room 204\nJoin: https://meet.google.com/abc-defg-hij", isMeeting:true },
+])[0]
+eq("room and join details are not replaced by the longer description", [hybrid.description.includes("Location: Room 204"), hybrid.description.includes("Join: https://meet.google.com/abc-defg-hij"), hybrid.description.includes("Presenter: Ada"), hybrid.isMeeting], [true, true, true, true])
+eq('simultaneous sessions do not borrow each other’s rooms', P.mergeDuplicateItems([
+  hybrid,
+  { ...hybrid, title: 'Another track', description: 'Location: Hall C' },
+]).map(a => a.description), [hybrid.description, 'Location: Hall C'])
 eq('other kinds pass through', P.mergeDuplicateItems([{ kind: 'setDone', taskId: 'x' }]), [{ kind: 'setDone', taskId: 'x' }])
 
 console.log('\n— the AI read both Oct 7 cards but planned only the 1:45 one —')

@@ -34,6 +34,27 @@ export function isDetailLine(text) {
   return false
 }
 
+// Require a real venue/join instruction, not a speaker's affiliation or a
+// placeholder. Notes are the source of truth; this never turns on geofencing.
+const VENUE_LINE = /^\s*(?:[-•]\s*)?(location|where|room|venue|address|building|in[- ]person|join(?: link)?|virtual|online|zoom|teams|google meet|webex|dial[- ]in|meeting (?:id|number))\s*:\s*(.+)$/i
+const UNKNOWN_VENUE = /^(?:\(?\s*)?(?:tbd|tba|unknown|n\/a|none|not (?:provided|stated|listed|specified|known)|to be (?:announced|confirmed|determined)|see (?:the )?invite)\b/i
+const JOIN_URL = /https:\/\/(?:[a-z0-9-]+\.)*(?:zoom\.us|zoomgov\.com|teams\.microsoft\.com|teams\.live\.com|meet\.google\.com|webex\.com)\//i
+const MEETING_WORD = /\b(?:meetings?|seminars?|conferences?|webinars?|appointments?|lectures?|colloqui(?:um|a)|grand rounds)\b/i
+
+export function needsMeetingVenue(action, categories = []) {
+  if (action?.kind !== 'create' || action.inbox) return false
+  const title = String(action.title || '')
+  const notes = String(action.description || '')
+  const tagged = (action.categoryIds || []).some(id => MEETING_WORD.test(categories.find(c => c.id === id)?.label || ''))
+  if (action.isMeeting !== true && !tagged && !MEETING_WORD.test(title)) return false
+  return !notes.split(/\r?\n/).some(line => {
+    const match = line.match(VENUE_LINE)
+    if (!match) return JOIN_URL.test(line)
+    const body = match[2].trim()
+    return !!body && !UNKNOWN_VENUE.test(body) && !/^(?:virtual|online|in[- ]person|hybrid|zoom|teams|google meet|webex)[.!]?$/i.test(body)
+  })
+}
+
 export function splitDetails(subtasks) {
   const steps = [], details = []
   for (const s of subtasks || []) (isDetailLine(s?.text) ? details : steps).push(s)

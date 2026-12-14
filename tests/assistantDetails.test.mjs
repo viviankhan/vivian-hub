@@ -33,6 +33,13 @@ const mixed = D.normalizeActions([{ kind: 'addSubtasks', taskId: 'c-x', subtasks
 eq('real steps stay steps', mixed.map(a => [a.kind, a.details || a.subtasks.map(s => s.text)]), [['addDetails', ['Host: Dr. Hirohito Kita']], ['addSubtasks', ['Read the paper first']]])
 const created = D.normalizeActions([{ kind: 'create', title: 'Seminar', description: 'Aging and immunity', subtasks: [...flyer.slice(0, 1), { text: 'Bring laptop', done: false }] }])[0]
 eq('on a new task they go in its description', [created.description, created.subtasks.map(s => s.text)], ['Aging and immunity\nIn person: Phoenix - IERB Auditorium - AZ PX RE 01 216', ['Bring laptop']])
+const draft = { kind: "create", title: "A precise subject", isMeeting: true, description: "Presenter: Ada, Example University" }
+eq("speaker affiliation is not a meeting location", D.needsMeetingVenue(draft), true)
+eq("a meeting label works on an older suggestion", D.needsMeetingVenue({ ...draft, isMeeting: undefined, categoryIds: ["m"] }, [{ id: "m", label: "Meeting" }]), true)
+eq("room and joining instructions suppress the warning", ["Location: Room 204", "Join: https://meet.google.com/abc-defg-hij", "Virtual: Teams / 1234"].map(description => D.needsMeetingVenue({ ...draft, description })), [false, false, false])
+eq("unconfirmed locations do not suppress warnings", ["Location: TBD", "Location: Not provided", "Online: Teams", "Presenter: www.example.org"].map(description => D.needsMeetingVenue({ ...draft, description })), [true, true, true, true])
+eq("ordinary tasks are not flagged", D.needsMeetingVenue({ kind:"create", title:"Read chapter 4" }), false)
+
 const plain = [{ kind: 'addSubtasks', taskId: 'c-y', subtasks: [{ text: 'read chapter 4', done: true }] }]
 eq('nothing to move: the same plan back', D.normalizePlan({ summary: '', actions: plain }).actions === plain, true)
 

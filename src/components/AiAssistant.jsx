@@ -15,7 +15,7 @@ import { runAssistantJob, MAX_ASSISTANT_IMAGES, REPEAT_FREQS, describeRepeat, no
 import { compressImage, dataUrlToBase64 } from '../lib/trackers.js'
 import { readDocument, docKind, DOC_ACCEPT, MAX_ASSISTANT_DOCS } from '../lib/docText.js'
 import { defaultLeadsLabel } from '../lib/notifications.js'
-import { normalizePlan } from '../lib/assistantDetails.js'
+import { needsMeetingVenue, normalizePlan } from '../lib/assistantDetails.js'
 import { pushDeviceId } from '../lib/push.js'
 import { suggestGlyph, iconColorOn } from '../lib/glyphs.jsx'
 import { activeAccent } from '../lib/appearance.js'
@@ -296,6 +296,7 @@ function ActionEditor({ action, categories, onSave, onCancel }) {
       {d.kind === 'create' && (
         <Field label="Notes" style={{ marginTop:10 }}>
           <textarea value={d.description || ''} onChange={e => set('description', e.target.value)} rows={3}
+            placeholder="Notes, room, or joining link"
             style={{ ...field, resize:'vertical', lineHeight:1.45 }} />
         </Field>
       )}
@@ -454,6 +455,12 @@ function ActionCard({ a, categories, titleOf, onEdit, onRemove }) {
             <span key={j} style={{ fontSize:11.5, fontWeight:600, color:'var(--forest)', background:'rgba(123,191,212,.16)', border:'1px solid rgba(123,191,212,.35)', borderRadius:8, padding:'2px 8px' }}>{c}</span>
           ))}
         </div>
+      )}
+      {needsMeetingVenue(a, categories) && (
+        <button type="button" onClick={onEdit}
+          style={{ marginTop:7, display:'block', minHeight:44, padding:'6px 10px', textAlign:'left', fontSize:12, fontWeight:700, color:'#894016', background:'#FFF4E6', border:'1px solid #E9C6A0', borderRadius:8, fontFamily:'DM Sans,sans-serif' }}>
+          No room or join link in this suggestion · Edit notes
+        </button>
       )}
       {a.description && (
         <div style={{ marginTop:8, fontSize:12.5, color:'var(--muted)', lineHeight:1.5, whiteSpace:'pre-wrap', overflowWrap:'anywhere' }}>{a.description}</div>

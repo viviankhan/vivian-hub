@@ -325,6 +325,7 @@ Rules:
 - The instruction may describe SEVERAL things at once — produce one action for each. Two people/plans mentioned means (at least) two actions.
 - Anything that recurs gets a "repeat" object — never create it as a one-off and never make separate copies for each date. Leave "repeat" out only for something that happens once.
 - Subtasks are steps the user does and ticks off. Details about an event — location/room, a video link, meeting ID, passcode, presenter, speaker, host, contact — are NEVER subtasks: put them in "description" on a create, or use addDetails for an existing task.
+- For any single-day meeting, class, appointment, conference session, or talk, set "isMeeting":true on its create. Before returning it, scan the full source again for its room/building/address and online join instructions, even if the source splits those details across pages or puts them in a header or footer. Use a shared venue only when the source clearly applies it to that session. Put the exact in-person details on their own "Location: ..." line and the exact online details on their own "Join: ..." line in description, before speaker bios or other background. Preserve both for a hybrid meeting. A speaker's affiliation, organizer's office, and prior session's room are not evidence of this venue. Leave either line out if the source does not provide it or it is unreadable; do not guess.
 - Only use information present or clearly implied. Never fabricate specifics.
 - "reminders" is ALWAYS [] unless the user's instruction asks for specific reminders ("remind me 2 hours before"). An empty list means the user's own default reminders from their settings apply — never choose reminders for them.
 - Write "summary" as one plain-language sentence a person can confirm at a glance.
@@ -525,6 +526,7 @@ ${command || fallbackCommand}
         date: inbox ? '' : clampDate(a.date), dateFrom: String(a.dateFrom || '').trim().slice(0, 120), sentOn: clampDate(a.sentOn), time: inbox ? '' : clampTime(a.time),
         durationMins: Number.isFinite(a.durationMins) ? Math.max(0, Math.min(1440, Math.round(a.durationMins))) : 0,
         ...(typeof a.fixed === 'boolean' ? { fixed: a.fixed } : {}),
+        ...(a.isMeeting === true ? { isMeeting: true } : {}),
         categoryIds: Array.isArray(a.categoryIds) ? a.categoryIds.filter((id: string) => validCats.has(id)).slice(0, 4) : [],
         description: String(a.description || '').trim().slice(0, 4000),
         icon: String(a.icon || '').trim().toLowerCase().slice(0, 40),

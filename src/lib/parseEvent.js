@@ -192,14 +192,22 @@ export function mergeDuplicateItems(actions) {
   for (const a of actions || []) {
     if (!a || a.kind !== 'create' || !a.date || !a.time || a.repeat) { out.push(a); continue }
     const key = `${a.date} ${a.time}`
-    const i = byKey.get(key)
-    if (i === undefined) { byKey.set(key, out.length); out.push(a); continue }
+    const candidates = byKey.get(key) || []
+    // An agenda can have simultaneous sessions in different rooms. For
+    // meetings, an equal time on its own is not enough to reuse the notes.
+    const i = candidates.find(j => (a.isMeeting !== true && out[j].isMeeting !== true) ||
+      normTitle(a.title) === normTitle(out[j].title))
+    if (i === undefined) { byKey.set(key, [...candidates, out.length]); out.push(a); continue }
     const kept = out[i]
     const longer = (x, y) => (String(y || '').length > String(x || '').length ? y : x)
     out[i] = {
       ...a, ...kept,
       title: longer(kept.title, a.title),
-      description: longer(kept.description, a.description),
+      // The longest copy can contain only the speaker's bio, while the
+      // shorter one has the room or join link. Keep distinct lines from both.
+      description: [...new Set([kept.description, a.description].flatMap(d =>
+        String(d || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean)))].join('\n'),
+      ...(kept.isMeeting === true || a.isMeeting === true ? { isMeeting: true } : {}),
       durationMins: kept.durationMins || a.durationMins || 0,
       categoryIds: [...new Set([...(kept.categoryIds || []), ...(a.categoryIds || [])])],
       reminders: (kept.reminders && kept.reminders.length) ? kept.reminders : (a.reminders || []),

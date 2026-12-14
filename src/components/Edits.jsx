@@ -5,6 +5,13 @@
 const EDIT_LOG = [
   {
     date: '2026-12-14',
+    summary: 'Show missing meeting locations before saving',
+    changes: [
+      'When Bloom imports a meeting, it keeps the room and joining details from the invitation in Notes. If neither is in the suggestion, Bloom flags that before you save and lets you edit the notes.',
+    ],
+  },
+  {
+    date: '2026-12-14',
     summary: 'Keep drafts when a save fails',
     changes: [
       'If Add label fails, your name and color stay in the editor. Bloom leaves the task’s existing labels alone and lets you retry.',
