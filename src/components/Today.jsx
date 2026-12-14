@@ -2033,7 +2033,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   for (const w of blocks) {
     if (!w.located || w.leftAt == null) continue
     for (const b of blocks) {
-      if (b === w || b.located || b.auto || isFixed({ fixed: b.fixed, tag: b.cat })) continue
+      // A manual same-day move wins over an inferred departure time.
+      if (b === w || b.located || b.auto || moved[b.id] != null || isFixed({ fixed: b.fixed, tag: b.cat })) continue
       if (b.start < w.plannedEnd - 60 || b.start > w.plannedEnd + 120) continue
       if (w.leftAt >= b.end - 15 || Math.abs(w.leftAt - b.start) < 5) continue
       b.plannedStart = b.start; b.start = w.leftAt
@@ -2180,7 +2181,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const blockShiftItems = () => blocks.map(b => ({
     id: b.id, _mins: b.start, _dur: b.end - b.start, _time: minsToHHMM(b.start),
     title: b.label, label: b.label, tag: b.cat, isCommitment: b.isCommitment, fixed: b.fixed,
-    isBlock: true, routine: null, auto: !!b.auto,
+    isBlock: true, routine: null, auto: !!b.auto, located: !!b.located,
   }))
   // A block whose window has fully passed today reads as "done" — and folds up
   // on its own (like a finished routine) unless the user has explicitly set it
@@ -3928,7 +3929,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     for (const b of blockShiftItems()) {
       if (b.id === skip || seen.has(b.id)) continue
       seen.add(b.id)
-      out.push({ id: b.id, mins: b._mins, dur: b._dur || 0, isBlock: true, keeps: manual ? keepsManualTime(b) : keepsTime(b), done: false })
+      out.push({ id: b.id, mins: b._mins, dur: b._dur || 0, isBlock: true, keeps: manual ? keepsManualTime(b) : keepsTime(b), done: false, started: b.located })
     }
     return out
   }
@@ -4674,10 +4675,19 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       closeGapFor(task.id)
     }
   }
+  // Preserve the explicit start for this occurrence, not just the series or
+  // commitment's planned start. Departure inference remains enabled on other days.
+  const keepAfterWorkEdit = (id, label, previous, next) => {
+    if (isAfterWorkName(stripTimePrefix(label || "")) && Number.isFinite(next) && previous !== next)
+      moveOccurrenceForDay(id, next)
+  }
   const handleSaveEdit = async (commitment, reminderMins) => {
     const { id, ...changes } = commitment
     const before = dayRowOf(id)
     if (!updateCommitment || (await updateCommitment(id, changes, { backfillPast: true })) === false) return
+    if (commitment.date === dateKey && commitment.block) {
+      keepAfterWorkEdit(id, commitment.text, editing?.time ? hhmmToMins(editing.time) : null, commitment.time ? hhmmToMins(commitment.time) : null)
+    }
     setItemReminders(id, reminderMins)
     setEditing(null)
     setEditTimeOpen(false)
@@ -5530,6 +5540,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           // whatever day it now lands (occ.date). Other days stay as-is.
           if (!addCommitment || (await addCommitment(occ)) === false) return false
           skipRecurringOccurrence && skipRecurringOccurrence(editingRec.id, origDate)
+          if (occ.date === dateKey && occ.block) keepAfterWorkEdit(occ.id, occ.text, labelStartMins(editingRec.label), newMins)
           // The destination date's own occurrence is separate; leave it alone.
           setItemReminders(occ.id, reminderMins)
           setEditingRec(null); setEditingRecDate(null)
@@ -5550,7 +5561,11 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           addRecurringTask && addRecurringTask(newSeries)
           if (reminderMins != null) setItemReminders(newSeries.id, reminderMins)
           setEditingRec(null); setEditingRecDate(null)
-          if (origDate === dateKey && newSeries.startDate === dateKey) maybePromptShift(editingRec.id, parseTimeMins(newSeries.label), { newId:newSeries.id, newDuration:newSeries.durationMins })
+          if (origDate === dateKey && newSeries.startDate === dateKey) {
+            const next = parseTimeMins(newSeries.label)
+            if (newSeries.block) keepAfterWorkEdit(newSeries.id, newSeries.label, labelStartMins(editingRec.label), next)
+            maybePromptShift(editingRec.id, next, { newId:newSeries.id, newDuration:newSeries.durationMins })
+          }
         }}
         onSaveRecurring={t=>{
           const pivotId=t.id
@@ -5569,7 +5584,11 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
             else if (tmpl && labelStartMins(tmpl.label) !== null) saved = { ...t, label: shiftLabelTime(t.label, labelStartMins(tmpl.label)) }
           }
           updateRecurringTask&&updateRecurringTask(saved.id,saved); setEditingRec(null); setEditingRecDate(null)
-          if (editingRecDate === dateKey) maybePromptShift(pivotId, labelStartMins(t.label), { newDuration:t.durationMins })
+          if (editingRecDate === dateKey) {
+            const next = labelStartMins(t.label)
+            if (t.block) keepAfterWorkEdit(pivotId, t.label, labelStartMins(editingRec.label), next)
+            maybePromptShift(pivotId, next, { newDuration:t.durationMins })
+          }
         }}
         onDeleteOccurrence={date=>{ skipRecurringOccurrence&&skipRecurringOccurrence(editingRec.id, date); if (date === dateKey) closeGapFor(editingRec.id); setEditingRec(null); setEditingRecDate(null) }}
         onDeleteFuture={date=>{

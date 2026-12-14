@@ -236,7 +236,7 @@ eq('no gap, no moves', S.closeGapTargets([{ id: 'a', mins: 600, dur: 10 }], { at
     { id:'pin', mins:600, dur:30, keeps:true }, { id:'later', mins:660, dur:10 },
   ]
   const pivot={id:'old',mins:480,dur:30,title:'Review',isBlock:true}
-  eq('container end-only edit offers moving flexible followers, never the saved replacement', S.manualScheduleShift(items,{pivot,newMins:480,newDuration:60,newId:'replacement',nowMins:475}),{delta:30,targets:{next:540,later:690}})
+  eq('container end-only edit offers moving flexible followers, never the saved replacement', S.manualScheduleShift(items,{pivot,newMins:480,newDuration:60,newId:'replacement',nowMins:475}),{delta:30,targets:{next:540}})
   eq('durations and starts that did not change produce no choice',S.manualScheduleShift(items,{pivot,newMins:480,newDuration:30}),null)
   eq('manual start changes never include already started followers',S.manualScheduleShift([{id:'busy',mins:489,dur:55,started:true},{id:'next',mins:510,dur:15}],{pivot:{...pivot,isBlock:false},newMins:500,nowMins:500}),{delta:20,targets:{next:530}})
   eq('Sleep bedtime correction with unchanged wake time does not propose shifts',S.manualScheduleShift(items,{pivot:{...pivot,title:'Sleep'},newMins:490,newDuration:20}),null)
@@ -249,7 +249,7 @@ eq('no gap, no moves', S.closeGapTargets([{ id: 'a', mins: 600, dur: 10 }], { at
     eq('…and an unticked task that sat inside it, even one that is over', r && r.targets.over, 560)
     eq('…and what follows', r && r.targets.rise, 642)
     eq('a task you started stays', S.manualScheduleShift([{id:'walk',mins:500,dur:30,started:true}],{pivot:{id:'rise',mins:470,dur:20},newMins:480,nowMins:508}), null)
-    eq('a task that was over before now stays when the moved thing is not a block', S.manualScheduleShift([{id:'old',mins:470,dur:20},{id:'next',mins:520,dur:10}],{pivot:{id:'p',mins:500,dur:5},newMins:510,nowMins:508}), {delta:10,targets:{next:530}})
+    eq('a task that was over before now stays when the moved thing is not a block', S.manualScheduleShift([{id:'old',mins:470,dur:20},{id:'next',mins:520,dur:10}],{pivot:{id:'p',mins:500,dur:5},newMins:510,nowMins:508}), null)
   }
   eq('an edit entirely in the past cannot move future work',S.manualScheduleShift(items,{pivot,newMins:480,newDuration:40,nowMins:540}),null)
 }
@@ -262,16 +262,35 @@ eq('no gap, no moves', S.closeGapTargets([{ id: 'a', mins: 600, dur: 10 }], { at
     {id:'other-fixed',mins:660,dur:20,keeps:true}, {id:'after-fixed',mins:720,dur:10},
     {id:'done',mins:800,dur:10,done:true},
   ]
-  eq('editing fixed time still previews flexible work, including after other fixed appointments',
+  eq('editing fixed time still previews flexible work, but not beyond an unused gap',
     S.manualScheduleShift(items,{pivot,newMins:555,newDuration:30,nowMins:480}),
-    {delta:15,targets:{first:585,'after-fixed':735}})
-  eq('moving a fixed pivot earlier still offers flexible work past the next fixed appointment',
+    {delta:15,targets:{first:585}})
+  eq('moving a fixed pivot earlier only offers contiguous flexible work',
     S.manualScheduleShift(items,{pivot,newMins:525,newDuration:30,nowMins:480}),
-    {delta:-15,targets:{first:555,'after-fixed':705}})
-  eq('even a large fixed time move keeps other fixed events out of the proposal',
+    {delta:-15,targets:{first:555}})
+  eq('a large fixed time move into free time leaves everything else alone',
     S.manualScheduleShift(items,{pivot,newMins:750,newDuration:30,nowMins:480}),
-    {delta:210,targets:{first:780,'after-fixed':930}})
+    null)
 }
 
+{
+  const pivot={id:'rise',mins:480,dur:20}
+  const items=[{id:'morning',mins:480,dur:90,isBlock:true},{id:'walk',mins:510,dur:20},
+    {id:'breakfast',mins:535,dur:20},{id:'untouched',mins:600,dur:20}]
+  eq('Rise and Shine carries its morning container, free minutes absorb the ripple',
+    S.manualScheduleShift(items,{pivot,newMins:510}),{delta:30,targets:{morning:510,walk:530,breakfast:550}})
+  eq('a container opening reached by the new window moves without occupying its empty span',
+    S.manualScheduleShift([{id:'morning',mins:510,dur:90,isBlock:true},{id:'buffered',mins:600,dur:5}],
+      {pivot,newMins:500}),{delta:20,targets:{morning:520}})
+  eq('a fully sufficient buffer prevents unrelated shifts',
+    S.manualScheduleShift(items.slice(1),{pivot,newMins:490}),null)
+  eq('editing a later child never drags the whole container',
+    S.manualScheduleShift([{id:'morning',mins:470,dur:90,isBlock:true},{id:'earlier',mins:475,dur:10}],
+      {pivot:{id:'later',mins:500,dur:10},newMins:520}),null)
+  eq('a fixed pivot can still push affected flexible tasks without moving other fixed slots',
+    S.manualScheduleShift([{id:'next',mins:500,dur:20},{id:'fixed',mins:520,dur:15,keeps:true},
+      {id:'alsoAffected',mins:535,dur:10},{id:'unaffected',mins:600,dur:5}],
+      {pivot:{...pivot,fixed:true},newMins:495}),{delta:15,targets:{next:535,alsoAffected:555}})
+}
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

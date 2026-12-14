@@ -28,8 +28,8 @@ set('timeshift_2026-12-14',{rec:645})
 set('commitments',[
 {id:'c-pivot',text:'Audit pivot',date:'2026-12-14',time:'11:30',durationMins:30},
 {id:'c-fixed',text:'Audit fixed',date:'2026-12-14',time:'12:05',durationMins:30},
-{id:'c-flex',text:'Audit flexible',date:'2026-12-14',time:'13:00',durationMins:30},
-{id:'c-neighbor',text:'Audit neighbor',date:'2026-12-14',time:'14:00',durationMins:30},
+{id:'c-flex',text:'Audit flexible',date:'2026-12-14',time:'12:00',durationMins:30},
+{id:'c-neighbor',text:'Audit neighbor',date:'2026-12-14',time:'12:30',durationMins:30},
 {id:'c-done',text:'Audit done',date:'2026-12-14',time:'15:00',durationMins:30,done:true},
 ]);set('commitment_meta',{'c-fixed':{fixed:true},'c-pivot':{fixed:true}})
 localStorage.setItem('bloom_recurring_view_filter',JSON.stringify({showDaily:true}))
@@ -65,10 +65,10 @@ const offered=await chooser.getByRole('checkbox').count()
 if(offered!==2) throw Error('Expected exactly two flexible choices, got '+offered)
 await chooser.getByRole('checkbox',{name:/Audit flexible/}).check()
 await chooser.getByRole('button',{name:'Shift selected (1)'}).tap()
-await p.waitForFunction(()=>JSON.parse(localStorage.getItem('vivian_commitments')).find(r=>r.id==='c-flex')?.time==='13:30')
+await p.waitForFunction(()=>JSON.parse(localStorage.getItem('vivian_commitments')).find(r=>r.id==='c-flex')?.time==='12:30')
 const moved=await p.evaluate(()=>Object.fromEntries(JSON.parse(localStorage.getItem('vivian_commitments')).map(r=>[r.id,r.time])))
-if(moved['c-fixed']!=='12:05'||moved['c-neighbor']!=='14:00'||moved['c-done']!=='15:00'||moved['c-pivot']!=='12:00') throw Error('Unselected or protected tasks moved '+JSON.stringify(moved))
+if(moved['c-fixed']!=='12:05'||moved['c-neighbor']!=='12:30'||moved['c-done']!=='15:00'||moved['c-pivot']!=='12:00') throw Error('Unselected or protected tasks moved '+JSON.stringify(moved))
 await p.getByRole('button',{name:'Undo',exact:true}).last().tap()
-await p.waitForFunction(()=>JSON.parse(localStorage.getItem('vivian_commitments')).find(r=>r.id==='c-flex')?.time==='13:00')
+await p.waitForFunction(()=>JSON.parse(localStorage.getItem('vivian_commitments')).find(r=>r.id==='c-flex')?.time==='12:00')
 console.log('COMMITMENTS',await p.evaluate(()=>JSON.parse(localStorage.getItem('vivian_commitments')).map(c=>[c.id,c.time,c.durationMins])))
 }finally{await browser.close();server.close()}

@@ -33,8 +33,8 @@ try {
     await page.evaluate(day => {
       const row = (id, text, time, done = false) => ({ id, text, date:day, time, durationMins:10, done })
       const set = (key, value) => localStorage.setItem('vivian_' + key, JSON.stringify(value))
-      set('commitments', [row('c-pivot','Draft outline','08:00'), row('c-one','Review notes','09:00'),
-        row('c-fixed','Booked meeting','10:00'), row('c-two','File notes','11:00'), row('c-complete','Already checked','12:00',true)])
+      set('commitments', [row('c-pivot','Draft outline','08:00'), row('c-one','Review notes','08:10'),
+        row('c-fixed','Booked meeting','10:00'), row('c-two','File notes','08:20'), row('c-complete','Already checked','12:00',true)])
       set('commitment_meta', { 'c-fixed':{fixed:true} }); set('completions', {}); set('recurring_tasks_v2', [])
     }, day)
     await page.reload({ waitUntil:'networkidle' })
@@ -62,8 +62,8 @@ try {
     }
     await chooser.waitFor({ state:'hidden' })
     const expected = {...before, 'c-pivot':'08:20',
-      'c-one': action==='Shift none' ? '09:00' : '09:20',
-      'c-two': action==='Shift all' ? '11:20' : '11:00'}
+      'c-one': action==='Shift none' ? '08:10' : '08:30',
+      'c-two': action==='Shift all' ? '08:40' : '08:20'}
     assert.deepEqual(await times(), expected, 'only intended flexible tasks move')
     if (action !== 'Shift none') {
       await page.getByTestId('undo-toast').getByRole('button', {name:'Undo',exact:true}).tap()
@@ -110,7 +110,7 @@ try {
     const times=()=>page.evaluate(()=>Object.fromEntries(JSON.parse(localStorage.getItem('vivian_commitments')).map(t=>[t.id,t.time.slice(0,5)])))
     assert.equal((await times())['c-first'],'08:30','editing end alone does not silently move a neighbor')
     await chooser.getByRole('button',{name:'Shift some',exact:true}).tap()
-    assert.equal(await chooser.getByRole('checkbox').count(),2,'fixed and completed tasks are not selectable')
+    assert.equal(await chooser.getByRole('checkbox').count(),1,'the buffer protects the second task and fixed and completed tasks stay put')
     await chooser.getByRole('checkbox',{name:/Flexible first/}).check()
     await chooser.getByRole('button',{name:'Shift selected (1)',exact:true}).tap()
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('vivian_commitments')).find(t=>t.id==='c-first').time.startsWith('08:50'))
@@ -152,8 +152,8 @@ try {
     const times=()=>page.evaluate(()=>Object.fromEntries(JSON.parse(localStorage.getItem('vivian_commitments')).map(t=>[t.id,t.time.slice(0,5)])))
     assert.deepEqual(await times(),{'c-before':'07:45','c-pinned':'08:15','c-after-a':'08:30','c-standing':'09:30','c-after-b':'10:30'})
     await chooser.getByRole('button',{name:'Shift all',exact:true}).tap()
-    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('vivian_commitments')).find(t=>t.id==='c-after-b').time.startsWith('10:45'))
-    assert.deepEqual(await times(),{'c-before':'07:45','c-pinned':'08:15','c-after-a':'08:45','c-standing':'09:30','c-after-b':'10:45'})
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('vivian_commitments')).find(t=>t.id==='c-after-a').time.startsWith('08:45'))
+    assert.deepEqual(await times(),{'c-before':'07:45','c-pinned':'08:15','c-after-a':'08:45','c-standing':'09:30','c-after-b':'10:30'})
     console.log('ok: editing a fixed task offers to shift flexible followers without moving another fixed task')
     await context.close()
   }

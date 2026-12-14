@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-14',
+    summary: 'Schedule changes use free time first',
+    changes: [
+      'Moving the first task in a flexible block can move the block with it. Shift all only moves tasks the change reaches after using the free time between them.',
+      'A time you save for After Work wins over the start Bloom estimated from your departure.',
+      'Music refresh checks the current ListenBrainz account and says when history couldn’t finish syncing.',
+    ],
+  },
+  {
+    date: '2026-12-14',
     summary: 'Moving a block brings what’s in it, and overlapping pills keep their color',
     changes: [
       'When you change a time, the shift choices now include tasks whose planned start has come but that you haven’t ticked or started. Moving a block like Morning routine also offers the unticked tasks that were inside it.',

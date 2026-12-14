@@ -268,8 +268,9 @@ export const isSleepItem = (t) => {
   return /^\s*sleep\b/i.test(name)
 }
 
-// Plan (never apply) dependent edits to a manually changed Timeline window.
-// Tasks, time blocks, and recurring occurrences use exactly the same rules.
+// Plan dependent moves without eating unused gaps. Containers are frames,
+// not busy time. The first task in a container can carry its frame and
+// a directly moved container carries its flexible contents.
 export function manualScheduleShift(items, { pivot, newMins, newDuration, newId, nowMins = null }) {
   const oldStart = pivot?.mins
   if (!Number.isFinite(oldStart) || !Number.isFinite(newMins)) return null
@@ -278,40 +279,95 @@ export function manualScheduleShift(items, { pivot, newMins, newDuration, newId,
   const oldEnd = oldStart + oldDur, newEnd = newMins + dur
   const startDelta = newMins - oldStart, endDelta = newEnd - oldEnd
   if ((!startDelta && !endDelta) || (nowMins != null && oldEnd < nowMins && newEnd <= nowMins)) return null
-  // What stays put: what you ticked, what you started (`started`), and what
-  // was over before now. A task whose planned start has only gone by moves
-  // (Walk Prince planned at 8:20, not started, when you push the morning
-  // back at 8:28), and so does anything not ticked inside a block you move.
-  const inOldBlock = (x) => !!pivot.isBlock && x.mins >= oldStart && x.mins < oldEnd
-  const movable = (items || []).filter(x => x.id !== pivot.id && x.id !== newId)
-    .map(x => ({ ...x, done: x.done || (!!x.started && !inOldBlock(x)) || (nowMins != null && x.mins + (x.dur || 0) <= nowMins && !inOldBlock(x)) }))
-  let delta = startDelta, targets
   const sleep = isSleepItem(pivot)
-  if (pivot.fixed) {
-    // Fixed controls whether this item can move *as a consequence* of a
-    // different edit. If the owner just moved it directly, offer to move
-    // flexible followers, also beyond the next fixed item. The other fixed
-    // items remain walls, never candidates.
-    if (!endDelta || oldEnd > 1440 || newEnd > 1440) return null
-    delta = endDelta
-    targets = slideTargets(movable, followersOf(movable, { from:oldEnd - 0.5, pivotId:pivot.id }), delta)
-    if (delta < 0) for (const item of movable) if (targets[item.id] >= item.mins) delete targets[item.id]
-  } else if (startDelta && !sleep && isJump(oldStart, newMins)) {
-    // A new slot shouldn't drag the entire day with it.
-    targets = pushOutTargets(movable, { pivotId:pivot.id, start:newMins, dur })
-  } else if (sleep || dur !== oldDur) {
-    if (!endDelta || oldEnd > 1440 || newEnd > 1440) return null
-    delta = endDelta
-    targets = delta > 0
-      ? slideTargets(movable, followersOf(movable, { from: oldEnd - 0.5, pivotId:pivot.id }), delta)
-      : closeGapTargets(movable, { at: oldEnd, gap: -delta, nowMins, skipId:pivot.id })
-  } else if (delta > 0) {
-    targets = slideTargets(movable, followersOf(movable, { from:oldStart - (pivot.isBlock ? 0.5 : 0), pivotId:pivot.id }), delta)
-  } else if (pivot.isBlock) {
-    targets = slideTargets(movable, movable.filter(t => t.mins >= oldStart && t.mins < oldEnd && !t.keeps && !t.done).map(t=>t.id), delta)
-  } else {
-    targets = pullUpTargets(movable, { from:oldStart, pivotId:pivot.id, delta, nowMins })
+  const rows = (items || []).filter(x => x && x.id !== pivot.id && x.id !== newId && Number.isFinite(x.mins))
+    .sort((a,b) => a.mins - b.mins || Number(!a.isBlock) - Number(!b.isBlock))
+  const contains = (block, x) => x.mins >= block.mins && x.mins < endOf(block)
+  const carriesContents = pivot.isBlock && !sleep && startDelta !== 0
+  const protectedRow = x => x.keeps || x.done || x.started
+  const walls = rows.filter(x=>!x.isBlock && protectedRow(x) && endOf(x)>x.mins)
+  const targets = {}
+  const carriedIds = new Set()
+  const limit = nowMins ?? 0
+  const roomFor = (x, start) => {
+    if (x.isBlock) return start
+    for (let i = 0; i < walls.length; i++) {
+      const wall = walls.find(w => w.id !== x.id && !overlaps(x.mins, endOf(x), w) &&
+        overlaps(start, start + Math.max(1, x.dur || 0), w))
+      if (!wall) break
+      start = endOf(wall)
+    }
+    return start
   }
-  for (const id of Object.keys(targets)) if (targets[id] < (nowMins ?? 0)) delete targets[id]
-  return Object.keys(targets).length ? { delta, targets } : null
+  const place = (x, start) => {
+    if (start >= limit && start < 1440 && x.mins !== start) targets[x.id] = start
+  }
+
+  if (startDelta && !sleep) {
+    for (const x of rows) {
+      if (protectedRow(x)) continue
+      if (carriesContents && contains(pivot, x)) {
+        carriedIds.add(x.id)
+        place(x, roomFor(x, x.mins + startDelta))
+      } else if (x.isBlock && contains(x, pivot) && (x.mins === oldStart ||
+        (!pivot.isBlock && !rows.some(t => !t.isBlock && contains(x,t) && t.mins < oldStart)))) {
+        // Editing the opening task also offers moving its enclosing frame.
+        // An unrelated task later in a block never drags the frame with it.
+        carriedIds.add(x.id)
+        place(x, x.mins + startDelta)
+      }
+    }
+  }
+
+  if (endDelta > 0) {
+    const jump = !sleep && isJump(oldStart, newMins)
+    const from = jump ? newMins : (pivot.isBlock || sleep ? oldEnd : oldStart)
+    let reach = newEnd
+    let oldReach = jump ? newMins : oldEnd
+    for (const x of rows) {
+      if (carriedIds.has(x.id)) {
+        if (!x.isBlock && targets[x.id] != null) {
+          oldReach = Math.max(oldReach, endOf(x))
+          reach = Math.max(reach, targets[x.id] + (x.dur || 0))
+        }
+        continue
+      }
+      if (x.mins < from || protectedRow(x) || endOf(x) <= limit || x.mins >= reach) continue
+      if (x.isBlock) {
+        // A following container can move with the task it opens on, without
+        // its empty span itself pushing anything off the schedule.
+        const opening = rows.find(t=>!t.isBlock && t.mins === x.mins)
+        if (!opening || !protectedRow(opening)) {
+          const blend = Math.max(0, oldReach - x.mins)
+          const at = Math.max(x.mins, reach - blend, limit)
+          place(x, opening ? roomFor(opening, at) : at)
+        }
+        continue
+      }
+      // Preserve what was already overlapping; only new conflicts use up time.
+      const oldOverlap = Math.max(0, oldReach - x.mins)
+      const at = roomFor(x, Math.max(x.mins, reach - oldOverlap, limit))
+      place(x, at)
+      if (targets[x.id] != null) {
+        oldReach = Math.max(oldReach, endOf(x))
+        reach = Math.max(reach, at + (x.dur || 0))
+      }
+    }
+  } else if (endDelta < 0 && oldEnd <= 1440 && newEnd <= 1440 && newEnd >= oldStart) {
+    // Pull a contiguous run earlier, but never turn an existing break into
+    // extra work or move followers past a fixed/completed/started task.
+    let edge = oldEnd
+    for (const x of rows) {
+      if (x.mins < oldEnd || x.isBlock || carriedIds.has(x.id)) continue
+      if (x.mins > edge || protectedRow(x)) break
+      const at = roomFor(x, Math.max(x.mins + endDelta, limit))
+      if (at < x.mins) place(x, at)
+      edge = Math.max(edge, endOf(x))
+    }
+    for (const x of rows) if (x.isBlock && !protectedRow(x) && !carriedIds.has(x.id)) {
+      const opening = rows.find(t=>!t.isBlock && t.mins === x.mins && targets[t.id] != null)
+      if (opening) place(x, targets[opening.id])
+    }
+  }
+  return Object.keys(targets).length ? { delta:endDelta || startDelta, targets } : null
 }
