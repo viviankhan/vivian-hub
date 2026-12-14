@@ -9,9 +9,20 @@
 //     claude.ai or chatgpt.com in five-minute stretches;
 //   • DUET's messages (duet_messages), which say which project the work was on.
 //
-// Stretches less than GAP_MIN apart are one sitting: the minutes between
-// messages, reading an answer or thinking, are part of the work. A sitting
-// shorter than MIN_MINS is left out (a glance is not a session).
+// The two kinds of record are not equally sure:
+//   • an app being open is sure: it has a real start and end;
+//   • a DNS lookup is not: a tab left open, or the phone refreshing in the
+//     background, looks up claude.ai or chatgpt.com now and then with nobody
+//     at it. One lookup alone says little.
+// So:
+//   • app use, and runs of DNS stretches back to back (WEB_DENSE_BUCKETS or
+//     more in a row, which is someone actually at it), make sittings; those
+//     less than GAP_MIN apart are one sitting: the minutes between messages,
+//     reading an answer or thinking, are part of the work;
+//   • a few scattered DNS stretches make no sitting of their own. They only
+//     add to a sitting they touch (within WEB_TOUCH_MIN), and never join two
+//     sittings together, so stray lookups can't chain into hours.
+// A sitting shorter than MIN_MINS is left out (a glance is not a session).
 //
 // Each sitting is named, in this order:
 //   1. by a block you named yourself that covers most of it ("Duet
@@ -33,9 +44,12 @@ import { siteName } from './web.js'
 import { dayKeyOf } from './sleep.js'
 
 const MIN = 60000
-export const GAP_MIN = 12          // stretches this close together are one sitting
+export const GAP_MIN = 12          // sure stretches this close together are one sitting
 export const MIN_MINS = 8          // shorter sittings are left out
-const BUCKET_MIN = 5
+const BUCKET_MIN = 5               // one DNS stretch is five minutes
+export const WEB_DENSE_BUCKETS = 3 // DNS stretches back to back, this many or more, count as being at it
+const WEB_RUN_GAP_MIN = 1          // DNS stretches at most this far apart are back to back
+export const WEB_TOUCH_MIN = 5     // a few stray DNS stretches this close to a sitting are part of it
 
 export const AI_TOOLS = ['Claude', 'ChatGPT']
 // What the phone calls each app, and what the DNS log calls each service.
@@ -49,31 +63,79 @@ export function aiTool(name) {
 //   appUse:  [{ app, s, e }]
 //   webRows: [{ bucket (ISO), root, n, device }]
 export function aiSessions({ appUse = [], webRows = [], now = Date.now() } = {}) {
-  const bits = []
+  // Sure: the app open, from when it opened to when it closed.
+  const sure = []
   for (const x of appUse || []) {
     const tool = aiTool(x?.app)
     if (!tool || !Number.isFinite(x.s) || !Number.isFinite(x.e)) continue
-    bits.push({ s: x.s, e: Math.max(x.e, x.s + MIN), tool, device: 'iPhone app' })
+    sure.push({ s: x.s, e: Math.max(x.e, x.s + MIN), tools: new Set([tool]), devices: new Set(['iPhone app']) })
   }
+  // DNS stretches, joined into runs of stretches back to back.
+  const web = []
   for (const r of webRows || []) {
     const tool = aiTool(siteName(r?.root))
     const t = Date.parse(r?.bucket)
     if (!tool || !Number.isFinite(t)) continue
-    bits.push({ s: t, e: Math.min(t + BUCKET_MIN * MIN, now), tool, device: String(r.device || '').trim() || 'A device' })
+    web.push({ s: t, e: Math.max(t + MIN, Math.min(t + BUCKET_MIN * MIN, now)), tool, device: String(r.device || '').trim() || 'A device' })
   }
-  bits.sort((a, b) => a.s - b.s)
+  web.sort((a, b) => a.s - b.s)
+  const runs = []
+  let run = null
+  for (const b of web) {
+    if (run && b.s <= run.e + WEB_RUN_GAP_MIN * MIN) {
+      run.e = Math.max(run.e, b.e)
+    } else {
+      run = { s: b.s, e: b.e, starts: new Set(), tools: new Set(), devices: new Set() }
+      runs.push(run)
+    }
+    run.starts.add(b.s); run.tools.add(b.tool); run.devices.add(b.device)
+  }
+  // A long enough run is someone at it, as sure as the app; a shorter one is a stray.
+  const stray = []
+  for (const r of runs) (r.starts.size >= WEB_DENSE_BUCKETS ? sure : stray).push(r)
+
+  // Sittings from the sure stretches alone.
+  sure.sort((a, b) => a.s - b.s)
   const out = []
   let cur = null
-  for (const b of bits) {
+  for (const b of sure) {
     if (cur && b.s <= cur.e + GAP_MIN * MIN) {
-      cur.e = Math.max(cur.e, b.e); cur.tools.add(b.tool); cur.devices.add(b.device)
+      cur.e = Math.max(cur.e, b.e)
+      for (const t of b.tools) cur.tools.add(t)
+      for (const d of b.devices) cur.devices.add(d)
     } else {
-      if (cur) out.push(cur)
-      cur = { s: b.s, e: b.e, tools: new Set([b.tool]), devices: new Set([b.device]) }
+      cur = { s: b.s, e: b.e, tools: new Set(b.tools), devices: new Set(b.devices) }
+      out.push(cur)
     }
   }
-  if (cur) out.push(cur)
-  return out
+  // Strays join the nearest sitting they touch. Distances are to each
+  // sitting as the sure stretches left it, so one stray can't reach out to
+  // the next and stretch a sitting on and on.
+  const bounds = out.map(x => ({ s: x.s, e: x.e }))
+  for (const r of stray) {
+    let best = -1, bestGap = Infinity
+    bounds.forEach((x, i) => {
+      const gap = Math.max(0, r.s - x.e, x.s - r.e)
+      if (gap <= WEB_TOUCH_MIN * MIN && gap < bestGap) { best = i; bestGap = gap }
+    })
+    if (best < 0) continue
+    const x = out[best]
+    x.s = Math.min(x.s, r.s); x.e = Math.max(x.e, r.e)
+    for (const t of r.tools) x.tools.add(t)
+    for (const d of r.devices) x.devices.add(d)
+  }
+  // Two sittings a stray pushed into each other are one.
+  out.sort((a, b) => a.s - b.s)
+  const joined = []
+  for (const x of out) {
+    const last = joined[joined.length - 1]
+    if (last && x.s <= last.e) {
+      last.e = Math.max(last.e, x.e)
+      for (const t of x.tools) last.tools.add(t)
+      for (const d of x.devices) last.devices.add(d)
+    } else joined.push(x)
+  }
+  return joined
     .map(x => ({ s: x.s, e: x.e, mins: Math.round((x.e - x.s) / MIN), tools: AI_TOOLS.filter(t => x.tools.has(t)), devices: [...x.devices].sort() }))
     .filter(x => x.mins >= MIN_MINS)
 }

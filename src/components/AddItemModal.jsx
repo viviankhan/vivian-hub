@@ -34,6 +34,7 @@ import { fieldType, fieldsForCats, recordLinksForCats, hasValue, recordFolders, 
 import { reorderLabels, canReorderLabels, addLabel, canAddLabels, nextSortOrder } from '../lib/labelOrder.js'
 import { useDragReorder } from '../lib/reorder.js'
 import SubtaskReorder from './SubtaskReorder.jsx'
+import { NestedStepEntry } from './NestedStepControls.jsx'
 import { Glyph } from '../lib/glyphs.jsx'
 import { compressImage } from '../lib/trackers.js'
 import { getTaskMenu, taskMenuRow, TASK_MENU_EVENT } from '../lib/taskMenuPrefs.js'
@@ -322,7 +323,7 @@ const SaveIcon = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="no
 const TrashIcon2 = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 7h15M9 7V5.2A1.2 1.2 0 0 1 10.2 4h3.6A1.2 1.2 0 0 1 15 5.2V7M6.5 7l1 12.5h9L17.5 7"/></svg>)
 const TargetIcon = () => (<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>)
 
-function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, clashCheck = null, onClose, title = 'Add to calendar' }) {
+function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, clashCheck = null, onClose, title = 'Add to calendar' }) {
   const cats = (categories && categories.length) ? categories : DEFAULT_CATEGORIES
   const isEdit = !!existing
   // Editing an existing recurring task: it comes in the Recurring-tab row shape
@@ -432,6 +433,14 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
     : Array.isArray(existing?.subtasks) ? existing.subtasks
     : Array.isArray(presetSubtasks) ? presetSubtasks.map((t, i) => ({ id: 'st-' + Date.now() + '-' + i, text: (typeof t === 'string' ? t : (t?.text || '')).trim(), done: false })).filter(s => s.text)
     : [])
+  const [nestedDraft, setNestedDraft] = useState({})
+  const stageNested = (parent, text) => {
+    const id = 'ss-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
+    setNestedDraft(p => ({ ...p, [parent]: [...(p[parent] || []), { id, text }] }))
+  }
+  const saveNested = (id, day, scope) => onSaveNested?.({
+    id, day, scope, parents: subtasks.filter(s => s.text.trim()).map(s => s.id), draft: nestedDraft,
+  })
   const [newSub, setNewSub]       = useState('')
   // Who this commitment is to — "I told Sam I'd…". A one-off commitment field
   // (recurring templates don't carry a person). Shown under More options.
@@ -634,7 +643,7 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
 
   // Which grouped row is expanded for editing (only one open at a time). On the
   // recurring page the Repeat row opens by default so the days are right there.
-  const [expanded, setExpanded] = useState((defaultRepeat || isRecEdit) ? 'repeat' : null)
+  const [expanded, setExpanded] = useState(openTime ? 'time' : (defaultRepeat || isRecEdit) ? 'repeat' : null)
   const toggleRow = (k) => setExpanded(e => (e === k ? null : k))
   // Header ⋯ overflow menu (edit mode only) — Duplicate / Move to Thoughts / Delete.
   const [menuOpen, setMenuOpen] = useState(false)
@@ -646,6 +655,11 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
   // already carry their own details).
   const canUseTemplates = !isEdit && !isRecEdit && Array.isArray(templates) && templates.length > 0
   const [appliedTemplateId, setAppliedTemplateId] = useState(null)
+  const [showAllPresets, setShowAllPresets] = useState(false)
+  const quickPresets = canUseTemplates ? templates.slice(0, 3) : []
+  const selectedPreset = canUseTemplates && templates.find(t => t.id === appliedTemplateId)
+  const shownPresets = !canUseTemplates ? [] : showAllPresets ? templates :
+    selectedPreset && !quickPresets.includes(selectedPreset) ? [...quickPresets.slice(0, 2), selectedPreset] : quickPresets
   // ── Inbox tasks ──────────────────────────────────────────────
   // The first bubble opens the list of tasks that have no date yet. Picking
   // one swaps this sheet over to that task, so saving schedules the task
@@ -671,7 +685,14 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
   // "Save to Saved tasks" keeps the sheet open and says what happened under
   // the header: added, or already there under that name.
   const [savedNote, setSavedNote] = useState('')
-  const saveToSaved = () => { setMenuOpen(false); const r = onSaveToSaved(existing || rec); setSavedNote(r === 'already' ? 'Already in Saved tasks' : 'Added to Saved tasks') }
+  // It saves the name and length as this sheet shows them now, so a length
+  // fixed here a moment ago (and not yet saved) is the one kept, not the old one.
+  const saveToSaved = () => {
+    setMenuOpen(false)
+    const shown = { ...(existing || rec), text: label.trim() || (existing || rec)?.text, durationMins: durationMins || null, _dur: null }
+    const r = onSaveToSaved(shown)
+    setSavedNote(r === 'already' ? 'Already in Saved tasks' : 'Added to Saved tasks')
+  }
   const runMenu = (fn) => { setMenuOpen(false); onClose(); fn(existing || rec) }
 
   // Live "happening now" state — re-tick so the remaining-time and shade update.
@@ -911,7 +932,8 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
         createdAt: new Date().toISOString(),
       }
       setItemSound(occ.id, sound)
-      onSaveOccurrence(occurrenceDate, occ, useDefault ? null : reminders)
+      const savedId = onSaveOccurrence(occurrenceDate, occ, useDefault ? null : reminders)
+      saveNested(savedId || occ.id, targetDate, 'once')
       onClose()
       return
     }
@@ -925,6 +947,7 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
       const newSeries = { ...buildRecurringTask('r-' + Date.now(), startDate) }
       saveMed(newSeries.id)
       onSaveFuture(occurrenceDate, newSeries, useDefault ? null : reminders)
+      saveNested(newSeries.id, startDate, 'future')
       onClose()
       return
     }
@@ -945,6 +968,7 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
       const recurringTask = buildRecurringTask(isRecEdit ? rec.id : ('r-' + Date.now()), startDate)
       saveMed(recurringTask.id)
       onSaveRecurring(recurringTask)
+      saveNested(recurringTask.id, startDate, 'task')
       // Converting an existing one-off into a series → remove the original
       // single task so it isn't duplicated alongside the new recurring one.
       if (isEdit && !isRecEdit && existing && onDelete) onDelete(existing)
@@ -1001,6 +1025,7 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
     // null → use global defaults; otherwise this item's own lead-minute list.
     saveMed(commitment.id)
     onSave(commitment, useDefault ? null : reminders, isEdit)
+    saveNested(commitment.id, commitment.date, 'task')
     onClose()
   }
 
@@ -1881,25 +1906,25 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
                   </button>
                 )}
               </div>
-              <div style={{ display:'flex', gap:6, overflowX:'auto', paddingBottom:2, WebkitOverflowScrolling:'touch' }}>
+              <div id="task-menu-presets" data-testid="task-menu-presets" style={{ display:'flex', flexWrap:'wrap', gap:6 }}>
                 {canUseInbox && (
                   <button type="button" data-testid="inbox-bubble" onClick={() => setInboxOpen(true)} title="Tasks with no date yet"
-                    style={{ flexShrink:0, display:'inline-flex', alignItems:'center', gap:7, fontSize:12.5, padding:'7px 12px', borderRadius:20, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600,
+                    style={{ flexShrink:0, display:'inline-flex', alignItems:'center', gap:7, minHeight:44, fontSize:12.5, padding:'7px 12px', borderRadius:20, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600,
                       border:'1px solid #BFE0E8', background:'#EEF8FA', color:'#1F6A7E' }}>
                     <InlineIcon id="inbox" size={15} />
                     <span>Inbox tasks</span>
                     <span style={{ fontSize:10.5, fontWeight:700, padding:'1px 7px', borderRadius:9, background:'white', color:'#1F6A7E' }}>{inboxTasks.length}</span>
                   </button>
                 )}
-                {canUseTemplates && templates.map(t => {
+                {shownPresets.map(t => {
                   const on = appliedTemplateId === t.id
                   const tplCat = cats.find(c => c.id === (t.cats?.[0] || t.cat)) || null
                   const accent = t.color || tplCat?.color || ROW_ACCENT
                   const tplIcon = t.icon || tplCat?.icon || ''
                   return (
                     <button key={t.id} onClick={() => applyTemplate(t)} title={t.text}
-                      style={{ flexShrink:0, display:'inline-flex', alignItems:'center', gap:7, maxWidth:220, fontSize:12.5, padding:'7px 12px', borderRadius:20, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600,
-                        border: on ? 'none' : '1px solid var(--border)', background: on ? accent : 'white', color: on ? iconColorOn(accent) : 'var(--text)' }}>
+                      style={{ flexShrink:0, display:'inline-flex', alignItems:'center', gap:7, maxWidth:'100%', minHeight:44, fontSize:12.5, padding:'7px 12px', borderRadius:20, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600,
+                        border: on ? '1px solid transparent' : '1px solid var(--border)', background: on ? accent : 'white', color: on ? iconColorOn(accent) : 'var(--text)' }}>
                       <span style={{ display:'inline-flex', flexShrink:0 }}>
                         {tplIcon
                           ? <Icon value={tplIcon} size={15} color={on ? iconColorOn(accent) : accent} />
@@ -1911,6 +1936,13 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
                   )
                 })}
               </div>
+              {canUseTemplates && templates.length > quickPresets.length && (
+                <button type="button" aria-expanded={showAllPresets} aria-controls="task-menu-presets"
+                  onClick={() => setShowAllPresets(v => !v)}
+                  style={{ minHeight:44, border:0, background:'transparent', color:'var(--teal)', padding:'0 6px', cursor:'pointer', fontFamily:'inherit', fontSize:13, fontWeight:700 }}>
+                  {showAllPresets ? 'Show fewer presets' : 'Show all presets'}
+                </button>
+              )}
               <div style={{ fontSize:10.5, color:'var(--muted)', marginTop:8 }}>
                 {appliedTemplateId ? 'Filled in from your menu — just set a start time below.'
                   : !canUseTemplates ? 'Inbox tasks are the ones with no date yet — tap to schedule one.'
@@ -1943,7 +1975,7 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
           <div style={{ ...card, padding:'6px 15px 14px' }}>
             {subtasks.map((s, i) => (
               <Fragment key={s.id}>
-              <div className="subtask-editor-row" style={{ display:'flex', alignItems:'center', gap:8, padding:'8px 0', borderBottom:'1px solid #F1EDF2' }}>
+              <div className={`subtask-editor-row${onSaveNested && !isMed ? ' subtask-with-nesting' : ''}`} style={{ display:'flex', alignItems:'center', gap:8, padding:'8px 0', borderBottom:'1px solid #F1EDF2' }}>
                 <div onClick={() => toggleSub(s.id)}
                   style={{ width:20, height:20, borderRadius:6, flexShrink:0, cursor:'pointer', border: s.done ? 'none' : '2px solid #CDD3DA', background: s.done ? ROW_ACCENT : 'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
                   {s.done && <span style={{ color:'white', fontSize:12, fontWeight:700 }}>✓</span>}
@@ -1957,7 +1989,20 @@ function AddItemSheet({ onPickInbox = null, existing = null, existingRecurring =
                   </button>
                 )}
                 <button onClick={() => removeSub(s.id)} aria-label="Remove subtask" style={{ background:'none', border:'none', cursor:'pointer', color:'#CBD0D8', fontSize:16, padding:'0 2px', flexShrink:0 }}>✕</button>
-                {subtasks.length > 1 && <SubtaskReorder first={i === 0} last={i === subtasks.length - 1} onMove={dir => moveSub(s.id, dir)} />}
+                {(!onSaveNested || isMed) && subtasks.length > 1 && <SubtaskReorder first={i === 0} last={i === subtasks.length - 1} onMove={dir => moveSub(s.id, dir)} />}
+              {onSaveNested && !isMed && <div className="editor-nested" data-testid="editor-nested" aria-label={`Steps inside ${s.text}`}>
+                {(nestedSteps[s.id] || []).map(c => <div key={c.id} className="editor-nested-item" data-testid="editor-nested-item">
+                  <span aria-hidden="true">{c.done ? '✓' : '↳'}</span><span style={{ textDecoration:c.done ? 'line-through' : 'none' }}>{c.text}</span>
+                </div>)}
+                {(nestedDraft[s.id] || []).map(c => <div key={c.id} className="editor-nested-item" data-testid="editor-nested-item">
+                  <span aria-hidden="true">↳</span><span>{c.text}</span>
+                  <button type="button" aria-label={`Remove new step ${c.text}`} onClick={() => setNestedDraft(p=>({ ...p, [s.id]:p[s.id].filter(x=>x.id!==c.id) }))}>✕</button>
+                </div>)}
+                <div className="editor-step-actions">
+                  <NestedStepEntry variant="editor" label={s.text} onAdd={text=>stageNested(s.id,text)} />
+                  {subtasks.length > 1 && <SubtaskReorder first={i === 0} last={i === subtasks.length - 1} onMove={dir => moveSub(s.id, dir)} />}
+                </div>
+              </div>}
               </div>
               {repeatOn && daysFor === s.id && (
                 <div style={{ display:'flex', gap:5, flexWrap:'wrap', padding:'6px 0 8px 28px' }} data-testid="sub-day-picker">

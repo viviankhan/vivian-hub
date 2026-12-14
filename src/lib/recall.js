@@ -86,6 +86,9 @@ function mentions(text, words) {
 // ── Formatting ─────────────────────────────────────────────────
 
 function startOfDay(t) { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime() }
+// Midnight n calendar days after t (n may be negative). Counts days on the clock, so a
+// daylight-saving change doesn't add or drop a day the way adding 24 hours would.
+function addDays(t, n) { const d = new Date(startOfDay(t)); d.setDate(d.getDate() + n); return d.getTime() }
 function keyOf(t) { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 function dateOfKey(k) { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).getTime() }
 function fmtDay(t, now) {
@@ -202,7 +205,7 @@ export function medAdherence(data, from, to, now) {
   return medTasks(data).map(m => {
     const skipped = [], unanswered = [], late = []
     let due = 0, taken = 0
-    for (let t = startOfDay(from); t < to; t += DAY) {
+    for (let t = startOfDay(from); t < to; t = addDays(t, 1)) {
       const k = keyOf(t)
       if (k > todayKey) break
       const isDue = m.rec ? recurringOccurrencesForDate([m.rec], k, data.exceptions || {}).length > 0 : m.date === k
@@ -236,7 +239,7 @@ function answerMeds(q, data, now) {
   }
   if (!meds.length) return { text: 'You don’t have any medications set up yet. Open your med’s daily task, go to More options, and turn on “Medication”. After that I’ll keep track of it.' }
   const { scope } = takeScope(nq, now)
-  const range = scope || { from: startOfDay(now) - 6 * DAY, to: startOfDay(now) + DAY, label: 'in the last 7 days' }
+  const range = scope || { from: addDays(now, -6), to: addDays(now, 1), label: 'in the last 7 days' }
   const rows = medAdherence({ ...data, medIds: Object.fromEntries(pick.map(m => [m.id, true])) }, range.from, range.to, now)
   const lines = rows.map(r => {
     if (!r.due) return `${r.title}: not scheduled ${range.label}.`
@@ -377,7 +380,7 @@ export function doneTasks(data, from, to, now) {
     blocksOn.get(date).push({ name, start: st, end: st + dur })
   }
   const keys = []
-  for (let t = startOfDay(from); t < to; t += DAY) keys.push(keyOf(t))
+  for (let t = startOfDay(from); t < to; t = addDays(t, 1)) keys.push(keyOf(t))
   const rec = (data.recurring || [])
   for (const k of keys) {
     for (const o of recurringOccurrencesForDate(rec, k, data.exceptions || {})) if (o.block) addBlock(k, o.title, o._time, o._dur)
@@ -422,7 +425,7 @@ export function doneTasks(data, from, to, now) {
 function answerDidDo(q, data, now) {
   const nq = norm(q)
   const { scope, rest } = takeScope(nq, now)
-  const range = scope || { from: startOfDay(now) - 6 * DAY, to: startOfDay(now) + DAY, label: 'in the last 7 days' }
+  const range = scope || { from: addDays(now, -6), to: addDays(now, 1), label: 'in the last 7 days' }
   const m = rest.match(/\b(?:for|at|in|on|with)\s+(.+)$/)
   const targetWords = m ? topicWords(m[1].replace(/^(?:the|my)\s+/, '')) : []
   let tasks = doneTasks(data, range.from, range.to, now)

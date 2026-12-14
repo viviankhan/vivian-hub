@@ -58,3 +58,28 @@ assert.deepEqual(inboxShown(inbox, 'ln2').map(t => t.id), ['i1'])
 assert.deepEqual(inboxShown(inbox, 'dec 10').map(t => t.id), ['i2'], 'search looks at the notes')
 assert.deepEqual(inboxShown(inbox, 'zzz'), [])
 console.log('savedTasks inbox: ok')
+
+// A saved task takes the length the task was planned for. A run with no end
+// time holds how long that one run went on (End now tapped hours later), so it
+// gives the saved task no length rather than a wrong one.
+import { plannedLength, alsoMatching } from '../src/lib/savedTasks.js'
+assert.equal(plannedLength({ durationMins: 5 }), 5)
+assert.equal(plannedLength({ _dur: 30 }), 30)
+assert.equal(plannedLength({ durationMins: 0 }), null)
+assert.equal(plannedLength({ durationMins: 150, openEndedTimer: { date: '2026-12-11', time: '15:00', startAt: 1, endAt: 9000001 } }), null)
+const timed = templateFromTask({ text: 'Drive Home', date: '2026-12-11', time: '15:00', durationMins: 150, openEndedTimer: { date: '2026-12-11', time: '15:00', startAt: 1, endAt: 9000001 } }, now)
+assert.equal(timed.durationMins, null, 'a timed run is not saved as the usual length')
+// The edit sheet passes what it shows now: the length fixed there wins over the stale one.
+assert.equal(templateFromTask({ text: 'Drive Home', durationMins: 5, _dur: null }, now).durationMins, 5)
+console.log('savedTasks length: ok')
+
+// A search also finds the After work group and today's tasks with no time.
+const afterWork = [{ id: 'c-dh', text: 'Drive Home', durationMins: 5, parked: { date: '2026-12-14', time: '17:25' } }, { id: 'c-ld', text: 'Laundry' }]
+const loose = [{ id: 'c-x', title: 'Call pharmacy', label: 'Call pharmacy' }, { id: 'c-y', title: 'Groceries', label: '5:00 PM — Groceries' }]
+assert.deepEqual(alsoMatching(afterWork, ''), [], 'nothing extra without a search')
+assert.deepEqual(alsoMatching(afterWork, 'drive').map(t => t.id), ['c-dh'])
+assert.deepEqual(alsoMatching(loose, 'pharm').map(t => t.id), ['c-x'], 'tasks on the day are matched by title')
+assert.deepEqual(alsoMatching(loose, 'groceries').map(t => t.id), ['c-y'])
+assert.deepEqual(alsoMatching(loose, '5:00'), [], 'the time on a label is not part of the name')
+assert.deepEqual(inboxShown([{ id: 'r', label: '9:50 AM — Lunch' }], 'lunch').map(t => t.id), ['r'])
+console.log('savedTasks search extras: ok')

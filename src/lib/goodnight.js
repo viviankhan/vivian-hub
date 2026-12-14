@@ -190,6 +190,18 @@ export const normalizeBadge = (b) => {
   if (!b || typeof b !== 'object' || typeof b.glyph !== 'string' || !b.glyph) return null
   return { glyph: b.glyph, metal: METALS.includes(b.metal) ? b.metal : 'silver', full: b.full === true, why: String(b.why || glyphLabel(b.glyph)), at: Number(b.at) || 0 }
 }
+// The coin the goodnight sheet shows. One already saved keeps its symbol and,
+// as a memento, the finished-day look it was given; it also gets that look if
+// everything has been done since. `saysDone` is whether "Everything you planned
+// is done" may be said: only when today's recap of the day says so, never on
+// the saved coin's word, since something may have been unticked since.
+//   saved — normalizeBadge(saved coin) | null;  recap — dayRecap(..)
+// → { badge, saysDone }
+export function goodnightCoin(saved, recap) {
+  const fresh = recap?.badge || { glyph: 'glyph:moon', why: 'Moon', metal: 'silver', full: false }
+  const badge = saved ? { ...saved, full: saved.full === true || fresh.full === true } : fresh
+  return { badge, saysDone: recap?.finished === true }
+}
 // Symbols always offered, after the ones the day's own tasks suggest.
 const STOCK_SYMBOLS = ['glyph:moon', 'glyph:star', 'glyph:heart', 'glyph:sun']
 
@@ -269,12 +281,23 @@ export function parseLiftReply(text) {
   return normalizeLiftLines(out)
 }
 
+// What is tonight's sleep, not part of the day's plan: a Sleep-category row,
+// or one called sleep / bed / bedtime, starting from 6 PM (as sleepAskMs reads it).
+const isSleepRow = (t, date) => {
+  const eve = atHour(date, 18)
+  if (!Number.isFinite(eve) || !(t.startMs >= eve)) return false
+  return String(t.cat || '').toLowerCase() === 'sleep' || /^sleep$/i.test(String(t.catName || '').trim()) || (SLEEP_WORD.test(String(t.title || '')) && !WAKE_WORD.test(String(t.title || '')))
+}
+
 // The day, said back.
-//   tasks:      the day's planned things [{ title, startMs, endMs, done, assumed, icon }] (no time blocks)
+//   tasks:      the day's planned things [{ title, startMs, endMs, done, assumed, block, icon }].
+//               Time blocks (block: true) are only looked at for whether one is still under way.
 //   checkins:   wellness check-ins [{ date, ts, mood, moodFine }]   (mood 1 low … 5 high)
 //   activities: names of things Bloom logged from places that day ['Gym', …]
 //   openUntimed: how many things on the day with no time are still unticked (they are part of the plan too)
-//   now:        the moment of asking, for tasks the clock ticks
+//   now:        the moment of asking
+//   bedMs:      when tonight's goodnight is asked, if known. Unticked things that start
+//               then or later (and tonight's sleep itself) aren't part of the day's plan.
 //   loggedDone: how many things the done-log holds for the day. Only used when no
 //               finished task can be named: the log and the plan can't be matched up
 //               safely, so a total is never put beside names it might not cover.
@@ -282,18 +305,29 @@ export function parseLiftReply(text) {
 //   glyphOf:    (title) → 'glyph:<id>' | null, only when the title clearly means one
 //               (lib/glyphs.jsx confidentGlyph)
 // → { date, lines: [..] (0–3), lift, kind, finished, badge: { glyph, metal, why, full }, choices: [{ glyph, why }] }
-//   finished / badge.full — everything planned that is over by `now` was done, nothing untimed is open, and at least one thing was done
-export function dayRecap({ date, tasks = [], checkins = [], activities = [], loggedDone = 0, openUntimed = 0, now = Date.now(), glyphOf = () => null, liftLines = null } = {}) {
+//   finished / badge.full — every planned thing was ticked by you, nothing untimed is open, and at least one thing was done.
+//   Something still running, or planned for later this evening, and not ticked is not done yet.
+export function dayRecap({ date, tasks = [], checkins = [], activities = [], loggedDone = 0, openUntimed = 0, now = Date.now(), bedMs = null, glyphOf = () => null, liftLines = null } = {}) {
   const planned = (tasks || []).filter(t => t && !t.block)
-  // A task ticked by the clock (t.assumed: a routine step, something inside a
-  // block) only counts once its time is over; a real tick counts at once.
-  const done = planned.filter(t => t.done && (!t.assumed || (t.endMs ?? t.startMs) <= now))
+  // Only what you ticked (or what was logged as done) counts. A tick the clock
+  // made for you (t.assumed: a routine step, something inside a block) is
+  // Bloom's guess, so it isn't counted as finished, before or after its time.
+  const done = planned.filter(t => t.done && !t.assumed)
   const logged = done.length ? 0 : Math.max(0, Math.floor(Number(loggedDone) || 0))
   const anyDone = done.length > 0 || logged > 0
-  // What is still ahead tonight (sleep, winding down, anything not over yet)
-  // can't have been missed, so it doesn't stop the day counting as finished.
-  const due = planned.filter(t => done.includes(t) || (t.endMs ?? t.startMs) <= now)
-  const allDone = done.length > 0 && done.length === due.length && !(Number(openUntimed) > 0)
+  // The plan the finished-day coin is measured against: everything planned for
+  // the day, whether its time is over, still running or later this evening.
+  // Only tonight's sleep and what starts at goodnight or after are left out.
+  const tonight = (t) => isSleepRow(t, date) || (Number.isFinite(bedMs) && Number.isFinite(t.startMs) && t.startMs >= bedMs)
+  const counted = planned.filter(t => done.includes(t) || !tonight(t))
+  // A time block (Work, a class) is a frame for the tasks inside it, which are
+  // counted one by one. A block still running or still ahead today, and not
+  // ticked by you, means the plan isn't done yet; once its time is over the
+  // tasks inside it decide.
+  const openBlocks = (tasks || []).filter(t => t && t.block && !t.done && !tonight(t) && (t.endMs ?? t.startMs) > now)
+  const allDone = done.length > 0 && done.length === counted.length && !openBlocks.length && !(Number(openUntimed) > 0)
+  // What is over and wasn't ticked (for the quote), and the share done (for the kind of day).
+  const due = counted.filter(t => done.includes(t) || (t.endMs ?? t.startMs) <= now)
   const moods = (checkins || []).filter(c => c && c.date === date && (c.moodFine ?? c.mood) != null)
     .map(c => Number(c.moodFine ?? c.mood)).filter(Number.isFinite)
   const avg = mean(moods)
@@ -313,7 +347,7 @@ export function dayRecap({ date, tasks = [], checkins = [], activities = [], log
   // given any (liftLines). Otherwise a quote (lib/blobSays.js), not a line
   // Bloom made up. Vivian (2026-12-09): "It doesn't feel good to read generic
   // bullshit lines."
-  const ratio = due.length ? done.length / due.length : 0
+  const ratio = counted.length ? done.length / counted.length : 0
   const kind = heavy && anyDone ? 'heavyDone' : heavy ? 'heavy' : allDone ? 'allDone' : ratio >= 0.6 ? 'mostDone' : anyDone ? 'someDone' : (moods.length || acts.length) ? 'cared' : 'quiet'
   const mine = Array.isArray(liftLines?.[kind]) && liftLines[kind].length ? liftLines[kind] : null
   const lift = mine ? pick(mine, date).replaceAll('{it}', top || 'what you did') : ''

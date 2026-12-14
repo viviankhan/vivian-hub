@@ -124,5 +124,26 @@ const openDay = day => ({
 await shot('5-open-before', '2026-12-13T21:20:00-06:00', openDay, '[data-task-row="c-dinner"]')
 await shot('6-open-running', '2026-12-13T23:03:00-06:00', openDay, '[data-task-row="c-mcat"]')
 
+// A meeting inside a folded study block stays in view.
+await shot('7-fixed-in-folded', '2026-12-14T09:00:00-06:00', day => ({
+  commitments:[
+    { id:'c-study', text:'Study', date:day, time:'10:00', durationMins:180, cat:'personal', done:false },
+    { id:'c-read', text:'Read notes', date:day, time:'10:00', durationMins:45, cat:'personal', done:false },
+    { id:'c-meet', text:'Meeting with Jacob', date:day, time:'11:00', durationMins:30, cat:'career', done:false, fixed:true },
+    { id:'c-loose', text:'Buy stamps', date:day, time:null, durationMins:15, cat:'personal', done:false },
+  ],
+  commitment_meta:{ 'c-study':{ block:true, color:'#4A9EB5' }, 'c-meet':{ fixed:true } }, completions:{},
+  collapsed_blocks:{ 'c-study': true },
+  recurring_tasks_v2:[], recurring_meta:{}, recurring_exceptions:{},
+}), '[data-task-row="c-study"]')
+
+// A long day: the Now and Top buttons.
+await shot('8-long-day-jump', '2026-12-14T15:10:00-06:00', day => ({
+  commitments: Array.from({ length: 12 }, (_, i) => ({ id:'c-l' + i, text:'Task ' + (i + 1), date:day,
+    time: String(8 + i).padStart(2, '0') + ':00', durationMins:45, cat:'personal', done: i < 6 })),
+  commitment_meta:{}, completions:{},
+  recurring_tasks_v2:[], recurring_meta:{}, recurring_exceptions:{},
+}), null)
+
 console.log(errors.length ? 'page errors:\n' + errors.join('\n') : 'no page errors')
 await browser.close(); server.close()

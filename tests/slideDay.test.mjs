@@ -115,7 +115,8 @@ const day = () => [
     { id: 'later', mins: at(13), dur: 30 },
   ]
   const t = S.closeGapTargets(items, { at: at(11), gap: 30, nowMins: at(10, 45) })
-  eq('the run moves up, the task after an hour free does not', t, { chore: at(10, 45), read: at(11) })
+  // chore can only start at now (10:45), so it ends 11:15 and read follows it then, not on top of it.
+  eq('the run moves up, the task after an hour free does not', t, { chore: at(10, 45), read: at(11, 15) })
   eq('nothing moves to before now', t.chore >= at(10, 45), true)
 }
 
@@ -202,6 +203,30 @@ eq('no gap, no moves', S.closeGapTargets([{ id: 'a', mins: 600, dur: 10 }], { at
   eq('catch up: nothing to move once the bus is at the end', S.catchUpDelta(items, { from: at(17) - 0.5, pivotId: 'work', to: at(17) }), 0)
   eq('catch up: only pinned items left', S.catchUpDelta([{ id: 'meds', mins: at(22, 30), keeps: true }], { from: at(17) - 0.5, to: at(17, 45) }), 0)
   eq('catch up: a ticked bus is skipped', S.catchUpDelta([{ id: 'bus', mins: at(17), done: true }, { id: 'drive', mins: at(18) }], { from: at(17) - 0.5, to: at(18, 10) }), 10)
+}
+
+// Pulling up must not stack two tasks onto the same minute (ChatGPT review #15).
+{
+  // Now is 2:10. Study 2:15 (15 min) and admin 2:30 (30 min) are pulled up by 30.
+  const items = [{ id: 'study', mins: 135, dur: 15 }, { id: 'admin', mins: 150, dur: 30 }]
+  const t = S.pullUpTargets(items, { from: 100, delta: -30, nowMins: 130 })
+  eq('pull-up: study starts at now', t.study, 130)
+  eq('pull-up: admin waits for study to end, not on top of it', t.admin, 145)
+}
+{
+  // A finished lab step 1:40–2:10 sits in front; a 40-min gap closes after it.
+  const items = [{ id: 'lab', mins: 100, dur: 30, busy: true, done: true }, { id: 'study', mins: 135, dur: 15 }, { id: 'admin', mins: 150, dur: 30 }]
+  const t = S.closeGapTargets(items, { at: 135, gap: 40 })
+  eq('close gap: study lands after the lab step', t.study, 130)
+  eq('close gap: admin lands after study, not stacked', t.admin, 145)
+}
+{
+  // Nothing moves later than where it was, and pinned stops still hold.
+  const items = [{ id: 'a', mins: 120, dur: 30 }, { id: 'b', mins: 140, dur: 10 }, { id: 'pin', mins: 160, dur: 30, keeps: true }, { id: 'c', mins: 200, dur: 10 }]
+  const t = S.pullUpTargets(items, { from: 100, delta: -10, nowMins: null })
+  eq('pull-up: a moves 10 earlier', t.a, 110)
+  eq('pull-up: b, which overlapped a before, may still move 10 earlier', t.b, 130)
+  eq('pull-up: nothing past the pinned item moves', t.c, undefined)
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

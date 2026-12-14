@@ -5,6 +5,52 @@
 const EDIT_LOG = [
   {
     date: '2026-12-14',
+    summary: 'Today: fixed events stay in view, and a Tomorrow button for loose tasks',
+    changes: [
+      'An event with a fixed time, like a meeting, now stays in view when the block it sits inside is folded, so you can see it coming.',
+      'A one-off task with no time today has a Tomorrow button. Tap it to move the task to tomorrow. Undo puts it back.',
+      'When Bloom can’t move a task because something after it keeps its time, the note now says that, instead of saying both have fixed times.',
+      'When tasks move up to fill a gap, two of them no longer land on the same minute. Each one starts after the one before it ends.',
+      'Medication “last 7 days” counts seven calendar days, also in the week the clocks change.',
+    ],
+  },
+  {
+    date: '2026-12-14',
+    summary: 'Subscribed calendars show the right day and the right time',
+    changes: [
+      'A meeting that repeats on a set weekday of the month, like the 2nd Tuesday or the last Friday, now lands on that day each month.',
+      'An event set in another time zone, like 9 AM New York, shows at your own time (8 AM in Rochester), including across daylight-saving changes. Outlook calendars that name zones like "Eastern Standard Time" are read the same way.',
+    ],
+  },
+  {
+    date: '2026-12-14',
+    summary: 'Claude and ChatGPT time no longer counts stray website lookups',
+    changes: [
+      'A tab left open or the phone refreshing in the background looks up claude.ai or chatgpt.com now and then. Those scattered lookups no longer join into one long sitting, like the 423-minute one that showed before.',
+      'A sitting now comes from the app being open, or from lookups back to back for 15 minutes or more. A few lookups right next to a sitting still count toward it, but they never join two sittings into one.',
+    ],
+  },
+  {
+    date: '2026-12-14',
+    summary: 'Saved tasks: folder chips show whole, search finds After work, and a saved task’s length can be fixed',
+    changes: [
+      'The folder chips under the search box show at full height on iPhone. When there are more than fit, the row scrolls sideways.',
+      'Searching Saved tasks also finds what waits under After work and today’s tasks with no time. Each one has a small tag saying where it is.',
+      'Tap a saved task, then Edit saved task, to change its name, length or anything else. Use it to set Drive Home back to its real length.',
+      'Save to Saved tasks keeps the length the task sheet shows at that moment. A task you ran with no end time is saved with no length, since that one run’s time is not how long it usually takes.',
+    ],
+  },
+  {
+    date: '2026-12-14',
+    summary: 'The finished-day coin only counts what you ticked',
+    changes: [
+      'The gold coin and “Everything you planned is done” now need every task you planned that day ticked by you. A tick Bloom made by the clock, like a routine step or a task inside a block, does not count toward it.',
+      'A task still running or planned for later that evening, and a block you are still in, count as not done yet. Tonight’s sleep, and anything that starts at goodnight or after, are left out.',
+      'If you untick something after the gold coin was given, the coin keeps its gold look, but “Everything you planned is done” no longer shows when you open it again, and the calendar no longer says so when you hover over that day.',
+    ],
+  },
+  {
+    date: '2026-12-14',
     summary: 'Overlapping tasks layer cleanly, and a task with no end time counts as what you are doing',
     changes: [
       'Where two tasks overlap, no connecting line is drawn over the faded earlier pill, and the later pill stays solid on top of it, finished or not.',

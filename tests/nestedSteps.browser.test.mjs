@@ -13,7 +13,7 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, {'Content-Type': TYPES[extname(file)] || 'application/octet-stream'}); res.end(readFileSync(file))
 })
 await new Promise(r => server.listen(4259, r))
-const browser = await chromium.launch()
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox'] } : {})
 
 try {
   const context = await browser.newContext({ viewport:{ width:390,height:844 }, hasTouch:true, isMobile:true, serviceWorkers:'block' })
@@ -61,6 +61,38 @@ try {
   await page.reload({waitUntil:'networkidle'})
   await row.getByTestId('checklist-substep').filter({hasText:'Sort folders'}).waitFor()
   if (await row.getByTestId('checklist-substep').filter({hasText:/Check labels|Scan a page/}).count()) throw Error('one-off items leaked into the next occurrence')
+  const reopenEditor = async () => {
+    for (let i = 0; i < 4 && await page.locator('.mind-scrim').isVisible(); i++) {
+      await page.locator('.mind-scrim .mind-link').last().tap()
+    }
+    const absence = page.getByRole('button',{name:'Not this time',exact:true})
+    if (await absence.isVisible()) await absence.tap()
+    await row.getByText('Morning checklist', {exact:true}).first().tap()
+  }
+  const addFromEditor = async (name) => {
+    await page.getByTestId('editor-nested-add').first().tap()
+    await page.getByRole('textbox', {name:'New nested step for Collect papers'}).fill(name)
+    await page.locator('form.nested-step-form').getByRole('button',{name:'Add',exact:true}).tap()
+    await page.getByTestId('editor-nested-item').filter({hasText:name}).waitFor()
+  }
+  await reopenEditor()
+  await page.getByTestId('editor-nested-item').filter({hasText:'Sort folders'}).waitFor()
+  await addFromEditor('Draft only')
+  await page.getByRole('button',{name:'Close',exact:true}).tap()
+  await reopenEditor()
+  if (await page.getByTestId('editor-nested-item').filter({hasText:'Draft only'}).count()) throw Error('close saved a nested draft')
+  await addFromEditor('File receipts')
+  await page.getByRole('button',{name:'Save changes'}).tap()
+  await page.getByRole('button',{name:'Apply to all events'}).tap()
+  await reopenEditor()
+  await page.getByTestId('editor-nested-item').filter({hasText:'File receipts'}).waitFor()
+  await page.getByRole('button',{name:'Close',exact:true}).tap()
+  await page.clock.setSystemTime(new Date(2026,11,16,8,0))
+  await page.reload({waitUntil:'networkidle'})
+  if (await dismissed.isVisible()) await dismissed.tap()
+  await reopenEditor()
+  await page.getByTestId('editor-nested-item').filter({hasText:'File receipts'}).waitFor()
+  console.log('existing nested steps appear in Edit task; drafts cancel; saved step persists to next day')
   console.log('nested Focus count-up, selection, Timeline authoring, and next occurrence passed')
   await context.close()
   const alt = await browser.newContext({ viewport:{ width:390,height:844 }, hasTouch:true, isMobile:true, serviceWorkers:'block' })

@@ -27,9 +27,11 @@ await page.evaluate((tpls) => {
   set('commitments', [
     { id:'c-flow', text:'Run flow', date:'2026-12-09', time:'12:00', durationMins:90, cats:[], done:false },
     { id:'c-lunch', text:'lunch', date:'2026-12-09', time:'13:30', durationMins:30, cat:'', done:false },
+    // Taken off the evening while still at work: it waits under After work.
+    { id:'c-dh', text:'Drive Home', date:'2026-12-09', time:null, durationMins:5, cats:[], done:false },
   ])
   // A task's colour, notes and steps live in commitment_meta, not on the task row.
-  set('commitment_meta', { 'c-flow': { color:'#5B7DB1', description:'Aurora', subtasks:[{ id:'s1', text:'Thaw', done:true }] } }); set('recurring_tasks_v2', []); set('recurring_meta', {})
+  set('commitment_meta', { 'c-flow': { color:'#5B7DB1', description:'Aurora', subtasks:[{ id:'s1', text:'Thaw', done:true }] }, 'c-dh': { parked:{ date:'2026-12-09', time:'17:25', at:'2026-12-09T17:00:00.000Z' } } }); set('recurring_tasks_v2', []); set('recurring_meta', {})
   set('task_templates', tpls)
 }, tpls)
 await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
@@ -49,7 +51,7 @@ await row.click(); await page.waitForTimeout(400)
 ok('the sheet says it was added, and stays open', (await page.locator('[data-testid="saved-note"]').textContent()) === 'Added to Saved tasks' && await page.locator('button[aria-label="More actions"]').count() === 1)
 const flow = (await saved()).find(t => t.text === 'Run flow')
 ok('it is saved with its length, look, notes and unticked steps, no day or time', !!flow && flow.durationMins === 90 && flow.color === '#5B7DB1' && flow.description === 'Aurora' && JSON.stringify(flow.subtasks) === '[{"text":"Thaw"}]' && !flow.date && !flow.time, JSON.stringify(flow))
-ok('the task on the day is unchanged', (await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_commitments')))).length === 2)
+ok('the task on the day is unchanged', (await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_commitments')))).length === 3)
 await closeEditor()
 await openTask('c-lunch')
 await page.click('button[aria-label="More actions"]'); await page.waitForTimeout(200)
@@ -64,6 +66,10 @@ ok('with nine saved, a search box shows', await page.locator('[data-testid="save
 ok('no folders yet, so no folder row', await page.locator('.saved-folders').count() === 0)
 await page.fill('[data-testid="saved-search"]', 'din')
 ok('search narrows the list', JSON.stringify(await names()) === '["Eat Dinner"]', JSON.stringify(await names()))
+await page.fill('[data-testid="saved-search"]', 'drive')
+const found = await page.$$eval('[data-testid="saved-row"]', e => e.map(x => [x.querySelector('.saved-name')?.textContent, x.querySelector('[data-testid="saved-where"]')?.textContent || '']))
+ok('search finds a task waiting under After work, tagged with where it is', found.some(([n, w]) => n === 'Drive Home' && w === 'After work'), JSON.stringify(found))
+ok('…and the saved Drive Home, with no tag', found.some(([n, w]) => n === 'Drive Home' && w === ''), JSON.stringify(found))
 await page.fill('[data-testid="saved-search"]', 'aurora')
 ok('search looks at notes too', JSON.stringify(await names()) === '["Run flow"]', JSON.stringify(await names()))
 await page.fill('[data-testid="saved-search"]', '')
@@ -74,6 +80,14 @@ ok('a saved task can go in a new folder', (await saved()).find(t => t.text === '
 ok('the task shows its folder', /In Lab/.test(await page.locator('[data-testid="saved-file"]').textContent()))
 await page.getByTestId('task-schedule').getByRole('button', { name: 'Cancel', exact: true }).click(); await page.waitForTimeout(200)
 ok('a folder row shows: All and Lab', JSON.stringify(await page.$$eval('.saved-chip', e => e.map(x => x.textContent.trim()))) === '["All","Lab"]')
+// On an iPhone-wide screen the chips show whole, at a size a finger can tap.
+await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(200)
+const chipFit = await page.evaluate(() => {
+  const row = document.querySelector('.saved-folders').getBoundingClientRect()
+  return [...document.querySelectorAll('.saved-chip')].map(c => c.getBoundingClientRect()).every(c => c.height >= 32 && c.top >= row.top && c.bottom <= row.bottom)
+})
+ok('at 390 px wide every folder chip is whole and at least 32 px tall', chipFit)
+await page.setViewportSize({ width: 430, height: 1000 }); await page.waitForTimeout(200)
 // Simulate the visual viewport changing while the layout viewport stays put.
 await page.evaluate(() => {
   Object.defineProperty(window.visualViewport, 'height', { configurable: true, value: 310 })
@@ -101,7 +115,16 @@ ok('a search looks in every folder', JSON.stringify(await names()) === '["Gym"]'
 await page.fill('[data-testid="saved-search"]', '')
 await page.getByRole('tab', { name: 'All' }).click(); await page.waitForTimeout(200)
 const all = await names()
-ok('All shows loose tasks first, then each folder', all.length === 9 && all[8] === 'Run flow' && all[0] === 'Bus Ride', JSON.stringify(all))
+ok('All shows the After work group, then loose tasks, then each folder', all.length === 10 && all[0] === 'Drive Home' && all[9] === 'Run flow' && all[1] === 'Bus Ride', JSON.stringify(all))
+
+console.log('\n— fix a saved task\'s length —')
+await page.locator('[data-testid="saved-row"]', { hasText: 'Drive Home' }).filter({ hasNot: page.locator('[data-testid="saved-where"]') }).click(); await page.waitForTimeout(200)
+await page.click('[data-testid="saved-edit"]'); await page.waitForTimeout(300)
+await page.getByPlaceholder('Or type a duration — 90, 1h30, 45 min').fill('5'); await page.waitForTimeout(100)
+await page.getByRole('button', { name: 'Save changes', exact: true }).click(); await page.waitForTimeout(300)
+ok('Edit saved task changes its length and keeps its name', (await saved()).find(t => t.text === 'Drive Home')?.durationMins === 5, JSON.stringify((await saved()).find(t => t.text === 'Drive Home')))
+ok('saving goes back to that task', await page.getByTestId('task-schedule').count() === 1)
+await page.getByTestId('task-schedule').getByRole('button', { name: 'Cancel', exact: true }).click(); await page.waitForTimeout(200)
 
 console.log('\n— remove a saved task —')
 await page.locator('[data-testid="saved-row"]', { hasText: 'Laundry' }).click(); await page.waitForTimeout(200)

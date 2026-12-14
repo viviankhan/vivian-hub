@@ -31,6 +31,7 @@ import { startQueue, unseenCount, workingCount, readyCount, itemLabel } from '..
 import DayRail from './DayRail.jsx'
 import { aiScheduleAvailable, recurringFromTask } from '../lib/parseEvent.js'
 import FocusMode from './FocusMode.jsx'
+import StepMinutes from './StepMinutes.jsx'
 import { NestedStepEntry, NestedReuseDialog } from './NestedStepControls.jsx'
 import { nestedStepOn, pendingNestedSteps, chooseNestedReuse } from '../lib/nestedSteps.js'
 import { whatNow, stepPlanMins } from '../lib/doNow.js'
@@ -56,6 +57,7 @@ import { useLifelogVersion } from './DayNote.jsx'
 import { isMedSync } from '../lib/lifelog.js'
 import { saveTaskToSaved } from '../lib/savedTasks.js'
 import NowPlaying from './NowPlaying.jsx'
+import { shiftKey } from '../lib/timeframe.js'
 
 // Concentric-circle "focus" target, for the Focus Now button.
 function TargetIcon({ size = 13 }) {
@@ -968,7 +970,7 @@ function RoutineEditor({ routine, taskCount = 0, startMins = null, onMoveStart =
 // Unscheduled ("anytime") tasks — a day but no set time. Rendered as a compact
 // standalone list rather than on the timeline spine, since they have no place
 // on the clock. Sits at the top of the day on mobile and beside it on desktop.
-function AnytimeCard({ tasks, categories, isDoneOf, onToggle, onOpen, onManage, spotlight = null }) {
+function AnytimeCard({ tasks, categories, isDoneOf, onToggle, onOpen, onManage, onTomorrow = null, spotlight = null }) {
   if (!tasks.length) return null
   return (
     <div style={{ background:'linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.72))', border:'1px solid var(--border)', borderRadius:14, padding:'12px 14px', marginBottom:16 }}>
@@ -995,6 +997,10 @@ function AnytimeCard({ tasks, categories, isDoneOf, onToggle, onOpen, onManage, 
                   : <span style={{ color:iconColorOn(color), fontWeight:700, fontSize:15 }}>{(title || '?').charAt(0).toUpperCase()}</span>}
               </div>
               <span style={{ flex:1, minWidth:0, fontSize:14, fontWeight:600, color:isDone?'var(--muted)':'var(--text)', textDecoration:isDone?'line-through':'none', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{title}</span>
+              {!isDone && onTomorrow && task.isCommitment && (
+                <button type="button" data-testid="anytime-tomorrow" aria-label={`Move ${title} to tomorrow`} onClick={e=>{ e.stopPropagation(); onTomorrow(task) }}
+                  style={{ fontSize:11, fontWeight:700, padding:'5px 9px', minHeight:28, borderRadius:999, border:'1px solid var(--border)', background:'white', color:'var(--muted)', cursor:'pointer', flexShrink:0 }}>Tomorrow</button>
+              )}
               {!isDone && onManage && (
                 <button aria-label="Task actions" onClick={e=>{ e.stopPropagation(); onManage(task) }}
                   style={{ fontSize:14, padding:'0 2px', border:'none', background:'none', color:'#C0C6CE', cursor:'pointer', lineHeight:1, flexShrink:0 }}>···</button>
@@ -1045,7 +1051,7 @@ function OpenEndedTimerLine({ task, onEnd, busy }) {
   )
 }
 
-function TimelineBlock({ underLayer = false, stepMins = null, doneStepMs = {}, nowStep = null, subStepsMap = {}, onSubStep = null, onAddNested = null, onDragTo = null, shownMins = null, sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub, onEndOpenTimer, openTimerBusy }) {
+function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, onPlanMinutes = null, doneStepMs = {}, nowStep = null, subStepsMap = {}, onSubStep = null, onAddNested = null, onDragTo = null, shownMins = null, sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub, onEndOpenTimer, openTimerBusy }) {
   // A checklist starts open, one-off or repeating: its boxes are the point.
   const [subOpen, setSubOpen] = useState(() => (task?.subCount || 0) > 0)
   const catFound = (categories || []).find(x => x.id === task.tag)
@@ -1316,10 +1322,11 @@ function TimelineBlock({ underLayer = false, stepMins = null, doneStepMs = {}, n
                       <span style={{ display:'block', fontSize:13.5, fontWeight:650, color:'var(--text)', lineHeight:1.3, textDecoration: done ? 'line-through' : 'none' }}>{cTitle}</span>
                       <span style={{ display:'block', fontSize:10.5, color:'var(--muted)', marginTop:1 }}>
                         {c._during
-                          ? <>during this{task._dur ? ` · ${task._dur} min` : ''}{c._placeholder ? ' · shows here once it is logged' : ''}</>
+                          ? <>during this{c._placeholder && task._dur ? ` · ${task._dur} min` : ''}{c._placeholder ? ' · shows here once it is logged' : ''}</>
                           : <>meanwhile{who ? <> · <b style={{ fontWeight:700, color:'var(--text)' }}>{who}</b></> : ''}{c._dur && c._dur !== task._dur ? ` · ${c._dur} min` : ''}</>}
                       </span>
                     </span>
+                    {!c._placeholder && onOpenCompanion && <button type="button" data-testid="companion-edit-time" aria-label={`Edit time for ${cTitle}`} onClick={e=>{e.stopPropagation();onOpenCompanion(c,true)}} style={{ border:0, borderRadius:12, padding:'0 9px', minHeight:44, color:'var(--text)', background:'var(--card, #fff)', fontSize:12, fontWeight:700 }}>{c._dur > 0 ? `${c._dur} min` : 'Time'}</button>}
                     <span data-testid="companion-check" onClick={e => { e.stopPropagation(); if (!c._placeholder && onToggleCompanion) onToggleCompanion(c) }}
                       style={{ width:20, height:20, borderRadius:'50%', flexShrink:0, border:`2px solid ${c.color || color}`, background: done ? (c.color || color) : 'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
                       {done && <span style={{ color:'#fff', fontSize:11, fontWeight:700 }}>✓</span>}
@@ -1357,11 +1364,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, doneStepMs = {}, n
                     </span>
                     <span style={{ flex:1, minWidth:0, fontSize:13.5, fontWeight: isNow ? 750 : 600, color:'var(--text)', lineHeight:1.3, textDecoration:s.done?'line-through':'none' }}>{s.text}</span>
                     {s.done && doneStepMs[s.id] > 0 && <span data-testid="checklist-elapsed" title="Time recorded in Focus" style={{ fontSize:11.5, fontWeight:700, color:'var(--muted)', fontVariantNumeric:'tabular-nums' }}>{fmtLeft(doneStepMs[s.id])}</span>}
-                    {!s.done && (isNow || mins > 0) && (
-                      <span style={{ fontSize:11.5, fontWeight:700, color: isNow ? color : 'var(--muted)', fontVariantNumeric:'tabular-nums', whiteSpace:'nowrap', flexShrink:0 }}>
-                        {isNow ? 'now' : `${mins} min`}
-                      </span>
-                    )}
+                    {!s.done && onPlanMinutes && <StepMinutes label={s.text} minutes={plannedMins[s.id] ?? mins} explicit={plannedMins[s.id]} active={isNow} onSave={v=>onPlanMinutes(s.id,v)} />}
                     {onAddNested && <NestedStepEntry label={s.text} onAdd={text=>onAddNested(s.id, text)} />}
                   </div>
                   {(subStepsMap[s.id] || []).map(c => {
@@ -1375,7 +1378,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, doneStepMs = {}, n
                         </span>
                         <span style={{ flex:1, minWidth:0, fontSize:12.5, fontWeight: subNow ? 750 : 600, color:'var(--text)', lineHeight:1.3, textDecoration:c.done?'line-through':'none' }}>{c.text}</span>
                         {c.done && doneStepMs[subKey(s.id, c.id)] > 0 && <span data-testid="checklist-elapsed" title="Time recorded in Focus" style={{ fontSize:11, fontWeight:700, color:'var(--muted)', fontVariantNumeric:'tabular-nums' }}>{fmtLeft(doneStepMs[subKey(s.id, c.id)])}</span>}
-                        {subNow && <span style={{ fontSize:11, fontWeight:700, color }}>now</span>}
+                        {!c.done && onPlanMinutes && <StepMinutes label={c.text} minutes={plannedMins[subKey(s.id,c.id)]} explicit={plannedMins[subKey(s.id,c.id)]} active={subNow} onSave={v=>onPlanMinutes(subKey(s.id,c.id),v)} />}
                       </div>
                     )
                   })}
@@ -1436,7 +1439,7 @@ function NowMarker({ now, bandTint = null, bandOpacity = 0.5, outerTints = null 
   // vertical margin and carries the block's film full-bleed behind it, so the
   // blue reads as one continuous wash with just a thin "now" line over it.
   return (
-    <div style={{ position:'relative', zIndex:0, display:'flex', gap:0, alignItems:'center', margin: bandTint?0:'4px 0' }}>
+    <div data-testid="now-marker" style={{ position:'relative', zIndex:0, display:'flex', gap:0, alignItems:'center', margin: bandTint?0:'4px 0' }}>
       {bandTint && <OuterFilms tints={outerTints} />}
       {bandTint && (
         <div style={{ position:'absolute', top:0, bottom:0, left:nestLeft(outerTints), right:nestRight(outerTints), background:bandTint, opacity:bandOpacity, zIndex:-1 }} />
@@ -1621,6 +1624,27 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // navigates to any day. "Now" logic (the progress marker, current/overdue,
   // start-now) only applies when we're actually looking at today.
   const [viewDate,    setViewDate]    = useState(today)
+  const timelineRoot = useRef(null)
+  const [nowJump, setNowJump] = useState(0)
+  const pendingNowJump = useRef(false)
+  const scrollBehavior = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+  useEffect(() => {
+    if (!pendingNowJump.current || viewDate !== today) return
+    const frame = requestAnimationFrame(() => {
+      pendingNowJump.current = false
+      const root = timelineRoot.current
+      const marker = root?.querySelector('[data-now-nodule]')
+      if (marker) marker.scrollIntoView({ block:'center', inline:'nearest', behavior:scrollBehavior() })
+      // An empty day can have no rendered spine.
+      else window.scrollTo({ top:0, behavior:scrollBehavior() })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [nowJump, viewDate, today])
+  const jumpToNow = () => {
+    pendingNowJump.current = true
+    setViewDate(today)
+    setNowJump(n => n + 1)
+  }
   // Set when we arrive here from another view (holding a task on the Calendar):
   // the id of the task to reveal on the timeline, plus a nonce so landing on the
   // same task twice re-runs the reveal.
@@ -1629,6 +1653,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const [managing,    setManaging]    = useState(null)
   const [editing,     setEditing]     = useState(null)  // full commitment being edited
   const [editingRec,  setEditingRec]  = useState(null)  // recurring template being edited
+  const [editTimeOpen, setEditTimeOpen] = useState(false)
   const [editingRecDate, setEditingRecDate] = useState(null)  // which occurrence's date (for single-event edits)
   const [editingRoutine, setEditingRoutine] = useState(null)  // routine group being renamed/recolored
   const [shiftPlan,   setShiftPlan]   = useState(null)  // {pivot, rest, selected} — "start now" push chooser
@@ -2682,8 +2707,12 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const b = t && blockAt(t._mins)
     return !!b && [b, ...ancestorsOf(b)].some(x => collapsedBlockIds.has(x.id))
   }
+  // A fixed event still to come (coffee with Ann, a class) keeps its own row
+  // even inside a folded-up block or beside a longer task, so it can't be
+  // missed. Vivian, Dec 11: an event "should stay visible even when overlapped".
+  const fixedAhead = (t) => !t.isBlock && isFixed(t) && t._status !== 'done' && !(isToday && t._mins != null && t._mins + (t._dur || 0) <= now)
   const renderTasks = collapsedBlockIds.size
-    ? tasksWithStatus.filter(t => hasOpenTimer(t) || !inCollapsedBlock(t))
+    ? tasksWithStatus.filter(t => hasOpenTimer(t) || fixedAhead(t) || !inCollapsedBlock(t))
     : tasksWithStatus
   // Unscheduled ("anytime") tasks — those with a day but no set time — are
   // lifted out of the inline timeline into their own list: the top of the day
@@ -2744,13 +2773,13 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       // …and over by the time it is. Breakfast at 8:35 to 8:50 is not
       // "meanwhile" a walk that ends at 8:45: it starts near the end and runs
       // on after, so it keeps its own row (the full pill remains layered in the same lane).
-      const fits = lead && !carries && !t.isBlock && t._mins >= lead._mins && t._mins < lead._mins + lead._dur
+      const fits = lead && !carries && !t.isBlock && !fixedAhead(t) && t._mins >= lead._mins && t._mins < lead._mins + lead._dur
         && t._mins + (t._dur || 0) <= lead._mins + lead._dur
         && (t._dur || 0) <= lead._dur && (bandOf(t)?.id || null) === (bandOf(lead)?.id || null)
       if (fits) { companionsOf.get(lead.id).push(t); companionIds.add(t.id); continue }
       // Two things starting at the same minute where the second is the
       // longer one: it hosts, and the first sits inside it.
-      if (lead && !t.isBlock && t._mins === lead._mins && (t._dur || 0) > (lead._dur || 0)
+      if (lead && !t.isBlock && !fixedAhead(lead) && t._mins === lead._mins && (t._dur || 0) > (lead._dur || 0)
           && !companionsOf.get(lead.id).length && !companionsOf.has(t.id) && (bandOf(t)?.id || null) === (bandOf(lead)?.id || null)) {
         companionsOf.delete(lead.id); companionsOf.set(t.id, [lead]); companionIds.add(lead.id); lead = t
         continue
@@ -2899,6 +2928,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // the add sheet opens pre-filled from the event: saving adopts it with your
   // edits, where "+ Schedule" copies it across verbatim.
   const openImported = (row) => {
+    setEditTimeOpen(false)
     const cid = importedAdoptions[row.key]
     const c = cid ? (commitments || []).find(x => x.id === cid) : null
     if (c) { setEditing(c); return }
@@ -2995,6 +3025,32 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const subTickId = (task, stepId, subId) => `${task.id}~${stepId}/${subId}`
   const addedSubs = (task) => Object.fromEntries(Object.entries(stepTimes.subs[task.id] || {}).map(([sid, list]) => [sid,
     (list || []).filter(c => (c.text || '').trim() && nestedStepOn(c, dateKey)).map(c => ({ id: c.id, text: c.text, done: !!(todos || {})[`${dateKey}_${subTickId(task, sid, c.id)}`] }))]))
+  const editorNested = (task, day) => Object.fromEntries(Object.entries(stepTimes.subs[task.id] || {})
+    .map(([sid, list]) => [sid, (list || []).filter(c => nestedStepOn(c, day)).map(c => ({
+      ...c, done: !!(todos || {})[`${day}_${subTickId(task,sid,c.id)}`],
+    }))]))
+  const saveEditorNested = (source, originalDay, { id, day, scope, parents, draft }) => {
+    if (!parents.some(sid => (draft[sid] || []).length) && source.id === id) return
+    saveStepTimes(p => {
+      const current = p.subs[id] || {}
+      const sourceSteps = p.subs[source.id] || {}
+      const next = { ...current }
+      for (const sid of parents) {
+        // An occurrence split has a new task ID. Keep its visible sub-steps
+        // without taking them away from the old series. Date-limited items
+        // must not be promoted into a future series on a different date.
+        const inherited = source.id !== id ? (sourceSteps[sid] || [])
+          .filter(c => scope === 'future' ? (!c.day || c.reuse === 'task' || c.reuse === 'future')
+            : nestedStepOn(c, originalDay))
+          .map(c => scope === 'once' ? { ...c, day, reuse:'task' } : c) : []
+        const additions = (draft[sid] || []).map(c => ({ ...c, day, reuse: scope === 'future' ? 'future' : scope }))
+        const known = new Set((current[sid] || []).map(c=>c.id))
+        const fresh = [...inherited, ...additions].filter(c => !known.has(c.id))
+        if (fresh.length) next[sid] = [...(current[sid] || []), ...fresh]
+      }
+      return { ...p, subs: { ...p.subs, [id]:next } }
+    })
+  }
   const addNestedStep = (task, stepId, text, fromFocus = false) => {
     const clean = text.trim()
     if (!clean) return null
@@ -3119,6 +3175,17 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   })
   // Each open checklist step's minutes: the time the task has left, shared out
   // the same way Focus Now's ring does, so the rows add up to that time.
+  const plannedMinutesFor = task => stepTimes.plans?.[dateKey]?.[task.id] || {}
+  const setPlannedMinutes = (task, step, minutes) => {
+    const key = task.id
+    saveStepTimes(prev => {
+      const byTask = prev.plans?.[dateKey] || {}
+      const plan = { ...(byTask[key] || {}) }
+      if (minutes == null) delete plan[step]
+      else plan[step] = minutes
+      return { ...prev, plans: { ...prev.plans, [dateKey]: { ...byTask, [key]:plan } } }
+    })
+  }
   const stepMinsFor = (task) => {
     if (!(task.subCount > 0)) return null
     const open = task.subtasks.filter(x => !x.done)
@@ -3230,6 +3297,24 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const plan = planClashFix(items, laterId, c.withId, { walls })
     if (!plan) return null
     return movesWithCompanions(plan.moves)
+  }
+  // A one-off with a day but no time that won't happen today goes to
+  // tomorrow as it is: same length, notes and steps, still without a time.
+  // Vivian, Dec 11: items like these "should be pushed to the next day".
+  const moveToTomorrow = (t) => {
+    const from = t.date || dateKey
+    updateCommitment(t.id, { date: shiftKey(from, 1) })
+    if (pushUndo) pushUndo(`moved ${t.title || stripTimePrefix(t.label || '') || 'a task'} to tomorrow`, () => updateCommitment(t.id, { date: from }))
+  }
+  // Why a flagged task has no move to offer. "Both have fixed times" only when
+  // they both do; otherwise moving it would run into something that keeps its
+  // time, or past midnight.
+  const noMoveNote = (laterId, withId) => {
+    const holds = (id) => {
+      const x = clashItems.find(y => y.id === id), t = renderTimed.find(r => rowKey(r) === id)
+      return !!x && (x.fixed || (!!t && keepsTime(t)))
+    }
+    return holds(laterId) && holds(withId) ? 'Both have fixed times.' : 'Moving it would run into something that keeps its time.'
   }
   // Each move as the timeline knows it, with what rides inside the task.
   const movesWithCompanions = (list) => {
@@ -4383,7 +4468,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   }
   // Tapping a task opens its full detail sheet (subtasks, color, alerts).
   // Commitments open the editor; template/custom todos fall back to Manage.
-  const openTask = (task) => {
+  const openTask = (task, openTime = false) => {
+    setEditTimeOpen(openTime)
     if (task.isCommitment) {
       const c = (commitments || []).find(x => x.id === task.id)
       if (c) { setEditing(c); return }
@@ -4409,6 +4495,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // block nudged for just this day opens showing THAT moved time (like a task
   // does), so re-saving never quietly reverts today's move.
   const openContainer = (id) => {
+    setEditTimeOpen(false)
     const c = (commitments || []).find(x => x.id === id)
     if (c) { setEditing(c); return }
     const tmpl = (recurringTasks || []).find(t => t.id === id)
@@ -4566,12 +4653,13 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     if (updateCommitment) updateCommitment(id, changes, { backfillPast: true })
     setItemReminders(id, reminderMins)
     setEditing(null)
+    setEditTimeOpen(false)
     // An end on an open timer records what happened, not a request to move the rest.
     if (before?.openEndedTimer && before.openEndedTimer.endAt == null && commitment.durationMins != null) return
     // Same start, new length: what comes after it follows.
     if (before && commitment.date === dateKey && commitment.time && hhmmToMins(commitment.time) === before._mins
       && commitment.durationMins != null && Number(commitment.durationMins) !== (before._dur || 0)) {
-      followLengthChange(id, commitment.durationMins)
+      if (!editTimeOpen) followLengthChange(id, commitment.durationMins)
       return
     }
     // If this moved a routine task's time, offer to slide the rest of the
@@ -4676,7 +4764,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   }
   const showRail = viewDate <= today
   return (
-    <div className={showRail ? 'today-root has-rail' : 'today-root'}>
+    <div ref={timelineRoot} className={showRail ? 'today-root has-rail' : 'today-root'}>
       {/* The wellness day-rail: today, the mind blob rides the current time down
           the left edge and logs new moments; on a past day it stays as the
           record of that day's mood moments and status effects. */}
@@ -4880,7 +4968,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           <AnytimeCard tasks={anytimeTasks} categories={categories}
             isDoneOf={effectiveDone}
             onToggle={(t)=>syncToggle(t.id,t.label,t.tag,t.isCommitment?null:dateKey, !effectiveDone(t))}
-            onOpen={openTask} onManage={setManaging} spotlight={spotlight} />
+            onOpen={openTask} onManage={setManaging} spotlight={spotlight}
+            onTomorrow={isToday && updateCommitment ? moveToTomorrow : null} />
         </div>
       )}
       <div className={hasAnytime ? 'today-split-main' : undefined}>
@@ -5101,7 +5190,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   {header}
                   <TimelineBlock
                     task={task} categories={categories} status={task._status} now={now}
-                    stepMins={stepMinsFor(task)} doneStepMs={doneStepMsFor(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => setSubStep(task, sid, cid, next)} onAddNested={(sid, text) => addNestedStep(task, sid, text)}
+                    stepMins={stepMinsFor(task)} plannedMins={plannedMinutesFor(task)} onPlanMinutes={(sid, minutes)=>setPlannedMinutes(task,sid,minutes)} doneStepMs={doneStepMsFor(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => setSubStep(task, sid, cid, next)} onAddNested={(sid, text) => addNestedStep(task, sid, text)}
                     routineTint={historyBand?.color || r?.tint || null} filmTop filmBottom
                     outerTints={outerTintsOf(historyBand)}
                     tintOpacity={historyBand ? filmOpacity(task._mins, tEnd, historyBand) : .5}
@@ -5184,6 +5273,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
               until: clashInfo.until,
               kept: clashKeptHere,
               moves: clashKeptHere ? [] : (clashPlanFor(rowKey(task)) || []),
+              note: noMoveNote(rowKey(task), clashInfo.withId),
               onFix: (moves, scope) => applyClashFix(moves, scope),
               onKeep: () => keepClash(rowKey(task), true),
               onUnkeep: () => keepClash(rowKey(task), false),
@@ -5195,7 +5285,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                 {routineHead}
                 <TimelineBlock
                   companions={companionsOf.get(task.id) || []}
-                  onOpenCompanion={(c) => openTask(c._placeholder ? task : c)}
+                  onOpenCompanion={(c, openTime) => openTask(c._placeholder ? task : c, openTime)}
                   onToggleCompanion={(c) => syncToggle(c.id, c.label, c.tag, c.isCommitment ? null : dateKey, !effectiveDone(c))}
                   companionDone={(c) => { if (c._placeholder) return effectiveDone(task); if (effectiveDone(c)) return true; const hid = outingHost.get(c.id) || duringHost.get(c.id) || riderHost.get(c.id); const host = hid === task.id ? task : (companionsOf.get(task.id) || []).find(x => x.id === hid); return !!host && !host._placeholder && effectiveDone(host) }}
                   look={task._mins != null ? taskLook({ startMs: dayStartMs + task._mins * 60000, endMs: dayStartMs + (task._mins + (task._dur || 0)) * 60000 }, wlCheckins) : null}
@@ -5206,7 +5296,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   onEndOpenTimer={() => requestEndTimer({ ...task, date:dateKey, time:task._time, done:effectiveDone(task) })}
                   openTimerBusy={timerBusy[task.id]}
                   onDragTo={task.openEndedTimer && task.openEndedTimer.endAt == null && task.openEndedTimer.startAt <= Date.now() ? null : (mins) => dragMoveTo(task, mins)}
-                  stepMins={stepMinsFor(task)} doneStepMs={doneStepMsFor(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => setSubStep(task, sid, cid, next)} onAddNested={(sid, text) => addNestedStep(task, sid, text)}
+                  stepMins={stepMinsFor(task)} plannedMins={plannedMinutesFor(task)} onPlanMinutes={(sid, minutes)=>setPlannedMinutes(task,sid,minutes)} doneStepMs={doneStepMsFor(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => setSubStep(task, sid, cid, next)} onAddNested={(sid, text) => addNestedStep(task, sid, text)}
                   task={task} categories={categories} status={task._status} now={now}
                   routineTint={myTint} tintOpacity={inBlockId ? filmOpacity(task._mins, tEnd, blockById(inBlockId)) : 0.5} outerTints={myOuter}
                   filmTop={!prevSameRoutine && !joinHead && !routineIsBand} filmBottom={!nextSameRoutine && !joinTail}
@@ -5246,6 +5336,11 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
 
       {/* The song playing now (or just played), to rate and say how it felt. */}
       <NowPlaying song={nowSong} feels={songFeels} onRate={rateSong} />
+
+      {!fabOpen && <div className="today-jump" role="group" aria-label="Timeline navigation">
+        <button type="button" onClick={jumpToNow}>Jump to now</button>
+        <button type="button" onClick={() => window.scrollTo({ top:0, behavior:scrollBehavior() })}>Scroll to top</button>
+      </div>}
 
       {/* FAB — position lives in CSS (.today-fab) so it can lift above the
           mobile bottom bar; inline styles would otherwise override it. */}
@@ -5325,6 +5420,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         steps={(focusLive?.subtasks || []).length ? focusLive.subtasks : (focusLive ? insideSteps(focusLive) : [])}
         subSteps={focusLive ? subStepsOf(focusLive) : {}}
         runs={stepTimes.runs}
+        plannedMins={plannedMinutesFor(focusLive || focusTask)}
         taskKey={focusTask.id}
         sessionKey={pauseKeyFor(focusTask)}
         onStepDone={(sid)=>{ const t = focusLive || focusTask; if (String(sid).startsWith('in:')) { tickInside(t, sid); return } const sub = (t.subtasks||[]).find(x=>x.id===sid); if (sub && !sub.done) toggleSubtask(t, sid) }}
@@ -5365,19 +5461,23 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         categories={categories} routines={routines} templates={taskTemplates} labelModel={labelModel}
         onSave={handleAdoptEdited} onSaveRecurring={addRecurringTask} onClose={()=>setImportRow(null)}
         title="Add to my schedule"/>}
-      {addingTask&&<AddItemModal presetDate={dateKey} presetTime={addPreset?.time||''} presetDur={addPreset?.dur||null} presetCat={addPreset?.cat||''} categories={categories} routines={routines} templates={taskTemplates} labelModel={labelModel} onSave={handleAdd} onSaveRecurring={addRecurringTask} clashCheck={clashNoteFor} onClose={()=>{ setAddingTask(false); setAddPreset(null) }} title="Add to Today"/>}
+      {addingTask&&<AddItemModal onSaveNested={draft=>saveEditorNested({ id:draft.id },draft.day,draft)} presetDate={dateKey} presetTime={addPreset?.time||''} presetDur={addPreset?.dur||null} presetCat={addPreset?.cat||''} categories={categories} routines={routines} templates={taskTemplates} labelModel={labelModel} onSave={handleAdd} onSaveRecurring={addRecurringTask} clashCheck={clashNoteFor} onClose={()=>{ setAddingTask(false); setAddPreset(null) }} title="Add to Today"/>}
       {/* AI assistant: command → plan → confirm → apply. */}
       {pasterOpen&&<AiAssistant categories={categories} tasks={assistantTasks} initialView={pasterOpen}
         onView={v=>setPasterOpen(v)}
         onApply={applyAssistantActions} onClose={()=>setPasterOpen(false)} />}
-      {editing&&<AddItemModal existing={editing} categories={categories} routines={routines} clashCheck={clashNoteFor} onSave={handleSaveEdit}
+      {editing&&<AddItemModal existing={editing} openTime={editTimeOpen}
+        nestedSteps={editorNested(editing,editing.date || dateKey)}
+        onSaveNested={draft=>saveEditorNested(editing,editing.date || dateKey,draft)} categories={categories} routines={routines} clashCheck={clashNoteFor} onSave={handleSaveEdit}
         onSaveRecurring={addRecurringTask}
         onDelete={c=>{ deleteCommitment&&deleteCommitment(c.id); if (c.date === dateKey) closeGapFor(c.id) }}
         onDuplicate={c=>addCommitment&&addCommitment({ ...c, id:'c-'+Date.now(), text:(c.text||'')+' (copy)', done:false, createdAt:new Date().toISOString() })}
         onMoveToThoughts={c=>moveCommitmentToThoughts&&moveCommitmentToThoughts(c)}
         onSaveToSaved={addTaskTemplate ? (c=>saveTaskToSaved(taskTemplates, addTaskTemplate, c)) : null}
-        onClose={()=>setEditing(null)} title="Edit task"/>}
-      {editingRec&&<AddItemModal existingRecurring={editingRec} categories={categories} routines={routines} clashCheck={clashNoteFor}
+        onClose={()=>{setEditing(null);setEditTimeOpen(false)}} title="Edit task"/>}
+      {editingRec&&<AddItemModal existingRecurring={editingRec} openTime={editTimeOpen}
+        nestedSteps={editorNested(editingRec,editingRecDate || dateKey)}
+        onSaveNested={draft=>saveEditorNested(editingRec,editingRecDate || dateKey,draft)} categories={categories} routines={routines} clashCheck={clashNoteFor}
         onSaveToSaved={addTaskTemplate ? (r=>saveTaskToSaved(taskTemplates, addTaskTemplate, r)) : null}
         occurrenceDate={editingRecDate}
         onSaveOccurrence={(origDate, occ, reminderMins)=>{
@@ -5392,7 +5492,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
             moveOccurrenceForDay(pivotId, newMins)
             setEditingRec(null); setEditingRecDate(null)
             maybePromptShift(pivotId, newMins)
-            return
+            return pivotId
           }
           // A real per-occurrence content edit (new title, subtasks, per-day
           // alert, moved to another day, …) detaches: hide the series on its
@@ -5466,7 +5566,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           setEditingRec(null); setEditingRecDate(null)
         }}
         onDelete={t=>{ deleteRecurringTask&&deleteRecurringTask(t.id); setEditingRec(null); setEditingRecDate(null) }}
-        onClose={()=>{ setEditingRec(null); setEditingRecDate(null) }} title="Edit recurring task"/>}
+        onClose={()=>{ setEditingRec(null); setEditingRecDate(null); setEditTimeOpen(false) }} title="Edit recurring task"/>}
       {editingRoutine&&<RoutineEditor routine={editingRoutine}
         startMins={routineStartOnDay(editingRoutine.id)} onMoveStart={mins=>moveRoutineStart(editingRoutine.id, mins)}
         taskCount={(recurringTasks||[]).filter(t=>t.routine===editingRoutine.id).length
