@@ -7,6 +7,7 @@
   ok   timing was not changed
   ok   upcoming overlap still offers the original clash controls
   ok   an upcoming conflict is not presented as history
+  ok   the earlier plan already runs on behind the flagged one, in full color where it shows
   ok   kept nearby plans use the same readable pill without rewriting the schedule
   ok   no uncaught errors
-11 passed, 0 failed
+12 passed, 0 failed

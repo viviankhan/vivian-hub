@@ -1,0 +1,2 @@
+ok: overlapping pills keep their color and show the layering
+ok: moving the Morning routine later offers Walk Prince too

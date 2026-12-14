@@ -65,7 +65,7 @@
 
 — two events that partly overlap —
   ok   the lab run is flagged as starting before the reception ends
-  ok   and nothing runs on beside it until she keeps both
+  ok   the reception’s pill runs on behind the flagged lab run
   ok   the reception’s pill stops where the lab run starts
   ok   and the lab run’s pill is its whole five hours
   ok   only the earlier task paints a layered pill
@@ -81,7 +81,9 @@
 — an earlier task continues beneath the next container —
   ok   the earlier task keeps one continuous pill
   ok   the pill is translucent, noninteractive and under the container film
-  ok   the continuation rounds off where the original task ends partway through the block
+  FAIL the continuation reaches into the block and rounds off there 
+        got  false 
+        want true
   ok   its own displayed clock window is unchanged
   ok   the block still displays its full window
   ok   the block menu can still be tapped above the pill
@@ -90,4 +92,4 @@
   ok   drawing the continuation did not change scheduled records
   ok   no uncaught errors
 
-73 passed, 0 failed
+72 passed, 1 failed
