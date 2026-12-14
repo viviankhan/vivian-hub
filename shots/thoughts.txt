@@ -18,21 +18,21 @@ Call log:
       - element is visible, enabled and stable
       - scrolling into view if needed
       - done scrolling
-      - <div>…</div> from <div>…</div> subtree intercepts pointer events
+      - <div class="photo-row thought-photos">…</div> from <div>…</div> subtree intercepts pointer events
     - retrying click action
     - waiting 20ms
     2 × waiting for element to be visible, enabled and stable
       - element is visible, enabled and stable
       - scrolling into view if needed
       - done scrolling
-      - <div>…</div> from <div>…</div> subtree intercepts pointer events
+      - <div class="photo-row thought-photos">…</div> from <div>…</div> subtree intercepts pointer events
     - retrying click action
       - waiting 100ms
     56 × waiting for element to be visible, enabled and stable
        - element is visible, enabled and stable
        - scrolling into view if needed
        - done scrolling
-       - <div>…</div> from <div>…</div> subtree intercepts pointer events
+       - <div class="photo-row thought-photos">…</div> from <div>…</div> subtree intercepts pointer events
      - retrying click action
        - waiting 500ms
 
@@ -45,21 +45,21 @@ Call log:
     '      - element is visible, enabled and stable',
     '      - scrolling into view if needed',
     '      - done scrolling',
-    '      - <div>…</div> from <div>…</div> subtree intercepts pointer events',
+    '      - <div class="photo-row thought-photos">…</div> from <div>…</div> subtree intercepts pointer events',
     '    - retrying click action',
     '    - waiting 20ms',
     '    2 × waiting for element to be visible, enabled and stable',
     '      - element is visible, enabled and stable',
     '      - scrolling into view if needed',
     '      - done scrolling',
-    '      - <div>…</div> from <div>…</div> subtree intercepts pointer events',
+    '      - <div class="photo-row thought-photos">…</div> from <div>…</div> subtree intercepts pointer events',
     '    - retrying click action',
     '      - waiting 100ms',
     '    56 × waiting for element to be visible, enabled and stable',
     '       - element is visible, enabled and stable',
     '       - scrolling into view if needed',
     '       - done scrolling',
-    '       - <div>…</div> from <div>…</div> subtree intercepts pointer events',
+    '       - <div class="photo-row thought-photos">…</div> from <div>…</div> subtree intercepts pointer events',
     '     - retrying click action',
     '       - waiting 500ms'
   ],

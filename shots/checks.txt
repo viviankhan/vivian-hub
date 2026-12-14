@@ -12,7 +12,7 @@ PASS dayrail
 PASS dragPill
 PASS duet
 FAIL during
-PASS evening
+FAIL evening
 FAIL extraSlots
 FAIL fixedShift
 PASS focusCompletionBadge
@@ -49,7 +49,7 @@ PASS savedTasks
 PASS seriesTime
 PASS shiftChoices
 PASS shiftFeedback
-FAIL sleepBand
+PASS sleepBand
 PASS sleepSchedule
 PASS spreadOut
 PASS stepMinutes
