@@ -102,6 +102,8 @@ function seed({ homeAt = null } = {}) {
         'c-work': { block: true },
         'c-ann': { fixed: true },
         'c-class': { fixed: true },
+        // Dinner is flexible (her setting), so the first-load guess from "quiz" doesn't pin it.
+        'c-dinner': { fixed: false },
       } },
     ],
   }
