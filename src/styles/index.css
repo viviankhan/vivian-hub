@@ -3024,13 +3024,13 @@ html.line-holding, html.line-holding * { -webkit-user-select: none; user-select:
 .check-in-perspectives button.on { background: var(--forest); color: var(--green-light); }
 .med-check-in { z-index: 710; }
 
-/* Keep the timeline shortcuts reachable after scrolling a long day, without
-   covering the existing More and Add task buttons. */
-.today-jump { position:fixed; right:24px; bottom:141px; z-index:98; display:flex; gap:6px; }
-.today-jump button { min-height:44px; padding:0 10px; border:0; border-radius:24px;
-  background:var(--cream); color:var(--text); box-shadow:0 2px 10px rgba(0,0,0,.18);
-  font:700 12px/1.2 'DM Sans', sans-serif; cursor:pointer; }
-.today-jump button:focus-visible { outline:2px solid var(--teal); outline-offset:2px; }
-@media (max-width:768px) {
-  .today-jump { right:18px; bottom:calc(205px + env(safe-area-inset-bottom)); }
-}
+/* Only show navigation inside the existing More menu. Keep touch targets
+   generous without covering the timeline when More is closed. */
+.today-fab-navigation { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:5px;
+  max-width:calc(100vw - 48px); padding:3px; border-radius:18px; background:var(--cream);
+  box-shadow:0 3px 14px rgba(0,0,0,.16); }
+.today-fab-navigation button { min-height:44px; padding:0 10px; border:0; border-radius:14px;
+  background:transparent; color:var(--text); font:700 12px/1.2 'DM Sans', sans-serif;
+  cursor:pointer; touch-action:manipulation; }
+.today-fab-navigation button:hover { background:rgba(127,127,127,.12); }
+.today-fab-navigation button:focus-visible { outline:2px solid var(--teal); outline-offset:1px; }

@@ -5308,11 +5308,6 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       {/* The song playing now (or just played), to rate and say how it felt. */}
       <NowPlaying song={nowSong} feels={songFeels} onRate={rateSong} />
 
-      {!fabOpen && <div className="today-jump" role="group" aria-label="Timeline navigation">
-        <button type="button" onClick={jumpToNow}>Jump to now</button>
-        <button type="button" onClick={() => window.scrollTo({ top:0, behavior:scrollBehavior() })}>Scroll to top</button>
-      </div>}
-
       {/* FAB — position lives in CSS (.today-fab) so it can lift above the
           mobile bottom bar; inline styles would otherwise override it. */}
       <button onClick={()=>setAddingTask(true)} className="today-fab"
@@ -5322,18 +5317,22 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         +
       </button>
       {/* One "more" button above the +, not three loose ones. Tap it and the
-          rest fan out with their names: saved tasks, the thought journal, the
-          assistant. It carries the assistant's badge while folded. */}
+          rest fan out with their names: Timeline navigation, saved tasks,
+          the thought journal, and the assistant. It carries the assistant's badge while folded. */}
       {fabOpen && <div onClick={()=>setFabOpen(false)} style={{ position:'fixed', inset:0, zIndex:99 }} />}
       <div className={`today-fab-menu${fabOpen ? ' open' : ''}`}>
         <button onClick={()=>setFabOpen(v=>!v)} className={`today-fab-more${!fabOpen && workingCount(queueItems) ? ' working' : ''}`}
-          title="More" aria-label={fabOpen ? 'Close' : 'More: saved tasks, journal, assistant'} aria-expanded={fabOpen} data-testid="fab-more">
+          title="More" aria-label={fabOpen ? 'Close' : 'More Timeline actions'} aria-expanded={fabOpen} data-testid="fab-more">
           <span style={{ display:'block', transform: fabOpen ? 'rotate(45deg)' : 'none', transition:'transform .15s', fontSize:20, lineHeight:1 }}>{fabOpen ? '+' : '⋯'}</span>
           {!fabOpen && aiScheduleAvailable && readyCount(queueItems) > 0 && (
             <span data-testid="assistant-badge" className={unseenCount(queueItems) ? 'aq-badge new' : 'aq-badge'}>{readyCount(queueItems)}</span>
           )}
         </button>
         {fabOpen && (<>
+          <div className="today-fab-navigation" role="group" aria-label="Timeline navigation">
+            <button type="button" onClick={()=>{ setFabOpen(false); jumpToNow() }}>Jump to now</button>
+            <button type="button" onClick={()=>{ setFabOpen(false); window.scrollTo({ top:0, behavior:scrollBehavior() }) }}>Scroll to top</button>
+          </div>
           <button onClick={()=>{ setFabOpen(false); setSavedOpen(true) }} className="today-fab-item" title="Saved tasks" aria-label="Saved tasks" data-testid="saved-open"
             style={{ background:'linear-gradient(135deg,#BFE3D0,#A9CFEE)' }}><InlineIcon id="clipboard" size={18} />Saved tasks</button>
           <button onClick={()=>{ setFabOpen(false); setJournalOpen(true) }} className="today-fab-item" title="Thought journal" aria-label="Thought journal"
