@@ -1,2 +1,4 @@
 ok: overlapping pills keep their color and show the layering
 ok: moving the Morning routine later offers Walk Prince too
+ok: moving Rise and Shine offers the Morning routine and consumes only the buffer it needs
+ok: After Work keeps the edited start through reload even with recorded departure

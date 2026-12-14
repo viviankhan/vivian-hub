@@ -26,11 +26,11 @@ PASS inboxFolder
 PASS inboxTasks
 PASS journalDraft
 PASS labels
-PASS layers
+FAIL layers
 PASS locationInbox
 PASS mcatSnapshot
 PASS medCheck
-PASS mindWatch
+FAIL mindWatch
 PASS nestedSteps
 PASS nestedWalk
 PASS nowPlaying
@@ -43,6 +43,7 @@ PASS patterns
 PASS reminders
 PASS rideHome
 FAIL rollover
+FAIL saveReceipt
 PASS savedDone
 PASS savedFolders
 PASS savedTasks

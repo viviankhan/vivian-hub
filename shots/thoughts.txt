@@ -5,64 +5,19 @@
   ok   the image is stored in a row of its own
   ok   its thumbnail shows on the note
   ok   a photo can be added to an existing note
+  ok   tapping a photo opens it full size
+
+— folders —
 node:internal/modules/run_main:123
     triggerUncaughtException(
     ^
 
 locator.click: Timeout 30000ms exceeded.
 Call log:
-  - waiting for locator('.thought-photos img').first()
-    - locator resolved to <img alt="" src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQA…/>
-  - attempting click action
-    2 × waiting for element to be visible, enabled and stable
-      - element is visible, enabled and stable
-      - scrolling into view if needed
-      - done scrolling
-      - <div class="photo-row thought-photos">…</div> from <div>…</div> subtree intercepts pointer events
-    - retrying click action
-    - waiting 20ms
-    2 × waiting for element to be visible, enabled and stable
-      - element is visible, enabled and stable
-      - scrolling into view if needed
-      - done scrolling
-      - <div class="photo-row thought-photos">…</div> from <div>…</div> subtree intercepts pointer events
-    - retrying click action
-      - waiting 100ms
-    56 × waiting for element to be visible, enabled and stable
-       - element is visible, enabled and stable
-       - scrolling into view if needed
-       - done scrolling
-       - <div class="photo-row thought-photos">…</div> from <div>…</div> subtree intercepts pointer events
-     - retrying click action
-       - waiting 500ms
+  - waiting for getByText('📁 New folder')
 
-    at /home/runner/work/vivian-hub/vivian-hub/tests/thoughts.browser.test.mjs:63:53 {
-  log: [
-    "  - waiting for locator('.thought-photos img').first()",
-    '    - locator resolved to <img alt="" src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQA…/>',
-    '  - attempting click action',
-    '    2 × waiting for element to be visible, enabled and stable',
-    '      - element is visible, enabled and stable',
-    '      - scrolling into view if needed',
-    '      - done scrolling',
-    '      - <div class="photo-row thought-photos">…</div> from <div>…</div> subtree intercepts pointer events',
-    '    - retrying click action',
-    '    - waiting 20ms',
-    '    2 × waiting for element to be visible, enabled and stable',
-    '      - element is visible, enabled and stable',
-    '      - scrolling into view if needed',
-    '      - done scrolling',
-    '      - <div class="photo-row thought-photos">…</div> from <div>…</div> subtree intercepts pointer events',
-    '    - retrying click action',
-    '      - waiting 100ms',
-    '    56 × waiting for element to be visible, enabled and stable',
-    '       - element is visible, enabled and stable',
-    '       - scrolling into view if needed',
-    '       - done scrolling',
-    '       - <div class="photo-row thought-photos">…</div> from <div>…</div> subtree intercepts pointer events',
-    '     - retrying click action',
-    '       - waiting 500ms'
-  ],
+    at /home/runner/work/vivian-hub/vivian-hub/tests/thoughts.browser.test.mjs:72:41 {
+  log: [ "  - waiting for getByText('📁 New folder')" ],
   name: 'TimeoutError'
 }
 
