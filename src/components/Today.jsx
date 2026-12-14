@@ -1,14 +1,16 @@
-import { sleepBandRecord } from '../lib/sleep.js'
+import ShiftChooser from './ShiftChooser.jsx'
+import { occurrenceOnlyMovedTime } from '../lib/occurrenceEdit.js'
+import { sleepBandRecord, sleepBandWindow } from '../lib/sleep.js'
 import { currentOpenTimer, finishOpenTimer } from '../lib/openEndedTask.js'
 import { Fragment, useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { recurringOccurrencesForDate, taskSegments, occKey, recurringActiveOn, splitTimePrefix } from '../lib/occurrences.js'
+import { recurringOccurrencesForDate, taskSegments, occKey, splitTimePrefix } from '../lib/occurrences.js'
 import { seriesTasksForAssistant, seriesActionEffect, parseOccTaskId } from '../lib/assistantSeries.js'
 import TaskSchedule from './TaskSchedule.jsx'
 import { Icon, InlineIcon } from './IconPicker.jsx'
 import SavedTasks from './SavedTasks.jsx'
 import { useInboxTasks, inboxActions } from '../lib/inboxTasks.js'
-import { iconColorOn, suggestGlyph, shownIconFor } from '../lib/glyphs.jsx'
+import { iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
 import { bloomBurst } from '../lib/bloom.js'
 import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
@@ -39,7 +41,7 @@ import { whatNow, stepPlanMins } from '../lib/doNow.js'
 import { focusSession } from './FocusSteps.jsx'
 import { deepForWhite } from '../lib/focusColor.js'
 import { getStepTimes, setStepTimes, getStudyTimes, setStudyTimes, STEP_TIMES_EVENT } from '../lib/storage.js'
-import { addRun, usualTotalMins, timeLeft, stepTime, fmtLeft, subKey } from '../lib/stepTimer.js'
+import { addRun, putStudyTime, usualTotalMins, timeLeft, stepTime, fmtLeft, subKey } from '../lib/stepTimer.js'
 import TimeField from './TimeField.jsx'
 import { setItemReminders, notifyAssistantReady } from '../lib/notifications.js'
 import CalendarLegend from './CalendarLegend.jsx'
@@ -80,6 +82,8 @@ const TAGS = ['class','lab','career','health','fitness','personal','urgent','sle
 // Evening plans that never wait for you to get off work: work itself, plans
 // with friends, and sleep (see "Your evening waits" in Today).
 const EVENING_STAYS_TAGS = new Set(['career','social','sleep'])
+// Repeating evening tasks that stay put while Work runs over: they set bedtime.
+const REPEAT_STAYS = /\b(meds?|medications?|pills?|vitamins?|wind\s*down|bed\s*time|go to bed|sleep|after\s*work)\b/i
 // The longest a located block (Work) keeps running past its planned end while
 // no check-in says you've left.
 const STAY_LATE_CAP_MINS = 4 * 60
@@ -249,105 +253,6 @@ function ShiftToast({ result, onClose }) {
 // Lets you pick which later tasks get pushed down to make room. Tasks are
 // grouped by their routine, so you can shift just "the rest of this routine"
 // with one tap, or reach across the day and pick specific ones.
-function ShiftChooser({ plan, routines = [], onApply, onCancel }) {
-  const [sel, setSel] = useState(() => new Set())
-  const [chooseSome, setChooseSome] = useState(false)
-  const ids = plan.rest.map(t => t.id)
-  const allOn = ids.length > 0 && ids.every(id => sel.has(id))
-  const toggle = (id) => setSel(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
-  const setMany = (groupIds, on) => setSel(s => { const n = new Set(s); groupIds.forEach(id => on ? n.add(id) : n.delete(id)); return n })
-  const pivotTitle = plan.pivot.title || stripTimePrefix(plan.pivot.label)
-  // Two modes share this chooser: 'delta' (you changed a task's time — slide the
-  // rest along by the same amount) and the default Start-now packing.
-  const isDelta = plan.mode === 'delta'
-  const deltaMins = Math.abs(plan.delta || 0)
-  const deltaLabel = deltaMins >= 60
-    ? `${Math.floor(deltaMins/60)}h${deltaMins%60 ? ' '+(deltaMins%60)+'m' : ''}`
-    : `${deltaMins}m`
-  const dir = (plan.delta || 0) >= 0 ? 'later' : 'earlier'
-  const heading = 'Shift other tasks?'
-  const subhead = plan.startsNow
-    ? `Start “${pivotTitle}” now. Choose what to do with the other flexible items.`
-    : `The change to “${pivotTitle}” won’t move other items unless you choose to shift them.`
-  const optionStyle = {minHeight:44,padding:'10px 13px',borderRadius:12,border:'1px solid var(--border)',background:'white',color:'var(--text)',fontWeight:700,cursor:'pointer',fontFamily:'DM Sans,sans-serif'}
-
-  // Bucket the tasks by routine, preserving each group's earliest time so the
-  // groups read top-to-bottom in day order. Tasks with no routine fall into a
-  // trailing "Other" group.
-  const rMap = new Map(routines.map(r => [r.id, r]))
-  const groups = []
-  const byKey = new Map()
-  for (const t of plan.rest) {
-    const key = (t.routine && rMap.has(t.routine)) ? t.routine : '__none'
-    let g = byKey.get(key)
-    if (!g) { g = { key, routine: rMap.get(key) || null, tasks: [] }; byKey.set(key, g); groups.push(g) }
-    g.tasks.push(t)
-  }
-
-  return (
-    <div onClick={onCancel} style={{position:'fixed',inset:0,background:'rgba(0,0,0,.5)',zIndex:950,display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
-      <div role="dialog" aria-modal="true" aria-label={heading} data-testid="shift-choice" onClick={e=>e.stopPropagation()}
-        onKeyDown={e=>{ if (e.key === 'Escape') onCancel() }}
-        style={{background:'white',borderRadius:18,width:'100%',maxWidth:400,maxHeight:'86vh',overflowY:'auto',boxShadow:'0 24px 64px rgba(0,0,0,.3)',padding:20}}>
-        <div className="serif" style={{fontSize:18,fontWeight:600,color:'var(--text)',marginBottom:3}}>{heading}</div>
-        <div style={{fontSize:12.5,color:'var(--muted)',marginBottom:14}}>{subhead}</div>
-        {!chooseSome ? (
-          <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
-            <button type="button" style={optionStyle} onClick={()=>onApply(ids)}>Shift all</button>
-            <button type="button" style={optionStyle} onClick={()=>setChooseSome(true)}>Shift some</button>
-            <button type="button" style={optionStyle} onClick={()=>onApply([])}>Shift none</button>
-          </div>
-        ) : <>
-        <div style={{fontSize:12,color:'var(--muted)',marginBottom:8}}>
-          {isDelta && deltaMins > 0 ? `Shift checked items ${deltaLabel} ${dir}. ` : ''}
-          Unchecked items stay put.
-        </div>
-        <button type="button" onClick={()=>setSel(allOn ? new Set() : new Set(ids))}
-          style={{fontSize:11,padding:'5px 12px',borderRadius:16,border:'1px solid var(--border)',background:'white',color:'var(--teal)',fontWeight:600,cursor:'pointer',fontFamily:'DM Sans,sans-serif',marginBottom:12}}>
-          {allOn ? 'Deselect all' : 'Select all'}
-        </button>
-        <div style={{display:'flex',flexDirection:'column',gap:14,marginBottom:16}}>
-          {groups.map(g=>{
-            const gids = g.tasks.map(t=>t.id)
-            const gAllOn = gids.every(id=>sel.has(id))
-            const tint = g.routine?.tint || 'var(--muted)'
-            return (
-              <div key={g.key}>
-                <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:4,paddingBottom:4,borderBottom:'1px solid #F1EDF2'}}>
-                  <span style={{width:9,height:9,borderRadius:'50%',background:tint,flexShrink:0}} />
-                  <span style={{flex:1,minWidth:0,fontSize:11,fontWeight:700,letterSpacing:.6,textTransform:'uppercase',color:'var(--muted)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{g.routine ? g.routine.name : 'Other tasks'}</span>
-                  <button onClick={()=>setMany(gids, !gAllOn)}
-                    style={{fontSize:10.5,fontWeight:700,letterSpacing:.3,border:'none',background:'none',cursor:'pointer',color:'var(--teal)',padding:0,whiteSpace:'nowrap'}}>
-                    {gAllOn ? 'Clear' : 'Select all'}
-                  </button>
-                </div>
-                {g.tasks.map(t=>{
-                  const on = sel.has(t.id)
-                  const isDone = plan.doneIds?.has(t.id)
-                  const title = t.title || stripTimePrefix(t.label)
-                  return (
-                    <label key={t.id} style={{display:'flex',alignItems:'center',gap:11,padding:'8px 4px',minHeight:44,cursor:'pointer'}}>
-                      <input type="checkbox" checked={on} onChange={()=>toggle(t.id)} style={{width:20,height:20,flexShrink:0,accentColor:'var(--teal)'}} />
-                      <span style={{fontSize:12,color:'var(--muted)',minWidth:64,fontVariantNumeric:'tabular-nums'}}>{fmtTimeLabel(t._mins)}</span>
-                      <span style={{flex:1,minWidth:0,fontSize:14,color:'var(--text)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{title}</span>
-                      {isDone && <span style={{fontSize:10,color:'var(--muted)',letterSpacing:.5,textTransform:'uppercase',fontWeight:600,flexShrink:0}}>done</span>}
-                    </label>
-                  )
-                })}
-              </div>
-            )
-          })}
-        </div>
-        <div style={{display:'flex',gap:8}}>
-          <button type="button" style={optionStyle} onClick={()=>onApply([...sel])}>{sel.size ? `Shift selected (${sel.size})` : 'Shift none'}</button>
-          <button type="button" style={optionStyle} onClick={()=>setChooseSome(false)}>Back</button>
-        </div>
-        </>}
-      </div>
-    </div>
-  )
-}
-
 // ── Timeline task block ────────────────────────────────────────
 // Strip a leading "9:30 AM — " time prefix so the title reads cleanly (the
 // time is shown separately on a timeline).
@@ -362,28 +267,6 @@ function stripTimePrefix(label) {
 // stays conservative: it only returns true when every content field matches the
 // template, and treats an auto-suggested icon (derived from the title) as "no
 // change" so an icon-less routine step isn't detached for no reason.
-function occurrenceOnlyMovedTime(tmpl, occ, reminderMins) {
-  if (reminderMins != null) return false                 // a per-day alert needs a real item id
-  // Time blocks don't read the day-local time override (they're rendered from a
-  // separate list), and an "end time" change wouldn't fit a start-only override
-  // anyway — so a single-day block edit must detach, never day-move.
-  if (occ.block || tmpl.block) return false
-  const baseTitle = stripTimePrefix(tmpl.label ?? tmpl.text ?? '')
-  const baseIcon  = tmpl.icon || suggestGlyph(baseTitle) || ''
-  const sameCats  = JSON.stringify(occ.cats || []) === JSON.stringify(tmpl.cat ? [tmpl.cat] : [])
-  const locOf = (l) => (l && typeof l.lat === 'number') ? { lat:+l.lat.toFixed(6), lng:+l.lng.toFixed(6), name:(l.name||'') } : null
-  const sameLoc = JSON.stringify(locOf(occ.location)) === JSON.stringify(locOf(tmpl.location))
-  return (
-    (occ.text || '') === baseTitle &&
-    (occ.description || '') === (tmpl.note || '') &&
-    (occ.durationMins || null) === (tmpl.durationMins || null) &&
-    (occ.color || '') === (tmpl.color || '') &&
-    (occ.icon || '') === baseIcon &&
-    !!occ.block === !!tmpl.block &&
-    (occ.subtasks?.length || 0) === 0 &&
-    sameCats && sameLoc
-  )
-}
 function hhmmToMins(t) {
   if (!t) return null
   const [h, m] = t.split(':').map(Number)
@@ -612,13 +495,13 @@ function BandCheck({ checked, color, onToggle }) {
 }
 // A block is a big area with words on it: its mood tint is gentler than a pill's.
 const BAND_VEIL = 0.5
-function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = false, menu = [], look = null, layers = null, nowAt = null, sleepRecord = null, sourceOverlapMins = 0 }) {
+function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = false, menu = [], look = null, layers = null, nowAt = null, sleepRecord = null, sleepPlanned = true, sourceOverlapMins = 0 }) {
   // A block is often drawn in several pieces (one per task inside it). Drips
   // hang only off its real bottom edge, never off each piece.
   const bandShape = look?.shape === 'drippy' ? (seg.roundBottom ? 'drippy' : null) : (look?.shape || null)
   const label = (seg.label || 'Block').toUpperCase()
   const sleepNote = sleepRecord && <div data-testid="sleep-band-record" style={{ margin:'0 12px 6px 100px', color:'var(--muted)', fontSize:11 }}>{sleepRecord}</div>
-  const planned = sleepRecord ? 'Plan · ' : ''
+  const planned = sleepRecord && sleepPlanned ? 'Plan · ' : ''
   // Collapsed: one compact row standing in for the whole block + its tasks.
   if (seg.collapsed) {
     const done = onToggle ? checked : !!seg.done
@@ -1716,7 +1599,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // Now on the task Do this now points to.
   const [doNowOpen,   setDoNowOpen]   = useState(() => { try { return new URLSearchParams(window.location.search).get('now') === '1' } catch { return false } })
   // Focus Now step times and sub-steps (lib/stepTimer.js), synced.
-  const [stepTimes, setStepTimesState] = useState({ runs: [], subs: {} })
+  const [stepTimes, setStepTimesState] = useState({ runs: [], subs: {}, manualChecks: {} })
   useEffect(() => { let live = true; getStepTimes().then(v => { if (live) setStepTimesState(v) }).catch(() => {}); return () => { live = false } }, [])
   // A sub-step the to-do catcher moved out (lib/useTodoCatcher.js), or put back.
   useEffect(() => {
@@ -2077,6 +1960,14 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       keep.dupes = [...(keep.dupes || []), drop.id, ...(drop.dupes || [])]
       blocks[i] = keep; blocks.splice(j, 1)
     }
+  }
+  // The Sleep band follows what you recorded for that night (lib/sleep.js):
+  // the bedtime you logged or when you saved Goodnight, and the wake-up you
+  // logged. With nothing recorded it stays where it was planned.
+  for (const b of blocks) {
+    if (!isSleepItem(b)) continue
+    const w = sleepBandWindow(b, b.start < 720 ? addDays(dateKey, -1) : dateKey, nights, sleepBadges, new Date(dateKey + 'T00:00:00').getTime())
+    if (w) { b.start = w.start; b.end = w.end; b.plannedEnd = w.end; b.sleepRecorded = true }
   }
   // You left work, by what your phone logged: a car or bus ride from your
   // check-ins, well into the workday, with no tap to leave. Work ends when
@@ -3185,8 +3076,9 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     if (!x || !x.c._during) return
     const hm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
     const at = run.at || Date.now()
-    const entry = { name: x.title, start: hm(at - run.ms), end: hm(at), mins: Math.round(run.ms / 60000), host: host.title || stripTimePrefix(host.label || ''), at }
-    getStudyTimes().then(all => setStudyTimes({ ...all, [dateKey]: [...(all[dateKey] || []), entry] })).catch(() => {})
+    const startAt = Number.isFinite(run.observedStartAt) ? run.observedStartAt : null
+    const entry = { id: JSON.stringify([host.id, run.step]), name: x.title, start: startAt == null ? '' : hm(startAt), end: hm(at), mins: Math.round(run.ms / 60000), activeMs: run.ms, startAt, host: host.title || stripTimePrefix(host.label || ''), at }
+    getStudyTimes().then(all => setStudyTimes({ ...all, [dateKey]: putStudyTime(all[dateKey], entry) })).catch(() => {})
   }
   // Today as one line for Do this now: the timed tasks (not the blocks that
   // hold them, not the ones drawn inside another task), each with its
@@ -3265,10 +3157,27 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     }
     return byTask
   }, [stepTimes.runs, dateKey])
-  const doneStepMsFor = (task) => ({
-    ...Object.fromEntries(Object.entries(recordedStepMs[task.id] || {}).map(([key, run]) => [key, run.ms])),
-    ...focusSession(pauseKeyFor(task))?.done,
-  })
+  const doneStepMsFor = (task) => {
+    const synced = recordedStepMs[task.id] || {}
+    const local = focusSession(pauseKeyFor(task))
+    const manual = stepTimes.manualChecks?.[dateKey]?.[task.id] || {}
+    return Object.fromEntries([...new Set([...Object.keys(synced), ...Object.keys(local?.done || {})])].map(key => {
+      const run = synced[key]
+      const localAt = local?.doneAt?.[key] || 0
+      const fromLocal = local?.done?.[key] > 0 && (!run || localAt > (run.at || 0))
+      const at = fromLocal ? localAt : run?.at || 0
+      return [key, manual[key] != null && manual[key] >= at ? 0 : fromLocal ? local.done[key] : run?.ms]
+    }))
+  }
+  // A timeline checkbox isn't a timing measurement. Keep old runs as history,
+  // but stop attributing their duration to this manually changed checkmark.
+  const markManualCheck = (task, key) => {
+    const at = Date.now()
+    saveStepTimes(prev => {
+      const day = prev.manualChecks?.[dateKey] || {}
+      return { ...prev, manualChecks: { ...prev.manualChecks, [dateKey]: { ...day, [task.id]: { ...day[task.id], [key]: at } } } }
+    })
+  }
   const nowInsertIdx = (isToday && !hasCurrent) ? renderTimed.findIndex(t=>t._mins!==null&&t._mins>now) : -1
   // When nothing is in progress, you're on a break — so the very next task that
   // hasn't started yet gets a "Start now" button, letting you pull it forward
@@ -4021,6 +3930,15 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   //    The rest stay in Saved tasks.
   // Stays put: fixed things, plans with people, and work, social or sleep items
   // (the same ones the Left work? card leaves where they are).
+  // Today's copy of a repeating task that comes off the day while Work runs
+  // over: the same name, length, look and category, waiting with no time.
+  const parkedCopyOf = (t, parked) => ({
+    id: 'aw-' + (t.recurringId || t.id) + '-' + dateKey,
+    text: String(t.title || t.label || t.text || '').replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)\s*(?:—\s*)?/i, '').trim(),
+    date: dateKey, time: null, durationMins: t._dur || t.durationMins || null,
+    ...(t.tag || t.cat ? { cat: t.tag || t.cat } : {}), ...(t.icon ? { icon: t.icon } : {}), ...(t.color ? { color: t.color } : {}),
+    done: false,
+  })
   const pinnedForEvening = (t) => isFixed(t) || !!(t.person && String(t.person).trim()) || EVENING_STAYS_TAGS.has(t.tag)
   const isTripRow = (t) => COMMUTE_WORDS.test(t.title || stripTimePrefix(t.label || '') || t.text || '')
   const lastStop = (() => {
@@ -4051,12 +3969,23 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     for (const b of workBlocks) {
       if (!b.overrun || !workRunsOver(b) || homeSince != null) continue
       for (const t of tasksWithStatus) {
-        if (!t.isCommitment || t._slot || t._mins == null || t._mins < b.plannedEnd) continue
+        // Repeating ones come off too, except the bedtime anchors (meds, Wind
+        // down, sleep) and the After Work band itself.
+        const repeating = !t.isCommitment && t.isRecurring && !REPEAT_STAYS.test(t.title || stripTimePrefix(t.label || '') || '')
+        if ((!t.isCommitment && !repeating) || t._slot || t._mins == null || t._mins < b.plannedEnd) continue
         if (blocks.some(x => x.id === t.id) || pinnedForEvening(t) || isTripRow(t) || tickedByHand(t)) continue
         const k = 'park:' + dateKey + ':' + t.id
         if (seen.has(k)) continue
         seen.add(k)
-        updateCommitment(t.id, { time: null, parked: { date: dateKey, time: minsToHHMM(t._mins), at: new Date().toISOString() } })
+        const parked = { date: dateKey, time: minsToHHMM(t._mins), at: new Date().toISOString() }
+        if (!repeating) { updateCommitment(t.id, { time: null, parked }); continue }
+        // A repeating task: today's one comes off the day and a one-off copy
+        // waits in Saved tasks with the rest, so the other days keep theirs.
+        if (!addCommitment || !skipRecurringOccurrence) continue
+        const copy = parkedCopyOf(t, parked)
+        if ((commitments || []).some(c => c.id === copy.id)) continue   // another device got there first
+        skipRecurringOccurrence(t.recurringId || t.id, dateKey, { silent: true })
+        Promise.resolve(addCommitment(copy, { silent: true })).then(made => { if (made) updateCommitment(made.id, { parked }) })
       }
     }
     // 2. Home: put back what fits before bed.
@@ -4146,7 +4075,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const start = block?.plannedStart ?? row._mins
     const duration = block?.plannedEnd != null ? block.plannedEnd - start : row._dur
     const result = manualScheduleShift(slideItems(null, true), {
-      pivot:{ id, mins:start, dur:duration, title:row.title, label:row.label, isBlock:!!block || !!row.isBlock },
+      pivot:{ id, mins:start, dur:duration, title:row.title, label:row.label, isBlock:!!block || !!row.isBlock, fixed:keepsManualTime(row) },
       newMins, newDuration, newId, nowMins:isToday ? now : null,
     })
     if (result) offerShiftChoices(row, result.delta, result.targets, { manual:true })
@@ -4733,9 +4662,6 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       })) === false) return
       if (template && skipRecurringOccurrence) {
         skipRecurringOccurrence(template.id, dateKey)
-        if (date !== dateKey && recurringActiveOn(template, date) && !(recurringExceptions || {})[occKey(template.id, date)]) {
-          skipRecurringOccurrence(template.id, date)
-        }
       } else {
         setDeleted(prev => {
           const next = [...new Set([...prev, task.id])]
@@ -5101,6 +5027,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           const bandId = 'blk-'+s.bid
           const bb = (seg, controls) => <BlockBand key={'seg-'+seg.id} seg={seg}
             sleepRecord={seg.label && isSleepItem(b) ? sleepBandRecord(b.start < 720 ? addDays(dateKey, -1) : dateKey, nights, sleepBadges) : null}
+            sleepPlanned={!b?.sleepRecorded}
             sourceOverlapMins={b?.auto && seg.start === b.start && blocks.some(next => next.start > b.start && next.start < (b.ownEnd ?? b.end) && !relatedBlocks(b, next)) ? (b.ownEnd ?? b.end) - b.start : 0}
             look={taskLook({ startMs: dayStartMs + seg.start * 60000, endMs: dayStartMs + seg.end * 60000 }, wlCheckins)}
             layers={null}
@@ -5191,7 +5118,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   {header}
                   <TimelineBlock
                     task={task} categories={categories} status={task._status} now={now}
-                    stepMins={stepMinsFor(task)} plannedMins={plannedMinutesFor(task)} onPlanMinutes={(sid, minutes)=>setPlannedMinutes(task,sid,minutes)} doneStepMs={doneStepMsFor(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => setSubStep(task, sid, cid, next)} onAddNested={(sid, text) => addNestedStep(task, sid, text)}
+                    stepMins={stepMinsFor(task)} plannedMins={plannedMinutesFor(task)} onPlanMinutes={(sid, minutes)=>setPlannedMinutes(task,sid,minutes)} doneStepMs={doneStepMsFor(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => { markManualCheck(task, subKey(sid, cid)); setSubStep(task, sid, cid, next) }} onAddNested={(sid, text) => addNestedStep(task, sid, text)}
                     routineTint={historyBand?.color || r?.tint || null} filmTop filmBottom
                     outerTints={outerTintsOf(historyBand)}
                     tintOpacity={historyBand ? filmOpacity(task._mins, tEnd, historyBand) : .5}
@@ -5200,7 +5127,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                     onToggle={()=>syncToggle(task.id,task.label,task.tag,task.isCommitment?null:dateKey, !effectiveDone(task))}
                     onManage={()=>setManaging(task)} onOpen={()=>openTask(task)}
                     onShiftToNow={()=>handleShiftToNow(task)} onFocus={(options)=>openFocus(task, options)}
-                    onToggleSub={(sid)=>toggleSubtask(task, sid)} />
+                    onToggleSub={sid=>{ markManualCheck(task, sid); toggleSubtask(task, sid) }} />
                 </div>
               )]
             }
@@ -5297,7 +5224,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   onEndOpenTimer={() => requestEndTimer({ ...task, date:dateKey, time:task._time, done:effectiveDone(task) })}
                   openTimerBusy={timerBusy[task.id]}
                   onDragTo={task.openEndedTimer && task.openEndedTimer.endAt == null && task.openEndedTimer.startAt <= Date.now() ? null : (mins) => dragMoveTo(task, mins)}
-                  stepMins={stepMinsFor(task)} plannedMins={plannedMinutesFor(task)} onPlanMinutes={(sid, minutes)=>setPlannedMinutes(task,sid,minutes)} doneStepMs={doneStepMsFor(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => setSubStep(task, sid, cid, next)} onAddNested={(sid, text) => addNestedStep(task, sid, text)}
+                  stepMins={stepMinsFor(task)} plannedMins={plannedMinutesFor(task)} onPlanMinutes={(sid, minutes)=>setPlannedMinutes(task,sid,minutes)} doneStepMs={doneStepMsFor(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => { markManualCheck(task, subKey(sid, cid)); setSubStep(task, sid, cid, next) }} onAddNested={(sid, text) => addNestedStep(task, sid, text)}
                   task={task} categories={categories} status={task._status} now={now}
                   routineTint={myTint} tintOpacity={inBlockId ? filmOpacity(task._mins, tEnd, blockById(inBlockId)) : 0.5} outerTints={myOuter}
                   filmTop={!prevSameRoutine && !joinHead && !routineIsBand} filmBottom={!nextSameRoutine && !joinTail}
@@ -5319,7 +5246,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   onOpen={()=>openTask(task)}
                   onShiftToNow={()=>handleShiftToNow(task)}
                   onFocus={(options)=>openFocus(task, options)}
-                  onToggleSub={(sid)=>toggleSubtask(task, sid)}
+                  onToggleSub={sid=>{ markManualCheck(task, sid); toggleSubtask(task, sid) }}
                 />
               </div>
             )]
@@ -5514,13 +5441,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           // whatever day it now lands (occ.date). Other days stay as-is.
           if (!addCommitment || (await addCommitment(occ)) === false) return false
           skipRecurringOccurrence && skipRecurringOccurrence(editingRec.id, origDate)
-          // If it moved onto a day the series already lands on, skip that day's
-          // instance too, so the moved copy doesn't sit next to a duplicate.
-          if (occ.date !== origDate && skipRecurringOccurrence &&
-              recurringActiveOn(editingRec, occ.date) &&
-              !(recurringExceptions || {})[occKey(editingRec.id, occ.date)]) {
-            skipRecurringOccurrence(editingRec.id, occ.date)
-          }
+          // The destination date's own occurrence is separate; leave it alone.
           setItemReminders(occ.id, reminderMins)
           setEditingRec(null); setEditingRecDate(null)
           if (occ.date === dateKey && origDate === dateKey) maybePromptShift(pivotId, newMins, { newId:occ.id, newDuration:occ.durationMins })

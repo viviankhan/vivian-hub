@@ -245,7 +245,29 @@ export function nextKey(sess, steps) {
 // Start timing `key` (banking whatever ran before). paused: start it stopped.
 export function switchTo(sess, key, now, paused = false) {
   const b = bank(sess, now)
-  return { ...b, cur: key, since: key && !paused ? now : null }
+  const next = { ...b, cur: key, since: key && !paused ? now : null }
+  return key && !paused ? markObservedStart(next, key, now) : next
 }
 export function pause(sess, now) { const b = bank(sess, now); return { ...b, since: null } }
-export function resume(sess, now) { return sess.cur && sess.since == null ? { ...sess, since: now } : sess }
+export function resume(sess, now) {
+  return sess.cur && sess.since == null ? markObservedStart({ ...sess, since: now }, sess.cur, now) : sess
+}
+
+// Do not reconstruct an observed wall-clock start from accumulated active time.
+function markObservedStart(sess, key, at) {
+  if (sess.firstAt?.[key] != null || sess.acc[key] > 0) return sess
+  return { ...sess, firstAt: { ...sess.firstAt, [key]: at } }
+}
+
+export function observedStepStart(sess, step, subs, at) {
+  const keys = [step, ...subs.map(id => subKey(step, id))]
+  const used = keys.filter(key => timeOn(sess, key, at) > 0)
+  if (!used.length || used.some(key => !Number.isFinite(sess.firstAt?.[key]))) return null
+  return Math.min(...used.map(key => sess.firstAt[key]))
+}
+
+// Re-finishing the same occurrence replaces, rather than adds to, its cumulative time.
+export function putStudyTime(entries, entry) {
+  const list = Array.isArray(entries) ? entries : []
+  return [...list.filter(row => row.id !== entry.id), entry]
+}

@@ -66,6 +66,7 @@ function seed({ homeAt = null } = {}) {
       rec('r-amwalk', '7:15 AM — Walk Prince', 'personal'),
       rec('r-breakfast', '7:35 AM — Breakfast', 'health'),
       rec('r-afterwork', '5:45 PM — After Work', 'personal'),
+      rec('r-piano', '8:30 PM — Piano', 'personal'),
       rec('r-meds', '10:30 PM — Take meds', 'health'),
       rec('r-wind', '11:00 PM — Wind down', 'personal'),
     ],
@@ -230,6 +231,10 @@ const doneKeys = () => table('task_completions').filter(r => r.done).map(r => r.
 const snapshot = () => JSON.stringify(table('commitments').map(c => [c.id, c.time, c.date, !!c.done]).sort())
 const removedToday = () => ((table('kv_store').find(r => r.key === 'day_moves') || {}).value || {})[DAY]?.removed || []
 const EVENING = ['c-dinner', 'c-mcat', 'c-walk']
+// A repeating task in the evening (Piano) waits too: today's one comes off the
+// day and a one-off copy waits with the rest. Meds and Wind down stay.
+const PIANO = 'aw-r-piano-' + DAY
+const skipped = () => (table('kv_store').find(r => r.key === 'recurring_exceptions') || {}).value || {}
 // The now dot (and the mood blob that rides it) sits at the true time: below
 // everything that has ended, above everything still to come, and inside
 // whatever is running now.
@@ -297,7 +302,11 @@ await ctx.close()
 // ── 2. Still at work after Work's planned end ────────────────────────────
 console.log('\n— 5:49 PM, still at work, the stain runs to 6:15 —')
 ;({ ctx, page } = await openAt(new Date(2026, 11, 10, 17, 49)))
-ok('MCAT reading, the walk and dinner wait in Saved tasks', JSON.stringify(parkedIds()) === JSON.stringify(EVENING), JSON.stringify(parkedIds()))
+ok('MCAT reading, the walk, dinner and Piano wait in Saved tasks', JSON.stringify(parkedIds()) === JSON.stringify([PIANO, ...EVENING].sort()), JSON.stringify(parkedIds()))
+ok('today\'s Piano is taken off the day', Object.keys(skipped()).some(k => /r-piano/.test(k) && k.includes(DAY)), JSON.stringify(skipped()))
+ok('the Piano copy has no time and keeps 8:30 to come back to', row(PIANO) && row(PIANO).time == null && meta()[PIANO]?.parked?.time === '20:30', JSON.stringify([row(PIANO), meta()[PIANO]]))
+ok('Piano is off the timeline', await startOf(page, 'r-piano') === null && await startOf(page, PIANO) === null)
+ok('Take meds and Wind down stay on the day', await startOf(page, 'r-meds') === hm(22, 30) && !Object.keys(skipped()).some(k => /r-meds|r-wind/.test(k)), await startOf(page, 'r-meds'))
 for (const id of EVENING) {
   ok(`${id} has no time and is off the timeline`, row(id).time == null && await startOf(page, id) === null, `${row(id).time} / ${await startOf(page, id)}`)
   ok(`${id} keeps its planned time to come back to`, !!meta()[id]?.parked?.time, JSON.stringify(meta()[id]))
@@ -389,6 +398,7 @@ const imm = [hm(19, 30), hm(20, 15)]
 const lens = { 'c-mcat': 30, 'c-walk': 30, 'c-dinner': 45 }
 ok('none overlaps IMM 5100 prep', back.every(([id, m]) => m == null || m + lens[id] <= imm[0] || m >= imm[1]), JSON.stringify(back))
 ok('all end before bed (meds at 10:30)', back.every(([id, m]) => m == null || m + lens[id] <= hm(22, 30)), JSON.stringify(back))
+ok('Piano is back on the day too, before bed', timeOf(PIANO) != null && timeOf(PIANO) + 15 <= hm(22, 30), String(timeOf(PIANO)))
 ok('nothing is left waiting', parkedIds().length === 0, JSON.stringify(parkedIds()))
 ok('IMM 5100 prep still at 7:30', timeOf('c-imm') === hm(19, 30))
 await ctx.close()
