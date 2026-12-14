@@ -564,7 +564,7 @@ export function useMindWatch({
     for (const [date, b] of Object.entries(badges || {})) if (b?.full === true && recapFor(date).finished) out[date] = true
     return out
   }, [badges, !!mind, ready, planVer, askAt, log, today])   // eslint-disable-line react-hooks/exhaustive-deps
-  const saveBadge = useCallback((date, badge) => saveMind(m => ({ ...m, badges: { ...(m.badges || {}), [date]: { ...badge, at: Date.now() } } })), [saveMind])
+  const saveBadge = useCallback((date, badge) => saveMind(m => ({ ...m, badges: { ...(m.badges || {}), [date]: { ...badge, at: m.badges?.[date]?.at ?? Date.now() } } })), [saveMind])
   // The reminder for it, so it reaches you with Bloom closed (lib/notifications.js).
   // It can only say that the recap is ready: the day isn't over when it is queued.
   const nightQueueKey = `${rules.goodnight}|${rules.wakeTime}|${planVer}|${ready}|${today}|${nightSeen(today)}|${nightSeen(shiftDay(today, -1))}`

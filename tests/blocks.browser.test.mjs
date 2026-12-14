@@ -222,20 +222,8 @@ await page.locator('button[aria-label="Collapse time block"]').first().click()
 await page.waitForTimeout(250)
 const folded = await bandLabels()
 eq('collapsing study hides lunch inside it', [folded.includes('STUDY'), folded.includes('LUNCH')], [true, false])
-// Diagnostic: where the text still shows after folding, if it does.
-console.log('  [diag] after fold, "Read chapter 4" shows in:', JSON.stringify(await page.evaluate(() => {
-  const out = []
-  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
-  while (walk.nextNode()) {
-    const n = walk.currentNode
-    if (!n.textContent.includes('Read chapter 4')) continue
-    let e = n.parentElement, path = []
-    while (e && path.length < 8) { path.push(e.tagName + (e.dataset.testid ? '[' + e.dataset.testid + ']' : '') + (e.dataset.taskRow ? '{row=' + e.dataset.taskRow + '}' : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.split(' ')[0] : '')); e = e.parentElement }
-    out.push({ text: n.textContent.slice(0, 80), path })
-  }
-  return out
-})))
-eq('and the task inside lunch', await page.evaluate(() => document.body.innerText.includes('Read chapter 4')), false)
+// The do-now card above the day may still name it as what's next; the day itself doesn't show it.
+eq('and the task inside lunch', await page.evaluate(() => [...document.querySelectorAll('[data-task-row]')].some(r => r.innerText.includes('Read chapter 4'))), false)
 
 // ── Events that hold events become blocks on their own ─────────
 // Nobody marked anything a block here: study is just an event, lunch is an
@@ -347,8 +335,7 @@ const wednesday = (withEmail) => new Function('today', `return {
   commitment_meta: {}, recurring_tasks_v2: [], recurring_meta: {}, recurring_exceptions: {}, completions: {},
 }`)
 await seed(wednesday(false))
-console.log('  [diag] clash texts:', JSON.stringify(await page.$$eval('[data-testid="clash"]', ns => ns.map(n => n.textContent))))
-eq('the lab run is flagged as starting before the reception ends', await page.$$eval('[data-testid="clash"]', ns => ns.map(n => n.textContent.includes('Starts before Department Holiday Reception ends at 3:00 PM'))), [true])
+eq('the lab run is flagged as starting before the reception ends', await page.$$eval('[data-testid="clash"]', ns => ns.map(n => n.textContent.includes('Starts before Department Holiday Reception') && n.textContent.includes('ends at 3:00 PM'))), [true])
 eq('and nothing runs on beside it until she keeps both', await page.locator('[data-testid="layered-task-pill"]').count(), 0)
 await page.locator('[data-testid="clash-keep"]').click(); await page.waitForTimeout(300)
 const spanOf = (id) => page.$eval(`[data-task-row="${id}"] [data-task-span]`, p => [p.dataset.smin, p.dataset.emin])

@@ -1,3 +1,4 @@
+import { sleepBandRecord } from '../lib/sleep.js'
 import { currentOpenTimer, finishOpenTimer } from '../lib/openEndedTask.js'
 import { Fragment, useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
@@ -611,11 +612,13 @@ function BandCheck({ checked, color, onToggle }) {
 }
 // A block is a big area with words on it: its mood tint is gentler than a pill's.
 const BAND_VEIL = 0.5
-function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = false, menu = [], look = null, layers = null, nowAt = null, sourceOverlapMins = 0 }) {
+function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = false, menu = [], look = null, layers = null, nowAt = null, sleepRecord = null, sourceOverlapMins = 0 }) {
   // A block is often drawn in several pieces (one per task inside it). Drips
   // hang only off its real bottom edge, never off each piece.
   const bandShape = look?.shape === 'drippy' ? (seg.roundBottom ? 'drippy' : null) : (look?.shape || null)
   const label = (seg.label || 'Block').toUpperCase()
+  const sleepNote = sleepRecord && <div data-testid="sleep-band-record" style={{ margin:'0 12px 6px 100px', color:'var(--muted)', fontSize:11 }}>{sleepRecord}</div>
+  const planned = sleepRecord ? 'Plan · ' : ''
   // Collapsed: one compact row standing in for the whole block + its tasks.
   if (seg.collapsed) {
     const done = onToggle ? checked : !!seg.done
@@ -641,13 +644,14 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
             <BandIcon icon={seg.icon} color={seg.color} onEdit={onEdit} menu={menu} name={seg.label} />
             <span style={{ maxWidth:'40%', minWidth:0, display:'flex' }}><BandName name={seg.label} menu={menu} onEdit={onEdit} done={done} size={12} /></span>
             {done && <span style={{ flexShrink:0, display:'inline-flex', color:'#5C8A5C' }}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>}
-            <span style={{ fontSize:11, color:'var(--muted)', flexShrink:1, minWidth:0, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{done?'done · ':''}{rangeLabel(seg.start, seg.end)}{seg.count>0?` · ${seg.count} inside`:''}</span>
+            <span style={{ fontSize:11, color:'var(--muted)', flexShrink:1, minWidth:0, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{done?'done · ':''}{planned}{rangeLabel(seg.start, seg.end)}{seg.count>0?` · ${seg.count} inside`:''}</span>
             <span style={{ marginLeft:'auto', flexShrink:0, display:'flex', alignItems:'center', gap:14 }}>
               {onToggle && <BandCheck checked={checked} color={seg.color} onToggle={onToggle} />}
               <BandChevron collapsed onClick={onCollapse} />
             </span>
           </div>
         </div>
+        {sleepNote}
       </div>
     )
   }
@@ -684,13 +688,14 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
             {/* The block's full window, so you can read its end time without
                 collapsing it. */}
             {seg.label && seg.blockStart!=null && seg.blockEnd!=null && (
-              <span style={{ fontSize:11, color:'var(--muted)', whiteSpace:'nowrap', flexShrink:0 }}>{rangeLabel(seg.blockStart, seg.blockEnd)}</span>
+              <span style={{ fontSize:11, color:'var(--muted)', whiteSpace:'nowrap', flexShrink:0 }}>{planned}{rangeLabel(seg.blockStart, seg.blockEnd)}</span>
             )}
             <span style={{ marginLeft:'auto', marginRight:nestRight(seg.outer), flexShrink:0, display:'flex', alignItems:'center', gap:14 }}>
               {onToggle && seg.label && <BandCheck checked={checked} color={seg.color} onToggle={onToggle} />}
               {onCollapse && <BandChevron collapsed={false} onClick={onCollapse} />}
             </span>
           </div>
+            {sleepNote && <div style={{ marginLeft:-63 }}>{sleepNote}</div>}
             {/* What was on the phone during this block, on a line of its own. */}
             {seg.label && layers && (layers.apps.length > 0 || layers.songs > 0) && (
               <span data-testid="band-layers" style={{ paddingLeft:38, marginTop:4, display:'flex', flexWrap:'wrap', gap:5 }}>
@@ -1611,7 +1616,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function Today({ locationSlot = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepNeedHours = 8, lateFacts = null, todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
+export default function Today({ locationSlot = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, lateFacts = null, todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlLog = [], wlEmotions, persistWlEmotions, onOpenWellness,
   wlRules, wlAbsence = null, onResolveAbsence,
   jumpTo = null, onJumpConsumed }) {
@@ -4103,22 +4108,28 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // moves we handle it separately below: sliding a block offers to bring the
   // tasks scheduled *inside* its window (a "clock in", say) along with it, so
   // they don't get left behind at the block's old start.
-  // Sleep started later: nothing after it moves, and it keeps its end, so it
-  // just gets shorter (Dec 11: Sleep started at 1:35 had pushed her wake-up,
-  // drive and Work an hour and a half later). `newId` is the row saved for
-  // this night when the edit made one. Returns true when it handled the move.
-  const sleepMovedLater = (row, oldStart, oldDur, newMins, newId) => {
-    if (!isSleepItem(row) || !(newMins > oldStart)) return false
-    const end = oldStart + Math.max(0, oldDur || 0)
-    const id = newId || (row.isCommitment ? row.id : null)
-    if (id && updateCommitment && end - newMins >= 60) updateCommitment(id, { durationMins: end - newMins })
+  // Sleep only affects the morning schedule when the owner changes wake
+  // time. No dependent edit is applied without a shift choice. Never patch
+  // a detached commitment that might not have been inserted yet.
+  const offerSleepEndShift = (id, newMins, duration, newId = null) => {
+    const row = dayRowOf(id) || blockShiftItems().find(b => b.id === id)
+    if (!isSleepItem(row)) return false
+    if (isPastDay || !Number.isFinite(newMins) || !(duration > 0) || !(row._dur > 0)) return true
+    const prevEnd = row._mins + row._dur, nextEnd = newMins + Number(duration)
+    const delta = nextEnd - prevEnd
+    if (!delta || prevEnd > 1440 || nextEnd > 1440 || (isToday && prevEnd <= now)) return true
+    const items = slideItems(id).filter(t => t.id !== newId)
+    const targets = delta > 0
+      ? slideTargets(items, followersOf(items, { from: prevEnd - 0.5, pivotId:id }), delta)
+      : closeGapTargets(items, { at: prevEnd, gap: -delta, nowMins:isToday ? now : null, skipId:id })
+    offerShiftChoices(row, delta, targets)
     return true
   }
   // Preview dependent changes; save the edited task by itself until the
   // owner explicitly chooses what else to move.
   const offerTimeEditShift = (pivot, newMins, dur, { isContainer = false, newId = null } = {}) => {
     const delta = newMins - pivot._mins
-    if (!delta || isPastDay || sleepMovedLater(pivot, pivot._mins, dur, newMins, newId)) return
+    if (!delta || isPastDay || (isSleepItem(pivot) && newMins > pivot._mins)) return
     const items = slideItems(newId || pivot.id)
     let targets
     if (isJump(pivot._mins, newMins)) {
@@ -4496,13 +4507,19 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // does), so re-saving never quietly reverts today's move.
   const openContainer = (id) => {
     setEditTimeOpen(false)
+    const shown = blocks.find(b=>b.id===id)
+    // A planned Sleep band should not become a different-colored automatic
+    // container (or disappear) just because its time no longer holds a task.
+    const preserveSleepBand = item => isSleepItem(shown)
+      ? { ...item, block:true, color:item.color || shown.color, icon:item.icon || shown.icon }
+      : item
     const c = (commitments || []).find(x => x.id === id)
-    if (c) { setEditing(c); return }
+    if (c) { setEditing(preserveSleepBand(c)); return }
     const tmpl = (recurringTasks || []).find(t => t.id === id)
     if (tmpl && updateRecurringTask) {
       const ov = timeOverrides[tmpl.id]
       setEditingRecDate(dateKey)
-      setEditingRec(ov !== undefined ? { ...tmpl, label: shiftLabelTime(tmpl.label, ov) } : tmpl)
+      setEditingRec(preserveSleepBand(ov !== undefined ? { ...tmpl, label: shiftLabelTime(tmpl.label, ov) } : tmpl))
     }
   }
   // Delete a time block (container) itself, from any band it draws. A one-off
@@ -4647,15 +4664,16 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       closeGapFor(task.id)
     }
   }
-  const handleSaveEdit = (commitment, reminderMins) => {
+  const handleSaveEdit = async (commitment, reminderMins) => {
     const { id, ...changes } = commitment
     const before = dayRowOf(id)
-    if (updateCommitment) updateCommitment(id, changes, { backfillPast: true })
+    if (!updateCommitment || (await updateCommitment(id, changes, { backfillPast: true })) === false) return
     setItemReminders(id, reminderMins)
     setEditing(null)
     setEditTimeOpen(false)
     // An end on an open timer records what happened, not a request to move the rest.
     if (before?.openEndedTimer && before.openEndedTimer.endAt == null && commitment.durationMins != null) return
+    if (commitment.date === dateKey && offerSleepEndShift(id, hhmmToMins(commitment.time), commitment.durationMins)) return
     // Same start, new length: what comes after it follows.
     if (before && commitment.date === dateKey && commitment.time && hhmmToMins(commitment.time) === before._mins
       && commitment.durationMins != null && Number(commitment.durationMins) !== (before._dur || 0)) {
@@ -5100,6 +5118,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           const b = blocks.find(x=>x.id===s.bid)
           const bandId = 'blk-'+s.bid
           const bb = (seg, controls) => <BlockBand key={'seg-'+seg.id} seg={seg}
+            sleepRecord={seg.label && isSleepItem(b) ? sleepBandRecord(b.start < 720 ? addDays(dateKey, -1) : dateKey, nights, sleepBadges) : null}
             sourceOverlapMins={b?.auto && seg.start === b.start && blocks.some(next => next.start > b.start && next.start < (b.ownEnd ?? b.end) && !relatedBlocks(b, next)) ? (b.ownEnd ?? b.end) - b.start : 0}
             look={taskLook({ startMs: dayStartMs + seg.start * 60000, endMs: dayStartMs + seg.end * 60000 }, wlCheckins)}
             layers={null}
@@ -5337,11 +5356,6 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       {/* The song playing now (or just played), to rate and say how it felt. */}
       <NowPlaying song={nowSong} feels={songFeels} onRate={rateSong} />
 
-      {!fabOpen && <div className="today-jump" role="group" aria-label="Timeline navigation">
-        <button type="button" onClick={jumpToNow}>Jump to now</button>
-        <button type="button" onClick={() => window.scrollTo({ top:0, behavior:scrollBehavior() })}>Scroll to top</button>
-      </div>}
-
       {/* FAB — position lives in CSS (.today-fab) so it can lift above the
           mobile bottom bar; inline styles would otherwise override it. */}
       <button onClick={()=>setAddingTask(true)} className="today-fab"
@@ -5351,18 +5365,22 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         +
       </button>
       {/* One "more" button above the +, not three loose ones. Tap it and the
-          rest fan out with their names: saved tasks, the thought journal, the
-          assistant. It carries the assistant's badge while folded. */}
+          rest fan out with their names: Timeline navigation, saved tasks,
+          the thought journal, and the assistant. It carries the assistant's badge while folded. */}
       {fabOpen && <div onClick={()=>setFabOpen(false)} style={{ position:'fixed', inset:0, zIndex:99 }} />}
       <div className={`today-fab-menu${fabOpen ? ' open' : ''}`}>
         <button onClick={()=>setFabOpen(v=>!v)} className={`today-fab-more${!fabOpen && workingCount(queueItems) ? ' working' : ''}`}
-          title="More" aria-label={fabOpen ? 'Close' : 'More: saved tasks, journal, assistant'} aria-expanded={fabOpen} data-testid="fab-more">
+          title="More" aria-label={fabOpen ? 'Close' : 'More Timeline actions'} aria-expanded={fabOpen} data-testid="fab-more">
           <span style={{ display:'block', transform: fabOpen ? 'rotate(45deg)' : 'none', transition:'transform .15s', fontSize:20, lineHeight:1 }}>{fabOpen ? '+' : '⋯'}</span>
           {!fabOpen && aiScheduleAvailable && readyCount(queueItems) > 0 && (
             <span data-testid="assistant-badge" className={unseenCount(queueItems) ? 'aq-badge new' : 'aq-badge'}>{readyCount(queueItems)}</span>
           )}
         </button>
         {fabOpen && (<>
+          <div className="today-fab-navigation" role="group" aria-label="Timeline navigation">
+            <button type="button" onClick={()=>{ setFabOpen(false); jumpToNow() }}>Jump to now</button>
+            <button type="button" onClick={()=>{ setFabOpen(false); window.scrollTo({ top:0, behavior:scrollBehavior() }) }}>Scroll to top</button>
+          </div>
           <button onClick={()=>{ setFabOpen(false); setSavedOpen(true) }} className="today-fab-item" title="Saved tasks" aria-label="Saved tasks" data-testid="saved-open"
             style={{ background:'linear-gradient(135deg,#BFE3D0,#A9CFEE)' }}><InlineIcon id="clipboard" size={18} />Saved tasks</button>
           <button onClick={()=>{ setFabOpen(false); setJournalOpen(true) }} className="today-fab-item" title="Thought journal" aria-label="Thought journal"
@@ -5480,7 +5498,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         onSaveNested={draft=>saveEditorNested(editingRec,editingRecDate || dateKey,draft)} categories={categories} routines={routines} clashCheck={clashNoteFor}
         onSaveToSaved={addTaskTemplate ? (r=>saveTaskToSaved(taskTemplates, addTaskTemplate, r)) : null}
         occurrenceDate={editingRecDate}
-        onSaveOccurrence={(origDate, occ, reminderMins)=>{
+        onSaveOccurrence={async (origDate, occ, reminderMins)=>{
           const pivotId = editingRec.id
           const newMins = occ.time ? hhmmToMins(occ.time) : null
           // Time-only change that stays on the same day → just move it for today
@@ -5498,6 +5516,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           // alert, moved to another day, …) detaches: hide the series on its
           // ORIGINAL date and add a one-off commitment carrying the edits, on
           // whatever day it now lands (occ.date). Other days stay as-is.
+          if (!addCommitment || (await addCommitment(occ)) === false) return false
           skipRecurringOccurrence && skipRecurringOccurrence(editingRec.id, origDate)
           // If it moved onto a day the series already lands on, skip that day's
           // instance too, so the moved copy doesn't sit next to a duplicate.
@@ -5507,15 +5526,16 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
             skipRecurringOccurrence(editingRec.id, occ.date)
           }
           const before = dayRowOf(pivotId)
-          if (addCommitment) addCommitment(occ)
           setItemReminders(occ.id, reminderMins)
           setEditingRec(null); setEditingRecDate(null)
+          if (occ.date === dateKey && origDate === dateKey && offerSleepEndShift(pivotId, newMins, occ.durationMins, occ.id)) return occ.id
           // Same day and start, new length: what comes after it follows.
           if (before && occ.date === origDate && origDate === dateKey && newMins === before._mins && occ.durationMins != null) {
             followLengthChange(pivotId, occ.durationMins)
             return
           }
           if (occ.date === dateKey && origDate === dateKey) maybePromptShift(pivotId, newMins, { newId: occ.id })
+          return occ.id
         }}
         onSaveFuture={(origDate, newSeries, reminderMins)=>{
           // Split the series at this occurrence: end the old template the day
@@ -5531,7 +5551,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           addRecurringTask && addRecurringTask(newSeries)
           if (reminderMins != null) setItemReminders(newSeries.id, reminderMins)
           setEditingRec(null); setEditingRecDate(null)
-          maybePromptShift(newSeries.id, parseTimeMins(newSeries.label))
+          if (!offerSleepEndShift(editingRec.id, parseTimeMins(newSeries.label), newSeries.durationMins, newSeries.id)) maybePromptShift(newSeries.id, parseTimeMins(newSeries.label))
         }}
         onSaveRecurring={t=>{
           const pivotId=t.id
@@ -5550,6 +5570,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
             else if (tmpl && labelStartMins(tmpl.label) !== null) saved = { ...t, label: shiftLabelTime(t.label, labelStartMins(tmpl.label)) }
           }
           updateRecurringTask&&updateRecurringTask(saved.id,saved); setEditingRec(null); setEditingRecDate(null)
+          if (offerSleepEndShift(pivotId, labelStartMins(t.label), t.durationMins)) return
           if (labelStartMins(t.label) !== ov) maybePromptShift(pivotId, labelStartMins(t.label))
         }}
         onDeleteOccurrence={date=>{ skipRecurringOccurrence&&skipRecurringOccurrence(editingRec.id, date); if (date === dateKey) closeGapFor(editingRec.id); setEditingRec(null); setEditingRecDate(null) }}

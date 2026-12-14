@@ -27,19 +27,24 @@ jobs:
       # The browser checks this change touches, their output saved with the pictures.
       - name: Browser checks
         run: |
+          : > shots/checks.txt
           for f in tests/*.browser.test.mjs; do
             n=$(basename "$f" .browser.test.mjs)
             if timeout 300 node "$f" > "shots/$n.txt" 2>&1; then echo "PASS $n" >> shots/checks.txt; else echo "FAIL $n" >> shots/checks.txt; fi
           done
           cat shots/checks.txt
       # The same blocks check against main as it is, to tell old failures from new ones.
-      - name: Blocks check on main
+      - name: Every check on main
         run: |
           git fetch origin main
-          git checkout origin/main -- src
+          git checkout origin/main -- src tests
           GITHUB_REPOSITORY= npm run build
-          timeout 300 node tests/blocks.browser.test.mjs > shots/blocks-main.txt 2>&1 || true
-          git checkout HEAD -- src
+          mkdir -p shots/main; : > shots/main-checks.txt
+          for f in tests/*.browser.test.mjs; do
+            n=$(basename "$f" .browser.test.mjs)
+            if timeout 300 node "$f" > "shots/main/$n.txt" 2>&1; then echo "PASS $n" >> shots/main-checks.txt; else echo "FAIL $n" >> shots/main-checks.txt; fi
+          done
+          git checkout HEAD -- src tests
           GITHUB_REPOSITORY= npm run build
       # Saved back onto this branch, so the pictures can be read with git.
       - name: Save the pictures on the branch
