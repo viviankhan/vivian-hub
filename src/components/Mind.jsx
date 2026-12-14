@@ -119,44 +119,64 @@ export function useMindWatch({
   const usage = useMemo(() => usageByDay(sessions), [sessions])
   // What you listened to: read back from Last.fm (lib/music.js), kept on this
   // device between visits so only what's new is fetched.
-  const [plays, setPlays] = useState(() => { try { return mergePlays(JSON.parse(localStorage.getItem(MUSIC_CACHE) || '[]'), []) } catch { return [] } })
+  const [musicSnapshot, setMusicSnapshot] = useState({ source: '', plays: [] })
   const [musicNote, setMusicNote] = useState('')
   const lastfmUser = mind?.lastfm?.user || '', lastfmKey = mind?.lastfm?.key || ''
   // ListenBrainz needs only a username, and is used when one is set.
   const lbUser = mind?.listenbrainz?.user || ''
   const musicReady = !!lbUser || (!!lastfmUser && !!lastfmKey)
-  const syncing = useRef(false)
+  const musicSource = lbUser ? 'listenbrainz:' + lbUser : musicReady ? 'lastfm:' + lastfmUser : ''
+  const plays = musicSnapshot.source === musicSource ? musicSnapshot.plays : []
+  const syncing = useRef(null)
+  const refreshNowPlaying = useRef(null)
   const syncMusic = useCallback(async () => {
     if (!musicReady || syncing.current) return
-    syncing.current = true
+    const read = {}
+    syncing.current = read
+    refreshNowPlaying.current?.()
+    setMusicNote('Checking listening history…')
     try {
       const startedAt = Date.now()
       const keepFrom = startedAt - MUSIC_KEEP_DAYS * 86400000
-      const have = mergePlays(playsRef.current, [], { since: keepFrom })
-      let readTo = null
-      try { readTo = Number(localStorage.getItem(MUSIC_READ_TO)) || null } catch {}
+      // A different username must neither inherit earlier plays nor skip
+      // its own backfill because of the previous account's read marker.
+      const cacheKey = MUSIC_CACHE + ':' + musicSource
+      const readKey = MUSIC_READ_TO + ':' + musicSource
+      let cached = [], readTo = null
+      try {
+        const legacyOwnerKey = MUSIC_CACHE + ':legacy-source'
+        let legacyOwner = localStorage.getItem(legacyOwnerKey)
+        if (!legacyOwner) {
+          legacyOwner = musicSource
+          localStorage.setItem(legacyOwnerKey, musicSource)
+        }
+        const useLegacy = legacyOwner === musicSource
+        cached = JSON.parse(localStorage.getItem(cacheKey) || (useLegacy ? localStorage.getItem(MUSIC_CACHE) : null) || '[]')
+        readTo = Number(localStorage.getItem(readKey) || (useLegacy ? localStorage.getItem(MUSIC_READ_TO) : null)) || null
+      } catch {}
+      const have = mergePlays(cached, [], { since: keepFrom })
+      setMusicSnapshot({ source:musicSource, plays:have })
       // The last day again each time, so songs that came in late are picked up
       // (lib/music.js readFrom). Plays kept from before covers were read have
       // none: fetch the lot once more.
       const from = readFrom({ readTo, now: startedAt, keepFrom, everything: !!lbUser && have.some(p => p.cover === undefined) })
       const got = lbUser ? await fetchListens({ user: lbUser, from }) : await fetchRecent({ user: lastfmUser, key: lastfmKey, from })
+      if (syncing.current !== read) return
       const next = mergePlays(have, got.plays, { since: keepFrom })
-      setPlays(next)
-      try { localStorage.setItem(MUSIC_CACHE, JSON.stringify(next)) } catch {}
+      setMusicSnapshot({ source:musicSource, plays:next })
+      try { localStorage.setItem(cacheKey, JSON.stringify(next)) } catch {}
       // Only a read that came back whole moves the start of the next one on.
-      if (!got.error) try { localStorage.setItem(MUSIC_READ_TO, String(startedAt)) } catch {}
+      if (!got.error) try { localStorage.setItem(readKey, String(startedAt)) } catch {}
       setMusicNote(got.error ? got.error : `Up to date · ${next.length} plays in the last ${MUSIC_KEEP_DAYS} days${got.now ? ` · now: ${got.now.artist} — ${got.now.track}` : ''}`)
-    } finally { syncing.current = false }
-  }, [lastfmUser, lastfmKey, lbUser, musicReady])
-  const playsRef = useRef(plays)
-  playsRef.current = plays
+    } finally { if (syncing.current === read) syncing.current = null }
+  }, [lastfmUser, lastfmKey, lbUser, musicReady, musicSource])
   useEffect(() => {
     if (!musicReady) return
     syncMusic()
     const id = setInterval(syncMusic, 20 * 60000)
     const onVis = () => { if (document.visibilityState === 'visible') syncMusic() }
     document.addEventListener('visibilitychange', onVis)
-    return () => { clearInterval(id); document.removeEventListener('visibilitychange', onVis) }
+    return () => { syncing.current = null; clearInterval(id); document.removeEventListener('visibilitychange', onVis) }
   }, [musicReady, syncMusic])
   const music = useMemo(() => musicByDay(plays), [plays])
   // Use only ListenBrainz's live endpoint for the Now Playing card. The
@@ -182,6 +202,7 @@ export function useMindWatch({
         if (request === controller) request = null
       }
     }
+    refreshNowPlaying.current = check
     check()
     const id = setInterval(check, 30000)
     const onVis = () => {
@@ -193,7 +214,7 @@ export function useMindWatch({
       } else check()
     }
     document.addEventListener('visibilitychange', onVis)
-    return () => { alive = false; request?.abort(); clearInterval(id); document.removeEventListener('visibilitychange', onVis) }
+    return () => { alive = false; refreshNowPlaying.current = null; request?.abort(); clearInterval(id); document.removeEventListener('visibilitychange', onVis) }
   }, [lbUser])
   // How each play felt (lib/songFeel.js), kept in the synced blob.
   const songFeels = useMemo(() => normalizeFeels(mind?.songFeels), [mind?.songFeels])

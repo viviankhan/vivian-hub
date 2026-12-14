@@ -341,6 +341,8 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
   const canEditFuture = isRecEdit && !!occurrenceDate && !!onSaveFuture
   const canScopedDelete = isRecEdit && !!occurrenceDate && (!!onDeleteOccurrence || !!onDeleteFuture)
   const [savingOccurrence, setSavingOccurrence] = useState(false)
+  const primarySavePending = useRef(false)
+  const [primarySaveError, setPrimarySaveError] = useState(false)
   const [scopePrompt, setScopePrompt] = useState(false)   // save-time "this event / all events" chooser
   const recSplit = rec ? splitTimePrefix(rec.label ?? rec.text ?? '') : { time:null, title:'' }
   const [label, setLabel]         = useState(existing?.text ?? (rec ? recSplit.title : presetText) ?? '')
@@ -408,16 +410,32 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
   const [addingLabel, setAddingLabel]     = useState(false)
   const [newLabelText, setNewLabelText]   = useState('')
   const [newLabelColor, setNewLabelColor] = useState('#4A9EB5')
+  const [newLabelBusy, setNewLabelBusy] = useState(false)
+  const [newLabelError, setNewLabelError] = useState('')
+  const newLabelPending = useRef(false)
   const commitNewLabel = async () => {
     const text = newLabelText.trim()
-    if (!text || !canAddLabels()) return
+    if (!text || !canAddLabels() || newLabelPending.current) return
+    setNewLabelError('')
     const existingCats = categories || []
     const same = existingCats.find(c => (c.label || '').toLowerCase() === text.toLowerCase())
     let id = same?.id
     if (!id) {
       id = text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 24) || 'label'
       if (existingCats.some(c => c.id === id)) id = `${id}-${Date.now().toString().slice(-4)}`
-      await addLabel({ id, label: text, color: newLabelColor, icon: '', sortOrder: nextSortOrder(existingCats) })
+      newLabelPending.current = true
+      setNewLabelBusy(true)
+      try {
+        const created = await addLabel({ id, label: text, color: newLabelColor, icon: '', sortOrder: nextSortOrder(existingCats) })
+        if (!created?.id) throw new Error('Missing saved label')
+        id = created.id
+      } catch {
+        setNewLabelError('Couldn’t add this label. Your draft is still here. Try again.')
+        return
+      } finally {
+        newLabelPending.current = false
+        setNewLabelBusy(false)
+      }
     }
     setCatsTouched(true)
     setSelectedCats(prev => {
@@ -900,7 +918,7 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
   }
 
   const submit = async (scope) => {
-    if (!canSave) return
+    if (!canSave || primarySavePending.current) return
     // Remember a tagged place so it's a one-tap suggestion next time.
     if (locHasCoords) rememberPlace(buildLocation())
     // Editing just THIS occurrence of a series → detach it: the parent hides the
@@ -1029,12 +1047,22 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
         : existing?.openEndedTimer?.endAt != null ? undefined : existing?.openEndedTimer ? null : undefined,
       ...(finishedTimer || {}),
     }
-    setItemSound(commitment.id, sound)
-    // null → use global defaults; otherwise this item's own lead-minute list.
-    saveMed(commitment.id)
-    onSave(commitment, useDefault ? null : reminders, isEdit)
-    saveNested(commitment.id, commitment.date, 'task')
-    onClose()
+    primarySavePending.current = true
+    setSavingOccurrence(true)
+    setPrimarySaveError(false)
+    try {
+      let saved
+      try { saved = await onSave(commitment, useDefault ? null : reminders, isEdit) }
+      catch { saved = false }
+      if (saved === false) { setPrimarySaveError(true); return }
+      setItemSound(commitment.id, sound)
+      saveMed(commitment.id)
+      saveNested(commitment.id, commitment.date, 'task')
+      onClose()
+    } finally {
+      primarySavePending.current = false
+      setSavingOccurrence(false)
+    }
   }
 
   // Primary label drives the header color + icon. With no label (and no
@@ -1191,16 +1219,17 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
           <div style={{ marginTop:10, paddingTop:10, borderTop:'1px solid #F1EDF2' }}>
             <div style={{ display:'flex', gap:6, alignItems:'center', marginBottom:9 }}>
               <span style={{ width:24, height:24, borderRadius:7, background:newLabelColor, flexShrink:0, boxShadow:'0 0 0 1px rgba(0,0,0,.12)' }} />
-              <input value={newLabelText} onChange={e => setNewLabelText(e.target.value)} autoFocus
-                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commitNewLabel() } if (e.key === 'Escape') { e.stopPropagation(); setAddingLabel(false); setNewLabelText('') } }}
+              <input value={newLabelText} onChange={e => { setNewLabelText(e.target.value); setNewLabelError('') }} disabled={newLabelBusy} autoFocus
+                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commitNewLabel() } if (e.key === 'Escape') { e.stopPropagation(); if (!newLabelBusy) { setAddingLabel(false); setNewLabelText(''); setNewLabelError('') } } }}
                 placeholder="Name the label — e.g. Rental, Study…"
                 style={{ ...inp, flex:1, fontSize:12.5 }} />
             </div>
             <ColorSwatchRow value={newLabelColor} onChange={setNewLabelColor} size={24} />
+            {newLabelError && <p role="alert" style={{ fontSize:12, color:'var(--text)' }}>{newLabelError}</p>}
             <div style={{ display:'flex', gap:8, marginTop:10 }}>
-              <button type="button" onClick={commitNewLabel} disabled={!newLabelText.trim()}
-                style={{ fontSize:12, padding:'8px 16px', borderRadius:10, border:'none', cursor: newLabelText.trim() ? 'pointer' : 'default', fontFamily:'DM Sans,sans-serif', fontWeight:700, background: newLabelText.trim() ? ROW_ACCENT : '#E1E1E6', color: newLabelText.trim() ? 'white' : '#9CA3AF' }}>Add label</button>
-              <button type="button" onClick={() => { setAddingLabel(false); setNewLabelText('') }}
+              <button type="button" onClick={commitNewLabel} disabled={!newLabelText.trim() || newLabelBusy}
+                style={{ fontSize:12, padding:'8px 16px', borderRadius:10, border:'none', cursor: newLabelText.trim() ? 'pointer' : 'default', fontFamily:'DM Sans,sans-serif', fontWeight:700, background: newLabelText.trim() ? ROW_ACCENT : '#E1E1E6', color: newLabelText.trim() ? 'white' : '#9CA3AF' }}>{newLabelBusy ? 'Adding…' : 'Add label'}</button>
+              <button type="button" disabled={newLabelBusy} onClick={() => { setAddingLabel(false); setNewLabelText(''); setNewLabelError('') }}
                 style={{ fontSize:12, padding:'8px 14px', borderRadius:10, border:'none', background:'none', color:'var(--muted)', cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>Cancel</button>
             </div>
           </div>
@@ -2069,6 +2098,7 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
               day without consent. For a block, "just this event" detaches that
               day into a one-off block (the parent handles it), which is the only
               way a per-day start/end change actually sticks. */}
+          {primarySaveError && <p role="alert" style={{ margin:'0 0 10px', fontSize:13, color:'var(--text)' }}>Couldn’t save this task. Your edits are still here. Try again.</p>}
           <button onClick={() => canEditOccurrence ? setScopePrompt(true) : submit()} disabled={!canSave}
             style={{ width:'100%', padding:'14px', borderRadius:14, border:'none', background: canSave ? headerColor : '#E1E1E6', color: canSave ? 'white' : '#9CA3AF', cursor: canSave ? 'pointer' : 'default', fontFamily:'DM Sans,sans-serif', fontWeight:700, fontSize:15, letterSpacing:.3 }}>
             {(isEdit || isRecEdit) ? 'Save changes' : (block ? 'Add time block' : (repeatOn ? 'Add recurring task' : (addToDayLabel(date) || title)))}

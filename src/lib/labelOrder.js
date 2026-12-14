@@ -83,4 +83,4 @@ export function reorderLabels(orderedIds) { if (_reorder) _reorder(orderedIds) }
 let _add = null
 export function registerLabelAdd(fn) { _add = typeof fn === 'function' ? fn : null }
 export function canAddLabels() { return !!_add }
-export function addLabel(cat) { return _add ? _add(cat) : Promise.resolve() }
+export function addLabel(cat) { return _add ? _add(cat, { inlineError: true }) : Promise.resolve(null) }

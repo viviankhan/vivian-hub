@@ -103,6 +103,63 @@ try {
     console.log('ok: moving the Morning routine later offers Walk Prince too')
     await context.close()
   }
+  {
+    const {context,page,errors}=await open('07:30',[
+      ['c-morning','Morning routine','08:00',90],
+      ['c-rise','Rise and Shine','08:00',20],
+      ['c-walk','Walk Prince','08:30',20],
+      ['c-buffer','Unrelated later task','10:00',20],
+    ],{'c-morning':{block:true}})
+    await page.getByText('Rise and Shine',{exact:true}).first().tap()
+    await page.getByText('8:00 AM – 8:20 AM',{exact:true}).last().tap()
+    const start=page.getByRole('textbox',{name:'Start time',exact:true})
+    await start.fill('8:30 AM'); await start.press('Tab')
+    await page.getByRole('button',{name:'Save changes',exact:true}).tap()
+    const chooser=page.getByTestId('shift-choice')
+    await chooser.getByRole('button',{name:'Shift some',exact:true}).tap()
+    assert.equal(await chooser.getByRole('checkbox',{name:/Morning routine/}).count(),1)
+    assert.equal(await chooser.getByRole('checkbox',{name:/Walk Prince/}).count(),1)
+    assert.equal(await chooser.getByRole('checkbox',{name:/Unrelated later task/}).count(),0)
+    await chooser.getByRole('checkbox',{name:/Morning routine/}).check()
+    await chooser.getByRole('checkbox',{name:/Walk Prince/}).check()
+    await chooser.getByRole('button',{name:'Shift selected (2)',exact:true}).tap()
+    await page.waitForFunction(()=>{
+      const times=Object.fromEntries(JSON.parse(localStorage.getItem('vivian_commitments')).map(x=>[x.id,x.time]))
+      return times['c-morning']==='08:30' && times['c-walk']==='08:50' && times['c-buffer']==='10:00'
+    })
+    await page.reload({waitUntil:'networkidle'})
+    await page.getByRole('button',{name:'Morning routine — more actions'}).first().tap()
+    await page.getByRole('menuitem',{name:'Edit block',exact:true}).tap()
+    assert.equal(await page.getByText('8:30 AM – 10:00 AM',{exact:true}).last().isVisible(),true)
+    assert.deepEqual(errors,[])
+    console.log('ok: moving Rise and Shine offers the Morning routine and consumes only the buffer it needs')
+    await context.close()
+  }
+  {
+    const {context,page,errors}=await open('18:00',[
+      ['c-work','Work','09:00',480],
+      ['c-evening','After Work','17:45',240],
+    ],{
+      'c-work':{block:true,startedAt:Date.parse(day+'T09:00:00-06:00'),endedAt:Date.parse(day+'T17:30:00-06:00')},
+      'c-evening':{block:true},
+    })
+    const actions=page.getByRole('button',{name:'After Work — more actions'}).first()
+    const band=page.getByTestId('band-head').filter({hasText:/After Work/i}).first()
+    assert.match(await band.innerText(),/5:30/,'with no override, departure sets the start')
+    await actions.tap()
+    await page.getByRole('menuitem',{name:'Edit block',exact:true}).tap()
+    await page.getByText('5:45 PM – 9:45 PM',{exact:true}).last().tap()
+    const start=page.getByRole('textbox',{name:'Start time',exact:true})
+    await start.fill('6:30 PM'); await start.press('Tab')
+    await page.getByRole('button',{name:'Save changes',exact:true}).tap()
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('vivian_timeshift_2026-12-14'))?.['c-evening']===1110)
+    assert.match(await band.innerText(),/6:30/,'saved time wins over departure')
+    await page.reload({waitUntil:'networkidle'})
+    assert.match(await band.innerText(),/6:30/,'saved time still wins after reload')
+    assert.deepEqual(errors,[])
+    console.log('ok: After Work keeps the edited start through reload even with recorded departure')
+    await context.close()
+  }
 } finally {
   await browser?.close()
   server.close()

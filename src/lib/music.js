@@ -185,17 +185,25 @@ export async function fetchListens({ user, from = 0, maxPages = 10, fetchImpl = 
   if (!user) return { plays: [], now: null, error: 'Add your ListenBrainz username first.' }
   const all = []
   let maxTs = null
+  let complete = false
   for (let page = 0; page < maxPages; page++) {
     const url = `${LB_API}${encodeURIComponent(user)}/listens?count=100${maxTs ? `&max_ts=${maxTs}` : ''}`
     let json
-    try { const res = await fetchImpl(url); json = await res.json() } catch { return { plays: all, now: null, error: 'Couldn’t reach ListenBrainz.' } }
+    try {
+      const res = await fetchImpl(url, { cache: 'no-store' })
+      if (res.status === 404) return { plays: all, now: null, error: 'ListenBrainz couldn’t find that username.' }
+      if (res.ok === false) return { plays: all, now: null, error: 'ListenBrainz history is unavailable. Try Check now again.' }
+      json = await res.json()
+    } catch { return { plays: all, now: null, error: 'Couldn’t reach ListenBrainz.' } }
     const got = parseListens(json)
     if (got.error) return { plays: all, now: null, error: got.error }
     all.push(...got.plays.filter(p => p.at >= from))
-    if (got.oldest == null || got.oldest < from) break
-    maxTs = Math.floor(got.oldest / 1000)
+    if (got.oldest == null || got.oldest < from) { complete = true; break }
+    const next = Math.floor(got.oldest / 1000)
+    if (maxTs !== null && next >= maxTs) break
+    maxTs = next
   }
-  return { plays: all.sort((a, b) => a.at - b.at), now: null }
+  return { plays: all.sort((a, b) => a.at - b.at), now: null, ...(!complete ? { error: 'Only part of your ListenBrainz history was read.' } : {}) }
 }
 
 // ── What's playing now ─────────────────────────────────────────

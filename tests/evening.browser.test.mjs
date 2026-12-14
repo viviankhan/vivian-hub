@@ -390,6 +390,12 @@ db.tables = seed({})
   table('place_events').push({ task_id: null, kind: 'ping', ...HOME, at: at(11, 10, 18, 50) })
   ;({ ctx, page } = await openAt(new Date(2026, 11, 10, 18, 55), null, { keep: true }))
 }
+// The home check-in ends the *display-only* late commute. It does not
+// make up an actual commute or modify either saved trip.
+const homeBus = await startOf(page, 'c-bus'), homeDrive = await startOf(page, 'c-drive')
+ok('the bus is not on the future timeline after the Home check-in', homeBus == null || homeBus === hm(17, 0), homeBus)
+ok('Drive home is not on the future timeline after the Home check-in', homeDrive == null || homeDrive === hm(17, 25), homeDrive)
+ok('Home leaves the saved commute times unchanged', timeOf('c-bus') === hm(17, 0) && timeOf('c-drive') === hm(17, 25))
 const back = EVENING.map(id => [id, timeOf(id)])
 ok('all three are back on the day', back.every(([, m]) => m != null), JSON.stringify(back))
 ok('none starts before you got home', back.every(([, m]) => m == null || m >= hm(18, 50)), JSON.stringify(back))

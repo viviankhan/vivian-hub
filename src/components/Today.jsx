@@ -2033,7 +2033,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   for (const w of blocks) {
     if (!w.located || w.leftAt == null) continue
     for (const b of blocks) {
-      if (b === w || b.located || b.auto || isFixed({ fixed: b.fixed, tag: b.cat })) continue
+      // A manual same-day move wins over an inferred departure time.
+      if (b === w || b.located || b.auto || moved[b.id] != null || isFixed({ fixed: b.fixed, tag: b.cat })) continue
       if (b.start < w.plannedEnd - 60 || b.start > w.plannedEnd + 120) continue
       if (w.leftAt >= b.end - 15 || Math.abs(w.leftAt - b.start) < 5) continue
       b.plannedStart = b.start; b.start = w.leftAt
@@ -2180,7 +2181,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const blockShiftItems = () => blocks.map(b => ({
     id: b.id, _mins: b.start, _dur: b.end - b.start, _time: minsToHHMM(b.start),
     title: b.label, label: b.label, tag: b.cat, isCommitment: b.isCommitment, fixed: b.fixed,
-    isBlock: true, routine: null, auto: !!b.auto,
+    isBlock: true, routine: null, auto: !!b.auto, located: !!b.located,
   }))
   // A block whose window has fully passed today reads as "done" — and folds up
   // on its own (like a finished routine) unless the user has explicitly set it
@@ -2457,6 +2458,23 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     ...templateTodos.filter(t=>!isBlockLike(t)),
     ...customTasks,
   ]
+  const lastStop = (() => {
+    let best = null
+    for (const x of placeStops || []) if (x && !x.trip && Number.isFinite(x.start) && (!best || x.start > best.start)) best = x
+    return best
+  })()
+  // Home is a saved place called Home, or else where you sleep (lib/homeSpot.js),
+  // so getting in is noticed without a named place.
+  const sleepSpot = useMemo(() => homeSpot(placeStops, { dayStartMs }), [placeStops, dayStartMs])
+  const homeStop = (x) => isHomeStop(x, sleepSpot)
+  const workBlocks = blocks.filter(b => isWorkItem({ title: b.label }))
+  // Home today, after Work began: the minute you got in.
+  const homeSince = (() => {
+    if (!isToday || !homeStop(lastStop) || lastStop.end != null) return null
+    const w = workBlocks[0]
+    const since = (lastStop.start - dayStartMs) / 60000
+    return w && since > w.start ? Math.floor(since) : null
+  })()
   // While Work runs over and you haven't ticked it, the way home is shown
   // starting when Work now ends (after the stain, or the next five minutes),
   // one trip after the other. Only shown: the saved times are never changed
@@ -2465,7 +2483,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // what pushed the bus to 9:35 PM on Dec 10.)
   const tripFollow = (() => {
     const out = {}
-    if (!isToday) return out
+    // A fresh Home check-in wins over a still-unticked Work block.
+    if (!isToday || homeSince != null) return out
     for (const b of blocks) {
       if (!b.overrun || !workRunsOver(b) || b.plannedEnd == null || b.leftAt != null) continue
       const trips = todayCommitments
@@ -3928,7 +3947,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     for (const b of blockShiftItems()) {
       if (b.id === skip || seen.has(b.id)) continue
       seen.add(b.id)
-      out.push({ id: b.id, mins: b._mins, dur: b._dur || 0, isBlock: true, keeps: manual ? keepsManualTime(b) : keepsTime(b), done: false })
+      out.push({ id: b.id, mins: b._mins, dur: b._dur || 0, isBlock: true, keeps: manual ? keepsManualTime(b) : keepsTime(b), done: false, started: b.located })
     }
     return out
   }
@@ -3976,23 +3995,6 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // (the same ones the Left work? card leaves where they are).
   const pinnedForEvening = (t) => isFixed(t) || !!(t.person && String(t.person).trim()) || EVENING_STAYS_TAGS.has(t.tag)
   const isTripRow = (t) => COMMUTE_WORDS.test(t.title || stripTimePrefix(t.label || '') || t.text || '')
-  const lastStop = (() => {
-    let best = null
-    for (const x of placeStops || []) if (x && !x.trip && Number.isFinite(x.start) && (!best || x.start > best.start)) best = x
-    return best
-  })()
-  // Home is a saved place called Home, or else where you sleep (lib/homeSpot.js),
-  // so getting in is noticed without a named place.
-  const sleepSpot = useMemo(() => homeSpot(placeStops, { dayStartMs }), [placeStops, dayStartMs])
-  const homeStop = (x) => isHomeStop(x, sleepSpot)
-  const workBlocks = blocks.filter(b => isWorkItem({ title: b.label }))
-  // Home today, after Work began: the minute you got in.
-  const homeSince = (() => {
-    if (!isToday || !homeStop(lastStop) || lastStop.end != null) return null
-    const w = workBlocks[0]
-    const since = (lastStop.start - dayStartMs) / 60000
-    return w && since > w.start ? Math.floor(since) : null
-  })()
   // Before Work's planned end, nothing here applies.
   const workOverNotHome = isToday && homeSince == null && workBlocks.some(b => b.overrun && workRunsOver(b))
   const afterWorkDone = useRef(new Set())
@@ -4258,17 +4260,20 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // New items are real commitments dated today, so they show on the Calendar
   // and Week and can carry their own reminder times. (Older local-only custom
   // tasks still render from customTasks for backward compatibility.)
-  const handleAdd = (commitment, reminderMins) => {
+  const handleAdd = async (commitment, reminderMins) => {
     if (addPreset?.done && commitment && !commitment.done && !commitment.openEndedTimer) commitment = { ...commitment, done: true }   // filling in a break that already happened
-    if (addCommitment) addCommitment(commitment)
+    if (!addCommitment || (await addCommitment(commitment)) === false) return false
     setItemReminders(commitment.id, reminderMins)
     // Scheduled onto another day (the sheet's date was changed) → follow it
     // there and reveal it, so the save doesn't look like it did nothing.
-    if (commitment.date && commitment.date !== viewDate) {
-      setViewDate(commitment.date)
-      setSpotlight(commitment.id)
-      setSpotNonce(n => n + 1)
-    }
+    revealSavedDate(commitment.date, commitment.id)
+    return true
+  }
+  const revealSavedDate = (date, id) => {
+    if (!date || date === viewDate) return
+    setViewDate(date)
+    setSpotlight(id)
+    setSpotNonce(n => n + 1)
   }
 
   // ── AI assistant ─────────────────────────────────────────────
@@ -4674,13 +4679,23 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       closeGapFor(task.id)
     }
   }
+  // Preserve the explicit start for this occurrence, not just the series or
+  // commitment's planned start. Departure inference remains enabled on other days.
+  const keepAfterWorkEdit = (id, label, previous, next) => {
+    if (isAfterWorkName(stripTimePrefix(label || "")) && Number.isFinite(next) && previous !== next)
+      moveOccurrenceForDay(id, next)
+  }
   const handleSaveEdit = async (commitment, reminderMins) => {
     const { id, ...changes } = commitment
     const before = dayRowOf(id)
-    if (!updateCommitment || (await updateCommitment(id, changes, { backfillPast: true })) === false) return
+    if (!updateCommitment || (await updateCommitment(id, changes, { backfillPast: true })) === false) return false
+    if (commitment.date === dateKey && commitment.block) {
+      keepAfterWorkEdit(id, commitment.text, editing?.time ? hhmmToMins(editing.time) : null, commitment.time ? hhmmToMins(commitment.time) : null)
+    }
     setItemReminders(id, reminderMins)
     setEditing(null)
     setEditTimeOpen(false)
+    revealSavedDate(commitment.date, id)
     // An end on an open timer records what happened, not a request to move the rest.
     if (before?.openEndedTimer && before.openEndedTimer.endAt == null && commitment.durationMins != null) return
     if (commitment.date === dateKey) maybePromptShift(id, hhmmToMins(commitment.time), { newDuration:commitment.durationMins })
@@ -5530,7 +5545,9 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           // whatever day it now lands (occ.date). Other days stay as-is.
           if (!addCommitment || (await addCommitment(occ)) === false) return false
           skipRecurringOccurrence && skipRecurringOccurrence(editingRec.id, origDate)
+          if (occ.date === dateKey && occ.block) keepAfterWorkEdit(occ.id, occ.text, labelStartMins(editingRec.label), newMins)
           // The destination date's own occurrence is separate; leave it alone.
+          revealSavedDate(occ.date, occ.id)
           setItemReminders(occ.id, reminderMins)
           setEditingRec(null); setEditingRecDate(null)
           if (occ.date === dateKey && origDate === dateKey) maybePromptShift(pivotId, newMins, { newId:occ.id, newDuration:occ.durationMins })
@@ -5550,7 +5567,11 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           addRecurringTask && addRecurringTask(newSeries)
           if (reminderMins != null) setItemReminders(newSeries.id, reminderMins)
           setEditingRec(null); setEditingRecDate(null)
-          if (origDate === dateKey && newSeries.startDate === dateKey) maybePromptShift(editingRec.id, parseTimeMins(newSeries.label), { newId:newSeries.id, newDuration:newSeries.durationMins })
+          if (origDate === dateKey && newSeries.startDate === dateKey) {
+            const next = parseTimeMins(newSeries.label)
+            if (newSeries.block) keepAfterWorkEdit(newSeries.id, newSeries.label, labelStartMins(editingRec.label), next)
+            maybePromptShift(editingRec.id, next, { newId:newSeries.id, newDuration:newSeries.durationMins })
+          }
         }}
         onSaveRecurring={t=>{
           const pivotId=t.id
@@ -5569,7 +5590,11 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
             else if (tmpl && labelStartMins(tmpl.label) !== null) saved = { ...t, label: shiftLabelTime(t.label, labelStartMins(tmpl.label)) }
           }
           updateRecurringTask&&updateRecurringTask(saved.id,saved); setEditingRec(null); setEditingRecDate(null)
-          if (editingRecDate === dateKey) maybePromptShift(pivotId, labelStartMins(t.label), { newDuration:t.durationMins })
+          if (editingRecDate === dateKey) {
+            const next = labelStartMins(t.label)
+            if (t.block) keepAfterWorkEdit(pivotId, t.label, labelStartMins(editingRec.label), next)
+            maybePromptShift(pivotId, next, { newDuration:t.durationMins })
+          }
         }}
         onDeleteOccurrence={date=>{ skipRecurringOccurrence&&skipRecurringOccurrence(editingRec.id, date); if (date === dateKey) closeGapFor(editingRec.id); setEditingRec(null); setEditingRecDate(null) }}
         onDeleteFuture={date=>{

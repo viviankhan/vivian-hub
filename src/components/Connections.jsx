@@ -73,13 +73,14 @@ export function MusicConnect({ lb = '', note = '', onSave, onSync }) {
         <ol className="mind-steps">
           <li>Make a free account at <a href="https://listenbrainz.org" target="_blank" rel="noreferrer">listenbrainz.org</a>.</li>
           <li>There, in Settings → Connect services, connect Spotify and choose to record listens.</li>
-          <li>Put your username below. No key is needed.</li>
+          <li>Put your ListenBrainz username below (not your Spotify username). No key is needed.</li>
+          <li>Completed tracks may take a few minutes to arrive. Now Playing appears only when ListenBrainz reports active playback.</li>
         </ol>
       </details>
       <input type="text" value={name} placeholder="ListenBrainz username" autoCapitalize="off" autoCorrect="off" data-testid="lb-user"
         onChange={e => setName(e.target.value)} onBlur={() => onSave?.(name.trim())} />
       <div className="mind-links left">
-        <button type="button" className="mind-link" data-testid="music-sync" disabled={!name.trim()} onClick={() => { onSave?.(name.trim()); setTimeout(() => onSync?.(), 300) }}>Check now</button>
+        <button type="button" className="mind-link" data-testid="music-sync" disabled={!name.trim()} onClick={() => { const user = name.trim(); if (user === lb) onSync?.(); else onSave?.(user) }}>Check now</button>
       </div>
       {note && <span data-testid="music-note">{note}</span>}
       <details className="ms-steps">
