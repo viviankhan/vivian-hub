@@ -3983,7 +3983,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     if (typeof window !== 'undefined' && window.__bloomTrace) console.log('[Bloom] trace', JSON.stringify({ now, homeSince, workOverNotHome, lastStop: lastStop && { kind: lastStop.kind, name: lastStop.name, start: lastStop.start, end: lastStop.end }, parked: parkedToday.map(c => c.id), work: workBlocks.map(b => ({ start: b.start, end: b.end, plannedEnd: b.plannedEnd, overrun: !!b.overrun, leftAt: b.leftAt })), tripFollow }))
     // 1. Still at work past Work's end: take the evening off the day.
     for (const b of workBlocks) {
-      if (!b.overrun || !workRunsOver(b) || homeSince != null) continue
+      // Wait for your check-ins to load: until then Bloom can't tell you're home.
+      if (!b.overrun || !workRunsOver(b) || homeSince != null || !placesReady) continue
       for (const t of tasksWithStatus) {
         if (!t.isCommitment || t._slot || t._mins == null || t._mins < b.plannedEnd) continue
         if (blocks.some(x => x.id === t.id) || pinnedForEvening(t) || isTripRow(t) || tickedByHand(t)) continue
@@ -3999,7 +4000,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       const waiting = { ...awRepeats }
       // Only once your check-ins have loaded (Work you checked in to may not
       // read as located yet), and not after the evening has started.
-      for (const t of (b.located || !placesReady || afterWorkToday) ? [] : tasksWithStatus) {
+      for (const t of (b.located || afterWorkToday) ? [] : tasksWithStatus) {
         if (t.isCommitment || !t.isRecurring || t._slot || t._mins == null || t._mins < b.plannedEnd) continue
         if (REPEAT_STAYS.test(t.title || stripTimePrefix(t.label || '') || '')) continue
         if (blocks.some(x => x.id === t.id) || pinnedForEvening(t) || isTripRow(t) || tickedByHand(t) || waiting[t.id] != null) continue
@@ -4011,38 +4012,37 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         setDeleted(prev => { const next = [...new Set([...prev, ...ids])]; try { localStorage.setItem('vivian_deleted_' + dateKey, JSON.stringify(next)) } catch {} return next })
       }
     }
-    // 2. Home: put back what fits before bed. That includes repeating tasks
-    // the Left work? card was holding (a repeating one stays itself, moved for
-    // today only), so nothing waits on a tap. Meds, Wind down and Sleep set
-    // bedtime and stay where they are.
-    const heldRepeats = [
-      ...Object.entries(awRepeats).map(([id, w]) => ({ id, _mins: w.mins, _dur: w.dur, waited: true })),
-      ...(holdingEvening && homeSince != null
-        ? eveningTasks.filter(t => !t.isCommitment && t.isRecurring && awRepeats[t.id] == null && !REPEAT_STAYS.test(t.title || stripTimePrefix(t.label || '') || '')
-            && !pinnedForEvening(t) && !isTripRow(t) && !tickedByHand(t))
-        : []),
-    ]
+    // 2. Home: put back what fits before bed, with no tap: the one-offs from
+    // Saved tasks and the repeating ones that waited (each moved for today
+    // only). Meds, Wind down and Sleep set bedtime and stay where they are.
+    // (Work you checked in to has the Left work? card for its evening.)
+    const heldRepeats = Object.entries(awRepeats).map(([id, w]) => ({ id, _mins: w.mins, _dur: w.dur, waited: true }))
     if ((!parkedToday.length && !heldRepeats.length) || workOverNotHome) return
     const workDone = workBlocks.length > 0 && workBlocks.every(b => !workRunsOver(b) || b.leftByRide)
     const tripsLeft = tasksWithStatus.some(t => isTripRow(t) && t._mins != null && !tickedByHand(t) && t._mins + (t._dur || 0) > now
       && workBlocks.some(b => t._mins >= (b.plannedEnd ?? b.end) - 0.5))
     if (homeSince == null && !(workDone && !tripsLeft)) return
-    const key = 'refill:' + dateKey + ':' + [...parkedToday.map(c => c.id), ...heldRepeats.map(t => t.id)].join(',')
-    if (seen.has(key)) return
-    seen.add(key)
+    // Each waiting task is placed once: a later pass (its save still on the
+    // way) doesn't place it again on top of the first.
+    const fresh = id => !seen.has('refilled:' + dateKey + ':' + id)
+    const refillParked = parkedToday.filter(c => fresh(c.id))
+    const refillRepeats = heldRepeats.filter(t => fresh(t.id))
+    if (!refillParked.length && !refillRepeats.length) return
+    for (const id of [...refillParked.map(c => c.id), ...refillRepeats.map(t => t.id)]) seen.add('refilled:' + dateKey + ':' + id)
+    const refillIds = new Set([...refillParked.map(c => c.id), ...refillRepeats.map(t => t.id)])
     const from = Math.ceil(Math.max(now, homeSince ?? 0) / 5) * 5
     const bedStart = sleepPlan && sleepPlan.date === addDays(dateKey, 1) && Number.isFinite(sleepPlan.bedBy)
       ? Math.round((sleepPlan.bedBy - dayStartMs) / 60000) : null
     const wind = [...blocks, ...tasksWithStatus].filter(x => /wind\s*down|bedtime|go to bed|sleep/i.test(x.label || x.title || '') && (x.start ?? x._mins) != null)
       .map(x => x.start ?? x._mins).filter(m => m > from)
     const until = Math.min(...[bedStart, ...wind].filter(Number.isFinite))
-    const walls = tasksWithStatus.filter(t => t._mins != null && !t._slot && !t.isBlockBand && !tickedByHand(t) && t._mins + (t._dur || 0) > from && !blocks.some(x => x.id === t.id))
+    const walls = tasksWithStatus.filter(t => t._mins != null && !t._slot && !t.isBlockBand && !tickedByHand(t) && t._mins + (t._dur || 0) > from && !blocks.some(x => x.id === t.id) && !refillIds.has(t.id))
       .map(t => ({ mins: t._mins, dur: t._dur || 0 }))
     const { placed } = refillPlan([
-      ...parkedToday.map(c => ({ id: c.id, dur: c.durationMins || 0, mins: hhmmToMins(c.parked?.time || '') })),
-      ...heldRepeats.map(t => ({ id: t.id, dur: t._dur || 0, mins: t._mins })),
+      ...refillParked.map(c => ({ id: c.id, dur: c.durationMins || 0, mins: hhmmToMins(c.parked?.time || '') })),
+      ...refillRepeats.map(t => ({ id: t.id, dur: t._dur || 0, mins: t._mins })),
     ], { from, until: Number.isFinite(until) ? until : null, walls })
-    const repeatIds = new Set(heldRepeats.map(t => t.id))
+    const repeatIds = new Set(refillRepeats.map(t => t.id))
     const moved = {}
     for (const [id, mins] of Object.entries(placed)) {
       if (repeatIds.has(id)) moved[id] = mins
