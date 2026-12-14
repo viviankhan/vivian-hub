@@ -203,7 +203,9 @@ export async function fetchListens({ user, from = 0, maxPages = 10, fetchImpl = 
     if (maxTs !== null && next >= maxTs) break
     maxTs = next
   }
-  return { plays: all.sort((a, b) => a.at - b.at), now: null, ...(!complete ? { error: 'Only part of your ListenBrainz history was read.' } : {}) }
+  // Hitting the page limit leaves the oldest songs unread. That isn't a
+  // failure: the newest are in, and the next read starts from the last day.
+  return { plays: all.sort((a, b) => a.at - b.at), now: null, ...(!complete ? { partial: true } : {}) }
 }
 
 // ── What's playing now ─────────────────────────────────────────

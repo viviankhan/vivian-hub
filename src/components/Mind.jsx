@@ -72,6 +72,17 @@ const dayName = (key, today) => {
   return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'long' })
 }
 
+// The plays kept on this device for one music account. The older single
+// cache belongs to whichever account first read it (or to nobody yet).
+function readMusicCache(source) {
+  try {
+    const own = localStorage.getItem(MUSIC_CACHE + ':' + source)
+    const legacyOwner = localStorage.getItem(MUSIC_CACHE + ':legacy-source')
+    const raw = (source && own) || (!legacyOwner || legacyOwner === source ? localStorage.getItem(MUSIC_CACHE) : null)
+    return mergePlays(JSON.parse(raw || '[]'), [])
+  } catch { return [] }
+}
+
 export function useMindWatch({
   ready, now, blocked = false,
   scheduledOn, planVer = null, placeStops = [], placeEvents = [],
@@ -119,14 +130,16 @@ export function useMindWatch({
   const usage = useMemo(() => usageByDay(sessions), [sessions])
   // What you listened to: read back from Last.fm (lib/music.js), kept on this
   // device between visits so only what's new is fetched.
-  const [musicSnapshot, setMusicSnapshot] = useState({ source: '', plays: [] })
   const [musicNote, setMusicNote] = useState('')
   const lastfmUser = mind?.lastfm?.user || '', lastfmKey = mind?.lastfm?.key || ''
   // ListenBrainz needs only a username, and is used when one is set.
   const lbUser = mind?.listenbrainz?.user || ''
   const musicReady = !!lbUser || (!!lastfmUser && !!lastfmKey)
   const musicSource = lbUser ? 'listenbrainz:' + lbUser : musicReady ? 'lastfm:' + lastfmUser : ''
-  const plays = musicSnapshot.source === musicSource ? musicSnapshot.plays : []
+  // What this device already has for this account, shown straight away (and
+  // when ListenBrainz can't be reached), before any new read comes back.
+  const [musicSnapshot, setMusicSnapshot] = useState(() => ({ source: musicSource, plays: readMusicCache(musicSource) }))
+  const plays = useMemo(() => musicSnapshot.source === musicSource ? musicSnapshot.plays : readMusicCache(musicSource), [musicSnapshot, musicSource])
   const syncing = useRef(null)
   const refreshNowPlaying = useRef(null)
   const syncMusic = useCallback(async () => {
@@ -163,11 +176,17 @@ export function useMindWatch({
       const got = lbUser ? await fetchListens({ user: lbUser, from }) : await fetchRecent({ user: lastfmUser, key: lastfmKey, from })
       if (syncing.current !== read) return
       const next = mergePlays(have, got.plays, { since: keepFrom })
+      // A full read that couldn't reach every old song still counts as done:
+      // mark the rest as read, so the next check doesn't fetch the lot again.
+      if (lbUser && !got.error) for (const p of next) if (p.cover === undefined) p.cover = null
       setMusicSnapshot({ source:musicSource, plays:next })
       try { localStorage.setItem(cacheKey, JSON.stringify(next)) } catch {}
       // Only a read that came back whole moves the start of the next one on.
       if (!got.error) try { localStorage.setItem(readKey, String(startedAt)) } catch {}
-      setMusicNote(got.error ? got.error : `Up to date · ${next.length} plays in the last ${MUSIC_KEEP_DAYS} days${got.now ? ` · now: ${got.now.artist} — ${got.now.track}` : ''}`)
+      // When the newest song was heard: if it's days old, Spotify has stopped
+      // reporting to ListenBrainz and the link there needs renewing.
+      const newest = next.length ? new Date(next[next.length - 1].at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''
+      setMusicNote(got.error ? got.error : `Up to date · ${next.length} plays in the last ${MUSIC_KEEP_DAYS} days${newest ? ` · last song ${newest}` : ''}${got.now ? ` · now: ${got.now.artist} — ${got.now.track}` : ''}`)
     } finally { if (syncing.current === read) syncing.current = null }
   }, [lastfmUser, lastfmKey, lbUser, musicReady, musicSource])
   useEffect(() => {

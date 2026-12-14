@@ -321,7 +321,7 @@ console.log('\n— what you were listening to —')
   // A song from 3 AM reaches ListenBrainz only now, after the 8:30 one was read.
   late = true
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForTimeout(1200)
-  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('bloom_music_cache') || '[]').map(p => p.track))
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('bloom_music_cache:listenbrainz:vivtest') || '[]').map(p => p.track))
   ok('a song that reached ListenBrainz late is still filled in', kept.includes('Liability') && kept.length === 6, JSON.stringify(kept))
   await ctx.close()
 }
