@@ -1,0 +1,49 @@
+# Pictures of the Today timeline at iPhone size, saved as a download on the run.
+# Only on Claude's working branch, to look at a change before it goes to main.
+name: Screens
+
+on:
+  push:
+    branches: [claude/project-thread-qgpetl]
+    paths-ignore: ['shots/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  screens:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: GITHUB_REPOSITORY= npm run build
+      - run: node tests/shots/overlapScreens.mjs > shots/screens.txt 2>&1 || true
+      # The browser checks this change touches, their output saved with the pictures.
+      - name: Browser checks
+        run: |
+          for f in tests/historyOverlap tests/containerOverlap tests/blocks tests/openEndedTask tests/evening tests/offWork tests/busEvening tests/rideHome tests/nowPlaying; do
+            if timeout 300 node "$f.browser.test.mjs" > "shots/$(basename $f).txt" 2>&1; then echo "PASS $f" >> shots/checks.txt; else echo "FAIL $f" >> shots/checks.txt; fi
+          done
+          cat shots/checks.txt
+      # The same blocks check against main as it is, to tell old failures from new ones.
+      - name: Blocks check on main
+        run: |
+          git fetch origin main
+          git checkout origin/main -- src
+          GITHUB_REPOSITORY= npm run build
+          timeout 300 node tests/blocks.browser.test.mjs > shots/blocks-main.txt 2>&1 || true
+          git checkout HEAD -- src
+      # Saved back onto this branch, so the pictures can be read with git.
+      - name: Save the pictures on the branch
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -f shots/
+          git commit -m "Timeline pictures [skip ci]" || exit 0
+          git push origin HEAD:${{ github.ref_name }}

@@ -44,11 +44,15 @@ export function autoBlockIds(items) {
   // closest to: the one that started most recently, then the shorter. Only
   // that one becomes its container. The other stays an event, so the two are
   // drawn overlapping rather than one boxed inside the other.
+  // A time block counts here too: a task inside After Work that also falls in
+  // a drive which started earlier belongs to After Work, so the drive stays a
+  // task (its pill drawn behind the block) instead of an empty container.
+  const blocks = timed.filter(c => c.block && (c.dur || 0) > 0)
   for (const x of timed) {
-    const around = can.filter(c => holds(c, x))
+    const around = [...can, ...blocks].filter(c => holds(c, x))
     if (!around.length) continue
     around.sort((a, b) => b.start - a.start || (a.dur || 0) - (b.dur || 0))
-    out.add(around[0].id)
+    if (!around[0].block) out.add(around[0].id)
   }
   for (const c of can) {
     if (out.has(c.id)) continue

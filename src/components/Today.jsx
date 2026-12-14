@@ -724,7 +724,7 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
 //  • active — now is inside it: the time counts down to what's LEFT.
 //  • past   — now is beyond it (or a past day): it becomes "Took a/an X break",
 //    muted, no Add Task (the moment has gone by with nothing scheduled).
-function GapRow({ mins, phase = 'future', remaining = mins, spanMins = mins, prevColor, nextColor, routineTint, routineOpacity = 0.5, outerTints = null, veilBg = null, onAdd, onFill = null, onStartNow = null, startLabel = '', offers = [], onOffer = null }) {
+function GapRow({ quiet = false, mins, phase = 'future', remaining = mins, spanMins = mins, prevColor, nextColor, routineTint, routineOpacity = 0.5, outerTints = null, veilBg = null, onAdd, onFill = null, onStartNow = null, startLabel = '', offers = [], onOffer = null }) {
   // Proportional to real clock time, on the same scale as tasks and bands.
   // `spanMins` is the part of the break this row stands for: a running break
   // is drawn as two rows — the stretch already gone above "now", the time
@@ -806,7 +806,7 @@ function GapRow({ mins, phase = 'future', remaining = mins, spanMins = mins, pre
             <span style={{ display:'flex', flexShrink:0 }}><Icon value="glyph:clock" size={16} color="#9AA6B2" /></span>
             <span style={{ fontSize:13, color:'var(--muted)' }}>
               {isActive
-                ? <><b style={{ color:'var(--teal)' }}>{durLabel}</b> left — start early or fill it?</>
+                ? (quiet ? <><b style={{ color:'var(--teal)' }}>{durLabel}</b> until the next task</> : <><b style={{ color:'var(--teal)' }}>{durLabel}</b> left — start early or fill it?</>)
                 : <>Do something during this <b style={{ color:'var(--teal)' }}>{durLabel}</b> break?</>}
             </span>
           </div>
@@ -1011,6 +1011,11 @@ function AnytimeCard({ tasks, categories, isDoneOf, onToggle, onOpen, onManage, 
   )
 }
 
+// Time on a running timer: "31:05", or "1:23:02" past an hour.
+const fmtRun = ms => {
+  const s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${m}:${String(s % 60).padStart(2, '0')}`
+}
 // Count in the task's own timeline row, without re-rendering the rest of the day.
 function OpenEndedTimerLine({ task, onEnd, busy }) {
   const start = task.openEndedTimer.startAt
@@ -1031,7 +1036,7 @@ function OpenEndedTimerLine({ task, onEnd, busy }) {
   return (
     <section data-testid="open-ended-timer" aria-label={`Running timer: ${task.text}`}
       style={{ display:'flex', justifyContent:'space-between', alignItems:'center', flexWrap:'wrap', gap:7, margin:'5px 0 1px' }}>
-      <span style={{ color:'var(--teal)', fontSize:12, fontWeight:700, fontVariantNumeric:'tabular-nums' }}>Running · {fmtLeft(clock - start)}</span>
+      <span style={{ color:'var(--teal)', fontSize:12, fontWeight:700, fontVariantNumeric:'tabular-nums' }}>Running · {fmtRun(clock - start)}</span>
       <button type="button" disabled={busy} onClick={event=>{ event.stopPropagation(); onEnd() }}
         style={{ minHeight:44, flexShrink:0, padding:'0 12px', border:0, borderRadius:9, color:'white', background:'var(--teal)', fontWeight:700 }}>
         {busy ? 'Saving…' : 'End now'}
@@ -1040,7 +1045,7 @@ function OpenEndedTimerLine({ task, onEnd, busy }) {
   )
 }
 
-function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subStepsMap = {}, onSubStep = null, onAddNested = null, onDragTo = null, shownMins = null, sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub, onEndOpenTimer, openTimerBusy }) {
+function TimelineBlock({ underLayer = false, stepMins = null, doneStepMs = {}, nowStep = null, subStepsMap = {}, onSubStep = null, onAddNested = null, onDragTo = null, shownMins = null, sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub, onEndOpenTimer, openTimerBusy }) {
   // A checklist starts open, one-off or repeating: its boxes are the point.
   const [subOpen, setSubOpen] = useState(() => (task?.subCount || 0) > 0)
   const catFound = (categories || []).find(x => x.id === task.tag)
@@ -1065,7 +1070,7 @@ function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subSt
     const { startAt, endAt } = task.openEndedTimer
     const label = stamp => new Date(stamp).toLocaleTimeString([], { hour:'numeric', minute:'2-digit' })
     const nextDay = new Date(startAt).toDateString() !== new Date(endAt).toDateString()
-    timeLine = `${label(startAt)} – ${label(endAt)}${nextDay ? ' (next day)' : ''} · ${fmtLeft(endAt - startAt)} elapsed`
+    timeLine = `${label(startAt)} – ${label(endAt)}${nextDay ? ' (next day)' : ''} · ${fmtRun(endAt - startAt)} elapsed`
   } else if (task._time && task._dur) {
     const s = hhmmToMins(task._time)
     timeLine = `${rangeLabel(s, s + task._dur)} ${durParen(task._dur)}`
@@ -1140,7 +1145,7 @@ function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subSt
   })
 
   return (
-    <div ref={rowRef} data-dragging={drag ? '1' : undefined} style={{ position:'relative', zIndex:drag ? 30 : 0, display:'flex', gap:0, minHeight:blockMinH, opacity:isDone && !cut ? .5 : 1, transition:drag ? 'none' : 'opacity .3s',
+    <div ref={rowRef} data-dragging={drag ? '1' : undefined} style={{ position:'relative', zIndex:drag ? 30 : 0, display:'flex', gap:0, minHeight:blockMinH, opacity:isDone && !cut && !underLayer ? .5 : 1, transition:drag ? 'none' : 'opacity .3s',
       ...(drag ? { transform:`translateY(${drag.dy}px)`, filter:'drop-shadow(0 8px 18px rgba(20,40,60,.22))' } : {}) }}>
       {drag && drag.mins != null && (
         <span data-testid="drag-time" style={{ position:'absolute', top:-14, left:52, zIndex:2, fontSize:12, fontWeight:700, color:'white', background:'var(--forest, #2F4A3A)', padding:'3px 9px', borderRadius:10, whiteSpace:'nowrap', pointerEvents:'none' }}>
@@ -1184,7 +1189,9 @@ function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subSt
           bar: segments you've worked through are solid in the task's color,
           upcoming segments stay light gray. */}
       <div style={{ width:52, flexShrink:0, display:'flex', flexDirection:'column', alignItems:'center' }}>
-        <div style={{ width:3, height:14, borderRadius:3, background: prevColor ? `linear-gradient(to bottom, ${prevColor}, ${color})` : color }} />
+        {/* The lines between pills are left out where an earlier pill is
+            layered behind, so nothing is drawn on top of it. */}
+        <div style={{ width:3, height:14, borderRadius:3, background: underLayer ? 'transparent' : prevColor ? `linear-gradient(to bottom, ${prevColor}, ${color})` : color }} />
         <div data-task-span="1" ref={pillRef} data-testid={openTimerPending ? 'open-timer-marker' : 'task-pill'}
           title={onDragTo ? 'Tap to open · hold and drag to move' : undefined}
           data-smin={timeMins != null ? timeMins : ''}
@@ -1219,12 +1226,12 @@ function TimelineBlock({ stepMins = null, doneStepMs = {}, nowStep = null, subSt
               : <span style={{ color:openTimerPending ? color : iconColorOn(color), fontWeight:700, fontSize:20 }}>{(title || '?').charAt(0).toUpperCase()}</span>}
           </span>
         </div>
-        <div style={{ width:3, flex:1, minHeight:14, borderRadius:3, background: nextColor ? `linear-gradient(to bottom, ${color}, ${nextColor})` : color }} />
+        <div style={{ width:3, flex:1, minHeight:14, borderRadius:3, background: cut ? 'transparent' : nextColor ? `linear-gradient(to bottom, ${color}, ${nextColor})` : color }} />
       </div>
       {/* Card. When this row is also carrying its band's header (the block's
           name + its ⋯, laid over the top of the row), the card starts below it
           instead of underneath it. */}
-      <div style={{ flex:1, minWidth:0, paddingTop:(routineTint && bandLabel) ? 36 : 8, paddingBottom:12, paddingLeft:10 }}>
+      <div style={{ flex:1, minWidth:0, paddingTop:(routineTint && bandLabel) ? 36 : 8, paddingBottom:12, paddingLeft:10, opacity:isDone && (cut || underLayer) ? .5 : 1 }}>
         <div onClick={()=>onOpen&&onOpen()} style={{ cursor:onOpen?'pointer':'default' }}>
           {timeLine && (
             <div style={{ fontSize:12, color:isCurrent?'var(--teal)':'var(--muted)', fontWeight:600, marginBottom:2, display:'flex', alignItems:'center', gap:6 }}>
@@ -3073,6 +3080,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // hold them, not the ones drawn inside another task), each with its
   // checklist. Two that overlap are done one after the other.
   const doNowTasks = new Map()
+  // A task with no end time that has started: it runs until you end it.
+  const runningOpen = (t) => isToday && !!t?.openEndedTimer && t.openEndedTimer.endAt == null && Date.now() >= t.openEndedTimer.startAt
   const doNowItems = !isToday ? [] : tasksWithStatus
     .filter(t => t._mins != null && !t.isBlock && !t.isBlockBand && !companionIds.has(t.id))
     .map(t => {
@@ -3080,7 +3089,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       doNowTasks.set(key, t)
       return {
         key, id: t.id, title: t.title || stripTimePrefix(t.label || ''),
-        start: t._mins, dur: t._dur || 0, done: effectiveDone(t), fixed: isFixed(t),
+        start: t._mins, dur: runningOpen(t) ? Math.max(1, now - t._mins + 1) : (t._dur || 0), done: effectiveDone(t), fixed: isFixed(t),
         color: t.color || (categories || []).find(x => x.id === t.tag)?.color || TAG_COLORS[t.tag] || null,
         steps: stepsOf(t).map(x => ({ id: x.id, text: x.text, done: !!x.done })),
         along: [],
@@ -4933,6 +4942,9 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           ].filter(m => m != null && m >= task._mins && m < end)
           return starts.length ? Math.min(...starts) - task._mins : null
         }
+        // This row starts while an earlier pill is still drawn behind it.
+        const underLayerAt = (task, i) => task._mins != null && renderTimed.slice(0, i).some((t, j) =>
+          slotBeforeOverlap(t, j) != null && t._mins + t._dur > task._mins)
         const maybeGap = (startMins, nextColor, upcoming = null) => {
           if (cur.end == null || startMins == null) return null
           const g = startMins - cur.end
@@ -4958,7 +4970,10 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           }
           // While the break is live, let the upcoming task be pulled forward and
           // started now — but only a real, movable, still-open timed task.
-          const canStart = upcoming && upcoming._mins != null && !isFixed(upcoming) && !effectiveDone(upcoming)
+          // While a task with no end time is running, the free time after it
+          // only counts down; it offers nothing to start over it.
+          const quiet = !!cur.running
+          const canStart = !quiet && upcoming && upcoming._mins != null && !isFixed(upcoming) && !effectiveDone(upcoming)
           // "Now" is inside this break: draw the part already gone, then the
           // now-line, then what's left — so the line (and the blob that rides
           // it) sits 44 minutes above the next task, not three hours.
@@ -4973,7 +4988,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
               <GapRow key={'gap-'+cur.end+'-'+startMins} mins={g} phase={phase} remaining={remaining} spanMins={remaining}
                 prevColor={cur.color} nextColor={nextColor}
                 routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} onAdd={()=>addInGap(gapStart, gapEnd)} onFill={()=>fillGap(gapStart, gapEnd)}
-                offers={phase !== 'past' ? gapOffers : []} onOffer={(t)=>updateCommitment(t.id, { time: minsToHHMM(phase === 'active' ? now : gapStart) })}
+                offers={phase !== 'past' && !quiet ? gapOffers : []} quiet={quiet} onOffer={(t)=>updateCommitment(t.id, { time: minsToHHMM(phase === 'active' ? now : gapStart) })}
                 onStartNow={canStart ? ()=>handleShiftToNow(upcoming) : null}
                 startLabel={upcoming ? (upcoming.title || stripTimePrefix(upcoming.label)) : ''} />,
             ]
@@ -4981,12 +4996,12 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           return <GapRow key={'gap-'+cur.end+'-'+startMins} mins={g} phase={phase} remaining={remaining}
             prevColor={cur.color} nextColor={nextColor}
             routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} onAdd={()=>addInGap(gapStart, gapEnd)} onFill={()=>fillGap(gapStart, gapEnd)}
-                offers={phase !== 'past' ? gapOffers : []} onOffer={(t)=>updateCommitment(t.id, { time: minsToHHMM(phase === 'active' ? now : gapStart) })}
+                offers={phase !== 'past' && !quiet ? gapOffers : []} quiet={quiet} onOffer={(t)=>updateCommitment(t.id, { time: minsToHHMM(phase === 'active' ? now : gapStart) })}
             onStartNow={canStart ? ()=>handleShiftToNow(upcoming) : null}
             startLabel={upcoming ? (upcoming.title || stripTimePrefix(upcoming.label)) : ''} />
         }
         const advance = (endMins, color, band=null) => {
-          if (endMins != null && (cur.end == null || endMins >= cur.end)) { cur.end = endMins; cur.color = color || cur.color }
+          if (endMins != null && (cur.end == null || endMins >= cur.end)) { cur.end = endMins; cur.color = color || cur.color; cur.running = false }
           cur.band = band
         }
         // Render one block segment, splitting it around "now" when the current
@@ -5090,7 +5105,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                     routineTint={historyBand?.color || r?.tint || null} filmTop filmBottom
                     outerTints={outerTintsOf(historyBand)}
                     tintOpacity={historyBand ? filmOpacity(task._mins, tEnd, historyBand) : .5}
-                    shownMins={slotBeforeOverlap(task,i)}
+                    shownMins={slotBeforeOverlap(task,i)} underLayer={underLayerAt(task,i)}
                     isDone dateKey={dateKey}
                     onToggle={()=>syncToggle(task.id,task.label,task.tag,task.isCommitment?null:dateKey, !effectiveDone(task))}
                     onManage={()=>setManaging(task)} onOpen={()=>openTask(task)}
@@ -5144,7 +5159,9 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
             // film only when the gap sits inside that same block.
             const gapEl = maybeGap(task._mins, colorOf(task), task)
             const tEnd = (task._time && task._dur) ? (hhmmToMins(task._time)+task._dur) : task._mins
-            advance(tEnd, colorOf(task), myBand?.id || null)
+            const running = runningOpen(task)
+            advance(running ? Math.max(tEnd, now) : tEnd, colorOf(task), myBand?.id || null)
+            cur.running = running
             const shownMins = slotBeforeOverlap(task,i)
             // Only drop the between-tasks now-line if a band split didn't already
             // place it (that happens when "now" falls inside a block's gap).
@@ -5185,7 +5202,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   layers={null}
                   sameTimeAs={null}
                   clash={clashProp}
-                  shownMins={shownMins}
+                  shownMins={shownMins} underLayer={underLayerAt(task,i)}
                   onEndOpenTimer={() => requestEndTimer({ ...task, date:dateKey, time:task._time, done:effectiveDone(task) })}
                   openTimerBusy={timerBusy[task.id]}
                   onDragTo={task.openEndedTimer && task.openEndedTimer.endAt == null && task.openEndedTimer.startAt <= Date.now() ? null : (mins) => dragMoveTo(task, mins)}
