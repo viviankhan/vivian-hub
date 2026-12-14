@@ -204,5 +204,20 @@ eq('no gap, no moves', S.closeGapTargets([{ id: 'a', mins: 600, dur: 10 }], { at
   eq('catch up: a ticked bus is skipped', S.catchUpDelta([{ id: 'bus', mins: at(17), done: true }, { id: 'drive', mins: at(18) }], { from: at(17) - 0.5, to: at(18, 10) }), 10)
 }
 
+// Manual edits are previews; the caller decides whether to apply any of them.
+{
+  const items = [
+    { id:'old', mins:480, dur:30 }, { id:'replacement', mins:480, dur:60 },
+    { id:'next', mins:510, dur:15 }, { id:'checked', mins:520, dur:10, done:true },
+    { id:'pin', mins:600, dur:30, keeps:true }, { id:'later', mins:660, dur:10 },
+  ]
+  const pivot={id:'old',mins:480,dur:30,title:'Review',isBlock:true}
+  eq('container end-only edit offers moving flexible followers, never the saved replacement', S.manualScheduleShift(items,{pivot,newMins:480,newDuration:60,newId:'replacement',nowMins:475}),{delta:30,targets:{next:540,later:690}})
+  eq('durations and starts that did not change produce no choice',S.manualScheduleShift(items,{pivot,newMins:480,newDuration:30}),null)
+  eq('manual start changes never include already started followers',S.manualScheduleShift([{id:'busy',mins:489,dur:55},{id:'next',mins:510,dur:15}],{pivot:{...pivot,isBlock:false},newMins:500,nowMins:500}),{delta:20,targets:{next:530}})
+  eq('Sleep bedtime correction with unchanged wake time does not propose shifts',S.manualScheduleShift(items,{pivot:{...pivot,title:'Sleep'},newMins:490,newDuration:20}),null)
+  eq('an edit entirely in the past cannot move future work',S.manualScheduleShift(items,{pivot,newMins:480,newDuration:40,nowMins:540}),null)
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

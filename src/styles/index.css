@@ -3026,11 +3026,13 @@ html.line-holding, html.line-holding * { -webkit-user-select: none; user-select:
 
 /* Only show navigation inside the existing More menu. Keep touch targets
    generous without covering the timeline when More is closed. */
-.today-fab-navigation { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:5px;
-  max-width:calc(100vw - 48px); padding:3px; border-radius:18px; background:var(--cream);
-  box-shadow:0 3px 14px rgba(0,0,0,.16); }
-.today-fab-navigation button { min-height:44px; padding:0 10px; border:0; border-radius:14px;
-  background:transparent; color:var(--text); font:700 12px/1.2 'DM Sans', sans-serif;
-  cursor:pointer; touch-action:manipulation; }
-.today-fab-navigation button:hover { background:rgba(127,127,127,.12); }
-.today-fab-navigation button:focus-visible { outline:2px solid var(--teal); outline-offset:1px; }
+.today-scroll-shortcut {
+  width:44px; height:44px; flex:0 0 44px; margin-bottom:-5px; padding:0;
+  display:grid; place-items:center; border:0; border-radius:50%;
+  background:none; color:var(--text); cursor:pointer;
+}
+.today-scroll-shortcut > span {
+  width:28px; height:28px; display:grid; place-items:center; border-radius:50%;
+  background:var(--cream); box-shadow:0 1px 7px rgba(0,0,0,.16);
+}
+.today-scroll-shortcut:focus-visible { outline:2px solid var(--teal); outline-offset:-3px; }

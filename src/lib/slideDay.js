@@ -227,10 +227,44 @@ export function pushOutTargets(items, { pivotId = null, start, dur = 0 } = {}) {
   return out
 }
 
-// Sleep: starting it later doesn't move the morning. Wake-up, the drive and
-// Work keep their times, and sleep keeps its end (it gets shorter).
+// Identify Sleep separately from wind-down. The wake time determines
+// whether a Sleep edit can affect the morning plan.
 export const isSleepItem = (t) => {
   if (!t) return false
   const name = String(t.title || t.label || t.text || '').replace(/^\s*\d{1,2}(:\d{2})?\s*(am|pm)?\s*[—–-]\s*/i, '')
   return /^\s*sleep\b/i.test(name)
+}
+
+// Plan (never apply) dependent edits to a manually changed Timeline window.
+// Tasks, time blocks, and recurring occurrences use exactly the same rules.
+export function manualScheduleShift(items, { pivot, newMins, newDuration, newId, nowMins = null }) {
+  const oldStart = pivot?.mins
+  if (!Number.isFinite(oldStart) || !Number.isFinite(newMins)) return null
+  const oldDur = Math.max(0, Number(pivot.dur) || 0)
+  const dur = newDuration === undefined ? oldDur : Math.max(0, Number(newDuration) || 0)
+  const oldEnd = oldStart + oldDur, newEnd = newMins + dur
+  const startDelta = newMins - oldStart, endDelta = newEnd - oldEnd
+  if ((!startDelta && !endDelta) || (nowMins != null && oldEnd < nowMins && newEnd <= nowMins)) return null
+  const movable = (items || []).filter(x => x.id !== pivot.id && x.id !== newId)
+    .map(x => ({ ...x, done: x.done || (nowMins != null && x.mins < nowMins) }))
+  let delta = startDelta, targets
+  const sleep = isSleepItem(pivot)
+  if (startDelta && !sleep && isJump(oldStart, newMins)) {
+    // A new slot shouldn't drag the entire day with it.
+    targets = pushOutTargets(movable, { pivotId:pivot.id, start:newMins, dur })
+  } else if (sleep || dur !== oldDur) {
+    if (!endDelta || oldEnd > 1440 || newEnd > 1440) return null
+    delta = endDelta
+    targets = delta > 0
+      ? slideTargets(movable, followersOf(movable, { from: oldEnd - 0.5, pivotId:pivot.id }), delta)
+      : closeGapTargets(movable, { at: oldEnd, gap: -delta, nowMins, skipId:pivot.id })
+  } else if (delta > 0) {
+    targets = slideTargets(movable, followersOf(movable, { from:oldStart - (pivot.isBlock ? 0.5 : 0), pivotId:pivot.id }), delta)
+  } else if (pivot.isBlock) {
+    targets = slideTargets(movable, movable.filter(t => t.mins >= oldStart && t.mins < oldEnd && !t.keeps && !t.done).map(t=>t.id), delta)
+  } else {
+    targets = pullUpTargets(movable, { from:oldStart, pivotId:pivot.id, delta, nowMins })
+  }
+  for (const id of Object.keys(targets)) if (targets[id] < (nowMins ?? 0)) delete targets[id]
+  return Object.keys(targets).length ? { delta, targets } : null
 }
