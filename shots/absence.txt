@@ -1,0 +1,56 @@
+
+— coming back after two days —
+  ok   the blob says it has not seen you
+  ok   and says how long that was, in waking hours
+
+— filling the stretch in —
+  ok   the sheet states the span before writing anything
+  ok   and says how many days it covers
+  ok   a condition named here is added and picked in one go
+  ok   with your own word on it
+  ok   and it is in the palette for next time
+  ok   two conditions, each with their own days
+  ok   a condition starts as the whole stretch
+  ok   and a day can be taken off it
+  ok   a mood check-in for every day the absence touched
+  ok   the earliest lands on the day you disappeared, not today
+  ok   and the latest on today
+  ok   each covers a stretch of its own day rather than an instant
+  ok   all of them carry the one mood you gave
+  ok   and are marked as filled in after the fact
+  ok   one span per condition, not one per day
+  ok   the one you named runs the whole stretch
+  ok   while the narrowed one starts a day later, at that day’s own beginning
+  ok   both are closed, not left running
+  ok   the blob says what it wrote down
+  ok   and hands the day back
+
+— and never asked twice —
+  ok   the absence is remembered as handled
+  ok   so coming back again asks nothing
+  ok   while the stretch it wrote is still on the rail
+
+— a normal night says nothing —
+  ok   nine hours inside the night window is not an absence
+  ok   the very same gap, counting nights, is
+
+— setting the rule yourself —
+  ok   the wellness tab carries the rule
+  ok   a shorter threshold is saved
+  ok   and turning it off is saved too
+
+— logging a streak nobody asked about —
+  ok   an hour away raises no question of its own
+  ok   the sheet opens asking how far back it goes
+  ok   it starts on three days
+  ok   and reaches back as far as you say
+  ok   it offers to let go of what was waiting
+  ok   counting only the unfinished, and not today’s
+  ok   what was waiting on those days is gone
+  ok   the streak itself is one span
+  ok   carrying the answer to what set it off
+  ok   and the blob names it as a streak
+  ok   …and says what it swept up
+  ok   no uncaught errors
+
+42 passed, 0 failed

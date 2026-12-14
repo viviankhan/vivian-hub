@@ -1,0 +1,101 @@
+
+— you’re up: the morning session —
+  ok   Bloom says good morning
+  ok   the mantra starts with its first phrase
+  ok   then the next one fades in
+  ok   then the whole of it
+  ok   with ten minutes on the clock
+  ok   it ends by itself
+  ok   and is remembered as done
+  ok   not offered twice in a morning
+
+— the late night, then what was missed —
+  ok   opens the regular check-in with brief context
+  ok   shows the five clouds and condition picker
+  ok   skips the sleep questionnaire
+  ok   the same cloud and condition fields are shown for the earlier time
+  ok   the current draft stays selected when switching back
+  ok   the late-night prompt is marked answered
+  ok   earlier sleep answers are kept
+  ok   the mood and energy are recorded as a late-night check-in
+  ok   both perspectives are saved with their own time
+  ok   only the current condition is left running
+  ok   then the MCAT that didn’t happen
+  ok   both days in one question
+  ok   each one can be marked as done after all
+  ok   “Did it” ticks that one off and drops it from the question
+  ok   no word under any cloud
+  ok   a gradient, low to high
+  ok   no feelings until a cloud is picked
+  ok   the gradient is a slider
+  ok   sliding picks the nearest cloud
+  ok   and the clouds either side swell with it
+  ok   tapping a cloud moves the slider to it
+  ok   picking one shows every feeling at once
+  ok   the low ones first
+  ok   and the why button
+  ok   the answer is a check-in, with what it was about
+  ok   nothing left to ask
+  ok   and nothing is asked twice
+
+— the read —
+  ok   the card is no longer on Today
+  ok   the card is in Informatics
+  ok   opened, it leads with the read in two words
+  ok   opened, it is the read, the beads and five dots: no tiles, no settings
+  ok   details are one tap away: four numbers at most
+  ok   it shows last night
+  ok   and its reasons
+  ok   your word for today replaces the guess
+  ok   “Not right?” offers the two times
+  ok   your times replace what Bloom saw
+  ok   and are kept
+  ok   tapping a day shows that day, with reasons that use your times
+  ok   a past day can be given your word too
+  ok   and taken back
+  ok   settings open as short groups, nothing long showing
+  ok   the mantra can be changed
+  ok   no sideways scroll at phone width
+
+— an ordinary night asks nothing —
+  ok   no late-night question
+  ok   still asks about the MCAT
+  ok   "not now" leaves you be
+  ok   and comes back in two hours
+  ok   "don’t ask" ends it
+
+— the rail’s own mood sheet —
+  ok   no word under any cloud
+  ok   a gradient under them
+  ok   every feeling shows at once, the high ones first
+  ok   with the why button
+  ok   it logs with the feeling
+
+— the notification opens the session —
+  ok   ?morning=1 offers it straight away
+
+— a task a shift took off today can be put back —
+  ok   it is listed as taken off today, by name
+  ok   and is not on the timeline
+  ok   Put back returns it to the day
+
+— the mood a task sat in shows on the task —
+  ok   a high that felt unhealthy: a spiky block
+  ok   in between: the plain pill
+  ok   a low that felt unhealthy: a drippy block
+  ok   no mood tint is laid over any task
+
+— what you were listening to —
+  ok   the Insights tabs never run into each other
+  ok   and the chosen one is in sight
+  ok   says it isn’t connected, with a way in
+  ok   the setup points at ListenBrainz
+  ok   it reads your plays from the username alone
+  ok   today’s songs, most played first
+  ok   with the small hours counted
+  ok   a song can be tied to a state
+  ok   and then it counts toward the day
+  ok   the username is kept with your settings
+  ok   a song that reached ListenBrainz late is still filled in
+
+81 passed, 0 failed

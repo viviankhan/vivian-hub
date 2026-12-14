@@ -7,6 +7,65 @@
   ok   timing was not changed
   ok   upcoming overlap still offers the original clash controls
   ok   an upcoming conflict is not presented as history
-  ok   kept nearby plans use the same readable pill without rewriting the schedule
-  ok   no uncaught errors
-11 passed, 0 failed
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+locator.tap: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('[data-task-row="c-next-b"]').getByTestId('clash-keep')
+    - locator resolved to <button type="button" data-testid="clash-keep">Keep both</button>
+  - attempting tap action
+    2 × waiting for element to be visible, enabled and stable
+      - element is visible, enabled and stable
+      - scrolling into view if needed
+      - done scrolling
+      - <div role="group" class="today-jump" aria-label="Timeline navigation">…</div> intercepts pointer events
+    - retrying tap action
+    - waiting 20ms
+    2 × waiting for element to be visible, enabled and stable
+      - element is visible, enabled and stable
+      - scrolling into view if needed
+      - done scrolling
+      - <div role="group" class="today-jump" aria-label="Timeline navigation">…</div> intercepts pointer events
+    - retrying tap action
+      - waiting 100ms
+    56 × waiting for element to be visible, enabled and stable
+       - element is visible, enabled and stable
+       - scrolling into view if needed
+       - done scrolling
+       - <div role="group" class="today-jump" aria-label="Timeline navigation">…</div> intercepts pointer events
+     - retrying tap action
+       - waiting 500ms
+
+    at /home/runner/work/vivian-hub/vivian-hub/tests/historyOverlap.browser.test.mjs:114:49 {
+  log: [
+    `  - waiting for locator('[data-task-row="c-next-b"]').getByTestId('clash-keep')`,
+    '    - locator resolved to <button type="button" data-testid="clash-keep">Keep both</button>',
+    '  - attempting tap action',
+    '    2 × waiting for element to be visible, enabled and stable',
+    '      - element is visible, enabled and stable',
+    '      - scrolling into view if needed',
+    '      - done scrolling',
+    '      - <div role="group" class="today-jump" aria-label="Timeline navigation">…</div> intercepts pointer events',
+    '    - retrying tap action',
+    '    - waiting 20ms',
+    '    2 × waiting for element to be visible, enabled and stable',
+    '      - element is visible, enabled and stable',
+    '      - scrolling into view if needed',
+    '      - done scrolling',
+    '      - <div role="group" class="today-jump" aria-label="Timeline navigation">…</div> intercepts pointer events',
+    '    - retrying tap action',
+    '      - waiting 100ms',
+    '    56 × waiting for element to be visible, enabled and stable',
+    '       - element is visible, enabled and stable',
+    '       - scrolling into view if needed',
+    '       - done scrolling',
+    '       - <div role="group" class="today-jump" aria-label="Timeline navigation">…</div> intercepts pointer events',
+    '     - retrying tap action',
+    '       - waiting 500ms'
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v20.20.2

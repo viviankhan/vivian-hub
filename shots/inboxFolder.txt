@@ -1,0 +1,18 @@
+
+— the Inbox folder —
+  ok   folder row: All, Inbox (2), Saved
+  ok   All lists the saved task, then the Inbox
+  ok   Inbox shows only the tasks with no day
+  ok   Saved shows only the saved tasks
+
+— give one a time —
+  ok   it goes onto today at that time
+  ok   and the wait it started is kept
+  ok   it has left the Inbox
+
+— done after eight days in the Inbox —
+  ok   the celebration shows with the name and the days
+  ok   it is done, on today
+  ok   tap and it goes
+
+10 passed, 0 failed

@@ -1,0 +1,24 @@
+
+— photos —
+  ok   old notes still show
+  ok   the new note keeps a photo id, not the image
+  ok   the image is stored in a row of its own
+  ok   its thumbnail shows on the note
+  ok   a photo can be added to an existing note
+  ok   tapping a photo opens it full size
+
+— folders —
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByText('📁 New folder')
+
+    at /home/runner/work/vivian-hub/vivian-hub/tests/thoughts.browser.test.mjs:72:41 {
+  log: [ "  - waiting for getByText('📁 New folder')" ],
+  name: 'TimeoutError'
+}
+
+Node.js v20.20.2

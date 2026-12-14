@@ -1,0 +1,30 @@
+
+— the first bubble in the add sheet —
+  ok   the add sheet has an Inbox tasks bubble
+  ok   it counts the undated, unfinished tasks
+  ok   it is the first bubble in its row
+  ok   quick presets wrap inside the card with 44px targets and no horizontal overflow
+  ok   extra presets stay behind a labeled button
+  ok   expansion reveals even long presets without a horizontal scroll strip
+  ok   choosing an expanded preset still fills the task
+  ok   the selected preset stays visible when the menu is collapsed
+  ok   it opens a menu of the unscheduled tasks
+  ok   dated and finished tasks are not in it
+  ok   newest first
+  ok   picking one opens it in the shared scheduler
+  ok   saving puts that task on the day you were adding to
+  ok   and does not make a copy
+
+— the dropdown in Thoughts —
+  ok   Thoughts has an Inbox tasks dropdown
+  ok   closed until you open it
+  ok   opening it lists the tasks
+  ok   Today puts a task on today
+  ok   ✓ finishes it, on today
+  ok   the inbox is then empty
+
+— clearing a date sends a task to the inbox —
+  ok   the bubble counts it
+  ok   no page errors
+
+22 passed, 0 failed

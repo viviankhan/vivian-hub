@@ -1,0 +1,3 @@
+  ok   Jump to now centers the now marker on a long day
+  ok   top button returns to top of day
+  ok   Jump to now returns from yesterday and scrolls on today

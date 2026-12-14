@@ -1,0 +1,12 @@
+  ok   one row to start
+  ok   a second start/end row appears
+  ok   summary lists both times
+  ok   saved the extra piece
+  ok   two rows on the timeline
+  ok   9 AM piece comes first
+  ok   rows say which part they are
+  FAIL ticking one piece ticks both rows [false,false]
+  FAIL counts as one task done 
+  ok   no page errors
+
+8 passed, 2 failed

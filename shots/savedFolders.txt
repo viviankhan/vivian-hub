@@ -1,0 +1,44 @@
+
+— save a task from the day —
+  ok   the ⋯ menu offers Save to Saved tasks
+  ok   the sheet says it was added, and stays open
+  ok   it is saved with its length, look, notes and unticked steps, no day or time
+  ok   the task on the day is unchanged
+  ok   a name already saved is not saved twice
+
+— search and folders on the Saved tasks sheet —
+  ok   the new one is on the list
+  ok   with nine saved, a search box shows
+  ok   no folders yet, so no folder row
+  ok   search narrows the list
+  ok   search finds a task waiting under After work, tagged with where it is
+  ok   …and the saved Drive Home, with no tag
+  ok   search looks at notes too
+  ok   a saved task can go in a new folder
+  ok   the task shows its folder
+  ok   a folder row shows: All and Lab
+  ok   at 390 px wide every folder chip is whole and at least 32 px tall
+  ok   search and folder tabs stay visible above the keyboard
+  ok   tapping a folder shows just its tasks
+  ok   a search looks in every folder
+  ok   All shows the After work group, then loose tasks, then each folder
+
+— fix a saved task's length —
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+locator.click: Error: strict mode violation: locator('[data-testid="saved-row"]').filter({ hasText: 'Drive Home' }).filter({ hasNot: locator('[data-testid="saved-where"]') }) resolved to 2 elements:
+    1) <button type="button" class="saved-row" data-testid="saved-row">…</button> aka getByTestId('saved-after-work').getByTestId('saved-row')
+    2) <button type="button" class="saved-row" data-testid="saved-row">…</button> aka getByRole('button', { name: 'D Drive Home 30 min' })
+
+Call log:
+  - waiting for locator('[data-testid="saved-row"]').filter({ hasText: 'Drive Home' }).filter({ hasNot: locator('[data-testid="saved-where"]') })
+
+    at /home/runner/work/vivian-hub/vivian-hub/tests/savedFolders.browser.test.mjs:121:140 {
+  log: [
+    `  - waiting for locator('[data-testid="saved-row"]').filter({ hasText: 'Drive Home' }).filter({ hasNot: locator('[data-testid="saved-where"]') })`
+  ]
+}
+
+Node.js v20.20.2

@@ -1,0 +1,14 @@
+
+— a free stretch offers the to-do that has no time —
+  ok   offered in the free time
+
+— a low mood check-in holds the offer back —
+  ok   nothing offered
+
+— an okay check-in after it brings the offer back, and a tap takes the time —
+  ok   offered again
+  ok   it has a time inside the free stretch
+  ok   and is no longer offered
+  ok   no page errors
+
+6 passed, 0 failed

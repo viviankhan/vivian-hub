@@ -1,0 +1,14 @@
+  ok   Insights opens on the study of you
+  ok   it states your mood, with what it rests on
+  ok   and, with a week of records, when in the day it dips
+  ok   and which plan slips
+  ok   tomorrow's predictions are written down
+  ok   yesterday's were checked: the mood one came true, the wake one had nothing to check
+  ok   "Not me" is kept
+  ok   it says what more days will open
+  ok   it answers a question from the records
+  ok   and finds things by name, showing what it rests on
+  ok   Bloom asks you something
+  ok   your answer is kept and shown
+
+12 passed, 0 failed

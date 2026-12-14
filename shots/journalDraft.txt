@@ -1,0 +1,13 @@
+  ok   closing the sheet keeps what was typed
+  ok   so does a reload (an app update, a crash)
+  ok   saving it clears the draft
+  ok   and the thought is in the list
+  ok   search finds the thought by words inside it
+  ok   tapping it shows the whole thing
+  ok   typing "dns" finds the Websites connection, with where it lives
+  ok   one tap opens Settings → Connections, on Websites
+  ok   with music and the phone’s signals in the same place
+  ok   "font" opens Settings → Look
+  ok   a view inside Insights opens on that view
+
+11 passed, 0 failed

@@ -1,0 +1,7 @@
+  ok   the ride is on the day
+  ok   a ride saved as done is not overdue
+  ok   and reads as crossed off
+  ok   an unfinished task past its time still is overdue
+  ok   a recorded untick still wins over the saved flag
+
+5 passed, 0 failed

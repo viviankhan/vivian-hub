@@ -1,0 +1,3 @@
+ok: Shift none keeps fixed and completed items at their original times
+ok: Shift some keeps fixed and completed items at their original times
+ok: Shift all keeps fixed and completed items at their original times
