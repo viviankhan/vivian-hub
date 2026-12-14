@@ -37,7 +37,9 @@ try {
  assert.equal(await note.innerText(),'Goodnight saved 12:46 AM · no sleep times logged')
  // The band follows Goodnight: it starts when Goodnight was saved, and keeps
  // its planned wake-up (Vivian: "the night block didn't adjust").
- { const head = await page.getByTestId('band-head').filter({hasText:'Sleep'}).first().innerText()
+ // The Sleep band, open or folded: the block that holds the note.
+ const sleepBand = () => page.locator('[data-time-span]').filter({ has: page.getByTestId('sleep-band-record') }).first()
+ { const head = await sleepBand().innerText()
    assert.match(head,/12:46.*7:00 AM/i); assert.doesNotMatch(head,/Plan ·/) }
  await page.evaluate(() => {
    const k='vivian_wellness_mind', m=JSON.parse(localStorage.getItem(k))
@@ -47,6 +49,6 @@ try {
  await page.clock.setFixedTime(new Date('2026-12-14T09:00:00-06:00'))
  await page.reload({waitUntil:'networkidle'})
  assert.equal(await note.innerText(),'Bedtime logged 1:06 AM · Wake-up logged 7:35 AM')
- assert.match(await page.getByTestId('band-head').filter({hasText:'Sleep'}).first().innerText(),/1:06.*7:35 AM/i)
+ assert.match(await sleepBand().innerText(),/1:06.*7:35 AM/i)
  console.log('Passed: phone-size Goodnight, band follows what was recorded, manual records replace saved notice')
 } finally { await browser.close(); server.close() }

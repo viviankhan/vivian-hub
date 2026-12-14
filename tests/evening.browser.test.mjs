@@ -94,6 +94,7 @@ function seed({ homeAt = null } = {}) {
         'r-amwalk': { durationMins: 20, freq: 'daily' },
         'r-breakfast': { durationMins: 20, freq: 'daily' },
         'r-afterwork': { block: true, durationMins: 255, freq: 'daily' },
+        'r-piano': { durationMins: 30, freq: 'daily' },
         'r-meds': { durationMins: 10, freq: 'daily' },
         'r-wind': { durationMins: 30, freq: 'daily' },
       } },
@@ -101,6 +102,8 @@ function seed({ homeAt = null } = {}) {
         'c-work': { block: true },
         'c-ann': { fixed: true },
         'c-class': { fixed: true },
+        // Dinner is flexible (her setting), so the first-load guess from "quiz" doesn't pin it.
+        'c-dinner': { fixed: false },
       } },
     ],
   }
@@ -231,10 +234,8 @@ const doneKeys = () => table('task_completions').filter(r => r.done).map(r => r.
 const snapshot = () => JSON.stringify(table('commitments').map(c => [c.id, c.time, c.date, !!c.done]).sort())
 const removedToday = () => ((table('kv_store').find(r => r.key === 'day_moves') || {}).value || {})[DAY]?.removed || []
 const EVENING = ['c-dinner', 'c-mcat', 'c-walk']
-// A repeating task in the evening (Piano) waits too: today's one comes off the
-// day and a one-off copy waits with the rest. Meds and Wind down stay.
-const PIANO = 'aw-r-piano-' + DAY
-const skipped = () => (table('kv_store').find(r => r.key === 'recurring_exceptions') || {}).value || {}
+// A repeating task in the evening (Piano) waits too, as itself: off today
+// only, and back when you're home. Meds and Wind down stay.
 // The now dot (and the mood blob that rides it) sits at the true time: below
 // everything that has ended, above everything still to come, and inside
 // whatever is running now.
@@ -302,11 +303,11 @@ await ctx.close()
 // ── 2. Still at work after Work's planned end ────────────────────────────
 console.log('\n— 5:49 PM, still at work, the stain runs to 6:15 —')
 ;({ ctx, page } = await openAt(new Date(2026, 11, 10, 17, 49)))
-ok('MCAT reading, the walk, dinner and Piano wait in Saved tasks', JSON.stringify(parkedIds()) === JSON.stringify([PIANO, ...EVENING].sort()), JSON.stringify(parkedIds()))
-ok('today\'s Piano is taken off the day', Object.keys(skipped()).some(k => /r-piano/.test(k) && k.includes(DAY)), JSON.stringify(skipped()))
-ok('the Piano copy has no time and keeps 8:30 to come back to', row(PIANO) && row(PIANO).time == null && meta()[PIANO]?.parked?.time === '20:30', JSON.stringify([row(PIANO), meta()[PIANO]]))
-ok('Piano is off the timeline', await startOf(page, 'r-piano') === null && await startOf(page, PIANO) === null)
-ok('Take meds and Wind down stay on the day', await startOf(page, 'r-meds') === hm(22, 30) && !Object.keys(skipped()).some(k => /r-meds|r-wind/.test(k)), await startOf(page, 'r-meds'))
+ok('MCAT reading, the walk and dinner wait in Saved tasks', JSON.stringify(parkedIds()) === JSON.stringify(EVENING), JSON.stringify(parkedIds()))
+ok('Piano is off the timeline while Work runs over', await startOf(page, 'r-piano') === null, await startOf(page, 'r-piano'))
+ok('Piano waits with the time it was planned for, saved with the day', ((table('kv_store').find(r => r.key === 'day_moves') || {}).value || {})[DAY]?.shifts?.['aw:r-piano'] === hm(20, 30), JSON.stringify(((table('kv_store').find(r => r.key === 'day_moves') || {}).value || {})[DAY]))
+ok('the repeating Piano itself is untouched', !table('commitments').some(c => /piano/i.test(c.text || '')))
+ok('Take meds and Wind down stay on the day', await startOf(page, 'r-meds') === hm(22, 30) && !removedToday().some(k => /r-meds|r-wind/.test(k)), await startOf(page, 'r-meds'))
 for (const id of EVENING) {
   ok(`${id} has no time and is off the timeline`, row(id).time == null && await startOf(page, id) === null, `${row(id).time} / ${await startOf(page, id)}`)
   ok(`${id} keeps its planned time to come back to`, !!meta()[id]?.parked?.time, JSON.stringify(meta()[id]))
@@ -322,7 +323,7 @@ ok('the bus keeps its saved time (shown moved, never rewritten)', timeOf('c-bus'
 ok('the drive is shown after the bus, 6:40', await startOf(page, 'c-drive') === hm(18, 40), await startOf(page, 'c-drive'))
 ok('the drive keeps its saved time', timeOf('c-drive') === hm(17, 25), row('c-drive').time)
 ok('morning ticks are all still there', JSON.stringify(doneKeys()) === JSON.stringify(['2026-12-10_r-amwalk', '2026-12-10_r-breakfast', 'c-call']), JSON.stringify(doneKeys()))
-ok('nothing repeating is taken off today', removedToday().length === 0, JSON.stringify(removedToday()))
+ok('only Piano is taken off today', JSON.stringify(removedToday()) === JSON.stringify(['r-piano']), JSON.stringify(removedToday()))
 ok('the morning walk is still on the timeline', await startOf(page, 'r-amwalk') === hm(7, 15), await startOf(page, 'r-amwalk'))
 ok('the bus and drive are not ticked', !table('task_completions').some(r => /c-bus|c-drive/.test(r.storage_key)))
 ok('no empty After Work band', !/after work\s+\d/i.test(await page.locator('body').innerText()))
@@ -398,7 +399,7 @@ const imm = [hm(19, 30), hm(20, 15)]
 const lens = { 'c-mcat': 30, 'c-walk': 30, 'c-dinner': 45 }
 ok('none overlaps IMM 5100 prep', back.every(([id, m]) => m == null || m + lens[id] <= imm[0] || m >= imm[1]), JSON.stringify(back))
 ok('all end before bed (meds at 10:30)', back.every(([id, m]) => m == null || m + lens[id] <= hm(22, 30)), JSON.stringify(back))
-ok('Piano is back on the day too, before bed', timeOf(PIANO) != null && timeOf(PIANO) + 15 <= hm(22, 30), String(timeOf(PIANO)))
+{ const p = await startOf(page, 'r-piano'); ok('Piano is back on the day too, after you got home and before bed', p != null && p >= hm(18, 50) && p + 30 <= hm(22, 30), String(p)) }
 ok('nothing is left waiting', parkedIds().length === 0, JSON.stringify(parkedIds()))
 ok('IMM 5100 prep still at 7:30', timeOf('c-imm') === hm(19, 30))
 await ctx.close()

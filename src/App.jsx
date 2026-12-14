@@ -2995,6 +2995,8 @@ export default function App() {
     recurringTasks: recurringTasksEnriched,
     recurringExceptions,
     occStarted: occStartedAll,
+    // Check-ins and place visits have loaded, so Work reads as located if you checked in.
+    placesReady: !loading && placeEventsRead,
     occEnded: occEndedAll,
     // Which of those came from the Shortcut (a real arrival) rather than the
     // first time the open app happened to see you there.
