@@ -401,8 +401,8 @@ eq('the pill is translucent, noninteractive and under the container film',
 // into the block to show the overlap (Vivian, 2026-12-14: "if it's
 // overlapping the pill above isn't showing that"), and rounds off there.
 console.log('  pills seen', JSON.stringify(pills.map(p => ({ cap:p.cap, height:Math.round(p.height) }))))
-eq('the continuation reaches into the block and rounds off there',
-  pills.some(p => p.cap === 26 && p.height > 70 && p.height <= 130) || JSON.stringify(pills.map(p => [p.cap, Math.round(p.height)])), true)
+eq('the continuation reaches into the block and rounds off there ' + JSON.stringify(pills.map(p => [p.cap, Math.round(p.height)])),
+  pills.some(p => p.cap === 26 && p.height > 70 && p.height <= 130), true)
 eq('its own displayed clock window is unchanged',
   await page.$eval('[data-task-row="c-travel"]', r => /8:00(?: AM)? – 8:29 AM/.test(r.innerText)), true)
 eq('the block still displays its full window',
