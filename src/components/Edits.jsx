@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-14',
+    summary: 'Where a meeting is, at the top',
+    changes: [
+      'When a task’s notes give a room or a place, it shows right under the task’s name as “Where: …”, with a Join online link when there’s a video link.',
+      'Notes now open to their full length, so no line is hidden in a small box.',
+    ],
+  },
+  {
+    date: '2026-12-14',
     summary: 'Songs show up again right away',
     changes: [
       'The songs you heard show on your Timeline as soon as Bloom opens, from what this phone already has, even before ListenBrainz answers.',

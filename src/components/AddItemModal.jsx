@@ -14,6 +14,7 @@ import MiniCalendar from './MiniCalendar.jsx'
 import FocusMode from './FocusMode.jsx'
 import { nowProgress, taskProgress, splitTimePrefix } from '../lib/occurrences.js'
 import { Icon, InlineIcon } from './IconPicker.jsx'
+import { venueFromNotes } from '../lib/assistantDetails.js'
 import ColorIconPicker from './ColorIconPicker.jsx'
 import ColorSwatchRow, { TASK_COLORS } from './ColorSwatchRow.jsx'
 import { suggestGlyph, iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
@@ -66,6 +67,20 @@ function GrowField({ value, onChange, placeholder, style, onKeyDown }) {
       onChange={onChange}
       style={{ ...style, boxSizing:'border-box', resize:'none', overflow:'hidden', lineHeight:1.4, minHeight:0 }} />
   )
+}
+
+// The task's notes. It grows to show every line, so a room or a join link
+// further down is never hidden behind a small scrolling box.
+function NotesField({ value, onChange, placeholder, style }) {
+  const ref = useRef(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.style.height = '0px'
+    el.style.height = Math.max(el.scrollHeight, 66) + 'px'
+  })
+  return <textarea ref={ref} data-testid="task-notes" rows={3} value={value} onChange={onChange} placeholder={placeholder}
+    style={{ ...style, boxSizing:'border-box', resize:'none', overflow:'hidden', minHeight:0 }} />
 }
 
 const inp = { width:'100%', fontSize:14, padding:'10px 12px', borderRadius:10, border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif', outline:'none', boxSizing:'border-box' }
@@ -1917,6 +1932,17 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
                   // A readable placeholder that matches the header's own foreground
                   // (light on dark accents, dark on light) instead of a stray tint.
                   '--title-ph': onLight ? 'rgba(0,0,0,.42)' : 'rgba(255,255,255,.72)' }} />
+              {/* Where it is, read from the notes, right under the name. */}
+              {(() => {
+                const venue = venueFromNotes(description, label)
+                if (!venue.place && !venue.join) return null
+                return (
+                  <div data-testid="task-venue" style={{ marginTop:7, fontSize:13.5, lineHeight:1.4, color:headerFg, fontWeight:600, display:'flex', flexWrap:'wrap', gap:'4px 10px', alignItems:'baseline' }}>
+                    {venue.place && <span>Where: {venue.place}</span>}
+                    {venue.join && <a href={venue.join} target="_blank" rel="noreferrer" data-testid="task-join" style={{ color:headerFg, textDecoration:'underline' }}>Join online</a>}
+                  </div>
+                )
+              })()}
             </div>
           </div>
           {timeProg && (
@@ -2066,9 +2092,9 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
               )}
             </div>
             <div style={{ height:1, background:'#F1EDF2', margin:'6px 0 4px' }} />
-            <textarea value={description} onChange={e => setDescription(e.target.value)}
-              placeholder="Add notes, details, anything to remember…" rows={3}
-              style={{ width:'100%', minHeight:0, fontSize:14, padding:'8px 0 2px', border:'none', background:'transparent', resize:'vertical', lineHeight:1.5, fontFamily:'DM Sans,sans-serif', outline:'none', color:'var(--text)' }} />
+            <NotesField value={description} onChange={e => setDescription(e.target.value)}
+              placeholder="Add notes, details, anything to remember…"
+              style={{ width:'100%', fontSize:14, padding:'8px 0 2px', border:'none', background:'transparent', lineHeight:1.5, fontFamily:'DM Sans,sans-serif', outline:'none', color:'var(--text)' }} />
             {/* This day's own note — how it went, mood, photos. A daily task
                 gets a fresh one each day; it saves as you type. */}
             {(isRecEdit ? occurrenceDate : existing?.date) && medId && (

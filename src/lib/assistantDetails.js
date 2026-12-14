@@ -105,3 +105,36 @@ export function normalizePlan(plan) {
   const actions = normalizeActions(plan.actions)
   return actions.length === plan.actions.length && actions.every((a, i) => a === plan.actions[i]) ? plan : { ...plan, actions }
 }
+
+// Where a task happens, read from its notes, for the top of the task sheet.
+// Vivian (2026-12-14), at the door of a talk whose room sat on the fourth line
+// of its notes: "Where tf am I supposed to go??". A "Location: …" line gives
+// the place; a "Locations:" line with the rooms on the lines under it gives
+// them joined. The first full video link (Zoom, Teams, Meet, Webex) is the
+// way to join. Returns { place, join }, either one '' when the notes don't say.
+const PLACE_LINE = /^\s*(?:[-•]\s*)?((?:[a-z]+\s+)?(?:locations?|where|room|venue|address|building))\s*:\s*(.*)$/i
+const ANY_LABEL = /^\s*[A-Za-z][A-Za-z ./-]{0,30}:\s*/
+export function venueFromNotes(notes, title = '') {
+  const lines = String(notes || '').split(/\r?\n/)
+  let place = ''
+  for (let i = 0; i < lines.length && !place; i++) {
+    const m = lines[i].match(PLACE_LINE)
+    if (!m) continue
+    let body = m[2].trim()
+    if (!body) {
+      const under = []
+      for (let j = i + 1; j < lines.length; j++) {
+        const l = lines[j].trim()
+        if (!l || ANY_LABEL.test(l) || /^https?:\/\//i.test(l)) break
+        under.push(l)
+      }
+      body = under.join(', ')
+    }
+    if (body && !UNKNOWN_VENUE.test(body) && !isNotAVenue(body, title)) place = body.slice(0, 160)
+  }
+  let join = ''
+  for (const url of String(notes || '').match(/https:\/\/[^\s<>"')]+/g) || []) {
+    if (JOIN_URL.test(url) && !/\.\.\./.test(url) && !/…/.test(url)) { join = url; break }
+  }
+  return { place, join }
+}
