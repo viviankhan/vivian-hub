@@ -3981,10 +3981,12 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     if (!isToday || !updateCommitment) return
     const seen = afterWorkDone.current
     if (typeof window !== 'undefined' && window.__bloomTrace) console.log('[Bloom] trace', JSON.stringify({ now, homeSince, workOverNotHome, lastStop: lastStop && { kind: lastStop.kind, name: lastStop.name, start: lastStop.start, end: lastStop.end }, parked: parkedToday.map(c => c.id), work: workBlocks.map(b => ({ start: b.start, end: b.end, plannedEnd: b.plannedEnd, overrun: !!b.overrun, leftAt: b.leftAt })), tripFollow }))
+    // Wait until your check-ins and the day's moves from your other devices
+    // have loaded: before that Bloom can't tell you're home, or what already waits.
+    if (!placesReady || !dayMovesPulled()) return
     // 1. Still at work past Work's end: take the evening off the day.
     for (const b of workBlocks) {
-      // Wait for your check-ins to load: until then Bloom can't tell you're home.
-      if (!b.overrun || !workRunsOver(b) || homeSince != null || !placesReady) continue
+      if (!b.overrun || !workRunsOver(b) || homeSince != null) continue
       for (const t of tasksWithStatus) {
         if (!t.isCommitment || t._slot || t._mins == null || t._mins < b.plannedEnd) continue
         if (blocks.some(x => x.id === t.id) || pinnedForEvening(t) || isTripRow(t) || tickedByHand(t)) continue
