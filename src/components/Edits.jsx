@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-14',
+    summary: 'Subscribed calendars show the right day and the right time',
+    changes: [
+      'A meeting that repeats on a set weekday of the month, like the 2nd Tuesday or the last Friday, now lands on that day each month.',
+      'An event set in another time zone, like 9 AM New York, shows at your own time (8 AM in Rochester), including across daylight-saving changes. Outlook calendars that name zones like "Eastern Standard Time" are read the same way.',
+    ],
+  },
+  {
+    date: '2026-12-14',
     summary: 'Overlapping tasks layer cleanly, and a task with no end time counts as what you are doing',
     changes: [
       'Where two tasks overlap, no connecting line is drawn over the faded earlier pill, and the later pill stays solid on top of it, finished or not.',
