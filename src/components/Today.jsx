@@ -314,12 +314,25 @@ const nestRight = (outer) => (outer?.length || 0) * NEST_INSET
 // At an overlap the earlier task uses its usual pill dimensions. Only its
 // layout slot gets shorter, so the normal pill can paint behind the next row.
 // No second lane, continuation segment, label, or schedule edit.
+// Vivian (2026-12-14): "walking prince is faded out for some reason even
+// though it's not checked off". A faded pill reads as done, so the pill keeps
+// its full color down to where the next row starts (`solidPx`), and only the
+// part that runs on behind the next pill or block is see-through. A ticked
+// task's own part is faded, as on any other done row.
 const durationPillHeight = mins => Math.max(52, Math.round(spanHeight(mins)))
-function LayeredPill({ mins, color }) {
-  return <div aria-hidden="true" data-testid="layered-task-pill" style={{
-    position:'absolute', left:0, top:0, width:52, height:durationPillHeight(mins),
-    borderRadius:26, background:color, opacity:.48, pointerEvents:'none', zIndex:-2,
-  }} />
+function LayeredPill({ mins, color, solidPx = 0, done = false }) {
+  const full = durationPillHeight(mins)
+  const solid = Math.min(full, Math.max(0, Math.round(solidPx)))
+  return <>
+    <div aria-hidden="true" data-testid="layered-task-pill" style={{
+      position:'absolute', left:0, top:0, width:52, height:full,
+      borderRadius:26, background:color, opacity:.48, pointerEvents:'none', zIndex:-2,
+    }} />
+    {solid > 0 && <div aria-hidden="true" data-testid="layered-task-pill-own" style={{
+      position:'absolute', left:0, top:0, width:52, height:solid,
+      borderRadius: solid >= full ? 26 : '26px 26px 0 0', background:color, opacity:done ? .5 : 1, pointerEvents:'none', zIndex:0,
+    }} />}
+  </>
 }
 // A task that starts before the one above it ends (lib/clashes.js). It says so,
 // and one tap moves it to when that one ends; what it then runs into moves
@@ -1001,6 +1014,20 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
   // new time (lib/holdDrag.js). While dragging, the row follows the finger and
   // says the time it will land on.
   const rowRef = useRef(null), pillRef = useRef(null)
+  // A pill that runs on behind the next row keeps its full color down to where
+  // that row starts: this row's height.
+  const [rowH, setRowH] = useState(null)
+  useLayoutEffect(() => {
+    if (!cut) return
+    const el = rowRef.current
+    if (!el) return
+    const measure = () => setRowH(el.offsetHeight)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [cut])
   const dragFrom = useRef(null)   // { top, anchors } measured when the hold counts
   const [drag, setDrag] = useState(null)   // { dy, mins }
   const landAt = (dy) => {
@@ -1097,7 +1124,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
           // The mood it sat in decides its outline: a high that felt unwell is
           // spiky, a low that felt unwell drips (lib/dayLayers.js).
           ...(!openTimerPending && !cut && look?.shape ? { clipPath: `path('${pillPath(look.shape, 52, pillH)}')`, WebkitClipPath: `path('${pillPath(look.shape, 52, pillH)}')`, borderRadius: look.shape === 'spiky' ? 0 : 26 } : {}) }}>
-          {cut && <LayeredPill mins={task._dur} color={color} />}
+          {cut && <LayeredPill mins={task._dur} color={color} solidPx={rowH ?? pillH} done={isDone} />}
           {/* …and its light: pale where you were high, dark where you were
               low, sliding from one to the other down the task. */}
           {/* Progress shade — lighter fill(s) marking how far along the task is:
@@ -3891,7 +3918,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     for (const t of tasksWithStatus) {
       if (t._mins == null || t._slot || t.id === skip || seen.has(t.id)) continue
       seen.add(t.id)
-      out.push({ id: t.id, mins: t._mins, dur: t._dur || 0, isBlock: false, keeps: manual ? keepsManualTime(t) : keepsTime(t), done: tickedByHand(t), trip: TRIP_WORDS.test(t.title || stripTimePrefix(t.label || '')), busy: placeOf({ ...t, title: t.title || stripTimePrefix(t.label || ''), cat: t.cat || t.tag })?.kind === 'lab' })
+      out.push({ id: t.id, mins: t._mins, dur: t._dur || 0, isBlock: false, keeps: manual ? keepsManualTime(t) : keepsTime(t), done: tickedByHand(t), started: !!t.startedAt && !t.endedAt, trip: TRIP_WORDS.test(t.title || stripTimePrefix(t.label || '')), busy: placeOf({ ...t, title: t.title || stripTimePrefix(t.label || ''), cat: t.cat || t.tag })?.kind === 'lab' })
     }
     for (const b of blockShiftItems()) {
       if (b.id === skip || seen.has(b.id)) continue
@@ -5006,7 +5033,10 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           if (task._mins == null || !task._dur) return null
           const end = task._mins + task._dur
           const starts = [
-            ...renderTimed.slice(i + 1).filter(t => !clashes.has(rowKey(t)) || isClashKept(rowKey(t)) || rowIsHistorical(t)).map(t => t._mins),
+            // A row flagged as starting too early still sits on top of this
+            // pill, so the overlap shows (Vivian, 2026-12-14: "if it's
+            // overlapping the pill above isn't showing that").
+            ...renderTimed.slice(i + 1).map(t => t._mins),
             ...blockSegments.filter(sg => !emittedBlocks.has(sg.id)).map(sg => sg.start),
           ].filter(m => m != null && m >= task._mins && m < end)
           return starts.length ? Math.min(...starts) - task._mins : null

@@ -278,8 +278,13 @@ export function manualScheduleShift(items, { pivot, newMins, newDuration, newId,
   const oldEnd = oldStart + oldDur, newEnd = newMins + dur
   const startDelta = newMins - oldStart, endDelta = newEnd - oldEnd
   if ((!startDelta && !endDelta) || (nowMins != null && oldEnd < nowMins && newEnd <= nowMins)) return null
+  // What stays put: what you ticked, what you started (`started`), and what
+  // was over before now. A task whose planned start has only gone by moves
+  // (Walk Prince planned at 8:20, not started, when you push the morning
+  // back at 8:28), and so does anything not ticked inside a block you move.
+  const inOldBlock = (x) => !!pivot.isBlock && x.mins >= oldStart && x.mins < oldEnd
   const movable = (items || []).filter(x => x.id !== pivot.id && x.id !== newId)
-    .map(x => ({ ...x, done: x.done || (nowMins != null && x.mins < nowMins) }))
+    .map(x => ({ ...x, done: x.done || (!!x.started && !inOldBlock(x)) || (nowMins != null && x.mins + (x.dur || 0) <= nowMins && !inOldBlock(x)) }))
   let delta = startDelta, targets
   const sleep = isSleepItem(pivot)
   if (pivot.fixed) {

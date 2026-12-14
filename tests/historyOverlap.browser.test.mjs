@@ -110,6 +110,8 @@ await seed(day=>({
 }))
 eq('upcoming overlap still offers the original clash controls', await row('c-next-b').getByTestId('clash-keep').count(),1)
 eq('an upcoming conflict is not presented as history', await page.getByTestId('historical-overlap').count(),0)
+eq('the earlier plan already runs on behind the flagged one, in full color where it shows',
+  await row('c-next-a').getByTestId('layered-task-pill-own').evaluate(e => Number(getComputedStyle(e).opacity)),1)
 const beforeKeep = await page.evaluate(() => localStorage.getItem('vivian_commitments'))
 await row('c-next-b').getByTestId('clash-keep').tap()
 eq('kept nearby plans use the same readable pill without rewriting the schedule',

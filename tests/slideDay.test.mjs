@@ -238,8 +238,19 @@ eq('no gap, no moves', S.closeGapTargets([{ id: 'a', mins: 600, dur: 10 }], { at
   const pivot={id:'old',mins:480,dur:30,title:'Review',isBlock:true}
   eq('container end-only edit offers moving flexible followers, never the saved replacement', S.manualScheduleShift(items,{pivot,newMins:480,newDuration:60,newId:'replacement',nowMins:475}),{delta:30,targets:{next:540,later:690}})
   eq('durations and starts that did not change produce no choice',S.manualScheduleShift(items,{pivot,newMins:480,newDuration:30}),null)
-  eq('manual start changes never include already started followers',S.manualScheduleShift([{id:'busy',mins:489,dur:55},{id:'next',mins:510,dur:15}],{pivot:{...pivot,isBlock:false},newMins:500,nowMins:500}),{delta:20,targets:{next:530}})
+  eq('manual start changes never include already started followers',S.manualScheduleShift([{id:'busy',mins:489,dur:55,started:true},{id:'next',mins:510,dur:15}],{pivot:{...pivot,isBlock:false},newMins:500,nowMins:500}),{delta:20,targets:{next:530}})
   eq('Sleep bedtime correction with unchanged wake time does not propose shifts',S.manualScheduleShift(items,{pivot:{...pivot,title:'Sleep'},newMins:490,newDuration:20}),null)
+  // Vivian (2026-12-14): "I shifted morning routine down and walking prince didn't move".
+  {
+    const day=[{id:'walk',mins:500,dur:30},{id:'rise',mins:512,dur:30},{id:'over',mins:430,dur:20}]
+    const morning={id:'morning',mins:420,dur:90,title:'Morning routine',isBlock:true}
+    const r=S.manualScheduleShift(day,{pivot:morning,newMins:550,nowMins:508})
+    eq('moving a block takes a task whose start has only gone by', r && r.targets.walk, 630)
+    eq('…and an unticked task that sat inside it, even one that is over', r && r.targets.over, 560)
+    eq('…and what follows', r && r.targets.rise, 642)
+    eq('a task you started stays', S.manualScheduleShift([{id:'walk',mins:500,dur:30,started:true}],{pivot:{id:'rise',mins:470,dur:20},newMins:480,nowMins:508}), null)
+    eq('a task that was over before now stays when the moved thing is not a block', S.manualScheduleShift([{id:'old',mins:470,dur:20},{id:'next',mins:520,dur:10}],{pivot:{id:'p',mins:500,dur:5},newMins:510,nowMins:508}), {delta:10,targets:{next:530}})
+  }
   eq('an edit entirely in the past cannot move future work',S.manualScheduleShift(items,{pivot,newMins:480,newDuration:40,nowMins:540}),null)
 }
 
