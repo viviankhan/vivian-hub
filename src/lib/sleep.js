@@ -262,3 +262,36 @@ export function sleepBandRecord(nightDate, nights = [], badges = {}) {
   const at = badges[nightDate]?.at
   return Number.isFinite(at) ? `Goodnight saved ${time(at)} · no sleep times logged` : 'No sleep times logged'
 }
+
+// Where the Sleep band sits once the night has something recorded. Vivian
+// (bug doc): "I did the sleep prompts but the night block didn't adjust
+// appropriately to reflect that". The band starts at the bedtime you logged,
+// or else when you saved Goodnight, and ends at the wake-up you logged, or
+// else where it was planned to end. Nothing recorded: null, the plan stands.
+//   band: { start, end } in minutes from the midnight that starts the day shown
+//   nightDate: the evening the night began (YYYY-MM-DD)
+//   dayStartMs: that midnight, in ms
+// → { start, end } or null
+export function sleepBandWindow(band, nightDate, nights = [], badges = {}, dayStartMs) {
+  if (!band || !Number.isFinite(band.start) || !Number.isFinite(band.end) || !Number.isFinite(dayStartMs)) return null
+  const night = (nights || []).find(n => n && n.date === nightDate)
+  const bedMs = night?.bedSrc === 'you' && Number.isFinite(night.bedMs) ? night.bedMs
+    : Number.isFinite(badges?.[nightDate]?.at) ? badges[nightDate].at : null
+  const wakeMs = night?.wakeSrc === 'you' && Number.isFinite(night.wakeMs) ? night.wakeMs : null
+  const toMins = ms => Math.round((ms - dayStartMs) / MIN)
+  const WINDOW = 6 * 60   // a time this far from the plan belongs to another night
+  let { start, end } = band
+  let moved = false
+  if (bedMs != null) {
+    const bed = toMins(bedMs)
+    // The part of the night after midnight starts at bedtime only if you went
+    // to bed after it began.
+    const usable = band.start >= 720 ? Math.abs(bed - band.start) <= WINDOW : bed > band.start && bed - band.start <= WINDOW
+    if (usable && bed < end) { start = bed; moved = true }
+  }
+  if (wakeMs != null) {
+    const wake = toMins(wakeMs)
+    if (Math.abs(wake - band.end) <= WINDOW && wake > start) { end = wake; moved = true }
+  }
+  return moved && end > start ? { start, end } : null
+}

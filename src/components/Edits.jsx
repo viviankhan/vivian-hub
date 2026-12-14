@@ -5,9 +5,17 @@
 const EDIT_LOG = [
   {
     date: '2026-12-14',
-    summary: 'Jump to now, Scroll to top, and step minutes you can change',
+    summary: 'Sleep follows what you recorded, and repeating tasks wait in After work',
     changes: [
-      'Jump to now and Scroll to top sit above the + button. Jump to now also brings you back to today from another day.',
+      'The Sleep block starts at the bedtime you logged, or when you saved Goodnight, and ends at the wake-up you logged. With nothing recorded it stays where you planned it, marked Plan.',
+      'When Work runs late and you’re not home, repeating tasks planned after Work wait in Saved tasks under After work too, and come back when you get home if they fit before bed. Meds, Wind down and Sleep stay where they are.',
+    ],
+  },
+  {
+    date: '2026-12-14',
+    summary: 'A Now or Top button while you scroll, and step minutes you can change',
+    changes: [
+      'While you scroll the timeline, one small button shows above ⋯: Now when you scroll down, Top when you scroll up. It goes away when you stop. Now also brings you back to today from another day.',
       'Tap the minutes beside a checklist step to change how long that step should take.',
       'Tap the time on a task that sits inside another one to change its time straight away.',
       'The task sheet shows steps inside steps, and you can add them there too.',

@@ -1,6 +1,6 @@
 import ShiftChooser from './ShiftChooser.jsx'
 import { occurrenceOnlyMovedTime } from '../lib/occurrenceEdit.js'
-import { sleepBandRecord } from '../lib/sleep.js'
+import { sleepBandRecord, sleepBandWindow } from '../lib/sleep.js'
 import { currentOpenTimer, finishOpenTimer } from '../lib/openEndedTask.js'
 import { Fragment, useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
@@ -82,6 +82,8 @@ const TAGS = ['class','lab','career','health','fitness','personal','urgent','sle
 // Evening plans that never wait for you to get off work: work itself, plans
 // with friends, and sleep (see "Your evening waits" in Today).
 const EVENING_STAYS_TAGS = new Set(['career','social','sleep'])
+// Repeating evening tasks that stay put while Work runs over: they set bedtime.
+const REPEAT_STAYS = /\b(meds?|medications?|pills?|vitamins?|wind\s*down|bed\s*time|go to bed|sleep|after\s*work)\b/i
 // The longest a located block (Work) keeps running past its planned end while
 // no check-in says you've left.
 const STAY_LATE_CAP_MINS = 4 * 60
@@ -493,13 +495,13 @@ function BandCheck({ checked, color, onToggle }) {
 }
 // A block is a big area with words on it: its mood tint is gentler than a pill's.
 const BAND_VEIL = 0.5
-function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = false, menu = [], look = null, layers = null, nowAt = null, sleepRecord = null, sourceOverlapMins = 0 }) {
+function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = false, menu = [], look = null, layers = null, nowAt = null, sleepRecord = null, sleepPlanned = true, sourceOverlapMins = 0 }) {
   // A block is often drawn in several pieces (one per task inside it). Drips
   // hang only off its real bottom edge, never off each piece.
   const bandShape = look?.shape === 'drippy' ? (seg.roundBottom ? 'drippy' : null) : (look?.shape || null)
   const label = (seg.label || 'Block').toUpperCase()
   const sleepNote = sleepRecord && <div data-testid="sleep-band-record" style={{ margin:'0 12px 6px 100px', color:'var(--muted)', fontSize:11 }}>{sleepRecord}</div>
-  const planned = sleepRecord ? 'Plan · ' : ''
+  const planned = sleepRecord && sleepPlanned ? 'Plan · ' : ''
   // Collapsed: one compact row standing in for the whole block + its tasks.
   if (seg.collapsed) {
     const done = onToggle ? checked : !!seg.done
@@ -1958,6 +1960,14 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       keep.dupes = [...(keep.dupes || []), drop.id, ...(drop.dupes || [])]
       blocks[i] = keep; blocks.splice(j, 1)
     }
+  }
+  // The Sleep band follows what you recorded for that night (lib/sleep.js):
+  // the bedtime you logged or when you saved Goodnight, and the wake-up you
+  // logged. With nothing recorded it stays where it was planned.
+  for (const b of blocks) {
+    if (!isSleepItem(b)) continue
+    const w = sleepBandWindow(b, b.start < 720 ? addDays(dateKey, -1) : dateKey, nights, sleepBadges, new Date(dateKey + 'T00:00:00').getTime())
+    if (w) { b.start = w.start; b.end = w.end; b.plannedEnd = w.end; b.sleepRecorded = true }
   }
   // You left work, by what your phone logged: a car or bus ride from your
   // check-ins, well into the workday, with no tap to leave. Work ends when
@@ -3920,6 +3930,15 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   //    The rest stay in Saved tasks.
   // Stays put: fixed things, plans with people, and work, social or sleep items
   // (the same ones the Left work? card leaves where they are).
+  // Today's copy of a repeating task that comes off the day while Work runs
+  // over: the same name, length, look and category, waiting with no time.
+  const parkedCopyOf = (t, parked) => ({
+    id: 'aw-' + (t.recurringId || t.id) + '-' + dateKey,
+    text: String(t.title || t.label || t.text || '').replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)\s*(?:—\s*)?/i, '').trim(),
+    date: dateKey, time: null, durationMins: t._dur || t.durationMins || null,
+    ...(t.tag || t.cat ? { cat: t.tag || t.cat } : {}), ...(t.icon ? { icon: t.icon } : {}), ...(t.color ? { color: t.color } : {}),
+    done: false,
+  })
   const pinnedForEvening = (t) => isFixed(t) || !!(t.person && String(t.person).trim()) || EVENING_STAYS_TAGS.has(t.tag)
   const isTripRow = (t) => COMMUTE_WORDS.test(t.title || stripTimePrefix(t.label || '') || t.text || '')
   const lastStop = (() => {
@@ -3950,12 +3969,23 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     for (const b of workBlocks) {
       if (!b.overrun || !workRunsOver(b) || homeSince != null) continue
       for (const t of tasksWithStatus) {
-        if (!t.isCommitment || t._slot || t._mins == null || t._mins < b.plannedEnd) continue
+        // Repeating ones come off too, except the bedtime anchors (meds, Wind
+        // down, sleep) and the After Work band itself.
+        const repeating = !t.isCommitment && t.isRecurring && !REPEAT_STAYS.test(t.title || stripTimePrefix(t.label || '') || '')
+        if ((!t.isCommitment && !repeating) || t._slot || t._mins == null || t._mins < b.plannedEnd) continue
         if (blocks.some(x => x.id === t.id) || pinnedForEvening(t) || isTripRow(t) || tickedByHand(t)) continue
         const k = 'park:' + dateKey + ':' + t.id
         if (seen.has(k)) continue
         seen.add(k)
-        updateCommitment(t.id, { time: null, parked: { date: dateKey, time: minsToHHMM(t._mins), at: new Date().toISOString() } })
+        const parked = { date: dateKey, time: minsToHHMM(t._mins), at: new Date().toISOString() }
+        if (!repeating) { updateCommitment(t.id, { time: null, parked }); continue }
+        // A repeating task: today's one comes off the day and a one-off copy
+        // waits in Saved tasks with the rest, so the other days keep theirs.
+        if (!addCommitment || !skipRecurringOccurrence) continue
+        const copy = parkedCopyOf(t, parked)
+        if ((commitments || []).some(c => c.id === copy.id)) continue   // another device got there first
+        skipRecurringOccurrence(t.recurringId || t.id, dateKey, { silent: true })
+        Promise.resolve(addCommitment(copy, { silent: true })).then(made => { if (made) updateCommitment(made.id, { parked }) })
       }
     }
     // 2. Home: put back what fits before bed.
@@ -4997,6 +5027,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           const bandId = 'blk-'+s.bid
           const bb = (seg, controls) => <BlockBand key={'seg-'+seg.id} seg={seg}
             sleepRecord={seg.label && isSleepItem(b) ? sleepBandRecord(b.start < 720 ? addDays(dateKey, -1) : dateKey, nights, sleepBadges) : null}
+            sleepPlanned={!b?.sleepRecorded}
             sourceOverlapMins={b?.auto && seg.start === b.start && blocks.some(next => next.start > b.start && next.start < (b.ownEnd ?? b.end) && !relatedBlocks(b, next)) ? (b.ownEnd ?? b.end) - b.start : 0}
             look={taskLook({ startMs: dayStartMs + seg.start * 60000, endMs: dayStartMs + seg.end * 60000 }, wlCheckins)}
             layers={null}
