@@ -72,6 +72,53 @@ try {
     console.log('ok: ' + action + ' keeps fixed and completed items at their original times')
     await context.close()
   }
+
+  for (const kind of ['ordinary task', 'container', 'repeating task']) {
+    const context = await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block',timezoneId:'America/Chicago'})
+    const page = await context.newPage()
+    page.setDefaultTimeout(10000)
+    await page.clock.install({time:new Date('2026-12-15T07:30:00-06:00')})
+    await page.goto(url,{waitUntil:'networkidle'})
+    await page.evaluate(({ day,kind })=>{
+      const put=(k,v)=>localStorage.setItem('vivian_'+k,JSON.stringify(v))
+      const row=(id,text,time)=>({id,text,time,date:day,durationMins:30,done:false})
+      put('commitments',[
+        ...(kind==='repeating task' ? [] : [row('c-review','Edit target','08:00')]),
+        row('c-first','Flexible first','08:30'),row('c-second','Flexible second','09:20'),row('c-fixed','Fixed exam','11:00'),
+        {...row('c-done','Completed earlier','10:30'),done:true},
+      ])
+      put('commitment_meta',{'c-fixed':{fixed:true},...(kind==='container'?{'c-review':{block:true}}:{})})
+      put('recurring_tasks_v2',kind==='repeating task'?[{id:'r-target',label:'08:00 AM — Edit target',days:[],startDate:day}]:[])
+      put('recurring_meta',{'r-target':{freq:'daily',durationMins:30}})
+      put('wellness_mind',{since:Date.now(),rules:{morning:false,goodnight:false,askMissed:false,askCheckins:false,askLateNights:false,askBody:false}})
+    },{day,kind})
+    await page.reload({waitUntil:'networkidle'})
+    for(let i=0;i<4 && await page.locator('.mind-scrim').isVisible();i++) await page.locator('.mind-scrim .mind-link').last().tap()
+    if(kind==='container'){
+      await page.getByRole('button',{name:'Edit target — more actions'}).first().tap()
+      await page.getByRole('menuitem',{name:'Edit block',exact:true}).tap()
+    }else await page.getByText('Edit target',{exact:true}).first().tap()
+    await page.getByText('8:00 AM – 8:30 AM',{exact:true}).last().tap()
+    const end=page.getByRole('textbox',{name:'End time',exact:true})
+    await end.fill('8:50 AM')
+    await end.blur()
+    await page.getByRole('button',{name:'Save changes',exact:true}).tap()
+    if(kind==='repeating task') await page.getByRole('button',{name:'Apply to all events',exact:true}).tap()
+    const chooser=page.getByTestId('shift-choice')
+    await chooser.waitFor()
+    for(const choice of ['Shift all','Shift some','Shift none']) assert.equal(await chooser.getByRole('button',{name:choice,exact:true}).isVisible(),true)
+    const times=()=>page.evaluate(()=>Object.fromEntries(JSON.parse(localStorage.getItem('vivian_commitments')).map(t=>[t.id,t.time.slice(0,5)])))
+    assert.equal((await times())['c-first'],'08:30','editing end alone does not silently move a neighbor')
+    await chooser.getByRole('button',{name:'Shift some',exact:true}).tap()
+    assert.equal(await chooser.getByRole('checkbox').count(),2,'fixed and completed tasks are not selectable')
+    await chooser.getByRole('checkbox',{name:/Flexible first/}).check()
+    await chooser.getByRole('button',{name:'Shift selected (1)',exact:true}).tap()
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('vivian_commitments')).find(t=>t.id==='c-first').time.startsWith('08:50'))
+    const result=await times()
+    assert.deepEqual([result['c-second'],result['c-fixed'],result['c-done']],['09:20','11:00','10:30'])
+    console.log('ok: end-only edit gives three choices for '+kind)
+    await context.close()
+  }
 } finally {
   await browser?.close()
   server.close()
