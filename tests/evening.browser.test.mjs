@@ -305,7 +305,7 @@ ok('MCAT reading, the walk and dinner wait in Saved tasks', JSON.stringify(parke
 ok('Piano is off the timeline while Work runs over', await startOf(page, 'r-piano') === null, await startOf(page, 'r-piano'))
 ok('Piano waits with the time it was planned for, saved with the day', ((table('kv_store').find(r => r.key === 'day_moves') || {}).value || {})[DAY]?.shifts?.['aw:r-piano'] === hm(20, 30), JSON.stringify(((table('kv_store').find(r => r.key === 'day_moves') || {}).value || {})[DAY]))
 ok('the repeating Piano itself is untouched', !table('commitments').some(c => /piano/i.test(c.text || '')))
-ok('Take meds and Wind down stay on the day', await startOf(page, 'r-meds') === hm(22, 30) && !Object.keys(skipped()).some(k => /r-meds|r-wind/.test(k)), await startOf(page, 'r-meds'))
+ok('Take meds and Wind down stay on the day', await startOf(page, 'r-meds') === hm(22, 30) && !removedToday().some(k => /r-meds|r-wind/.test(k)), await startOf(page, 'r-meds'))
 for (const id of EVENING) {
   ok(`${id} has no time and is off the timeline`, row(id).time == null && await startOf(page, id) === null, `${row(id).time} / ${await startOf(page, id)}`)
   ok(`${id} keeps its planned time to come back to`, !!meta()[id]?.parked?.time, JSON.stringify(meta()[id]))

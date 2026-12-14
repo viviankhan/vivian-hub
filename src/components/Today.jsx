@@ -2537,7 +2537,13 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // while Work ran over, so "Yes, I've left" brings all of the evening back.
   const parkedEvening = (isToday && !afterWorkToday) ? parkedToday.filter(c => c.parked && c.parked.date === dateKey && c.parked.time)
     .map(c => ({ id: c.id, title: c.text, label: c.text, isCommitment: true, durationMins: c.durationMins || 0, _dur: c.durationMins || 0, _mins: hhmmToMins(c.parked.time), _parked: c.parked })) : []
-  const offWorkItems = [...eveningTasks, ...parkedEvening].sort((a, b) => a._mins - b._mins)
+  // Repeating tasks taken off the day while Work ran late wait under aw:<id>
+  // in the day's moves; the Left work? card lists them too, at their planned time.
+  const waitingRepeats = (isToday && !afterWorkToday) ? Object.entries(timeOverrides || {})
+    .filter(([k, v]) => k.startsWith('aw:') && Number.isFinite(v))
+    .map(([k, v]) => { const t = allTasks.find(x => x.id === k.slice(3)); return t && !(hasCompletionRecord(t) && isDoneCheck(t.id, t.isCommitment)) ? { ...t, _mins: v, _awWaiting: true } : null })
+    .filter(Boolean) : []
+  const offWorkItems = [...eveningTasks.filter(t => !waitingRepeats.some(w => w.id === t.id)), ...parkedEvening, ...waitingRepeats].sort((a, b) => a._mins - b._mins)
   // When you left work today (the check-in as you walked out), if you have:
   // the evening starts then — the bus first — not when you got round to tapping.
   const leftWorkMins = isToday && workBlock?.located && !workBlock.stillThere && workBlock.end > workBlock.start ? (workBlock.leftAt ?? workBlock.ownEnd ?? workBlock.end) : null
@@ -3537,6 +3543,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       else if (t.isCommitment) { reverts.push({ id: t.id, changes: { time: savedTime(t) } }); updateCommitment(t.id, { time: minsToHHMM(p.start) }) }
       else overrides[t.id] = p.start
     }
+    const unhide = placed.map(p => busItems.find(x => x.id === p.id)).filter(t => t?._awWaiting).map(t => t.id)
+    for (const t of offWorkItems) if (t._awWaiting) delete overrides['aw:' + t.id]
     for (const t of drop) {
       if (t._parked) { reverts.push({ id: t.id, changes: { date: dateKey, time: null, parked: t._parked } }); updateCommitment(t.id, { date: null, time: null, parked: null }) }
       else if (t.isCommitment) { reverts.push({ id: t.id, changes: { date: dateKey, time: savedTime(t) } }); updateCommitment(t.id, { date: null, time: null }) }
@@ -3554,7 +3562,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     }
     setTimeOverrides(overrides)
     localStorage.setItem('vivian_timeshift_' + dateKey, JSON.stringify(overrides))
-    if (hideToday.length) setDeleted(prev => { const next = [...prev, ...hideToday]; localStorage.setItem('vivian_deleted_' + dateKey, JSON.stringify(next)); return next })
+    if (hideToday.length || unhide.length) setDeleted(prev => { const next = [...new Set([...prev.filter(id => !unhide.includes(id)), ...hideToday])]; localStorage.setItem('vivian_deleted_' + dateKey, JSON.stringify(next)); return next })
     markBusAsked(true); markAwStarted(true); setBusPick({})
     if (blockId && placed.length && addCommitment) {
       await addCommitment({ id: blockId, text: 'After Work', date: dateKey, time: minsToHHMM(busHome), durationMins: total,
@@ -3584,6 +3592,10 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       else if (t.isCommitment && updateCommitment) { reverts.push({ id: t.id, changes: { time: savedTime(t) } }); updateCommitment(t.id, { time: minsToHHMM(p.start) }) }
       else overrides[t.id] = p.start
     }
+    // Repeats that waited while Work ran late: placed ones come back on the
+    // day, dropped ones stay off it; either way they stop waiting.
+    const unhide = placed.map(p => keep.find(x => x.id === p.id)).filter(t => t?._awWaiting).map(t => t.id)
+    for (const t of offWorkItems) if (t._awWaiting) delete overrides['aw:' + t.id]
     const hideToday = []
     for (const t of drop) {
       if (t._parked && updateCommitment) { reverts.push({ id: t.id, changes: { date: dateKey, time: null, parked: t._parked } }); updateCommitment(t.id, { date: null, time: null, parked: null }) }
@@ -3602,7 +3614,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     }
     setTimeOverrides(overrides)
     localStorage.setItem('vivian_timeshift_' + dateKey, JSON.stringify(overrides))
-    if (hideToday.length) setDeleted(prev => { const next = [...prev, ...hideToday]; localStorage.setItem('vivian_deleted_' + dateKey, JSON.stringify(next)); return next })
+    if (hideToday.length || unhide.length) setDeleted(prev => { const next = [...new Set([...prev.filter(id => !unhide.includes(id)), ...hideToday])]; localStorage.setItem('vivian_deleted_' + dateKey, JSON.stringify(next)); return next })
     markAwStarted(true)
     if (blockId && keep.length) {
       // Awaited so this undo (which also puts the times back) is the one the
