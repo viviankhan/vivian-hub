@@ -18,7 +18,7 @@ const server = http.createServer((req, res) => {
 })
 await new Promise(r => server.listen(0, '127.0.0.1', r))
 const url = `http://127.0.0.1:${server.address().port}/bloom/`
-const browser = await chromium.launch()
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox'] } : {})
 const options = { viewport:{ width:320, height:700 }, isMobile:true, hasTouch:true, serviceWorkers:'block' }
 
 async function confirmOrderControls(page, editor) {

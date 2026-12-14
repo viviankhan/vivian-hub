@@ -16,12 +16,12 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, {'Content-Type': TYPES[extname(file)] || 'application/octet-stream'}); res.end(readFileSync(file))
 })
 await new Promise(r => server.listen(4231, r))
-const browser = await chromium.launch()
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath:process.env.CHROMIUM_PATH, args:['--no-sandbox'] } : {})
 let pass = 0, fail = 0
 const ok = (n, c, x='') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, x) } }
 const SHOTS = process.env.SHOTS
 
-const ctx = await browser.newContext({ viewport:{ width:430, height:900 }, serviceWorkers: 'block' })
+const ctx = await browser.newContext({ viewport:{ width:390, height:844 }, serviceWorkers: 'block' })
 const page = await ctx.newPage()
 const errors = []; page.on('pageerror', e => errors.push(String(e)))
 await page.clock.install({ time: new Date(2026, 10, 4, 9, 0) })       // Wed 4 Nov 2026
@@ -30,6 +30,7 @@ await page.evaluate(() => {
   const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
   set('recurring_tasks_v2', [])
   set('thoughts', [])
+  set('task_templates', ['Bus Ride', 'Eat Dinner', 'Tidy up', 'Write an unusually long task preset name for the narrow screen'].map((text,i)=>({id:'tpl-'+i,text,durationMins:30})))
   set('commitments', [
     { id:'c-1', text:'Email the core facility', date:null, time:null, durationMins:30, cat:'', done:false, createdAt:'2026-11-01T10:00:00.000Z' },
     { id:'c-2', text:'Order antibodies', date:null, time:null, durationMins:null, cat:'', done:false, createdAt:'2026-11-02T10:00:00.000Z' },
@@ -49,6 +50,24 @@ console.log('\n— the first bubble in the add sheet —')
   ok('the add sheet has an Inbox tasks bubble', await bubble.isVisible())
   ok('it counts the undated, unfinished tasks', /Inbox tasks\s*3/.test((await bubble.innerText()).replace(/\n/g, ' ')), await bubble.innerText())
   ok('it is the first bubble in its row', await bubble.evaluate(el => el.parentElement.firstElementChild === el))
+  const presets = page.getByTestId('task-menu-presets')
+  const showAll = page.getByRole('button', {name:'Show all presets'})
+  const inBounds = el => {
+    const r = el.getBoundingClientRect()
+    return el.scrollWidth === el.clientWidth && Array.from(el.children).every(child => {
+      const b = child.getBoundingClientRect()
+      return b.left >= r.left - 1 && b.right <= r.right + 1 && b.height >= 44
+    })
+  }
+  ok('quick presets wrap inside the card with 44px targets and no horizontal overflow', await presets.evaluate(inBounds))
+  const longPreset = presets.getByRole('button', {name:/unusually long task preset/})
+  ok('extra presets stay behind a labeled button', await longPreset.count() === 0)
+  await showAll.click()
+  ok('expansion reveals even long presets without a horizontal scroll strip', await longPreset.isVisible() && await presets.evaluate(inBounds))
+  await longPreset.click()
+  ok('choosing an expanded preset still fills the task', /unusually long task preset/.test(await page.getByPlaceholder("What's happening?").inputValue()))
+  await page.getByRole('button', {name:'Show fewer presets'}).click()
+  ok('the selected preset stays visible when the menu is collapsed', await longPreset.isVisible() && await presets.evaluate(inBounds))
   await bubble.click(); await page.waitForTimeout(300)
   const menu = page.getByRole('dialog', { name: 'Inbox tasks' })
   const rows = await menu.getByTestId('inbox-task').allInnerTexts()

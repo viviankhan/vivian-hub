@@ -1,0 +1,37 @@
+/* A step reads as part of its parent without adding another full task card. */
+.nested-step-add {
+  flex-shrink: 0; min-height: 44px; padding: 0 10px; border: 0;
+  border-radius: 10px; background: transparent; color: var(--text);
+  font: inherit; cursor: pointer;
+}
+.nested-step-add--timeline { width: 44px; font-size: 20px; }
+.nested-step-add--editor { padding: 0 6px; font-size: 12px; font-weight: 650; color: var(--muted); }
+.nested-step-form {
+  width: 100%; flex-basis: 100%; min-width: 0;
+  display: grid; grid-template-columns: minmax(0,1fr) auto 44px; gap: 4px;
+}
+.nested-step-form input {
+  min-width: 0; width: 100%; border-radius: 10px; border: 1px solid var(--border);
+  padding: 8px; font-size: 16px; font-family: inherit;
+  background: var(--card, white); color: var(--text);
+}
+.nested-step-form button, .editor-nested-item button {
+  min-height: 44px; min-width: 44px; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--card, white);
+  color: var(--text); font: inherit; font-size: 12px; cursor: pointer;
+}
+.nested-step-form button:disabled { opacity: .5; }
+.editor-nested {
+  flex-basis: 100%; margin: 0 0 0 10px; padding: 0 0 0 12px;
+  border-inline-start: 2px solid var(--border); min-width: 0;
+}
+.editor-nested-item {
+  display: grid; grid-template-columns: 14px minmax(0,1fr) auto;
+  align-items: center; gap: 6px; min-height: 24px;
+  font-size: 13px; color: var(--text); overflow-wrap: anywhere;
+}
+.editor-nested-item > :first-child { color: var(--muted); }
+
+.subtask-with-nesting { flex-wrap: wrap; }
+.editor-step-actions { display: flex; align-items: center; justify-content: space-between; gap: 4px; flex-wrap: wrap; }
+.editor-step-actions .subtask-reorder button { border-color: transparent; background: transparent; font-size: 16px; }
