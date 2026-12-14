@@ -550,10 +550,10 @@ function FolderLabels({ folder, categories = [], labelMeta = {}, updateLabelMeta
   const createLabel = async () => {
     const text = newName.trim()
     if (!text || !onAddLabel) return
-    let id = text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 24) || 'label'
-    if (categories.some(c => c.id === id)) id = `${id}-${Date.now().toString().slice(-4)}`
     const sortOrder = categories.reduce((m, c) => Math.max(m, c.sortOrder ?? 0), 0) + 1
-    await onAddLabel({ id, label: text, color: newColor, icon: '', sortOrder })
+    const created = await onAddLabel({ label: text, color: newColor, icon: '', sortOrder })
+    if (!created?.id) return
+    const id = created.id
     updateLabelMeta(id, { folders: [{ folderId: folder.id, categoryId: '' }], fields: [] })
     setNewName(''); setAdding(false); setOpenId(id)
   }

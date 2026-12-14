@@ -22,10 +22,6 @@ import { Glyph } from '../lib/glyphs.jsx'
 import { nextSortOrder, reorderLabels, canReorderLabels } from '../lib/labelOrder.js'
 import { useDragReorder } from '../lib/reorder.js'
 
-function slugify(label) {
-  return label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 24)
-}
-
 // The grip you drag a label by. Deliberately quiet — it's only a handle.
 function Grip({ label, dragging, ...rest }) {
   return (
@@ -48,8 +44,6 @@ export default function CategoriesManager({
   const [confirmDelete, setConfirmDelete] = useState(null)
   const [colorOpen, setColorOpen] = useState(null)   // label id whose color row is expanded
 
-  const existingIds = new Set((categories || []).map(c => c.id))
-
   // ── The chain, in the order you put it in ─────────────────────
   // Reordering is a real save (it renumbers the label rows), so the list is
   // only draggable where that save is available — as a prop here, or through
@@ -67,9 +61,8 @@ export default function CategoriesManager({
   const handleAdd = async () => {
     const label = newLabel.trim()
     if (!label) return
-    let id = slugify(label) || 'cat'
-    if (existingIds.has(id)) id = `${id}-${Date.now().toString().slice(-4)}`
-    await addCategory({ id, label, color: newColor, icon: newIcon, sortOrder: nextSortOrder(categories || []) })
+    const created = await addCategory({ label, color: newColor, icon: newIcon, sortOrder: nextSortOrder(categories || []) })
+    if (!created?.id) return
     setNewLabel(''); setNewIcon('')
   }
   const removeLabel = (id) => {
