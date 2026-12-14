@@ -340,6 +340,7 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
   // every future one, leaving past occurrences on the old definition.
   const canEditFuture = isRecEdit && !!occurrenceDate && !!onSaveFuture
   const canScopedDelete = isRecEdit && !!occurrenceDate && (!!onDeleteOccurrence || !!onDeleteFuture)
+  const [savingOccurrence, setSavingOccurrence] = useState(false)
   const [scopePrompt, setScopePrompt] = useState(false)   // save-time "this event / all events" chooser
   const recSplit = rec ? splitTimePrefix(rec.label ?? rec.text ?? '') : { time:null, title:'' }
   const [label, setLabel]         = useState(existing?.text ?? (rec ? recSplit.title : presetText) ?? '')
@@ -762,7 +763,7 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
         .map(x => ({ time: x.start, durationMins: diffMinutes(x.start, x.end) || null }))
         .sort((a, b) => a.time.localeCompare(b.time))
     : []
-  const canSave = !!label.trim() && !endInvalid && !repeatInvalid && !anySlotInvalid
+  const canSave = !savingOccurrence && !!label.trim() && !endInvalid && !repeatInvalid && !anySlotInvalid
 
   // Quick-set / manual: record the length. When there's a start time we also
   // fill the end from it; with no start we just remember the duration.
@@ -891,7 +892,7 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
     }
   }
 
-  const submit = (scope) => {
+  const submit = async (scope) => {
     if (!canSave) return
     // Remember a tagged place so it's a one-tap suggestion next time.
     if (locHasCoords) rememberPlace(buildLocation())
@@ -920,14 +921,21 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
         recordValues,
         done: false,
         block: block || false,
+        routine: routine || null,
+        autoComplete,
+        ...(typeof fixed === 'boolean' ? { fixed } : {}),
         location: buildLocation(),
         during: cleanDuring([...during, duringDraft]),
         createdAt: new Date().toISOString(),
       }
       setItemSound(occ.id, sound)
-      const savedId = onSaveOccurrence(occurrenceDate, occ, useDefault ? null : reminders)
-      saveNested(savedId || occ.id, targetDate, 'once')
-      onClose()
+      setSavingOccurrence(true)
+      try {
+        const savedId = await onSaveOccurrence(occurrenceDate, occ, useDefault ? null : reminders)
+        if (savedId === false) return
+        saveNested(savedId || occ.id, targetDate, 'once')
+        onClose()
+      } finally { setSavingOccurrence(false) }
       return
     }
     // Applying to this occurrence and every future one → split the series: cap

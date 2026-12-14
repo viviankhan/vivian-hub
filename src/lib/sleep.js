@@ -249,3 +249,16 @@ export function justWoke(marks, now = Date.now(), { fromHour = 3.5, toHour = 14 
   if (dayKeyOf(night.wakeMs) !== today) return null
   return { wokeMs: night.wakeMs, src: night.wakeSrc, night }
 }
+
+// Goodnight is a user action, not evidence of sleeping. Only explicit
+// bed/wake entries are shown here; phone inactivity cannot provide them.
+export function sleepBandRecord(nightDate, nights = [], badges = {}) {
+  const night = nights.find(n => n.date === nightDate)
+  const time = ms => new Date(ms).toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit' })
+  const recorded = []
+  if (night?.bedSrc === 'you' && Number.isFinite(night.bedMs)) recorded.push(`Bedtime logged ${time(night.bedMs)}`)
+  if (night?.wakeSrc === 'you' && Number.isFinite(night.wakeMs)) recorded.push(`Wake-up logged ${time(night.wakeMs)}`)
+  if (recorded.length) return recorded.join(' · ')
+  const at = badges[nightDate]?.at
+  return Number.isFinite(at) ? `Goodnight saved ${time(at)} · no sleep times logged` : 'No sleep times logged'
+}
