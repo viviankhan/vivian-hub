@@ -1935,11 +1935,13 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
               {/* Where it is, read from the notes, right under the name. */}
               {(() => {
                 const venue = venueFromNotes(description, label)
-                if (!venue.place && !venue.join) return null
+                if (!venue.place && !venue.join && !venue.registration && !venue.instructions) return null
                 return (
                   <div data-testid="task-venue" style={{ marginTop:7, fontSize:13.5, lineHeight:1.4, color:headerFg, fontWeight:600, display:'flex', flexWrap:'wrap', gap:'4px 10px', alignItems:'baseline' }}>
                     {venue.place && <span>Where: {venue.place}</span>}
                     {venue.join && <a href={venue.join} target="_blank" rel="noreferrer" data-testid="task-join" style={{ color:headerFg, textDecoration:'underline' }}>Join online</a>}
+                    {!venue.join && venue.instructions && <span>{venue.instructions}</span>}
+                    {venue.registration && <a href={venue.registration} target="_blank" rel="noreferrer" data-testid="task-register" style={{ color:headerFg, textDecoration:'underline' }}>Register</a>}
                   </div>
                 )
               })()}

@@ -21,7 +21,7 @@ const LABELS = [
   'in[- ]person', 'virtual', 'online', 'hybrid', 'location', 'where', 'room', 'venue', 'address', 'building', 'floor', 'desk',
   'zoom', 'teams', 'webex', 'google meet', 'meet', 'link', 'join', 'url', 'meeting id', 'meeting number', 'passcode', 'password', 'pin',
   'dial[- ]in', 'phone', 'call[- ]in', 'presenter', 'presented by', 'speaker', 'speakers', 'host', 'hosted by', 'organizer', 'organiser',
-  'moderator', 'chair', 'contact', 'email', 'rsvp', 'parking', 'when', 'time', 'date', 'cost', 'price', 'dress code', 'note', 'notes',
+  'moderator', 'chair', 'contact', 'email', 'registration', 'register', 'sign[- ]up', 'rsvp', 'parking', 'when', 'time', 'date', 'cost', 'price', 'dress code', 'note', 'notes',
 ]
 const LABELED = new RegExp(`^\\s*(${LABELS.join('|')})\\b[^:]{0,30}:`, 'i')
 
@@ -38,7 +38,6 @@ export function isDetailLine(text) {
 // placeholder. Notes are the source of truth; this never turns on geofencing.
 const VENUE_LINE = /^\s*(?:[-•]\s*)?(location|where|room|venue|address|building|in[- ]person|join(?: link)?|virtual|online|zoom|teams|google meet|webex|dial[- ]in|meeting (?:id|number))\s*:\s*(.+)$/i
 const UNKNOWN_VENUE = /^(?:\(?\s*)?(?:tbd|tba|unknown|n\/a|none|not (?:provided|stated|listed|specified|known)|to be (?:announced|confirmed|determined)|see (?:the )?invite)\b/i
-const JOIN_URL = /https:\/\/(?:[a-z0-9-]+\.)*(?:zoom\.us|zoomgov\.com|teams\.microsoft\.com|teams\.live\.com|meet\.google\.com|webex\.com)\//i
 const MEETING_WORD = /\b(?:meetings?|seminars?|conferences?|webinars?|appointments?|lectures?|workshops?|study sections?|training sessions?|colloqui(?:um|a)|grand rounds)\b/i
 
 const venueWords = text => String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
@@ -56,12 +55,8 @@ export function needsMeetingVenue(action, categories = []) {
   const notes = String(action.description || '')
   const tagged = (action.categoryIds || []).some(id => MEETING_WORD.test(categories.find(c => c.id === id)?.label || ''))
   if (action.isMeeting !== true && !tagged && !MEETING_WORD.test(title)) return false
-  return !notes.split(/\r?\n/).some(line => {
-    const match = line.match(VENUE_LINE)
-    if (!match) return JOIN_URL.test(line)
-    const body = match[2].trim()
-    return !!body && !isNotAVenue(body, title) && !UNKNOWN_VENUE.test(body) && !/^(?:virtual|online|in[- ]person|hybrid|zoom|teams|google meet|webex)[.!]?$/i.test(body)
-  })
+  const { place, join, instructions } = venueFromNotes(notes, title)
+  return !place && !join && !instructions
 }
 
 export function splitDetails(subtasks) {
@@ -79,7 +74,7 @@ export function normalizeActions(actions) {
       const lines = String(a.description).split(/\r?\n/)
       const kept = lines.filter(line => {
         const match = line.match(VENUE_LINE)
-        return !match || !isNotAVenue(match[2].trim(), a.title)
+        return !match || !isNotAVenue(match[2].trim(), a.title) || !!venueFromNotes(line, a.title).registration
       })
       if (kept.length !== lines.length) a = { ...a, description: kept.join('\n').trim() }
     }
@@ -89,7 +84,7 @@ export function normalizeActions(actions) {
     if (a.kind === 'create') {
       const genuine = details.filter(line => {
         const match = line.match(VENUE_LINE)
-        return !match || !isNotAVenue(match[2].trim(), a.title)
+        return !match || !isNotAVenue(match[2].trim(), a.title) || !!venueFromNotes(line, a.title).registration
       })
       out.push({ ...a, subtasks: steps, description: [a.description, ...genuine].filter(Boolean).join('\n') })
     } else if (a.kind === 'addSubtasks') {
@@ -106,35 +101,73 @@ export function normalizePlan(plan) {
   return actions.length === plan.actions.length && actions.every((a, i) => a === plan.actions[i]) ? plan : { ...plan, actions }
 }
 
-// Where a task happens, read from its notes, for the top of the task sheet.
-// Vivian (2026-12-14), at the door of a talk whose room sat on the fourth line
-// of its notes: "Where tf am I supposed to go??". A "Location: …" line gives
-// the place; a "Locations:" line with the rooms on the lines under it gives
-// them joined. The first full video link (Zoom, Teams, Meet, Webex) is the
-// way to join. Returns { place, join }, either one '' when the notes don't say.
-const PLACE_LINE = /^\s*(?:[-•]\s*)?((?:[a-z]+\s+)?(?:locations?|where|room|venue|address|building))\s*:\s*(.*)$/i
-const ANY_LABEL = /^\s*[A-Za-z][A-Za-z ./-]{0,30}:\s*/
+// One interpretation of event notes for both the import warning and task sheet.
+const PLACE_LINE = /^\s*(?:[-•]\s*)?(?:(?:[a-z]+\s+)?(?:locations?|where|room|venue|address|building)|in[- ]person)\s*:\s*(.*)$/i
+const ANY_LABEL = /^\s*(?:[-•]\s*)?([A-Za-z][A-Za-z ./-]{0,30}):\s*/
+const REGISTRATION_LABEL = /^(?:registration|register|sign[- ]up|rsvp)(?: (?:url|link))?$/i
+const ONLINE_LABEL = /^(?:virtual|online|join|zoom|teams|google meet|webex|meet|dial[- ]in|meeting (?:id|number))(?: (?:url|link))?$/i
+const GENERIC_LABEL = /^(?:url|link)$/i
+const PLACEHOLDER = /^(?:(?:virtual|online|in[- ]person|hybrid|zoom|teams|google meet|webex)(?:\s+(?:only|event|meeting))?)[.!]?$/i
+const REGISTRATION_PATH = /(?:^|\/)(?:register|registration|sign[-_]?up|rsvp)(?:\/|$|\.)/i
+const hasHost = (host, domain) => host === domain || host.endsWith('.' + domain)
+
+function linkType(url) {
+  if (/[\u2026]|\.\.\./.test(url)) return ''
+  try {
+    const { hostname, pathname, protocol, username, password } = new URL(url)
+    if (protocol !== 'https:' || username || password) return ''
+    if (REGISTRATION_PATH.test(decodeURIComponent(pathname))) return 'registration'
+    if (hasHost(hostname, 'zoom.us') || hasHost(hostname, 'zoomgov.com'))
+      return /^\/(?:j\/\d+|s\/\d+|my\/[a-z0-9._-]+|wc\/(?:join\/)?\d+(?:\/join)?|(?:w|webinar\/join)\/\S+)(?:\/|$)/i.test(pathname) ? 'join' : 'other'
+    if (hostname === 'teams.microsoft.com' || hostname === 'teams.live.com')
+      return /^\/(?:l\/meetup-join\/|meet\/)[^/]+/i.test(pathname) ? 'join' : 'other'
+    if (hostname === 'meet.google.com')
+      return /^\/[a-z]{3}-[a-z]{4}-[a-z]{3}\/?$/i.test(pathname) ? 'join' : 'other'
+    if (hasHost(hostname, 'webex.com'))
+      return /^\/(?:meet|join|j)\/[^/]+/i.test(pathname) || (pathname === '/webappng/sites/' && /[?&]MTID=/i.test(url)) || /\/j\.php\?MTID=/i.test(url) ? 'join' : 'other'
+    return 'other'
+  } catch { return '' }
+}
+
 export function venueFromNotes(notes, title = '') {
   const lines = String(notes || '').split(/\r?\n/)
-  let place = ''
-  for (let i = 0; i < lines.length && !place; i++) {
-    const m = lines[i].match(PLACE_LINE)
-    if (!m) continue
-    let body = m[2].trim()
-    if (!body) {
-      const under = []
-      for (let j = i + 1; j < lines.length; j++) {
-        const l = lines[j].trim()
-        if (!l || ANY_LABEL.test(l) || /^https?:\/\//i.test(l)) break
-        under.push(l)
+  let place = '', join = '', registration = '', instructions = ''
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    const pm = line.match(PLACE_LINE)
+    if (pm && !place) {
+      let body = pm[1].trim()
+      if (!body) {
+        const under = []
+        for (let j = i + 1; j < lines.length; j++) {
+          const l = lines[j].trim().replace(/^[-•]\s*/, '')
+          if (!l || ANY_LABEL.test(l) || /https?:\/\//i.test(l) || UNKNOWN_VENUE.test(l) || PLACEHOLDER.test(l) || isNotAVenue(l, title)) break
+          under.push(l)
+        }
+        body = under.join(', ')
       }
-      body = under.join(', ')
+      if (body && !UNKNOWN_VENUE.test(body) && !PLACEHOLDER.test(body) && !isNotAVenue(body, title) && !/https?:\/\/|www\./i.test(body)) place = body.slice(0, 160)
     }
-    if (body && !UNKNOWN_VENUE.test(body) && !isNotAVenue(body, title)) place = body.slice(0, 160)
+    const lm = line.match(ANY_LABEL)
+    const label = (lm?.[1] || '').trim()
+    const body = lm ? line.slice(lm[0].length) : line.trim()
+    const explicitRegistration = REGISTRATION_LABEL.test(label) || /^(?:register|rsvp|sign up)\s+(?:at|here|via)\b/i.test(body)
+    for (const matched of body.match(/https:\/\/[^\s<>"')\];]+/gi) || []) {
+      if (/\.\.\.|…/.test(matched)) continue
+      const url = matched.replace(/[.,]+$/, '')
+      const type = linkType(url)
+      if (!type) continue
+      if (!registration && (explicitRegistration || (type === 'registration' && (!label || pm || ONLINE_LABEL.test(label) || GENERIC_LABEL.test(label))))) registration = url
+      if (!join && !explicitRegistration && type === 'join' && (!label || ONLINE_LABEL.test(label) || GENERIC_LABEL.test(label))) join = url
+    }
+    // Some organizers supply a platform and a meeting ID, or a dial-in number, but no URL.
+    if (!instructions && ONLINE_LABEL.test(label) && !explicitRegistration && !/https?:\/\//i.test(body)) {
+      const id = /^(?:\d[ -]*){4,}(?:\s*[;#].*)?$/
+      const platformAndId = /^(?:teams|zoom|webex|google meet)\s*[-–/:]\s*(?:meeting (?:id|number)\s*:\s*)?(?:\d[ -]*){4,}(?:\s*;.*)?$/i
+      if ((/^(?:dial[- ]in)$/i.test(label) && /^\+?[\d(). -]{7,}(?:\s*[;#].*)?$/.test(body) && /\d/.test(body)) ||
+          (/^(?:zoom|teams|webex|meeting (?:id|number))$/i.test(label) && id.test(body)) ||
+          platformAndId.test(body)) instructions = (label + ': ' + body).slice(0, 160)
+    }
   }
-  let join = ''
-  for (const url of String(notes || '').match(/https:\/\/[^\s<>"')]+/g) || []) {
-    if (JOIN_URL.test(url) && !/\.\.\./.test(url) && !/…/.test(url)) { join = url; break }
-  }
-  return { place, join }
+  return { place, join, registration, instructions }
 }

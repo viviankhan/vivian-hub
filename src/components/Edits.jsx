@@ -5,6 +5,13 @@
 const EDIT_LOG = [
   {
     date: '2026-12-14',
+    summary: 'Registration and joining are separate',
+    changes: [
+      'Bloom puts rooms from event notes under the title, including “In person” rooms and lists of locations. A registration form says Register, not Join online, and doesn’t clear the missing room or join warning.',
+    ],
+  },
+  {
+    date: '2026-12-14',
     summary: 'Where a meeting is, at the top',
     changes: [
       'When a task’s notes give a room or a place, it shows right under the task’s name as “Where: …”, with a Join online link when there’s a video link.',
