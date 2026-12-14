@@ -118,7 +118,7 @@ const all = await names()
 ok('All shows the After work group, then loose tasks, then each folder', all.length === 10 && all[0] === 'Drive Home' && all[9] === 'Run flow' && all[1] === 'Bus Ride', JSON.stringify(all))
 
 console.log('\n— fix a saved task\'s length —')
-await page.locator('[data-testid="saved-row"]', { hasText: 'Drive Home' }).filter({ hasNot: page.locator('[data-testid="saved-where"]') }).click(); await page.waitForTimeout(200)
+await page.locator('[data-testid="saved-row"]', { hasText: 'Drive Home' }).filter({ hasNot: page.locator('[data-testid="saved-where"]') }).last().click()  // the saved one, not its copy under After work; await page.waitForTimeout(200)
 await page.click('[data-testid="saved-edit"]'); await page.waitForTimeout(300)
 await page.getByPlaceholder('Or type a duration — 90, 1h30, 45 min').fill('5'); await page.waitForTimeout(100)
 await page.getByRole('button', { name: 'Save changes', exact: true }).click(); await page.waitForTimeout(300)
