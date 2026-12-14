@@ -397,8 +397,11 @@ const pills = await page.$$eval('[data-testid="layered-task-pill"]', els => els.
 eq('the earlier task keeps one continuous pill', pills.length === 1, true)
 eq('the pill is translucent, noninteractive and under the container film',
   pills.every(p => p.pointer === 'none' && p.opacity > 0 && p.opacity < 0.5 && p.coat < -1 && p.width === 52), true)
-eq('the continuation rounds off where the original task ends partway through the block',
-  pills.some(p => p.cap === 26 && p.height === 70), true)
+// A short task's row is taller than its pill, so the pill reaches a little
+// into the block to show the overlap (Vivian, 2026-12-14: "if it's
+// overlapping the pill above isn't showing that"), and rounds off there.
+eq('the continuation reaches into the block and rounds off there',
+  pills.some(p => p.cap === 26 && p.height > 70 && p.height <= 130), true)
 eq('its own displayed clock window is unchanged',
   await page.$eval('[data-task-row="c-travel"]', r => /8:00(?: AM)? – 8:29 AM/.test(r.innerText)), true)
 eq('the block still displays its full window',
