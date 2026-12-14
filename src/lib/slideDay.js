@@ -113,7 +113,40 @@ export function closeGapTargets(items, { at, gap, nowMins = null, skipId = null 
     for (const e of pinnedEnds) if (e <= x.mins && e > s) s = e
     if (s < x.mins) out[x.id] = s
   }
-  return keepOffBench(list, out)
+  return settle(list, out)
+}
+
+// Moving things up must not stack them. Two tasks that didn't overlap before
+// (study 2:15–2:30, then admin 2:30–3:00) can each be pulled to the same
+// minute when something earlier limits where they may start (now, the end of
+// a pinned thing, a lab step). Taken in their original order, each one starts
+// no earlier than the end of anything it used to come after, wherever that
+// thing now sits. A task that would end up no earlier than where it was
+// stays put.
+function noNewOverlap(list, out) {
+  const at = (x) => (out[x.id] != null ? out[x.id] : x.mins)
+  const timed = list.filter(x => !x.isBlock).sort((a, b) => a.mins - b.mins || endOf(a) - endOf(b))
+  for (const x of timed) {
+    if (out[x.id] == null) continue
+    let s = out[x.id]
+    for (const y of timed) {
+      if (y === x || endOf(y) > x.mins) continue          // only what used to end before x began
+      const ys = at(y), ye = ys + Math.max(0, y.dur || 0)
+      if (ye > s && ys < s + Math.max(1, x.dur || 0)) s = ye
+    }
+    if (s < x.mins) out[x.id] = s
+    else delete out[x.id]
+  }
+  return out
+}
+
+function settle(list, out) {
+  for (let i = 0; i < 3; i++) {
+    const before = JSON.stringify(out)
+    keepOffBench(list, out); noNewOverlap(list, out)
+    if (JSON.stringify(out) === before) break
+  }
+  return out
 }
 
 // Hands-on lab steps (thaw, blocking, the stain) need you at the bench the
@@ -167,7 +200,7 @@ export function pullUpTargets(items, { from, pivotId = null, delta, nowMins = nu
     for (const e of pinnedEnds) if (e <= x.mins && e > s) s = e
     if (s < x.mins) out[x.id] = s
   }
-  return keepOffBench(list, out)
+  return settle(list, out)
 }
 
 // Work is running past its end and you haven't left yet: what was planned
