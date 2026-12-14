@@ -4259,17 +4259,20 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // New items are real commitments dated today, so they show on the Calendar
   // and Week and can carry their own reminder times. (Older local-only custom
   // tasks still render from customTasks for backward compatibility.)
-  const handleAdd = (commitment, reminderMins) => {
+  const handleAdd = async (commitment, reminderMins) => {
     if (addPreset?.done && commitment && !commitment.done && !commitment.openEndedTimer) commitment = { ...commitment, done: true }   // filling in a break that already happened
-    if (addCommitment) addCommitment(commitment)
+    if (!addCommitment || (await addCommitment(commitment)) === false) return false
     setItemReminders(commitment.id, reminderMins)
     // Scheduled onto another day (the sheet's date was changed) → follow it
     // there and reveal it, so the save doesn't look like it did nothing.
-    if (commitment.date && commitment.date !== viewDate) {
-      setViewDate(commitment.date)
-      setSpotlight(commitment.id)
-      setSpotNonce(n => n + 1)
-    }
+    revealSavedDate(commitment.date, commitment.id)
+    return true
+  }
+  const revealSavedDate = (date, id) => {
+    if (!date || date === viewDate) return
+    setViewDate(date)
+    setSpotlight(id)
+    setSpotNonce(n => n + 1)
   }
 
   // ── AI assistant ─────────────────────────────────────────────
@@ -4684,13 +4687,14 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const handleSaveEdit = async (commitment, reminderMins) => {
     const { id, ...changes } = commitment
     const before = dayRowOf(id)
-    if (!updateCommitment || (await updateCommitment(id, changes, { backfillPast: true })) === false) return
+    if (!updateCommitment || (await updateCommitment(id, changes, { backfillPast: true })) === false) return false
     if (commitment.date === dateKey && commitment.block) {
       keepAfterWorkEdit(id, commitment.text, editing?.time ? hhmmToMins(editing.time) : null, commitment.time ? hhmmToMins(commitment.time) : null)
     }
     setItemReminders(id, reminderMins)
     setEditing(null)
     setEditTimeOpen(false)
+    revealSavedDate(commitment.date, id)
     // An end on an open timer records what happened, not a request to move the rest.
     if (before?.openEndedTimer && before.openEndedTimer.endAt == null && commitment.durationMins != null) return
     if (commitment.date === dateKey) maybePromptShift(id, hhmmToMins(commitment.time), { newDuration:commitment.durationMins })
@@ -5542,6 +5546,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           skipRecurringOccurrence && skipRecurringOccurrence(editingRec.id, origDate)
           if (occ.date === dateKey && occ.block) keepAfterWorkEdit(occ.id, occ.text, labelStartMins(editingRec.label), newMins)
           // The destination date's own occurrence is separate; leave it alone.
+          revealSavedDate(occ.date, occ.id)
           setItemReminders(occ.id, reminderMins)
           setEditingRec(null); setEditingRecDate(null)
           if (occ.date === dateKey && origDate === dateKey) maybePromptShift(pivotId, newMins, { newId:occ.id, newDuration:occ.durationMins })

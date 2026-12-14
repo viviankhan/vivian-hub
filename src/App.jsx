@@ -1755,11 +1755,16 @@ export default function App() {
   }, [])
 
   // ── Categories CRUD (shared, real per-row table) ─────────────
-  const addCategoryFn = useCallback(async cat => {
+  const addCategoryFn = useCallback(async (cat, { inlineError = false } = {}) => {
     try {
       const created = await dbAddCategory(cat)
       setCategories_(prev => sortLabels([...prev, created]))
-    } catch (e) { reportSaveError(e) }
+      return created
+    } catch (e) {
+      if (inlineError) throw e
+      reportSaveError(e)
+      return null
+    }
   }, [])
   const updateCategoryFn = useCallback(async (id, changes) => {
     try {

@@ -186,8 +186,8 @@ export default function Calendar({ commitments, vacations, events, log, categori
 
   // Add a commitment on any date (long-term planning), with its own optional
   // duration + reminder times. Shows immediately on the calendar + Week.
-  const handleAdd = (commitment, reminderMins) => {
-    if (addCommitment) addCommitment(commitment)
+  const handleAdd = async (commitment, reminderMins) => {
+    if (!addCommitment || (await addCommitment(commitment)) === false) return false
     setItemReminders(commitment.id, reminderMins)
   }
   const handleEdit = async (commitment, reminderMins) => {
