@@ -968,7 +968,7 @@ export const setSleepPlan = v => dbSet('sleep_plan', v)
 export const setWakeAlarm = v => dbSet('wake_alarm', v)
 
 // Focus Now step times: { runs: [...], subs: { taskId: { stepId: [{ id, text }] } } } (lib/stepTimer.js).
-export const getStepTimes = () => dbGet('step_times').then(v => (v && typeof v === 'object') ? { runs: Array.isArray(v.runs) ? v.runs : [], subs: (v.subs && typeof v.subs === 'object') ? v.subs : {} } : { runs: [], subs: {} })
+export const getStepTimes = () => dbGet('step_times').then(v => (v && typeof v === 'object') ? { runs: Array.isArray(v.runs) ? v.runs : [], subs: (v.subs && typeof v.subs === 'object') ? v.subs : {}, plans: (v.plans && typeof v.plans === 'object') ? v.plans : {} } : { runs: [], subs: {}, plans: {} })
 // Every write is announced (STEP_TIMES_EVENT, detail { value, from }), so the
 // day's checklist and the to-do catcher (lib/useTodoCatcher.js) keep one copy.
 export const STEP_TIMES_EVENT = 'bloom-step-times'

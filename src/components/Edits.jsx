@@ -5,11 +5,10 @@
 const EDIT_LOG = [
   {
     date: '2026-12-14',
-    summary: 'Today: fixed events stay in view, Tomorrow for loose tasks, Now and Top buttons',
+    summary: 'Today: fixed events stay in view, and a Tomorrow button for loose tasks',
     changes: [
       'An event with a fixed time, like a meeting, now stays in view when the block it sits inside is folded, so you can see it coming.',
       'A one-off task with no time today has a Tomorrow button. Tap it to move the task to tomorrow. Undo puts it back.',
-      'On a long day, Now and Top buttons sit at the bottom left. Now scrolls to where you are in the day, and Top goes back to the start.',
       'When Bloom can’t move a task because something after it keeps its time, the note now says that, instead of saying both have fixed times.',
       'When tasks move up to fill a gap, two of them no longer land on the same minute. Each one starts after the one before it ends.',
       'Medication “last 7 days” counts seven calendar days, also in the week the clocks change.',

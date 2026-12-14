@@ -46,7 +46,7 @@ function arc(cx, cy, r, a, b) {
   return `M ${x1} ${y1} A ${r} ${r} 0 ${b - a > 0.5 ? 1 : 0} 1 ${x2} ${y2}`
 }
 
-export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMins = null, startTs = null, endTs = null, steps = [], subSteps = {}, runs = [], taskKey, sessionKey, paused, pausedAt, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onAllDone }) {
+export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMins = null, startTs = null, endTs = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, taskKey, sessionKey, paused, pausedAt, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onAllDone }) {
   const [now, setNow] = useState(Date.now())
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
   // The record as it was when the session opened, so shares don't shift under
@@ -172,9 +172,9 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
   const activeStep = activeKey ? list.find(s => s.id === curStep) : null
   const activeSub = activeKey?.includes('/') ? activeKey.split('/')[1] : null
   const limits = sess.timerAllotments || {}
-  const stepTarget = activeStep ? (limits[curStep] ?? segOf(curStep)?.allotMs ?? 0) : 0
+  const stepTarget = activeStep ? ((plannedMins[curStep] > 0 ? plannedMins[curStep] * 60000 : undefined) ?? limits[curStep] ?? segOf(curStep)?.allotMs ?? 0) : 0
   const subUsed = activeSub ? timeOn(sess, activeKey, clock) : 0
-  const subTarget = activeStep && activeSub ? (limits[activeKey] ?? Math.min(
+  const subTarget = activeStep && activeSub ? ((plannedMins[activeKey] > 0 ? plannedMins[activeKey] * 60000 : undefined) ?? limits[activeKey] ?? Math.min(
     subLayout(activeStep).segs.find(x => x.id === activeSub)?.allotMs ?? 0,
     Math.max(0, stepTarget - Math.max(0, curRan - subUsed)),
   )) : stepTarget
@@ -202,7 +202,7 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
     let said = null
     const finishStep = () => {
       const ms = stepTime(s, stepId, subIds, at)
-      const allot = limits[stepId] ?? segOf(stepId)?.allotMs
+      const allot = (plannedMins[stepId] > 0 ? plannedMins[stepId] * 60000 : undefined) ?? limits[stepId] ?? segOf(stepId)?.allotMs
       s = { ...s, done: { ...s.done, [stepId]: ms } }
       record1({ step: stepId, parent: null, text: step.text, ms, planMs: allot ? Math.round(allot) : null })
       said = finishWord(ms, allot)
@@ -210,7 +210,7 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
     }
     if (subId) {
       const ms = timeOn(s, key, at)
-      const allot = limits[key] ?? subLayout(step).segs.find(x => x.id === subId)?.allotMs
+      const allot = (plannedMins[key] > 0 ? plannedMins[key] * 60000 : undefined) ?? limits[key] ?? subLayout(step).segs.find(x => x.id === subId)?.allotMs
       s = { ...s, done: { ...s.done, [key]: ms } }
       record1({ step: subId, parent: stepId, text: step.subs.find(c => c.id === subId)?.text || '', ms, planMs: allot ? Math.round(allot) : null })
       said = finishWord(ms, allot)

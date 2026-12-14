@@ -1,20 +1,21 @@
 import { useState } from 'react'
+import './nestedSteps.css'
 
-export function NestedStepEntry({ label, onAdd }) {
+export function NestedStepEntry({ label, onAdd, variant = 'timeline' }) {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState('')
   const close = () => { setOpen(false); setDraft('') }
-  if (!open) return <button type="button" data-testid="timeline-nested-add"
+  if (!open) return <button type="button" data-testid={variant === 'editor' ? 'editor-nested-add' : 'timeline-nested-add'} className={`nested-step-add nested-step-add--${variant}`}
     aria-label={`Add nested step to ${label}`} title="Add nested step"
     onClick={e => { e.stopPropagation(); setOpen(true) }}
-    style={{ flexShrink:0, width:44, minHeight:44, border:'none', borderRadius:10, background:'transparent', color:'var(--text)', fontSize:20, cursor:'pointer' }}>+</button>
-  return <form onClick={e => e.stopPropagation()} onSubmit={e => {
+    >{variant === 'editor' ? '+ Add step inside' : '+'}</button>
+  return <form className="nested-step-form" onClick={e => e.stopPropagation()} onSubmit={e => {
     e.preventDefault(); const t = draft.trim(); if (t) { onAdd(t); close() }
-  }} style={{ display:'flex', gap:4, width:'100%', flexBasis:'100%', paddingLeft:8 }}>
+  }}>
     <input autoFocus value={draft} onChange={e => setDraft(e.target.value)} aria-label={`New nested step for ${label}`}
-      placeholder="New nested step" style={{ minWidth:0, flex:1, borderRadius:8, border:'1px solid var(--border)', padding:8, fontSize:16 }} />
-    <button type="submit" disabled={!draft.trim()} style={{ minHeight:44 }}>Add</button>
-    <button type="button" onClick={close} style={{ minHeight:44 }}>Cancel</button>
+      placeholder="New nested step" />
+    <button type="submit" disabled={!draft.trim()} >Add</button>
+    <button type="button" onClick={close} aria-label="Cancel adding step">✕</button>
   </form>
 }
 
