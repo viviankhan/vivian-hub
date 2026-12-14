@@ -219,5 +219,24 @@ eq('no gap, no moves', S.closeGapTargets([{ id: 'a', mins: 600, dur: 10 }], { at
   eq('an edit entirely in the past cannot move future work',S.manualScheduleShift(items,{pivot,newMins:480,newDuration:40,nowMins:540}),null)
 }
 
+// Fixed describes followers, not whether a direct edit can offer choices.
+{
+  const pivot={id:'appointment',mins:540,dur:30,title:'Appointment',fixed:true}
+  const items=[
+    {id:'before',mins:525,dur:5}, {id:'first',mins:570,dur:10},
+    {id:'other-fixed',mins:660,dur:20,keeps:true}, {id:'after-fixed',mins:720,dur:10},
+    {id:'done',mins:800,dur:10,done:true},
+  ]
+  eq('editing fixed time still previews flexible work, including after other fixed appointments',
+    S.manualScheduleShift(items,{pivot,newMins:555,newDuration:30,nowMins:480}),
+    {delta:15,targets:{first:585,'after-fixed':735}})
+  eq('moving a fixed pivot earlier still offers flexible work past the next fixed appointment',
+    S.manualScheduleShift(items,{pivot,newMins:525,newDuration:30,nowMins:480}),
+    {delta:-15,targets:{first:555,'after-fixed':705}})
+  eq('even a large fixed time move keeps other fixed events out of the proposal',
+    S.manualScheduleShift(items,{pivot,newMins:750,newDuration:30,nowMins:480}),
+    {delta:210,targets:{first:780,'after-fixed':930}})
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

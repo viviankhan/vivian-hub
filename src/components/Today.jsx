@@ -4119,7 +4119,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const start = block?.plannedStart ?? row._mins
     const duration = block?.plannedEnd != null ? block.plannedEnd - start : row._dur
     const result = manualScheduleShift(slideItems(null, true), {
-      pivot:{ id, mins:start, dur:duration, title:row.title, label:row.label, isBlock:!!block || !!row.isBlock },
+      pivot:{ id, mins:start, dur:duration, title:row.title, label:row.label, isBlock:!!block || !!row.isBlock, fixed:keepsManualTime(row) },
       newMins, newDuration, newId, nowMins:isToday ? now : null,
     })
     if (result) offerShiftChoices(row, result.delta, result.targets, { manual:true })
