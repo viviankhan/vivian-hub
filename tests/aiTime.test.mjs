@@ -21,9 +21,12 @@ assert.equal(aiTool('Spotify'), null)
     { app: 'Spotify', s: at(N, 0, 0), e: at(N, 0, 30) },     // not AI
     { app: 'Claude', s: at(N, 2, 0), e: at(N, 2, 3) },        // a glance, alone: left out
   ]
+  // The laptop at it: DNS stretches back to back from 21:00 to 21:25.
   const webRows = [
     { bucket: iso(at(D, 21, 0)), root: 'claude.ai', n: 3, device: 'Laptop' },
+    { bucket: iso(at(D, 21, 5)), root: 'claude.ai', n: 2, device: 'Laptop' },
     { bucket: iso(at(D, 21, 10)), root: 'claudeusercontent.com', n: 1, device: 'Laptop' },
+    { bucket: iso(at(D, 21, 15)), root: 'chatgpt.com', n: 1, device: 'Laptop' },
     { bucket: iso(at(D, 21, 20)), root: 'chatgpt.com', n: 2, device: 'Laptop' },
     { bucket: iso(at(D, 21, 20)), root: 'youtube.com', n: 9, device: 'Laptop' },
   ]
@@ -64,6 +67,80 @@ assert.equal(aiTool('Spotify'), null)
   // A block that says nothing about the work doesn't name it, but its minutes still aren't counted twice.
   const seminar = nameSessions(s, { named: [{ title: 'Immunology seminar', s: at(D, 14), e: at(D, 15) }], nameable: t => !/seminar/i.test(t) })[0]
   assert.equal(seminar.title, 'Claude & ChatGPT'); assert.equal(seminar.extraMins, 0)
+}
+
+// ── How sure each record is ──────────────────────────────────
+// Stray DNS lookups (a tab left open, the phone in the background) are not
+// someone at work; the app open, or lookups back to back, is.
+{
+  const T = '2026-12-12'
+  const now = at(T, 23)
+
+  // 30 stray lookups over 7 hours, 10 to 15 minutes apart: no sitting at all.
+  // (This is what once showed as one 423-minute sitting.)
+  const stray = []
+  let t = at(T, 9)
+  for (let i = 0; i < 30; i++) {
+    stray.push({ bucket: iso(t), root: i % 2 ? 'chatgpt.com' : 'claude.ai', n: 1, device: 'Laptop' })
+    t += (i % 3 ? 15 : 10) * 60000
+  }
+  assert.ok(t - at(T, 9) >= 6.5 * 3600000 && t - at(T, 9) <= 7.5 * 3600000, `the strays spread over about 7 hours (${(t - at(T, 9)) / 60000} min)`)
+  const s1 = aiSessions({ webRows: stray, now })
+  assert.equal(s1.length, 0, 'stray lookups alone make no sitting')
+  assert.ok(s1.every(x => x.mins < 60))
+
+  // One 45-minute session in the app: 45 minutes.
+  const app = [{ app: 'Claude', s: at(T, 14, 0), e: at(T, 14, 45) }]
+  const s2 = aiSessions({ appUse: app, now })
+  assert.equal(s2.length, 1); assert.equal(s2[0].mins, 45); assert.deepEqual(s2[0].devices, ['iPhone app'])
+
+  // The same app session among the strays: the strays far from it add nothing,
+  // and it is still about 45 minutes, not hours.
+  const s2b = aiSessions({ appUse: app, webRows: stray, now })
+  assert.equal(s2b.length, 1)
+  assert.ok(s2b[0].mins >= 45 && s2b[0].mins <= 60, `about 45 minutes, got ${s2b[0].mins}`)
+
+  // Lookups every five minutes for 40 minutes on the laptop: someone at it.
+  const dense = []
+  for (let m = 0; m < 40; m += 5) dense.push({ bucket: iso(at(T, 16, m)), root: 'chatgpt.com', n: 4, device: 'Laptop' })
+  const s3 = aiSessions({ webRows: dense, now })
+  assert.equal(s3.length, 1); assert.equal(s3[0].mins, 40); assert.deepEqual(s3[0].tools, ['ChatGPT'])
+  // Two lookups back to back are still too few to count by themselves.
+  assert.equal(aiSessions({ webRows: dense.slice(0, 2), now }).length, 0)
+
+  // The app, then the laptop for a few minutes right after: one sitting.
+  // A stray between two app sessions 20 minutes apart joins the nearer one
+  // and does not make them one sitting.
+  const s4 = aiSessions({
+    appUse: [
+      { app: 'Claude', s: at(T, 19, 0), e: at(T, 19, 30) },
+      { app: 'ChatGPT', s: at(T, 19, 50), e: at(T, 20, 10) },
+    ],
+    webRows: [
+      { bucket: iso(at(T, 19, 30)), root: 'claude.ai', n: 2, device: 'Laptop' },   // right after the first
+      { bucket: iso(at(T, 19, 10)), root: 'claude.ai', n: 2, device: 'iPhone' },   // inside the first
+      { bucket: iso(at(T, 20, 40)), root: 'chatgpt.com', n: 1, device: 'Laptop' }, // 30 minutes after: stray
+    ],
+    now,
+  })
+  assert.equal(s4.length, 2, 'the stray in the gap does not join the two')
+  assert.equal(s4[0].s, at(T, 19, 0)); assert.equal(s4[0].e, at(T, 19, 35)); assert.equal(s4[0].mins, 35)
+  assert.deepEqual(s4[0].devices, ['Laptop', 'iPhone', 'iPhone app'])
+  assert.equal(s4[1].s, at(T, 19, 50)); assert.equal(s4[1].e, at(T, 20, 10)); assert.equal(s4[1].mins, 20)
+  assert.deepEqual(s4[1].devices, ['iPhone app'], 'the stray 30 minutes later is left out')
+
+  // Strays one after another can't stretch a sitting on and on.
+  const s5 = aiSessions({
+    appUse: [{ app: 'Claude', s: at(T, 21, 0), e: at(T, 21, 20) }],
+    webRows: [0, 1, 2, 3, 4].map(i => ({ bucket: iso(at(T, 21, 25) + i * 10 * 60000), root: 'claude.ai', n: 1, device: 'Laptop' })),
+    now,
+  })
+  assert.equal(s5.length, 1); assert.equal(s5[0].e, at(T, 21, 30), 'only the first stray, 5 minutes after, joins')
+
+  // Dense laptop time and the app 10 minutes apart are one sitting.
+  const s6 = aiSessions({ appUse: [{ app: 'Claude', s: at(T, 10, 50), e: at(T, 11, 5) }], webRows: dense.map(r => ({ ...r, bucket: iso(Date.parse(r.bucket) - 5 * 3600000 + 15 * 60000) })), now })
+  assert.equal(s6.length, 1); assert.equal(s6[0].s, at(T, 10, 50)); assert.equal(s6[0].e, at(T, 11, 55))
+  assert.deepEqual(s6[0].tools, ['Claude', 'ChatGPT'])
 }
 
 // ── Goals ─────────────────────────────────────────────────────

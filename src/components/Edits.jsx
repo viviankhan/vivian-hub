@@ -13,6 +13,14 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-14',
+    summary: 'Claude and ChatGPT time no longer counts stray website lookups',
+    changes: [
+      'A tab left open or the phone refreshing in the background looks up claude.ai or chatgpt.com now and then. Those scattered lookups no longer join into one long sitting, like the 423-minute one that showed before.',
+      'A sitting now comes from the app being open, or from lookups back to back for 15 minutes or more. A few lookups right next to a sitting still count toward it, but they never join two sittings into one.',
+    ],
+  },
+  {
+    date: '2026-12-14',
     summary: 'Overlapping tasks layer cleanly, and a task with no end time counts as what you are doing',
     changes: [
       'Where two tasks overlap, no connecting line is drawn over the faded earlier pill, and the later pill stays solid on top of it, finished or not.',
