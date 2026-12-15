@@ -43,6 +43,12 @@ eq('moved times that cannot be true are dropped: before waking, Work after you a
   [{ id: 'bfast', base: 455, dur: 15 }, { id: 'work', base: 510, dur: 550, isBlock: true, arrived: 584 }, { id: 'thaw', base: 510, dur: 180 }, { id: 'stain', base: 690, dur: 150 }, { id: 'sleep', base: 1350, dur: 0 }], 477),
   { stain: 750, sleep: 1410 })
 eq('nothing known about waking or arriving: every move is kept', F.saneMoves({ a: 400 }, [{ id: 'a', base: 420, dur: 15 }], null), { a: 400 })
+eq('the morning container opens before Rise and Shine but follows it to the new time', F.wakeShifts([
+  { id:'morning', base:415, dur:90, isBlock:true },
+  { id:'rise', base:420, dur:20 },
+  { id:'walk', base:440, dur:25 },
+  { id:'earlier', base:360, dur:5, isBlock:true },
+], 520), { morning:515, rise:520, walk:540 })
 console.log('— arrived late —')
 eq('Work reached 74 min late: Clock In, the thaw and email follow; class, a hand-moved task and the evening stay', F.arrivalShifts(
   [{ id: 'work', planned: 510, end: 1060, delta: 74 }],
@@ -68,7 +74,19 @@ console.log('— how is your body feeling? —')
   eq('an okay mood, or a low one hours ago, does not', [ask({ checkins: [ci(14, 3)] }), ask({ checkins: [ci(9, 1)] })], [null, null])
   eq('two rough signs in a day ask; one alone does not', [ask({ phone: { nightMins: 45, videoMins: 150 } })?.kind, ask({ phone: { nightMins: 45, videoMins: 0 } }), ask({ night: { sleepMins: 200 }, missed: 3 })?.kind], ['pattern', null, 'pattern'])
   eq('it says what it saw', ask({ night: { noSleep: true }, missed: 2 })?.reason, 'Today so far: no sleep last night, 2 planned things missed.')
-  eq('once a day per reason, not after you just logged a condition, never when switched off', [
+  const both = { checkins: [ci(14, 1)], night: {noSleep: true}, missed: 2 }
+  const offered = ask(both)
+  eq('low mood and rough day share one prompt', [offered.key, ask({ ...both, checkins: [] }).key], ['body:2026-12-08:check-in', 'body:2026-12-08:check-in'])
+  eq('one answer consumes both reasons, including an older app answer', [
+    ask({ ...both, answered: { [offered.key]: now } }),
+    ask({ ...both, answered: { 'body:2026-12-08:pattern': now } }),
+  ], [null, null])
+  eq('persisted Later waits two hours and does not block tomorrow', [
+    ask({ ...both, answered: { 'body:2026-12-08:later': now - 3600000 } }),
+    ask({ ...both, answered: { 'body:2026-12-08:later': now - 7200000 } })?.kind,
+    ask({ ...both, today: '2026-12-09', now: now + 86400000, answered: { [offered.key]: now } })?.kind,
+  ], [null, 'low', 'pattern'])
+  eq('once a day, not after you just logged a condition, never when switched off', [
     ask({ checkins: [ci(14, 1)], answered: { 'body:2026-12-08:low': 1 } }),
     ask({ checkins: [ci(14, 1)], lastBodyMs: now - 3600000 }),
     ask({ checkins: [ci(14, 1)], rules: { askBody: false } }),

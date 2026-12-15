@@ -5,6 +5,16 @@
 const EDIT_LOG = [
   {
     date: '2026-12-15',
+    summary: 'Find what didn’t fit in the morning',
+    changes: [
+      'When the morning starts late, the routine moves with its first task. Fixed plans stay put.',
+      'A task that no longer fits stays visible. Use Keep to make room later, or Move to Inbox to find it under Saved tasks.',
+      'Mind & Body asks once even if two things trigger it. Later gives you two hours, even if you reopen Bloom.',
+      'Marking a task missed no longer edits activity history. Undo or Take off removes the mark without changing a checkmark.',
+    ],
+  },
+  {
+    date: '2026-12-15',
     summary: '“I didn’t get to it”',
     changes: [
       'A task’s ··· menu, and the ⋯ menu on its sheet, now have “I didn’t get to it”. Bloom records that it was planned for that day and didn’t happen, and the task says “Didn’t get to it”.',

@@ -47,6 +47,8 @@ jobs:
         if: always()
       - run: node tests/notDone.browser.test.mjs
         if: always()
+      - run: node tests/morningInbox.browser.test.mjs
+      - run: node tests/bodyPrompt.browser.test.mjs
 
   deploy:
     needs: test

@@ -804,7 +804,7 @@ export function useMindWatch({
   if (!overlay && bodyAsk && !blocked && !morningDue && !session) {
     overlay = <PromptCheckIn key={bodyAsk.key} title="How are you, mind and body?" reason={bodyAsk.reason} pastAt={bodyAsk.aboutAt}
       testId="body-sheet" saveId="body-save" laterId="body-later" neverId="body-never" checkInProps={checkInProps}
-      onSave={moments => saveCheckIn(moments, bodyAsk)} onLater={snooze}
+      onSave={moments => saveCheckIn(moments, bodyAsk)} onLater={() => markAnswered([`body:${today}:later`])}
       onNever={() => markAnswered([...bodyAsk.keys, `body:${today}:off`])} />
   }
 

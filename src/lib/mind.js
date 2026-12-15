@@ -238,23 +238,28 @@ export function nudgeFor({ today, now = Date.now(), checkins = [], phone = null,
 // something physical that never gets written down.
 //   checkins: [{ ts, mood, moodFine }]   phone: daySummary()   night: { sleepMins, noSleep } | null
 //   missed: planned things missed today   lastBodyMs: when a condition was last logged
-// → { key, keys, kind: 'low'|'pattern', reason } | null. Once a day per kind;
+// → { key, keys, kind: 'low'|'pattern', reason } | null. One check-in per day;
 // not within three hours of you already logging a condition.
+export const BODY_SNOOZE_MS = 2 * 3600000
+
 export function bodyAskFor({ today, now = Date.now(), checkins = [], phone = null, night = null, missed = 0, lastBodyMs = 0, answered = {}, rules = DEFAULT_MIND_RULES } = {}) {
   if (rules.askBody === false || !today) return null
   if (lastBodyMs && now - lastBodyMs < 3 * 3600000) return null
   const asked = (k) => `body:${today}:${k}` in (answered || {})
-  if (asked('off')) return null
+  if (asked('off') || asked('check-in') || asked('low') || asked('pattern')) return null
+  const later = Number(answered?.[`body:${today}:later`])
+  if (later && now < later + BODY_SNOOZE_MS) return null
+  const key = `body:${today}:check-in`
   const low = (checkins || []).map(c => ({ at: Date.parse(c.ts), mood: Number(c.moodFine ?? c.mood) }))
     .filter(c => Number.isFinite(c.at) && c.at <= now && now - c.at < 3 * 3600000 && c.mood <= 2.2)
     .sort((a, b) => b.at - a.at)[0]
-  if (low && !asked('low')) return { kind: 'low', key: `body:${today}:low`, keys: [`body:${today}:low`], reason: 'You logged a low mood a little while ago.', aboutAt: low.at }
+  if (low) return { kind: 'low', key, keys: [key], reason: 'You logged a low mood a little while ago.', aboutAt: low.at }
   const signs = []
   if (phone && phone.nightMins >= 30) signs.push(`${hmText(phone.nightMins)} on your phone after midnight`)
   if (phone && phone.videoMins >= 120) signs.push(`${hmText(phone.videoMins)} of video`)
   if (night && (night.noSleep || (Number.isFinite(night.sleepMins) && night.sleepMins < 5 * 60))) signs.push(night.noSleep ? 'no sleep last night' : `about ${hmText(Math.round(night.sleepMins))} of sleep`)
   if (missed >= 2) signs.push(`${missed} planned things missed`)
-  if (signs.length >= 2 && !asked('pattern')) return { kind: 'pattern', key: `body:${today}:pattern`, keys: [`body:${today}:pattern`], reason: `Today so far: ${signs.join(', ')}.` }
+  if (signs.length >= 2) return { kind: 'pattern', key, keys: [key], reason: `Today so far: ${signs.join(', ')}.` }
   return null
 }
 

@@ -18,7 +18,7 @@ await new Promise(r => server.listen(4197, r))
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
 let pass = 0, fail = 0
 const ok = (n, c, x='') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, x) } }
-const ctx = await browser.newContext({ viewport:{width:430,height:1000}, serviceWorkers:'block' })
+const ctx = await browser.newContext({ viewport:{width:390,height:844}, serviceWorkers:'block' })
 const page = await ctx.newPage()
 await page.clock.install({ time: new Date(2026, 11, 15, 16, 0) })
 await page.goto(`http://localhost:4197${BASE}`, { waitUntil:'networkidle' })
@@ -30,7 +30,7 @@ await page.evaluate(() => {
     { id:'c-old', text:'Write the summary', date:'2026-12-14', time:'10:00', durationMins:30, cat:'', done:false },
     { id:'c-old-done', text:'Email the lab', date:'2026-12-14', time:'11:00', durationMins:10, cat:'', done:true },
   ])
-  set('commitment_meta', {}); set('recurring_tasks_v2', []); set('recurring_meta', {}); set('completions', { 'c-old-done': true }); set('day_notes', {})
+  set('commitment_meta', {}); set('recurring_tasks_v2', []); set('recurring_meta', {}); set('completions', { 'c-old-done': true }); set('day_notes', {}); set('log', [{date:'2026-12-12',dateLabel:'Saturday, December 12',label:'2:00 PM — Read the paper',storageKey:'old-same-title',ts:'2026-12-12T14:30:00Z'}])
 })
 await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
 for (let i = 0; i < 6 && await page.locator('.mind-scrim:not([data-testid])').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').last().click(); await page.waitForTimeout(400) }
@@ -47,16 +47,38 @@ await mark.click(); await page.waitForTimeout(600)
 const notes = await read('day_notes')
 ok('it is recorded for that day, with the time it was planned for', notes?.['2026-12-15_c-read']?.notDone === true && notes['2026-12-15_c-read'].title === 'Read the paper' && notes['2026-12-15_c-read'].time === '14:00', JSON.stringify(notes))
 ok('the row now says “Didn’t get to it”', await chip('c-read').count() === 1 && /Didn’t get to it/i.test(await chip('c-read').textContent()))
+ok('a same-title past activity entry survives the missed mark', (await read('log'))?.some(e => e.storageKey === 'old-same-title'))
 const comps = await read('completions')
-ok('and it is recorded as not done, so the clock can’t tick it', comps?.['c-read'] === false, JSON.stringify(comps))
+ok('marking missed does not create a completion override', !('c-read' in comps), JSON.stringify(comps))
 ok('the row no longer says overdue', await page.locator('[data-task-row="c-read"]', { hasText: 'OVERDUE' }).count() === 0)
+
+await page.getByRole('button', { name:'Undo', exact:true }).last().click()
+await page.waitForFunction(() => !('c-read' in JSON.parse(localStorage.getItem('vivian_completions'))) &&
+  !JSON.parse(localStorage.getItem('vivian_day_notes'))?.['2026-12-15_c-read']?.notDone, null, {timeout:5000})
+ok('one Undo restores the original unchecked record and clears the missed mark', await chip('c-read').count() === 0)
+await page.locator('[data-task-row="c-read"]').getByRole('button', { name: 'Task actions' }).click()
+await page.getByTestId('mark-not-done').click()
+await page.waitForTimeout(500)
 
 await page.locator('[data-task-row="c-read"]').getByRole('button', { name: 'Task actions' }).click()
 ok('the menu then offers to take it off', /Take off/.test(await page.getByTestId('mark-not-done').textContent()))
-await page.getByRole('button', { name: 'Cancel', exact: true }).click(); await page.waitForTimeout(200)
+await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+await page.reload({ waitUntil:'networkidle' })
+for (let i = 0; i < 6 && await page.locator('.mind-scrim:not([data-testid])').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').last().click(); await page.waitForTimeout(400) }
+await page.locator('[data-task-row="c-read"]').getByRole('button', {name:'Task actions'}).click()
+await page.getByTestId('mark-not-done').click()
+await chip('c-read').waitFor({state:'hidden'})
+ok('Take off still works after reload without leaving a false completion override', !('c-read' in await read('completions')))
+await page.locator('[data-task-row="c-read"]').getByRole('button', {name:'Task actions'}).click()
+await page.getByTestId('mark-not-done').click()
+await chip('c-read').waitFor({state:'visible'})
 
 await page.locator('[data-task-row="c-read"] [data-testid="task-check"]').click(); await page.waitForTimeout(800)
 ok('ticking it after all takes the mark off', !(await read('day_notes'))?.['2026-12-15_c-read']?.notDone && await chip('c-read').count() === 0)
+
+await page.locator('[data-task-row="c-read"]').getByText('Read the paper', {exact:true}).click()
+await page.getByRole('button', { name:'More actions', exact:true }).click()
+ok('a task checked off by hand has no missed action in the editor', await page.getByText('I didn’t get to it', {exact:true}).count() === 0)
 
 // Yesterday: what wasn't ticked carries the same words; what was ticked doesn't.
 await page.clock.setSystemTime(new Date(2026, 11, 15, 16, 5))
