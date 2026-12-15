@@ -96,7 +96,8 @@ import { startBloomUse, pullBloomUse, bloomUseNow, BLOOM_USE_EVENT } from './lib
 import { bloomAppSessions } from './lib/bloomUsePure.js'
 import { getSavedPlaces, getRecentPlaces, onSavedPlaces } from './lib/places.js'
 import { startVisitTracking, setExtraPlaces, setCheckinStops, getVisits, VISITS_EVENT } from './lib/visits.js'
-import { loadLifelog, isMedSync, setDayNote, getDayNote } from './lib/lifelog.js'
+import { loadLifelog, isMedSync, setDayNote, getDayNote, snapshot as lifelogSnapshot } from './lib/lifelog.js'
+import { noteKey } from './lib/lifelogPure.js'
 import { MedSkipSheet, MedCheckSheet, announceMedSkip } from './components/MedCare.jsx'
 import { pendingMedChecks, dayKey } from './lib/medCheck.js'
 import { reviewLocatedTasks, lineUp, suggestTaskPlaces, DEFAULT_TASK_MINS } from './lib/locationCheck.js'
@@ -1298,6 +1299,9 @@ export default function App() {
     const catName = (id) => { const c = categories.find(x => x.id === id); return c ? (c.name || c.label || '') : '' }
     const catIcon = (id) => categories.find(x => x.id === id)?.icon || ''
     const out = []
+    // "Didn't get to it" marks for the day (lib/notDone.js): a recorded miss.
+    const dayNotes = lifelogSnapshot().dayNotes || {}
+    const marked = (id) => !!dayNotes[noteKey(date, id)]?.notDone
     for (const c of commitments) {
       if (c.date !== date || !c.time) continue
       const m = commitmentMeta[c.id] || {}
@@ -1307,7 +1311,7 @@ export default function App() {
         block: !!m.block, place: Number.isFinite(m.location?.lat) ? m.location : null,
         startMs, endMs: timer?.endAt ?? (startMs + (c.durationMins || DEFAULT_TASK_MINS) * 60000),
         openTimer: !!timer && timer.endAt == null,
-        hasRecord: !!c.done || c.id in completions, done: !!c.done || !!completions[c.id], auto: !!m.autoComplete || (!!m.routine && routineIdSet.has(m.routine)) })
+        hasRecord: !!c.done || c.id in completions || marked(c.id), done: !marked(c.id) && (!!c.done || !!completions[c.id]), notDone: marked(c.id), auto: !!m.autoComplete || (!!m.routine && routineIdSet.has(m.routine)) })
     }
     const shifts = readDay('vivian_timeshift_' + date, {})
     const removed = new Set(readDay('vivian_deleted_' + date, []))
@@ -1319,7 +1323,7 @@ export default function App() {
       out.push({ key: `${date}_${o.id}`, id: o.id, kind: 'recurring', date, title: o.title || o.text || 'Task', cat: o.cat || '', catName: catName(o.cat), icon: o.icon || catIcon(o.cat),
         block: !!o.block, place: Number.isFinite(o.location?.lat) ? o.location : null,
         startMs, endMs: startMs + (o._dur || DEFAULT_TASK_MINS) * 60000,
-        hasRecord: `${date}_${o.id}` in completions, done: !!completions[`${date}_${o.id}`], auto: !!o.autoComplete || (!!o.routine && routineIdSet.has(o.routine)) })
+        hasRecord: `${date}_${o.id}` in completions || marked(o.id), done: !marked(o.id) && !!completions[`${date}_${o.id}`], notDone: marked(o.id), auto: !!o.autoComplete || (!!o.routine && routineIdSet.has(o.routine)) })
     }
     // The timeline ticks some tasks by the clock, with no tap: ones set to
     // auto-complete, routine steps, and anything inside a time block (Today's
@@ -2732,6 +2736,11 @@ export default function App() {
       for (const k of twins) await setCompletion(k, nowDone, { keep: true })
     } catch (e) { reportSaveError(e) }
     if (nowDone && !String(id).includes('~')) checkOffSubtasks(id, date)
+    // Ticked after all: the day's "Didn't get to it" (lib/notDone.js) comes off.
+    if (nowDone && !String(id).includes('~')) {
+      const markDate = date || commitments.find(c => c.id === id)?.date
+      if (markDate) getDayNote(markDate, id).then(n => { if (n?.notDone) setDayNote(markDate, id, { notDone: false }) }).catch(() => {})
+    }
 
     // A medication gets extra care: un-ticking it asks how you're doing (and
     // files that as the day's note); ticking it again clears the "skipped".

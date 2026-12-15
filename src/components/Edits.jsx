@@ -4,6 +4,15 @@
 
 const EDIT_LOG = [
   {
+    date: '2026-12-15',
+    summary: '“I didn’t get to it”',
+    changes: [
+      'A task’s ··· menu, and the ⋯ menu on its sheet, now have “I didn’t get to it”. Bloom records that it was planned for that day and didn’t happen, and the task says “Didn’t get to it”.',
+      'Unticked tasks on past days say “Didn’t get to it” too, and so does a task you un-tick after its time.',
+      'Ticking the task after all takes the words off. The same menu can also take them off.',
+    ],
+  },
+  {
     date: '2026-12-14',
     summary: 'Registration and joining are separate',
     changes: [
