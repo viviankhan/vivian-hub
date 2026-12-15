@@ -25,8 +25,8 @@ await page.evaluate(() => {
   const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
   set('commitments', [{ id:'c-lab', text:'Lab meeting', date:'2026-12-15', time:'08:30', durationMins:60, cat:'', done:false }])
   set('commitment_meta', { 'c-lab': { fixed:true } })
-  set('recurring_tasks_v2', [{ id:'r-walk', label:'7:15 AM — Walk Prince', days:[], startDate:'2026-11-01' }])
-  set('recurring_meta', { 'r-walk': { durationMins:30 } }); set('completions', {}); set('day_notes', {})
+  set('recurring_tasks_v2', [{ id:'r-walk', label:'07:15 — Walk Prince', days:[], startDate:'2026-11-01' }])
+  set('recurring_meta', { 'r-walk': { freq:'daily', durationMins:30 } }); set('completions', {}); set('day_notes', {})
   // Slept in: Bloom was first opened at 8:20, so the morning slides onto the 8:30 meeting.
   const s = new Date(2026, 11, 15, 8, 20).getTime()
   localStorage.setItem('bloom_use_local', JSON.stringify([{ id:'w1', s, e: s + 5 * 60000 }]))
@@ -34,7 +34,8 @@ await page.evaluate(() => {
 await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
 for (let i = 0; i < 6 && await page.locator('.mind-scrim:not([data-testid])').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').last().click(); await page.waitForTimeout(400) }
 
-ok('waking at 8:20 cuts Walk Prince to catch up', await page.getByTestId('cut-behind').count() === 1 && /Walk Prince/.test(await page.getByTestId('cut-behind').textContent()))
+const walkStart = await page.locator('[data-task-row="r-walk"]').first().getAttribute('data-start-mins').catch(() => 'none')
+ok('waking at 8:20 cuts Walk Prince to catch up', await page.getByTestId('cut-behind').count() === 1 && /Walk Prince/.test(await page.getByTestId('cut-behind').textContent()), 'walk row at ' + walkStart)
 // The inbox list is shown on the Thoughts page; open it there.
 await page.locator('button:visible', { hasText: /^Thoughts$/ }).first().click(); await page.waitForTimeout(800)
 const panel = page.getByTestId('inbox-tasks-panel')
