@@ -2047,7 +2047,7 @@ export default function App() {
         setLog_(prev => [...prev, entry])
         addLogEntry(entry).catch(reportSaveError)
       }
-      pushUndo('added “' + (created.text || 'task') + '”', () => deleteCommitment(created.id))
+      if (!opts.noUndo) pushUndo('added “' + (created.text || 'task') + '”', () => deleteCommitment(created.id))
       if (!opts.silent) recordChange({ kind: 'add', entity: 'task', label: 'Added “' + (created.text || 'task') + '”', inverse: { op: 'delete', entity: 'task', id: created.id } })
       const hasCats = Array.isArray(cats) && cats.length > 1
       const hasRecord = recordValues && Object.keys(recordValues).length > 0
@@ -2271,7 +2271,7 @@ export default function App() {
     if (snapC) {
       const c = snapC, meta = snapMeta
       if (!opts.silent) recordChange({ kind: 'delete', entity: 'task', label: 'Deleted “' + (c.text || 'task') + '”', inverse: { op: 'restore', entity: 'task', snapshot: { core: c, meta } } })
-      pushUndo('deleted “' + (c.text || 'task') + '”', async () => {
+      if (!opts.noUndo) pushUndo('deleted “' + (c.text || 'task') + '”', async () => {
         try {
           const created = await dbAddCommitment(c)   // c keeps its id → same row back
           setCommitments_(prev => [created, ...prev.filter(x => x.id !== created.id)])
@@ -2286,8 +2286,8 @@ export default function App() {
     // Whatever this task had written into the record folders goes with it.
     const trimmed = removeTaskEntries(trackerEntriesRef.current, id)
     if (trimmed !== trackerEntriesRef.current) saveTrackerEntries(trimmed)
-    try { await Promise.all([dbDeleteCommitment(id), setCompletion(id, false)]) }
-    catch (e) { reportSaveError(e) }
+    try { await Promise.all([dbDeleteCommitment(id), setCompletion(id, false)]); return true }
+    catch (e) { reportSaveError(e); return false }
   }, [])
 
   // Pull a scheduled task off the calendar and pin it to the Thoughts board as

@@ -5,10 +5,20 @@
 const EDIT_LOG = [
   {
     date: '2026-12-15',
-    summary: 'Tasks cut to catch up wait in Inbox tasks',
+    summary: 'What didn’t fit is in Inbox tasks too',
     changes: [
-      'When the day starts late and Bloom cuts a repeating task to make room before something fixed, like Walk Prince before a meeting, it now waits at the top of Inbox tasks for the rest of that day, marked “Cut from today to catch up”.',
-      'Put back returns it to today. Giving it a day or a time makes a one-off copy there. ✓ ticks it off, and ✕ clears it from Inbox tasks.',
+      'A repeating task that needs a new time after a late start, like Walk Prince before a meeting, also shows at the top of Inbox tasks for the rest of that day, marked “Needs a new time today”. You don’t have to move it there first.',
+      'Put back keeps it on today. Giving it a day or a time makes a one-off copy there. ✓ ticks it off, and ✕ clears it from Inbox tasks.',
+    ],
+  },
+  {
+    date: '2026-12-15',
+    summary: 'Find what didn’t fit in the morning',
+    changes: [
+      'When the morning starts late, the routine moves with its first task. Fixed plans stay put.',
+      'A task that no longer fits stays visible. Use Keep to make room later, or Move to Inbox to find it under Saved tasks.',
+      'Mind & Body asks once even if two things trigger it. Later gives you two hours, even if you reopen Bloom.',
+      'Marking a task missed no longer edits activity history. Undo or Take off removes the mark without changing a checkmark.',
     ],
   },
   {

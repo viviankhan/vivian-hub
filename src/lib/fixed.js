@@ -80,7 +80,11 @@ export function wakeShifts(tasks, wokeMin) {
   const delta = Math.ceil((wokeMin - first) / 5) * 5
   if (delta < 15 || delta > 240) return {}
   const out = {}
-  for (const t of can) if (t.base >= first) out[t.id] = t.base + delta
+  for (const t of can) {
+    // A container may open before its first task. Move its whole band rather
+    // than separating the wake-up task from the routine it belongs to.
+    if (t.base >= first || (t.isBlock && first < t.base + (t.dur || 0))) out[t.id] = t.base + delta
+  }
   return out
 }
 

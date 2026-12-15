@@ -42,7 +42,7 @@ ok('the Inbox tasks count includes it', /Inbox tasks\s*1/.test((await panel.inne
 await panel.getByRole('button', { name: /Inbox tasks/ }).click(); await page.waitForTimeout(400)
 const offRow = page.locator('[data-taken-off="true"]')
 ok('Walk Prince waits in Inbox tasks', await offRow.count() === 1 && /Walk Prince/.test(await offRow.textContent()))
-ok('it says it was cut from today', /Cut from today to catch up/.test(await offRow.textContent().catch(() => '')))
+ok('it says it needs a new time today', /Needs a new time today/.test(await offRow.textContent().catch(() => '')))
 ok('only the cut task is listed', await page.locator('[data-testid="inbox-task"]').count() === 1)
 await offRow.getByTestId('off-put-back').click(); await page.waitForTimeout(600)
 const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('bloom_keep_2026-12-15') || '[]'))

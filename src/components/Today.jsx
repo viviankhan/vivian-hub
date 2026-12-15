@@ -1537,7 +1537,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function Today({ locationSlot = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, lateFacts = null, todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
+export default function Today({ locationSlot = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, lateFacts = null, todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlLog = [], wlEmotions, persistWlEmotions, onOpenWellness,
   wlRules, wlAbsence = null, onResolveAbsence,
   jumpTo = null, onJumpConsumed }) {
@@ -1551,6 +1551,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // start-now) only applies when we're actually looking at today.
   const [viewDate,    setViewDate]    = useState(today)
   const timelineRoot = useRef(null)
+  const sendingCutToInbox = useRef(new Set())
   const [nowJump, setNowJump] = useState(0)
   const pendingNowJump = useRef(false)
   const [scrollShortcut, setScrollShortcut] = useState(null)
@@ -1804,10 +1805,12 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // deletions (`deleted`) are still honored alongside the new synced skips.
   // Repeating tasks taken off this day only (skipped, or sent on by a shift):
   // listed under the place line so one can be put back.
-  const hiddenHere = recurringOccurrencesForDate(recurringTasks, dateKey, recurringExceptions).filter(t => deleted.includes(t.id))
+  const deferredIds = new Set((commitments || []).map(c => c.id).filter(id => typeof id === 'string' && id.startsWith('deferred:' + dateKey + ':')))
+  const inboxCopyId = id => 'deferred:' + dateKey + ':' + id
+  const hiddenHere = recurringOccurrencesForDate(recurringTasks, dateKey, recurringExceptions).filter(t => deleted.includes(t.id) && !deferredIds.has(inboxCopyId(t.id)))
   const putBack = (id) => setDeleted(prev => { const next = prev.filter(x => x !== id); try { localStorage.setItem('vivian_deleted_' + dateKey, JSON.stringify(next)) } catch {} return next })
   const templateTodosAll = recurringOccurrencesForDate(recurringTasks, dateKey, recurringExceptions)
-    .filter(t=>!deleted.includes(t.id))
+    .filter(t=>!deleted.includes(t.id) && !deferredIds.has(inboxCopyId(t.id)))
     // Merge in an arrival-started timestamp (set when you reach the task's
     // location), so a located recurring task shows live progress like a one-off.
     .map(t => { const s = occStarted[occKey(t.id, dateKey)], e = occEnded[occKey(t.id, dateKey)]; return s ? { ...t, startedAt: s, startExact: !!occExact[occKey(t.id, dateKey)], ...(e ? { endedAt: e } : {}) } : t })
@@ -1926,6 +1929,32 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     delete moved[o.id]
     arrivalShift = { ...arrivalShift, [o.id]: session.mins }
     cutBehind = cutBehind.filter(x => x.id !== o.id)
+  }
+  // An inferred conflict is not consent to rewrite the schedule. Keep the
+  // original findable here until the user chooses to keep it or move it.
+  const sendCutToInbox = async (task) => {
+    if (!addCommitment || !skipRecurringOccurrence) return
+    const id = inboxCopyId(task.id)
+    if (sendingCutToInbox.current.has(id)) return
+    sendingCutToInbox.current.add(id)
+    try {
+      const existing = (commitments || []).some(c => c.id === id)
+      if (!existing) {
+        const description = [task.note, `From ${dateKey}'s schedule${task._time ? ' at ' + task._time : ''}.`].filter(Boolean).join('\n')
+        const saved = await addCommitment({
+          id, text: stripTimePrefix(task.title || task.text || task.label || '') || 'Task', date: null, time: null,
+          durationMins: task._dur, cat: task.cat || task.tag, color: task.color, icon: task.icon,
+          done: false, description, subtasks: task.subtasks || [], during: task.during,
+          createdAt: new Date().toISOString(),
+        }, { silent: true, noUndo: true })
+        if (!saved) return
+      }
+      const seriesId = task.recurringId || task.id
+      skipRecurringOccurrence(seriesId, dateKey, { silent: true })
+      if (!existing && pushUndo && deleteCommitment && unskipRecurringOccurrence) pushUndo('moved task to Inbox', async () => {
+        if (await deleteCommitment(id, { silent: true, noUndo: true })) unskipRecurringOccurrence(seriesId, dateKey)
+      })
+    } finally { sendingCutToInbox.current.delete(id) }
   }
   const cutIds = new Set(cutBehind.map(o => o.id))
   const templateTodos = cutIds.size ? templateTodosAll.filter(o => !cutIds.has(o.id)) : templateTodosAll
@@ -2353,10 +2382,12 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // Ticked by you (or by something you answered), as opposed to ticked by the
   // clock because its time went by. Only the first stays put when the day shifts.
   const tickedByHand = (task) => hasCompletionRecord(task) && isDoneCheck(task.id, task.isCommitment)
+  const markedNotDone = (task) => !!task && !!(lifelogSnapshot().dayNotes || {})[noteKey(dateKey, task.id)]?.notDone
   const effectiveDone = (task) => {
     if (task.openEndedTimer && task.openEndedTimer.endAt == null) return false
     if (hasCompletionRecord(task)) return isDoneCheck(task.id, task.isCommitment)
     if (hostLogged.has(task.id)) return true
+    if (markedNotDone(task)) return false
     // A medication is never assumed taken: it's ticked when you tick it, or
     // when you answer "yes" / "taking it now" to Bloom's "Did you take it?"
     // (lib/medCheck.js). Until then it stays open.
@@ -2552,8 +2583,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     .sort((a,b)=>a._mins-b._mins)
 
   // "I didn't get to it" (lib/notDone.js). The mark lives in the day's note
-  // for the task; marking also un-ticks it, so the clock can't tick it later.
-  const markedNotDone = (task) => !!task && !!(lifelogSnapshot().dayNotes || {})[noteKey(dateKey, task.id)]?.notDone
+  // for the task; it temporarily suppresses clock-based completion.
   // Ticked, or marked as not happening: either way the day's plan is settled
   // for it, so nothing slides it or offers to start it.
   const settled = (task) => effectiveDone(task) || markedNotDone(task)
@@ -2564,18 +2594,27 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     pastDay: isPastDay, today: isToday,
     endMins: task._mins == null ? null : (task._lastEnd ?? (task._mins + (task._dur || 0))), now, hasRecord: hasCompletionRecord(task),
   })
-  const canMarkNotDone = (task) => !!task && (isToday || isPastDay)
+  const canMarkNotDone = (task) => !!task && (isToday || isPastDay) && task._mins != null
+    && !(task.isBlock || task.isBlockBand || task._placeholder || task._slot)
+    && !(task.openEndedTimer && task.openEndedTimer.endAt == null)
+    // An explicit completion is an observed event. Leave it intact unless
+    // you uncheck it yourself; a clock-only tick may still be corrected.
+    && !hostLogged.has(task.id) && !tickedByHand(task) && !(task.isCommitment && commitments.find(c => c.id === task.id)?.done)
   // The timeline row behind a task sheet, when the sheet is for this day's
   // copy of it and it has a time: that is what the sheet's menu marks.
   const notDoneRowFor = (id, date) => (date && date !== dateKey) || !(isToday || isPastDay) ? null
-    : (tasksWithStatus.find(x => x.id === id && !x._slot && x._mins != null) || null)
+    : (tasksWithStatus.find(x => x.id === id && canMarkNotDone(x)) || null)
   const markNotDone = (task, on = true) => {
-    if (!task) return
+    if (!canMarkNotDone(task)) return
     const title = task.title || stripTimePrefix(task.label || task.text || '') || 'Task'
-    if (on) syncToggle(task.id, task.label || title, task.tag, task.isCommitment ? null : dateKey, false, { quiet: true })
-    setDayNote(dateKey, task.id, { notDone: !!on }, { title, time: task._time || '', durationMins: task._dur || task.durationMins || null }).catch(() => {})
+    const previousMark = markedNotDone(task)
+    const saveMark = (marked) => setDayNote(dateKey, task.id, { notDone: marked }, { title, time: task._time || '', durationMins: task._dur || task.durationMins || null })
+    // This is a note about the plan, not a change to observed completion.
+    // Clearing it re-enables normal schedule behavior without changing a tick.
+    const saved = saveMark(!!on)
+    saved.catch(() => {})
     if (pushUndo) pushUndo(on ? `marked “${title}” as not done` : `cleared “Didn’t get to it” on “${title}”`,
-      () => setDayNote(dateKey, task.id, { notDone: !on }).catch(() => {}))
+      () => saved.then(() => saveMark(previousMark)).catch(() => {}))
   }
 
   function getStatus(task) {
@@ -5025,9 +5064,9 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       {/* Cut to catch up: what was slid and landed on something fixed. Said
           plainly, once, with a way to keep each. */}
       {cutBehind.length > 0 && (
-        <details data-testid="cut-behind" style={{ margin:'0 0 12px', padding:'10px 14px', borderRadius:16, background:'var(--card, white)', border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif' }}>
+        <details open data-testid="cut-behind" style={{ margin:'0 0 12px', padding:'10px 14px', borderRadius:16, background:'var(--card, white)', border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif' }}>
           <summary style={{ cursor:'pointer', fontSize:13.5, color:'var(--text)' }}>
-            <b style={{ fontWeight:650 }}>{cutBehind.length} cut to catch up</b>
+            <b style={{ fontWeight:650 }}>{cutBehind.length} need a new time</b>
             <span style={{ color:'var(--muted)', fontSize:12.5 }}> · {cutBehind.slice(0, 3).map(t => (t.title || t.text || 'Task')).join(', ')}{cutBehind.length > 3 ? '…' : ''}</span>
           </summary>
           {cutBehind.map(t => (
@@ -5035,9 +5074,11 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
               <span style={{ flex:1, minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{t.title || t.text || 'Task'}</span>
               <button type="button" data-testid="keep-cut" onClick={() => keepOne(t.id)}
                 style={{ border:'1.5px solid var(--forest)', background:'#fff', color:'var(--forest)', borderRadius:999, padding:'4px 11px', fontFamily:'inherit', fontSize:12, fontWeight:600, cursor:'pointer', flexShrink:0 }}>Keep</button>
+              {addCommitment && skipRecurringOccurrence && <button type="button" data-testid="cut-to-inbox" onClick={()=>sendCutToInbox(t)}
+                style={{ border:'1.5px solid var(--border)', background:'#fff', color:'var(--text)', borderRadius:999, padding:'4px 11px', fontFamily:'inherit', fontSize:12, fontWeight:600, cursor:'pointer', flexShrink:0 }}>Move to Inbox</button>}
             </div>
           ))}
-          <div style={{ fontSize:11, color:'var(--muted)', marginTop:8, lineHeight:1.45 }}>You are running behind and these would have landed on something fixed. Work and medication are never cut; they move to just after it.</div>
+          <div style={{ fontSize:11, color:'var(--muted)', marginTop:8, lineHeight:1.45 }}>These would overlap a fixed item. Keep them on today or move them to the Inbox. Nothing is marked done.</div>
         </details>
       )}
       {hiddenHere.length > 0 && (

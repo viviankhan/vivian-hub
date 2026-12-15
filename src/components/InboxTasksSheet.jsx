@@ -16,7 +16,7 @@ export function InboxTaskRow({ t, categories = [], onOpen, actions = null }) {
   const icon = shownIconFor(t.text || t.title || '', t.icon, labels[0]?.icon || '')
   const subCount = Array.isArray(t.subtasks) ? t.subtasks.length : 0
   const meta = [
-    t.takenOff ? 'Cut from today to catch up' : '',
+    t.takenOff ? 'Needs a new time today' : '',
     t.durationMins ? durationLabel(t.durationMins) : '',
     subCount ? `${subCount} subtask${subCount > 1 ? 's' : ''}` : '',
     ...labels.map(c => c.label),
