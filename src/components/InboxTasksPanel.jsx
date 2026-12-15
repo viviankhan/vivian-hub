@@ -45,7 +45,14 @@ export default function InboxTasksPanel({ categories = [], routines = [], labelM
         <div style={{ padding:'0 14px 10px' }}>
           {tasks.length === 0 ? <InboxEmpty /> : tasks.map(t => (
             <InboxTaskRow key={t.id} t={t} categories={categories} onOpen={setScheduling}
-              actions={<>
+              actions={t.takenOff ? <>
+                <button type="button" style={smallBtn} data-testid="off-put-back" title="Put it back on today"
+                  onClick={() => inboxActions().putBack?.(t)}>Put back</button>
+                <button type="button" style={smallBtn} title="Mark done" aria-label={`Mark ${t.text || 'task'} done`}
+                  onClick={e => { bloomBurst(e.currentTarget); inboxActions().done?.(t) }}>✓</button>
+                <button type="button" style={smallBtn} data-testid="off-dismiss" title="Clear it from Inbox tasks" aria-label={`Clear ${t.text || 'task'} from Inbox tasks`}
+                  onClick={() => inboxActions().remove?.(t.id)}>✕</button>
+              </> : <>
                 <button type="button" style={smallBtn} title="Put it on today"
                   onClick={() => inboxActions().schedule?.(t.id, { date: todayStr() })}>Today</button>
                 <button type="button" style={smallBtn} title="Edit task" onClick={() => setEditing(t)}><InlineIcon id="edit" /></button>

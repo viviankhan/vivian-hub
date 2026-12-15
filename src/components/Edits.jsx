@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-15',
+    summary: 'Tasks cut to catch up wait in Inbox tasks',
+    changes: [
+      'When the day starts late and Bloom cuts a repeating task to make room before something fixed, like Walk Prince before a meeting, it now waits at the top of Inbox tasks for the rest of that day, marked “Cut from today to catch up”.',
+      'Put back returns it to today. Giving it a day or a time makes a one-off copy there. ✓ ticks it off, and ✕ clears it from Inbox tasks.',
+    ],
+  },
+  {
+    date: '2026-12-15',
     summary: '“I didn’t get to it”',
     changes: [
       'A task’s ··· menu, and the ⋯ menu on its sheet, now have “I didn’t get to it”. Bloom records that it was planned for that day and didn’t happen, and the task says “Didn’t get to it”.',

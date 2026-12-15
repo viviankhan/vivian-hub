@@ -9,7 +9,7 @@ import { seriesTasksForAssistant, seriesActionEffect, parseOccTaskId } from '../
 import TaskSchedule from './TaskSchedule.jsx'
 import { Icon, InlineIcon } from './IconPicker.jsx'
 import SavedTasks from './SavedTasks.jsx'
-import { useInboxTasks, inboxActions } from '../lib/inboxTasks.js'
+import { useInboxTasks, inboxActions, publishTakenOff, takenOffEntry } from '../lib/inboxTasks.js'
 import { iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
 import { bloomBurst } from '../lib/bloom.js'
 import AddItemModal from './AddItemModal.jsx'
@@ -1929,6 +1929,41 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   }
   const cutIds = new Set(cutBehind.map(o => o.id))
   const templateTodos = cutIds.size ? templateTodosAll.filter(o => !cutIds.has(o.id)) : templateTodosAll
+  // What was cut to catch up also waits in Inbox tasks for the rest of today,
+  // with a way back (Dec 15: Walk Prince and the morning routine left the day
+  // and weren't in Inbox tasks). "Put back" keeps it on today, stepping around
+  // what's fixed; giving it a day or time makes a one-off copy there; ✓ ticks
+  // it off where it was; the ✕ only clears it from the inbox.
+  const [offDismissed, setOffDismissed] = useState(() => { try { return JSON.parse(localStorage.getItem('bloom_off_dismissed_' + todayKey()) || '[]') } catch { return [] } })
+  // These can run from the Thoughts page while Today isn't on screen, so each
+  // writes its own record first and only then tells Today (if it's open).
+  const addToList = (key, id) => { try { const cur = JSON.parse(localStorage.getItem(key) || '[]'); if (!cur.includes(id)) localStorage.setItem(key, JSON.stringify([...cur, id])) } catch {} }
+  const dismissOff = (taskId) => { addToList('bloom_off_dismissed_' + todayKey(), taskId); setOffDismissed(prev => prev.includes(taskId) ? prev : [...prev, taskId]) }
+  const keepOff = (e) => { addToList('bloom_keep_' + e.takenOff.date, e.taskId); setKeptToday(prev => prev.includes(e.taskId) ? prev : [...prev, e.taskId]) }
+  const offHandlers = useRef({})
+  offHandlers.current = {
+    putBack: (e) => e && keepOff(e),
+    schedule: (e, changes = {}) => {
+      if (!e) return
+      if ((!changes.date || changes.date === e.takenOff.date) && !changes.time) { keepOff(e); return }
+      if (addCommitment) addCommitment({ id: 'c-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        text: String(e.text || 'Task').replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)\s*(?:—\s*)?/i, '').trim(),
+        date: changes.date || e.takenOff.date, time: changes.time || null, durationMins: changes.durationMins || e.durationMins || null,
+        cat: e.cat || null, color: e.color || null, icon: e.icon || null, done: false, createdAt: new Date().toISOString() })
+      dismissOff(e.taskId)
+    },
+    done: (e) => e && syncToggle && syncToggle(e.taskId, e.text, e.cat, e.takenOff.date, true),
+    dismiss: (e) => e && dismissOff(e.taskId),
+  }
+  const offList = isToday ? cutBehind.filter(o => !offDismissed.includes(o.id)).map(o => takenOffEntry(o, dateKey, 'cut')) : null
+  const offSig = offList ? JSON.stringify(offList) : null
+  useEffect(() => {
+    if (offSig == null) return          // another day on screen: leave today's list as it is
+    publishTakenOff(JSON.parse(offSig), {
+      putBack: (e) => offHandlers.current.putBack(e), schedule: (e, c) => offHandlers.current.schedule(e, c),
+      done: (e) => offHandlers.current.done(e), dismiss: (e) => offHandlers.current.dismiss(e),
+    })
+  }, [offSig])
   // The open app's first sighting isn't an arrival: opening Bloom at 2pm after
   // a morning at work only says you were there by then. So a sighting moves
   // the block earlier (you got in early) but never later; a Shortcut's

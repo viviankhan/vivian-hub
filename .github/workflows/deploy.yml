@@ -47,6 +47,8 @@ jobs:
         if: always()
       - run: node tests/notDone.browser.test.mjs
         if: always()
+      - run: node tests/takenOff.browser.test.mjs
+        if: always()
 
   deploy:
     needs: test

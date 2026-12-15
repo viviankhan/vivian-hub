@@ -25,6 +25,40 @@ let tasks = []
 let signature = '[]'
 let actions = {}
 
+// Taken off today by Bloom itself (Dec 15: "Walk Prince and morning routine were
+// removed from my schedule this morning but I don’t see them in my inbox
+// tasks"). Today publishes the repeating tasks it cut to catch up when you were
+// running behind; they wait here, at the top, with a way back, until the day
+// ends. Their ids start with OFF_PREFIX so the shared actions below can tell
+// them from undated tasks.
+export const OFF_PREFIX = 'off:'
+let takenOff = []
+let takenOffSig = '[]'
+let offActions = {}
+export function takenOffEntry(task, date, reason = 'cut') {
+  return {
+    id: `${OFF_PREFIX}${date}:${task.id}`, taskId: task.id, takenOff: { date, reason },
+    text: task.title || task.text || task.label || 'Task', cat: task.tag || task.cat || '',
+    durationMins: task._dur || task.durationMins || null, color: task.color || null, icon: task.icon || null,
+    time: task._time || null, block: !!task.block,
+  }
+}
+const isOff = (x) => typeof x === 'string' ? x.startsWith(OFF_PREFIX) : !!x?.takenOff
+// Only today's: a day that has ended doesn't keep its cut list around.
+const liveOff = (today) => takenOff.filter(t => t.takenOff?.date === today)
+const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}` }
+const merged = () => [...liveOff(todayKey()), ...tasks]
+
+// acts: { putBack(entry), schedule(entry, changes), done(entry), dismiss(entry) }
+export function publishTakenOff(list, acts) {
+  if (acts) offActions = acts
+  const next = Array.isArray(list) ? list : []
+  const sig = JSON.stringify(next)
+  if (sig === takenOffSig) return
+  takenOff = next; takenOffSig = sig
+  try { window.dispatchEvent(new Event(INBOX_TASKS_EVENT)) } catch {}
+}
+
 // actions: { schedule(id, changes), done(task), remove(id) }
 export function publishInboxTasks(list, acts) {
   if (acts) actions = acts
@@ -34,13 +68,30 @@ export function publishInboxTasks(list, acts) {
   tasks = next; signature = sig
   try { window.dispatchEvent(new Event(INBOX_TASKS_EVENT)) } catch {}
 }
-export function inboxTasksSnapshot() { return tasks }
-export function inboxActions() { return actions }
+export function inboxTasksSnapshot() { return merged() }
+// One set of actions for every row: a taken-off entry goes to Today's own
+// handlers, an undated task to App's.
+// A taken-off entry leaves the list as soon as it's dealt with, even while
+// Today (which would otherwise republish the list) isn't on screen.
+function settleOff(entry, fn) {
+  if (!entry) return
+  fn(entry)
+  publishTakenOff(takenOff.filter(t => t.id !== entry.id))
+}
+export function inboxActions() {
+  const find = (id) => takenOff.find(t => t.id === id)
+  return {
+    schedule: (id, changes) => isOff(id) ? settleOff(find(id), e => offActions.schedule?.(e, changes)) : actions.schedule?.(id, changes),
+    done: (t) => isOff(t) ? settleOff(find(t.id) || t, e => offActions.done?.(e)) : actions.done?.(t),
+    remove: (id) => isOff(id) ? settleOff(find(id), e => offActions.dismiss?.(e)) : actions.remove?.(id),
+    putBack: (t) => settleOff(find(t?.id) || t, e => offActions.putBack?.(e)),
+  }
+}
 
 export function useInboxTasks() {
-  const [list, setList] = useState(tasks)
+  const [list, setList] = useState(merged)
   useEffect(() => {
-    const sync = () => setList(tasks)
+    const sync = () => setList(merged())
     sync()
     window.addEventListener(INBOX_TASKS_EVENT, sync)
     return () => window.removeEventListener(INBOX_TASKS_EVENT, sync)
