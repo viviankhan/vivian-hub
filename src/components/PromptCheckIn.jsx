@@ -7,7 +7,7 @@ export function SleepSheetClose({ onClose }) {
   return <button type="button" className="sleep-sheet-close" aria-label="Close bedtime" data-testid="sleep-sheet-close" onClick={onClose}>×</button>
 }
 
-export default function PromptCheckIn({ title, reason, pastAt, testId, saveId, checkInProps, onSave, onLater, onNever, onClose,
+export default function PromptCheckIn({ title, reason, pastAt, eventFirst = false, testId, saveId, checkInProps, onSave, onLater, onNever, onClose,
   laterId, neverId, laterLabel = 'Not now', neverLabel = 'Not today', children, extra, allowEmpty, scrimClass = '' }) {
   const viewport = useVisibleViewport()
   useEffect(() => {
@@ -24,7 +24,7 @@ export default function PromptCheckIn({ title, reason, pastAt, testId, saveId, c
         <div className="mind-title">{title}</div>
         {reason && <div className="mind-sub">{reason}</div>}
         {children}
-        <PromptMoments pastAt={pastAt} checkInProps={checkInProps} onSave={onSave} saveId={saveId} extra={extra} allowEmpty={allowEmpty} />
+        <PromptMoments pastAt={pastAt} eventFirst={eventFirst} checkInProps={checkInProps} onSave={onSave} saveId={saveId} extra={extra} allowEmpty={allowEmpty} />
         <div className="mind-links">
           <button type="button" className="mind-link" data-testid={laterId} onClick={onLater}>{laterLabel}</button>
           {onNever && <button type="button" className="mind-link" data-testid={neverId} onClick={onNever}>{neverLabel}</button>}
@@ -34,8 +34,8 @@ export default function PromptCheckIn({ title, reason, pastAt, testId, saveId, c
   )
 }
 
-function PromptMoments({ pastAt, checkInProps, onSave, saveId, extra, allowEmpty = false }) {
-  const [view, setView] = useState('now')
+function PromptMoments({ pastAt, eventFirst, checkInProps, onSave, saveId, extra, allowEmpty = false }) {
+  const [view, setView] = useState(eventFirst ? 'then' : 'now')
   const [thenDraft, setThenDraft] = useState({})
   const [nowDraft, setNowDraft] = useState({})
   const { effects, episodes } = checkInProps
@@ -56,7 +56,7 @@ function PromptMoments({ pastAt, checkInProps, onSave, saveId, extra, allowEmpty
     <>
       {past && (
         <div className="check-in-perspectives" role="group" aria-label="Which time are you checking in about?">
-          <button type="button" aria-pressed={then} className={then ? 'on' : ''} onClick={() => setView('then')}>About that time</button>
+          <button type="button" aria-pressed={then} className={then ? 'on' : ''} onClick={() => setView('then')}>{eventFirst ? 'About this event' : 'About that time'}</button>
           <button type="button" aria-pressed={!then} className={!then ? 'on' : ''} onClick={() => setView('now')}>Right now</button>
         </div>
       )}
@@ -65,7 +65,7 @@ function PromptMoments({ pastAt, checkInProps, onSave, saveId, extra, allowEmpty
         draft={then ? thenDraft : nowDraft} onDraftChange={then ? setThenDraft : setNowDraft} />
       {extra}
       {clash && <div className="mind-sub" role="status">That condition is already running. Clear it from “Right now” before saving.</div>}
-      <button type="button" className="rail-log" data-testid={saveId} disabled={!ready} onClick={log}>Save check-in</button>
+      <button type="button" className="rail-log" data-testid={saveId} disabled={!ready} onClick={log}>{eventFirst && then && !nowValues.mood && !nowValues.condition ? 'Save event check-in' : 'Save check-in'}</button>
     </>
   )
 }

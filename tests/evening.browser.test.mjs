@@ -431,6 +431,38 @@ db.tables = seed({})
 { const w = await blobOnDot(page); ok('opened at 12:30 AM, the mood blob sits on the now dot', w.ok, w.why) }
 await ctx.close()
 
+// Arriving at 9:20 and answering at 10:15 are different moments.
+console.log('\n— a late arrival prompts about the arrival, not right now —')
+db.tables = seed({})
+meta()['c-work'].location = { name: 'Work', ...WORK, radius: 120 }
+table('kv_store').push({ user_id: UID, key: 'wellness_mind', value: {
+  since: new Date(2026, 11, 10, 0, 0).getTime(),
+  rules: { morning: false, askLateNights: false, askMissed: false, askLate: true, lateGraceMins: 5,
+    askApps: false, askBody: false, askCheckins: false, care: false, goodnight: false },
+} })
+;({ ctx, page } = await openAt(new Date(2026, 11, 10, 10, 15), {}, { keep: true }))
+const late = page.getByTestId('late-sheet')
+await late.waitFor({ timeout: 7000 })
+ok('late-arrival check-in defaults to the event', await late.getByRole('button', { name: 'About this event' }).getAttribute('aria-pressed') === 'true')
+await late.getByTestId('mood-2').click()
+ok('save says event check-in', await late.getByRole('button', { name: 'Save event check-in' }).isEnabled())
+await late.getByRole('button', { name: 'Right now' }).click()
+await late.getByTestId('mood-5').click()
+await late.getByTestId('feeling-save').click()
+const savedMoods = () => table('kv_store').find(r => r.key === 'wellness_checkins')?.value || []
+for (let i = 0; i < 30 && savedMoods().length < 2; i++) await page.waitForTimeout(100)
+const eventMoods = savedMoods()
+ok('the arrival response is stored at 9:20 with the event label', eventMoods.some(c =>
+  c.mood === 2 && c.via === 'late' && c.about === '10 min late to Work' && c.retrospective === true && c.ts === at(11, 10, 9, 20)),
+  JSON.stringify(eventMoods))
+ok('only the explicitly chosen current mood is logged at 10:15, without the event label', eventMoods.some(c =>
+  c.mood === 5 && c.via === 'check-in' && !c.about && !c.retrospective && new Date(c.ts).getHours() === 10 && new Date(c.ts).getMinutes() === 15),
+  JSON.stringify(eventMoods))
+await page.reload()
+await page.waitForTimeout(2500)
+ok('the late arrival is not asked again after reload', !(await late.isVisible()))
+await ctx.close()
+
 ok('no page errors', errors.length === 0, errors.join('\n'))
 await browser.close(); server.close()
 console.log(`\n${pass} passed, ${fail} failed`)

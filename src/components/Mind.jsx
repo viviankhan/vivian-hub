@@ -685,12 +685,14 @@ export function useMindWatch({
   const fxList = effects && effects.length ? effects : DEFAULT_EFFECTS
   const saveCheckIn = (moments, ask) => {
     const stamp = new Date()
+    const eventPrompt = ask.kind === 'late' || ask.kind === 'miss'
     let nextEpisodes = episodes, nextCheckins = checkins, nextGame = game
     for (const moment of moments) {
       const out = checkInRecords({
         ...moment, now: stamp, episodes: nextEpisodes, checkins: nextCheckins, game: nextGame, savePhotos,
-        via: ask.key?.startsWith('body:') ? 'body' : ask.kind,
-        about: ask.about ?? (ask.key?.startsWith('body:') ? undefined : promptAbout(ask)),
+        // An explicitly chosen current mood is a separate record, not an answer about the event.
+        via: eventPrompt && !Number.isFinite(moment.aboutAt) ? 'check-in' : ask.key?.startsWith('body:') ? 'body' : ask.kind,
+        about: (eventPrompt && !Number.isFinite(moment.aboutAt)) || ask.key?.startsWith('body:') ? undefined : (ask.about ?? promptAbout(ask)),
       })
       nextEpisodes = out.episodes ?? nextEpisodes
       nextCheckins = out.checkins ?? nextCheckins
@@ -1200,7 +1202,7 @@ function FeelingSheet({ prompt, today, checkInProps, onSave, onDid, onLater, onN
     ? `${items.some(i => i.study) ? 'Skipped' : 'Missed'}${manyDays ? '' : ` · ${when(first)}`}`
     : `Planned for ${fmtClock(first.startMs)}. Arrived at ${fmtClock(first.arrivedMs)}.`
   return (
-    <PromptCheckIn title={title} reason={reason} pastAt={miss ? Math.max(...items.map(item => item.startMs)) : first.arrivedMs}
+    <PromptCheckIn title={title} reason={reason} eventFirst pastAt={miss ? Math.max(...items.map(item => item.startMs)) : first.arrivedMs}
       testId={miss ? 'miss-sheet' : 'late-sheet'} saveId="feeling-save" laterId="feeling-later" neverId="feeling-never"
       checkInProps={checkInProps} onSave={onSave} onLater={onLater} onNever={onNever} onClose={onClose}
       neverLabel={`Don’t ask about ${items.length > 1 ? 'these' : 'this'}`}>
