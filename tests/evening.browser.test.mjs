@@ -136,6 +136,7 @@ function filterRows(rows, params) {
   }
   return out
 }
+let failInboxWalk = false, inboxWalkAttempts = 0
 function restApi(req, res, url, body) {
   const name = url.pathname.split('/')[3]
   const send = (status, payload) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Content-Range': '0-0/*' }); res.end(payload === undefined ? '' : JSON.stringify(payload)) }
@@ -150,6 +151,10 @@ function restApi(req, res, url, body) {
   const pk = PK[name] || ['id']
   if (req.method === 'GET') return reply(200, filterRows(rows, url.searchParams))
   if (req.method === 'POST') {
+    if (name === 'commitments' && body?.text === 'Inbox test walk') {
+      inboxWalkAttempts++
+      if (failInboxWalk) { failInboxWalk = false; return send(400, { code: '23514', message: 'Fixture rejected first save' }) }
+    }
     const list = Array.isArray(body) ? body : [body]
     const out = []
     for (const r of list) {
@@ -196,9 +201,9 @@ const ok = (n, c, x = '') => { if (c) { pass++; console.log('  ok  ', n) } else 
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
 const errors = []
 
-async function openAt(clock, opts, { keep = false } = {}) {
+async function openAt(clock, opts, { keep = false, phone = false } = {}) {
   if (!keep) db.tables = seed(opts || {})
-  const ctx = await browser.newContext({ viewport: { width: 430, height: 1600 }, serviceWorkers: 'block' })
+  const ctx = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 430, height: 1600 }, serviceWorkers: 'block' })
   await ctx.route('https://nominatim.openstreetmap.org/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }))
   await ctx.addInitScript(() => {
     window.__shown = []
@@ -219,6 +224,10 @@ async function openAt(clock, opts, { keep = false } = {}) {
     localStorage.setItem('sb-localhost-auth-token', JSON.stringify(session))
     localStorage.setItem('bloom_last_account', JSON.stringify({ id: UID, email: EMAIL, at: Date.now() }))
   }, { session, UID, EMAIL })
+  if (phone) await page.addInitScript(() => {
+    const wake = +new Date(2026, 11, 10, 8, 20)
+    if (!localStorage.getItem('bloom_use_local')) localStorage.setItem('bloom_use_local', JSON.stringify([{ id:'inbox-wake', s:wake, e:wake+60000 }]))
+  })
   await page.goto(ORIGIN + BASE)
   await page.waitForSelector('#root > *')
   await page.waitForTimeout(3000)
@@ -461,6 +470,51 @@ ok('only the explicitly chosen current mood is logged at 10:15, without the even
 await page.reload()
 await page.waitForTimeout(2500)
 ok('the late arrival is not asked again after reload', !(await late.isVisible()))
+await ctx.close()
+
+console.log('\n— Inbox keeps a cut walk until its new time saves —')
+db.tables = {
+  place_events: [], task_completions: [],
+  commitments: [{ id:'inbox-fixed', user_id:UID, text:'Fixed appointment', date:DAY, time:'08:30:00', duration_mins:60, cat:'', done:false }],
+  recurring_tasks: [{ id:'inbox-walk', user_id:UID, type:'today', label:'7:15 AM — Inbox test walk', cat:'', days:[], start_date:'2026-11-01', end_date:null }],
+  kv_store: [
+    { user_id:UID, key:'commitment_meta', value:{'inbox-fixed':{fixed:true}} },
+    { user_id:UID, key:'recurring_meta', value:{'inbox-walk':{freq:'daily', durationMins:30}} },
+    { user_id:UID, key:'wellness_mind', value:{since:1, rules:{morning:false, askLateNights:false, askMissed:false, askLate:false, askApps:false, askBody:false, askCheckins:false, care:false, goodnight:false}} },
+  ],
+}
+failInboxWalk = true; inboxWalkAttempts = 0
+;({ ctx, page } = await openAt(new Date(2026, 11, 10, 8, 26), {}, { keep:true, phone:true }))
+const savedWalk = page.getByTestId('saved-row').filter({hasText:'Inbox test walk'})
+const openSavedInbox = async () => {
+  await page.getByTestId('fab-more').click()
+  await page.getByTestId('saved-open').click()
+  if (await page.getByTestId('saved-inbox-chip').count()) await page.getByTestId('saved-inbox-chip').click()
+}
+const dismissKey = 'bloom_off_dismissed_' + DAY
+const destinations = () => table('commitments').filter(r => r.text === 'Inbox test walk')
+await openSavedInbox()
+await savedWalk.click({timeout:7000})
+const scheduler = page.getByTestId('task-schedule')
+const startInput = scheduler.getByRole('textbox', {name:'Start time'})
+await startInput.fill('11:30')
+const scheduleWalk = scheduler.getByRole('button', {name:'Schedule', exact:true})
+await scheduleWalk.click()
+await scheduler.getByRole('alert').waitFor({timeout:7000})
+ok('failed save keeps the typed start, sheet, and original occurrence', /11:30/.test(await startInput.inputValue()) &&
+  !((await page.evaluate(k => localStorage.getItem(k), dismissKey)) || '').includes('inbox-walk') && destinations().length === 0)
+await scheduler.getByRole('button', {name:'Cancel', exact:true}).click()
+ok('the original Inbox row remains visible after a rejected save', await savedWalk.isVisible())
+await savedWalk.click()
+await startInput.fill('11:30')
+await scheduleWalk.click()
+await scheduler.waitFor({state:'hidden',timeout:7000})
+ok('the successful save creates only one destination after exactly two attempts', destinations().length === 1 &&
+  destinations()[0].time.slice(0,5) === '11:30' && !destinations()[0].done && inboxWalkAttempts === 2)
+await page.reload(); await page.waitForTimeout(2500)
+await openSavedInbox()
+ok('reload keeps exactly one destination and does not bring back the cut Inbox row', destinations().length === 1 && await savedWalk.count() === 0)
+ok('the fixed appointment and completion history were untouched', table('commitments').find(r => r.id === 'inbox-fixed').time === '08:30:00' && table('task_completions').length === 0)
 await ctx.close()
 
 ok('no page errors', errors.length === 0, errors.join('\n'))

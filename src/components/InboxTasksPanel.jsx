@@ -64,7 +64,7 @@ export default function InboxTasksPanel({ categories = [], routines = [], labelM
       )}
       {scheduling && (
         <TaskSchedule title={scheduling.text} durationMins={scheduling.durationMins}
-          onSave={changes => { inboxActions().schedule?.(scheduling.id, changes); setScheduling(null) }}
+          onSave={async changes => { if (!await inboxActions().schedule(scheduling.id, changes)) return false; setScheduling(null); return true }}
           onClose={() => setScheduling(null)} />
       )}
       {editing && (

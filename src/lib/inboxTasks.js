@@ -35,6 +35,7 @@ export const OFF_PREFIX = 'off:'
 let takenOff = []
 let takenOffSig = '[]'
 let offActions = {}
+const schedulingOff = new Set()
 export function takenOffEntry(task, date, reason = 'cut') {
   return {
     id: `${OFF_PREFIX}${date}:${task.id}`, taskId: task.id, takenOff: { date, reason },
@@ -74,14 +75,24 @@ export function inboxTasksSnapshot() { return merged() }
 // A taken-off entry leaves the list as soon as it's dealt with, even while
 // Today (which would otherwise republish the list) isn't on screen.
 function settleOff(entry, fn) {
-  if (!entry) return
+  if (!entry || schedulingOff.has(entry.id)) return
   fn(entry)
   publishTakenOff(takenOff.filter(t => t.id !== entry.id))
 }
 export function inboxActions() {
   const find = (id) => takenOff.find(t => t.id === id)
   return {
-    schedule: (id, changes) => isOff(id) ? settleOff(find(id), e => offActions.schedule?.(e, changes)) : actions.schedule?.(id, changes),
+    schedule: async (id, changes) => {
+      if (!isOff(id)) return actions.schedule?.(id, changes) ?? false
+      const entry = find(id)
+      if (!entry || schedulingOff.has(id) || !offActions.schedule) return false
+      schedulingOff.add(id)
+      try {
+        if (!await offActions.schedule(entry, changes)) return false
+        publishTakenOff(takenOff.filter(t => t.id !== id))
+        return true
+      } finally { schedulingOff.delete(id) }
+    },
     done: (t) => isOff(t) ? settleOff(find(t.id) || t, e => offActions.done?.(e)) : actions.done?.(t),
     remove: (id) => isOff(id) ? settleOff(find(id), e => offActions.dismiss?.(e)) : actions.remove?.(id),
     putBack: (t) => settleOff(find(t?.id) || t, e => offActions.putBack?.(e)),

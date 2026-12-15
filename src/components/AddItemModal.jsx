@@ -2202,7 +2202,7 @@ export default function AddItemModal(props) {
       <TaskSchedule key={adopted.id} title={adopted.text} initialDate={props.presetDate}
         initialTime={props.presetTime || adopted.time} durationMins={adopted.durationMins || props.presetDur}
         lockDate={props.lockDate}
-        onSave={changes => { inboxActions().schedule?.(adopted.id, changes); props.onClose() }}
+        onSave={async changes => { if (!await inboxActions().schedule(adopted.id, changes)) return false; props.onClose(); return true }}
         onClose={() => setAdopted(null)} />
     )
   }

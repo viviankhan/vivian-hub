@@ -61,12 +61,14 @@ export default function SavedTasks({ templates = [], unscheduled = [], afterWork
   const foundAfterWork = alsoMatching(afterWork, query)
   const foundLoose = alsoMatching(unscheduled, query)
   const nothingFound = !!query && groups.length === 0 && inboxRows.length === 0 && foundAfterWork.length === 0 && foundLoose.length === 0
-  const place = (changes) => {
+  const place = async (changes) => {
     if (!pick) return
     if (pick.kind === 'tpl') onPlaceTemplate(pick.item, changes)
-    else if (pick.kind === 'inbox') onScheduleInbox?.(pick.item, changes)
-    else onSchedule(pick.item, changes)
+    else if (pick.kind === 'inbox') {
+      if (!await onScheduleInbox?.(pick.item, changes)) return false
+    } else onSchedule(pick.item, changes)
     onClose()
+    return true
   }
   const finish = () => { if (pick?.kind === 'inbox' && onInboxDone) { onInboxDone(pick.item); setPick(null) } }
   const name = pick ? (pick.item.text || pick.item.title || 'Task') : ''

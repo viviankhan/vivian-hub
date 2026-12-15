@@ -1972,14 +1972,17 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const offHandlers = useRef({})
   offHandlers.current = {
     putBack: (e) => e && keepOff(e),
-    schedule: (e, changes = {}) => {
-      if (!e) return
-      if ((!changes.date || changes.date === e.takenOff.date) && !changes.time) { keepOff(e); return }
-      if (addCommitment) addCommitment({ id: 'c-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+    schedule: async (e, changes = {}) => {
+      if (!e) return false
+      if ((!changes.date || changes.date === e.takenOff.date) && !changes.time) { keepOff(e); return true }
+      if (!addCommitment) return false
+      const saved = await addCommitment({ id: 'c-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
         text: String(e.text || 'Task').replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)\s*(?:—\s*)?/i, '').trim(),
         date: changes.date || e.takenOff.date, time: changes.time || null, durationMins: changes.durationMins || e.durationMins || null,
-        cat: e.cat || null, color: e.color || null, icon: e.icon || null, done: false, createdAt: new Date().toISOString() })
+        cat: e.cat || null, color: e.color || null, icon: e.icon || null, block: e.block, done: false, createdAt: new Date().toISOString() }, { quietError: true })
+      if (!saved) return false
       dismissOff(e.taskId)
+      return true
     },
     done: (e) => e && syncToggle && syncToggle(e.taskId, e.text, e.cat, e.takenOff.date, true),
     dismiss: (e) => e && dismissOff(e.taskId),
@@ -5551,9 +5554,10 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           if (viewDate !== changes.date) setViewDate(changes.date)
         }}
         inbox={inboxTasks}
-        onScheduleInbox={(t, changes) => {
-          inboxActions().schedule?.(t.id, changes)
+        onScheduleInbox={async (t, changes) => {
+          if (!await inboxActions().schedule(t.id, changes)) return false
           if (viewDate !== changes.date) setViewDate(changes.date)
+          return true
         }}
         onInboxDone={(t) => inboxActions().done?.(t)} />}
       {journalOpen && <Journal onClose={()=>setJournalOpen(false)} />}

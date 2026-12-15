@@ -2068,7 +2068,7 @@ export default function App() {
       recordTask({ id: created.id, text: created.text, date: created.date, durationMins: created.durationMins },
         (Array.isArray(cats) && cats.length) ? cats : (core.cat ? [core.cat] : []), recordValues || {})
       return created
-    } catch (e) { reportSaveError(e); return false }
+    } catch (e) { if (opts.quietError) console.error(e); else reportSaveError(e); return false }
   }, [])
 
   // ── Imported-event adoptions ─────────────────────────────────
@@ -2877,7 +2877,9 @@ export default function App() {
     }))
     publishInboxTasks(list, {
       schedule: async (id, changes) => {
-        if (await saveCommitmentSchedule(id, changes, { backfillPast: true }) && changes?.date) clearMissed(id)
+        const saved = await saveCommitmentSchedule(id, changes, { backfillPast: true })
+        if (saved && changes?.date) clearMissed(id)
+        return saved
       },
       // Finished without ever being scheduled: it lands on today, checked off.
       done: (t) => {
