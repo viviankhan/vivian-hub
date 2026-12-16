@@ -21,7 +21,7 @@ import { nextQuote, daySignals } from '../lib/blobSays.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import PromptCheckIn, { SleepSheetClose } from './PromptCheckIn.jsx'
 import { savePhotos } from '../lib/photos.js'
-import { nudgeFor, sleepPlan, bodyAskFor, appAskFor, justCheckedIn } from '../lib/mind.js'
+import { nudgeFor, sleepPlan, bodyAskFor, appAskFor, justCheckedIn, automaticMoodAllowed } from '../lib/mind.js'
 import { setSleepPlan, setWakeAlarm } from '../lib/storage.js'
 import MorningSession, { MorningPrompt } from './MorningSession.jsx'
 import { getWellnessMind, setWellnessMind } from '../lib/storage.js'
@@ -481,6 +481,14 @@ export function useMindWatch({
   // ── The morning ──────────────────────────────────────────────
   const [forced, setForced] = useState(() => { try { return new URLSearchParams(window.location.search).has('morning') } catch { return false } })
   useEffect(() => {
+    // A tapped notification is a one-shot entry, not an instruction on reload.
+    try {
+      const url = new URL(location.href)
+      if (url.searchParams.has('checkin')) {
+        url.searchParams.delete('checkin')
+        history.replaceState(history.state, '', url)
+      }
+    } catch {}
     const onMsg = (e) => { if (e.data?.type === 'notification-click' && String(e.data.url || '').includes('morning=1')) setForced(true) }
     try { navigator.serviceWorker?.addEventListener('message', onMsg) } catch {}
     return () => { try { navigator.serviceWorker?.removeEventListener('message', onMsg) } catch {} }
@@ -503,6 +511,14 @@ export function useMindWatch({
   // A check-in Bloom asks for (lib/mind.js nudgeFor), or one a notification opened.
   const [askedIn, setAskedIn] = useState(() => { try { return new URLSearchParams(window.location.search).has('checkin') } catch { return false } })
   useEffect(() => {
+    // A tapped notification is a one-shot entry, not an instruction on reload.
+    try {
+      const url = new URL(location.href)
+      if (url.searchParams.has('checkin')) {
+        url.searchParams.delete('checkin')
+        history.replaceState(history.state, '', url)
+      }
+    } catch {}
     const onMsg = (e) => { if (e.data?.type === 'notification-click' && String(e.data.url || '').includes('checkin=1')) setAskedIn(true) }
     try { navigator.serviceWorker?.addEventListener('message', onMsg) } catch {}
     return () => { try { navigator.serviceWorker?.removeEventListener('message', onMsg) } catch {} }
@@ -531,7 +547,7 @@ export function useMindWatch({
   }, [upKey, ready, !!mind])   // eslint-disable-line react-hooks/exhaustive-deps
   const nudge = useMemo(() => {
     if (!mind || snoozedUntil > now) return null
-    if (askedIn) return { kind: 'nudge', key: `nudge:${today}:push`, keys: [`nudge:${today}:push`], reason: '' }
+    if (askedIn && rules.askCheckins && !justCheckedIn(checkins, now) && !mind.answered?.[`nudge:${today}:off`]) return { kind: 'nudge', key: `nudge:${today}:push`, keys: [`nudge:${today}:push`], reason: '' }
     // Not in the first hour Bloom has been watching: it has nothing to go on yet.
     if (now - (mind.since || now) < 3600000) return null
     const acts = (timeLogs || []).filter(t => t.via === 'place' && t.date === today && t.createdAt).map(t => ({ title: t.title, endMs: Date.parse(t.createdAt) })).filter(a => Number.isFinite(a.endMs)).sort((a, b) => b.endMs - a.endMs)
@@ -770,12 +786,22 @@ export function useMindWatch({
       onSave={moments => saveCheckIn(moments, { ...patternAsk, kind: 'pattern' })}
       onLater={snooze} onNever={() => markAnswered([...patternAsk.keys, `pattern:${patternAsk.id}:off`])} />
   }
-  if (!overlay && nudge && !blocked && !morningDue && !session) {
+  const moodOffer = `mood-offer:${today}`
+  const activeMood = useRef(null)
+  let visibleMood = null
+  const allowMood = key => automaticMoodAllowed({ today, now, answered: mind?.answered, showing: activeMood.current === key })
+  const finishMood = (suffix, keys = []) => {
+    activeMood.current = null
+    setAskedIn(false)
+    markAnswered([...keys, `${moodOffer}:${suffix}`])
+  }
+  if (!overlay && nudge && !blocked && !morningDue && !session && allowMood(nudge.key)) {
+    visibleMood = nudge.key
     overlay = <PromptCheckIn key={nudge.key} title="How are you, right now?" reason={nudge.reason} pastAt={nudge.aboutAt}
       testId="nudge-sheet" saveId="nudge-save" laterId="nudge-later" neverId="nudge-never" checkInProps={checkInProps}
-      onSave={moments => { saveCheckIn(moments, nudge); setAskedIn(false) }}
-      onLater={() => { setAskedIn(false); snooze() }}
-      onNever={() => { setAskedIn(false); markAnswered([...nudge.keys, `nudge:${today}:off`]) }} />
+      onSave={moments => { saveCheckIn(moments, nudge); finishMood('done') }}
+      onLater={() => finishMood('later')}
+      onNever={() => finishMood('done', [...nudge.keys, `nudge:${today}:off`])} />
   }
   if (!overlay && appAsk && !blocked && !morningDue && !session) {
     // What you called earlier stretches in this app, most used first.
@@ -804,11 +830,12 @@ export function useMindWatch({
     const close = () => { try { localStorage.setItem('bloom_night_report', today) } catch {} setReportSeen(today) }
     overlay = <NightReport read={read} today={today} lastNight={lastNight} use={usage[today] || null} songs={music[today] || null} onClose={close} />
   }
-  if (!overlay && bodyAsk && !blocked && !morningDue && !session) {
+  if (!overlay && bodyAsk && !blocked && !morningDue && !session && allowMood(bodyAsk.key)) {
+    visibleMood = bodyAsk.key
     overlay = <PromptCheckIn key={bodyAsk.key} title="How are you, mind and body?" reason={bodyAsk.reason} pastAt={bodyAsk.aboutAt}
       testId="body-sheet" saveId="body-save" laterId="body-later" neverId="body-never" checkInProps={checkInProps}
-      onSave={moments => saveCheckIn(moments, bodyAsk)} onLater={() => markAnswered([`body:${today}:later`])}
-      onNever={() => markAnswered([...bodyAsk.keys, `body:${today}:off`])} />
+      onSave={moments => { saveCheckIn(moments, bodyAsk); finishMood('done') }} onLater={() => finishMood('later', [`body:${today}:later`])}
+      onNever={() => finishMood('done', [...bodyAsk.keys, `body:${today}:off`])} />
   }
 
   // Looking after you comes last: after every question Bloom is already asking.
@@ -845,6 +872,14 @@ export function useMindWatch({
         onNever={() => markAnswered([...careAsk.keys, `care:${today}:break-off`])} />
     }
   }
+  // Remember when a sheet was actually shown, not just eligible. Keep that
+  // sheet usable while open, but don't recreate it on the next app launch.
+  useEffect(() => {
+    if (!visibleMood) { activeMood.current = null; return }
+    if (activeMood.current === visibleMood) return
+    activeMood.current = visibleMood
+    markAnswered([`${moodOffer}:shown`])
+  }, [visibleMood, moodOffer, markAnswered])
   const card = mind ? (<>
     {rules.care && <WeekCare week={careWeekView} today={today} />}
     <MindCard read={read} days={days} today={today} lastNight={lastNight} usualBed={usualBedOffset(nights)}

@@ -152,4 +152,16 @@ console.log('— running behind, with something fixed ahead —')
   eq('one you said to keep is not cut: it steps around instead', F.behindPlan({ bfast: 605 }, [{ id: 'bfast', dur: 15, tag: 'personal', keep: true }], fixed), { shifts: { bfast: 900 }, cut: [] })
   eq('nothing fixed that day: nothing changes', F.behindPlan(slid, tasks, []), { shifts: slid, cut: [] })
 }
+// Generic nudge, Mind & Body and notification entry share the same offer state.
+{
+  const Mi = await import('../src/lib/mind.js')
+  const today = '2026-12-16', k = 'mood-offer:' + today, at = Date.now()
+  const allow = (answered, now = at, showing = false) => Mi.automaticMoodAllowed({today, now, answered, showing})
+  eq('initial mood offer allowed', allow({}), true)
+  eq('relaunch does not repeat an ignored offer', allow({[k + ':shown']:at}, at + 60_000), false)
+  eq('the visible sheet remains usable while open', allow({[k + ':shown']:at}, at + 60_000, true), true)
+  eq('Later must expire before a new offer', [allow({[k + ':shown']:at,[k + ':later']:at+1},at+1000),allow({[k + ':shown']:at,[k + ':later']:at+1},at+7200001)], [false,true])
+  eq('a saved or declined offer ends the daily slot', allow({[k + ':done']:at},at+8000000), false)
+}
+
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)

@@ -218,6 +218,17 @@ export function justCheckedIn(checkins = [], now = Date.now(), within = JUST_ANS
     return Number.isFinite(at) && at <= now + 60000 && now - at < within
   })
 }
+// One shared budget for automatic mood sheets. Only an explicit Later
+// opens another slot, and not before the snooze expires.
+export function automaticMoodAllowed({ today, now, answered = {}, showing = false }) {
+  const key = `mood-offer:${today}`
+  if (answered[`${key}:done`]) return false
+  if (showing) return true
+  const offered = answered[`${key}:shown`]
+  const later = answered[`${key}:later`]
+  return !offered || (later >= offered && now >= later + 2 * 3600000)
+}
+
 const NUDGE_QUIET_MS = 3 * 3600 * 1000     // not within this long of your last check-in
 const hmText = (mins) => (mins < 60 ? `${mins} minutes` : mins % 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${Math.floor(mins / 60)} hour${mins >= 120 ? 's' : ''}`)
 export function nudgeFor({ today, now = Date.now(), checkins = [], phone = null, activity = null, plan = null, answered = {}, rules = DEFAULT_MIND_RULES, hour = new Date(now).getHours() } = {}) {
