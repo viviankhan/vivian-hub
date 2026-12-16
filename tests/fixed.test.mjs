@@ -84,6 +84,10 @@ console.log('— how is your body feeling? —')
     Mi.nudgeFor({ today: '2026-12-16', now: night, plan, rules, checkins: at('2026-12-16T00:29:00') }),
   ], ['nudge:2026-12-16:bed', null])
   eq('just answered: within half an hour only', [Mi.justCheckedIn(at('2026-12-16T00:29:00'), night), Mi.justCheckedIn(at('2026-12-15T23:59:00'), night), Mi.justCheckedIn([], night)], [true, false, false])
+  const event = { ts:'2026-12-15T22:00:00', retrospective:true, answeredAt:'2026-12-16T00:29:00' }
+  eq('an older event answer uses its answer time, not the time in the log', Mi.justCheckedIn([event], night), true)
+  eq('a legacy event without an answer time is not treated as freshly answered', Mi.justCheckedIn([{ ts:'2026-12-16T00:29:00', retrospective:true }], night), false)
+  eq('an event answer expires after half an hour', Mi.justCheckedIn([event], Date.parse('2026-12-16T00:59:00')), false)
   const both = { checkins: [ci(14, 1)], night: {noSleep: true}, missed: 2 }
   const offered = ask(both)
   eq('low mood and rough day share one prompt', [offered.key, ask({ ...both, checkins: [] }).key], ['body:2026-12-08:check-in', 'body:2026-12-08:check-in'])

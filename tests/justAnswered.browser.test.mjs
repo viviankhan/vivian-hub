@@ -51,6 +51,8 @@ async function open({ hour = 22, minute = 56, mind = {}, plan = '', reducedMotio
   return { ctx, page }
 }
 
+const read = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem('vivian_' + k) || 'null'), k)
+
 console.log('\n— answered two minutes ago —')
 {
   const { ctx, page } = await open({ lastAt: new Date(2026, 11, 9, 22, 54).getTime() })
@@ -66,6 +68,36 @@ console.log('\n— answered an hour ago —')
   ok('bedtime still asks', await page.getByTestId('nudge-sheet').isVisible())
   await ctx.close()
 }
+console.log('\n— an event answer stays at the event time but quiets bedtime —')
+{
+  const { ctx, page } = await open({ phone:true, mind:{ rules:{
+    wakeTime:'07:26', askMissed:true, askCheckins:false, askLate:false,
+    askBody:false, askApps:false, askLateNights:false, morning:false, care:false,
+  } } })
+  const miss = page.getByTestId('miss-sheet')
+  await miss.getByTestId('mood-2').tap()
+  await miss.getByRole('button', {name:'Save event check-in'}).tap()
+  await miss.waitFor({state:'hidden'})
+  const timeOf = (h, m) => new Date(2026, 11, 9, h, m).getTime()
+  const check = async () => (await read(page, 'wellness_checkins')).find(c => c.via === 'miss')
+  const saved = await check()
+  ok('event-only answer records both times, without a current mood entry',
+    Date.parse(saved?.ts) === timeOf(20,30) && Math.abs(Date.parse(saved?.answeredAt) - timeOf(22,56)) < 60000 &&
+    (await read(page, 'wellness_checkins')).length === 2)
+  await page.clock.runFor(120000)
+  await page.reload({waitUntil:'networkidle'})
+  await page.getByTestId('rail-bang').tap()
+  ok('bedtime skips the generic question two minutes after the answer, including after reload',
+    await page.getByTestId('goodnight').isVisible() && !(await page.getByTestId('nudge-sheet').isVisible()))
+  ok('the same event record still has its original timeline time after reload',
+    (await check())?.id === saved?.id && Date.parse((await check())?.ts) === timeOf(20,30))
+  await page.getByRole('button', {name:'Close bedtime'}).tap()
+  await page.clock.runFor(30 * 60000)
+  await page.getByTestId('rail-bang').tap()
+  ok('bedtime can ask again after the 30-minute cooldown', await page.getByTestId('nudge-sheet').isVisible())
+  await ctx.close()
+}
+
 await browser.close(); server.close()
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

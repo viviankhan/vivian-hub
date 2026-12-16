@@ -538,7 +538,7 @@ export function checkInRecords({ mood, condition, episodes = [], checkins = [], 
       ...(mood.fine != null && mood.fine !== mood.mood ? { moodFine: mood.fine } : {}),
       ...(mood.health != null ? { health: mood.health } : {}),
       ...(via ? { via } : {}), ...(about ? { about } : {}),
-      ...(retrospective ? { retrospective: true } : {}),
+      ...(retrospective ? { retrospective: true, answeredAt: now.toISOString() } : {}),
     }
     out.checkins = [...checkins, entry]
     if (game) {

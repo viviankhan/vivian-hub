@@ -211,7 +211,12 @@ export const NUDGES_A_DAY = 3
 // 12:31 AM); the second ask is skipped and goodnight goes straight to the day.
 export const JUST_ANSWERED_MS = 30 * 60000
 export function justCheckedIn(checkins = [], now = Date.now(), within = JUST_ANSWERED_MS) {
-  return (checkins || []).some(c => { const at = Date.parse(c?.ts); return Number.isFinite(at) && at <= now + 60000 && now - at < within })
+  return (checkins || []).some(c => {
+    // The log's timestamp can describe an older event, not when you answered.
+    // Legacy retrospective entries don't tell us when the answer was entered.
+    const at = Date.parse(c?.answeredAt ?? (c?.retrospective ? undefined : c?.ts))
+    return Number.isFinite(at) && at <= now + 60000 && now - at < within
+  })
 }
 const NUDGE_QUIET_MS = 3 * 3600 * 1000     // not within this long of your last check-in
 const hmText = (mins) => (mins < 60 ? `${mins} minutes` : mins % 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${Math.floor(mins / 60)} hour${mins >= 120 ? 's' : ''}`)
