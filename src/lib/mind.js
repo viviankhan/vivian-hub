@@ -206,13 +206,20 @@ export function sleepPlan({ tasks = [], date = '', needHours = 8, fmt = (ms) => 
   return { date, firstStart: first.startMs, bedBy: first.startMs - needHours * 3600000, title: first.title || 'your first thing', firstLabel: fmt(first.startMs) }
 }
 export const NUDGES_A_DAY = 3
+// "How are you?" is not asked again this soon after you answered one. Bedtime
+// asked less than a minute after the up-late question did (Dec 16, 12:29 and
+// 12:31 AM); the second ask is skipped and goodnight goes straight to the day.
+export const JUST_ANSWERED_MS = 30 * 60000
+export function justCheckedIn(checkins = [], now = Date.now(), within = JUST_ANSWERED_MS) {
+  return (checkins || []).some(c => { const at = Date.parse(c?.ts); return Number.isFinite(at) && at <= now + 60000 && now - at < within })
+}
 const NUDGE_QUIET_MS = 3 * 3600 * 1000     // not within this long of your last check-in
 const hmText = (mins) => (mins < 60 ? `${mins} minutes` : mins % 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${Math.floor(mins / 60)} hour${mins >= 120 ? 's' : ''}`)
 export function nudgeFor({ today, now = Date.now(), checkins = [], phone = null, activity = null, plan = null, answered = {}, rules = DEFAULT_MIND_RULES, hour = new Date(now).getHours() } = {}) {
   if (!rules.askCheckins || !today) return null
   // Up past when you'd need to be asleep for tomorrow's start: this one is
   // asked whatever else was asked today, once a night.
-  if (plan && now > plan.bedBy && now < plan.firstStart && !(`nudge:${plan.date}:bed` in (answered || {}))) {
+  if (plan && now > plan.bedBy && now < plan.firstStart && !(`nudge:${plan.date}:bed` in (answered || {})) && !justCheckedIn(checkins, now)) {
     const left = Math.max(0, Math.round((plan.firstStart - now) / 60000))
     return { kind: 'nudge', key: `nudge:${plan.date}:bed`, keys: [`nudge:${plan.date}:bed`], talk: true,
       reason: `${plan.title} is at ${plan.firstLabel}. If you slept right now you’d get ${hmText(left)}.` }
@@ -249,6 +256,7 @@ export function bodyAskFor({ today, now = Date.now(), checkins = [], phone = nul
   if (asked('off') || asked('check-in') || asked('low') || asked('pattern')) return null
   const later = Number(answered?.[`body:${today}:later`])
   if (later && now < later + BODY_SNOOZE_MS) return null
+  if (justCheckedIn(checkins, now)) return null
   const key = `body:${today}:check-in`
   const low = (checkins || []).map(c => ({ at: Date.parse(c.ts), mood: Number(c.moodFine ?? c.mood) }))
     .filter(c => Number.isFinite(c.at) && c.at <= now && now - c.at < 3 * 3600000 && c.mood <= 2.2)

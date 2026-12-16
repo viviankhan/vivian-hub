@@ -21,7 +21,7 @@ import { nextQuote, daySignals } from '../lib/blobSays.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import PromptCheckIn, { SleepSheetClose } from './PromptCheckIn.jsx'
 import { savePhotos } from '../lib/photos.js'
-import { nudgeFor, sleepPlan, bodyAskFor, appAskFor } from '../lib/mind.js'
+import { nudgeFor, sleepPlan, bodyAskFor, appAskFor, justCheckedIn } from '../lib/mind.js'
 import { setSleepPlan, setWakeAlarm } from '../lib/storage.js'
 import MorningSession, { MorningPrompt } from './MorningSession.jsx'
 import { getWellnessMind, setWellnessMind } from '../lib/storage.js'
@@ -746,7 +746,8 @@ export function useMindWatch({
   if (session) overlay = <MorningSession mantra={rules.mantra} minutes={rules.morningMins} music={rules.music} onDone={doneMorning} onClose={() => setSession(false)} />
   else if (morningDue) overlay = <MorningPrompt minutes={rules.morningMins} onBegin={beginMorning} onSkip={skipMorning} />
   else if (nightBegun && nightAsk && prompt) overlay = promptSheet(prompt, closeBedtime)
-  else if (nightBegun && nightAsk) {
+  // Bedtime's own check-in is left out when you answered one in the last half hour.
+  else if (nightBegun && nightAsk && !justCheckedIn(checkins, now)) {
     const bed = { kind: 'bedtime', key: `bedcheck:${nightBegun}`, keys: [`bedcheck:${nightBegun}`] }
     overlay = <PromptCheckIn key={bed.key} title="How are you, right now?" testId="nudge-sheet" saveId="nudge-save"
       checkInProps={checkInProps} laterId="nudge-skip" laterLabel="Skip" onClose={closeBedtime}

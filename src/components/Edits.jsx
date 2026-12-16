@@ -4,6 +4,14 @@
 
 const EDIT_LOG = [
   {
+    date: '2026-12-16',
+    summary: 'No second “How are you?” right after you answer',
+    changes: [
+      'When you’ve answered how you are in the last half hour, starting bedtime goes straight to your day without asking again.',
+      'The late-night question about sleep, and Mind & Body, also wait until half an hour after your last answer.',
+    ],
+  },
+  {
     date: '2026-12-15',
     summary: 'What didn’t fit is in Inbox tasks too',
     changes: [

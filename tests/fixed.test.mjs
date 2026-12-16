@@ -74,6 +74,16 @@ console.log('— how is your body feeling? —')
   eq('an okay mood, or a low one hours ago, does not', [ask({ checkins: [ci(14, 3)] }), ask({ checkins: [ci(9, 1)] })], [null, null])
   eq('two rough signs in a day ask; one alone does not', [ask({ phone: { nightMins: 45, videoMins: 150 } })?.kind, ask({ phone: { nightMins: 45, videoMins: 0 } }), ask({ night: { sleepMins: 200 }, missed: 3 })?.kind], ['pattern', null, 'pattern'])
   eq('it says what it saw', ask({ night: { noSleep: true }, missed: 2 })?.reason, 'Today so far: no sleep last night, 2 planned things missed.')
+  eq('not within half an hour of the last answer, then it asks', [ask({ checkins: [ci(14.95, 1)] }), ask({ checkins: [ci(14.45, 1)] })?.kind], [null, 'low'])
+  // Up past bedtime: the once-a-night question waits if you just answered one (Dec 16, 12:29 then 12:31 AM).
+  const night = Date.parse('2026-12-16T00:31:00'), plan = { date: '2026-12-16', bedBy: Date.parse('2026-12-15T23:00:00'), firstStart: Date.parse('2026-12-16T07:00:00'), title: 'Rise and Shine', firstLabel: '7:00 AM' }
+  const rules = { ...Mi.DEFAULT_MIND_RULES, askCheckins: true }
+  const at = (iso) => [{ ts: new Date(Date.parse(iso)).toISOString(), mood: 3 }]
+  eq('up late: asked, but not two minutes after an answer', [
+    Mi.nudgeFor({ today: '2026-12-16', now: night, plan, rules, checkins: at('2026-12-15T20:00:00') })?.key,
+    Mi.nudgeFor({ today: '2026-12-16', now: night, plan, rules, checkins: at('2026-12-16T00:29:00') }),
+  ], ['nudge:2026-12-16:bed', null])
+  eq('just answered: within half an hour only', [Mi.justCheckedIn(at('2026-12-16T00:29:00'), night), Mi.justCheckedIn(at('2026-12-15T23:59:00'), night), Mi.justCheckedIn([], night)], [true, false, false])
   const both = { checkins: [ci(14, 1)], night: {noSleep: true}, missed: 2 }
   const offered = ask(both)
   eq('low mood and rough day share one prompt', [offered.key, ask({ ...both, checkins: [] }).key], ['body:2026-12-08:check-in', 'body:2026-12-08:check-in'])

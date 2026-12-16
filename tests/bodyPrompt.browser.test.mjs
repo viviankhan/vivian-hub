@@ -20,9 +20,9 @@ try {
   await page.clock.install({ time: new Date(2026, 11, 15, 13) })
   const url = 'http://localhost:4329' + BASE
   await page.goto(url, { waitUntil: 'networkidle' })
-  const seedLowMood = () => page.evaluate(() => {
-    localStorage.setItem('vivian_wellness_checkins', JSON.stringify([{ ts: new Date(Date.now() - 5 * 60000).toISOString(), mood: 1 }]))
-  })
+  const seedLowMood = (mins = 35) => page.evaluate((mins) => {
+    localStorage.setItem('vivian_wellness_checkins', JSON.stringify([{ ts: new Date(Date.now() - mins * 60000).toISOString(), mood: 1 }]))
+  }, mins)
   await page.evaluate(() => {
     localStorage.setItem('vivian_wellness_mind', JSON.stringify({
       since: new Date(2026, 11, 1).getTime(),
@@ -30,9 +30,14 @@ try {
     }))
     localStorage.setItem('vivian_recurring_tasks_v2', '[]')
   })
-  await seedLowMood()
   const reload = () => page.reload({ waitUntil: 'networkidle' })
   const sheet = page.getByTestId('body-sheet')
+  // Answered five minutes ago: not asked again so soon.
+  await seedLowMood(5)
+  await reload()
+  await page.waitForTimeout(1500)
+  assert.equal(await sheet.count(), 0, 'No second how-are-you within half an hour of the last')
+  await seedLowMood()
   await reload()
   await sheet.waitFor({ timeout: 5000 })
   assert.equal(await sheet.count(), 1)
