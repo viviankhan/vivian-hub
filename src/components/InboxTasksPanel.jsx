@@ -1,12 +1,14 @@
 // src/components/InboxTasksPanel.jsx
 // Where unscheduled tasks live: a dropdown on the Thoughts page. Open it to see
 // every task with no date; tap one to give it a day, put it on today in one
-// tap, or tick it off.
+// tap, or tick it off. Hold a task to show a × on every task; × deletes it
+// without opening it (Undo brings it back).
 import { useState } from 'react'
 import { InlineIcon } from './IconPicker.jsx'
 import AddItemModal from './AddItemModal.jsx'
 import TaskSchedule from './TaskSchedule.jsx'
 import { InboxTaskRow, InboxEmpty } from './InboxTasksSheet.jsx'
+import { PickerRemoveBar, usePickerRemoveMode } from './PickerRemove.jsx'
 import { useInboxTasks, inboxActions } from '../lib/inboxTasks.js'
 import { setItemReminders } from '../lib/notifications.js'
 import { bloomBurst } from '../lib/bloom.js'
@@ -22,6 +24,8 @@ export default function InboxTasksPanel({ categories = [], routines = [], labelM
   const [open, setOpenState] = useState(readOpen)
   const [editing, setEditing] = useState(null)
   const [scheduling, setScheduling] = useState(null)
+  // A task taken off today already has its own ✕ (clear it from here).
+  const removing = usePickerRemoveMode(open ? tasks.filter(t => !t.takenOff).length : 0)
   const setOpen = (v) => { setOpenState(v); try { localStorage.setItem(OPEN_KEY, v ? '1' : '0') } catch {} }
 
   const save = (commitment, reminderMins) => {
@@ -43,8 +47,10 @@ export default function InboxTasksPanel({ categories = [], routines = [], labelM
       </button>
       {open && (
         <div style={{ padding:'0 14px 10px' }}>
+          <PickerRemoveBar mode={removing} />
           {tasks.length === 0 ? <InboxEmpty /> : tasks.map(t => (
-            <InboxTaskRow key={t.id} t={t} categories={categories} onOpen={setScheduling}
+            <InboxTaskRow key={t.id} t={t} categories={categories} onOpen={setScheduling} mode={removing} quiet
+              onRemove={t.takenOff ? null : () => inboxActions().removeFromPicker(t.id)}
               actions={t.takenOff ? <>
                 <button type="button" style={smallBtn} data-testid="off-put-back" title="Put it back on today"
                   onClick={() => inboxActions().putBack?.(t)}>Put back</button>

@@ -5,6 +5,7 @@
 // the times shown here are the times on the timeline. See lib/blockParts.js.
 import { useState } from 'react'
 import { InboxTaskRow } from './InboxTasksSheet.jsx'
+import { PickerRemoveBar, usePickerRemoveMode } from './PickerRemove.jsx'
 
 const fmt = (m) => {
   if (!Number.isFinite(m)) return ''
@@ -29,8 +30,10 @@ function PartMins({ mins, name, onSave }) {
   )
 }
 
-export default function BlockPartsSheet({ blockName = 'Block', laid = [], dayTasks = [], templates = [], categories = [], onAdd, onMove, onRemove, onMins, onClose }) {
+export default function BlockPartsSheet({ blockName = 'Block', laid = [], dayTasks = [], templates = [], categories = [], onAdd, onMove, onRemove, onMins, onDeleteTemplate = null, onClose }) {
   const last = laid.length - 1
+  // Hold a Saved task below to show a × on each; × deletes it from Saved tasks.
+  const removing = usePickerRemoveMode(onDeleteTemplate ? templates.length : 0)
   return (
     <div onClick={onClose}
       style={{ position:'fixed', inset:0, background:'rgba(20,28,38,.5)', zIndex:1300, display:'flex', alignItems:'flex-end', justifyContent:'center' }}>
@@ -61,8 +64,10 @@ export default function BlockPartsSheet({ blockName = 'Block', laid = [], dayTas
           ? dayTasks.map(t => <InboxTaskRow key={'d' + t.id} t={t} categories={categories} onOpen={() => onAdd(t, 'day')} />)
           : <div style={{ fontSize:12, color:'var(--muted)', padding:'6px 0' }}>Nothing else on today.</div>}
         <div style={{ fontSize:13, fontWeight:700, color:'var(--text)', margin:'16px 0 2px' }}>Add a part from Saved tasks</div>
+        <PickerRemoveBar mode={removing} />
         {templates.length
-          ? templates.map(t => <InboxTaskRow key={'s' + t.id} t={t} categories={categories} onOpen={() => onAdd(t, 'saved')} />)
+          ? templates.map(t => <InboxTaskRow key={'s' + t.id} t={t} categories={categories} onOpen={() => onAdd(t, 'saved')} mode={removing}
+              onRemove={onDeleteTemplate ? () => onDeleteTemplate(t.id) : null} />)
           : <div style={{ fontSize:12, color:'var(--muted)', padding:'6px 0' }}>No Saved tasks yet.</div>}
       </div>
     </div>

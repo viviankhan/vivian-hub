@@ -62,8 +62,30 @@ export function saveTaskToSaved(templates, addTemplate, task) {
   return 'added'
 }
 
-// Suggestions use explicit day-level checkmarks only, never clock-based "done".
-export function repeatSaveSuggestions(tasks = [], completions = {}, exceptions = {}, templates = [], now = new Date()) {
+// Sleep is a band over the night, not a task to reuse.
+const SLEEP_WORD = /\b(sleep|bedtime|lights out)\b/i
+const WAKE_WORD = /\b(wake|wake-?up|get up|alarm|rise and shine)\b/i
+function isSleep(task) {
+  const cats = [task?.cat, task?.tag, ...(Array.isArray(task?.cats) ? task.cats : [])].map(key)
+  if (cats.includes('sleep')) return true
+  const name = taskName(task)
+  return SLEEP_WORD.test(name) && !WAKE_WORD.test(name)
+}
+
+// Repeating tasks ticked off on enough days to become saved tasks (Vivian,
+// 2026-12-17: "Recurring tasks that have been kept and ticked off for several
+// days should be made into saved tasks."). The rules:
+//   • ticked on at least 3 different days in the last 30, today included; only
+//     explicit day-level checkmarks count, never clock-based "done", and a day
+//     the task was skipped (an exception) or wasn't on doesn't count;
+//   • never time blocks, sleep, or a series that has ended (medications are
+//     left out by the caller);
+//   • one per name: two repeating tasks with one name give one copy.
+// → { add, covered }. `add` is what to copy, most-ticked first. `covered` is
+// what qualified but already has a saved task with its name (in `templates`):
+// it gets no copy, and is remembered so deleting that saved task later doesn't
+// bring a copy back.
+export function repeatSaveReview(tasks = [], completions = {}, exceptions = {}, templates = [], now = new Date()) {
   const dateKey = d => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-')
   const today = dateKey(now)
   const start = new Date(now)
@@ -78,15 +100,23 @@ export function repeatSaveSuggestions(tasks = [], completions = {}, exceptions =
     checkedDays.get(id).push(day)
   }
   const seen = new Set()
-  return tasks.flatMap(task => {
+  const add = [], covered = []
+  for (const task of tasks || []) {
     const name = key(taskName(task))
-    if (!task?.id || task.block || !name || (task.endDate && task.endDate < today) ||
-      seen.has(name) || savedMatch(templates, { ...task, sourceRecurringId: task.id })) return []
+    if (!task?.id || task.block || task.container || !name || isSleep(task) || (task.endDate && task.endDate < today) || seen.has(name)) continue
     const days = (checkedDays.get(task.id) || []).filter(day => !exceptions[occKey(task.id, day)] && recurringActiveOn(task, day)).sort()
-    if (days.length < 3) return []
+    if (days.length < 3) continue
     seen.add(name)
-    return [{ task, count:days.length, days }]
-  }).sort((a, b) => b.count - a.count || taskName(a.task).localeCompare(taskName(b.task)))
+    if (savedMatch(templates, { ...task, sourceRecurringId: task.id })) covered.push({ task, count:days.length, days })
+    else add.push({ task, count:days.length, days })
+  }
+  add.sort((a, b) => b.count - a.count || taskName(a.task).localeCompare(taskName(b.task)))
+  return { add, covered }
+}
+
+// What to copy into Saved tasks now (repeatSaveReview's `add`).
+export function repeatSaveSuggestions(tasks = [], completions = {}, exceptions = {}, templates = [], now = new Date()) {
+  return repeatSaveReview(tasks, completions, exceptions, templates, now).add
 }
 
 export function templateFromRepeat(task) {
@@ -99,9 +129,19 @@ export function templateFromRepeat(task) {
   }
 }
 
-export function savedTaskLook(item, categories = []) {
-  const category = categories.find(c => c.id === (item.cats?.[0] || item.cat || item.tag))
-  return { color: item.color || category?.color || '#C9D3DE', icon: item.icon || category?.icon || '' }
+// The grey a saved task shows when neither it nor its labels have a color.
+export const SAVED_GREY = '#C9D3DE'
+
+// How a saved task looks in a list: its own color and icon, else those of its
+// first label that has a color (its labels are `cats`, or `cat`/`tag` on older
+// rows), else `fallback`. Vivian (2026-12-17): "Saved tasks are all grey rn
+// which makes no sense bc they are supposed to be colored according to their
+// category."
+export function savedTaskLook(item, categories = [], fallback = SAVED_GREY) {
+  const ids = [...(Array.isArray(item?.cats) ? item.cats : []), item?.cat, item?.tag].filter(Boolean)
+  const found = ids.map(id => (categories || []).find(c => c && c.id === id)).filter(Boolean)
+  const category = found.find(c => c.color) || found[0] || null
+  return { color: item?.color || category?.color || fallback, icon: item?.icon || category?.icon || '' }
 }
 
 // Folder names in use, A to Z.

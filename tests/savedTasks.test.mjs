@@ -105,3 +105,33 @@ assert.equal('date' in suggestion || 'time' in suggestion || 'freq' in suggestio
 assert.deepEqual(savedTaskLook(suggestion, [{ id:'writing', color:'#52AB78', icon:'book' }]), { color:'#52AB78', icon:'book' })
 assert.deepEqual(savedTaskLook({ ...suggestion, color:'#123456', icon:'pen' }, [{ id:'writing', color:'#52AB78', icon:'book' }]), { color:'#123456', icon:'pen' })
 console.log('savedTasks explicit repeat suggestions and category colors: ok')
+
+// Dec 17 audit: one copy per name, sleep and blocks left out, names already
+// saved remembered (so deleting the saved one brings no copy back), and the
+// color found on any of a task's labels.
+import { repeatSaveReview, SAVED_GREY } from '../src/lib/savedTasks.js'
+{
+  const ticks = (id) => ({ [`2026-12-01_${id}`]:true, [`2026-12-03_${id}`]:true, [`2026-12-05_${id}`]:true })
+  const am = { id:'r-am', label:'7:50 AM — Brush teeth', freq:'daily', startDate:'2026-11-01' }
+  const pm = { id:'r-pm', label:'10:30 PM — brush teeth', freq:'daily', startDate:'2026-11-01' }
+  const both = { ...ticks('r-am'), ...ticks('r-pm') }
+  const r1 = repeatSaveReview([am, pm], both, {}, [], baseline)
+  assert.deepEqual(r1.add.map(x => x.task.id), ['r-am'], 'two repeating tasks with one name give one copy')
+  assert.deepEqual(r1.covered, [])
+  const r2 = repeatSaveReview([am, pm], both, {}, [{ text:'Brush Teeth' }], baseline)
+  assert.deepEqual([r2.add.length, r2.covered.map(x => x.task.id)], [0, ['r-am']], 'a name already saved is covered, not copied')
+  const sleep = { id:'r-sl', label:'11:00 PM — Sleep', freq:'daily', startDate:'2026-11-01' }
+  const lights = { id:'r-lo', label:'Lights out', freq:'daily', startDate:'2026-11-01' }
+  const sleepCat = { id:'r-sc', label:'Wind down', cat:'sleep', freq:'daily', startDate:'2026-11-01' }
+  const wake = { id:'r-wk', label:'Wake up and stretch', freq:'daily', startDate:'2026-11-01' }
+  const box = { id:'r-ct', label:'Morning routine', container:true, freq:'daily', startDate:'2026-11-01' }
+  const all = { ...ticks('r-sl'), ...ticks('r-lo'), ...ticks('r-sc'), ...ticks('r-wk'), ...ticks('r-ct') }
+  assert.deepEqual(repeatSaveReview([sleep, lights, sleepCat, wake, box], all, {}, [], baseline).add.map(x => x.task.id), ['r-wk'],
+    'sleep and blocks are never copied; waking up is')
+  const cats = [{ id:'gone' }, { id:'walk', color:'#3E9C86', icon:'paw' }]
+  assert.deepEqual(savedTaskLook({ text:'Walk Prince', cats:['missing', 'gone', 'walk'] }, cats), { color:'#3E9C86', icon:'paw' }, 'first label that has a color')
+  assert.deepEqual(savedTaskLook({ text:'Walk Prince', tag:'walk' }, cats), { color:'#3E9C86', icon:'paw' }, 'older rows with a tag')
+  assert.equal(savedTaskLook({ text:'Loose' }, cats).color, SAVED_GREY)
+  assert.equal(savedTaskLook({ text:'Loose' }, cats, '#8899AA').color, '#8899AA')
+  console.log('savedTasks repeat copies once per name, sleep left out, label colors: ok')
+}

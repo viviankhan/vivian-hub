@@ -1013,7 +1013,9 @@ export const setTaskTemplates = (v, prev) => dbMergeSet('task_templates', v, pre
 // The existing task_templates array and all user-created presets stay untouched.
 const AUTO_SAVED_PREFIX = 'saved-repeat:'
 const AUTO_SAVED_LOCAL = 'repeat_saved_rows'
-const repeatPayload = (source, template) => ({ source, status: template ? 'saved' : 'dismissed', ...(template ? { template } : {}) })
+// A 'dismissed' row keeps the name too, so a repeating task with the same name
+// never brings back a copy that was deleted (or was never needed).
+const repeatPayload = (source, template, name = '') => ({ source, status: template ? 'saved' : 'dismissed', ...(template ? { template } : name ? { name } : {}) })
 const repeatCloudRow = (owner, value) => ({ user_id:owner, key:AUTO_SAVED_PREFIX + value.source, value, updated_at:new Date().toISOString() })
 const checkRepeatWrite = () => {
   if (USE_SUPABASE && (!kvUid || !isOnline() || !isBrowserOnline())) throw new Error('Connect to save changes to this repeating task.')
@@ -1048,9 +1050,12 @@ export async function confirmedRepeatChecks(candidates) {
   }
   return candidates.filter(({ task, days }) => days.filter(day => confirmed.has(day + '_' + task.id)).length >= 3)
 }
-export async function insertSavedRepeat(templates) {
+// `covered` ({ source, name }) are repeating tasks that get no copy: their name
+// is saved already. They are stored as dismissed, so they never get one later.
+export async function insertSavedRepeat(templates, covered = []) {
   const owner = checkRepeatWrite()
-  const values = templates.map(t => repeatPayload(t.sourceRecurringId, t))
+  const values = [...templates.map(t => repeatPayload(t.sourceRecurringId, t)), ...covered.map(c => repeatPayload(c.source, null, c.name))]
+  if (!values.length) return
   if (!USE_SUPABASE) {
     const before = localRepeatRows()
     const existing = new Set(before.map(r => r.source))
@@ -1062,15 +1067,27 @@ export async function insertSavedRepeat(templates) {
   })
   if (error) throw failed('Could not save repeating tasks', error)
 }
-export async function suppressSavedRepeat(source) {
+export async function suppressSavedRepeat(source, name = '') {
   const owner = checkRepeatWrite()
-  const value = repeatPayload(source, null)
+  const value = repeatPayload(source, null, name)
   if (!USE_SUPABASE) {
     saveLocalRepeatRows([...localRepeatRows().filter(r => r.source !== source), value])
     return value
   }
   const { error } = await supabase.from('kv_store').upsert(repeatCloudRow(owner, value), { onConflict:'user_id,key' })
   if (error) throw failed('Could not remove the saved repeating task', error)
+  return owner === kvUid ? value : null
+}
+// Undo of a delete: the copy is saved again, whatever its row says now.
+export async function restoreSavedRepeat(source, template) {
+  const owner = checkRepeatWrite()
+  const value = repeatPayload(source, template)
+  if (!USE_SUPABASE) {
+    saveLocalRepeatRows([...localRepeatRows().filter(r => r.source !== source), value])
+    return value
+  }
+  const { error } = await supabase.from('kv_store').upsert(repeatCloudRow(owner, value), { onConflict:'user_id,key' })
+  if (error) throw failed('Could not put the saved repeating task back', error)
   return owner === kvUid ? value : null
 }
 export async function updateSavedRepeat(source, template) {

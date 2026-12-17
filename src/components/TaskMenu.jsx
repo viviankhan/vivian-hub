@@ -5,6 +5,7 @@
 // Commitments), you can pick one of these off the menu and everything preset
 // auto-fills, so all that's left is to choose a start time.
 import { useState, useEffect, useRef, useLayoutEffect } from 'react'
+import { savedTaskLook } from '../lib/savedTasks.js'
 import { Icon, InlineIcon } from './IconPicker.jsx'
 import ColorIconPicker from './ColorIconPicker.jsx'
 import { suggestGlyph, iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
@@ -408,9 +409,10 @@ export function TemplateEditor({ existing = null, categories = [], onSave, onClo
 // ── Template card ──────────────────────────────────────────────
 function TemplateCard({ t, categories, onEdit, onDelete }) {
   const cats = (categories && categories.length) ? categories : DEFAULT_CATEGORIES
-  const primaryCat = cats.find(c => c.id === (t.cats?.[0] || t.cat)) || null
-  const accent = t.color || primaryCat?.color || '#8899AA'
-  const shownIcon = shownIconFor(t.text || t.title || '', t.icon, primaryCat?.icon || '')
+  // Its own color, else its first label's that has one (lib/savedTasks.js).
+  const look = savedTaskLook({ ...t, icon: null }, cats, '#8899AA')
+  const accent = look.color
+  const shownIcon = shownIconFor(t.text || t.title || '', t.icon, look.icon)
   const catList = ((t.cats && t.cats.length) ? t.cats : (t.cat ? [t.cat] : []))
     .map(id => cats.find(c => c.id === id)).filter(Boolean)
   const subCount = Array.isArray(t.subtasks) ? t.subtasks.length : 0

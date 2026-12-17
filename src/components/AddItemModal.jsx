@@ -42,7 +42,8 @@ import { compressImage } from '../lib/trackers.js'
 import { getTaskMenu, taskMenuRow, TASK_MENU_EVENT } from '../lib/taskMenuPrefs.js'
 import { useInboxTasks, inboxActions } from '../lib/inboxTasks.js'
 import InboxTasksSheet from './InboxTasksSheet.jsx'
-import { PickerRemoveButton, usePickerRemove } from './PickerRemove.jsx'
+import { PickerRemoveBar, PickerRemoveButton, usePickerRemove, usePickerRemoveMode } from './PickerRemove.jsx'
+import { savedTaskLook } from '../lib/savedTasks.js'
 import DayNote from './DayNote.jsx'
 import { isMedSync, getMedIds, setMedTask } from '../lib/lifelog.js'
 
@@ -341,15 +342,16 @@ const SaveIcon = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="no
 const TrashIcon2 = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 7h15M9 7V5.2A1.2 1.2 0 0 1 10.2 4h3.6A1.2 1.2 0 0 1 15 5.2V7M6.5 7l1 12.5h9L17.5 7"/></svg>)
 const TargetIcon = () => (<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>)
 
-function SelectablePreset({ label, onPick, onRemove, style, children }) {
-  const control = usePickerRemove(!!onRemove)
+// A saved-task preset chip. Holding one shows a × beside every preset (the
+// whole row shares `mode`); × deletes it from Saved tasks without applying it,
+// and Undo brings it back.
+function SelectablePreset({ label, onPick, onRemove, mode = null, style, children }) {
+  const control = usePickerRemove(!!onRemove, mode)
   const button = <button type="button" {...control.buttonProps}
     onClick={e => { if (control.allow(e)) onPick() }} title={label} style={style}>{children}</button>
   if (!onRemove) return button
   return <span className="picker-preset-wrap">{button}
-    <PickerRemoveButton control={control} label={label} onRemove={() => {
-      if (window.confirm('Remove “' + label + '” from Saved tasks? Anything already scheduled stays.')) onRemove()
-    }} />
+    <PickerRemoveButton control={control} label={label} onRemove={onRemove} quiet />
   </span>
 }
 
@@ -707,6 +709,7 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
   const selectedPreset = canUseTemplates && templates.find(t => t.id === appliedTemplateId)
   const shownPresets = !canUseTemplates ? [] : showAllPresets ? templates :
     selectedPreset && !quickPresets.includes(selectedPreset) ? [...quickPresets.slice(0, 2), selectedPreset] : quickPresets
+  const presetRemoving = usePickerRemoveMode(onDeleteTemplate ? shownPresets.length : 0)
   // ── Inbox tasks ──────────────────────────────────────────────
   // The first bubble opens the list of tasks that have no date yet. Picking
   // one swaps this sheet over to that task, so saving schedules the task
@@ -1993,6 +1996,7 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
                   </button>
                 )}
               </div>
+              <PickerRemoveBar mode={presetRemoving} />
               <div id="task-menu-presets" data-testid="task-menu-presets" style={{ display:'flex', flexWrap:'wrap', gap:6 }}>
                 {canUseInbox && (
                   <button type="button" data-testid="inbox-bubble" onClick={() => setInboxOpen(true)} title="Tasks with no date yet"
@@ -2005,11 +2009,11 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
                 )}
                 {shownPresets.map(t => {
                   const on = appliedTemplateId === t.id
-                  const tplCat = cats.find(c => c.id === (t.cats?.[0] || t.cat)) || null
-                  const accent = t.color || tplCat?.color || ROW_ACCENT
-                  const tplIcon = t.icon || tplCat?.icon || ''
+                  const look = savedTaskLook(t, cats, ROW_ACCENT)
+                  const accent = look.color
+                  const tplIcon = look.icon
                   return (
-                    <SelectablePreset key={t.id} label={t.text || 'task'} onPick={() => applyTemplate(t)}
+                    <SelectablePreset key={t.id} label={t.text || 'task'} onPick={() => applyTemplate(t)} mode={presetRemoving}
                       onRemove={onDeleteTemplate ? () => { onDeleteTemplate(t.id); if (on) setAppliedTemplateId(null) } : null}
                       style={{ flexShrink:0, display:'inline-flex', alignItems:'center', gap:7, maxWidth:'100%', minHeight:44, fontSize:12.5, padding:'7px 12px', borderRadius:20, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600,
                         border: on ? '1px solid transparent' : '1px solid var(--border)', background: on ? accent : 'white', color: on ? iconColorOn(accent) : 'var(--text)' }}>
@@ -2036,6 +2040,7 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
                   : !canUseTemplates ? 'Inbox tasks are the ones with no date yet — tap to schedule one.'
                   : canUseInbox ? 'Inbox tasks opens the ones with no date yet. Tap a preset to fill in the details, then set a time.'
                   : 'Tap one to fill in the details, then set a time.'}
+                {canUseTemplates && onDeleteTemplate && !appliedTemplateId && !presetRemoving.shown ? ' Hold a preset to delete it.' : ''}
               </div>
             </div>
           )}
