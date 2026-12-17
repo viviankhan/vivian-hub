@@ -28,11 +28,6 @@ export const PLACE_SLACK_M = 50
 export const DEFAULT_TASK_MINS = 30
 // Only the last couple of days are reviewed: older misses are history.
 export const REVIEW_DAYS = 2
-// A check-in with no Leave after it is only trusted this long. Past that, a
-// missing Leave (phone off, an automation that didn't fire) is likelier than
-// still being there, so "you never left work" can't move a morning task at
-// home to the inbox.
-export const OPEN_STOP_TRUST_HOURS = 12
 
 const ok = (p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lng)
 export function atPlace(pt, place) {
@@ -58,8 +53,7 @@ export function whereDuring(place, a, b, { stops = [], points = [], stays = [] }
   if (away) return { status: 'elsewhere', seen: { name: away.name || '', at: away.at ?? Math.max(away.start, a), lat: away.lat, lng: away.lng } }
   // Or you'd checked in at another named place and didn't leave it for the
   // whole window (its Leave automation would have said so).
-  const stayedPut = stops.find(s => s.key && s.start <= a && (s.end ?? now) >= b && !atPlace(s, place)
-    && (s.end != null || a - s.start <= OPEN_STOP_TRUST_HOURS * 3600000))
+  const stayedPut = stops.find(s => s.key && s.start <= a && (s.end ?? now) >= b && !atPlace(s, place))
   if (stayedPut) return { status: 'elsewhere', seen: { name: stayedPut.name || '', at: a, lat: stayedPut.lat, lng: stayedPut.lng } }
   return { status: 'unknown', seen: null }
 }
