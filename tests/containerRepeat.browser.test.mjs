@@ -195,6 +195,7 @@ try {
   await check('Brush teeth is the first component', () => dayLayout(DAY)?.parts?.length === 1)
   await button('Add Walk Prince').tap()
   await check('Walk Prince follows it', () => JSON.stringify(dayLayout(DAY)?.parts?.map(p => p.start)) === '[480,490]')
+  ok('a 30-minute component can still be moved', await button('Move Walk Prince up').count() === 1)
   await check('the order is kept for the days after', () => JSON.stringify(recipe()?.parts?.map(p => p.key)) === '["tpl-brush","tpl-walk"]' && recipe()?.from === DAY)
   await button('Done').tap()
   await ctx.close()

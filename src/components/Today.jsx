@@ -4964,7 +4964,9 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
     const t = tasksWithStatus.find(x => x.id === c.id && !x._slot)
     const time = t?._mins ?? (c.time ? hhmmToMins(c.time) : null)
     return { id:c.id, title:c.text || 'Task', dur:c.durationMins, time, baseTime:partSourceClock(c),
-      locked: !t || protectedPartSource(c) || isBlockLike(c) || keepsTime(t) || !!c.done ||
+      // A 30-minute task already placed in a block was chosen as a part of it,
+      // so it doesn't count as an event that holds its own time there.
+      locked: !t || protectedPartSource(c) || isBlockLike(c) || (keepsTime(t) && (isFixed(t) || !reservedPartIds.has(c.id))) || !!c.done ||
         !!(partPositions[c.id] && !placedPartClock(c,partPositions[c.id])) ||
         isMedSync(c.id) || tickedByHand(t) || markedNotDone(t) || (isToday && time != null && time <= now) }
   }
