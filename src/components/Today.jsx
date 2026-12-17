@@ -5697,7 +5697,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           // alert, moved to another day, …) detaches: hide the series on its
           // ORIGINAL date and add a one-off commitment carrying the edits, on
           // whatever day it now lands (occ.date). Other days stay as-is.
-          if (!addCommitment || (await addCommitment(occ)) === false) return false
+          if (!addCommitment || (await addCommitment(occ, { inlineConflict: true, quietError: true })) === false) return false
           skipRecurringOccurrence && skipRecurringOccurrence(editingRec.id, origDate)
           if (occ.date === dateKey && occ.block) keepAfterWorkEdit(occ.id, occ.text, labelStartMins(editingRec.label), newMins)
           // The destination date's own occurrence is separate; leave it alone.

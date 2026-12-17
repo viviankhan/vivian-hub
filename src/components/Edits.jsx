@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-17',
+    summary: 'Keep the saved copy of a repeating task',
+    changes: [
+      'If one day of a repeating task already has a saved copy, Bloom shows that copy instead of asking you to edit the original day again.',
+      'If another device saves the same occurrence while you are editing, Bloom keeps your draft open and does not overwrite the saved copy.',
+    ],
+  },
+  {
+    date: '2026-12-17',
     summary: 'Sleep ends at your next task',
     changes: [
       'When something in the morning starts before Sleep was planned to end, like the morning routine moved to 5:30, Sleep now ends when it starts.',

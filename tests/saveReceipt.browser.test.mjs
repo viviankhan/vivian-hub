@@ -18,7 +18,7 @@ const DAY = '2026-12-14'
 
 // ── stand-in Supabase (same shape as tests/offWork.browser.test.mjs) ──
 const db = { tables: {} }
-let denyInsert = false, denyTask = false
+let denyInsert = false, denyTask = false, denyNewTask = false, occurrenceInsertCount = 0
 const premature = []
 const alerts = []
 const PK = { kv_store: ['key'], task_completions: ['storage_key'], scheduled_pushes: ['device_id', 'tag'] }
@@ -65,6 +65,13 @@ function restApi(req, res, url, body) {
     if (body.id === 'education') return send(409, { code:'23505', message:'duplicate key value violates unique constraint "categories_pkey"' })
     req.labelInsertResumed = true
     return setTimeout(() => restApi(req, res, url, body), 350)
+  }
+  if (req.method === 'POST' && name === 'commitments' && !Array.isArray(body) && body?.id?.startsWith('occ-')) {
+    occurrenceInsertCount++
+    if (denyNewTask) { denyNewTask = false; return send(400, { code:'ZZ003', message:'Fixture rejected this occurrence save' }) }
+    if (rows.some(r => r.id === body.id)) {
+      return send(409, { code:'23505', message:'duplicate key value violates unique constraint "commitments_pkey"' })
+    }
   }
   if (req.method === 'POST') {
     const list = Array.isArray(body) ? body : [body]
@@ -120,13 +127,16 @@ const errors = []
 
 async function open() {
   db.tables = {
-    recurring_tasks: [{ id:'r-sleep', user_id:UID, type:'today', label:'12:10 AM — Sleep', cat:'sleep', days:[], start_date:null, end_date:null }],
+    recurring_tasks: [
+      { id:'r-sleep', user_id:UID, type:'today', label:'12:10 AM — Sleep', cat:'sleep', days:[], start_date:null, end_date:null },
+      { id:'r-commitment-review', user_id:UID, type:'today', label:'10:00 AM — File receipts', cat:'personal', days:[], start_date:null, end_date:null },
+    ],
     commitments: [
       { id:'c-rise', user_id:UID, text:'Morning routine', date:DAY, time:'07:00:00', duration_mins:20, cat:'personal', done:false },
       { id:'c-fixed', user_id:UID, text:'Fixed meeting', date:DAY, time:'09:00:00', duration_mins:30, cat:'personal', done:false },
     ],
     kv_store: [
-      { user_id:UID, key:'recurring_meta', value:{ 'r-sleep':{ block:true, durationMins:410, freq:'daily', color:'#7788AA', icon:'glyph:moon' } } },
+      { user_id:UID, key:'recurring_meta', value:{ 'r-sleep':{ block:true, durationMins:410, freq:'daily', color:'#7788AA', icon:'glyph:moon' }, 'r-commitment-review':{ durationMins:30, freq:'daily' } } },
       { user_id:UID, key:'commitment_meta', value:{ 'c-fixed':{ fixed:true } } },
       { user_id:UID, key:'wellness_mind', value:{ since:Date.parse(DAY)-86400000, rules:{ morning:false, goodnight:false, care:false, askCheckins:false, askMissed:false, askLateNights:false, askBody:false } } },
     ],
@@ -189,6 +199,44 @@ try {
   await page.locator('[data-task-row="c-fixed"]').waitFor()
   ok('retry updates the one task and opens its destination instead of losing it',table('commitments').filter(x=>x.id==='c-fixed').length===1 && table('commitments').find(x=>x.id==='c-fixed').date==='2026-12-15')
   await ctx.close()
+
+  const occurrence = await open()
+  const { page: edit } = occurrence
+  const source = 'r-commitment-review'
+  const detached = 'occ-' + source + '-' + DAY
+  const originalTitle = 'File receipts'
+  const titleInput = edit.getByPlaceholder("What's happening?")
+  await edit.getByText(originalTitle,{exact:true}).first().tap({timeout:8000})
+  await titleInput.fill('Unsaved receipts title')
+  const submit = () => edit.getByRole('button',{name:'Save changes',exact:true}).tap()
+  const justThis = () => edit.getByRole('button',{name:'Just this event',exact:true})
+  denyNewTask = true
+  await submit()
+  await justThis().tap()
+  await edit.getByText('Couldn’t save this task. Your edits are still here. Try again.').waitFor()
+  ok('a rejected insert leaves source visible and retains the draft', await titleInput.inputValue() === 'Unsaved receipts title' &&
+    !table('commitments').some(x => x.id === detached) &&
+    !table('kv_store').some(x => x.key === 'recurring_exceptions' && x.value?.[source+'@'+DAY]))
+  // Mimics another phone saving the occurrence while this editor is open.
+  const savedCopy = { id:detached, user_id:UID, text:'Existing detached receipts', date:'2026-12-15', time:'11:00:00', duration_mins:30, cat:'personal', done:true }
+  table('commitments').push({ ...savedCopy })
+  const attempts = occurrenceInsertCount
+  await submit()
+  await justThis().evaluate(button => { button.click(); button.click() })
+  await edit.getByText(/This occurrence already has a saved copy/).waitFor()
+  ok('two immediate taps issue one insert; the database conflict is shown inline', occurrenceInsertCount === attempts+1 && !alerts.some(x => x.includes('commitments_pkey')))
+  ok('collision preserves the existing row and the user’s draft', JSON.stringify(table('commitments').find(x => x.id === detached)) === JSON.stringify(savedCopy) &&
+    await titleInput.inputValue() === 'Unsaved receipts title')
+  ok('collision neither writes skip metadata nor creates a second detached copy', table('commitments').filter(x => x.id === detached).length === 1 &&
+    !table('kv_store').some(x => x.key === 'recurring_exceptions' && x.value?.[source+'@'+DAY]))
+  await edit.reload({waitUntil:'networkidle'})
+  await edit.getByText('Fixed meeting',{exact:true}).first().waitFor()
+  ok('reopening hides the replaced source even without a stored skip', await edit.getByText(originalTitle,{exact:true}).count() === 0)
+  // The copy moved tomorrow; the normal Tuesday occurrence is still there.
+  await edit.locator('[data-daykey="2026-12-15"]').tap({timeout:8000})
+  await edit.getByText('Existing detached receipts',{exact:true}).first().waitFor()
+  ok('the destination shows the saved copy and its independent recurring instance', await edit.getByText(originalTitle,{exact:true}).count() > 0)
+  await occurrence.ctx.close()
 } finally {
   await browser.close(); server.close();
 }

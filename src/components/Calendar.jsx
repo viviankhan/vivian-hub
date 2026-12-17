@@ -744,7 +744,7 @@ export default function Calendar({ commitments, vacations, events, log, categori
             }
             // This edit replaces only its original occurrence. A different
             // occurrence already scheduled on the destination is independent.
-            if (!addCommitment || (await addCommitment(occ)) === false) return false
+            if (!addCommitment || (await addCommitment(occ, { inlineConflict: true, quietError: true })) === false) return false
             skipRecurringOccurrence?.(editingRec.id, origDate)
             setItemReminders(occ.id, reminderMins)
             setEditingRec(null); setEditingRecDate(null)

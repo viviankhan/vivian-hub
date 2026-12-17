@@ -1429,6 +1429,10 @@ export function commitmentChangesToDb(changes) {
   return out
 }
 // The raw commitment writes — shared by the online path and by outbox replay.
+export function isCommitmentIdConflict(error) {
+  return error?.code === '23505' && /commitments_pkey/.test(String(error.message))
+}
+
 async function cloudCommitmentInsert(row) {
   const { data, error } = await supabase.from('commitments')
     .insert(commitmentChangesToDb(row)).select().single()
@@ -1484,7 +1488,12 @@ async function addCommitmentUnrecorded(c) {
     await mirrorUpsert('commitments', created, 'id', true)
     return created
   }
-  await lsMutate('commitments', all => [...all, c], [])
+  await lsMutate('commitments', all => {
+    if (all.some(row => row.id === c.id)) {
+      throw failed('Failed to add commitment', { code: '23505', message: 'duplicate key violates commitments_pkey' })
+    }
+    return [...all, c]
+  }, [])
   return c
 }
 async function updateCommitmentUnrecorded(id, changes) {

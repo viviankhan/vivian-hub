@@ -176,6 +176,26 @@ export function recurringOccurrence(task, dateStr) {
   }
 }
 
+// A detached one-off is evidence its original occurrence was replaced,
+// even if the separate skip-map write did not arrive. The date encoded in
+// the ID is the source, not where the user moved the copy.
+export function detachedOccurrenceId(seriesId, originalDate) {
+  return 'occ-' + seriesId + '-' + originalDate
+}
+
+export function withDetachedExceptions(exceptions, commitments) {
+  let result = exceptions || {}
+  for (const { id } of commitments || []) {
+    const match = /^occ-(.+)-(\d{4}-\d{2}-\d{2})$/.exec(id)
+    if (!match) continue
+    const key = occKey(match[1], match[2])
+    if (result[key]) continue
+    if (result === exceptions) result = { ...result }
+    result[key] = true
+  }
+  return result
+}
+
 // All non-skipped recurring occurrences for one date, given the raw template
 // rows and the synced exceptions map.
 export function recurringOccurrencesForDate(rows, dateStr, exceptions = {}) {

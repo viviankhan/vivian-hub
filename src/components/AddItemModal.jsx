@@ -1,3 +1,4 @@
+import { isCommitmentIdConflict } from '../lib/storage.js'
 // src/components/AddItemModal.jsx
 // A shared "add something to the calendar" sheet used by both the Today tab
 // (locked to today) and the Calendar tab (any date). It creates a commitment
@@ -12,7 +13,7 @@ import TaskSchedule, { TaskTimeFields } from './TaskSchedule.jsx'
 import { currentOpenTimer, finishOpenTimer, newOpenTimer } from '../lib/openEndedTask.js'
 import MiniCalendar from './MiniCalendar.jsx'
 import FocusMode from './FocusMode.jsx'
-import { nowProgress, taskProgress, splitTimePrefix } from '../lib/occurrences.js'
+import { nowProgress, taskProgress, splitTimePrefix, detachedOccurrenceId } from '../lib/occurrences.js'
 import { Icon, InlineIcon } from './IconPicker.jsx'
 import { venueFromNotes } from '../lib/assistantDetails.js'
 import ColorIconPicker from './ColorIconPicker.jsx'
@@ -358,7 +359,7 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
   const canScopedDelete = isRecEdit && !!occurrenceDate && (!!onDeleteOccurrence || !!onDeleteFuture)
   const [savingOccurrence, setSavingOccurrence] = useState(false)
   const primarySavePending = useRef(false)
-  const [primarySaveError, setPrimarySaveError] = useState(false)
+  const [primarySaveError, setPrimarySaveError] = useState('')
   const [scopePrompt, setScopePrompt] = useState(false)   // save-time "this event / all events" chooser
   const recSplit = rec ? splitTimePrefix(rec.label ?? rec.text ?? '') : { time:null, title:'' }
   const [label, setLabel]         = useState(existing?.text ?? (rec ? recSplit.title : presetText) ?? '')
@@ -946,7 +947,7 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
       // with the occurrenceDate we pass alongside).
       const targetDate = date || occurrenceDate
       const occ = {
-        id: 'occ-' + rec.id + '-' + occurrenceDate,
+        id: detachedOccurrenceId(rec.id, occurrenceDate),
         text: label.trim(),
         date: targetDate,
         time: time || null,
@@ -967,14 +968,21 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
         during: cleanDuring([...during, duringDraft]),
         createdAt: new Date().toISOString(),
       }
-      setItemSound(occ.id, sound)
+      primarySavePending.current = true
       setSavingOccurrence(true)
+      setPrimarySaveError('')
       try {
         const savedId = await onSaveOccurrence(occurrenceDate, occ, useDefault ? null : reminders)
-        if (savedId === false) return
+        if (savedId === false) { setPrimarySaveError('retry'); return }
+        if (!savedId || savedId === occ.id) setItemSound(occ.id, sound)
         saveNested(savedId || occ.id, targetDate, 'once')
         onClose()
-      } finally { setSavingOccurrence(false) }
+      } catch (error) {
+        setPrimarySaveError(isCommitmentIdConflict(error) ? 'occurrence-conflict' : 'retry')
+      } finally {
+        primarySavePending.current = false
+        setSavingOccurrence(false)
+      }
       return
     }
     // Applying to this occurrence and every future one → split the series: cap
@@ -1021,7 +1029,7 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
     if (!onSave) { onClose(); return }
     const base = existing
       ? { ...existing }
-      : { id: 'c-' + Date.now(), prepMin: null, person: null, done: false, createdAt: new Date().toISOString() }
+      : { id: 'c-' + (globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random().toString(36).slice(2)), prepMin: null, person: null, done: false, createdAt: new Date().toISOString() }
     const finishAt = existingTimer?.endAt == null && existingTimer && endTime && spanDur
       ? Date.parse(date + 'T' + time.slice(0,5) + ':00') + spanDur * 60000
       : null
@@ -1063,12 +1071,12 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
     }
     primarySavePending.current = true
     setSavingOccurrence(true)
-    setPrimarySaveError(false)
+    setPrimarySaveError('')
     try {
       let saved
       try { saved = await onSave(commitment, useDefault ? null : reminders, isEdit) }
       catch { saved = false }
-      if (saved === false) { setPrimarySaveError(true); return }
+      if (saved === false) { setPrimarySaveError('retry'); return }
       setItemSound(commitment.id, sound)
       saveMed(commitment.id)
       saveNested(commitment.id, commitment.date, 'task')
@@ -2127,7 +2135,9 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
               day without consent. For a block, "just this event" detaches that
               day into a one-off block (the parent handles it), which is the only
               way a per-day start/end change actually sticks. */}
-          {primarySaveError && <p role="alert" style={{ margin:'0 0 10px', fontSize:13, color:'var(--text)' }}>Couldn’t save this task. Your edits are still here. Try again.</p>}
+          {primarySaveError && <p role="alert" style={{ margin:'0 0 10px', fontSize:13, color:'var(--text)' }}>{primarySaveError === 'occurrence-conflict'
+            ? 'This occurrence already has a saved copy. Nothing was overwritten, and your edits are still here. To make changes, edit the saved copy instead of the repeating task.'
+            : 'Couldn’t save this task. Your edits are still here. Try again.'}</p>}
           <button onClick={() => canEditOccurrence ? setScopePrompt(true) : submit()} disabled={!canSave}
             style={{ width:'100%', padding:'14px', borderRadius:14, border:'none', background: canSave ? headerColor : '#E1E1E6', color: canSave ? 'white' : '#9CA3AF', cursor: canSave ? 'pointer' : 'default', fontFamily:'DM Sans,sans-serif', fontWeight:700, fontSize:15, letterSpacing:.3 }}>
             {(isEdit || isRecEdit) ? 'Save changes' : (block ? 'Add time block' : (repeatOn ? 'Add recurring task' : (addToDayLabel(date) || title)))}

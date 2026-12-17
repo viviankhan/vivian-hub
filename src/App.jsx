@@ -9,7 +9,7 @@ import {
   getScheduledTasks, setScheduledTasks,
   getCommitmentMeta, setCommitmentMeta,
   addThought,
-  getCommitments, addCommitment as dbAddCommitment, updateCommitment as dbUpdateCommitment, deleteCommitment as dbDeleteCommitment,
+  getCommitments, isCommitmentIdConflict, addCommitment as dbAddCommitment, updateCommitment as dbUpdateCommitment, deleteCommitment as dbDeleteCommitment,
   getVacations, addVacation as dbAddVacation, deleteVacation as dbDeleteVacation,
   getEvents, addEvent as dbAddEvent, deleteEvent as dbDeleteEvent,
   getExternalCalendars, setExternalCalendars, getRemovedCalendars, setRemovedCalendars,
@@ -36,7 +36,7 @@ import {
   addCategory as dbAddCategory, updateCategory as dbUpdateCategory, deleteCategory as dbDeleteCategory,
   dbGet,
 } from './lib/storage.js'
-import { occKey, recurringOccurrencesForDate, splitTimePrefix } from './lib/occurrences.js'
+import { occKey, recurringOccurrencesForDate, splitTimePrefix, withDetachedExceptions } from './lib/occurrences.js'
 import { registerEmotionPrefs } from './lib/wellness.js'
 import { DEFAULT_ABSENCE_RULE, normalizeRule, evaluateAbsence } from './lib/absence.js'
 import { loadPresence, startPresence, markAbsenceHandled } from './lib/presence.js'
@@ -740,6 +740,7 @@ export default function App() {
   const [commitmentMeta,   setCommitmentMeta_]  = useState({})
   const [recurringTaskRows,setRecurringTaskRows]= useState([])
   const [recurringExceptions,setRecurringExceptions_] = useState({})
+  const scheduleExceptions = useMemo(() => withDetachedExceptions(recurringExceptions, commitments), [recurringExceptions, commitments])
   const [recurringMeta,    setRecurringMeta_]   = useState({})
   const [vacations,        setVacations_]       = useState([])
   const [events,           setEvents_]          = useState([])
@@ -1185,7 +1186,7 @@ export default function App() {
       const key = `${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}`
       const shifts = readDay('vivian_timeshift_' + key, {})
       const removed = new Set(readDay('vivian_deleted_' + key, []))
-      for (const o of recurringOccurrencesForDate(enriched, key, recurringExceptions)) {
+      for (const o of recurringOccurrencesForDate(enriched, key, scheduleExceptions)) {
         if (!o._time) continue                          // only timed tasks remind
         if (o.block) continue                           // time blocks aren't tasks
         if (completions[`${key}_${o.id}`]) continue     // already done that day
@@ -1206,7 +1207,7 @@ export default function App() {
       }
     }
     return out
-  }, [recurringTaskRows, recurringMeta, recurringExceptions, completions, dayEditsVer, lifelogVer])
+  }, [recurringTaskRows, recurringMeta, scheduleExceptions, completions, dayEditsVer, lifelogVer])
 
   // ── "Did you take your meds?" ────────────────────────────────
   // Yesterday's and today's doses with no answer yet, once their time (plus a
@@ -1225,7 +1226,7 @@ export default function App() {
     const enriched = recurringTaskRows.map(t => ({ ...t, ...(recurringMeta[t.id] || {}) }))
     const doses = []
     for (const date of [dayKey(medNow - 86400000), dayKey(medNow)]) {
-      for (const o of recurringOccurrencesForDate(enriched, date, recurringExceptions)) {
+      for (const o of recurringOccurrencesForDate(enriched, date, scheduleExceptions)) {
         if (o.block || !isMedSync(o.id)) continue
         // A dose reminded on arrival has no fixed moment to follow up on, so an
         // unanswered one is asked about the next day.
@@ -1233,7 +1234,7 @@ export default function App() {
       }
     }
     return pendingMedChecks({ doses, answered: (date, id) => `${date}_${id}` in completions, snoozed: medSnooze, now: medNow })
-  }, [loading, recurringTaskRows, recurringMeta, recurringExceptions, completions, medSnooze, medNow, lifelogVer])
+  }, [loading, recurringTaskRows, recurringMeta, scheduleExceptions, completions, medSnooze, medNow, lifelogVer])
 
   // ── Where you are vs. what you planned ───────────────────────
   // Tasks with a place are checked against your check-ins and what the open
@@ -1275,7 +1276,7 @@ export default function App() {
       out.push({ key: `${date}_${c.id}`, id: c.id, kind: 'commitment', date, time: c.time, title: c.text || 'Task', cat: c.cat || '', place: m.location,
         startMs, endMs: startMs + (c.durationMins || DEFAULT_TASK_MINS) * 60000, done: !!c.done })
     }
-    for (const o of recurringOccurrencesForDate(recurringTasksEnriched, date, recurringExceptions)) {
+    for (const o of recurringOccurrencesForDate(recurringTasksEnriched, date, scheduleExceptions)) {
       // "When I get home" tasks (shower, bed, meds) aren't missed appointments:
       // if you never got there they just didn't happen (meds get "Did you take
       // it?" instead), so they stay out of the location review and the inbox.
@@ -1287,7 +1288,7 @@ export default function App() {
         startMs, endMs, done: !!completions[`${date}_${o.id}`] })
     }
     return out
-  }, [commitments, commitmentMeta, recurringTasksEnriched, recurringExceptions, completions])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [commitments, commitmentMeta, recurringTasksEnriched, scheduleExceptions, completions])   // eslint-disable-line react-hooks/exhaustive-deps
   // Everything with a time on a day — one-offs and repeating occurrences, as
   // Today shows them (moved times and removed tasks included). What Bloom
   // checks for "you missed this" and "you got there late" (components/Mind.jsx).
@@ -1315,7 +1316,7 @@ export default function App() {
     }
     const shifts = readDay('vivian_timeshift_' + date, {})
     const removed = new Set(readDay('vivian_deleted_' + date, []))
-    for (const o of recurringOccurrencesForDate(recurringTasksEnriched, date, recurringExceptions)) {
+    for (const o of recurringOccurrencesForDate(recurringTasksEnriched, date, scheduleExceptions)) {
       if (!o._time || removed.has(o.id) || isMedSync(o.id) || o.location?.remindOnArrival) continue
       const ov = shifts[o.id]
       const startMs = Number.isFinite(ov) ? at(`${Math.floor(ov / 60)}:${ov % 60}`) : at(o._time)
@@ -1339,7 +1340,7 @@ export default function App() {
       t.done = true; t.assumed = true
     }
     return out
-  }, [commitments, commitmentMeta, recurringTasksEnriched, recurringExceptions, completions, categories, routineIdSet, placeStops, dayEditsVer, lifelogVer])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [commitments, commitmentMeta, recurringTasksEnriched, scheduleExceptions, completions, categories, routineIdSet, placeStops, dayEditsVer, lifelogVer])   // eslint-disable-line react-hooks/exhaustive-deps
   // What is on a day with no time and still unticked. scheduledOn only holds
   // timed things; goodnight needs these too before it says the whole plan is done.
   const openUntimedOn = useCallback((date) => {
@@ -1347,12 +1348,12 @@ export default function App() {
     const removed = new Set(readDay('vivian_deleted_' + date, []))
     let n = 0
     for (const c of commitments) if (c.date === date && !c.time && !commitmentMeta[c.id]?.block && !c.done && !completions[c.id]) n++
-    for (const o of recurringOccurrencesForDate(recurringTasksEnriched, date, recurringExceptions)) {
+    for (const o of recurringOccurrencesForDate(recurringTasksEnriched, date, scheduleExceptions)) {
       if (o._time || o.block || removed.has(o.id) || completions[`${date}_${o.id}`]) continue
       n++
     }
     return n
-  }, [commitments, commitmentMeta, recurringTasksEnriched, recurringExceptions, completions, dayEditsVer])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [commitments, commitmentMeta, recurringTasksEnriched, scheduleExceptions, completions, dayEditsVer])   // eslint-disable-line react-hooks/exhaustive-deps
   const locReview = useMemo(() => {
     if (loading || !placeEventsRead) return []
     const tasks = [dayKey(medNow - 86400000), dayKey(medNow)].flatMap(locatedTasksOn)
@@ -1383,7 +1384,7 @@ export default function App() {
     const occ = []
     for (let d = 1; d <= 21; d++) {
       const date = dayKey(medNow - d * 86400000)
-      for (const o of recurringOccurrencesForDate(recurringTasksEnriched, date, recurringExceptions)) {
+      for (const o of recurringOccurrencesForDate(recurringTasksEnriched, date, scheduleExceptions)) {
         if (o.location || o.block || !o._time || suggestNo[o.id]) continue
         const [y, m, dd] = date.split('-').map(Number), [h, mi] = o._time.split(':').map(Number)
         const startMs = new Date(y, m - 1, dd, h, mi).getTime()
@@ -1391,7 +1392,7 @@ export default function App() {
       }
     }
     return suggestTaskPlaces(occ, places, locEvidence, { now: medNow })
-  }, [loading, placeList, recurringTasksEnriched, recurringExceptions, suggestNo, locEvidence, medNow])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loading, placeList, recurringTasksEnriched, scheduleExceptions, suggestNo, locEvidence, medNow])   // eslint-disable-line react-hooks/exhaustive-deps
 
   // How many open tasks carry a place — shown in Settings so the user can see
   // whether location arrivals have anything to act on.
@@ -1506,7 +1507,7 @@ export default function App() {
       const commits = commitments
         .filter(c => !c.done && commitmentMeta[c.id]?.location?.autoStart && !commitmentMeta[c.id]?.startedAt)
         .map(c => ({ id: c.id, name: c.text, location: commitmentMeta[c.id].location }))
-      const recs = recurringOccurrencesForDate(recurringTasksEnriched, today, recurringExceptions)
+      const recs = recurringOccurrencesForDate(recurringTasksEnriched, today, scheduleExceptions)
         .filter(o => o.location?.autoStart && !completions[`${today}_${o.id}`] && !occStartedAll[occKey(o.id, today)])
         .map(o => ({ id: 'occ:' + occKey(o.id, today), name: o.title || o.text || 'Task', location: o.location }))
       return [...commits, ...recs]
@@ -1517,7 +1518,7 @@ export default function App() {
       const commits = commitments
         .filter(c => { const m = commitmentMeta[c.id]; return m?.block && m.location?.autoStart && m.startedAt && !m.endedAt })
         .map(c => ({ id: c.id, name: c.text, location: commitmentMeta[c.id].location }))
-      const recs = recurringOccurrencesForDate(recurringTasksEnriched, today, recurringExceptions)
+      const recs = recurringOccurrencesForDate(recurringTasksEnriched, today, scheduleExceptions)
         .filter(o => o.block && o.location?.autoStart && occStartedAll[occKey(o.id, today)] && !occEndedAll[occKey(o.id, today)])
         .map(o => ({ id: 'occ:' + occKey(o.id, today), name: o.title || o.text || 'Block', location: o.location }))
       return [...commits, ...recs]
@@ -1567,7 +1568,7 @@ export default function App() {
       onError: (err) => console.warn('[Bloom] location arrival watch:', err && (err.message || err.code)),
     })
     return stop
-  }, [loading, placeEventsRead, commitments, commitmentMeta, recurringTasksEnriched, recurringExceptions, completions, occStartedAll, occEndedAll])
+  }, [loading, placeEventsRead, commitments, commitmentMeta, recurringTasksEnriched, scheduleExceptions, completions, occStartedAll, occEndedAll])
 
   // Remember where you spend time (only while Bloom is open, only on this
   // device) so the assistant can answer "how long was I at work?". Task places
@@ -2068,7 +2069,13 @@ export default function App() {
       recordTask({ id: created.id, text: created.text, date: created.date, durationMins: created.durationMins },
         (Array.isArray(cats) && cats.length) ? cats : (core.cat ? [core.cat] : []), recordValues || {})
       return created
-    } catch (e) { if (opts.quietError) console.error(e); else reportSaveError(e); return false }
+    } catch (e) {
+      if (opts.inlineConflict && isCommitmentIdConflict(e)) throw e
+      if (opts.quietError) console.error(e)
+      else if (isCommitmentIdConflict(e)) alert('Bloom found another task with this ID. The existing task was not changed. Your new changes were not saved.')
+      else reportSaveError(e)
+      return false
+    }
   }, [])
 
   // ── Imported-event adoptions ─────────────────────────────────
@@ -2622,7 +2629,7 @@ export default function App() {
     for (const c of commitments) if (c.done && !(c.id in completions)) { if (out === completions) out = { ...completions }; out[c.id] = true }
     return out
   }, [completions, commitments])
-  const planVer = useMemo(() => ({}), [commitments, commitmentMeta, recurringTaskRows, recurringMeta, recurringExceptions, completions, categories, dayEditsVer, lifelogVer])   // eslint-disable-line react-hooks/exhaustive-deps
+  const planVer = useMemo(() => ({}), [commitments, commitmentMeta, recurringTaskRows, recurringMeta, scheduleExceptions, completions, categories, dayEditsVer, lifelogVer])   // eslint-disable-line react-hooks/exhaustive-deps
   // Where a search result for a page or a setting takes you (lib/appMap.js).
   const goToPlace = (go) => {
     if (!go) return
@@ -3009,7 +3016,7 @@ export default function App() {
     // Unified recurring schedule — the rule-enriched templates, the synced skip
     // map, and the operations Today/Week/Calendar share so all three stay in sync.
     recurringTasks: recurringTasksEnriched,
-    recurringExceptions,
+    recurringExceptions: scheduleExceptions,
     occStarted: occStartedAll,
     // Check-ins and place visits have loaded, so Work reads as located if you checked in.
     placesReady: !loading && placeEventsRead,
