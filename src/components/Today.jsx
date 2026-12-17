@@ -637,7 +637,7 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
 //  • active — now is inside it: the time counts down to what's LEFT.
 //  • past   — now is beyond it (or a past day): it becomes "Took a/an X break",
 //    muted, no Add Task (the moment has gone by with nothing scheduled).
-function GapRow({ quiet = false, mins, phase = 'future', remaining = mins, spanMins = mins, prevColor, nextColor, routineTint, routineOpacity = 0.5, outerTints = null, veilBg = null, onAdd, onFill = null, onStartNow = null, startLabel = '', offers = [], onOffer = null }) {
+function GapRow({ quiet = false, mins, phase = 'future', remaining = mins, spanMins = mins, prevColor, nextColor, routineTint, routineOpacity = 0.5, outerTints = null, veilBg = null, onAdd, onFill = null, onLogGap = null, onStartNow = null, startLabel = '', offers = [], onOffer = null }) {
   // Proportional to real clock time, on the same scale as tasks and bands.
   // `spanMins` is the part of the break this row stands for: a running break
   // is drawn as two rows — the stretch already gone above "now", the time
@@ -666,6 +666,16 @@ function GapRow({ quiet = false, mins, phase = 'future', remaining = mins, spanM
   // While a break is actually running, offer to pull the upcoming task forward
   // and start it now instead of waiting out the rest of the gap.
   const showStart = isActive && !!onStartNow
+  const logButton = onLogGap && (
+    <button type="button" data-testid="gap-log" onClick={onLogGap}
+      style={{ fontSize:12, padding:'7px 12px', borderRadius:18, border:'1px solid var(--border)', background:'var(--surface, white)', color:'var(--teal)', fontWeight:700, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
+      {isPast ? 'Log what happened' : 'Log time so far'}
+    </button>
+  )
+  const loggableDuration = onLogGap
+    ? <button type="button" onClick={onLogGap} aria-label={isActive ? `${durLabel} left. Log time so far` : `${durLabel} break. Log time so far`}
+        style={{ border:'none', background:'none', padding:'6px 2px', margin:'-6px -2px', font:'inherit', fontWeight:700, color:'var(--teal)', textDecoration:'underline', cursor:'pointer' }}>{durLabel}</button>
+    : <b style={{ color:'var(--teal)' }}>{durLabel}</b>
   const startBtn = (label) => (
     <button onClick={onStartNow}
       title={startLabel ? `Start “${startLabel}” now` : 'Start the next task now'}
@@ -690,16 +700,19 @@ function GapRow({ quiet = false, mins, phase = 'future', remaining = mins, spanM
         <div style={{ width:3, minHeight:h, borderRadius:3, background:`linear-gradient(to bottom, ${top}, ${bot})`, WebkitMask:dashMask, mask:dashMask }} />
       </div>
       {isElapsed ? null : isPast ? (
-        /* A gone-by break can be claimed after the fact: tap its length and
+        <div style={{ flex:1, minWidth:0, display:'flex', flexWrap:'wrap', gap:4, alignItems:'center' }}>
+        {/* A gone-by break can be claimed after the fact: tap its length and
            say what that time actually was (a bus ride, a call). It opens the
            add sheet on that stretch, with your premade tasks, and saves it as
-           done. Only the number is the button, and nothing asks you to. */
-        <div data-testid="past-gap" style={{ flex:1, minWidth:0, paddingLeft:10, display:'flex', alignItems:'center', gap:7 }}>
+           done. Logging a feeling stays a separate action. */}
+        <div data-testid="past-gap" style={{ minWidth:0, paddingLeft:10, display:'flex', alignItems:'center', gap:7 }}>
           <span style={{ display:'flex', flexShrink:0 }}><Icon value="glyph:clock" size={15} color="#9AA6B2" /></span>
           <span style={{ fontSize:12.5, color:'var(--muted)', whiteSpace:'nowrap' }}>Took {artForMins(mins)} {onFill
             ? <button type="button" data-testid="past-gap-fill" onClick={onFill} aria-label={`Say what this ${durLabel} was`}
                 style={{ border:'none', background:'none', padding:'6px 2px', margin:'-6px -2px', font:'inherit', fontWeight:700, color:'inherit', cursor:'pointer' }}>{durLabel}</button>
             : <b>{durLabel}</b>} break</span>
+        </div>
+        {logButton}
         </div>
       ) : compact ? (
         <div style={{ flex:1, minWidth:0, paddingLeft:10, display:'flex', alignItems:'center', gap:8, flexWrap:'wrap' }}>
@@ -707,11 +720,12 @@ function GapRow({ quiet = false, mins, phase = 'future', remaining = mins, spanM
             <span style={{ display:'flex', flexShrink:0 }}><Icon value="glyph:clock" size={15} color="#9AA6B2" /></span>
             <span style={{ fontSize:12.5, color:'var(--muted)', whiteSpace:'nowrap' }}>
               {isActive
-                ? <><b style={{ color:'var(--teal)' }}>{durLabel}</b> left in your break</>
-                : <>Take {artForMins(mins)} <b style={{ color:'var(--teal)' }}>{durLabel}</b> break</>}
+                ? <>{loggableDuration} left in your break</>
+                : <>Take {artForMins(mins)} {loggableDuration} break</>}
             </span>
           </span>
           {showStart && startBtn('Start now')}
+          {logButton}
         </div>
       ) : (
         <div style={{ flex:1, minWidth:0, paddingLeft:8, paddingTop:4 }}>
@@ -719,11 +733,12 @@ function GapRow({ quiet = false, mins, phase = 'future', remaining = mins, spanM
             <span style={{ display:'flex', flexShrink:0 }}><Icon value="glyph:clock" size={16} color="#9AA6B2" /></span>
             <span style={{ fontSize:13, color:'var(--muted)' }}>
               {isActive
-                ? (quiet ? <><b style={{ color:'var(--teal)' }}>{durLabel}</b> until the next task</> : <><b style={{ color:'var(--teal)' }}>{durLabel}</b> left — start early or fill it?</>)
-                : <>Do something during this <b style={{ color:'var(--teal)' }}>{durLabel}</b> break?</>}
+                ? (quiet ? <>{loggableDuration} until the next task</> : <>{loggableDuration} left — start early or fill it?</>)
+                : <>Do something during this {loggableDuration} break?</>}
             </span>
           </div>
           <div style={{ display:'flex', flexWrap:'wrap', gap:8 }}>
+            {logButton}
             {showStart && startBtn(startLabel ? `Start “${startLabel}” now` : 'Start now')}
             <button onClick={onAdd}
               style={{ display:'inline-flex', alignItems:'center', gap:5, fontSize:12, padding:'6px 14px', borderRadius:18, border:'none', background:'#E7F3F6', color:'var(--teal)', fontWeight:600, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
@@ -1550,6 +1565,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // navigates to any day. "Now" logic (the progress marker, current/overdue,
   // start-now) only applies when we're actually looking at today.
   const [viewDate,    setViewDate]    = useState(today)
+  const [gapMoment, setGapMoment] = useState(null)
   const timelineRoot = useRef(null)
   const sendingCutToInbox = useRef(new Set())
   const [nowJump, setNowJump] = useState(0)
@@ -4916,7 +4932,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           rules={wlRules} absence={wlAbsence} onResolveAbsence={onResolveAbsence}
           countWaiting={(keys) => unfinishedOn(keys).length} onReleaseDays={releaseDays}
           media={{ sessions: appUse, plays, stops: placeStops, feels: songFeels, onRate: rateSong }} bedtime={bedtime} facts={isToday && lateFacts ? lateFacts : railFacts}
-          dateKey={viewDate} isToday={isToday} />
+          dateKey={viewDate} isToday={isToday} gapMoment={gapMoment} />
       )}
       {/* Structured-style header: big date + week strip + progress bar */}
       <WeekStrip
@@ -5200,6 +5216,12 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           } else if (isPastDay) {
             phase = 'past'
           }
+          // A schedule gap is only a suggested clock window, not evidence of
+          // what happened. Let the user log the elapsed portion explicitly.
+          const elapsedEnd = isPastDay ? gapEnd : isToday ? Math.min(now, gapEnd) : gapStart
+          const logGap = persistWlCheckins && !cur.running && elapsedEnd >= gapStart + 1 && minsToHHMM(elapsedEnd) !== minsToHHMM(gapStart)
+            ? () => setGapMoment({ dateKey, start: minsToHHMM(gapStart), end: minsToHHMM(elapsedEnd) })
+            : null
           // While the break is live, let the upcoming task be pulled forward and
           // started now — but only a real, movable, still-open timed task.
           // While a task with no end time is running, the free time after it
@@ -5219,7 +5241,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
               <NowMarker key={'now-gap-'+gapStart} now={now} bandTint={tint || null} bandOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : BLOCK_FILM_OPACITY} outerTints={outerTintsOf(holder)} />,
               <GapRow key={'gap-'+cur.end+'-'+startMins} mins={g} phase={phase} remaining={remaining} spanMins={remaining}
                 prevColor={cur.color} nextColor={nextColor}
-                routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} onAdd={()=>addInGap(gapStart, gapEnd)} onFill={()=>fillGap(gapStart, gapEnd)}
+                routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} onAdd={()=>addInGap(gapStart, gapEnd)} onFill={()=>fillGap(gapStart, gapEnd)} onLogGap={logGap}
                 offers={phase !== 'past' && !quiet ? gapOffers : []} quiet={quiet} onOffer={(t)=>updateCommitment(t.id, { time: minsToHHMM(phase === 'active' ? now : gapStart) })}
                 onStartNow={canStart ? ()=>handleShiftToNow(upcoming) : null}
                 startLabel={upcoming ? (upcoming.title || stripTimePrefix(upcoming.label)) : ''} />,
@@ -5227,7 +5249,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           }
           return <GapRow key={'gap-'+cur.end+'-'+startMins} mins={g} phase={phase} remaining={remaining}
             prevColor={cur.color} nextColor={nextColor}
-            routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} onAdd={()=>addInGap(gapStart, gapEnd)} onFill={()=>fillGap(gapStart, gapEnd)}
+            routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} onAdd={()=>addInGap(gapStart, gapEnd)} onFill={()=>fillGap(gapStart, gapEnd)} onLogGap={logGap}
                 offers={phase !== 'past' && !quiet ? gapOffers : []} quiet={quiet} onOffer={(t)=>updateCommitment(t.id, { time: minsToHHMM(phase === 'active' ? now : gapStart) })}
             onStartNow={canStart ? ()=>handleShiftToNow(upcoming) : null}
             startLabel={upcoming ? (upcoming.title || stripTimePrefix(upcoming.label)) : ''} />

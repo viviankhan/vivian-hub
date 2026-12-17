@@ -53,6 +53,8 @@ jobs:
         if: always()
       - run: node tests/bodyPrompt.browser.test.mjs
         if: always()
+      - run: node tests/pastGap.browser.test.mjs
+        if: always()
       - run: node tests/justAnswered.browser.test.mjs
         if: always()
 

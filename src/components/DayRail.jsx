@@ -160,6 +160,7 @@ export default function DayRail({
   dateKey = dayKey(), isToday = true,
   media = null,
   facts = null,     // today's timeline as the blob tells it: { done, open, current, next } (lib/blobSays.js)
+  gapMoment = null,
   bedtime = null,   // { due, start } while tonight's goodnight is waiting to be started (components/Mind.jsx)
 }) {
   // The day this rail represents. Today is interactive (the blob logs new
@@ -344,6 +345,15 @@ export default function DayRail({
   // the past counts: there is nothing to log about an hour that hasn't come.
   const [lineHold, setLineHold] = useState(null)   // { y, min, y2, min2 } in viewport px while held
   const [preset, setPreset] = useState(null)       // { start, end } handed to the sheet a hold opened
+  // The timeline's explicit gap action opens the same manual logger, with
+  // the elapsed start/end and no invented mood or activity.
+  useEffect(() => {
+    if (!gapMoment || gapMoment.dateKey !== dateKey) return
+    setMenu(false); setMoodDetail(null)
+    setPreset({ start: gapMoment.start, end: gapMoment.end, fromGap: true })
+    setSheet('mood')
+  }, [gapMoment]) // a new tap, not a change of the viewed day, opens it
+
   const live = useRef({})
   live.current = { nowMs, dayStartMs, isToday, busy: !!(menu || sheet || moodDetail) }
   useEffect(() => {
@@ -554,7 +564,7 @@ export default function DayRail({
       else if (todayMoments.length === 0) persistGame(applyCheckIn(game, { key: today, hasReflection: entry.note.length > 0 }).game)
       else if (todayMoments.length < 5) persistGame(awardPetals(game, 3))
     }
-    setSheet(null); setMenu(false)
+    setSheet(null); setMenu(false); setPreset(null)
   }
   // Mint a condition from the catch-up sheet and hand it straight back, so a
   // word you had to invent for what you were carrying is usable in the same
@@ -623,7 +633,7 @@ export default function DayRail({
         end: times.end ? atTimeOn(today, times.end) : null,
         note: (note || '').trim(), photos: ids, intensity,
       }))
-      setSheet(null); setMenu(false)
+      setSheet(null); setMenu(false); setPreset(null)
       return
     }
     let next = startEpisode(episodes, effectId)
@@ -974,9 +984,9 @@ export default function DayRail({
               </div>
             </div>
           )}
-          {sheet === 'mood' && <MomentSheet onClose={closeAll} onLog={logMoment}
+          {sheet === 'mood' && <MomentSheet key={preset ? preset.start + '/' + preset.end + '/' + !!preset.fromGap : 'manual'} onClose={closeAll} onLog={logMoment}
             timed={preset ? true : timed} isToday={isToday} dayName={dayLabel(dateKey)}
-            initialStart={preset?.start} initialEnd={preset?.end}
+            initialStart={preset?.start} initialEnd={preset?.end} fromGap={!!preset?.fromGap}
             emotions={emotionOptions} onAddEmotion={addEmotion} onDeleteEmotion={deleteEmotion}
             effects={effectList} episodes={episodes} byId={byId}
             onEndEffect={(id) => endStatus(id, false)} onAddEffect={addEffect} onDeleteEffect={deleteEffect} />}
@@ -1095,11 +1105,11 @@ export function momentValues(draft = emptyMoment) {
 
 export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options = [], onAddEmotion, onDeleteEmotion,
   effects = [], episodes = [], byId, onEndEffect, onAddEffect, onDeleteEffect, inSheet = false,
-  initialStart = '', initialEnd = '', draft: controlledDraft, onDraftChange, retrospective = false }) {
+  initialStart = '', initialEnd = '', draft: controlledDraft, onDraftChange, retrospective = false, fromGap = false }) {
   const [start, setStart] = useState(() => initialStart || nowHHMM())
   const [end, setEnd] = useState(initialEnd || '')
   const [localDraft, setLocalDraft] = useState(emptyMoment)
-  const [noting, setNoting] = useState(!!controlledDraft?.note)
+  const [noting, setNoting] = useState(!!controlledDraft?.note || fromGap)
   const values = controlledDraft ?? localDraft
   const change = (patch) => (onDraftChange ?? setLocalDraft)(prev => ({ ...prev, ...patch }))
   const { mood, fine, health, energy, emotions, note, photos, pick, intensity, fxNote, fxPhotos } = { ...emptyMoment, ...values }
@@ -1196,7 +1206,7 @@ export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options 
           {!noting
             ? <button className="rail-addnote" data-testid="mood-why" onClick={() => setNoting(true)}>＋ Why? (optional)</button>
             : <>
-                <textarea className="rail-note" autoFocus placeholder="What's behind this feeling? (only if you want to)" value={note} onChange={e => change({ note: e.target.value })} rows={2} />
+                <textarea className="rail-note" autoFocus={!fromGap} placeholder={fromGap ? "What were you doing? (optional)" : "What's behind this feeling? (only if you want to)"} value={note} onChange={e => change({ note: e.target.value })} rows={2} />
                 <PhotoPicker photos={photos} onChange={photos => change({ photos })} label="Add a photo" />
               </>}
         </>
