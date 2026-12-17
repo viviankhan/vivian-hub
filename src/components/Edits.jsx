@@ -5,6 +5,13 @@
 const EDIT_LOG = [
   {
     date: '2026-12-17',
+    summary: 'Pause block-part edits to protect the schedule',
+    changes: [
+      'Existing parts are kept, but Bloom does not apply or edit them while a part can still land over a fixed appointment or disagree with Calendar.',
+    ],
+  },
+  {
+    date: '2026-12-17',
     summary: 'Parts in a block are back on',
     changes: [
       'Add a part is back in a block’s menu. Parts sit back to back inside the block, in your order.',
@@ -25,9 +32,17 @@ const EDIT_LOG = [
     summary: 'Hold to delete in Saved tasks and Inbox tasks',
     changes: [
       'Hold any saved task, preset, Inbox task or part for a moment and × marks show on all of them. Tap × to delete without opening it. Tap Done when you finish.',
-      'Each delete has an Undo.',
+      'Removing an automatically saved preset asks first. Today and After work tasks still open for scheduling; the picker does not delete those tasks.',
       'Saved tasks show their category color instead of grey.',
       'Repeating tasks you keep ticking over several days show up in Saved tasks, without sleep or duplicates.',
+    ],
+  },
+  {
+    date: '2026-12-17',
+    summary: 'Count unchecked tasks after their time ends',
+    changes: [
+      'Insights counts an unchecked scheduled task as missed after its time ends. It still shows which tasks you marked yourself and which the clock checked off.',
+      'The mood comparison uses explicit task outcomes. Bloom does not create completion or missed-task notes for unchecked tasks.',
     ],
   },
   {

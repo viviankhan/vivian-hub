@@ -21,7 +21,7 @@ export function taskMoodPattern(patterns, checkins, { today, now = Date.now() } 
   // A recurring series is the unit; multiple different tasks with the same
   // title are never grouped. Sort each side's dates once and exclude ambiguity.
   for (const p of patterns || []) {
-    const missed = new Set((p.missedDates || []).filter(d => d < today))
+    const missed = new Set((p.markedMissedDates || []).filter(d => d < today))
     const done = new Set((p.doneDates || []).filter(d => d < today))
     for (const d of [...missed]) if (done.has(d)) { missed.delete(d); done.delete(d) }
     const paired = days => [...days].filter(d => averages.has(d)).sort()

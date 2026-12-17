@@ -22,6 +22,7 @@ let held = null, holdFirst = true, autoWrites = 0, wrongOwner = 0
 const FOREIGN = "00000000-0000-4000-8000-0000000000bb"
 const premature = []
 const alerts = []
+let declineNextRemoval = false
 const PK = { kv_store: ['user_id','key'], task_completions: ['storage_key'], scheduled_pushes: ['device_id', 'tag'] }
 const table = t => (db.tables[t] ||= [])
 const b64u = o => Buffer.from(JSON.stringify(o)).toString('base64url')
@@ -143,7 +144,11 @@ try {
   const page = await ctx.newPage()
   page.setDefaultTimeout(10000)
   page.on('pageerror', e => errors.push(String(e)))
-  page.on('dialog', d => { alerts.push(d.message()); d.type()==='confirm' ? d.accept() : d.dismiss() })
+  page.on('dialog', d => {
+    alerts.push(d.message())
+    if (d.type() === 'confirm' && declineNextRemoval) { declineNextRemoval = false; return d.dismiss() }
+    return d.type() === 'confirm' ? d.accept() : d.dismiss()
+  })
   await page.clock.install({ time:new Date(DAY+'T12:45:00-06:00') })
   await page.goto(ORIGIN + BASE + '__seed')
   await page.evaluate(({ session, UID, EMAIL }) => {
@@ -185,8 +190,14 @@ try {
   await page.evaluate(() => { delete navigator.onLine; window.dispatchEvent(new Event('online')) })
   await scheduler.getByRole('button',{name:'Cancel',exact:true}).click()
   await saved.getByRole('button',{name:'Actions for Evening journal',exact:true}).click()
-  await saved.getByRole('button',{name:'Remove Evening journal',exact:true}).click()
+  const removePreset = saved.getByRole('button',{name:'Remove Evening journal',exact:true})
+  declineNextRemoval = true
+  await removePreset.click()
+  ok('canceling removal preserves the generated row', own()?.status === 'saved' && await removePreset.isVisible())
+  await removePreset.click()
   await saved.getByText('Evening journal',{exact:true}).waitFor({state:'hidden'})
+  ok('generated removal does not offer an unguarded remote-overwriting Undo',
+    !(await page.getByTestId('undo-toast').getByText(/Evening journal/).count()))
   ok('confirmed picker deletion stores tombstone instead of deleting the key', own()?.status==='dismissed' && (await names()).join()==='Already saved')
   await page.reload({ waitUntil:'networkidle' })
   await openSaved()

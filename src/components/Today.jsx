@@ -9,6 +9,7 @@ import { seriesTasksForAssistant, seriesActionEffect, parseOccTaskId } from '../
 import TaskSchedule from './TaskSchedule.jsx'
 import { Icon, InlineIcon } from './IconPicker.jsx'
 import SavedTasks from './SavedTasks.jsx'
+import { publishInsightExclusions } from '../lib/insightSchedule.js'
 import { useInboxTasks, inboxActions, publishTakenOff, takenOffEntry } from '../lib/inboxTasks.js'
 import { iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
 import { bloomBurst } from '../lib/bloom.js'
@@ -1688,6 +1689,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const persistFocusPauses = (next) => {
     setFocusPauses(next)
     try { localStorage.setItem('bloom_focus_pauses', JSON.stringify(next)) } catch {}
+    try { window.dispatchEvent(new Event('bloom-day-edits')) } catch {}
   }
   const pauseKeyFor = (task) => `${dateKey}:${task.id}`
   const [addingTask,  setAddingTask]  = useState(false)
@@ -2861,6 +2863,13 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // in the Off work card rather than sitting on the timeline as if it happened.
   const holdingEvening = (!!workBlock?.stillThere || leftLate) && now >= eveningFrom && !offWorkHidden && eveningTasks.length > 0
   const heldIds = new Set(holdingEvening ? eveningTasks.map(t => t.id) : [])
+  const insightExclusions = JSON.stringify([...new Set([...cutIds, ...heldIds])].sort())
+  const insightStepEnds = JSON.stringify(timedSorted
+    .filter(t => Number.isFinite(t._setDur) && Number.isFinite(t._dur) && !t._slot)
+    .map(t => [t.id, dayStartMs + t._mins * 60000, t._setDur, dayStartMs + (t._mins + t._dur) * 60000]))
+  useEffect(() => {
+    if (isToday) publishInsightExclusions(dateKey, JSON.parse(insightExclusions), JSON.parse(insightStepEnds))
+  }, [isToday, dateKey, insightExclusions, insightStepEnds])
 
   const tasksWithStatus = allTasks
     .filter(t=>!deleted.includes(t.id) && !heldIds.has(t.id))
@@ -3336,7 +3345,14 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     if (!fromFocus && entry.reuse === 'pending') setNestedReuse({ taskId: task.id, day: dateKey, entries: [entry] })
     return id
   }
-  const closeFocus = (task) => {
+  const closeFocus = (task, { ended = false } = {}) => {
+    if (!ended && task) {
+      const key = pauseKeyFor(task)
+      const cur = focusPauses[key]
+      if (cur?.pausedAt && cur.closedAt == null) {
+        persistFocusPauses({ ...focusPauses, [key]:{ ...cur, closedAt:Date.now() } })
+      }
+    }
     setFocusTask(null)
     if (!task?.isRecurring || task.isCommitment) return
     const entries = pendingNestedSteps(stepTimes.subs[task.id], dateKey)
@@ -4447,6 +4463,11 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         try { localStorage.setItem(focusStartKey, JSON.stringify([...seen, task.id])) } catch {}
       }
     }
+    const key = pauseKeyFor(task)
+    const cur = focusPauses[key]
+    if (cur?.pausedAt && cur.closedAt != null) {
+      persistFocusPauses({ ...focusPauses, [key]:{ ...cur, closedAt:null } })
+    }
     setFocusTask(task)
   }
 
@@ -4552,7 +4573,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     }
     const key = pauseKeyFor(task)
     if (focusPauses[key]) { const n = { ...focusPauses }; delete n[key]; persistFocusPauses(n) }
-    closeFocus(task)
+    closeFocus(task, { ended:true })
   }
 
   // New items are real commitments dated today, so they show on the Calendar
@@ -5769,7 +5790,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           onMins={(pid, m) => edit(l => setPartMins(l, pid, m))}
           onClose={() => setPartsSheet(null)} />
       })()}
-      {savedOpen && <SavedTasks initialDate={dateKey} templates={taskTemplates} onClose={()=>setSavedOpen(false)} onUpdate={updateTaskTemplate} onDelete={deleteTaskTemplate} onDeleteTask={deleteCommitment}
+      {savedOpen && <SavedTasks initialDate={dateKey} templates={taskTemplates} onClose={()=>setSavedOpen(false)} onUpdate={updateTaskTemplate} onDelete={deleteTaskTemplate}
         onAdd={addTaskTemplate} categories={categories}
         unscheduled={isToday ? anytimeTasks.filter(t => t.isCommitment && !effectiveDone(t)) : []}
         afterWork={isToday ? parkedToday.filter(c => !c.done) : []}

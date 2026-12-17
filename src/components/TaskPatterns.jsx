@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { recordedTaskPatterns } from '../lib/taskOutcomes.js'
 import { taskMoodPattern } from '../lib/taskMoodPattern.js'
 import { dayKey, dayKeysBetween, keyToDate } from '../lib/wellness.js'
@@ -7,48 +7,62 @@ const fmtDay = key => keyToDate(key).toLocaleDateString('en-US', { month: 'short
 const showDates = keys => keys.map(fmtDay).join(', ')
 
 export default function TaskPatterns({ scheduledOn, from, to, checkins = [] }) {
-  const { patterns, observed, unknown } = useMemo(() => {
-    const days = Object.fromEntries(dayKeysBetween(from, to).map(d => [d, scheduledOn(d)]))
-    return recordedTaskPatterns(days)
-  }, [scheduledOn, from, to])
-  const today = dayKey()
-  const comparison = useMemo(() => taskMoodPattern(patterns, checkins, { today }), [patterns, checkins, today])
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 15000)
+    return () => clearInterval(timer)
+  }, [])
+  const dates = useMemo(() => dayKeysBetween(from, to), [from, to])
+  const days = useMemo(() => Object.fromEntries(dates.map(d => [d, scheduledOn(d, {forInsights:true})])), [scheduledOn, dates])
+  const { patterns, totals, oneOffMisses } = useMemo(() => recordedTaskPatterns(days, { now }), [days, now])
+  const { marked, unchecked, done, auto, ambiguous } = totals
+  const today = dayKey(new Date(now))
+  const comparison = useMemo(() => taskMoodPattern(patterns, checkins, { today, now }), [patterns, checkins, today, now])
   return (
     <section className="in-card task-patterns" aria-labelledby="task-patterns-title">
       <div className="task-patterns-kicker">Task records</div>
       <h2 id="task-patterns-title">What keeps getting missed?</h2>
       <p className="task-patterns-intro">
-        Bloom looks for three or more days when you marked the same repeating task “Didn’t get to it.” Unchecked tasks and automatic checkmarks don’t count as recorded outcomes.
+        Once its scheduled time has ended, an unchecked task counts as missed. Bloom shows repeating patterns after three missed dates and separates unchecked tasks from those you marked missed.
       </p>
       <p className="task-patterns-coverage" data-testid="task-patterns-coverage">
-        {observed} recorded {observed === 1 ? 'outcome' : 'outcomes'} · {unknown} without a confirmed outcome
+        {marked + unchecked} missed ({marked} marked, {unchecked} unchecked) · {done} checked off · {auto} auto-checked
+        {!!ambiguous && <> · {ambiguous} with conflicting records</>}
       </p>
-      {!comparison && patterns.length > 0 && dayKeysBetween(from, to).length < 10 &&
+      {!comparison && patterns.length > 0 && dates.length < 10 &&
         <p className="task-patterns-empty">Choose 30 days to see whether there are enough logged moods to compare.</p>}
       {comparison && <details className="task-pattern-row" data-testid="task-mood-pattern">
         <summary>
           <b>{comparison.title}: logged mood</b>
-          <span>Compare finished and missed days</span>
+          <span>Compare checked-off and explicitly marked missed days</span>
         </summary>
         <div className="task-pattern-evidence">
-          <div><b>Recorded done:</b> {comparison.done.mean.toFixed(1)}/5 average mood, from {comparison.done.dates.length} of {comparison.done.recorded} days.</div>
+          <div><b>Checked off:</b> {comparison.done.mean.toFixed(1)}/5 average mood, from {comparison.done.dates.length} of {comparison.done.recorded} days.</div>
           <div><b>Marked missed:</b> {comparison.missed.mean.toFixed(1)}/5 average mood, from {comparison.missed.dates.length} of {comparison.missed.recorded} days.</div>
-          <p>Same-day check-ins on past days only. Days with no logged mood are excluded. Each day counts once.</p>
+          <p>Same-day check-ins on past days only. This comparison excludes unchecked tasks, automatic checkmarks and days with no logged mood. Each day counts once.</p>
           <p>This doesn’t tell us whether mood and the task affected each other, or what came first.</p>
         </div>
       </details>}
-      {patterns.length === 0 ? <p className="task-patterns-empty">No repeated misses recorded in this range yet.</p> :
+      {patterns.length === 0 ? <p className="task-patterns-empty">No repeated misses in this range yet.</p> :
         patterns.map(row => <details className="task-pattern-row" key={row.id} data-testid="task-pattern">
           <summary>
             <b>{row.title}</b>
-            <span>{row.missedDates.length} of {row.recorded} recorded outcomes marked missed</span>
+            <span>{row.missedDates.length} of {row.eligible} ended occurrences missed</span>
           </summary>
           <div className="task-pattern-evidence">
-            <div><b>Marked missed:</b> {showDates(row.missedDates)}</div>
-            {!!row.doneDates.length && <div><b>Recorded done:</b> {showDates(row.doneDates)}</div>}
-            {!!row.unknownDates.length && <div><b>Without a confirmed outcome:</b> {showDates(row.unknownDates)}</div>}
+            {!!row.markedMissedDates.length && <div><b>Marked missed:</b> {showDates(row.markedMissedDates)}</div>}
+            {!!row.uncheckedDates.length && <div><b>Unchecked when time ended:</b> {showDates(row.uncheckedDates)}</div>}
+            {!!row.doneDates.length && <div><b>Checked off:</b> {showDates(row.doneDates)}</div>}
+            {!!row.autoDates.length && <div><b>Auto-checked:</b> {showDates(row.autoDates)}</div>}
+            {!!row.unknownDates.length && <div><b>Excluded, conflicting records:</b> {showDates(row.unknownDates)}</div>}
           </div>
         </details>)}
+      {!!oneOffMisses.length && <details className="task-pattern-row" data-testid="task-one-offs">
+        <summary><b>One-off tasks missed</b><span>{oneOffMisses.length} in this range</span></summary>
+        <ul className="task-pattern-evidence">
+          {oneOffMisses.map(row => <li key={row.id + ':' + row.date}>{row.title}, {fmtDay(row.date)}: {row.type === 'marked' ? 'marked missed' : 'unchecked when time ended'}</li>)}
+        </ul>
+      </details>}
     </section>
   )
 }

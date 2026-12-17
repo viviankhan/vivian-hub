@@ -39,7 +39,29 @@ await page.evaluate(() => {
   for (const i of [1, 2, 3, 4, 5, 6]) notes[key(i) + '_r-b'] = { date: key(i), taskId: 'r-b', notDone: true }
   set('day_notes', notes)
   set('recurring_exceptions', { ['r-b@' + key(5)]: true })
-  set('commitments', [{ id: 'deferred:' + key(6) + ':r-b', text: 'Deferred meal', date: '2026-12-09', time: '07:35', durationMins: 15 }])
+  const repeats = JSON.parse(localStorage.getItem('vivian_recurring_tasks_v2'))
+  set('recurring_tasks_v2', [...repeats,{ id:'r-new', label:'09:00 — Recent repeat with early start', days:[], startDate:key(6), createdAt:key(0)+'T12:00:00' }])
+  const recurringMeta = JSON.parse(localStorage.getItem('vivian_recurring_meta'))
+  set('recurring_meta', {...recurringMeta,'r-new':{freq:'daily',durationMins:30}})
+  const one = (id, text, time) => ({ id, text, date:key(0), time, durationMins:15 })
+  set('commitments', [
+    { id: 'deferred:' + key(6) + ':r-b', text: 'Deferred meal', date: '2026-12-09', time: '07:35', durationMins: 15 },
+    one('call-back','Call back','09:10'),
+    one('automatic','Automatic check fixture','09:40'),
+    one('future','Future fixture','20:00'),
+    one('during','Still in progress','14:57'),
+    one('removed','Removed fixture','10:10'),
+    one('dismissed','Cut and dismissed fixture','11:05'),
+    one('moved','Shifted fixture','19:00'),
+    one('paused','Active paused Focus','12:00'),
+    one('split','Later split slot','12:40'),
+
+  ])
+  set('commitment_meta', { automatic:{autoComplete:true}, split:{extraSlots:[{time:'17:00',durationMins:30}]} })
+  set('deleted_' + key(0), ['removed'])
+  set('timeshift_' + key(0), { moved:11*60+40, 'split@1':14*60 })
+  localStorage.setItem('bloom_focus_pauses', JSON.stringify({ [key(0)+':paused']:{pausedAt:new Date(key(0)+'T12:05:00').getTime(),pauses:[]} }))
+  localStorage.setItem('bloom_off_dismissed_' + key(0), JSON.stringify(['dismissed']))
   // Yesterday Bloom predicted today's mood; today's average is about 2.2 so far (the 8 PM one has not happened).
   set('study', { since: key(11), predictions: { [key(1)]: [{ id: key(1) + ':mood', kind: 'mood', forDate: key(1), lo: 2.5, hi: 3.9, text: 'If you log a mood, it will average between 2.5 and 3.9.', basis: 'test' }, { id: key(1) + ':wake', kind: 'wake', forDate: key(1), lo: 400, hi: 460, text: 'You will first pick up your phone between 6:40 AM and 7:40 AM.', basis: 'test' }, { id: key(1) + ':slip', kind: 'slip', forDate: key(1), text: 'Old guess: a morning plan will not happen.', basis: 'test' }] } })
 })
@@ -53,12 +75,19 @@ ok('it states your mood, with what it rests on', found.some(t => /Your logged mo
 ok('and, with a week of records, when in the day it dips', found.some(t => /lowest in the mornings \(2\.2\) and highest in the evenings \(4\.1\)/.test(t)), JSON.stringify(found).slice(0, 600))
 ok('does not render old task guesses', !found.some(t => /plan that slips most|of what you plan/i.test(t)) && !/Old guess/.test(await text()))
 const pattern = page.getByTestId('task-pattern')
-ok('3 distinct explicit misses, denominator 4 excludes unknown/canceled/deferred', await pattern.count() === 1 && /Breakfast.*3 of 4 recorded outcomes marked missed/s.test(await pattern.innerText()), await pattern.allInnerTexts())
+ok('4 ended misses including unchecked, excluding canceled/deferred dates', await pattern.count() === 1 && /Breakfast.*4 of 5 ended occurrences missed/s.test(await pattern.innerText()), await pattern.allInnerTexts())
 await pattern.locator('summary').click()
-ok('expand reports three dates, confirmed done and unknown separately', /Marked missed: Dec 5, Dec 6, Dec 7[\s\S]*Recorded done: Dec 4[\s\S]*Without a confirmed outcome: Dec 8/.test(await pattern.innerText()), await pattern.innerText())
+ok('shows marked, unchecked and checked-off dates separately', /Marked missed: Dec 5, Dec 6, Dec 7[\s\S]*Unchecked when time ended: Dec 8[\s\S]*Checked off: Dec 4/.test(await pattern.innerText()), await pattern.innerText())
+const oneOff = page.getByTestId('task-one-offs')
+await oneOff.locator('summary').click()
+ok('only eligible one-off counts; paused Focus, final shifted slot, future, running, automatic and moved-out rows excluded', (await oneOff.locator('li').allInnerTexts()).join('') === 'Call back, Dec 8: unchecked when time ended', await oneOff.innerText())
+ok('new backdated repeat did not create historical misses', !(await pattern.allInnerTexts()).some(s => /Recent repeat/.test(s)))
+ok('total separates inferred misses and automatic checks', /5 missed \(3 marked, 2 unchecked\).*1 auto-checked/.test(await page.getByTestId('task-patterns-coverage').innerText()), await page.getByTestId('task-patterns-coverage').innerText())
+ok('inference does not create a missed or completion record', await page.evaluate(() => !Object.keys(JSON.parse(localStorage.getItem('vivian_day_notes') || '{}')).some(k=>k.endsWith('_call-back')) &&
+  !('call-back' in JSON.parse(localStorage.getItem('vivian_completions') || '{}'))))
 await page.getByRole('tab', { name: 'Custom…' }).click()
 await page.locator('.tf-custom input').first().fill('2026-12-07')
-ok('narrower dates with only one miss do not show a report', await pattern.count() === 0 && await page.getByText('No repeated misses recorded in this range yet.').isVisible())
+ok('narrower dates with two misses do not show a repeated pattern', await pattern.count() === 0 && await page.getByText('No repeated misses in this range yet.').isVisible())
 await page.getByRole('tab', { name: '7 days' }).click()
 ok('restoring the timeframe restores the evidence', await pattern.count() === 1)
 ok('no horizontal overflow at phone width', await page.locator('.task-patterns').evaluate(el => el.scrollWidth <= el.clientWidth + 1))
@@ -77,6 +106,21 @@ ok('Bloom asks you something', await qn.count() === 1, await text())
 const asked = await qn.locator('p').innerText()
 await qn.locator('.study-opts button').first().click(); await page.waitForTimeout(400)
 ok('your answer is kept and shown', /what you have told it/i.test(await text()) && Object.keys(JSON.parse(await page.evaluate(() => localStorage.getItem('vivian_study'))).answers || {}).length === 1 && !(await page.locator('[data-testid="study-question"] p').allInnerTexts()).includes(asked))
+// Crossing the scheduled end while this same screen remains open refreshes the outcome.
+await page.clock.fastForward(13 * 60 * 1000)
+const liveOneOff = page.getByTestId('task-one-offs')
+ok('unchecked active task becomes missed only after its scheduled end without a reload',
+  (await liveOneOff.locator('li').allTextContents()).some(line => /Still in progress.*unchecked/.test(line)), await liveOneOff.innerText())
+await page.evaluate(() => {
+  const pauses = JSON.parse(localStorage.getItem('bloom_focus_pauses'))
+  const key = Object.keys(pauses).find(k => k.endsWith(':paused'))
+  pauses[key].closedAt = Date.now()
+  localStorage.setItem('bloom_focus_pauses', JSON.stringify(pauses))
+  window.dispatchEvent(new Event('bloom-day-edits'))
+})
+ok('closing Focus makes the elapsed unchecked task eligible without resetting its pause history',
+  (await liveOneOff.locator('li').allTextContents()).some(line => /Active paused Focus.*unchecked/.test(line)))
+ok('split task stays ineligible before the final shifted segment', !(await liveOneOff.locator('li').allTextContents()).some(line => /Later split slot/.test(line)))
 // A second fixture: at least five distinct, past days on each side.
 await page.evaluate(() => {
   const keys = Array.from({length:14}, (_, i) => {
@@ -104,8 +148,27 @@ await page.getByRole('tab', { name:'30 days', exact:true }).click()
 await compare.locator('summary').click()
 const compared = await compare.innerText()
 ok('comparison gives both logged averages and evidence coverage', /4.0\/5 average mood, from 6 of 7 days/.test(compared) && /2.0\/5 average mood, from 6 of 7 days/.test(compared), compared)
-ok('comparison shows no private notes, and does not assert which caused the other', !/Private note/.test(compared) && /doesn’t tell us whether/.test(compared))
+ok('comparison filters unchecked and automatic outcomes, shows no private notes and does not assert causation', !/Private note/.test(compared) &&
+  /excludes unchecked tasks, automatic checkmarks/.test(compared) && /doesn’t tell us whether/.test(compared))
 ok('comparison fits at phone width', await compare.evaluate(el => el.scrollWidth <= el.clientWidth+1))
+// The current Timeline shortened a 60-minute plan to the five observed step
+// minutes; while still inside the nominal hour, Insights uses the shown end.
+await page.evaluate(() => {
+  const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+  const task = 'step-clock'
+  set('commitments', [{ id:task, date:'2026-12-08', time:'14:45', durationMins:60,
+    text:'Step-adjusted appointment' }])
+  set('commitment_meta', { [task]:{ fixed:false, subtasks:[{id:'warmup', text:'Warmup'}] } })
+  set('step_times', { runs:[{ task, day:'2026-12-07', step:'warmup', text:'Warmup', ms:300000, planMs:300000, at:Date.now() - 86400000 }], subs:{}, plans:{}, manualChecks:{} })
+})
+await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1000)
+for (let i = 0; i < 6 && await page.locator('.mind-scrim').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').last().click(); await page.waitForTimeout(400) }
+await page.locator('.nav-btn', { hasText:'Today' }).first().dispatchEvent('click')
+const stepClock = await page.locator('[data-task-row="step-clock"]').innerText()
+ok('Timeline renders the observed five-minute window', /2:45 – 2:50 PM \(5 min\)/.test(stepClock), stepClock)
+await page.locator('.nav-btn', { hasText:'Insights' }).first().dispatchEvent('click')
+ok('Insights uses that shortened window instead of the old nominal hour',
+  (await page.getByTestId('task-one-offs').locator('li').allTextContents()).some(line => /Step-adjusted appointment.*unchecked/.test(line)))
 await ctx.close(); await browser.close(); server.close()
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

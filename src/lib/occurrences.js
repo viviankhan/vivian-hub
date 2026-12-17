@@ -137,6 +137,7 @@ export function recurringOccurrence(task, dateStr) {
   return {
     id: task.id,
     recurringId: task.id,
+    createdAt: task.createdAt,
     date: dateStr,
     isRecurring: true,
     isCommitment: false,

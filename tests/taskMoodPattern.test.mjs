@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { taskMoodPattern } from '../src/lib/taskMoodPattern.js'
 const range = (first, len) => Array.from({length:len}, (_, i) => '2026-12-' + String(first+i).padStart(2,'0'))
 const missedDates = range(1,7), doneDates = range(8,8)
-const p = { id:'read', title:'Reading', missedDates, doneDates }
+const p = { id:'read', title:'Reading', markedMissedDates:missedDates, missedDates, doneDates }
 const c = (date, mood, fields = {}) => ({ id:date, date, ts:date+'T12:00:00Z', mood, ...fields })
 const high = doneDates.slice(0,5).map(date => c(date, 4))
 const low = missedDates.slice(0,5).map(date => c(date, 2))
@@ -19,8 +19,9 @@ assert.equal(compare([p], [...high, ...low.slice(0,4), {...low[4], ts:'not a dat
 assert.equal(compare([p], [...high, ...low.slice(0,4), {...low[4], ts:'2026-12-18T12:00:00Z'}]), null)
 assert.equal(compare([p], [...high, ...low.map(r => ({...r,mood:3.7}))]), null, 'suppress tiny difference')
 assert.equal(compare([p], [...high, ...low.map((r,i) => ({...r,mood:i === 0 ? 1 : 3.75}))]), null, 'one outlier must not create a finding')
-assert.equal(compare([{...p, missedDates:[...missedDates, doneDates[0]]}], checkins), null, 'ambiguous dates excluded')
+assert.equal(compare([{...p, markedMissedDates:[...missedDates, doneDates[0]]}], checkins), null, 'ambiguous dates excluded')
 assert.equal(compare([p], [...high, ...low, c(doneDates[0], 5, {id:'distinct'})]).done.mean, 4.1, 'one weight per day, even with multiple check-ins')
 assert.equal(compare([p], [...high, ...low, c(doneDates[0], 4)]).done.mean, 4, 'deduplicated check-in')
 assert.equal(compare([p,{...p,id:'stronger',missedDates:[...missedDates, '2026-12-16'],doneDates:[...doneDates.slice(0,5),'2026-12-17']}], checkins).id, 'read')
-console.log('taskMoodPattern: 15 checks passed')
+assert.equal(compare([{...p, markedMissedDates:missedDates.slice(0,4)}], checkins), null, 'unchecked dates do not enter the explicit comparison')
+console.log('taskMoodPattern: 16 checks passed')

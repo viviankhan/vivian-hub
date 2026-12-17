@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
-const DIST = fileURLToPath(new URL('../dist', import.meta.url)).replace(/\/$/, ''), BASE = '/bloom/'
+const DIST = process.env.BLOOM_TEST_DIST || fileURLToPath(new URL('../dist', import.meta.url)).replace(/\/$/, ''), BASE = '/bloom/'
 const TYPES = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css' }
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0]); if (!p.startsWith(BASE)) { res.writeHead(404); res.end(); return }
@@ -16,7 +16,7 @@ await new Promise(r => server.listen(4190, r))
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, args: ['--no-sandbox'] } : {})
 let pass = 0, fail = 0
 const ok = (n, c, x='') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, x) } }
-const ctx = await browser.newContext({ viewport:{width:430,height:1000}, serviceWorkers:'block' })
+const ctx = await browser.newContext({ viewport:{width:390,height:844}, hasTouch:true, isMobile:true, serviceWorkers:'block' })
 const page = await ctx.newPage()
 await page.clock.install({ time: new Date(2026, 11, 9, 16, 39) })
 await page.goto(`http://localhost:4190${BASE}`, { waitUntil:'networkidle' })
@@ -27,6 +27,7 @@ await page.evaluate(() => {
     { id:'c-move', text:'Call the clinic', date:'2026-12-09', time:'18:00', durationMins:10, cat:'', done:false },
   ])
   set('commitment_meta', { 'c-move': { description: 'Ask about the refill', fixed: true } }); set('recurring_tasks_v2', []); set('recurring_meta', {})
+  set('tracker_entries', [{ id:'e-c-u', taskId:'c-u', title:'Existing observation', notes:'Keep the recorded note' }])
   set('task_templates', [{ id:'tpl-bus', text:'Bus ride', durationMins:25, color:'#7FA8C9', subtasks:[{ text:'tap card' }] }, { id:'tpl-gym', text:'Climbing', durationMins:60 }])
 })
 await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
@@ -35,6 +36,26 @@ ok('the corner is the + and one more button, not a row of them', await page.loca
 const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('vivian_commitments')))
 await page.click('[data-testid="fab-more"]'); await page.waitForTimeout(200); await page.click('[data-testid="saved-open"]'); await page.waitForTimeout(400)
 const names = await page.$$eval('[data-testid="saved-row"] .saved-name', e => e.map(x => x.textContent))
+const dayRow = page.locator('[data-testid="saved-row"][data-kind="task"]', { hasText:'Call the pharmacy' })
+const ordinaryActions = page.getByRole('button', { name:'Actions for Bus ride', exact:true })
+await ordinaryActions.click()
+const removalOfDay = page.getByRole('button', { name:'Remove Call the pharmacy', exact:true })
+const exposed = await removalOfDay.count()
+if (exposed && process.env.BLOOM_REPRO_UNSAFE === '1') {
+  await removalOfDay.click()
+  await page.waitForTimeout(250)
+}
+ok('a real Today commitment never gets Remove even when preset removal mode is open',
+  await dayRow.isVisible() && exposed === 0)
+ok('the original commitment and its linked record remain intact',
+  (await stored()).some(c => c.id==='c-u' && c.date==='2026-12-09') &&
+  await page.evaluate(() => (JSON.parse(localStorage.getItem('vivian_tracker_entries') || '[]')).some(e => e.id==='e-c-u' && e.notes==='Keep the recorded note')))
+if (process.env.BLOOM_REPRO_UNSAFE === '1') {
+  await ctx.close(); await browser.close(); server.close()
+  process.exit(fail ? 1 : 0)
+}
+await page.getByRole('button', { name:'Done', exact:true }).click()
+
 ok('the button lists your saved tasks, and what on today has no time yet', JSON.stringify(names) === JSON.stringify(['Bus ride', 'Climbing', 'Call the pharmacy']), JSON.stringify(names))
 await page.locator('[data-testid="saved-row"]').first().click(); await page.waitForTimeout(300)
 const scheduler = page.getByTestId('task-schedule')

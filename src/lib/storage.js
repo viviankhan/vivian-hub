@@ -1078,18 +1078,6 @@ export async function suppressSavedRepeat(source, name = '') {
   if (error) throw failed('Could not remove the saved repeating task', error)
   return owner === kvUid ? value : null
 }
-// Undo of a delete: the copy is saved again, whatever its row says now.
-export async function restoreSavedRepeat(source, template) {
-  const owner = checkRepeatWrite()
-  const value = repeatPayload(source, template)
-  if (!USE_SUPABASE) {
-    saveLocalRepeatRows([...localRepeatRows().filter(r => r.source !== source), value])
-    return value
-  }
-  const { error } = await supabase.from('kv_store').upsert(repeatCloudRow(owner, value), { onConflict:'user_id,key' })
-  if (error) throw failed('Could not put the saved repeating task back', error)
-  return owner === kvUid ? value : null
-}
 export async function updateSavedRepeat(source, template) {
   const owner = checkRepeatWrite()
   const value = repeatPayload(source, template)
@@ -1767,7 +1755,7 @@ async function deleteEventUnrecorded(id) {
 function recurringTaskFromDb(row) {
   return {
     id: row.id, days: row.days || [], cat: row.cat, tag: row.cat,
-    startDate: row.start_date, endDate: row.end_date,
+    startDate: row.start_date, endDate: row.end_date, createdAt: row.created_at,
     label: row.label, note: row.note || '',
   }
 }

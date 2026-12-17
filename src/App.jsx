@@ -105,6 +105,7 @@ import { MedSkipSheet, MedCheckSheet, announceMedSkip } from './components/MedCa
 import { pendingMedChecks, dayKey } from './lib/medCheck.js'
 import { reviewLocatedTasks, lineUp, suggestTaskPlaces, DEFAULT_TASK_MINS } from './lib/locationCheck.js'
 import { loadInbox, inboxSnapshot, addToInbox, removeFromInbox, decide, INBOX_EVENT } from './lib/inbox.js'
+import { activeFocusPause, finalInsightEnd, observedInsightEnd, temporaryInsightExclusions } from './lib/insightSchedule.js'
 import { isInboxTask, publishInboxTasks } from './lib/inboxTasks.js'
 import { useTodoCatcher } from './lib/useTodoCatcher.js'
 import { inboxSinceOnChange, inboxCheer } from './lib/inboxWait.js'
@@ -1349,7 +1350,7 @@ export default function App() {
   // checks for "you missed this" and "you got there late" (components/Mind.jsx).
   // Meds are left out: they have their own "Did you take it?".
   const routineIdSet = useMemo(() => new Set((routines || []).map(r => r.id)), [routines])
-  const scheduledOn = useCallback((date) => {
+  const scheduledOn = useCallback((date, { forInsights = false } = {}) => {
     const at = (time) => { const [y, m, d] = date.split('-').map(Number); const [h, mi] = String(time).split(':').map(Number); return new Date(y, m - 1, d, h, mi || 0).getTime() }
     const readDay = (k, fb) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb } catch { return fb } }
     const catName = (id) => { const c = categories.find(x => x.id === id); return c ? (c.name || c.label || '') : '' }
@@ -1361,27 +1362,40 @@ export default function App() {
     const marked = (id) => note(id)?.notDone === true
     const deferredPrefix = 'deferred:' + date + ':'
     const deferred = new Set(commitments.filter(c => typeof c.id === 'string' && c.id.startsWith(deferredPrefix)).map(c => c.id.slice(deferredPrefix.length)))
+    const shifts = readDay('vivian_timeshift_' + date, {})
+    const removed = new Set(readDay('vivian_deleted_' + date, []))
+    const dismissed = forInsights ? new Set(readDay('bloom_off_dismissed_' + date, [])) : null
+    const liveOff = forInsights ? temporaryInsightExclusions(date) : null
+    const pauses = forInsights ? readDay('bloom_focus_pauses', {}) : null
+    const paused = (id) => forInsights && activeFocusPause(date, id, pauses)
+    const cut = (id) => !!(liveOff?.has(id) || dismissed?.has(id) || Number.isFinite(shifts['aw:' + id]))
     for (const c of commitments) {
       if (c.date !== date || !c.time) continue
       const m = commitmentMeta[c.id] || {}
       const timer = currentOpenTimer({ ...c, openEndedTimer:m.openEndedTimer })
+      // Timeline reads the saved time for one-offs and their split segments.
       const startMs = timer?.startAt ?? at(c.time)
+      const stepEnd = forInsights && !timer ? observedInsightEnd(date, c.id, startMs, c.durationMins) : null
+      const insightEnd = forInsights ? finalInsightEnd({ ...c, extraSlots:m.extraSlots }, { startMs, at, timerEnd:timer?.endAt ?? stepEnd }) : null
       out.push({ key: `${date}_${c.id}`, id: c.id, kind: 'commitment', date, title: c.text || 'Task', cat: c.cat || '', catName: catName(c.cat), icon: m.icon || catIcon(c.cat),
-        block: !!m.block, place: Number.isFinite(m.location?.lat) ? m.location : null,
-        startMs, endMs: timer?.endAt ?? (startMs + (c.durationMins || DEFAULT_TASK_MINS) * 60000),
+        block: !!m.block, cut: cut(c.id), removed: removed.has(c.id),
+        canceled: note(c.id)?.skipped === true, createdMs: Date.parse(c.createdAt),
+        endKnown: insightEnd?.endKnown, pausedFocus: paused(c.id),
+        explicitCompletion: c.done === true || completions[c.id] === true,
+        place: Number.isFinite(m.location?.lat) ? m.location : null,
+        startMs, endMs: insightEnd?.endMs ?? timer?.endAt ?? (startMs + (c.durationMins || DEFAULT_TASK_MINS) * 60000),
         openTimer: !!timer && timer.endAt == null,
         hasRecord: !!c.done || c.id in completions || marked(c.id), done: !marked(c.id) && (!!c.done || !!completions[c.id]), notDone: marked(c.id), auto: !!m.autoComplete || (!!m.routine && routineIdSet.has(m.routine)) })
     }
-    const shifts = readDay('vivian_timeshift_' + date, {})
-    const removed = new Set(readDay('vivian_deleted_' + date, []))
     for (const o of recurringOccurrencesForDate(recurringTasksEnriched, date, scheduleExceptions)) {
       if (!o._time || removed.has(o.id) || isMedSync(o.id) || o.location?.remindOnArrival) continue
       const ov = shifts[o.id]
       const startMs = Number.isFinite(ov) ? at(`${Math.floor(ov / 60)}:${ov % 60}`) : at(o._time)
       // Ticked, or answered some other way (skipped on purpose): not a miss.
       out.push({ key: `${date}_${o.id}`, id: o.id, kind: 'recurring', date, title: o.title || o.text || 'Task', cat: o.cat || '', catName: catName(o.cat), icon: o.icon || catIcon(o.cat),
-        block: !!o.block, deferred: deferred.has(o.id), canceled: note(o.id)?.skipped === true, place: Number.isFinite(o.location?.lat) ? o.location : null,
-        startMs, endMs: startMs + (o._dur || DEFAULT_TASK_MINS) * 60000,
+        block: !!o.block, deferred: deferred.has(o.id), canceled: note(o.id)?.skipped === true,
+        cut: cut(o.id), pausedFocus: paused(o.id), createdMs: Date.parse(o.createdAt), place: Number.isFinite(o.location?.lat) ? o.location : null,
+        startMs, endMs: (forInsights && observedInsightEnd(date, o.id, startMs, o._dur)) || startMs + (o._dur || DEFAULT_TASK_MINS) * 60000,
         // Keep the explicit completion visible to Insights even during miss-note cleanup.
         explicitCompletion: completions[`${date}_${o.id}`] === true, endKnown: Number.isFinite(o._dur) && o._dur > 0,
         hasRecord: `${date}_${o.id}` in completions || marked(o.id), done: !marked(o.id) && !!completions[`${date}_${o.id}`], notDone: marked(o.id), auto: !!o.autoComplete || (!!o.routine && routineIdSet.has(o.routine)) })
@@ -2667,17 +2681,13 @@ export default function App() {
     }).catch(e => { alert(e.message); return false })
     setTaskTemplates_(prev => { const next = prev.map(t => t.id === id ? { ...t, ...changes } : t); setTaskTemplates(next, prev).catch(reportSaveError); return next })
   }
-  // Every way of deleting a saved task (the × after a hold, the Task Menu, the
-  // saved task's own Remove) offers Undo, which puts the same one back.
+  // Preset deletion never changes an existing day. Generated copies use a
+  // confirmed tombstone, not an Undo that could overwrite another device's edit.
   const deleteTaskTemplate = id => {
     if (typeof id === 'string' && id.startsWith('tpl-auto-repeat-')) {
       const copy = savedRepeats.generated.find(t => t.id === id)
-      return savedRepeats.change(id, null).then(ok => {
-        if (ok && copy) pushUndo('removed “' + (copy.text || 'task') + '” from Saved tasks', () => {
-          savedRepeats.restore(copy).catch(e => alert(e.message))
-        })
-        return ok
-      }).catch(e => { alert(e.message); return false })
+      if (!copy || !window.confirm('Remove “' + (copy.text || 'task') + '” from Saved tasks? Anything already scheduled stays.')) return false
+      return savedRepeats.change(id, null).catch(e => { alert(e.message); return false })
     }
     const at = manualTaskTemplates.findIndex(t => t.id === id)
     const gone = at >= 0 ? manualTaskTemplates[at] : null

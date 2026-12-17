@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { currentStorageUser, confirmedRepeatChecks, getSavedRepeats, insertSavedRepeat, restoreSavedRepeat, suppressSavedRepeat, updateSavedRepeat } from './storage.js'
+import { currentStorageUser, confirmedRepeatChecks, getSavedRepeats, insertSavedRepeat, suppressSavedRepeat, updateSavedRepeat } from './storage.js'
 import { repeatSaveReview, savedMatch, taskName, templateFromRepeat } from './savedTasks.js'
 import { isMedSync } from './lifelog.js'
 
@@ -114,16 +114,5 @@ export default function useSavedRepeats({ loading, series, completions, exceptio
     }
     return !!result
   }
-  // Undo of a delete: the same copy, saved again.
-  const restore = async (template) => {
-    if (!template?.sourceRecurringId) return false
-    ++generation.current
-    const result = await restoreSavedRepeat(template.sourceRecurringId, template)
-    ++generation.current
-    if (currentStorageUser() === uid && result) {
-      setState(v => ({ uid, rows: [...(v.uid === uid ? v.rows : []).filter(r => r.source !== result.source), result] }))
-    }
-    return !!result
-  }
-  return { generated, change, restore }
+  return { generated, change }
 }
