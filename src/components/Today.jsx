@@ -4333,6 +4333,10 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
   // Before Work's planned end, nothing here applies.
   const workOverNotHome = isToday && homeSince == null && workBlocks.some(b => b.overrun && workRunsOver(b))
   const afterWorkDone = useRef(new Set())
+  // Where each waiting task was put back today. A later pass can run before
+  // the first one's saves show on the day, so it keeps clear of these too
+  // (Piano must not land on top of the reading just put back).
+  const refilledAt = useRef({})
   // Repeating tasks waiting while Work runs over: { id: { mins, dur } }. Kept
   // with the day's moves under "aw:<id>" (the time each was planned for), so
   // your other devices know too; no task has that id, so nothing else reads it.
@@ -4409,11 +4413,15 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
     const until = Math.min(...[bedStart, ...wind].filter(Number.isFinite))
     const walls = tasksWithStatus.filter(t => t._mins != null && !t._slot && !t.isBlockBand && !tickedByHand(t) && t._mins + (t._dur || 0) > from && !blocks.some(x => x.id === t.id) && !refillIds.has(t.id))
       .map(t => ({ mins: t._mins, dur: t._dur || 0 }))
+    for (const [id, w] of Object.entries(refilledAt.current[dateKey] || {})) if (!refillIds.has(id) && w.mins + w.dur > from) walls.push(w)
     const { placed } = refillPlan([
       ...refillParked.map(c => ({ id: c.id, dur: c.durationMins || 0, mins: hhmmToMins(c.parked?.time || '') })),
       ...refillRepeats.map(t => ({ id: t.id, dur: t._dur || 0, mins: t._mins })),
     ], { from, until: Number.isFinite(until) ? until : null, walls })
     const repeatIds = new Set(refillRepeats.map(t => t.id))
+    const durOf = Object.fromEntries([...refillParked.map(c => [c.id, c.durationMins || 0]), ...refillRepeats.map(t => [t.id, t._dur || 0])])
+    const placedToday = refilledAt.current[dateKey] || (refilledAt.current[dateKey] = {})
+    for (const [id, mins] of Object.entries(placed)) placedToday[id] = { mins, dur: durOf[id] || 0 }
     const moved = {}
     for (const [id, mins] of Object.entries(placed)) {
       if (repeatIds.has(id)) moved[id] = mins
