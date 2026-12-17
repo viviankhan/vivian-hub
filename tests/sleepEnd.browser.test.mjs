@@ -32,11 +32,13 @@ const run = async (next) => {
       { id:'morning', text:'Morning routine', date:'2026-12-17', time:next, durationMins:90 },
     ])
     put('commitment_meta', { sleep:{ block:true, fixed:true }, morning:{ block:true } })
-    put('wellness_mind', { since:Date.now(), rules:{ wakeTime:'07:00', goodnight:false, askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false } })
+    put('wellness_mind', { since:Date.now(), rules:{ wakeTime:'07:00', askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false } })
   }, next)
   await page.reload({ waitUntil:'networkidle' })
-  const band = page.locator('[data-time-span]').filter({ hasText: /Sleep/ }).first()
-  await band.waitFor({ timeout:5000 })
+  // The Sleep band, open or folded: the block that holds its sleep note.
+  try { await page.getByTestId('sleep-band-record').first().waitFor({ timeout:8000 }) }
+  catch (e) { console.log('page shows:', (await page.locator('body').innerText()).slice(0, 600)); throw e }
+  const band = page.locator('[data-time-span]').filter({ has: page.getByTestId('sleep-band-record') }).first()
   const text = await band.innerText(), end = Number(await band.getAttribute('data-emin'))
   await ctx.close()
   return { text, end }
