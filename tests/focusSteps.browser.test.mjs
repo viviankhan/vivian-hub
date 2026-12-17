@@ -63,13 +63,13 @@ const ringSegs = await page.locator('[data-testid="ring-seg"]').count()
 ok('the ring has a segment per step', ringSegs === 5, `got ${ringSegs}`)
 const cur = await page.locator('[data-testid="focus-step"][data-current="1"]').innerText()
 ok('the first step is being timed', /Drink water/.test(cur), cur)
-// Brush teeth has been timed twice at 3 min; the other four split what's left.
+// Brush teeth has been timed twice at 3 min; the other four, never timed, get 5 min each.
 ok('a step with a record gets its usual time', /Brush teeth\s*3 min/.test(stepNames[1]), stepNames[1])
 if (SHOTS) await page.screenshot({ path: SHOTS + '/focus-start.png' })
 
 await page.clock.runFor(60 * 1000)
 await page.locator('[data-testid="focus-step-done"]').first().click(); await page.waitForTimeout(300)
-ok('one minute of a 6¾-minute share: early', /finished early/.test(await page.locator('[data-testid="focus-word"]').innerText()))
+ok('one minute of a 5-minute step: early', /finished early/.test(await page.locator('[data-testid="focus-word"]').innerText()))
 const after = await page.locator('[data-testid="focus-step"][data-current="1"]').innerText()
 ok('on to the next step', /Brush teeth/.test(after), after)
 const brushStartedAt = await page.evaluate(() => JSON.parse(localStorage.getItem('bloom_focus_steps_2026-12-09:r-rise') || '{}').since)
@@ -117,7 +117,7 @@ saved = await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_step_t
 const teeth = (saved.runs || []).filter(r => r.step === 's-teeth' && r.day)
 ok('ticking the step records one time for all of it', teeth.length === 1 && Number.isFinite(brushStartedAt) && teeth[0].ms >= 30000 && Math.abs(teeth[0].ms - (teeth[0].at - brushStartedAt)) < 500, JSON.stringify(teeth))
 ok('the sub-steps are kept for next time', (saved.subs?.['r-rise']?.['s-teeth'] || []).map(c => c.text).join(',') === 'Floss,Brush', JSON.stringify(saved.subs))
-// Wash face's share has grown to about 9½ min with the time saved so far.
+// Wash face keeps its own 5 min, whatever time was saved before it.
 await page.clock.runFor(12 * 60 * 1000)
 await page.locator('[data-testid="focus-step-done"]').first().click(); await page.waitForTimeout(300)
 const w = await page.locator('[data-testid="focus-word"]').innerText()
@@ -204,11 +204,13 @@ console.log('\n— overdue task on a phone-sized timeline —')
     ok('opening overdue Focus does not reschedule any tasks', JSON.stringify(await snapshot()) === JSON.stringify(before))
     await p.clock.runFor(12000)
     const child = p.getByTestId('focus-substep').filter({ hasText:'Check first item' })
-    ok('the overdue nested timer counts up in its row', /\+0:1[123]/.test(await child.innerText()))
-    ok('the main clock matches the nested overtime', /\+0:1[123]/.test(await p.getByTestId('step-countdown').innerText()))
+    // Dec 17: a step keeps its own time even when the task's slot has gone by
+    // (Read checklist, never timed, 5 min); the task's end moves instead.
+    ok('the overdue nested timer counts down from its step\'s own time', /4:4[789]/.test(await child.innerText()))
+    ok('the main clock matches the nested countdown', /4:4[789]/.test(await p.getByTestId('step-countdown').innerText()))
     ok('Focus has no add-time buttons', await p.getByRole('button', { name:/^\+(5|10|15)m$/ }).count() === 0)
     await child.getByTestId('focus-substep-done').tap()
-    ok('ticking an overtime sub-step keeps its actual elapsed time', /✓ 0:1[123]/.test(await child.innerText()))
+    ok('ticking a sub-step keeps its actual elapsed time', /✓ 0:1[123]/.test(await child.innerText()))
     ok('timing and ticking do not move the scheduled window', JSON.stringify(await snapshot()) === JSON.stringify(before))
   }
   await p.getByRole('button', { name:'Exit focus', exact:true }).click()

@@ -1,13 +1,14 @@
 // src/components/FocusSteps.jsx
 // Focus Now for a task with steps (its subtasks). One step is timed at a time,
-// counting down from its share of the task. The ring is split into the steps,
-// shaded dark to light, and fills as you go until it is whole. Finish a step
-// early and the time it didn't use spreads over the rest; run over and the rest
-// shrink. A step can hold sub-steps, each timed too; ticking the step itself
-// records it as one time. The arithmetic is lib/stepTimer.js.
+// counting down from what that step usually takes. The ring is split into the
+// steps, shaded dark to light, and fills as you go until it is whole. Finish a
+// step early and the task ends sooner; run over and it ends later. The steps
+// still to go keep their own times. A step can hold sub-steps, each timed too;
+// ticking the step itself records it as one time. The arithmetic is
+// lib/stepTimer.js.
 import { useState, useEffect, useMemo, useRef } from 'react'
 import {
-  usualTime, startShares, layout, timeLeft, openPlan, roundToSum, finishWord, fmtLeft, subKey, emptySession,
+  usualTime, startShares, stepPlans, layout, finishWord, fmtLeft, subKey, emptySession,
   timeOn, stepTime, observedStepStart, nextKey, switchTo, pause, resume, bank,
 } from '../lib/stepTimer.js'
 
@@ -56,7 +57,6 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
   // sub-step's done), the one record every screen reads. This session keeps
   // only the times, and writes every tick and untick back to that record.
   const list = useMemo(() => steps.filter(s => (s.text || '').trim()).map(s => ({ ...s, done: !!s.done, subs: (subSteps[s.id] || []).filter(c => (c.text || '').trim()).map(c => ({ ...c, done: !!c.done })) })), [steps, subSteps])
-  const totalMs = Number.isFinite(totalMins) && totalMins > 0 ? totalMins * 60000 : null
 
   const [sess, setSess] = useState(() => {
     const saved = loadSession(sessionKey)
@@ -131,25 +131,22 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
     setSess(curOpen ? s : switchTo(s, nextKey(s, list), at, paused))
   }, [list])
 
-  // Each open step's share: the time left to the task's end (lib/stepTimer.js
-  // timeLeft) plus what the current step has run, shared by openPlan, the same
-  // rule as the checklist on the day. The ring holds the done steps' times
-  // and that. With no time window, what each step usually takes.
+  // Each open step's time: what it usually takes (lib/stepTimer.js stepPlans,
+  // the same rule as the checklist on the day and the task's length on the
+  // timeline), or an even split of the task's length when no step has been
+  // timed yet. It does not depend on how much of the task's time is left: the
+  // ring holds the done steps' actual times and the open steps' own times, and
+  // the step you're on grows past its time if it runs over.
   const ringItems = list.filter(s => !s.done || sess.done[s.id] != null)
   const curStep = sess.cur ? sess.cur.split('/')[0] : null
   const curRan = curStep ? stepTime(sess, curStep, (list.find(x => x.id === curStep)?.subs || []).map(c => c.id), clock) : 0
-  const left = timeLeft(startTs, endTs, clock)
-  const usedDone = ringItems.reduce((a, s) => a + (sess.done[s.id] || 0), 0)
-  const openItems = ringItems.filter(s => sess.done[s.id] == null).map(s => ({ id: s.id, usualMs: usualTime(record, { task: taskKey, step: s.id, text: s.text })?.ms }))
-  const budget = left != null ? left + (openItems.some(x => x.id === curStep) ? curRan : 0) : totalMs
-  const shares = openPlan(openItems, budget, curStep, curRan)
-  const ringMs = left != null ? usedDone + budget : totalMs
-  const lay = layout(ringItems.map(s => ({ id: s.id, share: shares[s.id] || 0, doneMs: sess.done[s.id] })), ringMs, curStep, curRan)
+  const { plan: shares, total: plannedTotal } = useMemo(() => stepPlans(record, taskKey, list, { setMins: totalMins, plannedMins }), [record, taskKey, list, totalMins, plannedMins])
+  const lay = layout(ringItems.map(s => ({ id: s.id, share: sess.done[s.id] == null ? (shares[s.id] || 0) : 0, doneMs: sess.done[s.id] })), null, curStep, curRan)
   const segOf = (id) => lay.segs.find(x => x.id === id)
-  // Whole minutes for the open steps, rounded to add up to their total the
-  // same way the checklist on the day does.
+  // Whole minutes for the open steps, at least one each, as the checklist on
+  // the day shows them (lib/doNow.js stepPlanMins).
   const openSegs = lay.segs.filter(x => x.state !== 'done')
-  const openMins = roundToSum(Object.fromEntries(openSegs.map(x => [x.id, x.allotMs])), openSegs.reduce((a, x) => a + x.allotMs, 0) / 60000)
+  const openMins = Object.fromEntries(openSegs.map(x => [x.id, Math.max(1, Math.round(x.allotMs / 60000))]))
 
   // A step's sub-steps split its share the same way.
   const subLayout = (s) => {
@@ -220,7 +217,7 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
     s = switchTo(s, next, at, paused)
     if (!next) {
       const used = ringItems.reduce((sum, x) => sum + (s.done[x.id] || 0), 0)
-      said = finishWord(used, totalMs || used)
+      said = finishWord(used, plannedTotal || used)
       if (onAllDone) onAllDone()
     }
     setSess(s)

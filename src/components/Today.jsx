@@ -36,12 +36,12 @@ import { aiScheduleAvailable, recurringFromTask } from '../lib/parseEvent.js'
 import FocusMode from './FocusMode.jsx'
 import StepMinutes from './StepMinutes.jsx'
 import { NestedStepEntry, NestedReuseDialog } from './NestedStepControls.jsx'
-import { nestedStepOn, pendingNestedSteps, chooseNestedReuse } from '../lib/nestedSteps.js'
+import { nestedStepOn, nestedFor, pendingNestedSteps, chooseNestedReuse } from '../lib/nestedSteps.js'
 import { whatNow, stepPlanMins } from '../lib/doNow.js'
 import { focusSession } from './FocusSteps.jsx'
 import { deepForWhite } from '../lib/focusColor.js'
 import { getStepTimes, setStepTimes, getStudyTimes, setStudyTimes, STEP_TIMES_EVENT } from '../lib/storage.js'
-import { addRun, putStudyTime, usualTotalMins, timeLeft, stepTime, fmtLeft, subKey } from '../lib/stepTimer.js'
+import { addRun, putStudyTime, usualTotalMins, fmtLeft, subKey, stepPlans, liveLengthMins } from '../lib/stepTimer.js'
 import TimeField from './TimeField.jsx'
 import { setItemReminders, notifyAssistantReady } from '../lib/notifications.js'
 import CalendarLegend from './CalendarLegend.jsx'
@@ -1333,7 +1333,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
         </div>
         {/* What Focus Now has timed for this task's steps, against how long
             the task is scheduled for. Changes nothing unless tapped. */}
-        {usualMins != null && task._dur && Math.abs(usualMins - task._dur) >= 3 && !isDone && onUseDuration && (
+        {usualMins != null && (task._setDur ?? task._dur) && Math.abs(usualMins - (task._setDur ?? task._dur)) >= 3 && !isDone && onUseDuration && (
           <div data-testid="usual-steps" onClick={e=>e.stopPropagation()} style={{ display:'flex', alignItems:'center', gap:8, flexWrap:'wrap', marginTop:8, fontSize:11.5, color:'var(--muted)' }}>
             <span>Your steps usually take {usualMins} min</span>
             <button type="button" onClick={()=>onUseDuration(usualMins)}
@@ -2682,8 +2682,34 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     }
     return out
   })()
+  // A task with steps is as long as its steps take (lib/stepTimer.js): each
+  // step at what it usually takes, from the times kept in Focus Now (Dec 17:
+  // Rise and Shine was set to 30 min while its timed steps came to about 12).
+  // While you're doing it, it ends when the steps still open would be done,
+  // so a step done early brings the end in and one that runs over pushes it
+  // out; paused or left, it is what the steps took plus what is left of them
+  // (lib/stepTimer.js liveLengthMins). Until a step has been timed, the task
+  // keeps the length it was given.
+  // Fixed things keep their window; a block, a part of one, a task in pieces
+  // and a running timer keep theirs too. `_setDur` keeps the length that was
+  // set, for "Use N min".
+  const followSteps = (t) => {
+    if (!(t.subtasks || []).length || !(t._dur > 0) || t.isBlock || t.block || t.isPart || t._slot || t._totalDur != null || t.openEndedTimer || isFixed(t)) return t
+    const steps = t.subtasks.filter(s => (s.text || '').trim())
+    if (!steps.length) return t
+    const { plan, known, total } = stepPlans(stepTimes.runs, t.id, steps, { setMins: t._dur, plannedMins: stepTimes.plans?.[dateKey]?.[t.id] || {} })
+    if (!known) return t
+    const start = taskMins(t)
+    const at = Date.now()
+    const live = start == null ? null : liveLengthMins({
+      startMins: start, nowMins: (at - dayStartMs) / 60000, steps, plan, sess: focusSession(pauseKeyFor(t)), at,
+      running: isToday && !tickedByHand(t),
+    })
+    const len = live ?? Math.max(1, Math.round(total / 60000))
+    return len === t._dur ? t : { ...t, _dur: len, _setDur: t._dur }
+  }
   const allTasks = applyOverrides(rawTasks).map(t => (t.isCommitment && !t._slot && tripFollow[t.id] != null)
-    ? { ...t, _time: minsToHHMM(tripFollow[t.id]), followsWork: true } : t)
+    ? { ...t, _time: minsToHHMM(tripFollow[t.id]), followsWork: true } : t).map(followSteps)
 
   const timedSorted = allTasks
     .map(t=>({...t,_mins:taskMins(t)}))
@@ -3243,12 +3269,21 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // Sub-steps you added inside a step (in Focus Now), ticked for the day in the
   // same record as the checklist: key <date>_<task>~<step>/<sub-step>.
   const subTickId = (task, stepId, subId) => `${task.id}~${stepId}/${subId}`
-  const addedSubs = (task) => Object.fromEntries(Object.entries(stepTimes.subs[task.id] || {}).map(([sid, list]) => [sid,
-    (list || []).filter(c => (c.text || '').trim() && nestedStepOn(c, dateKey)).map(c => ({ id: c.id, text: c.text, done: !!(todos || {})[`${dateKey}_${subTickId(task, sid, c.id)}`] }))]))
-  const editorNested = (task, day) => Object.fromEntries(Object.entries(stepTimes.subs[task.id] || {})
-    .map(([sid, list]) => [sid, (list || []).filter(c => nestedStepOn(c, day)).map(c => ({
+  // A one-day copy of a repeating task shares them with its series and the
+  // series' other copies (lib/nestedSteps.js nestedFor), so Floss under Brush
+  // teeth shows on every Rise and Shine, moved or not.
+  const addedSubs = (task) => Object.fromEntries(Object.entries(nestedFor(stepTimes.subs, task.id, dateKey)).map(([sid, list]) => [sid,
+    list.map(c => ({ id: c.id, text: c.text, done: !!(todos || {})[`${dateKey}_${subTickId(task, sid, c.id)}`] }))]))
+  const editorNested = (task, day) => Object.fromEntries(Object.entries(nestedFor(stepTimes.subs, task.id, day))
+    .map(([sid, list]) => [sid, list.map(c => ({
       ...c, done: !!(todos || {})[`${day}_${subTickId(task,sid,c.id)}`],
     }))]))
+  // Tick or untick a nested step from the task's editor, for the day it shows.
+  const toggleEditorNested = (task, day, stepId, subId, next) => {
+    const c = (nestedFor(stepTimes.subs, task.id, day)[stepId] || []).find(x => x.id === subId)
+    if (!c) return
+    syncToggle(subTickId(task, stepId, subId), c.text, task.tag || task.cat || null, day, !!next, { quiet: true })
+  }
   const saveEditorNested = (source, originalDay, { id, day, scope, parents, draft }) => {
     if (!parents.some(sid => (draft[sid] || []).length) && source.id === id) return
     saveStepTimes(p => {
@@ -3394,8 +3429,9 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     setDoNowOpen(false)
     try { const u = new URL(window.location.href); if (u.searchParams.has('now')) { u.searchParams.delete('now'); window.history.replaceState(null, '', u.pathname + u.search + u.hash) } } catch {}
   })
-  // Each open checklist step's minutes: the time the task has left, shared out
-  // the same way Focus Now's ring does, so the rows add up to that time.
+  // Each open checklist step's minutes: what it usually takes, the same as
+  // Focus Now's ring (lib/doNow.js stepPlanMins). The task's length follows
+  // them (followSteps), not the other way round.
   const plannedMinutesFor = task => stepTimes.plans?.[dateKey]?.[task.id] || {}
   const setPlannedMinutes = (task, step, minutes) => {
     const key = task.id
@@ -3410,13 +3446,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const stepMinsFor = (task) => {
     if (!(task.subCount > 0)) return null
     const open = task.subtasks.filter(x => !x.done)
-    const hasWindow = task._mins != null && task._dur > 0
-    const left = hasWindow ? (isToday ? timeLeft(task._mins, task._mins + task._dur, now) : task._dur) : null
-    // The step Focus Now is on keeps the time it has already run, as in Focus.
-    const sess = isToday ? focusSession(pauseKeyFor(task)) : null
-    const curId = sess && sess.cur ? String(sess.cur).split('/')[0] : null
-    const curRanMs = curId ? stepTime(sess, curId, (subStepsOf(task)[curId] || []).map(c => c.id), Date.now()) : 0
-    return stepPlanMins({ steps: open, leftMins: left, runs: stepTimes.runs, task: task.id, curId, curRanMs })
+    return stepPlanMins({ steps: open, all: task.subtasks, runs: stepTimes.runs, task: task.id, setMins: task._setDur ?? task._dur, plannedMins: plannedMinutesFor(task) })
   }
   // Compare timings only from this task's occurrence, not another day or
   // an estimate. Prefer the local session (which includes very short runs).
@@ -5816,6 +5846,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         onApply={applyAssistantActions} onClose={()=>setPasterOpen(false)} />}
       {editing&&<AddItemModal existing={editing} openTime={editTimeOpen}
         nestedSteps={editorNested(editing,editing.date || dateKey)}
+        onToggleNested={(sid, cid, next)=>toggleEditorNested(editing, editing.date || dateKey, sid, cid, next)}
         onSaveNested={draft=>saveEditorNested(editing,editing.date || dateKey,draft)} categories={categories} routines={routines} clashCheck={clashNoteFor} onSave={handleSaveEdit}
         onSaveRecurring={addRecurringTask}
         onDelete={c=>{ deleteCommitment&&deleteCommitment(c.id); if (c.date === dateKey) closeGapFor(c.id) }}
@@ -5827,6 +5858,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         onClose={()=>{setEditing(null);setEditTimeOpen(false)}} title="Edit task"/>}
       {editingRec&&<AddItemModal existingRecurring={editingRec} openTime={editTimeOpen}
         nestedSteps={editorNested(editingRec,editingRecDate || dateKey)}
+        onToggleNested={(sid, cid, next)=>toggleEditorNested(editingRec, editingRecDate || dateKey, sid, cid, next)}
         onSaveNested={draft=>saveEditorNested(editingRec,editingRecDate || dateKey,draft)} categories={categories} routines={routines} clashCheck={clashNoteFor}
         onSaveToSaved={addTaskTemplate ? (r=>saveTaskToSaved(taskTemplates, addTaskTemplate, r)) : null}
         onNotDone={notDoneRowFor(editingRec.id, editingRecDate || dateKey) ? (()=>{ const r = notDoneRowFor(editingRec.id, editingRecDate || dateKey); markNotDone(r, !markedNotDone(r)) }) : null}

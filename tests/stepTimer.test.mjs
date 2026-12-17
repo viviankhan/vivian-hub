@@ -48,8 +48,76 @@ const runs = [
 eq('usual time is the middle of the last ones', T.usualTime(runs, { task: 't1', step: 's1', text: 'Brush teeth' }), { ms: 4 * M, n: 4 })
 eq('a step with no record of its own borrows one with the same name', T.usualTime(runs, { task: 't2', step: 'zz', text: 'Wash face' }), { ms: 2 * M, n: 1 })
 eq('a sub-step is looked up under its step', T.usualTime(runs, { task: 't1', step: 'c1', parent: 's1', text: 'Floss' }), { ms: 1 * M, n: 1 })
-eq('the total waits until every step has two times', T.usualTotalMins(runs, 't1', [{ id: 's1', text: 'Brush teeth' }, { id: 's2', text: 'Wash face' }]), null)
-eq('…and then adds them', T.usualTotalMins([...runs, { task: 't1', step: 's2', text: 'Wash face', ms: 2 * M, at: 6 }, { task: 't1', step: 's2', text: 'Wash face', ms: 2 * M, at: 7 }], 't1', [{ id: 's1', text: 'Brush teeth' }, { id: 's2', text: 'Wash face' }]), 6)
+eq('the total waits until every step has a time', T.usualTotalMins(runs, 't1', [{ id: 's1', text: 'Brush teeth' }, { id: 's2', text: 'Dry hair' }]), null)
+eq('…and then adds them', T.usualTotalMins([...runs, { task: 't1', step: 's2', text: 'Dry hair', ms: 2 * M, at: 6 }], 't1', [{ id: 's1', text: 'Brush teeth' }, { id: 's2', text: 'Dry hair' }]), 6)
+
+console.log('\n— Rise and Shine, Dec 10–17 (her real times, in seconds) —')
+// The series is r-1796277592646; on Dec 14 and Dec 17 she did one-day copies
+// of it (occ-r-1796277592646-<date>), which keep the series' step ids.
+const SER = 'r-1796277592646', C14 = 'occ-r-1796277592646-2026-12-14', C17 = 'occ-r-1796277592646-2026-12-17'
+const S = 1000
+const rise = [
+  { id: 's-water', text: 'Drink water' }, { id: 's-teeth', text: 'Brush teeth' }, { id: 's-face', text: 'Wash face' },
+  { id: 's-deo', text: 'Deodorant applied' }, { id: 's-dress', text: 'Get dressed' }, { id: 's-hair', text: 'Brush hair' },
+]
+let at = 0
+const r = (task, day, step, secs, planSecs, parent = null) => ({ task, day, step, parent, text: (rise.find(x => x.id === step) || {}).text || 'Make bed', ms: secs * S, planMs: planSecs * S, at: ++at })
+const real = [
+  r(SER, '2026-12-10', 's-water', 148, 360), r(SER, '2026-12-10', 's-teeth', 415, 450), r(SER, '2026-12-10', 's-face', 178, 600),
+  r(SER, '2026-12-10', 's-deo', 30, 810), r(SER, '2026-12-10', 's-dress', 243, 1026),
+  r(SER, '2026-12-11', 's-water', 39, 148), r(SER, '2026-12-11', 's-teeth', 129, 415), r(SER, '2026-12-11', 's-teeth', 175, 415),
+  r(SER, '2026-12-11', 's-face', 125, 178), r(SER, '2026-12-11', 's-dress', 746, 1812), r(SER, '2026-12-11', 's-deo', 6, 1299),
+  r(C14, '2026-12-14', 's-water', 10, 94), r(C14, '2026-12-14', 's-teeth', 323, 175), r(C14, '2026-12-14', 's-face', 79, 152),
+  r(C14, '2026-12-14', 's-deo', 56, 18), r(C14, '2026-12-14', 's-dress', 154, 495),
+  r(C17, '2026-12-17', 'ss-mxhmc6ka', 8, 39, 's-water'), r(C17, '2026-12-17', 's-water', 124, 39),
+]
+// What was wrong: each plan was the time left to the task's set end, shared
+// by the steps still open. Opened before 7:55, the whole 30 min went to the
+// open steps: 6 min for Drink water when 5 were open, 7½ for Brush teeth with
+// 4, 10 for Wash face with 3, the same as the plans that were recorded.
+const unk = (ids) => ids.map(id => ({ id }))
+eq('old rule: 5 open steps share 30 min (Drink water planned 360 s)', Math.round(T.openPlan(unk(['a', 'b', 'c', 'd', 'e']), 30 * M).a / S), 360)
+eq('old rule: 4 open share 30 min (Brush teeth planned 450 s)', Math.round(T.openPlan(unk(['b', 'c', 'd', 'e']), 30 * M).b / S), 450)
+eq('old rule: 3 open share 30 min (Wash face planned 600 s)', Math.round(T.openPlan(unk(['c', 'd', 'e']), 30 * M).c / S), 600)
+eq('the series and its one-day copies are one record', [T.seriesOf(C17), T.seriesOf(SER), T.seriesOf('c-123')], [SER, SER, 'c-123'])
+const usual = (task, step) => Math.round(T.usualTime(real, { task, step, text: rise.find(x => x.id === step).text }).ms / S)
+eq('Drink water on the Dec 17 copy: the middle of 148, 39, 10, 124 (not just today\'s 124)', usual(C17, 's-water'), 82)
+eq('Brush teeth: middle of 415, 129, 175, 323', usual(C17, 's-teeth'), 249)
+eq('Wash face: middle of 178, 125, 79', usual(C17, 's-face'), 125)
+eq('Deodorant: middle of 30, 6, 56 (planned 810 s, 1299 s and 18 s before)', usual(C17, 's-deo'), 30)
+eq('Get dressed: middle of 243, 746, 154 (planned 1812 s on Dec 11)', usual(C17, 's-dress'), 243)
+const p17 = T.stepPlans(real, C17, rise, { setMins: 30 })
+eq('each step is planned at its usual time; Brush hair, never timed, at 5 min', Object.fromEntries(Object.entries(p17.plan).map(([k, v]) => [k, Math.round(v / S)])),
+  { 's-water': 82, 's-teeth': 249, 's-face': 125, 's-deo': 30, 's-dress': 243, 's-hair': 300 })
+eq('five of six steps have times', p17.known, 5)
+eq('the task is as long as its steps: 17 min, not the 30 it was set to', T.stepsLengthMins(real, C17, rise, { setMins: 30 }), 17)
+eq('a time set by hand for the day wins', Math.round(T.stepPlans(real, C17, rise, { plannedMins: { 's-hair': 2 } }).plan['s-hair'] / S), 120)
+eq('minutes set by hand with nothing timed: the others share the rest of the set length, and the length stays', [Math.round(T.stepPlans([], 'r-new', rise.slice(0, 2), { setMins: 60, plannedMins: { 's-water': 7 } }).plan['s-teeth'] / M), T.stepsLengthMins([], 'r-new', rise.slice(0, 2), { setMins: 60, plannedMins: { 's-water': 7 } })], [53, null])
+eq('no step timed yet: the task keeps its set length', T.stepsLengthMins([], 'r-new', rise, { setMins: 30 }), null)
+eq('…and each step gets an even split of it', Math.round(T.stepPlans([], 'r-new', rise, { setMins: 30 }).plan['s-face'] / S), 300)
+// Doing it: started 7:55, now 8:00, Drink water ticked, a minute into Brush teeth.
+const plan = p17.plan
+const open = (ran) => rise.slice(1).map(s => ({ planMs: plan[s.id], ranMs: s.id === 's-teeth' ? ran : 0 }))
+const hm = (m) => `${Math.floor(m / 60)}:${String(Math.round((m % 60) * 10) / 10).padStart(2, '0')}`
+eq('a minute into Brush teeth at 8:00: it ends at 8:14.8', hm(T.liveEndMins(475, 480, open(60 * S))), '8:14.8')
+eq('Brush teeth run to 6:40 at 8:05: the end moves out to 8:16.6', hm(T.liveEndMins(475, 485, open(400 * S))), '8:16.6')
+eq('ahead of the start, it ends its length after the start', T.liveEndMins(475, 470, rise.map(s => ({ planMs: 60 * S, ranMs: 0 }))), 481)
+const sess = { acc: { 's-teeth': 30 * S, 's-teeth/fl': 20 * S, 's-water': 99 * S }, done: {}, cur: 's-teeth/fl', since: 1000 }
+eq('time on a step counts the steps inside it, running or not', T.ranOnStep(sess, 's-teeth', 11000), 60 * S)
+eq('no session: nothing run', T.ranOnStep(null, 's-teeth', 0), 0)
+// The pill on the day, from the session Focus Now keeps.
+const t800 = 1000000
+const running = { acc: { 's-water': 124 * S, 's-water/ss-mxhmc6ka': 8 * S }, done: { 's-water': 132 * S }, cur: 's-teeth', since: t800 - 60 * S }
+const L = (sess, nowMins, extra = {}) => T.liveLengthMins({ startMins: 475, nowMins, steps: rise, plan, sess, at: t800, ...extra })
+eq('not opened in Focus yet: no live length (it is the steps\' plans, 17 min)', L(null, 480), null)
+eq('running, a minute into Brush teeth at 8:00: 7:55 to 8:15 (20 min)', L(running, 480), 20)
+eq('ticked or another day: not running, so what was taken plus what is left', L(running, 480, { running: false }), 18)
+const paused = { ...running, acc: { ...running.acc, 's-teeth': 400 * S }, since: null }
+eq('paused after Brush teeth ran 6:40: 2:12 + 6:40 + the rest (11:38) = 21 min, and it stays there', [L(paused, 485), L(paused, 600)], [21, 21])
+const finished = { acc: running.acc, done: Object.fromEntries(rise.map(s => [s.id, 60 * S])), cur: null, since: null }
+eq('all done: what it actually took (6 min)', L(finished, 600), 6)
+const wayOver = { ...running, acc: { ...running.acc, 's-teeth': 0 }, since: t800 - 900 * S }
+eq('Brush teeth still going at 15 min, 8:10: the rest (11:38) from now, so 7:55 to 8:22', L(wayOver, 490), 27)
 
 console.log('\n— the session —')
 const steps = [{ id: 'a', done: true }, { id: 'b', subs: [{ id: 'x' }, { id: 'y' }] }, { id: 'c' }]
