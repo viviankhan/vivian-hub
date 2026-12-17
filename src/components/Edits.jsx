@@ -5,6 +5,13 @@
 const EDIT_LOG = [
   {
     date: '2026-12-17',
+    summary: 'Tasks put back after a late day no longer land on each other',
+    changes: [
+      'When you get home after Work ran late, the tasks that waited come back on the day. Sometimes Piano came back at the same time as your reading. Now each one gets its own time.',
+    ],
+  },
+  {
+    date: '2026-12-17',
     summary: 'Components come back each day on a repeating block',
     changes: [
       'On a block that repeats, like Morning routine, the components you add stay for every day it repeats. Each morning Bloom puts them back in the same order, with their checklists unticked.',
