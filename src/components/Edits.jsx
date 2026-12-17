@@ -5,6 +5,25 @@
 const EDIT_LOG = [
   {
     date: '2026-12-17',
+    summary: 'Routine steps set how long the task is',
+    changes: [
+      'A task with steps now takes as long as its steps usually take, from your own timings. Brush teeth with its list is 17 minutes today, not a guess.',
+      'As you go, the task stretches if a step runs long and ends sooner if you finish early, and the rest of the day moves with it.',
+      'Steps inside steps (like floss under Brush teeth) show on the task and can be ticked there.',
+    ],
+  },
+  {
+    date: '2026-12-17',
+    summary: 'Hold to delete in Saved tasks and Inbox tasks',
+    changes: [
+      'Hold any saved task, preset, Inbox task or part for a moment and × marks show on all of them. Tap × to delete without opening it. Tap Done when you finish.',
+      'Each delete has an Undo.',
+      'Saved tasks show their category color instead of grey.',
+      'Repeating tasks you keep ticking over several days show up in Saved tasks, without sleep or duplicates.',
+    ],
+  },
+  {
+    date: '2026-12-17',
     summary: 'See subtasks inside their Focus step',
     changes: [
       'Focus groups subtasks under their parent and names that parent above the active timer.',
@@ -16,7 +35,7 @@ const EDIT_LOG = [
     summary: 'See timed steps next to the planned routine',
     changes: [
       'The day and Focus Now show how much time you actually recorded on checked steps. A step’s timed parts count inside it, not a second time.',
-      'Focus labels the scheduled window and open-step estimates separately. A timer does not change the planned block without your say-so.',
+      'Focus labels the scheduled window and open-step estimates separately.',
     ],
   },
   {
