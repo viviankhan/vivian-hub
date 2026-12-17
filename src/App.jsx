@@ -39,7 +39,7 @@ import {
 import { savedMatch } from './lib/savedTasks.js'
 import useSavedRepeats from './lib/useSavedRepeats.js'
 import { occKey, recurringOccurrencesForDate, splitTimePrefix, withDetachedExceptions } from './lib/occurrences.js'
-import { loadBlockParts, blockPartsSnapshot, BLOCK_PARTS_EVENT, partsFor, partOccId, layoutParts, isStepTickId, partForOccId } from './lib/blockParts.js'
+import { loadBlockParts, blockPartsSnapshot, BLOCK_PARTS_EVENT, BLOCK_PARTS_UI_ENABLED, visibleBlockParts, partOccId, layoutParts, isStepTickId, partForOccId } from './lib/blockParts.js'
 import { registerEmotionPrefs } from './lib/wellness.js'
 import { DEFAULT_ABSENCE_RULE, normalizeRule, evaluateAbsence } from './lib/absence.js'
 import { loadPresence, startPresence, markAbsenceHandled } from './lib/presence.js'
@@ -1190,7 +1190,7 @@ export default function App() {
   useEffect(() => {
     const h = () => setPartsVer(v => v + 1)
     window.addEventListener(BLOCK_PARTS_EVENT, h)
-    loadBlockParts()
+    if (BLOCK_PARTS_UI_ENABLED) loadBlockParts()
     return () => window.removeEventListener(BLOCK_PARTS_EVENT, h)
   }, [])
   const partDays = useMemo(() => {
@@ -1213,7 +1213,7 @@ export default function App() {
       ]
       const hidden = new Set(), items = []
       for (const b of hosts) {
-        const parts = partsFor(state, b.id)
+        const parts = visibleBlockParts(state, b.id)
         if (!parts.length || b.start == null) continue
         for (const p of parts) if (p.from) hidden.add(p.from)
         const skipped = (p) => { const id = partOccId(b.id, p.id); return !!(scheduleExceptions || {})[occKey(id, key)] || removed.has(id) }

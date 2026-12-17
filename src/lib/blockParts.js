@@ -18,7 +18,7 @@
 // tested in tests/blockParts.test.mjs; this file adds the store that saves them.
 // ─────────────────────────────────────────────────────────────
 import { dbGet, dbSet } from './storage.js'
-import { seriesOfBlock } from './blockPartsPure.js'
+import { BLOCK_PARTS_UI_ENABLED, partsFor, seriesOfBlock } from './blockPartsPure.js'
 
 export * from './blockPartsPure.js'
 
@@ -37,6 +37,7 @@ export async function loadBlockParts({ fresh = false } = {}) {
   return loading
 }
 export function blockPartsSnapshot() { return state || clean(null) }
+export function visibleBlockParts(state, blockId) { return BLOCK_PARTS_UI_ENABLED ? partsFor(state, blockId) : [] }
 
 // One queue, so two quick edits can't each read the old list and lose one.
 let chain = Promise.resolve()
@@ -55,6 +56,7 @@ function mutate(fn) {
 // Change one block's list. A one-day copy of a repeating block edits the series'
 // list, so the change comes back with the block (what Vivian asked for).
 export function editBlockParts(blockId, fn) {
+  if (!BLOCK_PARTS_UI_ENABLED) return Promise.reject(new Error('Block parts are temporarily unavailable.'))
   return mutate(cur => {
     const target = (cur.blocks[blockId]?.length || !seriesOfBlock(blockId)) ? blockId : seriesOfBlock(blockId)
     const list = fn(Array.isArray(cur.blocks[target]) ? cur.blocks[target] : [])

@@ -19,7 +19,7 @@ function addMin(time, mins) {
   const t = Math.min(h * 60 + m + mins, 23 * 60 + 59)
   return `${two(Math.floor(t / 60))}:${two(t % 60)}`
 }
-export default function FocusMode({ title, icon, color = '#4A9EB5', time, durationMins, pauses = [], pausedAt = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, taskKey = '', sessionKey = '', onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onDone, onPause, onResume, onEndNow, onClose }) {
+export default function FocusMode({ title, icon, color = '#4A9EB5', time, durationMins, pauses = [], pausedAt = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey = '', sessionKey = '', onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onDone, onPause, onResume, onEndNow, endNowTrims = false, onClose }) {
   const [now, setNow] = useState(Date.now())
   const [openedAt] = useState(Date.now())
   // Pausing is now a live state owned by the parent (persisted so the pill can
@@ -86,7 +86,7 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
 
       {withSteps ? (
         <FocusSteps title={title} color={bg} fg={fg} btnBg={btnBg} btnBorder={btnBorder} totalMins={effDur} startTs={startTs} endTs={endTs}
-          steps={steps} subSteps={subSteps} runs={runs} plannedMins={plannedMins} taskKey={taskKey} sessionKey={sessionKey} paused={paused} pausedAt={pausedAt}
+          steps={steps} subSteps={subSteps} runs={runs} plannedMins={plannedMins} recordedMsByStep={recordedMsByStep} taskKey={taskKey} sessionKey={sessionKey} paused={paused} pausedAt={pausedAt}
           onStepDone={onStepDone} onStepUndo={onStepUndo} onSubDone={onSubDone} onSubUndo={onSubUndo} onRun={onRun} onAddSub={onAddSub} />
       ) : (<>
       <div style={{ position:'relative', width:300, height:300, display:'flex', alignItems:'center', justifyContent:'center', marginBottom:28 }}>
@@ -107,8 +107,8 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
       <div className="serif" style={{ fontSize:30, fontWeight:600, textAlign:'center', marginBottom:6, maxWidth:340 }}>{title}</div>
       </>)}
       {time && (
-        <div style={{ fontSize:14, opacity:.85, marginBottom:30 }}>
-          {fmt12(time)}{effDur ? ` – ${fmt12(addMin(time, effDur))}` : ''}
+        <div data-testid="focus-planned-window" style={{ fontSize:14, opacity:.85, marginBottom:30 }}>
+          {withSteps && 'Planned: '}{fmt12(time)}{effDur ? ` – ${fmt12(addMin(time, effDur))}${withSteps ? ` · ${effDur} min` : ''}` : ''}
         </div>
       )}
 
@@ -121,6 +121,7 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
         )}
         {onEndNow && !done && (
           <button onClick={() => onEndNow({ elapsedMins: doneMin })}
+            title={endNowTrims ? 'End the scheduled window at the clock time. This is not the timed-steps total.' : 'Mark this occurrence done without changing its scheduled length.'}
             style={{ padding:'14px 20px', borderRadius:16, border:`1.5px solid ${btnBorder}`, background:btnBg, color:fg, fontWeight:600, fontSize:15, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
             <InlineIcon id="stop" /> End now
           </button>

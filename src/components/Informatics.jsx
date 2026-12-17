@@ -315,7 +315,7 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
 
       {logOpen && <LogTimeCard categories={categories} onSave={addTimeLog} onClose={() => setLogOpen(false)} />}
 
-      {scheduledOn && <TaskPatterns scheduledOn={scheduledOn} from={tf.from} to={tf.to} />}
+      {scheduledOn && <TaskPatterns scheduledOn={scheduledOn} from={tf.from} to={tf.to} checkins={wlCheckins} />}
 
       {/* Headline tiles — each opens the view that explains it. */}
       <div className="in-tiles">

@@ -271,3 +271,19 @@ export function putStudyTime(entries, entry) {
   const list = Array.isArray(entries) ? entries : []
   return [...list.filter(row => row.id !== entry.id), entry]
 }
+
+// A parent's measured run already contains its sub-step time. If there is
+// no measured parent tick, only count measured children who were ticked.
+// Blanks and ticking from the ordinary checklist are not observations.
+export function recordedChecklistMs(steps, subSteps, durations) {
+  let total = 0
+  const positive = key => Number.isFinite(durations?.[key]) && durations[key] > 0 ? durations[key] : 0
+  for (const step of steps || []) {
+    const parent = step.done ? positive(step.id) : 0
+    if (parent) { total += parent; continue }
+    for (const child of subSteps?.[step.id] || []) {
+      if (child.done) total += positive(subKey(step.id, child.id))
+    }
+  }
+  return total
+}

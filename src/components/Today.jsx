@@ -32,6 +32,7 @@ import { homeSpot, isHomeStop } from '../lib/homeSpot.js'
 import AiAssistant, { useAssistantQueue, runQueued, decoratePlan } from './AiAssistant.jsx'
 import { startQueue, unseenCount, workingCount, readyCount, itemLabel } from '../lib/assistantQueue.js'
 import DayRail from './DayRail.jsx'
+import DayRecall from './DayRecall.jsx'
 import { aiScheduleAvailable, recurringFromTask } from '../lib/parseEvent.js'
 import FocusMode from './FocusMode.jsx'
 import StepMinutes from './StepMinutes.jsx'
@@ -41,7 +42,7 @@ import { whatNow, stepPlanMins } from '../lib/doNow.js'
 import { focusSession } from './FocusSteps.jsx'
 import { deepForWhite } from '../lib/focusColor.js'
 import { getStepTimes, setStepTimes, getStudyTimes, setStudyTimes, STEP_TIMES_EVENT } from '../lib/storage.js'
-import { addRun, putStudyTime, usualTotalMins, timeLeft, stepTime, fmtLeft, subKey } from '../lib/stepTimer.js'
+import { addRun, putStudyTime, usualTotalMins, timeLeft, stepTime, fmtLeft, subKey, recordedChecklistMs } from '../lib/stepTimer.js'
 import TimeField from './TimeField.jsx'
 import { setItemReminders, notifyAssistantReady } from '../lib/notifications.js'
 import CalendarLegend from './CalendarLegend.jsx'
@@ -61,7 +62,7 @@ import { isMedSync, setDayNote, snapshot as lifelogSnapshot } from '../lib/lifel
 import { noteKey } from '../lib/lifelogPure.js'
 import { notDoneState, NOT_DONE_LABEL } from '../lib/notDone.js'
 import { saveTaskToSaved } from '../lib/savedTasks.js'
-import { partsFor, partOccId, parsePartOccId, layoutParts, partFromTask, editBlockParts, addPartTo, removePartFrom, movePartIn, setPartMins, loadBlockParts, blockPartsSnapshot, BLOCK_PARTS_EVENT } from '../lib/blockParts.js'
+import { visibleBlockParts, BLOCK_PARTS_UI_ENABLED, partOccId, parsePartOccId, layoutParts, partFromTask, editBlockParts, addPartTo, removePartFrom, movePartIn, setPartMins, loadBlockParts, blockPartsSnapshot, BLOCK_PARTS_EVENT } from '../lib/blockParts.js'
 import BlockPartsSheet from './BlockPartsSheet.jsx'
 import NowPlaying from './NowPlaying.jsx'
 import { shiftKey } from '../lib/timeframe.js'
@@ -979,7 +980,7 @@ function OpenEndedTimerLine({ task, onEnd, busy }) {
   )
 }
 
-function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, onPlanMinutes = null, doneStepMs = {}, nowStep = null, subStepsMap = {}, onSubStep = null, onAddNested = null, onDragTo = null, shownMins = null, sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub, onEndOpenTimer, openTimerBusy, notDone = null }) {
+function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, onPlanMinutes = null, doneStepMs = {}, focusChecklist = [], nowStep = null, subStepsMap = {}, onSubStep = null, onAddNested = null, onDragTo = null, shownMins = null, sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub, onEndOpenTimer, openTimerBusy, notDone = null }) {
   // A checklist starts open, one-off or repeating: its boxes are the point.
   const [subOpen, setSubOpen] = useState(() => (task?.subCount || 0) > 0)
   const catFound = (categories || []).find(x => x.id === task.tag)
@@ -1331,6 +1332,11 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
             </div>
           )}
         </div>
+        {(() => {
+          const recorded = recordedChecklistMs(focusChecklist, subStepsMap, doneStepMs)
+          return recorded > 0 ? <div data-testid="pill-recorded-focus" title="Only time recorded for completed steps. The pill still shows the planned span."
+            style={{ fontSize:11.5, color:'var(--muted)', fontWeight:700, marginTop:5, fontVariantNumeric:'tabular-nums' }}>Timed steps: {fmtLeft(recorded)}</div> : null
+        })()}
         {/* What Focus Now has timed for this task's steps, against how long
             the task is scheduled for. Changes nothing unless tapped. */}
         {usualMins != null && task._dur && Math.abs(usualMins - task._dur) >= 3 && !isDone && onUseDuration && (
@@ -1728,10 +1734,10 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const [, setPartsVer] = useState(0)
   useEffect(() => {
     const bump = () => setPartsVer(v => v + 1)
-    const back = () => { if (document.visibilityState === 'visible') loadBlockParts({ fresh: true }) }
+    const back = () => { if (BLOCK_PARTS_UI_ENABLED && document.visibilityState === 'visible') loadBlockParts({ fresh: true }) }
     window.addEventListener(BLOCK_PARTS_EVENT, bump)
     document.addEventListener('visibilitychange', back)
-    loadBlockParts()
+    if (BLOCK_PARTS_UI_ENABLED) loadBlockParts()
     return () => { window.removeEventListener(BLOCK_PARTS_EVENT, bump); document.removeEventListener('visibilitychange', back) }
   }, [])
   const partsState = blockPartsSnapshot()
@@ -1850,7 +1856,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const partHides = new Set()
   const partLens = {}
   for (const b of [...recurringToday.filter(o => o.block && o._time), ...dayCommitments0.filter(c => c.block && c.time)]) {
-    const parts = partsFor(partsState, b.id)
+    const parts = visibleBlockParts(partsState, b.id)
     if (!parts.length) continue
     const base = hhmmToMins(b._time || b.time)
     const skipped = (p) => !!(recurringExceptions || {})[occKey(partOccId(b.id, p.id), dateKey)] || deleted.includes(partOccId(b.id, p.id))
@@ -4864,8 +4870,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const n = blockTasksToday(id).length
     const items = [{ label: autoBlocks.has(id) ? 'Edit event' : 'Edit block', onClick:()=>openContainer(id) }]
     // Parts go in a block you made (not an event that only holds others).
-    if ((c || tmpl).block && !autoBlocks.has(id)) {
-      const partCount = partsFor(partsState, id).length
+    if (BLOCK_PARTS_UI_ENABLED && (c || tmpl).block && !autoBlocks.has(id)) {
+      const partCount = visibleBlockParts(partsState, id).length
       items.push({ label: partCount ? `Parts (${partCount})` : 'Add a part', onClick:()=>setPartsSheet(id) })
     }
     items.push({
@@ -5087,6 +5093,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         dayProgress={dayProgress} isToday={isToday} centerNonce={spotNonce}
         summary={summary} todos={todos}
         recurringTasks={recurringTasks} recurringExceptions={recurringExceptions} />
+
+      {showRail && <DayRecall key={viewDate} date={viewDate} sessions={appUse} plays={plays} stops={placeStops} log={wlLog} />}
 
       {/* Subscribed-calendar visibility toggles — hide/show each imported feed
           across the whole app right from the day view. */}
@@ -5502,7 +5510,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   {header}
                   <TimelineBlock
                     task={task} categories={categories} status={task._status} now={now}
-                    stepMins={stepMinsFor(task)} plannedMins={plannedMinutesFor(task)} onPlanMinutes={(sid, minutes)=>setPlannedMinutes(task,sid,minutes)} doneStepMs={doneStepMsFor(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => { markManualCheck(task, subKey(sid, cid)); setSubStep(task, sid, cid, next) }} onAddNested={(sid, text) => addNestedStep(task, sid, text)}
+                    stepMins={stepMinsFor(task)} plannedMins={plannedMinutesFor(task)} onPlanMinutes={(sid, minutes)=>setPlannedMinutes(task,sid,minutes)} doneStepMs={doneStepMsFor(task)} focusChecklist={task.subtasks?.length ? task.subtasks : insideSteps(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => { markManualCheck(task, subKey(sid, cid)); setSubStep(task, sid, cid, next) }} onAddNested={(sid, text) => addNestedStep(task, sid, text)}
                     routineTint={historyBand?.color || r?.tint || null} filmTop filmBottom
                     outerTints={outerTintsOf(historyBand)}
                     tintOpacity={historyBand ? filmOpacity(task._mins, tEnd, historyBand) : .5}
@@ -5608,7 +5616,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   onEndOpenTimer={() => requestEndTimer({ ...task, date:dateKey, time:task._time, done:effectiveDone(task) })}
                   openTimerBusy={timerBusy[task.id]}
                   onDragTo={task.openEndedTimer && task.openEndedTimer.endAt == null && task.openEndedTimer.startAt <= Date.now() ? null : (mins) => dragMoveTo(task, mins)}
-                  stepMins={stepMinsFor(task)} plannedMins={plannedMinutesFor(task)} onPlanMinutes={(sid, minutes)=>setPlannedMinutes(task,sid,minutes)} doneStepMs={doneStepMsFor(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => { markManualCheck(task, subKey(sid, cid)); setSubStep(task, sid, cid, next) }} onAddNested={(sid, text) => addNestedStep(task, sid, text)}
+                  stepMins={stepMinsFor(task)} plannedMins={plannedMinutesFor(task)} onPlanMinutes={(sid, minutes)=>setPlannedMinutes(task,sid,minutes)} doneStepMs={doneStepMsFor(task)} focusChecklist={task.subtasks?.length ? task.subtasks : insideSteps(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => { markManualCheck(task, subKey(sid, cid)); setSubStep(task, sid, cid, next) }} onAddNested={(sid, text) => addNestedStep(task, sid, text)}
                   task={task} categories={categories} status={task._status} now={now}
                   routineTint={myTint} tintOpacity={inBlockId ? filmOpacity(task._mins, tEnd, blockById(inBlockId)) : 0.5} outerTints={myOuter}
                   filmTop={!prevSameRoutine && !joinHead && !routineIsBand} filmBottom={!nextSameRoutine && !joinTail}
@@ -5700,14 +5708,14 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           )}
         </>)}
       </div>
-      {partsFor_ && (() => {
+      {BLOCK_PARTS_UI_ENABLED && partsFor_ && (() => {
         const id = partsFor_
         const b = blocks.find(x => x.id === id || (x.dupes || []).includes(id))
         const c = (commitments || []).find(x => x.id === id)
         const tmpl = c ? null : (recurringTasks || []).find(x => x.id === id)
         const base = c?.time ? hhmmToMins(c.time) : tmpl ? hhmmToMins(splitTimePrefix(tmpl.label || '').time || '00:00') : 0
         const start = b && b.id === id ? b.start : base
-        const laid = layoutParts(partsFor(partsState, id), start)
+        const laid = layoutParts(visibleBlockParts(partsState, id), start)
         const name = (b?.label || c?.text || splitTimePrefix(tmpl?.label || '').title || 'Block').trim()
         const dayTasks = [
           ...templateTodosAll.filter(o => !o.block && !o.isPart && !autoBlocks.has(o.id)),
@@ -5769,6 +5777,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         subSteps={focusLive ? subStepsOf(focusLive) : {}}
         runs={stepTimes.runs}
         plannedMins={plannedMinutesFor(focusLive || focusTask)}
+        recordedMsByStep={doneStepMsFor(focusLive || focusTask)}
         taskKey={focusTask.id}
         sessionKey={pauseKeyFor(focusTask)}
         onStepDone={(sid)=>{ const t = focusLive || focusTask; if (String(sid).startsWith('in:')) { tickInside(t, sid); return } const sub = (t.subtasks||[]).find(x=>x.id===sid); if (sub && !sub.done) toggleSubtask(t, sid) }}
@@ -5780,7 +5789,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         onDone={()=>{ if(!effectiveDone(focusTask)) syncToggle(focusTask.id, focusTask.label, focusTask.tag, focusTask.isCommitment?null:dateKey, true); closeFocus(focusTask) }}
         onPause={()=>pauseFocus(focusTask)}
         onResume={()=>resumeFocus(focusTask)}
-        onEndNow={({elapsedMins})=>handleEndNow(focusTask, elapsedMins)}
+        endNowTrims={!!((focusLive || focusTask).isCommitment && (focusLive || focusTask)._dur)}
+        onEndNow={({elapsedMins})=>handleEndNow(focusLive || focusTask, elapsedMins)}
         onClose={()=>closeFocus(focusTask)} />}
       {nestedReuse && <NestedReuseDialog entries={nestedReuse.entries} onChoose={selected => {
         const { taskId, day, entries } = nestedReuse

@@ -17,7 +17,7 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, {'Content-Type': TYPES[extname(file)] || 'application/octet-stream'}); res.end(readFileSync(file))
 })
 await new Promise(r => server.listen(4219, r))
-const browser = await chromium.launch()
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath:process.env.CHROMIUM_PATH, args:['--no-sandbox'] } : {})
 let pass = 0, fail = 0
 const ok = (n, c, x='') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, x) } }
 const SHOTS = process.env.SHOTS || ''
@@ -216,6 +216,79 @@ console.log('\n— overdue task on a phone-sized timeline —')
   ok('a one-off task also shows overtime', /^\+/.test(await p.getByTestId('focus-task-clock').innerText()))
   ok('a one-off task no longer offers manual extra time', await p.getByRole('button', { name:/^\+(5|10|15)m$/ }).count() === 0)
   await mobile.close()
+}
+
+
+console.log('\n— documented routine timing is not its planned window —')
+{
+  const context = await browser.newContext({ viewport:{ width:390, height:844 }, isMobile:true, hasTouch:true, serviceWorkers:'block' })
+  const p = await context.newPage()
+  await p.clock.install({ time:new Date(2026, 11, 16, 7, 50) })
+  await p.goto(`http://localhost:4219${BASE}`, { waitUntil:'networkidle' })
+  await p.evaluate(() => {
+    const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+    set('commitments', [])
+    set('commitment_meta', {})
+    set('recurring_tasks_v2', [{ id:'r-proof', label:'07:50 — Rise and Shine', days:[], startDate:'2026-11-01' }])
+    set('recurring_meta', { 'r-proof':{ freq:'daily', durationMins:30, subtasks:[
+      { id:'water', text:'Drink water' }, { id:'brush', text:'Brush teeth' },
+      { id:'manual', text:'Untimed manual box' }, { id:'dress', text:'Get dressed' },
+    ] } })
+    set('step_times', { runs:[], subs:{ 'r-proof':{
+      water:[{ id:'bed', text:'Make bed', day:'2026-12-16', reuse:'task' }],
+      brush:[{ id:'floss', text:'Floss and mouthwash and tongue scrape', day:'2026-12-16', reuse:'task' }],
+    } } })
+    set('completions', { '2026-12-16_r-proof~manual':true })
+  })
+  await p.reload({ waitUntil:'networkidle' })
+  const row = p.locator('[data-task-row="r-proof"]')
+  const summary = p.getByTestId('focus-recorded-total')
+  await row.getByRole('button',{ name:'Focus Now',exact:true }).tap()
+  ok('scheduled span and still-untimed completion stay distinct', /Planned: 7:50 AM.*8:20 AM.*30 min/.test(await p.getByTestId('focus-planned-window').innerText()) &&
+    (await summary.innerText()) === 'No timed steps recorded yet')
+  ok('unfinished minutes are labelled estimates', (await p.getByTestId('focus-step').filter({ hasText:'Get dressed' }).innerText()).includes('min est.'))
+  const waterSubs = p.getByRole('group', { name:'Subtasks of Drink water' })
+  ok('Focus exposes the parent, subtask group and exact active child', await waterSubs.getByRole('button', { name:'Make bed', exact:false }).first().getAttribute('aria-current') === 'step' &&
+    (await p.getByTestId('focus-parent-label').innerText()) === 'Subtask of Drink water' && /0 of 1 done/.test(await waterSubs.innerText()))
+  ok('nested arcs stay inside existing outer ring segments', await p.locator('[data-testid="ring-seg"] [data-testid="ring-subseg"]').count() === 2 &&
+    await p.getByTestId('ring-seg').count() === 3 && await p.locator('[data-testid="ring-subseg"][data-state="current"]').count() === 1)
+  await p.clock.runFor(53000)
+  ok('the child ring fills as its existing timer runs', await p.locator('[data-testid="ring-subseg"][data-state="current"]').getByTestId('ring-subseg-fill').count() === 1)
+  await p.getByRole('button',{ name:/Pause/ }).tap()
+  await p.clock.runFor(80000)
+  await p.getByRole('button',{ name:'Resume', exact:true }).tap()
+  await p.clock.runFor(80000)
+  await p.getByRole('button',{ name:'Make bed done', exact:true }).tap()
+  const nestedTotal = await summary.innerText()
+  ok('checking the subtask updates its own group and ring before checking the parent', /1 of 1 done/.test(await waterSubs.innerText()) &&
+    await p.getByRole('button',{ name:'Drink water done', exact:true }).isVisible() &&
+    await p.locator('[data-testid="ring-subseg"][data-state="done"]').count() === 1)
+  ok('the nested recorded total excludes the pause', /Timed steps: 2:1[2-8]/.test(nestedTotal), nestedTotal)
+  await p.getByRole('button',{ name:'Drink water done', exact:true }).tap()
+  const parentTotal = await summary.innerText()
+  const floss = p.getByTestId('focus-current-name')
+  const brushSubs = p.getByRole('group', { name:'Subtasks of Brush teeth' })
+  ok('combined subtask title is intact and readable, under its actual parent',
+    (await floss.innerText()) === 'Floss and mouthwash and tongue scrape' &&
+    await floss.evaluate(el => el.scrollHeight <= el.clientHeight + 1) &&
+    (await p.getByTestId('focus-parent-label').innerText()) === 'Subtask of Brush teeth' &&
+    await brushSubs.getByTestId('focus-substep').count() === 1)
+  ok('same parent budget and child countdown are labelled separately',
+    /step left|step over/.test(await p.getByTestId('focus-step').filter({ hasText:'Brush teeth' }).innerText()) &&
+    /subtask left|subtask over/.test(await brushSubs.innerText()))
+  ok('ticking the inclusive parent does not add the child a second time', /Timed steps: 2:1[2-9]/.test(parentTotal), parentTotal)
+  await p.getByRole('button',{ name:'Exit focus', exact:true }).tap()
+  ok('the timing appears on the same pill with its 30-minute range unchanged', (await row.getByTestId('pill-recorded-focus').innerText()) === parentTotal &&
+    await row.getByTestId('task-pill').getAttribute('data-smin') === '470' &&
+    await row.getByTestId('task-pill').getAttribute('data-emin') === '500')
+  await p.reload({ waitUntil:'networkidle' })
+  ok('the exact measured total survives reload', (await row.getByTestId('pill-recorded-focus').innerText()) === parentTotal)
+  const persisted = await p.evaluate(() => {
+    const runs = JSON.parse(localStorage.getItem('vivian_step_times') || '{}').runs || []
+    return { parent:runs.find(r=>r.task==='r-proof'&&r.step==='water')?.ms, child:runs.find(r=>r.task==='r-proof'&&r.parent==='water'&&r.step==='bed')?.ms }
+  })
+  ok('parent and nested records stay available separately; completed child included in parent', persisted.parent >= persisted.child && persisted.parent - persisted.child < 3500, JSON.stringify(persisted))
+  await context.close()
 }
 
 await ctx.close(); await browser.close(); server.close()

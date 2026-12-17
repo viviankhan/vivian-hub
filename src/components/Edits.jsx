@@ -5,11 +5,42 @@
 const EDIT_LOG = [
   {
     date: '2026-12-17',
-    summary: 'Put tasks inside a block, in your order',
+    summary: 'See subtasks inside their Focus step',
     changes: [
-      'Open a block’s ⋯ menu and tap Add a part to put a task from today or from Saved tasks inside it, like Brush teeth inside Morning routine.',
-      'Parts run one after another from the block’s start. Move one up or down in the list and the times on the day follow, and the block stretches to hold them all.',
-      'A task you add from today shows once, as part of the block, and moving the block moves its parts with it.',
+      'Focus groups subtasks under their parent and names that parent above the active timer.',
+      'The thin inner ring shows subtasks inside their parent’s time, not as extra time.',
+    ],
+  },
+  {
+    date: '2026-12-17',
+    summary: 'See timed steps next to the planned routine',
+    changes: [
+      'The day and Focus Now show how much time you actually recorded on checked steps. A step’s timed parts count inside it, not a second time.',
+      'Focus labels the scheduled window and open-step estimates separately. A timer does not change the planned block without your say-so.',
+    ],
+  },
+  {
+    date: '2026-12-17',
+    summary: 'Compare logged mood on task days',
+    changes: [
+      'Insights can compare mood check-ins on days a repeating task was marked done or missed, when enough past days have both records.',
+      'It shows how many days were compared. This doesn’t say which happened first or whether one caused the other.',
+    ],
+  },
+  {
+    date: '2026-12-17',
+    summary: 'Look back on a busy day',
+    changes: [
+      'Timeline has a quiet Look back button for saving a quick note, mood, or physical-health rating without picking a time.',
+      'Memory cues show what Bloom already has for that day. Estimated times are labeled, and a blank time stays unknown.',
+      'These notes are separate from timed check-ins and don’t add or change timeline activities.',
+    ],
+  },
+  {
+    date: '2026-12-17',
+    summary: 'Keep recorded times where they belong',
+    changes: [
+      'Block parts are temporarily unavailable while Bloom works out how to keep fixed appointments and recorded tasks intact in Today and Calendar. Nothing you saved was deleted.',
     ],
   },
   {

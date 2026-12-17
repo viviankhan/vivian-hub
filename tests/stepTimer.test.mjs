@@ -86,5 +86,12 @@ eq('legacy elapsed timing does not invent a wall-clock start', T.observedStepSta
 eq('re-finishing a study occurrence replaces its cumulative duration',
   T.putStudyTime([{ id: 'walk', activeMs: 20 * M }, { id: 'other', activeMs: M }], { id: 'walk', activeMs: 22 * M }),
   [{ id: 'other', activeMs: M }, { id: 'walk', activeMs: 22 * M }])
+
+const focusChecks = [{ id:'water', done:true }, { id:'brush', done:false }, { id:'untimed', done:true }]
+const focusChildren = { water:[{ id:'bed',done:true }], brush:[{ id:'floss',done:true }, {id:'rinse',done:false}] }
+eq('actual routine total counts the measured parent, not its nested time twice', T.recordedChecklistMs(focusChecks, focusChildren, { water:133000, 'water/bed':133000 }), 133000)
+eq('without a measured parent, completed child timing survives without guessing a parent', T.recordedChecklistMs(focusChecks,focusChildren,{'water/bed':133000,'brush/floss':18000, 'brush/rinse':20000}), 151000)
+eq('an open parent or child is not a documented total', T.recordedChecklistMs([{id:'a',done:false}],{a:[{id:'b',done:false}]},{a:8000,'a/b':4000}),0)
+eq('untimed checklist completions are not made into durations', T.recordedChecklistMs(focusChecks,focusChildren,{}),0)
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

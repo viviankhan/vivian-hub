@@ -8,7 +8,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import {
   usualTime, startShares, layout, timeLeft, openPlan, roundToSum, finishWord, fmtLeft, subKey, emptySession,
-  timeOn, stepTime, observedStepStart, nextKey, switchTo, pause, resume, bank,
+  timeOn, stepTime, observedStepStart, recordedChecklistMs, nextKey, switchTo, pause, resume, bank,
 } from '../lib/stepTimer.js'
 
 const SAVE = (k) => `bloom_focus_steps_${k}`
@@ -46,7 +46,7 @@ function arc(cx, cy, r, a, b) {
   return `M ${x1} ${y1} A ${r} ${r} 0 ${b - a > 0.5 ? 1 : 0} 1 ${x2} ${y2}`
 }
 
-export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMins = null, startTs = null, endTs = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, taskKey, sessionKey, paused, pausedAt, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onAllDone }) {
+export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMins = null, startTs = null, endTs = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey, sessionKey, paused, pausedAt, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onAllDone }) {
   const [now, setNow] = useState(Date.now())
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
   // The record as it was when the session opened, so shares don't shift under
@@ -253,10 +253,15 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
     const [sid, cid] = sess.cur.split('/')
     const st = list.find(x => x.id === sid)
     if (cid) {
-      return { name: st?.subs.find(c => c.id === cid)?.text || '', left: subTarget - subUsed }
+      return { name: st?.subs.find(c => c.id === cid)?.text || '', parent: st?.text, left: subTarget - subUsed }
     }
     return { name: st?.text || '', left: stepTarget - curRan }
   })()
+
+  const completedTimes = { ...sess.done, ...recordedMsByStep }
+  const asChecked = list.map(s => ({ ...s, done:s.done || sess.done[s.id] != null }))
+  const subChecks = Object.fromEntries(list.map(s => [s.id, s.subs.map(c => ({ ...c, done:c.done || sess.done[subKey(s.id, c.id)] != null }))]))
+  const recordedMs = recordedChecklistMs(asChecked, subChecks, completedTimes)
 
   const [adding, setAdding] = useState(null)
   const [draft, setDraft] = useState('')
@@ -273,6 +278,8 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
             if (b <= a) return null
             const f = a + (b - a) * (g.lenMs ? g.fillMs / g.lenMs : 0)
             const c = shade(color, i, lay.segs.length)
+            const parent = list.find(s => s.id === g.id)
+            const children = parent?.subs.length ? subLayout(parent) : null
             return (
               <g key={g.id} data-testid="ring-seg" data-state={g.state}>
                 <path d={arc(120, 120, R, a, b)} fill="none" stroke={fg} strokeOpacity={0.16} strokeWidth={SW} strokeLinecap="butt" />
@@ -280,6 +287,21 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
                     shade inside, so a shade close to the background still shows. */}
                 {f > a && <path d={arc(120, 120, R, a, f)} fill="none" stroke={fg} strokeOpacity={0.9} strokeWidth={SW} strokeLinecap="butt" />}
                 {f > a && <path d={arc(120, 120, R, a, f)} fill="none" stroke={c} strokeWidth={SW - 5} strokeLinecap="butt" />}
+                {/* Smaller arcs show the subtask portions inside this parent's span, not extra time. */}
+                {children?.totalMs > 0 && children.segs.map(child => {
+                  if (child.lenMs <= 0) return null
+                  const span = b - a, track = children.totalMs
+                  const lo = a + span * Math.min(1, child.startMs / track)
+                  const hi = a + span * Math.min(1, (child.startMs + child.lenMs) / track)
+                  const gap = children.segs.length > 1 ? Math.min(0.002, (hi - lo) / 8) : 0
+                  const c0 = lo + gap, c1 = hi - gap
+                  if (c1 <= c0) return null
+                  const p = c0 + (c1 - c0) * child.fillMs / child.lenMs
+                  return <g key={child.id} data-testid="ring-subseg" data-state={child.state}>
+                    <path d={arc(120, 120, R - 14, c0, c1)} fill="none" stroke={fg} strokeOpacity={child.state === 'current' ? .65 : .28} strokeWidth={5} />
+                    {p > c0 && <path data-testid="ring-subseg-fill" d={arc(120, 120, R - 14, c0, p)} fill="none" stroke={fg} strokeWidth={5} />}
+                  </g>
+                })}
               </g>
             )
           })}
@@ -287,7 +309,8 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
         <div style={{ textAlign:'center', maxWidth:160 }}>
           {centre ? (
             <>
-              <div style={{ fontSize:13, fontWeight:700, opacity:.9, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{centre.name}</div>
+              {centre.parent && <div data-testid="focus-parent-label" title={centre.parent} style={{ fontSize:10, opacity:.87, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', marginBottom:3 }}>Subtask of {centre.parent}</div>}
+              <div data-testid="focus-current-name" title={centre.name} style={{ fontSize:13, fontWeight:700, lineHeight:1.15, opacity:.92, overflow:'hidden', overflowWrap:'anywhere', display:'-webkit-box', WebkitBoxOrient:'vertical', WebkitLineClamp:3 }}>{centre.name}</div>
               <div data-testid="step-countdown" style={{ fontSize:44, fontWeight:700, fontVariantNumeric:'tabular-nums', lineHeight:1.1, opacity: paused ? .55 : 1 }}>{fmtLeft(centre.left)}</div>
               <div style={{ fontSize:12, opacity:.85 }}>{paused ? '❚❚ paused' : (centre.left < 0 ? 'over' : 'left')}</div>
             </>
@@ -301,14 +324,20 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
 
       <div className="serif" style={{ fontSize:24, fontWeight:600, textAlign:'center', marginBottom:10 }}>{title}</div>
 
+      <div style={{ width:'100%', marginBottom:10, fontSize:13, lineHeight:1.45 }}>
+        <div data-testid="focus-recorded-total">{recordedMs > 0 ? <>Timed steps: <strong>{fmtLeft(recordedMs)}</strong></> : 'No timed steps recorded yet'}</div>
+        <div style={{ opacity:.85 }}>Subtask time is included in its parent step. Open-step times are estimates.</div>
+      </div>
+
       <div style={{ width:'100%', display:'grid', gap:8 }}>
-        {list.map((s, i) => {
-          const seg = segOf(s.id)
+        {list.map((s) => {
           const isCur = curStep === s.id && !allDone
-          const doneMs = sess.done[s.id]
-          const isDone = s.done || doneMs != null
+          const isDone = s.done || sess.done[s.id] != null
+          const doneMs = isDone ? completedTimes[s.id] : null
           const used = stepTime(sess, s.id, s.subs.map(c => c.id), clock)
           const sl = s.subs.length ? subLayout(s) : null
+          const doneSubs = s.subs.filter(c => c.done || sess.done[subKey(s.id, c.id)] != null).length
+          const activeChild = isCur && activeSub != null
           return (
             <div key={s.id} data-testid="focus-step" data-current={isCur ? '1' : undefined}
               style={{ borderRadius:16, padding:'10px 12px', background: isCur ? btnBg : 'transparent', border:`1.5px solid ${isCur ? btnBorder : 'transparent'}`, opacity: isDone ? .6 : 1 }}>
@@ -316,10 +345,11 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
                 <span style={{ width:10, height:10, borderRadius:'50%', flexShrink:0, background: s.done ? fg : shade(color, ringItems.indexOf(s), ringItems.length) }} />
                 <button type="button" data-testid="focus-step-name" onClick={() => isDone ? reopen(s.id) : pick(s.id)} aria-label={isDone ? `${s.text}, ticked. Tap to open it again` : s.text}
                   style={{ flex:1, minWidth:0, textAlign:'left', background:'none', border:'none', padding:0, color:fg, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
-                  <span style={{ display:'block', fontSize:16, fontWeight:700, textDecoration: isDone ? 'line-through' : 'none' }}>{s.text}</span>
+                  <span aria-current={isCur && !activeChild ? 'step' : undefined} style={{ display:'block', fontSize:16, fontWeight:700, textDecoration: isDone ? 'line-through' : 'none' }}>{s.text}</span>
                 </button>
-                <span style={{ fontSize:14, fontWeight:700, fontVariantNumeric:'tabular-nums', flexShrink:0, opacity:.9 }}>
-                  {doneMs > 0 ? `✓ ${fmtLeft(doneMs)}` : isDone ? '✓' : isCur ? fmtLeft(stepTarget - used) : (openMins[s.id] ?? 0) > 0 ? `${openMins[s.id]} min` : ''}
+                <span style={{ textAlign:'right', fontSize:14, fontWeight:700, fontVariantNumeric:'tabular-nums', flexShrink:0, opacity:.9 }}>
+                  {doneMs > 0 ? `✓ ${fmtLeft(doneMs)}` : isDone ? '✓' : isCur ? fmtLeft(stepTarget - used) : (openMins[s.id] ?? 0) > 0 ? `${openMins[s.id]} min est.` : ''}
+                  {activeChild && <small style={{ display:'block', fontSize:9 }}>{stepTarget - used < 0 ? 'step over' : 'step left'}</small>}
                 </span>
                 {isDone && (
                   <button type="button" data-testid="focus-step-undo" onClick={() => reopen(s.id)} aria-label={`Open ${s.text} again`}
@@ -331,18 +361,22 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
                 )}
               </div>
               {s.subs.length > 0 && (
-                <div style={{ marginTop:8, marginLeft:20, display:'grid', gap:6 }}>
+                <div role="group" aria-label={`Subtasks of ${s.text}`} data-testid="focus-subtask-group" style={{ marginTop:9, marginLeft:19, paddingLeft:11, borderLeft:`1.5px solid ${btnBorder}`, display:'grid', gap:6 }}>
+                  <div style={{ fontSize:11, fontWeight:700, display:'flex', justifyContent:'space-between', gap:5 }}>
+                    <span>Subtasks</span><span>{doneSubs} of {s.subs.length} done</span>
+                  </div>
                   {s.subs.map(c => {
-                    const k = subKey(s.id, c.id), cTime = sess.done[k], cDone = (cTime != null || c.done) ? (cTime || 0) : null, cCur = sess.cur === k
+                    const k = subKey(s.id, c.id), cDone = (sess.done[k] != null || c.done) ? (completedTimes[k] || 0) : null, cCur = sess.cur === k
                     const cSeg = sl.segs.find(x => x.id === c.id)
                     return (
                       <div key={c.id} data-testid="focus-substep" style={{ display:'flex', alignItems:'center', gap:8, opacity: cDone != null ? .6 : 1 }}>
-                        <button type="button" onClick={() => cDone != null ? reopen(k) : pick(k)}
-                          style={{ flex:1, minWidth:0, textAlign:'left', background:'none', border:'none', padding:0, color:fg, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:14, fontWeight: cCur ? 800 : 600, textDecoration: cDone != null ? 'line-through' : 'none' }}>
+                        <button type="button" onClick={() => cDone != null ? reopen(k) : pick(k)} aria-current={cCur ? 'step' : undefined}
+                          style={{ flex:1, minWidth:0, overflowWrap:'anywhere', textAlign:'left', background:'none', border:'none', padding:0, color:fg, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:14, fontWeight: cCur ? 800 : 600, textDecoration: cDone != null ? 'line-through' : 'none' }}>
                           {cCur ? '▸ ' : ''}{c.text}
                         </button>
-                        <span style={{ fontSize:12.5, fontWeight:700, fontVariantNumeric:'tabular-nums', opacity:.85 }}>
-                          {cDone != null ? (cDone > 0 ? `✓ ${fmtLeft(cDone)}` : '✓') : cCur ? fmtLeft(subTarget - subUsed) : cSeg?.allotMs >= 60000 && (openMins[s.id] ?? 0) > 0 ? `${Math.round(cSeg.allotMs / 60000)} min` : ''}
+                        <span style={{ textAlign:'right', fontSize:12.5, fontWeight:700, fontVariantNumeric:'tabular-nums', opacity:.85 }}>
+                          {cDone != null ? (cDone > 0 ? `✓ ${fmtLeft(cDone)}` : '✓') : cCur ? fmtLeft(subTarget - subUsed) : cSeg?.allotMs >= 60000 && (openMins[s.id] ?? 0) > 0 ? `${Math.round(cSeg.allotMs / 60000)} min est.` : ''}
+                          {cCur && <small style={{ display:'block', fontSize:9 }}>{subTarget - subUsed < 0 ? 'subtask over' : 'subtask left'}</small>}
                         </span>
                         {cDone != null && (
                           <button type="button" data-testid="focus-substep-undo" onClick={() => reopen(k)} aria-label={`Open ${c.text} again`}
@@ -373,7 +407,7 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
               ) : isCur && (
                 <button type="button" onClick={() => { setAdding(s.id); setDraft('') }} data-testid="focus-substep-add"
                   style={{ marginTop:6, marginLeft:20, background:'none', border:'none', padding:0, color:fg, opacity:.75, fontSize:12.5, fontWeight:600, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
-                  + step inside this one
+                  + Add subtask
                 </button>
               ))}
             </div>

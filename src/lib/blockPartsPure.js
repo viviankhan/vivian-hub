@@ -3,6 +3,11 @@
 // layout and edits on one block's list. Kept apart from the synced store so
 // tests/blockParts.test.mjs can run them in plain Node.
 export const PART_DEFAULT_MINS = 15
+
+// The first UI projected parts over fixed and recorded tasks on Today
+// without applying the same schedule to Calendar. Leave saved layouts
+// untouched but inactive until both surfaces can honor those anchors.
+export const BLOCK_PARTS_UI_ENABLED = false
 // What a part is called on the day, so a tick or a skip on it is its own.
 export const partOccId = (blockId, partId) => `part~${blockId}~${partId}`
 export const isPartOccId = (id) => typeof id === 'string' && id.startsWith('part~')

@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict'
+import { taskMoodPattern } from '../src/lib/taskMoodPattern.js'
+const range = (first, len) => Array.from({length:len}, (_, i) => '2026-12-' + String(first+i).padStart(2,'0'))
+const missedDates = range(1,7), doneDates = range(8,8)
+const p = { id:'read', title:'Reading', missedDates, doneDates }
+const c = (date, mood, fields = {}) => ({ id:date, date, ts:date+'T12:00:00Z', mood, ...fields })
+const high = doneDates.slice(0,5).map(date => c(date, 4))
+const low = missedDates.slice(0,5).map(date => c(date, 2))
+const checkins = [...high,...low]
+const compare = (ps, rows) => taskMoodPattern(ps, rows, { today:'2026-12-17', now:Date.parse('2026-12-17T12:00:00Z') })
+assert.equal(compare([p], checkins)?.title, 'Reading')
+assert.deepEqual(compare([p], checkins)?.done, { mean:4, dates:doneDates.slice(0,5), recorded:8 })
+assert.deepEqual(compare([p], checkins)?.missed, { mean:2, dates:missedDates.slice(0,5), recorded:7 })
+assert.equal(compare([p], [...high, ...Array(20).fill(low[0]), ...low.slice(1,4)]), null, 'distinct past days, not number of check-ins')
+assert.equal(compare([p], [...high, ...low.slice(0,4), {...low[4], retrospective:true}]), null)
+assert.equal(compare([p], [...high, ...low.slice(0,4), {...low[4], about:'about a task'}]), null)
+assert.equal(compare([p], [...high, ...low.slice(0,4), {...low[4], mood:6}]), null)
+assert.equal(compare([p], [...high, ...low.slice(0,4), {...low[4], ts:'not a date'}]), null)
+assert.equal(compare([p], [...high, ...low.slice(0,4), {...low[4], ts:'2026-12-18T12:00:00Z'}]), null)
+assert.equal(compare([p], [...high, ...low.map(r => ({...r,mood:3.7}))]), null, 'suppress tiny difference')
+assert.equal(compare([p], [...high, ...low.map((r,i) => ({...r,mood:i === 0 ? 1 : 3.75}))]), null, 'one outlier must not create a finding')
+assert.equal(compare([{...p, missedDates:[...missedDates, doneDates[0]]}], checkins), null, 'ambiguous dates excluded')
+assert.equal(compare([p], [...high, ...low, c(doneDates[0], 5, {id:'distinct'})]).done.mean, 4.1, 'one weight per day, even with multiple check-ins')
+assert.equal(compare([p], [...high, ...low, c(doneDates[0], 4)]).done.mean, 4, 'deduplicated check-in')
+assert.equal(compare([p,{...p,id:'stronger',missedDates:[...missedDates, '2026-12-16'],doneDates:[...doneDates.slice(0,5),'2026-12-17']}], checkins).id, 'read')
+console.log('taskMoodPattern: 15 checks passed')

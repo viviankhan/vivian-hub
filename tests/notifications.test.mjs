@@ -9,6 +9,7 @@
 import { readFileSync, writeFileSync, unlinkSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
+import { runInNewContext } from 'node:vm'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const REPO = fileURLToPath(new URL('..', import.meta.url))
@@ -183,6 +184,55 @@ NOW = at(4, 0)
 const clock = N.buildScheduledPushes([], [], [mtx({ id: 'rec:r-clock@D', text: 'Clock In', time: '09:30', arrive: { place: { name: 'Guggenheim Building', lat: 44.0207, lng: -92.4669 }, notBefore: '05:00' } })])
 ok('"not before" opens the wait earlier (clock in on arrival at 8:30)', new Date(clock.find(q => q.kind === 'arrive').at).getTime() === at(5, 0))
 ok('ordinary rows say they are time rows', N.buildScheduledPushes([], [task({ time: '13:30' })], []).every(q => q.kind === 'time' && q.place === null))
+
+console.log('\n— the installed worker receives an older Good morning push —')
+const listeners = {}
+const workerShown = []
+const workerMessages = []
+const workerOpened = []
+let workerWindow = null
+runInNewContext(readFileSync(resolve(REPO, 'public/sw.js'), 'utf8'), {
+  URL,
+  self: {
+    location: 'https://fixture.example/bloom/sw.js',
+    addEventListener: (name, listener) => { listeners[name] = listener },
+    registration: { showNotification: async (title, options) => { workerShown.push({ title, options }) } },
+    clients: {
+      matchAll: async () => workerWindow ? [workerWindow] : [],
+      openWindow: async url => { workerOpened.push(url) },
+    },
+  },
+})
+const workerEvent = async (kind, event) => {
+  let pending
+  listeners[kind]({ ...event, waitUntil: p => { pending = p } })
+  await pending
+}
+const legacyMorning = {
+  title: 'Good morning',
+  body: 'Ten quiet minutes with your mantra, whenever you’re ready.',
+  tag: 'bloom-morning',
+  url: './?morning=1',
+}
+await workerEvent('push', { data: { json: () => legacyMorning } })
+const greeting = workerShown.at(-1)
+ok('legacy Good morning push displays an affirmation and preserves the tag and URL',
+  greeting.title === 'Good morning' && greeting.options.body === 'I can begin with one small thing.' &&
+  greeting.options.tag === legacyMorning.tag && greeting.options.data.url === legacyMorning.url)
+await workerEvent('push', { data: { json: () => ({ ...legacyMorning, body:'New affirmation' }) } })
+ok('new morning text is not overwritten', workerShown.at(-1).options.body === 'New affirmation')
+await workerEvent('push', { data: { json: () => ({ ...legacyMorning, tag:'another-reminder' }) } })
+ok('same text in a different reminder is preserved', workerShown.at(-1).options.body === legacyMorning.body)
+await workerEvent('push', { data: { json: () => ({ ...legacyMorning, url:'./?checkin=1' }) } })
+ok('an unrelated deep link does not trigger the rewrite', workerShown.at(-1).options.body === legacyMorning.body)
+let focused = false
+workerWindow = { postMessage: x => workerMessages.push(x), focus: () => { focused = true } }
+await workerEvent('notificationclick', { notification: { data:greeting.options.data, close() {} } })
+ok('a tap focuses the open app and forwards its original link',
+  focused && workerMessages[0]?.type === 'notification-click' && workerMessages[0]?.url === legacyMorning.url)
+workerWindow = null
+await workerEvent('notificationclick', { notification: { data:greeting.options.data, close() {} } })
+ok('a tap opens the original link if the app is closed', workerOpened[0] === legacyMorning.url)
 
 unlinkSync(shimPath)
 console.log(`\n${pass} passed, ${fail} failed`)

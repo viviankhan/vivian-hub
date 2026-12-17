@@ -77,6 +77,35 @@ ok('Bloom asks you something', await qn.count() === 1, await text())
 const asked = await qn.locator('p').innerText()
 await qn.locator('.study-opts button').first().click(); await page.waitForTimeout(400)
 ok('your answer is kept and shown', /what you have told it/i.test(await text()) && Object.keys(JSON.parse(await page.evaluate(() => localStorage.getItem('vivian_study'))).answers || {}).length === 1 && !(await page.locator('[data-testid="study-question"] p').allInnerTexts()).includes(asked))
+// A second fixture: at least five distinct, past days on each side.
+await page.evaluate(() => {
+  const keys = Array.from({length:14}, (_, i) => {
+    const d = new Date(2026, 11, 7 - i, 12)
+    return (d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'))
+  })
+  const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+  set('commitments', [])
+  set('recurring_exceptions', {})
+  set('completions', Object.fromEntries(keys.slice(0,7).map(key => [key + '_r-b', true])))
+  set('day_notes', Object.fromEntries(keys.slice(7).map(key => [key + '_r-b', { date:key, taskId:'r-b', notDone:true }])))
+  // A separate, untimed Look back note is not a timed mood observation.
+  set('wellness_day_recall_' + keys[0], [{ id:'recall-note', date:keys[0], mood:1, health:2, timePrecision:'unknown' }])
+  set('wellness_checkins', keys.filter((key, i) => i !== 6 && i !== 13).map(key => ({
+    id:key, date:key, ts:new Date(key + 'T12:00:00').toISOString(), mood:keys.indexOf(key) < 7 ? 4 : 2,
+    note:'Private note must not appear in task comparison', photos:[], emotions:[],
+  })))
+})
+await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1000)
+await page.locator('.nav-btn', { hasText:'Insights' }).first().dispatchEvent('click')
+const compare = page.getByTestId('task-mood-pattern')
+await page.getByRole('tab', { name:'7 days', exact:true }).click()
+ok('no task/mood association in a range without enough matched days', await compare.count() === 0)
+await page.getByRole('tab', { name:'30 days', exact:true }).click()
+await compare.locator('summary').click()
+const compared = await compare.innerText()
+ok('comparison gives both logged averages and evidence coverage', /4.0\/5 average mood, from 6 of 7 days/.test(compared) && /2.0\/5 average mood, from 6 of 7 days/.test(compared), compared)
+ok('comparison shows no private notes, and does not assert which caused the other', !/Private note/.test(compared) && /doesn’t tell us whether/.test(compared))
+ok('comparison fits at phone width', await compare.evaluate(el => el.scrollWidth <= el.clientWidth+1))
 await ctx.close(); await browser.close(); server.close()
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)
