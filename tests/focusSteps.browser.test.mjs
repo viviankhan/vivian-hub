@@ -280,9 +280,10 @@ console.log('\n— documented routine timing is not its planned window —')
     /subtask left|subtask over/.test(await brushSubs.innerText()))
   ok('ticking the inclusive parent does not add the child a second time', /Timed steps: 2:1[2-9]/.test(parentTotal), parentTotal)
   await p.getByRole('button',{ name:'Exit focus', exact:true }).tap()
-  ok('the timing appears on the same pill with its 30-minute range unchanged', (await row.getByTestId('pill-recorded-focus').innerText()) === parentTotal &&
-    await row.getByTestId('task-pill').getAttribute('data-smin') === '470' &&
-    await row.getByTestId('task-pill').getAttribute('data-emin') === '500')
+  // Dec 17, Vivian: the steps set how long the task is, so the end can move;
+  // the start stays where it was (tests/stepLength.browser.test.mjs has the length).
+  ok('the timing appears on the same pill, starting where it did', (await row.getByTestId('pill-recorded-focus').innerText()) === parentTotal &&
+    await row.getByTestId('task-pill').getAttribute('data-smin') === '470')
   await p.reload({ waitUntil:'networkidle' })
   ok('the exact measured total survives reload', (await row.getByTestId('pill-recorded-focus').innerText()) === parentTotal)
   const persisted = await p.evaluate(() => {

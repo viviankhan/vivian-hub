@@ -6,7 +6,6 @@
 //
 // Run with the others: `npm run test:browser`.
 import { chromium } from 'playwright'
-import { BLOCK_PARTS_UI_ENABLED } from '../src/lib/blockPartsPure.js'
 import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
@@ -38,7 +37,7 @@ const eq = (name, got, want) => {
 }
 
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
-const ctx = await browser.newContext({ viewport: BLOCK_PARTS_UI_ENABLED ? { width:1100,height:900 } : { width:390,height:844 }, isMobile:!BLOCK_PARTS_UI_ENABLED, hasTouch:!BLOCK_PARTS_UI_ENABLED, serviceWorkers: 'block' })
+const ctx = await browser.newContext({ viewport: { width:1100, height:900 }, serviceWorkers: 'block' })
 await ctx.route('**/*', r => r.request().url().startsWith(URL_) ? r.continue() : r.abort())
 const page = await ctx.newPage()
 // The clock sits at 7 AM today, so the 7:50 block hasn't started or ended.
@@ -98,48 +97,7 @@ const day = today => ({
 })
 
 
-if (!BLOCK_PARTS_UI_ENABLED) {
-  await seed(today => {
-    const data = {
-      commitments:[],
-      commitment_meta:{},
-      recurring_tasks_v2:[{id:'r-morning', label:'07:50 — Morning routine', days:[], startDate:null}],
-      recurring_meta:{'r-morning':{block:true,durationMins:20,freq:'daily'}},
-      recurring_exceptions:{}, completions:{}, task_templates:[], collapsed_blocks:{'r-morning':false},
-    }
-    data.commitments.push(
-      {id:'c-fixed',text:'Fixed appointment',date:today,time:'08:00',durationMins:30,cat:'meeting',done:false},
-      {id:'c-done',text:'Recorded task',date:today,time:'06:30',durationMins:10,cat:'personal',done:true},
-    )
-    data.commitment_meta['c-fixed'] = { fixed:true }
-    data.completions['c-done'] = true
-    data.block_parts = { blocks:{ 'r-morning':[
-      {id:'p-fixed',text:'Fixed appointment',from:'c-fixed',durationMins:30},
-      {id:'p-done',text:'Recorded task',from:'c-done',durationMins:10},
-      {id:'p-saved',text:'Saved only',from:null,durationMins:30},
-    ] } }
-    return data
-  })
-  const layoutsBefore = await store('block_parts')
-  const fixed = page.locator('[data-task-row="c-fixed"]')
-  eq('fixed appointment stays visible at 8:00', await fixed.getAttribute('data-start-mins'), '480')
-  eq('already recorded task is not replaced',await page.locator('[data-task-row="c-done"]').count(),1)
-  eq('original done status stays saved',(await store('completions'))['c-done'],true)
-  eq('no synthetic parts can hide or move original appointments',await page.locator('[data-task-row^="part~"]').count(),0)
-  await openMenu('Morning routine')
-  eq('no add or edit writes for parts are offered',(await menuItems()).some(x=>/^(Add a part|Parts \()/i.test(x)),false)
-  await page.reload({waitUntil:'networkidle'})
-  eq('fixed start survives reload',await fixed.getAttribute('data-start-mins'),'480')
-  eq('the saved layout itself was not removed', await store('block_parts'), layoutsBefore)
-  await page.getByText('Calendar',{exact:true}).last().tap()
-  await page.locator('.cal-cell.today-cell').tap()
-  const appointment = page.locator('.cal-task-row').filter({hasText:'Fixed appointment'}).first()
-  eq('Calendar also keeps the original appointment', /8:00/.test(await appointment.innerText()), true)
-  eq('no uncaught errors',errors,[])
-  await ctx.close(); await browser.close(); server.close()
-  console.log(`\n${pass} safety checks passed, ${fail} failed`)
-  process.exitCode = fail ? 1 : 0
-} else {
+
 console.log('\n— a block with no parts —')
 await seed(day)
 eq('the band reads its own length', await bandWindow('Morning routine'), '7:50 – 8:10 AM')
@@ -206,11 +164,48 @@ eq('the next part moves up to the block’s start', await partRows(), [['Brush t
 eq('still ticked', ((await store('completions')) || {})[`${todayKey}_${ids['Brush teeth']}`], true)
 eq('and the band is as long as what is left', await bandWindow('Morning routine'), '7:50 – 7:55 AM')
 
+console.log('\n— a fixed task and a ticked task stay where they are —')
+{
+  await seed(today => {
+    const data = {
+      commitments:[],
+      commitment_meta:{},
+      recurring_tasks_v2:[{id:'r-morning', label:'07:50 — Morning routine', days:[], startDate:null}],
+      recurring_meta:{'r-morning':{block:true,durationMins:20,freq:'daily'}},
+      recurring_exceptions:{}, completions:{}, task_templates:[], collapsed_blocks:{'r-morning':false},
+    }
+    data.commitments.push(
+      {id:'c-fixed',text:'Fixed appointment',date:today,time:'08:00',durationMins:30,cat:'meeting',done:false},
+      {id:'c-done',text:'Recorded task',date:today,time:'06:30',durationMins:10,cat:'personal',done:true},
+    )
+    data.commitment_meta['c-fixed'] = { fixed:true }
+    data.completions['c-done'] = true
+    data.block_parts = { blocks:{ 'r-morning':[
+      {id:'p-fixed',text:'Fixed appointment',from:'c-fixed',durationMins:30},
+      {id:'p-done',text:'Recorded task',from:'c-done',durationMins:10},
+      {id:'p-saved',text:'Saved only',from:null,durationMins:30},
+    ] } }
+    return data
+  })
+  const layoutsBefore = await store('block_parts')
+  const fixed = page.locator('[data-task-row="c-fixed"]')
+  eq('fixed appointment stays visible at 8:00', await fixed.getAttribute('data-start-mins'), '480')
+  eq('already recorded task is not replaced',await page.locator('[data-task-row="c-done"]').count(),1)
+  eq('original done status stays saved',(await store('completions'))['c-done'],true)
+  eq('only the part that isn’t fixed or ticked sits in the block', await page.$$eval('[data-task-row^="part~"]', rs => rs.map(r => [r.innerText.includes('Saved only'), Number(r.dataset.startMins)])), [[true, 470]])
+  await page.reload({waitUntil:'networkidle'})
+  eq('fixed start survives reload',await fixed.getAttribute('data-start-mins'),'480')
+  eq('the saved layout itself was not removed', await store('block_parts'), layoutsBefore)
+  await page.getByText('Calendar',{exact:true}).last().click()
+  await page.locator('.cal-cell.today-cell').click()
+  const appointment = page.locator('.cal-task-row').filter({hasText:'Fixed appointment'}).first()
+  eq('Calendar also keeps the original appointment', /8:00/.test(await appointment.innerText()), true)
+  eq('no uncaught errors',errors,[])
+}
+
 eq('no uncaught errors', errors, [])
 
 await browser.close()
 server.close()
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)
-
-}

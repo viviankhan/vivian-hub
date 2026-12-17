@@ -39,7 +39,9 @@ try {
     const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
     set('recurring_tasks_v2', [{ id:SER, label:'07:55 — Rise and Shine', days:[], startDate:'2026-12-01' }])
     set('recurring_meta', { [SER]: { freq:'daily', durationMins:30, subtasks:STEPS } })
-    set('recurring_exceptions', {}); set('completions', {}); set('commitment_meta', {})
+    set('recurring_exceptions', {}); set('completions', {})
+    // A one-day copy keeps its steps in commitment_meta, as the app saves them.
+    set('commitment_meta', { [C17]: { subtasks:STEPS.map(s => ({ ...s, done:false })) } })
     set('commitments', [{ id:C17, text:'Rise and Shine', date:'2026-12-17', time:'07:55', durationMins:30, done:false, subtasks:STEPS.map(s => ({ ...s, done:false })) }])
     let at = 0
     const run = (task, day, step, secs, plan, parent = null) => ({ task, day, step, parent, text: (STEPS.find(x => x.id === step) || {}).text || 'Make bed', ms:secs * 1000, planMs:plan * 1000, at: ++at })
