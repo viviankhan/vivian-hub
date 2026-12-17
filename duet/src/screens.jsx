@@ -573,11 +573,20 @@ function ProjectDetail({ p, data, act, back }) {
 }
 
 // ---------- More ----------
+// What the Fast replies box says about the doorbell, from the state the server last recorded.
+function fastRepliesLine(state) {
+  if (state === 'ok') return 'On. Claude starts within about 2 minutes of your message.'
+  if (state === 'saved') return 'Key saved. It turns on when your next message starts Claude.'
+  if (state === 'bad_token') return 'The saved key was refused. Make a new one on the routine page and paste it here.'
+  return 'Off. Claude reads the chat at its scheduled times until a key is saved here.'
+}
+
 export function More({ data, act, signOut }) {
   const { control, items } = data
   const [asking, setAsking] = useState(false)
   const [prompt, setPrompt] = useState('')
   const [sideTalk, setSideTalk] = useState(localStorage.getItem(sideTalkKey) === 'yes')
+  const [key, setKey] = useState('')
   const media = items.filter(i => i.kind === 'media_request' && i.status === 'open')
   const bugs = items.filter(i => i.kind === 'bug' && i.status === 'open')
   const download = () => act(async () => {
@@ -608,6 +617,16 @@ export function More({ data, act, signOut }) {
           <span>Show the executives' messages to each other in Chat</span>
           <input type="checkbox" checked={sideTalk} onChange={toggleSideTalk} />
         </label>
+      </Group>
+
+      <Group title="Fast replies">
+        <p className="muted small">{fastRepliesLine(control?.doorbell_state)}</p>
+        <input type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)}
+          placeholder="Paste the routine's key here" />
+        <button className="wide" disabled={key.trim().length < 20} onClick={() => act(async () => {
+          await api.setDoorbellKey(key.trim())
+          setKey('')
+        })}>Save key</button>
       </Group>
 
       <Group title={media.length ? `Images and video (${media.length} waiting)` : 'Images and video'}>

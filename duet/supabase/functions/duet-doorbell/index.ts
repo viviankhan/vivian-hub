@@ -1,11 +1,11 @@
 // DUET doorbell. When Vivian writes in the DUET chat, the database pings this function, and it
-// starts Claude's chat-reply routine right away instead of waiting for the hourly run.
-// The routine's token lives only in this function's secrets (DUET_ROUTINE_TOKEN). Without it,
-// the function writes down that the token is missing and does nothing else.
+// starts Claude's ring-only chat routine right away instead of waiting for the hourly run.
+// The routine's key is kept encrypted in the database vault (she pastes it into DUET's
+// Settings; see duet_doorbell_key.sql), or in this function's secret DUET_ROUTINE_TOKEN.
+// Which routine to ring is duet_control.doorbell_routine (or the secret DUET_ROUTINE_ID).
+// Without both, the function writes down that the key is missing and does nothing else.
 // The database decides whether a call is due (duet_doorbell_claim): one call per 2 minutes,
 // at most 20 an hour, and each of Vivian's messages is called about once.
-
-const ROUTINE = 'trig_01Ca9xAM6fXjcvKUtZMFf54j' // "DUET: Claude chat replies"
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 
@@ -25,8 +25,10 @@ const reply = (body: Record<string, unknown>, status = 200) =>
 
 Deno.serve(async () => {
   try {
-    const token = Deno.env.get('DUET_ROUTINE_TOKEN')
-    if (!token) {
+    const saved = await rpc('duet_doorbell_key').catch(() => null)
+    const token = saved?.token || Deno.env.get('DUET_ROUTINE_TOKEN')
+    const routine = saved?.routine || Deno.env.get('DUET_ROUTINE_ID')
+    if (!token || !routine || !/^trig_[A-Za-z0-9]+$/.test(routine)) {
       await rpc('duet_doorbell_note', { p_state: 'no_token' })
       return reply({ status: 'no_token' })
     }
@@ -34,10 +36,10 @@ Deno.serve(async () => {
     if (!wake) return reply({ status: 'nothing_due' })
 
     const text = `Vivian wrote in the DUET chat. Message ids: ${wake.message_ids.join(', ')}. ` +
-      'Read these in duet_messages and answer them now, as the saved prompt says.'
+      'Read these in duet_messages and handle them now, as the saved prompt says.'
     let res: Response
     try {
-      res = await fetch(`https://api.anthropic.com/v1/claude_code/routines/${ROUTINE}/fire`, {
+      res = await fetch(`https://api.anthropic.com/v1/claude_code/routines/${routine}/fire`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,

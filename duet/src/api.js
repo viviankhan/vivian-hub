@@ -159,6 +159,13 @@ export async function setPaused(paused, reason) {
   await logEvent(paused ? 'pause' : 'resume', paused ? `Vivian paused DUET${reason ? ': ' + reason : ''}` : 'Vivian resumed DUET')
 }
 
+// Saves the key that lets DUET start Claude as soon as Vivian writes. The key goes straight
+// to the database's locked store; the app never keeps or shows it again.
+export async function setDoorbellKey(token) {
+  if (demo) return
+  check(await supabase.rpc('duet_set_doorbell_key', { p_token: token }))
+}
+
 export async function markSeen() {
   if (demo) return demoWrite('markSeen', arguments)
   await supabase.from('duet_control').update({ last_seen_at: new Date().toISOString() }).not('owner_id', 'is', null)
