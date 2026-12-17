@@ -20,6 +20,7 @@ import { useEffect, useRef, useState } from 'react'
 // `count` is how many rows can be deleted; the ×s go away once there are none.
 export function usePickerRemoveMode(count = Infinity) {
   const [shown, setShown] = useState(false)
+  const holdClick = useRef(false)
   useEffect(() => { if (shown && !count) setShown(false) }, [shown, count])
   useEffect(() => {
     if (!shown) return
@@ -28,20 +29,34 @@ export function usePickerRemoveMode(count = Infinity) {
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [shown])
-  return { shown, setShown, done: () => setShown(false) }
+  return { shown, setShown, holdClick, done: () => setShown(false) }
 }
 
 export function usePickerRemove(enabled, mode = null) {
   const own = useState(false)
   const [shown, setShown] = mode ? [mode.shown, mode.setShown] : own
   const press = useRef(null)
-  const suppress = useRef(false)
+  const ownHoldClick = useRef(false)
+  const suppress = mode?.holdClick ?? ownHoldClick
+  const newPointer = e => { if (e.isPrimary && e.button === 0) suppress.current = false }
+  const newTouch = e => { if (e.touches?.length === 1) suppress.current = false }
+  const consumeHoldClick = event => {
+    if (!suppress.current) return false
+    suppress.current = false
+    // Reflow can aim the release at a different row or its ×. A keyboard
+    // click or a deliberate new press isn't the click from the held gesture.
+    return !(event.detail === 0 && !event.nativeEvent?.pointerType)
+  }
+  const ownedPointer = e => press.current && press.current.id === e.pointerId
   const stop = () => {
     if (press.current) clearTimeout(press.current.timer)
     press.current = null
   }
   useEffect(() => () => { if (press.current) clearTimeout(press.current.timer) }, [])
-  if (!enabled) return { shown: false, buttonProps: {}, toggle: () => {}, allow: () => true }
+  if (!enabled) return {
+    shown: false, buttonProps: { onPointerDown:newPointer, onTouchStart:newTouch },
+    toggle: () => {}, allow: e => !consumeHoldClick(e),
+  }
   const reveal = () => {
     suppress.current = true
     setShown(true)
@@ -50,12 +65,9 @@ export function usePickerRemove(enabled, mode = null) {
   return {
     shown,
     toggle: () => setShown(v => !v),
+    consumeHoldClick, newPointer, newTouch,
     allow: event => {
-      if (suppress.current) {
-        // Consume the click emitted after a held tap without consuming keyboard clicks.
-        suppress.current = false
-        if (!(event.detail === 0 && !event.nativeEvent?.pointerType)) return false
-      }
+      if (consumeHoldClick(event)) return false
       // While the ×s show, a tap on a row puts the list back; it never opens the row.
       if (shown) { setShown(false); return false }
       return true
@@ -63,33 +75,35 @@ export function usePickerRemove(enabled, mode = null) {
     buttonProps: {
       className: 'picker-hold-target',
       onPointerDown: e => {
-        stop()
         if (!e.isPrimary || e.button !== 0) return
+        if (press.current?.touch && e.pointerType !== 'touch') return
+        stop()
         suppress.current = false
-        press.current = { id: e.pointerId, x: e.clientX, y: e.clientY, timer: setTimeout(reveal, 500) }
+        press.current = { id: e.pointerId, touch: e.pointerType === 'touch', x: e.clientX, y: e.clientY, timer: setTimeout(reveal, 500) }
       },
       onPointerMove: e => {
         const p = press.current
-        if (p && (p.id === e.pointerId || p.id === 'touch') && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) stop()
+        if (ownedPointer(e) && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) stop()
       },
-      onPointerUp: stop,
-      // A finger's press is ended by the touch events below: the browser can
-      // cancel the pointer as a long press starts, which isn't a lift.
-      onPointerLeave: e => { if (e.pointerType !== 'touch') stop() },
-      onPointerCancel: e => { if (e.pointerType !== 'touch') stop() },
+      onPointerUp: e => { if (ownedPointer(e)) stop() },
+      // Only the initiating pointer can end a mouse/pen hold. Browsers can
+      // send a mouse leave while a finger is still down, or cancel the touch
+      // pointer without lifting a finger. The real touch events handle that.
+      onPointerLeave: e => { if (ownedPointer(e) && !press.current.touch) stop() },
+      onPointerCancel: e => { if (ownedPointer(e) && !press.current.touch) stop() },
       onTouchStart: e => {
         const t = e.touches?.[0]
-        if (!t || e.touches.length > 1) { stop(); return }
+        if (!t || e.touches.length > 1) { if (press.current?.touch) stop(); return }
         if (press.current) return
         suppress.current = false
-        press.current = { id: 'touch', x: t.clientX, y: t.clientY, timer: setTimeout(reveal, 500) }
+        press.current = { id: null, touch: true, x: t.clientX, y: t.clientY, timer: setTimeout(reveal, 500) }
       },
       onTouchMove: e => {
         const p = press.current, t = e.touches?.[0]
-        if (p && t && Math.hypot(t.clientX - p.x, t.clientY - p.y) > 10) stop()
+        if (p?.touch && t && Math.hypot(t.clientX - p.x, t.clientY - p.y) > 10) stop()
       },
-      onTouchEnd: stop,
-      onTouchCancel: stop,
+      onTouchEnd: () => { if (press.current?.touch) stop() },
+      onTouchCancel: () => { if (press.current?.touch) stop() },
       onContextMenu: e => { e.preventDefault(); stop(); reveal() },
       onKeyDown: e => {
         if (e.key === 'Escape' && shown) { e.stopPropagation(); setShown(false) }
@@ -105,7 +119,12 @@ export function PickerRemoveButton({ control, label, verb = 'Remove', onRemove, 
   const action = control.shown ? verb : 'Actions for'
   return <button type="button" className="picker-remove-action" data-revealed={control.shown}
     aria-label={action + ' ' + label}
-    onClick={e => { e.stopPropagation(); control.shown ? onRemove() : control.toggle() }}>
+    onPointerDown={control.newPointer} onTouchStart={control.newTouch}
+    onClick={e => {
+      e.stopPropagation()
+      if (control.consumeHoldClick?.(e)) return
+      control.shown ? onRemove() : control.toggle()
+    }}>
     <span aria-hidden="true">{control.shown ? '×' : '⋯'}</span>
   </button>
 }

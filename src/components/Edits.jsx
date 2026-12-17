@@ -23,7 +23,7 @@ const EDIT_LOG = [
     date: '2026-12-17',
     summary: 'Routine steps set how long the task is',
     changes: [
-      'A task with steps now takes as long as its steps usually take, from your own timings. Brush teeth with its list is 17 minutes today, not a guess.',
+      'An open task on Today can follow how long its steps usually take. Past and recorded tasks keep their original span. Brush teeth with its list is 17 minutes today, not a guess.',
       'As you go, the task stretches if a step runs long and ends sooner if you finish early, and the rest of the day moves with it.',
       'Steps inside steps (like floss under Brush teeth) show on the task and can be ticked there.',
     ],
@@ -83,7 +83,7 @@ const EDIT_LOG = [
     date: '2026-12-17',
     summary: 'Keep recorded times where they belong',
     changes: [
-      'Block parts are temporarily unavailable while Bloom works out how to keep fixed appointments and recorded tasks intact in Today and Calendar. Nothing you saved was deleted.',
+      'The earlier composition method was paused to keep fixed appointments and recorded tasks intact. Its saved layouts were left untouched.',
     ],
   },
   {
@@ -108,6 +108,14 @@ const EDIT_LOG = [
     changes: [
       'The ten-minute morning session is gone. When you get up, Bloom shows Good morning with one affirmation in a small card that never blocks Today.',
       'Seeing or dismissing the card does not record a completed session. Your own mantra is one of the lines it shows. You can change it in Insights settings under Good morning.',
+    ],
+  },
+  {
+    date: '2026-12-17',
+    summary: 'Put tasks inside a block',
+    changes: [
+      'Open a future time block’s menu and choose Add a component. Pick a flexible task on that day or make one copy from Saved tasks.',
+      'Move parts up or down and the block fits around them. Changes apply to this day only; appointments and time you already recorded stay where they are.',
     ],
   },
   {

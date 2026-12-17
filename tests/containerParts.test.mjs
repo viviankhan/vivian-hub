@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict'
+import { packContainer, partsForDay, partsClock, containerPartKey, parsePartKey, containerLayoutMap, proposeDayLayout, partRevision, placedPartClock, resolveContainerDay } from '../src/lib/containerParts.js'
+const A = { id:'a', dur:20 }, B = { id:'b', dur:35 }
+const { layout } = packContainer(480, [B, A], [{ id:'f', start:540, end:560 }])
+assert.deepEqual(layout, { start:480, parts:[{ id:'b', start:480, dur:35 }, {id:'a', start:515, dur:20}] })
+assert.equal(partsClock(515), '08:35')
+const projection = partsForDay({ '2026-12-14': { host:layout } }, '2026-12-14')
+assert.equal(projection.where.a.host, 'host')
+assert.equal(projection.hosts.host.end, 535)
+assert.equal(partsForDay({ '2026-12-14': { host:layout } }, '2026-12-15').where.a, undefined)
+assert.ok(packContainer(480, [A, B], [{ id:'f', start:530, end:540, title:'Appointment' }]).error.includes('Appointment'))
+assert.ok(packContainer(480, [A], [], 490).error)
+assert.ok(packContainer(1435, [A], []).error)
+assert.ok(packContainer(480, [A, A], []).error)
+assert.ok(packContainer(480, [{ ...A, locked:true }], []).error)
+assert.equal(packContainer(480, [A], [{ id:'a', start:485, end:499 }]).layout.parts[0].start, 480)
+const key = containerPartKey('2026-12-14')
+assert.equal(parsePartKey(key), '2026-12-14')
+const { value:day } = proposeDayLayout(null,'host',null,layout,'v1')
+assert.deepEqual(containerLayoutMap({ [key]:{key,value:day} })['2026-12-14'].host,layout)
+assert.equal(proposeDayLayout(day,'host','stale',layout,'v2').status,'conflict')
+const reserved = packContainer(960,[A],[]).layout
+assert.equal(proposeDayLayout(day,'second',null,reserved,'v2').status,'reserved')
+const disjoint = packContainer(960,[{ id:'c',dur:20 }],[]).layout
+const keep = proposeDayLayout(day,'second',null,disjoint,'v2')
+assert.equal(keep.status,'ready')
+assert.equal(partRevision(keep.value,'host'),'v1')
+const erased = proposeDayLayout(keep.value,'host','v1',{ start:480,parts:[] },'v3')
+assert.equal(containerLayoutMap({[key]:{key,value:erased.value}})['2026-12-14'].host,undefined)
+assert.equal(proposeDayLayout(erased.value,'host',null,layout,'v4').status,'conflict')
+const source = { id:'actual',time:'10:30:00',durationMins:20 }
+const placement = { id:'actual',start:480,dur:20,baseTime:'10:30' }
+assert.equal(placedPartClock(source,placement),'08:00')
+assert.equal(placedPartClock({ ...source,time:'11:00' },placement),null)
+assert.equal(placedPartClock({ ...source,startedAt:1 },placement),null)
+assert.equal(placedPartClock({ ...source,fixed:true },placement),null)
+assert.equal(placedPartClock({ ...source,done:true },placement),'08:00')
+const projectedLayout = { [key.slice(-10)]:{ host:{start:480,parts:[placement]} } }
+const projectedRows = [{ id:'host',block:true,time:'08:00',durationMins:10,recurring:true },source]
+assert.equal(resolveContainerDay(projectedLayout,'2026-12-14',{ rows:projectedRows }).where.actual.start,480)
+const newFixed = { id:'fixed',time:'08:05',durationMins:10,fixed:true,text:'Booked appointment' }
+const fixedResult = resolveContainerDay(projectedLayout,'2026-12-14',{ rows:[...projectedRows,newFixed] })
+assert.equal(fixedResult.where.actual,undefined)
+assert.match(fixedResult.inactive.host,/Booked appointment/)
+assert.equal(fixedResult.savedHosts.host.start,480)
+const observed = { id:'recorded',time:'22:00',durationMins:15,recorded:true,startedAt:'2026-12-14T08:05:00' }
+assert.equal(resolveContainerDay(projectedLayout,'2026-12-14',{ rows:[...projectedRows,observed] }).where.actual,undefined)
+const changedHost = { ...projectedRows[0], time:'08:05' }
+assert.equal(resolveContainerDay(projectedLayout,'2026-12-14',{ rows:[changedHost,source] }).where.actual,undefined)
+assert.equal(resolveContainerDay(projectedLayout,'2026-12-14',{ rows:projectedRows, moves:{host:485} }).where.actual,undefined)
+assert.equal(resolveContainerDay(projectedLayout,'2026-12-14',{ rows:projectedRows,events:[{ label:'Imported appointment',startTime:'08:05',startDate:'2026-12-14',endDate:'2026-12-14' }] }).where.actual,undefined)
+console.log('container parts: 32 checks passed')

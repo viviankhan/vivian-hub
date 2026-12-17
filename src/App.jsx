@@ -34,10 +34,12 @@ import {
   getArtOverrides, setArtOverrides,
   READ_LANDED_EVENT,
   addCategory as dbAddCategory, updateCategory as dbUpdateCategory, deleteCategory as dbDeleteCategory,
-  dbGet,
+  dbGet, currentStorageUser,
 } from './lib/storage.js'
 import { savedMatch } from './lib/savedTasks.js'
 import useSavedRepeats from './lib/useSavedRepeats.js'
+import { getContainerPartRows, compareSetContainerPart } from './lib/containerPartStorage.js'
+import { containerPartKey, containerLayoutMap, partsForDay, resolveContainerDay, placedPartClock } from './lib/containerParts.js'
 import { occKey, recurringOccurrencesForDate, splitTimePrefix, withDetachedExceptions } from './lib/occurrences.js'
 import { loadBlockParts, blockPartsSnapshot, BLOCK_PARTS_EVENT, BLOCK_PARTS_UI_ENABLED, visibleBlockParts, partOccId, layoutParts, dayParts, isStepTickId, partForOccId } from './lib/blockParts.js'
 import { registerEmotionPrefs } from './lib/wellness.js'
@@ -742,6 +744,80 @@ export default function App() {
   const [scheduled,        setScheduled_]       = useState([])
   const [commitments,      setCommitments_]     = useState([])
   const [commitmentMeta,   setCommitmentMeta_]  = useState({})
+  const [partSnapshot, setPartSnapshot] = useState(null)
+  const partsOwner = currentStorageUser()
+  const containerPartRows = partSnapshot?.owner === partsOwner ? partSnapshot.rows : null
+  const containerParts = useMemo(() => containerLayoutMap(containerPartRows), [containerPartRows])
+  const containerPartsRef = useRef(null)
+  const partsGeneration = useRef(0)
+  const partReader = useRef(null)
+  const partsMounted = useRef(true)
+  const pendingParts = useRef(new Set())
+  const acceptParts = (rows, owner) => {
+    const snapshot = { rows, owner }
+    containerPartsRef.current = snapshot
+    setPartSnapshot(snapshot)
+  }
+  const refreshContainerParts = useCallback(async (owner = currentStorageUser()) => {
+    if (!partsMounted.current || !owner || owner !== currentStorageUser() || pendingParts.current.size) return
+    // Several core reads may finish together. Do not keep restarting a
+    // bounded read and accidentally starve a healthy connection.
+    if (partReader.current?.owner === owner) return
+    partReader.current?.controller.abort()
+    const controller = new AbortController()
+    const request = { owner, controller }
+    partReader.current = request
+    // Until this owner’s list is verified, draw the original schedule.
+    if (containerPartsRef.current?.owner !== owner || containerPartsRef.current?.rows) acceptParts(null, owner)
+    const generation = partsGeneration.current
+    let timer
+    try {
+      const rows = await Promise.race([
+        getContainerPartRows({ owner, signal:controller.signal }),
+        new Promise(resolve => { timer = setTimeout(() => { controller.abort(); resolve(null) }, 4500) }),
+      ])
+      if (partsMounted.current && partReader.current === request && owner === currentStorageUser() &&
+          generation === partsGeneration.current && !pendingParts.current.size) acceptParts(rows, owner)
+    } finally {
+      clearTimeout(timer)
+      if (partReader.current === request) partReader.current = null
+    }
+  }, [])
+  useEffect(() => {
+    partsMounted.current = true
+    const onOnline = () => { void refreshContainerParts() }
+    window.addEventListener('online', onOnline)
+    return () => {
+      partsMounted.current = false
+      partReader.current?.controller.abort()
+      partReader.current = null
+      window.removeEventListener('online', onOnline)
+    }
+  }, [refreshContainerParts])
+  const saveContainerParts = useCallback(async (date, id, layout, expected) => {
+    const key = containerPartKey(date)
+    const uid = currentStorageUser()
+    const pendingKey = uid + ':' + key
+    if (!uid || containerPartsRef.current?.owner !== uid || !containerPartsRef.current?.rows ||
+        pendingParts.current.has(pendingKey)) return 'failed'
+    pendingParts.current.add(pendingKey)
+    partsGeneration.current++
+    try {
+      const result = await compareSetContainerPart(key, id, expected, layout)
+      if (!partsMounted.current || uid !== currentStorageUser()) return 'failed'
+      if (result.status === 'saved' || result.status === 'conflict' || result.status === 'reserved') {
+        const next = { ...containerPartsRef.current.rows }
+        if (result.row) next[key] = result.row
+        else delete next[key]
+        acceptParts(next, uid)
+      }
+      return result.status
+    } catch { return 'failed' }
+    finally {
+      pendingParts.current.delete(pendingKey)
+      partsGeneration.current++
+    }
+  }, [])
   const [recurringTaskRows,setRecurringTaskRows]= useState([])
   const [recurringExceptions,setRecurringExceptions_] = useState({})
   const scheduleExceptions = useMemo(() => withDetachedExceptions(recurringExceptions, commitments), [recurringExceptions, commitments])
@@ -792,6 +868,7 @@ export default function App() {
   // no way forward. Whatever fails, the app opens — on the offline mirror, or
   // on empty state — which is always more use than a screen that never moves.
   const loadAll = useCallback(async ({ migrate = false } = {}) => {
+    const owner = currentStorageUser()
     try {
       if (migrate) await runMigrationIfNeeded()
       const [comp, l, n, fcp, fcs, sch, com, rt, vac, evs, cats, cmeta, rexc, rmeta, rout, tlogs, tpls, chist, wlc, wlfx, wlep, wlg, wlem, wltr, artov, wlrules, lmeta, tfolders, tpeople, tentries] = await Promise.all([
@@ -856,8 +933,10 @@ export default function App() {
       console.error('[Bloom] loading your data failed:', e)
     } finally {
       setLoading(false)
+      // Container layout sync never delays authenticated core schedule render.
+      void refreshContainerParts(owner)
     }
-  }, [])
+  }, [refreshContainerParts])
 
   useEffect(() => { loadAll({ migrate: true }) }, [loadAll])
 
@@ -1183,6 +1262,30 @@ export default function App() {
     window.addEventListener('bloom-day-edits', h)
     return () => window.removeEventListener('bloom-day-edits', h)
   }, [])
+  // Share one current projection. Calendar won't have to approximate what
+  // Today shows, and alerts use the same fallbacks when a new anchor appears.
+  const containerDayFor = useMemo(() => {
+    const cache = new Map()
+    const readDay = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback } catch { return fallback } }
+    return date => {
+      if (cache.has(date)) return cache.get(date)
+      const wired = c => {
+        const key = `${c.id}@${date}`
+        const stamp = placeByOcc[key]
+        return { ...c, startedAt:stamp?.start ?? c.startedAt, endedAt:stamp?.end ?? c.endedAt,
+          recorded:completions[c.recurring ? `${date}_${c.id}` : c.id] === true }
+      }
+      const rows = [
+        ...commitments.filter(c => c.date === date).map(c => wired({ ...c, ...commitmentMeta[c.id] })),
+        ...recurringOccurrencesForDate(recurringTasksEnriched,date,scheduleExceptions).map(o =>
+          wired({ ...o, recurring:true, time:o._time, durationMins:o._dur, startedAt:occStartedAll[occKey(o.id,date)], endedAt:occEndedAll[occKey(o.id,date)] })),
+      ]
+      const projected = resolveContainerDay(containerParts,date,{ rows, events:[...events,...externalSpans],
+        moves:readDay('vivian_timeshift_' + date, {}), removed:readDay('vivian_deleted_' + date, []) })
+      cache.set(date,projected)
+      return projected
+    }
+  }, [containerParts, commitments, commitmentMeta, recurringTasksEnriched, scheduleExceptions, completions, events, externalSpans, placeByOcc, occStartedAll, occEndedAll, dayEditsVer])
   // Parts inside blocks (lib/blockParts.js) for the next week, as Today lays
   // them out: each part's time from its block's start (moved for the day, if
   // it was), and the tasks they were made from, which Today hides on those
@@ -1361,6 +1464,8 @@ export default function App() {
     const catName = (id) => { const c = categories.find(x => x.id === id); return c ? (c.name || c.label || '') : '' }
     const catIcon = (id) => categories.find(x => x.id === id)?.icon || ''
     const out = []
+    const { where:partPositions, hosts:partHosts, savedHosts } = containerDayFor(date)
+    const reservedParts = new Set(Object.values(savedHosts).flatMap(host => host.parts.map(p => p.id)))
     // "Didn't get to it" marks for the day (lib/notDone.js): a recorded miss.
     const dayNotes = lifelogSnapshot().dayNotes || {}
     const note = (id) => dayNotes[noteKey(date, id)]
@@ -1373,24 +1478,29 @@ export default function App() {
     const liveOff = forInsights ? temporaryInsightExclusions(date) : null
     const pauses = forInsights ? readDay('bloom_focus_pauses', {}) : null
     const paused = (id) => forInsights && activeFocusPause(date, id, pauses)
-    const cut = (id) => !!(liveOff?.has(id) || dismissed?.has(id) || Number.isFinite(shifts['aw:' + id]))
+    const cut = (id, placed = false) => !!(liveOff?.has(id) || dismissed?.has(id) || (!placed && Number.isFinite(shifts['aw:' + id])))
     for (const c of commitments) {
-      if (c.date !== date || !c.time) continue
+      if (c.date !== date) continue
       const m = commitmentMeta[c.id] || {}
+      const part = partPositions[c.id]
+      const arrival = placeByOcc[`${c.id}@${date}`]?.start
+      const time = placedPartClock({ ...c, ...m, startedAt:arrival ?? m.startedAt }, part) || c.time
+      if (!time) continue
       const timer = currentOpenTimer({ ...c, openEndedTimer:m.openEndedTimer })
-      // Timeline reads the saved time for one-offs and their split segments.
-      const startMs = timer?.startAt ?? at(c.time)
-      const stepEnd = forInsights && !timer ? observedInsightEnd(date, c.id, startMs, c.durationMins) : null
+      // A current placement is the shared assignment; stale shifted or
+      // step-derived windows cannot stretch or shorten its reserved slot.
+      const startMs = timer?.startAt ?? at(time)
+      const stepEnd = forInsights && !timer && !reservedParts.has(c.id) ? observedInsightEnd(date, c.id, startMs, c.durationMins) : null
       const insightEnd = forInsights ? finalInsightEnd({ ...c, extraSlots:m.extraSlots }, { startMs, at, timerEnd:timer?.endAt ?? stepEnd }) : null
       out.push({ key: `${date}_${c.id}`, id: c.id, kind: 'commitment', date, title: c.text || 'Task', cat: c.cat || '', catName: catName(c.cat), icon: m.icon || catIcon(c.cat),
-        block: !!m.block, cut: cut(c.id), removed: removed.has(c.id),
+        block: !!m.block, cut: cut(c.id, !!part), removed: removed.has(c.id),
         canceled: note(c.id)?.skipped === true, createdMs: Date.parse(c.createdAt),
         endKnown: insightEnd?.endKnown, pausedFocus: paused(c.id),
         explicitCompletion: c.done === true || completions[c.id] === true,
         place: Number.isFinite(m.location?.lat) ? m.location : null,
         startMs, endMs: insightEnd?.endMs ?? timer?.endAt ?? (startMs + (c.durationMins || DEFAULT_TASK_MINS) * 60000),
         openTimer: !!timer && timer.endAt == null,
-        hasRecord: !!c.done || c.id in completions || marked(c.id), done: !marked(c.id) && (!!c.done || !!completions[c.id]), notDone: marked(c.id), auto: !!m.autoComplete || (!!m.routine && routineIdSet.has(m.routine)) })
+        hasRecord: !!c.done || c.id in completions || marked(c.id), done: !marked(c.id) && (!!c.done || !!completions[c.id]), notDone: marked(c.id), auto: !!part || !!m.autoComplete || (!!m.routine && routineIdSet.has(m.routine)) })
     }
     for (const o of recurringOccurrencesForDate(recurringTasksEnriched, date, scheduleExceptions)) {
       if (!o._time || removed.has(o.id) || isMedSync(o.id) || o.location?.remindOnArrival) continue
@@ -1408,7 +1518,7 @@ export default function App() {
     // The timeline ticks some tasks by the clock, with no tap: ones set to
     // auto-complete, routine steps, and anything inside a time block (Today's
     // effectiveDone). Bloom assumed those happened, so they are not misses.
-    const blocks = out.filter(t => t.block)
+    const blocks = out.filter(t => t.block && !partHosts[t.id])
     for (const t of out) {
       if (t.block || t.hasRecord || t.openTimer) continue
       if (!(t.auto || blocks.some(b => b.id !== t.id && t.startMs >= b.startMs && t.startMs < b.endMs))) continue
@@ -1419,20 +1529,21 @@ export default function App() {
       t.done = true; t.assumed = true
     }
     return out
-  }, [commitments, commitmentMeta, recurringTasksEnriched, scheduleExceptions, completions, categories, routineIdSet, placeStops, dayEditsVer, lifelogVer])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [containerDayFor, commitments, commitmentMeta, recurringTasksEnriched, scheduleExceptions, completions, categories, routineIdSet, placeStops, placeByOcc, dayEditsVer, lifelogVer])   // eslint-disable-line react-hooks/exhaustive-deps
   // What is on a day with no time and still unticked. scheduledOn only holds
   // timed things; goodnight needs these too before it says the whole plan is done.
   const openUntimedOn = useCallback((date) => {
     const readDay = (k, fb) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb } catch { return fb } }
     const removed = new Set(readDay('vivian_deleted_' + date, []))
     let n = 0
-    for (const c of commitments) if (c.date === date && !c.time && !commitmentMeta[c.id]?.block && !c.done && !completions[c.id]) n++
+    const parts = containerDayFor(date).where
+    for (const c of commitments) if (c.date === date && !c.time && !parts[c.id] && !commitmentMeta[c.id]?.block && !c.done && !completions[c.id]) n++
     for (const o of recurringOccurrencesForDate(recurringTasksEnriched, date, scheduleExceptions)) {
       if (o._time || o.block || removed.has(o.id) || completions[`${date}_${o.id}`]) continue
       n++
     }
     return n
-  }, [commitments, commitmentMeta, recurringTasksEnriched, scheduleExceptions, completions, dayEditsVer])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [containerDayFor, commitments, commitmentMeta, recurringTasksEnriched, scheduleExceptions, completions, dayEditsVer])   // eslint-disable-line react-hooks/exhaustive-deps
   const locReview = useMemo(() => {
     if (loading || !placeEventsRead) return []
     const tasks = [dayKey(medNow - 86400000), dayKey(medNow)].flatMap(locatedTasksOn)
@@ -1489,8 +1600,13 @@ export default function App() {
     if (loading) return
     // Time blocks (containers) aren't tasks — don't remind about them.
     // Nor about what's waiting for you to get home (After work in Today.jsx).
-    // A one-off made into a part of a block is announced as the part.
-    const remindable = commitments.filter(c => !commitmentMeta[c.id]?.block && !(commitmentMeta[c.id]?.parked && !c.time) && !partDays[c.date]?.hidden.has(c.id))
+    const remindable = commitments.filter(c => !commitmentMeta[c.id]?.block && !(commitmentMeta[c.id]?.parked && !c.time)).map(c => {
+      const part = containerDayFor(c.date).where[c.id]
+      const meta = commitmentMeta[c.id] || {}
+      const startedAt = placeByOcc[`${c.id}@${c.date}`]?.start ?? meta.startedAt
+      const time = placedPartClock({ ...c, ...meta, startedAt }, part)
+      return time && !c.done ? { ...c, time } : c
+    })
     const resync = () => syncReminders(events, remindable, recurringReminderItems)
     resync()
     // Also hand the upcoming reminders to the cloud queue so they can be pushed
@@ -1524,7 +1640,7 @@ export default function App() {
       window.removeEventListener(EXTRA_REMINDERS_EVENT, onExtra)
       clearInterval(beat)
     }
-  }, [loading, events, commitments, commitmentMeta, recurringReminderItems])
+  }, [containerDayFor, loading, events, commitments, commitmentMeta, recurringReminderItems, placeByOcc])
 
   // ── Label prediction model ───────────────────────────────────
   // Learn which labels your tasks tend to carry, so the add sheet can predict a
@@ -2907,6 +3023,16 @@ export default function App() {
   const saveCommitmentSchedule = useCallback(async (id, changes, opts = {}) => {
     const before = commitmentsRef.current.find(c => c.id === id)
     const meta = commitmentMetaRef.current[id] || {}
+    const plan = partsForDay(containerLayoutMap(containerPartsRef.current), before?.date)
+    const oldClock = before?.time?.slice(0, 5) || null
+    const changesClock = ('time' in changes && (changes.time?.slice(0, 5) || null) !== oldClock)
+    if ((plan.where[id] || plan.hosts[id]) &&
+        (changesClock || ('date' in changes && changes.date !== before?.date) || changes.fixed === true || changes.location?.lat != null ||
+          (plan.where[id] && (('durationMins' in changes && Number(changes.durationMins) !== Number(before?.durationMins)) ||
+            changes.extraSlots?.length || changes.openEndedTimer)))) {
+      if (!opts.silent && !opts.quietError) alert('Manage this task’s time in its block components first. Its schedule was not changed.')
+      return false
+    }
     const backfill = opts.backfillPast === true && !opts.silent && !isMedSync(id) && !completions[id]
       && shouldBackfillSchedule(before && { ...before, ...meta }, changes)
     const finishedTimer = !!before && !before.done && !completions[id] && !opts.silent
@@ -3115,6 +3241,7 @@ export default function App() {
     log, appendLog, notes, updateNotes,
     fcProgress, updateFcProgress, fcStudied, updateFcStudied,
     scheduled, addScheduledTask,
+    containerDayFor, containerPartRows, saveContainerParts: containerPartRows ? saveContainerParts : null,
     commitments: commitmentsView, addCommitment, updateCommitment: saveCommitmentSchedule, deleteCommitment, moveCommitmentToThoughts,
     vacations, addVacation, deleteVacation,
     // The Calendar sees the user's own events plus the read-only spans from any

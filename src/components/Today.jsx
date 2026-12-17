@@ -1,3 +1,5 @@
+import ContainerParts from './ContainerParts.jsx'
+import { packContainer, placedPartClock, protectedPartSource, partSourceClock, containerPartKey, partRevision } from '../lib/containerParts.js'
 import ShiftChooser from './ShiftChooser.jsx'
 import { occurrenceOnlyMovedTime } from '../lib/occurrenceEdit.js'
 import { sleepBandRecord, sleepBandWindow } from '../lib/sleep.js'
@@ -42,7 +44,7 @@ import { nestedStepOn, nestedFor, pendingNestedSteps, chooseNestedReuse } from '
 import { whatNow, stepPlanMins } from '../lib/doNow.js'
 import { focusSession } from './FocusSteps.jsx'
 import { deepForWhite } from '../lib/focusColor.js'
-import { getStepTimes, setStepTimes, getStudyTimes, setStudyTimes, STEP_TIMES_EVENT } from '../lib/storage.js'
+import { getStepTimes, setStepTimes, getStudyTimes, setStudyTimes, STEP_TIMES_EVENT, currentStorageUser } from '../lib/storage.js'
 import { addRun, putStudyTime, usualTotalMins, timeLeft, stepTime, fmtLeft, subKey, recordedChecklistMs, stepPlans, liveLengthMins } from '../lib/stepTimer.js'
 import TimeField from './TimeField.jsx'
 import { setItemReminders, notifyAssistantReady } from '../lib/notifications.js'
@@ -1564,7 +1566,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function Today({ locationSlot = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, lateFacts = null, todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
+export default function Today({ containerDayFor = () => ({where:{},hosts:{},savedHosts:{},hostStarts:{},inactive:{}}), containerPartRows, saveContainerParts, events = [], locationSlot = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, lateFacts = null, todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlLog = [], wlEmotions, persistWlEmotions, onOpenWellness,
   wlRules, wlAbsence = null, onResolveAbsence,
   jumpTo = null, onJumpConsumed }) {
@@ -1578,6 +1580,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // start-now) only applies when we're actually looking at today.
   const [viewDate,    setViewDate]    = useState(today)
   const [gapMoment, setGapMoment] = useState(null)
+  const [partsEditor, setPartsEditor] = useState(null)
   const timelineRoot = useRef(null)
   const sendingCutToInbox = useRef(new Set())
   const [nowJump, setNowJump] = useState(0)
@@ -1901,7 +1904,24 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     })
   // Keep done ones too — a finished task stays on the timeline, crossed off,
   // rather than vanishing.
-  const todayCommitmentsAll = dayCommitments0.filter(c => !partHides.has(c.id)).map(c => (partLens[c.id] ? { ...c, durationMins: partLens[c.id] } : c))
+  const { where: partPositions, hosts: partHosts, savedHosts, hostStarts, inactive: inactiveParts } = containerDayFor(dateKey)
+  const reservedPartIds = new Set(Object.values(savedHosts).flatMap(host => host.parts.map(p => p.id)))
+  const todayCommitmentsAll = (commitments||[]).filter(c=>c.date===dateKey).map(c => {
+    const time = placedPartClock(c, partPositions[c.id])
+    return time ? { ...c, time } : c
+  })
+  const partSpan = (id, base) => {
+    const host = partHosts[id]
+    if (!host) return base
+    // Keep the film around every remaining component, even if its duration
+    // was subsequently edited. A removed task does not hold the end open.
+    const ends = host.parts.map(p => {
+      const row = (commitments || []).find(c => c.id === p.id && c.date === dateKey)
+      const clock = placedPartClock(row, p)
+      return clock ? hhmmToMins(clock) + p.dur : null
+    }).filter(x => x != null)
+    return ends.length ? Math.max(1, Math.max(...ends) - host.start) : base
+  }
   // Taken off the day while Work ran over (After work, below): they wait in
   // Saved tasks until you're home, not on the timeline.
   const parkedToday = todayCommitmentsAll.filter(c => c.parked && !c.time)
@@ -1936,7 +1956,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // left out, so it can't pin the part after the block or the order changes.
   for (const o of templateTodosAll) if (o.isPart) delete moved[o.id]
   let arrivalShift = {}
-  const blockStart = (id, baseMins) => (moved[id] != null ? moved[id] : arrivalShift[id] != null ? arrivalShift[id] : baseMins)
+  const blockStart = (id, baseMins) => partHosts[id]?.start ?? (moved[id] != null ? moved[id] : arrivalShift[id] != null ? arrivalShift[id] : baseMins)
   // A located block (Work at the office) runs on where you are, not the clock:
   // it starts when you arrived and ends when you left. Until you leave it keeps
   // its planned length from arrival. Only stamps from this same day count.
@@ -2144,10 +2164,10 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const isBlockLike = (x) => !!x.block || autoBlocks.has(x.id)
   const blocks = [
     ...todayCommitments.filter(c => isBlockLike(c) && c.time && c.durationMins)
-      .map(c => { const w = blockWindow(c, c.id, hhmmToMins(c.time), c.durationMins); return { id:c.id, label:(c.text||'').trim(), color: c.color || catColorOf(c.cat) || '#8AA0B8', icon: c.icon || null, cat: c.cat || null, isCommitment:true, auto: autoBlocks.has(c.id), autoComplete: !!c.autoComplete, fixed: c.fixed, routine: c.routine || null,
+      .map(c => { const w = blockWindow(c, c.id, hhmmToMins(c.time), partSpan(c.id, c.durationMins)); return { id:c.id, label:(c.text||'').trim(), color: c.color || catColorOf(c.cat) || '#8AA0B8', icon: c.icon || null, cat: c.cat || null, isCommitment:true, auto: autoBlocks.has(c.id), autoComplete: !!c.autoComplete, fixed: c.fixed, routine: c.routine || null,
         ...w } }),
     ...templateTodos.filter(o => isBlockLike(o) && o._time && o._dur)
-      .map(o => { const w = blockWindow(o, o.id, hhmmToMins(o._time), o._dur); return { id:o.id, label:(o.title||o.text||'').trim(), color: o.color || catColorOf(o.cat || o.tag) || '#8AA0B8', icon: o.icon || null, cat: o.cat || o.tag || null, isCommitment:false, auto: autoBlocks.has(o.id), autoComplete: !!o.autoComplete, fixed: o.fixed, routine: o.routine || null,
+      .map(o => { const w = blockWindow(o, o.id, hhmmToMins(o._time), partSpan(o.id, o._dur)); return { id:o.id, label:(o.title||o.text||'').trim(), color: o.color || catColorOf(o.cat || o.tag) || '#8AA0B8', icon: o.icon || null, cat: o.cat || o.tag || null, isCommitment:false, auto: autoBlocks.has(o.id), autoComplete: !!o.autoComplete, fixed: o.fixed, routine: o.routine || null,
         ...w } }),
   ]
   // Two blocks with the same name whose times overlap are one block seen
@@ -2503,7 +2523,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // explicit tap (check or uncheck) always wins over that default.
   const routineIds = new Set((routines||[]).map(r=>r.id))
   const hasCompletionRecord = (task) => task.isCommitment ? (task.id in (todos||{})) : ((dateKey+'_'+task.id) in (todos||{}))
-  const inAnyBlock = (task) => task._mins != null && blocks.some(b => b.id !== task.id && task._mins >= b.start && task._mins < b.end)
+  const inAnyBlock = (task) => task._mins != null && (!!partPositions[task.id] ||
+    blocks.some(b => !partHosts[b.id] && b.id !== task.id && task._mins >= b.start && task._mins < b.end))
   const isPastDay = viewDate < today
   const dayStartMs = new Date(dateKey + 'T00:00:00').getTime()
   const wokeMs = firstUseOn(appUse, dayStartMs)
@@ -2711,11 +2732,15 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // out; paused or left, it is what the steps took plus what is left of them
   // (lib/stepTimer.js liveLengthMins). Until a step has been timed, the task
   // keeps the length it was given.
-  // Fixed things keep their window; a block, a part of one, a task in pieces
-  // and a running timer keep theirs too. `_setDur` keeps the length that was
-  // set, for "Use N min".
+  // Only an unsettled plan on Today follows learned step lengths. Completed,
+  // observed and historical rows keep their original display and timing input.
+  // Fixed things, blocks, parts, split tasks and their own timers stay put too.
+  // `_setDur` keeps the length that was set, for "Use N min".
+  const recordedCommitments = new Set(todayCommitments.filter(c => c.done || c.startedAt || c.endedAt || c.startExact).map(c => c.id))
   const followSteps = (t) => {
-    if (!(t.subtasks || []).length || !(t._dur > 0) || t.isBlock || t.block || t.isPart || t._slot || t._totalDur != null || t.openEndedTimer || isFixed(t)) return t
+    if (!isToday || tickedByHand(t) || markedNotDone(t) || hostLogged.has(t.id) || t.startedAt || t.endedAt || t.startExact ||
+      (t.isCommitment && recordedCommitments.has(t.id))) return t
+    if (reservedPartIds.has(t.id) || partHosts[t.id] || !(t.subtasks || []).length || !(t._dur > 0) || t.isBlock || t.block || t.isPart || t._slot || t._totalDur != null || t.openEndedTimer || isFixed(t)) return t
     const steps = t.subtasks.filter(s => (s.text || '').trim())
     if (!steps.length) return t
     const { plan, known, total } = stepPlans(stepTimes.runs, t.id, steps, { setMins: t._dur, plannedMins: stepTimes.plans?.[dateKey]?.[t.id] || {} })
@@ -2724,12 +2749,12 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const at = Date.now()
     const live = start == null ? null : liveLengthMins({
       startMins: start, nowMins: (at - dayStartMs) / 60000, steps, plan, sess: focusSession(pauseKeyFor(t)), at,
-      running: isToday && !tickedByHand(t),
+      running: true,
     })
     const len = live ?? Math.max(1, Math.round(total / 60000))
     return len === t._dur ? t : { ...t, _dur: len, _setDur: t._dur }
   }
-  const allTasks = applyOverrides(rawTasks).map(t => (t.isCommitment && !t._slot && tripFollow[t.id] != null)
+  const allTasks = applyOverrides(rawTasks).map(t => (t.isCommitment && !t._slot && !partPositions[t.id] && tripFollow[t.id] != null)
     ? { ...t, _time: minsToHHMM(tripFollow[t.id]), followsWork: true } : t).map(followSteps)
 
   const timedSorted = allTasks
@@ -2889,7 +2914,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   })))
   // In a manual shift, Fixed time is authoritative. The automatic
   // morning-recovery heuristic cannot treat every long one-off as pinned.
-  const keepsManualTime = (t) => isFixed(t) || (t?.fixed !== false && !!t?.person)
+  const keepsManualTime = (t) => !!partPositions[t?.id] || !!partHosts[t?.id] || isFixed(t) || (t?.fixed !== false && !!t?.person)
   // The day as morningRunIn reads it. `pos` gives times about to change
   // ({ id: minutes }), so a shift can be checked before it is saved.
   const morningItems = (pos = {}) => {
@@ -3562,7 +3587,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // A drag moves only the edited task before offering to shift others.
   // A repeating task moves for this day only. Undo puts it back.
   const dragMoveTo = (t, mins) => {
-    if (!t || t._mins == null || mins == null || mins === t._mins) return
+    if (!t || t._mins == null || mins == null || mins === t._mins || partPositions[t.id] || partHosts[t.id]) return
     // Dragging a part moves its whole block by the same amount.
     if (t.isPart) { const b = blockRowOf(t.partOf); if (b) dragMoveTo(b, b._mins + (mins - t._mins)); return }
     const commitReverts = []
@@ -4024,7 +4049,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // Commitment times update for real; local todos use the label-shift override.
   const applyShift = (pivotTask, selectedIds, { strictSelection = false } = {}) => {
     const pivotMins = pivotTask._mins ?? parseTimeMins(pivotTask.label)
-    if (pivotMins===null) return
+    if (pivotMins===null || partPositions[pivotTask.id] || partHosts[pivotTask.id]) return
     const sel = new Set(selectedIds)
     const overrides = { ...timeOverrides }
     const prevOverrides = timeOverrides                 // for Undo
@@ -4036,7 +4061,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const pos = {}                                      // where things land, for the morning check below
 
     const setStart = (t, mins) => {
-      if (t.isPart) return                     // parts sit where their block puts them
+      if (t.isPart || partPositions[t.id] || partHosts[t.id]) return    // parts are rearranged in their block
       if (!t._slot) pos[t.id] = mins
       if (t._slot && updateCommitment) moveSlot(t, mins)
       else if (t.isCommitment && updateCommitment) { commitReverts.push({ id: t.id, time: savedTime(t) }); updateCommitment(t.id, { time: minsToHHMM(mins) }) }
@@ -4145,7 +4170,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     // urgent) are left out.
     const rest = tasksWithStatus
       .filter(t => t.id!==pivotTask.id && t._mins!==null && t._mins>=pivotMins
-        && !t._slot && !t.isPart && !keepsTime(t) && !tickedByHand(t))
+        && !partPositions[t.id] && !partHosts[t.id] && !t._slot && !t.isPart && !keepsTime(t) && !tickedByHand(t))
       .sort((a,b)=>a._mins-b._mins)
     if (rest.length === 0) { applyShift(pivotTask, []); return }
     const doneIds = new Set(rest.filter(t => isDoneCheck(t.id,t.isCommitment)).map(t=>t.id))
@@ -4171,7 +4196,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const copies = []                                   // tomorrow's copies, for Undo
     const pos = {}                                      // where things land, for the morning check below
     const setStart = (t, mins) => {
-      if (t.isPart) return                     // parts sit where their block puts them
+      if (t.isPart || partPositions[t.id] || partHosts[t.id]) return    // parts are rearranged in their block
       if (!t._slot) pos[t.id] = mins
       if (t._slot && updateCommitment) moveSlot(t, mins)
       else if (t.isCommitment && updateCommitment) { commitReverts.push({ id: t.id, time: savedTime(t) }); updateCommitment(t.id, { time: minsToHHMM(mins) }) }
@@ -4251,7 +4276,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       // A block's parts move with the block, never on their own.
       if (t._mins == null || t._slot || t.isPart || t.id === skip || seen.has(t.id)) continue
       seen.add(t.id)
-      out.push({ id: t.id, mins: t._mins, dur: t._dur || 0, isBlock: false, keeps: manual ? keepsManualTime(t) : keepsTime(t), done: tickedByHand(t), started: !!t.startedAt && !t.endedAt, trip: TRIP_WORDS.test(t.title || stripTimePrefix(t.label || '')), busy: placeOf({ ...t, title: t.title || stripTimePrefix(t.label || ''), cat: t.cat || t.tag })?.kind === 'lab' })
+      out.push({ id: t.id, mins: t._mins, dur: t._dur || 0, isBlock: false, keeps: !!partPositions[t.id] || !!partHosts[t.id] || (manual ? keepsManualTime(t) : keepsTime(t)), done: tickedByHand(t), started: !!t.startedAt && !t.endedAt, trip: TRIP_WORDS.test(t.title || stripTimePrefix(t.label || '')), busy: placeOf({ ...t, title: t.title || stripTimePrefix(t.label || ''), cat: t.cat || t.tag })?.kind === 'lab' })
     }
     for (const b of blockShiftItems()) {
       if (b.id === skip || seen.has(b.id)) continue
@@ -4434,7 +4459,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // follows moves up to match, as far as the next pinned thing (coffee with
   // Ann stays where it is). Returns true when it moved something.
   const startTaskNow = (task0) => {
-    if (!task0 || !isToday || task0._slot || task0._mins == null) return false
+    if (!task0 || !isToday || task0._slot || task0._mins == null || partPositions[task0.id]) return false
     // A part started now moves its block, so the part starts now.
     let task = task0, to = now
     if (task0.isPart) {
@@ -4571,7 +4596,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   }
   const handleEndNow = (task, elapsedMins) => {
     if (!effectiveDone(task)) syncToggle(task.id, task.label, task.tag, task.isCommitment ? null : dateKey, true)
-    if (task.isCommitment && updateCommitment && task._dur) {
+    if (task.isCommitment && updateCommitment && task._dur && !partPositions[task.id]) {
       setRowDur(task, Math.max(1, Math.round(elapsedMins || 0)))
     }
     const key = pauseKeyFor(task)
@@ -4927,17 +4952,105 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // "today": clearing one day is the common ask (a holiday, a day off), and it
   // must never sit next to something that changes the block for every day
   // without saying so.
+  const explicitHost = (id) => {
+    const block = blocks.find(x => x.id === id)
+    const saved = (commitments || []).find(c => c.id === id) || templateTodosAll.find(t => t.id === id)
+    return saved?.block && block && !isFixed(saved) && !saved.location && !saved.startedAt && !saved.endedAt && !block.located && !isSleepItem(block) && !isWorkItem({ title: block.label }) ? block : null
+  }
+  const composeHost = partsEditor?.date === dateKey ? explicitHost(partsEditor.id) : null
+  const rawPartRows = new Map((commitments || []).filter(c => c.date === dateKey).map(c => [c.id, c]))
+  const componentRow = (c) => {
+    const t = tasksWithStatus.find(x => x.id === c.id && !x._slot)
+    const time = t?._mins ?? (c.time ? hhmmToMins(c.time) : null)
+    return { id:c.id, title:c.text || 'Task', dur:c.durationMins, time, baseTime:partSourceClock(c),
+      locked: !t || protectedPartSource(c) || isBlockLike(c) || keepsTime(t) || !!c.done ||
+        !!(partPositions[c.id] && !placedPartClock(c,partPositions[c.id])) ||
+        isMedSync(c.id) || tickedByHand(t) || markedNotDone(t) || (isToday && time != null && time <= now) }
+  }
+  const partRows = composeHost ? [...rawPartRows.values()].map(componentRow) : []
+  const originalParts = !composeHost ? [] : savedHosts[composeHost.id]
+    ? savedHosts[composeHost.id].parts.map(p => partRows.find(c => c.id === p.id)).filter(Boolean)
+    : []
+  const componentBusy = composeHost && (isPastDay || (isToday && composeHost.start <= now) || originalParts.some(p => p.locked))
+  const chooseDayParts = partRows.filter(p => p.id !== composeHost?.id && !p.locked && Number.isInteger(p.dur) && p.dur > 0 &&
+    !partPositions[p.id] && !originalParts.some(x => x.id === p.id))
+  const savedPartId = templateId => 'cp:' + (currentStorageUser() || 'local') + ':' + dateKey + ':' + encodeURIComponent(templateId)
+  const chooseSavedParts = (taskTemplates || []).filter(t => composeHost && !t.block && !isFixed(t) && !t.person &&
+    Number.isInteger(t.durationMins) && t.durationMins > 0 && !rawPartRows.has(savedPartId(t.id)))
+    .map(t => ({ id:savedPartId(t.id), dur:t.durationMins, title:t.text || 'Task', baseTime:null, template:t }))
+  const saveComponents = async (ids, extra) => {
+    if (!composeHost || componentBusy || !saveContainerParts) return 'This block is no longer available to rearrange.'
+    if (hostStarts[composeHost.id] !== composeHost.start) return 'This block is following a temporary time shift. Set its time explicitly before arranging components.'
+    const expected = partRevision(containerPartRows?.[containerPartKey(dateKey)]?.value, composeHost.id)
+    const rows = [...ids.map(id => partRows.find(c => c.id === id)), ...(extra ? [extra] : [])]
+    const blockedOnDay = [
+      ...tasksWithStatus.filter(t => t.id !== composeHost.id && t._mins != null)
+        .map(t => ({ id:t.id, title:t.title, start:t._mins, end:t._mins + Math.max(1, t._dur || 30) })),
+      ...[...rawPartRows.values()].filter(c => c.id !== composeHost.id && c.time && (protectedPartSource(c) || c.done))
+        .flatMap(c => [{ time:c.time, durationMins:c.durationMins }, ...(c.extraSlots || [])].filter(x => x.time).map(x => {
+          const start = hhmmToMins(x.time)
+          return {id:c.id, title:c.text, start, end:start + Math.max(1,x.durationMins || 30)}
+        })),
+      ...templateTodosAll.filter(t => t.id !== composeHost.id && t._time && (isFixed(t) || t.startedAt)).map(t => {
+        const start = blockStart(t.id, hhmmToMins(t._time))
+        return { id:t.id, title:t.title || t.text, start, end:start + Math.max(1,t._dur || 30) }
+      }),
+      ...blocks.filter(b => b.id !== composeHost.id && (isFixed(b) || b.located)).map(b => ({ id:b.id, title:b.label, start:b.start, end:b.end })),
+      ...importedOn(events, dateKey).filter(e => !e.allDay && e.startTime).map(e => {
+        const start = hhmmToMins(e.startTime)
+        return { title:e.label || e.title || e.text, start, end:Math.max(start + 1, e.endTime ? hhmmToMins(e.endTime) : start + 30) }
+      }),
+    ]
+    for (const removed of originalParts.filter(p => !ids.includes(p.id))) {
+      const c = rawPartRows.get(removed.id)
+      const previous = blockedOnDay.findIndex(x => x.id === removed.id)
+      if (previous !== -1) blockedOnDay.splice(previous, 1)
+      if (c?.time) {
+        const start = hhmmToMins(c.time)
+        if (isToday && start <= now) return 'That task’s original time has passed. Its schedule was not changed.'
+        blockedOnDay.push({ id:c.id, title:c.text, start, end:start + removed.dur })
+      }
+    }
+    const { error, layout } = packContainer(composeHost.start, rows, rows.length ? blockedOnDay : [], isToday ? now + 1 : 0)
+    if (error) return error
+    if (extra) {
+      const t = extra.template
+      if (!addCommitment || !await addCommitment({ id:extra.id, text:extra.title, date:dateKey, time:null,
+        durationMins:extra.dur, cat:t.cat ?? t.cats?.[0] ?? null, cats:t.cats, color:t.color, icon:t.icon, description:t.description,
+        subtasks:(t.subtasks || []).map((s, i) => ({ id:'cp-step-' + i, text:s.text, done:false })), done:false,
+      }, { quietError:true })) return 'The saved task could not be copied. Nothing was rearranged.'
+    }
+    const status = await saveContainerParts(dateKey, composeHost.id, layout, expected)
+    if (status === 'saved') return ''
+    if (status === 'unconfirmed') return {
+      showDay: !!extra, draft: rows.map(r => r.title),
+      message: 'Bloom could not confirm whether the order saved. Reopen this block when connected before retrying.',
+    }
+    if (status === 'reserved') return {
+      showDay: !!extra, draft: rows.map(r => r.title),
+      message: 'Another block already uses one of these tasks or times. Bloom kept both saved schedules; choose different tasks or times.',
+    }
+    if (status === 'conflict' || status === 'conflict-unread') return {
+      showDay: !!extra,
+      draft: rows.map(r => r.title),
+      message: status === 'conflict'
+        ? 'This block changed on another screen. Bloom loaded the saved order without overwriting it. Review your unsaved order, then make your changes again.'
+        : 'This block changed on another screen, but Bloom could not load it yet. Reopen it before retrying.',
+    }
+    if (extra) return { showDay:true, message:'The task was copied here without a time, but the layout was not saved. Tap Add next to it to retry.' }
+    return status === 'offline' ? 'Connect to save this layout. The saved order was not changed.' : 'The layout could not be saved. Nothing was rearranged.'
+  }
+  const openParts = id => setPartsEditor({ id, date:dateKey })
   const containerMenu = (id) => {
     const c = (commitments || []).find(x => x.id === id)
     const tmpl = c ? null : (recurringTasks || []).find(t => t.id === id)
     if (!c && !tmpl) return []
     const n = blockTasksToday(id).length
     const items = [{ label: autoBlocks.has(id) ? 'Edit event' : 'Edit block', onClick:()=>openContainer(id) }]
-    // Parts go in a block you made (not an event that only holds others).
-    if (BLOCK_PARTS_UI_ENABLED && (c || tmpl).block && !autoBlocks.has(id)) {
-      const partCount = visibleBlockParts(partsState, id).length
-      items.push({ label: partCount ? `Parts (${partCount})` : 'Add a part', onClick:()=>setPartsSheet(id) })
-    }
+    if (saveContainerParts && explicitHost(id)) items.unshift({ label: savedHosts[id] ? 'Manage components' : 'Add a component', onClick:()=>openParts(id) })
+    // The normal series/time editor has a different scope. Don't let it
+    // accidentally detach a live container while it still owns day parts.
+    if (partHosts[id]) return items.slice(0, 1)
     items.push({
       label: n ? `Clear from today — block + ${plural(n, 'task')}` : 'Remove from today',
       danger: true,
@@ -4961,6 +5074,10 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     if (!r) return []
     const onDay = routineTasksToday(rid)
     const items = []
+    const ownedBlocks = blocks.filter(b => b.routine === rid && explicitHost(b.id))
+    const host = ownedBlocks.length === 1 ? ownedBlocks[0] : null
+    if (saveContainerParts && host) items.push({ label: savedHosts[host.id] ? 'Manage components' : 'Add a component', onClick:()=>openParts(host.id) })
+    if (host && partHosts[host.id]) return items
     if (onDay.length) items.push({
       label: `Clear from today — ${plural(onDay.length, 'task')}`,
       danger: true,
@@ -5679,7 +5796,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   shownMins={shownMins} underLayer={underLayerAt(task,i)}
                   onEndOpenTimer={() => requestEndTimer({ ...task, date:dateKey, time:task._time, done:effectiveDone(task) })}
                   openTimerBusy={timerBusy[task.id]}
-                  onDragTo={task.openEndedTimer && task.openEndedTimer.endAt == null && task.openEndedTimer.startAt <= Date.now() ? null : (mins) => dragMoveTo(task, mins)}
+                  onDragTo={partPositions[task.id] || (task.openEndedTimer && task.openEndedTimer.endAt == null && task.openEndedTimer.startAt <= Date.now()) ? null : (mins) => dragMoveTo(task, mins)}
                   stepMins={stepMinsFor(task)} plannedMins={plannedMinutesFor(task)} onPlanMinutes={(sid, minutes)=>setPlannedMinutes(task,sid,minutes)} doneStepMs={doneStepMsFor(task)} focusChecklist={task.subtasks?.length ? task.subtasks : insideSteps(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => { markManualCheck(task, subKey(sid, cid)); setSubStep(task, sid, cid, next) }} onAddNested={(sid, text) => addNestedStep(task, sid, text)}
                   task={task} categories={categories} status={task._status} now={now}
                   routineTint={myTint} tintOpacity={inBlockId ? filmOpacity(task._mins, tEnd, blockById(inBlockId)) : 0.5} outerTints={myOuter}
@@ -5773,27 +5890,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           )}
         </>)}
       </div>
-      {BLOCK_PARTS_UI_ENABLED && partsFor_ && (() => {
-        const id = partsFor_
-        const b = blocks.find(x => x.id === id || (x.dupes || []).includes(id))
-        const c = (commitments || []).find(x => x.id === id)
-        const tmpl = c ? null : (recurringTasks || []).find(x => x.id === id)
-        const base = c?.time ? hhmmToMins(c.time) : tmpl ? hhmmToMins(splitTimePrefix(tmpl.label || '').time || '00:00') : 0
-        const start = b && b.id === id ? b.start : base
-        const laid = layoutParts(visibleBlockParts(partsState, id), start)
-        const name = (b?.label || c?.text || splitTimePrefix(tmpl?.label || '').title || 'Block').trim()
-        const dayTasks = [
-          ...templateTodosAll.filter(o => !o.block && !o.isPart && !autoBlocks.has(o.id) && !isFixed(o) && !isDoneCheck(o.id, false)),
-          ...todayCommitments.filter(x => !x.block && !autoBlocks.has(x.id) && !isFixed(x) && !isDoneCheck(x.id, true)),
-        ].map(t => ({ ...t, text: (t.title || t.text || '').trim(), durationMins: t.durationMins || t._dur || null, fromId: t.id }))
-        const edit = (fn) => editBlockParts(id, fn)
-        return <BlockPartsSheet blockName={name} laid={laid} dayTasks={dayTasks} templates={taskTemplates} categories={categories} onDeleteTemplate={deleteTaskTemplate}
-          onAdd={(t, kind) => edit(l => addPartTo(l, partFromTask(kind === 'day' ? t : { ...t, fromId: null })))}
-          onMove={(pid, dir) => edit(l => movePartIn(l, pid, dir))}
-          onRemove={(pid) => edit(l => removePartFrom(l, pid))}
-          onMins={(pid, m) => edit(l => setPartMins(l, pid, m))}
-          onClose={() => setPartsSheet(null)} />
-      })()}
+      {composeHost && <ContainerParts key={dateKey + ':' + composeHost.id} title={composeHost.label} parts={originalParts}
+        dayTasks={chooseDayParts} savedTasks={chooseSavedParts} notice={inactiveParts[composeHost.id]} readOnly={componentBusy} save={saveComponents} onClose={()=>setPartsEditor(null)} />}
       {savedOpen && <SavedTasks initialDate={dateKey} templates={taskTemplates} onClose={()=>setSavedOpen(false)} onUpdate={updateTaskTemplate} onDelete={deleteTaskTemplate}
         onAdd={addTaskTemplate} categories={categories}
         unscheduled={isToday ? anytimeTasks.filter(t => t.isCommitment && !effectiveDone(t)) : []}
@@ -5854,7 +5952,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         onDone={()=>{ if(!effectiveDone(focusTask)) syncToggle(focusTask.id, focusTask.label, focusTask.tag, focusTask.isCommitment?null:dateKey, true); closeFocus(focusTask) }}
         onPause={()=>pauseFocus(focusTask)}
         onResume={()=>resumeFocus(focusTask)}
-        endNowTrims={!!((focusLive || focusTask).isCommitment && (focusLive || focusTask)._dur)}
+        endNowTrims={!!((focusLive || focusTask).isCommitment && (focusLive || focusTask)._dur && !partPositions[(focusLive || focusTask).id])}
         onEndNow={({elapsedMins})=>handleEndNow(focusLive || focusTask, elapsedMins)}
         onClose={()=>closeFocus(focusTask)} />}
       {nestedReuse && <NestedReuseDialog entries={nestedReuse.entries} onChoose={selected => {

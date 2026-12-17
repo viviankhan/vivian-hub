@@ -4,13 +4,10 @@
 // tests/blockParts.test.mjs can run them in plain Node.
 export const PART_DEFAULT_MINS = 15
 
-// Parts are on (Vivian asked for them, 2026-12-17). A part made from a fixed
-// task or one already ticked doesn't move it: that task keeps its own time and
-// the part is left out of the block. Today, Calendar and reminders all lay a
-// day's parts out with dayParts() below, so they agree.
-// tests/blockParts.browser.test.mjs checks this; don't switch parts off to
-// fix a part bug, fix the bug.
-export const BLOCK_PARTS_UI_ENABLED = true
+// The legacy projection does not protect fixed intervals or save per-day.
+// Keep old layouts intact but inactive. Container components use a separate,
+// source-preserving day-only store and planner.
+export const BLOCK_PARTS_UI_ENABLED = false
 // What a part is called on the day, so a tick or a skip on it is its own.
 export const partOccId = (blockId, partId) => `part~${blockId}~${partId}`
 export const isPartOccId = (id) => typeof id === 'string' && id.startsWith('part~')

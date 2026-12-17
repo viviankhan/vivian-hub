@@ -6,9 +6,6 @@
 // Sits alongside browser.test.mjs and labels.browser.test.mjs; run all three
 // with `npm run test:browser`.
 import { chromium } from 'playwright'
-import { BLOCK_PARTS_UI_ENABLED } from '../src/lib/blockPartsPure.js'
-// The block menu offers parts while parts are on.
-const PARTS_ITEM = BLOCK_PARTS_UI_ENABLED ? ['Add a part'] : []
 import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
@@ -110,7 +107,7 @@ eq('its band is on the timeline', (await bandLabels()).includes('WORK'), true)
 eq('and the band offers its actions', await bandMenu('Work').count(), 1)
 
 await openMenu('Work')
-eq('which offers the block’s own edit, its parts, and removal', await menuItems(), ['Edit block', ...PARTS_ITEM, 'Remove from today'])
+eq('which offers the Work block’s own edit and removal, but no composition controls', await menuItems(), ['Edit block', 'Remove from today'])
 await clickMenuItem('Remove from today')
 await page.waitForTimeout(300)
 eq('and the tap did not fall through to the band', await sheetOpen(), false)
@@ -129,8 +126,8 @@ const repeating = today => ({
 await seed(repeating)
 eq('its band is on the timeline', (await bandLabels()).includes('STUDIO'), true)
 await openMenu('Studio')
-eq('and its delete is scoped like a series', await menuItems(),
-   ['Edit block', ...PARTS_ITEM, 'Remove from today', 'Delete this & all future…', 'Delete every day…'])
+eq('and the eligible block offers a safe component action and the same series delete scopes', await menuItems(),
+   ['Add a component', 'Edit block', 'Remove from today', 'Delete this & all future…', 'Delete every day…'])
 
 await clickMenuItem('Remove from today')
 await page.waitForTimeout(300)

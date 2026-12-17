@@ -36,6 +36,11 @@ jobs:
       - run: npx playwright install --with-deps chromium
       # The browser checks read a build at /bloom/ from dist/.
       - run: GITHUB_REPOSITORY= npm run build
+      - name: Verify phone container conflicts and protected schedule rollback
+        run: |
+          VITE_SUPABASE_URL=http://localhost:4688 VITE_SUPABASE_ANON_KEY=fixture GITHUB_REPOSITORY= npx vite build --outDir dist-container-parts
+          node tests/containerParts.browser.test.mjs
+      - run: node tests/stepHistory.browser.test.mjs
       - run: node tests/evening.browser.test.mjs
         if: always()
       - run: node tests/offWork.browser.test.mjs

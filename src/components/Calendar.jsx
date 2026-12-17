@@ -1,3 +1,4 @@
+import { placedPartClock } from '../lib/containerParts.js'
 import ShiftChooser from './ShiftChooser.jsx'
 import { occurrenceOnlyMovedTime } from '../lib/occurrenceEdit.js'
 import { manualScheduleShift } from '../lib/slideDay.js'
@@ -63,7 +64,7 @@ function endTimeFrom(start, mins) {
   return `${String(Math.floor(total/60)).padStart(2,'0')}:${String(total%60).padStart(2,'0')}`
 }
 
-export default function Calendar({ commitments, vacations, events, log, categories, jumpTo, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, todos, weekState, syncToggle, recurringTasks, recurringExceptions, skipRecurringOccurrence, pushUndo, addRecurringTask, updateRecurringTask, deleteRecurringTask, routines = [], taskTemplates = [], addTaskTemplate = null, deleteTaskTemplate = null, labelModel = null, externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, openInToday, dayBadges = {}, doneDays = {} }) {
+export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}}), commitments, vacations, events, log, categories, jumpTo, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, todos, weekState, syncToggle, recurringTasks, recurringExceptions, skipRecurringOccurrence, pushUndo, addRecurringTask, updateRecurringTask, deleteRecurringTask, routines = [], taskTemplates = [], addTaskTemplate = null, deleteTaskTemplate = null, labelModel = null, externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, openInToday, dayBadges = {}, doneDays = {} }) {
   // monthOffset shifts by whole months from the current month: 0 = this month,
   // -1 = last month, +1 = next month, and so on — unbounded either way.
   const [monthOffset, setMonthOffset] = useState(0)
@@ -257,12 +258,17 @@ export default function Calendar({ commitments, vacations, events, log, categori
   // Each commitment event now carries its own category's color + icon, so the
   // calendar matches the tag you picked on the Commitments tab (no longer a
   // single generic "commitment" style).
+  const composedTime = (c) => {
+    const part = containerDayFor(c.date).where[c.id]
+    return placedPartClock(c, part) || c.time
+  }
   const allEvents = (commitments || [])
     .filter(c => c.date && !c.block)   // time blocks are a Today-timeline concept
     .map(c => {
       const cat = resolveCat(c.cat)
-      const end = endTimeFrom(c.time, c.durationMins)
-      const timeLabel = c.time ? `${fmt12(c.time)}${end ? '–'+fmt12(end) : ''} ` : ''
+      const time = composedTime(c)
+      const end = endTimeFrom(time, c.durationMins)
+      const timeLabel = time ? `${fmt12(time)}${end ? '–'+fmt12(end) : ''} ` : ''
       return {
         id: c.id, raw: c,
         date: c.date,
@@ -270,7 +276,7 @@ export default function Calendar({ commitments, vacations, events, log, categori
         label: `${timeLabel}${c.text}`,
         done: c.done,
         isRecurring: false,
-        _mins: c.time ? hhmm(c.time) : null, _dur: c.durationMins || null,
+        _mins: time ? hhmm(time) : null, _dur: c.durationMins || null,
         autoComplete: !!c.autoComplete, routine: c.routine || null,
         description: c.description, subtasks: Array.isArray(c.subtasks) ? c.subtasks : [],
         color: cat.color, icon: cat.icon, catLabel: cat.label,
@@ -340,7 +346,18 @@ export default function Calendar({ commitments, vacations, events, log, categori
   // the filter shows, so hiding a group here doesn't change what's done.
   const blocksOn = (dateStr) => {
     const occs = recurringOccurrencesForDate(recurringTasks, dateStr, recurringExceptions).filter(o => o._time)
-    const dayCs = (commitments || []).filter(c => c.date === dateStr && c.time)
+    const layout = containerDayFor(dateStr)
+    const dayCs = (commitments || []).filter(c => c.date === dateStr).map(c => ({ ...c, time:composedTime(c) })).filter(c => c.time)
+    const windows = (id, time, dur) => {
+      const h = layout.hosts[id]
+      if (!h) return { start:hhmm(time), end:hhmm(time) + dur }
+      const ends = h.parts.map(p => {
+        const source = (commitments || []).find(c => c.id === p.id && c.date === dateStr)
+        const projected = placedPartClock(source,p)
+        return projected ? hhmm(projected) + p.dur : null
+      }).filter(x => x != null)
+      return ends.length ? { start:h.start, end:Math.max(...ends) } : {start:hhmm(time),end:hhmm(time)+dur}
+    }
     const auto = autoBlockIds([
       ...dayCs.map(c => ({ id: c.id, start: hhmm(c.time), dur: c.durationMins || 0, block: !!c.block })),
       ...occs.map(o => ({ id: o.id, start: hhmm(o._time), dur: o._dur || 0, block: !!o.block })),
@@ -348,9 +365,9 @@ export default function Calendar({ commitments, vacations, events, log, categori
     const shownRec = new Set(recurringOccurrencesForDate(calendarRecurring, dateStr, recurringExceptions).map(o => o.id))
     return [
       ...occs.filter(o => (o.block ? shownRec.has(o.id) : auto.has(o.id)) && o._dur)
-        .map(o => ({ start: hhmm(o._time), end: hhmm(o._time) + o._dur })),
+        .map(o => windows(o.id, o._time, o._dur)),
       ...dayCs.filter(c => (c.block || auto.has(c.id)) && c.durationMins)
-        .map(c => ({ start: hhmm(c.time), end: hhmm(c.time) + c.durationMins })),
+        .map(c => windows(c.id, c.time, c.durationMins)),
     ]
   }
   // The done-state actually shown: an explicit record (or a commitment's own
@@ -375,7 +392,7 @@ export default function Calendar({ commitments, vacations, events, log, categori
     const moves = savedMoves(date)
     const repeating = recurringOccurrencesForDate(recurringTasks, date, recurringExceptions)
     const rows = [
-      ...(commitments || []).filter(c=>c.date === date && c.time && !c.parked).map(c=>({ ...c, mins:hhmm(c.time), dur:c.durationMins || 0 })),
+      ...(commitments || []).filter(c=>c.date === date && c.time && !c.parked).map(c=>({ ...c, mins:hhmm(composedTime(c)), dur:c.durationMins || 0, fixed:containerDayFor(date).where[c.id] ? true : c.fixed })),
       ...repeating.map(o=>({ ...o, time:movedClock(moves[o.id]) || o._time, mins:hhmm(movedClock(moves[o.id]) || o._time), dur:o._dur || 0, isRecurring:true })),
     ]
     const dayBlocks = blocksOn(date)

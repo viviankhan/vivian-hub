@@ -142,6 +142,19 @@ console.log('remove without opening a task')
   if (!revealed) console.log('  (hold log)', JSON.stringify({ ...holdInfo, events: await page.evaluate(() => window.__holdLog), bar: await page.getByTestId('picker-remove-bar').count() }))
   ok('holding a preset reveals its X without applying it', revealed && !(await page.getByPlaceholder("What's happening?").inputValue()))
   ok('holding one preset shows the X on every preset', await page.getByTestId('task-menu-presets').getByRole('button', { name:/^Remove / }).count() > 1)
+  // With the menu shown, the released click can land on a different row's X.
+  // Drive the same held gesture to its threshold, then model that hit target.
+  await holdTarget.scrollIntoViewIfNeeded()
+  const heldBox = await holdTarget.boundingBox()
+  const releaseOn = page.getByRole('button', { name:'Remove Bus Ride', exact:true })
+  await cdp.send('Input.dispatchTouchEvent', { type:'touchStart', touchPoints:[{ x:heldBox.x + heldBox.width / 2, y:heldBox.y + heldBox.height / 2 }] })
+  await page.clock.runFor(550)
+  await releaseOn.dispatchEvent('click', { detail:1 })
+  await cdp.send('Input.dispatchTouchEvent', { type:'touchCancel', touchPoints:[] })
+  ok('a retargeted release on another X cannot delete or open anything',
+    (await store('task_templates')).some(x => x.id === 'tpl-0') &&
+    (await store('task_templates')).some(x => x.id === 'tpl-2') &&
+    !(await page.getByPlaceholder("What's happening?").inputValue()) && await removePreset.isVisible())
   await removePreset.click()
   ok('X deletes a preset straight away and leaves tasks on days and in Inbox alone', !(await store('task_templates')).some(x => x.id === 'tpl-2') && (await store('commitments')).length === before)
   ok('deleting a preset offers Undo', /Tidy up/.test(await page.getByTestId('undo-toast').innerText()))

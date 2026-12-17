@@ -243,6 +243,17 @@ const doneKeys = () => table('task_completions').filter(r => r.done).map(r => r.
 const snapshot = () => JSON.stringify(table('commitments').map(c => [c.id, c.time, c.date, !!c.done]).sort())
 const removedToday = () => ((table('kv_store').find(r => r.key === 'day_moves') || {}).value || {})[DAY]?.removed || []
 const EVENING = ['c-dinner', 'c-mcat', 'c-walk']
+// Wait for writes accepted by the stand-in server, not valid-looking start
+// times. A malformed final schedule still reaches the unchanged assertions.
+const waitForPersisted = async (description, received) => {
+  const until = Date.now() + 8000
+  while (!received() && Date.now() < until) await new Promise(resolve => setTimeout(resolve, 50))
+  if (!received()) throw new Error(`Timed out waiting for ${description}: ${JSON.stringify({ parked:parkedIds(), times:EVENING.map(id => [id,timeOf(id)]) })}`)
+}
+const eveningParked = () => JSON.stringify(parkedIds()) === JSON.stringify(EVENING) &&
+  EVENING.every(id => timeOf(id) == null)
+const eveningRestored = () => parkedIds().length === 0 && EVENING.every(id => timeOf(id) != null)
+
 // A repeating task in the evening (Piano) waits too, as itself: off today
 // only, and back when you're home. Meds and Wind down stay.
 // The now dot (and the mood blob that rides it) sits at the true time: below
@@ -312,6 +323,7 @@ await ctx.close()
 // ── 2. Still at work after Work's planned end ────────────────────────────
 console.log('\n— 5:49 PM, still at work, the stain runs to 6:15 —')
 ;({ ctx, page } = await openAt(new Date(2026, 11, 10, 17, 49)))
+await waitForPersisted('the three After work park writes', eveningParked)
 ok('MCAT reading, the walk and dinner wait in Saved tasks', JSON.stringify(parkedIds()) === JSON.stringify(EVENING), JSON.stringify(parkedIds()))
 ok('Piano is off the timeline while Work runs over', await startOf(page, 'r-piano') === null, await startOf(page, 'r-piano'))
 ok('Piano waits with the time it was planned for, saved with the day', ((table('kv_store').find(r => r.key === 'day_moves') || {}).value || {})[DAY]?.shifts?.['aw:r-piano'] === hm(20, 30), JSON.stringify(((table('kv_store').find(r => r.key === 'day_moves') || {}).value || {})[DAY]))
@@ -366,9 +378,23 @@ await other.ctx.close()
 // Later still at work: the way home follows, no further than the next five minutes.
 console.log('\n— 6:22 PM, still at work after the stain —')
 ;({ ctx, page } = await openAt(new Date(2026, 11, 10, 18, 22)))
-ok('the bus is shown at the next five minutes, 6:25', await startOf(page, 'c-bus') === hm(18, 25), await startOf(page, 'c-bus'))
+// Wait for the timed row itself, not for the expected minute. The placeholder
+// has no start attribute while the fresh work/home evidence is loading.
+const commuteStart = async id => {
+  const accepted = await page.waitForFunction(taskId => {
+    for (const row of document.querySelectorAll('[data-task-row][data-start-mins]')) {
+      if (row.getAttribute('data-task-row') !== taskId) continue
+      const value = row.getAttribute('data-start-mins')
+      if (value?.trim() && Number.isFinite(Number(value))) return { minute:Number(value) }
+    }
+    return false
+  }, id, { timeout:8000 })
+  return (await accepted.jsonValue()).minute
+}
+const lateBus = await commuteStart('c-bus'), lateDrive = await commuteStart('c-drive')
+ok('the bus is shown at the next five minutes, 6:25', lateBus === hm(18, 25), lateBus)
 ok('and its saved time is untouched', timeOf('c-bus') === hm(17, 0), row('c-bus').time)
-ok('the drive is shown after it, 6:50', await startOf(page, 'c-drive') === hm(18, 50), await startOf(page, 'c-drive'))
+ok('the drive is shown after it, 6:50', lateDrive === hm(18, 50), lateDrive)
 { const w = await nowDotWhere(page, hm(18, 22)); ok('the now dot sits at 6:22, just before the bus', w.ok, w.why) }
 { const w = await blobOnDot(page); ok('the mood blob sits on the now dot at 6:22', w.ok, w.why) }
 const s622 = snapshot()
@@ -395,6 +421,7 @@ console.log('\n— home at 6:50, Bloom opened at 6:55 —')
 db.tables = seed({})
 {
   const p1 = await openAt(new Date(2026, 11, 10, 17, 49), null, { keep: true })
+  await waitForPersisted('the persisted parked plan before opening at Home', eveningParked)
   await p1.ctx.close()
   table('place_events').push({ task_id: null, kind: 'ping', ...HOME, at: at(11, 10, 18, 50) })
   ;({ ctx, page } = await openAt(new Date(2026, 11, 10, 18, 55), null, { keep: true }))
@@ -405,6 +432,7 @@ const homeBus = await startOf(page, 'c-bus'), homeDrive = await startOf(page, 'c
 ok('the bus is not on the future timeline after the Home check-in', homeBus == null || homeBus === hm(17, 0), homeBus)
 ok('Drive home is not on the future timeline after the Home check-in', homeDrive == null || homeDrive === hm(17, 25), homeDrive)
 ok('Home leaves the saved commute times unchanged', timeOf('c-bus') === hm(17, 0) && timeOf('c-drive') === hm(17, 25))
+await waitForPersisted('the Home restore writes', eveningRestored)
 const back = EVENING.map(id => [id, timeOf(id)])
 ok('all three are back on the day', back.every(([, m]) => m != null), JSON.stringify(back))
 ok('none starts before you got home', back.every(([, m]) => m == null || m >= hm(18, 50)), JSON.stringify(back))
