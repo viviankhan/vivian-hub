@@ -62,6 +62,6 @@ export const APP_MAP = [
   // ── How you're running → Settings ──
   set('Check-ins Bloom asks for', 'Insights → How you’re running → Settings → Check-ins', 'check-ins checkins mood ask me missed plan arrive late body check rough day name long app sessions late nights questions prompts nudges', { mind: 'ask' }),
   set('Sleep & evenings', 'Insights → How you’re running → Settings → Sleep & evenings', 'sleep hours i need nightly report evening bedtime', { mind: 'night' }),
-  set('Morning session', 'Insights → How you’re running → Settings → Morning session', 'morning session mantra meditation minutes music good morning wake up', { mind: 'morning' }),
+  set('Good morning', 'Insights → How you’re running → Settings → Good morning', 'morning session mantra affirmation quote good morning wake up', { mind: 'morning' }),
   set('Places & study words', 'Insights → How you’re running → Settings → Places & study', 'log time at places gym restaurant activity study words skipped study', { mind: 'places' }),
 ]

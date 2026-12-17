@@ -8,7 +8,7 @@
 //     running (lib/phase.js); and it returns the card for Today plus whatever
 //     question is due:
 //
-//       <MorningPrompt>/<MorningSession>  you're up — ten minutes with the mantra
+//       <MorningPrompt>  you're up: good morning and the day's affirmation
 //       <PromptCheckIn>                   a shared mood and condition check-in
 //       <FeelingSheet>                    you missed something / got in late — how do you feel?
 //       <MindCard>                        Bloom's read (manic · depressive · mixed · stable), with its reasons
@@ -23,7 +23,7 @@ import PromptCheckIn, { SleepSheetClose } from './PromptCheckIn.jsx'
 import { savePhotos } from '../lib/photos.js'
 import { nudgeFor, sleepPlan, bodyAskFor, appAskFor, justCheckedIn, automaticMoodAllowed } from '../lib/mind.js'
 import { setSleepPlan, setWakeAlarm } from '../lib/storage.js'
-import MorningSession, { MorningPrompt } from './MorningSession.jsx'
+import { MorningPrompt } from './MorningSession.jsx'
 import { getWellnessMind, setWellnessMind } from '../lib/storage.js'
 import { dbGet } from '../lib/storage.js'
 import { getJournal } from '../lib/lifelog.js'
@@ -493,18 +493,12 @@ export function useMindWatch({
     try { navigator.serviceWorker?.addEventListener('message', onMsg) } catch {}
     return () => { try { navigator.serviceWorker?.removeEventListener('message', onMsg) } catch {} }
   }, [])
-  const [session, setSession] = useState(false)
   const woke = useMemo(() => justWoke(marks, now), [marks, now])
-  const morningDue = !!mind && !session && (forced || (rules.morning && !mind.mornings[today] && !!woke && woke.wokeMs >= mind.since))
-  const beginMorning = useCallback(() => {
-    saveMind(m => ({ ...m, mornings: { ...m.mornings, [today]: { at: Date.now(), done: false } } }))
-    setForced(false); setSession(true)
-  }, [saveMind, today])
-  const skipMorning = useCallback(() => {
-    saveMind(m => ({ ...m, mornings: { ...m.mornings, [today]: { at: Date.now(), done: false, skipped: true } } }))
+  const morningDue = !!mind && (forced || (rules.morning && !mind.mornings[today] && !!woke && woke.wokeMs >= mind.since))
+  const closeMorning = useCallback(() => {
+    saveMind(m => ({ ...m, mornings: { ...m.mornings, [today]: { at: Date.now(), done: true } } }))
     setForced(false)
   }, [saveMind, today])
-  const doneMorning = useCallback(() => saveMind(m => ({ ...m, mornings: { ...m.mornings, [today]: { at: Date.now(), done: true } } })), [saveMind, today])
 
   const options = useMemo(() => selectableEmotions(), [emotionPrefs])
 
@@ -759,8 +753,7 @@ export function useMindWatch({
   }
 
   let overlay = null
-  if (session) overlay = <MorningSession mantra={rules.mantra} minutes={rules.morningMins} music={rules.music} onDone={doneMorning} onClose={() => setSession(false)} />
-  else if (morningDue) overlay = <MorningPrompt minutes={rules.morningMins} onBegin={beginMorning} onSkip={skipMorning} />
+  if (morningDue) overlay = <MorningPrompt dateKey={today} mantra={rules.mantra} onClose={closeMorning} />
   else if (nightBegun && nightAsk && prompt) overlay = promptSheet(prompt, closeBedtime)
   // Bedtime's own check-in is left out when you answered one in the last half hour.
   else if (nightBegun && nightAsk && !justCheckedIn(checkins, now)) {
@@ -780,7 +773,7 @@ export function useMindWatch({
   }
   else if (prompt && !blocked) overlay = promptSheet(prompt)
 
-  if (!overlay && patternAsk && !blocked && !morningDue && !session) {
+  if (!overlay && patternAsk && !blocked && !morningDue) {
     overlay = <PatternSheet key={patternAsk.key} ask={patternAsk} today={today} checkInProps={checkInProps}
       onDid={() => { for (const m of patternAsk.misses) { const t = patternAsk.slot ? m.task : m; if (t) { try { markDone?.(t) } catch {} } } markAnswered(patternAsk.keys) }}
       onSave={moments => saveCheckIn(moments, { ...patternAsk, kind: 'pattern' })}
@@ -795,7 +788,7 @@ export function useMindWatch({
     setAskedIn(false)
     markAnswered([...keys, `${moodOffer}:${suffix}`])
   }
-  if (!overlay && nudge && !blocked && !morningDue && !session && allowMood(nudge.key)) {
+  if (!overlay && nudge && !blocked && !morningDue && allowMood(nudge.key)) {
     visibleMood = nudge.key
     overlay = <PromptCheckIn key={nudge.key} title="How are you, right now?" reason={nudge.reason} pastAt={nudge.aboutAt}
       testId="nudge-sheet" saveId="nudge-save" laterId="nudge-later" neverId="nudge-never" checkInProps={checkInProps}
@@ -803,7 +796,7 @@ export function useMindWatch({
       onLater={() => finishMood('later')}
       onNever={() => finishMood('done', [...nudge.keys, `nudge:${today}:off`])} />
   }
-  if (!overlay && appAsk && !blocked && !morningDue && !session) {
+  if (!overlay && appAsk && !blocked && !morningDue) {
     // What you called earlier stretches in this app, most used first.
     const used = { ...((mind.appLabels || {})[appAsk.app] || {}) }
     for (const t of (timeLogs || []).filter(t => t.via === 'app' && t.app === appAsk.app)) used[t.what || t.title] = (used[t.what || t.title] || 0) + 1
@@ -830,7 +823,7 @@ export function useMindWatch({
     const close = () => { try { localStorage.setItem('bloom_night_report', today) } catch {} setReportSeen(today) }
     overlay = <NightReport read={read} today={today} lastNight={lastNight} use={usage[today] || null} songs={music[today] || null} onClose={close} />
   }
-  if (!overlay && bodyAsk && !blocked && !morningDue && !session && allowMood(bodyAsk.key)) {
+  if (!overlay && bodyAsk && !blocked && !morningDue && allowMood(bodyAsk.key)) {
     visibleMood = bodyAsk.key
     overlay = <PromptCheckIn key={bodyAsk.key} title="How are you, mind and body?" reason={bodyAsk.reason} pastAt={bodyAsk.aboutAt}
       testId="body-sheet" saveId="body-save" laterId="body-later" neverId="body-never" checkInProps={checkInProps}
@@ -839,7 +832,7 @@ export function useMindWatch({
   }
 
   // Looking after you comes last: after every question Bloom is already asking.
-  if (!overlay && careAsk && !blocked && !morningDue && !session) {
+  if (!overlay && careAsk && !blocked && !morningDue) {
     const later = () => {
       // "Not yet" asks once more an hour on; the second time it is an answer.
       const again = `${careAsk.key}:later`
@@ -1569,7 +1562,7 @@ function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = []
 
           <div className="mind-foot">
             <button type="button" className="mind-ghost" data-testid="mind-details" aria-expanded={details} onClick={() => setDetails(v => !v)}>{details ? 'Less' : 'Details'}</button>
-            {details && <button type="button" className="mind-ghost" data-testid="mind-morning" onClick={onMorning}><InlineIcon id="sun" /> Morning session</button>}
+            {details && <button type="button" className="mind-ghost" data-testid="mind-morning" onClick={onMorning}><InlineIcon id="sun" /> Good morning</button>}
             {details && (!musicOn || !webSource) && <button type="button" className="mind-ghost" data-testid="music-connect" onClick={() => { setSettings(!musicOn ? 'music' : 'web') }}>＋ Connect {[!musicOn && 'music', !webSource && 'websites'].filter(Boolean).join(' · ')}</button>}
             {<button type="button" className="mind-ghost icon" data-testid="mind-settings" aria-label={settings ? 'Hide settings' : 'Settings'} aria-expanded={settings} onClick={() => setSettings(v => !v)}><InlineIcon id="settings" /> Settings</button>}
           </div>
@@ -1723,15 +1716,10 @@ function MindSettings({ rules, onRules, onGoodnight, nextWake = null, liftLines 
         </label>
       </Section>
 
-      <Section id="morning" open={open} onOpen={go} testid="ms-morning" title="Morning session" summary={rules.morning ? `${rules.morningMins} min${rules.music ? ' · music' : ''}` : 'Off'}>
-        <Toggle on={rules.morning} onChange={v => onRules({ morning: v })}>Offer it when I get up</Toggle>
-        <Toggle on={rules.music} onChange={v => onRules({ music: v })}>With music</Toggle>
-        <label className="mind-field">
-          <span>Minutes</span>
-          <input type="number" min="1" max="60" value={rules.morningMins} onChange={e => onRules({ morningMins: Number(e.target.value) || 10 })} />
-        </label>
+      <Section id="morning" open={open} onOpen={go} testid="ms-morning" title="Good morning" summary={rules.morning ? 'On' : 'Off'}>
+        <Toggle on={rules.morning} onChange={v => onRules({ morning: v })}>Show a good-morning line when I get up</Toggle>
         <label className="mind-field wide">
-          <span>Mantra</span>
+          <span>Your own line (shown some mornings)</span>
           <textarea rows={3} value={mantra} onChange={e => setMantra(e.target.value)} onBlur={() => onRules({ mantra })} />
         </label>
       </Section>

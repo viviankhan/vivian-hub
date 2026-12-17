@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-17',
+    summary: 'Good morning is one line now',
+    changes: [
+      'The ten-minute morning session is gone. When you get up, Bloom shows Good morning with one affirmation for the day and a Start the day button.',
+      'Your own mantra is one of the lines it shows. You can change it in Insights settings under Good morning.',
+    ],
+  },
+  {
+    date: '2026-12-17',
     summary: 'See repeated misses in Insights',
     changes: [
       'Insights shows when you marked the same repeating task “Didn’t get to it” on three or more days. Open a result to see its dates and how many outcomes were actually recorded.',
