@@ -39,6 +39,7 @@ import {
 import { savedMatch } from './lib/savedTasks.js'
 import useSavedRepeats from './lib/useSavedRepeats.js'
 import { occKey, recurringOccurrencesForDate, splitTimePrefix, withDetachedExceptions } from './lib/occurrences.js'
+import { loadBlockParts, blockPartsSnapshot, BLOCK_PARTS_EVENT, partsFor, partOccId, layoutParts, isStepTickId, partForOccId } from './lib/blockParts.js'
 import { registerEmotionPrefs } from './lib/wellness.js'
 import { DEFAULT_ABSENCE_RULE, normalizeRule, evaluateAbsence } from './lib/absence.js'
 import { loadPresence, startPresence, markAbsenceHandled } from './lib/presence.js'
@@ -1181,6 +1182,51 @@ export default function App() {
     window.addEventListener('bloom-day-edits', h)
     return () => window.removeEventListener('bloom-day-edits', h)
   }, [])
+  // Parts inside blocks (lib/blockParts.js) for the next week, as Today lays
+  // them out: each part's time from its block's start (moved for the day, if
+  // it was), and the tasks they were made from, which Today hides on those
+  // days, so those aren't announced at their old times as well.
+  const [partsVer, setPartsVer] = useState(0)
+  useEffect(() => {
+    const h = () => setPartsVer(v => v + 1)
+    window.addEventListener(BLOCK_PARTS_EVENT, h)
+    loadBlockParts()
+    return () => window.removeEventListener(BLOCK_PARTS_EVENT, h)
+  }, [])
+  const partDays = useMemo(() => {
+    const state = blockPartsSnapshot()
+    const out = {}
+    if (!Object.keys(state.blocks || {}).length) return out
+    const enriched = recurringTaskRows.map(t => ({ ...t, ...(recurringMeta[t.id] || {}) }))
+    const readDay = (k, fb) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb } catch { return fb } }
+    const toMins = (t) => { const [h, m] = String(t || '').split(':').map(Number); return Number.isFinite(h) ? h * 60 + (m || 0) : null }
+    const base = new Date()
+    for (let d = 0; d < 8; d++) {
+      const day = new Date(base.getFullYear(), base.getMonth(), base.getDate() + d)
+      const key = `${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}`
+      const shifts = readDay('vivian_timeshift_' + key, {})
+      const removed = new Set(readDay('vivian_deleted_' + key, []))
+      const hosts = [
+        ...recurringOccurrencesForDate(enriched, key, scheduleExceptions).filter(o => o.block && o._time && !removed.has(o.id))
+          .map(o => ({ id: o.id, start: Number.isFinite(shifts[o.id]) ? shifts[o.id] : toMins(o._time) })),
+        ...commitments.filter(c => c.date === key && c.time && commitmentMeta[c.id]?.block).map(c => ({ id: c.id, start: toMins(c.time) })),
+      ]
+      const hidden = new Set(), items = []
+      for (const b of hosts) {
+        const parts = partsFor(state, b.id)
+        if (!parts.length || b.start == null) continue
+        for (const p of parts) if (p.from) hidden.add(p.from)
+        const skipped = (p) => { const id = partOccId(b.id, p.id); return !!(scheduleExceptions || {})[occKey(id, key)] || removed.has(id) }
+        for (const { part, start } of layoutParts(parts, b.start, skipped)) {
+          const id = partOccId(b.id, part.id)
+          if (completions[`${key}_${id}`]) continue
+          items.push({ id: `rec:${id}@${key}`, leadId: id, date: key, time: `${String(Math.floor(start / 60) % 24).padStart(2, '0')}:${String(start % 60).padStart(2, '0')}`, text: part.text || 'Task', medCheck: false, arrive: null })
+        }
+      }
+      if (hidden.size || items.length) out[key] = { hidden, items }
+    }
+    return out
+  }, [recurringTaskRows, recurringMeta, scheduleExceptions, completions, commitments, commitmentMeta, dayEditsVer, partsVer])   // eslint-disable-line react-hooks/exhaustive-deps
   const recurringReminderItems = useMemo(() => {
     const enriched = recurringTaskRows.map(t => ({ ...t, ...(recurringMeta[t.id] || {}) }))
     const readDay = (k, fb) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb } catch { return fb } }
@@ -1191,8 +1237,12 @@ export default function App() {
       const key = `${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}`
       const shifts = readDay('vivian_timeshift_' + key, {})
       const removed = new Set(readDay('vivian_deleted_' + key, []))
+      // A block's parts remind at their own times; a task made into a part is
+      // announced as the part, not at its old time.
+      if (partDays[key]) out.push(...partDays[key].items)
       for (const o of recurringOccurrencesForDate(enriched, key, scheduleExceptions)) {
         if (!o._time) continue                          // only timed tasks remind
+        if (partDays[key]?.hidden.has(o.id)) continue   // it is a part of a block that day
         if (o.block) continue                           // time blocks aren't tasks
         if (completions[`${key}_${o.id}`]) continue     // already done that day
         if (removed.has(o.id)) continue                 // taken off that day (or pushed to the next)
@@ -1212,7 +1262,7 @@ export default function App() {
       }
     }
     return out
-  }, [recurringTaskRows, recurringMeta, scheduleExceptions, completions, dayEditsVer, lifelogVer])
+  }, [recurringTaskRows, recurringMeta, scheduleExceptions, completions, dayEditsVer, lifelogVer, partDays])
 
   // ── "Did you take your meds?" ────────────────────────────────
   // Yesterday's and today's doses with no answer yet, once their time (plus a
@@ -1420,7 +1470,8 @@ export default function App() {
     if (loading) return
     // Time blocks (containers) aren't tasks — don't remind about them.
     // Nor about what's waiting for you to get home (After work in Today.jsx).
-    const remindable = commitments.filter(c => !commitmentMeta[c.id]?.block && !(commitmentMeta[c.id]?.parked && !c.time))
+    // A one-off made into a part of a block is announced as the part.
+    const remindable = commitments.filter(c => !commitmentMeta[c.id]?.block && !(commitmentMeta[c.id]?.parked && !c.time) && !partDays[c.date]?.hidden.has(c.id))
     const resync = () => syncReminders(events, remindable, recurringReminderItems)
     resync()
     // Also hand the upcoming reminders to the cloud queue so they can be pushed
@@ -2704,7 +2755,8 @@ export default function App() {
       })
       return
     }
-    const subs = date ? recurringMetaRef.current[id]?.subtasks : null
+    // A part inside a block (lib/blockParts.js) keeps its steps in the block's list.
+    const subs = date ? (recurringMetaRef.current[id]?.subtasks || partForOccId(blockPartsSnapshot(), id)?.subtasks) : null
     if (!Array.isArray(subs) || !subs.length) return
     const [y, m, d] = date.split('-').map(Number)
     const weekday = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'][new Date(y, m - 1, d).getDay()]
@@ -2769,9 +2821,9 @@ export default function App() {
       if (date && !String(id).includes('~')) window.dispatchEvent(new CustomEvent('bloom-repeat-check-saved', { detail:id }))
       for (const k of twins) await setCompletion(k, nowDone, { keep: true })
     } catch (e) { reportSaveError(e) }
-    if (nowDone && !String(id).includes('~')) checkOffSubtasks(id, date)
+    if (nowDone && !isStepTickId(id)) checkOffSubtasks(id, date)
     // Ticked after all: the day's "Didn't get to it" (lib/notDone.js) comes off.
-    if (nowDone && !String(id).includes('~')) {
+    if (nowDone && !isStepTickId(id)) {
       const markDate = date || commitments.find(c => c.id === id)?.date
       if (markDate) getDayNote(markDate, id).then(n => { if (n?.notDone) setDayNote(markDate, id, { notDone: false }) }).catch(() => {})
     }

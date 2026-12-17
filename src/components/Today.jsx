@@ -1910,6 +1910,10 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const wokeMin0 = woke0 == null ? null : Math.round((woke0 - dayStart0) / 60000)
   const arrivedMins = (x) => { if (!x.startExact || !x.startedAt) return null; const d = new Date(x.startedAt); return d.getTime() >= dayStart0 && d.getTime() < dayStart0 + 86400000 ? d.getHours() * 60 + d.getMinutes() : null }
   const moved = saneMoves(timeOverrides, templateTodosAll.map(o => ({ id: o.id, base: o._time ? hhmmToMins(o._time) : null, dur: o._dur || 0, isBlock: !!o.block, arrived: o.block ? arrivedMins(o) : null })), wokeMin0)
+  // A part inside a block has no time of its own: it always sits where the
+  // block's order puts it (below). A time saved for one by an older shift is
+  // left out, so it can't pin the part after the block or the order changes.
+  for (const o of templateTodosAll) if (o.isPart) delete moved[o.id]
   let arrivalShift = {}
   const blockStart = (id, baseMins) => (moved[id] != null ? moved[id] : arrivalShift[id] != null ? arrivalShift[id] : baseMins)
   // A located block (Work at the office) runs on where you are, not the clock:
@@ -1957,13 +1961,20 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // the day's note puts a cut one back, stepping around instead.
   // Something already ticked happened where it was: it is never cut or stepped aside.
   // A block's parts ride with the block: wherever it starts today (moved by
-  // you, slid by a late morning, or started on arrival), they start from there,
-  // unless you moved a part yourself.
-  for (const o of templateTodosAll) {
-    if (!o.isPart || moved[o.id] != null) continue
-    const bs = blockStart(o.partOf, o.partBase)
-    if (bs !== o.partBase) arrivalShift = { ...arrivalShift, [o.id]: bs + o.partOffset }
-    else if (arrivalShift[o.id] != null) { const { [o.id]: _, ...rest } = arrivalShift; arrivalShift = rest }
+  // you, slid by a late morning, or started when you got there), they start
+  // from there, in their order. Where the block starts is read the way its
+  // band is drawn (blockWindow below).
+  {
+    const hosts = new Map([...templateTodosAll, ...todayCommitments].filter(x => x.block).map(x => [x.id, x]))
+    for (const o of templateTodosAll) {
+      if (!o.isPart) continue
+      const host = hosts.get(o.partOf)
+      const planned = blockStart(o.partOf, o.partBase)
+      const arrived = host ? stampMins(host.startedAt) : null
+      const bs = arrived == null ? planned : (host.startExact || arrived < planned) ? arrived : planned
+      if (bs !== o.partBase) arrivalShift = { ...arrivalShift, [o.id]: bs + o.partOffset }
+      else if (arrivalShift[o.id] != null) { const { [o.id]: _, ...rest } = arrivalShift; arrivalShift = rest }
+    }
   }
   let cutBehind = []
   if (Object.keys(arrivalShift).length) {
@@ -2240,6 +2251,18 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
       if (/^\s*(\d{1,2}:\d{2}\s*[ap]m\s*[-—]\s*)?after\s*work/i.test(blocks[i].label || '')) hiddenAfterWork.push(...blocks.splice(i, 1))
     }
   }
+  // A block always surrounds its parts (Vivian, Dec 17): if a part was stepped
+  // past something fixed, or the block's start or end was read from where you
+  // were, the band stretches to hold them all.
+  for (const b of blocks) {
+    const ids = new Set([b.id, ...(b.dupes || [])])
+    const mine = templateTodos.filter(o => o.isPart && ids.has(o.partOf))
+    if (!mine.length) continue
+    const at = (o) => arrivalShift[o.id] != null ? arrivalShift[o.id] : hhmmToMins(o._time)
+    const lo = Math.min(...mine.map(at)), hi = Math.max(...mine.map(o => at(o) + (o._dur || 0)))
+    if (lo < b.start) b.start = lo
+    if (hi > b.end) { b.end = hi; if (b.plannedEnd != null && b.plannedEnd < hi) b.plannedEnd = hi }
+  }
   // Nesting: a block that sits wholly inside another's window (lunch inside a
   // study block) is filed under it, the way a task in its window is. Its parent
   // is the tightest block around it; two blocks with the exact same window nest
@@ -2336,6 +2359,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     title: b.label, label: b.label, tag: b.cat, isCommitment: b.isCommitment, fixed: b.fixed,
     isBlock: true, routine: null, auto: !!b.auto, located: !!b.located,
   }))
+  // The block a part sits in, as the shift tools see it (null if it isn't drawn).
+  const blockRowOf = (id) => blockShiftItems().find(b => b.id === id) || null
   // A block whose window has fully passed today reads as "done" — and folds up
   // on its own (like a finished routine) unless the user has explicitly set it
   // open/closed. An explicit toggle (in collapsedBlocks) always wins.
@@ -3473,6 +3498,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // A repeating task moves for this day only. Undo puts it back.
   const dragMoveTo = (t, mins) => {
     if (!t || t._mins == null || mins == null || mins === t._mins) return
+    // Dragging a part moves its whole block by the same amount.
+    if (t.isPart) { const b = blockRowOf(t.partOf); if (b) dragMoveTo(b, b._mins + (mins - t._mins)); return }
     const commitReverts = []
     const prevOverrides = timeOverrides
     if (t._slot && updateCommitment) slotMover(commitReverts)(t, mins)
@@ -3566,8 +3593,16 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // Make the moves. scope 'today' moves a repeating task for this day only (the
   // day's own time, like a drag); 'every' changes its series time, and drops
   // any one-day move it had from today on. Undo puts all of it back.
-  const applyClashFix = (moves, scope = 'today') => {
-    if (!moves || !moves.length) return
+  const applyClashFix = (moves0, scope = 'today') => {
+    // A part moves by moving its block (once, however many of its parts move).
+    const moves = []
+    for (const m of moves0 || []) {
+      if (!m?.task?.isPart) { moves.push(m); continue }
+      const b = blockRowOf(m.task.partOf)
+      if (!b || moves.some(x => x.task?.id === b.id)) continue
+      moves.push({ ...m, id: b.id, task: b, from: b._mins, to: b._mins + (m.to - m.task._mins), name: b.title })
+    }
+    if (!moves.length) return
     const prevOverrides = timeOverrides
     const overrides = { ...timeOverrides }
     const commitReverts = [], seriesReverts = [], seriesSaves = []
@@ -3936,6 +3971,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const pos = {}                                      // where things land, for the morning check below
 
     const setStart = (t, mins) => {
+      if (t.isPart) return                     // parts sit where their block puts them
       if (!t._slot) pos[t.id] = mins
       if (t._slot && updateCommitment) moveSlot(t, mins)
       else if (t.isCommitment && updateCommitment) { commitReverts.push({ id: t.id, time: savedTime(t) }); updateCommitment(t.id, { time: minsToHHMM(mins) }) }
@@ -3959,7 +3995,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         if (isFixed(t)) { cursor=Math.max(cursor,t._mins+dur); return }
         // Something you ticked yourself stays where it is, ticked (Dec 8).
         if (tickedByHand(t)) { cursor=Math.max(cursor,t._mins+dur); return }
-        if (!sel.has(t.id)) { cursor=Math.max(cursor,t._mins+dur); return }   // not chosen → leave
+        if (!sel.has(t.id) || t.isPart) { cursor=Math.max(cursor,t._mins+dur); return }   // not chosen → leave
         if (t._mins >= cursor) { cursor=t._mins+dur; return }                 // no overlap → leave in place
         if (cursor >= DAY_MINS) { if (!t._slot) sendToTomorrow(t); return }
         setStart(t, cursor); shifted++
@@ -4008,6 +4044,21 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const handleShiftToNow = (pivotTask) => {
     const pivotMins = pivotTask._mins ?? parseTimeMins(pivotTask.label)
     if (pivotMins===null) return
+    // Starting a part now moves its whole block, so the part starts now and
+    // the others keep their order around it.
+    if (pivotTask.isPart) {
+      const b = blockRowOf(pivotTask.partOf)
+      if (!b || !isToday || keepsTime(b) || tickedByHand(b)) return
+      const delta = now - pivotMins
+      if (Math.abs(delta) < 2) return
+      const to = b._mins + delta
+      const items = slideItems(b.id)
+      const targets = delta > 0
+        ? slideTargets(items, followersOf(items, { from:b._mins - 0.5, pivotId:b.id }), delta)
+        : closeGapTargets(items, { at:b._mins + (b._dur || 0), gap:-delta, nowMins:to + (b._dur || 0), skipId:b.id })
+      if (!offerShiftChoices(b, delta, targets, { pivotTo:to })) applyTimeShift(b, delta, [b.id], { [b.id]:to }, { strictSelection:true })
+      return
+    }
     if (isToday) leaveWorkFor({ ...pivotTask, _mins: pivotMins })
     if (isToday && !pivotTask._slot && !keepsTime(pivotTask) && !tickedByHand(pivotTask)) {
       const delta = now - pivotMins
@@ -4029,7 +4080,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     // urgent) are left out.
     const rest = tasksWithStatus
       .filter(t => t.id!==pivotTask.id && t._mins!==null && t._mins>=pivotMins
-        && !t._slot && !keepsTime(t) && !tickedByHand(t))
+        && !t._slot && !t.isPart && !keepsTime(t) && !tickedByHand(t))
       .sort((a,b)=>a._mins-b._mins)
     if (rest.length === 0) { applyShift(pivotTask, []); return }
     const doneIds = new Set(rest.filter(t => isDoneCheck(t.id,t.isCommitment)).map(t=>t.id))
@@ -4055,6 +4106,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     const copies = []                                   // tomorrow's copies, for Undo
     const pos = {}                                      // where things land, for the morning check below
     const setStart = (t, mins) => {
+      if (t.isPart) return                     // parts sit where their block puts them
       if (!t._slot) pos[t.id] = mins
       if (t._slot && updateCommitment) moveSlot(t, mins)
       else if (t.isCommitment && updateCommitment) { commitReverts.push({ id: t.id, time: savedTime(t) }); updateCommitment(t.id, { time: minsToHHMM(mins) }) }
@@ -4131,7 +4183,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const slideItems = (skip = null, manual = false) => {
     const out = [], seen = new Set()
     for (const t of tasksWithStatus) {
-      if (t._mins == null || t._slot || t.id === skip || seen.has(t.id)) continue
+      // A block's parts move with the block, never on their own.
+      if (t._mins == null || t._slot || t.isPart || t.id === skip || seen.has(t.id)) continue
       seen.add(t.id)
       out.push({ id: t.id, mins: t._mins, dur: t._dur || 0, isBlock: false, keeps: manual ? keepsManualTime(t) : keepsTime(t), done: tickedByHand(t), started: !!t.startedAt && !t.endedAt, trip: TRIP_WORDS.test(t.title || stripTimePrefix(t.label || '')), busy: placeOf({ ...t, title: t.title || stripTimePrefix(t.label || ''), cat: t.cat || t.tag })?.kind === 'lab' })
     }
@@ -4315,17 +4368,24 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // that isn't pinned moves later by the same amount; started early, what
   // follows moves up to match, as far as the next pinned thing (coffee with
   // Ann stays where it is). Returns true when it moved something.
-  const startTaskNow = (task) => {
-    if (!task || !isToday || task._slot || task._mins == null) return false
+  const startTaskNow = (task0) => {
+    if (!task0 || !isToday || task0._slot || task0._mins == null) return false
+    // A part started now moves its block, so the part starts now.
+    let task = task0, to = now
+    if (task0.isPart) {
+      task = blockRowOf(task0.partOf)
+      if (!task) return false
+      to = now - (task0._mins - task._mins)
+    }
     if (keepsTime(task) || tickedByHand(task)) return false
-    leaveWorkFor(task)
-    const off = now - task._mins
+    leaveWorkFor(task0)
+    const off = to - task._mins
     if (Math.abs(off) < 2) return false
-    if (off > 0) return slideRestLater(task, task._mins - 0.5, off, { pivotTo: now })
+    if (off > 0) return slideRestLater(task, task._mins - 0.5, off, { pivotTo: to })
     const gap = -off
     const at = task._mins + (task._dur || 0)
-    const targets = closeGapTargets(slideItems(task.id), { at, gap, nowMins: now + (task._dur || 0), skipId: task.id })
-    targets[task.id] = now
+    const targets = closeGapTargets(slideItems(task.id), { at, gap, nowMins: to + (task._dur || 0), skipId: task.id })
+    targets[task.id] = to
     applyTimeShift(task, -gap, Object.keys(targets), targets)
     return true
   }
@@ -4432,6 +4492,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // "Use N min": set the task's length to what its steps usually take. A
   // repeating task changes for the whole series.
   const applyStepDuration = (task, mins) => {
+    if (task.isPart) { const ref = parsePartOccId(task.id); if (ref) editBlockParts(task.partOf, l => setPartMins(l, ref.partId, mins)); return }
     if (task.isCommitment && updateCommitment) { setRowDur(task, mins); return }
     if (task.isRecurring && updateRecurringTask) {
       const tmpl = (recurringTasks || []).find(t => t.id === (task.recurringId || task.id))
@@ -4802,8 +4863,11 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     if (!c && !tmpl) return []
     const n = blockTasksToday(id).length
     const items = [{ label: autoBlocks.has(id) ? 'Edit event' : 'Edit block', onClick:()=>openContainer(id) }]
-    const partCount = partsFor(partsState, id).length
-    items.push({ label: partCount ? `Parts (${partCount})` : 'Add a part', onClick:()=>setPartsSheet(id) })
+    // Parts go in a block you made (not an event that only holds others).
+    if ((c || tmpl).block && !autoBlocks.has(id)) {
+      const partCount = partsFor(partsState, id).length
+      items.push({ label: partCount ? `Parts (${partCount})` : 'Add a part', onClick:()=>setPartsSheet(id) })
+    }
     items.push({
       label: n ? `Clear from today — block + ${plural(n, 'task')}` : 'Remove from today',
       danger: true,
@@ -4916,13 +4980,22 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     closeGapFor(task.id)
   }
   // Delete the whole recurring series (every occurrence, all days).
+  // A part has no series of its own: deleting it for good takes it out of its block.
+  const removePart = (task) => {
+    const ref = parsePartOccId(task.id)
+    if (!ref) return
+    editBlockParts(task.partOf, l => removePartFrom(l, ref.partId))
+    closeGapFor(task.id)
+  }
   const handleDeleteSeries = (task) => {
+    if (task.isPart) { removePart(task); return }
     if (task.isRecurring && deleteRecurringTask) { deleteRecurringTask(task.id); closeGapFor(task.id) }
   }
   // Delete this occurrence and every future one — cap the template's end date at
   // the day before this occurrence, so today and everything after it drop off
   // while past occurrences stay in the history. (endDate is inclusive.)
   const handleDeleteFuture = (task) => {
+    if (task.isPart) { removePart(task); return }
     if (!task.isRecurring || !updateRecurringTask) return
     // updateRecurringTask rebuilds the whole DB row from what it's given, so we
     // must pass the full template (not just the changed field) or the other
@@ -4937,6 +5010,10 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     if (appendLog) appendLog({ date:dateKey, dateLabel:dayLabel(dateKey), label:`Ended recurring: ${task.label||task.text} — this day onward`, tag:'deleted', ts:new Date().toISOString() })
   }
   const handleReschedule = async (task, { date, time, durationMins }) => {
+    if (task.isPart && date === dateKey && time && durationMins === (task.durationMins ?? task._dur ?? null)) {
+      dragMoveTo(dayRowOf(task.id) || task, hhmmToMins(time))
+      return
+    }
     let replacementId = null
     if (task.isCommitment && updateCommitment) {
       // Keep the task ID, reminders, checklist and completion when it moves.

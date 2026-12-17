@@ -107,7 +107,7 @@ eq('its band is on the timeline', (await bandLabels()).includes('WORK'), true)
 eq('and the band offers its actions', await bandMenu('Work').count(), 1)
 
 await openMenu('Work')
-eq('which offers the block’s own edit + removal', await menuItems(), ['Edit block', 'Remove from today'])
+eq('which offers the block’s own edit, its parts, and removal', await menuItems(), ['Edit block', 'Add a part', 'Remove from today'])
 await clickMenuItem('Remove from today')
 await page.waitForTimeout(300)
 eq('and the tap did not fall through to the band', await sheetOpen(), false)
@@ -127,7 +127,7 @@ await seed(repeating)
 eq('its band is on the timeline', (await bandLabels()).includes('STUDIO'), true)
 await openMenu('Studio')
 eq('and its delete is scoped like a series', await menuItems(),
-   ['Edit block', 'Remove from today', 'Delete this & all future…', 'Delete every day…'])
+   ['Edit block', 'Add a part', 'Remove from today', 'Delete this & all future…', 'Delete every day…'])
 
 await clickMenuItem('Remove from today')
 await page.waitForTimeout(300)
@@ -142,7 +142,7 @@ await seed(repeating)
 await openMenu('Studio')
 await clickMenuItem('Delete every day…')
 await page.waitForTimeout(150)
-eq('“every day” arms, saying what it will do', (await menuItems())[3],
+eq('“every day” arms, saying what it will do', (await menuItems())[4],
    'Delete this block on every day, past and future? This cannot be undone. — tap again')
 eq('and nothing is deleted yet', ((await store('recurring_tasks_v2')) || []).length, 1)
 await clickConfirm()

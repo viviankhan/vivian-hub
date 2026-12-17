@@ -3,6 +3,7 @@
 // a part's minutes, take one out), and below it what can be added — tasks on
 // the day and Saved tasks. Parts sit back to back from the block's start, so
 // the times shown here are the times on the timeline. See lib/blockParts.js.
+import { useState } from 'react'
 import { InboxTaskRow } from './InboxTasksSheet.jsx'
 
 const fmt = (m) => {
@@ -11,6 +12,22 @@ const fmt = (m) => {
   return `${((h + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
 }
 const btn = { border:'1px solid #E4DEE8', background:'white', borderRadius:9, minWidth:32, height:30, cursor:'pointer', fontSize:14, color:'var(--text)', fontFamily:'DM Sans,sans-serif' }
+
+// A part's minutes. Typed freely and saved when you leave the box (or press
+// Enter), so clearing it to type a new number doesn't save a 1 on the way.
+function PartMins({ mins, name, onSave }) {
+  const [v, setV] = useState(String(mins))
+  const save = () => {
+    const n = Math.round(Number(v))
+    if (Number.isFinite(n) && n > 0 && n !== mins) onSave(n)
+    else setV(String(mins))
+  }
+  return (
+    <input type="number" inputMode="numeric" min={1} max={600} value={v} aria-label={`Minutes for ${name}`}
+      onChange={e => setV(e.target.value)} onBlur={save} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
+      style={{ width:50, height:30, border:'1px solid #E4DEE8', borderRadius:9, textAlign:'center', fontSize:13 }} />
+  )
+}
 
 export default function BlockPartsSheet({ blockName = 'Block', laid = [], dayTasks = [], templates = [], categories = [], onAdd, onMove, onRemove, onMins, onClose }) {
   const last = laid.length - 1
@@ -32,9 +49,7 @@ export default function BlockPartsSheet({ blockName = 'Block', laid = [], dayTas
           <div key={part.id} data-testid="block-part" style={{ display:'flex', alignItems:'center', gap:8, padding:'8px 0', borderTop:'1px solid #F1EDF2' }}>
             <span style={{ width:62, fontSize:11.5, color:'var(--muted)', flexShrink:0 }}>{fmt(start)}</span>
             <span style={{ flex:1, minWidth:0, fontSize:14, fontWeight:600, color:'var(--text)', overflowWrap:'anywhere' }}>{part.text}</span>
-            <input type="number" min={1} max={600} value={dur} aria-label={`Minutes for ${part.text}`}
-              onChange={e => onMins(part.id, e.target.value)}
-              style={{ width:50, height:30, border:'1px solid #E4DEE8', borderRadius:9, textAlign:'center', fontSize:13 }} />
+            <PartMins key={part.id + ':' + dur} mins={dur} name={part.text} onSave={m => onMins(part.id, m)} />
             <span style={{ fontSize:11, color:'var(--muted)' }}>min</span>
             <button type="button" style={btn} disabled={i === 0} aria-label={`Move ${part.text} up`} onClick={() => onMove(part.id, -1)}>↑</button>
             <button type="button" style={btn} disabled={i === last} aria-label={`Move ${part.text} down`} onClick={() => onMove(part.id, 1)}>↓</button>
