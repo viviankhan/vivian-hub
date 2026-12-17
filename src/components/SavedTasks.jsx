@@ -24,6 +24,12 @@
 // in the After work group and today's tasks with no time; each of those shows
 // a small tag saying where it is. Tap a saved task and "Edit saved task"
 // opens the editor to fix its name, length or anything else.
+//
+// Hold any row for half a second (or tap its ⋯) and every row that can go
+// shows a ×: a saved task, an Inbox task, or a task on today with no time.
+// × deletes it without opening it, and Undo brings it back. Done, a tap on a
+// row, or Escape puts the list back. Each row is the task's own color, else
+// its label's (lib/savedTasks.js savedTaskLook).
 // ─────────────────────────────────────────────────────────────
 import { useState } from 'react'
 import { iconColorOn } from '../lib/glyphs.jsx'
@@ -31,7 +37,7 @@ import { Icon, InlineIcon } from './IconPicker.jsx'
 import TaskSchedule from './TaskSchedule.jsx'
 import useVisibleViewport from './useVisibleViewport.js'
 import { TemplateEditor } from './TaskMenu.jsx'
-import { PickerRemoveButton, usePickerRemove } from './PickerRemove.jsx'
+import { PickerRemoveBar, PickerRemoveButton, usePickerRemove, usePickerRemoveMode } from './PickerRemove.jsx'
 import { inboxActions } from '../lib/inboxTasks.js'
 import { savedFolders, savedGroups, inboxShown, alsoMatching, SEARCH_AT, savedTaskLook, taskName } from '../lib/savedTasks.js'
 
@@ -46,17 +52,18 @@ function SavedBadge({ item, categories }) {
   return <span className="saved-ico" style={{ background: look.color, color: fg }}>{look.icon ? <Icon value={look.icon} size={16} color={fg} /> : (taskName(item) || '?').slice(0, 1).toUpperCase()}</span>
 }
 
-function SavedRow({ kind, item, where = '', onPick, onDelete, categories }) {
+function SavedRow({ kind, item, where = '', onPick, onDelete, onDeleteTask, categories, mode }) {
   const title = item.text || item.title || 'Task'
-  const remove = kind === 'tpl' && onDelete
-    ? () => {
-      if (window.confirm('Remove “' + title + '” from Saved tasks? Anything already scheduled stays.')) onDelete(item.id)
-    }
-    : kind === 'inbox' ? () => inboxActions().removeFromPicker(item.id) : null
-  const control = usePickerRemove(!!remove)
+  // What × does for this row. Undo (the bar at the bottom of the screen) brings
+  // a deleted saved task or Inbox task back, so × doesn't ask first.
+  const remove = kind === 'tpl' && onDelete ? () => onDelete(item.id)
+    : kind === 'inbox' ? () => inboxActions().removeFromPicker(item.id)
+    : kind === 'task' && onDeleteTask ? () => onDeleteTask(item.id)
+    : null
+  const control = usePickerRemove(!!remove, mode)
   return <div className="picker-saved-wrap">
     <button type="button" {...control.buttonProps} className={'saved-row ' + (control.buttonProps.className || '')}
-      data-testid="saved-row" onClick={e => { if (control.allow(e)) onPick(kind, item) }}>
+      data-testid="saved-row" data-kind={kind} onClick={e => { if (control.allow(e)) onPick(kind, item) }}>
       <SavedBadge item={item} categories={categories} />
       <span className="saved-name">{item.text || item.title}</span>
       {where ? <span className="saved-where" data-testid="saved-where">{where}</span> : null}
@@ -66,7 +73,7 @@ function SavedRow({ kind, item, where = '', onPick, onDelete, categories }) {
   </div>
 }
 
-export default function SavedTasks({ templates = [], unscheduled = [], afterWork = [], inbox = [], onPlaceTemplate, onSchedule, onScheduleInbox = null, onInboxDone = null, onUpdate = null, onDelete = null, onAdd = null, categories = [], initialDate, onClose }) {
+export default function SavedTasks({ templates = [], unscheduled = [], afterWork = [], inbox = [], onPlaceTemplate, onSchedule, onScheduleInbox = null, onInboxDone = null, onUpdate = null, onDelete = null, onDeleteTask = null, onAdd = null, categories = [], initialDate, onClose }) {
   const [pick, setPick] = useState(null)        // { kind: 'tpl'|'task'|'inbox', item }
   const viewport = useVisibleViewport()
   const [query, setQuery] = useState('')
@@ -75,6 +82,8 @@ export default function SavedTasks({ templates = [], unscheduled = [], afterWork
   const [newFolder, setNewFolder] = useState('')
   const [making, setMaking] = useState(false)   // the editor for a new saved task is open
   const [editing, setEditing] = useState(null)  // the saved task open in the editor
+  // Hold any row and every row that can go shows a × (PickerRemove.jsx).
+  const removing = usePickerRemoveMode((onDelete ? templates.length : 0) + inbox.length + (onDeleteTask ? unscheduled.length + afterWork.length : 0))
   const folders = savedFolders(templates)
   const hasInbox = inbox.length > 0
   // A folder emptied since is gone (and so is the Inbox once it's empty).
@@ -159,11 +168,12 @@ export default function SavedTasks({ templates = [], unscheduled = [], afterWork
               ))}
             </div>
           )}
+          <PickerRemoveBar mode={removing} />
           <div className="song-rows saved-rows">
             {showAfterWork && (
               <div className="saved-group" data-testid="saved-after-work">
                 <div className="app-sep"><InlineIcon id="moon" /> After work · back on your day when you get home, as many as fit before bed</div>
-                {afterWork.map(t => <SavedRow key={t.id} categories={categories} onPick={pickRow} onDelete={onDelete} kind="task" item={t} />)}
+                {afterWork.map(t => <SavedRow key={t.id} categories={categories} mode={removing} onPick={pickRow} onDelete={onDelete} onDeleteTask={onDeleteTask} kind="task" item={t} />)}
               </div>
             )}
             {templates.length === 0 && unscheduled.length === 0 && afterWork.length === 0 && !hasInbox && <div className="mind-sub">Nothing saved yet. Make one with “+ New saved task” below, or open a task on your day, tap ⋯, then “Save to Saved tasks”.</div>}
@@ -171,24 +181,24 @@ export default function SavedTasks({ templates = [], unscheduled = [], afterWork
             {groups.map(g => (
               <div key={g.folder || '-'} className="saved-group">
                 {headed && g.folder && folders.length > 0 && <div className="app-sep"><InlineIcon id="folder" /> {g.folder}</div>}
-                {g.items.map(t => <SavedRow key={t.id} categories={categories} onPick={pickRow} onDelete={onDelete} kind="tpl" item={t} />)}
+                {g.items.map(t => <SavedRow key={t.id} categories={categories} mode={removing} onPick={pickRow} onDelete={onDelete} onDeleteTask={onDeleteTask} kind="tpl" item={t} />)}
               </div>
             ))}
             {inboxRows.length > 0 && (
               <div className="saved-group" data-testid="saved-inbox">
                 {!onlyInbox && <div className="app-sep"><InlineIcon id="inbox" /> Inbox · no day yet</div>}
                 {onlyInbox && <div className="mind-sub" style={{ marginTop: 4 }}>No day yet. Give one a time and it leaves the Inbox.</div>}
-                {inboxRows.map(t => <SavedRow key={t.id} categories={categories} onPick={pickRow} onDelete={onDelete} kind="inbox" item={t} />)}
+                {inboxRows.map(t => <SavedRow key={t.id} categories={categories} mode={removing} onPick={pickRow} onDelete={onDelete} onDeleteTask={onDeleteTask} kind="inbox" item={t} />)}
               </div>
             )}
             {(foundAfterWork.length > 0 || foundLoose.length > 0) && (
               <div className="saved-group" data-testid="saved-found-day">
-                {foundAfterWork.map(t => <SavedRow key={t.id} categories={categories} onPick={pickRow} onDelete={onDelete} kind="task" item={t} where="After work" />)}
-                {foundLoose.map(t => <SavedRow key={t.id} categories={categories} onPick={pickRow} onDelete={onDelete} kind="task" item={t} where="Today, no time" />)}
+                {foundAfterWork.map(t => <SavedRow key={t.id} categories={categories} mode={removing} onPick={pickRow} onDelete={onDelete} onDeleteTask={onDeleteTask} kind="task" item={t} where="After work" />)}
+                {foundLoose.map(t => <SavedRow key={t.id} categories={categories} mode={removing} onPick={pickRow} onDelete={onDelete} onDeleteTask={onDeleteTask} kind="task" item={t} where="Today, no time" />)}
               </div>
             )}
             {showLoose && <div className="app-sep">On today, no time yet</div>}
-            {showLoose && unscheduled.map(t => <SavedRow key={t.id} categories={categories} onPick={pickRow} onDelete={onDelete} kind="task" item={t} />)}
+            {showLoose && unscheduled.map(t => <SavedRow key={t.id} categories={categories} mode={removing} onPick={pickRow} onDelete={onDelete} onDeleteTask={onDeleteTask} kind="task" item={t} />)}
           </div>
           <div className="mind-links saved-footer">
             {onAdd && <button type="button" className="saved-alt" data-testid="saved-new" onClick={() => setMaking(true)}>+ New saved task{openFolder ? ` in ${openFolder}` : ''}</button>}

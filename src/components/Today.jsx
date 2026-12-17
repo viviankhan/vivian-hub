@@ -5714,14 +5714,14 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           ...todayCommitments.filter(x => !x.block && !autoBlocks.has(x.id)),
         ].map(t => ({ ...t, text: (t.title || t.text || '').trim(), durationMins: t.durationMins || t._dur || null, fromId: t.id }))
         const edit = (fn) => editBlockParts(id, fn)
-        return <BlockPartsSheet blockName={name} laid={laid} dayTasks={dayTasks} templates={taskTemplates} categories={categories}
+        return <BlockPartsSheet blockName={name} laid={laid} dayTasks={dayTasks} templates={taskTemplates} categories={categories} onDeleteTemplate={deleteTaskTemplate}
           onAdd={(t, kind) => edit(l => addPartTo(l, partFromTask(kind === 'day' ? t : { ...t, fromId: null })))}
           onMove={(pid, dir) => edit(l => movePartIn(l, pid, dir))}
           onRemove={(pid) => edit(l => removePartFrom(l, pid))}
           onMins={(pid, m) => edit(l => setPartMins(l, pid, m))}
           onClose={() => setPartsSheet(null)} />
       })()}
-      {savedOpen && <SavedTasks initialDate={dateKey} templates={taskTemplates} onClose={()=>setSavedOpen(false)} onUpdate={updateTaskTemplate} onDelete={deleteTaskTemplate}
+      {savedOpen && <SavedTasks initialDate={dateKey} templates={taskTemplates} onClose={()=>setSavedOpen(false)} onUpdate={updateTaskTemplate} onDelete={deleteTaskTemplate} onDeleteTask={deleteCommitment}
         onAdd={addTaskTemplate} categories={categories}
         unscheduled={isToday ? anytimeTasks.filter(t => t.isCommitment && !effectiveDone(t)) : []}
         afterWork={isToday ? parkedToday.filter(c => !c.done) : []}

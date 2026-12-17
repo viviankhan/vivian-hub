@@ -2667,9 +2667,28 @@ export default function App() {
     }).catch(e => { alert(e.message); return false })
     setTaskTemplates_(prev => { const next = prev.map(t => t.id === id ? { ...t, ...changes } : t); setTaskTemplates(next, prev).catch(reportSaveError); return next })
   }
+  // Every way of deleting a saved task (the × after a hold, the Task Menu, the
+  // saved task's own Remove) offers Undo, which puts the same one back.
   const deleteTaskTemplate = id => {
-    if (typeof id === 'string' && id.startsWith('tpl-auto-repeat-')) return savedRepeats.change(id, null).catch(e => { alert(e.message); return false })
+    if (typeof id === 'string' && id.startsWith('tpl-auto-repeat-')) {
+      const copy = savedRepeats.generated.find(t => t.id === id)
+      return savedRepeats.change(id, null).then(ok => {
+        if (ok && copy) pushUndo('removed “' + (copy.text || 'task') + '” from Saved tasks', () => {
+          savedRepeats.restore(copy).catch(e => alert(e.message))
+        })
+        return ok
+      }).catch(e => { alert(e.message); return false })
+    }
+    const at = manualTaskTemplates.findIndex(t => t.id === id)
+    const gone = at >= 0 ? manualTaskTemplates[at] : null
     setTaskTemplates_(prev => { const next = prev.filter(t => t.id !== id); setTaskTemplates(next, prev).catch(reportSaveError); return next })
+    if (gone) pushUndo('removed “' + (gone.text || 'task') + '” from Saved tasks', () => {
+      setTaskTemplates_(prev => {
+        if (prev.some(t => t.id === gone.id)) return prev
+        const next = [...prev.slice(0, at), gone, ...prev.slice(at)]
+        setTaskTemplates(next, prev).catch(reportSaveError); return next
+      })
+    })
   }
 
   // ── Wellness persist helpers (each one synced kv blob) ───────

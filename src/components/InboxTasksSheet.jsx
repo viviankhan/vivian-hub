@@ -5,17 +5,20 @@
 import { Icon, InlineIcon } from './IconPicker.jsx'
 import { iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
 import { durationLabel } from '../lib/durations.js'
-import { PickerRemoveButton, usePickerRemove } from './PickerRemove.jsx'
+import { PickerRemoveBar, PickerRemoveButton, usePickerRemove, usePickerRemoveMode } from './PickerRemove.jsx'
 import { inboxActions } from '../lib/inboxTasks.js'
 
 const FALLBACK = '#8899AA'
 
-// One task row. `actions` is whatever sits at its right-hand end.
-export function InboxTaskRow({ t, categories = [], onOpen, actions = null, onRemove = null }) {
-  const control = usePickerRemove(!!onRemove)
-  const ids = (Array.isArray(t.cats) && t.cats.length) ? t.cats : (t.cat ? [t.cat] : [])
+// One task row. `actions` is whatever sits at its right-hand end. With
+// `onRemove`, holding the row shows a × that deletes it (PickerRemove.jsx);
+// `mode` makes that every row of the list at once, and `quiet` hides the ⋯
+// until then. The color is the task's own, else its first label's that has one.
+export function InboxTaskRow({ t, categories = [], onOpen, actions = null, onRemove = null, mode = null, quiet = false }) {
+  const control = usePickerRemove(!!onRemove, mode)
+  const ids = (Array.isArray(t.cats) && t.cats.length) ? t.cats : (t.cat ? [t.cat] : t.tag ? [t.tag] : [])
   const labels = ids.map(id => categories.find(c => c.id === id)).filter(Boolean)
-  const accent = t.color || labels[0]?.color || FALLBACK
+  const accent = t.color || labels.find(c => c.color)?.color || FALLBACK
   const icon = shownIconFor(t.text || t.title || '', t.icon, labels[0]?.icon || '')
   const subCount = Array.isArray(t.subtasks) ? t.subtasks.length : 0
   const meta = [
@@ -39,7 +42,7 @@ export function InboxTaskRow({ t, categories = [], onOpen, actions = null, onRem
           {meta && <span style={{ display:'block', fontSize:11, color:'var(--muted)', marginTop:1 }}>{meta}</span>}
         </span>
       </button>
-      {onRemove && <PickerRemoveButton control={control} label={t.text || 'task'} onRemove={onRemove} verb={t.takenOff ? 'Clear' : 'Remove'} />}
+      {onRemove && <PickerRemoveButton control={control} label={t.text || 'task'} onRemove={onRemove} verb={t.takenOff ? 'Clear' : 'Remove'} quiet={quiet} />}
       {actions}
     </div>
   )
@@ -55,6 +58,7 @@ export function InboxEmpty() {
 
 // The menu behind the "Inbox tasks" bubble.
 export default function InboxTasksSheet({ tasks = [], categories = [], onPick, onClose }) {
+  const removing = usePickerRemoveMode(tasks.length)
   return (
     <div onClick={onClose}
       style={{ position:'fixed', inset:0, background:'rgba(20,28,38,.5)', zIndex:1300, display:'flex', alignItems:'flex-end', justifyContent:'center' }}>
@@ -69,8 +73,9 @@ export default function InboxTasksSheet({ tasks = [], categories = [], onPick, o
         <div style={{ fontSize:12, color:'var(--muted)', marginBottom:8 }}>
           {tasks.length ? 'Tap to schedule. Hold for removal options.' : ''}
         </div>
+        <PickerRemoveBar mode={removing} />
         {tasks.length === 0 ? <InboxEmpty /> : tasks.map(t => (
-          <InboxTaskRow key={t.id} t={t} categories={categories} onOpen={onPick}
+          <InboxTaskRow key={t.id} t={t} categories={categories} onOpen={onPick} mode={removing}
             onRemove={() => inboxActions().removeFromPicker(t.id)} />
         ))}
       </div>
