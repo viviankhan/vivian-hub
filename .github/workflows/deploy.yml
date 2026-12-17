@@ -64,6 +64,18 @@ jobs:
         if: always()
       - run: node tests/blocks.browser.test.mjs
         if: always()
+      # New today; they report but don't block a deploy until they have passed here once.
+      - run: node tests/stepLength.browser.test.mjs
+        if: always()
+        continue-on-error: true
+      - run: node tests/focusSteps.browser.test.mjs
+        if: always()
+        continue-on-error: true
+      - run: node tests/savedTasks.browser.test.mjs
+        if: always()
+        continue-on-error: true
+      - run: node tests/inboxTasks.browser.test.mjs
+        if: always()
         continue-on-error: true
 
   deploy:
