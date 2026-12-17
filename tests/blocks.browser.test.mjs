@@ -107,7 +107,7 @@ eq('its band is on the timeline', (await bandLabels()).includes('WORK'), true)
 eq('and the band offers its actions', await bandMenu('Work').count(), 1)
 
 await openMenu('Work')
-eq('which offers the block’s own edit, its parts, and removal', await menuItems(), ['Edit block', 'Add a part', 'Remove from today'])
+eq('which offers the block’s own edit and removal but no gated parts control', await menuItems(), ['Edit block', 'Remove from today'])
 await clickMenuItem('Remove from today')
 await page.waitForTimeout(300)
 eq('and the tap did not fall through to the band', await sheetOpen(), false)
@@ -126,8 +126,8 @@ const repeating = today => ({
 await seed(repeating)
 eq('its band is on the timeline', (await bandLabels()).includes('STUDIO'), true)
 await openMenu('Studio')
-eq('and its delete is scoped like a series', await menuItems(),
-   ['Edit block', 'Add a part', 'Remove from today', 'Delete this & all future…', 'Delete every day…'])
+eq('and its delete is scoped like a series, without the gated parts control', await menuItems(),
+   ['Edit block', 'Remove from today', 'Delete this & all future…', 'Delete every day…'])
 
 await clickMenuItem('Remove from today')
 await page.waitForTimeout(300)
