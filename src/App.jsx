@@ -34,12 +34,13 @@ import {
   getArtOverrides, setArtOverrides,
   READ_LANDED_EVENT,
   addCategory as dbAddCategory, updateCategory as dbUpdateCategory, deleteCategory as dbDeleteCategory,
-  dbGet, currentStorageUser,
+  dbGet, dbSet, currentStorageUser,
 } from './lib/storage.js'
 import { savedMatch } from './lib/savedTasks.js'
 import useSavedRepeats from './lib/useSavedRepeats.js'
 import { getContainerPartRows, compareSetContainerPart } from './lib/containerPartStorage.js'
 import { containerPartKey, containerLayoutMap, partsForDay, resolveContainerDay, placedPartClock } from './lib/containerParts.js'
+import { RECIPE_KEY, withRecipe, recipeFill } from './lib/containerRecipes.js'
 import { occKey, recurringOccurrencesForDate, splitTimePrefix, withDetachedExceptions } from './lib/occurrences.js'
 import { loadBlockParts, blockPartsSnapshot, BLOCK_PARTS_EVENT, BLOCK_PARTS_UI_ENABLED, visibleBlockParts, partOccId, layoutParts, dayParts, isStepTickId, partForOccId } from './lib/blockParts.js'
 import { registerEmotionPrefs } from './lib/wellness.js'
@@ -818,6 +819,17 @@ export default function App() {
       partsGeneration.current++
     }
   }, [])
+  // Components of a repeating block, kept so they come back each day the block
+  // does (lib/containerRecipes.js). null until read, so nothing is filled in
+  // from a list that hasn't loaded.
+  const [containerRecipes, setContainerRecipes] = useState(null)
+  const recipesRef = useRef(null)
+  const saveContainerRecipe = useCallback(async (hostId, recipe) => {
+    const next = withRecipe(recipesRef.current || {}, hostId, recipe)
+    recipesRef.current = next
+    setContainerRecipes(next)
+    try { await dbSet(RECIPE_KEY, next); return true } catch (e) { console.warn('[Bloom] block components save failed:', e); return false }
+  }, [])
   const [recurringTaskRows,setRecurringTaskRows]= useState([])
   const [recurringExceptions,setRecurringExceptions_] = useState({})
   const scheduleExceptions = useMemo(() => withDetachedExceptions(recurringExceptions, commitments), [recurringExceptions, commitments])
@@ -935,6 +947,10 @@ export default function App() {
       setLoading(false)
       // Container layout sync never delays authenticated core schedule render.
       void refreshContainerParts(owner)
+      dbGet(RECIPE_KEY).then(v => {
+        recipesRef.current = v && typeof v === 'object' && !Array.isArray(v) ? v : {}
+        setContainerRecipes(recipesRef.current)
+      }).catch(() => {})
     }
   }, [refreshContainerParts])
 
@@ -2274,6 +2290,39 @@ export default function App() {
     }
   }, [])
 
+  // A repeating block's components come back each day: on a day the block is
+  // on and has nothing saved for its components yet, copy the kept tasks onto
+  // the day and save their order, the same as arranging them by hand. A day
+  // you already arranged or cleared is left as it is.
+  const recipeTried = useRef(new Set())
+  useEffect(() => {
+    if (loading || !containerRecipes || !containerPartRows) return
+    const uid = currentStorageUser()
+    if (!uid) return
+    const date = todayStr()
+    let removed = []
+    try { removed = JSON.parse(localStorage.getItem('vivian_deleted_' + date) || '[]') || [] } catch {}
+    const occs = recurringOccurrencesForDate(recurringTasksEnriched, date, scheduleExceptions)
+    const day = containerDayFor(date)
+    const existing = new Map(commitments.filter(c => c.date === date).map(c => [c.id, c]))
+    for (const [hostId, recipe] of Object.entries(containerRecipes)) {
+      const tag = uid + ':' + date + ':' + hostId
+      if (recipeTried.current.has(tag)) continue
+      const occ = occs.find(o => o.id === hostId)
+      if (!occ || !occ.block || removed.includes(hostId)) continue
+      recipeTried.current.add(tag)
+      const plan = recipeFill({ uid, date, hostId, recipe, hostStart: day.hostStarts?.[hostId],
+        dayEntry: containerPartRows[containerPartKey(date)]?.value?.blocks?.[hostId], existing })
+      if (!plan) continue
+      void (async () => {
+        for (const c of plan.adds) {
+          if (!await addCommitment(c, { silent:true, noUndo:true, quietError:true })) return
+        }
+        await saveContainerParts(date, hostId, plan.layout, null)
+      })()
+    }
+  }, [loading, containerRecipes, containerPartRows, commitments, recurringTasksEnriched, scheduleExceptions, containerDayFor, addCommitment, saveContainerParts])
+
   // ── Imported-event adoptions ─────────────────────────────────
   // "Add to my schedule" copies a read-only imported event into a real
   // commitment the user owns (so they can move/edit it freely), then records the
@@ -3241,7 +3290,7 @@ export default function App() {
     log, appendLog, notes, updateNotes,
     fcProgress, updateFcProgress, fcStudied, updateFcStudied,
     scheduled, addScheduledTask,
-    containerDayFor, containerPartRows, saveContainerParts: containerPartRows ? saveContainerParts : null,
+    containerDayFor, containerPartRows, saveContainerParts: containerPartRows ? saveContainerParts : null, containerRecipes, saveContainerRecipe: containerRecipes ? saveContainerRecipe : null,
     commitments: commitmentsView, addCommitment, updateCommitment: saveCommitmentSchedule, deleteCommitment, moveCommitmentToThoughts,
     vacations, addVacation, deleteVacation,
     // The Calendar sees the user's own events plus the read-only spans from any

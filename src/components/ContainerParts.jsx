@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 const control = { border:'1px solid var(--border)', background:'white', borderRadius:8, minWidth:42, minHeight:42, color:'var(--text)', fontSize:13, cursor:'pointer', padding:'4px 8px' }
 const item = { display:'flex', alignItems:'center', flexWrap:'wrap', justifyContent:'space-between', gap:8, padding:'8px 0', borderBottom:'1px solid var(--border)' }
 
-export default function ContainerParts({ title, parts, dayTasks, savedTasks, notice, readOnly, save, onClose }) {
+export default function ContainerParts({ title, parts, dayTasks, savedTasks, notice, readOnly, repeats = false, save, onClose }) {
   const [mode, setMode] = useState('day')
   const [error, setError] = useState('')
   const [unsaved, setUnsaved] = useState(null)
@@ -33,7 +33,7 @@ export default function ContainerParts({ title, parts, dayTasks, savedTasks, not
   return <div className="mind-overlay song-overlay" onClick={() => !saving && onClose()} style={{ position:'fixed', inset:0, background:'#1118', zIndex:190, display:'flex', alignItems:'end', justifyContent:'center' }}>
     <div onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={title + ' components'} className="mind-sheet song-sheet" style={{ background:'var(--card, white)', padding:20, borderRadius:'18px 18px 0 0', width:'min(100%, 550px)', maxHeight:'min(80dvh, 720px)', overflowY:'auto', boxSizing:'border-box' }}>
       <div style={item}><h2 style={{ margin:0, fontSize:20 }}>{title} components</h2><button style={control} disabled={saving} onClick={onClose}>Done</button></div>
-      <p style={{ fontSize:13, color:'var(--muted)' }}>This day only. Tasks follow this order from the start of the block.</p>
+      <p style={{ fontSize:13, color:'var(--muted)' }}>{repeats ? 'These come back each day this block repeats.' : 'This day only.'} Tasks follow this order from the start of the block.</p>
       {notice && <p role="status">{notice}</p>}
       {readOnly && <p>The time for this block or one of its tasks has begun. Its schedule stays as it is.</p>}
       {parts.length === 0 && <p>No components yet.</p>}

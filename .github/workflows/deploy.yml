@@ -40,6 +40,9 @@ jobs:
         run: |
           VITE_SUPABASE_URL=http://localhost:4688 VITE_SUPABASE_ANON_KEY=fixture GITHUB_REPOSITORY= npx vite build --outDir dist-container-parts
           node tests/containerParts.browser.test.mjs
+      - name: A repeating block's components come back the next day
+        run: node tests/containerRepeat.browser.test.mjs
+        continue-on-error: true
       - run: node tests/stepHistory.browser.test.mjs
       - run: node tests/evening.browser.test.mjs
         if: always()

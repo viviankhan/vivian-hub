@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-17',
+    summary: 'Components come back each day on a repeating block',
+    changes: [
+      'On a block that repeats, like Morning routine, the components you add stay for every day it repeats. Each morning Bloom puts them back in the same order, with their checklists unticked.',
+      'Adding, moving or removing one changes that day and the days after. A day you already arranged or cleared keeps what you did.',
+      'On a block that happens once, components are still for that day only.',
+    ],
+  },
+  {
+    date: '2026-12-17',
     summary: 'Routine steps set how long the task is',
     changes: [
       'An open task on Today can follow how long its steps usually take. Past and recorded tasks keep their original span. Brush teeth with its list is 17 minutes today, not a guess.',
@@ -99,7 +108,7 @@ const EDIT_LOG = [
     summary: 'Put tasks inside a block',
     changes: [
       'Open a future time block’s menu and choose Add a component. Pick a flexible task on that day or make one copy from Saved tasks.',
-      'Move parts up or down and the block fits around them. Changes apply to this day only; appointments and time you already recorded stay where they are.',
+      'Move parts up or down and the block fits around them. Appointments and time you already recorded stay where they are.',
     ],
   },
   {

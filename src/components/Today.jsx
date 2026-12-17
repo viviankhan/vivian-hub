@@ -1,5 +1,6 @@
 import ContainerParts from './ContainerParts.jsx'
 import { packContainer, placedPartClock, protectedPartSource, partSourceClock, containerPartKey, partRevision } from '../lib/containerParts.js'
+import { partKeyOf, recipePart, makeRecipe } from '../lib/containerRecipes.js'
 import ShiftChooser from './ShiftChooser.jsx'
 import { occurrenceOnlyMovedTime } from '../lib/occurrenceEdit.js'
 import { sleepBandRecord, sleepBandWindow } from '../lib/sleep.js'
@@ -1566,7 +1567,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function Today({ containerDayFor = () => ({where:{},hosts:{},savedHosts:{},hostStarts:{},inactive:{}}), containerPartRows, saveContainerParts, events = [], locationSlot = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, lateFacts = null, todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
+export default function Today({ containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{},hosts:{},savedHosts:{},hostStarts:{},inactive:{}}), containerPartRows, saveContainerParts, events = [], locationSlot = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, lateFacts = null, todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlLog = [], wlEmotions, persistWlEmotions, onOpenWellness,
   wlRules, wlAbsence = null, onResolveAbsence,
   jumpTo = null, onJumpConsumed }) {
@@ -4978,6 +4979,7 @@ export default function Today({ containerDayFor = () => ({where:{},hosts:{},save
   const chooseSavedParts = (taskTemplates || []).filter(t => composeHost && !t.block && !isFixed(t) && !t.person &&
     Number.isInteger(t.durationMins) && t.durationMins > 0 && !rawPartRows.has(savedPartId(t.id)))
     .map(t => ({ id:savedPartId(t.id), dur:t.durationMins, title:t.text || 'Task', baseTime:null, template:t }))
+  const hostRepeats = !!composeHost && (recurringTasks || []).some(t => t.id === composeHost.id)
   const saveComponents = async (ids, extra) => {
     if (!composeHost || componentBusy || !saveContainerParts) return 'This block is no longer available to rearrange.'
     if (hostStarts[composeHost.id] !== composeHost.start) return 'This block is following a temporary time shift. Set its time explicitly before arranging components.'
@@ -5021,7 +5023,17 @@ export default function Today({ containerDayFor = () => ({where:{},hosts:{},save
       }, { quietError:true })) return 'The saved task could not be copied. Nothing was rearranged.'
     }
     const status = await saveContainerParts(dateKey, composeHost.id, layout, expected)
-    if (status === 'saved') return ''
+    if (status === 'saved') {
+      // A repeating block keeps this order for the days after this one too.
+      if (hostRepeats && saveContainerRecipe) {
+        const parts = rows.map(r => r === extra
+          ? recipePart(partKeyOf(extra.id), extra.template)
+          : recipePart(partKeyOf(r.id), rawPartRows.get(r.id)))
+        const ok = await saveContainerRecipe(composeHost.id, makeRecipe(dateKey, parts))
+        if (!ok) return 'Saved for this day. Bloom could not keep it for the days after; try again when connected.'
+      }
+      return ''
+    }
     if (status === 'unconfirmed') return {
       showDay: !!extra, draft: rows.map(r => r.title),
       message: 'Bloom could not confirm whether the order saved. Reopen this block when connected before retrying.',
@@ -5891,7 +5903,7 @@ export default function Today({ containerDayFor = () => ({where:{},hosts:{},save
         </>)}
       </div>
       {composeHost && <ContainerParts key={dateKey + ':' + composeHost.id} title={composeHost.label} parts={originalParts}
-        dayTasks={chooseDayParts} savedTasks={chooseSavedParts} notice={inactiveParts[composeHost.id]} readOnly={componentBusy} save={saveComponents} onClose={()=>setPartsEditor(null)} />}
+        dayTasks={chooseDayParts} savedTasks={chooseSavedParts} notice={inactiveParts[composeHost.id]} readOnly={componentBusy} repeats={hostRepeats && !!saveContainerRecipe} save={saveComponents} onClose={()=>setPartsEditor(null)} />}
       {savedOpen && <SavedTasks initialDate={dateKey} templates={taskTemplates} onClose={()=>setSavedOpen(false)} onUpdate={updateTaskTemplate} onDelete={deleteTaskTemplate}
         onAdd={addTaskTemplate} categories={categories}
         unscheduled={isToday ? anytimeTasks.filter(t => t.isCommitment && !effectiveDone(t)) : []}

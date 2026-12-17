@@ -1,0 +1,106 @@
+// Components that come back each day a repeating block repeats.
+//
+// A block's day layout (containerParts.js) only covers one date. When the
+// block itself repeats, the order of its components is also kept here, as a
+// "recipe" for that block. On each later day the block is on, Bloom copies
+// the recipe's tasks onto that day and saves the day's layout from them, so
+// Today, Calendar and reminders all read the same thing they read for a day
+// you arranged by hand. A day you already arranged, or cleared, keeps what you
+// did; the recipe only fills a day that has nothing saved for that block.
+import { packContainer } from './containerParts.js'
+
+export const RECIPE_KEY = 'container-recipes:v1'
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/
+
+// The id of a copied task: the same shape the "Saved tasks" picker uses, so a
+// saved task added by hand today and the copy made from the recipe are the
+// same task and never doubled.
+export const recipeTaskId = (uid, date, partKey) =>
+  'cp:' + (uid || 'local') + ':' + date + ':' + encodeURIComponent(partKey)
+
+// A component's lasting key. A copied task keeps the key it was copied under;
+// a task made for this day only is keyed by its own id.
+export function partKeyOf(id) {
+  if (typeof id !== 'string' || !id) return null
+  const m = /^cp:[^:]*:\d{4}-\d{2}-\d{2}:(.+)$/.exec(id)
+  if (m) { try { return decodeURIComponent(m[1]) } catch { return m[1] } }
+  return 'copy:' + id
+}
+
+// What the recipe keeps about each component: what's needed to make the task
+// again on another day, with its checklist unticked.
+export function recipePart(partKey, src) {
+  const dur = Number(src?.durationMins ?? src?.dur)
+  if (!partKey || !Number.isInteger(dur) || dur <= 0) return null
+  return {
+    key: partKey,
+    text: src.text || src.title || 'Task',
+    dur,
+    ...(src.cat != null ? { cat: src.cat } : {}),
+    ...(Array.isArray(src.cats) ? { cats: src.cats } : {}),
+    ...(src.color ? { color: src.color } : {}),
+    ...(src.icon ? { icon: src.icon } : {}),
+    ...(src.description ? { description: src.description } : {}),
+    subtasks: (src.subtasks || []).filter(s => s && s.text).map(s => ({ text: s.text })),
+  }
+}
+
+export function makeRecipe(from, parts) {
+  const clean = (parts || []).filter(Boolean)
+  if (!DATE.test(from || '') || !clean.length) return null
+  return { from, parts: clean }
+}
+
+// Store the recipe for one block. An empty one stops the block's components
+// coming back; days already arranged keep what they have.
+export function withRecipe(recipes, hostId, recipe) {
+  const next = { ...(recipes || {}) }
+  if (recipe) next[hostId] = recipe
+  else delete next[hostId]
+  return next
+}
+
+// The task to add for one recipe component on `date`.
+export function recipeCommitment(uid, date, part) {
+  return {
+    id: recipeTaskId(uid, date, part.key),
+    text: part.text, date, time: null, durationMins: part.dur,
+    cat: part.cat ?? part.cats?.[0] ?? null,
+    ...(part.cats ? { cats: part.cats } : {}),
+    ...(part.color ? { color: part.color } : {}),
+    ...(part.icon ? { icon: part.icon } : {}),
+    ...(part.description ? { description: part.description } : {}),
+    subtasks: (part.subtasks || []).map((s, i) => ({ id: 'cp-step-' + i, text: s.text, done: false })),
+    done: false,
+  }
+}
+
+// What to do for one repeating block on one day. Returns null when there is
+// nothing to fill: no recipe yet, the block isn't on that day, or that day
+// already has a layout for the block (one you made, or one you cleared).
+//   hostStart   the block's start that day, in minutes (with any shift for the day)
+//   dayEntry    containerPartRows[key].value.blocks[hostId], if any
+//   existing    that day's tasks, by id
+export function recipeFill({ uid, date, hostId, recipe, hostStart, dayEntry, existing = new Map() }) {
+  if (!recipe?.parts?.length || !DATE.test(date || '') || !DATE.test(recipe.from || '')) return null
+  if (date < recipe.from) return null
+  if (dayEntry) return null
+  if (!Number.isInteger(hostStart)) return null
+  const adds = []
+  const rows = []
+  for (const part of recipe.parts) {
+    const c = recipeCommitment(uid, date, part)
+    const have = existing.get(c.id)
+    // A copy that's already there is used as it is; one you since changed or
+    // ticked off means you've taken this day in hand, so Bloom leaves it.
+    if (have && (have.done || have.time || Number(have.durationMins) !== part.dur)) return null
+    if (!have) adds.push(c)
+    rows.push({ id: c.id, dur: part.dur, baseTime: null, title: part.text })
+  }
+  // Recorded and fixed times are checked when the day is read, the same as
+  // for a layout you saved by hand, so nothing else is passed in here.
+  const { error, layout } = packContainer(hostStart, rows, [], 0)
+  if (error) return null
+  return { adds, layout }
+}
