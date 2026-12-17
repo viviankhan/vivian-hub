@@ -39,15 +39,15 @@ const run = async (next) => {
   try { await page.getByTestId('sleep-band-record').first().waitFor({ timeout:8000 }) }
   catch (e) { console.log('page shows:', (await page.locator('body').innerText()).slice(0, 600)); throw e }
   const band = page.locator('[data-time-span]').filter({ has: page.getByTestId('sleep-band-record') }).first()
-  const text = await band.innerText(), end = Number(await band.getAttribute('data-emin'))
+  // The band is drawn in pieces around the now line, so read its heading.
+  const text = await band.innerText()
   await ctx.close()
-  return { text, end }
+  return text
 }
 try {
   const early = await run('05:30')
-  assert.equal(early.end, 330, early.text)
-  assert.match(early.text, /5:30 AM/i, early.text)
+  assert.match(early, /12:10\s*–\s*5:30 AM/, early)
   const late = await run('08:00')
-  assert.equal(late.end, 480, late.text)
+  assert.match(late, /12:10\s*–\s*8:00 AM/, late)
   console.log('PASS: Sleep ends at the next task, earlier or a little later; a logged ride at 2 AM is ignored')
 } finally { await browser.close(); server.close() }
