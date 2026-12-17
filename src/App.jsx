@@ -9,7 +9,7 @@ import {
   getScheduledTasks, setScheduledTasks,
   getCommitmentMeta, setCommitmentMeta,
   addThought,
-  getCommitments, isCommitmentIdConflict, addCommitment as dbAddCommitment, updateCommitment as dbUpdateCommitment, deleteCommitment as dbDeleteCommitment,
+  getCommitments, isCommitmentIdConflict, addCommitment as dbAddCommitment, updateCommitment as dbUpdateCommitment, deleteCommitment as dbDeleteCommitment, deleteInboxCommitment as dbDeleteInboxCommitment,
   getVacations, addVacation as dbAddVacation, deleteVacation as dbDeleteVacation,
   getEvents, addEvent as dbAddEvent, deleteEvent as dbDeleteEvent,
   getExternalCalendars, setExternalCalendars, getRemovedCalendars, setRemovedCalendars,
@@ -36,6 +36,8 @@ import {
   addCategory as dbAddCategory, updateCategory as dbUpdateCategory, deleteCategory as dbDeleteCategory,
   dbGet,
 } from './lib/storage.js'
+import { savedMatch } from './lib/savedTasks.js'
+import useSavedRepeats from './lib/useSavedRepeats.js'
 import { occKey, recurringOccurrencesForDate, splitTimePrefix, withDetachedExceptions } from './lib/occurrences.js'
 import { registerEmotionPrefs } from './lib/wellness.js'
 import { DEFAULT_ABSENCE_RULE, normalizeRule, evaluateAbsence } from './lib/absence.js'
@@ -753,7 +755,7 @@ export default function App() {
   const [importedAdoptions, setImportedAdoptions_] = useState({}) // importedKey → commitment id
   const [categories,       setCategories_]      = useState([])
   const [timeLogs,         setTimeLogs_]        = useState([])   // manual hours logged on the Informatics page
-  const [taskTemplates,    setTaskTemplates_]   = useState([])   // reusable date-less task presets (the Task Menu)
+  const [manualTaskTemplates, setTaskTemplates_]   = useState([])   // reusable date-less task presets (the Task Menu)
   const [routines,         setRoutines_]         = useState([])   // routines are gone: any still stored become time blocks on load (lib/routineBlocks.js)
   // ── Labels & records ──────────────────────────────────────────
   // `labelMeta` is what turns a plain label into a record label: the folders it
@@ -1105,7 +1107,10 @@ export default function App() {
   const recurringTasksWrapped = { tasks: recurringTaskRows }
   // Rows enriched with their recurrence rule (freq/interval/monthDay) from the
   // meta blob — this is what Today/Week/Calendar compute occurrences from.
-  const recurringTasksEnriched = recurringTaskRows.map(t => ({ ...t, ...(recurringMeta[t.id] || {}) }))
+  const recurringTasksEnriched = useMemo(() => recurringTaskRows.map(t => ({ ...t, ...(recurringMeta[t.id] || {}) })), [recurringTaskRows, recurringMeta])
+  const savedRepeats = useSavedRepeats({ loading, series:recurringTasksEnriched, completions,
+    exceptions:scheduleExceptions, manualTemplates:manualTaskTemplates })
+  const taskTemplates = [...manualTaskTemplates, ...savedRepeats.generated]
 
   // Where you were each day, from the check-ins, and each located item's
   // start/end from them. These are the real times, so for any item and day
@@ -2269,6 +2274,12 @@ export default function App() {
     } catch (e) { reportSaveError(e); return false }
   }, [])
   const deleteCommitment = useCallback(async (id, opts = {}) => {
+    // A picker snapshot can be stale. Only remove an Inbox task still undated
+    // and unfinished at the storage boundary, before hiding it in the UI.
+    if (opts.inboxOnly) {
+      try { await dbDeleteInboxCommitment(id) }
+      catch (e) { console.error(e); alert('Couldn’t remove this Inbox task. It may have been scheduled or completed elsewhere. Refresh Inbox and try again if it’s still there.'); return false }
+    }
     // Snapshot what we're removing so Ctrl+Z can put it back exactly.
     let snapC = null, snapMeta = null
     setCommitments_(prev => { snapC = prev.find(c => c.id === id) || null; return prev.filter(c => c.id !== id) })
@@ -2289,16 +2300,18 @@ export default function App() {
           setCommitments_(prev => [created, ...prev.filter(x => x.id !== created.id)])
           if (meta) setCommitmentMeta_(prev => { const n = { ...prev, [created.id]: meta }; setCommitmentMeta(n, prev).catch(reportSaveError); return n })
           // …and so does whatever it had written into the record folders.
-          recordTask({ id: created.id, text: created.text, date: created.date, durationMins: created.durationMins },
+          if (!opts.inboxOnly) recordTask({ id: created.id, text: created.text, date: created.date, durationMins: created.durationMins },
             (Array.isArray(meta?.cats) && meta.cats.length) ? meta.cats : (created.cat ? [created.cat] : []),
             meta?.recordValues || {})
         } catch (e) { reportSaveError(e) }
       })
     }
     // Whatever this task had written into the record folders goes with it.
-    const trimmed = removeTaskEntries(trackerEntriesRef.current, id)
-    if (trimmed !== trackerEntriesRef.current) saveTrackerEntries(trimmed)
-    try { await Promise.all([dbDeleteCommitment(id), setCompletion(id, false)]); return true }
+    if (!opts.inboxOnly) {
+      const trimmed = removeTaskEntries(trackerEntriesRef.current, id)
+      if (trimmed !== trackerEntriesRef.current) saveTrackerEntries(trimmed)
+    }
+    try { await Promise.all([opts.inboxOnly ? null : dbDeleteCommitment(id), setCompletion(id, false)]); return true }
     catch (e) { reportSaveError(e); return false }
   }, [])
 
@@ -2591,14 +2604,22 @@ export default function App() {
   // the routine groups + time logs above.
   const addTaskTemplate = useCallback(tpl => {
     const row = { id: tpl.id || ('tpl-' + Date.now().toString(36)), createdAt: tpl.createdAt || new Date().toISOString(), ...tpl }
-    setTaskTemplates_(prev => { const next = [...prev, row]; setTaskTemplates(next, prev).catch(reportSaveError); return next })
+    setTaskTemplates_(prev => {
+      if (prev.some(t => t.id === row.id) || (row.sourceRecurringId && savedMatch(prev, row))) return prev
+      const next = [...prev, row]; setTaskTemplates(next, prev).catch(reportSaveError); return next
+    })
   }, [])
-  const updateTaskTemplate = useCallback((id, changes) => {
+  const updateTaskTemplate = (id, changes) => {
+    if (typeof id === 'string' && id.startsWith('tpl-auto-repeat-')) return savedRepeats.change(id, changes).then(saved => {
+      if (!saved) alert('This saved copy is no longer available. Your recurring task is unchanged.')
+      return saved
+    }).catch(e => { alert(e.message); return false })
     setTaskTemplates_(prev => { const next = prev.map(t => t.id === id ? { ...t, ...changes } : t); setTaskTemplates(next, prev).catch(reportSaveError); return next })
-  }, [])
-  const deleteTaskTemplate = useCallback(id => {
+  }
+  const deleteTaskTemplate = id => {
+    if (typeof id === 'string' && id.startsWith('tpl-auto-repeat-')) return savedRepeats.change(id, null).catch(e => { alert(e.message); return false })
     setTaskTemplates_(prev => { const next = prev.filter(t => t.id !== id); setTaskTemplates(next, prev).catch(reportSaveError); return next })
-  }, [])
+  }
 
   // ── Wellness persist helpers (each one synced kv blob) ───────
   // The wellness tab composes the pure game/analysis logic in lib/wellness.js
@@ -2646,7 +2667,7 @@ export default function App() {
   }
   const setAsideRef = useRef(null)
   const mindWatch = useMindWatch({
-    ready: !loading && placeEventsRead, now: medNow,
+    ready: !loading && placeEventsRead, now: medNow, todayVisible: tab === 'today',
     blocked: pendingMeds.length > 0 || pendingAsks.length > 0,
     scheduledOn, planVer, placeStops, placeEvents,
     checkins: wlCheckins, persistCheckins: persistWlCheckins,
@@ -2745,6 +2766,7 @@ export default function App() {
       // An explicit tap is kept even when it's an un-tick, so a task that
       // auto-completes (a medication) stays un-ticked after a reload.
       await setCompletion(storageKey, nowDone, { keep: true })
+      if (date && !String(id).includes('~')) window.dispatchEvent(new CustomEvent('bloom-repeat-check-saved', { detail:id }))
       for (const k of twins) await setCompletion(k, nowDone, { keep: true })
     } catch (e) { reportSaveError(e) }
     if (nowDone && !String(id).includes('~')) checkOffSubtasks(id, date)
@@ -2900,6 +2922,11 @@ export default function App() {
         clearMissed(t.id)
       },
       remove: (id) => { deleteCommitment(id); clearMissed(id) },
+      removeFromPicker: async (id) => {
+        if (!list.some(t => t.id === id) || !await deleteCommitment(id, { inboxOnly: true })) return false
+        clearMissed(id)
+        return true
+      },
     })
   }, [commitments, commitmentMeta, completions, updateCommitment, saveCommitmentSchedule, syncToggle, deleteCommitment])
   // To-dos jotted while doing something else ("I need to order sunscreen" in a
@@ -3115,6 +3142,7 @@ export default function App() {
       )}
 
       <main className="content">
+        {mindWatch.morningCard}
         <SongPrefs.Provider value={mindWatch.songPrefs || null}>
         {tab==='today' && <ScreenGuard name="today"><Today       {...sharedProps} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment} usualLeaveMins={usualLeave}
           locationSlot={<InboxCard items={inbox.items} onToday={inboxToday} onDone={inboxDone} onRemove={inboxRemove} />}

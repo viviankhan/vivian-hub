@@ -5,10 +5,26 @@
 const EDIT_LOG = [
   {
     date: '2026-12-17',
+    summary: 'Remove a task without opening it',
+    changes: [
+      'Hold a Saved or Inbox task in the picker to show ×, then confirm its removal. You can also use ⋯ instead of holding.',
+      'Removing a saved task does not change anything already scheduled. Clearing a task that needs a new time today keeps its repeating schedule.',
+    ],
+  },
+  {
+    date: '2026-12-17',
+    summary: 'Color and suggestions in Saved tasks',
+    changes: [
+      'Saved tasks show the color of their main label unless you chose a different task color.',
+      'After three days of checking off the same repeating task in the past 30 days, Bloom saves a reusable copy without changing the repeating task. If you remove the saved copy, Bloom won’t make it again.',
+    ],
+  },
+  {
+    date: '2026-12-17',
     summary: 'Good morning is one line now',
     changes: [
-      'The ten-minute morning session is gone. When you get up, Bloom shows Good morning with one affirmation for the day and a Start the day button.',
-      'Your own mantra is one of the lines it shows. You can change it in Insights settings under Good morning.',
+      'The ten-minute morning session is gone. When you get up, Bloom shows Good morning with one affirmation in a small card that never blocks Today.',
+      'Seeing or dismissing the card does not record a completed session. Your own mantra is one of the lines it shows. You can change it in Insights settings under Good morning.',
     ],
   },
   {

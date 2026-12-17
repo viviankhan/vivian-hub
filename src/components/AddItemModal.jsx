@@ -42,6 +42,7 @@ import { compressImage } from '../lib/trackers.js'
 import { getTaskMenu, taskMenuRow, TASK_MENU_EVENT } from '../lib/taskMenuPrefs.js'
 import { useInboxTasks, inboxActions } from '../lib/inboxTasks.js'
 import InboxTasksSheet from './InboxTasksSheet.jsx'
+import { PickerRemoveButton, usePickerRemove } from './PickerRemove.jsx'
 import DayNote from './DayNote.jsx'
 import { isMedSync, getMedIds, setMedTask } from '../lib/lifelog.js'
 
@@ -340,7 +341,19 @@ const SaveIcon = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="no
 const TrashIcon2 = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 7h15M9 7V5.2A1.2 1.2 0 0 1 10.2 4h3.6A1.2 1.2 0 0 1 15 5.2V7M6.5 7l1 12.5h9L17.5 7"/></svg>)
 const TargetIcon = () => (<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>)
 
-function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, notDoneOn = false, clashCheck = null, onClose, title = 'Add to calendar' }) {
+function SelectablePreset({ label, onPick, onRemove, style, children }) {
+  const control = usePickerRemove(!!onRemove)
+  const button = <button type="button" {...control.buttonProps}
+    onClick={e => { if (control.allow(e)) onPick() }} title={label} style={style}>{children}</button>
+  if (!onRemove) return button
+  return <span className="picker-preset-wrap">{button}
+    <PickerRemoveButton control={control} label={label} onRemove={() => {
+      if (window.confirm('Remove “' + label + '” from Saved tasks? Anything already scheduled stays.')) onRemove()
+    }} />
+  </span>
+}
+
+function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, notDoneOn = false, clashCheck = null, onClose, title = 'Add to calendar' }) {
   const cats = (categories && categories.length) ? categories : DEFAULT_CATEGORIES
   const isEdit = !!existing
   // Editing an existing recurring task: it comes in the Recurring-tab row shape
@@ -1996,7 +2009,8 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
                   const accent = t.color || tplCat?.color || ROW_ACCENT
                   const tplIcon = t.icon || tplCat?.icon || ''
                   return (
-                    <button key={t.id} onClick={() => applyTemplate(t)} title={t.text}
+                    <SelectablePreset key={t.id} label={t.text || 'task'} onPick={() => applyTemplate(t)}
+                      onRemove={onDeleteTemplate ? () => { onDeleteTemplate(t.id); if (on) setAppliedTemplateId(null) } : null}
                       style={{ flexShrink:0, display:'inline-flex', alignItems:'center', gap:7, maxWidth:'100%', minHeight:44, fontSize:12.5, padding:'7px 12px', borderRadius:20, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600,
                         border: on ? '1px solid transparent' : '1px solid var(--border)', background: on ? accent : 'white', color: on ? iconColorOn(accent) : 'var(--text)' }}>
                       <span style={{ display:'inline-flex', flexShrink:0 }}>
@@ -2006,7 +2020,7 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
                       </span>
                       <span style={{ minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{t.text}</span>
                       {t.durationMins ? <span style={{ fontSize:10.5, opacity:.75, flexShrink:0 }}>{durationLabel(t.durationMins)}</span> : null}
-                    </button>
+                    </SelectablePreset>
                   )
                 })}
               </div>

@@ -165,9 +165,12 @@ export function TemplateEditor({ existing = null, categories = [], onSave, onClo
   const labelNames = selectedCats.map(id => (cats.find(c => c.id === id)?.label) || id)
 
   const canSave = !!text.trim()
-  const submit = () => {
-    if (!canSave) return
-    onSave({
+  const savingTemplate = useRef(false)
+  const submit = async () => {
+    if (!canSave || savingTemplate.current) return
+    savingTemplate.current = true
+    try {
+    const saved = await onSave({
       id: existing?.id ?? ('tpl-' + Date.now()),
       text: text.trim(),
       durationMins: manualDur || null,
@@ -180,7 +183,8 @@ export function TemplateEditor({ existing = null, categories = [], onSave, onClo
       person: person.trim() || null,
       createdAt: existing?.createdAt ?? new Date().toISOString(),
     })
-    onClose()
+    if (saved !== false) onClose()
+    } finally { savingTemplate.current = false }
   }
 
   const card = { background:'white', borderRadius:16, boxShadow:'0 1px 4px rgba(60,72,88,.06)', marginBottom:16, overflow:'hidden' }
@@ -450,10 +454,11 @@ export default function TaskMenu({
   const [adding, setAdding] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(null)
 
-  const handleSave = (tpl) => {
-    if (editing) updateTemplate(tpl.id, tpl)
-    else addTemplate(tpl)
+  const handleSave = async (tpl) => {
+    const saved = editing ? await updateTemplate(tpl.id, tpl) : await addTemplate(tpl)
+    if (saved === false) return false
     setEditing(null); setAdding(false)
+    return true
   }
 
   const sorted = [...(templates || [])].sort((a, b) =>

@@ -100,7 +100,7 @@ async function sendMorning(userId: string): Promise<number> {
     for (const r of await res.json()) {
       try {
         await webpush.sendNotification(r.subscription, JSON.stringify({
-          title: 'Good morning', body: 'Ten quiet minutes with your mantra, whenever you’re ready.', url: './?morning=1', tag: 'bloom-morning',
+          title: 'Good morning', body: 'I can begin with one small thing.', url: './?morning=1', tag: 'bloom-morning',
         }), { TTL: 3 * 3600 })
         sent++
       } catch (e) {

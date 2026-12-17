@@ -2,7 +2,7 @@
 // The saved tasks (the Task Menu templates) as the Saved tasks sheet shows
 // them: turning a task from the day into a saved one, the folders they are
 // filed in, and the search box. Pure, so it is unit-tested.
-import { splitTimePrefix } from './occurrences.js'
+import { occKey, recurringActiveOn, splitTimePrefix } from './occurrences.js'
 
 const clean = (s) => String(s || '').trim()
 const key = (s) => clean(s).toLowerCase()
@@ -50,7 +50,8 @@ export function templateFromTask(task, now = new Date()) {
 // The saved task that already has this task's name, if there is one.
 export function savedMatch(templates = [], task) {
   const n = key(taskName(task))
-  return n ? (templates || []).find(t => key(t.text) === n) || null : null
+  const source = task?.sourceRecurringId
+  return (templates || []).find(t => (source && t.sourceRecurringId === source) || (n && key(t.text) === n)) || null
 }
 
 // Save a task from the day, unless one with its name is saved already.
@@ -59,6 +60,48 @@ export function saveTaskToSaved(templates, addTemplate, task) {
   if (savedMatch(templates, task)) return 'already'
   addTemplate(templateFromTask(task))
   return 'added'
+}
+
+// Suggestions use explicit day-level checkmarks only, never clock-based "done".
+export function repeatSaveSuggestions(tasks = [], completions = {}, exceptions = {}, templates = [], now = new Date()) {
+  const dateKey = d => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-')
+  const today = dateKey(now)
+  const start = new Date(now)
+  start.setDate(start.getDate() - 29)
+  const first = dateKey(start)
+  const checkedDays = new Map()
+  for (const [stored, checked] of Object.entries(completions || {})) {
+    if (checked !== true || stored[10] !== '_') continue
+    const day = stored.slice(0, 10), id = stored.slice(11)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < first || day > today) continue
+    if (!checkedDays.has(id)) checkedDays.set(id, [])
+    checkedDays.get(id).push(day)
+  }
+  const seen = new Set()
+  return tasks.flatMap(task => {
+    const name = key(taskName(task))
+    if (!task?.id || task.block || !name || (task.endDate && task.endDate < today) ||
+      seen.has(name) || savedMatch(templates, { ...task, sourceRecurringId: task.id })) return []
+    const days = (checkedDays.get(task.id) || []).filter(day => !exceptions[occKey(task.id, day)] && recurringActiveOn(task, day)).sort()
+    if (days.length < 3) return []
+    seen.add(name)
+    return [{ task, count:days.length, days }]
+  }).sort((a, b) => b.count - a.count || taskName(a.task).localeCompare(taskName(b.task)))
+}
+
+export function templateFromRepeat(task) {
+  // A stable id means simultaneous acceptance on two devices still targets
+  // one saved template. Never reuse the schedule id itself.
+  return {
+    ...templateFromTask({ ...task, description: task.description || task.note }),
+    id: 'tpl-repeat-' + task.id,
+    sourceRecurringId: task.id,
+  }
+}
+
+export function savedTaskLook(item, categories = []) {
+  const category = categories.find(c => c.id === (item.cats?.[0] || item.cat || item.tag))
+  return { color: item.color || category?.color || '#C9D3DE', icon: item.icon || category?.icon || '' }
 }
 
 // Folder names in use, A to Z.

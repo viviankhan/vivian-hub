@@ -8,7 +8,7 @@
 //     running (lib/phase.js); and it returns the card for Today plus whatever
 //     question is due:
 //
-//       <MorningPrompt>  you're up: good morning and the day's affirmation
+//       <MorningAffirmation>  a quiet line at the start of the day
 //       <PromptCheckIn>                   a shared mood and condition check-in
 //       <FeelingSheet>                    you missed something / got in late — how do you feel?
 //       <MindCard>                        Bloom's read (manic · depressive · mixed · stable), with its reasons
@@ -23,7 +23,8 @@ import PromptCheckIn, { SleepSheetClose } from './PromptCheckIn.jsx'
 import { savePhotos } from '../lib/photos.js'
 import { nudgeFor, sleepPlan, bodyAskFor, appAskFor, justCheckedIn, automaticMoodAllowed } from '../lib/mind.js'
 import { setSleepPlan, setWakeAlarm } from '../lib/storage.js'
-import { MorningPrompt } from './MorningSession.jsx'
+import MorningAffirmation from './MorningSession.jsx'
+import { morningLine } from '../lib/morningWords.js'
 import { getWellnessMind, setWellnessMind } from '../lib/storage.js'
 import { dbGet } from '../lib/storage.js'
 import { getJournal } from '../lib/lifelog.js'
@@ -84,7 +85,7 @@ function readMusicCache(source) {
 }
 
 export function useMindWatch({
-  ready, now, blocked = false,
+  ready, now, blocked = false, todayVisible = true,
   scheduledOn, planVer = null, placeStops = [], placeEvents = [],
   checkins = [], persistCheckins, effects = null, episodes = [], log = [],
   emotionPrefs = null, timeLogs = [], addTimeLog, markDone, persistEpisodes = null, addTask = null, openUntimedOn = null,
@@ -484,8 +485,9 @@ export function useMindWatch({
     // A tapped notification is a one-shot entry, not an instruction on reload.
     try {
       const url = new URL(location.href)
-      if (url.searchParams.has('checkin')) {
+      if (url.searchParams.has('checkin') || url.searchParams.has('morning')) {
         url.searchParams.delete('checkin')
+        url.searchParams.delete('morning')
         history.replaceState(history.state, '', url)
       }
     } catch {}
@@ -493,12 +495,14 @@ export function useMindWatch({
     try { navigator.serviceWorker?.addEventListener('message', onMsg) } catch {}
     return () => { try { navigator.serviceWorker?.removeEventListener('message', onMsg) } catch {} }
   }, [])
+  const MORNING_SEEN = 'bloom_morning_affirmation_seen'
+  const [morningSeen, setMorningSeen] = useState(() => {
+    try { return localStorage.getItem(MORNING_SEEN) || '' } catch { return '' }
+  })
+  const [morningOpen, setMorningOpen] = useState('')
   const woke = useMemo(() => justWoke(marks, now), [marks, now])
-  const morningDue = !!mind && (forced || (rules.morning && !mind.mornings[today] && !!woke && woke.wokeMs >= mind.since))
-  const closeMorning = useCallback(() => {
-    saveMind(m => ({ ...m, mornings: { ...m.mornings, [today]: { at: Date.now(), done: true } } }))
-    setForced(false)
-  }, [saveMind, today])
+  const autoMorning = !!mind && rules.morning && todayVisible && morningSeen !== today &&
+    !mind.mornings[today] && !!woke && woke.wokeMs >= mind.since
 
   const options = useMemo(() => selectableEmotions(), [emotionPrefs])
 
@@ -508,8 +512,9 @@ export function useMindWatch({
     // A tapped notification is a one-shot entry, not an instruction on reload.
     try {
       const url = new URL(location.href)
-      if (url.searchParams.has('checkin')) {
+      if (url.searchParams.has('checkin') || url.searchParams.has('morning')) {
         url.searchParams.delete('checkin')
+        url.searchParams.delete('morning')
         history.replaceState(history.state, '', url)
       }
     } catch {}
@@ -753,8 +758,7 @@ export function useMindWatch({
   }
 
   let overlay = null
-  if (morningDue) overlay = <MorningPrompt dateKey={today} mantra={rules.mantra} onClose={closeMorning} />
-  else if (nightBegun && nightAsk && prompt) overlay = promptSheet(prompt, closeBedtime)
+  if (nightBegun && nightAsk && prompt) overlay = promptSheet(prompt, closeBedtime)
   // Bedtime's own check-in is left out when you answered one in the last half hour.
   else if (nightBegun && nightAsk && !justCheckedIn(checkins, now)) {
     const bed = { kind: 'bedtime', key: `bedcheck:${nightBegun}`, keys: [`bedcheck:${nightBegun}`] }
@@ -773,7 +777,7 @@ export function useMindWatch({
   }
   else if (prompt && !blocked) overlay = promptSheet(prompt)
 
-  if (!overlay && patternAsk && !blocked && !morningDue) {
+  if (!overlay && patternAsk && !blocked) {
     overlay = <PatternSheet key={patternAsk.key} ask={patternAsk} today={today} checkInProps={checkInProps}
       onDid={() => { for (const m of patternAsk.misses) { const t = patternAsk.slot ? m.task : m; if (t) { try { markDone?.(t) } catch {} } } markAnswered(patternAsk.keys) }}
       onSave={moments => saveCheckIn(moments, { ...patternAsk, kind: 'pattern' })}
@@ -788,7 +792,7 @@ export function useMindWatch({
     setAskedIn(false)
     markAnswered([...keys, `${moodOffer}:${suffix}`])
   }
-  if (!overlay && nudge && !blocked && !morningDue && allowMood(nudge.key)) {
+  if (!overlay && nudge && !blocked && allowMood(nudge.key)) {
     visibleMood = nudge.key
     overlay = <PromptCheckIn key={nudge.key} title="How are you, right now?" reason={nudge.reason} pastAt={nudge.aboutAt}
       testId="nudge-sheet" saveId="nudge-save" laterId="nudge-later" neverId="nudge-never" checkInProps={checkInProps}
@@ -796,7 +800,7 @@ export function useMindWatch({
       onLater={() => finishMood('later')}
       onNever={() => finishMood('done', [...nudge.keys, `nudge:${today}:off`])} />
   }
-  if (!overlay && appAsk && !blocked && !morningDue) {
+  if (!overlay && appAsk && !blocked) {
     // What you called earlier stretches in this app, most used first.
     const used = { ...((mind.appLabels || {})[appAsk.app] || {}) }
     for (const t of (timeLogs || []).filter(t => t.via === 'app' && t.app === appAsk.app)) used[t.what || t.title] = (used[t.what || t.title] || 0) + 1
@@ -823,7 +827,7 @@ export function useMindWatch({
     const close = () => { try { localStorage.setItem('bloom_night_report', today) } catch {} setReportSeen(today) }
     overlay = <NightReport read={read} today={today} lastNight={lastNight} use={usage[today] || null} songs={music[today] || null} onClose={close} />
   }
-  if (!overlay && bodyAsk && !blocked && !morningDue && allowMood(bodyAsk.key)) {
+  if (!overlay && bodyAsk && !blocked && allowMood(bodyAsk.key)) {
     visibleMood = bodyAsk.key
     overlay = <PromptCheckIn key={bodyAsk.key} title="How are you, mind and body?" reason={bodyAsk.reason} pastAt={bodyAsk.aboutAt}
       testId="body-sheet" saveId="body-save" laterId="body-later" neverId="body-never" checkInProps={checkInProps}
@@ -832,7 +836,7 @@ export function useMindWatch({
   }
 
   // Looking after you comes last: after every question Bloom is already asking.
-  if (!overlay && careAsk && !blocked && !morningDue) {
+  if (!overlay && careAsk && !blocked) {
     const later = () => {
       // "Not yet" asks once more an hour on; the second time it is an answer.
       const again = `${careAsk.key}:later`
@@ -873,6 +877,17 @@ export function useMindWatch({
     activeMood.current = visibleMood
     markAnswered([`${moodOffer}:shown`])
   }, [visibleMood, moodOffer, markAnswered])
+  // The greeting never blocks the day or interrupts a check-in. Remember only
+  // that it was displayed on this device, not a health or activity outcome.
+  useEffect(() => {
+    if (!mind || overlay || blocked || (!forced && !autoMorning)) return
+    setMorningOpen(today)
+    setMorningSeen(today)
+    setForced(false)
+    try { localStorage.setItem(MORNING_SEEN, today) } catch {}
+  }, [mind, overlay, blocked, forced, autoMorning, today])
+  const morningCard = morningOpen === today ?
+    <MorningAffirmation dateKey={today} mantra={rules.mantra} onDismiss={() => setMorningOpen('')} /> : null
   const card = mind ? (<>
     {rules.care && <WeekCare week={careWeekView} today={today} />}
     <MindCard read={read} days={days} today={today} lastNight={lastNight} usualBed={usualBedOffset(nights)}
@@ -882,7 +897,7 @@ export function useMindWatch({
       onLastfm={(patch) => saveMind(m => ('lb' in patch ? { ...m, listenbrainz: { user: patch.lb } } : { ...m, lastfm: { ...(m.lastfm || {}), ...patch } }))}
       phases={mind.phases} fixes={mind.nightFix || {}} nights={nights} onNightFix={saveNightFix} onPhase={setPhase}
       onRules={(patch) => saveMind(m => ({ ...m, rules: { ...m.rules, ...patch } }))}
-      onMorning={() => setForced(true)} onGoodnight={() => setNightForced(true)}
+      onGoodnight={() => setNightForced(true)}
       liftLines={mind.liftLines} onLiftLines={(v) => saveMind(m => ({ ...m, liftLines: v }))} nextWake={upNext} />
   </>) : null
   // What the blob on Today needs to show its "Zzz" thought: the night that is due and how to start it.
@@ -910,7 +925,7 @@ export function useMindWatch({
     lb: mind.listenbrainz?.user || '', note: musicNote, sync: syncMusic,
     save: (lb) => saveMind(m => ({ ...m, listenbrainz: { user: lb } })),
   } : null
-  return { card, overlay, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, lateFacts, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
+  return { card, morningCard, overlay, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, lateFacts, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
 }
 
 // Open the card's own settings at one group ('ask' | 'night' | 'morning' |
@@ -1442,7 +1457,7 @@ const stateWord = (s) => STATE_WORDS[s] || STATE_WORDS.unknown
 // A reason, cut to chip length: the bracketed detail and lead-in words go (the full sentence is the chip's title).
 const shortWhy = (t) => String(t).replace(/\s*\([^)]*\)\s*$/, '').replace(/^You logged /, '').replace(/^Played /, '')
 
-function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = [], web = {}, webSource = null, onWebSource, music = {}, songTags = {}, songFeels = [], feelChoices = [], onTagSong, lastfm, musicNote, onSyncMusic, onLastfm, phases = {}, fixes = {}, nights = [], onNightFix, onPhase, onRules, onMorning, onGoodnight, liftLines = null, onLiftLines, nextWake = null }) {
+function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = [], web = {}, webSource = null, onWebSource, music = {}, songTags = {}, songFeels = [], feelChoices = [], onTagSong, lastfm, musicNote, onSyncMusic, onLastfm, phases = {}, fixes = {}, nights = [], onNightFix, onPhase, onRules, onGoodnight, liftLines = null, onLiftLines, nextWake = null }) {
   const [open, setOpen_] = useState(() => { try { return localStorage.getItem('bloom_mind_open') === '1' } catch { return false } })
   const setOpen = (v) => { setOpen_(v); try { localStorage.setItem('bloom_mind_open', v ? '1' : '0') } catch {} }
   const [settings, setSettings] = useState(false)
@@ -1562,7 +1577,7 @@ function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = []
 
           <div className="mind-foot">
             <button type="button" className="mind-ghost" data-testid="mind-details" aria-expanded={details} onClick={() => setDetails(v => !v)}>{details ? 'Less' : 'Details'}</button>
-            {details && <button type="button" className="mind-ghost" data-testid="mind-morning" onClick={onMorning}><InlineIcon id="sun" /> Good morning</button>}
+            {details && <details className="morning-read" data-testid="mind-morning"><summary className="mind-ghost"><InlineIcon id="sun" /> Morning affirmation</summary><p>{morningLine(today, rules.mantra)}</p></details>}
             {details && (!musicOn || !webSource) && <button type="button" className="mind-ghost" data-testid="music-connect" onClick={() => { setSettings(!musicOn ? 'music' : 'web') }}>＋ Connect {[!musicOn && 'music', !webSource && 'websites'].filter(Boolean).join(' · ')}</button>}
             {<button type="button" className="mind-ghost icon" data-testid="mind-settings" aria-label={settings ? 'Hide settings' : 'Settings'} aria-expanded={settings} onClick={() => setSettings(v => !v)}><InlineIcon id="settings" /> Settings</button>}
           </div>

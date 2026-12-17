@@ -5656,7 +5656,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         categories={categories} routines={routines} templates={taskTemplates} labelModel={labelModel}
         onSave={handleAdoptEdited} onSaveRecurring={addRecurringTask} onClose={()=>setImportRow(null)}
         title="Add to my schedule"/>}
-      {addingTask&&<AddItemModal onSaveNested={draft=>saveEditorNested({ id:draft.id },draft.day,draft)} presetDate={dateKey} presetTime={addPreset?.time||''} presetDur={addPreset?.dur||null} presetCat={addPreset?.cat||''} categories={categories} routines={routines} templates={taskTemplates} labelModel={labelModel} onSave={handleAdd} onSaveRecurring={addRecurringTask} clashCheck={clashNoteFor} onClose={()=>{ setAddingTask(false); setAddPreset(null) }} title="Add to Today"/>}
+      {addingTask&&<AddItemModal onSaveNested={draft=>saveEditorNested({ id:draft.id },draft.day,draft)} presetDate={dateKey} presetTime={addPreset?.time||''} presetDur={addPreset?.dur||null} presetCat={addPreset?.cat||''} categories={categories} routines={routines} templates={taskTemplates} onDeleteTemplate={deleteTaskTemplate} labelModel={labelModel} onSave={handleAdd} onSaveRecurring={addRecurringTask} clashCheck={clashNoteFor} onClose={()=>{ setAddingTask(false); setAddPreset(null) }} title="Add to Today"/>}
       {/* AI assistant: command → plan → confirm → apply. */}
       {pasterOpen&&<AiAssistant categories={categories} tasks={assistantTasks} initialView={pasterOpen}
         onView={v=>setPasterOpen(v)}

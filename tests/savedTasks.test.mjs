@@ -83,3 +83,25 @@ assert.deepEqual(alsoMatching(loose, 'groceries').map(t => t.id), ['c-y'])
 assert.deepEqual(alsoMatching(loose, '5:00'), [], 'the time on a label is not part of the name')
 assert.deepEqual(inboxShown([{ id: 'r', label: '9:50 AM — Lunch' }], 'lunch').map(t => t.id), ['r'])
 console.log('savedTasks search extras: ok')
+
+import { repeatSaveSuggestions, templateFromRepeat, savedTaskLook } from '../src/lib/savedTasks.js'
+const repeat = { id:'r-journal', label:'7:15 PM — Journal', cat:'writing', note:'Three lines', durationMins:10, freq:'daily', startDate:'2026-11-01', subtasks:[{ text:'Open notebook', done:true }] }
+const checked = { '2026-12-01_r-journal':true, '2026-12-03_r-journal':true, '2026-12-05_r-journal':true,
+  '2026-12-06_r-journal':false, '2026-12-07_r-journal~sub':true, '2026-12-20_r-journal':true, '2026-10-01_r-journal':true }
+const baseline = new Date(2026, 11, 9, 16)
+assert.deepEqual(repeatSaveSuggestions([repeat], checked, {}, [], baseline), [{ task:repeat, count:3, days:['2026-12-01','2026-12-03','2026-12-05'] }])
+assert.deepEqual(repeatSaveSuggestions([repeat], checked, { 'r-journal@2026-12-05':true }, [], baseline), [])
+assert.deepEqual(repeatSaveSuggestions([repeat], checked, {}, [{ text:'  jOuRnAl ' }], baseline), [])
+assert.deepEqual(repeatSaveSuggestions([repeat], checked, {}, [{ text:'Renamed', sourceRecurringId:'r-journal' }], baseline), [])
+assert.deepEqual(repeatSaveSuggestions([{...repeat, block:true}, {...repeat, endDate:'2026-12-07'}], checked, {}, [], baseline), [])
+assert.deepEqual(repeatSaveSuggestions([{...repeat, freq:'weekly', days:['tuesday']}], checked, {}, [], baseline), [])
+const suggestion = templateFromRepeat(repeat)
+assert.equal(suggestion.id, templateFromRepeat(repeat).id)
+assert.equal(suggestion.text, 'Journal')
+assert.equal(suggestion.description, 'Three lines')
+assert.equal(suggestion.durationMins, 10)
+assert.deepEqual(suggestion.subtasks, [{ text:'Open notebook' }])
+assert.equal('date' in suggestion || 'time' in suggestion || 'freq' in suggestion, false)
+assert.deepEqual(savedTaskLook(suggestion, [{ id:'writing', color:'#52AB78', icon:'book' }]), { color:'#52AB78', icon:'book' })
+assert.deepEqual(savedTaskLook({ ...suggestion, color:'#123456', icon:'pen' }, [{ id:'writing', color:'#52AB78', icon:'book' }]), { color:'#123456', icon:'pen' })
+console.log('savedTasks explicit repeat suggestions and category colors: ok')

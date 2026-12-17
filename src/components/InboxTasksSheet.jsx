@@ -5,11 +5,14 @@
 import { Icon, InlineIcon } from './IconPicker.jsx'
 import { iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
 import { durationLabel } from '../lib/durations.js'
+import { PickerRemoveButton, usePickerRemove } from './PickerRemove.jsx'
+import { inboxActions } from '../lib/inboxTasks.js'
 
 const FALLBACK = '#8899AA'
 
 // One task row. `actions` is whatever sits at its right-hand end.
-export function InboxTaskRow({ t, categories = [], onOpen, actions = null }) {
+export function InboxTaskRow({ t, categories = [], onOpen, actions = null, onRemove = null }) {
+  const control = usePickerRemove(!!onRemove)
   const ids = (Array.isArray(t.cats) && t.cats.length) ? t.cats : (t.cat ? [t.cat] : [])
   const labels = ids.map(id => categories.find(c => c.id === id)).filter(Boolean)
   const accent = t.color || labels[0]?.color || FALLBACK
@@ -24,7 +27,7 @@ export function InboxTaskRow({ t, categories = [], onOpen, actions = null }) {
   ].filter(Boolean).join(' · ')
   return (
     <div data-testid="inbox-task" data-taken-off={t.takenOff ? 'true' : undefined} style={{ display:'flex', alignItems:'center', gap:10, padding:'10px 0', borderTop:'1px solid #F1EDF2' }}>
-      <button type="button" onClick={() => onOpen(t)} aria-label={`Schedule ${t.text || 'task'}`}
+      <button type="button" {...control.buttonProps} onClick={e => { if (control.allow(e)) onOpen(t) }} aria-label={`Schedule ${t.text || 'task'}`}
         style={{ flex:1, minWidth:0, display:'flex', alignItems:'center', gap:10, border:'none', background:'none', padding:0, cursor:'pointer', textAlign:'left', fontFamily:'DM Sans,sans-serif' }}>
         <span style={{ width:32, height:32, borderRadius:10, flexShrink:0, background:accent, display:'flex', alignItems:'center', justifyContent:'center' }}>
           {icon
@@ -36,6 +39,7 @@ export function InboxTaskRow({ t, categories = [], onOpen, actions = null }) {
           {meta && <span style={{ display:'block', fontSize:11, color:'var(--muted)', marginTop:1 }}>{meta}</span>}
         </span>
       </button>
+      {onRemove && <PickerRemoveButton control={control} label={t.text || 'task'} onRemove={onRemove} verb={t.takenOff ? 'Clear' : 'Remove'} />}
       {actions}
     </div>
   )
@@ -63,11 +67,11 @@ export default function InboxTasksSheet({ tasks = [], categories = [], onPick, o
             style={{ marginLeft:'auto', width:30, height:30, borderRadius:'50%', border:'none', background:'#F1F2F5', color:'var(--muted)', fontSize:14, cursor:'pointer' }}>✕</button>
         </div>
         <div style={{ fontSize:12, color:'var(--muted)', marginBottom:8 }}>
-          {tasks.length ? 'Tap a task to give it a day and time.' : ''}
+          {tasks.length ? 'Tap to schedule. Hold for removal options.' : ''}
         </div>
         {tasks.length === 0 ? <InboxEmpty /> : tasks.map(t => (
           <InboxTaskRow key={t.id} t={t} categories={categories} onOpen={onPick}
-            actions={<span aria-hidden="true" style={{ color:'#B8BEC8', fontSize:16, flexShrink:0 }}>›</span>} />
+            onRemove={() => inboxActions().removeFromPicker(t.id)} />
         ))}
       </div>
     </div>

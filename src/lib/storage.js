@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { merge3 } from './merge3.js'
 import {
   ready as offlineReady, cacheRead, cacheWrite, cacheClear,
-  enqueue, hasPending, isOnline, noteFailure, noteSuccess, isAuthError, requestReauth,
+  enqueue, hasPending, isOnline, isBrowserOnline, noteFailure, noteSuccess, isAuthError, requestReauth,
   registerReplay, registerProbe, setActiveUid, flush as flushOutbox,
 } from './offline.js'
 
@@ -1009,6 +1009,86 @@ export const setChangeHistory = v  => dbSet('change_history', v)
 export const getTaskTemplates = () => dbGet('task_templates').then(v => Array.isArray(v) ? v : [])
 export const setTaskTemplates = (v, prev) => dbMergeSet('task_templates', v, prev)
 
+// Automatically generated presets live in separate owner-scoped kv rows.
+// The existing task_templates array and all user-created presets stay untouched.
+const AUTO_SAVED_PREFIX = 'saved-repeat:'
+const AUTO_SAVED_LOCAL = 'repeat_saved_rows'
+const repeatPayload = (source, template) => ({ source, status: template ? 'saved' : 'dismissed', ...(template ? { template } : {}) })
+const repeatCloudRow = (owner, value) => ({ user_id:owner, key:AUTO_SAVED_PREFIX + value.source, value, updated_at:new Date().toISOString() })
+const checkRepeatWrite = () => {
+  if (USE_SUPABASE && (!kvUid || !isOnline() || !isBrowserOnline())) throw new Error('Connect to save changes to this repeating task.')
+  return kvUid
+}
+const localRepeatRows = () => {
+  const raw = localStorage.getItem('vivian_' + AUTO_SAVED_LOCAL)
+  return raw ? JSON.parse(raw) : []
+}
+const saveLocalRepeatRows = rows => localStorage.setItem('vivian_' + AUTO_SAVED_LOCAL, JSON.stringify(rows))
+export async function getSavedRepeats() {
+  if (!USE_SUPABASE) return localRepeatRows()
+  if (!kvUid || !isOnline() || !isBrowserOnline()) return null
+  const owner = kvUid
+  const { data, error } = await supabase.from('kv_store').select('value')
+    .eq('user_id', owner).like('key', AUTO_SAVED_PREFIX + '%')
+  if (owner !== kvUid) return null
+  if (error) throw failed('Could not read saved repeating tasks', error)
+  return (data || []).map(r => r.value).filter(v => v?.source && (v.status === 'saved' || v.status === 'dismissed'))
+}
+export async function confirmedRepeatChecks(candidates) {
+  const owner = checkRepeatWrite()
+  if (!USE_SUPABASE) return candidates
+  const confirmed = new Set()
+  const keys = candidates.flatMap(({ task, days }) => days.map(day => day + '_' + task.id))
+  for (let i = 0; i < keys.length; i += 100) {
+    const { data, error } = await supabase.from('task_completions').select('storage_key,done')
+      .eq('user_id', owner).in('storage_key', keys.slice(i, i + 100))
+    if (owner !== kvUid) return []
+    if (error) throw failed('Could not confirm the repeating task checkmarks', error)
+    for (const row of data || []) if (row.done === true) confirmed.add(row.storage_key)
+  }
+  return candidates.filter(({ task, days }) => days.filter(day => confirmed.has(day + '_' + task.id)).length >= 3)
+}
+export async function insertSavedRepeat(templates) {
+  const owner = checkRepeatWrite()
+  const values = templates.map(t => repeatPayload(t.sourceRecurringId, t))
+  if (!USE_SUPABASE) {
+    const before = localRepeatRows()
+    const existing = new Set(before.map(r => r.source))
+    saveLocalRepeatRows([...before, ...values.filter(v => !existing.has(v.source))])
+    return
+  }
+  const { error } = await supabase.from('kv_store').upsert(values.map(v => repeatCloudRow(owner, v)), {
+    onConflict:'user_id,key', ignoreDuplicates:true,
+  })
+  if (error) throw failed('Could not save repeating tasks', error)
+}
+export async function suppressSavedRepeat(source) {
+  const owner = checkRepeatWrite()
+  const value = repeatPayload(source, null)
+  if (!USE_SUPABASE) {
+    saveLocalRepeatRows([...localRepeatRows().filter(r => r.source !== source), value])
+    return value
+  }
+  const { error } = await supabase.from('kv_store').upsert(repeatCloudRow(owner, value), { onConflict:'user_id,key' })
+  if (error) throw failed('Could not remove the saved repeating task', error)
+  return owner === kvUid ? value : null
+}
+export async function updateSavedRepeat(source, template) {
+  const owner = checkRepeatWrite()
+  const value = repeatPayload(source, template)
+  if (!USE_SUPABASE) {
+    const before = localRepeatRows()
+    if (!before.some(r => r.source === source && r.status === 'saved')) return null
+    saveLocalRepeatRows(before.map(r => r.source === source ? value : r))
+    return value
+  }
+  const { data, error } = await supabase.from('kv_store')
+    .update({ value, updated_at:new Date().toISOString() })
+    .eq('user_id', owner).eq('key', AUTO_SAVED_PREFIX + source).eq('value->>status', 'saved').select('value').maybeSingle()
+  if (error) throw failed('Could not update the saved repeating task', error)
+  return owner === kvUid ? data?.value || null : null
+}
+
 // ── Label meta (record-folder links + custom task fields) ───────
 // The extras that turn a plain label into a record label: which tracker
 // folders it files into, and the fields it adds to the add-task sheet. Keyed by
@@ -1521,6 +1601,26 @@ async function deleteCommitmentUnrecorded(id) {
   await lsMutate('commitments', all => all.filter(c => c.id !== id), [])
 }
 
+// A picker is a snapshot. Never delete a task another device just scheduled
+// or finished. Check this in the DELETE itself, not before an unguarded write.
+async function deleteInboxCommitmentUnrecorded(id) {
+  const changed = () => new Error('This task is no longer in Inbox.')
+  if (USE_SUPABASE) {
+    // Do not turn this into an unconditional queued delete when offline.
+    const { data, error } = await supabase.from('commitments').delete()
+      .eq('id', id).is('date', null).eq('done', false).select('id')
+    if (error) throw failed('Failed to remove Inbox task', error)
+    if (!data?.length) throw changed()
+    await mirrorRemove('commitments', id)
+    return
+  }
+  await lsMutate('commitments', all => {
+    const row = all.find(c => c.id === id)
+    if (!row || row.date || row.done) throw changed()
+    return all.filter(c => c.id !== id)
+  }, [])
+}
+
 // ── Vacations / time-off blocks ──────────────────────────────────
 function vacationFromDb(row) {
   return { id: row.id, label: row.label, startDate: row.start_date, endDate: row.end_date }
@@ -1869,6 +1969,7 @@ function recordedChange(table, run, removes = false) {
 export const addCommitment    = recordedAdd('commitments', addCommitmentUnrecorded)
 export const updateCommitment = recordedChange('commitments', updateCommitmentUnrecorded)
 export const deleteCommitment = recordedChange('commitments', deleteCommitmentUnrecorded, true)
+export const deleteInboxCommitment = recordedChange('commitments', deleteInboxCommitmentUnrecorded, true)
 export const addVacation      = recordedAdd('vacations', addVacationUnrecorded)
 export const deleteVacation   = recordedChange('vacations', deleteVacationUnrecorded, true)
 export const addEvent         = recordedAdd('events', addEventUnrecorded)

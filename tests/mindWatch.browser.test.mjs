@@ -10,6 +10,7 @@
 
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
+import { morningLine } from '../src/lib/morningWords.js'
 import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
@@ -28,20 +29,24 @@ const ok = (n, c, x='') => { if (c) { pass++; console.log('  ok  ', n) } else { 
 const SHOTS = process.env.SHOTS || ''
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` }).catch(() => {}) }
 
-async function open({ query = '', lateNight = true } = {}) {
+async function open({ query = '', lateNight = true, justGreeting = false } = {}) {
   const ctx = await browser.newContext({ viewport:{ width: 390, height: 844 }, deviceScaleFactor: SHOTS ? 2 : 1, serviceWorkers: 'block' })
   const page = await ctx.newPage()
   page.on('pageerror', e => { fail++; console.log('  FAIL page error:', e.message) })
   await page.clock.install({ time: new Date(2026, 11, 7, 9, 0) })
   await page.goto(`http://localhost:4193${BASE}`, { waitUntil:'networkidle' })
-  await page.evaluate(({ lateNight }) => {
+  await page.evaluate(({ lateNight, justGreeting }) => {
     const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
     const t = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime()
     set('commitments', []); set('commitment_meta', {}); set('recurring_exceptions', {}); set('completions', {})
     set('recurring_tasks_v2', [{ id: 'r-mcat', label: '07:00 — MCAT practice', days: [], startDate: '2026-12-06' }])
     set('recurring_meta', { 'r-mcat': { freq: 'daily', durationMins: 30 } })
     set('wellness_checkins', []); set('wellness_episodes', [])
-    set('wellness_mind', { since: t(1, 0), nights: { '2026-12-06': { reasons: ['energy'], rested: 'fine', at: t(7, 8) } } })
+    set('wellness_mind', {
+      since: t(1, 0), nights: { '2026-12-06': { reasons: ['energy'], rested: 'fine', at: t(7, 8) } },
+      ...(justGreeting ? { rules: { morning: true, askCheckins: false, askMissed: false, askLateNights: false, askApps: false, askBody: false, care: false, goodnight: false, mantra: 'I can take the next step.' },
+        mornings: { '2026-12-06': { at: t(6, 9), done: true } } } : {}),
+    })
     // Include an already-recorded morning visit so the wake time precedes
     // the app's first clock tick, regardless of how long boot takes.
     const visits = lateNight
@@ -51,30 +56,55 @@ async function open({ query = '', lateNight = true } = {}) {
     const presence = { seen, handled: 'gap-' + Math.floor(seen / 60000), handledAt: seen, visits }
     localStorage.setItem('bloom_presence', JSON.stringify(presence))
     set('wellness_presence', presence)
-  }, { lateNight })
+  }, { lateNight, justGreeting })
   await page.goto(`http://localhost:4193${BASE}${query}`, { waitUntil:'networkidle' }); await page.waitForTimeout(1500)
   return { ctx, page }
 }
 const read = (page, k) => page.evaluate((k) => JSON.parse(localStorage.getItem('vivian_' + k) || 'null'), k)
 
-console.log('\n— you’re up: good morning —')
+console.log('\n— you’re up: the morning affirmation —')
 {
-  const { ctx, page } = await open()
-  const ask = page.getByTestId('morning-prompt')
-  ok('Bloom says good morning', await ask.isVisible() && /Good morning/.test(await ask.innerText()), await page.locator('body').innerText().then(t => t.slice(0, 200)))
-  const line = (await page.getByTestId('morning-line').innerText()).trim()
-  ok('with one line for the day, no timer and no session', line.length > 5 && !/minutes|mantra/i.test(await ask.innerText()) && await page.getByTestId('morning-begin').count() === 0, line)
-  await shot(page, '1-morning-prompt')
-  await page.getByTestId('morning-ok').click(); await page.waitForTimeout(400)
-  ok('it closes and is remembered', (await read(page, 'wellness_mind'))?.mornings?.['2026-12-07']?.done === true, JSON.stringify((await read(page, 'wellness_mind'))?.mornings))
-  ok('not offered twice in a morning', !(await ask.isVisible()))
+  const { ctx, page } = await open({ justGreeting: true, lateNight: false })
+  const greeting = page.getByTestId('morning-affirmation')
+  ok('Bloom shows the affirmation in the date-based rotation', await greeting.isVisible() &&
+    await greeting.getByTestId('morning-line').innerText() === morningLine('2026-12-07', 'I can take the next step.'))
+  ok('the greeting is inline, with no timer, audio, modal, or confirmation step',
+    await greeting.getAttribute('role') === null &&
+    await page.getByTestId('morning-time').count() === 0 &&
+    await page.getByTestId('morning-session').count() === 0 &&
+    await greeting.getByRole('button').count() === 1)
+  await shot(page, '1-morning-affirmation')
+  await page.reload({ waitUntil: 'networkidle' })
+  await page.waitForTimeout(500)
+  ok('it is not shown a second time on reload, even without a dismiss', !(await greeting.isVisible()))
+  const saved = await read(page, 'wellness_mind')
+  ok('existing session history stays intact, with no new session or check-in',
+    saved?.mornings?.['2026-12-06']?.done === true && !saved?.mornings?.['2026-12-07'] &&
+    (await read(page, 'wellness_checkins')).length === 0)
+  ok('no sideways scroll at phone width', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
   await ctx.close()
+}
+
+console.log('\n— an old notification opens the affirmation once —')
+{
+  const { ctx, page } = await open({ query: '?morning=1', lateNight: false, justGreeting: true })
+  const greeting = page.getByTestId('morning-affirmation')
+  ok('the old ?morning=1 link still shows the greeting', await greeting.isVisible() && !new URL(page.url()).searchParams.has('morning'))
+  await greeting.getByRole('button', { name: 'Dismiss morning affirmation' }).click()
+  ok('the greeting can be dismissed without a record', !(await greeting.isVisible()))
+  await page.reload({ waitUntil: 'networkidle' })
+  ok('the notification does not reopen on reload', !(await greeting.isVisible()))
+  await ctx.close()
+}
+if (process.env.MORNING_ONLY) {
+  await browser.close(); server.close()
+  console.log(`Morning affirmation: ${pass} passed, ${fail} failed`)
+  process.exit(fail ? 1 : 0)
 }
 
 console.log('\n— the late night, then what was missed —')
 {
   const { ctx, page } = await open()
-  await page.getByTestId('morning-ok').click(); await page.waitForTimeout(400)
   const night = page.getByTestId('night-sheet')
   ok('opens the regular check-in with brief context', await night.isVisible() && /Last night/i.test(await night.innerText()) && /3:05 AM/.test(await night.innerText()))
   ok('shows the five clouds and condition picker', await night.locator('.rail-moodpick').count() === 5 && await night.getByTestId('fx-part').isVisible())
@@ -147,7 +177,7 @@ console.log('\n— the late night, then what was missed —')
   ok('the card is in Informatics', await card.isVisible(), await page.locator('body').innerText().then(t => t.slice(0, 300)))
   await card.locator('.mind-card-head').click(); await page.waitForTimeout(300)
   ok('opened, it leads with the read in two words', /Running low|Running high|Mixed signals|High and low at once/.test(await page.getByTestId('mind-pick').innerText()), await page.getByTestId('mind-pick').innerText())
-  ok('opened, it is the read, the beads and five dots: no tiles, no settings', (await card.locator('.mind-tile').count()) === 0 && (await card.locator('.mind-name-dot').count()) === 5 && !/Not connected|Not arriving|Morning session/.test(await card.innerText()), await card.innerText())
+  ok('opened, it is the read, the beads and five dots: no tiles, no settings', (await card.locator('.mind-tile').count()) === 0 && (await card.locator('.mind-name-dot').count()) === 5 && !/Not connected|Not arriving|Morning affirmation/.test(await card.innerText()), await card.innerText())
   await shot(page, '5-read-card')
   await page.getByTestId('mind-details').click(); await page.waitForTimeout(200)
   ok('details are one tap away: four numbers at most', (await card.locator('.mind-tile').count()) >= 1 && (await card.locator('.mind-tile').count()) <= 4)
@@ -175,7 +205,7 @@ console.log('\n— the late night, then what was missed —')
   await page.getByTestId('mind-settings').click(); await page.waitForTimeout(200)
   ok('settings open as short groups, nothing long showing', (await page.getByTestId('mind-settings-panel').locator('textarea').count()) === 0 && await page.getByTestId('ms-ask').isVisible())
   await page.getByTestId('ms-morning').click(); await page.waitForTimeout(200)
-  ok('her own line can be changed', /I am grateful to pursue knowledge/.test(await page.getByTestId('mind-settings-panel').locator('textarea').inputValue()))
+  ok('the mantra can be changed', /I am grateful to pursue knowledge/.test(await page.getByTestId('mind-settings-panel').locator('textarea').inputValue()))
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   ok('no sideways scroll at phone width', wide <= 0, `${wide}px`)
   await ctx.close()
@@ -184,7 +214,6 @@ console.log('\n— the late night, then what was missed —')
 console.log('\n— an ordinary night asks nothing —')
 {
   const { ctx, page } = await open({ lateNight: false })
-  await page.getByTestId('morning-ok').click(); await page.waitForTimeout(400)
   ok('no late-night question', !(await page.getByTestId('night-sheet').isVisible()))
   ok('still asks about the MCAT', await page.getByTestId('miss-sheet').isVisible())
   await page.getByTestId('feeling-later').click(); await page.waitForTimeout(300)
@@ -208,13 +237,6 @@ console.log('\n— an ordinary night asks nothing —')
   await sheet.locator('.rail-log').click(); await page.waitForTimeout(400)
   const cis = await read(page, 'wellness_checkins')
   ok('it logs with the feeling', cis.length === 1 && cis[0].mood === 5 && cis[0].emotions[0] === 'pride', JSON.stringify(cis))
-  await ctx.close()
-}
-
-console.log('\n— the notification opens good morning —')
-{
-  const { ctx, page } = await open({ query: '?morning=1', lateNight: false })
-  ok('?morning=1 offers it straight away', await page.getByTestId('morning-prompt').isVisible())
   await ctx.close()
 }
 
@@ -285,7 +307,6 @@ console.log('\n— what you were listening to —')
       tr('Phoebe', 'Funeral', 6, 23, 0), ...(late ? [tr('Lorde', 'Liability', 7, 3, 0)] : []),
     ].sort((a, b) => b.listened_at - a.listened_at) : [] } }) })
   })
-  await page.getByTestId('morning-ok').click().catch(() => {}); await page.waitForTimeout(300)
   for (let i = 0; i < 4 && await page.locator('.mind-scrim').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').first().click(); await page.waitForTimeout(300) }
   await page.evaluate(() => localStorage.setItem('bloom_insights_view2', 'state')); await page.locator('.nav-btn', { hasText: 'Insights' }).first().dispatchEvent('click'); await page.waitForTimeout(600)
   const tabs = await page.locator('.in-views .seg-btn').evaluateAll(bs => bs.map(b => { const r = b.getBoundingClientRect(), t = b.querySelector('span').getBoundingClientRect(); return { l: r.left, r: r.right, tl: t.left, tr: t.right } }))

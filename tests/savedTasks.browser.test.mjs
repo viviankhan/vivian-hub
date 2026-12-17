@@ -13,7 +13,7 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, {'Content-Type': TYPES[extname(file)] || 'application/octet-stream'}); res.end(readFileSync(file))
 })
 await new Promise(r => server.listen(4190, r))
-const browser = await chromium.launch()
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, args: ['--no-sandbox'] } : {})
 let pass = 0, fail = 0
 const ok = (n, c, x='') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, x) } }
 const ctx = await browser.newContext({ viewport:{width:430,height:1000}, serviceWorkers:'block' })
@@ -66,6 +66,16 @@ const tpls = JSON.parse(await page.evaluate(() => localStorage.getItem('vivian_t
 ok('it is saved, with no day or time', tpls.length === 3 && tpls.some(t => t.text === 'Water the plants' && !t.date && !t.time), JSON.stringify(tpls))
 const after = await page.$$eval('[data-testid="saved-row"] .saved-name', e => e.map(x => x.textContent))
 ok('the sheet comes back with it in the list', after.includes('Water the plants'), JSON.stringify(after))
+const actions = page.getByRole('button', { name:'Actions for Bus ride', exact:true })
+await actions.focus()
+await page.keyboard.press('Enter')
+const remove = page.getByRole('button', { name:'Remove Bus ride', exact:true })
+ok('keyboard opens the same safe remove action without navigating to the scheduler', await remove.isVisible() && !await scheduler.isVisible())
+page.once('dialog', d => d.accept())
+await page.keyboard.press('Enter')
+ok('removing the template keeps the already scheduled copy', !(await page.getByTestId('saved-row').filter({hasText:'Bus ride'}).count()) &&
+  (await stored()).some(c => c.id === bus?.id))
+
 await page.getByRole('button', { name: 'Close', exact: true }).click()
 await page.locator('[data-task-row="c-move"]').getByRole('button', { name: 'Task actions' }).click()
 await page.getByRole('button', { name: 'Reschedule', exact: true }).click()

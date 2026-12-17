@@ -95,6 +95,18 @@ export function inboxActions() {
     },
     done: (t) => isOff(t) ? settleOff(find(t.id) || t, e => offActions.done?.(e)) : actions.done?.(t),
     remove: (id) => isOff(id) ? settleOff(find(id), e => offActions.dismiss?.(e)) : actions.remove?.(id),
+    removeFromPicker: async (id) => {
+      const item = isOff(id) ? find(id) : tasks.find(t => t.id === id)
+      if (!item) return false
+      const name = item.text || 'this task'
+      if (isOff(id)) {
+        if (!offActions.dismiss || !window.confirm('Clear “' + name + '” from Inbox? Its repeating schedule stays.')) return false
+        settleOff(item, offActions.dismiss)
+        return true
+      }
+      if (!actions.removeFromPicker || !window.confirm('Delete “' + name + '” from Inbox? Saved history stays.')) return false
+      return actions.removeFromPicker(id)
+    },
     putBack: (t) => settleOff(find(t?.id) || t, e => offActions.putBack?.(e)),
   }
 }

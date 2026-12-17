@@ -21,7 +21,7 @@ let pass = 0, fail = 0
 const ok = (n, c, x='') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, x) } }
 const SHOTS = process.env.SHOTS
 
-const ctx = await browser.newContext({ viewport:{ width:390, height:844 }, serviceWorkers: 'block' })
+const ctx = await browser.newContext({ viewport:{ width:390, height:844 }, hasTouch:true, serviceWorkers: 'block' })
 const page = await ctx.newPage()
 const errors = []; page.on('pageerror', e => errors.push(String(e)))
 await page.clock.install({ time: new Date(2026, 10, 4, 9, 0) })       // Wed 4 Nov 2026
@@ -60,7 +60,7 @@ console.log('\n— the first bubble in the add sheet —')
     })
   }
   ok('quick presets wrap inside the card with 44px targets and no horizontal overflow', await presets.evaluate(inBounds))
-  const longPreset = presets.getByRole('button', {name:/unusually long task preset/})
+  const longPreset = presets.getByTitle('Write an unusually long task preset name for the narrow screen', {exact:true})
   ok('extra presets stay behind a labeled button', await longPreset.count() === 0)
   await showAll.click()
   ok('expansion reveals even long presets without a horizontal scroll strip', await longPreset.isVisible() && await presets.evaluate(inBounds))
@@ -115,6 +115,55 @@ console.log('\n— clearing a date sends a task to the inbox —')
   ok('the bubble counts it', /Inbox tasks\s*1/.test((await page.getByTestId('inbox-bubble').innerText()).replace(/\n/g, ' ')))
 }
 
+console.log('remove without opening a task')
+{
+  const cdp = await ctx.newCDPSession(page)
+  const touch = async (target, drag = false) => {
+    await target.scrollIntoViewIfNeeded()
+    const b = await target.boundingBox()
+    const x = b.x + b.width / 2, y = b.y + b.height / 2
+    await cdp.send('Input.dispatchTouchEvent', { type:'touchStart', touchPoints:[{ x, y }] })
+    if (drag) await cdp.send('Input.dispatchTouchEvent', { type:'touchMove', touchPoints:[{ x, y:y-30 }] })
+    await page.waitForTimeout(600)
+    await cdp.send('Input.dispatchTouchEvent', { type:'touchEnd', touchPoints:[] })
+  }
+  const before = (await store('commitments')).length
+  await touch(page.getByTitle('Tidy up', {exact:true}))
+  const removePreset = page.getByRole('button', {name:'Remove Tidy up', exact:true})
+  ok('holding a preset reveals its X without applying it', await removePreset.isVisible() && !(await page.getByPlaceholder("What's happening?").inputValue()))
+  page.once('dialog', d => d.accept())
+  await removePreset.click()
+  ok('deleting a preset leaves tasks on days and in Inbox alone', !(await store('task_templates')).some(x => x.id === 'tpl-2') && (await store('commitments')).length === before)
+  await page.getByTestId('inbox-bubble').click()
+  const menu = page.getByRole('dialog', { name:'Inbox tasks' })
+  const taskButton = menu.getByRole('button', { name:'Schedule Already dated' })
+  await touch(taskButton, true)
+  ok('moving a finger cancels a pending hold', await menu.getByRole('button', { name:'Remove Already dated', exact:true }).count() === 0)
+  await touch(taskButton)
+  const removeTask = menu.getByRole('button', { name:'Remove Already dated', exact:true })
+  ok('holding an Inbox row reveals its X without scheduling it', await removeTask.isVisible() && await page.getByTestId('task-schedule').count() === 0)
+  page.once('dialog', d => d.dismiss())
+  await removeTask.click()
+  ok('cancel leaves the Inbox task intact', !!await task('c-4'))
+  const externallySetDate = date => page.evaluate(date => {
+    const key = 'vivian_commitments'
+    const rows = JSON.parse(localStorage.getItem(key))
+    localStorage.setItem(key, JSON.stringify(rows.map(r => r.id === 'c-4' ? { ...r, date } : r)))
+  }, date)
+  await externallySetDate('2026-11-05')
+  const declineMessages = []
+  const acceptOrRecord = async d => { if (d.type() === 'confirm') await d.accept(); else { declineMessages.push(d.message()); await d.dismiss() } }
+  page.on('dialog', acceptOrRecord)
+  await removeTask.click()
+  await page.waitForTimeout(100)
+  page.off('dialog', acceptOrRecord)
+  ok('a stale picker cannot delete a task since scheduled elsewhere', (await task('c-4'))?.date === '2026-11-05' && declineMessages.length === 1 && await menu.isVisible())
+  await externallySetDate(null)
+  page.once('dialog', d => d.accept())
+  await removeTask.click()
+  ok('confirm deletes just that Inbox task while keeping the picker open', await menu.isVisible() && !(await task('c-4')) && (await store('commitments')).length === before - 1)
+  await menu.getByRole('button', {name:'Close',exact:true}).click()
+}
 ok('no page errors', errors.length === 0, errors.join('\n'))
 console.log(`\n${pass} passed, ${fail} failed`)
 await browser.close(); server.close()

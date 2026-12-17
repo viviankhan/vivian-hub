@@ -1,20 +1,15 @@
-// src/components/MorningSession.jsx
-// ─────────────────────────────────────────────────────────────
-// Good morning: when Bloom sees you're up, one short card with the day's
-// affirmation (lib/morningWords.js) and a button to get on with the day.
-// It replaced the ten-minute mantra session (Vivian, Dec 17: "Cut it").
-// ─────────────────────────────────────────────────────────────
+// A greeting, not a timed session. Keep the date-based rotation and the user's line.
 import { morningLine } from '../lib/morningWords.js'
 
-export function MorningPrompt({ dateKey, mantra = '', onClose }) {
+export default function MorningAffirmation({ dateKey, mantra, onDismiss }) {
   return (
-    <div className="mind-scrim">
-      <div className="mind-sheet morning-ask" role="dialog" aria-label="Good morning" data-testid="morning-prompt">
-        <div className="morning-sun" aria-hidden="true" />
-        <div className="mind-title">Good morning.</div>
-        <div className="mind-sub morning-line" data-testid="morning-line">{morningLine(dateKey, mantra)}</div>
-        <button type="button" className="rail-log" data-testid="morning-ok" onClick={onClose}>Start the day</button>
+    <aside className="morning-greeting" aria-label="Good morning" data-testid="morning-affirmation">
+      <div className="morning-greeting-sun" aria-hidden="true" />
+      <div>
+        <p className="morning-greeting-title">Good morning.</p>
+        <p className="morning-greeting-line" data-testid="morning-line">{morningLine(dateKey, mantra)}</p>
       </div>
-    </div>
+      <button type="button" aria-label="Dismiss morning affirmation" onClick={onDismiss}>×</button>
+    </aside>
   )
 }

@@ -26,16 +26,45 @@
 // opens the editor to fix its name, length or anything else.
 // ─────────────────────────────────────────────────────────────
 import { useState } from 'react'
+import { iconColorOn } from '../lib/glyphs.jsx'
 import { Icon, InlineIcon } from './IconPicker.jsx'
 import TaskSchedule from './TaskSchedule.jsx'
 import useVisibleViewport from './useVisibleViewport.js'
 import { TemplateEditor } from './TaskMenu.jsx'
-import { savedFolders, savedGroups, inboxShown, alsoMatching, SEARCH_AT } from '../lib/savedTasks.js'
+import { PickerRemoveButton, usePickerRemove } from './PickerRemove.jsx'
+import { inboxActions } from '../lib/inboxTasks.js'
+import { savedFolders, savedGroups, inboxShown, alsoMatching, SEARCH_AT, savedTaskLook, taskName } from '../lib/savedTasks.js'
 
 const durText = (m) => (!m ? '' : m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${Math.floor(m / 60)}h`)
 
 // The two folders that aren't named by you: the Inbox, and saved tasks only.
 const INBOX = '\u0000inbox', SAVED = '\u0000saved'
+
+function SavedBadge({ item, categories }) {
+  const look = savedTaskLook(item, categories)
+  const fg = iconColorOn(look.color)
+  return <span className="saved-ico" style={{ background: look.color, color: fg }}>{look.icon ? <Icon value={look.icon} size={16} color={fg} /> : (taskName(item) || '?').slice(0, 1).toUpperCase()}</span>
+}
+
+function SavedRow({ kind, item, where = '', onPick, onDelete, categories }) {
+  const title = item.text || item.title || 'Task'
+  const remove = kind === 'tpl' && onDelete
+    ? () => {
+      if (window.confirm('Remove “' + title + '” from Saved tasks? Anything already scheduled stays.')) onDelete(item.id)
+    }
+    : kind === 'inbox' ? () => inboxActions().removeFromPicker(item.id) : null
+  const control = usePickerRemove(!!remove)
+  return <div className="picker-saved-wrap">
+    <button type="button" {...control.buttonProps} className={'saved-row ' + (control.buttonProps.className || '')}
+      data-testid="saved-row" onClick={e => { if (control.allow(e)) onPick(kind, item) }}>
+      <SavedBadge item={item} categories={categories} />
+      <span className="saved-name">{item.text || item.title}</span>
+      {where ? <span className="saved-where" data-testid="saved-where">{where}</span> : null}
+      {(item.durationMins || item._dur) ? <span className="saved-dur">{durText(item.durationMins || item._dur)}</span> : null}
+    </button>
+    {remove && <PickerRemoveButton control={control} label={title} onRemove={remove} verb={item.takenOff ? 'Clear' : 'Remove'} />}
+  </div>
+}
 
 export default function SavedTasks({ templates = [], unscheduled = [], afterWork = [], inbox = [], onPlaceTemplate, onSchedule, onScheduleInbox = null, onInboxDone = null, onUpdate = null, onDelete = null, onAdd = null, categories = [], initialDate, onClose }) {
   const [pick, setPick] = useState(null)        // { kind: 'tpl'|'task'|'inbox', item }
@@ -72,25 +101,18 @@ export default function SavedTasks({ templates = [], unscheduled = [], afterWork
   }
   const finish = () => { if (pick?.kind === 'inbox' && onInboxDone) { onInboxDone(pick.item); setPick(null) } }
   const name = pick ? (pick.item.text || pick.item.title || 'Task') : ''
-  const fileIn = (f) => {
+  const fileIn = async (f) => {
     const typed = (f || '').trim()
     const clean = folders.find(x => x.toLowerCase() === typed.toLowerCase()) || typed   // "lab" joins "Lab"
-    if (onUpdate) onUpdate(pick.item.id, { folder: clean || null })
+    if (onUpdate && await onUpdate(pick.item.id, { folder: clean || null }) === false) return
     setPick({ ...pick, item: { ...pick.item, folder: clean || null } })
     setFiling(false); setNewFolder('')
   }
-  const remove = () => {
+  const remove = async () => {
     if (!onDelete || !window.confirm(`Remove “${name}” from your saved tasks? Anything already on your days stays.`)) return
-    onDelete(pick.item.id); setPick(null)
+    if (await onDelete(pick.item.id) !== false) setPick(null)
   }
-  const Row = ({ kind, item, where = '' }) => (
-    <button type="button" className="saved-row" data-testid="saved-row" onClick={() => { setPick({ kind, item }); setFiling(false) }}>
-      <span className="saved-ico" style={{ background: item.color || '#C9D3DE' }}>{item.icon ? <Icon value={item.icon} size={16} color="#fff" /> : (item.text || item.title || '?').slice(0, 1).toUpperCase()}</span>
-      <span className="saved-name">{item.text || item.title}</span>
-      {where ? <span className="saved-where" data-testid="saved-where">{where}</span> : null}
-      {(item.durationMins || item._dur) ? <span className="saved-dur">{durText(item.durationMins || item._dur)}</span> : null}
-    </button>
-  )
+  const pickRow = (kind, item) => { setPick({ kind, item }); setFiling(false) }
   // Folder headings show when the list mixes folders: everything, or a search.
   const headed = !shown || !!query
   // A new saved task made while one of your folders is open goes in it.
@@ -104,7 +126,7 @@ export default function SavedTasks({ templates = [], unscheduled = [], afterWork
   // Editing a saved task: saving changes it and goes back to that task.
   if (editing) return (
     <TemplateEditor existing={editing} categories={categories}
-      onSave={tpl => { const next = { ...tpl, folder: editing.folder ?? null }; onUpdate(editing.id, next); setPick({ kind: 'tpl', item: { ...editing, ...next } }) }}
+      onSave={async tpl => { const next = { ...tpl, folder: editing.folder ?? null }; if (await onUpdate(editing.id, next) === false) return false; setPick({ kind: 'tpl', item: { ...editing, ...next } }); return true }}
       onClose={() => setEditing(null)} />
   )
   if (pick && !filing) return (
@@ -141,7 +163,7 @@ export default function SavedTasks({ templates = [], unscheduled = [], afterWork
             {showAfterWork && (
               <div className="saved-group" data-testid="saved-after-work">
                 <div className="app-sep"><InlineIcon id="moon" /> After work · back on your day when you get home, as many as fit before bed</div>
-                {afterWork.map(t => <Row key={t.id} kind="task" item={t} />)}
+                {afterWork.map(t => <SavedRow key={t.id} categories={categories} onPick={pickRow} onDelete={onDelete} kind="task" item={t} />)}
               </div>
             )}
             {templates.length === 0 && unscheduled.length === 0 && afterWork.length === 0 && !hasInbox && <div className="mind-sub">Nothing saved yet. Make one with “+ New saved task” below, or open a task on your day, tap ⋯, then “Save to Saved tasks”.</div>}
@@ -149,24 +171,24 @@ export default function SavedTasks({ templates = [], unscheduled = [], afterWork
             {groups.map(g => (
               <div key={g.folder || '-'} className="saved-group">
                 {headed && g.folder && folders.length > 0 && <div className="app-sep"><InlineIcon id="folder" /> {g.folder}</div>}
-                {g.items.map(t => <Row key={t.id} kind="tpl" item={t} />)}
+                {g.items.map(t => <SavedRow key={t.id} categories={categories} onPick={pickRow} onDelete={onDelete} kind="tpl" item={t} />)}
               </div>
             ))}
             {inboxRows.length > 0 && (
               <div className="saved-group" data-testid="saved-inbox">
                 {!onlyInbox && <div className="app-sep"><InlineIcon id="inbox" /> Inbox · no day yet</div>}
                 {onlyInbox && <div className="mind-sub" style={{ marginTop: 4 }}>No day yet. Give one a time and it leaves the Inbox.</div>}
-                {inboxRows.map(t => <Row key={t.id} kind="inbox" item={t} />)}
+                {inboxRows.map(t => <SavedRow key={t.id} categories={categories} onPick={pickRow} onDelete={onDelete} kind="inbox" item={t} />)}
               </div>
             )}
             {(foundAfterWork.length > 0 || foundLoose.length > 0) && (
               <div className="saved-group" data-testid="saved-found-day">
-                {foundAfterWork.map(t => <Row key={t.id} kind="task" item={t} where="After work" />)}
-                {foundLoose.map(t => <Row key={t.id} kind="task" item={t} where="Today, no time" />)}
+                {foundAfterWork.map(t => <SavedRow key={t.id} categories={categories} onPick={pickRow} onDelete={onDelete} kind="task" item={t} where="After work" />)}
+                {foundLoose.map(t => <SavedRow key={t.id} categories={categories} onPick={pickRow} onDelete={onDelete} kind="task" item={t} where="Today, no time" />)}
               </div>
             )}
             {showLoose && <div className="app-sep">On today, no time yet</div>}
-            {showLoose && unscheduled.map(t => <Row key={t.id} kind="task" item={t} />)}
+            {showLoose && unscheduled.map(t => <SavedRow key={t.id} categories={categories} onPick={pickRow} onDelete={onDelete} kind="task" item={t} />)}
           </div>
           <div className="mind-links saved-footer">
             {onAdd && <button type="button" className="saved-alt" data-testid="saved-new" onClick={() => setMaking(true)}>+ New saved task{openFolder ? ` in ${openFolder}` : ''}</button>}
