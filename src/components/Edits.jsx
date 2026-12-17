@@ -4,6 +4,14 @@
 
 const EDIT_LOG = [
   {
+    date: '2026-12-17',
+    summary: 'Sleep ends at your next task',
+    changes: [
+      'When something in the morning starts before Sleep was planned to end, like the morning routine moved to 5:30, Sleep now ends when it starts.',
+      'When the first thing is a little later than planned, up to three hours, Sleep runs on until it starts. A wake-up time you logged still decides.',
+    ],
+  },
+  {
     date: '2026-12-16',
     summary: 'No second “How are you?” right after you answer',
     changes: [

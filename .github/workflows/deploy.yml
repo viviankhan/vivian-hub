@@ -57,6 +57,8 @@ jobs:
         if: always()
       - run: node tests/justAnswered.browser.test.mjs
         if: always()
+      - run: node tests/sleepEnd.browser.test.mjs
+        if: always()
 
   deploy:
     needs: test

@@ -292,5 +292,15 @@ eq('no gap, no moves', S.closeGapTargets([{ id: 'a', mins: 600, dur: 10 }], { at
       {id:'alsoAffected',mins:535,dur:10},{id:'unaffected',mins:600,dur:5}],
       {pivot:{...pivot,fixed:true},newMins:495}),{delta:15,targets:{next:535,alsoAffected:555}})
 }
+console.log('— Sleep ends at your next task (Dec 17) —')
+{
+  const sleep = { start: at(0, 10), end: at(7) }
+  eq('a routine moved to 5:30 ends Sleep at 5:30', S.sleepEndAt(sleep, [at(5, 30), at(7), at(13)]), at(5, 30))
+  eq('the next task at 7:00, as planned: unchanged', S.sleepEndAt(sleep, [at(7), at(13)]), null)
+  eq('nothing until 8:00: Sleep runs on to 8:00', S.sleepEndAt(sleep, [at(8), at(13)]), at(8))
+  eq('nothing until 1 PM: left at 7:00', S.sleepEndAt(sleep, [at(13)]), null)
+  eq('meds at bedtime, in Sleep’s first hour, don’t end it', S.sleepEndAt(sleep, [at(0, 30), at(7)]), null)
+  eq('nothing else that day: unchanged', S.sleepEndAt(sleep, []), null)
+}
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

@@ -268,6 +268,22 @@ export const isSleepItem = (t) => {
   return /^\s*sleep\b/i.test(name)
 }
 
+// Where the morning's Sleep band ends: at the first thing after it starts.
+// Something planned before Sleep's end brings the end in; with nothing before
+// it, Sleep runs on to the next thing if that starts within three hours.
+// Anything in the first hour of Sleep (meds at bedtime) doesn't count.
+//   band: { start, end } in minutes of the day   starts: minutes of everything else
+// → the new end, or null to leave it.
+export const SLEEP_REACH_MINS = 180
+export function sleepEndAt(band, starts = []) {
+  if (!band || !Number.isFinite(band.start) || !Number.isFinite(band.end)) return null
+  const after = (starts || []).filter(m => Number.isFinite(m) && m >= band.start + 60).sort((a, b) => a - b)
+  const next = after[0]
+  if (next == null || next === band.end) return null
+  if (next < band.end) return next
+  return next - band.end <= SLEEP_REACH_MINS ? next : null
+}
+
 // Plan dependent moves without eating unused gaps. Containers are frames,
 // not busy time. The first task in a container can carry its frame and
 // a directly moved container carries its flexible contents.

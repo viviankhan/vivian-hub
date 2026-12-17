@@ -16,7 +16,7 @@ import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
 import { elsewhereDuring } from '../lib/placeLog.js'
 import { isFixed, fixedFor, arrivalShifts, wakeShifts, saneMoves, behindPlan } from '../lib/fixed.js'
-import { slideTargets, followersOf, closeGapTargets, pullUpTargets, catchUpDelta, isSleepItem, manualScheduleShift } from '../lib/slideDay.js'
+import { slideTargets, followersOf, closeGapTargets, pullUpTargets, catchUpDelta, isSleepItem, manualScheduleShift, sleepEndAt } from '../lib/slideDay.js'
 import { refillPlan } from '../lib/afterWork.js'
 import { findClashes, planClashFix, clashesForTime, keepKey } from '../lib/clashes.js'
 import { morningRunIn, morningKeepKey, holdsItsTime } from '../lib/morningFit.js'
@@ -2088,7 +2088,20 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   for (const b of blocks) {
     if (!isSleepItem(b)) continue
     const w = sleepBandWindow(b, b.start < 720 ? addDays(dateKey, -1) : dateKey, nights, sleepBadges, new Date(dateKey + 'T00:00:00').getTime())
-    if (w) { b.start = w.start; b.end = w.end; b.plannedEnd = w.end; b.sleepRecorded = true }
+    if (w) { b.wakeRecorded = w.end !== b.end; b.start = w.start; b.end = w.end; b.plannedEnd = w.end; b.sleepRecorded = true }
+  }
+  // Sleep ends at your next task (Dec 17: the morning routine was moved to
+  // 5:30 and Sleep still ran to 7:00 over it). A wake-up you recorded still
+  // wins. Worked out, not saved.
+  for (const b of blocks) {
+    if (!isSleepItem(b) || b.wakeRecorded || b.start >= 720 || b.end > 1440) continue
+    const next = sleepEndAt(b, [
+      ...blocks.filter(x => x !== b && !isSleepItem(x)).map(x => x.start),
+      // Times your phone logged (a ride, an app) aren't plans, so they don't end it.
+      ...todayCommitments.filter(c => c.time && !c.block && !isSleepItem(c) && !/^c-(app|pl)-/.test(String(c.id))).map(c => blockStart(c.id, hhmmToMins(c.time))),
+      ...templateTodos.filter(o => o._time && !o.block && !isSleepItem(o)).map(o => blockStart(o.id, hhmmToMins(o._time))),
+    ])
+    if (next != null) { b.end = next; b.plannedEnd = next; b.endsAtNext = true }
   }
   // You left work, by what your phone logged: a car or bus ride from your
   // check-ins, well into the workday, with no tap to leave. Work ends when
