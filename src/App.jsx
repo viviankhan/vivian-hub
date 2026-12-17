@@ -39,7 +39,7 @@ import {
 import { savedMatch } from './lib/savedTasks.js'
 import useSavedRepeats from './lib/useSavedRepeats.js'
 import { occKey, recurringOccurrencesForDate, splitTimePrefix, withDetachedExceptions } from './lib/occurrences.js'
-import { loadBlockParts, blockPartsSnapshot, BLOCK_PARTS_EVENT, BLOCK_PARTS_UI_ENABLED, visibleBlockParts, partOccId, layoutParts, isStepTickId, partForOccId } from './lib/blockParts.js'
+import { loadBlockParts, blockPartsSnapshot, BLOCK_PARTS_EVENT, BLOCK_PARTS_UI_ENABLED, visibleBlockParts, partOccId, layoutParts, dayParts, isStepTickId, partForOccId } from './lib/blockParts.js'
 import { registerEmotionPrefs } from './lib/wellness.js'
 import { DEFAULT_ABSENCE_RULE, normalizeRule, evaluateAbsence } from './lib/absence.js'
 import { loadPresence, startPresence, markAbsenceHandled } from './lib/presence.js'
@@ -91,7 +91,7 @@ import { TRIP_FRESH_MS } from './lib/placeStamps.js'
 import { tripMode, modeMeta, RIDE_EVENT } from './lib/ride.js'
 import { appSessions, firstUseOn } from './lib/usage.js'
 import { routineBlocksPlan } from './lib/routineBlocks.js'
-import { guessFixed } from './lib/fixed.js'
+import { guessFixed, isFixed } from './lib/fixed.js'
 import { cleanDuring } from './lib/during.js'
 import { pullDayMoves, pushDayMoves, DAY_MOVES_EVENT } from './lib/dayMoves.js'
 import { fridayRepairPlan, fridayEventPins, FRIDAY, FRIDAY_PINS_KEY, REPAIR_KEY } from './lib/fridayRepair.js'
@@ -1207,22 +1207,27 @@ export default function App() {
       const key = `${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}`
       const shifts = readDay('vivian_timeshift_' + key, {})
       const removed = new Set(readDay('vivian_deleted_' + key, []))
+      const occs = recurringOccurrencesForDate(enriched, key, scheduleExceptions)
+      const dayCs = commitments.filter(c => c.date === key)
       const hosts = [
-        ...recurringOccurrencesForDate(enriched, key, scheduleExceptions).filter(o => o.block && o._time && !removed.has(o.id))
+        ...occs.filter(o => o.block && o._time && !removed.has(o.id))
           .map(o => ({ id: o.id, start: Number.isFinite(shifts[o.id]) ? shifts[o.id] : toMins(o._time) })),
-        ...commitments.filter(c => c.date === key && c.time && commitmentMeta[c.id]?.block).map(c => ({ id: c.id, start: toMins(c.time) })),
+        ...dayCs.filter(c => c.time && commitmentMeta[c.id]?.block).map(c => ({ id: c.id, start: toMins(c.time) })),
       ]
-      const hidden = new Set(), items = []
-      for (const b of hosts) {
-        const parts = visibleBlockParts(state, b.id)
-        if (!parts.length || b.start == null) continue
-        for (const p of parts) if (p.from) hidden.add(p.from)
-        const skipped = (p) => { const id = partOccId(b.id, p.id); return !!(scheduleExceptions || {})[occKey(id, key)] || removed.has(id) }
-        for (const { part, start } of layoutParts(parts, b.start, skipped)) {
-          const id = partOccId(b.id, part.id)
-          if (completions[`${key}_${id}`]) continue
-          items.push({ id: `rec:${id}@${key}`, leadId: id, date: key, time: `${String(Math.floor(start / 60) % 24).padStart(2, '0')}:${String(start % 60).padStart(2, '0')}`, text: part.text || 'Task', medCheck: false, arrive: null })
-        }
+      // A part made from a fixed or already ticked task leaves that task (and
+      // its reminder) where it is, as on Today.
+      const anchored = (id) => {
+        const c = dayCs.find(x => x.id === id)
+        if (c) return isFixed({ ...c, ...(commitmentMeta[c.id] || {}) }) || !!c.done || !!completions[c.id]
+        const o = occs.find(x => x.id === id)
+        return !!o && (isFixed(o) || !!completions[`${key}_${o.id}`])
+      }
+      const skipped = (id) => !!(scheduleExceptions || {})[occKey(id, key)] || removed.has(id)
+      const { items: laid, hides: hidden } = dayParts(state, hosts, { anchored, skipped })
+      const items = []
+      for (const { id, part, start } of laid) {
+        if (completions[`${key}_${id}`]) continue
+        items.push({ id: `rec:${id}@${key}`, leadId: id, date: key, time: `${String(Math.floor(start / 60) % 24).padStart(2, '0')}:${String(start % 60).padStart(2, '0')}`, text: part.text || 'Task', medCheck: false, arrive: null })
       }
       if (hidden.size || items.length) out[key] = { hidden, items }
     }

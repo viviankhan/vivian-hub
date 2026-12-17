@@ -5,9 +5,10 @@
 const EDIT_LOG = [
   {
     date: '2026-12-17',
-    summary: 'Pause block-part edits to protect the schedule',
+    summary: 'Calendar shows a block’s parts like Today does',
     changes: [
-      'Existing parts are kept, but Bloom does not apply or edit them while a part can still land over a fixed appointment or disagree with Calendar.',
+      'On Calendar, each part sits at its time inside the block, and a task you made into a part shows once, as the part.',
+      'A fixed task or one you already ticked keeps its own time on Calendar and in reminders too.',
     ],
   },
   {

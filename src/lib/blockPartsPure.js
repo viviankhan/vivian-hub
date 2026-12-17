@@ -4,10 +4,13 @@
 // tests/blockParts.test.mjs can run them in plain Node.
 export const PART_DEFAULT_MINS = 15
 
-// The first UI projected parts over fixed and recorded tasks on Today
-// without applying the same schedule to Calendar. Leave saved layouts
-// untouched but inactive until both surfaces can honor those anchors.
-export const BLOCK_PARTS_UI_ENABLED = false
+// Parts are on (Vivian asked for them, 2026-12-17). A part made from a fixed
+// task or one already ticked doesn't move it: that task keeps its own time and
+// the part is left out of the block. Today, Calendar and reminders all lay a
+// day's parts out with dayParts() below, so they agree.
+// tests/blockParts.browser.test.mjs checks this; don't switch parts off to
+// fix a part bug, fix the bug.
+export const BLOCK_PARTS_UI_ENABLED = true
 // What a part is called on the day, so a tick or a skip on it is its own.
 export const partOccId = (blockId, partId) => `part~${blockId}~${partId}`
 export const isPartOccId = (id) => typeof id === 'string' && id.startsWith('part~')
@@ -50,6 +53,30 @@ export function layoutParts(parts, startMins, skipped = () => false) {
     at += dur
   }
   return out
+}
+
+// One day's parts, laid out the same way wherever they are shown.
+//   hosts: the day's blocks, [{ id, start }] (start in minutes, moved for the day if it was)
+//   anchored(taskId): true when the task a part was made from keeps its own
+//     time (fixed, or already ticked); that part is left out and the task stays.
+//   skipped(occId): true when this part was taken off this day.
+// Gives { items: [{ id, blockId, part, start, dur }], hides: Set of the task
+// ids that a part stands in for, which are not shown on their own that day,
+// lens: { blockId: minutes } for blocks whose length comes from their parts }.
+export function dayParts(state, hosts, { anchored = () => false, skipped = () => false } = {}) {
+  const items = [], hides = new Set(), lens = {}
+  if (!BLOCK_PARTS_UI_ENABLED) return { items, hides, lens }
+  for (const b of hosts || []) {
+    const parts = partsFor(state, b.id)
+    if (!parts.length || !Number.isFinite(b.start)) continue
+    const left = (p) => !!(p.from && anchored(p.from))
+    for (const p of parts) if (p.from && !left(p)) hides.add(p.from)
+    const laid = layoutParts(parts, b.start, p => left(p) || skipped(partOccId(b.id, p.id)))
+    if (!laid.length) continue
+    lens[b.id] = laid.reduce((n, x) => n + x.dur, 0)
+    for (const x of laid) items.push({ id: partOccId(b.id, x.part.id), blockId: b.id, ...x })
+  }
+  return { items, hides, lens }
 }
 
 // A part made from a task on the day or a Saved task.

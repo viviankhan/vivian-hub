@@ -120,6 +120,7 @@ if (!BLOCK_PARTS_UI_ENABLED) {
     data.commitments.push(
       {id:'c-fixed',text:'Fixed appointment',date:today,time:'08:00',durationMins:30,cat:'meeting',done:false},
       {id:'c-done',text:'Recorded task',date:today,time:'06:30',durationMins:10,cat:'personal',done:true},
+      {id:'c-flex',text:'Stretch',date:today,time:'09:00',durationMins:15,cat:'personal',done:false},
     )
     data.commitment_meta['c-fixed'] = { fixed:true }
     data.completions['c-done'] = true
@@ -127,6 +128,7 @@ if (!BLOCK_PARTS_UI_ENABLED) {
       {id:'p-fixed',text:'Fixed appointment',from:'c-fixed',durationMins:30},
       {id:'p-done',text:'Recorded task',from:'c-done',durationMins:10},
       {id:'p-saved',text:'Saved only',from:null,durationMins:30},
+      {id:'p-flex',text:'Stretch',from:'c-flex',durationMins:15},
     ] } }
     return data
   })
@@ -229,6 +231,7 @@ console.log('\n— a fixed task and a ticked task stay where they are —')
     data.commitments.push(
       {id:'c-fixed',text:'Fixed appointment',date:today,time:'08:00',durationMins:30,cat:'meeting',done:false},
       {id:'c-done',text:'Recorded task',date:today,time:'06:30',durationMins:10,cat:'personal',done:true},
+      {id:'c-flex',text:'Stretch',date:today,time:'09:00',durationMins:15,cat:'personal',done:false},
     )
     data.commitment_meta['c-fixed'] = { fixed:true }
     data.completions['c-done'] = true
@@ -236,6 +239,7 @@ console.log('\n— a fixed task and a ticked task stay where they are —')
       {id:'p-fixed',text:'Fixed appointment',from:'c-fixed',durationMins:30},
       {id:'p-done',text:'Recorded task',from:'c-done',durationMins:10},
       {id:'p-saved',text:'Saved only',from:null,durationMins:30},
+      {id:'p-flex',text:'Stretch',from:'c-flex',durationMins:15},
     ] } }
     return data
   })
@@ -244,7 +248,8 @@ console.log('\n— a fixed task and a ticked task stay where they are —')
   eq('fixed appointment stays visible at 8:00', await fixed.getAttribute('data-start-mins'), '480')
   eq('already recorded task is not replaced',await page.locator('[data-task-row="c-done"]').count(),1)
   eq('original done status stays saved',(await store('completions'))['c-done'],true)
-  eq('only the part that isn’t fixed or ticked sits in the block', await page.$$eval('[data-task-row^="part~"]', rs => rs.map(r => [r.innerText.includes('Saved only'), Number(r.dataset.startMins)])), [[true, 470]])
+  eq('only the parts that aren’t fixed or ticked sit in the block', await page.$$eval('[data-task-row^="part~"]', rs => rs.map(r => [r.innerText.includes('Stretch') ? 'Stretch' : r.innerText.includes('Saved only') ? 'Saved only' : '?', Number(r.dataset.startMins)])), [['Saved only', 470], ['Stretch', 500]])
+  eq('a flexible task made into a part shows once, as the part', await page.locator('[data-task-row="c-flex"]').count(), 0)
   await page.reload({waitUntil:'networkidle'})
   eq('fixed start survives reload',await fixed.getAttribute('data-start-mins'),'480')
   eq('the saved layout itself was not removed', await store('block_parts'), layoutsBefore)
@@ -254,6 +259,10 @@ console.log('\n— a fixed task and a ticked task stay where they are —')
   await page.locator('.cal-cell.today-cell').click()
   const appointment = page.locator('.cal-task-row').filter({hasText:'Fixed appointment'}).first()
   eq('Calendar also keeps the original appointment', /8:00/.test(await appointment.innerText()), true)
+  // Calendar shows the day as Today does: the flexible task as its part, at the part's time.
+  const stretch = await page.locator('.cal-task-row').filter({hasText:'Stretch'}).allInnerTexts()
+  eq('Calendar shows Stretch once, at its time in the block (8:20)', stretch.length === 1 && /8:20/.test(stretch[0]) && !/9:00/.test(stretch[0]), true)
+  eq('Calendar shows the Saved part at 7:50', /7:50/.test(await page.locator('.cal-task-row').filter({hasText:'Saved only'}).first().innerText()), true)
   eq('no uncaught errors',errors,[])
 }
 

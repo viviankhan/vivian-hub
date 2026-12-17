@@ -8,7 +8,8 @@ import { Icon } from './IconPicker.jsx'
 import AddItemModal from './AddItemModal.jsx'
 import { setItemReminders } from '../lib/notifications.js'
 import { autoBlockIds } from '../lib/autoBlocks.js'
-import { recurringOccurrencesForDate, splitTimePrefix } from '../lib/occurrences.js'
+import { recurringOccurrencesForDate, splitTimePrefix, occKey } from '../lib/occurrences.js'
+import { blockPartsSnapshot, loadBlockParts, BLOCK_PARTS_EVENT, BLOCK_PARTS_UI_ENABLED, dayParts } from '../lib/blockParts.js'
 import { DAY_MOVES_EVENT, pushDayMoves } from '../lib/dayMoves.js'
 import { iconColorOn } from '../lib/glyphs.jsx'
 import RecurringFilter from './RecurringFilter.jsx'
@@ -68,6 +69,14 @@ export default function Calendar({ commitments, vacations, events, log, categori
   const [monthOffset, setMonthOffset] = useState(0)
   const [selected, setSelected] = useState(null)
   const [adding, setAdding] = useState(false)
+  // Redraw when block parts load or change (they live in their own synced store).
+  const [, setPartsVer] = useState(0)
+  useEffect(() => {
+    const h = () => setPartsVer(v => v + 1)
+    window.addEventListener(BLOCK_PARTS_EVENT, h)
+    if (BLOCK_PARTS_UI_ENABLED) loadBlockParts()
+    return () => window.removeEventListener(BLOCK_PARTS_EVENT, h)
+  }, [])
   const [editing, setEditing] = useState(null)
   const [editingRec, setEditingRec] = useState(null)  // recurring template being edited
   // "Spread out": which day+class pile has its start-date picker open, and the
@@ -267,7 +276,41 @@ export default function Calendar({ commitments, vacations, events, log, categori
         color: cat.color, icon: cat.icon, catLabel: cat.label,
       }
     })
-  const selectedEvents = selected ? allEvents.filter(e => e.date === selected) : []
+  // Parts inside a block (lib/blockParts.js), laid out as Today lays them: each
+  // part at its own time from the block's start, and a task made into a part
+  // shown as the part, not again at its old time. A fixed or ticked task keeps
+  // its own time and stays as itself.
+  const partsOn = (dateStr) => {
+    if (!BLOCK_PARTS_UI_ENABLED) return { items: [], hides: new Set() }
+    const moves = savedMoves(dateStr)
+    const occs = recurringOccurrencesForDate(recurringTasks, dateStr, recurringExceptions)
+    const dayCs = (commitments || []).filter(c => c.date === dateStr)
+    const hosts = [
+      ...occs.filter(o => o.block && o._time).map(o => ({ id: o.id, start: Number.isInteger(moves[o.id]) ? moves[o.id] : hhmm(o._time) })),
+      ...dayCs.filter(c => c.block && c.time).map(c => ({ id: c.id, start: hhmm(c.time) })),
+    ]
+    const anchored = (id) => {
+      const c = dayCs.find(x => x.id === id)
+      if (c) return isFixed(c) || !!c.done || !!(todos && todos[c.id])
+      const o = occs.find(x => x.id === id)
+      return !!o && (isFixed(o) || !!(todos && todos[`${dateStr}_${o.id}`]))
+    }
+    const skipped = (id) => !!(recurringExceptions || {})[occKey(id, dateStr)]
+    return dayParts(blockPartsSnapshot(), hosts, { anchored, skipped })
+  }
+  const partEventsOn = (dateStr, { items }) => items.map(({ id, part, start, dur, blockId }) => {
+    const cat = resolveCat(part.cat || 'personal')
+    const clock = movedClock(start)
+    return {
+      id, date: dateStr, isRecurring: true, isPart: true, partOf: blockId,
+      text: part.text || 'Part', label: atTime(part.text || 'Part', clock), cat: part.cat || 'personal',
+      done: !!(todos && todos[`${dateStr}_${id}`]),
+      _mins: start, _dur: dur, autoComplete: false, routine: null,
+      color: part.color || cat.color, icon: part.icon || cat.icon, catLabel: cat.label,
+    }
+  })
+  const selectedParts = selected ? partsOn(selected) : { items: [], hides: new Set() }
+  const selectedEvents = selected ? allEvents.filter(e => e.date === selected && !selectedParts.hides.has(e.id)) : []
 
   // Recurring instances landing on a date — the SAME computation Today and Week
   // use. Which repeating groups (and whether everyday habits) show is up to the
@@ -399,7 +442,8 @@ export default function Calendar({ commitments, vacations, events, log, categori
       for (const r of changed) if (live.find(x=>x.id===r.id)?.mins === r.after) updateCommitment?.(r.id,{time:r.before})
     })
   }
-  const selectedRecurring = selected ? recurringEventsOn(selected) : []
+  const selectedRecurring = selected ? [...recurringEventsOn(selected).filter(e => !selectedParts.hides.has(e.id)), ...partEventsOn(selected, selectedParts)]
+    .sort((a, b) => (a._mins ?? 1e9) - (b._mins ?? 1e9)) : []
   const selectedBlocks = selected ? blocksOn(selected) : []
 
   // Multi-day events covering a given date (for the colored bands + detail).
@@ -466,7 +510,8 @@ export default function Calendar({ commitments, vacations, events, log, categori
           {Array.from({ length: daysInMonth }).map((_, i) => {
             const day = i + 1
             const dateStr = ds(year, month, day)
-            const evs = [...allEvents.filter(e => e.date === dateStr), ...recurringEventsOn(dateStr)]
+            const dp = partsOn(dateStr)
+            const evs = [...allEvents.filter(e => e.date === dateStr && !dp.hides.has(e.id)), ...recurringEventsOn(dateStr).filter(e => !dp.hides.has(e.id)), ...partEventsOn(dateStr, dp)]
             const dayBlocks = blocksOn(dateStr)
             const spans = eventsOn(dateStr)
             const dow = new Date(dateStr+'T12:00:00').getDay()
@@ -653,7 +698,7 @@ export default function Calendar({ commitments, vacations, events, log, categori
           {selectedRecurring.map((e, i) => {
             const done = effectiveDone(e, selected, selectedBlocks)
             return (
-            <div key={'rec'+i} {...rowPress(selected, e.id, () => openRecurring(e.id, selected))}
+            <div key={'rec'+i} {...rowPress(selected, e.id, () => e.isPart ? openInToday?.(selected, e.id) : openRecurring(e.id, selected))}
               style={{ display:'flex', gap:10, alignItems:'center', padding:'9px 12px', borderRadius:8, marginBottom:6, background:`${e.color}14`, border:`1px solid ${e.color}44`, opacity: done ? .6 : 1, cursor:'pointer' }}>
               <div {...stopRow} onClick={(ev) => { ev.stopPropagation(); syncToggle && syncToggle(e.id, e.text, e.cat, selected, !done) }} role="checkbox" aria-checked={done} title={done ? 'Mark not done' : 'Mark done'}
                 style={{ width:18, height:18, borderRadius:5, flexShrink:0, cursor:'pointer', border: done ? 'none' : `2px solid ${e.color}`, background: done ? e.color : 'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
@@ -663,8 +708,8 @@ export default function Calendar({ commitments, vacations, events, log, categori
                 {e.icon && <Icon value={e.icon} size={12} />}{e.catLabel}
               </span>
               <div style={{ flex:1, fontSize:13, color:'var(--text)', textDecoration: done ? 'line-through' : 'none' }}>{e.label}</div>
-              <span style={{ fontSize:9, letterSpacing:.5, textTransform:'uppercase', color:'var(--muted)', flexShrink:0 }}>Repeats</span>
-              <button {...stopRow} onClick={(ev) => { ev.stopPropagation(); openRecurring(e.id, selected) }} title="Edit"
+              <span style={{ fontSize:9, letterSpacing:.5, textTransform:'uppercase', color:'var(--muted)', flexShrink:0 }}>{e.isPart ? 'Part' : 'Repeats'}</span>
+              <button {...stopRow} onClick={(ev) => { ev.stopPropagation(); e.isPart ? openInToday?.(selected, e.id) : openRecurring(e.id, selected) }} title="Edit"
                 style={{ background:'none', border:'none', cursor:'pointer', color:'#9CA3AF', fontSize:13, padding:'0 2px', flexShrink:0 }}>✎</button>
               <button {...stopRow} onClick={(ev) => { ev.stopPropagation(); skipRecurringOccurrence && skipRecurringOccurrence(e.id, selected) }} title="Skip just this day"
                 style={{ background:'none', border:'none', cursor:'pointer', color:'#9CA3AF', fontSize:14, padding:'0 2px', flexShrink:0 }}>✕</button>
