@@ -5,22 +5,6 @@
 const EDIT_LOG = [
   {
     date: '2026-12-17',
-    summary: 'Calendar shows a block’s parts like Today does',
-    changes: [
-      'On Calendar, each part sits at its time inside the block, and a task you made into a part shows once, as the part.',
-      'A fixed task or one you already ticked keeps its own time on Calendar and in reminders too.',
-    ],
-  },
-  {
-    date: '2026-12-17',
-    summary: 'Parts in a block are back on',
-    changes: [
-      'Add a part is back in a block’s menu. Parts sit back to back inside the block, in your order.',
-      'A fixed task or one you already ticked stays at its own time. The block closes up around the rest, and those aren’t offered as parts.',
-    ],
-  },
-  {
-    date: '2026-12-17',
     summary: 'Routine steps set how long the task is',
     changes: [
       'An open task on Today can follow how long its steps usually take. Past and recorded tasks keep their original span. Brush teeth with its list is 17 minutes today, not a guess.',
