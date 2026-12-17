@@ -1855,13 +1855,23 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const partsOfDay = []
   const partHides = new Set()
   const partLens = {}
+  // A part made from a fixed task, or from one already ticked, leaves that task
+  // where it is: a fixed time isn't the block's to move, and a ticked task keeps
+  // the time it was done. The block closes up around the rest.
+  const partSource = (id) => dayCommitments0.find(c => c.id === id) || recurringToday.find(o => o.id === id) || null
+  const partAnchored = (p) => {
+    const src = p?.from ? partSource(p.from) : null
+    if (!src) return false
+    const ticked = dayCommitments0.includes(src) ? !!(src.done || (todos || {})[src.id]) : !!(todos || {})[dateKey + '_' + src.id]
+    return isFixed(src) || ticked
+  }
   for (const b of [...recurringToday.filter(o => o.block && o._time), ...dayCommitments0.filter(c => c.block && c.time)]) {
     const parts = visibleBlockParts(partsState, b.id)
     if (!parts.length) continue
     const base = hhmmToMins(b._time || b.time)
-    const skipped = (p) => !!(recurringExceptions || {})[occKey(partOccId(b.id, p.id), dateKey)] || deleted.includes(partOccId(b.id, p.id))
+    const skipped = (p) => partAnchored(p) || !!(recurringExceptions || {})[occKey(partOccId(b.id, p.id), dateKey)] || deleted.includes(partOccId(b.id, p.id))
     const laid = layoutParts(parts, base, skipped)
-    for (const p of parts) if (p.from) partHides.add(p.from)
+    for (const p of parts) if (p.from && !partAnchored(p)) partHides.add(p.from)
     if (!laid.length) continue
     partLens[b.id] = laid.reduce((s, x) => s + x.dur, 0)
     for (const { part, start, dur } of laid) {
@@ -5748,8 +5758,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
         const laid = layoutParts(visibleBlockParts(partsState, id), start)
         const name = (b?.label || c?.text || splitTimePrefix(tmpl?.label || '').title || 'Block').trim()
         const dayTasks = [
-          ...templateTodosAll.filter(o => !o.block && !o.isPart && !autoBlocks.has(o.id)),
-          ...todayCommitments.filter(x => !x.block && !autoBlocks.has(x.id)),
+          ...templateTodosAll.filter(o => !o.block && !o.isPart && !autoBlocks.has(o.id) && !isFixed(o) && !isDoneCheck(o.id, false)),
+          ...todayCommitments.filter(x => !x.block && !autoBlocks.has(x.id) && !isFixed(x) && !isDoneCheck(x.id, true)),
         ].map(t => ({ ...t, text: (t.title || t.text || '').trim(), durationMins: t.durationMins || t._dur || null, fromId: t.id }))
         const edit = (fn) => editBlockParts(id, fn)
         return <BlockPartsSheet blockName={name} laid={laid} dayTasks={dayTasks} templates={taskTemplates} categories={categories} onDeleteTemplate={deleteTaskTemplate}

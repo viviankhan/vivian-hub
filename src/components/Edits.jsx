@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-17',
+    summary: 'Parts in a block are back on',
+    changes: [
+      'Add a part is back in a block’s menu. Parts sit back to back inside the block, in your order.',
+      'A fixed task or one you already ticked stays at its own time. The block closes up around the rest, and those aren’t offered as parts.',
+    ],
+  },
+  {
+    date: '2026-12-17',
     summary: 'Routine steps set how long the task is',
     changes: [
       'A task with steps now takes as long as its steps usually take, from your own timings. Brush teeth with its list is 17 minutes today, not a guess.',
