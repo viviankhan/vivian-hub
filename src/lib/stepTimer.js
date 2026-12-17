@@ -2,12 +2,16 @@
 // ─────────────────────────────────────────────────────────────
 // The arithmetic behind Focus Now when a task has steps (its subtasks).
 //
-// Each step gets a share of the task's time: what it took the last times you
-// timed it, or an even split when there is no record yet. The ring around the
-// timer is those shares laid end to end. When a step finishes early, the time
-// it didn't use spreads over the steps still to go, in proportion to their
-// shares; when one runs over, the steps still to go shrink the same way. The
-// ring always adds up to the task's length.
+// Each step is planned at its own time: what it took the last times you timed
+// it (stepPlans), or an even split of the task when no step has a record yet.
+// The task is as long as its steps add up to, and once you are doing it, it
+// ends when the steps still open would be done (liveEndMins): a step that
+// finishes early brings the end in, one that runs over pushes it out. The
+// steps still to go keep their own times. (Before 2026-12-17 each step got a
+// share of the time left to the task's set end, so a step's plan swung with
+// how early or late you started: Deodorant was planned at 13½ min one day
+// and 18 seconds another. startShares, openPlan and timeLeft below are that
+// older rule, still used to split a step's time between the steps inside it.)
 //
 // A step can have steps of its own (sub-steps). They split their step's share
 // the same way. Ticking a step off without ticking its sub-steps records the
@@ -32,11 +36,21 @@ function median(xs) {
   return a.length % 2 ? a[m] : Math.round((a[m - 1] + a[m]) / 2)
 }
 
-// The runs that describe this step: the same step of the same task, else (for
-// one-off tasks, whose ids differ every time) any step with the same name.
+// A repeating task moved or changed for one day becomes a one-day copy with
+// the id "occ-<series id>-<date>". It keeps the series' steps (same ids), so
+// the series and all its copies are one record of how long each step takes.
+export function seriesOf(id) {
+  const m = /^occ-(.+)-\d{4}-\d{2}-\d{2}$/.exec(String(id ?? ''))
+  return m ? m[1] : String(id ?? '')
+}
+
+// The runs that describe this step: the same step of the same task (or of
+// the same series), else (for one-off tasks, whose ids differ every time)
+// any step with the same name.
 function runsFor(runs, { task, step, text, parent = null }) {
   const list = Array.isArray(runs) ? runs : []
-  const own = list.filter(r => r && r.task === task && r.step === step && (r.parent || null) === (parent || null))
+  const fam = seriesOf(task)
+  const own = list.filter(r => r && seriesOf(r.task) === fam && r.step === step && (r.parent || null) === (parent || null))
   if (own.length) return own
   const t = norm(text)
   return t ? list.filter(r => r && norm(r.text) === t && !!r.parent === !!parent) : []
@@ -196,18 +210,91 @@ export function addRun(runs, run) {
 }
 
 // What the steps usually add up to, in whole minutes, once every step has been
-// timed at least twice. Null until then. A step's sub-steps count only through
-// the step itself.
+// timed at least once. Null until then. A step's sub-steps count only through
+// the step itself (a step's time includes the steps inside it).
 export function usualTotalMins(runs, task, steps) {
   const list = (steps || []).filter(s => s && (s.text || '').trim())
   if (!list.length) return null
   let sum = 0
   for (const s of list) {
     const u = usualTime(runs, { task, step: s.id, text: s.text })
-    if (!u || u.n < 2) return null
+    if (!u || u.n < 1) return null
     sum += u.ms
   }
   return Math.max(1, Math.round(sum / MIN))
+}
+
+// ── How long a task with steps takes ──────────────────────────────────────
+// Each step is planned at its own time, never at a share of what is left of
+// the task: the minutes you set for it today, else what it usually takes
+// (usualTime, the middle of its last five times, the steps inside it
+// included). A step with neither gets FALLBACK_MS (5 min) once some step has
+// been timed; before any has, the steps without a time share what is left of
+// the task's set length evenly (or get FALLBACK_MS when nothing is left).
+//   steps: [{ id, text }]   plannedMins: { [stepId]: minutes } set for the day
+// → { plan: { [id]: ms }, known: how many steps have been timed, total: ms }
+export function stepPlans(runs, task, steps, { setMins = null, plannedMins = {} } = {}) {
+  const list = (steps || []).filter(s => s && (s.text || '').trim())
+  const plan = {}
+  let known = 0, setByHand = 0
+  for (const s of list) {
+    const set = Number((plannedMins || {})[s.id])
+    const usual = usualTime(runs, { task, step: s.id, text: s.text })?.ms
+    if (Number.isFinite(usual) && usual > 0) known++
+    if (set > 0) { plan[s.id] = set * MIN; setByHand += plan[s.id] }
+    else if (Number.isFinite(usual) && usual > 0) plan[s.id] = usual
+  }
+  const rest = list.filter(s => plan[s.id] == null)
+  const left = Number.isFinite(setMins) && setMins > 0 ? setMins * MIN - setByHand : 0
+  const each = !known && left > 0 && rest.length ? left / rest.length : FALLBACK_MS
+  for (const s of rest) plan[s.id] = each
+  return { plan, known, total: Object.values(plan).reduce((a, v) => a + v, 0) }
+}
+
+// The task's length in whole minutes: its steps' planned times added up.
+// Null while no step has been timed (the task keeps the length it was given
+// then).
+export function stepsLengthMins(runs, task, steps, opts = {}) {
+  const r = stepPlans(runs, task, steps, opts)
+  return r.known ? Math.max(1, Math.round(r.total / MIN)) : null
+}
+
+// While you are doing it: when the task now ends, in minutes from midnight.
+// From now (or its start, if that is later), each step still open adds what
+// is left of its planned time; a step that has run past its time adds nothing,
+// so the end moves on with the clock while you are still on it.
+//   open: [{ planMs, ranMs }]  the steps not yet ticked
+export function liveEndMins(startMins, nowMins, open) {
+  const left = (open || []).reduce((a, x) => a + Math.max(0, (x.planMs || 0) - (x.ranMs || 0)), 0)
+  return Math.max(startMins, nowMins) + left / MIN
+}
+
+// The task's length in minutes once Focus Now has timed any of it (null
+// before that: it is then as long as its steps' plans add up to).
+//  - While the clock runs on a step: from now (or the start, if later) to
+//    when the steps still open would be done (liveEndMins), and never less
+//    than a minute past now, so the step you're on doesn't read as over.
+//  - Paused or closed: what the done steps took, plus each open step's plan
+//    or what it has run so far if that is more. It doesn't grow while you're
+//    away from it.
+//   steps: [{ id, done }]  (done: ticked on the day)   plan: stepPlans().plan
+//   sess: the Focus Now session; at: the clock (ms) for it; running: false
+//   keeps it from counting as running (the task is ticked, or not today)
+export function liveLengthMins({ startMins, nowMins, steps, plan, sess, at, running = true }) {
+  const list = steps || []
+  if (!sess || (!Object.values(sess.acc || {}).some(v => v > 0) && sess.since == null)) return null
+  const doneMs = (s) => (sess.done || {})[s.id]
+  const open = list.filter(s => !s.done && doneMs(s) == null)
+  if (running && sess.since != null && open.length) {
+    const end = Math.max(liveEndMins(startMins, nowMins, open.map(s => ({ planMs: plan[s.id], ranMs: ranOnStep(sess, s.id, at) }))), nowMins + 1)
+    return Math.max(1, Math.ceil(end - startMins))
+  }
+  let ms = 0
+  for (const s of list) {
+    const d = doneMs(s)
+    ms += d > 0 ? d : (s.done || d != null) ? (plan[s.id] || 0) : Math.max(plan[s.id] || 0, ranOnStep(sess, s.id, at))
+  }
+  return Math.max(1, Math.round(ms / MIN))
 }
 
 // ── The session: which step is running and what each has used ─────────────
@@ -230,6 +317,15 @@ export function timeOn(sess, key, now) {
 // A step's own time plus its sub-steps'.
 export function stepTime(sess, stepId, subIds, now) {
   return timeOn(sess, stepId, now) + (subIds || []).reduce((s, id) => s + timeOn(sess, subKey(stepId, id), now), 0)
+}
+// The same, reading the sub-steps from the session itself (any key
+// "stepId/…"), for screens that don't have the list of sub-steps at hand.
+export function ranOnStep(sess, stepId, now) {
+  if (!sess || !sess.acc) return 0
+  const keys = new Set([...Object.keys(sess.acc), ...(sess.cur ? [sess.cur] : [])])
+  let t = 0
+  for (const k of keys) if (k === stepId || k.startsWith(stepId + '/')) t += timeOn(sess, k, now)
+  return t
 }
 // The next thing to time: the first step not done, at its first sub-step not
 // done when it has any.

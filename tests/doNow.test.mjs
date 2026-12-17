@@ -71,25 +71,23 @@ eq('time left: the whole length before the task starts', T.timeLeft(at(7, 40), a
 eq('time left: what is left once it has started', T.timeLeft(at(7, 40), at(8, 10), at(7, 53)), 17)
 eq('time left: none after its end', T.timeLeft(at(7, 40), at(8, 10), at(8, 30)), 0)
 eq('rounded minutes add up to the total', T.roundToSum({ a: 2.5 * M, b: 2.5 * M, c: 2.5 * M, d: 2.5 * M }, 10), { a: 3, b: 3, c: 2, d: 2 })
-eq('before it starts, the steps share the whole length', sum(D.stepPlanMins({ steps: s5, leftMins: 30, runs: [], task: 'rise' })), 30)
-eq('an even split with no record', D.stepPlanMins({ steps: s5, leftMins: 30, runs: [], task: 'rise' }), { s0: 6, s1: 6, s2: 6, s3: 6, s4: 6 })
+eq('no step timed yet: an even split of the set length', D.stepPlanMins({ steps: s5, runs: [], task: 'rise', setMins: 30 }), { s0: 6, s1: 6, s2: 6, s3: 6, s4: 6 })
+eq('…which adds up to it', sum(D.stepPlanMins({ steps: s5, runs: [], task: 'rise', setMins: 30 })), 30)
 const runs = [{ task: 'rise', step: 's0', text: 'Drink water', ms: 2.5 * M }]
-// Dec 10: Rise and Shine 7:40-8:10, opened at 7:53 with 17 minutes left. The
-// rows read 2 + 7 + 7 + 7 + 7 = 30 then; now they add up to the 17.
-const at753 = D.stepPlanMins({ steps: s5, leftMins: T.timeLeft(at(7, 40), at(8, 10), at(7, 53)), runs, task: 'rise' })
-eq('opened with 17 minutes left: the steps add up to 17', sum(at753), 17)
-eq('a timed step keeps what it usually takes (2.5 min)', [2, 3].includes(at753.s0), true)
-eq('past the end: no minutes shown', D.stepPlanMins({ steps: s5, leftMins: 0, runs, task: 'rise' }), {})
-const done2 = s5.slice(2)
-eq('three steps open with 9 minutes left share the 9', sum(D.stepPlanMins({ steps: done2, leftMins: 9, runs, task: 'rise' })), 9)
-eq('the step you are on keeps what it has run', sum(D.stepPlanMins({ steps: done2, leftMins: 9, runs, task: 'rise', curId: 's2', curRanMs: 3 * M })), 12)
-// Focus Now's ring shares the same time by the same rule.
-const items = done2.map(x => ({ id: x.id, usualMs: null }))
-const plan = T.openPlan(items, 12 * M, 's2', 3 * M)
-const ring = T.layout([{ id: 's0', share: 0, doneMs: 2 * M }, { id: 's1', share: 0, doneMs: 7 * M }, ...done2.map(x => ({ id: x.id, share: plan[x.id] }))], 9 * M + 12 * M, 's2', 3 * M)
-eq('the ring gives the open steps what the checklist does', ring.segs.slice(2).map(x => Math.round(x.lenMs / M)), [4, 4, 4])
-eq('and its total is the done time plus the time left', Math.round(ring.totalMs / M), 21)
-eq('a step run past its share: the others get nothing left', T.openPlan(items, 12 * M, 's2', 14 * M), { s2: 14 * M, s3: 0, s4: 0 })
+// Dec 17: a step's minutes are its own usual time, not a share of what is
+// left of the task. Opened late or early, the rows read the same; the task's
+// end is what moves.
+const plan1 = D.stepPlanMins({ steps: s5, runs, task: 'rise', setMins: 30 })
+eq('a timed step reads its usual time (2.5 min), the others 5 min each', [[2, 3].includes(plan1.s0), plan1.s1, plan1.s4], [true, 5, 5])
+eq('the same with only three steps still open', D.stepPlanMins({ steps: s5.slice(2), all: s5, runs, task: 'rise', setMins: 30 }), { s2: 5, s3: 5, s4: 5 })
+eq('a 30-second step still shows a minute', D.stepPlanMins({ steps: s5.slice(0, 1), runs: [{ task: 'rise', step: 's0', text: 'Drink water', ms: 30000 }], task: 'rise' }), { s0: 1 })
+eq('a time set by hand for the day', D.stepPlanMins({ steps: s5.slice(0, 2), runs, task: 'rise', plannedMins: { s1: 9 } }).s1, 9)
+// Focus Now's ring is laid out from the same times.
+const items = s5.slice(2).map(x => ({ id: x.id, share: 5 * M }))
+const ring = T.layout([{ id: 's0', share: 0, doneMs: 2 * M }, { id: 's1', share: 0, doneMs: 7 * M }, ...items], null, 's2', 3 * M)
+eq('the ring gives the open steps what the checklist does', ring.segs.slice(2).map(x => Math.round(x.lenMs / M)), [5, 5, 5])
+eq('and its total is the done time plus the open steps\' times', Math.round(ring.totalMs / M), 24)
+eq('a step run past its time grows; the others keep theirs', T.layout(items, null, 's2', 8 * M).segs.map(x => Math.round(x.lenMs / M)), [8, 5, 5])
 eq('minutes in words', [D.minsWords(45), D.minsWords(60), D.minsWords(70)], ['45 min', '1 h', '1 h 10 min'])
 
 console.log(`\n${pass} passed, ${fail} failed`)

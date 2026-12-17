@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { nestedStepOn, pendingNestedSteps, chooseNestedReuse } from '../src/lib/nestedSteps.js'
+import { nestedStepOn, nestedFor, pendingNestedSteps, chooseNestedReuse } from '../src/lib/nestedSteps.js'
 import { pendingTodos } from '../src/lib/todoCatch.js'
 const d = '2026-12-14', n = '2026-12-15', prev = '2026-12-13'
 const subs = { s: [
@@ -10,15 +10,49 @@ const subs = { s: [
 ] }
 assert.equal(nestedStepOn({ day:d,reuse:'task' },n),true) // a moved one-off keeps its checklist
 assert.deepEqual(pendingNestedSteps(subs,d).map(c=>c.id), ['a','b'])
-assert.deepEqual(subs.s.filter(c=>nestedStepOn(c,n)).map(c=>c.id), ['old'])
+// Never asked (still pending from an earlier day): kept. Only "This
+// occurrence only" keeps a step to its own day.
+assert.deepEqual(subs.s.filter(c=>nestedStepOn(c,n)).map(c=>c.id), ['old','a','b','c'])
 const some = chooseNestedReuse(subs,d,new Set(['a']))
-assert.deepEqual(some.s.filter(c=>nestedStepOn(c,n)).map(c=>c.id), ['old','a'])
-assert.deepEqual(some.s.filter(c=>nestedStepOn(c,d)).map(c=>c.id), ['old','a','b'])
+assert.deepEqual(some.s.filter(c=>nestedStepOn(c,n)).map(c=>c.id), ['old','a','c'])
+assert.deepEqual(some.s.filter(c=>nestedStepOn(c,d)).map(c=>c.id), ['old','a','b','c'])
 assert.deepEqual(some.s.filter(c=>nestedStepOn(c,prev)).map(c=>c.id), ['old','c'])
 assert.deepEqual(pendingNestedSteps(some,d), [])
 assert.deepEqual(pendingNestedSteps(chooseNestedReuse(subs,d,new Set(),new Set(['a'])),d).map(c=>c.id), ['b'])
-assert.deepEqual(chooseNestedReuse(subs,d,new Set()).s.filter(c=>nestedStepOn(c,n)).map(c=>c.id), ['old'])
-assert.deepEqual(chooseNestedReuse(subs,d,new Set(['a','b'])).s.filter(c=>nestedStepOn(c,n)).map(c=>c.id), ['old','a','b'])
+assert.deepEqual(chooseNestedReuse(subs,d,new Set()).s.filter(c=>nestedStepOn(c,n)).map(c=>c.id), ['old','c'])
+assert.deepEqual(chooseNestedReuse(subs,d,new Set(['a','b'])).s.filter(c=>nestedStepOn(c,n)).map(c=>c.id), ['old','a','b','c'])
+
+// Rise and Shine (series r-1796277592646) and its one-day copies. Before Dec
+// 17 a copy showed only what was saved under its own id, so a step added on
+// the series or on another copy (Floss under Brush teeth) was missing there.
+const SER = 'r-1796277592646', C14 = 'occ-r-1796277592646-2026-12-14', C17 = 'occ-r-1796277592646-2026-12-17'
+const floss = { id:'ss-mxhmk6xm', text:'Floss and mouthwash and tongue scrape' }
+const bed = { id:'ss-mxhmc6ka', text:'Make bed' }
+const names = (m) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v.map(c => c.text)]))
+const real = {
+  [SER]: { 's-water':[bed], 's-teeth':[floss] },
+  [C14]: { 's-teeth':[{ ...floss, day:'2026-12-14', reuse:'task' }] },
+  [C17]: { 's-water':[{ ...bed, day:'2026-12-17', reuse:'task' }] },
+}
+assert.deepEqual(names(nestedFor(real, C17, '2026-12-17')), { 's-water':['Make bed'], 's-teeth':['Floss and mouthwash and tongue scrape'] })
+assert.deepEqual(names(nestedFor(real, SER, '2026-12-18')), { 's-water':['Make bed'], 's-teeth':['Floss and mouthwash and tongue scrape'] })
+// Added only on the Dec 14 copy: shows on the series and on later copies, not on earlier days.
+const onCopy = { [C14]: { 's-teeth':[{ ...floss, day:'2026-12-14', reuse:'task' }] }, [C17]: { 's-water':[{ ...bed, day:'2026-12-17', reuse:'task' }] } }
+assert.deepEqual(names(nestedFor(onCopy, C17, '2026-12-17'))['s-teeth'], ['Floss and mouthwash and tongue scrape'])
+assert.deepEqual(names(nestedFor(onCopy, SER, '2026-12-18'))['s-teeth'], ['Floss and mouthwash and tongue scrape'])
+assert.equal(nestedFor(onCopy, SER, '2026-12-13')['s-teeth'], undefined)
+// Kept to its own day on a copy: not anywhere else.
+const once = { [C14]: { 's-face':[{ id:'x1', text:'Eye cream', day:'2026-12-14', reuse:'once' }] } }
+assert.deepEqual(nestedFor(once, C17, '2026-12-17'), {})
+assert.deepEqual(names(nestedFor(once, C14, '2026-12-14')), { 's-face':['Eye cream'] })
+// Pending on the series from Dec 14, never answered: still there on Dec 17's copy.
+const pend = { [SER]: { 's-teeth':[{ ...floss, day:'2026-12-14', reuse:'pending' }] } }
+assert.deepEqual(names(nestedFor(pend, C17, '2026-12-17')), { 's-teeth':['Floss and mouthwash and tongue scrape'] })
+// The same step saved twice (same words, new id) shows once.
+const twice = { [SER]: { 's-water':[bed] }, [C17]: { 's-water':[{ id:'ss-new', text:'make  bed', day:'2026-12-17', reuse:'task' }] } }
+assert.equal(nestedFor(twice, C17, '2026-12-17')['s-water'].length, 1)
+// An unrelated task with a similar id keeps its own.
+assert.deepEqual(nestedFor({ 'r-17962775926461': { 's-water':[bed] } }, C17, '2026-12-17'), {})
 const t = Date.parse('2026-12-14T12:00:00Z')
 const entry = { text:'I need to buy milk', id:'ss-' + t.toString(36) }
 const pending = { stepSubs:{ host:{ s:[entry] } }, tasks:[{ id:'host', done:true }], today:d, nowMs:t }

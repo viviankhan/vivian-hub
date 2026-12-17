@@ -353,7 +353,7 @@ function SelectablePreset({ label, onPick, onRemove, style, children }) {
   </span>
 }
 
-function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, notDoneOn = false, clashCheck = null, onClose, title = 'Add to calendar' }) {
+function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null, onToggleNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, notDoneOn = false, clashCheck = null, onClose, title = 'Add to calendar' }) {
   const cats = (categories && categories.length) ? categories : DEFAULT_CATEGORIES
   const isEdit = !!existing
   // Editing an existing recurring task: it comes in the Recurring-tab row shape
@@ -2079,9 +2079,17 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
                 <button onClick={() => removeSub(s.id)} aria-label="Remove subtask" style={{ background:'none', border:'none', cursor:'pointer', color:'#CBD0D8', fontSize:16, padding:'0 2px', flexShrink:0 }}>✕</button>
                 {(!onSaveNested || isMed) && subtasks.length > 1 && <SubtaskReorder first={i === 0} last={i === subtasks.length - 1} onMove={dir => moveSub(s.id, dir)} />}
               {onSaveNested && !isMed && <div className="editor-nested" data-testid="editor-nested" aria-label={`Steps inside ${s.text}`}>
-                {(nestedSteps[s.id] || []).map(c => <div key={c.id} className="editor-nested-item" data-testid="editor-nested-item">
-                  <span aria-hidden="true">{c.done ? '✓' : '↳'}</span><span style={{ textDecoration:c.done ? 'line-through' : 'none' }}>{c.text}</span>
-                </div>)}
+                {/* The steps inside this one, ticked for the day the editor is
+                    open on (the same ticks as the checklist on Today). */}
+                {(nestedSteps[s.id] || []).map(c => onToggleNested
+                  ? <button type="button" key={c.id} className="editor-nested-item" data-testid="editor-nested-item" aria-pressed={!!c.done}
+                      aria-label={`${c.text}, inside ${s.text}${c.done ? ', ticked' : ''}`} onClick={() => onToggleNested(s.id, c.id, !c.done)}
+                      style={{ display:'flex', alignItems:'center', gap:6, width:'100%', textAlign:'left', background:'none', border:'none', padding:'4px 0', minHeight:36, cursor:'pointer', color:'inherit', font:'inherit' }}>
+                      <span aria-hidden="true">{c.done ? '✓' : '□'}</span><span style={{ textDecoration:c.done ? 'line-through' : 'none' }}>{c.text}</span>
+                    </button>
+                  : <div key={c.id} className="editor-nested-item" data-testid="editor-nested-item">
+                      <span aria-hidden="true">{c.done ? '✓' : '↳'}</span><span style={{ textDecoration:c.done ? 'line-through' : 'none' }}>{c.text}</span>
+                    </div>)}
                 {(nestedDraft[s.id] || []).map(c => <div key={c.id} className="editor-nested-item" data-testid="editor-nested-item">
                   <span aria-hidden="true">↳</span><span>{c.text}</span>
                   <button type="button" aria-label={`Remove new step ${c.text}`} onClick={() => setNestedDraft(p=>({ ...p, [s.id]:p[s.id].filter(x=>x.id!==c.id) }))}>✕</button>

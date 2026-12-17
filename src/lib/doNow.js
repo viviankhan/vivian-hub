@@ -14,7 +14,7 @@
 //
 // Pure: no clock, no storage. tests/doNow.test.mjs.
 // ─────────────────────────────────────────────────────────────
-import { startShares, usualTime, FALLBACK_MS, roundToSum, openPlan } from './stepTimer.js'
+import { stepPlans, FALLBACK_MS } from './stepTimer.js'
 
 const MIN = 60000
 // A task stays "now" this long after its time is up, if it still isn't ticked.
@@ -83,27 +83,18 @@ export function minsWords(m) {
 }
 
 // Each open step's minutes, for the checklist on the day, by the same rule
-// as Focus Now's ring (lib/stepTimer.js openPlan): the time the task has left
-// (lib/stepTimer.js timeLeft), plus what the step you are on has run, shared
-// by what each step usually takes, or evenly with no record. The minutes add
-// up to that time.
-//   steps: the steps still open; leftMins: timeLeft(start, end, now)
-//   curId, curRanMs: the step Focus Now is on and how long it has run
-//   → { [stepId]: minutes }
-export function stepPlanMins({ steps, leftMins, runs = [], task, curId = null, curRanMs = 0 }) {
+// as Focus Now's ring (lib/stepTimer.js stepPlans): what the step usually
+// takes from the times kept, or an even split of the task's set length when
+// no step has a record yet. A step's minutes don't change with how much of
+// the task's time is left; the task's end moves instead.
+//   steps: the steps still open; all: every step of the task (whether any
+//   has a record is read over all of them); setMins: the task's set length
+//   → { [stepId]: minutes }, at least 1 each
+export function stepPlanMins({ steps, all = null, runs = [], task, setMins = null, plannedMins = {} }) {
   const list = (steps || []).filter(s => s && (s.text || '').trim())
   if (!list.length) return {}
-  const items = list.map(s => ({ id: s.id, usualMs: usualTime(runs, { task, step: s.id, text: s.text })?.ms }))
-  if (!Number.isFinite(leftMins)) {
-    const raw = startShares(items, null)
-    const out = {}
-    for (const s of list) out[s.id] = Math.max(1, Math.round((raw[s.id] || FALLBACK_MS) / MIN))
-    return out
-  }
-  const ran = list.some(s => s.id === curId) ? Math.max(0, curRanMs || 0) : 0
-  const budget = Math.max(0, leftMins) * MIN + ran
-  if (budget <= 0) return {}   // past the task's end: no time left to share
-  const plan = openPlan(items, budget, curId, ran)
-  const total = Object.values(plan).reduce((a, v) => a + v, 0)
-  return roundToSum(plan, total / MIN)
+  const { plan } = stepPlans(runs, task, all || list, { setMins, plannedMins })
+  const out = {}
+  for (const s of list) out[s.id] = Math.max(1, Math.round((plan[s.id] || FALLBACK_MS) / MIN))
+  return out
 }
