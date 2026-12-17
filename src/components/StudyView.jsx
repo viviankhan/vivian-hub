@@ -33,7 +33,7 @@ const shift = (key, n) => dayKey(new Date(key + 'T12:00:00').getTime() + n * DAY
 const nice = (key) => new Date(key + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
 const LEVEL = { 1: 'The shape of your days', 2: 'Inside the week and the day', 3: 'What follows what', 4: 'What goes with your mood' }
 
-export default function StudyView({ sessions = [], checkins = [], scheduledOn = null, placeStops = [], recurringTasks = [], webRows = [], episodes = [], effects = [], plays = [], songFeels = [], feelChoices = [] }) {
+export default function StudyView({ sessions = [], checkins = [], placeStops = [], recurringTasks = [], webRows = [], episodes = [], effects = [], plays = [], songFeels = [], feelChoices = [] }) {
   const today = dayKey(Date.now())
   const [blob, setBlob] = useState(null)
   const saved = useRef(false)
@@ -72,7 +72,7 @@ export default function StudyView({ sessions = [], checkins = [], scheduledOn = 
   const [openRow, setOpenRow] = useState(null)
   const [typed, setTyped] = useState({})       // free-text answers being written, by question id
 
-  const records = useMemo(() => dayRecords({ sessions, checkins, tasksOn: scheduledOn, arrivals, today, days: 60 }), [sessions, checkins, scheduledOn, arrivals, today])
+  const records = useMemo(() => dayRecords({ sessions, checkins, arrivals, today, days: 60 }), [sessions, checkins, arrivals, today])
   const F0 = useMemo(() => findings(records), [records])
   // What goes with your mood (lib/moodLinks.js), shown and marked like the rest.
   const links = useMemo(() => linksFrom({ appUse: sessions, webRows, checkins, journal, timeLogs: logged, episodes, effects, plays, songFeels, feelChoices, now: Date.now() }).links,
@@ -99,7 +99,8 @@ export default function StudyView({ sessions = [], checkins = [], scheduledOn = 
   const tell = (qu, choice, text = '') => save({ ...blob, answers: { ...answers, [qu.id]: { choice, text, about: qu.about, question: qu.text, at: Date.now() } } })
   const fb = blob.feedback || {}
   const mark = (id, v) => save({ ...blob, feedback: { ...fb, [id]: fb[id] === v ? undefined : v } })
-  const preds = blob.predictions || {}
+  // Hide old task predictions that treated blanks as misses; don't rewrite the notebook.
+  const preds = Object.fromEntries(Object.entries(blob.predictions || {}).map(([date, rows]) => [date, rows.filter(p => p.kind !== 'slip')]))
   const tomorrow = shift(today, 1)
   // Every past prediction, checked.
   const past = Object.keys(preds).filter(k => k <= today).sort().reverse().map(k => {

@@ -3045,3 +3045,15 @@ html.line-holding, html.line-holding * { -webkit-user-select: none; user-select:
   background:var(--cream); box-shadow:0 1px 7px rgba(0,0,0,.16);
 }
 .today-scroll-shortcut:focus-visible { outline:2px solid var(--teal); outline-offset:-3px; }
+
+/* Evidence-first task report on Insights. */
+.task-patterns { padding: 17px 18px; }
+.task-patterns-kicker { color: var(--teal); font-weight: 700; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; }
+.task-patterns h2 { font-size: 20px; margin: 4px 0 7px; line-height: 1.2; }
+.task-patterns-intro, .task-patterns-coverage, .task-patterns-empty, .task-pattern-row { font-size: 13px; line-height: 1.45; }
+.task-patterns-intro, .task-patterns-empty { color: var(--muted); margin: 0; }
+.task-patterns-coverage { font-weight: 650; margin: 10px 0; }
+.task-pattern-row { border-top: 1px solid var(--border); }
+.task-pattern-row summary { cursor: pointer; padding: 9px 0; overflow-wrap: anywhere; }
+.task-pattern-row summary span { display: block; color: var(--muted); margin: 2px 0 0 14px; }
+.task-pattern-evidence { margin: 0 0 10px 14px; overflow-wrap: anywhere; }

@@ -5,6 +5,14 @@
 const EDIT_LOG = [
   {
     date: '2026-12-17',
+    summary: 'See repeated misses in Insights',
+    changes: [
+      'Insights shows when you marked the same repeating task “Didn’t get to it” on three or more days. Open a result to see its dates and how many outcomes were actually recorded.',
+      'Blank tasks and automatic ticks no longer count as proof of how a plan went in Insights.',
+    ],
+  },
+  {
+    date: '2026-12-17',
     summary: 'Keep the saved copy of a repeating task',
     changes: [
       'If one day of a repeating task already has a saved copy, Bloom shows that copy instead of asking you to edit the original day again.',

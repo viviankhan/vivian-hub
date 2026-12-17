@@ -15,6 +15,7 @@
 import { useMemo, useState } from 'react'
 import PlacesDay from './PlacesDay.jsx'
 import StudyView from './StudyView.jsx'
+import TaskPatterns from './TaskPatterns.jsx'
 import { Icon } from './IconPicker.jsx'
 import { Glyph } from '../lib/glyphs.jsx'
 import Segmented, { useRememberedView } from './Segmented.jsx'
@@ -313,6 +314,8 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
       </div>
 
       {logOpen && <LogTimeCard categories={categories} onSave={addTimeLog} onClose={() => setLogOpen(false)} />}
+
+      {scheduledOn && <TaskPatterns scheduledOn={scheduledOn} from={tf.from} to={tf.to} />}
 
       {/* Headline tiles — each opens the view that explains it. */}
       <div className="in-tiles">
@@ -635,7 +638,7 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
       )}
 
       {/* The front page: findings about you, predictions, and how they have gone. */}
-      {view === 'study' && <StudyView sessions={appUse} checkins={wlCheckins} scheduledOn={scheduledOn} placeStops={placeStops} recurringTasks={recurringTasks} webRows={webRows} episodes={wlEpisodes} effects={effectList} plays={plays} songFeels={songFeels} feelChoices={feelChoices} />}
+      {view === 'study' && <StudyView sessions={appUse} checkins={wlCheckins} placeStops={placeStops} recurringTasks={recurringTasks} webRows={webRows} episodes={wlEpisodes} effects={effectList} plays={plays} songFeels={songFeels} feelChoices={feelChoices} />}
       {view === 'places' && (<>
         {/* Today's places, moved here from the top of the day. */}
         <PlacesDay stops={placeStops} dateKey={new Date().toLocaleDateString('en-CA')} extras={placesExtras} />

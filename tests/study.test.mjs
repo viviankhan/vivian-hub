@@ -11,10 +11,9 @@ console.log('— a day, read off the records —')
   const recs = S.dayRecords({ today: d, days: 2,
     sessions: [{ app: 'Claude', s: at(d, 7.95), e: at(d, 8.2) }, { app: 'Netflix', s: at(d, 20), e: at(d, 21) }, { app: 'Claude', s: at(d, 24.4), e: at(d, 24.75) }],
     checkins: [{ ts: new Date(at(d, 9.9)).toISOString(), mood: 2 }, { ts: new Date(at(d, 14)).toISOString(), mood: 4 }],
-    tasksOn: (k) => (k === d ? [{ title: 'Breakfast', startMs: at(d, 7.5), endMs: at(d, 7.75), done: false }, { title: 'Clock In', startMs: at(d, 8.5), endMs: at(d, 8.6), done: true }, { title: 'Work', startMs: at(d, 8.5), endMs: at(d, 17), block: true }] : []),
     arrivals: { [d]: 584 } })
   const r = recs.at(-1)
-  eq('wake, bed, phone, video, mood, plans, arrival', [Math.round(r.wake), Math.round(r.bed), r.phone, r.video, r.mood, r.planned, r.missed, r.earlyMissed, r.arrive], [477, 1485, 75, 60, 3, 2, 1, 1, 584])
+  eq('wake, bed, phone, video, mood, arrival', [Math.round(r.wake), Math.round(r.bed), r.phone, r.video, r.mood, r.arrive], [477, 1485, 75, 60, 3, 584])
 }
 
 // A made-up subject: late nights (every third day) → later wake, lower mood, more missed.
@@ -25,9 +24,10 @@ const subject = (days) => Array.from({ length: days }, (_, k) => { const i = day
 console.log('— findings sharpen with days —')
 eq('two days: nothing claimed yet', S.findings(subject(2)).length, 0)
 eq('three days: the plain shape only', [...new Set(S.findings(subject(4)).map(f => f.level))], [1])
-eq('a week: differences inside the day and the plan', ['mood-time', 'morning-slip', 'skip'].every(id => S.findings(subject(8)).some(f => f.level === 2 && f.id === id)), true)
+eq('a week: differences inside the day and the plan', ['mood-time'].every(id => S.findings(subject(8)).some(f => f.level === 2 && f.id === id)), true)
 const f21 = S.findings(subject(21))
-eq('two weeks and more: what follows what', ['night-miss', 'night-mood', 'night-wake'].every(id => f21.some(f => f.level === 3 && f.id === id)), true)
+eq('two weeks and more: what follows what', ['night-mood', 'night-wake'].every(id => f21.some(f => f.level === 3 && f.id === id)), true)
+eq('does not guess about missed tasks', f21.some(f => ['follow', 'skip', 'morning-slip', 'night-miss'].includes(f.id)), false)
 eq('each says what it rests on and how sure it is', [f21.find(f => f.id === 'wake').basis, f21.find(f => f.id === 'wake').sure, S.findings(subject(4))[0].sure], ['21 days', 'well supported', 'first guess'])
 eq('and reads as a sentence about you', /After a night your phone was still going past 12:30 AM, the next day's mood averages 2\.2; after an earlier night, 3\.8\./.test(f21.find(f => f.id === 'night-mood').text), true)
 eq('what is still locked says how many days it needs', [S.locked(subject(4)).map(l => l.need), S.locked(subject(20)).length], [[3, 10], 0])
@@ -36,7 +36,7 @@ console.log('— predictions, written down first, then scored —')
 {
   const R = subject(21), tomorrow = S.dayKey(new Date('2026-12-09T12:00:00').getTime())
   const P = S.predict(R, tomorrow)
-  eq('tomorrow: wake, phone, arrival, mood, morning slip', P.map(p => p.kind), ['wake', 'phone', 'arrive', 'mood', 'slip'])
+  eq('tomorrow: wake, phone, arrival and mood', P.map(p => p.kind), ['wake', 'phone', 'arrive', 'mood'])
   const wake = P.find(p => p.kind === 'wake')
   eq('scored against what happened', [S.score(wake, { wake: (wake.lo + wake.hi) / 2 }), S.score(wake, { wake: wake.hi + 90 }), S.score(wake, { wake: null })], [true, false, null])
   eq('too little to go on: no predictions', S.predict(subject(2), tomorrow), [])

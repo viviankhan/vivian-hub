@@ -13,10 +13,10 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, {'Content-Type': TYPES[extname(file)] || 'application/octet-stream'}); res.end(readFileSync(file))
 })
 await new Promise(r => server.listen(4193, r))
-const browser = await chromium.launch()
+const browser = await chromium.launch(process.env.BLOOM_CHROMIUM ? { executablePath: process.env.BLOOM_CHROMIUM } : {})
 let pass = 0, fail = 0
 const ok = (n, c, x='') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, x) } }
-const ctx = await browser.newContext({ viewport:{width:430,height:1000}, serviceWorkers:'block' })
+const ctx = await browser.newContext({ viewport:{width:390,height:844}, serviceWorkers:'block' })
 const page = await ctx.newPage()
 await page.clock.install({ time: new Date(2026, 11, 8, 15, 0) })
 await page.goto(`http://localhost:4193${BASE}`, { waitUntil:'networkidle' })
@@ -33,9 +33,15 @@ await page.evaluate(() => {
   set('recurring_tasks_v2', [{ id: 'r-b', label: '7:35 AM — Breakfast', days: [], startDate: null }, { id: 'r-m', label: '8:00 PM — Take notes', days: [], startDate: null }])
   set('recurring_meta', { 'r-b': { freq: 'daily', durationMins: 15 }, 'r-m': { freq: 'daily', durationMins: 15 } })
   const done = {}; for (let i = 1; i < 12; i++) done[`${key(i)}_r-m`] = true
+  done[key(4) + '_r-b'] = true
   set('completions', done)
+  const notes = {}
+  for (const i of [1, 2, 3, 4, 5, 6]) notes[key(i) + '_r-b'] = { date: key(i), taskId: 'r-b', notDone: true }
+  set('day_notes', notes)
+  set('recurring_exceptions', { ['r-b@' + key(5)]: true })
+  set('commitments', [{ id: 'deferred:' + key(6) + ':r-b', text: 'Deferred meal', date: '2026-12-09', time: '07:35', durationMins: 15 }])
   // Yesterday Bloom predicted today's mood; today's average is about 2.2 so far (the 8 PM one has not happened).
-  set('study', { since: key(11), predictions: { [key(1)]: [{ id: key(1) + ':mood', kind: 'mood', forDate: key(1), lo: 2.5, hi: 3.9, text: 'If you log a mood, it will average between 2.5 and 3.9.', basis: 'test' }, { id: key(1) + ':wake', kind: 'wake', forDate: key(1), lo: 400, hi: 460, text: 'You will first pick up your phone between 6:40 AM and 7:40 AM.', basis: 'test' }] } })
+  set('study', { since: key(11), predictions: { [key(1)]: [{ id: key(1) + ':mood', kind: 'mood', forDate: key(1), lo: 2.5, hi: 3.9, text: 'If you log a mood, it will average between 2.5 and 3.9.', basis: 'test' }, { id: key(1) + ':wake', kind: 'wake', forDate: key(1), lo: 400, hi: 460, text: 'You will first pick up your phone between 6:40 AM and 7:40 AM.', basis: 'test' }, { id: key(1) + ':slip', kind: 'slip', forDate: key(1), text: 'Old guess: a morning plan will not happen.', basis: 'test' }] } })
 })
 await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
 for (let i = 0; i < 6 && await page.locator('.mind-scrim').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').last().click(); await page.waitForTimeout(400) }
@@ -45,7 +51,17 @@ ok('Insights opens on the study of you', await page.locator('[data-testid="study
 const found = await page.$$eval('[data-testid="study-finding"]', e => e.map(x => x.innerText))
 ok('it states your mood, with what it rests on', found.some(t => /Your logged mood averages 3\.\d of 5/.test(t) && /from 12 days/.test(t)), JSON.stringify(found).slice(0, 400))
 ok('and, with a week of records, when in the day it dips', found.some(t => /lowest in the mornings \(2\.2\) and highest in the evenings \(4\.1\)/.test(t)), JSON.stringify(found).slice(0, 600))
-ok('and which plan slips', found.some(t => /“?"?Breakfast"? is the plan that slips most/.test(t)), JSON.stringify(found).slice(0, 800))
+ok('does not render old task guesses', !found.some(t => /plan that slips most|of what you plan/i.test(t)) && !/Old guess/.test(await text()))
+const pattern = page.getByTestId('task-pattern')
+ok('3 distinct explicit misses, denominator 4 excludes unknown/canceled/deferred', await pattern.count() === 1 && /Breakfast.*3 of 4 recorded outcomes marked missed/s.test(await pattern.innerText()), await pattern.allInnerTexts())
+await pattern.locator('summary').click()
+ok('expand reports three dates, confirmed done and unknown separately', /Marked missed: Dec 5, Dec 6, Dec 7[\s\S]*Recorded done: Dec 4[\s\S]*Without a confirmed outcome: Dec 8/.test(await pattern.innerText()), await pattern.innerText())
+await page.getByRole('tab', { name: 'Custom…' }).click()
+await page.locator('.tf-custom input').first().fill('2026-12-07')
+ok('narrower dates with only one miss do not show a report', await pattern.count() === 0 && await page.getByText('No repeated misses recorded in this range yet.').isVisible())
+await page.getByRole('tab', { name: '7 days' }).click()
+ok('restoring the timeframe restores the evidence', await pattern.count() === 1)
+ok('no horizontal overflow at phone width', await page.locator('.task-patterns').evaluate(el => el.scrollWidth <= el.clientWidth + 1))
 ok('tomorrow\'s predictions are written down', await page.locator('[data-testid="study-prediction"]').count() >= 1 && Object.keys(JSON.parse(await page.evaluate(() => localStorage.getItem('vivian_study'))).predictions).includes('2026-12-09'))
 ok('yesterday\'s were checked: the mood one came true, the wake one had nothing to check', /1 of 1 predictions came true/.test(await text()) && /nothing recorded to check it against/.test(await text()), (await page.locator('[data-testid="study-score"]').innerText().catch(() => 'no score')))
 await page.locator('[data-testid="study-finding"]').first().getByRole('button', { name: 'Not me' }).click(); await page.waitForTimeout(400)

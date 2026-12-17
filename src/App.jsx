@@ -1302,7 +1302,10 @@ export default function App() {
     const out = []
     // "Didn't get to it" marks for the day (lib/notDone.js): a recorded miss.
     const dayNotes = lifelogSnapshot().dayNotes || {}
-    const marked = (id) => !!dayNotes[noteKey(date, id)]?.notDone
+    const note = (id) => dayNotes[noteKey(date, id)]
+    const marked = (id) => note(id)?.notDone === true
+    const deferredPrefix = 'deferred:' + date + ':'
+    const deferred = new Set(commitments.filter(c => typeof c.id === 'string' && c.id.startsWith(deferredPrefix)).map(c => c.id.slice(deferredPrefix.length)))
     for (const c of commitments) {
       if (c.date !== date || !c.time) continue
       const m = commitmentMeta[c.id] || {}
@@ -1322,8 +1325,10 @@ export default function App() {
       const startMs = Number.isFinite(ov) ? at(`${Math.floor(ov / 60)}:${ov % 60}`) : at(o._time)
       // Ticked, or answered some other way (skipped on purpose): not a miss.
       out.push({ key: `${date}_${o.id}`, id: o.id, kind: 'recurring', date, title: o.title || o.text || 'Task', cat: o.cat || '', catName: catName(o.cat), icon: o.icon || catIcon(o.cat),
-        block: !!o.block, place: Number.isFinite(o.location?.lat) ? o.location : null,
+        block: !!o.block, deferred: deferred.has(o.id), canceled: note(o.id)?.skipped === true, place: Number.isFinite(o.location?.lat) ? o.location : null,
         startMs, endMs: startMs + (o._dur || DEFAULT_TASK_MINS) * 60000,
+        // Keep the explicit completion visible to Insights even during miss-note cleanup.
+        explicitCompletion: completions[`${date}_${o.id}`] === true, endKnown: Number.isFinite(o._dur) && o._dur > 0,
         hasRecord: `${date}_${o.id}` in completions || marked(o.id), done: !marked(o.id) && !!completions[`${date}_${o.id}`], notDone: marked(o.id), auto: !!o.autoComplete || (!!o.routine && routineIdSet.has(o.routine)) })
     }
     // The timeline ticks some tasks by the clock, with no tap: ones set to
