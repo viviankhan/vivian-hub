@@ -981,7 +981,7 @@ function OpenEndedTimerLine({ task, onEnd, busy }) {
   )
 }
 
-function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, onPlanMinutes = null, doneStepMs = {}, focusChecklist = [], nowStep = null, subStepsMap = {}, onSubStep = null, onAddNested = null, onDragTo = null, shownMins = null, sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub, onEndOpenTimer, openTimerBusy, notDone = null }) {
+function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, onPlanMinutes = null, doneStepMs = {}, focusChecklist = [], nowStep = null, subStepsMap = {}, onSubStep = null, onAddNested = null, onDragTo = null, shownMins = null, sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, bandWindow = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub, onEndOpenTimer, openTimerBusy, notDone = null }) {
   // A checklist starts open, one-off or repeating: its boxes are the point.
   const [subOpen, setSubOpen] = useState(() => (task?.subCount || 0) > 0)
   const catFound = (categories || []).find(x => x.id === task.tag)
@@ -1126,6 +1126,9 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
             style={{ fontSize:10, fontWeight:800, letterSpacing:.9, textTransform:'uppercase',
               color:'#39434F', background:'none', padding:0, border:'none', fontFamily:'DM Sans,sans-serif',
               cursor: onBandLabel ? 'pointer' : 'default', pointerEvents: onBandLabel ? 'auto' : 'none', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{(bandLabel||'').toUpperCase()}</button>
+          {/* The block's window, as the band shows it when it has room of its
+              own; a block filled with its parts shows it here. */}
+          {bandWindow && <span data-testid="band-window" style={{ fontSize:11, color:'var(--muted)', whiteSpace:'nowrap', flexShrink:0 }}>{bandWindow}</span>}
           <span style={{ marginLeft:'auto', flexShrink:0, display:'flex', alignItems:'center', gap:6 }}>
             {onBandCollapse && <BandChevron collapsed={false} onClick={onBandCollapse} />}
           </span>
@@ -5682,6 +5685,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
                   routineTint={myTint} tintOpacity={inBlockId ? filmOpacity(task._mins, tEnd, blockById(inBlockId)) : 0.5} outerTints={myOuter}
                   filmTop={!prevSameRoutine && !joinHead && !routineIsBand} filmBottom={!nextSameRoutine && !joinTail}
                   bandLabel={(isFirstInBand && !joinHead) ? (myBand?.label || null) : null}
+                  bandWindow={(isFirstInBand && !joinHead && myBand?.label && myBand.block?.start != null) ? rangeLabel(myBand.block.start, myBand.block.ownEnd ?? myBand.block.end) : null}
                   onBandLabel={inBlockId ? () => openContainer(inBlockId) : null}
                   bandMenu={inBlockId ? containerMenu(inBlockId) : []}
                   onBandCollapse={(inBlockId && isFirstInBand && !joinHead) ? () => toggleBlockCollapsed(inBlockId, false) : null}

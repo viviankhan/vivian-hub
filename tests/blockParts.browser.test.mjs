@@ -74,10 +74,19 @@ const openMenu = async (name) => {
 const menuItems = () => page.$$eval('[role="menuitem"]', bs => bs.map(b => b.textContent.trim()))
 const sheet = () => page.getByTestId('block-parts-sheet')
 // The block's window as its band reads it ("7:50 – 8:25 AM").
-const bandWindow = (name) => page.$$eval('[data-testid="band-head"]', (hs, n) => {
-  const h = hs.find(x => x.innerText.toUpperCase().includes(n.toUpperCase()))
-  const m = h && h.innerText.match(/\d{1,2}:\d{2}(?: [AP]M)? – \d{1,2}:\d{2} [AP]M/)
-  return m ? m[0] : null
+const bandWindow = (name) => page.evaluate((n) => {
+  const re = /\d{1,2}:\d{2}(?: [AP]M)? – \d{1,2}:\d{2} [AP]M/
+  // An empty block shows its window on its own band; a block filled with its
+  // parts shows it beside its name on the first part.
+  for (const h of document.querySelectorAll('[data-testid="band-head"]')) {
+    if (h.innerText.toUpperCase().includes(n.toUpperCase())) { const m = h.innerText.match(re); if (m) return m[0] }
+  }
+  for (const l of document.querySelectorAll('[data-testid="band-label"]')) {
+    if (!l.innerText.toUpperCase().includes(n.toUpperCase())) continue
+    const w = l.parentElement?.querySelector('[data-testid="band-window"]')
+    const m = w && w.innerText.match(re); if (m) return m[0]
+  }
+  return null
 }, name)
 // Each part on the timeline: [name, start (minutes), the block it sits in].
 const partRows = () => page.$$eval('[data-task-row^="part~"]', rows => rows.map(r => [
@@ -196,6 +205,8 @@ console.log('\n— a fixed task and a ticked task stay where they are —')
   await page.reload({waitUntil:'networkidle'})
   eq('fixed start survives reload',await fixed.getAttribute('data-start-mins'),'480')
   eq('the saved layout itself was not removed', await store('block_parts'), layoutsBefore)
+  // The bottom bar (with Calendar) shows at phone width.
+  await page.setViewportSize({ width:390, height:844 }); await page.waitForTimeout(300)
   await page.getByText('Calendar',{exact:true}).last().click()
   await page.locator('.cal-cell.today-cell').click()
   const appointment = page.locator('.cal-task-row').filter({hasText:'Fixed appointment'}).first()

@@ -69,7 +69,8 @@ try {
 
   console.log('\n— the pill follows the steps —')
   const text = await row.innerText()
-  ok('7:55 to 8:12, 17 min: what the steps usually take, not the 30 it was set to', /7:55 – 8:12 AM \(17 min\)/.test(text), text.slice(0, 120))
+  // The median of each step's seeded runs: 16 min here (17 with all of her real runs).
+  ok('7:55 to 8:11, 16 min: what the steps usually take, not the 30 it was set to', /7:55 – 8:11 AM \(16 min\)/.test(text), text.slice(0, 120))
   const chip = (name) => row.getByRole('button', { name:`Set planned minutes for ${name}` }).innerText().catch(() => '')
   ok('Brush teeth reads its usual 4 min', /4 min/.test(await chip('Brush teeth')), await chip('Brush teeth'))
   ok('Get dressed reads its usual 4 min, not 30', /4 min/.test(await chip('Get dressed')), await chip('Get dressed'))
@@ -96,9 +97,9 @@ try {
   console.log('\n— doing it —')
   await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
   const countdown = await page.getByTestId('step-countdown').innerText()
-  ok('Drink water counts down from its usual 1:22, not a share of the 30 min', /^1:2[12]$/.test(countdown), countdown)
+  ok('Drink water counts down from its usual 0:39 (median of 148, 39 and 10 s), not a share of the 30 min', /^0:3[89]$/.test(countdown), countdown)
   await page.clock.runFor(120 * 1000)
-  ok('run past its time it counts up', /^\+0:/.test(await page.getByTestId('step-countdown').innerText()))
+  ok('run past its time it counts up', /^\+\d:/.test(await page.getByTestId('step-countdown').innerText()))
   await page.getByRole('button', { name:'Exit focus', exact:true }).tap(); await page.waitForTimeout(400)
   const after = await row.innerText()
   // 2 min on Drink water instead of 1:22, the rest at their usual times.

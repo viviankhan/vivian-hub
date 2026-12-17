@@ -70,11 +70,26 @@ export function usePickerRemove(enabled, mode = null) {
       },
       onPointerMove: e => {
         const p = press.current
-        if (p?.id === e.pointerId && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) stop()
+        if (p && (p.id === e.pointerId || p.id === 'touch') && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) stop()
       },
       onPointerUp: stop,
-      onPointerLeave: stop,
-      onPointerCancel: stop,
+      // A finger's press is ended by the touch events below: the browser can
+      // cancel the pointer as a long press starts, which isn't a lift.
+      onPointerLeave: e => { if (e.pointerType !== 'touch') stop() },
+      onPointerCancel: e => { if (e.pointerType !== 'touch') stop() },
+      onTouchStart: e => {
+        const t = e.touches?.[0]
+        if (!t || e.touches.length > 1) { stop(); return }
+        if (press.current) return
+        suppress.current = false
+        press.current = { id: 'touch', x: t.clientX, y: t.clientY, timer: setTimeout(reveal, 500) }
+      },
+      onTouchMove: e => {
+        const p = press.current, t = e.touches?.[0]
+        if (p && t && Math.hypot(t.clientX - p.x, t.clientY - p.y) > 10) stop()
+      },
+      onTouchEnd: stop,
+      onTouchCancel: stop,
       onContextMenu: e => { e.preventDefault(); stop(); reveal() },
       onKeyDown: e => {
         if (e.key === 'Escape' && shown) { e.stopPropagation(); setShown(false) }

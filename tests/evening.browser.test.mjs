@@ -414,7 +414,16 @@ const imm = [hm(19, 30), hm(20, 15)]
 const lens = { 'c-mcat': 30, 'c-walk': 30, 'c-dinner': 45 }
 ok('none overlaps IMM 5100 prep', back.every(([id, m]) => m == null || m + lens[id] <= imm[0] || m >= imm[1]), JSON.stringify(back))
 ok('all end before bed (meds at 10:30)', back.every(([id, m]) => m == null || m + lens[id] <= hm(22, 30)), JSON.stringify(back))
-{ const p = await startOf(page, 'r-piano'); ok('Piano is back on the day too, after you got home and before bed', p != null && p >= hm(18, 50) && p + 30 <= hm(22, 30), String(p)) }
+{
+  const p = await startOf(page, 'r-piano')
+  const good = p != null && p >= hm(18, 50) && p + 30 <= hm(22, 30)
+  // On a miss, show every Piano row and the day's moves, so the cause can be read from the log.
+  const why = good ? '' : JSON.stringify(await page.evaluate(() => ({
+    rows: [...document.querySelectorAll('[data-task-row="r-piano"]')].map(e => ({ start: e.getAttribute('data-start-mins'), block: e.getAttribute('data-in-block'), testid: e.getAttribute('data-testid'), html: e.outerHTML.slice(0, 240) })),
+    shifts: localStorage.getItem('vivian_timeshift_2026-12-10'), deleted: localStorage.getItem('vivian_deleted_2026-12-10'),
+  })))
+  ok('Piano is back on the day too, after you got home and before bed', good, String(p) + ' ' + why)
+}
 ok('nothing is left waiting', parkedIds().length === 0, JSON.stringify(parkedIds()))
 ok('IMM 5100 prep still at 7:30', timeOf('c-imm') === hm(19, 30))
 await ctx.close()
