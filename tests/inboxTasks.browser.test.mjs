@@ -128,9 +128,19 @@ console.log('remove without opening a task')
     await cdp.send('Input.dispatchTouchEvent', { type:'touchEnd', touchPoints:[] })
   }
   const before = (await store('commitments')).length
-  await touch(page.getByTitle('Tidy up', {exact:true}))
+  // Every press event the page sees during the hold, printed if the hold fails.
+  await page.evaluate(() => {
+    window.__holdLog = []
+    for (const k of ['pointerdown','pointerup','pointercancel','pointerleave','touchstart','touchend','touchcancel','contextmenu','click'])
+      document.addEventListener(k, e => window.__holdLog.push(k + ':' + (e.target?.title || e.target?.tagName || '') + (e.pointerType ? ':' + e.pointerType : '') + (e.defaultPrevented ? ':prevented' : '')), true)
+  })
+  const holdTarget = page.getByTitle('Tidy up', {exact:true})
+  const holdInfo = { matches: await holdTarget.count(), cls: await holdTarget.first().getAttribute('class') }
+  await touch(holdTarget)
   const removePreset = page.getByRole('button', {name:'Remove Tidy up', exact:true})
-  ok('holding a preset reveals its X without applying it', await removePreset.isVisible() && !(await page.getByPlaceholder("What's happening?").inputValue()))
+  const revealed = await removePreset.isVisible()
+  if (!revealed) console.log('  (hold log)', JSON.stringify({ ...holdInfo, events: await page.evaluate(() => window.__holdLog), bar: await page.getByTestId('picker-remove-bar').count() }))
+  ok('holding a preset reveals its X without applying it', revealed && !(await page.getByPlaceholder("What's happening?").inputValue()))
   ok('holding one preset shows the X on every preset', await page.getByTestId('task-menu-presets').getByRole('button', { name:/^Remove / }).count() > 1)
   await removePreset.click()
   ok('X deletes a preset straight away and leaves tasks on days and in Inbox alone', !(await store('task_templates')).some(x => x.id === 'tpl-2') && (await store('commitments')).length === before)
