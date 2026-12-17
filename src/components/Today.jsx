@@ -61,6 +61,8 @@ import { isMedSync, setDayNote, snapshot as lifelogSnapshot } from '../lib/lifel
 import { noteKey } from '../lib/lifelogPure.js'
 import { notDoneState, NOT_DONE_LABEL } from '../lib/notDone.js'
 import { saveTaskToSaved } from '../lib/savedTasks.js'
+import { partsFor, partOccId, parsePartOccId, layoutParts, partFromTask, editBlockParts, addPartTo, removePartFrom, movePartIn, setPartMins, loadBlockParts, blockPartsSnapshot, BLOCK_PARTS_EVENT } from '../lib/blockParts.js'
+import BlockPartsSheet from './BlockPartsSheet.jsx'
 import NowPlaying from './NowPlaying.jsx'
 import { shiftKey } from '../lib/timeframe.js'
 
@@ -1721,6 +1723,19 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     try { return JSON.parse(localStorage.getItem('vivian_timeshift_'+todayKey())||'{}') } catch { return {} }
   })
 
+  // Parts inside blocks (lib/blockParts.js), synced. Re-read when another
+  // device may have changed them (coming back to the app).
+  const [, setPartsVer] = useState(0)
+  useEffect(() => {
+    const bump = () => setPartsVer(v => v + 1)
+    const back = () => { if (document.visibilityState === 'visible') loadBlockParts({ fresh: true }) }
+    window.addEventListener(BLOCK_PARTS_EVENT, bump)
+    document.addEventListener('visibilitychange', back)
+    loadBlockParts()
+    return () => { window.removeEventListener(BLOCK_PARTS_EVENT, bump); document.removeEventListener('visibilitychange', back) }
+  }, [])
+  const partsState = blockPartsSnapshot()
+  const [partsFor_, setPartsSheet] = useState(null)   // id of the block whose parts are open
   // Tell the reminders when this day's shifted times or removed tasks change,
   // so a task pulled to 9:01 isn't still announced at its usual 9:35.
   useEffect(() => { try { window.dispatchEvent(new Event('bloom-day-edits')) } catch {} }, [timeOverrides, deleted])
@@ -1825,8 +1840,35 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   const inboxCopyId = id => 'deferred:' + dateKey + ':' + id
   const hiddenHere = recurringOccurrencesForDate(recurringTasks, dateKey, recurringExceptions).filter(t => deleted.includes(t.id) && !deferredIds.has(inboxCopyId(t.id)))
   const putBack = (id) => setDeleted(prev => { const next = prev.filter(x => x !== id); try { localStorage.setItem('vivian_deleted_' + dateKey, JSON.stringify(next)) } catch {} return next })
-  const templateTodosAll = recurringOccurrencesForDate(recurringTasks, dateKey, recurringExceptions)
+  const recurringToday = recurringOccurrencesForDate(recurringTasks, dateKey, recurringExceptions)
     .filter(t=>!deleted.includes(t.id) && !deferredIds.has(inboxCopyId(t.id)))
+  // Parts inside a block (lib/blockParts.js): each part is its own item on the
+  // day, back to back from the block's start, and the block is as long as its
+  // parts. A part made from a task on the day stands in for that task.
+  const dayCommitments0 = (commitments||[]).filter(c=>c.date===dateKey)
+  const partsOfDay = []
+  const partHides = new Set()
+  const partLens = {}
+  for (const b of [...recurringToday.filter(o => o.block && o._time), ...dayCommitments0.filter(c => c.block && c.time)]) {
+    const parts = partsFor(partsState, b.id)
+    if (!parts.length) continue
+    const base = hhmmToMins(b._time || b.time)
+    const skipped = (p) => !!(recurringExceptions || {})[occKey(partOccId(b.id, p.id), dateKey)] || deleted.includes(partOccId(b.id, p.id))
+    const laid = layoutParts(parts, base, skipped)
+    for (const p of parts) if (p.from) partHides.add(p.from)
+    if (!laid.length) continue
+    partLens[b.id] = laid.reduce((s, x) => s + x.dur, 0)
+    for (const { part, start, dur } of laid) {
+      const id = partOccId(b.id, part.id), cat = part.cat || b.cat || b.tag || 'personal'
+      partsOfDay.push({ id, recurringId: id, date: dateKey, isRecurring: true, isCommitment: false, isPart: true, partOf: b.id, partOffset: start - base, partBase: base,
+        cat, tag: cat, text: part.text, title: part.text, label: `${fmtTimeLabel(start)} — ${part.text}`, note: '', carry: false, routine: null, autoComplete: false,
+        fixed: false, during: [], icon: part.icon || null, color: part.color || null, block: false, location: null,
+        subtasks: (part.subtasks || []).map(s => ({ id: s.id, text: s.text || '' })), _time: minsToHHMM(start), _dur: dur })
+    }
+  }
+  const templateTodosAll = [...recurringToday, ...partsOfDay]
+    .filter(t => !partHides.has(t.id))
+    .map(t => (partLens[t.id] ? { ...t, _dur: partLens[t.id] } : t))
     // Merge in an arrival-started timestamp (set when you reach the task's
     // location), so a located recurring task shows live progress like a one-off.
     .map(t => { const s = occStarted[occKey(t.id, dateKey)], e = occEnded[occKey(t.id, dateKey)]; return s ? { ...t, startedAt: s, startExact: !!occExact[occKey(t.id, dateKey)], ...(e ? { endedAt: e } : {}) } : t })
@@ -1838,7 +1880,7 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     })
   // Keep done ones too — a finished task stays on the timeline, crossed off,
   // rather than vanishing.
-  const todayCommitmentsAll = (commitments||[]).filter(c=>c.date===dateKey)
+  const todayCommitmentsAll = dayCommitments0.filter(c => !partHides.has(c.id)).map(c => (partLens[c.id] ? { ...c, durationMins: partLens[c.id] } : c))
   // Taken off the day while Work ran over (After work, below): they wait in
   // Saved tasks until you're home, not on the timeline.
   const parkedToday = todayCommitmentsAll.filter(c => c.parked && !c.time)
@@ -1914,6 +1956,15 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // if it can't (lib/fixed.js behindPlan). Worked out, never saved; "Keep" on
   // the day's note puts a cut one back, stepping around instead.
   // Something already ticked happened where it was: it is never cut or stepped aside.
+  // A block's parts ride with the block: wherever it starts today (moved by
+  // you, slid by a late morning, or started on arrival), they start from there,
+  // unless you moved a part yourself.
+  for (const o of templateTodosAll) {
+    if (!o.isPart || moved[o.id] != null) continue
+    const bs = blockStart(o.partOf, o.partBase)
+    if (bs !== o.partBase) arrivalShift = { ...arrivalShift, [o.id]: bs + o.partOffset }
+    else if (arrivalShift[o.id] != null) { const { [o.id]: _, ...rest } = arrivalShift; arrivalShift = rest }
+  }
   let cutBehind = []
   if (Object.keys(arrivalShift).length) {
     const fixedToday = [
@@ -4634,6 +4685,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
   // Tapping a task opens its full detail sheet (subtasks, color, alerts).
   // Commitments open the editor; template/custom todos fall back to Manage.
   const openTask = (task, openTime = false) => {
+    // A part opens its block's list of parts, where it can be moved or changed.
+    if (task.isPart) { setPartsSheet(task.partOf); return }
     setEditTimeOpen(openTime)
     if (task.isCommitment) {
       const c = (commitments || []).find(x => x.id === task.id)
@@ -4749,6 +4802,8 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
     if (!c && !tmpl) return []
     const n = blockTasksToday(id).length
     const items = [{ label: autoBlocks.has(id) ? 'Edit event' : 'Edit block', onClick:()=>openContainer(id) }]
+    const partCount = partsFor(partsState, id).length
+    items.push({ label: partCount ? `Parts (${partCount})` : 'Add a part', onClick:()=>setPartsSheet(id) })
     items.push({
       label: n ? `Clear from today — block + ${plural(n, 'task')}` : 'Remove from today',
       danger: true,
@@ -5568,6 +5623,27 @@ export default function Today({ locationSlot = null, placesExtras = null, appUse
           )}
         </>)}
       </div>
+      {partsFor_ && (() => {
+        const id = partsFor_
+        const b = blocks.find(x => x.id === id || (x.dupes || []).includes(id))
+        const c = (commitments || []).find(x => x.id === id)
+        const tmpl = c ? null : (recurringTasks || []).find(x => x.id === id)
+        const base = c?.time ? hhmmToMins(c.time) : tmpl ? hhmmToMins(splitTimePrefix(tmpl.label || '').time || '00:00') : 0
+        const start = b && b.id === id ? b.start : base
+        const laid = layoutParts(partsFor(partsState, id), start)
+        const name = (b?.label || c?.text || splitTimePrefix(tmpl?.label || '').title || 'Block').trim()
+        const dayTasks = [
+          ...templateTodosAll.filter(o => !o.block && !o.isPart && !autoBlocks.has(o.id)),
+          ...todayCommitments.filter(x => !x.block && !autoBlocks.has(x.id)),
+        ].map(t => ({ ...t, text: (t.title || t.text || '').trim(), durationMins: t.durationMins || t._dur || null, fromId: t.id }))
+        const edit = (fn) => editBlockParts(id, fn)
+        return <BlockPartsSheet blockName={name} laid={laid} dayTasks={dayTasks} templates={taskTemplates} categories={categories}
+          onAdd={(t, kind) => edit(l => addPartTo(l, partFromTask(kind === 'day' ? t : { ...t, fromId: null })))}
+          onMove={(pid, dir) => edit(l => movePartIn(l, pid, dir))}
+          onRemove={(pid) => edit(l => removePartFrom(l, pid))}
+          onMins={(pid, m) => edit(l => setPartMins(l, pid, m))}
+          onClose={() => setPartsSheet(null)} />
+      })()}
       {savedOpen && <SavedTasks initialDate={dateKey} templates={taskTemplates} onClose={()=>setSavedOpen(false)} onUpdate={updateTaskTemplate} onDelete={deleteTaskTemplate}
         onAdd={addTaskTemplate} categories={categories}
         unscheduled={isToday ? anytimeTasks.filter(t => t.isCommitment && !effectiveDone(t)) : []}
