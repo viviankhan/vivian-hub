@@ -59,6 +59,14 @@ jobs:
         if: always()
       - run: node tests/sleepEnd.browser.test.mjs
         if: always()
+      # New checks run here first without holding up a deploy; each moves up
+      # into the gate once it has passed here.
+      - run: node tests/blockParts.browser.test.mjs
+        if: always()
+        continue-on-error: true
+      - run: node tests/blocks.browser.test.mjs
+        if: always()
+        continue-on-error: true
 
   deploy:
     needs: test

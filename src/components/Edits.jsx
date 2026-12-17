@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-17',
+    summary: 'Put tasks inside a block, in your order',
+    changes: [
+      'Open a block’s ⋯ menu and tap Add a part to put a task from today or from Saved tasks inside it, like Brush teeth inside Morning routine.',
+      'Parts run one after another from the block’s start. Move one up or down in the list and the times on the day follow, and the block stretches to hold them all.',
+      'A task you add from today shows once, as part of the block, and moving the block moves its parts with it.',
+    ],
+  },
+  {
+    date: '2026-12-17',
     summary: 'Remove a task without opening it',
     changes: [
       'Hold a Saved or Inbox task in the picker to show ×, then confirm its removal. You can also use ⋯ instead of holding.',
