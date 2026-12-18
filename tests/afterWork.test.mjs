@@ -32,5 +32,22 @@ const at = (h, m = 0) => h * 60 + m
     { placed: {}, left: ['read', 'walk', 'dinner'] })
 }
 
+{
+  const band = { start: at(17, 45), end: at(22) }
+  const work = { start: at(9), end: at(20), plannedEnd: at(17, 45), overrun: true }
+  const window = (w, now, opts = {}) => A.afterWorkWindow(band, { work: [w], now, ...opts })
+  eq('no trip required: unstarted evening waits while Work runs over',
+    window(work, at(19)), { ...band, wait: true })
+  eq('future evening plan remains visible before its start',
+    window({ ...work, overrun: false }, at(16)), { ...band, wait: false })
+  eq('confirmed departure differs by three minutes',
+    window({ ...work, leftAt: at(17, 48) }, at(19)), { start: at(17, 48), end: at(22), wait: false })
+  eq('a future departure timestamp does not move the plan yet',
+    window({ ...work, overrun: false, leftAt: at(21) }, at(19)), { ...band, wait: false })
+  eq('checked Work clears waiting but a planned end is not a departure',
+    window({ ...work, done: true }, at(21), { parked: true }), { ...band, wait: false })
+  eq('missing Work information does not invent departure or change times',
+    A.afterWorkWindow(band, { now: at(20) }), { ...band, wait: false })
+}
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

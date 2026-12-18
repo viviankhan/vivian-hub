@@ -21,7 +21,7 @@ import PlacesDay from './PlacesDay.jsx'
 import { elsewhereDuring } from '../lib/placeLog.js'
 import { isFixed, fixedFor, arrivalShifts, wakeShifts, saneMoves, behindPlan } from '../lib/fixed.js'
 import { slideTargets, followersOf, closeGapTargets, pullUpTargets, catchUpDelta, isSleepItem, manualScheduleShift, sleepEndAt } from '../lib/slideDay.js'
-import { refillPlan } from '../lib/afterWork.js'
+import { afterWorkWindow, refillPlan } from '../lib/afterWork.js'
 import { findClashes, planClashFix, clashesForTime, keepKey } from '../lib/clashes.js'
 import { morningRunIn, morningKeepKey, holdsItsTime } from '../lib/morningFit.js'
 import { placeOf, isTimerStep, findPlaceClashes, canShareTime } from '../lib/placeClash.js'
@@ -2120,11 +2120,13 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
   // a morning at work only says you were there by then. So a sighting moves
   // the block earlier (you got in early) but never later; a Shortcut's
   // arrival (startExact) is the real time and is used as is.
+  const isAfterWorkName = (x) => /^after work$/i.test(String(x || '').replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)?\s*[—–-]\s*/i, '').trim())
+  const isWorkName = (name) => /^\s*work\b/i.test(String(name || ''))
   const blockWindow = (x, id, baseMins, dur) => {
     const arrived = stampMins(x.startedAt)
     const planned = blockStart(id, baseMins)
     const s = arrived == null ? planned : (x.startExact || arrived < planned) ? arrived : planned
-    const left = arrived != null ? stampMins(x.endedAt) : null
+    const left = arrived != null || isWorkName(x.title || x.text || x.label) ? stampMins(x.endedAt) : null
     // Still there after it was due to end (today, no departure yet): it runs
     // on until now, so it doesn't read as done while you're still at work and
     // work that runs late (staining) sits inside it. Capped, in case the
@@ -2240,7 +2242,7 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
     if (!w.located || w.leftAt == null) continue
     for (const b of blocks) {
       // A manual same-day move wins over an inferred departure time.
-      if (b === w || b.located || b.auto || moved[b.id] != null || isFixed({ fixed: b.fixed, tag: b.cat })) continue
+      if (b === w || isAfterWorkName(b.label) || b.located || b.auto || moved[b.id] != null || isFixed({ fixed: b.fixed, tag: b.cat })) continue
       if (b.start < w.plannedEnd - 60 || b.start > w.plannedEnd + 120) continue
       if (w.leftAt >= b.end - 15 || Math.abs(w.leftAt - b.start) < 5) continue
       b.plannedStart = b.start; b.start = w.leftAt
@@ -2259,7 +2261,8 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
     // Your phone says you left: Work ended then, whatever was planned in it.
     if (b.leftAt != null) continue
     const key = b.isCommitment ? b.id : dateKey + '_' + b.id
-    if ((key in (todos || {})) && !!((todos || {})[key] || (weekState || {})[key])) continue
+    const source = b.isCommitment ? todayCommitments.find(c => c.id === b.id) : null
+    if (source?.done || (todos || {})[key] || (weekState || {})[key]) continue
     // Something you planned inside Work that runs past its end (the stain you
     // put in at 4:15 for two hours) keeps you there until it ends, unless you
     // ticked it off.
@@ -2282,15 +2285,41 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
     b.overrun = true
     b.end = Math.max(b.end, Math.min(until, planned + STAY_LATE_CAP_MINS))
   }
-  // While the evening waits in Saved tasks (After work), the After Work band
-  // would be an empty box around it: leave the band off. Anything still timed
-  // in that stretch (IMM 5100 prep) shows as a normal row.
-  // It is kept aside so "Yes, I've left" still moves your own After Work
-  // block rather than making a second one.
+  // An automatic, unstarted evening must not appear to begin while Work
+  // is still open, even with no commute and no other tasks to park. Only
+  // change the display; the original remains available to "Yes, I've left".
   const hiddenAfterWork = []
-  if (isToday && parkedToday.length) {
+  if (isToday) {
+    const work = blocks.filter(b => isWorkName(b.label)).map(b => {
+      const source = b.isCommitment ? todayCommitments.find(c => c.id === b.id) : null
+      const key = b.isCommitment ? b.id : dateKey + '_' + b.id
+      return { ...b, done: !!(source?.done || (todos || {})[key] || (weekState || {})[key]) }
+    })
+    const sourceFor = (b) => (b.isCommitment ? todayCommitments : templateTodos).find(c => c.id === b.id)
+    const alreadyStarted = (() => {
+      try { return localStorage.getItem('bloom_afterwork_started_' + dateKey) === '1' } catch { return false }
+    })()
     for (let i = blocks.length - 1; i >= 0; i--) {
-      if (/^\s*(\d{1,2}:\d{2}\s*[ap]m\s*[-—]\s*)?after\s*work/i.test(blocks[i].label || '')) hiddenAfterWork.push(...blocks.splice(i, 1))
+      const b = blocks[i]
+      if (!isAfterWorkName(b.label)) continue
+      const source = sourceFor(b)
+      const key = b.isCommitment ? b.id : dateKey + '_' + b.id
+      // A checked or actually observed occurrence, any explicit start, the
+      // evening's manual start, and fixed commitments all beat inference.
+      const protectedStart = alreadyStarted || /^c-afterwork-/.test(String(b.id))
+        || Number.isFinite(timeOverrides[b.id]) || moved[b.id] != null
+        || b.located || b.leftAt != null || source?.startExact || source?.startedAt || source?.endedAt
+        || currentOpenTimer(source) || source?.done || (todos || {})[key] || (weekState || {})[key]
+        || !!source?.person || isFixed({ fixed: b.fixed, tag: b.cat })
+      if (protectedStart) continue
+      const display = afterWorkWindow(b, { work, now, parked: parkedToday.length > 0 })
+      if (display.wait) {
+        hiddenAfterWork.push(...blocks.splice(i, 1))
+      } else if (display.start !== b.start) {
+        b.plannedStart = b.start
+        b.start = display.start
+        b.end = display.end
+      }
     }
   }
   // A block always surrounds its parts (Vivian, Dec 17): if a part was stepped
@@ -2302,7 +2331,7 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
     if (!mine.length) continue
     const at = (o) => arrivalShift[o.id] != null ? arrivalShift[o.id] : hhmmToMins(o._time)
     const lo = Math.min(...mine.map(at)), hi = Math.max(...mine.map(o => at(o) + (o._dur || 0)))
-    if (lo < b.start) b.start = lo
+    if (lo < b.start && !(isAfterWorkName(b.label) && Number.isFinite(b.plannedStart))) b.start = lo
     if (hi > b.end) { b.end = hi; if (b.plannedEnd != null && b.plannedEnd < hi) b.plannedEnd = hi }
   }
   // Nesting: a block that sits wholly inside another's window (lunch inside a
@@ -2848,7 +2877,6 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
   // Your After Work block (a repeating block like Work, or one made for the
   // day). "I'm off work" moves it to start then; until it's been started the
   // card stays available.
-  const isAfterWorkName = (x) => /^after work$/i.test(String(x || '').replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)?\s*[—–-]\s*/i, '').trim())
   const afterWorkBlock = blocks.find(b => isAfterWorkName(b.label)) || hiddenAfterWork.find(b => isAfterWorkName(b.label)) || null
   const AW_STARTED = 'bloom_afterwork_started_' + dateKey
   const [awStarted, setAwStarted] = useState(() => { try { return localStorage.getItem(AW_STARTED) === '1' } catch { return false } })

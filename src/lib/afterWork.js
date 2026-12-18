@@ -43,3 +43,25 @@ export function refillPlan(tasks, { from, until, walls = [] } = {}) {
   }
   return { placed, left }
 }
+
+// Compute the automatic evening band, not a task save or a transit event.
+export function afterWorkWindow(band, { work = [], now, parked = false } = {}) {
+  const planned = { start: band.start, end: band.end, wait: false }
+  const relevant = work.filter(w => Number.isFinite(w.plannedEnd)
+      && band.start >= w.plannedEnd - 60 && band.start <= w.plannedEnd + 120)
+    .sort((a, b) => Math.abs(a.plannedEnd - band.start) - Math.abs(b.plannedEnd - band.start)
+      || b.start - a.start)
+  // If overlapping Work blocks both plausibly precede this evening, one
+  // confirmed departure does not override another still-open Work block.
+  const waiting = relevant.some(w => !w.done && w.leftAt == null && w.start <= now
+    && (w.overrun || (now >= band.start && now < w.plannedEnd)))
+  if (waiting) return { ...planned, wait: true }
+  const previous = relevant[0]
+  const left = previous?.leftAt
+  if (Number.isFinite(left) && left <= now && left !== band.start) {
+    // Keep the former end when it is still ahead; when Work runs past that
+    // too, leave a small visible band rather than painting the old window.
+    return { start: left, end: Math.max(left + 1, band.end), wait: false }
+  }
+  return { ...planned, wait: parked && !previous?.done && !Number.isFinite(left) }
+}
