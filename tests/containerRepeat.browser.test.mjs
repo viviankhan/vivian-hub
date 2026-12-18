@@ -184,20 +184,30 @@ try {
   let { ctx, page } = await open(DAY)
   const button = name => page.getByRole('button', { name, exact:true })
   const compose = async () => {
-    await page.getByRole('button', { name:'Morning routine — more actions' }).first().tap()
-    await page.getByText(/^(Add a component|Manage components)$/).first().tap()
-    await page.getByRole('dialog', { name:'Morning routine components' }).waitFor()
+    await page.getByRole('button', { name:'Morning routine', exact:true }).first().tap()
+    await page.getByRole('region', { name:'Components' }).waitFor()
   }
   await compose()
-  ok('the sheet says the components come back each day', await page.getByRole('dialog').getByText(/come back each day this block repeats/).count() === 1)
-  await button('Saved tasks').last().tap()
-  await button('Add Brush teeth').tap()
+  const scope = () => page.getByRole('checkbox', {name:'Apply to this and future occurrences'})
+  ok('series changes are explicitly opt in', !await scope().isChecked())
+  await scope().check()
+  const pickSaved = async name => {
+    await button('Add a component').tap()
+    await button('Existing task').tap()
+    await page.getByTestId('fab-more').tap()
+    await page.getByTestId('saved-open').tap()
+    await page.getByTestId('saved-row').filter({hasText:name}).tap()
+  }
+  await pickSaved('Brush teeth')
   await check('Brush teeth is the first component', () => dayLayout(DAY)?.parts?.length === 1)
-  await button('Add Walk Prince').tap()
+  await pickSaved('Walk Prince')
   await check('Walk Prince follows it', () => JSON.stringify(dayLayout(DAY)?.parts?.map(p => p.start)) === '[480,490]')
-  ok('a 30-minute component can still be moved', await button('Move Walk Prince up').count() === 1)
+  // The fixture can observe the successful upsert before the UI releases the
+  // picker and shows the server-confirmed order again.
+  await check('a 30-minute component can still be moved', async () =>
+    await button('Move Walk Prince up').count() === 1 && await button('Move Walk Prince up').isEnabled())
   await check('the order is kept for the days after', () => JSON.stringify(recipe()?.parts?.map(p => p.key)) === '["tpl-brush","tpl-walk"]' && recipe()?.from === DAY)
-  await button('Done').tap()
+  await button('Close').tap()
   await ctx.close()
 
   // Day 2: open Bloom; both come back on their own, in order, unticked.
@@ -216,12 +226,11 @@ try {
 
   // Taking Walk Prince out on day 2 carries to day 3.
   const button2 = name => page.getByRole('button', { name, exact:true })
-  await page.getByRole('button', { name:'Morning routine — more actions' }).first().tap()
-  await page.getByText(/^Manage components$/).first().tap()
-  await page.getByRole('dialog', { name:'Morning routine components' }).waitFor()
+  await compose()
+  await scope().check()
   await button2('Remove Walk Prince from block').tap()
   await check('removing a component changes the days after', () => JSON.stringify(recipe()?.parts?.map(p => p.key)) === '["tpl-brush"]' && recipe()?.from === DAY2)
-  await button2('Done').tap()
+  await button2('Close').tap()
   await ctx.close()
   ;({ ctx, page } = await open(DAY3))
   await check('day 3 gets only Brush teeth', () => table('commitments').filter(c => c.date === DAY3).map(c => c.text).join('|') === 'Brush teeth' &&

@@ -52,7 +52,7 @@ function SavedBadge({ item, categories }) {
   return <span className="saved-ico" style={{ background: look.color, color: fg }}>{look.icon ? <Icon value={look.icon} size={16} color={fg} /> : (taskName(item) || '?').slice(0, 1).toUpperCase()}</span>
 }
 
-function SavedRow({ kind, item, where = '', onPick, onDelete, categories, mode }) {
+function SavedRow({ kind, item, componentPick = false, where = '', onPick, onDelete, categories, mode }) {
   const title = item.text || item.title || 'Task'
   // Only presets and guarded Inbox rows can be removed from this picker.
   const remove = kind === 'tpl' && onDelete ? () => onDelete(item.id)
@@ -60,7 +60,7 @@ function SavedRow({ kind, item, where = '', onPick, onDelete, categories, mode }
     : null
   const control = usePickerRemove(!!remove, mode)
   return <div className="picker-saved-wrap">
-    <button type="button" {...control.buttonProps} className={'saved-row ' + (control.buttonProps.className || '')}
+    <button type="button" {...control.buttonProps} className={'saved-row ' + (control.buttonProps.className || '') + (componentPick ? ' component-pulse' : '')}
       data-testid="saved-row" data-kind={kind} onClick={e => { if (control.allow(e)) onPick(kind, item) }}>
       <SavedBadge item={item} categories={categories} />
       <span className="saved-name">{item.text || item.title}</span>
@@ -71,7 +71,7 @@ function SavedRow({ kind, item, where = '', onPick, onDelete, categories, mode }
   </div>
 }
 
-export default function SavedTasks({ templates = [], unscheduled = [], afterWork = [], inbox = [], onPlaceTemplate, onSchedule, onScheduleInbox = null, onOpenExisting = null, onInboxDone = null, onUpdate = null, onDelete = null, onAdd = null, categories = [], initialDate, onClose }) {
+export default function SavedTasks({ onChooseComponent = null, templates = [], unscheduled = [], afterWork = [], inbox = [], onPlaceTemplate, onSchedule, onScheduleInbox = null, onOpenExisting = null, onInboxDone = null, onUpdate = null, onDelete = null, onAdd = null, categories = [], initialDate, onClose }) {
   const [pick, setPick] = useState(null)        // { kind: 'tpl'|'task'|'inbox', item }
   const viewport = useVisibleViewport()
   const [query, setQuery] = useState('')
@@ -120,6 +120,7 @@ export default function SavedTasks({ templates = [], unscheduled = [], afterWork
     if (await onDelete(pick.item.id) !== false) setPick(null)
   }
   const pickRow = (kind, item) => {
+    if (onChooseComponent) { if (kind === 'tpl') onChooseComponent(item); return }
     if (kind !== 'tpl' && !item.takenOff && onOpenExisting?.(item)) { onClose(); return }
     setPick({ kind, item }); setFiling(false)
   }
@@ -131,7 +132,7 @@ export default function SavedTasks({ templates = [], unscheduled = [], afterWork
   // saving) comes back to the list, with the new task in it.
   if (making) return (
     <TemplateEditor categories={categories} heading="New saved task" addLabel="Add to Saved tasks"
-      onSave={tpl => onAdd({ ...tpl, folder: openFolder })} onClose={() => setMaking(false)} />
+      onSave={async tpl => { const saved = await onAdd({ ...tpl, folder: openFolder }); if (saved === false) return false; if (onChooseComponent) setQuery(''); return saved }} onClose={() => setMaking(false)} />
   )
   // Editing a saved task: saving changes it and goes back to that task.
   if (editing) return (
@@ -155,6 +156,7 @@ export default function SavedTasks({ templates = [], unscheduled = [], afterWork
       <div className="mind-sheet song-sheet saved-sheet" role="dialog" aria-label="Saved tasks" onClick={e => e.stopPropagation()}>
         {!pick ? (<>
           <div className="saved-heading"><div className="mind-title">Saved tasks</div><button type="button" className="mind-link" onClick={onClose}>Close</button></div>
+          {onChooseComponent && <p className="mind-sub">Choose a saved task to add as a component.</p>}
           {showSearch && (
             <input type="search" className="saved-search" data-testid="saved-search" placeholder="Search saved tasks"
               value={query} onChange={e => setQuery(e.target.value)} aria-label="Search saved tasks" />
@@ -182,7 +184,7 @@ export default function SavedTasks({ templates = [], unscheduled = [], afterWork
             {groups.map(g => (
               <div key={g.folder || '-'} className="saved-group">
                 {headed && g.folder && folders.length > 0 && <div className="app-sep"><InlineIcon id="folder" /> {g.folder}</div>}
-                {g.items.map(t => <SavedRow key={t.id} categories={categories} mode={removing} onPick={pickRow} onDelete={onDelete} kind="tpl" item={t} />)}
+                {g.items.map(t => <SavedRow key={t.id} categories={categories} mode={removing} onPick={pickRow} onDelete={onDelete} kind="tpl" item={t} componentPick={!!onChooseComponent} />)}
               </div>
             ))}
             {inboxRows.length > 0 && (

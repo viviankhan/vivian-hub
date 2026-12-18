@@ -355,7 +355,7 @@ function SelectablePreset({ label, onPick, onRemove, mode = null, style, childre
   </span>
 }
 
-function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null, onToggleNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onMarkDone = null, notDoneOn = false, clashCheck = null, onClose, title = 'Add to calendar' }) {
+function AddItemSheet({ hidden = false, components = null, componentOnly = false, protectLayout = false, saveBusy = false, openTime = false, nestedSteps = {}, onSaveNested = null, onToggleNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetIcon = null, presetColor = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onMarkDone = null, notDoneOn = false, clashCheck = null, onClose, title = 'Add to calendar' }) {
   const cats = (categories && categories.length) ? categories : DEFAULT_CATEGORIES
   const isEdit = !!existing
   // Editing an existing recurring task: it comes in the Recurring-tab row shape
@@ -619,10 +619,10 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
   })
 
   // Optional per-task color. Empty = inherit the primary label's color.
-  const [color, setColor] = useState(existing?.color ?? rec?.color ?? '')
+  const [color, setColor] = useState(existing?.color ?? rec?.color ?? presetColor ?? '')
   // Optional per-task icon (glyph / emoji / uploaded image). Empty = auto:
   // suggest one from the title, then inherit the label's icon, then a letter.
-  const [icon, setIcon] = useState(existing?.icon ?? rec?.icon ?? '')
+  const [icon, setIcon] = useState(existing?.icon ?? rec?.icon ?? presetIcon ?? '')
   const [showColorIcon, setShowColorIcon] = useState(false)
   // Once you pick or clear an icon yourself, stop auto-suggesting from the
   // title. (Editing a task that already has an icon counts as "chosen".)
@@ -819,7 +819,21 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
         .map(x => ({ time: x.start, durationMins: diffMinutes(x.start, x.end) || null }))
         .sort((a, b) => a.time.localeCompare(b.time))
     : []
-  const canSave = !savingOccurrence && !!label.trim() && !endInvalid && !repeatInvalid && !anySlotInvalid
+  const originalLayout = existing || rec
+  const layoutMoved = protectLayout && (
+    time.slice(0,5) !== (existing?.time || recSplit.time || '').slice(0,5) ||
+    date !== (existing?.date || occurrenceDate || rec?.startDate || '') ||
+    (durationMins || null) !== (originalLayout?.durationMins || null) ||
+    block !== Boolean(originalLayout?.block) || fixed !== (originalLayout?.fixed ?? null) ||
+    routine !== (originalLayout?.routine || '') || person.trim() !== (existing?.person || '') ||
+    location !== (originalLayout?.location ?? null) || timerEnabled ||
+    isFixed({fixed, tag:effectiveCats[0]}) !== isFixed(originalLayout) ||
+    (isRecEdit ? repeatFreq !== (rec.freq || 'weekly') || repeatInterval !== Math.max(1, rec.interval || 1) ||
+      repeatEnd !== (rec.endDate || '') || (repeatFreq === 'weekly' && [...repeatDays].sort().join() !== [...(rec.days || [])].sort().join())
+      : repeatOn) ||
+    JSON.stringify(savedSlots()) !== JSON.stringify((existing?.extraSlots || []).map(({time, durationMins})=>({time, durationMins})))
+  )
+  const canSave = !saveBusy && !layoutMoved && (!componentOnly || durationMins > 0) && !savingOccurrence && !!label.trim() && !endInvalid && !repeatInvalid && !anySlotInvalid
 
   // Quick-set / manual: record the length. When there's a start time we also
   // fill the end from it; with no start we just remember the duration.
@@ -1311,13 +1325,13 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
     // Time
     time: (
       <DetailRow icon={<ClockIcon />}
-        text={time ? [`${fmt12(time)}${timerEnabled ? ' · No end time' : endTime && durationMins ? ' – '+fmt12(endTime) : ''}`, ...(slotsAllowed ? extraSlots.filter(x => x.start).map(x => `${fmt12(x.start)}${x.end && !slotInvalid(x) ? ' – '+fmt12(x.end) : ''}`) : [])].join(', ') : (durationMins ? `${prettyDur(durationMins)} · no start time` : 'Add a time')}
+        text={componentOnly ? (durationMins ? prettyDur(durationMins) : 'Add duration') : time ? [`${fmt12(time)}${timerEnabled ? ' · No end time' : endTime && durationMins ? ' – '+fmt12(endTime) : ''}`, ...(slotsAllowed ? extraSlots.filter(x => x.start).map(x => `${fmt12(x.start)}${x.end && !slotInvalid(x) ? ' – '+fmt12(x.end) : ''}`) : [])].join(', ') : (durationMins ? `${prettyDur(durationMins)} · no start time` : 'Add a time')}
         textMuted={!time && !durationMins}
         open={expanded==='time'} onClick={() => toggleRow('time')}>
-        <TaskTimeFields start={time} end={endTime} onStart={onStartChange} onEnd={onEndChange}
+        {!componentOnly && <TaskTimeFields start={time} end={endTime} onStart={onStartChange} onEnd={onEndChange}
           endInvalid={endInvalid} endOptional={!!onSave && !repeatOn && !isRecEdit && !block && !isMed && !isFixed({ fixed, tag: effectiveCats[0] })} input={inp}
           startAction={canStartNow && <button type="button" className="task-clock-action" onClick={startNow}>Start now</button>}
-          endAction={canEndNow && <button type="button" className="task-clock-action" onClick={endNow}>End now</button>} />
+          endAction={canEndNow && <button type="button" className="task-clock-action" onClick={endNow}>End now</button>} />}
         {/* More time frames — the same task, done again later in the day. */}
         {slotsAllowed && extraSlots.map((sl, i) => (
           <div key={sl.key} data-extra-slot style={{ display:'flex', gap:8, marginBottom:8, alignItems:'flex-end' }}>
@@ -1397,8 +1411,8 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
         )}
         <div style={{ fontSize:11, color: endInvalid ? '#DC2626' : 'var(--muted)', marginTop:8 }}>
           {endInvalid ? 'End time is the same as the start time.'
-            : durationMins ? `${prettyDur(durationMins)} long${overnight ? ` · ends ${fmt12(endTime)} the next day` : ''}${!time ? ' · add a start time to place it on the timeline' : ''}${savedSlots().length ? ` · ${prettyDur(durationMins + savedSlots().reduce((n, x) => n + (x.durationMins || 0), 0))} across all times` : ''}`
-            : 'Tap a preset or type a length. Add a start time to also set the end.'}
+            : durationMins ? `${prettyDur(durationMins)} long${overnight ? ` · ends ${fmt12(endTime)} the next day` : ''}${!time && !componentOnly ? ' · add a start time to place it on the timeline' : ''}${savedSlots().length ? ` · ${prettyDur(durationMins + savedSlots().reduce((n, x) => n + (x.durationMins || 0), 0))} across all times` : ''}`
+            : componentOnly ? 'Tap a preset or type a length. The block supplies the start time.' : 'Tap a preset or type a length. Add a start time to also set the end.'}
         </div>
       </DetailRow>
     ),
@@ -1883,7 +1897,7 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
   }
   // Pair each id with its node, dropping the ones that don't apply, so the
   // dividers land between rows that actually render.
-  const rowPairs = (ids) => ids.map(id => [id, rowNodes[id]]).filter(([, node]) => node)
+  const rowPairs = (ids) => ids.filter(id => !componentOnly || ['time','labels','color'].includes(id)).map(id => [id, rowNodes[id]]).filter(([, node]) => node)
   const renderRows = (pairs, leadDivider = false) => pairs.map(([id, node], i) => (
     <Fragment key={id}>{(i > 0 || leadDivider) && <RowDivider />}{node}</Fragment>
   ))
@@ -1892,9 +1906,9 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
   const moreSummary = moreRows.map(([id]) => (taskMenuRow(id)?.label || id)).slice(0, 3).join(', ')
 
   return (
-    <div onClick={onClose}
-      style={{ position:'fixed', inset:0, background:'rgba(20,28,38,.5)', zIndex:600, display:'flex', alignItems:'flex-end', justifyContent:'center' }}>
-      <div onClick={e => e.stopPropagation()}
+    <div onClick={onClose} aria-hidden={hidden || undefined}
+      style={{ position:'fixed', inset:0, background:'rgba(20,28,38,.5)', zIndex:600, display:hidden ? 'none' : 'flex', alignItems:'flex-end', justifyContent:'center' }}>
+      <div onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={componentOnly ? title : (isEdit || isRecEdit) ? "Edit task" : title}
         style={{ background:'#F3F2F6', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, minWidth:0, maxHeight:'94vh', overflowY:'auto', overflowX:'hidden', boxShadow:'0 -10px 44px rgba(20,40,60,.28)' }}>
 
         {/* ── Colored header band ─────────────────────────────── */}
@@ -1954,7 +1968,7 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
                 ? <div style={{ fontSize:12.5, color:headerSub, fontWeight:600, marginBottom:1 }}>{timeProg.remaining}m remaining</div>
                 : (time && <div style={{ fontSize:12.5, color:headerSub, fontWeight:600, marginBottom:1 }}>{fmt12(time)}{endTime && durationMins ? ` – ${fmt12(endTime)}` : ''}</div>)}
               <input value={label} onChange={e => setLabel(e.target.value)} placeholder={block ? 'Name this block (e.g. Work)' : "What's happening?"} autoFocus={!isEdit}
-                onKeyDown={e => e.key === 'Enter' && canSave && submit()}
+                onKeyDown={e => { if (e.key === 'Enter' && canSave) { if (canEditOccurrence) setScopePrompt(true); else submit() } }}
                 className="add-title-input"
                 style={{ width:'100%', background:'transparent', border:'none', borderBottom:`1px solid ${headerHair}`, color:headerFg, fontSize:21, fontWeight:700, fontFamily:'DM Sans,sans-serif', outline:'none', padding:'3px 0',
                   // A readable placeholder that matches the header's own foreground
@@ -2067,6 +2081,9 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
 
           {/* ── Subtasks + notes ──────────────────────────────── */}
           <div style={{ ...card, padding:'6px 15px 14px' }}>
+            <div className={components ? 'routine-editor-columns' : undefined}>
+            <div>
+            {components && <h3 className="routine-editor-heading">Subtasks</h3>}
             {subtasks.map((s, i) => (
               <Fragment key={s.id}>
               <div className={`subtask-editor-row${onSaveNested && !isMed ? ' subtask-with-nesting' : ''}`} style={{ display:'flex', alignItems:'center', gap:8, padding:'8px 0', borderBottom:'1px solid #F1EDF2' }}>
@@ -2132,6 +2149,9 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
                 <button onClick={addSub} style={{ fontSize:12, padding:'5px 11px', borderRadius:14, border:'none', background:ROW_ACCENT, color:'white', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600, flexShrink:0 }}>Add</button>
               )}
             </div>
+            </div>
+            {components}
+            </div>
             <div style={{ height:1, background:'#F1EDF2', margin:'6px 0 4px' }} />
             <NotesField value={description} onChange={e => setDescription(e.target.value)}
               placeholder="Add notes, details, anything to remember…"
@@ -2148,7 +2168,7 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
           {/* The day's own screen supplies the check (Today, lib/clashes.js).
               It only warns: saving still works. */}
           {(() => {
-            const note = clashCheck ? clashCheck({ id: existing?.id ?? rec?.id ?? null, date, time, durationMins, block }) : null
+            const note = !componentOnly && clashCheck ? clashCheck({ id: existing?.id ?? rec?.id ?? null, date, time, durationMins, block }) : null
             return note ? (
               <div data-testid="clash-warning" role="status" style={{ margin:'0 0 10px', padding:'9px 12px', borderRadius:12, background:'#FFF6E4', border:'1px solid #E2B45A', color:'#6E450C', fontSize:12.5, fontWeight:600, lineHeight:1.4 }}>
                 {note}
@@ -2163,6 +2183,8 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
               day without consent. For a block, "just this event" detaches that
               day into a one-off block (the parent handles it), which is the only
               way a per-day start/end change actually sticks. */}
+          {protectLayout && <p role="status" style={{ margin:'0 0 10px', fontSize:13 }}>The schedule stays locked while this block has components. You can still save changes to its details.</p>}
+          {componentOnly && !durationMins && <p style={{ margin:'0 0 10px', fontSize:13 }}>Set a duration to place this component.</p>}
           {primarySaveError && <p role="alert" style={{ margin:'0 0 10px', fontSize:13, color:'var(--text)' }}>{primarySaveError === 'occurrence-conflict'
             ? 'This occurrence already has a saved copy. Nothing was overwritten, and your edits are still here. To make changes, edit the saved copy instead of the repeating task.'
             : 'Couldn’t save this task. Your edits are still here. Try again.'}</p>}
@@ -2180,11 +2202,11 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
           <div onClick={e => e.stopPropagation()}
             style={{ background:'white', borderRadius:18, padding:20, maxWidth:330, width:'100%', boxShadow:'0 24px 64px rgba(0,0,0,.3)' }}>
             <div className="serif" style={{ fontSize:17, fontWeight:600, color:'var(--text)', marginBottom:6 }}>Save changes to…</div>
-            <div style={{ fontSize:13, color:'var(--muted)', marginBottom:16, lineHeight:1.5 }}>This is a repeating event. Update just this one, this one and everything after it, or every occurrence?</div>
+            <div style={{ fontSize:13, color:'var(--muted)', marginBottom:16, lineHeight:1.5 }}>{protectLayout ? 'This repeating block has saved components. Apply the task details to all events without moving their schedules?' : 'This is a repeating event. Update just this one, this one and everything after it, or every occurrence?'}</div>
             <div style={{ display:'flex', flexDirection:'column', gap:9 }}>
-              <button type="button" onClick={() => { setScopePrompt(false); submit('occurrence') }}
-                style={{ padding:'12px', borderRadius:12, border:'none', background: headerColor, color:'white', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:700, fontSize:14 }}>Just this event</button>
-              {canEditFuture && (
+              {!protectLayout && <button type="button" onClick={() => { setScopePrompt(false); submit('occurrence') }}
+                style={{ padding:'12px', borderRadius:12, border:'none', background: headerColor, color:'white', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:700, fontSize:14 }}>Just this event</button>}
+              {canEditFuture && !protectLayout && (
                 <button type="button" onClick={() => { setScopePrompt(false); submit('future') }}
                   style={{ padding:'12px', borderRadius:12, border:'1px solid var(--border)', background:'white', color:'var(--text)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:700, fontSize:14 }}>This &amp; all future events</button>
               )}
@@ -2234,7 +2256,7 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
 // opens the same scheduler used by the Inbox and Saved tasks.
 export default function AddItemModal(props) {
   const [adopted, setAdopted] = useState(null)
-  const canAdopt = !props.existing && !props.existingRecurring && !!props.onSave && !props.presetText
+  const canAdopt = !props.componentOnly && !props.existing && !props.existingRecurring && !!props.onSave && !props.presetText
   if (adopted) {
     return (
       <TaskSchedule key={adopted.id} title={adopted.text} initialDate={props.presetDate}

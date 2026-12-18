@@ -126,8 +126,8 @@ const repeating = today => ({
 await seed(repeating)
 eq('its band is on the timeline', (await bandLabels()).includes('STUDIO'), true)
 await openMenu('Studio')
-eq('and the eligible block offers a safe component action and the same series delete scopes', await menuItems(),
-   ['Add a component', 'Edit block', 'Remove from today', 'Delete this & all future…', 'Delete every day…'])
+eq('the block actions retain the same series delete scopes', await menuItems(),
+   ['Edit block', 'Remove from today', 'Delete this & all future…', 'Delete every day…'])
 
 await clickMenuItem('Remove from today')
 await page.waitForTimeout(300)

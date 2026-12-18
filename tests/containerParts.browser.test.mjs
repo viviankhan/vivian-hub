@@ -184,10 +184,27 @@ async function open(seed = true, waitForNetwork = true) {
 try {
   const { ctx, page } = await open()
   const compose = async (target = page, name = 'Morning routine') => {
-    await target.getByRole('button', { name:name + ' — more actions' }).first().tap()
-    await target.getByText(/^(Add a component|Manage components)$/).first().tap()
-    await target.getByRole('dialog', { name:name + ' components' }).waitFor()
+    await target.getByRole('button', { name, exact:true }).first().tap()
+    await target.getByRole('dialog', { name:'Edit task' }).getByRole('region', { name:'Components' }).waitFor()
   }
+  const pickMode = async (p, saved = false) => {
+    await p.getByRole('button', {name:'Add a component',exact:true}).tap()
+    await p.getByRole('button', {name:'Existing task',exact:true}).tap()
+    if (saved) {
+      await p.getByTestId('fab-more').tap()
+      await p.getByTestId('saved-open').tap()
+    }
+  }
+  const pickDay = async (p, name) => {
+    await pickMode(p)
+    await p.getByRole('button',{name:'Add '+name,exact:true}).tap()
+  }
+  const pickSaved = async (p, name) => {
+    await pickMode(p, true)
+    await p.getByTestId('saved-row').filter({hasText:name}).tap()
+  }
+  const entries = p => p.getByRole('region',{name:'Components'}).locator('ol').first().locator('li')
+
   await compose()
   const row = (user_id = UID) => table('kv_store').find(r => r.key === CP + DAY && r.user_id === user_id)
   const own = (id = 'r-routine-host') => row()?.value?.blocks?.[id]
@@ -197,36 +214,43 @@ try {
     ok(name, await fn())
   }
   const button = name => page.getByRole('button', { name, exact:true })
+  const columns = page.locator('.routine-editor-columns')
+  const boxes = await columns.locator('h3').evaluateAll(nodes => nodes.map(n=>n.getBoundingClientRect().left))
+  ok('normal editor has Subtasks left and Components right', boxes.length === 2 && boxes[0] < boxes[1])
+  const draft = page.locator('.add-title-input:visible').first()
+  await draft.fill('Unsaved routine draft')
+  await pickMode(page)
+  ok('More pulses in timeline selection', await page.getByTestId('fab-more').evaluate(n=>n.classList.contains('component-pulse')))
   ok('fixed, recorded, location, split, and preexisting legacy sources are not offered', (await Promise.all(
     ['Fixed meeting','Recorded task','Observed drive','Split task','Historical layout'].map(n=>button('Add '+n).count())
   )).every(n=>n===0))
   await button('Add Brush teeth').tap()
-  await button('Add Journal a line').tap()
+  await check('returning from timeline selection retains the editor draft', async () => await draft.inputValue() === 'Unsaved routine draft')
+  await draft.fill('Morning routine')
+  await pickDay(page, 'Journal a line')
   await check('existing task IDs packed after the current component', () => JSON.stringify(layout()?.parts?.map(p=>[p.id,p.start])) === JSON.stringify([['c-rise',480],['c-journal',490]]))
   denyLayout = true
   await button('Move Journal a line up').tap()
   await check('a rejected layout write keeps the saved order', async () => await page.getByRole('alert').getByText(/layout could not be saved/).count() === 1 && layout()?.parts?.[0]?.id === 'c-rise')
   await button('Move Journal a line up').tap()
   await check('reordering moves the same task IDs without rewriting them', () => layout()?.parts?.[0]?.id === 'c-journal' && table('commitments').find(p=>p.id==='c-journal').time === '10:40:00' && table('kv_store').find(p=>p.key==='commitment_meta').value['c-journal'].description === 'Keep this note')
-  await button('Saved tasks').last().tap()
   denyLayout = true
-  await button('Add Make tea').tap()
-  await check('a failed link opens the day picker with the unscheduled copy, not a duplicate', async () =>
+  await pickSaved(page, 'Make tea')
+  await check('a failed link leaves one unscheduled copy to pick, not a duplicate', async () =>
     await page.getByRole('alert').getByText(/copied here without a time/).count() === 1 &&
-    await button('On this day').getAttribute('aria-pressed') === 'true' &&
+    await page.getByRole('region',{name:'Components'}).isVisible() &&
     layout()?.parts?.length === 2 &&
     table('commitments').filter(r=>r.text==='Make tea' && !r.time).length === 1)
-  await button('Add Make tea').tap()
+  await pickDay(page, 'Make tea')
   await check('generated Saved repeat copies only once; its template and manual templates remain', () => layout()?.parts?.length === 3 && table('commitments').filter(p=>p.text==='Make tea').length === 1 && table('kv_store').find(p=>p.key==='task_templates')?.value?.length === 1 && table('kv_store').find(p=>p.key==='saved-repeat:r-tea')?.value?.status === 'saved')
-  await button('Saved tasks').last().tap()
-  await button('Add A very long task').tap()
+  await pickSaved(page, 'A very long task')
   await check('overlap leaves fixed meeting and proposed saved task untouched', async () => await page.getByRole('alert').getByText(/Fixed meeting/).count() === 1 && !table('commitments').some(p=>p.text==='A very long task') && table('commitments').find(p=>p.id==='c-fixed').time==='08:46:00')
-  await button('Done').tap()
+  await button('Close').tap()
   await page.reload({waitUntil:'networkidle'})
   await check('reopened timeline shows each component once', async () => await page.locator('[data-task-row="c-rise"]').count() === 1 && await page.locator('[data-task-row="cp:'+UID+':'+DAY+':tpl-auto-repeat-r-tea"]').count()===1)
   await compose()
-  await check('same ordered components reload from the durable layout', async () => (await page.getByRole('dialog').locator('ol').first().locator('li').allTextContents()).map(t=>t.replace(/\s/g,'')).join('|').startsWith('Journala'))
-  await button('Done').tap()
+  await check('same ordered components reload from the durable layout', async () => (await entries(page).allTextContents()).map(t=>t.replace(/\s/g,'')).join('|').startsWith('Journala'))
+  await button('Close').tap()
   await check('container band wraps to the last part', async () => await page.locator('[data-emin="525"]').count() > 0)
   await page.getByText('Calendar',{exact:true}).last().tap()
   await page.locator('.cal-cell.today-cell').tap()
@@ -242,12 +266,12 @@ try {
   const a = await open(false), b = await open(false)
   await Promise.all([compose(a.page), compose(b.page, 'Afternoon reset')])
   const on = (p, name) => p.getByRole('button', { name, exact:true })
-  await on(b.page, 'Add Afternoon list').tap()
-  await Promise.all([on(a.page, 'Move Brush teeth up').tap(), on(b.page, 'Add Pack the bag').tap()])
+  await pickDay(b.page, 'Afternoon list')
+  await Promise.all([on(a.page, 'Move Brush teeth up').tap(), pickDay(b.page, 'Pack the bag')])
   await check('separate same-day containers survive overlapping owner saves', () => layout()?.parts[0]?.id === 'c-rise' &&
     layout('r-second-host')?.parts.map(p => p.id).join(',') === 'c-noon,c-pm')
   ok('same key for another account is left untouched', row(OWNER2).value.rev === 'someone-elses-rev')
-  await on(b.page, 'Done').tap()
+  await on(b.page, 'Close').tap()
   await b.page.reload({waitUntil:'networkidle'})
   await compose(b.page)
   const rev = own().rev
@@ -260,13 +284,13 @@ try {
     await b.page.getByText('Your unsaved order',{exact:true}).count() === 1 &&
     own().rev === winner && layout()?.parts[0]?.id === 'c-journal')
   await check('stale editor has refreshed to winner, not stale prediction', async () =>
-    (await b.page.getByRole('dialog').locator('ol').first().locator('li').first().innerText()).includes('Journal a line'))
-  await on(a.page,'Done').tap()
-  await on(b.page,'Done').tap()
+    (await entries(b.page).first().innerText()).includes('Journal a line'))
+  await on(a.page,'Close').tap()
+  await on(b.page,'Close').tap()
   await Promise.all([a.page.reload({waitUntil:'networkidle'}),b.page.reload({waitUntil:'networkidle'})])
   await Promise.all([compose(a.page,'Afternoon reset'),compose(b.page,'Evening reset')])
   writeBarrier = []
-  await Promise.all([on(a.page,'Add Shared flexible review').tap(),on(b.page,'Add Shared flexible review').tap()])
+  await Promise.all([pickDay(a.page,'Shared flexible review'),pickDay(b.page,'Shared flexible review')])
   await check('different blocks cannot reserve the same task concurrently', async () => {
     const holders = Object.values(row()?.value?.blocks || {}).filter(x => x?.layout?.parts?.some(p=>p.id==='c-shared'))
     return holders.length === 1 && (await a.page.getByRole('alert').getByText(/already uses/).count() + await b.page.getByRole('alert').getByText(/already uses/).count()) === 1
@@ -367,10 +391,10 @@ try {
   // revisions. A later authenticated list can re-enable the already saved plan.
   const hydrationRow = p => p.locator('[data-task-row="c-journal"]')
   const canCompose = async p => {
-    await p.getByRole('button',{name:'Morning routine — more actions'}).first().tap()
-    await p.locator('[role="menuitem"]').first().waitFor()
-    const yes = await p.getByRole('menuitem',{name:/^(Manage components|Add a component)$/}).count()
-    await p.keyboard.press('Escape')
+    await p.getByRole('button',{name:'Morning routine',exact:true}).first().tap()
+    await p.getByRole('dialog',{name:'Edit task'}).waitFor()
+    const yes = await p.getByRole('button',{name:'Add a component',exact:true}).count()
+    await p.getByRole('button',{name:'Close',exact:true}).first().tap()
     return yes > 0
   }
   db.tables.commitments = table('commitments').filter(x=>x.id!=='c-fixed-after-insights')
@@ -406,6 +430,64 @@ try {
   await check('a fresh owner-matched retry projects the prior layout without any write', async () =>
     await hydrationRow(held.page).getAttribute('data-start-mins')==='480' && JSON.stringify(row().value)===JSON.stringify(insightLayout))
   await held.ctx.close()
+
+
+  // Exercise the full creation workflow against real UI and durable fixture writes.
+  const create = await open()
+  const cp = create.page
+  const cb = name => cp.getByRole('button',{ name, exact:true })
+  const normal = cp.getByRole('dialog', {name:'Edit task'})
+  const creation = cp.getByRole('dialog', {name:'New component'})
+  const creationHost = 'c-component-create-host'
+  table('commitments').push({id:creationHost,user_id:UID,text:'Evening practice',date:DAY,time:'20:00:00',duration_mins:60,cat:'personal',done:false})
+  table('kv_store').find(x=>x.key==='commitment_meta').value[creationHost] = {block:true}
+  await cp.reload({waitUntil:'networkidle'})
+  await compose(cp, 'Evening practice')
+  await cb('Add a component').tap()
+  await cb('New component').tap()
+  await creation.getByPlaceholder("What's happening?").fill('Direct practice')
+  await creation.getByPlaceholder(/Or type a duration/).fill('12')
+  ok('new component uses normal task creation without requiring a start time', await creation.getByPlaceholder('Add subtask').count() === 1)
+  await creation.getByRole('button', {name:/Add to today|New component/i}).tap()
+  await check('direct creation returns to the original editor and persists one component', async () =>
+    await normal.isVisible() && layout(creationHost)?.parts?.length === 1 &&
+    table('commitments').filter(c=>c.text==='Direct practice').length === 1)
+  await pickMode(cp, true)
+  await cp.getByTestId('saved-new').tap()
+  await cp.getByPlaceholder('Name this task').fill('Saved practice')
+  await cp.getByPlaceholder(/Or type a duration/).fill('13')
+  await cb('Add to Saved tasks').tap()
+  const savedPractice = cp.getByTestId('saved-row').filter({hasText:'Saved practice'})
+  await check('new saved task rejoins highlighted choices without attaching automatically', async () =>
+    await savedPractice.count() === 1 && await savedPractice.evaluate(n=>n.classList.contains('component-pulse')) && layout(creationHost)?.parts?.length === 1)
+  await savedPractice.tap()
+  await check('selecting the new saved row attaches exactly one copy', async () =>
+    await normal.isVisible() && layout(creationHost)?.parts?.length === 2 &&
+    table('commitments').filter(c=>c.text==='Saved practice').length === 1)
+  await pickMode(cp, true)
+  await cp.getByTestId('saved-new').tap()
+  await cp.getByPlaceholder('Name this task').fill('Preset without length')
+  await cb('Add to Saved tasks').tap()
+  await cp.getByTestId('saved-row').filter({hasText:'Preset without length'}).tap()
+  ok('a saved task without a duration opens prefilled normal creation', await creation.getByPlaceholder("What's happening?").inputValue() === 'Preset without length')
+  await creation.getByPlaceholder(/Or type a duration/).fill('9')
+  await creation.getByRole('button', {name:/Add to today|New component/i}).tap()
+  await check('adding a duration places a single copy of the preset', async () =>
+    await normal.isVisible() && layout(creationHost)?.parts?.length === 3 &&
+    table('commitments').filter(c=>c.text==='Preset without length').length === 1)
+  const beforeDetails = JSON.stringify(layout(creationHost))
+  await normal.locator('.add-title-input').fill('Renamed evening practice')
+  await cb('Save changes').tap()
+  await check('ordinary title edits save without changing the composed schedule', async () =>
+    !await normal.isVisible() && JSON.stringify(layout(creationHost))===beforeDetails &&
+    table('commitments').find(c=>c.id===creationHost)?.text === 'Renamed evening practice')
+  await cp.clock.fastForward(9 * 60 * 60 * 1000)
+  await compose(cp)
+  const futureButton = cb('Open next occurrence')
+  ok('started repeating routine offers the next occurrence but cannot change its past layout', await futureButton.isVisible() && await cb('Add a component').count() === 0)
+  await futureButton.tap()
+  ok('next occurrence opens an editable routine', await cb('Add a component').isVisible())
+  await create.ctx.close()
 
 } finally { await browser.close(); server.close() }
 if (errors.length || fail) { console.error(errors, failures); process.exitCode = 1 }

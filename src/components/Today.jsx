@@ -1,4 +1,4 @@
-import ContainerParts from './ContainerParts.jsx'
+import RoutineComponents from './RoutineComponents.jsx'
 import { packContainer, placedPartClock, protectedPartSource, partSourceClock, containerPartKey, partRevision } from '../lib/containerParts.js'
 import { partKeyOf, recipePart, makeRecipe } from '../lib/containerRecipes.js'
 import ShiftChooser from './ShiftChooser.jsx'
@@ -417,8 +417,7 @@ const hitBox = (size) => ({ width:HIT, height:HIT, margin:-(HIT - size) / 2, fle
 const dot = (size, extra = {}) => ({ width:size, height:size, borderRadius:'50%', background:'rgba(255,255,255,.72)', display:'flex', alignItems:'center', justifyContent:'center', boxSizing:'border-box', ...extra })
 
 // The little round icon that marks a band — a time block or a routine. Tapping
-// it opens that container for editing. Its other actions (clear from today,
-// delete…) are on its name (BandName).
+// it opens that container for editing. Other actions use the adjacent menu.
 function BandIcon({ icon, color, onEdit, title = 'Edit time block', menu = null, name = '' }) {
   return (
     <button type="button" data-testid="band-icon" onClick={e=>{ e.stopPropagation(); if (onEdit) onEdit(); else bandTap(menu, name, null) }} title={title}
@@ -428,17 +427,22 @@ function BandIcon({ icon, color, onEdit, title = 'Edit time block', menu = null,
     </button>
   )
 }
-// A band's name. Tapping it brings up the band's actions.
-function BandName({ name, menu = [], onEdit = null, done = false, size = 10 }) {
+// A band's name. Tapping it opens the normal task editor.
+function BandName({ name, menu = [], onEdit = null, done = false, size = 10, testId }) {
   const label = (name || 'Block').toUpperCase()
   const can = !!(menu.length || onEdit)
   return (
-    <button type="button" title={name} onClick={can ? (e => { e.stopPropagation(); bandTap(menu, name, onEdit) }) : undefined}
-      aria-label={menu.length ? `${name} — more actions` : undefined} aria-haspopup={menu.length ? 'menu' : undefined}
+    <button type="button" data-testid={testId} title={name} onClick={can ? (e => { e.stopPropagation(); onEdit ? onEdit() : bandTap(menu, name, null) }) : undefined}
+      onContextMenu={menu.length ? e => { e.preventDefault(); e.stopPropagation(); bandTap(menu, name, null) } : undefined}
+      aria-label={!onEdit && menu.length ? `${name} — more actions` : name} aria-haspopup={!onEdit && menu.length ? 'menu' : undefined}
       style={{ fontSize:size, fontWeight:800, letterSpacing:size > 10 ? .7 : .9, textTransform:'uppercase', color:'#39434F', background:'none', border:'none', fontFamily:'DM Sans,sans-serif',
         padding:'12px 0', margin:'-12px 0', cursor:can?'pointer':'default', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', flex:'0 1 auto', minWidth:0, textAlign:'left',
         textDecoration:done?'line-through':'none' }}>{label}</button>
   )
+}
+function BandMore({ name, menu }) {
+  return menu?.length > 0 ? <button type="button" aria-label={`${name} — more actions`} aria-haspopup="menu" className="band-action-dot"
+    onClick={e => { e.stopPropagation(); bandTap(menu, name, null) }}>⋯</button> : null
 }
 // The collapse/expand chevron on the right edge of a block.
 function BandChevron({ collapsed, onClick }) {
@@ -559,6 +563,7 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
             {done && <span style={{ flexShrink:0, display:'inline-flex', color:'#5C8A5C' }}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>}
             <span style={{ fontSize:11, color:'var(--muted)', flexShrink:1, minWidth:0, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{done?'done · ':''}{planned}{rangeLabel(seg.start, seg.end)}{seg.count>0?` · ${seg.count} inside`:''}</span>
             <span style={{ marginLeft:'auto', flexShrink:0, display:'flex', alignItems:'center', gap:14 }}>
+              {seg.label && <BandMore name={seg.label} menu={menu} />}
               {onToggle && <BandCheck checked={checked} color={seg.color} onToggle={onToggle} />}
               <BandChevron collapsed onClick={onCollapse} />
             </span>
@@ -604,6 +609,7 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
               <span style={{ fontSize:11, color:'var(--muted)', whiteSpace:'nowrap', flexShrink:0 }}>{planned}{rangeLabel(seg.blockStart, seg.blockEnd)}</span>
             )}
             <span style={{ marginLeft:'auto', marginRight:nestRight(seg.outer), flexShrink:0, display:'flex', alignItems:'center', gap:14 }}>
+              {seg.label && <BandMore name={seg.label} menu={menu} />}
               {onToggle && seg.label && <BandCheck checked={checked} color={seg.color} onToggle={onToggle} />}
               {onCollapse && <BandChevron collapsed={false} onClick={onCollapse} />}
             </span>
@@ -782,7 +788,7 @@ function routineGlyph(routine) {
   const n = (routine?.name || '').toLowerCase()
   return (n.includes('night') || n.includes('evening')) ? 'glyph:moon' : 'glyph:sun'
 }
-function RoutineCollapseRow({ routine, count, expanded, onToggle, menu = [] }) {
+function RoutineCollapseRow({ onEdit, routine, count, expanded, onToggle, menu = [] }) {
   const tint = routine?.tint || '#EDE7F0'
   return (
     <div style={{ position:'relative', zIndex:0, display:'flex', gap:0, minHeight:52, opacity:.85 }}>
@@ -799,12 +805,13 @@ function RoutineCollapseRow({ routine, count, expanded, onToggle, menu = [] }) {
         </button>
       </div>
       <div style={{ flex:1, minWidth:0, display:'flex', alignItems:'center', gap:8, padding:'10px 10px' }}>
-        <button onClick={onToggle}
+        <button onClick={onEdit || onToggle}
           style={{ flex:1, minWidth:0, textAlign:'left', border:'none', background:'transparent', cursor:'pointer', padding:0, display:'flex', alignItems:'center', gap:8, fontFamily:'DM Sans,sans-serif' }}>
           <span style={{ fontSize:14.5, fontWeight:700, color:'var(--text)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{collapseLabelFor(routine)}</span>
           <span style={{ fontSize:12, color:'var(--muted)', flexShrink:0 }}>{count} done</span>
-          <span style={{ marginLeft:'auto', fontSize:11, color:'var(--muted)', transform:expanded?'rotate(180deg)':'none', transition:'transform .2s', flexShrink:0 }}>▾</span>
+          {!onEdit && <span style={{ marginLeft:'auto', fontSize:11, color:'var(--muted)', transform:expanded?'rotate(180deg)':'none', transition:'transform .2s', flexShrink:0 }}>▾</span>}
         </button>
+        {onEdit && <BandChevron collapsed={!expanded} onClick={onToggle} />}
       </div>
     </div>
   )
@@ -817,7 +824,6 @@ function RoutineCollapseRow({ routine, count, expanded, onToggle, menu = [] }) {
 // only ever a nameless wash of color you couldn't act on from the day view.
 function RoutineBandHead({ routine, onEdit, menu = [], film = true }) {
   const tint = routine?.tint || '#EDE7F0'
-  const name = (routine?.name || 'Routine').toUpperCase()
   return (
     <div style={{ position:'relative', minHeight:34 }}>
       {/* No film of its own when the routine sits inside a time block — that
@@ -828,10 +834,8 @@ function RoutineBandHead({ routine, onEdit, menu = [], film = true }) {
         <div style={{ width:52, flexShrink:0 }} />
         <div style={{ paddingTop:9, paddingBottom:2, paddingLeft:11, paddingRight:8, flex:1, minWidth:0, display:'flex', alignItems:'center', gap:8 }}>
           <BandIcon icon={routineGlyph(routine)} color="#5A5560" onEdit={onEdit} title="Edit routine" menu={menu} name={routine?.name} />
-          <button type="button" onClick={(onEdit || menu.length) ? (e => { e.stopPropagation(); bandTap(menu, routine?.name, onEdit) }) : undefined} title={onEdit ? 'Edit routine' : undefined}
-            style={{ fontSize:10, fontWeight:800, letterSpacing:.9, textTransform:'uppercase', color:'#39434F', background:'none', padding:0, border:'none',
-              fontFamily:'DM Sans,sans-serif', cursor:onEdit?'pointer':'default', pointerEvents:onEdit?'auto':'none',
-              whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', minWidth:0 }}>{name}</button>
+          <BandName name={routine?.name} menu={menu} onEdit={onEdit} />
+          <BandMore name={routine?.name} menu={menu} />
         </div>
       </div>
     </div>
@@ -903,7 +907,7 @@ function RoutineEditor({ routine, taskCount = 0, startMins = null, onMoveStart =
 // Unscheduled ("anytime") tasks — a day but no set time. Rendered as a compact
 // standalone list rather than on the timeline spine, since they have no place
 // on the clock. Sits at the top of the day on mobile and beside it on desktop.
-function AnytimeCard({ tasks, categories, isDoneOf, onToggle, onOpen, onManage, onTomorrow = null, spotlight = null }) {
+function AnytimeCard({ componentTargets = null, chooseComponent = null, tasks, categories, isDoneOf, onToggle, onOpen, onManage, onTomorrow = null, spotlight = null }) {
   if (!tasks.length) return null
   return (
     <div style={{ background:'linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.72))', border:'1px solid var(--border)', borderRadius:14, padding:'12px 14px', marginBottom:16 }}>
@@ -920,9 +924,10 @@ function AnytimeCard({ tasks, categories, isDoneOf, onToggle, onOpen, onManage, 
           const title    = task.title || stripTimePrefix(task.label)
           const shownIcon = shownIconFor(title, task.icon, catIcon)
           const isDone   = isDoneOf(task)
+          const choose = componentTargets?.has(task.id)
           return (
             <div key={task.id} onClick={()=>onOpen&&onOpen(task)}
-              data-task-row={task.id} className={spotlight===task.id ? 'task-spotlight' : undefined}
+              data-task-row={task.id} className={choose ? 'component-target' : spotlight===task.id ? 'task-spotlight' : undefined}
               style={{ display:'flex', alignItems:'center', gap:10, cursor:onOpen?'pointer':'default', opacity:isDone?.5:1, transition:'opacity .3s' }}>
               <div style={{ width:34, height:34, borderRadius:'50%', flexShrink:0, background:color, display:'flex', alignItems:'center', justifyContent:'center' }}>
                 {shownIcon
@@ -930,6 +935,7 @@ function AnytimeCard({ tasks, categories, isDoneOf, onToggle, onOpen, onManage, 
                   : <span style={{ color:iconColorOn(color), fontWeight:700, fontSize:15 }}>{(title || '?').charAt(0).toUpperCase()}</span>}
               </div>
               <span style={{ flex:1, minWidth:0, fontSize:14, fontWeight:600, color:isDone?'var(--muted)':'var(--text)', textDecoration:isDone?'line-through':'none', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{title}</span>
+              {choose && <button type="button" className="component-pulse component-hit" aria-label={`Add ${title}`} onClick={e=>{ e.stopPropagation(); chooseComponent(task.id) }} />}
               {!isDone && onTomorrow && task.isCommitment && (
                 <button type="button" data-testid="anytime-tomorrow" aria-label={`Move ${title} to tomorrow`} onClick={e=>{ e.stopPropagation(); onTomorrow(task) }}
                   style={{ fontSize:11, fontWeight:700, padding:'5px 9px', minHeight:28, borderRadius:999, border:'1px solid var(--border)', background:'white', color:'var(--muted)', cursor:'pointer', flexShrink:0 }}>Tomorrow</button>
@@ -1123,12 +1129,8 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
           auto-complete on their own. */}
       {routineTint && bandLabel && (
         <div style={{ position:'absolute', top:9, left:114, right:8, zIndex:1, minHeight:30, display:'flex', alignItems:'center', gap:7 }}>
-          <button type="button" data-testid="band-label"
-            aria-label={bandMenu.length ? `${bandLabel} — more actions` : undefined} aria-haspopup={bandMenu.length ? 'menu' : undefined}
-            onClick={(onBandLabel || bandMenu.length) ? (e => { e.stopPropagation(); bandTap(bandMenu, bandLabel, onBandLabel) }) : undefined} title={onBandLabel ? 'Edit time block' : undefined}
-            style={{ fontSize:10, fontWeight:800, letterSpacing:.9, textTransform:'uppercase',
-              color:'#39434F', background:'none', padding:0, border:'none', fontFamily:'DM Sans,sans-serif',
-              cursor: onBandLabel ? 'pointer' : 'default', pointerEvents: onBandLabel ? 'auto' : 'none', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{(bandLabel||'').toUpperCase()}</button>
+          <BandName testId="band-label" name={bandLabel} menu={bandMenu} onEdit={onBandLabel} />
+          <BandMore name={bandLabel} menu={bandMenu} />
           {/* The block's window, as the band shows it when it has room of its
               own; a block filled with its parts shows it here. */}
           {bandWindow && <span data-testid="band-window" style={{ fontSize:11, color:'var(--muted)', whiteSpace:'nowrap', flexShrink:0 }}>{bandWindow}</span>}
@@ -1581,7 +1583,12 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
   // start-now) only applies when we're actually looking at today.
   const [viewDate,    setViewDate]    = useState(today)
   const [gapMoment, setGapMoment] = useState(null)
-  const [partsEditor, setPartsEditor] = useState(null)
+  const [componentMode, setComponentMode] = useState(null) // day | saved | create
+  const [componentPreset, setComponentPreset] = useState(null)
+  const [componentFuture, setComponentFuture] = useState(false)
+  const [componentResult, setComponentResult] = useState(null)
+  const [componentSaving, setComponentSaving] = useState(false)
+  const componentPending = useRef(false)
   const timelineRoot = useRef(null)
   const sendingCutToInbox = useRef(new Set())
   const [nowJump, setNowJump] = useState(0)
@@ -4906,6 +4913,8 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
   // block nudged for just this day opens showing THAT moved time (like a task
   // does), so re-saving never quietly reverts today's move.
   const openContainer = (id) => {
+    if (componentPending.current) return
+    setComponentMode(null); setComponentPreset(null); setComponentFuture(false); setComponentResult(null)
     setEditTimeOpen(false)
     const shown = blocks.find(b=>b.id===id)
     // Any block keeps the color and icon it shows when you edit it (Vivian,
@@ -4994,7 +5003,8 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
     const saved = (commitments || []).find(c => c.id === id) || templateTodosAll.find(t => t.id === id)
     return saved?.block && block && !isFixed(saved) && !saved.location && !saved.startedAt && !saved.endedAt && !block.located && !isSleepItem(block) && !isWorkItem({ title: block.label }) ? block : null
   }
-  const composeHost = partsEditor?.date === dateKey ? explicitHost(partsEditor.id) : null
+  const componentHostId = editing?.id ?? (editingRecDate === dateKey ? editingRec?.id : null)
+  const composeHost = saveContainerParts && componentHostId ? explicitHost(componentHostId) : null
   const rawPartRows = new Map((commitments || []).filter(c => c.date === dateKey).map(c => [c.id, c]))
   const componentRow = (c) => {
     const t = tasksWithStatus.find(x => x.id === c.id && !x._slot)
@@ -5015,14 +5025,16 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
     !partPositions[p.id] && !originalParts.some(x => x.id === p.id))
   const savedPartId = templateId => 'cp:' + (currentStorageUser() || 'local') + ':' + dateKey + ':' + encodeURIComponent(templateId)
   const chooseSavedParts = (taskTemplates || []).filter(t => composeHost && !t.block && !isFixed(t) && !t.person &&
-    Number.isInteger(t.durationMins) && t.durationMins > 0 && !rawPartRows.has(savedPartId(t.id)))
+    !t.openEndedTimer && !t.location && !rawPartRows.has(savedPartId(t.id)))
     .map(t => ({ id:savedPartId(t.id), dur:t.durationMins, title:t.text || 'Task', baseTime:null, template:t }))
   const hostRepeats = !!composeHost && (recurringTasks || []).some(t => t.id === composeHost.id)
   const saveComponents = async (ids, extra) => {
     if (!composeHost || componentBusy || !saveContainerParts) return 'This block is no longer available to rearrange.'
     if (hostStarts[composeHost.id] !== composeHost.start) return 'This block is following a temporary time shift. Set its time explicitly before arranging components.'
     const expected = partRevision(containerPartRows?.[containerPartKey(dateKey)]?.value, composeHost.id)
-    const rows = [...ids.map(id => partRows.find(c => c.id === id)), ...(extra ? [extra] : [])]
+    const allowed = new Set([...originalParts, ...chooseDayParts].map(p => p.id))
+    if (new Set(ids).size !== ids.length || (extra && ids.includes(extra.id)) || ids.some(id => !allowed.has(id))) return 'That task is no longer available. No existing schedule was changed.'
+    const rows = [...ids.map(id => partRows.find(c => c.id === id)), ...(extra ? [rawPartRows.has(extra.id) ? partRows.find(p=>p.id === extra.id && !p.locked) : extra] : [])]
     const blockedOnDay = [
       ...tasksWithStatus.filter(t => t.id !== composeHost.id && t._mins != null)
         .map(t => ({ id:t.id, title:t.title, start:t._mins, end:t._mins + Math.max(1, t._dur || 30) })),
@@ -5053,17 +5065,17 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
     }
     const { error, layout } = packContainer(composeHost.start, rows, rows.length ? blockedOnDay : [], isToday ? now + 1 : 0)
     if (error) return error
-    if (extra) {
+    if (extra && !rawPartRows.has(extra.id)) {
       const t = extra.template
       if (!addCommitment || !await addCommitment({ id:extra.id, text:extra.title, date:dateKey, time:null,
         durationMins:extra.dur, cat:t.cat ?? t.cats?.[0] ?? null, cats:t.cats, color:t.color, icon:t.icon, description:t.description,
         subtasks:(t.subtasks || []).map((s, i) => ({ id:'cp-step-' + i, text:s.text, done:false })), done:false,
-      }, { quietError:true })) return 'The saved task could not be copied. Nothing was rearranged.'
+      }, { quietError:true })) return 'The task could not be created. Nothing was rearranged.'
     }
     const status = await saveContainerParts(dateKey, composeHost.id, layout, expected)
     if (status === 'saved') {
-      // A repeating block keeps this order for the days after this one too.
-      if (hostRepeats && saveContainerRecipe) {
+      // A one-day arrangement does not silently replace the series recipe.
+      if (componentFuture && hostRepeats && saveContainerRecipe) {
         const parts = rows.map(r => r === extra
           ? recipePart(partKeyOf(extra.id), extra.template)
           : recipePart(partKeyOf(r.id), rawPartRows.get(r.id)))
@@ -5090,14 +5102,72 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
     if (extra) return { showDay:true, message:'The task was copied here without a time, but the layout was not saved. Tap Add next to it to retry.' }
     return status === 'offline' ? 'Connect to save this layout. The saved order was not changed.' : 'The layout could not be saved. Nothing was rearranged.'
   }
-  const openParts = id => setPartsEditor({ id, date:dateKey })
+  const componentIds = originalParts.map(p => p.id)
+  const componentTargets = componentMode === 'day' && !componentSaving && !componentBusy && composeHost
+    ? new Set(chooseDayParts.map(p => p.id)) : null
+  const changeComponents = async (next, extra = null) => {
+    if (componentPending.current) return 'Bloom is still saving the last change.'
+    componentPending.current = true
+    setComponentSaving(true); setComponentResult(null)
+    try {
+      const result = await saveComponents(next, extra)
+      setComponentResult(result || null)
+      return result
+    } catch {
+      const message = 'The layout could not be confirmed. Reopen the block to check what saved.'
+      setComponentResult(message)
+      return message
+    } finally { componentPending.current = false; setComponentSaving(false) }
+  }
+  const endComponentPick = () => {
+    if (!componentPending.current) { setComponentMode(null); setComponentPreset(null); setFabOpen(false) }
+  }
+  const chooseComponent = async id => {
+    if (!componentTargets?.has(id)) return
+    await changeComponents([...componentIds, id])
+    endComponentPick()
+  }
+  const selectSavedComponent = async item => {
+    if (componentPending.current || componentBusy) return
+    const extra = chooseSavedParts.find(p => p.template.id === item.id)
+    if (!extra) return
+    setSavedOpen(false)
+    if (!Number.isInteger(extra.dur) || extra.dur <= 0) {
+      setComponentPreset(extra); setComponentMode('create'); return
+    }
+    await changeComponents(componentIds, extra)
+    endComponentPick()
+  }
+  const openNextComponentOccurrence = () => {
+    if (!composeHost || !hostRepeats) return
+    let key = dateKey < today ? today : addDays(dateKey, 1)
+    const start = composeHost.start
+    for (let i = 0; i < 370; i++, key = addDays(key, 1)) {
+      if (key === today && start <= now) continue
+      if (!recurringOccurrencesForDate(recurringTasks, key, recurringExceptions).some(t => t.id === composeHost.id)) continue
+      setViewDate(key); setEditingRecDate(key); setComponentResult(null); setComponentFuture(false); return
+    }
+  }
+  const routineComponents = composeHost && <RoutineComponents parts={originalParts} result={componentResult}
+    notice={inactiveParts[composeHost.id]} readOnly={componentBusy} saving={componentSaving} future={componentFuture}
+    onFuture={hostRepeats && saveContainerRecipe ? setComponentFuture : null}
+    onNext={hostRepeats && (isPastDay || isToday && composeHost.start <= now) ? openNextComponentOccurrence : null}
+    onChange={changeComponents} onCreate={() => { setComponentPreset({ id:'c-' + (crypto.randomUUID?.() || Date.now()), template:{} }); setComponentMode('create') }}
+    onChoose={() => { setFabOpen(false); setComponentMode('day') }} />
+  const openRoutineTask = (rid) => {
+    const own = blocks.filter(b => b.routine === rid && ((commitments || []).some(c => c.id === b.id) || (recurringTasks || []).some(t => t.id === b.id)))
+    if (own.length === 1) { openContainer(own[0].id); return }
+    const members = routineTasksToday(rid).filter(t => t.isCommitment || t.isRecurring)
+    if (members.length === 1) { openTask(members[0]); return }
+    const routine = (routines || []).find(x => x.id === rid)
+    if (routine && updateRoutine) setEditingRoutine(routine)
+  }
   const containerMenu = (id) => {
     const c = (commitments || []).find(x => x.id === id)
     const tmpl = c ? null : (recurringTasks || []).find(t => t.id === id)
     if (!c && !tmpl) return []
     const n = blockTasksToday(id).length
     const items = [{ label: autoBlocks.has(id) ? 'Edit event' : 'Edit block', onClick:()=>openContainer(id) }]
-    if (saveContainerParts && explicitHost(id)) items.unshift({ label: savedHosts[id] ? 'Manage components' : 'Add a component', onClick:()=>openParts(id) })
     // The normal series/time editor has a different scope. Don't let it
     // accidentally detach a live container while it still owns day parts.
     if (partHosts[id]) return items.slice(0, 1)
@@ -5126,8 +5196,7 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
     const items = []
     const ownedBlocks = blocks.filter(b => b.routine === rid && explicitHost(b.id))
     const host = ownedBlocks.length === 1 ? ownedBlocks[0] : null
-    if (saveContainerParts && host) items.push({ label: savedHosts[host.id] ? 'Manage components' : 'Add a component', onClick:()=>openParts(host.id) })
-    if (host && partHosts[host.id]) return items
+    if (host && partHosts[host.id]) return [{ label:'Edit block', onClick:()=>openContainer(host.id) }]
     if (onDay.length) items.push({
       label: `Clear from today — ${plural(onDay.length, 'task')}`,
       danger: true,
@@ -5511,7 +5580,7 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
       {/* Unscheduled tasks — top of the day on mobile, sidebar on desktop. */}
       {hasAnytime && (
         <div className="today-split-aside">
-          <AnytimeCard tasks={anytimeTasks} categories={categories}
+          <AnytimeCard componentTargets={componentTargets} chooseComponent={chooseComponent} tasks={anytimeTasks} categories={categories}
             isDoneOf={effectiveDone}
             onToggle={(t)=>syncToggle(t.id,t.label,t.tag,t.isCommitment?null:dateKey, !effectiveDone(t))}
             onOpen={openTask} onManage={setManaging} spotlight={spotlight}
@@ -5730,7 +5799,7 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
               const header = firstOfRoutine
                 ? (emittedCollapse[task.routine] = true, emittedRoutineHeads.add(task.routine),
                    <RoutineCollapseRow key={'rc-'+task.routine} routine={r} count={doneRoutineCounts[task.routine]} expanded={isExp}
-                     menu={routineMenu(task.routine)}
+                     onEdit={()=>openRoutineTask(task.routine)} menu={routineMenu(task.routine)}
                      onToggle={()=>setExpandedRoutines(p=>({...p,[task.routine]:!p[task.routine]}))} />)
                 : null
               if (!isExp) {
@@ -5797,7 +5866,7 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
             const routineIsBand = !!(routineBand && myBand?.id === 'rt-' + myRoutineId)
             const routineHead = routineBand ? (
               <RoutineBandHead routine={routineBand} film={routineIsBand}
-                onEdit={updateRoutine ? ()=>setEditingRoutine(routineBand) : null}
+                onEdit={()=>openRoutineTask(myRoutineId)}
                 menu={routineMenu(myRoutineId)} />
             ) : null
             // Free time before this task, measured from wherever the day last
@@ -5840,6 +5909,8 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
                 {emitNow&&<NowMarker now={now} bandTint={(myBand && (joinHead || prevSameRoutine)) ? myTint : null} bandOpacity={inBlockId ? filmOpacity(task._mins, tEnd, blockById(inBlockId)) : 0.5} outerTints={myOuter}/>}
                 {gapEl}
                 {routineHead}
+                <div className={componentTargets?.has(task.id) ? 'component-target' : undefined}>
+                {componentTargets?.has(task.id) && <button type="button" className="component-hit component-pulse" aria-label={`Add ${task.title || stripTimePrefix(task.label)}`} onClick={()=>chooseComponent(task.id)} />}
                 <TimelineBlock
                   companions={companionsOf.get(task.id) || []}
                   onOpenCompanion={(c, openTime) => openTask(c._placeholder ? task : c, openTime)}
@@ -5879,6 +5950,7 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
                   onFocus={(options)=>openFocus(task, options)}
                   onToggleSub={sid=>{ markManualCheck(task, sid); toggleSubtask(task, sid) }}
                 />
+                </div>
               </div>
             )]
           })}
@@ -5896,6 +5968,11 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
       {/* The song playing now (or just played), to rate and say how it felt. */}
       <NowPlaying song={nowSong} feels={songFeels} onRate={rateSong} />
 
+      {componentMode && !composeHost && <button className="component-pick-notice" onClick={endComponentPick}>This block is no longer available. Back to task</button>}
+      {componentMode === 'day' && composeHost && <div className="component-pick-notice" data-testid="component-day-picker">
+        <span role="status">Choose an existing task or open Saved tasks from ⋯.</span>
+        <button type="button" disabled={componentSaving} onClick={endComponentPick}>Back to task</button>
+      </div>}
       {/* FAB — position lives in CSS (.today-fab) so it can lift above the
           mobile bottom bar; inline styles would otherwise override it. */}
       <button onClick={()=>setAddingTask(true)} className="today-fab"
@@ -5909,7 +5986,7 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
           the thought journal, and the assistant. It carries the assistant's badge while folded. */}
       {fabOpen && <div onClick={()=>setFabOpen(false)} style={{ position:'fixed', inset:0, zIndex:99 }} />}
       <div className={`today-fab-menu${fabOpen ? ' open' : ''}`}>
-        <button ref={moreButton} onClick={()=>{ setScrollShortcut(null); setFabOpen(v=>!v) }} className={`today-fab-more${!fabOpen && workingCount(queueItems) ? ' working' : ''}`}
+        <button ref={moreButton} onClick={()=>{ setScrollShortcut(null); setFabOpen(v=>!v) }} className={`today-fab-more${componentTargets ? ' component-pulse' : ''}${!fabOpen && workingCount(queueItems) ? ' working' : ''}`}
           title="More" aria-label={fabOpen ? 'Close' : 'More Timeline actions'} aria-expanded={fabOpen} data-testid="fab-more">
           <span style={{ display:'block', transform: fabOpen ? 'rotate(45deg)' : 'none', transition:'transform .15s', fontSize:20, lineHeight:1 }}>{fabOpen ? '+' : '⋯'}</span>
           {!fabOpen && aiScheduleAvailable && readyCount(queueItems) > 0 && (
@@ -5935,7 +6012,7 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
           </svg></span>
         </button>}
         {fabOpen && (<>
-          <button onClick={()=>{ setFabOpen(false); setSavedOpen(true) }} className="today-fab-item" title="Saved tasks" aria-label="Saved tasks" data-testid="saved-open"
+          <button onClick={()=>{ setFabOpen(false); if (componentMode === 'day') setComponentMode('saved'); setSavedOpen(true) }} className={`today-fab-item${componentTargets ? ' component-pulse' : ''}`} title="Saved tasks" aria-label="Saved tasks" data-testid="saved-open"
             style={{ background:'linear-gradient(135deg,#BFE3D0,#A9CFEE)' }}><InlineIcon id="clipboard" size={18} />Saved tasks</button>
           <button onClick={()=>{ setFabOpen(false); setJournalOpen(true) }} className="today-fab-item" title="Thought journal" aria-label="Thought journal"
             style={{ background:'linear-gradient(135deg,#F3D9A4,#E9C7D6)' }}><InlineIcon id="thought" size={18} />Thought journal</button>
@@ -5946,12 +6023,27 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
           )}
         </>)}
       </div>
-      {composeHost && <ContainerParts key={dateKey + ':' + composeHost.id} title={composeHost.label} parts={originalParts}
-        dayTasks={chooseDayParts} savedTasks={chooseSavedParts} notice={inactiveParts[composeHost.id]} readOnly={componentBusy} repeats={hostRepeats && !!saveContainerRecipe} save={saveComponents} onClose={()=>setPartsEditor(null)} />}
-      {savedOpen && <SavedTasks initialDate={dateKey} templates={taskTemplates} onClose={()=>setSavedOpen(false)} onUpdate={updateTaskTemplate} onDelete={deleteTaskTemplate}
+      {componentMode === 'create' && composeHost && <AddItemModal openTime componentOnly title="New component"
+        presetDate={dateKey} lockDate presetText={componentPreset?.template.text || ''}
+        presetDescription={componentPreset?.template.description || ''}
+        presetIcon={componentPreset?.template.icon || null} presetColor={componentPreset?.template.color || null}
+        presetCats={componentPreset?.template.cats || (componentPreset?.template.cat ? [componentPreset.template.cat] : null)}
+        presetSubtasks={componentPreset?.template.subtasks || null} categories={categories} labelModel={labelModel}
+        onClose={endComponentPick}
+        onSave={async draft => {
+          if (!draft.durationMins || draft.block || isFixed(draft) || draft.person || draft.location || draft.openEndedTimer || draft.time)
+            return false
+          const result = await changeComponents(componentIds, { id:componentPreset?.id || draft.id, title:draft.text, dur:draft.durationMins, baseTime:null, template:draft })
+          return !result || !!result.showDay
+        }} />}
+      {savedOpen && <SavedTasks initialDate={dateKey}
+        templates={componentMode === 'saved' ? chooseSavedParts.map(p=>p.template) : taskTemplates}
+        onChooseComponent={componentMode === 'saved' ? selectSavedComponent : null}
+        onClose={()=>{setSavedOpen(false); if (componentMode === 'saved') setComponentMode('day')}}
+        onUpdate={componentMode === 'saved' ? null : updateTaskTemplate} onDelete={componentMode === 'saved' ? null : deleteTaskTemplate}
         onAdd={addTaskTemplate} categories={categories}
-        unscheduled={isToday ? anytimeTasks.filter(t => t.isCommitment && !effectiveDone(t)) : []}
-        afterWork={isToday ? parkedToday.filter(c => !c.done) : []}
+        unscheduled={componentMode !== 'saved' && isToday ? anytimeTasks.filter(t => t.isCommitment && !effectiveDone(t)) : []}
+        afterWork={componentMode !== 'saved' && isToday ? parkedToday.filter(c => !c.done) : []}
         onPlaceTemplate={(t, { date, time, durationMins }) => {
           const base = Date.now()
           const cats = (Array.isArray(t.cats) && t.cats.length) ? t.cats : (t.cat ? [t.cat] : [])
@@ -5968,7 +6060,7 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
           updateCommitment?.(t.id, { ...changes, ...(t.parked ? { parked: null } : {}) })
           if (viewDate !== changes.date) setViewDate(changes.date)
         }}
-        inbox={inboxTasks}
+        inbox={componentMode === 'saved' ? [] : inboxTasks}
         onOpenExisting={task => {
           if (!(commitments || []).some(c => c.id === task.id)) return false
           openTask({ ...task, isCommitment: true })
@@ -6048,20 +6140,20 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
       {pasterOpen&&<AiAssistant categories={categories} tasks={assistantTasks} initialView={pasterOpen}
         onView={v=>setPasterOpen(v)}
         onApply={applyAssistantActions} onClose={()=>setPasterOpen(false)} />}
-      {editing&&<AddItemModal existing={editing} openTime={editTimeOpen}
+      {editing&&<AddItemModal key={editing.id} existing={editing} openTime={editTimeOpen} hidden={!!componentMode} components={routineComponents} protectLayout={!!savedHosts[editing.id]} saveBusy={componentSaving}
         nestedSteps={editorNested(editing,editing.date || dateKey)}
         onToggleNested={(sid, cid, next)=>toggleEditorNested(editing, editing.date || dateKey, sid, cid, next)}
         onSaveNested={draft=>saveEditorNested(editing,editing.date || dateKey,draft)} categories={categories} routines={routines} clashCheck={clashNoteFor} onSave={handleSaveEdit}
         onSaveRecurring={addRecurringTask}
-        onDelete={c=>{ deleteCommitment&&deleteCommitment(c.id); if (c.date === dateKey) closeGapFor(c.id) }}
+        onDelete={savedHosts[editing.id] ? null : c=>{ deleteCommitment&&deleteCommitment(c.id); if (c.date === dateKey) closeGapFor(c.id) }}
         onDuplicate={c=>addCommitment&&addCommitment({ ...c, id:'c-'+Date.now(), text:(c.text||'')+' (copy)', done:false, createdAt:new Date().toISOString() })}
-        onMoveToThoughts={c=>moveCommitmentToThoughts&&moveCommitmentToThoughts(c)}
+        onMoveToThoughts={savedHosts[editing.id] ? null : c=>moveCommitmentToThoughts&&moveCommitmentToThoughts(c)}
         onSaveToSaved={addTaskTemplate ? (c=>saveTaskToSaved(taskTemplates, addTaskTemplate, c)) : null}
         onMarkDone={!editing.date && !editing.done ? (() => inboxActions().done?.(editing)) : null}
         onNotDone={notDoneRowFor(editing.id, editing.date) ? (()=>{ const r = notDoneRowFor(editing.id, editing.date); markNotDone(r, !markedNotDone(r)) }) : null}
         notDoneOn={markedNotDone(notDoneRowFor(editing.id, editing.date))}
-        onClose={()=>{setEditing(null);setEditTimeOpen(false)}} title="Edit task"/>}
-      {editingRec&&<AddItemModal existingRecurring={editingRec} openTime={editTimeOpen}
+        onClose={()=>{ if (componentPending.current) return; endComponentPick(); setEditing(null);setEditTimeOpen(false) }} title="Edit task"/>}
+      {editingRec&&<AddItemModal key={editingRec.id + ':' + editingRecDate} existingRecurring={editingRec} openTime={editTimeOpen} hidden={!!componentMode} components={routineComponents} protectLayout={!!savedHosts[editingRec.id] || !!containerRecipes?.[editingRec.id]} saveBusy={componentSaving}
         nestedSteps={editorNested(editingRec,editingRecDate || dateKey)}
         onToggleNested={(sid, cid, next)=>toggleEditorNested(editingRec, editingRecDate || dateKey, sid, cid, next)}
         onSaveNested={draft=>saveEditorNested(editingRec,editingRecDate || dateKey,draft)} categories={categories} routines={routines} clashCheck={clashNoteFor}
@@ -6140,8 +6232,8 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
             maybePromptShift(pivotId, next, { newDuration:t.durationMins })
           }
         }}
-        onDeleteOccurrence={date=>{ skipRecurringOccurrence&&skipRecurringOccurrence(editingRec.id, date); if (date === dateKey) closeGapFor(editingRec.id); setEditingRec(null); setEditingRecDate(null) }}
-        onDeleteFuture={date=>{
+        onDeleteOccurrence={(savedHosts[editingRec.id] || containerRecipes?.[editingRec.id]) ? null : date=>{ skipRecurringOccurrence&&skipRecurringOccurrence(editingRec.id, date); if (date === dateKey) closeGapFor(editingRec.id); setEditingRec(null); setEditingRecDate(null) }}
+        onDeleteFuture={(savedHosts[editingRec.id] || containerRecipes?.[editingRec.id]) ? null : date=>{
           // End the series the day before this occurrence — today onward drops
           // off, past days stay in history. (endDate is inclusive.)
           const tmpl=(recurringTasks||[]).find(t=>t.id===editingRec.id)
@@ -6153,8 +6245,8 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
           if (date === dateKey) closeGapFor(editingRec.id)
           setEditingRec(null); setEditingRecDate(null)
         }}
-        onDelete={t=>{ deleteRecurringTask&&deleteRecurringTask(t.id); setEditingRec(null); setEditingRecDate(null) }}
-        onClose={()=>{ setEditingRec(null); setEditingRecDate(null); setEditTimeOpen(false) }} title="Edit recurring task"/>}
+        onDelete={(savedHosts[editingRec.id] || containerRecipes?.[editingRec.id]) ? null : t=>{ deleteRecurringTask&&deleteRecurringTask(t.id); setEditingRec(null); setEditingRecDate(null) }}
+        onClose={()=>{ if (componentPending.current) return; endComponentPick(); setEditingRec(null); setEditingRecDate(null); setEditTimeOpen(false) }} title="Edit recurring task"/>}
       {editingRoutine&&<RoutineEditor routine={editingRoutine}
         startMins={routineStartOnDay(editingRoutine.id)} onMoveStart={mins=>moveRoutineStart(editingRoutine.id, mins)}
         taskCount={(recurringTasks||[]).filter(t=>t.routine===editingRoutine.id).length

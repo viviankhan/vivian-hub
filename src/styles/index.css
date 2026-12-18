@@ -3050,3 +3050,24 @@ html.line-holding, html.line-holding * { -webkit-user-select: none; user-select:
 .task-pattern-row summary { cursor: pointer; padding: 9px 0; overflow-wrap: anywhere; }
 .task-pattern-row summary span { display: block; color: var(--muted); margin: 2px 0 0 14px; }
 .task-pattern-evidence { margin: 0 0 10px 14px; overflow-wrap: anywhere; }
+
+/* Routine components belong beside the checklist, not in a second editor. */
+.routine-editor-columns { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; }
+.routine-editor-columns > * { min-width:0; }
+.routine-editor-heading { font-size:12px; color:var(--muted); margin:10px 0 4px; font-weight:700; }
+.routine-components { border-inline-start:1px solid var(--border); padding-inline-start:9px; color:var(--text); font-size:12px; overflow-wrap:anywhere; }
+.routine-components p { margin:5px 0; }
+.routine-components ol { margin:4px 0; padding-inline-start:14px; }
+.routine-components li { margin:4px 0; }
+.routine-components button, .component-pick-notice button { min-height:36px; border:1px solid var(--border); border-radius:8px; background:var(--card, white); padding:4px 7px; color:var(--text); font:inherit; cursor:pointer; }
+.routine-components button:disabled { opacity:.4; cursor:default; }
+.routine-component-actions { display:flex; flex-wrap:wrap; gap:3px; margin:4px 0; }
+.routine-component-scope { display:flex; align-items:flex-start; gap:4px; margin:6px 0; }
+.band-action-dot { border:0; background:none; color:inherit; font-size:18px; min-width:26px; min-height:28px; cursor:pointer; }
+.component-target { position:relative; }
+.component-hit { position:absolute; inset:1px; width:calc(100% - 2px); z-index:6; border:0; border-radius:12px; background:transparent; cursor:pointer; }
+.component-pick-notice { position:fixed; inset:auto 70px calc(72px + env(safe-area-inset-bottom)) 10px; z-index:96; padding:8px; background:var(--card, white); border:1px solid var(--border); border-radius:12px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; color:var(--text); font-size:12px; }
+.component-pulse { outline:2px solid var(--forest, #2f7055); outline-offset:-2px; animation:routine-pick-pulse 1.4s ease-in-out infinite; }
+.component-pulse:focus-visible { outline-width:4px; }
+@keyframes routine-pick-pulse { 0%,100% { outline-color:var(--forest, #2f7055); } 50% { outline-color:transparent; } }
+@media (prefers-reduced-motion: reduce) { .component-pulse { animation:none; } }
