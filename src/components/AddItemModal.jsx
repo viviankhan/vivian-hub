@@ -355,7 +355,7 @@ function SelectablePreset({ label, onPick, onRemove, mode = null, style, childre
   </span>
 }
 
-function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null, onToggleNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, notDoneOn = false, clashCheck = null, onClose, title = 'Add to calendar' }) {
+function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null, onToggleNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onMarkDone = null, notDoneOn = false, clashCheck = null, onClose, title = 'Add to calendar' }) {
   const cats = (categories && categories.length) ? categories : DEFAULT_CATEGORIES
   const isEdit = !!existing
   // Editing an existing recurring task: it comes in the Recurring-tab row shape
@@ -731,7 +731,7 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
     setSubtasks(Array.isArray(t.subtasks) ? t.subtasks.map((s, i) => ({ id: 'st-' + Date.now() + '-' + i, text: s.text, done: false })) : [])
     if (t.person !== undefined) setPerson(t.person || '')
   }
-  const hasMenu = (isEdit || isRecEdit) && (onDuplicate || onMoveToThoughts || onSaveToSaved || onDelete || onNotDone)
+  const hasMenu = (isEdit || isRecEdit) && (onDuplicate || onMoveToThoughts || onSaveToSaved || onDelete || onNotDone || onMarkDone)
   // "Save to Saved tasks" keeps the sheet open and says what happened under
   // the header: added, or already there under that name.
   const [savedNote, setSavedNote] = useState('')
@@ -1911,6 +1911,7 @@ function AddItemSheet({ openTime = false, nestedSteps = {}, onSaveNested = null,
               <>
                 <div onClick={() => setMenuOpen(false)} style={{ position:'fixed', inset:0, zIndex:5 }} />
                 <div style={{ position:'absolute', top:42, right:0, zIndex:6, background:'white', borderRadius:14, boxShadow:'0 12px 40px rgba(20,30,45,.28)', overflow:'hidden', minWidth:196, paddingTop:4, paddingBottom:4 }}>
+                  {onMarkDone && <MenuRow icon={<CheckIcon />} label="Already done" onClick={() => runMenu(onMarkDone)} />}
                   {onDuplicate && <MenuRow icon={<DupIcon />} label="Duplicate" onClick={() => runMenu(onDuplicate)} />}
                   {onMoveToThoughts && <MenuRow icon={<NoteIcon2 />} label="Move to Thoughts" onClick={() => runMenu(onMoveToThoughts)} />}
                   {onSaveToSaved && <MenuRow icon={<SaveIcon />} label="Save to Saved tasks" onClick={saveToSaved} />}

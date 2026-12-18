@@ -71,7 +71,7 @@ function SavedRow({ kind, item, where = '', onPick, onDelete, categories, mode }
   </div>
 }
 
-export default function SavedTasks({ templates = [], unscheduled = [], afterWork = [], inbox = [], onPlaceTemplate, onSchedule, onScheduleInbox = null, onInboxDone = null, onUpdate = null, onDelete = null, onAdd = null, categories = [], initialDate, onClose }) {
+export default function SavedTasks({ templates = [], unscheduled = [], afterWork = [], inbox = [], onPlaceTemplate, onSchedule, onScheduleInbox = null, onOpenExisting = null, onInboxDone = null, onUpdate = null, onDelete = null, onAdd = null, categories = [], initialDate, onClose }) {
   const [pick, setPick] = useState(null)        // { kind: 'tpl'|'task'|'inbox', item }
   const viewport = useVisibleViewport()
   const [query, setQuery] = useState('')
@@ -119,7 +119,10 @@ export default function SavedTasks({ templates = [], unscheduled = [], afterWork
     if (!onDelete || (!pick.item.automaticSavedRepeat && !window.confirm(`Remove “${name}” from your saved tasks? Anything already on your days stays.`))) return
     if (await onDelete(pick.item.id) !== false) setPick(null)
   }
-  const pickRow = (kind, item) => { setPick({ kind, item }); setFiling(false) }
+  const pickRow = (kind, item) => {
+    if (kind !== 'tpl' && !item.takenOff && onOpenExisting?.(item)) { onClose(); return }
+    setPick({ kind, item }); setFiling(false)
+  }
   // Folder headings show when the list mixes folders: everything, or a search.
   const headed = !shown || !!query
   // A new saved task made while one of your folders is open goes in it.

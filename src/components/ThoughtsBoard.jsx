@@ -31,7 +31,7 @@ const randomSpot = () => ({ x: 3 + Math.random() * 66, y: 3 + Math.random() * 80
 const noteBtn = { fontSize:12, lineHeight:1, background:'rgba(255,255,255,.55)', border:'none', borderRadius:6, padding:'3px 5px', cursor:'pointer' }
 
 // ── One sticky note ────────────────────────────────────────────
-function Sticky({ t, onSchedule, onComplete, onDelete, onAddPhotos, onRemovePhoto, onFile, folderName, style, compact }) {
+function Sticky({ t, onSchedule, onComplete, onDelete, onAddPhotos, onRemovePhoto, onFile, onEdit, folderName, style, compact }) {
   // A scheduled thought stays on the board as a faded record. (Completing a
   // thought removes it from the board entirely — it lives on as the dated
   // event on the day it was finished — so there's no "completed" note state.)
@@ -39,6 +39,22 @@ function Sticky({ t, onSchedule, onComplete, onDelete, onAddPhotos, onRemovePhot
   const ids = photoIds(t)
   const fileRef = useRef(null)
   const [busy, setBusy] = useState(false)
+  const [draft, setDraft] = useState(null)
+  const edited = draft?.trim() ?? ''
+  const [editingBusy, setEditingBusy] = useState(false)
+  const [editError, setEditError] = useState('')
+  const saveEdit = async () => {
+    setEditingBusy(true)
+    setEditError('')
+    try {
+      await onEdit(t.id, edited)
+      setDraft(null)
+    } catch {
+      setEditError('Could not save this thought. Try again.')
+    } finally {
+      setEditingBusy(false)
+    }
+  }
   return (
     <div style={{
       background: t.color, borderRadius: 3, padding: '12px 12px 10px',
@@ -50,7 +66,17 @@ function Sticky({ t, onSchedule, onComplete, onDelete, onAddPhotos, onRemovePhot
       {/* little piece of "tape" */}
       {!compact && <div style={{ position:'absolute', top:-7, left:'50%', transform:'translateX(-50%) rotate(-3deg)', width:44, height:14, background:'rgba(255,255,255,.5)', border:'1px solid rgba(0,0,0,.05)' }} />}
       {folderName && <div style={{ fontSize:9.5, fontWeight:700, color:'rgba(74,64,48,.7)' }}><InlineIcon id="folder" /> {folderName}</div>}
-      {t.text && (
+      {draft !== null ? (
+        <div style={{ display:'grid', gap:6 }}>
+          <textarea aria-label="Thought text" value={draft} disabled={editingBusy} onChange={e => setDraft(e.target.value)} rows={3}
+            style={{ width:'100%', boxSizing:'border-box', font:'inherit', resize:'vertical' }} />
+          <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
+            <button type="button" disabled={editingBusy || (!edited && !ids.length)} onClick={saveEdit} style={noteBtn}>Save thought</button>
+            <button type="button" disabled={editingBusy} onClick={() => { setDraft(null); setEditError('') }} style={noteBtn}>Cancel</button>
+          </div>
+          {editError && <small role="alert">{editError}</small>}
+        </div>
+      ) : t.text && (
         <div style={{ fontSize:13.5, lineHeight:1.4, color:inkFor(t.color), whiteSpace:'pre-wrap', wordBreak:'break-word', fontWeight:500, textDecoration: settled ? 'line-through' : 'none' }}>
           {t.text}
         </div>
@@ -71,6 +97,7 @@ function Sticky({ t, onSchedule, onComplete, onDelete, onAddPhotos, onRemovePhot
             <button onClick={() => fileRef.current && fileRef.current.click()} disabled={busy}
               title="Add a photo" aria-label="Add a photo" style={noteBtn}>{busy ? '…' : <InlineIcon id="camera" />}</button>
           )}
+          {draft === null && <button type="button" onClick={() => setDraft(t.text || '')} title="Edit thought" aria-label="Edit thought" style={noteBtn}><InlineIcon id="pencil" /></button>}
           <button onClick={() => onFile(t)} title="Move to a folder" aria-label="Move to a folder" style={noteBtn}><InlineIcon id="folder" /></button>
           <button onClick={() => onDelete(t.id)} title="Remove"
             style={{ fontSize:12, lineHeight:1, background:'none', border:'none', color:'rgba(74,64,48,.5)', cursor:'pointer', padding:'3px 4px', marginLeft:'auto' }}>✕</button>
@@ -107,6 +134,9 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
   const [folders, setFoldersState] = useState([])
   const [loaded, setLoaded] = useState(false)
   const [text, setText]   = useState('')
+  const [draftFolder, setDraftFolder] = useState(null)
+  const [pinMessage, setPinMessage] = useState('')
+  const editVersions = useRef(new Map())
   const [draftPhotos, setDraftPhotos] = useState([])   // data URLs, until pinned
   const [query, setQuery] = useState('')
   const [view, setView]   = useState('board')   // 'board' | 'list'
@@ -125,7 +155,8 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
 
   // The latest lists, for handlers that finish after a render (a drag ending,
   // a photo that took a moment to shrink).
-  const thoughtsRef = useRef(thoughts); thoughtsRef.current = thoughts
+  const thoughtsRef = useRef(thoughts)
+  useEffect(() => { if (!editVersions.current.size) thoughtsRef.current = thoughts }, [thoughts])
   const foldersRef = useRef(folders); foldersRef.current = folders
 
   const persist = (next) => { thoughtsRef.current = next; setThoughtsState(next); setThoughts(next).catch(() => {}) }
@@ -142,7 +173,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
   const dragRef = useRef(null)
   const startDrag = (e, kind, item) => {
     // Let the buttons and photos work — only drag from the body.
-    if (e.target.closest('button, input, .photo-row')) return
+    if (e.target.closest('button, input, textarea, select, .photo-row')) return
     const board = boardRef.current
     if (!board) return
     e.preventDefault()
@@ -174,7 +205,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
     if (!d) return
     if (d.kind === 'folder') {
       // A tap opens the folder; a drag moves it.
-      if (!d.moved) { setOpenId(d.id); setQuery('') }
+      if (!d.moved) { setOpenId(d.id); setQuery(''); setDraftFolder(null) }
       else setFoldersState(prev => { setThoughtFolders(prev).catch(() => {}); return prev })
       return
     }
@@ -206,9 +237,12 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
     }
     // Photos become rows of their own; the note keeps only their ids.
     if (draftPhotos.length) note.photos = savePhotos(draftPhotos)
-    if (openFolder) note.folderId = openFolder.id
-    persist([note, ...thoughts])
-    setText(''); setDraftPhotos([])
+    const folderId = draftFolder ?? openFolder?.id ?? ''
+    const destination = foldersRef.current.find(f => f.id === folderId)
+    if (destination) note.folderId = destination.id
+    persist([note, ...thoughtsRef.current])
+    setPinMessage(destination ? `Pinned to ${destination.name || 'folder'}.` : 'Pinned to the board.')
+    setText(''); setDraftPhotos([]); setDraftFolder(null)
   }
 
   const deleteThought = (id) => {
@@ -321,7 +355,33 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
     setScheduling(null)
   }
 
-  const stickyProps = { onSchedule: setScheduling, onComplete: completeThought, onDelete: deleteThought, onAddPhotos: addPhotosTo, onRemovePhoto: removePhotoFrom, onFile: setFiling }
+  const editThought = async (id, body) => {
+    const current = thoughtsRef.current
+    const note = current.find(t => t.id === id)
+    if (!note || (!body && !photoIds(note).length)) throw new Error('Thought unavailable')
+    if ((note.text || '') === body) return
+    const ticket = Symbol()
+    editVersions.current.set(id, ticket)
+    const next = current.map(t => t.id === id ? { ...t, text:body } : t)
+    // Queue future pins/edits from the freshest list while keeping this editor
+    // visible until its write settles (search may no longer match the new text).
+    thoughtsRef.current = next
+    try {
+      if (await setThoughts(next, current) === false) throw new Error('Thought save rejected')
+      if (editVersions.current.get(id) === ticket) setThoughtsState(thoughtsRef.current)
+    } catch (error) {
+      if (editVersions.current.get(id) === ticket) {
+        const restored = thoughtsRef.current.map(t => t.id === id && t.text === body ? { ...t, text:note.text } : t)
+        thoughtsRef.current = restored
+        setThoughtsState(restored)
+      }
+      throw error
+    } finally {
+      if (editVersions.current.get(id) === ticket) editVersions.current.delete(id)
+    }
+  }
+
+  const stickyProps = { onEdit: editThought, onSchedule: setScheduling, onComplete: completeThought, onDelete: deleteThought, onAddPhotos: addPhotosTo, onRemovePhoto: removePhotoFrom, onFile: setFiling }
 
   const tabBtn = (active) => ({
     fontSize: 11, padding: '5px 12px', borderRadius: 20, border: 'none', cursor: 'pointer',
@@ -341,7 +401,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
       {/* Inside a folder: the way back, its name, and removing it */}
       {openFolder && (
         <div style={{ display:'flex', gap:8, alignItems:'center', marginBottom:12, flexWrap:'wrap' }}>
-          <button onClick={() => { setOpenId(null); setQuery('') }}
+          <button onClick={() => { setOpenId(null); setQuery(''); setDraftFolder(null) }}
             style={{ fontSize:12, padding:'7px 12px', borderRadius:20, border:'1px solid var(--border)', background:'white', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600 }}>← Board</button>
           <InlineIcon id="folder" size={16} />
           <input value={openFolder.name} onChange={e => renameFolder(openFolder.id, e.target.value)} aria-label="Folder name"
@@ -363,7 +423,16 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
         </button>
       </div>
       <div style={{ marginBottom:14 }}>
+        {folders.length > 0 && <label style={{ display:'inline-flex', alignItems:'center', gap:6, marginBottom:6, fontSize:12 }}>
+          Folder (optional)
+          <select value={folders.some(f => f.id === (draftFolder ?? openFolder?.id)) ? (draftFolder ?? openFolder?.id) : ''}
+            onChange={e => setDraftFolder(e.target.value)} style={{ maxWidth:180, minHeight:36 }}>
+            <option value="">No folder</option>
+            {folders.map(f => <option key={f.id} value={f.id}>{f.name || 'Folder'}</option>)}
+          </select>
+        </label>}
         <PhotoPicker photos={draftPhotos} onChange={setDraftPhotos} label="Add photo" />
+        {pinMessage && <small role="status">{pinMessage}</small>}
       </div>
 
       {/* Controls: search · view · sort */}
@@ -439,7 +508,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
         // ── Sorted list ──
         <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(150px, 1fr))', gap:10 }}>
           {shownFolders.map(f => (
-            <div key={f.id} role="button" aria-label={`Open folder ${f.name}`} onClick={() => { setOpenId(f.id); setQuery('') }} style={{ cursor:'pointer' }}>
+            <div key={f.id} role="button" aria-label={`Open folder ${f.name}`} onClick={() => { setOpenId(f.id); setQuery(''); setDraftFolder(null) }} style={{ cursor:'pointer' }}>
               <FolderTile f={f} count={countIn(f.id)} compact />
             </div>
           ))}

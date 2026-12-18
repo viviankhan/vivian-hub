@@ -877,7 +877,7 @@ export const setCommitmentMeta = (v, prev) => dbMergeSet('commitment_meta', v, p
 // A note may also carry `photos` (ids of rows in the photo store, see
 // lib/photos.js — the images themselves never go in this blob) and `folderId`.
 export const getThoughts = () => dbGet('thoughts').then(v => v ?? [])
-export const setThoughts = v  => dbSet('thoughts', v)
+export const setThoughts = (v, prev) => dbMergeSet('thoughts', v, prev)
 // Folders pinned to the Thoughts board. Their own small blob (array), so the
 // notes blob keeps holding only notes. Each: { id, name, x, y, createdAt }.
 export const getThoughtFolders = () => dbGet('thought_folders').then(v => v ?? [])

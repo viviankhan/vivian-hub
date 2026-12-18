@@ -5156,7 +5156,13 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
   const handleSaveEdit = async (commitment, reminderMins) => {
     const { id, ...changes } = commitment
     const before = dayRowOf(id)
-    if (!updateCommitment || (await updateCommitment(id, changes, { backfillPast: true })) === false) return false
+    if (editing?.parked && (commitment.date !== editing.date || commitment.time !== editing.time)) changes.parked = null
+    // Scheduling an Inbox task runs the same cleanup as the Inbox scheduler.
+    // A notes-only edit leaves linked missed-task reminders alone.
+    const saved = editing && !editing.date && changes.date
+      ? await inboxActions().schedule(id, changes)
+      : await updateCommitment?.(id, changes, { backfillPast: true })
+    if (!updateCommitment || saved === false) return false
     if (commitment.date === dateKey && commitment.block) {
       keepAfterWorkEdit(id, commitment.text, editing?.time ? hhmmToMins(editing.time) : null, commitment.time ? hhmmToMins(commitment.time) : null)
     }
@@ -5935,6 +5941,11 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
           if (viewDate !== changes.date) setViewDate(changes.date)
         }}
         inbox={inboxTasks}
+        onOpenExisting={task => {
+          if (!(commitments || []).some(c => c.id === task.id)) return false
+          openTask({ ...task, isCommitment: true })
+          return true
+        }}
         onScheduleInbox={async (t, changes) => {
           if (!await inboxActions().schedule(t.id, changes)) return false
           if (viewDate !== changes.date) setViewDate(changes.date)
@@ -6018,6 +6029,7 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
         onDuplicate={c=>addCommitment&&addCommitment({ ...c, id:'c-'+Date.now(), text:(c.text||'')+' (copy)', done:false, createdAt:new Date().toISOString() })}
         onMoveToThoughts={c=>moveCommitmentToThoughts&&moveCommitmentToThoughts(c)}
         onSaveToSaved={addTaskTemplate ? (c=>saveTaskToSaved(taskTemplates, addTaskTemplate, c)) : null}
+        onMarkDone={!editing.date && !editing.done ? (() => inboxActions().done?.(editing)) : null}
         onNotDone={notDoneRowFor(editing.id, editing.date) ? (()=>{ const r = notDoneRowFor(editing.id, editing.date); markNotDone(r, !markedNotDone(r)) }) : null}
         notDoneOn={markedNotDone(notDoneRowFor(editing.id, editing.date))}
         onClose={()=>{setEditing(null);setEditTimeOpen(false)}} title="Edit task"/>}

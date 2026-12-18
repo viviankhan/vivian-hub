@@ -61,8 +61,19 @@ const item = page.getByTestId('saved-row').filter({hasText:'Walk Prince'})
 await item.waitFor()
 assert.equal(await item.count(),1)
 await item.click()
-await page.getByRole('textbox',{name:'Start time'}).fill('11:30')
-await page.getByTestId('task-schedule').getByRole('button',{name:'Schedule',exact:true}).click()
+if (await page.locator('.add-title-input').count()) {
+  const addDate = page.getByText('Add a date', {exact:true})
+  if (await addDate.count()) {
+    await addDate.click()
+    await page.getByPlaceholder('MM/DD/YYYY').fill('12152026')
+  }
+  await page.getByText(/no start time|Add a time/).click()
+  await page.getByRole('textbox',{name:'Start time'}).fill('11:30')
+  await page.getByRole('button',{name:'Save changes',exact:true}).click()
+} else {
+  await page.getByRole('textbox',{name:'Start time'}).fill('11:30')
+  await page.getByTestId('task-schedule').getByRole('button',{name:'Schedule',exact:true}).click()
+}
 await reload()
 const actual = await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_commitments')).filter(r=>r.text==='Walk Prince'))
 assert.equal(actual.length,1)

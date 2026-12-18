@@ -29,6 +29,10 @@ await page.evaluate(() => {
     { id:'c-eye', text:'Flush eyewashes', date:null, time:null, durationMins:20, cat:'', done:false, createdAt: new Date(2026, 11, 1, 9, 0).toISOString() },
     { id:'c-day', text:'Run flow', date:'2026-12-09', time:'15:00', durationMins:60, cat:'', done:false },
   ])
+  set('missed_inbox', {items:[
+    {id:'linked-reminder',key:'2026-12-08_c-ln2',kind:'commitment',taskId:'c-ln2',date:'2026-12-08',title:'Refill LN2',time:'14:00'},
+    {id:'unrelated-reminder',key:'2026-12-08_c-eye',kind:'commitment',taskId:'c-eye',date:'2026-12-08',title:'Flush eyewashes',time:'15:00'},
+  ],decided:{}})
   set('commitment_meta', {}); set('recurring_tasks_v2', []); set('recurring_meta', {})
   set('task_templates', [{ id:'tpl-bus', text:'Bus Ride', durationMins:30 }])
 })
@@ -47,21 +51,36 @@ ok('Inbox shows only the tasks with no day', (await names()).sort().join() === '
 await page.click('[data-testid="saved-only-chip"]'); await page.waitForTimeout(200)
 ok('Saved shows only the saved tasks', JSON.stringify(await names()) === '["Bus Ride"]', JSON.stringify(await names()))
 
+const reminders = () => page.evaluate(() => JSON.parse(localStorage.getItem('vivian_missed_inbox') || '{}').items?.map(i => i.id) || [])
+console.log('\n— an Inbox note is not a scheduling action —')
+await page.click('[data-testid="saved-inbox-chip"]')
+await page.getByTestId('saved-row').filter({hasText:'Refill LN2'}).click()
+await page.getByPlaceholder('Add notes, details, anything to remember…').fill('Bring the cart')
+await page.getByRole('button',{name:'Save changes',exact:true}).click()
+await page.waitForTimeout(300)
+ok('saving notes leaves both linked and unrelated missed reminders', JSON.stringify(await reminders()) === '["linked-reminder","unrelated-reminder"]' && (await store()).m['c-ln2']?.description === 'Bring the cart')
+await openSaved()
+
 console.log('\n— give one a time —')
 await page.click('[data-testid="saved-inbox-chip"]'); await page.waitForTimeout(200)
 await page.locator('[data-testid="saved-row"]', { hasText: 'Refill LN2' }).click(); await page.waitForTimeout(200)
+await page.getByText('Add a date', {exact:true}).click()
+await page.getByPlaceholder('MM/DD/YYYY').fill('12092026')
+await page.getByText(/no start time|Add a time/).click()
 await page.getByRole('textbox', { name: 'Start time' }).fill('16:30')
-await page.getByTestId('task-schedule').getByRole('button', { name: 'Schedule', exact: true }).click(); await page.waitForTimeout(600)
+await page.getByRole('button',{name:'Save changes',exact:true}).click(); await page.waitForTimeout(600)
 let s = await store()
 const ln2 = s.c.find(c => c.id === 'c-ln2')
 ok('it goes onto today at that time', ln2.date === '2026-12-09' && /^16:30/.test(ln2.time || ''), JSON.stringify(ln2))
+ok('scheduling clears only the linked missed reminder', JSON.stringify(await reminders()) === '["unrelated-reminder"]')
 ok('and the wait it started is kept', !!s.m['c-ln2']?.inboxSince, JSON.stringify(s.m['c-ln2']))
 await openSaved()
 ok('it has left the Inbox', !(await names()).includes('Refill LN2') && (await names()).includes('Flush eyewashes'), JSON.stringify(await names()))
 
 console.log('\n— done after eight days in the Inbox —')
 await page.locator('[data-testid="saved-row"]', { hasText: 'Flush eyewashes' }).click(); await page.waitForTimeout(200)
-await page.click('[data-testid="saved-inbox-done"]'); await page.waitForTimeout(400)
+await page.getByRole('button',{name:'More actions'}).click()
+await page.getByText('Already done',{exact:true}).click(); await page.waitForTimeout(400)
 const cheer = page.locator('[data-testid="inbox-cheer"]')
 ok('the celebration shows with the name and the days', await cheer.count() === 1 && /Flush eyewashes/.test(await cheer.textContent()) && /In the Inbox 8 days/.test(await cheer.textContent()), await cheer.count() ? await cheer.textContent() : 'none')
 s = await store()
