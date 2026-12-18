@@ -96,6 +96,7 @@ import { appSessions, firstUseOn } from './lib/usage.js'
 import { routineBlocksPlan } from './lib/routineBlocks.js'
 import { guessFixed, isFixed } from './lib/fixed.js'
 import { cleanDuring } from './lib/during.js'
+import { placeOf } from './lib/placeClash.js'
 import { pullDayMoves, pushDayMoves, DAY_MOVES_EVENT } from './lib/dayMoves.js'
 import { fridayRepairPlan, fridayEventPins, FRIDAY, FRIDAY_PINS_KEY, REPAIR_KEY } from './lib/fridayRepair.js'
 import { startBloomUse, pullBloomUse, bloomUseNow, BLOOM_USE_EVENT } from './lib/bloomUse.js'
@@ -108,7 +109,7 @@ import { MedSkipSheet, MedCheckSheet, announceMedSkip } from './components/MedCa
 import { pendingMedChecks, dayKey } from './lib/medCheck.js'
 import { reviewLocatedTasks, lineUp, suggestTaskPlaces, DEFAULT_TASK_MINS } from './lib/locationCheck.js'
 import { loadInbox, inboxSnapshot, addToInbox, removeFromInbox, decide, INBOX_EVENT } from './lib/inbox.js'
-import { activeFocusPause, finalInsightEnd, observedInsightEnd, temporaryInsightExclusions } from './lib/insightSchedule.js'
+import { activeFocusPause, finalInsightEnd, observedInsightEnd, insightAutoBands, temporaryInsightExclusions } from './lib/insightSchedule.js'
 import { isInboxTask, publishInboxTasks } from './lib/inboxTasks.js'
 import { useTodoCatcher } from './lib/useTodoCatcher.js'
 import { inboxSinceOnChange, inboxCheer } from './lib/inboxWait.js'
@@ -1495,6 +1496,15 @@ export default function App() {
     const pauses = forInsights ? readDay('bloom_focus_pauses', {}) : null
     const paused = (id) => forInsights && activeFocusPause(date, id, pauses)
     const cut = (id, placed = false) => !!(liveOff?.has(id) || dismissed?.has(id) || (!placed && Number.isFinite(shifts['aw:' + id])))
+    const layout = []
+    const describe = (row, source, dur, timer = null) => {
+      const clock = new Date(row.startMs)
+      const start = partHosts[row.id]?.start ?? (Number.isFinite(shifts[row.id]) ? shifts[row.id] : clock.getHours() * 60 + clock.getMinutes())
+      layout.push({ id:row.id, start, dur:dur || 0, title:row.title, block:row.block,
+        removed:row.removed, cut:row.cut, deferred:row.deferred, openTimer:row.openTimer, timer:!!timer, partsHost:!!partHosts[row.id],
+        inRoutine:!!source.routine && routineIdSet.has(source.routine), during:source.during,
+        place:row.block ? null : placeOf({ ...source, title:row.title })?.key || null })
+    }
     for (const c of commitments) {
       if (c.date !== date) continue
       const m = commitmentMeta[c.id] || {}
@@ -1517,6 +1527,7 @@ export default function App() {
         startMs, endMs: insightEnd?.endMs ?? timer?.endAt ?? (startMs + (c.durationMins || DEFAULT_TASK_MINS) * 60000),
         openTimer: !!timer && timer.endAt == null,
         hasRecord: !!c.done || c.id in completions || marked(c.id), done: !marked(c.id) && (!!c.done || !!completions[c.id]), notDone: marked(c.id), auto: !!part || !!m.autoComplete || (!!m.routine && routineIdSet.has(m.routine)) })
+      describe(out.at(-1), { ...c, ...m }, c.durationMins, timer)
     }
     for (const o of recurringOccurrencesForDate(recurringTasksEnriched, date, scheduleExceptions)) {
       if (!o._time || removed.has(o.id) || isMedSync(o.id) || o.location?.remindOnArrival) continue
@@ -1530,16 +1541,22 @@ export default function App() {
         // Keep the explicit completion visible to Insights even during miss-note cleanup.
         explicitCompletion: completions[`${date}_${o.id}`] === true, endKnown: Number.isFinite(o._dur) && o._dur > 0,
         hasRecord: `${date}_${o.id}` in completions || marked(o.id), done: !marked(o.id) && !!completions[`${date}_${o.id}`], notDone: marked(o.id), auto: !!o.autoComplete || (!!o.routine && routineIdSet.has(o.routine)) })
+      describe(out.at(-1), o, o._dur)
     }
     // The timeline ticks some tasks by the clock, with no tap: ones set to
     // auto-complete, routine steps, and anything inside a time block (Today's
     // effectiveDone). Bloom assumed those happened, so they are not misses.
+    const { autoIds, bands } = insightAutoBands(layout)
+    const rowsById = new Map(layout.map(row => [row.id, row]))
     const blocks = out.filter(t => t.block && !partHosts[t.id])
     for (const t of out) {
       if (t.block || t.hasRecord || t.openTimer) continue
-      if (!(t.auto || blocks.some(b => b.id !== t.id && t.startMs >= b.startMs && t.startMs < b.endMs))) continue
-      // Not when the check-ins have you somewhere else for the whole of it (Today's effectiveDone).
-      if (elsewhereDuring(placeStops, t.startMs, t.endMs, { ownPlace: t.place })) continue
+      const band = autoIds.has(t.id) ? rowsById.get(t.id) : null
+      const insideBand = band && bands.some(b => b.id !== t.id && band.start >= b.start && band.start < b.start + b.dur)
+      if (!(t.auto || insideBand || blocks.some(b => b.id !== t.id && t.startMs >= b.startMs && t.startMs < b.endMs))) continue
+      // Timeline doesn't use location to mark a container's checkbox undone.
+      // Its ordinary tasks still use the usual location-evidence check.
+      if (!band && elsewhereDuring(placeStops, t.startMs, t.endMs, { ownPlace: t.place })) continue
       // Nor when the phone was first picked up after it had already ended (still asleep).
       { const d0 = new Date(t.startMs); d0.setHours(0, 0, 0, 0); const woke = firstUseOn(appUse, d0.getTime()); if (woke != null && t.endMs <= woke) continue }
       t.done = true; t.assumed = true

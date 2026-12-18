@@ -79,6 +79,7 @@ jobs:
         if: always()
         continue-on-error: true
       - run: node tests/thoughtEdit.browser.test.mjs
+      - run: node tests/insightAutoBand.browser.test.mjs
       - run: node tests/savedTasks.browser.test.mjs
         if: always()
         continue-on-error: true

@@ -1,4 +1,6 @@
 import { dayKeyOf } from './alreadyOver.js'
+import { autoBlockIds } from './autoBlocks.js'
+import { duringPairs } from './during.js'
 
 // Current timeline exclusions that have not been saved as a schedule change.
 // These are not task outcomes and are never written to task history.
@@ -43,4 +45,18 @@ export function finalInsightEnd(task, { startMs, at, timerEnd } = {}) {
     end = Math.max(end, start + s.durationMins * 60000)
   })
   return { endMs:end, endKnown:known && Number.isFinite(end) }
+}
+
+// Timeline can render a plain event as a block, without changing its saved
+// kind. Build that layout from planned spans, not split/observed outcome ends.
+export function insightAutoBands(rows) {
+  const layout = (rows || []).filter(r => !r.removed && !r.cut && !r.deferred &&
+    !r.openTimer && Number.isFinite(r.start) && r.id != null)
+  const riding = duringPairs(layout.filter(r => !r.block).map(r => ({ ...r, mins:r.start })))
+  const candidates = layout.filter(r => !r.timer && !riding.has(r.id))
+  const autoIds = autoBlockIds(candidates)
+  return {
+    autoIds,
+    bands: candidates.filter(r => (r.block || autoIds.has(r.id)) && r.dur > 0 && !r.partsHost),
+  }
 }
