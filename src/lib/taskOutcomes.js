@@ -16,7 +16,7 @@ export function taskOutcome(t, now = Date.now()) {
 
 // Include eligible one-offs in totals, but only trend the same repeating
 // series across days. Never infer a series by grouping titles.
-export function recordedTaskPatterns(days, { now = Date.now(), minMisses = 3 } = {}) {
+export function recordedTaskPatterns(days, { now = Date.now(), minMisses = 3, answered = {} } = {}) {
   const byId = new Map()
   for (const [date, tasks] of Object.entries(days || {}).sort(([a], [b]) => a.localeCompare(b))) {
     for (const t of tasks || []) {
@@ -48,7 +48,7 @@ export function recordedTaskPatterns(days, { now = Date.now(), minMisses = 3 } =
     }
     const missedDates = [...markedMissedDates, ...uncheckedDates].sort()
     const eligible = missedDates.length + doneDates.length + autoDates.length
-    if (row.kind === 'recurring' && missedDates.length >= minMisses) {
+    if (row.kind === 'recurring' && missedDates.length >= minMisses && !Object.hasOwn(answered || {}, `pattern:${row.id}:off`)) {
       patterns.push({ id:row.id, title:row.title, missedDates, markedMissedDates, uncheckedDates, doneDates, autoDates, unknownDates, eligible })
     }
   }
