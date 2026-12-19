@@ -2,11 +2,7 @@
 // ─────────────────────────────────────────────────────────────
 // Your saved tasks, one tap from the day. The saved-tasks button in the corner opens
 // the list: every saved (premade) task, and anything on today that has no time
-// yet. Tap one and choose:
-//
-//   Start now        it goes onto the day at this minute
-//   Schedule         pick the day and time in the shared scheduler
-//   Cancel           nothing happens
+// yet. A tap opens the normal task editor. Schedule a copy there if wanted.
 //
 // A saved task is copied onto the day each time (the saved one stays for next
 // time); an unscheduled task is simply given its time.
@@ -22,8 +18,8 @@
 // folders, a row of them sits above the list to show one at a time; once the
 // list is long, a search box sits above that and looks in every folder, and
 // in the After work group and today's tasks with no time; each of those shows
-// a small tag saying where it is. Tap a saved task and "Edit saved task"
-// opens the editor to fix its name, length or anything else.
+// a small tag saying where it is. Tapping an existing preset opens the
+// normal task editor. Scheduling a copy there never changes the preset.
 //
 // Hold any row for half a second (or tap its ⋯) and every row that can go
 // shows a ×: a saved preset or an Inbox task. Today and After work rows
@@ -36,6 +32,7 @@ import { iconColorOn } from '../lib/glyphs.jsx'
 import { Icon, InlineIcon } from './IconPicker.jsx'
 import TaskSchedule from './TaskSchedule.jsx'
 import useVisibleViewport from './useVisibleViewport.js'
+import AddItemModal from './AddItemModal.jsx'
 import { TemplateEditor } from './TaskMenu.jsx'
 import { PickerRemoveBar, PickerRemoveButton, usePickerRemove, usePickerRemoveMode } from './PickerRemove.jsx'
 import { inboxActions } from '../lib/inboxTasks.js'
@@ -72,12 +69,10 @@ function SavedRow({ kind, item, componentPick = false, where = '', onPick, onDel
 }
 
 export default function SavedTasks({ onChooseComponent = null, templates = [], unscheduled = [], afterWork = [], inbox = [], onPlaceTemplate, onSchedule, onScheduleInbox = null, onOpenExisting = null, onInboxDone = null, onUpdate = null, onDelete = null, onAdd = null, categories = [], initialDate, onClose }) {
-  const [pick, setPick] = useState(null)        // { kind: 'tpl'|'task'|'inbox', item }
+  const [pick, setPick] = useState(null)        // { kind: 'task'|'inbox', item } for fallback rows
   const viewport = useVisibleViewport()
   const [query, setQuery] = useState('')
   const [folder, setFolder] = useState('')      // '' = every folder
-  const [filing, setFiling] = useState(false)   // choosing a folder for `pick`
-  const [newFolder, setNewFolder] = useState('')
   const [making, setMaking] = useState(false)   // the editor for a new saved task is open
   const [editing, setEditing] = useState(null)  // the saved task open in the editor
   // Hold any row and every row that can go shows a × (PickerRemove.jsx).
@@ -99,8 +94,7 @@ export default function SavedTasks({ onChooseComponent = null, templates = [], u
   const nothingFound = !!query && groups.length === 0 && inboxRows.length === 0 && foundAfterWork.length === 0 && foundLoose.length === 0
   const place = async (changes) => {
     if (!pick) return
-    if (pick.kind === 'tpl') onPlaceTemplate(pick.item, changes)
-    else if (pick.kind === 'inbox') {
+    if (pick.kind === 'inbox') {
       if (!await onScheduleInbox?.(pick.item, changes)) return false
     } else onSchedule(pick.item, changes)
     onClose()
@@ -108,21 +102,11 @@ export default function SavedTasks({ onChooseComponent = null, templates = [], u
   }
   const finish = () => { if (pick?.kind === 'inbox' && onInboxDone) { onInboxDone(pick.item); setPick(null) } }
   const name = pick ? (pick.item.text || pick.item.title || 'Task') : ''
-  const fileIn = async (f) => {
-    const typed = (f || '').trim()
-    const clean = folders.find(x => x.toLowerCase() === typed.toLowerCase()) || typed   // "lab" joins "Lab"
-    if (onUpdate && await onUpdate(pick.item.id, { folder: clean || null }) === false) return
-    setPick({ ...pick, item: { ...pick.item, folder: clean || null } })
-    setFiling(false); setNewFolder('')
-  }
-  const remove = async () => {
-    if (!onDelete || (!pick.item.automaticSavedRepeat && !window.confirm(`Remove “${name}” from your saved tasks? Anything already on your days stays.`))) return
-    if (await onDelete(pick.item.id) !== false) setPick(null)
-  }
   const pickRow = (kind, item) => {
     if (onChooseComponent) { if (kind === 'tpl') onChooseComponent(item); return }
-    if (kind !== 'tpl' && !item.takenOff && onOpenExisting?.(item)) { onClose(); return }
-    setPick({ kind, item }); setFiling(false)
+    if (kind === 'tpl') { setEditing(item); return }
+    if (!item.takenOff && onOpenExisting?.(item)) { onClose(); return }
+    setPick({ kind, item })
   }
   // Folder headings show when the list mixes folders: everything, or a search.
   const headed = !shown || !!query
@@ -134,27 +118,33 @@ export default function SavedTasks({ onChooseComponent = null, templates = [], u
     <TemplateEditor categories={categories} heading="New saved task" addLabel="Add to Saved tasks"
       onSave={async tpl => { const saved = await onAdd({ ...tpl, folder: openFolder }); if (saved === false) return false; if (onChooseComponent) setQuery(''); return saved }} onClose={() => setMaking(false)} />
   )
-  // Editing a saved task: saving changes it and goes back to that task.
   if (editing) return (
-    <TemplateEditor existing={editing} categories={categories}
-      onSave={async tpl => { const next = { ...tpl, folder: editing.folder ?? null }; if (await onUpdate(editing.id, next) === false) return false; setPick({ kind: 'tpl', item: { ...editing, ...next } }); return true }}
+    <AddItemModal key={editing.id} savedTemplate={editing} categories={categories} templateFolders={folders}
+      presetDate={initialDate} presetText={editing.text} presetDur={editing.durationMins} presetIcon={editing.icon}
+      presetColor={editing.color} presetCat={editing.cat} presetCats={editing.cats} presetDescription={editing.description}
+      onSaveTemplate={draft => onUpdate ? onUpdate(editing.id, draft) : false}
+      onSave={async (copy, reminderMins) => {
+        if (await onPlaceTemplate?.(copy, reminderMins) !== true) return false
+        onClose()
+        return true
+      }}
+      onDelete={onDelete && (async () => {
+        if (!editing.automaticSavedRepeat && !window.confirm(`Remove “${editing.text}” from your saved tasks? Anything already on your days stays.`)) return
+        if (await onDelete(editing.id) !== false) setEditing(null)
+      })}
       onClose={() => setEditing(null)} />
   )
-  if (pick && !filing) return (
+  if (pick) return (
     <TaskSchedule title={name} initialDate={initialDate} durationMins={pick.item.durationMins || pick.item._dur}
       onSave={place} onClose={() => setPick(null)} actions={
         <div className="mind-links">
           {pick.kind === 'inbox' && onInboxDone && <button type="button" className="mind-link" data-testid="saved-inbox-done" onClick={finish}>✓ Already done</button>}
-          {pick.kind === 'tpl' && onUpdate && <button type="button" className="mind-link" data-testid="saved-edit" onClick={() => setEditing(pick.item)}>Edit saved task</button>}
-          {pick.kind === 'tpl' && onUpdate && <button type="button" className="mind-link" data-testid="saved-file" onClick={() => setFiling(true)}><InlineIcon id="folder" /> {pick.item.folder ? `In ${pick.item.folder}` : 'Put in a folder'}</button>}
-          {pick.kind === 'tpl' && onDelete && <button type="button" className="mind-link" data-testid="saved-remove" onClick={remove}>Remove from saved tasks</button>}
         </div>
       } />
   )
   return (
     <div className="mind-scrim" style={viewport} onClick={onClose} data-testid="saved-tasks">
       <div className="mind-sheet song-sheet saved-sheet" role="dialog" aria-label="Saved tasks" onClick={e => e.stopPropagation()}>
-        {!pick ? (<>
           <div className="saved-heading"><div className="mind-title">Saved tasks</div><button type="button" className="mind-link" onClick={onClose}>Close</button></div>
           {onChooseComponent && <p className="mind-sub">Choose a saved task to add as a component.</p>}
           {showSearch && (
@@ -206,22 +196,6 @@ export default function SavedTasks({ onChooseComponent = null, templates = [], u
           <div className="mind-links saved-footer">
             {onAdd && <button type="button" className="saved-alt" data-testid="saved-new" onClick={() => setMaking(true)}>+ New saved task{openFolder ? ` in ${openFolder}` : ''}</button>}
           </div>
-        </>) : (<>
-          <div className="mind-ask">{name}</div>
-          <div className="mind-sub">Which folder?</div>
-          <div className="saved-actions">
-            {folders.map(f => (
-              <button key={f} type="button" className={'saved-alt' + ((pick.item.folder || '') === f ? ' on' : '')} onClick={() => fileIn(f)}><InlineIcon id="folder" /> {f}</button>
-            ))}
-            {pick.item.folder && <button type="button" className="saved-alt" onClick={() => fileIn('')}>No folder</button>}
-            <div className="saved-new-folder">
-              <input type="text" className="saved-search" data-testid="saved-new-folder" placeholder="New folder name" value={newFolder}
-                onChange={e => setNewFolder(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && newFolder.trim()) fileIn(newFolder) }} />
-              <button type="button" className="rail-log" data-testid="saved-new-folder-add" disabled={!newFolder.trim()} onClick={() => fileIn(newFolder)}>Add</button>
-            </div>
-            <button type="button" className="saved-alt" onClick={() => setFiling(false)}>Back</button>
-          </div>
-        </>)}
       </div>
     </div>
   )

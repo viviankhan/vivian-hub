@@ -355,9 +355,14 @@ function SelectablePreset({ label, onPick, onRemove, mode = null, style, childre
   </span>
 }
 
-function AddItemSheet({ hidden = false, components = null, componentOnly = false, protectLayout = false, saveBusy = false, openTime = false, nestedSteps = {}, onSaveNested = null, onToggleNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetIcon = null, presetColor = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onMarkDone = null, notDoneOn = false, clashCheck = null, onClose, title = 'Add to calendar' }) {
+function AddItemSheet({ savedTemplate = null, onSaveTemplate = null, templateFolders = [], hidden = false, components = null, componentOnly = false, protectLayout = false, saveBusy = false, openTime = false, nestedSteps = {}, onSaveNested = null, onToggleNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetIcon = null, presetColor = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onMarkDone = null, notDoneOn = false, clashCheck = null, onClose, title = 'Add to calendar' }) {
   const cats = (categories && categories.length) ? categories : DEFAULT_CATEGORIES
   const isEdit = !!existing
+  const editingTemplate = !!savedTemplate
+  const [scheduleCopy, setScheduleCopy] = useState(false)
+  const [templateFolder, setTemplateFolder] = useState(savedTemplate?.folder || '')
+  const savedCopyId = useRef(null)
+  const savedDuration = useRef(null)
   // Editing an existing recurring task: it comes in the Recurring-tab row shape
   // (label with a time prefix, days, freq/interval/monthDay/durationMins). Split
   // it into the same fields the sheet uses so one editor serves both.
@@ -406,7 +411,7 @@ function AddItemSheet({ hidden = false, components = null, componentOnly = false
   // Once you touch the labels yourself, stop auto-predicting from the title.
   // (Editing something that already carries a label counts as chosen. A block's
   // preset category counts as chosen too.)
-  const [catsTouched, setCatsTouched] = useState(!!(existing?.cat || rec?.cat || rec?.tag || presetCat || (existing?.cats && existing.cats.length) || (Array.isArray(presetCats) && presetCats.length)))
+  const [catsTouched, setCatsTouched] = useState(!!(editingTemplate || existing?.cat || rec?.cat || rec?.tag || presetCat || (existing?.cats && existing.cats.length) || (Array.isArray(presetCats) && presetCats.length)))
   // A prediction from history — only offered for a still-untouched, unlabeled
   // task, and only when the model is confident. Otherwise null (stays unlabeled).
   const validCatIds = new Set(cats.map(c => c.id))
@@ -480,6 +485,10 @@ function AddItemSheet({ hidden = false, components = null, componentOnly = false
     // to some weekdays); it's ticked per day on Today, not here.
     rec && Array.isArray(rec.subtasks) ? rec.subtasks.map(s => ({ id: s.id, text: s.text || '', days: Array.isArray(s.days) && s.days.length ? s.days : null, done: false }))
     : Array.isArray(existing?.subtasks) ? existing.subtasks
+    : Array.isArray(savedTemplate?.subtasks) ? savedTemplate.subtasks.map((t, i) => ({
+        ...(typeof t === 'object' && t ? t : {}), id: t?.id || 'preset-step-' + i,
+        text: typeof t === 'string' ? t : (t?.text || ''),
+      })).filter(s => s.text.trim())
     : Array.isArray(presetSubtasks) ? presetSubtasks.map((t, i) => ({ id: 'st-' + Date.now() + '-' + i, text: (typeof t === 'string' ? t : (t?.text || '')).trim(), done: false })).filter(s => s.text)
     : [])
   const [nestedDraft, setNestedDraft] = useState({})
@@ -493,7 +502,7 @@ function AddItemSheet({ hidden = false, components = null, componentOnly = false
   const [newSub, setNewSub]       = useState('')
   // Who this commitment is to — "I told Sam I'd…". A one-off commitment field
   // (recurring templates don't carry a person). Shown under More options.
-  const [person, setPerson]       = useState(existing?.person ?? '')
+  const [person, setPerson]       = useState(existing?.person ?? savedTemplate?.person ?? '')
   // The secondary settings (time block, alerts, person, location) collapse under
   // a "More options" button so the sheet stays short. Auto-open when editing
   // something that already uses one of them, so nothing set is hidden.
@@ -731,7 +740,7 @@ function AddItemSheet({ hidden = false, components = null, componentOnly = false
     setSubtasks(Array.isArray(t.subtasks) ? t.subtasks.map((s, i) => ({ id: 'st-' + Date.now() + '-' + i, text: s.text, done: false })) : [])
     if (t.person !== undefined) setPerson(t.person || '')
   }
-  const hasMenu = (isEdit || isRecEdit) && (onDuplicate || onMoveToThoughts || onSaveToSaved || onDelete || onNotDone || onMarkDone)
+  const hasMenu = (isEdit || isRecEdit || editingTemplate) && (onDuplicate || onMoveToThoughts || onSaveToSaved || onDelete || onNotDone || onMarkDone)
   // "Save to Saved tasks" keeps the sheet open and says what happened under
   // the header: added, or already there under that name.
   const [savedNote, setSavedNote] = useState('')
@@ -833,7 +842,7 @@ function AddItemSheet({ hidden = false, components = null, componentOnly = false
       : repeatOn) ||
     JSON.stringify(savedSlots()) !== JSON.stringify((existing?.extraSlots || []).map(({time, durationMins})=>({time, durationMins})))
   )
-  const canSave = !saveBusy && !layoutMoved && (!componentOnly || durationMins > 0) && !savingOccurrence && !!label.trim() && !endInvalid && !repeatInvalid && !anySlotInvalid
+  const canSave = !saveBusy && !layoutMoved && (!componentOnly || durationMins > 0) && !savingOccurrence && !!label.trim() && !endInvalid && !repeatInvalid && !anySlotInvalid && (!editingTemplate || !scheduleCopy || !!date)
 
   // Quick-set / manual: record the length. When there's a start time we also
   // fill the end from it; with no start we just remember the duration.
@@ -964,6 +973,24 @@ function AddItemSheet({ hidden = false, components = null, componentOnly = false
 
   const submit = async (scope) => {
     if (!canSave || primarySavePending.current) return
+    if (editingTemplate && !scheduleCopy) {
+      primarySavePending.current = true
+      setSavingOccurrence(true)
+      setPrimarySaveError('')
+      const enteredFolder = templateFolder.trim()
+      const folder = templateFolders.find(f => f.toLowerCase() === enteredFolder.toLowerCase()) || enteredFolder
+      try {
+        const saved = await onSaveTemplate({
+          text: label.trim(), description: description.trim(), durationMins: manualDur || null,
+          cat: effectiveCats[0] || null, cats: effectiveCats, color: color || null, icon: effectiveIcon || null,
+          subtasks, person: person.trim() || null, folder: folder || null,
+        })
+        if (saved === false) { setPrimarySaveError('retry'); return }
+        onClose()
+      } catch { setPrimarySaveError('retry') }
+      finally { primarySavePending.current = false; setSavingOccurrence(false) }
+      return
+    }
     // Remember a tagged place so it's a one-tap suggestion next time.
     if (locHasCoords) rememberPlace(buildLocation())
     // Editing just THIS occurrence of a series → detach it: the parent hides the
@@ -1057,9 +1084,11 @@ function AddItemSheet({ hidden = false, components = null, componentOnly = false
     // with no onSave (e.g. the user cleared the repeat rule in a rec-edit),
     // there's nothing to commit — just close.
     if (!onSave) { onClose(); return }
+    if (editingTemplate && !savedCopyId.current)
+      savedCopyId.current = 'c-' + (globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random().toString(36).slice(2))
     const base = existing
       ? { ...existing }
-      : { id: 'c-' + (globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random().toString(36).slice(2)), prepMin: null, person: null, done: false, createdAt: new Date().toISOString() }
+      : { id: (editingTemplate ? savedCopyId.current : null) || 'c-' + (globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random().toString(36).slice(2)), prepMin: null, person: null, done: false, createdAt: new Date().toISOString() }
     const finishAt = existingTimer?.endAt == null && existingTimer && endTime && spanDur
       ? Date.parse(date + 'T' + time.slice(0,5) + ':00') + spanDur * 60000
       : null
@@ -1077,7 +1106,7 @@ function AddItemSheet({ hidden = false, components = null, componentOnly = false
       color: color || null,
       icon: effectiveIcon || null,
       description: description.trim() || '',
-      subtasks,
+      subtasks: editingTemplate ? subtasks.filter(step => step.text.trim()).map((step, i) => ({ ...step, id: base.id + '-st-' + i, done: false })) : subtasks,
       // What a record label asked for. App files these into every folder the
       // task's labels link to, so the task lands on the day and in the books.
       recordValues,
@@ -1317,7 +1346,7 @@ function AddItemSheet({ hidden = false, components = null, componentOnly = false
         )}
         {!date && !isRecEdit && (
           <div style={{ marginTop:10, fontSize:11, color:'var(--muted)', lineHeight:1.5 }}>
-            No date: it waits in Inbox tasks (on the Thoughts page, and the first bubble when you add a task) until you give it a day.
+            {editingTemplate ? 'Choose a date for this copy.' : 'No date: it waits in Inbox tasks (on the Thoughts page, and the first bubble when you add a task) until you give it a day.'}
           </div>
         )}
       </DetailRow>
@@ -1325,10 +1354,10 @@ function AddItemSheet({ hidden = false, components = null, componentOnly = false
     // Time
     time: (
       <DetailRow icon={<ClockIcon />}
-        text={componentOnly ? (durationMins ? prettyDur(durationMins) : 'Add duration') : time ? [`${fmt12(time)}${timerEnabled ? ' · No end time' : endTime && durationMins ? ' – '+fmt12(endTime) : ''}`, ...(slotsAllowed ? extraSlots.filter(x => x.start).map(x => `${fmt12(x.start)}${x.end && !slotInvalid(x) ? ' – '+fmt12(x.end) : ''}`) : [])].join(', ') : (durationMins ? `${prettyDur(durationMins)} · no start time` : 'Add a time')}
+        text={componentOnly || (editingTemplate && !scheduleCopy) ? (durationMins ? prettyDur(durationMins) : 'Add duration') : time ? [`${fmt12(time)}${timerEnabled ? ' · No end time' : endTime && durationMins ? ' – '+fmt12(endTime) : ''}`, ...(slotsAllowed ? extraSlots.filter(x => x.start).map(x => `${fmt12(x.start)}${x.end && !slotInvalid(x) ? ' – '+fmt12(x.end) : ''}`) : [])].join(', ') : (durationMins ? `${prettyDur(durationMins)} · no start time` : 'Add a time')}
         textMuted={!time && !durationMins}
         open={expanded==='time'} onClick={() => toggleRow('time')}>
-        {!componentOnly && <TaskTimeFields start={time} end={endTime} onStart={onStartChange} onEnd={onEndChange}
+        {!componentOnly && (!editingTemplate || scheduleCopy) && <TaskTimeFields start={time} end={endTime} onStart={onStartChange} onEnd={onEndChange}
           endInvalid={endInvalid} endOptional={!!onSave && !repeatOn && !isRecEdit && !block && !isMed && !isFixed({ fixed, tag: effectiveCats[0] })} input={inp}
           startAction={canStartNow && <button type="button" className="task-clock-action" onClick={startNow}>Start now</button>}
           endAction={canEndNow && <button type="button" className="task-clock-action" onClick={endNow}>End now</button>} />}
@@ -1897,7 +1926,7 @@ function AddItemSheet({ hidden = false, components = null, componentOnly = false
   }
   // Pair each id with its node, dropping the ones that don't apply, so the
   // dividers land between rows that actually render.
-  const rowPairs = (ids) => ids.filter(id => !componentOnly || ['time','labels','color'].includes(id)).map(id => [id, rowNodes[id]]).filter(([, node]) => node)
+  const rowPairs = (ids) => ids.filter(id => !componentOnly || ['time','labels','color'].includes(id)).filter(id => !editingTemplate || scheduleCopy || ['time','labels','color','person'].includes(id)).map(id => [id, rowNodes[id]]).filter(([, node]) => node)
   const renderRows = (pairs, leadDivider = false) => pairs.map(([id, node], i) => (
     <Fragment key={id}>{(i > 0 || leadDivider) && <RowDivider />}{node}</Fragment>
   ))
@@ -1908,7 +1937,7 @@ function AddItemSheet({ hidden = false, components = null, componentOnly = false
   return (
     <div onClick={onClose} aria-hidden={hidden || undefined}
       style={{ position:'fixed', inset:0, background:'rgba(20,28,38,.5)', zIndex:600, display:hidden ? 'none' : 'flex', alignItems:'flex-end', justifyContent:'center' }}>
-      <div onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={componentOnly ? title : (isEdit || isRecEdit) ? "Edit task" : title}
+      <div onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={componentOnly ? title : (isEdit || isRecEdit || editingTemplate) ? "Edit task" : title}
         style={{ background:'#F3F2F6', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, minWidth:0, maxHeight:'94vh', overflowY:'auto', overflowX:'hidden', boxShadow:'0 -10px 44px rgba(20,40,60,.28)' }}>
 
         {/* ── Colored header band ─────────────────────────────── */}
@@ -1916,7 +1945,7 @@ function AddItemSheet({ hidden = false, components = null, componentOnly = false
           <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:14, position:'relative' }}>
             <button onClick={onClose} aria-label="Close"
               style={{ width:34, height:34, borderRadius:'50%', border:'none', background:headerBtnBg, color:headerFg, fontSize:16, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}>✕</button>
-            <span style={{ fontSize:11, letterSpacing:1.5, textTransform:'uppercase', color:headerSub, fontWeight:600 }}>{(isEdit || isRecEdit) ? 'Edit' : title}</span>
+            <span style={{ fontSize:11, letterSpacing:1.5, textTransform:'uppercase', color:headerSub, fontWeight:600 }}>{(isEdit || isRecEdit) ? 'Edit' : editingTemplate ? 'Saved task' : title}</span>
             {hasMenu ? (
               <button onClick={() => setMenuOpen(o => !o)} aria-label="More actions"
                 style={{ width:34, height:34, borderRadius:'50%', border:'none', background:headerBtnBg, color:headerFg, fontSize:18, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', lineHeight:1, paddingBottom:4 }}>⋯</button>
@@ -1938,7 +1967,7 @@ function AddItemSheet({ hidden = false, components = null, componentOnly = false
                     {onDeleteOccurrence && <MenuRow icon={<TrashIcon2 />} label="Delete this event" danger onClick={() => { setMenuOpen(false); onClose(); onDeleteOccurrence(occurrenceDate) }} />}
                     {onDeleteFuture && <MenuRow icon={<TrashIcon2 />} label="Delete this & all future" danger onClick={() => { setMenuOpen(false); onClose(); onDeleteFuture(occurrenceDate) }} />}
                     {onDelete && <MenuRow icon={<TrashIcon2 />} label="Delete all events" danger onClick={() => { setMenuOpen(false); onClose(); onDelete(existing || rec) }} />}
-                  </> : (onDelete && <MenuRow icon={<TrashIcon2 />} label="Delete" danger onClick={() => runMenu(onDelete)} />)}
+                  </> : (onDelete && <MenuRow icon={<TrashIcon2 />} label={editingTemplate ? "Remove from saved tasks" : "Delete"} danger onClick={() => editingTemplate ? (setMenuOpen(false), onDelete()) : runMenu(onDelete)} />)}
                 </div>
               </>
             )}
@@ -1967,7 +1996,7 @@ function AddItemSheet({ hidden = false, components = null, componentOnly = false
               {timeProg
                 ? <div style={{ fontSize:12.5, color:headerSub, fontWeight:600, marginBottom:1 }}>{timeProg.remaining}m remaining</div>
                 : (time && <div style={{ fontSize:12.5, color:headerSub, fontWeight:600, marginBottom:1 }}>{fmt12(time)}{endTime && durationMins ? ` – ${fmt12(endTime)}` : ''}</div>)}
-              <input value={label} onChange={e => setLabel(e.target.value)} placeholder={block ? 'Name this block (e.g. Work)' : "What's happening?"} autoFocus={!isEdit}
+              <input value={label} onChange={e => setLabel(e.target.value)} placeholder={block ? 'Name this block (e.g. Work)' : "What's happening?"} autoFocus={!isEdit && !editingTemplate}
                 onKeyDown={e => { if (e.key === 'Enter' && canSave) { if (canEditOccurrence) setScopePrompt(true); else submit() } }}
                 className="add-title-input"
                 style={{ width:'100%', background:'transparent', border:'none', borderBottom:`1px solid ${headerHair}`, color:headerFg, fontSize:21, fontWeight:700, fontFamily:'DM Sans,sans-serif', outline:'none', padding:'3px 0',
@@ -2058,6 +2087,26 @@ function AddItemSheet({ hidden = false, components = null, componentOnly = false
                 {canUseTemplates && onDeleteTemplate && !appliedTemplateId && !presetRemoving.shown ? ' Hold a preset to delete it.' : ''}
               </div>
             </div>
+          )}
+          {editingTemplate && !scheduleCopy && (
+            <button type="button" data-testid="saved-schedule-copy" onClick={() => { savedDuration.current = manualDur; setScheduleCopy(true); setPrimarySaveError(''); setExpanded('time'); if (menu.more.includes('time') || menu.more.includes('date')) setMoreOpen(true) }}
+              style={{ ...inp, minHeight:44, marginBottom:12, background:'white', color:'var(--teal)', fontWeight:700, cursor:'pointer' }}>Schedule a copy</button>
+          )}
+          {editingTemplate && scheduleCopy && (
+            <div style={{ marginBottom:12 }}>
+              <p role="status" style={{ margin:'0 0 6px', fontSize:13 }}>You’re adding a copy. Your saved task won’t change.</p>
+              <button type="button" className="mind-link" onClick={() => {
+                if (savingOccurrence) return
+                setScheduleCopy(false); setManualDur(savedDuration.current); setDurText(''); setTime(''); setEndTime(''); setExtraSlots([]); setPrimarySaveError(''); setExpanded(null)
+              }}>Back to saved task</button>
+            </div>
+          )}
+          {editingTemplate && !scheduleCopy && (
+            <label style={{ display:'block', marginBottom:12 }}>Folder (optional)
+              <input aria-label="Saved task folder" type="text" list="saved-template-folders" value={templateFolder}
+                onChange={e => setTemplateFolder(e.target.value)} placeholder="No folder" style={{ ...inp, display:'block', marginTop:4 }} />
+              <datalist id="saved-template-folders">{templateFolders.map(f => <option key={f} value={f} />)}</datalist>
+            </label>
           )}
           {/* ── The task menu ─────────────────────────────────── */}
           {/* Rows in your own order (Settings → Task menu). Labels lead by
@@ -2190,7 +2239,7 @@ function AddItemSheet({ hidden = false, components = null, componentOnly = false
             : 'Couldn’t save this task. Your edits are still here. Try again.'}</p>}
           <button onClick={() => canEditOccurrence ? setScopePrompt(true) : submit()} disabled={!canSave}
             style={{ width:'100%', padding:'14px', borderRadius:14, border:'none', background: canSave ? headerColor : '#E1E1E6', color: canSave ? 'white' : '#9CA3AF', cursor: canSave ? 'pointer' : 'default', fontFamily:'DM Sans,sans-serif', fontWeight:700, fontSize:15, letterSpacing:.3 }}>
-            {(isEdit || isRecEdit) ? 'Save changes' : (block ? 'Add time block' : (repeatOn ? 'Add recurring task' : (addToDayLabel(date) || title)))}
+            {editingTemplate ? (scheduleCopy ? 'Add copy to day' : 'Save changes') : (isEdit || isRecEdit) ? 'Save changes' : (block ? 'Add time block' : (repeatOn ? 'Add recurring task' : (addToDayLabel(date) || title)))}
           </button>
         </div>
       </div>
@@ -2256,7 +2305,7 @@ function AddItemSheet({ hidden = false, components = null, componentOnly = false
 // opens the same scheduler used by the Inbox and Saved tasks.
 export default function AddItemModal(props) {
   const [adopted, setAdopted] = useState(null)
-  const canAdopt = !props.componentOnly && !props.existing && !props.existingRecurring && !!props.onSave && !props.presetText
+  const canAdopt = !props.componentOnly && !props.existing && !props.existingRecurring && !props.savedTemplate && !!props.onSave && !props.presetText
   if (adopted) {
     return (
       <TaskSchedule key={adopted.id} title={adopted.text} initialDate={props.presetDate}

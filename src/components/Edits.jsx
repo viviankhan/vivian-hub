@@ -8,6 +8,7 @@ const EDIT_LOG = [
     summary: 'Ask Bloom without making a plan',
     changes: [
       'Open Assistant and tap Ask to look up something you recorded. Bloom answers from your records on this device. It doesn’t send the question to the planning service, make a plan, or change your day.',
+      'Tap a saved task to open the normal task editor. Use Schedule a copy only if you want to put it on your day.',
     ],
   },
   {

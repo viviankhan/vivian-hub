@@ -6044,18 +6044,7 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
         onAdd={addTaskTemplate} categories={categories}
         unscheduled={componentMode !== 'saved' && isToday ? anytimeTasks.filter(t => t.isCommitment && !effectiveDone(t)) : []}
         afterWork={componentMode !== 'saved' && isToday ? parkedToday.filter(c => !c.done) : []}
-        onPlaceTemplate={(t, { date, time, durationMins }) => {
-          const base = Date.now()
-          const cats = (Array.isArray(t.cats) && t.cats.length) ? t.cats : (t.cat ? [t.cat] : [])
-          if (addCommitment) addCommitment({
-            id: 'c-' + base + '-' + Math.random().toString(36).slice(2, 6), text: t.text || 'Task', date, time,
-            durationMins, cat: cats[0] || null, cats, color: t.color || null, icon: t.icon || null,
-            description: t.description || '', person: t.person || null, prepMin: null, done: false,
-            subtasks: Array.isArray(t.subtasks) ? t.subtasks.map((x, i) => ({ id: 'st-' + base + '-' + i, text: x.text, done: false })) : [],
-            createdAt: new Date().toISOString(),
-          })
-          if (viewDate !== date) setViewDate(date)
-        }}
+        onPlaceTemplate={handleAdd}
         onSchedule={(t, changes) => {
           updateCommitment?.(t.id, { ...changes, ...(t.parked ? { parked: null } : {}) })
           if (viewDate !== changes.date) setViewDate(changes.date)
