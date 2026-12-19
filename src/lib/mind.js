@@ -273,21 +273,15 @@ export function bodyAskFor({ today, now = Date.now(), checkins = [], phone = nul
   const later = Number(answered?.[`body:${today}:later`])
   if (later && now < later + BODY_SNOOZE_MS) return null
   if (justCheckedIn(checkins, now)) return null
-  // The sheet asks for both dimensions. If the current interval already
-  // contains an explicit mood AND body reading, do not ask for either again.
-  const alreadyCovered = (checkins || []).some(c => {
-    const at = Date.parse(c?.ts)
-    const mood = c?.moodFine ?? c?.mood
-    return Number.isFinite(at) && at <= now && now - at < NUDGE_QUIET_MS &&
-      mood != null && mood !== '' && Number.isFinite(Number(mood)) &&
-      c?.health != null && c.health !== '' && Number.isFinite(Number(c.health))
-  })
-  if (alreadyCovered) return null
   const key = `body:${today}:check-in`
-  const low = (checkins || []).map(c => ({ at: Date.parse(c.ts), mood: Number(c.moodFine ?? c.mood) }))
+  const low = (checkins || []).map(c => ({ at: Date.parse(c.ts), mood: Number(c.moodFine ?? c.mood), health: c.health }))
     .filter(c => Number.isFinite(c.at) && c.at <= now && now - c.at < 3 * 3600000 && c.mood <= 2.2)
     .sort((a, b) => b.at - a.at)[0]
-  if (low) return { kind: 'low', key, keys: [key], reason: 'You logged a low mood a little while ago.', aboutAt: low.at }
+  const lowHasBodyReading = low?.health != null && low.health !== '' && Number.isFinite(Number(low.health))
+  // The low-mood follow-up points at this exact entry. Do not re-ask about it
+  // if it already includes a physical-health reading. A separate rough-day
+  // pattern may still merit a current check-in.
+  if (low && !lowHasBodyReading) return { kind: 'low', key, keys: [key], reason: 'You logged a low mood a little while ago.', aboutAt: low.at }
   const signs = []
   if (phone && phone.nightMins >= 30) signs.push(`${hmText(phone.nightMins)} on your phone after midnight`)
   if (phone && phone.videoMins >= 120) signs.push(`${hmText(phone.videoMins)} of video`)
