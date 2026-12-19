@@ -49,8 +49,8 @@ import {
   justWoke, dayKeyOf, shiftDay, atHour, fmtClock, fmtOffset, srcWord, clockOffsetMins,
 } from '../lib/sleep.js'
 import { normalizeMind, pruneMind, missedTasks, isStudy, lateArrivals, nextPrompt, promptAbout } from '../lib/mind.js'
-import { repeatPatterns, patternSnoozeKey } from '../lib/patterns.js'
-import { mealGaps, SLOTS as MEAL_SLOTS, isMealTitle } from '../lib/meals.js'
+import { patternSnoozeKey } from '../lib/patterns.js'
+import { mealGaps, isMealTitle } from '../lib/meals.js'
 import { walkName, loggedTitle } from '../lib/walkName.js'
 import { dayFacts, roughStretch, easierDay, careFor, carePushes, weekView, isHunger, MEALS as CARE_MEALS, hmText as careHm, saysNotYet, addMeal, mealTexts } from '../lib/care.js'
 import { goodnightDue, upcomingGoodnights, sleepClock, sleepAskMs, nextWake, alarmLabel, shortcutRunLink, dayRecap, goodnightCoin, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
@@ -344,10 +344,7 @@ export function useMindWatch({
     const activeOn = (d) => (days[d] || []).some(t => t.hasRecord && !t.assumed)
       || (checkins || []).some(c => dayKeyOf(Date.parse(c.ts)) === d)
       || (episodes || []).some(e => dayKeyOf(Date.parse(e.start)) === d)
-    const meal = mealGaps(days, { now, answered: mind.answered, textsOn, activeOn, conditionsOn })[0]
-    if (meal) return meal
-    const mealTitle = (t) => MEAL_SLOTS.some(sl => sl.word.test(String(t || '')))
-    return repeatPatterns(days, { now, since: mind.since || now, answered: mind.answered, conditionsOn }).filter(p => !mealTitle(p.title))[0] || null
+    return mealGaps(days, { now, answered: mind.answered, textsOn, activeOn, conditionsOn })[0] || null
   }, [mind, ready, planVer, today, episodes, checkins, effects, rules.askMissed, Math.floor(now / 600000)])   // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── The read ─────────────────────────────────────────────────
@@ -925,7 +922,7 @@ export function useMindWatch({
     lb: mind.listenbrainz?.user || '', note: musicNote, sync: syncMusic,
     save: (lb) => saveMind(m => ({ ...m, listenbrainz: { user: lb } })),
   } : null
-  return { card, morningCard, overlay, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, lateFacts, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
+  return { card, morningCard, overlay, patternAnswers: mind?.answered, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, lateFacts, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
 }
 
 // Open the card's own settings at one group ('ask' | 'night' | 'morning' |
