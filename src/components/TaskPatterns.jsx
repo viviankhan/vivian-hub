@@ -6,7 +6,7 @@ import { dayKey, dayKeysBetween, keyToDate } from '../lib/wellness.js'
 const fmtDay = key => keyToDate(key).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const showDates = keys => keys.map(fmtDay).join(', ')
 
-export default function TaskPatterns({ scheduledOn, from, to, checkins = [], answered, openTaskDate }) {
+export default function TaskPatterns({ scheduledOn, from, to, checkins = [], openTaskDate }) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 15000)
@@ -14,7 +14,7 @@ export default function TaskPatterns({ scheduledOn, from, to, checkins = [], ans
   }, [])
   const dates = useMemo(() => dayKeysBetween(from, to), [from, to])
   const days = useMemo(() => Object.fromEntries(dates.map(d => [d, scheduledOn(d, {forInsights:true})])), [scheduledOn, dates])
-  const { patterns, totals, oneOffMisses } = useMemo(() => recordedTaskPatterns(days, { now, answered }), [days, now, answered])
+  const { patterns, totals, oneOffMisses } = useMemo(() => recordedTaskPatterns(days, { now }), [days, now])
   const { marked, unchecked, done, auto, ambiguous } = totals
   const today = dayKey(new Date(now))
   const comparison = useMemo(() => taskMoodPattern(patterns, checkins, { today, now }), [patterns, checkins, today, now])
