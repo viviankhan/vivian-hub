@@ -23,6 +23,8 @@ const FOREIGN = "00000000-0000-4000-8000-0000000000bb"
 const premature = []
 const alerts = []
 let declineNextRemoval = false
+let failCopy = false
+const copyAttempts = []
 const PK = { kv_store: ['user_id','key'], task_completions: ['storage_key'], scheduled_pushes: ['device_id', 'tag'] }
 const table = t => (db.tables[t] ||= [])
 const b64u = o => Buffer.from(JSON.stringify(o)).toString('base64url')
@@ -62,6 +64,13 @@ function restApi(req, res, url, body) {
   const rows = table(name)
   const pk = PK[name] || ['id']
   if (req.method === 'GET') return reply(200, filterRows(rows, url.searchParams))
+  if (req.method === 'POST' && name === 'commitments') {
+    const row = Array.isArray(body) ? body[0] : body
+    if (row?.text === 'Evening journal') {
+      copyAttempts.push(row)
+      if (failCopy) return send(400, {code:'22001',message:'Fixture rejected insert'})
+    }
+  }
   if (req.method === 'POST' && name === 'kv_store') {
     const list = Array.isArray(body) ? body : [body]
     if (list.some(r => r?.key?.startsWith('saved-repeat:'))) {
@@ -179,6 +188,21 @@ try {
   await page.reload({ waitUntil:'networkidle' })
   await openSaved()
   await saved.getByText('Evening journal',{exact:true}).waitFor()
+  await saved.getByText('Evening journal',{exact:true}).click()
+  await editor.getByTestId('saved-schedule-copy').click()
+  // Use a future date with no start time. Neither editor opening nor the failed write may produce a task.
+  await editor.getByText('Monday, December 14', { exact:true }).click()
+  await editor.getByPlaceholder('MM/DD/YYYY').fill('12152026')
+  failCopy = true
+  await editor.getByRole('button',{name:'Add copy to day',exact:true}).click()
+  await editor.getByRole('alert').getByText(/Couldn’t save this task/).waitFor()
+  ok('rejected copy keeps the draft and date without touching the original', copyAttempts.length === 1 && table('commitments').length === 0 && own()?.template.text === 'Evening journal' && await editor.locator('.add-title-input').inputValue() === 'Evening journal')
+  failCopy = false
+  await editor.getByRole('button',{name:'Add copy to day',exact:true}).click()
+  await editor.waitFor({state:'hidden'})
+  const copies = table('commitments').filter(r => r.text === 'Evening journal')
+  ok('retry adds one future untimed copy with the same ID and retains the generated original', copies.length === 1 && copies[0].date === '2026-12-15' && !copies[0].time && copyAttempts.length === 2 && copyAttempts[0].id === copyAttempts[1].id && own()?.status === 'saved')
+  await openSaved()
   await saved.getByText('Evening journal',{exact:true}).click()
   // Browser reports offline; user must still see the saved item and retry.
   await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable:true, get:() => false }))

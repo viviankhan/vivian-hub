@@ -1,3 +1,4 @@
+import { PhotoStrip } from './PhotoAttach.jsx'
 import { isCommitmentIdConflict } from '../lib/storage.js'
 // src/components/AddItemModal.jsx
 // A shared "add something to the calendar" sheet used by both the Today tab
@@ -2205,6 +2206,12 @@ function AddItemSheet({ savedTemplate = null, onSaveTemplate = null, templateFol
             <NotesField value={description} onChange={e => setDescription(e.target.value)}
               placeholder="Add notes, details, anything to remember…"
               style={{ width:'100%', fontSize:14, padding:'8px 0 2px', border:'none', background:'transparent', lineHeight:1.5, fontFamily:'DM Sans,sans-serif', outline:'none', color:'var(--text)' }} />
+            {existing?.thoughtPhotoIds?.length > 0 && (
+              <section aria-label="Thought attachments">
+                <div className="field-label">Thought attachments</div>
+                <PhotoStrip ids={existing.thoughtPhotoIds} />
+              </section>
+            )}
             {/* This day's own note — how it went, mood, photos. A daily task
                 gets a fresh one each day; it saves as you type. */}
             {(isRecEdit ? occurrenceDate : existing?.date) && medId && (

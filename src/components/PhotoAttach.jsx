@@ -56,7 +56,7 @@ async function takeFiles(files, { room, convert, setErr, setBusy, max }) {
 }
 
 // The dashed "＋ Add a photo" tile and the hidden file input behind it.
-function AddPhotoTile({ onFiles, busy, label }) {
+function AddPhotoTile({ onFiles, busy, label, capture }) {
   const fileRef = useRef(null)
   return (
     <>
@@ -64,7 +64,7 @@ function AddPhotoTile({ onFiles, busy, label }) {
         <Glyph id="camera" size={18} />
         <span>{busy ? 'Reading…' : label}</span>
       </button>
-      <input ref={fileRef} type="file" accept="image/*" multiple style={{ display: 'none' }}
+      <input ref={fileRef} type="file" accept="image/*" capture={capture} multiple={!capture} style={{ display: 'none' }}
         onChange={e => { const files = [...(e.target.files || [])]; e.target.value = ''; if (files.length) onFiles(files) }} />
     </>
   )
@@ -74,7 +74,7 @@ function AddPhotoTile({ onFiles, busy, label }) {
 // `photos` is an array of data URLs; `onChange` gets the next array. Nothing is
 // persisted here — the parent turns these into rows only when the moment is
 // actually logged.
-export function PhotoPicker({ photos = [], onChange, max = MAX_PHOTOS, label = 'Add a photo' }) {
+export function PhotoPicker({ photos = [], onChange, max = MAX_PHOTOS, label = 'Add a photo', offerCamera = false }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [zoom, setZoom] = useState(null)
@@ -95,6 +95,9 @@ export function PhotoPicker({ photos = [], onChange, max = MAX_PHOTOS, label = '
           </span>
         ))}
         {photos.length < max && <AddPhotoTile onFiles={onFiles} busy={busy} label={label} />}
+        {offerCamera && photos.length < max && (
+          <AddPhotoTile onFiles={onFiles} busy={busy} label="Take photo" capture="environment" />
+        )}
       </div>
       {err && <div className="photo-err">{err}</div>}
       <PhotoLightbox src={zoom} onClose={() => setZoom(null)} />

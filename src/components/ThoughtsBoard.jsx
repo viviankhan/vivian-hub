@@ -8,7 +8,7 @@
 // notes placed inside it.
 import { useState, useEffect, useRef } from 'react'
 import { InlineIcon } from './IconPicker.jsx'
-import { getThoughts, setThoughts, getThoughtFolders, setThoughtFolders } from '../lib/storage.js'
+import { getThoughts, setThoughts, getLogEntries, getThoughtFolders, setThoughtFolders } from '../lib/storage.js'
 import { setItemReminders } from '../lib/notifications.js'
 import { bloomBurst } from '../lib/bloom.js'
 import { compressPhoto, savePhoto, savePhotos, deletePhoto, deletePhotos, photoIds, MAX_PHOTOS } from '../lib/photos.js'
@@ -32,13 +32,13 @@ const noteBtn = { fontSize:12, lineHeight:1, background:'rgba(255,255,255,.55)',
 
 // ── One sticky note ────────────────────────────────────────────
 function Sticky({ t, onSchedule, onComplete, onDelete, onAddPhotos, onRemovePhoto, onFile, onEdit, folderName, style, compact }) {
-  // A scheduled thought stays on the board as a faded record. (Completing a
-  // thought removes it from the board entirely — it lives on as the dated
-  // event on the day it was finished — so there's no "completed" note state.)
-  const settled = t.scheduled
+  // A completed photo thought stays on the board as a reference.
+  const settled = t.scheduled || t.completedAt
   const ids = photoIds(t)
   const fileRef = useRef(null)
   const [busy, setBusy] = useState(false)
+  const [completing, setCompleting] = useState(false)
+  const [completeError, setCompleteError] = useState('')
   const [draft, setDraft] = useState(null)
   const edited = draft?.trim() ?? ''
   const [editingBusy, setEditingBusy] = useState(false)
@@ -77,7 +77,7 @@ function Sticky({ t, onSchedule, onComplete, onDelete, onAddPhotos, onRemovePhot
           {editError && <small role="alert">{editError}</small>}
         </div>
       ) : t.text && (
-        <div style={{ fontSize:13.5, lineHeight:1.4, color:inkFor(t.color), whiteSpace:'pre-wrap', wordBreak:'break-word', fontWeight:500, textDecoration: settled ? 'line-through' : 'none' }}>
+        <div style={{ fontSize:13.5, lineHeight:1.4, color:inkFor(t.color), whiteSpace:'pre-wrap', wordBreak:'break-word', fontWeight:500, textDecoration: t.scheduled && !t.completedAt ? 'line-through' : 'none' }}>
           {t.text}
         </div>
       )}
@@ -85,11 +85,16 @@ function Sticky({ t, onSchedule, onComplete, onDelete, onAddPhotos, onRemovePhot
       <div style={{ marginTop:'auto', display:'flex', flexDirection:'column', gap:5 }}>
         <span style={{ fontSize:9.5, color:'rgba(74,64,48,.6)', letterSpacing:.3 }}>{fmtStamp(t.createdAt)}</span>
         <div style={{ display:'flex', gap:4, alignItems:'center', flexWrap:'wrap' }}>
-          {t.scheduled ? (
-            <span style={{ fontSize:8.5, letterSpacing:.5, textTransform:'uppercase', color:'#2F6B4F', fontWeight:700 }}>✓ Scheduled</span>
+          {settled ? (
+            <span style={{ fontSize:8.5, letterSpacing:.5, textTransform:'uppercase', color:'#2F6B4F', fontWeight:700 }}>✓ {t.completedAt ? 'Completed' : 'Scheduled'}</span>
           ) : (
             <>
-              <button onClick={e => onComplete(t, e.currentTarget)} title="Mark completed" style={noteBtn}>✓</button>
+              <button disabled={completing || busy} onClick={async e => {
+                const button = e.currentTarget
+                setCompleting(true); setCompleteError('')
+                try { await onComplete(t, button) } catch { setCompleteError('Could not complete this thought. It is still on your board.') }
+                finally { setCompleting(false) }
+              }} title="Mark completed" style={noteBtn}>✓</button>
               <button onClick={() => onSchedule(t)} title="Schedule into calendar" style={noteBtn}><InlineIcon id="calendar" /></button>
             </>
           )}
@@ -103,6 +108,7 @@ function Sticky({ t, onSchedule, onComplete, onDelete, onAddPhotos, onRemovePhot
             style={{ fontSize:12, lineHeight:1, background:'none', border:'none', color:'rgba(74,64,48,.5)', cursor:'pointer', padding:'3px 4px', marginLeft:'auto' }}>✕</button>
         </div>
       </div>
+      {completeError && <small role="alert">{completeError}</small>}
       <input ref={fileRef} type="file" accept="image/*" multiple style={{ display:'none' }}
         onChange={async e => {
           const files = [...(e.target.files || [])]; e.target.value = ''
@@ -299,32 +305,48 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
     setFiling(null); setNewName('')
   }
 
-  // Mark a thought completed. Completing drops it onto the day it was finished
-  // as an already-done, unscheduled ("anytime") commitment — so it shows up in
-  // the Day and Week views for that date — and records that completion in the
-  // shared activity log (keyed to the same commitment). That log is what powers
-  // the Informatics page and the calendar's streak flame, so a finished thought
-  // counts toward the gamified stats without having to be scheduled to a time
-  // first. Once completed, the note leaves the board: it now lives on as the
-  // dated event. (To reverse it, uncheck or remove that event on its day.)
-  const completeThought = (t, anchorEl) => {
-    // The dated event carries the words only, so the pictures go with the note.
-    if (photoIds(t).length && !window.confirm('Completing this note takes it off the board, and its photos are removed. Continue?')) return
-    if (anchorEl) bloomBurst(anchorEl)
-    const label = (t.text || '').trim() || 'Photo note'
-    const d = new Date()
-    const date = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
-    const dateLabel = d.toLocaleDateString('en-US', { weekday:'long', month:'long', day:'numeric' })
-    const cid = 'c-th-' + Date.now().toString(36)
-    // A dated commitment with no time is an "unscheduled" item; done:true so it
-    // lands already crossed off on that day.
-    addCommitment?.({
-      id: cid, text: label, date, time: null, durationMins: null,
-      cat: '', done: true, createdAt: new Date().toISOString(),
-    })
-    appendLog?.({ date, dateLabel, label, tag:'', storageKey: cid })
-    deletePhotos(photoIds(t))
-    persist(thoughts.filter(x => x.id !== t.id))
+  // Keep a photo thought on the board for reference and attach independent
+  // copies to the dated task. Only log completion once the task saved.
+  const completingIds = useRef(new Set())
+  const completeThought = async (t, anchorEl) => {
+    if (completingIds.current.has(t.id) || t.completedAt) return
+    completingIds.current.add(t.id)
+    try {
+      const ids = photoIds(t)
+      const body = (t.text || '').trim()
+      const first = body.split(/\n/)[0]
+      const label = first.length > 80 ? first.slice(0, 77).replace(/\s+\S*$/, '') + '…'
+        : first || 'Completed photo thought'
+      const description = [body, ids.length > 0 && `${ids.length} original photo${ids.length === 1 ? '' : 's'} also kept in Thoughts.`].filter(Boolean).join('\n\n')
+      const d = new Date()
+      const date = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
+      const dateLabel = d.toLocaleDateString('en-US', { weekday:'long', month:'long', day:'numeric' })
+      const cid = ids.length ? 'c-th-source-' + t.id : 'c-th-' + Date.now().toString(36)
+      const saved = await addCommitment?.({
+        id: cid, text: label, description, date, time: null, durationMins: null,
+        ...(ids.length ? { thoughtSourcePhotos: ids } : {}),
+        cat: '', done: true, createdAt: d.toISOString(),
+      }, { quietError:true })
+      if (!saved) throw new Error('Completion not saved')
+      if (!(ids.length && (await getLogEntries()).some(row => row.storageKey === cid))) {
+        const savedDate = saved.date || date
+        const savedLabel = savedDate === date ? dateLabel : new Date(savedDate + 'T12:00:00').toLocaleDateString('en-US', { weekday:'long', month:'long', day:'numeric' })
+        await appendLog?.({ date: savedDate, dateLabel: savedLabel, label: saved.text || label, tag:'', storageKey: cid })
+      }
+      const before = thoughtsRef.current
+      const next = ids.length
+        ? before.map(x => x.id === t.id ? { ...x, completedAt: saved.createdAt || d.toISOString() } : x)
+        : before.filter(x => x.id !== t.id)
+      if (await setThoughts(next, before) === false) throw new Error('Thought completion marker not saved')
+      // Merge just this marker into any note edits made while saving.
+      thoughtsRef.current = ids.length
+        ? thoughtsRef.current.map(x => x.id === t.id ? { ...x, completedAt: saved.createdAt || d.toISOString() } : x)
+        : thoughtsRef.current.filter(x => x.id !== t.id)
+      setThoughtsState(thoughtsRef.current)
+      if (anchorEl) bloomBurst(anchorEl)
+    } finally {
+      completingIds.current.delete(t.id)
+    }
   }
 
   // What's in view: the open folder's notes, or the notes loose on the board.
@@ -431,7 +453,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
             {folders.map(f => <option key={f.id} value={f.id}>{f.name || 'Folder'}</option>)}
           </select>
         </label>}
-        <PhotoPicker photos={draftPhotos} onChange={setDraftPhotos} label="Add photo" />
+        <PhotoPicker photos={draftPhotos} onChange={setDraftPhotos} label="Choose photo" offerCamera />
         {pinMessage && <small role="status">{pinMessage}</small>}
       </div>
 

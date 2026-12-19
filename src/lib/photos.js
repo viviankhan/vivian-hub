@@ -99,6 +99,28 @@ export function savePhotos(dataUrls) {
   return (dataUrls || []).filter(Boolean).map(savePhoto)
 }
 
+// A completed task owns its copy: deleting the original thought or removing
+// a task image must never break the other record.
+export async function copyPhotos(ids) {
+  const copies = []
+  try {
+    for (const original of ids) {
+      const data = await loadPhoto(original)
+      if (!data) throw new Error('Missing thought photo')
+      const id = newPhotoId()
+      copies.push(id)
+      if (await setWellnessPhoto(id, { v: 1, data, ts: new Date().toISOString() }) === false) {
+        throw new Error('Photo save rejected')
+      }
+      cache.set(id, data)
+    }
+    return copies
+  } catch (error) {
+    deletePhotos(copies)
+    throw error
+  }
+}
+
 // Drop a photo. The row is set to null rather than deleted, which reads back
 // exactly like a key that was never written — the same shape every other absent
 // kv key has, and nothing else in the table is touched.

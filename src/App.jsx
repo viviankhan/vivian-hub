@@ -1,3 +1,4 @@
+import { copyPhotos, deletePhotos } from './lib/photos.js'
 import { currentOpenTimer, newOpenTimer } from './lib/openEndedTask.js'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { InlineIcon } from './components/IconPicker.jsx'
@@ -2253,7 +2254,7 @@ export default function App() {
   }, [])
 
   const addCommitment = useCallback(async (c, opts = {}) => {
-    const { description: desc0, note: noteIn, subtasks, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, fixed, recordValues, extraSlots, during, openEndedTimer, startExact: _shownExact, ...core } = c   // startExact: display-only (commitmentsView), never stored
+    const { description: desc0, note: noteIn, thoughtSourcePhotos, subtasks, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, fixed, recordValues, extraSlots, during, openEndedTimer, startExact: _shownExact, ...core } = c   // startExact: display-only (commitmentsView), never stored
     // Scheduling an item into time that's already over — a day that's gone, or
     // earlier today with its end already passed — means it happened: land it
     // already checked off (a real completion that counts toward progress),
@@ -2266,8 +2267,48 @@ export default function App() {
     if (openEndedTimer && openEndedTimer.endAt == null) core.done = false
     else if (backfillDone) core.done = true
     try {
-      const created = await dbAddCommitment(core)
-      setCommitments_(prev => [created, ...prev])
+      let created
+      let inserted = false
+      if (thoughtSourcePhotos?.length) {
+        // One completion per original note, even if saving its board marker
+        // failed or a second device retries from a stale copy of the board.
+        // Never publish a completed row before its pictures are saved.
+        try {
+          created = await dbAddCommitment({ ...core, done: false })
+          inserted = true
+        } catch (error) {
+          created = (await getCommitments()).find(row => row.id === core.id)
+          if (!created) throw error
+        }
+        const before = await getCommitmentMeta()
+        let details = before[core.id]
+        if (!details?.thoughtPhotoIds?.length) {
+          const copies = await copyPhotos(thoughtSourcePhotos)
+          details = { ...details, description: details?.description || description || '', thoughtPhotoIds: copies }
+          try {
+            if (await setCommitmentMeta({ ...before, [core.id]: details }, before) === false) throw new Error('Attachment metadata save rejected')
+          } catch (error) {
+            // A lost response is not proof of no write. Keep any copies that
+            // the saved task already references; discard only confirmed extras.
+            const readBack = await getCommitmentMeta().catch(() => null)
+            const actual = readBack?.[core.id]?.thoughtPhotoIds
+            if (!actual?.length) throw error
+            deletePhotos(copies.filter(id => !actual.includes(id)))
+            details = readBack[core.id]
+          }
+        }
+        setCommitmentMeta_(prev => ({ ...prev, [core.id]: details }))
+        if (!created.done) {
+          const update = await dbUpdateCommitment(core.id, { done: true })
+          if (!update || update.done !== true) throw new Error('Completion save rejected')
+          created = { ...created, ...update }
+        }
+        setCommitments_(prev => [created, ...prev.filter(row => row.id !== created.id)])
+        if (!inserted) return created
+      } else {
+        created = await dbAddCommitment(core)
+        setCommitments_(prev => [created, ...prev])
+      }
       if (backfillDone) {
         // Mirror a manual check-off: record the completion and log it so the
         // item counts toward the Informatics stats and streak, same as syncToggle.
@@ -2285,7 +2326,7 @@ export default function App() {
       // (e.g. 9–10 and 11–1). The row's own time is the first slot.
       const hasSlots = Array.isArray(extraSlots) && extraSlots.length > 0
       const extra = { ...(openEndedTimer ? { openEndedTimer } : {}), ...(hasCats ? { cats } : {}), ...(color ? { color } : {}), ...(icon ? { icon } : {}), ...(location ? { location } : {}), ...(startedAt ? { startedAt } : {}), ...(block ? { block: true } : {}), ...(routine ? { routine } : {}), ...(autoComplete ? { autoComplete: true } : {}), ...(typeof fixed === 'boolean' ? { fixed } : {}), ...(hasRecord ? { recordValues } : {}), ...(hasSlots ? { extraSlots } : {}), ...(cleanDuring(during).length ? { during: cleanDuring(during) } : {}) }
-      if ((description && description.trim()) || (subtasks && subtasks.length) || hasCats || color || icon || location || startedAt || openEndedTimer || block || routine || autoComplete || typeof fixed === 'boolean' || hasRecord || hasSlots || cleanDuring(during).length) {
+      if (!thoughtSourcePhotos?.length && ((description && description.trim()) || (subtasks && subtasks.length) || hasCats || color || icon || location || startedAt || openEndedTimer || block || routine || autoComplete || typeof fixed === 'boolean' || hasRecord || hasSlots || cleanDuring(during).length)) {
         setCommitmentMeta_(prev => {
           const next = { ...prev, [created.id]: { description: description || '', subtasks: backfillDone ? (subtasks || []).map(x => ({ ...x, done: true })) : (subtasks || []), ...extra } }
           setCommitmentMeta(next, prev).catch(reportSaveError)
@@ -3281,6 +3322,7 @@ export default function App() {
   const commitmentsView = commitments.map(c => ({
     ...c,
     description: commitmentMeta[c.id]?.description ?? '',
+    thoughtPhotoIds: commitmentMeta[c.id]?.thoughtPhotoIds ?? [],
     subtasks: commitmentMeta[c.id]?.subtasks ?? [],
     cats: commitmentMeta[c.id]?.cats ?? (c.cat ? [c.cat] : []),
     color: commitmentMeta[c.id]?.color ?? null,

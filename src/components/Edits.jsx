@@ -9,6 +9,7 @@ const EDIT_LOG = [
     changes: [
       'Open Assistant and tap Ask to look up something you recorded. Bloom answers from your records on this device. It doesn’t send the question to the planning service, make a plan, or change your day.',
       'Tap a saved task to open the normal task editor. Use Schedule a copy only if you want to put it on your day.',
+      'When you complete a photo thought, the original stays in Thoughts and the completed task keeps its photos and any text you wrote.'
     ],
   },
   {

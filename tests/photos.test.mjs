@@ -137,6 +137,19 @@ mock.state.offline = false; setOnline(true)
 await off.flush()
 eq('reconnecting uploads it', kvRow(`wellness_photo_${id4}`).value.data, fakePhoto(4))
 
+console.log('\n— completed task copies keep the original independent —')
+const [copyId] = await P.copyPhotos([id1])
+ok('copy uses its own row', copyId !== id1 && !!kvRow(`wellness_photo_${copyId}`))
+eq('copy bytes match original', (await P.loadPhoto(copyId)), fakePhoto(1))
+P.deletePhoto(copyId)
+await settle()
+eq('removing a copy leaves its source intact', await P.loadPhoto(id1), fakePhoto(1))
+let missingRejected = false
+try { await P.copyPhotos([id1, 'missing-photo']) } catch { missingRejected = true }
+await settle()
+ok('a missing source rejects the whole copy', missingRejected)
+eq('partial copy is cleaned up without changing source', mock.state.tables.kv_store.filter(row => row.key.startsWith('wellness_photo_') && row.value?.data === fakePhoto(1)).length, 1)
+
 console.log('\n— patch helpers take a photo back off a logged entry —')
 eq('patchCheckin drops one id', W.patchCheckin([checkin], 'ci-1', { photos: [id1] })[0].photos, [id1])
 eq('patchCheckin leaves other check-ins alone', W.patchCheckin([checkin], 'ci-other', { photos: [] })[0].photos, [id1, id2])
