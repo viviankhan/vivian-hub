@@ -90,9 +90,9 @@ export function findings(records) {
   const wakes = col('wake')
   if (wakes.length >= 3) add('wake', 1, `You are first on your phone around ${clock(median(wakes))}. The middle half of your mornings fall between ${clock(quart(wakes, 0.25))} and ${clock(quart(wakes, 0.75))}.`, wakes.length)
   const beds = col('bed')
-  if (beds.length >= 3) add('bed', 1, `Your phone goes down for the night around ${clock(median(beds))}.`, beds.length)
+  if (beds.length >= 3) add('bed', 1, `Your last recorded evening phone use was around ${clock(median(beds))}.`, beds.length)
   const both = R.filter(r => has(r.wake)).map((r, i, a) => { const prev = R[R.indexOf(r) - 1]; return prev && has(prev.bed) && dayStart(r.date) - dayStart(prev.date) === DAY ? r.wake + 1440 - prev.bed : null }).filter(has).filter(x => x > 120 && x < 960)
-  if (both.length >= 3) add('sleep', 1, `Between putting the phone down and picking it up again you get about ${dur(median(both))}. That is the most sleep you could be getting, not a measure of it.`, both.length)
+  if (both.length >= 3) add('sleep', 1, `The gap between last and first recorded phone use was about ${dur(median(both))}. That gap is not measured sleep.`, both.length)
   const phones = col('phone')
   if (phones.length >= 3) add('phone', 1, `A typical day has about ${dur(median(phones))} on the phone in the apps Bloom can see.`, phones.length)
   const moods = col('mood')
@@ -103,7 +103,7 @@ export function findings(records) {
   // ── Level 2: differences inside the week and the day (7+ days) ──
   if (R.length >= 7) {
     const wd = col('wake', R.filter(r => !r.weekend)), we = col('wake', R.filter(r => r.weekend))
-    if (wd.length >= 3 && we.length >= 2 && Math.abs(median(we) - median(wd)) >= 30) add('wake-week', 2, `On weekends you get up about ${dur(Math.abs(median(we) - median(wd)))} ${median(we) > median(wd) ? 'later' : 'earlier'} than on weekdays (${clock(median(we))} against ${clock(median(wd))}).`, wd.length + we.length, Math.abs(median(we) - median(wd)) >= 60)
+    if (wd.length >= 3 && we.length >= 2 && Math.abs(median(we) - median(wd)) >= 30) add('wake-week', 2, `On weekends your first recorded phone use is about ${dur(Math.abs(median(we) - median(wd)))} ${median(we) > median(wd) ? 'later' : 'earlier'} than on weekdays (${clock(median(we))} against ${clock(median(wd))}).`, wd.length + we.length, Math.abs(median(we) - median(wd)) >= 60)
     const all = R.flatMap(r => r.moods)
     const part = (lo, hi) => all.filter(m => m.hour >= lo && m.hour < hi).map(m => m.v)
     const parts = [['mornings', part(5, 12)], ['afternoons', part(12, 18)], ['evenings', part(18, 24)]].filter(p => p[1].length >= 3)
@@ -123,7 +123,7 @@ export function findings(records) {
       if (yes.length >= 3 && no.length >= 3 && Math.abs(mean(yes) - mean(no)) >= min) add(id, 3, say(mean(yes), mean(no), yes.length, no.length), yes.length + no.length, yes.length >= 5 && Math.abs(mean(yes) - mean(no)) >= min * 2)
     }
     cmp('night-mood', a => (has(a.bed) ? a.bed >= 24 * 60 + 30 : null), b => b.mood, (y, n) => `After a night your phone was still going past 12:30 AM, the next day's mood averages ${y.toFixed(1)}; after an earlier night, ${n.toFixed(1)}.`)
-    cmp('night-wake', a => (has(a.bed) ? a.bed >= 24 * 60 + 30 : null), b => b.wake, (y, n) => `A late night moves the next morning: you are up around ${clock(y)} after one, ${clock(n)} otherwise.`, 30)
+    cmp('night-wake', a => (has(a.bed) ? a.bed >= 24 * 60 + 30 : null), b => b.wake, (y, n) => `After late phone use, your first recorded phone use the next morning was around ${clock(y)}, compared with ${clock(n)} after earlier use.`, 30)
     cmp('low-phone', a => (has(a.mood) ? a.mood <= 2.5 : null), b => b.phone, (y, n) => `The day after a low mood you spend ${dur(y)} on your phone, against ${dur(n)} after other days.`, 30)
     cmp('mood-holds', a => (has(a.mood) ? a.mood <= 2.5 : null), b => b.mood, (y, n) => `A low day tends to be followed by another: the day after one averages ${y.toFixed(1)}, against ${n.toFixed(1)} after better days.`, 0.5)
   }

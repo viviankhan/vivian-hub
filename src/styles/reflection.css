@@ -1,0 +1,29 @@
+/* Warm paper, cloud banks and curved water. Illustration is decorative and
+   intentionally does not look like a scored progress graph. */
+.reflection-lead {
+  color: #263d32;
+  background: #faf3e5;
+  border: 1px solid #e1dac8;
+  border-radius: 25px 34px 27px 37px / 32px 25px 38px 25px;
+  overflow: hidden;
+  margin: 4px 0 18px;
+}
+.reflection-landscape { display: block; width:100%; height: clamp(112px, 30vw, 175px); }
+.reflection-content { padding: 8px 22px 22px; }
+.reflection-content h2 { color: #24463b; font-family: Georgia, serif; font-size: clamp(24px,7vw,37px); line-height: 1.07; margin: 8px 0; font-weight: 500; letter-spacing:-.025em; }
+.reflection-content p { line-height: 1.5; margin: 8px 0 0; }
+.reflection-kicker { color: #51604e; font-size: 12px; font-weight: 700; letter-spacing: .035em; }
+.reflection-evidence { margin-top: 11px; font-size: 13px; }
+.reflection-disclosure { border-bottom: 1px solid #dfdccc; padding: 4px 2px; }
+.reflection-disclosure summary, .reflection-evidence summary { padding: 10px 0; color: #2f5949; cursor: pointer; font-weight:700; min-height:40px; }
+.reflection-disclosure .study-sec { margin: 10px 0 12px; }
+.reflection-ask .study-askbar input { min-width:0; }
+.reflection-ask .study-askbar input, .reflection-ask .study-askbar button { border-radius: 19px 11px 17px 14px / 13px 16px 11px 17px; }
+.reflection-ask .study-card { border-radius: 16px 22px 18px 28px / 25px 16px 22px 14px; }
+.reflection-section-label { display:block; font-size:13px; font-weight:700; margin:0 0 6px; }
+.reflection-section-picker {
+  font:inherit; color:#2f5949; min-height:44px; width:100%;
+  background:#f7f0e2; border:1px solid #ded8c7;
+  border-radius: 19px 11px 17px 14px / 13px 16px 11px 17px;
+  padding: 8px 10px; margin-bottom:12px;
+}

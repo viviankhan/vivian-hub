@@ -27,13 +27,16 @@ import { getSavedPlaces } from '../lib/places.js'
 import { emotionMeta } from '../lib/wellness.js'
 import { linksFrom } from '../lib/moodLinks.js'
 import { getJournal } from '../lib/lifelog.js'
+import { reflectionLead } from '../lib/reflectionLead.js'
+import ReflectionLead from './ReflectionLead.jsx'
+import '../styles/reflection.css'
 
 const DAY = 86400000
 const shift = (key, n) => dayKey(new Date(key + 'T12:00:00').getTime() + n * DAY)
 const nice = (key) => new Date(key + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
 const LEVEL = { 1: 'The shape of your days', 2: 'Inside the week and the day', 3: 'What follows what', 4: 'What goes with your mood' }
 
-export default function StudyView({ sessions = [], checkins = [], placeStops = [], recurringTasks = [], webRows = [], episodes = [], effects = [], plays = [], songFeels = [], feelChoices = [] }) {
+export default function StudyView({ answerTime, sessions = [], checkins = [], placeStops = [], recurringTasks = [], webRows = [], episodes = [], effects = [], plays = [], songFeels = [], feelChoices = [] }) {
   const today = dayKey(Date.now())
   const [blob, setBlob] = useState(null)
   const saved = useRef(false)
@@ -72,7 +75,13 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
   const [openRow, setOpenRow] = useState(null)
   const [typed, setTyped] = useState({})       // free-text answers being written, by question id
 
-  const records = useMemo(() => dayRecords({ sessions, checkins, arrivals, today, days: 60 }), [sessions, checkins, arrivals, today])
+  const records = useMemo(() => dayRecords({
+    sessions, checkins:checkins.filter(c => {
+      const mood = c?.moodFine ?? c?.mood
+      return mood != null && Number.isFinite(Number(mood)) && Number(mood) >= 1 && Number(mood) <= 5
+    }), arrivals, today, days:60,
+  }), [sessions, checkins, arrivals, today])
+  const lead = useMemo(() => reflectionLead(records.filter(day => day.date < today)), [records, today])
   const F0 = useMemo(() => findings(records), [records])
   // What goes with your mood (lib/moodLinks.js), shown and marked like the rest.
   const links = useMemo(() => linksFrom({ appUse: sessions, webRows, checkins, journal, timeLogs: logged, episodes, effects, plays, songFeels, feelChoices, now: Date.now() }).links,
@@ -93,7 +102,7 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
   }, [blob, records])   // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!blob) return <div className="in-empty">Opening the notebook…</div>
-  const askIt = () => { if (!q.trim()) return; setOpenRow(null); setReply({ q: q.trim(), ...answer(q, { rows: index, records, findings: F, now: Date.now() }) }) }
+  const askIt = () => { if (!q.trim()) return; setOpenRow(null); setReply({ q: q.trim(), ...(answerTime?.(q) || answer(q, { rows: index, records, findings: F, now: Date.now() })) }) }
   const answers = blob.answers || {}
   const Q = questions(F, { feedback: blob.feedback || {}, answers, max: 2 })
   const tell = (qu, choice, text = '') => save({ ...blob, answers: { ...answers, [qu.id]: { choice, text, about: qu.about, question: qu.text, at: Date.now() } } })
@@ -109,27 +118,20 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
   })
   const judged = past.filter(d => d.date < today).flatMap(d => d.items).filter(p => p.hit !== null)
   const hits = judged.filter(p => p.hit).length
-  const since = blob.since || today
-  const dayN = Math.round((new Date(today + 'T12:00:00') - new Date(since + 'T12:00:00')) / DAY) + 1
   const agreed = F.filter(f => fb[f.id] !== 'no')
 
   return (
     <div className="study" data-testid="study">
-      <div className="study-head">
-        <div className="study-kicker">The study of you</div>
-        <div className="study-title">Day {dayN} of observation</div>
-        <div className="study-sub">{records.length} day{records.length === 1 ? '' : 's'} with enough recorded to read. Bloom counts, compares and guesses forward from your own records. It is not a diagnosis, and it says so when the evidence is thin.</div>
-      </div>
-
-      <section className="study-sec" data-testid="study-ask">
-        <h3>Ask it anything you have recorded</h3>
+      <ReflectionLead lead={lead} records={records.length}/>
+      <details className="reflection-disclosure reflection-ask" data-testid="study-ask">
+        <summary>Ask about your records</summary>
         <div className="study-askbar">
           <input value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') askIt() }} enterKeyHint="search" data-testid="study-ask-input"
-            placeholder="How much time with Jacob? When did I last have a migraine? What did I do yesterday?" aria-label="Ask about anything you have recorded" />
+            placeholder="Time on MCAT, or what you recorded yesterday" aria-label="Ask about anything you have recorded" />
           <button type="button" onClick={askIt} disabled={!q.trim()} data-testid="study-ask-go">Ask</button>
         </div>
         {reply && (
-          <div className="study-card" data-testid="study-answer">
+          <div className="study-card" aria-live="polite" data-testid="study-answer">
             <p>{reply.text}</p>
             {reply.rows?.length > 0 && (
               <div className="study-evidence">
@@ -144,11 +146,13 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
             )}
           </div>
         )}
-      </section>
+      </details>
 
+      <details className="reflection-disclosure">
+        <summary>Observation notebook</summary>
       {Q.length > 0 && (
-        <section className="study-sec" data-testid="study-questions">
-          <h3>Bloom has a question for you</h3>
+        <details className="reflection-disclosure study-sec" data-testid="study-questions">
+          <summary>Optional context</summary>
           {Q.map(qu => (
             <div key={qu.id} className="study-card" data-testid="study-question">
               <p>{qu.text}</p>
@@ -162,11 +166,11 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
               </div>
             </div>
           ))}
-        </section>
+        </details>
       )}
 
       <section className="study-sec">
-        <h3>What Bloom thinks it knows</h3>
+        <h3>Recorded patterns</h3>
         {F.length === 0 && <p className="study-thin">Nothing yet. It needs three days with phone or mood records before it will say anything about you.</p>}
         {[1, 2, 3, 4].map(lv => {
           const rows = F.filter(f => f.level === lv)
@@ -239,6 +243,7 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
           {L.map((l, i) => <div key={i} className="study-row"><span className="study-dot">{l.need}</span><span>{l.text}. Opens after {l.need} more day{l.need === 1 ? '' : 's'} of records.</span></div>)}
         </section>
       )}
+      </details>
     </div>
   )
 }

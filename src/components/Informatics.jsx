@@ -18,20 +18,20 @@ import StudyView from './StudyView.jsx'
 import TaskPatterns from './TaskPatterns.jsx'
 import { Icon } from './IconPicker.jsx'
 import { Glyph } from '../lib/glyphs.jsx'
-import Segmented, { useRememberedView } from './Segmented.jsx'
+import { useRememberedView } from './Segmented.jsx'
 import { useTimeframe, TimeframePicker } from './Timeframe.jsx'
 import MindBody from './WellnessInsights.jsx'
 import LifeCards from './LifeCards.jsx'
 import HealthProfile from './HealthProfile.jsx'
 import { ScreenInsights } from './ScreenDay.jsx'
-import PlacesInsights, { usePlaceInsights, fmtHM } from './PlacesInsights.jsx'
+import PlacesInsights, { usePlaceInsights } from './PlacesInsights.jsx'
 import GoalsView from './GoalsView.jsx'
 import { computeEntries, filterByDates, aggregate, answerQuestion, fmtHours, decimalHours } from '../lib/insights.js'
 import { computeSkills, skillCoverage, skillTrend } from '../lib/skills.js'
 import { computeTopics } from '../lib/topics.js'
 import { tagPeople, computePeople, findPerson } from '../lib/people.js'
 import {
-  DEFAULT_EFFECTS, moodMeta, fmtDuration, keyToDate,
+  DEFAULT_EFFECTS, keyToDate,
   moodSeriesBetween, moodSummary, effectTotalsBetween,
 } from '../lib/wellness.js'
 
@@ -79,23 +79,6 @@ function Bar({ frac, color }) {
     <div className="in-bar" aria-hidden="true">
       <div className="in-bar-fill" style={{ width: `${Math.max(2, Math.min(100, frac * 100))}%`, background: color }} />
     </div>
-  )
-}
-
-// One headline number. Tapping a tile opens the view it summarizes.
-function StatTile({ label, value, sub, delta, good, swatch, onClick, wide = false }) {
-  const dir = delta == null || Math.abs(delta) < 0.05 ? null : delta > 0 ? 'up' : 'down'
-  const tone = dir == null ? 'flat' : (dir === 'up') === (good !== false) ? 'good' : 'watch'
-  return (
-    <button type="button" className={`in-tile${wide ? ' in-tile-wide' : ''}`} onClick={onClick}>
-      <span className="in-tile-label">{label}</span>
-      <span className="in-tile-value">
-        {swatch && <span className="in-tile-swatch" style={{ background: swatch }} />}
-        <span className="in-tile-num">{value}</span>
-        {dir && <span className={`in-tile-delta ${tone}`}>{dir === 'up' ? '↑' : '↓'} {Math.abs(delta)}</span>}
-      </span>
-      {sub && <span className="in-tile-sub">{sub}</span>}
-    </button>
   )
 }
 
@@ -201,8 +184,6 @@ function LogTimeCard({ categories, onSave, onClose }) {
 export default function Informatics({ commitments = [], recurringTasks = [], completions = {}, log = [], categories = [], timeLogs = [], addTimeLog, deleteTimeLog, wlCheckins = [], wlEffects, wlEpisodes = [], placeStops = [], appUse = [], webRows = [], plays = [], songFeels = [], feelChoices = [], stateCard = null, placesExtras = null, scheduledOn = null }) {
   const tf = useTimeframe()
   const [view, setView] = useRememberedView('bloom_insights_view2', 'study', VIEWS.map(v => v.id))
-  const [query, setQuery] = useState('')
-  const [asked, setAsked] = useState('')      // the submitted question
   const [logOpen, setLogOpen] = useState(false)
   const [openSkill, setOpenSkill] = useState(null)   // expanded skill row (shows its tasks)
   const [openTopic, setOpenTopic] = useState(null)   // expanded topic row (shows its sessions)
@@ -225,22 +206,37 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
   const namedTopics = topics.filter(t => !t.fallback).length
   // Asking for a topic by its exact name answers with that row's own sessions.
   const people = useMemo(() => computePeople(entries), [entries])
-  const answer = useMemo(() => {
-    if (!asked) return null
-    // "Jacob", "Jacob Ray CLL": everything logged with that person, narrowed
-    // by any other words in the question.
-    const who = findPerson(people, asked)
+  // The single Ask form can answer time and skills questions as well as
+  // searches through other records. Time totals use the explicit date filter.
+  const askAboutTime = (asked) => {
+    const q = asked.trim()
+    const asksTime = /how (?:much time|long|many hours)|where (?:does|did|is) .*time|time breakdown|\bskills?\b|\btime (?:on|with)\b/i.test(q)
+      || topics.some(t => t.label.toLowerCase() === q.toLowerCase())
+      || people.some(t => t.name.toLowerCase() === q.toLowerCase())
+    if (!asksTime || /^how long was i at\b/i.test(q) || /\b(?:yesterday|today|last (?:night|week|month)|since|between|this (?:week|month))\b/i.test(q)) return null
+    let response
+    const who = findPerson(people, q)
     if (who) {
-      const text = (e) => `${e.title} ${e.desc || ''} ${e.subs || ''}`.toLowerCase()
-      const mine = who.person.entries.filter(e => who.words.every(w => text(e).includes(w)))
+      const extra = who.words.filter(w => !['how','much','time','hours','did','i','spend','with','long','spent'].includes(w))
+      const mine = who.person.entries.filter(e => extra.every(w => `${e.title} ${e.desc || ''} ${e.subs || ''}`.toLowerCase().includes(w)))
       if (mine.length) {
-        const agg = aggregate(mine, categories)
-        return { type: 'topic', topic: [who.person.name, ...who.words.map(w => w.toUpperCase())].join(' · '), totalMins: agg.totalMins, sessions: mine.length, days: agg.days,
-          byCategory: agg.byCategory, byTask: agg.byTask.slice(0, 8), skills: computeSkills(mine, categories).slice(0, 6), entries: mine }
+        const amount = aggregate(mine, categories)
+        response = { type:'topic', topic:who.person.name, totalMins:amount.totalMins, sessions:mine.length, entries:mine }
       }
     }
-    return answerQuestion(entries, asked, categories, { topics })
-  }, [asked, entries, categories, topics, people])
+    response ||= answerQuestion(entries, q, categories, { topics })
+    if (!response?.sessions) return null
+    const suffix = ` (${tf.label.toLowerCase()})`
+    const rows = (response.entries || []).slice(0, 8).map(e => ({
+      kind:'task', date:e.date, title:e.title, body:[e.mins > 0 ? fmtHours(e.mins) : '', e.desc].filter(Boolean).join(' · '),
+    }))
+    if (response.type === 'skills') {
+      if (!response.skills.length) return null
+      return { text:`Bloom tagged ${response.skills.slice(0,3).map(x=>x.label).join(', ')} from your recorded work${suffix}.`,
+        rows:response.skills.flatMap(s=>s.entries || []).filter((e,i,all)=>all.indexOf(e)===i).slice(0,8).map(e=>({kind:'task',title:e.title,date:e.date,body:e.desc})) }
+    }
+    return { text:`${response.totalMins > 0 ? fmtHours(response.totalMins) + ' recorded across ' : ''}${sessions(response.sessions)}${response.type === 'topic' && response.topic ? ' for ' + response.topic : ''}${suffix}.`, rows }
+  }
 
   // Momentum: the window against the same number of days before it (a week
   // against the week before, by default); and how much of the tracked time
@@ -265,7 +261,6 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
   const fxRows = useMemo(() => [...fxTotals.values()]
     .map(r => ({ ...r, fx: effectList.find(f => f.id === r.effectId) }))
     .filter(r => r.fx).sort((a, b) => b.mins - a.mins), [fxTotals, effectList])
-  const fxMins = fxRows.reduce((a, r) => a + r.mins, 0)
 
   // ── Places (the same window) ──────────────────────────────────
   const placeData = usePlaceInsights({ placeStops, checkins: wlCheckins, fromKey: tf.from, toKey: tf.to })
@@ -278,211 +273,38 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
   const rangeLabel = tf.label
   const inRange = tf.phrase
 
-  // Suggestions of what to ask: a couple of self-questions, then the top
-  // topics (short ones — a long cluster label is not a question), skills and
-  // areas — the things there's data for.
-  const suggestions = [
-    ...(skills.length ? ['What skills am I using?'] : []),
-    ...(totalSessions ? ['Where does my time go?'] : []),
-    ...topics.filter(t => !t.fallback && t.label.length <= 28 && !/[:,]/.test(t.label)).slice(0, 3).map(t => t.label),
-    ...skills.slice(0, 3).map(s => s.label),
-    ...agg.byCategory.slice(0, 2).map(c => c.label),
-  ].filter((v, i, a) => v && a.indexOf(v) === i).slice(0, 9)
-
-  const ask = (text) => { const v = (text ?? query).trim(); setAsked(v); setQuery(v) }
-  const clearAnswer = () => { setAsked(''); setQuery('') }
-
   // Manual logs within the current range, most recent first (for the list + delete).
   const rangeLogs = filterByDates((timeLogs || []).map(t => ({ ...t })), tf.from, tf.to)
     .slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''))
 
-  const topCat = agg.byCategory[0]
 
   return (
     <div className="in-wrap">
       <div className="in-head">
         <div className="page-title">Insights</div>
-        <div className="page-sub">Where your time, skills and wellbeing went — read from everything you finished and every check-in.</div>
+        <div className="page-sub">A reflection of what Bloom has recorded.</div>
       </div>
 
-      {/* One timeframe scopes the whole page — the past 7 days unless you set another. */}
-      <div className="in-toolbar">
+      {/* The front page: findings about you, predictions, and how they have gone. */}
+      {view === 'study' && <StudyView answerTime={askAboutTime} sessions={appUse} checkins={wlCheckins} placeStops={placeStops} recurringTasks={recurringTasks} webRows={webRows} episodes={wlEpisodes} effects={effectList} plays={plays} songFeels={songFeels} feelChoices={feelChoices} />}
+
+      <label className="reflection-section-label" htmlFor="insights-section">Explore records</label>
+      <select id="insights-section" className="reflection-section-picker" value={view} onChange={e => setView(e.target.value)}>
+        {VIEWS.map(v => <option key={v.id} value={v.id}>{v.id === 'study' ? 'Reflection' : v.label}</option>)}
+      </select>
+
+      <details className="reflection-disclosure" open={view !== 'study' && view !== 'state' ? true : undefined}>
+        <summary>Records date range · {rangeLabel}</summary>
         <TimeframePicker />
-        {!logOpen && addTimeLog && (
-          <button type="button" className="in-log-btn" onClick={() => setLogOpen(true)}><Glyph id="plus" size={13} /> Log time</button>
-        )}
-      </div>
-
-      {logOpen && <LogTimeCard categories={categories} onSave={addTimeLog} onClose={() => setLogOpen(false)} />}
-
-      {scheduledOn && <TaskPatterns scheduledOn={scheduledOn} from={tf.from} to={tf.to} checkins={wlCheckins} />}
-
-      {/* Headline tiles — each opens the view that explains it. */}
-      <div className="in-tiles">
-        <StatTile label="Time tracked" onClick={() => setView('time')}
-          value={hasHours ? fmtHours(agg.totalMins) : totalSessions ? sessions(totalSessions) : '—'}
-          sub={totalSessions ? `${hasHours ? sessions(totalSessions) + ' · ' : ''}${agg.days} active day${agg.days === 1 ? '' : 's'}` : `Nothing finished ${inRange}`} />
-        <StatTile label="Top area" onClick={() => setView('time')}
-          value={topCat ? topCat.label : '—'} swatch={topCat?.color}
-          sub={topCat ? (topCat.mins > 0 ? fmtHours(topCat.mins) : sessions(topCat.count)) : 'Finish a task to see one'} />
-        <StatTile label="Mood" onClick={() => setView('body')}
-          value={mood.avg != null ? `${mood.avg}` : '—'} delta={mood.days >= 4 ? mood.direction : null} good
-          sub={mood.avg != null ? `${moodMeta(Math.round(mood.avg)).label} · ${mood.days} of ${days} days` : 'No check-ins ' + inRange} />
-        <StatTile label="Conditions" onClick={() => setView('body')}
-          value={fxRows.length ? fmtDuration(fxMins) : '—'}
-          sub={fxRows.length ? `${fxRows[0].fx.name} most${fxRows.length > 1 ? ` · ${fxRows.length} tracked` : ''}` : 'None running ' + inRange} />
-        <StatTile wide label="Most time at" onClick={() => setView('places')}
-            value={placeData.top ? placeData.top.name : placeData.totalMins ? 'Somewhere else' : '—'}
-            sub={placeData.top ? `${fmtHM(placeData.top.mins)} · ${placeData.places.filter(p => !p.elsewhere).length} place${placeData.places.filter(p => !p.elsewhere).length === 1 ? '' : 's'} ${inRange}`
-              : placeData.totalMins ? `${fmtHM(placeData.totalMins)} at places you haven’t named` : 'No check-ins ' + inRange} />
-      </div>
-
-      {/* Ask about yourself. */}
-      <section className="in-card in-ask">
-        <div className="in-ask-row">
-          <input className="in-input" value={query} onChange={e => setQuery(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter') ask() }}
-            placeholder="How many hours did I spend on…" aria-label="Ask about your time" />
-          <button type="button" className="in-primary" onClick={() => ask()} disabled={!query.trim()}>Ask</button>
-        </div>
-        {people.length > 0 && (
-          <div className="in-try" data-testid="in-people">
-            <span className="in-try-label">People</span>
-            {people.slice(0, 6).map(p => (
-              <button type="button" key={p.name} className="in-pill" onClick={() => ask(p.name)}>{p.name} · {fmtHours(p.mins)}</button>
-            ))}
-          </div>
-        )}
-        {suggestions.length > 0 && (
-          <div className="in-try">
-            <span className="in-try-label">Try</span>
-            {suggestions.map(s => (
-              <button type="button" key={s} className="in-pill" onClick={() => ask(s)}>{s}</button>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* The answer. */}
-      {answer && ((answer.type === 'skills' ? answer.skills.length > 0 : answer.sessions > 0) ? (
-        <section className="in-answer" aria-live="polite">
-          <button type="button" className="in-answer-x" onClick={clearAnswer} aria-label="Dismiss answer">✕</button>
-          {answer.type === 'skills' ? (() => {
-            const totalMins = answer.totalMins
-            const pct = totalMins > 0 ? Math.round(coverage.mins / totalMins * 100) : Math.round(coverage.count / Math.max(1, answer.sessions) * 100)
-            const maxV = Math.max(1, ...answer.skills.map(s => totalMins > 0 ? s.mins : s.count))
-            return (
-              <>
-                <div className="in-kicker">Skills you’ve been using · {rangeLabel}</div>
-                <div className="serif in-hero-serif">
-                  Mostly {answer.skills.slice(0, 3).map(s => s.label.split(' & ')[0].toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' & $1')}
-                </div>
-                <div className="in-answer-sub">
-                  {totalMins > 0
-                    ? <>{fmtHours(coverage.mins)} of your {fmtHours(totalMins)} ({pct}%) reads as a skill — the rest had titles too vague to tell.</>
-                    : <>{coverage.count} of {sessions(answer.sessions)} ({pct}%) read as a skill.</>}
-                </div>
-                {(skillMoves.rising.length > 0 || skillMoves.fading.length > 0) && (
-                  <div className="in-answer-moves">
-                    {skillMoves.rising.length > 0 && <div><span>Picking up</span> <b>{skillMoves.rising.map(s => `${s.label} (${delta(trend.get(s.id)).text})`).join(', ')}</b></div>}
-                    {skillMoves.fading.length > 0 && <div><span>Dropped off</span> <b>{skillMoves.fading.map(s => `${s.label} (last ${ago(s.lastDate)})`).join(', ')}</b></div>}
-                    <div className="in-note">{trendDays} days vs the {trendDays} before</div>
-                  </div>
-                )}
-                <div className="in-answer-rows">
-                  {answer.skills.map(s => {
-                    const d = delta(trend.get(s.id))
-                    const open = openSkill === s.id
-                    const share = totalMins > 0 && s.mins > 0 ? Math.round(s.mins / totalMins * 100) : null
-                    return (
-                      <div key={s.id} className="in-arow-wrap">
-                        <button type="button" className="in-arow" onClick={() => setOpenSkill(open ? null : s.id)} aria-expanded={open}>
-                          <Icon value={s.icon} size={14} color="currentColor" />
-                          <span className="in-arow-body">
-                            <span className="in-arow-name">{s.label}</span>
-                            <span className="in-arow-sub">{s.tasks.slice(0, 2).map(t => t.title).join(', ')}{s.lastDate ? ` · last ${ago(s.lastDate)}` : ''}</span>
-                          </span>
-                          {d && <span className={`in-arow-delta ${d.up ? 'up' : 'down'}`}>{d.text}</span>}
-                          <span className="in-arow-val">
-                            {s.mins > 0 ? fmtHours(s.mins) : sessions(s.count)}
-                            {share != null && <small>{share}%</small>}
-                          </span>
-                        </button>
-                        <div className="in-bar dark"><div className="in-bar-fill" style={{ width: `${Math.max(2, (totalMins > 0 ? s.mins : s.count) / maxV * 100)}%` }} /></div>
-                        {open && <EntryLog entries={s.entries} dark />}
-                      </div>
-                    )
-                  })}
-                </div>
-                <div className="in-note">Tap a skill to see everything you logged for it, with your notes. One task can count toward several skills, so the rows overlap.</div>
-              </>
-            )
-          })() : answer.type === 'overview' ? (
-            <>
-              <div className="in-kicker">Where your time went · {rangeLabel}</div>
-              <div className="in-hero">{answer.totalMins > 0 ? fmtHours(answer.totalMins) : sessions(answer.sessions)}</div>
-              <div className="in-answer-sub">{answer.totalMins > 0 ? <>{decimalHours(answer.totalMins)} hours · </> : null}{sessions(answer.sessions)} across {answer.days} day{answer.days === 1 ? '' : 's'}</div>
-              {answer.byCategory.length > 0 && (
-                <div className="in-answer-rows">
-                  {answer.byCategory.map(c => (
-                    <div key={c.id} className="in-arow static">
-                      {c.icon && <Icon value={c.icon} size={13} color="currentColor" />}
-                      <span className="in-arow-name">{c.label}</span>
-                      <span className="in-arow-val">{c.mins > 0 ? fmtHours(c.mins) : sessions(c.count)}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {answer.topics && answer.topics.length > 0 && (
-                <div className="in-chips">
-                  <span className="in-chips-label">Topics</span>
-                  {answer.topics.map(t => <span key={t.id} className="in-chip"><span className="in-chip-text">{t.label}</span> · {t.mins > 0 ? fmtHours(t.mins) : sessions(t.count)}</span>)}
-                </div>
-              )}
-              {answer.skills.length > 0 && (
-                <div className="in-chips faint">
-                  <span className="in-chips-label">Skills</span>
-                  {answer.skills.map(s => <span key={s.id} className="in-chip"><Icon value={s.icon} size={12} color="currentColor" />{s.label}</span>)}
-                </div>
-              )}
-            </>
-          ) : (
-            <>
-              <div className="in-kicker">{answer.totalMins > 0 ? 'Time on' : 'Worked on'} “{answer.topic}” · {rangeLabel}</div>
-              <div className="in-hero">{answer.totalMins > 0 ? fmtHours(answer.totalMins) : sessions(answer.sessions)}</div>
-              <div className="in-answer-sub">
-                {answer.totalMins > 0
-                  ? <>{decimalHours(answer.totalMins)} hours · {sessions(answer.sessions)} across {answer.days} day{answer.days === 1 ? '' : 's'}</>
-                  : <>{sessions(answer.sessions)} across {answer.days} day{answer.days === 1 ? '' : 's'} · no time estimate on these</>}
-              </div>
-              {answer.byCategory.length > 0 && (
-                <div className="in-chips">
-                  {answer.byCategory.map(c => (
-                    <span key={c.id} className="in-chip">{c.icon && <Icon value={c.icon} size={12} color="currentColor" />}{c.label} · {c.mins > 0 ? fmtHours(c.mins) : sessions(c.count)}</span>
-                  ))}
-                </div>
-              )}
-              {answer.skills && answer.skills.length > 0 && (
-                <div className="in-chips faint">
-                  <span className="in-chips-label">Skills</span>
-                  {answer.skills.map(s => <span key={s.id} className="in-chip"><Icon value={s.icon} size={12} color="currentColor" />{s.label}</span>)}
-                </div>
-              )}
-              {answer.entries && answer.entries.length > 0 && <EntryLog entries={answer.entries} dark />}
-            </>
-          )}
-        </section>
-      ) : (
-        <section className="in-card in-noanswer">
-          <button type="button" className="in-answer-x muted" onClick={clearAnswer} aria-label="Dismiss">✕</button>
-          {answer.type === 'skills'
-            ? <>No skills inferred {inRange}. Add descriptions or subtasks to your tasks — the more detail, the more the page can pick up.</>
-            : <>No tracked time matches “{answer.topic}” {inRange}. Try an area, task or skill name, or widen the range.</>}
-        </section>
-      ))}
-
-      {/* The three views. */}
-      <Segmented ariaLabel="Section" className="in-views" items={VIEWS} value={view} onChange={setView} />
+      </details>
+      {view === 'time' && !logOpen && addTimeLog && (
+        <button type="button" className="in-log-btn" onClick={() => setLogOpen(true)}><Glyph id="plus" size={13} /> Log time</button>
+      )}
+      {view === 'time' && logOpen && <LogTimeCard categories={categories} onSave={addTimeLog} onClose={() => setLogOpen(false)} />}
+      {scheduledOn && <details className="reflection-disclosure">
+        <summary>Task patterns</summary>
+        <TaskPatterns scheduledOn={scheduledOn} from={tf.from} to={tf.to} checkins={wlCheckins} />
+      </details>}
 
       {view === 'goals' && <GoalsView entries={entries} from={tf.from} to={tf.to} phrase={inRange} appUse={appUse} webRows={webRows} commitments={commitments} timeLogs={timeLogs} recurringTasks={recurringTasks} placeStops={placeStops} Log={EntryLog} />}
 
@@ -637,8 +459,6 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
         )
       )}
 
-      {/* The front page: findings about you, predictions, and how they have gone. */}
-      {view === 'study' && <StudyView sessions={appUse} checkins={wlCheckins} placeStops={placeStops} recurringTasks={recurringTasks} webRows={webRows} episodes={wlEpisodes} effects={effectList} plays={plays} songFeels={songFeels} feelChoices={feelChoices} />}
       {view === 'places' && (<>
         {/* Today's places, moved here from the top of the day. */}
         <PlacesDay stops={placeStops} dateKey={new Date().toLocaleDateString('en-CA')} extras={placesExtras} />
