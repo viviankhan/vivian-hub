@@ -6,7 +6,7 @@ import { dayKey, dayKeysBetween, keyToDate } from '../lib/wellness.js'
 const fmtDay = key => keyToDate(key).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const showDates = keys => keys.map(fmtDay).join(', ')
 
-export default function TaskPatterns({ scheduledOn, from, to, checkins = [] }) {
+export default function TaskPatterns({ scheduledOn, from, to, checkins = [], answered, openTaskDate }) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 15000)
@@ -14,16 +14,16 @@ export default function TaskPatterns({ scheduledOn, from, to, checkins = [] }) {
   }, [])
   const dates = useMemo(() => dayKeysBetween(from, to), [from, to])
   const days = useMemo(() => Object.fromEntries(dates.map(d => [d, scheduledOn(d, {forInsights:true})])), [scheduledOn, dates])
-  const { patterns, totals, oneOffMisses } = useMemo(() => recordedTaskPatterns(days, { now }), [days, now])
+  const { patterns, totals, oneOffMisses } = useMemo(() => recordedTaskPatterns(days, { now, answered }), [days, now, answered])
   const { marked, unchecked, done, auto, ambiguous } = totals
   const today = dayKey(new Date(now))
   const comparison = useMemo(() => taskMoodPattern(patterns, checkins, { today, now }), [patterns, checkins, today, now])
   return (
     <section className="in-card task-patterns" aria-labelledby="task-patterns-title">
       <div className="task-patterns-kicker">Task records</div>
-      <h2 id="task-patterns-title">What keeps getting missed?</h2>
+      <h2 id="task-patterns-title">What keeps going unchecked?</h2>
       <p className="task-patterns-intro">
-        Once its scheduled time has ended, an unchecked task counts as missed. Bloom shows repeating patterns after three missed dates and separates unchecked tasks from those you marked missed.
+        Bloom shows repeating patterns after three missed dates. An unchecked task counts toward that threshold, but it doesn’t mean the task didn’t happen.
       </p>
       <p className="task-patterns-coverage" data-testid="task-patterns-coverage">
         {marked + unchecked} missed ({marked} marked, {unchecked} unchecked) · {done} checked off · {auto} auto-checked
@@ -47,13 +47,16 @@ export default function TaskPatterns({ scheduledOn, from, to, checkins = [] }) {
         patterns.map(row => <details className="task-pattern-row" key={row.id} data-testid="task-pattern">
           <summary>
             <b>{row.title}</b>
-            <span>{row.missedDates.length} of {row.eligible} ended occurrences missed</span>
+            <span>{row.missedDates.length} of {row.eligible} ended occurrences not checked off</span>
           </summary>
           <div className="task-pattern-evidence">
             {!!row.markedMissedDates.length && <div><b>Marked missed:</b> {showDates(row.markedMissedDates)}</div>}
             {!!row.uncheckedDates.length && <div><b>Unchecked when time ended:</b> {showDates(row.uncheckedDates)}</div>}
             {!!row.doneDates.length && <div><b>Checked off:</b> {showDates(row.doneDates)}</div>}
             {!!row.autoDates.length && <div><b>Auto-checked:</b> {showDates(row.autoDates)}</div>}
+            {openTaskDate && <ul aria-label={`Review ${row.title} dates in Timeline`}>
+              {row.missedDates.map(date => <li key={date}><button type="button" className="in-log-btn" onClick={() => openTaskDate(date, row.id)}>Review {fmtDay(date)} in Timeline</button></li>)}
+            </ul>}
             {!!row.unknownDates.length && <div><b>Excluded, conflicting records:</b> {showDates(row.unknownDates)}</div>}
           </div>
         </details>)}
