@@ -26,7 +26,10 @@ import { setSleepPlan, setWakeAlarm } from '../lib/storage.js'
 import MorningAffirmation from './MorningSession.jsx'
 import { morningLine } from '../lib/morningWords.js'
 import { getWellnessMind, setWellnessMind } from '../lib/storage.js'
-import { dbGet } from '../lib/storage.js'
+import { dbGet, dbMergeSet, currentStorageUser } from '../lib/storage.js'
+import FoodLog from './FoodLog.jsx'
+import { mealEvidenceFromFood, readFoodEntries, updateFoodEntry } from '../lib/foodIntake.js'
+import { sweepFoodPhotos } from '../lib/foodPhotoCache.js'
 import { getJournal } from '../lib/lifelog.js'
 import { linksFrom, breakAsk as findBreakAsk } from '../lib/moodLinks.js'
 import { getVisits as presenceVisits, PRESENCE_EVENT } from '../lib/presence.js'
@@ -52,7 +55,7 @@ import { normalizeMind, pruneMind, missedTasks, isStudy, lateArrivals, nextPromp
 import { repeatPatterns } from '../lib/patterns.js'
 import { mealGaps, SLOTS as MEAL_SLOTS, isMealTitle } from '../lib/meals.js'
 import { walkName, loggedTitle } from '../lib/walkName.js'
-import { dayFacts, roughStretch, easierDay, careFor, carePushes, weekView, isHunger, MEALS as CARE_MEALS, hmText as careHm, saysNotYet, addMeal, mealTexts } from '../lib/care.js'
+import { dayFacts, roughStretch, easierDay, careFor, carePushes, weekView, isHunger, MEALS as CARE_MEALS, hmText as careHm, saysNotYet, addMeal, mealTexts, slotAt as foodSlotFor } from '../lib/care.js'
 import { goodnightDue, upcomingGoodnights, sleepClock, sleepAskMs, nextWake, alarmLabel, shortcutRunLink, dayRecap, goodnightCoin, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
 import { setExtraReminders } from '../lib/notifications.js'
 import { confidentGlyph } from '../lib/glyphs.jsx'
@@ -93,6 +96,41 @@ export function useMindWatch({
 }) {
   // ── The synced blob ──────────────────────────────────────────
   const [mind, setMind_] = useState(null)
+  const [foods, setFoods] = useState(null)
+  const [foodOpen, setFoodOpen] = useState(null)
+  useEffect(() => {
+    if (!ready) return
+    let alive = true
+    const load = () => dbGet('wellness_food_intake').then(v => {
+      if (alive) setFoods(readFoodEntries(v))
+    }).catch(() => {})
+    load()
+    const owner = currentStorageUser()
+    const sweep = () => sweepFoodPhotos(owner, null, { allowed:() => currentStorageUser() === owner })
+    sweep()
+    const visible = () => { if (!document.hidden) { load(); sweep() } }
+    document.addEventListener('visibilitychange', visible)
+    return () => { alive = false; document.removeEventListener('visibilitychange', visible) }
+  }, [ready])
+  const saveFoodChange = async (id, record, expectedUpdatedAt) => {
+    const owner = currentStorageUser()
+    if (!foods || !owner) return false
+    const raw = await dbGet('wellness_food_intake')
+    if (owner !== currentStorageUser()) return false
+    const next = updateFoodEntry(raw, id, record, expectedUpdatedAt)
+    if (!next) throw new Error('This food entry changed on another screen. Close this draft and reopen the latest entry.')
+    await dbMergeSet('wellness_food_intake', next, raw || {})
+    if (owner !== currentStorageUser()) return false
+    setFoods(prev => {
+      const current = { ...prev }
+      if (record) current[id] = record
+      else delete current[id]
+      return current
+    })
+    return true
+  }
+  const foodTexts = useCallback(day => mealEvidenceFromFood(foods, at => dayKeyOf(at) === day), [foods])
+
   useEffect(() => {
     if (!ready) return
     let alive = true
@@ -340,6 +378,7 @@ export function useMindWatch({
     const textsOn = (d) => [
       ...(checkins || []).filter(c => c.note && dayKeyOf(Date.parse(c.ts)) === d).map(c => ({ at: Date.parse(c.ts), text: c.note })),
       ...(episodes || []).filter(e => e.note && dayKeyOf(Date.parse(e.start)) === d).map(e => ({ at: Date.parse(e.start), text: e.note })),
+      ...foodTexts(d),
     ]
     const activeOn = (d) => (days[d] || []).some(t => t.hasRecord && !t.assumed)
       || (checkins || []).some(c => dayKeyOf(Date.parse(c.ts)) === d)
@@ -348,7 +387,7 @@ export function useMindWatch({
     if (meal) return meal
     const mealTitle = (t) => MEAL_SLOTS.some(sl => sl.word.test(String(t || '')))
     return repeatPatterns(days, { now, since: mind.since || now, answered: mind.answered, conditionsOn }).filter(p => !mealTitle(p.title))[0] || null
-  }, [mind, ready, planVer, today, episodes, checkins, effects, rules.askMissed, Math.floor(now / 600000)])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mind, ready, planVer, today, episodes, checkins, effects, foodTexts, rules.askMissed, Math.floor(now / 600000)])   // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── The read ─────────────────────────────────────────────────
   // What was planned and missed on each past day. Walks every repeating
@@ -638,7 +677,8 @@ export function useMindWatch({
     ...(checkins || []).filter(c => c.note && dayKeyOf(Date.parse(c.ts)) === d).map(c => ({ at: Date.parse(c.ts), text: c.note })),
     ...(episodes || []).filter(e => e.note && dayKeyOf(Date.parse(e.start)) === d).map(e => ({ at: Date.parse(e.start), text: e.note })),
     ...mealTexts(mind?.meals, d),
-  ], [checkins, episodes, mind?.meals])
+    ...foodTexts(d),
+  ], [checkins, episodes, mind?.meals, foodTexts])
   const careFx = useMemo(() => [...((effects && effects.length) ? effects : DEFAULT_EFFECTS)], [effects])
   const careWeek = useMemo(() => {
     const scheduledOn = scheduledRef.current
@@ -660,8 +700,8 @@ export function useMindWatch({
   const careMealSince = useCallback((ms) => {
     const items = careToday?.items || []
     if (items.some(t => t.done && !t.assumed && isMealTitle(t.title) && t.startMs >= ms - 15 * 60000)) return true
-    return careTexts(today).some(x => x.at >= ms && CARE_MEALS.some(sl => sl.said.test(x.text)))
-  }, [careToday, careTexts, today])
+    return foodTexts(today).some(x => x.at >= ms) || careTexts(today).some(x => x.at >= ms && CARE_MEALS.some(sl => sl.said.test(x.text)))
+  }, [careToday, careTexts, foodTexts, today])
   const careAside = useMemo(() => (careToday?.items ? easierDay(careToday.items.filter(t => !t.block), now).aside : []), [careToday, Math.floor(now / 600000)])   // eslint-disable-line react-hooks/exhaustive-deps
   const careRough = useMemo(() => roughStretch({ facts: careWeek.slice(-3), today, lastNight }), [careWeek, today, lastNight])
   const [careSnooze, setCareSnooze] = useState(0)
@@ -836,7 +876,7 @@ export function useMindWatch({
   }
 
   // Looking after you comes last: after every question Bloom is already asking.
-  if (!overlay && careAsk && !blocked) {
+  if (!overlay && careAsk && !blocked && !foodOpen) {
     const later = () => {
       // "Not yet" asks once more an hour on; the second time it is an answer.
       const again = `${careAsk.key}:later`
@@ -844,7 +884,10 @@ export function useMindWatch({
       setCareSnooze(Date.now() + 3600000)
     }
     if (careAsk.kind === 'eat') {
-      overlay = <EatSheet key={careAsk.key} ask={careAsk}
+      const pendingFoods = Object.values(foods || {}).filter(row => row.eatenAt == null && row.photoSource === 'camera' && Number.isFinite(row.photoAt) && row.slot === careAsk.slot && dayKeyOf(row.photoAt) === today)
+      const onePending = pendingFoods.length === 1 ? pendingFoods[0] : null
+      overlay = <EatSheet key={careAsk.key} ask={careAsk} pendingFood={onePending}
+        onFood={foods ? (what) => setFoodOpen({ id:onePending?.id || null, slot:careAsk.slot, initialName:saysNotYet(what) ? '' : what, askKey:careAsk.keys }) : null}
         onAte={(what) => {
           // "No" typed in the box is a no, not a meal.
           if (saysNotYet(what)) { later(); return }
@@ -925,7 +968,15 @@ export function useMindWatch({
     lb: mind.listenbrainz?.user || '', note: musicNote, sync: syncMusic,
     save: (lb) => saveMind(m => ({ ...m, listenbrainz: { user: lb } })),
   } : null
-  return { card, morningCard, overlay, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, lateFacts, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
+  const foodOverlay = foodOpen && foods ? <FoodLog initial={foods[foodOpen.id]} defaultSlot={foodOpen.slot} initialName={foodOpen.initialName}
+    entries={foods} onClose={() => setFoodOpen(null)} onRemove={(id, updatedAt) => saveFoodChange(id, null, updatedAt)}
+    onSave={async (record, updatedAt) => {
+      const saved = await saveFoodChange(record.id, record, updatedAt)
+      if (saved && record.eatenAt != null && foodOpen.askKey) markAnswered(foodOpen.askKey)
+      return saved
+    }} /> : null
+  const openFood = foods ? () => setFoodOpen({ slot: foodSlotFor(Date.now()) }) : null
+  return { card, morningCard, overlay:foodOverlay || overlay, openFood, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, lateFacts, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
 }
 
 // Open the card's own settings at one group ('ask' | 'night' | 'morning' |
@@ -974,7 +1025,7 @@ function AppAskSheet({ ask, before, onSave, onSkip, onLater, onNever }) {
 // about what it was are optional. The answer is kept as a note (care.js
 // addMeal), so the rest of Bloom counts the meal; nothing goes on the day.
 // Enter only closes the keyboard: the answer is the button you press.
-function EatSheet({ ask, onAte, onLater, onNever }) {
+function EatSheet({ ask, pendingFood, onFood, onAte, onLater, onNever }) {
   const [what, setWhat] = useState('')
   return (
     <div className="mind-scrim">
@@ -987,6 +1038,7 @@ function EatSheet({ ask, onAte, onLater, onNever }) {
           onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }} />
         <button type="button" className="rail-log" data-testid="eat-yes" onClick={() => onAte(what.trim())}>I ate</button>
         <div className="mind-links">
+          {onFood && <button type="button" className="mind-link" onClick={() => onFood(what.trim())}>{pendingFood ? `Review ${pendingFood.food}` : 'Add food details'}</button>}
           <button type="button" className="mind-link" data-testid="eat-later" onClick={onLater}>Not yet</button>
           <button type="button" className="mind-link" data-testid="eat-never" onClick={onNever}>Not today</button>
         </div>
