@@ -49,7 +49,7 @@ import {
   justWoke, dayKeyOf, shiftDay, atHour, fmtClock, fmtOffset, srcWord, clockOffsetMins,
 } from '../lib/sleep.js'
 import { normalizeMind, pruneMind, missedTasks, isStudy, lateArrivals, nextPrompt, promptAbout } from '../lib/mind.js'
-import { repeatPatterns } from '../lib/patterns.js'
+import { repeatPatterns, patternSnoozeKey } from '../lib/patterns.js'
 import { mealGaps, SLOTS as MEAL_SLOTS, isMealTitle } from '../lib/meals.js'
 import { walkName, loggedTitle } from '../lib/walkName.js'
 import { dayFacts, roughStretch, easierDay, careFor, carePushes, weekView, isHunger, MEALS as CARE_MEALS, hmText as careHm, saysNotYet, addMeal, mealTexts } from '../lib/care.js'
@@ -781,7 +781,7 @@ export function useMindWatch({
     overlay = <PatternSheet key={patternAsk.key} ask={patternAsk} today={today} checkInProps={checkInProps}
       onDid={() => { for (const m of patternAsk.misses) { const t = patternAsk.slot ? m.task : m; if (t) { try { markDone?.(t) } catch {} } } markAnswered(patternAsk.keys) }}
       onSave={moments => saveCheckIn(moments, { ...patternAsk, kind: 'pattern' })}
-      onLater={snooze} onNever={() => markAnswered([...patternAsk.keys, `pattern:${patternAsk.id}:off`])} />
+      onLater={() => markAnswered([patternSnoozeKey(patternAsk.id)])} onNever={() => markAnswered([...patternAsk.keys, `pattern:${patternAsk.id}:off`])} />
   }
   const moodOffer = `mood-offer:${today}`
   const activeMood = useRef(null)
