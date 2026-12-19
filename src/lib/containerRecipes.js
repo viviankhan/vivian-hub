@@ -94,7 +94,7 @@ export function recipeFill({ uid, date, hostId, recipe, hostStart, dayEntry, exi
     const have = existing.get(c.id)
     // A copy that's already there is used as it is; one you since changed or
     // ticked off means you've taken this day in hand, so Bloom leaves it.
-    if (have && (have.done || have.time || Number(have.durationMins) !== part.dur)) return null
+    if (have && (have.done || have.time || Number(have.durationMins) !== part.dur || have.text !== c.text || (have.cat || '') !== (c.cat || ''))) return null
     if (!have) adds.push(c)
     rows.push({ id: c.id, dur: part.dur, baseTime: null, title: part.text })
   }

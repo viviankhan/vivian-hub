@@ -5,6 +5,21 @@
 const EDIT_LOG = [
   {
     date: '2026-12-19',
+    summary: 'Read offered times from a screenshot and recover interrupted routine copies',
+    changes: [
+      'Ask can read a screenshot on your device and show possible meeting times for you to review before comparing your schedule.',
+      'If a repeating block is interrupted while copying its components, Bloom tries again when the connection returns without adding the same task twice.',
+    ],
+  },
+  {
+    date: '2026-12-19',
+    summary: 'Read an email photo into a Thought',
+    changes: [
+      'Tap Read photo text to review a draft subject and details read on your device. Edit the draft before pinning. Completing the Thought keeps the original and carries the approved text and photo into the dated task.',
+    ],
+  },
+  {
+    date: '2026-12-19',
     summary: 'Ask Bloom without making a plan',
     changes: [
       'Open Assistant and tap Ask to look up something you recorded. Bloom answers from your records on this device. It doesn’t send the question to the planning service, make a plan, or change your day.',

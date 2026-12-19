@@ -13,6 +13,7 @@ import { setItemReminders } from '../lib/notifications.js'
 import { bloomBurst } from '../lib/bloom.js'
 import { compressPhoto, savePhoto, savePhotos, deletePhoto, deletePhotos, photoIds, MAX_PHOTOS } from '../lib/photos.js'
 import { PhotoPicker, PhotoStrip } from './PhotoAttach.jsx'
+import { emailPhotoDraft } from '../lib/emailPhotoDraft.js'
 import AddItemModal from './AddItemModal.jsx'
 import InboxTasksPanel from './InboxTasksPanel.jsx'
 
@@ -144,6 +145,31 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
   const [pinMessage, setPinMessage] = useState('')
   const editVersions = useRef(new Map())
   const [draftPhotos, setDraftPhotos] = useState([])   // data URLs, until pinned
+  const [photoText, setPhotoText] = useState(null)
+  const [photoTextError, setPhotoTextError] = useState('')
+  const [readingPhoto, setReadingPhoto] = useState(false)
+  const photoReadId = useRef(0)
+  const changeDraftPhotos = photos => {
+    photoReadId.current += 1
+    setPhotoText(null); setPhotoTextError(''); setReadingPhoto(false)
+    setDraftPhotos(photos)
+  }
+  useEffect(() => () => { photoReadId.current += 1 }, [])
+  const readDraftPhoto = async () => {
+    const id = ++photoReadId.current
+    const photo = draftPhotos[0]
+    setPhotoText(null); setPhotoTextError(''); setReadingPhoto(true)
+    try {
+      const { readImageText } = await import('../lib/imageText.js')
+      const extracted = emailPhotoDraft(await readImageText(photo))
+      if (!extracted) throw new Error('No usable email text found. Try a closer crop or type the details.')
+      if (id === photoReadId.current) setPhotoText(extracted)
+    } catch (error) {
+      if (id === photoReadId.current) setPhotoTextError(error?.message || 'Could not read this photo.')
+    } finally {
+      if (id === photoReadId.current) setReadingPhoto(false)
+    }
+  }
   const [query, setQuery] = useState('')
   const [view, setView]   = useState('board')   // 'board' | 'list'
   const [sortDir, setSortDir] = useState('new')  // 'new' | 'old'
@@ -248,7 +274,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
     if (destination) note.folderId = destination.id
     persist([note, ...thoughtsRef.current])
     setPinMessage(destination ? `Pinned to ${destination.name || 'folder'}.` : 'Pinned to the board.')
-    setText(''); setDraftPhotos([]); setDraftFolder(null)
+    setText(''); changeDraftPhotos([]); setDraftFolder(null)
   }
 
   const deleteThought = (id) => {
@@ -453,7 +479,25 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
             {folders.map(f => <option key={f.id} value={f.id}>{f.name || 'Folder'}</option>)}
           </select>
         </label>}
-        <PhotoPicker photos={draftPhotos} onChange={setDraftPhotos} label="Choose photo" offerCamera />
+        <PhotoPicker photos={draftPhotos} onChange={changeDraftPhotos} label="Choose photo" offerCamera />
+        {draftPhotos.length > 0 && <div style={{ marginTop:8 }}>
+          <button type="button" className="photo-add" disabled={readingPhoto} onClick={readDraftPhoto}>
+            {readingPhoto ? 'Reading on this device…' : draftPhotos.length > 1 ? 'Read the first photo' : 'Read photo text'}
+          </button>
+          {photoTextError && <small role="alert" style={{ display:'block', marginTop:6 }}>{photoTextError}</small>}
+          {photoText !== null && <div style={{ marginTop:8, display:'grid', gap:6 }}>
+            <label htmlFor="thought-photo-text">Review text from the photo</label>
+            <textarea id="thought-photo-text" rows={5} value={photoText} onChange={e => setPhotoText(e.target.value)} />
+            <small>Check the subject and details before adding them to your draft.</small>
+            <div style={{ display:'flex', gap:8 }}>
+              <button type="button" disabled={!photoText.trim()} onClick={() => {
+                setText(now => [photoText.trim(), now.trim()].filter(Boolean).join('\n\n'))
+                setPhotoText(null)
+              }}>Use draft</button>
+              <button type="button" onClick={() => setPhotoText(null)}>Discard</button>
+            </div>
+          </div>}
+        </div>}
         {pinMessage && <small role="status">{pinMessage}</small>}
       </div>
 

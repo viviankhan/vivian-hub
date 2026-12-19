@@ -180,6 +180,28 @@ try {
   await page.getByRole('button', { name:'Get answer' }).click()
   await answer.getByText(/Checked on this device/).waitFor()
   ok('general record questions stay read-only', planCalls === 0)
+  const screenshot = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 1120; canvas.height = 340
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.fillStyle = '#111'; ctx.font = '38px sans-serif'
+    ctx.fillText('Proposed meeting slots', 48, 78)
+    ctx.fillText('2026-12-11 09:15 AM - 09:30 AM', 48, 157)
+    ctx.fillText('2026-12-11 10:00 AM - 10:30 AM', 48, 225)
+    return canvas.toDataURL('image/png').split(',')[1]
+  })
+  await page.getByTestId('ask-photo-input').setInputFiles({name:'synthetic-schedule.png', mimeType:'image/png', buffer:Buffer.from(screenshot,'base64')})
+  await page.getByRole('img',{ name:'Reference photo 1' }).waitFor()
+  await page.getByRole('button',{name:'Read dates on this device'}).click()
+  try { await page.getByText('Review the proposed times').waitFor({timeout:55000}) }
+  catch (e) { console.log('Fixture read result:', await page.getByText(/Couldn’t read the text|couldn’t identify complete|Reading the photo/).first().textContent({timeout:1000}).catch(()=>'no status')); throw e }
+  ok('real OCR returns both proposed slots for review, without asking the planner', await page.getByRole('listitem').filter({ hasText:'2026-12-11' }).count() === 2 && planCalls === 0)
+  await page.getByRole('button',{ name:'Use these times' }).click()
+  ok('suggestions still require confirmation before comparing', (await page.getByRole('textbox',{name:'Ask about your records'}).inputValue()).includes('10:30 AM') && !(await answer.getByText('Design review',{exact:true}).isVisible()))
+  await page.getByRole('button',{name:'Get answer'}).click()
+  await answer.getByText('Design review',{exact:true}).waitFor()
+  ok('reviewed screenshot times can be compared without changing any record', await answer.getByText('No overlap found in Bloom').isVisible() && table('commitments').length === 1 && planCalls === 0)
   await plan.click()
   ok('Plan still retains the original attachment', await page.getByAltText('Attached').isVisible())
   await queue.click()

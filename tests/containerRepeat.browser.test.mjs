@@ -19,6 +19,7 @@ const DAY = '2026-12-14'
 // ── stand-in Supabase (same shape as tests/offWork.browser.test.mjs) ──
 const db = { tables: {} }
 let denyLayout = false, writeBarrier = null
+let rejectSecondRepeatCopy = false, rejectedRepeatCopies = 0
 let holdList = false, failList = false
 let heldListReads = []
 let heldListStartedAt = 0
@@ -68,6 +69,10 @@ function restApi(req, res, url, body) {
     if (listing && holdList) { if (!heldListReads.length) heldListStartedAt=Date.now(); heldListReads.push(() => reply(200, filterRows(rows, url.searchParams))); return }
     if (listing && failList) return send(503, { code:'ZZ006',message:'Fixture did not load the container index' })
     return reply(200, filterRows(rows, url.searchParams))
+  }
+  if (rejectSecondRepeatCopy && name === 'commitments' && req.method === 'POST' && body?.id === copyId(DAY2, 'tpl-walk')) {
+    rejectedRepeatCopies++
+    return send(400, { code:'ZZ007', message:'Fixture rejected the second recipe copy' })
   }
   const partReq = name === 'kv_store' && (body?.key?.startsWith(CP) || url.searchParams.get('key')?.startsWith('eq.' + CP))
   if (partReq && writeBarrier && req.method === 'PATCH' && !req.casHeld) {
@@ -211,7 +216,13 @@ try {
   await ctx.close()
 
   // Day 2: open Bloom; both come back on their own, in order, unticked.
+  rejectSecondRepeatCopy = true
   ;({ ctx, page } = await open(DAY2))
+  await check('the interrupted copy leaves the first row and no saved layout', () =>
+    rejectedRepeatCopies === 1 && table('commitments').filter(c => c.date === DAY2).length === 1 && !dayLayout(DAY2))
+  rejectSecondRepeatCopy = false
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+
   await check('the next day gets both tasks again, once each', () =>
     table('commitments').filter(c => c.date === DAY2 && c.id === copyId(DAY2, 'tpl-brush')).length === 1 &&
     table('commitments').filter(c => c.date === DAY2 && c.id === copyId(DAY2, 'tpl-walk')).length === 1)
@@ -220,6 +231,14 @@ try {
   await check('the checklist comes back unticked', () => JSON.stringify((meta()[copyId(DAY2, 'tpl-brush')]?.subtasks || []).map(s => [s.text, s.done])) === '[["Floss",false],["Mouthwash",false]]')
   await check('the timeline shows them', async () => await page.locator(`[data-task-row="${copyId(DAY2, 'tpl-brush')}"]`).count() === 1 &&
     await page.locator(`[data-task-row="${copyId(DAY2, 'tpl-walk')}"]`).count() === 1)
+  await page.getByText('Calendar',{exact:true}).last().tap()
+  await page.locator('.cal-cell.today-cell').tap()
+  await check('Calendar shows the recovered component times', async () => {
+    const rows = page.locator('.cal-task-row')
+    return /8:00 AM/.test(await rows.filter({hasText:'Brush teeth'}).first().innerText()) &&
+      /8:10 AM/.test(await rows.filter({hasText:'Walk Prince'}).first().innerText())
+  })
+  await page.getByText('Timeline',{exact:true}).last().tap()
   await page.reload({ waitUntil:'networkidle' })
   await new Promise(r => setTimeout(r, 1500))
   ok('opening again does not add them twice', table('commitments').filter(c => c.date === DAY2).length === 2)
@@ -235,6 +254,21 @@ try {
   ;({ ctx, page } = await open(DAY3))
   await check('day 3 gets only Brush teeth', () => table('commitments').filter(c => c.date === DAY3).map(c => c.text).join('|') === 'Brush teeth' &&
     JSON.stringify(dayLayout(DAY3)?.parts?.map(p => p.start)) === '[480]')
+  await ctx.close()
+
+  // A copy with an exact stable ID can also be an existing edited task.
+  // Reconnect must not attach or overwrite it.
+  const DAY4 = '2026-12-17'
+  const edited = { id:copyId(DAY4, 'tpl-brush'), user_id:UID, date:DAY4, time:'07:30:00', duration_mins:10, text:'A manually moved task', cat:'personal', done:false }
+  table('commitments').push(edited)
+  ;({ ctx, page } = await open(DAY4))
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await page.waitForLoadState('networkidle')
+  await page.reload({ waitUntil:'networkidle' })
+  await check('manually moved component stays separate after reconnect and reload', () => {
+    const rows = table('commitments').filter(c => c.date === DAY4)
+    return !dayLayout(DAY4) && rows.length === 1 && rows[0].time === edited.time && rows[0].text === edited.text
+  })
   await ctx.close()
 } catch (e) {
   fail++; failures.push('threw: ' + (e?.stack || e)); console.log('  FAIL threw', e?.stack || e)

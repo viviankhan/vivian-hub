@@ -2352,34 +2352,71 @@ export default function App() {
   // on and has nothing saved for its components yet, copy the kept tasks onto
   // the day and save their order, the same as arranging them by hand. A day
   // you already arranged or cleared is left as it is.
-  const recipeTried = useRef(new Set())
+  const recipeTried = useRef(new Map())
+  const recipePending = useRef(new Set())
+  const recipeEpoch = useRef(0)
+  const [recipeRetry, setRecipeRetry] = useState(0)
   useEffect(() => {
-    if (loading || !containerRecipes || !containerPartRows) return
+    const retry = () => {
+      recipeEpoch.current++
+      setRecipeRetry(n => n + 1)
+    }
+    window.addEventListener('online', retry)
+    window.addEventListener('bloom-sync-flushed', retry)
+    return () => {
+      window.removeEventListener('online', retry)
+      window.removeEventListener('bloom-sync-flushed', retry)
+    }
+  }, [])
+  useEffect(() => {
+    if (loading || !containerRecipes || !containerPartRows || !isOnline() || pendingCount() || recipePending.current.size) return
     const uid = currentStorageUser()
     if (!uid) return
     const date = todayStr()
+    const epoch = recipeEpoch.current
     let removed = []
     try { removed = JSON.parse(localStorage.getItem('vivian_deleted_' + date) || '[]') || [] } catch {}
     const occs = recurringOccurrencesForDate(recurringTasksEnriched, date, scheduleExceptions)
     const day = containerDayFor(date)
-    const existing = new Map(commitments.filter(c => c.date === date).map(c => [c.id, c]))
+    const key = containerPartKey(date)
+    const existing = new Map(commitments.filter(c => c.date === date)
+      .map(c => [c.id, { ...c, done: c.done || completions[c.id] === true }]))
     for (const [hostId, recipe] of Object.entries(containerRecipes)) {
       const tag = uid + ':' + date + ':' + hostId
-      if (recipeTried.current.has(tag)) continue
+      if (recipePending.current.has(tag) || recipeTried.current.get(tag) === epoch) continue
       const occ = occs.find(o => o.id === hostId)
       if (!occ || !occ.block || removed.includes(hostId)) continue
-      recipeTried.current.add(tag)
       const plan = recipeFill({ uid, date, hostId, recipe, hostStart: day.hostStarts?.[hostId],
-        dayEntry: containerPartRows[containerPartKey(date)]?.value?.blocks?.[hostId], existing })
+        dayEntry: containerPartRows[key]?.value?.blocks?.[hostId], existing })
       if (!plan) continue
+      recipeTried.current.set(tag, epoch)
+      recipePending.current.add(tag)
+      const recipeStamp = JSON.stringify(recipe)
+      const stillValid = () => {
+        const snap = containerPartsRef.current
+        let skipped = false
+        try { skipped = (JSON.parse(localStorage.getItem('vivian_deleted_' + date) || '[]') || []).includes(hostId) } catch {}
+        return partsMounted.current && currentStorageUser() === uid && todayStr() === date &&
+          isOnline() && !pendingCount() && !skipped && snap?.owner === uid && snap.rows &&
+          !snap.rows[key]?.value?.blocks?.[hostId] && !pendingParts.current.has(uid + ':' + key) &&
+          JSON.stringify(recipesRef.current?.[hostId]) === recipeStamp
+      }
       void (async () => {
-        for (const c of plan.adds) {
-          if (!await addCommitment(c, { silent:true, noUndo:true, quietError:true })) return
+        try {
+          for (const c of plan.adds) {
+            if (!stillValid() || !await addCommitment(c, { silent:true, noUndo:true, quietError:true })) return
+          }
+          if (stillValid()) await saveContainerParts(date, hostId, plan.layout, null)
+        } finally {
+          recipePending.current.delete(tag)
+          // Re-read the latest layout before filling a second block. The
+          // epoch also lets a reconnect that arrived mid-save retry this one.
+          if (partsMounted.current) setRecipeRetry(n => n + 1)
         }
-        await saveContainerParts(date, hostId, plan.layout, null)
       })()
+      break
     }
-  }, [loading, containerRecipes, containerPartRows, commitments, recurringTasksEnriched, scheduleExceptions, containerDayFor, addCommitment, saveContainerParts])
+  }, [loading, containerRecipes, containerPartRows, commitments, completions, recurringTasksEnriched, scheduleExceptions, containerDayFor, addCommitment, saveContainerParts, recipeRetry])
 
   // ── Imported-event adoptions ─────────────────────────────────
   // "Add to my schedule" copies a read-only imported event into a real

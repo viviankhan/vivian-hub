@@ -28,6 +28,7 @@ import {
 import { trackingEnabled, setTracking } from '../lib/visits.js'
 import { isRecallQuestion, answerRecall, isLogOfPast } from '../lib/recall.js'
 import { isAvailabilityQuestion, offeredWindows, compareOfferedWindows, availabilityHint } from '../lib/assistantAvailability.js'
+import { extractAvailabilityOptions } from '../lib/availabilityFromPhoto.js'
 import { gatherRecallData } from '../lib/recallData.js'
 import { PhotoStrip } from './PhotoAttach.jsx'
 
@@ -588,6 +589,9 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
   const [command, setCommand] = useState('')
   const [question, setQuestion] = useState('')
   const [askPhotos, setAskPhotos] = useState([])
+  const [scan, setScan] = useState(null)
+  const scanNonce = useRef(0)
+  const askPhotoInput = useRef(null)
   const [err, setErr]         = useState('')
   const [justQueued, setJustQueued] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
@@ -716,7 +720,43 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
     finally { setTurningOn(false) }
   }
 
+  const chooseAskPhoto = async file => {
+    if (!file) return
+    const run = ++scanNonce.current
+    setScan({ pending:true, message:'Preparing the photo…' })
+    try {
+      const url = await compressImage(file, { maxDim:2400, quality:0.91 })
+      if (run !== scanNonce.current) return
+      if (!url) throw new Error('Unreadable image')
+      setAskPhotos([{ id:'ask-photo-' + run, url }])
+      setScan(null)
+    } catch {
+      if (run === scanNonce.current) setScan({ message:'Couldn’t open that photo. Try another image or paste the times.' })
+    }
+  }
+  const scanOffers = async () => {
+    if (!askPhotos.length || scan?.pending) return
+    const run = ++scanNonce.current
+    setScan({ pending:true, message:'Reading the photo on this device…' })
+    try {
+      const { readImageText } = await import('../lib/imageText.js')
+      const texts = []
+      for (const p of askPhotos.slice(0, 3)) {
+        if (run !== scanNonce.current) return
+        texts.push(await readImageText(p.url))
+      }
+      if (run !== scanNonce.current) return
+      const raw = texts.join('\n').trim()
+      const result = extractAvailabilityOptions(raw)
+      setScan({ raw, ...result })
+    } catch {
+      if (run === scanNonce.current) setScan({ message:'Couldn’t read the text on this device. Try a sharper screenshot or paste the offered times.' })
+    }
+  }
+
   const openInAsk = (q, attached = []) => {
+    scanNonce.current++
+    setScan(null)
     setAskPhotos(attached)
     setView('ask')
     askPlace(q)
@@ -793,11 +833,40 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
                   background: question.trim() && !answer?.pending ? 'var(--forest)' : '#E1E1E6',
                   color: question.trim() && !answer?.pending ? 'var(--green-light)' : 'var(--muted)', font:'inherit', fontWeight:700 }}>Get answer</button>
             </form>
+            <div style={{ marginBottom:12, display:'flex', gap:8, flexWrap:'wrap' }}>
+              <input type="file" accept="image/*" hidden ref={askPhotoInput} data-testid="ask-photo-input"
+                onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; chooseAskPhoto(file) }} />
+              <button type="button" style={small} onClick={() => askPhotoInput.current?.click()}>{askPhotos.length ? 'Change screenshot' : 'Add a screenshot'}</button>
+              {askPhotos.length > 0 && <>
+                <button type="button" style={small} onClick={scanOffers} disabled={scan?.pending}>Read dates on this device</button>
+                <button type="button" style={small} onClick={() => { scanNonce.current++; setAskPhotos([]); setScan(null) }}>Remove photo</button>
+              </>}
+            </div>
             {askPhotos.length > 0 && <div style={{ marginBottom:12 }}>
-              <div style={{ fontSize:12 }}>Photo for reference only. Ask doesn’t read text from photos.</div>
               <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginTop:6 }}>
                 {askPhotos.map((p, i) => <img key={p.id || i} src={p.url} alt={`Reference photo ${i + 1}`} style={{ maxWidth:'100%', width:140, objectFit:'contain' }} />)}
               </div>
+            </div>}
+            {scan?.message && <p role="status">{scan.message}</p>}
+            {scan && !scan.pending && !scan.message && <div style={{ marginBottom:12, padding:12, borderRadius:12, background:'white', border:'1px solid var(--border)' }}>
+              {scan.lines.length ? <>
+                <div style={{ fontWeight:700 }}>Review the proposed times</div>
+                <p style={{ margin:'6px 0', fontSize:13 }}>
+                  {scan.guessedYear ? 'The image didn’t show a year for every date. Check the suggested years and time zone.' : 'Check the dates and time zone before comparing.'}
+                </p>
+                <ul style={{ margin:'6px 0', paddingLeft:20 }}>
+                  {scan.lines.map(option => <li key={option}>{option}</li>)}
+                </ul>
+                <button type="button" style={small} onClick={() => {
+                  setQuestion(scan.lines.join('\n')); document.getElementById('assistant-question')?.focus()
+                }}>Use these times</button>
+              </> : <p style={{ fontSize:13 }}>
+                {scan.hasZone ? 'The screenshot names a time zone. Convert the options to your device’s time zone before comparing.' : 'I couldn’t identify complete date and time ranges. Check the text and paste the options you want to compare.'}
+              </p>}
+              {!!scan.raw && <details style={{ marginTop:8, fontSize:13 }}>
+                <summary>Show text read from photo</summary>
+                <pre style={{ whiteSpace:'pre-wrap', overflowWrap:'anywhere', font:'inherit' }}>{scan.raw}</pre>
+              </details>}
             </div>}
             {answer && (
               <div data-testid="assistant-place-answer" aria-live="polite" style={{ background:'white', border:'1px solid var(--border)', borderRadius:14, padding:'12px 14px', marginBottom:12 }}>
