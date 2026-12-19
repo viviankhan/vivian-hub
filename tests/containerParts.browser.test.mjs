@@ -455,6 +455,7 @@ try {
   await pickMode(cp, true)
   await cp.getByTestId('saved-new').tap()
   await cp.getByPlaceholder('Name this task').fill('Saved practice')
+  await cp.getByText('Add duration', {exact:true}).tap()
   await cp.getByPlaceholder(/Or type a duration/).fill('13')
   await cb('Add to Saved tasks').tap()
   const savedPractice = cp.getByTestId('saved-row').filter({hasText:'Saved practice'})

@@ -13,7 +13,7 @@ import TaskSchedule from './TaskSchedule.jsx'
 import { Icon, InlineIcon } from './IconPicker.jsx'
 import SavedTasks from './SavedTasks.jsx'
 import { publishInsightExclusions } from '../lib/insightSchedule.js'
-import { useInboxTasks, inboxActions, publishTakenOff, takenOffEntry } from '../lib/inboxTasks.js'
+import { useInboxTasks, inboxActions, publishTakenOff, takenOffEntry, takenOffCopyId } from '../lib/inboxTasks.js'
 import { iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
 import { bloomBurst } from '../lib/bloom.js'
 import AddItemModal from './AddItemModal.jsx'
@@ -2101,14 +2101,24 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
     putBack: (e) => e && keepOff(e),
     schedule: async (e, changes = {}) => {
       if (!e) return false
-      if ((!changes.date || changes.date === e.takenOff.date) && !changes.time) { keepOff(e); return true }
-      if (!addCommitment) return false
-      const saved = await addCommitment({ id: 'c-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-        text: String(e.text || 'Task').replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)\s*(?:—\s*)?/i, '').trim(),
-        date: changes.date || e.takenOff.date, time: changes.time || null, durationMins: changes.durationMins || e.durationMins || null,
-        cat: e.cat || null, color: e.color || null, icon: e.icon || null, block: e.block, done: false, createdAt: new Date().toISOString() }, { quietError: true })
+      if (!changes.editorPlacement && (!changes.date || changes.date === e.takenOff.date) && !changes.time) { keepOff(e); return true }
+      if (!addCommitment || (todos || {})[`${e.takenOff.date}_${e.taskId}`]) return false
+      const id = takenOffCopyId(e)
+      if ((commitments || []).some(c => c.id === id)) return false
+      // The deterministic detached ID hides only the source occurrence.
+      // Removing the replacement with normal Undo makes the occurrence
+      // available again; no series, saved template, or original is rewritten.
+      const { editorPlacement, ...draft } = changes
+      const saved = await addCommitment({
+        ...(editorPlacement ? draft : {}),
+        id, text: editorPlacement ? draft.text : stripTimePrefix(e.text || 'Task'),
+        date: draft.date || e.takenOff.date, time: draft.time || null,
+        durationMins: editorPlacement ? draft.durationMins : (draft.durationMins || e.durationMins || null),
+        cat: editorPlacement ? draft.cat : e.cat || null,
+        color: editorPlacement ? draft.color : e.color || null, icon: editorPlacement ? draft.icon : e.icon || null,
+        block: editorPlacement ? draft.block : e.block, done: false, createdAt: new Date().toISOString(),
+      }, { quietError: true })
       if (!saved) return false
-      dismissOff(e.taskId)
       return true
     },
     done: (e) => e && syncToggle && syncToggle(e.taskId, e.text, e.cat, e.takenOff.date, true),
@@ -6045,22 +6055,13 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
         unscheduled={componentMode !== 'saved' && isToday ? anytimeTasks.filter(t => t.isCommitment && !effectiveDone(t)) : []}
         afterWork={componentMode !== 'saved' && isToday ? parkedToday.filter(c => !c.done) : []}
         onPlaceTemplate={handleAdd}
-        onSchedule={(t, changes) => {
-          updateCommitment?.(t.id, { ...changes, ...(t.parked ? { parked: null } : {}) })
-          if (viewDate !== changes.date) setViewDate(changes.date)
-        }}
         inbox={componentMode === 'saved' ? [] : inboxTasks}
         onOpenExisting={task => {
           if (!(commitments || []).some(c => c.id === task.id)) return false
           openTask({ ...task, isCommitment: true })
           return true
         }}
-        onScheduleInbox={async (t, changes) => {
-          if (!await inboxActions().schedule(t.id, changes)) return false
-          if (viewDate !== changes.date) setViewDate(changes.date)
-          return true
-        }}
-        onInboxDone={(t) => inboxActions().done?.(t)} />}
+        onInboxSaved={draft => revealSavedDate(draft.date, draft.id)} />}
       {journalOpen && <Journal onClose={()=>setJournalOpen(false)} />}
       {aiToast && (
         <div className="aq-toast" role="status">
