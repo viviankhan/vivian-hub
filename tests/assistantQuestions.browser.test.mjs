@@ -1,0 +1,194 @@
+// Real Assistant opened from Today, with synthetic records and a fake Supabase account.
+import { chromium } from 'playwright'
+import http from 'node:http'
+import { readFileSync, existsSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { extname, join, normalize } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const REPO = fileURLToPath(new URL('..', import.meta.url))
+const DIST = join(REPO, 'dist-assistant-questions')
+const PORT = 4692
+const ORIGIN = `http://localhost:${PORT}`
+const BASE = '/bloom/'
+const UID = '00000000-0000-4000-8000-0000000000ab'
+const EMAIL = 'fixture@example.com'
+const DAY = '2026-12-10'
+
+execFileSync('npx', ['vite', 'build', '--outDir', 'dist-assistant-questions', '--logLevel', 'error'], {
+  cwd: REPO, stdio: 'inherit',
+  env: { ...process.env, GITHUB_REPOSITORY: '', VITE_SUPABASE_URL: ORIGIN, VITE_SUPABASE_ANON_KEY: 'anon-key' },
+})
+
+// ── stand-in Supabase (same shape as tests/offWork.browser.test.mjs) ──
+const db = { tables: {} }; let planCalls = 0
+const PK = { kv_store: ['key'], task_completions: ['storage_key'], scheduled_pushes: ['device_id', 'tag'] }
+const table = t => (db.tables[t] ||= [])
+const b64u = o => Buffer.from(JSON.stringify(o)).toString('base64url')
+const exp = Math.floor(Date.UTC(2030, 0, 1) / 1000)
+const user = { id: UID, aud: 'authenticated', role: 'authenticated', email: EMAIL, app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' }
+const session = { access_token: `${b64u({ alg: 'HS256', typ: 'JWT' })}.${b64u({ sub: UID, aud: 'authenticated', role: 'authenticated', email: EMAIL, iat: exp - 3600, exp })}.sig`,
+  token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'refresh-1', user }
+function filterRows(rows, params) {
+  let out = rows
+  for (const [k, v] of params) {
+    if (['select', 'order', 'limit', 'offset', 'on_conflict', 'columns'].includes(k)) continue
+    const m = /^(eq|in|is|not\.is|gt|gte|lt|lte)\.(.*)$/s.exec(v)
+    if (!m) continue
+    const [, op, raw] = m
+    if (op === 'eq') out = out.filter(r => String(r[k]) === raw)
+    else if (op === 'in') { const set = raw.replace(/^\(|\)$/g, '').split(',').map(s => s.replace(/^"|"$/g, '')); out = out.filter(r => set.includes(String(r[k]))) }
+    else if (op === 'is') out = out.filter(r => (r[k] ?? null) === (raw === 'null' ? null : raw === 'true'))
+    else if (op === 'not.is') out = out.filter(r => (r[k] ?? null) !== null)
+    else if (op === 'gt') out = out.filter(r => String(r[k]) > raw)
+    else if (op === 'gte') out = out.filter(r => String(r[k]) >= raw)
+    else if (op === 'lt') out = out.filter(r => String(r[k]) < raw)
+    else if (op === 'lte') out = out.filter(r => String(r[k]) <= raw)
+  }
+  return out
+}
+function restApi(req, res, url, body) {
+  const name = url.pathname.split('/')[3]
+  const send = (status, payload) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Content-Range': '0-0/*' }); res.end(payload === undefined ? '' : JSON.stringify(payload)) }
+  const wantsObject = (req.headers.accept || '').includes('vnd.pgrst.object')
+  const returns = (req.headers.prefer || '').includes('return=representation')
+  const reply = (status, rows) => {
+    if (!returns && req.method !== 'GET') return send(status)
+    if (wantsObject) return rows.length === 1 ? send(status, rows[0]) : send(406, { code: 'PGRST116', message: 'JSON object requested, multiple (or no) rows returned' })
+    return send(status, rows)
+  }
+  const rows = table(name)
+  const pk = PK[name] || ['id']
+  if (req.method === 'GET') return reply(200, filterRows(rows, url.searchParams))
+  if (req.method === 'POST') {
+    const list = Array.isArray(body) ? body : [body]
+    const out = []
+    for (const r of list) {
+      const i = rows.findIndex(x => pk.every(k => x[k] === r[k]))
+      if (i >= 0) { rows[i] = { ...rows[i], ...r }; out.push(rows[i]) } else { rows.push({ ...r }); out.push(r) }
+    }
+    return reply(201, out)
+  }
+  if ((req.method === 'PATCH' || req.method === 'POST') && name === 'commitments' && process.env.TRACE_TIMES) console.log('  (write)', url.searchParams.toString(), JSON.stringify(body))
+  if (req.method === 'PATCH') { const hits = filterRows(rows, url.searchParams); hits.forEach(r => Object.assign(r, body)); return reply(200, hits) }
+  if (req.method === 'DELETE') { const doomed = new Set(filterRows(rows, url.searchParams)); db.tables[name] = rows.filter(r => !doomed.has(r)); return send(204) }
+  send(405, {})
+}
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' }
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, ORIGIN)
+  let raw = ''
+  req.on('data', c => { raw += c })
+  req.on('end', () => {
+    let body = null
+    try { body = raw ? JSON.parse(raw) : null } catch {}
+    const json = (status, payload) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(payload)) }
+    const p = url.pathname
+    if (p === '/functions/v1/parse-event') { planCalls++; return json(200, { summary: 'Example plan', actions: [] }) }
+    if (p.startsWith('/functions/v1/')) return json(404, {})
+    if (p === '/auth/v1/user') return json(200, user)
+    if (p === '/auth/v1/token') return json(200, session)
+    if (p.startsWith('/auth/v1/')) return json(200, { name: 'GoTrue' })
+    if (p.startsWith('/rest/v1/')) return restApi(req, res, url, body)
+    if (p.startsWith('/storage/v1/')) return json(200, [])
+    if (p === BASE + '__seed') { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<!doctype html><title>seed</title>') }
+    if (!p.startsWith(BASE)) { res.writeHead(404); return res.end() }
+    const rel = decodeURIComponent(p.slice(BASE.length)) || 'index.html'
+    const file = normalize(join(DIST, rel))
+    if (!file.startsWith(DIST) || !existsSync(file) || !extname(file)) { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end(readFileSync(join(DIST, 'index.html'))) }
+    res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream' })
+    res.end(readFileSync(file))
+  })
+})
+await new Promise(r => server.listen(PORT, r))
+
+let pass = 0, fail = 0
+const failures = []
+const ok = (n, c, x = '') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; failures.push(n); console.log('  FAIL', n, x) } }
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, args: ['--no-sandbox'] } : {})
+const errors = []
+
+
+const at = (h, m, sec=0) => new Date(2026, 11, 10, h, m, sec)
+const tick = at(14, 7, 10)
+const seed = signals => ({
+  commitments: [{ id: 'meeting', user_id: UID, date:'2026-12-11', text:'Design review', time:'09:00', duration_mins:60 }],
+  kv_store: [{ user_id:UID, key:'wellness_mind', value: {
+    since:at(0,0).getTime() - 86400000, rules:{ morning:false, goodnight:false, care:false, askCheckins:false, askMissed:false, askLateNights:false, askBody:false },
+  } }],
+})
+async function open(signals) {
+  db.tables = seed(signals)
+  const ctx = await browser.newContext({ viewport:{ width:390, height:844 }, isMobile:true, hasTouch:true, serviceWorkers:'block' })
+  await ctx.route('**/*', r => r.request().url().startsWith(ORIGIN + '/') ? r.continue() : r.abort())
+  const page = await ctx.newPage()
+  page.on('pageerror', e => errors.push(String(e)))
+  await page.clock.install({ time:tick })
+  await page.goto(ORIGIN + BASE + '__seed')
+  await page.evaluate(async ({ session, UID, EMAIL }) => {
+    localStorage.setItem('sb-localhost-auth-token', JSON.stringify(session))
+    localStorage.setItem('bloom_last_account', JSON.stringify({ id: UID, email: EMAIL, at: Date.now() }))
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.open('bloom-assistant-queue', 1)
+      request.onupgradeneeded = () => request.result.createObjectStore('items', { keyPath:'id' })
+      request.onerror = () => reject(request.error)
+      request.onsuccess = () => {
+        const tx = request.result.transaction('items', 'readwrite')
+        tx.objectStore('items').put({ id:'failed-question', createdAt:Date.now(), today:'2026-12-10',
+          command:'What’s my availability?', status:'error', error:'No action',
+          photos:[{ id:'fixture-photo', url:'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7' }] })
+        tx.oncomplete = () => { request.result.close(); resolve() }
+        tx.onerror = () => reject(tx.error)
+      }
+    })
+  }, { session, UID, EMAIL })
+  await page.goto(ORIGIN + BASE)
+  await page.waitForSelector('#root > *')
+  await page.waitForLoadState('networkidle')
+  return { ctx, page }
+}
+
+try {
+  const { ctx, page } = await open([])
+  await page.getByTestId('fab-more').click()
+  await page.getByRole('button', { name:/AI assistant/ }).click()
+  const plan = page.getByRole('button', { name:'Plan', exact:true })
+  const ask = page.getByRole('button', { name:'Ask', exact:true })
+  const queue = page.getByTestId('assistant-queue-tab')
+  const answer = page.getByTestId('assistant-place-answer')
+  await page.getByRole('textbox', { name:'Plan a task or event' }).fill('Add a test task')
+  await queue.click()
+  await page.getByRole('button', { name:'Open in Ask' }).click()
+  await answer.getByText(/Paste the offered times/).waitFor()
+  ok('original failed availability question opens in Ask with reference image', await page.getByRole('img', { name:'Reference photo 1' }).isVisible())
+  ok('opening Ask never retries the planning request', planCalls === 0)
+  await page.getByRole('textbox', { name:'Ask about your records' }).fill('2026-12-11 9:15 AM – 9:30 AM\n2026-12-11 10:00 AM – 10:30 AM')
+  await page.getByRole('button', { name:'Get answer' }).click()
+  await answer.getByText('Design review', { exact:true }).waitFor()
+  ok('checks two proposed windows with correct adjacent boundary', await answer.getByText('No overlap found in Bloom').isVisible())
+  ok('availability makes no plan or data change', planCalls === 0 && table('commitments').length === 1)
+  await plan.click()
+  ok('switching tabs keeps the Plan draft separate', await page.getByRole('textbox', { name:'Plan a task or event' }).inputValue() === 'Add a test task')
+  const gif = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64')
+  await page.locator('input[type=file][accept="image/*"]').last().setInputFiles({ name:'email.gif', mimeType:'image/gif', buffer:gif })
+  await page.getByAltText('Attached').waitFor()
+  await page.getByRole('textbox', { name:'Plan a task or event' }).fill('What’s my availability?')
+  await page.getByRole('button', { name:'Plan it', exact:true }).click()
+  await answer.getByText(/Paste the offered times/).waitFor()
+  ok('new photo availability request routes to Ask without invoking planner', await ask.getAttribute('aria-pressed') === 'true' && planCalls === 0)
+  await page.getByRole('textbox', { name:'Ask about your records' }).fill('How did jogging feel yesterday?')
+  await page.getByRole('button', { name:'Get answer' }).click()
+  await answer.getByText(/Checked on this device/).waitFor()
+  ok('general record questions stay read-only', planCalls === 0)
+  await plan.click()
+  ok('Plan still retains the original attachment', await page.getByAltText('Attached').isVisible())
+  await queue.click()
+  ok('original failed screenshot is not deleted or duplicated', await page.getByTestId('assistant-queue-item').count() === 1)
+  ok('no page exceptions', errors.length === 0, errors.join(' '))
+  await ctx.close()
+} finally {
+  await browser.close()
+  await new Promise(r => server.close(r))
+}
+console.log(`\n${pass} passed, ${fail} failed`)
+if (fail) process.exitCode = 1

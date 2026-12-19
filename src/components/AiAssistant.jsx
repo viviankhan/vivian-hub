@@ -27,6 +27,7 @@ import {
 } from '../lib/assistantQueue.js'
 import { trackingEnabled, setTracking } from '../lib/visits.js'
 import { isRecallQuestion, answerRecall, isLogOfPast } from '../lib/recall.js'
+import { isAvailabilityQuestion, offeredWindows, compareOfferedWindows, availabilityHint } from '../lib/assistantAvailability.js'
 import { gatherRecallData } from '../lib/recallData.js'
 import { PhotoStrip } from './PhotoAttach.jsx'
 
@@ -497,9 +498,10 @@ function ActionCard({ a, categories, titleOf, onEdit, onRemove }) {
 
 // One request in the queue: what you sent, where it's at, and — once read —
 // its suggestions, each editable, with Accept and Delete for the lot.
-function QueueItem({ item, categories, titleOf, onAccept }) {
+function QueueItem({ item, categories, titleOf, onAccept, onAsk }) {
   const [editingIdx, setEditingIdx] = useState(null)
   const [open, setOpen] = useState(true)
+  const availabilityQuestion = isAvailabilityQuestion(item.command)
   const plan = item.plan || { summary: '', actions: [] }
   const actions = plan.actions || []
   const undated = actions.filter(a => a && a.needsDate).length
@@ -539,10 +541,10 @@ function QueueItem({ item, categories, titleOf, onAccept }) {
       )}
 
       {item.status === STATUS.ERROR && (<>
-        <div style={{ fontSize:12, color:'#B42318', background:'#FEF3F2', border:'1px solid #FECDCA', borderRadius:10, padding:'8px 11px', marginTop:10, lineHeight:1.45 }}>{item.error}</div>
+        <div style={{ fontSize:12, color:'#B42318', background:'#FEF3F2', border:'1px solid #FECDCA', borderRadius:10, padding:'8px 11px', marginTop:10, lineHeight:1.45 }}>{availabilityQuestion ? 'This is a question, not a change to your plan.' : item.error}</div>
         <div style={{ display:'flex', gap:6, justifyContent:'flex-end', marginTop:8 }}>
           <button type="button" onClick={() => removeItem(item.id)} style={{ ...small, color:'#B42318' }}>Delete</button>
-          <button type="button" onClick={() => retry(item.id)} style={{ ...small, color:'var(--forest)' }}>Try again</button>
+          <button type="button" onClick={() => availabilityQuestion ? onAsk(item) : retry(item.id)} style={{ ...small, color:'var(--forest)' }}>{availabilityQuestion ? 'Open in Ask' : 'Try again'}</button>
         </div>
       </>)}
 
@@ -580,10 +582,12 @@ function QueueItem({ item, categories, titleOf, onAccept }) {
   )
 }
 
-export default function AiAssistant({ categories = [], tasks = [], onApply, onClose, onView, initialView = 'new' }) {
+export default function AiAssistant({ categories = [], tasks = [], onApply, onClose, onView, busyForDay, initialView = 'new' }) {
   const items = useAssistantQueue()
-  const [view, setView]       = useState(initialView === 'queue' ? 'queue' : 'new')
+  const [view, setView]       = useState(['queue', 'ask'].includes(initialView) ? initialView : 'new')
   const [command, setCommand] = useState('')
+  const [question, setQuestion] = useState('')
+  const [askPhotos, setAskPhotos] = useState([])
   const [err, setErr]         = useState('')
   const [justQueued, setJustQueued] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
@@ -690,6 +694,15 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
   const askPlace = async (q) => {
     setAnswer({ q, text: 'Looking…', pending: true })
     try {
+      const windows = offeredWindows(q)
+      if (isAvailabilityQuestion(q) || windows) {
+        if (!windows) { setAnswer({ q, text: availabilityHint }); return }
+        if (!busyForDay) { setAnswer({ q, text: 'I couldn’t read your Bloom schedule.' }); return }
+        setAnswer({ q, text: 'Here’s how the offered times compare with Bloom.',
+          items: compareOfferedWindows(windows, busyForDay),
+          note: 'Based on the timed plan and calendars loaded in Bloom. It can’t confirm outside calendars or travel time.' })
+        return
+      }
       const a = answerRecall(q, await gatherRecallData(), Date.now())
       setAnswer({ q, ...a })
     } catch (e) {
@@ -703,12 +716,23 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
     finally { setTurningOn(false) }
   }
 
+  const openInAsk = (q, attached = []) => {
+    setAskPhotos(attached)
+    setView('ask')
+    askPlace(q)
+  }
+
   const plated = () => {
     if (!canPlan || preparing) return
+    if (isAvailabilityQuestion(command)) {
+      // A question with a photo is still not a request to change the plan.
+      openInAsk(command.trim(), photos)
+      return
+    }
     // A question about your own life is answered right here, from what's on
     // this device. Anything else is planned as usual.
     if (!photos.length && !docs.length && isRecallQuestion(command)) {
-      askPlace(command.trim()); setCommand(''); setErr('')
+      openInAsk(command.trim()); setCommand(''); setErr('')
       return
     }
     enqueue({ command: command.trim(), photos, docs })
@@ -739,22 +763,44 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
             <button onClick={onClose} aria-label="Close"
               style={{ width:32, height:32, borderRadius:'50%', border:'none', background:'rgba(255,255,255,.4)', color:'#17313f', fontSize:15, cursor:'pointer' }}>✕</button>
           </div>
-          <div style={{ fontSize:20, fontWeight:800, color:'#17313f', marginTop:8, fontFamily:'DM Sans,sans-serif' }}><InlineIcon id="sparkles" /> Tell me what to do</div>
+          <div style={{ fontSize:20, fontWeight:800, color:'#17313f', marginTop:8, fontFamily:'DM Sans,sans-serif' }}><InlineIcon id="sparkles" /> Assistant</div>
           <div style={{ fontSize:12.5, color:'rgba(0,0,0,.62)', marginTop:4, lineHeight:1.5 }}>
-            Add a task, paste an event, add a photo of one, attach a syllabus or agenda (PDF or Word), give an instruction about your existing tasks, or ask about your days (“How did jogging feel?”, “Did I take my meds this week?”, “How long was I at work?”). Requests go into your queue — close this anytime, and review the suggestions when they’re ready.
+            {view === 'ask' ? 'Look up what you recorded without changing your day.' : view === 'queue' ? 'Review suggested changes before adding them to your day.' : 'Add or change tasks and events. Bloom will suggest changes for you to review.'}
           </div>
           <div style={{ display:'flex', gap:4, marginTop:12, background:'rgba(255,255,255,.35)', borderRadius:12, padding:3 }}>
-            <button type="button" style={tab(view === 'new')} onClick={() => setView('new')}>New request</button>
-            <button type="button" style={tab(view === 'queue')} onClick={() => { setView('queue'); setJustQueued(false) }} data-testid="assistant-queue-tab">
+            <button type="button" style={tab(view === 'new')} aria-pressed={view === 'new'} onClick={() => setView('new')}>Plan</button>
+            <button type="button" style={tab(view === 'ask')} onClick={() => setView('ask')} aria-pressed={view === 'ask'}>Ask</button>
+            <button type="button" style={tab(view === 'queue')} aria-pressed={view === 'queue'} onClick={() => { setView('queue'); setJustQueued(false) }} data-testid="assistant-queue-tab">
               Queue{items.length ? ` (${items.length})` : ''}{unseen && view !== 'queue' ? ' •' : ''}
             </button>
           </div>
         </div>
 
         <div style={{ padding:'16px 14px calc(20px + env(safe-area-inset-bottom))' }}>
-          {view === 'new' ? (<>
+          {view === 'ask' ? (<>
+            <form onSubmit={e => {
+              e.preventDefault()
+              const q = question.trim()
+              if (!q || answer?.pending) return
+              setQuestion(''); askPlace(q)
+            }}>
+              <label htmlFor="assistant-question" style={{ display:'block', marginBottom:6, fontWeight:700 }}>Ask about your records</label>
+              <textarea id="assistant-question" value={question} onChange={e => setQuestion(e.target.value)}
+                placeholder="What did I work on yesterday?"
+                style={{ width:'100%', boxSizing:'border-box', minHeight:88, padding:12, borderRadius:12, border:'1px solid var(--border)', font:'inherit', background:'white' }} />
+              <button type="submit" disabled={!question.trim() || answer?.pending}
+                style={{ width:'100%', margin:'8px 0 12px', padding:12, borderRadius:12, border:'none',
+                  background: question.trim() && !answer?.pending ? 'var(--forest)' : '#E1E1E6',
+                  color: question.trim() && !answer?.pending ? 'var(--green-light)' : 'var(--muted)', font:'inherit', fontWeight:700 }}>Get answer</button>
+            </form>
+            {askPhotos.length > 0 && <div style={{ marginBottom:12 }}>
+              <div style={{ fontSize:12 }}>Photo for reference only. Ask doesn’t read text from photos.</div>
+              <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginTop:6 }}>
+                {askPhotos.map((p, i) => <img key={p.id || i} src={p.url} alt={`Reference photo ${i + 1}`} style={{ maxWidth:'100%', width:140, objectFit:'contain' }} />)}
+              </div>
+            </div>}
             {answer && (
-              <div data-testid="assistant-place-answer" style={{ background:'white', border:'1px solid var(--border)', borderRadius:14, padding:'12px 14px', marginBottom:12 }}>
+              <div data-testid="assistant-place-answer" aria-live="polite" style={{ background:'white', border:'1px solid var(--border)', borderRadius:14, padding:'12px 14px', marginBottom:12 }}>
                 <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', gap:8 }}>
                   <div style={{ fontSize:11.5, color:'var(--muted)', fontStyle:'italic' }}>“{answer.q}”</div>
                   <button type="button" onClick={() => setAnswer(null)} aria-label="Dismiss answer"
@@ -781,12 +827,13 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
                     {turningOn ? 'Turning on…' : 'Remember where I spend time'}
                   </button>
                 )}
-                <div style={{ fontSize:10.5, color:'var(--muted)', marginTop:8 }}>Answered on this device from your notes, journal, meds, moods and places. None of it is sent to the AI.</div>
+                <div style={{ fontSize:10.5, color:'var(--muted)', marginTop:8 }}>Checked on this device. Nothing was sent to the planning service.</div>
               </div>
             )}
+          </>) : view === 'new' ? (<>
             <div style={{ position:'relative' }}>
-              <textarea value={command} onChange={e => setCommand(e.target.value)} onPaste={onPaste} autoFocus
-                placeholder={"e.g. Add the Aug 17 assignments to my Orgo task’s subtasks and check them off. Or: Dentist next Tue 3pm, bring insurance card. Or attach a syllabus below and say “just the exams and due dates”. Or ask: How long was I at work?"}
+              <textarea aria-label="Plan a task or event" value={command} onChange={e => setCommand(e.target.value)} onPaste={onPaste} autoFocus
+                placeholder={"e.g. Add the Aug 17 assignments to my Orgo task’s subtasks and check them off. Or: Dentist next Tue 3pm, bring insurance card. Or attach a syllabus below and say “just the exams and due dates”."}
                 style={{ width:'100%', fontSize:14, padding:'12px 14px', borderRadius:12, border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif', outline:'none', lineHeight:1.55, resize:'vertical', minHeight:140, background:'white', color:'var(--text)', boxSizing:'border-box' }} />
               {command && (
                 <button type="button" onClick={() => { setCommand(''); setErr('') }} aria-label="Clear"
@@ -892,7 +939,7 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
                 )}
               </div>
               {[...items].reverse().map(it => (
-                <QueueItem key={it.id} item={it} categories={categories} titleOf={titleOf} onAccept={accept} />
+                <QueueItem key={it.id} item={it} categories={categories} titleOf={titleOf} onAccept={accept} onAsk={it => openInAsk(it.command, it.photos)} />
               ))}
             </>)}
           </>)}

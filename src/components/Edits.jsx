@@ -4,6 +4,13 @@
 
 const EDIT_LOG = [
   {
+    date: '2026-12-19',
+    summary: 'Ask Bloom without making a plan',
+    changes: [
+      'Open Assistant and tap Ask to look up something you recorded. Bloom answers from your records on this device. It doesn’t send the question to the planning service, make a plan, or change your day.',
+    ],
+  },
+  {
     date: '2026-12-17',
     summary: 'Tasks put back after a late day no longer land on each other',
     changes: [

@@ -1569,7 +1569,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function Today({ containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{},hosts:{},savedHosts:{},hostStarts:{},inactive:{}}), containerPartRows, saveContainerParts, events = [], locationSlot = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, lateFacts = null, todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
+export default function Today({ containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{},hosts:{},savedHosts:{},hostStarts:{},inactive:{}}), containerPartRows, saveContainerParts, events = [], locationSlot = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, lateFacts = null, todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlLog = [], wlEmotions, persistWlEmotions, onOpenWellness,
   wlRules, wlAbsence = null, onResolveAbsence,
   jumpTo = null, onJumpConsumed }) {
@@ -6138,6 +6138,26 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
       {addingTask&&<AddItemModal onSaveNested={draft=>saveEditorNested({ id:draft.id },draft.day,draft)} presetDate={dateKey} presetTime={addPreset?.time||''} presetDur={addPreset?.dur||null} presetCat={addPreset?.cat||''} categories={categories} routines={routines} templates={taskTemplates} onDeleteTemplate={deleteTaskTemplate} labelModel={labelModel} onSave={handleAdd} onSaveRecurring={addRecurringTask} clashCheck={clashNoteFor} onClose={()=>{ setAddingTask(false); setAddPreset(null) }} title="Add to Today"/>}
       {/* AI assistant: command → plan → confirm → apply. */}
       {pasterOpen&&<AiAssistant categories={categories} tasks={assistantTasks} initialView={pasterOpen}
+        busyForDay={date => {
+          const d = new Date(date + 'T00:00:00')
+          const next = new Date(d); next.setDate(next.getDate() + 1)
+          const prev = new Date(d); prev.setDate(prev.getDate() - 1)
+          const localDay = day => [day.getFullYear(), String(day.getMonth() + 1).padStart(2, '0'), String(day.getDate()).padStart(2, '0')].join('-')
+          const rows = [localDay(prev), date].flatMap(day =>
+            (scheduledOn?.(day) || []).filter(t => !t.removed && !t.cut && !t.canceled && !t.deferred))
+          const at = time => {
+            const [h, m] = String(time).split(':').map(Number)
+            const edge = new Date(d)
+            return edge.setHours(h, m, 0, 0)
+          }
+          const calendarRows = (events || []).map(e => ({ ...e, startDate:e.startDate || e.date, endDate:e.endDate || e.startDate || e.date }))
+          for (const e of importedOn(calendarRows, date)) {
+            const startMs = e.allDay || date > e.startDate || !e.startTime ? +d : at(e.startTime)
+            const endMs = e.allDay || date < e.endDate || !e.endTime ? +next : at(e.endTime)
+            rows.push({ startMs, endMs, title:e.title || e.label || 'Calendar event' })
+          }
+          return rows
+        }}
         onView={v=>setPasterOpen(v)}
         onApply={applyAssistantActions} onClose={()=>setPasterOpen(false)} />}
       {editing&&<AddItemModal key={editing.id} existing={editing} openTime={editTimeOpen} hidden={!!componentMode} components={routineComponents} protectLayout={!!savedHosts[editing.id]} saveBusy={componentSaving}
