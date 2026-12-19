@@ -18,6 +18,7 @@ const key = containerPartKey('2026-12-14')
 assert.equal(parsePartKey(key), '2026-12-14')
 const { value:day } = proposeDayLayout(null,'host',null,layout,'v1')
 assert.deepEqual(containerLayoutMap({ [key]:{key,value:day} })['2026-12-14'].host,layout)
+assert.deepEqual(containerLayoutMap({ unknown:null, [key]:{key,value:day} })['2026-12-14'].host,layout)
 assert.equal(proposeDayLayout(day,'host','stale',layout,'v2').status,'conflict')
 const reserved = packContainer(960,[A],[]).layout
 assert.equal(proposeDayLayout(day,'second',null,reserved,'v2').status,'reserved')

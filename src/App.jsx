@@ -3167,7 +3167,8 @@ export default function App() {
   const saveCommitmentSchedule = useCallback(async (id, changes, opts = {}) => {
     const before = commitmentsRef.current.find(c => c.id === id)
     const meta = commitmentMetaRef.current[id] || {}
-    const plan = partsForDay(containerLayoutMap(containerPartsRef.current), before?.date)
+    const snap = containerPartsRef.current
+    const plan = partsForDay(containerLayoutMap(snap?.owner === currentStorageUser() ? snap?.rows : null), before?.date)
     const oldClock = before?.time?.slice(0, 5) || null
     const changesClock = ('time' in changes && (changes.time?.slice(0, 5) || null) !== oldClock)
     if ((plan.where[id] || plan.hosts[id]) &&

@@ -9,6 +9,7 @@ const EDIT_LOG = [
     changes: [
       'Ask can read a screenshot on your device and show possible meeting times for you to review before comparing your schedule.',
       'If a repeating block is interrupted while copying its components, Bloom tries again when the connection returns without adding the same task twice.',
+      'When a late ride arrives, After Work can put waiting tasks back without changing the recorded ride.'
     ],
   },
   {

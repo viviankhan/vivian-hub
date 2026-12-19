@@ -71,7 +71,7 @@ export function placedPartClock(c, part) {
 export function containerLayoutMap(rows) {
   const layouts = Object.create(null)
   for (const row of Object.values(rows || {})) {
-    const date = parsePartKey(row.key)
+    const date = parsePartKey(row?.key)
     if (!date) continue
     const day = layouts[date] ||= Object.create(null)
     for (const [host, entry] of Object.entries(row.value?.blocks || {})) {

@@ -149,7 +149,7 @@ async function openAt(clock, opts, { keep = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' })
   await ctx.route('https://nominatim.openstreetmap.org/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }))
   const page = await ctx.newPage()
-  page.on('pageerror', e => errors.push(String(e)))
+  page.on('pageerror', e => errors.push(e.stack || String(e)))
   await page.clock.install({ time: clock })
   await page.goto(ORIGIN + BASE + '__seed')
   await page.evaluate(({ session, UID, EMAIL, manual }) => {
@@ -183,6 +183,33 @@ console.log('\n— Same evening with no ride logged: still at work as far as Blo
 ;({ ctx, page } = await openAt(new Date(2026, 11, 10, 20, 56), { ride: false }))
 await page.waitForTimeout(1500)
 ok('without a ride, the evening waits in Saved tasks as before', row('c-read')?.time == null, JSON.stringify(row('c-read')))
+await ctx.close()
+
+console.log('\n— A late-imported ride arrives while the same Timeline is open —')
+;({ ctx, page } = await openAt(new Date(2026, 11, 10, 20, 56), { ride:false }))
+const imported = seed().commitments.find(c => c.id === 'c-pl-car')
+ok('the upcoming evening waits before the late import', row('c-read')?.time == null)
+table('commitments').push({ ...imported, created_at:new Date(2026, 11, 10, 20, 57).toISOString() })
+await page.clock.fastForward(16000)
+await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+await page.locator('[data-task-row="c-pl-car"]').first().waitFor({timeout:12000})
+ok('the new ride appears at the recorded time after returning to the app', await startOf(page, 'c-pl-car') === 18 * 60 + 36)
+const refillDeadline = Date.now() + 7000
+while (!row('c-read')?.time && Date.now() < refillDeadline) await new Promise(r => setTimeout(r, 100))
+ok('late arrival refills a waiting task that fits, with no duplicate', !!row('c-read')?.time && table('commitments').filter(c => c.id === 'c-read').length === 1)
+ok('the automatic late-return fix does not move the actual ride or invent a bus', row('c-pl-car')?.time === '18:36:00' && table('commitments').filter(c => c.done && /^(bus|car) ride$/i.test(c.text)).length === 1)
+await ctx.close()
+
+console.log('\n— Late same-day import recalculates the automatic After Work band —')
+;({ ctx, page } = await openAt(new Date(2026, 11, 10, 21, 32), { eveningOnly:true }))
+ok('the automatic band is waiting before import', await page.getByText(/5:00\s*[–-]\s*9:00 PM/).count() === 0)
+table('commitments').push({ ...imported, time:'20:30:00', created_at:new Date(2026, 11, 10, 21, 33).toISOString() })
+await page.clock.fastForward(62000)
+await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+await page.getByText(/8:30\s*[–-]\s*9:00 PM/).first().waitFor({timeout:12000})
+ok('the band starts at the late-arriving ride time, not the import time', await page.getByText(/8:30\s*[–-]\s*9:00 PM/).count() > 0)
+ok('recalculation preserves the observed ride and original Work plan', row('c-pl-car')?.time === '20:30:00' &&
+  row('c-work')?.time === '09:10:00' && table('commitments').length === 2)
 await ctx.close()
 
 console.log('\n— Work and After Work alone, no transit or other evening tasks —')
