@@ -113,6 +113,37 @@ console.log('\n— no Lunch task at all —')
   await ctx.close()
 }
 
+
+console.log('\n— repeating non-meal task is evidence, not a survey —')
+{
+  const { ctx, page } = await open({ noTask: true })
+  await page.evaluate(() => {
+    const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+    set('recurring_tasks_v2', [{ id:'r-review', label:'09:00 — Review flashcards', days:[], startDate:'2026-12-01' }])
+    set('recurring_meta', { 'r-review': { durationMins:30, freq:'daily' } })
+    const mind = JSON.parse(localStorage.getItem('vivian_wellness_mind'))
+    mind.answered = Object.fromEntries(['breakfast','lunch','dinner'].map(k => [`pattern:meal-${k}:off`, 1]))
+    set('wellness_mind', mind)
+  })
+  await page.reload({ waitUntil:'networkidle' })
+  const miss = page.getByTestId('miss-sheet')
+  await miss.waitFor({ state:'visible', timeout:5000 })
+  ok('individual missed-task question still exists', await miss.isVisible())
+  for (let i = 0; i < 3 && await miss.isVisible(); i++) {
+    await miss.getByTestId('feeling-never').click()
+    await page.waitForTimeout(300)
+  }
+  ok('no repeated non-meal survey after individual prompts', !(await page.getByTestId('pattern-sheet').isVisible()))
+  await page.locator('.nav-btn',{hasText:'Insights'}).first().dispatchEvent('click')
+  const row = page.getByTestId('task-pattern').filter({ hasText:'Review flashcards' })
+  await row.locator('summary').click()
+  ok('shows dated unchecked evidence', /Unchecked when time ended:/.test(await row.innerText()))
+  await row.getByRole('button',{ name:/Review Dec .* in Timeline/ }).first().click()
+  await page.getByText('Review flashcards',{exact:true}).first().waitFor({state:'visible'})
+  ok('review does not tick historical occurrences', Object.keys((await read(page,'completions')) || {}).length === 0)
+  await ctx.close()
+}
+
 await browser.close(); server.close()
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)
