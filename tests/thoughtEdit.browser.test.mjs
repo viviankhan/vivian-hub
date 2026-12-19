@@ -24,9 +24,14 @@ await page.goto(`http://localhost:4287${BASE}`, { waitUntil:'networkidle' })
 await page.evaluate(() => {
   const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
   set('commitments', [])
-  set('thought_folders', [{id:'fd-social',name:'Social',x:50,y:15}])
+  set('thought_folders', [
+    {id:'fd-social',name:'Social',x:50,y:15},
+    {id:'fd-clear',name:'Clear pocket',x:5,y:65},
+  ])
   set('thoughts', [
     { id:'th-1', text:'Buy pipette tips', createdAt:'2026-11-30T15:00:00.000Z', x:5, y:5, rot:0, color:'#FEF3B0', scheduled:false },
+    // Sticky notes can cover a folder on the freeform board.
+    { id:'th-cover', text:'This board note overlaps the Social folder.', createdAt:'2026-11-30T15:30:00.000Z', x:50, y:15, rot:0, color:'#FEF3B0', scheduled:false },
     { folderId:'fd-social', id:'th-2', text:'Gating idea for CD5', createdAt:'2026-11-30T16:00:00.000Z', x:50, y:40, rot:0, color:'#C9E7F7', scheduled:false },
   ])
 })
@@ -35,6 +40,9 @@ await page.locator('button:visible', { hasText: /^Thoughts$/ }).first().click();
 const store = (k) => page.evaluate((k) => JSON.parse(localStorage.getItem('vivian_' + k) || 'null'), k)
 const query = page.getByPlaceholder('Search thoughts…')
 const readId = async id => (await store('thoughts')).find(t => t.id === id)
+await page.getByRole('button', {name:'Open folder Clear pocket'}).tap()
+ok('an unobstructed folder opens with a real board tap', await page.getByPlaceholder(/Add a note to Clear pocket/).isVisible())
+await page.getByRole('button', {name:'← Board',exact:true}).tap()
 await query.fill('gating')
 const target = page.getByText('Gating idea for CD5',{exact:true}).locator('xpath=..')
 await target.getByRole('button',{name:'Edit thought'}).tap()
@@ -59,7 +67,9 @@ await dest.selectOption('fd-social')
 await page.getByText('+ Pin it').tap()
 ok('chosen folder pins and destination confirmed', (await store('thoughts')).find(t=>t.text==='Filed thought').folderId==='fd-social' && await page.getByRole('status').filter({hasText:'Pinned to Social.'}).count()>0)
 ok('selector resets to no folder after pin', await dest.inputValue()==='')
-await page.locator('[data-folder-id="fd-social"]').tap()
+// The List view keeps all folders accessible regardless of board stacking.
+await page.getByRole('button', {name:/List$/}).tap()
+await page.getByRole('button', {name:'Open folder Social'}).tap()
 await page.getByPlaceholder(/Add a note to Social/).fill('Unfiled from folder')
 await dest.selectOption('')
 await page.getByText('+ Pin it').tap()
