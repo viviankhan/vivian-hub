@@ -779,7 +779,7 @@ export function useMindWatch({
 
   if (!overlay && patternAsk && !blocked) {
     overlay = <PatternSheet key={patternAsk.key} ask={patternAsk} today={today} checkInProps={checkInProps}
-      onDid={() => { for (const m of patternAsk.misses) { const t = patternAsk.slot ? m.task : m; if (t) { try { markDone?.(t) } catch {} } } markAnswered(patternAsk.keys) }}
+      onDid={() => { if (!patternAsk.slot) return; for (const m of patternAsk.misses) { const t = m.task; if (t) { try { markDone?.(t) } catch {} } } markAnswered(patternAsk.keys) }}
       onSave={moments => saveCheckIn(moments, { ...patternAsk, kind: 'pattern' })}
       onLater={() => markAnswered([patternSnoozeKey(patternAsk.id)])} onNever={() => markAnswered([...patternAsk.keys, `pattern:${patternAsk.id}:off`])} />
   }
@@ -1278,7 +1278,7 @@ function PatternSheet({ ask, today, checkInProps, onDid, onSave, onLater, onNeve
   return (
     <PromptCheckIn title={title} pastAt={pastAt} checkInProps={checkInProps}
       testId="pattern-sheet" saveId="pattern-save" laterId="pattern-later" neverId="pattern-never"
-      onSave={onSave} onLater={onLater} onNever={onNever} neverLabel={`Don’t ask about ${slot ? meal : ask.title}`}>
+      onSave={onSave} onLater={onLater} onNever={onNever} neverLabel={`Never ask about this ${slot ? meal : ask.title} pattern`}>
       <ul className="mind-list" data-testid="pattern-days">
         {ask.misses.map(m => <li key={m.key || m.date}><span>{dayOf(m.date)}</span>{!slot && <b>{fmtClock(m.startMs)}</b>}</li>)}
       </ul>
@@ -1288,9 +1288,9 @@ function PatternSheet({ ask, today, checkInProps, onDid, onSave, onLater, onNeve
       {ask.conditions.length > 0 && (
         <div className="mind-sub" data-testid="pattern-conditions">Also logged on those days: {ask.conditions.map(c => `${c.name} (${c.dates.map(short).join(', ')})`).join(', ')}.</div>
       )}
-      <button type="button" className="mind-did wide" data-testid="pattern-did" onClick={onDid}>
-        {slot && ask.noTask ? '✓ I did have it' : '✓ I had it. Tick them off'}
-      </button>
+      {slot && <button type="button" className="mind-did wide" data-testid="pattern-did" onClick={onDid}>
+        {ask.noTask ? '✓ I did have it' : '✓ I had it. Tick them off'}
+      </button>}
     </PromptCheckIn>
   )
 }
