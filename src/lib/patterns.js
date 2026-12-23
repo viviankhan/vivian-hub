@@ -18,6 +18,12 @@
 // ─────────────────────────────────────────────────────────────
 
 export const MEAL_RE = /\b(lunch|breakfast|brunch|dinner|supper|meals?|eat|snack)\b/i
+export const PATTERN_SNOOZE_MS = 2 * 3600000
+export const patternSnoozeKey = (id) => `pattern:${id}:later`
+export const patternSnoozed = (answered, id, now) => {
+  const later = Number(answered?.[patternSnoozeKey(id)])
+  return Number.isFinite(later) && later > 0 && now < later + PATTERN_SNOOZE_MS
+}
 export const isMeal = (t) => MEAL_RE.test(String(t?.title || ''))
 
 // The Monday of the week `ms` falls in, as YYYY-MM-DD: a pattern is asked
@@ -57,7 +63,7 @@ export function repeatPatterns(days, { now = Date.now(), since = 0, lastN = 5, m
     const misses = recent.filter(notDone)
     if (misses.length < minMissed || !notDone(recent[recent.length - 1])) continue
     const key = `pattern:${id}:${week}`
-    if (key in (answered || {}) || `pattern:${id}:off` in (answered || {})) continue
+    if (key in (answered || {}) || `pattern:${id}:off` in (answered || {}) || patternSnoozed(answered, id, now)) continue
     // Conditions logged on two or more of those same days.
     const seen = new Map()
     for (const m of misses) for (const name of new Set(conditionsOn(m.date) || [])) seen.set(name, [...(seen.get(name) || []), m.date])

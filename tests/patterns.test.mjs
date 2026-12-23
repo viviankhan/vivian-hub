@@ -53,6 +53,17 @@ assert.deepEqual(repeatPatterns({ '2026-12-09': [lunch('2026-12-09', 'none')], '
   assert.deepEqual(repeatPatterns(days, { now, answered: { 'pattern:r-lunch:2026-12-07': 1 } }), [], 'answered this week')
   assert.equal(repeatPatterns(days, { now: at('2026-12-14', 18), answered: { 'pattern:r-lunch:2026-12-07': 1 } }).length, 1, 'a new week asks again while it is still happening')
   assert.deepEqual(repeatPatterns(days, { now, answered: { 'pattern:r-lunch:off': 1 } }), [], 'turned off')
+  // Round-trip as storage does on reload; Later stays scoped to this pattern.
+  {
+    const offered = (elapsed, key = 'r-lunch') => {
+      const answered = JSON.parse(JSON.stringify({[`pattern:${key}:later`]: now}))
+      return repeatPatterns(days, { now: now + elapsed, answered }).some(x => x.id === 'r-lunch')
+    }
+    assert.equal(offered(0), false, 'Later closes the current prompt')
+    assert.equal(offered(119 * 60000), false, 'still quiet just before two hours')
+    assert.equal(offered(120 * 60000), true, 'eligible at two hours')
+    assert.equal(offered(0, 'other-task'), true, 'other patterns are unaffected')
+  }
 }
 
 // Conditions logged on the same days are listed when they came up twice or more.

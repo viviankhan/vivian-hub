@@ -23,7 +23,7 @@
 //
 // Pure: tests/meals.test.mjs.
 // ─────────────────────────────────────────────────────────────
-import { weekKey } from './patterns.js'
+import { weekKey, patternSnoozed } from './patterns.js'
 
 // The windows, in minutes after midnight. A meal logged in its window counts
 // for it; an entry named for the meal counts whatever its time.
@@ -84,7 +84,7 @@ export function mealGaps(days, { now = Date.now(), lastN = 5, minMissed = 3, tex
   for (const slot of slots) {
     const id = 'meal-' + slot.id
     const key = `pattern:${id}:${week}`
-    if (key in (answered || {}) || `pattern:${id}:off` in (answered || {})) continue
+    if (key in (answered || {}) || `pattern:${id}:off` in (answered || {}) || patternSnoozed(answered, id, now)) continue
     const looked = []
     for (const date of dates) {
       if (endOfSlot(date, slot) > now || !activeOn(date) || !counts(date, slot, days[date])) continue

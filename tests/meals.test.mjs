@@ -77,6 +77,17 @@ const hungry = { '2026-12-08': ['Hungry'], '2026-12-09': ['Hungry', 'Sleepy'] }
 {
   assert.equal(mealGaps(days, { now, answered: { 'pattern:meal-lunch:2026-12-07': 1 } }).some(x => x.slot === 'lunch'), false)
   assert.equal(mealGaps(days, { now, answered: { 'pattern:meal-lunch:off': 1 } }).some(x => x.slot === 'lunch'), false)
+  // Round-trip as storage does on reload; Later stays scoped to this pattern.
+  {
+    const offered = (elapsed, key = 'meal-lunch') => {
+      const answered = JSON.parse(JSON.stringify({[`pattern:${key}:later`]: now}))
+      return mealGaps(days, { now: now + elapsed, answered }).some(x => x.slot === 'lunch')
+    }
+    assert.equal(offered(0), false, 'Later closes the current prompt')
+    assert.equal(offered(119 * 60000), false, 'still quiet just before two hours')
+    assert.equal(offered(120 * 60000), true, 'eligible at two hours')
+    assert.equal(offered(0, 'other-task'), true, 'other patterns are unaffected')
+  }
   assert.equal(mealGaps(days, { now: at('2026-12-14', 20), answered: { 'pattern:meal-lunch:2026-12-07': 1 } }).some(x => x.slot === 'lunch'), true, 'a new week asks again')
 }
 // The record for the profile.
