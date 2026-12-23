@@ -9,6 +9,7 @@
 // happens to open an add sheet.
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useState } from 'react'
+import { detachedOccurrenceId } from './occurrences.js'
 
 export const INBOX_TASKS_EVENT = 'bloom-inbox-tasks'
 
@@ -36,10 +37,14 @@ let takenOff = []
 let takenOffSig = '[]'
 let offActions = {}
 const schedulingOff = new Set()
+export const takenOffCopyId = (entry) => detachedOccurrenceId(entry.taskId, entry.takenOff.date)
 export function takenOffEntry(task, date, reason = 'cut') {
   return {
     id: `${OFF_PREFIX}${date}:${task.id}`, taskId: task.id, takenOff: { date, reason },
     text: task.title || task.text || task.label || 'Task', cat: task.tag || task.cat || '',
+    cats: task.cats, description: task.description || task.note || '', person: task.person || null,
+    subtasks: Array.isArray(task.subtasks) ? task.subtasks.map((step, i) => ({ ...step, id: step.id || 'source-step-' + i })) : [],
+    fixed: task.fixed,
     durationMins: task._dur || task.durationMins || null, color: task.color || null, icon: task.icon || null,
     time: task._time || null, block: !!task.block,
   }

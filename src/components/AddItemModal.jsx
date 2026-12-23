@@ -10,7 +10,7 @@ import { isCommitmentIdConflict } from '../lib/storage.js'
 import { useState, useEffect, useRef, useLayoutEffect, Fragment } from 'react'
 import DateField from './DateField.jsx'
 import TimeField from './TimeField.jsx'
-import TaskSchedule, { TaskTimeFields } from './TaskSchedule.jsx'
+import { TaskTimeFields } from './TaskSchedule.jsx'
 import { currentOpenTimer, finishOpenTimer, newOpenTimer } from '../lib/openEndedTask.js'
 import MiniCalendar from './MiniCalendar.jsx'
 import FocusMode from './FocusMode.jsx'
@@ -20,7 +20,7 @@ import { venueFromNotes } from '../lib/assistantDetails.js'
 import ColorIconPicker from './ColorIconPicker.jsx'
 import ColorSwatchRow, { TASK_COLORS } from './ColorSwatchRow.jsx'
 import { suggestGlyph, iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
-import { LEAD_OPTIONS, getItemReminders, getItemSound, setItemSound, defaultLeadsLabel, leadsPhrase, getDefaultLeads } from '../lib/notifications.js'
+import { LEAD_OPTIONS, getItemReminders, getItemSound, setItemSound, setItemReminders, defaultLeadsLabel, leadsPhrase, getDefaultLeads } from '../lib/notifications.js'
 import { AlertPicker, alertName } from './AlertPicker.jsx'
 import { SOUNDS, playSound } from '../lib/sounds.js'
 import { addClockMinutes, spanMinutes, sameDayMinutes, endsNextDay } from '../lib/clockSpan.js'
@@ -41,7 +41,7 @@ import { NestedStepEntry } from './NestedStepControls.jsx'
 import { Glyph } from '../lib/glyphs.jsx'
 import { compressImage } from '../lib/trackers.js'
 import { getTaskMenu, taskMenuRow, TASK_MENU_EVENT } from '../lib/taskMenuPrefs.js'
-import { useInboxTasks, inboxActions } from '../lib/inboxTasks.js'
+import { useInboxTasks, inboxActions, takenOffCopyId } from '../lib/inboxTasks.js'
 import InboxTasksSheet from './InboxTasksSheet.jsx'
 import { PickerRemoveBar, PickerRemoveButton, usePickerRemove, usePickerRemoveMode } from './PickerRemove.jsx'
 import { savedTaskLook } from '../lib/savedTasks.js'
@@ -356,10 +356,11 @@ function SelectablePreset({ label, onPick, onRemove, mode = null, style, childre
   </span>
 }
 
-function AddItemSheet({ savedTemplate = null, onSaveTemplate = null, templateFolders = [], hidden = false, components = null, componentOnly = false, protectLayout = false, saveBusy = false, openTime = false, nestedSteps = {}, onSaveNested = null, onToggleNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetIcon = null, presetColor = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onMarkDone = null, notDoneOn = false, clashCheck = null, onClose, title = 'Add to calendar' }) {
+function AddItemSheet({ savedTemplate = null, onSaveTemplate = null, templateFolders = [], newTemplate = false, requireDate = false, onPutBack = null, saveLabel = null, hidden = false, components = null, componentOnly = false, protectLayout = false, saveBusy = false, openTime = false, nestedSteps = {}, onSaveNested = null, onToggleNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetIcon = null, presetColor = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onMarkDone = null, notDoneOn = false, clashCheck = null, onClose, title = 'Add to calendar' }) {
   const cats = (categories && categories.length) ? categories : DEFAULT_CATEGORIES
   const isEdit = !!existing
   const editingTemplate = !!savedTemplate
+  const canScheduleTemplate = editingTemplate && !newTemplate && !!onSave
   const [scheduleCopy, setScheduleCopy] = useState(false)
   const [templateFolder, setTemplateFolder] = useState(savedTemplate?.folder || '')
   const savedCopyId = useRef(null)
@@ -741,7 +742,7 @@ function AddItemSheet({ savedTemplate = null, onSaveTemplate = null, templateFol
     setSubtasks(Array.isArray(t.subtasks) ? t.subtasks.map((s, i) => ({ id: 'st-' + Date.now() + '-' + i, text: s.text, done: false })) : [])
     if (t.person !== undefined) setPerson(t.person || '')
   }
-  const hasMenu = (isEdit || isRecEdit || editingTemplate) && (onDuplicate || onMoveToThoughts || onSaveToSaved || onDelete || onNotDone || onMarkDone)
+  const hasMenu = (isEdit || isRecEdit || editingTemplate) && (onDuplicate || onMoveToThoughts || onSaveToSaved || onDelete || onNotDone || onMarkDone || onPutBack)
   // "Save to Saved tasks" keeps the sheet open and says what happened under
   // the header: added, or already there under that name.
   const [savedNote, setSavedNote] = useState('')
@@ -843,7 +844,7 @@ function AddItemSheet({ savedTemplate = null, onSaveTemplate = null, templateFol
       : repeatOn) ||
     JSON.stringify(savedSlots()) !== JSON.stringify((existing?.extraSlots || []).map(({time, durationMins})=>({time, durationMins})))
   )
-  const canSave = !saveBusy && !layoutMoved && (!componentOnly || durationMins > 0) && !savingOccurrence && !!label.trim() && !endInvalid && !repeatInvalid && !anySlotInvalid && (!editingTemplate || !scheduleCopy || !!date)
+  const canSave = !saveBusy && !layoutMoved && (!componentOnly || durationMins > 0) && !savingOccurrence && !!label.trim() && !endInvalid && !repeatInvalid && !anySlotInvalid && ((!requireDate && (!editingTemplate || !scheduleCopy)) || !!date)
 
   // Quick-set / manual: record the length. When there's a start time we also
   // fill the end from it; with no start we just remember the duration.
@@ -1347,7 +1348,7 @@ function AddItemSheet({ savedTemplate = null, onSaveTemplate = null, templateFol
         )}
         {!date && !isRecEdit && (
           <div style={{ marginTop:10, fontSize:11, color:'var(--muted)', lineHeight:1.5 }}>
-            {editingTemplate ? 'Choose a date for this copy.' : 'No date: it waits in Inbox tasks (on the Thoughts page, and the first bubble when you add a task) until you give it a day.'}
+            {editingTemplate || requireDate ? 'Choose a date for this task.' : 'No date: it waits in Inbox tasks (on the Thoughts page, and the first bubble when you add a task) until you give it a day.'}
           </div>
         )}
       </DetailRow>
@@ -1788,7 +1789,7 @@ function AddItemSheet({ savedTemplate = null, onSaveTemplate = null, templateFol
     ),
     // Who you committed to — a one-off commitment field (not part of a
     // recurring template). "I told Sam I'd send it."
-    person: (!!onSave && !isRecEdit) ? (
+    person: ((!!onSave || editingTemplate) && !isRecEdit) ? (
         <DetailRow icon={<PersonIcon />}
           text={person.trim() ? `With ${person.trim()}` : 'Who you committed to'} textMuted={!person.trim()}
           open={expanded==='person'} onClick={() => toggleRow('person')}>
@@ -1946,7 +1947,7 @@ function AddItemSheet({ savedTemplate = null, onSaveTemplate = null, templateFol
           <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:14, position:'relative' }}>
             <button onClick={onClose} aria-label="Close"
               style={{ width:34, height:34, borderRadius:'50%', border:'none', background:headerBtnBg, color:headerFg, fontSize:16, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}>✕</button>
-            <span style={{ fontSize:11, letterSpacing:1.5, textTransform:'uppercase', color:headerSub, fontWeight:600 }}>{(isEdit || isRecEdit) ? 'Edit' : editingTemplate ? 'Saved task' : title}</span>
+            <span style={{ fontSize:11, letterSpacing:1.5, textTransform:'uppercase', color:headerSub, fontWeight:600 }}>{(isEdit || isRecEdit) ? 'Edit' : editingTemplate ? (newTemplate ? 'New saved task' : 'Saved task') : title}</span>
             {hasMenu ? (
               <button onClick={() => setMenuOpen(o => !o)} aria-label="More actions"
                 style={{ width:34, height:34, borderRadius:'50%', border:'none', background:headerBtnBg, color:headerFg, fontSize:18, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', lineHeight:1, paddingBottom:4 }}>⋯</button>
@@ -1955,6 +1956,7 @@ function AddItemSheet({ savedTemplate = null, onSaveTemplate = null, templateFol
               <>
                 <div onClick={() => setMenuOpen(false)} style={{ position:'fixed', inset:0, zIndex:5 }} />
                 <div style={{ position:'absolute', top:42, right:0, zIndex:6, background:'white', borderRadius:14, boxShadow:'0 12px 40px rgba(20,30,45,.28)', overflow:'hidden', minWidth:196, paddingTop:4, paddingBottom:4 }}>
+                  {onPutBack && <MenuRow icon={<CalIcon />} label="Put back where it was" onClick={() => runMenu(onPutBack)} />}
                   {onMarkDone && <MenuRow icon={<CheckIcon />} label="Already done" onClick={() => runMenu(onMarkDone)} />}
                   {onDuplicate && <MenuRow icon={<DupIcon />} label="Duplicate" onClick={() => runMenu(onDuplicate)} />}
                   {onMoveToThoughts && <MenuRow icon={<NoteIcon2 />} label="Move to Thoughts" onClick={() => runMenu(onMoveToThoughts)} />}
@@ -1997,7 +1999,7 @@ function AddItemSheet({ savedTemplate = null, onSaveTemplate = null, templateFol
               {timeProg
                 ? <div style={{ fontSize:12.5, color:headerSub, fontWeight:600, marginBottom:1 }}>{timeProg.remaining}m remaining</div>
                 : (time && <div style={{ fontSize:12.5, color:headerSub, fontWeight:600, marginBottom:1 }}>{fmt12(time)}{endTime && durationMins ? ` – ${fmt12(endTime)}` : ''}</div>)}
-              <input value={label} onChange={e => setLabel(e.target.value)} placeholder={block ? 'Name this block (e.g. Work)' : "What's happening?"} autoFocus={!isEdit && !editingTemplate}
+              <input value={label} onChange={e => setLabel(e.target.value)} placeholder={newTemplate ? 'Name this task' : block ? 'Name this block (e.g. Work)' : "What's happening?"} autoFocus={!isEdit && (!editingTemplate || newTemplate)}
                 onKeyDown={e => { if (e.key === 'Enter' && canSave) { if (canEditOccurrence) setScopePrompt(true); else submit() } }}
                 className="add-title-input"
                 style={{ width:'100%', background:'transparent', border:'none', borderBottom:`1px solid ${headerHair}`, color:headerFg, fontSize:21, fontWeight:700, fontFamily:'DM Sans,sans-serif', outline:'none', padding:'3px 0',
@@ -2089,7 +2091,7 @@ function AddItemSheet({ savedTemplate = null, onSaveTemplate = null, templateFol
               </div>
             </div>
           )}
-          {editingTemplate && !scheduleCopy && (
+          {canScheduleTemplate && !scheduleCopy && (
             <button type="button" data-testid="saved-schedule-copy" onClick={() => { savedDuration.current = manualDur; setScheduleCopy(true); setPrimarySaveError(''); setExpanded('time'); if (menu.more.includes('time') || menu.more.includes('date')) setMoreOpen(true) }}
               style={{ ...inp, minHeight:44, marginBottom:12, background:'white', color:'var(--teal)', fontWeight:700, cursor:'pointer' }}>Schedule a copy</button>
           )}
@@ -2246,7 +2248,7 @@ function AddItemSheet({ savedTemplate = null, onSaveTemplate = null, templateFol
             : 'Couldn’t save this task. Your edits are still here. Try again.'}</p>}
           <button onClick={() => canEditOccurrence ? setScopePrompt(true) : submit()} disabled={!canSave}
             style={{ width:'100%', padding:'14px', borderRadius:14, border:'none', background: canSave ? headerColor : '#E1E1E6', color: canSave ? 'white' : '#9CA3AF', cursor: canSave ? 'pointer' : 'default', fontFamily:'DM Sans,sans-serif', fontWeight:700, fontSize:15, letterSpacing:.3 }}>
-            {editingTemplate ? (scheduleCopy ? 'Add copy to day' : 'Save changes') : (isEdit || isRecEdit) ? 'Save changes' : (block ? 'Add time block' : (repeatOn ? 'Add recurring task' : (addToDayLabel(date) || title)))}
+            {saveLabel || (editingTemplate ? (newTemplate ? 'Add to Saved tasks' : scheduleCopy ? 'Add copy to day' : 'Save changes') : (isEdit || isRecEdit) ? 'Save changes' : (block ? 'Add time block' : (repeatOn ? 'Add recurring task' : (addToDayLabel(date) || title))))}
           </button>
         </div>
       </div>
@@ -2307,20 +2309,43 @@ function AddItemSheet({ savedTemplate = null, onSaveTemplate = null, templateFol
   )
 }
 
-// The add sheet as every screen opens it. When you're adding a brand-new task
-// it offers your inbox (tasks with no date) as the first bubble; picking one
-// opens the same scheduler used by the Inbox and Saved tasks.
+// The Inbox is another route to the same task editor. A detached repeating
+// occurrence has a draft ID reserved for this one replacement; nothing is
+// created until Save succeeds. Put back and Already done affect the original.
+export function InboxTaskEditor({ task, initialDay = null, initialTime = null, lockDate = false, onSaved = null, onClose, ...editorProps }) {
+  const off = !!task.takenOff
+  const id = off ? takenOffCopyId(task) : task.id
+  const existing = off ? {
+    id, text: task.text, cat: task.cat, cats: task.cats, color: task.color, icon: task.icon,
+    person: task.person, description: task.description, durationMins: task.durationMins,
+    subtasks: task.subtasks, block: task.block, fixed: task.fixed,
+    date: initialDay || task.takenOff.date, time: initialTime || null,
+  } : { ...task, date: task.date || initialDay, time: task.time || initialTime }
+  return <AddItemSheet key={task.id} {...editorProps} existing={existing} lockDate={lockDate} requireDate={off}
+    saveLabel={off ? 'Add to day' : null}
+    onSave={async (draft, reminderMins) => {
+      const { id: _id, ...changes } = draft
+      if (!await inboxActions().schedule(task.id, off ? { ...changes, editorPlacement: true } : changes)) return false
+      setItemReminders(id, reminderMins)
+      onSaved?.(draft)
+      return true
+    }}
+    onPutBack={off ? () => inboxActions().putBack(task) : null}
+    onMarkDone={!task.done ? () => inboxActions().done(task) : null}
+    onDelete={off ? null : () => inboxActions().remove(task.id)}
+    onClose={onClose} title="Edit task" />
+}
+
+// Picking an existing Inbox task from the creation sheet replaces the draft
+// with that task's editor; closing goes back to the unsaved creation draft.
 export default function AddItemModal(props) {
   const [adopted, setAdopted] = useState(null)
   const canAdopt = !props.componentOnly && !props.existing && !props.existingRecurring && !props.savedTemplate && !!props.onSave && !props.presetText
-  if (adopted) {
-    return (
-      <TaskSchedule key={adopted.id} title={adopted.text} initialDate={props.presetDate}
-        initialTime={props.presetTime || adopted.time} durationMins={adopted.durationMins || props.presetDur}
-        lockDate={props.lockDate}
-        onSave={async changes => { if (!await inboxActions().schedule(adopted.id, changes)) return false; props.onClose(); return true }}
-        onClose={() => setAdopted(null)} />
-    )
-  }
-  return <AddItemSheet {...props} onPickInbox={canAdopt ? setAdopted : null} />
+  return <>
+    <AddItemSheet {...props} hidden={props.hidden || !!adopted} onPickInbox={canAdopt ? setAdopted : null} />
+    {adopted && <InboxTaskEditor task={adopted} initialDay={props.presetDate || localTodayStr()}
+      initialTime={props.presetTime} lockDate={props.lockDate} categories={props.categories}
+      routines={props.routines} labelModel={props.labelModel} clashCheck={props.clashCheck}
+      onSaved={props.onClose} onClose={() => setAdopted(null)} />}
+  </>
 }

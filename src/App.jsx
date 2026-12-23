@@ -3265,18 +3265,30 @@ export default function App() {
       autoComplete: commitmentMeta[c.id]?.autoComplete ?? false,
       fixed: commitmentMeta[c.id]?.fixed,
       recordValues: commitmentMeta[c.id]?.recordValues ?? null,
+      during: commitmentMeta[c.id]?.during ?? [],
+      extraSlots: commitmentMeta[c.id]?.extraSlots ?? [],
+      openEndedTimer: commitmentMeta[c.id]?.openEndedTimer ?? null,
+      startedAt: commitmentMeta[c.id]?.startedAt ?? null,
     }))
     publishInboxTasks(list, {
       schedule: async (id, changes) => {
+        // An editor opened from Inbox is for this undated task. If another
+        // action has already moved or completed it, don't let a stale draft
+        // reschedule, overwrite, or resurrect that record.
+        const current = commitmentsRef.current.find(c => c.id === id)
+        if (!current || !isInboxTask({ ...current, block: commitmentMetaRef.current[id]?.block }, completions)) return false
         const saved = await saveCommitmentSchedule(id, changes, { backfillPast: true })
         if (saved && changes?.date) clearMissed(id)
         return saved
       },
       // Finished without ever being scheduled: it lands on today, checked off.
-      done: (t) => {
-        updateCommitment(t.id, { date: dayKey(Date.now()), time: null }, { silent: true })
-        syncToggle(t.id, t.text, t.cat, null, true)
+      done: async (t) => {
+        const current = commitmentsRef.current.find(c => c.id === t.id)
+        if (!current || !isInboxTask({ ...current, block: commitmentMetaRef.current[t.id]?.block }, completions)) return false
+        if (!await updateCommitment(t.id, { date: dayKey(Date.now()), time: null }, { silent: true })) return false
+        await syncToggle(t.id, current.text, current.cat, null, true)
         clearMissed(t.id)
+        return true
       },
       remove: (id) => { deleteCommitment(id); clearMissed(id) },
       removeFromPicker: async (id) => {

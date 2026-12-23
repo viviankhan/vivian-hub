@@ -11,8 +11,8 @@
 // give it a time today and it leaves the Inbox; ✓ marks it done as it is.
 //
 // A task on the day joins this list from its edit sheet: ⋯ → Save to Saved
-// tasks. Or make one here: "+ New saved task" opens the same editor as the
-// Task Menu page (name, length, labels, look, notes, steps; no day or time).
+// tasks. Or make one here: "+ New saved task" uses the normal task editor
+// (name, length, labels, look, notes, steps; no day or time).
 // Made while a folder is open, it goes in that folder. Here a saved task can
 // also be put in a folder or removed. Once there are
 // folders, a row of them sits above the list to show one at a time; once the
@@ -30,10 +30,8 @@
 import { useState } from 'react'
 import { iconColorOn } from '../lib/glyphs.jsx'
 import { Icon, InlineIcon } from './IconPicker.jsx'
-import TaskSchedule from './TaskSchedule.jsx'
 import useVisibleViewport from './useVisibleViewport.js'
-import AddItemModal from './AddItemModal.jsx'
-import { TemplateEditor } from './TaskMenu.jsx'
+import AddItemModal, { InboxTaskEditor } from './AddItemModal.jsx'
 import { PickerRemoveBar, PickerRemoveButton, usePickerRemove, usePickerRemoveMode } from './PickerRemove.jsx'
 import { inboxActions } from '../lib/inboxTasks.js'
 import { savedFolders, savedGroups, inboxShown, alsoMatching, SEARCH_AT, savedTaskLook, taskName } from '../lib/savedTasks.js'
@@ -68,7 +66,7 @@ function SavedRow({ kind, item, componentPick = false, where = '', onPick, onDel
   </div>
 }
 
-export default function SavedTasks({ onChooseComponent = null, templates = [], unscheduled = [], afterWork = [], inbox = [], onPlaceTemplate, onSchedule, onScheduleInbox = null, onOpenExisting = null, onInboxDone = null, onUpdate = null, onDelete = null, onAdd = null, categories = [], initialDate, onClose }) {
+export default function SavedTasks({ onChooseComponent = null, templates = [], unscheduled = [], afterWork = [], inbox = [], onPlaceTemplate, onOpenExisting = null, onInboxSaved = null, onUpdate = null, onDelete = null, onAdd = null, categories = [], initialDate, onClose }) {
   const [pick, setPick] = useState(null)        // { kind: 'task'|'inbox', item } for fallback rows
   const viewport = useVisibleViewport()
   const [query, setQuery] = useState('')
@@ -92,16 +90,6 @@ export default function SavedTasks({ onChooseComponent = null, templates = [], u
   const foundAfterWork = alsoMatching(afterWork, query)
   const foundLoose = alsoMatching(unscheduled, query)
   const nothingFound = !!query && groups.length === 0 && inboxRows.length === 0 && foundAfterWork.length === 0 && foundLoose.length === 0
-  const place = async (changes) => {
-    if (!pick) return
-    if (pick.kind === 'inbox') {
-      if (!await onScheduleInbox?.(pick.item, changes)) return false
-    } else onSchedule(pick.item, changes)
-    onClose()
-    return true
-  }
-  const finish = () => { if (pick?.kind === 'inbox' && onInboxDone) { onInboxDone(pick.item); setPick(null) } }
-  const name = pick ? (pick.item.text || pick.item.title || 'Task') : ''
   const pickRow = (kind, item) => {
     if (onChooseComponent) { if (kind === 'tpl') onChooseComponent(item); return }
     if (kind === 'tpl') { setEditing(item); return }
@@ -115,8 +103,10 @@ export default function SavedTasks({ onChooseComponent = null, templates = [], u
   // The editor takes the sheet's place while it is open; closing it (✕ or
   // saving) comes back to the list, with the new task in it.
   if (making) return (
-    <TemplateEditor categories={categories} heading="New saved task" addLabel="Add to Saved tasks"
-      onSave={async tpl => { const saved = await onAdd({ ...tpl, folder: openFolder }); if (saved === false) return false; if (onChooseComponent) setQuery(''); return saved }} onClose={() => setMaking(false)} />
+    <AddItemModal savedTemplate={{ folder: openFolder }} newTemplate templateFolders={folders}
+      categories={categories}
+      onSaveTemplate={async tpl => { const saved = await onAdd(tpl); if (saved === false) return false; if (onChooseComponent) setQuery(''); return saved }}
+      onClose={() => setMaking(false)} />
   )
   if (editing) return (
     <AddItemModal key={editing.id} savedTemplate={editing} categories={categories} templateFolders={folders}
@@ -135,12 +125,8 @@ export default function SavedTasks({ onChooseComponent = null, templates = [], u
       onClose={() => setEditing(null)} />
   )
   if (pick) return (
-    <TaskSchedule title={name} initialDate={initialDate} durationMins={pick.item.durationMins || pick.item._dur}
-      onSave={place} onClose={() => setPick(null)} actions={
-        <div className="mind-links">
-          {pick.kind === 'inbox' && onInboxDone && <button type="button" className="mind-link" data-testid="saved-inbox-done" onClick={finish}>✓ Already done</button>}
-        </div>
-      } />
+    <InboxTaskEditor task={pick.item} initialDay={pick.item.takenOff ? initialDate : null}
+      categories={categories} onSaved={(draft) => { onInboxSaved?.(draft); onClose() }} onClose={() => setPick(null)} />
   )
   return (
     <div className="mind-scrim" style={viewport} onClick={onClose} data-testid="saved-tasks">

@@ -101,6 +101,7 @@ ok('an unscheduled task is given its time, not copied', /^16:39/.test(call.time 
 await page.click('[data-testid="fab-more"]'); await page.waitForTimeout(200); await page.click('[data-testid="saved-open"]'); await page.waitForTimeout(300)
 ok('the sheet has a + New saved task button', await page.locator('[data-testid="saved-new"]').count() === 1)
 await page.click('[data-testid="saved-new"]'); await page.waitForTimeout(300)
+ok('a new preset opens the shared editor with only preset fields', await page.locator('.add-title-input').count() === 1 && !(await page.getByTestId('saved-schedule-copy').count()) && !(await page.getByText('Add a date',{exact:true}).count()))
 await page.locator('input[placeholder="Name this task"]').fill('Water the plants')
 await page.locator('button', { hasText: 'Add to Saved tasks' }).click(); await page.waitForTimeout(500)
 const tpls = JSON.parse(await page.evaluate(() => localStorage.getItem('vivian_task_templates')))

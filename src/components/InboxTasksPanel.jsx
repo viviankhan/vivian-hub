@@ -5,12 +5,10 @@
 // without opening it (Undo brings it back).
 import { useState } from 'react'
 import { InlineIcon } from './IconPicker.jsx'
-import AddItemModal from './AddItemModal.jsx'
-import TaskSchedule from './TaskSchedule.jsx'
+import { InboxTaskEditor } from './AddItemModal.jsx'
 import { InboxTaskRow, InboxEmpty } from './InboxTasksSheet.jsx'
 import { PickerRemoveBar, usePickerRemoveMode } from './PickerRemove.jsx'
 import { useInboxTasks, inboxActions } from '../lib/inboxTasks.js'
-import { setItemReminders } from '../lib/notifications.js'
 import { bloomBurst } from '../lib/bloom.js'
 
 const OPEN_KEY = 'bloom_inbox_tasks_open'
@@ -23,17 +21,9 @@ export default function InboxTasksPanel({ categories = [], routines = [], labelM
   const tasks = useInboxTasks()
   const [open, setOpenState] = useState(readOpen)
   const [editing, setEditing] = useState(null)
-  const [scheduling, setScheduling] = useState(null)
   // A task taken off today already has its own ✕ (clear it from here).
   const removing = usePickerRemoveMode(open ? tasks.filter(t => !t.takenOff).length : 0)
   const setOpen = (v) => { setOpenState(v); try { localStorage.setItem(OPEN_KEY, v ? '1' : '0') } catch {} }
-
-  const save = (commitment, reminderMins) => {
-    const { id, ...changes } = commitment
-    inboxActions().schedule?.(id, changes)
-    setItemReminders(id, reminderMins)
-    setEditing(null)
-  }
 
   return (
     <div data-testid="inbox-tasks-panel" style={{ background:'white', border:'1px solid var(--border)', borderRadius:14, marginBottom:14, overflow:'hidden' }}>
@@ -49,7 +39,7 @@ export default function InboxTasksPanel({ categories = [], routines = [], labelM
         <div style={{ padding:'0 14px 10px' }}>
           <PickerRemoveBar mode={removing} />
           {tasks.length === 0 ? <InboxEmpty /> : tasks.map(t => (
-            <InboxTaskRow key={t.id} t={t} categories={categories} onOpen={setScheduling} mode={removing} quiet
+            <InboxTaskRow key={t.id} t={t} categories={categories} onOpen={setEditing} openVerb="Open" mode={removing} quiet
               onRemove={t.takenOff ? null : () => inboxActions().removeFromPicker(t.id)}
               actions={t.takenOff ? <>
                 <button type="button" style={smallBtn} data-testid="off-put-back" title="Put it back on today"
@@ -61,23 +51,16 @@ export default function InboxTasksPanel({ categories = [], routines = [], labelM
               </> : <>
                 <button type="button" style={smallBtn} title="Put it on today"
                   onClick={() => inboxActions().schedule?.(t.id, { date: todayStr() })}>Today</button>
-                <button type="button" style={smallBtn} title="Edit task" onClick={() => setEditing(t)}><InlineIcon id="edit" /></button>
                 <button type="button" style={smallBtn} title="Mark done" aria-label={`Mark ${t.text || 'task'} done`}
                   onClick={e => { bloomBurst(e.currentTarget); inboxActions().done?.(t) }}>✓</button>
               </>} />
           ))}
         </div>
       )}
-      {scheduling && (
-        <TaskSchedule title={scheduling.text} durationMins={scheduling.durationMins}
-          onSave={async changes => { if (!await inboxActions().schedule(scheduling.id, changes)) return false; setScheduling(null); return true }}
-          onClose={() => setScheduling(null)} />
-      )}
       {editing && (
-        <AddItemModal existing={editing} categories={categories} routines={routines} labelModel={labelModel}
-          onSave={save} onSaveRecurring={addRecurringTask}
-          onDelete={c => inboxActions().remove?.(c.id)}
-          onClose={() => setEditing(null)} title="Edit inbox task" />
+        <InboxTaskEditor task={editing} categories={categories} routines={routines} labelModel={labelModel}
+          onSaveRecurring={editing.takenOff ? null : addRecurringTask}
+          onClose={() => setEditing(null)} />
       )}
     </div>
   )
