@@ -20,9 +20,9 @@ try {
   await page.clock.install({ time: new Date(2026, 11, 15, 13) })
   const url = 'http://localhost:4329' + BASE
   await page.goto(url, { waitUntil: 'networkidle' })
-  const seedLowMood = (mins = 35) => page.evaluate((mins) => {
-    localStorage.setItem('vivian_wellness_checkins', JSON.stringify([{ ts: new Date(Date.now() - mins * 60000).toISOString(), mood: 1 }]))
-  }, mins)
+  const seedLowMood = (mins = 35, health = null) => page.evaluate(({mins, health}) => {
+    localStorage.setItem('vivian_wellness_checkins', JSON.stringify([{ ts: new Date(Date.now() - mins * 60000).toISOString(), mood: 1, ...(health == null ? {} : {health}) }]))
+  }, {mins, health})
   await page.evaluate(() => {
     localStorage.setItem('vivian_wellness_mind', JSON.stringify({
       since: new Date(2026, 11, 1).getTime(),
@@ -32,6 +32,12 @@ try {
   })
   const reload = () => page.reload({ waitUntil: 'networkidle' })
   const sheet = page.getByTestId('body-sheet')
+  // The automatic sheet must not reopen about an already-covered period.
+  await seedLowMood(35, 2)
+  await reload()
+  await page.waitForTimeout(1500)
+  assert.equal(await sheet.count(), 0, 'A low mood with a body reading does not invite a duplicate')
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_wellness_checkins')).length), 1)
   // Answered five minutes ago: not asked again so soon.
   await seedLowMood(5)
   await reload()
