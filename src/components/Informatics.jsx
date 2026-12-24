@@ -638,7 +638,7 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
       )}
 
       {/* The front page: findings about you, predictions, and how they have gone. */}
-      {view === 'study' && <StudyView sessions={appUse} checkins={wlCheckins} placeStops={placeStops} recurringTasks={recurringTasks} webRows={webRows} episodes={wlEpisodes} effects={effectList} plays={plays} songFeels={songFeels} feelChoices={feelChoices} />}
+      {view === 'study' && <StudyView sessions={appUse} checkins={wlCheckins} placeStops={placeStops} recurringTasks={recurringTasks} webRows={webRows} episodes={wlEpisodes} effects={effectList} plays={plays} songFeels={songFeels} feelChoices={feelChoices} entries={allEntries} />}
       {view === 'places' && (<>
         {/* Today's places, moved here from the top of the day. */}
         <PlacesDay stops={placeStops} dateKey={new Date().toLocaleDateString('en-CA')} extras={placesExtras} />

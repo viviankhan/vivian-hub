@@ -4,6 +4,18 @@
 
 const EDIT_LOG = [
   {
+    date: '2026-12-24',
+    summary: 'The study of you now forms theories and tests them',
+    changes: [
+      'Insights → You now opens with the one thing that stands out most, then a portrait of you built from what you’ve recorded.',
+      'Bloom compares what your days held (phone, work, people, exercise, writing, skipped doses) with your mood, energy, feelings and body. When something goes together often enough, it writes a theory down.',
+      'Each theory is checked only on days after it was written. It holds up or it’s dropped, and you can see the ones it got wrong.',
+      'The portrait also shows what you write about next to what you do, things you’ve said about yourself, what came between a low mood and a better one, and what’s different this week.',
+      'Your own words stay folded until you tap them. Anything can be marked “Not me”.',
+      'All of this is worked out on your device. No AI is used, and nothing is sent anywhere new.',
+    ],
+  },
+  {
     date: '2026-12-23',
     summary: 'Say a task didn’t happen, and fewer repeat questions',
     changes: [

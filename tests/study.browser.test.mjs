@@ -75,7 +75,7 @@ ok('it states your mood, with what it rests on', found.some(t => /Your logged mo
 ok('and, with a week of records, when in the day it dips', found.some(t => /lowest in the mornings \(2\.2\) and highest in the evenings \(4\.1\)/.test(t)), JSON.stringify(found).slice(0, 600))
 ok('does not render old task guesses', !found.some(t => /plan that slips most|of what you plan/i.test(t)) && !/Old guess/.test(await text()))
 const pattern = page.getByTestId('task-pattern')
-ok('4 ended misses including unchecked, excluding canceled/deferred dates', await pattern.count() === 1 && /Breakfast.*4 of 5 ended occurrences missed/s.test(await pattern.innerText()), await pattern.allInnerTexts())
+ok('4 ended misses including unchecked, excluding canceled/deferred dates', await pattern.count() === 1 && /Breakfast.*4 of 5 ended occurrences not checked off/s.test(await pattern.innerText()), await pattern.allInnerTexts())
 await pattern.locator('summary').click()
 ok('shows marked, unchecked and checked-off dates separately', /Marked missed: Dec 5, Dec 6, Dec 7[\s\S]*Unchecked when time ended: Dec 8[\s\S]*Checked off: Dec 4/.test(await pattern.innerText()), await pattern.innerText())
 const oneOff = page.getByTestId('task-one-offs')
