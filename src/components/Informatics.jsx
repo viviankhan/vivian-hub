@@ -3,18 +3,17 @@
 // The "Insights" tab — where your time, your skills and your wellbeing went,
 // read from everything you finished and every check-in you made.
 //
-// The page is built so no two numbers on it can disagree: one timeframe at the
-// top — the past 7 days unless you set another — scopes everything below it,
-// and nothing on it is cumulative. Under that, a row of headline tiles (time
-// tracked, top area, mood, conditions), the question box — "how many hours on
-// MCAT?", "what skills am I using?", "where does my time go?" — and then three
-// views, Time · Skills · Mind & body, so each is a screen you can take in rather
-// than a scroll you give up on. The arithmetic lives in lib/insights.js,
+// "You" comes first: one thing to read, then the page's one question box, then
+// the rest folded (StudyView.jsx). Under it, in a fold, are the headline tiles
+// and task records for the chosen dates. The other views (Goals, Time, Skills,
+// Places…) are one tap away in the strip at the top, and share one timeframe:
+// the past 7 days unless you set another. The arithmetic lives in lib/insights.js,
 // lib/skills.js, lib/wellness.js and lib/timeframe.js; this file only lays it out.
 // ─────────────────────────────────────────────────────────────
 import { useMemo, useState } from 'react'
 import PlacesDay from './PlacesDay.jsx'
 import StudyView from './StudyView.jsx'
+import { Fold } from './StudyPortrait.jsx'
 import TaskPatterns from './TaskPatterns.jsx'
 import { Icon } from './IconPicker.jsx'
 import { Glyph } from '../lib/glyphs.jsx'
@@ -201,7 +200,6 @@ function LogTimeCard({ categories, onSave, onClose }) {
 export default function Informatics({ commitments = [], recurringTasks = [], completions = {}, log = [], categories = [], timeLogs = [], addTimeLog, deleteTimeLog, wlCheckins = [], wlEffects, wlEpisodes = [], placeStops = [], appUse = [], webRows = [], plays = [], songFeels = [], feelChoices = [], stateCard = null, placesExtras = null, scheduledOn = null, patternAnswers, openTaskDate }) {
   const tf = useTimeframe()
   const [view, setView] = useRememberedView('bloom_insights_view2', 'study', VIEWS.map(v => v.id))
-  const [query, setQuery] = useState('')
   const [asked, setAsked] = useState('')      // the submitted question
   const [logOpen, setLogOpen] = useState(false)
   const [openSkill, setOpenSkill] = useState(null)   // expanded skill row (shows its tasks)
@@ -225,7 +223,7 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
   const namedTopics = topics.filter(t => !t.fallback).length
   // Asking for a topic by its exact name answers with that row's own sessions.
   const people = useMemo(() => computePeople(entries), [entries])
-  const answer = useMemo(() => {
+  const answerFor = (asked) => {
     if (!asked) return null
     // "Jacob", "Jacob Ray CLL": everything logged with that person, narrowed
     // by any other words in the question.
@@ -240,7 +238,8 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
       }
     }
     return answerQuestion(entries, asked, categories, { topics })
-  }, [asked, entries, categories, topics, people])
+  }
+  const answer = useMemo(() => answerFor(asked), [asked, entries, categories, topics, people])   // eslint-disable-line react-hooks/exhaustive-deps
 
   // Momentum: the window against the same number of days before it (a week
   // against the week before, by default); and how much of the tracked time
@@ -289,8 +288,20 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
     ...agg.byCategory.slice(0, 2).map(c => c.label),
   ].filter((v, i, a) => v && a.indexOf(v) === i).slice(0, 9)
 
-  const ask = (text) => { const v = (text ?? query).trim(); setAsked(v); setQuery(v) }
-  const clearAnswer = () => { setAsked(''); setQuery('') }
+  // The one question box (StudyView) hands a question here first. It is taken
+  // when it asks where time went or names a topic, skill, area or person, and
+  // there is something in the chosen dates to answer with. A question with its
+  // own dates in it is left to the box, which reads every record.
+  const ask = (text, always = false) => {
+    const q = text.trim(), low = q.toLowerCase()
+    const named = [...topics, ...skills, ...agg.byCategory].some(x => x.label?.toLowerCase() === low) || people.some(p => p.name.toLowerCase() === low)
+    const dated = /\b(?:yesterday|today|tonight|last|past|since|between|this (?:week|month|year)|on (?:mon|tue|wed|thu|fri|sat|sun))/i.test(q)
+    if (!always && !(named || (/\bhow many hours\b|\bskills?\b|where (?:does|did|is) .*time/i.test(q) && !dated))) return false
+    const a = answerFor(q)
+    if (!always && !(a && (a.type === 'skills' ? a.skills.length : a.sessions))) return false
+    setAsked(q); return true
+  }
+  const clearAnswer = () => setAsked('')
 
   // Manual logs within the current range, most recent first (for the list + delete).
   const rangeLogs = filterByDates((timeLogs || []).map(t => ({ ...t })), tf.from, tf.to)
@@ -298,73 +309,8 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
 
   const topCat = agg.byCategory[0]
 
-  return (
-    <div className="in-wrap">
-      <div className="in-head">
-        <div className="page-title">Insights</div>
-        <div className="page-sub">Where your time, skills and wellbeing went — read from everything you finished and every check-in.</div>
-      </div>
-
-      {/* One timeframe scopes the whole page — the past 7 days unless you set another. */}
-      <div className="in-toolbar">
-        <TimeframePicker />
-        {!logOpen && addTimeLog && (
-          <button type="button" className="in-log-btn" onClick={() => setLogOpen(true)}><Glyph id="plus" size={13} /> Log time</button>
-        )}
-      </div>
-
-      {logOpen && <LogTimeCard categories={categories} onSave={addTimeLog} onClose={() => setLogOpen(false)} />}
-
-      {scheduledOn && <TaskPatterns scheduledOn={scheduledOn} from={tf.from} to={tf.to} checkins={wlCheckins} answered={patternAnswers} openTaskDate={openTaskDate} />}
-
-      {/* Headline tiles — each opens the view that explains it. */}
-      <div className="in-tiles">
-        <StatTile label="Time tracked" onClick={() => setView('time')}
-          value={hasHours ? fmtHours(agg.totalMins) : totalSessions ? sessions(totalSessions) : '—'}
-          sub={totalSessions ? `${hasHours ? sessions(totalSessions) + ' · ' : ''}${agg.days} active day${agg.days === 1 ? '' : 's'}` : `Nothing finished ${inRange}`} />
-        <StatTile label="Top area" onClick={() => setView('time')}
-          value={topCat ? topCat.label : '—'} swatch={topCat?.color}
-          sub={topCat ? (topCat.mins > 0 ? fmtHours(topCat.mins) : sessions(topCat.count)) : 'Finish a task to see one'} />
-        <StatTile label="Mood" onClick={() => setView('body')}
-          value={mood.avg != null ? `${mood.avg}` : '—'} delta={mood.days >= 4 ? mood.direction : null} good
-          sub={mood.avg != null ? `${moodMeta(Math.round(mood.avg)).label} · ${mood.days} of ${days} days` : 'No check-ins ' + inRange} />
-        <StatTile label="Conditions" onClick={() => setView('body')}
-          value={fxRows.length ? fmtDuration(fxMins) : '—'}
-          sub={fxRows.length ? `${fxRows[0].fx.name} most${fxRows.length > 1 ? ` · ${fxRows.length} tracked` : ''}` : 'None running ' + inRange} />
-        <StatTile wide label="Most time at" onClick={() => setView('places')}
-            value={placeData.top ? placeData.top.name : placeData.totalMins ? 'Somewhere else' : '—'}
-            sub={placeData.top ? `${fmtHM(placeData.top.mins)} · ${placeData.places.filter(p => !p.elsewhere).length} place${placeData.places.filter(p => !p.elsewhere).length === 1 ? '' : 's'} ${inRange}`
-              : placeData.totalMins ? `${fmtHM(placeData.totalMins)} at places you haven’t named` : 'No check-ins ' + inRange} />
-      </div>
-
-      {/* Ask about yourself. */}
-      <section className="in-card in-ask">
-        <div className="in-ask-row">
-          <input className="in-input" value={query} onChange={e => setQuery(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter') ask() }}
-            placeholder="How many hours did I spend on…" aria-label="Ask about your time" />
-          <button type="button" className="in-primary" onClick={() => ask()} disabled={!query.trim()}>Ask</button>
-        </div>
-        {people.length > 0 && (
-          <div className="in-try" data-testid="in-people">
-            <span className="in-try-label">People</span>
-            {people.slice(0, 6).map(p => (
-              <button type="button" key={p.name} className="in-pill" onClick={() => ask(p.name)}>{p.name} · {fmtHours(p.mins)}</button>
-            ))}
-          </div>
-        )}
-        {suggestions.length > 0 && (
-          <div className="in-try">
-            <span className="in-try-label">Try</span>
-            {suggestions.map(s => (
-              <button type="button" key={s} className="in-pill" onClick={() => ask(s)}>{s}</button>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* The answer. */}
-      {answer && ((answer.type === 'skills' ? answer.skills.length > 0 : answer.sessions > 0) ? (
+  // The answer to a question about time, shown under the question box.
+  const timeAnswer = answer && ((answer.type === 'skills' ? answer.skills.length > 0 : answer.sessions > 0) ? (
         <section className="in-answer" aria-live="polite">
           <button type="button" className="in-answer-x" onClick={clearAnswer} aria-label="Dismiss answer">✕</button>
           {answer.type === 'skills' ? (() => {
@@ -479,10 +425,23 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
             ? <>No skills inferred {inRange}. Add descriptions or subtasks to your tasks — the more detail, the more the page can pick up.</>
             : <>No tracked time matches “{answer.topic}” {inRange}. Try an area, task or skill name, or widen the range.</>}
         </section>
-      ))}
+      ))
 
-      {/* The three views. */}
+  return (
+    <div className="in-wrap">
+      <div className="in-head">
+        <div className="page-title">Insights</div>
+        {!logOpen && addTimeLog && (
+          <button type="button" className="in-log-btn" onClick={() => setLogOpen(true)}><Glyph id="plus" size={13} /> Log time</button>
+        )}
+      </div>
+
       <Segmented ariaLabel="Section" className="in-views" items={VIEWS} value={view} onChange={setView} />
+
+      {logOpen && <LogTimeCard categories={categories} onSave={addTimeLog} onClose={() => setLogOpen(false)} />}
+
+      {/* One timeframe for every view but You, which has its own dates and keeps this in a fold. */}
+      {view !== 'study' && view !== 'state' && <div className="in-toolbar"><TimeframePicker /></div>}
 
       {view === 'goals' && <GoalsView entries={entries} from={tf.from} to={tf.to} phrase={inRange} appUse={appUse} webRows={webRows} commitments={commitments} timeLogs={timeLogs} recurringTasks={recurringTasks} placeStops={placeStops} Log={EntryLog} />}
 
@@ -638,7 +597,32 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
       )}
 
       {/* The front page: findings about you, predictions, and how they have gone. */}
-      {view === 'study' && <StudyView sessions={appUse} checkins={wlCheckins} placeStops={placeStops} recurringTasks={recurringTasks} webRows={webRows} episodes={wlEpisodes} effects={effectList} plays={plays} songFeels={songFeels} feelChoices={feelChoices} entries={allEntries} />}
+      {view === 'study' && <StudyView sessions={appUse} checkins={wlCheckins} placeStops={placeStops} recurringTasks={recurringTasks} webRows={webRows} episodes={wlEpisodes} effects={effectList} plays={plays} songFeels={songFeels} feelChoices={feelChoices} entries={allEntries}
+        time={{ ask, clear: clearAnswer, people: people.slice(0, 6), suggestions, answer: timeAnswer && <div className="you-time-answer">{timeAnswer}<TimeframePicker compact /></div> }}>
+        <Fold title="Dates, tasks and time" testid="study-records">
+          <div className="in-toolbar"><TimeframePicker /></div>
+          {scheduledOn && <TaskPatterns scheduledOn={scheduledOn} from={tf.from} to={tf.to} checkins={wlCheckins} answered={patternAnswers} openTaskDate={openTaskDate} />}
+          {/* Headline tiles: each opens the view that explains it. */}
+      <div className="in-tiles">
+        <StatTile label="Time tracked" onClick={() => setView('time')}
+          value={hasHours ? fmtHours(agg.totalMins) : totalSessions ? sessions(totalSessions) : '—'}
+          sub={totalSessions ? `${hasHours ? sessions(totalSessions) + ' · ' : ''}${agg.days} active day${agg.days === 1 ? '' : 's'}` : `Nothing finished ${inRange}`} />
+        <StatTile label="Top area" onClick={() => setView('time')}
+          value={topCat ? topCat.label : '—'} swatch={topCat?.color}
+          sub={topCat ? (topCat.mins > 0 ? fmtHours(topCat.mins) : sessions(topCat.count)) : 'Finish a task to see one'} />
+        <StatTile label="Mood" onClick={() => setView('body')}
+          value={mood.avg != null ? `${mood.avg}` : '—'} delta={mood.days >= 4 ? mood.direction : null} good
+          sub={mood.avg != null ? `${moodMeta(Math.round(mood.avg)).label} · ${mood.days} of ${days} days` : 'No check-ins ' + inRange} />
+        <StatTile label="Conditions" onClick={() => setView('body')}
+          value={fxRows.length ? fmtDuration(fxMins) : '—'}
+          sub={fxRows.length ? `${fxRows[0].fx.name} most${fxRows.length > 1 ? ` · ${fxRows.length} tracked` : ''}` : 'None running ' + inRange} />
+        <StatTile wide label="Most time at" onClick={() => setView('places')}
+            value={placeData.top ? placeData.top.name : placeData.totalMins ? 'Somewhere else' : '—'}
+            sub={placeData.top ? `${fmtHM(placeData.top.mins)} · ${placeData.places.filter(p => !p.elsewhere).length} place${placeData.places.filter(p => !p.elsewhere).length === 1 ? '' : 's'} ${inRange}`
+              : placeData.totalMins ? `${fmtHM(placeData.totalMins)} at places you haven’t named` : 'No check-ins ' + inRange} />
+      </div>
+        </Fold>
+      </StudyView>}
       {view === 'places' && (<>
         {/* Today's places, moved here from the top of the day. */}
         <PlacesDay stops={placeStops} dateKey={new Date().toLocaleDateString('en-CA')} extras={placesExtras} />

@@ -68,6 +68,10 @@ await page.evaluate(() => {
 await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
 for (let i = 0; i < 6 && await page.locator('.mind-scrim').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').last().click(); await page.waitForTimeout(400) }
 await page.locator('.nav-btn', { hasText: 'Insights' }).first().dispatchEvent('click'); await page.waitForTimeout(900)
+// The older notebook and the dated records are each in a fold.
+const unfold = () => page.evaluate(() => { for (const id of ['study-more', 'study-records']) document.querySelector(`[data-testid="${id}"]`).open = true })
+ok('the older notebook starts folded', !(await page.locator('[data-testid="study-finding"]').first().isVisible()))
+await unfold()
 const text = async () => page.locator('[data-testid="study"]').innerText()
 ok('Insights opens on the study of you', await page.locator('[data-testid="study"]').count() === 1 && /Day 12 of observation/.test(await text()), (await text().catch(() => 'none')).slice(0, 200))
 const found = await page.$$eval('[data-testid="study-finding"]', e => e.map(x => x.innerText))
@@ -141,6 +145,7 @@ await page.evaluate(() => {
 })
 await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1000)
 await page.locator('.nav-btn', { hasText:'Insights' }).first().dispatchEvent('click')
+await page.waitForTimeout(600); await unfold()
 const compare = page.getByTestId('task-mood-pattern')
 await page.getByRole('tab', { name:'7 days', exact:true }).click()
 ok('no task/mood association in a range without enough matched days', await compare.count() === 0)
@@ -167,6 +172,7 @@ await page.locator('.nav-btn', { hasText:'Today' }).first().dispatchEvent('click
 const stepClock = await page.locator('[data-task-row="step-clock"]').innerText()
 ok('Timeline renders the observed five-minute window', /2:45 – 2:50 PM \(5 min\)/.test(stepClock), stepClock)
 await page.locator('.nav-btn', { hasText:'Insights' }).first().dispatchEvent('click')
+await page.waitForTimeout(600); await unfold()
 ok('Insights uses that shortened window instead of the old nominal hour',
   (await page.getByTestId('task-one-offs').locator('li').allTextContents()).some(line => /Step-adjusted appointment.*unchecked/.test(line)))
 await ctx.close(); await browser.close(); server.close()

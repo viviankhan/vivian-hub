@@ -26,7 +26,7 @@ const table = (n, effect, flipAfter = null) => {
   const hit = found.find(x => x.id === 't:bed>mood:1')
   ok('a real pattern is found', hit && hit.gap < -0.6, JSON.stringify(found.map(x => x.id)))
   ok('and is the stronger kind', hit?.strength === 'early pattern', hit?.p)
-  ok('in plain words, with both sides', /^On the day after your phone was last used after .+, your logged mood averaged 2\.\d of 5\. When it was last used earlier, 3\.\d of 5\.$/.test(S.theoryText(hit)), S.theoryText(hit))
+  ok('in plain words, with both sides', /^On the day after phone activity ran past .+, your logged mood averaged 2\.\d of 5\. When it ended earlier, 3\.\d of 5\.$/.test(S.theoryText(hit)), S.theoryText(hit))
   ok('the same days give the same answer', JSON.stringify(S.findTheories(t, { today: TODAY })) === JSON.stringify(found))
 }
 {
@@ -84,7 +84,7 @@ ok('too few days say nothing', S.findTheories(table(8, 1), { today: TODAY }).len
   const checkins = [], plays = [{ at: at(key(40), 1) }]
   for (let i = 1; i <= 12; i++) { const k = key(i); checkins.push({ ts: new Date(at(k, 10)).toISOString(), mood: 2 }, { ts: new Date(at(k, 14)).toISOString(), mood: i % 2 ? 4 : 2 }); if (i % 2) plays.push({ at: at(k, 12) }) }
   const h = S.whatHelped({ checkins, plays })
-  ok('what came before a better mood, against the lows without it', h.rows[0]?.name === 'Music' && h.rows[0].rose === 6 && h.rows[0].of === 6, JSON.stringify(h))
+  ok('what came before a better mood, against the lows without it', h.rows[0]?.name === 'Music' && h.rows[0].with.rose === 6 && h.rows[0].with.of === 6, JSON.stringify(h))
 }
 {
   const r = S.study({ today: TODAY, now: at(TODAY, 12), data: {} }, {})
@@ -95,7 +95,77 @@ ok('too few days say nothing', S.findTheories(table(8, 1), { today: TODAY }).len
   const again = S.study({ today: TODAY, now: at(TODAY, 12), data: { checkins }, checkins, entries, effects: [] }, { ledger: s.ledger })
   ok('reading the same days again writes nothing new', !again.ledgerChanged && again.theories.length === s.theories.length, JSON.stringify(again.theories.map(t => t.id)))
   ok('from raw entries to a theory', s.theories.some(t => t.driver === 'moved' && t.outcome === 'mood') && s.ledgerChanged, JSON.stringify(s.theories.map(t => t.id)))
-  ok('feelings are connected too', s.theories.some(t => t.outcome === 'feel:anxiety' && /Anxiety was logged on 0% of days/.test(t.text)), JSON.stringify(s.theories.map(t => t.text)))
+  ok('feelings are connected too', s.theories.some(t => t.outcome === 'feel:anxiety' && /you tagged Anxiety on 0% of days with a check-in/.test(t.text)), JSON.stringify(s.theories.map(t => t.text)))
+}
+// ── Coverage: a missing record is unknown ─────────────────────
+{
+  const base = { today: TODAY, now: at(TODAY, 12), workName: 'Office' }
+  const stop = (name, k, a, b) => ({ name, start: at(k, a), end: b == null ? null : at(k, b) })
+  const day = (extra, k) => S.dayTable({ ...base, ...extra }).find(r => r.date === k)
+  const office = { placeStops: [stop('Office, 1 Main St', '2026-12-17', 9, 17)] }
+  ok('time at work stands by itself, with no mood or task that day', day(office, '2026-12-17').work === 480, day(office, '2026-12-17').work)
+  const mood = { ...office, checkins: [{ ts: new Date(at('2026-12-19', 12)).toISOString(), mood: 3 }] }
+  ok('a mood and no location record: work is unknown, not 0', day(mood, '2026-12-19').work === null, day(mood, '2026-12-19').work)
+  ok('an hour somewhere else is not proof either', day({ placeStops: [...office.placeStops, stop('Home', '2026-12-18', 9, 10)] }, '2026-12-18').work === null)
+  ok('a working day covered elsewhere is 0', day({ placeStops: [...office.placeStops, stop('Home', '2026-12-18', 7, 12), stop('', '2026-12-18', 12, 18)] }, '2026-12-18').work === 0)
+  ok('overlapping stops are counted once', day({ placeStops: [stop('Office', '2026-12-17', 9, 17), stop('Office', '2026-12-17', 10, 12)] }, '2026-12-17').work === 480)
+  ok('a stop at work that never ended is unknown', day({ placeStops: [stop('Office', '2026-12-17', 9, null)] }, '2026-12-17').work === null)
+  ok('a phone quiet for days is not proof of being elsewhere', day({ placeStops: [{ name: 'Home', start: at('2026-12-15', 8), end: at('2026-12-18', 20) }] }, '2026-12-17').work === null)
+  const over = S.dayTable({ ...base, placeStops: [{ name: 'Office', start: at('2026-12-16', 22), end: at('2026-12-17', 2) }] })
+  ok('a night at work is split at midnight', over.find(r => r.date === '2026-12-16').work === 120 && over.find(r => r.date === '2026-12-17').work === 120)
+
+  const effects = [{ id: 'head', name: 'Headache', kind: 'physical' }], episodes = [6, 7, 8, 9, 10].map(i => ({ effectId: 'head', start: new Date(at(key(i), 10)).toISOString(), end: new Date(at(key(i), 12)).toISOString() }))
+  const t = S.dayTable({ ...base, effects, episodes, checkins: [{ ts: new Date(at(key(2), 12)).toISOString(), mood: 3 }] })
+  ok('no symptom logged is never read as no symptom', !t.some(r => Object.entries(r).some(([k, v]) => k.startsWith('state:') && v === 0)) && !Object.keys(t.names).some(k => k.startsWith('state:')))
+  const st = S.strata(episodes, effects, { today: TODAY, now: base.now })
+  ok('symptom days are only the logged ones', st.rows[0].dates.length === 5 && !st.rows[0].dates.includes(key(2)), JSON.stringify(st.rows))
+  ok('a body rating is an observation', S.dayTable({ ...base, checkins: [{ ts: new Date(at(key(2), 12)).toISOString(), mood: 3, health: 2 }] }).find(r => r.date === key(2)).body === 2)
+  const row = day({ entries: [{ date: '2026-12-18', title: 'Laundry', people: [] }] }, '2026-12-18')
+  ok('a day with other things logged says “not logged”, and its words say so', row.moved === 0 && /you logged other things but no exercise/.test(S.theoryText({ driver: 'moved', outcome: 'mood', lag: 0, with: 4, without: 3 })))
+  ok('a day with nothing logged is unknown', day({}, '2026-12-18').moved === null)
+}
+// ── Low spells: nothing counted twice ─────────────────────────
+{
+  const c = (k, h, m, mood) => ({ ts: new Date(at(k, h, m)).toISOString(), mood })
+  const checkins = [c('2026-12-10', 10, 0, 2), c('2026-12-10', 10, 10, 2), c('2026-12-10', 10, 20, 2), c('2026-12-10', 11, 0, 4),
+    c('2026-12-12', 10, 0, 2), c('2026-12-12', 10, 10, 2), c('2026-12-12', 10, 20, 2), c('2026-12-12', 11, 0, 2)]
+  const sp = S.lowSpells({ checkins })
+  ok('three lows and one better mood are one spell; three lows and no change are one more', sp.length === 2 && sp[0].rose && !sp[1].rose, JSON.stringify(sp))
+  ok('two spells are too few to say anything', S.whatHelped({ checkins, plays: [{ at: at('2026-12-10', 10, 25) }] }).rows.length === 0)
+  const many = [], plays = []
+  for (let i = 1; i <= 8; i++) { const k = key(i); many.push(c(k, 10, 0, 2), c(k, 10, 10, 2), c(k, 14, 0, i % 2 ? 4 : 2)); if (i % 2) plays.push({ at: at(k, 12) }); plays.push({ at: at(k, 20) }) }
+  plays.push({ at: at(key(9), 20) })
+  const h = S.whatHelped({ checkins: many, plays }).rows.find(r => r.name === 'Music')
+  ok('each spell counts once, with its dates', h.with.of === 4 && h.without.of === 4 && h.with.dates.length === 4 && h.unknown === 0, JSON.stringify(h))
+  ok('it says what was recorded, not what was missing', /With a play recorded in between.*With no play recorded while the feed was working/.test(h.text) && !/without it/i.test(h.text), h.text)
+  const out = S.whatHelped({ checkins: many, plays: plays.filter(p => p.at < at(key(7), 21) || p.at > at(key(3), 0)) }).rows.find(r => r.name === 'Music')
+  ok('days the feed was silent are left out, not counted as no music', !out || out.unknown > 0, JSON.stringify(out))
+  const none = S.whatHelped({ checkins: many, plays: [{ at: at(key(7), 12) }, { at: at(key(5), 12) }, { at: at(key(3), 12) }] })
+  ok('with no coverage there is no comparison', !none.rows.some(r => r.name === 'Music'), JSON.stringify(none))
+}
+// ── Your marks change what is shown, never what was counted ───
+{
+  const values = { rows: [{ id: 'body', name: 'Your body and health', gap: 'gap A' }, { id: 'fun', name: 'Play and rest', gap: 'gap B' }] }
+  ok('a theme you marked “Not me” is not the lead', S.leadOf({ values, feedback: { 'value:body': 'no' } }).value === 'fun')
+  ok('and with none left there is no lead', S.leadOf({ values, feedback: { 'value:body': 'no', 'value:fun': 'no' } }) === null)
+  const checkins = [], entries = []
+  for (let i = 1; i < 40; i++) { const gym = i % 3 === 0; checkins.push({ ts: new Date(at(key(i), 20)).toISOString(), mood: gym ? 5 : 3 }); entries.push({ date: key(i), title: gym ? 'Climbing' : 'Laundry', mins: 60, people: [] }) }
+  const input = { today: TODAY, now: at(TODAY, 12), data: { checkins }, checkins, entries, effects: [] }
+  const a = S.study(input, {}), id = a.theories[0].id
+  const marked = (v) => S.study(input, { ledger: a.ledger, feedback: { [id]: v } })
+  ok('a mark doesn’t change a pattern or its check', JSON.stringify(marked('yes').ledger) === JSON.stringify(a.ledger) && JSON.stringify(marked('no').ledger) === JSON.stringify(a.ledger) && !marked('no').ledgerChanged)
+  const e = a.theories[0].evidence
+  ok('its evidence has dates, a count out of all days, and sources', e.withDates.length + e.withoutDates.length === e.eligible && e.total >= e.eligible && e.sources.length === 2, JSON.stringify(e).slice(0, 300))
+  const old = { 't:work>mood:0': { id: 't:work>mood:0', driver: 'work', outcome: 'mood', lag: 0, cut: 200, gap: 1, foundOn: key(20) }, 't:bed>state:x:1': { id: 't:bed>state:x:1', driver: 'bed', outcome: 'state:x', lag: 1, cut: 200, gap: 1, foundOn: key(20) } }
+  const o = S.study(input, { ledger: old })
+  ok('patterns from before the fix are kept in the account, not shown or checked', Object.keys(old).every(k => JSON.stringify(o.ledger[k]) === JSON.stringify(old[k])) && !o.theories.some(t => t.id in old))
+}
+// ── The drawing only has what was logged ──────────────────────
+{
+  const c = (i, h, extra) => ({ ts: new Date(at(key(i), h)).toISOString(), mood: 3, ...extra })
+  const w = S.waves([c(9, 10), c(8, 10, { energy: 4 }), c(8, 20), c(5, 10), c(60, 10)], { today: TODAY })
+  ok('a missing day breaks the line', w.mood.parts.length === 2 && w.mood.parts[0].length === 3, JSON.stringify(w.mood.parts))
+  ok('energy that wasn’t logged has no point', w.energy.points.length === 1 && w.mood.days === 3)
 }
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

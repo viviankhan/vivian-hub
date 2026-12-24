@@ -5,6 +5,19 @@
 const EDIT_LOG = [
   {
     date: '2026-12-24',
+    summary: 'A calmer You page, and fairer counting behind it',
+    changes: [
+      'Insights → You opens with one thing to read and one question box. The box also answers questions about where your time went. Everything else is folded underneath.',
+      'New: your last 28 days, drawn from what you logged. Waves are mood and energy, and the line breaks on days with no reading. Clouds are days you logged a physical symptom. Days with nothing logged are marked as unknown.',
+      'Every pattern has an Evidence button with its dates, how many days could be compared, the exceptions, what else could explain it, and how its later check is going.',
+      'Bloom no longer reads a missing record as “didn’t happen”. Time at work counts as none only when your location records cover that day somewhere else, and a day with no symptom logged isn’t counted as a day without one. Patterns written under the old counting are kept but no longer shown.',
+      'Low moods close together now count as one low spell, so one song or one better mood is never counted several times.',
+      'Tap “Not me” and it goes to Hidden by you, where you can put it back. Your marks don’t change the counts.',
+      'The tabs are now at the top of Insights. The date picker, task records and time totals are at the bottom of You, under “Dates, tasks and time”.',
+    ],
+  },
+  {
+    date: '2026-12-24',
     summary: 'The study of you now forms theories and tests them',
     changes: [
       'Insights → You now opens with the one thing that stands out most, then a portrait of you built from what you’ve recorded.',

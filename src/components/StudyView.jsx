@@ -1,21 +1,18 @@
 // src/components/StudyView.jsx
 // ─────────────────────────────────────────────────────────────
-// "The study of you": Informatics' front page. You are the subject and Bloom
-// keeps the notebook (lib/study.js):
+// "The study of you": the You view of Insights. You are the subject and Bloom
+// keeps the notebook:
 //
-//   Day 12 of observation · 9 days with enough to read
-//   THE PORTRAIT                 its theories and their tests, and what your
-//                                records say about you (lib/scientist.js,
-//                                StudyPortrait.jsx)
-//   WHAT BLOOM THINKS IT KNOWS   findings, broad first and sharper with days;
-//                                each says what it rests on and how sure it
-//                                is, and you can mark it true or not-me
-//   WHAT IT EXPECTS TOMORROW     predictions written down before the day
-//   HOW ITS GUESSES HAVE GONE    every past prediction checked against what
-//                                happened: the hit rate is how well it knows you
-//   STILL OUT OF REACH           what more days of records will open up
+//   THE LEAD        one thing to read first (lib/scientist.js)
+//   ASK             the only question box on the page. Questions about where
+//                   time went are answered by Insights (`time`), the rest from
+//                   everything recorded (lib/ask.js)
+//   THE PORTRAIT    the last 28 days and the folded sections (StudyPortrait.jsx)
+//   MORE EVIDENCE   one fold with the older notebook (lib/study.js): Bloom's
+//                   questions, single findings, predictions and their score,
+//                   what you have told it, and what needs more days
 //
-// The predictions and your true/not-me marks are kept in your account
+// The predictions and your marks are kept in your account
 // (the `study` blob), so the score is the same on every device.
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -31,14 +28,15 @@ import { emotionMeta } from '../lib/wellness.js'
 import { linksFrom } from '../lib/moodLinks.js'
 import { getJournal } from '../lib/lifelog.js'
 import { study } from '../lib/scientist.js'
-import StudyPortrait from './StudyPortrait.jsx'
+import StudyPortrait, { PortraitLead, Marks, Fold } from './StudyPortrait.jsx'
+import '../styles/you.css'
 
 const DAY = 86400000
 const shift = (key, n) => dayKey(new Date(key + 'T12:00:00').getTime() + n * DAY)
 const nice = (key) => new Date(key + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
 const LEVEL = { 1: 'The shape of your days', 2: 'Inside the week and the day', 3: 'What follows what', 4: 'What goes with your mood' }
 
-export default function StudyView({ sessions = [], checkins = [], placeStops = [], recurringTasks = [], webRows = [], episodes = [], effects = [], plays = [], songFeels = [], feelChoices = [], entries = [] }) {
+export default function StudyView({ sessions = [], checkins = [], placeStops = [], recurringTasks = [], webRows = [], episodes = [], effects = [], plays = [], songFeels = [], feelChoices = [], entries = [], time = null, children = null }) {
   const today = dayKey(Date.now())
   const [blob, setBlob] = useState(null)
   const saved = useRef(false)
@@ -115,7 +113,14 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
   }, [portrait])   // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!blob) return <div className="in-empty">Opening the notebook…</div>
-  const askIt = () => { if (!q.trim()) return; setOpenRow(null); setReply({ q: q.trim(), ...answer(q, { rows: index, records, findings: F, now: Date.now() }) }) }
+  const askIt = () => {
+    if (!q.trim()) return
+    setOpenRow(null)
+    if (time?.ask(q.trim())) { setReply(null); return }
+    time?.clear()
+    setReply({ q: q.trim(), ...answer(q, { rows: index, records, findings: F, now: Date.now() }) })
+  }
+  const askTime = (text) => { setQ(text); setReply(null); time.ask(text, true) }
   const answers = blob.answers || {}
   const Q = questions(F, { feedback: blob.feedback || {}, answers, max: 2 })
   const tell = (qu, choice, text = '') => save({ ...blob, answers: { ...answers, [qu.id]: { choice, text, about: qu.about, question: qu.text, at: Date.now() } } })
@@ -136,22 +141,16 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
   const agreed = F.filter(f => fb[f.id] !== 'no')
 
   return (
-    <div className="study" data-testid="study">
-      <div className="study-head">
-        <div className="study-kicker">The study of you</div>
-        <div className="study-title">Day {dayN} of observation</div>
-        <div className="study-sub">{records.length} day{records.length === 1 ? '' : 's'} with enough recorded to read. Bloom counts, compares and guesses forward from your own records. It is not a diagnosis, and it says so when the evidence is thin.</div>
-      </div>
+    <div className="study you" data-testid="study">
+      <PortraitLead s={portrait} ready={!!recall} dayN={dayN} fb={fb} mark={mark} />
 
-      <StudyPortrait s={portrait} fb={blob.feedback || {}} mark={(id, v) => mark(id, v)} />
-
-      <section className="study-sec" data-testid="study-ask">
-        <h3>Ask it anything you have recorded</h3>
+      <section className="you-ask" data-testid="study-ask">
         <div className="study-askbar">
           <input value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') askIt() }} enterKeyHint="search" data-testid="study-ask-input"
-            placeholder="How much time with Jacob? When did I last have a migraine? What did I do yesterday?" aria-label="Ask about anything you have recorded" />
+            placeholder="Ask about your records" aria-label="Ask about anything you’ve recorded" />
           <button type="button" onClick={askIt} disabled={!q.trim()} data-testid="study-ask-go">Ask</button>
         </div>
+        {time?.answer}
         {reply && (
           <div className="study-card" data-testid="study-answer">
             <p>{reply.text}</p>
@@ -168,8 +167,17 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
             )}
           </div>
         )}
+        {(time?.people.length > 0 || time?.suggestions.length > 0) && <Fold title="Things you can ask" testid="study-ask-ideas">
+          <div className="in-try">
+            {time.suggestions.map(t => <button type="button" key={t} className="in-pill" onClick={() => askTime(t)}>{t}</button>)}
+            {time.people.map(p => <button type="button" key={p.name} className="in-pill" onClick={() => askTime(p.name)}>{p.name}</button>)}
+          </div>
+        </Fold>}
       </section>
 
+      <StudyPortrait s={portrait} fb={fb} mark={mark} />
+
+      <Fold title="More evidence" testid="study-more">
       {Q.length > 0 && (
         <section className="study-sec" data-testid="study-questions">
           <h3>Bloom has a question for you</h3>
@@ -190,8 +198,8 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
       )}
 
       <section className="study-sec">
-        <h3>What Bloom thinks it knows</h3>
-        {F.length === 0 && <p className="study-thin">Nothing yet. It needs three days with phone or mood records before it will say anything about you.</p>}
+        <h3>Single findings</h3>
+        {F.length === 0 && <p className="study-thin">Not enough comparable days yet. Bloom needs three days with phone or mood records.</p>}
         {[1, 2, 3, 4].map(lv => {
           const rows = F.filter(f => f.level === lv)
           if (!rows.length && lv === 4 && F.length) return (
@@ -210,10 +218,7 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
                   <div className="study-meta">
                     <span className={`study-sure s-${f.sure.replace(/\s+/g, '-')}`}>{f.sure}</span>
                     <span>from {f.basis}</span>
-                    <span className="study-marks">
-                      <button type="button" className={fb[f.id] === 'yes' ? 'on' : ''} aria-pressed={fb[f.id] === 'yes'} onClick={() => mark(f.id, 'yes')}>True</button>
-                      <button type="button" className={fb[f.id] === 'no' ? 'on no' : ''} aria-pressed={fb[f.id] === 'no'} onClick={() => mark(f.id, 'no')}>Not me</button>
-                    </span>
+                    <Marks id={f.id} fb={fb} mark={mark} />
                   </div>
                   {fb[f.id] === 'no' && <div className="study-thin">You said this isn’t you. Bloom keeps counting, but won’t lean on it.</div>}
                 </div>
@@ -224,7 +229,7 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
       </section>
 
       <section className="study-sec">
-        <h3>What it expects of {nice(tomorrow)}</h3>
+        <h3>Predictions for {nice(tomorrow)}</h3>
         {(preds[tomorrow] || []).length === 0
           ? <p className="study-thin">No predictions yet. It writes them down the evening before, once it has three days to go on.</p>
           : (preds[tomorrow] || []).map(p => (
@@ -234,7 +239,7 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
       </section>
 
       <section className="study-sec">
-        <h3>How its guesses have gone</h3>
+        <h3>How past predictions went</h3>
         {judged.length === 0
           ? <p className="study-thin">Nothing to score yet. The first results arrive the day after its first predictions.</p>
           : <div className="study-score" data-testid="study-score"><b>{hits} of {judged.length}</b> predictions came true ({Math.round((hits / judged.length) * 100)}%). {agreed.length < F.length ? `You have marked ${F.length - agreed.length} finding${F.length - agreed.length === 1 ? '' : 's'} as not you.` : ''}</div>}
@@ -263,6 +268,11 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
           {L.map((l, i) => <div key={i} className="study-row"><span className="study-dot">{l.need}</span><span>{l.text}. Opens after {l.need} more day{l.need === 1 ? '' : 's'} of records.</span></div>)}
         </section>
       )}
+      </Fold>
+
+      {children}
+
+      <p className="you-quiet">{records.length} day{records.length === 1 ? '' : 's'} with enough recorded to read. Bloom counts and compares your own records on this device. This isn’t a diagnosis.</p>
     </div>
   )
 }

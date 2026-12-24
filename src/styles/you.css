@@ -1,0 +1,78 @@
+/* Insights → You (StudyView, StudyPortrait, YouLandscape). Warm paper, green
+   ink, and corners that aren't quite even. Nothing in here moves. Bloom has no
+   dark theme, so this keeps its own light colours whatever the phone is set to. */
+.you { color-scheme: light; --ink: #263d32; --soft: #51604e; --leaf: #2f5949; --paper: #faf3e5; --sheet: #fdf9f0; --edge: #e1dac8;
+  --text: var(--ink); --muted: var(--soft); --border: var(--edge); --card: var(--sheet); --teal: var(--leaf); color: var(--ink); gap: 12px; }
+.in-head { display: flex; align-items: center; gap: 10px; }
+.in-head .page-title { margin-bottom: 0; }
+.you p { margin: 0; font: 400 14.5px/1.5 'DM Sans', sans-serif; overflow-wrap: anywhere; }
+.you .you-quiet { font-size: 12.5px; line-height: 1.5; font-family: 'DM Sans', sans-serif; color: var(--soft); }
+.you-lead { background: var(--paper); border: 1px solid var(--edge); border-radius: 25px 34px 27px 37px / 32px 25px 38px 25px; overflow: hidden; }
+.you-landscape { display: block; width: 100%; height: clamp(60px, 25vw - 18px, 150px); }
+.you-lead-in { padding: 6px 20px 16px; }
+.you-lead h2 { color: #24463b; font-family: Georgia, serif; font-size: clamp(22px, 6.4vw, 33px); line-height: 1.1; font-weight: 500; letter-spacing: -.02em; margin: 5px 0 8px; }
+.you-lead-in > p + p { margin-top: 7px; }
+.you-kicker, .you-status { color: var(--soft); font: 700 12px/1.3 'DM Sans', sans-serif; letter-spacing: .03em; }
+.you-status { margin-bottom: 5px; }
+.you-ask .study-askbar { margin: 0; }
+.you-ask .study-askbar input, .you-ask .study-askbar button { border-radius: 19px 11px 17px 14px / 13px 16px 11px 17px; min-height: 46px; }
+.you .study-askbar input { background: #fffdf7; font-size: 16px; }
+.you .study-askbar input::placeholder { color: var(--soft); opacity: 1; }
+.you .study-askbar button { background: var(--leaf); }
+.you .study-askbar button:disabled { opacity: 1; background: #dfe3d2; color: var(--soft); }
+.you-ask > .study-card, .you-time-answer { margin-top: 10px; }
+.you-time-answer .tf { margin-top: 8px; }
+.you .study-card { border-radius: 16px 22px 18px 28px / 25px 16px 22px 14px; }
+.you .study-card p { font-weight: 500; }
+.you .study-marks button { min-height: 40px; padding: 4px 14px; background: transparent; color: var(--leaf); border-color: #a9b59f; }
+.you .study-marks button.on { background: var(--leaf); color: #fff; } .you .study-marks button.on.no { background: #8a4f45; border-color: #8a4f45; }
+.you .study-quotes cite button { min-height: 40px; color: var(--leaf); }
+.you :is(button, summary, input):focus-visible { outline: 2px solid var(--leaf); outline-offset: 2px; }
+
+/* A pattern's evidence and marks share a row until the evidence is opened. */
+.you-under { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; margin-top: 6px; }
+.you-under > .you-evidence[open] { flex-basis: 100%; }
+.you-under > .study-marks { margin-left: auto; }
+.you-evidence > p { margin-bottom: 8px !important; }
+.you .study-meta .study-sure { background: #e6ead9; color: #3d5245; }
+
+/* Folds */
+.you > .you-fold { margin-top: -12px; }
+.you-portrait { display: flex; flex-direction: column; gap: 0; }
+.you-fold { border-bottom: 1px solid #d9d5c3; }
+.you-fold > summary, .you-evidence > summary { display: flex; align-items: center; gap: 8px; min-height: 46px; color: var(--leaf); cursor: pointer; font: 700 14px/1.3 'DM Sans', sans-serif; list-style: none; padding: 0; }
+.you-evidence > summary { min-height: 40px; font-size: 13px; }
+.you :is(.you-fold, .you-evidence) > summary::-webkit-details-marker { display: none; }
+.you :is(.you-fold, .you-evidence) > summary::after { content: ''; width: 7px; height: 7px; margin: 0 4px 3px auto; border: solid currentColor; border-width: 0 1.8px 1.8px 0; transform: rotate(45deg); flex-shrink: 0; }
+.you :is(.you-fold, .you-evidence)[open] > summary::after { transform: rotate(225deg); margin-bottom: -4px; }
+.you-fold > summary small { font: 600 12px/1 'DM Sans', sans-serif; color: var(--soft); }
+.you-fold-in { padding: 2px 0 14px; }
+.you-fold-in > .you-quiet { margin-top: 6px; }
+.you-fold-in > .study-sec { margin-bottom: 20px; }
+.you-fold-in > :is(.in-toolbar, .task-patterns) { margin-bottom: 12px; }
+.you-evidence dl { margin: 0 0 6px; font: 400 13px/1.5 'DM Sans', sans-serif; }
+.you-evidence dt { font-weight: 700; color: var(--soft); font-size: 12px; margin-top: 8px; }
+.you-evidence dt:first-child { margin-top: 0; }
+.you-evidence dd { margin: 0; overflow-wrap: anywhere; }
+
+/* The last 28 days */
+.you-card { background: var(--sheet); border: 1px solid var(--edge); border-radius: 27px 19px 30px 22px / 22px 30px 20px 28px; padding: 15px 16px 4px; margin-bottom: 6px; }
+.you-card h3 { margin: 0 0 6px; font: 500 20px/1.2 Georgia, serif; color: #24463b; }
+.you-card h4 { margin: 14px 0 4px; font: 700 13px/1.3 'DM Sans', sans-serif; }
+.you-card .you-fold { border-bottom: 0; }
+.you-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; font: 600 12.5px/1.6 'DM Sans', sans-serif; }
+.you-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.you-legend .you-quiet { margin-left: auto; font-weight: 400; }
+.you-legend i { width: 18px; border-top: 2.5px solid #007f5f; } .you-legend i.energy { border-top: 2.5px dashed #c2570c; }
+.you-waves { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.you-waves text { font: 11px 'DM Sans', sans-serif; fill: var(--soft); }
+.you-waves .grid { stroke: #e6dfcd; stroke-width: 1; }
+.you-waves path { fill: none; stroke-width: 2; stroke-linecap: round; }
+.you-waves .mood path { stroke: #007f5f; } .you-waves .mood circle { fill: #007f5f; }
+.you-waves .energy path { stroke: #c2570c; stroke-dasharray: 4 4; } .you-waves .energy circle { fill: #c2570c; }
+.you-waves .near { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.you-stratum { font: 600 12.5px/1.4 'DM Sans', sans-serif; margin-top: 6px; }
+.you-stratum small { font-weight: 400; font-size: 12px; color: var(--soft); }
+.you-stratum svg { display: block; width: 100%; height: auto; }
+.you-stratum .cloud { fill: #7d92a8; stroke: var(--sheet); stroke-width: 1; } .you-stratum .unknown { fill: #a5a993; }
+.you-list { list-style: none; margin: 0 0 12px; padding: 0; font: 400 13px/1.7 'DM Sans', sans-serif; }

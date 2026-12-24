@@ -16,48 +16,138 @@ await new Promise(r => server.listen(4399, r))
 const browser = await chromium.launch(process.env.BLOOM_CHROMIUM ? { executablePath: process.env.BLOOM_CHROMIUM } : {})
 let pass = 0, fail = 0
 const ok = (n, c, x='') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, x) } }
-const page = await (await browser.newContext({ viewport:{width:390,height:844}, serviceWorkers:'block', deviceScaleFactor: 2 })).newPage()
 const errors = []
-page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (/portrait could not/.test(m.text())) errors.push(m.text()) })
-await page.clock.install({ time: new Date(2026, 11, 20, 15, 0) })
-await page.goto(`http://localhost:4399${BASE}`, { waitUntil:'networkidle' })
-await page.evaluate(() => {
+const watch = (p) => { p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (/portrait could not/.test(m.text())) errors.push(m.text()) }) }
+const shot = async (p, name, full = true) => { if (!process.env.SHOT_DIR) return
+  // The bottom bar would sit across the middle of a whole-page picture.
+  const bar = (v) => p.evaluate(v => { document.querySelector('.bottom-nav').style.visibility = v }, v)
+  if (full) await bar('hidden')
+  await p.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png`, fullPage: full }); if (full) await bar('')
+}
+// Made-up records only: 35 days with two gaps, a symptom on some of them.
+const seed = (extra = {}) => {
   const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
   const key = (i) => { const d = new Date(2026, 11, 20 - i); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
-  const checkins = [], logs = []
+  const checkins = [], logs = [], episodes = []
   for (let i = 1; i < 36; i++) {
     const gym = i % 3 === 0
-    checkins.push({ id: 'm' + i, date: key(i), mood: gym ? 5 : 3, energy: 3, emotions: gym ? [] : ['anxiety'], note: i % 5 === 0 ? 'I want more freedom in how I spend my days.' : '', photos: [], ts: new Date(2026, 11, 20 - i, 20, 0).toISOString() })
+    if (![8, 9, 17].includes(i)) checkins.push({ id: 'm' + i, date: key(i), mood: gym ? 5 : 3, ...(i % 4 ? { energy: gym ? 4 : 2 } : {}), emotions: gym ? [] : ['anxiety'], note: i % 5 === 0 ? 'I want more freedom in how I spend my days.' : '', photos: [], ts: new Date(2026, 11, 20 - i, 20, 0).toISOString() })
     logs.push({ id: 'l' + i, date: key(i), title: gym ? 'Climbing' : 'Laundry', mins: 60, createdAt: new Date(2026, 11, 20 - i, 18, 0).toISOString() })
+    if ([2, 3, 11, 19].includes(i)) episodes.push({ id: 'e' + i, effectId: 'fx-migraine', start: new Date(2026, 11, 20 - i, 10).toISOString(), end: new Date(2026, 11, 20 - i, 15).toISOString() })
   }
-  set('wellness_checkins', checkins); set('time_logs', logs); set('commitments', [])
-})
-const openYou = async () => {
-  await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
-  for (let i = 0; i < 6 && await page.locator('.mind-scrim').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').last().click(); await page.waitForTimeout(400) }
-  await page.locator('.nav-btn', { hasText: 'Insights' }).first().dispatchEvent('click'); await page.waitForTimeout(1500)
+  set('wellness_checkins', checkins); set('wellness_episodes', episodes); set('time_logs', logs); set('commitments', [])
+  for (const [k, v] of Object.entries(extra)) set(k, v)
 }
-const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('vivian_study') || '{}'))
-await openYou()
-const theories = page.getByTestId('portrait-theory')
-const text = (await theories.allInnerTexts()).join('\n')
-ok('it writes down a theory from the records', /you logged exercise, your logged mood averaged 5\.0 of 5/.test(text), text.slice(0, 500) || await page.getByTestId('study').innerText())
-ok('says when it was written and that it will be tested', /Written down Dec 19\. It will be checked only on days after that/.test(text), text.slice(0, 300))
-const first = (await saved()).theories || {}
-ok('the theory is kept, with its predictions beside it', Object.values(first).some(t => t.driver === 'moved' && t.foundOn === '2026-12-19') && !!(await saved()).predictions, JSON.stringify(await saved()).slice(0, 300))
-ok('the first thing on the page says it is not a cause', /doesn’t show one causes the other/.test(await page.getByTestId('portrait-lead').innerText()), await page.getByTestId('portrait-lead').innerText())
+const openYou = async (p) => {
+  await p.reload({ waitUntil:'networkidle' }); await p.waitForTimeout(1200)
+  for (let i = 0; i < 6 && await p.locator('.mind-scrim').isVisible(); i++) { await p.locator('.mind-scrim .mind-link').last().click(); await p.waitForTimeout(400) }
+  await p.locator('.nav-btn', { hasText: 'Insights' }).first().dispatchEvent('click'); await p.waitForTimeout(1200)
+}
+const start = async (width, height, extra, opts = {}) => {
+  const p = await (await browser.newContext({ viewport:{width,height}, serviceWorkers:'block', deviceScaleFactor: 2, hasTouch: true, ...opts })).newPage()
+  watch(p)
+  await p.clock.install({ time: new Date(2026, 11, 20, 15, 0) })
+  await p.goto(`http://localhost:4399${BASE}`, { waitUntil:'networkidle' })
+  await p.evaluate(seed, extra); await openYou(p)
+  return p
+}
+const open = async (p, id) => { const d = p.getByTestId(id); if (!await d.evaluate(e => e.open)) await d.locator('summary').first().click(); return d }
+const openAll = (p) => p.getByTestId('study').evaluate(e => e.querySelectorAll('details').forEach(d => { d.open = true }))
+// Text in the section whose colour is under 4.5:1 against what is behind it.
+const faint = (p) => p.getByTestId('study').evaluate(root => {
+  const rgb = (c) => { const m = c.match(/[\d.]+/g).map(Number); return m.length > 3 ? m : [...m, 1] }
+  const lum = ([r, g, b]) => [r, g, b].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0)
+  const out = []
+  for (const el of root.querySelectorAll('*')) {
+    if (el.closest('svg, .in-answer, button:disabled') || ![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) || !el.getClientRects().length) continue
+    let bg = null; for (let n = el; n && !bg; n = n.parentElement) { const cs = getComputedStyle(n), c = rgb(cs.backgroundColor); if (c[3] === 1) bg = c; else if (cs.backgroundImage !== 'none') break }
+    bg ||= [255, 255, 255]
+    const a = lum(rgb(getComputedStyle(el).color)), b = lum(bg), r = (Math.max(a, b) + .05) / (Math.min(a, b) + .05)
+    if (r < 4.5) out.push(`${el.className || el.tagName}: ${el.textContent.trim().slice(0, 30)} ${r.toFixed(2)}`)
+  }
+  return out
+})
+const saved = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('vivian_study') || '{}'))
+
+const page = await start(390, 844)
+const lead = page.getByTestId('portrait-lead')
+ok('one lead, titled as something still being checked', await lead.count() === 1 && /A pattern being checked/.test(await lead.innerText()) && /you logged exercise, your logged mood averaged 5\.0 of 5/.test(await lead.innerText()), await lead.innerText())
+ok('it says this doesn’t show a cause', /doesn’t show that one causes the other/.test(await lead.innerText()))
+ok('one question box on the page', await page.locator('.in-wrap input:visible').count() === 1)
+await shot(page, 'you-390-top', false)
+const first = await saved(page), leadId = Object.values(first.theories || {}).find(t => t.driver === 'moved' && t.outcome === 'mood')?.id
+ok('the pattern is kept, with predictions beside it', first.theories?.[leadId]?.foundOn === '2026-12-19' && !!first.predictions, JSON.stringify(first).slice(0, 300))
+await lead.getByText('Evidence', { exact: true }).click()
+const ev = await lead.innerText()
+ok('its evidence opens to dates, counts, timing, exceptions, alternatives, source and check', /\d+ of \d+ days from/.test(ev) && /same day/.test(ev) && /Nov \d+.*Dec \d+/.test(ev) && /Exceptions/i.test(ev) && /Could also explain it/i.test(ev) && /logged by you/i.test(ev) && /at least 4 days with it logged and 4 with no record of it/.test(ev), ev)
+ok('the lead’s pattern isn’t repeated in the list', !(await page.getByTestId('portrait-theories').locator('p').allTextContents()).some(t => /your logged mood averaged 5\.0/.test(t)))
+const drawn = await page.getByTestId('you-waves').evaluate(e => ({ pts: e.querySelectorAll('.mood circle').length, parts: e.querySelectorAll('.mood path').length }))
+ok('the wave has one point for each logged mood and breaks at missing days', drawn.pts === 24 && drawn.parts === 3, JSON.stringify(drawn))
+const clouds = page.getByTestId('you-clouds')
+ok('symptom clouds sit only on logged days; the rest are marked unknown', await clouds.locator('.cloud').count() === 4 && await clouds.locator('.unknown').count() === 24 && /may or may not have had it/.test(await clouds.innerText()))
+await page.getByTestId('you-waves').scrollIntoViewIfNeeded(); await page.getByTestId('you-waves').click({ position: { x: 150, y: 40 } })
+ok('tapping a line reads out a logged point', /(Mood|Energy) \d of 5 · /.test(await page.locator('.you-legend').innerText()), await page.locator('.you-legend').innerText())
 ok('your words are folded', !(await page.getByText('I want more freedom in how I spend my days.').first().isVisible()))
-await page.getByTestId('portrait-said').locator('summary').first().click()
-const quote = page.getByTestId('portrait-said').getByText('I want more freedom in how I spend my days.')
+const said = await open(page, 'portrait-said')
+await said.locator('details summary').first().click()
+const quote = said.getByText('I want more freedom in how I spend my days.')
 ok('and open with a tap', await quote.isVisible())
-await page.getByTestId('portrait-said').getByRole('button', { name: /Not me/ }).first().click(); await page.waitForTimeout(400)
-ok('“Not me” takes a line off', await page.getByTestId('portrait-said').count() === 0)
-await theories.first().getByRole('button', { name: 'Not me' }).click(); await page.waitForTimeout(300)
-ok('no sideways scroll at phone width', await page.getByTestId('portrait').evaluate(e => e.scrollWidth <= e.clientWidth + 1))
-if (process.env.SHOT_DIR) await page.getByTestId('portrait').screenshot({ path: process.env.SHOT_DIR + '/portrait.png' })
-await openYou()
-const after = await saved()
-ok('theories and marks survive a reload unchanged', JSON.stringify(after.theories) === JSON.stringify(first) && Object.values(after.feedback || {}).filter(v => v === 'no').length === 2, JSON.stringify(after.feedback))
+await said.getByRole('button', { name: /Not me/ }).first().click(); await page.waitForTimeout(300)
+ok('“Not me” hides a line', await page.getByTestId('portrait-said').count() === 0)
+await lead.getByRole('button', { name: 'Not me' }).click(); await page.waitForTimeout(400)
+ok('“Not me” on the lead moves on to something else', !/your logged mood averaged 5\.0/.test(await lead.innerText()), await lead.innerText())
+await openYou(page)
+const after = await saved(page)
+ok('patterns are unchanged by a mark and a reload; the marks are kept', JSON.stringify(after.theories) === JSON.stringify(first.theories) && Object.values(after.feedback || {}).filter(v => v === 'no').length === 2, JSON.stringify(after.feedback))
+ok('still hidden after the reload, and still one lead', !/your logged mood averaged 5\.0/.test(await lead.innerText()) && await lead.count() === 1)
+const hidden = await open(page, 'portrait-hidden')
+ok('hidden things are listed', /your logged mood averaged 5\.0/.test(await hidden.innerText()) && /I want more freedom/.test(await hidden.innerText()))
+await hidden.getByRole('button', { name: 'Put back' }).first().click(); await page.waitForTimeout(400)
+ok('and can be put back', /your logged mood averaged 5\.0/.test(await lead.innerText()))
+// One box answers both kinds of question.
+const ask = async (q) => { await page.getByTestId('study-ask-input').fill(q); await page.getByTestId('study-ask-go').click(); await page.waitForTimeout(400) }
+await ask('How many hours did I spend on climbing?')
+ok('the one box answers a question about time', /Climbing/i.test(await page.locator('.in-answer').innerText()) && await page.getByTestId('study-answer').count() === 0, await page.getByTestId('study-ask').innerText())
+await ask('How was my mood the last 3 days?')
+ok('and one about anything else, showing one answer at a time', await page.locator('.in-answer').count() === 0 && /mood the last 3 days averaged/.test(await page.getByTestId('study-answer').innerText()))
+// Theme leads.
+const gapLead = await start(390, 844, { time_logs: [], wellness_episodes: [], wellness_checkins: [1, 2, 3, 4].map(i => ({ id: 'g' + i, date: `2026-12-1${i}`, mood: 3, emotions: [], photos: [], note: 'My body and health are on my mind.', ts: new Date(2026, 11, 10 + i, 12).toISOString() })) })
+const gl = gapLead.getByTestId('portrait-lead')
+const was = await gl.locator('h2').innerText()
+await gl.getByRole('button', { name: 'Not me' }).click(); await gapLead.waitForTimeout(400); await openYou(gapLead)
+ok('a theme marked “Not me” never comes back as the lead', /body/i.test(was) && await gl.locator('h2').innerText() !== was, was + ' → ' + await gl.locator('h2').innerText())
+await gapLead.context().close()
+
+for (const [w, h] of [[320, 640], [390, 844], [430, 932]]) {
+  const p = w === 390 ? page : await start(w, h)
+  if (w === 390) await openYou(p)
+  const box = await p.getByTestId('study-ask-input').boundingBox(), bar = await p.locator('.bottom-nav').boundingBox()
+  const top = await p.locator('#you-lead-title').boundingBox()
+  ok(`${w}px: the lead and the question box are both on the first screen`, top.y > 0 && box.y + box.height <= bar.y, JSON.stringify({ box, bar }))
+  // A long lead: as long as the wordiest pattern gets.
+  const long = await p.evaluate(() => { const e = document.querySelector('.you-lead-in > p'), was = e.textContent; e.textContent = 'On the day after something you logged matched “learning and curiosity”, your logged mood averaged 4.2 of 5. When other things were logged but none matched, your logged mood averaged 3.4 of 5.'; const b = document.querySelector('[data-testid="study-ask-input"]').getBoundingClientRect().bottom - document.querySelector('.bottom-nav').getBoundingClientRect().top; e.textContent = was; return Math.round(b) })
+  if (w >= 390) ok(`${w}px: so are they with a long lead`, long <= 0, long); else console.log(`  note  ${w}x${h} with a long lead: the box ends ${Math.abs(long)}px ${long > 0 ? 'below' : 'above'} the bottom bar`)
+  await shot(p, `you-${w}-top`, false); await shot(p, `you-${w}-page`)
+  await openAll(p); await p.waitForTimeout(200)
+  ok(`${w}px: nothing runs off the side with everything open`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('[data-testid="study"] :is(.study-card, .you-card, .you-fold, .you-lead, .you-ask)')].every(e => e.scrollWidth <= e.clientWidth + 1)))
+  const small = await p.getByTestId('study').evaluate(r => [...r.querySelectorAll('.you-fold > summary, .you-evidence > summary, .you-portrait .study-marks button, .you-lead .study-marks button, .you-ask button:not(.in-pill)')].filter(e => e.getClientRects().length && e.getBoundingClientRect().height < 40).map(e => e.innerText))
+  ok(`${w}px: things to tap are at least 40px tall`, small.length === 0, small.join(' | '))
+  if (w === 390) { const f = await faint(p); ok('all text is at least 4.5:1 against its background', f.length === 0, f.slice(0, 12).join('\n')) }
+  await shot(p, `you-${w}-open`)
+  if (w !== 390) await p.context().close()
+}
+// The phone set to dark, with motion turned down. Bloom has no dark theme, so it should look the same.
+const dark = await start(390, 844, {}, { colorScheme: 'dark', reducedMotion: 'reduce' })
+const look = (p) => p.evaluate(() => { const c = (q) => { const s = getComputedStyle(document.querySelector(q)); return [s.color, s.backgroundColor] }; return JSON.stringify([c('.you-lead'), c('#you-lead-title'), c('[data-testid="study-ask-input"]'), c('.you-card')]) })
+ok('with the phone set to dark, the colours are the same', await look(dark) === await look(page))
+await shot(dark, 'you-390-dark-reduced', false)
+await openAll(dark)
+const f2 = await faint(dark); ok('and all text still reads', f2.length === 0, f2.slice(0, 8).join('\n'))
+ok('nothing in it moves', await dark.getByTestId('study').evaluate(e => e.getAnimations({ subtree: true }).length === 0 && [...e.querySelectorAll('.you-lead, .you-lead *, .you-card, .you-card *')].every(x => getComputedStyle(x).animationName === 'none')))
+// A new account.
+const empty = await start(390, 844, { wellness_checkins: [], wellness_episodes: [], time_logs: [] })
+ok('with nothing recorded it says so plainly', /Not enough comparable days yet/.test(await empty.getByTestId('portrait-lead').innerText()) && await empty.getByTestId('you-days').count() === 0)
+await shot(empty, 'you-390-empty', false)
 ok('no errors', errors.length === 0, errors.join('\n'))
 await browser.close(); server.close()
 console.log(`\n${pass} passed, ${fail} failed`)
