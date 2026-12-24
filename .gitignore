@@ -24,3 +24,5 @@ tests/.syncEdits.shim.mjs
 tests/.crashLog.shim.mjs
 tests/.crashLog-storage.shim.mjs
 tests/.receiptDate.shim.mjs
+dist-app-ask/
+dist-container-parts/

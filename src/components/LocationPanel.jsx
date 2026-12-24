@@ -6,7 +6,8 @@
 //   • <InboxCard> — tasks that needed a place and didn't happen there: do it
 //     today, it's done, or remove it.
 //   • <DidYouDoSheet> — a located task Bloom couldn't place you for: did you
-//     do it? Yes ticks it; no sends it to the inbox.
+//     do it? Yes ticks it; no either records that it didn't happen and leaves
+//     it there, or sends it to the inbox to do later.
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useState } from 'react'
 import { InlineIcon } from './IconPicker.jsx'
@@ -54,7 +55,7 @@ export function InboxCard({ items = [], onToday, onDone, onRemove }) {
   )
 }
 
-export function DidYouDoSheet({ pending = [], onYes, onNo, onLater }) {
+export function DidYouDoSheet({ pending = [], onYes, onDidnt, onNo, onLater }) {
   const t = pending[0]
   const [busy, setBusy] = useState(false)
   useEffect(() => { setBusy(false) }, [t?.key])
@@ -75,7 +76,8 @@ export function DidYouDoSheet({ pending = [], onYes, onNo, onLater }) {
         <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 14 }}>Bloom didn’t get a check-in to tell where you were.</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <button type="button" data-testid="did-yes" style={btn(true)} onClick={act(onYes)}>Yes, I did</button>
-          <button type="button" data-testid="did-no" style={btn(false)} onClick={act(onNo)}>No — put it in my inbox</button>
+          <button type="button" data-testid="did-didnt" style={btn(false)} onClick={act(onDidnt)}>No, it didn’t happen</button>
+          <button type="button" data-testid="did-no" style={btn(false)} onClick={act(onNo)}>No, put it in my inbox</button>
         </div>
         <button type="button" data-testid="did-later" onClick={() => onLater(t)}
           style={{ display: 'block', margin: '12px auto 0', border: 'none', background: 'none', color: 'var(--muted)', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'DM Sans,sans-serif' }}>Ask me later</button>

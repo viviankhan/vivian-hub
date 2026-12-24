@@ -3,6 +3,17 @@
 // Format: { date, summary, changes: [] }
 
 const EDIT_LOG = [
+  {
+    date: '2026-12-23',
+    summary: 'Say a task didn’t happen, and fewer repeat questions',
+    changes: [
+      'When Bloom asks about a task that wasn’t ticked off, you can now answer “It didn’t happen”. The task stays on its day marked “Didn’t get to it”. Nothing goes to your inbox, and Bloom doesn’t ask about it again. Undo takes it back.',
+      '“Did you do Walk Prince?” has the same answer: “No, it didn’t happen”. “No, put it in my inbox” is still there for things you want to do later.',
+      'When Bloom asks what an app was for, the one-tap answers are now only short names you’ve used more than once. Sentences you wrote about one time no longer come back. Hold an answer and tap × to take it off.',
+      'Bloom no longer stops you to say a task wasn’t ticked off on several days. Those dates are in Insights, under Task records. Meals can still be asked about, and Later holds that question for two hours.',
+      'If you already logged your mood and body together, Bloom doesn’t ask about that same entry again.',
+    ],
+  },
   { date: '2026-12-19', summary: 'Open Inbox and new saved tasks in the task editor', changes: ['Tap an Inbox task to see its details before scheduling. Tasks Bloom took off the day can still go back where they were, be marked done, or be given a new time. New saved tasks use the same editor without a schedule.'] },
   {
     date: '2026-12-19',

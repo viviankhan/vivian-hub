@@ -89,6 +89,7 @@ export function normalizeMind(blob) {
     songArt: normalizeArt(b.songArt),               // { 'artist — track': photo id } your own picture for a song
     songFeels: normalizeFeels(b.songFeels),   // [{ key, artist, track, at, rated, stars, feels, note }] — how a play felt (lib/songFeel.js)   // { 'artist — track': 'manic' | 'depressive' | 'mixed' | 'apathetic' }
     appLabels: obj(b.appLabels),   // { App: { 'what it was for': times } } — names you have given app time, offered again
+    appLabelsOff: obj(b.appLabelsOff),   // { App: ['name'] } — names you took off the one-tap answers
     listenbrainz: { user: String(obj(b.listenbrainz).user || '').trim() },   // songs are read from here by username alone (lib/music.js)
     lastfm: { user: String(obj(b.lastfm).user || '').trim(), key: String(obj(b.lastfm).key || '').trim() },   // { 'YYYY-MM-DD': { bed, wake, at } } — your own times for a night
     myReasons: (Array.isArray(b.myReasons) ? b.myReasons : []).map(t => String(t || '').trim()).filter(Boolean).slice(0, 12),
@@ -130,7 +131,8 @@ export function missedTasks(tasks, { now = Date.now(), graceMins = 30, studyWord
   const oldest = now - 36 * 3600000
   const out = []
   for (const t of tasks || []) {
-    if (!t || t.done || t.block || t.openTimer || !Number.isFinite(t.startMs)) continue
+    // Marked "Didn't get to it": already answered, so not asked about again.
+    if (!t || t.done || t.notDone || t.block || t.openTimer || !Number.isFinite(t.startMs)) continue
     const end = Number.isFinite(t.endMs) ? t.endMs : t.startMs + 30 * 60000
     if (end + graceMins * 60000 > now || end < oldest) continue
     out.push({ ...t, endMs: end, study: isStudy(t, studyWords) })
@@ -300,6 +302,16 @@ export function bodyAskFor({ today, now = Date.now(), checkins = [], phone = nul
 // signal, wait for the inferred end to settle; it is not a confirmed close.
 // Keep ordinary-app prompts at 15 minutes. Only reliably ended AI and
 // WhatsApp app sessions qualify at five minutes (not proof of a call).
+// The names offered as one-tap answers: short ones you have used more than
+// once, most used first. A sentence you wrote about one time is an answer, not
+// a name for the next one, so it is never shown back to you (Vivian: some of
+// these "are mentally harmful to look at"). `hidden` are ones you took off.
+export function appAskLabels(labels = {}, hidden = []) {
+  const off = new Set(hidden || [])
+  return Object.entries(labels || {})
+    .filter(([what, n]) => n >= 2 && !off.has(what) && what.length <= 24 && what.trim().split(/\s+/).length <= 3)
+    .sort((a, b) => b[1] - a[1]).map(([what]) => what).slice(0, 6)
+}
 const focusedApp = app => /^(?:claude|chatgpt|whatsapp)(?:\s|$)/i.test(app)
 export function appAskFor({ today, now = Date.now(), sessions = [], answered = {}, rules = DEFAULT_MIND_RULES, minMins = 15 } = {}) {
   if (rules.askApps === false || !today) return null

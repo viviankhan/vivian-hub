@@ -125,6 +125,8 @@ console.log('\n— what Bloom asks —')
     t('d', 'Call Mom', '2026-12-07T14:20'),          // ended 15:20: not over yet
     t('e', 'Gym', '2026-12-07T13:00'),               // ended 14:00, grace 30 → missed
   ]
+  eq('one marked as not done isn’t asked about again', M.missedTasks(tasks.map(t => ({ ...t, notDone: true })), { now, graceMins: 30, studyWords: ['mcat'] }).length, 0)
+  eq('one-tap app names: short, used twice, not taken off', M.appAskLabels({ 'Bloom dev': 7, 'Depressing horrible talking with a misogynist': 2, 'work': 2, 'Ethan Chat': 1, 'Scrolling': 2 }, ['Scrolling']), ['Bloom dev', 'work'])
   const misses = M.missedTasks(tasks, { now, graceMins: 30, studyWords: ['mcat'] })
   eq('over, not done, not a block', misses.map(m => [m.title, m.study]), [['MCAT practice', true], ['Gym', false]])
 

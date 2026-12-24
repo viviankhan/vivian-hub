@@ -1581,8 +1581,10 @@ export default function App() {
   const locReview = useMemo(() => {
     if (loading || !placeEventsRead) return []
     const tasks = [dayKey(medNow - 86400000), dayKey(medNow)].flatMap(locatedTasksOn)
-    return reviewLocatedTasks(tasks, locEvidence, { now: medNow, decided: k => k in inbox.decided })
-  }, [loading, placeEventsRead, locatedTasksOn, locEvidence, medNow, inbox])
+    // One already marked "Didn't get to it" has its answer.
+    const dayNotes = lifelogSnapshot().dayNotes || {}
+    return reviewLocatedTasks(tasks.filter(t => !dayNotes[noteKey(t.date, t.id)]?.notDone), locEvidence, { now: medNow, decided: k => k in inbox.decided })
+  }, [loading, placeEventsRead, locatedTasksOn, locEvidence, medNow, inbox, lifelogVer])   // eslint-disable-line react-hooks/exhaustive-deps
   const [askSnooze, setAskSnooze] = useState({})
   const pendingAsks = locReview.filter(t => t.action === 'ask' && !(askSnooze[t.key] > medNow))
   const todayLined = useMemo(() => lineUp(locatedTasksOn(dayKey(medNow)), locEvidence, medNow), [locatedTasksOn, locEvidence, medNow])
@@ -3011,6 +3013,7 @@ export default function App() {
     if (go.tab) setTab(go.tab)
   }
   const setAsideRef = useRef(null)
+  const didntHappenRef = useRef(null)
   const mindWatch = useMindWatch({
     ready: !loading && placeEventsRead, now: medNow, todayVisible: tab === 'today',
     blocked: pendingMeds.length > 0 || pendingAsks.length > 0,
@@ -3022,6 +3025,8 @@ export default function App() {
     emotionPrefs: wlEmotions, timeLogs, addTimeLog: addTimeLog,
     // "It did happen": tick it, the same as tapping its circle on the timeline.
     markDone: (t) => syncToggle(t.id, t.title, t.cat, t.kind === 'commitment' ? null : t.date, true),
+    // "It didn't happen": record that, and leave the task on its day.
+    markDidnt: (t) => didntHappenRef.current?.(t),
     // "An easier day?": move a plan to the inbox for later (moveToInbox is set up further down).
     setAside: (t, reason) => setAsideRef.current?.(t, reason),
     // A logged "Walk" takes the name you give your walks ("Walk Prince").
@@ -3227,6 +3232,16 @@ export default function App() {
     decide(t.key, 'done').catch(() => {})
   }, [syncToggle])
   const didNotDo = useCallback((t) => { moveToInbox(t, 'said-no').catch(() => {}) }, [moveToInbox])
+  // "It didn't happen": the day keeps the task, marked "Didn't get to it"
+  // (lib/notDone.js), and nothing goes to the inbox.
+  const didntHappen = useCallback(async (t) => {
+    try {
+      await setDayNote(t.date, t.id, { notDone: true }, { title: t.title, time: t.time || '', durationMins: Number.isFinite(t.endMs) ? Math.round((t.endMs - t.startMs) / 60000) : null })
+      pushUndo(`marked “${t.title}” as not done`, () => setDayNote(t.date, t.id, { notDone: false }).catch(reportSaveError))
+    } catch (e) { reportSaveError(e); throw e }
+  }, [pushUndo])
+  didntHappenRef.current = didntHappen
+  const didntDo = useCallback((t) => { didntHappen(t).then(() => decide(t.key, 'not-done')).catch(() => {}) }, [didntHappen])
   const askLater = useCallback((t) => setAskSnooze(prev => ({ ...prev, [t.key]: Date.now() + 60 * 60000 })), [])
   const inboxToday = useCallback((i) => {
     const today = dayKey(Date.now())
@@ -3596,7 +3611,7 @@ export default function App() {
 
       <MedSkipSheet checkInProps={mindWatch.checkInProps} saveCheckIn={mindWatch.saveCheckIn} />
       <MedCheckSheet pending={pendingMeds} onAnswer={answerMedCheck} onLater={laterMedCheck} />
-      {!pendingMeds.length && <DidYouDoSheet pending={pendingAsks} onYes={didDo} onNo={didNotDo} onLater={askLater} />}
+      {!pendingMeds.length && <DidYouDoSheet pending={pendingAsks} onYes={didDo} onDidnt={didntDo} onNo={didNotDo} onLater={askLater} />}
       {mindWatch.overlay}
       <SearchOverlay
         open={searchOpen} onClose={() => setSearchOpen(false)}

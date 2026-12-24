@@ -48,7 +48,7 @@ import {
   buildMarks, findNight, recentNights, isLateNight, lateStreak, usualBedOffset, fixedNight, withNightFixes,
   justWoke, dayKeyOf, shiftDay, atHour, fmtClock, fmtOffset, srcWord, clockOffsetMins,
 } from '../lib/sleep.js'
-import { normalizeMind, pruneMind, missedTasks, isStudy, lateArrivals, nextPrompt, promptAbout } from '../lib/mind.js'
+import { normalizeMind, pruneMind, missedTasks, isStudy, lateArrivals, nextPrompt, promptAbout, appAskLabels } from '../lib/mind.js'
 import { patternSnoozeKey } from '../lib/patterns.js'
 import { mealGaps, isMealTitle } from '../lib/meals.js'
 import { walkName, loggedTitle } from '../lib/walkName.js'
@@ -56,6 +56,7 @@ import { dayFacts, roughStretch, easierDay, careFor, carePushes, weekView, isHun
 import { goodnightDue, upcomingGoodnights, sleepClock, sleepAskMs, nextWake, alarmLabel, shortcutRunLink, dayRecap, goodnightCoin, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
 import { setExtraReminders } from '../lib/notifications.js'
 import { confidentGlyph } from '../lib/glyphs.jsx'
+import { PickerRemoveBar, PickerRemoveButton, usePickerRemove, usePickerRemoveMode } from './PickerRemove.jsx'
 import DayCoin, { askTilt, needsTiltPermission } from './DayCoin.jsx'
 import { Icon, InlineIcon } from './IconPicker.jsx'
 import { scoreDay, currentRead, readLine, median, STATES, STATE_META } from '../lib/phase.js'
@@ -88,7 +89,7 @@ export function useMindWatch({
   ready, now, blocked = false, todayVisible = true,
   scheduledOn, planVer = null, placeStops = [], placeEvents = [],
   checkins = [], persistCheckins, effects = null, episodes = [], log = [],
-  emotionPrefs = null, timeLogs = [], addTimeLog, markDone, persistEpisodes = null, addTask = null, openUntimedOn = null,
+  emotionPrefs = null, timeLogs = [], addTimeLog, markDone, markDidnt = null, persistEpisodes = null, addTask = null, openUntimedOn = null,
   persistEffects = null, persistEmotionPrefs = null, game = null, persistGame = null, setAside = null, renameTask = null,
 }) {
   // ── The synced blob ──────────────────────────────────────────
@@ -751,6 +752,7 @@ export function useMindWatch({
     }
     return <FeelingSheet key={ask.key} prompt={ask} today={today} checkInProps={checkInProps} onSave={onSave}
       onDid={items => { for (const item of items) { try { markDone?.(item) } catch {} } markAnswered(items.map(item => item.key)) }}
+      onDidnt={markDidnt ? async items => { try { for (const item of items) await markDidnt(item); markAnswered(items.map(item => `miss:${item.key}`)) } catch {} } : null}
       onLater={snooze} onNever={onNever} onClose={onClose} />
   }
 
@@ -798,11 +800,15 @@ export function useMindWatch({
       onNever={() => finishMood('done', [...nudge.keys, `nudge:${today}:off`])} />
   }
   if (!overlay && appAsk && !blocked) {
-    // What you called earlier stretches in this app, most used first.
+    // What you called earlier stretches in this app (lib/mind.js appAskLabels).
     const used = { ...((mind.appLabels || {})[appAsk.app] || {}) }
-    for (const t of (timeLogs || []).filter(t => t.via === 'app' && t.app === appAsk.app)) used[t.what || t.title] = (used[t.what || t.title] || 0) + 1
-    const before = Object.entries(used).sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 6)
+    const logged = {}
+    for (const t of (timeLogs || []).filter(t => t.via === 'app' && t.app === appAsk.app)) logged[t.what || t.title] = (logged[t.what || t.title] || 0) + 1
+    // The same answer can be in both places, so take the larger count, not the sum.
+    for (const [what, n] of Object.entries(logged)) used[what] = Math.max(used[what] || 0, n)
+    const before = appAskLabels(used, mind.appLabelsOff?.[appAsk.app])
     overlay = <AppAskSheet key={appAsk.key} ask={appAsk} before={before}
+      onForget={(what) => saveMind(m => ({ ...m, appLabelsOff: { ...(m.appLabelsOff || {}), [appAsk.app]: [...new Set([...((m.appLabelsOff || {})[appAsk.app] || []), what])] } }))}
       onSave={(what) => {
         // It goes on the day as a finished task at the time it happened, so it
         // sits on the timeline inside whatever it was part of (a sub-task of
@@ -937,8 +943,16 @@ export function openMindSettings(id) {
 // ── "What was that for?" ───────────────────────────────────────
 // A long stretch in one app, just ended. One tap on something you have called
 // it before, or a few words; it is logged as time with that name.
-function AppAskSheet({ ask, before, onSave, onSkip, onLater, onNever }) {
+function AppAskChip({ what, mode, onSave, onForget }) {
+  const control = usePickerRemove(true, mode)
+  return <span className="rail-emo-wrap">
+    <button type="button" {...control.buttonProps} className="rail-emo picker-hold-target" data-testid="app-ask-chip" onClick={e => { if (control.allow(e)) onSave(what) }}>{what}</button>
+    <PickerRemoveButton control={control} label={what} onRemove={() => onForget(what)} quiet />
+  </span>
+}
+function AppAskSheet({ ask, before, onForget, onSave, onSkip, onLater, onNever }) {
   const [what, setWhat] = useState('')
+  const removing = usePickerRemoveMode(before.length)
   const video = isVideoApp(ask.app)
   const ai = /chatgpt|claude|gemini|copilot|perplexity/i.test(ask.app)
   return (
@@ -947,9 +961,10 @@ function AppAskSheet({ ask, before, onSave, onSkip, onLater, onNever }) {
         <div className="mind-kicker">{fmtClock(ask.s)} – {fmtClock(ask.e)}</div>
         <div className="mind-title">{ask.estimated ? 'About ' : ''}{hm(ask.mins)} in {ask.app}. {video ? 'What were you watching?' : 'What was it for?'}</div>
         <div className="mind-sub">{ai ? 'Name the task (MCAT review, lab planning, writing…) and the time is logged under it.' : 'A few words and the time is logged under it, so it shows up in search and in your hours.'}</div>
+        <PickerRemoveBar mode={removing} />
         {before.length > 0 && (
           <div className="rail-emos" style={{ marginTop: 10 }}>
-            {before.map(b => <button key={b} type="button" className="rail-emo" data-testid="app-ask-chip" onClick={() => onSave(b)}>{b}</button>)}
+            {before.map(b => <AppAskChip key={b} what={b} mode={removing} onSave={onSave} onForget={onForget} />)}
           </div>
         )}
         <input className="rail-emo-input" style={{ width: '100%', marginTop: 10, boxSizing: 'border-box' }} value={what} maxLength={80} data-testid="app-ask-input"
@@ -1229,7 +1244,7 @@ function NightReport({ read, today, lastNight, use, songs, onClose }) {
 }
 
 // ── "How do you feel about it?" ────────────────────────────────
-function FeelingSheet({ prompt, today, checkInProps, onSave, onDid, onLater, onNever, onClose }) {
+function FeelingSheet({ prompt, today, checkInProps, onSave, onDid, onDidnt, onLater, onNever, onClose }) {
   const miss = prompt.kind === 'miss'
   const items = miss ? prompt.items : [prompt.item]
   const first = items[0]
@@ -1250,13 +1265,19 @@ function FeelingSheet({ prompt, today, checkInProps, onSave, onDid, onLater, onN
         {miss && items.length > 1 && (
           <ul className="mind-list">
             {items.slice(0, 6).map(i => <li key={i.key}><span>{manyDays ? `${shortDay(i.startMs)} ` : ''}{fmtClock(i.startMs)}</span><b>{i.title}</b>
-              <button type="button" className="mind-did" data-testid="did-one" aria-label={`${i.title} did happen`} onClick={() => onDid([i])}>✓ Did it</button></li>)}
+              <button type="button" className="mind-did" data-testid="did-one" aria-label={`${i.title} did happen`} onClick={() => onDid([i])}>✓ Did it</button>
+              {onDidnt && <button type="button" className="mind-did didnt" data-testid="didnt-one" aria-label={`${i.title} didn’t happen`} onClick={() => onDidnt([i])}>Didn’t happen</button>}</li>)}
             {items.length > 6 && <li><span /> and {items.length - 6} more</li>}
           </ul>
         )}
         {miss && (
           <button type="button" className="mind-did wide" data-testid="did-all" onClick={() => onDid(items)}>
-            ✓ {items.length === 1 ? 'It did happen' : 'They all happened'} — tick {items.length === 1 ? 'it' : 'them'} off
+            ✓ {items.length === 1 ? 'It did happen' : 'They all happened'}. Tick {items.length === 1 ? 'it' : 'them'} off
+          </button>
+        )}
+        {miss && onDidnt && (
+          <button type="button" className="mind-did wide didnt" data-testid="didnt-all" onClick={() => onDidnt(items)}>
+            {items.length === 1 ? 'It didn’t happen' : 'None of them happened'}
           </button>
         )}
     </PromptCheckIn>

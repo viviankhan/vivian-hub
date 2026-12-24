@@ -114,14 +114,14 @@ const watch = (name, duration=7, close = true) => [
   signal('open:'+name, at(14, 0)), ...(close ? [signal('close:'+name, at(14, duration))] : []),
 ]
 const tick = at(14, 7, 10)
-const seed = signals => ({
+const seed = (signals, appLabels) => ({
   place_events: signals,
   kv_store: [{ user_id:UID, key:'wellness_mind', value: {
-    since:at(0,0).getTime() - 86400000, rules:{ morning:false, goodnight:false, care:false, askCheckins:false, askMissed:false, askLateNights:false, askBody:false },
+    since:at(0,0).getTime() - 86400000, rules:{ morning:false, goodnight:false, care:false, askCheckins:false, askMissed:false, askLateNights:false, askBody:false }, ...(appLabels ? { appLabels } : {}),
   } }],
 })
-async function open(signals) {
-  db.tables = seed(signals)
+async function open(signals, appLabels) {
+  db.tables = seed(signals, appLabels)
   const ctx = await browser.newContext({ viewport:{ width:390, height:844 }, isMobile:true, hasTouch:true, serviceWorkers:'block' })
   await ctx.route('**/*', r => r.request().url().startsWith(ORIGIN + '/') ? r.continue() : r.abort())
   const page = await ctx.newPage()
@@ -177,6 +177,16 @@ try {
   {
     const {ctx,page} = await open([])
     ok('no call or app evidence means no prompt', !(await page.getByTestId('app-ask').isVisible()))
+    await ctx.close()
+  }
+  {
+    const {ctx,page} = await open(watch('Claude'), { Claude: { 'Bloom dev': 3, 'Work': 2, 'A long sentence about one bad afternoon': 2, 'Once': 1 } })
+    const chips = page.getByTestId('app-ask-chip')
+    ok('only short names used more than once are offered', JSON.stringify(await chips.allInnerTexts()) === JSON.stringify(['Bloom dev', 'Work']), JSON.stringify(await chips.allInnerTexts()))
+    await chips.first().dispatchEvent('contextmenu')
+    await page.getByRole('button', { name: 'Remove Work' }).click()
+    ok('hold and × takes a name off without logging it', (await chips.allInnerTexts()).join() === 'Bloom dev' && !table('commitments').length && await page.getByTestId('app-ask').isVisible())
+    if (process.env.SHOT_DIR) await page.screenshot({ path: process.env.SHOT_DIR + '/app-ask.png' })
     await ctx.close()
   }
   ok('no uncaught browser errors', errors.length === 0, errors.join('; '))
