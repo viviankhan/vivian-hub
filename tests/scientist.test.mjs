@@ -84,7 +84,7 @@ ok('too few days say nothing', S.findTheories(table(8, 1), { today: TODAY }).len
   const checkins = [], plays = [{ at: at(key(40), 1) }]
   for (let i = 1; i <= 12; i++) { const k = key(i); checkins.push({ ts: new Date(at(k, 10)).toISOString(), mood: 2 }, { ts: new Date(at(k, 14)).toISOString(), mood: i % 2 ? 4 : 2 }); if (i % 2) plays.push({ at: at(k, 12) }) }
   const h = S.whatHelped({ checkins, plays })
-  ok('what came before a better mood, against the lows without it', h.rows[0]?.name === 'Music' && h.rows[0].with.rose === 6 && h.rows[0].with.of === 6, JSON.stringify(h))
+  ok('plays during low spells are counted, never compared', h.rows.length === 1 && h.rows[0].observed.length === 6 && !h.rows[0].with && /doesn’t compare/.test(h.rows[0].text), JSON.stringify(h))
 }
 {
   const r = S.study({ today: TODAY, now: at(TODAY, 12), data: {} }, {})
@@ -132,16 +132,27 @@ ok('too few days say nothing', S.findTheories(table(8, 1), { today: TODAY }).len
   const sp = S.lowSpells({ checkins })
   ok('three lows and one better mood are one spell; three lows and no change are one more', sp.length === 2 && sp[0].rose && !sp[1].rose, JSON.stringify(sp))
   ok('two spells are too few to say anything', S.whatHelped({ checkins, plays: [{ at: at('2026-12-10', 10, 25) }] }).rows.length === 0)
-  const many = [], plays = []
-  for (let i = 1; i <= 8; i++) { const k = key(i); many.push(c(k, 10, 0, 2), c(k, 10, 10, 2), c(k, 14, 0, i % 2 ? 4 : 2)); if (i % 2) plays.push({ at: at(k, 12) }); plays.push({ at: at(k, 20) }) }
-  plays.push({ at: at(key(9), 20) })
-  const h = S.whatHelped({ checkins: many, plays }).rows.find(r => r.name === 'Music')
-  ok('each spell counts once, with its dates', h.with.of === 4 && h.without.of === 4 && h.with.dates.length === 4 && h.unknown === 0, JSON.stringify(h))
-  ok('it says what was recorded, not what was missing', /With a play recorded in between.*With no play recorded while the feed was working/.test(h.text) && !/without it/i.test(h.text), h.text)
-  const out = S.whatHelped({ checkins: many, plays: plays.filter(p => p.at < at(key(7), 21) || p.at > at(key(3), 0)) }).rows.find(r => r.name === 'Music')
-  ok('days the feed was silent are left out, not counted as no music', !out || out.unknown > 0, JSON.stringify(out))
-  const none = S.whatHelped({ checkins: many, plays: [{ at: at(key(7), 12) }, { at: at(key(5), 12) }, { at: at(key(3), 12) }] })
-  ok('with no coverage there is no comparison', !none.rows.some(r => r.name === 'Music'), JSON.stringify(none))
+  // Six spells: three with a play in the middle and none nearby, three with plays only around them.
+  const six = [], plays = []
+  for (const d of ['01', '05', '09']) { const k = '2026-12-' + d; six.push(c(k, 10, 0, 2), c(k, 11, 0, 4)); plays.push({ at: at(k, 10, 30) }) }
+  for (const d of ['13', '17', '21']) { const k = '2026-12-' + d; six.push(c(k, 10, 0, 2), c(k, 11, 0, 2)); plays.push({ at: at(k, 9) }, { at: at(k, 11, 30) }) }
+  const m = S.whatHelped({ checkins: six, plays })
+  ok('six spells with uneven music records make no comparison', m.spells === 6 && m.rows.length === 1 && !m.rows[0].with && !/followed|higher/.test(m.rows[0].text) && m.rows[0].observed.length === 3, JSON.stringify(m))
+  ok('and nothing claims the feed was working', !/feed/.test(JSON.stringify(m)))
+  // Both sides of a comparison need the same proof. Exercise: something logged that day.
+  const many = [], timeLogs = []
+  const log = (k, h, title) => timeLogs.push({ title, mins: 0, createdAt: new Date(at(k, h)).toISOString() })
+  for (let i = 1; i <= 8; i++) { const k = key(i); many.push(c(k, 10, 0, 2), c(k, 10, 10, 2), c(k, 14, 0, i % 2 ? 4 : 2)); log(k, 12, i % 2 ? 'Gym' : 'Laundry') }
+  const e = S.whatHelped({ checkins: many, timeLogs }).rows.find(r => r.name === 'Exercise')
+  ok('each spell counts once, with its dates', e.with.of === 4 && e.without.of === 4 && e.with.dates.length === 4 && e.unknown === 0, JSON.stringify(e))
+  // Places: an arrival inside a spell the location records don't otherwise cover.
+  const stops = [], lows = []
+  for (let i = 1; i <= 12; i++) { const k = key(i), up = i > 6; lows.push(c(k, 10, 0, 2), c(k, 14, 0, up ? 4 : 2))
+    if (i <= 6) stops.push({ name: 'Home', start: at(k, 9), end: at(k, 15) })
+    else if (i <= 9) stops.push({ name: 'Park', start: at(k, 13, 30), end: at(k, 15) })                                             // seen, but most of the spell is a blank
+    else stops.push({ name: 'Home', start: at(k, 9), end: at(k, 12) }, { name: 'Park', start: at(k, 12), end: at(k, 15) }) }
+  const pk = S.whatHelped({ checkins: lows, placeStops: stops }).rows.find(r => r.name === 'Park')
+  ok('a spell with it recorded but no coverage is left out, not counted for it', pk.with.of === 3 && pk.without.of === 6 && pk.unknown === 3 && pk.unknownSeen === 3, JSON.stringify(pk))
 }
 // ── Your marks change what is shown, never what was counted ───
 {
@@ -159,6 +170,24 @@ ok('too few days say nothing', S.findTheories(table(8, 1), { today: TODAY }).len
   const old = { 't:work>mood:0': { id: 't:work>mood:0', driver: 'work', outcome: 'mood', lag: 0, cut: 200, gap: 1, foundOn: key(20) }, 't:bed>state:x:1': { id: 't:bed>state:x:1', driver: 'bed', outcome: 'state:x', lag: 1, cut: 200, gap: 1, foundOn: key(20) } }
   const o = S.study(input, { ledger: old })
   ok('patterns from before the fix are kept in the account, not shown or checked', Object.keys(old).every(k => JSON.stringify(o.ledger[k]) === JSON.stringify(old[k])) && !o.theories.some(t => t.id in old))
+}
+// ── The days used are kept, not worked out again ─────────────
+{
+  const mk = (n, { swap = false, bad = [] } = {}) => { const checkins = [], entries = []
+    for (let i = n; i >= 1; i--) { const gym = i % 3 === 0; checkins.push({ ts: new Date(at(key(i), 20)).toISOString(), mood: bad.includes(i) ? 1 : (swap ? !gym : gym) ? 5 : 3 }); entries.push({ date: key(i), title: gym ? 'Climbing' : 'Laundry', mins: 60, people: [] }) }
+    return { today: TODAY, now: at(TODAY, 12), data: { checkins }, checkins, entries, effects: [] } }
+  const id = 't:moved>mood:0', old = { id, driver: 'moved', outcome: 'mood', lag: 0, cut: null, with: 4.9, without: 3.1, nWith: 7, nWithout: 13, gap: 1.8, p: 0.001, strength: 'early pattern', foundOn: key(21) }
+  const a = S.study(mk(40, { bad: [6] }), { ledger: { [id]: old } }), t = a.theories.find(x => x.id === id), d = t.check.days
+  ok('a check keeps its own exact days, all after the pattern was written', t.verdict === 'held' && a.ledger[id].check.days === d && d.withDates.length === t.check.nWith && d.withoutDates.length === t.check.nWithout && [...d.withDates, ...d.withoutDates].every(k => k > key(21) && k < TODAY), JSON.stringify(t.check))
+  ok('with its exceptions and how many days there were', d.against.join() === key(6) && d.eligible === 20 && d.total === 20 && d.from === key(20) && d.to === key(1), JSON.stringify(d))
+  ok('the days it was written from are separate', t.evidence.withDates.every(k => k <= key(21)) && t.evidence.recomputed === true)
+  const b = S.study(mk(40, { swap: true }), { ledger: a.ledger }).theories.find(x => x.id === id)
+  ok('changing the records later doesn’t change a saved check', JSON.stringify(b.check) === JSON.stringify(t.check))
+  const n = S.study(mk(40), {}), nid = n.theories[0].id, later = S.study(mk(40, { bad: [6, 9] }), { ledger: n.ledger }).theories.find(x => x.id === nid)
+  ok('a new pattern keeps the days it was written from', n.ledger[nid].days.withDates.length === n.ledger[nid].nWith && JSON.stringify(later.evidence) === JSON.stringify(n.ledger[nid].days) && !later.evidence.recomputed)
+  const legacy = { ...old, verdict: 'held', checkedOn: key(3), check: { with: 5, without: 3, nWith: 6, nWithout: 11, gap: 2 } }
+  const g = S.study(mk(40), { ledger: { [id]: legacy } })
+  ok('a check saved without its days stays that way', JSON.stringify(g.ledger[id]) === JSON.stringify(legacy) && !g.theories.find(x => x.id === id).check.days)
 }
 // ── The drawing only has what was logged ──────────────────────
 {

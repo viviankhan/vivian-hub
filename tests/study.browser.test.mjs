@@ -73,7 +73,7 @@ const unfold = () => page.evaluate(() => { for (const id of ['study-more', 'stud
 ok('the older notebook starts folded', !(await page.locator('[data-testid="study-finding"]').first().isVisible()))
 await unfold()
 const text = async () => page.locator('[data-testid="study"]').innerText()
-ok('Insights opens on the study of you', await page.locator('[data-testid="study"]').count() === 1 && /Day 12 of observation/.test(await text()), (await text().catch(() => 'none')).slice(0, 200))
+ok('Insights opens on the study of you', await page.locator('[data-testid="study"]').count() === 1 && /1[12] days of records · study began Nov 27/.test(await text()), (await text().catch(() => 'none')).slice(0, 200))
 const found = await page.$$eval('[data-testid="study-finding"]', e => e.map(x => x.innerText))
 ok('it states your mood, with what it rests on', found.some(t => /Your logged mood averages 3\.\d of 5/.test(t) && /from 12 days/.test(t)), JSON.stringify(found).slice(0, 400))
 ok('and, with a week of records, when in the day it dips', found.some(t => /lowest in the mornings \(2\.2\) and highest in the evenings \(4\.1\)/.test(t)), JSON.stringify(found).slice(0, 600))

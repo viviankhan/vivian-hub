@@ -42,23 +42,42 @@ export function Marks({ id, fb, mark }) {
 
 const status = (t) => (t.verdict === 'held' ? 'Repeated in later records' : t.verdict === 'dropped' ? 'Did not repeat in later records' : 'Being checked')
 
-// The days behind a pattern.
+// One set of days: how many could be compared, each side, and the exceptions.
+function Days({ d }) {
+  const odd = [d.against.length && `first side ${dates(d.against)}`, d.againstWithout?.length && `second side ${dates(d.againstWithout)}`].filter(Boolean)
+  return <>
+    <dt>Days compared</dt><dd>{d.eligible} of {plural(d.total, 'day')} from {key(d.from)} to {key(d.to)}.{d.eligible < d.total ? ' The rest didn’t have both records.' : ''}</dd>
+    <dt>First side, {plural(d.withDates.length, 'day')}</dt><dd>{dates(d.withDates)}</dd>
+    <dt>Second side, {plural(d.withoutDates.length, 'day')}</dt><dd>{dates(d.withoutDates)}</dd>
+    <dt>Days that went the other way</dt><dd>{odd.length ? `${odd.join('; ')}.`.replace(/^./, c => c.toUpperCase()) : 'None.'}</dd>
+  </>
+}
+
+// The days behind a pattern: first the ones it was written from, then the
+// separate ones it was checked on.
 function Evidence({ t, first = null }) {
-  const e = t.evidence, sided = t.cut != null
+  const e = t.evidence, sided = t.cut != null, c = t.check
   return (
     <details className="you-evidence" data-testid="portrait-evidence">
       <summary>Evidence</summary>
       {first}
+      <div data-testid="evidence-found">
+        <h4>When it was written down, {key(t.foundOn)}</h4>
+        <p>{t.text}</p>
+        {e.recomputed && <p className="you-quiet">The exact days weren’t saved then. It used {plural(t.nWith, 'day')} on the first side and {t.nWithout} on the second. The days below are how your records read now, so they may not match.</p>}
+        <dl><Days d={e} /></dl>
+      </div>
+      <div data-testid="evidence-check">
+        <h4>{c ? `Later check, ${key(t.checkedOn)}` : 'Later check'}</h4>
+        {c ? <>
+          <p>{t.checkText}</p>
+          {c.days ? <dl><Days d={c.days} /></dl> : <p className="you-quiet">It used {plural(c.nWith, 'day')} on the first side and {c.nWithout} on the second, all after {key(t.foundOn)}. Which days weren’t saved.</p>}
+        </> : <p>Checked once, using only days after {key(t.foundOn)}, when there are at least {RULES.testSide} {sided ? 'on each side' : 'days with it logged and 4 with no record of it'}. So far {t.soFar.with} and {t.soFar.without}.</p>}
+      </div>
       <dl>
-        <dt>Days compared</dt><dd>{e.eligible} of {e.total} days from {key(e.from)} to {key(e.to)} had what it needs. The rest were left out.</dd>
-        <dt>Timing</dt><dd>{t.lag ? 'One day against the day after it.' : 'Both on the same day.'}</dd>
-        <dt>First side, {plural(e.withDates.length, 'day')}</dt><dd>{dates(e.withDates)}</dd>
-        <dt>Second side, {plural(e.withoutDates.length, 'day')}</dt><dd>{dates(e.withoutDates)}</dd>
-        <dt>Exceptions</dt><dd>{e.against.length ? `On ${plural(e.against.length, 'day')} of the first side it went the other way: ${dates(e.against)}.` : 'None on the first side.'}</dd>
+        <dt>Timing</dt><dd>{t.lag ? 'One day against the day after it. The dates are the day after.' : 'Both on the same day.'}</dd>
         <dt>Could also explain it</dt><dd>{e.also.length ? <>{e.also.map(a => `${a.name[0].toUpperCase()}${a.name.slice(1)}: ${pct(a.with)} of first-side days and ${pct(a.without)} of the others.`).join(' ')} Things Bloom doesn’t record could too.</> : 'Nothing else Bloom records fell mostly on one side. Things it doesn’t record could still explain it.'}</dd>
         <dt>Where it comes from</dt><dd>{e.sources.map(x => x[0].toUpperCase() + x.slice(1)).join('. ')}. The averages are Bloom’s arithmetic.</dd>
-        <dt>Later check</dt><dd>{t.verdict ? `Written down ${key(t.foundOn)} and checked ${key(t.checkedOn)}, using only the days after. ${t.checkText}`
-          : `Written down ${key(t.foundOn)}. Checked once, using only days after that, when there are at least ${RULES.testSide} ${sided ? 'on each side' : 'days with it logged and 4 with no record of it'}. So far ${t.soFar.with} and ${t.soFar.without}.`}</dd>
       </dl>
     </details>
   )
@@ -74,7 +93,7 @@ function Theory({ t, fb, mark }) {
   )
 }
 
-export function PortraitLead({ s, ready, dayN, fb, mark }) {
+export function PortraitLead({ s, ready, since, recorded, fb, mark }) {
   const lead = s?.lead, t = lead?.theory && s.theories.find(x => x.id === lead.theory), c = lead?.change
   const joined = !!(t && c)   // a change this week that a pattern is about
   const id = lead?.theory || (lead?.value ? 'value:' + lead.value : null)
@@ -82,13 +101,13 @@ export function PortraitLead({ s, ready, dayN, fb, mark }) {
     <section className="you-lead" data-testid="portrait-lead" aria-labelledby="you-lead-title">
       <Stillwater />
       <div className="you-lead-in">
-        <div className="you-kicker">Day {dayN} of observation</div>
+        <div className="you-kicker">{plural(recorded, 'day')} of records · study began {key(since)}</div>
         <h2 id="you-lead-title">{lead ? lead.title : ready ? 'Not enough comparable days yet' : 'Reading your records…'}</h2>
-        {lead ? lead.lines.slice(0, 1).map(l => <p key={l}>{l}</p>) : ready && <p>Bloom needs at least {RULES.minSide} recorded days on each side of a comparison before it writes one down.</p>}
+        {lead ? lead.lines.slice(0, 1).map(l => <p key={l} className={t ? 'you-say long' : 'you-say'}>{l}</p>) : ready && <p>Bloom needs at least {RULES.minSide} recorded days on each side of a comparison before it writes one down.</p>}
         {lead?.theory && <p className="you-quiet">{joined ? 'A pattern about this is under Evidence. It doesn’t show a cause.' : 'This doesn’t show that one causes the other.'}</p>}
         {c && !t && <p className="you-quiet">From {plural(c.n, 'recorded day')} this week and {c.nBefore} in the 4 weeks before, {c.source}.</p>}
         {id && <div className="you-under">
-          {t && <Evidence t={t} first={joined && <><div className="you-status">{status(t)}</div><p>{t.text}</p></>} />}
+          {t && <Evidence t={t} first={joined && <div className="you-status">{status(t)}</div>} />}
           <Marks id={id} fb={fb} mark={mark} />
         </div>}
       </div>
@@ -150,12 +169,12 @@ export default function StudyPortrait({ s, fb, mark }) {
         {s.mood?.count > 0 && <p>{plural(s.mood.count, 'mood')} on {plural(s.mood.days, 'day')}, averaging {s.mood.avg} of 5.{feelings.length > 0 ? ` You tagged ${feelings.slice(0, 3).map(f => `${emotionMeta(f.id)?.name || f.name} ${plural(f.n, 'time')}`).join(', ')}.` : ''}</p>}
         {helped.map(h => <div key={h.name} className="study-card" data-testid="portrait-helped">
           <p>{h.text}</p>
-          <details className="you-evidence"><summary>Dates and what was left out</summary><dl>
+          {h.observed ? <details className="you-evidence"><summary>Dates</summary><p>{dates(h.observed)}</p></details> : <details className="you-evidence"><summary>Dates and what was left out</summary><dl>
             <dt>With it recorded</dt><dd>{dates(h.with.dates)}. Better mood followed on {dates(h.with.roseDates)}.</dd>
             <dt>With no record of it</dt><dd>{dates(h.without.dates)}. Better mood followed on {dates(h.without.roseDates)}.</dd>
-            <dt>Left out</dt><dd>{h.unknown ? `${plural(h.unknown, 'low spell')} where Bloom can’t tell.` : 'None.'}</dd>
+            <dt>Left out</dt><dd>{h.unknown ? `${plural(h.unknown, 'low spell')} where the records don’t cover enough to tell${h.unknownSeen ? `, ${h.unknownSeen} of them with it recorded` : ''}.` : 'None.'}</dd>
             <dt>Could also explain it</dt><dd>{h.also.length ? `Also recorded in at least half of those spells: ${h.also.join(', ')}. ` : ''}Moods can also rise with time alone.</dd>
-          </dl></details>
+          </dl></details>}
         </div>)}
         <p className="you-quiet">{helped.length ? 'Low moods close together count as one spell. This doesn’t show that anything helped.' : `${plural(s.helped.spells, 'low spell')} with a later mood. Not enough comparable days yet.`}{s.hasPlays ? ' Bloom keeps the song and artist of what you play, not the genre, so it can’t compare genres.' : ''}</p>
       </Fold>}

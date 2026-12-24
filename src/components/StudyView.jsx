@@ -137,12 +137,11 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
   const judged = past.filter(d => d.date < today).flatMap(d => d.items).filter(p => p.hit !== null)
   const hits = judged.filter(p => p.hit).length
   const since = blob.since || today
-  const dayN = Math.round((new Date(today + 'T12:00:00') - new Date(since + 'T12:00:00')) / DAY) + 1
   const agreed = F.filter(f => fb[f.id] !== 'no')
 
   return (
     <div className="study you" data-testid="study">
-      <PortraitLead s={portrait} ready={!!recall} dayN={dayN} fb={fb} mark={mark} />
+      <PortraitLead s={portrait} ready={!!recall} since={since} recorded={records.length} fb={fb} mark={mark} />
 
       <section className="you-ask" data-testid="study-ask">
         <div className="study-askbar">
@@ -272,7 +271,7 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
 
       {children}
 
-      <p className="you-quiet">{records.length} day{records.length === 1 ? '' : 's'} with enough recorded to read. Bloom counts and compares your own records on this device. This isn’t a diagnosis.</p>
+      <p className="you-quiet">A day of records is one in the last 60 with your phone, a mood or an arrival on it. The study began when Bloom started writing patterns and predictions down. Bloom counts and compares your own records on this device. This isn’t a diagnosis.</p>
     </div>
   )
 }

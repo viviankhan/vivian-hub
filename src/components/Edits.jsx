@@ -9,9 +9,9 @@ const EDIT_LOG = [
     changes: [
       'Insights → You opens with one thing to read and one question box. The box also answers questions about where your time went. Everything else is folded underneath.',
       'New: your last 28 days, drawn from what you logged. Waves are mood and energy, and the line breaks on days with no reading. Clouds are days you logged a physical symptom. Days with nothing logged are marked as unknown.',
-      'Every pattern has an Evidence button with its dates, how many days could be compared, the exceptions, what else could explain it, and how its later check is going.',
+      'Every pattern has an Evidence button with the days it was written from, the separate days it was checked on, the exceptions, and what else could explain it. Those days are now saved with it. Older patterns say so when their days weren’t saved.',
       'Bloom no longer reads a missing record as “didn’t happen”. Time at work counts as none only when your location records cover that day somewhere else, and a day with no symptom logged isn’t counted as a day without one. Patterns written under the old counting are kept but no longer shown.',
-      'Low moods close together now count as one low spell, so one song or one better mood is never counted several times.',
+      'Low moods close together now count as one low spell, so one better mood is never counted several times. Bloom says how many had music recorded, and no longer compares them with the ones that didn’t, because a missing song may just not have been recorded.',
       'Tap “Not me” and it goes to Hidden by you, where you can put it back. Your marks don’t change the counts.',
       'The tabs are now at the top of Insights. The date picker, task records and time totals are at the bottom of You, under “Dates, tasks and time”.',
     ],

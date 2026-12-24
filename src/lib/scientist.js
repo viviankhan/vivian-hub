@@ -244,7 +244,10 @@ export function theoryText(t, g = t, names = {}) {
 
 // ── 3. The test ───────────────────────────────────────────────
 // `ledger` is what the account keeps: { [id]: theory }. A verdict is given
-// once, the first time there are enough new days, and is never revised.
+// once, the first time there are enough new days, and is never revised. The
+// exact days behind the pattern (`days`) and behind its check (`check.days`)
+// are kept with it, so what is shown is what was used, whatever is logged or
+// changed afterwards.
 // Theories written before Dec 24's coverage fix counted days with no location
 // record as "not at work", and days with no symptom logged as symptom-free.
 // They stay in the account untouched, but are not checked or shown.
@@ -258,7 +261,7 @@ export function reviewTheories(ledger = {}, table, { today } = {}) {
     const g = gapOf(pairsFor(table, t, { after: t.foundOn, before: today }))
     if (!g || g.nWith < RULES.testSide || g.nWithout < RULES.testSide) continue
     const held = Math.sign(g.gap) === Math.sign(t.gap) && Math.abs(g.gap) >= Math.abs(t.gap) / 2
-    next[id] = { ...t, verdict: held ? 'held' : 'dropped', checkedOn: today, check: g }
+    next[id] = { ...t, verdict: held ? 'held' : 'dropped', checkedOn: today, check: { ...g, days: daysBehind(t, table, { after: t.foundOn, before: today }) } }
     changed = true
   }
   const current = () => Object.values(next).filter(t => !outdated(t))
@@ -275,6 +278,7 @@ export function reviewTheories(ledger = {}, table, { today } = {}) {
     const { p, big, steady, ...keep } = t
     // Written down on yesterday's days, so today is the first day of the test.
     next[t.id] = { ...keep, p: Math.round(p * 1000) / 1000, foundOn: shift(today, -1), outcomeName: table.names?.[t.outcome] || null }
+    next[t.id].days = evidenceFor(next[t.id], table)
     open++; changed = true
   }
   return { ledger: next, changed, tried: found.tried }
@@ -290,29 +294,33 @@ const OBSERVED = 'observed by your phone', TOLD = 'logged by you', GUESSED = 'ma
 const sourceOf = (key) => (['bed', 'phone', 'video', 'wake', 'work'].includes(key) ? OBSERVED : ['moved', 'people'].includes(key) || key.startsWith('did:') ? GUESSED : TOLD)
 const DRIVER_NAMES = { bed: 'late phone activity', phone: 'more phone time', video: 'more video', wake: 'later first phone use', work: 'more time at work', moved: 'exercise logged', people: 'someone named', wrote: 'a thought-journal entry', dose: 'a skipped dose' }
 const driverName = (key) => DRIVER_NAMES[key] || `“${(THEMES.find(t => 'did:' + t.id === key)?.name || key).toLowerCase()}” logged`
-// The days behind a pattern as the records read now: the ones it was written
-// from, which of them went against it, and what else tends to fall on the same
+// The exact days in one comparison: each side, the days on each that went
+// against the pattern, and how many days there were to choose from.
+export function daysBehind(t, table, { after = '', before }) {
+  const ps = pairsFor(table, t, { after, before }), g = gapOf(ps)
+  const a = ps.filter(p => p.x === 1), b = ps.filter(p => p.x === 0), dates = (list) => list.map(p => p.date)
+  const from = after ? shift(after, 1) : table.find(r => has(r[t.driver]) || has(r[t.outcome]))?.date || shift(before, -1)
+  const other = (list, mean) => (g ? dates(list.filter(p => Math.sign(p.y - mean) !== Math.sign(t.gap) * (list === a ? 1 : -1))) : [])
+  return {
+    from, to: shift(before, -1), eligible: ps.length, total: Math.round((Date.parse(before + 'T12:00:00Z') - Date.parse(from + 'T12:00:00Z')) / DAY),
+    withDates: dates(a), withoutDates: dates(b), against: other(a, g?.without), againstWithout: other(b, g?.with),
+  }
+}
+// The days a pattern was written from, and what else tends to fall on the same
 // days (so could explain it just as well).
 export function evidenceFor(t, table) {
-  const upTo = shift(t.foundOn, 1), ps = pairsFor(table, t, { before: upTo }), g = gapOf(ps)
-  const a = ps.filter(p => p.x === 1), b = ps.filter(p => p.x === 0)
-  const against = g ? a.filter(p => Math.sign(p.y - g.without) !== Math.sign(t.gap)).map(p => p.date) : []
+  const days = daysBehind(t, table, { before: shift(t.foundOn, 1) })
   const rows = new Map(table.map(r => [r.date, r])), also = []
   for (const d of DRIVERS) {
     if (d.key === t.driver || d.key === t.outcome) continue
     const vals = table.map(r => r[d.key]).filter(has)
     if (vals.length < RULES.minSide * 2) continue
     const c = d.cut ? median(vals) : 0
-    const share = (list) => { const v = list.map(p => rows.get(t.lag ? shift(p.date, -t.lag) : p.date)?.[d.key]).filter(has); return v.length >= RULES.minSide ? v.filter(x => x > c).length / v.length : null }
-    const x = share(a), y = share(b)
+    const share = (list) => { const v = list.map(k => rows.get(t.lag ? shift(k, -t.lag) : k)?.[d.key]).filter(has); return v.length >= RULES.minSide ? v.filter(x => x > c).length / v.length : null }
+    const x = share(days.withDates), y = share(days.withoutDates)
     if (x != null && y != null && Math.abs(x - y) >= 0.3) also.push({ name: driverName(d.key), with: x, without: y })
   }
-  const first = table.find(r => has(r[t.driver]) || has(r[t.outcome]))?.date || t.foundOn
-  return {
-    from: first, to: t.foundOn, eligible: ps.length, total: Math.max(ps.length, table.filter(r => r.date >= first && r.date < upTo).length), lag: t.lag,
-    withDates: a.map(p => p.date), withoutDates: b.map(p => p.date), against, also: also.sort((p, q) => Math.abs(q.with - q.without) - Math.abs(p.with - p.without)).slice(0, 3),
-    sources: [...new Set([sourceOf(t.driver), sourceOf(t.outcome)])],
-  }
+  return { ...days, also: also.sort((p, q) => Math.abs(q.with - q.without) - Math.abs(p.with - p.without)).slice(0, 3), sources: [...new Set([sourceOf(t.driver), sourceOf(t.outcome)])] }
 }
 
 // ── 4. What is different lately ───────────────────────────────
@@ -405,16 +413,16 @@ export function lowSpells({ checkins = [], journal = [] } = {}) {
   }
   return out
 }
-// For each kind of record, a spell is one of three: it has one in it; it has
-// none and Bloom could have seen one; or Bloom can't tell, and it is left out.
+// What was recorded during low spells. A comparison may only use spells where
+// Bloom could have seen the thing, on BOTH sides: one with it recorded but no
+// proof of coverage is left out just like one without. Music is never
+// compared. Plays nearby don't prove the feed was working in between, so a
+// spell with no play can't be told from one that wasn't recorded.
 export function whatHelped({ checkins = [], journal = [], timeLogs = [], plays = [], placeStops = [] } = {}) {
   const spells = lowSpells({ checkins, journal }), kinds = []
-  const near = (list, l, ms) => list.some(x => x <= l.s && x >= l.s - ms) && list.some(x => x >= l.e && x <= l.e + ms)
   const kind = (name, times, canTell, withText, withoutText) => { if (times.length) kinds.push({ name, times, canTell, withText, withoutText }) }
-  // Music: the feed was working if it brought a play within a day and a half
-  // on both sides. A longer silence may be an outage.
   const played = (plays || []).map(p => p?.at).filter(has)
-  kind('Music', played, l => near(played, l, 36 * HOUR), 'With a play recorded in between', 'With no play recorded while the feed was working')
+  kind('Music', played, null)
   const logStart = (t) => (has(t?.startMs) ? t.startMs : Date.parse(t?.createdAt) - (t?.mins || 0) * MIN)
   const logged = (timeLogs || []).map(logStart).filter(has)
   kind('Exercise', (timeLogs || []).filter(t => MOVE.test(String(t?.title || t?.what || ''))).map(logStart).filter(has), l => logged.some(x => dayKey(x) === l.date), 'With exercise logged in between', 'With other time logged that day but no exercise in between')
@@ -425,21 +433,25 @@ export function whatHelped({ checkins = [], journal = [], timeLogs = [], plays =
     kind(name, stops.filter(s => String(s.name || '').split(',')[0].trim() === name).map(s => s.start), l => covered(sure, l.s, l.e) >= 0.8 * (l.e - l.s), `With an arrival at ${name} recorded in between`, 'With location records covering that time and no arrival there')
   kind('A night', spells.filter(l => dayKey(l.s) !== dayKey(l.e)).map(l => l.s + 1), () => true, 'With midnight in between', 'With both moods on the same day')
   const sorted = kinds.map(k => {
-    const yes = spells.filter(l => k.times.some(t => t > l.s && t < l.e))
-    const no = spells.filter(l => !yes.includes(l) && k.canTell(l))
-    return { ...k, yes, no }
+    const seen = spells.filter(l => k.times.some(t => t > l.s && t < l.e))
+    const can = k.canTell ? spells.filter(k.canTell) : []
+    return { ...k, seen, yes: can.filter(l => seen.includes(l)), no: can.filter(l => !seen.includes(l)) }
   })
   const side = (ls) => ({ rose: ls.filter(l => l.rose).length, of: ls.length, dates: ls.map(l => l.date), roseDates: ls.filter(l => l.rose).map(l => l.date) })
   const rows = []
   for (const k of sorted) {
+    if (!k.canTell) {
+      if (k.seen.length >= 3) rows.push({ name: k.name, observed: k.seen.map(l => l.date), text: `A play was recorded during ${k.seen.length} of ${spells.length} low spells. Bloom can’t tell a spell with no music from one where a play wasn’t recorded, so it doesn’t compare them.` })
+      continue
+    }
     if (k.yes.length < 3 || k.no.length < 3) continue
     const a = side(k.yes), b = side(k.no)
     if (a.rose / a.of - b.rose / b.of < 0.2) continue
     // What else was recorded in at least half of the same spells.
-    const also = sorted.filter(o => o !== k && k.yes.filter(l => o.yes.includes(l)).length >= k.yes.length / 2).map(o => o.name).slice(0, 3)
-    rows.push({ name: k.name, with: a, without: b, unknown: spells.length - a.of - b.of, also, text: `${k.withText}, a mood at least 1 point higher followed ${a.rose} of ${a.of} low spells. ${k.withoutText}, ${b.rose} of ${b.of}.` })
+    const also = sorted.filter(o => o !== k && k.yes.filter(l => o.seen.includes(l)).length >= k.yes.length / 2).map(o => o.name).slice(0, 3)
+    rows.push({ name: k.name, with: a, without: b, unknown: spells.length - a.of - b.of, unknownSeen: k.seen.length - a.of, also, text: `${k.withText}, a mood at least 1 point higher followed ${a.rose} of ${a.of} low spells. ${k.withoutText}, ${b.rose} of ${b.of}.` })
   }
-  const gap = (x) => x.with.rose / x.with.of - x.without.rose / x.without.of
+  const gap = (x) => (x.observed ? -1 : x.with.rose / x.with.of - x.without.rose / x.without.of)
   return { spells: spells.length, rows: rows.sort((x, y) => gap(y) - gap(x)).slice(0, 5) }
 }
 
@@ -500,7 +512,7 @@ export function study(input, { ledger = {}, feedback = {} } = {}) {
   for (const [k, v] of Object.entries(data.completions || {})) { const m = /^(\d{4}-\d{2}-\d{2})_(.+)$/.exec(k); if (v && m && medIds.has(m[2])) known.add(m[1]) }
   const table = dayTable({ ...input, skippedDoses: { known, skipped } })
   const review = reviewTheories(ledger, table, { today })
-  const theories = Object.values(review.ledger).filter(t => !outdated(t)).map(t => ({ ...t, text: theoryText(t), checkText: t.check ? theoryText(t, t.check) : '', soFar: progress(t, table, today), evidence: evidenceFor(t, table) }))
+  const theories = Object.values(review.ledger).filter(t => !outdated(t)).map(t => ({ ...t, text: theoryText(t), checkText: t.check ? theoryText(t, t.check) : '', soFar: progress(t, table, today), evidence: t.days || { ...evidenceFor(t, table), recomputed: true } }))
   const texts = writings({ journal: input.journal, checkins: input.checkins, episodes: input.episodes, dayNotes: data.dayNotes, thoughts })
   const values = valuesPortrait(texts, entries, { from, to: today })
   const changed = changes(table, { today })

@@ -37,6 +37,7 @@ const seed = (extra = {}) => {
   }
   set('wellness_checkins', checkins); set('wellness_episodes', episodes); set('time_logs', logs); set('commitments', [])
   for (const [k, v] of Object.entries(extra)) set(k, v)
+  if (extra.bloom_use) localStorage.setItem('bloom_use_local', JSON.stringify(extra.bloom_use))
 }
 const openYou = async (p) => {
   await p.reload({ waitUntil:'networkidle' }); await p.waitForTimeout(1200)
@@ -79,7 +80,7 @@ const first = await saved(page), leadId = Object.values(first.theories || {}).fi
 ok('the pattern is kept, with predictions beside it', first.theories?.[leadId]?.foundOn === '2026-12-19' && !!first.predictions, JSON.stringify(first).slice(0, 300))
 await lead.getByText('Evidence', { exact: true }).click()
 const ev = await lead.innerText()
-ok('its evidence opens to dates, counts, timing, exceptions, alternatives, source and check', /\d+ of \d+ days from/.test(ev) && /same day/.test(ev) && /Nov \d+.*Dec \d+/.test(ev) && /Exceptions/i.test(ev) && /Could also explain it/i.test(ev) && /logged by you/i.test(ev) && /at least 4 days with it logged and 4 with no record of it/.test(ev), ev)
+ok('its evidence opens to dates, counts, timing, exceptions, alternatives, source and check', /When it was written down, Dec 19/.test(ev) && /Later check/.test(ev) && /\d+ of \d+ days from/.test(ev) && /same day/.test(ev) && /Nov \d+.*Dec \d+/.test(ev) && /went the other way/i.test(ev) && /Could also explain it/i.test(ev) && /logged by you/i.test(ev) && /at least 4 days with it logged and 4 with no record of it/.test(ev), ev)
 ok('the lead’s pattern isn’t repeated in the list', !(await page.getByTestId('portrait-theories').locator('p').allTextContents()).some(t => /your logged mood averaged 5\.0/.test(t)))
 const drawn = await page.getByTestId('you-waves').evaluate(e => ({ pts: e.querySelectorAll('.mood circle').length, parts: e.querySelectorAll('.mood path').length }))
 ok('the wave has one point for each logged mood and breaks at missing days', drawn.pts === 24 && drawn.parts === 3, JSON.stringify(drawn))
@@ -124,9 +125,6 @@ for (const [w, h] of [[320, 640], [390, 844], [430, 932]]) {
   const box = await p.getByTestId('study-ask-input').boundingBox(), bar = await p.locator('.bottom-nav').boundingBox()
   const top = await p.locator('#you-lead-title').boundingBox()
   ok(`${w}px: the lead and the question box are both on the first screen`, top.y > 0 && box.y + box.height <= bar.y, JSON.stringify({ box, bar }))
-  // A long lead: as long as the wordiest pattern gets.
-  const long = await p.evaluate(() => { const e = document.querySelector('.you-lead-in > p'), was = e.textContent; e.textContent = 'On the day after something you logged matched “learning and curiosity”, your logged mood averaged 4.2 of 5. When other things were logged but none matched, your logged mood averaged 3.4 of 5.'; const b = document.querySelector('[data-testid="study-ask-input"]').getBoundingClientRect().bottom - document.querySelector('.bottom-nav').getBoundingClientRect().top; e.textContent = was; return Math.round(b) })
-  if (w >= 390) ok(`${w}px: so are they with a long lead`, long <= 0, long); else console.log(`  note  ${w}x${h} with a long lead: the box ends ${Math.abs(long)}px ${long > 0 ? 'below' : 'above'} the bottom bar`)
   await shot(p, `you-${w}-top`, false); await shot(p, `you-${w}-page`)
   await openAll(p); await p.waitForTimeout(200)
   ok(`${w}px: nothing runs off the side with everything open`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('[data-testid="study"] :is(.study-card, .you-card, .you-fold, .you-lead, .you-ask)')].every(e => e.scrollWidth <= e.clientWidth + 1)))
@@ -135,6 +133,55 @@ for (const [w, h] of [[320, 640], [390, 844], [430, 932]]) {
   if (w === 390) { const f = await faint(p); ok('all text is at least 4.5:1 against its background', f.length === 0, f.slice(0, 12).join('\n')) }
   await shot(p, `you-${w}-open`)
   if (w !== 390) await p.context().close()
+}
+// Every kind of lead has to leave the question box on the first screen.
+const k = (i) => { const d = new Date(2026, 11, 20 - i); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+const saw = { with: 4.9, without: 3.1, nWith: 7, nWithout: 13, gap: 1.8, p: 0.001, strength: 'early pattern', cut: null, lag: 0, outcome: 'mood', outcomeName: null }
+const pattern = (driver, extra) => ({ [`t:${driver}>mood:${extra?.lag || 0}`]: { ...saw, id: `t:${driver}>mood:${extra?.lag || 0}`, driver, foundOn: k(21), ...extra } })
+// Phone use that got longer this week, for a lead with a change and a pattern about it.
+const use = []
+for (let i = 1; i < 31; i++) for (const h of i <= 7 ? [9, 14] : [9]) { const s = new Date(2026, 11, 20 - i, h).getTime(); use.push({ id: `x-${i}-${h}`, s, e: s + (i <= 7 ? 2.75 : 2 + (i % 3) / 4) * 3600000 }) }
+const leads = {
+  held: { study: { since: k(24), theories: pattern('moved') } },
+  legacy: { study: { since: k(24), theories: pattern('moved', { verdict: 'held', checkedOn: k(3), check: { with: 4.8, without: 3.2, nWith: 6, nWithout: 11, gap: 1.6 } }) } },
+  joined: { bloom_use: use, study: { since: k(24), theories: pattern('phone', { cut: 200, lag: 1, foundOn: k(2) }) } },
+  long: { study: { since: k(24), theories: pattern('did:freedom', { lag: 1, foundOn: k(2) }) }, time_logs: [] },
+}
+await Promise.all([[320, 640], [390, 844], [430, 932]].map(async ([w, h]) => {
+  for (const [name, extra] of Object.entries(leads)) {
+    const p = await start(w, h, extra), l = p.getByTestId('portrait-lead'), t = await l.innerText()
+    const gap = await p.evaluate(() => Math.round(document.querySelector('.bottom-nav').getBoundingClientRect().top - document.querySelector('[data-testid="study-ask-input"]').getBoundingClientRect().bottom))
+    const title = { held: /A pattern that repeated in later records/, legacy: /A pattern that repeated in later records/, joined: /A recent change worth watching/, long: /A pattern being checked/ }[name]
+    ok(`${w}px, ${name} lead: right title, and the question box is on the first screen (${gap}px to spare)`, title.test(t) && gap >= 0, t)
+    await shot(p, `lead-${w}-${name}`, false)
+    await l.getByText('Evidence', { exact: true }).click()
+    const cut = await l.locator('.you-say').evaluate(e => e.scrollHeight > e.clientHeight + 1), e = await l.innerText()
+    ok(`${w}px, ${name} lead: opening Evidence shows the whole sentence`, !cut)
+    if (w === 320) {
+      if (name === 'held') {
+        const kept = Object.values((await saved(p)).theories).find(x => x.driver === 'moved' && x.outcome === 'mood')
+        ok('a check made just now is saved with its exact days, and shown apart from the first ones', kept.check.days.withDates.length === kept.check.nWith && /Later check, Dec 20[\s\S]*Dec 2, 5, 8, 14, 17/.test(await p.getByTestId('evidence-check').first().innerText()) && /The exact days weren’t saved then\. It used 7 days/.test(await p.getByTestId('evidence-found').first().innerText()), e)
+      }
+      if (name === 'legacy') ok('an older check says its days weren’t saved', /It used 6 days on the first side and 11 on the second.*Which days weren’t saved/.test(await p.getByTestId('evidence-check').first().innerText()), e)
+      if (name === 'joined') ok('a joined lead opens to the pattern it is about', /your phone recorded more than 3h 20m/.test(e), e)
+      await shot(p, `lead-320-${name}-open`)
+    }
+    await p.context().close()
+  }
+}))
+// Other tabs still open, and share one timeframe.
+{
+  const p = await start(390, 844)
+  for (const v of ['Goals', 'Time', 'Skills', 'Places', 'Phone', 'Mind & body', 'How you’re running', 'You']) { await p.locator('.in-views .seg-btn', { hasText: v }).first().click(); await p.waitForTimeout(150)
+    ok(`the ${v} tab opens`, !/stopped working/.test(await p.locator('body').innerText()) && await p.locator('.in-views [aria-selected="true"]').innerText() === v) }
+  await p.locator('.in-views .seg-btn', { hasText: 'Time' }).first().click()
+  const total = () => p.locator('.in-card-meta').first().innerText()
+  await p.getByRole('tab', { name: '7 days', exact: true }).click(); const seven = await total()
+  await p.getByRole('tab', { name: '30 days', exact: true }).click(); const thirty = await total()
+  ok('changing the dates changes the totals', parseInt(thirty) > parseInt(seven), `${seven} → ${thirty}`)
+  await p.locator('.in-views .seg-btn', { hasText: 'Skills' }).first().click()
+  ok('and the choice carries to the next tab', await p.getByRole('tab', { name: '30 days', exact: true }).getAttribute('aria-selected') === 'true')
+  await p.context().close()
 }
 // The phone set to dark, with motion turned down. Bloom has no dark theme, so it should look the same.
 const dark = await start(390, 844, {}, { colorScheme: 'dark', reducedMotion: 'reduce' })
