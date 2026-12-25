@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { nestedStepOn, nestedFor, pendingNestedSteps, chooseNestedReuse, removeNested, restoreNested, listedSteps, splitNested, unsplitNested } from '../src/lib/nestedSteps.js'
+import { nestedStepOn, nestedFor, pendingNestedSteps, chooseNestedReuse, removeNested, restoreNested, hideNestedOn, showNestedOn, listedSteps, splitNested, unsplitNested } from '../src/lib/nestedSteps.js'
 import { pendingTodos } from '../src/lib/todoCatch.js'
 const d = '2026-12-14', n = '2026-12-15', prev = '2026-12-13'
 const subs = { s: [
@@ -89,3 +89,15 @@ console.log('taking a nested step off passed')
   assert.deepEqual(nestedFor(whole, 'r', n).a, [{ ...e, whole:true }])
 }
 console.log('splitting a listed step passed')
+
+// Made its own step for today only: tomorrow's is still inside (ChatGPT, Dec 25).
+{
+  const c1 = { id:'c1', text:'Take shower', day:prev, reuse:'future' }
+  const all = { r:{ a:[c1] }, 'occ-r-2026-12-10':{ a:[{ ...c1, id:'c2', day:'2026-12-10', reuse:'task' }] } }
+  const off = hideNestedOn(all, 'r', 'a', c1, d)
+  assert.equal(nestedFor(off, 'r', d).a, undefined)
+  assert.deepEqual(nestedFor(off, 'r', n).a.map(c => c.id), ['c1'])
+  assert.deepEqual(nestedFor(off, 'r', prev).a.map(c => c.id), ['c1'])
+  assert.deepEqual(showNestedOn(off, 'r', 'a', c1, d), all)
+}
+console.log('hiding a nested step for one day passed')

@@ -111,6 +111,11 @@ for (const width of [320, 390, 430]) {
   // Today's round buttons float at the right edge: one used to take this tap.
   const right = await page.getByTestId('nested-step-menu').getByRole('button').evaluateAll(b => Math.max(...b.map(x => x.getBoundingClientRect().right)))
   const fab = await page.locator('.today-fab-more').evaluateAll(b => Math.min(9999, ...b.map(x => x.getBoundingClientRect().left)))
+  if (process.env.SHOT_DIR && width === 320) await page.screenshot({ path:`${process.env.SHOT_DIR}/line320.png` })
+  const wide = await row.getByTestId('checklist').evaluate(e => Math.max(...[...e.querySelectorAll('*')].map(x => x.getBoundingClientRect().right)))
+  const covered = await row.getByTestId('checklist-step').evaluateAll(els => els.some(e => { const [, words, next] = e.children; const r = document.createRange(); r.selectNodeContents(words); const a = r.getBoundingClientRect(), b = next.getBoundingClientRect(); return a.right > b.left + 1 && a.bottom > b.top && b.bottom > a.top }))
+  ok('no step’s words sit under its buttons', !covered)
+  ok('the steps fit the screen', wide <= width, `${wide}`)
   ok('the choices keep clear of the round buttons', right <= fab, `${right} vs ${fab}`)
   await page.getByRole('button', { name:'Remove', exact:true }).tap()
   await line('Take shower').waitFor({ state:'detached' })
@@ -248,6 +253,19 @@ for (const width of [320, 390, 430]) {
   ok('a later day has only the one for later days', (await steps()).join('|') === 'Drink water|Feed cat|Brush teeth', JSON.stringify(await steps()))
   const copy = await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_commitment_meta'))['occ-r-am-2026-12-17'].subtasks.map(s => s.text).join('|'))
   ok('tomorrow keeps its own wording and gets the later-days one', copy === 'Drink cold water|Feed cat|Brush teeth', copy)
+  await ctx.close()
+}
+{
+  console.log('\n— its own step, just today —')
+  const { ctx, page, row } = await open(390)
+  const inside = row.getByTestId('checklist-substep').filter({ hasText:'Take shower' })
+  const top = row.getByTestId('checklist-step').filter({ hasText:'Take shower' })
+  await inside.getByTestId('nested-step-more').tap()
+  await own(page, 'Just today')
+  await top.waitFor()
+  await inside.waitFor({ state:'detached' })
+  await page.clock.setSystemTime(new Date(2026, 11, 17, 8, 10)); await page.reload({ waitUntil:'networkidle' }); await inside.waitFor()
+  ok('tomorrow it is inside again, and not twice', await top.count() === 0 && await inside.count() === 1)
   await ctx.close()
 }
 {

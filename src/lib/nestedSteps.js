@@ -4,9 +4,10 @@
 // added on, 'future' to that day and every later one, 'once' to its own day
 // only, 'pending' while you haven't been asked yet. `gone` is the day you took
 // it off: it shows on the days before that, with their ticks, and not after.
+// `off` lists single days it is hidden on (it is a step of its own that day).
 import { seriesOf } from './stepTimer.js'
 
-const isGone = (entry, day) => !!entry.gone && day >= entry.gone
+const isGone = (entry, day) => (!!entry.gone && day >= entry.gone) || (Array.isArray(entry.off) && entry.off.includes(day))
 
 // Whether one shows on `day` for the task it was saved under. Older nested
 // steps had no occurrence date and remain available as before. One you were
@@ -77,7 +78,28 @@ export function removeNested(subs, taskId, stepId, entry, day) {
   }))
 }
 
-// Undo that: only what was taken off on `day`.
+// Hide one on `day` only: every other day keeps it.
+export function hideNestedOn(subs, taskId, stepId, entry, day) {
+  const fam = seriesOf(taskId)
+  return Object.fromEntries(Object.entries(subs || {}).map(([key, steps]) => {
+    if (seriesOf(key) !== fam || !steps?.[stepId]) return [key, steps]
+    return [key, { ...steps, [stepId]: steps[stepId].map(c =>
+      c && !isGone(c, day) && (c.id === entry.id || norm(c.text) === norm(entry.text)) ? { ...c, off: [...(c.off || []), day] } : c) }]
+  }))
+}
+export function showNestedOn(subs, taskId, stepId, entry, day) {
+  const fam = seriesOf(taskId)
+  return Object.fromEntries(Object.entries(subs || {}).map(([key, steps]) => {
+    if (seriesOf(key) !== fam || !steps?.[stepId]) return [key, steps]
+    return [key, { ...steps, [stepId]: steps[stepId].map(c => {
+      if (!c?.off?.includes(day) || (c.id !== entry.id && norm(c.text) !== norm(entry.text))) return c
+      const { off, ...back } = c, rest = off.filter(d => d !== day)
+      return rest.length ? { ...back, off: rest } : back
+    }) }]
+  }))
+}
+
+// Undo removeNested: only what was taken off on `day`.
 export function restoreNested(subs, taskId, stepId, entry, day) {
   const fam = seriesOf(taskId)
   return Object.fromEntries(Object.entries(subs || {}).map(([key, steps]) => {

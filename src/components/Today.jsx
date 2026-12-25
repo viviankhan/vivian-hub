@@ -50,7 +50,7 @@ import FocusMode from './FocusMode.jsx'
 import StepMinutes from './StepMinutes.jsx'
 import { NestedStepEntry, NestedStepMenu, NestedReuseDialog } from './NestedStepControls.jsx'
 import { putStep, takeStep } from '../lib/stepList.js'
-import { nestedStepOn, nestedFor, pendingNestedSteps, chooseNestedReuse, removeNested, restoreNested, listedSteps, splitNested, unsplitNested } from '../lib/nestedSteps.js'
+import { nestedStepOn, nestedFor, pendingNestedSteps, chooseNestedReuse, removeNested, restoreNested, hideNestedOn, showNestedOn, listedSteps, splitNested, unsplitNested } from '../lib/nestedSteps.js'
 import { whatNow, stepPlanMins } from '../lib/doNow.js'
 import { focusSession } from './FocusSteps.jsx'
 import { deepForWhite } from '../lib/focusColor.js'
@@ -1312,7 +1312,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
               what it usually takes (lib/doNow.js stepPlanMins), so they add
               up to that time. The step you are on in Focus Now is marked. */}
           {subOpen && onToggleSub && task.subCount>0 && (
-            <div data-testid="checklist" onClick={e=>e.stopPropagation()} style={{ marginTop:8, display:'grid', gap:6 }}>
+            <div data-testid="checklist" onClick={e=>e.stopPropagation()} style={{ marginTop:8, display:'grid', gridTemplateColumns:'minmax(0,1fr)', gap:6 }}>
               {(task.subtasks||[]).map(s => {
                 const isNow = !s.done && nowStep && nowStep.id === s.id
                 const mins = stepMins ? stepMins[s.id] : null
@@ -1324,7 +1324,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
                     <span style={{ width:20, height:20, borderRadius:6, flexShrink:0, border: s.done?'none':`2px solid ${color}`, background:s.done?color:'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
                       {s.done && <span style={{ color:iconColorOn(color), fontSize:11, fontWeight:700 }}>✓</span>}
                     </span>
-                    <span style={{ flex:1, minWidth:0, fontSize:13.5, fontWeight: isNow ? 750 : 600, color:'var(--text)', lineHeight:1.3, textDecoration:s.done?'line-through':'none' }}>{s.text}</span>
+                    <span style={{ flex:'1 1 72px', minWidth:'min-content', fontSize:13.5, fontWeight: isNow ? 750 : 600, color:'var(--text)', lineHeight:1.3, textDecoration:s.done?'line-through':'none' }}>{s.text}</span>
                     {s.done && doneStepMs[s.id] > 0 && <span data-testid="checklist-elapsed" title="Time recorded in Focus" style={{ fontSize:11.5, fontWeight:700, color:'var(--muted)', fontVariantNumeric:'tabular-nums' }}>{fmtLeft(doneStepMs[s.id])}</span>}
                     {!s.done && onPlanMinutes && <StepMinutes label={s.text} minutes={plannedMins[s.id] ?? mins} explicit={plannedMins[s.id]} active={isNow} onSave={v=>onPlanMinutes(s.id,v)} />}
                     {onAddNested && <NestedStepEntry label={s.text} onAdd={text=>onAddNested(s.id, text)} />}
@@ -1338,7 +1338,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
                         <span style={{ width:16, height:16, borderRadius:5, flexShrink:0, border: c.done?'none':`2px solid ${color}`, background:c.done?color:'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
                           {c.done && <span style={{ color:iconColorOn(color), fontSize:9, fontWeight:700 }}>✓</span>}
                         </span>
-                        <span style={{ flex:1, minWidth:0, fontSize:12.5, fontWeight: subNow ? 750 : 600, color:'var(--text)', lineHeight:1.3, textDecoration:c.done?'line-through':'none' }}>{c.text}</span>
+                        <span style={{ flex:'1 1 72px', minWidth:'min-content', fontSize:12.5, fontWeight: subNow ? 750 : 600, color:'var(--text)', lineHeight:1.3, textDecoration:c.done?'line-through':'none' }}>{c.text}</span>
                         {c.done && doneStepMs[subKey(s.id, c.id)] > 0 && <span data-testid="checklist-elapsed" title="Time recorded in Focus" style={{ fontSize:11, fontWeight:700, color:'var(--muted)', fontVariantNumeric:'tabular-nums' }}>{fmtLeft(doneStepMs[subKey(s.id, c.id)])}</span>}
                         {!c.done && onPlanMinutes && (c.own || !onRemoveNested || plannedMins[subKey(s.id,c.id)] > 0) && <StepMinutes label={c.text} minutes={plannedMins[subKey(s.id,c.id)]} explicit={plannedMins[subKey(s.id,c.id)]} active={subNow} onSave={v=>onPlanMinutes(subKey(s.id,c.id),v)} />}
                         {onRemoveNested && !c.own && <NestedStepMenu label={c.text} ask={c.ask} onRemove={()=>onRemoveNested(s.id, c.id)} onOwnStep={onOwnStep ? scope=>onOwnStep(s.id, c.id, scope) : null}>
@@ -3471,18 +3471,20 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
     const c = (nestedFor(stepTimes.subs, task.id, dateKey)[stepId] || []).find(x => x.id === subId)
     if (!c) return
     const scope = chosen || (c.reuse === 'once' ? 'today' : 'later')
+    // Just today: tomorrow it is inside again, where it was.
+    const [hide, show] = scope === 'today' ? [hideNestedOn, showNestedOn] : [removeNested, restoreNested]
     const nestedId = subTickId(task, stepId, subId), ownId = `${task.id}~${c.id}`
     const done = !!(todos || {})[`${dateKey}_${nestedId}`]
     const back = putStepAfter(task, stepId, { id: c.id, text: c.text }, scope, { done })
     if (!back) return
     // A one-day copy keeps ticks with its steps; the nested one's stays put.
     if (done && !task.isCommitment) moveStepTick(dateKey, nestedId, ownId)
-    saveStepTimes(p => ({ ...p, subs: removeNested(p.subs, task.id, stepId, c, dateKey) }))
+    saveStepTimes(p => ({ ...p, subs: hide(p.subs, task.id, stepId, c, dateKey) }))
     if (pushUndo) pushUndo(`made “${c.text}” its own step`, () => {
       // Renamed or taken out since: it stays as it is now, not in both places.
       if (!back()) return
       if (!task.isCommitment) moveStepTick(dateKey, ownId, nestedId)
-      saveStepTimes(p => ({ ...p, subs: restoreNested(p.subs, task.id, stepId, c, dateKey) }))
+      saveStepTimes(p => ({ ...p, subs: show(p.subs, task.id, stepId, c, dateKey) }))
     })
   }
   // A new step after this one, from Focus Now.

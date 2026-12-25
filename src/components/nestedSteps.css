@@ -43,7 +43,8 @@
 }
 .nested-step-menu { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0; }
 /* On Today the round buttons float at the right edge: the choices keep clear of them. */
-[data-testid="checklist-substep"] .nested-step-menu { padding-right: 84px; }
+[data-testid="checklist-substep"] .nested-step-menu { min-width: 0; margin-left: -4px; padding-right: 72px; box-sizing: border-box; max-width: calc(100% + 4px); }
+[data-testid="checklist-substep"] .nested-step-menu > button { max-width: 100%; padding: 0 9px; font-size: 12.5px; white-space: normal !important; }
 .nested-step-menu button {
   min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid currentColor;
   background: transparent; color: inherit; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer;
