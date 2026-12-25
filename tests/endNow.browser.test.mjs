@@ -49,6 +49,7 @@ try {
   const endNow = page => page.getByRole('button',{name:'End now',exact:true})
   const chip = (page, name) => page.getByRole('button',{name,exact:true})
   const times = async page => `${await start(page).inputValue()} to ${await end(page).inputValue()}`
+  const reads = async (page, want) => { for (let i = 0; i < 20 && await times(page) !== want; i++) await new Promise(r => setTimeout(r, 50)); return await times(page) === want }
   const saved = (page, text) => page.evaluate(t => JSON.parse(localStorage.getItem('vivian_commitments')).find(x => x.text === t), text)
   const fresh = async (page, title) => {
     await page.locator('.today-fab').tap()
@@ -62,12 +63,14 @@ try {
     await chip(page, '30m').tap()
     ok(`${width}px: End now is there once a length is picked, with no start`, await endNow(page).isVisible())
     await endNow(page).tap()
-    ok(`${width}px: the start is filled in from the length`, await times(page) === '8:40 AM to 9:10 AM', await times(page))
+    ok(`${width}px: the start is filled in from the length`, await reads(page, '8:40 AM to 9:10 AM'), await times(page))
     if (process.env.SHOT_DIR && width === 390) await page.screenshot({ path: process.env.SHOT_DIR + '/end-now.png' })
     await page.getByRole('button',{name:'Add to today',exact:true}).tap()
     await page.locator('[data-task-row]').filter({hasText:'Laundry'}).waitFor()
     const t = await saved(page, 'Laundry')
-    ok(`${width}px: it is saved that way`, t.time === '08:40' && t.durationMins === 30, JSON.stringify(t))
+    ok(`${width}px: it is saved that way, once`, t.time === '08:40' && t.durationMins === 30 && await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_commitments')).length) === 2, JSON.stringify(t))
+    const other = await saved(page, 'Older thing')
+    ok(`${width}px: and no other task moved`, other.time === '08:00' && other.durationMins === 60, JSON.stringify(other))
     await ctx.close()
   }
 
@@ -77,12 +80,12 @@ try {
     await start(page).fill('8:00 AM'); await start(page).blur()
     await chip(page, '30m').tap()
     await endNow(page).tap()
-    ok('a length picked after the start is kept, and the start moves', await times(page) === '8:40 AM to 9:10 AM', await times(page))
+    ok('a length picked after the start is kept, and the start moves', await reads(page, '8:40 AM to 9:10 AM'), await times(page))
     await endNow(page).tap()
-    ok('a second tap changes nothing', await times(page) === '8:40 AM to 9:10 AM', await times(page))
+    ok('a second tap changes nothing', await reads(page, '8:40 AM to 9:10 AM'), await times(page))
     await start(page).fill('8:00 AM'); await start(page).blur()
     await endNow(page).tap()
-    ok('a start set after that is kept, and the length grows to now', await times(page) === '8:00 AM to 9:10 AM', await times(page))
+    ok('a start set after that is kept, and the length grows to now', await reads(page, '8:00 AM to 9:10 AM'), await times(page))
     await ctx.close()
   }
   {
@@ -92,7 +95,7 @@ try {
     await row.getByText('Older thing',{exact:true}).tap()
     await page.getByText(/8:00 AM – 9:00 AM/).last().tap()
     await endNow(page).tap()
-    ok('with no length picked, the start stays and it ends early', await times(page) === '8:00 AM to 8:25 AM', await times(page))
+    ok('with no length picked, the start stays and it ends early', await reads(page, '8:00 AM to 8:25 AM'), await times(page))
     await ctx.close()
   }
   {
@@ -101,12 +104,21 @@ try {
     await chip(page, '30m').tap()
     if (await endNow(page).isVisible()) {
       await endNow(page).tap()
-      ok('just after midnight, it began yesterday', await times(page) === '11:40 PM to 12:10 AM', await times(page))
+      ok('just after midnight, it began yesterday', await reads(page, '11:40 PM to 12:10 AM'), await times(page))
       await page.getByRole('button',{name:/^Add to/}).last().tap()
       await page.waitForFunction(() => JSON.parse(localStorage.getItem('vivian_commitments')).some(x => x.text === 'Late film'))
       const t = await saved(page, 'Late film')
       ok('and is saved on yesterday', t.date === '2026-12-14' && t.time === '23:40' && t.durationMins === 30, JSON.stringify(t))
     } else ok('just after midnight, a sheet that can’t change the day offers no End now', true)
+    await ctx.close()
+  }
+  {
+    // The night the clocks go forward. Bloom keeps a start and a length on the clock's face, so those two and the end must agree.
+    const { ctx, page } = await open(390, '2026-03-08T03:10:00-05:00')
+    await fresh(page, 'Up late')
+    await chip(page, '30m').tap()
+    await endNow(page).tap()
+    ok('when the clocks change, the length and the end still agree', await reads(page, '2:40 AM to 3:10 AM'), await times(page))
     await ctx.close()
   }
 } finally {

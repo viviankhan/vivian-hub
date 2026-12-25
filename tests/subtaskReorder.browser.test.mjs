@@ -75,7 +75,7 @@ try {
   await p.getByTestId('saved-open').tap()
   await p.getByTestId('saved-new').tap()
   for (const name of ['Pack notebook','Check pencil','Bring water']) {
-    const input = p.getByPlaceholder('Add subtask')
+    const input = p.getByRole('dialog', { name:'Edit task' }).getByPlaceholder('Add subtask')
     await input.fill(name)
     await input.press('Enter')
   }

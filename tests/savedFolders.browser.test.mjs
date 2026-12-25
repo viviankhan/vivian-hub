@@ -105,12 +105,10 @@ await search('')
 await page.locator('[data-testid="saved-search"]').focus()
 const fit = await page.evaluate(() => {
   const search = document.querySelector('.saved-search').getBoundingClientRect()
-  const folder = document.querySelector('.saved-chip').getBoundingClientRect()
-  const folders = document.querySelector('.saved-folders').getBoundingClientRect()
   const list = document.querySelector('.saved-rows').getBoundingClientRect()
-  return search.top >= 100 && search.bottom <= 410 && folder.bottom <= folders.bottom && folders.bottom <= list.top
+  return search.top >= 100 && search.bottom <= 410 && search.bottom <= list.top && list.bottom <= 411 && !document.querySelector('.saved-folders')
 })
-ok('search and folder tabs stay visible above the keyboard', fit)
+ok('the search field and its results stay above the keyboard', fit)
 await page.evaluate(() => {
   delete window.visualViewport.height
   delete window.visualViewport.offsetTop
@@ -120,10 +118,9 @@ await back()
 await page.click('[data-testid="saved-folder"]'); await page.waitForTimeout(200)
 ok('tapping a folder shows just its tasks', JSON.stringify(await names()) === '["Run flow"]', JSON.stringify(await names()))
 await search('gym')
-ok('a search stays in the open folder and says so', (await names()).length === 0 && /No saved task matches “gym” in Lab\./.test(await page.getByTestId('saved-tasks').innerText()), await page.getByTestId('saved-tasks').innerText())
-await page.getByRole('button', { name: '1 match in other folders' }).click()
-ok('what is in other folders is one tap away, with the search kept', JSON.stringify(await names()) === '["Gym"]' && await page.getByTestId('saved-search').inputValue() === 'gym', JSON.stringify(await names()))
+ok('a search looks in every folder, not just the open one', JSON.stringify(await names()) === '["Gym"]', JSON.stringify(await names()))
 await back()
+ok('and Back returns to the open folder', JSON.stringify(await names()) === '["Run flow"]', JSON.stringify(await names()))
 await page.getByRole('tab', { name: 'All' }).click(); await page.waitForTimeout(200)
 const all = await names()
 ok('All shows the After work group, then loose tasks, then each folder', all.length === 10 && all[0] === 'Drive Home' && all[9] === 'Run flow' && all[1] === 'Bus Ride', JSON.stringify(all))

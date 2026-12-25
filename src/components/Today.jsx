@@ -6393,11 +6393,9 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
             style={{ background:'linear-gradient(135deg,#F6DDA6,#CFE3B4)' }}><InlineIcon id="utensils" size={18} />Log food</button>}
           <button onClick={()=>{ setFabOpen(false); setJournalOpen(true) }} className="today-fab-item" title="Thought journal" aria-label="Thought journal"
             style={{ background:'linear-gradient(135deg,#F3D9A4,#E9C7D6)' }}><InlineIcon id="thought" size={18} />Thought journal</button>
-          {aiScheduleAvailable && (
-            <button onClick={()=>{ setFabOpen(false); setAiToast(null); setPasterOpen(readyCount(queueItems) ? 'queue' : 'new') }} className="today-fab-item"
-              title="AI assistant — type it or add a photo" aria-label={`AI assistant${readyCount(queueItems) ? ` — ${readyCount(queueItems)} ready to review` : ''}`}
-              style={{ background:'linear-gradient(135deg,#7BBFD4,#C8BFDF)' }}><InlineIcon id="sparkles" size={18} />Assistant{readyCount(queueItems) > 0 ? ` (${readyCount(queueItems)})` : ''}</button>
-          )}
+          <button onClick={()=>{ setFabOpen(false); setAiToast(null); setPasterOpen(readyCount(queueItems) ? 'queue' : 'new') }} className="today-fab-item"
+            title="AI assistant — type it or add a photo" aria-label={`AI assistant${readyCount(queueItems) ? ` — ${readyCount(queueItems)} ready to review` : ''}`}
+            style={{ background:'linear-gradient(135deg,#7BBFD4,#C8BFDF)' }}><InlineIcon id="sparkles" size={18} />Assistant{readyCount(queueItems) > 0 ? ` (${readyCount(queueItems)})` : ''}</button>
         </>)}
       </div>
       {componentMode === 'create' && composeHost && <AddItemModal openTime componentOnly title="New component"

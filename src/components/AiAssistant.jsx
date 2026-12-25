@@ -11,7 +11,7 @@
 // request is read in the background, and its suggestions wait in the queue to
 // be edited, accepted, or deleted whenever you come back to them.
 import { useEffect, useRef, useState } from 'react'
-import { runAssistantJob, MAX_ASSISTANT_IMAGES, REPEAT_FREQS, describeRepeat, normalizeRepeat } from '../lib/parseEvent.js'
+import { aiScheduleAvailable, runAssistantJob, MAX_ASSISTANT_IMAGES, REPEAT_FREQS, describeRepeat, normalizeRepeat } from '../lib/parseEvent.js'
 import { compressImage, dataUrlToBase64 } from '../lib/trackers.js'
 import { readDocument, docKind, DOC_ACCEPT, MAX_ASSISTANT_DOCS } from '../lib/docText.js'
 import { defaultLeadsLabel } from '../lib/notifications.js'
@@ -899,7 +899,12 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
                 <div style={{ fontSize:10.5, color:'var(--muted)', marginTop:8 }}>Checked on this device. Nothing was sent to the planning service.</div>
               </div>
             )}
-          </>) : view === 'new' ? (<>
+          </>) : view === 'new' && !aiScheduleAvailable ? (
+            <div data-testid="assistant-setup" style={{ background:'white', border:'1px solid var(--border)', borderRadius:14, padding:'14px 16px', fontSize:14, lineHeight:1.5, color:'var(--text)' }}>
+              <b>Planning isn’t set up here</b>
+              <div style={{ marginTop:4 }}>It needs a Bloom account, and this copy of Bloom isn’t connected to one. Ask still works: it looks through your records on this device.</div>
+            </div>
+          ) : view === 'new' ? (<>
             <div style={{ position:'relative' }}>
               <textarea aria-label="Plan a task or event" value={command} onChange={e => setCommand(e.target.value)} onPaste={onPaste} autoFocus
                 placeholder={"e.g. Add the Aug 17 assignments to my Orgo task’s subtasks and check them off. Or: Dentist next Tue 3pm, bring insurance card. Or attach a syllabus below and say “just the exams and due dates”."}

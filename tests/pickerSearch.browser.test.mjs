@@ -86,7 +86,7 @@ await Promise.all([[320, 640], [390, 844], [430, 932]].map(async ([w, h]) => {
   await shot(p, `picker-keyboard-${w}`)
   await p.evaluate(() => { delete visualViewport.height; delete visualViewport.offsetTop; visualViewport.dispatchEvent(new Event('resize')) })
   await field.fill('zzz')
-  ok(say('no results says so'), /No saved task matches “zzz”\./.test(await p.getByRole('status').first().innerText()) && (await names(p)).length === 0); await shot(p, `picker-none-${w}`)
+  ok(say('no results says so'), /Nothing matches “zzz”\./.test(await p.getByRole('status').first().innerText()) && (await names(p)).length === 0); await shot(p, `picker-none-${w}`)
   await p.getByRole('button', { name:'Clear search' }).click()
   ok(say('Clear empties the field and keeps it open'), await field.inputValue() === '' && await focused(p) === 'saved-search' && (await names(p)).length === 27)
   await field.fill('workout'); ok(say('an everyday word for the same thing finds it'), (await names(p)).join() === 'Gym', (await names(p)).join())
@@ -97,10 +97,9 @@ await Promise.all([[320, 640], [390, 844], [430, 932]].map(async ([w, h]) => {
   await p.getByTestId('saved-folder').filter({ hasText:'Out' }).click()
   ok(say('a folder shows only what is in it'), (await names(p)).join() === 'Gym,Morning run')
   await p.getByTestId('saved-search-icon').click(); await field.fill('thaw')
-  ok(say('a search stays in the folder, and says what is in others'), (await names(p)).length === 0 && await p.getByRole('button', { name:'1 match in other folders' }).isVisible())
+  ok(say('a search looks in every folder'), (await names(p)).join() === 'Thaw buffers', (await names(p)).join())
   await field.fill('medication')
-  await p.getByRole('button', { name:'1 match in Inbox tasks' }).click()
-  ok(say('or in the Inbox, one tap away with the words kept'), (await names(p)).join() === 'Refill medication' && await field.inputValue() === 'medication')
+  ok(say('and in the Inbox, under its own heading'), (await names(p)).join() === 'Refill medication' && /inbox tasks/i.test(await p.locator('.saved-rows .app-sep').innerText()))
   await p.getByRole('button', { name:'Back', exact:true }).click(); await close(p)
 
   // Straight to a search.

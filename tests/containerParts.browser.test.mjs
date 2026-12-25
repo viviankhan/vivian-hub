@@ -248,7 +248,7 @@ try {
   await pickSaved(page, 'A very long task')
   await check('overlap leaves fixed meeting and proposed saved task untouched', async () => await page.getByRole('alert').getByText(/Fixed meeting/).count() === 1 && !table('commitments').some(p=>p.text==='A very long task') && table('commitments').find(p=>p.id==='c-fixed').time==='08:46:00')
   await button('Close').tap()
-  await page.reload({waitUntil:'networkidle'})
+  await page.reload({waitUntil:'domcontentloaded'})
   await check('reopened timeline shows each component once', async () => await page.locator('[data-task-row="c-rise"]').count() === 1 && await page.locator('[data-task-row="cp:'+UID+':'+DAY+':tpl-auto-repeat-r-tea"]').count()===1)
   await compose()
   await check('same ordered components reload from the durable layout', async () => (await entries(page).allTextContents()).map(t=>t.replace(/\s/g,'')).join('|').startsWith('Journala'))
@@ -274,7 +274,7 @@ try {
     layout('r-second-host')?.parts.map(p => p.id).join(',') === 'c-noon,c-pm')
   ok('same key for another account is left untouched', row(OWNER2).value.rev === 'someone-elses-rev')
   await on(b.page, 'Close').tap()
-  await b.page.reload({waitUntil:'networkidle'})
+  await b.page.reload({waitUntil:'domcontentloaded'})
   await compose(b.page)
   const rev = own().rev
   await on(a.page, 'Move Journal a line up').tap()
@@ -289,7 +289,7 @@ try {
     (await entries(b.page).first().innerText()).includes('Journal a line'))
   await on(a.page,'Close').tap()
   await on(b.page,'Close').tap()
-  await Promise.all([a.page.reload({waitUntil:'networkidle'}),b.page.reload({waitUntil:'networkidle'})])
+  await Promise.all([a.page.reload({waitUntil:'domcontentloaded'}),b.page.reload({waitUntil:'domcontentloaded'})])
   await Promise.all([compose(a.page,'Afternoon reset'),compose(b.page,'Evening reset')])
   writeBarrier = []
   await Promise.all([pickDay(a.page,'Shared flexible review'),pickDay(b.page,'Shared flexible review')])
@@ -302,7 +302,7 @@ try {
   const proofRow = () => proof.page.locator('[data-task-row="c-rise"]')
   const pristine = JSON.stringify(row().value)
   table('commitments').push({id:'c-late-fixed',user_id:UID,text:'New fixed appointment',date:DAY,time:'08:27:00',duration_mins:5,cat:'meeting',done:false})
-  await proof.page.reload({waitUntil:'networkidle'})
+  await proof.page.reload({waitUntil:'domcontentloaded'})
   await check('a newly added fixed appointment suspends the composition without editing the saved order', async () =>
     await proofRow().getAttribute('data-start-mins')==='482' && JSON.stringify(row().value)===pristine)
   await proof.page.getByText('Calendar',{exact:true}).last().tap()
@@ -345,7 +345,7 @@ try {
     table('task_completions').some(r=>r.storage_key==='c-journal' && r.done===true) &&
     !table('task_completions').some(r=>String(r.storage_key||'').includes('part~')), 120)
   table('commitments').find(c=>c.id==='c-journal').time='11:20:00'
-  await fresh.page.reload({waitUntil:'networkidle'})
+  await fresh.page.reload({waitUntil:'domcontentloaded'})
   await check('an external raw schedule edit cannot be hidden by an older placement', async ()=>
     await journal.count()===1 && await journal.getAttribute('data-start-mins')==='680')
   await fresh.page.getByText('Calendar',{exact:true}).last().tap()
@@ -384,7 +384,7 @@ try {
   await check('Insights uses the composed end and does not auto-check unrelated items in the stretched band', async () =>
     await listed('Journal a line') && await listed('Unrelated late addition'))
   table('commitments').push({id:'c-fixed-after-insights',user_id:UID,text:'Fixed insertion',date:DAY,time:'08:08:00',duration_mins:7,cat:'meeting',done:false})
-  await combined.page.reload({waitUntil:'networkidle'})
+  await combined.page.reload({waitUntil:'domcontentloaded'})
   await openInsights()
   await check('Insights reverts to the original uneclipsed start and end after a fixed conflict', async () =>
     await listed('Unrelated late addition') && !await listed('Journal a line') && JSON.stringify(row().value)===JSON.stringify(insightLayout))
@@ -443,7 +443,7 @@ try {
   const creationHost = 'c-component-create-host'
   table('commitments').push({id:creationHost,user_id:UID,text:'Evening practice',date:DAY,time:'20:00:00',duration_mins:60,cat:'personal',done:false})
   table('kv_store').find(x=>x.key==='commitment_meta').value[creationHost] = {block:true}
-  await cp.reload({waitUntil:'networkidle'})
+  await cp.reload({waitUntil:'domcontentloaded'})
   await compose(cp, 'Evening practice')
   await cb('Add a component').tap()
   await cb('New component').tap()

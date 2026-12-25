@@ -2720,7 +2720,6 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .saved-find:focus-within { box-shadow: 0 0 0 2px rgba(47, 93, 107, .25); }
 .saved-clear { flex: none; width: 44px; height: 44px; border: 0; background: none; color: #55646F; font-size: 22px; line-height: 1; cursor: pointer; }
 .saved-back { flex: none; min-width: 44px; min-height: 44px; padding: 0 6px; border: 0; background: none; color: #2F5D6B; font: 600 15px/1 'DM Sans', sans-serif; cursor: pointer; }
-.saved-more { min-height: 44px; border: 0; background: none; color: #2F5D6B; font: 600 14px/1.3 'DM Sans', sans-serif; text-align: left; cursor: pointer; }
 .saved-pick.in-add { margin-bottom: 12px; }
 .saved-edit { flex: 0 0 auto; min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--teal); font: 700 13px 'DM Sans', sans-serif; cursor: pointer; }
 /* The folder chips: one row that scrolls sideways when it is wider than the

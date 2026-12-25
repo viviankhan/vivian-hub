@@ -10,9 +10,9 @@
 // Two lists, one sheet (Vivian, 2026-12-25): Saved tasks, and Inbox tasks (no
 // day yet), picked with two buttons at the top. The round search button on
 // their left opens a search field in that same row, with the list still below
-// it. A search looks through the list that's open, and through one folder if
-// one is picked; what matches elsewhere is one tap away. Closing the search
-// puts the list back where it was. Opening or searching never changes a task.
+// it. A search looks through both lists and every folder, and shows where each
+// match is. Closing the search puts the list back where it was. Opening or
+// searching never changes a task.
 //
 // A task on the day joins Saved tasks from its edit sheet: ⋯ → Save to Saved
 // tasks. Or make one here: "+ New saved task" uses the normal task editor.
@@ -82,30 +82,29 @@ export default function SavedTasks({ onFill = null, onPickInbox = null, savedOnl
   const folders = savedFolders(templates)
   const onInbox = list === 'inbox'
   // A folder emptied since is gone.
+  const onlySaved = savedOnly || !!onChooseComponent
   const shown = !onInbox && folders.includes(folder) ? folder : ''
   const q = searching ? query.trim() : ''
-  const groups = onInbox ? [] : savedGroups(templates, { query: q, folder: shown })
-  const inboxRows = onInbox ? inboxShown(inbox, q) : []
+  // A search looks through everything: saved tasks in every folder, the Inbox,
+  // and what's waiting on today. Without one, only the open list shows.
+  const saved = !!q || !onInbox
+  const groups = saved ? savedGroups(templates, { query: q, folder: q ? '' : shown }) : []
+  const inboxRows = onInbox || (q && !onlySaved) ? inboxShown(inbox, q) : []
   // Today's own two groups sit with everything saved: what came off today while
   // you were still at work (Today.jsx, After work), and today's untimed tasks.
-  const whole = !onInbox && !shown
-  const showLoose = whole && !q && unscheduled.length > 0
-  const showAfterWork = whole && !q && afterWork.length > 0
-  const foundAfterWork = whole ? alsoMatching(afterWork, q) : []
-  const foundLoose = whole ? alsoMatching(unscheduled, q) : []
+  const whole = !onInbox && !shown && !q
+  const showLoose = whole && unscheduled.length > 0
+  const showAfterWork = whole && afterWork.length > 0
+  const foundAfterWork = alsoMatching(afterWork, q)
+  const foundLoose = alsoMatching(unscheduled, q)
   const count = groups.reduce((n, g) => n + g.items.length, 0) + inboxRows.length + foundAfterWork.length + foundLoose.length
   const empty = !count && !showLoose && !showAfterWork
-  // What a search would find outside the list or folder that's open.
-  const inFolders = q && shown ? savedGroups(templates, { query: q }).reduce((n, g) => n + g.items.length, 0) + alsoMatching(afterWork, q).length + alsoMatching(unscheduled, q).length - count : 0
-  const inOther = !q || onChooseComponent || savedOnly ? 0 : onInbox
-    ? savedGroups(templates, { query: q }).reduce((n, g) => n + g.items.length, 0) + alsoMatching(afterWork, q).length + alsoMatching(unscheduled, q).length
-    : inboxShown(inbox, q).length
   useLayoutEffect(() => { if (rows.current) rows.current.scrollTop = at.current[view] }, [view, making, editing, pick, hidden])
   const toTop = (which) => { at.current[which] = 0; if (rows.current && which === view) rows.current.scrollTop = 0 }
   const openList = (id) => { removing.done(); setList(id); toTop('list'); toTop('search') }
+  const searchName = onlySaved ? 'Search saved tasks' : 'Search saved and inbox tasks'
   const openSearch = () => { removing.done(); at.current.search = 0; setSearching(true) }
   const closeSearch = () => { removing.done(); setSearching(false); setQuery('') }
-  const matchWord = (n) => `${n} ${n === 1 ? 'match' : 'matches'}`
   const pickRow = (kind, item) => {
     if (onChooseComponent) { if (kind === 'tpl') onChooseComponent(item); return }
     if (kind === 'tpl') { onFill(item); return }
@@ -114,7 +113,7 @@ export default function SavedTasks({ onFill = null, onPickInbox = null, savedOnl
     setPick({ kind, item })
   }
   // Folder headings show when the list mixes folders: everything, or a search.
-  const headed = !shown
+  const headed = !shown || !!q
   // A new saved task made while one of your folders is open goes in it.
   const openFolder = folders.includes(shown) ? shown : null
   // The editor takes the sheet's place while it is open; closing it (✕ or
@@ -149,7 +148,7 @@ export default function SavedTasks({ onFill = null, onPickInbox = null, savedOnl
               <div className="saved-find">
                 <SearchGlyph />
                 <input type="search" className="saved-search" data-testid="saved-search" autoFocus enterKeyHint="search" autoComplete="off"
-                  placeholder={onInbox ? 'Search inbox tasks' : 'Search saved tasks'} aria-label={onInbox ? 'Search inbox tasks' : 'Search saved tasks'}
+                  placeholder={searchName} aria-label={searchName}
                   value={query} onChange={e => { setQuery(e.target.value); toTop('search') }}
                   onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); closeSearch() } else if (e.key === 'Enter') e.currentTarget.blur() }} />
                 {query && <button type="button" className="saved-clear" aria-label="Clear search" onClick={e => { setQuery(''); toTop('search'); e.currentTarget.parentElement.querySelector('input').focus() }}>×</button>}
@@ -158,12 +157,12 @@ export default function SavedTasks({ onFill = null, onPickInbox = null, savedOnl
             </div>
           ) : (
             <div className="saved-pick">
-              <button type="button" className="saved-search-open" data-testid="saved-search-icon" aria-label={onInbox ? 'Search inbox tasks' : 'Search saved tasks'} onClick={openSearch}><SearchGlyph /></button>
+              <button type="button" className="saved-search-open" data-testid="saved-search-icon" aria-label={searchName} onClick={openSearch}><SearchGlyph /></button>
               <button type="button" aria-pressed={!onInbox} data-testid="saved-only-chip" className="saved-list" onClick={() => openList('saved')}>Saved tasks</button>
-              {!onChooseComponent && !savedOnly && <button type="button" aria-pressed={onInbox} data-testid="saved-inbox-chip" className="saved-list" onClick={() => openList('inbox')}>Inbox tasks</button>}
+              {!onlySaved && <button type="button" aria-pressed={onInbox} data-testid="saved-inbox-chip" className="saved-list" onClick={() => openList('inbox')}>Inbox tasks</button>}
             </div>
           )}
-          {!onInbox && folders.length > 0 && (
+          {!onInbox && !searching && folders.length > 0 && (
             <div className="saved-folders" role="tablist" aria-label="Folders">
               <button type="button" role="tab" aria-selected={!shown} className={'saved-chip' + (!shown ? ' on' : '')} onClick={() => { setFolder(''); toTop(view) }}>All</button>
               {folders.map(f => (
@@ -179,7 +178,7 @@ export default function SavedTasks({ onFill = null, onPickInbox = null, savedOnl
                 {afterWork.map(t => <SavedRow key={t.id} categories={categories} mode={removing} onPick={pickRow} onDelete={onDelete} kind="task" item={t} />)}
               </div>
             )}
-            {empty && <div className="mind-sub" role="status">{q ? `No ${onInbox ? 'inbox' : 'saved'} task matches “${q}”${shown ? ` in ${shown}` : ''}.`
+            {empty && <div className="mind-sub" role="status">{q ? `Nothing matches “${q}”.`
               : onInbox ? 'No tasks waiting. A task saved without a date waits here.'
               : 'Nothing saved yet. Make one with “+ New saved task” below, or open a task on your day, tap ⋯, then “Save to Saved tasks”.'}</div>}
             {groups.map(g => (
@@ -190,7 +189,8 @@ export default function SavedTasks({ onFill = null, onPickInbox = null, savedOnl
             ))}
             {inboxRows.length > 0 && (
               <div className="saved-group" data-testid="saved-inbox">
-                {!q && <div className="mind-sub" style={{ marginTop: 4 }}>No day yet. Give one a time and it leaves the Inbox.</div>}
+                {q ? <div className="app-sep"><InlineIcon id="inbox" /> Inbox tasks</div>
+                  : <div className="mind-sub" style={{ marginTop: 4 }}>No day yet. Give one a time and it leaves the Inbox.</div>}
                 {inboxRows.map(t => <SavedRow key={t.id} categories={categories} mode={removing} onPick={pickRow} onDelete={onDelete} kind="inbox" item={t} />)}
               </div>
             )}
@@ -200,8 +200,6 @@ export default function SavedTasks({ onFill = null, onPickInbox = null, savedOnl
                 {foundLoose.map(t => <SavedRow key={t.id} categories={categories} mode={removing} onPick={pickRow} onDelete={onDelete} kind="task" item={t} where="Today, no time" />)}
               </div>
             )}
-            {inFolders > 0 && <button type="button" className="saved-more" onClick={() => { setFolder(''); toTop('search') }}>{matchWord(inFolders)} in other folders</button>}
-            {inOther > 0 && <button type="button" className="saved-more" onClick={() => openList(onInbox ? 'saved' : 'inbox')}>{matchWord(inOther)} in {onInbox ? 'Saved tasks' : 'Inbox tasks'}</button>}
             {showLoose && <div className="app-sep">On today, no time yet</div>}
             {showLoose && unscheduled.map(t => <SavedRow key={t.id} categories={categories} mode={removing} onPick={pickRow} onDelete={onDelete} kind="task" item={t} />)}
           </div>
