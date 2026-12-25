@@ -47,6 +47,7 @@ function PromptMoments({ pastAt, eventFirst, checkInProps, onSave, saveId, extra
   const [view, setView] = useState(eventFirst ? 'then' : 'now')
   const [thenDraft, setThenDraft] = useState({})
   const [nowDraft, setNowDraft] = useState({})
+  const [full, setFull] = useState(false)   // "Add details" was tapped: the rest of the form, and a save button
   const { effects, episodes } = checkInProps
   const byId = useMemo(() => new Map(effects.map(fx => [fx.id, fx])), [effects])
   const past = Number.isFinite(pastAt)
@@ -61,6 +62,8 @@ function PromptMoments({ pastAt, eventFirst, checkInProps, onSave, saveId, extra
     if (nowValues.mood || nowValues.condition) moments.push(nowValues)
     onSave(moments)
   }
+  // One tap: that alone, at the time on screen.
+  const logQuick = (moment) => onSave([then ? { ...moment, aboutAt: pastAt } : moment], { quick: true })
   return (
     <>
       {past && (
@@ -70,11 +73,11 @@ function PromptMoments({ pastAt, eventFirst, checkInProps, onSave, saveId, extra
         </div>
       )}
       {then && <div className="mind-sub">{new Date(pastAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</div>}
-      <MomentSheet key={then ? 'then' : 'now'} inSheet isToday={!then} retrospective={then} byId={byId} {...checkInProps}
+      <MomentSheet key={then ? 'then' : 'now'} inSheet isToday={!then} retrospective={then} byId={byId} {...checkInProps} full={full} onFull={() => setFull(true)} onQuick={logQuick}
         draft={then ? thenDraft : nowDraft} onDraftChange={then ? setThenDraft : setNowDraft} />
       {extra}
       {clash && <div className="mind-sub" role="status">That condition is already running. Clear it from “Right now” before saving.</div>}
-      <button type="button" className="rail-log" data-testid={saveId} disabled={!ready} onClick={log}>{eventFirst && then && !nowValues.mood && !nowValues.condition ? 'Save event check-in' : 'Save check-in'}</button>
+      {(full || allowEmpty) && <button type="button" className="rail-log" data-testid={saveId} disabled={!ready} onClick={log}>{eventFirst && then && !nowValues.mood && !nowValues.condition ? 'Save event check-in' : 'Save check-in'}</button>}
     </>
   )
 }

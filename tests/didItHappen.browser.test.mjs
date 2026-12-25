@@ -105,12 +105,14 @@ for (const width of [320, 390, 430]) {
   {
     const { ctx, page, ask, felt } = await open(width)
     await openOffer(page, 'miss'); await ask.getByTestId('did-happen').tap()
-    await felt.getByTestId('mood-4').tap()
-    await shot(page, width, '5-mood-picked')
-    await felt.getByTestId('felt-save').tap(); await page.waitForTimeout(400)
+    await felt.getByTestId('mood-4').tap(); await page.waitForTimeout(500)
+    await shot(page, width, '5-mood-saved')
+    ok('one tap on a face closes it', !(await felt.isVisible()))
     const kept = await read(page, 'wellness_checkins')
     ok('one mood, at the event’s time, named for the event', kept.length === 1 && kept[0].mood === 4 && kept[0].ts === at(15) && kept[0].retrospective === true && kept[0].about === 'Chat with Sam' && kept[0].eventKey === KEY && !/miss/i.test(JSON.stringify(kept[0])), JSON.stringify(kept))
     ok('and it is ticked', await ticked(page))
+    await page.getByTestId('undo-toast').getByRole('button', { name:'Undo' }).tap(); await page.waitForTimeout(400)
+    ok('Undo takes the mood back and leaves the tick', (await read(page, 'wellness_checkins')).length === 0 && await ticked(page))
     await ctx.close()
   }
   console.log(`\n— ${width}px: Later —`)

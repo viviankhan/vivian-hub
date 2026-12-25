@@ -101,7 +101,7 @@ export function useMindWatch({
   scheduledOn, planVer = null, placeStops = [], placeEvents = [],
   checkins = [], persistCheckins, effects = null, episodes = [], log = [],
   emotionPrefs = null, timeLogs = [], addTimeLog, markDone, markDidnt = null, askedElsewhere = null, persistEpisodes = null, addTask = null, openUntimedOn = null,
-  persistEffects = null, persistEmotionPrefs = null, game = null, persistGame = null, setAside = null, renameTask = null, pushUndo = null,
+  persistEffects = null, persistEmotionPrefs = null, game = null, persistGame = null, setAside = null, renameTask = null, pushUndo = null, momentLogged = null,
 }) {
   // ── The synced blob ──────────────────────────────────────────
   const [mind, setMind_] = useState(null)
@@ -777,7 +777,9 @@ export function useMindWatch({
   const careWeekView = useMemo(() => weekView({ facts: careWeek, nights }), [careWeek, nights])
 
   const fxList = effects && effects.length ? effects : DEFAULT_EFFECTS
-  const saveCheckIn = (moments, ask) => {
+  // `quick`: one tap saved it, so the message says what, with Undo and Add
+  // details. Undo brings the question back too (`marks` are its answers).
+  const saveCheckIn = (moments, ask, { quick = false, marks = [], undo } = {}) => {
     const stamp = new Date()
     const eventPrompt = ask.kind === 'late'
     let nextEpisodes = episodes, nextCheckins = checkins, nextGame = game
@@ -797,6 +799,11 @@ export function useMindWatch({
     if (nextCheckins !== checkins) persistCheckins?.(nextCheckins)
     if (nextGame !== game) persistGame?.(nextGame)
     if (ask.keys) markAnswered(ask.keys)
+    if (quick) momentLogged?.({ checkins, episodes, game }, { checkins: nextCheckins, episodes: nextEpisodes, game: nextGame }, () => {
+      const gone = [...(ask.keys || []), ...marks]
+      if (gone.length) saveMind(m => ({ ...m, answered: Object.fromEntries(Object.entries(m.answered || {}).filter(([k]) => !gone.includes(k))) }))
+      undo?.()
+    })
   }
   const checkInProps = {
     emotions: options, effects: fxList, episodes,
@@ -823,7 +830,7 @@ export function useMindWatch({
     if (nightBegun && nightAsk && prompt) snooze()
   }
   const promptSheet = (ask, onClose) => {
-    const onSave = (moments) => saveCheckIn(moments, ask)
+    const onSave = (moments, how) => saveCheckIn(moments, ask, how)
     const onNever = () => markAnswered(ask.keys)
     if (ask.kind === 'night') {
       const at = ask.night.bedMs || ask.night.lastSeenMs
@@ -875,14 +882,14 @@ export function useMindWatch({
   }
   let overlay = null
   if (felt) overlay = <HowItFelt key={felt.key} item={felt} checkInProps={checkInProps} onSkip={() => setFelt(null)}
-    onSave={moment => { saveCheckIn([{ ...moment, aboutAt: felt.startMs }], { kind: 'event', key: `event:${felt.key}`, about: felt.title, eventKey: felt.key }); setFelt(null) }} />
+    onSave={(moment, how) => { saveCheckIn([{ ...moment, aboutAt: felt.startMs }], { kind: 'event', key: `event:${felt.key}`, about: felt.title, eventKey: felt.key }, how); setFelt(null) }} />
   else if (nightBegun && nightAsk && prompt) overlay = promptSheet(prompt, closeBedtime)
   // Bedtime's own check-in is left out when you answered one in the last half hour.
   else if (nightBegun && nightAsk && !justCheckedIn(checkins, now)) {
     const bed = { kind: 'bedtime', key: `bedcheck:${nightBegun}`, keys: [`bedcheck:${nightBegun}`] }
     overlay = <PromptCheckIn key={bed.key} title="How are you, right now?" testId="nudge-sheet" saveId="nudge-save"
       checkInProps={checkInProps} laterId="nudge-skip" laterLabel="Skip" onClose={closeBedtime}
-      onSave={moments => { saveCheckIn(moments, bed); setNightAsk(false) }} onLater={() => setNightAsk(false)} />
+      onSave={(moments, how) => { saveCheckIn(moments, bed, how); setNightAsk(false) }} onLater={() => setNightAsk(false)} />
   }
   else if (recap && nightDate && (nightOpen || nightBegun || nightForced)) {
     overlay = <GoodnightSheet key={nightDate} recap={recap} saved={normalizeBadge(badges?.[nightDate])}
@@ -900,7 +907,7 @@ export function useMindWatch({
       text: patternAsk.slot ? `I don’t have ${meal} logged on ${numWord(patternAsk.misses.length)} of the last ${numWord(patternAsk.of)} days. Did you have it on those days?` : `${patternAsk.title} wasn’t ticked off on ${patternAsk.misses.length} of its last ${patternAsk.of} days. Want to look at it?`,
       sheet: <PatternSheet key={patternAsk.key} ask={patternAsk} today={today} checkInProps={checkInProps}
       onDid={had => { if (!patternAsk.slot) return; if (had.some(m => !m.task)) saveMind(m => ({ ...m, hadMeals: { ...(m.hadMeals || {}), ...Object.fromEntries(had.filter(x => !x.task).map(x => [`${patternAsk.slot}:${x.date}`, 1])) } })); for (const m of had) { const t = m.task; if (t) { try { markDone?.(t) } catch {} } } markAnswered(patternAsk.keys) }}
-      onSave={moments => saveCheckIn(moments, { ...patternAsk, kind: 'pattern' })}
+      onSave={(moments, how) => saveCheckIn(moments, { ...patternAsk, kind: 'pattern' }, how)}
       onLater={() => markAnswered([patternSnoozeKey(patternAsk.id)])} onNever={() => markAnswered([...patternAsk.keys, `pattern:${patternAsk.id}:off`])} /> })
   }
   const moodOffer = `mood-offer:${today}`
@@ -917,7 +924,7 @@ export function useMindWatch({
     offer({ key: nudge.key, kind: 'mood', text: 'How are you feeling?', sub: nudge.reason, open: 'Check in', dismiss: () => finishMood('done'),
       sheet: <PromptCheckIn key={nudge.key} title="How are you, right now?" reason={nudge.reason} pastAt={nudge.aboutAt}
       testId="nudge-sheet" saveId="nudge-save" laterId="nudge-later" neverId="nudge-never" checkInProps={checkInProps}
-      onSave={moments => { saveCheckIn(moments, nudge); finishMood('done') }}
+      onSave={(moments, how) => { saveCheckIn(moments, nudge, { ...how, marks: [`${moodOffer}:done`, `${moodOffer}:shown`] }); finishMood('done') }}
       onLater={() => finishMood('later')}
       onNever={() => finishMood('done', [...nudge.keys, `nudge:${today}:off`])} /> })
   }
@@ -960,7 +967,7 @@ export function useMindWatch({
     offer({ key: bodyAsk.key, kind: 'mood', text: 'How are you feeling?', sub: bodyAsk.reason, open: 'Check in', dismiss: () => finishMood('done'),
       sheet: <PromptCheckIn key={bodyAsk.key} title="How are you, mind and body?" reason={bodyAsk.reason} pastAt={bodyAsk.aboutAt}
       testId="body-sheet" saveId="body-save" laterId="body-later" neverId="body-never" checkInProps={checkInProps}
-      onSave={moments => { saveCheckIn(moments, bodyAsk); finishMood('done') }} onLater={() => finishMood('later', [`body:${today}:later`])}
+      onSave={(moments, how) => { saveCheckIn(moments, bodyAsk, { ...how, marks: [`${moodOffer}:done`, `${moodOffer}:shown`] }); finishMood('done') }} onLater={() => finishMood('later', [`body:${today}:later`])}
       onNever={() => finishMood('done', [...bodyAsk.keys, `body:${today}:off`])} /> })
   }
 
@@ -1456,7 +1463,7 @@ function HowItFelt({ item, checkInProps, onSave, onSkip }) {
   return (
     <PromptSheet title="How did it feel?" testId="felt-sheet">
       <div className="mind-sub">{item.title}</div>
-      <MomentSheet inSheet moodOnly retrospective isToday={false} {...checkInProps} draft={draft} onDraftChange={setDraft} />
+      <MomentSheet inSheet moodOnly retrospective isToday={false} {...checkInProps} draft={draft} onDraftChange={setDraft} onQuick={moment => onSave(moment, { quick: true })} />
       {mood && <button type="button" className="rail-log" data-testid="felt-save" onClick={() => onSave({ mood })}>Save</button>}
       <div className="mind-links"><button type="button" className="mind-link" data-testid="felt-skip" onClick={onSkip}>Skip</button></div>
     </PromptSheet>

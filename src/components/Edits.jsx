@@ -8,6 +8,7 @@ const EDIT_LOG = [
     summary: 'Your profile works out how you’d like to see it',
     changes: [
       'The blob is just buttons now: mood, sleep and food, all in your theme’s color. The speech bubble, quote, streak and clocks are gone. To log for another time, hold beside the timeline at that time, or open the day and tap the blob there.',
+      'Logging a mood or a symptom is one tap now. Tap a face and it’s saved, with Undo. “Add details” opens the rest, for the same entry.',
       'The food screen’s buttons follow your theme’s colours now.',
       'On a short day, you can scroll past the layers handle to reach a task tick. The sidebar itself stays exactly as it was.',
       'Insights and Ask report your medications only from what was recorded. A dose you recorded still counts after you change its day. A weekly dose that was ticked along with its medication says “ticked but not confirmed”. A dose with no answer is never called missed, and “scheduled doses” is only said when the schedule back then is known.',

@@ -1879,10 +1879,24 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
   border: none; border-radius: 0; padding: 0; box-shadow: none; z-index: auto; }
 .rail-sheet-title { font-family: 'Fraunces', Georgia, serif; font-size: 19px; font-weight: 600; color: var(--forest); text-align: center; margin-bottom: 14px; }
 .rail-moods { display: flex; gap: 4px; justify-content: space-between; align-items: flex-end; }
-.rail-moodpick { flex: 1; border: none; background: none; cursor: pointer; font-family: inherit; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 2px; border-radius: 14px; transition: background .15s; }
+.rail-moodpick { flex: 1; min-width: 0; border: none; background: none; cursor: pointer; font-family: inherit; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 2px; border-radius: 14px; transition: background .15s; }
 .rail-moodpick span { font-size: 10.5px; font-weight: 600; color: var(--muted); }
+.rail-moodpick > :not(span) { max-width: 100%; }
 .rail-moodpick.on { background: #fff; }
 .rail-moodpick.on span { color: var(--forest); }
+/* One tap: the conditions you log most, under the faces, then a way to the rest. */
+.rail-often { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
+.rail-often button { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 6px 14px 6px 8px; border: 1px solid var(--border); border-radius: 999px; background: #fff;
+  color: var(--text); font: 600 13px/1.2 'DM Sans', sans-serif; cursor: pointer; }
+.rail-often .rail-fxpick-ico { width: 24px; height: 24px; }
+.rail-more { display: block; min-height: 44px; margin: 8px auto -8px; padding: 0 16px; border: none; background: none; color: var(--teal); font: 600 13px/1.2 'DM Sans', sans-serif; cursor: pointer; }
+.rail-sheet:focus { outline: none; }
+/* What was saved, then its two buttons; they go under the words when there isn't room beside them. */
+.undo-acts { display: contents; }
+.bloom-undo-toast[data-more] { flex-wrap: wrap; row-gap: 4px; }
+.bloom-undo-toast[data-more] > span { flex: 0 1 auto; max-width: 100%; }
+[data-more] .undo-acts { display: flex; align-items: center; gap: 14px; margin-left: auto; }
+.undo-more { flex-shrink: 0; min-height: 32px; padding: 0 2px; border: none; background: none; color: #fff; font: 600 13px/1.2 'DM Sans', sans-serif; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .rail-addnote { margin: 14px auto 0; display: block; border: 1px dashed var(--border); background: none; color: var(--teal); font-weight: 600; font-size: 12.5px; border-radius: 999px; padding: 8px 16px; cursor: pointer; font-family: inherit; }
 .rail-emos { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 10px; justify-content: center; }
 .rail-emo { border: 1.5px solid var(--border); background: #fff; border-radius: 999px; padding: 5px 11px; font-size: 12px; font-weight: 600; color: var(--text); cursor: pointer; font-family: inherit; }
@@ -2967,7 +2981,7 @@ html.line-holding, html.line-holding * { -webkit-user-select: none; user-select:
 .check-in-sheet { max-height: min(88dvh, 100%); }
 .check-in-sheet .rail-sheet { margin-top: 12px; }
 /* While a check-in sheet is open, Undo waits at the top of the screen, clear of its buttons. */
-body:has(.check-in-sheet) .bloom-feedback-stack { top: calc(8px + env(safe-area-inset-top)); bottom: auto; }
+body:has(.check-in-sheet, .rail-overlay > .rail-sheet) .bloom-feedback-stack { top: calc(8px + env(safe-area-inset-top)); bottom: auto; }
 /* "Did it happen?": the question, its two answers, and Later (components/Mind.jsx). */
 .did-answers { display: flex; gap: 8px; margin-top: 14px; }
 .did-answers button { flex: 1; min-height: 46px; padding: 0 12px; border-radius: 14px; border: 1.5px solid var(--border); background: #fff; color: var(--text); font: 600 14px 'DM Sans', sans-serif; cursor: pointer; }

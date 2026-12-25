@@ -491,6 +491,7 @@ table('kv_store').push({ user_id: UID, key: 'wellness_mind', value: {
 const late = page.getByTestId('late-sheet')
 await openOffer(page, 'late'); await late.waitFor({ timeout: 7000 })
 ok('late-arrival check-in defaults to the event', await late.getByRole('button', { name: 'About this event' }).getAttribute('aria-pressed') === 'true')
+await late.getByTestId('moment-details').click()
 await late.getByTestId('mood-2').click()
 ok('save says event check-in', await late.getByRole('button', { name: 'Save event check-in' }).isEnabled())
 await late.getByRole('button', { name: 'Right now' }).click()

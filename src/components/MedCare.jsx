@@ -82,12 +82,15 @@ function MedSkipCheckIn({ skip, checkInProps, saveCheckIn, onClose }) {
     getDayNote(skip.date, skip.taskId).then(note => { if (live) setPrevious(note) }).catch(() => {})
     return () => { live = false }
   }, [skip.date, skip.taskId])
-  const save = moments => {
+  const save = (moments, how) => {
     const mood = moments.find(m => !m.aboutAt && m.mood)?.mood ?? moments.find(m => m.mood)?.mood
     setDayNote(skip.date, skip.taskId, {
       skipped: true, takenAt: null, ...(mood ? { mood: mood.mood } : {}), text: (text ?? previous?.text ?? '').trim(),
     }, { title: skip.title }).catch(() => {})
-    saveCheckIn(moments, { kind: 'med', about: `Skipped ${skip.title || 'medication'}` })
+    saveCheckIn(moments, { kind: 'med', about: `Skipped ${skip.title || 'medication'}` }, { ...how, undo: () => {
+      setDayNote(skip.date, skip.taskId, { skipped: !!previous?.skipped, takenAt: previous?.takenAt ?? null, mood: previous?.mood ?? null, text: previous?.text || '',
+        ...(previous?.unavailable ? { unavailable: true, unavailableReason: previous.unavailableReason || null } : {}) }, { title: skip.title }).catch(() => {})
+    } })
     onClose()
   }
   const justMark = () => {

@@ -80,7 +80,6 @@ console.log('\nâ€” an event answer stays at the event time but quiets bedtime â€
   await miss.getByTestId('did-happen').tap()
   const felt = page.getByTestId('felt-sheet')
   await felt.getByTestId('mood-2').tap()
-  await felt.getByTestId('felt-save').tap()
   await felt.waitFor({state:'hidden'})
   const timeOf = (h, m) => new Date(2026, 11, 9, h, m).getTime()
   const check = async () => (await read(page, 'wellness_checkins')).find(c => c.via === 'event')
