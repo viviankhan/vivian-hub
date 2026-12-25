@@ -83,7 +83,8 @@ jobs:
       - name: Deploy parse-event
         if: steps.have.outputs.ok == 'yes'
         run: supabase functions deploy parse-event --project-ref "${{ steps.have.outputs.ref }}"
-      # Reads a food photo for the food log.
+      # Reads a food photo for the food log. Refuses every photo until MEAL_PHOTOS
+      # is set (see the function's own notes).
       - name: Deploy parse-meal
         if: steps.have.outputs.ok == 'yes'
         run: supabase functions deploy parse-meal --project-ref "${{ steps.have.outputs.ref }}"

@@ -46,6 +46,7 @@ export function photoRange(record) {
 //   checked:  the parts you set yourself ('food', 'slot', 'when', 'place', 'amount')
 //   answer:   'yes' | 'notyet' | 'no', to "Did you eat or drink this?"
 //   timeFrom: 'photo' | 'camera' | 'added' (no known time) | 'you'
+//   maybe:    an "I ate" logged around then that this may be; you're asked
 //   amount:   how much of it you said you ate; never guessed
 export const FOOD_AMOUNTS = [['all', 'All of it'], ['most', 'Most of it'], ['half', 'About half'], ['little', 'A little']]
 function fromPhoto(d) {
@@ -54,6 +55,7 @@ function fromPhoto(d) {
     guess: d.guess, inferred: !!d.inferred, checked: Array.isArray(d.checked) ? d.checked : [],
     timeFrom: d.timeFrom || 'added', place: String(d.place || '').trim().slice(0, 80), placeNear: !!d.placeNear,
     ...(['yes', 'notyet', 'no'].includes(d.answer) ? { answer: d.answer } : {}),
+    ...(d.maybe ? { maybe: String(d.maybe) } : {}),
     ...(FOOD_AMOUNTS.some(([id]) => id === d.amount) ? { amount: d.amount } : {}),
     ...(photoRange(d) ? { photoKcal: photoRange(d) } : {}),
   }
@@ -71,11 +73,12 @@ export function photoRecord(draft, { now = Date.now() } = {}) {
   }
 }
 // Where an entry from a photo stands:
-//   'eaten' counted; 'when' eaten, but at no known time; 'ask' not clear it was
+//   'eaten' counted; 'same' it may be a meal already logged; 'when' eaten, but at no known time; 'ask' not clear it was
 //   eaten; 'notyet'; 'no' only a photo; 'unread' no name yet. Only 'eaten' counts.
 export function photoState(r) {
   if (r?.eatenAt != null) return 'eaten'
   if (r?.answer === 'no' || r?.answer === 'notyet') return r.answer
+  if (r?.maybe) return 'same'
   if (r?.answer === 'yes') return 'when'
   if (r?.foodNameMissing) return 'unread'
   return r?.guess?.clear ? 'when' : 'ask'

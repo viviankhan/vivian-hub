@@ -21,8 +21,10 @@
 .food-btns > :only-child { grid-column: 1 / -1; }
 .food-btn { min-height: 44px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 12px; background: #fff; color: var(--text); font: 600 15px/1.2 'DM Sans', sans-serif; cursor: pointer; }
 .food-btn[data-main] { background: #2F6F82; border-color: #2F6F82; color: #fff; }
+.food-quiet { display: block; width: 100%; min-height: 44px; margin-top: 4px; border: 0; background: none; color: #55646F; font: 500 14px/1.2 'DM Sans', sans-serif; cursor: pointer; }
 .food-consent { position: relative; display: grid; gap: 10px; }
 .food-consent p { font-size: 16px; line-height: 1.5; margin: 0 44px 6px 0; }
+.food-consent a { color: #2C6E7F; }
 .food-consent .food-x { position: absolute; top: 12px; right: 12px; margin: 0; }
 .food-sheet-name { flex: 1; min-width: 0; align-self: center; }
 .food-rows { margin-top: 12px; background: #fff; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
@@ -41,9 +43,10 @@
 .food-switch { display: flex; justify-content: space-between; align-items: center; min-height: 52px; font: 600 16px/1.3 'DM Sans', sans-serif; }
 .food-switch input { width: 24px; height: 24px; accent-color: #2F6F82; }
 .food-photo-top { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 4px; }
-/* Today's round buttons and the blob step aside, and Undo
-   notes go to the top, clear of every button here. */
+/* Today's round buttons and the blob step aside, and an
+   Undo note sits above the card, or at the top while a sheet is open. */
 body:has(.food-card) :is(.today-fab, .today-fab-menu, .rail-blob) { visibility: hidden; pointer-events: none; }
-body:has(.food-card, .food-sheet, .food-consent, .food-photo-top) .bloom-feedback-stack { bottom: auto; top: calc(66px + env(safe-area-inset-top)); }
-@media (min-width: 769px) { .food-card { bottom: 24px; } }
+body:has(.food-card) .bloom-feedback-stack { bottom: calc(100px + env(safe-area-inset-bottom) + var(--food-card-h, 170px)); }
+body:has(.food-sheet, .food-consent, .food-photo-top) .bloom-feedback-stack { bottom: auto; top: calc(8px + env(safe-area-inset-top)); }
+@media (min-width: 769px) { .food-card { bottom: 24px; } body:has(.food-card) .bloom-feedback-stack { bottom: calc(32px + var(--food-card-h, 170px)); } }
 @media (max-width: 350px) { .food-btns[data-three] { grid-template-columns: 1fr 1fr; } .food-btns[data-three] > :last-child { grid-column: 1 / -1; } }

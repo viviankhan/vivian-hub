@@ -41,11 +41,14 @@ export function wokeBefore(nights, at) {
 }
 
 // Your own usual time for each meal, in hours after waking and on the clock,
-// from entries whose meal you typed or picked, never from Bloom's own guesses.
+// from entries whose meal you typed or picked, never from Bloom's own guesses
+// or a photo still waiting. A day counts once. Clock times are read in the
+// phone's present time zone, so days spent in another zone can be off.
 export function usualMeals(entries, nights) {
   const out = {}
   for (const slot of MEALS) {
     const rows = Object.values(entries || {}).filter(r => r?.slot === slot && Number.isFinite(r.eatenAt) && (!r.inferred || r.checked?.includes('slot')))
+      .filter((r, i, all) => all.findIndex(x => new Date(x.eatenAt).toDateString() === new Date(r.eatenAt).toDateString()) === i)
     const since = rows.map(r => { const w = wokeBefore(nights, r.eatenAt); return w == null ? null : (r.eatenAt - w) / HOUR }).filter(x => x != null)
     out[slot] = { since: since.length >= OWN_MIN ? median(since) : null, clock: rows.length >= OWN_MIN ? median(rows.map(r => hourOf(r.eatenAt))) : null, n: rows.length }
   }
@@ -99,11 +102,11 @@ export function placeAt({ at, lat = null, lng = null, stops = [], places = [] })
   return { name: s.name, kind: s.kind || '', ...(s.end == null && at > s.lastAt + 0.25 * HOUR ? { near: true } : {}) }
 }
 
-// The name you gave it the last time Bloom read a photo this way.
+// The name you gave it, the last time Bloom read a photo this way and you ate it.
 export function learnedName(entries, name) {
   const key = plain(name)
   if (!key) return ''
-  const hit = Object.values(entries || {}).filter(r => r?.guess && !r.foodNameMissing && plain(r.guess.food) === key)
+  const hit = Object.values(entries || {}).filter(r => r?.guess && r.checked?.includes('food') && Number.isFinite(r.eatenAt) && !r.foodNameMissing && plain(r.guess.food) === key)
     .sort((a, b) => b.updatedAt - a.updatedAt)[0]
   return hit && plain(hit.food) !== key ? hit.food : ''
 }
@@ -125,10 +128,10 @@ export function guessFood({ id, read = null, facts = {}, addedAt, source = 'impo
   const place = known ? placeAt({ at, lat: facts.lat, lng: facts.lng, stops, places }) : null
   const isFood = !!read && read.kind !== 'none'
   const food = isFood ? (learnedName(entries, read.name) || read.name) : ''
-  const clear = isFood && !!food && read.kind === 'meal' && !read.shared
+  const clear = isFood && !!food && read.kind === 'meal' && !read.shared && ['high', 'medium'].includes(read.sure)
   return {
     id, food, slot, photoAt: at, photoSource: source, eatenAt: clear && known ? at : null, timeFrom,
     place: place?.name || '', placeNear: !!place?.near, photoKcal: useful(read), inferred: true, checked: [],
-    guess: { food: isFood ? read.name : '', slot, clues, place: place?.name || '', kind: read?.kind || '', clear },
+    guess: { photo: id, food: isFood ? read.name : '', slot, clues, place: place?.name || '', kind: read?.kind || '', clear },
   }
 }

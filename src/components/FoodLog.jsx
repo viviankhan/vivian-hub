@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { currentStorageUser } from '../lib/storage.js'
 import { writeFoodPhoto, readFoodPhoto, removeFoodPhoto } from '../lib/foodPhotoCache.js'
-import { foodAiAvailable, foodAiOn } from '../lib/foodPhoto.js'
-import { FOOD_AI_LINE } from './FoodPhoto.jsx'
+import { FoodAiLine } from './FoodPhoto.jsx'
 import { FOOD_SLOTS, calorieEstimate, foodAmount, foodRecord, localFoodTime, readLocalFoodTime, suggestLabelCalories } from '../lib/foodIntake.js'
 
 const small = { font:"600 13px/1.3 'DM Sans', sans-serif", color:'inherit', padding:'11px 14px', background:'white', border:'1px solid var(--border)', borderRadius:12 }
@@ -17,6 +16,7 @@ function blank(slot, from) {
 }
 
 export default function FoodLog({ entries = {}, initial = null, defaultSlot = 'snack', initialName = '', onSave, onRemove, onClose, onPhoto = null, onOpenPhoto = null }) {
+  const [many, setMany] = useState(12)
   const [draft, setDraft] = useState(() => { const d = blank(defaultSlot, initial); return { ...d, food:d.food || initialName } })
   const [photo, setPhoto] = useState('')
   const [phase, setPhase] = useState('')
@@ -113,7 +113,8 @@ export default function FoodLog({ entries = {}, initial = null, defaultSlot = 's
     }
   }
   const estimate = calorieEstimate({ ...draft, eatenAt:readLocalFoodTime(draft.eatenLocal), servings:foodAmount(draft.servings), labelKcal:foodAmount(draft.labelKcal), labelSource:draft.labelConfirmed ? 'package-confirmed' : null })
-  const records = Object.values(entries).filter(r => r?.id && r.food).sort((a,b) => (b.eatenAt ?? b.photoAt) - (a.eatenAt ?? a.photoAt)).slice(0,12)
+  const records = Object.values(entries).filter(r => r?.id && r.food).sort((a,b) => (b.eatenAt ?? b.photoAt) - (a.eatenAt ?? a.photoAt))
+  const shown = records.slice(0, many)
   return <div className="mind-scrim">
     <div className="mind-sheet" role="dialog" aria-label="Food log" style={{ maxHeight:'88dvh', overflowY:'auto', fontSize:14, lineHeight:1.5 }}>
       <div className="mind-kicker">Meals</div><div className="mind-title">{initial?.id === draft.id && draft.eatenAt == null ? (initial.foodNameMissing ? 'What did you eat?' : `Did you eat ${initial.food}?`) : 'Food log'}</div>
@@ -121,7 +122,7 @@ export default function FoodLog({ entries = {}, initial = null, defaultSlot = 's
       {onPhoto && !initial && <><div className="food-photo-top">
         <button type="button" className="food-btn" data-main="" disabled={!!phase} onClick={() => onPhoto(true)}>Take photo</button>
         <button type="button" className="food-btn" disabled={!!phase} onClick={() => onPhoto(false)}>Choose photo</button></div>
-        {foodAiAvailable && foodAiOn(owner) && <p className="mind-sub">{FOOD_AI_LINE}</p>}</>}
+        <FoodAiLine owner={owner} /></>}
       {photo && <div style={space}>
         <img src={photo} alt="Food photo preview" style={{ maxWidth:120, maxHeight:120 }} />{' '}
         <button type="button" style={small} disabled={!!phase} onClick={removePhoto}>Remove photo from this device</button>
@@ -157,7 +158,7 @@ export default function FoodLog({ entries = {}, initial = null, defaultSlot = 's
       {feedback && <p role="status">{feedback}</p>}
       {records.length > 0 && <details style={space}>
         <summary>Recent food entries</summary>
-        {records.map(r => <button key={r.id} type="button" disabled={!!phase} style={{ ...small, ...space, textAlign:'left', width:'100%' }} onClick={() => r.guess && onOpenPhoto ? onOpenPhoto(r) : select(r)}>
+        {shown.map(r => <button key={r.id} type="button" disabled={!!phase} style={{ ...small, ...space, textAlign:'left', width:'100%' }} onClick={() => r.guess && onOpenPhoto ? onOpenPhoto(r) : select(r)}>
           {r.food} · {title(r.slot)} · {r.eatenAt != null ? `Eaten ${stamp(r.eatenAt)}` : r.answer === 'no' ? `Photo ${stamp(r.photoAt)} · not eaten` : `Photo ${stamp(r.photoAt)} · not confirmed`}{r.eatenAt != null && !r.guess ? ` · ${calorieEstimate(r) == null ? 'Calories unknown' : 'About ' + calorieEstimate(r) + ' kcal'}` : ''}
         </button>)}
       </details>}

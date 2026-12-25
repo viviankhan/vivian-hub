@@ -97,8 +97,8 @@ for (const facts of [{}, { takenAt:T(19, 9) }]) {
   e = guessFood({ ...base, read:bowl, facts })
   assert.deepEqual([e.timeFrom, e.eatenAt, e.place, e.slot], ['added', null, '', 'meal'], 'no known time: no place, no meal type, not counted')
 }
-for (const kind of ['package', 'ingredients', 'menu', 'shelf', 'screenshot', 'shared']) {
-  e = guessFood({ ...base, read:kind === 'shared' ? { ...bowl, shared:true } : { ...bowl, kind }, facts:{ takenAt:T(18, 12, 30) } })
+for (const kind of ['package', 'ingredients', 'menu', 'shelf', 'screenshot', 'shared', 'unsure']) {
+  e = guessFood({ ...base, read:kind === 'shared' ? { ...bowl, shared:true } : kind === 'unsure' ? { ...bowl, sure:'low' } : { ...bowl, kind }, facts:{ takenAt:T(18, 12, 30) } })
   assert.deepEqual([e.eatenAt, photoState(photoRecord(e, { now:T(18, 20) })), e.photoKcal], [null, 'ask', null], kind)
 }
 for (const read of [null, { ...bowl, kind:'none', name:'' }]) {
@@ -117,30 +117,60 @@ assert.equal(mealOn(LUNCH, [], texts({ ...rec, slot:'meal' })).had, true, 'a mea
 const askAt = (r) => careFor({ today:'2026-12-18', now:T(18, 14), todayFacts:dayFacts({ date:'2026-12-18', texts:texts(r), now:T(18, 14) }) })
 assert.equal(askAt(open_), null); assert.equal(askAt({ ...open_, answer:'no' })?.slot, 'lunch')
 // A name you corrected is used the next time.
-const fixed = { ...rec, id:'old', food:'Burrito bowl' }
+assert.equal(usualMeals(map(...[1, 2, 3].map(h => ate('h' + h, 'lunch', T(14, 12 + h)))), mornings).lunch.n, 1, 'three on one day are one day')
+const fixed = { ...rec, id:'old', food:'Burrito bowl', checked:['food'] }
+for (const no of [{ ...fixed, checked:[] }, { ...fixed, eatenAt:null }]) assert.equal(guessFood({ ...base, read:bowl, entries:map(no) }).food, 'Chicken rice bowl', 'only a name you corrected on something you ate')
+assert.equal(photoState({ ...rec, eatenAt:null, maybe:'x' }), 'same')
 assert.equal(guessFood({ ...base, read:bowl, entries:map(fixed) }).food, 'Burrito bowl')
 
 // ── The server's reader, with the network stood in for ──
 const src = readFileSync(new URL('../supabase/functions/parse-meal/index.ts', import.meta.url), 'utf8')
 const { code } = await transform(src, { loader:'ts', format:'esm' })
-let handler, signedIn = true, reply = '', sent = []
-globalThis.Deno = { env:{ get:k => ({ GEMINI_API_KEY:'k', SUPABASE_URL:'http://x', SUPABASE_ANON_KEY:'a' })[k] }, serve:f => { handler = f } }
+let handler, who = '{"id":"00000000-0000-4000-8000-000000000001"}', quota = () => new Response('true'), reply = '', sent = [], env = {}, status = 200
+const logged = []; for (const k of ['log', 'error', 'warn']) { const was = console[k]; console[k] = (...a) => { logged.push(a.join(' ')); was(...a) } }
+globalThis.Deno = { env:{ get:k => env[k] }, serve:f => { handler = f } }
 const realFetch = globalThis.fetch
 globalThis.fetch = async (url, o) => {
-  if (String(url).includes('/auth/')) return new Response('{"id":"u"}', { status:signedIn ? 200 : 401 })
+  if (String(url).includes('/auth/')) return new Response(who || '{}', { status:who ? 200 : 401 })
+  if (String(url).includes('/rpc/')) return quota()
   sent.push(JSON.parse(o.body))
+  if (status !== 200) return new Response('provider words about the photo', { status })
   return new Response(JSON.stringify({ candidates:[{ content:{ parts:[{ text:reply }] } }] }))
 }
-const file = new URL('./.parseMeal.tmp.mjs', import.meta.url)
-writeFileSync(file, code); try { await import(file.href) } finally { rmSync(file) }
-const call = async (body) => { const r = await handler(new Request('http://x', { method:'POST', body:JSON.stringify(body) })); return [r.status, await r.json()] }
+const load = async (vars) => {
+  env = vars
+  const file = new URL(`./.parseMeal.${Math.random().toString(36).slice(2)}.tmp.mjs`, import.meta.url)
+  writeFileSync(file, code); try { await import(file.href) } finally { rmSync(file) }
+}
+const VARS = { GEMINI_API_KEY:'k', SUPABASE_URL:'http://x', SUPABASE_ANON_KEY:'a', SUPABASE_SERVICE_ROLE_KEY:'s' }
+const seg = (m, ...d) => [0xff, m, 0, d.length + 2, ...d]
+const pic = (...extra) => Buffer.from([0xff, 0xd8, ...seg(0xe0, 74, 70, 73, 70, 0), ...extra.flat(), ...seg(0xda, 1), ...Array(100).fill(7), 0xff, 0xd9]).toString('base64')
+const good = pic()
+const call = async (body, method = 'POST') => { const r = await handler(new Request('http://x', { method, ...(method === 'POST' ? { body:JSON.stringify(body) } : {}) })); return [r.status, await r.json()] }
+// Off until someone has checked the terms: nothing is read or sent on.
+for (const vars of [VARS, { ...VARS, MEAL_PHOTOS:'yes' }, { ...VARS, MEAL_PHOTOS:'paid-terms-checked', SUPABASE_SERVICE_ROLE_KEY:'' }]) {
+  await load(vars)
+  assert.deepEqual(await call(null, 'GET'), [200, { available:false }]); assert.equal((await call({ image:good }))[0], 503)
+}
+assert.equal(sent.length, 0)
+await load({ ...VARS, MEAL_PHOTOS:'paid-terms-checked' })
+assert.deepEqual(await call(null, 'GET'), [200, { available:true }])
 reply = JSON.stringify({ kind:'meal', name:'  Rice   bowl ', items:[{ name:'Rice', amount:'1 cup' }, {}], size:'huge', fits:['lunch', 'tea'], shared:true, kcalLow:900, kcalHigh:'600', sure:'yes', extra:1 })
-assert.deepEqual(await call({ image:'aaaa' }), [200, { kind:'meal', name:'Rice bowl', items:[{ name:'Rice', amount:'1 cup' }], size:'meal', fits:['lunch'], shared:true, kcalLow:600, kcalHigh:900, sure:'low' }])
-assert.equal(sent[0].contents[0].parts[1].inline_data.data, 'aaaa')
+assert.deepEqual(await call({ image:good }), [200, { kind:'meal', name:'Rice bowl', items:[{ name:'Rice', amount:'1 cup' }], size:'meal', fits:['lunch'], shared:true, kcalLow:600, kcalHigh:900, sure:'low' }])
+assert.equal(sent[0].contents[0].parts[1].inline_data.data, good)
 reply = '{"kind":"meal","kcalLow":500}'
-assert.deepEqual((await call({ image:'a' }))[1].kcalHigh, 0, 'half a range is no range')
-assert.equal((await call({}))[0], 400)
-sent = []; signedIn = false
-assert.equal((await call({ image:'aaaa' }))[0], 401); assert.equal(sent.length, 0, 'signed out: nothing is sent on')
+assert.deepEqual((await call({ image:good }))[1].kcalHigh, 0, 'half a range is no range')
+sent = []
+// Only a plain JPEG with no camera details, from someone signed in, within a count that could be checked.
+for (const image of [undefined, 7, 'aaaa', 'not base64!', 'data:image/jpeg;base64,' + good, pic(seg(0xe1, 69, 120)), pic(seg(0xfe, 65)), Buffer.from('\x89PNG' + 'x'.repeat(200), 'latin1').toString('base64')]) assert.equal((await call({ image }))[0], 400, String(image).slice(0, 30))
+assert.equal((await call({ image:'A'.repeat(2_000_004) }))[0], 413)
+for (const w of ['', '{}', '{"id":"u"}', 'null']) { who = w; assert.equal((await call({ image:good }))[0], 401) }
+who = '{"id":"00000000-0000-4000-8000-000000000001"}'
+for (const q of [() => new Response('false'), () => new Response('no', { status:404 }), () => { throw new Error('down') }]) { quota = q; assert.equal((await call({ image:good }))[0], 429, 'no count, no reading') }
+assert.equal(sent.length, 0, 'none of those reached the reader')
+quota = () => new Response('true')
+for (const s of [400, 403, 429, 500]) { status = s; const r = await call({ image:good }); assert.equal(r[0], 502); assert.ok(!JSON.stringify(r).includes('provider words')) }
+status = 200; reply = 'Private words from the photo'
+assert.ok(!JSON.stringify(await call({ image:good })).includes('Private')); assert.ok(!/Private|provider words/.test(logged.join()), 'nothing about a photo is logged')
 globalThis.fetch = realFetch
 console.log('Food from a photo: time, meal, place, eaten or not, corrections and the reader all passed')

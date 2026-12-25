@@ -10,7 +10,19 @@ import { photoFacts } from './photoFacts.js'
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
 const ENDPOINT = SUPABASE_URL ? `${SUPABASE_URL}/functions/v1/parse-meal` : ''
-export const foodAiAvailable = !!ENDPOINT
+
+// Whether Bloom's server may read food photos at all. It is off until the terms
+// the photos would be sent under have been checked (supabase/functions/
+// parse-meal). No answer means no. A yes is kept while Bloom stays open.
+let ready = null
+export async function foodAiReady() {
+  if (ready) return true
+  if (!ENDPOINT || navigator.onLine === false) return false
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 4000)
+  try { const r = await fetch(ENDPOINT, { signal: stop.signal, headers: { apikey: SUPABASE_KEY } }); ready = r.ok && (await r.json())?.available === true } catch { ready = null }
+  finally { clearTimeout(timer) }
+  return ready === true
+}
 
 // Kept on this device, for this account. Only a yes is kept.
 const keyFor = owner => 'bloom_food_ai:' + (owner || '')
@@ -19,6 +31,24 @@ export function foodAiOn(owner) { try { return localStorage.getItem(keyFor(owner
 export function setFoodAi(owner, on) {
   try { if (on) localStorage.setItem(keyFor(owner), 'yes'); else localStorage.removeItem(keyFor(owner)) } catch {}
   window.dispatchEvent(new CustomEvent(FOOD_AI_EVENT))
+}
+
+// The picture without any block a camera or phone writes details in. Throws when
+// it isn't a JPEG, so an original file can never go through here unchanged.
+export function bareJpeg(dataUrl) {
+  const head = 'data:image/jpeg;base64,'
+  if (typeof dataUrl !== 'string' || !dataUrl.startsWith(head)) throw new Error('Not a redrawn photo')
+  const s = atob(dataUrl.slice(head.length))
+  if (s.charCodeAt(0) !== 0xff || s.charCodeAt(1) !== 0xd8) throw new Error('Not a redrawn photo')
+  let out = s.slice(0, 2)
+  for (let i = 2; i + 4 <= s.length;) {
+    const m = s.charCodeAt(i + 1), size = s.charCodeAt(i + 2) * 256 + s.charCodeAt(i + 3)
+    if (s.charCodeAt(i) !== 0xff || size < 2) break
+    if (m === 0xda) return head + btoa(out + s.slice(i))
+    if (!((m >= 0xe1 && m <= 0xef) || m === 0xfe)) out += s.slice(i, i + 2 + size)
+    i += 2 + size
+  }
+  throw new Error('Not a redrawn photo')
 }
 
 const JUST_NOW = 10 * 60000
@@ -32,12 +62,12 @@ export async function openFoodPhoto(file, { camera = false, now = Date.now() } =
   // A computer ignores "use the camera" and offers old files, so it only
   // counts as taken now when the file agrees.
   const fresh = Math.abs(now - (file.lastModified || 0)) < JUST_NOW && (facts.takenAt == null || Math.abs(now - facts.takenAt) < JUST_NOW)
-  return { id, facts, source: camera && fresh ? 'camera' : 'import', image: await compressPhoto(file) }
+  return { id, facts, source: camera && fresh ? 'camera' : 'import', image: bareJpeg(await compressPhoto(file)) }
 }
 
 // What is on the photo, or null when it couldn't be read for any reason.
 export async function readFoodPhotoContents(image, owner) {
-  if (!ENDPOINT || !foodAiOn(owner) || navigator.onLine === false) return null
+  if (!foodAiOn(owner) || !(await foodAiReady())) return null
   const stop = new AbortController()
   const timer = setTimeout(() => stop.abort(), 30000)
   // Turned off while it is on its way: stop it.

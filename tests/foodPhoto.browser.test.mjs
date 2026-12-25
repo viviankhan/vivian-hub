@@ -87,6 +87,7 @@ const server = http.createServer((req, res) => {
     const json = (status, payload) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(payload)) }
     const p = url.pathname
     if (p === '/functions/v1/parse-meal') {
+      if (req.method === 'GET') return json(200, { available:!reader.off })
       sent.push({ body, headers: req.headers })
       if (reader.down) return req.socket.destroy()
       return setTimeout(() => { try { json(reader.status || 200, reader.reply) } catch {} }, reader.wait || 0)
@@ -123,8 +124,8 @@ const seed = () => ({
   place_events: [signal(8, 22, 'active'), signal(9, 7, 'active'), ping(9, 12, 0, 10), ping(9, 13, 0, 10), ping(9, 14, 0, 11), signal(9, 22, 'active'), signal(10, 7, 'active'), ping(10, 12, 40, 10), ping(10, 13, 5, 10)],
   kv_store: [{ user_id:UID, key:'wellness_mind', value:{ since:at(1, 0).getTime(), rules:{ morning:false, goodnight:false, care:false, askCheckins:false, askMissed:false, askLateNights:false, askBody:false } } }],
 })
-async function open({ width = 390, height = 844, yes = false, scheme = 'light', data = null } = {}) {
-  db.tables = { ...seed(), ...(data || {}) }; sent.length = 0; reader = { reply:BOWL }
+async function open({ width = 390, height = 844, yes = false, off = false, scheme = 'light', data = null } = {}) {
+  db.tables = { ...seed(), ...(data || {}) }; sent.length = 0; reader = { reply:BOWL, off }
   const ctx = await browser.newContext({ viewport:{ width, height }, isMobile:true, hasTouch:true, colorScheme:scheme, deviceScaleFactor:SHOTS ? 2 : 1, serviceWorkers:'block' })
   await ctx.route('**/*', r => r.request().url().startsWith(ORIGIN + '/') ? r.continue() : r.abort())
   const page = await ctx.newPage()
@@ -198,7 +199,10 @@ await part('the choice comes first', 'a', async () => {
   ok('the no isn’t kept', await page.evaluate(() => !Object.keys(localStorage).some(k => k.startsWith('bloom_food_ai'))))
   await card.getByRole('button', { name:'Add a name', exact:true }).click()
   const sheet = page.getByRole('dialog', { name:'Change food entry' })
-  await sheet.getByLabel('Food', { exact:true }).fill('Toast'); await sheet.getByRole('button', { name:'Save', exact:true }).click()
+  await sheet.getByLabel('Food', { exact:true }).fill('Toast'); await sheet.getByRole('button', { name:'Save, not eaten', exact:true }).click()
+  await state(page, 'ask'); e = (await entries(page))[0]
+  ok('a name alone doesn’t count it', e.food === 'Toast' && e.eatenAt === null)
+  await card.getByRole('button', { name:'Yes', exact:true }).click()
   await state(page, 'eaten'); e = (await entries(page))[0]
   ok('named by you, it’s logged at the photo’s time', e.food === 'Toast' && new Date(e.eatenAt).getHours() === 13 && sent.length === 0, JSON.stringify(e))
   await card.getByRole('button', { name:'Undo', exact:true }).click(); await card.waitFor({ state:'detached' })
@@ -264,30 +268,47 @@ await part('times that can’t be trusted', 'b', async () => {
     await choose(page, await plate(page, o)); await state(page, 'when')
     const t = await card.innerText(), e = (await entries(page))[0]
     ok(`${name}: “Photo added”, no place, not counted`, /Photo added at 1:1\d PM/.test(t) && !/Test Cafe|Lunch/.test(t) && e.eatenAt === null && !e.place, t)
+    if (name === 'a broken time') {
+      await card.getByRole('button', { name:'Just now', exact:true }).click(); await state(page, 'eaten')
+      const j = (await entries(page))[0]
+      ok('“Just now” counts it at this time', j.timeFrom === 'you' && Math.abs(j.eatenAt - NOW) < 600000 && j.checked.includes('when'))
+    }
     await card.getByRole('button', { name:'Undo', exact:true }).click(); await card.waitFor({ state:'detached' })
   }
+  await ctx.close()
+})
+await part('two different shots in the same second', 'b', async () => {
+  const { ctx, page, card } = await open({ yes:true })
+  for (const tint of ['#123456', '#654321']) { await choose(page, await plate(page, { takenAt:NOW, tint })); await state(page, 'eaten'); await card.getByRole('button', { name:'Close' }).click() }
+  ok('are two entries', (await entries(page)).length === 2)
   await ctx.close()
 })
 await part('not clearly eaten', 'c', async () => {
   const { ctx, page, card } = await open({ yes:true })
   let n = 0
-  for (const [name, more] of [['a closed package', { kind:'package' }], ['a menu', { kind:'menu' }], ['a screenshot', { kind:'screenshot' }], ['shared dishes', { shared:true, name:'Dumplings and noodles' }]]) {
+  for (const [name, more] of [['a closed package', { kind:'package' }], ['a menu', { kind:'menu' }], ['a screenshot', { kind:'screenshot' }], ['one it isn’t sure of', { sure:'low' }], ['shared dishes', { shared:true, name:'Dumplings and noodles' }]]) {
     reader.reply = { ...BOWL, ...more }
     await choose(page, await plate(page, { takenAt:at(10, 13, n), tint:`#${n}${n}8844` })); n++
     await state(page, 'ask')
     const e = (await entries(page)).find(x => x.eatenAt === null && !x.answer)
     ok(`${name}: asks, counts nothing, no calories`, await card.getByText('Did you eat or drink this?').isVisible() && e && !e.photoKcal)
-    await card.getByRole('button', { name:'Undo' }).waitFor({ state:'detached' })
-    const answer = ['Yes', 'Not yet', 'No, just a photo', 'Yes'][n - 1]
-    await card.getByRole('button', { name:answer, exact:true }).click(); await state(page, ['eaten', 'notyet', 'no', 'eaten'][n - 1])
+    const answer = ['Yes', 'Not yet', 'No, just a photo', 'Not yet', 'Yes'][n - 1]
+    await card.getByRole('button', { name:answer, exact:true }).click(); await state(page, ['eaten', 'notyet', 'no', 'notyet', 'eaten'][n - 1])
     ok(`“${answer}” ${answer === 'Yes' ? 'counts it' : 'doesn’t count it'}`, ((await entries(page)).find(x => x.id === e.id).eatenAt !== null) === (answer === 'Yes'))
     await card.getByRole('button', { name:'Close' }).click()
   }
+  reader.reply = { ...BOWL, kind:'package' }
+  const before = (await entries(page)).length
+  await choose(page, await plate(page, { takenAt:at(10, 13, 9), tint:'#0a0a0a' })); await state(page, 'ask'); await card.getByRole('button', { name:'Close' }).click()
+  ok('closing the question keeps the photo, still not counted', (await entries(page)).filter(e => e.eatenAt === null && !e.answer).length === 1 && (await entries(page)).length === before + 1)
+  await choose(page, await plate(page, { takenAt:at(10, 13, 9), tint:'#0a0a0a' })); await state(page, 'ask')
+  await card.getByRole('button', { name:'Remove photo', exact:true }).click(); await card.waitFor({ state:'detached' })
+  ok('Remove photo takes it out', (await entries(page)).length === before)
   await ctx.close()
 })
 await part('no signal, and a reader that fails', 'c', async () => {
   const { ctx, page, card } = await open({ yes:true })
-  for (const [name, r] of [['no answer', { down:true }], ['busy', { status:503, reply:{ error:'x' } }], ['nonsense', { reply:{ hello:1 } }], ['no food', { reply:{ ...BOWL, kind:'none', name:'' } }]]) {
+  for (const [name, r] of [['no answer', { down:true }], ['busy', { status:503, reply:{ error:'x' } }], ['no count to check', { status:429, reply:{ status:'quota' } }], ['nonsense', { reply:{ hello:1 } }], ['no food', { reply:{ ...BOWL, kind:'none', name:'' } }]]) {
     reader = r
     await choose(page, await plate(page, { takenAt:at(10, 13, 1) })); await state(page, 'unread')
     ok(`${name}: saved, and says it couldn’t tell`, /Food photo saved\s+Bloom couldn’t identify the food yet\./.test(await card.innerText()) && (await entries(page))[0].eatenAt === null)
@@ -305,22 +326,62 @@ await part('beside what was already logged', 'd', async () => {
   const bare = { id:'food-ate-1', food:'Lunch', foodNameMissing:true, slot:'lunch', recordedAt:1, updatedAt:at(10, 13).getTime(), photoAt:null, photoSource:null, eatenAt:at(10, 13).getTime(), servings:null, labelKcal:null, servingSize:'', labelSource:null }
   const s = seed(); s.kv_store.push({ user_id:UID, key:'wellness_food_intake', value:{ [bare.id]:JSON.stringify(bare) } })
   const { ctx, page, card } = await open({ yes:true, data:s })
-  await page.getByTestId('fab-more').click()
-  await Promise.all([page.waitForEvent('filechooser').then(async c => c.setFiles({ name:'a.jpg', mimeType:'image/jpeg', buffer:await plate(page, { takenAt:at(10, 13, 5) }) })), page.getByRole('button', { name:'Log food', exact:true }).click()])
-  await state(page, 'eaten')
+  const take = async (o) => (await camera(page)).setFiles({ name:'a.jpg', mimeType:'image/jpeg', buffer:await plate(page, o) })
+  const same = (x) => x?.foodNameMissing && x.eatenAt === bare.eatenAt && !x.guess && x.slot === 'lunch'
+  const mine = async () => (await entries(page)).find(x => x.id === bare.id)
+  reader.reply = { ...BOWL, kind:'menu', name:'Sandwich menu' }
+  await take({ takenAt:at(10, 13, 5), tint:'#777777' }); await state(page, 'ask')
+  ok('a menu photo leaves an “I ate” alone', same(await mine()) && (await entries(page)).length === 2)
+  await card.getByRole('button', { name:'Remove photo' }).click(); await card.waitFor({ state:'detached' })
+  reader.reply = BOWL
+  await take({ takenAt:at(10, 13, 5) }); await state(page, 'same')
   let e = await entries(page)
-  ok('“I ate” and its photo are one meal, at the time you said', e.length === 1 && e[0].id === bare.id && e[0].food === 'Chicken rice bowl' && e[0].eatenAt === bare.eatenAt, JSON.stringify(e))
-  await card.getByRole('button', { name:'Undo', exact:true }).click(); await card.waitFor({ state:'detached' })
-  e = await entries(page)
-  ok('Undo leaves your “I ate”', e.length === 1 && e[0].foodNameMissing && e[0].eatenAt === bare.eatenAt && !e[0].guess, JSON.stringify(e))
+  ok('a meal photo near it asks, and counts once meanwhile', /Is this the meal you logged at 1:00 PM\?/.test(await card.innerText()) && same(await mine()) && e.filter(x => x.eatenAt !== null).length === 1)
+  await card.getByRole('button', { name:'Same meal', exact:true }).click(); await state(page, 'eaten'); e = await entries(page)
+  ok('Same meal: one entry, at the time and meal you said', e.length === 1 && e[0].id === bare.id && e[0].food === 'Chicken rice bowl' && e[0].eatenAt === bare.eatenAt && e[0].slot === 'lunch', JSON.stringify(e))
+  await card.getByRole('button', { name:'Undo', exact:true }).click(); await card.waitFor({ state:'detached' }); e = await entries(page)
+  ok('Undo leaves your “I ate”', e.length === 1 && same(e[0]), JSON.stringify(e))
+  await take({ takenAt:at(10, 13, 5) }); await state(page, 'same')
+  await card.getByRole('button', { name:'Separate meal', exact:true }).click(); await state(page, 'eaten'); e = await entries(page)
+  ok('Separate meal: two entries', e.length === 2 && e.every(x => x.eatenAt !== null) && same(await mine()))
   await ctx.close()
 })
+await part('recognition not available', 'd', async () => {
+  const { ctx, page, card } = await open({ off:true })
+  const c = await camera(page), log = page.getByRole('dialog', { name:'Food log' })
+  await log.getByText(/Photo recognition isn’t available yet/).waitFor()
+  await c.setFiles({ name:'a.jpg', mimeType:'image/jpeg', buffer:await plate(page, { takenAt:at(10, 12, 50) }) })
+  await state(page, 'unread')
+  ok('no choice is offered and nothing is sent', sent.length === 0 && await page.getByRole('dialog', { name:'Photo recognition' }).count() === 0 && (await entries(page))[0].eatenAt === null)
+  await shot(page, 'manual-1saved')
+  await card.getByRole('button', { name:'Add a name', exact:true }).click()
+  const sheet = page.getByRole('dialog', { name:'Change food entry' })
+  await sheet.getByLabel('Food', { exact:true }).fill('Soup'); await page.clock.runFor(300); await shot(page, 'manual-2name')
+  await sheet.getByRole('button', { name:'Save as eaten', exact:true }).click(); await state(page, 'eaten')
+  const e = (await entries(page))[0]
+  ok('typed and saved as eaten, at the photo’s own time and place', e.food === 'Soup' && e.eatenAt === at(10, 12, 50).getTime() && e.slot === 'lunch' && e.place === 'Test Cafe', JSON.stringify(e))
+  await shot(page, 'manual-3eaten')
+  await page.clock.runFor(40000); ok('the card is still there at 40 seconds', await card.count() === 1)
+  await page.clock.runFor(7000); ok('and goes by itself after 45', await card.count() === 0)
+  await ctx.close()
+  const s = await open({ off:true, yes:true })
+  await choose(s.page, await plate(s.page, { takenAt:at(10, 12, 50) })); await s.page.locator('[data-testid="food-card"][data-state="unread"]').waitFor()
+  ok('an earlier yes sends nothing while it’s off', sent.length === 0)
+  await s.ctx.close()
+})
 await part('settings', 'd', async () => {
-  const { ctx, page } = await open({ yes:true })
+  const { ctx, page } = await open()
   await page.locator('.hamburger-btn').click(); await page.locator('.mobile-nav-settings-row .mobile-nav-item-main').click()
   await page.getByRole('button', { name:'More', exact:true }).click(); await page.getByRole('button', { name:/^Food photos/ }).click()
   const sw = page.getByRole('switch', { name:'Use photo recognition' })
-  ok('it is on after a yes', await sw.isChecked()); await page.clock.runFor(1000); await shot(page, 'settings')
+  await sw.waitFor(); await page.waitForFunction(() => !document.querySelector('[role=switch]').disabled)
+  await sw.click()
+  const ask = page.getByRole('dialog', { name:'Photo recognition' })
+  const says = await ask.innerText()
+  ok('turning it on shows the same choice first', /Google processes the photo/.test(says) && /may retain them briefly/.test(says) && !(await sw.isChecked()) && await page.evaluate((UID) => localStorage.getItem('bloom_food_ai:' + UID), UID) === null)
+  await ask.getByRole('button', { name:'Keep it off', exact:true }).click(); ok('Keep it off keeps it off', !(await sw.isChecked()))
+  await sw.click(); await ask.getByRole('button', { name:'Use photo recognition', exact:true }).click()
+  ok('on after a yes', await sw.isChecked()); await page.clock.runFor(1000); await shot(page, 'settings')
   await sw.click()
   ok('off removes the yes', !(await sw.isChecked()) && await page.evaluate((UID) => localStorage.getItem('bloom_food_ai:' + UID), UID) === null)
   await ctx.close()
