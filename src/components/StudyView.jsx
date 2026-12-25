@@ -19,7 +19,8 @@
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { dbGet, dbSet } from '../lib/storage.js'
-import { dayRecords, findings, locked, predict, score, dayKey, questions } from '../lib/study.js'
+import { dayRecords, findings, locked, predict, score, dayKey, questions, howItWent } from '../lib/study.js'
+import { workOffSkips } from '../lib/timeOff.js'
 import { answer } from '../lib/ask.js'
 import { buildIndex } from '../lib/searchIndex.js'
 import { gatherRecallData } from '../lib/recallData.js'
@@ -38,7 +39,7 @@ import '../styles/you.css'
 const DAY = 86400000
 const shift = (key, n) => dayKey(new Date(key + 'T12:00:00').getTime() + n * DAY)
 const nice = (key) => new Date(key + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
-const LEVEL = { 1: 'The shape of your days', 2: 'Inside the week and the day', 3: 'What follows what', 4: 'What goes with your mood' }
+const LEVEL = { 1: 'The rhythm of your days', 2: 'How your days differ', 3: 'What tends to follow', 4: 'What shows up alongside your mood' }
 
 export default function StudyView({ sessions = [], checkins = [], placeStops = [], recurringTasks = [], webRows = [], episodes = [], effects = [], plays = [], genres = {}, songFeels = [], feelChoices = [], entries = [], time = null, children = null }) {
   const today = dayKey(Date.now())
@@ -98,7 +99,7 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
     const tomorrow = shift(today, 1)
     const preds = { ...(blob.predictions || {}) }
     let changed = false
-    if (!preds[tomorrow]) { const p = predict(records, tomorrow); if (p.length) { preds[tomorrow] = p.map(x => ({ ...x, madeAt: Date.now() })); changed = true } }
+    if (!preds[tomorrow]) { const p = predict(records, tomorrow, { notIn: Object.keys(workOffSkips()).some(k => k.endsWith(tomorrow)) }); if (p.length) { preds[tomorrow] = p.map(x => ({ ...x, madeAt: Date.now() })); changed = true } }
     for (const k of Object.keys(preds)) if (k < shift(today, -60)) { delete preds[k]; changed = true }
     if (changed || !blob.since) { saved.current = true; save({ ...latest.current, since: blob.since || today, predictions: preds }) }
   }, [blob, records])   // eslint-disable-line react-hooks/exhaustive-deps
@@ -137,12 +138,11 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
   // Every past prediction, checked.
   const past = Object.keys(preds).filter(k => k <= today).sort().reverse().map(k => {
     const rec = records.find(r => r.date === k)
-    return { date: k, items: preds[k].map(p => ({ ...p, hit: k < today || true ? score(p, rec) : null })) }
+    return { date: k, rec, items: preds[k].map(p => ({ ...p, hit: k < today || true ? score(p, rec) : null })) }
   })
   const judged = past.filter(d => d.date < today).flatMap(d => d.items).filter(p => p.hit !== null)
-  const hits = judged.filter(p => p.hit).length
+  const hits = judged.filter(p => p.hit).length, missed = past.filter(d => d.date < today).flatMap(d => d.items).length - judged.length
   const since = blob.since || today
-  const agreed = F.filter(f => fb[f.id] !== 'no')
 
   return (
     <div className="study you" data-testid="study">
@@ -220,12 +220,12 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
               {rows.map(f => (
                 <div key={f.id} className={`study-card ${fb[f.id] === 'no' ? 'denied' : ''}`} data-testid="study-finding">
                   <p>{f.text}</p>
+                  {f.note && <p className="you-quiet">{f.note}</p>}
                   <div className="study-meta">
-                    <span className={`study-sure s-${f.sure.replace(/\s+/g, '-')}`}>{f.sure}</span>
-                    <span>from {f.basis}</span>
-                    <Marks id={f.id} fb={fb} mark={mark} />
+                    <span>{lv > 2 && /guess|early/.test(f.sure) ? 'A tentative connection, from' : 'From'} {f.basis}{lv < 4 ? ' with records' : ''}.</span>
+                    <Marks id={f.id} fb={fb} mark={mark} hide={false} />
                   </div>
-                  {fb[f.id] === 'no' && <div className="study-thin">You said this isn’t you. I’ll keep counting, but won’t lean on it.</div>}
+                  {fb[f.id] === 'no' && <div className="study-thin">You’ve corrected this. I won’t use it to make suggestions.</div>}
                 </div>
               ))}
             </div>
@@ -234,25 +234,25 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
       </section>
 
       <section className="study-sec">
-        <h3>Predictions for {nice(tomorrow)}</h3>
+        <h3>A guess about tomorrow</h3>
         {(preds[tomorrow] || []).length === 0
-          ? <p className="study-thin">No predictions yet. It writes them down the evening before, once it has three days to go on.</p>
+          ? <p className="study-thin">I don’t have enough to make a useful guess yet.</p>
           : (preds[tomorrow] || []).map(p => (
             <div key={p.id} className="study-card" data-testid="study-prediction"><p>{p.text}</p><div className="study-meta"><span>{p.basis}</span></div></div>
           ))}
-        <p className="study-thin">These are written down now and checked against what actually happens. Nothing is adjusted afterwards.</p>
+        {(preds[tomorrow] || []).length > 0 && <p className="study-thin">I saved these guesses before the day began. I’ll compare them with what you actually record.</p>}
       </section>
 
       <section className="study-sec">
-        <h3>How past predictions went</h3>
+        <h3>How my guesses have held up</h3>
         {judged.length === 0
-          ? <p className="study-thin">Nothing to score yet. The first results arrive the day after its first predictions.</p>
-          : <div className="study-score" data-testid="study-score"><b>{hits} of {judged.length}</b> predictions came true ({Math.round((hits / judged.length) * 100)}%). {agreed.length < F.length ? `You have marked ${F.length - agreed.length} finding${F.length - agreed.length === 1 ? '' : 's'} as not you.` : ''}</div>}
+          ? <p className="study-thin">Nothing to compare just yet.</p>
+          : <div className="study-score" data-testid="study-score">So far, <b>{hits} of {judged.length}</b> guesses landed in the range I gave you ({Math.round((hits / judged.length) * 100)}%).{missed > 0 ? ` There wasn’t enough recorded to check ${missed} other${missed === 1 ? '' : 's'}.` : ''}</div>}
         {past.filter(d => d.date < today).slice(0, 5).map(d => (
           <div key={d.date} className="study-day">
             <div className="study-level-name">{nice(d.date)}</div>
             {d.items.map(p => (
-              <div key={p.id} className="study-row"><span className={`study-dot ${p.hit === true ? 'hit' : p.hit === false ? 'miss' : ''}`}>{p.hit === true ? '✓' : p.hit === false ? '✕' : '·'}</span><span>{p.text}{p.hit === null ? ' (nothing recorded to check it against)' : ''}</span></div>
+              <div key={p.id} className="study-row"><span>{howItWent(p, d.rec)} <b>{p.hit === true ? 'In range' : p.hit === false ? 'Outside the range' : 'Couldn’t check'}</b></span></div>
             ))}
           </div>
         ))}
@@ -269,15 +269,16 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
 
       {L.length > 0 && (
         <section className="study-sec">
-          <h3>Still out of reach</h3>
-          {L.map((l, i) => <div key={i} className="study-row"><span className="study-dot">{l.need}</span><span>{l.text}. Opens after {l.need} more day{l.need === 1 ? '' : 's'} of records.</span></div>)}
+          <h3>What I’m still learning</h3>
+          {L.map(l => <p key={l.text}>{l.text}</p>)}
+          <p className="study-thin">I need more comparable records before saying anything useful.</p>
         </section>
       )}
       </Fold>
 
       {children}
 
-      <p className="you-quiet">All of this comes from your own records and is worked out on this device. It isn’t a diagnosis.</p>
+      <p className="you-quiet">This picture comes from your own records. You can correct anything that doesn’t fit.</p>
     </div>
   )
 }

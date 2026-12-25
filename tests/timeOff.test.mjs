@@ -38,6 +38,9 @@ const away = [...past.slice(0, -1), home(at(22, 17, 50), at(22, 19)), FAR]
   const light = run({ stops: away, sessions: [...usual.map(d => mail(d, 12)), mail(24, 10)], now: at(24, 15) })
   ok('ten minutes of email is a glance, even when that is near your usual', light.days[day(24)]?.mode === 'off', JSON.stringify(light.days))
   ok('Christmas Eve with a glance at email: both days off, no question', eve.days[day(24)]?.label === 'Christmas Eve' && eve.days[day(24)].mode === 'off' && eve.days[day(23)]?.mode === 'off' && !eve.ask)
+  const cal = { events: [{ title: 'Winter break', startDate: day(23), endDate: day(26) }] }
+  ok('no work apps against a usual that is known: settled', day23({ sessions: [...used, { app: 'YouTube', s: at(23, 9), e: at(23, 10) }] }).days[day(23)]?.maybe === false)
+  ok('no app records: possible, until the calendar or you say so (ChatGPT, comms #45)', day23({ sessions: [] }).days[day(23)]?.maybe === true && day23({ sessions: [], ...cal }).days[day(23)]?.maybe === false && day23({ sessions: [], vacations: [{ id: 'v-1', label: 'Trip', startDate: day(23), endDate: day(23) }] }).days[day(23)]?.maybe === undefined)
 }
 {
   const xmas = (o) => run({ stops: away, sessions: used, now: at(25, 13), ...o }).days[day(25)]
@@ -95,6 +98,7 @@ ok('weekends have no Work to take off', none(run({ stops: [home(at(25, 18))], no
   const r = run({ stops: [home(at(24, 18))], now: at(25, 10, 5) })
   ok('Christmas at home an hour into Work: off, no question', r.days[day(25)]?.label === 'Christmas' && r.skips['w@' + day(25)] && !r.skips['med@' + day(25)] && !r.ask?.dates.includes(day(25)))
   ok('not from the date alone', !run({ now: at(25, 14) }).days[day(25)] && !run({ stops: [home(at(24, 18))], now: at(25, 9, 30) }).days[day(25)] && !run({ stops: [home(at(24, 18))], now: at(24, 20) }).days[day(25)])
+  ok('what you said stays, even with your phone near work (ChatGPT, comms #45)', (() => { const d = run({ stops: [lab(at(25, 9), at(25, 12))], now: at(25, 14), vacations: [{ id: 'v-1', label: 'Vacation', startDate: day(25), endDate: day(25) }] }); return d.days[day(25)]?.why === 'told' && d.days[day(25)].near && d.skips['w@' + day(25)] })())
   ok('going in on a holiday keeps Work', !run({ stops: [lab(at(25, 9), at(25, 12))], now: at(25, 14) }).days[day(25)])
   ok('a holiday is never asked about', !run({ stops: [home(at(24, 18))], now: at(25, 14) }).ask)
   ok('put back on a holiday stays', !run({ stops: [home(at(24, 18))], now: at(25, 14), exceptions: { ['w@' + day(25)]: false } }).skips['w@' + day(25)])

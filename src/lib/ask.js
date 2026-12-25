@@ -63,7 +63,7 @@ export function answer(question, { rows = [], records = [], findings = [], now =
   if (/\b(usually|normally|typically|tend|on average|average|pattern)\b/.test(low) || (kw.length <= 2 && !win.from && /^\s*(when|how much|how long|how often) do i\b/.test(low))) {
     const hit = topic.find(([re]) => re.test(low))
     const fs = hit ? findings.filter(f => hit[1].includes(f.id)) : []
-    if (fs.length) return { text: fs.map(f => `${f.text} (${f.sure}, from ${f.basis})`).join(' '), rows: [] }
+    if (fs.length) return { text: fs.map(f => `${f.text} That’s from ${f.basis}.`).join(' '), rows: [] }
   }
   // What did I do on a day.
   if (win.from && win.from === win.to && (kw.length === 0 || /\bwhat (did|was|happened)\b/.test(low))) {

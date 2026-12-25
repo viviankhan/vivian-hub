@@ -8,7 +8,9 @@
 //   • Working remotely: you logged work, or used work apps (Outlook, Teams…)
 //     about as much as you do on days at work. Work stays; the commute goes.
 //   • Off: few signs of work, and a holiday, your calendar, or being far away
-//     close to a holiday explains it. Never from the date alone.
+//     close to a holiday explains it. Never from the date alone. Until your
+//     apps show no work or your calendar says so, it's called possible
+//     (ChatGPT, comms #45): Work steps aside, and nothing is claimed.
 //   • Neither is clear: Bloom asks once, for all such days together.
 // What you add in Events → Time off, or answer, always wins; the newest does.
 // On a day off the repeating Work block, its commutes, After Work, and
@@ -123,13 +125,14 @@ function holidaysOf(y) {
 }
 export const holidayOn = (date) => holidaysOf(Number(date.slice(0, 4)))[date] || null
 
-// What a day off was for, from your calendar or the date. '' when neither says.
 const OFF_WORDS = /\b(vacation|holiday|trip|travel|break|pto|day off|days off|time off|out of office|leave)\b/i
-export function reasonFor(date, { events = [] } = {}) {
+export const inCalendar = (date, events = []) => {
   const ev = (events || []).find(e => e && !e.time && OFF_WORDS.test(e.title || e.label || e.text || '') &&
     (e.startDate || e.date) <= date && (e.endDate || e.startDate || e.date) >= date)
-  return (ev && String(ev.title || ev.label || ev.text).trim()) || holidayOn(date)?.name || ''
+  return (ev && String(ev.title || ev.label || ev.text).trim()) || ''
 }
+// What a day off was for, from your calendar or the date. '' when neither says.
+export const reasonFor = (date, { events = [] } = {}) => inCalendar(date, events) || holidayOn(date)?.name || ''
 
 // ── Signs of working ──
 export const WORK_APP = /\b(outlook|teams|slack|zoom|webex|excel|word|powerpoint|onenote|sharepoint)\b/i
@@ -178,7 +181,8 @@ const closeToHoliday = (date) => {
 //   recorded:   (id, date) → true when that day's row was ticked or started
 //   startOf:    (id, date) → minutes, when a day's Work was moved
 //   sessions:   lib/usage.js appSessions()     logged: see workSigns
-// Returns { days: { date: { mode:'off'|'remote', why:'told'|'noticed', label, ids, putBack } }, skips,
+// Returns { days: { date: { mode:'off'|'remote', why:'told'|'noticed', label, ids, putBack,
+//             maybe: not settled yet, near: you said so but your phone was near work } }, skips,
 //           ask: null | { dates, ids:{ date: ids }, from, to, place } }
 export function workOff({ tasks = [], vacations = [], exceptions = {}, stops = [], events = [], sessions = [], logged = [], now = Date.now(), keepIds, isMed, recorded = () => false, startOf = () => null } = {}) {
   const { works, rows } = workRows(tasks, { keepIds, isMed })
@@ -189,10 +193,13 @@ export function workOff({ tasks = [], vacations = [], exceptions = {}, stops = [
   const isPutBack = (date, ids) => ids.some(id => exceptions[occKey(id, date)] === false)
   const add = (date, mode, why) => {
     const due = days[date] ? [] : dueOn(date)
-    // Went in anyway: it's a day at work, whatever the calendar says.
-    if (!due.length || due.some(t => recorded(t.id, date) || wasThere(date, t, stops, now))) return
+    // Work ticked off or started by hand: it's a day at work.
+    if (!due.length || due.some(t => recorded(t.id, date))) return
+    // Your phone near work doesn't undo what you said. The note mentions it.
+    const near = due.some(t => wasThere(date, t, stops, now))
+    if (near && why.why !== 'told') return
     const mine = rowsOn(date), ids = mine.map(t => t.id), putBack = isPutBack(date, ids)
-    days[date] = { mode, ...why, ids, putBack }
+    days[date] = { mode, ...why, ids, putBack, ...(near ? { near } : {}) }
     // Working remotely, only getting there and back goes.
     if (!putBack) for (const t of mine) if (mode === 'off' || isCommute(t)) skips[occKey(t.id, date)] = true
   }
@@ -220,7 +227,7 @@ export function workOff({ tasks = [], vacations = [], exceptions = {}, stops = [
     const facts = { why: 'noticed', from: seen.from, to: seen.to, place: seen.place, away: seen.away }
     if (sign.sign === 'working') add(date, 'remote', { ...facts, by: sign.by, label: 'Working remotely' })
     // Some work logged, but not much: a holiday doesn't settle that, so ask.
-    else if ((because || far) && sign.did < TIME_OFF.someMins) add(date, 'off', { ...facts, label: because || 'Away' })
+    else if ((because || far) && sign.did < TIME_OFF.someMins) add(date, 'off', { ...facts, label: because || 'Away', maybe: sign.sign !== 'none' && !inCalendar(date, events) })
     else if (!exceptions[unsureKey(date)]) found.push({ date, ids, ...seen })
   }
   if (!found.length) return { days, skips, ask: null }

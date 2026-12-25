@@ -102,24 +102,25 @@ export function typeOf(input) {
     let lean = w ? clamp(clues.reduce((n, c) => n + c.v * c.w, 0) / Math.max(w, 3)) : 0
     const picked = picks[axis.id] === axis.a || picks[axis.id] === axis.b ? picks[axis.id] : ''
     // Only their own answers settle a letter. Records are shown beside it.
+    const open = picks[axis.id] === 'open'   // you left it open
     const own = clues.filter(c => c.q).reduce((n, c) => n + c.v, 0)
-    const guess = own && own * lean > 0 && Math.abs(lean) >= YOU.settle ? (lean < 0 ? axis.a : axis.b) : ''
+    const guess = !open && own && own * lean > 0 && Math.abs(lean) >= YOU.settle ? (lean < 0 ? axis.a : axis.b) : ''
     if (picked) lean = picked === axis.a ? -1 : 1
     const letter = picked || guess
     const with_ = clues.filter(c => (c.v < 0 ? axis.a : axis.b) === letter).length
-    const sure = picked ? 'your pick' : !letter ? 'not settled' : Math.abs(lean) >= 0.5 && with_ >= 2 ? 'clear lean' : Math.abs(lean) >= 0.3 ? 'lean' : 'slight lean'
-    return { ...axis, lean, letter, name: letter ? (letter === axis.a ? axis.nameA : axis.nameB) : `${axis.nameA} or ${axis.nameB}`, guess, picked, sure,
+    const sure = picked ? 'your pick' : open ? 'left open by you' : !letter ? 'not settled' : Math.abs(lean) >= 0.5 && with_ >= 2 ? 'clear lean' : Math.abs(lean) >= 0.3 ? 'lean' : 'slight lean'
+    return { ...axis, left: open, lean, letter, name: letter ? (letter === axis.a ? axis.nameA : axis.nameB) : `${axis.nameA} or ${axis.nameB}`, guess, picked, sure,
       clues: [...clues].sort((x, y) => y.w * Math.abs(y.v) - x.w * Math.abs(x.v)).map(c => ({ text: c.text, side: c.v < 0 ? axis.a : axis.b })) }
   })
   // One question at a time, about the letter Bloom knows least. None once every
   // letter is a pick or at least a lean.
   const once = (x) => QUESTIONS.filter(q => q.axis === x.id && answers[q.id]).length === 1
-  const open = axes.filter(x => !x.picked && (!x.letter || Math.abs(x.lean) < 0.3 || once(x))).sort((x, y) => Math.abs(x.lean) - Math.abs(y.lean))
+  const open = axes.filter(x => !x.picked && !x.left && (!x.letter || Math.abs(x.lean) < 0.3 || once(x))).sort((x, y) => Math.abs(x.lean) - Math.abs(y.lean))
   let question = null
   for (const x of open) { question = QUESTIONS.find(q => q.axis === x.id && !answers[q.id]) || null; if (question) break }
   return { letters: axes.map(x => x.letter || '?').join(''), known: axes.filter(x => x.letter).length, axes, question,
     // A type found in their writing might be a quote, so it's only asked about.
-    mentioned: said && !answers.stated && !axes.some(x => x.picked) ? said : '' }
+    mentioned: said && !answers.stated && !axes.some(x => x.picked || x.left) ? said : '' }
 }
 
 // ── Everything else ───────────────────────────────────────────

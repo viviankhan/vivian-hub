@@ -114,7 +114,7 @@ export function moodLinks(points = [], factors = []) {
     out.push({
       id: `link-${f.id}`, level: 4, factor: f.id, sure, n: yes.length + no.length,
       basis: `${yes.length} mood${yes.length === 1 ? '' : 's'} on ${days} days, against ${no.length}`,
-      text: `Moods you logged ${f.when} average ${a.toFixed(1)} of 5. Moods at other times average ${b.toFixed(1)}.`,
+      text: `You rated your mood ${a.toFixed(1)}/5 on average ${f.when}, compared with ${b.toFixed(1)}/5 at other times.`,
       withMean: a, withoutMean: b, diff, nWith: yes.length, nWithout: no.length, days,
     })
   }

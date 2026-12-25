@@ -192,7 +192,7 @@ export default function FoodLog({ entries = {}, initial = null, defaultSlot = 's
   return <div className="mind-scrim">
     <div className="mind-sheet" role="dialog" aria-label="Food log" style={{ maxHeight:'88dvh', overflowY:'auto', fontSize:14, lineHeight:1.5 }}>
       <div className="mind-kicker">Meals</div><div className="mind-title">{initial?.id === draft.id && draft.eatenAt == null ? (initial.foodNameMissing ? 'What did you eat?' : `Did you eat ${initial.food}?`) : 'Food log'}</div>
-      <p className="mind-sub">A photo doesn’t count as eating. Enter what you ate, and when.</p>
+      <p className="mind-sub">Add what you ate and when. A photo on its own doesn’t count as eating.</p>
       <details style={space}><summary>Add a food photo</summary><div style={{ display:'flex', gap:8, flexWrap:'wrap', marginTop:6 }}>
         <button type="button" style={small} disabled={!!phase || cameraOpen} onClick={openCamera}>Open food camera</button>
         <button type="button" style={small} disabled={!!phase || cameraOpen} onClick={() => foodInput.current?.click()}>Choose food photo</button>

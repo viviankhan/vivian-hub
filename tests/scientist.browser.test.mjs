@@ -93,13 +93,13 @@ const said = await open(page, 'portrait-said')
 await said.locator('details summary').first().click()
 const quote = said.getByText('I want more freedom in how I spend my days.')
 ok('and open with a tap', await quote.isVisible())
-await said.getByRole('button', { name: /Not me/ }).first().click(); await page.waitForTimeout(300)
-ok('“Not me” hides a line', await page.getByTestId('portrait-said').count() === 0)
-await lead.getByRole('button', { name: 'Not me' }).click(); await page.waitForTimeout(400)
-ok('“Not me” on the lead moves on to something else', !/you rated your mood 5\/5/.test(await lead.innerText()), await lead.innerText())
+await said.getByRole('button', { name: 'Hide this' }).first().click(); await page.waitForTimeout(300)
+ok('“Hide this” hides a line', await page.getByTestId('portrait-said').count() === 0)
+await lead.getByRole('button', { name: 'This is wrong' }).click(); await page.waitForTimeout(400)
+ok('“This is wrong” on the lead moves on to something else', !/you rated your mood 5\/5/.test(await lead.innerText()), await lead.innerText())
 await openYou(page)
 const after = await saved(page)
-ok('patterns are unchanged by a mark and a reload; the marks are kept', JSON.stringify(after.theories) === JSON.stringify(first.theories) && Object.values(after.feedback || {}).filter(v => v === 'no').length === 2, JSON.stringify(after.feedback))
+ok('patterns are unchanged by a mark and a reload; the marks are kept', JSON.stringify(after.theories) === JSON.stringify(first.theories) && Object.values(after.feedback || {}).filter(v => v === 'no' || v === 'hide').length === 2, JSON.stringify(after.feedback))
 ok('still hidden after the reload, and still one lead', !/you rated your mood 5\/5/.test(await lead.innerText()) && await lead.count() === 1)
 const hidden = await open(page, 'portrait-hidden')
 ok('hidden things are listed', /mood tends to be better on days you log exercise/i.test(await hidden.innerText()) && /I want more freedom/.test(await hidden.innerText()))
@@ -115,8 +115,8 @@ ok('and one about anything else, showing one answer at a time', await page.locat
 const gapLead = await start(390, 844, { time_logs: [], wellness_episodes: [], wellness_checkins: [1, 2, 3, 4].map(i => ({ id: 'g' + i, date: `2026-12-1${i}`, mood: 3, emotions: [], photos: [], note: 'My body and health are on my mind.', ts: new Date(2026, 11, 10 + i, 12).toISOString() })) })
 const gl = gapLead.getByTestId('portrait-lead')
 const was = await gl.locator('h2').innerText()
-await gl.getByRole('button', { name: 'Not me' }).click(); await gapLead.waitForTimeout(400); await openYou(gapLead)
-ok('a theme marked “Not me” never comes back as the lead', /body/i.test(was) && await gl.locator('h2').innerText() !== was, was + ' → ' + await gl.locator('h2').innerText())
+await gl.getByRole('button', { name: 'Hide this' }).click(); await gapLead.waitForTimeout(400); await openYou(gapLead)
+ok('a theme you hid never comes back as the lead', /body/i.test(was) && await gl.locator('h2').innerText() !== was, was + ' → ' + await gl.locator('h2').innerText())
 await gapLead.context().close()
 
 for (const [w, h] of [[320, 640], [390, 844], [430, 932]]) {
@@ -151,7 +151,7 @@ await Promise.all([[320, 640], [390, 844], [430, 932]].map(async ([w, h]) => {
   for (const [name, extra] of Object.entries(leads)) {
     const p = await start(w, h, extra), l = p.getByTestId('portrait-lead'), t = await l.innerText()
     const gap = await p.evaluate(() => Math.round(document.querySelector('.bottom-nav').getBoundingClientRect().top - document.querySelector('[data-testid="study-ask-input"]').getBoundingClientRect().bottom))
-    const title = { held: /This keeps showing up\s+Your mood tends to be better on days you log exercise/, legacy: /This keeps showing up\s+Your mood tends to be better/, joined: /You’ve been on your phone more this week/, long: /The day after you log something about .+, your mood tends to be better/ }[name]
+    const title = { held: /This keeps showing up\s+Your mood tends to be better on days you log exercise/, legacy: /This keeps showing up\s+Your mood tends to be better/, joined: /You’ve recorded more phone time this week/, long: /The day after your logs mention independence or personal choices, your mood tends to be better/ }[name]
     ok(`${w}px, ${name} lead: right title, and the question box is on the first screen (${gap}px to spare)`, title.test(t) && gap >= 0, t)
     await shot(p, `lead-${w}-${name}`, false)
     await l.getByText('See the days', { exact: true }).click()

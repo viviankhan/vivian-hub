@@ -5448,7 +5448,7 @@ export default function Today({ workDaysOff = {}, workOffAsk = null, putWorkBack
         )
       })()}
       <WorkOffNote now={isToday} key={dateKey} day={workDaysOff[dateKey]} date={dateKey} onPutBack={putWorkBack} addVacation={addVacation} />
-      {isToday && <WorkOffAsk ask={workOffAsk} today={dateKey} onNo={putWorkBack} onUnsure={workUnsure} addVacation={addVacation} />}
+      {isToday && <WorkOffAsk ask={workDaysOff[dateKey]?.maybe && !workDaysOff[dateKey].putBack ? null : workOffAsk} today={dateKey} onNo={putWorkBack} onUnsure={workUnsure} addVacation={addVacation} />}
       {isToday && locationSlot}
       {showBusEvening && (
         <section data-testid="bus-evening" style={{ margin:'10px 0 12px', padding:'12px 14px', borderRadius:16, background:'var(--card, white)', border:'1px solid var(--border)', boxShadow:'0 4px 14px rgba(60,72,88,.05)' }}>

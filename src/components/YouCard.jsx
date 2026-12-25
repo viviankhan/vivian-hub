@@ -8,6 +8,7 @@
 // ─────────────────────────────────────────────────────────────
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { dbGet, dbSet } from '../lib/storage.js'
+import { putAway } from '../lib/scientist.js'
 import { tasteOf, withChoice, noteSeen, FORMS, FORM_NAMES } from '../lib/taste.js'
 
 const KEY = 'you_seen'
@@ -92,6 +93,7 @@ function TypeView({ type, told, onTell, onAway }) {
         {axis.clues.length ? <ul>{axis.clues.map(c => <li key={c.text}>{c.text} <span className="you-side">{c.side}</span></li>)}</ul> : <p className="you-quiet">Nothing recorded points either way yet.</p>}
         <div className="study-marks" role="group" aria-label="Correct this letter">
           {[axis.a, axis.b].map(l => <button key={l} type="button" className={picks[axis.id] === l ? 'on' : ''} aria-pressed={picks[axis.id] === l} onClick={() => pick(axis, l)}>I’m {l === 'T' || l === 'J' || l === 'P' ? 'a' : 'an'} {l}</button>)}
+          <button type="button" className={axis.left ? 'on' : ''} aria-pressed={!!axis.left} onClick={() => pick(axis, 'open')}>Leave open</button>
         </div>
       </div>
     ) : <p className="you-quiet">Optional. These are your answers and tentative preferences, not a personality test. Tap a letter to see more, or to choose it yourself.</p>}
@@ -123,7 +125,7 @@ export default function YouCard({ profile, told, onTell, fb, mark, texts, checki
   form.current = taste.form
   const choose = (v) => { flush(); onTell({ ...told, form: v === 'auto' ? undefined : v }) }
   const sections = [...taste.order, ...parts.filter(p => !taste.order.includes(p))].map(id => profile.sections.find(s => s.id === id)).filter(Boolean)
-    .map(s => ({ ...s, all: s.lines, lines: s.lines.filter(l => fb[l.id] !== 'no'), hidden: s.lines.filter(l => fb[l.id] === 'no').length }))
+    .map(s => ({ ...s, all: s.lines, lines: s.lines.filter(l => !putAway(fb, l.id)), hidden: s.lines.filter(l => putAway(fb, l.id)).length }))
   const type = <TypeView type={profile.type} told={told} onTell={onTell} onAway={() => onTell({ ...told, type: 'off' })} />
   const part = (s) => (
     <details key={s.id} className="you-part" data-testid={'who-' + s.id} onToggle={e => { if (e.currentTarget.open && e.target === e.currentTarget) opened(s.id) }}>
@@ -131,9 +133,10 @@ export default function YouCard({ profile, told, onTell, fb, mark, texts, checki
       {s.lines.map((l, i) => <div key={l.id} className="you-part-line">
         {(i > 0 || (taste.form !== 'words' && l.id !== 'me:today')) && <p>{l.text}</p>}
         <p className="you-quiet">{l.basis}</p>
-        <button type="button" className="you-not" onClick={() => mark(l.id, 'no')} aria-label={`Not me: ${l.text}`}>Not me</button>
+        <span className="you-nots"><button type="button" className="you-not" onClick={() => mark(l.id, 'no')} aria-label={`This is wrong: ${l.text}`}>This is wrong</button>
+          <button type="button" className="you-not" onClick={() => mark(l.id, 'hide')} aria-label={`Hide this: ${l.text}`}>Hide this</button></span>
       </div>)}
-      {s.hidden > 0 && <button type="button" className="you-not" onClick={() => s.all.forEach(l => { if (fb[l.id] === 'no') mark(l.id, 'no') })}>Put back {s.hidden} hidden</button>}
+      {s.hidden > 0 && <button type="button" className="you-not" onClick={() => s.all.forEach(l => { if (putAway(fb, l.id)) mark(l.id, fb[l.id]) })}>Put back {s.hidden} hidden</button>}
     </details>
   )
   return (

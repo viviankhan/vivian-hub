@@ -33,7 +33,7 @@ assert.ok(ai, 'a link once both sides have moods')
 assert.equal(ai.withMean, 2); assert.equal(ai.withoutMean, 4)
 assert.equal(ai.nWithout, 5, 'the November moods, and the first morning, are before Bloom could see the apps')
 assert.equal(ai.sure, 'early pattern')
-assert.equal(ai.text, 'Moods you logged within 3 hours after a Claude or ChatGPT sitting of an hour or more average 2.0 of 5. Moods at other times average 4.0.')
+assert.equal(ai.text, 'You rated your mood 2.0/5 on average within 3 hours after a Claude or ChatGPT sitting of an hour or more, compared with 4.0/5 at other times.')
 assert.equal(ai.level, 4)
 for (const l of L) assert.doesNotMatch(l.text, /\b(because|causes?|should|proud|allowed|deserve)\b/i, 'says what was recorded, not why')
 

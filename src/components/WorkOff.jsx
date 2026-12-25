@@ -20,11 +20,22 @@ export function WorkOffNote({ day, date, now, onPutBack, addVacation }) {
   const remote = day.mode === 'remote', told = day.why === 'told'
   const say = (label) => addVacation({ id: newId(), label, startDate: date, endDate: date })
   const where = day.place ? `at ${day.place}` : day.away ? 'far from work' : 'away from work'
+  if (day.maybe) return (
+    <section className="work-off" data-testid="work-off">
+      <p><strong>Possible day off{day.label === 'Away' ? '' : `: ${day.label}`}.</strong> Your phone was {where} during the recorded part of the workday. I haven’t confirmed whether you worked remotely. Work is off your schedule for now.</p>
+      <div className="work-off-actions">
+        {addVacation && <button type="button" onClick={() => say(day.label === 'Away' ? 'Time off' : day.label)}>Day off</button>}
+        {addVacation && <button type="button" onClick={() => say(REMOTELY)}>Working remotely</button>}
+        <button type="button" onClick={() => onPutBack({ [date]: day.ids })}>At work</button>
+      </div>
+    </section>
+  )
   return (
     <section className="work-off" data-testid="work-off">
       <p><strong>{told ? (remote ? 'You marked this as remote work.' : 'You marked this day off.') : remote ? 'Logged as a remote workday.' : 'Logged as a day off.'}</strong>
         {remote ? ' The commute is off and Work stays.' : ` Work is off your schedule ${now ? 'for today' : 'that day'}.`}
         {!remote && day.label !== 'Time off' && ` ${day.label}.`}
+        {day.near && ` Your phone was near work ${now ? 'today' : 'that day'}.`}
         {!told && ` Your phone was ${where} for the part of the workday recorded${remote ? (day.by === 'logged' ? ', and you logged work' : ', and you used work apps about as much as on a day at work') : ''}.`}</p>
       <div className="work-off-actions">
         {addVacation && <button type="button" onClick={() => say(remote ? 'Time off' : REMOTELY)}>{remote ? 'I was off' : 'I worked remotely'}</button>}

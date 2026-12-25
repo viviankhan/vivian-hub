@@ -83,33 +83,34 @@ const DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', '
 
 export function findings(records) {
   const R = records || [], out = []
-  const add = (id, level, text, n, strong = true) => out.push({ id, level, text, n, basis: `${n} day${n === 1 ? '' : 's'}`, sure: sureness(n, strong) })
+  // note: what the number is and isn't, shown under it.
+  const add = (id, level, text, n, strong = true, note = '') => out.push({ id, level, text, note, n, basis: `${n} day${n === 1 ? '' : 's'}`, sure: sureness(n, strong) })
   const col = (k, rows = R) => rows.map(r => r[k]).filter(has)
 
   // ── Level 1: the plain shape of a day (3+ days) ──
   const wakes = col('wake')
-  if (wakes.length >= 3) add('wake', 1, `You are first on your phone around ${clock(median(wakes))}. The middle half of your mornings fall between ${clock(quart(wakes, 0.25))} and ${clock(quart(wakes, 0.75))}.`, wakes.length)
+  if (wakes.length >= 3) add('wake', 1, `Your first recorded phone activity is usually around ${clock(median(wakes))}. Half the mornings in your records fall between ${clock(quart(wakes, 0.25))} and ${clock(quart(wakes, 0.75))}.`, wakes.length)
   const beds = col('bed')
-  if (beds.length >= 3) add('bed', 1, `Your phone goes down for the night around ${clock(median(beds))}.`, beds.length)
+  if (beds.length >= 3) add('bed', 1, `Your phone usually goes quiet for the night around ${clock(median(beds))}.`, beds.length)
   const both = R.filter(r => has(r.wake)).map((r, i, a) => { const prev = R[R.indexOf(r) - 1]; return prev && has(prev.bed) && dayStart(r.date) - dayStart(prev.date) === DAY ? r.wake + 1440 - prev.bed : null }).filter(has).filter(x => x > 120 && x < 960)
-  if (both.length >= 3) add('sleep', 1, `Between putting the phone down and picking it up again you get about ${dur(median(both))}. That is the most sleep you could be getting, not a measure of it.`, both.length)
+  if (both.length >= 3) add('sleep', 1, `Your phone tends to be quiet for about ${dur(median(both))} overnight.`, both.length, true, 'That’s the gap between the last and first recorded phone activity, not the amount of sleep you got.')
   const phones = col('phone')
-  if (phones.length >= 3) add('phone', 1, `A typical day has about ${dur(median(phones))} on the phone in the apps Bloom can see.`, phones.length)
+  if (phones.length >= 3) add('phone', 1, `There’s usually about ${dur(median(phones))} of recorded phone time in your day.`, phones.length, true, 'That’s only time in the apps Bloom can see.')
   const moods = col('mood')
-  if (moods.length >= 3) add('mood', 1, `Your logged mood averages ${mean(moods).toFixed(1)} of 5, and moves between ${Math.min(...moods).toFixed(1)} and ${Math.max(...moods).toFixed(1)} from day to day.`, moods.length)
+  if (moods.length >= 3) add('mood', 1, moods.length < 5 ? `Your ${moods.length} recent mood ratings averaged ${mean(moods).toFixed(1)}/5.` : `Your mood ratings have averaged ${mean(moods).toFixed(1)}/5 lately, ranging from ${Math.min(...moods).toFixed(1)} to ${Math.max(...moods).toFixed(1)} across the days you checked in.`, moods.length)
   const arr = col('arrive')
-  if (arr.length >= 3) add('arrive', 1, `You reach work around ${clock(median(arr))}, give or take ${dur((quart(arr, 0.75) - quart(arr, 0.25)) / 2 || 5)}.`, arr.length)
+  if (arr.length >= 3) add('arrive', 1, `Your workplace check-ins usually begin around ${clock(median(arr))}.`, arr.length, true, `Recorded arrivals have tended to be within about ${dur((quart(arr, 0.75) - quart(arr, 0.25)) / 2 || 5)} of that.`)
 
   // ── Level 2: differences inside the week and the day (7+ days) ──
   if (R.length >= 7) {
     const wd = col('wake', R.filter(r => !r.weekend)), we = col('wake', R.filter(r => r.weekend))
-    if (wd.length >= 3 && we.length >= 2 && Math.abs(median(we) - median(wd)) >= 30) add('wake-week', 2, `On weekends you get up about ${dur(Math.abs(median(we) - median(wd)))} ${median(we) > median(wd) ? 'later' : 'earlier'} than on weekdays (${clock(median(we))} against ${clock(median(wd))}).`, wd.length + we.length, Math.abs(median(we) - median(wd)) >= 60)
+    if (wd.length >= 3 && we.length >= 2 && Math.abs(median(we) - median(wd)) >= 30) add('wake-week', 2, `Your first recorded phone activity is usually about ${dur(Math.abs(median(we) - median(wd)))} ${median(we) > median(wd) ? 'later' : 'earlier'} on weekends (${clock(median(we))}) than weekdays (${clock(median(wd))}).`, wd.length + we.length, Math.abs(median(we) - median(wd)) >= 60)
     const all = R.flatMap(r => r.moods)
     const part = (lo, hi) => all.filter(m => m.hour >= lo && m.hour < hi).map(m => m.v)
     const parts = [['mornings', part(5, 12)], ['afternoons', part(12, 18)], ['evenings', part(18, 24)]].filter(p => p[1].length >= 3)
     if (parts.length >= 2) {
       const lo = [...parts].sort((a, b) => mean(a[1]) - mean(b[1]))[0], hi = [...parts].sort((a, b) => mean(b[1]) - mean(a[1]))[0]
-      if (mean(hi[1]) - mean(lo[1]) >= 0.5) add('mood-time', 2, `Your mood is lowest in the ${lo[0]} (${mean(lo[1]).toFixed(1)}) and highest in the ${hi[0]} (${mean(hi[1]).toFixed(1)}), going by when you check in.`, all.length ? new Set(R.filter(r => r.moods.length).map(r => r.date)).size : 0, mean(hi[1]) - mean(lo[1]) >= 1)
+      if (mean(hi[1]) - mean(lo[1]) >= 0.5) add('mood-time', 2, `You tend to give your ${hi[0]} the highest mood ratings and your ${lo[0]} the lowest.`, all.length ? new Set(R.filter(r => r.moods.length).map(r => r.date)).size : 0, mean(hi[1]) - mean(lo[1]) >= 1, `${mean(hi[1]).toFixed(1)}/5 across ${hi[1].length} check-ins, compared with ${mean(lo[1]).toFixed(1)}/5 across ${lo[1].length}.`)
     }
   }
 
@@ -117,15 +118,15 @@ export function findings(records) {
   if (R.length >= 14) {
     const pairs = []
     for (let i = 1; i < R.length; i++) if (dayStart(R[i].date) - dayStart(R[i - 1].date) === DAY) pairs.push([R[i - 1], R[i]])
-    const cmp = (id, test, pick, say, min = 0.4) => {
+    const cmp = (id, test, pick, say, min = 0.4, note = '') => {
       const yes = pairs.filter(([a, b]) => test(a) === true && has(pick(b))).map(([, b]) => pick(b))
       const no = pairs.filter(([a, b]) => test(a) === false && has(pick(b))).map(([, b]) => pick(b))
-      if (yes.length >= 3 && no.length >= 3 && Math.abs(mean(yes) - mean(no)) >= min) add(id, 3, say(mean(yes), mean(no), yes.length, no.length), yes.length + no.length, yes.length >= 5 && Math.abs(mean(yes) - mean(no)) >= min * 2)
+      if (yes.length >= 3 && no.length >= 3 && Math.abs(mean(yes) - mean(no)) >= min) add(id, 3, say(mean(yes), mean(no), yes.length, no.length), yes.length + no.length, yes.length >= 5 && Math.abs(mean(yes) - mean(no)) >= min * 2, note)
     }
-    cmp('night-mood', a => (has(a.bed) ? a.bed >= 24 * 60 + 30 : null), b => b.mood, (y, n) => `After a night your phone was still going past 12:30 AM, the next day's mood averages ${y.toFixed(1)}; after an earlier night, ${n.toFixed(1)}.`)
-    cmp('night-wake', a => (has(a.bed) ? a.bed >= 24 * 60 + 30 : null), b => b.wake, (y, n) => `A late night moves the next morning: you are up around ${clock(y)} after one, ${clock(n)} otherwise.`, 30)
-    cmp('low-phone', a => (has(a.mood) ? a.mood <= 2.5 : null), b => b.phone, (y, n) => `The day after a low mood you spend ${dur(y)} on your phone, against ${dur(n)} after other days.`, 30)
-    cmp('mood-holds', a => (has(a.mood) ? a.mood <= 2.5 : null), b => b.mood, (y, n) => `A low day tends to be followed by another: the day after one averages ${y.toFixed(1)}, against ${n.toFixed(1)} after better days.`, 0.5)
+    cmp('night-mood', a => (has(a.bed) ? a.bed >= 24 * 60 + 30 : null), b => b.mood, (y, n) => `After nights when your phone was still active past 12:30 AM, you rated your mood ${y.toFixed(1)}/5 on average the next day, compared with ${n.toFixed(1)}/5 after earlier nights.`)
+    cmp('night-wake', a => (has(a.bed) ? a.bed >= 24 * 60 + 30 : null), b => b.wake, (y, n) => `After nights your phone was active past 12:30 AM, your first recorded phone activity the next day tended to be around ${clock(y)}, compared with ${clock(n)} after earlier nights.`, 30)
+    cmp('low-phone', a => (has(a.mood) ? a.mood <= 2.5 : null), b => b.phone, (y, n) => `You recorded about ${dur(y)} of phone time the day after a low mood rating, compared with ${dur(n)} after other days.`, 30, 'Low means a day averaging 2.5/5 or less.')
+    cmp('mood-holds', a => (has(a.mood) ? a.mood <= 2.5 : null), b => b.mood, (y, n) => `After a day you rated 2.5/5 or lower, your next day’s mood averaged ${y.toFixed(1)}/5, compared with ${n.toFixed(1)}/5 after the other days.`, 0.5)
   }
   return out
 }
@@ -133,27 +134,42 @@ export function findings(records) {
 // What more recording will open up, so the page can say what it is waiting for.
 export function locked(records) {
   const n = (records || []).length, out = []
-  if (n < 3) out.push({ text: 'The plain shape of your days: when you get up, phone time, mood', need: 3 - n })
-  if (n < 7) out.push({ text: 'Weekdays against weekends, the time of day your mood dips', need: 7 - n })
-  if (n < 14) out.push({ text: 'What follows what: how a late night changes the next day, whether a low day brings another', need: 14 - n })
+  if (n < 3) out.push({ text: 'I’d like to understand how your mornings, phone time and mood fit together.', need: 3 - n })
+  if (n < 7) out.push({ text: 'I’m looking for differences between weekdays and weekends.', need: 7 - n })
+  if (n < 14) out.push({ text: 'I’m still learning what tends to follow a late night or a low day.', need: 14 - n })
   return out
 }
 
 // What Bloom expects of `forDate`, from every day before it.
-export function predict(records, forDate) {
+//   notIn: you are off or working remotely that day, so no arrival is guessed.
+export function predict(records, forDate, { notIn = false } = {}) {
   const R = (records || []).filter(r => r.date < forDate), out = []
   if (R.length < 3) return out
   const d = new Date(forDate + 'T12:00:00'), weekend = [0, 6].includes(d.getDay())
-  const like = R.filter(r => r.weekend === weekend), pool = (k) => { const a = like.map(r => r[k]).filter(has); return a.length >= 3 ? a : R.map(r => r[k]).filter(has) }
-  const basis = (a) => `from ${a.length} ${like.length >= 3 ? (weekend ? 'weekend' : 'week') : ''}day${a.length === 1 ? '' : 's'}`.replace('  ', ' ')
-  const range = (id, kind, a, pad, say) => { if (a.length < 3) return; const lo = quart(a, 0.25) - pad, hi = quart(a, 0.75) + pad; out.push({ id: `${forDate}:${id}`, kind: id, forDate, lo: Math.round(lo), hi: Math.round(hi), text: say(lo, hi), basis: basis(a) }) }
-  range('wake', 'time', pool('wake'), 15, (lo, hi) => `You will first pick up your phone between ${clock(lo)} and ${clock(hi)}.`)
-  range('phone', 'mins', pool('phone'), 15, (lo, hi) => `You will spend between ${dur(Math.max(0, lo))} and ${dur(hi)} on your phone.`)
-  range('arrive', 'time', weekend ? [] : pool('arrive'), 10, (lo, hi) => `You will reach work between ${clock(lo)} and ${clock(hi)}.`)
+  // The days a guess is made from: the same kind of day where at least 3 have
+  // this recorded, otherwise all of them. What it says it rests on is counted
+  // from the same days (ChatGPT, comms #52).
+  const NONE = { a: [], of: '' }, WHAT = { wake: 'a first phone use', phone: 'phone time', arrive: 'an arrival' }
+  const pool = (k) => {
+    const like = R.filter(r => r.weekend === weekend).map(r => r[k]).filter(has), all = R.map(r => r[k]).filter(has)
+    return like.length >= 3 ? { a: like, of: `Based on ${like.length} comparable ${weekend ? 'weekend days' : 'weekdays'} with ${WHAT[k]} recorded.` } : { a: all, of: `Based on ${all.length} days with ${WHAT[k]} recorded.` }
+  }
+  const range = (id, kind, { a, of }, pad, say) => { if (a.length < 3) return; const lo = quart(a, 0.25) - pad, hi = quart(a, 0.75) + pad; out.push({ id: `${forDate}:${id}`, kind: id, forDate, lo: Math.round(lo), hi: Math.round(hi), text: say(lo, hi), basis: of }) }
+  range('wake', 'time', pool('wake'), 15, (lo, hi) => `My guess is your first recorded phone activity will be between ${clock(lo)} and ${clock(hi)} tomorrow.`)
+  range('phone', 'mins', pool('phone'), 15, (lo, hi) => `You might record somewhere between ${dur(Math.max(0, lo))} and ${dur(hi)} of phone time tomorrow.`)
+  range('arrive', 'time', weekend || notIn ? NONE : pool('arrive'), 10, (lo, hi) => `If you’re going in tomorrow, I’d expect your first workplace check-in between ${clock(lo)} and ${clock(hi)}.`)
   // Mood: yesterday's, pulled halfway back toward your usual.
   const moods = R.map(r => r.mood).filter(has), last = [...R].reverse().find(r => has(r.mood))
-  if (moods.length >= 3 && last) { const c = (last.mood + mean(moods)) / 2; out.push({ id: `${forDate}:mood`, kind: 'mood', forDate, lo: Math.round((c - 0.8) * 10) / 10, hi: Math.round((c + 0.8) * 10) / 10, text: `If you log a mood, it will average between ${Math.max(1, c - 0.8).toFixed(1)} and ${Math.min(5, c + 0.8).toFixed(1)}.`, basis: `from your last mood (${last.mood.toFixed(1)}) and your usual (${mean(moods).toFixed(1)})` }) }
+  if (moods.length >= 3 && last) { const c = (last.mood + mean(moods)) / 2; out.push({ id: `${forDate}:mood`, kind: 'mood', forDate, lo: Math.round((c - 0.8) * 10) / 10, hi: Math.round((c + 0.8) * 10) / 10, text: `If you check in tomorrow, I’d expect your average rating to land around ${Math.max(1, c - 0.8).toFixed(1)}–${Math.min(5, c + 0.8).toFixed(1)}/5, based on your recent ratings.`, basis: `Based on your most recent recorded rating (${last.mood.toFixed(1)}/5) and your usual average (${mean(moods).toFixed(1)}/5).` }) }
   return out
+}
+
+// A past guess beside what was recorded, in words.
+export function howItWent(p, rec) {
+  const v = p.kind === 'wake' ? rec?.wake : p.kind === 'phone' ? rec?.phone : p.kind === 'arrive' ? rec?.arrive : p.kind === 'mood' ? rec?.mood : null
+  const f = p.kind === 'phone' ? (x) => dur(Math.max(0, x)) : p.kind === 'mood' ? (x) => `${Math.min(5, Math.max(1, x)).toFixed(1)}/5` : clock
+  const what = { wake: 'First phone activity', phone: 'Phone time', arrive: 'Workplace check-in', mood: 'Mood' }[p.kind] || ''
+  return `${what}: I guessed ${f(p.lo)} to ${f(p.hi)}. ${has(v) ? `You recorded ${f(v)}.` : 'I couldn’t check this one.'}`
 }
 
 // Was it right? null when the day has not produced the thing being predicted.
@@ -168,14 +184,14 @@ export function score(p, rec) {
 // why. Each question comes from a finding (or from a finding you marked
 // "not me"), offers a few likely answers and room for your own, and is asked
 // once: what you say is kept beside the finding.
-//   answers: { questionId: { choice, text, at } }   feedback: { findingId: 'yes'|'no' }
+//   answers: { questionId: { choice, text, at } }   feedback: { findingId: 'yes'|'no'|'hide' }
 // → up to `max` unanswered questions, most specific first.
 export function questions(found, { feedback = {}, answers = {}, max = 2 } = {}) {
   const out = []
   const ask = (id, about, text, options) => { if (!(id in (answers || {}))) out.push({ id, about, text, options }) }
   for (const f of found || []) {
-    if (feedback[f.id] === 'no') { ask(`no:${f.id}`, f.id, `You said this isn’t you: “${f.text}” What is off about it?`, ['The numbers are wrong', 'It was an unusual stretch', 'True, but not the point']); continue }
-    if (f.id === 'mood-time') ask('q:mood-time', f.id, 'Your mood dips at one time of day more than others. What is it about that time?', ['Waking up itself', 'What is waiting for me', 'Being tired', 'Being alone', 'Not sure'])
+    if (feedback[f.id] === 'no') { ask(`no:${f.id}`, f.id, `You said this is wrong: “${f.text}” What is off about it?`, ['The numbers are wrong', 'It was an unusual stretch', 'True, but not the point']); continue }
+    if (f.id === 'mood-time') ask('q:mood-time', f.id, 'You tend to rate your mood lower at one time of day. What is it about that time?', ['Waking up itself', 'What is waiting for me', 'Being tired', 'Being alone', 'Not sure'])
     if (f.id === 'night-mood' || f.id === 'night-wake') ask('q:late', f.id, 'On the nights your phone is still going past 12:30, what is keeping you up?', ['Can’t switch my head off', 'Scrolling or watching', 'Working or studying', 'Talking to someone', 'Not tired'])
     if (f.id === 'mood-holds') ask('q:mood-holds', f.id, 'A low day tends to bring another. What usually ends a low stretch for you?', ['Sleep', 'Seeing people', 'Getting something done', 'It just lifts', 'Not sure'])
     if (f.id === 'wake') ask('q:wake', f.id, 'Is the first time you touch your phone when you actually wake up?', ['Yes, within minutes', 'No, I’m up a while first', 'No, I lie there a while first'])

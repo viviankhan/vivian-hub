@@ -9,13 +9,13 @@
 //                  spells, symptoms, and anything you have hidden
 //
 // Every pattern opens to the days behind it. Your marks sit beside a pattern:
-// "Not me" moves it to Hidden, where it can be put back. No mark changes a
+// "This is wrong" and "Hide this" move it to Hidden, where it can be put back. No mark changes a
 // count or a check. Your own words stay folded until you open them, because
 // some are hard to meet again without asking to.
 // ─────────────────────────────────────────────────────────────
 import { emotionMeta } from '../lib/wellness.js'
 import { fmtHours } from '../lib/insights.js'
-import { RULES } from '../lib/scientist.js'
+import { RULES, putAway } from '../lib/scientist.js'
 import { Stillwater, LastDays } from './YouLandscape.jsx'
 
 const day = (at) => new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
@@ -33,10 +33,11 @@ export function Fold({ title, count, testid, children }) {
   return <details className="you-fold" data-testid={testid}><summary><span>{title}</span>{count != null && <small>{count}</small>}</summary><div className="you-fold-in">{children}</div></details>
 }
 
-export function Marks({ id, fb, mark }) {
+export function Marks({ id, fb, mark, hide = true }) {
   return <span className="study-marks" role="group" aria-label="Your mark">
     <button type="button" className={fb[id] === 'yes' ? 'on' : ''} aria-pressed={fb[id] === 'yes'} onClick={() => mark(id, 'yes')}>Fits me</button>
-    <button type="button" className={fb[id] === 'no' ? 'on no' : ''} aria-pressed={fb[id] === 'no'} onClick={() => mark(id, 'no')}>Not me</button>
+    <button type="button" className={fb[id] === 'no' ? 'on no' : ''} aria-pressed={fb[id] === 'no'} onClick={() => mark(id, 'no')}>This is wrong</button>
+    {hide && <button type="button" onClick={() => mark(id, 'hide')}>Hide this</button>}
   </span>
 }
 
@@ -117,7 +118,7 @@ export function PortraitLead({ s, ready, since, recorded, fb, mark }) {
 
 export default function StudyPortrait({ s, fb, mark }) {
   if (!s) return null
-  const no = (id) => fb[id] === 'no'
+  const no = (id) => putAway(fb, id)
   const shown = s.theories.filter(t => !no(t.id) && t.id !== s.lead?.theory).sort((a, b) => (b.verdict === 'held') - (a.verdict === 'held') || a.p - b.p)
   const open = shown.filter(t => t.verdict !== 'dropped'), gone = shown.filter(t => t.verdict === 'dropped')
   const rest = s.changes.filter(c => !s.lead?.lines.includes(c.text))
@@ -136,7 +137,7 @@ export default function StudyPortrait({ s, fb, mark }) {
         {open.length === 0 && <p className="you-quiet">{s.lead?.theory ? 'No others right now.' : s.tried ? 'Nothing stands out just yet.' : 'I’ll get a clearer picture as you go about your days.'}</p>}
         {open.map(t => <Theory key={t.id} t={t} fb={fb} mark={mark} />)}
         {gone.length > 0 && <Fold title="What didn’t hold up" count={gone.length}>{gone.map(t => <Theory key={t.id} t={t} fb={fb} mark={mark} />)}</Fold>}
-        <p className="you-quiet">“Fits me” and “Not me” are your own notes. They don’t change the numbers.</p>
+        <p className="you-quiet">“This is wrong” and “Hide this” both put it away. Neither changes the numbers.</p>
       </Fold>
 
       {rest.length > 0 && <Fold title="What’s been different this week" count={rest.length} testid="portrait-changes">
@@ -160,7 +161,7 @@ export default function StudyPortrait({ s, fb, mark }) {
         {s.said.map(g => (
           <details key={g.id} className="you-evidence study-quotes">
             <summary>{g.name} · {g.lines.length}</summary>
-            {g.lines.slice(0, 12).map(l => <blockquote key={l.id}>{l.text}<cite>{day(l.at)}, {l.from}<button type="button" aria-label="Not me, hide this" onClick={() => mark(l.id, 'no')}>Not me</button></cite></blockquote>)}
+            {g.lines.slice(0, 12).map(l => <blockquote key={l.id}>{l.text}<cite>{day(l.at)}, {l.from}<button type="button" onClick={() => mark(l.id, 'hide')}>Hide this</button></cite></blockquote>)}
           </details>
         ))}
       </Fold>}
@@ -181,11 +182,12 @@ export default function StudyPortrait({ s, fb, mark }) {
       </Fold>}
 
       {s.body.length > 0 && <Fold title="How you’ve been feeling" count={s.body.length} testid="portrait-body">
+        <p className="you-quiet">These are the symptoms and ratings you logged, not a diagnosis.</p>
         {s.body.map(b => <div key={b.id} className="study-card"><p>{b.name}</p><div className="you-quiet">{[b.text, ...b.with].join(' ')}</div></div>)}
       </Fold>}
 
       {hidden.length > 0 && <Fold title="Hidden by you" count={hidden.length} testid="portrait-hidden">
-        {hidden.map(h => <div key={h.id} className="study-card"><div className="you-status">{h.note}</div><p>{h.text}</p><div className="study-meta"><span className="study-marks"><button type="button" onClick={() => mark(h.id, 'no')}>Put back</button></span></div></div>)}
+        {hidden.map(h => <div key={h.id} className="study-card"><div className="you-status">{fb[h.id] === 'no' ? 'You said this is wrong' : h.note}</div><p>{h.text}</p><div className="study-meta"><span className="study-marks"><button type="button" onClick={() => mark(h.id, fb[h.id])}>Put back</button></span></div></div>)}
       </Fold>}
     </div>
   )

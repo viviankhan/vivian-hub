@@ -29,7 +29,7 @@ eq('how long', ask('How much time with Jacob?').text, '3h 0m across 2 recorded t
 eq('when last, when first', [ask('When did I last take prednisone?').text, ask('when did I first mention prednisone').text], ['The last time “prednisone” appears is Tue, Dec 8: I took prednisone this morning. I think it’s helping.', 'The first time “prednisone” appears is Thu, Nov 12: started prednisone taper.'])
 eq('mood over a window', ask('How was my mood the last 3 days?').text, 'Your mood the last 3 days averaged 3.0 of 5 over 3 days with a check-in. Lowest 2.0 on Sun, Dec 6, highest 4.0 on Mon, Dec 7.')
 eq('a day', ask('What did I do yesterday?').text, 'Yesterday: first on your phone at 7:10 AM, 3h 20m on the phone, mood 4.0 of 5, 5 of 6 planned things done. 1 thing recorded that day.')
-eq('a pattern comes from the findings', ask('When do I usually wake up?').text, 'You are first on your phone around 7:40 AM. (early pattern, from 6 days)')
+eq('a pattern comes from the findings', ask('When do I usually wake up?').text, 'You are first on your phone around 7:40 AM. That’s from 6 days.')
 eq('it shows what the answer rests on', ask('jacob').rows.map(r => r.title), ['Jacob Ray Orientation', 'Jacob: continue the stain'])
 eq('nothing found says so; nothing asked explains itself', [ask('unicorns').text, /Ask about something you recorded/.test(ask('how many?').text)], ['Nothing recorded matches “unicorns”.', true])
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)

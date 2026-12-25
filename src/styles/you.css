@@ -115,6 +115,7 @@
 .you-part-first { display: block; font-size: 15px; line-height: 1.45; }
 .you-part-line { padding: 0 0 8px; }
 .you-part-line p { margin: 0 0 2px; font-size: 15px; line-height: 1.45; }
+.you-nots { display: flex; gap: 18px; }
 .you-not { min-height: 40px; padding: 0; border: 0; background: none; color: var(--leaf); font: 600 12.5px/1 'DM Sans', sans-serif; cursor: pointer; }
 .you-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; }
 .you-tile { min-width: 0; padding: 9px 10px; border-radius: 14px; background: var(--paper); border: 1px solid var(--edge); }

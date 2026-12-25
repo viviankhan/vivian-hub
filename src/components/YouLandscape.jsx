@@ -88,7 +88,7 @@ export function LastDays({ waves, strata, currents = null }) {
               ? <path key={k} className="current" d={`M${c - 6.5} 11c2.2-5 4.3-5 6.5 0s4.3 5 6.5 0`} />
               : currents.heard.includes(k) ? <circle key={k} className="unknown" cx={c} cy="11" r="1.2" /> : null })}
           </svg>
-          {r.mood && <p className="you-quiet">Logged mood averaged {one(r.mood.with.avg)} of 5 on {r.mood.with.days} of those days, and {one(r.mood.without.avg)} on {r.mood.without.days} days with other music.</p>}
+          {r.mood && <p className="you-quiet">On {r.mood.with.days} days with {r.name} and a mood entry, the average was {one(r.mood.with.avg)}/5, compared with {one(r.mood.without.avg)}/5 on {r.mood.without.days} days with other music recorded.</p>}
         </div>)}
         <p className="you-quiet">A dot is a day with other music recorded. A blank is a day with none recorded. Genres are what listeners tagged on MusicBrainz, known for {currents.known} of {currents.plays} plays. When a song has no tag, Bloom uses its album’s or artist’s.</p>
       </div>}

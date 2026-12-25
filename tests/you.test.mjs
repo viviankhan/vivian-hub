@@ -26,6 +26,7 @@ ok('two questions for each letter', AXES.every(a => QUESTIONS.filter(q => q.axis
   ok('a pick wins, and the clues stay visible', e.letter === 'E' && e.clues.length > 0, JSON.stringify(e))
 }
 ok('what someone writes about at work does not make a type (ChatGPT, comms #45)', T({ texts: Array.from({ length: 20 }, () => ({ at: now, text: 'Analyzed the data and evidence for my goals, it makes sense' })), planned: { of: 40, ahead: 4 } }).letters === '????')
+{ const t = T({ answers: { EI1: 'a', EI2: 'a' }, picks: { EI: 'open' } }); ok('a letter you left open stays open and isn’t asked about', ax(t, 'EI').letter === '' && ax(t, 'EI').sure === 'left open by you' && t.question?.axis !== 'EI') }
 ok('opposite answers stay open, whatever else leans (ChatGPT, comms #50)', ax(T({ answers: { EI1: 'a', EI2: 'b' }, texts: Array.from({ length: 20 }, () => ({ at: now, text: 'need alone time' })), table: Array.from({ length: 24 }, (_, i) => ({ date: key(i), people: i < 3 ? 1 : 0 })) }), 'EI').letter === '')
 ok('a few words are not enough to go on', ax(T({ texts: [{ at: now, text: 'I love this, sorry' }] }), 'TF').letter === '')
 { const t = T({ texts: [{ at: now, text: 'The character says "I am an ESTJ" in the dialogue.' }] })

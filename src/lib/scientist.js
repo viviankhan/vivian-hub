@@ -187,21 +187,33 @@ const short = (v) => String(Math.round(v * 10) / 10)
 //   other  the days it's compared with, after "on" or "after"
 // `logs` ones come from the same log as how much was logged, so a day you log
 // more would show both: those two are never compared.
+// Themes are found by words in what was logged, so these say it came up, not
+// that it was done or liked (ChatGPT, comms #52).
+const MENTIONS = {
+  helping: ['helping or caring for others came up in your logs', 'your logs mention helping or caring for others'],
+  learning: ['learning or science came up in your logs', 'your logs mention learning or science'],
+  making: ['creative work came up in your logs', 'your logs mention creative work'],
+  freedom: ['your logs mentioned independence or personal choices', 'your logs mention independence or personal choices'],
+  fairness: ['fairness or respect came up in your logs', 'your logs mention fairness or respect'],
+  achieve: ['goals or accomplishments came up in your logs', 'your logs mention goals or accomplishments'],
+  fun: ['your activity records mentioned leisure or recreation', 'your logs include a bit of leisure'],
+  spirit: ['faith or meaning came up in your logs', 'your logs mention faith or meaning'],
+}
 const DRIVERS = [
   { key: 'bed', cut: true, lags: [1], fmt: clock, did: 'your phone was in use past {t}', do: 'your phone stays in use past {t}', other: 'nights it stopped earlier' },
   { key: 'phone', cut: true, lags: [1], fmt: dur, did: 'you had more than {t} of recorded phone time', do: 'you have more than {t} of phone time', other: 'days with less' },
   { key: 'video', cut: true, lags: [1], fmt: dur, did: 'you had more than {t} of recorded video', do: 'you watch more than {t} of video', other: 'days with less' },
   { key: 'quiet', cut: true, lags: [0], fmt: dur, did: 'your phone had been quiet overnight for more than {t}', do: 'your phone has been quiet overnight for more than {t}', other: 'days after shorter stretches' },
   { key: 'wake', cut: true, lags: [0], fmt: clock, did: 'your first recorded phone use was after {t}', do: 'your first phone use is after {t}', other: 'days it was earlier' },
-  { key: 'work', cut: true, lags: [0, 1], fmt: dur, did: 'your phone was at work for more than {t}', do: 'your phone is at work for more than {t}', other: 'days it was there less' },
+  { key: 'work', cut: true, lags: [0, 1], fmt: dur, did: 'your phone was recorded at work for more than {t}', do: 'your phone is recorded at work for more than {t}', other: 'days it was there less' },
   { key: 'done', cut: true, lags: [0, 1], fmt: v => `${Math.floor(v)}`, did: 'you finished or logged more than {t} things', do: 'you finish or log more than {t} things', other: 'days with {t} or fewer' },
   ...['mood', 'energy'].map(key => ({ key, cut: true, lags: [1], fmt: v => short(v), did: `you rated your ${key} above {t}/5`, do: `you rate your ${key} above {t}/5`, other: 'days you rated it {t}/5 or lower' })),
   ...['breakfast', 'lunch'].map(m => ({ key: 'meal:' + m, logs: true, lags: [0, 1], did: `you recorded ${m}`, do: `you record ${m}`, other: `days you used Bloom and didn’t record ${m}` })),
   { key: 'moved', logs: true, lags: [0, 1], did: 'you logged exercise', do: 'you log exercise', other: 'other days you logged something' },
-  { key: 'people', logs: true, lags: [0, 1], did: 'you logged something with someone', do: 'you log something with someone', other: 'other days you logged something' },
+  { key: 'people', logs: true, lags: [0, 1], did: 'someone was named in what you logged', do: 'someone is mentioned in your activity records', other: 'other days you logged something' },
   { key: 'wrote', logs: true, lags: [0, 1], did: 'you wrote in your thought journal', do: 'you write in your thought journal', other: 'days with no entry' },
   { key: 'dose', logs: true, lags: [0, 1], did: 'you marked a dose skipped', do: 'you mark a dose skipped', other: 'days you didn’t' },
-  ...THEMES.filter(t => !['people', 'body'].includes(t.id)).map(t => ({ key: 'did:' + t.id, logs: true, lags: [0, 1], did: `you logged something about “${t.name.toLowerCase()}”`, do: `you log something about “${t.name.toLowerCase()}”`, other: 'other days you logged something' })),
+  ...THEMES.filter(t => !['people', 'body'].includes(t.id)).map(t => ({ key: 'did:' + t.id, logs: true, lags: [0, 1], did: MENTIONS[t.id]?.[0] || `your activity records mentioned ${t.name.toLowerCase()}`, do: MENTIONS[t.id]?.[1] || `your activity records mention ${t.name.toLowerCase()}`, other: 'other days you logged something' })),
 ]
 const genreDriver = (key) => ({ key, lags: [0, 1], did: `${key.slice(6)} showed up in your music`, do: `${key.slice(6)} shows up in your music`, other: 'days with other music' })
 const driversOf = (table) => [...DRIVERS, ...(table.genres || []).map(g => genreDriver('genre:' + g))]
@@ -394,11 +406,11 @@ export function evidenceFor(t, table) {
 // The last 7 finished days against the 4 weeks before them.
 const inWords = (mins) => dur(Math.round(mins / 5) * 5)
 const WATCH = [
-  { key: 'mood', min: 0.5, head: (a, b) => `Your mood’s been ${a > b ? 'better' : 'lower'} this week.`, say: (a, b) => `You rated it ${short(a)}/5 on average, compared with ${short(b)}/5 in the 4 weeks before.` },
-  { key: 'energy', min: 0.5, head: (a, b) => `Your energy’s been ${a > b ? 'higher' : 'lower'} this week.`, say: (a, b) => `You rated it ${short(a)}/5 on average, compared with ${short(b)}/5 in the 4 weeks before.` },
-  { key: 'bed', min: 40, head: (a, b) => `Your nights have been ending ${inWords(Math.abs(a - b))} ${a > b ? 'later' : 'earlier'} this week.`, say: (a, b) => `Your last recorded phone use was around ${clock(a)}, compared with ${clock(b)} in the 4 weeks before.` },
+  { key: 'mood', min: 0.5, head: (a, b) => `You’ve been rating your mood ${a > b ? 'higher' : 'lower'} this week.`, say: (a, b) => `You rated it ${short(a)}/5 on average, compared with ${short(b)}/5 in the 4 weeks before.` },
+  { key: 'energy', min: 0.5, head: (a, b) => `You’ve been rating your energy ${a > b ? 'higher' : 'lower'} this week.`, say: (a, b) => `You rated it ${short(a)}/5 on average, compared with ${short(b)}/5 in the 4 weeks before.` },
+  { key: 'bed', min: 40, head: (a, b) => `Your last recorded phone activity has been about ${inWords(Math.abs(a - b))} ${a > b ? 'later' : 'earlier'} this week.`, say: (a, b) => `Your last recorded phone use was around ${clock(a)}, compared with ${clock(b)} in the 4 weeks before.` },
   { key: 'wake', min: 40, head: (a, b) => `You’ve been starting ${inWords(Math.abs(a - b))} ${a > b ? 'later' : 'earlier'} this week.`, say: (a, b) => `Your first recorded phone use was around ${clock(a)}, compared with ${clock(b)} in the 4 weeks before.` },
-  { key: 'phone', min: 60, head: (a, b) => `You’ve been on your phone ${a > b ? 'more' : 'less'} this week.`, say: (a, b) => `About ${dur(a)} a day, compared with ${dur(b)} in the 4 weeks before.` },
+  { key: 'phone', min: 60, head: (a, b) => `You’ve recorded ${a > b ? 'more' : 'less'} phone time this week.`, say: (a, b) => `About ${dur(a)} a day, compared with ${dur(b)} in the 4 weeks before.` },
   { key: 'work', min: 90, head: (a, b) => `You’ve been at work ${a > b ? 'longer' : 'less'} this week.`, say: (a, b) => `Your phone was there about ${dur(a)} a day, on days with location recorded, compared with ${dur(b)} in the 4 weeks before.` },
 ]
 export function changes(table, { today }) {
@@ -415,6 +427,8 @@ export function changes(table, { today }) {
 }
 
 // ── The portrait: what you say and what you do ────────────────
+// Marked wrong ('no') or only hidden ('hide'): either way it isn't shown.
+export const putAway = (fb, id) => fb?.[id] === 'no' || fb?.[id] === 'hide'
 const norm = (s) => String(s || '').replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim()
 // Everything in your own words: [{ at, text, from }].
 export function writings({ journal = [], checkins = [], episodes = [], dayNotes = {}, thoughts = [] } = {}) {
@@ -456,7 +470,7 @@ export function selfStatements(texts, { hidden = {}, onlyHidden = false } = {}) 
   const groups = SELF.map(g => ({ id: g.id, name: g.name, lines: [] })), seen = new Set()
   for (const x of texts || []) for (const raw of x.text.split(/(?<=[.!?])\s+|\n+/)) {
     const line = raw.trim(), words = line.split(/\s+/).length, id = 'said:' + line.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60)
-    if (words < 3 || words > 40 || seen.has(id) || (hidden[id] === 'no') !== onlyHidden) continue
+    if (words < 3 || words > 40 || seen.has(id) || putAway(hidden, id) !== onlyHidden) continue
     const i = SELF.findIndex(g => g.re.test(line))
     if (i < 0) continue
     seen.add(id); groups[i].lines.push({ id, text: line, at: x.at, from: x.from })
@@ -553,7 +567,7 @@ export function strata(episodes = [], effects = [], { today, days = 28, now = Da
 // A change this week joined to a theory about it says the most; then a theory
 // that held up; then a change alone; then a gap between words and time.
 export function leadOf({ changed = [], theories = [], values = null, feedback = {} }) {
-  const usable = theories.filter(t => t.verdict !== 'dropped' && feedback[t.id] !== 'no').sort((a, b) => (b.verdict === 'held') - (a.verdict === 'held'))
+  const usable = theories.filter(t => t.verdict !== 'dropped' && !putAway(feedback, t.id)).sort((a, b) => (b.verdict === 'held') - (a.verdict === 'held'))
   for (const c of changed) {
     const t = usable.find(x => x.driver === c.key && x.cut != null && (c.now > x.cut) !== (c.before > x.cut))
     if (t) return { kind: 'joined', title: c.head, lines: [c.text, theoryText(t)], theory: t.id, change: c }
@@ -562,7 +576,7 @@ export function leadOf({ changed = [], theories = [], values = null, feedback = 
   if (held) return { kind: 'held', title: theoryHead(held, held.check || held), label: 'This keeps showing up', lines: [theoryText(held, held.check)], theory: held.id }
   if (changed.length) return { kind: 'change', title: changed[0].head, lines: [changed[0].text], change: changed[0] }
   if (usable.length) return { kind: 'theory', title: theoryHead(usable[0]), lines: [theoryText(usable[0])], theory: usable[0].id }
-  const gap = values?.rows.find(r => r.gap && feedback['value:' + r.id] !== 'no')
+  const gap = values?.rows.find(r => r.gap && !putAway(feedback, 'value:' + r.id))
   if (gap) return { kind: 'gap', title: gap.name, lines: [gap.gap], value: gap.id }
   return null
 }

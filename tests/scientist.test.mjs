@@ -158,7 +158,7 @@ ok('too few days say nothing', S.findTheories(table(8, 1), { today: TODAY }).len
 {
   const values = { rows: [{ id: 'body', name: 'Your body and health', gap: 'gap A' }, { id: 'fun', name: 'Play and rest', gap: 'gap B' }] }
   ok('a theme you marked “Not me” is not the lead', S.leadOf({ values, feedback: { 'value:body': 'no' } }).value === 'fun')
-  ok('and with none left there is no lead', S.leadOf({ values, feedback: { 'value:body': 'no', 'value:fun': 'no' } }) === null)
+  ok('and with none left there is no lead', S.leadOf({ values, feedback: { 'value:body': 'no', 'value:fun': 'hide' } }) === null)
   const checkins = [], entries = []
   for (let i = 1; i < 40; i++) { const gym = i % 3 === 0; checkins.push({ ts: new Date(at(key(i), 20)).toISOString(), mood: gym ? 5 : 3 }); entries.push({ date: key(i), title: gym ? 'Climbing' : 'Laundry', mins: 60, people: [] }) }
   const input = { today: TODAY, now: at(TODAY, 12), data: { checkins }, checkins, entries, effects: [] }
