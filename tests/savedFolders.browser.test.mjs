@@ -39,7 +39,7 @@ for (let i = 0; i < 6 && await page.locator('.mind-scrim:not([data-testid])').is
 const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('vivian_task_templates')))
 const openTask = async (id) => { const p = page.locator(`[data-task-row="${id}"] [data-testid="task-pill"]`).first(); await p.scrollIntoViewIfNeeded(); await p.click(); await page.waitForTimeout(400) }
 const closeEditor = async () => { await page.locator('button[aria-label="Close"]').first().click(); await page.waitForTimeout(300) }
-const openSaved = async () => { await page.click('[data-testid="fab-more"]'); await page.waitForTimeout(200); await page.click('[data-testid="saved-open"]'); await page.waitForTimeout(400) }
+const openSaved = async () => { await page.click('.today-fab'); await page.waitForTimeout(200); await page.click('[data-testid="saved-open"]'); await page.waitForTimeout(400) }
 // The field is behind the round button; Back puts the list back.
 const search = async (q) => { if (!await page.getByTestId('saved-search').count()) await page.getByTestId('saved-search-icon').click(); await page.getByTestId('saved-search').fill(q) }
 const back = async () => { await page.getByRole('button', { name: 'Back', exact: true }).click(); await page.waitForTimeout(100) }
@@ -76,13 +76,14 @@ ok('…and the saved Drive Home, with no tag', found.some(([n, w]) => n === 'Dri
 await search('aurora')
 ok('search looks at notes too', JSON.stringify(await names()) === '["Run flow"]', JSON.stringify(await names()))
 await back()
-await page.locator('[data-testid="saved-row"]', { hasText: 'Run flow' }).click(); await page.waitForTimeout(200)
+const edit = async (name) => { await page.getByTestId('saved-tasks').getByRole('button', { name:`Actions for ${name}`, exact:true }).click(); await page.getByRole('button', { name:`Edit ${name}`, exact:true }).click(); await page.waitForTimeout(200) }
+await edit('Run flow')
 const editor = page.getByRole('dialog', {name:'Edit task', exact:true})
 await editor.getByLabel('Saved task folder').fill('Lab')
 await editor.getByRole('button', {name:'Save changes', exact:true}).click()
 await page.waitForTimeout(300)
 ok('a saved task can go in a new folder without creating a dated copy', (await saved()).find(t => t.text === 'Run flow').folder === 'Lab')
-await page.locator('[data-testid="saved-row"]', { hasText: 'Run flow' }).click()
+await edit('Run flow')
 ok('the task shows its saved folder', await editor.getByLabel('Saved task folder').inputValue() === 'Lab')
 await editor.getByRole('button', {name:'Close', exact:true}).click()
 ok('a folder row shows: All and Lab', JSON.stringify(await page.$$eval('.saved-chip', e => e.map(x => x.textContent.trim()))) === '["All","Lab"]')
@@ -128,7 +129,7 @@ const all = await names()
 ok('All shows the After work group, then loose tasks, then each folder', all.length === 10 && all[0] === 'Drive Home' && all[9] === 'Run flow' && all[1] === 'Bus Ride', JSON.stringify(all))
 
 console.log('\n— fix a saved task\'s length —')
-await page.locator('[data-testid="saved-row"]', { hasText: 'Drive Home' }).filter({ hasNot: page.locator('[data-testid="saved-where"]') }).last().click()  // the saved one, not its copy under After work; await page.waitForTimeout(200)
+await edit('Drive Home')   // the saved one; its copy under After work can't be edited here
 await editor.getByText(/^30m$|^30 min$/).click()
 await page.getByPlaceholder('Or type a duration — 90, 1h30, 45 min').fill('5'); await page.waitForTimeout(100)
 await page.getByRole('button', { name: 'Save changes', exact: true }).click(); await page.waitForTimeout(300)
@@ -136,12 +137,12 @@ ok('Edit saved task changes its length and keeps its name', (await saved()).find
 ok('saving returns to the list without opening a scheduling sheet', await page.getByTestId('saved-tasks').isVisible() && !await page.getByTestId('task-schedule').count())
 
 console.log('\n— remove a saved task —')
-await page.locator('[data-testid="saved-row"]', { hasText: 'Laundry' }).click(); await page.waitForTimeout(200)
+await edit('Laundry')
 await editor.getByRole('button', {name:'More actions',exact:true}).click(); await editor.getByText('Remove from saved tasks',{exact:true}).click(); await page.waitForTimeout(300)
 ok('Remove takes it off the saved list', !(await saved()).some(t => t.text === 'Laundry') && !(await names()).includes('Laundry'))
 await page.locator('[data-testid="saved-row"]', { hasText: 'Run flow' }).click(); await page.waitForTimeout(200)
-await page.getByTestId('saved-schedule-copy').click(); await page.getByRole('button', { name: 'Start now', exact: true }).click();
-await editor.getByRole('button', {name:'Add copy to day',exact:true}).click(); await page.waitForTimeout(500)
+await page.getByText(/no start time/).click(); await page.getByRole('button', { name: 'Start now', exact: true }).click();
+await page.getByRole('button', {name:'Add to today',exact:true}).click(); await page.waitForTimeout(500)
 const placed = (await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_commitments')))).filter(c => c.text === 'Run flow')
 ok('a filed saved task still goes onto the day', placed.length === 2 && placed.some(c => /^11:00/.test(c.time)), JSON.stringify(placed))
 await ctx.close(); await browser.close(); server.close()

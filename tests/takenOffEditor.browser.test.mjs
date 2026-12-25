@@ -46,7 +46,7 @@ page.setDefaultTimeout(7000)
 const sourceCopyId = 'occ-walk-2026-12-15'
 const expectedName = 'Walk Prince'
 const openSavedInbox = async () => {
-  await page.getByTestId('fab-more').click()
+  await page.locator('.today-fab').click()
   await page.getByTestId('saved-open').click()
   await page.getByTestId('saved-inbox-chip').click()
   await page.getByTestId('saved-row').filter({hasText:expectedName}).click()
@@ -89,6 +89,7 @@ await editor.getByRole('button',{name:'More actions',exact:true}).click()
 await editor.getByText('Put back where it was',{exact:true}).click()
 await editor.waitFor({state:'hidden'})
 await page.getByRole('dialog',{name:'Inbox tasks'}).getByRole('button',{name:'Close',exact:true}).click()
+await page.getByRole('dialog',{name:'Add to Today'}).getByRole('button',{name:'Close',exact:true}).click()
 assert.equal((await stored()).rows.some(c=>c.id===sourceCopyId),false)
 assert.equal((await stored()).history['2026-12-15_walk'],undefined)
 assert.deepEqual((await stored()).series,start.series)

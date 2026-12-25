@@ -151,6 +151,9 @@ async function open(signals) {
 try {
   const { ctx, page } = await open([])
   await page.getByTestId('fab-more').click()
+  const inMenu = await page.locator('.today-fab-item').allInnerTexts()
+  ok('the ⋯ menu is the Thought journal and the Assistant', inMenu.map(x => x.trim()).join() === 'Thought journal,Assistant', inMenu.join())
+  if (process.env.SHOT_DIR) await page.screenshot({ path: process.env.SHOT_DIR + '/today-menu.png' })
   await page.getByRole('button', { name:/AI assistant/ }).click()
   const plan = page.getByRole('button', { name:'Plan', exact:true })
   const ask = page.getByRole('button', { name:'Ask', exact:true })

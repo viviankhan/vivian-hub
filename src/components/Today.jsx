@@ -11,7 +11,7 @@ import { recurringOccurrencesForDate, taskSegments, occKey, splitTimePrefix } fr
 import { seriesTasksForAssistant, seriesActionEffect, parseOccTaskId } from '../lib/assistantSeries.js'
 import TaskSchedule from './TaskSchedule.jsx'
 import { Icon, InlineIcon } from './IconPicker.jsx'
-import SavedTasks, { SearchGlyph } from './SavedTasks.jsx'
+import SavedTasks from './SavedTasks.jsx'
 import { publishInsightExclusions } from '../lib/insightSchedule.js'
 import { useInboxTasks, inboxActions, publishTakenOff, takenOffEntry, takenOffCopyId } from '../lib/inboxTasks.js'
 import { iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
@@ -1723,7 +1723,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
   const [addPreset,   setAddPreset]   = useState(null)  // {time, cat} when adding inside a block
   const [importRow,   setImportRow]   = useState(null)  // imported event being edited into the schedule
   const [journalOpen, setJournalOpen] = useState(false)
-  const [savedOpen, setSavedOpen] = useState(false)   // the saved and inbox tasks sheet: { list, search }
+  const [savedOpen, setSavedOpen] = useState(false)   // the saved tasks, to pick a component from
   const inboxTasks = useInboxTasks()                  // no day yet: the sheet's Inbox folder
   const [fabOpen, setFabOpen] = useState(false)       // the corner's "more" menu // 💭 thought journal sheet
   const [pasterOpen,  setPasterOpen]  = useState(false) // AI assistant sheet: false | 'new' | 'queue'
@@ -6346,7 +6346,8 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
 
       {componentMode && !composeHost && <button className="component-pick-notice" onClick={endComponentPick}>This block is no longer available. Back to task</button>}
       {componentMode === 'day' && composeHost && <div className="component-pick-notice" data-testid="component-day-picker">
-        <span role="status">Choose an existing task or open Saved tasks from ⋯.</span>
+        <span role="status">Choose a task on your day, or</span>
+        <button type="button" data-testid="saved-open" className={componentTargets ? 'component-pulse' : undefined} disabled={componentSaving} onClick={() => { setComponentMode('saved'); setSavedOpen(true) }}>Saved tasks</button>
         <button type="button" disabled={componentSaving} onClick={endComponentPick}>Back to task</button>
       </div>}
       {/* FAB — position lives in CSS (.today-fab) so it can lift above the
@@ -6357,12 +6358,12 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
           boxShadow:'0 4px 20px rgba(0,0,0,.25)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:100}}>
         +
       </button>
-      {/* One "more" button above the +, not three loose ones. Tap it and the
-          rest fan out with their names: Timeline navigation, saved tasks,
-          the thought journal, and the assistant. It carries the assistant's badge while folded. */}
+      {/* One "more" button above the +. Only the thought journal and the assistant
+          are in it (Vivian, 2026-12-25). Saved and Inbox tasks are in the + sheet,
+          and food is the blob's. It carries the assistant's badge while folded. */}
       {fabOpen && <div onClick={()=>setFabOpen(false)} style={{ position:'fixed', inset:0, zIndex:99 }} />}
       <div className={`today-fab-menu${fabOpen ? ' open' : ''}`}>
-        <button ref={moreButton} onClick={()=>{ setScrollShortcut(null); setFabOpen(v=>!v) }} className={`today-fab-more${componentTargets ? ' component-pulse' : ''}${!fabOpen && workingCount(queueItems) ? ' working' : ''}`}
+        <button ref={moreButton} onClick={()=>{ setScrollShortcut(null); setFabOpen(v=>!v) }} className={`today-fab-more${!fabOpen && workingCount(queueItems) ? ' working' : ''}`}
           title="More" aria-label={fabOpen ? 'Close' : 'More Timeline actions'} aria-expanded={fabOpen} data-testid="fab-more">
           <span style={{ display:'block', transform: fabOpen ? 'rotate(45deg)' : 'none', transition:'transform .15s', fontSize:20, lineHeight:1 }}>{fabOpen ? '+' : '⋯'}</span>
           {!fabOpen && aiScheduleAvailable && readyCount(queueItems) > 0 && (
@@ -6390,15 +6391,6 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
         {fabOpen && (<>
           {onLogFood && !componentMode && <button type="button" className="today-fab-item" data-testid="log-food" onClick={() => { setFabOpen(false); onLogFood() }}
             style={{ background:'linear-gradient(135deg,#F6DDA6,#CFE3B4)' }}><InlineIcon id="utensils" size={18} />Log food</button>}
-          {/* The label opens the list; the round button opens it ready to search. Only a saved task can become a component. */}
-          {[['inbox', 'Inbox tasks'], ['saved', 'Saved tasks']].filter(([id]) => id === 'saved' || !componentMode).map(([id, name]) => {
-            const open = search => { setFabOpen(false); if (componentMode === 'day') setComponentMode('saved'); setSavedOpen({ list:id, search }) }
-            return <div key={id} className="today-fab-pair">
-              <button type="button" className="saved-search-open" aria-label={`Search ${name.toLowerCase()}`} data-testid={`${id}-search-open`} onClick={() => open(true)}><SearchGlyph /></button>
-              <button type="button" onClick={() => open(false)} className={`today-fab-item${componentTargets ? ' component-pulse' : ''}`} data-testid={`${id}-open`}
-                style={{ background:id === 'saved' ? 'linear-gradient(135deg,#BFE3D0,#A9CFEE)' : 'linear-gradient(135deg,#CFE0F3,#D6CDEB)' }}>{name}</button>
-            </div>
-          })}
           <button onClick={()=>{ setFabOpen(false); setJournalOpen(true) }} className="today-fab-item" title="Thought journal" aria-label="Thought journal"
             style={{ background:'linear-gradient(135deg,#F3D9A4,#E9C7D6)' }}><InlineIcon id="thought" size={18} />Thought journal</button>
           {aiScheduleAvailable && (
@@ -6421,22 +6413,8 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
           const result = await changeComponents(componentIds, { id:componentPreset?.id || draft.id, title:draft.text, dur:draft.durationMins, baseTime:null, template:draft })
           return !result || !!result.showDay
         }} />}
-      {savedOpen && <SavedTasks initialDate={dateKey} startList={savedOpen.list} startSearch={savedOpen.search}
-        templates={componentMode === 'saved' ? chooseSavedParts.map(p=>p.template) : taskTemplates}
-        onChooseComponent={componentMode === 'saved' ? selectSavedComponent : null}
-        onClose={()=>{setSavedOpen(false); if (componentMode === 'saved') setComponentMode('day')}}
-        onUpdate={componentMode === 'saved' ? null : updateTaskTemplate} onDelete={componentMode === 'saved' ? null : deleteTaskTemplate}
-        onAdd={addTaskTemplate} categories={categories}
-        unscheduled={componentMode !== 'saved' && isToday ? anytimeTasks.filter(t => t.isCommitment && !effectiveDone(t)) : []}
-        afterWork={componentMode !== 'saved' && isToday ? parkedToday.filter(c => !c.done) : []}
-        onPlaceTemplate={handleAdd}
-        inbox={componentMode === 'saved' ? [] : inboxTasks}
-        onOpenExisting={task => {
-          if (!(commitments || []).some(c => c.id === task.id)) return false
-          openTask({ ...task, isCommitment: true })
-          return true
-        }}
-        onInboxSaved={draft => revealSavedDate(draft.date, draft.id)} />}
+      {savedOpen && componentMode === 'saved' && <SavedTasks templates={chooseSavedParts.map(p=>p.template)} onChooseComponent={selectSavedComponent}
+        onClose={()=>{setSavedOpen(false); setComponentMode('day')}} onAdd={addTaskTemplate} categories={categories} />}
       {journalOpen && <Journal onClose={()=>setJournalOpen(false)} />}
       {aiToast && (
         <div className="aq-toast" role="status">
@@ -6497,7 +6475,15 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
         categories={categories} routines={routines} templates={taskTemplates} labelModel={labelModel}
         onSave={handleAdoptEdited} onSaveRecurring={addRecurringTask} onClose={()=>setImportRow(null)}
         title="Add to my schedule"/>}
-      {addingTask&&<AddItemModal onSaveNested={draft=>saveEditorNested({ id:draft.id },draft.day,draft)} presetDate={dateKey} presetTime={addPreset?.time||''} presetDur={addPreset?.dur||null} presetCat={addPreset?.cat||''} categories={categories} routines={routines} templates={taskTemplates} onDeleteTemplate={deleteTaskTemplate} labelModel={labelModel} onSave={handleAdd} onSaveRecurring={addRecurringTask} clashCheck={clashNoteFor} onClose={()=>{ setAddingTask(false); setAddPreset(null) }} title="Add to Today"/>}
+      {addingTask&&<AddItemModal savedList={{ onAdd:addTaskTemplate, onUpdate:updateTaskTemplate,
+        unscheduled: isToday ? anytimeTasks.filter(t => t.isCommitment && !effectiveDone(t)) : [],
+        afterWork: isToday ? parkedToday.filter(c => !c.done) : [],
+        onOpenExisting: task => {
+          if (!(commitments || []).some(c => c.id === task.id)) return false
+          openTask({ ...task, isCommitment: true })
+          return true
+        },
+        onInboxSaved: draft => revealSavedDate(draft.date, draft.id) }} onSaveNested={draft=>saveEditorNested({ id:draft.id },draft.day,draft)} presetDate={dateKey} presetTime={addPreset?.time||''} presetDur={addPreset?.dur||null} presetCat={addPreset?.cat||''} categories={categories} routines={routines} templates={taskTemplates} onDeleteTemplate={deleteTaskTemplate} labelModel={labelModel} onSave={handleAdd} onSaveRecurring={addRecurringTask} clashCheck={clashNoteFor} onClose={()=>{ setAddingTask(false); setAddPreset(null) }} title="Add to Today"/>}
       {/* AI assistant: command → plan → confirm → apply. */}
       {pasterOpen&&<AiAssistant categories={categories} tasks={assistantTasks} initialView={pasterOpen}
         busyForDay={date => {

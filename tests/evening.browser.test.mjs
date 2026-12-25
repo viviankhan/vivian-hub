@@ -351,7 +351,7 @@ ok('the bus and drive are not ticked', !table('task_completions').some(r => /c-b
 ok('no empty After Work band', !/after work\s+\d/i.test(await page.locator('body').innerText()))
 { const w = await nowDotWhere(page, hm(17, 49)); ok('the now dot sits at 5:49 on the line', w.ok, w.why) }
 { const w = await blobOnDot(page); ok('the mood blob sits on the now dot at 5:49', w.ok, w.why) }
-await page.getByTestId('fab-more').click().catch(() => {})
+await page.locator('.today-fab').click().catch(() => {})
 await page.waitForTimeout(300)
 await page.getByTestId('saved-open').click().catch(() => {})
 await page.waitForTimeout(600)
@@ -525,7 +525,7 @@ failInboxWalk = true; inboxWalkAttempts = 0
 ;({ ctx, page } = await openAt(new Date(2026, 11, 10, 8, 26), {}, { keep:true, phone:true }))
 const savedWalk = page.getByTestId('saved-row').filter({hasText:'Inbox test walk'})
 const openSavedInbox = async () => {
-  await page.getByTestId('fab-more').click()
+  await page.locator('.today-fab').click()
   await page.getByTestId('saved-open').click()
   if (await page.getByTestId('saved-inbox-chip').count()) await page.getByTestId('saved-inbox-chip').click()
 }

@@ -71,7 +71,7 @@ try {
   for (let i = 0; i < 4 && await p.locator('.mind-scrim').isVisible(); i++) {
     await p.locator('.mind-scrim .mind-link').last().tap()
   }
-  await p.getByTestId('fab-more').tap()
+  await p.locator('.today-fab').tap()
   await p.getByTestId('saved-open').tap()
   await p.getByTestId('saved-new').tap()
   for (const name of ['Pack notebook','Check pencil','Bring water']) {

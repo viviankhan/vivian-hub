@@ -52,6 +52,23 @@ already has, and weigh several clues, never one alone. When they settle it, log 
 and give one tap to correct it. Compare with her own usual, not a general rule. Ask only when the clues don't settle it,
 once, and remember the answer.
 
+## One job, one place
+
+Vivian (2026-12-25), of a menu Claude had added buttons to: "way too busy and unnecessary", "What did we say about
+redundancy and crowding??", and "Look through old bugs and you'll see a trend of issues". Claude read them. The trend:
+one thing is held or reached in several places, and fixes patched one place or added another beside it.
+
+- Before adding a button, menu, screen or question, find what already does that job and change it. If a new one
+  replaces it, take the old one out in the same change. Try removing first.
+- An action changes only what it names. If something else has to change too, show it, and give one Undo that puts
+  everything back.
+- Start, end and length always agree. Changing one updates the others where the person can see it, and never blanks one.
+- An answer given anywhere counts everywhere.
+- When something is reported, look for every other place that does the same. A repeat report means the last fix was in
+  the wrong place.
+- On Today: the + sheet has Saved and Inbox tasks, the blob has what you log (food, mood), and ⋯ has only the Assistant
+  and the Thought journal.
+
 ## Working in the repo
 
 - `src/App.jsx` holds the app's state and wiring; `src/components/` the screens; `src/lib/` the logic, most of it pure

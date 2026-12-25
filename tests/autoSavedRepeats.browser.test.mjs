@@ -170,7 +170,7 @@ try {
   await page.goto(ORIGIN + BASE, { waitUntil:'domcontentloaded' })
   const saved = page.getByTestId('saved-tasks')
   const names = () => saved.locator('.saved-name').allTextContents()
-  const openSaved = async () => { await page.getByTestId('fab-more').click(); await page.getByTestId('saved-open').click() }
+  const openSaved = async () => { await page.locator('.today-fab').click(); await page.getByTestId('saved-open').click() }
   await openSaved()
   ok('never shows a generated template before the save is acknowledged', (await names()).join() === 'Already saved', JSON.stringify(await names()))
   for(let attempt=0; !held && attempt<30; attempt++) await new Promise(r=>setTimeout(r,100))
@@ -181,9 +181,11 @@ try {
   const own = () => table('kv_store').find(r=>r.user_id===UID && r.key==='saved-repeat:r-journal')?.value
   ok('after acknowledgment only eligible checked repeat is copied; other owner stays private', (await names()).sort().join() === 'Already saved,Journal' && own()?.template.durationMins === 20 && wrongOwner===0 && table('kv_store').find(r=>r.key==='saved-repeat:r-race')?.value.status==='dismissed')
   ok('generated preset does not modify original series, explicit history or user template blob', JSON.stringify(table('recurring_tasks'))===JSON.stringify(seed) && table('task_completions').length===13 && JSON.stringify(table('kv_store').find(r=>r.key==='task_templates').value)===JSON.stringify([manualTemplate]))
-  await saved.getByText('Journal',{exact:true}).click()
+  await saved.getByRole('button',{name:'Actions for Journal',exact:true}).click()
+  await saved.getByRole('button',{name:'Edit Journal',exact:true}).click()
   const editor = page.getByRole('dialog',{name:'Edit task',exact:true})
-  ok('the confirmed generated template can be selected in the normal editor', await editor.getByTestId('saved-schedule-copy').isVisible())
+  ok('the confirmed generated template can be edited in the normal editor', await editor.getByLabel('Saved task folder').isVisible())
+  const adder = page.getByRole('dialog',{name:'Add to Today',exact:true})
   await editor.locator('.add-title-input').fill('Evening journal')
   await page.getByRole('button',{name:'Save changes',exact:true}).click()
   await saved.waitFor()
@@ -192,21 +194,21 @@ try {
   await openSaved()
   await saved.getByText('Evening journal',{exact:true}).waitFor()
   await saved.getByText('Evening journal',{exact:true}).click()
-  await editor.getByTestId('saved-schedule-copy').click()
   // Use a future date with no start time. Neither editor opening nor the failed write may produce a task.
-  await editor.getByText('Monday, December 14', { exact:true }).click()
-  await editor.getByPlaceholder('MM/DD/YYYY').fill('12152026')
+  await adder.getByText('Monday, December 14', { exact:true }).click()
+  await adder.getByPlaceholder('MM/DD/YYYY').fill('12152026')
   failCopy = true
-  await editor.getByRole('button',{name:'Add copy to day',exact:true}).click()
-  await editor.getByRole('alert').getByText(/Couldn’t save this task/).waitFor()
-  ok('rejected copy keeps the draft and date without touching the original', copyAttempts.length === 1 && table('commitments').length === 0 && own()?.template.text === 'Evening journal' && await editor.locator('.add-title-input').inputValue() === 'Evening journal')
+  await adder.getByRole('button',{name:/^Add to/}).last().click()
+  await adder.getByRole('alert').getByText(/Couldn’t save this task/).waitFor()
+  ok('rejected copy keeps the draft and date without touching the original', copyAttempts.length === 1 && table('commitments').length === 0 && own()?.template.text === 'Evening journal' && await adder.locator('.add-title-input').inputValue() === 'Evening journal')
   failCopy = false
-  await editor.getByRole('button',{name:'Add copy to day',exact:true}).click()
-  await editor.waitFor({state:'hidden'})
+  await adder.getByRole('button',{name:/^Add to/}).last().click()
+  await adder.waitFor({state:'hidden'})
   const copies = table('commitments').filter(r => r.text === 'Evening journal')
   ok('retry adds one future untimed copy with the same ID and retains the generated original', copies.length === 1 && copies[0].date === '2026-12-15' && !copies[0].time && copyAttempts.length === 2 && copyAttempts[0].id === copyAttempts[1].id && own()?.status === 'saved')
   await openSaved()
-  await saved.getByText('Evening journal',{exact:true}).click()
+  await saved.getByRole('button',{name:'Actions for Evening journal',exact:true}).click()
+  await saved.getByRole('button',{name:'Edit Evening journal',exact:true}).click()
   // Browser reports offline; user must still see the saved item and retry.
   await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable:true, get:() => false }))
   await editor.getByRole('button',{name:'More actions',exact:true}).click()

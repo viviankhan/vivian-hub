@@ -35,7 +35,7 @@ await page.getByTestId('fab-more').waitFor({ timeout:8000 })
 for (let i = 0; i < 4 && await page.locator('.mind-scrim:not([data-testid])').isVisible(); i++) {
   await page.locator('.mind-scrim .mind-link').last().click({ timeout:1500 }).catch(() => {})
 }
-await page.getByTestId('fab-more').click()
+await page.locator('.today-fab').click()
 await page.getByTestId('saved-open').click()
 const badge = name => page.getByTestId('saved-row').filter({ hasText:name }).locator('.saved-ico')
 ok('Saved task badges use their current label color and preserve custom colors', await badge('Write a letter').evaluate(e=>getComputedStyle(e).backgroundColor) === 'rgb(82, 171, 120)' && await badge('Paint').evaluate(e=>getComputedStyle(e).backgroundColor) === 'rgb(18, 52, 86)')
@@ -56,7 +56,7 @@ await page.getByTestId('fab-more').waitFor({ timeout:8000 })
 for (let i = 0; i < 4 && await page.locator('.mind-scrim:not([data-testid])').isVisible(); i++) {
   await page.locator('.mind-scrim .mind-link').last().click({ timeout:1500 }).catch(() => {})
 }
-await page.getByTestId('fab-more').click()
+await page.locator('.today-fab').click()
 await page.getByTestId('saved-open').click()
 ok('automatically saved template and its category color survive reload; no duplicate', await badge('Journal').evaluate(e=>getComputedStyle(e).backgroundColor) === 'rgb(82, 171, 120)' && (await readEvidence()).generated.length === 1)
 await ctx.close(); await browser.close(); server.close()

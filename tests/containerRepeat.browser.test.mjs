@@ -199,7 +199,6 @@ try {
   const pickSaved = async name => {
     await button('Add a component').tap()
     await button('Existing task').tap()
-    await page.getByTestId('fab-more').tap()
     await page.getByTestId('saved-open').tap()
     await page.getByTestId('saved-row').filter({hasText:name}).tap()
   }

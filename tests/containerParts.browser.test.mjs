@@ -191,9 +191,9 @@ try {
     await p.getByRole('button', {name:'Add a component',exact:true}).tap()
     await p.getByRole('button', {name:'Existing task',exact:true}).tap()
     if (saved) {
-      await p.getByTestId('fab-more').tap()
-      if (await p.getByTestId('inbox-open').count()) throw new Error('an Inbox task was offered as a component')
-      await p.getByTestId('saved-search-open').tap()   // opened by search, the same list picks a component
+      await p.getByTestId('saved-open').tap()
+      if (await p.getByTestId('saved-inbox-chip').count()) throw new Error('an Inbox task was offered as a component')
+      await p.getByTestId('saved-search-icon').tap()   // searching first, the same list picks a component
       await p.getByRole('button', {name:'Back',exact:true}).tap()
     }
   }
@@ -222,7 +222,7 @@ try {
   const draft = page.locator('.add-title-input:visible').first()
   await draft.fill('Unsaved routine draft')
   await pickMode(page)
-  ok('More pulses in timeline selection', await page.getByTestId('fab-more').evaluate(n=>n.classList.contains('component-pulse')))
+  ok('Saved tasks pulses in timeline selection', await page.getByTestId('saved-open').evaluate(n=>n.classList.contains('component-pulse')))
   ok('fixed, recorded, location, split, and preexisting legacy sources are not offered', (await Promise.all(
     ['Fixed meeting','Recorded task','Observed drive','Split task','Historical layout'].map(n=>button('Add '+n).count())
   )).every(n=>n===0))

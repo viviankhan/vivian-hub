@@ -1,11 +1,11 @@
 // src/components/SavedTasks.jsx
 // ─────────────────────────────────────────────────────────────
-// Your saved tasks, one tap from the day. The saved-tasks button in the corner opens
-// the list: every saved (premade) task, and anything on today that has no time
-// yet. A tap opens the normal task editor. Schedule a copy there if wanted.
+// Your saved and Inbox tasks, from the + sheet on the day (AddItemModal.jsx).
+// Tapping a saved task fills in the new task, so only its time is left; the
+// saved one stays for next time. Tapping an Inbox task opens that task to give
+// it a day. It also lists anything on today that has no time yet.
 //
-// A saved task is copied onto the day each time (the saved one stays for next
-// time); an unscheduled task is simply given its time.
+// The same sheet picks a saved task to be a component of a block.
 //
 // Two lists, one sheet (Vivian, 2026-12-25): Saved tasks, and Inbox tasks (no
 // day yet), picked with two buttons at the top. The round search button on
@@ -19,8 +19,8 @@
 // Made while a folder is open, it goes in that folder.
 //
 // Hold any row for half a second (or tap its ⋯) and every row that can go
-// shows a ×: a saved preset or an Inbox task. Today and After work rows
-// only schedule from this picker. Done, a tap on a
+// shows a ×, and a saved task shows Edit. Today and After work rows only
+// schedule from this picker. Done, a tap on a
 // row, or Escape puts the list back. Each row is the task's own color, else
 // its label's (lib/savedTasks.js savedTaskLook).
 // ─────────────────────────────────────────────────────────────
@@ -45,7 +45,7 @@ function SavedBadge({ item, categories }) {
   return <span className="saved-ico" style={{ background: look.color, color: fg }}>{look.icon ? <Icon value={look.icon} size={16} color={fg} /> : (taskName(item) || '?').slice(0, 1).toUpperCase()}</span>
 }
 
-function SavedRow({ kind, item, componentPick = false, where = '', onPick, onDelete, categories, mode }) {
+function SavedRow({ kind, item, componentPick = false, where = '', onPick, onEdit = null, onDelete, categories, mode }) {
   const title = item.text || item.title || 'Task'
   // Only presets and guarded Inbox rows can be removed from this picker.
   const remove = kind === 'tpl' && onDelete ? () => onDelete(item.id)
@@ -60,11 +60,12 @@ function SavedRow({ kind, item, componentPick = false, where = '', onPick, onDel
       {where ? <span className="saved-where" data-testid="saved-where">{where}</span> : null}
       {(item.durationMins || item._dur) ? <span className="saved-dur">{durText(item.durationMins || item._dur)}</span> : null}
     </button>
+    {kind === 'tpl' && onEdit && control.shown && <button type="button" className="saved-edit" aria-label={`Edit ${title}`} onClick={() => onEdit(item)}>Edit</button>}
     {remove && <PickerRemoveButton control={control} label={title} onRemove={remove} verb={item.takenOff ? 'Clear' : 'Remove'} />}
   </div>
 }
 
-export default function SavedTasks({ onChooseComponent = null, templates = [], unscheduled = [], afterWork = [], inbox = [], onPlaceTemplate, onOpenExisting = null, onInboxSaved = null, onUpdate = null, onDelete = null, onAdd = null, categories = [], initialDate, startList = 'saved', startSearch = false, onClose }) {
+export default function SavedTasks({ onFill = null, onPickInbox = null, savedOnly = false, hidden = false, onChooseComponent = null, templates = [], unscheduled = [], afterWork = [], inbox = [], onPlaceTemplate, onOpenExisting = null, onInboxSaved = null, onUpdate = null, onDelete = null, onAdd = null, categories = [], initialDate, startList = 'saved', startSearch = false, onClose }) {
   const [pick, setPick] = useState(null)        // { kind: 'task'|'inbox', item } for fallback rows
   const viewport = useVisibleViewport()
   const [list, setList] = useState(onChooseComponent ? 'saved' : startList)   // 'saved' | 'inbox'
@@ -96,10 +97,10 @@ export default function SavedTasks({ onChooseComponent = null, templates = [], u
   const empty = !count && !showLoose && !showAfterWork
   // What a search would find outside the list or folder that's open.
   const inFolders = q && shown ? savedGroups(templates, { query: q }).reduce((n, g) => n + g.items.length, 0) + alsoMatching(afterWork, q).length + alsoMatching(unscheduled, q).length - count : 0
-  const inOther = !q || onChooseComponent ? 0 : onInbox
+  const inOther = !q || onChooseComponent || savedOnly ? 0 : onInbox
     ? savedGroups(templates, { query: q }).reduce((n, g) => n + g.items.length, 0) + alsoMatching(afterWork, q).length + alsoMatching(unscheduled, q).length
     : inboxShown(inbox, q).length
-  useLayoutEffect(() => { if (rows.current) rows.current.scrollTop = at.current[view] }, [view, making, editing, pick])
+  useLayoutEffect(() => { if (rows.current) rows.current.scrollTop = at.current[view] }, [view, making, editing, pick, hidden])
   const toTop = (which) => { at.current[which] = 0; if (rows.current && which === view) rows.current.scrollTop = 0 }
   const openList = (id) => { removing.done(); setList(id); toTop('list'); toTop('search') }
   const openSearch = () => { removing.done(); at.current.search = 0; setSearching(true) }
@@ -107,7 +108,8 @@ export default function SavedTasks({ onChooseComponent = null, templates = [], u
   const matchWord = (n) => `${n} ${n === 1 ? 'match' : 'matches'}`
   const pickRow = (kind, item) => {
     if (onChooseComponent) { if (kind === 'tpl') onChooseComponent(item); return }
-    if (kind === 'tpl') { setEditing(item); return }
+    if (kind === 'tpl') { onFill(item); return }
+    if (kind === 'inbox' && onPickInbox) { onPickInbox(item); return }
     if (!item.takenOff && onOpenExisting?.(item)) { onClose(); return }
     setPick({ kind, item })
   }
@@ -128,11 +130,6 @@ export default function SavedTasks({ onChooseComponent = null, templates = [], u
       presetDate={initialDate} presetText={editing.text} presetDur={editing.durationMins} presetIcon={editing.icon}
       presetColor={editing.color} presetCat={editing.cat} presetCats={editing.cats} presetDescription={editing.description}
       onSaveTemplate={draft => onUpdate ? onUpdate(editing.id, draft) : false}
-      onSave={async (copy, reminderMins) => {
-        if (await onPlaceTemplate?.(copy, reminderMins) !== true) return false
-        onClose()
-        return true
-      }}
       onDelete={onDelete && (async () => {
         if (!editing.automaticSavedRepeat && !window.confirm(`Remove “${editing.text}” from your saved tasks? Anything already on your days stays.`)) return
         if (await onDelete(editing.id) !== false) setEditing(null)
@@ -163,7 +160,7 @@ export default function SavedTasks({ onChooseComponent = null, templates = [], u
             <div className="saved-pick">
               <button type="button" className="saved-search-open" data-testid="saved-search-icon" aria-label={onInbox ? 'Search inbox tasks' : 'Search saved tasks'} onClick={openSearch}><SearchGlyph /></button>
               <button type="button" aria-pressed={!onInbox} data-testid="saved-only-chip" className="saved-list" onClick={() => openList('saved')}>Saved tasks</button>
-              {!onChooseComponent && <button type="button" aria-pressed={onInbox} data-testid="saved-inbox-chip" className="saved-list" onClick={() => openList('inbox')}>Inbox tasks</button>}
+              {!onChooseComponent && !savedOnly && <button type="button" aria-pressed={onInbox} data-testid="saved-inbox-chip" className="saved-list" onClick={() => openList('inbox')}>Inbox tasks</button>}
             </div>
           )}
           {!onInbox && folders.length > 0 && (
@@ -188,7 +185,7 @@ export default function SavedTasks({ onChooseComponent = null, templates = [], u
             {groups.map(g => (
               <div key={g.folder || '-'} className="saved-group">
                 {headed && g.folder && folders.length > 0 && <div className="app-sep"><InlineIcon id="folder" /> {g.folder}</div>}
-                {g.items.map(t => <SavedRow key={t.id} categories={categories} mode={removing} onPick={pickRow} onDelete={onDelete} kind="tpl" item={t} componentPick={!!onChooseComponent} />)}
+                {g.items.map(t => <SavedRow key={t.id} categories={categories} mode={removing} onPick={pickRow} onEdit={onUpdate && (item => { removing.done(); setEditing(item) })} onDelete={onDelete} kind="tpl" item={t} componentPick={!!onChooseComponent} />)}
               </div>
             ))}
             {inboxRows.length > 0 && (

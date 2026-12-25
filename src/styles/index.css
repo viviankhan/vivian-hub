@@ -2694,9 +2694,6 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .saved-row { display: flex; align-items: center; gap: 11px; width: 100%; text-align: left; border: 1px solid var(--border); background: #fff; border-radius: 14px; padding: 10px 12px; cursor: pointer; font-family: 'DM Sans', sans-serif; }
 .picker-saved-wrap { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .picker-saved-wrap > .saved-row { flex: 1; min-width: 0; }
-.picker-preset-wrap { display: inline-flex; align-items: center; max-width: 100%; min-width: 0; }
-.picker-preset-wrap > :first-child { flex-shrink: 1 !important; min-width: 0; }
-.picker-preset-wrap .picker-remove-action { margin-left: -3px; }
 .picker-hold-target { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; touch-action: pan-y; }
 .picker-remove-action { flex: 0 0 44px; width: 44px; min-height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); font-size: 21px; cursor: pointer; }
 .picker-remove-action[data-revealed=true] { background: #F9EBEB; color: #8E3333; }
@@ -2724,9 +2721,8 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .saved-clear { flex: none; width: 44px; height: 44px; border: 0; background: none; color: #55646F; font-size: 22px; line-height: 1; cursor: pointer; }
 .saved-back { flex: none; min-width: 44px; min-height: 44px; padding: 0 6px; border: 0; background: none; color: #2F5D6B; font: 600 15px/1 'DM Sans', sans-serif; cursor: pointer; }
 .saved-more { min-height: 44px; border: 0; background: none; color: #2F5D6B; font: 600 14px/1.3 'DM Sans', sans-serif; text-align: left; cursor: pointer; }
-.today-fab-pair { display: flex; align-items: center; gap: 8px; }
-.today-fab-pair .saved-search-open { box-shadow: 0 4px 16px rgba(0,0,0,.2); border: 0; animation: fab-in .16s ease both; }
-.today-fab-pair .today-fab-item { justify-content: center; width: 132px; height: 44px; padding: 0 12px; border-radius: 22px; }
+.saved-pick.in-add { margin-bottom: 12px; }
+.saved-edit { flex: 0 0 auto; min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--teal); font: 700 13px 'DM Sans', sans-serif; cursor: pointer; }
 /* The folder chips: one row that scrolls sideways when it is wider than the
    phone. Its height is set outright (chip + room for the border), so the
    sheet's column layout can never squeeze it to half a chip on iPhone. */
@@ -2752,7 +2748,7 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .today-fab-item span { font-size: 17px; }
 @keyframes fab-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (max-width: 768px) { .today-fab-menu { right: 22px; bottom: calc(152px + env(safe-area-inset-bottom)); } }
-@media (prefers-reduced-motion: reduce) { .today-fab-item, .today-fab-pair .saved-search-open { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .today-fab-item { animation: none; } }
 
 /* Settings on the "How you're running" card: groups that open one at a time,
    short labels, and the longer explanations tucked behind a "?". */

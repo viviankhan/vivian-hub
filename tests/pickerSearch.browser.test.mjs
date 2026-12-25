@@ -1,4 +1,4 @@
-// Saved tasks and Inbox tasks: two buttons, each with its own search button,
+// Saved tasks and Inbox tasks, from one row in the + sheet: a search button and two lists,
 // at 320, 390 and 430 px. Browsing and searching never change a task.
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
@@ -19,8 +19,8 @@ let pass = 0, fail = 0
 const ok = (n, c, x='') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, x) } }
 
 const errors = [], SHOTS = process.env.SHOT_DIR
-const start = async (width, height, reducedMotion = 'no-preference') => {
-  const ctx = await browser.newContext({ viewport:{ width, height }, hasTouch:true, isMobile:true, serviceWorkers:'block', deviceScaleFactor:2, reducedMotion })
+const start = async (width, height) => {
+  const ctx = await browser.newContext({ viewport:{ width, height }, hasTouch:true, isMobile:true, serviceWorkers:'block', deviceScaleFactor:2 })
   const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message))
   await page.clock.install({ time: new Date(2026, 11, 9, 11, 0) })
   await page.goto(`http://localhost:4458${BASE}`, { waitUntil:'networkidle' })
@@ -45,8 +45,8 @@ const start = async (width, height, reducedMotion = 'no-preference') => {
 }
 const names = (p) => p.$$eval('[data-testid="saved-row"] .saved-name', e => e.map(x => x.textContent))
 const kept = (p) => p.evaluate(() => JSON.stringify(['commitments', 'commitment_meta', 'task_templates', 'recurring_tasks_v2', 'recurring_meta', 'completions'].map(k => localStorage.getItem('vivian_' + k))))
-const menu = async (p) => { await p.getByTestId('fab-more').click(); await p.getByTestId('saved-open').waitFor(); await p.waitForTimeout(250) }
-const close = (p) => p.getByRole('button', { name:'Close', exact:true }).click()
+const menu = async (p) => { if (!await p.getByTestId('add-from').count()) await p.locator('.today-fab').click(); await p.getByTestId('saved-open').waitFor(); await p.waitForTimeout(250) }
+const close = (p, name = /^(Saved|Inbox) tasks$/) => p.getByRole('dialog', { name }).getByRole('button', { name:'Close', exact:true }).click()
 const focused = (p) => p.evaluate(() => document.activeElement?.dataset?.testid || '')
 const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path:`${SHOTS}/${n}.png` }) }
 
@@ -57,23 +57,22 @@ await Promise.all([[320, 640], [390, 844], [430, 932]].map(async ([w, h]) => {
   const m = await p.evaluate(() => {
     const box = (e) => { const r = e.getBoundingClientRect(); return { l:r.left, t:r.top, r:r.right, b:r.bottom, w:r.width, h:r.height } }
     const q = (id) => box(document.querySelector(`[data-testid="${id}"]`))
-    const all = [...document.querySelectorAll('.today-fab-menu button, .today-fab, [data-testid="fab-more"]')].filter(e => e.getClientRects().length).map(box)
-    const hits = [...document.querySelectorAll('.today-fab-pair button')].every(e => { const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return e === at || e.contains(at) })
-    return { s:q('saved-open'), i:q('inbox-open'), sq:q('saved-search-open'), iq:q('inbox-search-open'), all, hits }
+    const hits = [...document.querySelectorAll('[data-testid="add-from"] button')].every(e => { const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return e === at || e.contains(at) })
+    return { s:q('saved-open'), i:q('inbox-open'), q:q('saved-search-open'), hits, wide:document.documentElement.scrollWidth <= innerWidth }
   })
-  ok(say('two buttons of the same width, each with a round search button on its left'), Math.abs(m.s.w - m.i.w) < 1 && [[m.sq, m.s], [m.iq, m.i]].every(([q, b]) => q.r <= b.l && q.w === q.h && Math.abs((q.t + q.b) / 2 - (b.t + b.b) / 2) < 1), JSON.stringify(m))
-  ok(say('all at least 44px, on the screen, and nothing covers them'), [m.s, m.i, m.sq, m.iq].every(b => b.w >= 44 && b.h >= 44 && b.l >= 0 && b.r <= w) && m.hits && m.all.every((a, i) => m.all.every((b, j) => i >= j || a.r <= b.l + 1 || b.r <= a.l + 1 || a.b <= b.t + 1 || b.b <= a.t + 1)), JSON.stringify(m))
+  ok(say('one row: a round search button, then two buttons of the same width'), Math.abs(m.s.w - m.i.w) < 1 && m.q.w === m.q.h && m.q.r <= m.s.l && m.s.r <= m.i.l && [m.s, m.i].every(b => Math.abs((m.q.t + m.q.b) / 2 - (b.t + b.b) / 2) < 1), JSON.stringify(m))
+  ok(say('all at least 44px, on the screen, and nothing covers them'), [m.s, m.i, m.q].every(b => b.w >= 44 && b.h >= 44 && b.l >= 0 && b.r <= w) && m.hits && m.wide, JSON.stringify(m))
 
   // Browse.
   await p.getByTestId('saved-open').click(); await p.waitForTimeout(250)
   ok(say('the label opens the list to browse, with no keyboard'), await p.getByTestId('saved-search').count() === 0 && (await names(p)).length === 27 && await focused(p) !== 'saved-search')
   await shot(p, `picker-list-${w}`)
-  const fits = await p.evaluate(() => { const s = document.querySelector('.saved-sheet'), l = [...document.querySelectorAll('.saved-list')].map(e => e.getBoundingClientRect()); return [document.documentElement.scrollWidth <= innerWidth, s.scrollWidth <= s.clientWidth + 1, Math.abs(l[0].width - l[1].width) < 1, l.every(r => r.height >= 44), [...document.querySelectorAll('.saved-row')].every(r => r.scrollWidth <= r.clientWidth + 1), [...document.querySelectorAll('.saved-name')].every(n => n.scrollHeight <= n.clientHeight + 1 && n.scrollWidth <= n.clientWidth + 1)] })
+  const fits = await p.evaluate(() => { const s = document.querySelector('.saved-sheet'), l = [...document.querySelectorAll('.saved-sheet .saved-list')].map(e => e.getBoundingClientRect()); return [document.documentElement.scrollWidth <= innerWidth, s.scrollWidth <= s.clientWidth + 1, Math.abs(l[0].width - l[1].width) < 1, l.every(r => r.height >= 44), [...document.querySelectorAll('.saved-row')].every(r => r.scrollWidth <= r.clientWidth + 1), [...document.querySelectorAll('.saved-name')].every(n => n.scrollHeight <= n.clientHeight + 1 && n.scrollWidth <= n.clientWidth + 1)] })
   ok(say('no sideways scroll; the two lists are even; long names wrap'), fits.every(Boolean), fits.join())
   const list = p.locator('.saved-rows')
   await list.evaluate(e => { e.scrollTop = 400 }); await p.waitForTimeout(80)
   await p.getByTestId('saved-search-icon').click()
-  ok(say('the search button turns into a field in the same row, ready to type, with the list still there'), await focused(p) === 'saved-search' && (await names(p)).length === 27 && await p.getByRole('dialog').count() === 1)
+  ok(say('the search button turns into a field in the same row, ready to type, with the list still there'), await focused(p) === 'saved-search' && (await names(p)).length === 27 && await p.getByRole('dialog', { name:'Saved tasks' }).count() === 1)
   const field = p.getByTestId('saved-search')
   ok(say('and the field is 16px so the phone doesn’t zoom'), await field.evaluate(e => parseFloat(getComputedStyle(e).fontSize)) >= 16)
   await field.fill('THING')
@@ -104,26 +103,24 @@ await Promise.all([[320, 640], [390, 844], [430, 932]].map(async ([w, h]) => {
   ok(say('or in the Inbox, one tap away with the words kept'), (await names(p)).join() === 'Refill medication' && await field.inputValue() === 'medication')
   await p.getByRole('button', { name:'Back', exact:true }).click(); await close(p)
 
-  // Straight to a search of the Inbox.
-  await menu(p); await p.getByTestId('inbox-search-open').click(); await p.waitForTimeout(250)
-  ok(say('the Inbox search button opens that list ready to type'), await focused(p) === 'saved-search' && await p.getByRole('dialog', { name:'Inbox tasks' }).count() === 1 && (await names(p)).length === 2)
+  // Straight to a search.
+  await p.getByTestId('saved-search-open').click(); await p.waitForTimeout(250)
+  ok(say('the search button opens the list ready to type'), await focused(p) === 'saved-search' && (await names(p)).length === 27)
+  await p.getByRole('button', { name:'Back', exact:true }).click(); await p.getByTestId('saved-inbox-chip').click(); await p.getByTestId('saved-search-icon').click()
+  ok(say('and so does the one in the Inbox list'), await focused(p) === 'saved-search' && await p.getByRole('dialog', { name:'Inbox tasks' }).count() === 1 && (await names(p)).length === 2)
   await field.fill('cafe'); ok(say('accents don’t matter'), (await names(p)).join() === 'Order café filters'); await shot(p, `picker-inbox-${w}`)
   ok(say('opening, browsing and searching changed nothing'), await kept(p) === before)
   // A tap opens the normal editor; a hold shows the ×s and doesn't open it.
   await p.getByTestId('saved-row').first().click()
-  ok(say('a result opens the normal editor on that task'), await p.locator('.add-title-input').inputValue() === 'Order café filters')
-  await close(p); await p.waitForTimeout(150)
+  ok(say('a result opens the normal editor on that task'), await p.getByRole('dialog', { name:'Edit task' }).locator('.add-title-input').inputValue() === 'Order café filters')
+  await close(p, 'Edit task'); await p.waitForTimeout(150)
   ok(say('closing it changed nothing'), await kept(p) === before)
-  await menu(p); await p.getByTestId('inbox-open').click(); await p.waitForTimeout(200)
   ok(say('and the task is still in the list, once'), (await names(p)).filter(n => n === 'Order café filters').length === 1)
   const row = p.getByTestId('saved-row').filter({ hasText:'Order café filters' }), at = await row.boundingBox()
   await p.mouse.move(at.x + 80, at.y + at.height / 2); await p.mouse.down(); await p.clock.runFor(700); await p.mouse.up(); await p.waitForTimeout(150)
-  ok(say('a hold offers × and doesn’t open or remove anything'), await p.getByRole('button', { name:'Remove Order café filters' }).isVisible() && await p.locator('.add-title-input').count() === 0 && await kept(p) === before)
+  ok(say('a hold offers × and doesn’t open or remove anything'), await p.getByRole('button', { name:'Remove Order café filters' }).isVisible() && await p.getByRole('dialog', { name:'Edit task' }).count() === 0 && await kept(p) === before)
   await p.keyboard.press('Escape'); await p.context().close()
 }))
-// Motion turned down.
-{ const p = await start(390, 844, 'reduce'); await menu(p)
-  ok('with motion turned down nothing slides in', await p.locator('.today-fab-pair button').evaluateAll(e => e.every(x => getComputedStyle(x).animationName === 'none'))); await p.context().close() }
 ok('no page errors', errors.length === 0, errors.join('\n'))
 await browser.close(); server.close()
 console.log(`\n${pass} passed, ${fail} failed`)

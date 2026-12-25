@@ -1,12 +1,11 @@
 // src/components/InboxTasksSheet.jsx
-// The inbox, as a list: every task with no date that isn't done. Used two ways
-// — as the menu behind the add sheet's "Inbox tasks" bubble (tap a task to
-// schedule it), and as the body of the Inbox dropdown on the Thoughts page.
+// One Inbox task (no date yet) as a row, and what an empty Inbox says. Used by the
+// Inbox on the Thoughts page and by a block's parts. The + sheet's own list of
+// Inbox tasks is SavedTasks.jsx.
 import { Icon, InlineIcon } from './IconPicker.jsx'
 import { iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
 import { durationLabel } from '../lib/durations.js'
-import { PickerRemoveBar, PickerRemoveButton, usePickerRemove, usePickerRemoveMode } from './PickerRemove.jsx'
-import { inboxActions } from '../lib/inboxTasks.js'
+import { PickerRemoveButton, usePickerRemove } from './PickerRemove.jsx'
 
 const FALLBACK = '#8899AA'
 
@@ -52,33 +51,6 @@ export function InboxEmpty() {
   return (
     <div style={{ fontSize:12.5, color:'var(--muted)', lineHeight:1.5, padding:'10px 0 4px' }}>
       No tasks waiting. When you clear a task’s date, or add one without a date, it waits here until you give it a day.
-    </div>
-  )
-}
-
-// The menu behind the "Inbox tasks" bubble.
-export default function InboxTasksSheet({ tasks = [], categories = [], onPick, onClose }) {
-  const removing = usePickerRemoveMode(tasks.length)
-  return (
-    <div onClick={onClose}
-      style={{ position:'fixed', inset:0, background:'rgba(20,28,38,.5)', zIndex:1300, display:'flex', alignItems:'flex-end', justifyContent:'center' }}>
-      <div onClick={e => e.stopPropagation()} role="dialog" aria-label="Inbox tasks"
-        style={{ background:'white', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, maxHeight:'80vh', overflowY:'auto', padding:'16px 16px calc(18px + env(safe-area-inset-bottom))', boxShadow:'0 -10px 44px rgba(20,40,60,.28)' }}>
-        <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:4 }}>
-          <span style={{ fontSize:16, fontWeight:700, color:'var(--text)', fontFamily:'DM Sans,sans-serif' }}><InlineIcon id="inbox" /> Inbox tasks</span>
-          <span style={{ fontSize:12, color:'var(--muted)' }}>{tasks.length ? `${tasks.length} unscheduled` : ''}</span>
-          <button type="button" onClick={onClose} aria-label="Close"
-            style={{ marginLeft:'auto', width:30, height:30, borderRadius:'50%', border:'none', background:'#F1F2F5', color:'var(--muted)', fontSize:14, cursor:'pointer' }}>✕</button>
-        </div>
-        <div style={{ fontSize:12, color:'var(--muted)', marginBottom:8 }}>
-          {tasks.length ? 'Tap a task to open it. Hold for removal options.' : ''}
-        </div>
-        <PickerRemoveBar mode={removing} />
-        {tasks.length === 0 ? <InboxEmpty /> : tasks.map(t => (
-          <InboxTaskRow key={t.id} t={t} categories={categories} onOpen={onPick} openVerb="Open" mode={removing}
-            onRemove={() => inboxActions().removeFromPicker(t.id)} />
-        ))}
-      </div>
     </div>
   )
 }
