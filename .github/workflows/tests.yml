@@ -24,6 +24,11 @@ jobs:
         run: |
           VITE_SUPABASE_URL=http://localhost:4688 VITE_SUPABASE_ANON_KEY=fixture GITHUB_REPOSITORY= npx vite build --outDir dist-container-parts
           node tests/containerParts.browser.test.mjs
+      # Plans and records that have to stay as they were saved (ChatGPT, comms
+      # #58): ticks, sleep, doses, extra pieces, moved repeats, and that
+      # nothing Bloom asks opens over the day by itself.
+      - name: Saved plans and records
+        run: echo calendarSavedMoves savedDone extraSlots sleepSchedule medCheck fitDay moments dragPill mindWatch patterns fixedShift | tr ' ' '\n' | xargs -P 2 -I{} node tests/{}.browser.test.mjs
       - run: node tests/stepHistory.browser.test.mjs
       - run: node tests/nowPlaying.browser.test.mjs
         if: always()

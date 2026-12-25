@@ -167,12 +167,11 @@ try {
   {
     const { ctx,page }=await open()
     denyInsert=true
-    const rejected = page.waitForEvent('dialog')
     await editSleep(page,'12:40 AM','7:30 AM')
-    const rejectedDialog = await rejected
-    await page.getByRole('button',{name:'Save changes',exact:true}).waitFor()
-    await page.waitForFunction(() => [...document.querySelectorAll('button')].some(b=>b.textContent==='Save changes'&&!b.disabled))
-    ok('failed occurrence save is reported and the draft stays open',/Fixture rejected/.test(rejectedDialog.message()) && await page.getByRole('button',{name:'Save changes'}).isEnabled(), rejectedDialog.message())
+    // Said in the sheet itself, next to the edits, not in a browser alert.
+    const failed = page.getByText(/Couldn’t save this task\. Your edits are still here/)
+    for(let i=0;i<16 && !(await failed.isVisible());i++) { await page.clock.runFor(300); await new Promise(r=>setTimeout(r,100)) }
+    ok('failed occurrence save is reported and the draft stays open',await failed.isVisible() && await page.getByRole('button',{name:'Save changes'}).isEnabled() && alerts.length===0 && await page.evaluate(()=>[...document.querySelectorAll('input')].some(i=>/^12:40 AM$/.test(i.value))))
     ok('failed occurrence insert does not remove the recurring night',!table('commitments').some(r=>r.id.startsWith('occ-r-sleep')) && !table('kv_store').some(r=>r.key==='recurring_exceptions' && Object.keys(r.value||{}).length))
     await page.getByRole('button',{name:'Save changes',exact:true}).tap()
     await page.getByRole('button',{name:'Just this event',exact:true}).tap()

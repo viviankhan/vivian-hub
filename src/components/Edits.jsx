@@ -7,8 +7,12 @@ const EDIT_LOG = [
     date: '2026-12-25',
     summary: 'Your profile works out how you’d like to see it',
     changes: [
-      'No more pop-ups. Nothing opens over your day by itself now: not check-ins, missed things, meals, “What was that for?”, breaks, the night report or goodnight. Bloom shows one quiet line on Today, and anything else waits under “Things to check”. A full screen opens only when you tap it, and “Not now” means it won’t ask again.',
+      'No more pop-ups. Nothing opens over your day by itself now: not check-ins, missed things, meals, “What was that for?”, breaks, the night report or goodnight. Bloom shows one quiet line on Today, and anything else waits under “Things to check”. A full screen opens only when you tap it, and “Dismiss” means it won’t ask that again.',
       'Meds stay easy to see without blocking anything: a card at the top with Taken, Not yet and Skipped. Un-ticking a dose no longer opens a check-in.',
+      'After you tap Taken, you can add when: Just now, or an earlier day and time. It’s optional. Bloom shows a time only if you gave one, and otherwise says “Taken · time not recorded”. You can add or change it later in the dose’s details.',
+      'When Bloom asks about meals you didn’t log, you pick the days you had them. The others stay unknown.',
+      'The button that puts a question away for good now says Dismiss. “Not yet” and “Ask later” are the ones that come back.',
+      'New notes on the Thoughts board go in a clear spot, so one doesn’t land on top of another and cover its buttons.',
       'Undo on something Bloom moved now undoes only what’s on screen, not earlier moves you’d already okayed. “Tomorrow instead” checks that time is free tomorrow, or leaves it without a time.',
       'These cards now sit above the blob, so it can’t cover a button.',
       'Insights → You can show your profile as quick facts, charts or short summaries. Bloom starts with a guess and tries another if you don’t use it. “Why I’ve shown it this way” says why. Choose one yourself at the top, or “Let Bloom adapt”.',

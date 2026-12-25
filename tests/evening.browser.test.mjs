@@ -556,6 +556,37 @@ ok('reload keeps exactly one destination and does not bring back the cut Inbox r
 ok('the fixed appointment and completion history were untouched', table('commitments').find(r => r.id === 'inbox-fixed').time === '08:30:00' && table('task_completions').length === 0)
 await ctx.close()
 
+// ── A dose's time, on two devices (ChatGPT, comms #58) ─────────────────────
+console.log('\n— when a dose was taken, on a second device —')
+{
+db.tables = seed({})
+const kv = (key) => table('kv_store').find(r => r.key === key)?.value
+table('kv_store').push({ user_id: UID, key: 'med_tasks', value: { 'r-meds': true } })
+const night = new Date(2026, 11, 10, 23, 5)
+const tickOf = (id) => table('task_completions').find(r => r.storage_key === id)?.done
+const until = async (test) => { for (let i = 0; i < 40 && !test(); i++) await new Promise(r => setTimeout(r, 200)); return !!test() }
+const one = await openAt(night, {}, { keep: true })
+// Yesterday's dose comes first; it is left for later so today's is the one on screen.
+for (let i = 0; i < 3 && /yesterday/.test(await one.page.getByTestId('med-due').innerText().catch(() => '')); i++) { await one.page.getByTestId('med-later').click(); await one.page.waitForTimeout(300) }
+await one.page.getByTestId('med-took').click()
+ok('Taken reaches the cloud on its own, with no time', await until(() => tickOf('2026-12-10_r-meds') === true) && !kv('day_notes')?.['2026-12-10_r-meds']?.takenAt)
+await one.page.getByTestId('dose-earlier').click(); await one.page.getByTestId('dose-when').fill('2026-12-10T22:40'); await one.page.getByTestId('dose-save').click()
+ok('then the time you gave', await until(() => kv('day_notes')?.['2026-12-10_r-meds']?.takenAt === new Date(2026, 11, 10, 22, 40).toISOString()))
+await one.ctx.close()
+const two = await openAt(night, {}, { keep: true })
+const openDose = async (page) => { await page.locator('[data-task-row="r-meds"]').first().getByText('Take meds', { exact: true }).click(); await page.waitForTimeout(700) }
+await openDose(two.page)
+ok('the other device shows the same time', /Taken at 10:40 PM/.test(await two.page.getByTestId('dose-taken').innerText().catch(() => '')))
+await two.page.reload(); await two.page.waitForTimeout(2500)
+await two.page.locator('[data-task-row="r-meds"]').first().getByTestId('task-check').click()
+ok('un-ticked there: the cloud has neither the tick nor the time', await until(() => tickOf('2026-12-10_r-meds') === false && !kv('day_notes')?.['2026-12-10_r-meds']?.takenAt))
+await two.ctx.close()
+const back = await openAt(night, {}, { keep: true })
+await openDose(back.page)
+ok('and the first one says nothing about taking it', await back.page.getByTestId('dose-taken').count() === 0)
+await back.ctx.close()
+}
+
 ok('no page errors', errors.length === 0, errors.join('\n'))
 await browser.close(); server.close()
 console.log(`\n${pass} passed, ${fail} failed`)

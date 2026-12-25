@@ -11,6 +11,9 @@ import { useEffect, useRef, useState } from 'react'
 import { getDayNote, setDayNote, LIFELOG_EVENT } from '../lib/lifelog.js'
 import { MOODS } from '../lib/wellness.js'
 import { PhotoAttacher } from './PhotoAttach.jsx'
+import DoseTime from './DoseTime.jsx'
+import { doseLabel } from '../lib/doseTime.js'
+import { getCompletions } from '../lib/storage.js'
 
 function prettyDay(date) {
   const d = new Date(date + 'T12:00:00')
@@ -59,7 +62,8 @@ export default function DayNote({ date, taskId, title = '', time = '', durationM
   const onPhotos = (ids) => { setPhotos(ids); write({ photos: ids }) }
 
   if (!date || !taskId) return null
-  return (
+  return (<>
+    {isMed && <DoseTaken date={date} taskId={taskId} meta={meta} />}
     <div data-testid="day-note" style={{ marginTop:10, paddingTop:10, borderTop:'1px solid #F1EDF2' }}>
       <div style={{ display:'flex', justifyContent:'space-between', alignItems:'baseline', gap:8 }}>
         <div style={{ fontSize:12, fontWeight:700, letterSpacing:.3, color:'var(--muted)', textTransform:'uppercase' }}>
@@ -82,6 +86,34 @@ export default function DayNote({ date, taskId, title = '', time = '', durationM
         ))}
       </div>
       <PhotoAttacher ids={photos} onChange={onPhotos} label="Add a photo" />
+    </div>
+  </>)
+}
+
+// A medication's own line in its details: the time you gave, or that there
+// isn't one. It can be added, changed or taken off here any day later.
+function DoseTaken({ date, taskId, meta }) {
+  useLifelogVersion()
+  const [done, setDone] = useState(false)
+  const [note, setNote] = useState(null)
+  const [editing, setEditing] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let live = true
+    Promise.all([getCompletions(), getDayNote(date, taskId)]).then(([ticks, n]) => { if (live) { setDone((ticks?.[`${date}_${taskId}`] ?? ticks?.[taskId]) === true); setNote(n) } }).catch(() => {})
+    return () => { live = false }
+  }, [date, taskId])
+  const label = doseLabel({ done, note, date })
+  if (!label) return null
+  const save = (at) => { setError(''); setDayNote(date, taskId, { takenAt: at }, meta).then(n => { setNote(n); setEditing(false) }).catch(() => setError('Couldn’t save that. Try again.')) }
+  return (
+    <div className="dose-taken" data-testid="dose-taken">
+      <p>{label}</p>
+      {editing ? <DoseTime onPick={save} onDone={() => setEditing(false)} doneLabel="Cancel" error={error} />
+        : <div className="work-off-actions">
+            <button type="button" data-testid="dose-edit" onClick={() => setEditing(true)}>{note?.takenAt ? 'Change time' : 'Add when'}</button>
+            {note?.takenAt && <button type="button" data-testid="dose-clear" onClick={() => save(null)}>Remove time</button>}
+          </div>}
     </div>
   )
 }

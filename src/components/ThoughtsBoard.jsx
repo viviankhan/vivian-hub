@@ -6,6 +6,7 @@
 // A note can carry photos, and notes can be filed into folders: a folder is a
 // tile pinned to the board that opens onto a board of its own, holding the
 // notes placed inside it.
+import { freeSpot } from '../lib/boardSpot.js'
 import { useState, useEffect, useRef } from 'react'
 import { InlineIcon } from './IconPicker.jsx'
 import { getThoughts, setThoughts, getLogEntries, getThoughtFolders, setThoughtFolders } from '../lib/storage.js'
@@ -26,8 +27,8 @@ function fmtStamp(iso) {
 }
 // Deterministic ink color per sticky so the text sits nicely on its pastel.
 function inkFor(color) { return '#4A4030' }
-// A fresh spot on a board, in % of its width / height.
-const randomSpot = () => ({ x: 3 + Math.random() * 66, y: 3 + Math.random() * 80 })
+// A clear spot on the board (no folder) or inside a folder (lib/boardSpot.js).
+const spotIn = (fid, notes, folders, exceptId = null) => freeSpot([...(notes || []).filter(t => t.id !== exceptId && (t.folderId || null) === (fid || null)), ...(fid ? [] : (folders || []))])
 
 const noteBtn = { fontSize:12, lineHeight:1, background:'rgba(255,255,255,.55)', border:'none', borderRadius:6, padding:'3px 5px', cursor:'pointer' }
 
@@ -246,7 +247,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
     const under = (document.elementsFromPoint?.(d.lastX, d.lastY) || []).map(el => el.closest?.('[data-folder-id]')).find(Boolean)
     const fid = under?.getAttribute('data-folder-id')
     setThoughtsState(prev => {
-      const next = fid ? prev.map(x => x.id === d.id ? { ...x, ...randomSpot(), folderId: fid } : x) : prev
+      const next = fid ? prev.map(x => x.id === d.id ? { ...x, ...spotIn(fid, prev, null, x.id), folderId: fid } : x) : prev
       thoughtsRef.current = next
       setThoughts(next).catch(() => {})
       return next
@@ -262,7 +263,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
       id: 'th-' + Date.now(),
       text: body,
       createdAt: new Date().toISOString(),
-      ...randomSpot(),                // % from left / top (clamped in style)
+      ...spotIn(draftFolder ?? openFolder?.id, thoughtsRef.current, foldersRef.current),   // % from left / top (clamped in style)
       rot: -7 + Math.random() * 14,   // slight tilt
       color: COLORS[Math.floor(Math.random() * COLORS.length)],
       scheduled: false,
@@ -303,7 +304,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
 
   // ── Folders ──────────────────────────────────────────────────
   const makeFolder = (name) => {
-    const f = { id: 'tf-' + Date.now().toString(36), name: (name || '').trim() || 'New folder', ...randomSpot(), createdAt: new Date().toISOString() }
+    const f = { id: 'tf-' + Date.now().toString(36), name: (name || '').trim() || 'New folder', ...spotIn(null, thoughtsRef.current, foldersRef.current), createdAt: new Date().toISOString() }
     persistFolders([f, ...foldersRef.current])
     return f
   }
@@ -326,7 +327,8 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
     persist(thoughtsRef.current.map(t => {
       if (t.id !== noteId) return t
       const { folderId, ...rest } = t
-      return fid ? { ...rest, ...randomSpot(), folderId: fid } : { ...rest, ...randomSpot() }
+      const spot = spotIn(fid, thoughtsRef.current, foldersRef.current, noteId)
+      return fid ? { ...rest, ...spot, folderId: fid } : { ...rest, ...spot }
     }))
     setFiling(null); setNewName('')
   }

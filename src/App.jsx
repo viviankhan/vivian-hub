@@ -3125,7 +3125,12 @@ export default function App() {
       if (cheer) setInboxCheerShown({ ...cheer, key: Date.now() })
     }
 
-    pushUndo((nowDone ? 'checked off' : 'unchecked') + ' “' + (label || 'task') + '”', () => syncToggle(id, label, tag, date, !!currentDone))
+    // Un-ticking a dose takes its time off with it; Undo puts both back.
+    let doseWas = null
+    pushUndo((nowDone ? 'checked off' : 'unchecked') + ' “' + (label || 'task') + '”', () => {
+      syncToggle(id, label, tag, date, !!currentDone)
+      if (doseWas) setDayNote(doseWas.date, id, { takenAt: doseWas.at, skipped: false }).catch(() => {})
+    })
 
     // An event from a subscribed calendar that has been added to the schedule
     // exists twice over: the event itself, keyed by the feed, is what the
@@ -3171,6 +3176,11 @@ export default function App() {
       const d0 = new Date()
       const medDate = date || commitments.find(c => c.id === id)?.date
         || `${d0.getFullYear()}-${String(d0.getMonth()+1).padStart(2,'0')}-${String(d0.getDate()).padStart(2,'0')}`
+      if (!nowDone) getDayNote(medDate, id).then(n => {
+        if (!n?.takenAt) return
+        doseWas = { date: medDate, at: n.takenAt }
+        return setDayNote(medDate, id, { takenAt: null })
+      }).catch(() => {})
       if (!nowDone && !opts.quiet) {
         const time = commitments.find(c => c.id === id)?.time || splitTimePrefix(label).time
         const pastAt = time ? Date.parse(`${medDate}T${time}`) : NaN
@@ -3230,18 +3240,18 @@ export default function App() {
     return saved
   }, [completions, updateCommitment, syncToggle])
 
-  // Answers from "Did you take your meds?" (MedCheckSheet). "took" ticks the
-  // dose; "now" ticks it and notes when you took it; "skip" marks it skipped
-  // (quietly — you already said so, no follow-up sheet).
+  // Answers from the medication card (MedDue). "took" ticks the dose and says
+  // nothing about when; "skip" marks it skipped (quietly: you already said so).
+  // timeDose keeps the time you gave for it, and only that (lib/doseTime.js).
   const answerMedCheck = useCallback((dose, answer) => {
     if (answer === 'skip') {
       syncToggle(dose.id, dose.title, dose.cat, dose.date, false, { quiet: true })
-      setDayNote(dose.date, dose.id, { skipped: true }, { title: dose.title }).catch(() => {})
+      setDayNote(dose.date, dose.id, { skipped: true, takenAt: null }, { title: dose.title }).catch(() => {})
       return
     }
     syncToggle(dose.id, dose.title, dose.cat, dose.date, true)
-    if (answer === 'now') setDayNote(dose.date, dose.id, { takenAt: new Date().toISOString(), skipped: false }, { title: dose.title }).catch(() => {})
   }, [syncToggle])
+  const timeDose = useCallback((dose, at) => setDayNote(dose.date, dose.id, { takenAt: at, skipped: false }, { title: dose.title }), [])
   // ── The inbox (located tasks that didn't happen there) ───────
   const fmt12 = (hhmm) => { if (!hhmm) return ''; const [h, m] = hhmm.split(':').map(Number); return new Date(2000, 0, 1, h, m).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) }
   const moveToInbox = useCallback(async (t, reason) => {
@@ -3572,7 +3582,7 @@ export default function App() {
       )}
 
       <main className="content">
-        <MedDue pending={pendingMeds} onAnswer={answerMedCheck} onLater={laterMedCheck} />
+        <MedDue pending={pendingMeds} isTaken={d => completions[`${d.date}_${d.id}`] === true} onTime={timeDose} onAnswer={answerMedCheck} onLater={laterMedCheck} />
         <MedSkipSheet checkInProps={mindWatch.checkInProps} saveCheckIn={mindWatch.saveCheckIn} />
         {mindWatch.morningCard}
         <SongPrefs.Provider value={mindWatch.songPrefs || null}>

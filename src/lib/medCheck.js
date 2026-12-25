@@ -1,9 +1,8 @@
 // src/lib/medCheck.js
 // ─────────────────────────────────────────────────────────────
 // A dose you haven't checked off isn't assumed taken. Once its time has gone
-// by (plus a little grace), Bloom asks: did you take it? Yes ticks it; no
-// offers "take it now" (ticked, with the time you took it) or "skip" (marked
-// skipped). Yesterday's unanswered doses are asked about too, so a night you
+// by (plus a little grace), Bloom asks. Taken ticks it, and you can add when
+// (lib/doseTime.js); Skipped marks it skipped. Yesterday's unanswered doses are asked about too, so a night you
 // forgot doesn't quietly count either way; older days are left alone.
 //
 // Pure: tested in tests/medCheck.test.mjs.

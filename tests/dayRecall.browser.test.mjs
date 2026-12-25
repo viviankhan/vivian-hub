@@ -44,7 +44,10 @@ try {
   }, date)
   const reload = () => page.reload({ waitUntil:'networkidle' })
   await reload()
-  const section = page.locator('.day-recall')
+  // The days run on one after another, so each one has its own Look back.
+  let day = date
+  const section = { locator: (...a) => box().locator(...a), getByRole: (...a) => box().getByRole(...a), getByText: (...a) => box().getByText(...a), waitFor: (...a) => box().waitFor(...a), innerText: (...a) => box().innerText(...a) }
+  function box() { return page.locator('.day-recall').filter({ has: page.locator(`[aria-controls="day-recall-${day}"]`) }) }
   const open = () => section.getByRole('button', { name:'Look back' }).tap()
   const key = 'vivian_wellness_day_recall_' + date
   const read = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)||'[]'), key)
@@ -92,7 +95,7 @@ try {
   await section.getByRole('button',{name:'Confirm removal'}).tap()
   await section.getByText('Note removed.',{exact:true}).waitFor()
   assert.deepEqual(await read(),[first])
-  await page.locator('[data-daykey="2026-12-16"]').tap()
+  await page.locator('[data-daykey="2026-12-16"]').tap(); day = '2026-12-16'
   await open()
   await section.getByText(/^Memory cues/).tap()
   await section.getByText('No timestamped cues for this day.').waitFor()

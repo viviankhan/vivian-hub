@@ -17,7 +17,7 @@ const server = http.createServer((req, res) => {
   if (!existsSync(file) || !extname(file)) { res.writeHead(200, {'Content-Type':'text/html'}); res.end(readFileSync(join(DIST,'index.html'))); return }
   res.writeHead(200, {'Content-Type': TYPES[extname(file)] || 'application/octet-stream'}); res.end(readFileSync(file))
 })
-await new Promise(r => server.listen(4197, r))
+await new Promise(r => server.listen(4297, r))
 const browser = await chromium.launch()
 let pass = 0, fail = 0
 const ok = (n, c, x='') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, x) } }
@@ -26,7 +26,7 @@ const DAY = '2026-11-04'
 const ctx = await browser.newContext({ viewport:{width:430,height:1400}, serviceWorkers:'block' })
 const page = await ctx.newPage()
 await page.clock.install({ time: new Date(2026, 10, 4, 7, 30) })
-await page.goto(`http://localhost:4197${BASE}`, { waitUntil:'networkidle' })
+await page.goto(`http://localhost:4297${BASE}`, { waitUntil:'networkidle' })
 await page.evaluate(() => {
   const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
   set('commitments', []); set('commitment_meta', {}); set('recurring_exceptions', {}); set('completions', {})
@@ -80,7 +80,7 @@ await ctx.close()
 for (const [action, want] of [['Shift all', { 'r-wash': 1, 'r-chat': 1 }], ['Shift some', { 'r-wash': 1 }], ['Shift none', {}]]) {
   const c2 = await browser.newContext({ viewport:{width:430,height:1400}, serviceWorkers:'block' }), p = await c2.newPage()
   await p.clock.install({ time: new Date(2026, 10, 4, 7, 30) })
-  await p.goto(`http://localhost:4197${BASE}`, { waitUntil:'networkidle' })
+  await p.goto(`http://localhost:4297${BASE}`, { waitUntil:'networkidle' })
   await p.evaluate(() => {
     const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
     set('commitments', []); set('commitment_meta', {}); set('recurring_exceptions', {}); set('completions', {})

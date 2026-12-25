@@ -3101,5 +3101,11 @@ html.line-holding, html.line-holding * { -webkit-user-select: none; user-select:
 .work-off-more input { display: block; width: 100%; box-sizing: border-box; min-height: 44px; margin-top: 4px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: var(--text); font: 16px 'DM Sans', sans-serif; }
 /* A dose that's due: hard to miss, never in the way (components/MedCare.jsx). */
 .med-due { margin: 10px 0 12px; padding: 12px 14px; border-radius: 14px; border: 2px solid var(--forest); background: var(--card, white); font-size: 14px; line-height: 1.45; color: var(--text); }
-.med-due p { margin: 0; }
-.med-due button { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--border); background: transparent; color: var(--text); font: 600 14px 'DM Sans', sans-serif; cursor: pointer; }
+.med-due p, .dose-taken p { margin: 0; }
+.med-due button, .dose-taken button { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--border); background: transparent; color: var(--text); font: 600 14px 'DM Sans', sans-serif; cursor: pointer; }
+
+.dose-when { display: grid; gap: 8px; margin-top: 10px; }
+.dose-when input { width: 100%; max-width: 280px; min-height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 12px; border: 1px solid var(--border); background: white; color: var(--text); font: 500 16px 'DM Sans', sans-serif; }
+.dose-when .work-off-actions { margin-top: 0; }
+.dose-when button:disabled { opacity: .5; }
+.dose-taken { margin-top: 10px; padding-top: 10px; border-top: 1px solid #F1EDF2; font-size: 14px; }

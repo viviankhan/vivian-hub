@@ -90,6 +90,7 @@ export function normalizeMind(blob) {
     songFeels: normalizeFeels(b.songFeels),   // [{ key, artist, track, at, rated, stars, feels, note }] — how a play felt (lib/songFeel.js)   // { 'artist — track': 'manic' | 'depressive' | 'mixed' | 'apathetic' }
     appLabels: obj(b.appLabels),   // { App: { 'what it was for': times } } — names you have given app time, offered again
     appLabelsOff: obj(b.appLabelsOff),   // { App: ['name'] } — names you took off the one-tap answers
+    hadMeals: obj(b.hadMeals),   // { 'lunch:YYYY-MM-DD': 1 } — days you said you had it, with no task to tick
     listenbrainz: { user: String(obj(b.listenbrainz).user || '').trim() },   // songs are read from here by username alone (lib/music.js)
     lastfm: { user: String(obj(b.lastfm).user || '').trim(), key: String(obj(b.lastfm).key || '').trim() },   // { 'YYYY-MM-DD': { bed, wake, at } } — your own times for a night
     myReasons: (Array.isArray(b.myReasons) ? b.myReasons : []).map(t => String(t || '').trim()).filter(Boolean).slice(0, 12),

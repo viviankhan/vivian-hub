@@ -69,7 +69,7 @@ console.log('\n— photos —')
 console.log('\n— folders —')
 {
   page.once('dialog', d => d.accept('Lab ideas'))
-  await page.getByText('📁 New folder').click(); await page.waitForTimeout(400)
+  await page.getByText('New folder').click(); await page.waitForTimeout(400)
   let fs = await store('thought_folders')
   ok('a folder is pinned to the board', fs?.length === 1 && fs[0].name === 'Lab ideas' && await has('Lab ideas') && await has('0 notes'))
   // File a note with the 📁 button.

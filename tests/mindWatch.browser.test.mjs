@@ -106,8 +106,20 @@ console.log('\n— the late night, then what was missed —')
 {
   const { ctx, page } = await open()
   ok('nothing opens over the day by itself (ChatGPT, comms #56)', !(await page.locator('.mind-scrim').isVisible()))
-  ok('one quiet line instead', await page.locator('[data-offer]').count() === 1 && /You were up for part of last night/.test(await page.locator('[data-offer]').innerText()), await page.locator('[data-offer]').allInnerTexts())
+  ok('one quiet line instead', await page.locator('[data-offer]').count() === 1 && /It looks like you were awake for part of last night\. Want to add a note\?/.test(await page.locator('[data-offer]').innerText()), await page.locator('[data-offer]').allInnerTexts())
   await shot(page, '2-quiet-line')
+  // The same after anything that isn't a tap on it.
+  const covered = async () => (await page.locator('.mind-scrim').count()) > 0
+  const after = {}
+  await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500); after.reload = await covered()
+  await page.locator('.nav-btn', { hasText: 'Calendar' }).first().dispatchEvent('click'); await page.waitForTimeout(500); after.tab = await covered()
+  await page.locator('.nav-btn', { hasText: 'Today' }).first().dispatchEvent('click'); await page.waitForTimeout(700); after.back = await covered()
+  await page.evaluate(() => { window.dispatchEvent(new Event('bloom-day-edits')); window.dispatchEvent(new Event('online')); window.dispatchEvent(new Event('focus')); document.dispatchEvent(new Event('visibilitychange')) }); await page.waitForTimeout(700); after.sync = await covered()
+  const pill = page.locator('[data-testid="task-pill"]').first()
+  if (await pill.count()) { await pill.scrollIntoViewIfNeeded(); const b = await pill.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + 12); await page.mouse.down(); await page.waitForTimeout(500); await page.mouse.move(b.x + b.width / 2, b.y + 60, { steps: 5 }); after.drag = await covered(); await page.mouse.move(b.x + b.width / 2, b.y + 12, { steps: 5 }); await page.mouse.up(); await page.waitForTimeout(400); after.dropped = await covered() }
+  const focus = page.getByText('Focus Now', { exact: true }).first()
+  if (await focus.count()) { await focus.click(); await page.waitForTimeout(900); after.focus = await covered(); await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500) }
+  ok('nothing opens after a reload, another tab, a sync, a drag or starting Focus', Object.values(after).every(v => v === false) && 'drag' in after && 'focus' in after, JSON.stringify(after))
   const night = page.getByTestId('night-sheet')
   await openOffer(page, 'night')
   ok('opens the regular check-in with brief context', await night.isVisible() && /Last night/i.test(await night.innerText()) && /3:05 AM/.test(await night.innerText()))

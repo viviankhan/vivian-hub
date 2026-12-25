@@ -62,11 +62,18 @@ const texts = await rows().allTextContents()
 ok('9 AM piece comes first', /9:00/.test(texts[0]) && /11:00/.test(texts[1]), JSON.stringify(texts))
 ok('rows say which part they are', /Part 1 of 2/.test(texts[0]) && /Part 2 of 2/.test(texts[1]), JSON.stringify(texts))
 
-// Tick the 9 AM row → the whole task is done, both rows crossed off.
-await rows().first().locator('span:text-is("Gate comp experiment") + div').click(); await page.waitForTimeout(400)
-const ticks = await rows().evaluateAll(els => els.map(el => el.textContent.includes('✓')))
-ok('ticking one piece ticks both rows', JSON.stringify(ticks) === '[true,true]', JSON.stringify(ticks))
-ok('counts as one task done', await page.getByText('1 of 1 done').count() > 0)
+// Both pieces are already over, so saving them there logs the task as done.
+const state = () => rows().evaluateAll(els => els.map(el => el.textContent.includes('✓')))
+const tick = () => rows().first().getByTestId('task-check').click().then(() => page.waitForTimeout(400))
+const saved = () => page.evaluate(() => [JSON.parse(localStorage.getItem('vivian_commitments'))[0].done, JSON.parse(localStorage.getItem('vivian_completions'))['c-gate']])
+ok('saved into time that is over: done, on both rows', JSON.stringify(await state()) === '[true,true]' && JSON.stringify(await saved()) === '[true,true]')
+await tick()
+ok('un-ticking one piece un-ticks both rows', JSON.stringify(await state()) === '[false,false]' && JSON.stringify(await saved()) === '[false,false]', JSON.stringify(await saved()))
+await tick()
+ok('ticking one piece ticks both rows', JSON.stringify(await state()) === '[true,true]', JSON.stringify(await state()))
+ok('counts as one task done', /1 of 1 done/.test(await page.evaluate(() => document.body.innerText)))
+await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(800)
+ok('and stays done after a reload', JSON.stringify(await state()) === '[true,true]' && JSON.stringify(await saved()) === '[true,true]')
 
 ok('no page errors', errors.length === 0, errors.join('\n'))
 console.log(`\n${pass} passed, ${fail} failed`)

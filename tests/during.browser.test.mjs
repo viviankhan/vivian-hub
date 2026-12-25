@@ -76,7 +76,8 @@ await seed(new Function('today', `return { commitments:[${JSON.stringify(session
 let cs = await companions()
 eq('one thing inside the walk', cs.length, 1)
 eq('it is the session, marked as riding along', [cs[0]?.during, /MCAT morning walk: Dot structures/.test(cs[0]?.text || '')], ['filled', true])
-eq('it reads as lasting as long as the walk, not its own 52 minutes', [/during this · 30 min/.test(cs[0]?.text || ''), /52/.test(cs[0]?.text || '')], [true, false])
+// It says it happened during the walk, and keeps its own recorded length, with a button to correct it.
+eq('it reads as during the walk, with its own recorded 52 minutes', [/during this/.test(cs[0]?.text || ''), /30 min/.test(cs[0]?.text || ''), await page.getByTestId('companion-edit-time').innerText()], [true, false, '52 min'])
 eq('and the day has one row, the walk', await rows(), 1)
 eq('the session being logged logs the walk: both read as done', await page.$$eval('[data-task-row="r-walk"], [data-testid="companion"]', ns => ns.map(n => /line-through/.test(n.innerHTML))), [true, true])
 

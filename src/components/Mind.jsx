@@ -399,6 +399,8 @@ export function useMindWatch({
       ...(checkins || []).filter(c => c.note && dayKeyOf(Date.parse(c.ts)) === d).map(c => ({ at: Date.parse(c.ts), text: c.note })),
       ...(episodes || []).filter(e => e.note && dayKeyOf(Date.parse(e.start)) === d).map(e => ({ at: Date.parse(e.start), text: e.note })),
       ...foodTexts(d),
+      // Days you told Bloom you had a meal, when there was no task to tick.
+      ...Object.keys(mind.hadMeals || {}).filter(k => k.endsWith(':' + d)).map(k => ({ at: 0, text: `had ${k.split(':')[0]}` })),
     ]
     const activeOn = (d) => (days[d] || []).some(t => t.hasRecord && !t.assumed)
       || (checkins || []).some(c => dayKeyOf(Date.parse(c.ts)) === d)
@@ -825,12 +827,12 @@ export function useMindWatch({
   const offers = []
   const quiet = (key) => `quiet:${key}` in (mind?.answered || {})
   // `sheet` is what a tap opens. `now` are answers that need no sheet.
-  // "Not now" on the line puts that one away for good.
+  // "Dismiss" puts that one away for good. "Not yet" and "Ask later" are the ones that come back.
   const offer = ({ key, kind, text, sub = '', open = 'Open', sheet, now: quick = [], dismiss = () => markAnswered([`quiet:${key}`]) }) => {
     if (quiet(key)) return
     offers.push({ key, kind, text, sub, sheet, actions: [
       { label: open, testId: 'offer-open', onClick: () => setOpenKey(key) }, ...quick,
-      { label: 'Not now', testId: 'offer-dismiss', onClick: dismiss },
+      { label: 'Dismiss', testId: 'offer-dismiss', onClick: dismiss },
     ] })
   }
   let overlay = null
@@ -854,10 +856,10 @@ export function useMindWatch({
 
   if (patternAsk) {
     const meal = String(patternAsk.title || '').toLowerCase()
-    offer({ key: patternAsk.key, kind: 'pattern', open: 'Take a look',
-      text: patternAsk.slot ? `I don’t have ${meal} logged on ${patternAsk.misses.length} of the last ${patternAsk.of} days. Did you have it?` : `${patternAsk.title} wasn’t ticked off on ${patternAsk.misses.length} of its last ${patternAsk.of} days. Want to look at it?`,
+    offer({ key: patternAsk.key, kind: 'pattern', open: patternAsk.slot ? 'Review days' : 'Take a look',
+      text: patternAsk.slot ? `I don’t have ${meal} logged on ${numWord(patternAsk.misses.length)} of the last ${numWord(patternAsk.of)} days. Did you have it on those days?` : `${patternAsk.title} wasn’t ticked off on ${patternAsk.misses.length} of its last ${patternAsk.of} days. Want to look at it?`,
       sheet: <PatternSheet key={patternAsk.key} ask={patternAsk} today={today} checkInProps={checkInProps}
-      onDid={() => { if (!patternAsk.slot) return; for (const m of patternAsk.misses) { const t = m.task; if (t) { try { markDone?.(t) } catch {} } } markAnswered(patternAsk.keys) }}
+      onDid={had => { if (!patternAsk.slot) return; if (had.some(m => !m.task)) saveMind(m => ({ ...m, hadMeals: { ...(m.hadMeals || {}), ...Object.fromEntries(had.filter(x => !x.task).map(x => [`${patternAsk.slot}:${x.date}`, 1])) } })); for (const m of had) { const t = m.task; if (t) { try { markDone?.(t) } catch {} } } markAnswered(patternAsk.keys) }}
       onSave={moments => saveCheckIn(moments, { ...patternAsk, kind: 'pattern' })}
       onLater={() => markAnswered([patternSnoozeKey(patternAsk.id)])} onNever={() => markAnswered([...patternAsk.keys, `pattern:${patternAsk.id}:off`])} /> })
   }
@@ -887,7 +889,7 @@ export function useMindWatch({
     // The same answer can be in both places, so take the larger count, not the sum.
     for (const [what, n] of Object.entries(logged)) used[what] = Math.max(used[what] || 0, n)
     const before = appAskLabels(used, mind.appLabelsOff?.[appAsk.app])
-    offer({ key: appAsk.key, kind: 'app', open: 'Name it', text: `What was the ${appAsk.estimated ? 'about ' : ''}${hm(appAsk.mins)} in ${appAsk.app} for?`, dismiss: () => markAnswered(appAsk.keys),
+    offer({ key: appAsk.key, kind: 'app', open: 'Tell Bloom', text: `I recorded ${appAsk.estimated ? 'about ' : ''}${spoken(appAsk.mins)} in ${appAsk.app}. What were you using it for?`, dismiss: () => markAnswered(appAsk.keys),
       sheet: <AppAskSheet key={appAsk.key} ask={appAsk} before={before}
       onForget={(what) => saveMind(m => ({ ...m, appLabelsOff: { ...(m.appLabelsOff || {}), [appAsk.app]: [...new Set([...((m.appLabelsOff || {})[appAsk.app] || []), what])] } }))}
       onSave={(what) => {
@@ -934,7 +936,7 @@ export function useMindWatch({
       const onePending = pendingFoods.length === 1 ? pendingFoods[0] : null
       const meal = String(careAsk.slot || '').toLowerCase()
       offer({ key: careAsk.key, kind: 'eat', text: /^(breakfast|lunch|dinner)$/.test(meal) ? `Have you had ${meal}?` : 'Have you eaten?', open: 'Log it',
-        now: [{ label: 'Not yet', testId: 'offer-not-yet', onClick: later }], dismiss: () => markAnswered([...careAsk.keys, `care:${today}:eat-off`]),
+        now: [{ label: 'Not yet', testId: 'offer-not-yet', onClick: later }], dismiss: () => markAnswered(careAsk.keys),
         sheet: <EatSheet key={careAsk.key} ask={careAsk} pendingFood={onePending}
         onFood={foods ? (what) => setFoodOpen({ id:onePending?.id || null, slot:careAsk.slot, initialName:saysNotYet(what) ? '' : what, askKey:careAsk.keys }) : null}
         onAte={(what) => {
@@ -955,7 +957,7 @@ export function useMindWatch({
         onLater={later}
         onNever={() => markAnswered([...careAsk.keys, `care:${today}:eat-off`])} /> })
     } else if (careAsk.kind === 'easy') {
-      offer({ key: careAsk.key, kind: 'easy', text: 'Want to make today easier?', sub: (careAsk.lines || [])[0] || '', open: 'See what could wait', dismiss: () => markAnswered(careAsk.keys),
+      offer({ key: careAsk.key, kind: 'easy', text: 'Want to give yourself a bit more room today?', sub: (careAsk.lines || [])[0] || '', open: 'See what could wait', dismiss: () => markAnswered(careAsk.keys),
         sheet: <EasierDaySheet key={careAsk.key} ask={careAsk} keep={easierDay((careToday?.items || []).filter(t => !t.block), now).keep} aside={careAside}
         onAside={(picked) => { for (const t of picked) { try { setAside?.(t, 'easier-day') } catch {} } markAnswered(careAsk.keys) }}
         onKeep={() => markAnswered(careAsk.keys)}
@@ -971,16 +973,16 @@ export function useMindWatch({
   // Something that happened, or didn't, or last night.
   if (prompt) {
     const items = prompt.kind === 'miss' ? prompt.items : [prompt.item].filter(Boolean)
-    offer({ key: prompt.key, kind: prompt.kind, open: prompt.kind === 'miss' ? 'Answer' : 'Add a note', dismiss: () => markAnswered(prompt.keys), sheet: promptSheet(prompt),
-      text: prompt.kind === 'night' ? 'You were up for part of last night. Want to note anything about it?'
-        : prompt.kind === 'miss' ? (items.length === 1 ? `${items[0].title} isn’t ticked off. Did it happen?` : `${items.length} things aren’t ticked off. Did any of them happen?`)
+    offer({ key: prompt.key, kind: prompt.kind, open: prompt.kind === 'miss' ? 'Review' : 'Add a note', dismiss: () => markAnswered(prompt.keys), sheet: promptSheet(prompt),
+      text: prompt.kind === 'night' ? (prompt.night?.bedSrc === 'phone' ? 'Your phone was active for part of last night. Want to add a note?' : 'It looks like you were awake for part of last night. Want to add a note?')
+        : prompt.kind === 'miss' ? (items.length === 1 ? `${items[0].title} is still unchecked. Did it happen?` : items.length === 2 ? 'Two things from earlier are still unchecked. Did either of them happen?' : `${items.length} things from earlier are still unchecked. Did any of them happen?`)
         : `You got to ${items[0]?.title} ${items[0]?.lateMins} min late. Want to note anything about it?` })
   }
   if (mind && rules.goodnight && nightDue && !nightSeen(nightDue.date) && !nightBegun && !nightOpen && !nightForced) {
     const { date } = nightDue
     if (!quiet(`bed:${date}`)) offers.push({ key: `bed:${date}`, kind: 'bed', text: 'Want to wrap up your day?', actions: [
       { label: 'Goodnight', testId: 'offer-open', onClick: () => { setNightBegun(date); setNightAsk(true) } },
-      { label: 'Not now', testId: 'offer-dismiss', onClick: () => markAnswered([`quiet:bed:${date}`]) },
+      { label: 'Dismiss', testId: 'offer-dismiss', onClick: () => markAnswered([`quiet:bed:${date}`]) },
     ] })
   }
   // The most timely first. Reflection waits until nothing else is asking.
@@ -1425,6 +1427,9 @@ function FeelingSheet({ prompt, today, checkInProps, onSave, onDid, onDidnt, onL
 }
 
 // A pattern in the log gives the check-in context and a way to correct it.
+// "four", up to nine; figures after that. And minutes said in full on the quiet line.
+const numWord = (n) => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][n] || String(n)
+const spoken = (mins) => { const m = Math.round(mins), h = Math.floor(m / 60), r = m % 60; return [h ? `${h} hour${h === 1 ? '' : 's'}` : '', r || !h ? `${r} minute${r === 1 ? '' : 's'}` : ''].filter(Boolean).join(' ') }
 function PatternSheet({ ask, today, checkInProps, onDid, onSave, onLater, onNever }) {
   const n = ask.misses.length
   const slot = !!ask.slot
@@ -1432,13 +1437,16 @@ function PatternSheet({ ask, today, checkInProps, onDid, onSave, onLater, onNeve
   const title = slot ? `No ${meal} recorded on ${n} of your last ${ask.of} days.` : `${ask.title} wasn’t ticked off on ${n} of its last ${ask.of} days.`
   const dayOf = date => date === today ? 'Today' : new Date(date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
   const short = date => date === today ? 'today' : new Date(date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short' })
+  const [had, setHad] = useState([])   // the days you say you had it; the rest stay unknown
   const pastAt = Math.max(...ask.misses.map(m => m.startMs ?? m.task?.startMs).filter(Number.isFinite))
   return (
     <PromptCheckIn title={title} pastAt={pastAt} checkInProps={checkInProps}
       testId="pattern-sheet" saveId="pattern-save" laterId="pattern-later" neverId="pattern-never"
       onSave={onSave} onLater={onLater} onNever={onNever} neverLabel={`Never ask about this ${slot ? meal : ask.title} pattern`}>
       <ul className="mind-list" data-testid="pattern-days">
-        {ask.misses.map(m => <li key={m.key || m.date}><span>{dayOf(m.date)}</span>{!slot && <b>{fmtClock(m.startMs)}</b>}</li>)}
+        {ask.misses.map(m => <li key={m.key || m.date}><span>{dayOf(m.date)}</span>{!slot && <b>{fmtClock(m.startMs)}</b>}
+          {slot && <button type="button" className="mind-did" data-testid="pattern-had" aria-pressed={had.includes(m.date)} aria-label={`Had ${meal} on ${dayOf(m.date)}`}
+            onClick={() => setHad(v => v.includes(m.date) ? v.filter(d => d !== m.date) : [...v, m.date])}>{had.includes(m.date) ? '✓ Had it' : 'Had it'}</button>}</li>)}
       </ul>
       {ask.meal && ask.clockTicked > 0 && (
         <div className="mind-sub" data-testid="pattern-clock">The timeline ticked it by the clock on {ask.clockTicked === n ? (n === 1 ? 'that day' : 'all of those days') : `${ask.clockTicked} of those days`}.</div>
@@ -1446,8 +1454,8 @@ function PatternSheet({ ask, today, checkInProps, onDid, onSave, onLater, onNeve
       {ask.conditions.length > 0 && (
         <div className="mind-sub" data-testid="pattern-conditions">Also logged on those days: {ask.conditions.map(c => `${c.name} (${c.dates.map(short).join(', ')})`).join(', ')}.</div>
       )}
-      {slot && <button type="button" className="mind-did wide" data-testid="pattern-did" onClick={onDid}>
-        {ask.noTask ? '✓ I did have it' : '✓ I had it. Tick them off'}
+      {slot && had.length > 0 && <button type="button" className="mind-did wide" data-testid="pattern-did" onClick={() => onDid(ask.misses.filter(m => had.includes(m.date)))}>
+        Save {had.length === 1 ? 'that day' : `those ${had.length} days`}
       </button>}
     </PromptCheckIn>
   )
