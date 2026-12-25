@@ -27,3 +27,7 @@ tests/.receiptDate.shim.mjs
 dist-app-ask/
 dist-container-parts/
 dist-timeoff/
+dist-assistant-questions/
+dist-auto-repeats/
+dist-save-receipt/
+dist-sleep-edit/
