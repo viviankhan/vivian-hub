@@ -31,7 +31,7 @@ function prune(items, now) {
 }
 
 //   tasks:     commitments with their meta merged (text, date, done, subtasks, description)
-//   templates: the Task Menu; recurring: repeating tasks with label and subtasks
+//   templates: the saved tasks; recurring: repeating tasks with label and subtasks
 //   act:       { addTask(row), deleteTask(id), setSteps(id, subtasks), pushUndo(label, fn), showToast(text) }
 export function useTodoCatcher({ loading, tasks, templates, recurring, completions, notes, act }) {
   const live = useRef({})

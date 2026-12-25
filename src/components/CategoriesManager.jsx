@@ -8,8 +8,7 @@
 // sheet asks for when the label is picked, so a task is written down the way
 // your book-keeping needs it, once, at the moment you make it.
 //
-// Used in two places — Settings → Labels, and the top of the Task Menu — so
-// labels can be added and deleted wherever you're already working.
+// Used in Settings → Labels. A label can also be added from any task sheet.
 //
 // The list is also the label chain in order: drag a row by its grip (or focus
 // the grip and press the arrow keys) to move a label up or down. The ones you

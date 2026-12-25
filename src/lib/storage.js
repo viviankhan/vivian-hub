@@ -1000,8 +1000,8 @@ export const setTimeLogs = v  => dbSet('time_logs', v)
 export const getChangeHistory = () => dbGet('change_history').then(v => Array.isArray(v) ? v : [])
 export const setChangeHistory = v  => dbSet('change_history', v)
 
-// ── Task Menu templates ─────────────────────────────────────────
-// Reusable, date-less task presets — a "task menu" you pick from when creating
+// ── Saved tasks ─────────────────────────────────────────
+// Reusable, date-less task presets you pick from when creating
 // a task so all the preset details (duration, tags, color/icon, description,
 // subtasks) auto-fill and you only have to set a start time. One synced
 // kv_store blob (array), no schema migration. Each entry:

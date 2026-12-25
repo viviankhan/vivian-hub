@@ -63,7 +63,7 @@ const KEY_NAMES = {
   routine_groups: 'Routines',
   routine_log: 'Routine log',
   time_logs: 'Time logs',
-  task_templates: 'Task templates',
+  task_templates: 'Saved tasks',
   label_meta: 'Label settings',
   tracker_folders: 'Trackers',
   tracker_people: 'Tracker people',

@@ -109,15 +109,17 @@ await page.waitForTimeout(200)
 eq('a plain tap still just picks the label',
   await page.$$eval('button', bs => bs.some(b => b.textContent.trim() === '✓ Meeting')), true)
 
-console.log('\n— the task menu: press and hold a chip to carry it —')
+console.log('\n— a saved task: press and hold a chip to carry it —')
 await page.goto(URL_, { waitUntil: 'networkidle' })
 await page.waitForSelector('#root > *')
 await clickText('More ▾')
 await page.waitForTimeout(250)
-await clickText('Task Menu')
+await clickText('Saved tasks')
 await page.waitForTimeout(400)
-await page.getByText('Add a task to the menu').click()
+await page.getByTestId('saved-new').click()
 await page.waitForTimeout(400)
+await page.getByRole('dialog', { name: 'Edit task' }).getByText('No label', { exact: false }).click()
+await page.waitForTimeout(300)
 const chipBox = (name) => page.getByRole('button', { name, exact: true }).first().boundingBox()
 const held = await chipBox('Study'), onto = await chipBox('Lab')
 await page.mouse.move(held.x + held.width / 2, held.y + held.height / 2)
@@ -133,7 +135,7 @@ eq('carrying a chip did not also select it', menuChips.includes('✓ Study'), fa
 
 await openLabelSettings()
 const settingsChain = await chain()
-eq('settings agrees with the task menu',
+eq('settings agrees with the chips on a saved task',
   settingsChain.indexOf('Study') < settingsChain.indexOf('Lab'), true)
 
 eq('no uncaught errors', errors, [])

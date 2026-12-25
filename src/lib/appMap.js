@@ -21,7 +21,7 @@ const set = (title, where, words, go) => ({ kind: 'Setting', title, where, words
 export const APP_MAP = [
   // ── Pages ──
   page('Today', 'today', 'timeline day schedule now tasks to-do todo unscheduled saved tasks thought journal where you were'),
-  page('Task Menu', 'taskmenu', 'task menu templates saved tasks quick add'),
+  page('Saved tasks', 'taskmenu', 'task menu templates saved tasks presets folders quick add', 'Today → + → Saved tasks'),
   page('Calendar', 'calendar', 'month week dates schedule'),
   page('Wellness', 'wellness', 'mood check-in feelings emotions conditions symptoms episodes body health meds medication'),
   page('Thoughts', 'thoughts', 'thoughts board ideas sticky notes'),
@@ -55,7 +55,7 @@ export const APP_MAP = [
   set('Undo history', 'Settings → More → Undo history', 'undo history changes take back restore mistake', { settings: 'history' }),
   set('Saved versions', 'Settings → More → Saved versions', 'saved versions backup restore earlier copy recover lost data', { settings: 'versions' }),
   set('What changed in Bloom', 'Settings → More → What changed in Bloom', 'what changed updates changelog new features release notes edits', { settings: 'edits' }),
-  set('Task menu rows', 'Settings → More → Task menu', 'task menu rows fields shown when adding editing a task', { settings: 'taskmenu' }),
+  set('Task editor rows', 'Settings → More → Task editor rows', 'task menu rows fields shown when adding editing a task', { settings: 'taskmenu' }),
   set('Notes', 'Settings → More → Notes', 'notes scratch page notepad', { settings: 'notes' }),
 
   // ── Connections: everything that reads from something outside Bloom ──

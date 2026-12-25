@@ -2,8 +2,8 @@
 // ─────────────────────────────────────────────────────────────
 // The order of the label chain.
 //
-// Labels are shown in one long chain — in Settings → Labels, at the top of the
-// Task Menu, and as the row of chips on every add-task sheet. Which label sits
+// Labels are shown in one long chain — in Settings → Labels, and as the row of
+// chips on every task sheet. Which label sits
 // first is not cosmetic: the ones you reach for twenty times a day should be
 // under your thumb, not three rows down past the ones you use twice a year.
 //

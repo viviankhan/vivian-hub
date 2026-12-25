@@ -74,7 +74,6 @@ import Informatics from './components/Informatics.jsx'
 import BloomWellness from './components/BloomWellness.jsx'
 import ArtStudio from './components/ArtStudio.jsx'
 import { loadOverrides, isAdmin } from './lib/art.js'
-import TaskMenu from './components/TaskMenu.jsx'
 import { authEnabled, getCurrentUser, isSessionUnverified, signOut } from './lib/auth.js'
 import { refreshCalendar, loadCachedCalendar, clearCachedCalendar, eventsToSpans } from './lib/calendars.js'
 import { importedKey } from './lib/importedTasks.js'
@@ -167,7 +166,7 @@ const LEGACY_ROUTINE_TINTS = { morning: '#F9C9D9' }
 
 const TABS = [
   { id:'today',       label:'Today',       glyph:'list' },
-  { id:'taskmenu',    label:'Task Menu',    glyph:'clipboard' },
+  { id:'taskmenu',    label:'Saved tasks', glyph:'clipboard' },   // not a page: opens the list on Today (see setTab)
   { id:'calendar',    label:'Calendar',    glyph:'grid' },
   { id:'wellness',    label:'Wellness',    glyph:'flower' },
   { id:'thoughts',    label:'Thoughts',    glyph:'bulb' },
@@ -273,7 +272,7 @@ function SettingsDrawer({ open, onClose, settingsTab, setSettingsTab, notes, upd
     ['versions','Saved versions','Earlier copies of your planner to restore from.'],
     ['foodphotos','Food photos','Whether Bloom may use Google Gemini to name the food.'],
     ['edits','What changed in Bloom','The list of updates to the app.'],
-    ['taskmenu','Task menu','Which rows show when you add or edit a task.'],
+    ['taskmenu','Task editor rows','Which rows show when you add or edit a task.'],
     ['notes','Notes','A scratch page.'],
     // Owner-only: upload custom art to replace the code-drawn creatures/props.
     ...(admin ? [['artstudio','Art studio','Replace the drawn creatures with your own art.']] : []),
@@ -451,12 +450,21 @@ function MobileNav({ open, onClose, tab, setTab, onOpenSettings, bind, barItems 
 export default function App() {
   // Remember the last tab you were on across reloads — purely a local UI
   // preference, not synced data, so plain localStorage is enough.
-  const [tab, setTab] = useState(() => {
+  const [tab, setShownTab] = useState(() => {
     try {
       const saved = localStorage.getItem('vivian_last_tab')
+      if (saved === 'taskmenu') return 'today'   // it was a page once; openSaved below opens the list
       return TABS.some(t => t.id === saved) ? saved : 'today'
     } catch { return 'today' }
   })
+  // Saved tasks is one list, in the + sheet on Today. Every way to it (the side
+  // menu, the bottom bar, More, search, the page left open last time) ends here.
+  const [openSaved, setOpenSaved] = useState(() => {
+    try { return localStorage.getItem('vivian_last_tab') === 'taskmenu' } catch { return false }
+  })
+  const setTab = useCallback(id => {
+    if (id === 'taskmenu') { setOpenSaved(true); setShownTab('today') } else { setOpenSaved(false); setShownTab(id) }
+  }, [])
   useEffect(() => {
     try { localStorage.setItem('vivian_last_tab', tab) } catch {}
   }, [tab])
@@ -638,6 +646,13 @@ export default function App() {
   }
   const onTapItem = (id, source) => {
     if (id === 'settings') { if (source === 'menu') setNavOpen(false); setSettingsOpen(true); return }
+    // The bar acts as the finger lifts, and the list opens over it: without this
+    // the same tap's click would land on the list's own bottom button.
+    if (id === 'taskmenu') {
+      const eat = e => { e.stopPropagation(); e.preventDefault() }
+      window.addEventListener('click', eat, { capture: true, once: true })
+      setTimeout(() => window.removeEventListener('click', eat, true), 400)
+    }
     setSettingsOpen(false); setTab(id)
     if (source === 'menu') setNavOpen(false)
   }
@@ -713,7 +728,7 @@ export default function App() {
   }, [])
   const [searchOpen,   setSearchOpen]   = useState(false)
   const [navOpen,      setNavOpen]      = useState(false)  // mobile side-nav drawer
-  // Desktop "More" dropdown (Recurring / Task Menu / Events). Anchored with a
+  // Desktop "More" dropdown (Recurring / Saved tasks / Events). Anchored with a
   // fixed position from the button's rect so it isn't clipped by the nav's
   // horizontal overflow scroll.
   const [moreOpen,     setMoreOpen]     = useState(false)
@@ -853,7 +868,7 @@ export default function App() {
   const [importedAdoptions, setImportedAdoptions_] = useState({}) // importedKey → commitment id
   const [categories,       setCategories_]      = useState([])
   const [timeLogs,         setTimeLogs_]        = useState([])   // manual hours logged on the Informatics page
-  const [manualTaskTemplates, setTaskTemplates_]   = useState([])   // reusable date-less task presets (the Task Menu)
+  const [manualTaskTemplates, setTaskTemplates_]   = useState([])   // reusable date-less task presets (Saved tasks)
   const [routines,         setRoutines_]         = useState([])   // routines are gone: any still stored become time blocks on load (lib/routineBlocks.js)
   // ── Labels & records ──────────────────────────────────────────
   // `labelMeta` is what turns a plain label into a record label: the folders it
@@ -2997,7 +3012,7 @@ export default function App() {
   const updateTrackerPerson = useCallback((id, ch) => { saveTrackerPeople(trackerPeopleRef.current.map(p => p.id === id ? { ...p, ...ch } : p)) }, [saveTrackerPeople])
   const deleteTrackerPerson = useCallback(id => { saveTrackerPeople(trackerPeopleRef.current.filter(p => p.id !== id)) }, [saveTrackerPeople])
 
-  // ── Task Menu templates (one synced kv blob) ─────────────────
+  // ── Saved tasks (one synced kv blob) ─────────────────
   // Reusable, date-less task presets. Each op writes the whole next array, like
   // the routine groups + time logs above.
   const addTaskTemplate = useCallback(tpl => {
@@ -3587,7 +3602,7 @@ export default function App() {
     addRoutine: addRoutineFn,
     updateRoutine: updateRoutineFn,
     deleteRoutine: deleteRoutineFn,
-    // The Task Menu — reusable date-less presets the add sheet can pull from.
+    // Saved tasks — reusable date-less presets the add sheet can pull from.
     taskTemplates,
     // …and its changes, so a task on the day can be saved into it and the
     // Saved tasks sheet can file them in folders and remove them.
@@ -3637,7 +3652,7 @@ export default function App() {
         </nav>
       </header>
 
-      {/* Desktop "More" dropdown — Recurring / Task Menu / Events. Fixed-
+      {/* Desktop "More" dropdown — Recurring / Saved tasks / Events. Fixed-
           positioned from the button rect so the nav's overflow scroll can't
           clip it; the scrim catches an outside click to close. */}
       {moreOpen && moreCoords && (
@@ -3676,12 +3691,8 @@ export default function App() {
           wlGame={wlGame} persistWlGame={persistWlGame} wlLog={log}
           wlEmotions={wlEmotions} persistWlEmotions={persistWlEmotions}
           wlRules={wlRules} wlAbsence={wlAbsence} onResolveAbsence={resolveWlAbsence}
-          jumpTo={todayJump} onJumpConsumed={() => setTodayJump(null)}
+          jumpTo={todayJump} onJumpConsumed={() => setTodayJump(null)} openSaved={openSaved} onSavedOpened={() => setOpenSaved(false)}
           onOpenWellness={() => setTab('wellness')} /></ScreenGuard>}
-        {tab==='taskmenu' && <ScreenGuard name="taskmenu"><TaskMenu templates={taskTemplates} addTemplate={addTaskTemplate}
-          updateTemplate={updateTaskTemplate} deleteTemplate={deleteTaskTemplate} categories={categories}
-          addCategory={addCategoryFn} deleteCategory={deleteCategoryFn}
-          reorderCategories={reorderCategoriesFn} /></ScreenGuard>}
         {tab==='calendar' && <ScreenGuard name="calendar"><Calendar    {...sharedProps} jumpTo={jumpTo} dayBadges={mindWatch.badges} doneDays={mindWatch.doneDays}
           openInToday={(date, taskId) => { setTodayJump({ date, taskId, nonce: Date.now() }); setTab('today') }} /></ScreenGuard>}
         {tab==='thoughts' && <ScreenGuard name="thoughts"><ThoughtsBoard addCommitment={addCommitment} addRecurringTask={addRecurringTaskFn}

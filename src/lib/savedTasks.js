@@ -1,5 +1,5 @@
 // src/lib/savedTasks.js
-// The saved tasks (the Task Menu templates) as the Saved tasks sheet shows
+// The saved tasks (stored as `task_templates`) as the Saved tasks sheet shows
 // them: turning a task from the day into a saved one, the folders they are
 // filed in, and the search box. Pure, so it is unit-tested.
 import { occKey, recurringActiveOn, splitTimePrefix } from './occurrences.js'

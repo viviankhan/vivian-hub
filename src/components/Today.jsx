@@ -1586,7 +1586,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 export default function Today({ editSteps = null, moveStepTick = () => {}, offers = [], arrangedAt = () => 0, workDaysOff = {}, workOffAsk = null, putWorkBack, workUnsure = () => {}, addVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{},hosts:{},savedHosts:{},hostStarts:{},inactive:{}}), containerPartRows, saveContainerParts, events = [], locationSlot = null, onLogFood = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, lateFacts = null, todos, weekState, syncToggle, clearCompletion, pushUndo, asOneUndo = run => run(), commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlLog = [], wlEmotions, persistWlEmotions, onOpenWellness,
   wlRules, wlAbsence = null, onResolveAbsence,
-  jumpTo = null, onJumpConsumed }) {
+  jumpTo = null, onJumpConsumed, openSaved = null, onSavedOpened }) {
   const [now,         setNow]         = useState(nowMins())
   // Which day IS today. Held in state and re-read as the clock moves, never
   // frozen at mount: an installed app is rarely relaunched, so it routinely
@@ -1820,6 +1820,15 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
     onJumpConsumed && onJumpConsumed()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jumpTo?.nonce])
+
+  // Every link to Saved tasks from outside Today opens the + sheet on its list.
+  // A saved task tapped there starts a new task for today, whatever day shows.
+  useEffect(() => {
+    if (!openSaved) return
+    if (!addingTask) { setAddPreset({ saved: true }); setAddingTask(true) }
+    onSavedOpened && onSavedOpened()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openSaved])
 
   // Global day-start shift modal
   const [shiftDayOpen, setShiftDayOpen] = useState(false)
@@ -6508,7 +6517,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
         categories={categories} routines={routines} templates={taskTemplates} labelModel={labelModel}
         onSave={handleAdoptEdited} onSaveRecurring={addRecurringTask} onClose={()=>setImportRow(null)}
         title="Add to my schedule"/>}
-      {addingTask&&<AddItemModal savedList={{ onAdd:addTaskTemplate, onUpdate:updateTaskTemplate,
+      {addingTask&&<AddItemModal startSaved={!!addPreset?.saved} savedList={{ onAdd:addTaskTemplate, onUpdate:updateTaskTemplate,
         unscheduled: isToday ? anytimeTasks.filter(t => t.isCommitment && !effectiveDone(t)) : [],
         afterWork: isToday ? parkedToday.filter(c => !c.done) : [],
         onOpenExisting: task => {
@@ -6516,7 +6525,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
           openTask({ ...task, isCommitment: true })
           return true
         },
-        onInboxSaved: draft => revealSavedDate(draft.date, draft.id) }} onSaveNested={draft=>saveEditorNested({ id:draft.id },draft.day,draft)} presetDate={dateKey} presetTime={addPreset?.time||''} presetDur={addPreset?.dur||null} presetCat={addPreset?.cat||''} categories={categories} routines={routines} templates={taskTemplates} onDeleteTemplate={deleteTaskTemplate} labelModel={labelModel} onSave={handleAdd} onSaveRecurring={addRecurringTask} clashCheck={clashNoteFor} onClose={()=>{ setAddingTask(false); setAddPreset(null) }} title="Add to Today"/>}
+        onInboxSaved: draft => revealSavedDate(draft.date, draft.id) }} onSaveNested={draft=>saveEditorNested({ id:draft.id },draft.day,draft)} presetDate={addPreset?.saved ? today : dateKey} presetTime={addPreset?.time||''} presetDur={addPreset?.dur||null} presetCat={addPreset?.cat||''} categories={categories} routines={routines} templates={taskTemplates} onDeleteTemplate={deleteTaskTemplate} labelModel={labelModel} onSave={handleAdd} onSaveRecurring={addRecurringTask} clashCheck={clashNoteFor} onClose={()=>{ setAddingTask(false); setAddPreset(null) }} title="Add to Today"/>}
       {/* AI assistant: command → plan → confirm → apply. */}
       {pasterOpen&&<AiAssistant categories={categories} tasks={assistantTasks} initialView={pasterOpen}
         busyForDay={date => {

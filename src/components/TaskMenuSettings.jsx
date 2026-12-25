@@ -1,8 +1,8 @@
 // src/components/TaskMenuSettings.jsx
-// Settings → Task menu. Arrange the add-a-task sheet: which rows you meet
+// Settings → Task editor rows. Arrange the add-a-task sheet: which rows you meet
 // first, in what order, and which tuck away under "More options".
 //
-// The automatic default is Bloom's own task menu — the one you already know —
+// The automatic default is Bloom's own order — the one you already know —
 // with Labels at the top, because picking a record label reshapes the rest of
 // the sheet around what that label needs written down.
 import { useEffect, useState } from 'react'
@@ -61,7 +61,7 @@ export default function TaskMenuSettings() {
 
   return (
     <div>
-      <div className="page-title">Task menu</div>
+      <div className="page-title">Task editor rows</div>
       <div className="page-sub">Your default add-a-task sheet. Put the rows you use most at the top and tuck the rest under “More options”. This is what every new task opens with, everywhere in Bloom.</div>
 
       <Arrangement title="Shown first" menu={menu} ids={menu.primary} onChange={apply}
@@ -72,13 +72,13 @@ export default function TaskMenuSettings() {
       <div style={{ background: 'white', border: '1px solid var(--border)', borderRadius: 12, padding: '14px 16px' }}>
         <div style={{ fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.55, marginBottom: isDefault ? 0 : 12 }}>
           {isDefault
-            ? 'You’re on the automatic default — Bloom’s standard task menu, with Labels first so a record label can reshape the sheet around it.'
-            : 'This is your own arrangement. Reset any time to go back to Bloom’s standard task menu.'}
+            ? 'You’re on the automatic default — Bloom’s standard order, with Labels first so a record label can reshape the sheet around it.'
+            : 'This is your own arrangement. Reset any time to go back to Bloom’s standard order.'}
         </div>
         {!isDefault && (
           <button onClick={() => setMenu(resetTaskMenu())}
             style={{ fontSize: 13, padding: '9px 18px', borderRadius: 10, border: '1px solid var(--border)', background: 'white', color: 'var(--teal)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif', fontWeight: 700 }}>
-            Reset to the default menu
+            Reset to the default order
           </button>
         )}
       </div>

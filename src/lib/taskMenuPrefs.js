@@ -1,13 +1,13 @@
 // src/lib/taskMenuPrefs.js
 // ─────────────────────────────────────────────────────────────
-// Your own default task menu.
+// Your own order for the task editor's rows.
 //
 // The add-a-task sheet is a stack of rows — labels, date, time, repeat,
 // reminders, location… Which of those you meet first (and which tuck away
 // under "More options") is a matter of how you actually plan, so it's yours to
-// arrange in Settings → Task menu.
+// arrange in Settings → Task editor rows.
 //
-// The automatic default is Bloom's current task menu, with Labels moved to the
+// The automatic default is Bloom's current order, with Labels moved to the
 // top: labels are the first thing you choose, because a record label reshapes
 // the rest of the sheet around what you need to write down.
 //

@@ -89,7 +89,7 @@ const stepsOf = (t) => (Array.isArray(t?.subtasks) ? t.subtasks : []).map(s => c
 
 // Where a to-do is already saved, or null: { where, text }.
 //   tasks: the open tasks (Inbox and dated, with their checklists),
-//   templates: the saved tasks of the Task Menu, recurring: the repeating tasks.
+//   templates: the saved tasks, recurring: the repeating tasks.
 //   skip: { taskId, text } of the place the to-do was written, so it never
 //   counts as covering itself.
 export function findSaved(todo, { tasks = [], templates = [], recurring = [] } = {}, skip = null) {

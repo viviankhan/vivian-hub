@@ -340,7 +340,7 @@ const SaveIcon = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="no
 const TrashIcon2 = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 7h15M9 7V5.2A1.2 1.2 0 0 1 10.2 4h3.6A1.2 1.2 0 0 1 15 5.2V7M6.5 7l1 12.5h9L17.5 7"/></svg>)
 const TargetIcon = () => (<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>)
 
-function AddItemSheet({ onFocus = null, savedList = {}, savedTemplate = null, onSaveTemplate = null, templateFolders = [], newTemplate = false, requireDate = false, onPutBack = null, saveLabel = null, hidden = false, components = null, componentOnly = false, protectLayout = false, saveBusy = false, openTime = false, nestedSteps = {}, onSaveNested = null, onToggleNested = null, onRemoveNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetIcon = null, presetColor = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onMarkDone = null, notDoneOn = false, clashCheck = null, onClose, title = 'Add to calendar' }) {
+function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, savedTemplate = null, onSaveTemplate = null, templateFolders = [], newTemplate = false, requireDate = false, onPutBack = null, saveLabel = null, hidden = false, components = null, componentOnly = false, protectLayout = false, saveBusy = false, openTime = false, nestedSteps = {}, onSaveNested = null, onToggleNested = null, onRemoveNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetIcon = null, presetColor = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onMarkDone = null, notDoneOn = false, clashCheck = null, onClose, title = 'Add to calendar' }) {
   const cats = (categories && categories.length) ? categories : DEFAULT_CATEGORIES
   const isEdit = !!existing
   const editingTemplate = !!savedTemplate
@@ -491,7 +491,7 @@ function AddItemSheet({ onFocus = null, savedList = {}, savedTemplate = null, on
   // a "More options" button so the sheet stays short. Auto-open when editing
   // something that already uses one of them, so nothing set is hidden.
   const [moreOpen, setMoreOpen]   = useState(() => {
-    const it = existing || rec
+    const it = existing || rec || savedTemplate
     return !!(it && (it.block || it.person || it.location || getItemReminders(it.id))) ||
       (!isEdit && Array.isArray(presetReminders) && presetReminders.length > 0)
   })
@@ -511,9 +511,9 @@ function AddItemSheet({ onFocus = null, savedList = {}, savedTemplate = null, on
   const [folderTouched, setFolderTouched] = useState(false)
   const chooseFolder = (id) => { setFolderTouched(true); setOpenFolder(id) }
 
-  // ── Your own task menu ───────────────────────────────────────
+  // ── Your own editor rows ───────────────────────────────────────
   // Which rows show first and which tuck under "More options" is a setting
-  // (Settings → Task menu); re-read it when another device changes it.
+  // (Settings → Task editor rows); re-read it when another device changes it.
   const [menu, setMenu] = useState(getTaskMenu)
   useEffect(() => {
     const h = () => setMenu(getTaskMenu())
@@ -698,7 +698,10 @@ function AddItemSheet({ onFocus = null, savedList = {}, savedTemplate = null, on
   const canUseTemplates = !isEdit && !isRecEdit && Array.isArray(templates) && templates.length > 0
   const inboxTasks = useInboxTasks()
   const canUseInbox = !isEdit && !isRecEdit && !!onPickInbox
-  const [picker, setPicker] = useState(null)   // { list: 'saved'|'inbox', search }
+  const [picker, setPicker] = useState(startSaved ? { list:'saved', search:false } : null)   // { list: 'saved'|'inbox', search }
+  // Opened from a link to Saved tasks: the list comes first with no new task
+  // behind it. Tapping a saved task starts one; closing the list closes it all.
+  const [listOnly, setListOnly] = useState(startSaved)
   // It names the task and sets its length. Notes, steps, labels and looks you
   // already put in stay; only what an earlier pick filled in is replaced.
   const filled = useRef(null)
@@ -719,7 +722,7 @@ function AddItemSheet({ onFocus = null, savedList = {}, savedTemplate = null, on
     // Fresh step ids + all unchecked, so each task made from the saved one is
     // its own independent copy.
     setSubtasks(mine => [...mine.filter(s => !String(s.id).startsWith('st-saved-')),
-      ...(t.subtasks || []).map((s, i) => ({ id: 'st-saved-' + Date.now() + '-' + i, text: s.text, done: false }))])
+      ...(t.subtasks || []).map((s, i) => ({ id: 'st-saved-' + Date.now() + '-' + i, text: typeof s === 'string' ? s : s.text, done: false }))])
   }
   const hasMenu = (isEdit || isRecEdit || editingTemplate) && (onDuplicate || onMoveToThoughts || onSaveToSaved || onDelete || onNotDone || onMarkDone || onPutBack)
   // "Save to Saved tasks" keeps the sheet open and says what happened under
@@ -963,20 +966,34 @@ function AddItemSheet({ onFocus = null, savedList = {}, savedTemplate = null, on
     }
   }
 
+  // What a saved task holds, as this sheet shows it now.
+  const templateDraft = () => {
+    const entered = templateFolder.trim()
+    return {
+      text: label.trim(), description: description.trim(), durationMins: manualDur || null,
+      cat: effectiveCats[0] || null, cats: effectiveCats, color: color || null,
+      // A guessed icon goes on a new one only; an old one keeps having none.
+      icon: (newTemplate ? effectiveIcon : icon) || null,
+      subtasks, person: person.trim() || null,
+      folder: templateFolders.find(f => f.toLowerCase() === entered.toLowerCase()) || entered || null,
+    }
+  }
+  const templateOpened = useRef(null)
+  if (editingTemplate && !templateOpened.current) templateOpened.current = templateDraft()
+
   const submit = async (scope) => {
     if (!canSave || primarySavePending.current) return
     if (editingTemplate) {
       primarySavePending.current = true
       setSavingOccurrence(true)
       setPrimarySaveError('')
-      const enteredFolder = templateFolder.trim()
-      const folder = templateFolders.find(f => f.toLowerCase() === enteredFolder.toLowerCase()) || enteredFolder
+      // Saving an existing one sends only what you changed here, so everything
+      // else about it stays exactly as it was stored.
+      const draft = templateDraft()
+      const changes = newTemplate ? draft : Object.fromEntries(Object.entries(draft)
+        .filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(templateOpened.current[k])))
       try {
-        const saved = await onSaveTemplate({
-          text: label.trim(), description: description.trim(), durationMins: manualDur || null,
-          cat: effectiveCats[0] || null, cats: effectiveCats, color: color || null, icon: effectiveIcon || null,
-          subtasks, person: person.trim() || null, folder: folder || null,
-        })
+        const saved = Object.keys(changes).length ? await onSaveTemplate(changes) : true
         if (saved === false) { setPrimarySaveError('retry'); return }
         onClose()
       } catch { setPrimarySaveError('retry') }
@@ -1259,7 +1276,7 @@ function AddItemSheet({ onFocus = null, savedList = {}, savedTemplate = null, on
     : 'Record details'
 
   // ── The sheet's rows ─────────────────────────────────────────
-  // Every arrangeable row, built once. Your task menu (Settings → Task menu)
+  // Every arrangeable row, built once. Your order (Settings → Task editor rows)
   // decides the order and which ones tuck under "More options"; a row that
   // doesn't apply to what's being edited is null and simply skipped.
   const rowNodes = {
@@ -1956,7 +1973,7 @@ function AddItemSheet({ onFocus = null, savedList = {}, savedTemplate = null, on
     <div onClick={onClose} aria-hidden={hidden || undefined}
       style={{ position:'fixed', inset:0, background:'rgba(20,28,38,.5)', zIndex:600, display:hidden ? 'none' : 'flex', alignItems:'flex-end', justifyContent:'center' }}>
       <div onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={componentOnly ? title : (isEdit || isRecEdit || editingTemplate) ? "Edit task" : title}
-        style={{ background:'#F3F2F6', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, minWidth:0, maxHeight:'94vh', overflowY:'auto', overflowX:'hidden', boxShadow:'0 -10px 44px rgba(20,40,60,.28)' }}>
+        style={{ display:listOnly ? 'none' : undefined, background:'#F3F2F6', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, minWidth:0, maxHeight:'94vh', overflowY:'auto', overflowX:'hidden', boxShadow:'0 -10px 44px rgba(20,40,60,.28)' }}>
 
         {/* ── Colored header band ─────────────────────────────── */}
         <div style={{ background:headerColor, backgroundImage:'linear-gradient(158deg, rgba(255,255,255,.14), rgba(0,0,0,.20))', padding:'14px 16px 20px' }}>
@@ -2060,8 +2077,8 @@ function AddItemSheet({ onFocus = null, savedList = {}, savedTemplate = null, on
               <datalist id="saved-template-folders">{templateFolders.map(f => <option key={f} value={f} />)}</datalist>
             </label>
           )}
-          {/* ── The task menu ─────────────────────────────────── */}
-          {/* Rows in your own order (Settings → Task menu). Labels lead by
+          {/* ── The editor's rows ─────────────────────────────────── */}
+          {/* Rows in your own order (Settings → Task editor rows). Labels lead by
               default: a record label reshapes the sheet around what it needs. */}
           <div style={card}>
             {renderRows(primaryRows)}
@@ -2242,10 +2259,10 @@ function AddItemSheet({ onFocus = null, savedList = {}, savedTemplate = null, on
         <div onClick={e => e.stopPropagation()}>
           <SavedTasks {...savedList} startList={picker.list} startSearch={picker.search} savedOnly={!canUseInbox}
             templates={templates} inbox={canUseInbox ? inboxTasks : []} categories={cats} onDelete={onDeleteTemplate} initialDate={date}
-            onFill={t => { applyTemplate(t); setPicker(null) }}
+            onFill={t => { applyTemplate(t); setPicker(null); setListOnly(false) }}
             hidden={hidden} onPickInbox={onPickInbox}
             onOpenExisting={savedList.onOpenExisting && (t => { const opened = savedList.onOpenExisting(t); if (opened) onClose(); return opened })}
-            onClose={() => setPicker(null)} />
+            onClose={listOnly ? onClose : () => setPicker(null)} />
         </div>
       )}
     </div>
