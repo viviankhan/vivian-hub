@@ -2,6 +2,7 @@
 // count toward the work-day goal in Goals (src/lib/compass.js, src/lib/aiTime.js).
 import assert from 'node:assert/strict'
 import { workPlacesOf, workStays, workEntries } from '../src/lib/workHours.js'
+import { GOALS } from './_goals.mjs'
 import { goalsOf, matchGoal, rankTime, advice } from '../src/lib/compass.js'
 import { nameSessions, aiEntries } from '../src/lib/aiTime.js'
 
@@ -48,9 +49,9 @@ const stops = [
   assert.deepEqual(late.map(x => [x.date, x.mins]), [[D1, 120], [D2, 90]])
 
   // One entry a day; lab steps already counted that day are not added twice.
-  const entries = workEntries(stays, { already: { [D1]: 90 }, title: 'Hours at Lab Building', goal: 'mbl-cll' })
+  const entries = workEntries(stays, { already: { [D1]: 90 }, title: 'Hours at Lab Building', goal: 'harbor' })
   assert.deepEqual(entries.map(e => [e.date, e.mins, e.atWorkMins]), [[D1, 322, 412], [D2, 424, 424], [D3, 60, 60]])
-  assert.equal(entries[0].goal, 'mbl-cll')
+  assert.equal(entries[0].goal, 'harbor')
   assert.equal(entries[0].desc, '6h 52m at work, from the check-ins')
   // A day the lab steps already cover adds nothing.
   assert.deepEqual(workEntries(stays, { already: { [D1]: 500, [D2]: 500, [D3]: 500 } }), [])
@@ -58,25 +59,25 @@ const stops = [
 
 // The work-day goal takes the hours; the rest of the goals are compared as before.
 {
-  const goals = goalsOf(null)
-  assert.equal(goals[0].id, 'mbl-cll')
+  const goals = goalsOf(GOALS)
+  assert.equal(goals[0].id, 'harbor')
   assert.equal(goals[0].atWork, true)
-  assert.equal(matchGoal({ title: 'Hours at Lab Building', goal: 'mbl-cll' }, goals), 'mbl-cll')
+  assert.equal(matchGoal({ title: 'Hours at Lab Building', goal: 'harbor' }, goals), 'harbor')
   assert.equal(matchGoal({ title: 'Hours somewhere', goal: 'nope' }, goals), null)
   // Work tasks labelled career belong to the lab job, not to applications.
-  assert.equal(matchGoal({ title: 'Check email', cat: 'career' }, goals), 'mbl-cll')
+  assert.equal(matchGoal({ title: 'Check email', cat: 'career' }, goals), 'harbor')
   assert.equal(matchGoal({ title: 'AMCAS personal statement', cat: 'career' }, goals), 'apps')
 
   const places = workPlacesOf([{ block: true, location: WORK }])
   const stays = workStays(stops, places, { now: at(D3, 23, 0) })
-  const work = workEntries(stays, { goal: 'mbl-cll', title: 'Hours at Lab Building' })
+  const work = workEntries(stays, { goal: 'harbor', title: 'Hours at Lab Building' })
   const rank = rankTime([...work, { date: D2, mins: 120, title: 'MCAT Khan reading', cat: 'study' }, { date: D2, mins: 300, title: 'Duet', kind: 'ai' }], goals)
-  assert.equal(rank.rows[0].id, 'mbl-cll')
+  assert.equal(rank.rows[0].id, 'harbor')
   assert.equal(rank.rows[0].mins, 412 + 424 + 60)
   // The comparison advice still starts from the first goal outside work.
   const tips = advice({ rank, goals, sittings: [], now: at(D3, 23, 0), phrase: 'this week' })
   assert.ok(tips.some(t => t.id === 'tools-over' && t.said.includes('MCAT: 2h')))
-  assert.ok(!tips.some(t => /MBL\/CLL/.test(t.said)))
+  assert.ok(!tips.some(t => /Harbor project/.test(t.said)))
 }
 
 // Claude or ChatGPT time during work hours is not added a second time, and

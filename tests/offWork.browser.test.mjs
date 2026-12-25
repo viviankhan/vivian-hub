@@ -28,7 +28,7 @@ execFileSync('npx', ['vite', 'build', '--outDir', 'dist-offwork', '--logLevel', 
   env: { ...process.env, GITHUB_REPOSITORY: '', VITE_SUPABASE_URL: ORIGIN, VITE_SUPABASE_ANON_KEY: 'anon-key' },
 })
 
-const WORK = { name: 'Guggenheim Building', lat: 44.0207, lng: -92.4669, radius: 400, autoStart: true }
+const WORK = { name: 'Harborview Building', lat: 44.0207, lng: -92.4669, radius: 400, autoStart: true }
 const HOME = { lat: 44.0486, lng: -92.4924 }
 const iso = (d, h, m) => new Date(2026, 10, d, h, m).toISOString()
 const isoDec = (d, h, m) => new Date(2026, 11, d, h, m).toISOString()
@@ -250,7 +250,7 @@ await page.clock.runFor(40 * 60 * 1000); await page.waitForTimeout(1500)
 ok('and not a third time', await (await seeLine(page, 'off-work', 1000)).count() === 0)
 await ctx.close()
 
-console.log('\n— left Guggenheim at 6:40, opened Bloom at 7:05 —')
+console.log('\n— left Harborview at 6:40, opened Bloom at 7:05 —')
 ;({ ctx, page } = await openAt(new Date(2026, 11, 3, 19, 5), { leftAt: [18, 40], bus: true }))
 {
   const it = await seeLine(page, 'off-work', 3000), was = await startOf(page, 'r-walk')

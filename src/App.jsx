@@ -35,9 +35,8 @@ import {
   getArtOverrides, setArtOverrides,
   READ_LANDED_EVENT,
   addCategory as dbAddCategory, updateCategory as dbUpdateCategory, deleteCategory as dbDeleteCategory,
-  dbGet, dbSet, currentStorageUser, saveFirstCompass,
+  dbGet, dbSet, currentStorageUser,
 } from './lib/storage.js'
-import { goalsOf, startingGoalsFit } from './lib/compass.js'
 import { savedMatch } from './lib/savedTasks.js'
 import useSavedRepeats from './lib/useSavedRepeats.js'
 import { getContainerPartRows, compareSetContainerPart } from './lib/containerPartStorage.js'
@@ -932,9 +931,6 @@ export default function App() {
       setCompletions_(comp); setLog_(l); setNotes_(n)
       setFcProgress_(fcp); setFcStudied_(fcs); setScheduled_(sch)
       setCommitments_(com); setRecurringTaskRows(rt); setVacations_(vac); setEvents_(evs)
-      // The goals you see have only ever been Bloom's starting list, so they
-      // are saved to your own account, as they are, before that list changes.
-      if (startingGoalsFit([...(com || []), ...(rt || [])])) saveFirstCompass(goalsOf(null), owner).catch(() => {})
       setCategories_(sortLabels(cats)); setCommitmentMeta_(cmeta); setRecurringExceptions_(rexc); setRecurringMeta_(rmeta)
       setTimeLogs_(Array.isArray(tlogs) ? tlogs : [])
       setTaskTemplates_(Array.isArray(tpls) ? tpls : [])
@@ -1998,7 +1994,7 @@ export default function App() {
     setRecurringMeta_(prev => {
       // Keep the checklist when this save didn't carry one. An editor opened
       // on one day only sees that day's items, so items limited to other
-      // weekdays (methotrexate on Fridays) and each item's weekdays are kept.
+      // weekdays (zentrol on Fridays) and each item's weekdays are kept.
       const had = Array.isArray(prev[id]?.subtasks) ? prev[id].subtasks : []
       const keep = checklist === undefined ? had : task.subtasksComplete ? checklist : [
         ...checklist.map(c => { const p = had.find(h => h.id === c.id); return { ...c, ...(c.days ? {} : p?.days ? { days: p.days } : {}), ...(p?.from ? { from: p.from } : {}), ...(p?.only ? { only: p.only } : {}) } }),

@@ -36,7 +36,7 @@ await page.evaluate(() => {
     { id: 'r-meds', label: '21:00 — Take meds', days: [], startDate: '2026-12-01' },
   ])
   set('recurring_meta', { 'r-lunch': { freq: 'daily', durationMins: 30 },
-    'r-meds': { freq: 'daily', durationMins: 5, subtasks: [{ id: 's1', text: 'Sulfasalazine' }, { id: 's3', text: 'Folic Acid' }] } })
+    'r-meds': { freq: 'daily', durationMins: 5, subtasks: [{ id: 's1', text: 'Calovan' }, { id: 's3', text: 'Folic Acid' }] } })
   set('med_tasks', { 'r-meds': true })
   set('day_notes', { '2026-12-08_r-meds': { taskId: 'r-meds', date: '2026-12-08', title: 'Take meds', skipped: true, at: iso(8, 21, 5) } })   // an un-tick alone isn't a skip
   set('completions', { '2026-12-07_r-lunch': true, '2026-12-07_r-meds': true, '2026-12-08_r-meds': false, '2026-12-09_r-meds': true })

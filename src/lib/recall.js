@@ -5,7 +5,7 @@
 //   • "How did jogging feel?"            → the notes, moods and photos you left
 //                                          on jogging, with when/how long/where
 //   • "Did I take my meds this week?"    → which days each med was skipped, and
-//     "When did I run out of Lexapro?"     how you were doing on them
+//     "When did I run out of Novaline?"     how you were doing on them
 //   • "When did I last have a migraine?" → your condition log
 //   • "How was my mood at work?"         → moods logged while you were there
 //   • "How long was I at Roca?"          → the visit log (see visits.js)
@@ -118,7 +118,7 @@ function fmtMins(m) {
 function fmtHours(m) { m = Math.round(m); const h = Math.floor(m / 60), r = m % 60; return h ? (r ? `${h}h ${r}m` : `${h}h`) : `${r} min` }
 function cap(s) { return s ? s[0].toUpperCase() + s.slice(1) : s }
 function clip(s, n = 220) { s = String(s || '').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s }
-// "8:00 AM — Lexapro" and "08:00 — Lexapro" both read as "Lexapro".
+// "8:00 AM — Novaline" and "08:00 — Novaline" both read as "Novaline".
 const stripTime = (label) => splitTimePrefix(String(label || '')).title
 
 // ── Moments: everything with a time ────────────────────────────

@@ -19,6 +19,8 @@ const EDIT_LOG = [
       'Focus Now only opens the task now: nothing moves and no time counts until you tap Start now. If starting runs into what’s after it, Bloom asks what to move first.',
       'Above today’s timeline there is one line at a time now, the most pressing first, and the rest wait under “Things to check”. A dose that’s due keeps its own card. If your check-ins show when you left work, Bloom doesn’t ask; it offers your evening from then.',
       'Review evening shows the plan and its times first. Nothing moves until you tap Use these times, and Undo puts it back. Not now is for the rest of the day.',
+      'Your goals are saved to your own account now, not written into the app. If they can’t be loaded, Bloom says so and won’t let an edit go over them. The “Back to Bloom’s starting list” button is gone.',
+      'The small arrow that opens the layers is on the Look back row now, so it can’t cover the circle you tick.',
       'The blob no longer sits on top of Look back, or on Bloom’s line, early in the day or on an empty one.',
       'The small ··· beside each task is gone. Tap the task, then ⋯ at the top, for everything you can do to it.',
       'If you tap Later on “Did it happen?”, it comes back once. A second Later and it isn’t asked again.',
@@ -774,7 +776,7 @@ const EDIT_LOG = [
     date: '2026-12-10',
     summary: 'Insights → Goals now counts your hours at work toward MBL/CLL',
     changes: [
-      'Your hours at work are read from the iPhone check-ins at the place your Work block happens (the Guggenheim Building): from when you arrived to when the phone was next seen somewhere else. No clock-out button is needed. On Tuesday that was 9:44 AM to 4:39 PM, 6h 55m',
+      'Your hours at work are read from the iPhone check-ins at the place your Work block happens (the Harborview Building): from when you arrived to when the phone was next seen somewhere else. No clock-out button is needed. On Tuesday that was 9:44 AM to 4:39 PM, 6h 55m',
       'Those hours count toward MBL/CLL, so it is no longer left out of the ranking. Lab steps you ticked are part of those hours, not added on top, and Claude or ChatGPT time during work is not counted a second time',
       'The MBL/CLL row shows how much of it was time at work. The advice that compares your goals still looks at time outside work, so it starts from MCAT as before',
       'Things labelled career (Clock In, Check email) now go with MBL/CLL instead of with your applications',
@@ -1684,7 +1686,7 @@ const EDIT_LOG = [
     changes: [
       'An event still going when a block starts swallows it: staining 4:40–8:25 holds After Work from 5:45, and your walk and shower nest in After Work inside it. The event keeps its own times on its label. Two blocks with the same name (a stale copy of Work) still sit side by side, flagged as overlapping',
       'After Work is a repeating block on weekdays, 5:45–10:00 PM. I\'m off work moves that block for the day instead of making a new one',
-      'Left work late? The evening keeps waiting in the Off work card until you tap, instead of the walk you never got to reading as done. It starts from when you left Guggenheim (your check-in), a bus or commute task first if one is in there, and there\'s a "Starting at" time to change it',
+      'Left work late? The evening keeps waiting in the Off work card until you tap, instead of the walk you never got to reading as done. It starts from when you left Harborview (your check-in), a bus or commute task first if one is in there, and there\'s a "Starting at" time to change it',
     ]
   },
   {

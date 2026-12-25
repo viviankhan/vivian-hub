@@ -21,7 +21,7 @@ execFileSync('npx', ['vite', 'build', '--outDir', 'dist-timeoff', '--logLevel', 
   env: { ...process.env, GITHUB_REPOSITORY: '', VITE_SUPABASE_URL: ORIGIN, VITE_SUPABASE_ANON_KEY: 'anon-key' },
 })
 
-const WORK = { name: 'Guggenheim Building', lat: 44.0207, lng: -92.4669, radius: 400, autoStart: true }
+const WORK = { name: 'Harborview Building', lat: 44.0207, lng: -92.4669, radius: 400, autoStart: true }
 const HOME = { name: 'Home', lat: 44.0486, lng: -92.4924 }
 const isoDec = (d, h, m) => new Date(2026, 11, d, h, m).toISOString()
 

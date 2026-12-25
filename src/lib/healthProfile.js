@@ -42,7 +42,7 @@ export function partOfDay(ms) {
 }
 
 // The words to look for in notes when asking "did I write about a med?": each
-// med task's own name, and the names in its checklist (Sulfasalazine, Folic
+// med task's own name, and the names in its checklist (Calovan, Folic
 // Acid…). "Take meds" alone is too vague to search for, so "take", "meds" and
 // "medication" are dropped from a title.
 export function medNames(data) {
@@ -56,7 +56,7 @@ export function medNames(data) {
   return [...out]
 }
 // A word that looks like a medicine's name: the endings drug names share
-// (prednisone, lisinopril, sertraline, ibuprofen…), or any word right before
+// (prednisone, lisinopril, novaline, ibuprofen…), or any word right before
 // a dose in mg. It is a guess from spelling, so it is only ever shown as a
 // word you wrote, with the days you wrote it.
 const DRUG_END = /^[a-z]{4,}(sone|solone|olone|pril|sartan|olol|statin|mab|nib|azole|prazole|tidine|cillin|mycin|cycline|floxacin|oxetine|aline|ipramine|azepam|zolam|triptan|profen|fenac|coxib|dronate|gliptin|xaban|parin|lukast|terol|tadine|trexate|salazine|quine|tonin|codone|morphone|adol|pentin|gabalin|formin|thyroxine|amphetamine|phenidate)$/i

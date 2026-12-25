@@ -36,7 +36,7 @@ AI:
 
 - *"How did jogging feel?"* shows the notes, moods and photos you left on
   jogging, with when it was, how long it took, and where you were.
-- *"Did I take my meds this week?"* or *"When did I run out of Lexapro?"*
+- *"Did I take my meds this week?"* or *"When did I run out of Novaline?"*
   shows the days each medication was skipped, how you were doing, and what you
   wrote.
 - *"When did I last have a migraine?"* reads your conditions log.

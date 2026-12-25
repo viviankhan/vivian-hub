@@ -8,9 +8,9 @@
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useMemo, useState } from 'react'
 import { aiSessions, nameSessions, aiEntries } from '../lib/aiTime.js'
-import { goalsOf, matchGoal, rankTime, advice, hrs, DEFAULT_GOALS, TOOLS_WEIGHT, FLOOR, STEP } from '../lib/compass.js'
+import { goalsOf, matchGoal, rankTime, advice, hrs, TOOLS_WEIGHT, FLOOR, STEP } from '../lib/compass.js'
 import { fetchDuetActivity, fetchDuetProjects } from '../lib/duetActivity.js'
-import { getCompass, setCompass } from '../lib/storage.js'
+import { readCompass, setCompass } from '../lib/storage.js'
 import { workPlacesOf, workStays, workEntries } from '../lib/workHours.js'
 
 const startOf = (key) => new Date(key + 'T00:00:00').getTime()
@@ -37,14 +37,14 @@ function namedBlocks(commitments, timeLogs) {
 }
 
 export default function GoalsView({ entries = [], from, to, phrase = '', appUse = [], webRows = [], commitments = [], timeLogs = [], recurringTasks = [], placeStops = [], Log = null }) {
-  const [blob, setBlob] = useState(undefined)          // undefined while loading
+  const [blob, setBlob] = useState(undefined)          // undefined while loading, false when they couldn't be read
   const [duet, setDuet] = useState([])
   const [projects, setProjects] = useState({})
   const [open, setOpen] = useState(null)
   const [editing, setEditing] = useState(false)
   useEffect(() => {
     let alive = true
-    getCompass().then(v => { if (alive) setBlob(v) }).catch(() => { if (alive) setBlob(null) })
+    readCompass().then(v => { if (alive) setBlob(v) }).catch(() => { if (alive) setBlob(false) })
     fetchDuetActivity(45).then(v => { if (alive) setDuet(v) }).catch(() => {})
     fetchDuetProjects().then(v => { if (alive) setProjects(v) }).catch(() => {})
     return () => { alive = false }
@@ -159,16 +159,17 @@ export default function GoalsView({ entries = [], from, to, phrase = '', appUse 
       <section className="in-card">
         <div className="in-card-head">
           <h3 className="serif">Your goals</h3>
-          <button type="button" className="in-link" onClick={() => setEditing(e => !e)}>{editing ? 'Done' : 'Change'}</button>
+          {/* Only once your saved list has been read, so an edit can never go over it. */}
+          {(blob || blob === null) && <button type="button" className="in-link" onClick={() => setEditing(e => !e)}>{editing ? 'Done' : 'Change'}</button>}
         </div>
-        {!editing ? (
+        {blob === false ? <p className="in-card-foot">Your goals didn’t load. Open this again to retry.</p> : !editing ? (
           <ol className="gl-goals">
             {goals.map(g => <li key={g.id}><b>{g.name}</b>{g.why ? <small>{g.why}</small> : null}</li>)}
           </ol>
         ) : (
           <GoalEditor goals={goals} onSave={saveGoals} />
         )}
-        {blob === null && <div className="in-card-foot">This is Bloom's starting list, made from what you've said. Change it and your list is used from then on.</div>}
+        {blob === null && <div className="in-card-foot">This is a starting list. Change it to yours.</div>}
       </section>
     </>
   )
@@ -195,7 +196,6 @@ function GoalEditor({ goals, onSave }) {
       ))}
       <div className="gl-edit-foot">
         <button type="button" className="in-link" onClick={add}>Add a goal</button>
-        <button type="button" className="in-link" onClick={() => onSave(DEFAULT_GOALS)}>Back to Bloom's starting list</button>
       </div>
     </div>
   )

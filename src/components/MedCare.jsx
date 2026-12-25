@@ -6,7 +6,7 @@
 //     "Add a note" opens a sheet for a reason ("ran out", "felt sick") and how
 //     you are; it's filed as that day's note on the med, marked skipped.
 //   • useMedNotes — anything you wrote that reads like a med problem ("ran out
-//     of Lexapro", "need a refill") stays on Today's lines until you say it's
+//     of Novaline", "need a refill") stays on Today's lines until you say it's
 //     handled.
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useState } from 'react'

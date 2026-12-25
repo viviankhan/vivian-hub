@@ -3,14 +3,14 @@
 // Today's places, in one card:
 //
 //   📍 WHERE YOU ARE
-//   Guggenheim Building
+//   Harborview Building
 //   since 8:30 AM · 55m
 //
 //   ● Home                         8h 6m
 //     until 8:06 AM
 //   ┊ On the way                     24m
 //     8:06 – 8:30 AM · via Parking off W Frontage Rd NW, Five Guys
-//   ◉ Guggenheim Building            55m
+//   ◉ Harborview Building            55m
 //     8:30 AM – now
 //
 //   PLANS WITH A PLACE

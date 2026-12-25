@@ -1,6 +1,6 @@
 // On the bus home, in a real browser against a stand-in Supabase.
 //
-// Work ends at 5:00. At 5:50 you leave Guggenheim and your phone shows you
+// Work ends at 5:00. At 5:50 you leave Harborview and your phone shows you
 // moving. Bloom asks once, "On your way home?", with tonight planned from when
 // you'll be home until you need to be asleep for tomorrow's 5:30 AM flight
 // (8 hours, your sleep setting, as there are no nights on record here).
@@ -28,7 +28,7 @@ execFileSync('npx', ['vite', 'build', '--outDir', 'dist-busevening', '--logLevel
   env: { ...process.env, GITHUB_REPOSITORY: '', VITE_SUPABASE_URL: ORIGIN, VITE_SUPABASE_ANON_KEY: 'anon-key' },
 })
 
-const WORK = { name: 'Guggenheim Building', lat: 44.0207, lng: -92.4669, radius: 400, autoStart: true }
+const WORK = { name: 'Harborview Building', lat: 44.0207, lng: -92.4669, radius: 400, autoStart: true }
 const HOME = { lat: 44.0486, lng: -92.4924 }
 const iso = (d, h, m) => new Date(2026, 10, d, h, m).toISOString()
 const isoDec = (d, h, m) => new Date(2026, 11, d, h, m).toISOString()

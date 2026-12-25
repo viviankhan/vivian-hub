@@ -15,7 +15,7 @@ const data = {
   recurring: [
     { id: 'r-lunch', label: '12:30 — Lunch', days: [], startDate: '2026-12-01', freq: 'daily', durationMins: 30 },
     { id: 'r-meds', label: '21:00 — Take meds', days: [], startDate: '2026-12-01', freq: 'daily', durationMins: 5,
-      subtasks: [{ id: 's1', text: 'Sulfasalazine' }, { id: 's2', text: 'Hydroxychloroquine' }, { id: 's3', text: 'Folic Acid' }, { id: 's4', text: 'Calcium' }] },
+      subtasks: [{ id: 's1', text: 'Calovan' }, { id: 's2', text: 'Bexarin' }, { id: 's3', text: 'Folic Acid' }, { id: 's4', text: 'Calcium' }] },
   ],
   commitments: [],
   medIds: { 'r-meds': true },
@@ -45,11 +45,11 @@ const data = {
     { id: 'j2', at: iso(9, 22), text: 'Lab all day' },
     { id: 'j3', at: iso(9, 23), text: 'Need a refill soon' },
   ],
-  dayNotes: { '2026-12-08_r-meds': { date: '2026-12-08', at: iso(8, 21, 5), text: 'Skipped sulfasalazine, stomach', title: 'Take meds', skipped: true } },
+  dayNotes: { '2026-12-08_r-meds': { date: '2026-12-08', at: iso(8, 21, 5), text: 'Skipped calovan, stomach', title: 'Take meds', skipped: true } },
 }
 const p = healthProfile(data, { from: '2026-12-04', to: '2026-12-10', now })
 
-assert.deepEqual(medNames(data), ['Sulfasalazine', 'Hydroxychloroquine', 'Folic Acid', 'Calcium'], '"Take meds" alone is too vague to look for')
+assert.deepEqual(medNames(data), ['Calovan', 'Bexarin', 'Folic Acid', 'Calcium'], '"Take meds" alone is too vague to look for')
 assert.equal(partOfDay(new Date(2026, 11, 8, 15).getTime()), 'afternoon')
 
 // Physical and mental, apart.
@@ -82,7 +82,7 @@ assert.deepEqual(p.mood.notes.map(n => n.text), ['Long day'])
 assert.equal(p.meds.length, 1)
 assert.equal(p.meds[0].taken, 5)
 assert.deepEqual(p.meds[0].skipped.map(s => s.date), ['2026-12-08'])
-assert.deepEqual(p.medNotes.map(n => n.text), ['Need a refill soon', 'Skipped sulfasalazine, stomach', 'Started folic acid today'], 'by name or by medicine words, newest first; "Lab all day" is not one')
+assert.deepEqual(p.medNotes.map(n => n.text), ['Need a refill soon', 'Skipped calovan, stomach', 'Started folic acid today'], 'by name or by medicine words, newest first; "Lab all day" is not one')
 
 {
   // A step with days of its own is counted by itself, and a dose you couldn't take is neither taken nor skipped.
@@ -114,7 +114,7 @@ assert.deepEqual(p.meals.map(m => [m.title, m.had, m.days, m.missedDates]), [
     { id: 'j5', at: iso(8, 13), text: 'I took prednisone this morning. Flaring up a little.' },
     { id: 'j6', at: iso(9, 18), text: 'Took prednisone again. Worried about the deadline.' }] }, { from: '2026-12-04', to: '2026-12-10', now })
   assert.deepEqual(x.newMeds.map(m => [m.name, m.dates]), [['Prednisone', ['2026-12-08', '2026-12-09']]], 'named by its spelling; "deadline" is not a medicine')
-  assert.deepEqual(newMedMentions([{ at: iso(8, 9), text: 'Started sulfasalazine and 10 mg Zyrtec' }], ['Sulfasalazine']).map(m => m.name), [], 'one on the list is not new; a brand name before its dose is not caught')
+  assert.deepEqual(newMedMentions([{ at: iso(8, 9), text: 'Started calovan and 10 mg Zyrtec' }], ['Calovan']).map(m => m.name), [], 'one on the list is not new; a brand name before its dose is not caught')
   assert.deepEqual(newMedMentions([{ at: iso(8, 9), text: 'Zyrtec 10 mg at night' }], []).map(m => m.name), ['Zyrtec'], 'a word right before a dose is')
   assert.deepEqual(p.newMeds, [])
 }
@@ -143,7 +143,7 @@ assert.equal(healthProfile({}, { from: '2026-12-04', to: '2026-12-10', now }).em
   assert.deepEqual(x.conditions.map(c => c.name), ['Hungry', 'Anxious'])
   assert.deepEqual(x.journal.map(j => j.text), ['Started folic acid today', 'Lab all day', 'Need a refill soon'])
   assert.equal('2026-12-08_r-meds' in x.ticks, true)
-  assert.deepEqual(x.medications[0].items, ['Sulfasalazine', 'Hydroxychloroquine', 'Folic Acid', 'Calcium'])
+  assert.deepEqual(x.medications[0].items, ['Calovan', 'Bexarin', 'Folic Acid', 'Calcium'])
   assert.equal(JSON.stringify(x).includes('"place"'), false, 'no places in the file')
 }
 console.log('healthProfile: all cases pass')

@@ -2,7 +2,7 @@
 // ─────────────────────────────────────────────────────────────
 // The things you write down about your life, kept so they can be asked about
 // later ("how did jogging feel?", "did I take my meds this week?", "when did I
-// run out of Lexapro?").
+// run out of Novaline?").
 //
 //   • Day notes — what happened at one task on one day: how the jog felt, a
 //     photo of the trail, your mood. Keyed `${date}_${taskId}` (the same key a

@@ -167,7 +167,7 @@ export function recurringOccurrence(task, dateStr) {
     // auto-start on arrival just like a one-off.
     location: task.location || null,
     // A checklist on a repeating task (meds: one checkbox per med). An item can
-    // be limited to some weekdays (methotrexate on Fridays). Whether each is
+    // be limited to some weekdays (zentrol on Fridays). Whether each is
     // ticked on a given day is read by the caller (completions 'date_id~sub').
     subtasks: (Array.isArray(task.subtasks) ? task.subtasks : [])
       .filter(s => stepOnDay(s, dateStr))

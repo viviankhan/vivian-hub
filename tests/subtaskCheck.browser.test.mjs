@@ -32,7 +32,7 @@ await page.evaluate(() => {
     { id:'s3', text:'Count isolated cells', done:false } ] } })
   s('recurring_tasks_v2', [{ id:'r-meds', label:'8:00 AM — Take meds', cat:'health', days:[] }])
   s('recurring_meta', { 'r-meds': { freq:'daily', subtasks:[
-    { id:'a', text:'Sulfasalazine' }, { id:'b', text:'Hydroxychloroquine' }, { id:'c', text:'Methotrexate', days:['friday'] } ] } })
+    { id:'a', text:'Calovan' }, { id:'b', text:'Bexarin' }, { id:'c', text:'Zentrol', days:['friday'] } ] } })
 })
 await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(800)
 

@@ -4,7 +4,7 @@
 //
 // The goals are a short ranked list (first = most important), kept in the
 // synced blob `life_compass` and editable in Insights → Goals. Until you edit
-// it, Bloom starts from DEFAULT_GOALS: each one says where it came from.
+// it, Bloom starts from DEFAULT_GOALS.
 //
 // Every time entry (a task you finished, time you logged, a Claude or
 // ChatGPT sitting from lib/aiTime.js) is matched to one goal:
@@ -44,26 +44,15 @@ export const LIMITS = {
   quietGoalTop: 3,         // the first N goals are checked for a week with no time
 }
 
-// Where Bloom starts. `why` is shown under each goal.
+// Where a new account starts: a few plain ones to change. Nobody's own goals
+// belong in this file; those are saved in their account.
 export const DEFAULT_GOALS = [
-  { id: 'mbl-cll', name: 'MBL/CLL project', why: 'You said on Dec 9 that MBL/CLL is the highest priority. Your hours at work count toward it, from the check-ins at the place your Work block happens. The advice that compares goals looks at time outside work, so it starts from the next goal.', atWork: true,
-    words: 'mbl, cll, dendritic, dc panel, flow, aurora, stain, thaw, gating, flowjo, lab, bone marrow',
-    projects: ['mbl-cll'], cats: ['lab', 'career'] },
-  { id: 'mcat', name: 'MCAT', why: 'Your MCAT 528 system runs four blocks a day.',
-    words: 'mcat, khan, aamc, uworld, kaplan, cars, psych soc, bio/biochem, chem/phys, practice test, anki',
-    projects: ['mcat'], cats: ['study'] },
-  { id: 'apps', name: 'MD-PhD / PhD applications', why: 'A project in DUET.',
-    words: 'md-phd, mdphd, phd, application, personal statement, amcas, recommendation, letter, interview prep',
-    projects: ['mdphd'], cats: [] },
-  { id: 'class', name: 'IMM 5100', why: 'Your class this term.',
-    words: 'imm 5100, imm5100, immunology class, lecture, janeway, problem set',
-    projects: ['imm5100'], cats: ['class'] },
-  { id: 'body', name: 'Body: climbing, moving, eating', why: 'What Bloom looks after you for. Sleep is left out: its hours would outweigh everything else.',
-    words: 'climb, climbing, roca, gym, workout, walk, run, salsa, breakfast, lunch, dinner, cook, meal',
-    projects: [], cats: ['fitness', 'health'] },
-  { id: 'writing', name: 'Writing', why: 'A project in DUET.',
-    words: 'shiori, fic, fanfic, chapter, novel, love thy neighbor, prequel, manuscript',
-    projects: ['shiori-fic', 'writing-voice'], cats: [] },
+  { id: 'work', name: 'Work', why: 'Your hours at work count toward it, from the check-ins at the place your Work block happens.', atWork: true,
+    words: 'work, meeting, shift', projects: [], cats: ['lab', 'career'] },
+  { id: 'study', name: 'Study', why: '', words: 'study, class, lecture, homework, exam', projects: [], cats: ['study', 'class'] },
+  { id: 'body', name: 'Body: moving, eating', why: 'Sleep is left out: its hours would outweigh everything else.',
+    words: 'climb, climbing, gym, workout, walk, run, breakfast, lunch, dinner, cook, meal', projects: [], cats: ['fitness', 'health'] },
+  { id: 'making', name: 'Making things', why: '', words: 'writing, drawing, painting, music practice', projects: [], cats: [] },
 ]
 export const TOOLS = {
   id: 'tools', name: 'Building Bloom & DUET',
@@ -82,17 +71,6 @@ const clean = (g, i) => ({
 export function goalsOf(blob) {
   const list = Array.isArray(blob?.goals) ? blob.goals.filter(g => g && g.name) : null
   return (list && list.length ? list : DEFAULT_GOALS).map(clean)
-}
-// Whether the goals Bloom starts from are really this person's: their own tasks
-// are about at least two of them. Someone else's account keeps nothing.
-export function startingGoalsFit(tasks, goals = DEFAULT_GOALS) {
-  const hit = new Set()
-  for (const t of tasks || []) {
-    const text = `${t?.text || ''} ${t?.description || ''}`
-    for (const g of goals) if (!hit.has(g.id) && wordRes(g.words).some(re => re.test(text))) hit.add(g.id)
-    if (hit.size >= 2) return true
-  }
-  return false
 }
 export const weightOf = (i) => Math.max(FLOOR, 1 - STEP * i)
 

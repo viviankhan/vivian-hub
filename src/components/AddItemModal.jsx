@@ -595,7 +595,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   const editSub   = (id, text) => setSubtasks(prev => prev.map(s => s.id === id ? { ...s, text } : s))
   const removeSub = (id) => setSubtasks(prev => prev.filter(s => s.id !== id))
   // Which checklist item's weekday picker is open (a repeating task's items
-  // can be limited to some days — methotrexate on Fridays).
+  // can be limited to some days — zentrol on Fridays).
   const [daysFor, setDaysFor] = useState(null)
   const setSubDays = (id, day) => setSubtasks(prev => prev.map(s => {
     if (s.id !== id) return s

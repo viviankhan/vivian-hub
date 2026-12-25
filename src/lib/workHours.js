@@ -5,10 +5,10 @@
 // and when the phone reported you there, so each day's time at work can be
 // counted without a clock-out button:
 //
-//   Tue Dec 8   at the Guggenheim Building 9:45 AM – 4:37 PM   6h 52m
+//   Tue Dec 8   at the Harborview Building 9:45 AM – 4:37 PM   6h 52m
 //
 // That time goes toward the goal that lives in the work day (in Goals, the one
-// marked atWork: the MBL/CLL project). Lab steps you ticked are already
+// marked atWork). Lab steps you ticked are already
 // counted toward it, so a day's work entry only adds what they don't cover.
 //
 //   workPlacesOf(recurringTasks, commitmentMeta) → [{ lat, lng, name }]

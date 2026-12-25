@@ -43,8 +43,8 @@ eq('junk rows are skipped', P.placeStamps([{ task_id: 'r-work', kind: 'arrive', 
 // A commute, every automation running Bloom check-in. Pins are ~1 km apart
 // except the desk and its parking lot, which sit 120 m apart.
 const HOME = { name: 'Heritage Manor', lat: 44.0300, lng: -92.4700 }
-const LOT = { name: 'Guggenheim lot', lat: 44.0218, lng: -92.4668 }
-const DESK = { name: 'Guggenheim desk', lat: 44.0207, lng: -92.4669, radius: 50 }
+const LOT = { name: 'Harborview lot', lat: 44.0218, lng: -92.4668 }
+const DESK = { name: 'Harborview desk', lat: 44.0207, lng: -92.4669, radius: 50 }
 const ROCA = { name: 'Roca', lat: 44.0400, lng: -92.4500 }
 const PLACES = [HOME, LOT, DESK, ROCA]
 const ping = (s, p, dLat = 0) => ({ kind: 'ping', lat: p.lat + dLat, lng: p.lng, at: at(s) })
@@ -54,7 +54,7 @@ const day = [
   ping('2026-11-05T08:10', LOT),           // arrive in the lot
   ping('2026-11-05T08:15', BUS),           // bus leaves the lot
   ping('2026-11-05T08:35', DESK, 0.0001),  // get to the desk (GPS a bit off)
-  ping('2026-11-05T17:05', DESK),          // leave Guggenheim
+  ping('2026-11-05T17:05', DESK),          // leave Harborview
   ping('2026-11-05T17:12', LOT),           // leave the lot
   ping('2026-11-05T17:40', HOME),          // home
 ]
@@ -62,9 +62,9 @@ const stops = P.checkinStops(day, PLACES)
 console.log('\n— a day of check-ins —')
 eq('each stop runs until the next check-in somewhere else',
   stops.map(s => [s.name || '(somewhere else)', new Date(s.start).toTimeString().slice(0, 5), s.end && new Date(s.end).toTimeString().slice(0, 5)]),
-  [['Heritage Manor', '07:50', '08:10'], ['Guggenheim lot', '08:10', '08:15'], ['(somewhere else)', '08:15', '08:35'],
-   ['Guggenheim desk', '08:35', '17:12'], ['Guggenheim lot', '17:12', '17:40'], ['Heritage Manor', '17:40', null]])
-eq('the desk and the lot next to it stay apart', P.placeForCheckin({ lat: LOT.lat, lng: LOT.lng }, PLACES).name, 'Guggenheim lot')
+  [['Heritage Manor', '07:50', '08:10'], ['Harborview lot', '08:10', '08:15'], ['(somewhere else)', '08:15', '08:35'],
+   ['Harborview desk', '08:35', '17:12'], ['Harborview lot', '17:12', '17:40'], ['Heritage Manor', '17:40', null]])
+eq('the desk and the lot next to it stay apart', P.placeForCheckin({ lat: LOT.lat, lng: LOT.lng }, PLACES).name, 'Harborview lot')
 eq('a repeat check-in at the same place doesn\'t split the stop',
   P.checkinStops([ping('2026-11-05T09:00', ROCA), ping('2026-11-05T10:30', ROCA)], PLACES).length, 1)
 eq('arrive/leave rows without a location are left out', P.checkinStops([ev('arrive', '2026-11-05T09:00')], PLACES), [])
@@ -166,7 +166,7 @@ console.log('\n— riding —')
   eq('an arrival nowhere named is an unnamed stay there', [odd.length, odd[2].key, odd[2].trip || false, odd[2].lat, odd[2].start], [3, null, false, 44.03, ms('2026-12-08T12:09')])
   // Arriving at work ends it.
   const arrive = seenAs([...riding, ping('2026-12-07T10:05', DESK)])
-  eq('reaching a named place ends the ride there', [arrive[1].end, arrive[2].name], [ms('2026-12-07T10:05'), 'Guggenheim desk'])
+  eq('reaching a named place ends the ride there', [arrive[1].end, arrive[2].name], [ms('2026-12-07T10:05'), 'Harborview desk'])
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

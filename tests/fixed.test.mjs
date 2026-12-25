@@ -116,7 +116,7 @@ console.log('— a bus is a ride with a wait in it —')
     { key: '', name: '', lat: 44.06, lng: -92.5, start: t(9, 19), end: t(9, 25), trip: true },
     { key: '', name: '', lat: 44.067, lng: -92.5079, start: t(9, 25), end: t(9, 34) },
     { key: '', name: '', lat: 44.04, lng: -92.48, start: t(9, 34), end: t(9, 44), trip: true },
-    { key: 'work', name: 'Guggenheim Building', lat: 44.02, lng: -92.467, start: t(9, 44), end: null },
+    { key: 'work', name: 'Harborview Building', lat: 44.02, lng: -92.467, start: t(9, 44), end: null },
   ]
   const rows = D.dayPath(stops, { from: t(0, 0), to: t(24, 0), now: t(11, 0), modeOf: (s) => (s.trip ? 'car' : ''), modeLabel: (m) => ({ car: 'In the car', bus: 'On the bus' }[m]) })
   const ride = rows.find(r => r.kind === 'travel')

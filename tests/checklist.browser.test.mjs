@@ -1,5 +1,5 @@
 // A repeating task with a checklist: "Take meds" every night, with
-// sulfasalazine and hydroxychloroquine daily and methotrexate only on Fridays.
+// calovan and bexarin daily and zentrol only on Fridays.
 // Each box is ticked for that day; ticking the last one ticks the task.
 
 import { chromium } from 'playwright'
@@ -28,9 +28,9 @@ async function open(day) {
   await page.evaluate(() => {
     const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
     set('commitments', []); set('commitment_meta', {}); set('recurring_exceptions', {}); set('completions', {})
-    set('recurring_tasks_v2', [{ id:'r-meds', label:'20:00 — Take meds', note:'Sulfasalazine + hydroxychloroquine nightly; methotrexate Fridays.', days:[], startDate:'2026-11-01' }])
+    set('recurring_tasks_v2', [{ id:'r-meds', label:'20:00 — Take meds', note:'Calovan + bexarin nightly; zentrol Fridays.', days:[], startDate:'2026-11-01' }])
     set('recurring_meta', { 'r-meds': { freq:'daily', icon:'glyph:capsule', subtasks: [
-      { id:'s-sulfa', text:'Sulfasalazine' }, { id:'s-hcq', text:'Hydroxychloroquine' }, { id:'s-mtx', text:'Methotrexate', days:['friday'] },
+      { id:'s-sulfa', text:'Calovan' }, { id:'s-hcq', text:'Bexarin' }, { id:'s-mtx', text:'Zentrol', days:['friday'] },
     ] } })
   })
   await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1200)
@@ -42,13 +42,13 @@ console.log('\n— Friday —')
 {
   const { ctx, page } = await open(6)
   ok('one task, not three', await has(page, 'Take meds') && !(await has(page, 'RA meds')))
-  ok('its note says which meds', await has(page, 'methotrexate Fridays'))
-  ok('all three boxes, already open', await has(page, 'Sulfasalazine') && await has(page, 'Hydroxychloroquine') && await has(page, 'Methotrexate'))
-  for (const t of ['Sulfasalazine', 'Hydroxychloroquine']) { await page.getByText(t, { exact: true }).click(); await page.waitForTimeout(250) }
+  ok('its note says which meds', await has(page, 'zentrol Fridays'))
+  ok('all three boxes, already open', await has(page, 'Calovan') && await has(page, 'Bexarin') && await has(page, 'Zentrol'))
+  for (const t of ['Calovan', 'Bexarin']) { await page.getByText(t, { exact: true }).click(); await page.waitForTimeout(250) }
   let done = await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_completions') || '{}'))
   ok('each box is ticked for today', done['2026-11-06_r-meds~s-sulfa'] === true && done['2026-11-06_r-meds~s-hcq'] === true, JSON.stringify(done))
   ok('two of three: the task is not done yet', !done['2026-11-06_r-meds'])
-  await page.getByText('Methotrexate', { exact: true }).click(); await page.waitForTimeout(400)
+  await page.getByText('Zentrol', { exact: true }).click(); await page.waitForTimeout(400)
   done = await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_completions') || '{}'))
   ok('the last box ticks the task', done['2026-11-06_r-meds'] === true, JSON.stringify(done))
   await ctx.close()
@@ -57,7 +57,7 @@ console.log('\n— Friday —')
 console.log('\n— Thursday —')
 {
   const { ctx, page } = await open(5)
-  ok('no methotrexate box', await has(page, 'Sulfasalazine') && !(await has(page, 'Methotrexate')))
+  ok('no zentrol box', await has(page, 'Calovan') && !(await has(page, 'Zentrol')))
   ok('two boxes', await page.evaluate(() => document.body.innerText.includes('0/2')))
   await ctx.close()
 }
@@ -71,7 +71,7 @@ async function evening(where) {
   await page.evaluate((where) => {
     const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
     const HOME = { name:'Home', lat:44.0485681637716, lng:-92.49244473870289, radius:100 }
-    const WORK = { name:'Guggenheim Building', lat:44.0207422, lng:-92.4668928 }
+    const WORK = { name:'Harborview Building', lat:44.0207422, lng:-92.4668928 }
     set('commitments', []); set('commitment_meta', {}); set('recurring_exceptions', {}); set('completions', {})
     set('recurring_tasks_v2', [{ id:'r-meds', label:'20:00 — Take meds', days:[], startDate:'2026-11-01' }])
     set('recurring_meta', { 'r-meds': { freq:'daily', icon:'glyph:capsule', location: { ...HOME, autoStart:false, remindOnArrival:true, notBefore:null } } })
@@ -98,8 +98,8 @@ console.log('\n— adding a med in the editor —')
   const { ctx, page } = await open(5)   // a Thursday
   await page.getByText('Take meds', { exact: true }).first().click(); await page.waitForTimeout(600)
   const values = await page.evaluate(() => [...document.querySelectorAll('textarea, input')].map(e => e.value).filter(Boolean))
-  ok('the editor lists every med, Friday-only ones too', ['Sulfasalazine', 'Hydroxychloroquine', 'Methotrexate'].every(m => values.includes(m)), JSON.stringify(values))
-  ok('methotrexate shows its day', (await page.getByTestId('sub-days').allInnerTexts()).includes('Fri'))
+  ok('the editor lists every med, Friday-only ones too', ['Calovan', 'Bexarin', 'Zentrol'].every(m => values.includes(m)), JSON.stringify(values))
+  ok('zentrol shows its day', (await page.getByTestId('sub-days').allInnerTexts()).includes('Fri'))
   await page.getByPlaceholder(/^Add (a med|subtask)$/).fill('Folic acid')
   await page.getByRole('button', { name: 'Add', exact: true }).click(); await page.waitForTimeout(200)
   // Folic acid every day but Friday.
@@ -114,7 +114,7 @@ console.log('\n— adding a med in the editor —')
   const subs = meta['r-meds']?.subtasks || []
   ok('the new med is saved on the series', subs.some(x => x.text === 'Folic acid'), JSON.stringify(subs))
   ok('with its days', JSON.stringify(subs.find(x => x.text === 'Folic acid')?.days?.slice().sort()) === JSON.stringify(['monday','saturday','sunday','thursday','tuesday','wednesday']), JSON.stringify(subs))
-  ok('methotrexate keeps Fridays', JSON.stringify(subs.find(x => x.text === 'Methotrexate')?.days) === '["friday"]', JSON.stringify(subs))
+  ok('zentrol keeps Fridays', JSON.stringify(subs.find(x => x.text === 'Zentrol')?.days) === '["friday"]', JSON.stringify(subs))
   ok('and Thursday shows three boxes now', await page.evaluate(() => document.body.innerText.includes('0/3')))
   await ctx.close()
 }
@@ -124,13 +124,13 @@ console.log('\n— removing one —')
   const { ctx, page } = await open(5)
   await page.getByText('Take meds', { exact: true }).first().click(); await page.waitForTimeout(600)
   const rows = page.locator('button[aria-label="Remove subtask"]')
-  await rows.nth(2).click()   // methotrexate
+  await rows.nth(2).click()   // zentrol
   await page.getByRole('button', { name: 'Save changes' }).click(); await page.waitForTimeout(300)
   const all = page.getByRole('button', { name: 'Apply to all events' })
   if (await all.isVisible().catch(() => false)) await all.click()
   await page.waitForTimeout(600)
   const meta = await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_recurring_meta') || '{}'))
-  ok('a removed Friday-only med really goes', !(meta['r-meds']?.subtasks || []).some(x => x.text === 'Methotrexate'), JSON.stringify(meta['r-meds']?.subtasks))
+  ok('a removed Friday-only med really goes', !(meta['r-meds']?.subtasks || []).some(x => x.text === 'Zentrol'), JSON.stringify(meta['r-meds']?.subtasks))
   await ctx.close()
 }
 

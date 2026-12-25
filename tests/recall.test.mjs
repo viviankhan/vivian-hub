@@ -36,7 +36,7 @@ const WORK = { id: 'w', name: 'Work', lat: 47.6, lng: -122.33 }
 const data = {
   medIds: { med1: true },
   recurring: [
-    { id: 'med1', label: '8:00 AM — Lexapro', days: [], startDate: '2026-10-01', freq: 'daily', interval: 1 },
+    { id: 'med1', label: '8:00 AM — Novaline', days: [], startDate: '2026-10-01', freq: 'daily', interval: 1 },
     { id: 'jog', label: '7:00 AM — Jog', days: [], startDate: '2026-10-01', freq: 'daily', interval: 1 },
   ],
   commitments: [],
@@ -45,7 +45,7 @@ const data = {
     '2026-11-01_med1': false, '2026-11-02_med1': true, '2026-11-03_med1': true,
   },
   dayNotes: {
-    '2026-11-01_med1': { taskId: 'med1', date: '2026-11-01', title: 'Lexapro', skipped: true, mood: 2, text: 'Ran out of Lexapro, pharmacy closed', at: iso(2026, 11, 1, 9), updatedAt: iso(2026, 11, 1, 9) },
+    '2026-11-01_med1': { taskId: 'med1', date: '2026-11-01', title: 'Novaline', skipped: true, mood: 2, text: 'Ran out of Novaline, pharmacy closed', at: iso(2026, 11, 1, 9), updatedAt: iso(2026, 11, 1, 9) },
     '2026-11-02_jog': { taskId: 'jog', date: '2026-11-02', title: 'Jog', time: '07:00', durationMins: 40, text: 'Legs felt heavy but the lake was beautiful', mood: 4, photos: ['wp-1'], at: iso(2026, 11, 2, 7, 45), place: 'Green Lake' },
     '2026-11-03_jog': { taskId: 'jog', date: '2026-11-03', title: 'Jog', time: '07:00', durationMins: 30, text: 'Short one, knee twinged', mood: 3, at: iso(2026, 11, 3, 7, 35) },
   },
@@ -79,7 +79,7 @@ console.log('\n— medications —')
 {
   ok('this week starts Monday, so Sunday’s skip is last week', /taken every day this week/.test(A('Did I take my meds this week?').text), A('Did I take my meds this week?').text)
   const a = A('Did I take my meds?')
-  ok('counts the skipped day', /Lexapro: taken 6 of 7 days in the last 7 days; skipped Sunday/.test(a.text), a.text)
+  ok('counts the skipped day', /Novaline: taken 6 of 7 days in the last 7 days; skipped Sunday/.test(a.text), a.text)
   {
     const { '2026-11-02_med1': _, ...rest } = data.completions
     const u = R.answerRecall('Did I take my meds?', { ...data, completions: rest }, NOW)
@@ -87,10 +87,10 @@ console.log('\n— medications —')
     const t = R.answerRecall('Did I take my meds today?', { ...data, completions: { ...data.completions, '2026-11-03_med1': undefined } }, NOW)
     ok('today, not answered yet, is still open', !/not answered/.test(t.text), t.text)
   }
-  ok('lists the skip with its mood', a.items?.some(i => /Skipped Lexapro/.test(i.title) && /Low/.test(i.meta)), JSON.stringify(a.items))
-  const r = A('when did I run out of Lexapro?')
-  ok('ran out → the note', /Ran out of Lexapro/.test(r.text) || r.items?.some(i => /Ran out/.test(i.text)), r.text)
-  ok('the med name alone routes to meds', /Lexapro/.test(A('how has lexapro been going').text))
+  ok('lists the skip with its mood', a.items?.some(i => /Skipped Novaline/.test(i.title) && /Low/.test(i.meta)), JSON.stringify(a.items))
+  const r = A('when did I run out of Novaline?')
+  ok('ran out → the note', /Ran out of Novaline/.test(r.text) || r.items?.some(i => /Ran out/.test(i.text)), r.text)
+  ok('the med name alone routes to meds', /Novaline/.test(A('how has novaline been going').text))
   ok('alerts pick up the ran-out note', L.medAlerts({ dayNotes: data.dayNotes, journal: data.journal, medIds: data.medIds }).length === 1)
   ok('a cleared alert goes away', L.medAlerts({ dayNotes: data.dayNotes, journal: [], medIds: data.medIds, cleared: { '2026-11-01_med1': 'x' } }).length === 0)
   ok('"ran out of coffee" in the journal is not a med alert', L.medAlerts({ journal: [{ id: 'x', at: iso(2026, 11, 3), text: 'ran out of coffee' }] }).length === 0)
