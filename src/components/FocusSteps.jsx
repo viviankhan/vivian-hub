@@ -48,7 +48,7 @@ function arc(cx, cy, r, a, b) {
   return `M ${x1} ${y1} A ${r} ${r} 0 ${b - a > 0.5 ? 1 : 0} 1 ${x2} ${y2}`
 }
 
-export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMins = null, startTs = null, endTs = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey, sessionKey, paused, pausedAt, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onRemoveSub = null, onOwnStep = null, onAddStep = null, onAllDone }) {
+export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMins = null, startTs = null, endTs = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey, sessionKey, paused, pausedAt, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onRemoveSub = null, onOwnStep = null, onAddStep = null, addStepAsks = false, onAllDone }) {
   const [now, setNow] = useState(Date.now())
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
   // The record as it was when the session opened, so shares don't shift under
@@ -139,8 +139,11 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
     const at = Date.now()
     let s = bank(latest.current, at), changed = false
     for (const k of new Set([...Object.keys(s.acc), ...Object.keys(s.done), ...(s.cur ? [s.cur] : [])])) {
-      const id = k.split('/')[1]
-      if (!id || has(k) || !list.some(x => x.id === id)) continue
+      if (has(k)) continue
+      // Out of the step it sat in, or (Undo) back into it.
+      const inside = k.includes('/') ? null : list.find(x => x.subs.some(c => c.id === k))
+      const id = k.includes('/') ? k.split('/')[1] : inside ? subKey(inside.id, k) : null
+      if (!id || !has(id)) continue
       const move = (o) => { if (!o || o[k] == null) return o; const { [k]: v, ...rest } = o; return { ...rest, [id]: v } }
       s = { ...s, acc: move(s.acc), done: move(s.done), doneAt: move(s.doneAt), firstAt: move(s.firstAt) }
       if (s.cur === k) s = s.done[id] == null ? switchTo({ ...s, cur: null, since: null }, id, at, paused) : { ...s, cur: null, since: null }
@@ -257,6 +260,8 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
   // A sub-step opened again under a ticked step opens that step too.
   const reopen = (key) => {
     const at = Date.now()
+    // The second half of a double tap, not a wish to untick what was just ticked.
+    if (at - (sess.doneAt?.[key] || 0) < 900) return
     let s = bank(sess, at)
     const [stepId, subId] = key.split('/')
     const st = list.find(x => x.id === stepId)
@@ -355,7 +360,11 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
         </div>
       </div>
 
-      {word && <div data-testid="focus-word" role="status" style={{ fontSize:16, fontWeight:700, marginBottom:10, padding:'8px 16px', borderRadius:14, background:btnBg }}>{word}</div>}
+      {/* Over the title, taking no room: when it came and went the whole list
+          moved, and a tap could land on another step. */}
+      <div style={{ height:0, width:'100%', position:'relative', zIndex:2, display:'flex', justifyContent:'center', pointerEvents:'none' }}>
+        {word && <div data-testid="focus-word" role="status" style={{ position:'absolute', top:-4, fontSize:16, fontWeight:700, padding:'8px 16px', borderRadius:14, background:fg, color, whiteSpace:'nowrap' }}>{word}</div>}
+      </div>
 
       <div className="serif" style={{ fontSize:24, fontWeight:600, textAlign:'center', marginBottom:10 }}>{title}</div>
 
@@ -374,7 +383,7 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
           const activeChild = isCur && activeSub != null
           return (
             <div key={s.id} data-testid="focus-step" data-current={isCur ? '1' : undefined}
-              style={{ borderRadius:16, padding:'10px 12px', background: isCur ? btnBg : 'transparent', border:`1.5px solid ${isCur ? btnBorder : 'transparent'}`, opacity: isDone ? .6 : 1 }}>
+              style={{ borderRadius:16, padding:'10px 12px', background: isCur ? btnBg : 'transparent', border:`1.5px solid ${isCur ? btnBorder : 'transparent'}` }}>
               <div style={{ display:'flex', alignItems:'center', gap:10 }}>
                 <span style={{ width:10, height:10, borderRadius:'50%', flexShrink:0, background: s.done ? fg : shade(color, ringItems.indexOf(s), ringItems.length) }} />
                 <button type="button" data-testid="focus-step-name" onClick={() => isDone ? reopen(s.id) : pick(s.id)} aria-label={isDone ? `${s.text}, ticked. Tap to open it again` : s.text}
@@ -391,7 +400,7 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
                 )}
                 {!isDone && (
                   <button type="button" data-testid="focus-step-done" onClick={() => tick(s.id)} aria-label={`${s.text} done`}
-                    style={{ width:34, height:34, borderRadius:'50%', flexShrink:0, border:`2px solid ${fg}`, background:'transparent', cursor:'pointer' }} />
+                    style={{ width:34, height:34, borderRadius:'50%', flexShrink:0, border:`2px solid ${fg}`, background: isCur && !activeChild ? fg : 'transparent', cursor:'pointer' }} />
                 )}
               </div>
               {s.subs.length > 0 && (
@@ -403,7 +412,7 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
                     const k = subKey(s.id, c.id), cDone = (sess.done[k] != null || c.done) ? (completedTimes[k] || 0) : null, cCur = sess.cur === k
                     const ownMs = ownSubMs(s.id, c)
                     return (
-                      <div key={c.id} data-testid="focus-substep" style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:8, opacity: cDone != null ? .6 : 1 }}>
+                      <div key={c.id} data-testid="focus-substep" style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:8 }}>
                         <button type="button" onClick={() => cDone != null ? reopen(k) : pick(k)} aria-current={cCur ? 'step' : undefined}
                           style={{ flex:1, minWidth:0, overflowWrap:'anywhere', textAlign:'left', background:'none', border:'none', padding:0, color:fg, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:14, fontWeight: cCur ? 800 : 600, textDecoration: cDone != null ? 'line-through' : 'none' }}>
                           {cCur ? '▸ ' : ''}{c.text}
@@ -418,10 +427,10 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
                         )}
                         {cDone == null && (
                           <button type="button" data-testid="focus-substep-done" onClick={() => tick(k)} aria-label={`${c.text} done`}
-                            style={{ width:26, height:26, borderRadius:'50%', flexShrink:0, border:`1.5px solid ${fg}`, background:'transparent', cursor:'pointer' }} />
+                            style={{ width:26, height:26, borderRadius:'50%', flexShrink:0, border:`1.5px solid ${fg}`, background: cCur ? fg : 'transparent', cursor:'pointer' }} />
                         )}
-                        {onRemoveSub && !c.own && <NestedStepMenu label={c.text} onRemove={() => onRemoveSub(s.id, c.id)}
-                          onOwnStep={onOwnStep && !String(s.id).startsWith('in:') ? () => onOwnStep(s.id, c.id) : null} />}
+                        {onRemoveSub && !c.own && <NestedStepMenu label={c.text} ask={c.ask} onRemove={() => onRemoveSub(s.id, c.id)}
+                          onOwnStep={onOwnStep && !String(s.id).startsWith('in:') ? scope => onOwnStep(s.id, c.id, scope) : null} />}
                       </div>
                     )
                   })}
@@ -429,16 +438,17 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
               )}
               {!isDone && onAddSub && (adding === s.id || adding === 'next:' + s.id ? (
                 <form onSubmit={e => { e.preventDefault(); const t = draft.trim(); if (t) {
-                    if (adding !== s.id) { onAddStep(s.id, t); setDraft(''); setAdding(null); return }
+                    if (adding !== s.id) { onAddStep(s.id, t, e.nativeEvent.submitter?.value || 'today'); setDraft(''); setAdding(null); return }
                     const id = onAddSub(s.id, t)
                     if (id) {
                       setAdded(subKey(s.id, id))
                     }
                   } setDraft(''); setAdding(null) }}
-                  style={{ display:'flex', gap:6, marginTop:8, marginLeft:20 }}>
+                  style={{ display:'flex', flexWrap:'wrap', gap:6, marginTop:8, marginLeft:20 }}>
                   <input autoFocus value={draft} onChange={e => setDraft(e.target.value)} placeholder={adding === s.id ? `Step inside ${s.text}` : `Step after ${s.text}`} data-testid={adding === s.id ? 'focus-substep-input' : 'focus-nextstep-input'}
-                    style={{ flex:1, minWidth:0, fontSize:14, padding:'7px 10px', borderRadius:10, border:`1px solid ${btnBorder}`, background:'rgba(255,255,255,.9)', color:'#1F2A33', fontFamily:'DM Sans,sans-serif' }} />
-                  <button type="submit" style={{ padding:'7px 12px', borderRadius:10, border:'none', background:fg, color, fontWeight:700, fontSize:13, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>Add</button>
+                    style={{ flex:'1 1 150px', minWidth:0, fontSize:16, padding:'7px 10px', borderRadius:10, border:`1px solid ${btnBorder}`, background:'rgba(255,255,255,.9)', color:'#1F2A33', fontFamily:'DM Sans,sans-serif' }} />
+                  {(adding !== s.id && addStepAsks ? [['today', 'Just today'], ['later', 'Today and later days']] : [['today', 'Add']]).map(([v, words]) =>
+                    <button key={v} type="submit" value={v} style={{ minHeight:44, padding:'7px 12px', borderRadius:10, border:'none', background:fg, color, fontWeight:700, fontSize:13, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>{words}</button>)}
                 </form>
               ) : isCur && (
                 <div style={{ display:'flex', flexWrap:'wrap', gap:'0 16px', marginTop:4, marginLeft:20 }}>

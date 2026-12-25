@@ -56,8 +56,8 @@ try {
         run(C17, '2026-12-17', 'ss-mxhmc6ka', 8, 39, 's-water'),
       ],
       subs: {
-        [SER]: { 's-water':[{ id:'ss-mxhmc6ka', text:'Make bed' }], 's-teeth':[{ id:'ss-mxhmk6xm', text:FLOSS }] },
-        [C14]: { 's-teeth':[{ id:'ss-mxhmk6xm', text:FLOSS, day:'2026-12-14', reuse:'task' }] },
+        [SER]: { 's-water':[{ id:'ss-mxhmc6ka', text:'Make bed' }], 's-teeth':[{ id:'ss-mxhmk6xm', text:FLOSS, whole:true }] },
+        [C14]: { 's-teeth':[{ id:'ss-mxhmk6xm', text:FLOSS, whole:true, day:'2026-12-14', reuse:'task' }] },
         [C17]: { 's-water':[{ id:'ss-mxhmc6ka', text:'Make bed', day:'2026-12-17', reuse:'task' }] },
       },
       plans: {}, manualChecks: {},

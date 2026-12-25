@@ -485,7 +485,7 @@ function AddItemSheet({ savedTemplate = null, onSaveTemplate = null, templateFol
   const [subtasks, setSubtasks]   = useState(() =>
     // A repeating task's checklist is its template (meds, each maybe limited
     // to some weekdays); it's ticked per day on Today, not here.
-    rec && Array.isArray(rec.subtasks) ? rec.subtasks.map(s => ({ id: s.id, text: s.text || '', days: Array.isArray(s.days) && s.days.length ? s.days : null, done: false }))
+    rec && Array.isArray(rec.subtasks) ? rec.subtasks.map(s => ({ ...(s.from ? { from: s.from } : {}), ...(s.only ? { only: s.only } : {}), id: s.id, text: s.text || '', days: Array.isArray(s.days) && s.days.length ? s.days : null, done: false }))
     : Array.isArray(existing?.subtasks) ? existing.subtasks
     : Array.isArray(savedTemplate?.subtasks) ? savedTemplate.subtasks.map((t, i) => ({
         ...(typeof t === 'object' && t ? t : {}), id: t?.id || 'preset-step-' + i,
@@ -502,6 +502,8 @@ function AddItemSheet({ savedTemplate = null, onSaveTemplate = null, templateFol
     id, day, scope, parents: subtasks.filter(s => s.text.trim()).map(s => s.id), draft: nestedDraft,
   })
   const [newSub, setNewSub]       = useState('')
+  // A step for one other day, or that starts later: kept, but not shown here.
+  const hiddenStep = (s) => { const day = occurrenceDate || localTodayStr(); return !!rec && ((!!s.only && s.only !== day) || (!!s.from && s.from > day)) }
   // Who this commitment is to — "I told Sam I'd…". A one-off commitment field
   // (recurring templates don't carry a person). Shown under More options.
   const [person, setPerson]       = useState(existing?.person ?? savedTemplate?.person ?? '')
@@ -968,7 +970,7 @@ function AddItemSheet({ savedTemplate = null, onSaveTemplate = null, templateFol
       // The checklist, as a template: each item's text and the weekdays it
       // shows on (none = every day). `subtasksComplete` tells App this is the
       // whole list, so a removed item really goes.
-      subtasks: subtasks.filter(s => (s.text || '').trim()).map(({ id, text, days }) => ({ id, text: text.trim(), ...(days && days.length ? { days } : {}) })),
+      subtasks: subtasks.filter(s => (s.text || '').trim()).map(({ id, text, days, from, only }) => ({ ...(from ? { from } : {}), ...(only ? { only } : {}), id, text: text.trim(), ...(days && days.length ? { days } : {}) })),
       subtasksComplete: true,
     }
   }
@@ -1016,7 +1018,7 @@ function AddItemSheet({ savedTemplate = null, onSaveTemplate = null, templateFol
         color: color || null,
         icon: effectiveIcon || null,
         description: description.trim() || '',
-        subtasks,
+        subtasks: subtasks.filter(s => !hiddenStep(s)).map(({ from, only, ...s }) => s),
         recordValues,
         done: false,
         block: block || false,
@@ -2136,7 +2138,7 @@ function AddItemSheet({ savedTemplate = null, onSaveTemplate = null, templateFol
             <div className={components ? 'routine-editor-columns' : undefined}>
             <div>
             {components && <h3 className="routine-editor-heading">Subtasks</h3>}
-            {subtasks.map((s, i) => (
+            {subtasks.map((s, i) => hiddenStep(s) ? null : (
               <Fragment key={s.id}>
               <div className={`subtask-editor-row${onSaveNested && !isMed ? ' subtask-with-nesting' : ''}`} style={{ display:'flex', alignItems:'center', gap:8, padding:'8px 0', borderBottom:'1px solid #F1EDF2' }}>
                 <div onClick={() => toggleSub(s.id)}

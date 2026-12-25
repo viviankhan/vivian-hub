@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { nestedStepOn, nestedFor, pendingNestedSteps, chooseNestedReuse, removeNested, restoreNested } from '../src/lib/nestedSteps.js'
+import { nestedStepOn, nestedFor, pendingNestedSteps, chooseNestedReuse, removeNested, restoreNested, listedSteps, splitNested, unsplitNested } from '../src/lib/nestedSteps.js'
 import { pendingTodos } from '../src/lib/todoCatch.js'
 const d = '2026-12-14', n = '2026-12-15', prev = '2026-12-13'
 const subs = { s: [
@@ -74,3 +74,18 @@ console.log('nested step date, reuse and catcher checks passed')
   assert.deepEqual(restoreNested(off, 'r', 'a', all.r.a[0], d), all)
 }
 console.log('taking a nested step off passed')
+
+{
+  assert.deepEqual(listedSteps('Floss and mouthwash and tongue scrape'), ['Floss', 'Mouthwash', 'Tongue scrape'])
+  assert.deepEqual(listedSteps('Keys, wallet, and phone'), ['Keys', 'Wallet', 'Phone'])
+  for (const one of ['Wash and dry', 'Take shower', 'Sandwich', 'Call the bank and ask about the card and then write it down']) assert.equal(listedSteps(one), null)
+  const e = { id:'f', text:'Floss and mouthwash and tongue scrape' }
+  const all = { r:{ a:[e] }, 'occ-r-2026-12-10':{ a:[{ ...e, id:'f2', day:'2026-12-10', reuse:'task' }] } }
+  const cut = splitNested(all, 'r', 'a', e, d)
+  assert.deepEqual(nestedFor(cut, 'r', n).a.map(c => c.text), ['Floss', 'Mouthwash', 'Tongue scrape'])
+  assert.deepEqual(nestedFor(cut, 'r', prev).a.map(c => c.id), ['f'])
+  assert.deepEqual(splitNested(cut, 'r', 'a', e, d), cut)     // twice: still three
+  const whole = unsplitNested(cut, 'r', 'a', e, d)
+  assert.deepEqual(nestedFor(whole, 'r', n).a, [{ ...e, whole:true }])
+}
+console.log('splitting a listed step passed')

@@ -923,7 +923,7 @@ export const setRecurringExceptions = v  => dbSet('recurring_exceptions', v)
 // migration — mirrors how commitment_meta carries extra commitment fields.
 // Shape: { [recurringId]: { freq:'daily'|'weekly'|'monthly'|'yearly', interval:N, monthDay:D } }.
 export const getRecurringMeta = () => dbGet('recurring_meta').then(v => v ?? {})
-export const setRecurringMeta = v  => dbSet('recurring_meta', v)
+export const setRecurringMeta = (v, prev) => dbMergeSet('recurring_meta', v, prev)
 
 // ── Routine groups ─────────────────────────────────────────────
 // User-defined groups (Morning routine, Night routine, …) that recurring tasks

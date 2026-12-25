@@ -46,6 +46,7 @@ import { occKey, recurringOccurrencesForDate, splitTimePrefix, withDetachedExcep
 import { loadBlockParts, blockPartsSnapshot, BLOCK_PARTS_EVENT, BLOCK_PARTS_UI_ENABLED, visibleBlockParts, partOccId, layoutParts, dayParts, isStepTickId, partForOccId } from './lib/blockParts.js'
 import { registerEmotionPrefs } from './lib/wellness.js'
 import { workOff, withWorkOff, setWorkOffSkips, unsureKey } from './lib/timeOff.js'
+import { stepOnDay } from './lib/stepList.js'
 import { DEFAULT_ABSENCE_RULE, normalizeRule, evaluateAbsence } from './lib/absence.js'
 import { loadPresence, startPresence, markAbsenceHandled } from './lib/presence.js'
 import { runMigrationIfNeeded, seedCategoriesIfNeeded } from './lib/migrate.js'
@@ -1903,7 +1904,7 @@ export default function App() {
       // keyed by row id.
       const { freq, interval, monthDay, durationMins, routine, icon, color, block, location, autoComplete, fixed, subtasks, during } = task
     // A repeating task's checklist (template items: id, text, optional weekdays).
-    const checklist = Array.isArray(subtasks) ? subtasks.filter(x => x && (x.text || '').trim()).map(({ id, text, days }) => ({ id: id || 'st-' + Math.random().toString(36).slice(2, 8), text, ...(Array.isArray(days) && days.length ? { days } : {}) })) : undefined
+    const checklist = Array.isArray(subtasks) ? subtasks.filter(x => x && (x.text || '').trim()).map(({ id, text, days, from, only }) => ({ ...(from ? { from } : {}), ...(only ? { only } : {}), id: id || 'st-' + Math.random().toString(36).slice(2, 8), text, ...(Array.isArray(days) && days.length ? { days } : {}) })) : undefined
       if ((freq && freq !== 'weekly') || (interval && interval > 1) || monthDay || durationMins || routine || icon || color || block || location || autoComplete || typeof fixed === 'boolean' || checklist?.length || cleanDuring(during).length) {
         setRecurringMeta_(prev => {
           const next = { ...prev, [created.id]: {
@@ -1937,7 +1938,7 @@ export default function App() {
     // to plain weekly with no duration and no routine.
     const { freq, interval, monthDay, durationMins, routine, icon, color, block, location, autoComplete, fixed, subtasks, during } = task
     // A repeating task's checklist (template items: id, text, optional weekdays).
-    const checklist = Array.isArray(subtasks) ? subtasks.filter(x => x && (x.text || '').trim()).map(({ id, text, days }) => ({ id: id || 'st-' + Math.random().toString(36).slice(2, 8), text, ...(Array.isArray(days) && days.length ? { days } : {}) })) : undefined
+    const checklist = Array.isArray(subtasks) ? subtasks.filter(x => x && (x.text || '').trim()).map(({ id, text, days, from, only }) => ({ ...(from ? { from } : {}), ...(only ? { only } : {}), id: id || 'st-' + Math.random().toString(36).slice(2, 8), text, ...(Array.isArray(days) && days.length ? { days } : {}) })) : undefined
     const extra = {
       ...(freq && freq !== 'weekly' ? { freq } : {}),
       ...(interval && interval > 1 ? { interval } : {}),
@@ -1957,8 +1958,8 @@ export default function App() {
       // weekdays (methotrexate on Fridays) and each item's weekdays are kept.
       const had = Array.isArray(prev[id]?.subtasks) ? prev[id].subtasks : []
       const keep = checklist === undefined ? had : task.subtasksComplete ? checklist : [
-        ...checklist.map(c => { const p = had.find(h => h.id === c.id); return { ...c, ...(c.days ? {} : p?.days ? { days: p.days } : {}) } }),
-        ...had.filter(h => h.days?.length && !checklist.some(c => c.id === h.id)),
+        ...checklist.map(c => { const p = had.find(h => h.id === c.id); return { ...c, ...(c.days ? {} : p?.days ? { days: p.days } : {}), ...(p?.from ? { from: p.from } : {}), ...(p?.only ? { only: p.only } : {}) } }),
+        ...had.filter(h => (h.days?.length || h.from || h.only) && !checklist.some(c => c.id === h.id)),
       ]
       if (keep && keep.length) extra.subtasks = keep
       // What happens during it (lib/during.js): kept when this save didn't say.
@@ -1969,7 +1970,7 @@ export default function App() {
       const next = { ...prev }
       if (Object.keys(extra).length) next[id] = extra
       else delete next[id]
-      setRecurringMeta(next).catch(reportSaveError)
+      setRecurringMeta(next, prev).catch(reportSaveError)
       return next
     })
   }, [])
@@ -3095,15 +3096,51 @@ export default function App() {
     // A part inside a block (lib/blockParts.js) keeps its steps in the block's list.
     const subs = date ? (recurringMetaRef.current[id]?.subtasks || partForOccId(blockPartsSnapshot(), id)?.subtasks) : null
     if (!Array.isArray(subs) || !subs.length) return
-    const [y, m, d] = date.split('-').map(Number)
-    const weekday = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'][new Date(y, m - 1, d).getDay()]
-    const keys = subs.filter(s => s && s.id && (!Array.isArray(s.days) || !s.days.length || s.days.includes(weekday)))
+    const keys = subs.filter(s => stepOnDay(s, date))
       .map(s => `${date}_${id}~${s.id}`)
     if (!keys.length) return
     setCompletions_(prev => keys.every(k => prev[k]) ? prev : { ...prev, ...Object.fromEntries(keys.map(k => [k, true])) })
     // One at a time: the saved copy of the ticks is read, changed and written
     // back, so two at once can lose one.
     keys.reduce((p, k) => p.then(() => setCompletion(k, true, { keep: true })), Promise.resolve()).catch(reportSaveError)
+  }, [])
+
+  // Change one task's steps, from what they are now (not from what a screen
+  // showed earlier), so nothing else changed since is lost. fn: list → list.
+  // Returns the new list, or null if nothing changed.
+  const editSteps = useCallback((id, repeating, fn) => {
+    const ref = repeating ? recurringMetaRef : commitmentMetaRef
+    const before = ref.current, had = before[id]?.subtasks || []
+    const list = fn(had)
+    if (list === had) return null
+    const next = { ...before, [id]: { ...(before[id] || {}), subtasks: list } }
+    ref.current = next
+    ;(repeating ? setRecurringMeta_ : setCommitmentMeta_)(prev => ({ ...prev, [id]: { ...(prev[id] || {}), subtasks: fn(prev[id]?.subtasks || []) } }))
+    ;(repeating ? setRecurringMeta : setCommitmentMeta)(next, before).catch(reportSaveError)
+    return list
+  }, [])
+  // A ticked step now goes by another id: its tick and its one line in the log
+  // move with it, at the time it was ticked, so it still counts once.
+  const completionsRef = useRef({})
+  useEffect(() => { completionsRef.current = completions }, [completions])
+  const logRef = useRef([])
+  useEffect(() => { logRef.current = log }, [log])
+  const moveStepTick = useCallback(async (date, fromId, toId) => {
+    const from = `${date}_${fromId}`, to = `${date}_${toId}`
+    if (!completionsRef.current[from]) return
+    completionsRef.current = { ...completionsRef.current, [from]: false, [to]: true }
+    setCompletions_(prev => ({ ...prev, [from]: false, [to]: true }))
+    const was = logRef.current.filter(e => e.storageKey === from)
+    setLog_(prev => prev.map(e => e.storageKey === from ? { ...e, storageKey: to } : e))
+    try {
+      await setCompletion(to, true, { keep: true })
+      await setCompletion(from, false, { keep: true })
+      for (const e of was) {
+        const { id, ...entry } = e
+        await addLogEntry({ ...entry, storageKey: to })
+        await deleteLogEntry(e.label, from)
+      }
+    } catch (e) { reportSaveError(e) }
   }, [])
 
   // ── Unified toggle ───────────────────────────────────────────
@@ -3498,7 +3535,7 @@ export default function App() {
     occExact: placeByOcc,
     placeStops,
     addRecurringTask: addRecurringTaskFn,
-    updateRecurringTask: updateRecurringTaskFn,
+    updateRecurringTask: updateRecurringTaskFn, editSteps, moveStepTick,
     deleteRecurringTask: deleteRecurringTaskFn,
     skipRecurringOccurrence,
     unskipRecurringOccurrence,

@@ -46,7 +46,13 @@ const open = async (width) => {
   return { ctx, page, row }
 }
 const subRow = (page, text) => page.getByTestId('focus-substep').filter({ hasText:text })
-const filled = (b) => b.evaluate(e => getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)' || e.textContent.trim() !== '')
+const filled = (b) => b.evaluate(e => e.textContent.trim() === '✓')
+const white = (b) => b.evaluate(e => getComputedStyle(e).backgroundColor === 'rgb(255, 255, 255)')
+const dim = (b) => b.evaluate(e => { let o = 1; for (let x = e; x; x = x.parentElement) o *= Number(getComputedStyle(x).opacity); return o < 1 })
+const own = async (page, when = null) => {
+  await page.getByRole('button', { name:'Make it its own step', exact:true }).tap()
+  if (when) await page.getByRole('button', { name:when, exact:true }).tap()
+}
 const saved = (page) => page.evaluate(() => ({
   subs: JSON.parse(localStorage.getItem('vivian_step_times')).subs,
   steps: JSON.parse(localStorage.getItem('vivian_recurring_meta'))['r-am'].subtasks.map(s => s.text),
@@ -65,6 +71,8 @@ for (const width of [320, 390, 430]) {
   ok('the finished one looks ticked', await filled(page.getByRole('button', { name:'Open Make bed again', exact:true }).last()))
   for (const n of ['Take shower', 'Drink water', 'Brush teeth'])
     ok(`${n} doesn’t look ticked`, !(await filled(page.getByRole('button', { name:`${n} done`, exact:true }))))
+  ok('the one you’re on is white, the others aren’t', await white(page.getByRole('button', { name:'Take shower done', exact:true })) && !(await white(page.getByRole('button', { name:'Brush teeth done', exact:true }))))
+  ok('the finished one stays white and bright', await white(page.getByRole('button', { name:'Open Make bed again', exact:true }).last()) && !(await dim(page.getByRole('button', { name:'Open Make bed again', exact:true }).last())))
   ok('the shower’s clock counts up, with no limit', /0:0\d\s*so far/.test(await subRow(page, 'Take shower').innerText()), await subRow(page, 'Take shower').innerText())
   const more = subRow(page, 'Take shower').getByTestId('nested-step-more')
   const box = await more.boundingBox()
@@ -83,7 +91,7 @@ for (const width of [320, 390, 430]) {
   await subRow(page, 'Take shower').getByRole('button').first().tap()
   await page.clock.runFor(20000)
   await subRow(page, 'Take shower').getByTestId('nested-step-more').tap()
-  await page.getByRole('button', { name:'Make it its own step', exact:true }).tap()
+  await own(page, 'Today and later days')   // never settled before, so it asks
   await page.getByTestId('focus-step').filter({ hasText:'Take shower' }).filter({ hasNotText:'Drink water' }).waitFor()
   await page.clock.runFor(500)
   ok('it comes right after Drink water', (await saved(page)).steps.join('|') === 'Drink water|Take shower|Brush teeth', JSON.stringify((await saved(page)).steps))
@@ -121,6 +129,7 @@ for (const width of [320, 390, 430]) {
   await page.getByRole('button', { name:'Make bed done', exact:true }).tap()
   await page.clock.runFor(500)
   const before = await saved(page)
+  const loggedAt = await store(() => JSON.parse(localStorage.getItem('vivian_log') || '[]').find(e => e.label === 'Make bed')?.ts)
   await subRow(page, 'Take shower').getByTestId('nested-step-more').tap()
   await page.getByRole('button', { name:'Remove', exact:true }).tap()
   await subRow(page, 'Take shower').waitFor({ state:'detached' })
@@ -135,7 +144,20 @@ for (const width of [320, 390, 430]) {
   await page.clock.runFor(500)
   ok('a ticked one stays ticked, with its time', /✓ 0:16/.test(await bed.innerText()), await bed.innerText())
   const kept = await store(() => ({ runs: JSON.parse(localStorage.getItem('vivian_step_times')).runs.filter(r => r.step === 'ss-bed').length, ticks: JSON.parse(localStorage.getItem('vivian_completions')) }))
-  ok('its record and its tick are saved', kept.runs === 1 && kept.ticks['2026-12-16_r-am~ss-bed'] === true && kept.ticks['2026-12-16_r-am~water/ss-bed'] === true, JSON.stringify(kept))
+  ok('its record is kept and its tick moved, not doubled', kept.runs === 1 && kept.ticks['2026-12-16_r-am~ss-bed'] === true && !kept.ticks['2026-12-16_r-am~water/ss-bed'], JSON.stringify(kept))
+  const lines = () => store(() => JSON.parse(localStorage.getItem('vivian_log') || '[]').filter(e => e.label === 'Make bed').map(e => [e.storageKey, e.ts]))
+  const moved = await lines()
+  ok('the log has it once, at the time it was ticked', moved.length === 1 && moved[0][0] === '2026-12-16_r-am~ss-bed' && moved[0][1] === loggedAt, JSON.stringify([loggedAt, moved]))
+  await undo(page)
+  await subRow(page, 'Make bed').waitFor()
+  await page.clock.runFor(500)
+  const undone = await lines()
+  ok('Undo puts the tick, time and log line back, once', /✓ 0:16/.test(await subRow(page, 'Make bed').innerText()) && undone.length === 1 && undone[0][0] === '2026-12-16_r-am~water/ss-bed' && undone[0][1] === loggedAt
+    && (await saved(page)).steps.join('|') === 'Drink water|Brush teeth', JSON.stringify(undone) + await subRow(page, 'Make bed').innerText())
+  await subRow(page, 'Make bed').getByTestId('nested-step-more').tap()
+  await own(page)
+  await bed.waitFor()
+  await page.clock.runFor(500)
   await page.getByRole('button', { name:'Exit focus', exact:true }).tap()
   const bedRow = row.getByTestId('checklist-step').filter({ hasText:'Make bed' })
   ok('Today shows the same time', /0:16/.test(await bedRow.innerText()), await bedRow.innerText())
@@ -147,7 +169,7 @@ for (const width of [320, 390, 430]) {
   await page.reload({ waitUntil:'networkidle' })
   await row.waitFor()
   await row.getByTestId('checklist-substep').filter({ hasText:'Take shower' }).getByTestId('nested-step-more').tap()
-  await page.getByRole('button', { name:'Make it its own step', exact:true }).tap()
+  await own(page, 'Today and later days')
   await row.getByTestId('checklist-substep').filter({ hasText:'Take shower' }).waitFor({ state:'detached' })
   ok('moved on two devices, it is there once', (await saved(page)).steps.filter(t => t === 'Take shower').length === 1, JSON.stringify((await saved(page)).steps))
   await ctx.close()
@@ -160,7 +182,8 @@ for (const width of [320, 390, 430]) {
   ok('the inside button names the step', (await inside.innerText()).trim() === '+ Add step inside Drink water', await inside.innerText())
   await page.getByTestId('focus-nextstep-add').tap()
   await page.getByTestId('focus-nextstep-input').fill('Open blinds')
-  await page.getByTestId('focus-nextstep-input').press('Enter')
+  ok('it asks which days first', await page.getByRole('button', { name:'Just today', exact:true }).isVisible() && await page.getByRole('button', { name:'Today and later days', exact:true }).isVisible())
+  await page.getByRole('button', { name:'Just today', exact:true }).tap()
   await page.getByTestId('focus-step').filter({ hasText:'Open blinds' }).waitFor()
   await page.clock.runFor(500)
   ok('Add next step puts it after, not inside', (await saved(page)).steps.join('|') === 'Drink water|Open blinds|Brush teeth' && await subRow(page, 'Open blinds').count() === 0)
@@ -168,6 +191,78 @@ for (const width of [320, 390, 430]) {
   await undo(page)
   await page.getByTestId('focus-step').filter({ hasText:'Open blinds' }).waitFor({ state:'detached' })
   ok('and Undo takes it away', true)
+  await ctx.close()
+}
+{
+  console.log('\n— ticking twice by accident —')
+  const { ctx, page, row } = await open(390)
+  await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
+  await page.clock.runFor(16000)
+  const teeth = page.getByRole('button', { name:'Brush teeth done', exact:true })
+  await teeth.scrollIntoViewIfNeeded()
+  const at = await teeth.boundingBox()
+  const x = at.x + at.width / 2, y = at.y + at.height / 2
+  await page.touchscreen.tap(x, y); await page.clock.runFor(200)
+  const now = await page.getByRole('button', { name:'Open Brush teeth again', exact:true }).boundingBox()
+  ok('the list stays put when the message shows', Math.abs(now.y - at.y) < 1, `${at.y} → ${now.y}`)
+  await page.touchscreen.tap(x, y); await page.clock.runFor(300)
+  const ticked = () => page.evaluate(() => JSON.parse(localStorage.getItem('vivian_completions'))['2026-12-16_r-am~teeth'] === true)
+  ok('a double tap leaves it ticked', await ticked())
+  await page.clock.runFor(5000)
+  ok('and it is still in place once the message goes', Math.abs((await page.getByRole('button', { name:'Open Brush teeth again', exact:true }).boundingBox()).y - at.y) < 1 && await ticked())
+  await page.touchscreen.tap(x, y); await page.clock.runFor(300)
+  ok('a later tap still unticks it on purpose', !(await ticked()))
+  await ctx.close()
+}
+{
+  console.log('\n— which days —')
+  const { ctx, page, row } = await open(390)
+  const steps = async () => (await row.getByTestId('checklist-step').allInnerTexts()).map(x => x.split('\n')[0])
+  const add = async (name, when) => {
+    await page.getByTestId('focus-nextstep-add').first().tap()
+    await page.getByTestId('focus-nextstep-input').fill(name)
+    await page.getByRole('button', { name:when, exact:true }).tap()
+    await page.getByTestId('focus-step').filter({ hasText:name }).waitFor()
+  }
+  // Tomorrow was edited on its own, so it is a separate copy with its own steps.
+  await page.evaluate(() => {
+    const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+    set('commitments', [{ id:'occ-r-am-2026-12-17', text:'Morning steps', date:'2026-12-17', time:'08:10', durationMins:27, done:false }])
+    set('commitment_meta', { 'occ-r-am-2026-12-17':{ subtasks:[{ id:'water', text:'Drink cold water', done:false }, { id:'teeth', text:'Brush teeth', done:false }] } })
+    set('recurring_exceptions', { 'r-am':['2026-12-17'] })
+  })
+  await page.reload({ waitUntil:'networkidle' })
+  await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
+  await add('Open blinds', 'Just today')
+  await add('Feed cat', 'Today and later days')
+  await page.getByRole('button', { name:'Exit focus', exact:true }).tap()
+  ok('today has both', (await steps()).join('|') === 'Drink water|Feed cat|Open blinds|Brush teeth', JSON.stringify(await steps()))
+  const at = async (d) => { await page.clock.setSystemTime(new Date(2026, 11, d, 8, 10)); await page.reload({ waitUntil:'networkidle' }) }
+  await at(15); await row.waitFor()
+  ok('the day before has neither', (await steps()).join('|') === 'Drink water|Brush teeth', JSON.stringify(await steps()))
+  await at(18); await row.waitFor()
+  ok('a later day has only the one for later days', (await steps()).join('|') === 'Drink water|Feed cat|Brush teeth', JSON.stringify(await steps()))
+  const copy = await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_commitment_meta'))['occ-r-am-2026-12-17'].subtasks.map(s => s.text).join('|'))
+  ok('tomorrow keeps its own wording and gets the later-days one', copy === 'Drink cold water|Feed cat|Brush teeth', copy)
+  await ctx.close()
+}
+{
+  console.log('\n— three things written as one step —')
+  const { ctx, page, row } = await open(320)
+  const line = (t) => row.getByTestId('checklist-substep').filter({ hasText:t })
+  const LONG = 'Floss and mouthwash and tongue scrape'
+  const seed = (ticked) => page.evaluate(([LONG, ticked]) => {
+    const v = JSON.parse(localStorage.getItem('vivian_step_times')); v.subs = { 'r-am':{ teeth:[{ id:'ss-f', text:LONG }] } }
+    localStorage.setItem('vivian_step_times', JSON.stringify(v))
+    localStorage.setItem('vivian_completions', JSON.stringify(ticked ? { '2026-12-16_r-am~teeth/ss-f':true } : {}))
+  }, [LONG, ticked])
+  await seed(true); await page.reload({ waitUntil:'networkidle' }); await line(LONG).waitFor()
+  ok('ticked today: left alone today', await row.getByTestId('checklist-substep').count() === 1)
+  await seed(false); await page.reload({ waitUntil:'networkidle' }); await line('Tongue scrape').waitFor()
+  ok('it becomes three', (await row.getByTestId('checklist-substep').allInnerTexts()).map(x => x.split('\n')[0]).join('|') === 'Floss|Mouthwash|Tongue scrape')
+  await undo(page); await line(LONG).waitFor()
+  await page.reload({ waitUntil:'networkidle' }); await line(LONG).waitFor()
+  ok('Undo keeps it as one, for good', await row.getByTestId('checklist-substep').count() === 1)
   await ctx.close()
 }
 {

@@ -89,3 +89,36 @@ export function restoreNested(subs, taskId, stepId, entry, day) {
     }) }]
   }))
 }
+
+// Three or more short things written as one step ("Floss and mouthwash and
+// tongue scrape") are that many steps. Two could be one thing (wash and dry),
+// so only three or more count. Null when it isn't such a list.
+export function listedSteps(text) {
+  const parts = String(text || '').split(/\s*(?:,\s*(?:and\s+)?|\s+and\s+|\s*&\s*|\s+\+\s+)\s*/i).map(x => x.trim()).filter(Boolean)
+  if (parts.length < 3 || parts.some(p => p.split(/\s+/).length > 3)) return null
+  return parts.map(p => p[0].toUpperCase() + p.slice(1))
+}
+
+// Put those in its place, from `day` on. Their ids come from its id, so two
+// devices doing this make the same steps, not two sets.
+export function splitNested(subs, taskId, stepId, entry, day) {
+  const words = listedSteps(entry.text)
+  if (!words) return subs
+  const off = removeNested(subs, taskId, stepId, entry, day)
+  const key = Object.keys(off).find(k => (off[k]?.[stepId] || []).some(c => c?.id === entry.id))
+  if (!key) return subs
+  const have = new Set(off[key][stepId].map(c => c.id))
+  const parts = words.map((text, i) => ({ id: `${entry.id}-${i + 1}`, text, day, reuse: entry.reuse || 'future' })).filter(c => !have.has(c.id))
+  const at = off[key][stepId].findIndex(c => c.id === entry.id)
+  const list = [...off[key][stepId]]
+  list.splice(at + 1, 0, ...parts)
+  return { ...off, [key]: { ...off[key], [stepId]: list } }
+}
+
+// Undo that. `whole` says to leave it as one step from now on.
+export function unsplitNested(subs, taskId, stepId, entry, day) {
+  const back = restoreNested(subs, taskId, stepId, entry, day)
+  const mine = new Set((listedSteps(entry.text) || []).map((_, i) => `${entry.id}-${i + 1}`))
+  return Object.fromEntries(Object.entries(back).map(([key, steps]) => [key, !steps?.[stepId] ? steps
+    : { ...steps, [stepId]: steps[stepId].filter(c => !mine.has(c?.id)).map(c => c?.id === entry.id ? { ...c, whole: true } : c) }]))
+}

@@ -52,9 +52,9 @@ function runsFor(runs, { task, step, text, parent = null }) {
   const fam = seriesOf(task)
   const own = list.filter(r => r && seriesOf(r.task) === fam && r.step === step && (r.parent || null) === (parent || null))
   if (own.length) return own
-  // Made a step of its own (it keeps its id): the times from when it sat
-  // inside another step are still its times.
-  const moved = parent ? [] : list.filter(r => r && seriesOf(r.task) === fam && r.step === step)
+  // Made a step of its own, or put back inside one (it keeps its id): the
+  // times from where it was before are still its times.
+  const moved = list.filter(r => r && seriesOf(r.task) === fam && r.step === step)
   if (moved.length) return moved
   const t = norm(text)
   return t ? list.filter(r => r && norm(r.text) === t && !!r.parent === !!parent) : []

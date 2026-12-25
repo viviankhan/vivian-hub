@@ -36,6 +36,8 @@ const eq = (name, got, want) => {
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 const page = await ctx.newPage()
+// A set hour, so the page is laid out the same whenever this runs. HOUR tries another.
+await page.clock.install({ time: new Date(new Date().setHours(Number(process.env.HOUR || 10), 35, 0, 0)) })
 const cdp = await ctx.newCDPSession(page)
 const errors = []
 page.on('pageerror', e => errors.push(String(e)))
@@ -51,7 +53,7 @@ const seed = async (build) => {
     const data = new Function('today', `return (${src})(today)`)(today)
     for (const [k, v] of Object.entries(data)) localStorage.setItem('vivian_' + k, JSON.stringify(v))
     localStorage.removeItem('vivian_collapsed_blocks')
-    // This runs at the real time of day: no question from Bloom, so the day sits in the same place.
+    // No question from Bloom, so the day sits in the same place.
     localStorage.setItem('vivian_wellness_mind', JSON.stringify({ since: Date.now(), rules: { morning:false, goodnight:false, askCheckins:false, askMissed:false, askLateNights:false, askLate:false, askBody:false, askApps:false, care:false } }))
   }, build.toString())
   await page.reload({ waitUntil: 'networkidle' })

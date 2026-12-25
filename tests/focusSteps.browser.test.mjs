@@ -240,7 +240,7 @@ console.log('\n— documented routine timing is not its planned window —')
     ] } })
     set('step_times', { runs:[], subs:{ 'r-proof':{
       water:[{ id:'bed', text:'Make bed', day:'2026-12-16', reuse:'task' }],
-      brush:[{ id:'floss', text:'Floss and mouthwash and tongue scrape', day:'2026-12-16', reuse:'task' }],
+      brush:[{ id:'floss', text:'Floss and mouthwash and tongue scrape', whole:true, day:'2026-12-16', reuse:'task' }],
     } } })
     set('completions', { '2026-12-16_r-proof~manual':true })
   })

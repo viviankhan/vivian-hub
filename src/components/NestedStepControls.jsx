@@ -20,17 +20,24 @@ export function NestedStepEntry({ label, onAdd, variant = 'timeline' }) {
 }
 
 // What you can do with a step that sits inside another: it opens in place,
-// under the step, not over the screen.
-export function NestedStepMenu({ label, onOwnStep = null, onRemove, children = null }) {
+// under the step, not over the screen. `ask`: on a repeating task, when Bloom
+// was never told whether this step is for one day or every time.
+export function NestedStepMenu({ label, ask = false, onOwnStep = null, onRemove, children = null }) {
   const [open, setOpen] = useState(false)
-  const pick = (fn) => (e) => { e.stopPropagation(); setOpen(false); fn() }
+  const [when, setWhen] = useState(false)
+  const pick = (fn) => (e) => { e.stopPropagation(); setOpen(false); setWhen(false); fn() }
   return <>
     <button type="button" className="nested-step-more" data-testid="nested-step-more" aria-expanded={open} aria-label={`Change ${label}`}
-      onClick={e => { e.stopPropagation(); setOpen(o => !o) }}>⋯</button>
+      onClick={e => { e.stopPropagation(); setWhen(false); setOpen(o => !o) }}>⋯</button>
     {open && <div className="nested-step-menu" data-testid="nested-step-menu" onClick={e => e.stopPropagation()}>
-      {children}
-      {onOwnStep && <button type="button" onClick={pick(onOwnStep)}>Make it its own step</button>}
-      <button type="button" onClick={pick(onRemove)}>Remove</button>
+      {when ? <>
+        <button type="button" onClick={pick(() => onOwnStep('today'))}>Just today</button>
+        <button type="button" onClick={pick(() => onOwnStep('later'))}>Today and later days</button>
+      </> : <>
+        {children}
+        {onOwnStep && <button type="button" onClick={ask ? () => setWhen(true) : pick(() => onOwnStep())}>Make it its own step</button>}
+        <button type="button" onClick={pick(onRemove)}>Remove</button>
+      </>}
     </div>}
   </>
 }
