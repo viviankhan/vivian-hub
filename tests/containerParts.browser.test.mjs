@@ -2,6 +2,7 @@
 // Build: VITE_SUPABASE_URL=http://localhost:4688 VITE_SUPABASE_ANON_KEY=fixture GITHUB_REPOSITORY= npx vite build --outDir dist-container-parts
 import { openView } from './insightsView.mjs'
 import { chromium } from 'playwright'
+import { startFocus, focusStart } from './_focus.mjs'
 import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
@@ -348,6 +349,19 @@ try {
     await fresh.page.locator('[data-task-row="c-rise"]').getAttribute('data-start-mins')==='500' &&
     await fresh.page.locator('[data-emin="525"]').count() > 0 && JSON.stringify(row().value)===pristine)
   const journal = fresh.page.locator('[data-task-row="c-journal"]')
+  // Started from Focus Now before its time: it holds its place in the container.
+  {
+    const p = fresh.page, starts = () => p.locator('[data-task-row]').evaluateAll(els => JSON.stringify(els.map(e => [e.dataset.taskRow, e.dataset.startMins]).sort()))
+    const was = await starts()
+    await journal.getByRole('button', { name:'Focus Now', exact:true }).tap()
+    await focusStart(p).waitFor()
+    await check('looking at a component in Focus Now moves nothing', async () => await starts() === was)
+    await startFocus(p)
+    await check('starting it runs it where it is, with no question and nothing moved', async () =>
+      await p.getByTestId('focus-steps').getByRole('button', { name:'Pause', exact:true }).isVisible() && await p.getByTestId('shift-choice').count() === 0 &&
+      await starts() === was && JSON.stringify(row().value) === pristine && table('commitments').find(c => c.id === 'c-journal').time.startsWith('10:40'))
+    await p.getByRole('button', { name:'Exit focus', exact:true }).tap()
+  }
   await journal.getByTestId('task-check').first().tap()
   await check('ticking the composed row saves the original completion ID, not a synthetic part', () =>
     table('task_completions').some(r=>r.storage_key==='c-journal' && r.done===true) &&

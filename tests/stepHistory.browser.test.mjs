@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
+import { startFocus } from './_focus.mjs'
 
 const DIST = process.env.BLOOM_TEST_DIST || fileURLToPath(new URL('../dist', import.meta.url)).replace(/\/$/, '')
 const BASE = '/bloom/'
@@ -55,6 +56,7 @@ try {
   ok('an explicitly completed window keeps its original duration',/6:45 – 7:15 AM \(30 min\)/.test(checked),checked.slice(0,130))
   ok('an observed start retains its original duration',/6:10 – 6:40 AM \(30 min\)/.test(observed),observed.slice(0,130))
   await row('c-open').getByRole('button',{name:'Focus Now',exact:true}).tap()
+  await startFocus(page)
   const countdown = await page.getByTestId('step-countdown').innerText()
   // Dec 25 (ChatGPT): one time is history, not yet a usual time to count down from.
   ok('timed only once, Focus counts up',/^0:0\d$/.test(countdown)&&await page.getByTestId('step-clock-word').innerText()==='so far',countdown)

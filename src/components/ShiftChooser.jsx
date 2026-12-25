@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { splitTimePrefix } from '../lib/occurrences.js'
 const titleOf = label => splitTimePrefix(label || '').title
 function fmtTimeLabel(mins) {
@@ -8,6 +8,13 @@ function fmtTimeLabel(mins) {
 export default function ShiftChooser({ plan, routines = [], onApply, onCancel }) {
   const [sel, setSel] = useState(() => new Set())
   const [chooseSome, setChooseSome] = useState(false)
+  // The keyboard comes here when it opens, and goes back where it was after.
+  const box = useRef(null)
+  useEffect(() => {
+    const was = document.activeElement
+    box.current?.focus({ preventScroll:true })
+    return () => { if (was?.isConnected) was.focus?.({ preventScroll:true }) }
+  }, [])
   const ids = plan.rest.map(t => t.id)
   const allOn = ids.length > 0 && ids.every(id => sel.has(id))
   const toggle = (id) => setSel(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
@@ -25,6 +32,7 @@ export default function ShiftChooser({ plan, routines = [], onApply, onCancel })
   const subhead = plan.startsNow
     ? `Start “${pivotTitle}” now. Choose what to do with the other flexible items.`
     : `The change to “${pivotTitle}” won’t move other items unless you choose to shift them.`
+  const none = plan.startsNow ? 'Leave times as they are' : 'Shift none'
   const optionStyle = {minHeight:44,padding:'10px 13px',borderRadius:12,border:'1px solid var(--border)',background:'white',color:'var(--text)',fontWeight:700,cursor:'pointer',fontFamily:'DM Sans,sans-serif'}
 
   // Bucket the tasks by routine, preserving each group's earliest time so the
@@ -42,16 +50,16 @@ export default function ShiftChooser({ plan, routines = [], onApply, onCancel })
 
   return (
     <div onClick={onCancel} style={{position:'fixed',inset:0,background:'rgba(0,0,0,.5)',zIndex:950,display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
-      <div role="dialog" aria-modal="true" aria-label={heading} data-testid="shift-choice" onClick={e=>e.stopPropagation()}
+      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={heading} data-testid="shift-choice" onClick={e=>e.stopPropagation()}
         onKeyDown={e=>{ if (e.key === 'Escape') onCancel() }}
-        style={{background:'white',borderRadius:18,width:'100%',maxWidth:400,maxHeight:'86vh',overflowY:'auto',boxShadow:'0 24px 64px rgba(0,0,0,.3)',padding:20}}>
+        style={{outline:'none',background:'white',borderRadius:18,width:'100%',maxWidth:400,maxHeight:'86vh',overflowY:'auto',boxShadow:'0 24px 64px rgba(0,0,0,.3)',padding:20}}>
         <div className="serif" style={{fontSize:18,fontWeight:600,color:'var(--text)',marginBottom:3}}>{heading}</div>
         <div style={{fontSize:12.5,color:'var(--muted)',marginBottom:14}}>{subhead}</div>
         {!chooseSome ? (
           <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
             <button type="button" style={optionStyle} onClick={()=>onApply(ids)}>Shift all</button>
             <button type="button" style={optionStyle} onClick={()=>setChooseSome(true)}>Shift some</button>
-            <button type="button" style={optionStyle} onClick={()=>onApply([])}>Shift none</button>
+            <button type="button" style={optionStyle} onClick={()=>onApply([])}>{none}</button>
           </div>
         ) : <>
         <div style={{fontSize:12,color:'var(--muted)',marginBottom:8}}>
@@ -95,7 +103,7 @@ export default function ShiftChooser({ plan, routines = [], onApply, onCancel })
           })}
         </div>
         <div style={{display:'flex',gap:8}}>
-          <button type="button" style={optionStyle} onClick={()=>onApply([...sel])}>{sel.size ? `Shift selected (${sel.size})` : 'Shift none'}</button>
+          <button type="button" style={optionStyle} onClick={()=>onApply([...sel])}>{sel.size ? `Shift selected (${sel.size})` : none}</button>
           <button type="button" style={optionStyle} onClick={()=>setChooseSome(false)}>Back</button>
         </div>
         </>}

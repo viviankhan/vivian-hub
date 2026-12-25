@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
+import { startFocus } from './_focus.mjs'
 const DIST = fileURLToPath(new URL('../dist', import.meta.url)).replace(/\/$/, ''), BASE = '/bloom/', PORT = 4391
 const TYPES = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css' }
 const server = http.createServer((req, res) => {
@@ -64,6 +65,7 @@ for (const width of [320, 390, 430]) {
   console.log(`\n— ${width} px —`)
   const { ctx, page, row } = await open(width)
   await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
+  await startFocus(page)
   await subRow(page, 'Take shower').waitFor()
   ok('a shower never timed shows no minutes', !/min|\d:\d/.test(await subRow(page, 'Take shower').innerText()), await subRow(page, 'Take shower').innerText())
   await page.clock.runFor(16000)
@@ -170,6 +172,7 @@ for (const width of [320, 390, 430]) {
   const { ctx, page, row } = await open(390)
   const store = (fn, arg) => page.evaluate(fn, arg)
   await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
+  await startFocus(page)
   await page.clock.runFor(16000)
   await page.getByRole('checkbox', { name:'Make bed', exact:true }).tap()
   await page.clock.runFor(500)
@@ -223,6 +226,7 @@ for (const width of [320, 390, 430]) {
   console.log('\n— adding in Focus —')
   const { ctx, page, row } = await open(320)
   await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
+  await startFocus(page)
   ok('one quiet + Add step', await page.getByTestId('focus-steps').getByRole('button', { name:/add/i }).count() === 1)
   await page.getByTestId('focus-add-step').tap()
   const panel = page.getByTestId('focus-add')
@@ -262,6 +266,7 @@ for (const [name, color, scheme] of [['pale', '#F6E27A', 'light'], ['deep', '#1E
   await page.evaluate((color) => { const k = 'vivian_recurring_meta', m = JSON.parse(localStorage.getItem(k)); m['r-am'].color = color; localStorage.setItem(k, JSON.stringify(m)) }, color)
   await page.reload({ waitUntil:'networkidle' })
   await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
+  await startFocus(page)
   await page.clock.runFor(6000)
   await box(page, 'Make bed').tap(); await page.clock.runFor(1200)
   const seen = await page.locator('.fs-screen').evaluate(root => {
@@ -294,6 +299,7 @@ for (const [name, color, scheme] of [['pale', '#F6E27A', 'light'], ['deep', '#1E
   const done = () => page.evaluate(() => JSON.parse(localStorage.getItem('vivian_completions') || '{}'))
   const sess = () => page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('bloom_focus_steps_')))))
   await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
+  await startFocus(page)
   await page.clock.runFor(16000)
   await page.getByTestId('focus-more').tap()
   await page.getByRole('button', { name:'End session', exact:true }).tap()
@@ -328,6 +334,7 @@ for (const [w, h] of [[320, 420], [390, 460], [430, 480]]) {
   console.log(`\n— the Undo note on a short screen, ${w} × ${h} —`)
   const { ctx, page, row } = await open(w)
   await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
+  await startFocus(page)
   await page.setViewportSize({ width:w, height:h })
   await subRow(page, 'Take shower').getByTestId('nested-step-more').tap()
   await page.getByRole('button', { name:'Remove', exact:true }).tap()
@@ -351,9 +358,10 @@ for (const [w, h] of [[320, 420], [390, 460], [430, 480]]) {
       const v = JSON.parse(localStorage.getItem('vivian_step_times')); v.subs = {}; v.plans = plans
       v.runs = Array.from({ length:runs }, (_, i) => ({ task:'r-am', step:'water', parent:null, text:'Drink water', ms:120000, at:i + 1, day:`2026-12-1${i + 1}` }))
       localStorage.setItem('vivian_step_times', JSON.stringify(v))
-      for (const k of Object.keys(localStorage)) if (k.startsWith('bloom_focus_steps_')) localStorage.removeItem(k)
+      for (const k of Object.keys(localStorage)) if (k.startsWith('bloom_focus_')) localStorage.removeItem(k)
     }, [runs, plans])
     await page.reload({ waitUntil:'networkidle' }); await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
+    await startFocus(page)
     await page.clock.runFor(5000)
     const got = [await page.getByTestId('step-countdown').innerText(), await page.getByTestId('step-clock-word').innerText(), await page.getByTestId('focus-bar').locator('i').count()]
     await page.getByRole('button', { name:'Exit focus', exact:true }).tap()
@@ -385,6 +393,7 @@ for (const [w, h] of [[320, 420], [390, 460], [430, 480]]) {
   console.log('\n— ticking twice by accident —')
   const { ctx, page, row } = await open(390)
   await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
+  await startFocus(page)
   await page.clock.runFor(16000)
   const teeth = box(page, 'Brush teeth')
   await teeth.scrollIntoViewIfNeeded()
@@ -423,6 +432,7 @@ for (const [w, h] of [[320, 420], [390, 460], [430, 480]]) {
   })
   await page.reload({ waitUntil:'networkidle' })
   await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
+  await startFocus(page)
   await add('Open blinds', 'Just today')
   await add('Feed cat', 'Today and later days')
   await page.getByRole('button', { name:'Exit focus', exact:true }).tap()

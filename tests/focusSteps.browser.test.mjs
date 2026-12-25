@@ -4,6 +4,7 @@
 // time, a step can hold steps of its own, and the times are kept.
 
 import { chromium } from 'playwright'
+import { startFocus, focusStart } from './_focus.mjs'
 import { fileURLToPath } from 'node:url'
 import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
@@ -56,7 +57,10 @@ ok('both titles are whole', await page.getByText('Rise and Shine', { exact: true
 if (SHOTS) await page.screenshot({ path: SHOTS + '/timeline.png' })
 
 console.log('\n— Focus Now with steps —')
-await page.getByRole('button', { name: /Focus Now/ }).first().click(); await page.waitForTimeout(600)
+await page.getByRole('button', { name: /Focus Now/ }).first().click()
+await focusStart(page).click()
+// Started at 8:37 it runs into the walk, so that is asked first.
+await page.getByTestId('shift-choice').getByRole('button', { name:'Leave times as they are', exact:true }).click(); await page.waitForTimeout(600)
 const stepNames = await page.locator('[data-testid="focus-step"]').allInnerTexts()
 ok('the five steps are headers', stepNames.length === 5, JSON.stringify(stepNames))
 const cur = await page.locator('[data-testid="focus-step"][data-current="1"]').innerText()
@@ -95,6 +99,7 @@ console.log('\n— a countdown can cross zero before the parent task ends —')
   })
   await p.reload({ waitUntil:'networkidle' })
   await p.locator('[data-task-row="r-short"]').getByRole('button', { name:'Focus Now', exact:true }).click()
+  await startFocus(p)
   const timer = p.getByTestId('step-countdown')
   const start = await timer.innerText()
   ok('the step starts with a countdown', /^0:(2[5-9]|30)$/.test(start), start)
@@ -184,7 +189,7 @@ console.log('\n— overdue task on a phone-sized timeline —')
   const focus = row.getByRole('button', { name:'Focus Now', exact:true })
   const snapshot = () => p.evaluate(() => ({
     shifts: localStorage.getItem('vivian_timeshift_2026-12-14'),
-    started: localStorage.getItem('vivian_focusstart_2026-12-14'),
+    started: localStorage.getItem('bloom_focus_pauses'),
     commitments: localStorage.getItem('vivian_commitments'),
   }))
   const before = await snapshot()
@@ -201,6 +206,9 @@ console.log('\n— overdue task on a phone-sized timeline —')
     await started.waitFor()
     ok('Focus opens the overdue task’s checklist', await started.getAttribute('data-current') === '1')
     ok('opening overdue Focus does not reschedule any tasks', JSON.stringify(await snapshot()) === JSON.stringify(before))
+    await startFocus(p)
+    const begun = await snapshot()
+    ok('Start now moves it to now, and nothing else', begun.shifts === JSON.stringify({ 'r-early':529 }) && begun.commitments === before.commitments, JSON.stringify(begun))
     await p.clock.runFor(12000)
     const child = p.getByTestId('focus-substep').filter({ hasText:'Check first item' })
     // Neither has a time of its own, so the one clock counts up.
@@ -208,10 +216,13 @@ console.log('\n— overdue task on a phone-sized timeline —')
     ok('Focus has no add-time buttons', await p.getByRole('button', { name:/^\+(5|10|15)m$/ }).count() === 0)
     await child.getByTestId('focus-substep-check').tap()
     ok('ticking a sub-step keeps its actual elapsed time', /0:1[123][\s⋯]*✓/.test(await child.innerText()))
-    ok('timing and ticking do not move the scheduled window', JSON.stringify(await snapshot()) === JSON.stringify(before))
+    ok('timing and ticking do not move the scheduled window', JSON.stringify(await snapshot()) === JSON.stringify(begun))
   }
   await p.getByRole('button', { name:'Exit focus', exact:true }).click()
   await p.locator('[data-task-row="c-plain"]').getByRole('button', { name:'Focus Now', exact:true }).tap()
+  await focusStart(p).tap()
+  await p.getByTestId('shift-choice').getByRole('button', { name:'Leave times as they are', exact:true }).tap()
+  await p.clock.runFor(16 * 60000)
   ok('a one-off task also shows overtime', /^\+/.test(await p.getByTestId('focus-task-clock').innerText()))
   ok('a one-off task no longer offers manual extra time', await p.getByRole('button', { name:/^\+(5|10|15)m$/ }).count() === 0)
   await mobile.close()
@@ -242,6 +253,7 @@ console.log('\n— documented routine timing is not its planned window —')
   await p.reload({ waitUntil:'networkidle' })
   const row = p.locator('[data-task-row="r-proof"]')
   await row.getByRole('button',{ name:'Focus Now',exact:true }).tap()
+  await startFocus(p)
   const waterSubs = p.getByRole('group', { name:'Inside Drink water' })
   ok('Focus names the parent and marks the exact active child', await waterSubs.getByRole('button', { name:'Make bed', exact:true }).getAttribute('aria-current') === 'step' &&
     (await p.getByTestId('focus-parent-label').innerText()) === 'Drink water')

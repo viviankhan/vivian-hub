@@ -25,8 +25,17 @@ function saveSession(k, v) {
 }
 // The saved session for a task, for other screens to read (null if none).
 export const focusSession = (k) => loadSession(k)
+// Put a session back as it was (null: there was none), for Undo.
+export const putFocusSession = (k, v) => {
+  if (v) { saveSession(k, v); return }
+  try { localStorage.removeItem(SAVE(k)) } catch {}
+  try { window.dispatchEvent(new CustomEvent('bloom-focus-steps', { detail: { key: k } })) } catch {}
+}
 
-export default function FocusSteps({ title, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey, sessionKey, paused, pausedAt, onPause = null, onResume = null, onClose = null, onFinish = null, taskDone = false, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onRemoveSub = null, onOwnStep = null, onAddStep = null, addStepAsks = false, repeating = false, onAllDone }) {
+export default function FocusSteps({ title, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey, sessionKey, preview = false, onStart = null, paused: onBreak, pausedAt, onPause = null, onResume = null, onClose = null, onFinish = null, taskDone = false, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onRemoveSub = null, onOwnStep = null, onAddStep = null, addStepAsks = false, repeating = false, onAllDone }) {
+  // Not started yet: the clock waits, as it does on a break, and no time is
+  // kept. Boxes still tick, on the day's own list.
+  const paused = onBreak || preview
   const [now, setNow] = useState(Date.now())
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
   // The record as it was when the session opened, so shares don't shift under
@@ -37,22 +46,32 @@ export default function FocusSteps({ title, steps = [], subSteps = {}, runs = []
   // only the times, and writes every tick and untick back to that record.
   const list = useMemo(() => steps.filter(s => (s.text || '').trim()).map(s => ({ ...s, done: !!s.done, subs: (subSteps[s.id] || []).filter(c => (c.text || '').trim()).map(c => ({ ...c, done: !!c.done })) })), [steps, subSteps])
 
-  const [sess, setSess] = useState(() => {
+  const openSession = () => {
     const saved = loadSession(sessionKey)
-    if (saved) return paused ? saved : resume(saved, Date.now())
+    if (saved) return preview ? pause(saved, Date.now()) : paused ? saved : resume(saved, Date.now())
     const s0 = { ...emptySession(), synced: true }
     return switchTo(s0, nextKey(s0, list), Date.now(), paused)
-  })
-  useEffect(() => { saveSession(sessionKey, sess) }, [sessionKey, sess])
+  }
+  const [sess, setSess] = useState(openSession)
+  useEffect(() => { if (!preview) saveSession(sessionKey, sess) }, [sessionKey, sess, preview])
+  // Undo took the start back: the session is as it was before it.
+  const wasPreview = useRef(preview)
+  useEffect(() => {
+    if (preview && !wasPreview.current) setSess(openSession())
+    wasPreview.current = preview
+  }, [preview])
   // Leaving Focus stops the clock; coming back starts it again where it was.
   const latest = useRef(sess)
   latest.current = sess
-  useEffect(() => () => saveSession(sessionKey, pause(latest.current, Date.now())), [sessionKey])
+  const looking = useRef(preview)
+  looking.current = preview
+  useEffect(() => () => { if (!looking.current) saveSession(sessionKey, pause(latest.current, Date.now())) }, [sessionKey])
   // Follow the pause button: bank the time at the moment it was paused.
   const wasPaused = useRef(paused)
   useEffect(() => {
     if (paused === wasPaused.current) return
     wasPaused.current = paused
+    if (preview) return
     setSess(s => paused ? pause(s, pausedAt || Date.now()) : resume(s, Date.now()))
   }, [paused, pausedAt])
   const clock = paused ? (pausedAt || now) : now
@@ -292,7 +311,7 @@ export default function FocusSteps({ title, steps = [], subSteps = {}, runs = []
           </div>
           {more && <div className="fs-panel"><div className="step-menu" data-testid="focus-more-menu">
             {more === 'menu' ? <>
-              <button type="button" className="step-menu-row" onClick={onClose}>End session</button>
+              {!preview && <button type="button" className="step-menu-row" onClick={onClose}>End session</button>}
               {onFinish && <button type="button" className="step-menu-row" onClick={() => setMore('finish')}>{finish}</button>}
             </> : <>
               <div className="step-menu-head"><span>{openCount === 1 ? '1 step isn’t ticked. It stays unticked.' : `${openCount} steps aren’t ticked. They stay unticked.`}</span></div>
@@ -313,8 +332,9 @@ export default function FocusSteps({ title, steps = [], subSteps = {}, runs = []
               : <button type="button" className="fs-main" data-solid="" onClick={() => onFinish(count)}>{finish}</button>)
               : centre && <>
                 <span><b className="fs-time" data-testid="step-countdown">{fmtLeft(Math.abs(left ?? centre.ran))}</b>
-                  <span className="fs-word" data-testid="step-clock-word">{paused ? 'paused' : left == null ? 'so far' : left < 0 ? 'over' : 'left'}</span></span>
-                {paused ? <button type="button" className="fs-main" data-solid="" onClick={onResume}>Resume</button>
+                  <span className="fs-word" data-testid="step-clock-word">{onBreak ? 'paused' : left == null ? 'so far' : left < 0 ? 'over' : 'left'}</span></span>
+                {preview ? <button key="start" type="button" className="fs-main" data-solid="" onClick={onStart}>Start now</button>
+                  : paused ? <button type="button" className="fs-main" data-solid="" onClick={onResume}>Resume</button>
                   : <button type="button" className="fs-main" onClick={onPause}>Pause</button>}
               </>}
           </div>

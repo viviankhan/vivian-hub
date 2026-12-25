@@ -53,7 +53,7 @@ import { NestedStepEntry, NestedStepMenu, SplitOffer } from './NestedStepControl
 import { putStep, takeStep } from '../lib/stepList.js'
 import { nestedStepOn, nestedFor, removeNested, restoreNested, hideNestedOn, showNestedOn, listedSteps, splitNested, unsplitNested, splitUntouched, keepWhole } from '../lib/nestedSteps.js'
 import { whatNow, stepPlanMins } from '../lib/doNow.js'
-import { focusSession } from './FocusSteps.jsx'
+import { focusSession, putFocusSession } from './FocusSteps.jsx'
 import { deepForWhite } from '../lib/focusColor.js'
 import { dbGet, dbSet, getStepTimes, setStepTimes, getStudyTimes, setStudyTimes, STEP_TIMES_EVENT, currentStorageUser } from '../lib/storage.js'
 import { seriesOf, addRun, putStudyTime, usualTotalMins, timeLeft, stepTime, fmtLeft, subKey, recordedChecklistMs, stepPlans, liveLengthMins } from '../lib/stepTimer.js'
@@ -1323,7 +1323,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
         )}
         <div style={{ display:'flex', flexWrap:'wrap', gap:8 }}>
           {!(task.openEndedTimer && task.openEndedTimer.endAt == null) && (isCurrent || isOverdue || (offerStartNow && task.subCount>0 && !isDone)) && timeMins!==null && onFocus && (
-            <button type="button" onClick={e=>{ e.stopPropagation(); onFocus({ reschedule: !isOverdue }) }}
+            <button type="button" onClick={e=>{ e.stopPropagation(); onFocus() }}
               style={{ marginTop:9, padding:'7px 14px', borderRadius:9, border:'none', background:color, color:iconColorOn(color), cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:11, fontWeight:700, display:'inline-flex', alignItems:'center', gap:5 }}>
               <TargetIcon /> Focus Now
             </button>
@@ -1655,6 +1655,8 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
   // by "<date>:<taskId>". They drive the unshaded gaps in the pill (a task's
   // pill shades the time worked and leaves gaps where it was paused, instead of
   // the old behaviour of splitting the remainder off as a rescheduled task).
+  // `startedAt` is when you tapped Start now (which piece, for a task done in
+  // pieces, in `slot`). It is kept apart from the planned time.
   // Device-local: a focus session lives on one device, so no cloud sync needed.
   const [focusPauses, setFocusPauses] = useState(() => {
     try {
@@ -1665,7 +1667,9 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
       return kept
     } catch { return {} }
   })
+  const focusPausesNow = useRef(focusPauses)
   const persistFocusPauses = (next) => {
+    focusPausesNow.current = next
     setFocusPauses(next)
     try { localStorage.setItem('bloom_focus_pauses', JSON.stringify(next)) } catch {}
     try { window.dispatchEvent(new Event('bloom-day-edits')) } catch {}
@@ -2629,12 +2633,15 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
   // left: Work ends now and is marked done, without moving anything (the
   // start itself moves what it needs to).
   const leaveWorkFor = (task) => {
-    if (!task || task._mins == null || isWorkItem(task)) return
+    if (!task || task._mins == null || isWorkItem(task)) return false
+    let left = false
     for (const b of blocks) {
       if (!b.overrun || !workRunsOver(b) || task._mins < (b.plannedEnd ?? b.end)) continue
       if (b.isCommitment && updateCommitment) updateCommitment(b.id, { durationMins: Math.max(1, Math.round(now - b.start)) })
       syncToggle(b.id, b.label, b.cat, b.isCommitment ? null : dateKey, true)
+      left = true
     }
+    return left
   }
   const autoBlockDone = (b) => effectiveDone(blockAsTask(b))
   const toggleAutoBlock = (b) => syncToggle(b.id, b.label, b.cat, b.isCommitment ? null : dateKey, !autoBlockDone(b))
@@ -4267,52 +4274,81 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
     }
   }
 
-  // "Start now": if later movable tasks exist, ask which to push; otherwise
-  // just move this one to now.
-  const handleShiftToNow = (pivotTask) => {
-    const pivotMins = pivotTask._mins ?? parseTimeMins(pivotTask.label)
-    if (pivotMins===null) return
+  // Has this task been started today? Yes when you tapped Start now, when a
+  // check-in saw you get to its place, when its own timer is running, or when
+  // Focus Now has already timed or paused it. Its planned time coming round
+  // doesn't count: that is the plan, not you starting.
+  const isRunning = (task) => {
+    if (!isToday || !task) return false
+    if (runningOpen(task)) return true
+    const key = pauseKeyFor(task), rec = focusPauses[key]
+    if (rec?.startedAt != null) return (rec.slot || 0) === (task._slot || 0)
+    if (stampMins(task.startedAt) != null && !task.endedAt) return true
+    if (rec?.pausedAt || rec?.pauses?.length) return true
+    const sess = focusSession(key)
+    return !!sess && (sess.since != null || Object.values(sess.acc).some(ms => ms > 0))
+  }
+  // The second half of a double tap on Start now, or on an answer to its
+  // question, lands on whatever is there by then (Pause, Mark done, a choice).
+  // It does nothing.
+  const lastTap = useRef(null), startTap = useRef(null)
+  const heldTap = () => { startTap.current = lastTap.current && { ...lastTap.current, at: Date.now() } }
+  useEffect(() => {
+    const on = (e) => {
+      const was = startTap.current
+      if (!e.detail) { lastTap.current = null; return }          // from the keyboard
+      if (was && Date.now() - was.at < 600 && Math.hypot(e.clientX - was.x, e.clientY - was.y) < 30) { e.preventDefault(); e.stopPropagation(); return }
+      lastTap.current = { x: e.clientX, y: e.clientY }
+    }
+    window.addEventListener('click', on, true)
+    return () => window.removeEventListener('click', on, true)
+  }, [])
+  // Start it: whatever has to move, then when it really began. If anything
+  // moved, one Undo puts it all back, and the task is not started again.
+  const beginTask = (task, move = null) => {
+    const key = pauseKeyFor(task), at = Date.now()
+    const was = focusPausesNow.current[key] || null, wasSession = focusSession(key)
+    const keep = (rec) => { const next = { ...focusPausesNow.current }; if (rec) next[key] = rec; else delete next[key]; persistFocusPauses(next) }
+    const undoable = () => pushUndo?.(`started “${task.title || stripTimePrefix(task.label || '') || 'task'}”`, () => { keep(was); putFocusSession(key, wasSession) })
+    asOneUndo(() => {
+      keep({ pauses: [...(was?.pauses || []), ...(was?.pausedAt ? [{ from: was.pausedAt, to: at }] : [])], pausedAt: null, startedAt: at, ...(task._slot ? { slot: task._slot } : {}) })
+      if (move) { undoable(); move() }
+      if (leaveWorkFor(task) && !move) undoable()
+    })
+  }
+  // "Start now", on the day and in Focus Now. The task moves to now, unless it
+  // keeps its time (fixed, a medication, or set in a container's order) or is
+  // already there. If that runs it into something after it that can move, it
+  // asks first what else should move, and nothing changes until you answer.
+  const handleShiftToNow = (task) => {
+    const mins = task?._mins ?? parseTimeMins(task?.label)
+    if (mins == null || !isToday) return
+    heldTap()
     // Starting a part now moves its whole block, so the part starts now and
     // the others keep their order around it.
-    if (pivotTask.isPart) {
-      const b = blockRowOf(pivotTask.partOf)
-      if (!b || !isToday || keepsTime(b) || tickedByHand(b)) return
-      const delta = now - pivotMins
-      if (Math.abs(delta) < 2) return
-      const to = b._mins + delta
-      const items = slideItems(b.id)
-      const targets = delta > 0
-        ? slideTargets(items, followersOf(items, { from:b._mins - 0.5, pivotId:b.id }), delta)
-        : closeGapTargets(items, { at:b._mins + (b._dur || 0), gap:-delta, nowMins:to + (b._dur || 0), skipId:b.id })
-      if (!offerShiftChoices(b, delta, targets, { pivotTo:to })) applyTimeShift(b, delta, [b.id], { [b.id]:to }, { strictSelection:true })
+    const row = task.isPart ? blockRowOf(task.partOf) : task
+    const delta = now - mins
+    if (!row || Math.abs(delta) < 2 || keepsManualTime(row) || isMedSync(row.id) || tickedByHand(row)) {
+      const rec = focusPauses[pauseKeyFor(task)]
+      if (!isRunning(task) || rec?.pausedAt) beginTask(task)
       return
     }
-    if (isToday) leaveWorkFor({ ...pivotTask, _mins: pivotMins })
-    if (isToday && !pivotTask._slot && !keepsTime(pivotTask) && !tickedByHand(pivotTask)) {
-      const delta = now - pivotMins
-      if (Math.abs(delta) >= 2) {
-        const items = slideItems(pivotTask.id)
-        const targets = delta > 0
-          ? slideTargets(items, followersOf(items, { from:pivotMins - 0.5, pivotId:pivotTask.id }), delta)
-          : closeGapTargets(items, { at:pivotMins + (pivotTask._dur || 0), gap:-delta, nowMins:now + (pivotTask._dur || 0), skipId:pivotTask.id })
-        if (!offerShiftChoices(pivotTask, delta, targets, { pivotTo:now })) {
-          applyTimeShift(pivotTask, delta, [pivotTask.id], { [pivotTask.id]:now }, { strictSelection:true })
-        }
-        return
-      }
+    const to = row._mins + delta, end = to + (row._dur || 0)
+    const inTheWay = (x) => x._mins < end && x._mins + Math.max(1, x._dur || 0) > to
+    // A later piece of a task done in pieces: what comes after it is packed in behind it.
+    if (task._slot) {
+      const rest = tasksWithStatus
+        .filter(t => t.id!==task.id && t._mins!==null && t._mins>=mins
+          && !partPositions[t.id] && !partHosts[t.id] && !t._slot && !t.isPart && !keepsTime(t) && !tickedByHand(t))
+      if (!rest.some(inTheWay)) { beginTask(task, () => applyShift(task, [], { strictSelection:true })); return }
+      setShiftPlan({ pivot:task, rest, doneIds:new Set(rest.filter(t => isDoneCheck(t.id,t.isCommitment)).map(t => t.id)), startsNow:true, starts:task })
+      return
     }
-    // Everything scheduled at/after the pivot that could move. We KEEP tasks
-    // already ticked off here: when you push a routine later (a slower morning),
-    // its steps come along too — a re-timed step's checkmark then just follows
-    // the clock again. Only genuinely fixed things (class/meeting/deadline/
-    // urgent) are left out.
-    const rest = tasksWithStatus
-      .filter(t => t.id!==pivotTask.id && t._mins!==null && t._mins>=pivotMins
-        && !partPositions[t.id] && !partHosts[t.id] && !t._slot && !t.isPart && !keepsTime(t) && !tickedByHand(t))
-      .sort((a,b)=>a._mins-b._mins)
-    if (rest.length === 0) { applyShift(pivotTask, []); return }
-    const doneIds = new Set(rest.filter(t => isDoneCheck(t.id,t.isCommitment)).map(t=>t.id))
-    setShiftPlan({ pivot: pivotTask, rest, doneIds, startsNow:true })
+    const items = slideItems(row.id)
+    const targets = delta > 0 ? slideTargets(items, followersOf(items, { from:row._mins - 0.5, pivotId:row.id }), delta) : {}
+    const clash = items.some(x => targets[x.id] != null && inTheWay({ _mins:x.mins, _dur:x.dur }))
+    if (clash && offerShiftChoices(row, delta, targets, { pivotTo:to, starts:task })) return
+    beginTask(task, () => applyTimeShift(row, delta, [row.id], { [row.id]:to }, { strictSelection:true }))
   }
 
   // ── Reschedule the rest after a time edit ────────────────────
@@ -4344,7 +4380,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
     // rest of the day when selected, moving by the same delta as everything else.
     const pool = [...tasksWithStatus, ...blockShiftItems()]
     pool
-      .filter(t => sel.has(t.id) && t._mins !== null && !isFixed(t) && (t.isBlock || !tickedByHand(t)) && (!strictSelection || (!t._slot && !(manual ? keepsManualTime(t) : keepsTime(t)))))
+      .filter(t => sel.has(t.id) && t._mins !== null && !isFixed(t) && (t.isBlock || !tickedByHand(t)) && (!strictSelection || (!t._slot && (t.id === pivot.id || !(manual ? keepsManualTime(t) : keepsTime(t))))))
       .sort((a, b) => a._mins - b._mins)
       .forEach(t => {
         // Where lib/slideDay.js placed it (stepped past something pinned, or
@@ -4424,29 +4460,25 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
     }
     return out
   }
-  const offerShiftChoices = (pivot, delta, targets, { pivotTo = null, manual = false } = {}) => {
+  const offerShiftChoices = (pivot, delta, targets, { pivotTo = null, manual = false, starts = null } = {}) => {
     const candidates = new Map([...tasksWithStatus, ...blockShiftItems()].filter(t => !t._slot).map(t => [t.id, t]))
     const rest = Object.keys(targets).map(id => candidates.get(id))
       .filter(t => t && t.id !== pivot.id && !(manual ? keepsManualTime(t) : keepsTime(t)) && !tickedByHand(t) && targets[t.id] !== t._mins)
       .sort((a, b) => a._mins - b._mins)
     if (!rest.length) return false
-    setShiftPlan({ pivot, rest, delta, targets, pivotTo, startsNow:pivotTo != null, mode:'delta', manual })
+    setShiftPlan({ pivot, rest, delta, targets, pivotTo, startsNow:pivotTo != null, starts, mode:'delta', manual })
     return true
   }
 
   // Running late from `from` by `delta` minutes: everything after it that
   // isn't pinned or ticked moves down by the same amount, Work included, and
   // a task that would land on something pinned steps to just after it.
-  const slideRestLater = (pivot, from, delta, { pivotTo = null, quiet = false } = {}) => {
-    if (!(delta > 0)) return false
+  const slideRestLater = (pivot, from, delta, { quiet = false } = {}) => {
+    if (!(delta > 0)) return
     const items = slideItems(pivot.id)
     const ids = followersOf(items, { from, pivotId: pivot.id })
     const targets = slideTargets(items, ids, delta)
-    if (pivotTo != null) targets[pivot.id] = pivotTo
-    const sel = pivotTo != null ? [pivot.id, ...ids] : ids
-    if (!sel.length) return false
-    applyTimeShift(pivot, delta, sel, targets, { quiet })
-    return true
+    if (ids.length) applyTimeShift(pivot, delta, ids, targets, { quiet })
   }
   // ── After work ──────────────────────────────────────────────
   // Vivian (2026-12-10): "It has my location, having not left work,
@@ -4852,45 +4884,10 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
     deleteRecurringTask(id)
     if (tmpl && addRecurringTask) pushUndo?.(`deleted “${stripTimePrefix(tmpl.label || tmpl.text || '') || 'task'}” on every day`, () => addRecurringTask(tmpl))
   }
-  // You started a task at a different time from its card (the bus got in
-  // early, so the walk began at 9:05, not 9:10). It now starts when you
-  // started it and runs its own length. Started late, everything after it
-  // that isn't pinned moves later by the same amount; started early, what
-  // follows moves up to match, as far as the next pinned thing (coffee with
-  // Ann stays where it is). Returns true when it moved something.
-  const startTaskNow = (task0) => {
-    if (!task0 || !isToday || task0._slot || task0._mins == null || partPositions[task0.id]) return false
-    // A part started now moves its block, so the part starts now.
-    let task = task0, to = now
-    if (task0.isPart) {
-      task = blockRowOf(task0.partOf)
-      if (!task) return false
-      to = now - (task0._mins - task._mins)
-    }
-    if (keepsTime(task) || tickedByHand(task)) return false
-    leaveWorkFor(task0)
-    const off = to - task._mins
-    if (Math.abs(off) < 2) return false
-    if (off > 0) return slideRestLater(task, task._mins - 0.5, off, { pivotTo: to })
-    const gap = -off
-    const at = task._mins + (task._dur || 0)
-    const targets = closeGapTargets(slideItems(task.id), { at, gap, nowMins: to + (task._dur || 0), skipId: task.id })
-    targets[task.id] = to
-    applyTimeShift(task, -gap, Object.keys(targets), targets)
-    return true
-  }
-  // Overdue rows can open Focus without shifting the schedule. Other entry points keep their existing behavior.
-  const focusStartKey = 'vivian_focusstart_' + dateKey
-  const openFocus = (task, { reschedule = true } = {}) => {
+  // Focus Now only opens the screen: nothing moves and nothing is recorded.
+  // A task already started carries on; any other waits there for Start now.
+  const openFocus = (task) => {
     if (!task) return
-    let seen = []
-    try { seen = JSON.parse(localStorage.getItem(focusStartKey) || '[]') } catch {}
-    if (reschedule && !seen.includes(task.id) && !task.startedAt) {
-      const row = dayRowOf(task.id)
-      if (row && startTaskNow(row)) {
-        try { localStorage.setItem(focusStartKey, JSON.stringify([...seen, task.id])) } catch {}
-      }
-    }
     const key = pauseKeyFor(task)
     const cur = focusPauses[key]
     if (cur?.pausedAt && cur.closedAt != null) {
@@ -6164,7 +6161,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
                     isDone dateKey={dateKey}
                     onToggle={()=>syncToggle(task.id,task.label,task.tag,task.isCommitment?null:dateKey, !effectiveDone(task))}
                     onOpen={()=>openTask(task)}
-                    onShiftToNow={()=>handleShiftToNow(task)} onFocus={(options)=>openFocus(task, options)}
+                    onShiftToNow={()=>handleShiftToNow(task)} onFocus={()=>openFocus(task)}
                     onToggleSub={sid=>{ markManualCheck(task, sid); toggleSubtask(task, sid) }} />
                 </div>
               )]
@@ -6286,7 +6283,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
                   onToggle={()=>syncToggle(task.id,task.label,task.tag,task.isCommitment?null:dateKey, !effectiveDone(task))}
                   onOpen={()=>openTask(task)}
                   onShiftToNow={()=>handleShiftToNow(task)}
-                  onFocus={(options)=>openFocus(task, options)}
+                  onFocus={()=>openFocus(task)}
                   onToggleSub={sid=>{ markManualCheck(task, sid); toggleSubtask(task, sid) }}
                 />
                 </div>
@@ -6383,7 +6380,11 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
         </div>
       )}
 
-      {focusTask&&<FocusMode
+      {/* Under the chooser it can't be reached, by finger or by keyboard. */}
+      {focusTask&&<div style={{ display:'contents' }} inert={shiftPlan ? '' : undefined}><FocusMode
+        preview={!isRunning(focusLive) && !effectiveDone(focusLive)}
+        startedAt={focusPauses[pauseKeyFor(focusTask)]?.startedAt || null}
+        onStart={()=>handleShiftToNow(focusLive)}
         title={focusTask.title || stripTimePrefix(focusTask.label)}
         icon={focusTask.icon || (categories||[]).find(x=>x.id===focusTask.tag)?.icon || ''}
         color={focusTask.color || (categories||[]).find(x=>x.id===focusTask.tag)?.color || TAG_COLORS[focusTask.tag] || 'var(--teal)'}
@@ -6412,15 +6413,17 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
         onResume={()=>resumeFocus(focusTask)}
         endNowTrims={!!((focusLive || focusTask).isCommitment && (focusLive || focusTask)._dur && !partPositions[(focusLive || focusTask).id])}
         onEndNow={({elapsedMins, count})=>handleEndNow(focusLive || focusTask, elapsedMins, count)}
-        onClose={()=>closeFocus(focusTask)} />}
+        onClose={()=>closeFocus(focusTask)} /></div>}
       {shiftPlan&&<ShiftChooser plan={shiftPlan} routines={routines}
         onApply={(ids)=>{
-          if (shiftPlan.mode === 'delta') {
+          const apply = () => {
+            if (shiftPlan.mode !== 'delta') { applyShift(shiftPlan.pivot, ids, { strictSelection:true }); return }
             const { pivot, delta, targets, pivotTo } = shiftPlan
             const selected = pivotTo != null ? [pivot.id, ...ids] : ids
             const moves = pivotTo != null ? { ...targets, [pivot.id]:pivotTo } : targets
             applyTimeShift(pivot, delta, selected, moves, { strictSelection:true, manual:!!shiftPlan.manual })
-          } else applyShift(shiftPlan.pivot, ids, { strictSelection:true })
+          }
+          if (shiftPlan.starts) { heldTap(); beginTask(shiftPlan.starts, apply) } else apply()
           setShiftPlan(null)
         }}
         onCancel={()=>setShiftPlan(null)}/>}

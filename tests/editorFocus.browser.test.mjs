@@ -6,6 +6,7 @@ import { readFileSync, existsSync } from 'node:fs'
 import { extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { startFocus, focusStart } from './_focus.mjs'
 
 const dist = fileURLToPath(new URL('../dist', import.meta.url))
 const base = '/bloom/'
@@ -71,7 +72,7 @@ try {
     ok('the editor is closed', await title(page).count() === 0)
     ok('nothing edited, so nothing is saved again', !JSON.stringify(await read(page, 'change_history') || []).includes('Edited'), JSON.stringify(await read(page, 'change_history')))
     ok('at its start, nothing moves', JSON.stringify(await day(page)) === JSON.stringify({ 'c-pin':780, 'c-tidy':600, 'r-read':630, 'r-water':660 }), JSON.stringify(await day(page)))
-    await page.clock.fastForward(120000)
+    await startFocus(page); await page.clock.fastForward(120000)
     await screen(page).getByRole('checkbox', { name:'Papers', exact:true }).tap(); await settle(page)
     const meta = await read(page, 'commitment_meta')
     ok('a step ticked there is ticked on the task', meta['c-tidy'].subtasks[0].done === true && meta['c-tidy'].subtasks[1].done === false, JSON.stringify(meta['c-tidy'].subtasks))
@@ -127,18 +128,29 @@ try {
     await ctx.close()
   }
   {
-    // Off its start, it does what Today's own Focus Now does, and no more.
-    const after = {}
-    for (const from of ['day', 'editor']) {
-      const { ctx, page } = await open('10:10', 20)
-      if (from === 'day') await row(page, 'c-tidy').getByRole('button', { name:'Focus Now', exact:true }).tap()
-      else { await openEditor(page); await editorFocus(page).tap() }
+    // Off its start, opening it moves nothing. Its Start now does exactly what
+    // Today's own does.
+    const before = { 'c-pin':780, 'c-tidy':600, 'r-read':630, 'r-water':660 }
+    const opened = {}, after = {}
+    for (const from of ['row', 'day', 'editor']) {
+      const { ctx, page } = await open('10:10', 30)
+      if (from === 'row') await row(page, 'c-tidy').getByRole('button', { name:/Start now/ }).tap()
+      else {
+        if (from === 'day') await row(page, 'c-tidy').getByRole('button', { name:'Focus Now', exact:true }).tap()
+        else { await openEditor(page); await editorFocus(page).tap() }
+        await settle(page)
+        opened[from] = JSON.stringify(await day(page))
+        await focusStart(page).tap()
+      }
+      const ask = page.getByTestId('shift-choice')
+      ok(`${from}: it runs into Read, so it asks`, await ask.isVisible())
+      await ask.getByRole('button', { name:'Shift all', exact:true }).tap()
       await settle(page)
       after[from] = JSON.stringify(await day(page))
       await ctx.close()
     }
-    console.log('     10 minutes in, starts after Focus Now:', after.editor)
-    ok('10 minutes in, the editor’s button moves exactly what Today’s does', after.day === after.editor, JSON.stringify(after))
+    ok('10 minutes in, opening it moves nothing', opened.day === JSON.stringify(before) && opened.editor === opened.day, JSON.stringify(opened))
+    ok('Start now there moves exactly what Today’s does', after.day === after.row && after.editor === after.row && after.row === JSON.stringify({ ...before, 'c-tidy':610, 'r-read':640, 'r-water':670 }), JSON.stringify(after))
   }
   {
     const { ctx, page } = await open('10:00')

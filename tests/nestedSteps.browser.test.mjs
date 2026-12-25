@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
+import { startFocus } from './_focus.mjs'
 const DIST = fileURLToPath(new URL('../dist', import.meta.url)).replace(/\/$/, ''), BASE = '/bloom/'
 const TYPES = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css' }
 const server = http.createServer((req, res) => {
@@ -33,6 +34,7 @@ try {
   const dismissed = page.locator('.mind-scrim').getByRole('button',{ name:'Not today',exact:true })
   if (await dismissed.isVisible()) await dismissed.tap()
   await row.getByRole('button',{name:'Focus Now',exact:true}).tap()
+  await startFocus(page)
   const addInFocus = async (text, days) => {
     await page.getByTestId('focus-add-step').tap()
     await page.getByRole('button',{name:'Inside Collect papers',exact:true}).tap()
@@ -131,6 +133,7 @@ try {
   const host = inside.locator('[data-task-row="c-host"]')
   await host.getByTestId('companion').filter({hasText:'Sort papers'}).waitFor()
   await host.getByRole('button',{name:'Focus Now',exact:true}).tap()
+  await startFocus(inside)
   // Only one place it can go, and a one-off: straight to its name.
   await inside.getByTestId('focus-add-step').tap()
   await inside.getByTestId('focus-add-name').fill('Put one page aside')

@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
+import { startFocus } from './_focus.mjs'
 const DIST = fileURLToPath(new URL('../dist', import.meta.url)).replace(/\/$/, ''), BASE = '/bloom/'
 const TYPES = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css' }
 const server = http.createServer((req, res) => {
@@ -96,6 +97,7 @@ try {
 
   console.log('\n— doing it —')
   await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
+  await startFocus(page)
   const countdown = await page.getByTestId('step-countdown').innerText()
   ok('Drink water counts down from its usual 0:39 (median of 148, 39 and 10 s), not a share of the 30 min', /^0:3[89]$/.test(countdown), countdown)
   await page.clock.runFor(120 * 1000)

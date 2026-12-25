@@ -5,6 +5,7 @@ import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { startFocus } from './_focus.mjs'
 
 const DIST = fileURLToPath(new URL('../dist', import.meta.url)).replace(/\/$/, '')
 const BASE = '/bloom/'
@@ -45,6 +46,7 @@ try {
   await page.reload({waitUntil:'networkidle'})
   for (let i=0;i<4&&await page.locator('.mind-scrim').isVisible();i++) await page.locator('.mind-scrim .mind-link').last().tap()
   await page.locator('[data-task-row="r-host"]').getByRole('button',{name:'Focus Now',exact:true}).tap()
+  await startFocus(page)
   const done=page.getByRole('checkbox',{name:'Practice reading',exact:true})
   await done.waitFor()
   await page.clock.fastForward(10*60000)
