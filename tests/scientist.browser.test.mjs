@@ -80,7 +80,7 @@ const first = await saved(page), leadId = Object.values(first.theories || {}).fi
 ok('the pattern is kept, with predictions beside it', first.theories?.[leadId]?.foundOn === '2026-12-19' && !!first.predictions, JSON.stringify(first).slice(0, 300))
 await lead.getByText('Evidence', { exact: true }).click()
 const ev = await lead.innerText()
-ok('its evidence opens to dates, counts, timing, exceptions, alternatives, source and check', /When it was written down, Dec 19/.test(ev) && /Later check/.test(ev) && /\d+ of \d+ days from/.test(ev) && /same day/.test(ev) && /Nov \d+.*Dec \d+/.test(ev) && /went the other way/i.test(ev) && /Could also explain it/i.test(ev) && /logged by you/i.test(ev) && /at least 4 days with it logged and 4 with no record of it/.test(ev), ev)
+ok('its evidence opens to dates, counts, timing, exceptions, alternatives, source and check', /When it was written down, Dec 19/.test(ev) && /Later check/.test(ev) && /\d+ of \d+ days from/.test(ev) && /same day/.test(ev) && /Nov \d+.*Dec \d+/.test(ev) && /went the other way/i.test(ev) && /Could also explain it/i.test(ev) && /logged by you/i.test(ev) && /at least 4 days with it recorded and 4 without/.test(ev), ev)
 ok('the lead’s pattern isn’t repeated in the list', !(await page.getByTestId('portrait-theories').locator('p').allTextContents()).some(t => /your logged mood averaged 5\.0/.test(t)))
 const drawn = await page.getByTestId('you-waves').evaluate(e => ({ pts: e.querySelectorAll('.mood circle').length, parts: e.querySelectorAll('.mood path').length }))
 ok('the wave has one point for each logged mood and breaks at missing days', drawn.pts === 24 && drawn.parts === 3, JSON.stringify(drawn))
