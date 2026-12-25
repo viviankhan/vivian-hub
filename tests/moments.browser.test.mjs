@@ -102,7 +102,7 @@ console.log('— earlier tomorrow —')
   await put([{ id: 'c-seminar', text: 'Seminar', date: '2026-12-16', time: '17:15', durationMins: 60, cat: 'meeting', done: false, createdAt: iso(19, 31) }])
   await page.reload({ waitUntil: 'networkidle' }); const doneNote = page.getByTestId('earlier-done'); await doneNote.waitFor()
   await doneNote.getByRole('button', { name: 'Undo' }).tap()
-  ok('Undo says what is at its old time tomorrow, and waits', /Seminar is at 5:15 PM tomorrow\. Put Sketching back at 6:00 PM\?/.test(await text(doneNote)) && await time() === '10:00', await text(doneNote))
+  ok('Undo says what is at its old time tomorrow, and waits', /Seminar is at 5:15 PM tomorrow and runs into Sketching’s old time\. Put Sketching back at 6:00 PM\?/.test(await text(doneNote)) && await time() === '10:00', await text(doneNote))
   await doneNote.getByRole('button', { name: 'Keep current time' }).tap()
   ok('Keep current time keeps it', await time() === '10:00')
   await put([]); await page.reload({ waitUntil: 'networkidle' }); await doneNote.waitFor()
@@ -115,6 +115,39 @@ console.log('— earlier tomorrow —')
   ok('never into a Work block it isn’t part of (ChatGPT, comms #56)', await w.page.getByTestId('earlier-ask').count() === 0); await w.ctx.close()
   const c = await open({ ...o, at: [9, 0] }); await c.page.waitForTimeout(1000)
   ok('only in the evening', await c.page.getByTestId('earlier-ask').count() === 0); await c.ctx.close()
+}
+console.log('— earlier tomorrow, for a repeating one —')
+{
+  const past = Array.from({ length: 20 }, (_, i) => { const d = new Date(2026, 10, 20 + i), late = i % 2
+    return { id: 'c-p' + i, text: 'Sketching', date: `2026-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, time: late ? '18:00' : '10:00', durationMins: 30, cat: 'personal', done: late ? i % 10 === 1 : i % 10 !== 0, createdAt: new Date(2026, 10, 1).toISOString() } })
+  const K = 'vivian_timeshift_2026-12-16'
+  const run = async (carry) => {
+    const o = await open({ commitments: past, repeats: { 'r-next': ['18:00 — Sketching', 30] }, at: [19, 30], carry }), { page } = o
+    const at = () => page.evaluate(k => JSON.parse(localStorage.getItem(k) || '{}')['r-next'] ?? null, K)
+    await page.getByTestId('earlier-ask').getByRole('button', { name: 'Try it' }).tap()
+    await page.getByTestId('earlier-done').waitFor(); await page.waitForTimeout(600)
+    return { ...o, at, tried: await at() }
+  }
+  await Promise.all([
+    async () => {
+      const { ctx, page, at, tried } = await run({ [K]: JSON.stringify({ 'r-next': 1110 }) })
+      await page.reload({ waitUntil: 'networkidle' }); await page.getByTestId('earlier-done').getByRole('button', { name: 'Undo' }).tap()
+      ok('Undo goes back to the time you had moved it to', tried === 600 && await until(async () => await at() === 1110), `${tried} ${await at()}`); await ctx.close()
+    },
+    async () => {
+      const { ctx, page, at, tried } = await run()
+      await page.getByTestId('earlier-done').getByRole('button', { name: 'Undo' }).tap()
+      ok('with none, it goes back to its own time', tried === 600 && await until(async () => await at() === null), `${tried} ${await at()}`); await ctx.close()
+    },
+    async () => {
+      const { ctx, page, at } = await run()
+      // Moved by hand on another device, and carried here.
+      await page.evaluate(() => { const m = JSON.parse(localStorage.getItem('vivian_day_moves')); m['2026-12-16'] = { ...m['2026-12-16'], shifts: { 'r-next': 900 }, at: Date.now() + 5000 }; localStorage.setItem('vivian_day_moves', JSON.stringify(m)) })
+      await page.reload({ waitUntil: 'networkidle' }); const m = page.getByTestId('earlier-moved'); await m.waitFor()
+      ok('moved by you since: it says so and leaves it', /You’ve already moved Sketching, so I left it where it is\./.test(await text(m)) && await m.getByRole('button', { name: 'Undo' }).count() === 0 && await at() === 900, `${await text(m)} ${await at()}`)
+      await m.getByRole('button', { name: 'Okay' }).tap(); ok('and goes on Okay', await until(async () => await m.count() === 0) && await at() === 900); await ctx.close()
+    },
+  ].map(f => f()))
 }
 await browser.close(); server.close()
 console.log(`\n${pass} passed, ${fail} failed`)

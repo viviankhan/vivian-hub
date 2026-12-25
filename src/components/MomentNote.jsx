@@ -2,8 +2,8 @@
 // The two offers on Today (lib/moments.js): a shorter one after low energy,
 // and an earlier time for something that goes better earlier.
 import { useState } from 'react'
+import { clock, undoWords } from '../lib/undoWords.js'
 
-const clock = (m) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, '0')} ${m % 1440 < 720 ? 'AM' : 'PM'}`
 const dayName = (k) => new Date(k + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 
 export function ShorterNote({ offer, made, onShort, onKeep, onLater, onUndo, onSeen }) {
@@ -11,10 +11,10 @@ export function ShorterNote({ offer, made, onShort, onKeep, onLater, onUndo, onS
   if (made) return (
     <section className="work-off" data-testid="shorter-done">
       <p><strong>I’ve set aside 25 minutes for {made.name} today instead of {made.was}.</strong> You can keep going if you feel up to it.</p>
-      {asking && <p>{made.taken} is in that time now.</p>}
-      <div className="work-off-actions">{asking
+      {asking && made.canUndo && made.taken && <p>{made.taken}</p>}
+      <div className="work-off-actions">{asking && made.canUndo && made.taken
         ? <><button type="button" onClick={onUndo}>Put it back anyway</button><button type="button" onClick={() => setAsking(false)}>Keep 25 min</button></>
-        : <><button type="button" onClick={() => (made.taken ? setAsking(true) : onUndo())}>Undo</button><button type="button" onClick={onSeen}>Okay</button></>}</div>
+        : <>{made.canUndo && <button type="button" onClick={() => (made.taken ? setAsking(true) : onUndo())}>Undo</button>}<button type="button" onClick={onSeen}>Okay</button></>}</div>
     </section>
   )
   if (!offer) return null
@@ -30,16 +30,24 @@ export function ShorterNote({ offer, made, onShort, onKeep, onLater, onUndo, onS
   )
 }
 
-export function EarlierNote({ offer, gone, tried, wall = null, onTry, onNo, onUndo, onSeen }) {
+export function EarlierNote({ offer, gone, tried, wall = null, moved = false, canUndo = true, onTry, onNo, onUndo, onSeen }) {
   const [open, setOpen] = useState(false)
   const [asking, setAsking] = useState(false)   // something is at the old time now
+  // You moved it yourself since: nothing to undo.
+  if (tried && moved) return (
+    <section className="work-off" data-testid="earlier-moved">
+      <p>You’ve already moved {tried.name}, so I left it where it is.</p>
+      <div className="work-off-actions"><button type="button" onClick={onSeen}>Okay</button></div>
+    </section>
+  )
+  const words = tried && asking && wall && canUndo ? undoWords(wall, { name: tried.name, from: tried.from, tomorrow: true }) : null
   if (tried) return (
     <section className="work-off" data-testid="earlier-done">
       <p><strong>{tried.name} is at {clock(tried.to)} tomorrow</strong> instead of {clock(tried.from)}.</p>
-      {asking && wall && <p>{wall.name} is at {clock(wall.mins)} tomorrow. Put {tried.name} back at {clock(tried.from)}?</p>}
-      <div className="work-off-actions">{asking && wall
+      {words && <p>{words.said} {words.ask}</p>}
+      <div className="work-off-actions">{words
         ? <><button type="button" onClick={onUndo}>Put it back</button><button type="button" onClick={() => setAsking(false)}>Keep current time</button></>
-        : <><button type="button" onClick={() => (wall ? setAsking(true) : onUndo())}>Undo</button><button type="button" onClick={onSeen}>Okay</button></>}</div>
+        : <>{canUndo && <button type="button" onClick={() => (wall ? setAsking(true) : onUndo())}>Undo</button>}<button type="button" onClick={onSeen}>Okay</button></>}</div>
     </section>
   )
   if (!offer) return null

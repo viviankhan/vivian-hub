@@ -39,7 +39,7 @@ ok('Work set aside on a possible day off is not free time (ChatGPT, comms #54)',
   const items = [task('a', at(10), 20), wall('dentist', at(10), 60)], r = run(items)
   const day = { b: 700, ...noteFit({ a: 660 }, r.moves) }, again = run(items.map(x => x.id === 'a' ? { ...x, mins: 660, can: !fitTouched(day, 'a') } : x))
   ok('a second pass, or another device, moves nothing more', !again.moves.length && !again.stuck.length && fitTouched(day, 'a'))
-  ok('what was moved can be read back', JSON.stringify(fitted(day)) === JSON.stringify([{ id: 'a', from: 600, to: 660, at: 600, seen: false }]), fitted(day))
+  ok('what was moved can be read back', JSON.stringify(fitted(day)) === JSON.stringify([{ id: 'a', from: 600, to: 660, at: 600, by: null, seen: false }]), fitted(day))
   const u = undoFit(day, ['a'], () => 660)
   ok('undo puts it back, leaves the rest, and it isn’t moved again', u.back[0].to === 600 && u.shifts.a === undefined && u.shifts.b === 700 && fitTouched(u.shifts, 'a') && !fitted(u.shifts).length, u)
   ok('undo leaves alone what you moved since', !undoFit({ ...day, a: 720 }, ['a'], () => 720).back.length && undoFit({ ...day, a: 720 }, ['a'], () => 720).shifts.a === 720)
@@ -62,5 +62,15 @@ ok('Work set aside on a possible day off is not free time (ChatGPT, comms #54)',
   const m = (id, from) => ({ id, from, t: ctx.items.find(x => x.id === id) })
   ok('two undone together: the clear one goes back, the other is asked about', JSON.stringify(sortUndo([m('a', at(10)), m('b', at(10, 30))], ctx)) === '{"clear":["b"],"ask":["a"]}', sortUndo([m('a', at(10)), m('b', at(10, 30))], ctx))
   ok('one can’t go back to where the other is staying', JSON.stringify(sortUndo([m('a', at(10)), m('b', at(11, 30))], ctx)) === '{"clear":[],"ask":["a","b"]}', sortUndo([m('a', at(10)), m('b', at(11, 30))], ctx))
+}
+{
+  const t = { id: 'a', mins: at(11, 30), dur: 20, place: { key: 'x', lat: 38, lng: -78 } }, far = { key: 'y', lat: 38.1, lng: -78 }
+  ok('clear, but too little time to get there: said as that', (w => w?.why === 'travel' && w.after)(inTheWay(t, at(10), 20, { items: [wall('d', at(10, 25), 30, { place: far })] })))
+  ok('a real overlap is named before a tight trip', inTheWay(t, at(10), 20, { items: [wall('d', at(10, 25), 30, { place: far }), task('y', at(10, 10), 10)] })?.id === 'y')
+  ok('Work set aside is its own reason', inTheWay(t, at(10), 20, { holds: [{ id: 'w', maybe: true, name: 'Work', mins: at(9), dur: 480 }] })?.why === 'hold')
+  const by = { name: 'Stretch', wallId: 'dentist', wall: 'Dentist' }, day = noteFit({}, [{ id: 'a', from: at(10), to: at(11), wallMins: at(10), by }])
+  ok('what it made room for is kept by who it is', fitted(day)[0].by.wallId === 'dentist' && fitted(day)[0].by.name === 'Stretch')
+  ok('and goes when it is undone', !Object.keys(undoFit(day, ['a'], () => at(11)).shifts).some(k => k.startsWith('fitby')))
+  ok('a move kept before that has no cause to name', fitted({ 'fit:a': 600, 'fitto:a': 660, 'fitat:a': 600 })[0].by === null)
 }
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)

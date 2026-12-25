@@ -31,7 +31,7 @@
 //
 // What Bloom moved is kept with the day's moves (lib/dayMoves.js), so every
 // device knows: fit: where it was, fitto: where it went, fitat: when the thing
-// it made room for starts, fitno: undone (it won't move it again today),
+// it made room for starts, fitby: { name, wallId, wall } both names, fitno: undone (it won't move it again today),
 // fitok: seen. No task has such an id, so nothing else reads them.
 //
 // Pure: tests/fitDay.test.mjs.
@@ -73,17 +73,20 @@ export function fitDay(items, { now, until = FIT.until, holds = [] } = {}) {
 // event, a held Work time, or a block it isn't part of, with time to get
 // between places. → the first one in the way (what keeps its time comes first)
 // or null. `skip`: ids left out, such as others being put back with it.
+// `why`: 'overlap', 'travel' (clear, but too little time to get there; `after`:
+// it comes after) or 'hold' (Work set aside on a possible day off).
 export function inTheWay(t, s, dur, { items = [], holds = [], frames = [], skip = [] } = {}) {
   const out = (id) => id === t.id || skip.includes(id)
   const found = [
-    ...items.filter(x => !out(x.id) && x.dur > 0 && hits(s, s + dur, x, travelBetween(t.place, x.place))),
-    ...holds.filter(h => h.dur > 0 && hits(s, s + dur, h)).map(h => ({ ...h, wall: true })),
+    ...items.filter(x => !out(x.id) && x.dur > 0 && hits(s, s + dur, x, travelBetween(t.place, x.place)))
+      .map(x => (hits(s, s + dur, x) ? x : { ...x, why: 'travel' })),
+    ...holds.filter(h => h.dur > 0 && hits(s, s + dur, h)).map(h => ({ ...h, wall: true, why: h.maybe ? 'hold' : 'overlap' })),
     // The block it sits in is not in its way (a move never leaves its block).
     ...frames.filter(b => !out(b.id) && b.id !== t.block?.id && s < b.end && s + dur > b.start)
       .map(b => ({ id: b.id, name: b.name, mins: b.start, dur: b.end - b.start, wall: true })),
   ]
-  const x = found.sort((a, b) => (b.wall ? 1 : 0) - (a.wall ? 1 : 0) || a.mins - b.mins)[0]
-  return x ? { id: x.id, name: x.name || '', mins: x.mins } : null
+  const x = found.sort((a, b) => (a.why === 'travel' ? 1 : 0) - (b.why === 'travel' ? 1 : 0) || (b.wall ? 1 : 0) - (a.wall ? 1 : 0) || a.mins - b.mins)[0]
+  return x ? { id: x.id, name: x.name || '', mins: x.mins, why: x.why || 'overlap', after: x.mins >= s } : null
 }
 // Several put back at once: the ones whose old time is free go back together,
 // the rest stay and are asked about. moves: [{ id, from, to }]
@@ -102,11 +105,13 @@ export function sortUndo(moves, ctx = {}) {
 }
 
 // ── The day's record of it ──
-const KINDS = ['fit', 'fitto', 'fitat', 'fitno', 'fitok']
-export const noteFit = (shifts, moves) => { const next = { ...shifts }; for (const m of moves) { next['fit:' + m.id] = m.from; next['fitto:' + m.id] = m.to; next['fitat:' + m.id] = m.wallMins } return next }
+// Kept with it, fitby: its name and what it made room for, by who that is and
+// not by its time, so the record still reads right after either is gone.
+const KINDS = ['fit', 'fitto', 'fitat', 'fitby', 'fitno', 'fitok']
+export const noteFit = (shifts, moves) => { const next = { ...shifts }; for (const m of moves) { next['fit:' + m.id] = m.from; next['fitto:' + m.id] = m.to; next['fitat:' + m.id] = m.wallMins; if (m.by) next['fitby:' + m.id] = m.by } return next }
 export const fitted = (shifts) => Object.keys(shifts || {}).filter(k => k.startsWith('fit:')).map(k => k.slice(4))
-  .map(id => ({ id, from: shifts['fit:' + id], to: shifts['fitto:' + id], at: shifts['fitat:' + id], seen: !!shifts['fitok:' + id] })).filter(m => Number.isFinite(m.to))
-export const fitTouched = (shifts, id) => KINDS.some(k => k !== 'fitok' && (shifts || {})[`${k}:${id}`] != null)
+  .map(id => ({ id, from: shifts['fit:' + id], to: shifts['fitto:' + id], at: shifts['fitat:' + id], by: shifts['fitby:' + id] || null, seen: !!shifts['fitok:' + id] })).filter(m => Number.isFinite(m.to))
+export const fitTouched = (shifts, id) => KINDS.some(k => k !== 'fitok' && k !== 'fitby' && (shifts || {})[`${k}:${id}`] != null)
 export const seenFit = (shifts, ids) => ({ ...shifts, ...Object.fromEntries(ids.map(id => ['fitok:' + id, 1])) })
 // Undo: only the moves asked about (`ids`, the ones on screen), and only what is
 // still where Bloom put it. `at(id)` is where it is now, or null once it has

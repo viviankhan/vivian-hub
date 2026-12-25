@@ -2,8 +2,7 @@
 // What Bloom moved today to make room (lib/fitDay.js), in one line on Today,
 // with an Undo. When there was no room, one question instead.
 import { useState } from 'react'
-
-const clock = (m) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, '0')} ${m % 1440 < 720 ? 'AM' : 'PM'}`
+import { clock, undoWords } from '../lib/undoWords.js'
 
 const NO_ROOM = {
   block: 'I couldn’t find room for it in this block.',
@@ -14,9 +13,10 @@ const NO_ROOM = {
 export default function FitNote({ moves = [], stuck = null, ask = null, onPutBack, onKeep, onUndo, onSeen, onTomorrow, onLeave }) {
   const [open, setOpen] = useState(false)
   // Undo, when something is at the old time now.
+  const words = ask?.wall ? undoWords(ask.wall, ask) : null
   if (ask) return (
     <section className="work-off" data-testid="fit-back">
-      <p>{ask.wall ? <>{ask.wall.name} is {ask.wall.mins === ask.at ? 'still ' : ''}at {clock(ask.wall.mins)}. <strong>Put {ask.name} back at {clock(ask.from)}?</strong></> : <strong>{clock(ask.from)} is free. Put {ask.name} back?</strong>}</p>
+      <p>{words ? <>{words.said}{words.ask && <> <strong>{words.ask}</strong></>}</> : <strong>{clock(ask.from)} is free. Put {ask.name} back?</strong>}</p>
       <div className="work-off-actions">
         <button type="button" onClick={onPutBack}>Put it back</button>
         <button type="button" onClick={onKeep}>Keep current time</button>
@@ -52,13 +52,13 @@ export default function FitNote({ moves = [], stuck = null, ask = null, onPutBac
   )
 }
 
-// What Bloom moved today, once you've said okay to it: one small line that
-// opens to a list. Undo is there only while it can still be done.
+// What Bloom moved today, once its own note is gone: one small line that opens
+// to a list. It's a record, so nothing about it asks for an answer. Undo is there only while it can still be done.
 export function MoveHistory({ moves = [], onUndo }) {
   const [open, setOpen] = useState(false)
   if (!moves.length) return null
   return (<>
-    <button type="button" className="offer-more" data-testid="move-history" aria-expanded={open} onClick={() => setOpen(v => !v)}>What Bloom moved today ({moves.length})</button>
+    <button type="button" className="offer-more" data-testid="move-history" aria-expanded={open} onClick={() => setOpen(v => !v)}>Changes Bloom made ({moves.length})</button>
     {open && <ul className="work-off move-list" data-testid="move-list">{moves.map(m => (
       <li key={m.id}><span>Moved {m.name} from {clock(m.from)} to {clock(m.to)}{m.wall ? ` · made room for ${m.wall}` : ''}</span>
         {m.can && <button type="button" onClick={() => onUndo(m)}>Undo</button>}</li>))}</ul>}
