@@ -7,6 +7,7 @@ const EDIT_LOG = [
     date: '2026-12-25',
     summary: 'Your profile works out how you’d like to see it',
     changes: [
+      'Above today’s timeline there is one line at a time now, the most pressing first, and the rest wait under “Things to check”. A dose that’s due keeps its own card. If your check-ins show when you left work, Bloom doesn’t ask; it shows your evening from then.',
       'The small ··· beside each task is gone. Tap the task, then ⋯ at the top, for everything you can do to it.',
       'If you tap Later on “Did it happen?”, it comes back once. A second Later and it isn’t asked again.',
       'The Task Menu page is gone, because it was a second copy of Saved tasks. Its button in the menu now says Saved tasks and opens that one list on Today. Everything you saved is still there.',

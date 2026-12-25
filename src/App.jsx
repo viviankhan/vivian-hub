@@ -121,7 +121,7 @@ import { inboxSinceOnChange, inboxCheer } from './lib/inboxWait.js'
 import { isAlreadyOver, shouldBackfillSchedule } from './lib/alreadyOver.js'
 import { usualLeaveMins } from './lib/offWork.js'
 import { spotName, PLACE_NAMES_EVENT } from './lib/placeNames.js'
-import { InboxCard, didYouDoOffer } from './components/LocationPanel.jsx'
+import { inboxOffer, didYouDoOffer } from './components/LocationPanel.jsx'
 import { useMindWatch, openMindSettings } from './components/Mind.jsx'
 import { elsewhereDuring } from './lib/placeLog.js'
 import { useLifelogVersion } from './components/DayNote.jsx'
@@ -3389,12 +3389,6 @@ export default function App() {
   didntHappenRef.current = didntHappen
   const didntDo = useCallback((t) => { didntHappen(t).then(() => decide(t.key, 'not-done')).catch(() => {}) }, [didntHappen])
   const askLater = useCallback((t) => setAskSnooze(prev => ({ ...prev, [t.key]: Date.now() + 60 * 60000 })), [])
-  // One list for every question, most timely first (components/QuietOffers.jsx).
-  const didAsk = didYouDoOffer(pendingAsks, { onYes: didDo, onDidnt: didntDo, onNo: didNotDo, onLater: askLater })
-  const quietOffers = (() => {
-    const list = mindWatch.offers || [], at = list.findIndex(o => !['eat', 'break', 'easy', 'mood'].includes(o.kind)), i = at < 0 ? list.length : at
-    return didAsk ? [...list.slice(0, i), didAsk, ...list.slice(i)] : list
-  })()
   const inboxToday = useCallback((i) => {
     const today = dayKey(Date.now())
     if (i.kind === 'commitment') updateCommitment(i.taskId, { date: today, time: null })
@@ -3412,6 +3406,11 @@ export default function App() {
     removeFromInbox(i.id, 'done').catch(() => {})
   }, [updateCommitment, syncToggle, unskipRecurringOccurrence])
   const inboxRemove = useCallback((i) => { removeFromInbox(i.id).catch(() => {}) }, [])
+  // What the rest of Bloom would say above today's timeline. Today puts these
+  // in order with its own and shows one (lib/oneLine.js).
+  const quietOffers = [...(mindWatch.offers || []),
+    didYouDoOffer(pendingAsks, { onYes: didDo, onDidnt: didntDo, onNo: didNotDo, onLater: askLater }),
+    inboxOffer(inbox.items, { onToday: inboxToday, onDone: inboxDone, onRemove: inboxRemove })].filter(Boolean)
   // ── Inbox tasks (no date, not done) ──────────────────────────
   // Published to a small shared store so the add sheet's "Inbox tasks" bubble
   // and the Thoughts page show the same list. Giving one a day, finishing it or
@@ -3682,10 +3681,8 @@ export default function App() {
       <main className="content">
         <MedDue pending={pendingMeds} isTaken={d => completions[`${d.date}_${d.id}`] === true} onTime={timeDose} onAnswer={answerMedCheck} onLater={laterMedCheck} />
         <MedSkipSheet checkInProps={mindWatch.checkInProps} saveCheckIn={mindWatch.saveCheckIn} />
-        {mindWatch.morningCard}
         <SongPrefs.Provider value={mindWatch.songPrefs || null}>
         {tab==='today' && <ScreenGuard name="today"><Today       {...sharedProps} offers={quietOffers} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment} usualLeaveMins={usualLeave} scheduledOn={scheduledOn} onLogFood={mindWatch.openFood}
-          locationSlot={<InboxCard items={inbox.items} onToday={inboxToday} onDone={inboxDone} onRemove={inboxRemove} />}
           appUse={appUse} plays={mindWatch.plays} bedtime={mindWatch.bedtime} sleepPlan={mindWatch.sleepPlan} nights={mindWatch.nights} sleepBadges={mindWatch.badges} sleepNeedHours={mindWatch.sleepNeedHours} lateFacts={mindWatch.lateFacts}
           nowSong={mindWatch.nowSong} songFeels={mindWatch.songFeels} rateSong={mindWatch.rateSong}
           placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }}

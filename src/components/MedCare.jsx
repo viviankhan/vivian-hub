@@ -5,9 +5,9 @@
 //   • <MedSkipSheet> — un-tick a med and one line asks whether you skipped it.
 //     "Add a note" opens a sheet for a reason ("ran out", "felt sick") and how
 //     you are; it's filed as that day's note on the med, marked skipped.
-//   • <MedAlerts> — anything you wrote that reads like a med problem ("ran out
-//     of Lexapro", "need a refill") stays pinned at the top of Today until you
-//     say it's handled.
+//   • useMedNotes — anything you wrote that reads like a med problem ("ran out
+//     of Lexapro", "need a refill") stays on Today's lines until you say it's
+//     handled.
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useState } from 'react'
 import { InlineIcon } from './IconPicker.jsx'
@@ -77,31 +77,12 @@ function MedSkipCheckIn({ skip, checkInProps, saveCheckIn, onClose }) {
       rows={2} aria-label="Medication note" placeholder="Medication note (optional)" />} />
 }
 
-export function MedAlerts() {
+// Each one still open, for the lines above today's timeline (Today.jsx).
+export function useMedNotes() {
   useLifelogVersion()
   const [ready, setReady] = useState(false)
   useEffect(() => { loadLifelog().then(() => setReady(true)).catch(() => {}) }, [])
-  if (!ready) return null
-  const alerts = medAlerts(snapshot())
-  if (!alerts.length) return null
-  return (
-    <div data-testid="med-alerts" style={{ margin:'0 0 12px', display:'flex', flexDirection:'column', gap:8 }}>
-      {alerts.slice(0, 3).map(a => (
-        <div key={a.id} style={{ display:'flex', gap:10, alignItems:'flex-start', background:'#FFF4E5', border:'1px solid #F5C98B', borderRadius:14, padding:'10px 12px' }}>
-          <span aria-hidden="true" style={{ lineHeight:1.3 }}><InlineIcon id="capsule" size={16} /></span>
-          <div style={{ flex:1, minWidth:0 }}>
-            <div style={{ fontSize:13.5, color:'#5B3A0E', fontWeight:600, lineHeight:1.4, wordBreak:'break-word' }}>{a.text}</div>
-            <div style={{ fontSize:11, color:'#8A6A3A', marginTop:2 }}>
-              {a.title} · {new Date(a.at).toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' })}
-            </div>
-          </div>
-          <button type="button" onClick={() => clearMedAlert(a.id)}
-            style={{ border:'1px solid #E8B36B', background:'white', color:'#8A5A12', borderRadius:10, padding:'5px 10px', fontSize:12, fontWeight:700, cursor:'pointer', fontFamily:'DM Sans,sans-serif', flexShrink:0 }}>Handled</button>
-        </div>
-      ))}
-      {alerts.length > 3 && <div style={{ fontSize:11, color:'#8A6A3A' }}>+{alerts.length - 3} more — ask the assistant “what med problems have I noted?”</div>}
-    </div>
-  )
+  return ready ? medAlerts(snapshot()).map(a => ({ ...a, clear: () => clearMedAlert(a.id) })) : []
 }
 
 // <MedDue> — a dose whose time has passed with no answer (lib/medCheck.js). It

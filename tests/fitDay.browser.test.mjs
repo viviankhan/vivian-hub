@@ -1,5 +1,6 @@
 // Flexible things making room on Today (lib/fitDay.js), in a real browser:
 // what moves, what doesn't, See changes, Undo, a second device, and no room.
+import { seeLine } from './_offers.mjs'
 import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
 import { extname, join, resolve, sep } from 'node:path'
@@ -136,30 +137,30 @@ console.log('— what Bloom moved today, after Okay —')
   const { ctx, page, errors } = await open()
   const hist = page.getByTestId('move-history'), list = page.getByTestId('move-list'), back = page.getByTestId('fit-back')
   await note(page).getByRole('button', { name: 'Okay' }).tap(); await page.waitForTimeout(900)
-  await page.reload({ waitUntil: 'networkidle' }); await hist.waitFor()
+  await page.reload({ waitUntil: 'networkidle' }); await seeLine(page, 'move-history', 8000)
   ok('one small line, closed', /Changes Bloom made \(1\)/.test(await hist.innerText()) && await list.count() === 0 && await note(page).count() === 0)
-  await hist.tap()
+  await (await seeLine(page, 'move-history', 8000)).tap()
   ok('it says what moved and why', /Moved Stretch from 10:00 AM to 11:30 AM · made room for Dentist/.test(await list.innerText()), await list.innerText())
   if (process.env.SHOT_DIR) await page.screenshot({ path: join(process.env.SHOT_DIR, 'fit-history.png') })
   await list.getByRole('button', { name: 'Undo' }).tap()
   ok('Undo there asks about Dentist too', /Dentist is still at 10:00 AM/.test(await back.innerText()))
   await back.getByRole('button', { name: 'Keep current time' }).tap(); await page.waitForTimeout(500)
-  ok('Keep current time keeps it', await row(page, 'r-walk') === '690' && await back.count() === 0 && await hist.count() === 1)
+  ok('Keep current time keeps it', await row(page, 'r-walk') === '690' && await back.count() === 0 && await (await seeLine(page, 'move-history')).count() === 1)
   // The appointment is cancelled. The dose at 10:15 was always there, and it is still said.
-  await page.evaluate(() => localStorage.setItem('vivian_commitments', '[]')); await page.reload({ waitUntil: 'networkidle' }); await hist.waitFor(); await hist.tap()
+  await page.evaluate(() => localStorage.setItem('vivian_commitments', '[]')); await page.reload({ waitUntil: 'networkidle' }); await seeLine(page, 'move-history', 8000); await (await seeLine(page, 'move-history', 8000)).tap()
   await list.getByRole('button', { name: 'Undo' }).tap()
   ok('anything else in that time is said too', /Take meds is at 10:15 AM and overlaps the old time\. Put Stretch back at 10:00 AM\?/.test(await back.innerText()), await back.innerText().catch(() => 'none'))
   await back.getByRole('button', { name: 'Keep current time' }).tap(); await page.waitForTimeout(400)
-  await page.evaluate(() => localStorage.setItem('vivian_recurring_tasks_v2', JSON.stringify(JSON.parse(localStorage.getItem('vivian_recurring_tasks_v2')).filter(t => t.id !== 'r-meds')))); await page.reload({ waitUntil: 'networkidle' }); await hist.waitFor(); await hist.tap()
+  await page.evaluate(() => localStorage.setItem('vivian_recurring_tasks_v2', JSON.stringify(JSON.parse(localStorage.getItem('vivian_recurring_tasks_v2')).filter(t => t.id !== 'r-meds')))); await page.reload({ waitUntil: 'networkidle' }); await seeLine(page, 'move-history', 8000); await (await seeLine(page, 'move-history', 8000)).tap()
   await list.getByRole('button', { name: 'Undo' }).tap()
-  ok('a free time goes straight back', await back.count() === 0 && await until(async () => await row(page, 'r-walk') === '600') && await hist.count() === 0)
+  ok('a free time goes straight back', await back.count() === 0 && await until(async () => await row(page, 'r-walk') === '600') && await (await seeLine(page, 'move-history')).count() === 0)
   ok('no page errors', !errors.length, errors.join()); await ctx.close()
 }
 {
   const { ctx, page } = await open()
   await note(page).getByRole('button', { name: 'Okay' }).tap(); await page.waitForTimeout(900)
   await page.evaluate(d => localStorage.setItem('vivian_completions', JSON.stringify({ [d + '_r-walk']: true })), day)
-  await page.reload({ waitUntil: 'networkidle' }); await page.getByTestId('move-history').tap()
+  await page.reload({ waitUntil: 'networkidle' }); await (await seeLine(page, 'move-history', 8000)).tap()
   ok('once it’s ticked it stays in the list, with nothing to undo', /Moved Stretch/.test(await page.getByTestId('move-list').innerText()) && await page.getByTestId('move-list').getByRole('button').count() === 0)
   await ctx.close()
 }
@@ -172,7 +173,7 @@ await Promise.all([
     // The appointment goes and a different one lands at the same time.
     const { ctx, page } = await open({ repeats: FREE }); await okay(page)
     await edit(page, 'commitments', () => [{ id: 'c-other', text: 'Haircut', date: '2026-12-15', time: '10:00', durationMins: 60, cat: 'meeting', done: false, createdAt: '2026-12-15T08:20:00.000Z' }]); await again(page)
-    await page.getByTestId('move-history').tap()
+    await (await seeLine(page, 'move-history', 8000)).tap()
     ok('a different event at the same time is never named as the cause', /made room for Dentist/.test(await page.getByTestId('move-list').innerText()), await page.getByTestId('move-list').innerText())
     await page.getByTestId('move-list').getByRole('button', { name: 'Undo' }).tap()
     ok('nor called “still” there', /Haircut is at 10:00 AM and overlaps the old time\. Put Stretch back at 10:00 AM\?/.test(await page.getByTestId('fit-back').innerText()), await page.getByTestId('fit-back').innerText())
@@ -188,9 +189,9 @@ await Promise.all([
     await again(page); await note(page).waitFor()
     ok('and Undo is gone', await note(page).getByRole('button', { name: 'Undo' }).count() === 0 && await row(page, 'r-walk') === to)
     // Its new time comes before you tap Okay, then it's taken off for good.
-    await page.clock.setFixedTime(new Date(2026, 11, 15, 11, 5)); await again(page); await page.getByTestId('move-history').waitFor()
+    await page.clock.setFixedTime(new Date(2026, 11, 15, 11, 5)); await again(page); await seeLine(page, 'move-history', 8000)
     ok('its new time came before Okay: it is in the list, once', await note(page).count() === 0 && /\(1\)/.test(await page.getByTestId('move-history').innerText()))
-    await edit(page, 'recurring_tasks_v2', () => []); await edit(page, 'commitments', () => []); await again(page); await page.getByTestId('move-history').tap()
+    await edit(page, 'recurring_tasks_v2', () => []); await edit(page, 'commitments', () => []); await again(page); await (await seeLine(page, 'move-history', 8000)).tap()
     const t = await page.getByTestId('move-list').innerText()
     ok('and still there, by name, after both are gone', /Moved Stretch from 10:00 AM to 11:00 AM · made room for Dentist/.test(t) && await page.getByTestId('move-list').getByRole('button').count() === 0, t)
     await ctx.close()
@@ -215,7 +216,7 @@ await Promise.all([
     await edit(page, 'commitments', () => [])
     await page.evaluate(d => { localStorage.setItem('vivian_external_calendars', JSON.stringify([{ id: 'uni', name: 'Uni', url: 'https://cal.example.invalid/feed.ics', color: '#C2410C', enabled: true }]))
       localStorage.setItem('bloom_extcal_uni', JSON.stringify({ fetchedAt: Date.now(), events: [{ uid: 's1', summary: 'Seminar', startDate: d, endDate: d, allDay: false, startTime: '09:45', endTime: '10:15' }] })) }, day)
-    await again(page); const h = page.getByTestId('move-history'), back = page.getByTestId('fit-back'); await h.tap()
+    await again(page); const h = page.getByTestId('move-history'), back = page.getByTestId('fit-back'); await (await seeLine(page, 'move-history', 8000)).tap()
     const undo = page.getByTestId('move-list').getByRole('button', { name: 'Undo' }); await undo.tap()
     ok('a subscribed calendar’s event is seen, by name', /Seminar is at 9:45 AM and overlaps the old time\. Put Stretch back at 10:00 AM\?/.test(await back.innerText()), await back.innerText().catch(() => 'none'))
     await back.getByRole('button', { name: 'Keep current time' }).tap(); await page.waitForTimeout(300)

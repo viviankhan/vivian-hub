@@ -1,3 +1,4 @@
+import { openLine, seeLine } from './_offers.mjs'
 import assert from 'node:assert/strict'
 // Late-wake morning routine and its explicit Inbox recovery.
 import { chromium } from 'playwright'
@@ -47,6 +48,7 @@ const fixed = page.locator('[data-task-row="fixed"]')
 assert.equal(await fixed.getAttribute('data-start-mins'), '560')
 const cut = page.getByTestId('cut-behind')
 assert.match(await cut.innerText(), /Walk Prince/)
+await openLine(page, 'cut-behind')
 await cut.getByTestId('cut-to-inbox').click()
 const openInbox = async () => {
   await page.locator('.today-fab').click()
@@ -55,7 +57,7 @@ const openInbox = async () => {
 }
 await reload()
 assert.equal(await page.locator('[data-task-row="walk"]').count(),0)
-assert.equal(await page.getByTestId('cut-behind').count(),0)
+assert.equal(await (await seeLine(page, 'cut-behind')).count(),0)
 await openInbox()
 const item = page.getByTestId('saved-row').filter({hasText:'Walk Prince'})
 await item.waitFor()

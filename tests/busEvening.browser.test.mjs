@@ -7,6 +7,7 @@
 // What doesn't fit starts unticked. Nothing moves until you tap.
 //
 // Builds its own copy of the app (into dist-busevening/) pointed at the stand-in.
+import { openLine, seeLine } from './_offers.mjs'
 import { chromium } from 'playwright'
 import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
@@ -182,6 +183,8 @@ console.log('\n— 6:02 PM, on the road home —')
 let { ctx, page } = await openAt(new Date(2026, 11, 3, 18, 2))
 const callBefore = table('commitments').find(c => c.id === 'c-call')?.time ?? null
 const card = page.getByTestId('bus-evening')
+ok('the evening’s tasks wait for a tap', await page.getByTestId('bus-evening-item').count() === 0)
+await openLine(page, 'bus-evening', 3000)
 ok('it asks "On your way home?"', await card.count() === 1 && /On your way home\?/.test(await card.innerText()), await dump(page))
 ok('only one card asks (no "Left work?" beside it)', await page.getByTestId('off-work').count() === 0)
 ok('it gives the sleep time from tomorrow’s flight', /Asleep by 9:30 PM gives you 8 hours before Flight to Denver/.test(await dump(page)), await dump(page))
@@ -220,6 +223,7 @@ await ctx.close()
 console.log('\n— "Not now", then a reload —')
 ;({ ctx, page } = await openAt(new Date(2026, 11, 3, 18, 2)))
 // Tick the kitchen back on: it lines up after DnD, past bed, as you chose.
+await openLine(page, 'bus-evening', 3000)
 await page.locator('[data-testid="bus-evening-item"][data-id="c-kitchen"]').click(); await page.waitForTimeout(150)
 ok('a tick puts the kitchen back in', (await itemState(page)).includes('c-kitchen:1'), JSON.stringify(await itemState(page)))
 await page.getByTestId('bus-evening-not-now').click(); await page.waitForTimeout(600)
@@ -227,12 +231,12 @@ ok('the card goes away', await page.getByTestId('bus-evening').count() === 0)
 ok('nothing moved', table('commitments').find(c => c.id === 'c-kitchen')?.date === '2026-12-03' && [null, '21:00:00'].includes(table('commitments').find(c => c.id === 'c-kitchen')?.time ?? null)
   && await page.evaluate(() => localStorage.getItem('vivian_timeshift_2026-12-03')) == null, JSON.stringify(table('commitments').find(c => c.id === 'c-kitchen')))
 await page.reload(); await page.waitForTimeout(2500)
-ok('it asks only once a day', await page.getByTestId('bus-evening').count() === 0)
+ok('it asks only once a day', await (await seeLine(page, 'bus-evening')).count() === 0)
 await ctx.close()
 
 console.log('\n— 6:02 PM, still at work (no trip) —')
 ;({ ctx, page } = await openAt(new Date(2026, 11, 3, 18, 2), { moving: false }))
-ok('no bus card', await page.getByTestId('bus-evening').count() === 0)
+ok('no bus card', await (await seeLine(page, 'bus-evening')).count() === 0)
 await ctx.close()
 
 ok('no page errors', errors.length === 0, errors.join('\n'))

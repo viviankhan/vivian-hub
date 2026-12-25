@@ -15,3 +15,21 @@ export async function openOffer(page, kind, wait = 5000) {
   await line(page, kind).first().getByTestId('offer-open').click(); await page.waitForTimeout(250)
   return true
 }
+// Something above the timeline, by its test id: on the line, or under "Things
+// to check", which this opens. Then openLine taps one that opens in place.
+export async function seeLine(page, testId, wait = 0) {
+  const it = page.getByTestId(testId), more = page.getByTestId('offer-more')
+  for (let i = 0; ; i++) {
+    if (await it.count()) return it
+    if (await more.count() && await more.getAttribute('aria-expanded') !== 'true') { await more.click(); await page.waitForTimeout(150) }
+    if (await it.count() || i * 200 >= wait) return it
+    await new Promise(r => setTimeout(r, 200))
+  }
+}
+export async function openLine(page, testId, wait = 0) {
+  const it = await seeLine(page, testId, wait)
+  if (!await it.count()) return it
+  const fold = it.getByTestId('offer-open')
+  if (await fold.getAttribute('aria-expanded') !== 'true') { await fold.click(); await page.waitForTimeout(200) }
+  return it
+}

@@ -55,7 +55,7 @@ import { minsAtY, snapMins } from '../lib/holdDrag.js'
 import { fmt12, minsToHHMM } from '../lib/importedTasks.js'
 import { savePhotos, deletePhoto, photoIds } from '../lib/photos.js'
 import {
-  DEFAULT_ABSENCE_RULE, absenceLine, absenceLength, whenPhrase, buildCatchUp,
+  DEFAULT_ABSENCE_RULE, absenceLength, whenPhrase, buildCatchUp,
   makeStretch, daysAgoStart, STRETCH_CHOICES, streakPhrase,
   activityIntervals, activityByDay, suggestStretch,
 } from '../lib/absence.js'
@@ -157,6 +157,7 @@ export default function DayRail({
   episodes = [], persistEpisodes, game, persistGame,
   emotionPrefs, persistEmotionPrefs,
   rules, absence = null, onResolveAbsence,
+  openCatchUp = 0,  // goes up when "Fill it in" is tapped on Today's line
   countWaiting, onReleaseDays,
   dateKey = dayKey(), isToday = true,
   media = null,
@@ -750,15 +751,16 @@ export default function DayRail({
   const activeEffects = effectList.filter(f => isActive(episodes, f.id))
     .map(f => ({ id: f.id, name: f.name, good: POSITIVE_EFFECTS.has(f.id) }))
 
-  // An absence waiting to be asked about — but only on today (there is no
-  // "coming back" on a day already gone), and only while the rail is otherwise
-  // quiet, so the question never lands on top of something you're mid-way
-  // through saying. Late in the day the blob has drifted to the foot of the
-  // rail, where a bubble beside it would sit under the bottom nav — so past
-  // halfway it speaks upward instead (see `up` below).
+  // Coming back after a while away is asked about on Today's one line
+  // (lib/oneLine.js); "Fill it in" there opens the catch-up sheet here.
+  const caughtUp = useRef(openCatchUp)
+  useEffect(() => {
+    if (openCatchUp === caughtUp.current) return
+    caughtUp.current = openCatchUp
+    setMenu(false); setSheet('catchup')
+  }, [openCatchUp])
   // Time to sleep: the blob thinks "Zzz" until the thought is tapped.
   const bang = isToday && !!bedtime?.due && !menu && !sheet && !moodDetail
-  const nudging = isToday && !!absence && !menu && !sheet && !moodDetail && !bang
 
   return (
     <>
@@ -882,7 +884,7 @@ export default function DayRail({
       {/* The mind blob — only on today. It centres on the timeline's live "now"
           nodule when one is on screen, else on the fractional day scale. */}
       {isToday && (
-        <div className={`rail-blob ${nudging || bang ? 'asking' : ''}`} style={{ top: `${blobFrac * 100}%`, transform: 'translateY(-50%)' }}>
+        <div className={`rail-blob ${bang ? 'asking' : ''}`} style={{ top: `${blobFrac * 100}%`, transform: 'translateY(-50%)' }}>
           <button ref={blobRef} className="rail-blob-btn" onClick={blobClick}
             onPointerDown={startHoldBlob} onPointerUp={endHoldBlob} onPointerLeave={endHoldBlob} onPointerCancel={endHoldBlob}
             onContextMenu={e => e.preventDefault()}
@@ -893,20 +895,6 @@ export default function DayRail({
           {flash && <span className={`rail-blob-flash ${blobFrac > 0.5 ? 'up' : ''}`}>{flash}</span>}
           {bang && !flash && (
             <button type="button" className="rail-bang" data-testid="rail-bang" aria-label="Bloom wants to go to sleep. Start goodnight." onClick={() => bedtime.start()}><span className="rail-zzz" aria-hidden="true">Z<small>z</small><small>z</small></span></button>
-          )}
-          {/* You were gone longer than your rule allows, and the blob noticed.
-              It asks once, quietly, beside itself — no modal, nothing dimmed —
-              and either answer settles it for good. */}
-          {nudging && !flash && (
-            <div className={`rail-nudge ${blobFrac > 0.5 ? 'up' : ''}`} role="status">
-              <p className="rail-nudge-say">{absenceLine(absence, rules)}</p>
-              <div className="rail-nudge-btns">
-                <button className="rail-nudge-yes" onClick={() => { setMenu(false); setSheet('catchup') }}>
-                  Fill it in
-                </button>
-                <button className="rail-nudge-no" onClick={dismissAbsence}>Not this time</button>
-              </div>
-            </div>
           )}
         </div>
       )}

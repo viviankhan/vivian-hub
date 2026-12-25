@@ -27,7 +27,9 @@ import { morningRunIn, morningKeepKey, holdsItsTime } from '../lib/morningFit.js
 import { placeOf, presence, isTimerStep, findPlaceClashes, canShareTime } from '../lib/placeClash.js'
 import { fitDay, noteFit, fitted, fitTouched, seenFit, undoFit, FIT, inTheWay, sortUndo } from '../lib/fitDay.js'
 import FitNote, { MoveHistory } from './FitNote.jsx'
-import QuietOffers from './QuietOffers.jsx'
+import QuietOffers, { FoldLine } from './QuietOffers.jsx'
+import { rankLines } from '../lib/oneLine.js'
+import { absenceLine } from '../lib/absence.js'
 import { ShorterNote, EarlierNote } from './MomentNote.jsx'
 import { shorterFirst, earlierTry, sameName, slotFree, slotTaken } from '../lib/moments.js'
 import { taskOutcome } from '../lib/taskOutcomes.js'
@@ -67,7 +69,7 @@ import { lineUpFrom } from '../lib/offWork.js'
 import { learnedSleep, loadLink, doneByDay, planEvening } from '../lib/eveningPlan.js'
 import { TRIP_FRESH_MS } from '../lib/placeStamps.js'
 import ColorSwatchRow from './ColorSwatchRow.jsx'
-import { MedAlerts } from './MedCare.jsx'
+import { useMedNotes } from './MedCare.jsx'
 import Journal from './Journal.jsx'
 import { useLifelogVersion } from './DayNote.jsx'
 import { isMedSync, setDayNote, snapshot as lifelogSnapshot } from '../lib/lifelog.js'
@@ -1531,7 +1533,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function Today({ editSteps = null, moveStepTick = () => {}, offers = [], arrangedAt = () => 0, workDaysOff = {}, workOffAsk = null, putWorkBack, workUnsure = () => {}, addVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{},hosts:{},savedHosts:{},hostStarts:{},inactive:{}}), containerPartRows, saveContainerParts, events = [], locationSlot = null, onLogFood = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, lateFacts = null, todos, weekState, syncToggle, clearCompletion, pushUndo, asOneUndo = run => run(), commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
+export default function Today({ editSteps = null, moveStepTick = () => {}, offers = [], arrangedAt = () => 0, workDaysOff = {}, workOffAsk = null, putWorkBack, workUnsure = () => {}, addVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{}, hosts:{}, savedHosts:{}, hostStarts:{}, inactive:{} }), containerPartRows, saveContainerParts, events = [], onLogFood = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, lateFacts = null, todos, weekState, syncToggle, clearCompletion, pushUndo, asOneUndo = run => run(), commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlLog = [], wlEmotions, persistWlEmotions, onOpenWellness,
   wlRules, wlAbsence = null, onResolveAbsence,
   jumpTo = null, onJumpConsumed, openSaved = null, onSavedOpened }) {
@@ -1634,6 +1636,8 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
   const [shiftPlan,   setShiftPlan]   = useState(null)  // {pivot, rest, selected} — "start now" push chooser
   const [focusTask,   setFocusTask]   = useState(null)  // task shown in full-screen Focus mode
   const [focusNext,   setFocusNext]   = useState(null)  // id of a task whose editor asked for Focus mode
+  const medNotes = useMedNotes()
+  const [catchUp, setCatchUp] = useState(0)   // tapped "Fill it in": the rail opens its sheet
   // Opening Bloom with ?now=1 (a Shortcut or a home-screen link) opens Focus
   // Now on the task Do this now points to.
   const [doNowOpen,   setDoNowOpen]   = useState(() => { try { return new URLSearchParams(window.location.search).get('now') === '1' } catch { return false } })
@@ -4695,10 +4699,14 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
     updateCommitment(t.id, { date: tomorrowKey, time: free ? was.time : null })
     pushUndo?.(free ? `moved ${name} to tomorrow` : `moved ${name} to tomorrow, with no time yet`, () => updateCommitment(t.id, was))
   }
-  const fitNote = <FitNote moves={fitMoves.map(m => ({ ...m, can: canUndo(m) }))} ask={askBack} onPutBack={() => { if (canUndo(askBack)) putFitsBack([askBack.id]); dropAsk() }}
-    onKeep={() => { saveFit(seenFit(timeOverrides, [askBack.id])); dropAsk() }} stuck={fitStuck ? { name: fitName(fitStuck.id), wall: fitName(fitStuck.wallId), at: fitStuck.wallMins, why: fitStuck.why } : null}
-    onUndo={undoFits} onSeen={() => saveFit(seenFit(timeOverrides, fitMoves.map(m => m.id)))} onTomorrow={fitToTomorrow}
+  // Up to three lines, each about its own thing: an Undo that needs an answer,
+  // an overlap with no room, and what was moved.
+  const fitBack = askBack && <FitNote ask={askBack} onPutBack={() => { if (canUndo(askBack)) putFitsBack([askBack.id]); dropAsk() }}
+    onKeep={() => { saveFit(seenFit(timeOverrides, [askBack.id])); dropAsk() }} />
+  const fitAsk = fitStuck && <FitNote stuck={{ name: fitName(fitStuck.id), wall: fitName(fitStuck.wallId), at: fitStuck.wallMins, why: fitStuck.why }} onTomorrow={fitToTomorrow}
     onLeave={() => saveFit({ ...timeOverrides, ['fitno:' + fitStuck.id]: 1 })} />
+  const fitNote = fitMoves.length > 0 && <FitNote moves={fitMoves.map(m => ({ ...m, can: canUndo(m) }))}
+    onUndo={undoFits} onSeen={() => saveFit(seenFit(timeOverrides, fitMoves.map(m => m.id)))} />
   // ── Two offers, one at a time (lib/moments.js) ──
   const quietNow = fitMoves.length > 0 || !!askBack || !!fitStuck || !!workDaysOff[dateKey]?.maybe || !!workOffAsk
   const nextUp = isToday ? tasksWithStatus.filter(t => t._mins != null && t._mins >= now && !t._slot && !t.isBlock && !t.isBlockBand && !settled(t)).sort((a, b) => a._mins - b._mins)[0] : null
@@ -4768,10 +4776,6 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
   }
   const earlierShown = quietNow || shorter || shortMade ? null : earlier
   const earlierName = earlierShown ? sameName(earlierShown.name) : ''
-  useEffect(() => {
-    if (!earlierName || !tries || (tries[earlierName]?.offered || []).includes(dateKey)) return
-    saveTries({ ...tries, [earlierName]: { ...tries[earlierName], offered: [...(tries[earlierName]?.offered || []), dateKey].slice(-6) } })
-  }, [earlierName, dateKey, tries])   // eslint-disable-line react-hooks/exhaustive-deps
   const [slotGone, setSlotGone] = useState('')
   // Anything at its old time tomorrow now, checked the same way as a new one.
   const triedWall = (() => {
@@ -5697,6 +5701,168 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
       setTimerBusy(busy => ({ ...busy, [task.id]:false }))
     }
   }
+  // ── The one line above the timeline (lib/oneLine.js) ──────────
+  // Everything Today would say or ask, with what the rest of Bloom sent. One
+  // is the line; the others wait under "Things to check". A dose that's due
+  // keeps its own card above all this (components/MedCare.jsx MedDue).
+  const lineName = (t) => String(t.title || t.label || '').replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)?\s*[—–-]\s*/i, '')
+  const lineClock = (m) => fmtTimeLabel(((Math.round(m) % 1440) + 1440) % 1440)
+  const lineAt = (m) => dayStartMs + m * 60000
+  const onDay = (ids) => ids.map(id => `${dateKey}_${id}`)
+  const busEveningLine = () => {
+    const at = new Map(busLine().keep.map(p => [p.id, p.start])), nameOf = lineName, clock = lineClock
+    const hrs = (m) => { const h = Math.floor(m / 60), r = m % 60; return r ? `${h} hours ${r} minutes` : `${h} hours` }
+    return { key: 'bus-evening', kind: 'bus', testId: 'bus-evening', text: 'On your way home?', sub: `Here’s your evening from ${clock(busHome)}.`, body: <>
+      <div data-testid="bus-evening-sleep" className="offer-sub">
+        {tomorrowFirst && busBedMins != null && <>Asleep by {clock(busBedMins)} gives you {hrs(busSleep.mins)} before {tomorrowFirst.title} at {tomorrowFirst.firstLabel}. {busSleep.fallback
+          ? `${hrs(busSleep.mins)} is your sleep setting.`
+          : `Your fine days in the last 4 weeks mostly came after ${hrs(busSleep.mins)} or more of sleep.`}</>}
+        {busMargin > 0 && busLoad && <> After your busiest days, your next-day check-ins averaged mood {busLoad.busy.mood} vs {busLoad.rest.mood}, so this leaves 30 minutes free before bed.</>}
+      </div>
+      <div>
+        {busItems.map(t => {
+          const on = busOn(t.id)
+          return (
+            <div key={t._key || t.id} data-testid="bus-evening-item" data-id={t.id} data-on={on ? '1' : '0'} onClick={() => setBusPick(prev => ({ ...prev, [t.id]: !on }))}
+              style={{ display:'flex', alignItems:'center', gap:9, minHeight:44, cursor:'pointer' }}>
+              <span style={{ width:18, height:18, borderRadius:5, flexShrink:0, border: on ? 'none' : '2px solid var(--border)', background: on ? 'var(--forest)' : 'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
+                {on && <span style={{ color:'var(--green-light)', fontSize:11, fontWeight:700 }}>✓</span>}
+              </span>
+              <span style={{ flex:1, minWidth:0, fontSize:13.5, color: on ? 'var(--text)' : 'var(--muted)', textDecoration: on ? 'none' : 'line-through' }}>{nameOf(t)}</span>
+              <span style={{ fontSize:11.5, color:'var(--muted)', flexShrink:0 }}>{on && at.has(t.id) ? clock(at.get(t.id)) : 'Saved tasks'}</span>
+            </div>
+          )
+        })}
+        {busPinned.map(t => (
+          <div key={'pin-' + (t._key || t.id)} data-testid="bus-evening-pinned" data-id={t.id}
+            style={{ display:'flex', alignItems:'center', gap:9, padding:'6px 0' }}>
+            <span style={{ width:18, flexShrink:0, textAlign:'center', color:'var(--muted)', fontSize:12 }} aria-hidden="true">•</span>
+            <span style={{ flex:1, minWidth:0, fontSize:13.5, color:'var(--text)' }}>{nameOf(t)}</span>
+            <span style={{ fontSize:11.5, color:'var(--muted)', flexShrink:0 }}>{clock(t._mins)}, stays</span>
+          </div>
+        ))}
+      </div>
+      <div className="work-off-actions">
+        <button type="button" data-testid="bus-evening-start" onClick={startBusEvening} className="line-main">Start my evening</button>
+        <button type="button" data-testid="bus-evening-not-now" onClick={() => markBusAsked(true)}>Not now</button>
+      </div>
+      <div style={{ fontSize:11, color:'var(--muted)', marginTop:7, lineHeight:1.4 }}>Unticked one-off tasks wait in Saved tasks.</div>
+    </> }
+  }
+  // Your check-ins already say when you left: then it isn't asked, and the
+  // line is only the evening from that time.
+  const leftSeen = leftWorkMins != null && !workBlock?.stillThere
+  const offWorkEvening = () => {
+    const keep = offWorkItems.filter(t => !offWorkSkip.has(t.id))
+    const at = new Map(offWorkLine(keep).placed.map(p => [p.id, p.start])), nameOf = lineName
+    const from = `Here’s your evening from ${fmtTimeLabel(offWorkStart)}.`
+    return { key: 'off-work', kind: 'evening', testId: 'off-work', text: leftSeen ? from : 'Left work?', sub: leftSeen ? '' : from, body: <>
+      <div className="offer-sub">Untick anything you won’t do tonight.</div>
+      <div>
+        {offWorkItems.map(t => {
+          const on = !offWorkSkip.has(t.id)
+          return (
+            <div key={t._key || t.id} data-testid="off-work-item" data-id={t.id} onClick={() => toggleOffWorkPick(t.id)}
+              style={{ display:'flex', alignItems:'center', gap:9, minHeight:44, cursor:'pointer' }}>
+              <span style={{ width:18, height:18, borderRadius:5, flexShrink:0, border: on ? 'none' : '2px solid var(--border)', background: on ? 'var(--forest)' : 'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
+                {on && <span style={{ color:'var(--green-light)', fontSize:11, fontWeight:700 }}>✓</span>}
+              </span>
+              <span style={{ flex:1, minWidth:0, fontSize:13.5, color: on ? 'var(--text)' : 'var(--muted)', textDecoration: on ? 'none' : 'line-through' }}>{nameOf(t)}</span>
+              <span style={{ fontSize:11.5, color:'var(--muted)', flexShrink:0 }}>{on && at.has(t.id) ? fmtTimeLabel(at.get(t.id)) : 'Saved tasks'}</span>
+            </div>
+          )
+        })}
+        {eveningPinned.map(t => (
+          <div key={'pin-' + (t._key || t.id)} data-testid="off-work-pinned" data-id={t.id}
+            style={{ display:'flex', alignItems:'center', gap:9, padding:'6px 0' }}>
+            <span style={{ width:18, flexShrink:0, textAlign:'center', color:'var(--muted)', fontSize:12 }} aria-hidden="true">•</span>
+            <span style={{ flex:1, minWidth:0, fontSize:13.5, color:'var(--text)' }}>{nameOf(t)}</span>
+            <span style={{ fontSize:11.5, color:'var(--muted)', flexShrink:0 }}>{fmtTimeLabel(t._mins)}, stays</span>
+          </div>
+        ))}
+      </div>
+      <div className="work-off-actions">
+        <button type="button" data-testid="off-work-start" onClick={startAfterWork} className="line-main">{leftSeen ? 'Start my evening' : 'Yes, I’ve left'}</button>
+        <button type="button" data-testid="off-work-not-yet" onClick={hideOffWork}>{leftSeen ? 'Not now' : 'Not yet'}</button>
+      </div>
+      <div style={{ fontSize:11, color:'var(--muted)', marginTop:7, lineHeight:1.4 }}>Unticked one-off tasks wait in Saved tasks.</div>
+    </> }
+  }
+  const names3 = (list, n) => `${list.slice(0, n).map(t => t.title || t.text || t.label || 'Task').join(', ')}${list.length > n ? '…' : ''}`
+  // Cut to catch up: what was slid and landed on something fixed, with a way
+  // to keep each. Once its time is well past it can wait its turn.
+  const cutSoon = isToday && cutBehind.some(t => t._time && hhmmToMins(t._time) + (t._dur || 30) + 120 > now)
+  const cutLine = cutBehind.length > 0 && { key: 'cut', kind: cutSoon ? 'cut' : 'cut-later', testId: 'cut-behind', about: onDay(cutBehind.map(t => t.id)),
+    text: `${cutBehind.length} ${cutBehind.length === 1 ? 'needs' : 'need'} a new time`, sub: names3(cutBehind, 3), body: <>
+      {cutBehind.map(t => (
+        <div key={t.id} style={{ display:'flex', alignItems:'center', gap:10, padding:'4px 0', fontSize:13.5 }}>
+          <span style={{ flex:1, minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{t.title || t.text || 'Task'}</span>
+          <button type="button" data-testid="keep-cut" onClick={() => keepOne(t.id)}>Keep</button>
+          {addCommitment && skipRecurringOccurrence && <button type="button" data-testid="cut-to-inbox" onClick={()=>sendCutToInbox(t)}>Move to Inbox</button>}
+        </div>
+      ))}
+      <div style={{ fontSize:11, color:'var(--muted)', marginTop:8, lineHeight:1.45 }}>These would overlap a fixed item. Keep them on today or move them to the Inbox. Nothing is marked done.</div>
+    </> }
+  const hiddenLine = hiddenHere.length > 0 && { key: 'taken-off', kind: 'taken-off', testId: 'hidden-here',
+    text: `${hiddenHere.length} taken off ${isToday ? 'today' : 'this day'}`, sub: names3(hiddenHere, 2), body: <>
+      {hiddenHere.map(t => (
+        <div key={t.id} style={{ display:'flex', alignItems:'center', gap:10, padding:'4px 0', fontSize:13.5 }}>
+          <span style={{ color:'var(--muted)', fontSize:12, minWidth:62, fontVariantNumeric:'tabular-nums' }}>{t._time ? fmtTimeLabel(hhmmToMins(t._time)) : 'Any time'}</span>
+          <span style={{ flex:1, minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{t.title || t.text || t.label || 'Task'}</span>
+          <button type="button" data-testid="put-back" onClick={() => putBack(t.id)}>Put back</button>
+        </div>
+      ))}
+      <div style={{ fontSize:11, color:'var(--muted)', marginTop:8, lineHeight:1.45 }}>Repeating tasks skipped for this day, or moved off it by a schedule shift.</div>
+    </> }
+  // A timer you started is running: Focus Now is up, or a task with no end time.
+  const timing = isToday && (!!focusTask || tasksWithStatus.some(t => runningOpen(t) && !settled(t)))
+  const doNowCard = () => {
+    const it = doNow.item || doNow.upcoming
+    const at = doNow.mode === 'do' && doNowTask ? nowStepFor(doNowTask) : null
+    const steps = doNowTask ? stepsOf(doNowTask) : []
+    const idx = at ? steps.findIndex(x => x.id === at.id) : -1
+    const head = doNow.mode === 'do' ? (at ? at.text : doNow.item.title) : `Next at ${fmtTimeLabel(doNow.upcoming.start)}: ${doNow.upcoming.title}`
+    const sub = doNow.mode === 'do'
+      ? `${at ? doNow.item.title : ''}${at && at.subId ? ` · ${at.stepText}` : ''}${idx >= 0 && steps.length > 1 ? ` · step ${idx + 1} of ${steps.length}` : ''}`
+      : 'Nothing is timed right now.'
+    return (
+      <button type="button" data-testid="do-now-card" className={`do-now${timing ? ' timing' : ''}`} style={timing ? { background: deepForWhite(it?.color || '#4A9EB5') } : undefined}
+        onClick={() => { if (doNowTask) openFocus(doNowTask) }}>
+        <span><small>Do this now</small><strong>{head}</strong>{sub && <span className="offer-sub">{sub}</span>}</span>
+        <span className="line-fold-mark" aria-hidden="true">›</span>
+      </button>
+    )
+  }
+  const doNowUp = !!doNow && doNow.mode !== 'clear'
+  const dayOff = workDaysOff[dateKey]
+  const lines = !isToday ? [] : rankLines([
+    ...offers,
+    fitBack && { key: 'fit-back:' + askBack.id, kind: 'fit-back', about: onDay([askBack.id]), node: fitBack },
+    fitAsk && { key: 'fit-ask:' + fitStuck.id, kind: 'fit-ask', about: onDay([fitStuck.id]), until: lineAt((fitItem(fitStuck.id)?.mins ?? 0) + (fitItem(fitStuck.id)?.dur ?? 0)), node: fitAsk },
+    fitNote && { key: 'fit-note', kind: 'fit-note', about: onDay(fitMoves.map(m => m.id)), until: lineAt(Math.max(...fitMoves.map(m => m.to))), node: fitNote },
+    cutLine,
+    showBusEvening && busEveningLine(),
+    showOffWork && !showBusEvening && offWorkEvening(),
+    dayOff && !dayOff.putBack && { key: 'work-off', topic: 'work', kind: dayOff.maybe ? 'work-maybe' : 'work', node: <WorkOffNote now day={dayOff} date={dateKey} onPutBack={putWorkBack} addVacation={addVacation} /> },
+    workOffAsk && addVacation && !(dayOff?.maybe && !dayOff.putBack) && { key: 'work-ask', topic: 'work', kind: 'work-ask', node: <WorkOffAsk ask={workOffAsk} today={dateKey} onNo={putWorkBack} onUnsure={workUnsure} addVacation={addVacation} /> },
+    (shorter || shortNoteUp) && { key: 'shorter', kind: 'shorter', about: onDay([shortNoteUp ? shortId : shorter.id]), node: shorterNote },
+    (earlierShown || triedRow) && { key: 'earlier', kind: 'earlier', node: earlierNote },
+    ...medNotes.map(a => ({ key: 'med-note:' + a.id, kind: 'med-note', testId: 'med-alerts', text: a.text,
+      sub: `${a.title} · ${new Date(a.at).toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' })}`, actions: [{ label: 'Handled', onClick: a.clear }] })),
+    wlAbsence && { key: 'away:' + wlAbsence.id, kind: 'away', testId: 'away-ask', text: absenceLine(wlAbsence, wlRules), actions: [
+      { label: 'Fill it in', testId: 'away-fill', onClick: () => setCatchUp(n => n + 1) },
+      { label: 'Not this time', testId: 'away-no', onClick: () => onResolveAbsence?.(wlAbsence.id) }] },
+    doNowUp && !timing && { key: 'do-now', kind: 'do-now', about: onDay([(doNow.item || doNow.upcoming).id]), node: doNowCard() },
+    fitPast.length > 0 && { key: 'changes', kind: 'changes', node: <MoveHistory moves={fitPast} onUndo={m => undoMoves([m])} /> },
+    hiddenLine,
+  ], { now: Date.now(), focus: timing })
+
+  // It counts as offered only on an evening it was the line.
+  const earlierUp = lines[0]?.kind === 'earlier'
+  useEffect(() => {
+    if (!earlierUp || !earlierName || !tries || (tries[earlierName]?.offered || []).includes(dateKey)) return
+    saveTries({ ...tries, [earlierName]: { ...tries[earlierName], offered: [...(tries[earlierName]?.offered || []), dateKey].slice(-6) } })
+  }, [earlierUp, earlierName, dateKey, tries])   // eslint-disable-line react-hooks/exhaustive-deps
   const showRail = viewDate <= today
   return (
     <div ref={timelineRoot} className={showRail ? 'today-root has-rail' : 'today-root'}>
@@ -5710,7 +5876,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
           episodes={wlEpisodes} persistEpisodes={persistWlEpisodes}
           game={wlGame} persistGame={persistWlGame}
           emotionPrefs={wlEmotions} persistEmotionPrefs={persistWlEmotions}
-          rules={wlRules} absence={wlAbsence} onResolveAbsence={onResolveAbsence}
+          rules={wlRules} absence={wlAbsence} onResolveAbsence={onResolveAbsence} openCatchUp={catchUp}
           countWaiting={(keys) => unfinishedOn(keys).length} onReleaseDays={releaseDays}
           media={{ sessions: appUse, plays, stops: placeStops, feels: songFeels, onRate: rateSong }} bedtime={bedtime} facts={isToday && lateFacts ? lateFacts : railFacts}
           dateKey={viewDate} isToday={isToday} gapMoment={gapMoment} onLogFood={componentMode ? null : onLogFood} />
@@ -5737,176 +5903,12 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
         dayLabel={isToday ? 'today' : new Date(dateKey+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})} />
 
       <BandActionsHost />
-      {isToday && <MedAlerts />}
-      {isToday && doNow && doNow.mode !== 'clear' && (() => {
-        const it = doNow.item || doNow.upcoming
-        const bg = deepForWhite(it?.color || '#4A9EB5')
-        const at = doNow.mode === 'do' && doNowTask ? nowStepFor(doNowTask) : null
-        const steps = doNowTask ? stepsOf(doNowTask) : []
-        const idx = at ? steps.findIndex(x => x.id === at.id) : -1
-        const head = doNow.mode === 'do' ? (at ? at.text : doNow.item.title) : `Next at ${fmtTimeLabel(doNow.upcoming.start)}: ${doNow.upcoming.title}`
-        const sub = doNow.mode === 'do'
-          ? `${doNow.item.title}${at && at.subId ? ` · ${at.stepText}` : ''}${idx >= 0 && steps.length > 1 ? ` · step ${idx + 1} of ${steps.length}` : ''}`
-          : 'Nothing is timed right now.'
-        return (
-          <button data-testid="do-now-card" onClick={() => { if (doNowTask) openFocus(doNowTask) }}
-            style={{ display:'flex', alignItems:'center', gap:12, width:'100%', textAlign:'left', margin:'8px 0 12px', padding:'12px 14px', borderRadius:16, border:'none', cursor:'pointer', background:bg, color:'#fff', boxShadow:'0 4px 14px rgba(60,72,88,.12)' }}>
-            <span style={{ flex:1, minWidth:0 }}>
-              <span style={{ display:'block', fontSize:11, fontWeight:700, letterSpacing:.4, textTransform:'uppercase', opacity:.85 }}>Do this now</span>
-              <span style={{ display:'block', fontSize:16.5, fontWeight:750, lineHeight:1.25, marginTop:2 }}>{head}</span>
-              <span style={{ display:'block', fontSize:12.5, opacity:.88, marginTop:2, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{sub}</span>
-            </span>
-            <span aria-hidden="true" style={{ fontSize:20, fontWeight:700 }}>›</span>
-          </button>
-        )
-      })()}
-      <WorkOffNote now={isToday} key={dateKey} day={workDaysOff[dateKey]} date={dateKey} onPutBack={putWorkBack} addVacation={addVacation} />
-      {isToday && <WorkOffAsk ask={workDaysOff[dateKey]?.maybe && !workDaysOff[dateKey].putBack ? null : workOffAsk} today={dateKey} onNo={putWorkBack} onUnsure={workUnsure} addVacation={addVacation} />}
-      {isToday && fitNote}
-      {isToday && shorterNote}
-      {isToday && earlierNote}
-      {isToday && <MoveHistory moves={fitPast} onUndo={m => undoMoves([m])} />}
-      {isToday && <QuietOffers offers={offers} hold={quietNow || !!shorter || !!shortNoteUp || !!earlierShown || !!triedNow} />}
-      {isToday && locationSlot}
-      {showBusEvening && (
-        <section data-testid="bus-evening" style={{ margin:'10px 0 12px', padding:'12px 14px', borderRadius:16, background:'var(--card, white)', border:'1px solid var(--border)', boxShadow:'0 4px 14px rgba(60,72,88,.05)' }}>
-          {(() => {
-            const at = new Map(busLine().keep.map(p => [p.id, p.start]))
-            const nameOf = (t) => String(t.title || t.label || '').replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)?\s*[—–-]\s*/i, '')
-            const clock = (m) => fmtTimeLabel(((Math.round(m) % 1440) + 1440) % 1440)
-            const hrs = (m) => { const h = Math.floor(m / 60), r = m % 60; return r ? `${h} hours ${r} minutes` : `${h} hours` }
-            return (<>
-              <div style={{ fontSize:15, fontWeight:700, color:'var(--text)' }}>
-                <InlineIcon id="moon" /> On your way home?
-              </div>
-              <div data-testid="bus-evening-sleep" style={{ fontSize:12, color:'var(--muted)', marginTop:3, lineHeight:1.45 }}>
-                {tomorrowFirst && busBedMins != null
-                  ? <>Asleep by {clock(busBedMins)} gives you {hrs(busSleep.mins)} before {tomorrowFirst.title} at {tomorrowFirst.firstLabel}. {busSleep.fallback
-                      ? `${hrs(busSleep.mins)} is your sleep setting.`
-                      : `Your fine days in the last 4 weeks mostly came after ${hrs(busSleep.mins)} or more of sleep.`}</>
-                  : <>Here’s your evening from {clock(busHome)}.</>}
-                {busMargin > 0 && busLoad && <> After your busiest days, your next-day check-ins averaged mood {busLoad.busy.mood} vs {busLoad.rest.mood}, so this leaves 30 minutes free before bed.</>}
-              </div>
-              <div style={{ marginTop:8 }}>
-                {busItems.map(t => {
-                  const on = busOn(t.id)
-                  return (
-                    <div key={t._key || t.id} data-testid="bus-evening-item" data-id={t.id} data-on={on ? '1' : '0'} onClick={() => setBusPick(prev => ({ ...prev, [t.id]: !on }))}
-                      style={{ display:'flex', alignItems:'center', gap:9, padding:'6px 0', cursor:'pointer' }}>
-                      <span style={{ width:18, height:18, borderRadius:5, flexShrink:0, border: on ? 'none' : '2px solid var(--border)', background: on ? 'var(--forest)' : 'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
-                        {on && <span style={{ color:'var(--green-light)', fontSize:11, fontWeight:700 }}>✓</span>}
-                      </span>
-                      <span style={{ flex:1, minWidth:0, fontSize:13.5, color: on ? 'var(--text)' : 'var(--muted)', textDecoration: on ? 'none' : 'line-through' }}>{nameOf(t)}</span>
-                      <span style={{ fontSize:11.5, color:'var(--muted)', flexShrink:0 }}>{on && at.has(t.id) ? clock(at.get(t.id)) : 'Saved tasks'}</span>
-                    </div>
-                  )
-                })}
-                {busPinned.map(t => (
-                  <div key={'pin-' + (t._key || t.id)} data-testid="bus-evening-pinned" data-id={t.id}
-                    style={{ display:'flex', alignItems:'center', gap:9, padding:'6px 0' }}>
-                    <span style={{ width:18, flexShrink:0, textAlign:'center', color:'var(--muted)', fontSize:12 }} aria-hidden="true">•</span>
-                    <span style={{ flex:1, minWidth:0, fontSize:13.5, color:'var(--text)' }}>{nameOf(t)}</span>
-                    <span style={{ fontSize:11.5, color:'var(--muted)', flexShrink:0 }}>{clock(t._mins)}, stays</span>
-                  </div>
-                ))}
-              </div>
-              <div style={{ display:'flex', gap:8, marginTop:10 }}>
-                <button type="button" data-testid="bus-evening-start" onClick={startBusEvening}
-                  style={{ padding:'8px 14px', borderRadius:12, border:'none', background:'var(--forest)', color:'var(--green-light)', fontWeight:700, fontSize:13, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>Start my evening</button>
-                <button type="button" data-testid="bus-evening-not-now" onClick={() => markBusAsked(true)}
-                  style={{ padding:'8px 14px', borderRadius:12, border:'none', background:'transparent', color:'var(--muted)', fontWeight:600, fontSize:13, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>Not now</button>
-              </div>
-              <div style={{ fontSize:11, color:'var(--muted)', marginTop:7, lineHeight:1.4 }}>Unticked one-off tasks wait in Saved tasks.</div>
-            </>)
-          })()}
-        </section>
-      )}
-      {showOffWork && !showBusEvening && (
-        <section data-testid="off-work" style={{ margin:'10px 0 12px', padding:'12px 14px', borderRadius:16, background:'var(--card, white)', border:'1px solid var(--border)', boxShadow:'0 4px 14px rgba(60,72,88,.05)' }}>
-          {(() => {
-            const keep = offWorkItems.filter(t => !offWorkSkip.has(t.id))
-            const at = new Map(offWorkLine(keep).placed.map(p => [p.id, p.start]))
-            const nameOf = (t) => String(t.title || t.label || '').replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)?\s*[—–-]\s*/i, '')
-            return (<>
-              <div style={{ fontSize:15, fontWeight:700, color:'var(--text)' }}>
-                <InlineIcon id="moon" /> {leftWorkMins != null && !workBlock?.stillThere ? `Left work at ${fmtTimeLabel(leftWorkMins)}?` : 'Left work?'}
-              </div>
-              <div style={{ fontSize:12, color:'var(--muted)', marginTop:3, lineHeight:1.45 }}>
-                Here’s your evening from {fmtTimeLabel(offWorkStart)}. Untick anything you won’t do tonight.
-              </div>
-              <div style={{ marginTop:8 }}>
-                {offWorkItems.map(t => {
-                  const on = !offWorkSkip.has(t.id)
-                  return (
-                    <div key={t._key || t.id} data-testid="off-work-item" data-id={t.id} onClick={() => toggleOffWorkPick(t.id)}
-                      style={{ display:'flex', alignItems:'center', gap:9, padding:'6px 0', cursor:'pointer' }}>
-                      <span style={{ width:18, height:18, borderRadius:5, flexShrink:0, border: on ? 'none' : '2px solid var(--border)', background: on ? 'var(--forest)' : 'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
-                        {on && <span style={{ color:'var(--green-light)', fontSize:11, fontWeight:700 }}>✓</span>}
-                      </span>
-                      <span style={{ flex:1, minWidth:0, fontSize:13.5, color: on ? 'var(--text)' : 'var(--muted)', textDecoration: on ? 'none' : 'line-through' }}>{nameOf(t)}</span>
-                      <span style={{ fontSize:11.5, color:'var(--muted)', flexShrink:0 }}>{on && at.has(t.id) ? fmtTimeLabel(at.get(t.id)) : 'Saved tasks'}</span>
-                    </div>
-                  )
-                })}
-                {eveningPinned.map(t => (
-                  <div key={'pin-' + (t._key || t.id)} data-testid="off-work-pinned" data-id={t.id}
-                    style={{ display:'flex', alignItems:'center', gap:9, padding:'6px 0' }}>
-                    <span style={{ width:18, flexShrink:0, textAlign:'center', color:'var(--muted)', fontSize:12 }} aria-hidden="true">•</span>
-                    <span style={{ flex:1, minWidth:0, fontSize:13.5, color:'var(--text)' }}>{nameOf(t)}</span>
-                    <span style={{ fontSize:11.5, color:'var(--muted)', flexShrink:0 }}>{fmtTimeLabel(t._mins)}, stays</span>
-                  </div>
-                ))}
-              </div>
-              <div style={{ display:'flex', gap:8, marginTop:10 }}>
-                <button type="button" data-testid="off-work-start" onClick={startAfterWork}
-                  style={{ padding:'8px 14px', borderRadius:12, border:'none', background:'var(--forest)', color:'var(--green-light)', fontWeight:700, fontSize:13, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>Yes, I’ve left</button>
-                <button type="button" data-testid="off-work-not-yet" onClick={hideOffWork}
-                  style={{ padding:'8px 14px', borderRadius:12, border:'none', background:'transparent', color:'var(--muted)', fontWeight:600, fontSize:13, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>Not yet</button>
-              </div>
-              <div style={{ fontSize:11, color:'var(--muted)', marginTop:7, lineHeight:1.4 }}>Unticked one-off tasks wait in Saved tasks.</div>
-            </>)
-          })()}
-        </section>
-      )}
-      {/* Where you are and where you've been now lives in Informatics → Places,
-          and in the side tab's places lane; the day itself stays clear of it. */}
-      {/* Cut to catch up: what was slid and landed on something fixed. Said
-          plainly, once, with a way to keep each. */}
-      {cutBehind.length > 0 && (
-        <details open data-testid="cut-behind" style={{ margin:'0 0 12px', padding:'10px 14px', borderRadius:16, background:'var(--card, white)', border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif' }}>
-          <summary style={{ cursor:'pointer', fontSize:13.5, color:'var(--text)' }}>
-            <b style={{ fontWeight:650 }}>{cutBehind.length} need a new time</b>
-            <span style={{ color:'var(--muted)', fontSize:12.5 }}> · {cutBehind.slice(0, 3).map(t => (t.title || t.text || 'Task')).join(', ')}{cutBehind.length > 3 ? '…' : ''}</span>
-          </summary>
-          {cutBehind.map(t => (
-            <div key={t.id} style={{ display:'flex', alignItems:'center', gap:10, padding:'8px 0 0', fontSize:13.5 }}>
-              <span style={{ flex:1, minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{t.title || t.text || 'Task'}</span>
-              <button type="button" data-testid="keep-cut" onClick={() => keepOne(t.id)}
-                style={{ border:'1.5px solid var(--forest)', background:'#fff', color:'var(--forest)', borderRadius:999, padding:'4px 11px', fontFamily:'inherit', fontSize:12, fontWeight:600, cursor:'pointer', flexShrink:0 }}>Keep</button>
-              {addCommitment && skipRecurringOccurrence && <button type="button" data-testid="cut-to-inbox" onClick={()=>sendCutToInbox(t)}
-                style={{ border:'1.5px solid var(--border)', background:'#fff', color:'var(--text)', borderRadius:999, padding:'4px 11px', fontFamily:'inherit', fontSize:12, fontWeight:600, cursor:'pointer', flexShrink:0 }}>Move to Inbox</button>}
-            </div>
-          ))}
-          <div style={{ fontSize:11, color:'var(--muted)', marginTop:8, lineHeight:1.45 }}>These would overlap a fixed item. Keep them on today or move them to the Inbox. Nothing is marked done.</div>
-        </details>
-      )}
-      {hiddenHere.length > 0 && (
-        <details data-testid="hidden-here" style={{ margin:'0 0 12px', padding:'10px 14px', borderRadius:16, background:'var(--card, white)', border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif' }}>
-          <summary style={{ cursor:'pointer', fontSize:13.5, color:'var(--text)' }}>
-            <b style={{ fontWeight:650 }}>{hiddenHere.length} taken off {isToday ? 'today' : 'this day'}</b>
-            <span style={{ color:'var(--muted)', fontSize:12.5 }}> · {hiddenHere.slice(0, 2).map(t => (t.title || t.text || t.label || 'Task')).join(', ')}{hiddenHere.length > 2 ? '…' : ''}</span>
-          </summary>
-          {hiddenHere.map(t => (
-            <div key={t.id} style={{ display:'flex', alignItems:'center', gap:10, padding:'8px 0 0', fontSize:13.5 }}>
-              <span style={{ color:'var(--muted)', fontSize:12, minWidth:62, fontVariantNumeric:'tabular-nums' }}>{t._time ? fmtTimeLabel(hhmmToMins(t._time)) : 'Any time'}</span>
-              <span style={{ flex:1, minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{t.title || t.text || t.label || 'Task'}</span>
-              <button type="button" data-testid="put-back" onClick={() => putBack(t.id)}
-                style={{ border:'1.5px solid var(--forest)', background:'#fff', color:'var(--forest)', borderRadius:999, padding:'4px 11px', fontFamily:'inherit', fontSize:12, fontWeight:600, cursor:'pointer', flexShrink:0 }}>Put back</button>
-            </div>
-          ))}
-          <div style={{ fontSize:11, color:'var(--muted)', marginTop:8, lineHeight:1.45 }}>Repeating tasks skipped for this day, or moved off it by a schedule shift.</div>
-        </details>
-      )}
+      {timing && doNowUp && doNowCard()}
+      {isToday ? <QuietOffers lines={lines} /> : <>
+        <WorkOffNote now={false} key={dateKey} day={workDaysOff[dateKey]} date={dateKey} onPutBack={putWorkBack} addVacation={addVacation} />
+        {cutLine && <FoldLine {...cutLine} />}
+        {hiddenLine && <FoldLine {...hiddenLine} />}
+      </>}
       <div className={hasAnytime ? 'today-split' : undefined}>
       {/* Unscheduled tasks — top of the day on mobile, sidebar on desktop. */}
       {hasAnytime && (

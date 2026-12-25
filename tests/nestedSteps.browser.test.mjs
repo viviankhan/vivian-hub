@@ -1,4 +1,5 @@
 // Phone-sized regression: creation, count-up, reuse, and inline nested rows.
+import { seeLine } from './_offers.mjs'
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
 import http from 'node:http'
@@ -64,19 +65,18 @@ try {
   await page.reload({waitUntil:'networkidle'})
   await row.getByTestId('checklist-substep').filter({hasText:'Sort folders'}).waitFor()
   if (await row.getByTestId('checklist-substep').filter({hasText:/Check labels|Scan a page/}).count()) throw Error('one-off items leaked into the next occurrence')
-  // Dec 25: a card and the blob's bubble both have a question. The bubble waits,
-  // and neither counts as answered.
+  // Dec 25: two things to ask, coming back after a while away being one. One is
+  // the line, the other waits, and neither counts as answered.
   {
-    const state = () => page.evaluate(() => ({ cards:document.querySelectorAll('.work-off').length,
-      bubble:!!document.querySelector('.rail-nudge')?.getClientRects().length, there:!!document.querySelector('.rail-nudge'),
-      handled:JSON.parse(localStorage.getItem('bloom_presence') || '{}').handled ?? null }))
-    const both = await state()
-    if (!both.there || !both.cards) throw Error('expected a card and a waiting bubble: ' + JSON.stringify(both))
-    if (both.bubble || both.handled) throw Error('the bubble showed over a card, or counted as answered: ' + JSON.stringify(both))
-    for (let i = 0; i < 6 && await page.locator('.work-off').count(); i++) { await page.locator('.work-off').first().getByRole('button', { name:'Dismiss', exact:true }).tap(); await page.waitForTimeout(300) }
-    const after = await state()
-    if (after.cards || !after.bubble || after.handled) throw Error('the bubble did not come back once the card was gone: ' + JSON.stringify(after))
-    console.log('the bubble waits for the card, then asks; neither was answered for you')
+    const handled = () => page.evaluate(() => JSON.parse(localStorage.getItem('bloom_presence') || '{}').handled ?? null)
+    const lines = page.locator('[data-offer]')
+    if (await lines.count() !== 1 || !await page.getByTestId('offer-more').count()) throw Error('expected one line with more waiting: ' + await lines.allInnerTexts())
+    if (await page.getByTestId('away-ask').count()) throw Error('looking back came before the rest')
+    const away = await seeLine(page, 'away-ask')
+    if (!await away.count() || await handled()) throw Error('the time away was lost, or counted as answered')
+    for (let i = 0; i < 6 && await page.getByTestId('offer-dismiss').count(); i++) { await page.getByTestId('offer-dismiss').first().tap(); await page.waitForTimeout(300) }
+    if (!await (await seeLine(page, 'away-ask')).count() || await handled()) throw Error('dismissing another answered this one')
+    console.log('one line at a time; the time away waits and wasn’t answered for you')
   }
   const reopenEditor = async () => {
     for (let i = 0; i < 4 && await page.locator('.mind-scrim').isVisible(); i++) {

@@ -1,15 +1,38 @@
 // src/components/QuietOffers.jsx
-// Everything Bloom would like to ask or say, one quiet line at a time.
+// Everything Bloom would like to ask or say above today's timeline, one quiet
+// line at a time.
 //
 // Vivian, Dec 24: "no one likes seeing a bajillion pop ups". So nothing opens
-// over the day by itself. The most timely thing is one line on Today, the rest
-// wait under "Things to check", and a sheet opens only when it's tapped.
+// over the day by itself. The first line is on Today, the rest wait under
+// "Things to check", and a sheet opens only when it's tapped. The order is
+// lib/oneLine.js.
 //
-//   offers: [{ key, kind, text, sub, testId, actions: [{ label, onClick, testId }] }], most timely first
-//   hold:   something about the plan itself is on screen, so these all wait
+//   lines: ranked, each one of
+//     { key, kind, text, sub, testId, actions: [{ label, onClick, testId }] }
+//     { key, kind, text, sub, testId, body }   tap it and the rest opens under it
+//     { key, kind, node }                      it draws itself
+//   `topic` joins two that are one conversation (Work today: the question, and what it settled).
 import { useRef, useState } from 'react'
+import { URGENT } from '../lib/oneLine.js'
 
-function Offer({ o }) {
+// A line that opens in place.
+export function FoldLine({ text, sub, testId, kind, body, open, onToggle }) {
+  const [mine, setMine] = useState(false)
+  const shown = open ?? mine
+  return (
+    <section className="work-off" data-testid={testId} data-offer={kind}>
+      <button type="button" className="line-fold" data-testid="offer-open" aria-expanded={shown} onClick={onToggle || (() => setMine(v => !v))}>
+        <span><strong>{text}</strong>{sub && <span className="offer-sub">{sub}</span>}</span>
+        <span className="line-fold-mark" aria-hidden="true">›</span>
+      </button>
+      {shown && <div className="line-body">{body}</div>}
+    </section>
+  )
+}
+
+function Line({ o, open, onToggle }) {
+  if (o.node) return <div data-offer={o.kind}>{o.node}</div>
+  if (o.body) return <FoldLine {...o} open={open} onToggle={onToggle} />
   return (
     <section className="work-off" data-testid={o.testId || 'offer'} data-offer={o.kind}>
       <p>{o.text}</p>
@@ -21,17 +44,37 @@ function Offer({ o }) {
   )
 }
 
-export default function QuietOffers({ offers = [], hold = false }) {
+export default function QuietOffers({ lines = [] }) {
   const [open, setOpen] = useState(false)
+  const [unfolded, setUnfolded] = useState(null)   // the one line opened in place
+  const last = useRef([]), box = useRef(null), tapped = useRef(null)   // { key, topic, at }
   // While a task is being dragged nothing here comes or goes: that would slide
   // the day under the finger, and the task would land at the wrong time.
-  const last = useRef(null)
-  const dragging = !!last.current && !!document.querySelector('[data-dragging="1"]')
-  const { now, rest } = dragging ? last.current : { now: hold ? null : offers[0], rest: hold ? offers : offers.slice(1) }
-  last.current = { now, rest }
-  return (<>
-    {now && <Offer key={now.key} o={now} />}
-    {rest.length > 0 && <button type="button" className="offer-more" data-testid="offer-more" aria-expanded={open} onClick={() => setOpen(v => !v)}>Things to check ({rest.length})</button>}
-    {open && rest.map(o => <Offer key={o.key} o={o} />)}
-  </>)
+  let show = lines
+  if (last.current.length && document.querySelector('[data-dragging="1"]')) show = last.current
+  else if (last.current.length) {
+    // Nor does the line change while you have it open or are typing in it.
+    const line = box.current?.querySelector('[data-line]'), field = document.activeElement
+    const using = line && (line.querySelector('[aria-expanded="true"]') || (line.contains(field) && /^(INPUT|TEXTAREA|SELECT)$/.test(field.tagName)))
+    const same = using && lines.find(o => o.key === last.current[0].key)
+    // And one you just answered stays for a few minutes when it has something to
+    // say back, unless something that can't wait comes up.
+    const t = tapped.current
+    const answered = t && !URGENT.includes(lines[0]?.kind) && Date.now() - t.at < 5 * 60000 && (lines.find(o => o.key === t.key) || lines.find(o => t.topic && o.topic === t.topic))
+    const keep = same || answered
+    if (keep) show = [keep, ...lines.filter(o => o !== keep)]
+  }
+  last.current = show
+  if (!show.length) return null
+  // One flat list, so a line that moves up keeps what you had open in it.
+  const row = (o, first) => <div key={o.key} data-line={first ? '' : undefined}
+    onClickCapture={first ? () => { tapped.current = { key: o.key, topic: o.topic, at: Date.now() } } : undefined}>
+    <Line o={o} open={unfolded === o.key} onToggle={() => setUnfolded(k => k === o.key ? null : o.key)} /></div>
+  return (
+    <div className="today-lines" data-testid="today-lines" ref={box}>
+      {[row(show[0], true),
+        show.length > 1 && <button key="more" type="button" className="offer-more" data-testid="offer-more" aria-expanded={open} onClick={() => setOpen(v => !v)}>Things to check ({show.length - 1})</button>,
+        ...(open ? show.slice(1).map(o => row(o)) : [])]}
+    </div>
+  )
 }

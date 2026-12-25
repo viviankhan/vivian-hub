@@ -2,6 +2,7 @@
 // comms #60): questions stay quiet lines beside a dose that is due, a drag is
 // safe, a change Bloom made can be opened and undone, a dose's time can be
 // changed and removed, midnight passes, and Insights opens with nothing over it.
+import { seeLine } from './_offers.mjs'
 import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
 import { extname, join, resolve, sep } from 'node:path'
@@ -63,7 +64,7 @@ async function walk(width) {
     await page.getByTestId('med-due').waitFor()
     await shot('today')
     ok('nothing opened by itself, with a dose due', !(await covered()), await covered())
-    ok('questions wait while Bloom is saying what it moved', await page.locator('[data-offer]').count() === 0)
+    ok('one line, and it’s what Bloom moved', await page.locator('[data-offer]').count() === 1 && await page.getByTestId('fit-note').isVisible(), await page.locator('[data-offer]').allInnerTexts())
     ok('nothing runs off the side', await wide() <= 0, String(await wide()))
   })
   await step('the dose', async () => {
@@ -83,12 +84,13 @@ async function walk(width) {
   await step('the change', async () => {
     const note = page.getByTestId('fit-note'), hist = page.getByTestId('move-history'), list = page.getByTestId('move-list')
     ok('Bloom says what it moved', /Dentist is at 10:00 AM, so I moved Stretch to 11:00 AM\./.test(await note.innerText()), await note.innerText())
-    await note.getByRole('button', { name: 'Okay' }).tap(); await hist.tap()
+    await note.getByRole('button', { name: 'Okay' }).tap(); await seeLine(page, 'move-history'); await hist.tap()
     ok('then keeps it in the list', /Moved Stretch from 10:00 AM to 11:00 AM · made room for Dentist/.test(await list.innerText()))
     await shot('changes'); await list.getByRole('button', { name: 'Undo' }).tap()
     ok('Undo asks first', /Dentist is still at 10:00 AM/.test(await page.getByTestId('fit-back').innerText()))
     await page.getByTestId('fit-back').getByRole('button', { name: 'Keep current time' }).tap()
-    ok('and keeping it changes nothing', await row('r-walk') === '660'); await hist.tap()
+    ok('and keeping it changes nothing', await row('r-walk') === '660'); if (await hist.isVisible()) await hist.tap()
+    if (await page.getByTestId('offer-more').getAttribute('aria-expanded') === 'true') await page.getByTestId('offer-more').tap()
   })
   await step('the questions', async () => {
     await until(async () => await page.locator('[data-offer]').count() > 0)

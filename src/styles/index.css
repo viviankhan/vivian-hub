@@ -2152,38 +2152,17 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
 .rail-open-tip { position: absolute; left: 30px; top: 50%; transform: translateY(-50%); z-index: 30; background: #17313f; color: #fff; font-size: 11.5px; font-family: 'DM Sans', sans-serif; padding: 6px 9px; border-radius: 9px; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.2); }
 @media (min-width: 760px) { .day-rail { top: 150px; } }
 
-/* ── "Where were you?" — the blob's absence nudge ─────────────────────
-   You came back after a stretch away, and the blob says so. It sits beside
-   the blob rather than over the day: nothing is dimmed, nothing is blocked,
-   and the timeline behind it stays usable — a question about days you lost
-   should never be the thing standing between you and today. */
+/* The blob while it has something to say. */
 .rail-blob.asking .rail-blob-btn { animation: rail-ask 2.8s ease-in-out infinite; }
 @keyframes rail-ask {
   0%, 100% { transform: translateY(0); filter: drop-shadow(0 3px 8px rgba(80,110,150,.3)); }
   50% { transform: translateY(-3px); filter: drop-shadow(0 6px 16px rgba(80,110,150,.5)); }
 }
-.rail-nudge { position: absolute; left: 58px; top: 50%; transform: translateY(-50%); z-index: 25;
-  width: max-content; max-width: min(250px, 58vw); background: #fff; border: 1px solid var(--border);
-  border-radius: 16px; padding: 11px 13px 10px; box-shadow: 0 8px 26px rgba(40,60,90,.26);
-  animation: rail-pop .35s ease both .2s; }
-.rail-nudge::before { content: ''; position: absolute; left: -5px; top: 50%; margin-top: -5px; width: 10px; height: 10px;
-  background: #fff; border-left: 1px solid var(--border); border-bottom: 1px solid var(--border); transform: rotate(45deg); }
-/* Late in the day the blob rides the foot of the rail, so the bubble stands on
-   its shoulders instead of beside it — otherwise the one thing the app most
-   wants to say is the one thing hidden behind the bottom nav. */
-.rail-nudge.up, .rail-blob-flash.up { top: auto; bottom: calc(100% + 10px); transform: none; left: 4px; }
-.rail-nudge.up::before { left: 24px; top: auto; bottom: -6px; margin-top: 0;
-  border-left: none; border-bottom: none; border-right: 1px solid var(--border); border-top: none;
-  box-shadow: 1px 1px 0 0 var(--border); }
-.rail-nudge-say { margin: 0; font-size: 12px; line-height: 1.45; color: var(--text); }
-.rail-nudge-btns { display: flex; gap: 7px; margin-top: 10px; }
-.rail-nudge-yes { flex: 1; border: none; background: var(--forest); color: var(--green-light); border-radius: 999px;
-  padding: 7px 12px; font-size: 11.5px; font-weight: 700; cursor: pointer; font-family: inherit; white-space: nowrap; }
-.rail-nudge-no { border: none; background: none; color: var(--muted); padding: 7px 4px; font-size: 11.5px;
-  font-weight: 600; cursor: pointer; font-family: inherit; white-space: nowrap; }
+/* Late in the day the blob rides the foot of the rail, so what it says stands on
+   its shoulders instead of beside it, clear of the bottom nav. */
+.rail-blob-flash.up { top: auto; bottom: calc(100% + 10px); transform: none; left: 4px; }
 @media (prefers-reduced-motion: reduce) {
   .rail-blob.asking .rail-blob-btn { animation: none; }
-  .rail-nudge { animation: none; }
 }
 
 /* The catch-up sheet: the span it is about to write, said plainly before
@@ -3122,15 +3101,12 @@ body:has(.check-in-sheet) .bloom-feedback-stack { top: calc(8px + env(safe-area-
 .work-off { margin: 10px 0 12px; padding: 11px 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--card, white); font-size: 13px; line-height: 1.45; color: var(--text); }
 /* The blob and the mood clouds drift down the left edge: these stay above them, so their buttons can be tapped. */
 .work-off, .med-due, .offer-more { position: relative; z-index: 46; }
-/* One question at a time: the blob's bubble waits while a card is asking, so
-   the card can't cover its buttons. */
-.today-root:has(.work-off) .rail-nudge { display: none; }
 .work-off p { margin: 0; }
 .offer-more { display: block; margin: 0 0 12px; padding: 10px 4px; min-height: 44px; border: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--muted); cursor: pointer; }
 .offer-sub { margin-top: 2px; font-size: 13px; color: var(--muted); }
 .fit-list { margin: 6px 0 0; padding-left: 18px; font-size: 13.5px; line-height: 1.5; }
 .work-off-actions, .work-off-more { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-top: 8px; }
-.work-off button { min-height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--border); background: transparent; color: var(--text); font: 600 13px 'DM Sans', sans-serif; cursor: pointer; }
+.work-off button { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--border); background: transparent; color: var(--text); font: 600 13px 'DM Sans', sans-serif; cursor: pointer; }
 .work-off button:disabled { opacity: .5; cursor: default; }
 .work-off-more label { flex: 1; min-width: 150px; font-size: 12px; color: var(--muted); }
 .work-off-more input { display: block; width: 100%; box-sizing: border-box; min-height: 44px; margin-top: 4px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: var(--text); font: 16px 'DM Sans', sans-serif; }
@@ -3148,3 +3124,26 @@ body:has(.check-in-sheet) .bloom-feedback-stack { top: calc(8px + env(safe-area-
 .move-list { list-style: none; display: grid; gap: 8px; }
 .move-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .offer-more { -webkit-tap-highlight-color: transparent; }
+/* The one line above the timeline, and what opens under it (components/QuietOffers.jsx). */
+.today-lines { min-width: 0; overflow-wrap: anywhere; }
+.today-lines .offer-more { margin: -4px 0 8px; }
+.today-lines .morning-greeting, .today-lines .move-list { position: relative; z-index: 46; margin: 10px 0 12px; }
+.work-off .line-fold, .do-now { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; text-align: left; font: inherit; color: var(--text); cursor: pointer; }
+.work-off .line-fold { margin: -11px -14px; width: calc(100% + 28px); padding: 11px 14px; border: 0; background: none; font-weight: 400; font-size: 13px; line-height: 1.45; }
+.line-fold > span:first-child, .do-now > span:first-child { min-width: 0; }
+.line-fold strong { font-weight: 600; font-size: 14px; }
+.line-fold .offer-sub, .do-now .offer-sub { display: block; }
+.line-fold-mark { flex-shrink: 0; font-size: 20px; line-height: 1; color: var(--muted); }
+.line-fold[aria-expanded="true"] .line-fold-mark { transform: rotate(90deg); }
+.line-body { margin-top: 12px; }
+.line-item { padding: 10px 0; border-top: 1px solid var(--border); font-size: 14px; }
+.work-off .line-main { border: 0; background: var(--forest); color: var(--green-light); font-weight: 700; }
+/* What the day's own schedule says is next: the line when nothing is asking. */
+.do-now { position: relative; z-index: 46; margin: 10px 0 12px; padding: 11px 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--card, white); line-height: 1.35; }
+.do-now small { display: block; font-size: 12px; color: var(--muted); }
+.do-now strong { display: block; font-size: 15px; font-weight: 650; }
+/* A timer is running: this is its display. */
+.do-now.timing { border: 0; color: #fff; }
+.do-now.timing :is(small, .offer-sub, .line-fold-mark) { color: #fff; }
+/* One card about a dose at a time: the one you just unticked is asked first. */
+.content:has([data-testid="med-unticked"]) [data-testid="med-due"] { display: none; }

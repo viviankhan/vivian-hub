@@ -7,6 +7,7 @@
 // takes the unchecked ones off today. Undo puts it all back.
 //
 // Builds its own copy of the app (into dist-offwork/) pointed at the stand-in.
+import { openLine, seeLine } from './_offers.mjs'
 import { chromium } from 'playwright'
 import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
@@ -172,14 +173,14 @@ const startOf = async (page, id) => { const r = page.locator(`[data-task-row="${
 
 console.log('\n— 4:30 PM, still working hours —')
 let { ctx, page } = await openAt(new Date(2026, 11, 3, 16, 30))
-ok('no card yet', await page.getByTestId('off-work').count() === 0)
+ok('no card yet', await (await seeLine(page, 'off-work')).count() === 0)
 ok('walk is on the timeline at 6:30', await startOf(page, 'r-walk') === 18 * 60 + 30, await startOf(page, 'r-walk'))
 ok('the After Work block is on the day, 5:45 – 10:00 PM', await page.getByText(/5:45\s*[–-]\s*10:00 PM/).count() > 0)
 await ctx.close()
 
 console.log('\n— 6:10 PM, still at work —')
 ;({ ctx, page } = await openAt(new Date(2026, 11, 3, 18, 10)))
-const card = page.getByTestId('off-work')
+const card = await openLine(page, 'off-work', 3000)
 ok('the card is up', await card.count() === 1)
 ok('it asks "Left work?" and shows your evening', /Left work\?/.test((await card.count()) ? await card.innerText() : '') && /your evening from/.test(await card.innerText().catch(() => '')))
 const items = await page.getByTestId('off-work-item').evaluateAll(els => els.map(e => e.dataset.id))
@@ -212,28 +213,29 @@ if (await page.getByRole('button', { name: 'Undo' }).count()) {
   ok('undo: After Work back at 5:45', await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_timeshift_2026-12-03') || '{}')['r-afterwork']) == null,
     JSON.stringify(await page.evaluate(() => localStorage.getItem('vivian_timeshift_2026-12-03'))))
   ok('undo: the call is back on today', table('commitments').find(c => c.id === 'c-call')?.date === '2026-12-03')
-  ok('undo: the card is back (still at work)', await page.getByTestId('off-work').count() === 1)
+  ok('undo: the card is back (still at work)', await (await openLine(page, 'off-work', 3000)).count() === 1)
   await page.getByTestId('off-work-start').click(); await page.waitForTimeout(1500)
 }
 await page.reload(); await page.waitForTimeout(2500)
-ok('after a reload: no card (After Work already started)', await page.getByTestId('off-work').count() === 0)
+ok('after a reload: no card (After Work already started)', await (await seeLine(page, 'off-work')).count() === 0)
 ok('after a reload: walk still at 6:10', await startOf(page, 'r-walk') === 18 * 60 + 10, await startOf(page, 'r-walk'))
 await ctx.close()
 
 console.log('\n— "Not yet" —')
 ;({ ctx, page } = await openAt(new Date(2026, 11, 3, 18, 10)))
-ok('the card asks "Left work?"', /Left work\?/.test(await page.getByTestId('off-work').innerText()))
+ok('the card asks "Left work?"', /Left work\?/.test(await (await openLine(page, 'off-work', 3000)).innerText()))
 ok('plans with friends show as staying, with nothing to untick', (await page.getByTestId('off-work-pinned').count()) > 0 && /stays/.test(await page.getByTestId('off-work-pinned').first().innerText()))
 await page.getByTestId('off-work-not-yet').click(); await page.waitForTimeout(600)
 ok('the card goes away', await page.getByTestId('off-work').count() === 0)
 ok('walk is back at 6:30', await startOf(page, 'r-walk') === 18 * 60 + 30, await startOf(page, 'r-walk'))
 await page.clock.runFor(31 * 60 * 1000); await page.waitForTimeout(1500)
-ok('half an hour later it asks again', await page.getByTestId('off-work').count() === 1)
+ok('half an hour later it asks again', await (await seeLine(page, 'off-work', 3000)).count() === 1)
 await ctx.close()
 
 console.log('\n— left Guggenheim at 6:40, opened Bloom at 7:05 —')
 ;({ ctx, page } = await openAt(new Date(2026, 11, 3, 19, 5), { leftAt: [18, 40], bus: true }))
-ok('the card is up', await page.getByTestId('off-work').count() === 1)
+ok('the card is up', await (await openLine(page, 'off-work', 3000)).count() === 1)
+ok('when you left is recorded, so it isn’t asked', !/Left work\?|I’ve left/.test(await page.getByTestId('off-work').innerText()), await page.getByTestId('off-work').innerText())
 ok('it starts from when you left, 6:40', /from 6:40 PM/.test(await page.getByTestId('off-work').innerText()), await page.getByTestId('off-work').innerText())
 await page.getByTestId('off-work-start').click(); await page.waitForTimeout(1500)
 ok('the bus starts when you left, 6:40', await startOf(page, 'r-bus') === 18 * 60 + 40, await startOf(page, 'r-bus'))
@@ -242,6 +244,7 @@ await ctx.close()
 
 console.log('\n— unchecked on the phone, gone on the computer too —')
 ;({ ctx, page } = await openAt(new Date(2026, 11, 3, 18, 10)))
+await openLine(page, 'off-work', 3000)
 await page.locator('[data-testid="off-work-item"][data-id="r-shower"]').click(); await page.waitForTimeout(150)
 await page.getByTestId('off-work-start').click(); await page.waitForTimeout(2000)
 ok('phone: shower is off today', await startOf(page, 'r-shower') === null, await startOf(page, 'r-shower'))
@@ -249,6 +252,7 @@ const saved = table('kv_store').find(r => r.key === 'day_moves')?.value?.['2026-
 ok('it is saved to your account with the day', (saved?.removed || []).includes('r-shower'), JSON.stringify(saved))
 const other = await openAt(new Date(2026, 11, 3, 18, 12), null, { keep: true })
 ok('computer: shower is not on the timeline', await startOf(other.page, 'r-shower') === null, await startOf(other.page, 'r-shower'))
+await openLine(other.page, 'off-work')
 const otherItems = await other.page.getByTestId('off-work-item').evaluateAll(els => els.map(e => e.dataset.id))
 ok('computer: nor waiting in an off-work card', !otherItems.includes('r-shower'), JSON.stringify(otherItems))
 ok('computer: walk is where the phone put it, 6:10', await startOf(other.page, 'r-walk') === 18 * 60 + 10, await startOf(other.page, 'r-walk'))

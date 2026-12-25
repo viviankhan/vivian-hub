@@ -8,6 +8,7 @@
 // A 9 AM clinic shift with no place, seen at Mayo the last two mornings, is
 // offered Mayo as its place.
 
+import { openLine, seeLine } from './_offers.mjs'
 import { openView } from './insightsView.mjs'
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
@@ -63,7 +64,7 @@ await page.evaluate(() => {
 await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1800)
 
 console.log('\n— seen at home during the lab meeting → inbox —')
-const inbox = page.getByTestId('inbox-card')
+const inbox = await openLine(page, 'inbox-card')
 ok('the inbox shows the lab meeting', await inbox.isVisible() && /Weyand lab meeting/.test(await inbox.innerText()), await inbox.innerText().catch(() => ''))
 ok('and says where you were', /you were at Home/.test(await inbox.innerText()))
 ok('it is off today’s schedule', (await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_recurring_exceptions') || '{}')))['r-lab:2026-11-06'] === true
@@ -71,7 +72,7 @@ ok('it is off today’s schedule', (await page.evaluate(() => JSON.parse(localSt
   await page.evaluate(() => localStorage.getItem('vivian_recurring_exceptions')))
 
 console.log('\n— no sighting for the gym → asked —')
-const sheet = page.getByTestId('did-you-do')
+const sheet = await seeLine(page, 'did-you-do')
 ok('"Did you do Gym session?"', await sheet.isVisible() && /Did you do Gym session\?/.test(await sheet.innerText()), await sheet.innerText().catch(() => ''))
 // "It didn't happen" records that and keeps it out of the inbox; Undo asks again.
 await page.getByTestId('did-didnt').click(); await page.waitForTimeout(600)
@@ -81,11 +82,11 @@ ok('and nothing new in the inbox', (await page.getByTestId('inbox-item').count()
 ok('and the sheet is gone', !(await sheet.isVisible()))
 ok('and no second question about it', !/Gym session/.test(await page.locator('[data-offer=miss]').innerText({ timeout: 500 }).catch(() => '')))
 await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1800)
-ok('it isn’t asked again after a reload', !(await sheet.isVisible()))
+ok('it isn’t asked again after a reload', !(await (await seeLine(page, 'did-you-do')).isVisible()))
 await page.evaluate(() => { for (const k of ['day_notes','vivian_day_notes']) if (localStorage.getItem(k)) localStorage.removeItem(k)
   for (const k of Object.keys(localStorage)) if (/missed_inbox/.test(k)) { const v = JSON.parse(localStorage.getItem(k)); for (const d of Object.keys(v.decided || {})) if (v.decided[d] === 'not-done') delete v.decided[d]; localStorage.setItem(k, JSON.stringify(v)) } })
 await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1800)
-await page.getByTestId('did-no').click(); await page.waitForTimeout(600)
+await seeLine(page, 'did-no'); await page.getByTestId('did-no').click(); await page.waitForTimeout(600); await openLine(page, 'inbox-card')
 ok('no → it joins the inbox', (await page.getByTestId('inbox-item').count()) === 2)
 ok('the sheet is gone', !(await sheet.isVisible()))
 
@@ -107,6 +108,7 @@ ok('and keeps its duration', meta['r-shift']?.durationMins === 120)
 
 console.log('\n— from the inbox —')
 await page.locator('.nav-btn', { hasText: 'Today' }).first().dispatchEvent('click'); await page.waitForTimeout(800)
+await openLine(page, 'inbox-card')
 const item = (title) => page.getByTestId('inbox-item').filter({ hasText: title })
 await item('Weyand lab meeting').getByTestId('inbox-today').click(); await page.waitForTimeout(600)
 const commits = await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_commitments') || '[]'))
@@ -120,8 +122,8 @@ ok('the inbox is empty', !(await page.getByTestId('inbox-card').isVisible()))
 
 console.log('\n— nothing asked twice —')
 await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
-ok('no sheet after a reload', !(await page.getByTestId('did-you-do').isVisible()))
-ok('no inbox after a reload', !(await page.getByTestId('inbox-card').isVisible()))
+ok('no sheet after a reload', !(await (await seeLine(page, 'did-you-do')).isVisible()))
+ok('no inbox after a reload', !(await (await seeLine(page, 'inbox-card')).isVisible()))
 const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
 ok('no sideways scroll', wide <= 0, `${wide}px`)
 

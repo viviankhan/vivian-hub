@@ -1,5 +1,6 @@
 // Tasks Bloom cut from today to catch up (slept in, something fixed ahead)
 // wait in Inbox tasks with a way back (lib/inboxTasks.js, Today.jsx).
+import { seeLine } from './_offers.mjs'
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
 import http from 'node:http'
@@ -35,7 +36,7 @@ await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
 for (let i = 0; i < 6 && await page.locator('.mind-scrim:not([data-testid])').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').last().click(); await page.waitForTimeout(400) }
 
 const walkStart = await page.locator('[data-task-row="r-walk"]').first().getAttribute('data-start-mins').catch(() => 'none')
-ok('waking at 8:20 cuts Walk Prince to catch up', await page.getByTestId('cut-behind').count() === 1 && /Walk Prince/.test(await page.getByTestId('cut-behind').textContent()), 'walk row at ' + walkStart)
+ok('waking at 8:20 cuts Walk Prince to catch up', await (await seeLine(page, 'cut-behind')).count() === 1 && /Walk Prince/.test(await page.getByTestId('cut-behind').textContent()), 'walk row at ' + walkStart)
 // The inbox list is shown on the Thoughts page; open it there.
 await page.locator('button:visible', { hasText: /^Thoughts$/ }).first().click(); await page.waitForTimeout(800)
 const panel = page.getByTestId('inbox-tasks-panel')

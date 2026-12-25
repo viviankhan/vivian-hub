@@ -9,7 +9,7 @@
 // replaces Bloom's guess.
 
 import { openInsights, openView } from './insightsView.mjs'
-import { openOffer, offered } from './_offers.mjs'
+import { openOffer, offered, openLine, seeLine } from './_offers.mjs'
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
 import http from 'node:http'
@@ -107,8 +107,9 @@ console.log('\n— the late night, then what was missed —')
 {
   const { ctx, page } = await open()
   ok('nothing opens over the day by itself (ChatGPT, comms #56)', !(await page.locator('.mind-scrim').isVisible()))
-  ok('one quiet line instead', await page.locator('[data-offer]').count() === 1 && /It looks like you were awake for part of last night\. Want to add a note\?/.test(await page.locator('[data-offer]').innerText()), await page.locator('[data-offer]').allInnerTexts())
+  ok('one quiet line instead, the morning greeting first', await page.locator('[data-offer]').count() === 1 && await page.getByTestId('morning-affirmation').isVisible(), await page.locator('[data-offer]').allInnerTexts())
   await shot(page, '2-quiet-line')
+  ok('the late night waits under Things to check', await offered(page, 'night') && /It looks like you were awake for part of last night\. Want to add a note\?/.test(await page.locator('[data-offer=night]').innerText()), await page.locator('[data-offer]').allInnerTexts())
   // The same after anything that isn't a tap on it.
   const covered = async () => (await page.locator('.mind-scrim').count()) > 0
   const after = {}
@@ -273,10 +274,10 @@ console.log('\n— a task a shift took off today can be put back —')
   await page.evaluate(() => localStorage.setItem('vivian_deleted_2026-12-07', JSON.stringify(['r-mcat'])))
   await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(1500)
   for (let i = 0; i < 4 && await page.locator('.mind-scrim').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').first().click(); await page.waitForTimeout(300) }
-  const hid = page.getByTestId('hidden-here')
+  const hid = await seeLine(page, 'hidden-here')
   ok('it is listed as taken off today, by name', await hid.isVisible() && /1 taken off today/.test(await hid.innerText()) && /MCAT practice/.test(await hid.innerText()), await hid.innerText().catch(() => 'none'))
   ok('and is not on the timeline', (await page.locator('[data-task-row], .task-row, body').first().innerText()).split('MCAT practice').length <= 3)
-  await hid.locator('summary').click(); await hid.getByTestId('put-back').click(); await page.waitForTimeout(500)
+  await openLine(page, 'hidden-here'); await hid.getByTestId('put-back').click(); await page.waitForTimeout(500)
   ok('Put back returns it to the day', !(await hid.isVisible()) && JSON.parse(await page.evaluate(() => localStorage.getItem('vivian_deleted_2026-12-07'))).length === 0 && /MCAT practice/.test(await page.locator('body').innerText()))
   await ctx.close()
 }

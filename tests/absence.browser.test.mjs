@@ -9,6 +9,7 @@
 //
 // Sits alongside browser.test.mjs / dayrail.browser.test.mjs and serves the
 // same built app; run them all with `npm run test:browser`.
+import { seeLine } from './_offers.mjs'
 import { chromium } from 'playwright'
 import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
@@ -87,13 +88,14 @@ const arriveAfter = async (hoursAgo, rules = null, cs = COMMITMENTS) => {
 
 console.log('\n— coming back after two days —')
 const { ctx, page } = await arriveAfter(50)
-await page.waitForSelector('.rail-nudge', { timeout: 15000 })
-const said = (await page.locator('.rail-nudge-say').innerText()).trim()
-ok('the blob says it has not seen you', /haven.t seen you since/i.test(said), said)
+await seeLine(page, 'away-ask', 15000)
+const said = (await page.getByTestId('away-ask').locator('p').first().innerText()).trim()
+ok('Bloom says it has not seen you', /haven.t seen you since/i.test(said), said)
 ok('and says how long that was, in waking hours', /\d+\s*(d|h)\b/i.test(said), said)
 
 console.log('\n— filling the stretch in —')
-await page.click('.rail-nudge-yes')
+ok('the catch-up sheet waits for the tap', await page.locator('.rail-gap').count() === 0)
+await page.getByTestId('away-fill').click()
 await page.waitForSelector('.rail-gap', { timeout: 5000 })
 const spanText = (await page.locator('.rail-gap').innerText()).replace(/\s+/g, ' ').trim()
 ok('the sheet states the span before writing anything', /→ now/.test(spanText), spanText)
@@ -166,7 +168,7 @@ ok('the absence is remembered as handled', !!stored.presence.handled, JSON.strin
 await page.reload({ waitUntil: 'networkidle' })
 await page.waitForSelector('.rail-blob', { timeout: 15000 })
 await page.waitForTimeout(1200)
-eq('so coming back again asks nothing', await page.locator('.rail-nudge').count(), 0)
+eq('so coming back again asks nothing', await (await seeLine(page, 'away-ask')).count(), 0)
 ok('while the stretch it wrote is still on the rail',
   (await page.locator('.rail-mood').count()) > 0)
 
@@ -186,14 +188,13 @@ const night = await arriveAfter(9, {
   askConditions: true, maxDays: 14,
 })
 await night.page.waitForTimeout(1800)
-eq('nine hours inside the night window is not an absence', await night.page.locator('.rail-nudge').count(), 0)
+eq('nine hours inside the night window is not an absence', await (await seeLine(night.page, 'away-ask')).count(), 0)
 // …and the same nine hours, with the night switched off, is.
 const counted = await arriveAfter(9, {
   enabled: true, hours: 8, skipSleep: false,
   sleepStart: '22:00', sleepEnd: '08:00', askConditions: true, maxDays: 14,
 })
-await counted.page.waitForSelector('.rail-nudge', { timeout: 15000 })
-eq('the very same gap, counting nights, is', await counted.page.locator('.rail-nudge').count(), 1)
+eq('the very same gap, counting nights, is', await (await seeLine(counted.page, 'away-ask', 15000)).count(), 1)
 await night.ctx.close()
 
 // The rule is the "condition" the whole feature hangs on, so it has to be
@@ -237,7 +238,7 @@ const hand = await arriveAfter(1, null, [
   { id: 'h4', text: 'Call mum', date: past(2), cat: 'home', done: true, time: '19:00', durationMins: 20 },
 ])
 await hand.page.waitForTimeout(1200)
-eq('an hour away raises no question of its own', await hand.page.locator('.rail-nudge').count(), 0)
+eq('an hour away raises no question of its own', await (await seeLine(hand.page, 'away-ask')).count(), 0)
 await hand.page.click('.rail-blob-btn')
 await hand.page.waitForTimeout(400)
 await hand.page.click('.rail-bub-streak')
