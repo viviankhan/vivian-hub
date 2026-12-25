@@ -1,6 +1,6 @@
 // A food photo from the tap to the log, against a stand-in server. Synthetic
 // drawn pictures, a made-up account and made-up places; nothing leaves the machine.
-import { openBlobMenu, tapLogFood, moreHasNoFood } from './_blobMenu.mjs'
+import { openBlobMenu, tapLogFood, tapPhoto, moreHasNoFood } from './_blobMenu.mjs'
 import { chromium } from 'playwright'
 import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
@@ -166,7 +166,10 @@ async function plate(page, { takenAt = null, gps = false, tint = '#C98B4A' } = {
     ;[[300, 10], [340, 20]].forEach(([o, g]) => [g, 0, 0].forEach((v, i) => { u32(o + i * 8, v); u32(o + i * 8 + 4, 1) })) }
   return Buffer.concat([jpg.subarray(0, 2), b, jpg.subarray(2)])
 }
-const camera = tapLogFood
+// Log food, then its photo button: the phone's own picker comes from that tap.
+const camera = async (page) => { await tapLogFood(page); return tapPhoto(page) }
+const sheetOf = (page) => page.getByRole('dialog', { name:'Log food', exact:true })
+const more = (page) => page.getByTestId('food-more').getByText('More', { exact:true }).click()
 // What's wrong with where the blob's words are, if anything.
 const sayFits = (page) => page.evaluate(() => {
   const s = document.querySelector('.rail-say').getBoundingClientRect(), out = []
@@ -177,11 +180,8 @@ const sayFits = (page) => page.evaluate(() => {
   }
   return out
 })
-// Through "Choose photo", as from the camera roll.
 async function choose(page, buffer, name = 'IMG_PRIVATE_NAME.jpg') {
-  await camera(page)
-  const [c] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name:'Choose photo', exact:true }).click()])
-  await c.setFiles({ name, mimeType:'image/jpeg', buffer })
+  await (await camera(page)).setFiles({ name, mimeType:'image/jpeg', buffer })
 }
 const entries = async (page) => { await page.clock.runFor(300); await page.waitForTimeout(350); return Object.values(readFoodEntries(table('kv_store').find(r => r.key === 'wellness_food_intake')?.value)) }
 const state = (page, s) => page.locator(`[data-testid="food-card"][data-state="${s}"]`).waitFor()
@@ -192,28 +192,29 @@ const part = async (name, group, fn) => { if (only.length && !only.includes(grou
 await part('the choice comes first', 'a', async () => {
   const { ctx, page, card } = await open()
   const c = await camera(page)
-  ok('Log food opens the camera in one tap', await page.locator('#food-photo-input').getAttribute('capture') === 'environment')
+  ok('the photo button opens the phone’s own picker, camera and library both', await page.locator('#food-photo-input').evaluate(e => e.accept === 'image/*' && !e.hasAttribute('capture')))
   await c.setFiles({ name:'IMG_PRIVATE_NAME.jpg', mimeType:'image/jpeg', buffer:await plate(page, { takenAt:NOW, gps:true }) })
   const ask = page.getByRole('dialog', { name:'Photo recognition' }); await ask.waitFor()
   ok('nothing is sent or saved before you choose', sent.length === 0 && (await entries(page)).length === 0)
   await page.clock.runFor(1500); await shot(page, 'consent')
   ok('nothing lies over the two choices', await ask.getByRole('button').evaluateAll(bs => bs.every(b => { const r = b.getBoundingClientRect(); return [.1, .5, .9].every(k => b.contains(document.elementFromPoint(r.x + r.width * k, r.y + r.height / 2))) })))
   await ask.getByRole('button', { name:'Log without AI', exact:true }).click()
-  await state(page, 'unread')
-  ok('without AI: the photo is kept and nothing is sent', sent.length === 0 && /Food photo saved/.test(await card.innerText()) && !/couldn’t/.test(await card.innerText()), await card.innerText())
-  let e = (await entries(page))[0]
-  ok('and it isn’t counted as a meal', e.eatenAt === null && e.foodNameMissing)
+  const sheet = sheetOf(page); await sheet.getByRole('button', { name:'Change photo' }).waitFor()
+  ok('without AI: the photo is on the sheet, at its own time, and nothing is sent', sent.length === 0 && /1:12 PM/.test(await page.getByTestId('food-when').innerText()), await sheet.innerText())
+  ok('and nothing is saved, so it isn’t counted as a meal', (await entries(page)).length === 0)
   ok('the no isn’t kept', await page.evaluate(() => !Object.keys(localStorage).some(k => k.startsWith('bloom_food_ai'))))
-  await card.getByRole('button', { name:'Add a name', exact:true }).click()
-  const sheet = page.getByRole('dialog', { name:'Change food entry' })
-  await sheet.getByLabel('Food', { exact:true }).fill('Toast'); await sheet.getByRole('button', { name:'Save, not eaten', exact:true }).click()
-  await state(page, 'ask'); e = (await entries(page))[0]
-  ok('a name alone doesn’t count it', e.food === 'Toast' && e.eatenAt === null)
-  await card.getByRole('button', { name:'Yes', exact:true }).click()
-  await state(page, 'eaten'); e = (await entries(page))[0]
-  ok('named by you, it’s logged at the photo’s time', e.food === 'Toast' && new Date(e.eatenAt).getHours() === 13 && sent.length === 0, JSON.stringify(e))
-  await card.getByRole('button', { name:'Undo', exact:true }).click(); await card.waitFor({ state:'detached' })
-  ok('Undo takes it out', (await entries(page)).length === 0)
+  await sheet.getByLabel('Food', { exact:true }).fill('Toast'); await more(page); await sheet.getByLabel('How much').selectOption('later')
+  await sheet.getByRole('button', { name:'Save', exact:true }).click(); await sheet.waitFor({ state:'detached' })
+  let e = (await entries(page))[0]
+  ok('kept as not eaten yet, it doesn’t count', e.food === 'Toast' && e.eatenAt === null)
+  await tapLogFood(page); await more(page); await sheet.getByText('Earlier food', { exact:true }).click(); await sheet.getByRole('button', { name:/^Toast.*not confirmed/ }).click()
+  await sheet.getByRole('button', { name:'Save as eaten', exact:true }).click(); await sheet.waitFor({ state:'detached' }); e = (await entries(page))[0]
+  ok('saved as eaten later, it’s logged at the photo’s time', e.food === 'Toast' && new Date(e.eatenAt).getHours() === 13 && sent.length === 0, JSON.stringify(e))
+  const undo = () => page.getByTestId('undo-toast').getByRole('button', { name:'Undo', exact:true }).click()
+  await undo(); ok('Undo makes it not eaten again', (await entries(page))[0].eatenAt === null)
+  await tapLogFood(page); await more(page); await sheet.getByText('Earlier food', { exact:true }).click(); await sheet.getByRole('button', { name:/^Toast/ }).click()
+  await more(page); await sheet.getByRole('button', { name:'Delete this entry' }).click(); await sheet.waitFor({ state:'detached' })
+  ok('Delete takes it out', (await entries(page)).length === 0)
   await (await camera(page)).setFiles({ name:'IMG_PRIVATE_NAME.jpg', mimeType:'image/jpeg', buffer:await plate(page, { takenAt:NOW, gps:true }) })
   await page.getByRole('button', { name:'Use photo recognition', exact:true }).click(); await state(page, 'eaten')
   ok('one copy is sent', sent.length === 1)
@@ -247,26 +248,26 @@ await part('a clear meal', 'b', async () => {
   ok('one entry, marked as worked out', e.length === 1 && e[0].inferred && e[0].slot === 'lunch' && !e[0].amount && e[0].servings === null, JSON.stringify(e))
   await card.getByRole('button', { name:'Close' }).click()
   await choose(page, await plate(page, { takenAt:NOW }))
-  await card.getByText('Already in your food log').waitFor()
-  ok('the same photo again is the same entry, and isn’t sent again', (await entries(page)).length === 1 && sent.length === 1 && await card.getByRole('button', { name:'Undo' }).count() === 0)
-  await card.getByRole('button', { name:'Change', exact:true }).click()
-  const sheet = page.getByRole('dialog', { name:'Change food entry' })
-  await sheet.getByText('Nutrition estimate').click()
-  ok('the range is behind a tap, and doesn’t claim you ate it all', await sheet.getByText('Estimated for the pictured portion: 600–850 kcal').isVisible() && await sheet.getByText('Amount eaten isn’t known').isVisible())
-  await sheet.getByLabel('Food', { exact:true }).fill('Burrito bowl'); await sheet.getByLabel('Amount eaten').selectOption('half'); await sheet.getByRole('button', { name:'Save', exact:true }).click()
-  await card.getByText('Burrito bowl').waitFor(); const f = (await entries(page))[0]
+  const sheet = sheetOf(page)
+  await sheet.getByText('Already in your food log').waitFor()
+  ok('the same photo again is the same entry, and isn’t sent again', (await entries(page)).length === 1 && sent.length === 1 && await sheet.getByLabel('Food', { exact:true }).inputValue() === 'Chicken rice bowl')
+  const range = sheet.getByText('Estimated for the pictured portion: 600–850 kcal. Amount eaten isn’t known.'), hidden = !await range.isVisible()
+  await more(page)
+  ok('the range is behind a tap, and doesn’t claim you ate it all', hidden && await range.isVisible())
+  await sheet.getByLabel('Food', { exact:true }).fill('Burrito bowl'); await sheet.getByLabel('How much').selectOption('half'); await sheet.getByRole('button', { name:'Save', exact:true }).click()
+  await sheet.waitFor({ state:'detached' }); const f = (await entries(page))[0]
   ok('a correction changes only that', f.food === 'Burrito bowl' && f.amount === 'half' && f.eatenAt === e[0].eatenAt && f.slot === 'lunch' && f.checked.join() === 'food,amount' && f.id === e[0].id, JSON.stringify(f))
-  await card.getByRole('button', { name:'Close' }).click()
   await choose(page, await plate(page, { takenAt:at(9, 12, 30), tint:'#A0522D' })); await state(page, 'eaten')
   const u = await card.innerText()
   ok('an older photo: its own day, its own place, your name for it', /Burrito bowl\s+Lunch · Dec 9, 12:30 PM · Test Cafe/.test(u), u)
   await card.getByRole('button', { name:'Undo', exact:true }).click(); await card.waitFor({ state:'detached' })
   ok('Undo takes out only that one', (await entries(page)).map(x => x.food).join() === 'Burrito bowl')
   await tapLogFood(page)
-  await page.getByText('Recent food entries', { exact:true }).click(); await page.getByRole('button', { name:/Burrito bowl/ }).click()
+  await more(page); await page.getByText('Earlier food', { exact:true }).click(); await page.getByRole('button', { name:/^Burrito bowl/ }).click()
   ok('it opens again from the list', await sheet.getByLabel('Food', { exact:true }).inputValue() === 'Burrito bowl')
-  await sheet.getByLabel('When').fill('2026-12-10T08:00'); 
-  ok('a new time moves the meal and the place with it', await sheet.getByLabel('Meal').inputValue() === 'breakfast' && await sheet.getByLabel('Where').inputValue() === '', await sheet.getByLabel('Meal').inputValue())
+  await more(page); const was = await sheet.getByLabel('Where').inputValue()
+  await page.getByTestId('food-when').click(); await sheet.getByLabel('Time', { exact:true }).fill('8:00 AM')
+  ok('a new time moves the meal and the place with it', await page.getByTestId('food-when').innerText() === 'Breakfast · 8:00 AM' && was === 'Test Cafe' && await sheet.getByLabel('Where').inputValue() === '', await page.getByTestId('food-when').innerText())
   await ctx.close()
 })
 await part('times that can’t be trusted', 'b', async () => {
@@ -308,9 +309,13 @@ await part('not clearly eaten', 'c', async () => {
   const before = (await entries(page)).length
   await choose(page, await plate(page, { takenAt:at(10, 13, 9), tint:'#0a0a0a' })); await state(page, 'ask'); await card.getByRole('button', { name:'Close' }).click()
   ok('closing the question keeps the photo, still not counted', (await entries(page)).filter(e => e.eatenAt === null && !e.answer).length === 1 && (await entries(page)).length === before + 1)
-  await choose(page, await plate(page, { takenAt:at(10, 13, 9), tint:'#0a0a0a' })); await state(page, 'ask')
+  await choose(page, await plate(page, { takenAt:at(10, 13, 9), tint:'#0a0a0a' })); await sheetOf(page).getByText('Already in your food log.').waitFor()
+  ok('the same photo again opens that entry, still not counted', await sheetOf(page).getByRole('button', { name:'Save as eaten', exact:true }).isVisible() && (await entries(page)).length === before + 1)
+  await more(page); await page.getByRole('button', { name:'Delete this entry' }).click(); await sheetOf(page).waitFor({ state:'detached' })
+  ok('Delete takes it out', (await entries(page)).length === before)
+  await choose(page, await plate(page, { takenAt:at(10, 13, 10), tint:'#0b0b0b' })); await state(page, 'ask')
   await card.getByRole('button', { name:'Remove photo', exact:true }).click(); await card.waitFor({ state:'detached' })
-  ok('Remove photo takes it out', (await entries(page)).length === before)
+  ok('Remove photo on the question takes it out', (await entries(page)).length === before)
   await ctx.close()
 })
 await part('no signal, and a reader that fails', 'c', async () => {
@@ -355,24 +360,35 @@ await part('beside what was already logged', 'd', async () => {
 })
 await part('recognition not available', 'd', async () => {
   const { ctx, page, card } = await open({ off:true })
-  const c = await camera(page), log = page.getByRole('dialog', { name:'Food log' })
-  await log.getByText(/Photo recognition isn’t available yet/).waitFor()
+  const c = await camera(page), sheet = sheetOf(page)
   await c.setFiles({ name:'a.jpg', mimeType:'image/jpeg', buffer:await plate(page, { takenAt:at(10, 12, 50) }) })
-  await state(page, 'unread')
-  ok('no choice is offered and nothing is sent', sent.length === 0 && await page.getByRole('dialog', { name:'Photo recognition' }).count() === 0 && (await entries(page))[0].eatenAt === null)
-  await shot(page, 'manual-1saved')
-  await card.getByRole('button', { name:'Add a name', exact:true }).click()
-  const sheet = page.getByRole('dialog', { name:'Change food entry' })
+  await sheet.getByText('Bloom can’t name food from a photo yet.').waitFor()
+  ok('no choice is offered, and nothing is sent or saved', sent.length === 0 && await page.getByRole('dialog', { name:'Photo recognition' }).count() === 0 && (await entries(page)).length === 0)
+  await shot(page, 'manual-1photo')
   await sheet.getByLabel('Food', { exact:true }).fill('Soup'); await page.clock.runFor(300); await shot(page, 'manual-2name')
-  await sheet.getByRole('button', { name:'Save as eaten', exact:true }).click(); await state(page, 'eaten')
+  await sheet.getByRole('button', { name:'Save as eaten', exact:true }).click(); await sheet.waitFor({ state:'detached' })
   const e = (await entries(page))[0]
   ok('typed and saved as eaten, at the photo’s own time and place', e.food === 'Soup' && e.eatenAt === at(10, 12, 50).getTime() && e.slot === 'lunch' && e.place === 'Test Cafe', JSON.stringify(e))
+  ok('with no card on top of Undo', await card.count() === 0 && await page.getByTestId('undo-toast').getByRole('button', { name:'Undo' }).isVisible())
   await shot(page, 'manual-3eaten')
-  await page.clock.runFor(40000); ok('the card is still there at 40 seconds', await card.count() === 1)
-  await page.clock.runFor(7000); ok('and goes by itself after 45', await card.count() === 0)
+  // A photo close to an "I ate" of another meal is asked about, never joined by itself.
+  const bare = { id:'food-ate-1', food:'Snack', foodNameMissing:true, slot:'snack', recordedAt:1, updatedAt:at(10, 11, 40).getTime(), photoAt:null, photoSource:null, eatenAt:at(10, 11, 40).getTime(), servings:null, labelKcal:null, servingSize:'', labelSource:null }
   await ctx.close()
+  const data = seed(); data.kv_store.push({ user_id:UID, key:'wellness_food_intake', value:{ [bare.id]:JSON.stringify(bare) } })
+  const n = await open({ off:true, data })
+  await choose(n.page, await plate(n.page, { takenAt:at(10, 11, 50) })); await sheetOf(n.page).getByRole('button', { name:'Change photo' }).waitFor()
+  await sheetOf(n.page).getByRole('button', { name:'Save as eaten', exact:true }).click(); await state(n.page, 'same')
+  ok('near an “I ate” it asks if it’s the same meal, and counts once meanwhile', (await entries(n.page)).filter(x => x.eatenAt !== null).length === 1)
+  await n.card.getByRole('button', { name:'Same meal', exact:true }).click(); await state(n.page, 'eaten')
+  const j = await entries(n.page); ok('Same meal: one entry, with the photo', j.length === 1 && j[0].id === bare.id && !!j[0].guess, JSON.stringify(j))
+  await n.ctx.close()
+  const c45 = await open({ yes:true })
+  await choose(c45.page, await plate(c45.page, { takenAt:NOW })); await state(c45.page, 'eaten')
+  await c45.page.clock.runFor(40000); ok('a finished card is still there at 40 seconds', await c45.card.count() === 1)
+  await c45.page.clock.runFor(7000); ok('and goes by itself after 45', await c45.card.count() === 0)
+  await c45.ctx.close()
   const s = await open({ off:true, yes:true })
-  await choose(s.page, await plate(s.page, { takenAt:at(10, 12, 50) })); await s.page.locator('[data-testid="food-card"][data-state="unread"]').waitFor()
+  await choose(s.page, await plate(s.page, { takenAt:at(10, 12, 50) })); await sheetOf(s.page).getByRole('button', { name:'Change photo' }).waitFor()
   ok('an earlier yes sends nothing while it’s off', sent.length === 0)
   await s.ctx.close()
 })
@@ -399,7 +415,8 @@ for (const [i, width] of [320, 390, 430].entries()) for (const scheme of i === 1
     const bad = await page.evaluate(() => {
       const box = document.querySelector('.food-sheet, .food-consent, .food-card'), out = []
       for (const b of box.querySelectorAll('button, summary, .food-rows input, .food-rows select')) {
-        b.scrollIntoView({ block:'nearest' }); const r = b.getBoundingClientRect()
+        if (!b.checkVisibility({ contentVisibilityAuto:true })) continue
+        b.scrollIntoView({ block:'nearest' }); const r = (b.type === 'checkbox' ? b.closest('label') : b).getBoundingClientRect()
         if (r.height < 43.5 || r.width < 43.5) out.push(`${b.textContent || b.type} ${r.width}x${r.height}`)
         const n = document.querySelector('.bloom-undo-toast')?.getBoundingClientRect()
         if (n && n.bottom > r.top && n.top < r.bottom && box.className.includes('food-card')) out.push('note over ' + b.textContent)
@@ -448,8 +465,8 @@ for (const [i, width] of [320, 390, 430].entries()) for (const scheme of i === 1
   await page.locator('.rail-film').click({ position:{ x:width - 10, y:10 } }); await page.locator('[data-daykey="2026-12-10"]').click()
   await choose(page, await plate(page, { takenAt:NOW })); await state(page, 'eaten'); await fits('the card'); await shot(page, `${tag}-1meal`)
   const img = await card.locator('img').boundingBox(); ok('a 56–64 px picture', img.width >= 56 && img.width <= 64 && img.height === img.width)
-  await card.getByRole('button', { name:'Change', exact:true }).click(); await page.getByText('Nutrition estimate').click(); await fits('Change'); await shot(page, `${tag}-2change`)
-  await page.getByRole('dialog', { name:'Change food entry' }).getByRole('button', { name:'Close' }).click()
+  await card.getByRole('button', { name:'Change', exact:true }).click(); await more(page); await fits('Change'); await shot(page, `${tag}-2change`)
+  await sheetOf(page).getByRole('button', { name:'Close' }).click()
   reader.reply = { ...BOWL, kind:'package', name:'Oat and honey granola bars with dark chocolate pieces' }
   await choose(page, await plate(page, { takenAt:at(10, 13, 1), tint:'#884422' })); await state(page, 'ask'); await fits('the question'); await shot(page, `${tag}-3ask`)
   await card.getByRole('button', { name:'Close' }).click()
@@ -459,7 +476,7 @@ for (const [i, width] of [320, 390, 430].entries()) for (const scheme of i === 1
   reader.status = 200; reader.reply = BOWL
   await choose(page, await plate(page, { takenAt:at(9, 12, 30), tint:'#A0522D' })); await state(page, 'eaten'); await shot(page, `${tag}-5older`)
   await card.getByRole('button', { name:'Close' }).click()
-  await camera(page); await page.getByRole('dialog', { name:'Food log' }).waitFor(); await page.clock.runFor(500); await shot(page, `${tag}-6log`)
+  await tapLogFood(page); await page.clock.runFor(500); await shot(page, `${tag}-6log`)
   await ctx.close()
 })
 ok('no page errors', errors.length === 0, errors.join(' | '))

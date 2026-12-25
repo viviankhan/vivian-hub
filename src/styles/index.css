@@ -2578,7 +2578,7 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .mind-card-line b { font-weight: 650; }
 .mind-caret { font-size: 10px; color: var(--muted); transition: transform .2s; }
 .mind-card-body { padding: 2px 14px 14px; }
-/* Looking after you (Mind.jsx EatSheet, EasierDaySheet, WeekCare) */
+/* Looking after you (Mind.jsx EasierDaySheet, WeekCare) */
 .care-list { margin: 6px 0 4px; display: grid; gap: 4px; }
 .care-row { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--text); padding: 7px 10px; border-radius: 10px; background: #fff; border: 1px solid var(--border); cursor: pointer; }
 .care-row.keep { cursor: default; background: transparent; }

@@ -3118,6 +3118,7 @@ export default function App() {
     setAside: (t, reason) => setAsideRef.current?.(t, reason),
     // A logged "Walk" takes the name you give your walks ("Walk Prince").
     renameTask: (id, text) => updateCommitment(id, { text }),
+    pushUndo,
   })
   // Custom-art uploads: the Art Studio mutates the in-memory override store
   // (lib/art.js) for an instant re-render, then hands us the whole map to sync.

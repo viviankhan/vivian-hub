@@ -51,18 +51,14 @@ export function bareJpeg(dataUrl) {
   throw new Error('Not a redrawn photo')
 }
 
-const JUST_NOW = 10 * 60000
 // → { id, facts, source, image }. The id comes from the file itself, so the
 // same photo added twice, or on another device, is the same entry.
-export async function openFoodPhoto(file, { camera = false, now = Date.now() } = {}) {
+export async function openFoodPhoto(file) {
   const bytes = await file.arrayBuffer()
   const facts = photoFacts(bytes)
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
   const id = 'food-photo-' + [...hash.slice(0, 10)].map(b => b.toString(16).padStart(2, '0')).join('')
-  // A computer ignores "use the camera" and offers old files, so it only
-  // counts as taken now when the file agrees.
-  const fresh = Math.abs(now - (file.lastModified || 0)) < JUST_NOW && (facts.takenAt == null || Math.abs(now - facts.takenAt) < JUST_NOW)
-  return { id, facts, source: camera && fresh ? 'camera' : 'import', image: bareJpeg(await compressPhoto(file)) }
+  return { id, facts, source: 'import', image: bareJpeg(await compressPhoto(file)) }
 }
 
 // What is on the photo, or null when it couldn't be read for any reason.

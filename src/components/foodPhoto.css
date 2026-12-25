@@ -1,4 +1,4 @@
-/* The food photo card, its Change sheet and the one-time choice. */
+/* Log food, the food photo card and the one-time choice. */
 .food-card {
   position: fixed; left: 50%; transform: translateX(-50%); z-index: 705;
   bottom: calc(92px + env(safe-area-inset-bottom)); width: min(420px, calc(100% - 24px)); box-sizing: border-box;
@@ -10,7 +10,7 @@
 .food-card-top { display: flex; align-items: flex-start; gap: 12px; }
 .food-card-top img, .food-thumb { width: 60px; height: 60px; flex: none; border-radius: 12px; object-fit: cover; background: var(--pearl, #F8F4F0); }
 .food-card-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding-top: 2px; }
-.food-card-words b, .food-sheet-name { font-size: 17px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
+.food-card-words b { font-size: 17px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
 .food-card-words > span { font-size: 14px; line-height: 1.35; color: #55646F; }
 .food-card-words small { font-size: 12.5px; line-height: 1.35; color: #5F6E79; }
 .food-part { white-space: nowrap; }
@@ -26,27 +26,62 @@
 .food-consent p { font-size: 16px; line-height: 1.5; margin: 0 44px 6px 0; }
 .food-consent a { color: #2C6E7F; }
 .food-consent .food-x { position: absolute; top: 12px; right: 12px; margin: 0; }
-.food-sheet-name { flex: 1; min-width: 0; align-self: center; }
-.food-rows { margin-top: 12px; background: #fff; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
-.food-rows label { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 14px; font: 400 15px/1.3 'DM Sans', sans-serif; }
-.food-rows label + label { border-top: 1px solid var(--border); }
-.food-rows label > span { flex: none; color: #55646F; }
-.food-rows input, .food-rows select { flex: 1; min-width: 0; height: 50px; border: 0; background: none; color: var(--text); font: 500 16px/1.3 'DM Sans', sans-serif; text-align: right; text-align-last: right; padding: 0; }
-.food-rows label:focus-within { box-shadow: inset 0 0 0 2px #2F6F82; border-radius: 12px; }
+/* Log food (FoodLog.jsx). The title and Save stay put and the middle scrolls,
+   so Save is there with the keyboard up too. Nothing may be wider than the
+   sheet, and text is 16px or more so an iPhone doesn't zoom in on it. */
+.food-scrim { overscroll-behavior: contain; }
+.mind-sheet.food-sheet { display: flex; flex-direction: column; max-height: min(88dvh, calc(100% - 48px)); padding: 0; overflow: hidden; outline: none; cursor: auto; }
+.food-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 14px 8px 4px 18px; }
+.food-head .mind-title, .food-head .food-x { margin: 0; }
+.food-body { flex: 1 1 auto; min-width: 0; min-height: 0; padding: 4px 18px; overflow: hidden auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.food-body > fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.food-foot { flex: none; padding: 8px 18px calc(16px + env(safe-area-inset-bottom)); }
+.food-foot .food-btn { display: block; width: 100%; min-height: 50px; font-size: 16px; }
+.food-foot .food-btn:disabled { opacity: .6; }
+.food-what { display: flex; gap: 8px; }
+.food-what > input { flex: 1; min-width: 0; height: 52px; box-sizing: border-box; padding: 0 14px; border: 1px solid var(--border); border-radius: 14px; background: #fff; color: var(--text); font: 500 17px/1.3 'DM Sans', sans-serif; }
+.food-what > input:focus { outline: 2px solid #2F6F82; outline-offset: -1px; }
+.food-shoot { flex: none; width: 52px; height: 52px; padding: 0; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--border); border-radius: 14px; background: #fff; color: #2F6F82; cursor: pointer; }
+.food-shoot[aria-busy='true'] { opacity: .5; }
+.food-what img { width: 52px; height: 52px; object-fit: cover; border-radius: 14px; }
+.food-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 2px 0; font-size: 14px; line-height: 1.35; color: #55646F; }
+.food-note > span { min-width: 0; }
+.food-note button { flex: none; min-height: 44px; padding: 0 2px; margin: -8px 0; border: 0; background: none; color: #2C6E7F; font: 600 14px/1.2 'DM Sans', sans-serif; cursor: pointer; }
+.food-rows { margin-top: 10px; background: #fff; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.food-rows > label { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px; font: 400 15px/1.3 'DM Sans', sans-serif; }
+.food-rows > * + * { border-top: 1px solid var(--border) !important; }
+.food-rows > label > span, .food-time > span { flex: none; color: #55646F; }
+.food-rows input, .food-rows select { flex: 1; min-width: 0; max-width: 100%; box-sizing: border-box; height: 48px; border: 0; background: none; color: var(--text); font: 500 16px/1.3 'DM Sans', sans-serif; text-align: right; text-align-last: right; padding: 0; }
+.food-rows input[type='checkbox'] { flex: none; width: 24px; height: 24px; margin: 0 0 0 auto; accent-color: #2F6F82; }
+.food-rows > label:focus-within, .food-time:focus-within { box-shadow: inset 0 0 0 2px #2F6F82; border-radius: 12px; }
 .food-rows input:focus, .food-rows select:focus { outline: none; }
+.food-when { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 0 14px; border: 0; background: none; color: var(--text); font: 500 16px/1.3 'DM Sans', sans-serif; text-align: left; cursor: pointer; }
+.food-when:focus-visible { outline: 2px solid #2F6F82; outline-offset: -2px; border-radius: 12px; }
+.food-when::after { content: '›'; color: #55646F; font-size: 20px; }
+.food-when[aria-expanded='true']::after { transform: rotate(90deg); }
+/* The app's own time control, laid out in the row: its wheel opens under the
+   field instead of over what's below it, and its buttons are thumb-sized. */
+.food-time { position: relative; padding: 0 14px; }
+.food-time > span { position: absolute; left: 14px; top: 0; line-height: 48px; font: 400 15px/48px 'DM Sans', sans-serif; }
+.food-time input { padding: 0 38px 0 70px !important; }
+.food-time button[aria-label='Pick time'] { width: 44px !important; height: 44px !important; right: -10px !important; }
+.food-time > div > div { position: static !important; width: auto !important; min-width: 0 !important; margin-bottom: 12px; padding: 0 !important; border: 0 !important; box-shadow: none !important; }
+.food-time > div > div > button { min-height: 44px; font-size: 14px !important; }
+.food-past { display: block; width: 100%; min-height: 48px; padding: 8px 2px; border: 0; border-top: 1px solid var(--border); background: none; color: #55646F; font: 400 14px/1.35 'DM Sans', sans-serif; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.food-past span { display: block; }
+.food-past b { color: var(--text); font-weight: 600; }
 .food-more { margin-top: 6px; font-size: 14px; color: #55646F; }
 .food-more summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
 .food-more summary::after { content: '›'; margin-left: 8px; }
-.food-more[open] summary::after { transform: rotate(90deg); }
+.food-more details[open] > summary::after, .food-more[open] > summary::after { transform: rotate(90deg); }
 .food-more p { margin: 0 0 6px; line-height: 1.4; }
-.food-problem { color: #A12A2A; font-size: 14px; }
+.food-problem { margin: 0 0 8px; color: #A12A2A; font-size: 14px; }
 .food-switch { display: flex; justify-content: space-between; align-items: center; min-height: 52px; font: 600 16px/1.3 'DM Sans', sans-serif; }
 .food-switch input { width: 24px; height: 24px; accent-color: #2F6F82; }
-.food-photo-top { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 4px; }
 /* Today's round buttons and the blob step aside, and an
    Undo note sits above the card, or at the top while a sheet is open. */
 body:has(.food-card) :is(.today-fab, .today-fab-menu, .rail-blob) { visibility: hidden; pointer-events: none; }
 body:has(.food-card) .bloom-feedback-stack { bottom: calc(100px + env(safe-area-inset-bottom) + var(--food-card-h, 170px)); }
-body:has(.food-sheet, .food-consent, .food-photo-top) .bloom-feedback-stack { bottom: auto; top: calc(8px + env(safe-area-inset-top)); }
+body:has(.food-sheet, .food-consent) .bloom-feedback-stack { bottom: auto; top: calc(8px + env(safe-area-inset-top)); }
 @media (min-width: 769px) { .food-card { bottom: 24px; } body:has(.food-card) .bloom-feedback-stack { bottom: calc(32px + var(--food-card-h, 170px)); } }
 @media (max-width: 350px) { .food-btns[data-three] { grid-template-columns: 1fr 1fr; } .food-btns[data-three] > :last-child { grid-column: 1 / -1; } }

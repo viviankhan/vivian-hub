@@ -31,9 +31,9 @@ import { morningLine } from '../lib/morningWords.js'
 import { getWellnessMind, setWellnessMind } from '../lib/storage.js'
 import { dbGet, dbMergeSet, currentStorageUser } from '../lib/storage.js'
 import FoodLog from './FoodLog.jsx'
-import { useFoodPhoto } from './FoodPhoto.jsx'
-import { ateRecord, mealEvidenceFromFood, readFoodEntries, updateFoodEntry } from '../lib/foodIntake.js'
-import { sweepFoodPhotos } from '../lib/foodPhotoCache.js'
+import { SLOT_WORD, useFoodPhoto, whenWords } from './FoodPhoto.jsx'
+import { mealEvidenceFromFood, readFoodEntries, updateFoodEntry } from '../lib/foodIntake.js'
+import { removeFoodPhoto, sweepFoodPhotos, writeFoodPhoto } from '../lib/foodPhotoCache.js'
 import { getJournal } from '../lib/lifelog.js'
 import { linksFrom, breakAsk as findBreakAsk } from '../lib/moodLinks.js'
 import { getVisits as presenceVisits, PRESENCE_EVENT } from '../lib/presence.js'
@@ -101,12 +101,17 @@ export function useMindWatch({
   scheduledOn, planVer = null, placeStops = [], placeEvents = [],
   checkins = [], persistCheckins, effects = null, episodes = [], log = [],
   emotionPrefs = null, timeLogs = [], addTimeLog, markDone, markDidnt = null, askedElsewhere = null, persistEpisodes = null, addTask = null, openUntimedOn = null,
-  persistEffects = null, persistEmotionPrefs = null, game = null, persistGame = null, setAside = null, renameTask = null,
+  persistEffects = null, persistEmotionPrefs = null, game = null, persistGame = null, setAside = null, renameTask = null, pushUndo = null,
 }) {
   // ── The synced blob ──────────────────────────────────────────
   const [mind, setMind_] = useState(null)
   const [foods, setFoods] = useState(null)
+  // The Log food sheet: { editId | startId, photo, image, ask } while it's open,
+  // and what was started on it and not saved (components/FoodLog.jsx).
   const [foodOpen, setFoodOpen] = useState(null)
+  const foodDrafts = useRef({})
+  const foodsNow = useRef(null), episodesNow = useRef(null)
+  foodsNow.current = foods; episodesNow.current = episodes
   useEffect(() => {
     if (!ready) return
     let alive = true
@@ -140,7 +145,7 @@ export function useMindWatch({
   }
   // One photo in, one entry out (components/FoodPhoto.jsx).
   const foodFacts = useRef({})
-  const foodPhoto = useFoodPhoto({ foods, save: saveFoodChange, known: () => foodFacts.current })
+  const foodPhoto = useFoodPhoto({ foods, save: saveFoodChange, known: () => foodFacts.current, onChange: (record, image) => setFoodOpen({ editId: record.id, image }) })
   const foodTexts = useCallback(day => mealEvidenceFromFood(foods, at => dayKeyOf(at) === day), [foods])
 
   useEffect(() => {
@@ -959,6 +964,49 @@ export function useMindWatch({
       onNever={() => finishMood('done', [...bodyAsk.keys, `body:${today}:off`])} /> })
   }
 
+  // Putting one entry back as it was, or taking it out if it's new. `also`
+  // puts back what saving it had answered.
+  const foodUndo = (id, before, image, now_, also) => () => {
+    if ((foodsNow.current?.[id]?.updatedAt ?? null) !== (now_?.updatedAt ?? null)) return 'changed'
+    const owner = currentStorageUser(), mine = { allowed: () => owner === currentStorageUser() }
+    const back = before && { ...before, updatedAt: Math.max(Date.now(), (now_?.updatedAt || 0) + 1) }
+    saveFoodChange(id, back, now_?.updatedAt ?? null).then(saved => {
+      if (!saved) return
+      if (!back) removeFoodPhoto(owner, id, mine)
+      else if (image && back.photoAt != null) writeFoodPhoto(owner, id, back.photoAt, image, mine)
+    }).catch(() => {})
+    also?.()
+  }
+  const closeFood = () => { setFoodOpen(null); setOpenKey(k => k && /^care:/.test(k) ? null : k) }
+  const foodSheet = ({ ask = null, ...at }) => <FoodLog key={at.editId || at.startId || 'new'} {...at} ask={ask} entries={foods || {}} drafts={foodDrafts}
+    infer={foodPhoto.infer} nearAte={foodPhoto.ateNear} onClose={closeFood}
+    takePhoto={async (file, typed) => {
+      const got = await foodPhoto.take(file, { typed, onLogged: () => ask?.onAte(), onLocal: photo => setFoodOpen({ photo, ask }) })
+      if (!got) closeFood()
+      return got
+    }}
+    onSave={async (record, before, image) => {
+      const ate = record.eatenAt != null && dayKeyOf(record.eatenAt) === today
+      try { if (!await saveFoodChange(record.id, record, before?.updatedAt ?? null)) throw new Error('Write failed') }
+      catch (e) {
+        // The answer to "Have you eaten?" is kept in the short list, if it can't be in the log.
+        if (!ask || before || !ate || /another screen/.test(e?.message)) throw e
+        saveMind(m => ({ ...m, meals: addMeal(m.meals, { at: record.eatenAt, slot: record.slot, what: record.foodNameMissing ? '' : record.food }) }))
+        ask.onAte(); return true
+      }
+      if (record.maybe) { foodPhoto.askSame(record, image); return true }
+      const also = ate ? ask?.onAte() : null
+      const said = [record.foodNameMissing && !record.guess ? '' : record.food, record.eatenAt == null ? 'not eaten' : `${SLOT_WORD[record.slot]}, ${whenWords(record.eatenAt)}`].filter(Boolean).join(' · ')
+      pushUndo?.(`${before && !before.foodNameMissing ? 'Saved' : 'Logged'} ${said}`, foodUndo(record.id, before, image, record, also), { sentence: true })
+      return true
+    }}
+    onRemove={async (record, image) => {
+      if (!await saveFoodChange(record.id, null, record.updatedAt)) return false
+      const owner = currentStorageUser()
+      removeFoodPhoto(owner, record.id, { allowed: () => owner === currentStorageUser() }).catch(() => {})
+      pushUndo?.(`Deleted ${record.food}`, foodUndo(record.id, record, image, null), { sentence: true })
+      return true
+    }} />
   if (careAsk && !foodOpen) {
     const later = () => {
       // "Not yet" asks once more an hour on; the second time it is an answer.
@@ -966,31 +1014,25 @@ export function useMindWatch({
       if (again in (mind.answered || {})) markAnswered(careAsk.keys); else markAnswered([again])
       setCareSnooze(Date.now() + 3600000)
     }
+    // You ate: the question is answered, and Hungry, if it is still running, is
+    // over. Gives back how to undo both.
+    const answeredEat = () => {
+      const keys = careAsk.keys.filter(k => !(k in (mind.answered || {})))
+      const hungry = careFx.filter(isHunger).flatMap(f => { const e = (episodes || []).find(e => e.effectId === f.id && !e.end); return e ? [e] : [] })
+      if (persistEpisodes && hungry.length) persistEpisodes(hungry.reduce((all, e) => endEpisode(all, e.effectId), episodes || []))
+      markAnswered(careAsk.keys)
+      return () => {
+        saveMind(m => ({ ...m, answered: Object.fromEntries(Object.entries(m.answered || {}).filter(([k]) => !keys.includes(k))) }))
+        if (persistEpisodes && hungry.length) persistEpisodes((episodesNow.current || []).map(e => hungry.find(h => h.id === e.id) || e))
+      }
+    }
     if (careAsk.kind === 'eat') {
       const pendingFoods = Object.values(foods || {}).filter(row => row.eatenAt == null && !row.guess && row.photoSource === 'camera' && Number.isFinite(row.photoAt) && row.slot === careAsk.slot && dayKeyOf(row.photoAt) === today)
       const onePending = pendingFoods.length === 1 ? pendingFoods[0] : null
       const meal = String(careAsk.slot || '').toLowerCase()
       offer({ key: careAsk.key, kind: 'eat', about: [`meal:${careAsk.slot}`], text: /^(breakfast|lunch|dinner)$/.test(meal) ? `Have you had ${meal}?` : 'Have you eaten?', open: 'Log it',
         now: [{ label: 'Not yet', testId: 'offer-not-yet', onClick: later }], dismiss: () => markAnswered(careAsk.keys),
-        sheet: <EatSheet key={careAsk.key} ask={careAsk} pendingFood={onePending}
-        onFood={foods ? (what) => setFoodOpen({ id:onePending?.id || null, slot:careAsk.slot, initialName:saysNotYet(what) ? '' : what, askKey:careAsk.keys }) : null}
-        onAte={(what) => {
-          // "No" typed in the box is a no, not a meal.
-          if (saysNotYet(what)) { later(); return }
-          // Kept as a note, never put on the day as a task.
-          // Kept in the food log, where details can be added to the same entry
-          // later. If that can't be saved, the short list keeps it as before.
-          const at = Date.now()
-          const spare = () => saveMind(m => ({ ...m, meals: addMeal(m.meals, { at, slot: careAsk.slot, what }) }))
-          const entry = ateRecord({ slot: careAsk.slot, what, at })
-          if (foods) saveFoodChange(entry.id, entry, null).then(saved => { if (!saved) spare() }).catch(spare); else spare()
-          // Hungry, if it is still running, is over.
-          const hungerIds = careFx.filter(isHunger).map(f => f.id)
-          if (persistEpisodes) { let next = episodes || []; for (const id of hungerIds) if ((next || []).some(e => e.effectId === id && !e.end)) next = endEpisode(next, id); if (next !== episodes) persistEpisodes(next) }
-          markAnswered(careAsk.keys)
-        }}
-        onLater={later}
-        onNever={() => markAnswered([...careAsk.keys, `care:${today}:eat-off`])} /> })
+        sheet: foodSheet({ startId: onePending?.id || null, ask: { slot: careAsk.slot, reason: careAsk.reason, key: careAsk.key, onNo: what => saysNotYet(what) && (later(), true), onAte: answeredEat, onNever: () => markAnswered([...careAsk.keys, `care:${today}:eat-off`]) } }) })
     } else if (careAsk.kind === 'easy') {
       offer({ key: careAsk.key, kind: 'easy', text: 'Want to give yourself a bit more room today?', sub: (careAsk.lines || [])[0] || '', open: 'See what could wait', dismiss: () => markAnswered(careAsk.keys),
         sheet: <EasierDaySheet key={careAsk.key} ask={careAsk} keep={easierDay((careToday?.items || []).filter(t => !t.block), now).keep} aside={careAside}
@@ -1092,21 +1134,13 @@ export function useMindWatch({
   // A stop you may still be at is as fresh as the phone's last check-in.
   const lastPing = useMemo(() => Math.max(0, ...(placeEvents || []).slice(-200).filter(e => e.kind === 'ping').map(e => Date.parse(e.at)).filter(Number.isFinite)), [placeEvents])
   foodFacts.current = { nights, stops: placeStops.map(s => s.end == null ? { ...s, lastAt: Math.max(s.start, lastPing) } : s) }
-  const photoFor = (askKey) => (camera) => foodPhoto.open(camera, { onPicked: () => setFoodOpen(null), onLogged: () => { if (askKey) markAnswered(askKey) } })
-  const foodOverlay = foodPhoto.ui ? null : foodOpen && foods ? <FoodLog onPhoto={photoFor(foodOpen.askKey)} onOpenPhoto={foodPhoto.edit} initial={foods[foodOpen.id]} defaultSlot={foodOpen.slot} initialName={foodOpen.initialName}
-    entries={foods} onClose={() => setFoodOpen(null)} onRemove={(id, updatedAt) => saveFoodChange(id, null, updatedAt)}
-    onSave={async (record, updatedAt) => {
-      const saved = await saveFoodChange(record.id, record, updatedAt)
-      if (saved && record.eatenAt != null && foodOpen.askKey) markAnswered(foodOpen.askKey)
-      return saved
-    }} /> : null
-  // "I ate" with nothing more said is the entry to add to, not one to repeat.
+  const foodOverlay = foodPhoto.ui ? null : foodOpen && foods ? foodSheet(foodOpen) : null
+  // What you'd started comes back; else an "I ate" with nothing more said is
+  // the entry to add to, not one to repeat.
   const openFood = foods ? () => {
     const slot = foodSlotFor(Date.now())
-    const bare = Object.values(foods).find(r => r.foodNameMissing && r.eatenAt != null && r.slot === slot && dayKeyOf(r.eatenAt) === today)
-    setFoodOpen({ id: bare?.id || null, slot })
-    // The camera straight away; closing it leaves the log open for typing.
-    photoFor(null)(true)
+    const bare = Object.values(foods).find(r => r.foodNameMissing && !r.guess && r.eatenAt != null && r.slot === slot && dayKeyOf(r.eatenAt) === today)
+    setFoodOpen({ startId: bare?.id || null })
   } : null
   return { card, overlay: foodPhoto.ui ? <>{foodPhoto.ui}{overlay}</> : foodOverlay || overlay, offers, openFood, patternAnswers: mind?.answered, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, lateFacts, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
 }
@@ -1155,33 +1189,6 @@ function AppAskSheet({ ask, before, onForget, onSave, onSkip, onLater, onNever }
           <button type="button" className="mind-link" onClick={onSkip}>Skip this one</button>
           <button type="button" className="mind-link" onClick={onLater}>Not now</button>
           <button type="button" className="mind-link" onClick={onNever}>Not today</button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// ── "Have you eaten?" (lib/care.js) ───────────────────────────
-// What was recorded, the question, and one tap to say you ate. A few words
-// about what it was are optional. The answer is kept as a note (care.js
-// addMeal), so the rest of Bloom counts the meal; nothing goes on the day.
-// Enter only closes the keyboard: the answer is the button you press.
-function EatSheet({ ask, pendingFood, onFood, onAte, onLater, onNever }) {
-  const [what, setWhat] = useState('')
-  return (
-    <div className="mind-scrim">
-      <div className="mind-sheet" role="dialog" aria-label="Have you eaten?" data-testid="eat-sheet">
-        <div className="mind-kicker">Meals</div>
-        <div className="mind-title">Have you eaten?</div>
-        {ask.reason && <div className="mind-sub" data-testid="eat-reason">{ask.reason}</div>}
-        <input className="rail-emo-input" style={{ width: '100%', marginTop: 10, boxSizing: 'border-box' }} value={what} maxLength={60} data-testid="eat-what"
-          placeholder="What was it? (only if you want to)" onChange={e => setWhat(e.target.value)}
-          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }} />
-        <button type="button" className="rail-log" data-testid="eat-yes" onClick={() => onAte(what.trim())}>I ate</button>
-        <div className="mind-links">
-          {onFood && <button type="button" className="mind-link" onClick={() => onFood(what.trim())}>{pendingFood ? `Review ${pendingFood.food}` : 'Add food details'}</button>}
-          <button type="button" className="mind-link" data-testid="eat-later" onClick={onLater}>Not yet</button>
-          <button type="button" className="mind-link" data-testid="eat-never" onClick={onNever}>Not today</button>
         </div>
       </div>
     </div>
