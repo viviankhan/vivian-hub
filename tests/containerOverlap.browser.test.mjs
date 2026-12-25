@@ -78,7 +78,7 @@ const getPills = () => page.getByTestId('layered-task-pill').evaluateAll(els => 
   z:Number(getComputedStyle(el).zIndex), width:el.getBoundingClientRect().width, height:el.getBoundingClientRect().height,
   top:el.getBoundingClientRect().top, bottom:el.getBoundingClientRect().bottom,
 })))
-const keptStyle = p => p.width === 52 && p.height === 288 && p.opacity > 0 && p.opacity < .6 && p.pointer === 'none'
+const keptStyle = p => p.width === 52 && p.height === 288 && p.opacity === 1 && p.pointer === 'none'
 const completedRoutine = day=>({
   commitments:[
     { id:'c-drive', text:'Drive Home', date:day, time:'18:00', durationMins:120, cat:'personal', done:true },
@@ -94,7 +94,7 @@ await seed(completedRoutine)
 const before=await snap()
 let pills=await getPills()
 eq('completed former task still reaches behind the named container after automatic grouping',pills.length === 1,true)
-eq('container continuation is a broad translucent pill under the film and cannot intercept taps',pills.length > 0 && pills.every(keptStyle),true)
+eq('container continuation is a broad opaque status-colored pill under the film and cannot intercept taps',pills.length > 0 && pills.every(keptStyle),true)
 eq('overlap stops within the block rather than following it to 10:30',pills[0]?.height === 288,true)
 if (process.env.SHOT) await page.screenshot({path:process.env.SHOT})
 await menu().tap()

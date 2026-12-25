@@ -285,11 +285,11 @@ const nestRight = (outer) => (outer?.length || 0) * NEST_INSET
 // At an overlap the earlier task uses its usual pill dimensions. Only its
 // layout slot gets shorter, so the normal pill can paint behind the next row.
 // No second lane, continuation segment, label, or schedule edit.
-// Vivian (2026-12-14): "walking prince is faded out for some reason even
-// though it's not checked off". A faded pill reads as done, so the pill keeps
-// its full color down to where the next row starts (`solidPx`), and only the
-// part that runs on behind the next pill or block is see-through. A ticked
-// task's own part is faded, as on any other done row.
+// Overlap alone must never make a task look completed. Keep each pill's
+// category colour solid when unchecked; a checked pill gets the same muted
+// colour in both its own segment and the continuation. Mix against cream
+// instead of making the pill transparent, so the pill behind cannot tint it.
+const overlapPillColor = (color, done) => done ? `color-mix(in srgb, ${color} 50%, var(--cream))` : color
 const durationPillHeight = mins => Math.max(52, Math.round(spanHeight(mins)))
 // Rows have a minimum height, so a short pill can end before the next row
 // starts even though its time runs into it. Then it reaches just into the next
@@ -299,14 +299,15 @@ function LayeredPill({ mins, color, solidPx = 0, done = false, overlapMins = 0 }
   const own = Math.max(0, Math.round(solidPx))
   if (own > 0 && overlapMins > 0 && full < own + 18) full = own + Math.round(Math.max(18, Math.min(40, spanHeight(overlapMins))))
   const solid = Math.min(full, own)
+  const fill = overlapPillColor(color, done)
   return <>
     <div aria-hidden="true" data-testid="layered-task-pill" style={{
       position:'absolute', left:0, top:0, width:52, height:full,
-      borderRadius:26, background:color, opacity:.48, pointerEvents:'none', zIndex:-2,
+      borderRadius:26, background:fill, pointerEvents:'none', zIndex:-2,
     }} />
     {solid > 0 && <div aria-hidden="true" data-testid="layered-task-pill-own" style={{
       position:'absolute', left:0, top:0, width:52, height:solid,
-      borderRadius: solid >= full ? 26 : '26px 26px 0 0', background:color, opacity:done ? .5 : 1, pointerEvents:'none', zIndex:0,
+      borderRadius: solid >= full ? 26 : '26px 26px 0 0', background:fill, pointerEvents:'none', zIndex:0,
     }} />}
   </>
 }
@@ -998,6 +999,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
   const spanDur = cut ? shownMins : task._dur
   const durH = spanDur && !sameTimeAs ? spanHeight(spanDur) : 0
   const pillH = durationPillHeight(spanDur)
+  const pillIconColor = openTimerPending ? color : isDone && (cut || underLayer) ? 'var(--text)' : iconColorOn(color)
   const blockMinH = cut || spanDur ? Math.max(84, Math.round(durH + 28)) : undefined
 
   // How far "now" sits into this task's pill (0–1), for the current task's
@@ -1116,7 +1118,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
           data-smin={timeMins != null ? timeMins : ''}
           data-emin={(timeMins != null && spanDur) ? timeMins + spanDur : ''}
           data-shape={look?.shape || ''}
-          style={{ position:'relative', overflow:cut ? 'visible' : 'hidden', width:openTimerPending ? 36 : 52, height:openTimerPending ? 36 : pillH, borderRadius:26, flexShrink:0, background:openTimerPending || cut ? 'transparent' : color, border:openTimerPending ? `2px solid ${color}` : 'none', display:'flex', alignItems:'center', justifyContent:'center',
+          style={{ position:'relative', overflow:cut ? 'visible' : 'hidden', width:openTimerPending ? 36 : 52, height:openTimerPending ? 36 : pillH, borderRadius:26, flexShrink:0, background:openTimerPending || cut ? 'transparent' : underLayer ? overlapPillColor(color, isDone) : color, border:openTimerPending ? `2px solid ${color}` : 'none', display:'flex', alignItems:'center', justifyContent:'center',
           cursor: onDragTo ? (drag ? 'grabbing' : 'grab') : (onOpen ? 'pointer' : 'default'), userSelect:'none', WebkitUserSelect:'none', WebkitTouchCallout:'none',
           boxShadow:isCurrent && !look?.shape ?`0 0 0 4px ${color}33`:'none',
           // The mood it sat in decides its outline: a high that felt unwell is
@@ -1141,8 +1143,8 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
           })()}
           <span style={{ position:'relative', display:'flex', alignSelf:cut ? 'flex-start' : undefined, marginTop:cut ? 10 : undefined, visibility:cut && shownMins === 0 ? 'hidden' : undefined }}>
             {shownIcon
-              ? <Icon value={shownIcon} size={openTimerPending ? 17 : 24} color={openTimerPending ? color : iconColorOn(color)} />
-              : <span style={{ color:openTimerPending ? color : iconColorOn(color), fontWeight:700, fontSize:20 }}>{(title || '?').charAt(0).toUpperCase()}</span>}
+              ? <Icon value={shownIcon} size={openTimerPending ? 17 : 24} color={pillIconColor} />
+              : <span style={{ color:pillIconColor, fontWeight:700, fontSize:20 }}>{(title || '?').charAt(0).toUpperCase()}</span>}
           </span>
         </div>
         <div style={{ width:3, flex:1, minHeight:14, borderRadius:3, background: cut ? 'transparent' : nextColor ? `linear-gradient(to bottom, ${color}, ${nextColor})` : color }} />
