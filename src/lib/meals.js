@@ -68,7 +68,18 @@ export function mealOn(slot, items = [], texts = []) {
   // "No lunch", "skipped lunch", "didn't have lunch" say the opposite.
   const not = new RegExp(`\\b(no|skip|skipped|skipping|miss|missed|missing|didn'?t|did not|without|forgot)\\b[^.!?]{0,15}${slot.word.source}|${slot.word.source}[^.!?]{0,6}\\b(skipped|missed)\\b`, 'i')
   for (const x of texts) { const t = String(x?.text || ''); if (slot.said.test(t) && !not.test(t)) return { had: true, how: 'wrote', task: null } }
-  return { had: false, how: null, task }
+  // "A meal" of no named kind, or a food photo nobody has settled, at that time
+  // of day: the first is a meal, the second leaves it unknown.
+  let unsure = false
+  for (const x of texts) {
+    const at = typeof x?.at === 'number' ? x.at : Date.parse(x?.at)
+    if (!Number.isFinite(at)) continue
+    const m = minsInDay(at)
+    if (m < slot.from || m >= slot.to) continue
+    if (x.text === 'ate a meal') return { had: true, how: 'wrote', task: null }
+    if (x.text === 'food photo, not confirmed') unsure = true
+  }
+  return { had: false, how: null, task, unsure }
 }
 
 //   days:     { 'YYYY-MM-DD': items } (App's scheduledOn for each day)
@@ -88,7 +99,8 @@ export function mealGaps(days, { now = Date.now(), lastN = 5, minMissed = 3, tex
     const looked = []
     for (const date of dates) {
       if (endOfSlot(date, slot) > now || !activeOn(date) || !counts(date, slot, days[date])) continue
-      looked.push({ date, ...mealOn(slot, days[date], textsOn(date)) })
+      const seenOn = mealOn(slot, days[date], textsOn(date))
+      if (!seenOn.unsure) looked.push({ date, ...seenOn })
     }
     const recent = looked.slice(-lastN)
     if (recent.length < minMissed) continue
@@ -112,7 +124,7 @@ export function mealGaps(days, { now = Date.now(), lastN = 5, minMissed = 3, tex
 export function mealRecord(days, { now = Date.now(), textsOn = () => [], activeOn = () => true, slots = SLOTS } = {}) {
   const dates = Object.keys(days || {}).sort()
   return slots.map(slot => {
-    const looked = dates.filter(d => endOfSlot(d, slot) <= now && activeOn(d) && counts(d, slot, days[d])).map(d => ({ date: d, ...mealOn(slot, days[d], textsOn(d)) }))
+    const looked = dates.filter(d => endOfSlot(d, slot) <= now && activeOn(d) && counts(d, slot, days[d])).map(d => ({ date: d, ...mealOn(slot, days[d], textsOn(d)) })).filter(x => !x.unsure)
     return { slot: slot.id, title: slot.title, days: looked.length, had: looked.filter(x => x.had).length, missedDates: looked.filter(x => !x.had).map(x => x.date), hadDates: looked.filter(x => x.had).map(x => x.date) }
   }).filter(r => r.days)
 }

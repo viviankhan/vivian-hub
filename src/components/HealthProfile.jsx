@@ -18,7 +18,7 @@ import { fmtStamp } from './Journal.jsx'
 const shortDay = (key) => new Date(key + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 const PART = { morning: 'in the morning', afternoon: 'in the afternoon', evening: 'in the evening', night: 'at night' }
 const PART_NAME = { morning: 'Mornings (5 AM–noon)', afternoon: 'Afternoons (noon–5 PM)', evening: 'Evenings (5–10 PM)', night: 'Nights (10 PM–5 AM)' }
-const SLOT_NAME = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' }
+const SLOT_NAME = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack', meal: 'Meal' }
 const times = (n) => `${n} time${n === 1 ? '' : 's'}`
 
 function Condition({ c }) {

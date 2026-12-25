@@ -85,6 +85,7 @@ import Papers from './components/Papers.jsx'
 import McatReport from './components/McatReport.jsx'
 import NotificationsSettings from './components/NotificationsSettings.jsx'
 import Connections from './components/Connections.jsx'
+import { FoodPhotoSettings } from './components/FoodPhoto.jsx'
 import SearchOverlay, { SearchIcon } from './components/SearchOverlay.jsx'
 import { registerServiceWorker, syncReminders, notifyArrival, getDefaultLeads, EXTRA_REMINDERS_EVENT } from './lib/notifications.js'
 import SyncStatus from './components/SyncStatus.jsx'
@@ -269,6 +270,7 @@ function SettingsDrawer({ open, onClose, settingsTab, setSettingsTab, notes, upd
   const MORE = [
     ['history','Undo history','Things you changed, with a way to take each one back.'],
     ['versions','Saved versions','Earlier copies of your planner to restore from.'],
+    ['foodphotos','Food photos','Whether Bloom may use Google Gemini to name the food.'],
     ['edits','What changed in Bloom','The list of updates to the app.'],
     ['taskmenu','Task menu','Which rows show when you add or edit a task.'],
     ['notes','Notes','A scratch page.'],
@@ -318,6 +320,7 @@ function SettingsDrawer({ open, onClose, settingsTab, setSettingsTab, notes, upd
             {settingsTab==='calendars'  && <ExternalCalendars calendars={externalCalendars} statuses={calendarStatuses} onAdd={addCalendar} onToggle={toggleCalendar} onRemove={removeCalendar} onRefresh={refreshOneCalendar} onUpdate={updateCalendar} removed={removedCalendars} onPutBack={putBackCalendar} />}
             {settingsTab==='categories' && <CategoriesManager categories={categories} addCategory={addCategory} updateCategory={updateCategory} deleteCategory={deleteCategory} reorderCategories={reorderCategories}
               labelMeta={labelMeta} updateLabelMeta={updateLabelMeta} trackerFolders={trackerFolders} />}
+            {settingsTab==='foodphotos' && <FoodPhotoSettings />}
             {settingsTab==='taskmenu'   && <TaskMenuSettings />}
             {settingsTab==='notes'      && <Notes notes={notes} updateNotes={updateNotes} />}
             {settingsTab==='history'    && <History history={changeHistory} onUndo={undoChange} onClear={clearChangeHistory} />}

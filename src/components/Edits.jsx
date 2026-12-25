@@ -7,6 +7,10 @@ const EDIT_LOG = [
     date: '2026-12-25',
     summary: 'Your profile works out how you’d like to see it',
     changes: [
+      'Log food opens your camera. Take one photo and Bloom logs what it is, which meal, when and where, on a small card with Change and Undo. An older photo goes on its own day.',
+      'It works the meal out from when you woke, when you usually eat, what’s already logged and the food itself, never from the clock alone. If it can’t tell, it leaves that part out.',
+      'For a closed package, a menu or shared dishes, it asks “Did you eat or drink this?” and counts nothing until you answer.',
+      'The first time, Bloom asks before sending any photo to Google Gemini to name the food. You can log without it, or turn it off later in Settings → More → Food photos.',
       'Focus Now is calmer: Bloom’s own cream background, the step you’re on in big letters with its time under it, and one plain list. No ring, praise, estimates or extra text.',
       'The step you’re on has a white circle and says Now. Tap it and a ✓ appears in it. Only finished steps have a ✓, so ticking Make bed no longer makes Take shower look done, and a quick second tap doesn’t untick it. Ticking never moves the list.',
       'Tap ⋯ beside a step that sits inside another for Move out or Remove, and on Today for Set time too. They’re matching rows now. On a repeating task, Move out asks if it’s just for today or for later days too. Undo works, and earlier days keep what you ticked.',

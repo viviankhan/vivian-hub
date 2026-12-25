@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { currentStorageUser } from '../lib/storage.js'
 import { writeFoodPhoto, readFoodPhoto, removeFoodPhoto } from '../lib/foodPhotoCache.js'
+import { foodAiAvailable, foodAiOn } from '../lib/foodPhoto.js'
+import { FOOD_AI_LINE } from './FoodPhoto.jsx'
 import { FOOD_SLOTS, calorieEstimate, foodAmount, foodRecord, localFoodTime, readLocalFoodTime, suggestLabelCalories } from '../lib/foodIntake.js'
 
 const small = { font:"600 13px/1.3 'DM Sans', sans-serif", color:'inherit', padding:'11px 14px', background:'white', border:'1px solid var(--border)', borderRadius:12 }
@@ -14,10 +16,9 @@ function blank(slot, from) {
   return { ...from, food:from.foodNameMissing ? '' : from.food, eatenLocal:localFoodTime(from.eatenAt), servings:from.servings ?? '', labelKcal:from.labelKcal ?? '', labelConfirmed:from.labelSource === 'package-confirmed' }
 }
 
-export default function FoodLog({ entries = {}, initial = null, defaultSlot = 'snack', initialName = '', onSave, onRemove, onClose }) {
+export default function FoodLog({ entries = {}, initial = null, defaultSlot = 'snack', initialName = '', onSave, onRemove, onClose, onPhoto = null, onOpenPhoto = null }) {
   const [draft, setDraft] = useState(() => { const d = blank(defaultSlot, initial); return { ...d, food:d.food || initialName } })
   const [photo, setPhoto] = useState('')
-  const [cameraOpen, setCameraOpen] = useState(false)
   const [phase, setPhase] = useState('')
   const [feedback, setFeedback] = useState('')
   const [labelFeedback, setLabelFeedback] = useState('')
@@ -29,24 +30,11 @@ export default function FoodLog({ entries = {}, initial = null, defaultSlot = 's
   const busy = useRef(false)
   const scanToken = useRef(0)
   const life = useRef(true)
-  const cameraToken = useRef(0)
-  const photoToken = useRef(0)
-  const stream = useRef(null)
-  const video = useRef(null)
-  const foodInput = useRef(null)
   const labelPhoto = useRef(null)
   const update = (key, v) => setDraft(d => ({ ...d, [key]:v }))
-  const stopCamera = () => {
-    cameraToken.current++
-    stream.current?.getTracks().forEach(t => t.stop())
-    stream.current = null
-    setCameraOpen(false)
-  }
   useEffect(() => { life.current = true; return () => {
-    life.current = false; scanToken.current++; cameraToken.current++
-    stream.current?.getTracks().forEach(t => t.stop())
+    life.current = false; scanToken.current++
   } }, [])
-  useEffect(() => { if (cameraOpen && video.current && stream.current) video.current.srcObject = stream.current }, [cameraOpen])
   useEffect(() => {
     if (!draft.id || draft.photoAt == null || draft.eatenAt != null) return
     let live = true
@@ -55,69 +43,6 @@ export default function FoodLog({ entries = {}, initial = null, defaultSlot = 's
     })
     return () => { live = false }
   }, [owner, draft.id, draft.photoAt, draft.eatenAt, cacheRead]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  async function take(url, photoSource, photoAt) {
-    scanToken.current++
-    const next = { ...draft, photoSource, photoAt }
-    if (life.current) { setPhoto(url); setPhotoKept(false); setDraft(next) }
-    // Quietly retain local pending bytes only after its metadata write.
-    // A confirmed entry is not overwritten just because another photo is added.
-    if (draft.eatenAt != null || !photoAccess.allowed()) return
-    try {
-      const record = foodRecord(next)
-      if ((await onSave(record, draft.updatedAt)) === false) throw new Error('Write failed')
-      const kept = await writeFoodPhoto(owner, record.id, photoAt, url, photoAccess)
-      if (life.current) {
-        setDraft(prev => prev.id === next.id && prev.photoAt === photoAt ? { ...prev, updatedAt:record.updatedAt } : prev)
-        setPhotoKept(kept)
-        setFeedback(kept ? 'Photo time saved. Eating is not recorded.' : 'Photo time saved. This device couldn’t keep the image for later.')
-      }
-    } catch (error) {
-      if (life.current) setFeedback(error?.message?.includes('changed on another screen') ? error.message : 'Couldn’t save the photo time. You can save it again below.')
-    }
-  }
-
-  async function openCamera() {
-    if (!navigator.mediaDevices?.getUserMedia) { setFeedback('Live camera is unavailable. You can still choose a photo.'); return }
-    const token = ++cameraToken.current
-    setPhase('camera'); setFeedback('')
-    try {
-      const s = await navigator.mediaDevices.getUserMedia({ audio:false, video:{ facingMode:{ ideal:'environment' } } })
-      if (!life.current || token !== cameraToken.current) { s.getTracks().forEach(t => t.stop()); return }
-      stream.current = s
-      setCameraOpen(true)
-    } catch { if (life.current) setFeedback('Bloom couldn’t open the camera. You can still choose a photo.') }
-    finally { if (life.current) setPhase('') }
-  }
-
-  async function shutter() {
-    const frame = video.current
-    if (!frame?.videoWidth || !frame.videoHeight) { setFeedback('The camera is still starting.'); return }
-    const canvas = document.createElement('canvas')
-    const scale = Math.min(1, 1440 / Math.max(frame.videoWidth, frame.videoHeight))
-    canvas.width = Math.round(frame.videoWidth * scale); canvas.height = Math.round(frame.videoHeight * scale)
-    const draw = canvas.getContext('2d')
-    if (!draw) { setFeedback('Bloom couldn’t capture this frame.'); return }
-    draw.drawImage(frame, 0, 0, canvas.width, canvas.height)
-    const at = Date.now()
-    stopCamera(); setFeedback(''); setPhase('photo')
-    try { await take(canvas.toDataURL('image/jpeg', 0.85), 'camera', at) }
-    catch { if (life.current) setFeedback('Bloom couldn’t capture this frame.') }
-    finally { if (life.current) setPhase('') }
-  }
-
-  async function chooseFoodPhoto(f) {
-    if (!f) return
-    const token = ++photoToken.current
-    const at = Date.now() // import time, not EXIF or actual capture time
-    setFeedback(''); setPhase('photo')
-    try {
-      const { compressPhoto } = await import('../lib/photos.js')
-      const url = await compressPhoto(f)
-      if (token === photoToken.current) await take(url, 'import', at)
-    } catch { if (life.current && token === photoToken.current) setFeedback('Bloom couldn’t read that photo.') }
-    finally { if (life.current && token === photoToken.current) setPhase('') }
-  }
 
   async function readLabel(file) {
     if (!file) return
@@ -139,7 +64,7 @@ export default function FoodLog({ entries = {}, initial = null, defaultSlot = 's
     setDraft(blank(defaultSlot,row)); setFeedback(''); setLabelFeedback(''); setPhoto(''); setPhotoKept(false); setConfirmDelete(false); bumpCacheRead(k => k + 1)
   }
   async function save(confirm) {
-    if (busy.current || phase || cameraOpen) return
+    if (busy.current || phase) return
     setFeedback('')
     let record
     try { record = foodRecord({ ...draft, eatenAt:readLocalFoodTime(draft.eatenLocal) }, { confirm }) }
@@ -192,21 +117,17 @@ export default function FoodLog({ entries = {}, initial = null, defaultSlot = 's
   return <div className="mind-scrim">
     <div className="mind-sheet" role="dialog" aria-label="Food log" style={{ maxHeight:'88dvh', overflowY:'auto', fontSize:14, lineHeight:1.5 }}>
       <div className="mind-kicker">Meals</div><div className="mind-title">{initial?.id === draft.id && draft.eatenAt == null ? (initial.foodNameMissing ? 'What did you eat?' : `Did you eat ${initial.food}?`) : 'Food log'}</div>
-      <p className="mind-sub">Add what you ate and when. A photo on its own doesn’t count as eating.</p>
-      <details style={space}><summary>Add a food photo</summary><div style={{ display:'flex', gap:8, flexWrap:'wrap', marginTop:6 }}>
-        <button type="button" style={small} disabled={!!phase || cameraOpen} onClick={openCamera}>Open food camera</button>
-        <button type="button" style={small} disabled={!!phase || cameraOpen} onClick={() => foodInput.current?.click()}>Choose food photo</button>
-        <input type="file" hidden aria-label="Food image file" ref={foodInput} accept="image/*" onChange={e => { const f=e.target.files?.[0]; e.target.value=''; chooseFoodPhoto(f) }} />
-      </div>
-      {cameraOpen && <div style={space}><video muted autoPlay playsInline ref={video} style={{ maxWidth:'100%' }} />
-        <button type="button" style={small} onClick={shutter}>Take photo</button>{' '}
-        <button type="button" style={small} onClick={stopCamera}>Close camera</button></div>}
+      <p className="mind-sub">{onPhoto && !initial ? 'Add a photo, or type it below.' : 'Add what you ate and when.'}</p>
+      {onPhoto && !initial && <><div className="food-photo-top">
+        <button type="button" className="food-btn" data-main="" disabled={!!phase} onClick={() => onPhoto(true)}>Take photo</button>
+        <button type="button" className="food-btn" disabled={!!phase} onClick={() => onPhoto(false)}>Choose photo</button></div>
+        {foodAiAvailable && foodAiOn(owner) && <p className="mind-sub">{FOOD_AI_LINE}</p>}</>}
       {photo && <div style={space}>
         <img src={photo} alt="Food photo preview" style={{ maxWidth:120, maxHeight:120 }} />{' '}
         <button type="button" style={small} disabled={!!phase} onClick={removePhoto}>Remove photo from this device</button>
       </div>}
-      {draft.photoAt && <p className="mind-sub">{draft.photoSource === 'camera' ? 'Photo taken' : 'Photo added'} {stamp(draft.photoAt)}. {photoKept ? 'The pending image stays only on this device for up to seven days, or until the entry is confirmed or removed.' : photo ? 'The preview isn’t uploaded.' : 'The image isn’t available on this device.'}</p>}</details>
-      <fieldset disabled={!!phase || cameraOpen} style={{ padding:0, border:0, margin:0 }}>
+      {draft.photoAt && <p className="mind-sub">Photo {draft.photoSource === 'camera' ? 'taken' : 'added'} {stamp(draft.photoAt)}.</p>}
+      <fieldset disabled={!!phase} style={{ padding:0, border:0, margin:0 }}>
         <label style={space}>Food <input style={field} value={draft.food} maxLength={100} placeholder="e.g. Greek yogurt" onChange={e=>update('food',e.target.value)} /></label>
         <label style={space}>Meal type <select style={field} value={draft.slot} onChange={e=>update('slot',e.target.value)}>{FOOD_SLOTS.map(s => <option key={s} value={s}>{title(s)}</option>)}</select></label>
         <label style={space}>When eaten <input type="datetime-local" style={field} value={draft.eatenLocal} max={localFoodTime(Date.now())} onChange={e=>update('eatenLocal',e.target.value)} /></label>
@@ -236,8 +157,8 @@ export default function FoodLog({ entries = {}, initial = null, defaultSlot = 's
       {feedback && <p role="status">{feedback}</p>}
       {records.length > 0 && <details style={space}>
         <summary>Recent food entries</summary>
-        {records.map(r => <button key={r.id} type="button" disabled={!!phase || cameraOpen} style={{ ...small, ...space, textAlign:'left', width:'100%' }} onClick={()=>select(r)}>
-          {r.food} · {title(r.slot)} · {r.eatenAt != null ? `Eaten ${stamp(r.eatenAt)}` : `Photo ${stamp(r.photoAt)} · not confirmed`}{r.eatenAt != null ? ` · ${calorieEstimate(r) == null ? 'Calories unknown' : 'About ' + calorieEstimate(r) + ' kcal'}` : ''}
+        {records.map(r => <button key={r.id} type="button" disabled={!!phase} style={{ ...small, ...space, textAlign:'left', width:'100%' }} onClick={() => r.guess && onOpenPhoto ? onOpenPhoto(r) : select(r)}>
+          {r.food} · {title(r.slot)} · {r.eatenAt != null ? `Eaten ${stamp(r.eatenAt)}` : r.answer === 'no' ? `Photo ${stamp(r.photoAt)} · not eaten` : `Photo ${stamp(r.photoAt)} · not confirmed`}{r.eatenAt != null && !r.guess ? ` · ${calorieEstimate(r) == null ? 'Calories unknown' : 'About ' + calorieEstimate(r) + ' kcal'}` : ''}
         </button>)}
       </details>}
       <button type="button" className="mind-link" style={space} disabled={phase === 'save'} onClick={onClose}>Close</button>

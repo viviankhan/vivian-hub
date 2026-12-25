@@ -27,6 +27,7 @@ import MorningCard from './MorningSession.jsx'
 import { getWellnessMind, setWellnessMind } from '../lib/storage.js'
 import { dbGet, dbMergeSet, currentStorageUser } from '../lib/storage.js'
 import FoodLog from './FoodLog.jsx'
+import { useFoodPhoto } from './FoodPhoto.jsx'
 import { ateRecord, mealEvidenceFromFood, readFoodEntries, updateFoodEntry } from '../lib/foodIntake.js'
 import { sweepFoodPhotos } from '../lib/foodPhotoCache.js'
 import { getJournal } from '../lib/lifelog.js'
@@ -133,6 +134,9 @@ export function useMindWatch({
     })
     return true
   }
+  // One photo in, one entry out (components/FoodPhoto.jsx).
+  const foodFacts = useRef({})
+  const foodPhoto = useFoodPhoto({ foods, save: saveFoodChange, known: () => foodFacts.current })
   const foodTexts = useCallback(day => mealEvidenceFromFood(foods, at => dayKeyOf(at) === day), [foods])
 
   useEffect(() => {
@@ -722,7 +726,7 @@ export function useMindWatch({
   const careMealSince = useCallback((ms) => {
     const items = careToday?.items || []
     if (items.some(t => t.done && !t.assumed && isMealTitle(t.title) && t.startMs >= ms - 15 * 60000)) return true
-    return foodTexts(today).some(x => x.at >= ms) || careTexts(today).some(x => x.at >= ms && CARE_MEALS.some(sl => sl.said.test(x.text)))
+    return foodTexts(today).some(x => x.at >= ms - (x.unsure ? 3 * 3600000 : 0)) || careTexts(today).some(x => x.at >= ms && CARE_MEALS.some(sl => sl.said.test(x.text)))
   }, [careToday, careTexts, foodTexts, today])
   const careAside = useMemo(() => (careToday?.items ? easierDay(careToday.items.filter(t => !t.block), now).aside : []), [careToday, Math.floor(now / 600000)])   // eslint-disable-line react-hooks/exhaustive-deps
   const careRough = useMemo(() => roughStretch({ facts: careWeek.slice(-3), today, lastNight }), [careWeek, today, lastNight])
@@ -932,7 +936,7 @@ export function useMindWatch({
       setCareSnooze(Date.now() + 3600000)
     }
     if (careAsk.kind === 'eat') {
-      const pendingFoods = Object.values(foods || {}).filter(row => row.eatenAt == null && row.photoSource === 'camera' && Number.isFinite(row.photoAt) && row.slot === careAsk.slot && dayKeyOf(row.photoAt) === today)
+      const pendingFoods = Object.values(foods || {}).filter(row => row.eatenAt == null && !row.guess && row.photoSource === 'camera' && Number.isFinite(row.photoAt) && row.slot === careAsk.slot && dayKeyOf(row.photoAt) === today)
       const onePending = pendingFoods.length === 1 ? pendingFoods[0] : null
       const meal = String(careAsk.slot || '').toLowerCase()
       offer({ key: careAsk.key, kind: 'eat', text: /^(breakfast|lunch|dinner)$/.test(meal) ? `Have you had ${meal}?` : 'Have you eaten?', open: 'Log it',
@@ -1056,7 +1060,11 @@ export function useMindWatch({
     lb: mind.listenbrainz?.user || '', note: musicNote, sync: syncMusic,
     save: (lb) => saveMind(m => ({ ...m, listenbrainz: { user: lb } })),
   } : null
-  const foodOverlay = foodOpen && foods ? <FoodLog initial={foods[foodOpen.id]} defaultSlot={foodOpen.slot} initialName={foodOpen.initialName}
+  // A stop you may still be at is as fresh as the phone's last check-in.
+  const lastPing = useMemo(() => Math.max(0, ...(placeEvents || []).slice(-200).filter(e => e.kind === 'ping').map(e => Date.parse(e.at)).filter(Number.isFinite)), [placeEvents])
+  foodFacts.current = { nights, stops: placeStops.map(s => s.end == null ? { ...s, lastAt: Math.max(s.start, lastPing) } : s) }
+  const photoFor = (askKey) => (camera) => foodPhoto.open(camera, { onPicked: () => setFoodOpen(null), onLogged: () => { if (askKey) markAnswered(askKey) } })
+  const foodOverlay = foodPhoto.ui ? null : foodOpen && foods ? <FoodLog onPhoto={photoFor(foodOpen.askKey)} onOpenPhoto={foodPhoto.edit} initial={foods[foodOpen.id]} defaultSlot={foodOpen.slot} initialName={foodOpen.initialName}
     entries={foods} onClose={() => setFoodOpen(null)} onRemove={(id, updatedAt) => saveFoodChange(id, null, updatedAt)}
     onSave={async (record, updatedAt) => {
       const saved = await saveFoodChange(record.id, record, updatedAt)
@@ -1068,8 +1076,10 @@ export function useMindWatch({
     const slot = foodSlotFor(Date.now())
     const bare = Object.values(foods).find(r => r.foodNameMissing && r.eatenAt != null && r.slot === slot && dayKeyOf(r.eatenAt) === today)
     setFoodOpen({ id: bare?.id || null, slot })
+    // The camera straight away; closing it leaves the log open for typing.
+    photoFor(null)(true)
   } : null
-  return { card, morningCard, overlay: foodOverlay || overlay, offers, openFood, patternAnswers: mind?.answered, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, lateFacts, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
+  return { card, morningCard, overlay: foodPhoto.ui ? <>{foodPhoto.ui}{overlay}</> : foodOverlay || overlay, offers, openFood, patternAnswers: mind?.answered, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, lateFacts, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
 }
 
 // Open the card's own settings at one group ('ask' | 'night' | 'morning' |

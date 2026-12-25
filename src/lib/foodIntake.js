@@ -1,6 +1,7 @@
-// A photo is evidence that a photo was captured/added, never that a meal was
-// eaten. All intake quantities are supplied and confirmed by the person.
-export const FOOD_SLOTS = ['breakfast', 'lunch', 'dinner', 'snack']
+// The food log's entries. One is made from what you type, or worked out from a
+// photo (lib/foodGuess.js); then `guess` keeps what was worked out, `place`
+// where it was, and `photoKcal` a rough range that is never a label's number.
+export const FOOD_SLOTS = ['breakfast', 'lunch', 'dinner', 'snack', 'meal']
 
 export const foodAmount = (v) => {
   const t = String(v ?? '').trim()
@@ -34,6 +35,52 @@ export function calorieEstimate(record) {
   return Math.round(result * 10) / 10
 }
 
+// The rough range read off a photo: [low, high] kcal, or null.
+export function photoRange(record) {
+  const [lo, hi] = Array.isArray(record?.photoKcal) ? record.photoKcal : []
+  return Number.isFinite(lo) && Number.isFinite(hi) && lo > 0 && hi >= lo && hi <= 6000 ? [lo, hi] : null
+}
+
+// What an entry made from a photo carries on top of the rest.
+//   inferred: Bloom worked it out and you haven't confirmed it
+//   checked:  the parts you set yourself ('food', 'slot', 'when', 'place', 'amount')
+//   answer:   'yes' | 'notyet' | 'no', to "Did you eat or drink this?"
+//   timeFrom: 'photo' | 'camera' | 'added' (no known time) | 'you'
+//   amount:   how much of it you said you ate; never guessed
+export const FOOD_AMOUNTS = [['all', 'All of it'], ['most', 'Most of it'], ['half', 'About half'], ['little', 'A little']]
+function fromPhoto(d) {
+  if (!d?.guess || typeof d.guess !== 'object') return {}
+  return {
+    guess: d.guess, inferred: !!d.inferred, checked: Array.isArray(d.checked) ? d.checked : [],
+    timeFrom: d.timeFrom || 'added', place: String(d.place || '').trim().slice(0, 80), placeNear: !!d.placeNear,
+    ...(['yes', 'notyet', 'no'].includes(d.answer) ? { answer: d.answer } : {}),
+    ...(FOOD_AMOUNTS.some(([id]) => id === d.amount) ? { amount: d.amount } : {}),
+    ...(photoRange(d) ? { photoKcal: photoRange(d) } : {}),
+  }
+}
+// The entry itself. It can be saved with no name, and with no time eaten.
+export function photoRecord(draft, { now = Date.now() } = {}) {
+  const food = String(draft.food || '').trim().slice(0, 100)
+  const past = ms => Number.isFinite(ms) && ms > 0 && ms <= now
+  return {
+    id: String(draft.id), food: food || 'Food photo', foodNameMissing: !food, slot: FOOD_SLOTS.includes(draft.slot) ? draft.slot : 'meal',
+    recordedAt: past(draft.recordedAt) ? draft.recordedAt : now, updatedAt: now,
+    photoAt: past(draft.photoAt) ? draft.photoAt : now, photoSource: draft.photoSource === 'camera' ? 'camera' : 'import',
+    eatenAt: draft.answer !== 'no' && past(draft.eatenAt) ? draft.eatenAt : null,
+    servings: null, labelKcal: null, servingSize: '', labelSource: null, ...fromPhoto(draft),
+  }
+}
+// Where an entry from a photo stands:
+//   'eaten' counted; 'when' eaten, but at no known time; 'ask' not clear it was
+//   eaten; 'notyet'; 'no' only a photo; 'unread' no name yet. Only 'eaten' counts.
+export function photoState(r) {
+  if (r?.eatenAt != null) return 'eaten'
+  if (r?.answer === 'no' || r?.answer === 'notyet') return r.answer
+  if (r?.answer === 'yes') return 'when'
+  if (r?.foodNameMissing) return 'unread'
+  return r?.guess?.clear ? 'when' : 'ask'
+}
+
 export function foodRecord(draft, { now = Date.now(), confirm = false } = {}) {
   const label = String(draft?.food ?? '').trim().slice(0, 100)
   if ((confirm && !label) || !draft?.id || !FOOD_SLOTS.includes(draft.slot)) throw new Error('Enter the food and type of meal.')
@@ -54,8 +101,12 @@ export function foodRecord(draft, { now = Date.now(), confirm = false } = {}) {
     servings, labelKcal: draft.labelConfirmed ? kcal : null,
     servingSize: draft.labelConfirmed ? String(draft.servingSize || '').trim().slice(0, 80) : '',
     labelSource: draft.labelConfirmed ? 'package-confirmed' : null,
+    ...fromPhoto(draft),
   }
 }
+
+// The words an unsettled photo leaves among a day's notes (lib/meals.js reads it).
+export const FOOD_PHOTO = 'food photo, not confirmed'
 
 // A plain "I ate" from the meal question: the meal and the time, and what it
 // was if that was said. Portion and calories stay unknown until added.
@@ -65,8 +116,12 @@ export function ateRecord({ slot, what = '', at = Date.now() }) {
 }
 
 export function mealEvidenceFromFood(entries, belongsToDay) {
-  return Object.values(entries || {}).filter(x => x && Number.isFinite(x.eatenAt) && FOOD_SLOTS.includes(x.slot) && belongsToDay(x.eatenAt))
-    .map(x => ({ at: x.eatenAt, text: x.slot === 'snack' ? 'ate a snack' : `ate ${x.slot}` }))
+  const said = { snack: 'ate a snack', meal: 'ate a meal' }
+  return Object.values(entries || {}).filter(x => x && FOOD_SLOTS.includes(x.slot)).flatMap(x => {
+    if (Number.isFinite(x.eatenAt)) return belongsToDay(x.eatenAt) ? [{ at: x.eatenAt, text: said[x.slot] || `ate ${x.slot}` }] : []
+    // A photo not settled either way: no meal, but no missing meal either.
+    return x.guess && x.answer !== 'no' && x.answer !== 'notyet' && Number.isFinite(x.photoAt) && belongsToDay(x.photoAt) ? [{ at: x.photoAt, text: FOOD_PHOTO, unsure: true }] : []
+  })
 }
 
 export function localFoodTime(ms) {

@@ -1,4 +1,5 @@
-// Real staged food flow with synthetic photos, no signed-in or remote data.
+// Typed food logging, label reading, and a photo note left from the earlier
+// food log. Synthetic, no signed-in or remote data. New photos: foodPhoto.browser.test.mjs.
 import { chromium } from 'playwright'
 import { readFoodEntries } from '../src/lib/foodIntake.js'
 import { fileURLToPath } from 'node:url'
@@ -57,42 +58,34 @@ await ctx.route('**/*', async route => {
 
 try {
   await page.goto(url, { waitUntil:'networkidle' })
+  // As the earlier version left it: a named photo, its picture on this device, not confirmed.
+  const photoAt = Date.now() - 3600000
+  await page.evaluate(async (photoAt) => {
+    localStorage.setItem('vivian_wellness_food_intake', JSON.stringify({ old: JSON.stringify({ id:'old', food:'Greek yogurt', foodNameMissing:false, slot:'lunch', recordedAt:photoAt, updatedAt:photoAt, photoAt, photoSource:'import', eatenAt:null, servings:null, labelKcal:null, servingSize:'', labelSource:null }) }))
+    const c = document.createElement('canvas'); c.width = c.height = 40
+    await new Promise((done, bad) => { const o = indexedDB.open('bloom-offline', 1); o.onerror = bad; o.onsuccess = () => { const tx = o.result.transaction('cache', 'readwrite')
+      tx.objectStore('cache').put({ __bloom:1, value:{ old:{ photoAt, data:c.toDataURL('image/jpeg'), expiresAt:photoAt + 6 * 86400000 } } }, 'local:device-only:food-photo-drafts'); tx.oncomplete = () => { o.result.close(); done() }; tx.onerror = bad } })
+  }, photoAt)
+  await page.reload({ waitUntil:'networkidle' })
   async function openFood() {
     await page.getByTestId('fab-more').click()
-    await page.getByRole('button',{name:'Log food',exact:true}).click()
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button',{name:'Log food',exact:true}).click()])
     await page.getByRole('dialog',{name:'Food log'}).waitFor()
+    return chooser
   }
-  await openFood()
+  ok('Log food asks for a photo, with typing underneath', !!await openFood())
   const log = page.getByRole('dialog',{name:'Food log'})
-  await log.getByText('Add a food photo',{exact:true}).click()
-  await log.getByLabel('Food image file').setInputFiles({ name:'synthetic-food.png', mimeType:'image/png', buffer:await fixture(['Yogurt','Nutrition Facts', 'Calories 180', 'Total fat 4g']) })
-  await log.getByRole('img',{name:'Food photo preview'}).waitFor()
-  ok('import is called photo added; no eaten time invented', await log.getByText(/Photo added/).isVisible() && !(await log.getByLabel('When eaten').inputValue()))
-  await log.getByText('Photo time saved. Eating is not recorded.',{exact:true}).waitFor()
-  const capture = (await entries())[0]
-  ok('receiving a photo quietly keeps timestamp without guessing food', capture?.photoAt != null && capture?.foodNameMissing === true && capture?.eatenAt == null)
-  await log.getByLabel('Food',{exact:true}).fill('Greek yogurt')
-  await log.getByLabel('Meal type').selectOption('lunch')
-  await log.getByRole('button',{name:'Save photo note without confirming'}).click()
-  await log.getByText('Photo time saved. Eating is not recorded.',{exact:true}).waitFor()
-  const before = await entries()
-  ok('pending record stores only metadata and no consumption assertion', before.length === 1 && before[0].id === capture.id && before[0].eatenAt == null && before[0].photoSource === 'import' && !JSON.stringify(before).includes('data:image'))
-  await log.getByRole('button',{name:'Close',exact:true}).click()
-  await page.reload({waitUntil:'networkidle'})
-  await openFood()
   await log.getByText('Recent food entries',{exact:true}).click()
   await log.getByRole('button',{name:/Greek yogurt.*not confirmed/}).click()
-  ok('reopening the photo keeps the same selected meal type and leaves time unconfirmed', await log.getByLabel('Meal type').inputValue() === 'lunch' && !(await log.getByLabel('When eaten').inputValue()))
+  ok('an earlier photo note opens as it was, its time still not given', await log.getByLabel('Meal type').inputValue() === 'lunch' && !(await log.getByLabel('When eaten').inputValue()))
+  await log.getByRole('img',{name:'Food photo preview'}).waitFor()
   await log.getByRole('button',{name:'Save eaten food'}).click()
   await log.getByText(/Choose when you ate/).waitFor()
-  ok('confirming fails until the user supplies an eaten time', (await entries())[0].eatenAt == null)
-  await log.getByText('Add a food photo',{exact:true}).click()
-  await log.getByRole('img',{name:'Food photo preview'}).waitFor()
-  ok('exact pending ID and photo timestamp restore only the same-device bytes on reload', (await devicePhotos())[capture.id]?.photoAt === capture.photoAt)
+  ok('it isn’t eaten until there is a time', (await entries())[0].eatenAt == null)
   await log.getByRole('button',{name:'Now',exact:true}).click()
   await log.getByText('Amount and package label (optional)',{exact:true}).click()
   await log.getByLabel('Label servings eaten').fill('1/2')
-  await log.getByRole('button',{name:'Read label from this photo'}).click()
+  await log.getByLabel('Package label photo').setInputFiles({ name:'label.png', mimeType:'image/png', buffer:await fixture(['Yogurt','Nutrition Facts','Calories 180','Total fat 4g']) })
   await log.getByText(/Suggested from the image/).waitFor({timeout:48000})
   ok('real label OCR produces a suggestion, not a calorie assertion', await log.getByLabel('Calories per serving',{exact:true}).inputValue() === '180' && !(await log.getByRole('checkbox',{name:/I checked the package/}).isChecked()) && await log.getByText(/Unknown if/).isVisible())
   await log.getByRole('checkbox',{ name:/I checked the package/ }).check()
@@ -100,38 +93,19 @@ try {
   await log.getByRole('button',{name:'Save eaten food'}).click()
   await log.getByText('Food saved as eaten.',{exact:true}).waitFor()
   const after = await entries()
-  ok('confirmed intake updates that record, keeps photo metadata, and stores sourced portion facts', after.length === 1 && after[0].id === before[0].id && after[0].photoAt === before[0].photoAt && Number.isFinite(after[0].eatenAt) && after[0].slot === 'lunch' && after[0].servings === .5 && after[0].labelKcal === 180 && after[0].labelSource === 'package-confirmed')
-  ok('confirming food clears local bytes while keeping meal evidence', !(await devicePhotos())[capture.id])
-  if (!await log.getByRole('button',{name:'Open food camera'}).isVisible()) await log.getByText('Add a food photo',{exact:true}).click()
-  await log.getByRole('button',{name:'Open food camera'}).click()
-  await page.waitForFunction(() => document.querySelector('video')?.videoWidth > 0)
-  await log.getByRole('button',{name:'Take photo',exact:true}).click()
-  await log.getByText('Photo time saved. Eating is not recorded.',{exact:true}).waitFor()
-  const cameraRecord = (await entries()).find(r=>r.photoSource==='camera')
-  ok('live shutter records actual capture time separately and never auto-confirms', cameraRecord?.photoAt != null && cameraRecord?.eatenAt == null && !(await log.getByLabel('When eaten').inputValue()))
-  ok('camera bytes are stored for pending review only on this device', !!(await devicePhotos())[cameraRecord.id]?.data)
-  await log.getByRole('button',{name:'Remove photo from this device'}).click()
-  await log.getByText('Photo removed. The timestamp stays in this food entry.',{exact:true}).waitFor()
-  ok('explicit image removal keeps exactly its timestamp and clears the cache', !(await devicePhotos())[cameraRecord.id] && (await entries()).find(r=>r.id===cameraRecord.id)?.photoAt === cameraRecord.photoAt)
-  await log.getByRole('button',{name:'Remove pending photo note'}).click()
-  await log.getByRole('button',{name:'Confirm removal'}).click()
-  await log.getByText('Pending photo note removed.',{exact:true}).waitFor()
-  ok('removing the pending capture leaves confirmed food untouched', (await entries()).length === 1 && (await entries())[0].eatenAt != null)
-  // Simulate private-mode/quota failure for bytes only. The pending metadata
-  // still saves, and UI does not pretend the image can reopen.
-  await page.evaluate(() => {
-    const put = IDBObjectStore.prototype.put
-    IDBObjectStore.prototype.put = function(row,key) {
-      if (typeof key === 'string' && key.endsWith(':device-only:food-photo-drafts'))
-        throw new DOMException('Fixture quota exhausted', 'QuotaExceededError')
-      return put.call(this,row,key)
-    }
-  })
-  if (!await log.getByRole('button',{name:'Open food camera'}).isVisible()) await log.getByText('Add a food photo',{exact:true}).click()
-  await log.getByLabel('Food image file').setInputFiles({ name:'quota.png', mimeType:'image/png', buffer:await fixture(['Yogurt']) })
-  await log.getByText('Photo time saved. This device couldn’t keep the image for later.',{exact:true}).waitFor()
-  const quotaPending = (await entries()).find(r=>r.eatenAt==null)
-  ok('quota failure is disclosed without losing a pending timestamp or inventing food', Number.isFinite(quotaPending?.photoAt) && !(await devicePhotos())[quotaPending.id])
+  ok('it is the same record, with its photo time and sourced portion', after.length === 1 && after[0].id === 'old' && after[0].photoAt === photoAt && Number.isFinite(after[0].eatenAt) && after[0].slot === 'lunch' && after[0].servings === .5 && after[0].labelKcal === 180 && after[0].labelSource === 'package-confirmed')
+  ok('its picture is cleared from this device', !(await devicePhotos()).old)
+  await log.getByRole('button',{name:'Close',exact:true}).click()
+  await openFood()
+  await log.getByLabel('Food',{exact:true}).fill('Toast'); await log.getByLabel('Meal type').selectOption('snack')
+  await log.getByRole('button',{name:'Now',exact:true}).click(); await log.getByRole('button',{name:'Save eaten food'}).click()
+  await log.getByText('Food saved as eaten.',{exact:true}).waitFor()
+  const typed = (await entries()).find(r => r.food === 'Toast')
+  ok('typed logging works as before', typed?.slot === 'snack' && typed.eatenAt > 0 && !typed.guess)
+  await log.getByText('Recent food entries',{exact:true}).click(); await log.getByRole('button',{name:/^Toast/}).click()
+  await log.getByRole('button',{name:'Remove food entry'}).click(); await log.getByRole('button',{name:'Confirm removal'}).click()
+  await log.getByText('Food entry removed.',{exact:true}).waitFor()
+  ok('removing it leaves the other', (await entries()).map(r => r.id).join() === 'old')
   ok('no network upload or page errors', requests.every(r => r.method === 'GET' && !r.body) && errors.length === 0, errors.join(' | '))
 } finally { await ctx.close(); await browser.close(); server.close() }
 console.log(`\n${pass} passed, ${fail} failed`)

@@ -79,13 +79,13 @@ export function dayFacts({ date, items = [], texts = [], checkins = [], episodes
     if (Number.isFinite(s) && s < b && en >= a) on.add(e.effectId)
   }
   const fx = (effects || []).filter(f => on.has(f.id))
-  const meals = {}
-  for (const slot of MEALS) meals[slot.id] = mealOn(slot, items, texts).had
+  const meals = {}, unsureMeals = {}
+  for (const slot of MEALS) { const m = mealOn(slot, items, texts); meals[slot.id] = m.had; if (m.unsure) unsureMeals[slot.id] = true }
   const plans = (items || []).filter(t => t && !t.block && Number.isFinite(t.startMs) && (t.endMs ?? t.startMs) <= now)
   return {
     date, moods, avg, low,
     conditions: fx.map(f => f.name), tiring: fx.filter(isTiring).map(f => f.name),
-    meals, done: plans.filter(t => t.done && !t.assumed).length, planned: plans.length,
+    meals, unsureMeals, done: plans.filter(t => t.done && !t.assumed).length, planned: plans.length,
   }
 }
 
@@ -153,7 +153,8 @@ export function careFor({
     return mk('break', breakAsk.id, { lines: breakAsk.lines })
   }
   if (!eatOff && active && todayFacts) {
-    const m = todayFacts.meals || {}
+    // A food photo still to be settled stands in the way of asking.
+    const m = { ...(todayFacts.meals || {}), ...(todayFacts.unsureMeals || {}) }
     const mins = hour * 60 + new Date(now).getMinutes()
     if (mins >= 13 * 60 + 30 && mins < 16 * 60 && !m.breakfast && !m.lunch && open(`care:${today}:lunch`)) {
       return mk('eat', 'lunch', { slot: 'lunch', reason: 'No breakfast or lunch is recorded today.' })
@@ -200,7 +201,7 @@ export function carePushes({ today, now = Date.now(), answered = {}, on = true, 
   const a = answered || {}
   if (`care:${today}:off` in a || `care:${today}:eat-off` in a) return []
   if (Object.keys(a).filter(k => k.startsWith(`care:${today}:`)).length >= CARE_A_DAY) return []
-  const day0 = startOfKey(today), m = todayFacts.meals || {}
+  const day0 = startOfKey(today), m = { ...(todayFacts.meals || {}), ...(todayFacts.unsureMeals || {}) }
   const out = []
   const lunchAt = day0 + (13 * 60 + 30) * MIN, dinnerAt = day0 + (19 * 60 + 45) * MIN
   if (lunchAt > now && !m.breakfast && !m.lunch && !(`care:${today}:lunch` in a)) {

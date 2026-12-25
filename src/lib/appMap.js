@@ -47,6 +47,7 @@ export const APP_MAP = [
   set('Calendars', 'Settings → Calendars', 'calendars google calendar apple icloud outlook ical ics subscribe link external family shared sync', { settings: 'calendars' }),
   set('Labels', 'Settings → Labels', 'labels categories colours colors icons fields tags folders', { settings: 'categories' }),
   set('Account', 'Settings → Account', 'account sign out log out logout email password signed in', { settings: 'account' }),
+  set('Food photos', 'Settings → More → Food photos', 'food photo recognition gemini google ai picture meal privacy camera', { settings: 'foodphotos' }),
   set('Undo history', 'Settings → More → Undo history', 'undo history changes take back restore mistake', { settings: 'history' }),
   set('Saved versions', 'Settings → More → Saved versions', 'saved versions backup restore earlier copy recover lost data', { settings: 'versions' }),
   set('What changed in Bloom', 'Settings → More → What changed in Bloom', 'what changed updates changelog new features release notes edits', { settings: 'edits' }),

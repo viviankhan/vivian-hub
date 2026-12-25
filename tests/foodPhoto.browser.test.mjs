@@ -1,0 +1,367 @@
+// A food photo from the tap to the log, against a stand-in server. Synthetic
+// drawn pictures, a made-up account and made-up places; nothing leaves the machine.
+import { chromium } from 'playwright'
+import http from 'node:http'
+import { readFileSync, existsSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { extname, join, normalize } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { readFoodEntries } from '../src/lib/foodIntake.js'
+
+const REPO = fileURLToPath(new URL('..', import.meta.url))
+const DIST = join(REPO, 'dist-food-photo')
+const PORT = Number(process.env.FOOD_PORT || 4711)
+const ORIGIN = `http://localhost:${PORT}`
+const BASE = '/bloom/'
+const UID = '00000000-0000-4000-8000-0000000000ac'
+const EMAIL = 'fixture@example.com'
+const sent = []; let reader = {}
+
+if (!process.env.FOOD_BUILT) execFileSync('npx', ['vite', 'build', '--outDir', 'dist-food-photo', '--logLevel', 'error'], {
+  cwd: REPO, stdio: 'inherit',
+  env: { ...process.env, GITHUB_REPOSITORY: '', VITE_SUPABASE_URL: ORIGIN, VITE_SUPABASE_ANON_KEY: 'anon-key' },
+})
+
+// ── stand-in Supabase (same shape as tests/offWork.browser.test.mjs) ──
+const db = { tables: {} }
+const PK = { kv_store: ['key'], task_completions: ['storage_key'], scheduled_pushes: ['device_id', 'tag'] }
+const table = t => (db.tables[t] ||= [])
+const b64u = o => Buffer.from(JSON.stringify(o)).toString('base64url')
+const exp = Math.floor(Date.UTC(2030, 0, 1) / 1000)
+const user = { id: UID, aud: 'authenticated', role: 'authenticated', email: EMAIL, app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' }
+const session = { access_token: `${b64u({ alg: 'HS256', typ: 'JWT' })}.${b64u({ sub: UID, aud: 'authenticated', role: 'authenticated', email: EMAIL, iat: exp - 3600, exp })}.sig`,
+  token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'refresh-1', user }
+function filterRows(rows, params) {
+  let out = rows
+  for (const [k, v] of params) {
+    if (['select', 'order', 'limit', 'offset', 'on_conflict', 'columns'].includes(k)) continue
+    const m = /^(eq|in|is|not\.is|gt|gte|lt|lte)\.(.*)$/s.exec(v)
+    if (!m) continue
+    const [, op, raw] = m
+    if (op === 'eq') out = out.filter(r => String(r[k]) === raw)
+    else if (op === 'in') { const set = raw.replace(/^\(|\)$/g, '').split(',').map(s => s.replace(/^"|"$/g, '')); out = out.filter(r => set.includes(String(r[k]))) }
+    else if (op === 'is') out = out.filter(r => (r[k] ?? null) === (raw === 'null' ? null : raw === 'true'))
+    else if (op === 'not.is') out = out.filter(r => (r[k] ?? null) !== null)
+    else if (op === 'gt') out = out.filter(r => String(r[k]) > raw)
+    else if (op === 'gte') out = out.filter(r => String(r[k]) >= raw)
+    else if (op === 'lt') out = out.filter(r => String(r[k]) < raw)
+    else if (op === 'lte') out = out.filter(r => String(r[k]) <= raw)
+  }
+  return out
+}
+function restApi(req, res, url, body) {
+  const name = url.pathname.split('/')[3]
+  const send = (status, payload) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Content-Range': '0-0/*' }); res.end(payload === undefined ? '' : JSON.stringify(payload)) }
+  const wantsObject = (req.headers.accept || '').includes('vnd.pgrst.object')
+  const returns = (req.headers.prefer || '').includes('return=representation')
+  const reply = (status, rows) => {
+    if (!returns && req.method !== 'GET') return send(status)
+    if (wantsObject) return rows.length === 1 ? send(status, rows[0]) : send(406, { code: 'PGRST116', message: 'JSON object requested, multiple (or no) rows returned' })
+    return send(status, rows)
+  }
+  const rows = table(name)
+  const pk = PK[name] || ['id']
+  if (req.method === 'GET') return reply(200, filterRows(rows, url.searchParams))
+  if (req.method === 'POST') {
+    const list = Array.isArray(body) ? body : [body]
+    const out = []
+    for (const r of list) {
+      const i = rows.findIndex(x => pk.every(k => x[k] === r[k]))
+      if (i >= 0) { rows[i] = { ...rows[i], ...r }; out.push(rows[i]) } else { rows.push({ ...r }); out.push(r) }
+    }
+    return reply(201, out)
+  }
+  if ((req.method === 'PATCH' || req.method === 'POST') && name === 'commitments' && process.env.TRACE_TIMES) console.log('  (write)', url.searchParams.toString(), JSON.stringify(body))
+  if (req.method === 'PATCH') { const hits = filterRows(rows, url.searchParams); hits.forEach(r => Object.assign(r, body)); return reply(200, hits) }
+  if (req.method === 'DELETE') { const doomed = new Set(filterRows(rows, url.searchParams)); db.tables[name] = rows.filter(r => !doomed.has(r)); return send(204) }
+  send(405, {})
+}
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' }
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, ORIGIN)
+  let raw = ''
+  req.on('data', c => { raw += c })
+  req.on('end', () => {
+    let body = null
+    try { body = raw ? JSON.parse(raw) : null } catch {}
+    const json = (status, payload) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(payload)) }
+    const p = url.pathname
+    if (p === '/functions/v1/parse-meal') {
+      sent.push({ body, headers: req.headers })
+      if (reader.down) return req.socket.destroy()
+      return setTimeout(() => { try { json(reader.status || 200, reader.reply) } catch {} }, reader.wait || 0)
+    }
+    if (p.startsWith('/functions/v1/')) return json(404, {})
+    if (p === '/auth/v1/user') return json(200, user)
+    if (p === '/auth/v1/token') return json(200, session)
+    if (p.startsWith('/auth/v1/')) return json(200, { name: 'GoTrue' })
+    if (p.startsWith('/rest/v1/')) return restApi(req, res, url, body)
+    if (p.startsWith('/storage/v1/')) return json(200, [])
+    if (p === BASE + '__seed') { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<!doctype html><title>seed</title>') }
+    if (!p.startsWith(BASE)) { res.writeHead(404); return res.end() }
+    const rel = decodeURIComponent(p.slice(BASE.length)) || 'index.html'
+    const file = normalize(join(DIST, rel))
+    if (!file.startsWith(DIST) || !existsSync(file) || !extname(file)) { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end(readFileSync(join(DIST, 'index.html'))) }
+    res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream' })
+    res.end(readFileSync(file))
+  })
+})
+await new Promise(r => server.listen(PORT, r))
+
+let pass = 0, fail = 0
+const ok = (n, c, x = '') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, x) } }
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, args: ['--no-sandbox'] } : {})
+const errors = []
+const SHOTS = process.env.SHOT_DIR
+const at = (d, h, m = 0) => new Date(2026, 11, d, h, m)
+const NOW = at(10, 13, 12)
+const BOWL = { kind:'meal', name:'Chicken rice bowl', items:[], size:'meal', fits:['lunch', 'dinner'], shared:false, kcalLow:600, kcalHigh:850, sure:'high' }
+
+const ping = (d, h, m, lat) => ({ user_id:UID, task_id:'', kind:'ping', lat, lng:20, at:at(d, h, m).toISOString() })
+const signal = (d, h, name) => ({ user_id:UID, task_id:name, kind:'signal', lat:null, lng:null, at:at(d, h).toISOString() })
+const seed = () => ({
+  place_events: [signal(8, 22, 'active'), signal(9, 7, 'active'), ping(9, 12, 0, 10), ping(9, 13, 0, 10), ping(9, 14, 0, 11), signal(9, 22, 'active'), signal(10, 7, 'active'), ping(10, 12, 40, 10), ping(10, 13, 5, 10)],
+  kv_store: [{ user_id:UID, key:'wellness_mind', value:{ since:at(1, 0).getTime(), rules:{ morning:false, goodnight:false, care:false, askCheckins:false, askMissed:false, askLateNights:false, askBody:false } } }],
+})
+async function open({ width = 390, height = 844, yes = false, scheme = 'light', data = null } = {}) {
+  db.tables = { ...seed(), ...(data || {}) }; sent.length = 0; reader = { reply:BOWL }
+  const ctx = await browser.newContext({ viewport:{ width, height }, isMobile:true, hasTouch:true, colorScheme:scheme, deviceScaleFactor:SHOTS ? 2 : 1, serviceWorkers:'block' })
+  await ctx.route('**/*', r => r.request().url().startsWith(ORIGIN + '/') ? r.continue() : r.abort())
+  const page = await ctx.newPage()
+  page.on('pageerror', e => errors.push(String(e)))
+  await page.clock.install({ time:NOW })
+  await page.goto(ORIGIN + BASE + '__seed')
+  await page.evaluate(({ session, UID, EMAIL, yes }) => {
+    localStorage.setItem('sb-localhost-auth-token', JSON.stringify(session))
+    localStorage.setItem('bloom_last_account', JSON.stringify({ id:UID, email:EMAIL, at:Date.now() }))
+    localStorage.setItem('bloom_saved_places', JSON.stringify([{ id:'p1', name:'Test Cafe', lat:10, lng:20, radius:100, kind:'food' }]))
+    if (yes) localStorage.setItem('bloom_food_ai:' + UID, 'yes')
+  }, { session, UID, EMAIL, yes })
+  await page.goto(ORIGIN + BASE)
+  await page.waitForSelector('#root > *'); await page.waitForLoadState('networkidle')
+  return { ctx, page, card:page.getByTestId('food-card') }
+}
+// A drawn plate, as a JPEG, with a camera's details put into it.
+async function plate(page, { takenAt = null, gps = false, tint = '#C98B4A' } = {}) {
+  const b64 = await page.evaluate((tint) => {
+    const c = document.createElement('canvas'); c.width = 900; c.height = 700
+    const x = c.getContext('2d'), dot = (a, b, r, f) => { x.fillStyle = f; x.beginPath(); x.arc(a, b, r, 0, 7); x.fill() }
+    x.fillStyle = '#D9C7B0'; x.fillRect(0, 0, 900, 700); dot(450, 350, 300, '#fff'); dot(450, 350, 250, '#F4EBDD')
+    for (let i = 0; i < 40; i++) dot(340 + (i * 37) % 150, 250 + (i * 53) % 200, 16, '#FFF8E7')
+    for (let i = 0; i < 9; i++) dot(530 + (i * 41) % 110, 250 + (i * 29) % 120, 34, tint)
+    for (let i = 0; i < 12; i++) dot(500 + (i * 31) % 130, 420 + (i * 17) % 80, 20, '#5C8F4B')
+    return c.toDataURL('image/jpeg', .85).split(',')[1]
+  }, tint)
+  const jpg = Buffer.from(b64, 'base64')
+  if (!takenAt && !gps) return jpg
+  const b = Buffer.alloc(500), T = 10
+  b.writeUInt16BE(0xFFE1, 0); b.writeUInt16BE(498, 2); b.write('Exif\0\0', 4, 'latin1'); b.write('II', T, 'latin1')
+  const u16 = (o, n) => b.writeUInt16LE(n, T + o), u32 = (o, n) => b.writeUInt32LE(n, T + o), row = (o, t, y, n, v) => { u16(o, t); u16(o + 2, y); u32(o + 4, n); u32(o + 8, v) }
+  u16(2, 42); u32(4, 8); u16(8, 2); row(10, 0x8769, 4, 1, 60); row(22, 0x8825, 4, 1, 120); u16(60, 1); row(62, 0x9003, 2, 20, 200)
+  const p2 = n => String(n).padStart(2, '0'), d = takenAt || NOW
+  b.write(typeof d === 'string' ? d : `${d.getFullYear()}:${p2(d.getMonth() + 1)}:${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:00`, T + 200, 'latin1')
+  if (gps) { u16(120, 4); row(122, 1, 2, 2, 0); b.write('N', T + 130); row(134, 2, 5, 3, 300); row(146, 3, 2, 2, 0); b.write('E', T + 154); row(158, 4, 5, 3, 340)
+    ;[[300, 10], [340, 20]].forEach(([o, g]) => [g, 0, 0].forEach((v, i) => { u32(o + i * 8, v); u32(o + i * 8 + 4, 1) })) }
+  return Buffer.concat([jpg.subarray(0, 2), b, jpg.subarray(2)])
+}
+const camera = async (page) => {
+  await page.getByTestId('fab-more').click()
+  const [c] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name:'Log food', exact:true }).click()])
+  return c
+}
+// Through "Choose photo", as from the camera roll.
+async function choose(page, buffer, name = 'IMG_PRIVATE_NAME.jpg') {
+  await camera(page)
+  const [c] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name:'Choose photo', exact:true }).click()])
+  await c.setFiles({ name, mimeType:'image/jpeg', buffer })
+}
+const entries = async (page) => { await page.clock.runFor(300); await page.waitForTimeout(350); return Object.values(readFoodEntries(table('kv_store').find(r => r.key === 'wellness_food_intake')?.value)) }
+const state = (page, s) => page.locator(`[data-testid="food-card"][data-state="${s}"]`).waitFor()
+const shot = async (page, name) => { if (SHOTS) { await page.waitForTimeout(250); await page.screenshot({ path:`${SHOTS}/${name}.png` }) } }
+const only = (process.env.FOOD_PART || '').split(',').filter(Boolean)
+const part = async (name, group, fn) => { if (only.length && !only.includes(group)) return; console.log(`\n— ${name} —`); try { await fn() } catch (e) { ok(`${name}: ran to the end`, false, String(e?.message || e).slice(0, 700)) } }
+
+await part('the choice comes first', 'a', async () => {
+  const { ctx, page, card } = await open()
+  const c = await camera(page)
+  ok('Log food opens the camera in one tap', await page.locator('#food-photo-input').getAttribute('capture') === 'environment')
+  await c.setFiles({ name:'IMG_PRIVATE_NAME.jpg', mimeType:'image/jpeg', buffer:await plate(page, { takenAt:NOW, gps:true }) })
+  const ask = page.getByRole('dialog', { name:'Photo recognition' }); await ask.waitFor()
+  ok('nothing is sent or saved before you choose', sent.length === 0 && (await entries(page)).length === 0)
+  await page.clock.runFor(1500); await shot(page, 'consent')
+  ok('nothing lies over the two choices', await ask.getByRole('button').evaluateAll(bs => bs.every(b => { const r = b.getBoundingClientRect(); return [.1, .5, .9].every(k => b.contains(document.elementFromPoint(r.x + r.width * k, r.y + r.height / 2))) })))
+  await ask.getByRole('button', { name:'Log without AI', exact:true }).click()
+  await state(page, 'unread')
+  ok('without AI: the photo is kept and nothing is sent', sent.length === 0 && /Food photo saved/.test(await card.innerText()) && !/couldn’t/.test(await card.innerText()), await card.innerText())
+  let e = (await entries(page))[0]
+  ok('and it isn’t counted as a meal', e.eatenAt === null && e.foodNameMissing)
+  ok('the no isn’t kept', await page.evaluate(() => !Object.keys(localStorage).some(k => k.startsWith('bloom_food_ai'))))
+  await card.getByRole('button', { name:'Add a name', exact:true }).click()
+  const sheet = page.getByRole('dialog', { name:'Change food entry' })
+  await sheet.getByLabel('Food', { exact:true }).fill('Toast'); await sheet.getByRole('button', { name:'Save', exact:true }).click()
+  await state(page, 'eaten'); e = (await entries(page))[0]
+  ok('named by you, it’s logged at the photo’s time', e.food === 'Toast' && new Date(e.eatenAt).getHours() === 13 && sent.length === 0, JSON.stringify(e))
+  await card.getByRole('button', { name:'Undo', exact:true }).click(); await card.waitFor({ state:'detached' })
+  ok('Undo takes it out', (await entries(page)).length === 0)
+  await (await camera(page)).setFiles({ name:'IMG_PRIVATE_NAME.jpg', mimeType:'image/jpeg', buffer:await plate(page, { takenAt:NOW, gps:true }) })
+  await page.getByRole('button', { name:'Use photo recognition', exact:true }).click(); await state(page, 'eaten')
+  ok('one copy is sent', sent.length === 1)
+  const raw = Buffer.from(sent[0].body.image, 'base64'), text = raw.toString('latin1')
+  ok('only the picture: no other field', Object.keys(sent[0].body).join() === 'image' && raw[0] === 0xFF && raw[1] === 0xD8)
+  ok('its time, place and file name are gone', !text.includes('Exif') && !text.includes('2026:12') && !JSON.stringify(sent[0]).includes('PRIVATE_NAME'))
+  await ctx.close()
+})
+await part('turning it off', 'a', async () => {
+  const { ctx, page, card } = await open({ yes:true })
+  reader.wait = 4000
+  await choose(page, await plate(page, { takenAt:at(10, 12, 50) })); await state(page, 'reading')
+  ok('while it reads, it says who reads it', /Photo recognition uses Google Gemini/.test(await card.innerText()))
+  await page.waitForTimeout(300)
+  await page.evaluate((UID) => { localStorage.removeItem('bloom_food_ai:' + UID); window.dispatchEvent(new CustomEvent('bloom-food-ai')) }, UID)
+  await state(page, 'unread')
+  ok('turned off mid-way: the answer isn’t used', (await entries(page))[0].foodNameMissing)
+  await card.getByRole('button', { name:'Close' }).click()
+  await page.reload({ waitUntil:'networkidle' }); await page.clock.runFor(60000)
+  ok('and the photo is never sent again by itself', sent.length === 1)
+  await ctx.close()
+})
+await part('a clear meal', 'b', async () => {
+  const { ctx, page, card } = await open({ yes:true })
+  await choose(page, await plate(page, { takenAt:NOW }))
+  await state(page, 'eaten')
+  const t = await card.innerText()
+  ok('name, meal, time and place', /Chicken rice bowl\s+Lunch · 1:12 PM · Test Cafe\s+Logged from your photo/.test(t), t)
+  ok('no calories on the card', !/kcal/i.test(t))
+  let e = await entries(page)
+  ok('one entry, marked as worked out', e.length === 1 && e[0].inferred && e[0].slot === 'lunch' && !e[0].amount && e[0].servings === null, JSON.stringify(e))
+  await card.getByRole('button', { name:'Close' }).click()
+  await choose(page, await plate(page, { takenAt:NOW }))
+  await card.getByText('Already in your food log').waitFor()
+  ok('the same photo again is the same entry, and isn’t sent again', (await entries(page)).length === 1 && sent.length === 1 && await card.getByRole('button', { name:'Undo' }).count() === 0)
+  await card.getByRole('button', { name:'Change', exact:true }).click()
+  const sheet = page.getByRole('dialog', { name:'Change food entry' })
+  await sheet.getByText('Nutrition estimate').click()
+  ok('the range is behind a tap, and doesn’t claim you ate it all', await sheet.getByText('Estimated for the pictured portion: 600–850 kcal').isVisible() && await sheet.getByText('Amount eaten isn’t known').isVisible())
+  await sheet.getByLabel('Food', { exact:true }).fill('Burrito bowl'); await sheet.getByLabel('Amount eaten').selectOption('half'); await sheet.getByRole('button', { name:'Save', exact:true }).click()
+  await card.getByText('Burrito bowl').waitFor(); const f = (await entries(page))[0]
+  ok('a correction changes only that', f.food === 'Burrito bowl' && f.amount === 'half' && f.eatenAt === e[0].eatenAt && f.slot === 'lunch' && f.checked.join() === 'food,amount' && f.id === e[0].id, JSON.stringify(f))
+  await card.getByRole('button', { name:'Close' }).click()
+  await choose(page, await plate(page, { takenAt:at(9, 12, 30), tint:'#A0522D' })); await state(page, 'eaten')
+  const u = await card.innerText()
+  ok('an older photo: its own day, its own place, your name for it', /Burrito bowl\s+Lunch · Dec 9, 12:30 PM · Test Cafe/.test(u), u)
+  await card.getByRole('button', { name:'Undo', exact:true }).click(); await card.waitFor({ state:'detached' })
+  ok('Undo takes out only that one', (await entries(page)).map(x => x.food).join() === 'Burrito bowl')
+  await page.getByTestId('fab-more').click(); await page.getByRole('button', { name:'Log food', exact:true }).click()
+  await page.getByText('Recent food entries', { exact:true }).click(); await page.getByRole('button', { name:/Burrito bowl/ }).click()
+  ok('it opens again from the list', await sheet.getByLabel('Food', { exact:true }).inputValue() === 'Burrito bowl')
+  await sheet.getByLabel('When').fill('2026-12-10T08:00'); 
+  ok('a new time moves the meal and the place with it', await sheet.getByLabel('Meal').inputValue() === 'breakfast' && await sheet.getByLabel('Where').inputValue() === '', await sheet.getByLabel('Meal').inputValue())
+  await ctx.close()
+})
+await part('times that can’t be trusted', 'b', async () => {
+  const { ctx, page, card } = await open({ yes:true })
+  for (const [name, o] of [['no time in the photo', { tint:'#111111' }], ['a time still to come', { takenAt:at(12, 9), tint:'#222222' }], ['a broken time', { takenAt:'0000:00:00 00:00:00', tint:'#333333' }]]) {
+    await choose(page, await plate(page, o)); await state(page, 'when')
+    const t = await card.innerText(), e = (await entries(page))[0]
+    ok(`${name}: “Photo added”, no place, not counted`, /Photo added at 1:1\d PM/.test(t) && !/Test Cafe|Lunch/.test(t) && e.eatenAt === null && !e.place, t)
+    await card.getByRole('button', { name:'Undo', exact:true }).click(); await card.waitFor({ state:'detached' })
+  }
+  await ctx.close()
+})
+await part('not clearly eaten', 'c', async () => {
+  const { ctx, page, card } = await open({ yes:true })
+  let n = 0
+  for (const [name, more] of [['a closed package', { kind:'package' }], ['a menu', { kind:'menu' }], ['a screenshot', { kind:'screenshot' }], ['shared dishes', { shared:true, name:'Dumplings and noodles' }]]) {
+    reader.reply = { ...BOWL, ...more }
+    await choose(page, await plate(page, { takenAt:at(10, 13, n), tint:`#${n}${n}8844` })); n++
+    await state(page, 'ask')
+    const e = (await entries(page)).find(x => x.eatenAt === null && !x.answer)
+    ok(`${name}: asks, counts nothing, no calories`, await card.getByText('Did you eat or drink this?').isVisible() && e && !e.photoKcal)
+    await card.getByRole('button', { name:'Undo' }).waitFor({ state:'detached' })
+    const answer = ['Yes', 'Not yet', 'No, just a photo', 'Yes'][n - 1]
+    await card.getByRole('button', { name:answer, exact:true }).click(); await state(page, ['eaten', 'notyet', 'no', 'eaten'][n - 1])
+    ok(`“${answer}” ${answer === 'Yes' ? 'counts it' : 'doesn’t count it'}`, ((await entries(page)).find(x => x.id === e.id).eatenAt !== null) === (answer === 'Yes'))
+    await card.getByRole('button', { name:'Close' }).click()
+  }
+  await ctx.close()
+})
+await part('no signal, and a reader that fails', 'c', async () => {
+  const { ctx, page, card } = await open({ yes:true })
+  for (const [name, r] of [['no answer', { down:true }], ['busy', { status:503, reply:{ error:'x' } }], ['nonsense', { reply:{ hello:1 } }], ['no food', { reply:{ ...BOWL, kind:'none', name:'' } }]]) {
+    reader = r
+    await choose(page, await plate(page, { takenAt:at(10, 13, 1) })); await state(page, 'unread')
+    ok(`${name}: saved, and says it couldn’t tell`, /Food photo saved\s+Bloom couldn’t identify the food yet\./.test(await card.innerText()) && (await entries(page))[0].eatenAt === null)
+    await card.getByRole('button', { name:'Undo', exact:true }).click(); await card.waitFor({ state:'detached' })
+  }
+  const before = sent.length
+  await ctx.setOffline(true)
+  await choose(page, await plate(page, { takenAt:at(10, 13, 1) })); await state(page, 'unread')
+  ok('offline: says it is saved', /Food photo saved/.test(await card.innerText()))
+  await ctx.setOffline(false); await page.clock.runFor(120000); await page.waitForTimeout(500)
+  ok('back online: the entry syncs, the photo isn’t sent without you', sent.length === before && (await entries(page)).length === 1, `${sent.length} ${before} ${(await entries(page)).length}`)
+  await ctx.close()
+})
+await part('beside what was already logged', 'd', async () => {
+  const bare = { id:'food-ate-1', food:'Lunch', foodNameMissing:true, slot:'lunch', recordedAt:1, updatedAt:at(10, 13).getTime(), photoAt:null, photoSource:null, eatenAt:at(10, 13).getTime(), servings:null, labelKcal:null, servingSize:'', labelSource:null }
+  const s = seed(); s.kv_store.push({ user_id:UID, key:'wellness_food_intake', value:{ [bare.id]:JSON.stringify(bare) } })
+  const { ctx, page, card } = await open({ yes:true, data:s })
+  await page.getByTestId('fab-more').click()
+  await Promise.all([page.waitForEvent('filechooser').then(async c => c.setFiles({ name:'a.jpg', mimeType:'image/jpeg', buffer:await plate(page, { takenAt:at(10, 13, 5) }) })), page.getByRole('button', { name:'Log food', exact:true }).click()])
+  await state(page, 'eaten')
+  let e = await entries(page)
+  ok('“I ate” and its photo are one meal, at the time you said', e.length === 1 && e[0].id === bare.id && e[0].food === 'Chicken rice bowl' && e[0].eatenAt === bare.eatenAt, JSON.stringify(e))
+  await card.getByRole('button', { name:'Undo', exact:true }).click(); await card.waitFor({ state:'detached' })
+  e = await entries(page)
+  ok('Undo leaves your “I ate”', e.length === 1 && e[0].foodNameMissing && e[0].eatenAt === bare.eatenAt && !e[0].guess, JSON.stringify(e))
+  await ctx.close()
+})
+await part('settings', 'd', async () => {
+  const { ctx, page } = await open({ yes:true })
+  await page.locator('.hamburger-btn').click(); await page.locator('.mobile-nav-settings-row .mobile-nav-item-main').click()
+  await page.getByRole('button', { name:'More', exact:true }).click(); await page.getByRole('button', { name:/^Food photos/ }).click()
+  const sw = page.getByRole('switch', { name:'Use photo recognition' })
+  ok('it is on after a yes', await sw.isChecked()); await page.clock.runFor(1000); await shot(page, 'settings')
+  await sw.click()
+  ok('off removes the yes', !(await sw.isChecked()) && await page.evaluate((UID) => localStorage.getItem('bloom_food_ai:' + UID), UID) === null)
+  await ctx.close()
+})
+for (const [i, width] of [320, 390, 430].entries()) for (const scheme of i === 1 ? ['light', 'dark'] : ['light']) await part(`${width} px, ${scheme}`, 'e' + i, async () => {
+  const { ctx, page, card } = await open({ width, yes:true, scheme })
+  const fits = async (what) => {
+    const bad = await page.evaluate(() => {
+      const box = document.querySelector('.food-sheet, .food-consent, .food-card'), out = []
+      for (const b of box.querySelectorAll('button, summary, .food-rows input, .food-rows select')) {
+        b.scrollIntoView({ block:'nearest' }); const r = b.getBoundingClientRect()
+        if (r.height < 43.5 || r.width < 43.5) out.push(`${b.textContent || b.type} ${r.width}x${r.height}`)
+        const n = document.querySelector('.bloom-undo-toast')?.getBoundingClientRect()
+        if (n && n.bottom > r.top && n.top < r.bottom && box.className.includes('food-card')) out.push('note over ' + b.textContent)
+        if (![r.x + 6, r.x + r.width / 2, r.right - 6].every(x => { const e = document.elementFromPoint(x, r.y + r.height / 2); return b.contains(e) })) out.push('covered: ' + (b.textContent || b.type))
+      }
+      const hs = [...box.querySelectorAll('.food-btns .food-btn')].map(b => Math.round(b.getBoundingClientRect().height))
+      if (new Set(hs).size > 1 && !box.querySelector('[data-three]')) out.push('heights ' + hs)
+      if (box.scrollWidth > box.clientWidth || document.documentElement.scrollWidth > innerWidth) out.push('runs off sideways')
+      return out
+    })
+    ok(`${what}: 44 px or more, nothing covered or cut off`, !bad.length, bad.join(' | '))
+  }
+  const tag = `${scheme}-${width}`
+  await choose(page, await plate(page, { takenAt:NOW })); await state(page, 'eaten'); await fits('the card'); await shot(page, `${tag}-1meal`)
+  const img = await card.locator('img').boundingBox(); ok('a 56–64 px picture', img.width >= 56 && img.width <= 64 && img.height === img.width)
+  await card.getByRole('button', { name:'Change', exact:true }).click(); await page.getByText('Nutrition estimate').click(); await fits('Change'); await shot(page, `${tag}-2change`)
+  await page.getByRole('dialog', { name:'Change food entry' }).getByRole('button', { name:'Close' }).click()
+  reader.reply = { ...BOWL, kind:'package', name:'Oat and honey granola bars with dark chocolate pieces' }
+  await choose(page, await plate(page, { takenAt:at(10, 13, 1), tint:'#884422' })); await state(page, 'ask'); await fits('the question'); await shot(page, `${tag}-3ask`)
+  await card.getByRole('button', { name:'Close' }).click()
+  reader.status = 503
+  await choose(page, await plate(page, { takenAt:at(10, 13, 2), tint:'#448822' })); await state(page, 'unread'); await fits('not identified'); await shot(page, `${tag}-4unread`)
+  await card.getByRole('button', { name:'Close' }).click()
+  reader.status = 200; reader.reply = BOWL
+  await choose(page, await plate(page, { takenAt:at(9, 12, 30), tint:'#A0522D' })); await state(page, 'eaten'); await shot(page, `${tag}-5older`)
+  await card.getByRole('button', { name:'Close' }).click()
+  await camera(page); await page.getByRole('dialog', { name:'Food log' }).waitFor(); await page.clock.runFor(500); await shot(page, `${tag}-6log`)
+  await ctx.close()
+})
+ok('no page errors', errors.length === 0, errors.join(' | '))
+await browser.close(); server.close()
+console.log(`\n${pass} passed, ${fail} failed`)
+process.exit(fail ? 1 : 0)

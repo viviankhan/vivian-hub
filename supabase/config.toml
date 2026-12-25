@@ -20,6 +20,11 @@ verify_jwt = false
 [functions.parse-receipt]
 verify_jwt = false
 
+# Reads one food photo for the food log. Off for the same preflight reason; it
+# checks the caller's session itself and never touches the database.
+[functions.parse-meal]
+verify_jwt = false
+
 # Papers: PDF → walkthrough. Off for the CORS preflight like parse-event; the
 # function checks the caller's session itself, since a PDF is a costly call.
 # It only calls Gemini and returns JSON; it never touches the database.
