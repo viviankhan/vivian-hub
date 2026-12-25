@@ -108,17 +108,16 @@ for (const width of [320, 390, 430]) {
   // The same two choices on the Timeline.
   const line = (t) => row.getByTestId('checklist-substep').filter({ hasText:t })
   await line('Take shower').getByTestId('nested-step-more').tap()
+  // Today's round buttons float at the right edge: one used to take this tap.
+  const right = await page.getByTestId('nested-step-menu').getByRole('button').evaluateAll(b => Math.max(...b.map(x => x.getBoundingClientRect().right)))
+  const fab = await page.locator('.today-fab-more').evaluateAll(b => Math.min(9999, ...b.map(x => x.getBoundingClientRect().left)))
+  ok('the choices keep clear of the round buttons', right <= fab, `${right} vs ${fab}`)
   await page.getByRole('button', { name:'Remove', exact:true }).tap()
   await line('Take shower').waitFor({ state:'detached' })
-  await page.evaluate(() => { window.__c = []; for (const k of ['touchstart', 'click']) document.addEventListener(k, e => { const r = e.target.getBoundingClientRect(); window.__c.push([k, Date.now() % 100000, e.target.tagName, e.target.textContent.slice(0, 40), e.target.className?.toString().slice(0, 40), Math.round(r.x), Math.round(r.y)]) }, true) })
   // Another copy of the task has its own Make bed: that must not take its place.
   await line('Make bed').getByTestId('nested-step-more').tap()
   await page.getByRole('button', { name:'Remove', exact:true }).tap()
-  await line('Make bed').waitFor({ state:'detached', timeout:6000 }).catch(async e => {
-    await page.screenshot({ path:'shots/stuck.png' })
-    console.log('STUCK', JSON.stringify(await page.evaluate(() => window.__c)), JSON.stringify((await saved(page)).subs), await line('Make bed').innerText())
-    throw e
-  })
+  await line('Make bed').waitFor({ state:'detached' })
   await page.clock.setSystemTime(new Date(2026, 11, 17, 8, 10))
   await page.reload({ waitUntil:'networkidle' })
   await row.waitFor()
