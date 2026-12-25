@@ -19,7 +19,7 @@ function addMin(time, mins) {
   const t = Math.min(h * 60 + m + mins, 23 * 60 + 59)
   return `${two(Math.floor(t / 60))}:${two(t % 60)}`
 }
-export default function FocusMode({ title, icon, color = '#4A9EB5', time, durationMins, pauses = [], pausedAt = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey = '', sessionKey = '', onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onRemoveSub, onOwnStep, onAddStep, addStepAsks, repeating = false, onDone, onPause, onResume, onEndNow, endNowTrims = false, onClose }) {
+export default function FocusMode({ title, icon, color = '#4A9EB5', time, durationMins, pauses = [], pausedAt = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey = '', sessionKey = '', onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onRemoveSub, onOwnStep, onAddStep, addStepAsks, repeating = false, taskDone = false, onDone, onPause, onResume, onEndNow, endNowTrims = false, onClose }) {
   const [now, setNow] = useState(Date.now())
   const [openedAt] = useState(Date.now())
   // Pausing is now a live state owned by the parent (persisted so the pill can
@@ -79,20 +79,13 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
   const withSteps = (steps || []).some(s => (s.text || '').trim())
 
   if (withSteps) {
-    // Finishing the whole task at once stays in reach, under the list.
-    const quiet = { minHeight:44, padding:'0 14px', borderRadius:12, border:`1px solid ${btnBorder}`, background:'transparent', color:fg, fontWeight:600, fontSize:14, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }
+    // Finishing early records when it really ended, where the length can change.
+    const finish = onEndNow && endNowTrims && !done ? () => onEndNow({ elapsedMins: doneMin }) : onDone
     return (
-      <div style={{ position:'fixed', inset:0, zIndex:800, background:`linear-gradient(165deg, ${bg}, ${deeper(bg)})`, color:fg, display:'flex', flexDirection:'column', alignItems:'center', paddingTop:'max(12px, calc(env(safe-area-inset-top) + 6px))' }}>
-        <button onClick={onClose} aria-label="Exit focus"
-          style={{ position:'absolute', zIndex:1, top:'max(12px, calc(env(safe-area-inset-top) + 6px))', right:16, width:44, height:44, borderRadius:'50%', border:'none', background:btnBg, color:fg, fontSize:17, cursor:'pointer' }}>✕</button>
-        <FocusSteps title={title} color={bg} fg={fg} btnBorder={btnBorder} totalMins={effDur}
-          steps={steps} subSteps={subSteps} runs={runs} plannedMins={plannedMins} recordedMsByStep={recordedMsByStep} taskKey={taskKey} sessionKey={sessionKey} paused={paused} pausedAt={pausedAt}
-          onPause={onPause} onResume={onResume} onClose={onClose} repeating={repeating}
-          onStepDone={onStepDone} onStepUndo={onStepUndo} onSubDone={onSubDone} onSubUndo={onSubUndo} onRun={onRun} onAddSub={onAddSub} onRemoveSub={onRemoveSub} onAddStep={onAddStep} addStepAsks={addStepAsks} onOwnStep={onOwnStep}
-          footer={<div style={{ display:'flex', flexWrap:'wrap', gap:8, padding:'8px 8px 0' }}>
-            {onDone && <button type="button" onClick={onDone} style={quiet}>✓ Mark done</button>}
-            {onEndNow && !done && <button type="button" onClick={() => onEndNow({ elapsedMins: doneMin })} style={quiet}><InlineIcon id="stop" /> End now</button>}
-          </div>} />
+      <div className="fs-screen" style={{ '--fc': color, '--fa': deepForWhite(color, 6.6) }}>
+        <FocusSteps title={title} steps={steps} subSteps={subSteps} runs={runs} plannedMins={plannedMins} recordedMsByStep={recordedMsByStep} taskKey={taskKey} sessionKey={sessionKey} paused={paused} pausedAt={pausedAt}
+          onPause={onPause} onResume={onResume} onClose={onClose} onFinish={finish} taskDone={taskDone} repeating={repeating}
+          onStepDone={onStepDone} onStepUndo={onStepUndo} onSubDone={onSubDone} onSubUndo={onSubUndo} onRun={onRun} onAddSub={onAddSub} onRemoveSub={onRemoveSub} onAddStep={onAddStep} addStepAsks={addStepAsks} onOwnStep={onOwnStep} />
       </div>
     )
   }

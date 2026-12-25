@@ -99,7 +99,7 @@ try {
   const countdown = await page.getByTestId('step-countdown').innerText()
   ok('Drink water counts down from its usual 0:39 (median of 148, 39 and 10 s), not a share of the 30 min', /^0:3[89]$/.test(countdown), countdown)
   await page.clock.runFor(120 * 1000)
-  ok('run past its time it counts up', /^\+\d:/.test(await page.getByTestId('step-countdown').innerText()))
+  ok('run past its time it counts what it is over', /^1:2\d$/.test(await page.getByTestId('step-countdown').innerText()) && await page.getByTestId('step-clock-word').innerText() === 'over')
   await page.getByRole('button', { name:'Exit focus', exact:true }).tap(); await page.waitForTimeout(400)
   const after = await row.innerText()
   // 2 min on Drink water instead of 1:22, the rest at their usual times.

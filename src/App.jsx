@@ -2224,9 +2224,9 @@ export default function App() {
   // A task that waited in the Inbox a while, just finished (lib/inboxWait.js).
   const [inboxCheerShown, setInboxCheerShown] = useState(null)
   const undoTimerRef = useRef(null)
-  const showToast = useCallback((text, action = false) => {
+  const showToast = useCallback((text, action = false, sentence = false) => {
     clearTimeout(undoTimerRef.current)
-    setUndoToast({ text, action })
+    setUndoToast({ text, action, sentence })
     // Leave the Undo prompt up long enough to actually reach for it on mobile.
     undoTimerRef.current = setTimeout(() => setUndoToast(null), action ? 6000 : 2000)
   }, [])
@@ -2237,7 +2237,7 @@ export default function App() {
     undoStackRef.current.push({ label, undo, sentence })
     if (undoStackRef.current.length > 25) undoStackRef.current.shift()
     // Surface the "Undo" affordance the moment the change lands.
-    showToast(label, true)
+    showToast(label, true, sentence)
   }, [showToast])
   const runUndo = useCallback(() => {
     const entry = undoStackRef.current.pop()
@@ -3203,7 +3203,8 @@ export default function App() {
       if (date && !String(id).includes('~')) window.dispatchEvent(new CustomEvent('bloom-repeat-check-saved', { detail:id }))
       for (const k of twins) await setCompletion(k, nowDone, { keep: true })
     } catch (e) { reportSaveError(e) }
-    if (nowDone && !isStepTickId(id)) checkOffSubtasks(id, date)
+    // `keepSteps`: finished early from Focus Now, so its open steps stay open.
+    if (nowDone && !isStepTickId(id) && !opts.keepSteps) checkOffSubtasks(id, date)
     // Ticked after all: the day's "Didn't get to it" (lib/notDone.js) comes off.
     if (nowDone && !isStepTickId(id)) {
       const markDate = date || commitments.find(c => c.id === id)?.date
@@ -3720,7 +3721,7 @@ export default function App() {
       <div className="bloom-feedback-stack">
         <div id="bloom-shift-feedback" className="bloom-shift-feedback" />
         {undoToast && (
-          <div className="bloom-undo-toast" data-testid="undo-toast" style={{ padding: undoToast.action ? '8px 8px 8px 18px' : '10px 18px',
+          <div className="bloom-undo-toast" data-testid="undo-toast" data-sentence={undoToast.sentence ? '' : undefined} style={{ padding: undoToast.action ? '8px 8px 8px 18px' : '10px 18px',
             pointerEvents: undoToast.action ? 'auto' : 'none' }}>
             <span style={{ minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}><InlineIcon id="undo" /> {undoToast.text}</span>
             {undoToast.action && (

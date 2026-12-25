@@ -58,7 +58,6 @@ const saved = (page) => page.evaluate(() => ({
   subs: JSON.parse(localStorage.getItem('vivian_step_times')).subs,
   steps: JSON.parse(localStorage.getItem('vivian_recurring_meta'))['r-am'].subtasks.map(s => s.text),
 }))
-const outside = (page) => page.touchscreen.tap(4, 420)
 const undo = (page) => page.getByRole('button', { name:'Undo', exact:true }).last().tap()
 
 for (const width of [320, 390, 430]) {
@@ -68,6 +67,7 @@ for (const width of [320, 390, 430]) {
   await subRow(page, 'Take shower').waitFor()
   ok('a shower never timed shows no minutes', !/min|\d:\d/.test(await subRow(page, 'Take shower').innerText()), await subRow(page, 'Take shower').innerText())
   await page.clock.runFor(16000)
+  // Where every circle is, how big, and what is on top of its whole 44 px.
   const spots = () => page.getByRole('checkbox').evaluateAll(bs => bs.map(b => { const r = b.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join() }))
   const before = await spots()
   ok('every circle takes a 44 px tap, on screen', before.length === 4 && before.every(b => { const [x, , w, h] = b.split(',').map(Number); return w >= 44 && h >= 44 && x + w <= width }), before.join(' '))
@@ -87,14 +87,19 @@ for (const width of [320, 390, 430]) {
   const dots = await more.boundingBox()
   ok('its ⋯ is 44 px and on screen', dots.width >= 44 && dots.height >= 44 && dots.x + dots.width <= width, JSON.stringify(dots))
   ok('nothing runs off the side', await page.getByTestId('focus-steps').evaluate(e => e.scrollWidth <= e.clientWidth + 1))
-  if (process.env.SHOT_DIR && width === 390) { await more.tap(); await page.screenshot({ path:`${process.env.SHOT_DIR}/nestedRemove.png`, fullPage:false }); await outside(page) }
+  if (process.env.SHOT_DIR && width === 390) { await more.tap(); await page.screenshot({ path:`${process.env.SHOT_DIR}/nestedRemove.png`, fullPage:false }); await page.touchscreen.tap(width / 2, 60) }
 
   // A tap elsewhere only closes the menu, even right on a circle.
   await more.tap()
-  ok('opening the menu moves no circle', (await spots()).join(' ') === before.join(' '))
+  const menuUp = page.getByTestId('nested-step-menu')
+  const now = await spots()
+  ok('opening it moves no circle above it', now.slice(0, 3).join(' ') === before.slice(0, 3).join(' '), `${before.join(' ')} → ${now.join(' ')}`)
+  const hit = await menuUp.evaluate(m => { const a = m.getBoundingClientRect(); return [...document.querySelectorAll('.fs-check, .fs-label, .fs .nested-step-more, .fs-add > button, .fs-main')].filter(x => { const b = x.getBoundingClientRect(); return !(b.right <= a.left || b.left >= a.right || b.bottom <= a.top + 1 || b.top >= a.bottom - 1) }).map(x => x.className + x.getAttribute('aria-label') + x.getBoundingClientRect().bottom + ' ' + a.top) })
+  ok('it lies over nothing', !hit.length, hit.join())
+  ok('Move out and Remove, matching rows', (await menuUp.getByRole('button').allInnerTexts()).join('|') === 'Move out|Remove' && new Set(await menuUp.getByRole('button').evaluateAll(b => b.map(x => { const q = x.getBoundingClientRect(); return [q.x, q.width].map(Math.round).join() + getComputedStyle(x).font }))).size === 1)
   const at = before[0].split(',').map(Number)
   await page.touchscreen.tap(at[0] + 22, at[1] + 22)
-  await page.getByTestId('nested-step-menu').waitFor({ state:'detached' })
+  await menuUp.waitFor({ state:'detached' })
   ok('a tap outside closes it and does nothing else', !(await ticked(box(page, 'Drink water'))) && await subRow(page, 'Take shower').count() === 1)
   await more.tap()
   await page.getByTestId('nested-step-menu').getByRole('button', { name:'Remove', exact:true }).tap()
@@ -102,8 +107,7 @@ for (const width of [320, 390, 430]) {
   ok('Remove takes it off, and the clock goes on to Drink water', /Drink water/.test(await page.getByTestId('focus-current-name').innerText()))
   const note = page.getByTestId('undo-toast')
   ok('the note says what happened, for which days', (await note.innerText()).includes('Removed Take shower. Today and later days.'), await note.innerText())
-  const noteBox = await note.boundingBox()
-  ok('and covers no circle or ⋯, nor the ✕', noteBox.y + noteBox.height <= Number(before[0].split(',')[1]) && noteBox.x + noteBox.width <= (await page.getByRole('button', { name:'Exit focus', exact:true }).boundingBox()).x, JSON.stringify(noteBox))
+  ok('it has its own strip: over no row, circle or button', await note.evaluate(n => n.getBoundingClientRect().top >= document.querySelector('.fs-list').getBoundingClientRect().bottom && n.scrollWidth <= n.clientWidth))
   await undo(page)
   await subRow(page, 'Take shower').waitFor()
   ok('Undo brings it back', !(await saved(page)).subs['r-am'].water.some(c => c.gone))
@@ -137,7 +141,7 @@ for (const width of [320, 390, 430]) {
   ok('the round buttons and the blob step aside', await page.locator('.today-fab-more, .today-fab, .rail-blob').evaluateAll(b => b.length > 0 && b.every(x => getComputedStyle(x).visibility === 'hidden')))
   const menu = page.getByTestId('nested-step-menu')
   const sizes = await menu.getByRole('button').evaluateAll(b => b.map(x => { const r = x.getBoundingClientRect(), s = getComputedStyle(x); return [Math.round(r.width), Math.round(r.height), s.fontSize, s.fontWeight, s.paddingLeft, s.textAlign].join() }))
-  ok('three matching rows, 48 px or more', sizes.length === 3 && new Set(sizes.map(s => s.replace(/,4[89]|,5\d/, ''))).size === 1 && sizes.every(s => Number(s.split(',')[1]) >= 48), JSON.stringify(sizes))
+  ok('three matching rows, 48 px or more', sizes.length === 3 && new Set(sizes.map(s => s.split(',').filter((_, k) => k !== 1).join())).size === 1 && sizes.every(s => Number(s.split(',')[1]) >= 48), JSON.stringify(sizes))
   ok('Set time, Move out, Remove', (await menu.getByRole('button').allInnerTexts()).join('|') === 'Set time|Move out|Remove')
   const mb = await menu.boundingBox()
   ok('the menu is all on screen', mb.x >= 0 && mb.x + mb.width <= width && mb.y >= 0 && mb.y + mb.height <= 844, JSON.stringify(mb))
@@ -216,10 +220,10 @@ for (const width of [320, 390, 430]) {
   console.log('\n— adding in Focus —')
   const { ctx, page, row } = await open(320)
   await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
-  ok('one quiet + Add step', await page.getByRole('button', { name:/add/i }).count() === 1)
+  ok('one quiet + Add step', await page.getByTestId('focus-steps').getByRole('button', { name:/add/i }).count() === 1)
   await page.getByTestId('focus-add-step').tap()
   const panel = page.getByTestId('focus-add')
-  ok('it asks where, naming the step', (await panel.getByRole('button').allInnerTexts()).join('|') === 'Cancel|After Drink water|Inside Drink water')
+  ok('it asks where, naming the step', (await panel.getByRole('button').allInnerTexts()).join('|') === 'After Drink water|Inside Drink water|Cancel')
   await panel.getByRole('button', { name:'After Drink water', exact:true }).tap()
   await page.getByTestId('focus-add-name').fill('Open blinds')
   await panel.getByRole('button', { name:'Add', exact:true }).tap()
@@ -246,29 +250,92 @@ for (const width of [320, 390, 430]) {
   ok('leaving Focus asks nothing', await page.getByRole('dialog').count() === 0)
   await ctx.close()
 }
-for (const [name, color] of [['light', '#F6E27A'], ['dark', '#1E2A44']]) {
-  console.log(`\n— a ${name} task, to the end —`)
+// A pale task colour and a deep one, with the phone set to light and to dark.
+// Bloom has no dark theme, so the second must look the same as the first.
+for (const [name, color, scheme] of [['pale', '#F6E27A', 'light'], ['deep', '#1E2A44', 'dark'], ['purple', '#8B3FD9', 'dark']]) {
+  console.log(`\n— a ${name} task, phone set to ${scheme}, to the end —`)
   const { ctx, page, row } = await open(320)
+  await page.emulateMedia({ colorScheme:scheme })
   await page.evaluate((color) => { const k = 'vivian_recurring_meta', m = JSON.parse(localStorage.getItem(k)); m['r-am'].color = color; localStorage.setItem(k, JSON.stringify(m)) }, color)
   await page.reload({ waitUntil:'networkidle' })
   await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
   await page.clock.runFor(6000)
-  // The contrast of the words on the colour behind them, both ends of it.
-  const low = await page.getByTestId('focus-steps').evaluate(e => {
-    const rgb = getComputedStyle(e.parentElement).backgroundImage.match(/rgba?\([^)]+\)/g).map(c => c.match(/[\d.]+/g).slice(0, 3).map(Number))
-    const lum = (c) => { const [r, g, b] = c.map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }); return .2126 * r + .7152 * g + .0722 * b }
-    return Math.min(...rgb.map(c => 1.05 / (lum(c) + .05)))
-  })
-  ok('white words read on it (4.5 or more)', low >= 4.5, String(low))
   await box(page, 'Make bed').tap(); await page.clock.runFor(1200)
-  ok('current, done and not started all differ', await white(box(page, 'Take shower')) && await ticked(box(page, 'Make bed')) && !(await white(box(page, 'Brush teeth'))))
-  if (process.env.SHOT_DIR) await page.screenshot({ path:`${process.env.SHOT_DIR}/focus-${name}.png` })
+  const seen = await page.locator('.fs-screen').evaluate(root => {
+    const c = document.createElement('canvas').getContext('2d', { willReadFrequently:true })
+    const px = (v) => { c.clearRect(0, 0, 1, 1); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data] }
+    const lum = (v) => { const [r, g, b] = v.slice(0, 3).map(n => { n /= 255; return n <= .03928 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4 }); return .2126 * r + .7152 * g + .0722 * b }
+    const under = (e) => { for (let x = e; x; x = x.parentElement) { const v = px(getComputedStyle(x).backgroundColor); if (v[3] === 255) return v } return [255, 255, 255, 255] }
+    const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05) }
+    const words = [...root.querySelectorAll('.fs-title, .fs-parent, .fs-name, .fs-time, .fs-word, .fs-main, .fs-label > span, .fs-side, .fs-add > button')].filter(e => e.textContent.trim() && getComputedStyle(e).visibility !== 'hidden')
+      .map(e => [ratio(px(getComputedStyle(e).color), under(e)), e.className])
+    const rings = [...root.querySelectorAll('[data-circle]')].map(e => ratio(px(getComputedStyle(e).borderTopColor), under(e.parentElement)))
+    return { words:words.sort((a, b) => a[0] - b[0])[0], rings:Math.min(...rings), bg:px(getComputedStyle(root).backgroundColor).slice(0, 3).join() }
+  })
+  ok('every word reads on what is behind it (4.5 or more)', seen.words[0] >= 4.5, JSON.stringify(seen))
+  ok('every circle’s outline shows (3 or more)', seen.rings >= 3, JSON.stringify(seen))
+  ok('it is Bloom’s own cream', seen.bg === '248,244,240', seen.bg)
+  const look = (n) => box(page, n).locator('[data-circle]').evaluate(e => { const s = getComputedStyle(e); return [s.backgroundColor, s.borderTopWidth, s.borderTopColor, e.textContent].join() })
+  ok('current, done and not started all differ', new Set([await look('Take shower'), await look('Make bed'), await look('Brush teeth')]).size === 3)
   for (const n of ['Take shower', 'Drink water', 'Brush teeth']) { await page.clock.runFor(1200); await box(page, n).tap() }
   await page.clock.runFor(1000)
   ok('at the end: Routine complete', await page.getByTestId('focus-current-name').innerText() === 'Routine complete')
   await page.getByRole('button', { name:'Back to Today', exact:true }).tap()
   await page.getByTestId('focus-steps').waitFor({ state:'detached' })
   ok('and back to Today', true)
+  await ctx.close()
+}
+{
+  console.log('\n— stopping early —')
+  const { ctx, page, row } = await open(320)
+  const done = () => page.evaluate(() => JSON.parse(localStorage.getItem('vivian_completions') || '{}'))
+  const sess = () => page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('bloom_focus_steps_')))))
+  await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
+  await page.clock.runFor(16000)
+  await page.getByTestId('focus-more').tap()
+  await page.getByRole('button', { name:'End session', exact:true }).tap()
+  await page.getByTestId('focus-steps').waitFor({ state:'detached' })
+  ok('End session ticks nothing and keeps the time', !Object.values(await done()).some(Boolean) && (await sess()).acc['water/ss-bed'] >= 15000, JSON.stringify([await done(), await sess()]))
+  await page.clock.runFor(60000)
+  await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
+  ok('the minute away isn’t counted', /^0:1[5-8]$/.test(await page.getByTestId('step-countdown').innerText()), await page.getByTestId('step-countdown').innerText())
+  await page.getByTestId('focus-more').tap()
+  await page.getByRole('button', { name:'Finish routine', exact:true }).tap()
+  ok('Finish routine first says what isn’t ticked', await page.getByText('2 steps aren’t ticked. They stay unticked.', { exact:true }).isVisible() && !Object.values(await done()).some(Boolean))
+  await page.getByRole('button', { name:'Finish routine', exact:true }).tap()
+  await page.getByTestId('focus-steps').waitFor({ state:'detached' })
+  await page.clock.runFor(500)
+  const after = Object.entries(await done()).filter(([, v]) => v).map(([k]) => k)
+  ok('then only the routine is ticked, no step', after.join() === '2026-12-16_r-am', after.join())
+  await ctx.close()
+}
+{
+  console.log('\n— when a step counts down —')
+  const { ctx, page, row } = await open(390)
+  const clock = async (runs, plans = {}) => {
+    await page.evaluate(([runs, plans]) => {
+      const v = JSON.parse(localStorage.getItem('vivian_step_times')); v.subs = {}; v.plans = plans
+      v.runs = Array.from({ length:runs }, (_, i) => ({ task:'r-am', step:'water', parent:null, text:'Drink water', ms:120000, at:i + 1, day:`2026-12-1${i + 1}` }))
+      localStorage.setItem('vivian_step_times', JSON.stringify(v))
+      for (const k of Object.keys(localStorage)) if (k.startsWith('bloom_focus_steps_')) localStorage.removeItem(k)
+    }, [runs, plans])
+    await page.reload({ waitUntil:'networkidle' }); await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
+    await page.clock.runFor(5000)
+    const got = [await page.getByTestId('step-countdown').innerText(), await page.getByTestId('step-clock-word').innerText(), await page.getByTestId('focus-bar').locator('i').count()]
+    await page.getByRole('button', { name:'Exit focus', exact:true }).tap()
+    return got
+  }
+  const up = ([t, w, bar]) => /^0:0\d$/.test(t) && w === 'so far' && bar === 0
+  const down = ([t, w, bar]) => /^1:5\d$/.test(t) && w === 'left' && bar === 1
+  let g = await clock(0); ok('never timed: up, no bar', up(g), g.join())
+  g = await clock(1); ok('timed once: still up', up(g), g.join())
+  g = await clock(2); ok('timed twice: down from that', down(g), g.join())
+  await clock(0)
+  await row.getByTestId('checklist-step').filter({ hasText:'Drink water' }).getByTestId('step-plan-minutes').tap()
+  await page.getByRole('spinbutton').fill('2'); await page.getByRole('button', { name:'Save', exact:true }).tap()
+  await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
+  g = [await page.getByTestId('step-countdown').innerText(), await page.getByTestId('step-clock-word').innerText(), await page.getByTestId('focus-bar').locator('i').count()]
+  ok('minutes you set: always down', down(g), g.join())
   await ctx.close()
 }
 {

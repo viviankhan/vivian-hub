@@ -56,7 +56,8 @@ try {
   ok('an observed start retains its original duration',/6:10 – 6:40 AM \(30 min\)/.test(observed),observed.slice(0,130))
   await row('c-open').getByRole('button',{name:'Focus Now',exact:true}).tap()
   const countdown = await page.getByTestId('step-countdown').innerText()
-  ok('current Focus countdown still uses the recorded estimate',/^1:5\d$|^2:00$/.test(countdown),countdown)
+  // Dec 25 (ChatGPT): one time is history, not yet a usual time to count down from.
+  ok('timed only once, Focus counts up',/^0:0\d$/.test(countdown)&&await page.getByTestId('step-clock-word').innerText()==='so far',countdown)
   await page.getByRole('button',{name:'Exit focus',exact:true}).tap()
   await page.locator('[data-daykey="2026-12-14"]').tap()
   const past = await row('c-older').innerText()

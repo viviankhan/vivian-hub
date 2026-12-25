@@ -676,12 +676,12 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
   padding: max(20px, env(safe-area-inset-top)) 14px calc(18px + env(safe-area-inset-bottom));
   background: linear-gradient(168deg, #FDFBF9 0%, #F5EFEA 55%, #EFE7F0 100%);
   border-radius: 0 24px 24px 0;
-  box-shadow: 10px 0 44px rgba(40,72,88,.24);
   transform: translateX(-102%);
   transition: transform .32s cubic-bezier(.22,.8,.28,1);
   overflow-y: auto; -webkit-overflow-scrolling: touch;
 }
-.mobile-nav.open { transform: none; }
+/* Its shadow only while open: closed, it still fell along the left edge. */
+.mobile-nav.open { transform: none; box-shadow: 10px 0 44px rgba(40,72,88,.24); }
 .mobile-nav-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 16px; }
 .mobile-nav-brand { font-size: 27px; font-weight: 600; color: #1E3A4E; letter-spacing: .3px; }
 .mobile-nav-close {

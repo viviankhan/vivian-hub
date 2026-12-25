@@ -1,0 +1,64 @@
+/* Focus Now for a task with steps. Bloom's own cream and ink; the task's
+   colour is only an accent (--fa, set in FocusMode, dark enough to read). */
+.fs-screen {
+  --fs-bg: var(--pearl, #F8F4F0); --fs-ink: var(--text, #2A3848);
+  --fs-soft: color-mix(in srgb, var(--fs-ink) 78%, var(--fs-bg));
+  --fs-line: color-mix(in srgb, var(--fs-ink) 16%, var(--fs-bg));
+  --fs-tint: color-mix(in srgb, var(--fc) 13%, var(--fs-bg));
+  position: fixed; inset: 0; z-index: 800; background: var(--fs-bg); color: var(--fs-ink);
+  padding-top: env(safe-area-inset-top); display: flex; flex-direction: column; align-items: center;
+  font-family: 'DM Sans', sans-serif;
+}
+.fs-screen button { font-family: inherit; color: inherit; cursor: pointer; }
+.fs-screen button:focus-visible { outline: 3px solid var(--fa); outline-offset: -2px; }
+.fs { width: 100%; max-width: 460px; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.fs-top { flex-shrink: 0; }
+.fs-head { display: flex; align-items: center; height: 48px; padding: 0 8px 0 20px; }
+.fs-title { flex: 1; min-width: 0; font-size: 16px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fs-head button { width: 44px; height: 44px; padding: 0; border: 0; background: none; font-size: 20px; line-height: 1; }
+.fs-panel { padding: 4px 16px 8px; }
+.fs-now { padding: 16px 20px 0; }
+/* Every step's name is laid out here, unseen, so the space is as tall as the
+   tallest of them and never changes as you go from one to the next. */
+.fs-names { display: grid; align-items: end; }
+.fs-names > div { grid-area: 1 / 1; min-width: 0; }
+.fs-names > [data-spare] { visibility: hidden; }
+.fs-parent { font-size: 13px; line-height: 18px; color: var(--fs-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fs-name { font-size: 24px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.fs-clock { display: flex; align-items: center; gap: 12px; height: 56px; margin-top: 4px; }
+.fs-clock > span { display: flex; align-items: baseline; gap: 8px; flex: 1; min-width: 0; }
+.fs-time { font-size: 40px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.fs-word { font-size: 13px; color: var(--fs-soft); }
+.fs-main { flex-shrink: 0; min-height: 44px; padding: 0 18px; border-radius: 22px; border: 0; font-size: 15px; font-weight: 600; background: var(--fs-tint); }
+.fs-screen .fs-main { color: var(--fa); }
+.fs-screen .fs-main[data-solid] { background: var(--fa); color: #fff; }
+.fs-bar { height: 3px; margin: 6px 0 13px; border-radius: 2px; overflow: hidden; }
+.fs-bar[data-on] { background: var(--fs-line); }
+.fs-bar i { display: block; height: 100%; background: var(--fa); }
+.fs-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--fs-line); padding: 8px 8px calc(20px + env(safe-area-inset-bottom)); }
+.fs-row { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; border-radius: 12px; padding: 0 4px 0 12px; }
+.fs-row[data-now] { background: var(--fs-tint); }
+.fs-subs { margin-left: 12px; padding-left: 4px; border-left: 2px solid var(--fs-line); }
+/* The bold width is always allowed for, so becoming the current step can't
+   push a word onto another line. */
+.fs-label { flex: 1; min-width: 0; min-height: 52px; display: grid; align-items: center; padding: 6px 0; border: 0; background: none; text-align: left; font-size: 16px; line-height: 1.3; font-weight: 500; overflow-wrap: anywhere; }
+.fs-subs .fs-label { font-size: 15px; }
+.fs-label > span, .fs-label::after { grid-area: 1 / 1; min-width: 0; }
+.fs-label::after { content: attr(data-text); font-weight: 700; visibility: hidden; }
+.fs-row[data-now] .fs-label > span { font-weight: 700; }
+.fs-row[data-done] .fs-label > span { text-decoration: line-through; }
+.fs-side { flex-shrink: 0; min-width: 40px; padding-left: 6px; text-align: right; font-size: 13px; color: var(--fs-soft); font-variant-numeric: tabular-nums; }
+.fs-row[data-now] .fs-side { color: var(--fa); font-weight: 700; }
+.fs-row .nested-step-more { margin: 0; font-size: 20px; }
+.fs-check { width: 44px; height: 44px; flex-shrink: 0; display: grid; place-items: center; padding: 0; border: 0; background: none; }
+.fs-check > span { box-sizing: border-box; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 16px; font-weight: 800; line-height: 1; color: var(--fs-ink); border: 1.5px solid color-mix(in srgb, var(--fs-ink) 62%, var(--fs-bg)); background: transparent; }
+.fs-check[aria-checked="true"] > span { background: #fff; }
+.fs-row[data-now] .fs-check > span { background: #fff; border: 3px solid var(--fa); }
+.fs-add { padding: 4px 8px 0 12px; }
+.fs-add > button { min-height: 44px; padding: 0; border: 0; background: none; font-size: 15px; font-weight: 500; }
+.fs-screen .fs-add > button { color: var(--fa); }
+/* The Undo note has its own strip under the list, never over a row. */
+body:has(.fs-screen):has(.bloom-undo-toast) .fs-list { margin-bottom: calc(68px + env(safe-area-inset-bottom)); }
+body:has(.fs-screen) .bloom-feedback-stack { bottom: calc(8px + env(safe-area-inset-bottom)); }
+body:has(.fs-screen) .bloom-undo-toast { min-height: 52px; border-radius: 16px; }
+.bloom-undo-toast[data-sentence] > span, body:has(.fs-screen) .bloom-undo-toast > span { white-space: normal !important; line-height: 1.25; }
