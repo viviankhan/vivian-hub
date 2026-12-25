@@ -7,6 +7,7 @@ const EDIT_LOG = [
     date: '2026-12-25',
     summary: 'Your profile works out how you’d like to see it',
     changes: [
+      'The small ··· beside each task is gone. Tap the task, then ⋯ at the top, for everything you can do to it.',
       'If you tap Later on “Did it happen?”, it comes back once. A second Later and it isn’t asked again.',
       'The Task Menu page is gone, because it was a second copy of Saved tasks. Its button in the menu now says Saved tasks and opens that one list on Today. Everything you saved is still there.',
       'One Undo now takes back the whole thing. Delete a task and Undo brings it back with its notes and steps, and everything that moved up goes back too. Tick a task and Undo un-ticks it, along with only the steps that tick had ticked.',

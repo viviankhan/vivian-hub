@@ -143,7 +143,8 @@ const CheckIcon = () => (<svg viewBox="0 0 24 24" width="16" height="16" fill="n
 function DetailRow({ icon, iconColor, text, textMuted, hint, open, onClick, children }) {
   return (
     <div>
-      <div onClick={onClick}
+      <div onClick={onClick} {...(onClick ? { role:'button', tabIndex:0, 'aria-expanded':!!open,
+        onKeyDown: e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onClick() } } } : {})}
         style={{ display:'flex', alignItems:'center', gap:12, padding:'13px 15px', cursor: onClick ? 'pointer' : 'default', userSelect:'none' }}>
         <IconCircle color={iconColor}>{icon}</IconCircle>
         <span style={{ fontSize:15, fontWeight:500, color: textMuted ? 'var(--muted)' : 'var(--text)', minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{text}</span>
@@ -321,13 +322,14 @@ function RecordField({ field, value, onChange, currency = '$' }) {
   }
 }
 
-// A row in the header ⋯ menu (Duplicate / Move to Thoughts / Delete).
-function MenuRow({ icon, label, danger, onClick }) {
+// A row in the header ⋯ menu, the one place for what can be done to a task
+// besides changing its details.
+function MenuRow({ icon, label, danger, testId, onClick }) {
   return (
-    <button onClick={onClick}
-      style={{ display:'flex', alignItems:'center', gap:12, width:'100%', padding:'12px 16px', border:'none', background:'transparent', cursor:'pointer',
+    <button type="button" onClick={onClick} data-testid={testId}
+      style={{ display:'flex', alignItems:'center', gap:12, width:'100%', minHeight:44, padding:'12px 16px', border:'none', background:'transparent', cursor:'pointer',
         fontFamily:'DM Sans,sans-serif', fontSize:15, color: danger ? '#DC2626' : 'var(--text)', textAlign:'left' }}>
-      <span style={{ display:'inline-flex', color: danger ? '#DC2626' : 'var(--text)' }}>{icon}</span>{label}
+      <span style={{ display:'inline-flex', width:18, justifyContent:'center', flexShrink:0, color: danger ? '#DC2626' : 'var(--text)' }}>{icon}</span>{label}
     </button>
   )
 }
@@ -340,7 +342,7 @@ const SaveIcon = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="no
 const TrashIcon2 = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 7h15M9 7V5.2A1.2 1.2 0 0 1 10.2 4h3.6A1.2 1.2 0 0 1 15 5.2V7M6.5 7l1 12.5h9L17.5 7"/></svg>)
 const TargetIcon = () => (<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>)
 
-function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, savedTemplate = null, onSaveTemplate = null, templateFolders = [], newTemplate = false, requireDate = false, onPutBack = null, saveLabel = null, hidden = false, components = null, componentOnly = false, protectLayout = false, saveBusy = false, openTime = false, nestedSteps = {}, onSaveNested = null, onToggleNested = null, onRemoveNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetIcon = null, presetColor = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onMarkDone = null, notDoneOn = false, clashCheck = null, onClose, title = 'Add to calendar' }) {
+function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, savedTemplate = null, onSaveTemplate = null, templateFolders = [], newTemplate = false, requireDate = false, onPutBack = null, saveLabel = null, hidden = false, components = null, componentOnly = false, protectLayout = false, saveBusy = false, openTime = false, nestedSteps = {}, onSaveNested = null, onToggleNested = null, onRemoveNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetIcon = null, presetColor = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onMoveToInbox = null, onDeleteWhy = null, onMarkDone = null, notDoneOn = false, clashCheck = null, onClose, title = 'Add to calendar' }) {
   const cats = (categories && categories.length) ? categories : DEFAULT_CATEGORIES
   const isEdit = !!existing
   const editingTemplate = !!savedTemplate
@@ -688,8 +690,11 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   // recurring page the Repeat row opens by default so the days are right there.
   const [expanded, setExpanded] = useState(openTime ? 'time' : (defaultRepeat || isRecEdit) ? 'repeat' : null)
   const toggleRow = (k) => setExpanded(e => (e === k ? null : k))
-  // Header ⋯ overflow menu (edit mode only) — Duplicate / Move to Thoughts / Delete.
-  const [menuOpen, setMenuOpen] = useState(false)
+  // Header ⋯ menu (edit mode only). `why` is the reason being typed for
+  // “Delete & log why”, which takes the menu's place while it is open.
+  const [menuOpen, setMenuShown] = useState(false)
+  const [why, setWhy] = useState(null)
+  const setMenuOpen = (open) => { setWhy(null); setMenuShown(open) }
   // ── Saved tasks and Inbox tasks ──────────────────────────────
   // For a new task: one row opens the list of either (SavedTasks.jsx). A saved
   // task fills this sheet in, so only the time is left. An Inbox task swaps the
@@ -724,7 +729,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     setSubtasks(mine => [...mine.filter(s => !String(s.id).startsWith('st-saved-')),
       ...(t.subtasks || []).map((s, i) => ({ id: 'st-saved-' + Date.now() + '-' + i, text: typeof s === 'string' ? s : s.text, done: false }))])
   }
-  const hasMenu = (isEdit || isRecEdit || editingTemplate) && (onDuplicate || onMoveToThoughts || onSaveToSaved || onDelete || onNotDone || onMarkDone || onPutBack)
+  const hasMenu = (isEdit || isRecEdit || editingTemplate) && (onDuplicate || onMoveToThoughts || onSaveToSaved || onDelete || onDeleteWhy || onNotDone || onMoveToInbox || onMarkDone || onPutBack)
   // "Save to Saved tasks" keeps the sheet open and says what happened under
   // the header: added, or already there under that name.
   const [savedNote, setSavedNote] = useState('')
@@ -736,6 +741,30 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     const r = onSaveToSaved(shown)
     setSavedNote(r === 'already' ? 'Already in Saved tasks' : 'Added to Saved tasks')
   }
+  // Opening a task moves the keyboard into its sheet, and closing it goes back
+  // to the task. Escape closes what is on top: the ⋯ menu, then the sheet. In a
+  // field, or with a step's own menu open, the first Escape only leaves that.
+  const root = useRef(null), sheet = useRef(null), moreBtn = useRef(null)
+  const onEscape = useRef(null)
+  onEscape.current = (e) => {
+    const at = e.target
+    if (hidden || e.defaultPrevented || (at !== document.body && !root.current?.contains(at))) return
+    if (menuOpen) { setMenuOpen(false); moreBtn.current?.focus() }
+    else if (scopePrompt) setScopePrompt(false)
+    else if (showColorIcon) setShowColorIcon(false)
+    else if (alertPickerOpen) setAlertPickerOpen(false)
+    else if (picker || focusOpen || document.querySelector('.photo-lightbox') || sheet.current?.querySelector('.step-menu')) return
+    else if (at.matches?.('input, textarea, select')) sheet.current?.focus({ preventScroll: true })
+    else onClose()
+  }
+  useEffect(() => {
+    if (!isEdit && !isRecEdit) return
+    const from = document.activeElement
+    const key = e => { if (e.key === 'Escape') onEscape.current(e) }
+    sheet.current?.focus({ preventScroll: true })
+    window.addEventListener('keydown', key, true)
+    return () => { window.removeEventListener('keydown', key, true); if (from?.isConnected) from.focus?.({ preventScroll: true }) }
+  }, [])   // eslint-disable-line react-hooks/exhaustive-deps
   const runMenu = (fn) => { setMenuOpen(false); onClose(); fn(existing || rec) }
 
   // Live "happening now" state — re-tick so the remaining-time and shade update.
@@ -1038,7 +1067,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
       setSavingOccurrence(true)
       setPrimarySaveError('')
       try {
-        const savedId = await onSaveOccurrence(occurrenceDate, occ, useDefault ? null : reminders)
+        const savedId = await onSaveOccurrence(occurrenceDate, occ, useDefault ? null : reminders, { labelGuessed: usingPrediction })
         if (savedId === false) { setPrimarySaveError('retry'); return }
         if (!savedId || savedId === occ.id) setItemSound(occ.id, sound)
         saveNested(savedId || occ.id, targetDate, 'once')
@@ -1381,7 +1410,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
         )}
         {!date && !isRecEdit && (
           <div style={{ marginTop:10, fontSize:11, color:'var(--muted)', lineHeight:1.5 }}>
-            {editingTemplate || requireDate ? 'Choose a date for this task.' : 'No date: it waits in Inbox tasks (on the Thoughts page, and the first bubble when you add a task) until you give it a day.'}
+            {editingTemplate || requireDate ? 'Choose a date for this task.' : 'No date: it waits in Inbox tasks until you give it a day.'}
           </div>
         )}
       </DetailRow>
@@ -1965,45 +1994,65 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   const renderRows = (pairs, leadDivider = false) => pairs.map(([id, node], i) => (
     <Fragment key={id}>{(i > 0 || leadDivider) && <RowDivider />}{node}</Fragment>
   ))
+  // The header's round buttons: 44px to touch around a 34px circle.
+  const headBtn = { width:44, height:44, margin:-5, padding:5, border:'none', background:'none', cursor:'pointer' }
+  const headDot = { boxSizing:'border-box', width:34, height:34, borderRadius:'50%', background:headerBtnBg, color:headerFg, display:'flex', alignItems:'center', justifyContent:'center' }
   const primaryRows = rowPairs(menu.primary)
   const moreRows    = rowPairs(menu.more)
   const moreSummary = moreRows.map(([id]) => (taskMenuRow(id)?.label || id)).slice(0, 3).join(', ')
 
   return (
-    <div onClick={onClose} aria-hidden={hidden || undefined}
+    <div ref={root} onClick={onClose} aria-hidden={hidden || undefined}
       style={{ position:'fixed', inset:0, background:'rgba(20,28,38,.5)', zIndex:600, display:hidden ? 'none' : 'flex', alignItems:'flex-end', justifyContent:'center' }}>
-      <div onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={componentOnly ? title : (isEdit || isRecEdit || editingTemplate) ? "Edit task" : title}
-        style={{ display:listOnly ? 'none' : undefined, background:'#F3F2F6', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, minWidth:0, maxHeight:'94vh', overflowY:'auto', overflowX:'hidden', boxShadow:'0 -10px 44px rgba(20,40,60,.28)' }}>
+      <div ref={sheet} tabIndex={-1} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={componentOnly ? title : (isEdit || isRecEdit || editingTemplate) ? "Edit task" : title}
+        style={{ outline:'none', display:listOnly ? 'none' : undefined, background:'#F3F2F6', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, minWidth:0, maxHeight:'94vh', overflowY:'auto', overflowX:'hidden', boxShadow:'0 -10px 44px rgba(20,40,60,.28)' }}>
 
         {/* ── Colored header band ─────────────────────────────── */}
         <div style={{ background:headerColor, backgroundImage:'linear-gradient(158deg, rgba(255,255,255,.14), rgba(0,0,0,.20))', padding:'14px 16px 20px' }}>
           <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:14, position:'relative' }}>
-            <button onClick={onClose} aria-label="Close"
-              style={{ width:34, height:34, borderRadius:'50%', border:'none', background:headerBtnBg, color:headerFg, fontSize:16, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}>✕</button>
+            <button type="button" onClick={onClose} aria-label="Close" style={headBtn}>
+              <span style={{ ...headDot, fontSize:16 }}>✕</span></button>
             <span style={{ fontSize:11, letterSpacing:1.5, textTransform:'uppercase', color:headerSub, fontWeight:600 }}>{(isEdit || isRecEdit) ? 'Edit' : editingTemplate ? (newTemplate ? 'New saved task' : 'Saved task') : title}</span>
             {hasMenu ? (
-              <button onClick={() => setMenuOpen(o => !o)} aria-label="More actions"
-                style={{ width:34, height:34, borderRadius:'50%', border:'none', background:headerBtnBg, color:headerFg, fontSize:18, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', lineHeight:1, paddingBottom:4 }}>⋯</button>
+              <button ref={moreBtn} type="button" onClick={() => setMenuOpen(!menuOpen)} aria-label="More actions" aria-expanded={menuOpen} style={headBtn}>
+                <span style={{ ...headDot, fontSize:18, lineHeight:1, paddingBottom:4 }}>⋯</span></button>
             ) : <span style={{ width:34 }} />}
             {menuOpen && (
               <>
                 <div onClick={() => setMenuOpen(false)} style={{ position:'fixed', inset:0, zIndex:5 }} />
-                <div style={{ position:'absolute', top:42, right:0, zIndex:6, background:'white', borderRadius:14, boxShadow:'0 12px 40px rgba(20,30,45,.28)', overflow:'hidden', minWidth:196, paddingTop:4, paddingBottom:4 }}>
+                <div style={{ position:'absolute', top:42, right:0, zIndex:6, background:'white', borderRadius:14, boxShadow:'0 12px 40px rgba(20,30,45,.28)', overflow:'hidden', minWidth:196, maxWidth:'100%', paddingTop:4, paddingBottom:4 }} data-testid="task-menu">
+                  {why !== null ? (
+                    <div style={{ padding:'10px 14px 12px', width:260, maxWidth:'100%', boxSizing:'border-box' }}>
+                      <textarea autoFocus value={why} onChange={e => setWhy(e.target.value)} placeholder="Reason (optional)…" aria-label="Reason for deleting"
+                        style={{ width:'100%', height:84, minHeight:0, boxSizing:'border-box', fontSize:16, lineHeight:1.4, padding:'8px 10px', borderRadius:10, border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif', resize:'none', marginBottom:8 }} />
+                      <div style={{ display:'flex', gap:8 }}>
+                        <button type="button" onClick={() => runMenu(() => onDeleteWhy(why.trim()))}
+                          style={{ flex:1, minHeight:44, border:'none', borderRadius:10, background:'#DC2626', color:'white', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:700, fontSize:14 }}>{isRecEdit ? 'Delete this event' : 'Delete'}</button>
+                        <button type="button" onClick={() => setWhy(null)}
+                          style={{ minHeight:44, padding:'0 14px', border:'1px solid var(--border)', borderRadius:10, background:'white', color:'var(--muted)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:14 }}>Back</button>
+                      </div>
+                    </div>
+                  ) : <>
                   {onPutBack && <MenuRow icon={<CalIcon />} label="Put back where it was" onClick={() => runMenu(onPutBack)} />}
                   {onMarkDone && <MenuRow icon={<CheckIcon />} label="Already done" onClick={() => runMenu(onMarkDone)} />}
                   {onDuplicate && <MenuRow icon={<DupIcon />} label="Duplicate" onClick={() => runMenu(onDuplicate)} />}
                   {onMoveToThoughts && <MenuRow icon={<NoteIcon2 />} label="Move to Thoughts" onClick={() => runMenu(onMoveToThoughts)} />}
                   {onSaveToSaved && <MenuRow icon={<SaveIcon />} label="Save to Saved tasks" onClick={saveToSaved} />}
                   {/* "I didn't get to it" for this day (lib/notDone.js). */}
-                  {onNotDone && <MenuRow icon={<SkipDayIcon />} label={notDoneOn ? `Take off “${notDoneOn}”` : 'I didn’t get to it'} onClick={() => runMenu(onNotDone)} />}
-                  {(onDelete || canScopedDelete) && <div style={{ height:1, background:'#EEEAF1', margin:'4px 0' }} />}
+                  {onNotDone && <MenuRow testId="mark-not-done" icon={<SkipDayIcon />} label={notDoneOn ? `Take off “${notDoneOn}”` : 'I didn’t get to it'} onClick={() => runMenu(onNotDone)} />}
+                  {/* Off the day, with no day or time: that is what Inbox tasks lists. */}
+                  {onMoveToInbox && <MenuRow icon={<CalIcon />} label="Move to Inbox tasks" onClick={() => runMenu(onMoveToInbox)} />}
+                  {(onDelete || canScopedDelete || onDeleteWhy) && <div style={{ height:1, background:'#EEEAF1', margin:'4px 0' }} />}
                   {/* For a recurring event the delete scope is chosen right here in
                       the menu — no intermediate popup. */}
                   {canScopedDelete ? <>
                     {onDeleteOccurrence && <MenuRow icon={<TrashIcon2 />} label="Delete this event" danger onClick={() => { setMenuOpen(false); onClose(); onDeleteOccurrence(occurrenceDate) }} />}
+                    {onDeleteWhy && <MenuRow icon={<TrashIcon2 />} label="Delete this event & log why" danger onClick={() => setWhy('')} />}
                     {onDeleteFuture && <MenuRow icon={<TrashIcon2 />} label="Delete this & all future" danger onClick={() => { setMenuOpen(false); onClose(); onDeleteFuture(occurrenceDate) }} />}
                     {onDelete && <MenuRow icon={<TrashIcon2 />} label="Delete all events" danger onClick={() => { setMenuOpen(false); onClose(); onDelete(existing || rec) }} />}
                   </> : (onDelete && <MenuRow icon={<TrashIcon2 />} label={editingTemplate ? "Remove from saved tasks" : "Delete"} danger onClick={() => editingTemplate ? (setMenuOpen(false), onDelete()) : runMenu(onDelete)} />)}
+                  {onDeleteWhy && !canScopedDelete && <MenuRow icon={<TrashIcon2 />} label="Delete & log why" danger onClick={() => setWhy('')} />}
+                  </>}
                 </div>
               </>
             )}

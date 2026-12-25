@@ -786,9 +786,9 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
           occurrenceDate={editingRecDate}
           categories={categories}
           routines={routines}
-          onSaveOccurrence={async (origDate, occ, reminderMins) => {
+          onSaveOccurrence={async (origDate, occ, reminderMins, { labelGuessed } = {}) => {
             const old = { ...editingRec, time:editingRec.savedOccurrenceTime || splitTimePrefix(editingRec.label).time }
-            if (occ.date === origDate && occ.time && occurrenceOnlyMovedTime(editingRec, occ, reminderMins)) {
+            if (occ.date === origDate && occ.time && occurrenceOnlyMovedTime(editingRec, occ, reminderMins, { labelGuessed })) {
               const prev = savedMoves(origDate)
               const mins = hhmm(occ.time)
               if (mins !== hhmm(old.time)) {

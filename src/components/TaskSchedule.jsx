@@ -27,9 +27,9 @@ export function TaskTimeFields({ start, end, onStart, onEnd, startAction, endAct
   )
 }
 
-export default function TaskSchedule({ title, initialDate, initialTime, durationMins, onSave, onClose, moving = false, allowAnytime = true, lockDate = false, actions }) {
+export default function TaskSchedule({ title, initialDate, initialTime, durationMins, onSave, onClose, moving = false }) {
   const today = localDay()
-  const [date, setDate] = useState(() => initialDate && (lockDate || initialDate >= today) ? initialDate : today)
+  const [date, setDate] = useState(() => initialDate && initialDate >= today ? initialDate : today)
   const [start, setStart] = useState(initialTime?.slice(0, 5) || '')
   const [end, setEnd] = useState(() => initialTime && durationMins > 0 && durationMins < 1440 ? addClockMinutes(initialTime.slice(0, 5), durationMins) : '')
   const [calendar, setCalendar] = useState(false)
@@ -70,8 +70,8 @@ export default function TaskSchedule({ title, initialDate, initialTime, duration
         <div className="mind-kicker">{moving ? 'Reschedule task' : 'Schedule task'}</div>
         <div className="mind-title">{title}</div>
         <div className="task-schedule-date">
-          <label><span className="task-field-label">Date</span><DateField value={date} onChange={setDate} style={inputStyle} disabled={lockDate} required /></label>
-          {!lockDate && <button type="button" className="saved-alt" onClick={() => setCalendar(v => !v)} aria-expanded={calendar}>Pick a day</button>}
+          <label><span className="task-field-label">Date</span><DateField value={date} onChange={setDate} style={inputStyle} required /></label>
+          <button type="button" className="saved-alt" onClick={() => setCalendar(v => !v)} aria-expanded={calendar}>Pick a day</button>
         </div>
         {calendar && <MiniCalendar value={date} onChange={day => { setDate(day); setCalendar(false) }} />}
         <TaskTimeFields start={start} end={end} onStart={changeStart} onEnd={setEnd} endInvalid={endInvalid} />
@@ -80,10 +80,9 @@ export default function TaskSchedule({ title, initialDate, initialTime, duration
         {failed && <p role="alert" className="mind-sub">Couldn’t save. Your changes are still here. Try again.</p>}
         <div className="mind-links">
           {date === today && <button type="button" className="mind-link" disabled={saving} onClick={startNow}>Start now</button>}
-          {allowAnytime && <button type="button" className="mind-link" disabled={saving} onClick={e => schedule(e.currentTarget.form, null, null)}>Put on this day without a time</button>}
+          <button type="button" className="mind-link" disabled={saving} onClick={e => schedule(e.currentTarget.form, null, null)}>Put on this day without a time</button>
           <button type="button" className="mind-link" disabled={saving} onClick={close}>Cancel</button>
         </div>
-        {actions}
       </form>
     </div>,
     document.body,

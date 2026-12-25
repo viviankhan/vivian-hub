@@ -1,4 +1,4 @@
-// "I didn't get to it": the task's Manage menu records that a planned task
+// "I didn't get to it": the ⋯ menu in the task's sheet records that a planned task
 // didn't happen (lib/notDone.js); the row then says so, ticking it takes the
 // mark off, and an unticked task on a past day carries the same words.
 import { chromium } from 'playwright'
@@ -34,15 +34,20 @@ await page.evaluate(() => {
 })
 await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
 for (let i = 0; i < 6 && await page.locator('.mind-scrim:not([data-testid])').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').last().click(); await page.waitForTimeout(400) }
+// Tap the task, then the ⋯ in its sheet: the one menu for what can be done to it.
+const openMenu = async () => {
+  await page.locator('[data-task-row="c-read"]').getByText('Read the paper', { exact:true }).click()
+  await page.getByRole('button', { name:'More actions', exact:true }).click()
+}
 const chip = (id) => page.locator(`[data-task-row="${id}"] [data-testid="not-done-chip"]`)
 const read = (k) => page.evaluate(k => JSON.parse(localStorage.getItem('vivian_' + k) || 'null'), k)
 
 ok('a task still to come has no "Didn’t get to it"', await chip('c-call').count() === 0)
 ok('nor does one only past its time that you haven’t touched', await chip('c-read').count() === 0)
 
-await page.locator('[data-task-row="c-read"]').getByRole('button', { name: 'Task actions' }).click()
+await openMenu()
 const mark = page.getByTestId('mark-not-done')
-ok('the Manage menu offers “I didn’t get to it”', await mark.isVisible() && /I didn’t get to it/.test(await mark.textContent()))
+ok('the task’s ⋯ offers “I didn’t get to it”', await mark.isVisible() && /I didn’t get to it/.test(await mark.textContent()))
 await mark.click(); await page.waitForTimeout(600)
 const notes = await read('day_notes')
 ok('it is recorded for that day, with the time it was planned for', notes?.['2026-12-15_c-read']?.notDone === true && notes['2026-12-15_c-read'].title === 'Read the paper' && notes['2026-12-15_c-read'].time === '14:00', JSON.stringify(notes))
@@ -56,20 +61,20 @@ await page.getByRole('button', { name:'Undo', exact:true }).last().click()
 await page.waitForFunction(() => !('c-read' in JSON.parse(localStorage.getItem('vivian_completions'))) &&
   !JSON.parse(localStorage.getItem('vivian_day_notes'))?.['2026-12-15_c-read']?.notDone, null, {timeout:5000})
 ok('one Undo restores the original unchecked record and clears the missed mark', await chip('c-read').count() === 0)
-await page.locator('[data-task-row="c-read"]').getByRole('button', { name: 'Task actions' }).click()
+await openMenu()
 await page.getByTestId('mark-not-done').click()
 await page.waitForTimeout(500)
 
-await page.locator('[data-task-row="c-read"]').getByRole('button', { name: 'Task actions' }).click()
+await openMenu()
 ok('the menu then offers to take it off', /Take off/.test(await page.getByTestId('mark-not-done').textContent()))
-await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+await page.keyboard.press('Escape'); await page.getByRole('button', { name:'Close', exact:true }).click()
 await page.reload({ waitUntil:'networkidle' })
 for (let i = 0; i < 6 && await page.locator('.mind-scrim:not([data-testid])').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').last().click(); await page.waitForTimeout(400) }
-await page.locator('[data-task-row="c-read"]').getByRole('button', {name:'Task actions'}).click()
+await openMenu()
 await page.getByTestId('mark-not-done').click()
 await chip('c-read').waitFor({state:'hidden'})
 ok('Take off still works after reload without leaving a false completion override', !('c-read' in await read('completions')))
-await page.locator('[data-task-row="c-read"]').getByRole('button', {name:'Task actions'}).click()
+await openMenu()
 await page.getByTestId('mark-not-done').click()
 await chip('c-read').waitFor({state:'visible'})
 

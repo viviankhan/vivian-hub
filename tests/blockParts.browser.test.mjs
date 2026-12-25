@@ -250,9 +250,10 @@ const ids = Object.fromEntries(((await store('block_parts'))?.blocks?.['r-mornin
 await page.locator(`[data-task-row="${ids['Brush teeth']}"] [data-testid="task-check"]`).first().click()
 await page.waitForTimeout(300)
 eq('a tick on a part is kept for today', ((await store('completions')) || {})[`${todayKey}_${ids['Brush teeth']}`], true)
-await page.locator(`[data-task-row="${ids['Pack lunch']}"] button[aria-label="Task actions"]`).first().click()
-await page.getByRole('button', { name: /Delete just this day/ }).click()
-await page.getByRole('button', { name: 'Delete this day', exact: true }).click()
+// Parts are off (BLOCK_PARTS_UI_ENABLED), so nothing in the app takes one off for
+// a single day now. This checks the rest still follows when one is.
+await page.evaluate(k => localStorage.setItem('vivian_recurring_exceptions', JSON.stringify({ [k]: true })), `${ids['Pack lunch']}@${todayKey}`)
+await page.reload({ waitUntil:'networkidle' })
 await page.waitForTimeout(400)
 eq('the part is skipped for today only', Object.keys((await store('recurring_exceptions')) || {}).includes(`${ids['Pack lunch']}@${todayKey}`), true)
 eq('it stays in the block’s list for other days', await partsStored(), ['Pack lunch', 'Brush teeth'])

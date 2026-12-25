@@ -251,6 +251,13 @@ try {
   await button('Close').tap()
   await page.reload({waitUntil:'domcontentloaded'})
   await check('reopened timeline shows each component once', async () => await page.locator('[data-task-row="c-rise"]').count() === 1 && await page.locator('[data-task-row="cp:'+UID+':'+DAY+':tpl-auto-repeat-r-tea"]').count()===1)
+  // A component's time belongs to its block, so its ⋯ doesn't offer to take it off the day.
+  await page.locator('[data-task-row="c-rise"]').getByRole('button',{name:/Brush teeth/}).first().tap()
+  await button('More actions').tap()
+  const partMenu = (await page.getByTestId('task-menu').getByRole('button').allInnerTexts()).map(x=>x.trim())
+  ok('a component’s ⋯ has what applies to it and not Move to Inbox tasks', partMenu.includes('Duplicate') && partMenu.includes('Delete') && !partMenu.includes('Move to Inbox tasks'), partMenu.join())
+  await page.keyboard.press('Escape')
+  await button('Close').tap()
   await compose()
   await check('same ordered components reload from the durable layout', async () => (await entries(page).allTextContents()).map(t=>t.replace(/\s/g,'')).join('|').startsWith('Journala'))
   await button('Close').tap()

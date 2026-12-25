@@ -9,7 +9,6 @@ import { Fragment, useState, useEffect, useRef, useMemo, useLayoutEffect } from 
 import { createPortal } from 'react-dom'
 import { recurringOccurrencesForDate, taskSegments, occKey, splitTimePrefix } from '../lib/occurrences.js'
 import { seriesTasksForAssistant, seriesActionEffect, parseOccTaskId } from '../lib/assistantSeries.js'
-import TaskSchedule from './TaskSchedule.jsx'
 import { Icon, InlineIcon } from './IconPicker.jsx'
 import SavedTasks from './SavedTasks.jsx'
 import { publishInsightExclusions } from '../lib/insightSchedule.js'
@@ -75,7 +74,7 @@ import { isMedSync, setDayNote, snapshot as lifelogSnapshot } from '../lib/lifel
 import { noteKey } from '../lib/lifelogPure.js'
 import { notDoneState, notDoneLabel, saidDidntHappen } from '../lib/notDone.js'
 import { saveTaskToSaved } from '../lib/savedTasks.js'
-import { visibleBlockParts, BLOCK_PARTS_UI_ENABLED, partOccId, parsePartOccId, layoutParts, partFromTask, editBlockParts, addPartTo, removePartFrom, movePartIn, setPartMins, loadBlockParts, blockPartsSnapshot, BLOCK_PARTS_EVENT } from '../lib/blockParts.js'
+import { visibleBlockParts, BLOCK_PARTS_UI_ENABLED, partOccId, parsePartOccId, layoutParts, partFromTask, editBlockParts, addPartTo, movePartIn, setPartMins, loadBlockParts, blockPartsSnapshot, BLOCK_PARTS_EVENT } from '../lib/blockParts.js'
 import BlockPartsSheet from './BlockPartsSheet.jsx'
 import NowPlaying from './NowPlaying.jsx'
 import { shiftKey } from '../lib/timeframe.js'
@@ -200,58 +199,6 @@ function labelStartMins(label) {
   return h * 60 + m
 }
 
-// ── Task actions ────────────────────────
-function ManageModal({ task, dateKey, onClose, onDelete, onReschedule, onUnschedule, onDeleteSeries, onDeleteFuture, onNotDone = null, notDoneOn = false }) {
-  const [view,setView]     = useState('main')
-  const [reason,setReason] = useState('')
-  const isRec = !!task.isRecurring
-  const s = { width:'100%',fontSize:13,padding:'8px 10px',borderRadius:9,border:'1px solid var(--border)',fontFamily:'DM Sans,sans-serif',outline:'none',boxSizing:'border-box' }
-
-  if (view === 'reschedule') return (
-    <TaskSchedule title={task.title || stripTimePrefix(task.label || task.text)} moving={!!task._time}
-      initialDate={dateKey} initialTime={task._time} durationMins={task.durationMins ?? task._dur}
-      allowAnytime={task.isCommitment} onSave={changes => { onReschedule(task, changes); onClose() }}
-      onClose={() => setView('main')} />
-  )
-
-  return (
-    <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,.5)',zIndex:600,display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
-      <div style={{background:'white',borderRadius:16,padding:22,maxWidth:380,width:'100%',boxShadow:'0 24px 64px rgba(0,0,0,.3)',maxHeight:'90vh',overflowY:'auto'}}>
-        {view==='main'&&<>
-          <div className="serif" style={{fontSize:17,fontWeight:600,color:'var(--text)',marginBottom:8}}>Manage</div>
-          <div style={{fontSize:13,color:'var(--muted)',marginBottom:16,padding:'9px 12px',background:'#F7F6F3',borderRadius:9,lineHeight:1.5}}>{task.label||task.text}</div>
-          <div style={{display:'flex',flexDirection:'column',gap:8}}>
-            <button onClick={()=>setView('reschedule')} style={{padding:'10px',borderRadius:10,border:'1px solid var(--border)',background:'white',cursor:'pointer',textAlign:'left',fontSize:13,color:'var(--text)',fontFamily:'DM Sans,sans-serif'}}><InlineIcon id="calendar" /> {task._time ? 'Reschedule' : 'Schedule'}</button>
-            {onNotDone && (
-              <button data-testid="mark-not-done" onClick={()=>{onNotDone(task, !notDoneOn);onClose()}} style={{padding:'10px',borderRadius:10,border:'1px solid var(--border)',background:'white',cursor:'pointer',textAlign:'left',fontSize:13,color:'var(--text)',fontFamily:'DM Sans,sans-serif'}}><InlineIcon id="skipNext" /> {notDoneOn ? `Take off “${notDoneOn}”` : 'I didn’t get to it'}</button>
-            )}
-            {task.isCommitment && onUnschedule && (
-              <button onClick={()=>{onUnschedule(task);onClose()}} style={{padding:'10px',borderRadius:10,border:'1px solid var(--border)',background:'white',cursor:'pointer',textAlign:'left',fontSize:13,color:'var(--text)',fontFamily:'DM Sans,sans-serif'}}><InlineIcon id="calendar" /> Unschedule · back to Commitments</button>
-            )}
-            <button onClick={()=>setView('delete')} style={{padding:'10px',borderRadius:10,border:'1px solid #FECACA',background:'#FFF5F5',cursor:'pointer',textAlign:'left',fontSize:13,color:'#991B1B',fontFamily:'DM Sans,sans-serif'}}>{isRec ? <><InlineIcon id="calendar" /> Delete just this day</> : <><InlineIcon id="bin" /> Delete & log why</>}</button>
-            {isRec && onDeleteFuture && (
-              <button onClick={()=>{onDeleteFuture(task);onClose()}} style={{padding:'10px',borderRadius:10,border:'1px solid #FECACA',background:'#FFF5F5',cursor:'pointer',textAlign:'left',fontSize:13,color:'#991B1B',fontFamily:'DM Sans,sans-serif'}}><InlineIcon id="skipNext" /> Delete this &amp; all future</button>
-            )}
-            {isRec && onDeleteSeries && (
-              <button onClick={()=>{onDeleteSeries(task);onClose()}} style={{padding:'10px',borderRadius:10,border:'1px solid #FECACA',background:'#FFF5F5',cursor:'pointer',textAlign:'left',fontSize:13,color:'#991B1B',fontFamily:'DM Sans,sans-serif'}}><InlineIcon id="repeat" /> Delete every occurrence (all time)</button>
-            )}
-          </div>
-          <button onClick={onClose} style={{marginTop:10,width:'100%',padding:'8px',borderRadius:10,border:'1px solid var(--border)',background:'white',color:'var(--muted)',cursor:'pointer',fontSize:12,fontFamily:'DM Sans,sans-serif'}}>Cancel</button>
-        </>}
-        {view==='delete'&&<>
-          <div className="serif" style={{fontSize:17,fontWeight:600,color:'#991B1B',marginBottom:6}}>{isRec ? 'Delete this day' : 'Delete Task'}</div>
-          {isRec && <div style={{fontSize:12,color:'var(--muted)',marginBottom:10,lineHeight:1.5}}>Removes just this one occurrence — the recurring task keeps its other days. Use “Delete this &amp; all future” or “Delete every occurrence” to remove more.</div>}
-          <textarea value={reason} onChange={e=>setReason(e.target.value)} placeholder="Reason (optional)…" rows={3} style={{...s,marginBottom:12,resize:'none',lineHeight:1.5}}/>
-          <div style={{display:'flex',gap:8}}>
-            <button onClick={()=>{onDelete(task,reason);onClose()}} style={{flex:1,padding:'10px',borderRadius:10,border:'none',background:'#EF4444',color:'white',cursor:'pointer',fontFamily:'DM Sans,sans-serif',fontWeight:600,fontSize:13}}>{isRec ? 'Delete this day' : 'Delete'}{reason?' & Log':''}</button>
-            <button onClick={()=>setView('main')} style={{padding:'10px 14px',borderRadius:10,border:'1px solid var(--border)',background:'white',color:'var(--muted)',cursor:'pointer',fontSize:12,fontFamily:'DM Sans,sans-serif'}}>Back</button>
-          </div>
-        </>}
-      </div>
-    </div>
-  )
-}
-
 // ── Shift result toast ─────────────────────────────────────────
 function ShiftToast({ result, onClose }) {
   useEffect(()=>{ const t=setTimeout(onClose,6000); return ()=>clearTimeout(t) },[])
@@ -282,7 +229,7 @@ function stripTimePrefix(label) {
 }
 // Did editing this one occurrence change nothing but its start time? If so we can
 // move just this day WITHOUT detaching it from its series (which would turn it
-// into a one-off and lose its delete-this/future/all menu). Any real content
+// into a one-off and lose its choice of deleting this day, the later ones or all). Any real content
 // change — title, notes, duration, labels, color/icon, subtasks, block,
 // location, or a per-day custom reminder — still needs a detached copy, so this
 // stays conservative: it only returns true when every content field matches the
@@ -913,10 +860,16 @@ function RoutineEditor({ routine, taskCount = 0, startMins = null, onMoveStart =
   )
 }
 
+// A task's name on its row. It is a button so the task can be opened from the
+// keyboard; the tap itself is handled by the row around it.
+function TaskName({ style, children }) {
+  return <button type="button" style={{ flex:1, minWidth:0, padding:0, border:'none', background:'none', font:'inherit', textAlign:'left', cursor:'inherit', ...style }}>{children}</button>
+}
+
 // Unscheduled ("anytime") tasks — a day but no set time. Rendered as a compact
 // standalone list rather than on the timeline spine, since they have no place
 // on the clock. Sits at the top of the day on mobile and beside it on desktop.
-function AnytimeCard({ componentTargets = null, chooseComponent = null, tasks, categories, isDoneOf, onToggle, onOpen, onManage, onTomorrow = null, spotlight = null }) {
+function AnytimeCard({ componentTargets = null, chooseComponent = null, tasks, categories, isDoneOf, onToggle, onOpen, onTomorrow = null, spotlight = null }) {
   if (!tasks.length) return null
   return (
     <div style={{ background:'linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.72))', border:'1px solid var(--border)', borderRadius:14, padding:'12px 14px', marginBottom:16 }}>
@@ -925,7 +878,7 @@ function AnytimeCard({ componentTargets = null, chooseComponent = null, tasks, c
         <span style={{ fontSize:10, fontWeight:800, letterSpacing:1.2, textTransform:'uppercase', color:'var(--muted)' }}>Anytime</span>
         <span style={{ fontSize:11, color:'var(--muted)', marginLeft:'auto', fontWeight:600 }}>{tasks.length}</span>
       </div>
-      <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
+      <div style={{ display:'flex', flexDirection:'column' }}>
         {tasks.map(task => {
           const catFound = (categories || []).find(x => x.id === task.tag)
           const color    = task.color || catFound?.color || TAG_COLORS[task.tag] || '#9CA3AF'
@@ -937,21 +890,17 @@ function AnytimeCard({ componentTargets = null, chooseComponent = null, tasks, c
           return (
             <div key={task.id} onClick={()=>onOpen&&onOpen(task)}
               data-task-row={task.id} className={choose ? 'component-target' : spotlight===task.id ? 'task-spotlight' : undefined}
-              style={{ display:'flex', alignItems:'center', gap:10, cursor:onOpen?'pointer':'default', opacity:isDone?.5:1, transition:'opacity .3s' }}>
+              style={{ display:'flex', alignItems:'center', gap:10, minHeight:44, cursor:onOpen?'pointer':'default', opacity:isDone?.5:1, transition:'opacity .3s' }}>
               <div style={{ width:34, height:34, borderRadius:'50%', flexShrink:0, background:color, display:'flex', alignItems:'center', justifyContent:'center' }}>
                 {shownIcon
                   ? <Icon value={shownIcon} size={17} color={iconColorOn(color)} />
                   : <span style={{ color:iconColorOn(color), fontWeight:700, fontSize:15 }}>{(title || '?').charAt(0).toUpperCase()}</span>}
               </div>
-              <span style={{ flex:1, minWidth:0, fontSize:14, fontWeight:600, color:isDone?'var(--muted)':'var(--text)', textDecoration:isDone?'line-through':'none', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{title}</span>
+              <TaskName style={{ fontSize:14, fontWeight:600, color:isDone?'var(--muted)':'var(--text)', textDecoration:isDone?'line-through':'none', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{title}</TaskName>
               {choose && <button type="button" className="component-pulse component-hit" aria-label={`Add ${title}`} onClick={e=>{ e.stopPropagation(); chooseComponent(task.id) }} />}
               {!isDone && onTomorrow && task.isCommitment && (
                 <button type="button" data-testid="anytime-tomorrow" aria-label={`Move ${title} to tomorrow`} onClick={e=>{ e.stopPropagation(); onTomorrow(task) }}
                   style={{ fontSize:11, fontWeight:700, padding:'5px 9px', minHeight:28, borderRadius:999, border:'1px solid var(--border)', background:'white', color:'var(--muted)', cursor:'pointer', flexShrink:0 }}>Tomorrow</button>
-              )}
-              {!isDone && onManage && (
-                <button aria-label="Task actions" onClick={e=>{ e.stopPropagation(); onManage(task) }}
-                  style={{ fontSize:14, padding:'0 2px', border:'none', background:'none', color:'#C0C6CE', cursor:'pointer', lineHeight:1, flexShrink:0 }}>···</button>
               )}
               <div onClick={e=>{ e.stopPropagation(); if(!isDone) bloomBurst(e.currentTarget); onToggle(task) }}
                 style={{ width:22, height:22, borderRadius:'50%', flexShrink:0, cursor:'pointer', border:`2px solid ${color}`, background:isDone?color:'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
@@ -999,7 +948,7 @@ function OpenEndedTimerLine({ task, onEnd, busy }) {
   )
 }
 
-function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, onPlanMinutes = null, doneStepMs = {}, focusChecklist = [], nowStep = null, subStepsMap = {}, onSubStep = null, asksDays = false, splitOffer = null, onSplit = null, onKeepTogether = null, onAddNested = null, onRemoveNested = null, onOwnStep = null, onDragTo = null, shownMins = null, sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, bandWindow = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub, onEndOpenTimer, openTimerBusy, notDone = null }) {
+function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, onPlanMinutes = null, doneStepMs = {}, focusChecklist = [], nowStep = null, subStepsMap = {}, onSubStep = null, asksDays = false, splitOffer = null, onSplit = null, onKeepTogether = null, onAddNested = null, onRemoveNested = null, onOwnStep = null, onDragTo = null, shownMins = null, sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, bandWindow = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onShiftToNow, onOpen, onFocus, onToggleSub, onEndOpenTimer, openTimerBusy, notDone = null }) {
   // A checklist starts open, one-off or repeating: its boxes are the point.
   const [subOpen, setSubOpen] = useState(() => (task?.subCount || 0) > 0)
   const catFound = (categories || []).find(x => x.id === task.tag)
@@ -1199,7 +1148,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
           name + its ⋯, laid over the top of the row), the card starts below it
           instead of underneath it. */}
       <div style={{ flex:1, minWidth:0, paddingTop:(routineTint && bandLabel) ? 36 : 8, paddingBottom:12, paddingLeft:10, opacity:isDone && (cut || underLayer) ? .5 : 1 }}>
-        <div onClick={()=>onOpen&&onOpen()} style={{ cursor:onOpen?'pointer':'default' }}>
+        <div onClick={()=>onOpen&&onOpen()} style={{ cursor:onOpen?'pointer':'default', minHeight:44 }}>
           {timeLine && (
             <div style={{ fontSize:12, color:isCurrent?'var(--teal)':'var(--muted)', fontWeight:600, marginBottom:2, display:'flex', alignItems:'center', gap:6 }}>
               {timeLine}
@@ -1242,7 +1191,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
             </div>
           )}
           <div style={{ display:'flex', alignItems:'flex-start', gap:10 }}>
-            <span style={{ flex:1, minWidth:0, fontSize:16, fontWeight:700, color:isDone?'var(--muted)':'var(--text)', textDecoration:isDone?'line-through':'none', lineHeight:1.25 }}>{title}</span>
+            <TaskName style={{ fontSize:16, fontWeight:700, color:isDone?'var(--muted)':'var(--text)', textDecoration:isDone?'line-through':'none', lineHeight:1.25 }}>{title}</TaskName>
             {!(task.openEndedTimer && task.openEndedTimer.endAt == null) && <div data-testid="task-check" onClick={e=>{ e.stopPropagation(); if(!isDone) bloomBurst(e.currentTarget); onToggle() }}
               style={{ width:24, height:24, borderRadius:'50%', flexShrink:0, marginTop:1, cursor:'pointer', border:`2px solid ${color}`, background:isDone?color:'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
               {isDone && <span style={{ color:iconColorOn(color), fontSize:13, fontWeight:700 }}>✓</span>}
@@ -1252,7 +1201,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
             <OpenEndedTimerLine task={{ ...task, text:title }} onEnd={onEndOpenTimer} busy={openTimerBusy} />}
           {task.note && <div style={{ fontSize:12, color:'var(--muted)', marginTop:3, lineHeight:1.4 }}>{task.note}</div>}
           {clash && !clash.kept && <ClashFlag clash={clash} />}
-          <div style={{ display:'flex', gap:6, marginTop:7, flexWrap:'wrap', alignItems:'center' }}>
+          {(catLabel || task.subCount>0) && <div style={{ display:'flex', gap:6, marginTop:7, flexWrap:'wrap', alignItems:'center' }}>
             {catLabel && <span style={{ display:'inline-flex', alignItems:'center', gap:3, fontSize:9, padding:'2px 7px', borderRadius:6, background:`${color}1c`, color, fontWeight:700, letterSpacing:.6, textTransform:'uppercase' }}>{catIcon && <Icon value={catIcon} size={11} />}{catLabel}</span>}
             {task.subCount>0 && (
               <button onClick={e=>{ e.stopPropagation(); onToggleSub ? setSubOpen(o=>!o) : null }}
@@ -1262,8 +1211,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
                 {onToggleSub && <span style={{ fontSize:9, transform:subOpen?'rotate(180deg)':'none', transition:'transform .2s' }}>▾</span>}
               </button>
             )}
-            {!isDone && <button aria-label="Task actions" onClick={e=>{ e.stopPropagation(); onManage() }} style={{ marginLeft:'auto', fontSize:14, padding:'0 4px', border:'none', background:'none', color:'#C0C6CE', cursor:'pointer', lineHeight:1 }}>···</button>}
-          </div>
+          </div>}
           {/* What else is going on through this one: tasks at the same time,
               nested here instead of stacked underneath as if they came after. */}
           {companions.length > 0 && (
@@ -1678,7 +1626,6 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
   // same task twice re-runs the reveal.
   const [spotlight,   setSpotlight]   = useState(null)
   const [spotNonce,   setSpotNonce]   = useState(0)
-  const [managing,    setManaging]    = useState(null)
   const [editing,     setEditing]     = useState(null)  // full commitment being edited
   const [editingRec,  setEditingRec]  = useState(null)  // recurring template being edited
   const [editTimeOpen, setEditTimeOpen] = useState(false)
@@ -2861,6 +2808,9 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
     && !hostLogged.has(task.id) && !tickedByHand(task) && !(task.isCommitment && commitments.find(c => c.id === task.id)?.done)
   // The timeline row behind a task sheet, when the sheet is for this day's
   // copy of it and it has a time: that is what the sheet's menu marks.
+  // The row on this day that an open task sheet is for (none for a time block,
+  // or a task waiting without a day).
+  const sheetRow = (id, date) => date === dateKey ? tasksWithStatus.find(x => x.id === id && !x._slot) || null : null
   const notDoneRowFor = (id, date) => (date && date !== dateKey) || !(isToday || isPastDay) ? null
     : (tasksWithStatus.find(x => x.id === id && canMarkNotDone(x)) || null)
   const markNotDone = (task, on = true) => {
@@ -4442,6 +4392,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
         copies.forEach(id => deleteCommitment && deleteCommitment(id))
         commitReverts.forEach(r => updateCommitment && updateCommitment(r.id, r.changes || { time: r.time }))
       })
+      return true
     }
   }
 
@@ -4869,7 +4820,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
     if (!ids.length) return
     const pivot = { id: task.id, title: task.title, label: task.label, _mins: task._mins }
     if (ask) { offerShiftChoices(pivot, -freed, targets); return }
-    applyTimeShift(pivot, -freed, ids, targets)
+    return applyTimeShift(pivot, -freed, ids, targets)
   }
   // The day's row for a task id, as it stood before an edit or delete.
   const dayRowOf = (id) => tasksWithStatus.find(t => t.id === id && !t._slot && t._mins != null) || null
@@ -4974,7 +4925,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
 
   // Move a recurring occurrence's start for just THIS day via the day-local
   // override — the same mechanism the shift chooser uses — so the task keeps
-  // repeating and keeps its delete-this/future/all menu instead of being
+  // repeating and can still be deleted for one day or for all, instead of being
   // detached into a one-off. Undoable.
   const moveOccurrenceForDay = (id, mins) => {
     const prev = timeOverrides
@@ -5299,7 +5250,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
     updateCommitment(task.id, { subtasks: subs })
   }
   // Tapping a task opens its full detail sheet (subtasks, color, alerts).
-  // Commitments open the editor; template/custom todos fall back to Manage.
+  // Everything that can be done to a task is in that sheet or its ⋯ menu.
   const openTask = (task, openTime = false) => {
     // A part opens its block's list of parts, where it can be moved or changed.
     if (task.isPart) { setPartsSheet(task.partOf); return }
@@ -5310,7 +5261,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
     }
     // Tapping a recurring occurrence opens the full editor pre-filled from its
     // template. The editor offers "just this event" vs "whole series" (the date
-    // tells it which occurrence). Per-day skip/reschedule stay on the ⋯ menu.
+    // tells it which occurrence).
     if (task.isRecurring && updateRecurringTask) {
       const tmpl = (recurringTasks || []).find(t => t.id === (task.recurringId || task.id))
       if (tmpl) {
@@ -5322,7 +5273,13 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
         setEditingRecDate(dateKey); setEditingRec(forEdit); return
       }
     }
-    setManaging(task)
+    // A task kept only on this device, from before tasks were synced, opens in
+    // the same sheet. Saving it makes it a normal task (saveLocalTask).
+    const start = task._mins ?? taskMins(task)
+    setEditing({ id: task.id, text: task.title || stripTimePrefix(task.label || task.text || ''), date: dateKey, time: start == null ? null : minsToHHMM(start),
+      durationMins: task._dur || task.durationMins || null, cat: task.tag || task.cat || null, color: task.color || null, icon: task.icon || null,
+      description: task.note || '', subtasks: task.subtasks || [], location: task.location || null, routine: task.routine || null, fixed: task.fixed ?? null,
+      done: effectiveDone(task) })
   }
   // Open a time block (container) for editing/deleting from its band label —
   // a one-off commitment block, or a repeating block's template. A repeating
@@ -5652,16 +5609,14 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
     const { tasks, blocks: bs } = routineMoves(rid)
     applyTimeShift({ id: rid }, newMins - from, [...tasks.map(t => t.id), ...bs.map(b => b.id)])
   }
-  // Unschedule → strip the date/time so it drops off the timeline and returns
-  // to Commitments as an unscheduled item (keeps everything else).
-  const handleUnschedule = (task) => {
-    if (task.isCommitment && updateCommitment) {
-      const c = (commitments || []).find(x => x.id === task.id)
-      removeAndClose(task.id, () => {
-        updateCommitment(task.id, { date: null, time: null })
-        if (c) pushUndo?.(`unscheduled “${c.text || 'task'}”`, () => updateCommitment(c.id, { date: c.date, time: c.time }))
-      })
-    }
+  // Take a task off the day without deleting it: with no day or time it waits
+  // in Inbox tasks, and keeps everything else. What follows moves up into its
+  // time, and one Undo puts all of it back.
+  const moveToInboxTasks = async (task) => {
+    const c = (commitments || []).find(x => x.id === task.id)
+    if (!c || !updateCommitment || await updateCommitment(c.id, { date: null, time: null }) === false) return
+    removeAndClose(c.id, () => pushUndo?.(`moved “${c.text || 'task'}” to Inbox tasks`, () => updateCommitment(c.id,
+      { date: c.date, time: c.time || null, ...(c.openEndedTimer ? { openEndedTimer: c.openEndedTimer } : {}) }, { silent: true })))
   }
   // Preserve the explicit start for this occurrence, not just the series or
   // commitment's planned start. Departure inference remains enabled on other days.
@@ -5669,7 +5624,21 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
     if (isAfterWorkName(stripTimePrefix(label || "")) && Number.isFinite(next) && previous !== next)
       moveOccurrenceForDay(id, next)
   }
+  // Saving a task that was only on this device: a normal task takes its place
+  // on the day you chose, and one Undo swaps them back.
+  const isLocalTask = (id) => customTasks.some(t => t.id === id)
+  const saveLocalTask = async (task, reminderMins) => {
+    const id = 'c-' + Date.now()
+    if (!addCommitment || (await addCommitment({ ...task, id, createdAt: new Date().toISOString() }, { noUndo: true })) === false) return false
+    hideLocalTask(task.id)
+    if (pushUndo) pushUndo(`changed “${task.text || 'task'}”`, () => { deleteCommitment?.(id, { silent: true, noUndo: true }); putBack(task.id) })
+    setItemReminders(id, reminderMins)
+    setEditing(null)
+    revealSavedDate(task.date, id)
+    if (task.date === dateKey) maybePromptShift(task.id, hhmmToMins(task.time), { newId: id, newDuration: task.durationMins })
+  }
   const handleSaveEdit = async (commitment, reminderMins) => {
+    if (isLocalTask(commitment.id)) return saveLocalTask(commitment, reminderMins)
     const { id, ...changes } = commitment
     const before = dayRowOf(id)
     if (editing?.parked && (commitment.date !== editing.date || commitment.time !== editing.time)) changes.parked = null
@@ -5690,6 +5659,12 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
     if (before?.openEndedTimer && before.openEndedTimer.endAt == null && commitment.durationMins != null) return
     if (commitment.date === dateKey) maybePromptShift(id, hhmmToMins(commitment.time), { newDuration:commitment.durationMins })
   }
+  const hideLocalTask = (id) => setDeleted(prev => {
+    const next = [...new Set([...prev, id])]
+    localStorage.setItem('vivian_deleted_' + dateKey, JSON.stringify(next))
+    return next
+  })
+  // Delete from this day, keeping the reason you gave (if any) in the day's log.
   const handleDelete = (task, reason) => {
     // What came after it moves up into the time it leaves (if it wasn't pinned).
     removeAndClose(task.id, () => {
@@ -5702,79 +5677,13 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
         skipRecurringOccurrence(task.id, dateKey)
       } else {
         // Legacy local custom task — add to local deleted list for today only
-        const next=[...deleted,task.id]
-        setDeleted(next)
-        localStorage.setItem('vivian_deleted_'+dateKey, JSON.stringify(next))
-        pushUndo?.(`deleted “${task.title || task.text || 'task'}”`, () => {
-          setDeleted(deleted)
-          localStorage.setItem('vivian_deleted_'+dateKey, JSON.stringify(deleted))
-        })
+        const name = task.title || task.text || dayRowOf(task.id)?.title || 'task'
+        hideLocalTask(task.id)
+        pushUndo?.(`deleted “${name}”`, () => putBack(task.id))
       }
     })
     if (appendLog&&reason) appendLog({date:dateKey,dateLabel:dayLabel(dateKey),label:`${task.isRecurring?'Skipped':'Deleted'}: ${task.label||task.text} — ${reason}`,tag:'deleted',ts:new Date().toISOString()})
   }
-  // Delete the whole recurring series (every occurrence, all days).
-  // A part has no series of its own: deleting it for good takes it out of its block.
-  const removePart = (task) => {
-    const ref = parsePartOccId(task.id)
-    if (!ref) return
-    editBlockParts(task.partOf, l => removePartFrom(l, ref.partId))
-    closeGapFor(task.id)
-  }
-  const handleDeleteSeries = (task) => {
-    if (task.isPart) { removePart(task); return }
-    if (task.isRecurring && deleteRecurringTask) removeAndClose(task.id, () => deleteSeries(task.id))
-  }
-  // Delete this occurrence and every future one — cap the template's end date at
-  // the day before this occurrence, so today and everything after it drop off
-  // while past occurrences stay in the history. (endDate is inclusive.)
-  const handleDeleteFuture = (task) => {
-    if (task.isPart) { removePart(task); return }
-    if (!task.isRecurring || !updateRecurringTask) return
-    let ended = false
-    removeAndClose(task.id, () => { ended = endSeriesFrom(task.recurringId || task.id, dateKey) })
-    if (!ended) return
-    if (appendLog) appendLog({ date:dateKey, dateLabel:dayLabel(dateKey), label:`Ended recurring: ${task.label||task.text} — this day onward`, tag:'deleted', ts:new Date().toISOString() })
-  }
-  const handleReschedule = async (task, { date, time, durationMins }) => {
-    if (task.isPart && date === dateKey && time && durationMins === (task.durationMins ?? task._dur ?? null)) {
-      dragMoveTo(dayRowOf(task.id) || task, hhmmToMins(time))
-      return
-    }
-    let replacementId = null
-    if (task.isCommitment && updateCommitment) {
-      // Keep the task ID, reminders, checklist and completion when it moves.
-      if ((await updateCommitment(task.id, { date, time, durationMins, ...(task.parked ? { parked: null } : {}) }, { backfillPast:true })) === false) return
-      clearOverrideFrom(task.id, dateKey)
-    } else if (date === dateKey && time && durationMins === (task.durationMins ?? task._dur ?? null)) {
-      moveOccurrenceForDay(task.id, hhmmToMins(time))
-    } else if (addCommitment) {
-      // A changed date or duration makes this occurrence a one-off. The
-      // original series continues, and the move leaves nearby tasks alone.
-      const template = task.isRecurring && (recurringTasks || []).find(t => t.id === (task.recurringId || task.id))
-      replacementId = 'rescheduled-' + task.id + '-' + Date.now()
-      if ((await addCommitment({
-        id:replacementId, text: task.title || stripTimePrefix(task.label), date, time, durationMins,
-        cat: task.tag, cats: template?.cats, done: tickedByHand(task), fixed: task.fixed,
-        description: template?.description, subtasks: task.subtasks || template?.subtasks,
-        color: task.color, icon: task.icon, location: task.location, routine: task.routine,
-        block: template?.block, autoComplete: template?.autoComplete, during: template?.during,
-      })) === false) return
-      if (template && skipRecurringOccurrence) {
-        skipRecurringOccurrence(template.id, dateKey)
-      } else {
-        setDeleted(prev => {
-          const next = [...new Set([...prev, task.id])]
-          localStorage.setItem('vivian_deleted_' + dateKey, JSON.stringify(next))
-          return next
-        })
-      }
-    } else return
-    if (date === dateKey && time) maybePromptShift(task.id, hhmmToMins(time), { newId:replacementId, newDuration:durationMins })
-    if (appendLog) appendLog({ date:dateKey, dateLabel:dayLabel(dateKey), label:'Rescheduled: ' + task.label + ' → ' + date + (time ? ' @ ' + fmt12(time) : ''), tag:'rescheduled', ts:new Date().toISOString() })
-    if (date !== viewDate) setViewDate(date)
-  }
-
   // Show the wellness rail for today and any past day (a read-only record of
   // what was tracked then); future days have nothing to show, so no rail.
   const [timerBusy, setTimerBusy] = useState({})
@@ -6005,7 +5914,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
           <AnytimeCard componentTargets={componentTargets} chooseComponent={chooseComponent} tasks={anytimeTasks} categories={categories}
             isDoneOf={effectiveDone}
             onToggle={(t)=>syncToggle(t.id,t.label,t.tag,t.isCommitment?null:dateKey, !effectiveDone(t))}
-            onOpen={openTask} onManage={setManaging} spotlight={spotlight}
+            onOpen={openTask} spotlight={spotlight}
             onTomorrow={isToday && updateCommitment ? moveToTomorrow : null} />
         </div>
       )}
@@ -6245,7 +6154,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
                     shownMins={slotBeforeOverlap(task,i)} underLayer={underLayerAt(task,i)}
                     isDone dateKey={dateKey}
                     onToggle={()=>syncToggle(task.id,task.label,task.tag,task.isCommitment?null:dateKey, !effectiveDone(task))}
-                    onManage={()=>setManaging(task)} onOpen={()=>openTask(task)}
+                    onOpen={()=>openTask(task)}
                     onShiftToNow={()=>handleShiftToNow(task)} onFocus={(options)=>openFocus(task, options)}
                     onToggleSub={sid=>{ markManualCheck(task, sid); toggleSubtask(task, sid) }} />
                 </div>
@@ -6366,7 +6275,6 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
                   usualMins={task.subCount>0 ? usualTotalMins(stepTimes.runs, task.id, task.subtasks) : null}
                   onUseDuration={(mins)=>applyStepDuration(task, mins)}
                   onToggle={()=>syncToggle(task.id,task.label,task.tag,task.isCommitment?null:dateKey, !effectiveDone(task))}
-                  onManage={()=>setManaging(task)}
                   onOpen={()=>openTask(task)}
                   onShiftToNow={()=>handleShiftToNow(task)}
                   onFocus={(options)=>openFocus(task, options)}
@@ -6556,9 +6464,11 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
         onRemoveNested={(sid, cid)=>removeNestedStep(editing, sid, cid, editing.date || dateKey)}
         onSaveNested={draft=>saveEditorNested(editing,editing.date || dateKey,draft)} categories={categories} routines={routines} clashCheck={clashNoteFor} onSave={handleSaveEdit}
         onSaveRecurring={addRecurringTask}
-        onDelete={savedHosts[editing.id] ? null : c=>{ if (!deleteCommitment) return; if (c.date === dateKey) removeAndClose(c.id, ()=>deleteCommitment(c.id)); else deleteCommitment(c.id) }}
+        onMoveToInbox={(()=>{ const r = sheetRow(editing.id, editing.date); return r?.isCommitment && r._status !== 'past' && !partPositions[r.id] ? () => moveToInboxTasks(r) : null })()}
+        onDeleteWhy={sheetRow(editing.id, editing.date) ? (reason => handleDelete(sheetRow(editing.id, editing.date), reason)) : null}
+        onDelete={isLocalTask(editing.id) ? (() => handleDelete({ id: editing.id })) : savedHosts[editing.id] ? null : c=>{ if (!deleteCommitment) return; if (c.date === dateKey) removeAndClose(c.id, ()=>deleteCommitment(c.id)); else deleteCommitment(c.id) }}
         onDuplicate={c=>addCommitment&&addCommitment({ ...c, id:'c-'+Date.now(), text:(c.text||'')+' (copy)', done:false, createdAt:new Date().toISOString() })}
-        onMoveToThoughts={savedHosts[editing.id] ? null : c=>moveCommitmentToThoughts&&moveCommitmentToThoughts(c)}
+        onMoveToThoughts={savedHosts[editing.id] || isLocalTask(editing.id) ? null : c=>moveCommitmentToThoughts&&moveCommitmentToThoughts(c)}
         onSaveToSaved={addTaskTemplate ? (c=>saveTaskToSaved(taskTemplates, addTaskTemplate, c)) : null}
         onMarkDone={!editing.date && !editing.done ? (() => inboxActions().done?.(editing)) : null}
         onFocus={focusableNow(editing.id) ? ()=>setFocusNext(editing.id) : null}
@@ -6573,16 +6483,17 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
         onSaveToSaved={addTaskTemplate ? (r=>saveTaskToSaved(taskTemplates, addTaskTemplate, r)) : null}
         onNotDone={notDoneRowFor(editingRec.id, editingRecDate || dateKey) ? (()=>{ const r = notDoneRowFor(editingRec.id, editingRecDate || dateKey); markNotDone(r, !markedNotDone(r)) }) : null}
         notDoneOn={notDoneOn(notDoneRowFor(editingRec.id, editingRecDate || dateKey))}
+        onDeleteWhy={sheetRow(editingRec.id, editingRecDate || dateKey) ? (reason => handleDelete(sheetRow(editingRec.id, editingRecDate || dateKey), reason)) : null}
         occurrenceDate={editingRecDate}
-        onSaveOccurrence={async (origDate, occ, reminderMins)=>{
+        onSaveOccurrence={async (origDate, occ, reminderMins, { labelGuessed } = {})=>{
           const pivotId = editingRec.id
           const newMins = occ.time ? hhmmToMins(occ.time) : null
           // Time-only change that stays on the same day → just move it for today
           // and keep it in its series (so it still repeats and keeps its
-          // delete-this/future/all menu), instead of detaching it into a one-off.
+          // can be deleted for one day or for all), instead of detaching it into a one-off.
           // A day change (occ.date !== origDate) always detaches so it can land
           // on the new day and vacate the old one.
-          if (occ.date === origDate && origDate === dateKey && newMins !== null && occurrenceOnlyMovedTime(editingRec, occ, reminderMins)) {
+          if (occ.date === origDate && origDate === dateKey && newMins !== null && occurrenceOnlyMovedTime(editingRec, occ, reminderMins, { labelGuessed })) {
             moveOccurrenceForDay(pivotId, newMins)
             setEditingRec(null); setEditingRecDate(null)
             maybePromptShift(pivotId, newMins)
@@ -6647,11 +6558,13 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
         }}
         onDeleteOccurrence={(savedHosts[editingRec.id] || containerRecipes?.[editingRec.id]) ? null : date=>{ const skip = ()=>skipRecurringOccurrence&&skipRecurringOccurrence(editingRec.id, date); if (date === dateKey) removeAndClose(editingRec.id, skip); else skip(); setEditingRec(null); setEditingRecDate(null) }}
         onDeleteFuture={(savedHosts[editingRec.id] || containerRecipes?.[editingRec.id]) ? null : date=>{
-          const end = ()=>endSeriesFrom(editingRec.id, date)
+          let ended = false
+          const end = ()=>{ ended = endSeriesFrom(editingRec.id, date) }
           if (date === dateKey) removeAndClose(editingRec.id, end); else end()
+          if (ended && appendLog) appendLog({ date, dateLabel:dayLabel(date), label:`Ended recurring: ${editingRec.label || editingRec.text} — this day onward`, tag:'deleted', ts:new Date().toISOString() })
           setEditingRec(null); setEditingRecDate(null)
         }}
-        onDelete={(savedHosts[editingRec.id] || containerRecipes?.[editingRec.id]) ? null : t=>{ if (deleteRecurringTask) deleteSeries(t.id); setEditingRec(null); setEditingRecDate(null) }}
+        onDelete={(savedHosts[editingRec.id] || containerRecipes?.[editingRec.id]) ? null : t=>{ const all = ()=>{ if (deleteRecurringTask) deleteSeries(t.id) }; if ((editingRecDate || dateKey) === dateKey) removeAndClose(t.id, all); else all(); setEditingRec(null); setEditingRecDate(null) }}
         onClose={()=>{ if (componentPending.current) return; endComponentPick(); setEditingRec(null); setEditingRecDate(null); setEditTimeOpen(false) }} title="Edit recurring task"/>}
       {editingRoutine&&<RoutineEditor routine={editingRoutine}
         startMins={routineStartOnDay(editingRoutine.id)} onMoveStart={mins=>moveRoutineStart(editingRoutine.id, mins)}
@@ -6660,7 +6573,6 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
         onSave={changes=>updateRoutine&&updateRoutine(editingRoutine.id, changes)}
         onDelete={deleteRoutine ? ()=>deleteRoutine(editingRoutine.id) : null}
         onClose={()=>setEditingRoutine(null)} />}
-      {managing&&<ManageModal task={managing} dateKey={dateKey} onClose={()=>setManaging(null)} onDelete={handleDelete} onReschedule={handleReschedule} onUnschedule={handleUnschedule} onDeleteSeries={handleDeleteSeries} onDeleteFuture={handleDeleteFuture} onNotDone={canMarkNotDone(managing) && managing._mins != null ? markNotDone : null} notDoneOn={notDoneOn(managing)}/>}
     </div>
   )
 }
