@@ -836,6 +836,13 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
   display: flex; flex-direction: column; align-items: center; gap: 8px;
   width: min(340px, calc(100% - 32px)); pointer-events: none;
 }
+/* Today's + and ⋯ sit in the bottom right corner on a phone: the messages stay
+   to the left of them, and a long one takes a second line instead of the room. */
+@media (max-width: 768px) {
+  body:has(.today-fab):not(:has(.fs-screen)) .bloom-feedback-stack { left: 14px; right: 82px; width: auto; max-width: 340px; transform: none; }
+  body:has(.today-fab):not(:has(.fs-screen)) .bloom-undo-toast { border-radius: 22px; }
+  body:has(.today-fab):not(:has(.fs-screen)) .bloom-undo-toast > span { white-space: normal !important; line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+}
 .bloom-shift-feedback { width: 100%; }
 .bloom-shift-feedback:empty { display: none; }
 .bloom-shift-toast {

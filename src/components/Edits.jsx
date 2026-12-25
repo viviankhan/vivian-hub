@@ -7,6 +7,7 @@ const EDIT_LOG = [
     date: '2026-12-25',
     summary: 'Your profile works out how you’d like to see it',
     changes: [
+      'The Undo message sits beside the + and ⋯ buttons now, not over them.',
       'When something is still unchecked, Bloom asks one thing: “Did it happen?” “It didn’t happen” records that and closes. The day says “Didn’t happen”, not “Didn’t get to it”, and it isn’t counted as a miss. “It happened” ticks it off, then you can say how it felt or skip.',
       'Log food is in the blob’s menu now, and gone from ⋯. Tap the blob on Today, then food, and the camera opens. What the blob says stays whole on a small screen now, too.',
       'End now keeps the length you picked. Tap 30m, then End now, and the start fills in as 30 minutes ago. It used to drop the length and leave the start alone. If you didn’t pick a length, End now still ends the task early, as before.',

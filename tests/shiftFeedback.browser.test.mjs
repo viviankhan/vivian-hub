@@ -25,7 +25,7 @@ let browser
 try {
   browser = await chromium.launch(launch)
   const day = '2026-12-15'
-  for (const [width, height] of [[390, 844], [320, 568]]) {
+  for (const [width, height] of [[390, 844], [320, 568], [430, 932]]) {
     const context = await browser.newContext({ viewport:{ width, height }, isMobile:true, hasTouch:true, serviceWorkers:'block' })
     const page = await context.newPage()
     page.setDefaultTimeout(7000)
@@ -67,6 +67,14 @@ try {
     })
     assert.ok(geometry.summary.bottom + 4 <= geometry.undo.top, 'feedback cards must not overlap')
     assert.ok(geometry.summary.top >= 0 && geometry.undo.bottom <= geometry.nav.top, 'both cards must fit above navigation')
+    // Every button in the corner can be tapped with both messages up.
+    const covered = await page.locator('.today-fab, [data-testid="fab-more"]').evaluateAll(bs => bs.filter(b => {
+      const r = b.getBoundingClientRect()
+      return [[.5, .5], [.12, .5], [.5, .1], [.5, .9]].some(([x, y]) => !b.contains(document.elementFromPoint(r.x + r.width * x, r.y + r.height * y)))
+        || [...document.querySelectorAll('[data-testid="shift-toast"], [data-testid="undo-toast"]')].some(m => { const n = m.getBoundingClientRect(); return n.right > r.left && n.bottom > r.top && n.top < r.bottom })
+    }).length)
+    assert.equal(covered, 0, 'neither message may cover + or ⋯')
+    if (process.env.SHOT_DIR) await page.screenshot({ path:`${process.env.SHOT_DIR}/undo-clear-${width}.png` })
     assert.ok(geometry.summary.left >= 0 && geometry.summary.right <= geometry.width, 'summary must fit mobile width')
     assert.match(await summary.innerText(), /Schedule shifted/)
     assert.notDeepEqual(await shifts(), before, 'the synthetic action actually shifted the schedule')
