@@ -836,8 +836,8 @@ export default function DayRail({
 
       {/* The blob. Today it centres on the timeline's live "now" nodule when
           one is on screen, else on the fractional day scale. On a past day it
-          waits beside the first thing on it, under any mark there. */}
-      <div className={`rail-blob ${bang ? 'asking' : ''} ${isToday ? '' : 'past'}`} style={isToday ? { top: `${blobFrac * 100}%`, transform: 'translateY(-50%)' } : { top: `${(timeMap.find(a => a.frac > 0 && a.min < DAY_END * 60)?.frac || 0) * 100}%` }}>
+          stays where the little clock used to be, at the top of the line. */}
+      <div className={`rail-blob ${bang ? 'asking' : ''} ${isToday ? '' : 'past'}`} style={isToday ? { top: `${blobFrac * 100}%`, transform: 'translateY(-50%)' } : { left: 44, top: 22, transform: 'translate(-50%, -50%)' }}>
         <button ref={blobRef} className="rail-blob-btn" onClick={() => (menu ? closeAll() : openMenu())}
           aria-expanded={menu} aria-label={isToday ? 'Log something' : `Log something for ${dayLabel(dateKey)}`}>
           <GuideBlob size={54} tint="#8FB0D8" speaking={menu} />

@@ -55,6 +55,9 @@ for (const width of [320, 390, 430]) {
   await page.setViewportSize({ width, height:844 })
   await toPast(page)
   ok('a past day has the ordinary blob', await page.locator('.rail-blob.past svg').count() === 1 && await noClock(page))
+  // Exactly where the old clock was: 44px across the line's own box, 22px down (measured on the version before).
+  const at = await page.evaluate(() => { const b = document.querySelector('.rail-blob-btn').getBoundingClientRect(), r = document.querySelector('.day-rail').getBoundingClientRect(); return [b.left + b.width / 2 - r.left, b.top + b.height / 2 - r.top] })
+  ok('it sits where the clock was', Math.abs(at[0] - 44) <= 1 && Math.abs(at[1] - 22) <= 1, at.join())
   await page.getByRole('button', { name:'Log something for yesterday' }).click(); await settle(page)
   ok('with mood and food', await words(page) === 'mood,food', await words(page))
   bad = await menuFaults(page); ok('whole and clear there too', !bad.length, bad.join(' | '))

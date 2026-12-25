@@ -1988,7 +1988,7 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 
 /* A past day has no "now" to ride, so the blob waits by the first thing on it,
    and a mark logged there stays on top of it. */
-.rail-blob.past { z-index: 13; }
+.rail-blob.past { z-index: 21; }
 .rail-blob-btn { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 
 /* The worst rating a condition reached that day, on its journal chip. */
