@@ -35,8 +35,9 @@ import {
   getArtOverrides, setArtOverrides,
   READ_LANDED_EVENT,
   addCategory as dbAddCategory, updateCategory as dbUpdateCategory, deleteCategory as dbDeleteCategory,
-  dbGet, dbSet, currentStorageUser,
+  dbGet, dbSet, currentStorageUser, saveFirstCompass,
 } from './lib/storage.js'
+import { goalsOf, startingGoalsFit } from './lib/compass.js'
 import { savedMatch } from './lib/savedTasks.js'
 import useSavedRepeats from './lib/useSavedRepeats.js'
 import { getContainerPartRows, compareSetContainerPart } from './lib/containerPartStorage.js'
@@ -929,6 +930,9 @@ export default function App() {
       setCompletions_(comp); setLog_(l); setNotes_(n)
       setFcProgress_(fcp); setFcStudied_(fcs); setScheduled_(sch)
       setCommitments_(com); setRecurringTaskRows(rt); setVacations_(vac); setEvents_(evs)
+      // The goals you see have only ever been Bloom's starting list, so they
+      // are saved to your own account, as they are, before that list changes.
+      if (startingGoalsFit([...(com || []), ...(rt || [])])) saveFirstCompass(goalsOf(null), owner).catch(() => {})
       setCategories_(sortLabels(cats)); setCommitmentMeta_(cmeta); setRecurringExceptions_(rexc); setRecurringMeta_(rmeta)
       setTimeLogs_(Array.isArray(tlogs) ? tlogs : [])
       setTaskTemplates_(Array.isArray(tpls) ? tpls : [])

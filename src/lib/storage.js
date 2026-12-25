@@ -988,6 +988,21 @@ export const setStudyTimes = v  => dbSet('study_times', v)
 // Your goals, ranked, for Insights → Goals (lib/compass.js): { goals: [{ id, name, why, words, projects, cats }] }.
 export const getCompass = () => dbGet('life_compass').then(v => (v && typeof v === 'object' && !Array.isArray(v)) ? v : null)
 export const setCompass = v  => dbSet('life_compass', v)
+// Saves goals only when this account has none. It adds the row and never
+// replaces one: if another device saved goals first, or the sign-in has run
+// out, the database refuses and nothing changes. It never waits in the offline
+// queue either, where it could land later on top of a real edit.
+export async function saveFirstCompass(goals, owner = kvUid) {
+  const key = 'life_compass', value = { goals, at: Date.now() }
+  if (!owner || owner !== kvUid) return false
+  if (!USE_SUPABASE) { if (await lsGet(key)) return false; lsSet(key, value); return true }
+  await offlineReady()
+  if (!isOnline() || hasPending('kv_store', key) || (kvWriting.get(key) || 0) > 0) return false
+  const { data: row, error: readError } = await supabase.from('kv_store').select('updated_at').eq('key', key).maybeSingle()
+  if (readError || row || owner !== kvUid || hasPending('kv_store', key)) return false
+  const { error } = await supabase.from('kv_store').insert({ user_id: owner, key, value, updated_at: new Date().toISOString() })
+  return !error
+}
 export const getTimeLogs = () => dbGet('time_logs').then(v => Array.isArray(v) ? v : [])
 export const setTimeLogs = v  => dbSet('time_logs', v)
 

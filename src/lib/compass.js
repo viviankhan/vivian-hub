@@ -83,6 +83,17 @@ export function goalsOf(blob) {
   const list = Array.isArray(blob?.goals) ? blob.goals.filter(g => g && g.name) : null
   return (list && list.length ? list : DEFAULT_GOALS).map(clean)
 }
+// Whether the goals Bloom starts from are really this person's: their own tasks
+// are about at least two of them. Someone else's account keeps nothing.
+export function startingGoalsFit(tasks, goals = DEFAULT_GOALS) {
+  const hit = new Set()
+  for (const t of tasks || []) {
+    const text = `${t?.text || ''} ${t?.description || ''}`
+    for (const g of goals) if (!hit.has(g.id) && wordRes(g.words).some(re => re.test(text))) hit.add(g.id)
+    if (hit.size >= 2) return true
+  }
+  return false
+}
 export const weightOf = (i) => Math.max(FLOOR, 1 - STEP * i)
 
 // "dc panel, flow" → regexes that match whole words or phrases.

@@ -243,5 +243,27 @@ eq('and read back as a record', (await S.getCompletions())['2026-11-03_med'], fa
 await S.setCompletion('2026-11-03_med', false)
 eq('clearing drops the record entirely', '2026-11-03_med' in (await S.getCompletions()), false)
 
+console.log('\n— the starting goals are kept once, and never over your own —')
+{
+  const C = await import(resolve(REPO, 'src/lib/compass.js'))
+  const goals = [{ id: 'grant', name: 'Harbor grant', words: 'harbor grant' }, { id: 'choir', name: 'Choir', words: 'choir' }]
+  const rows = () => mock.state.tables.kv_store.filter(r => r.key === 'life_compass')
+  goOffline(); eq('offline: nothing is saved', [await S.saveFirstCompass(goals), rows().length, off.pendingCount()], [false, 0, 0]); goOnline()
+  eq('another account signed in meanwhile: nothing is saved', [await S.saveFirstCompass(goals, 'someone-else'), rows().length], [false, 0])
+  mock.state.forceError = Object.assign(new Error('JWT expired'), { code: 'PGRST301' })
+  eq('sign-in run out: nothing is saved or queued', [await S.saveFirstCompass(goals), off.pendingCount()], [false, 0]); mock.state.forceError = null
+  eq('none yet: saved exactly as they are', [await S.saveFirstCompass(goals), (await S.getCompass()).goals], [true, goals])
+  eq('a second time does nothing', [await S.saveFirstCompass([{ id: 'x' }]), rows().length, rows()[0].value.goals], [false, 1, goals])
+  await S.setCompass({ goals: [goals[1]] })
+  eq('goals you edited are never replaced', [await S.saveFirstCompass(goals), (await S.getCompass()).goals], [false, [goals[1]]])
+  // Two devices at once: this one read "none", the other saved first.
+  mock.state.tables.kv_store = mock.state.tables.kv_store.filter(r => r.key !== 'life_compass')
+  const both = await Promise.all([S.saveFirstCompass(goals), S.saveFirstCompass([goals[0]])])
+  eq('two devices at once: one copy', [both.filter(Boolean).length, rows().length], [1, 1])
+  const t = (...x) => x.map(text => ({ text }))
+  eq('tasks about two of the goals: theirs', C.startingGoalsFit(t('Harbor grant budget', 'Choir practice'), goals), true)
+  eq('tasks about one or none: not theirs', [C.startingGoalsFit(t('Choir practice', 'Laundry'), goals), C.startingGoalsFit([], goals)], [false, false])
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

@@ -48,6 +48,7 @@ class Query {
           if (r.id != null && rows.some(x => x.id === r.id)) {
             return { data: null, error: Object.assign(new Error('duplicate key value'), { code: '23505' }) }
           }
+          if (this.name === 'kv_store' && rows.some(x => x.key === r.key && (x.user_id ?? null) === (r.user_id ?? null))) return { data: null, error: Object.assign(new Error('duplicate key value'), { code: '23505' }) }
           rows.push({ ...r })
         }
         return this.shape(list.map(r => rows.find(x => x.id === r.id) || r))
