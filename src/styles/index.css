@@ -3089,6 +3089,7 @@ html.line-holding, html.line-holding * { -webkit-user-select: none; user-select:
 /* The line on a day Work came off (components/WorkOff.jsx). */
 .work-off { margin: 10px 0 12px; padding: 11px 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--card, white); font-size: 13px; line-height: 1.45; color: var(--text); }
 .work-off p { margin: 0; }
+.fit-list { margin: 6px 0 0; padding-left: 18px; font-size: 13.5px; line-height: 1.5; }
 .work-off-actions, .work-off-more { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-top: 8px; }
 .work-off button { min-height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--border); background: transparent; color: var(--text); font: 600 13px 'DM Sans', sans-serif; cursor: pointer; }
 .work-off button:disabled { opacity: .5; cursor: default; }

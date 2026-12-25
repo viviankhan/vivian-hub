@@ -22,7 +22,7 @@ export function WorkOffNote({ day, date, now, onPutBack, addVacation }) {
   const where = day.place ? `at ${day.place}` : day.away ? 'far from work' : 'away from work'
   if (day.maybe) return (
     <section className="work-off" data-testid="work-off">
-      <p><strong>Possible day off{day.label === 'Away' ? '' : `: ${day.label}`}.</strong> Your phone was {where} during the recorded part of the workday. I haven’t confirmed whether you worked remotely. Work is off your schedule for now.</p>
+      <p>{now ? <><strong>It looks like you might be off today{day.label === 'Away' ? '' : ` for ${day.label}`}.</strong> Your phone was {where} when I checked, so I’ve set Work aside for now.</> : <><strong>It looks like you may have been off that day.</strong> I haven’t confirmed it.</>}</p>
       <div className="work-off-actions">
         {addVacation && <button type="button" onClick={() => say(day.label === 'Away' ? 'Time off' : day.label)}>Day off</button>}
         {addVacation && <button type="button" onClick={() => say(REMOTELY)}>Working remotely</button>}

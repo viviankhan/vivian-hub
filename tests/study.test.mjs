@@ -44,6 +44,7 @@ console.log('— predictions, written down first, then scored —')
   eq('what a guess rests on is counted from the days it used (ChatGPT, comms #52)', S.predict(mixed, '2026-12-07').find(p => p.kind === 'wake').basis, 'Based on 3 days with a first phone use recorded.')
   eq('no arrival guessed for a day off or remote', S.predict(R, tomorrow, { notIn: true }).some(p => p.kind === 'arrive'), false)
   eq('a past guess says what was recorded', [S.howItWent({ kind: 'mood', lo: 2.4, hi: 4 }, { mood: 3 }), S.howItWent({ kind: 'wake', lo: 450, hi: 510 }, {})], ['Mood: I guessed 2.4/5 to 4.0/5. You recorded 3.0/5.', 'First phone activity: I guessed 7:30 AM to 8:30 AM. I couldn’t check this one.'])
+  eq('a guess saved after its day began isn’t scored (ChatGPT, comms #54)', [at('2026-12-09', 9), at('2026-12-08', 21)].map(madeAt => S.score({ ...wake, madeAt }, { wake: wake.lo + 1 })), [null, true])
   eq('too little to go on: no predictions', S.predict(subject(2), tomorrow), [])
 }
 console.log('— what Bloom asks you —')

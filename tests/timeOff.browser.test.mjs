@@ -25,7 +25,7 @@ const WORK = { name: 'Guggenheim Building', lat: 44.0207, lng: -92.4669, radius:
 const HOME = { name: 'Home', lat: 44.0486, lng: -92.4924 }
 const isoDec = (d, h, m) => new Date(2026, 11, d, h, m).toISOString()
 
-function seed({ lastDays = [14, 15, 16, 17, 18, 21, 22], away = null, mail = null } = {}) {
+function seed({ lastDays = [14, 15, 16, 17, 18, 21, 22], away = null, mail = null, visit = false } = {}) {
   const use = (d, h, m, mins) => [{ task_id: 'open:Outlook', kind: 'signal', at: isoDec(d, h, m) }, { task_id: 'close:Outlook', kind: 'signal', at: isoDec(d, h, m + mins) }]
   const WD = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday']
   const rec = (id, label, cat, days = []) => ({ id, user_id: UID, type: 'today', label, cat, days, start_date: '2026-12-01', end_date: null, note: null, carry: false })
@@ -34,10 +34,10 @@ function seed({ lastDays = [14, 15, 16, 17, 18, 21, 22], away = null, mail = nul
     // At work through the last of these days, then home, or away.
     place_events: [...lastDays.flatMap(d => [ping(WORK, d, 8, 55), ping(HOME, d, 17, 45)]), ...(away ? [ping(away, lastDays.at(-1), 21, 40)] : []),
       ...lastDays.flatMap(d => use(d, 9, 30, 40)), ...(mail ? use(mail, 9, 30, 40) : [])],
-    recurring_tasks: [rec('r-work', '9:00 AM — Work', 'career', WD), rec('r-bus', '5:15 PM — Bus Ride', 'personal', WD), rec('r-walk', '6:30 PM — Walk Prince', 'personal')],
-    commitments: [], vacations: [], events: [],
+    recurring_tasks: [rec('r-work', '9:00 AM — Work', 'career', WD), rec('r-bus', '5:15 PM — Bus Ride', 'personal', WD), rec('r-walk', '6:30 PM — Walk Prince', 'personal'), ...(visit ? [rec('r-stretch', '11:15 AM — Stretch', 'personal')] : [])],
+    commitments: visit ? [{ id: 'c-visit', user_id: UID, text: 'Dentist', date: '2026-12-25', time: '11:00', duration_mins: 60, cat: 'meeting', done: false, created_at: isoDec(25, 9, 0) }] : [], vacations: [], events: [],
     kv_store: [
-      { user_id: UID, key: 'recurring_meta', value: { 'r-work': { block: true, durationMins: 480, location: WORK }, 'r-bus': { durationMins: 30, freq: 'weekly' }, 'r-walk': { durationMins: 20, freq: 'daily' } } },
+      { user_id: UID, key: 'recurring_meta', value: { 'r-work': { block: true, durationMins: 480, location: WORK }, 'r-bus': { durationMins: 30, freq: 'weekly' }, 'r-walk': { durationMins: 20, freq: 'daily' }, ...(visit ? { 'r-stretch': { durationMins: 20, freq: 'daily' } } : {}) } },
       { user_id: UID, key: 'routine_groups', value: [] },
       { user_id: UID, key: 'wellness_mind', value: { rules: { care: false } } },
     ],
@@ -173,7 +173,7 @@ console.log('\n— out of town since the 22nd, Christmas Eve —')
   const { ctx, page } = await open(24, 12, 45, { away: { lat: 45.0, lng: -93.4 } })
   await note(page).waitFor({ timeout: 8000 })
   const t = await note(page).innerText()
-  ok('logged without a question, with why', /Possible day off: Christmas Eve\. Your phone was far from work during the recorded part/.test(t) && await ask(page).count() === 0, t)
+  ok('logged without a question, with why', /It looks like you might be off today for Christmas Eve\. Your phone was far from work when I checked, so I’ve set Work aside for now\./.test(t) && await ask(page).count() === 0, t)
   ok('Work and the bus are off', await page.getByText('Bus Ride').count() === 0)
   await shot(page, 'off')
   await note(page).getByRole('button', { name: 'At work' }).click()
@@ -198,11 +198,20 @@ console.log('\n— Christmas —')
   await early.ctx.close()
   const { ctx, page } = await open(25, 10, 15)
   await note(page).waitFor({ timeout: 8000 })
-  ok('an hour into Work, still home: off without a question', /Possible day off: Christmas\. Your phone was .* I haven’t confirmed whether you worked remotely\. Work is off your schedule for now\./.test(await note(page).innerText()) && await page.getByText('Bus Ride').count() === 0)
+  ok('an hour into Work, still home: off without a question', /It looks like you might be off today for Christmas\. Your phone was away from work|It looks like you might be off today for Christmas\. Your phone was at Home/.test(await note(page).innerText()) && await page.getByText('Bus Ride').count() === 0)
   ok('one card about work at a time', await ask(page).count() === 0)
   await shot(page, 'christmas')
   await note(page).getByRole('button', { name: 'Day off' }).click()
   ok('one tap settles it', await until(async () => /You marked this day off\. Work is off your schedule for today\. Christmas\./.test(await note(page).innerText())))
+  await ctx.close()
+}
+console.log('\n— Work set aside is still taken —')
+{
+  const { ctx, page } = await open(25, 10, 15, { visit: true })
+  await note(page).waitFor({ timeout: 8000 }); await page.waitForTimeout(1500)
+  ok('nothing is moved into Work’s hours while the day isn’t settled (ChatGPT, comms #54)', await page.getByTestId('fit-note').count() === 0)
+  await note(page).getByRole('button', { name: 'Day off' }).click()
+  ok('once it’s a day off, they are free', await until(async () => /Dentist is at 11:00 AM, so I moved Stretch to 12:00 PM/.test(await page.getByTestId('fit-note').innerText().catch(() => ''))), await page.getByTestId('fit-note').innerText().catch(() => 'none'))
   await ctx.close()
 }
 console.log('\n— too early to ask —')

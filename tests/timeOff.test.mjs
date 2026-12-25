@@ -38,8 +38,10 @@ const away = [...past.slice(0, -1), home(at(22, 17, 50), at(22, 19)), FAR]
   const light = run({ stops: away, sessions: [...usual.map(d => mail(d, 12)), mail(24, 10)], now: at(24, 15) })
   ok('ten minutes of email is a glance, even when that is near your usual', light.days[day(24)]?.mode === 'off', JSON.stringify(light.days))
   ok('Christmas Eve with a glance at email: both days off, no question', eve.days[day(24)]?.label === 'Christmas Eve' && eve.days[day(24)].mode === 'off' && eve.days[day(23)]?.mode === 'off' && !eve.ask)
-  const cal = { events: [{ title: 'Winter break', startDate: day(23), endDate: day(26) }] }
-  ok('no work apps against a usual that is known: settled', day23({ sessions: [...used, { app: 'YouTube', s: at(23, 9), e: at(23, 10) }] }).days[day(23)]?.maybe === false)
+  const cal = { events: [{ title: 'Out of office', startDate: day(23), endDate: day(26) }] }
+  ok('no work apps against a usual that is known: settled', day23({ sessions: [...used, { app: 'YouTube', s: at(23, 9), e: at(23, 10) }, { app: 'YouTube', s: at(23, 11), e: at(23, 11, 20) }] }).days[day(23)]?.maybe === false)
+  ok('two minutes of music before dawn settles nothing (ChatGPT, comms #54)', day23({ sessions: [...used, { app: 'Music', s: at(23, 5), e: at(23, 5, 2) }] }).days[day(23)]?.maybe === true)
+  ok('nor does “Holiday work”, “Winter break” or a work trip', ['Holiday work', 'Winter break', 'Work trip'].every(title => day23({ sessions: [], events: [{ title, startDate: day(23), endDate: day(23) }] }).days[day(23)]?.maybe === true))
   ok('no app records: possible, until the calendar or you say so (ChatGPT, comms #45)', day23({ sessions: [] }).days[day(23)]?.maybe === true && day23({ sessions: [], ...cal }).days[day(23)]?.maybe === false && day23({ sessions: [], vacations: [{ id: 'v-1', label: 'Trip', startDate: day(23), endDate: day(23) }] }).days[day(23)]?.maybe === undefined)
 }
 {

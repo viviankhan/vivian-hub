@@ -595,7 +595,14 @@ export function study(input, { ledger = {}, feedback = {}, told = {} } = {}) {
   const keep = Object.values(ledger || {}).filter(t => !t?.verdict).flatMap(t => [t?.driver, t?.outcome]).filter(Boolean)
   const table = dayTable({ ...input, skippedDoses: { known, skipped }, meals: health?.meals, keep })
   const review = reviewTheories(ledger, table, { today })
-  const theories = Object.values(review.ledger).filter(t => !outdated(t)).map(t => ({ ...t, head: theoryHead(t, t.verdict === 'held' && t.check ? t.check : t), did: words(t).did, text: theoryText(t), checkText: t.check ? theoryText(t, t.check) : '', soFar: progress(t, table, today), evidence: t.days || { ...evidenceFor(t, table), recomputed: true } }))
+  // What matched, for a theme: the entries themselves, newest first.
+  const matched = (t) => {
+    const theme = String(t.driver).startsWith('did:') && THEMES.find(x => 'did:' + x.id === t.driver)
+    if (!theme) return []
+    const days = new Set([...(t.days?.withDates || []), ...(t.check?.days?.withDates || [])].map(d => (t.lag ? shift(d, -t.lag) : d)))
+    return (input.entries || []).filter(e => e?.date && days.has(e.date) && theme.re.test(`${e.title} ${e.desc || ''}`)).sort((a, b) => b.date.localeCompare(a.date)).map(e => ({ title: e.title, date: e.date }))
+  }
+  const theories = Object.values(review.ledger).filter(t => !outdated(t)).map(t => ({ ...t, matched: matched(t), head: theoryHead(t, t.verdict === 'held' && t.check ? t.check : t), did: words(t).did, text: theoryText(t), checkText: t.check ? theoryText(t, t.check) : '', soFar: progress(t, table, today), evidence: t.days || { ...evidenceFor(t, table), recomputed: true } }))
   const texts = writings({ journal: input.journal, checkins: input.checkins, episodes: input.episodes, dayNotes: data.dayNotes, thoughts })
   const values = valuesPortrait(texts, entries, { from, to: today })
   const changed = changes(table, { today })

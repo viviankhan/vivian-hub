@@ -1,0 +1,74 @@
+// src/lib/moments.js
+// ─────────────────────────────────────────────────────────────
+// Two moments when Bloom offers something, and otherwise stays quiet
+// (ChatGPT's design, comms #43 and #54).
+//
+//   shorterFirst  you logged low energy in the last few hours and something
+//                 long and flexible is next: would a shorter one help?
+//   earlierTry    something is ticked off clearly more often when it's planned
+//                 earlier in the day, and it's on tomorrow late: try it earlier?
+//
+// earlierTry rests on plans that keep their own time (dated tasks, compared by
+// name), never on repeating ones, whose past times aren't recorded. The time
+// that splits early from late is picked on the older half of the days, and has
+// to hold on the newer half too. Nothing is said below that.
+//
+// Pure: tests/moments.test.mjs.
+// ─────────────────────────────────────────────────────────────
+export const MOMENT = { long: 60, short: 25, ahead: 60, lowFor: 4 * 3600000, laterFor: 3600000, side: 5, half: 2, p: 0.05, gap: 0.25, rest: 14 }
+
+//   next: { id, name, mins, dur, can } the next thing ahead     now: minutes   at: ms
+//   checkins: [{ at: ms, energy: 1–5 or null }]   later: ms you said ask later, or null
+// → { id, name, dur, to, loggedAt } or null. The newest check-in decides.
+export function shorterFirst({ next, checkins = [], now, at, later = null }) {
+  if (!next?.can || !(next.dur >= MOMENT.long) || next.mins < now || next.mins - now > MOMENT.ahead) return null
+  if (later && at < later + MOMENT.laterFor) return null
+  const last = checkins.filter(c => c.energy != null && c.at <= at && at - c.at <= MOMENT.lowFor).sort((a, b) => b.at - a.at)[0]
+  return last && last.energy <= 2 ? { id: next.id, name: next.name, dur: next.dur, to: MOMENT.short, loggedAt: last.at } : null
+}
+
+const logC = (n, k) => { let s = 0; for (let i = 1; i <= k; i++) s += Math.log(n - k + i) - Math.log(i); return s }
+// Fisher's exact test, one-sided: how often chance alone would put at least
+// this many of the ticks on the early side.
+export function chance(a, n, b, m) {
+  const hit = a + b, all = n + m; let p = 0
+  for (let k = a; k <= Math.min(n, hit); k++) if (hit - k <= m) p += Math.exp(logC(n, k) + logC(m, hit - k) - logC(all, hit))
+  return Math.min(1, p)
+}
+export const sameName = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ')
+const split = (list, cut) => {
+  const e = list.filter(x => x.mins < cut), l = list.filter(x => x.mins >= cut), n = (xs) => xs.filter(x => x.done).length
+  return { early: { done: n(e), of: e.length }, late: { done: n(l), of: l.length }, gap: e.length && l.length ? n(e) / e.length - n(l) / l.length : null }
+}
+// sessions: [{ date, mins, done }] of one name → { cut, early, late, to, days } or null
+export function earlierHelps(sessions) {
+  const list = (sessions || []).filter(x => Number.isFinite(x.mins)).sort((a, b) => a.date.localeCompare(b.date) || a.mins - b.mins)
+  if (list.length < MOMENT.side * 2) return null
+  const mid = Math.ceil(list.length / 2), old = list.slice(0, mid), recent = list.slice(mid)
+  const times = old.map(x => x.mins).sort((a, b) => a - b), cut = times[Math.floor(times.length / 2)]
+  const whole = split(list, cut)
+  if (whole.early.of < MOMENT.side || whole.late.of < MOMENT.side || whole.gap < MOMENT.gap) return null
+  for (const half of [split(old, cut), split(recent, cut)]) if (half.early.of < MOMENT.half || half.late.of < MOMENT.half || half.gap < MOMENT.gap) return null
+  if (chance(whole.early.done, whole.early.of, whole.late.done, whole.late.of) > MOMENT.p) return null
+  const good = list.filter(x => x.mins < cut && x.done).map(x => x.mins).sort((a, b) => a - b)
+  return { cut, early: whole.early, late: whole.late, to: Math.round(good[Math.floor(good.length / 2)] / 5) * 5, days: list }
+}
+//   past: [{ name, date, mins, done }]   tomorrow: [{ id, name, mins, dur, can, oneOff }]
+//   tries: { name: { no } | { date, to, from, done } } what you said or tried before   today: 'YYYY-MM-DD'
+// → { id, name, from, to, cut, early, late, days, last } or null: the clearest one with room.
+export function earlierTry({ past = [], tomorrow = [], tries = {}, today }) {
+  const by = new Map()
+  for (const p of past) { const k = sameName(p.name); if (k) by.set(k, [...(by.get(k) || []), p]) }
+  const out = []
+  for (const t of tomorrow.filter(x => x.can)) {
+    const key = sameName(t.name), last = tries[key]
+    if (last?.no) continue
+    const since = last?.date ? (Date.parse(today) - Date.parse(last.date)) / 86400000 : Infinity
+    if (last && last.done !== true && since < MOMENT.rest) continue
+    const f = earlierHelps(by.get(key))
+    if (!f || t.mins < f.cut || f.to >= t.mins) continue
+    if (tomorrow.some(x => x.id !== t.id && x.mins < f.to + t.dur && x.mins + x.dur > f.to)) continue
+    out.push({ id: t.id, name: t.name, oneOff: !!t.oneOff, from: t.mins, ...f, last: last?.done === true ? last : null })
+  }
+  return out.sort((a, b) => (b.early.done / b.early.of - b.late.done / b.late.of) - (a.early.done / a.early.of - a.late.done / a.late.of))[0] || null
+}

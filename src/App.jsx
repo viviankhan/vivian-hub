@@ -2277,6 +2277,13 @@ export default function App() {
   useEffect(() => { eventsRef.current = events },                 [events])
   useEffect(() => { changeHistoryRef.current = changeHistory },   [changeHistory])
 
+  // When a one-off was given the time it has: added, or last moved by hand.
+  // Bloom only moves something for what came after that (lib/fitDay.js).
+  const arrangedAt = useCallback((id) => {
+    const moved = changeHistoryRef.current.find(h => !h.undone && h.kind === 'edit' && h.inverse?.id === id && ('time' in (h.inverse.before || {}) || 'date' in (h.inverse.before || {})))
+    return Math.max(Date.parse(commitmentsRef.current.find(c => c.id === id)?.createdAt) || 0, Date.parse(moved?.ts) || 0)
+  }, [])
+
   // Append one reversible entry (newest first, capped). CRUD ops call this
   // unless invoked with { silent:true } (which the undo path uses so reversing a
   // change doesn't itself land in the history).
@@ -3466,7 +3473,7 @@ export default function App() {
     // Unified recurring schedule — the rule-enriched templates, the synced skip
     // map, and the operations Today/Week/Calendar share so all three stay in sync.
     recurringTasks: recurringTasksEnriched,
-    recurringExceptions: scheduleExceptions, workDaysOff: workDaysOff.days, workOffAsk: workDaysOff.ask, putWorkBack, workUnsure,
+    arrangedAt, recurringExceptions: scheduleExceptions, workDaysOff: workDaysOff.days, workOffAsk: workDaysOff.ask, putWorkBack, workUnsure,
     occStarted: occStartedAll,
     // Check-ins and place visits have loaded, so Work reads as located if you checked in.
     placesReady: !loading && placeEventsRead,

@@ -77,6 +77,7 @@ function Evidence({ t, first = null }) {
         </> : <p>Once there are {RULES.testSide} newer days {sided ? 'of each kind' : 'with it and 4 without'}. So far there are {t.soFar.with} and {t.soFar.without}.</p>}
       </div>
       <dl>
+        {t.matched?.length > 0 && <><dt>What matched</dt><dd>I grouped activity entries by words in their titles and descriptions; some may be unrelated. {t.matched.slice(0, 8).map(m => `${m.title} (${key(m.date)})`).join(', ')}{t.matched.length > 8 ? `, and ${t.matched.length - 8} more` : ''}.</dd></>}
         <dt>What else was going on</dt><dd>{e.also.length ? <>{e.also.map(a => `${a.name[0].toUpperCase()}${a.name.slice(1)} on ${pct(a.with)} of those days and ${pct(a.without)} of the others.`).join(' ')} There may be things I don’t record, too.</> : 'Nothing else I record stood out. There may be things I don’t.'}</dd>
         <dt>Where it comes from</dt><dd>{e.sources.map(x => x[0].toUpperCase() + x.slice(1)).join('. ')}.{t.lag ? ' Each day is compared with the day before it, and the dates are the later day.' : ''}</dd>
       </dl>

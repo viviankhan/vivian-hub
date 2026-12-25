@@ -26,7 +26,8 @@ export const TIME_OFF = {
   waitMins: 120,      // how far into Work before its absence means anything
   covered: 0.8,       // how much of that the check-ins have to account for
   heardWithin: 72,    // hours: with nothing from the phone for longer, unknown
-  backDays: 14,       // how far back days are read
+  backDays: 60,       // how far back days are read, so an unsettled one stays that way
+  askDays: 14,        // how far back it still asks
   holidayWaitMins: 60, // the same wait on a major holiday
   awayKm: 80,         // every place this far from work is being away
   nearHoliday: 3,     // days either side of a major holiday
@@ -126,13 +127,17 @@ function holidaysOf(y) {
 export const holidayOn = (date) => holidaysOf(Number(date.slice(0, 4)))[date] || null
 
 const OFF_WORDS = /\b(vacation|holiday|trip|travel|break|pto|day off|days off|time off|out of office|leave)\b/i
-export const inCalendar = (date, events = []) => {
-  const ev = (events || []).find(e => e && !e.time && OFF_WORDS.test(e.title || e.label || e.text || '') &&
+// Words that settle it, and words that only hint: "Winter break" may be a day
+// off, "Holiday work" isn't one (ChatGPT, comms #54).
+const SURELY_OFF = /\b(vacation|pto|days? off|time off|out of (the )?office|ooo|on leave|annual leave|(lab|office|work|clinic|building|university|campus|school) (is )?closed|closure)\b/i
+const NOT_OFF = /\b(holiday|vacation|break|travel|trip|leave) (work|shift|hours|cover\w*|plan\w*|ideas?|party|shopping|request\w*|photos?)\b|\b(work|lunch|coffee|tea|business) (trip|travel|break)\b/i
+export const inCalendar = (date, events = [], words = SURELY_OFF) => {
+  const ev = (events || []).find(e => e && !e.time && words.test(e.title || e.label || e.text || '') && !NOT_OFF.test(e.title || e.label || e.text || '') &&
     (e.startDate || e.date) <= date && (e.endDate || e.startDate || e.date) >= date)
   return (ev && String(ev.title || ev.label || ev.text).trim()) || ''
 }
 // What a day off was for, from your calendar or the date. '' when neither says.
-export const reasonFor = (date, { events = [] } = {}) => inCalendar(date, events) || holidayOn(date)?.name || ''
+export const reasonFor = (date, { events = [] } = {}) => inCalendar(date, events, OFF_WORDS) || holidayOn(date)?.name || ''
 
 // ── Signs of working ──
 export const WORK_APP = /\b(outlook|teams|slack|zoom|webex|excel|word|powerpoint|onenote|sharepoint)\b/i
@@ -157,13 +162,17 @@ export function workSigns({ date, from, to, sessions, logged = [], cats = new Se
   // The same hours on days the check-ins had you at work.
   const shift = (d) => new Date(d + 'T12:00:00') - new Date(date + 'T12:00:00')
   // A day with no app recorded at all says nothing, so it isn't a zero.
-  const recordedOn = (d) => (sessions || []).some(x => x.s >= atMins(d, 0) && x.s < atMins(nextKey(d), 0))
+  const recordedOn = (d) => (sessions || []).some(x => x.s < to + shift(d) && (x.e ?? x.s) > from + shift(d))
   const ref = atWork.filter(recordedOn).map(d => appMins(sessions, from + shift(d), to + shift(d))).sort((x, y) => x - y)
   const usual = ref.length >= TIME_OFF.refDays ? ref[ref.length >> 1] : 0
-  const share = usual >= 5 && recordedOn(date) ? app / usual : null
+  // "No work apps" only means something when the phone was recorded through
+  // these same hours, in both halves of them. Music at 5 AM doesn't say so.
+  const mid = (from + to) / 2, seenIn = (a, b) => (sessions || []).some(x => x.s < b && (x.e ?? x.s) > a)
+  const covered = seenIn(from, mid) && seenIn(mid, to)
+  const share = usual >= 5 && (app > 0 || covered) ? app / usual : null
   const more = holiday ? 2 : 1
   const sign = did >= TIME_OFF.workedMins || (share != null && app >= TIME_OFF.glance * more && share >= TIME_OFF.usual * more) ? 'working'
-    : did < 15 && share != null && share < TIME_OFF.little ? 'none' : 'unsure'
+    : did < 15 && covered && share != null && share < TIME_OFF.little ? 'none' : 'unsure'
   return { sign, by: did >= TIME_OFF.workedMins ? 'logged' : 'apps', did: Math.round(did), app: Math.round(app), usual: Math.round(usual) }
 }
 // "Not sure" to the question: Work stays, it isn't asked again, and later signs
@@ -228,7 +237,7 @@ export function workOff({ tasks = [], vacations = [], exceptions = {}, stops = [
     if (sign.sign === 'working') add(date, 'remote', { ...facts, by: sign.by, label: 'Working remotely' })
     // Some work logged, but not much: a holiday doesn't settle that, so ask.
     else if ((because || far) && sign.did < TIME_OFF.someMins) add(date, 'off', { ...facts, label: because || 'Away', maybe: sign.sign !== 'none' && !inCalendar(date, events) })
-    else if (!exceptions[unsureKey(date)]) found.push({ date, ids, ...seen })
+    else if (i < TIME_OFF.askDays && !exceptions[unsureKey(date)]) found.push({ date, ids, ...seen })
   }
   if (!found.length) return { days, skips, ask: null }
   // One question for the lot, not one a day.

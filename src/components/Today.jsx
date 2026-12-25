@@ -19,13 +19,19 @@ import { bloomBurst } from '../lib/bloom.js'
 import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
 import { elsewhereDuring } from '../lib/placeLog.js'
-import { isFixed, fixedFor, arrivalShifts, wakeShifts, saneMoves, behindPlan } from '../lib/fixed.js'
+import { guessFixed, isFixed, fixedFor, arrivalShifts, wakeShifts, saneMoves, behindPlan } from '../lib/fixed.js'
 import { slideTargets, followersOf, closeGapTargets, pullUpTargets, catchUpDelta, isSleepItem, manualScheduleShift, sleepEndAt } from '../lib/slideDay.js'
 import { WorkOffNote, WorkOffAsk } from './WorkOff.jsx'
 import { afterWorkWindow, refillPlan } from '../lib/afterWork.js'
 import { findClashes, planClashFix, clashesForTime, keepKey } from '../lib/clashes.js'
 import { morningRunIn, morningKeepKey, holdsItsTime } from '../lib/morningFit.js'
-import { placeOf, isTimerStep, findPlaceClashes, canShareTime } from '../lib/placeClash.js'
+import { placeOf, presence, isTimerStep, findPlaceClashes, canShareTime } from '../lib/placeClash.js'
+import { fitDay, noteFit, fitted, fitTouched, seenFit, undoFit, FIT } from '../lib/fitDay.js'
+import FitNote from './FitNote.jsx'
+import { ShorterNote, EarlierNote } from './MomentNote.jsx'
+import { shorterFirst, earlierTry, sameName } from '../lib/moments.js'
+import { taskOutcome } from '../lib/taskOutcomes.js'
+import { energyOf } from '../lib/energy.js'
 import { useHoldDrag, minsAtY, snapMins } from '../lib/holdDrag.js'
 import { firstUseOn } from '../lib/usage.js'
 import { pushDayMoves, dayMovesPulled, DAY_MOVES_EVENT } from '../lib/dayMoves.js'
@@ -46,7 +52,7 @@ import { nestedStepOn, nestedFor, pendingNestedSteps, chooseNestedReuse } from '
 import { whatNow, stepPlanMins } from '../lib/doNow.js'
 import { focusSession } from './FocusSteps.jsx'
 import { deepForWhite } from '../lib/focusColor.js'
-import { getStepTimes, setStepTimes, getStudyTimes, setStudyTimes, STEP_TIMES_EVENT, currentStorageUser } from '../lib/storage.js'
+import { dbGet, dbSet, getStepTimes, setStepTimes, getStudyTimes, setStudyTimes, STEP_TIMES_EVENT, currentStorageUser } from '../lib/storage.js'
 import { addRun, putStudyTime, usualTotalMins, timeLeft, stepTime, fmtLeft, subKey, recordedChecklistMs, stepPlans, liveLengthMins } from '../lib/stepTimer.js'
 import TimeField from './TimeField.jsx'
 import { setItemReminders, notifyAssistantReady } from '../lib/notifications.js'
@@ -1570,7 +1576,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function Today({ workDaysOff = {}, workOffAsk = null, putWorkBack, workUnsure = () => {}, addVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{},hosts:{},savedHosts:{},hostStarts:{},inactive:{}}), containerPartRows, saveContainerParts, events = [], locationSlot = null, onLogFood = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, lateFacts = null, todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
+export default function Today({ arrangedAt = () => 0, workDaysOff = {}, workOffAsk = null, putWorkBack, workUnsure = () => {}, addVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{},hosts:{},savedHosts:{},hostStarts:{},inactive:{}}), containerPartRows, saveContainerParts, events = [], locationSlot = null, onLogFood = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, lateFacts = null, todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlLog = [], wlEmotions, persistWlEmotions, onOpenWellness,
   wlRules, wlAbsence = null, onResolveAbsence,
   jumpTo = null, onJumpConsumed }) {
@@ -2804,6 +2810,8 @@ export default function Today({ workDaysOff = {}, workOffAsk = null, putWorkBack
   }
   const allTasks = applyOverrides(rawTasks).map(t => (t.isCommitment && !t._slot && !partPositions[t.id] && tripFollow[t.id] != null)
     ? { ...t, _time: minsToHHMM(tripFollow[t.id]), followsWork: true } : t).map(followSteps)
+    // Made shorter for today only (components/MomentNote.jsx).
+    .map(t => (Number.isFinite(timeOverrides['len:' + t.id]) && !t._slot ? { ...t, _dur: timeOverrides['len:' + t.id] } : t))
 
   const timedSorted = allTasks
     .map(t=>({...t,_mins:taskMins(t)}))
@@ -4486,6 +4494,143 @@ export default function Today({ workDaysOff = {}, workOffAsk = null, putWorkBack
       markAwStarted(true)
     }
   })
+  // ── The day stopped fitting: flexible things make room (lib/fitDay.js) ──
+  const fitPlan = (() => {
+    if (!isToday || !updateCommitment || !placesReady || shiftPlan) return { moves: [], stuck: [] }
+    const riding = new Set([...outingHost.keys(), ...duringHost.keys(), ...[...duringHost.values()], ...[...outingHost.values()]])
+    const frames = blocks.filter(b => !b.auto && b.start != null && b.end != null)
+    const nameOf = (t) => t.title || stripTimePrefix(t.label || '')
+    const addedAt = (id) => Date.parse((commitments || []).find(c => c.id === id)?.createdAt) || 0
+    const items = []
+    for (const t of tasksWithStatus) {
+      if (t._mins == null || t._slot || !(t._dur > 0) || settled(t)) continue
+      const place = placeOfRow(t), began = t.startedAt && !t.endedAt ? stampMins(t.startedAt) : null
+      // Late by a place check-in. When you tap Start or change a time yourself,
+      // you're asked then what else should move, and your answer stands.
+      const late = !!t.startExact && began != null && began - t._mins >= 5
+      // Yours to change. A long one-off may be an event, so it can be made
+      // shorter when you say so, but Bloom never moves it by itself.
+      const yours = !isFixed(t) && !t.person && !t.isPart && !t.isBlock && !t.isBlockBand && !partPositions[t.id] && !partHosts[t.id] && !hasOpenTimer(t)
+        && !t.startedAt && !t.endedAt && !t.subDone && !isMedSync(t.id) && !REPEAT_STAYS.test(nameOf(t)) && !pinnedForEvening(t) && !isTripRow(t)
+        && !riding.has(t.id)
+      const can = yours && !keepsTime(t) && !morningChain.has(rowKey(t)) && timeOverrides[t.id] == null && !fitTouched(timeOverrides, t.id)
+        && !clashKept.some(k => k.includes(`${t.id}@${t._mins}`))
+      const inside = frames.filter(b => b.id !== t.id && t._mins >= b.start && t._mins < b.end).sort((a, b) => (a.end - a.start) - (b.end - b.start))[0]
+      const timer = place?.kind === 'lab' && isTimerStep({ title: nameOf(t), timer: t.timer })
+      const mins = began ?? t._mins
+      items.push({ id: t.id, mins, dur: t._dur, can, place, wall: keepsTime(t) || late, trim: yours && place?.kind !== 'out', name: nameOf(t), oneOff: !!t.isCommitment, meal: /\b(breakfast|brunch|lunch|dinner|snack)\b/i.test(nameOf(t)),
+        placedAt: t.isCommitment ? arrangedAt(t.id) : 0, newAt: late ? Date.parse(t.startedAt) : t.isCommitment ? addedAt(t.id) : 0,
+        block: inside ? { id: inside.id, start: inside.start, end: inside.end } : null, spans: timer ? presence({ mins, dur: t._dur, timer: true }) : null })
+    }
+    for (const b of blockShiftItems()) if (b.auto && b._dur > 0 && keepsTime(b) && !items.some(x => x.id === b.id))
+      items.push({ id: b.id, mins: b._mins, dur: b._dur, wall: true, name: b.title, place: placeOfRow(b), newAt: b.isCommitment ? addedAt(b.id) : 0 })
+    // A meal is part of going out for it, not in its way.
+    for (const x of items) if (x.can && x.meal && items.some(w => w.wall && w.place?.kind === 'out' && w.mins < x.mins + x.dur && w.mins + w.dur > x.mins)) x.can = false
+    // Work set aside on a possible day off is still taken until that's settled.
+    const off = workDaysOff[dateKey]
+    const holds = off?.maybe && !off.putBack ? (recurringTasks || []).filter(t => off.ids.includes(t.id)).map(t => { const time = splitTimePrefix(t.label || '').time; return time ? { mins: hhmmToMins(time), dur: t.durationMins || 0 } : null }).filter(Boolean) : []
+    const bed = sleepPlan && sleepPlan.date === addDays(dateKey, 1) && Number.isFinite(sleepPlan.bedBy) ? Math.round((sleepPlan.bedBy - dayStartMs) / 60000) : null
+    const wind = tasksWithStatus.filter(t => /wind\s*down|bedtime|go to bed|sleep/i.test(nameOf(t)) && t._mins > now).map(t => t._mins)
+    const plan = fitDay(items, { now, holds, until: Math.min(...[FIT.until, bed, ...wind].filter(Number.isFinite)) })
+    return { ...plan, items }
+  })()
+  useEffect(() => {
+    if (!fitPlan.moves.length || !dayMovesPulled()) return
+    const next = noteFit(timeOverrides, fitPlan.moves)
+    for (const m of fitPlan.moves) {
+      if (fitPlan.items.find(x => x.id === m.id)?.oneOff) updateCommitment(m.id, { time: minsToHHMM(m.to) }, { silent: true })
+      else next[m.id] = m.to
+    }
+    setTimeOverrides(next)
+    try { localStorage.setItem('vivian_timeshift_' + dateKey, JSON.stringify(next)) } catch {}
+  })
+  const saveFit = (next) => { setTimeOverrides(next); try { localStorage.setItem('vivian_timeshift_' + dateKey, JSON.stringify(next)) } catch {} }
+  const fitName = (id) => fitPlan.items?.find(x => x.id === id)?.name || ''
+  const fitWall = (at) => fitPlan.items?.find(x => x.wall && x.mins === at)?.name || ''
+  // Shown until you've seen it, or its new time has come.
+  const fitMoves = isToday ? fitted(timeOverrides).filter(m => !m.seen && m.to > now && fitName(m.id)).map(m => ({ ...m, name: fitName(m.id), wall: fitWall(m.at) })) : []
+  const fitStuck = fitPlan.stuck.find(x => fitPlan.items.find(i => i.id === x.id)?.oneOff)
+  const undoFits = () => {
+    const { shifts, back } = undoFit(timeOverrides, id => tasksWithStatus.find(t => t.id === id)?._mins)
+    for (const b of back) if (fitPlan.items.find(x => x.id === b.id)?.oneOff) updateCommitment(b.id, { time: minsToHHMM(b.to) }, { silent: true })
+    saveFit(shifts)
+  }
+  const fitNote = <FitNote moves={fitMoves} stuck={fitStuck ? { name: fitName(fitStuck.id), wall: fitWall(fitStuck.wallMins), at: fitStuck.wallMins } : null}
+    onUndo={undoFits} onSeen={() => saveFit(seenFit(timeOverrides, fitMoves.map(m => m.id)))}
+    onTomorrow={() => { const t = tasksWithStatus.find(x => x.id === fitStuck.id); if (t) moveToTomorrow(t) }}
+    onLeave={() => saveFit({ ...timeOverrides, ['fitno:' + fitStuck.id]: 1 })} />
+  // ── Two offers, one at a time (lib/moments.js) ──
+  const quietNow = fitMoves.length > 0 || !!fitStuck || !!workDaysOff[dateKey]?.maybe || !!workOffAsk
+  const nextUp = isToday ? tasksWithStatus.filter(t => t._mins != null && t._mins >= now && !t._slot && !t.isBlock && !t.isBlockBand && !settled(t)).sort((a, b) => a._mins - b._mins)[0] : null
+  const nextItem = nextUp && fitPlan.items?.find(x => x.id === nextUp.id)
+  const busyNow = tasksWithStatus.some(t => t.startedAt && !t.endedAt && !settled(t) && !t.isBlock && !t.isBlockBand)
+  const shorter = quietNow || busyNow || !nextItem || nextUp.subtasks?.length || timeOverrides['len:' + nextUp.id] != null || timeOverrides['lenno:' + nextUp.id] ? null
+    : shorterFirst({ next: { id: nextUp.id, name: nextItem.name, mins: nextUp._mins, dur: nextUp._dur, can: nextItem.trim }, now, at: Date.now(), later: timeOverrides.lenlater || null,
+      checkins: (wlCheckins || []).map(c => ({ at: Date.parse(c.ts || c.at || ''), energy: energyOf(c) })).filter(c => Number.isFinite(c.at)) })
+  const shortId = isToday ? Object.keys(timeOverrides).filter(k => k.startsWith('len:') && !timeOverrides['lenok:' + k.slice(4)]).map(k => k.slice(4))[0] : null
+  const shortMade = shortId && tasksWithStatus.find(t => t.id === shortId)
+  const shorterNote = <ShorterNote offer={shorter} made={shortMade && !settled(shortMade) ? { name: shortMade.title || stripTimePrefix(shortMade.label || ''), was: timeOverrides['lenwas:' + shortId] } : null}
+    onShort={() => saveFit({ ...timeOverrides, ['len:' + shorter.id]: shorter.to, ['lenwas:' + shorter.id]: shorter.dur })}
+    onKeep={() => saveFit({ ...timeOverrides, ['lenno:' + shorter.id]: 1 })}
+    onLater={() => saveFit({ ...timeOverrides, lenlater: Date.now() })}
+    onUndo={() => { const n = { ...timeOverrides, ['lenno:' + shortId]: 1 }; delete n['len:' + shortId]; delete n['lenwas:' + shortId]; saveFit(n) }}
+    onSeen={() => saveFit({ ...timeOverrides, ['lenok:' + shortId]: 1 })} />
+  // What you said about trying things earlier, and how it went (synced).
+  const [tries, setTries] = useState(null)
+  useEffect(() => { let on = true; dbGet('earlier_tries').then(v => { if (on) setTries(v && typeof v === 'object' ? v : {}) }).catch(() => {}); return () => { on = false } }, [])
+  const saveTries = (next) => { setTries(next); dbSet('earlier_tries', next).catch(() => {}) }
+  const tomorrowKey = shiftKey(dateKey, 1)
+  const evening = isToday && now >= 18 * 60 && !!scheduledOn && placesReady && !!tries
+  const earlier = useMemo(() => {
+    if (!evening) return null
+    // Dated tasks only: they keep the time they had. A repeating one's past
+    // times aren't recorded, and a tick by the clock isn't a tick.
+    const past = []
+    for (let i = 1; i <= 120; i++) for (const t of scheduledOn(shiftKey(dateKey, -i)) || []) {
+      if (t.kind !== 'commitment' || t.block) continue
+      const how = taskOutcome(t)
+      if (how && how !== 'auto') past.push({ name: t.title, date: t.date, mins: Math.round((t.startMs - new Date(t.date + 'T00:00:00').getTime()) / 60000), done: how === 'done' })
+    }
+    const day0 = new Date(tomorrowKey + 'T00:00:00').getTime(), saved = (t) => (t.kind === 'commitment' ? (commitments || []).find(c => c.id === t.id) : (recurringTasks || []).find(r => r.id === t.id)) || {}
+    const tomorrow = (scheduledOn(tomorrowKey) || []).filter(t => !t.removed && !t.cut && !t.canceled && !t.deferred && !t.block).map(t => {
+      const src = saved(t), dur = Math.round((t.endMs - t.startMs) / 60000)
+      return { id: t.id, name: t.title, mins: Math.round((t.startMs - day0) / 60000), dur, oneOff: t.kind === 'commitment',
+        can: !t.auto && !t.done && !isFixed({ ...src, title: t.title }) && !src.location && !src.person && !isMedSync(t.id) && !REPEAT_STAYS.test(t.title) && !COMMUTE_WORDS.test(t.title) && !(src.fixed !== false && guessFixed({ title: t.title })) }
+    })
+    return earlierTry({ past, tomorrow, tries, today: dateKey })
+  }, [evening, scheduledOn, tries, dateKey])   // eslint-disable-line react-hooks/exhaustive-deps
+  // Did an earlier try get ticked? Written down once its day is over.
+  useEffect(() => {
+    if (!tries || !scheduledOn || !isToday) return
+    const due = Object.entries(tries).filter(([, t]) => t.date && t.date < dateKey && t.done == null)
+    if (!due.length) return
+    saveTries({ ...tries, ...Object.fromEntries(due.map(([k, t]) => [k, { ...t, done: (scheduledOn(t.date) || []).some(x => x.id === t.id && taskOutcome(x) === 'done') }])) })
+  }, [tries, dateKey, scheduledOn])   // eslint-disable-line react-hooks/exhaustive-deps
+  const triedNow = isToday && tries ? Object.entries(tries).find(([, t]) => t.date === tomorrowKey && !t.seen) : null
+  // Tomorrow's own list of moved times, kept with the rest of that day's.
+  const moveTomorrow = (id, mins) => {
+    const read = (k, fb) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb } catch { return fb } }
+    const next = { ...read('vivian_timeshift_' + tomorrowKey, {}) }
+    if (mins == null) delete next[id]; else next[id] = mins
+    try { localStorage.setItem('vivian_timeshift_' + tomorrowKey, JSON.stringify(next)) } catch {}
+    pushDayMoves(tomorrowKey, next, read('vivian_deleted_' + tomorrowKey, []))
+    try { window.dispatchEvent(new Event('bloom-day-edits')) } catch {}
+  }
+  const earlierNote = <EarlierNote offer={quietNow || shorter || shortMade ? null : earlier} tried={triedNow ? triedNow[1] : null}
+    onTry={() => {
+      const e = earlier
+      if (e.oneOff) updateCommitment(e.id, { time: minsToHHMM(e.to) }, { silent: true }); else moveTomorrow(e.id, e.to)
+      saveTries({ ...tries, [sameName(e.name)]: { id: e.id, name: e.name, oneOff: e.oneOff, date: tomorrowKey, from: e.from, to: e.to } })
+    }}
+    onNo={() => saveTries({ ...tries, [sameName(earlier.name)]: { no: true, date: dateKey } })}
+    onUndo={() => {
+      const [k, t] = triedNow
+      const at = Math.round(((scheduledOn(tomorrowKey) || []).find(x => x.id === t.id)?.startMs - new Date(tomorrowKey + 'T00:00:00').getTime()) / 60000)
+      // Only if it's still where the try put it: a move you made since stands.
+      if (at === t.to) { if (t.oneOff) updateCommitment(t.id, { time: minsToHHMM(t.from) }, { silent: true }); else moveTomorrow(t.id, null) }
+      saveTries({ ...tries, [k]: { date: dateKey, done: false } })
+    }}
+    onSeen={() => saveTries({ ...tries, [triedNow[0]]: { ...triedNow[1], seen: true } })} />
   // Something flexible came off the day or got shorter (you deleted Clock
   // In): what follows it moves up to close the gap, as far as the next pinned
   // thing and never to before now. `freed` is how many minutes came free,
@@ -5449,6 +5594,9 @@ export default function Today({ workDaysOff = {}, workOffAsk = null, putWorkBack
       })()}
       <WorkOffNote now={isToday} key={dateKey} day={workDaysOff[dateKey]} date={dateKey} onPutBack={putWorkBack} addVacation={addVacation} />
       {isToday && <WorkOffAsk ask={workDaysOff[dateKey]?.maybe && !workDaysOff[dateKey].putBack ? null : workOffAsk} today={dateKey} onNo={putWorkBack} onUnsure={workUnsure} addVacation={addVacation} />}
+      {isToday && fitNote}
+      {isToday && shorterNote}
+      {isToday && earlierNote}
       {isToday && locationSlot}
       {showBusEvening && (
         <section data-testid="bus-evening" style={{ margin:'10px 0 12px', padding:'12px 14px', borderRadius:16, background:'var(--card, white)', border:'1px solid var(--border)', boxShadow:'0 4px 14px rgba(60,72,88,.05)' }}>

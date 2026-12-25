@@ -1,0 +1,42 @@
+// Flexible tasks making room for something new (lib/fitDay.js). Made-up days.
+import { fitDay, noteFit, fitted, undoFit, fitTouched } from '../src/lib/fitDay.js'
+let pass = 0, fail = 0
+const ok = (n, c, x = '') => { c ? pass++ : fail++; console.log(c ? '  ok  ' : '  FAIL', n, c ? '' : JSON.stringify(x)) }
+const at = (h, m = 0) => h * 60 + m
+const task = (id, mins, dur, o = {}) => ({ id, mins, dur, can: true, placedAt: 0, ...o })
+const wall = (id, mins, dur, o = {}) => ({ id, mins, dur, wall: true, newAt: 100, ...o })
+const run = (items, o = {}) => fitDay(items, { now: at(8), ...o })
+const one = (r) => r.moves.map(m => [m.id, m.to]).join()
+
+ok('a task under a new appointment goes to just after it', one(run([task('stretch', at(10), 20), wall('dentist', at(10), 60)])) === 'stretch,660')
+ok('and clear of what is already there', one(run([task('stretch', at(10), 20), wall('dentist', at(10), 60), task('mail', at(11), 30)])) === 'stretch,690')
+ok('two of them don’t land on each other', one(run([task('a', at(10), 20), task('b', at(10, 30), 30), wall('dentist', at(10), 60)])) === 'a,660,b,680')
+ok('an overlap you planned yourself is left alone', !run([task('a', at(10), 20, { placedAt: 200 }), wall('dentist', at(10), 60)]).moves.length)
+ok('two repeating things that always overlap are left alone', !run([task('a', at(10), 20), wall('class', at(10), 60, { newAt: 0 })]).moves.length)
+ok('nothing that can’t move is moved: fixed, started, a dose', !run([task('a', at(10), 20, { can: false }), wall('dentist', at(10), 60)]).moves.length)
+ok('nothing already begun or gone', !run([task('a', at(10), 20), wall('dentist', at(10), 60)], { now: at(10, 5) }).moves.length)
+{
+  const lab = { key: 'lab', name: 'the lab', kind: 'lab' }, out = { key: 'loc:clinic', name: 'Clinic', kind: 'set' }
+  ok('time to get there is left between places', one(run([task('count', at(11), 30, { place: lab }), wall('dentist', at(10), 60, { place: out })])) === 'count,675')
+  ok('the bus after it is not landed on', one(run([task('a', at(10), 30), wall('dentist', at(10), 60), wall('bus', at(11), 30, { newAt: 0 })])) === 'a,690')
+}
+{
+  const block = { id: 'work', start: at(9), end: at(12) }
+  ok('it stays inside the block it was in', one(run([task('a', at(10), 30, { block }), wall('visit', at(10), 60)])) === 'a,660')
+  const r = run([task('a', at(10), 60, { block }), wall('visit', at(10), 90)])
+  ok('no room there: nothing moves, and it is said', !r.moves.length && r.stuck[0]?.id === 'a', r)
+}
+ok('no further than three hours', run([task('a', at(10), 30), wall('long', at(10), 200)]).stuck.length === 1)
+ok('not into the time the evening winds down', run([task('a', at(20), 60), wall('call', at(20), 60)], { until: at(21, 30) }).stuck.length === 1)
+ok('Work set aside on a possible day off is not free time (ChatGPT, comms #54)', run([task('a', at(9), 30), wall('dentist', at(8, 30), 60)], { holds: [{ mins: at(9), dur: 480 }] }).stuck.length === 1
+  && one(run([task('a', at(9), 30), wall('dentist', at(8, 30), 60)])) === 'a,570')
+{
+  const items = [task('a', at(10), 20), wall('dentist', at(10), 60)], r = run(items)
+  const day = { b: 700, ...noteFit({ a: 660 }, r.moves) }, again = run(items.map(x => x.id === 'a' ? { ...x, mins: 660, can: !fitTouched(day, 'a') } : x))
+  ok('a second pass, or another device, moves nothing more', !again.moves.length && !again.stuck.length && fitTouched(day, 'a'))
+  ok('what was moved can be read back', JSON.stringify(fitted(day)) === JSON.stringify([{ id: 'a', from: 600, to: 660, at: 600, seen: false }]), fitted(day))
+  const u = undoFit(day, () => 660)
+  ok('undo puts it back, leaves the rest, and it isn’t moved again', u.back[0].to === 600 && u.shifts.a === undefined && u.shifts.b === 700 && fitTouched(u.shifts, 'a') && !fitted(u.shifts).length, u)
+  ok('undo leaves alone what you moved since', !undoFit({ ...day, a: 720 }, () => 720).back.length && undoFit({ ...day, a: 720 }, () => 720).shifts.a === 720)
+}
+console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)

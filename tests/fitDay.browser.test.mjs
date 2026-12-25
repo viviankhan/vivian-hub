@@ -1,0 +1,111 @@
+// Flexible things making room on Today (lib/fitDay.js), in a real browser:
+// what moves, what doesn't, See changes, Undo, a second device, and no room.
+import http from 'node:http'
+import { readFileSync, existsSync } from 'node:fs'
+import { extname, join, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { chromium } from 'playwright'
+
+const dist = fileURLToPath(new URL('../dist', import.meta.url))
+const base = '/bloom/'
+const mime = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.png':'image/png' }
+const server = http.createServer((req, res) => {
+  const path = new URL(req.url, 'http://127.0.0.1').pathname
+  if (!path.startsWith(base)) { res.writeHead(404); res.end(); return }
+  const target = resolve(dist, path.slice(base.length))
+  const file = target.startsWith(dist + sep) && extname(target) && existsSync(target) ? target : join(dist, 'index.html')
+  res.writeHead(200, { 'Content-Type': mime[extname(file)] || 'application/octet-stream' })
+  res.end(readFileSync(file))
+})
+await new Promise(r => server.listen(0, '127.0.0.1', r))
+const url = `http://127.0.0.1:${server.address().port}${base}`
+const launch = process.env.CHROMIUM_PATH ? { executablePath:process.env.CHROMIUM_PATH } : {}
+let pass = 0, fail = 0
+const ok = (n, c, x = '') => { c ? pass++ : fail++; console.log(c ? '  ok  ' : '  FAIL', n, c ? '' : x) }
+const until = async (f) => { for (let i = 0; i < 40; i++) { if (await f().catch(() => false)) return true; await new Promise(r => setTimeout(r, 150)) } return false }
+const day = '2026-12-15', iso = (h, m = 0, d = 15) => new Date(2026, 11, d, h, m).toISOString()
+const browser = await chromium.launch(launch)
+const REPEATS = { 'r-walk': ['10:00 — Stretch', 20], 'r-meds': ['10:15 — Take meds', 5], 'r-mail': ['11:00 — Check email', 30] }
+const DENTIST = { id: 'c-dentist', text: 'Dentist', date: day, time: '10:00', durationMins: 60, cat: 'meeting', done: false, createdAt: iso(8) }
+async function open({ commitments = [DENTIST], repeats = REPEATS, meta = {}, completions = {}, carry = null, at = [8, 30], width = 390 } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', deviceScaleFactor: 2 })
+  const page = await ctx.newPage(); page.setDefaultTimeout(8000)
+  const errors = []; page.on('pageerror', e => errors.push(String(e)))
+  await page.clock.install({ time: new Date(2026, 11, 15, ...at) })
+  await page.goto(url, { waitUntil: 'networkidle' })
+  await page.evaluate(({ commitments, repeats, meta, completions, carry }) => {
+    const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+    set('commitment_meta', meta); set('recurring_exceptions', {}); set('completions', completions); set('commitments', commitments)
+    set('recurring_tasks_v2', Object.entries(repeats).map(([id, [label]]) => ({ id, label, days: [], startDate: null })))
+    set('recurring_meta', Object.fromEntries(Object.entries(repeats).map(([id, [, d]]) => [id, { freq: 'daily', durationMins: d }])))
+    set('wellness_mind', { rules: { care: false } })
+    for (const [k, v] of Object.entries(carry || {})) localStorage.setItem(k, v)
+  }, { commitments, repeats, meta, completions, carry })
+  await page.reload({ waitUntil: 'networkidle' })
+  const skip = page.locator('.mind-scrim').getByRole('button', { name: 'Not today', exact: true })
+  if (await skip.isVisible()) await skip.tap()
+  return { ctx, page, errors }
+}
+const row = (page, id) => page.locator(`[data-task-row="${id}"]`).first().getAttribute('data-start-mins')
+const note = (page) => page.getByTestId('fit-note'), ask = (page) => page.getByTestId('fit-ask')
+
+console.log('— a dentist appointment lands on the stretch —')
+{
+  const { ctx, page, errors } = await open()
+  await note(page).waitFor().catch(() => {})
+  const t = await note(page).innerText().catch(async () => 'none: ' + (await page.locator('main, #root').first().innerText()).slice(0, 700))
+  ok('says what moved and why, in one line', /Dentist is at 10:00 AM, so I moved Stretch to 11:30 AM\./.test(t), t)
+  ok('to the first time that is really free', await until(async () => await row(page, 'r-walk') === '690'), await row(page, 'r-walk').catch(() => ''))
+  ok('the dose, the appointment and the rest stay', await row(page, 'c-dentist').catch(() => '600') === '600' && await row(page, 'r-mail') === '660' && !(await page.evaluate(d => /r-meds/.test(localStorage.getItem('vivian_timeshift_' + d) || ''), day)))
+  if (process.env.SHOT_DIR) await page.screenshot({ path: join(process.env.SHOT_DIR, 'fit.png') })
+  await note(page).getByRole('button', { name: 'See changes' }).tap()
+  ok('See changes shows from and to', /Stretch: 10:00 AM → 11:30 AM/.test(await note(page).innerText()))
+  ok('no page-wide overflow', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth))
+  await page.waitForTimeout(900)
+  const moves = async () => page.evaluate(d => JSON.parse(localStorage.getItem('vivian_timeshift_' + d) || '{}'), day)
+  const before = JSON.stringify(await moves())
+  await page.reload({ waitUntil: 'networkidle' }); await note(page).waitFor(); await page.waitForTimeout(900)
+  ok('opening it again moves nothing more', JSON.stringify(await moves()) === before, before + JSON.stringify(await moves()))
+  // Another device gets the day's moves from the account, not this phone's own copy.
+  const synced = await page.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([k]) => /^vivian_day_moves$/.test(k))))
+  const two = await open({ carry: synced })
+  await note(two.page).waitFor().catch(() => {})
+  ok('another device shows the same move', Object.keys(synced).length === 1 && await until(async () => await row(two.page, 'r-walk') === '690'), JSON.stringify(synced))
+  await note(two.page).getByRole('button', { name: 'Undo' }).tap()
+  ok('Undo there puts it back', await until(async () => await row(two.page, 'r-walk').catch(() => '600') !== '690') && await note(two.page).count() === 0)
+  await two.page.waitForTimeout(900); await two.page.reload({ waitUntil: 'networkidle' }); await two.page.waitForTimeout(1200)
+  ok('and it isn’t moved again', await note(two.page).count() === 0 && Object.keys(await two.page.evaluate(d => JSON.parse(localStorage.getItem('vivian_timeshift_' + d) || '{}'), day)).join() === 'fitno:r-walk')
+  ok('no page errors', !errors.length && !two.errors.length, errors.concat(two.errors).join())
+  await two.ctx.close(); await ctx.close()
+}
+console.log('— what is left alone —')
+await Promise.all([
+  ['two things you put together yourself', { commitments: [{ ...DENTIST, createdAt: iso(8) }, { id: 'c-call', text: 'Call Mom', date: day, time: '10:30', durationMins: 15, cat: 'personal', done: false, createdAt: iso(8, 10) }], repeats: {} }],
+  ['a stretch already ticked', { completions: { [day + '_r-walk']: true } }],
+  ['one with a step already done', { commitments: [DENTIST, { id: 'c-pack', text: 'Pack', date: day, time: '10:30', durationMins: 20, cat: 'personal', done: false, createdAt: iso(7) }], repeats: {}, meta: { 'c-pack': { subtasks: [{ id: 's1', text: 'Bag', done: true }, { id: 's2', text: 'Charger', done: false }] } } }],
+  ['a bus', { repeats: { 'r-bus': ['10:10 — Bus Ride', 20] } }],
+].map(async ([name, o]) => {
+  const { ctx, page } = await open(o); await page.waitForTimeout(1500)
+  ok(name, await note(page).count() === 0 && await ask(page).count() === 0 && !(await page.evaluate(d => /fit/.test(localStorage.getItem('vivian_timeshift_' + d) || ''), day)))
+  await ctx.close()
+}))
+console.log('— no room —')
+{
+  const full = { commitments: [{ ...DENTIST, durationMins: 210 }, { id: 'c-call', text: 'Call Mom', date: day, time: '10:15', durationMins: 15, cat: 'personal', done: false, createdAt: iso(7) }], repeats: {} }
+  const a = await open(full)
+  await ask(a.page).waitFor().catch(() => {})
+  const t = await ask(a.page).innerText().catch(() => 'none')
+  ok('one question, and nothing moved', /Call Mom won’t fit around Dentist at 10:00 AM\./.test(t) && await note(a.page).count() === 0, t)
+  if (process.env.SHOT_DIR) await a.page.screenshot({ path: join(process.env.SHOT_DIR, 'fit-ask.png') })
+  await ask(a.page).getByRole('button', { name: 'Leave as is' }).tap()
+  await a.page.waitForTimeout(900); await a.page.reload({ waitUntil: 'networkidle' }); await a.page.waitForTimeout(1200)
+  ok('Leave as is is remembered', await ask(a.page).count() === 0)
+  await a.ctx.close()
+  const b = await open(full)
+  await ask(b.page).getByRole('button', { name: 'Move to tomorrow' }).tap()
+  ok('Move to tomorrow moves it, and drops nothing', await until(async () => b.page.evaluate(() => JSON.parse(localStorage.getItem('vivian_commitments')).find(c => c.id === 'c-call')?.date === '2026-12-16')))
+  await b.ctx.close()
+}
+await browser.close(); server.close()
+console.log(`\n${pass} passed, ${fail} failed`)
+process.exit(fail ? 1 : 0)

@@ -172,9 +172,11 @@ export function howItWent(p, rec) {
   return `${what}: I guessed ${f(p.lo)} to ${f(p.hi)}. ${has(v) ? `You recorded ${f(v)}.` : 'I couldn’t check this one.'}`
 }
 
+// Written down once its day had begun: not a guess ahead, so it isn't scored.
+export const madeLate = (p) => !!p && Number.isFinite(p.madeAt) && !!p.forDate && p.madeAt >= dayStart(p.forDate)
 // Was it right? null when the day has not produced the thing being predicted.
 export function score(p, rec) {
-  if (!p || !rec) return null
+  if (!p || !rec || madeLate(p)) return null
   const v = p.kind === 'wake' ? rec.wake : p.kind === 'phone' ? rec.phone : p.kind === 'arrive' ? rec.arrive : p.kind === 'mood' ? rec.mood : null
   if (!has(v)) return null
   return v >= p.lo && v <= p.hi

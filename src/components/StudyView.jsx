@@ -19,7 +19,7 @@
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { dbGet, dbSet } from '../lib/storage.js'
-import { dayRecords, findings, locked, predict, score, dayKey, questions, howItWent } from '../lib/study.js'
+import { dayRecords, findings, locked, predict, score, dayKey, questions, howItWent, madeLate } from '../lib/study.js'
 import { workOffSkips } from '../lib/timeOff.js'
 import { answer } from '../lib/ask.js'
 import { buildIndex } from '../lib/searchIndex.js'
@@ -138,10 +138,10 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
   // Every past prediction, checked.
   const past = Object.keys(preds).filter(k => k <= today).sort().reverse().map(k => {
     const rec = records.find(r => r.date === k)
-    return { date: k, rec, items: preds[k].map(p => ({ ...p, hit: k < today || true ? score(p, rec) : null })) }
+    return { date: k, rec, items: preds[k].map(p => ({ ...p, hit: k < today || true ? score(p, rec) : null, late: madeLate(p) })) }
   })
   const judged = past.filter(d => d.date < today).flatMap(d => d.items).filter(p => p.hit !== null)
-  const hits = judged.filter(p => p.hit).length, missed = past.filter(d => d.date < today).flatMap(d => d.items).length - judged.length
+  const hits = judged.filter(p => p.hit).length, missed = past.filter(d => d.date < today).flatMap(d => d.items).filter(p => !p.late).length - judged.length
   const since = blob.since || today
 
   return (
@@ -252,7 +252,7 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
           <div key={d.date} className="study-day">
             <div className="study-level-name">{nice(d.date)}</div>
             {d.items.map(p => (
-              <div key={p.id} className="study-row"><span>{howItWent(p, d.rec)} <b>{p.hit === true ? 'In range' : p.hit === false ? 'Outside the range' : 'Couldn’t check'}</b></span></div>
+              <div key={p.id} className="study-row"><span>{howItWent(p, d.rec)} <b>{p.hit === true ? 'In range' : p.hit === false ? 'Outside the range' : p.late ? 'Not a prior guess' : 'Couldn’t check'}</b></span></div>
             ))}
           </div>
         ))}
