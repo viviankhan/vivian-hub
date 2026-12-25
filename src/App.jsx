@@ -45,6 +45,7 @@ import { RECIPE_KEY, withRecipe, recipeFill } from './lib/containerRecipes.js'
 import { occKey, recurringOccurrencesForDate, splitTimePrefix, withDetachedExceptions } from './lib/occurrences.js'
 import { loadBlockParts, blockPartsSnapshot, BLOCK_PARTS_EVENT, BLOCK_PARTS_UI_ENABLED, visibleBlockParts, partOccId, layoutParts, dayParts, isStepTickId, partForOccId } from './lib/blockParts.js'
 import { registerEmotionPrefs } from './lib/wellness.js'
+import { workOff, withWorkOff, setWorkOffSkips } from './lib/timeOff.js'
 import { DEFAULT_ABSENCE_RULE, normalizeRule, evaluateAbsence } from './lib/absence.js'
 import { loadPresence, startPresence, markAbsenceHandled } from './lib/presence.js'
 import { runMigrationIfNeeded, seedCategoriesIfNeeded } from './lib/migrate.js'
@@ -834,7 +835,7 @@ export default function App() {
   }, [])
   const [recurringTaskRows,setRecurringTaskRows]= useState([])
   const [recurringExceptions,setRecurringExceptions_] = useState({})
-  const scheduleExceptions = useMemo(() => withDetachedExceptions(recurringExceptions, commitments), [recurringExceptions, commitments])
+  const savedExceptions = useMemo(() => withDetachedExceptions(recurringExceptions, commitments), [recurringExceptions, commitments])
   const [recurringMeta,    setRecurringMeta_]   = useState({})
   const [vacations,        setVacations_]       = useState([])
   const [events,           setEvents_]          = useState([])
@@ -1208,7 +1209,7 @@ export default function App() {
   // meta blob — this is what Today/Week/Calendar compute occurrences from.
   const recurringTasksEnriched = useMemo(() => recurringTaskRows.map(t => ({ ...t, ...(recurringMeta[t.id] || {}) })), [recurringTaskRows, recurringMeta])
   const savedRepeats = useSavedRepeats({ loading, series:recurringTasksEnriched, completions,
-    exceptions:scheduleExceptions, manualTemplates:manualTaskTemplates })
+    exceptions:savedExceptions, manualTemplates:manualTaskTemplates })
   const taskTemplates = [...manualTaskTemplates, ...savedRepeats.generated]
 
   // Where you were each day, from the check-ins, and each located item's
@@ -1279,6 +1280,27 @@ export default function App() {
     const h = () => setDayEditsVer(v => v + 1)
     window.addEventListener('bloom-day-edits', h)
     return () => window.removeEventListener('bloom-day-edits', h)
+  }, [])
+  // Days off work, from the time off you added or from where your phone was
+  // (lib/timeOff.js). Work and its commutes are hidden on them everywhere the
+  // schedule is read, exactly like a repeat taken off for one day.
+  const workOffText = useMemo(() => JSON.stringify(loading ? { days:{}, skips:{}, ask:null } : workOff({
+    tasks:recurringTasksEnriched, vacations, events:[...events, ...externalSpans], exceptions:savedExceptions, now:stopsNow,
+    stops:[...placeStops, ...getVisits().filter(v => !v.checkin)],
+    isMed:isMedSync, keepIds:new Set([...Object.keys(containerRecipes || {}), ...Object.keys(blockPartsSnapshot().blocks || {})]),
+    recorded:(id, date) => !!completions[`${date}_${id}`] || !!occStartedAll[occKey(id, date)],
+    startOf:(id, date) => { try { const v = JSON.parse(localStorage.getItem('vivian_timeshift_' + date) || '{}')?.[id]; return Number.isFinite(v) ? v : null } catch { return null } },
+  })), [loading, recurringTasksEnriched, vacations, events, externalSpans, savedExceptions, placeStops, stopsNow, containerRecipes, completions, occStartedAll, dayEditsVer])
+  const workDaysOff = useMemo(() => JSON.parse(workOffText), [workOffText])
+  const scheduleExceptions = useMemo(() => { setWorkOffSkips(workDaysOff.skips); return withWorkOff(savedExceptions, workDaysOff.skips) }, [savedExceptions, workDaysOff])
+  // "Put work back": saved as false, so it isn't taken off that day again.
+  const putWorkBack = useCallback((byDate) => {
+    setRecurringExceptions_(prev => {
+      const next = { ...prev }
+      for (const [date, ids] of Object.entries(byDate)) for (const id of ids) next[occKey(id, date)] = false
+      setRecurringExceptions(next).catch(reportSaveError)
+      return next
+    })
   }, [])
   // Share one current projection. Calendar won't have to approximate what
   // Today shows, and alerts use the same fallbacks when a new anchor appears.
@@ -3434,7 +3456,7 @@ export default function App() {
     // Unified recurring schedule — the rule-enriched templates, the synced skip
     // map, and the operations Today/Week/Calendar share so all three stay in sync.
     recurringTasks: recurringTasksEnriched,
-    recurringExceptions: scheduleExceptions,
+    recurringExceptions: scheduleExceptions, workDaysOff: workDaysOff.days, workOffAsk: workDaysOff.ask, putWorkBack,
     occStarted: occStartedAll,
     // Check-ins and place visits have loaded, so Work reads as located if you checked in.
     placesReady: !loading && placeEventsRead,

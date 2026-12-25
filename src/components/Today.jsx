@@ -21,6 +21,7 @@ import PlacesDay from './PlacesDay.jsx'
 import { elsewhereDuring } from '../lib/placeLog.js'
 import { isFixed, fixedFor, arrivalShifts, wakeShifts, saneMoves, behindPlan } from '../lib/fixed.js'
 import { slideTargets, followersOf, closeGapTargets, pullUpTargets, catchUpDelta, isSleepItem, manualScheduleShift, sleepEndAt } from '../lib/slideDay.js'
+import { WorkOffNote, WorkOffAsk } from './WorkOff.jsx'
 import { afterWorkWindow, refillPlan } from '../lib/afterWork.js'
 import { findClashes, planClashFix, clashesForTime, keepKey } from '../lib/clashes.js'
 import { morningRunIn, morningKeepKey, holdsItsTime } from '../lib/morningFit.js'
@@ -1569,7 +1570,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function Today({ containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{},hosts:{},savedHosts:{},hostStarts:{},inactive:{}}), containerPartRows, saveContainerParts, events = [], locationSlot = null, onLogFood = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, lateFacts = null, todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
+export default function Today({ workDaysOff = {}, workOffAsk = null, putWorkBack = () => {}, addVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{},hosts:{},savedHosts:{},hostStarts:{},inactive:{}}), containerPartRows, saveContainerParts, events = [], locationSlot = null, onLogFood = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, lateFacts = null, todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlLog = [], wlEmotions, persistWlEmotions, onOpenWellness,
   wlRules, wlAbsence = null, onResolveAbsence,
   jumpTo = null, onJumpConsumed }) {
@@ -5446,6 +5447,8 @@ export default function Today({ containerRecipes = null, saveContainerRecipe = n
           </button>
         )
       })()}
+      <WorkOffNote key={dateKey} day={workDaysOff[dateKey]} date={dateKey} onPutBack={putWorkBack} addVacation={addVacation} />
+      {isToday && <WorkOffAsk key={(workOffAsk?.dates || []).join()} ask={workOffAsk} today={dateKey} onNo={putWorkBack} addVacation={addVacation} />}
       {isToday && locationSlot}
       {showBusEvening && (
         <section data-testid="bus-evening" style={{ margin:'10px 0 12px', padding:'12px 14px', borderRadius:16, background:'var(--card, white)', border:'1px solid var(--border)', boxShadow:'0 4px 14px rgba(60,72,88,.05)' }}>

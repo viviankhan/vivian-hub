@@ -5,6 +5,18 @@
 const EDIT_LOG = [
   {
     date: '2026-12-24',
+    summary: 'Bloom works out your days off',
+    changes: [
+      'When your phone has been somewhere else for all of Work, Bloom logs the day as off and takes off Work, its commutes and After Work. It uses your calendar, holidays and how far from work you are to say why. It covers the last two weeks too.',
+      'It waits 15 minutes into Work if you’re far away, an hour on a major holiday, and two hours otherwise. A holiday alone never takes Work off. If you get to work later, Work comes back.',
+      'It only asks when nothing it has explains the day, and it asks about all such days in one question.',
+      'An After Work block with your own tasks arranged inside it stays, and so do your meds. “Put work back” undoes any day, including a holiday.',
+      'Time off (in Events) said it paused your repeating tasks but did nothing. It now takes Work off those days.',
+      'The good-morning card goes away at noon.',
+    ],
+  },
+  {
+    date: '2026-12-24',
     summary: 'Food log, music genres, and more things compared',
     changes: [
       'Log food from the ⋯ menu on Today, or from “Have you eaten?”. You can take a photo in Bloom, and it keeps the photo’s time apart from when you ate. A photo is never counted as a meal until you say so. It stays on this device for up to seven days.',

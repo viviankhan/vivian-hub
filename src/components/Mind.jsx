@@ -957,7 +957,8 @@ export function useMindWatch({
     setForced(false)
     try { localStorage.setItem(MORNING_SEEN, today) } catch {}
   }, [mind, overlay, blocked, forced, autoMorning, today])
-  const morningCard = morningOpen === today ?
+  // It says good morning, so it goes at noon.
+  const morningCard = morningOpen === today && new Date(now).getHours() < 12 ?
     <MorningAffirmation dateKey={today} mantra={rules.mantra} onDismiss={() => setMorningOpen('')} /> : null
   const card = mind ? (<>
     {rules.care && <WeekCare week={careWeekView} today={today} />}

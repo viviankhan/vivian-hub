@@ -7,6 +7,7 @@ import { loadLifelog } from './lifelog.js'
 import { getCommitments, getCommitmentMeta, getRecurringTasks, getRecurringMeta, getCompletions, getWellnessCheckins, getWellnessEpisodes, getWellnessEffects, getRecurringExceptions, getCategories, getWellnessMind, dbGet } from './storage.js'
 import { DEFAULT_EFFECTS } from './wellness.js'
 import { readFoodEntries } from './foodIntake.js'
+import { withWorkOff, workOffSkips } from './timeOff.js'
 
 export async function gatherRecallData() {
   const safe = (p, fb) => Promise.resolve(p).catch(() => fb)
@@ -21,7 +22,7 @@ export async function gatherRecallData() {
     commitments: (commitments || []).map(c => ({ ...c, ...((cmeta || {})[c.id] || {}) })),
     recurring: (recurring || []).map(r => ({ ...r, ...((rmeta || {})[r.id] || {}) })),
     completions: completions || {}, checkins: checkins || [], episodes: episodes || [],
-    effects: effects || DEFAULT_EFFECTS, exceptions: exceptions || {}, categories: categories || [],
+    effects: effects || DEFAULT_EFFECTS, exceptions: withWorkOff(exceptions || {}, workOffSkips()), categories: categories || [],
     foodLog: Object.values(readFoodEntries(food)), mealAnswers: Array.isArray(mind?.meals) ? mind.meals : [],
     stays: getVisits(), places: knownPlaces(), tracking,
   }

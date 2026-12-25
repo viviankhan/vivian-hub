@@ -3082,3 +3082,12 @@ html.line-holding, html.line-holding * { -webkit-user-select: none; user-select:
 .component-pulse:focus-visible { outline-width:4px; }
 @keyframes routine-pick-pulse { 0%,100% { outline-color:var(--forest, #2f7055); } 50% { outline-color:transparent; } }
 @media (prefers-reduced-motion: reduce) { .component-pulse { animation:none; } }
+
+/* The line on a day Work came off (components/WorkOff.jsx). */
+.work-off { margin: 10px 0 12px; padding: 11px 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--card, white); font-size: 13px; line-height: 1.45; color: var(--text); }
+.work-off p { margin: 0; }
+.work-off-actions, .work-off-more { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-top: 8px; }
+.work-off button { min-height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--border); background: transparent; color: var(--text); font: 600 13px 'DM Sans', sans-serif; cursor: pointer; }
+.work-off button:disabled { opacity: .5; cursor: default; }
+.work-off-more label { flex: 1; min-width: 150px; font-size: 12px; color: var(--muted); }
+.work-off-more input { display: block; width: 100%; box-sizing: border-box; min-height: 44px; margin-top: 4px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: var(--text); font: 16px 'DM Sans', sans-serif; }

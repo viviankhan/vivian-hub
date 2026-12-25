@@ -222,7 +222,7 @@ function VacationSection({ vacations, addVacation, deleteVacation }) {
           {open ? 'Cancel' : '+ Add vacation'}
         </button>
       </div>
-      <div style={{ fontSize:11, color:'var(--muted)', marginBottom:10 }}>Time off that pauses your recurring tasks during the span.</div>
+      <div style={{ fontSize:11, color:'var(--muted)', marginBottom:10 }}>Work, its commutes and anything repeating at your work place come off these days. Meds and everything else stay.</div>
 
       {(vacations || []).length === 0 && !open && (
         <div style={{ fontSize:12, color:'var(--muted)', padding:'4px 0' }}>No time off yet.</div>
@@ -231,7 +231,7 @@ function VacationSection({ vacations, addVacation, deleteVacation }) {
         <div key={v.id} style={{ display:'flex', alignItems:'center', gap:10, padding:'9px 14px', background:'#EAF5F8', borderRadius:10, border:'1px solid #A8D8E4', marginBottom:6 }}>
           <div style={{ flex:1, minWidth:0 }}>
             <div style={{ fontSize:13, fontWeight:600, color:'var(--text)' }}>{v.label}</div>
-            <div style={{ fontSize:11, color:'#2A7A90', marginTop:2 }}>{fmtRange(v.startDate, v.endDate)} · recurring tasks paused</div>
+            <div style={{ fontSize:11, color:'#2A7A90', marginTop:2 }}>{fmtRange(v.startDate, v.endDate)} · work off</div>
           </div>
           <button onClick={() => deleteVacation(v.id)}
             style={{ background:'none', border:'none', cursor:'pointer', color:'#9CA3AF', fontSize:16, padding:'0 2px' }}>✕</button>
