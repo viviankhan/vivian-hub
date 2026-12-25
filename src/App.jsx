@@ -3530,7 +3530,7 @@ export default function App() {
       <main className="content">
         {mindWatch.morningCard}
         <SongPrefs.Provider value={mindWatch.songPrefs || null}>
-        {tab==='today' && <ScreenGuard name="today"><Today       {...sharedProps} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment} usualLeaveMins={usualLeave} scheduledOn={scheduledOn}
+        {tab==='today' && <ScreenGuard name="today"><Today       {...sharedProps} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment} usualLeaveMins={usualLeave} scheduledOn={scheduledOn} onLogFood={mindWatch.openFood}
           locationSlot={<InboxCard items={inbox.items} onToday={inboxToday} onDone={inboxDone} onRemove={inboxRemove} />}
           appUse={appUse} plays={mindWatch.plays} bedtime={mindWatch.bedtime} sleepPlan={mindWatch.sleepPlan} nights={mindWatch.nights} sleepBadges={mindWatch.badges} sleepNeedHours={mindWatch.sleepNeedHours} lateFacts={mindWatch.lateFacts}
           nowSong={mindWatch.nowSong} songFeels={mindWatch.songFeels} rateSong={mindWatch.rateSong}
@@ -3570,7 +3570,7 @@ export default function App() {
           emotionPrefs={wlEmotions} persistEmotionPrefs={persistWlEmotions}
           rules={wlRules} persistRules={persistWlRules}
           log={log} onOpenInsights={() => setTab('informatics')} /></ScreenGuard>}
-        {tab==='informatics' && <ScreenGuard name="informatics"><Informatics key={insightsNonce} stateCard={mindWatch.card} patternAnswers={mindWatch.patternAnswers} openTaskDate={(date, taskId) => { setTodayJump({ date, taskId, nonce: Date.now() }); setTab('today') }} scheduledOn={scheduledOn} placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }} commitments={commitmentsView} recurringTasks={recurringTasksEnriched} completions={completions} log={log} categories={categories} timeLogs={timeLogs} addTimeLog={addTimeLog} deleteTimeLog={deleteTimeLog} wlCheckins={wlCheckins} wlEffects={wlEffects} wlEpisodes={wlEpisodes} placeStops={placeStops} appUse={appUse} webRows={mindWatch.webRows} plays={mindWatch.plays} songFeels={mindWatch.songFeels} feelChoices={mindWatch.songPrefs?.choices || []} /></ScreenGuard>}
+        {tab==='informatics' && <ScreenGuard name="informatics"><Informatics key={insightsNonce} stateCard={mindWatch.card} patternAnswers={mindWatch.patternAnswers} openTaskDate={(date, taskId) => { setTodayJump({ date, taskId, nonce: Date.now() }); setTab('today') }} scheduledOn={scheduledOn} placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }} commitments={commitmentsView} recurringTasks={recurringTasksEnriched} completions={completions} log={log} categories={categories} timeLogs={timeLogs} addTimeLog={addTimeLog} deleteTimeLog={deleteTimeLog} wlCheckins={wlCheckins} wlEffects={wlEffects} wlEpisodes={wlEpisodes} placeStops={placeStops} appUse={appUse} webRows={mindWatch.webRows} plays={mindWatch.plays} genres={mindWatch.genres} songFeels={mindWatch.songFeels} feelChoices={mindWatch.songPrefs?.choices || []} /></ScreenGuard>}
         {tab==='records' && <ScreenGuard name="records"><Insights
           folders={trackerFolders} people={trackerPeople} entries={trackerEntries}
           addFolder={addTrackerFolder} updateFolder={updateTrackerFolder} deleteFolder={deleteTrackerFolder}

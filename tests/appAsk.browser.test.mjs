@@ -147,8 +147,11 @@ try {
       ok(app + ' wording is app use, never assumed call', (await ask.innerText()).includes('7m in '+app) && !/call ended/i.test(await ask.innerText()))
       await ask.getByTestId('app-ask-input').fill('Fixture activity')
       await ask.getByTestId('app-ask-save').click()
-      await page.waitForLoadState('networkidle')
-      const found = table('commitments').find(x => x.text === 'Fixture activity')
+      // The page went idle long ago, so waiting for "networkidle" returns at
+      // once. Wait for the row itself; the checks below say if it is right.
+      const row = () => table('commitments').find(x => x.text === 'Fixture activity')
+      for (let i = 0; i < 80 && !row(); i++) { await page.clock.runFor(100); await new Promise(r => setTimeout(r, 50)) }
+      const found = row()
       ok(app + ' logs confirmed label and measured start/duration', found?.done === true && found?.duration_mins === 7 && found?.time?.startsWith('14:00'), JSON.stringify(found))
       for (let i = 0; i < 8 && !Object.keys(table('kv_store').find(x => x.key === 'wellness_mind')?.value?.answered || {}).length; i++) {
         await page.clock.runFor(200)

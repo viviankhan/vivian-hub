@@ -74,7 +74,7 @@ eq('first pick-up of the morning', [U.firstUseOn([{ s: 2 * H, e: 2.1 * H }, { s:
 console.log('— ListenBrainz —')
 const M = await import('../src/lib/music.js')
 eq('an empty profile is fine', M.parseListens({ payload: { count: 0, latest_listen_ts: 0, listens: [], oldest_listen_ts: 0, user_id: 'x' } }), { plays: [], oldest: null })
-eq('listens become plays', M.parseListens({ payload: { listens: [{ listened_at: 1700000100, track_metadata: { artist_name: 'Lorde', track_name: 'Liability' } }, { listened_at: 1700000000, track_metadata: { artist_name: '', track_name: 'x' } }] } }), { plays: [{ at: 1700000100000, artist: 'Lorde', track: 'Liability', cover: null }], oldest: 1700000000000 })
+eq('listens become plays', M.parseListens({ payload: { listens: [{ listened_at: 1700000100, track_metadata: { artist_name: 'Lorde', track_name: 'Liability' } }, { listened_at: 1700000000, track_metadata: { artist_name: '', track_name: 'x' } }] } }), { plays: [{ at: 1700000100000, artist: 'Lorde', track: 'Liability', cover: null, song: null }], oldest: 1700000000000 })
 {
   const pages = [
     { payload: { listens: [{ listened_at: 300, track_metadata: { artist_name: 'A', track_name: 'c' } }, { listened_at: 200, track_metadata: { artist_name: 'A', track_name: 'b' } }] } },

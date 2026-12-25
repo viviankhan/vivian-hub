@@ -197,7 +197,7 @@ function LogTimeCard({ categories, onSave, onClose }) {
 }
 
 // ── The tab ────────────────────────────────────────────────────
-export default function Informatics({ commitments = [], recurringTasks = [], completions = {}, log = [], categories = [], timeLogs = [], addTimeLog, deleteTimeLog, wlCheckins = [], wlEffects, wlEpisodes = [], placeStops = [], appUse = [], webRows = [], plays = [], songFeels = [], feelChoices = [], stateCard = null, placesExtras = null, scheduledOn = null, patternAnswers, openTaskDate }) {
+export default function Informatics({ commitments = [], recurringTasks = [], completions = {}, log = [], categories = [], timeLogs = [], addTimeLog, deleteTimeLog, wlCheckins = [], wlEffects, wlEpisodes = [], placeStops = [], appUse = [], webRows = [], genres = {}, plays = [], songFeels = [], feelChoices = [], stateCard = null, placesExtras = null, scheduledOn = null, patternAnswers, openTaskDate }) {
   const tf = useTimeframe()
   const [view, setView] = useRememberedView('bloom_insights_view2', 'study', VIEWS.map(v => v.id))
   const [asked, setAsked] = useState('')      // the submitted question
@@ -597,7 +597,7 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
       )}
 
       {/* The front page: findings about you, predictions, and how they have gone. */}
-      {view === 'study' && <StudyView sessions={appUse} checkins={wlCheckins} placeStops={placeStops} recurringTasks={recurringTasks} webRows={webRows} episodes={wlEpisodes} effects={effectList} plays={plays} songFeels={songFeels} feelChoices={feelChoices} entries={allEntries}
+      {view === 'study' && <StudyView sessions={appUse} checkins={wlCheckins} placeStops={placeStops} recurringTasks={recurringTasks} webRows={webRows} episodes={wlEpisodes} effects={effectList} plays={plays} genres={genres} songFeels={songFeels} feelChoices={feelChoices} entries={allEntries}
         time={{ ask, clear: clearAnswer, people: people.slice(0, 6), suggestions, answer: timeAnswer && <div className="you-time-answer">{timeAnswer}<TimeframePicker compact /></div> }}>
         <Fold title="Dates, tasks and time" testid="study-records">
           <div className="in-toolbar"><TimeframePicker /></div>

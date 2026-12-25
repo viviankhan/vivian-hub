@@ -22,6 +22,7 @@
 // Pure except fetchRecent. Tested in tests/mindWatch.test.mjs.
 // ─────────────────────────────────────────────────────────────
 import { dayKeyOf, atHour } from './sleep.js'
+import { isSongId } from './genres.js'
 
 export const SONG_STATES = ['manic', 'depressive', 'mixed', 'apathetic']
 const API = 'https://ws.audioscrobbler.com/2.0/'
@@ -52,8 +53,8 @@ export function mergePlays(a, b, { since = 0 } = {}) {
     if (!p || !Number.isFinite(p.at) || p.at < since) continue
     const id = `${Math.round(p.at / 1000)}|${trackKey(p.artist, p.track)}`
     // The same play seen twice: keep one, and whichever knows its album cover.
-    if (seen.has(id)) { const kept = out.find(o => o.id === id); if (kept && kept.cover == null && p.cover !== undefined) kept.cover = p.cover; continue }
-    seen.add(id); out.push({ id, at: p.at, artist: p.artist, track: p.track, ...(p.cover !== undefined ? { cover: p.cover } : {}) })
+    if (seen.has(id)) { const kept = out.find(o => o.id === id); if (kept && kept.cover == null && p.cover !== undefined) kept.cover = p.cover; if (kept && kept.song == null && p.song !== undefined) kept.song = p.song; continue }
+    seen.add(id); out.push({ id, at: p.at, artist: p.artist, track: p.track, ...(p.cover !== undefined ? { cover: p.cover } : {}), ...(p.song !== undefined ? { song: p.song } : {}) })
   }
   for (const o of out) delete o.id
   out.sort((x, y) => x.at - y.at)
@@ -62,7 +63,7 @@ export function mergePlays(a, b, { since = 0 } = {}) {
   const last = new Map()
   return out.filter(p => {
     const k = trackKey(p.artist, p.track), prev = last.get(k)
-    if (prev && p.at - prev.at < 90000) { if (prev.cover == null && p.cover != null) prev.cover = p.cover; return false }
+    if (prev && p.at - prev.at < 90000) { if (prev.cover == null && p.cover != null) prev.cover = p.cover; if (prev.song == null && p.song != null) prev.song = p.song; return false }
     last.set(k, p); return true
   })
 }
@@ -177,7 +178,9 @@ export function parseListens(json) {
     const map = l.track_metadata?.mbid_mapping || {}
     const rel = map.caa_release_mbid || map.release_mbid || l.track_metadata?.additional_info?.release_mbid || ''
     const cover = /^[0-9a-f-]{36}$/i.test(String(rel)) ? `https://coverartarchive.org/release/${rel}/front-250` : null
-    if (artist && track) plays.push({ at, artist, track, cover })
+    // The matched song's id, which is what its genres are looked up by (lib/genres.js).
+    const song = isSongId(map.recording_mbid) ? map.recording_mbid : null
+    if (artist && track) plays.push({ at, artist, track, cover, song })
   }
   return { plays, oldest }
 }

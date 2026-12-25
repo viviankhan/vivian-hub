@@ -88,4 +88,5 @@
 .you-stratum small { font-weight: 400; font-size: 12px; color: var(--soft); }
 .you-stratum svg { display: block; width: 100%; height: auto; }
 .you-stratum .cloud { fill: #7d92a8; stroke: var(--sheet); stroke-width: 1; } .you-stratum .unknown { fill: #a5a993; }
+.you-stratum .current { fill: none; stroke: #2f7f86; stroke-width: 2.6; stroke-linecap: round; } .you-stratum p { margin: 0 0 4px; }
 .you-list { list-style: none; margin: 0 0 12px; padding: 0; font: 400 13px/1.7 'DM Sans', sans-serif; }

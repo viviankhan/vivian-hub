@@ -26,29 +26,29 @@ const ok = (n, c, x='') => { if (c) { pass++; console.log('  ok  ', n) } else { 
 const SHOTS = process.env.SHOTS || ''
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` }).catch(() => {}) }
 
-async function open({ hour = 22, minute = 56, mind = {}, plan = '', reducedMotion = 'no-preference', phone = false } = {}) {
+async function open({ hour = 22, minute = 56, mind = {}, plan = '', task = 'MCAT practice', reducedMotion = 'no-preference', phone = false } = {}) {
   const ctx = await browser.newContext({ viewport:{ width: 390, height: phone ? 667 : 844 }, deviceScaleFactor: SHOTS ? 2 : 1, serviceWorkers: 'block', reducedMotion, isMobile:phone, hasTouch:phone })
   const page = await ctx.newPage()
   page.on('pageerror', e => { fail++; console.log('  FAIL page error:', e.message) })
   await page.clock.install({ time: new Date(2026, 11, 9, hour, minute) })
   await page.goto(`http://localhost:4197${BASE}`, { waitUntil:'networkidle' })
-  await page.evaluate(({ mind, plan }) => {
+  await page.evaluate(({ mind, plan, task }) => {
     const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
     const t = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime()
     set('commitments', [
-      { id:'c-1', text:'MCAT practice', date:'2026-12-09', time:'19:00', durationMins:60, cat:'', done:true },
+      { id:'c-1', text:task, date:'2026-12-09', time:'19:00', durationMins:60, cat:'', done:true },
       { id:'c-2', text:'Laundry', date:'2026-12-09', time:'20:30', durationMins:30, cat:'', done:false },
     ])
     if (plan) set('commitments', [...JSON.parse(localStorage.getItem('vivian_commitments')), { id:'c-3', text:'Lab', date:'2026-12-10', time:plan, durationMins:60, cat:'', done:false }])
     set('commitment_meta', {}); set('recurring_exceptions', {}); set('completions', {}); set('recurring_tasks_v2', []); set('recurring_meta', {})
     set('wellness_checkins', [{ id:'k1', date:'2026-12-09', ts:new Date(t(9, 15)).toISOString(), mood:4 }]); set('wellness_episodes', [])
     // Everything else Bloom might ask about is switched off, so this is only about goodnight.
-    set('wellness_mind', { since: t(1, 0), rules: { wakeTime:'07:26', askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }, ...mind })
+    set('wellness_mind', { since: t(1, 0), rules: { wakeTime:'07:26', askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false, care:false }, ...mind })
     const visits = [[t(9, 8, 0), t(9, 8, 30)], [t(9, 21, 0), t(9, 21, 30)]]
     const seen = visits[1][1]
     const presence = { seen, handled: 'gap-' + Math.floor(seen / 60000), handledAt: seen, visits }
     localStorage.setItem('bloom_presence', JSON.stringify(presence)); set('wellness_presence', presence)
-  }, { mind, plan })
+  }, { mind, plan, task })
   await page.goto(`http://localhost:4197${BASE}`, { waitUntil:'networkidle' }); await page.waitForTimeout(1500)
   return { ctx, page }
 }
@@ -86,7 +86,7 @@ console.log('\n— four minutes before bed —')
   await page.waitForTimeout(1200)
   const coin = page.locator('[data-testid="goodnight-coin"] .coin')
   ok('the coin is up within about a second', Number(await page.getByTestId('goodnight-coin').evaluate(el => getComputedStyle(el).opacity)) > 0.95 && await page.getByTestId('goodnight-word').isVisible())
-  ok('MCAT practice has no clear symbol, so it is the moon', (await coin.getAttribute('data-glyph')) === 'glyph:moon', await coin.getAttribute('data-glyph'))
+  ok('MCAT practice has its own symbol, so that is on the coin', (await coin.getAttribute('data-glyph')) === 'glyph:quiz', await coin.getAttribute('data-glyph'))
   ok('in the day’s own color and pattern', (await coin.getAttribute('data-hue')) !== null && !!(await coin.getAttribute('data-pattern')), `${await coin.getAttribute('data-hue')} ${await coin.getAttribute('data-pattern')}`)
   ok('Laundry is still open, so not the finished-day coin', (await coin.getAttribute('data-full')) === null && (await page.getByTestId('goodnight-full').count()) === 0)
   ok('“Saved to your calendar.”', (await page.getByTestId('goodnight-saved').innerText()) === 'Saved to your calendar.')
@@ -101,7 +101,7 @@ console.log('\n— four minutes before bed —')
   ok('the coin turns with the mouse', left !== right && left !== 'none', `${left} | ${right}`)
   await shot(page, '2-goodnight')
   await page.getByTestId('goodnight-change').click(); await page.waitForTimeout(200)
-  ok('“Change symbol” offers others, each called what it is', (await page.locator('.gn-pick').allInnerTexts()).join(',') === 'Moon,Star,Heart,Sun', (await page.locator('.gn-pick').allInnerTexts()).join(','))
+  ok('“Change symbol” offers others, each called what it is', (await page.locator('.gn-pick').allInnerTexts()).join(',') === 'Quiz,Moon,Star,Heart,Sun', (await page.locator('.gn-pick').allInnerTexts()).join(','))
   await page.locator('.gn-pick', { hasText: 'Star' }).click(); await page.waitForTimeout(300)
   const picked = await coin.getAttribute('data-glyph')
   ok('pick one and that is the day’s badge', picked === 'glyph:star' && (await read(page, 'wellness_mind'))?.badges?.['2026-12-09']?.glyph === picked, `${first} → ${picked}`)
@@ -122,6 +122,19 @@ console.log('\n— four minutes before bed —')
   await cell.focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(500)
   ok('Enter on the day and the coin gives way to the list', (await op(info)) === '1' && (await op(cc)) === '0', `${await op(info)} ${await op(cc)}`)
   await shot(page, '4-calendar-selected')
+  await ctx.close()
+}
+
+console.log('\n— a task with no symbol of its own —')
+{
+  const { ctx, page } = await open({ task: 'Odds and ends' })
+  await begin(page)
+  await page.getByTestId('goodnight-go').click(); await page.waitForTimeout(1200)
+  const glyph = await page.locator('[data-testid="goodnight-coin"] .coin').getAttribute('data-glyph')
+  ok('it has no clear symbol, so it is the moon', glyph === 'glyph:moon', glyph)
+  await page.getByTestId('goodnight-change').click(); await page.waitForTimeout(200)
+  const names = (await page.locator('.gn-pick').allInnerTexts()).join(',')
+  ok('and “Change symbol” offers only the usual four', names === 'Moon,Star,Heart,Sun', names)
   await ctx.close()
 }
 
@@ -152,7 +165,7 @@ console.log('\n— the wording, from ChatGPT —')
 
 console.log('\n— other times —')
 {
-  const OFF = { askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false }
+  const OFF = { askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false, care:false }
   const a = await open({ hour: 21, minute: 0 })
   ok('not at nine', !(await a.page.getByTestId('rail-bang').isVisible()))
   await a.ctx.close()
@@ -162,8 +175,9 @@ console.log('\n— other times —')
   const sch = await open({ mind: { rules: OFF }, plan: '07:00' })
   ok('no time typed, Lab at 7 tomorrow: the schedule is enough', await sch.page.getByTestId('rail-bang').isVisible())
   await sch.ctx.close()
-  const early = await open({ hour: 22, minute: 20, mind: { rules: OFF }, plan: '07:00' })
-  ok('and not before 10:30', !(await early.page.getByTestId('rail-bang').isVisible()))
+  // Lab at 7, an hour to get ready, 8½ hours before that: 9:30.
+  const early = await open({ hour: 21, minute: 20, mind: { rules: OFF }, plan: '07:00' })
+  ok('and not before 9:30', !(await early.page.getByTestId('rail-bang').isVisible()))
   ok('before then it can be started from the blob’s menu', await (async () => {
     await early.page.locator('.rail-blob-btn').click(); await early.page.waitForTimeout(400); await shot(early.page, '6-menu')
     const facts = (await early.page.getByTestId('rail-fact').allInnerTexts()).join(' | ')

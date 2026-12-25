@@ -23,6 +23,8 @@ import { recurringOccurrencesForDate, splitTimePrefix } from './occurrences.js'
 import { medTasks, medAdherence } from './recall.js'
 import { isGoodState, DEFAULT_EFFECTS, emotionMeta } from './wellness.js'
 import { mealRecord, SLOTS } from './meals.js'
+import { mealTexts } from './care.js'
+import { calorieEstimate, mealEvidenceFromFood } from './foodIntake.js'
 
 const DAY = 86400000
 const LEFT_ON = 16 * 3600000
@@ -112,6 +114,9 @@ export function healthProfile(data, { from, to, now = Date.now() }) {
   for (const n of Object.values(data.dayNotes || {})) addText(n.at || (n.date ? n.date + 'T12:00:00' : ''), n.text, n.title || 'a task')
   for (const c of data.checkins || []) addText(c.ts, c.note, 'mood')
   for (const e of data.episodes || []) addText(e.start, e.note, 'condition')
+  // What you said you ate, from the food log and the "Have you eaten?" answers.
+  const foods = (data.foodLog || []).filter(f => f && Number.isFinite(f.eatenAt))
+  for (const x of [...mealEvidenceFromFood(foods, () => true), ...(data.mealAnswers || []).filter(m => Number.isFinite(m?.at)).flatMap(m => mealTexts([m], keyOf(m.at)))]) addText(new Date(x.at).toISOString(), x.text, 'food')
   const textsOn = (k) => textsByDay.get(k) || []
   // A day you used Bloom: a tick or an answer, a mood, a condition, a note.
   const activeOn = (k) => Object.keys(comp).some(x => x.startsWith(k + '_') || x.endsWith('-' + k)) || textsOn(k).length > 0
@@ -124,6 +129,11 @@ export function healthProfile(data, { from, to, now = Date.now() }) {
   const meals = mealRecord(dayItems, { now, textsOn, activeOn })
   const mealMisses = new Map()   // date → [slot] breakfast/lunch with nothing recorded
   for (const m of meals) for (const d of m.missedDates) mealMisses.set(d, [...(mealMisses.get(d) || []), SLOTS.find(x => x.id === m.slot)])
+
+  // What was eaten, newest first. Calories only where you checked a label and
+  // gave a portion, so they are never added up as if they were the whole day.
+  const food = foods.filter(f => inRange(f.eatenAt)).sort((x, y) => y.eatenAt - x.eatenAt)
+    .map(f => ({ id: f.id, at: f.eatenAt, name: f.foodNameMissing ? '' : f.food, slot: f.slot, kcal: calorieEstimate(f) }))
 
   // ── Medications ──────────────────────────────────────────────
   const meds = medAdherence(data, a, b, now).filter(m => m.due)
@@ -145,7 +155,7 @@ export function healthProfile(data, { from, to, now = Date.now() }) {
   medNotes.sort((x, y) => Date.parse(y.at) - Date.parse(x.at))
   // A medicine you wrote about that isn't on your med list.
   const written = []
-  for (const k of days) for (const x of textsOn(k)) if (x.from !== 'condition') written.push(x)
+  for (const k of days) for (const x of textsOn(k)) if (x.from !== 'condition' && x.from !== 'food') written.push(x)
   const newMeds = newMedMentions(written, names)
 
   // ── Moods ────────────────────────────────────────────────────
@@ -222,8 +232,8 @@ export function healthProfile(data, { from, to, now = Date.now() }) {
     from, to,
     physical: conditions.filter(c => c.kind === 'physical'),
     mental: conditions.filter(c => c.kind === 'mental'),
-    mood, meds, medNotes, newMeds, meals,
-    empty: !conditions.length && !moods.length && !meds.length && !medNotes.length && !newMeds.length && !meals.length,
+    mood, meds, medNotes, newMeds, meals, food,
+    empty: !conditions.length && !moods.length && !meds.length && !medNotes.length && !newMeds.length && !meals.length && !food.length,
   }
 }
 
@@ -243,6 +253,7 @@ export function profileExport(data, { from, to, now = Date.now() }) {
     checkins: (data.checkins || []).filter(c => inR(c.ts)).map(strip),
     journal: (data.journal || []).filter(j => inR(j.at)).map(strip),
     dayNotes: Object.values(data.dayNotes || {}).filter(n => n.date && n.date >= from && n.date <= to).map(strip),
+    food: (data.foodLog || []).filter(f => f && inR(new Date(f.eatenAt ?? f.photoAt ?? 0).toISOString())),
     medications: medTasks(data).map(m => ({ id: m.id, title: m.title, items: (m.rec?.subtasks || []).map(x => x.text) })),
     ticks: Object.fromEntries(Object.entries(data.completions || {}).filter(([k]) => keyIn(k))),
     repeatingTasks: (data.recurring || []).map(r => ({ id: r.id, title: splitTimePrefix(r.label || r.text || '').title, time: splitTimePrefix(r.label || '').time || '', freq: r.freq || '', days: r.days || [], block: !!r.block })),

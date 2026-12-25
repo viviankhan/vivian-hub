@@ -108,12 +108,12 @@ export function mealGaps(days, { now = Date.now(), lastN = 5, minMissed = 3, tex
 }
 
 // Per-day meal record for a stretch, for the health profile.
-// → [{ slot, title, days: n days looked at, had: n, missedDates: [...] }]
+// → [{ slot, title, days: n days looked at, had: n, missedDates: [...], hadDates: [...] }]
 export function mealRecord(days, { now = Date.now(), textsOn = () => [], activeOn = () => true, slots = SLOTS } = {}) {
   const dates = Object.keys(days || {}).sort()
   return slots.map(slot => {
     const looked = dates.filter(d => endOfSlot(d, slot) <= now && activeOn(d) && counts(d, slot, days[d])).map(d => ({ date: d, ...mealOn(slot, days[d], textsOn(d)) }))
-    return { slot: slot.id, title: slot.title, days: looked.length, had: looked.filter(x => x.had).length, missedDates: looked.filter(x => !x.had).map(x => x.date) }
+    return { slot: slot.id, title: slot.title, days: looked.length, had: looked.filter(x => x.had).length, missedDates: looked.filter(x => !x.had).map(x => x.date), hadDates: looked.filter(x => x.had).map(x => x.date) }
   }).filter(r => r.days)
 }
 

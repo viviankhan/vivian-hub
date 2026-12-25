@@ -5,6 +5,18 @@
 const EDIT_LOG = [
   {
     date: '2026-12-24',
+    summary: 'Food log, music genres, and more things compared',
+    changes: [
+      'Log food from the ⋯ menu on Today, or from “Have you eaten?”. You can take a photo in Bloom, and it keeps the photo’s time apart from when you ate. A photo is never counted as a meal until you say so. It stays on this device for up to seven days.',
+      'Bloom can read calories off a package label for you to check. With a portion, it estimates the calories. Without both, it says unknown. What you log is listed in Insights → Mind & body.',
+      '“I ate” is now kept for good. It used to be forgotten after 14 days. Tap Log food afterwards to add what it was to the same entry.',
+      'Bloom now looks up the genres of songs in your ListenBrainz history. It sends ListenBrainz the song ids and nothing else. Your last 28 days show genres that kept turning up, with the mood you logged on those days.',
+      'Patterns now also compare genres, breakfast and lunch, how long your phone was quiet overnight, and how much you logged or ticked off. They also look at what tends to follow a higher or lower mood. The same checks on later days apply.',
+      'Moods are often whole numbers, and Bloom’s way of splitting higher from lower could miss a clear pattern. It now splits them more evenly.',
+    ],
+  },
+  {
+    date: '2026-12-24',
     summary: 'A calmer You page, and fairer counting behind it',
     changes: [
       'Insights → You opens with one thing to read and one question box. The box also answers questions about where your time went. Everything else is folded underneath.',
@@ -40,6 +52,14 @@ const EDIT_LOG = [
     ],
   },
   { date: '2026-12-19', summary: 'Open Inbox and new saved tasks in the task editor', changes: ['Tap an Inbox task to see its details before scheduling. Tasks Bloom took off the day can still go back where they were, be marked done, or be given a new time. New saved tasks use the same editor without a schedule.'] },
+  {
+    date: '2026-12-19',
+    summary: 'Keep a food photo time without guessing what you ate',
+    changes: [
+      'Log food from the Timeline menu or add details to a meal check-in. A pending photo stays only on this device for up to seven days; later you can reopen it to read a label. A photo never marks food as eaten.',
+      'You can check a package’s calories per serving or use on-device label reading. Bloom only estimates calories when you’ve checked the label and entered the portion.',
+    ],
+  },
   {
     date: '2026-12-19',
     summary: 'Read offered times from a screenshot and recover interrupted routine copies',

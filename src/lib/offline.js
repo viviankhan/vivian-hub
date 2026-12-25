@@ -125,6 +125,32 @@ export async function cacheWrite(key, value) {
   catch (e) { console.warn('[offline] cache write failed for', key, e && e.message) }
 }
 
+// Device-only read/modify/write for small draft caches. The callback runs
+// inside this one IndexedDB transaction, and nothing is added to the outbox.
+// No memory fallback: a quota/private-mode failure must not claim persistence.
+export async function updateDeviceCache(key, change, allowed = () => true) {
+  const db = await openDb()
+  if (!db || !allowed()) return null
+  return new Promise(resolve => {
+    let t, next = null
+    try { t = db.transaction(CACHE_STORE, 'readwrite') } catch { resolve(null); return }
+    const timer = setTimeout(() => { try { t.abort() } catch {} resolve(null) }, OPEN_TIMEOUT_MS)
+    const finish = value => { clearTimeout(timer); resolve(value) }
+    const os = t.objectStore(CACHE_STORE)
+    const get = os.get(key)
+    get.onsuccess = () => {
+      if (!allowed()) { t.abort(); return }
+      try {
+        next = change(get.result?.__bloom ? get.result.value : undefined)
+        if (next && Object.keys(next).length) os.put({ __bloom:1, value:next }, key)
+        else os.delete(key)
+      } catch { t.abort() }
+    }
+    t.oncomplete = () => finish(allowed() ? next : null)
+    t.onabort = t.onerror = () => finish(null)
+  })
+}
+
 // Drop everything mirrored for one account — used on sign-out so the next
 // person to use this device can't read the previous account's data offline.
 export async function cacheClear(prefix) {

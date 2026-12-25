@@ -72,7 +72,7 @@ function Evidence({ t, first = null }) {
         {c ? <>
           <p>{t.checkText}</p>
           {c.days ? <dl><Days d={c.days} /></dl> : <p className="you-quiet">It used {plural(c.nWith, 'day')} on the first side and {c.nWithout} on the second, all after {key(t.foundOn)}. Which days weren’t saved.</p>}
-        </> : <p>Checked once, using only days after {key(t.foundOn)}, when there are at least {RULES.testSide} {sided ? 'on each side' : 'days with it logged and 4 with no record of it'}. So far {t.soFar.with} and {t.soFar.without}.</p>}
+        </> : <p>Checked once, using only days after {key(t.foundOn)}, when there are at least {RULES.testSide} {sided ? 'on each side' : 'days with it recorded and 4 without'}. So far {t.soFar.with} and {t.soFar.without}.</p>}
       </div>
       <dl>
         <dt>Timing</dt><dd>{t.lag ? 'One day against the day after it. The dates are the day after.' : 'Both on the same day.'}</dd>
@@ -130,7 +130,7 @@ export default function StudyPortrait({ s, fb, mark }) {
   ]
   return (
     <div data-testid="portrait" className="you-portrait">
-      <LastDays waves={s.waves} strata={s.strata} />
+      <LastDays waves={s.waves} strata={s.strata} currents={s.currents} />
 
       <Fold title="Patterns and their checks" count={open.length} testid="portrait-theories">
         {open.length === 0 && <p className="you-quiet">{s.lead?.theory ? 'No others right now.' : s.tried ? `Bloom compared ${s.tried} pairs of things from your days. None was clear enough to write down.` : `Not enough comparable days yet. Bloom needs at least ${RULES.minSide} on each side.`}</p>}
@@ -176,7 +176,7 @@ export default function StudyPortrait({ s, fb, mark }) {
             <dt>Could also explain it</dt><dd>{h.also.length ? `Also recorded in at least half of those spells: ${h.also.join(', ')}. ` : ''}Moods can also rise with time alone.</dd>
           </dl></details>}
         </div>)}
-        <p className="you-quiet">{helped.length ? 'Low moods close together count as one spell. This doesn’t show that anything helped.' : `${plural(s.helped.spells, 'low spell')} with a later mood. Not enough comparable days yet.`}{s.hasPlays ? ' Bloom keeps the song and artist of what you play, not the genre, so it can’t compare genres.' : ''}</p>
+        <p className="you-quiet">{helped.length ? 'Low moods close together count as one spell. This doesn’t show that anything helped.' : `${plural(s.helped.spells, 'low spell')} with a later mood. Not enough comparable days yet.`}{s.hasPlays && !s.currents.known ? ' None of the songs you played has a genre Bloom could find yet.' : ''}</p>
       </Fold>}
 
       {s.body.length > 0 && <Fold title="Symptoms and states you logged" count={s.body.length} testid="portrait-body">

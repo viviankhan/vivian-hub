@@ -6,7 +6,7 @@
 //                shows nothing about you, and screen readers skip it.
 //   LastDays     the last 28 days. Waves are the moods and energy you logged,
 //                at the time you logged them; clouds are days you logged a
-//                physical symptom. A day with nothing logged is left as a gap
+//                physical symptom; notes are days a genre was recorded. A day with nothing logged is left as a gap
 //                in a wave and a small dot under the clouds. Every point is
 //                also in the list underneath.
 // ─────────────────────────────────────────────────────────────
@@ -35,7 +35,7 @@ const short = (k) => new Date(k + 'T12:00:00').toLocaleDateString('en-US', { mon
 const when = (at) => new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const one = (v) => String(Math.round(v * 10) / 10)
 
-export function LastDays({ waves, strata }) {
+export function LastDays({ waves, strata, currents = null }) {
   const [near, setNear] = useState(null)
   const { from, to, days, mood, energy } = waves
   const x = (at) => L + (at - from) / (to - from) * (W - L - R), y = (v) => TOP + (5 - v) / 4 * H
@@ -44,7 +44,8 @@ export function LastDays({ waves, strata }) {
   // dips past what was logged.
   const path = (pts) => pts.map((p, i) => { if (!i) return `M${x(p.at)} ${y(p.v)}`; const q = pts[i - 1], m = (x(q.at) + x(p.at)) / 2; return `C${m} ${y(q.v)} ${m} ${y(p.v)} ${x(p.at)} ${y(p.v)}` }).join('')
   const all = [...mood.points.map(p => ({ ...p, name: 'Mood' })), ...energy.points.map(p => ({ ...p, name: 'Energy' }))]
-  if (!all.length && !strata.rows.length) return null
+  const music = currents?.rows || []
+  if (!all.length && !strata.rows.length && !music.length) return null
   const find = (e) => {
     const b = e.currentTarget.getBoundingClientRect(), px = (e.clientX - b.left) / b.width * W, py = (e.clientY - b.top) / b.width * W
     const best = all.map(p => ({ p, d: Math.abs(x(p.at) - px) + Math.abs(y(p.v) - py) / 3 })).sort((a, z) => a.d - z.d)[0]
@@ -52,7 +53,7 @@ export function LastDays({ waves, strata }) {
   }
   const line = (series, cls) => series.parts.map((pts, i) => <g key={i} className={cls}>{pts.length > 1 && <path d={path(pts)} />}{pts.map(p => <circle key={p.at} cx={x(p.at)} cy={y(p.v)} r={pts.length > 1 ? 2.4 : 3.4} />)}</g>)
   const ticks = [0, 7, 14, 21, 27].map(i => strata.keys[i]), bottom = TOP + H + 22
-  const byDay = strata.keys.map(k => ({ k, m: mood.points.filter(p => dayKey(p.at) === k), e: energy.points.filter(p => dayKey(p.at) === k), s: strata.rows.filter(r => r.dates.includes(k)).map(r => r.name) })).filter(d => d.m.length || d.e.length || d.s.length).reverse()
+  const byDay = strata.keys.map(k => ({ k, m: mood.points.filter(p => dayKey(p.at) === k), e: energy.points.filter(p => dayKey(p.at) === k), s: strata.rows.filter(r => r.dates.includes(k)).map(r => r.name), g: music.filter(r => r.dates.includes(k)).map(r => r.name) })).filter(d => d.m.length || d.e.length || d.s.length || d.g.length).reverse()
   return (
     <section className="you-card" data-testid="you-days" aria-labelledby="you-days-title">
       <h3 id="you-days-title">Your last {days} days, as logged</h3>
@@ -78,8 +79,21 @@ export function LastDays({ waves, strata }) {
         </div>)}
         <p className="you-quiet">A dot means nothing was logged that day. You may or may not have had it.</p>
       </div>}
+      {music.length > 0 && <div data-testid="you-currents">
+        <h4>Music that kept turning up</h4>
+        {music.map(r => <div key={r.name} className="you-stratum">
+          <span>{r.name} <small>on {r.dates.length} of {currents.heard.length} days with music recorded</small></span>
+          <svg viewBox={`0 0 ${W} 20`} role="img" aria-label={`${r.name}, recorded ${r.dates.map(short).join(', ')}.`}>
+            {strata.keys.map(k => { const c = x(noon(k)); return r.dates.includes(k)
+              ? <path key={k} className="current" d={`M${c - 6.5} 11c2.2-5 4.3-5 6.5 0s4.3 5 6.5 0`} />
+              : currents.heard.includes(k) ? <circle key={k} className="unknown" cx={c} cy="11" r="1.2" /> : null })}
+          </svg>
+          {r.mood && <p className="you-quiet">Logged mood averaged {one(r.mood.with.avg)} of 5 on {r.mood.with.days} of those days, and {one(r.mood.without.avg)} on {r.mood.without.days} days with other music.</p>}
+        </div>)}
+        <p className="you-quiet">A dot is a day with other music recorded. A blank is a day with none recorded. Genres are what listeners tagged on MusicBrainz, known for {currents.known} of {currents.plays} plays. When a song has no tag, Bloom uses its album’s or artist’s.</p>
+      </div>}
       <details className="you-fold"><summary>Read it as a list</summary>
-        <ul className="you-list">{byDay.map(d => <li key={d.k}><b>{short(d.k)}</b> {[d.m.length && `mood ${d.m.map(p => one(p.v)).join(', ')}`, d.e.length && `energy ${d.e.map(p => one(p.v)).join(', ')}`, d.s.length && `logged ${d.s.join(', ')}`].filter(Boolean).join(' · ')}</li>)}</ul>
+        <ul className="you-list">{byDay.map(d => <li key={d.k}><b>{short(d.k)}</b> {[d.m.length && `mood ${d.m.map(p => one(p.v)).join(', ')}`, d.e.length && `energy ${d.e.map(p => one(p.v)).join(', ')}`, d.s.length && `logged ${d.s.join(', ')}`, d.g.length && `music tagged ${d.g.join(', ')}`].filter(Boolean).join(' · ')}</li>)}</ul>
       </details>
     </section>
   )

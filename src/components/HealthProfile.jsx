@@ -18,6 +18,7 @@ import { fmtStamp } from './Journal.jsx'
 const shortDay = (key) => new Date(key + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 const PART = { morning: 'in the morning', afternoon: 'in the afternoon', evening: 'in the evening', night: 'at night' }
 const PART_NAME = { morning: 'Mornings (5 AM–noon)', afternoon: 'Afternoons (noon–5 PM)', evening: 'Evenings (5–10 PM)', night: 'Nights (10 PM–5 AM)' }
+const SLOT_NAME = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' }
 const times = (n) => `${n} time${n === 1 ? '' : 's'}`
 
 function Condition({ c }) {
@@ -68,6 +69,7 @@ function download(data, from, to) {
 
 export default function HealthProfile({ from, to, phrase }) {
   const v = useLifelogVersion()
+  const [allFood, setAllFood] = useState(false)
   const [data, setData] = useState(null)
   useEffect(() => { let live = true; gatherRecallData().then(d => { if (live) setData(d) }).catch(() => {}); return () => { live = false } }, [v])
   const p = useMemo(() => (data ? healthProfile(data, { from, to, now: Date.now() }) : null), [data, from, to])
@@ -131,6 +133,14 @@ export default function HealthProfile({ from, to, phrase }) {
             {p.medNotes.slice(0, 6).map((n, i) => <div key={i} className="hp-note" data-testid="hp-mednote"><span>{fmtStamp(n.at)} · {n.from === 'journal' ? 'Journal' : n.from}</span>“{n.text}”</div>)}
           </>)}
         </div>
+        {p.food.length > 0 && (
+          <div className="hp-sec" data-testid="hp-food">
+            <div className="hp-sec-head">Food</div>
+            {(allFood ? p.food : p.food.slice(0, 6)).map(f => <div key={f.id} className="hp-facts"><span><b>{f.name || SLOT_NAME[f.slot]}</b> · {fmtStamp(f.at)} · {f.kcal == null ? 'calories unknown' : `about ${f.kcal} kcal`}</span></div>)}
+            {p.food.length > 6 && !allFood && <button type="button" className="hp-more" onClick={() => setAllFood(true)}>{p.food.length - 6} more</button>}
+            <p className="hp-foot">Calories are an estimate, shown only when you checked a package label and entered a portion. Bloom doesn’t add them up for a day, because not everything eaten is logged.</p>
+          </div>
+        )}
         {p.meals.length > 0 && (
           <div className="hp-sec" data-testid="hp-meals">
             <div className="hp-sec-head">Meals</div>
@@ -139,7 +149,7 @@ export default function HealthProfile({ from, to, phrase }) {
                 <span><b>{m.title}</b>: recorded on {m.had} of {m.days} day{m.days === 1 ? '' : 's'}{m.missedDates.length ? `; nothing recorded ${m.missedDates.map(shortDay).join(', ')}` : ''}</span>
               </div>
             ))}
-            <p className="hp-foot">Bloom counts a meal when you tick it off yourself, when your places log eating out, or when you write that you had it. The timeline’s tick by the clock isn’t counted. Only days you used Bloom are looked at: weekdays, and any day the meal was planned.</p>
+            <p className="hp-foot">Bloom counts a meal when you log it as eaten, when you tick it off yourself, when your places log eating out, or when you write that you had it. The timeline’s tick by the clock isn’t counted. Only days you used Bloom are looked at: weekdays, and any day the meal was planned.</p>
           </div>
         )}
       </>)}
