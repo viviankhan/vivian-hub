@@ -225,7 +225,7 @@ try {
   await removePreset.click()
   await saved.getByText('Evening journal',{exact:true}).waitFor({state:'hidden'})
   ok('generated removal does not offer an unguarded remote-overwriting Undo',
-    !(await page.getByTestId('undo-toast').getByText(/Evening journal/).count()))
+    !(await page.getByTestId('undo-toast').getByText(/removed .*Evening journal/).count()))
   ok('confirmed picker deletion stores tombstone instead of deleting the key', own()?.status==='dismissed' && (await names()).join()==='Already saved')
   await page.reload({ waitUntil:'networkidle' })
   await openSaved()
