@@ -1,11 +1,13 @@
 // From records to sentences: what gets said, on what numbers, and what doesn't.
 // Everything here is made up. `node tests/evidence.test.mjs --show` prints it all.
-import { month, key, at, TODAY, GOALS, rng } from './evidenceMonth.mjs'
+import { month, sparse, key, at, TODAY, GOALS, rng } from './evidenceMonth.mjs'
 import { findings, rank } from '../src/lib/evidence/findings.js'
 import { episodes } from '../src/lib/evidence/episodes.js'
 import { sortOut } from '../src/lib/evidence/purpose.js'
-import { matched, shuffled, judge, stepUp } from '../src/lib/evidence/checks.js'
-import { splitDay } from '../src/lib/evidence/patterns.js'
+import { matched, shuffled, judge, stepUp, foundOnDays, perDay, CHECK } from '../src/lib/evidence/checks.js'
+import { firstDay } from '../src/lib/evidence/patterns.js'
+import { isMove } from '../src/lib/evidence/days.js'
+import { changes } from '../src/lib/evidence/moments.js'
 let pass = 0, fail = 0
 const ok = (n, c, x = '') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, typeof x === 'string' ? x : JSON.stringify(x)) } }
 const one = (r, id) => r.all.find(f => f.id === id), says = (r) => r.all.map(f => f.say).join('\n'), why = (r, id) => r.left.find(l => l.id === id)?.why
@@ -15,8 +17,8 @@ const sorted = (o) => sortOut(episodes(o), o), task = (l, id) => l.find(e => e.i
 
 const input = month(), before = JSON.stringify(input), t0 = performance.now(), real = findings(input), took = performance.now() - t0
 if (process.argv.includes('--show')) {
-  for (const [name, o] of [['with real effects', {}], ['exercise and mood turned round in the last two weeks', { turn: true }], ['no real effects', { plant: false }]]) {
-    const r = findings(month(o))
+  for (const [name, o] of [['thin records, with real effects', sparse()], ['thin records, no real effects', sparse({ plant: false, mood: 'drift' })], ['a full record, with real effects', month()], ['exercise and mood turned round in the last two weeks', month({ turn: true })]]) {
+    const r = findings(o)
     console.log(`\n# ${name}: ${r.tried} of ${r.possible} comparisons had enough days`)
     for (const b of ['body', 'mind', 'goals', 'across']) for (const f of r[b]) { const e = f.evidence; console.log(`${b}: ${f.say}\n    ${e.from} to ${e.to}, n=${e.n}${e.den ? `, ${e.num}/${e.den}` : ''}${e.nWithout ? `, ${e.nWith ?? e.n} days against ${e.nWithout}` : ''}${e.p ? `, p=${e.p.toFixed(4)}` : ''}${e.foundOn ? `; first found ${e.foundOn.from} to ${e.foundOn.to}, ${e.foundOn.nWith} against ${e.foundOn.nWithout}, p=${e.foundOn.p.toFixed(4)}` : ''}`) }
     const by = {}; for (const l of r.left) (by[l.why] ||= []).push(l.id + (l.what ? ` (${l.what})` : ''))
@@ -25,12 +27,12 @@ if (process.argv.includes('--show')) {
 }
 
 // ── What it says of a month with real effects in it ───────────
-ok('a song before higher ratings', one(real, 'play:the quiet tides — lantern>mood:before')?.say === 'With “Lantern” by The Quiet Tides played in the 2 hours before, your mood rating averaged 3.9/5, compared with 3/5 after other music.', says(real))
-ok('two parts of life at once, where neither does it alone', /^On days with under 6h of phone quiet the night before and over 7h at Tern Station, your physical health rating averaged 2\.9\/5, compared with 3\.8\/5 on other similar days\.$/.test(one(real, 'sleep+work>body:0')?.say) && !one(real, 'sleep>body:0'))
+ok('a song before higher ratings', one(real, 'play:the quiet tides — lantern>mood:before')?.say === 'With “Lantern” by The Quiet Tides played in the 2 hours before, your mood rating averaged 3.8/5, compared with 3.1/5 after other music.', says(real))
+ok('two parts of life at once, where neither does it alone', /^After nights with under 6h of phone inactivity and days with over 6h 45m at Tern Station, your physical health rating averaged lower: 3\/5 vs 3\.7\/5\.$/.test(one(real, 'sleep+work>body:0')?.say) && !one(real, 'sleep>body:0'), one(real, 'sleep+work>body:0')?.say)
 {
   const f = one(real, 'sleep+work>follow:0'), e = f?.evidence
-  ok('a share of plans is given as real tasks', /you ticked 52% of what was planned \(12 of 23\), compared with 81% \(44 of 54\)/.test(f?.say), f?.say)
-  ok('with its days, its counts, and where it was first found, kept apart', e && e.dates.with.length === e.nWith && e.dates.without.length === e.nWithout && e.foundOn.to < e.from && e.from === key(30) && e.to === key(1), e)
+  ok('a share of plans has its tasks and its days behind it', /you checked off fewer planned tasks: 47% vs 81%/.test(f?.say) && Math.round(e.tasks.with[0] / e.tasks.with[1] * 100) === 47 && /Each day counted once/.test(e.how), f?.say)
+  ok('with its days, its counts, and where it was first found, kept apart', e && e.dates.with.length === e.nWith && e.dates.without.length === e.nWithout && e.foundOn.to < e.from && e.to === key(1), e)
   ok('it says it can’t show a cause', /doesn’t show that one caused the other/.test(f?.note))
 }
 ok('each part of life has something of its own', real.body.length && real.mind.length && real.goals.length && real.across.length)
@@ -45,21 +47,23 @@ ok('no scores, no praise, no advice, no “things”', !/productiv|score|great|p
 {
   let any = 0; for (let i = 1; i <= 20; i++) any += findings(month({ plant: false, seed: 900 + i * 61 })).all.some(f => f.kind === 'pattern')
   ok('20 histories with nothing real in them: no more than 1 has a pattern', any <= 1, `${any}`)
-  // Harder: how you are drifts from day to day, so days next to each other are alike.
-  let drift = 0, weekly = 0
-  for (let i = 1; i <= 20; i++) {
-    const m = month({ plant: false, seed: 300 + i * 61 }), r = rng(77 + i * 13); let a = 0, b = 0
-    for (const x of m.data.checkins) { a = 0.8 * a + (r() - .5); b = 0.8 * b + (r() - .5); x.moodFine = Math.max(1, Math.min(5, 3 + a)); x.health = Math.max(1, Math.min(5, 3 + b)) }
-    const all = findings(m).all; drift += all.some(f => f.kind === 'pattern'); weekly += all.some(f => /^week:(mood|body|energy)$/.test(f.id))
+}
+// ── Thin records: the main case ───────────────────────────────
+{
+  const n = (o, from = 1, count = 20) => { let any = 0; const ids = {}; for (let i = from; i < from + count; i++) { const p = findings(sparse({ seed: i, ...o })).all.filter(f => f.kind === 'pattern'); any += !!p.length; for (const f of p) ids[f.id] = (ids[f.id] || 0) + 1 } return { any, ids } }
+  const s = sparse(), rated = new Set(s.data.checkins.map(c => key(0) && new Date(c.ts).toDateString())).size, ticked = new Set(Object.keys(s.data.completions).filter(k => k.endsWith('_z')).map(k => k.slice(0, 10))).size
+  ok('they really are thin: 54 rated days, about 3 ratings on each, and gaps', rated >= 45 && rated <= 54 && s.data.checkins.length / rated > 2.2 && ticked < 95, [rated, s.data.checkins.length, ticked])
+  const p = n({}), d = n({ mood: 'drift' }); ok('real effects are still found: exercise before a better rating in 4 of 10 or more, early against late in 8 of 10', p.ids['moved>mood:change'] >= 8 && p.ids['clock>follow'] >= 16 && d.ids['moved>mood:change'] >= 8, [p, d])
+  for (const [name, o] of [['nothing real', {}], ['moods that wander', { mood: 'drift' }], ['and what you do in runs of a week', { mood: 'drift', streaks: true }], ['climbing because the mood was low', { mood: 'drift', low: true }], ['ratings missing on work days and bad days', { mood: 'drift', streaks: true, away: true }], ['work days that move to other weekdays', { mood: 'drift', streaks: true, mixed: true }]]) {
+    const r = n({ plant: false, ...o }); ok(`20 thin histories, ${name}: no more than 1 has a pattern`, r.any <= 1, r)
   }
-  ok('and the same when moods drift', drift <= 2, `${drift}`)
-  ok('and a week inside the usual drift is seldom called a change', weekly <= 5, `${weekly}`)
-  const wk = (now) => one(findings(bare({ data: { checkins: Array.from({ length: 90 }, (_, i) => ({ ts: new Date(at(key(i + 1), 20)).toISOString(), mood: 3, moodFine: (i < 7 ? now : 3) + (i % 3 - 1) / 5 })) } })), 'week:mood')
-  ok('one unlike any of the last 12 is, with both averages', wk(4)?.say === 'Your mood rating averaged 4/5 over the last 7 days, compared with 3/5 in the 4 weeks before.' && wk(4).evidence.n === 7 && !wk(3), wk(4)?.say)
+  const f = Array.from({ length: 10 }, (_, i) => findings(sparse({ seed: i + 1 }))).map(r => one(r, 'moved>mood:change')).find(Boolean)
+  ok('a change within the day is said with its days on both sides', /^Your mood rating rose [\d.]+ on average when you’d ticked exercise since the one before it that day \(\d+ days\), and (stayed about the same|(rose|fell) [\d.]+) when you hadn’t \(\d+ days\)\.$/.test(f?.say) && f.evidence.times.with >= f.evidence.nWith && /A low rating mostly rises by itself/.test(f.evidence.compared), f?.say)
+  const all = findings(sparse()); ok('no week’s average rating is called a change', !all.all.some(x => /^week:(mood|body|energy)$/.test(x.id)))
 }
 {
   const r = findings(month({ turn: true }))
-  ok('turned round lately: not said as so', !one(r, 'moved>mood:0') && one(real, 'moved>mood:0') && /didn’t hold|other way/.test(why(r, 'moved>mood:0')), why(r, 'moved>mood:0'))
+  ok('turned round lately: not said as so', !one(r, 'moved>mood:0') && one(real, 'moved>mood:0') && /didn’t hold|other way|luck/.test(why(r, 'moved>mood:0')), why(r, 'moved>mood:0'))
   const e = findings(bare()); ok('no records: nothing, and no error', e.all.length === 0)
   const s = findings(bare({ data: { checkins: [1, 4, 9].map(i => ({ ts: new Date(at(key(i), 20)).toISOString(), mood: 2 })) } })); ok('a few records: nothing', s.all.length === 0, says(s))
 }
@@ -78,10 +82,16 @@ ok('no scores, no praise, no advice, no “things”', !/productiv|score|great|p
   ok('no comparable days, no result', shuffled(matched(ps.slice(4))) === 1)
   ok('the bar rises with the number tried', stepUp([{ p: .02 }], .1).size === 1 && stepUp([{ p: .02 }, ...Array(20).fill(0).map(() => ({ p: .9 }))], .1).size === 0)
   const pairs = (gap) => (from, to) => Array.from({ length: 80 }, (_, i) => ({ date: key(80 - i), x: i % 2, y: 3 + (i % 2) * gap(80 - i) + ((i * 7) % 5) / 10, kind: String(i >> 4) })).filter(p => p.date >= from && p.date <= to)
-  const w = { from: key(80), split: key(30), after: key(29), to: key(1), recentFrom: key(14) }, j = (gap) => { const r = judge([{ id: 'q', min: .4, pairs: pairs(gap) }], w); return r.kept.length ? 'kept' : r.dropped[0].why }
+  const w = { from: key(80), to: key(1), recentFrom: key(14) }, j = (gap) => { const r = judge([{ id: 'q', min: .4, pairs: pairs(gap) }], w); return r.kept.length ? 'kept' : r.dropped[0].why }
   ok('found, and still so later', j(() => 1) === 'kept'); ok('found, but gone later', j(i => (i > 30 ? 1 : 0)) === 'didn’t hold on later days')
   ok('found and held, but the other way in the last two weeks', j(i => (i > 30 ? 1 : i > 14 ? 3 : -0.4)) === 'the last two weeks went the other way', j(i => (i > 30 ? 1 : i > 14 ? 3 : -0.4)))
-  const days = Array.from({ length: 84 }, (_, i) => splitDay(key(i))); ok('it looks again once every 4 weeks, with 3 to 7 weeks to check on', new Set(days).size <= 4 && Array.from({ length: 84 }, (_, i) => i).every(i => days[i] <= key(i + 21) && days[i] > key(i + 49)))
+  ok('and that one is kept as history', judge([{ id: 'q', min: .4, pairs: pairs(i => (i > 30 ? 1 : i > 14 ? 3 : -0.4)) }], w).past.length === 1)
+  const some = (f) => judge([{ id: 'q', min: .4, pairs: (a, b) => pairs(() => 1)(a, b).filter(f) }], w); ok('nothing recorded lately is not a contradiction', some(p => p.date < key(14)).kept.length === 1)
+  ok('ten ratings on one day are one day', perDay(Array.from({ length: 10 }, (_, i) => ({ date: 'd', x: 1, kind: 'a', y: i }))).length === 1 && perDay([{ date: 'd', x: 1, kind: 'a', y: 1 }, { date: 'd', x: 1, kind: 'a', y: 2 }])[0].y === 1.5)
+  ok('the days for finding go up by a quarter at a time, and never pass two thirds', new Set(Array.from({ length: 96 }, (_, i) => foundOnDays(i + 25))).size <= 9 && Array.from({ length: 96 }, (_, i) => i + 25).every(i => foundOnDays(i) <= i * CHECK.first) && foundOnDays(24) === 0)
+  ok('the first day looked at moves every 4 weeks', new Set(Array.from({ length: 84 }, (_, i) => firstDay(key(i)))).size <= 4)
+  const l = findings(sparse({ low: true, plant: false, mood: 'drift' })); ok('“felt low, then climbed” isn’t said as climbing going with low moods', !l.all.some(f => f.id.startsWith('moved>mood')))
+  ok('exercise is exercise', isMove('Run 5k') && isMove('Morning run') && isMove('Run with Ann') && !isMove('Run plate 3') && !isMove('Rerun samples') && isMove('Climbing'))
 }
 // ── Episodes: one of each thing, and nothing made up ──────────
 {
@@ -115,17 +125,19 @@ ok('no scores, no praise, no advice, no “things”', !/productiv|score|great|p
   ok('“for” needs the words', who('Send Priya the map') === 'for Priya Nair (survey lead)' && who('Map', { person: 'Priya Nair' }) === 'with Priya Nair (survey lead)' && who('Walk with Ann Lee') === 'with Ann Lee', [who('Send Priya the map'), who('Map', { person: 'Priya Nair' }), who('Walk with Ann Lee')])
   ok('a first name two people share is left out', who('Lunch with Ann') === '')
   ok('no role unless a record gives one', T('Walk with Ann Lee').who[0].role === null)
-  ok('a role is said only then', /for Priya Nair \(survey lead\)/.test(says(real)) && one(real, 'who:Priya Nair').say === '2 of 3 tasks for Priya Nair (survey lead) are ticked. “Send Priya Nair the plate list” is planned for tomorrow.', one(real, 'who:Priya Nair')?.say)
+  ok('a role is said only then', /linked to Priya Nair \(survey lead\)/.test(says(real)) && one(real, 'who:Priya Nair').say === 'You’ve checked off 2 of 3 tasks linked to Priya Nair (survey lead). “Send Priya Nair the plate list” is planned for tomorrow.', one(real, 'who:Priya Nair')?.say)
 }
 // ── Totals ────────────────────────────────────────────────────
 {
-  ok('amounts are the numbers typed, and an empty one is said', one(real, 'amount:survey:Samples')?.say === 'Harbor survey: 26 samples recorded this week, compared with about 10 a week in the 4 weeks before. 1 finished task had no number.', one(real, 'amount:survey:Samples')?.say)
-  const d = one(real, 'dose:Zentrol'); ok('a dose with no answer isn’t a missed one, and each medicine is alone', d?.say === 'Zentrol: 3 of 6 scheduled doses recorded taken this week (75 of 150 mg), 1 marked skipped and 2 with no answer.' && !/Quillate/.test(says(real)), d?.say)
-  ok('a total is never put as a pattern', real.all.filter(f => f.kind === 'total').every(f => !f.note && !f.evidence.foundOn))
-  const sleep = (n, mins, said) => findings(bare({ nights: Array.from({ length: n }, (_, i) => ({ date: key(i + 1), sleepMins: mins, bedMs: at(key(i), 0), wakeMs: at(key(i), 6), said })) }))
-  ok('3 recorded nights are too few for a week', !one(sleep(3, 300), 'sleep') && why(sleep(3, 300), 'sleep') === 'too few recorded nights')
-  ok('missing nights are left out and said', one(sleep(5, 360), 'sleep')?.say === 'Your phone was quiet overnight for 6h on average this week, 80% of a 7h 30m night, from 5 of 7 nights.', says(sleep(5, 360)))
-  ok('called sleep only when you gave the times', /^The sleep times you gave average 6h this week/.test(one(sleep(5, 360, true), 'sleep')?.say)); ok('a usual week of nights isn’t said', !one(sleep(7, 450), 'sleep'))
+  ok('amounts are the numbers typed, and an empty one is said', one(real, 'amount:survey:Samples')?.say === 'Harbor survey: 26 samples recorded this week, up from about 10 a week in the preceding four weeks.' && one(real, 'amount:survey:Samples').note === '1 finished task had no recorded quantity.', one(real, 'amount:survey:Samples')?.say)
+  const d = one(real, 'dose:Zentrol'); ok('a dose with no answer isn’t a missed one, and each medicine is alone', d?.say === 'Zentrol: 3 of 6 scheduled doses recorded as taken this week (75 of 150 mg). One skipped; two unconfirmed.' && !/Quillate/.test(says(real)), d?.say)
+  ok('a total is never put as a pattern', real.all.filter(f => f.kind === 'total').every(f => !f.evidence.foundOn))
+  const sleep = (n, mins, said, need) => findings(bare({ sleepNeedHours: need, nights: Array.from({ length: n }, (_, i) => ({ date: key(i + 1), sleepMins: i < 7 ? mins : 450, bedMs: at(key(i), 0), wakeMs: at(key(i), 6), said })) }))
+  ok('3 recorded nights are too few for a week', !one(sleep(3, 300, false, 9), 'sleep') && why(sleep(3, 300, false, 9), 'sleep') === 'too few recorded nights')
+  ok('against the hours you set, with the missing nights said', one(sleep(5, 360, false, 7.5), 'sleep')?.say === 'Your phone was quiet overnight for 6h on average this week. That’s 80% of the 7h 30m set in Bloom. 5 of 7 nights were recorded.', says(sleep(5, 360, false, 7.5)))
+  ok('the 8 hours Bloom starts with aren’t taken for yours', !one(sleep(5, 360, false, 8), 'sleep') && !one(sleep(5, 360), 'sleep'))
+  ok('against your own usual, whatever is set', one(sleep(30, 360, false, 8), 'sleep')?.say === 'Your phone was quiet overnight for 6h on average this week, down from 7h 30m in the preceding four weeks. 7 of 7 nights were recorded.', says(sleep(30, 360, false, 8)))
+  ok('called sleep only when you gave the times', /^The sleep times you gave average 6h this week/.test(one(sleep(5, 360, true, 7.5), 'sleep')?.say)); ok('a usual week of nights isn’t said', !one(sleep(30, 450), 'sleep'))
   const near = findings(bare({ data: { commitments: [2, 9, 16, 23, 30].map(i => c('g' + i, 'Grant budget', i)) } })); ok('a goal at its usual pace isn’t said', !near.all.length && why(near, 'goal:grant') === 'near your usual week')
   const put = findings({ ...month(), putAway: (id) => id === 'goal:grant' }); ok('one you put away stays away', !one(put, 'goal:grant') && why(put, 'goal:grant') === 'you put it away')
   const r = rank([{ id: 'dull', kind: 'total', blobs: ['goals'], about: ['a'], size: .1, sure: 1 }, { id: 'due', kind: 'total', blobs: ['goals'], about: ['b'], size: .5, sure: 1, action: 1, goal: 0 }, { id: 'big', kind: 'pattern', blobs: ['body', 'mind'], about: ['c'], size: .9, sure: .8 }]); ok('what’s due for your first goal comes before a small count', r.map(x => x.id).join() === 'due,big,dull', r)

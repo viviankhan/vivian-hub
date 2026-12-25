@@ -21,6 +21,8 @@ import { cleanTitle } from '../insights.js'
 import { seriesOf } from '../stepTimer.js'
 import { trackKey } from '../music.js'
 
+// 17 weeks, and up to 4 more, so the first day counted moves every 4 weeks and not daily.
+export const DAYS = 148
 const MIN = 60000, HOUR = 60 * MIN
 const has = (v) => v != null && v !== '' && Number.isFinite(Number(v))
 export const shift = (key, n) => { const d = new Date(key + 'T12:00:00'); d.setDate(d.getDate() + n); return dayKey(d.getTime()) }
@@ -36,7 +38,7 @@ function amounts(values, fields) {
 }
 
 export function episodes(input) {
-  const { today, now = Date.now(), days = 120, data = {}, log = [], timeLogs = [], stepTimes = {}, sessions = [], plays = [], nights = [], placeStops = [], labelMeta = {} } = input
+  const { today, now = Date.now(), days = DAYS, data = {}, log = [], timeLogs = [], stepTimes = {}, sessions = [], plays = [], nights = [], placeStops = [], events = [], labelMeta = {} } = input
   const from = shift(today, 1 - days), inRange = (k) => k >= from && k <= shift(today, 14), out = [], byKey = new Map()
   const comp = data.completions || {}, notes = data.dayNotes || {}, meds = data.medIds || {}
   const fields = new Map(Object.values(labelMeta || {}).flatMap(m => (m?.fields || []).map(f => [f.id, f])))
@@ -51,7 +53,7 @@ export function episodes(input) {
     const actual = Number.isFinite(start) && Number.isFinite(end) && end > start && end - start < 20 * HOUR ? { at: start, end, mins: (end - start) / MIN, from: 'phone location' } : step ? { at: null, end: null, mins: Math.round(step), from: 'timed' } : null
     const over = date < today || (date === today && planned.at != null && planned.at + (planned.mins || 0) * MIN < now)
     const status = done === true ? 'done' : note.skipped || note.notDone ? 'skipped' : done === undefined && t.auto && over ? 'assumed' : 'open'
-    const e = add({ id: key, kind: 'task', what: t.title, date, at: planned.at, planned, actual, status, desc: t.desc, cats: t.cats, person: t.person, place: t.place, routine: !!t.repeats, qty: amounts(t.values, fields), goal: t.goal })
+    const e = add({ id: key, kind: 'task', what: t.title, date, at: planned.at, planned, actual, status, desc: t.desc, cats: t.cats, person: t.person, place: t.place, routine: !!t.repeats, qty: amounts(t.values, fields), goal: t.goal, series: t.series })
     byKey.set(key, e)
     for (const s of t.steps) if (s?.text) add({ id: `${key}~${s.id}`, kind: 'step', what: s.text, date, at: planned.at, status: s.done === true || comp[`${key}~${s.id}`] === true ? 'done' : 'open', parent: key })
     return e
@@ -69,13 +71,13 @@ export function episodes(input) {
   for (const c of data.commitments || []) {
     if (!c?.date || c.block || !inRange(c.date)) continue
     const done = comp[c.id] === true || c.done ? true : comp[c.id]
-    const t = { id: c.id, title: cleanTitle(c.text), time: c.time, durationMins: c.durationMins, desc: c.description, cats: c.cats?.length ? c.cats : [c.cat].filter(Boolean), person: c.person, place: c.location?.name, steps: c.subtasks || [], values: c.recordValues, startedAt: c.startedAt, endedAt: c.endedAt, auto: c.autoComplete || c.routine, goal: c.goal, repeats: !!c.routine || String(c.id).startsWith('occ-') }
+    const t = { id: c.id, title: cleanTitle(c.text), time: c.time, durationMins: c.durationMins, desc: c.description, cats: c.cats?.length ? c.cats : [c.cat].filter(Boolean), person: c.person, place: c.location?.name, steps: c.subtasks || [], values: c.recordValues, startedAt: c.startedAt, endedAt: c.endedAt, auto: c.autoComplete || c.routine, goal: c.goal, series: c.id && seriesOf(c.id) !== c.id ? seriesOf(c.id) : null, repeats: !!c.routine || String(c.id).startsWith('occ-') }
     ;(meds[c.id] || meds[seriesOf(c.id)] ? doses : task)(t, c.date, c.id, done)
   }
   const skips = withDetachedExceptions(data.exceptions, data.commitments), rows = (data.recurring || []).filter(r => r && !r.block), raw = new Map(rows.map(r => [r.id, r]))
   for (let k = from; k <= today; k = shift(k, 1)) for (const o of recurringOccurrencesForDate(rows, k, skips)) {
     const r = raw.get(o.id), key = `${k}_${o.id}`, tick = comp[key]
-    ;(meds[o.id] ? doses : task)({ id: o.id, title: splitTimePrefix(o.title || o.text).title, time: o._time, durationMins: o._dur, desc: r.note || r.description, cats: r.cats?.length ? r.cats : [o.cat].filter(Boolean), person: r.person, place: r.location?.name, steps: o.subtasks, auto: o.autoComplete || o.routine, goal: r.goal, repeats: true }, k, key, tick)
+    ;(meds[o.id] ? doses : task)({ id: o.id, title: splitTimePrefix(o.title || o.text).title, time: o._time, durationMins: o._dur, desc: r.note || r.description, cats: r.cats?.length ? r.cats : [o.cat].filter(Boolean), person: r.person, place: r.location?.name, steps: o.subtasks, auto: o.autoComplete || o.routine, series: o.id, goal: r.goal, repeats: true }, k, key, tick)
   }
   // The log repeats each tick, so it only adds things whose task is gone.
   for (const l of log || []) {
@@ -93,7 +95,7 @@ export function episodes(input) {
     const same = out.find(e => e.kind === 'task' && e.date === t.date && norm(e.what) === norm(t.title) && e.status !== 'skipped')
     if (same) { same.src.push(t.id); same.status = 'done'; if (!same.actual) same.actual = { at: null, end: null, mins: t.mins, from: 'logged' }; continue }
     const own = Number.isFinite(t.startMs)
-    add({ id: t.id, kind: 'time', what: String(t.title || '').trim(), date: t.date, status: 'done', cats: [t.cat].filter(Boolean), at: own ? t.startMs : null,
+    add({ id: t.id, kind: 'time', what: String(t.title || '').trim(), date: t.date, status: 'done', cats: [t.cat].filter(Boolean), at: own ? t.startMs : null, tickedAt: Date.parse(t.createdAt) || null,
       actual: { at: own ? t.startMs : null, end: own ? t.startMs + t.mins * MIN : null, mins: t.mins, from: 'logged' } })
   }
 
@@ -118,6 +120,8 @@ export function episodes(input) {
   }
   for (const p of plays || []) if (has(p?.at)) add({ id: `play:${p.at}`, kind: 'play', what: p.track, by: p.artist, key: trackKey(p.artist, p.track), date: dayKey(p.at), at: p.at, sure: 'seen' })
   for (const s of placeStops || []) if (has(s?.start)) add({ id: `stop:${s.start}`, kind: 'place', what: String(s.name || '').split(',')[0].trim(), date: dayKey(s.start), at: s.start, actual: { at: s.start, end: has(s.end) ? s.end : null, mins: has(s.end) ? (s.end - s.start) / MIN : null, from: 'phone location' }, sure: 'seen' })
+  // A calendar event was only ever planned: nothing says you went.
+  for (const v of events || []) if (v?.date && inRange(v.date)) add({ id: `event:${v.id || v.date + v.title}`, kind: 'event', what: String(v.title || '').trim(), date: v.date, at: has(v.start) ? v.start : null, planned: { at: has(v.start) ? v.start : null, mins: has(v.start) && has(v.end) ? (v.end - v.start) / MIN : null }, sure: 'seen' })
   return withEffects(out.filter(e => e.date >= from))
 }
 

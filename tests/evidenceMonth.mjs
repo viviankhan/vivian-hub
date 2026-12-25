@@ -1,5 +1,6 @@
-// Made-up records for the evidence tests: an invented person, 17 weeks, in the
-// shapes Bloom really saves. `plant` says which real effects are in them.
+// Made-up records for the evidence tests: an invented person, in the shapes
+// Bloom really saves. `sparse` is the main one: records the way people keep them,
+// with gaps. `month` has something every day for 17 weeks.
 export const TODAY = '2026-12-20'
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 export const key = (back, from = TODAY) => { const d = new Date(from + 'T12:00:00'); d.setDate(d.getDate() - back); return iso(d) }
@@ -53,4 +54,60 @@ export function month({ seed = 5, plant = true, days = 118, turn = false } = {})
     labelMeta: { field: { fields: [{ id: 'samples', type: 'number', name: 'Samples' }] } },
     data: { commitments, completions, recurring, checkins, foodLog, medIds: { z: true, q: true }, dayNotes: {}, exceptions: {}, effects: [], episodes: [], journal: [] },
   }
+}
+
+// Records as thin as real ones: 5 months of tasks with ticks on about 93 days,
+// ratings on about 54 days of the last 17 weeks (about 3 on a rated day), the
+// health rating only for the last 17 days, places for 7 weeks, apps for 17 days,
+// music and food for a few days.
+//   plant   real effects: exercise lifts the next rating, what's planned early
+//           gets ticked more, and more so on days with less planned
+//   mood    'even': each rating around the same middle; 'drift': the middle wanders
+//           from day to day and each day has its own
+//   streaks what you do comes in runs, a week on and a week off
+//   low     you go climbing when your mood is low, and it does nothing
+//   away    ratings are missing more on work days and on bad days
+//   mixed   office days change to other weekdays half way
+export function sparse({ seed = 5, plant = true, mood = 'even', streaks = false, low = false, away = false, mixed = false, days = 150 } = {}) {
+  const r = rng(seed * 7919 + 13), g = () => (r() + r() + r() - 1.5) * 1.1, pick = (a) => a[Math.floor(r() * a.length)]
+  for (let i = 0; i < 5; i++) r()
+  const commitments = [], completions = {}, log = [], checkins = [], timeLogs = [], nights = [], placeStops = [], sessions = [], foodLog = [], plays = [], journal = []
+  const used = new Set(), rated = new Set()
+  // Days in use come in runs, with days missed between them.
+  for (let i = 1, on = true; i <= days; i++) { if (r() < (on ? 0.22 : 0.4)) on = !on; if (on) used.add(i) }
+  for (let i = 1; used.size > 93; i = (i % days) + 1) if (used.has(i) && r() < 0.05) used.delete(i)
+  for (let i = 1; used.size < 93; i = (i % days) + 1) if (!used.has(i) && r() < 0.05) used.add(i)
+  const drift = []; for (let i = days, m = 0; i >= 0; i--) { m = 0.85 * m + 0.45 * g(); drift[i] = mood === 'drift' ? m : 0 }
+  const work = {}; for (let i = days; i >= 0; i--) { const dow = new Date(key(i) + 'T12:00:00').getDay(); work[i] = (mixed && i < days / 2 ? [0, 2, 3, 6] : [1, 2, 3, 4, 5]).includes(dow) && r() > 0.1 }
+  const pool = [...used].filter(i => i <= 119); let guard = 0
+  while (rated.size < Math.min(54, pool.length) && guard++ < 20000) { const i = pick(pool); if (away && r() < (work[i] ? 0.5 : 0.1) + (drift[i] < -0.3 ? 0.35 : 0)) continue; rated.add(i) }
+  const run = (i, n) => (Math.floor(i / 7 + n) % 2 ? 0.75 : 0.1)
+  const task = (id, text, date, h, mins, done, more = {}) => { commitments.push({ id, text, date, time: `${String(h).padStart(2, '0')}:00`, durationMins: mins, done, ...more }); if (done) { completions[id] = true; log.push({ id: 'l' + id, date, label: text, storageKey: id, ts: new Date(at(date, h, mins + 5)).toISOString() }) } }
+  const small = ['Return library books', 'Water the plants', 'Sort receipts', 'Call the bank', 'Fold the washing', 'Post the parcel']
+  for (let i = days; i >= 1; i--) {
+    const k = key(i), on = used.has(i), climb = on && r() < (streaks ? run(i, 0) : 0.4), climbAt = pick([11, 14, 18]), n = 2 + Math.floor(r() * 5), busy = n > 4
+    if (i <= 49 && r() < 0.8) { const h = work[i] ? 7 + r() * 3 : 0; if (work[i]) placeStops.push({ name: 'Tern Station', start: at(k, 9), end: at(k, 9) + h * 3600000 }); placeStops.push({ name: 'Home', start: at(k, 9) + h * 3600000, end: at(k, 23, 30) }) }
+    if (i <= 49 && r() < 0.8) { const m = 380 + (streaks && Math.floor(i / 7) % 2 ? -60 : 0) + g() * 60; nights.push({ date: key(i + 1), bedMs: at(k, 7) - m * 60000, wakeMs: at(k, 7), sleepMins: Math.round(m) }) }
+    if (i <= 17) { sessions.push({ app: 'Birdle', s: at(k, 12), e: at(k, 12, 10 + Math.round(r() * 50)), exact: true }, { app: 'Maps', s: at(k, 17), e: at(k, 17, 5 + Math.round(r() * 20)), exact: true }) }
+    if (i <= 10) for (let j = 0; j < 4; j++) plays.push({ at: at(k, 10 + j * 3), artist: 'The Quiet Tides', track: pick(['Lantern', 'Low Water', 'Rope']) })
+    if (i <= 9 && on) foodLog.push({ id: 'f' + k, food: r() < 0.5 ? 'Coffee' : 'Oatmeal', slot: 'breakfast', eatenAt: at(k, 8), recordedAt: at(k, 8), servings: null })
+    // Planned things, some early and some late. On a day off the app nothing gets ticked.
+    const hours = [9, 10, 14, 18, 19, 20]
+    for (let j = 0; j < n; j++) { const h = hours[(j * 5 + i) % 6], p = plant ? (h < 12 ? 0.85 : h > 16 ? 0.45 : 0.65) - (busy ? 0.2 : 0) : 0.6; task(`p${k}-${j}`, pick(small), k, h, 30, on && r() < p) }
+    if (i % 4 === 1) task(`g${k}`, pick(['Draft the grant budget', 'Harbor grant letters', 'Aims page']), k, 13, 60, on && r() < 0.7)
+    if (i % 5 === 2) task(`s${k}`, 'Count plates in the tide pool', k, 15, 60, on && r() < 0.8, { cats: ['field'] })
+    if (rated.has(i)) {
+      const base = 3 + drift[i], hs = [9 + r() * 2, 12.5 + r(), 16 + r() * 1.5, 20 + r() * 2].filter(() => r() < 0.78); if (!hs.length) hs.push(20)
+      let last = null, went = false
+      hs.forEach((h, j) => {
+        const v = clamp(base + g() * 0.7 + (plant && climb && climbAt + 1.1 < h ? 0.9 : 0)); if (low && last != null && last < 2.8 && !went && j) { timeLogs.push({ id: 't' + k, date: k, mins: 45, title: 'Climbing', cat: 'fitness', startMs: at(k, 0, Math.round((hs[j - 1] + h) * 30)) - 1200000, createdAt: new Date(at(k, Math.floor(h))).toISOString() }); went = true }
+        last = v; checkins.push({ id: `c${k}-${j}`, ts: new Date(at(k, 0, Math.round(h * 60))).toISOString(), mood: Math.round(v), moodFine: v, energy: Math.round(clamp(3 + drift[i] / 2 + g() * 0.6)), energyPicked: true, health: i <= 17 ? Math.round(clamp(3 + g())) : undefined, emotions: [] })
+      })
+    }
+    if (climb && !low) timeLogs.push({ id: 't' + k, date: k, mins: 45, title: 'Climbing', cat: 'fitness', startMs: at(k, climbAt), createdAt: new Date(at(k, climbAt, 50)).toISOString() })
+  }
+  const recurring = [{ id: 'z', label: '8:00 AM — Zentrol 25 mg', freq: 'daily', startDate: key(days) }]
+  for (const i of used) if (r() < 0.9) completions[`${key(i)}_z`] = true
+  return { today: TODAY, now: at(TODAY, 12), log, timeLogs, nights, placeStops, sessions, plays, goals: GOALS, workPlace: 'Tern Station', people: [{ name: 'Priya Nair', role: 'survey lead' }], labelMeta: {},
+    data: { commitments, completions, recurring, checkins, foodLog, medIds: { z: true }, dayNotes: {}, exceptions: {}, effects: [], episodes: [], journal } }
 }
