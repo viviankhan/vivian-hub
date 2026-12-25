@@ -40,3 +40,16 @@ export function endsNextDay(start, end) {
   const s = toMins(start), e = toMins(end)
   return s != null && e != null && e < s
 }
+
+// The start of something this long that ends at `end`, and whether that is
+// before midnight, so on the day before.
+export function startBefore(end, mins) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(end || ''))
+  if (!m || !(mins > 0)) return null
+  const at = +m[1] * 60 + +m[2] - mins, wrapped = ((at % 1440) + 1440) % 1440
+  return { time: `${String(Math.floor(wrapped / 60)).padStart(2, '0')}:${String(wrapped % 60).padStart(2, '0')}`, dayBefore: at < 0 }
+}
+export function dayBefore(date) {
+  const d = new Date(date + 'T12:00:00'); d.setDate(d.getDate() - 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}

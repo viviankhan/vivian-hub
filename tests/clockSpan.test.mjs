@@ -1,5 +1,5 @@
 // Start and end times that run past midnight (src/lib/clockSpan.js)
-import { addClockMinutes, spanMinutes, sameDayMinutes, endsNextDay } from '../src/lib/clockSpan.js'
+import { addClockMinutes, spanMinutes, sameDayMinutes, endsNextDay, startBefore, dayBefore } from '../src/lib/clockSpan.js'
 import { nowProgress } from '../src/lib/occurrences.js'
 
 let pass = 0, fail = 0
@@ -45,6 +45,13 @@ eq('11:30 PM, 40 min left', withNow(t2350, () => nowProgress('2026-12-10', '23:0
 eq('12:05 AM, 5 min left', withNow(t0005, () => nowProgress('2026-12-10', '23:00', 70))?.remaining, 5)
 eq('12:15 AM, over', withNow(t0015, () => nowProgress('2026-12-10', '23:00', 70)), null)
 Date.now = realNow
+
+// End now with a length you picked: the start is worked out from it.
+eq('30 minutes up to 9:10', startBefore('09:10', 30), { time:'08:40', dayBefore:false })
+eq('exactly from midnight', startBefore('00:30', 30), { time:'00:00', dayBefore:false })
+eq('from before midnight', startBefore('00:10', 30), { time:'23:40', dayBefore:true })
+eq('no length, no start', startBefore('09:10', null), null)
+eq('the day before the first', dayBefore('2027-01-01'), '2026-12-31')
 
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

@@ -23,7 +23,7 @@ import { suggestGlyph, iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
 import { LEAD_OPTIONS, getItemReminders, getItemSound, setItemSound, setItemReminders, defaultLeadsLabel, leadsPhrase, getDefaultLeads } from '../lib/notifications.js'
 import { AlertPicker, alertName } from './AlertPicker.jsx'
 import { SOUNDS, playSound } from '../lib/sounds.js'
-import { addClockMinutes, spanMinutes, sameDayMinutes, endsNextDay } from '../lib/clockSpan.js'
+import { addClockMinutes, spanMinutes, sameDayMinutes, endsNextDay, startBefore, dayBefore } from '../lib/clockSpan.js'
 import { getDurationPresets, setDurationPresets, resetDurationPresets, parseDuration, durationLabel } from '../lib/durations.js'
 import { predictLabel } from '../lib/predictLabel.js'
 import { geolocationSupported, getCurrentLocation, searchPlaces, reverseGeocode, RADIUS_OPTIONS, radiusLabel } from '../lib/geofence.js'
@@ -546,6 +546,7 @@ function AddItemSheet({ savedTemplate = null, onSaveTemplate = null, templateFol
   // duration. `manualDur` holds the length when there's no end time to derive
   // it from (e.g. a duration with no fixed start). The quick presets are
   // user-editable and stored per-device.
+  const [lengthPicked, setLengthPicked] = useState(false)   // a length chosen since the start was last set
   const [manualDur, setManualDur] = useState(existing?.durationMins ?? rec?.durationMins ?? presetDur ?? null)
   const [durText, setDurText]     = useState('')
   // More time frames on the same day — the same task done in pieces (9–10 and
@@ -784,22 +785,32 @@ function AddItemSheet({ savedTemplate = null, onSaveTemplate = null, templateFol
   // slides along, like moving the block).
   const canStartNow = nowInScope
   const startNow = () => onStartChange(nowHHMM())
-  // "End now": set the end to the current time — extending it if it ran over, or
-  // shortening it if it wrapped up early. Only meaningful once the start has
-  // actually passed (a positive span).
-  const canEndNow = !!time && nowInScope && sameDayMinutes(time, nowHHMM()) !== null
-  const endNow = () => setEndTime(nowHHMM())
   // The effective length: a valid start→end span wins; otherwise a typed/tapped
   // duration (which also works with no start time set).
   const existingTimer = currentOpenTimer({ ...existing, date, time })
   const durationMins = endInvalid ? null : (spanDur || manualDur)
+  // "End now" sets the end to the current time. If you picked a length since
+  // you last set the start (or there is no start), the length is what you know:
+  // it stays, and the start is worked out from it. Otherwise the start stays,
+  // and the length grows if it ran over or shrinks if it wrapped up early,
+  // which only makes sense once the start has passed.
+  const lengthFirst = (lengthPicked || !time) && durationMins > 0
+  const backTo = startBefore(nowHHMM(), durationMins)
+  // Begun before midnight: that is yesterday's task, if this sheet may move it.
+  const canEndNow = nowInScope && (lengthFirst ? (!backTo?.dayBefore || (!isRecEdit && !lockDate && !repeatOn)) : !!time && sameDayMinutes(time, nowHHMM()) !== null)
+  const endNow = () => {
+    if (!lengthFirst) { setEndTime(nowHHMM()); return }
+    const start = startBefore(nowHHMM(), durationMins)
+    setManualDur(durationMins); setTime(start.time); setEndTime(nowHHMM()); setLengthPicked(true)
+    if (start.dayBefore) setDate(dayBefore(date || localTodayStr()))
+  }
   // A dated, flexible one-off task with an empty End is already open-ended.
   // Keep fixed appointments, medications, and old records as point events.
   const timerEnabled = !!onSave && !repeatOn && !isRecEdit && !block && !isMed && !existing?.done
     && !isFixed({ fixed, tag: effectiveCats[0] }) && !!date && !!time && !endTime && !durationMins
     && !extraSlots.some(x => x.start) && (date >= localTodayStr() || !!existingTimer)
     && (!existing || !!existingTimer || existing.date !== date || existing.time?.slice(0,5) !== time.slice(0,5) || existing.durationMins > 0)
-  const onEndChange = value => { setEndTime(value); if (!value) setManualDur(null) }
+  const onEndChange = value => { setEndTime(value); setLengthPicked(false); if (!value) setManualDur(null) }
   // Date is optional — a task with no date is a valid "unscheduled" commitment
   // (used by the Commitments tab). Today/Calendar preset or lock the date.
   // A weekly repeat needs at least one weekday chosen.
@@ -853,13 +864,14 @@ function AddItemSheet({ savedTemplate = null, onSaveTemplate = null, templateFol
   const applyDuration = (mins) => {
     if (!mins) return
     setManualDur(mins)
+    setLengthPicked(true)
     setDurText('')
     if (time) setEndTime(addMinutes(time, mins))
   }
   const onDurTextChange = (v) => {
     setDurText(v)
     const mins = parseDuration(v)
-    if (mins) { setManualDur(mins); if (time) setEndTime(addMinutes(time, mins)) }
+    if (mins) { setManualDur(mins); setLengthPicked(true); if (time) setEndTime(addMinutes(time, mins)) }
     else if (!v.trim()) setManualDur(spanDur || null)
   }
   const commitDurText = () => {
@@ -870,6 +882,7 @@ function AddItemSheet({ savedTemplate = null, onSaveTemplate = null, templateFol
   const onStartChange = (v) => {
     const keep = durationMins
     setTime(v)
+    setLengthPicked(false)
     if (v && keep) setEndTime(addMinutes(v, keep))
   }
 
@@ -1437,7 +1450,7 @@ function AddItemSheet({ savedTemplate = null, onSaveTemplate = null, templateFol
               placeholder="Or type a duration — 90, 1h30, 45 min"
               style={{ ...inp, flex:1, fontSize:12.5 }} />
             {durationMins > 0 && (
-              <button onClick={() => { setManualDur(null); setDurText(''); setEndTime('') }}
+              <button onClick={() => { setManualDur(null); setLengthPicked(false); setDurText(''); setEndTime('') }}
                 style={{ fontSize:11, padding:'0 12px', borderRadius:10, border:'1px solid var(--border)', background:'white', color:'var(--muted)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600, whiteSpace:'nowrap' }}>Clear</button>
             )}
           </div>

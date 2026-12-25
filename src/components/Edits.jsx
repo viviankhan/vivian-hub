@@ -7,6 +7,7 @@ const EDIT_LOG = [
     date: '2026-12-25',
     summary: 'Your profile works out how you’d like to see it',
     changes: [
+      'End now keeps the length you picked. Tap 30m, then End now, and the start fills in as 30 minutes ago. It used to drop the length and leave the start alone. If you didn’t pick a length, End now still ends the task early, as before.',
       'In the ⋯ menu on Today, Saved tasks and Inbox tasks are two buttons now, each with its own round search button. Tap the name to browse the list, or the search button to open it ready to type. The list stays under the search, and Back puts it where you were.',
       'Search looks in the list and folder you’re in, and tells you if there are matches somewhere else. Capitals and accents don’t matter, and some everyday words find each other, like “workout” and Gym. Looking never changes a task.',
       'Log food opens your camera. Take a photo, or choose one, and it’s saved with its own time. Name it, tap Save as eaten, and it goes on the day the photo was taken.',
