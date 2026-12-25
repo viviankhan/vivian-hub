@@ -1,5 +1,6 @@
 // Task and label save acknowledgments in a phone-width browser.
-// Build: VITE_SUPABASE_URL=http://localhost:4687 VITE_SUPABASE_ANON_KEY=fixture GITHUB_REPOSITORY= npx vite build --outDir dist-save-receipt
+// Makes its own build, pointed at a pretend server.
+import { execFileSync } from 'child_process'
 import { chromium } from 'playwright'
 import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
@@ -8,6 +9,8 @@ import { fileURLToPath } from 'node:url'
 
 const REPO = fileURLToPath(new URL('..', import.meta.url))
 const DIST = join(REPO, 'dist-save-receipt')
+execFileSync('npx', ['vite', 'build', '--outDir', 'dist-save-receipt', '--logLevel', 'error'], { cwd: REPO, stdio: 'inherit',
+  env: { ...process.env, VITE_SUPABASE_URL: 'http://localhost:4687', VITE_SUPABASE_ANON_KEY: 'fixture', GITHUB_REPOSITORY: '' } })
 const PORT = 4687
 const ORIGIN = `http://localhost:${PORT}`
 const BASE = '/bloom/'

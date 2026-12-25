@@ -1,5 +1,6 @@
 // Owner-scoped automatic saved repeat receipts in a phone-width browser.
-// Build: VITE_SUPABASE_URL=http://localhost:4698 VITE_SUPABASE_ANON_KEY=fixture GITHUB_REPOSITORY= npx vite build --outDir dist-auto-repeats
+// Makes its own build, pointed at a pretend server.
+import { execFileSync } from 'child_process'
 import { chromium } from 'playwright'
 import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
@@ -8,6 +9,8 @@ import { fileURLToPath } from 'node:url'
 
 const REPO = fileURLToPath(new URL('..', import.meta.url))
 const DIST = join(REPO, 'dist-auto-repeats')
+execFileSync('npx', ['vite', 'build', '--outDir', 'dist-auto-repeats', '--logLevel', 'error'], { cwd: REPO, stdio: 'inherit',
+  env: { ...process.env, VITE_SUPABASE_URL: 'http://localhost:4698', VITE_SUPABASE_ANON_KEY: 'fixture', GITHUB_REPOSITORY: '' } })
 const PORT = 4698
 const ORIGIN = `http://localhost:${PORT}`
 const BASE = '/bloom/'
