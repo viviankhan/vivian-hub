@@ -4,7 +4,7 @@
 // offline-first mirrors the app itself reads, so it works with no signal.
 import { getVisits, knownPlaces, trackingEnabled } from './visits.js'
 import { loadLifelog } from './lifelog.js'
-import { getCommitments, getCommitmentMeta, getRecurringTasks, getRecurringMeta, getCompletions, getWellnessCheckins, getWellnessEpisodes, getWellnessEffects, getRecurringExceptions, getCategories, getWellnessMind, dbGet } from './storage.js'
+import { getCommitments, getCommitmentMeta, getRecurringTasks, getRecurringMeta, getCompletions, getWellnessCheckins, getWellnessEpisodes, getWellnessEffects, getRecurringExceptions, getCategories, getWellnessMind, getDoseTaps, dbGet } from './storage.js'
 import { DEFAULT_EFFECTS } from './wellness.js'
 import { readFoodEntries } from './foodIntake.js'
 import { withWorkOff, workOffSkips } from './timeOff.js'
@@ -17,8 +17,10 @@ export async function gatherRecallData() {
     safe(trackingEnabled(), false), safe(getRecurringExceptions(), {}), safe(getCategories(), []),
     safe(getWellnessMind(), null), safe(dbGet('wellness_food_intake'), null),
   ])
+  // Which step ticks you tapped yourself (doseReport in lib/doseRecords.js).
+  const log = await safe(getDoseTaps(Object.keys(life.medIds || {})), [])
   return {
-    ...life,
+    ...life, log,
     commitments: (commitments || []).map(c => ({ ...c, ...((cmeta || {})[c.id] || {}) })),
     recurring: (recurring || []).map(r => ({ ...r, ...((rmeta || {})[r.id] || {}) })),
     completions: completions || {}, checkins: checkins || [], episodes: episodes || [],

@@ -6,6 +6,8 @@ export function taskOutcome(t, now = Date.now()) {
       t.endMs <= t.startMs || t.endMs > now) return null
   // Explicit completion supersedes an older miss note if note cleanup is late.
   if (t.explicitCompletion === true) return 'done'
+  // A dose with no answer is unknown, never missed (lib/doseRecords.js).
+  if (t.dose) return null
   if (t.pausedFocus) return null
   // You said it didn't happen, which isn't a miss: a one-off is left out, and
   // a repeating one counts only as not checked off.

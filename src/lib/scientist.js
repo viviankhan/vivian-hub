@@ -641,9 +641,7 @@ export function study(input, { ledger = {}, feedback = {}, told = {} } = {}) {
   let health = null
   try { health = healthProfile({ ...data, effects: input.effects }, { from, to: today, now }) } catch { /* a record it can't read leaves the body part out */ }
   // Days each dose was answered, and the ones marked skipped.
-  const skipped = new Set((health?.meds || []).flatMap(m => m.skipped.map(s => s.date))), known = new Set(skipped)
-  const medIds = new Set((health?.meds || []).map(m => m.id))
-  for (const [k, v] of Object.entries(data.completions || {})) { const m = /^(\d{4}-\d{2}-\d{2})_(.+)$/.exec(k); if (v && m && medIds.has(m[2])) known.add(m[1]) }
+  const skipped = new Set((health?.meds || []).flatMap(m => m.skipped.map(s => s.date))), known = new Set([...skipped, ...(health?.meds || []).flatMap(m => m.takenDates)])
   const keep = Object.values(ledger || {}).filter(t => t?.verdict !== 'dropped').flatMap(t => [t?.driver, t?.outcome]).filter(Boolean)
   const table = dayTable({ ...input, skippedDoses: { known, skipped }, meals: health?.meals, keep })
   const review = reviewTheories(ledger, table, { today })

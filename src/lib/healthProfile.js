@@ -232,7 +232,7 @@ export function healthProfile(data, { from, to, now = Date.now() }) {
     from, to,
     physical: conditions.filter(c => c.kind === 'physical'),
     mental: conditions.filter(c => c.kind === 'mental'),
-    mood, meds, medNotes, newMeds, meals, food,
+    mood, meds, hasMeds: medTasks(data).length > 0, medNotes, newMeds, meals, food,
     empty: !conditions.length && !moods.length && !meds.length && !medNotes.length && !newMeds.length && !meals.length && !food.length,
   }
 }

@@ -21,8 +21,7 @@
 import { recurringOccurrencesForDate, splitTimePrefix } from './occurrences.js'
 import { parsePlaceQuestion, answerPlaceQuestion, staysFor, nameScore, takeScope } from './visits.js'
 import { medAlerts, isMedAlert } from './lifelogPure.js'
-import { doseRecords, doseAnswer, doseId, ownDoseSteps } from './doseRecords.js'
-import { doseTakenAt } from './doseTime.js'
+import { doseReport, doseId, ownDoseSteps } from './doseRecords.js'
 
 const MOOD_LABEL = { 1: 'Rough', 2: 'Low', 3: 'Okay', 4: 'Good', 5: 'Great' }
 const DAY = 86400000
@@ -202,32 +201,42 @@ export function medTasks(data) {
 // daily medication), named by the step.
 const stepMeds = (data) => medTasks(data).flatMap(m => m.rec ? ownDoseSteps(m.rec).map(s => ({ id: doseId(m.id, s.id), title: s.text.trim() })) : [])
 
-// Per med over [from, to) (ms), from the shared dose record (lib/doseRecords.js):
-// { title, due, taken, skipped: [{date, mood, text}], unavailable: [{date,
-// reason}], unanswered: [date], timed: [{date, at}] }. A dose counts as taken only when it was
-// ticked and as skipped only when you said so. One you couldn't take is
-// neither. A past day with no answer is unanswered. Today's dose with no
-// answer yet is still open, so it isn't counted.
+// Per med over [from, to) (ms), from the one look back at doses (doseReport in
+// lib/doseRecords.js, which says what each word means):
+// { title, due, known, taken, takenDates: [date], skipped: [{date, mood, text}],
+// unavailable: [{date, reason}], unconfirmed: [date], unanswered: [date],
+// timed: [{date, at}] }. `due` is the doses listed here; they are every
+// scheduled one only when `known`. Today's dose with no answer yet is still
+// open, so it isn't counted.
 export function medAdherence(data, from, to, now) {
-  const todayKey = keyOf(now), first = keyOf(startOfDay(from)), last = [keyOf(to - 1), todayKey].sort()[0]
-  const rows = new Map([...medTasks(data), ...stepMeds(data)].map(m => [m.id, { id: m.id, title: m.title, due: 0, taken: 0, skipped: [], unavailable: [], unanswered: [], timed: [] }]))
-  const add = (id, date, answer, note, at, reason) => {
-    const r = rows.get(id)
-    if (!r || (!answer && date >= todayKey)) return
-    r.due++
-    if (answer === 'taken') { r.taken++; if (at != null) r.timed.push({ date, at }) }
-    else if (answer === 'skipped') r.skipped.push({ date, mood: note?.mood || null, text: note?.text || '' })
-    else if (answer === 'unavailable') r.unavailable.push({ date, reason })
-    else r.unanswered.push(date)
-  }
-  const answers = ['taken', 'skipped', 'unavailable'], notes = data.dayNotes || {}
-  for (const d of doseRecords({ ...data, from: first, to: last, now })) add(doseId(d.taskId, d.stepId), d.date, answers.includes(d.status) ? d.status : null, notes[d.key], d.takenAtMs, d.reason)
-  for (const c of data.commitments || []) {   // a one-off is ticked under its own id
-    if (!(data.medIds || {})[c.id] || !c.date || c.date < first || c.date > last) continue
-    const note = notes[`${c.date}_${c.id}`], done = (data.completions || {})[`${c.date}_${c.id}`] ?? (data.completions || {})[c.id] ?? c.done
-    add(c.id, c.date, doseAnswer({ done, note }), note, doseTakenAt({ done, note }), note?.unavailableReason || null)
-  }
-  return [...rows.values()]
+  const report = doseReport({ ...data, from: keyOf(startOfDay(from)), to: keyOf(to - 1), now })
+  const names = new Map([...medTasks(data), ...stepMeds(data)].map(m => [m.id, m.title]))
+  const titleOf = (id, r) => names.get(id) || (data.recurring || []).flatMap(t => (t.subtasks || []).map(s => [doseId(t.id, s?.id), s?.text])).find(x => x[0] === id)?.[1]?.trim() || r.doses.map(d => d.note?.title).filter(Boolean).at(-1) || 'Medication'
+  return [...new Set([...names.keys(), ...Object.keys(report)])].map(id => {
+    const r = report[id] || { doses: [], known: false }, of = (s) => r.doses.filter(d => d.status === s), taken = of('taken')
+    return {
+      id, title: titleOf(id, r), due: r.doses.length, known: r.known, taken: taken.length, takenDates: taken.map(d => d.date),
+      skipped: of('skipped').map(d => ({ date: d.date, mood: d.note?.mood || null, text: d.note?.text || '' })),
+      unavailable: of('unavailable').map(d => ({ date: d.date, reason: d.reason })),
+      unconfirmed: of('unconfirmed').map(d => d.date), unanswered: of('unanswered').map(d => d.date),
+      timed: taken.filter(d => d.takenAtMs != null).map(d => ({ date: d.date, at: d.takenAtMs })),
+    }
+  })
+}
+
+// What is recorded about one medication, in words, after its name. It counts
+// against the schedule only when the schedule is known. `day` writes a date,
+// `when` is the range ("in the last 7 days").
+export function doseSentence(r, day, when = '') {
+  const on = (dates) => dates.length > 7 ? `on ${dates.length} days` : dates.map(day).join(', '), w = when ? ' ' + when : ''
+  if (!r.due) return `nothing recorded${w}`
+  const parts = [r.known ? `recorded ${r.taken} of ${r.due} scheduled doses as taken${w}`
+    : r.taken ? `${r.taken} dose${r.taken === 1 ? '' : 's'} recorded as taken${w} (${on(r.takenDates)})` : `no dose recorded as taken${w}`]
+  if (r.skipped.length) parts.push(`skipped ${on(r.skipped.map(s => s.date))}`)
+  if (r.unavailable.length) parts.push(`couldn’t take it ${r.unavailable.length > 7 ? on(r.unavailable.map(s => s.date)) : r.unavailable.map(s => day(s.date) + (s.reason === 'notWithMe' ? ' (not with you)' : '')).join(', ')}`)
+  if (r.unconfirmed.length) parts.push(`ticked but not confirmed ${on(r.unconfirmed)}`)
+  if (r.unanswered.length) parts.push(`no answer recorded ${on(r.unanswered)}`)
+  return parts.join('; ')
 }
 
 function answerMeds(q, data, now) {
@@ -249,17 +258,9 @@ function answerMeds(q, data, now) {
   const { scope } = takeScope(nq, now)
   const range = scope || { from: addDays(now, -6), to: addDays(now, 1), label: 'in the last 7 days' }
   const rows = medAdherence(data, range.from, range.to, now).filter(r => !named.length || named.some(m => m.id === r.id))
-  const lines = rows.map(r => {
-    if (!r.due) return `${r.title}: not scheduled ${range.label}.`
-    if (r.taken === r.due) return `${r.title}: taken every day ${range.label} (${r.due} of ${r.due}).`
-    const parts = [`${r.title}: taken ${r.taken} of ${r.due} day${r.due === 1 ? '' : 's'} ${range.label}`]
-    if (r.skipped.length) parts.push(`skipped ${r.skipped.map(s => fmtDay(dateOfKey(s.date), now)).join(', ')}`)
-    if (r.unavailable.length) parts.push(`couldn’t take it ${r.unavailable.map(s => fmtDay(dateOfKey(s.date), now) + (s.reason === 'notWithMe' ? ' (not with you)' : '')).join(', ')}`)
-    if (r.unanswered.length) parts.push(`not answered ${r.unanswered.map(k => fmtDay(dateOfKey(k), now)).join(', ')}`)
-    return parts.join('; ') + '.'
-  })
+  const lines = rows.map(r => `${r.title}: ${doseSentence(r, k => fmtDay(dateOfKey(k), now), range.label)}.`)
   const items = rows.flatMap(r => r.skipped.map(s => ({ when: cap(fmtDay(dateOfKey(s.date), now)), title: `Skipped ${r.title}`, meta: s.mood ? `mood: ${MOOD_LABEL[s.mood]}` : 'no mood noted', text: s.text, photos: [] })))
-  return { text: lines.join(' '), items, note: 'A dose counts as taken when you ticked it or answered “yes” when Bloom asked.' }
+  return { text: lines.join(' '), items, note: `A dose counts as taken when you ticked it or answered “yes” when Bloom asked.${rows.some(r => r.unconfirmed.length) ? ' One that may have been ticked along with its medication isn’t counted either way.' : ''}` }
 }
 
 // ── Conditions ─────────────────────────────────────────────────

@@ -745,6 +745,15 @@ export async function getLogEntries() {
   }
   return (await lsGet('log')) ?? []
 }
+// The log, for telling a tapped dose from one ticked along with its medication.
+// One read brings back 1,000 lines at most, oldest first, so past that the
+// steps of these medications are asked for by name.
+export async function getDoseTaps(medIds = []) {
+  const all = await getLogEntries() || []
+  if (!USE_SUPABASE || all.length < 1000 || !isOnline()) return all
+  const more = await Promise.all(medIds.map(id => supabase.from('log_entries').select('storage_key').like('storage_key', `%_${id}~%`).order('ts', { ascending: false })))
+  return [...all, ...more.flatMap(r => (r.data || []).map(x => ({ storageKey: x.storage_key })))]
+}
 export async function addLogEntry(entry) {
   if (USE_SUPABASE) {
     // The id is minted here rather than by the database, so an entry logged

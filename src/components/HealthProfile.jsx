@@ -8,6 +8,7 @@
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useMemo, useState } from 'react'
 import { gatherRecallData } from '../lib/recallData.js'
+import { doseSentence } from '../lib/recall.js'
 import { healthProfile, profileExport } from '../lib/healthProfile.js'
 import { fmtDuration, moodMeta } from '../lib/wellness.js'
 import { EffectIcon } from './IconPicker.jsx'
@@ -115,10 +116,10 @@ export default function HealthProfile({ from, to, phrase }) {
           <div className="hp-sec-head">Medications</div>
           {p.meds.map(m => (
             <div key={m.id} className="hp-facts">
-              <span><b>{m.title}</b>: {m.taken} of {m.due} taken{m.skipped.length ? `, skipped ${m.skipped.map(s => shortDay(s.date)).join(', ')}` : ''}{m.unavailable.length ? `, couldn’t take it ${m.unavailable.map(s => shortDay(s.date)).join(', ')}` : ''}{m.unanswered.length ? `, not answered ${m.unanswered.length} day${m.unanswered.length === 1 ? '' : 's'}` : ''}</span>
+              <span><b>{m.title}</b>: {doseSentence(m, shortDay)}</span>
             </div>
           ))}
-          {!p.meds.length && <p className="hp-empty">No medications set up. Open a med’s daily task → More options → turn on “Medication”.</p>}
+          {!p.meds.length && <p className="hp-empty">{p.hasMeds ? `Nothing recorded for your medications ${phrase}.` : 'No medications set up. Open a med’s daily task → More options → turn on “Medication”.'}</p>}
           {p.newMeds.length > 0 && (<>
             <div className="hp-sub">Written about, not on your med list</div>
             {p.newMeds.map(m => (

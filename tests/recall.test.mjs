@@ -41,7 +41,8 @@ const data = {
   ],
   commitments: [],
   completions: {
-    '2026-10-28_med1': true, '2026-10-29_med1': true, '2026-10-30_med1': true, '2026-10-31_med1': true,
+    '2026-10-26_med1': true, '2026-10-28_med1': true,   // a Monday before, so Monday is known to be scheduled
+    '2026-10-29_med1': true, '2026-10-30_med1': true, '2026-10-31_med1': true,
     '2026-11-01_med1': false, '2026-11-02_med1': true, '2026-11-03_med1': true,
   },
   dayNotes: {
@@ -77,15 +78,15 @@ console.log('\n— a topic: how did jogging feel? —')
 
 console.log('\n— medications —')
 {
-  ok('this week starts Monday, so Sunday’s skip is last week', /taken every day this week/.test(A('Did I take my meds this week?').text), A('Did I take my meds this week?').text)
+  ok('this week starts Monday, so Sunday’s skip is last week', /recorded 2 of 2 scheduled doses as taken this week/.test(A('Did I take my meds this week?').text), A('Did I take my meds this week?').text)
   const a = A('Did I take my meds?')
-  ok('counts the skipped day', /Novaline: taken 6 of 7 days in the last 7 days; skipped Sunday/.test(a.text), a.text)
+  ok('counts the skipped day', /Novaline: recorded 6 of 7 scheduled doses as taken in the last 7 days; skipped Sunday/.test(a.text), a.text)
   {
     const { '2026-11-02_med1': _, ...rest } = data.completions
     const u = R.answerRecall('Did I take my meds?', { ...data, completions: rest }, NOW)
-    ok('an unanswered day is not counted as taken', /taken 5 of 7 days.*skipped Sunday.*not answered yesterday/.test(u.text), u.text)
+    ok('an unanswered day is not counted as taken', /recorded 5 of 7 scheduled doses as taken.*skipped Sunday.*no answer recorded yesterday/.test(u.text), u.text)
     const t = R.answerRecall('Did I take my meds today?', { ...data, completions: { ...data.completions, '2026-11-03_med1': undefined } }, NOW)
-    ok('today, not answered yet, is still open', !/not answered/.test(t.text), t.text)
+    ok('today, not answered yet, is still open', !/no answer/.test(t.text), t.text)
   }
   ok('lists the skip with its mood', a.items?.some(i => /Skipped Novaline/.test(i.title) && /Low/.test(i.meta)), JSON.stringify(a.items))
   const r = A('when did I run out of Novaline?')

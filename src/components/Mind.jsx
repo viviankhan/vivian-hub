@@ -434,7 +434,7 @@ export function useMindWatch({
     const t = Date.now()
     for (let i = HISTORY_DAYS - 1; i >= 0; i--) {
       const key = shiftDay(today, -i)
-      const tasks = scheduledOn(key).filter(x => !x.block)
+      const tasks = scheduledOn(key).filter(x => !x.block && !(x.dose && !x.done))   // a dose with no answer isn't a miss
       const over = tasks.filter(x => (x.endMs ?? x.startMs) < t)
       const missed = over.filter(x => !x.done)
       out[key] = { scheduled: over.length, missed: missed.length, missedStudy: missed.filter(x => isStudy(x, rules.studyWords)).map(x => x.title) }

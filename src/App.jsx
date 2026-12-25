@@ -1590,7 +1590,7 @@ export default function App() {
       const stepEnd = forInsights && !timer && !reservedParts.has(c.id) ? observedInsightEnd(date, c.id, startMs, c.durationMins) : null
       const insightEnd = forInsights ? finalInsightEnd({ ...c, extraSlots:m.extraSlots }, { startMs, at, timerEnd:timer?.endAt ?? stepEnd }) : null
       out.push({ key: `${date}_${c.id}`, id: c.id, kind: 'commitment', date, title: c.text || 'Task', cat: c.cat || '', catName: catName(c.cat), icon: m.icon || catIcon(c.cat),
-        block: !!m.block, cut: cut(c.id, !!part), removed: removed.has(c.id),
+        block: !!m.block, dose: isMedSync(c.id), cut: cut(c.id, !!part), removed: removed.has(c.id),
         canceled: note(c.id)?.skipped === true || (isMedSync(c.id) && note(c.id)?.unavailable === true), createdMs: Date.parse(c.createdAt),
         endKnown: insightEnd?.endKnown, pausedFocus: paused(c.id),
         explicitCompletion: c.done === true || completions[c.id] === true,

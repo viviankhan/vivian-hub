@@ -31,11 +31,15 @@
 // come from the schedule as it is now, with its start, end and `from` dates,
 // so changing a weekday changes which past days count as due.
 //
-// Pure: tested in tests/doseRecords.test.mjs.
+// What looks back over days (Ask, Insights, the health profile) reads doseReport,
+// at the end of this file, so a changed schedule never rewrites what you recorded.
+//
+// Pure: tested in tests/doseRecords.test.mjs and tests/doseReport.test.mjs.
 // ─────────────────────────────────────────────────────────────
 import { occKey, recurringActiveOn, splitTimePrefix } from './occurrences.js'
 import { stepOnDay } from './stepList.js'
 import { doseTakenAt } from './doseTime.js'
+import { seriesOf } from './stepTimer.js'
 
 const pad = (n) => String(n).padStart(2, '0')
 const nextDay = (key) => { const [y, m, d] = key.split('-').map(Number), x = new Date(y, m - 1, d + 1, 12); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}` }
@@ -110,4 +114,87 @@ export function doseRecords({ recurring = [], exceptions = {}, completions = {},
   }
   const at = (d) => d.dueMs ?? atTime(d.date, 23, 59)
   return out.sort((a, b) => at(a) - at(b))
+}
+
+// ── Looking back ─────────────────────────────────────────────
+// What is known about each medication's past doses, from what was recorded
+// rather than from the schedule as it is now:
+//
+//   doseReport({ recurring, commitments, exceptions, completions, dayNotes, medIds, log, from, to, now })
+//   → { [dose id]: { doses: [{ date, status, reason, takenAtMs, note }], known } }   oldest first
+//
+//   • An answer you gave counts on the day you gave it for, whatever the
+//     schedule says now.
+//   • unconfirmed: a step's tick that nothing shows you tapped. Ticking a
+//     medication used to tick its weekly steps too. A tap leaves its own line in
+//     the log (`log`), and a time is only ever given by you; a tick with neither
+//     isn't counted as taken.
+//   • unanswered: nothing was said, on a day known to have been scheduled. The
+//     schedule's old days aren't saved, so that takes evidence: something
+//     recorded on the same weekday by then, and since the last answer that
+//     doesn't fit the schedule. Other days with nothing on them are left out.
+//   • known: every scheduled day in the range has that evidence, and every
+//     answer is on one of them. Only then is "of N scheduled doses" true.
+//
+// Not covered: a tick on a step that is no longer a dose of its own, which can't
+// be told from an ordinary step's; and a change in how many weeks apart.
+export function doseReport({ recurring = [], commitments = [], exceptions = {}, completions = {}, dayNotes = {}, medIds = {}, log = [], from, to, now = Date.now() } = {}) {
+  const out = {}, d = new Date(now), today = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, last = to < today ? to : today
+  if (!from || !to) return out
+  const tapped = new Set((log || []).map(l => l?.storageKey).filter(Boolean))
+  const read = (date, id, done = completions?.[`${date}_${id}`]) => {
+    const key = `${date}_${id}`, note = dayNotes?.[key], takenAtMs = doseTakenAt({ done, note })
+    let status = doseAnswer({ done, note })
+    if (status === 'taken' && id.includes('~') && takenAtMs == null && !tapped.has(key)) status = 'unconfirmed'
+    return { date, status, takenAtMs, note: note || null, reason: note?.unavailable && UNAVAILABLE_REASONS.includes(note.unavailableReason) ? note.unavailableReason : null }
+  }
+  // Every day with something recorded, by dose.
+  const recorded = new Map()
+  for (const key of new Set([...Object.keys(completions || {}), ...Object.keys(dayNotes || {})])) {
+    const m = /^(\d{4}-\d{2}-\d{2})_(.+)$/.exec(key)
+    if (!m || m[1] > last) continue
+    const dose = read(m[1], m[2])
+    if (dose.status) recorded.set(m[2], [...(recorded.get(m[2]) || []), dose])
+  }
+  const row = (id) => (out[id] ||= { doses: [], known: true })
+  for (const task of recurring || []) {
+    if (!task?.id || !medIds?.[task.id] || task.block) continue
+    // A step that isn't a dose of its own now still was one where you skipped it,
+    // couldn't take it or gave it a time: only a dose can be answered like that.
+    const own = new Set(ownDoseSteps(task).map(s => s.id)), was = [...recorded].filter(([id, xs]) => id.startsWith(task.id + '~') && !id.includes('/') && xs.some(x => x.takenAtMs != null || x.status === 'skipped' || x.status === 'unavailable')).map(([id]) => id.slice(task.id.length + 1))
+    for (const stepId of [null, ...new Set([...own, ...was])]) {
+      const id = doseId(task.id, stepId), step = stepId && (task.subtasks || []).find(s => s?.id === stepId), isOwn = !stepId || own.has(stepId)
+      const due = (date) => isOwn && recurringActiveOn(task, date) && (!step || stepOnDay(step, date))
+      const all = (recorded.get(id) || []).filter(x => isOwn || x.status !== 'unconfirmed'), r = row(id)
+      const within = (date) => !(task.startDate && date < task.startDate) && !(task.endDate && date > task.endDate) && !(step?.from && date < step.from)
+      const changed = all.filter(x => within(x.date) && !due(x.date)).map(x => x.date).sort().at(-1) || ''
+      const byWeekday = (task.freq || 'weekly') === 'weekly' || task.freq === 'daily' && !(Number(task.interval) > 1) || !!step?.days?.length
+      const slot = (date) => byWeekday ? dayNumber(date) % 7 : 0
+      const since = new Map()   // slot → the first day it was answered on, as scheduled now
+      for (const x of all) if (due(x.date) && x.date > changed && !(since.get(slot(x.date)) <= x.date)) since.set(slot(x.date), x.date)
+      const answers = new Map(all.filter(x => x.date >= from).map(x => [x.date, x]))
+      if ([...answers.keys()].some(date => !due(date) || date <= changed)) r.known = false
+      for (let date = from; date <= last; date = nextDay(date)) {
+        const x = answers.get(date)
+        if (x) r.doses.push(x)
+        else if (date < today && due(date) && !exceptions?.[occKey(task.id, date)]) {
+          if (since.get(slot(date)) <= date) r.doses.push({ ...read(date, id), status: 'unanswered' })
+          else r.known = false
+        }
+      }
+    }
+  }
+  // One-offs, and a repeating medication moved for one day: each has its own
+  // date. An answer kept under a day it was on before still counts.
+  for (const c of commitments || []) {
+    const series = seriesOf(c?.id), id = medIds?.[c?.id] ? c.id : medIds?.[series] ? series : null
+    if (!id || c.block) continue
+    const r = row(id)
+    for (const x of c.id === id ? recorded.get(id) || [] : []) if (x.date !== c.date && x.date >= from) { r.doses.push(x); r.known = false }
+    if (!c.date || c.date < from || c.date > last) continue
+    const x = read(c.date, c.id, completions?.[`${c.date}_${c.id}`] ?? completions?.[c.id] ?? c.done)
+    if (x.status || c.date < today) r.doses.push({ ...x, status: x.status || 'unanswered' })
+  }
+  for (const r of Object.values(out)) { r.doses.sort((a, b) => a.date.localeCompare(b.date)); if (!r.doses.length) r.known = false }
+  return out
 }
