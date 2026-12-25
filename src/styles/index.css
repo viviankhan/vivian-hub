@@ -3119,6 +3119,13 @@ body:has(.check-in-sheet) .bloom-feedback-stack { top: calc(8px + env(safe-area-
 .med-due p, .dose-taken p { margin: 0; }
 .med-due button, .dose-taken button { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--border); background: transparent; color: var(--text); font: 600 14px 'DM Sans', sans-serif; cursor: pointer; }
 
+/* Four answers, two to a row, so none is left alone on a line. */
+.med-answers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; max-width: 420px; }
+.med-due .med-answers button, .dose-taken .med-answers button { padding: 0 8px; }
+.med-due [role="group"].work-off-actions button { padding: 0 12px; }
+.med-due button[aria-pressed="true"], .dose-taken button[aria-pressed="true"] { border-color: var(--forest); background: #F1FBF5; color: var(--forest); }
+.med-due .dose-unsure, .dose-taken .dose-unsure { margin-top: 10px; font-size: 13px; }
+
 .dose-when { display: grid; gap: 8px; margin-top: 10px; }
 .dose-when input { width: 100%; max-width: 280px; min-height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 12px; border: 1px solid var(--border); background: white; color: var(--text); font: 500 16px 'DM Sans', sans-serif; }
 .dose-when .work-off-actions { margin-top: 0; }

@@ -21,6 +21,8 @@
 import { recurringOccurrencesForDate, splitTimePrefix } from './occurrences.js'
 import { parsePlaceQuestion, answerPlaceQuestion, staysFor, nameScore, takeScope } from './visits.js'
 import { medAlerts, isMedAlert } from './lifelogPure.js'
+import { doseRecords, doseAnswer, doseId, ownDoseSteps } from './doseRecords.js'
+import { doseTakenAt } from './doseTime.js'
 
 const MOOD_LABEL = { 1: 'Rough', 2: 'Low', 3: 'Okay', 4: 'Good', 5: 'Great' }
 const DAY = 86400000
@@ -149,7 +151,7 @@ export function buildMoments(data) {
   for (const n of Object.values(dayNotes || {})) {
     if (!n || !n.date) continue
     const at = n.time ? dateOfKey(n.date) + (+n.time.slice(0, 2) * 60 + +n.time.slice(3, 5)) * 60000 : Date.parse(n.at || '') || dateOfKey(n.date) + 12 * 3600000
-    out.push({ kind: n.skipped ? 'skip' : 'note', at, date: n.date, title: n.title || '', text: n.text || '', mood: n.mood || null, photos: n.photos || [], place: n.place || placeAt(stays, at), mins: n.durationMins || null, time: n.time || '', taskId: n.taskId, skipped: !!n.skipped })
+    out.push({ kind: n.skipped ? 'skip' : 'note', at, date: n.date, title: n.title || '', text: n.text || '', mood: n.mood || null, photos: n.photos || [], place: n.place || placeAt(stays, at), mins: n.durationMins || null, time: n.time || '', taskId: n.taskId, skipped: !!n.skipped, unavailable: !!n.unavailable })
   }
   // A one-off's own notes are part of what happened too.
   for (const c of commitments || []) {
@@ -182,6 +184,7 @@ function itemOf(m, now) {
   if (m.mood) bits.push(MOOD_LABEL[m.mood] || '')
   if (m.intensity) bits.push(`intensity ${m.intensity}/10`)
   if (m.skipped) bits.push('skipped')
+  if (m.unavailable) bits.push('couldn’t take it')
   return { when: cap(fmtDay(m.at, now)), title: m.title, meta: bits.filter(Boolean).join(' · '), text: m.text, photos: m.photos || [] }
 }
 
@@ -195,37 +198,42 @@ export function medTasks(data) {
   return out
 }
 
-// Per med over [from, to) (ms): { title, due, taken, skipped: [{date, mood,
-// text, late}], unanswered: [date] }. A dose counts as taken only when it was
-// ticked (or answered "yes" / "taking it now"); skipped when un-ticked or
-// answered "skip"; a past day with neither is unanswered. Today's dose with no
-// answer yet is still open, so it isn't counted either way.
+// Steps of a medication that are doses of their own (a weekly one inside a
+// daily medication), named by the step.
+const stepMeds = (data) => medTasks(data).flatMap(m => m.rec ? ownDoseSteps(m.rec).map(s => ({ id: doseId(m.id, s.id), title: s.text.trim() })) : [])
+
+// Per med over [from, to) (ms), from the shared dose record (lib/doseRecords.js):
+// { title, due, taken, skipped: [{date, mood, text}], unavailable: [{date,
+// reason}], unanswered: [date], timed: [{date, at}] }. A dose counts as taken only when it was
+// ticked and as skipped only when you said so. One you couldn't take is
+// neither. A past day with no answer is unanswered. Today's dose with no
+// answer yet is still open, so it isn't counted.
 export function medAdherence(data, from, to, now) {
-  const todayKey = keyOf(now)
-  return medTasks(data).map(m => {
-    const skipped = [], unanswered = [], late = []
-    let due = 0, taken = 0
-    for (let t = startOfDay(from); t < to; t = addDays(t, 1)) {
-      const k = keyOf(t)
-      if (k > todayKey) break
-      const isDue = m.rec ? recurringOccurrencesForDate([m.rec], k, data.exceptions || {}).length > 0 : m.date === k
-      if (!isDue) continue
-      const key = `${k}_${m.id}`
-      const done = (data.completions || {})[key]
-      const note = (data.dayNotes || {})[key]
-      if (done === false || note?.skipped) { due++; skipped.push({ date: k, mood: note?.mood || null, text: note?.text || '' }) }
-      else if (done) { due++; taken++; if (note?.takenAt) late.push({ date: k, at: note.takenAt }) }
-      else if (k < todayKey) { due++; unanswered.push(k) }
-    }
-    return { id: m.id, title: m.title, due, taken, skipped, unanswered, late }
-  })
+  const todayKey = keyOf(now), first = keyOf(startOfDay(from)), last = [keyOf(to - 1), todayKey].sort()[0]
+  const rows = new Map([...medTasks(data), ...stepMeds(data)].map(m => [m.id, { id: m.id, title: m.title, due: 0, taken: 0, skipped: [], unavailable: [], unanswered: [], timed: [] }]))
+  const add = (id, date, answer, note, at, reason) => {
+    const r = rows.get(id)
+    if (!r || (!answer && date >= todayKey)) return
+    r.due++
+    if (answer === 'taken') { r.taken++; if (at != null) r.timed.push({ date, at }) }
+    else if (answer === 'skipped') r.skipped.push({ date, mood: note?.mood || null, text: note?.text || '' })
+    else if (answer === 'unavailable') r.unavailable.push({ date, reason })
+    else r.unanswered.push(date)
+  }
+  const answers = ['taken', 'skipped', 'unavailable'], notes = data.dayNotes || {}
+  for (const d of doseRecords({ ...data, from: first, to: last, now })) add(doseId(d.taskId, d.stepId), d.date, answers.includes(d.status) ? d.status : null, notes[d.key], d.takenAtMs, d.reason)
+  for (const c of data.commitments || []) {   // a one-off is ticked under its own id
+    if (!(data.medIds || {})[c.id] || !c.date || c.date < first || c.date > last) continue
+    const note = notes[`${c.date}_${c.id}`], done = (data.completions || {})[`${c.date}_${c.id}`] ?? (data.completions || {})[c.id] ?? c.done
+    add(c.id, c.date, doseAnswer({ done, note }), note, doseTakenAt({ done, note }), note?.unavailableReason || null)
+  }
+  return [...rows.values()]
 }
 
 function answerMeds(q, data, now) {
   const meds = medTasks(data)
   const nq = norm(q)
-  const named = meds.filter(m => mentions(m.title, topicWords(q)))
-  const pick = named.length ? named : meds
+  const named = [...meds, ...stepMeds(data)].filter(m => mentions(m.title, topicWords(q)))
   // Ran out / refill questions → the problems you noted, cleared or not.
   if (/\b(ran out|run out|running out|out of|refill|pharmacy|prescription|problem|issue|side effect)/.test(nq)) {
     const alerts = medAlerts({ dayNotes: data.dayNotes, journal: data.journal, medIds: data.medIds, cleared: {} })
@@ -240,12 +248,13 @@ function answerMeds(q, data, now) {
   if (!meds.length) return { text: 'You don’t have any medications set up yet. Open your med’s daily task, go to More options, and turn on “Medication”. After that I’ll keep track of it.' }
   const { scope } = takeScope(nq, now)
   const range = scope || { from: addDays(now, -6), to: addDays(now, 1), label: 'in the last 7 days' }
-  const rows = medAdherence({ ...data, medIds: Object.fromEntries(pick.map(m => [m.id, true])) }, range.from, range.to, now)
+  const rows = medAdherence(data, range.from, range.to, now).filter(r => !named.length || named.some(m => m.id === r.id))
   const lines = rows.map(r => {
     if (!r.due) return `${r.title}: not scheduled ${range.label}.`
     if (r.taken === r.due) return `${r.title}: taken every day ${range.label} (${r.due} of ${r.due}).`
     const parts = [`${r.title}: taken ${r.taken} of ${r.due} day${r.due === 1 ? '' : 's'} ${range.label}`]
     if (r.skipped.length) parts.push(`skipped ${r.skipped.map(s => fmtDay(dateOfKey(s.date), now)).join(', ')}`)
+    if (r.unavailable.length) parts.push(`couldn’t take it ${r.unavailable.map(s => fmtDay(dateOfKey(s.date), now) + (s.reason === 'notWithMe' ? ' (not with you)' : '')).join(', ')}`)
     if (r.unanswered.length) parts.push(`not answered ${r.unanswered.map(k => fmtDay(dateOfKey(k), now)).join(', ')}`)
     return parts.join('; ') + '.'
   })
@@ -411,7 +420,7 @@ export function doneTasks(data, from, to, now) {
       const key = `${k}_${o.id}`
       const rec0 = (data.completions || {})[key]
       const blocks = blockNamesAt(k, o._time, o._dur)
-      const done = rec0 === true || (rec0 === undefined && (o.autoComplete || o.routine || blocks.length || (data.medIds || {})[o.id]) && isOver(k, o._time, o._dur))
+      const done = rec0 === true || (rec0 === undefined && !(data.medIds || {})[o.id] && (o.autoComplete || o.routine || blocks.length) && isOver(k, o._time, o._dur))   // a dose is never assumed taken
       if (!done) continue
       const at = startMs(k, o._time)
       out.push({ date: k, at, time: o._time || '', title: o.title || '', mins: o._dur || 0,
@@ -471,7 +480,7 @@ export function answerRecall(question, data, now = Date.now()) {
     if (a) return a
   }
   // Medications — by the word, or by a med's own name.
-  const meds = medTasks(data)
+  const meds = [...medTasks(data), ...stepMeds(data)]
   if (MED_WORDS.test(nq) || (meds.length && meds.some(m => mentions(m.title, topicWords(q)))) || (isMedAlert(nq) && /\bran out|run out\b/.test(nq))) {
     return answerMeds(q, data, now)
   }

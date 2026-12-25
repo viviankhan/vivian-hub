@@ -115,7 +115,7 @@ export default function HealthProfile({ from, to, phrase }) {
           <div className="hp-sec-head">Medications</div>
           {p.meds.map(m => (
             <div key={m.id} className="hp-facts">
-              <span><b>{m.title}</b>: {m.taken} of {m.due} taken{m.skipped.length ? `, skipped ${m.skipped.map(s => shortDay(s.date)).join(', ')}` : ''}{m.unanswered.length ? `, not answered ${m.unanswered.length} day${m.unanswered.length === 1 ? '' : 's'}` : ''}</span>
+              <span><b>{m.title}</b>: {m.taken} of {m.due} taken{m.skipped.length ? `, skipped ${m.skipped.map(s => shortDay(s.date)).join(', ')}` : ''}{m.unavailable.length ? `, couldn’t take it ${m.unavailable.map(s => shortDay(s.date)).join(', ')}` : ''}{m.unanswered.length ? `, not answered ${m.unanswered.length} day${m.unanswered.length === 1 ? '' : 's'}` : ''}</span>
             </div>
           ))}
           {!p.meds.length && <p className="hp-empty">No medications set up. Open a med’s daily task → More options → turn on “Medication”.</p>}

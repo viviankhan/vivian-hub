@@ -3,6 +3,18 @@
 
 export function noteKey(date, taskId) { return `${date}_${taskId}` }
 
+// What you said about a dose, as its note keeps it. A new answer takes the
+// place of the one before. Why you couldn't take it at first stays beside a
+// time you add later. A note with no such answer is left as it is.
+export const doseMarks = (n) => ({ takenAt: n?.takenAt || null, skipped: !!n?.skipped, unavailable: !!n?.unavailable, unavailableReason: n?.unavailableReason || null })
+export function oneAnswer(prev, patch) {
+  if (patch?.unavailable) return { ...(prev?.skipped ? { skipped: false } : {}), ...(prev?.takenAt ? { takenAt: null } : {}), ...patch }
+  const was = prev?.unavailable || prev?.unavailableReason
+  if (was && patch?.skipped) return { unavailable: false, unavailableReason: null, ...patch }
+  if (was && patch?.takenAt) return { unavailable: false, ...patch }
+  return patch
+}
+
 // Words that mean a medication problem worth keeping in front of you.
 export const MED_ALERT_RE = /\b(ran out|run out|running (?:low|out)|out of (?:my )?\w+|need(?:s)? (?:a |to )?refill|refill|no more (?:pills|meds?)|missed (?:a |my )?(?:dose|meds?|pills?)|forgot (?:to take )?(?:my )?(?:meds?|pills?|dose)|pharmacy|prescription|side effects?)\b/i
 

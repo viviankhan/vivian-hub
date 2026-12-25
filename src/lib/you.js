@@ -173,7 +173,7 @@ function bodyLines({ table, health }) {
   if (moved.length >= 14 && on >= 2) out.push(line('moved', `Exercise was logged on ${on} of ${plural(moved.length, 'day')}, about ${one(on / moved.length * 7)} a week.`, 'Days with nothing logged at all are left out.', { big: `${on} of ${moved.length}`, label: 'recorded days with exercise' }))
   for (const [k, n] of [['energy', 'energy'], ['body', 'physical health']]) { const v = table.map(r => r[k]).filter(has); if (v.length >= 5) out.push(line('avg-' + k, `You usually rate your ${n} around ${one(mean(v))}/5.`, `${plural(v.length, 'day')} with it logged.`, { big: one(mean(v)), label: `average ${n}, of 5` })) }
   const due = (health?.meds || []).reduce((n, m) => n + m.due, 0), taken = (health?.meds || []).reduce((n, m) => n + m.taken, 0)
-  if (due >= 7) out.push(line('meds', `Meds: ${taken} of ${due} doses marked taken.`, 'The rest were marked skipped or never answered, so some may have been taken.', { big: `${taken} of ${due}`, label: 'doses marked taken' }))
+  if (due >= 7) out.push(line('meds', `Meds: ${taken} of ${due} doses marked taken.`, 'The rest were marked skipped, couldn’t be taken, or were never answered, so some may have been taken.', { big: `${taken} of ${due}`, label: 'doses marked taken' }))
   return out
 }
 

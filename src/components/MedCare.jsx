@@ -15,33 +15,57 @@ import PromptCheckIn from './PromptCheckIn.jsx'
 import { loadLifelog, snapshot, medAlerts, clearMedAlert, setDayNote, getDayNote } from '../lib/lifelog.js'
 import { useLifelogVersion } from './DayNote.jsx'
 import DoseTime from './DoseTime.jsx'
+import DoseCant from './DoseCant.jsx'
 import { doseLabel } from '../lib/doseTime.js'
+import { noteKey } from '../lib/lifelogPure.js'
 
 export const MED_SKIPPED_EVENT = 'bloom-med-skipped'
 export function announceMedSkip(detail) {
   try { window.dispatchEvent(new CustomEvent(MED_SKIPPED_EVENT, { detail })) } catch {}
 }
 
-export function MedSkipSheet({ checkInProps, saveCheckIn }) {
+// "Can't take it" was tapped: said once, with why if you like, then Done. It
+// goes away by itself if you undo it.
+const cantNote = (dose) => { const n = snapshot().dayNotes[noteKey(dose.date, dose.id)]; return n?.unavailable ? n : null }
+function CantCard({ dose, onAnswer, onDone }) {
+  useLifelogVersion()
+  const note = cantNote(dose)
+  useEffect(() => { if (note) return; const t = setTimeout(onDone, 300); return () => clearTimeout(t) }, [!note])   // eslint-disable-line react-hooks/exhaustive-deps
+  if (!note) return null
+  return (
+    <section className="med-due" data-testid="med-cant-said" aria-label="Medication reminder">
+      <DoseCant dose={dose} reason={note.unavailableReason} onReason={r => onAnswer(dose, 'reason', r)} later="Taken later? Add it in the dose’s details. ">
+        <button type="button" data-testid="med-cant-done" onClick={onDone}>Done</button>
+      </DoseCant>
+    </section>
+  )
+}
+
+export function MedSkipSheet({ checkInProps, saveCheckIn, onAnswer }) {
   const [skip, setSkip] = useState(null)   // { taskId, date, title }
   const [noting, setNoting] = useState(false)   // the note sheet, only when you ask for it
+  const [cant, setCant] = useState(null)
   useEffect(() => {
     const h = (e) => {
       const d = e.detail || {}
       if (!d.taskId || !d.date) return
-      setSkip(d); setNoting(false)
+      setSkip(d); setNoting(false); setCant(null)
     }
     window.addEventListener(MED_SKIPPED_EVENT, h)
     return () => window.removeEventListener(MED_SKIPPED_EVENT, h)
   }, [])
+  // Left alone, it goes before the card asks about the same dose (App.jsx, an hour).
+  useEffect(() => { if (!skip || noting) return; const t = setTimeout(() => setSkip(null), 59 * 60000); return () => clearTimeout(t) }, [skip, noting])
+  if (cant) return <CantCard dose={cant} onAnswer={onAnswer} onDone={() => setCant(null)} />
   if (!skip) return null
   const mark = () => { setDayNote(skip.date, skip.taskId, { skipped: true, takenAt: null }, { title: skip.title }).catch(() => {}); setSkip(null) }
   if (!noting) return (
     <section className="med-due" data-testid="med-unticked">
       <p>{skip.title || 'Your medication'} isn’t ticked now. Did you skip it?</p>
-      <div className="work-off-actions">
+      <div className="med-answers">
         <button type="button" data-testid="med-unticked-skip" onClick={mark}>Skipped</button>
         <button type="button" data-testid="med-unticked-not" onClick={() => setSkip(null)}>Not yet</button>
+        <button type="button" data-testid="med-unticked-cant" onClick={() => { const dose = { id: skip.taskId, date: skip.date, title: skip.title }; onAnswer(dose, 'cant'); setCant(dose); setSkip(null) }}>Can’t take it</button>
         <button type="button" data-testid="med-unticked-note" onClick={() => setNoting(true)}>Add a note</button>
       </div>
     </section>
@@ -90,8 +114,11 @@ export function useMedNotes() {
 // waits an hour. One dose at a time, oldest first. Nothing is assumed: a dose
 // with no answer is only unanswered, and "Taken" saves the answer at once
 // without a time. Then the same card asks when, and Done leaves that unknown.
+// "Can't take it" leaves the dose open: not taken, not skipped, not asked about
+// again. If you take it later, its details add that to this same dose.
 const clock12 = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 export function MedDue({ pending = [], isTaken = () => true, onAnswer, onLater, onTime }) {
+  const [cant, setCant] = useState(null)
   const [when, setWhen] = useState(null)   // the dose just ticked, while its time can be added
   const [error, setError] = useState('')
   const [said, setSaid] = useState('')
@@ -103,16 +130,18 @@ export function MedDue({ pending = [], isTaken = () => true, onAnswer, onLater, 
         onPick={at => { setError(''); onTime(when, at).then(() => { setSaid(doseLabel({ done: true, note: { takenAt: at }, date: when.date })); setWhen(null) }).catch(() => setError('Couldn’t save that time. Try again.')) }} />
     </section>
   )
+  if (cant) return <CantCard dose={cant} onAnswer={onAnswer} onDone={() => setCant(null)} />
   const dose = pending[0]
   if (!dose) return said ? <section className="med-due" data-testid="med-said" role="status"><p>{said}</p></section> : null
   const due = `${dose.yesterday ? 'yesterday' : 'today'}${dose.time ? ` at ${clock12(dose.dueMs)}` : ''}`
   return (
     <section className="med-due" data-testid="med-due" aria-label="Medication reminder">
       <p><InlineIcon id="capsule" size={16} /> <strong>{dose.title || 'Your meds'}</strong>, planned {due}{pending.length > 1 ? ` (1 of ${pending.length})` : ''}</p>
-      <div className="work-off-actions">
+      <div className="med-answers">
         <button type="button" data-testid="med-took" onClick={() => { setError(''); setWhen(dose); onAnswer(dose, 'took') }}>Taken</button>
         <button type="button" data-testid="med-later" onClick={() => onLater(dose)}>Not yet</button>
         <button type="button" data-testid="med-skip" onClick={() => onAnswer(dose, 'skip')}>Skipped</button>
+        <button type="button" data-testid="med-cant" onClick={() => { onAnswer(dose, 'cant'); setCant(dose) }}>{dose.yesterday ? 'Couldn’t take it' : 'Can’t take it'}</button>
       </div>
     </section>
   )

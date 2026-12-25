@@ -84,6 +84,17 @@ assert.equal(p.meds[0].taken, 5)
 assert.deepEqual(p.meds[0].skipped.map(s => s.date), ['2026-12-08'])
 assert.deepEqual(p.medNotes.map(n => n.text), ['Need a refill soon', 'Skipped sulfasalazine, stomach', 'Started folic acid today'], 'by name or by medicine words, newest first; "Lab all day" is not one')
 
+{
+  // A step with days of its own is counted by itself, and a dose you couldn't take is neither taken nor skipped.
+  const rec = data.recurring.map(r => r.id === 'r-meds' ? { ...r, subtasks: [...r.subtasks, { id: 'z', text: 'Zentrol', days: ['wednesday'] }] } : r)
+  const q = healthProfile({ ...data, recurring: rec, completions: { ...data.completions, '2026-12-08_r-meds': false },
+    dayNotes: { '2026-12-08_r-meds': { date: '2026-12-08', unavailable: true }, '2026-12-09_r-meds~z': { date: '2026-12-09', unavailable: true, unavailableReason: 'notWithMe' } } }, { from: '2026-12-04', to: '2026-12-10', now })
+  const [all, zen] = q.meds
+  assert.deepEqual([all.taken, all.skipped.length, all.unavailable.map(x => x.date), all.unanswered.length], [5, 0, ['2026-12-08'], 0])
+  assert.deepEqual([zen.title, zen.due, zen.taken, zen.skipped.length, zen.unavailable], ['Zentrol', 1, 0, 0, [{ date: '2026-12-09', reason: 'notWithMe' }]])
+  assert.equal(q.physical.some(c => c.with.some(w => w.kind === 'dose')), false)
+}
+
 // Meals: days you used Bloom. Breakfast on weekdays (Fri 4, Mon 7 – Thu 10);
 // lunch is planned every day, so the weekend counts too. Ticked by you on the 7th.
 assert.deepEqual(p.meals.map(m => [m.title, m.had, m.days, m.missedDates]), [

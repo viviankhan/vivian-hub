@@ -3,7 +3,8 @@
 // A daily 8:00 med with no answer: opening Bloom at 9:00 asks about
 // yesterday's dose, then today's. "Yes" ticks it; "No" → "Taking them now"
 // ticks it with the time; "No" → "Skip meds" marks it skipped without the
-// how-are-you sheet. Answered doses aren't asked again.
+// how-are-you sheet. Answered doses aren't asked again. Then a weekly dose kept
+// as a step, "Can't take it", and a dose taken days late. SHOT_DIR=dir keeps pictures.
 
 import { openView } from './insightsView.mjs'
 import { chromium } from 'playwright'
@@ -139,6 +140,189 @@ console.log('\n— ask me later —')
   ok('then leaves you be', !(await sheet(page).isVisible()))
   await page.clock.runFor(61 * 60 * 1000); await page.waitForTimeout(500)
   ok('and asks again an hour later', await sheet(page).isVisible())
+  await ctx.close()
+}
+
+// ── A weekly dose kept as a step, and "Can't take it" ─────────
+// "Zentrol" is invented. Nov 4 2026 is the open day; the medication starts then.
+const NOTIFY = () => {
+  window.__shown = []
+  const N = function (title) { window.__shown.push(title) }
+  N.permission = 'granted'; N.requestPermission = async () => 'granted'
+  window.Notification = N
+}
+async function weekly({ width = 390, ticks = {}, notes = {}, hour = 9, minute = 0, scale = 1, seed = {} } = {}) {
+  const ctx = await browser.newContext({ viewport:{ width, height:900 }, deviceScaleFactor: scale, permissions:['notifications'], serviceWorkers: 'block' })
+  await ctx.addInitScript(NOTIFY)
+  const page = await ctx.newPage(); page.on('pageerror', e => ok('no error on the page', false, e.message))
+  await page.clock.install({ time: new Date(2026, 10, 4, hour, minute) })
+  await page.goto(`http://localhost:4197${BASE}`, { waitUntil:'networkidle' })
+  await page.evaluate(({ ticks, notes, seed }) => {
+    const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+    set('commitments', []); set('commitment_meta', {}); set('recurring_exceptions', {})
+    set('recurring_tasks_v2', [{ id:'r-med', label:'08:00 — Morning meds', days:[], startDate:'2026-11-04' }])
+    set('recurring_meta', { 'r-med': { freq:'daily', durationMins: 5, subtasks: [{ id:'v', text:'Vitamin' }, { id:'z', text:'Zentrol', days:['wednesday'] }] } })
+    set('med_tasks', { 'r-med': true })
+    set('completions', ticks); set('day_notes', notes)
+    localStorage.setItem('vivian_notif_settings', JSON.stringify({ enabled: true }))
+    localStorage.setItem('bloom_default_alerts', JSON.stringify([5]))
+    for (const [k, v] of Object.entries(seed)) set(k, v)
+  }, { ticks, notes, seed })
+  await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1200)
+  return { ctx, page }
+}
+const ZEN = '2026-11-04_r-med~z'
+const cardText = (page) => page.getByTestId('med-due').innerText().catch(() => '')
+const asked = async (page) => /Zentrol/.test(await cardText(page))
+const zenNote = async (page) => (await read(page, 'day_notes'))?.[ZEN] || null
+const undo = async (page) => { await page.getByTestId('undo-toast').getByRole('button', { name: 'Undo', exact: true }).click(); await page.waitForTimeout(500) }
+const tap = async (page, id) => { await page.getByTestId(id).click(); await page.waitForTimeout(350) }
+const goTo = async (page, y, m, d, h = 9) => { await page.clock.setSystemTime(new Date(y, m, d, h, 0)); await reload(page) }
+// The first dose's own details, opened from a later day.
+const rowDetails = async (page) => { await page.locator('[data-task-row="r-med"]').first().getByText('Morning meds', { exact: true }).click(); await page.waitForTimeout(600) }
+const firstDetails = async (page) => { await page.locator('[data-daykey="2026-11-04"]').first().click(); await page.waitForTimeout(500); await rowDetails(page) }
+
+console.log('\n— a weekly dose that is a step —')
+{
+  const { ctx, page } = await weekly()
+  ok('the medication first, then the weekly dose', /Morning meds.*1 of 2/s.test(await cardText(page)), await cardText(page))
+  await tap(page, 'med-took'); await tap(page, 'dose-done')
+  let done = await read(page, 'completions')
+  ok('ticking the medication ticks its everyday step, not the weekly one', done['2026-11-04_r-med~v'] === true && !(ZEN in done), JSON.stringify(done))
+  ok('so the weekly one is asked about by itself', /Zentrol, planned today at 8:00/.test(await cardText(page)) && !/of 2/.test(await cardText(page)), await cardText(page))
+  await tap(page, 'med-took'); await tap(page, 'dose-earlier')
+  await page.getByTestId('dose-when').fill('2026-11-04T08:20'); await tap(page, 'dose-save')
+  ok('Taken is kept on the step, with its own time', (await read(page, 'completions'))[ZEN] === true && new Date((await zenNote(page)).takenAt).getTime() === new Date(2026, 10, 4, 8, 20).getTime())
+  ok('and nothing else is asked', !(await sheet(page).isVisible()))
+  await reload(page); await rowDetails(page)
+  ok('its details list both doses', /Morning meds: Taken · time not recorded/.test(await page.getByTestId('dose-taken').first().innerText()) && /Zentrol: Taken at 8:20 AM/.test(await page.getByTestId('dose-taken').nth(1).innerText()))
+  await ctx.close()
+}
+{
+  const { ctx, page } = await weekly({ ticks: { '2026-11-04_r-med': true } })
+  await tap(page, 'med-later')
+  ok('Not yet puts it away', !(await asked(page)))
+  await page.clock.runFor(61 * 60000); await page.waitForTimeout(400)
+  ok('it comes back once', await asked(page))
+  await tap(page, 'med-later'); await page.clock.runFor(3 * 60 * 60000); await page.waitForTimeout(400)
+  ok('and then not again', !(await asked(page)))
+  await ctx.close()
+}
+{
+  const { ctx, page } = await weekly({ ticks: { '2026-11-04_r-med': true } })
+  await tap(page, 'med-skip')
+  ok('Skipped is the step’s own', (await zenNote(page))?.skipped === true && !(await read(page, 'day_notes'))['2026-11-04_r-med'])
+  await undo(page)
+  ok('Undo takes the skip off and it is asked again', !(await zenNote(page)) && !(ZEN in await read(page, 'completions')) && await asked(page))
+  await ctx.close()
+}
+
+console.log('\n— can’t take it —')
+for (const width of [320, 390, 430]) {
+  const { ctx, page } = await weekly({ width, scale: 2, ticks: { '2026-11-04_r-med': true } })
+  const shot = (n) => process.env.SHOT_DIR ? page.screenshot({ path: `${process.env.SHOT_DIR}/${width}-${n}.png` }) : null
+  await page.waitForTimeout(400)
+  const boxes = await page.locator('[data-testid=med-due] button').evaluateAll(bs => bs.map(b => { const r = b.getBoundingClientRect(); return { w: r.width, h: r.height, over: b.scrollWidth > b.clientWidth + 1 } }))
+  ok(`${width}px: four answers, each at least 44px tall, none cut off`, boxes.length === 4 && boxes.every(b => b.h >= 44 && b.h < 50 && b.w >= 44 && !b.over), JSON.stringify(boxes))
+  ok(`${width}px: no reason is asked before it’s needed`, await page.getByTestId('dose-why-notWithMe').count() === 0)
+  await shot('1-due')
+  await tap(page, 'med-cant')
+  let n = await zenNote(page)
+  ok('saved at once, with no reason needed', n?.unavailable === true && !n.unavailableReason && !n.skipped && !n.takenAt, JSON.stringify(n))
+  ok('neither ticked nor un-ticked', !(ZEN in await read(page, 'completions')))
+  ok('and said once, plainly', /Zentrol is scheduled today; you recorded that you can’t take it\./.test(await page.getByTestId('med-cant-said').innerText()) && !(await sheet(page).isVisible()))
+  await shot('2-cant')
+  await tap(page, 'dose-why-notWithMe'); await page.waitForTimeout(4500)
+  ok('the reason is added', (await zenNote(page)).unavailableReason === 'notWithMe' && /you recorded that you don’t have it with you\./.test(await page.getByTestId('med-cant-said').innerText()))
+  ok('one line about who to ask', /If you’re unsure about this dose, ask your pharmacist or doctor\./.test(await page.getByTestId('med-cant-said').innerText()))
+  await shot('3-said')
+  ok(`${width}px: no sideways scroll`, await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+  await tap(page, 'med-cant-done')
+  ok('Done, and nothing is left', !(await page.getByTestId('med-cant-said').isVisible()) && !(await sheet(page).isVisible()))
+  await reload(page)
+  ok('not asked again', !(await sheet(page).isVisible()) && !(await page.getByTestId('med-cant-said').isVisible()))
+  await rowDetails(page); await page.getByTestId('dose-cant').scrollIntoViewIfNeeded()
+  ok('its details keep it in sight', /Zentrol is scheduled today; you recorded that you don’t have it with you\./.test(await page.getByTestId('dose-cant').innerText()) && await page.getByTestId('dose-why-notWithMe').getAttribute('aria-pressed') === 'true')
+  await shot('4-details')
+  await tap(page, 'dose-unanswer')
+  ok('one tap clears it', !(await zenNote(page)) && /Zentrol: No answer yet/.test(await page.getByTestId('dose-open').innerText()))
+  await shot('5-cleared')
+  await reload(page)
+  ok('and then it can be asked about again', await asked(page))
+  await ctx.close()
+}
+{
+  const { ctx, page } = await weekly({ ticks: { '2026-11-04_r-med': true } })
+  await tap(page, 'med-cant'); await undo(page)
+  ok('Undo right after: as if it was never said', !(await zenNote(page)) && await asked(page) && !(await page.getByTestId('med-cant-said').isVisible()))
+  await ctx.close()
+}
+
+console.log('\n— taken three days later —')
+{
+  const old = { '2026-10-30_r-med': { taskId:'r-med', date:'2026-10-30', title:'Morning meds', skipped:true, text:'old note', at:'2026-10-30T13:00:00.000Z', updatedAt:'2026-10-30T13:00:00.000Z' } }
+  const { ctx, page } = await weekly({ ticks: { '2026-11-04_r-med': true }, notes: old })
+  await tap(page, 'med-cant'); await tap(page, 'dose-why-notWithMe'); await tap(page, 'med-cant-done')
+  await goTo(page, 2026, 10, 7)
+  ok('three days on, still not asked about', !(await asked(page)))
+  await firstDetails(page)
+  ok('Wednesday’s dose still says why', /Zentrol was scheduled Wed, Nov 4; you recorded that you didn’t have it with you\./.test(await page.getByTestId('dose-cant').innerText()), await page.getByTestId('dose-cant').innerText())
+  await tap(page, 'dose-took'); await tap(page, 'dose-earlier'); await page.getByTestId('dose-when').fill('2026-11-07T07:30'); await tap(page, 'dose-save')
+  const n = await zenNote(page)
+  ok('it is Wednesday’s dose, with Saturday’s real time', (await read(page, 'completions'))[ZEN] === true && new Date(n.takenAt).getTime() === new Date(2026, 10, 7, 7, 30).getTime() && n.unavailable === false && n.unavailableReason === 'notWithMe', JSON.stringify(n))
+  ok('and the day is always shown', /Zentrol: Taken at 7:30 AM on Sat, Nov 7/.test((await page.getByTestId('dose-taken').allInnerTexts()).join('\n')))
+  ok('no other day got a dose', Object.keys(await read(page, 'completions')).filter(k => k.endsWith('~z')).join() === ZEN)
+  ok('old notes are exactly as they were', JSON.stringify((await read(page, 'day_notes'))['2026-10-30_r-med']) === JSON.stringify(old['2026-10-30_r-med']))
+  await goTo(page, 2026, 10, 11)
+  ok('next Wednesday’s dose keeps its day', (await read(page, 'recurring_meta'))['r-med'].subtasks[1].days.join() === 'wednesday')
+  await ctx.close()
+}
+
+console.log('\n— still open when the next one is due —')
+{
+  const { ctx, page } = await weekly({ ticks: { '2026-11-04_r-med': true, '2026-11-10_r-med': true, '2026-11-11_r-med': true } })
+  await tap(page, 'med-cant'); await tap(page, 'med-cant-done')
+  await goTo(page, 2026, 10, 11)
+  ok('only the one due now is asked about', /Zentrol, planned today at 8:00/.test(await cardText(page)) && !/1 of/.test(await cardText(page)), await cardText(page))
+  ok('nothing on screen says to catch up, double or move it', !/catch up|double|both|make up|instead/i.test(await page.locator('.med-due').innerText()))
+  await firstDetails(page)
+  await tap(page, 'dose-took'); await tap(page, 'dose-now')
+  ok('the older one can still be recorded, on its own day', (await read(page, 'completions'))[ZEN] === true && !('2026-11-11_r-med~z' in await read(page, 'completions')))
+  await undo(page)
+  const n = await zenNote(page)
+  ok('Undo leaves it open again', (await read(page, 'completions'))[ZEN] !== true && n?.unavailable === true && !n.takenAt && await page.getByTestId('dose-cant').isVisible(), JSON.stringify(n))
+  await ctx.close()
+}
+
+console.log('\n— the whole medication, reminders, and what counts it —')
+{
+  const { ctx, page } = await weekly({ hour: 7, minute: 50 })
+  await page.clock.runFor(45 * 60000); await page.waitForTimeout(400)
+  const shown = await page.evaluate(() => window.__shown)
+  ok('control: with no answer it reminds, then asks', shown.some(t => /Morning meds in 5 min/.test(t)) && shown.some(t => /Did you take Morning meds\?/.test(t)), JSON.stringify(shown))
+  await ctx.close()
+}
+{
+  const { ctx, page } = await weekly({ hour: 7, minute: 50 })
+  await rowDetails(page); await page.getByTestId('dose-cant-take').first().click(); await page.waitForTimeout(400)
+  ok('it can be said before it’s due, in the details', (await read(page, 'day_notes'))['2026-11-04_r-med']?.unavailable === true)
+  await reload(page); await page.clock.runFor(45 * 60000); await page.waitForTimeout(400)
+  const shown = await page.evaluate(() => window.__shown)
+  ok('then neither reminder comes', !shown.some(t => /Morning meds/.test(t)), JSON.stringify(shown))
+  const row = page.locator('[data-task-row="r-med"]').first()
+  ok('it stays on the day, marked, not overdue', /Can’t take it/i.test(await row.innerText()) && !/overdue|didn’t get to it/i.test(await row.innerText()), await row.innerText())
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/390-6-day.png` })
+  await row.getByTestId('task-check').click(); await page.waitForTimeout(500)
+  ok('ticking it is an answer too', (await read(page, 'completions'))['2026-11-04_r-med'] === true && !(await read(page, 'day_notes'))['2026-11-04_r-med']?.unavailable)
+  await undo(page)
+  ok('and Undo goes back to can’t take it', (await read(page, 'day_notes'))['2026-11-04_r-med']?.unavailable === true && !(await page.getByTestId('med-unticked').isVisible()))
+  await ctx.close()
+}
+{
+  const { ctx, page } = await weekly({ ticks: { '2026-11-04_r-med': true, [ZEN]: true } })
+  await page.locator('[data-task-row="r-med"]').first().getByTestId('task-check').click(); await page.waitForTimeout(500)
+  await tap(page, 'med-unticked-cant')
+  ok('un-ticked: “Can’t take it” is there too, and says the same', /Morning meds is scheduled today; you recorded that you can’t take it\./.test(await page.getByTestId('med-cant-said').innerText()) && await page.locator('.med-due').count() === 1)
   await ctx.close()
 }
 

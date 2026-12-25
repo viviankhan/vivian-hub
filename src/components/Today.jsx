@@ -74,6 +74,7 @@ import Journal from './Journal.jsx'
 import { useLifelogVersion } from './DayNote.jsx'
 import { isMedSync, setDayNote, snapshot as lifelogSnapshot } from '../lib/lifelog.js'
 import { noteKey } from '../lib/lifelogPure.js'
+import { doseAnswer } from '../lib/doseRecords.js'
 import { notDoneState, notDoneLabel, saidDidntHappen } from '../lib/notDone.js'
 import { saveTaskToSaved } from '../lib/savedTasks.js'
 import { visibleBlockParts, BLOCK_PARTS_UI_ENABLED, partOccId, parsePartOccId, layoutParts, partFromTask, editBlockParts, addPartTo, movePartIn, setPartMins, loadBlockParts, blockPartsSnapshot, BLOCK_PARTS_EVENT } from '../lib/blockParts.js'
@@ -2803,13 +2804,15 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
   // for the task; it temporarily suppresses clock-based completion.
   // Ticked, or marked as not happening: either way the day's plan is settled
   // for it, so nothing slides it or offers to start it.
-  const settled = (task) => effectiveDone(task) || markedNotDone(task)
+  const doseOf = (task) => (task && isMedSync(task.id) ? { answer: doseAnswer({ done: effectiveDone(task), note: notDoneNote(task) }) } : null)
+  const doseClosed = (task) => ['skipped', 'unavailable'].includes(doseOf(task)?.answer)
+  const settled = (task) => effectiveDone(task) || markedNotDone(task) || doseClosed(task)
   const notDoneOf = (task) => notDoneState({
     marked: markedNotDone(task), didntHappen: saidDidntHappen(notDoneNote(task)), done: effectiveDone(task),
     timed: task._mins != null, block: !!(task.isBlock || task.isBlockBand || task._placeholder),
     openTimer: !!task.openEndedTimer && task.openEndedTimer.endAt == null,
     pastDay: isPastDay, today: isToday,
-    endMins: task._mins == null ? null : (task._lastEnd ?? (task._mins + (task._dur || 0))), now, hasRecord: hasCompletionRecord(task),
+    endMins: task._mins == null ? null : (task._lastEnd ?? (task._mins + (task._dur || 0))), now, hasRecord: hasCompletionRecord(task), dose: doseOf(task),
   })
   const canMarkNotDone = (task) => !!task && (isToday || isPastDay) && task._mins != null
     && !(task.isBlock || task.isBlockBand || task._placeholder || task._slot)
@@ -2839,7 +2842,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
 
   function getStatus(task) {
     if (effectiveDone(task)) return 'past'
-    if (markedNotDone(task)) return 'missed'
+    if (markedNotDone(task) || doseClosed(task)) return 'missed'   // answered: not overdue, not next
     // On any day other than today there's no "now" — nothing is current/overdue.
     if (!isToday) return task._mins===null ? 'anytime' : 'upcoming'
     if (task._mins===null) return 'anytime'

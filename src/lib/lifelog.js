@@ -29,7 +29,7 @@ export const LIFELOG_EVENT = 'bloom-lifelog'
 // ── Pure ───────────────────────────────────────────────────────
 
 export { noteKey, MED_ALERT_RE, isMedAlert, medAlerts } from './lifelogPure.js'
-import { noteKey } from './lifelogPure.js'
+import { noteKey, oneAnswer } from './lifelogPure.js'
 
 // ── Synced blobs ───────────────────────────────────────────────
 
@@ -87,6 +87,8 @@ export async function getDayNote(date, taskId) {
 }
 // Merge `patch` ({ text?, photos?, mood?, skipped?, notDone?, didntHappen? }) into one day's note.
 // `notDone` is "I didn't get to it", and with `didntHappen` "It didn't happen" (lib/notDone.js).
+// A dose keeps one answer: `takenAt`, `skipped`, or `unavailable` (you couldn't
+// take it, with `unavailableReason` 'notWithMe' or 'other' if you gave one).
 // `meta` ({ title, time, durationMins }) records what the task was that day, so
 // the note still reads right if the task is renamed or deleted later.
 export async function setDayNote(date, taskId, patch, meta = {}) {
@@ -94,10 +96,10 @@ export async function setDayNote(date, taskId, patch, meta = {}) {
   const key = noteKey(date, taskId)
   const prev = all[key] || {}
   const now = new Date().toISOString()
-  const next = { ...prev, ...patch, taskId, date, updatedAt: now }
+  const next = { ...prev, ...oneAnswer(prev, patch), taskId, date, updatedAt: now }
   if (!prev.at) { next.at = now; const p = placeNow(); if (p) next.place = p }
   for (const k of ['title', 'time', 'durationMins']) if (meta[k] != null && meta[k] !== '') next[k] = meta[k]
-  const empty = !(next.text || '').trim() && !(next.photos || []).length && !next.mood && !next.skipped && !next.takenAt && !next.notDone
+  const empty = !(next.text || '').trim() && !(next.photos || []).length && !next.mood && !next.skipped && !next.takenAt && !next.unavailable && !next.unavailableReason && !next.notDone
   const copy = { ...all }
   if (empty) delete copy[key]; else copy[key] = next
   await save('dayNotes', copy)

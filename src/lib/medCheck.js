@@ -2,7 +2,8 @@
 // ─────────────────────────────────────────────────────────────
 // A dose you haven't checked off isn't assumed taken. Once its time has gone
 // by (plus a little grace), Bloom asks. Taken ticks it, and you can add when
-// (lib/doseTime.js); Skipped marks it skipped. Yesterday's unanswered doses are asked about too, so a night you
+// (lib/doseTime.js); Skipped marks it skipped; Can't take it leaves it open
+// and stops the asking. Yesterday's unanswered doses are asked about too, so a night you
 // forgot doesn't quietly count either way; older days are left alone.
 //
 // Pure: tested in tests/medCheck.test.mjs.
@@ -22,9 +23,15 @@ const toMs = (date, time) => {
 
 // doses: [{ id, title, date, time ('HH:MM' or null) }] — med occurrences for
 //        yesterday and today.
-// answered(date, id) → true when the dose has a taken/skipped record.
+// answered(date, id) → true when you said something about the dose: taken,
+//        skipped or couldn't take it (lib/doseRecords.js).
 // snoozed: { 'date_id': untilMs } — "ask me later".
 // Returns the doses to ask about, oldest first.
+
+// How long "Not yet" waits: an hour. A weekly dose whose task is already
+// ticked comes back once, then not again.
+export const askAgainAt = (dose, askedBefore, now = Date.now()) => dose?.taskTicked && askedBefore ? Number.MAX_SAFE_INTEGER : now + 60 * 60000
+
 export function pendingMedChecks({ doses = [], answered = () => false, snoozed = {}, now = Date.now(), graceMin = MED_CHECK_GRACE_MIN }) {
   const today = dayKey(now)
   const yesterday = dayKey(new Date(now).setHours(12) - 86400000)

@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 
 process.env.TZ = 'America/Chicago'
 const REPO = fileURLToPath(new URL('..', import.meta.url))
-const { pendingMedChecks } = await import(resolve(REPO, 'src/lib/medCheck.js'))
+const { pendingMedChecks, askAgainAt } = await import(resolve(REPO, 'src/lib/medCheck.js'))
 
 let pass = 0, fail = 0
 const eq = (name, got, want) => {
@@ -35,6 +35,9 @@ const answered = (date, id) => date === '2026-11-06' && id === 'r-am'
 eq('an answer (taken or skipped) stops the question', ids(pendingMedChecks({ doses: doses('2026-11-06'), answered, now: ms('2026-11-06T21:00') })), ['2026-11-06 r-pm'])
 eq('ask me later, for a while', ids(pendingMedChecks({ doses: doses('2026-11-06'), snoozed: { '2026-11-06_r-am': ms('2026-11-06T10:00') }, now: ms('2026-11-06T09:00') })), [])
 eq('then again', ids(pendingMedChecks({ doses: doses('2026-11-06'), snoozed: { '2026-11-06_r-am': ms('2026-11-06T10:00') }, now: ms('2026-11-06T10:01') })), ['2026-11-06 r-am'])
+
+eq('Not yet waits an hour, every time', [askAgainAt({}, true, 0), askAgainAt({ taskTicked: true }, false, 0)], [3600000, 3600000])
+eq('a dose whose task is ticked isn’t asked a third time', askAgainAt({ taskTicked: true }, true, 0), Number.MAX_SAFE_INTEGER)
 
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

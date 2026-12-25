@@ -107,11 +107,13 @@ import { startBloomUse, pullBloomUse, bloomUseNow, BLOOM_USE_EVENT } from './lib
 import { bloomAppSessions } from './lib/bloomUsePure.js'
 import { getSavedPlaces, getRecentPlaces, onSavedPlaces } from './lib/places.js'
 import { startVisitTracking, setExtraPlaces, setCheckinStops, getVisits, VISITS_EVENT } from './lib/visits.js'
-import { loadLifelog, isMedSync, setDayNote, getDayNote, snapshot as lifelogSnapshot } from './lib/lifelog.js'
-import { noteKey } from './lib/lifelogPure.js'
+import { LIFELOG_EVENT, loadLifelog, isMedSync, setDayNote, getDayNote, snapshot as lifelogSnapshot } from './lib/lifelog.js'
+import { noteKey, doseMarks } from './lib/lifelogPure.js'
+import { doseRecords, doseAnswer, doseId, ownDoseSteps } from './lib/doseRecords.js'
 import { saidDidntHappen } from './lib/notDone.js'
 import { MedSkipSheet, MedDue, announceMedSkip } from './components/MedCare.jsx'
-import { pendingMedChecks, dayKey } from './lib/medCheck.js'
+import { pendingMedChecks, dayKey, askAgainAt } from './lib/medCheck.js'
+import { DOSE_ANSWER_EVENT } from './components/DoseCant.jsx'
 import { reviewLocatedTasks, lineUp, suggestTaskPlaces, DEFAULT_TASK_MINS } from './lib/locationCheck.js'
 import { loadInbox, inboxSnapshot, addToInbox, removeFromInbox, decide, INBOX_EVENT } from './lib/inbox.js'
 import { activeFocusPause, finalInsightEnd, observedInsightEnd, insightAutoBands, temporaryInsightExclusions } from './lib/insightSchedule.js'
@@ -1455,7 +1457,10 @@ export default function App() {
           ? { place: o.location, notBefore: o.location.notBefore || null } : null
         // An arrival-reminded med isn't followed up at a fixed time: when it's
         // due depends on when you got there.
-        const medCheck = !arrive && isMedSync(o.id) && !(`${key}_${o.id}` in completions)
+        // One you can't take gets no reminders until you change that.
+        const answer = isMedSync(o.id) ? doseAnswer({ done: completions[`${key}_${o.id}`], note: lifelogSnapshot().dayNotes[noteKey(key, o.id)] }) : null
+        if (answer === 'unavailable') continue
+        const medCheck = !arrive && isMedSync(o.id) && !answer
         out.push({ id: `rec:${o.id}@${key}`, leadId: o.id, date: key, time, text: o.title || o.text || 'Task', medCheck, arrive })
       }
     }
@@ -1477,16 +1482,14 @@ export default function App() {
   const pendingMeds = useMemo(() => {
     if (loading) return []
     const enriched = recurringTaskRows.map(t => ({ ...t, ...(recurringMeta[t.id] || {}) }))
-    const doses = []
-    for (const date of [dayKey(medNow - 86400000), dayKey(medNow)]) {
-      for (const o of recurringOccurrencesForDate(enriched, date, scheduleExceptions)) {
-        if (o.block || !isMedSync(o.id)) continue
-        // A dose reminded on arrival has no fixed moment to follow up on, so an
-        // unanswered one is asked about the next day.
-        doses.push({ id: o.id, title: o.title || o.text || 'Meds', date, time: o.location?.remindOnArrival ? null : (o._time || null), cat: o.cat })
-      }
-    }
-    return pendingMedChecks({ doses, answered: (date, id) => `${date}_${id}` in completions, snoozed: medSnooze, now: medNow })
+    // A weekly dose kept as a step is asked about by itself. One reminded on
+    // arrival has no fixed moment to follow up on, so it is asked about the
+    // next day (lib/doseRecords.js gives it no time).
+    const { medIds, dayNotes } = lifelogSnapshot()
+    const doses = doseRecords({ recurring: enriched, exceptions: scheduleExceptions, completions, dayNotes, medIds, from: dayKey(new Date(medNow).setHours(12) - 86400000), to: dayKey(medNow), now: medNow })
+      .map(d => ({ ...d, id: doseId(d.taskId, d.stepId), cat: enriched.find(t => t.id === d.taskId)?.cat }))
+    const answered = new Set(doses.filter(d => !['unanswered', 'notYet'].includes(d.status)).map(d => d.key))
+    return pendingMedChecks({ doses, answered: (date, id) => answered.has(`${date}_${id}`), snoozed: medSnooze, now: medNow })
   }, [loading, recurringTaskRows, recurringMeta, scheduleExceptions, completions, medSnooze, medNow, lifelogVer])
 
   // ── Where you are vs. what you planned ───────────────────────
@@ -1592,7 +1595,7 @@ export default function App() {
       const insightEnd = forInsights ? finalInsightEnd({ ...c, extraSlots:m.extraSlots }, { startMs, at, timerEnd:timer?.endAt ?? stepEnd }) : null
       out.push({ key: `${date}_${c.id}`, id: c.id, kind: 'commitment', date, title: c.text || 'Task', cat: c.cat || '', catName: catName(c.cat), icon: m.icon || catIcon(c.cat),
         block: !!m.block, cut: cut(c.id, !!part), removed: removed.has(c.id),
-        canceled: note(c.id)?.skipped === true, createdMs: Date.parse(c.createdAt),
+        canceled: note(c.id)?.skipped === true || (isMedSync(c.id) && note(c.id)?.unavailable === true), createdMs: Date.parse(c.createdAt),
         endKnown: insightEnd?.endKnown, pausedFocus: paused(c.id),
         explicitCompletion: c.done === true || completions[c.id] === true,
         place: Number.isFinite(m.location?.lat) ? m.location : null,
@@ -1645,6 +1648,7 @@ export default function App() {
     for (const c of commitments) if (c.date === date && !c.time && !parts[c.id] && !commitmentMeta[c.id]?.block && !c.done && !completions[c.id]) n++
     for (const o of recurringOccurrencesForDate(recurringTasksEnriched, date, scheduleExceptions)) {
       if (o._time || o.block || removed.has(o.id) || completions[`${date}_${o.id}`]) continue
+      if (isMedSync(o.id) && doseAnswer({ note: lifelogSnapshot().dayNotes[noteKey(date, o.id)] })) continue
       n++
     }
     return n
@@ -1652,9 +1656,10 @@ export default function App() {
   const locReview = useMemo(() => {
     if (loading || !placeEventsRead) return []
     const tasks = [dayKey(medNow - 86400000), dayKey(medNow)].flatMap(locatedTasksOn)
-    // One already marked "Didn't get to it" has its answer.
+    // One already marked "Didn't get to it" has its answer. Where you were says
+    // nothing about a dose, so it never moves one.
     const dayNotes = lifelogSnapshot().dayNotes || {}
-    return reviewLocatedTasks(tasks.filter(t => !dayNotes[noteKey(t.date, t.id)]?.notDone), locEvidence, { now: medNow, decided: k => k in inbox.decided })
+    return reviewLocatedTasks(tasks.filter(t => !isMedSync(t.id) && !dayNotes[noteKey(t.date, t.id)]?.notDone), locEvidence, { now: medNow, decided: k => k in inbox.decided })
   }, [loading, placeEventsRead, locatedTasksOn, locEvidence, medNow, inbox, lifelogVer])   // eslint-disable-line react-hooks/exhaustive-deps
   const [askSnooze, setAskSnooze] = useState({})
   const pendingAsks = locReview.filter(t => t.action === 'ask' && !(askSnooze[t.key] > medNow))
@@ -3144,8 +3149,12 @@ export default function App() {
   // same per-day keys the timeline writes, `${date}_${id}~${subId}`), and only
   // the ones that apply on that weekday. Unchecking the task leaves them be.
   // Returns how to open again exactly the steps this ticked, for its Undo.
+  // Except a weekly dose inside a medication: it is its own dose, and ticking
+  // the medication doesn't say you took it (lib/doseRecords.js).
   const recurringMetaRef = useRef({})
   useEffect(() => { recurringMetaRef.current = recurringMeta }, [recurringMeta])
+  const recurringRowsRef = useRef([])
+  useEffect(() => { recurringRowsRef.current = recurringTaskRows }, [recurringTaskRows])
   const checkOffSubtasks = useCallback((id, date) => {
     const meta = commitmentMetaRef.current[id]
     if (!date && Array.isArray(meta?.subtasks) && meta.subtasks.some(s => !s.done)) {
@@ -3163,7 +3172,8 @@ export default function App() {
     // A part inside a block (lib/blockParts.js) keeps its steps in the block's list.
     const subs = date ? (recurringMetaRef.current[id]?.subtasks || partForOccId(blockPartsSnapshot(), id)?.subtasks) : null
     if (!Array.isArray(subs) || !subs.length) return null
-    const keys = subs.filter(s => stepOnDay(s, date))
+    const own = isMedSync(id) ? new Set(ownDoseSteps({ ...recurringRowsRef.current.find(t => t.id === id), ...recurringMetaRef.current[id] }).map(s => s.id)) : null
+    const keys = subs.filter(s => stepOnDay(s, date) && !own?.has(s.id))
       .map(s => `${date}_${id}~${s.id}`)
       .filter(k => !completionsRef.current[k])
     if (!keys.length) return null
@@ -3233,15 +3243,17 @@ export default function App() {
       if (cheer) setInboxCheerShown({ ...cheer, key: Date.now() })
     }
 
-    // Un-ticking a dose takes its time off with it; Undo puts both back.
+    // A tick or un-tick of a dose (a medication, or a step of one) replaces
+    // what you'd said about it; Undo puts that back too.
     let doseWas = null
+    const isDose = isMedSync(id) || isMedSync(String(id).split('~')[0])
     // The steps this tick ticks (below), so Undo can open those and no others.
     let takenBack = false, reopenSteps = null
     pushUndo(opts.note || (nowDone ? 'checked off' : 'unchecked') + ' “' + (label || 'task') + '”', () => {
       takenBack = true
-      syncToggle(id, label, tag, date, !!currentDone, { keepSteps: true })
+      syncToggle(id, label, tag, date, !!currentDone, { keepSteps: true, quiet: isDose, keepMarks: !!doseWas })
       reopenSteps?.()
-      if (doseWas) setDayNote(doseWas.date, id, { takenAt: doseWas.at, skipped: false }).catch(() => {})
+      if (doseWas) setDayNote(doseWas.date, id, doseWas.marks).catch(() => {})
     }, { sentence: !!opts.note })
 
     // An event from a subscribed calendar that has been added to the schedule
@@ -3272,6 +3284,7 @@ export default function App() {
       // An explicit tap is kept even when it's an un-tick, so a task that
       // auto-completes (a medication) stays un-ticked after a reload.
       await setCompletion(storageKey, nowDone, { keep: true })
+      if (isDose) window.dispatchEvent(new Event(LIFELOG_EVENT))   // its open details read the tick again
       if (date && !String(id).includes('~')) window.dispatchEvent(new CustomEvent('bloom-repeat-check-saved', { detail:id }))
       for (const k of twins) await setCompletion(k, nowDone, { keep: true })
     } catch (e) { reportSaveError(e) }
@@ -3285,22 +3298,25 @@ export default function App() {
     }
 
     // A medication gets extra care: un-ticking it asks how you're doing (and
-    // files that as the day's note); ticking it again clears the "skipped".
-    if (isMedSync(id)) {
+    // files that as the day's note); ticking it again clears the "skipped" or
+    // "can't take it", and keeps why it was late.
+    if (isDose) {
       const d0 = new Date()
       const medDate = date || commitments.find(c => c.id === id)?.date
         || `${d0.getFullYear()}-${String(d0.getMonth()+1).padStart(2,'0')}-${String(d0.getDate()).padStart(2,'0')}`
-      if (!nowDone) getDayNote(medDate, id).then(n => {
-        if (!n?.takenAt) return
-        doseWas = { date: medDate, at: n.takenAt }
-        return setDayNote(medDate, id, { takenAt: null })
+      if (!opts.keepMarks) getDayNote(medDate, id).then(n => {
+        const marks = doseMarks(n)
+        if (!Object.values(marks).some(Boolean)) return
+        doseWas = { date: medDate, marks }
+        return setDayNote(medDate, id, nowDone ? { skipped: false, unavailable: false } : { takenAt: null, unavailable: false, unavailableReason: null })
       }).catch(() => {})
-      if (!nowDone && !opts.quiet) {
+      if (!nowDone && !opts.quiet && isMedSync(id)) {
+        laterMedCheck({ id, date: medDate })   // the line below asks now, so the card waits
         const time = commitments.find(c => c.id === id)?.time || splitTimePrefix(label).time
         const pastAt = time ? Date.parse(`${medDate}T${time}`) : NaN
         announceMedSkip({ taskId: id, date: medDate, aboutAt: pastAt <= Date.now() ? pastAt : undefined,
           title: String(label || '').replace(/^\d{1,2}:\d{2}\s*[AP]M\s*—\s*/i, '') })
-      } else if (nowDone) getDayNote(medDate, id).then(n => { if (n?.skipped) setDayNote(medDate, id, { skipped: false }) }).catch(() => {})
+      }
     }
 
     if (nowDone) {
@@ -3355,16 +3371,37 @@ export default function App() {
   }, [completions, updateCommitment, syncToggle])
 
   // Answers from the medication card (MedDue). "took" ticks the dose and says
-  // nothing about when; "skip" marks it skipped (quietly: you already said so).
+  // nothing about when; "skip" marks it skipped (quietly: you already said so);
+  // "cant" says you couldn't take it, and leaves it open; "reason" says why;
+  // "clear" takes the answer off, so it can be asked about again. The dose's
+  // own details (DayNote.jsx) send the same answers. The plan never changes.
   // timeDose keeps the time you gave for it, and only that (lib/doseTime.js).
-  const answerMedCheck = useCallback((dose, answer) => {
-    if (answer === 'skip') {
-      syncToggle(dose.id, dose.title, dose.cat, dose.date, false, { quiet: true })
-      setDayNote(dose.date, dose.id, { skipped: true, takenAt: null }, { title: dose.title }).catch(() => {})
-      return
+  const answerMedCheck = useCallback((dose, answer, reason) => {
+    const { id, date, title } = dose, oneOff = commitmentsRef.current.find(c => c.id === id)
+    const cat = dose.cat ?? oneOff?.cat ?? recurringRowsRef.current.find(t => t.id === String(id).split('~')[0])?.cat ?? ''
+    if (answer === 'took') { syncToggle(id, title, cat, oneOff ? null : date, true); return }
+    if (answer === 'reason') { setDayNote(date, id, { unavailableReason: reason || null }, { title }).catch(reportSaveError); return }
+    const key = oneOff ? id : `${date}_${id}`, was = completionsRef.current[key], marks = doseMarks(lifelogSnapshot().dayNotes[noteKey(date, id)])
+    const tick = (v) => {
+      setCompletions_(prev => { const next = { ...prev }; if (v === undefined) delete next[key]; else next[key] = v; return next })
+      setCompletion(key, v === true, { keep: v !== undefined }).then(() => window.dispatchEvent(new Event(LIFELOG_EVENT))).catch(reportSaveError)
     }
-    syncToggle(dose.id, dose.title, dose.cat, dose.date, true)
-  }, [syncToggle])
+    const next = answer === 'skip' ? { skipped: true, takenAt: null } : answer === 'cant' ? { unavailable: true, unavailableReason: null } : { skipped: false, unavailable: false, unavailableReason: null }
+    asOneUndo(() => {
+      pushUndo(answer === 'skip' ? `Skipped ${title}.` : answer === 'cant' ? `Can’t take ${title}.` : `Cleared the answer for ${title}.`, () => {
+        if (was !== true && was !== completionsRef.current[key]) tick(was)
+        setDayNote(date, id, marks, { title }).catch(reportSaveError)
+      }, { sentence: true })
+      if (was === true || oneOff?.done) syncToggle(id, title, cat, oneOff ? null : date, false, { quiet: true, keepMarks: true })
+      else if (answer === 'skip') tick(false)
+    })
+    setDayNote(date, id, next, { title }).catch(reportSaveError)
+  }, [syncToggle, asOneUndo, pushUndo])
+  useEffect(() => {
+    const h = (e) => answerMedCheck(e.detail.dose, e.detail.answer, e.detail.reason)
+    window.addEventListener(DOSE_ANSWER_EVENT, h)
+    return () => window.removeEventListener(DOSE_ANSWER_EVENT, h)
+  }, [answerMedCheck])
   const timeDose = useCallback((dose, at) => setDayNote(dose.date, dose.id, { takenAt: at, skipped: false }, { title: dose.title }), [])
   // ── The inbox (located tasks that didn't happen there) ───────
   const fmt12 = (hhmm) => { if (!hhmm) return ''; const [h, m] = hhmm.split(':').map(Number); return new Date(2000, 0, 1, h, m).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) }
@@ -3516,9 +3553,9 @@ export default function App() {
 
   const laterMedCheck = useCallback((dose) => {
     setMedSnooze(prev => {
-      const now = Date.now()
-      const next = Object.fromEntries(Object.entries(prev).filter(([, until]) => until > now))
-      next[`${dose.date}_${dose.id}`] = now + 60 * 60000
+      const now = Date.now(), key = `${dose.date}_${dose.id}`, yesterday = dayKey(new Date(now).setHours(12) - 86400000)
+      const next = Object.fromEntries(Object.entries(prev).filter(([k]) => k.slice(0, 10) >= yesterday))
+      next[key] = askAgainAt(dose, key in prev, now)
       try { localStorage.setItem('bloom_med_snooze', JSON.stringify(next)) } catch {}
       return next
     })
@@ -3696,7 +3733,7 @@ export default function App() {
 
       <main className="content">
         <MedDue pending={pendingMeds} isTaken={d => completions[`${d.date}_${d.id}`] === true} onTime={timeDose} onAnswer={answerMedCheck} onLater={laterMedCheck} />
-        <MedSkipSheet checkInProps={mindWatch.checkInProps} saveCheckIn={mindWatch.saveCheckIn} />
+        <MedSkipSheet onAnswer={answerMedCheck} checkInProps={mindWatch.checkInProps} saveCheckIn={mindWatch.saveCheckIn} />
         <SongPrefs.Provider value={mindWatch.songPrefs || null}>
         {tab==='today' && <ScreenGuard name="today"><Today       {...sharedProps} offers={quietOffers} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment} usualLeaveMins={usualLeave} scheduledOn={scheduledOn} onLogFood={mindWatch.openFood}
           appUse={appUse} plays={mindWatch.plays} bedtime={mindWatch.bedtime} sleepPlan={mindWatch.sleepPlan} nights={mindWatch.nights} sleepBadges={mindWatch.badges} sleepNeedHours={mindWatch.sleepNeedHours} lateFacts={mindWatch.lateFacts}

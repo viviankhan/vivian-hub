@@ -12,8 +12,10 @@ import { getDayNote, setDayNote, LIFELOG_EVENT } from '../lib/lifelog.js'
 import { MOODS } from '../lib/wellness.js'
 import { PhotoAttacher } from './PhotoAttach.jsx'
 import DoseTime from './DoseTime.jsx'
+import DoseCant, { sendDoseAnswer } from './DoseCant.jsx'
 import { doseLabel } from '../lib/doseTime.js'
-import { getCompletions } from '../lib/storage.js'
+import { doseRecords, doseAnswer, doseId } from '../lib/doseRecords.js'
+import { getCompletions, getRecurringTasks, getRecurringMeta } from '../lib/storage.js'
 
 function prettyDay(date) {
   const d = new Date(date + 'T12:00:00')
@@ -63,7 +65,7 @@ export default function DayNote({ date, taskId, title = '', time = '', durationM
 
   if (!date || !taskId) return null
   return (<>
-    {isMed && <DoseTaken date={date} taskId={taskId} meta={meta} />}
+    {isMed && <Doses date={date} taskId={taskId} meta={meta} />}
     <div data-testid="day-note" style={{ marginTop:10, paddingTop:10, borderTop:'1px solid #F1EDF2' }}>
       <div style={{ display:'flex', justifyContent:'space-between', alignItems:'baseline', gap:8 }}>
         <div style={{ fontSize:12, fontWeight:700, letterSpacing:.3, color:'var(--muted)', textTransform:'uppercase' }}>
@@ -90,30 +92,61 @@ export default function DayNote({ date, taskId, title = '', time = '', durationM
   </>)
 }
 
-// A medication's own line in its details: the time you gave, or that there
-// isn't one. It can be added, changed or taken off here any day later.
-function DoseTaken({ date, taskId, meta }) {
-  useLifelogVersion()
-  const [done, setDone] = useState(false)
-  const [note, setNote] = useState(null)
-  const [editing, setEditing] = useState(false)
-  const [error, setError] = useState('')
+// A medication's own lines in its details: one for the medication, and one for
+// each step that is a dose of its own that day (a weekly one, say).
+function Doses({ date, taskId, meta }) {
+  const v = useLifelogVersion()
+  const [doses, setDoses] = useState([])
   useEffect(() => {
     let live = true
-    Promise.all([getCompletions(), getDayNote(date, taskId)]).then(([ticks, n]) => { if (live) { setDone((ticks?.[`${date}_${taskId}`] ?? ticks?.[taskId]) === true); setNote(n) } }).catch(() => {})
+    const load = async () => {
+      const [rows, more, ticks] = await Promise.all([getRecurringTasks(), getRecurringMeta(), getCompletions()])
+      const row = (rows || []).find(r => r.id === taskId)
+      const found = row ? doseRecords({ recurring: [{ ...row, ...(more || {})[taskId] }], medIds: { [taskId]: true }, from: date, to: date }).map(d => ({ id: doseId(d.taskId, d.stepId), stepId: d.stepId, title: d.title, date })) : []
+      const list = found.length ? found : [{ id: taskId, stepId: null, date }]
+      const notes = await Promise.all(list.map(d => getDayNote(date, d.id)))
+      if (live) setDoses(list.map((d, i) => ({ ...d, title: d.stepId ? d.title : meta.title || d.title, note: notes[i], done: (ticks?.[`${date}_${d.id}`] ?? (d.stepId ? false : ticks?.[taskId])) === true })))
+    }
+    load().catch(() => {})
     return () => { live = false }
-  }, [date, taskId])
-  const label = doseLabel({ done, note, date })
-  if (!label) return null
-  const save = (at) => { setError(''); setDayNote(date, taskId, { takenAt: at }, meta).then(n => { setNote(n); setEditing(false) }).catch(() => setError('Couldn’t save that. Try again.')) }
-  return (
+  }, [date, taskId, v])   // eslint-disable-line react-hooks/exhaustive-deps
+  return doses.map(d => <DoseLine key={`${date}_${d.id}`} dose={d} named={doses.length > 1} meta={d.stepId ? { title: d.title } : meta} />)
+}
+
+// What is recorded for one dose, and the way to change it, any day later. A
+// dose you couldn't take can be marked taken here, at its real time; it stays
+// this day's dose, and the days after it don't move.
+function DoseLine({ dose, named, meta }) {
+  const { id, date, note, done } = dose
+  const [editing, setEditing] = useState(false)
+  const [error, setError] = useState('')
+  const answer = doseAnswer({ done, note }), label = doseLabel({ done, note, date }), name = named ? <strong>{dose.title}: </strong> : null
+  const save = (at) => { setError(''); setDayNote(date, id, { takenAt: at }, meta).then(() => setEditing(false)).catch(() => setError('Couldn’t save that. Try again.')) }
+  const say = (what, reason) => sendDoseAnswer({ id, date, title: dose.title || 'Your medication' }, what, reason)
+  const took = () => { say('took'); setEditing(true) }
+  const back = <>
+    <button type="button" data-testid="dose-took" onClick={took}>I took it</button>
+    <button type="button" data-testid="dose-unanswer" onClick={() => say('clear')}>Clear answer</button>
+  </>
+  if (label) return (
     <div className="dose-taken" data-testid="dose-taken">
-      <p>{label}</p>
-      {editing ? <DoseTime onPick={save} onDone={() => setEditing(false)} doneLabel="Cancel" error={error} />
+      <p>{name}{label}</p>
+      {editing ? <DoseTime onPick={save} onDone={() => setEditing(false)} doneLabel={note?.takenAt ? 'Cancel' : 'Done'} error={error} />
         : <div className="work-off-actions">
             <button type="button" data-testid="dose-edit" onClick={() => setEditing(true)}>{note?.takenAt ? 'Change time' : 'Add when'}</button>
             {note?.takenAt && <button type="button" data-testid="dose-clear" onClick={() => save(null)}>Remove time</button>}
           </div>}
+    </div>
+  )
+  if (answer === 'unavailable') return (
+    <div className="dose-taken" data-testid="dose-cant">
+      <DoseCant dose={dose} reason={note?.unavailableReason} onReason={r => say('reason', r)} inPairs>{back}</DoseCant>
+    </div>
+  )
+  return (
+    <div className="dose-taken" data-testid={answer ? 'dose-skipped' : 'dose-open'}>
+      <p>{name}{answer ? 'Skipped' : 'No answer yet'}</p>
+      <div className="work-off-actions">{answer ? back : <button type="button" data-testid="dose-cant-take" onClick={() => say('cant')}>Can’t take it</button>}</div>
     </div>
   )
 }
