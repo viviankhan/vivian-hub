@@ -84,6 +84,13 @@ for (const width of [320, 390, 430]) {
   const ok = (n, c, x = '') => { c ? pass++ : fail++; console.log(c ? '  ok  ' : '  FAIL', `${width}: ${n}`, c ? '' : x) }
   try {
     const { ctx, page } = await open(width)
+    // Use distinct themes at each screen width rather than accidentally checking only the default.
+    await page.evaluate(width => {
+      localStorage.setItem('bloom_theme', ({320:'peach',390:'night',430:'custom'})[width])
+      localStorage.setItem('bloom_custom_color', '#A0CF7C')
+    }, width)
+    await page.reload({ waitUntil:'load' })
+    await page.locator('.rail-blob-btn').waitFor(); await page.clock.runFor(1500); await page.waitForTimeout(300)
     const at = sel => page.locator(sel).evaluate(e => { const r = e.getBoundingClientRect(); return { x:r.x, y:r.y, w:r.width, h:r.height } })
     const above = async () => { const s = await at('.food-sheet'); return [width / 2, Math.max(8, s.y / 2)] }
     const field = page.getByLabel('Food', { exact:true }), scrim = page.getByTestId('food-scrim'), when = page.getByTestId('food-when')
@@ -96,6 +103,15 @@ for (const width of [320, 390, 430]) {
     let picker = false; page.on('filechooser', () => { picker = true })
     await page.getByTestId('log-food').click()
     const sheet = page.getByRole('dialog', { name:'Log food', exact:true }); await sheet.waitFor()
+    const themed = await sheet.evaluate(el => {
+      const probe = document.createElement('span'); probe.style.cssText = 'background-color:var(--teal);color:var(--on-accent);outline-color:var(--forest)'
+      document.body.append(probe)
+      const ref = getComputedStyle(probe), primary = getComputedStyle(el.querySelector('.food-btn[data-main]'))
+      const camera = getComputedStyle(el.querySelector('.food-shoot')), input = getComputedStyle(el.querySelector('.food-what input'))
+      const matches = primary.backgroundColor === ref.backgroundColor && primary.color === ref.color && camera.color === ref.outlineColor && input.outlineColor === ref.outlineColor
+      probe.remove(); return matches
+    })
+    ok('food actions and focus match the chosen theme with its readable ink', themed)
     ok('the food button opens one sheet, ready to type, and no camera', !picker && await page.getByRole('dialog').count() === 1 && await field.evaluate(e => e === document.activeElement))
     ok('on it: food, a photo, the meal and time, More and Save, and nothing else', JSON.stringify(await sheet.locator('button:visible, input:visible, select:visible, summary:visible').evaluateAll(a => a.map(e => e.getAttribute('aria-label') || e.textContent))) === JSON.stringify(['Close', 'Food', 'Add a photo', 'Meal and time: Lunch · 12:40 PM. Change', 'More', 'Save']), await sheet.innerText())
     ok('the meal and time are worked out, in one short row', await when.innerText() === 'Lunch · 12:40 PM', await when.innerText())

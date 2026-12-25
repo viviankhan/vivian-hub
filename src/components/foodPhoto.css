@@ -20,11 +20,11 @@
 .food-btns[data-three] { grid-template-columns: auto auto 1fr; }
 .food-btns > :only-child { grid-column: 1 / -1; }
 .food-btn { min-height: 44px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 12px; background: #fff; color: var(--text); font: 600 15px/1.2 'DM Sans', sans-serif; cursor: pointer; }
-.food-btn[data-main] { background: #2F6F82; border-color: #2F6F82; color: #fff; }
+.food-btn[data-main] { background: var(--teal); border-color: var(--teal); color: var(--on-accent); }
 .food-quiet { display: block; width: 100%; min-height: 44px; margin-top: 4px; border: 0; background: none; color: #55646F; font: 500 14px/1.2 'DM Sans', sans-serif; cursor: pointer; }
 .food-consent { position: relative; display: grid; gap: 10px; }
 .food-consent p { font-size: 16px; line-height: 1.5; margin: 0 44px 6px 0; }
-.food-consent a { color: #2C6E7F; }
+.food-consent a { color: var(--forest); }
 .food-consent .food-x { position: absolute; top: 12px; right: 12px; margin: 0; }
 /* Log food (FoodLog.jsx). The title and Save stay put and the middle scrolls,
    so Save is there with the keyboard up too. Nothing may be wider than the
@@ -40,23 +40,23 @@
 .food-foot .food-btn:disabled { opacity: .6; }
 .food-what { display: flex; gap: 8px; }
 .food-what > input { flex: 1; min-width: 0; height: 52px; box-sizing: border-box; padding: 0 14px; border: 1px solid var(--border); border-radius: 14px; background: #fff; color: var(--text); font: 500 17px/1.3 'DM Sans', sans-serif; }
-.food-what > input:focus { outline: 2px solid #2F6F82; outline-offset: -1px; }
-.food-shoot { flex: none; width: 52px; height: 52px; padding: 0; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--border); border-radius: 14px; background: #fff; color: #2F6F82; cursor: pointer; }
+.food-what > input:focus { outline: 2px solid var(--forest); outline-offset: -1px; }
+.food-shoot { flex: none; width: 52px; height: 52px; padding: 0; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--border); border-radius: 14px; background: #fff; color: var(--forest); cursor: pointer; }
 .food-shoot[aria-busy='true'] { opacity: .5; }
 .food-what img { width: 52px; height: 52px; object-fit: cover; border-radius: 14px; }
 .food-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 2px 0; font-size: 14px; line-height: 1.35; color: #55646F; }
 .food-note > span { min-width: 0; }
-.food-note button { flex: none; min-height: 44px; padding: 0 2px; margin: -8px 0; border: 0; background: none; color: #2C6E7F; font: 600 14px/1.2 'DM Sans', sans-serif; cursor: pointer; }
+.food-note button { flex: none; min-height: 44px; padding: 0 2px; margin: -8px 0; border: 0; background: none; color: var(--forest); font: 600 14px/1.2 'DM Sans', sans-serif; cursor: pointer; }
 .food-rows { margin-top: 10px; background: #fff; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
 .food-rows > label { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px; font: 400 15px/1.3 'DM Sans', sans-serif; }
 .food-rows > * + * { border-top: 1px solid var(--border) !important; }
 .food-rows > label > span, .food-time > span { flex: none; color: #55646F; }
 .food-rows input, .food-rows select { flex: 1; min-width: 0; max-width: 100%; box-sizing: border-box; height: 48px; border: 0; background: none; color: var(--text); font: 500 16px/1.3 'DM Sans', sans-serif; text-align: right; text-align-last: right; padding: 0; }
-.food-rows input[type='checkbox'] { flex: none; width: 24px; height: 24px; margin: 0 0 0 auto; accent-color: #2F6F82; }
-.food-rows > label:focus-within, .food-time:focus-within { box-shadow: inset 0 0 0 2px #2F6F82; border-radius: 12px; }
+.food-rows input[type='checkbox'] { flex: none; width: 24px; height: 24px; margin: 0 0 0 auto; accent-color: var(--forest); }
+.food-rows > label:focus-within, .food-time:focus-within { box-shadow: inset 0 0 0 2px var(--forest); border-radius: 12px; }
 .food-rows input:focus, .food-rows select:focus { outline: none; }
 .food-when { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 0 14px; border: 0; background: none; color: var(--text); font: 500 16px/1.3 'DM Sans', sans-serif; text-align: left; cursor: pointer; }
-.food-when:focus-visible { outline: 2px solid #2F6F82; outline-offset: -2px; border-radius: 12px; }
+.food-when:focus-visible { outline: 2px solid var(--forest); outline-offset: -2px; border-radius: 12px; }
 .food-when::after { content: '›'; color: #55646F; font-size: 20px; }
 .food-when[aria-expanded='true']::after { transform: rotate(90deg); }
 /* The app's own time control, laid out in the row: its wheel opens under the
@@ -77,7 +77,7 @@
 .food-more p { margin: 0 0 6px; line-height: 1.4; }
 .food-problem { margin: 0 0 8px; color: #A12A2A; font-size: 14px; }
 .food-switch { display: flex; justify-content: space-between; align-items: center; min-height: 52px; font: 600 16px/1.3 'DM Sans', sans-serif; }
-.food-switch input { width: 24px; height: 24px; accent-color: #2F6F82; }
+.food-switch input { width: 24px; height: 24px; accent-color: var(--forest); }
 /* Today's round buttons and the blob step aside, and an
    Undo note sits above the card, or at the top while a sheet is open. */
 body:has(.food-card) :is(.today-fab, .today-fab-menu, .rail-blob) { visibility: hidden; pointer-events: none; }
