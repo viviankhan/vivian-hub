@@ -2898,10 +2898,11 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
     || (!!afterWorkBlock && !afterWorkBlock.isCommitment && Number.isFinite(timeOverrides[afterWorkBlock.id]))
     || (commitments || []).some(c => c.date === dateKey && /^c-afterwork-/.test(String(c.id)))
   const OFF_WORK_HIDE = 'bloom_offwork_hidden_' + dateKey
-  // "Not yet" puts the question away for half an hour; an old "keep my
-  // evening as planned" ('1') still holds for the whole day.
+  // "Not yet" is asked again only when something new says so: your phone saw you
+  // leave. With no check-in at work to go by, it comes back once, half an hour
+  // on. '1' ("Not now", or a second "Not yet") holds for the whole day.
   const [offWorkHiddenAt, setOffWorkHiddenAt] = useState(() => { try { return localStorage.getItem(OFF_WORK_HIDE) } catch { return null } })
-  const offWorkHidden = offWorkHiddenAt === '1' || (Number.isFinite(Number(offWorkHiddenAt)) && offWorkHiddenAt != null && now < Number(offWorkHiddenAt) + 30)
+  const offWorkHidden = offWorkHiddenAt === '1' || (Number.isFinite(Number(offWorkHiddenAt)) && offWorkHiddenAt != null && (workBlock ? !!workBlock.stillThere : now < Number(offWorkHiddenAt) + 30))
   const eveningTasks = (isToday && Number.isFinite(eveningFrom) && !afterWorkToday)
     ? allTasks.map(t => ({ ...t, _mins: taskMins(t) }))
         .filter(t => t._mins != null && t._mins >= eveningFrom && !t._slot && !deleted.includes(t.id)
@@ -3985,8 +3986,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
   const offWorkStart = offWorkStartPick ?? leftWorkMins ?? Math.ceil(now / 5) * 5
   const [offWorkSkip, setOffWorkSkip] = useState(() => new Set())   // unchecked in the card
   const toggleOffWorkPick = (id) => setOffWorkSkip(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n })
-  // “Not yet” comes back in half an hour. “Not now” is for the rest of the day.
-  const hideOffWork = (forToday) => { const v = forToday === true ? '1' : String(Math.floor(now)); setOffWorkHiddenAt(v); try { localStorage.setItem(OFF_WORK_HIDE, v) } catch {} }
+  const hideOffWork = (forToday) => { const v = forToday === true || (offWorkHiddenAt != null && !workBlock) ? '1' : String(Math.floor(now)); setOffWorkHiddenAt(v); try { localStorage.setItem(OFF_WORK_HIDE, v) } catch {} }
   // Getting home comes first: the bus (or any commute) leads the line.
   const isCommuteRow = (t) => /\b(bus|commute|drive home|train|subway|ride home)\b/i.test(String(t.title || t.label || ''))
   const offWorkLine = (keep) => lineUpFrom(offWorkStart, [...keep.filter(isCommuteRow).map(t => ({ ...t, _mins: -1 })), ...keep.filter(t => !isCommuteRow(t))])

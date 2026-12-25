@@ -33,14 +33,14 @@ const HOME = { lat: 44.0486, lng: -92.4924 }
 const iso = (d, h, m) => new Date(2026, 10, d, h, m).toISOString()
 const isoDec = (d, h, m) => new Date(2026, 11, d, h, m).toISOString()
 
-function seed({ leftAt = null, bus = false } = {}) {
+function seed({ leftAt = null, bus = false, noWork = false } = {}) {
   const pings = []
   // Mon Nov 23 – Wed Dec 2: arrive 9:00, next check-in elsewhere at 5:45.
   for (const [mo, d] of [[10, 23], [10, 24], [10, 25], [10, 27], [10, 30], [11, 1], [11, 2]]) {
     const mk = (h, m) => new Date(2026, mo, d, h, m).toISOString()
     pings.push({ task_id: null, kind: 'ping', ...WORK, at: mk(9, 0) }, { task_id: null, kind: 'ping', ...HOME, at: mk(17, 45) })
   }
-  pings.push({ task_id: null, kind: 'ping', lat: WORK.lat, lng: WORK.lng, at: isoDec(3, 9, 0) })   // today: at work
+  if (!noWork) pings.push({ task_id: null, kind: 'ping', lat: WORK.lat, lng: WORK.lng, at: isoDec(3, 9, 0) })   // today: at work
   if (leftAt) pings.push({ task_id: null, kind: 'ping', ...HOME, at: isoDec(3, ...leftAt) })        // …and left
   const rec = (id, label, cat, days = []) => ({ id, user_id: UID, type: 'today', label, cat, days, start_date: null, end_date: null, note: null, carry: false })
   return {
@@ -160,10 +160,11 @@ async function openAt(clock, opts, { keep = false } = {}) {
   page.on('pageerror', e => errors.push(String(e)))
   await page.clock.install({ time: clock })
   await page.goto(ORIGIN + BASE + '__seed')
-  await page.evaluate(({ session, UID, EMAIL }) => {
+  await page.evaluate(({ session, UID, EMAIL, notYet }) => {
+    if (notYet) localStorage.setItem('bloom_offwork_hidden_2026-12-03', String(notYet))   // “Not yet”, tapped earlier
     localStorage.setItem('sb-localhost-auth-token', JSON.stringify(session))
     localStorage.setItem('bloom_last_account', JSON.stringify({ id: UID, email: EMAIL, at: Date.now() }))
-  }, { session, UID, EMAIL })
+  }, { session, UID, EMAIL, notYet: opts?.notYet || null })
   await page.goto(ORIGIN + BASE)
   await page.waitForSelector('#root > *')
   await page.waitForTimeout(2500)
@@ -228,8 +229,25 @@ ok('plans with friends show as staying, with nothing to untick', (await page.get
 await page.getByTestId('off-work-not-yet').click(); await page.waitForTimeout(600)
 ok('the card goes away', await page.getByTestId('off-work').count() === 0)
 ok('walk is back at 6:30', await startOf(page, 'r-walk') === 18 * 60 + 30, await startOf(page, 'r-walk'))
+await page.clock.runFor(65 * 60 * 1000); await page.waitForTimeout(1500)
+ok('still at work an hour later, it doesn’t ask again', await (await seeLine(page, 'off-work', 1000)).count() === 0)
+await ctx.close()
+
+console.log('\n— "Not yet", then your phone sees you leave —')
+;({ ctx, page } = await openAt(new Date(2026, 11, 3, 19, 5), { leftAt: [18, 40], notYet: 18 * 60 + 10 }))
+ok('it offers the evening, from when you left', /Review your evening from 6:40 PM/.test(await (await seeLine(page, 'off-work', 3000)).innerText().catch(() => '')))
+await ctx.close()
+
+console.log('\n— no check-in at work today: "Not yet" comes back once —')
+;({ ctx, page } = await openAt(new Date(2026, 11, 3, 18, 50), { noWork: true }))
+ok('it asks', await (await openLine(page, 'off-work', 3000)).count() === 1)
+await page.getByTestId('off-work-not-yet').click(); await page.waitForTimeout(600)
+ok('it goes away', await page.getByTestId('off-work').count() === 0)
 await page.clock.runFor(31 * 60 * 1000); await page.waitForTimeout(1500)
-ok('half an hour later it asks again', await (await seeLine(page, 'off-work', 3000)).count() === 1)
+ok('it asks once more, half an hour on', await (await openLine(page, 'off-work', 3000)).count() === 1)
+await page.getByTestId('off-work-not-yet').click(); await page.waitForTimeout(600)
+await page.clock.runFor(40 * 60 * 1000); await page.waitForTimeout(1500)
+ok('and not a third time', await (await seeLine(page, 'off-work', 1000)).count() === 0)
 await ctx.close()
 
 console.log('\n— left Guggenheim at 6:40, opened Bloom at 7:05 —')
