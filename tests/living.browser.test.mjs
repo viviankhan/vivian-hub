@@ -1,7 +1,7 @@
-// The map on Insights in the real app: what it draws, where it leads, and that
-// it can be read and used at every phone width, by hand or by keyboard.
+// Inside Insights in the real app: a pattern's days, finding a view by name, the
+// dates of today, and that looking changes nothing. The front is insightBlobs.
 // Made-up records only.
-import { openView, openAsk } from './insightsView.mjs'
+import { openArea, openAsk, openFirst, openView } from './insightsView.mjs'
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
 import http from 'node:http'
@@ -55,63 +55,15 @@ const start = async (width, height, extra, opts = {}) => {
   await p.evaluate(seed, extra); await openYou(p)
   return p
 }
-const open = async (p, id) => { const d = p.getByTestId(id); if (!await d.evaluate(e => e.open)) await d.locator('summary').first().click(); return d }
-const openAll = (p) => p.getByTestId('study').evaluate(e => e.querySelectorAll('details').forEach(d => { d.open = true }))
-// Text in the section whose colour is under 4.5:1 against what is behind it.
-const faint = (p) => p.getByTestId('study').evaluate(root => {
-  const rgb = (c) => { const m = c.match(/[\d.]+/g).map(Number); return m.length > 3 ? m : [...m, 1] }
-  const lum = ([r, g, b]) => [r, g, b].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0)
-  const out = []
-  for (const el of root.querySelectorAll('*')) {
-    if (el.closest('svg, .in-answer, button:disabled') || ![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) || !el.getClientRects().length) continue
-    let bg = null; for (let n = el; n && !bg; n = n.parentElement) { const cs = getComputedStyle(n), c = rgb(cs.backgroundColor); if (c[3] === 1) bg = c; else if (cs.backgroundImage !== 'none') break }
-    bg ||= [255, 255, 255]
-    const a = lum(rgb(getComputedStyle(el).color)), b = lum(bg), r = (Math.max(a, b) + .05) / (Math.min(a, b) + .05)
-    if (r < 4.5) out.push(`${el.className || el.tagName}: ${el.textContent.trim().slice(0, 30)} ${r.toFixed(2)}`)
-  }
-  return out
-})
-const saved = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('vivian_study') || '{}'))
-
 
 const day = (i) => { const d = new Date(2026, 11, 20 - i); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 const theory = (driver, outcome, extra = {}) => ({ [`t:${driver}>${outcome}:0`]: { id: `t:${driver}>${outcome}:0`, driver, outcome, lag: 0, cut: null, with: 4.9, without: 3.1, nWith: 7, nWithout: 13, gap: 1.8, p: 0.001, strength: 'early pattern', outcomeName: null, foundOn: day(21), ...extra } })
 const two = { study: { since: day(24), theories: { ...theory('moved', 'mood'), ...theory('moved', 'energy', { foundOn: day(1), with: 4, without: 2, gap: 2 }) } } }
-const boxes = (p) => p.locator('.lv-map .lv-inner button').evaluateAll(bs => bs.map(b => { const r = b.getBoundingClientRect(); return { id: b.dataset.testid, x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2, w: r.width, h: r.height, l: r.left, right: r.right, bottom: r.bottom } }))
 const inView = (p, sel) => p.locator(sel).first().evaluate(e => { const r = e.getBoundingClientRect(); return r.top > -5 && r.top < innerHeight * 0.6 })
-
-await Promise.all([[320, 640], [390, 844], [430, 932]].map(async ([w, h]) => {
-  const p = await start(w, h, two), b = await boxes(p)
-  ok(`${w}px: everything on the map is at least 44px, fits, and nothing covers anything`, b.length >= 6 && b.every(x => x.w >= 44 && x.h >= 44 && x.l >= -1 && x.right <= w + 1) && b.every((x, i) => b.every((y, j) => i >= j || Math.hypot(x.x - y.x, x.y - y.y) >= (x.r > 30 && y.r > 30 ? x.r + y.r - 1 : Math.max(x.r, y.r)))), JSON.stringify(b))
-  const text = await p.locator('.lv-map .lv-inner b, .lv-map .lv-inner small').evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(), o = e.closest('button').getBoundingClientRect(); return [e.innerText, parseFloat(getComputedStyle(e).fontSize), r.left >= o.left - 1 && r.right <= o.right + 1 && r.top >= o.top && r.bottom <= o.bottom] }))
-  ok(`${w}px: labels are 14px or more and stay inside their part`, text.every(t => t[1] >= 14 && t[2]), JSON.stringify(text))
-  // Each edge breaks where a day has no record: count the dots against what was logged.
-  const dots = await p.locator('.lv-lobe').evaluateAll(g => g.map(x => [x.classList[1], x.querySelectorAll('.cell').length, x.querySelectorAll('.today').length]))
-  const says = await p.locator('.lv-hit:not(.you)').evaluateAll(b => b.map(x => x.getAttribute('aria-label')))
-  ok(`${w}px: a dot for each recorded day and no others, and the label gives the same number`, dots.every(([, n], i) => n ? says[i].includes(`${n} of 28 days recorded`) : /Nothing recorded/.test(says[i])) && dots[0][1] === 24, JSON.stringify([dots, says]))
-  ok(`${w}px: today isn’t marked when nothing was recorded today`, dots.every(d => d[2] === 0))
-  ok(`${w}px: the key is right under the map, with the exact dates`, /^Nov 23 to Dec 20\. Each dot = a recorded day\. Gaps = no record\. Lines = patterns, not causes\. Thicker = more days compared\./.test(await p.getByTestId('lv-key').innerText()), await p.getByTestId('lv-key').innerText())
-  ok(`${w}px: the page never slides sideways`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-  // A numbered line opens the finding it stands for.
-  for (const knot of await p.getByTestId('lv-knot').all()) {
-    const label = await knot.getAttribute('aria-label'), [, n, head] = /^(\d)\. (.*)$/.exec(label)
-    await knot.click(); await p.waitForTimeout(250)
-    const said = await p.evaluate(head => { const e = document.activeElement.closest('#lv-lead, .lv-finding'); return e && [e.innerText.includes(head), !!e.querySelector('[data-testid=portrait-evidence][open]'), e.querySelector('i')?.innerText, e.getBoundingClientRect().top] }, head)
-    ok(`${w}px: line ${n} opens its own finding, with its days, in view`, said && said[0] && said[1] && said[2] === n && said[3] > -10 && said[3] < h / 2, JSON.stringify([label, said]))
-  }
-  ok(`${w}px: each finding is on the page once`, await p.locator('#you-lead-title, .lv-row > span').evaluateAll(e => { const t = e.map(x => x.firstChild.textContent); return new Set(t).size === t.length }))
-  await p.getByTestId('lv-go-you').click(); await p.waitForTimeout(900)
-  ok(`${w}px: You opens what Bloom knows about you`, await p.getByTestId('lv-go-you').getAttribute('aria-label') === 'What Bloom knows about you' && await inView(p, '#lv-you'))
-  await p.locator('#lv-you .lv-sec-head button').click(); await p.waitForTimeout(900)
-  ok(`${w}px: and Map goes back`, await inView(p, '#lv-map'))
-  ok(`${w}px: its place doesn’t change between visits`, JSON.stringify((await boxes(p)).map(x => [x.id, Math.round(x.x), Math.round(x.w)])) === JSON.stringify(b.map(x => [x.id, Math.round(x.x), Math.round(x.w)])))
-  await shot(p, `living-${w}`)
-  await p.context().close()
-}))
 
 // Both sets of days, kept apart, with the ones that didn’t fit.
 {
-  const p = await start(390, 844, two), lead = p.getByTestId('portrait-lead')
+  const p = await start(390, 844, two), lead = await openFirst(p)
   await lead.getByText('See the days', { exact: true }).click()
   const parts = await lead.locator('[data-testid^="evidence-"]').evaluateAll(e => e.map(x => [x.dataset.testid, x.querySelector('h4').innerText, x.innerText]))
   ok('later days come first and the first ones are labelled apart', parts[0][1] === 'On later days' && parts[1][1] === 'When I first noticed this', JSON.stringify(parts))
@@ -133,39 +85,19 @@ await Promise.all([[320, 640], [390, 844], [430, 932]].map(async ([w, h]) => {
   await p.context().close()
 }
 
-// By keyboard, with motion turned down.
-{
-  const p = await start(390, 844, two, { reducedMotion: 'reduce' })
-  await p.getByTestId('lv-go-people').focus()
-  const ring = await p.evaluate(() => { const s = getComputedStyle(document.activeElement); return s.outlineStyle !== 'none' || s.boxShadow !== 'none' })
-  await p.keyboard.press('Tab'); const next = await p.evaluate(() => document.activeElement.dataset.testid)
-  await p.keyboard.press('Enter'); await p.waitForTimeout(100)
-  ok('Tab moves from part to part, Enter opens it at once and lands on its heading', next === 'lv-go-do' && await p.evaluate(() => document.activeElement.innerText) === 'What you do' && await inView(p, '#lv-area-do'), next)
-  await p.getByTestId('lv-go-body').focus(); await p.keyboard.press('Tab')
-  ok('what has focus is outlined', await p.evaluate(() => getComputedStyle(document.activeElement).outlineStyle) !== 'none', String(ring))
-  ok('nothing on the map moves', await p.getByTestId('lv-map').evaluate(e => e.getAnimations({ subtree: true }).length === 0))
-  await p.context().close()
-}
-
-// Recorded today; hardly anything recorded; nothing recorded.
+// One check-in, made today.
 {
   const now = await start(390, 844, { wellness_checkins: [{ id: 'a', date: day(0), mood: 4, emotions: [], photos: [], ts: new Date(2026, 11, 20, 9).toISOString() }], wellness_episodes: [], time_logs: [] })
-  ok('today’s dot is marked once something is recorded today', await now.locator('.lv-lobe.body .today').count() === 1 && await now.locator('.lv-lobe.body .cell').count() === 1)
-  ok('with one day there are no lines, and the key doesn’t mention any', await now.getByTestId('lv-knot').count() === 0 && !/Lines/.test(await now.getByTestId('lv-key').innerText()))
+  ok('today counts as soon as something is recorded: one day, one speck', /^Mind\. 1 of 28 days recorded\./.test(await now.getByTestId('lv-go-mind').getAttribute('aria-label')) && await now.locator('.bl-blob.mind .speck').count() === 1)
+  const m = await openArea(now, 'mind'); ok('and it says one day, not an average over many', /1 day rated/.test(await m.innerText()), await m.innerText())
   await now.context().close()
-  const none = await start(390, 844, { wellness_checkins: [], wellness_episodes: [], time_logs: [] })
-  ok('with nothing recorded there are no dots, edges or lines', await none.locator('.lv-map :is(.cell, .edge, .lv-strand)').count() === 0 && await none.getByTestId('lv-key').count() === 0 && (await none.getByTestId('lv-map').innerText()).match(/No records/g).length === 4)
-  ok('and no empty headings, but every view is still there', await none.locator('.lv-sec-head h2').allInnerTexts().then(t => t.join() === 'What Bloom knows about you,Nothing recorded lately') && await none.locator('.lv-part').count() >= 10, (await none.locator('.lv-sec-head h2').allInnerTexts()).join())
-  await none.getByTestId('lv-go-rhythms').click(); await none.waitForTimeout(900)
-  ok('a part with no records still leads to its views', await inView(none, '#lv-area-quiet'))
-  await none.context().close()
 }
 // Looking doesn’t change what is saved.
 {
   const p = await start(390, 844, two), keep = () => p.evaluate(() => JSON.stringify(Object.keys(localStorage).filter(k => /wellness_checkins|wellness_episodes|time_logs|commitments|completions/.test(k)).sort().map(k => [k, localStorage.getItem(k)])))
   const before = await keep()
   for (const v of ['recent', 'sleep', 'places', 'records']) await openView(p, v)
-  await p.getByTestId('lv-knot').first().click()
+  const l = await openArea(p, 'synth'); await l.locator('.lv-row').first().click()
   ok('looking around changes no records', await keep() === before)
   await p.context().close()
 }

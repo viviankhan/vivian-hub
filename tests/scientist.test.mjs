@@ -64,9 +64,11 @@ ok('too few days say nothing', S.findTheories(table(8, 1), { today: TODAY }).len
   const t = Object.assign(table(50, 0).map(r => ({ ...r, bed: r.date >= key(7) ? 1590 : 1400 + rand() * 60 })), { names: {} })
   const c = S.changes(t, { today: TODAY })
   ok('a changed week is noticed', c.some(x => x.key === 'bed') && /last recorded phone use was around 2:30 AM/.test(c.find(x => x.key === 'bed').text), JSON.stringify(c))
-  const theory = { id: 't:bed>mood:1', driver: 'bed', outcome: 'mood', lag: 1, cut: 1500, with: 2.4, without: 3.4, gap: -1, strength: 'early pattern' }
+  const theory = { id: 't:bed>mood:1', driver: 'bed', outcome: 'mood', lag: 1, cut: 1500, with: 2.4, without: 3.4, gap: -1, strength: 'early pattern', verdict: 'held' }
   const lead = S.leadOf({ changed: c, theories: [theory] })
-  ok('and joined to the theory about it', lead.kind === 'joined' && lead.lines.length === 2)
+  ok('and joined to the theory about it, once that has held up', lead.kind === 'joined' && lead.lines.length === 2)
+  const early = { ...theory, verdict: null }
+  ok('one still being checked never leads: the change is said alone', S.leadOf({ changed: c, theories: [early] }).kind === 'change' && !S.leadOf({ changed: c, theories: [early] }).theory && S.leadOf({ theories: [early] }) === null)
   ok('unless you said it isn’t you', S.leadOf({ changed: c, theories: [theory], feedback: { [theory.id]: 'no' } }).kind === 'change')
 }
 {

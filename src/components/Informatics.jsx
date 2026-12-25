@@ -3,12 +3,10 @@
 // The "Insights" tab — where your time, your skills and your wellbeing went,
 // read from everything you finished and every check-in you made.
 //
-// "You" comes first: one thing to read, then the page's one question box, then
-// the rest folded (StudyView.jsx). Under it, in a fold, are the headline tiles
-// and task records for the chosen dates. The other views (Goals, Time, Skills,
-// Places…) are one tap away in the strip at the top, and share one timeframe:
-// the past 7 days unless you set another. The arithmetic lives in lib/insights.js,
-// lib/skills.js, lib/wellness.js and lib/timeframe.js; this file only lays it out.
+// The front is one thing to read and three blobs (StudyView.jsx). This file has
+// the longer views behind them, each under Body, Mind or Goals. The dated ones
+// share one timeframe: the past 7 days unless you set another. The arithmetic
+// lives in lib/insights.js, lib/skills.js, lib/wellness.js and lib/timeframe.js.
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useMemo, useRef, useState } from 'react'
 import PlacesDay from './PlacesDay.jsx'
@@ -24,12 +22,14 @@ import HealthProfile from './HealthProfile.jsx'
 import { ScreenInsights } from './ScreenDay.jsx'
 import PlacesInsights, { usePlaceInsights, fmtHM } from './PlacesInsights.jsx'
 import GoalsView from './GoalsView.jsx'
+import { goalProgress } from '../lib/goalProgress.js'
+import { useGoalTime } from '../lib/useGoalTime.js'
 import { computeEntries, filterByDates, aggregate, answerQuestion, fmtHours, decimalHours } from '../lib/insights.js'
 import { computeSkills, skillCoverage, skillTrend } from '../lib/skills.js'
 import { computeTopics } from '../lib/topics.js'
 import { tagPeople, computePeople, findPerson } from '../lib/people.js'
 import {
-  DEFAULT_EFFECTS, moodMeta, fmtDuration, keyToDate,
+  DEFAULT_EFFECTS, moodMeta, fmtDuration, keyToDate, dayKey,
   moodSeriesBetween, moodSummary, effectTotalsBetween,
 } from '../lib/wellness.js'
 
@@ -217,6 +217,11 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
   const namedTopics = topics.filter(t => !t.fallback).length
   // Asking for a topic by its exact name answers with that row's own sessions.
   const people = useMemo(() => computePeople(entries), [entries])
+  // What the Goals blob says is always about the last 7 days, whatever dates a view is set to.
+  const week = useMemo(() => { const d = new Date(); d.setDate(d.getDate() - 6); return { from: dayKey(d), to: todayStr() } }, [allEntries])   // eslint-disable-line react-hooks/exhaustive-deps
+  const weekEntries = useMemo(() => filterByDates(allEntries, week.from, week.to), [allEntries, week])
+  const { rank: goalRank, mine: goalsMine, known: goalsKnown, goals: myGoals } = useGoalTime({ entries: weekEntries, ...week, appUse, webRows, commitments, timeLogs, recurringTasks, placeStops })
+  const goalTime = useMemo(() => ({ known: goalsKnown, progress: goalProgress({ week: weekEntries, all: allEntries, rank: goalRank, goals: goalsMine ? myGoals : [], recurringTasks, today: week.to }) }), [weekEntries, allEntries, goalRank, goalsMine, goalsKnown, myGoals, recurringTasks, week])
   const answerFor = (asked) => {
     if (!asked) return null
     // "Jacob", "Jacob Ray CLL": everything logged with that person, narrowed
@@ -428,27 +433,22 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
         const dated = <div className="in-toolbar"><TimeframePicker /></div>
         const areas = {
           body: [
-            { id: 'recent', title: 'The last 28 days', note: 'Mood, energy and symptoms, day by day', words: 'chart list feelings', render: () => null },
             { id: 'body', title: 'Health, mood and food', note: 'Symptoms, medicine and check-ins', words: 'doses meals calories conditions symptoms energy emotions migraine period', render: () => <>{dated}
         <HealthProfile from={tf.from} to={tf.to} phrase={inRange} />
         <MindBody checkins={wlCheckins} effects={effectList} episodes={wlEpisodes} log={log}
           days={days} rangeLabel={rangeLabel} phrase={inRange} series={series} summary={mood} fxRows={fxRows} />
         <LifeCards from={tf.from} to={tf.to} phrase={inRange} />
       </> },
-          ],
-          rhythms: [
             { id: 'sleep', title: 'Sleep and waking', note: 'Nights, and when your phone was last and first used', words: 'bed bedtime wake morning night rest', render: () => null },
+          ],
+          mind: [
+            { id: 'recent', title: 'The last 28 days', note: 'Mood, energy and symptoms, day by day', words: 'chart list feelings', render: () => null },
             { id: 'state', title: 'How you’re running', note: 'Today, from sleep, phone and songs', words: 'sleep tired readiness state mood', render: () => stateCard || <div className="in-empty">Nothing to read yet.</div> },
             { id: 'screen', title: 'Phone', note: 'When it’s in use, and which apps', words: 'screen time apps night video', render: () => <>{dated}<ScreenInsights sessions={appUse} from={tf.from} to={tf.to} phrase={inRange} /></> },
+            { id: 'music', title: 'Music that kept turning up', words: 'songs genres listening spotify', render: () => null },
           ],
-          people: [
-            { id: 'places', title: 'Places', note: 'Where you’ve been, and for how long', words: 'location map home work stops trips check-ins', render: () => <>{dated}
-        {/* Today's places, moved here from the top of the day. */}
-        <PlacesDay stops={placeStops} dateKey={new Date().toLocaleDateString('en-CA')} extras={placesExtras} />
-        <PlacesInsights data={placeData} phrase={inRange} />
-      </> },
-          ],
-          do: [
+          goals: [
+            { id: 'goals', title: 'Goals', words: 'targets progress', render: () => <>{dated}<GoalsView entries={entries} from={tf.from} to={tf.to} phrase={inRange} appUse={appUse} webRows={webRows} commitments={commitments} timeLogs={timeLogs} recurringTasks={recurringTasks} placeStops={placeStops} Log={EntryLog} /></> },
             { id: 'time', title: 'Time', note: 'Areas, topics and projects', words: 'hours log work people topics', render: () => <>{dated}
               {addTimeLog && !logOpen && <button type="button" className="in-log-btn" onClick={() => setLogOpen(true)}><Glyph id="plus" size={13} /> Log time</button>}
               {logOpen && <LogTimeCard categories={categories} onSave={addTimeLog} onClose={() => setLogOpen(false)} />}
@@ -599,7 +599,11 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
             </section>
           </>
         )}</> },
-            { id: 'goals', title: 'Goals', words: 'targets progress', render: () => <>{dated}<GoalsView entries={entries} from={tf.from} to={tf.to} phrase={inRange} appUse={appUse} webRows={webRows} commitments={commitments} timeLogs={timeLogs} recurringTasks={recurringTasks} placeStops={placeStops} Log={EntryLog} /></> },
+            { id: 'places', title: 'Places', note: 'Where you’ve been, and for how long', words: 'location map home work stops trips check-ins', render: () => <>{dated}
+        {/* Today's places, moved here from the top of the day. */}
+        <PlacesDay stops={placeStops} dateKey={new Date().toLocaleDateString('en-CA')} extras={placesExtras} />
+        <PlacesInsights data={placeData} phrase={inRange} />
+      </> },
             { id: 'records', title: 'Task records', note: 'Plans beside what got done', words: 'dates history completed skipped late tasks totals', render: () => <>{dated}
           {scheduledOn && <TaskPatterns scheduledOn={scheduledOn} from={tf.from} to={tf.to} checkins={wlCheckins} answered={patternAnswers} openTaskDate={openTaskDate} />}
           {/* Headline tiles: each opens the view that explains it. */}
@@ -623,9 +627,8 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
       </div>
 </> },
           ],
-          love: [{ id: 'music', title: 'Music that kept turning up', words: 'songs genres listening spotify', render: () => null }],
         }
-        return <StudyView areas={areas} start={first} onOpened={opener} nights={nights} sessions={appUse} checkins={wlCheckins} placeStops={placeStops} mapStops={mapStops} recurringTasks={recurringTasks} webRows={webRows} episodes={wlEpisodes} effects={effectList} plays={plays} genres={genres} songFeels={songFeels} feelChoices={feelChoices} entries={allEntries}
+        return <StudyView areas={areas} start={first} onOpened={opener} nights={nights} sessions={appUse} checkins={wlCheckins} placeStops={placeStops} mapStops={mapStops} recurringTasks={recurringTasks} webRows={webRows} episodes={wlEpisodes} effects={effectList} plays={plays} genres={genres} songFeels={songFeels} feelChoices={feelChoices} entries={allEntries} goalTime={goalTime}
         time={{ ask, clear: clearAnswer, people: people.slice(0, 6), suggestions, answer: timeAnswer && <div className="you-time-answer">{timeAnswer}<TimeframePicker compact /></div> }} />
       })()}
     </div>

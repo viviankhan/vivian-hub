@@ -1,22 +1,54 @@
-// How the browser tests reach a view inside Insights: the way a person does.
-// Insights is one page, so a view is a row under the part of life it belongs
-// to. Shared by every suite that used to press a tab.
-const AREA = { recent: 'body', body: 'body', sleep: 'rhythms', state: 'rhythms', screen: 'rhythms', places: 'people', time: 'do', skills: 'do', goals: 'do', records: 'do', music: 'love' }
+// How the browser tests reach something inside Insights: the way a person does.
+// The front has one thing to read and three blobs; each longer view is behind
+// More on the page of the blob it belongs to. Shared by every suite that needs one.
+const AREA = { body: 'body', sleep: 'body', recent: 'mind', state: 'mind', screen: 'mind', music: 'mind', study: 'mind', goals: 'goals', time: 'goals', skills: 'goals', places: 'goals', records: 'goals' }
 
 export async function openInsights(page) {
   await page.locator('.nav-btn', { hasText: 'Insights' }).first().dispatchEvent('click')
-  await page.getByTestId('lv-map').waitFor()
+  await page.getByTestId('study').waitFor()
 }
-// Two taps: the part of life on the map, then the view. Returns the view.
+// Back to the front, from wherever it is.
+export async function toFront(page) {
+  await page.getByTestId('study').waitFor()
+  const search = page.getByTestId('lv-search'), back = page.getByTestId('ins-back')
+  if (await search.getAttribute('aria-expanded') === 'true') await search.click()
+  for (let i = 0; i < 6 && await back.count(); i++) await back.click()
+  await page.getByTestId('lv-synth').waitFor()
+}
+// A blob's page, or 'synth' for what links them.
+export async function openArea(page, id) {
+  await toFront(page)
+  await page.getByTestId(id === 'synth' ? 'lv-synth' : 'lv-go-' + id).click()
+  const area = page.getByTestId(id === 'synth' ? 'ins-links' : 'ins-' + id)
+  await area.waitFor()
+  return area
+}
+export async function openMore(page) {
+  const more = page.getByTestId('ins-more')
+  if (await more.count() && await more.getAttribute('aria-expanded') !== 'true') await more.click()
+}
+// The blob, More, then the view. Returns the view.
 export async function openView(page, id) {
-  const row = page.getByTestId('lv-part-' + id), button = row.locator('h3 button')
-  await page.getByTestId('lv-go-' + AREA[id]).click()
-  if (await button.getAttribute('aria-expanded') !== 'true') await button.click()
-  await row.locator('.lv-part-in').waitFor()
-  return row
+  await openArea(page, AREA[id]); await openMore(page)
+  await page.getByTestId('ins-view-' + id).click()
+  const view = page.getByTestId('lv-part-' + id)
+  await view.locator('.lv-part-in').waitFor()
+  return view
+}
+// The first thing, opened to what is behind it.
+export async function openFirst(page) {
+  await toFront(page); await page.getByTestId('ins-first').click()
+  const lead = page.getByTestId('portrait-lead'); await lead.waitFor()
+  return lead
 }
 // The question box is behind the search button.
 export async function openAsk(page) {
   if (!await page.getByTestId('study-ask-input').count()) await page.getByTestId('lv-search').click()
   return page.getByTestId('study-ask-input')
+}
+// The first thing under Synthesize, opened: where a pattern still being checked is.
+export async function openLink(page) {
+  const row = (await openArea(page, 'synth')).getByTestId('portrait-theory').first()
+  if (await row.locator('.lv-row').getAttribute('aria-expanded') !== 'true') await row.locator('.lv-row').click()
+  return row
 }

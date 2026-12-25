@@ -1240,7 +1240,7 @@ export default function App() {
     return [...placeList, ...taskPlaces]
   }, [placeList, commitmentMeta, recurringTaskRows, recurringMeta])
   const placeStops = useMemo(() => checkinStops(placeEvents, stopPlaces, { now: stopsNow }), [placeEvents, stopPlaces, stopsNow])
-  // The map on Insights covers 28 days, and everything else here reads two
+  // The blobs on Insights cover 28 days, and everything else here reads two
   // weeks. The check-ins from before that are read when Insights opens.
   const [olderPings, setOlderPings] = useState(null)
   useEffect(() => {

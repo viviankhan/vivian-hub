@@ -14,6 +14,7 @@
 // Time-block "containers" are skipped — they're windows of the day, not work.
 // ─────────────────────────────────────────────────────────────
 
+import { isFixed } from './fixed.js'
 import { computeSkills, skillForTopic, entryText, inferSkills } from './skills.js'
 import { computeTopics } from './topics.js'
 import { applyDuring } from './during.js'
@@ -59,7 +60,8 @@ export function cleanTitle(label) {
 // The richer "activity" list, built from the completion log so it captures
 // EVERYTHING you finished — not just work that had a duration. Each entry gets
 // its minutes filled in when the task's duration is known (a one-off commitment
-// or a recurring template), and 0 otherwise. This is what lets the page surface
+// or a recurring template), and 0 otherwise. `once` or `repeats` says which of
+// those it was, and `set` whether a one-off keeps its time (lib/fixed.js). This is what lets the page surface
 // topics studied / projects done / skills used even with no hours attached.
 //   log: [{ date, label, tag, storageKey, ts }]
 export function computeActivity({ log = [], commitments = [], recurringTasks = [] }) {
@@ -70,10 +72,11 @@ export function computeActivity({ log = [], commitments = [], recurringTasks = [
     const key = e.storageKey || ''
     const date = e.date || (e.ts ? String(e.ts).slice(0, 10) : '')
     if (!date) continue
-    let mins = 0, cat = e.tag || '', title = cleanTitle(e.label || ''), desc = '', subs = '', subList = []
+    let from = {}, mins = 0, cat = e.tag || '', title = cleanTitle(e.label || ''), desc = '', subs = '', subList = []
     const c = cById.get(key)
     if (c) {
       if (c.block) continue
+      from = { once: true, set: isFixed(c) }
       mins = c.durationMins || 0; cat = cat || c.cat || ''; if (!title) title = (c.text || '').trim()
       desc = c.description || ''; subs = subtaskText(c.subtasks); subList = subtaskList(c.subtasks)
     } else {
@@ -81,12 +84,13 @@ export function computeActivity({ log = [], commitments = [], recurringTasks = [
       if (m && rById.has(m[2])) {
         const t = rById.get(m[2])
         if (t.block) continue
+        from = { repeats: true }
         mins = t.durationMins || 0; cat = cat || t.cat || t.tag || ''
         if (!title) title = (t.title || t.text || '').trim()
         desc = t.note || t.description || ''; subs = subtaskText(t.subtasks); subList = subtaskList(t.subtasks)
       }
     }
-    out.push({ date, mins, cat, title: title || 'Untitled', desc, subs, subList, kind: 'log' })
+    out.push({ date, mins, cat, title: title || 'Untitled', desc, subs, subList, kind: 'log', ...from })
   }
   return out
 }
@@ -119,7 +123,7 @@ export function computeTimeEntries({ commitments = [], recurringTasks = [], comp
   for (const c of commitments) {
     if (c.block) continue
     if (!c.done || !c.durationMins || !c.date) continue
-    entries.push({ date: c.date, mins: c.durationMins, cat: c.cat || '', title: (c.text || '').trim(), desc: c.description || '', subs: subtaskText(c.subtasks), subList: subtaskList(c.subtasks), kind: 'task' })
+    entries.push({ date: c.date, mins: c.durationMins, cat: c.cat || '', title: (c.text || '').trim(), desc: c.description || '', subs: subtaskText(c.subtasks), subList: subtaskList(c.subtasks), kind: 'task', once: true, set: isFixed(c) })
   }
 
   // Recurring occurrences: one entry per date the task was checked off.
@@ -130,7 +134,7 @@ export function computeTimeEntries({ commitments = [], recurringTasks = [], comp
     if (!m) continue                                  // a plain commitment id — handled above
     const t = recById.get(m[2])
     if (!t || t.block || !t.durationMins) continue
-    entries.push({ date: m[1], mins: t.durationMins, cat: t.cat || t.tag || '', title: (t.title || t.text || '').trim(), desc: t.note || t.description || '', subs: subtaskText(t.subtasks), subList: subtaskList(t.subtasks), kind: 'recurring' })
+    entries.push({ date: m[1], mins: t.durationMins, cat: t.cat || t.tag || '', title: (t.title || t.text || '').trim(), desc: t.note || t.description || '', subs: subtaskText(t.subtasks), subList: subtaskList(t.subtasks), kind: 'recurring', repeats: true })
   }
 
   return entries

@@ -111,11 +111,12 @@ export function moodLinks(points = [], factors = []) {
     const a = mean(yes.map(p => p.v)), b = mean(no.map(p => p.v)), diff = a - b
     if (Math.abs(diff) < LINK.minDiff) continue
     const sure = yes.length >= 10 && days >= 5 && Math.abs(diff) >= 1 ? 'likely' : yes.length >= 5 && days >= 3 ? 'early pattern' : 'first guess'
+    const at = [...yes, ...no].map(p => p.at)
     out.push({
       id: `link-${f.id}`, level: 4, factor: f.id, sure, n: yes.length + no.length,
       basis: `${yes.length} mood${yes.length === 1 ? '' : 's'} on ${days} days, against ${no.length}`,
       text: `You rated your mood ${a.toFixed(1)}/5 on average ${f.when}, compared with ${b.toFixed(1)}/5 at other times.`,
-      withMean: a, withoutMean: b, diff, nWith: yes.length, nWithout: no.length, days,
+      withMean: a, withoutMean: b, diff, nWith: yes.length, nWithout: no.length, days, first: Math.min(...at), last: Math.max(...at),
     })
   }
   return out

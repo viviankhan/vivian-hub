@@ -1,8 +1,8 @@
 // src/components/StudyPortrait.jsx
 // ─────────────────────────────────────────────────────────────
-// What Insights → You shows from lib/scientist.js, in two parts:
+// What Insights shows from lib/scientist.js, in two parts:
 //
-//   PortraitLead   the one thing to read first, under the painted water
+//   PortraitLead   the one thing to read first, on its own page
 //   StudyPortrait  the last 28 days as you logged them, then folded sections:
 //                  patterns and their checks, what is different lately, what
 //                  you write about beside what you log, your own words, low
@@ -37,6 +37,8 @@ export function Marks({ id, fb, mark, hide = true }) {
 }
 
 const status = (t) => (t.past ? TURN[t.lately.state].replace(/\.$/, '') : t.verdict === 'held' ? 'This keeps showing up' : t.verdict === 'dropped' ? 'This didn’t hold up' : 'I’m still seeing whether this holds up')
+// What one still being checked is from: its dates, and how many of those days had both things recorded.
+const early = ({ evidence: d, nWith, nWithout }) => (d?.from && d.withDates ? `. ${key(d.from)} to ${key(d.to)}: ${d.eligible} of ${plural(d.total, 'day')} could be compared, ${d.withDates.length} with it and ${d.withoutDates.length} without.` : `. ${nWith} days with it and ${nWithout} without.`)
 
 // One set of days: each side, the exceptions, and how many could be compared.
 function Days({ d, t }) {
@@ -116,7 +118,7 @@ export function Theory({ t, fb, mark, table = null, n = null, open = false, onTo
     <div id={'lv-' + t.id} className="lv-finding" data-testid="portrait-theory">
       <button type="button" className="lv-row" aria-expanded={open} onClick={onToggle}>
         {n && <i className={t.verdict === 'held' ? '' : 'early'}>{n}</i>}
-        <span>{t.head}{(t.verdict !== 'held' || t.past) && <small>{status(t)}</small>}</span>
+        <span>{t.head}{(t.verdict !== 'held' || t.past) && <small>{status(t)}{!t.verdict && !t.past && early(t)}</small>}</span>
       </button>
       {open && <div className="lv-finding-in">{t.past ? <Turned t={t} turn={false} /> : <p>{t.line}</p>}<Evidence t={t} table={table} open foot={<Marks id={t.id} fb={fb} mark={mark} />} /></div>}
     </div>
