@@ -61,6 +61,20 @@ try {
   await page.reload({waitUntil:'networkidle'})
   await row.getByTestId('checklist-substep').filter({hasText:'Sort folders'}).waitFor()
   if (await row.getByTestId('checklist-substep').filter({hasText:/Check labels|Scan a page/}).count()) throw Error('one-off items leaked into the next occurrence')
+  // Dec 25: a card and the blob's bubble both have a question. The bubble waits,
+  // and neither counts as answered.
+  {
+    const state = () => page.evaluate(() => ({ cards:document.querySelectorAll('.work-off').length,
+      bubble:!!document.querySelector('.rail-nudge')?.getClientRects().length, there:!!document.querySelector('.rail-nudge'),
+      handled:JSON.parse(localStorage.getItem('bloom_presence') || '{}').handled ?? null }))
+    const both = await state()
+    if (!both.there || !both.cards) throw Error('expected a card and a waiting bubble: ' + JSON.stringify(both))
+    if (both.bubble || both.handled) throw Error('the bubble showed over a card, or counted as answered: ' + JSON.stringify(both))
+    for (let i = 0; i < 6 && await page.locator('.work-off').count(); i++) { await page.locator('.work-off').first().getByRole('button', { name:'Dismiss', exact:true }).tap(); await page.waitForTimeout(300) }
+    const after = await state()
+    if (after.cards || !after.bubble || after.handled) throw Error('the bubble did not come back once the card was gone: ' + JSON.stringify(after))
+    console.log('the bubble waits for the card, then asks; neither was answered for you')
+  }
   const reopenEditor = async () => {
     for (let i = 0; i < 4 && await page.locator('.mind-scrim').isVisible(); i++) {
       await page.locator('.mind-scrim .mind-link').last().tap()

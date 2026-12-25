@@ -3446,32 +3446,47 @@ export default function Today({ offers = [], arrangedAt = () => 0, workDaysOff =
   // Take a nested step out of the step it sits in and put it right after it, as
   // a step of its own with the same id. On a one-day copy of a repeating task
   // both get it, because they share their nested steps.
+  // Put a step right after another one, in the series and in this day's own
+  // copy of it (whichever has the step it goes after). Returns how to undo it,
+  // or null if neither has it. One already there (another device got to it
+  // first) isn't added twice.
+  const putStepAfter = async (task, stepId, step, extra = {}) => {
+    const after = (list, more = {}) => list.some(s => s.id === step.id) ? list
+      : list.flatMap(s => s.id === stepId ? [s, { ...step, ...more }] : [s])
+    const has = (x) => Array.isArray(x?.subtasks) && x.subtasks.some(s => s.id === stepId)
+    const tmpl = (recurringTasks || []).find(x => x.id === seriesOf(task.recurringId || task.id))
+    const one = task.isCommitment ? (commitments || []).find(x => x.id === task.id) : null
+    const backs = []
+    if (updateRecurringTask && has(tmpl)) {
+      await updateRecurringTask(tmpl.id, { ...tmpl, subtasks: after(tmpl.subtasks), subtasksComplete: true })
+      backs.push(() => updateRecurringTask(tmpl.id, { ...tmpl, subtasksComplete: true }))
+    }
+    if (updateCommitment && has(one)) {
+      await updateCommitment(one.id, { subtasks: after(one.subtasks, extra) })
+      backs.push(() => updateCommitment(one.id, { subtasks: one.subtasks }))
+    }
+    return backs.length ? async () => { for (const back of backs) await back() } : null
+  }
   const makeOwnStep = async (task, stepId, subId) => {
     const c = (nestedFor(stepTimes.subs, task.id, dateKey)[stepId] || []).find(x => x.id === subId)
     if (!c) return
     const done = !!(todos || {})[`${dateKey}_${subTickId(task, stepId, subId)}`]
-    const after = (list, extra = {}) => list.some(s => s.id === c.id) ? list
-      : list.flatMap(s => s.id === stepId ? [s, { id: c.id, text: c.text, ...extra }] : [s])
-    const has = (x) => Array.isArray(x?.subtasks) && x.subtasks.some(s => s.id === stepId)
-    const tmpl = (recurringTasks || []).find(x => x.id === seriesOf(task.recurringId || task.id))
-    const one = task.isCommitment ? (commitments || []).find(x => x.id === task.id) : null
-    const saves = [], backs = []
-    if (updateRecurringTask && has(tmpl)) {
-      saves.push(() => updateRecurringTask(tmpl.id, { ...tmpl, subtasks: after(tmpl.subtasks), subtasksComplete: true }))
-      backs.push(() => updateRecurringTask(tmpl.id, { ...tmpl, subtasksComplete: true }))
-    }
-    if (updateCommitment && has(one)) {
-      saves.push(() => updateCommitment(one.id, { subtasks: after(one.subtasks, { done }) }))
-      backs.push(() => updateCommitment(one.id, { subtasks: one.subtasks }))
-    }
-    if (!saves.length) return
-    for (const save of saves) await save()
+    const back = await putStepAfter(task, stepId, { id: c.id, text: c.text }, { done })
+    if (!back) return
     if (done && !task.isCommitment) syncToggle(`${task.id}~${c.id}`, c.text, task.tag, dateKey, true, { quiet: true })
     saveStepTimes(p => ({ ...p, subs: removeNested(p.subs, task.id, stepId, c, dateKey) }))
     if (pushUndo) pushUndo(`made “${c.text}” its own step`, async () => {
-      for (const back of backs) await back()
+      await back()
       saveStepTimes(p => ({ ...p, subs: restoreNested(p.subs, task.id, stepId, c, dateKey) }))
     })
+  }
+  // A new step after this one, from Focus Now. On a repeating task it is there
+  // every time, and the note with Undo says so.
+  const addNextStep = async (task, stepId, text) => {
+    const clean = text.trim()
+    if (!clean) return
+    const back = await putStepAfter(task, stepId, { id: 'st-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6), text: clean }, { done: false })
+    if (back && pushUndo) pushUndo(`added “${clean}”${task.isRecurring || task.id !== seriesOf(task.id) ? ' for every time' : ''}`, back)
   }
   const closeFocus = (task, { ended = false } = {}) => {
     if (!ended && task) {
@@ -3617,6 +3632,8 @@ export default function Today({ offers = [], arrangedAt = () => 0, workDaysOff =
       const steps = (byTask[run.task] ||= Object.create(null))
       const key = run.parent ? subKey(run.parent, run.step) : run.step
       if (!steps[key] || (run.at ?? 0) >= (steps[key].at ?? 0)) steps[key] = run
+      // Also under its own id, for one that was made its own step after.
+      if (run.parent && !steps[run.step]) steps[run.step] = run
     }
     return byTask
   }, [stepTimes.runs, dateKey])
@@ -6387,6 +6404,7 @@ export default function Today({ offers = [], arrangedAt = () => 0, workDaysOff =
         onSubUndo={(sid, cid)=>setSubStep(focusLive || focusTask, sid, cid, false)}
         onRun={(run)=>{ saveStepTimes(p=>({ ...p, runs: addRun(p.runs, { ...run, day: dateKey }) })); if (!run.parent) keepStudyTime(focusLive || focusTask, run) }}
         onAddSub={(sid, text)=>addNestedStep(focusLive || focusTask, sid, text, true)}
+        onAddStep={(focusLive || focusTask).subtasks?.length ? (sid, text)=>addNextStep(focusLive || focusTask, sid, text) : null}
         onRemoveSub={(sid, cid)=>removeNestedStep(focusLive || focusTask, sid, cid)}
         onOwnStep={(sid, cid)=>makeOwnStep(focusLive || focusTask, sid, cid)}
         onDone={()=>{ if(!effectiveDone(focusTask)) syncToggle(focusTask.id, focusTask.label, focusTask.tag, focusTask.isCommitment?null:dateKey, true); closeFocus(focusTask) }}

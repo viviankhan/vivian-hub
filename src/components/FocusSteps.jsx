@@ -48,7 +48,7 @@ function arc(cx, cy, r, a, b) {
   return `M ${x1} ${y1} A ${r} ${r} 0 ${b - a > 0.5 ? 1 : 0} 1 ${x2} ${y2}`
 }
 
-export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMins = null, startTs = null, endTs = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey, sessionKey, paused, pausedAt, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onRemoveSub = null, onOwnStep = null, onAllDone }) {
+export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMins = null, startTs = null, endTs = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey, sessionKey, paused, pausedAt, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onRemoveSub = null, onOwnStep = null, onAddStep = null, onAllDone }) {
   const [now, setNow] = useState(Date.now())
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
   // The record as it was when the session opened, so shares don't shift under
@@ -427,23 +427,30 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
                   })}
                 </div>
               )}
-              {!isDone && onAddSub && (adding === s.id ? (
+              {!isDone && onAddSub && (adding === s.id || adding === 'next:' + s.id ? (
                 <form onSubmit={e => { e.preventDefault(); const t = draft.trim(); if (t) {
+                    if (adding !== s.id) { onAddStep(s.id, t); setDraft(''); setAdding(null); return }
                     const id = onAddSub(s.id, t)
                     if (id) {
                       setAdded(subKey(s.id, id))
                     }
                   } setDraft(''); setAdding(null) }}
                   style={{ display:'flex', gap:6, marginTop:8, marginLeft:20 }}>
-                  <input autoFocus value={draft} onChange={e => setDraft(e.target.value)} placeholder="Step inside this one" data-testid="focus-substep-input"
+                  <input autoFocus value={draft} onChange={e => setDraft(e.target.value)} placeholder={adding === s.id ? `Step inside ${s.text}` : `Step after ${s.text}`} data-testid={adding === s.id ? 'focus-substep-input' : 'focus-nextstep-input'}
                     style={{ flex:1, minWidth:0, fontSize:14, padding:'7px 10px', borderRadius:10, border:`1px solid ${btnBorder}`, background:'rgba(255,255,255,.9)', color:'#1F2A33', fontFamily:'DM Sans,sans-serif' }} />
                   <button type="submit" style={{ padding:'7px 12px', borderRadius:10, border:'none', background:fg, color, fontWeight:700, fontSize:13, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>Add</button>
                 </form>
               ) : isCur && (
+                <div style={{ display:'flex', flexWrap:'wrap', gap:'0 16px', marginTop:4, marginLeft:20 }}>
+                {onAddStep && !String(s.id).startsWith('in:') && <button type="button" onClick={() => { setAdding('next:' + s.id); setDraft('') }} data-testid="focus-nextstep-add"
+                  style={{ minHeight:44, background:'none', border:'none', padding:0, color:fg, fontSize:12.5, fontWeight:600, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
+                  + Add next step
+                </button>}
                 <button type="button" onClick={() => { setAdding(s.id); setDraft('') }} data-testid="focus-substep-add"
-                  style={{ marginTop:6, marginLeft:20, background:'none', border:'none', padding:0, color:fg, opacity:.75, fontSize:12.5, fontWeight:600, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
-                  + Add subtask
+                  style={{ minHeight:44, textAlign:'left', overflowWrap:'anywhere', background:'none', border:'none', padding:0, color:fg, fontSize:12.5, fontWeight:600, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
+                  + Add step inside {s.text}
                 </button>
+                </div>
               ))}
             </div>
           )

@@ -10,6 +10,7 @@ const EDIT_LOG = [
       'Focus Now: only a step you’ve finished looks ticked. The one you’re on used to be filled in with a ✓ too, so ticking Make bed made Take shower look done.',
       'You can take a step out from inside another one. Tap ⋯ beside it, then Remove, or Make it its own step to put it right after. It works in Focus Now and on Today, and the task’s editor has an ✕. Undo works, and earlier days keep what you ticked.',
       'Bloom no longer gives a step inside another one a made-up time, like 2 minutes for a shower. If you haven’t set a time and it hasn’t been timed at least twice, its clock counts up.',
+      'In Focus Now, “+ Add subtask” is now two buttons: “+ Add next step” puts it after the one you’re on, and “+ Add step inside” names the step it goes in.',
       'The blob’s question waits while a card on Today is asking you something, so the card can’t cover its buttons.',
       'No more pop-ups. Nothing opens over your day by itself now: not check-ins, missed things, meals, “What was that for?”, breaks, the night report or goodnight. Bloom shows one quiet line on Today, and anything else waits under “Things to check”. A full screen opens only when you tap it, and “Dismiss” means it won’t ask that again.',
       'Meds stay easy to see without blocking anything: a card at the top with Taken, Not yet and Skipped. Un-ticking a dose no longer opens a check-in.',
