@@ -21,6 +21,8 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, {'Content-Type': TYPES[extname(file)] || 'application/octet-stream'}); res.end(readFileSync(file))
 })
 await new Promise(r => server.listen(4197, r))
+// The sidebar's arrow can sit over a circle where the page happens to stop, so scroll it clear, then really tap it.
+const tapCircle = async (c) => { await c.evaluate(e => scrollBy(0, e.getBoundingClientRect().top - 220)); await c.click() }
 const browser = await chromium.launch()
 let pass = 0, fail = 0
 const ok = (n, c, x='') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, x) } }
@@ -103,7 +105,7 @@ console.log('\n— a dose un-ticked by mistake, and one that was skipped —')
   await page.getByTestId('med-took').click(); await page.getByTestId('dose-earlier').click()
   await page.getByTestId('dose-when').fill('2026-11-05T08:10'); await page.getByTestId('dose-save').click(); await page.waitForTimeout(400)
   await page.getByTestId('med-took').click(); await page.getByTestId('dose-now').click(); await page.waitForTimeout(400)
-  const check = () => page.locator('[data-task-row="r-med"]').first().getByTestId('task-check').click().then(() => page.waitForTimeout(500))
+  const check = () => tapCircle(page.locator('[data-task-row="r-med"]').first().getByTestId('task-check')).then(() => page.waitForTimeout(500))
   await check()
   ok('un-ticking takes the time off with it', (await read(page, 'completions'))['2026-11-06_r-med'] === false && !(await noteOf(page, '2026-11-06'))?.takenAt)
   await page.getByTestId('undo-toast').getByRole('button', { name: 'Undo', exact: true }).click(); await page.waitForTimeout(500)
@@ -317,7 +319,7 @@ console.log('\n— the whole medication, reminders, and what counts it —')
   const row = page.locator('[data-task-row="r-med"]').first()
   ok('it stays on the day, marked, not overdue', /Can’t take it/i.test(await row.innerText()) && !/overdue|didn’t get to it/i.test(await row.innerText()), await row.innerText())
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/390-6-day.png` })
-  await row.getByTestId('task-check').click(); await page.waitForTimeout(500)
+  await tapCircle(row.getByTestId('task-check')); await page.waitForTimeout(500)
   ok('ticking it is an answer too', (await read(page, 'completions'))['2026-11-04_r-med'] === true && !(await read(page, 'day_notes'))['2026-11-04_r-med']?.unavailable)
   await undo(page)
   ok('and Undo goes back to can’t take it', (await read(page, 'day_notes'))['2026-11-04_r-med']?.unavailable === true && !(await page.getByTestId('med-unticked').isVisible()))
@@ -325,7 +327,7 @@ console.log('\n— the whole medication, reminders, and what counts it —')
 }
 {
   const { ctx, page } = await weekly({ ticks: { '2026-11-04_r-med': true, [ZEN]: true } })
-  await page.locator('[data-task-row="r-med"]').first().getByTestId('task-check').click(); await page.waitForTimeout(500)
+  await tapCircle(page.locator('[data-task-row="r-med"]').first().getByTestId('task-check')); await page.waitForTimeout(500)
   await tap(page, 'med-unticked-cant')
   ok('un-ticked: “Can’t take it” is there too, and says the same', /Morning meds is scheduled today\. You marked it unavailable\./.test(await page.getByTestId('med-cant-said').innerText()) && await page.locator('.med-due').count() === 1)
   await ctx.close()
