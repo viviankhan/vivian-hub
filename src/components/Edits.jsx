@@ -54,14 +54,6 @@ const EDIT_LOG = [
   { date: '2026-12-19', summary: 'Open Inbox and new saved tasks in the task editor', changes: ['Tap an Inbox task to see its details before scheduling. Tasks Bloom took off the day can still go back where they were, be marked done, or be given a new time. New saved tasks use the same editor without a schedule.'] },
   {
     date: '2026-12-19',
-    summary: 'Keep a food photo time without guessing what you ate',
-    changes: [
-      'Log food from the Timeline menu or add details to a meal check-in. A pending photo stays only on this device for up to seven days; later you can reopen it to read a label. A photo never marks food as eaten.',
-      'You can check a package’s calories per serving or use on-device label reading. Bloom only estimates calories when you’ve checked the label and entered the portion.',
-    ],
-  },
-  {
-    date: '2026-12-19',
     summary: 'Read offered times from a screenshot and recover interrupted routine copies',
     changes: [
       'Ask can read a screenshot on your device and show possible meeting times for you to review before comparing your schedule.',
