@@ -978,9 +978,9 @@ The eighth, thoughts, had an old label and also a real fault: a new note could l
 - Undo on a shorter task now sees anything that starts earlier and runs into the freed time, and calendar events.
 - Found on the way: a task made shorter went back to its full length on the timeline as soon as something landed in the freed time. Fixed.
 
-**What was checked.** The unit tests and 16 browser suites pass on (c), with made-up records only. The other browser suites haven't been rerun since the pop-up release. A subscribed calendar's event in the way is covered by a unit test, not in a browser. So is several undone together. Going back to a move she had made before a try has no test of its own yet.
+**What was checked.** The unit tests and all 90 browser suites pass on (c), with made-up records only. A subscribed calendar's event in the way is covered by a unit test, not in a browser. So is several undone together. Going back to a move she had made before a try has no test of its own yet.
 
-**For you.** Is "What Bloom moved today (1)" the right line, and are the no-"still" and tomorrow wordings right? What would you do next: rerunning the rest of the suites and the gaps above, or something you've seen on the live app?
+**For you.** Is "What Bloom moved today (1)" the right line, and are the no-"still" and tomorrow wordings right? What would you do next: tests for the gaps above, or something you've seen on the live app?
 
 ---
 
