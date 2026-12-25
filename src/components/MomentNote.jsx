@@ -39,15 +39,16 @@ export function EarlierNote({ offer, tried, onTry, onNo, onUndo, onSeen }) {
   const { early, late, cut } = offer
   return (
     <section className="work-off" data-testid="earlier-ask">
-      <p>{offer.name} planned before {clock(cut)} got ticked off {early.done} of {early.of} times. Later than that, {late.done} of {late.of}.
+      <p>{offer.name} planned before {clock(cut)} got ticked off {early.done} of {early.of} times. At {clock(cut)} or later, {late.done} of {late.of}.
         {offer.last ? ` It got ticked off the last time you tried it earlier (${dayName(offer.last.date)}).` : ''} <strong>It’s at {clock(offer.from)} tomorrow. Try {clock(offer.to)}?</strong></p>
-      {open && <ul className="fit-list">{offer.days.slice(-12).reverse().map((d, i) => <li key={i}>{dayName(d.date)}, {clock(d.mins)}: {d.done ? 'ticked' : 'not ticked'}</li>)}
-        {offer.days.length > 12 && <li>and {offer.days.length - 12} earlier</li>}<li>Not ticked can also mean it was done and not logged.</li></ul>}
       <div className="work-off-actions">
         <button type="button" onClick={onTry}>Try it</button>
         <button type="button" onClick={onNo}>Not a pattern</button>
         <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)}>See evidence</button>
       </div>
+      {open && <ul className="fit-list">{offer.days.slice(-12).reverse().map((d, i) => <li key={i}>{dayName(d.date)}, {clock(d.mins)}: {d.done ? 'ticked' : 'not ticked'}</li>)}
+        {offer.days.length > 12 && <li>and {offer.days.length - 12} earlier</li>}</ul>}
+      {open && <p>Not ticked can also mean it was done and not logged.</p>}
     </section>
   )
 }
