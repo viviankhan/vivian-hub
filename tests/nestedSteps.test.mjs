@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { nestedStepOn, nestedFor, pendingNestedSteps, chooseNestedReuse, removeNested, restoreNested, hideNestedOn, showNestedOn, listedSteps, splitNested, unsplitNested } from '../src/lib/nestedSteps.js'
+import { nestedStepOn, nestedFor, removeNested, restoreNested, hideNestedOn, showNestedOn, listedSteps, splitNested, unsplitNested, splitUntouched, keepWhole } from '../src/lib/nestedSteps.js'
 import { pendingTodos } from '../src/lib/todoCatch.js'
 const d = '2026-12-14', n = '2026-12-15', prev = '2026-12-13'
 const subs = { s: [
@@ -9,18 +9,9 @@ const subs = { s: [
   { id:'c', text:'Keep C', day:prev, reuse:'pending' },
 ] }
 assert.equal(nestedStepOn({ day:d,reuse:'task' },n),true) // a moved one-off keeps its checklist
-assert.deepEqual(pendingNestedSteps(subs,d).map(c=>c.id), ['a','b'])
 // Never asked (still pending from an earlier day): kept. Only "This
 // occurrence only" keeps a step to its own day.
 assert.deepEqual(subs.s.filter(c=>nestedStepOn(c,n)).map(c=>c.id), ['old','a','b','c'])
-const some = chooseNestedReuse(subs,d,new Set(['a']))
-assert.deepEqual(some.s.filter(c=>nestedStepOn(c,n)).map(c=>c.id), ['old','a','c'])
-assert.deepEqual(some.s.filter(c=>nestedStepOn(c,d)).map(c=>c.id), ['old','a','b','c'])
-assert.deepEqual(some.s.filter(c=>nestedStepOn(c,prev)).map(c=>c.id), ['old','c'])
-assert.deepEqual(pendingNestedSteps(some,d), [])
-assert.deepEqual(pendingNestedSteps(chooseNestedReuse(subs,d,new Set(),new Set(['a'])),d).map(c=>c.id), ['b'])
-assert.deepEqual(chooseNestedReuse(subs,d,new Set()).s.filter(c=>nestedStepOn(c,n)).map(c=>c.id), ['old','c'])
-assert.deepEqual(chooseNestedReuse(subs,d,new Set(['a','b'])).s.filter(c=>nestedStepOn(c,n)).map(c=>c.id), ['old','a','b','c'])
 
 // Rise and Shine (series r-1796277592646) and its one-day copies. Before Dec
 // 17 a copy showed only what was saved under its own id, so a step added on
@@ -101,3 +92,14 @@ console.log('splitting a listed step passed')
   assert.deepEqual(showNestedOn(off, 'r', 'a', c1, d), all)
 }
 console.log('hiding a nested step for one day passed')
+
+// Splitting is undone only while the pieces are as it left them; kept
+// together, it is not offered again.
+{
+  const e = { id:'f', text:'Floss and mouthwash and tongue scrape', day:prev, reuse:'future' }
+  const cut = splitNested({ r:{ a:[e] } }, 'r', 'a', e, d)
+  assert.equal(splitUntouched(cut, 'r', 'a', e, d), true)
+  const edited = { r:{ a:cut.r.a.map(c => c.id === 'f-2' ? { ...c, text:'Mint mouthwash' } : c) } }
+  assert.equal(splitUntouched(edited, 'r', 'a', e, d), false)
+  assert.equal(keepWhole({ r:{ a:[e] } }, 'r', 'a', e).r.a[0].whole, true)
+}

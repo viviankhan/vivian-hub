@@ -31,9 +31,6 @@ eq('past the task length the ring grows and says by how much', Math.round(T.layo
 eq('no task length: shares end to end, the running step at least what it has run', lens(T.layout([{ id: 'a', share: 2 * M }, { id: 'b', share: 5 * M }], null, 'a', 3 * M)), [180, 300])
 
 console.log('\n— what it says —')
-eq('early', T.finishWord(4 * M, 10 * M), 'Good job, you finished early!')
-eq('on time', T.finishWord(10 * M, 10 * M), 'Completed, good job!')
-eq('late', T.finishWord(12 * M, 10 * M), 'Completed, good job!')
 eq('countdown', [T.fmtLeft(185000), T.fmtLeft(-40000)], ['3:05', '+0:40'])
 
 console.log('\n— the record —')

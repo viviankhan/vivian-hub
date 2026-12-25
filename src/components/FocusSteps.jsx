@@ -1,16 +1,17 @@
 // src/components/FocusSteps.jsx
 // Focus Now for a task with steps (its subtasks). One step is timed at a time,
 // counting down from what that step usually takes. The ring is split into the
-// steps, shaded dark to light, and fills as you go until it is whole. Finish a
-// step early and the task ends sooner; run over and it ends later. The steps
-// still to go keep their own times. A step can hold sub-steps, each timed too;
-// ticking the step itself records it as one time. The arithmetic is
+// steps, shaded dark to light, and fills as you go until it is whole. A step can
+// hold sub-steps, each timed too; ticking the step itself records it as one time.
+// Made for doing, half awake: one tap ticks, the list never moves under your
+// finger, and it asks and says nothing extra. Editing lives on Today. The arithmetic is
 // lib/stepTimer.js.
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { NestedStepMenu } from './NestedStepControls.jsx'
+import { NestedStepMenu, StepScope } from './NestedStepControls.jsx'
+import { InlineIcon } from './IconPicker.jsx'
 import {
-  usualTime, startShares, stepPlans, layout, timeLeft, finishWord, fmtLeft, subKey, emptySession,
-  timeOn, stepTime, observedStepStart, recordedChecklistMs, nextKey, switchTo, pause, resume, bank,
+  usualTime, startShares, stepPlans, layout, fmtLeft, subKey, emptySession,
+  timeOn, stepTime, observedStepStart, nextKey, switchTo, pause, resume, bank,
 } from '../lib/stepTimer.js'
 
 const SAVE = (k) => `bloom_focus_steps_${k}`
@@ -31,6 +32,7 @@ function rgbOf(hex) {
   const h = typeof hex === 'string' && /^#[0-9a-f]{6}$/i.test(hex) ? hex : '#4A9EB5'
   return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))
 }
+const INK = '#1F2A33'   // dark, on a white circle or button
 const mix = (a, b, t) => a.map((x, i) => Math.round(x + (b[i] - x) * t))
 const css = (c) => `rgb(${c[0]},${c[1]},${c[2]})`
 // The i-th of n segments, from a deep shade of the task's colour to a pale one.
@@ -48,7 +50,7 @@ function arc(cx, cy, r, a, b) {
   return `M ${x1} ${y1} A ${r} ${r} 0 ${b - a > 0.5 ? 1 : 0} 1 ${x2} ${y2}`
 }
 
-export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMins = null, startTs = null, endTs = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey, sessionKey, paused, pausedAt, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onRemoveSub = null, onOwnStep = null, onAddStep = null, addStepAsks = false, onAllDone }) {
+export default function FocusSteps({ title, color, fg, btnBorder, totalMins = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey, sessionKey, paused, pausedAt, onPause = null, onResume = null, onClose = null, footer = null, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onRemoveSub = null, onOwnStep = null, onAddStep = null, addStepAsks = false, repeating = false, onAllDone }) {
   const [now, setNow] = useState(Date.now())
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
   // The record as it was when the session opened, so shares don't shift under
@@ -163,13 +165,9 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
   const ringItems = list.filter(s => !s.done || sess.done[s.id] != null)
   const curStep = sess.cur ? sess.cur.split('/')[0] : null
   const curRan = curStep ? stepTime(sess, curStep, (list.find(x => x.id === curStep)?.subs || []).map(c => c.id), clock) : 0
-  const { plan: shares, total: plannedTotal } = useMemo(() => stepPlans(record, taskKey, list, { setMins: totalMins, plannedMins }), [record, taskKey, list, totalMins, plannedMins])
+  const { plan: shares } = useMemo(() => stepPlans(record, taskKey, list, { setMins: totalMins, plannedMins }), [record, taskKey, list, totalMins, plannedMins])
   const lay = layout(ringItems.map(s => ({ id: s.id, share: sess.done[s.id] == null ? (shares[s.id] || 0) : 0, doneMs: sess.done[s.id] })), null, curStep, curRan)
   const segOf = (id) => lay.segs.find(x => x.id === id)
-  // Whole minutes for the open steps, at least one each, as the checklist on
-  // the day shows them (lib/doNow.js stepPlanMins).
-  const openSegs = lay.segs.filter(x => x.state !== 'done')
-  const openMins = Object.fromEntries(openSegs.map(x => [x.id, Math.max(1, Math.round(x.allotMs / 60000))]))
 
   // A sub-step's own time: the minutes you gave it, or what it usually takes
   // once it has been timed twice. With neither there is none: it is never
@@ -191,22 +189,28 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
     return layout(s.subs.map(c => ({ id: c.id, share: sh[c.id] || 0, doneMs: sess.done[subKey(s.id, c.id)] })), allot, curSub, curSub ? timeOn(sess, sess.cur, clock) : 0)
   }
 
-  const [word, setWord] = useState(null)
-  useEffect(() => { if (!word) return; const t = setTimeout(() => setWord(null), 4000); return () => clearTimeout(t) }, [word])
-  const allDone = ringItems.length > 0 && ringItems.every(s => sess.done[s.id] != null || s.done)
+  // A step's time to count down from: the minutes you set, or what it usually
+  // takes once it has been timed twice. With neither its clock counts up; the
+  // even share the ring draws it at is only a drawing.
+  const ownStepMs = (s) => {
+    if (!s) return null
+    if (plannedMins[s.id] > 0) return plannedMins[s.id] * 60000
+    const usual = usualTime(record, { task: taskKey, step: s.id, text: s.text })
+    return usual && usual.n >= 2 ? (sess.timerAllotments || {})[s.id] ?? usual.ms : null
+  }
+  const allDone = list.length > 0 && list.every(s => sess.done[s.id] != null || s.done)
 
   // Freeze an active timer's original target. Ring layout may grow its slice
   // to fit elapsed time, but that must never move the countdown's zero.
   const activeKey = sess.cur && !allDone ? sess.cur : null
   const activeStep = activeKey ? list.find(s => s.id === curStep) : null
   const activeSub = activeKey?.includes('/') ? activeKey.split('/')[1] : null
-  const limits = sess.timerAllotments || {}
-  const stepTarget = activeStep ? ((plannedMins[curStep] > 0 ? plannedMins[curStep] * 60000 : undefined) ?? limits[curStep] ?? segOf(curStep)?.allotMs ?? 0) : 0
+  const stepTarget = ownStepMs(activeStep)
   const subUsed = activeSub ? timeOn(sess, activeKey, clock) : 0
   // Null for a sub-step with no time of its own: its clock counts up.
   const subTarget = activeStep && activeSub ? ownSubMs(curStep, activeStep.subs.find(c => c.id === activeSub)) : stepTarget
   useEffect(() => {
-    if (!activeKey || !activeStep) return
+    if (!activeKey || !activeStep || stepTarget == null) return
     setSess(s => {
       if (s.cur !== activeKey) return s
       const saved = s.timerAllotments || {}
@@ -226,13 +230,11 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
     const step = list.find(x => x.id === stepId)
     if (!step) return
     const subIds = step.subs.map(c => c.id)
-    let said = null
     const finishStep = () => {
       const ms = stepTime(s, stepId, subIds, at)
-      const allot = (plannedMins[stepId] > 0 ? plannedMins[stepId] * 60000 : undefined) ?? limits[stepId] ?? segOf(stepId)?.allotMs
+      const allot = ownStepMs(step)
       s = { ...s, done: { ...s.done, [stepId]: ms }, doneAt: { ...s.doneAt, [stepId]: at } }
       record1({ step: stepId, parent: null, text: step.text, ms, observedStartAt: observedStepStart(s, stepId, subIds, at), planMs: allot ? Math.round(allot) : null })
-      said = finishWord(ms, allot)
       if (onStepDone) onStepDone(stepId)
     }
     if (subId) {
@@ -240,24 +242,18 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
       const allot = ownSubMs(stepId, step.subs.find(c => c.id === subId))
       s = { ...s, done: { ...s.done, [key]: ms }, doneAt: { ...s.doneAt, [key]: at } }
       record1({ step: subId, parent: stepId, text: step.subs.find(c => c.id === subId)?.text || '', ms, planMs: allot ? Math.round(allot) : null })
-      said = finishWord(ms, allot)
       if (onSubDone) onSubDone(stepId, subId)
       // Ticking a sub-step never ticks its step: once its sub-steps are done the
       // clock moves on to the step itself, and the step is ticked on its own.
     } else finishStep()
     const next = nextKey(s, list)
     s = switchTo(s, next, at, paused)
-    if (!next) {
-      const used = ringItems.reduce((sum, x) => sum + (s.done[x.id] || 0), 0)
-      said = finishWord(used, plannedTotal || used)
-      if (onAllDone) onAllDone()
-    }
+    if (!next && onAllDone) onAllDone()
     setSess(s)
-    setWord(said)
   }
   // Open a ticked step (or sub-step) again: it comes off the done list, its
   // clock picks up from the time it had, and the box on the day is unticked.
-  // A sub-step opened again under a ticked step opens that step too.
+  // Only that one: its step, if ticked, stays ticked and the clock stays put.
   const reopen = (key) => {
     const at = Date.now()
     // The second half of a double tap, not a wish to untick what was just ticked.
@@ -268,11 +264,10 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
     const done = { ...s.done }
     delete done[key]
     const stepWasDone = done[stepId] != null || !!st?.done
-    if (subId && stepWasDone) delete done[stepId]
     s = { ...s, done }
     if (subId && onSubUndo && (st?.subs.find(c => c.id === subId)?.done)) onSubUndo(stepId, subId)
-    if ((!subId || stepWasDone) && onStepUndo) onStepUndo(stepId)
-    setSess(switchTo(s, key, at, paused))
+    if (!subId && onStepUndo) onStepUndo(stepId)
+    setSess(subId && stepWasDone ? s : switchTo(s, key, at, paused))
   }
   const pick = (key) => { if (key !== sess.cur && sess.done[key] == null) setSess(s => switchTo(s, key, Date.now(), paused)) }
 
@@ -286,30 +281,51 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
     if (cid) {
       return { name: st?.subs.find(c => c.id === cid)?.text || '', parent: st?.text, left: subTarget == null ? null : subTarget - subUsed }
     }
-    return { name: st?.text || '', left: stepTarget - curRan }
+    return { name: st?.text || '', left: stepTarget == null ? null : stepTarget - curRan, ran: curRan }
   })()
 
   const completedTimes = { ...sess.done, ...recordedMsByStep }
-  const asChecked = list.map(s => ({ ...s, done:s.done || sess.done[s.id] != null }))
-  const subChecks = Object.fromEntries(list.map(s => [s.id, s.subs.map(c => ({ ...c, done:c.done || sess.done[subKey(s.id, c.id)] != null }))]))
-  const recordedMs = recordedChecklistMs(asChecked, subChecks, completedTimes)
-
-  const [adding, setAdding] = useState(null)
+  // Adding a step: after or inside the one you were on when you tapped it.
+  const [adding, setAdding] = useState(null)   // { step: { id, text }, where, phase: 'where'|'name'|'when' }
   const [draft, setDraft] = useState('')
-  // One just added here is timed as soon as it is on the list.
-  const [added, setAdded] = useState(null)
-  useEffect(() => {
-    if (!added) return
-    const [sid, cid] = added.split('/')
-    if (!list.find(s => s.id === sid)?.subs.some(c => c.id === cid)) return
-    setSess(prev => switchTo(prev, added, Date.now(), paused))
-    setAdded(null)
-  }, [added, list])
+  const addBox = useRef(null)
+  const stopAdding = () => { setAdding(null); setDraft('') }
+  const addTo = activeStep && onAddSub ? activeStep : null
+  const canPutAfter = (s) => !!onAddStep && !String(s.id).startsWith('in:')
+  const startAdding = () => setAdding({ step: { id: addTo.id, text: addTo.text }, ...(canPutAfter(addTo) ? { phase: 'where', where: null } : { phase: 'name', where: 'inside' }) })
+  const add = (scope) => {
+    const words = draft.trim()
+    if (adding.where === 'after') onAddStep(adding.step.id, words, scope); else onAddSub(adding.step.id, words, scope)
+    stopAdding()
+  }
+  useEffect(() => { if (adding) addBox.current?.scrollIntoView({ block: 'nearest' }) }, [adding])
+
+  const big = { minHeight:52, width:'100%', borderRadius:16, border:'none', background:fg, color:INK, fontWeight:700, fontSize:17, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }
+  // One row of the checklist: name, its time or Now, then the circle. The
+  // circle is one button in one place, whichever of the three it shows.
+  const row = ({ key, text, done, cur, size, menu = null }) => (
+    <div data-testid="focus-row" style={{ display:'flex', alignItems:'center', gap:6, minHeight:48, borderRadius:14, padding:'2px 4px 2px 12px', boxSizing:'border-box', border:`1.5px solid ${cur ? btnBorder : 'transparent'}`, background: cur ? 'rgba(0,0,0,.16)' : 'transparent' }}>
+      <button type="button" data-testid="focus-step-name" onClick={() => { if (!done) pick(key) }} aria-current={cur ? 'step' : undefined}
+        style={{ flex:1, minWidth:0, minHeight:44, overflowWrap:'anywhere', textAlign:'left', background:'none', border:'none', padding:0, color:fg, cursor: done ? 'default' : 'pointer', fontFamily:'DM Sans,sans-serif', fontSize:size, lineHeight:1.3, fontWeight: cur ? 800 : 600, textDecoration: done ? 'line-through' : 'none' }}>{text}</button>
+      <span style={{ flexShrink:0, fontSize:13, fontWeight:700, fontVariantNumeric:'tabular-nums' }}>{done ? (completedTimes[key] > 0 ? fmtLeft(completedTimes[key]) : '') : cur ? 'Now' : ''}</span>
+      {menu}
+      <button type="button" role="checkbox" aria-checked={done} aria-label={text} data-testid={key.includes('/') ? 'focus-substep-check' : 'focus-step-check'} onClick={() => done ? reopen(key) : tick(key)}
+        style={{ width:44, height:44, flexShrink:0, display:'grid', placeItems:'center', padding:0, border:'none', background:'none', cursor:'pointer' }}>
+        <span aria-hidden="true" data-circle style={{ boxSizing:'border-box', width:32, height:32, borderRadius:'50%', display:'grid', placeItems:'center', border:`2px solid ${fg}`, background: done || cur ? fg : 'transparent', color:INK, fontWeight:800, fontSize:17, lineHeight:1 }}>{done ? '✓' : ''}</span>
+      </button>
+    </div>
+  )
 
   return (
-    <div style={{ width:'100%', maxWidth:420, display:'flex', flexDirection:'column', alignItems:'center' }} data-testid="focus-steps">
-      <div style={{ position:'relative', width:240, height:240, display:'flex', alignItems:'center', justifyContent:'center', marginBottom:14 }}>
-        <svg width="240" height="240" style={{ position:'absolute' }} aria-hidden="true">
+    <div style={{ width:'100%', maxWidth:430, height:'100%', minHeight:0, display:'flex', flexDirection:'column' }} data-testid="focus-steps">
+      {/* The top never changes height, so ticking can't move the list. */}
+      <div style={{ flexShrink:0, padding:'0 20px' }}>
+      <div data-testid="focus-title" style={{ height:44, marginRight:52, display:'flex', alignItems:'center', fontSize:14, fontWeight:600, marginBottom:8 }}>
+        <span style={{ overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{title}</span>
+      </div>
+      <div style={{ display:'flex', alignItems:'center', gap:16, height:132, marginBottom:12 }}>
+      <div style={{ position:'relative', width:132, height:132, flexShrink:0, display:'flex', alignItems:'center', justifyContent:'center' }}>
+        <svg viewBox="0 0 240 240" width="132" height="132" style={{ position:'absolute' }} aria-hidden="true">
           {allDone ? (
             <circle cx="120" cy="120" r={R} fill="none" stroke={fg} strokeWidth={SW} data-testid="ring-whole" />
           ) : lay.segs.map((g, i) => {
@@ -346,125 +362,70 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
             )
           })}
         </svg>
-        <div style={{ textAlign:'center', maxWidth:160 }}>
+        <div style={{ textAlign:'center' }}>
           {centre ? (
             <>
-              {centre.parent && <div data-testid="focus-parent-label" title={centre.parent} style={{ fontSize:10, opacity:.87, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', marginBottom:3 }}>Subtask of {centre.parent}</div>}
-              <div data-testid="focus-current-name" title={centre.name} style={{ fontSize:13, fontWeight:700, lineHeight:1.15, opacity:.92, overflow:'hidden', overflowWrap:'anywhere', display:'-webkit-box', WebkitBoxOrient:'vertical', WebkitLineClamp:3 }}>{centre.name}</div>
-              <div data-testid="step-countdown" style={{ fontSize:44, fontWeight:700, fontVariantNumeric:'tabular-nums', lineHeight:1.1, opacity: paused ? .55 : 1 }}>{fmtLeft(centre.left ?? subUsed)}</div>
-              <div style={{ fontSize:12, opacity:.85 }}>{paused ? '❚❚ paused' : (centre.left == null ? 'so far' : centre.left < 0 ? 'over' : 'left')}</div>
+              <div data-testid="step-countdown" style={{ fontSize:30, fontWeight:700, fontVariantNumeric:'tabular-nums', lineHeight:1.1 }}>{fmtLeft(Math.abs(centre.left ?? centre.ran ?? subUsed))}</div>
+              <div data-testid="step-clock-word" style={{ fontSize:12.5, fontWeight:600 }}>{paused ? 'paused' : centre.left == null ? 'so far' : centre.left < 0 ? 'over' : 'left'}</div>
             </>
-          ) : (
-            <div style={{ fontSize:20, fontWeight:700 }}>{allDone ? 'All done' : ''}</div>
-          )}
+          ) : allDone ? <div aria-hidden="true" style={{ fontSize:44, fontWeight:700, lineHeight:1 }}>✓</div> : null}
         </div>
       </div>
-
-      {/* Over the title, taking no room: when it came and went the whole list
-          moved, and a tap could land on another step. */}
-      <div style={{ height:0, width:'100%', position:'relative', zIndex:2, display:'flex', justifyContent:'center', pointerEvents:'none' }}>
-        {word && <div data-testid="focus-word" role="status" style={{ position:'absolute', top:-4, fontSize:16, fontWeight:700, padding:'8px 16px', borderRadius:14, background:fg, color, whiteSpace:'nowrap' }}>{word}</div>}
+      <div style={{ flex:1, minWidth:0 }}>
+        {centre?.parent && <div data-testid="focus-parent-label" style={{ fontSize:13, fontWeight:600, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', marginBottom:3 }}>{centre.parent}</div>}
+        <div data-testid="focus-current-name" role={allDone ? 'status' : undefined} style={{ fontSize: (centre?.name || '').length > 28 ? 18 : 23, fontWeight:700, lineHeight:1.2, overflow:'hidden', overflowWrap:'break-word', display:'-webkit-box', WebkitBoxOrient:'vertical', WebkitLineClamp:4 }}>{centre ? centre.name : allDone ? (repeating ? 'Routine complete' : 'All done') : ''}</div>
+      </div>
+      </div>
+      <div style={{ height:52, marginBottom:12 }}>
+        {allDone ? <button type="button" onClick={onClose} style={big}>Back to Today</button>
+          : paused ? <button type="button" onClick={onResume} style={big}><InlineIcon id="play" /> Resume</button>
+          : <button type="button" onClick={onPause} style={{ ...big, background:'rgba(0,0,0,.16)', color:fg, border:`1.5px solid ${btnBorder}` }}>❚❚ Pause</button>}
+      </div>
       </div>
 
-      <div className="serif" style={{ fontSize:24, fontWeight:600, textAlign:'center', marginBottom:10 }}>{title}</div>
-
-      <div style={{ width:'100%', marginBottom:10, fontSize:13, lineHeight:1.45 }}>
-        <div data-testid="focus-recorded-total">{recordedMs > 0 ? <>Timed steps: <strong>{fmtLeft(recordedMs)}</strong></> : 'No timed steps recorded yet'}</div>
-        <div style={{ opacity:.85 }}>Subtask time is included in its parent step. Open-step times are estimates.</div>
-      </div>
-
-      <div style={{ width:'100%', display:'grid', gap:8 }}>
+      <div data-testid="focus-list" style={{ flex:1, minHeight:0, overflowY:'auto', overscrollBehavior:'contain', borderTop:`1px solid ${btnBorder}`, padding:'8px 12px calc(24px + env(safe-area-inset-bottom))' }}>
         {list.map((s) => {
           const isCur = curStep === s.id && !allDone
           const isDone = s.done || sess.done[s.id] != null
-          const doneMs = isDone ? completedTimes[s.id] : null
-          const used = stepTime(sess, s.id, s.subs.map(c => c.id), clock)
-          const doneSubs = s.subs.filter(c => c.done || sess.done[subKey(s.id, c.id)] != null).length
-          const activeChild = isCur && activeSub != null
           return (
-            <div key={s.id} data-testid="focus-step" data-current={isCur ? '1' : undefined}
-              style={{ borderRadius:16, padding:'10px 12px', background: isCur ? btnBg : 'transparent', border:`1.5px solid ${isCur ? btnBorder : 'transparent'}` }}>
-              <div style={{ display:'flex', alignItems:'center', gap:10 }}>
-                <span style={{ width:10, height:10, borderRadius:'50%', flexShrink:0, background: s.done ? fg : shade(color, ringItems.indexOf(s), ringItems.length) }} />
-                <button type="button" data-testid="focus-step-name" onClick={() => isDone ? reopen(s.id) : pick(s.id)} aria-label={isDone ? `${s.text}, ticked. Tap to open it again` : s.text}
-                  style={{ flex:1, minWidth:0, textAlign:'left', background:'none', border:'none', padding:0, color:fg, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
-                  <span aria-current={isCur && !activeChild ? 'step' : undefined} style={{ display:'block', fontSize:16, fontWeight:700, textDecoration: isDone ? 'line-through' : 'none' }}>{s.text}</span>
-                </button>
-                <span style={{ textAlign:'right', fontSize:14, fontWeight:700, fontVariantNumeric:'tabular-nums', flexShrink:0, opacity:.9 }}>
-                  {doneMs > 0 ? `✓ ${fmtLeft(doneMs)}` : isDone ? '✓' : isCur ? fmtLeft(stepTarget - used) : (openMins[s.id] ?? 0) > 0 ? `${openMins[s.id]} min est.` : ''}
-                  {activeChild && <small style={{ display:'block', fontSize:9 }}>{stepTarget - used < 0 ? 'step over' : 'step left'}</small>}
-                </span>
-                {isDone && (
-                  <button type="button" data-testid="focus-step-undo" onClick={() => reopen(s.id)} aria-label={`Open ${s.text} again`}
-                    style={{ width:34, height:34, borderRadius:'50%', flexShrink:0, border:`2px solid ${fg}`, background:fg, color, fontWeight:800, fontSize:15, cursor:'pointer' }}>✓</button>
-                )}
-                {!isDone && (
-                  <button type="button" data-testid="focus-step-done" onClick={() => tick(s.id)} aria-label={`${s.text} done`}
-                    style={{ width:34, height:34, borderRadius:'50%', flexShrink:0, border:`2px solid ${fg}`, background: isCur && !activeChild ? fg : 'transparent', cursor:'pointer' }} />
-                )}
-              </div>
+            <div key={s.id} data-testid="focus-step" data-current={isCur ? '1' : undefined} style={{ marginBottom:4 }}>
+              {row({ key: s.id, text: s.text, done: isDone, cur: isCur && activeSub == null, size:17 })}
               {s.subs.length > 0 && (
-                <div role="group" aria-label={`Subtasks of ${s.text}`} data-testid="focus-subtask-group" style={{ marginTop:9, marginLeft:19, paddingLeft:11, borderLeft:`1.5px solid ${btnBorder}`, display:'grid', gap:6 }}>
-                  <div style={{ fontSize:11, fontWeight:700, display:'flex', justifyContent:'space-between', gap:5 }}>
-                    <span>Subtasks</span><span>{doneSubs} of {s.subs.length} done</span>
-                  </div>
+                <div role="group" aria-label={`Inside ${s.text}`} data-testid="focus-subtask-group" style={{ marginLeft:18, paddingLeft:6, borderLeft:`1.5px solid ${btnBorder}` }}>
                   {s.subs.map(c => {
-                    const k = subKey(s.id, c.id), cDone = (sess.done[k] != null || c.done) ? (completedTimes[k] || 0) : null, cCur = sess.cur === k
-                    const ownMs = ownSubMs(s.id, c)
+                    const k = subKey(s.id, c.id)
                     return (
-                      <div key={c.id} data-testid="focus-substep" style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:8 }}>
-                        <button type="button" onClick={() => cDone != null ? reopen(k) : pick(k)} aria-current={cCur ? 'step' : undefined}
-                          style={{ flex:1, minWidth:0, overflowWrap:'anywhere', textAlign:'left', background:'none', border:'none', padding:0, color:fg, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:14, fontWeight: cCur ? 800 : 600, textDecoration: cDone != null ? 'line-through' : 'none' }}>
-                          {cCur ? '▸ ' : ''}{c.text}
-                        </button>
-                        <span style={{ textAlign:'right', fontSize:12.5, fontWeight:700, fontVariantNumeric:'tabular-nums', opacity:.85 }}>
-                          {cDone != null ? (cDone > 0 ? `✓ ${fmtLeft(cDone)}` : '✓') : cCur ? fmtLeft(subTarget == null ? subUsed : subTarget - subUsed) : ownMs >= 60000 ? `${Math.round(ownMs / 60000)} min est.` : ''}
-                          {cCur && <small style={{ display:'block', fontSize:9 }}>{subTarget == null ? 'so far' : subTarget - subUsed < 0 ? 'subtask over' : 'subtask left'}</small>}
-                        </span>
-                        {cDone != null && (
-                          <button type="button" data-testid="focus-substep-undo" onClick={() => reopen(k)} aria-label={`Open ${c.text} again`}
-                            style={{ width:26, height:26, borderRadius:'50%', flexShrink:0, border:`1.5px solid ${fg}`, background:fg, color, fontWeight:800, fontSize:12, cursor:'pointer' }}>✓</button>
-                        )}
-                        {cDone == null && (
-                          <button type="button" data-testid="focus-substep-done" onClick={() => tick(k)} aria-label={`${c.text} done`}
-                            style={{ width:26, height:26, borderRadius:'50%', flexShrink:0, border:`1.5px solid ${fg}`, background: cCur ? fg : 'transparent', cursor:'pointer' }} />
-                        )}
-                        {onRemoveSub && !c.own && <NestedStepMenu label={c.text} ask={c.ask} onRemove={() => onRemoveSub(s.id, c.id)}
-                          onOwnStep={onOwnStep && !String(s.id).startsWith('in:') ? scope => onOwnStep(s.id, c.id, scope) : null} />}
+                      <div key={c.id} data-testid="focus-substep">
+                        {row({ key: k, text: c.text, done: sess.done[k] != null || c.done, cur: sess.cur === k && !allDone, size:15.5,
+                          menu: onRemoveSub && !c.own ? <NestedStepMenu label={c.text} parent={s.text} ask={c.ask} onRemove={() => onRemoveSub(s.id, c.id)}
+                            onOwnStep={onOwnStep && !String(s.id).startsWith('in:') ? scope => onOwnStep(s.id, c.id, scope) : null} /> : null })}
                       </div>
                     )
                   })}
                 </div>
               )}
-              {!isDone && onAddSub && (adding === s.id || adding === 'next:' + s.id ? (
-                <form onSubmit={e => { e.preventDefault(); const t = draft.trim(); if (t) {
-                    if (adding !== s.id) { onAddStep(s.id, t, e.nativeEvent.submitter?.value || 'today'); setDraft(''); setAdding(null); return }
-                    const id = onAddSub(s.id, t)
-                    if (id) {
-                      setAdded(subKey(s.id, id))
-                    }
-                  } setDraft(''); setAdding(null) }}
-                  style={{ display:'flex', flexWrap:'wrap', gap:6, marginTop:8, marginLeft:20 }}>
-                  <input autoFocus value={draft} onChange={e => setDraft(e.target.value)} placeholder={adding === s.id ? `Step inside ${s.text}` : `Step after ${s.text}`} data-testid={adding === s.id ? 'focus-substep-input' : 'focus-nextstep-input'}
-                    style={{ flex:'1 1 150px', minWidth:0, fontSize:16, padding:'7px 10px', borderRadius:10, border:`1px solid ${btnBorder}`, background:'rgba(255,255,255,.9)', color:'#1F2A33', fontFamily:'DM Sans,sans-serif' }} />
-                  {(adding !== s.id && addStepAsks ? [['today', 'Just today'], ['later', 'Today and later days']] : [['today', 'Add']]).map(([v, words]) =>
-                    <button key={v} type="submit" value={v} style={{ minHeight:44, padding:'7px 12px', borderRadius:10, border:'none', background:fg, color, fontWeight:700, fontSize:13, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>{words}</button>)}
-                </form>
-              ) : isCur && (
-                <div style={{ display:'flex', flexWrap:'wrap', gap:'0 16px', marginTop:4, marginLeft:20 }}>
-                {onAddStep && !String(s.id).startsWith('in:') && <button type="button" onClick={() => { setAdding('next:' + s.id); setDraft('') }} data-testid="focus-nextstep-add"
-                  style={{ minHeight:44, background:'none', border:'none', padding:0, color:fg, fontSize:12.5, fontWeight:600, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
-                  + Add next step
-                </button>}
-                <button type="button" onClick={() => { setAdding(s.id); setDraft('') }} data-testid="focus-substep-add"
-                  style={{ minHeight:44, textAlign:'left', overflowWrap:'anywhere', background:'none', border:'none', padding:0, color:fg, fontSize:12.5, fontWeight:600, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
-                  + Add step inside {s.text}
-                </button>
-                </div>
-              ))}
             </div>
           )
         })}
+        <div ref={addBox} style={{ minHeight:48, padding:'4px 8px' }}>
+          {adding ? (
+            <div className="step-menu step-menu--inline" data-testid="focus-add">
+              {adding.phase === 'where' ? <>
+                <div className="step-menu-head"><span>Add step</span><button type="button" onClick={stopAdding}>Cancel</button></div>
+                {[['after', 'After'], ['inside', 'Inside']].map(([where, word]) =>
+                  <button key={where} type="button" className="step-menu-row" onClick={() => setAdding(a => ({ ...a, where, phase: 'name' }))}>{word} {adding.step.text}</button>)}
+              </> : adding.phase === 'when' ? <StepScope heading="Add this step to your routine?" onCancel={stopAdding} onPick={add} />
+              : <form className="step-menu-form" onSubmit={e => { e.preventDefault(); if (!draft.trim()) return; if (addStepAsks) setAdding(a => ({ ...a, phase: 'when' })); else add('today') }}>
+                <input autoFocus value={draft} onChange={e => setDraft(e.target.value)} aria-label="Step name" placeholder="Step name" data-testid="focus-add-name" />
+                <div><button type="submit" disabled={!draft.trim()}>Add</button><button type="button" onClick={stopAdding}>Cancel</button></div>
+              </form>}
+            </div>
+          ) : addTo && !allDone && (
+            <button type="button" data-testid="focus-add-step" onClick={startAdding}
+              style={{ minHeight:44, background:'none', border:'none', padding:'0 4px', color:fg, fontSize:14, fontWeight:600, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>+ Add step</button>
+          )}
+        </div>
+        {!allDone && footer}
       </div>
     </div>
   )

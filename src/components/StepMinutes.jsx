@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
-export default function StepMinutes({ label, minutes, explicit, active, onSave }) {
-  const [draft, setDraft] = useState(null)
+export default function StepMinutes({ label, minutes, explicit, active, onSave, startOpen = false, onCancel = null }) {
+  const [draft, setDraft] = useState(startOpen ? (minutes > 0 ? String(minutes) : '') : null)
   const value = Number(draft)
   const valid = Number.isInteger(value) && value >= 1 && value <= 1440
   const button = { minHeight:44, padding:'0 8px', border:'1px solid var(--border)', borderRadius:10, background:'var(--card, #fff)', color:'var(--text)', fontSize:12, fontWeight:700 }
@@ -19,6 +19,6 @@ export default function StepMinutes({ label, minutes, explicit, active, onSave }
     </label>
     <button type="submit" disabled={!valid} style={button}>Save</button>
     {explicit > 0 && <button type="button" onClick={()=>{ onSave(null);setDraft(null) }} style={button}>Auto</button>}
-    <button type="button" onClick={()=>setDraft(null)} style={button}>Cancel</button>
+    <button type="button" onClick={()=>onCancel ? onCancel() : setDraft(null)} style={button}>Cancel</button>
   </form>
 }

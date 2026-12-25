@@ -192,14 +192,6 @@ export function layout(items, totalMs = null, cur = null, curMs = 0) {
   return { segs, totalMs: ringMs, overMs }
 }
 
-// What to say when a step (or the task) is ticked: early if it came in at
-// least 15 seconds under its share.
-export function finishWord(actualMs, allotMs) {
-  return Number.isFinite(allotMs) && allotMs > 0 && actualMs < allotMs - 15000
-    ? 'Good job, you finished early!'
-    : 'Completed, good job!'
-}
-
 // A countdown as "3:05", or "+0:40" once past zero.
 export function fmtLeft(ms) {
   const over = ms < 0

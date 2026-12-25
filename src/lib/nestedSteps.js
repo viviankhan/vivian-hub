@@ -54,18 +54,6 @@ export function nestedFor(subs, taskId, day) {
   return out
 }
 
-export function pendingNestedSteps(subs, day) {
-  return Object.entries(subs || {}).flatMap(([parent, children]) =>
-    (children || []).filter(c => c.day === day && c.reuse === 'pending' && !isGone(c, day)).map(c => ({ ...c, parent })))
-}
-
-// Declining reuse does not delete the item or its completion from this day.
-export function chooseNestedReuse(subs, day, selected, offered) {
-  return Object.fromEntries(Object.entries(subs || {}).map(([parent, children]) =>
-    [parent, (children || []).map(c => c.day === day && c.reuse === 'pending' && (!offered || offered.has(c.id))
-      ? { ...c, reuse: selected.has(c.id) ? 'future' : 'once' } : c)]))
-}
-
 // Take one nested step off, from `day` on. A repeating task and its one-day
 // copies share theirs, so the same words under the same step go from all of
 // them; otherwise another copy's would take its place.
@@ -112,8 +100,15 @@ export function restoreNested(subs, taskId, stepId, entry, day) {
   }))
 }
 
+// "Keep together": it stays one step, and Bloom doesn't offer to split it again.
+export function keepWhole(subs, taskId, stepId, entry) {
+  const fam = seriesOf(taskId)
+  return Object.fromEntries(Object.entries(subs || {}).map(([key, steps]) => seriesOf(key) !== fam || !steps?.[stepId] ? [key, steps]
+    : [key, { ...steps, [stepId]: steps[stepId].map(c => c && (c.id === entry.id || norm(c.text) === norm(entry.text)) ? { ...c, whole: true } : c) }]))
+}
+
 // Three or more short things written as one step ("Floss and mouthwash and
-// tongue scrape") are that many steps. Two could be one thing (wash and dry),
+// tongue scrape") could be that many steps. Two could be one thing (wash and dry),
 // so only three or more count. Null when it isn't such a list.
 export function listedSteps(text) {
   const parts = String(text || '').split(/\s*(?:,\s*(?:and\s+)?|\s+and\s+|\s*&\s*|\s+\+\s+)\s*/i).map(x => x.trim()).filter(Boolean)
@@ -135,6 +130,12 @@ export function splitNested(subs, taskId, stepId, entry, day) {
   const list = [...off[key][stepId]]
   list.splice(at + 1, 0, ...parts)
   return { ...off, [key]: { ...off[key], [stepId]: list } }
+}
+
+// Whether those are still as splitting left them, so Undo can take them back.
+export function splitUntouched(subs, taskId, stepId, entry, day) {
+  const now = nestedFor(subs, taskId, day)[stepId] || []
+  return (listedSteps(entry.text) || []).every((text, i) => now.some(c => c.id === `${entry.id}-${i + 1}` && c.text === text))
 }
 
 // Undo that. `whole` says to leave it as one step from now on.

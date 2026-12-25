@@ -45,7 +45,7 @@ try {
   await page.reload({waitUntil:'networkidle'})
   for (let i=0;i<4&&await page.locator('.mind-scrim').isVisible();i++) await page.locator('.mind-scrim .mind-link').last().tap()
   await page.locator('[data-task-row="r-host"]').getByRole('button',{name:'Focus Now',exact:true}).tap()
-  const done=page.getByRole('button',{name:'Practice reading done',exact:true})
+  const done=page.getByRole('checkbox',{name:'Practice reading',exact:true})
   await done.waitFor()
   await page.clock.fastForward(10*60000)
   await page.getByRole('button',{name:/Pause/}).tap()
@@ -59,7 +59,7 @@ try {
   assert.deepEqual([first.start,first.end,first.mins],['10:00','10:40',20])
   // On purpose, a second later: sooner counts as a double tap and is ignored.
   await page.clock.fastForward(1000)
-  await page.getByRole('button',{name:'Open Practice reading again',exact:true}).tap()
+  await done.tap()
   await page.clock.fastForward(2*60000)
   await done.tap()
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('vivian_study_times')||'{}')['2026-12-14']?.[0]?.mins===22)

@@ -36,23 +36,52 @@
 .editor-step-actions { display: flex; align-items: center; justify-content: space-between; gap: 4px; flex-wrap: wrap; }
 .editor-step-actions .subtask-reorder button { border-color: transparent; background: transparent; font-size: 16px; }
 
-/* The ⋯ on a step inside a step. Its row wraps, so the choices open beneath. */
+/* The ⋯ on a step inside a step. */
 .nested-step-more {
   flex-shrink: 0; width: 44px; min-height: 44px; margin: -8px 0; padding: 0; border: 0;
   background: transparent; color: inherit; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer;
 }
-/* Matching rows, one under the other: same width, same height, one line each. */
-.nested-step-menu {
-  flex-basis: 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr);
-  margin-top: 4px; border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+/* What it opens: one surface of matching rows, beside the ⋯ and over
+   everything, so nothing under it moves. A tap outside only closes it. */
+.step-menu-scrim { position: fixed; inset: 0; z-index: 900; touch-action: none; }
+.step-menu {
+  position: fixed; box-sizing: border-box; width: min(260px, calc(100vw - 24px)); overflow: hidden; outline: none;
+  border-radius: 14px; background: var(--card, #fff); color: var(--text, #1f2a33);
+  border: 1px solid var(--border, #d9dde2); box-shadow: 0 10px 34px rgba(0,0,0,.24);
+  font-family: 'DM Sans', sans-serif; text-align: left;
 }
-.nested-step-menu > button {
-  width: 100%; min-height: 44px !important; padding: 0 4px !important; text-align: left;
-  border: 0 !important; border-radius: 0 !important; background: transparent !important;
-  color: inherit !important; font: inherit; font-size: 13.5px !important; font-weight: 600 !important; cursor: pointer;
+.step-menu--inline { position: static; width: 100%; flex-basis: 100%; box-shadow: none; }
+.step-menu-row {
+  display: block; box-sizing: border-box; width: 100%; min-height: 48px; padding: 8px 16px; margin: 0; text-align: left;
+  border: 0; border-radius: 0; background: transparent; color: inherit;
+  font: 600 15px/1.3 'DM Sans', sans-serif; overflow-wrap: anywhere; cursor: pointer;
 }
-.nested-step-menu > button + button { border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent) !important; }
-/* The round buttons on Today step aside while it is open, so they can't take a tap meant for it. */
-body:has([data-testid="checklist-substep"] .nested-step-menu) :is(.today-fab, .today-fab-menu) { visibility: hidden; }
+.step-menu-row + .step-menu-row, .step-menu-head + .step-menu-row { border-top: 1px solid var(--border, #e3e6ea); }
+.step-menu-row[data-remove] { color: #a13a3a; }
+.step-menu-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 4px 0 16px; font-size: 13px; font-weight: 700; }
+.step-menu-head button { flex-shrink: 0; min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: inherit; font: 600 13px 'DM Sans', sans-serif; cursor: pointer; }
+.step-menu-time { padding: 12px; }
+.step-menu-form { display: grid; gap: 8px; padding: 12px; }
+.step-menu-form input {
+  box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 12px; border-radius: 10px;
+  border: 1px solid var(--border, #cfd5db); background: #fff; color: #1f2a33; font: 16px 'DM Sans', sans-serif;
+}
+.step-menu-form div, .step-split-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.step-menu-form button, .step-split-btns button {
+  min-height: 44px; border-radius: 10px; border: 1px solid var(--border, #cfd5db); background: transparent; color: inherit;
+  font: 600 14px 'DM Sans', sans-serif; cursor: pointer;
+}
+.step-menu-form button:disabled { opacity: .5; }
+.step-split { margin-left: 26px; width: auto; }
+.step-split ul { margin: 0; padding: 0 16px 10px 32px; font-size: 13px; line-height: 1.6; }
+.step-split-btns { padding: 0 12px 12px; }
+/* The blob and the round buttons on Today step aside while it is open. */
+body:has(.step-menu-scrim) :is(.today-fab, .today-fab-menu, .rail-blob) { visibility: hidden; }
+/* In Focus Now, the Undo note sits over the small title: never over a circle. */
+body:has([data-testid="focus-steps"]) .bloom-undo-toast {
+  top: calc(env(safe-area-inset-top) + 6px); bottom: auto; left: 12px; right: 72px; transform: none;
+  max-width: none; width: auto; min-height: 44px; justify-content: space-between; animation: none;
+}
+body:has([data-testid="focus-steps"]) .bloom-undo-toast > span { white-space: normal !important; font-size: 13px; line-height: 1.25; }
 /* No blue flash over the whole step when something in it is tapped. */
-[data-testid="checklist"], [data-testid="checklist"] *, [data-task-row] { -webkit-tap-highlight-color: transparent; }
+[data-testid="checklist"], [data-testid="checklist"] *, [data-task-row], [data-testid="focus-steps"] * { -webkit-tap-highlight-color: transparent; }

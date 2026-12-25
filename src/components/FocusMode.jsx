@@ -19,7 +19,7 @@ function addMin(time, mins) {
   const t = Math.min(h * 60 + m + mins, 23 * 60 + 59)
   return `${two(Math.floor(t / 60))}:${two(t % 60)}`
 }
-export default function FocusMode({ title, icon, color = '#4A9EB5', time, durationMins, pauses = [], pausedAt = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey = '', sessionKey = '', onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onRemoveSub, onOwnStep, onAddStep, addStepAsks, onDone, onPause, onResume, onEndNow, endNowTrims = false, onClose }) {
+export default function FocusMode({ title, icon, color = '#4A9EB5', time, durationMins, pauses = [], pausedAt = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey = '', sessionKey = '', onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onRemoveSub, onOwnStep, onAddStep, addStepAsks, repeating = false, onDone, onPause, onResume, onEndNow, endNowTrims = false, onClose }) {
   const [now, setNow] = useState(Date.now())
   const [openedAt] = useState(Date.now())
   // Pausing is now a live state owned by the parent (persisted so the pill can
@@ -75,20 +75,34 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
   const btnBg = 'rgba(255,255,255,.22)'
   const btnBorder = 'rgba(255,255,255,.6)'
 
-  // With steps, the screen is the step timer (FocusSteps) and scrolls.
+  // With steps, the screen is the step timer (FocusSteps); its list scrolls.
   const withSteps = (steps || []).some(s => (s.text || '').trim())
+
+  if (withSteps) {
+    // Finishing the whole task at once stays in reach, under the list.
+    const quiet = { minHeight:44, padding:'0 14px', borderRadius:12, border:`1px solid ${btnBorder}`, background:'transparent', color:fg, fontWeight:600, fontSize:14, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }
+    return (
+      <div style={{ position:'fixed', inset:0, zIndex:800, background:`linear-gradient(165deg, ${bg}, ${deeper(bg)})`, color:fg, display:'flex', flexDirection:'column', alignItems:'center', paddingTop:'max(12px, calc(env(safe-area-inset-top) + 6px))' }}>
+        <button onClick={onClose} aria-label="Exit focus"
+          style={{ position:'absolute', zIndex:1, top:'max(12px, calc(env(safe-area-inset-top) + 6px))', right:16, width:44, height:44, borderRadius:'50%', border:'none', background:btnBg, color:fg, fontSize:17, cursor:'pointer' }}>✕</button>
+        <FocusSteps title={title} color={bg} fg={fg} btnBorder={btnBorder} totalMins={effDur}
+          steps={steps} subSteps={subSteps} runs={runs} plannedMins={plannedMins} recordedMsByStep={recordedMsByStep} taskKey={taskKey} sessionKey={sessionKey} paused={paused} pausedAt={pausedAt}
+          onPause={onPause} onResume={onResume} onClose={onClose} repeating={repeating}
+          onStepDone={onStepDone} onStepUndo={onStepUndo} onSubDone={onSubDone} onSubUndo={onSubUndo} onRun={onRun} onAddSub={onAddSub} onRemoveSub={onRemoveSub} onAddStep={onAddStep} addStepAsks={addStepAsks} onOwnStep={onOwnStep}
+          footer={<div style={{ display:'flex', flexWrap:'wrap', gap:8, padding:'8px 8px 0' }}>
+            {onDone && <button type="button" onClick={onDone} style={quiet}>✓ Mark done</button>}
+            {onEndNow && !done && <button type="button" onClick={() => onEndNow({ elapsedMins: doneMin })} style={quiet}><InlineIcon id="stop" /> End now</button>}
+          </div>} />
+      </div>
+    )
+  }
 
   return (
     <div style={{ position:'fixed', inset:0, zIndex:800, background:`linear-gradient(165deg, ${bg}, ${deeper(bg)})`,
-      display:'flex', flexDirection:'column', alignItems:'center', justifyContent: withSteps ? 'flex-start' : 'center', padding: withSteps ? 'max(64px, calc(env(safe-area-inset-top) + 56px)) 20px 28px' : 24, overflowY: withSteps ? 'auto' : 'visible', color:fg }}>
+      display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', padding:24, color:fg }}>
       <button onClick={onClose} aria-label="Exit focus"
         style={{ position:'absolute', top:'max(20px, calc(env(safe-area-inset-top) + 8px))', right:20, width:42, height:42, borderRadius:'50%', border:'none', background:btnBg, color:fg, fontSize:17, cursor:'pointer' }}>✕</button>
 
-      {withSteps ? (
-        <FocusSteps title={title} color={bg} fg={fg} btnBg={btnBg} btnBorder={btnBorder} totalMins={effDur} startTs={startTs} endTs={endTs}
-          steps={steps} subSteps={subSteps} runs={runs} plannedMins={plannedMins} recordedMsByStep={recordedMsByStep} taskKey={taskKey} sessionKey={sessionKey} paused={paused} pausedAt={pausedAt}
-          onStepDone={onStepDone} onStepUndo={onStepUndo} onSubDone={onSubDone} onSubUndo={onSubUndo} onRun={onRun} onAddSub={onAddSub} onRemoveSub={onRemoveSub} onAddStep={onAddStep} addStepAsks={addStepAsks} onOwnStep={onOwnStep} />
-      ) : (<>
       <div style={{ position:'relative', width:300, height:300, display:'flex', alignItems:'center', justifyContent:'center', marginBottom:28 }}>
         <svg width="300" height="300" style={{ position:'absolute', transform:'rotate(-90deg)' }} aria-hidden="true">
           <circle cx="150" cy="150" r={R} fill="none" stroke={track} strokeWidth="13" />
@@ -105,10 +119,9 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
       </div>
 
       <div className="serif" style={{ fontSize:30, fontWeight:600, textAlign:'center', marginBottom:6, maxWidth:340 }}>{title}</div>
-      </>)}
       {time && (
         <div data-testid="focus-planned-window" style={{ fontSize:14, opacity:.85, marginBottom:30 }}>
-          {withSteps && 'Planned: '}{fmt12(time)}{effDur ? ` – ${fmt12(addMin(time, effDur))}${withSteps ? ` · ${effDur} min` : ''}` : ''}
+          {fmt12(time)}{effDur ? ` – ${fmt12(addMin(time, effDur))}` : ''}
         </div>
       )}
 

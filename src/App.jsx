@@ -2230,9 +2230,11 @@ export default function App() {
     // Leave the Undo prompt up long enough to actually reach for it on mobile.
     undoTimerRef.current = setTimeout(() => setUndoToast(null), action ? 6000 : 2000)
   }, [])
-  const pushUndo = useCallback((label, undo) => {
+  // `sentence`: the label is already a whole sentence, so undoing it says Undone.
+  // An undo that returns 'changed' did nothing, because the thing was edited since.
+  const pushUndo = useCallback((label, undo, { sentence = false } = {}) => {
     if (undoingRef.current) return
-    undoStackRef.current.push({ label, undo })
+    undoStackRef.current.push({ label, undo, sentence })
     if (undoStackRef.current.length > 25) undoStackRef.current.shift()
     // Surface the "Undo" affordance the moment the change lands.
     showToast(label, true)
@@ -2241,8 +2243,9 @@ export default function App() {
     const entry = undoStackRef.current.pop()
     if (!entry) { showToast('Nothing to undo'); return }
     undoingRef.current = true
-    try { entry.undo() } finally { setTimeout(() => { undoingRef.current = false }, 0) }
-    showToast('Undid: ' + entry.label)
+    let result = null
+    try { result = entry.undo() } finally { setTimeout(() => { undoingRef.current = false }, 0) }
+    showToast(result === 'changed' ? 'You’ve changed this step since then.' : entry.sentence ? 'Undone.' : 'Undid: ' + entry.label)
   }, [showToast])
   useEffect(() => {
     const onKey = (e) => {

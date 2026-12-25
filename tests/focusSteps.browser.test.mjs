@@ -63,15 +63,16 @@ const ringSegs = await page.locator('[data-testid="ring-seg"]').count()
 ok('the ring has a segment per step', ringSegs === 5, `got ${ringSegs}`)
 const cur = await page.locator('[data-testid="focus-step"][data-current="1"]').innerText()
 ok('the first step is being timed', /Drink water/.test(cur), cur)
-// Brush teeth has been timed twice at 3 min; the other four, never timed, get 5 min each.
-ok('a step with a record gets its usual time', /Brush teeth\s*3 min/.test(stepNames[1]), stepNames[1])
+ok('rows still to go show no estimates', !/min|est/.test(stepNames.join(' ')), stepNames.join(' '))
+ok('a step never timed counts up', await page.getByTestId('step-clock-word').innerText() === 'so far')
 if (SHOTS) await page.screenshot({ path: SHOTS + '/focus-start.png' })
 
 await page.clock.runFor(60 * 1000)
-await page.locator('[data-testid="focus-step-done"]').first().click(); await page.waitForTimeout(300)
-ok('one minute of a 5-minute step: early', /finished early/.test(await page.locator('[data-testid="focus-word"]').innerText()))
+await page.locator('[data-testid="focus-step-check"][aria-checked="false"]').first().click(); await page.waitForTimeout(300)
+ok('no praise', !/good job/i.test(await page.getByTestId('focus-steps').innerText()))
 const after = await page.locator('[data-testid="focus-step"][data-current="1"]').innerText()
 ok('on to the next step', /Brush teeth/.test(after), after)
+ok('a step timed twice at 3 min counts down from it', /^(3:00|2:5\d)$/.test(await page.getByTestId('step-countdown').innerText()) && await page.getByTestId('step-clock-word').innerText() === 'left')
 const brushStartedAt = await page.evaluate(() => JSON.parse(localStorage.getItem('bloom_focus_steps_2026-12-09:r-rise') || '{}').since)
 let saved = await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_step_times') || '{}'))
 const run = (saved.runs || []).find(r => r.step === 's-water')
@@ -92,6 +93,7 @@ console.log('\n— a countdown can cross zero before the parent task ends —')
     set('recurring_meta', { 'r-short':{ freq:'daily', durationMins:1, subtasks:[
       { id:'s-first', text:'Put papers away' }, { id:'s-next', text:'Close drawer' },
     ] } })
+    set('step_times', { runs:[1, 2].map(at => ({ task:'r-short', step:'s-first', text:'Put papers away', ms:30000, at })), subs:{} })
   })
   await p.reload({ waitUntil:'networkidle' })
   await p.locator('[data-task-row="r-short"]').getByRole('button', { name:'Focus Now', exact:true }).click()
@@ -100,31 +102,29 @@ console.log('\n— a countdown can cross zero before the parent task ends —')
   ok('the step starts with a countdown', /^0:(2[5-9]|30)$/.test(start), start)
   await p.clock.runFor(35000)
   const over = await timer.innerText()
-  ok('the step counts up without waiting for the parent task to end', /^\+0:0[4-9]$/.test(over), over)
+  ok('then counts what it is over, without waiting for the task to end', /^0:0[4-9]$/.test(over) && await p.getByTestId('step-clock-word').innerText() === 'over', over)
   await context.close()
 }
 
 console.log('\n— steps inside a step —')
-await page.locator('[data-testid="focus-substep-add"]').click()
-await page.locator('[data-testid="focus-substep-input"]').fill('Floss'); await page.keyboard.press('Enter'); await page.waitForTimeout(200)
-await page.locator('[data-testid="focus-substep-add"]').click()
-await page.locator('[data-testid="focus-substep-input"]').fill('Brush'); await page.keyboard.press('Enter'); await page.waitForTimeout(300)
+await page.getByTestId('focus-add-step').click(); await page.getByRole('button', { name:'Inside Brush teeth', exact:true }).click()
+await page.getByTestId('focus-add-name').fill('Floss'); await page.keyboard.press('Enter'); await page.getByRole('button', { name:'Today and later days', exact:true }).click(); await page.waitForTimeout(200)
+await page.getByTestId('focus-add-step').click(); await page.getByRole('button', { name:'Inside Brush teeth', exact:true }).click()
+await page.getByTestId('focus-add-name').fill('Brush'); await page.keyboard.press('Enter'); await page.getByRole('button', { name:'Today and later days', exact:true }).click(); await page.waitForTimeout(300)
 ok('two sub-steps under Brush teeth', await page.locator('[data-testid="focus-substep"]').count() === 2)
 await page.clock.runFor(30 * 1000)
 // Ticking Brush teeth itself lumps both sub-steps into one time.
-await page.locator('[data-testid="focus-step-done"]').first().click(); await page.waitForTimeout(300)
+await page.locator('[data-testid="focus-step-check"][aria-checked="false"]').first().click(); await page.waitForTimeout(300)
 saved = await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_step_times') || '{}'))
 const teeth = (saved.runs || []).filter(r => r.step === 's-teeth' && r.day)
 ok('ticking the step records one time for all of it', teeth.length === 1 && Number.isFinite(brushStartedAt) && teeth[0].ms >= 30000 && Math.abs(teeth[0].ms - (teeth[0].at - brushStartedAt)) < 500, JSON.stringify(teeth))
 ok('the sub-steps are kept for next time', (saved.subs?.['r-rise']?.['s-teeth'] || []).map(c => c.text).join(',') === 'Floss,Brush', JSON.stringify(saved.subs))
 // Wash face keeps its own 5 min, whatever time was saved before it.
 await page.clock.runFor(12 * 60 * 1000)
-await page.locator('[data-testid="focus-step-done"]').first().click(); await page.waitForTimeout(300)
-const w = await page.locator('[data-testid="focus-word"]').innerText()
-ok('over its share: completed', /^Completed, good job!$/.test(w), w)
+await page.locator('[data-testid="focus-step-check"][aria-checked="false"]').first().click(); await page.waitForTimeout(300)
 if (SHOTS) await page.screenshot({ path: SHOTS + '/focus-mid.png' })
-for (let i = 0; i < 2; i++) { await page.clock.runFor(20 * 1000); await page.locator('[data-testid="focus-step-done"]').first().click(); await page.waitForTimeout(300) }
-ok('all done: the ring is whole', await page.locator('[data-testid="ring-whole"]').count() === 1)
+for (let i = 0; i < 2; i++) { await page.clock.runFor(20 * 1000); await page.locator('[data-testid="focus-step-check"][aria-checked="false"]').first().click(); await page.waitForTimeout(300) }
+ok('all done: the ring is whole', await page.locator('[data-testid="ring-whole"]').count() === 1 && await page.getByTestId('focus-current-name').innerText() === 'Routine complete')
 done = await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_completions') || '{}'))
 ok('the last step ticks the task', done['2026-12-09_r-rise'] === true, JSON.stringify(done))
 if (SHOTS) await page.screenshot({ path: SHOTS + '/focus-done.png' })
@@ -204,15 +204,11 @@ console.log('\n— overdue task on a phone-sized timeline —')
     ok('opening overdue Focus does not reschedule any tasks', JSON.stringify(await snapshot()) === JSON.stringify(before))
     await p.clock.runFor(12000)
     const child = p.getByTestId('focus-substep').filter({ hasText:'Check first item' })
-    // Dec 17: a step keeps its own time even when the task's slot has gone by
-    // (Read checklist, never timed, 5 min); the task's end moves instead.
-    // Dec 25: what sits inside it has no time of its own, so it counts up.
-    ok('the overdue step counts down from its own time', /4:4[789]/.test(await started.innerText()), await started.innerText())
-    ok('the untimed nested step counts up', /0:1[123]\s*so far/.test(await child.innerText()), await child.innerText())
-    ok('the main clock matches the nested one', /^0:1[123]$/.test(await p.getByTestId('step-countdown').innerText()))
+    // Neither has a time of its own, so the one clock counts up.
+    ok('the untimed nested step counts up', /^0:1[123]$/.test(await p.getByTestId('step-countdown').innerText()) && await p.getByTestId('step-clock-word').innerText() === 'so far' && /Now/.test(await child.innerText()))
     ok('Focus has no add-time buttons', await p.getByRole('button', { name:/^\+(5|10|15)m$/ }).count() === 0)
-    await child.getByTestId('focus-substep-done').tap()
-    ok('ticking a sub-step keeps its actual elapsed time', /✓ 0:1[123]/.test(await child.innerText()))
+    await child.getByTestId('focus-substep-check').tap()
+    ok('ticking a sub-step keeps its actual elapsed time', /0:1[123][\s⋯]*✓/.test(await child.innerText()))
     ok('timing and ticking do not move the scheduled window', JSON.stringify(await snapshot()) === JSON.stringify(before))
   }
   await p.getByRole('button', { name:'Exit focus', exact:true }).click()
@@ -246,14 +242,10 @@ console.log('\n— documented routine timing is not its planned window —')
   })
   await p.reload({ waitUntil:'networkidle' })
   const row = p.locator('[data-task-row="r-proof"]')
-  const summary = p.getByTestId('focus-recorded-total')
   await row.getByRole('button',{ name:'Focus Now',exact:true }).tap()
-  ok('scheduled span and still-untimed completion stay distinct', /Planned: 7:50 AM.*8:20 AM.*30 min/.test(await p.getByTestId('focus-planned-window').innerText()) &&
-    (await summary.innerText()) === 'No timed steps recorded yet')
-  ok('unfinished minutes are labelled estimates', (await p.getByTestId('focus-step').filter({ hasText:'Get dressed' }).innerText()).includes('min est.'))
-  const waterSubs = p.getByRole('group', { name:'Subtasks of Drink water' })
-  ok('Focus exposes the parent, subtask group and exact active child', await waterSubs.getByRole('button', { name:'Make bed', exact:false }).first().getAttribute('aria-current') === 'step' &&
-    (await p.getByTestId('focus-parent-label').innerText()) === 'Subtask of Drink water' && /0 of 1 done/.test(await waterSubs.innerText()))
+  const waterSubs = p.getByRole('group', { name:'Inside Drink water' })
+  ok('Focus names the parent and marks the exact active child', await waterSubs.getByRole('button', { name:'Make bed', exact:true }).getAttribute('aria-current') === 'step' &&
+    (await p.getByTestId('focus-parent-label').innerText()) === 'Drink water')
   ok('nested arcs stay inside existing outer ring segments', await p.locator('[data-testid="ring-seg"] [data-testid="ring-subseg"]').count() === 2 &&
     await p.getByTestId('ring-seg').count() === 3 && await p.locator('[data-testid="ring-subseg"][data-state="current"]').count() === 1)
   await p.clock.runFor(53000)
@@ -262,24 +254,21 @@ console.log('\n— documented routine timing is not its planned window —')
   await p.clock.runFor(80000)
   await p.getByRole('button',{ name:'Resume', exact:true }).tap()
   await p.clock.runFor(80000)
-  await p.getByRole('button',{ name:'Make bed done', exact:true }).tap()
-  const nestedTotal = await summary.innerText()
-  ok('checking the subtask updates its own group and ring before checking the parent', /1 of 1 done/.test(await waterSubs.innerText()) &&
-    await p.getByRole('button',{ name:'Drink water done', exact:true }).isVisible() &&
+  await waterSubs.getByRole('checkbox',{ name:'Make bed', exact:true }).tap()
+  const nestedTotal = await waterSubs.innerText()
+  const water = p.getByRole('checkbox',{ name:'Drink water', exact:true })
+  ok('checking the subtask updates only it and its ring', /✓/.test(nestedTotal) && await water.getAttribute('aria-checked') === 'false' &&
     await p.locator('[data-testid="ring-subseg"][data-state="done"]').count() === 1)
-  ok('the nested recorded total excludes the pause', /Timed steps: 2:1[2-8]/.test(nestedTotal), nestedTotal)
-  await p.getByRole('button',{ name:'Drink water done', exact:true }).tap()
-  const parentTotal = await summary.innerText()
+  ok('the nested recorded total excludes the pause', /2:1[2-8]/.test(nestedTotal), nestedTotal)
+  await water.tap()
+  const parentTotal = 'Timed steps: ' + (/2:1\d/.exec(await p.getByTestId('focus-step').filter({ has:water }).getByTestId('focus-row').first().innerText()) || [''])[0]
   const floss = p.getByTestId('focus-current-name')
-  const brushSubs = p.getByRole('group', { name:'Subtasks of Brush teeth' })
+  const brushSubs = p.getByRole('group', { name:'Inside Brush teeth' })
   ok('combined subtask title is intact and readable, under its actual parent',
     (await floss.innerText()) === 'Floss and mouthwash and tongue scrape' &&
     await floss.evaluate(el => el.scrollHeight <= el.clientHeight + 1) &&
-    (await p.getByTestId('focus-parent-label').innerText()) === 'Subtask of Brush teeth' &&
+    (await p.getByTestId('focus-parent-label').innerText()) === 'Brush teeth' &&
     await brushSubs.getByTestId('focus-substep').count() === 1)
-  ok('the parent’s time and the untimed child’s clock are labelled separately',
-    /step left|step over/.test(await p.getByTestId('focus-step').filter({ hasText:'Brush teeth' }).innerText()) &&
-    /so far/.test(await brushSubs.innerText()))
   ok('ticking the inclusive parent does not add the child a second time', /Timed steps: 2:1[2-9]/.test(parentTotal), parentTotal)
   await p.getByRole('button',{ name:'Exit focus', exact:true }).tap()
   // Dec 17, Vivian: the steps set how long the task is, so the end can move;

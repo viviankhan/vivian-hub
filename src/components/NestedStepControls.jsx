@@ -1,16 +1,35 @@
-import { useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import StepMinutes from './StepMinutes.jsx'
 import './nestedSteps.css'
 
-export function NestedStepEntry({ label, onAdd, variant = 'timeline' }) {
+// Which days a change to a repeating task is for. Nothing is chosen until one
+// is tapped. onPick('today' | 'later').
+export function StepScope({ heading, onPick, onCancel }) {
+  return <>
+    <div className="step-menu-head"><span>{heading}</span>
+      <button type="button" onClick={e => { e.stopPropagation(); onCancel() }}>Cancel</button></div>
+    <button type="button" className="step-menu-row" onClick={e => { e.stopPropagation(); onPick('today') }}>Just today</button>
+    <button type="button" className="step-menu-row" onClick={e => { e.stopPropagation(); onPick('later') }}>Today and later days</button>
+  </>
+}
+
+// `ask`: on a repeating task, which days it is for. onAdd(text, scope).
+export function NestedStepEntry({ label, onAdd, ask = false, variant = 'timeline' }) {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState('')
-  const close = () => { setOpen(false); setDraft('') }
+  const [when, setWhen] = useState(false)
+  const close = () => { setOpen(false); setDraft(''); setWhen(false) }
   if (!open) return <button type="button" data-testid={variant === 'editor' ? 'editor-nested-add' : 'timeline-nested-add'} className={`nested-step-add nested-step-add--${variant}`}
     aria-label={`Add nested step to ${label}`} title="Add nested step"
     onClick={e => { e.stopPropagation(); setOpen(true) }}
     >{variant === 'editor' ? '+ Add step inside' : '+'}</button>
+  if (when) return <div className="step-menu step-menu--inline" data-testid="step-scope" onClick={e => e.stopPropagation()}>
+    <StepScope heading="Add this step to your routine?" onCancel={close} onPick={scope => { onAdd(draft.trim(), scope); close() }} />
+  </div>
   return <form className="nested-step-form" onClick={e => e.stopPropagation()} onSubmit={e => {
-    e.preventDefault(); const t = draft.trim(); if (t) { onAdd(t); close() }
+    e.preventDefault(); const t = draft.trim(); if (!t) return
+    if (ask) setWhen(true); else { onAdd(t); close() }
   }}>
     <input autoFocus value={draft} onChange={e => setDraft(e.target.value)} aria-label={`New nested step for ${label}`}
       placeholder="New nested step" />
@@ -19,46 +38,66 @@ export function NestedStepEntry({ label, onAdd, variant = 'timeline' }) {
   </form>
 }
 
-// What you can do with a step that sits inside another: it opens in place,
-// under the step, not over the screen. `ask`: on a repeating task, when Bloom
-// was never told whether this step is for one day or every time.
-export function NestedStepMenu({ label, ask = false, onOwnStep = null, onRemove, children = null }) {
-  const [open, setOpen] = useState(false)
-  const [when, setWhen] = useState(false)
-  const pick = (fn) => (e) => { e.stopPropagation(); setOpen(false); setWhen(false); fn() }
+// What you can do with a step that sits inside another. It lies over the
+// screen beside its ⋯, so nothing under it moves; a tap anywhere else only
+// closes it. `ask`: a repeating task, so moving it asks for which days.
+// `time`: { minutes, onSave } to offer Set time.
+export function NestedStepMenu({ label, parent = '', ask = false, onOwnStep = null, onRemove, time = null }) {
+  const [mode, setMode] = useState(null)   // null | 'menu' | 'when' | 'time'
+  const [at, setAt] = useState(null)
+  const dots = useRef(null), box = useRef(null)
+  const close = () => { setMode(null); setAt(null); dots.current?.focus({ preventScroll: true }) }
+  useLayoutEffect(() => {
+    if (!mode) return
+    const place = () => {
+      const r = dots.current?.getBoundingClientRect(), b = box.current
+      if (!r || !b) return
+      const vh = window.visualViewport?.height || window.innerHeight, w = b.offsetWidth, h = b.offsetHeight
+      const top = r.bottom + 4 + h <= vh - 12 ? r.bottom + 4 : r.top - 4 - h
+      setAt({ left: Math.max(12, Math.min(r.right - w, window.innerWidth - w - 12)), top: Math.max(12, Math.min(top, vh - h - 12)) })
+    }
+    place()
+    window.addEventListener('resize', place)
+    window.visualViewport?.addEventListener('resize', place)
+    return () => { window.removeEventListener('resize', place); window.visualViewport?.removeEventListener('resize', place) }
+  }, [mode])
+  useEffect(() => {
+    if (!mode) return
+    if (mode !== 'time') box.current?.focus({ preventScroll: true })
+    const key = (e) => { if (e.key === 'Escape') close() }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [mode])
+  const row = (fn, words, extra = {}) => <button type="button" className="step-menu-row" onClick={e => { e.stopPropagation(); fn() }} {...extra}>{words}</button>
   return <>
-    <button type="button" className="nested-step-more" data-testid="nested-step-more" aria-expanded={open} aria-label={`Change ${label}`}
-      onClick={e => { e.stopPropagation(); setWhen(false); setOpen(o => !o) }}>⋯</button>
-    {open && <div className="nested-step-menu" data-testid="nested-step-menu" onClick={e => e.stopPropagation()}>
-      {when ? <>
-        <button type="button" onClick={pick(() => onOwnStep('today'))}>Just today</button>
-        <button type="button" onClick={pick(() => onOwnStep('later'))}>Today and later days</button>
-      </> : <>
-        {children}
-        {onOwnStep && <button type="button" onClick={ask ? () => setWhen(true) : pick(() => onOwnStep())}>Make it its own step</button>}
-        <button type="button" onClick={pick(onRemove)}>Remove</button>
-      </>}
-    </div>}
+    <button ref={dots} type="button" className="nested-step-more" data-testid="nested-step-more" aria-expanded={!!mode} aria-label={`Change ${label}`}
+      onClick={e => { e.stopPropagation(); setMode('menu') }}>⋯</button>
+    {mode && createPortal(
+      <div className="step-menu-scrim" data-testid="step-menu-scrim" onClick={e => { e.stopPropagation(); close() }}>
+        <div ref={box} tabIndex={-1} role="dialog" aria-label={`Change ${label}`} className="step-menu" data-testid="nested-step-menu"
+          style={{ left: at?.left ?? 12, top: at?.top ?? 12, visibility: at ? 'visible' : 'hidden' }} onClick={e => e.stopPropagation()}>
+          {mode === 'when' ? <StepScope heading="Change this routine?" onCancel={close} onPick={scope => { close(); onOwnStep(scope) }} />
+            : mode === 'time' ? <div className="step-menu-time"><StepMinutes startOpen label={label} minutes={time.minutes} explicit={time.minutes}
+                onSave={v => { close(); time.onSave(v) }} onCancel={close} /></div>
+            : <>
+              {time && row(() => setMode('time'), 'Set time')}
+              {onOwnStep && row(() => { if (ask) setMode('when'); else { close(); onOwnStep() } }, 'Move out', { 'aria-label': `Move ${label} out of ${parent}` })}
+              {row(() => { close(); onRemove() }, 'Remove', { 'data-remove': '' })}
+            </>}
+        </div>
+      </div>, document.body)}
   </>
 }
 
-export function NestedReuseDialog({ entries, onChoose }) {
-  const [checked, setChecked] = useState(() => new Set(entries.map(c => c.id)))
-  return <div style={{ position:'fixed', inset:0, zIndex:810, background:'rgba(0,0,0,.45)', display:'flex', alignItems:'center', justifyContent:'center', padding:16 }}>
-    <section role="dialog" aria-modal="true" aria-label="Keep nested steps for future occurrences?" data-testid="nested-reuse-dialog"
-      style={{ width:'100%', maxWidth:420, maxHeight:'80dvh', overflowY:'auto', background:'var(--card, white)', color:'var(--text)', borderRadius:18, padding:20 }}>
-      <h2 style={{ margin:'0 0 8px', fontSize:19 }}>Keep these nested steps?</h2>
-      <p style={{ margin:'0 0 10px', fontSize:14 }}>They’ll all stay on this occurrence. Choose which to reuse next time.</p>
-      {entries.map(c => <label key={c.id} style={{ display:'flex', alignItems:'center', gap:10, minHeight:44 }}>
-        <input type="checkbox" checked={checked.has(c.id)} onChange={e => setChecked(p => {
-          const n = new Set(p); if (e.target.checked) n.add(c.id); else n.delete(c.id); return n
-        })} />{c.text}
-      </label>)}
-      <div style={{ display:'flex', flexWrap:'wrap', gap:8, marginTop:12 }}>
-        {entries.length > 1 && <button type="button" onClick={() => onChoose(new Set(entries.map(c => c.id)))} style={{ minHeight:44 }}>Keep all</button>}
-        <button type="button" disabled={!checked.size} onClick={() => onChoose(checked)} style={{ minHeight:44 }}>{entries.length === 1 ? 'Keep for future' : 'Keep selected'}</button>
-        <button type="button" onClick={() => onChoose(new Set())} style={{ minHeight:44 }}>This occurrence only</button>
-      </div>
-    </section>
+// A step that lists several things can become that many. Offered once, under
+// it, and only done if you say so.
+export function SplitOffer({ words, onSplit, onKeep }) {
+  return <div className="step-menu step-menu--inline step-split" data-testid="split-offer" onClick={e => e.stopPropagation()}>
+    <div className="step-menu-head"><span>Split this into {words.length} steps?</span></div>
+    <ul>{words.map(w => <li key={w}>{w}</li>)}</ul>
+    <div className="step-split-btns">
+      <button type="button" onClick={onSplit}>Split</button>
+      <button type="button" onClick={onKeep}>Keep together</button>
+    </div>
   </div>
 }
