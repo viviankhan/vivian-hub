@@ -2087,6 +2087,8 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
 /* The rail's strip lets taps through to the cards under it; its own marks and
    the blob still take them. */
 .day-rail > * { pointer-events: auto; }
+.rail-record-line { z-index: 5; position: absolute; left: 5px; width: 44px; bottom: 0; cursor: pointer; touch-action: pan-y; }
+.rail-record-line::before { content: ""; position: absolute; top: 0; bottom: 0; left: 21px; border-left: 2px dashed var(--muted); opacity: .38; pointer-events: none; }
 /* The media lane (components/DayRail.jsx): what was on, down the rail's left edge. */
 /* ── Layers of the day (components/DayLayers.jsx) ─────────────────────
    The lanes sit over the right of the timeline and let taps through; only
