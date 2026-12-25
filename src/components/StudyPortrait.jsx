@@ -16,7 +16,8 @@
 import { emotionMeta } from '../lib/wellness.js'
 import { fmtHours } from '../lib/insights.js'
 import { RULES, putAway } from '../lib/scientist.js'
-import { Stillwater, LastDays } from './YouLandscape.jsx'
+import { LastDays } from './YouLandscape.jsx'
+import { BothSides } from './LivingInsights.jsx'
 
 const day = (at) => new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const key = (k) => day(k + 'T12:00:00')
@@ -41,7 +42,7 @@ export function Marks({ id, fb, mark, hide = true }) {
   </span>
 }
 
-const status = (t) => (t.verdict === 'held' ? 'This keeps showing up' : t.verdict === 'dropped' ? 'This didn’t hold up' : 'Still figuring this out')
+const status = (t) => (t.verdict === 'held' ? 'This keeps showing up' : t.verdict === 'dropped' ? 'This didn’t hold up' : 'I’m still seeing whether this holds up')
 
 // One set of days: each side, the exceptions, and how many could be compared.
 function Days({ d, t }) {
@@ -56,73 +57,90 @@ function Days({ d, t }) {
 
 // The days behind it: first the ones it was noticed on, then the newer ones it
 // was tried against.
-function Evidence({ t, first = null }) {
+export function Evidence({ t, table = null, first = null, foot = null, open = false }) {
   const e = t.evidence, sided = t.cut != null, c = t.check
+  // Two sets of days, never added together: the later ones it was tried on,
+  // and the ones it was first noticed on.
+  const found = (
+      <div data-testid="evidence-found">
+        <h4>When I first noticed this</h4>
+        <p className="you-quiet">{key(t.foundOn)}, from the days up to then.</p>
+        <p>{t.text}</p>
+        {e.recomputed && <p className="you-quiet">I didn’t save the exact days back then. There were {t.nWith} and {t.nWithout}. These are how your records read now, so they may not match.</p>}
+        <BothSides t={t} table={table} d={e} />
+        <dl><Days d={e} t={t} /></dl>
+      </div>)
+  const later = (
+      <div data-testid="evidence-check">
+        <h4>{c ? 'On later days' : 'Still to check'}</h4>
+        {c ? <>
+          <p className="you-quiet">Checked on {key(t.checkedOn)}, only on days after {key(t.foundOn)}.</p>
+          <p>{t.checkText}</p>
+          <BothSides t={t} table={table} d={c.days} />
+          {c.days ? <dl><Days d={c.days} t={t} /></dl> : <p className="you-quiet">That’s {c.nWith} and {plural(c.nWithout, 'day')}, all after {key(t.foundOn)}. I didn’t save which ones.</p>}
+        </> : <p>Once there are {RULES.testSide} newer days {sided ? 'of each kind' : 'with it and 4 without'}. So far there are {t.soFar.with} and {t.soFar.without}.</p>}
+      </div>)
   return (
-    <details className="you-evidence" data-testid="portrait-evidence">
+    <details className="you-evidence" data-testid="portrait-evidence" open={open || undefined}>
       <summary>See the days</summary>
       {first}
       <p>These two things have tended to happen together. I don’t know whether one caused the other.</p>
-      <div data-testid="evidence-found">
-        <h4>I first noticed this on {key(t.foundOn)}</h4>
-        <p>{t.text}</p>
-        {e.recomputed && <p className="you-quiet">I didn’t save the exact days back then. There were {t.nWith} and {t.nWithout}. These are how your records read now, so they may not match.</p>}
-        <dl><Days d={e} t={t} /></dl>
-      </div>
-      <div data-testid="evidence-check">
-        <h4>{c ? `I looked again on ${key(t.checkedOn)}` : 'I’ll look again'}</h4>
-        {c ? <>
-          <p>{t.checkText}</p>
-          {c.days ? <dl><Days d={c.days} t={t} /></dl> : <p className="you-quiet">That’s {c.nWith} and {plural(c.nWithout, 'day')}, all after {key(t.foundOn)}. I didn’t save which ones.</p>}
-        </> : <p>Once there are {RULES.testSide} newer days {sided ? 'of each kind' : 'with it and 4 without'}. So far there are {t.soFar.with} and {t.soFar.without}.</p>}
-      </div>
+      {c ? <>{later}{found}</> : <>{found}{later}</>}
       <dl>
         {t.matched?.length > 0 && <><dt>What matched</dt><dd>I grouped activity entries by words in their titles and descriptions; some may be unrelated. {t.matched.slice(0, 8).map(m => `${m.title} (${key(m.date)})`).join(', ')}{t.matched.length > 8 ? `, and ${t.matched.length - 8} more` : ''}.</dd></>}
         <dt>What else was going on</dt><dd>{e.also.length ? <>{e.also.map(a => `${a.name[0].toUpperCase()}${a.name.slice(1)} on ${pct(a.with)} of those days and ${pct(a.without)} of the others.`).join(' ')} There may be things I don’t record, too.</> : 'Nothing else I record stood out. There may be things I don’t.'}</dd>
         <dt>Where it comes from</dt><dd>{e.sources.map(x => x[0].toUpperCase() + x.slice(1)).join('. ')}.{t.lag ? ' Each day is compared with the day before it, and the dates are the later day.' : ''}</dd>
       </dl>
+      {foot}
     </details>
   )
 }
 
-function Theory({ t, fb, mark }) {
+// One finding: its sentence, and behind a tap the numbers and every day of it.
+// `n` is its number on the map.
+export function Theory({ t, fb, mark, table = null, n = null, open = false, onToggle }) {
   return (
-    <div className="study-card" data-testid="portrait-theory">
-      <div className="you-status">{status(t)}</div>
-      <p>{t.head}</p>
-      <p className="you-quiet">{t.verdict === 'held' && t.checkText ? t.checkText : t.text}</p>
-      <div className="you-under"><Evidence t={t} /><Marks id={t.id} fb={fb} mark={mark} /></div>
+    <div id={'lv-' + t.id} className="lv-finding" data-testid="portrait-theory">
+      <button type="button" className="lv-row" aria-expanded={open} onClick={onToggle}>
+        {n && <i className={t.verdict === 'held' ? '' : 'early'}>{n}</i>}
+        <span>{t.head}{t.verdict !== 'held' && <small>{status(t)}</small>}</span>
+      </button>
+      {open && <div className="lv-finding-in"><p>{t.line}</p><Evidence t={t} table={table} open foot={<Marks id={t.id} fb={fb} mark={mark} />} /></div>}
     </div>
   )
 }
 
-export function PortraitLead({ s, ready, since, recorded, fb, mark }) {
+export function PortraitLead({ s, ready, since, recorded, fb, mark, table = null, n = null, picture = null }) {
   const lead = s?.lead, t = lead?.theory && s.theories.find(x => x.id === lead.theory), c = lead?.change
   const joined = !!(t && c)   // a change this week that a pattern is about
   const id = lead?.theory || (lead?.value ? 'value:' + lead.value : null)
   return (
     <section className="you-lead" data-testid="portrait-lead" aria-labelledby="you-lead-title">
-      <Stillwater />
       <div className="you-lead-in">
-        {lead?.label && <div className="you-kicker">{lead.label}</div>}
-        <h2 id="you-lead-title">{lead ? lead.title : ready ? 'Nothing stands out just yet.' : 'One moment…'}</h2>
-        {lead ? lead.lines.slice(0, 1).map(l => <p key={l} className={t ? 'you-say long' : 'you-say'}>{l}</p>) : ready && <p>{recorded >= 20 ? 'There’s plenty here to learn from. I don’t have enough similar days to make a useful comparison yet.' : 'I’ll get a clearer picture as you go about your days.'}</p>}
+        {(lead?.label || n) && <div className="you-kicker">{n && <i className={t?.verdict === 'held' ? '' : 'early'}>{n}</i>}{lead.label || 'Different this week'}</div>}
+        <h2 id="you-lead-title">{lead ? lead.title : ready ? 'Nothing stands out yet.' : 'One moment…'}</h2>
+        {lead ? [t && !joined ? t.line : lead.lines[0]].map(l => <p key={l} className={t ? 'you-say long' : 'you-say'}>{l}</p>) : ready && <p className="you-say">I’m getting to know your days.</p>}
         {id && <div className="you-under">
-          {t && <Evidence t={t} first={joined && <><div className="you-status">{status(t)}</div><p>{t.head}</p></>} />}
-          <Marks id={id} fb={fb} mark={mark} />
+          {t && <Evidence t={t} table={table} first={joined && <><div className="you-status">{status(t)}</div><p>{t.head}</p><p>{t.line}</p></>} foot={<Marks id={id} fb={fb} mark={mark} />} />}
+          {!t && <Marks id={id} fb={fb} mark={mark} />}
         </div>}
-        <p className="you-quiet you-days-n">{plural(recorded, 'day')} of records, looking back to {key(since)}{c && !t ? `. This week is ${plural(c.n, 'recorded day')}, before it ${c.nBefore}, ${c.source}` : ''}.</p>
+        {!t && lead?.change && picture}
+        {!t && lead && recorded > 0 && <p className="you-quiet you-days-n">{plural(recorded, 'day')} of records, looking back to {key(since)}{c && !t ? `. This week is ${plural(c.n, 'recorded day')}, before it ${c.nBefore}, ${c.source}` : ''}.</p>}
       </div>
     </section>
   )
 }
 
+// Found and still standing first, then what was dropped.
+export const theoriesOf = (s, fb) => {
+  const shown = (s?.theories || []).filter(t => !putAway(fb, t.id)).sort((a, b) => (b.verdict === 'held') - (a.verdict === 'held') || a.p - b.p)
+  return { open: shown.filter(t => t.verdict !== 'dropped'), gone: shown.filter(t => t.verdict === 'dropped') }
+}
+export const Recent = ({ s }) => (s ? <LastDays waves={s.waves} strata={s.strata} currents={s.currents} /> : null)
+
 export default function StudyPortrait({ s, fb, mark }) {
   if (!s) return null
   const no = (id) => putAway(fb, id)
-  const shown = s.theories.filter(t => !no(t.id) && t.id !== s.lead?.theory).sort((a, b) => (b.verdict === 'held') - (a.verdict === 'held') || a.p - b.p)
-  const open = shown.filter(t => t.verdict !== 'dropped'), gone = shown.filter(t => t.verdict === 'dropped')
-  const rest = s.changes.filter(c => !s.lead?.lines.includes(c.text))
   const values = s.values.rows.filter(r => !no('value:' + r.id)).slice(0, 7)
   const feelings = s.mood?.feelings || [], helped = s.helped.rows
   const hidden = [
@@ -132,19 +150,6 @@ export default function StudyPortrait({ s, fb, mark }) {
   ]
   return (
     <div data-testid="portrait" className="you-portrait">
-      <LastDays waves={s.waves} strata={s.strata} currents={s.currents} />
-
-      <Fold title="Things I’ve noticed" count={open.length} testid="portrait-theories">
-        {open.length === 0 && <p className="you-quiet">{s.lead?.theory ? 'No others right now.' : s.tried ? 'Nothing stands out just yet.' : 'I’ll get a clearer picture as you go about your days.'}</p>}
-        {open.map(t => <Theory key={t.id} t={t} fb={fb} mark={mark} />)}
-        {gone.length > 0 && <Fold title="What didn’t hold up" count={gone.length}>{gone.map(t => <Theory key={t.id} t={t} fb={fb} mark={mark} />)}</Fold>}
-        <p className="you-quiet">“This is wrong” and “Hide this” both put it away. Neither changes the numbers.</p>
-      </Fold>
-
-      {rest.length > 0 && <Fold title="What’s been different this week" count={rest.length} testid="portrait-changes">
-        {rest.map(c => <div key={c.key} className="study-card"><p>{c.head}</p><p>{c.text}</p><p className="you-quiet">From {plural(c.n, 'recorded day')} this week and {c.nBefore} before, {c.source}.</p></div>)}
-      </Fold>}
-
       {values.length > 0 && <Fold title="What’s on your mind, and what fills your days" count={values.length} testid="portrait-values">
         {values.map(r => (
           <div key={r.id} className="study-card">

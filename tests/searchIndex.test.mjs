@@ -45,11 +45,11 @@ eq('the snippet shows the words around the match', /…?T cell subsets figure: T
   const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8')
   const sections = [...app.matchAll(/settingsTab==='([a-z]+)'/g)].map(m => m[1]).filter(id => id !== 'more' && id !== 'artstudio')
   const tabs = [...app.matchAll(/\{ id:'([a-z]+)',\s+label:'/g)].map(m => m[1])
-  const views = [...fs.readFileSync(new URL('../src/components/Informatics.jsx', import.meta.url), 'utf8').matchAll(/\{ id: '([a-z]+)',\s+label: /g)].map(m => m[1])
+  const views = [...fs.readFileSync(new URL('../src/components/Informatics.jsx', import.meta.url), 'utf8').matchAll(/\{ id: '([a-z]+)',\s+title: /g)].map(m => m[1])
   const has = (f) => APP_MAP.some(f)
   eq('every Settings section is in the map', [sections.length > 8, sections.filter(id => !has(a => a.go.settings === id))], [true, []])
   eq('every page is in the map', [tabs.length >= 10, tabs.filter(id => !has(a => a.go.tab === id && !a.go.view))], [true, []])
-  eq('every Insights view is in the map', [views.length >= 7, views.filter(id => !has(a => a.go.view === id))], [true, []])
+  eq('every Insights view is in the map', [views.length >= 11, views.filter(id => !has(a => a.go.view === id))], [true, []])
   const groups = [...fs.readFileSync(new URL('../src/components/Mind.jsx', import.meta.url), 'utf8').matchAll(/<Section id="([a-z]+)"/g)].map(m => m[1])
   eq('every group of the card’s settings is in the map', groups.filter(id => !has(a => a.go.mind === id || a.go.focus === id)), [])
 }

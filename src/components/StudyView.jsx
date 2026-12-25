@@ -1,18 +1,19 @@
 // src/components/StudyView.jsx
 // ─────────────────────────────────────────────────────────────
-// "The study of you": the You view of Insights. You are the subject and Bloom
-// keeps the notebook:
+// Insights, one page about you, from the top:
 //
-//   WHO YOU ARE     your type and a line each on capacity, habits, body and
-//                   what you go for (YouCard.jsx, lib/you.js)
 //   THE LEAD        one pattern or change to read (lib/scientist.js)
-//   ASK             the only question box on the page. Questions about where
+//   THE MAP         the last 28 days as one living shape (lib/organism.js,
+//                   LivingInsights.jsx). It is the way to everything below.
+//   WHAT IS NOTICED each finding once, with the days behind it, then changes
+//   YOU             the profile (YouCard.jsx, lib/you.js), the folded sections
+//                   (StudyPortrait.jsx) and the older notebook (lib/study.js):
+//                   Bloom's questions, predictions and how they held up
+//   EACH VIEW       under the part of life it belongs to (`areas`, from
+//                   Informatics.jsx), opened in place
+//   SEARCH          finds a view or answers a question. Questions about where
 //                   time went are answered by Insights (`time`), the rest from
 //                   everything recorded (lib/ask.js)
-//   THE PORTRAIT    the last 28 days and the folded sections (StudyPortrait.jsx)
-//   MORE EVIDENCE   one fold with the older notebook (lib/study.js): Bloom's
-//                   questions, single findings, predictions and their score,
-//                   what you have told it, and what needs more days
 //
 // The predictions and your marks are kept in your account
 // (the `study` blob), so the score is the same on every device.
@@ -31,7 +32,10 @@ import { emotionMeta } from '../lib/wellness.js'
 import { linksFrom } from '../lib/moodLinks.js'
 import { getJournal } from '../lib/lifelog.js'
 import { study } from '../lib/scientist.js'
-import StudyPortrait, { PortraitLead, Marks, Fold } from './StudyPortrait.jsx'
+import StudyPortrait, { PortraitLead, Theory, Recent, theoriesOf, Marks, Fold } from './StudyPortrait.jsx'
+import { LivingMap, DayCells, SleepWake, Part, Section, toSection } from './LivingInsights.jsx'
+import { organism, resting } from '../lib/organism.js'
+import { putAway } from '../lib/scientist.js'
 import YouCard from './YouCard.jsx'
 import { topicsOf } from '../lib/taste.js'
 import '../styles/you.css'
@@ -39,9 +43,10 @@ import '../styles/you.css'
 const DAY = 86400000
 const shift = (key, n) => dayKey(new Date(key + 'T12:00:00').getTime() + n * DAY)
 const nice = (key) => new Date(key + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
+const short = (key) => new Date(key + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const LEVEL = { 1: 'The rhythm of your days', 2: 'How your days differ', 3: 'What tends to follow', 4: 'What shows up alongside your mood' }
 
-export default function StudyView({ sessions = [], checkins = [], placeStops = [], recurringTasks = [], webRows = [], episodes = [], effects = [], plays = [], genres = {}, songFeels = [], feelChoices = [], entries = [], time = null, children = null }) {
+export default function StudyView({ sessions = [], checkins = [], placeStops = [], recurringTasks = [], webRows = [], episodes = [], effects = [], plays = [], genres = {}, songFeels = [], feelChoices = [], entries = [], areas = {}, nights = [], start = null, onOpened, time = null }) {
   const today = dayKey(Date.now())
   const [blob, setBlob] = useState(null)
   const saved = useRef(false)
@@ -117,6 +122,18 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
     if (portrait?.ledgerChanged && latest.current) save({ ...latest.current, since: latest.current.since || today, theories: portrait.ledger })
   }, [portrait])   // eslint-disable-line react-hooks/exhaustive-deps
 
+  const feed = blob?.feedback || null
+  const org = useMemo(() => (portrait ? organism({ table: portrait.table, symptomDays: portrait.strata.rows.flatMap(r => r.dates), stops: placeStops, genres, theories: portrait.theories, hidden: id => putAway(feed || {}, id) }) : null), [portrait, placeStops, genres, feed])
+  const spot = (id) => (id === 'study' ? 'lv-you' : 'lv-part-' + id)   // where a link from elsewhere in Bloom lands
+  const [openParts, setOpenParts] = useState(() => new Set(start ? [start] : []))
+  const [more, setMore] = useState(false)
+  const [openFinding, setOpenFinding] = useState(null)
+  const [searching, setSearching] = useState(false)
+  const openPart = (id) => { setOpenParts(s => new Set(s).add(id)); setSearching(false); setTimeout(() => toSection(spot(id)), 60) }
+  onOpened.current = openPart
+  const arrived = useRef(false)
+  useEffect(() => { if (org && start && !arrived.current) { arrived.current = true; setTimeout(() => toSection(spot(start)), 120) } }, [org, start])
+
   if (!blob) return <div className="in-empty">Opening the notebook…</div>
   const askIt = () => {
     if (!q.trim()) return
@@ -144,14 +161,44 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
   const hits = judged.filter(p => p.hit).length, missed = past.filter(d => d.date < today).flatMap(d => d.items).filter(p => !p.late).length - judged.length
   const since = blob.since || today
 
+  const table = portrait?.table || [], T = theoriesOf(portrait, fb), lead = portrait?.lead
+  const changed = (portrait?.changes || []).filter(c => c.key !== lead?.change?.key)
+  // Each finding is on the page once: the lead at the top, the rest in one list,
+  // with the ones drawn on the map first and under the same numbers.
+  const numbers = new Map((org?.links || []).map(l => [l.id, l.n]))
+  const showing = T.open.filter(t => t.id !== lead?.theory).sort((a, b) => (numbers.get(a.id) || 9) - (numbers.get(b.id) || 9)), weekAgo = shift(today, -7)
+  // Opens the finding itself, with its numbers and days, and brings it into view.
+  const toFinding = (id) => {
+    if (id !== lead?.theory) { setOpenFinding(id); if (showing.findIndex(t => t.id === id) > 2) setMore(true) }
+    setTimeout(() => {
+      const el = document.getElementById(id === lead?.theory ? 'lv-lead' : 'lv-' + id); if (!el) return
+      const d = el.querySelector('.you-evidence'); if (d) d.open = true
+      el.scrollIntoView({ block: 'start' }); el.querySelector('.lv-row, .you-evidence > summary')?.focus({ preventScroll: true })
+    }, 60)
+  }
+  const show = (t) => <Theory key={t.id} t={t} fb={fb} mark={mark} table={table} n={numbers.get(t.id)} open={openFinding === t.id} onToggle={() => setOpenFinding(openFinding === t.id ? null : t.id)} />
+  const all = Object.values(areas).flatMap(a => a.map(p => p))
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean), hit = (s) => words.every(w => s.toLowerCase().includes(w))
+  const found = words.length ? [
+    ...all.filter(p => hit(`${p.title} ${p.note || ''} ${p.words || ''}`)).map(p => ({ id: p.id, text: p.title, go: () => openPart(p.id) })),
+    ...T.open.filter(t => hit(`${t.head} ${t.text}`)).slice(0, 4).map(t => ({ id: t.id, text: t.head, kind: 'Noticed', go: () => { setSearching(false); setTimeout(() => toFinding(t.id), 60) } })),
+  ].slice(0, 7) : all.map(p => ({ id: p.id, text: p.title, go: () => openPart(p.id) }))
+
+  // Until everything has loaded nothing is called empty.
+  const shape = org || resting(), quiet = shape.areas.filter(a => a.recorded === 0)
+  const row = (p) => <Part key={p.id} part={p.id === 'recent' || p.id === 'music' ? { ...p, render: () => <Recent s={portrait} /> } : p.id === 'sleep' ? { ...p, render: () => <SleepWake nights={nights} table={table} since={weekAgo} go={openPart} /> } : p} open={openParts.has(p.id)}
+    onToggle={() => setOpenParts(s => { const n = new Set(s); if (n.has(p.id)) n.delete(p.id); else n.add(p.id); return n })} />
+
   return (
-    <div className="study you" data-testid="study">
-      <section className="you-ask" data-testid="study-ask">
+    <div className="study you living" data-testid="study">
+      <div className="lv-top"><h1>Insights</h1><button type="button" onClick={() => setSearching(v => !v)} aria-expanded={searching} aria-label={searching ? 'Close search' : 'Search Insights'} data-testid="lv-search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">{searching ? <path d="M6 6l12 12M18 6L6 18" /> : <><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L20 20" /></>}</svg></button></div>
+      {searching && <section className="you-ask" data-testid="study-ask">
         <div className="study-askbar">
-          <input value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') askIt() }} enterKeyHint="search" data-testid="study-ask-input"
-            placeholder="Ask about your records" aria-label="Ask about anything you’ve recorded" />
+          <input autoFocus value={q} onChange={e => { setQ(e.target.value); setReply(null); time?.clear() }} onKeyDown={e => { if (e.key === 'Enter') askIt() }} enterKeyHint="search" data-testid="study-ask-input"
+            placeholder="Find or ask anything" aria-label="Find or ask about anything you’ve recorded" />
           <button type="button" onClick={askIt} disabled={!q.trim()} data-testid="study-ask-go">Ask</button>
         </div>
+        {!reply && !time?.answer && <div className="lv-found" data-testid="lv-found">{found.map(x => <button key={x.id} type="button" onClick={x.go}><span>{x.text}</span>{x.kind && <small>{x.kind}</small>}</button>)}</div>}
         {time?.answer}
         {reply && (
           <div className="study-card" data-testid="study-answer">
@@ -175,13 +222,29 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
             {time.people.map(p => <button type="button" key={p.name} className="in-pill" onClick={() => askTime(p.name)}>{p.name}</button>)}
           </div>
         </Fold>}
-      </section>
+      </section>}
 
+      <div id="lv-lead"><PortraitLead s={portrait} ready={!!recall} since={since} recorded={records.length} fb={fb} mark={mark}
+        table={table} n={numbers.get(lead?.theory)} picture={lead?.change ? <DayCells table={table} k={lead.change.key} since={weekAgo} label={lead.change.text} /> : null} /></div>
+
+      <LivingMap org={shape} opened={openFinding} onArea={id => toSection(quiet.some(a => a.id === id) ? 'lv-area-quiet' : 'lv-area-' + id)} onYou={() => toSection('lv-you')} onLink={toFinding} />
+
+      {(showing.length > 0 || T.gone.length > 0) && <Section id="lv-showing" title="What keeps showing up" testid="portrait-theories">
+        {showing.slice(0, more ? undefined : 3).map(show)}
+        {showing.length > 3 && <button type="button" className="lv-more" onClick={() => setMore(v => !v)}>{more ? 'Show fewer' : `Show ${showing.length - 3} more`}</button>}
+        {T.gone.length > 0 && <Fold title="What didn’t hold up" count={T.gone.length} testid="portrait-gone">{T.gone.map(show)}</Fold>}
+      </Section>}
+
+      {changed.length > 0 && <Section id="lv-changed" title="What changed lately" sub={`${short(weekAgo)} to ${short(shift(today, -1))}, beside the four weeks before.`} testid="portrait-changes">
+        {changed.slice(0, 2).map(c => <div key={c.key} className="lv-finding change"><p className="head">{c.head}</p><p>{c.text}</p>
+          <DayCells table={table} k={c.key} since={weekAgo} label={c.text} />
+          <p className="you-quiet">{c.n} recorded days this week and {c.nBefore} before, {c.source}.</p></div>)}
+        {changed.length > 2 && <Fold title="More that changed" count={changed.length - 2}>{changed.slice(2).map(c => <div key={c.key} className="lv-finding change"><p className="head">{c.head}</p><p>{c.text}</p></div>)}</Fold>}
+      </Section>}
+
+      <Section id="lv-you" title="What Bloom knows about you">
       <YouCard profile={portrait?.who} texts={portrait?.texts} checkins={checkins} today={today} told={blob.told || {}} onTell={told => save({ ...latest.current, told })} fb={fb} mark={mark} />
-      <PortraitLead s={portrait} ready={!!recall} since={since} recorded={records.length} fb={fb} mark={mark} />
-
-      <StudyPortrait s={portrait} fb={fb} mark={mark} />
-
+        <StudyPortrait s={portrait} fb={fb} mark={mark} />
       <Fold title="Look a little closer" testid="study-more">
       {Q.length > 0 && (
         <section className="study-sec" data-testid="study-questions">
@@ -275,8 +338,12 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
         </section>
       )}
       </Fold>
+      </Section>
 
-      {children}
+      {/* Every view, by the part of life it belongs to. A part with nothing
+          recorded lately has no heading of its own, but its views stay. */}
+      {shape.areas.filter(a => a.recorded !== 0).map(a => <Section key={a.id} id={'lv-area-' + a.id} title={a.name}>{(areas[a.id] || []).map(row)}</Section>)}
+      {quiet.length > 0 && <Section id="lv-area-quiet" title="Nothing recorded lately">{quiet.flatMap(a => areas[a.id] || []).map(row)}</Section>}
 
       <p className="you-quiet">This picture comes from your own records. You can correct anything that doesn’t fit.</p>
     </div>

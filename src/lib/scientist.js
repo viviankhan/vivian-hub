@@ -307,18 +307,40 @@ function outcomeWords(key, name) {
 }
 const words = (t) => { const d = driverOf(t.driver), at = (x) => x.replace('{t}', d.fmt ? d.fmt(t.cut) : ''); return { did: at(d.did), do: at(d.do), other: at(d.other), o: outcomeWords(t.outcome, t.outcomeName) } }
 const cap = (x) => x[0].toUpperCase() + x.slice(1)
-// What was noticed, in one plain line.
+// What was noticed, in one short line (ChatGPT's patterns, 2026-12-25). The
+// exact cut-off and the numbers are in the line under it, never here.
+const WHEN = {
+  bed: ['', 'after late nights on your phone'],
+  phone: ['', 'the day after longer stretches on your phone'],
+  video: ['', 'the day after more video'],
+  quiet: ['after your phone is quiet for longer overnight', ''],
+  wake: ['on days you first pick up your phone later', ''],
+  work: ['on days your phone is at work longer', 'the day after your phone is at work longer'],
+  done: ['on days you log or finish more', 'the day after you log or finish more'],
+  mood: ['', 'the day after you rate your mood higher'],
+  energy: ['', 'the day after you rate your energy higher'],
+}
 export function theoryHead(t, g = t) {
   const w = words(t), out = g.with >= g.without ? w.o.up : w.o.down
   // Music is said the other way round: it shows up on those days, it isn't
   // something you chose for them.
   if (String(t.driver).startsWith('genre:') && !t.lag && ['mood', 'energy'].includes(t.outcome)) return `${cap(t.driver.slice(6))} tends to show up on your ${g.with >= g.without ? 'higher' : 'lower'}-${t.outcome} days.`
-  return t.lag ? `The day after ${w.do}, ${out}.` : `${cap(out)} on days ${w.do}.`
+  return `${cap(out)} ${WHEN[t.driver]?.[t.lag ? 1 : 0] || `${t.lag ? 'the day after' : 'on days'} ${w.do}`}.`
 }
 // And what it rests on, both sides.
 export function theoryText(t, g = t) {
   const w = words(t)
   return `${t.lag ? 'The day after' : 'On days'} ${w.did}, ${w.o.say(g.with)}, compared with ${w.o.vs(g.without)} ${t.lag ? 'after' : 'on'} ${w.other}.`
+}
+
+// The same, short enough for the top of the page: how many days each side has,
+// and how many of them went the other way. `g` is the check when there is one,
+// so later days and the first ones are never added together.
+export function theoryLine(t) {
+  const g = t.verdict && t.check ? t.check : t, w = words(t), days = t.verdict && t.check ? t.check.days : t.days
+  const odd = days ? (days.against?.length || 0) + (days.againstWithout?.length || 0) : 0
+  const start = t.driver === 'bed' && t.lag ? `After nights ${w.did.replace('your phone was in use', 'with recorded phone use')}` : `${t.lag ? 'The day after' : 'On days'} ${w.did}`
+  return `${start}, ${w.o.say(g.with).replace(' on average', '')} on ${plural(g.nWith, 'day')}, compared with ${w.o.vs(g.without)} on ${g.nWithout} other comparable days.${odd ? ` ${odd} of those ${g.nWith + g.nWithout} didn’t fit.` : ''}`
 }
 
 // ── 3. The test ───────────────────────────────────────────────
@@ -406,8 +428,8 @@ export function evidenceFor(t, table) {
 // The last 7 finished days against the 4 weeks before them.
 const inWords = (mins) => dur(Math.round(mins / 5) * 5)
 const WATCH = [
-  { key: 'mood', min: 0.5, head: (a, b) => `You’ve been rating your mood ${a > b ? 'higher' : 'lower'} this week.`, say: (a, b) => `You rated it ${short(a)}/5 on average, compared with ${short(b)}/5 in the 4 weeks before.` },
-  { key: 'energy', min: 0.5, head: (a, b) => `You’ve been rating your energy ${a > b ? 'higher' : 'lower'} this week.`, say: (a, b) => `You rated it ${short(a)}/5 on average, compared with ${short(b)}/5 in the 4 weeks before.` },
+  { key: 'mood', min: 0.5, head: (a, b) => `Your mood has been ${Math.abs(a - b) < 1 ? 'a little ' : ''}${a > b ? 'higher' : 'lower'} this week.`, say: (a, b) => `You rated it ${short(a)}/5 on average, compared with ${short(b)}/5 in the 4 weeks before.` },
+  { key: 'energy', min: 0.5, head: (a, b) => `Your energy has been ${Math.abs(a - b) < 1 ? 'a little ' : ''}${a > b ? 'higher' : 'lower'} this week.`, say: (a, b) => `You rated it ${short(a)}/5 on average, compared with ${short(b)}/5 in the 4 weeks before.` },
   { key: 'bed', min: 40, head: (a, b) => `Your last recorded phone activity has been about ${inWords(Math.abs(a - b))} ${a > b ? 'later' : 'earlier'} this week.`, say: (a, b) => `Your last recorded phone use was around ${clock(a)}, compared with ${clock(b)} in the 4 weeks before.` },
   { key: 'wake', min: 40, head: (a, b) => `You’ve been starting ${inWords(Math.abs(a - b))} ${a > b ? 'later' : 'earlier'} this week.`, say: (a, b) => `Your first recorded phone use was around ${clock(a)}, compared with ${clock(b)} in the 4 weeks before.` },
   { key: 'phone', min: 60, head: (a, b) => `You’ve recorded ${a > b ? 'more' : 'less'} phone time this week.`, say: (a, b) => `About ${dur(a)} a day, compared with ${dur(b)} in the 4 weeks before.` },
@@ -575,7 +597,9 @@ export function leadOf({ changed = [], theories = [], values = null, feedback = 
   const held = usable.find(t => t.verdict === 'held')
   if (held) return { kind: 'held', title: theoryHead(held, held.check || held), label: 'This keeps showing up', lines: [theoryText(held, held.check)], theory: held.id }
   if (changed.length) return { kind: 'change', title: changed[0].head, lines: [changed[0].text], change: changed[0] }
-  if (usable.length) return { kind: 'theory', title: theoryHead(usable[0]), lines: [theoryText(usable[0])], theory: usable[0].id }
+  // One not checked yet can lead only when it cleared the bar for the number of pairs looked at.
+  const early = usable.find(t => t.strength === 'early pattern')
+  if (early) return { kind: 'theory', title: theoryHead(early), label: 'I’m still seeing whether this holds up', lines: [theoryText(early)], theory: early.id }
   const gap = values?.rows.find(r => r.gap && !putAway(feedback, 'value:' + r.id))
   if (gap) return { kind: 'gap', title: gap.name, lines: [gap.gap], value: gap.id }
   return null
@@ -602,14 +626,14 @@ export function study(input, { ledger = {}, feedback = {}, told = {} } = {}) {
     const days = new Set([...(t.days?.withDates || []), ...(t.check?.days?.withDates || [])].map(d => (t.lag ? shift(d, -t.lag) : d)))
     return (input.entries || []).filter(e => e?.date && days.has(e.date) && theme.re.test(`${e.title} ${e.desc || ''}`)).sort((a, b) => b.date.localeCompare(a.date)).map(e => ({ title: e.title, date: e.date }))
   }
-  const theories = Object.values(review.ledger).filter(t => !outdated(t)).map(t => ({ ...t, matched: matched(t), head: theoryHead(t, t.verdict === 'held' && t.check ? t.check : t), did: words(t).did, text: theoryText(t), checkText: t.check ? theoryText(t, t.check) : '', soFar: progress(t, table, today), evidence: t.days || { ...evidenceFor(t, table), recomputed: true } }))
+  const theories = Object.values(review.ledger).filter(t => !outdated(t)).map(t => ({ ...t, matched: matched(t), head: theoryHead(t, t.verdict === 'held' && t.check ? t.check : t), did: words(t).did, line: theoryLine(t), text: theoryText(t), checkText: t.check ? theoryText(t, t.check) : '', soFar: progress(t, table, today), evidence: t.days || { ...evidenceFor(t, table), recomputed: true } }))
   const texts = writings({ journal: input.journal, checkins: input.checkins, episodes: input.episodes, dayNotes: data.dayNotes, thoughts })
   const values = valuesPortrait(texts, entries, { from, to: today })
   const changed = changes(table, { today })
   const body = health ? [...health.physical, ...health.mental].filter(c => !c.good).slice(0, 5).map(c => ({ id: c.id, name: c.name, text: `Logged ${plural(c.times, 'time')} on ${plural(c.days, 'day')}${c.usual ? `, mostly in the ${c.usual}` : ''}.`, with: c.with.map(w => w.line) })) : []
   return {
     texts, who: youProfile({ ...input, table, texts, health, answers: told?.answers || {}, picks: told?.picks || {} }),
-    ledger: review.ledger, ledgerChanged: review.changed, tried: review.tried, theories,
+    table, ledger: review.ledger, ledgerChanged: review.changed, tried: review.tried, theories,
     lead: leadOf({ changed, theories, values, feedback }), changes: changed, values,
     said: selfStatements(texts, { hidden: feedback }), saidHidden: selfStatements(texts, { hidden: feedback, onlyHidden: true }).flatMap(g => g.lines), helped: whatHelped(input),
     mood: health?.mood || null, body, waves: waves(input.checkins, { today }), strata: strata(input.episodes, input.effects, { today, now }), hasPlays: (input.plays || []).length > 0,

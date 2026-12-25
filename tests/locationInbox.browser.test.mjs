@@ -8,6 +8,7 @@
 // A 9 AM clinic shift with no place, seen at Mayo the last two mornings, is
 // offered Mayo as its place.
 
+import { openView } from './insightsView.mjs'
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
 import http from 'node:http'
@@ -90,10 +91,8 @@ ok('the sheet is gone', !(await sheet.isVisible()))
 
 console.log('\n— location status —')
 // Where you were and place suggestions live in Insights → Places, not on Today.
-await page.evaluate(() => localStorage.setItem('bloom_insights_view2', 'places'))
 await page.locator('.nav-btn', { hasText: 'Insights' }).first().dispatchEvent('click'); await page.waitForTimeout(800)
-const placesBtn = page.locator('.in-views .seg-btn', { hasText: 'Places' }).first()
-if (await placesBtn.count()) { await placesBtn.click(); await page.waitForTimeout(400) }
+await openView(page, 'places')
 await page.getByTestId('location-now').click(); await page.waitForTimeout(300)
 ok('shows where you were last seen', /Home/.test(await page.getByTestId('location-now').innerText()), await page.getByTestId('location-now').innerText().catch(() => ''))
 await page.screenshot({ path: process.env.SHOT_DIR ? process.env.SHOT_DIR + '/location-today.png' : '/dev/null' }).catch(() => {})

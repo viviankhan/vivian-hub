@@ -1,4 +1,5 @@
 // Genres and food, end to end: a made-up listening record with genres, and a meal logged, detailed and listed.
+import { openView } from './insightsView.mjs'
 import { openOffer, offered } from './_offers.mjs'
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
@@ -84,24 +85,26 @@ await log.getByRole('button', { name: 'Close', exact: true }).click()
 console.log('— genres on You —')
 await insights(page)
 ok('only song ids were sent', asked.length > 0 && asked.every(a => Object.keys(a).sort().join() === 'inc,recording_mbids' && !JSON.stringify(a).includes('made-up')))
+await openView(page, 'music')
 const cur = page.getByTestId('you-currents'), said = await cur.innerText().catch(() => '')
 ok('genres that kept turning up are drawn, with the days they rest on', /shoegaze\s+on \d+ of 22 days with music recorded/.test(said) && /dance-pop/.test(said) && !/seen live/.test(said), said)
 ok('beside the mood logged on them', /On \d+ days with shoegaze and a mood entry, the average was 2\/5, compared with 4\/5 on \d+ days with other music recorded/.test(said), said)
 ok('and how many plays have a genre', /known for 132 of 132 plays/.test(said), said)
 await cur.scrollIntoViewIfNeeded(); await shot(page, 'currents')
+{ const row = page.locator('.lv-row', { hasText: /shoegaze/i }).first(); if (await row.count()) await row.click() }
 const you = await page.getByTestId('study').evaluate(e => { e.querySelectorAll('details').forEach(d => { d.open = true }); return e.innerText })
 ok('the pattern is one being checked, not a claim', /Shoegaze tends to show up on your lower-mood days\./i.test(you) && /shoegaze showed up in your music, you rated your mood 2\/5/.test(you) && !/can’t compare genres/.test(you), you.slice(0, 600))
 ok('nothing runs off the side', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
 
 console.log('— food on Mind & body —')
-await page.getByRole('button', { name: 'Mind & body' }).or(page.getByRole('tab', { name: 'Mind & body' })).first().click(); await page.waitForTimeout(800)
+await openView(page, 'body'); await page.waitForTimeout(800)
 const food = await page.getByTestId('hp-food').innerText().catch(() => '')
 ok('what you logged is listed with its estimate', /Lentil soup/.test(food) && /about 300 kcal/.test(food), food)
 await page.getByTestId('hp-food').scrollIntoViewIfNeeded().catch(() => {}); await shot(page, 'hp-food')
 
 const small = await start(320, 640, 14)
 await openOffer(small, 'eat'); await small.getByTestId('eat-yes').click().catch(() => {}); await insights(small)
-await small.getByTestId('you-currents').scrollIntoViewIfNeeded(); await shot(small, 'currents-320')
+await openView(small, 'music'); await small.getByTestId('you-currents').scrollIntoViewIfNeeded(); await shot(small, 'currents-320')
 ok('it fits the smallest phone', await small.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
 ok('no page errors', errors.length === 0, errors.join(' | '))
 await browser.close(); server.close()

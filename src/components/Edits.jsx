@@ -7,6 +7,10 @@ const EDIT_LOG = [
     date: '2026-12-25',
     summary: 'Your profile works out how you’d like to see it',
     changes: [
+      'Insights is one page now, with no row of tabs. It opens on the main thing your days show, then a map: Mind & body, Rhythms, People & places, What you do, and What you return to. Tap a part to go to it, or You for what Bloom knows about you.',
+      'Everything on the map is drawn from the last 28 days. Each dot is a day you recorded something, a gap is a day with no record, and a line joins two things that tended to go together. Tap a numbered line to open what it’s about and the days behind it.',
+      'What Bloom notices is said in one short line, like “Your energy tends to be lower after late nights on your phone.” The numbers are right under it. “See the days” shows when it was first noticed and what happened on later days separately, with the days that didn’t fit.',
+      'All the old Insights views are still there, under the part of life they belong to: Time, Skills, Goals, Places, Phone, How you’re running, and Mind & body (now “Health, mood and food”). There’s a new one for sleep and waking. The search button finds any of them, and answers questions too.',
       'Log food opens your camera. Take a photo, or choose one, and it’s saved with its own time. Name it, tap Save as eaten, and it goes on the day the photo was taken.',
       'Bloom fills in which meal from when you woke, when you usually eat and what’s already logged, and the place if your phone had checked in there. If it can’t tell, it leaves that part out.',
       'A photo never counts as a meal until you say you ate it. If you’d already tapped “I ate” around then, it asks if it’s the same meal.',
