@@ -15,6 +15,7 @@ import PlacesDay from './PlacesDay.jsx'
 import StudyView from './StudyView.jsx'
 import TaskPatterns from './TaskPatterns.jsx'
 import { Icon } from './IconPicker.jsx'
+import { HoldRow, PickerRemoveBar, PickerRemoveButton, usePickerRemoveMode } from './PickerRemove.jsx'
 import { Glyph } from '../lib/glyphs.jsx'
 import { useTimeframe, TimeframePicker } from './Timeframe.jsx'
 import MindBody from './WellnessInsights.jsx'
@@ -299,6 +300,7 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
   // Manual logs within the current range, most recent first (for the list + delete).
   const rangeLogs = filterByDates((timeLogs || []).map(t => ({ ...t })), tf.from, tf.to)
     .slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+  const removingLogs = usePickerRemoveMode(rangeLogs.length)   // hold a row and each shows a ×
 
   const topCat = agg.byCategory[0]
 
@@ -517,19 +519,21 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
                   <h3 className="serif">Time you logged</h3>
                   <span className="in-card-meta">{fmtHours(rangeLogs.reduce((a, t) => a + (t.mins || 0), 0))}</span>
                 </div>
+                <PickerRemoveBar mode={removingLogs} />
                 <div className="in-rank">
                   {rangeLogs.map(t => {
                     const c = categories.find(x => x.id === t.cat)
                     return (
-                      <div key={t.id} className="in-rank-row">
+                      <HoldRow key={t.id} data-testid="time-log-row" mode={removingLogs} className="in-rank-row">{control => <>
                         <span className="in-dot" style={{ background: c?.color || '#C6A15B' }} />
                         <span className="in-rank-name">
                           {t.title}
                           <small>{shortDate(t.date)}{c ? ` · ${c.label}` : ''}</small>
                         </span>
                         <span className="in-rank-val">{fmtHours(t.mins)}</span>
-                        <button type="button" className="in-del" onClick={() => deleteTimeLog && deleteTimeLog(t.id)} title="Remove" aria-label="Remove logged time">✕</button>
-                      </div>
+                        {control.shown ? <PickerRemoveButton control={control} label={t.title || 'logged time'} onRemove={() => deleteTimeLog && deleteTimeLog(t.id)} />
+                          : <button type="button" className="in-del" onClick={() => deleteTimeLog && deleteTimeLog(t.id)} title="Remove" aria-label="Remove logged time">✕</button>}
+                      </>}</HoldRow>
                     )
                   })}
                 </div>

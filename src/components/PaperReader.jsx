@@ -17,7 +17,7 @@ import { InlineIcon } from './IconPicker.jsx'
 import { createPortal } from 'react-dom'
 import {
   getPaper, loadProgress, saveProgress, signedAudioUrl, signedFigureUrl,
-  updatePaper, deletePaper, uploadFigure, removeFigure, requestNarration, describeFigure, startServerReading, narrationState, narrationLate, NARRATOR_URL,
+  updatePaper, askDeletePaper, uploadFigure, removeFigure, requestNarration, describeFigure, startServerReading, narrationState, narrationLate, NARRATOR_URL,
 } from '../lib/papers.js'
 import { findCue, sectionStart, sectionAt, paragraphs, bodyParagraphs, markTerms, formatTime, quickUnits, CUE_HEADING, CUE_FIGURE } from '../lib/paperText.js'
 import { quickVoiceAvailable, createSpeaker, englishVoices, pickVoice, saveVoiceName, onVoicesChanged } from '../lib/quickVoice.js'
@@ -412,12 +412,7 @@ export default function PaperReader({ paperId, showText, compact, onBack, onShow
   const late = narrationLate(paper)
 
   const remove = async () => {
-    if (!confirm(`Delete “${paper.title}”? Its audio and figures go too.`)) return
-    try {
-      audioRef.current?.pause()
-      await deletePaper(paper)
-      onDeleted?.(paper.id)
-    } catch (e) { alert(e.message) }
+    if (await askDeletePaper(paper, () => audioRef.current?.pause())) onDeleted?.(paper.id)
   }
 
   // Captions are read aloud, so a figure change queues a fresh narration. The

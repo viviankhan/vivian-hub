@@ -3,6 +3,7 @@ import { Icon, InlineIcon } from './IconPicker.jsx'
 import TimeField from './TimeField.jsx'
 import AddItemModal from './AddItemModal.jsx'
 import ColorSwatchRow from './ColorSwatchRow.jsx'
+import { HoldRow, PickerRemoveBar, PickerRemoveButton, usePickerRemoveMode } from './PickerRemove.jsx'
 import { splitTimePrefix, recursDaily } from '../lib/occurrences.js'
 
 const DAYS = ['monday','tuesday','wednesday','thursday','friday','saturday','sunday']
@@ -74,7 +75,7 @@ function Tag({ label, color, icon }) {
 }
 
 // ── Task list row ──────────────────────────────────────────────
-function TaskListRow({ task, onEdit, today, categories, routines }) {
+function TaskListRow({ task, onEdit, onRemove, mode, today, categories, routines }) {
   const text = task.text||task.label||''
   const catId = task.cat||task.tag||'other'
   const { label: catLabel, color: catColor, icon: catIcon } = resolveCat(catId, categories)
@@ -82,14 +83,14 @@ function TaskListRow({ task, onEdit, today, categories, routines }) {
   const isToday = task.days?.includes(today)
   const routine = task.routine ? (routines||[]).find(r => r.id === task.routine) : null
   return (
-    <div onClick={onEdit}
+    <HoldRow data-testid="recurring-row" mode={mode} onClick={onEdit}
       style={{ display:'flex', gap:10, alignItems:'center', background:isToday?'#F0FDFB':'white', borderRadius:11, border:`1px solid ${isToday?'var(--teal)':'var(--border)'}`, borderLeft:isToday?'3px solid var(--teal)':'1px solid var(--border)', padding:'11px 14px', marginBottom:7, cursor:'pointer', transition:'border-color .15s' }}
       onMouseEnter={e=>e.currentTarget.style.borderColor='#52B788'}
-      onMouseLeave={e=>e.currentTarget.style.borderColor=isToday?'var(--teal)':'var(--border)'}>
+      onMouseLeave={e=>e.currentTarget.style.borderColor=isToday?'var(--teal)':'var(--border)'}>{control => <>
       {routine && <span title={routine.name} style={{ width:9, height:9, borderRadius:'50%', background:routine.tint, boxShadow:'inset 0 0 0 1px rgba(0,0,0,.12)', flexShrink:0 }} />}
       {/* Text */}
       <div style={{ flex:1, minWidth:0 }}>
-        <div style={{ fontSize:13, color:'var(--text)', fontWeight:500, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{text}</div>
+        <div style={{ fontSize:13, color:'var(--text)', fontWeight:500, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:control.shown ? 'normal' : 'nowrap' }}>{text}</div>
         {task.note && <div style={{ fontSize:11, color:'var(--muted)', marginTop:1 }}>{task.note}</div>}
         {(hasDateRange || task.autoComplete) && (
           <div style={{ display:'flex', alignItems:'center', gap:6, flexWrap:'wrap', fontSize:10, color:'var(--muted)', marginTop:3 }}>
@@ -116,8 +117,9 @@ function TaskListRow({ task, onEdit, today, categories, routines }) {
           ))
         )}
       </div>
-      <span style={{ fontSize:11, color:'var(--muted)', flexShrink:0 }}>›</span>
-    </div>
+      {control.shown ? <PickerRemoveButton control={control} label={text || 'task'} onRemove={onRemove} />
+        : <span style={{ fontSize:11, color:'var(--muted)', flexShrink:0 }}>›</span>}
+    </>}</HoldRow>
   )
 }
 
@@ -149,7 +151,7 @@ function RoutineShiftBar({ range, onShift, onSetStart }) {
 }
 
 // ── Routines view — tasks grouped by routine, with group management ─────
-function RoutinesView({ routines, tasks, categories, today, onEditTask, updateRecurringTask, addRoutine, updateRoutine, deleteRoutine }) {
+function RoutinesView({ routines, tasks, categories, today, onEditTask, onRemoveTask, removing, updateRecurringTask, addRoutine, updateRoutine, deleteRoutine }) {
   const [newName, setNewName] = useState('')
   const [newTint, setNewTint] = useState('#D9C7EE')
   const [confirmDel, setConfirmDel] = useState(null)
@@ -254,7 +256,7 @@ function RoutinesView({ routines, tasks, categories, today, onEditTask, updateRe
                 {items.length===0 ? (
                   <div style={{ fontSize:12, color:'var(--muted)', padding:'4px 2px 6px', fontStyle:'italic' }}>No tasks yet — open a task and pick this routine.</div>
                 ) : items.map(task => (
-                  <TaskListRow key={task.id+(task.days||[]).join('')} task={task} onEdit={()=>onEditTask(task)} today={today} categories={categories} routines={routines} />
+                  <TaskListRow key={task.id+(task.days||[]).join('')} task={task} onEdit={()=>onEditTask(task)} onRemove={()=>onRemoveTask(task)} mode={removing} today={today} categories={categories} routines={routines} />
                 ))}
               </div>
             </>}
@@ -267,7 +269,7 @@ function RoutinesView({ routines, tasks, categories, today, onEditTask, updateRe
         <div style={{ marginBottom:18 }}>
           <div style={{ fontSize:15, fontWeight:700, color:'var(--muted)', marginBottom:8 }}>No routine</div>
           {unassigned.map(task => (
-            <TaskListRow key={task.id+(task.days||[]).join('')} task={task} onEdit={()=>onEditTask(task)} today={today} categories={categories} routines={routines} />
+            <TaskListRow key={task.id+(task.days||[]).join('')} task={task} onEdit={()=>onEditTask(task)} onRemove={()=>onRemoveTask(task)} mode={removing} today={today} categories={categories} routines={routines} />
           ))}
         </div>
       )}
@@ -277,13 +279,21 @@ function RoutinesView({ routines, tasks, categories, today, onEditTask, updateRe
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function RecurringTasksManager({ recurringTasks, addRecurringTask, updateRecurringTask, deleteRecurringTask, clearRecurringTasks, categories, routines = [], taskTemplates = [], labelModel = null, addRoutine, updateRoutine, deleteRoutine }) {
+export default function RecurringTasksManager({ recurringTasks, addRecurringTask, updateRecurringTask, deleteRecurringTask, clearRecurringTasks, categories, routines = [], taskTemplates = [], labelModel = null, addRoutine, updateRoutine, deleteRoutine, pushUndo = null }) {
   const [editing,     setEditing]     = useState(null) // null | 'new' | task object
   const [view,        setView]        = useState('schedule') // 'schedule' | 'routines'
   const [filterDay,   setFilterDay]   = useState(todayName())
   const [confirmClear, setConfirmClear] = useState(false)
   const [clearing,     setClearing]     = useState(false)
   const today = todayName()
+  // Delete one on every day, from its own menu or its ×, with one Undo that
+  // puts the task back with its steps and settings.
+  const removeTask = (t) => {
+    deleteRecurringTask(t.id)
+    pushUndo?.(`deleted “${splitTimePrefix(t.label || t.text || '').title || 'task'}” on every day`, () => addRecurringTask(t))
+  }
+  // Hold a task and each shows a × (PickerRemove.jsx).
+  const removing = usePickerRemoveMode((recurringTasks?.tasks || []).length)
 
   // Build flat tasks array — expand the legacy per-day shape if that's what's
   // still stored. Deduplicates tasks with the same text into one entry with
@@ -415,7 +425,7 @@ export default function RecurringTasksManager({ recurringTasks, addRecurringTask
 
       {view==='routines' ? (
         <RoutinesView routines={routines} tasks={flatData} categories={categories} today={today}
-          onEditTask={(t)=>setEditing(t)} updateRecurringTask={updateRecurringTask}
+          onEditTask={(t)=>setEditing(t)} onRemoveTask={removeTask} removing={removing} updateRecurringTask={updateRecurringTask}
           addRoutine={addRoutine} updateRoutine={updateRoutine} deleteRoutine={deleteRoutine} />
       ) : (<>
       <div className="page-sub">
@@ -454,7 +464,7 @@ export default function RecurringTasksManager({ recurringTasks, addRecurringTask
         <div style={{ textAlign:'center', padding:'28px 0', color:'var(--muted)', fontSize:13 }}>
           No tasks match this filter.
         </div>
-      ) : sections.map(sec=>(
+      ) : <><PickerRemoveBar mode={removing} />{sections.map(sec=>(
         <div key={sec.key} style={{ marginBottom:14 }}>
           {sections.length>1 && (
             <div style={{ fontSize:10, color:'var(--muted)', letterSpacing:1.2, textTransform:'uppercase', fontWeight:700, margin:'2px 2px 8px' }}>
@@ -462,10 +472,10 @@ export default function RecurringTasksManager({ recurringTasks, addRecurringTask
             </div>
           )}
           {sec.items.map(task=>(
-            <TaskListRow key={task.id+(task.days||[]).join('')} task={task} onEdit={()=>setEditing(task)} today={today} categories={categories} routines={routines} />
+            <TaskListRow key={task.id+(task.days||[]).join('')} task={task} onEdit={()=>setEditing(task)} onRemove={()=>removeTask(task)} mode={removing} today={today} categories={categories} routines={routines} />
           ))}
         </div>
-      ))}
+      ))}</>}
 
       {/* Clear all */}
       <div style={{ marginTop:24, paddingTop:16, borderTop:'1px solid var(--border)' }}>
@@ -510,7 +520,7 @@ export default function RecurringTasksManager({ recurringTasks, addRecurringTask
           templates={taskTemplates}
           labelModel={labelModel}
           onSaveRecurring={(task)=>{ updateRecurringTask(task.id, task); setEditing(null) }}
-          onDelete={(t)=>{ deleteRecurringTask(t.id); setEditing(null) }}
+          onDelete={()=>{ removeTask(editing); setEditing(null) }}
           onClose={()=>setEditing(null)}
           title="Edit recurring task" />
       )}

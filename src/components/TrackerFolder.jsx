@@ -14,6 +14,7 @@ import { recordLinksForCats, fieldsForCats, buildTaskEntry, taskEntryId } from '
 import LabelFields from './LabelFields.jsx'
 import ColorSwatchRow from './ColorSwatchRow.jsx'
 import { Icon, InlineIcon } from './IconPicker.jsx'
+import { HoldRow, PickerRemoveBar, PickerRemoveButton, usePickerRemoveMode } from './PickerRemove.jsx'
 import {
   DEFAULT_MILEAGE_RATE, DEFAULT_TAX_RATE, CATEGORY_COLORS, makeCategory,
   todayStr, fmtHours, decimalHours, fmtMoney, fmtNumber, fmtDays, num, inRange, prettyDate,
@@ -40,7 +41,7 @@ export default function TrackerFolder({
   addEntry, addManyEntries, deleteEntry, addPerson, updatePerson, deletePerson,
   onRename, onDelete, onUpdateFolder, onBack,
   commitments = [], categories = [], labelMeta = {}, otherFolders = [], onMergeInto = null,
-  addCategory: onAddLabel = null, updateLabelMeta = null,
+  addCategory: onAddLabel = null, updateLabelMeta = null, pushUndo = null,
 }) {
   // A brand-new / empty tracker opens on Entries so you can log right away.
   const [sub, setSub] = useState(entries.length === 0 ? 'entries' : 'summary')
@@ -71,7 +72,7 @@ export default function TrackerFolder({
         <div className="serif" style={{ fontSize: 24, fontWeight: 700, color: 'var(--forest)', flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{folder.name}</div>
         <button onClick={() => { const n = prompt('Rename tracker', folder.name); if (n && n.trim()) onRename(n.trim()) }}
           style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 9, padding: '6px 11px', fontSize: 12.5, color: 'var(--muted)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif' }}>Rename</button>
-        <button onClick={() => { if (confirm(`Delete the "${folder.name}" tracker and all its entries? This can't be undone.`)) onDelete() }}
+        <button onClick={onDelete}
           style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 9, padding: '6px 11px', fontSize: 12.5, color: 'var(--coral)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif' }}>Delete</button>
       </div>
 
@@ -97,7 +98,7 @@ export default function TrackerFolder({
       {sub === 'setup' && <Setup folder={folder} onUpdateFolder={onUpdateFolder} people={people} entries={entries}
         addCategory={addCategory} updateCategory={updateCategory} deleteCategory={deleteCategory}
         addPerson={addPerson} updatePerson={updatePerson} deletePerson={deletePerson}
-        otherFolders={otherFolders} onMergeInto={onMergeInto} labelMeta={labelMeta} categories={categories} />}
+        pushUndo={pushUndo} otherFolders={otherFolders} onMergeInto={onMergeInto} labelMeta={labelMeta} categories={categories} />}
 
       {exportOpen && <ExportModal folder={folder} entries={fEntries} people={people} rangeText={rangeText} onClose={() => setExportOpen(false)} />}
     </div>
@@ -312,6 +313,7 @@ function EntriesView({ folder, entries, allEntries, people, onAdd, onAddMany, on
   }
 
   const rows = [...entries].sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+  const removing = usePickerRemoveMode(rows.length)   // hold an entry and each shows a ×
   const monthName = new Date(curMonth + '-01T12:00:00').toLocaleDateString('en-US', { month: 'long' })
   const days = daysBetween(f.workStart, f.workEnd)
 
@@ -441,7 +443,8 @@ function EntriesView({ folder, entries, allEntries, people, onAdd, onAddMany, on
       {rows.length === 0 ? (cats.length > 0 && <Empty text="No entries in this period." />)
         : cats.length === 0 ? <Empty text="Add a category in Setup first, then you can log entries." />
         : <div style={{ ...card, padding: '4px 16px' }}>
-          {rows.map((e, i) => <EntryRow key={e.id} entry={e} folder={folder} people={people} onDelete={() => onDelete(e.id)} last={i === rows.length - 1} />)}
+          <PickerRemoveBar mode={removing} />
+          {rows.map((e, i) => <EntryRow key={e.id} mode={removing} entry={e} folder={folder} people={people} onDelete={() => onDelete(e.id)} last={i === rows.length - 1} />)}
         </div>}
     </>
   )
@@ -467,7 +470,7 @@ function InlineCategoryAdd({ onAdd, onCancel }) {
   )
 }
 
-function EntryRow({ entry, folder, people, onDelete, last }) {
+function EntryRow({ entry, folder, people, onDelete, last, mode }) {
   const sym = folder.currency || '$'
   const cat = categoryOf(folder, entry.categoryId)
   const kind = cat?.kind
@@ -482,7 +485,7 @@ function EntryRow({ entry, folder, people, onDelete, last }) {
   const extras = extraText(entry)
   if (extras) meta.push(extras)
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '11px 0', borderBottom: last ? 'none' : '1px solid #F1EEF3' }}>
+    <HoldRow data-testid="record-entry" mode={mode} style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '11px 0', borderBottom: last ? 'none' : '1px solid #F1EEF3' }}>{control => <>
       {entry.bill ? <img src={entry.bill} alt="" style={{ width: 34, height: 34, borderRadius: 7, objectFit: 'cover', border: '1px solid var(--border)', flexShrink: 0 }} />
         : <span style={{ width: 10, height: 10, borderRadius: 3, background: cat?.color || 'var(--muted)', flexShrink: 0 }} />}
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -492,8 +495,9 @@ function EntryRow({ entry, folder, people, onDelete, last }) {
         <div style={{ fontSize: 11.5, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{meta.join(' · ')}</div>
       </div>
       <span style={{ fontSize: 13, fontWeight: 700, color: income ? '#0a7d3c' : 'var(--coral)', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{income ? '+' : '−'}{fmtMoney(entry.amount, sym)}</span>
-      <button onClick={onDelete} aria-label="Delete" style={{ background: 'none', border: 'none', color: '#B9B3AC', fontSize: 15, cursor: 'pointer', padding: '0 2px', flexShrink: 0 }}>✕</button>
-    </div>
+      {control.shown ? <PickerRemoveButton control={control} label={title} onRemove={onDelete} />
+        : <button onClick={onDelete} aria-label="Delete" style={{ background: 'none', border: 'none', color: '#B9B3AC', fontSize: 15, cursor: 'pointer', padding: '0 2px', flexShrink: 0 }}>✕</button>}
+    </>}</HoldRow>
   )
 }
 
@@ -707,7 +711,7 @@ function FolderLabels({ folder, categories = [], labelMeta = {}, updateLabelMeta
 }
 
 // ── Setup ───────────────────────────────────────────────────────
-function Setup({ folder, onUpdateFolder, people, entries, addCategory, updateCategory, deleteCategory, addPerson, updatePerson, deletePerson, otherFolders = [], onMergeInto = null, labelMeta = {}, categories = [] }) {
+function Setup({ pushUndo = null, folder, onUpdateFolder, people, entries, addCategory, updateCategory, deleteCategory, addPerson, updatePerson, deletePerson, otherFolders = [], onMergeInto = null, labelMeta = {}, categories = [] }) {
   const cats = folder.categories || []
   const sym = folder.currency || '$'
   // category add
@@ -725,7 +729,16 @@ function Setup({ folder, onUpdateFolder, people, entries, addCategory, updateCat
   const [fcLabel, setFcLabel] = useState(''); const [fcAmount, setFcAmount] = useState(''); const [fcCat, setFcCat] = useState('')
   const fixedCosts = folder.fixedCosts || []
   const addFixedCost = () => { if (!fcLabel.trim() || !(Number(fcAmount) > 0)) return; onUpdateFolder({ fixedCosts: [...fixedCosts, { id: 'fc' + Date.now().toString(36), label: fcLabel.trim(), amount: Number(fcAmount), categoryId: fcCat || expenseCategories(folder)[0]?.id }] }); setFcLabel(''); setFcAmount('') }
-  const removeFixedCost = (id) => onUpdateFolder({ fixedCosts: fixedCosts.filter(c => c.id !== id) })
+  const costsNow = useRef(fixedCosts); costsNow.current = fixedCosts
+  const removeFixedCost = (id) => {
+    const at = fixedCosts.findIndex(c => c.id === id), gone = fixedCosts[at]
+    onUpdateFolder({ fixedCosts: fixedCosts.filter(c => c.id !== id) })
+    if (gone) pushUndo?.(`removed “${gone.label}”`, () => {
+      const now = costsNow.current
+      if (!now.some(c => c.id === id)) onUpdateFolder({ fixedCosts: [...now.slice(0, at), gone, ...now.slice(at)] })
+    })
+  }
+  const removingCosts = usePickerRemoveMode(fixedCosts.length)
   // merge target
   const [mergeTarget, setMergeTarget] = useState('')
   // Labels pointing at this folder, so it's obvious what feeds it.
@@ -737,14 +750,17 @@ function Setup({ folder, onUpdateFolder, people, entries, addCategory, updateCat
   const saveBudget = () => onUpdateFolder({ budgetMoney: bMoney === '' ? null : Number(bMoney), budgetHours: Number(bHours) || null })
 
   const kindChip = (kind) => ({ fontSize: 10.5, fontWeight: 700, borderRadius: 6, padding: '2px 7px', flexShrink: 0, color: kind === 'income' ? '#0a7d3c' : 'var(--coral)', background: kind === 'income' ? '#E7F6EC' : '#FBEDE7', border: `1px solid ${kind === 'income' ? '#bfe3c6' : '#f3d3c8'}` })
+  // Each asks the same question from its ✕ and from holding its row.
+  const askCategory = (c) => { if (confirm(`Delete "${c.name}"? Entries in it keep their amount but show as Uncategorized.`)) deleteCategory(c.id) }
+  const askPerson = (w) => { if (confirm(`Remove ${w.name}? Their entries stay but show no one.`)) deletePerson(w.id) }
   const catRow = (c) => (
-    <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 0', borderBottom: '1px solid #F1EEF3' }}>
+    <HoldRow key={c.id} data-testid="record-category" onHold={() => askCategory(c)} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 0', borderBottom: '1px solid #F1EEF3' }}>
       <span style={{ width: 12, height: 12, borderRadius: 4, background: c.color, flexShrink: 0 }} />
       <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
       <button onClick={() => updateCategory(c.id, { kind: c.kind === 'income' ? 'expense' : 'income' })} title="Toggle income/expense" style={{ ...kindChip(c.kind), cursor: 'pointer' }}>{c.kind === 'income' ? 'Income' : 'Expense'}</button>
       <button onClick={() => { const n = prompt('Rename category', c.name); if (n && n.trim()) updateCategory(c.id, { name: n.trim() }) }} style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 8, padding: '4px 9px', fontSize: 11.5, color: 'var(--muted)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif' }}>Rename</button>
-      <button onClick={() => { if (confirm(`Delete "${c.name}"? Entries in it keep their amount but show as Uncategorized.`)) deleteCategory(c.id) }} style={{ background: 'none', border: 'none', color: '#B9B3AC', fontSize: 15, cursor: 'pointer', padding: '0 2px' }}>✕</button>
-    </div>
+      <button onClick={() => askCategory(c)} style={{ background: 'none', border: 'none', color: '#B9B3AC', fontSize: 15, cursor: 'pointer', padding: '0 2px' }}>✕</button>
+    </HoldRow>
   )
 
   return (
@@ -773,15 +789,15 @@ function Setup({ folder, onUpdateFolder, people, entries, addCategory, updateCat
           const mins = entries.filter(e => e.personId === w.id).reduce((a, e) => a + num(e.yourMins), 0)
           const paid = entries.filter(e => e.personId === w.id && categoryKind(folder, e.categoryId) === 'expense').reduce((a, e) => a + num(e.amount), 0)
           return (
-            <div key={w.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: i < people.length - 1 ? '1px solid #F1EEF3' : 'none' }}>
+            <HoldRow key={w.id} data-testid="record-person" onHold={() => askPerson(w)} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: i < people.length - 1 ? '1px solid #F1EEF3' : 'none' }}>
               <span style={{ width: 12, height: 12, borderRadius: 4, background: w.color, flexShrink: 0 }} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 14, color: 'var(--text)', fontWeight: 600 }}>{w.name}</div>
                 <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{w.role ? w.role + ' · ' : ''}{paid ? fmtMoney(paid, sym) + ' paid' : ''}{paid && mins ? ' · ' : ''}{mins ? fmtHours(mins) + ' your time' : ''}</div>
               </div>
               <button onClick={() => { const n = prompt('Rename person', w.name); if (n && n.trim()) updatePerson(w.id, { name: n.trim() }) }} style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 8, padding: '4px 9px', fontSize: 11.5, color: 'var(--muted)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif' }}>Rename</button>
-              <button onClick={() => { if (confirm(`Remove ${w.name}? Their entries stay but show no one.`)) deletePerson(w.id) }} style={{ background: 'none', border: 'none', color: '#B9B3AC', fontSize: 15, cursor: 'pointer', padding: '0 2px' }}>✕</button>
-            </div>
+              <button onClick={() => askPerson(w)} style={{ background: 'none', border: 'none', color: '#B9B3AC', fontSize: 15, cursor: 'pointer', padding: '0 2px' }}>✕</button>
+            </HoldRow>
           )
         })}
         <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
@@ -811,12 +827,13 @@ function Setup({ folder, onUpdateFolder, people, entries, addCategory, updateCat
         <div style={card}>
           <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>Fixed monthly costs</div>
           <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 12 }}>Recurring expenses like rent or insurance. Each month, the Entries tab offers to add them in one tap.</div>
-          {fixedCosts.length > 0 && <div style={{ marginBottom: 12 }}>{fixedCosts.map((c, i) => (
-            <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: i < fixedCosts.length - 1 ? '1px solid #F1EEF3' : 'none' }}>
+          {fixedCosts.length > 0 && <div style={{ marginBottom: 12 }}><PickerRemoveBar mode={removingCosts} />{fixedCosts.map((c, i) => (
+            <HoldRow key={c.id} data-testid="record-cost" mode={removingCosts} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: i < fixedCosts.length - 1 ? '1px solid #F1EEF3' : 'none' }}>{control => <>
               <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, color: 'var(--text)' }}>{c.label} <span style={{ color: 'var(--muted)', fontSize: 12 }}>· {categoryName(folder, c.categoryId)}</span></span>
               <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text)' }}>{fmtMoney(c.amount, sym)}</span>
-              <button onClick={() => removeFixedCost(c.id)} style={{ background: 'none', border: 'none', color: '#B9B3AC', fontSize: 15, cursor: 'pointer', padding: '0 2px' }}>✕</button>
-            </div>
+              {control.shown ? <PickerRemoveButton control={control} label={c.label} onRemove={() => removeFixedCost(c.id)} />
+                : <button onClick={() => removeFixedCost(c.id)} aria-label={`Remove ${c.label}`} style={{ background: 'none', border: 'none', color: '#B9B3AC', fontSize: 15, cursor: 'pointer', padding: '0 2px' }}>✕</button>}
+            </>}</HoldRow>
           ))}</div>}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
             <div style={{ flex: 1, minWidth: 130 }}><label style={labelStyle}>Cost name</label><input value={fcLabel} onChange={e => setFcLabel(e.target.value)} placeholder="e.g. Mortgage" style={inputStyle} onKeyDown={e => e.key === 'Enter' && addFixedCost()} /></div>

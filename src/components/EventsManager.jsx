@@ -8,6 +8,7 @@ import { IconPicker, Icon, InlineIcon } from './IconPicker.jsx'
 import DateField from './DateField.jsx'
 import TimeField from './TimeField.jsx'
 import ColorSwatchRow from './ColorSwatchRow.jsx'
+import { HoldRow, PickerRemoveBar, PickerRemoveButton, usePickerRemoveMode } from './PickerRemove.jsx'
 
 const DEFAULT_EVENT_COLOR = '#7C9CBF'
 
@@ -113,7 +114,7 @@ function EventSection({ events, addEvent, deleteEvent }) {
       )}
 
       {(events || []).map(ev => (
-        <div key={ev.id} style={{ display:'flex', alignItems:'center', gap:10, padding:'9px 14px', background:`${ev.color}12`, borderRadius:10, borderLeft:`4px solid ${ev.color}`, border:`1px solid ${ev.color}33`, marginBottom:6 }}>
+        <HoldRow key={ev.id} data-testid="event-row" onHold={() => setConfirmId(ev.id)} style={{ display:'flex', alignItems:'center', gap:10, padding:'9px 14px', background:`${ev.color}12`, borderRadius:10, borderLeft:`4px solid ${ev.color}`, border:`1px solid ${ev.color}33`, marginBottom:6 }}>
           {ev.icon && <Icon value={ev.icon} size={18} />}
           <div style={{ flex:1, minWidth:0 }}>
             <div style={{ fontSize:13, fontWeight:600, color:'var(--text)' }}>{ev.label}</div>
@@ -134,7 +135,7 @@ function EventSection({ events, addEvent, deleteEvent }) {
             <button onClick={() => setConfirmId(ev.id)} title="Delete event"
               style={{ background:'none', border:'none', cursor:'pointer', color:'#9CA3AF', fontSize:16, padding:'0 2px' }}>✕</button>
           )}
-        </div>
+        </HoldRow>
       ))}
 
       {open && (
@@ -199,11 +200,18 @@ function EventSection({ events, addEvent, deleteEvent }) {
 }
 
 // ── Vacations / time off (moved here from the Commitments tab) ──
-function VacationSection({ vacations, addVacation, deleteVacation }) {
+function VacationSection({ vacations, addVacation, deleteVacation, pushUndo }) {
   const [open, setOpen] = useState(false)
   const [label, setLabel] = useState('')
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
+
+  // Hold one and each shows a × (PickerRemove.jsx).
+  const removing = usePickerRemoveMode((vacations || []).length)
+  const remove = (v) => {
+    deleteVacation(v.id)
+    pushUndo?.(`removed “${v.label || 'Time off'}”`, () => addVacation(v))
+  }
 
   const reset = () => { setLabel(''); setStartDate(''); setEndDate(''); setOpen(false) }
   const canSave = startDate && endDate && endDate >= startDate
@@ -227,15 +235,17 @@ function VacationSection({ vacations, addVacation, deleteVacation }) {
       {(vacations || []).length === 0 && !open && (
         <div style={{ fontSize:12, color:'var(--muted)', padding:'4px 0' }}>No time off yet.</div>
       )}
+      <PickerRemoveBar mode={removing} />
       {(vacations || []).map(v => (
-        <div key={v.id} style={{ display:'flex', alignItems:'center', gap:10, padding:'9px 14px', background:'#EAF5F8', borderRadius:10, border:'1px solid #A8D8E4', marginBottom:6 }}>
+        <HoldRow key={v.id} data-testid="vacation-row" mode={removing} style={{ display:'flex', alignItems:'center', gap:10, padding:'9px 14px', background:'#EAF5F8', borderRadius:10, border:'1px solid #A8D8E4', marginBottom:6 }}>{control => <>
           <div style={{ flex:1, minWidth:0 }}>
             <div style={{ fontSize:13, fontWeight:600, color:'var(--text)' }}>{v.label}</div>
             <div style={{ fontSize:11, color:'#2A7A90', marginTop:2 }}>{fmtRange(v.startDate, v.endDate)} · {/\b(remote(ly)?|wfh)\b/i.test(v.label || '') ? 'no commute' : 'work off'}</div>
           </div>
-          <button onClick={() => deleteVacation(v.id)}
-            style={{ background:'none', border:'none', cursor:'pointer', color:'#9CA3AF', fontSize:16, padding:'0 2px' }}>✕</button>
-        </div>
+          {control.shown ? <PickerRemoveButton control={control} label={v.label || 'Time off'} onRemove={() => remove(v)} />
+            : <button onClick={() => remove(v)} aria-label={`Delete ${v.label || 'Time off'}`}
+            style={{ background:'none', border:'none', cursor:'pointer', color:'#9CA3AF', fontSize:16, padding:'0 2px' }}>✕</button>}
+        </>}</HoldRow>
       ))}
 
       {open && (
@@ -264,13 +274,13 @@ function VacationSection({ vacations, addVacation, deleteVacation }) {
   )
 }
 
-export default function EventsManager({ events, addEvent, deleteEvent, vacations, addVacation, deleteVacation }) {
+export default function EventsManager({ events, addEvent, deleteEvent, vacations, addVacation, deleteVacation, pushUndo }) {
   return (
     <div>
       <div className="page-title">Events</div>
       <div className="page-sub">Multi-day events and time off — both show on your Calendar.</div>
       <EventSection events={events} addEvent={addEvent} deleteEvent={deleteEvent} />
-      <VacationSection vacations={vacations} addVacation={addVacation} deleteVacation={deleteVacation} />
+      <VacationSection vacations={vacations} addVacation={addVacation} deleteVacation={deleteVacation} pushUndo={pushUndo} />
     </div>
   )
 }

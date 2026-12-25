@@ -13,6 +13,7 @@ const EDIT_LOG = [
       'When a step of a medication has its own days, Bloom asks about it by itself. Ticking the medication no longer ticks that step for you.',
       'A dose with no answer now says “No answer yet” on past days, not “Didn’t get to it”. Your health pages show a step with its own days on its own line, and call a dose skipped only if you said so.',
       'Bloom no longer moves a medication to the Inbox because your phone was somewhere else.',
+      'Hold to delete works in more lists: Recurring, Events and time off, Thoughts in List view (folders too), your thought journal, Look back notes, Papers, Records, time you logged, saved places and subscribed calendars. If deleting asks first, holding asks the same thing. If not, a × shows on each row, and Undo puts it back. The delete buttons you had are still there.',
       'Insights says so when a pattern hasn’t been true lately, counts every day your phone checked in from a place, and keeps every dot and number where you can see it.',
       'Log food is one short sheet. Type what you had, or tap the camera for a photo, then Save. Bloom fills in the meal and time; tap them to change them. Everything else is under More.',
       'Tap the empty space above Log food to close it. Nothing is saved until you tap Save, and what you’d started is there next time. Save has Undo.',

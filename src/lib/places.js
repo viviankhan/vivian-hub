@@ -67,7 +67,8 @@ export function onSavedPlaces(fn) {
   window.addEventListener('bloom-saved-places', h)
   return () => window.removeEventListener('bloom-saved-places', h)
 }
-export function addSavedPlace(place) {
+// `at` puts one back where it was in the list (Undo).
+export function addSavedPlace(place, at = Infinity) {
   const p = normalize(place)
   if (!p) return getSavedPlaces()
   // Replace an existing save for the same spot (keeps its id) instead of adding
@@ -75,7 +76,7 @@ export function addSavedPlace(place) {
   const list = getSavedPlaces()
   const idx = list.findIndex(x => x.id === p.id || sameSpot(x, p))
   if (idx >= 0) list[idx] = { ...p, id: list[idx].id }
-  else list.push(p)
+  else list.splice(at, 0, p)
   return writeList(SAVED_KEY, list, 'bloom-saved-places')
 }
 export function removeSavedPlace(id) {

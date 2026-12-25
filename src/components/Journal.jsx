@@ -12,6 +12,7 @@ import { MOODS, moodMeta } from '../lib/wellness.js'
 import { savePhotos } from '../lib/photos.js'
 import { PhotoPicker, PhotoStrip } from './PhotoAttach.jsx'
 import { useLifelogVersion } from './DayNote.jsx'
+import { HoldRow } from './PickerRemove.jsx'
 
 export function fmtStamp(iso) {
   const d = new Date(iso)
@@ -106,7 +107,7 @@ export default function Journal({ onClose }) {
             <div style={{ marginTop:20 }}>
               <div style={{ fontSize:11, letterSpacing:1.2, textTransform:'uppercase', color:'var(--muted)', fontWeight:700, marginBottom:8 }}>Recent</div>
               {entries.slice(0, 30).map(j => (
-                <div key={j.id} data-testid="journal-entry" style={{ background:'white', border:'1px solid var(--border)', borderRadius:12, padding:'10px 12px', marginBottom:8 }}>
+                <HoldRow key={j.id} data-testid="journal-entry" onHold={() => setConfirmDel(j.id)} style={{ background:'white', border:'1px solid var(--border)', borderRadius:12, padding:'10px 12px', marginBottom:8 }}>
                   <div style={{ display:'flex', justifyContent:'space-between', gap:8, fontSize:11, color:'var(--muted)' }}>
                     <span>{fmtStamp(j.at)}{j.place ? ` · ${j.place}` : ''}{j.mood ? ` · ${moodMeta(j.mood).label}` : ''}</span>
                     {confirmDel === j.id ? (
@@ -120,7 +121,7 @@ export default function Journal({ onClose }) {
                   </div>
                   {j.text && <div style={{ fontSize:14, color:'var(--text)', lineHeight:1.5, marginTop:4, whiteSpace:'pre-wrap', wordBreak:'break-word' }}>{j.text}</div>}
                   {j.photos?.length > 0 && <div style={{ marginTop:6 }}><PhotoStrip ids={j.photos} /></div>}
-                </div>
+                </HoldRow>
               ))}
             </div>
           )}

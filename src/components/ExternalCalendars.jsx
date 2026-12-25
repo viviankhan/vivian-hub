@@ -4,6 +4,7 @@
 // Calendar automatically, each feed with its own on/off toggle.
 import { useState } from 'react'
 import ColorSwatchRow from './ColorSwatchRow.jsx'
+import { HoldRow } from './PickerRemove.jsx'
 import { DEFAULT_CAL_COLOR, hasProxy } from '../lib/calendars.js'
 
 const inp = { width:'100%', fontSize:13, padding:'9px 11px', borderRadius:10, border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif', boxSizing:'border-box', color:'var(--text)', background:'white' }
@@ -98,7 +99,7 @@ export default function ExternalCalendars({ calendars = [], statuses = {}, onAdd
           )
         }
         return (
-          <div key={cal.id} style={{ display:'flex', alignItems:'center', gap:11, padding:'11px 14px', background:'white', borderRadius:12, border:'1px solid var(--border)', marginBottom:8 }}>
+          <HoldRow key={cal.id} data-testid="ext-calendar-row" onHold={() => setConfirmId(cal.id)} style={{ display:'flex', alignItems:'center', gap:11, padding:'11px 14px', background:'white', borderRadius:12, border:'1px solid var(--border)', marginBottom:8 }}>
             <span style={{ width:12, height:12, borderRadius:'50%', background:cal.color || DEFAULT_CAL_COLOR, flexShrink:0, opacity: cal.enabled ? 1 : .35 }} />
             <div style={{ flex:1, minWidth:0 }}>
               <div style={{ fontSize:13.5, fontWeight:600, color:'var(--text)', opacity: cal.enabled ? 1 : .6, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{cal.name}</div>
@@ -126,7 +127,7 @@ export default function ExternalCalendars({ calendars = [], statuses = {}, onAdd
               <button onClick={() => setConfirmId(cal.id)} title="Unsubscribe"
                 style={{ background:'none', border:'none', cursor:'pointer', color:'#B9B3AC', fontSize:16, padding:'0 2px', flexShrink:0 }}>✕</button>
             )}
-          </div>
+          </HoldRow>
         )
       })}
 

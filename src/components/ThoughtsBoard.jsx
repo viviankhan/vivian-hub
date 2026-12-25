@@ -17,6 +17,7 @@ import { PhotoPicker, PhotoStrip } from './PhotoAttach.jsx'
 import { emailPhotoDraft } from '../lib/emailPhotoDraft.js'
 import AddItemModal from './AddItemModal.jsx'
 import InboxTasksPanel from './InboxTasksPanel.jsx'
+import { HoldRow, PickerRemoveBar, PickerRemoveButton, usePickerRemoveMode } from './PickerRemove.jsx'
 
 // Classic sticky-note pastels.
 const COLORS = ['#FEF3B0', '#FBD1DE', '#C9E7F7', '#D2F0CE', '#F7DDB0', '#E7D6F5', '#FBC9A8']
@@ -33,7 +34,7 @@ const spotIn = (fid, notes, folders, exceptId = null) => freeSpot([...(notes || 
 const noteBtn = { fontSize:12, lineHeight:1, background:'rgba(255,255,255,.55)', border:'none', borderRadius:6, padding:'3px 5px', cursor:'pointer' }
 
 // ── One sticky note ────────────────────────────────────────────
-function Sticky({ t, onSchedule, onComplete, onDelete, onAddPhotos, onRemovePhoto, onFile, onEdit, folderName, style, compact }) {
+function Sticky({ t, control = null, onSchedule, onComplete, onDelete, onAddPhotos, onRemovePhoto, onFile, onEdit, folderName, style, compact }) {
   // A completed photo thought stays on the board as a reference.
   const settled = t.scheduled || t.completedAt
   const ids = photoIds(t)
@@ -106,8 +107,9 @@ function Sticky({ t, onSchedule, onComplete, onDelete, onAddPhotos, onRemovePhot
           )}
           {draft === null && <button type="button" onClick={() => setDraft(t.text || '')} title="Edit thought" aria-label="Edit thought" style={noteBtn}><InlineIcon id="pencil" /></button>}
           <button onClick={() => onFile(t)} title="Move to a folder" aria-label="Move to a folder" style={noteBtn}><InlineIcon id="folder" /></button>
-          <button onClick={() => onDelete(t.id)} title="Remove"
-            style={{ fontSize:12, lineHeight:1, background:'none', border:'none', color:'rgba(74,64,48,.5)', cursor:'pointer', padding:'3px 4px', marginLeft:'auto' }}>✕</button>
+          {control?.shown ? <span style={{ marginLeft:'auto' }}><PickerRemoveButton control={control} label={t.text || 'photo note'} onRemove={() => onDelete(t.id)} /></span>
+            : <button onClick={() => onDelete(t.id)} title="Remove"
+            style={{ fontSize:12, lineHeight:1, background:'none', border:'none', color:'rgba(74,64,48,.5)', cursor:'pointer', padding:'3px 4px', marginLeft:'auto' }}>✕</button>}
         </div>
       </div>
       {completeError && <small role="alert">{completeError}</small>}
@@ -137,7 +139,7 @@ function FolderTile({ f, count, compact }) {
 }
 
 // ── Board ──────────────────────────────────────────────────────
-export default function ThoughtsBoard({ addCommitment, addRecurringTask, categories, routines = [], taskTemplates = [], labelModel = null, appendLog }) {
+export default function ThoughtsBoard({ addCommitment, addRecurringTask, categories, routines = [], taskTemplates = [], labelModel = null, appendLog, pushUndo = null }) {
   const [thoughts, setThoughtsState] = useState([])
   const [folders, setFoldersState] = useState([])
   const [loaded, setLoaded] = useState(false)
@@ -282,7 +284,14 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
     const t = thoughts.find(x => x.id === id)
     if (t && photoIds(t).length && !window.confirm('Remove this note and its photos?')) return
     if (t) deletePhotos(photoIds(t))
-    persist(thoughts.filter(x => x.id !== id))
+    const at = thoughtsRef.current.findIndex(x => x.id === id)
+    const gone = thoughtsRef.current[at]
+    persist(thoughtsRef.current.filter(x => x.id !== id))
+    // Photos are gone for good, which is why those ask first and have no Undo.
+    if (gone && !photoIds(gone).length) pushUndo?.('removed a thought', () => {
+      const now = thoughtsRef.current
+      if (!now.some(x => x.id === id)) persist([...now.slice(0, at), gone, ...now.slice(at)])
+    })
   }
   const markScheduled = (id) => persist(thoughts.map(t => t.id === id ? { ...t, scheduled: true } : t))
 
@@ -388,6 +397,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
   // Folders sit on the main board; a search shows the ones whose name matches.
   const shownFolders = openFolder ? [] : folders.filter(f => !q || (f.name || '').toLowerCase().includes(q))
   const asList = view === 'list' || searchingAll
+  const removing = usePickerRemoveMode(asList ? sorted.length : 0)
 
   // Scheduling a thought → a real commitment on the calendar; the note is then
   // marked scheduled (kept as a record, faded out).
@@ -573,18 +583,20 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
           })}
         </div>
       ) : (
-        // ── Sorted list ──
-        <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(150px, 1fr))', gap:10 }}>
+        // ── Sorted list ── (hold a note and each shows a ×; on the board a hold picks it up)
+        <><PickerRemoveBar mode={removing} /><div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(150px, 1fr))', gap:10 }}>
           {shownFolders.map(f => (
-            <div key={f.id} role="button" aria-label={`Open folder ${f.name}`} onClick={() => { setOpenId(f.id); setQuery(''); setDraftFolder(null) }} style={{ cursor:'pointer' }}>
+            <HoldRow key={f.id} role="button" aria-label={`Open folder ${f.name}`} onHold={() => deleteFolder(f)}
+              onClick={() => { setOpenId(f.id); setQuery(''); setDraftFolder(null) }} style={{ cursor:'pointer' }}>
               <FolderTile f={f} count={countIn(f.id)} compact />
-            </div>
+            </HoldRow>
           ))}
           {sorted.map(t => (
-            <Sticky key={t.id} t={t} {...stickyProps} compact folderName={searchingAll ? folderOf(t)?.name : undefined}
-              style={{ minHeight:96 }} />
+            <HoldRow key={t.id} data-testid="thought-row" mode={removing}>{control =>
+              <Sticky t={t} {...stickyProps} control={control} compact folderName={searchingAll ? folderOf(t)?.name : undefined}
+                style={{ minHeight:96, height:'100%', boxSizing:'border-box' }} />}</HoldRow>
           ))}
-        </div>
+        </div></>
       )}
 
       {/* Move a note: pick a folder, make a new one, or put it back on the board */}

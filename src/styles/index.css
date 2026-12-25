@@ -2683,6 +2683,10 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .picker-saved-wrap { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .picker-saved-wrap > .saved-row { flex: 1; min-width: 0; }
 .picker-hold-target { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; touch-action: pan-y; }
+/* With a mouse you can still select a row's words; on a phone the hold is ours.
+   Fields inside a row always work as usual. */
+@media (hover: hover) and (pointer: fine) { .picker-hold-row { user-select: auto; -webkit-user-select: auto; } }
+.picker-hold-row :is(input, textarea, select) { user-select: text; -webkit-user-select: text; }
 .picker-remove-action { flex: 0 0 44px; width: 44px; min-height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); font-size: 21px; cursor: pointer; }
 .picker-remove-action[data-revealed=true] { background: #F9EBEB; color: #8E3333; }
 /* While a list's ×s show (PickerRemove.jsx): the bar above it with Done. */

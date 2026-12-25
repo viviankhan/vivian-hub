@@ -255,7 +255,7 @@ function AccountPanel() {
 }
 
 // ── Settings Drawer ────────────────────────────────────────────
-function SettingsDrawer({ open, onClose, settingsTab, setSettingsTab, notes, updateNotes, categories, addCategory, updateCategory, deleteCategory, reorderCategories, labelMeta, updateLabelMeta, trackerFolders, events, commitments, recurring, locatedCount, changeHistory, undoChange, clearChangeHistory, connect, settingsFocus, externalCalendars, calendarStatuses, addCalendar, toggleCalendar, removeCalendar, refreshOneCalendar, updateCalendar, removedCalendars, putBackCalendar, font, setFont, theme, setTheme, season, setSeason, customColor, setCustom, background, setBackground, customBg, setCustomBg, mobileBackground, setMobileBackground, mobileCustomBg, setMobileCustomBg, layout, setLayout, soundOn, setSound, summary, setSummary, effectsOn, setEffects, admin, persistArt }) {
+function SettingsDrawer({ open, onClose, pushUndo, settingsTab, setSettingsTab, notes, updateNotes, categories, addCategory, updateCategory, deleteCategory, reorderCategories, labelMeta, updateLabelMeta, trackerFolders, events, commitments, recurring, locatedCount, changeHistory, undoChange, clearChangeHistory, connect, settingsFocus, externalCalendars, calendarStatuses, addCalendar, toggleCalendar, removeCalendar, refreshOneCalendar, updateCalendar, removedCalendars, putBackCalendar, font, setFont, theme, setTheme, season, setSeason, customColor, setCustom, background, setBackground, customBg, setCustomBg, mobileBackground, setMobileBackground, mobileCustomBg, setMobileCustomBg, layout, setLayout, soundOn, setSound, summary, setSummary, effectsOn, setEffects, admin, persistArt }) {
   if (!open) return null
   // The bar holds what gets used. Everything else (never customised, or only
   // there for looking back) is one tap further in, under More, so nothing is
@@ -317,7 +317,7 @@ function SettingsDrawer({ open, onClose, settingsTab, setSettingsTab, notes, upd
             )}
             {settingsTab==='customize'  && <Customization font={font} onFont={setFont} theme={theme} onTheme={setTheme} season={season} onSeason={setSeason} customColor={customColor} onCustomColor={setCustom} background={background} onBackground={setBackground} customBackground={customBg} onCustomBackground={setCustomBg} mobileBackground={mobileBackground} onMobileBackground={setMobileBackground} mobileCustomBackground={mobileCustomBg} onMobileCustomBackground={setMobileCustomBg} layout={layout} onLayout={setLayout} soundOn={soundOn} onSound={setSound} summary={summary} onSummary={setSummary} effectsOn={effectsOn} onEffects={setEffects} />}
 
-            {settingsTab==='reminders'  && <NotificationsSettings events={events} commitments={commitments} recurring={recurring} locatedCount={locatedCount} />}
+            {settingsTab==='reminders'  && <NotificationsSettings events={events} commitments={commitments} recurring={recurring} locatedCount={locatedCount} pushUndo={pushUndo} />}
             {settingsTab==='connections' && <Connections music={connect} focus={settingsFocus} />}
             {settingsTab==='calendars'  && <ExternalCalendars calendars={externalCalendars} statuses={calendarStatuses} onAdd={addCalendar} onToggle={toggleCalendar} onRemove={removeCalendar} onRefresh={refreshOneCalendar} onUpdate={updateCalendar} removed={removedCalendars} onPutBack={putBackCalendar} />}
             {settingsTab==='categories' && <CategoriesManager categories={categories} addCategory={addCategory} updateCategory={updateCategory} deleteCategory={deleteCategory} reorderCategories={reorderCategories}
@@ -2876,8 +2876,13 @@ export default function App() {
     setTimeLogs_(prev => { const next = [row, ...prev]; setTimeLogs(next).catch(reportSaveError); return next })
   }, [])
   const deleteTimeLog = useCallback(id => {
+    const at = timeLogs.findIndex(t => t.id === id), gone = timeLogs[at]
     setTimeLogs_(prev => { const next = prev.filter(t => t.id !== id); setTimeLogs(next).catch(reportSaveError); return next })
-  }, [])
+    if (gone) pushUndo('removed “' + (gone.title || 'logged time') + '”', () => setTimeLogs_(prev => {
+      if (prev.some(t => t.id === id)) return prev
+      const next = [...prev.slice(0, at), gone, ...prev.slice(at)]; setTimeLogs(next).catch(reportSaveError); return next
+    }))
+  }, [timeLogs, pushUndo])
 
   // ── Labels ↔ record folders ──────────────────────────────────
   // Everything that lets a tagged task write itself into a record folder. The
@@ -3023,7 +3028,14 @@ export default function App() {
 
   const addTrackerEntry = useCallback(entry => { saveTrackerEntries([...trackerEntriesRef.current, entry]) }, [saveTrackerEntries])
   const addTrackerEntries = useCallback(list => { saveTrackerEntries([...trackerEntriesRef.current, ...list]) }, [saveTrackerEntries])
-  const deleteTrackerEntry = useCallback(id => { saveTrackerEntries(trackerEntriesRef.current.filter(e => e.id !== id)) }, [saveTrackerEntries])
+  const deleteTrackerEntry = useCallback(id => {
+    const at = trackerEntriesRef.current.findIndex(e => e.id === id), gone = trackerEntriesRef.current[at]
+    saveTrackerEntries(trackerEntriesRef.current.filter(e => e.id !== id))
+    if (gone) pushUndo('deleted an entry', () => {
+      const now = trackerEntriesRef.current
+      if (!now.some(e => e.id === id)) saveTrackerEntries([...now.slice(0, at), gone, ...now.slice(at)])
+    })
+  }, [saveTrackerEntries, pushUndo])
   const addTrackerPerson = useCallback(p => {
     const person = { id: 'p-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), color: ACCENT_COLORS[trackerPeopleRef.current.length % ACCENT_COLORS.length], createdAt: new Date().toISOString(), ...p }
     saveTrackerPeople([...trackerPeopleRef.current, person])
@@ -3747,14 +3759,14 @@ export default function App() {
           openInToday={(date, taskId) => { setTodayJump({ date, taskId, nonce: Date.now() }); setTab('today') }} /></ScreenGuard>}
         {tab==='thoughts' && <ScreenGuard name="thoughts"><ThoughtsBoard addCommitment={addCommitment} addRecurringTask={addRecurringTaskFn}
           categories={categories} routines={routines} taskTemplates={taskTemplates} labelModel={labelModel}
-          appendLog={appendLog} /></ScreenGuard>}
+          appendLog={appendLog} pushUndo={pushUndo} /></ScreenGuard>}
         {papersMounted && <ScreenGuard name="papers"><Papers hidden={tab !== 'papers'} onShow={() => { setSettingsOpen(false); setTab('papers') }} /></ScreenGuard>}
         {tab==='mcat' && <ScreenGuard name="mcat"><McatReport /></ScreenGuard>}
         {tab==='events' && <ScreenGuard name="events"><EventsManager events={events} addEvent={addEvent} deleteEvent={deleteEvent}
-          vacations={vacations} addVacation={addVacation} deleteVacation={deleteVacation} /></ScreenGuard>}
+          vacations={vacations} addVacation={addVacation} deleteVacation={deleteVacation} pushUndo={pushUndo} /></ScreenGuard>}
         {tab==='recurring' && <ScreenGuard name="recurring"><RecurringTasksManager recurringTasks={{ tasks: recurringTasksEnriched }}
           addRecurringTask={addRecurringTaskFn} updateRecurringTask={updateRecurringTaskFn}
-          deleteRecurringTask={deleteRecurringTaskFn} clearRecurringTasks={clearRecurringTasksFn}
+          deleteRecurringTask={deleteRecurringTaskFn} clearRecurringTasks={clearRecurringTasksFn} pushUndo={pushUndo}
           categories={categories} taskTemplates={taskTemplates} labelModel={labelModel}
           routines={routines} addRoutine={addRoutineFn} updateRoutine={updateRoutineFn} deleteRoutine={deleteRoutineFn} /></ScreenGuard>}
         {tab==='wellness' && <ScreenGuard name="wellness"><BloomWellness
@@ -3774,12 +3786,12 @@ export default function App() {
           addEntry={addTrackerEntry} addEntries={addTrackerEntries} deleteEntry={deleteTrackerEntry}
           addPerson={addTrackerPerson} updatePerson={updateTrackerPerson} deletePerson={deleteTrackerPerson}
           commitments={commitmentsView} categories={categories} labelMeta={labelMeta}
-          addCategory={addCategoryFn} updateLabelMeta={saveLabelMeta} /></ScreenGuard>}
+          addCategory={addCategoryFn} updateLabelMeta={saveLabelMeta} pushUndo={pushUndo} /></ScreenGuard>}
         </SongPrefs.Provider>
       </main>
 
       <SettingsDrawer
-        open={settingsOpen} onClose={() => setSettingsOpen(false)}
+        open={settingsOpen} onClose={() => setSettingsOpen(false)} pushUndo={pushUndo}
         settingsTab={settingsTab} setSettingsTab={(t) => { setSettingsFocus(null); setSettingsTab(t) }}
         connect={mindWatch.connect} settingsFocus={settingsFocus}
         changeHistory={changeHistory} undoChange={undoChange} clearChangeHistory={clearChangeHistory}

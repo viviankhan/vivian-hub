@@ -21,6 +21,7 @@ import {
   pushSupported, backgroundPushEnabled, enableBackgroundPush, disableBackgroundPush,
 } from '../lib/push.js'
 import { Icon } from './IconPicker.jsx'
+import { HoldRow, PickerRemoveBar, PickerRemoveButton, usePickerRemoveMode } from './PickerRemove.jsx'
 import { AlertPicker, alertName } from './AlertPicker.jsx'
 
 // Keep numeric leads sorted (soonest last); the 'end' alert always trails.
@@ -53,7 +54,7 @@ function isIOS() {
 // one-tap suggestions in every task's Add sheet, so a regular spot never has to
 // be searched for or re-pinned. Name + location only; the arrival radius stays
 // a per-task choice.
-function SavedPlaces() {
+function SavedPlaces({ pushUndo = null }) {
   const geoOk = geolocationSupported()
   const [places, setPlaces]     = useState(() => getSavedPlaces())
   const [draft, setDraft]       = useState(null)   // { name, lat, lng } while adding
@@ -88,6 +89,13 @@ function SavedPlaces() {
     } finally { setBusy(false) }
   }
   const pick = (p) => { setDraft({ name: p.name || '', lat: p.lat, lng: p.lng }); setQuery(''); setResults([]) }
+  // Hold one and each shows a × (PickerRemove.jsx).
+  const removing = usePickerRemoveMode(places.length)
+  const removePlace = (p) => {
+    const at = places.findIndex(x => x.id === p.id)
+    removeSavedPlace(p.id); pushPrefs()
+    pushUndo?.(`removed “${p.name || 'place'}”`, () => { addSavedPlace(p, at); pushPrefs() })
+  }
   const save = () => { if (draft) { addSavedPlace({ name: draft.name, lat: draft.lat, lng: draft.lng }); pushPrefs(); setDraft(null); setQuery(''); setResults([]); setErr('') } }
   const cancel = () => { setDraft(null); setQuery(''); setResults([]); setErr('') }
 
@@ -105,16 +113,18 @@ function SavedPlaces() {
 
       {places.length > 0 && (
         <div style={{ marginBottom:12 }}>
+          <PickerRemoveBar mode={removing} />
           {places.map(p => (
-            <div key={p.id} style={{ display:'flex', alignItems:'center', gap:11, padding:'9px 2px', borderBottom:'1px solid #F1EDF2' }}>
+            <HoldRow key={p.id} data-testid="saved-place" mode={removing} style={{ display:'flex', alignItems:'center', gap:11, padding:'9px 2px', borderBottom:'1px solid #F1EDF2' }}>{control => <>
               <span style={{ color:'var(--teal)' }}>★</span>
               <div style={{ flex:1, minWidth:0 }}>
                 <div style={{ fontSize:14, color:'var(--text)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{p.name || 'Unnamed place'}</div>
                 <div style={{ fontSize:10.5, color:'var(--muted)' }}>{p.lat.toFixed(4)}, {p.lng.toFixed(4)}</div>
               </div>
-              <button onClick={() => { removeSavedPlace(p.id); pushPrefs() }} aria-label={`Remove ${p.name || 'place'}`}
-                style={{ border:'none', background:'none', cursor:'pointer', color:'#B4BEC8', fontSize:17, lineHeight:1, padding:'0 4px' }}>✕</button>
-            </div>
+              {control.shown ? <PickerRemoveButton control={control} label={p.name || 'place'} onRemove={() => removePlace(p)} />
+                : <button onClick={() => removePlace(p)} aria-label={`Remove ${p.name || 'place'}`}
+                style={{ border:'none', background:'none', cursor:'pointer', color:'#B4BEC8', fontSize:17, lineHeight:1, padding:'0 4px' }}>✕</button>}
+            </>}</HoldRow>
           ))}
         </div>
       )}
@@ -164,7 +174,7 @@ function SavedPlaces() {
   )
 }
 
-export default function NotificationsSettings({ events, commitments, recurring = [], locatedCount = 0 }) {
+export default function NotificationsSettings({ events, commitments, recurring = [], locatedCount = 0, pushUndo = null }) {
   const supported = notificationsSupported()
   const [perm, setPerm] = useState(supported ? permissionState() : 'unsupported')
   const [enabled, setEnabled] = useState(getSettings().enabled)
@@ -546,7 +556,7 @@ export default function NotificationsSettings({ events, commitments, recurring =
       </div>
 
       {/* ── Saved places ──────────────────────────────────── */}
-      <SavedPlaces />
+      <SavedPlaces pushUndo={pushUndo} />
       {placeHooksAvailable && <div style={{ ...card, paddingTop:2 }}><PlaceHookSetup /></div>}
 
       {/* ── What you'll get ───────────────────────────────── */}

@@ -8,6 +8,7 @@
 // ─────────────────────────────────────────────────────────────
 import { useMemo, useState } from 'react'
 import { InlineIcon } from './IconPicker.jsx'
+import { HoldRow } from './PickerRemove.jsx'
 import { Glyph } from '../lib/glyphs.jsx'
 import TrackerFolder, { Highlights } from './TrackerFolder.jsx'
 import { TrendColumns, RankedBars, abbrMoney } from './TrackerCharts.jsx'
@@ -29,7 +30,7 @@ export default function Insights({
   addFolder: onAddFolder, updateFolder, deleteFolder: onDeleteFolder, mergeFolders: onMergeFolders,
   addEntry, addEntries, deleteEntry,
   addPerson, updatePerson, deletePerson,
-  commitments = [], categories = [], labelMeta = {}, addCategory, updateLabelMeta,
+  commitments = [], categories = [], labelMeta = {}, addCategory, updateLabelMeta, pushUndo = null,
 }) {
   const [openId, setOpenId] = useState(null)
   const [preset, setPreset] = useState('this-month')
@@ -52,7 +53,10 @@ export default function Insights({
     }
     onAddFolder(f); setOpenId(f.id); setNewOpen(false)
   }
-  const deleteFolder = (id) => { onDeleteFolder(id); setOpenId(null) }
+  const deleteFolder = (f) => {
+    if (!confirm(`Delete the "${f.name}" tracker and all its entries? This can't be undone.`)) return
+    onDeleteFolder(f.id); setOpenId(null)
+  }
   const runMerge = (sourceId, targetId) => {
     const res = onMergeFolders(sourceId, targetId)
     setMergeOpen(false)
@@ -80,7 +84,8 @@ export default function Insights({
           deletePerson={deletePerson}
           onRename={name => updateFolder(openId, { name })}
           onUpdateFolder={ch => updateFolder(openId, ch)}
-          onDelete={() => deleteFolder(openId)}
+          onDelete={() => deleteFolder(folder)}
+          pushUndo={pushUndo}
           onBack={() => setOpenId(null)}
           commitments={commitments} categories={categories} labelMeta={labelMeta}
           addCategory={addCategory} updateLabelMeta={updateLabelMeta}
@@ -177,7 +182,7 @@ export default function Insights({
           )}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 12 }}>
             {perFolder.map(({ folder: f, s }) => (
-              <button key={f.id} onClick={() => setOpenId(f.id)} style={{ textAlign: 'left', background: 'white', border: '1px solid var(--border)', borderRadius: 14, padding: '14px 16px', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif' }}>
+              <HoldRow as="button" type="button" key={f.id} data-testid="tracker-card" onHold={() => deleteFolder(f)} onClick={() => setOpenId(f.id)} style={{ textAlign: 'left', background: 'white', border: '1px solid var(--border)', borderRadius: 14, padding: '14px 16px', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
                   <span style={{ width: 34, height: 34, borderRadius: 10, background: (f.color || '#4A9EB5') + '22', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: f.color || '#4A9EB5', flexShrink: 0 }}><Glyph id={f.icon || 'briefcase'} size={19} color="currentColor" /></span>
                   <span style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text)', flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.name}</span>
@@ -190,7 +195,7 @@ export default function Insights({
                 {taggedCount(f.id) > 0 && (
                   <div style={{ fontSize: 10.5, color: 'var(--teal)', marginTop: 3, fontWeight: 600 }}>{taggedCount(f.id)} from tagged tasks</div>
                 )}
-              </button>
+              </HoldRow>
             ))}
             <button onClick={() => setNewOpen(true)} style={{ background: 'transparent', border: '2px dashed var(--border)', borderRadius: 14, padding: '14px 16px', cursor: 'pointer', color: 'var(--muted)', fontFamily: 'DM Sans,sans-serif', fontWeight: 700, fontSize: 14, minHeight: 108 }}>+ New tracker</button>
           </div>

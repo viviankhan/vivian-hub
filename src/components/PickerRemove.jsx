@@ -15,6 +15,11 @@
 // Done, or Escape puts the list back. Each row also has a ⋯ that does the same
 // as a hold, so it can be done without a gesture or from the keyboard.
 // Without `mode` a row keeps its own × (one row at a time).
+//
+// <HoldRow> is the same hold for a whole row, card or tile. A row whose delete
+// asks first passes `onHold`, and holding opens that same question instead of
+// the ×s; without it, holding shows the ×s as above. A press that starts on
+// something inside the row (a button, a field, a photo) is left to that thing.
 import { useEffect, useRef, useState } from 'react'
 
 // `count` is how many rows can be deleted; the ×s go away once there are none.
@@ -32,10 +37,37 @@ export function usePickerRemoveMode(count = Infinity) {
   return { shown, setShown, holdClick, done: () => setShown(false) }
 }
 
-export function usePickerRemove(enabled, mode = null) {
+// A press on a button, field, link or photo inside the row, or in a window the
+// row opened, belongs to that and is never a hold on the row.
+const INNER = 'button, a, input, textarea, select, label, summary, [role="switch"], [contenteditable="true"], .photo-row'
+const onInner = e => {
+  const row = e.currentTarget, el = e.target
+  if (!row.contains(el)) return true
+  const inner = el.closest?.(INNER)
+  return !!inner && inner !== row && row.contains(inner)
+}
+
+// Showing the ×s moves the list, so the finger can come up over something else:
+// a folder, or a button outside the list. That one tap is swallowed wherever it
+// lands. A new press, or a click from the keyboard, is a click of its own.
+function swallowRelease() {
+  const off = () => {
+    window.removeEventListener('click', eat, true)
+    for (const k of ['pointerdown', 'touchstart']) window.removeEventListener(k, off, true)
+  }
+  const eat = e => {
+    if (e.detail === 0 && !e.pointerType) return
+    off(); e.preventDefault(); e.stopPropagation()
+  }
+  window.addEventListener('click', eat, true)
+  for (const k of ['pointerdown', 'touchstart']) window.addEventListener(k, off, true)
+}
+
+export function usePickerRemove(enabled, mode = null, onHold = null) {
   const own = useState(false)
   const [shown, setShown] = mode ? [mode.shown, mode.setShown] : own
   const press = useRef(null)
+  const held = useRef(false)   // this press has already counted as a hold
   const ownHoldClick = useRef(false)
   const suppress = mode?.holdClick ?? ownHoldClick
   const newPointer = e => { if (e.isPrimary && e.button === 0) suppress.current = false }
@@ -58,9 +90,12 @@ export function usePickerRemove(enabled, mode = null) {
     toggle: () => {}, allow: e => !consumeHoldClick(e),
   }
   const reveal = () => {
+    if (held.current) return
+    held.current = true
     suppress.current = true
-    setShown(true)
+    swallowRelease()
     try { navigator.vibrate?.(12) } catch {}
+    if (onHold) onHold(); else setShown(true)
   }
   return {
     shown,
@@ -75,6 +110,8 @@ export function usePickerRemove(enabled, mode = null) {
     buttonProps: {
       className: 'picker-hold-target',
       onPointerDown: e => {
+        if (onInner(e)) return
+        if (!press.current) held.current = false
         if (!e.isPrimary || e.button !== 0) return
         if (press.current?.touch && e.pointerType !== 'touch') return
         stop()
@@ -92,9 +129,11 @@ export function usePickerRemove(enabled, mode = null) {
       onPointerLeave: e => { if (ownedPointer(e) && !press.current.touch) stop() },
       onPointerCancel: e => { if (ownedPointer(e) && !press.current.touch) stop() },
       onTouchStart: e => {
+        if (onInner(e)) return
         const t = e.touches?.[0]
         if (!t || e.touches.length > 1) { if (press.current?.touch) stop(); return }
         if (press.current) return
+        held.current = false
         suppress.current = false
         press.current = { id: null, touch: true, x: t.clientX, y: t.clientY, timer: setTimeout(reveal, 500) }
       },
@@ -104,12 +143,23 @@ export function usePickerRemove(enabled, mode = null) {
       },
       onTouchEnd: () => { if (press.current?.touch) stop() },
       onTouchCancel: () => { if (press.current?.touch) stop() },
-      onContextMenu: e => { e.preventDefault(); stop(); reveal() },
+      // Android sends this for the same press the timer above already counted.
+      onContextMenu: e => { if (onInner(e)) return; e.preventDefault(); stop(); reveal() },
       onKeyDown: e => {
         if (e.key === 'Escape' && shown) { e.stopPropagation(); setShown(false) }
       },
     },
   }
+}
+
+// A whole row you can hold. `children` can be a function, given the row's
+// control, to swap the row's own ✕ for the × while they show.
+export function HoldRow({ as: As = 'div', mode = null, onHold = null, onClick = null, className = '', children, ...rest }) {
+  const control = usePickerRemove(true, mode, onHold)
+  return <As {...rest} {...control.buttonProps} className={(className + ' picker-hold-target picker-hold-row').trim()}
+    onClick={e => { if (!onInner(e) && control.allow(e)) onClick?.(e) }}>
+    {typeof children === 'function' ? children(control) : children}
+  </As>
 }
 
 // The button at the end of a row: ⋯ until the ×s show, then × (delete).

@@ -4,6 +4,7 @@ import { MOODS } from '../lib/wellness.js'
 import { fmt12 } from '../lib/importedTasks.js'
 import { makeDayReflection, recallCues } from '../lib/dayRecall.js'
 import './DayRecall.css'
+import { HoldRow } from './PickerRemove.jsx'
 
 const fresh = () => ({ note: '', mood: null, health: null, approximateTime: '' })
 const HEALTH = ['Very poor', 'Poor', 'Fair', 'Good', 'Very good']
@@ -114,13 +115,13 @@ export default function DayRecall({ date, sessions, plays, stops, log }) {
       {!!rows?.length && <div className="recall-saved">
         <strong>Saved notes for this day</strong>
         {rows.slice().reverse().map(r =>
-          <article key={r.id}>
+          <HoldRow as="article" key={r.id} onHold={() => { if (!saving) setRemoveId(r.id) }}>
             <span>{r.approximateTime ? `About ${fmt12(r.approximateTime)}` : 'Time unknown'}</span>
             {(r.mood != null || r.health != null) && <small>{[r.mood != null ? `Mood: ${MOODS.find(m => m.v === r.mood)?.label}` : '', r.health != null ? `Physical health: ${HEALTH[r.health-1]}` : ''].filter(Boolean).join(' · ')}</small>}
             {r.note && <p>{r.note}</p>}
             {removeId === r.id ? <><button type="button" className="recall-link" disabled={saving} onClick={remove}>Confirm removal</button> <button type="button" className="recall-link" onClick={() => setRemoveId('')}>Cancel</button></>
               : <button type="button" className="recall-link" disabled={saving} onClick={() => setRemoveId(r.id)}>Remove note</button>}
-          </article>
+          </HoldRow>
         )}
       </div>}
     </div>}

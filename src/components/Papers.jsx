@@ -8,10 +8,11 @@
 // Bloom. The open paper's player lives in PaperReader.
 // ─────────────────────────────────────────────────────────────
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { papersAvailable, listPapers, listProgress, narrationState, sendPdfToServer } from '../lib/papers.js'
+import { papersAvailable, listPapers, listProgress, narrationState, sendPdfToServer, askDeletePaper } from '../lib/papers.js'
 import { formatTime } from '../lib/paperText.js'
 import PaperReader from './PaperReader.jsx'
 import PaperAdd from './PaperAdd.jsx'
+import { HoldRow } from './PickerRemove.jsx'
 import { readPdf, saveWalkthrough } from '../lib/paperImport.js'
 
 const OPEN_KEY = 'bloom_paper_open'
@@ -59,6 +60,17 @@ export default function Papers({ hidden, onShow }) {
     const now = Date.now()
     setUploads(u => [...u, ...files.map((f, i) => ({ key: `${now}-${i}-${f.name}`, file: f, name: f.name.replace(/\.pdf$/i, ''), status: 'waiting', tries: 0 }))])
     setView('library')
+  }
+  // Hold a paper on the shelf for the same question its own page asks.
+  const closePaper = () => {
+    setOpenId(null)
+    try { localStorage.removeItem(OPEN_KEY) } catch {}
+    toLibrary()
+  }
+  const removePaper = async (p) => {
+    if (!await askDeletePaper(p)) return
+    if (p.id === openId) closePaper()
+    else refresh()
   }
   const patchUpload = (key, fields) => setUploads(u => u.map(x => (x.key === key ? { ...x, ...fields } : x)))
 
@@ -148,7 +160,7 @@ export default function Papers({ hidden, onShow }) {
             </div>
           )}
           <div className="papers-list">
-            {(papers || []).map(p => <PaperCard key={p.id} p={p} prog={progress[p.id]} playing={p.id === openId} onOpen={() => open(p.id)} />)}
+            {(papers || []).map(p => <PaperCard key={p.id} p={p} prog={progress[p.id]} playing={p.id === openId} onOpen={() => open(p.id)} onHold={() => removePaper(p)} />)}
           </div>
         </div>
       )}
@@ -163,17 +175,13 @@ export default function Papers({ hidden, onShow }) {
           onBack={toLibrary}
           onShowText={() => { onShow?.(); setView('reader') }}
           onChanged={(row) => setPapers(list => list && list.map(x => (x.id === row.id ? { ...x, ...row } : x)))}
-          onDeleted={() => {
-            setOpenId(null)
-            try { localStorage.removeItem(OPEN_KEY) } catch {}
-            toLibrary()
-          }} />
+          onDeleted={closePaper} />
       )}
     </div>
   )
 }
 
-function PaperCard({ p, prog, playing, onOpen }) {
+function PaperCard({ p, prog, playing, onOpen, onHold }) {
   const state = narrationState(p)
   const pos = prog?.position_seconds || 0
   let where = 'Not started'
@@ -189,7 +197,7 @@ function PaperCard({ p, prog, playing, onOpen }) {
     failed: 'Alba retrying',
   }[state]
   return (
-    <button className={`papers-card card ${playing ? 'is-open' : ''}`} onClick={onOpen}>
+    <HoldRow as="button" type="button" className={`papers-card card ${playing ? 'is-open' : ''}`} onClick={onOpen} onHold={onHold}>
       <div className="papers-card-title">{p.title}</div>
       <div className="papers-meta">{[p.authors, p.journal, p.year].filter(Boolean).join(' · ')}</div>
       <div className="papers-card-foot">
@@ -197,7 +205,7 @@ function PaperCard({ p, prog, playing, onOpen }) {
         <span className={`papers-badge is-${state}`}>{status}</span>
         {!['reading', 'readfailed'].includes(state) && (state !== 'pending' || where !== 'Not started') && <span>{where}</span>}
       </div>
-    </button>
+    </HoldRow>
   )
 }
 
