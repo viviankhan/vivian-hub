@@ -132,10 +132,12 @@ console.log('\n— repeating non-meal task is evidence, not a survey —')
   const miss = page.getByTestId('miss-sheet')
   await openOffer(page, 'miss'); await miss.waitFor({ state:'visible', timeout:5000 })
   ok('individual missed-task question still exists', await miss.isVisible())
-  for (let i = 0; i < 3 && (await miss.isVisible() || await openOffer(page, 'miss', 400)); i++) {
-    await miss.getByTestId('feeling-never').click()
-    await page.waitForTimeout(300)
-  }
+  // Put away without an answer: Later on the sheet, then Dismiss on the line.
+  await miss.getByTestId('miss-later').click()
+  await page.clock.runFor(121 * 60 * 1000); await page.waitForTimeout(600)
+  if (await offered(page, 'miss')) await page.locator('[data-offer=miss]').getByTestId('offer-dismiss').click()
+  await page.waitForTimeout(300)
+  ok('dismissed, it isn’t asked about again', !(await offered(page, 'miss')))
   ok('no repeated non-meal survey after individual prompts', !(await offered(page, 'pattern')))
   await page.locator('.nav-btn',{hasText:'Insights'}).first().dispatchEvent('click')
   await page.getByText('Dates, tasks and time', { exact:true }).click()

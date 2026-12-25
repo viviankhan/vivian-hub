@@ -519,7 +519,7 @@ export function addEpisode(episodes, effectId, { start, end = null, note = '', p
 }
 // Save one check-in, whether it came from a prompt or was logged directly.
 export function checkInRecords({ mood, condition, episodes = [], checkins = [], game, now = new Date(),
-  aboutAt, via, about, savePhotos = photos => photos || [] }) {
+  aboutAt, via, about, eventKey, savePhotos = photos => photos || [] }) {
   const out = {}
   const retrospective = Number.isFinite(aboutAt)
   const at = retrospective ? new Date(aboutAt) : now
@@ -538,7 +538,7 @@ export function checkInRecords({ mood, condition, episodes = [], checkins = [], 
       mood: mood.mood, ...energyToSave(mood.energy), emotions: mood.emotions || [], note, photos: savePhotos(mood.photos),
       ...(mood.fine != null && mood.fine !== mood.mood ? { moodFine: mood.fine } : {}),
       ...(mood.health != null ? { health: mood.health } : {}),
-      ...(via ? { via } : {}), ...(about ? { about } : {}),
+      ...(via ? { via } : {}), ...(about ? { about } : {}), ...(eventKey ? { eventKey } : {}),
       ...(retrospective ? { retrospective: true, answeredAt: now.toISOString() } : {}),
     }
     out.checkins = [...checkins, entry]

@@ -1952,7 +1952,7 @@ function AddItemSheet({ savedList = {}, savedTemplate = null, onSaveTemplate = n
                   {onMoveToThoughts && <MenuRow icon={<NoteIcon2 />} label="Move to Thoughts" onClick={() => runMenu(onMoveToThoughts)} />}
                   {onSaveToSaved && <MenuRow icon={<SaveIcon />} label="Save to Saved tasks" onClick={saveToSaved} />}
                   {/* "I didn't get to it" for this day (lib/notDone.js). */}
-                  {onNotDone && <MenuRow icon={<SkipDayIcon />} label={notDoneOn ? 'Take off “Didn’t get to it”' : 'I didn’t get to it'} onClick={() => runMenu(onNotDone)} />}
+                  {onNotDone && <MenuRow icon={<SkipDayIcon />} label={notDoneOn ? `Take off “${notDoneOn}”` : 'I didn’t get to it'} onClick={() => runMenu(onNotDone)} />}
                   {(onDelete || canScopedDelete) && <div style={{ height:1, background:'#EEEAF1', margin:'4px 0' }} />}
                   {/* For a recurring event the delete scope is chosen right here in
                       the menu — no intermediate popup. */}

@@ -2554,8 +2554,6 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .mind-steps { margin: 4px 0 6px; padding-left: 18px; font-size: 12px; color: var(--muted); line-height: 1.55; }
 .mind-steps a { color: var(--forest); }
 .mind-did { border: 1.5px solid var(--forest); background: #fff; color: var(--forest); border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; margin-left: auto; flex-shrink: 0; }
-.mind-did.didnt { border-color: var(--border); color: var(--text); }
-.mind-list .mind-did.didnt { margin-left: 0; }
 .mind-did.wide { display: block; width: 100%; margin: 12px 0 0; padding: 10px 14px; font-size: 13.5px; min-height: 42px; }
 .mind-list li { display: flex; align-items: center; gap: 8px; }
 .mind-list li b { font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3050,6 +3048,18 @@ html.line-holding, html.line-holding * { -webkit-user-select: none; user-select:
 
 .check-in-sheet { max-height: min(88dvh, 100%); }
 .check-in-sheet .rail-sheet { margin-top: 12px; }
+/* While a check-in sheet is open, Undo waits at the top of the screen, clear of its buttons. */
+body:has(.check-in-sheet) .bloom-feedback-stack { top: calc(8px + env(safe-area-inset-top)); bottom: auto; }
+/* "Did it happen?": the question, its two answers, and Later (components/Mind.jsx). */
+.did-answers { display: flex; gap: 8px; margin-top: 14px; }
+.did-answers button { flex: 1; min-height: 46px; padding: 0 12px; border-radius: 14px; border: 1.5px solid var(--border); background: #fff; color: var(--text); font: 600 14px 'DM Sans', sans-serif; cursor: pointer; }
+.did-list { list-style: none; margin: 6px 0 0; padding: 0; }
+.did-list li { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
+.did-list li > div:first-child { flex: 1; min-width: 0; }
+.did-list b { display: block; font-size: 14px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.did-list span { font-size: 12px; color: var(--muted); }
+.did-list .did-answers { margin: 0; flex-shrink: 0; }
+.did-list .did-answers button { min-width: 52px; min-height: 44px; }
 .check-in-perspectives { display: flex; gap: 4px; padding: 4px; margin-top: 12px; border: 1px solid var(--border); border-radius: 14px; }
 .check-in-perspectives button { flex: 1; padding: 8px; border: 0; border-radius: 10px; background: transparent; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
 .check-in-perspectives button.on { background: var(--forest); color: var(--green-light); }

@@ -73,7 +73,7 @@ import Journal from './Journal.jsx'
 import { useLifelogVersion } from './DayNote.jsx'
 import { isMedSync, setDayNote, snapshot as lifelogSnapshot } from '../lib/lifelog.js'
 import { noteKey } from '../lib/lifelogPure.js'
-import { notDoneState, NOT_DONE_LABEL } from '../lib/notDone.js'
+import { notDoneState, notDoneLabel, saidDidntHappen } from '../lib/notDone.js'
 import { saveTaskToSaved } from '../lib/savedTasks.js'
 import { visibleBlockParts, BLOCK_PARTS_UI_ENABLED, partOccId, parsePartOccId, layoutParts, partFromTask, editBlockParts, addPartTo, removePartFrom, movePartIn, setPartMins, loadBlockParts, blockPartsSnapshot, BLOCK_PARTS_EVENT } from '../lib/blockParts.js'
 import BlockPartsSheet from './BlockPartsSheet.jsx'
@@ -223,7 +223,7 @@ function ManageModal({ task, dateKey, onClose, onDelete, onReschedule, onUnsched
           <div style={{display:'flex',flexDirection:'column',gap:8}}>
             <button onClick={()=>setView('reschedule')} style={{padding:'10px',borderRadius:10,border:'1px solid var(--border)',background:'white',cursor:'pointer',textAlign:'left',fontSize:13,color:'var(--text)',fontFamily:'DM Sans,sans-serif'}}><InlineIcon id="calendar" /> {task._time ? 'Reschedule' : 'Schedule'}</button>
             {onNotDone && (
-              <button data-testid="mark-not-done" onClick={()=>{onNotDone(task, !notDoneOn);onClose()}} style={{padding:'10px',borderRadius:10,border:'1px solid var(--border)',background:'white',cursor:'pointer',textAlign:'left',fontSize:13,color:'var(--text)',fontFamily:'DM Sans,sans-serif'}}><InlineIcon id="skipNext" /> {notDoneOn ? 'Take off “Didn’t get to it”' : 'I didn’t get to it'}</button>
+              <button data-testid="mark-not-done" onClick={()=>{onNotDone(task, !notDoneOn);onClose()}} style={{padding:'10px',borderRadius:10,border:'1px solid var(--border)',background:'white',cursor:'pointer',textAlign:'left',fontSize:13,color:'var(--text)',fontFamily:'DM Sans,sans-serif'}}><InlineIcon id="skipNext" /> {notDoneOn ? `Take off “${notDoneOn}”` : 'I didn’t get to it'}</button>
             )}
             {task.isCommitment && onUnschedule && (
               <button onClick={()=>{onUnschedule(task);onClose()}} style={{padding:'10px',borderRadius:10,border:'1px solid var(--border)',background:'white',cursor:'pointer',textAlign:'left',fontSize:13,color:'var(--text)',fontFamily:'DM Sans,sans-serif'}}><InlineIcon id="calendar" /> Unschedule · back to Commitments</button>
@@ -1206,7 +1206,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
               {nowFrac !== null && <span data-testid="now-in-task" style={{ fontWeight:800, whiteSpace:'nowrap' }}>· now {fmtTimeLabel(now)}</span>}
               {task.isRecurring && <Icon value="glyph:repeat" size={12} color={isCurrent?'var(--teal)':'#9AA6B2'} />}
               {isOverdue && !notDone && <span style={{ fontSize:10, color:'#EF4444', fontWeight:700 }}>OVERDUE</span>}
-              {notDone && <span data-testid="not-done-chip" data-kind={notDone} style={{ fontSize:10, color:'#8A6A3A', fontWeight:700, letterSpacing:.3, textTransform:'uppercase', whiteSpace:'nowrap' }}>{NOT_DONE_LABEL}</span>}
+              {notDone && <span data-testid="not-done-chip" data-kind={notDone} style={{ fontSize:10, color:'#8A6A3A', fontWeight:700, letterSpacing:.3, textTransform:'uppercase', whiteSpace:'nowrap' }}>{notDoneLabel(notDone)}</span>}
               {isFixed(task) && <span data-testid="fixed-chip" title="Fixed time: stays put when you shift your day" style={{ fontSize:10, color:'#7A6A8E', fontWeight:700, letterSpacing:.3, textTransform:'uppercase', whiteSpace:'nowrap' }}><InlineIcon id="pushpin" /> fixed</span>}
               {clash && clash.kept && (
                 <button type="button" data-testid="clash-kept" title="Show the overlap again"
@@ -2596,7 +2596,10 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
   // Ticked by you (or by something you answered), as opposed to ticked by the
   // clock because its time went by. Only the first stays put when the day shifts.
   const tickedByHand = (task) => hasCompletionRecord(task) && isDoneCheck(task.id, task.isCommitment)
-  const markedNotDone = (task) => !!task && !!(lifelogSnapshot().dayNotes || {})[noteKey(dateKey, task.id)]?.notDone
+  const notDoneNote = (task) => (task && (lifelogSnapshot().dayNotes || {})[noteKey(dateKey, task.id)]) || null
+  const markedNotDone = (task) => !!notDoneNote(task)?.notDone
+  // The mark's own words, for the menu that takes it off. '' when there is none.
+  const notDoneOn = (task) => (markedNotDone(task) ? notDoneLabel(saidDidntHappen(notDoneNote(task)) ? 'didnt-happen' : 'marked') : '')
   const effectiveDone = (task) => {
     if (task.openEndedTimer && task.openEndedTimer.endAt == null) return false
     if (hasCompletionRecord(task)) return isDoneCheck(task.id, task.isCommitment)
@@ -2834,7 +2837,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
   // for it, so nothing slides it or offers to start it.
   const settled = (task) => effectiveDone(task) || markedNotDone(task)
   const notDoneOf = (task) => notDoneState({
-    marked: markedNotDone(task), done: effectiveDone(task),
+    marked: markedNotDone(task), didntHappen: saidDidntHappen(notDoneNote(task)), done: effectiveDone(task),
     timed: task._mins != null, block: !!(task.isBlock || task.isBlockBand || task._placeholder),
     openTimer: !!task.openEndedTimer && task.openEndedTimer.endAt == null,
     pastDay: isPastDay, today: isToday,
@@ -2853,14 +2856,14 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
   const markNotDone = (task, on = true) => {
     if (!canMarkNotDone(task)) return
     const title = task.title || stripTimePrefix(task.label || task.text || '') || 'Task'
-    const previousMark = markedNotDone(task)
-    const saveMark = (marked) => setDayNote(dateKey, task.id, { notDone: marked }, { title, time: task._time || '', durationMins: task._dur || task.durationMins || null })
+    const was = { notDone: markedNotDone(task), didntHappen: saidDidntHappen(notDoneNote(task)) }, wasLabel = notDoneOn(task)
+    const saveMark = (mark) => setDayNote(dateKey, task.id, mark, { title, time: task._time || '', durationMins: task._dur || task.durationMins || null })
     // This is a note about the plan, not a change to observed completion.
     // Clearing it re-enables normal schedule behavior without changing a tick.
-    const saved = saveMark(!!on)
+    const saved = saveMark({ notDone: !!on, didntHappen: false })
     saved.catch(() => {})
-    if (pushUndo) pushUndo(on ? `marked “${title}” as not done` : `cleared “Didn’t get to it” on “${title}”`,
-      () => saved.then(() => saveMark(previousMark)).catch(() => {}))
+    if (pushUndo) pushUndo(on ? `marked “${title}” as not done` : `cleared “${wasLabel}” on “${title}”`,
+      () => saved.then(() => saveMark(was)).catch(() => {}))
   }
 
   function getStatus(task) {
@@ -4787,7 +4790,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
     const how = (t) => {
       const x = (scheduledOn(t.date) || []).find(r => r.id === t.id), o = x && taskOutcome(x)
       if (!x || Math.round((x.startMs - new Date(t.date + 'T00:00:00').getTime()) / 60000) !== t.to) return 'changed'
-      return o === 'done' ? 'done' : o === 'marked' ? 'not done' : 'unknown'
+      return o === 'done' ? 'done' : o === 'marked' || x.didntHappen ? 'not done' : 'unknown'
     }
     saveTries({ ...tries, ...Object.fromEntries(due.map(([k, t]) => [k, { ...t, how: how(t) }])) })
   }, [tries, dateKey, scheduledOn])   // eslint-disable-line react-hooks/exhaustive-deps
@@ -6516,7 +6519,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
         onSaveToSaved={addTaskTemplate ? (c=>saveTaskToSaved(taskTemplates, addTaskTemplate, c)) : null}
         onMarkDone={!editing.date && !editing.done ? (() => inboxActions().done?.(editing)) : null}
         onNotDone={notDoneRowFor(editing.id, editing.date) ? (()=>{ const r = notDoneRowFor(editing.id, editing.date); markNotDone(r, !markedNotDone(r)) }) : null}
-        notDoneOn={markedNotDone(notDoneRowFor(editing.id, editing.date))}
+        notDoneOn={notDoneOn(notDoneRowFor(editing.id, editing.date))}
         onClose={()=>{ if (componentPending.current) return; endComponentPick(); setEditing(null);setEditTimeOpen(false) }} title="Edit task"/>}
       {editingRec&&<AddItemModal key={editingRec.id + ':' + editingRecDate} existingRecurring={editingRec} openTime={editTimeOpen} hidden={!!componentMode} components={routineComponents} protectLayout={!!savedHosts[editingRec.id] || !!containerRecipes?.[editingRec.id]} saveBusy={componentSaving}
         nestedSteps={editorNested(editingRec,editingRecDate || dateKey)}
@@ -6525,7 +6528,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
         onSaveNested={draft=>saveEditorNested(editingRec,editingRecDate || dateKey,draft)} categories={categories} routines={routines} clashCheck={clashNoteFor}
         onSaveToSaved={addTaskTemplate ? (r=>saveTaskToSaved(taskTemplates, addTaskTemplate, r)) : null}
         onNotDone={notDoneRowFor(editingRec.id, editingRecDate || dateKey) ? (()=>{ const r = notDoneRowFor(editingRec.id, editingRecDate || dateKey); markNotDone(r, !markedNotDone(r)) }) : null}
-        notDoneOn={markedNotDone(notDoneRowFor(editingRec.id, editingRecDate || dateKey))}
+        notDoneOn={notDoneOn(notDoneRowFor(editingRec.id, editingRecDate || dateKey))}
         occurrenceDate={editingRecDate}
         onSaveOccurrence={async (origDate, occ, reminderMins)=>{
           const pivotId = editingRec.id
@@ -6620,7 +6623,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
         onSave={changes=>updateRoutine&&updateRoutine(editingRoutine.id, changes)}
         onDelete={deleteRoutine ? ()=>deleteRoutine(editingRoutine.id) : null}
         onClose={()=>setEditingRoutine(null)} />}
-      {managing&&<ManageModal task={managing} dateKey={dateKey} onClose={()=>setManaging(null)} onDelete={handleDelete} onReschedule={handleReschedule} onUnschedule={handleUnschedule} onDeleteSeries={handleDeleteSeries} onDeleteFuture={handleDeleteFuture} onNotDone={canMarkNotDone(managing) && managing._mins != null ? markNotDone : null} notDoneOn={markedNotDone(managing)}/>}
+      {managing&&<ManageModal task={managing} dateKey={dateKey} onClose={()=>setManaging(null)} onDelete={handleDelete} onReschedule={handleReschedule} onUnschedule={handleUnschedule} onDeleteSeries={handleDeleteSeries} onDeleteFuture={handleDeleteFuture} onNotDone={canMarkNotDone(managing) && managing._mins != null ? markNotDone : null} notDoneOn={notDoneOn(managing)}/>}
     </div>
   )
 }

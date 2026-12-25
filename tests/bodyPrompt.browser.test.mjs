@@ -94,7 +94,7 @@ try {
   const miss = page.getByTestId('miss-sheet')
   await openOffer(page, 'miss'); await miss.waitFor({timeout:5000})
   assert.match(await miss.innerText(), /Practice set/)
-  await miss.getByTestId('feeling-never').click()
+  await miss.getByTestId('didnt-happen').click()
   await miss.waitFor({state:'hidden'})
   await page.waitForTimeout(900)
   assert.equal(await page.getByTestId('nudge-sheet').count() + Number(await offered(page, 'mood')), 0, 'Notification entry cannot bypass a saved daily mood offer')

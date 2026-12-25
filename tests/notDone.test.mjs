@@ -1,6 +1,6 @@
 // tests/notDone.test.mjs — what a row shows for "I didn't get to it".
 import assert from 'node:assert/strict'
-import { notDoneState, NOT_DONE_LABEL } from '../src/lib/notDone.js'
+import { notDoneState, NOT_DONE_LABEL, notDoneLabel, saidDidntHappen } from '../src/lib/notDone.js'
 
 let n = 0
 const t = (name, fn) => { fn(); n++; console.log('ok -', name) }
@@ -19,4 +19,11 @@ t('blocks and untimed tasks never get it', () => {
 })
 t('a timer still running is not a miss', () => assert.equal(notDoneState({ pastDay: true, openTimer: true }), null))
 t('the label', () => assert.equal(NOT_DONE_LABEL, 'Didn’t get to it'))
+t('"It didn’t happen" has its own words; an older mark keeps its own', () => {
+  assert.equal(notDoneLabel(notDoneState({ marked: true, didntHappen: true, pastDay: true })), 'Didn’t happen')
+  assert.equal(notDoneLabel(notDoneState({ marked: true, pastDay: true })), NOT_DONE_LABEL)
+  assert.equal(saidDidntHappen({ notDone: true, didntHappen: true }), true)
+  assert.equal(saidDidntHappen({ notDone: true }), false)
+  assert.equal(saidDidntHappen({ notDone: false, didntHappen: true }), false)
+})
 console.log(`notDone: ${n} passed`)

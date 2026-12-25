@@ -85,8 +85,8 @@ export async function getDayNote(date, taskId) {
   const all = await load('dayNotes')
   return all[noteKey(date, taskId)] || null
 }
-// Merge `patch` ({ text?, photos?, mood?, skipped?, notDone? }) into one day's note.
-// `notDone` is "I didn't get to it" (lib/notDone.js).
+// Merge `patch` ({ text?, photos?, mood?, skipped?, notDone?, didntHappen? }) into one day's note.
+// `notDone` is "I didn't get to it", and with `didntHappen` "It didn't happen" (lib/notDone.js).
 // `meta` ({ title, time, durationMins }) records what the task was that day, so
 // the note still reads right if the task is renamed or deleted later.
 export async function setDayNote(date, taskId, patch, meta = {}) {

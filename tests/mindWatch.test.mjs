@@ -147,7 +147,12 @@ console.log('\n— what Bloom asks —')
   const p2 = M.nextPrompt({ night, lates, misses, answered: { 'night:2026-12-06': 1 }, now, rules })
   eq('then the late arrival', [p2.kind, M.promptAbout(p2)], ['late', '25 min late to Work'])
   const p3 = M.nextPrompt({ night, lates, misses, answered: { 'night:2026-12-06': 1, 'late:w': 1 }, now, rules })
-  eq('then everything missed, in one question', [p3.kind, p3.keys, M.promptAbout(p3)], ['miss', ['miss:a', 'miss:e'], 'Missed MCAT practice and Gym'])
+  eq('then everything missed, in one question', [p3.kind, p3.keys, p3.items.map(i => i.title)], ['miss', ['miss:a', 'miss:e'], ['MCAT practice', 'Gym']])
+  const gym = misses[1], moodAt = (iso, more = {}) => [{ ts: new Date(iso).toISOString(), mood: 4, ...more }]
+  eq('a mood already there for the event: during it, given for it, or on its note', [
+    M.moodLogged(gym, moodAt('2026-12-07T13:20')), M.moodLogged(gym, moodAt('2026-12-07T18:00', { eventKey: gym.key })), M.moodLogged({ ...gym, noteMood: 4 }, [])], [true, true, true])
+  eq('a mood from another time, or for something else at the same time, isn’t one', [
+    M.moodLogged(gym, moodAt('2026-12-07T14:10')), M.moodLogged(gym, moodAt('2026-12-07T13:00', { eventKey: 'other' })), M.moodLogged(gym, [])], [false, false, false])
   eq('all answered → nothing', M.nextPrompt({ night, lates, misses, answered: { 'night:2026-12-06': 1, 'late:w': 1, 'miss:a': 1, 'miss:e': 1 }, now, rules }), null)
   eq('snoozed → nothing', M.nextPrompt({ night, lates, misses, answered: {}, snoozedUntil: now + 1, now, rules }), null)
   eq('switched off → skipped', M.nextPrompt({ night, lates: [], misses, answered: {}, now, rules: { ...rules, askLateNights: false, askMissed: false } }), null)

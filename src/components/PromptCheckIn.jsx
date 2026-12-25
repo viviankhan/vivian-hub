@@ -7,8 +7,8 @@ export function SleepSheetClose({ onClose }) {
   return <button type="button" className="sleep-sheet-close" aria-label="Close bedtime" data-testid="sleep-sheet-close" onClick={onClose}>×</button>
 }
 
-export default function PromptCheckIn({ title, reason, pastAt, eventFirst = false, testId, saveId, checkInProps, onSave, onLater, onNever, onClose,
-  laterId, neverId, laterLabel = 'Not now', neverLabel = 'Not today', children, extra, allowEmpty, scrimClass = '' }) {
+// The sheet itself: the scrim, the title, and closing with Escape or ×.
+export function PromptSheet({ title, kicker, testId, onClose, scrimClass = '', children }) {
   const viewport = useVisibleViewport()
   useEffect(() => {
     if (!onClose) return
@@ -20,17 +20,26 @@ export default function PromptCheckIn({ title, reason, pastAt, eventFirst = fals
     <div className={`mind-scrim ${scrimClass}`} style={viewport}>
       <div className={`mind-sheet check-in-sheet${onClose ? " sleep-check-in" : ""}`} role="dialog" aria-modal="true" aria-label={title} data-testid={testId}>
         {onClose && <SleepSheetClose onClose={onClose} />}
-        <div className="mind-kicker">Check-in</div>
+        {kicker && <div className="mind-kicker">{kicker}</div>}
         <div className="mind-title">{title}</div>
-        {reason && <div className="mind-sub">{reason}</div>}
         {children}
-        <PromptMoments pastAt={pastAt} eventFirst={eventFirst} checkInProps={checkInProps} onSave={onSave} saveId={saveId} extra={extra} allowEmpty={allowEmpty} />
-        <div className="mind-links">
-          <button type="button" className="mind-link" data-testid={laterId} onClick={onLater}>{laterLabel}</button>
-          {onNever && <button type="button" className="mind-link" data-testid={neverId} onClick={onNever}>{neverLabel}</button>}
-        </div>
       </div>
     </div>
+  )
+}
+
+export default function PromptCheckIn({ title, reason, pastAt, eventFirst = false, testId, saveId, checkInProps, onSave, onLater, onNever, onClose,
+  laterId, neverId, laterLabel = 'Not now', neverLabel = 'Not today', children, extra, allowEmpty, scrimClass = '' }) {
+  return (
+    <PromptSheet title={title} kicker="Check-in" testId={testId} onClose={onClose} scrimClass={scrimClass}>
+      {reason && <div className="mind-sub">{reason}</div>}
+      {children}
+      <PromptMoments pastAt={pastAt} eventFirst={eventFirst} checkInProps={checkInProps} onSave={onSave} saveId={saveId} extra={extra} allowEmpty={allowEmpty} />
+      <div className="mind-links">
+        <button type="button" className="mind-link" data-testid={laterId} onClick={onLater}>{laterLabel}</button>
+        {onNever && <button type="button" className="mind-link" data-testid={neverId} onClick={onNever}>{neverLabel}</button>}
+      </div>
+    </PromptSheet>
   )
 }
 

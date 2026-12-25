@@ -7,6 +7,9 @@ export function taskOutcome(t, now = Date.now()) {
   // Explicit completion supersedes an older miss note if note cleanup is late.
   if (t.explicitCompletion === true) return 'done'
   if (t.pausedFocus) return null
+  // You said it didn't happen, which isn't a miss: a one-off is left out, and
+  // a repeating one counts only as not checked off.
+  if (t.notDone === true && t.didntHappen === true) return t.kind === 'commitment' ? null : 'unchecked'
   if (t.notDone === true) return 'marked'
   // A current template doesn't prove its window existed before creation.
   if (Number.isFinite(t.createdMs) && t.createdMs >= t.endMs) return null

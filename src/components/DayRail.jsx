@@ -1152,7 +1152,7 @@ export function momentValues(draft = emptyMoment) {
 
 export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options = [], onAddEmotion, onDeleteEmotion,
   effects = [], episodes = [], byId, onEndEffect, onAddEffect, onDeleteEffect, inSheet = false,
-  initialStart = '', initialEnd = '', draft: controlledDraft, onDraftChange, retrospective = false, fromGap = false }) {
+  initialStart = '', initialEnd = '', draft: controlledDraft, onDraftChange, retrospective = false, fromGap = false, moodOnly = false }) {
   const [start, setStart] = useState(() => initialStart || nowHHMM())
   const [end, setEnd] = useState(initialEnd || '')
   const [localDraft, setLocalDraft] = useState(emptyMoment)
@@ -1258,10 +1258,10 @@ export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options 
               </>}
         </>
       )}
-      <ConditionPart effects={effects} episodes={episodes} byId={byId} timed={timed} isToday={isToday} retrospective={retrospective}
+      {!moodOnly && <ConditionPart effects={effects} episodes={episodes} byId={byId} timed={timed} isToday={isToday} retrospective={retrospective}
         pick={pick} setPick={pick => change({ pick })} intensity={intensity} setIntensity={intensity => change({ intensity })}
         note={fxNote} setNote={fxNote => change({ fxNote })} photos={fxPhotos} setPhotos={fxPhotos => change({ fxPhotos })} clash={clash}
-        onEnd={onEndEffect} onAddEffect={onAddEffect} onDeleteEffect={onDeleteEffect} />
+        onEnd={onEndEffect} onAddEffect={onAddEffect} onDeleteEffect={onDeleteEffect} />}
       {onLog && (mood != null || pick) && (
         <>
           {timed && (

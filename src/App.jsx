@@ -109,6 +109,7 @@ import { getSavedPlaces, getRecentPlaces, onSavedPlaces } from './lib/places.js'
 import { startVisitTracking, setExtraPlaces, setCheckinStops, getVisits, VISITS_EVENT } from './lib/visits.js'
 import { loadLifelog, isMedSync, setDayNote, getDayNote, snapshot as lifelogSnapshot } from './lib/lifelog.js'
 import { noteKey } from './lib/lifelogPure.js'
+import { saidDidntHappen } from './lib/notDone.js'
 import { MedSkipSheet, MedDue, announceMedSkip } from './components/MedCare.jsx'
 import { pendingMedChecks, dayKey } from './lib/medCheck.js'
 import { reviewLocatedTasks, lineUp, suggestTaskPlaces, DEFAULT_TASK_MINS } from './lib/locationCheck.js'
@@ -1563,7 +1564,7 @@ export default function App() {
         place: Number.isFinite(m.location?.lat) ? m.location : null,
         startMs, endMs: insightEnd?.endMs ?? timer?.endAt ?? (startMs + (c.durationMins || DEFAULT_TASK_MINS) * 60000),
         openTimer: !!timer && timer.endAt == null,
-        hasRecord: !!c.done || c.id in completions || marked(c.id), done: !marked(c.id) && (!!c.done || !!completions[c.id]), notDone: marked(c.id), auto: !!part || !!m.autoComplete || (!!m.routine && routineIdSet.has(m.routine)) })
+        hasRecord: !!c.done || c.id in completions || marked(c.id), done: !marked(c.id) && (!!c.done || !!completions[c.id]), notDone: marked(c.id), didntHappen: saidDidntHappen(note(c.id)), noteMood: note(c.id)?.mood ?? null, auto: !!part || !!m.autoComplete || (!!m.routine && routineIdSet.has(m.routine)) })
       describe(out.at(-1), { ...c, ...m }, c.durationMins, timer)
     }
     for (const o of recurringOccurrencesForDate(recurringTasksEnriched, date, scheduleExceptions)) {
@@ -1577,7 +1578,7 @@ export default function App() {
         startMs, endMs: (forInsights && observedInsightEnd(date, o.id, startMs, o._dur)) || startMs + (o._dur || DEFAULT_TASK_MINS) * 60000,
         // Keep the explicit completion visible to Insights even during miss-note cleanup.
         explicitCompletion: completions[`${date}_${o.id}`] === true, endKnown: Number.isFinite(o._dur) && o._dur > 0,
-        hasRecord: `${date}_${o.id}` in completions || marked(o.id), done: !marked(o.id) && !!completions[`${date}_${o.id}`], notDone: marked(o.id), auto: !!o.autoComplete || (!!o.routine && routineIdSet.has(o.routine)) })
+        hasRecord: `${date}_${o.id}` in completions || marked(o.id), done: !marked(o.id) && !!completions[`${date}_${o.id}`], notDone: marked(o.id), didntHappen: saidDidntHappen(note(o.id)), noteMood: note(o.id)?.mood ?? null, auto: !!o.autoComplete || (!!o.routine && routineIdSet.has(o.routine)) })
       describe(out.at(-1), o, o._dur)
     }
     // The timeline ticks some tasks by the clock, with no tap: ones set to
@@ -3060,6 +3061,7 @@ export default function App() {
   }
   const setAsideRef = useRef(null)
   const didntHappenRef = useRef(null)
+  const placeAskKeys = useMemo(() => locReview.filter(t => t.action === 'ask').map(t => t.key), [locReview])
   const mindWatch = useMindWatch({
     ready: !loading && placeEventsRead, now: medNow, todayVisible: tab === 'today',
     scheduledOn, planVer, placeStops, placeEvents,
@@ -3072,6 +3074,8 @@ export default function App() {
     markDone: (t) => syncToggle(t.id, t.title, t.cat, t.kind === 'commitment' ? null : t.date, true),
     // "It didn't happen": record that, and leave the task on its day.
     markDidnt: (t) => didntHappenRef.current?.(t),
+    // Already asked about by where your phone was (didYouDoOffer), so not asked twice.
+    askedElsewhere: placeAskKeys,
     // "An easier day?": move a plan to the inbox for later (moveToInbox is set up further down).
     setAside: (t, reason) => setAsideRef.current?.(t, reason),
     // A logged "Walk" takes the name you give your walks ("Walk Prince").
@@ -3211,7 +3215,7 @@ export default function App() {
     // Ticked after all: the day's "Didn't get to it" (lib/notDone.js) comes off.
     if (nowDone && !isStepTickId(id)) {
       const markDate = date || commitments.find(c => c.id === id)?.date
-      if (markDate) getDayNote(markDate, id).then(n => { if (n?.notDone) setDayNote(markDate, id, { notDone: false }) }).catch(() => {})
+      if (markDate) getDayNote(markDate, id).then(n => { if (n?.notDone) setDayNote(markDate, id, { notDone: false, didntHappen: false }) }).catch(() => {})
     }
 
     // A medication gets extra care: un-ticking it asks how you're doing (and
@@ -3324,12 +3328,12 @@ export default function App() {
     decide(t.key, 'done').catch(() => {})
   }, [syncToggle])
   const didNotDo = useCallback((t) => { moveToInbox(t, 'said-no').catch(() => {}) }, [moveToInbox])
-  // "It didn't happen": the day keeps the task, marked "Didn't get to it"
+  // "It didn't happen": the day keeps the task, marked "Didn't happen"
   // (lib/notDone.js), and nothing goes to the inbox.
   const didntHappen = useCallback(async (t) => {
     try {
-      await setDayNote(t.date, t.id, { notDone: true }, { title: t.title, time: t.time || '', durationMins: Number.isFinite(t.endMs) ? Math.round((t.endMs - t.startMs) / 60000) : null })
-      pushUndo(`marked “${t.title}” as not done`, () => setDayNote(t.date, t.id, { notDone: false }).catch(reportSaveError))
+      await setDayNote(t.date, t.id, { notDone: true, didntHappen: true }, { title: t.title, time: t.time || '', durationMins: Number.isFinite(t.endMs) ? Math.round((t.endMs - t.startMs) / 60000) : null })
+      pushUndo(`${t.title} didn’t happen.`, () => setDayNote(t.date, t.id, { notDone: false, didntHappen: false }).catch(reportSaveError), { sentence: true })
     } catch (e) { reportSaveError(e); throw e }
   }, [pushUndo])
   didntHappenRef.current = didntHappen

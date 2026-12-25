@@ -77,11 +77,13 @@ console.log('\nâ€” an event answer stays at the event time but quiets bedtime â€
   } } })
   const miss = page.getByTestId('miss-sheet')
   await openOffer(page, 'miss')
-  await miss.getByTestId('mood-2').tap()
-  await miss.getByRole('button', {name:'Save event check-in'}).tap()
-  await miss.waitFor({state:'hidden'})
+  await miss.getByTestId('did-happen').tap()
+  const felt = page.getByTestId('felt-sheet')
+  await felt.getByTestId('mood-2').tap()
+  await felt.getByTestId('felt-save').tap()
+  await felt.waitFor({state:'hidden'})
   const timeOf = (h, m) => new Date(2026, 11, 9, h, m).getTime()
-  const check = async () => (await read(page, 'wellness_checkins')).find(c => c.via === 'miss')
+  const check = async () => (await read(page, 'wellness_checkins')).find(c => c.via === 'event')
   const saved = await check()
   ok('event-only answer records both times, without a current mood entry',
     Date.parse(saved?.ts) === timeOf(20,30) && Math.abs(Date.parse(saved?.answeredAt) - timeOf(22,56)) < 60000 &&

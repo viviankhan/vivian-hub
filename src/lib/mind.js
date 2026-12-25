@@ -140,6 +140,18 @@ export function missedTasks(tasks, { now = Date.now(), graceMins = 30, studyWord
   }
   return out.sort((a, b) => a.startMs - b.startMs)
 }
+// Is there already a mood for this event? One given for it, one on its note
+// for the day, or one logged while it was on. Then it isn't asked for again.
+export function moodLogged(t, checkins = []) {
+  if (!t) return false
+  if (t.noteMood) return true
+  return (checkins || []).some(c => {
+    if (c?.mood == null) return false
+    if (c.eventKey) return c.eventKey === t.key
+    const at = Date.parse(c.ts)
+    return at >= t.startMs && at <= t.endMs
+  })
+}
 export function isStudy(t, studyWords = []) {
   const hay = `${t?.title || ''} ${t?.cat || ''} ${t?.catName || ''}`.toLowerCase()
   return (studyWords || []).some(w => w && hay.includes(w))
@@ -343,11 +355,9 @@ export function appAskFor({ today, now = Date.now(), sessions = [], answered = {
   return pick ? { key: pick.key, keys: [pick.key], app: pick.app, s: pick.s, e: pick.e, mins: Math.round(pick.ms / 60000), estimated: !pick.exact || !pick.reportedClose } : null
 }
 
-const list = (names) => (names.length <= 2 ? names.join(' and ') : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`)
 // The line a prompt's check-in carries, so the rail can say what it was about.
 export function promptAbout(p) {
   if (!p) return ''
-  if (p.kind === 'miss') return `Missed ${list(p.items.map(i => i.title))}`
   if (p.kind === 'late') return `${p.item.lateMins} min late to ${p.item.title}`
   if (p.kind === 'night') return p.night.noSleep ? 'Up all night' : 'Up late'
   if (p.kind === 'nudge') return p.reason || 'Bloom asked'

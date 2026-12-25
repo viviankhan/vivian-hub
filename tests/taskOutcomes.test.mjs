@@ -20,6 +20,10 @@ assert.equal(classify({ createdMs:2, explicitCompletion:true }), 'done', 'retain
 for (const state of [{ block:true }, { canceled:true }, { cut:true }, { removed:true }, { deferred:true }, { openTimer:true }, { endMs:6 }, { startMs:6 }, { endMs:null }, { endMs:0 }, { endKnown:false }]) {
   assert.equal(classify({ notDone:true, ...state }), null)
 }
+assert.equal(classify({ notDone:true, didntHappen:true, kind:'commitment' }), null, 'a one-off that didn’t happen is not a miss')
+assert.equal(classify({ notDone:true, didntHappen:true, kind:'recurring' }), 'unchecked', 'a repeating one is only not checked off, never marked missed')
+assert.equal(classify({ notDone:true, didntHappen:true, kind:'commitment', explicitCompletion:true }), 'done')
+assert.equal(classify({ notDone:true, kind:'commitment' }), 'marked', 'older marks still count')
 const marked = t({ notDone:true })
 const checked = t({ done:true, hasRecord:true })
 const d = {

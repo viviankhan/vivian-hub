@@ -10,19 +10,26 @@
 // This file only decides what a row shows. Pure, so it is unit-tested.
 
 export const NOT_DONE_LABEL = 'Didn’t get to it'
+// Answering "Did … happen?" with "It didn’t happen" is kept in the same note
+// with `didntHappen: true` beside `notDone`. It says only that: a chat that
+// fell through isn't something you failed to get to (lib/taskOutcomes.js).
+export const DIDNT_HAPPEN_LABEL = 'Didn’t happen'
+export const saidDidntHappen = (note) => note?.notDone === true && note.didntHappen === true
+export const notDoneLabel = (state) => (state === 'didnt-happen' ? DIDNT_HAPPEN_LABEL : NOT_DONE_LABEL)
 
 // What a timed row on a day shows:
 //   'marked'    — you said you didn't get to it
+//   'didnt-happen' — you said it didn't happen
 //   'unchecked' — its day is over (or its time is, and you un-ticked it) and it
 //                 isn't ticked
 //   null        — nothing to say (done, still ahead, no time, a block, a timer
 //                 still running, or a day that hasn't come yet)
 export function notDoneState({
-  marked = false, done = false, timed = true, block = false, openTimer = false,
+  marked = false, didntHappen = false, done = false, timed = true, block = false, openTimer = false,
   pastDay = false, today = false, endMins = null, now = null, hasRecord = false,
 } = {}) {
   if (!timed || block) return null
-  if (marked) return (pastDay || today) ? 'marked' : null
+  if (marked) return (pastDay || today) ? (didntHappen ? 'didnt-happen' : 'marked') : null
   if (done || openTimer) return null
   if (pastDay) return 'unchecked'
   // Today: the row keeps its "overdue" and slide-later behavior until you
