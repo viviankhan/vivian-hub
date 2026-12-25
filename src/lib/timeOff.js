@@ -1,15 +1,16 @@
 // src/lib/timeOff.js
-// Days you aren't at work (Vivian, Dec 24: "Bloom should auto log it for major
-// holidays and ask otherwise if X day is a day off, and if so what for").
-//   • A major holiday, once an hour into Work the check-ins have you elsewhere
-//     the whole time. Never from the date alone (Vivian: "until the person is
-//     exhibiting behaviors indicative that they're off work").
-//   • Time off you added (Events → Time off), or said yes to, is too.
-//   • Any other workday the check-ins have you elsewhere the whole time and never
-//     at work: when your calendar, the date or being far from work says why,
-//     it's logged as off without asking (Vivian: "the app should recognize
-//     these things accurately and be logging off the information it has on me").
-//     Only when nothing says why does Bloom ask, once.
+// What kind of workday it is: at work, working remotely, or off.
+// (Vivian, Dec 24: "It has to account for possible remote work days and those
+// should be able to be discerned from clues like location, whether it's a
+// holiday." and "the app should recognize these things accurately and be logging
+// off the information it has on me.") Being somewhere else is only the first
+// clue. When the check-ins have you away from work for the first hours of Work:
+//   • Working remotely: you logged work, or used work apps (Outlook, Teams…)
+//     about as much as you do on days at work. Work stays; the commute goes.
+//   • Off: few signs of work, and a holiday, your calendar, or being far away
+//     close to a holiday explains it. Never from the date alone.
+//   • Neither is clear: Bloom asks once, for all such days together.
+// What you add in Events → Time off, or answer, always wins; the newest does.
 // On a day off the repeating Work block, its commutes, After Work, and
 // anything repeating at your work place are hidden, the same way as a repeat
 // you took off for one day. Nothing is deleted, meds are never touched, and a
@@ -26,7 +27,12 @@ export const TIME_OFF = {
   backDays: 14,       // how far back days are read
   holidayWaitMins: 60, // the same wait on a major holiday
   awayKm: 80,         // every place this far from work is being away
-  awayWaitMins: 15,   // from that far, Work can't be about to start
+  nearHoliday: 3,     // days either side of a major holiday
+  workedMins: 60,     // logged work that makes it a workday (twice that on a holiday)
+  usual: 0.5,         // work apps at half your usual or more: working
+  little: 0.25,       // under a quarter of your usual: no sign of it
+  glance: 20,         // minutes in work apps that are only a look at email
+  refDays: 3,         // days at work needed before "usual" means anything
   nearMeters: 400,    // this close to work counts as there
   defaultDur: 480,
 }
@@ -69,7 +75,7 @@ export function elsewhereAllWork({ date, work, stops = [], now = Date.now(), sta
   const start = startMins ?? (time ? Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) : null)
   if (start == null) return null
   const from = atMins(date, start), to = Math.min(now, from + (work.durationMins || TIME_OFF.defaultDur) * MIN)
-  if (to - from < Math.min(waitMins, TIME_OFF.awayWaitMins) * MIN) return null
+  if (to - from < waitMins * MIN) return null
   if (wasThere(date, work, stops, now)) return null
   let mins = 0, heard = -Infinity, away = true
   const names = new Set(), spans = []
@@ -85,7 +91,6 @@ export function elsewhereAllWork({ date, work, stops = [], now = Date.now(), sta
   let reach = from
   for (const [a, b] of spans) { if (b > reach) { mins += b - Math.max(a, reach); reach = b } }
   if (mins < TIME_OFF.covered * (to - from) || heard < from - TIME_OFF.heardWithin * 3600000) return null
-  if (to - from < (away ? TIME_OFF.awayWaitMins : waitMins) * MIN) return null
   const [only] = names
   return { from, to, place: names.size === 1 ? only : '', away }
 }
@@ -117,53 +122,91 @@ function holidaysOf(y) {
 }
 export const holidayOn = (date) => holidaysOf(Number(date.slice(0, 4)))[date] || null
 
-// What a day off was for, from what is already there: your calendar, the
-// date, or being far from work the whole time. '' when none of them say.
+// What a day off was for, from your calendar or the date. '' when neither says.
 const OFF_WORDS = /\b(vacation|holiday|trip|travel|break|pto|day off|days off|time off|out of office|leave)\b/i
-export function reasonFor(date, { events = [], away = false } = {}) {
+export function reasonFor(date, { events = [] } = {}) {
   const ev = (events || []).find(e => e && !e.time && OFF_WORDS.test(e.title || e.label || e.text || '') &&
     (e.startDate || e.date) <= date && (e.endDate || e.startDate || e.date) >= date)
-  return (ev && String(ev.title || ev.label || ev.text).trim()) || holidayOn(date)?.name || (away ? 'Away' : '')
+  return (ev && String(ev.title || ev.label || ev.text).trim()) || holidayOn(date)?.name || ''
 }
 
-// Every day work is off, the repeats to hide, and the days to ask about.
-//   vacations:  [{ label, startDate, endDate }]
+// ── Signs of working ──
+export const WORK_APP = /\b(outlook|teams|slack|zoom|webex|excel|word|powerpoint|onenote|sharepoint)\b/i
+const WORK_WORDS = /\b(work(?!\s*-?\s*(out|ing\s*out))|emails?|lab|meeting)\b/i
+const REMOTE = /\b(remote(ly)?|wfh|work(ing)? from home)\b/i
+const overlap = (a, b, c, d) => Math.max(0, Math.min(b, d) - Math.max(a, c))
+const appMins = (sessions, from, to) => (sessions || []).reduce((n, x) => n + (WORK_APP.test(x.app || '') ? overlap(x.s, x.e ?? x.s, from, to) : 0), 0) / MIN
+// How much this stretch looks like work: 'working', 'none' or 'unsure'.
+//   holiday: a holiday or your calendar already explains the day, so it takes twice as much
+//   logged: [{ title, cat, s, e }] things ticked or logged   cats: Work's own labels
+export function workSigns({ date, from, to, sessions, logged = [], cats = new Set(), atWork = [], holiday = false }) {
+  const did = logged.reduce((n, x) => n + (cats.has(x.cat) || WORK_WORDS.test(x.title || '') ? overlap(x.s, x.e, from, to) : 0), 0) / MIN
+  const app = appMins(sessions, from, to)
+  // The same hours on days the check-ins had you at work.
+  const shift = (d) => new Date(d + 'T12:00:00') - new Date(date + 'T12:00:00')
+  const ref = atWork.map(d => appMins(sessions, from + shift(d), to + shift(d))).sort((x, y) => x - y)
+  const usual = ref.length >= TIME_OFF.refDays ? ref[ref.length >> 1] : 0
+  const share = usual >= 5 ? app / usual : null
+  const more = holiday ? 2 : 1
+  const sign = did >= TIME_OFF.workedMins * more || (share != null && app >= TIME_OFF.glance * more && share >= TIME_OFF.usual * more) ? 'working'
+    : did < 15 && share != null && share < TIME_OFF.little ? 'none' : 'unsure'
+  return { sign, did: Math.round(did), app: Math.round(app), usual: Math.round(usual) }
+}
+const closeToHoliday = (date) => {
+  const [y, m, d] = date.split('-').map(Number)
+  for (let i = -TIME_OFF.nearHoliday; i <= TIME_OFF.nearHoliday; i++) if (holidayOn(keyOf(new Date(y, m - 1, d + i, 12)))?.major) return true
+  return false
+}
+
+// Every day that isn't a day at work, the repeats to hide, and what to ask.
+//   vacations:  [{ id, label, startDate, endDate }]; one called "remote" or "WFH" is remote days
 //   exceptions: the saved skips; a key saved as false was put back by hand
 //   recorded:   (id, date) → true when that day's row was ticked or started
 //   startOf:    (id, date) → minutes, when a day's Work was moved
-// Returns { days: { date: { why:'time off'|'noticed', label, ids, putBack } }, skips,
+//   sessions:   lib/usage.js appSessions()     logged: see workSigns
+// Returns { days: { date: { mode:'off'|'remote', why:'told'|'noticed', label, ids, putBack } }, skips,
 //           ask: null | { dates, ids:{ date: ids }, from, to, place } }
-export function workOff({ tasks = [], vacations = [], exceptions = {}, stops = [], events = [], now = Date.now(), keepIds, isMed, recorded = () => false, startOf = () => null } = {}) {
+export function workOff({ tasks = [], vacations = [], exceptions = {}, stops = [], events = [], sessions = [], logged = [], now = Date.now(), keepIds, isMed, recorded = () => false, startOf = () => null } = {}) {
   const { works, rows } = workRows(tasks, { keepIds, isMed })
   const days = {}, skips = {}
   if (!rows.length) return { days, skips, ask: null }
   const dueOn = (date) => works.filter(t => recurringActiveOn(t, date) && exceptions[occKey(t.id, date)] !== true)
-  const idsOn = (date) => rows.filter(t => recurringActiveOn(t, date) && exceptions[occKey(t.id, date)] !== true && !recorded(t.id, date)).map(t => t.id)
+  const rowsOn = (date) => rows.filter(t => recurringActiveOn(t, date) && exceptions[occKey(t.id, date)] !== true && !recorded(t.id, date))
   const isPutBack = (date, ids) => ids.some(id => exceptions[occKey(id, date)] === false)
-  const add = (date, why) => {
+  const add = (date, mode, why) => {
     const due = days[date] ? [] : dueOn(date)
-    // Worked anyway: it isn't a day off, whatever the calendar says.
+    // Went in anyway: it's a day at work, whatever the calendar says.
     if (!due.length || due.some(t => recorded(t.id, date) || wasThere(date, t, stops, now))) return
-    const ids = idsOn(date), putBack = isPutBack(date, ids)
-    days[date] = { ...why, ids, putBack }
-    if (!putBack) for (const id of ids) skips[occKey(id, date)] = true
+    const mine = rowsOn(date), ids = mine.map(t => t.id), putBack = isPutBack(date, ids)
+    days[date] = { mode, ...why, ids, putBack }
+    // Working remotely, only getting there and back goes.
+    if (!putBack) for (const t of mine) if (mode === 'off' || isCommute(t)) skips[occKey(t.id, date)] = true
   }
-  for (const v of vacations || []) {
+  const added = (v) => Number(String(v?.id || '').replace(/\D/g, '')) || 0
+  for (const v of [...(vacations || [])].sort((x, y) => added(y) - added(x))) {
     if (!v?.startDate || !v?.endDate) continue
-    for (let k = v.startDate, n = 0; k <= v.endDate && n < 400; k = nextKey(k), n++) add(k, { why: 'time off', label: v.label || 'Time off' })
+    const mode = REMOTE.test(v.label || '') ? 'remote' : 'off'
+    for (let k = v.startDate, n = 0; k <= v.endDate && n < 400; k = nextKey(k), n++) add(k, mode, { why: 'told', label: v.label || 'Time off' })
   }
   const today = new Date(now)
   const dayAt = (i) => keyOf(new Date(today.getFullYear(), today.getMonth(), today.getDate() + i, 12))
+  const atWork = []
+  for (let i = 1; i <= 28; i++) if (works.some(t => recurringActiveOn(t, dayAt(-i)) && wasThere(dayAt(-i), t, stops, now))) atWork.push(dayAt(-i))
+  const cats = new Set(['lab', 'meeting', ...works.map(t => t.cat || t.tag)].filter(Boolean))
   const found = []
   for (let i = 0; i < TIME_OFF.backDays; i++) {
-    const date = dayAt(-i), due = days[date] ? [] : dueOn(date), ids = idsOn(date)
+    const date = dayAt(-i), due = days[date] ? [] : dueOn(date), ids = rowsOn(date).map(t => t.id)
     if (!due.length || due.some(t => recorded(t.id, date)) || isPutBack(date, ids)) continue
-    const major = holidayOn(date)?.major
-    const seen = due.map(t => elsewhereAllWork({ date, work: t, stops, now, startMins: startOf(t.id, date), waitMins: major ? TIME_OFF.holidayWaitMins : TIME_OFF.waitMins }))
-    if (!seen.every(Boolean)) continue
-    const reason = major ? holidayOn(date).name : reasonFor(date, { events, away: seen[0].away })
-    if (reason) add(date, { why: 'noticed', label: reason, from: seen[0].from, to: seen[0].to, place: seen[0].place, away: seen[0].away })
-    else found.push({ date, ids, ...seen[0] })
+    const major = !!holidayOn(date)?.major
+    const all = due.map(t => elsewhereAllWork({ date, work: t, stops, now, startMins: startOf(t.id, date), waitMins: major ? TIME_OFF.holidayWaitMins : TIME_OFF.waitMins }))
+    if (!all.every(Boolean)) continue
+    const because = reasonFor(date, { events })
+    const seen = all[0], sign = workSigns({ date, from: seen.from, to: seen.to, sessions, logged, cats, atWork: atWork.filter(d => d !== date), holiday: !!because }).sign
+    const far = seen.away && closeToHoliday(date)
+    const facts = { why: 'noticed', from: seen.from, to: seen.to, place: seen.place, away: seen.away }
+    if (sign === 'working') add(date, 'remote', { ...facts, label: 'Working remotely' })
+    else if (because || far) add(date, 'off', { ...facts, label: because || 'Away' })
+    else found.push({ date, ids, ...seen })
   }
   if (!found.length) return { days, skips, ask: null }
   // One question for the lot, not one a day.

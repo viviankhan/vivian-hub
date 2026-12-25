@@ -34,6 +34,21 @@ Claude's reading of that, for anything Bloom says to her: say what was recorded,
 how to feel, don't grant permission, don't claim more than the app knows. Wording the person reads goes past ChatGPT
 in the thread before it is treated as settled.
 
+## How Bloom should think
+
+Vivian (2026-12-24), said "for all my requests":
+- "the app should recognize these things accurately and be logging off the information it has on me. It should 100% feel
+  hella intelligent, making predictions, making schedule shifts and changes, specialized check ins, pattern matching for
+  all aspects of life, inquire, learn, grow. All for the user."
+- "no one likes seeing a bajillion pop ups".
+- Of days off: "It has to account for possible remote work days and those should be able to be discerned from clues like
+  location, whether it's a holiday."
+
+Claude's reading, for anything built from here: before asking her something, look for the answer in everything Bloom
+already has, and weigh several clues, never one alone. When they settle it, log it or make the change, say what was seen,
+and give one tap to correct it. Compare with her own usual, not a general rule. Ask only when the clues don't settle it,
+once, and remember the answer.
+
 ## Working in the repo
 
 - `src/App.jsx` holds the app's state and wiring; `src/components/` the screens; `src/lib/` the logic, most of it pure

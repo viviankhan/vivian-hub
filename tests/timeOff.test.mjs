@@ -1,5 +1,5 @@
 // Days off work (lib/timeOff.js). Made-up places and times only.
-import { workOff, workRows, elsewhereAllWork, withWorkOff, holidayOn, reasonFor, daysToSpans } from '../src/lib/timeOff.js'
+import { workOff, workRows, elsewhereAllWork, withWorkOff, holidayOn, reasonFor, daysToSpans, workSigns } from '../src/lib/timeOff.js'
 let pass = 0, fail = 0
 const ok = (n, c, extra = '') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, extra) } }
 const LAB = { lat: 44.02, lng: -92.46, radius: 200, name: 'Lab' }, HOME = { lat: 44.06, lng: -92.50 }
@@ -18,19 +18,48 @@ const run = (o) => workOff({ tasks, isMed, ...o })
 
 ok('work rows: Work, After Work, the bus, what is at work; not meds, a workout or the dog', workRows(tasks, { isMed }).rows.map(t => t.id).join() === 'w,aw,bus,lm')
 ok('an After Work block with tasks arranged inside stays', !workRows(tasks, { isMed, keepIds: new Set(['aw']) }).rows.some(t => t.id === 'aw'))
+// Two weeks at work with 40 minutes of Outlook a day from 9:30, then away.
+const usual = [9, 10, 11, 14, 15, 16, 17, 18, 21, 22]
+const mail = (d, mins, h = 9, m = 30) => ({ app: 'Outlook', s: at(d, h, m), e: at(d, h, m) + mins * 60000 })
+const past = usual.flatMap(d => [lab(at(d, 8, 50), at(d, 17, 30)), home(at(d, 17, 50), at(d === 11 ? 14 : d === 18 ? 21 : d + 1, 8, 30))])
+const used = usual.map(d => mail(d, 40))
+const FAR = { key: null, name: '', lat: 45.0, lng: -93.4, start: at(22, 21), end: null }
+const away = [...past.slice(0, -1), home(at(22, 17, 50), at(22, 19)), FAR]
 {
-  const r = run({ stops: [home(at(22, 18))], now: at(23, 11, 5) })
-  ok('home two hours into Work, nothing says why: asked, with where and when', r.ask?.dates.join() === day(23) && r.ask.place === 'Home' && r.ask.from === at(23, 9) && r.ask.to === at(23, 11, 5), JSON.stringify(r.ask))
-  ok('nothing is hidden until you answer', !r.days[day(23)] && !r.skips['w@' + day(23)])
-  ok('No is remembered and not asked again', !run({ stops: [home(at(22, 18))], now: at(23, 11, 5), exceptions: { ['w@' + day(23)]: false } }).ask)
-  const e = run({ stops: [home(at(23, 18))], now: at(24, 11, 5) })
-  ok('Christmas Eve at home: logged, not asked', e.days[day(24)]?.label === 'Christmas Eve' && e.days[day(24)].place === 'Home' && e.skips['w@' + day(24)] && !e.ask)
-  const FAR = { key: null, name: '', lat: 45.0, lng: -93.4, start: at(22, 21), end: null }
-  const f = run({ stops: [lab(at(22, 9), at(22, 19)), FAR], now: at(23, 9, 20) })
-  ok('far away as Work starts: logged as Away', f.days[day(23)]?.label === 'Away' && !f.ask, JSON.stringify(f))
-  ok('far away yesterday and Christmas Eve today: both logged', (() => { const x = run({ stops: [lab(at(22, 9), at(22, 19)), FAR], now: at(24, 9, 20) }); return x.days[day(23)]?.label === 'Away' && x.days[day(24)]?.label === 'Christmas Eve' && !x.days[day(22)] && !x.ask })())
-  ok('a trip on your calendar names it', run({ stops: [home(at(22, 18))], events: [{ title: 'Ski trip', startDate: day(23), endDate: day(24) }], now: at(23, 11, 5) }).days[day(23)]?.label === 'Ski trip')
+  const day23 = (o) => run({ stops: away, sessions: used, now: at(23, 12), ...o })
+  const off = day23()
+  ok('far away near Christmas with no sign of work: off', off.days[day(23)]?.mode === 'off' && off.days[day(23)].label === 'Away' && off.skips['w@' + day(23)] && !off.ask, JSON.stringify(off))
+  const rem = day23({ sessions: [...used, mail(23, 35)] })
+  ok('the same place, but your usual Outlook: working remotely', rem.days[day(23)]?.mode === 'remote', JSON.stringify(rem.days))
+  ok('a remote day keeps Work and After Work, and drops only the commute', rem.skips['bus@' + day(23)] && !rem.skips['w@' + day(23)] && !rem.skips['aw@' + day(23)])
+  ok('logged work says so too', day23({ logged: [{ title: 'Draft figures', cat: 'lab', s: at(23, 9), e: at(23, 10, 15) }] }).days[day(23)]?.mode === 'remote')
+  ok('a workout is not work', day23({ logged: [{ title: 'Work out', cat: 'fitness', s: at(23, 9), e: at(23, 11) }] }).days[day(23)]?.mode === 'off')
+  const eve = run({ stops: away, sessions: [...used, mail(24, 11)], now: at(24, 14) })
+  const light = run({ stops: away, sessions: [...usual.map(d => mail(d, 12)), mail(24, 10)], now: at(24, 15) })
+  ok('ten minutes of email is a glance, even when that is near your usual', light.days[day(24)]?.mode === 'off', JSON.stringify(light.days))
+  ok('Christmas Eve with a glance at email: both days off, no question', eve.days[day(24)]?.label === 'Christmas Eve' && eve.days[day(24)].mode === 'off' && eve.days[day(23)]?.mode === 'off' && !eve.ask)
 }
+{
+  const xmas = (o) => run({ stops: away, sessions: used, now: at(25, 13), ...o }).days[day(25)]
+  ok('Christmas with an hour of email is still off', xmas({ sessions: [...used, mail(25, 35)] })?.mode === 'off')
+  ok('Christmas spent working is a remote day', xmas({ logged: [{ title: 'Grant', cat: 'lab', s: at(25, 9), e: at(25, 12) }] })?.mode === 'remote')
+}
+{
+  // Mid-month, nothing on the calendar, no holiday near.
+  const mid = (o) => run({ stops: [...past.slice(0, 10), home(at(15, 17, 50))], sessions: used.slice(0, 5), now: at(16, 12), ...o })
+  ok('at home with no clue either way: asked once', mid().ask?.dates.join() === day(16) && mid().ask.place === 'Home' && !mid().days[day(16)], JSON.stringify(mid()))
+  ok('nothing is hidden until you answer', !Object.keys(mid().skips).some(k => k.endsWith(day(16))))
+  ok('at home on your usual Outlook: remote, not asked', mid({ sessions: [...used.slice(0, 5), mail(16, 40)] }).days[day(16)]?.mode === 'remote')
+  ok('I was at work is remembered', !mid({ exceptions: { ['w@' + day(16)]: false } }).ask)
+  ok('a trip on your calendar settles it', mid({ events: [{ title: 'Ski trip', startDate: day(16), endDate: day(17) }] }).days[day(16)]?.label === 'Ski trip')
+  ok('two days are one question', run({ stops: [...past.slice(0, 10), home(at(15, 17, 50))], now: at(17, 12) }).ask.dates.join() === [day(16), day(17)].join())
+}
+{
+  const v = (label, id) => ({ id: 'v-' + id, label, startDate: day(23), endDate: day(23) })
+  const r = (vs) => run({ stops: away, sessions: used, vacations: vs, now: at(23, 12) }).days[day(23)]
+  ok('saying remote makes it remote, and the newest answer wins', r([v('Working remotely', 1)]).mode === 'remote' && r([v('Working remotely', 1), v('Time off', 2)]).mode === 'off' && r([v('WFH', 3), v('Time off', 2)]).mode === 'remote')
+}
+ok('too few days at work to know your usual: unsure, not none', workSigns({ date: day(23), from: at(23, 9), to: at(23, 12), sessions: used, atWork: [day(21), day(22)] }).sign === 'unsure')
 ok('too early to say', none(run({ stops: [home(at(23, 18))], now: at(24, 10, 30) }), day(24)))
 ok('nothing from the phone is not proof', none(run({ stops: [], now: at(24, 14) }), day(24)))
 ok('a phone that went quiet days ago is not proof', none(run({ stops: [home(at(18, 18))], now: at(24, 14) }), day(24)))
@@ -42,15 +71,11 @@ ok('two places: no single name', elsewhereAllWork({ date: day(24), work, stops: 
 ok('Work with no place says nothing', !workOff({ tasks: [{ ...work, location: null }], stops: [home(at(23, 18))], now: at(24, 14) }).ask?.dates.includes(day(24)))
 ok('a ticked or started Work stays', none(run({ stops: [home(at(23, 18))], now: at(24, 14), recorded: (id, d) => id === 'w' && d === day(24) }), day(24)))
 ok('Work moved to the afternoon is judged from there', none(run({ stops: [home(at(23, 18))], now: at(24, 12), startOf: () => 13 * 60 }), day(24)))
-{
-  const a = run({ stops: [home(at(15, 18))], now: at(17, 12) }).ask
-  ok('two days are one question', a.dates.join() === [day(16), day(17)].join())
-}
 ok('weekends have no Work to take off', none(run({ stops: [home(at(25, 18))], now: at(26, 14) }), day(26)))
 {
   const v = [{ label: 'Break', startDate: day(24), endDate: '2027-01-03' }]
   const r = run({ vacations: v, now: at(23, 8) })
-  ok('time off takes Work off ahead of time, across the new year', r.days[day(24)]?.why === 'time off' && r.skips['w@2026-12-31'] && r.skips['w@2027-01-01'] && !r.skips['w@2027-01-04'])
+  ok('time off takes Work off ahead of time, across the new year', r.days[day(24)]?.why === 'told' && r.skips['w@2026-12-31'] && r.skips['w@2027-01-01'] && !r.skips['w@2027-01-04'])
   ok('one day in it with no Work is left alone', !r.ask?.dates.includes(day(26)))
   const back = { ['w@' + day(24)]: false, ['aw@' + day(24)]: false }
   const b = run({ vacations: v, exceptions: back, now: at(23, 8) })
@@ -70,7 +95,6 @@ ok('moving holidays land right', H('2026-11-26')?.name === 'Thanksgiving' && H('
 ok('weekend holidays are observed', H('2026-07-03')?.name === 'Independence Day (observed)' && H('2027-07-05')?.major && H('2027-12-24')?.name === 'Christmas (observed)' && H('2027-12-31')?.name === 'New Year’s Day (observed)')
 ok('your calendar says what for first', reasonFor(day(24), { events: [{ title: 'Bonaire Trip', startDate: day(22), endDate: day(28) }] }) === 'Bonaire Trip')
 ok('a birthday on the calendar is not a reason', reasonFor(day(23), { events: [{ title: 'Birthday', startDate: day(23), endDate: day(23) }] }) === '')
-ok('far from work is being away', reasonFor(day(23), { away: true }) === 'Away')
 ok('answers become stretches', JSON.stringify(daysToSpans([day(17), day(18), day(21), day(23)], 'Vacation').map(v => [v.startDate, v.endDate])) === JSON.stringify([[day(17), day(21)], [day(23), day(23)]]))
 ok('nothing to hide leaves the saved skips as they are', (() => { const e = {}; return withWorkOff(e, {}) === e })())
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)

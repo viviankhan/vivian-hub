@@ -1288,9 +1288,11 @@ export default function App() {
     tasks:recurringTasksEnriched, vacations, events:[...events, ...externalSpans], exceptions:savedExceptions, now:stopsNow,
     stops:[...placeStops, ...getVisits().filter(v => !v.checkin)],
     isMed:isMedSync, keepIds:new Set([...Object.keys(containerRecipes || {}), ...Object.keys(blockPartsSnapshot().blocks || {})]),
+    sessions:appUse,
+    logged:commitments.filter(c => c.done && c.time && c.date).map(c => { const s = new Date(`${c.date}T${String(c.time).slice(0, 5)}:00`).getTime(); return { title:c.text, cat:c.cat, s, e:s + (c.durationMins || 15) * 60000 } }),
     recorded:(id, date) => !!completions[`${date}_${id}`] || !!occStartedAll[occKey(id, date)],
     startOf:(id, date) => { try { const v = JSON.parse(localStorage.getItem('vivian_timeshift_' + date) || '{}')?.[id]; return Number.isFinite(v) ? v : null } catch { return null } },
-  })), [loading, recurringTasksEnriched, vacations, events, externalSpans, savedExceptions, placeStops, stopsNow, containerRecipes, completions, occStartedAll, dayEditsVer])
+  })), [loading, recurringTasksEnriched, vacations, events, externalSpans, savedExceptions, placeStops, stopsNow, appUse, commitments, containerRecipes, completions, occStartedAll, dayEditsVer])
   const workDaysOff = useMemo(() => JSON.parse(workOffText), [workOffText])
   const scheduleExceptions = useMemo(() => { setWorkOffSkips(workDaysOff.skips); return withWorkOff(savedExceptions, workDaysOff.skips) }, [savedExceptions, workDaysOff])
   // "Put work back": saved as false, so it isn't taken off that day again.

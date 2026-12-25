@@ -5,12 +5,13 @@
 const EDIT_LOG = [
   {
     date: '2026-12-24',
-    summary: 'Bloom works out your days off',
+    summary: 'Bloom tells a day at work, a remote day and a day off apart',
     changes: [
-      'When your phone has been somewhere else for all of Work, Bloom logs the day as off and takes off Work, its commutes and After Work. It uses your calendar, holidays and how far from work you are to say why. It covers the last two weeks too.',
-      'It waits 15 minutes into Work if you’re far away, an hour on a major holiday, and two hours otherwise. A holiday alone never takes Work off. If you get to work later, Work comes back.',
-      'It only asks when nothing it has explains the day, and it asks about all such days in one question.',
-      'An After Work block with your own tasks arranged inside it stays, and so do your meds. “Put work back” undoes any day, including a holiday.',
+      'When your phone isn’t at work during Work, Bloom looks at the rest: holidays, your calendar, how far away you are, the work you logged, and how much you used work apps like Outlook compared with your usual day at work.',
+      'Working remotely: Work stays and the commute comes off. Off: Work, the commute and After Work come off. It says what it saw, and one tap corrects it. It covers the last two weeks too.',
+      'A holiday alone never takes Work off. If you get to work later, everything comes back.',
+      'It only asks when the clues don’t settle it, and puts all such days in one question.',
+      'An After Work block with your own tasks arranged inside it stays, and so do your meds. “I was at work” undoes any day.',
       'Time off (in Events) said it paused your repeating tasks but did nothing. It now takes Work off those days.',
       'The good-morning card goes away at noon.',
     ],

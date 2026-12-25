@@ -25,13 +25,15 @@ const WORK = { name: 'Guggenheim Building', lat: 44.0207, lng: -92.4669, radius:
 const HOME = { name: 'Home', lat: 44.0486, lng: -92.4924 }
 const isoDec = (d, h, m) => new Date(2026, 11, d, h, m).toISOString()
 
-function seed({ lastDays = [14, 15, 16, 17, 18, 21, 22], away = null } = {}) {
+function seed({ lastDays = [14, 15, 16, 17, 18, 21, 22], away = null, mail = null } = {}) {
+  const use = (d, h, m, mins) => [{ task_id: 'open:Outlook', kind: 'signal', at: isoDec(d, h, m) }, { task_id: 'close:Outlook', kind: 'signal', at: isoDec(d, h, m + mins) }]
   const WD = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday']
   const rec = (id, label, cat, days = []) => ({ id, user_id: UID, type: 'today', label, cat, days, start_date: '2026-12-01', end_date: null, note: null, carry: false })
   const ping = (p, d, h, m = 0) => ({ task_id: null, kind: 'ping', lat: p.lat, lng: p.lng, at: isoDec(d, h, m) })
   return {
     // At work through the last of these days, then home, or away.
-    place_events: [...lastDays.flatMap(d => [ping(WORK, d, 8, 55), ping(HOME, d, 17, 45)]), ...(away ? [ping(away, lastDays.at(-1), 21, 40)] : [])],
+    place_events: [...lastDays.flatMap(d => [ping(WORK, d, 8, 55), ping(HOME, d, 17, 45)]), ...(away ? [ping(away, lastDays.at(-1), 21, 40)] : []),
+      ...lastDays.flatMap(d => use(d, 9, 30, 40)), ...(mail ? use(mail, 9, 30, 40) : [])],
     recurring_tasks: [rec('r-work', '9:00 AM — Work', 'career', WD), rec('r-bus', '5:15 PM — Bus Ride', 'personal', WD), rec('r-walk', '6:30 PM — Walk Prince', 'personal')],
     commitments: [], vacations: [], events: [],
     kv_store: [
@@ -143,23 +145,23 @@ console.log('\n— two workdays at home that nothing explains —')
   const { ctx, page } = await open(17, 12, 45, EARLIER)
   await ask(page).waitFor({ timeout: 8000 })
   const t = await ask(page).innerText()
-  ok('one question covers both days', /Were Wed, Dec 16 and today days off\?/.test(t), t)
+  ok('one question covers both days', /Off, or working remotely, on Wed, Dec 16 and today\?/.test(t), t)
   ok('Work stays until it is answered', await page.getByText('Bus Ride').count() > 0)
   await shot(page, 'ask')
-  await ask(page).getByRole('button', { name: 'Yes, all of them' }).click()
-  await shot(page, 'why')
-  await ask(page).getByRole('button', { name: 'Vacation' }).click()
-  ok('saved as one stretch', await until(() => table('vacations').length === 1 && table('vacations')[0].label === 'Vacation'), JSON.stringify(table('vacations')))
+  await ask(page).getByRole('button', { name: 'Off', exact: true }).click()
+  ok('saved as one stretch', await until(() => table('vacations').length === 1 && table('vacations')[0].label === 'Time off'), JSON.stringify(table('vacations')))
   await note(page).waitFor({ timeout: 5000 })
   ok('Work and the bus are off today, the dog walk stays', await page.getByText('Bus Ride').count() === 0 && await page.getByText('Walk Prince').count() > 0)
   ok('and it stops asking', await ask(page).count() === 0)
+  await note(page).getByRole('button', { name: 'I worked remotely' }).click()
+  ok('corrected to remote: Work is back, the bus is not', await until(async () => /Working remotely\. No commute\./.test(await note(page).innerText())) && await page.locator('[data-task-row="r-bus"]').count() === 0 && await page.getByText(/9:00 AM\s*[–-]\s*5:00 PM/).count() > 0)
   await ctx.close()
 }
-console.log('\n— answering No —')
+console.log('\n— I was at work —')
 {
   const { ctx, page } = await open(17, 12, 45, EARLIER)
-  await ask(page).getByRole('button', { name: 'No, none of them' }).click()
-  ok('No is saved for both days', await until(() => saved('recurring_exceptions')['r-work@2026-12-16'] === false && saved('recurring_exceptions')['r-work@2026-12-17'] === false))
+  await ask(page).getByRole('button', { name: 'I was at work' }).click()
+  ok('I was at work is saved for both days', await until(() => saved('recurring_exceptions')['r-work@2026-12-16'] === false && saved('recurring_exceptions')['r-work@2026-12-17'] === false))
   await page.reload(); await page.getByText('Walk Prince').first().waitFor()
   await page.waitForTimeout(1200)
   ok('Work stays and it does not ask again', await ask(page).count() === 0 && await page.getByText('Bus Ride').count() > 0)
@@ -173,8 +175,18 @@ console.log('\n— out of town since the 22nd, Christmas Eve —')
   ok('logged without a question, with why', /No work this day\. Christmas Eve\. Your phone was far from work from 9:00/.test(t) && await ask(page).count() === 0, t)
   ok('Work and the bus are off', await page.getByText('Bus Ride').count() === 0)
   await shot(page, 'off')
-  await note(page).getByRole('button', { name: 'Put work back' }).click()
-  ok('Put work back brings it back', await until(async () => await page.getByText('Bus Ride').count() > 0) && await note(page).count() === 0)
+  await note(page).getByRole('button', { name: 'I was at work' }).click()
+  ok('I was at work brings it back', await until(async () => await page.getByText('Bus Ride').count() > 0) && await note(page).count() === 0)
+  await ctx.close()
+}
+console.log('\n— out of town but working —')
+{
+  const { ctx, page } = await open(23, 12, 45, { away: { lat: 45.0, lng: -93.4 }, mail: 23 })
+  await note(page).waitFor({ timeout: 8000 })
+  const t = await note(page).innerText()
+  ok('a remote day, worked out without asking', /Working remotely\. No commute\./.test(t) && await ask(page).count() === 0, t)
+  ok('Work stays and the bus goes', await page.getByText('Bus Ride').count() === 0 && await page.getByText(/9:00 AM\s*[–-]\s*5:00 PM/).count() > 0)
+  await shot(page, 'remote')
   await ctx.close()
 }
 console.log('\n— Christmas —')
