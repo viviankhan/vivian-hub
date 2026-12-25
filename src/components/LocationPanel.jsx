@@ -5,11 +5,10 @@
 //   (Where you are and today's plans with a place live in PlacesDay.jsx.)
 //   • <InboxCard> — tasks that needed a place and didn't happen there: do it
 //     today, it's done, or remove it.
-//   • <DidYouDoSheet> — a located task Bloom couldn't place you for: did you
+//   • didYouDoOffer — a located task Bloom couldn't place you for: did you
 //     do it? Yes ticks it; no either records that it didn't happen and leaves
 //     it there, or sends it to the inbox to do later.
 // ─────────────────────────────────────────────────────────────
-import { useEffect, useState } from 'react'
 import { InlineIcon } from './IconPicker.jsx'
 
 const clock = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
@@ -55,33 +54,19 @@ export function InboxCard({ items = [], onToday, onDone, onRemove }) {
   )
 }
 
-export function DidYouDoSheet({ pending = [], onYes, onDidnt, onNo, onLater }) {
-  const t = pending[0]
-  const [busy, setBusy] = useState(false)
-  useEffect(() => { setBusy(false) }, [t?.key])
+// One located task Bloom couldn't place you for, as a quiet line on Today
+// (components/QuietOffers.jsx).
+export function didYouDoOffer(pending, { onYes, onDidnt, onNo, onLater }) {
+  const t = pending?.[0]
   if (!t) return null
-  const btn = (primary) => ({
-    width: '100%', padding: '13px', borderRadius: 14, fontFamily: 'DM Sans,sans-serif', fontWeight: 700, fontSize: 15, cursor: 'pointer',
-    border: primary ? 'none' : '1px solid var(--border)', background: primary ? 'var(--forest)' : 'white', color: primary ? 'var(--green-light)' : 'var(--text)',
-  })
-  const act = (fn) => () => { if (busy) return; setBusy(true); fn(t) }
-  return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(20,28,38,.45)', zIndex: 704, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
-      <div data-testid="did-you-do-sheet" role="dialog" aria-label={`Did you do ${t.title}?`}
-        style={{ background: '#F7F6FA', borderRadius: '22px 22px 0 0', width: '100%', maxWidth: 480, padding: '18px 16px calc(20px + env(safe-area-inset-bottom))', boxShadow: '0 -10px 44px rgba(20,40,60,.28)' }}>
-        <div style={{ fontSize: 11, letterSpacing: 1.3, textTransform: 'uppercase', color: 'var(--muted)', fontWeight: 700 }}>
-          <InlineIcon id="pin" /> {dayWord(t.date)} {clock(t.startMs)} · {short(t.place.name)}{pending.length > 1 ? ` · 1 of ${pending.length}` : ''}
-        </div>
-        <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--text)', margin: '6px 0 4px', fontFamily: 'DM Sans,sans-serif' }}>Did you do {t.title}?</div>
-        <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 14 }}>Bloom didn’t get a check-in to tell where you were.</div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <button type="button" data-testid="did-yes" style={btn(true)} onClick={act(onYes)}>Yes, I did</button>
-          <button type="button" data-testid="did-didnt" style={btn(false)} onClick={act(onDidnt)}>No, it didn’t happen</button>
-          <button type="button" data-testid="did-no" style={btn(false)} onClick={act(onNo)}>No, put it in my inbox</button>
-        </div>
-        <button type="button" data-testid="did-later" onClick={() => onLater(t)}
-          style={{ display: 'block', margin: '12px auto 0', border: 'none', background: 'none', color: 'var(--muted)', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'DM Sans,sans-serif' }}>Ask me later</button>
-      </div>
-    </div>
-  )
+  return {
+    key: `did:${t.key}`, kind: 'did', testId: 'did-you-do', text: `Did you do ${t.title}?`,
+    sub: `${dayWord(t.date)} ${clock(t.startMs)} at ${short(t.place.name)}. I couldn’t tell where you were.`,
+    actions: [
+      { label: 'Yes', testId: 'did-yes', onClick: () => onYes(t) },
+      { label: 'It didn’t happen', testId: 'did-didnt', onClick: () => onDidnt(t) },
+      { label: 'Do it later', testId: 'did-no', onClick: () => onNo(t) },
+      { label: 'Ask later', testId: 'did-later', onClick: () => onLater(t) },
+    ],
+  }
 }

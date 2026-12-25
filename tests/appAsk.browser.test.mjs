@@ -1,4 +1,5 @@
 // Real Bloom with a fake Supabase account and only synthetic phone signals.
+import { openOffer, offered } from './_offers.mjs'
 import { chromium } from 'playwright'
 import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
@@ -141,7 +142,8 @@ try {
   for (const app of ['Claude','ChatGPT','WhatsApp']) {
     const {ctx,page} = await open(watch(app))
     const ask = page.getByTestId('app-ask')
-    const visible = await ask.isVisible()
+    ok(app + ' never opens by itself', !(await ask.isVisible()))
+    const visible = await openOffer(page, 'app')
     ok(app + ' shows the phone-reported app prompt on return', visible)
     if (visible) {
       ok(app + ' wording is app use, never assumed call', (await ask.innerText()).includes('7m in '+app) && !/call ended/i.test(await ask.innerText()))
@@ -161,29 +163,30 @@ try {
       ok(app + ' answer reached durable storage', keys.some(k => k.includes(':'+app+':')), JSON.stringify(keys))
       await page.reload()
       await page.waitForLoadState('networkidle')
-      ok(app + ' is not asked again after answer', !(await ask.isVisible()))
+      ok(app + ' is not asked again after answer', !(await offered(page, 'app')))
     }
     await ctx.close()
   }
   {
     const {ctx,page} = await open(watch('Claude', 7, false))
     const ask = page.getByTestId('app-ask')
-    ok('an opening alone does not fabricate a prompt', !(await ask.isVisible()))
+    ok('an opening alone does not fabricate a prompt', !(await offered(page, 'app')))
     const matchRead = r => r.status() === 200 && r.url().includes('/rest/v1/place_events?')
     await Promise.all([page.waitForResponse(matchRead, {timeout:10000}), page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))])
     db.tables.place_events.push(signal('close:Claude', at(14,7)))
     await Promise.all([page.waitForResponse(matchRead, {timeout:10000}), page.clock.runFor(6500)])
     await page.waitForLoadState('networkidle')
-    ok('the short retry finds a close that arrived after Bloom opened', await ask.waitFor({state:'visible', timeout:4000}).then(()=>true,()=>false))
+    ok('the short retry finds a close that arrived after Bloom opened', await openOffer(page, 'app', 4000))
     await ctx.close()
   }
   {
     const {ctx,page} = await open([])
-    ok('no call or app evidence means no prompt', !(await page.getByTestId('app-ask').isVisible()))
+    ok('no call or app evidence means no prompt', !(await offered(page, 'app')))
     await ctx.close()
   }
   {
     const {ctx,page} = await open(watch('Claude'), { Claude: { 'Bloom dev': 3, 'Work': 2, 'A long sentence about one bad afternoon': 2, 'Once': 1 } })
+    await openOffer(page, 'app')
     const chips = page.getByTestId('app-ask-chip')
     ok('only short names used more than once are offered', JSON.stringify(await chips.allInnerTexts()) === JSON.stringify(['Bloom dev', 'Work']), JSON.stringify(await chips.allInnerTexts()))
     await chips.first().dispatchEvent('contextmenu')

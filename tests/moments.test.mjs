@@ -22,8 +22,14 @@ ok('6 of 8 against 2 of 7 is not enough by itself', !earlierHelps(log(15, i => (
 ok('one that held only at first isn’t', !earlierHelps(log(24, i => ({ mins: i % 2 ? 1080 : 600, done: i < 12 ? i % 2 === 0 : i % 4 < 2 }))))
 ok('nor one that never varied', !earlierHelps(log(20, i => ({ mins: 600, done: i % 2 === 0 }))))
 ok('not when that time is taken tomorrow, or it can’t move', !earlierTry({ past: clear, today, tomorrow: [...tomorrow, { id: 'x', name: 'Class', mins: 590, dur: 60 }] }) && !earlierTry({ past: clear, today, tomorrow: [{ ...tomorrow[0], can: false }] }))
+ok('not inside a block it isn’t part of, like Work (ChatGPT, comms #56)', !earlierTry({ past: clear, today, tomorrow: [...tomorrow, { id: 'w', name: 'Work', mins: 540, dur: 480, block: true }] }))
+ok('nor without time to get there', !earlierTry({ past: clear, today, tomorrow: [{ ...tomorrow[0], place: { key: 'a', lat: 44, lng: -92 } }, { id: 'x', name: 'Lab', mins: 540, dur: 60, place: { key: 'b', lat: 44.05, lng: -92 } }] }))
+ok('the older and newer days are counted apart', f.first.early.of + f.then.early.of === 10 && f.first.late.done + f.then.late.done === 2)
+ok('the bar rises with how many names were tried', !!earlierHelps(clear, { tried: 4 }) && !earlierHelps(clear, { tried: 5 }))
+ok('a day with two of them is left out', !earlierHelps([...clear, ...clear]))
+ok('left alone three evenings: quiet for two weeks', !earlierTry({ past: clear, today, tomorrow, tries: { run: { offered: ['2026-12-12', '2026-12-13', '2026-12-14'] } } }))
 ok('“Not a pattern” is final', !earlierTry({ past: clear, today, tomorrow, tries: { run: { no: true } } }))
-ok('a try that didn’t work rests two weeks; one that did can come back', !earlierTry({ past: clear, today, tomorrow, tries: { run: { date: '2026-12-10', done: false } } }) && earlierTry({ past: clear, today, tomorrow, tries: { run: { date: '2026-12-10', done: true } } })?.last)
+ok('a try that didn’t work rests two weeks; one that did can come back', !earlierTry({ past: clear, today, tomorrow, tries: { run: { date: '2026-12-10', how: 'unknown' } } }) && earlierTry({ past: clear, today, tomorrow, tries: { run: { date: '2026-12-10', how: 'done' } } })?.last)
 // Fair coins: how often is something found where there's nothing?
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
 let found = 0; for (let k = 0; k < 2000; k++) if (earlierHelps(log(24, () => ({ mins: rnd() < .5 ? 600 : 1080, done: rnd() < .5 })))) found++

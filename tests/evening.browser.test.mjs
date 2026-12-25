@@ -25,6 +25,7 @@
 //
 // Builds its own copy of the app (into dist-evening/) pointed at the stand-in.
 // Run: node tests/evening.browser.test.mjs   (needs playwright and Chromium)
+import { openOffer, offered } from './_offers.mjs'
 import { chromium } from 'playwright'
 import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
@@ -488,7 +489,7 @@ table('kv_store').push({ user_id: UID, key: 'wellness_mind', value: {
 } })
 ;({ ctx, page } = await openAt(new Date(2026, 11, 10, 10, 15), {}, { keep: true }))
 const late = page.getByTestId('late-sheet')
-await late.waitFor({ timeout: 7000 })
+await openOffer(page, 'late'); await late.waitFor({ timeout: 7000 })
 ok('late-arrival check-in defaults to the event', await late.getByRole('button', { name: 'About this event' }).getAttribute('aria-pressed') === 'true')
 await late.getByTestId('mood-2').click()
 ok('save says event check-in', await late.getByRole('button', { name: 'Save event check-in' }).isEnabled())

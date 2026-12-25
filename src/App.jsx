@@ -107,7 +107,7 @@ import { getSavedPlaces, getRecentPlaces, onSavedPlaces } from './lib/places.js'
 import { startVisitTracking, setExtraPlaces, setCheckinStops, getVisits, VISITS_EVENT } from './lib/visits.js'
 import { loadLifelog, isMedSync, setDayNote, getDayNote, snapshot as lifelogSnapshot } from './lib/lifelog.js'
 import { noteKey } from './lib/lifelogPure.js'
-import { MedSkipSheet, MedCheckSheet, announceMedSkip } from './components/MedCare.jsx'
+import { MedSkipSheet, MedDue, announceMedSkip } from './components/MedCare.jsx'
 import { pendingMedChecks, dayKey } from './lib/medCheck.js'
 import { reviewLocatedTasks, lineUp, suggestTaskPlaces, DEFAULT_TASK_MINS } from './lib/locationCheck.js'
 import { loadInbox, inboxSnapshot, addToInbox, removeFromInbox, decide, INBOX_EVENT } from './lib/inbox.js'
@@ -118,7 +118,7 @@ import { inboxSinceOnChange, inboxCheer } from './lib/inboxWait.js'
 import { isAlreadyOver, shouldBackfillSchedule } from './lib/alreadyOver.js'
 import { usualLeaveMins } from './lib/offWork.js'
 import { spotName, PLACE_NAMES_EVENT } from './lib/placeNames.js'
-import { InboxCard, DidYouDoSheet } from './components/LocationPanel.jsx'
+import { InboxCard, didYouDoOffer } from './components/LocationPanel.jsx'
 import { useMindWatch, openMindSettings } from './components/Mind.jsx'
 import { elsewhereDuring } from './lib/placeLog.js'
 import { useLifelogVersion } from './components/DayNote.jsx'
@@ -3055,7 +3055,6 @@ export default function App() {
   const didntHappenRef = useRef(null)
   const mindWatch = useMindWatch({
     ready: !loading && placeEventsRead, now: medNow, todayVisible: tab === 'today',
-    blocked: pendingMeds.length > 0 || pendingAsks.length > 0,
     scheduledOn, planVer, placeStops, placeEvents,
     checkins: wlCheckins, persistCheckins: persistWlCheckins,
     effects: wlEffects, episodes: wlEpisodes, persistEpisodes: persistWlEpisodes, log,
@@ -3282,6 +3281,12 @@ export default function App() {
   didntHappenRef.current = didntHappen
   const didntDo = useCallback((t) => { didntHappen(t).then(() => decide(t.key, 'not-done')).catch(() => {}) }, [didntHappen])
   const askLater = useCallback((t) => setAskSnooze(prev => ({ ...prev, [t.key]: Date.now() + 60 * 60000 })), [])
+  // One list for every question, most timely first (components/QuietOffers.jsx).
+  const didAsk = didYouDoOffer(pendingAsks, { onYes: didDo, onDidnt: didntDo, onNo: didNotDo, onLater: askLater })
+  const quietOffers = (() => {
+    const list = mindWatch.offers || [], at = list.findIndex(o => !['eat', 'break', 'easy', 'mood'].includes(o.kind)), i = at < 0 ? list.length : at
+    return didAsk ? [...list.slice(0, i), didAsk, ...list.slice(i)] : list
+  })()
   const inboxToday = useCallback((i) => {
     const today = dayKey(Date.now())
     if (i.kind === 'commitment') updateCommitment(i.taskId, { date: today, time: null })
@@ -3567,9 +3572,11 @@ export default function App() {
       )}
 
       <main className="content">
+        <MedDue pending={pendingMeds} onAnswer={answerMedCheck} onLater={laterMedCheck} />
+        <MedSkipSheet checkInProps={mindWatch.checkInProps} saveCheckIn={mindWatch.saveCheckIn} />
         {mindWatch.morningCard}
         <SongPrefs.Provider value={mindWatch.songPrefs || null}>
-        {tab==='today' && <ScreenGuard name="today"><Today       {...sharedProps} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment} usualLeaveMins={usualLeave} scheduledOn={scheduledOn} onLogFood={mindWatch.openFood}
+        {tab==='today' && <ScreenGuard name="today"><Today       {...sharedProps} offers={quietOffers} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment} usualLeaveMins={usualLeave} scheduledOn={scheduledOn} onLogFood={mindWatch.openFood}
           locationSlot={<InboxCard items={inbox.items} onToday={inboxToday} onDone={inboxDone} onRemove={inboxRemove} />}
           appUse={appUse} plays={mindWatch.plays} bedtime={mindWatch.bedtime} sleepPlan={mindWatch.sleepPlan} nights={mindWatch.nights} sleepBadges={mindWatch.badges} sleepNeedHours={mindWatch.sleepNeedHours} lateFacts={mindWatch.lateFacts}
           nowSong={mindWatch.nowSong} songFeels={mindWatch.songFeels} rateSong={mindWatch.rateSong}
@@ -3648,9 +3655,6 @@ export default function App() {
         effectsOn={effectsOn} setEffects={setEffects}
         admin={admin} persistArt={persistArt} />
 
-      <MedSkipSheet checkInProps={mindWatch.checkInProps} saveCheckIn={mindWatch.saveCheckIn} />
-      <MedCheckSheet pending={pendingMeds} onAnswer={answerMedCheck} onLater={laterMedCheck} />
-      {!pendingMeds.length && <DidYouDoSheet pending={pendingAsks} onYes={didDo} onDidnt={didntDo} onNo={didNotDo} onLater={askLater} />}
       {mindWatch.overlay}
       <SearchOverlay
         open={searchOpen} onClose={() => setSearchOpen(false)}

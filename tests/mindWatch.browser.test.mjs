@@ -8,6 +8,7 @@
 // one tap away. The card on Today carries the read, and your word for a day
 // replaces Bloom's guess.
 
+import { openOffer, offered } from './_offers.mjs'
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
 import http from 'node:http'
@@ -104,7 +105,11 @@ if (process.env.MORNING_ONLY) {
 console.log('\n— the late night, then what was missed —')
 {
   const { ctx, page } = await open()
+  ok('nothing opens over the day by itself (ChatGPT, comms #56)', !(await page.locator('.mind-scrim').isVisible()))
+  ok('one quiet line instead', await page.locator('[data-offer]').count() === 1 && /You were up for part of last night/.test(await page.locator('[data-offer]').innerText()), await page.locator('[data-offer]').allInnerTexts())
+  await shot(page, '2-quiet-line')
   const night = page.getByTestId('night-sheet')
+  await openOffer(page, 'night')
   ok('opens the regular check-in with brief context', await night.isVisible() && /Last night/i.test(await night.innerText()) && /3:05 AM/.test(await night.innerText()))
   ok('shows the five clouds and condition picker', await night.locator('.rail-moodpick').count() === 5 && await night.getByTestId('fx-part').isVisible())
   ok('skips the sleep questionnaire', !/What kept you up|How do you feel on that much sleep/.test(await night.innerText()))
@@ -131,7 +136,9 @@ console.log('\n— the late night, then what was missed —')
   ok('both perspectives are saved with their own time', checkins?.some(c => c.via === 'night' && c.retrospective && c.mood === 2 && new Date(c.ts).getHours() === 3))
   ok('only the current condition is left running', episodes?.length === 2 && episodes.filter(e => e.end === null).length === 1)
 
+  ok('answering one doesn’t open the next', !(await page.locator('.mind-scrim').isVisible()))
   const miss = page.getByTestId('miss-sheet')
+  await openOffer(page, 'miss')
   ok('then the MCAT that didn’t happen', await miss.isVisible() && /MCAT practice/.test(await miss.innerText()) && /Skipped/i.test(await miss.innerText()), await miss.innerText().catch(() => ''))
   ok('both days in one question', /2 tasks weren’t ticked off/.test(await miss.innerText()), await miss.innerText())
   ok('each one can be marked as done after all', (await miss.getByTestId('did-one').count()) === 2 && await miss.getByTestId('did-all').isVisible())
@@ -168,7 +175,8 @@ console.log('\n— the late night, then what was missed —')
   ok('does not add a current mood from the event response', !(await read(page, 'wellness_checkins')).some(c => c.date === '2026-12-07' && !c.retrospective && c.mood === 2))
   ok('nothing left to ask', !(await page.locator('.mind-scrim').isVisible()))
   await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
-  const repeated = await page.locator('.mind-scrim').allTextContents()
+  await offered(page, 'none')
+  const repeated = await page.locator('.mind-scrim, [data-offer=night], [data-offer=miss]').allTextContents()
   ok('and nothing is asked twice', repeated.length === 0, repeated.join(' '))
 
   console.log('\n— the read —')
@@ -215,14 +223,14 @@ console.log('\n— the late night, then what was missed —')
 console.log('\n— an ordinary night asks nothing —')
 {
   const { ctx, page } = await open({ lateNight: false })
-  ok('no late-night question', !(await page.getByTestId('night-sheet').isVisible()))
-  ok('still asks about the MCAT', await page.getByTestId('miss-sheet').isVisible())
+  ok('no late-night question', !(await offered(page, 'night')))
+  ok('still asks about the MCAT', await openOffer(page, 'miss') && await page.getByTestId('miss-sheet').isVisible())
   await page.getByTestId('feeling-later').click(); await page.waitForTimeout(300)
-  ok('"not now" leaves you be', !(await page.locator('.mind-scrim').isVisible()))
+  ok('"not now" leaves you be', !(await page.locator('.mind-scrim').isVisible()) && !(await offered(page, 'miss')))
   await page.clock.runFor(121 * 60 * 1000); await page.waitForTimeout(600)
-  ok('and comes back in two hours', await page.getByTestId('miss-sheet').isVisible())
+  ok('and comes back in two hours, as a line', !(await page.locator('.mind-scrim').isVisible()) && await openOffer(page, 'miss'))
   await page.getByTestId('feeling-never').click(); await page.waitForTimeout(300)
-  ok('"don’t ask" ends it', !(await page.locator('.mind-scrim').isVisible()))
+  ok('"don’t ask" ends it', !(await page.locator('.mind-scrim').isVisible()) && !(await offered(page, 'miss')))
 
   console.log('\n— the rail’s own mood sheet —')
   await page.click('.rail-blob-btn'); await page.waitForTimeout(400)

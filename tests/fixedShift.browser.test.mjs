@@ -1,5 +1,5 @@
-// Pushing a task later carries the rest of the day with it, automatically,
-// except what is marked fixed. The mark can be given and taken away:
+// Moving a task into free time moves nothing else. Moving it onto something
+// asks what else should move, and what is marked fixed never does:
 //   - "Immunology" has the Fixed time switch on            → stays
 //   - "Lab meeting" is a meeting, never touched            → stays (default)
 //   - "Coffee chat" is a meeting with the switch turned off → moves
@@ -62,11 +62,7 @@ if (await only.count()) { await only.click(); await page.waitForTimeout(400) }
 await page.waitForTimeout(500)
 const shift = await page.evaluate(DAY => JSON.parse(localStorage.getItem('vivian_timeshift_' + DAY) || '{}'), DAY)
 const body = await page.evaluate(() => document.body.innerText)
-ok('it just happens, with Undo', /Schedule shifted/.test(body) && /Undo/.test(body) && !/Also move|Choose what moves/i.test(body))
-ok('Laundry moved 40 min', shift['r-wash'] === 11 * 60 + 40, JSON.stringify(shift))
-ok('Immunology (switch on) stayed', shift['r-immu'] === undefined, JSON.stringify(shift))
-ok('Lab meeting (a meeting, untouched) stayed', shift['r-lab'] === undefined, JSON.stringify(shift))
-ok('Coffee chat (a meeting, switch off) moved', shift['r-chat'] === 16 * 60 + 40, JSON.stringify(shift))
+ok('the free time after it takes up the change: nothing else moves, and nothing is asked', Object.keys(shift).join() === 'r-wake' && shift['r-wake'] === 580 && await page.getByTestId('shift-choice').count() === 0, JSON.stringify(shift))
 
 // The switch in the editor: turn Laundry fixed.
 await page.getByText('Laundry', { exact:true }).first().click()
@@ -78,6 +74,43 @@ if (await tog.count()) {
   await tog.scrollIntoViewIfNeeded(); await tog.click()
   ok('on after a tap', (await tog.getAttribute('aria-pressed')) === 'true')
 }
-await ctx.close(); await browser.close(); server.close()
+await ctx.close()
+
+// Now a real overlap: Stretch moved to 10:50 runs into Laundry at 11:00.
+for (const [action, want] of [['Shift all', { 'r-wash': 1, 'r-chat': 1 }], ['Shift some', { 'r-wash': 1 }], ['Shift none', {}]]) {
+  const c2 = await browser.newContext({ viewport:{width:430,height:1400}, serviceWorkers:'block' }), p = await c2.newPage()
+  await p.clock.install({ time: new Date(2026, 10, 4, 7, 30) })
+  await p.goto(`http://localhost:4197${BASE}`, { waitUntil:'networkidle' })
+  await p.evaluate(() => {
+    const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+    set('commitments', []); set('commitment_meta', {}); set('recurring_exceptions', {}); set('completions', {})
+    set('recurring_tasks_v2', [['r-wake', '9:00 — Stretch'], ['r-wash', '11:00 — Laundry'], ['r-chat', '11:30 — Coffee chat'], ['r-immu', '13:00 — Immunology']].map(([id, label]) => ({ id, label, days:[], startDate:null })))
+    set('recurring_meta', { 'r-wake': { freq:'daily', durationMins:15 }, 'r-wash': { freq:'daily', durationMins:30 }, 'r-chat': { freq:'daily', durationMins:30 }, 'r-immu': { freq:'daily', durationMins:50, fixed:true } })
+  })
+  await p.reload({ waitUntil:'networkidle' }); await p.waitForTimeout(600)
+  await p.getByText('Stretch', { exact:true }).first().click(); await p.waitForTimeout(300)
+  await p.getByText(/^9:00 AM\s*[–-]\s*9:15 AM$/).last().click(); await p.waitForTimeout(200)
+  const f2 = p.locator('input[placeholder="e.g. 9:30 AM"]').first()
+  await f2.fill('10:50 AM'); await f2.press('Tab')
+  await p.getByRole('button', { name:'Save changes' }).click(); await p.waitForTimeout(300)
+  const one = p.getByRole('button', { name:/this event|only this|just today/i }).first()
+  if (await one.count()) await one.click()
+  const chooser = p.getByTestId('shift-choice')
+  await chooser.waitFor({ timeout: 5000 }).catch(() => {})
+  const moves = () => p.evaluate(d => JSON.parse(localStorage.getItem('vivian_timeshift_' + d) || '{}'), DAY)
+  const before = await moves()
+  ok(action + ': an overlap asks, and nothing has moved yet', await chooser.isVisible() && Object.keys(before).join() === 'r-wake', JSON.stringify(before))
+  await chooser.getByRole('button', { name: action, exact:true }).click()
+  if (action === 'Shift some') { await chooser.getByRole('checkbox', { name:/Laundry/ }).check(); await chooser.getByRole('button', { name:'Shift selected (1)' }).click() }
+  await p.waitForTimeout(900)
+  const after = await moves()
+  ok(action + ': moves what was picked, and never the fixed one', ['r-wash', 'r-chat'].every(id => (after[id] !== undefined) === !!want[id]) && after['r-immu'] === undefined && !Object.keys(after).some(k => k.startsWith('fit')), JSON.stringify(after))
+  if (action !== 'Shift none') {
+    await p.getByTestId('undo-toast').getByRole('button', { name:'Undo', exact:true }).click(); await p.waitForTimeout(300)
+    ok(action + ': Undo puts the others back', JSON.stringify(await moves()) === JSON.stringify(before), JSON.stringify(await moves()))
+  }
+  await c2.close()
+}
+await browser.close(); server.close()
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

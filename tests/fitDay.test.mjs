@@ -28,6 +28,11 @@ ok('nothing already begun or gone', !run([task('a', at(10), 20), wall('dentist',
 }
 ok('no further than three hours', run([task('a', at(10), 30), wall('long', at(10), 200)]).stuck.length === 1)
 ok('not into the time the evening winds down', run([task('a', at(20), 60), wall('call', at(20), 60)], { until: at(21, 30) }).stuck.length === 1)
+{
+  const why = (items, o) => run(items, o).stuck[0]?.why, w = at(10)
+  ok('it says what stopped it: the block, the search, or the day', why([task('a', w, 60, { block: { id: 'b', start: at(9), end: at(12) } }), wall('visit', w, 90)]) === 'block'
+    && why([task('a', w, 30), wall('long', w, 200)]) === 'near' && why([task('a', at(20), 60), wall('call', at(20), 60)], { until: at(21, 30) }) === 'day')
+}
 ok('Work set aside on a possible day off is not free time (ChatGPT, comms #54)', run([task('a', at(9), 30), wall('dentist', at(8, 30), 60)], { holds: [{ mins: at(9), dur: 480 }] }).stuck.length === 1
   && one(run([task('a', at(9), 30), wall('dentist', at(8, 30), 60)])) === 'a,570')
 {
@@ -35,8 +40,11 @@ ok('Work set aside on a possible day off is not free time (ChatGPT, comms #54)',
   const day = { b: 700, ...noteFit({ a: 660 }, r.moves) }, again = run(items.map(x => x.id === 'a' ? { ...x, mins: 660, can: !fitTouched(day, 'a') } : x))
   ok('a second pass, or another device, moves nothing more', !again.moves.length && !again.stuck.length && fitTouched(day, 'a'))
   ok('what was moved can be read back', JSON.stringify(fitted(day)) === JSON.stringify([{ id: 'a', from: 600, to: 660, at: 600, seen: false }]), fitted(day))
-  const u = undoFit(day, () => 660)
+  const u = undoFit(day, ['a'], () => 660)
   ok('undo puts it back, leaves the rest, and it isn’t moved again', u.back[0].to === 600 && u.shifts.a === undefined && u.shifts.b === 700 && fitTouched(u.shifts, 'a') && !fitted(u.shifts).length, u)
-  ok('undo leaves alone what you moved since', !undoFit({ ...day, a: 720 }, () => 720).back.length && undoFit({ ...day, a: 720 }, () => 720).shifts.a === 720)
+  ok('undo leaves alone what you moved since', !undoFit({ ...day, a: 720 }, ['a'], () => 720).back.length && undoFit({ ...day, a: 720 }, ['a'], () => 720).shifts.a === 720)
+  const later = { ...noteFit({ ...day, c: 780 }, [{ id: 'c', from: 720, to: 780, wallMins: 720 }]), 'fitok:a': 1 }, two = undoFit(later, ['c'], id => later[id])
+  ok('undoing the second move leaves the first one you said okay to (ChatGPT, comms #56)', two.back.length === 1 && two.back[0].id === 'c' && two.shifts.a === 660 && two.shifts['fit:a'] === 600 && two.shifts['fitok:a'] === 1, two)
+  ok('one started or ticked since isn’t touched', !undoFit(later, ['c'], () => null).back.length && undoFit(later, ['c'], () => null).shifts.c === 780)
 }
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)

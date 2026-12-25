@@ -8,6 +8,7 @@
 // stops it for good.
 //
 // Then with no Lunch task at all: lunch is still asked about.
+import { openOffer, offered } from './_offers.mjs'
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
 import http from 'node:http'
@@ -54,8 +55,7 @@ async function open({ noTask = false } = {}) {
       rules: { morning: false, askLateNights: false, goodnight: false, askCheckins: false, askApps: false, askBody: false, askLate: false } })
   }, { noTask })
   await page.goto(`http://localhost:4194${BASE}`, { waitUntil: 'networkidle' }); await page.waitForTimeout(1500)
-  // Today's own missed things are asked about first, in their own sheet.
-  for (let i = 0; i < 3 && await page.getByTestId('miss-sheet').isVisible(); i++) { await page.getByTestId('feeling-never').click(); await page.waitForTimeout(300) }
+  await openOffer(page, 'pattern', 1500)
   return { ctx, page }
 }
 const read = (page, k) => page.evaluate((k) => JSON.parse(localStorage.getItem('vivian_' + k) || 'null'), k)
@@ -74,10 +74,9 @@ console.log('\n— lunch, ticked only by the clock —')
   await page.getByTestId('pattern-save').click(); await page.waitForTimeout(400)
   const cis = await read(page, 'wellness_checkins')
   ok('saving logs how you are, with what it was about', cis.length === 6 && cis.at(-1).mood === 2 && /Lunch: none recorded 4 of the last 5 days/.test(cis.at(-1).about), JSON.stringify(cis))
-  ok('and it is not asked again this week', !(await sheet.isVisible()), JSON.stringify([await sheet.allTextContents(), (await read(page, 'wellness_mind'))?.answered]))
+  ok('and it is not asked again this week', !(await sheet.isVisible()) && !(await offered(page, 'pattern')), JSON.stringify([await sheet.allTextContents(), (await read(page, 'wellness_mind'))?.answered]))
   await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(1500)
-  for (let i = 0; i < 3 && await page.getByTestId('miss-sheet').isVisible(); i++) { await page.getByTestId('feeling-never').click(); await page.waitForTimeout(300) }
-  ok('not even after a reload', !(await sheet.isVisible()))
+  ok('not even after a reload', !(await offered(page, 'pattern')))
   await ctx.close()
 }
 
@@ -128,13 +127,13 @@ console.log('\n— repeating non-meal task is evidence, not a survey —')
   })
   await page.reload({ waitUntil:'networkidle' })
   const miss = page.getByTestId('miss-sheet')
-  await miss.waitFor({ state:'visible', timeout:5000 })
+  await openOffer(page, 'miss'); await miss.waitFor({ state:'visible', timeout:5000 })
   ok('individual missed-task question still exists', await miss.isVisible())
-  for (let i = 0; i < 3 && await miss.isVisible(); i++) {
+  for (let i = 0; i < 3 && (await miss.isVisible() || await openOffer(page, 'miss', 400)); i++) {
     await miss.getByTestId('feeling-never').click()
     await page.waitForTimeout(300)
   }
-  ok('no repeated non-meal survey after individual prompts', !(await page.getByTestId('pattern-sheet').isVisible()))
+  ok('no repeated non-meal survey after individual prompts', !(await offered(page, 'pattern')))
   await page.locator('.nav-btn',{hasText:'Insights'}).first().dispatchEvent('click')
   await page.getByText('Dates, tasks and time', { exact:true }).click()
   const row = page.getByTestId('task-pattern').filter({ hasText:'Review flashcards' })

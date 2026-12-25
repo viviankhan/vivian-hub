@@ -1,4 +1,5 @@
 // Genres and food, end to end: a made-up listening record with genres, and a meal logged, detailed and listed.
+import { openOffer, offered } from './_offers.mjs'
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
 import http from 'node:http'
@@ -56,7 +57,7 @@ const insights = async (p) => { await p.locator('.nav-btn', { hasText: 'Insights
 console.log('— “I ate”, and the details later —')
 const page = await start(390, 844, 14)
 const eat = page.getByTestId('eat-sheet')
-await eat.waitFor({ timeout: 5000 }).catch(() => {})
+await openOffer(page, 'eat')
 ok('with nothing recorded, Bloom asks once', await eat.isVisible())
 await shot(page, 'eat')
 await eat.getByTestId('eat-yes').click(); await page.waitForTimeout(600)
@@ -99,7 +100,7 @@ ok('what you logged is listed with its estimate', /Lentil soup/.test(food) && /a
 await page.getByTestId('hp-food').scrollIntoViewIfNeeded().catch(() => {}); await shot(page, 'hp-food')
 
 const small = await start(320, 640, 14)
-await small.getByTestId('eat-yes').click().catch(() => {}); await insights(small)
+await openOffer(small, 'eat'); await small.getByTestId('eat-yes').click().catch(() => {}); await insights(small)
 await small.getByTestId('you-currents').scrollIntoViewIfNeeded(); await shot(small, 'currents-320')
 ok('it fits the smallest phone', await small.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
 ok('no page errors', errors.length === 0, errors.join(' | '))

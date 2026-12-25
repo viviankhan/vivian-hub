@@ -17,7 +17,9 @@
 //   • it lands clear of everything else, with time to get there, inside the
 //     block it was in, at most three hours on, and before the evening winds down
 //   • Work set aside on a possible day off still counts as taken (`holds`)
-//   • no room: nothing moves, and nothing is dropped
+//   • no room: nothing moves, nothing is dropped, and `why` says what stopped it:
+//     'block' (the block it's in is full), 'near' (nothing within three hours),
+//     'day' (nothing left today without moving something else)
 //
 //   items: [{ id, mins, dur, can, wall, placedAt, newAt, place, block, spans }]
 //     can       it may move              wall   it keeps its time
@@ -25,7 +27,7 @@
 //     newAt     when a wall came to be where it is (ms)
 //     block     { id, start, end } it sits in    spans  a lab step's hands-on parts
 //   holds: [{ mins, dur }]
-// → { moves: [{ id, from, to, wallId, wallMins }], stuck: [{ id, from, wallId, wallMins }] }
+// → { moves: [{ id, from, to, wallId, wallMins }], stuck: [{ id, from, wallId, wallMins, why }] }
 //
 // What Bloom moved is kept with the day's moves (lib/dayMoves.js), so every
 // device knows: fit: where it was, fitto: where it went, fitat: when the thing
@@ -51,13 +53,15 @@ export function fitDay(items, { now, until = FIT.until, holds = [] } = {}) {
     if (!wall) continue
     const last = Math.min(t.mins + FIT.reach, until - t.dur, t.block ? t.block.end - t.dur : Infinity)
     const others = list.filter(x => x.id !== t.id)
-    let to = null
-    for (let s = Math.ceil(Math.max(t.mins, now) / FIT.step) * FIT.step; s <= last; s += FIT.step) {
-      if (others.some(x => hits(s, s + t.dur, x, pad(x))) || held.some(h => hits(s, s + t.dur, h))) continue
-      to = s; break
+    const find = (end) => {
+      for (let s = Math.ceil(Math.max(t.mins, now) / FIT.step) * FIT.step; s <= end; s += FIT.step) {
+        if (!others.some(x => hits(s, s + t.dur, x, pad(x))) && !held.some(h => hits(s, s + t.dur, h))) return s
+      }
+      return null
     }
+    const to = find(last)
     const said = { id: t.id, from: t.mins, wallId: wall.id, wallMins: wall.mins }
-    if (to == null) stuck.push(said)
+    if (to == null) stuck.push({ ...said, why: find(until - t.dur) == null ? 'day' : t.block && find(Math.min(t.mins + FIT.reach, until - t.dur)) != null ? 'block' : 'near' })
     else { t.mins = to; delete t.spans; moves.push({ ...said, to }) }
   }
   return { moves, stuck }
@@ -70,11 +74,14 @@ export const fitted = (shifts) => Object.keys(shifts || {}).filter(k => k.starts
   .map(id => ({ id, from: shifts['fit:' + id], to: shifts['fitto:' + id], at: shifts['fitat:' + id], seen: !!shifts['fitok:' + id] })).filter(m => Number.isFinite(m.to))
 export const fitTouched = (shifts, id) => KINDS.some(k => k !== 'fitok' && (shifts || {})[`${k}:${id}`] != null)
 export const seenFit = (shifts, ids) => ({ ...shifts, ...Object.fromEntries(ids.map(id => ['fitok:' + id, 1])) })
-// Undo: back where it was, but only what is still where Bloom put it. What you
-// have moved since is yours. Returns { shifts, back: [{ id, to }] }.
-export function undoFit(shifts, at) {
+// Undo: only the moves asked about (`ids`, the ones on screen), and only what is
+// still where Bloom put it. `at(id)` is where it is now, or null once it has
+// been started, ticked or taken off. What you've moved since, and moves you
+// already said okay to, stay. Returns { shifts, back: [{ id, to }] }.
+export function undoFit(shifts, ids, at) {
   const next = { ...shifts }, back = []
-  for (const m of fitted(shifts)) {
+  for (const m of fitted(shifts).filter(m => ids.includes(m.id))) {
+    if (at(m.id) == null) continue
     for (const k of KINDS) delete next[`${k}:${m.id}`]
     next['fitno:' + m.id] = 1
     if (at(m.id) !== m.to) continue

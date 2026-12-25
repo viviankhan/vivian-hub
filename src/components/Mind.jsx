@@ -92,7 +92,7 @@ function readMusicCache(source) {
 }
 
 export function useMindWatch({
-  ready, now, blocked = false, todayVisible = true,
+  ready, now, todayVisible = true,
   scheduledOn, planVer = null, placeStops = [], placeEvents = [],
   checkins = [], persistCheckins, effects = null, episodes = [], log = [],
   emotionPrefs = null, timeLogs = [], addTimeLog, markDone, markDidnt = null, persistEpisodes = null, addTask = null, openUntimedOn = null,
@@ -541,7 +541,8 @@ export function useMindWatch({
     // A tapped notification is a one-shot entry, not an instruction on reload.
     try {
       const url = new URL(location.href)
-      if (url.searchParams.has('checkin') || url.searchParams.has('morning')) {
+      if (['checkin', 'morning', 'care'].some(k => url.searchParams.has(k))) {
+        url.searchParams.delete('care')
         url.searchParams.delete('checkin')
         url.searchParams.delete('morning')
         history.replaceState(history.state, '', url)
@@ -564,17 +565,19 @@ export function useMindWatch({
 
   // A check-in Bloom asks for (lib/mind.js nudgeFor), or one a notification opened.
   const [askedIn, setAskedIn] = useState(() => { try { return new URLSearchParams(window.location.search).has('checkin') } catch { return false } })
+  const [askedCare, setAskedCare] = useState(() => { try { return new URLSearchParams(window.location.search).has('care') } catch { return false } })
   useEffect(() => {
     // A tapped notification is a one-shot entry, not an instruction on reload.
     try {
       const url = new URL(location.href)
-      if (url.searchParams.has('checkin') || url.searchParams.has('morning')) {
+      if (['checkin', 'morning', 'care'].some(k => url.searchParams.has(k))) {
+        url.searchParams.delete('care')
         url.searchParams.delete('checkin')
         url.searchParams.delete('morning')
         history.replaceState(history.state, '', url)
       }
     } catch {}
-    const onMsg = (e) => { if (e.data?.type === 'notification-click' && String(e.data.url || '').includes('checkin=1')) setAskedIn(true) }
+    const onMsg = (e) => { if (e.data?.type === 'notification-click' && String(e.data.url || '').includes('checkin=1')) setAskedIn(true); if (e.data?.type === 'notification-click' && String(e.data.url || '').includes('care=1')) setAskedCare(true) }
     try { navigator.serviceWorker?.addEventListener('message', onMsg) } catch {}
     return () => { try { navigator.serviceWorker?.removeEventListener('message', onMsg) } catch {} }
   }, [])
@@ -810,11 +813,26 @@ export function useMindWatch({
         onSave={onSave} onLater={snooze} onNever={onNever} onClose={onClose} neverId="night-never" neverLabel="Don’t ask about last night" />
     }
     return <FeelingSheet key={ask.key} prompt={ask} today={today} checkInProps={checkInProps} onSave={onSave}
-      onDid={items => { for (const item of items) { try { markDone?.(item) } catch {} } markAnswered(items.map(item => item.key)) }}
-      onDidnt={markDidnt ? async items => { try { for (const item of items) await markDidnt(item); markAnswered(items.map(item => `miss:${item.key}`)) } catch {} } : null}
+      onDid={items => { if (items.length < ask.items.length) setOpenKey('kind:miss'); for (const item of items) { try { markDone?.(item) } catch {} } markAnswered(items.map(item => item.key)) }}
+      onDidnt={markDidnt ? async items => { if (items.length < ask.items.length) setOpenKey('kind:miss'); try { for (const item of items) await markDidnt(item); markAnswered(items.map(item => `miss:${item.key}`)) } catch {} } : null}
       onLater={snooze} onNever={onNever} onClose={onClose} />
   }
 
+  // Nothing opens over the day by itself. Everything Bloom would ask is an
+  // offer: one quiet line on Today (components/QuietOffers.jsx), and its sheet
+  // opens when it's tapped. What you began yourself (Goodnight) still opens.
+  const [openKey, setOpenKey] = useState(null)
+  const offers = []
+  const quiet = (key) => `quiet:${key}` in (mind?.answered || {})
+  // `sheet` is what a tap opens. `now` are answers that need no sheet.
+  // "Not now" on the line puts that one away for good.
+  const offer = ({ key, kind, text, sub = '', open = 'Open', sheet, now: quick = [], dismiss = () => markAnswered([`quiet:${key}`]) }) => {
+    if (quiet(key)) return
+    offers.push({ key, kind, text, sub, sheet, actions: [
+      { label: open, testId: 'offer-open', onClick: () => setOpenKey(key) }, ...quick,
+      { label: 'Not now', testId: 'offer-dismiss', onClick: dismiss },
+    ] })
+  }
   let overlay = null
   if (nightBegun && nightAsk && prompt) overlay = promptSheet(prompt, closeBedtime)
   // Bedtime's own check-in is left out when you answered one in the last half hour.
@@ -833,13 +851,15 @@ export function useMindWatch({
       alarm={rules.alarmShortcut && upNext ? { name: rules.alarmShortcut, label: upNext.label } : null}
       onClose={closeBedtime} />
   }
-  else if (prompt && !blocked) overlay = promptSheet(prompt)
 
-  if (!overlay && patternAsk && !blocked) {
-    overlay = <PatternSheet key={patternAsk.key} ask={patternAsk} today={today} checkInProps={checkInProps}
+  if (patternAsk) {
+    const meal = String(patternAsk.title || '').toLowerCase()
+    offer({ key: patternAsk.key, kind: 'pattern', open: 'Take a look',
+      text: patternAsk.slot ? `I don’t have ${meal} logged on ${patternAsk.misses.length} of the last ${patternAsk.of} days. Did you have it?` : `${patternAsk.title} wasn’t ticked off on ${patternAsk.misses.length} of its last ${patternAsk.of} days. Want to look at it?`,
+      sheet: <PatternSheet key={patternAsk.key} ask={patternAsk} today={today} checkInProps={checkInProps}
       onDid={() => { if (!patternAsk.slot) return; for (const m of patternAsk.misses) { const t = m.task; if (t) { try { markDone?.(t) } catch {} } } markAnswered(patternAsk.keys) }}
       onSave={moments => saveCheckIn(moments, { ...patternAsk, kind: 'pattern' })}
-      onLater={() => markAnswered([patternSnoozeKey(patternAsk.id)])} onNever={() => markAnswered([...patternAsk.keys, `pattern:${patternAsk.id}:off`])} />
+      onLater={() => markAnswered([patternSnoozeKey(patternAsk.id)])} onNever={() => markAnswered([...patternAsk.keys, `pattern:${patternAsk.id}:off`])} /> })
   }
   const moodOffer = `mood-offer:${today}`
   const activeMood = useRef(null)
@@ -850,15 +870,16 @@ export function useMindWatch({
     setAskedIn(false)
     markAnswered([...keys, `${moodOffer}:${suffix}`])
   }
-  if (!overlay && nudge && !blocked && allowMood(nudge.key)) {
-    visibleMood = nudge.key
-    overlay = <PromptCheckIn key={nudge.key} title="How are you, right now?" reason={nudge.reason} pastAt={nudge.aboutAt}
+  if (nudge && allowMood(nudge.key)) {
+    if (openKey === nudge.key) visibleMood = nudge.key
+    offer({ key: nudge.key, kind: 'mood', text: 'How are you feeling?', sub: nudge.reason, open: 'Check in', dismiss: () => finishMood('done'),
+      sheet: <PromptCheckIn key={nudge.key} title="How are you, right now?" reason={nudge.reason} pastAt={nudge.aboutAt}
       testId="nudge-sheet" saveId="nudge-save" laterId="nudge-later" neverId="nudge-never" checkInProps={checkInProps}
       onSave={moments => { saveCheckIn(moments, nudge); finishMood('done') }}
       onLater={() => finishMood('later')}
-      onNever={() => finishMood('done', [...nudge.keys, `nudge:${today}:off`])} />
+      onNever={() => finishMood('done', [...nudge.keys, `nudge:${today}:off`])} /> })
   }
-  if (!overlay && appAsk && !blocked) {
+  if (appAsk) {
     // What you called earlier stretches in this app (lib/mind.js appAskLabels).
     const used = { ...((mind.appLabels || {})[appAsk.app] || {}) }
     const logged = {}
@@ -866,7 +887,8 @@ export function useMindWatch({
     // The same answer can be in both places, so take the larger count, not the sum.
     for (const [what, n] of Object.entries(logged)) used[what] = Math.max(used[what] || 0, n)
     const before = appAskLabels(used, mind.appLabelsOff?.[appAsk.app])
-    overlay = <AppAskSheet key={appAsk.key} ask={appAsk} before={before}
+    offer({ key: appAsk.key, kind: 'app', open: 'Name it', text: `What was the ${appAsk.estimated ? 'about ' : ''}${hm(appAsk.mins)} in ${appAsk.app} for?`, dismiss: () => markAnswered(appAsk.keys),
+      sheet: <AppAskSheet key={appAsk.key} ask={appAsk} before={before}
       onForget={(what) => saveMind(m => ({ ...m, appLabelsOff: { ...(m.appLabelsOff || {}), [appAsk.app]: [...new Set([...((m.appLabelsOff || {})[appAsk.app] || []), what])] } }))}
       onSave={(what) => {
         // It goes on the day as a finished task at the time it happened, so it
@@ -880,25 +902,27 @@ export function useMindWatch({
       }}
       onSkip={() => markAnswered(appAsk.keys)}
       onLater={() => setSnoozedUntil(Date.now() + SNOOZE_MS)}
-      onNever={() => markAnswered([...appAsk.keys, `app:${today}:off`])} />
+      onNever={() => markAnswered([...appAsk.keys, `app:${today}:off`])} /> })
   }
   // The nightly report, if you asked for one: once an evening, after the hour
   // you chose, behind any question Bloom is already asking.
   const [reportSeen, setReportSeen] = useState(() => { try { return localStorage.getItem('bloom_night_report') || '' } catch { return '' } })
-  if (!overlay && mind && rules.nightReport && !blocked && new Date(now).getHours() >= rules.nightReportHour && reportSeen !== today) {
+  if (mind && rules.nightReport && new Date(now).getHours() >= rules.nightReportHour && reportSeen !== today) {
     const close = () => { try { localStorage.setItem('bloom_night_report', today) } catch {} setReportSeen(today) }
-    overlay = <NightReport read={read} today={today} lastNight={lastNight} use={usage[today] || null} songs={music[today] || null} onClose={close} />
+    offer({ key: `report:${today}`, kind: 'report', text: 'Tonight’s report is ready.', open: 'See your day', dismiss: close,
+      sheet: <NightReport read={read} today={today} lastNight={lastNight} use={usage[today] || null} songs={music[today] || null} onClose={close} /> })
   }
-  if (!overlay && bodyAsk && !blocked && allowMood(bodyAsk.key)) {
-    visibleMood = bodyAsk.key
-    overlay = <PromptCheckIn key={bodyAsk.key} title="How are you, mind and body?" reason={bodyAsk.reason} pastAt={bodyAsk.aboutAt}
+  // One question about how you are, never two.
+  if (bodyAsk && !offers.some(o => o.kind === 'mood') && allowMood(bodyAsk.key)) {
+    if (openKey === bodyAsk.key) visibleMood = bodyAsk.key
+    offer({ key: bodyAsk.key, kind: 'mood', text: 'How are you feeling?', sub: bodyAsk.reason, open: 'Check in', dismiss: () => finishMood('done'),
+      sheet: <PromptCheckIn key={bodyAsk.key} title="How are you, mind and body?" reason={bodyAsk.reason} pastAt={bodyAsk.aboutAt}
       testId="body-sheet" saveId="body-save" laterId="body-later" neverId="body-never" checkInProps={checkInProps}
       onSave={moments => { saveCheckIn(moments, bodyAsk); finishMood('done') }} onLater={() => finishMood('later', [`body:${today}:later`])}
-      onNever={() => finishMood('done', [...bodyAsk.keys, `body:${today}:off`])} />
+      onNever={() => finishMood('done', [...bodyAsk.keys, `body:${today}:off`])} /> })
   }
 
-  // Looking after you comes last: after every question Bloom is already asking.
-  if (!overlay && careAsk && !blocked && !foodOpen) {
+  if (careAsk && !foodOpen) {
     const later = () => {
       // "Not yet" asks once more an hour on; the second time it is an answer.
       const again = `${careAsk.key}:later`
@@ -908,7 +932,10 @@ export function useMindWatch({
     if (careAsk.kind === 'eat') {
       const pendingFoods = Object.values(foods || {}).filter(row => row.eatenAt == null && row.photoSource === 'camera' && Number.isFinite(row.photoAt) && row.slot === careAsk.slot && dayKeyOf(row.photoAt) === today)
       const onePending = pendingFoods.length === 1 ? pendingFoods[0] : null
-      overlay = <EatSheet key={careAsk.key} ask={careAsk} pendingFood={onePending}
+      const meal = String(careAsk.slot || '').toLowerCase()
+      offer({ key: careAsk.key, kind: 'eat', text: /^(breakfast|lunch|dinner)$/.test(meal) ? `Have you had ${meal}?` : 'Have you eaten?', open: 'Log it',
+        now: [{ label: 'Not yet', testId: 'offer-not-yet', onClick: later }], dismiss: () => markAnswered([...careAsk.keys, `care:${today}:eat-off`]),
+        sheet: <EatSheet key={careAsk.key} ask={careAsk} pendingFood={onePending}
         onFood={foods ? (what) => setFoodOpen({ id:onePending?.id || null, slot:careAsk.slot, initialName:saysNotYet(what) ? '' : what, askKey:careAsk.keys }) : null}
         onAte={(what) => {
           // "No" typed in the box is a no, not a meal.
@@ -926,19 +953,48 @@ export function useMindWatch({
           markAnswered(careAsk.keys)
         }}
         onLater={later}
-        onNever={() => markAnswered([...careAsk.keys, `care:${today}:eat-off`])} />
+        onNever={() => markAnswered([...careAsk.keys, `care:${today}:eat-off`])} /> })
     } else if (careAsk.kind === 'easy') {
-      overlay = <EasierDaySheet key={careAsk.key} ask={careAsk} keep={easierDay((careToday?.items || []).filter(t => !t.block), now).keep} aside={careAside}
+      offer({ key: careAsk.key, kind: 'easy', text: 'Want to make today easier?', sub: (careAsk.lines || [])[0] || '', open: 'See what could wait', dismiss: () => markAnswered(careAsk.keys),
+        sheet: <EasierDaySheet key={careAsk.key} ask={careAsk} keep={easierDay((careToday?.items || []).filter(t => !t.block), now).keep} aside={careAside}
         onAside={(picked) => { for (const t of picked) { try { setAside?.(t, 'easier-day') } catch {} } markAnswered(careAsk.keys) }}
         onKeep={() => markAnswered(careAsk.keys)}
-        onNever={() => markAnswered([...careAsk.keys, `care:${today}:off`])} />
+        onNever={() => markAnswered([...careAsk.keys, `care:${today}:off`])} /> })
     } else if (careAsk.kind === 'break') {
-      overlay = <BreakSheet key={careAsk.key} ask={careAsk}
+      offer({ key: careAsk.key, kind: 'break', text: 'Want a break?', sub: (careAsk.lines || [])[0] || '', open: 'Take a look', dismiss: () => markAnswered(careAsk.keys),
+        sheet: <BreakSheet key={careAsk.key} ask={careAsk}
         onBreak={() => markAnswered(careAsk.keys)}
         onLater={later}
-        onNever={() => markAnswered([...careAsk.keys, `care:${today}:break-off`])} />
+        onNever={() => markAnswered([...careAsk.keys, `care:${today}:break-off`])} /> })
     }
   }
+  // Something that happened, or didn't, or last night.
+  if (prompt) {
+    const items = prompt.kind === 'miss' ? prompt.items : [prompt.item].filter(Boolean)
+    offer({ key: prompt.key, kind: prompt.kind, open: prompt.kind === 'miss' ? 'Answer' : 'Add a note', dismiss: () => markAnswered(prompt.keys), sheet: promptSheet(prompt),
+      text: prompt.kind === 'night' ? 'You were up for part of last night. Want to note anything about it?'
+        : prompt.kind === 'miss' ? (items.length === 1 ? `${items[0].title} isn’t ticked off. Did it happen?` : `${items.length} things aren’t ticked off. Did any of them happen?`)
+        : `You got to ${items[0]?.title} ${items[0]?.lateMins} min late. Want to note anything about it?` })
+  }
+  if (mind && rules.goodnight && nightDue && !nightSeen(nightDue.date) && !nightBegun && !nightOpen && !nightForced) {
+    const { date } = nightDue
+    if (!quiet(`bed:${date}`)) offers.push({ key: `bed:${date}`, kind: 'bed', text: 'Want to wrap up your day?', actions: [
+      { label: 'Goodnight', testId: 'offer-open', onClick: () => { setNightBegun(date); setNightAsk(true) } },
+      { label: 'Not now', testId: 'offer-dismiss', onClick: () => markAnswered([`quiet:bed:${date}`]) },
+    ] })
+  }
+  // The most timely first. Reflection waits until nothing else is asking.
+  const ORDER = ['eat', 'break', 'easy', 'mood', 'miss', 'late', 'pattern', 'app', 'night', 'bed', 'report']
+  offers.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind))
+  // A reminder you tapped on your phone opens what it was about.
+  const tappedKey = askedIn && nudge?.key.endsWith(':push') ? nudge.key : askedCare && careAsk?.kind === 'eat' ? careAsk.key : null
+  useEffect(() => { if (tappedKey) { setOpenKey(tappedKey); setAskedCare(false) } }, [tappedKey])
+  // Answering one of several missed things keeps the sheet open for the rest.
+  const opened = openKey ? offers.find(o => o.key === openKey || 'kind:' + o.kind === openKey) : null
+  if (!overlay && opened) overlay = opened.sheet
+  // Answered or put away: closed for good, so it can't come back open later.
+  const goneKey = openKey && !opened && !tappedKey ? openKey : null
+  useEffect(() => { if (goneKey) setOpenKey(null) }, [goneKey])
   // Remember when a sheet was actually shown, not just eligible. Keep that
   // sheet usable while open, but don't recreate it on the next app launch.
   useEffect(() => {
@@ -950,12 +1006,12 @@ export function useMindWatch({
   // The greeting never blocks the day or interrupts a check-in. Remember only
   // that it was displayed on this device, not a health or activity outcome.
   useEffect(() => {
-    if (!mind || overlay || blocked || (!forced && !autoMorning)) return
+    if (!mind || overlay || (!forced && !autoMorning)) return
     setMorningOpen(today)
     setMorningSeen(today)
     setForced(false)
     try { localStorage.setItem(MORNING_SEEN, today) } catch {}
-  }, [mind, overlay, blocked, forced, autoMorning, today])
+  }, [mind, overlay, forced, autoMorning, today])
   // It says good morning, so it goes at noon.
   const morningCard = morningOpen === today && new Date(now).getHours() < 12 ?
     <MorningCard line={rules.mantra} onDismiss={() => setMorningOpen('')}
@@ -1011,7 +1067,7 @@ export function useMindWatch({
     const bare = Object.values(foods).find(r => r.foodNameMissing && r.eatenAt != null && r.slot === slot && dayKeyOf(r.eatenAt) === today)
     setFoodOpen({ id: bare?.id || null, slot })
   } : null
-  return { card, morningCard, overlay: foodOverlay || overlay, openFood, patternAnswers: mind?.answered, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, lateFacts, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
+  return { card, morningCard, overlay: foodOverlay || overlay, offers, openFood, patternAnswers: mind?.answered, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, lateFacts, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
 }
 
 // Open the card's own settings at one group ('ask' | 'night' | 'morning' |

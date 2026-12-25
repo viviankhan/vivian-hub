@@ -4,6 +4,7 @@
 // tap "Zzz": the day comes up with no second check-in. An hour-old answer
 // still gets bedtime's check-in.
 
+import { openOffer, offered } from './_offers.mjs'
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
 import http from 'node:http'
@@ -57,7 +58,7 @@ console.log('\n— answered two minutes ago —')
 {
   const { ctx, page } = await open({ lastAt: new Date(2026, 11, 9, 22, 54).getTime() })
   await page.getByTestId('rail-bang').click(); await page.waitForTimeout(400)
-  ok('no second “How are you, right now?”', !(await page.getByTestId('nudge-sheet').isVisible()))
+  ok('no second “How are you, right now?”', !(await offered(page, 'mood')))
   ok('the day comes up straight away', await page.getByTestId('goodnight').isVisible(), await page.locator('body').innerText().then(t => t.slice(0, 200)))
   await ctx.close()
 }
@@ -75,6 +76,7 @@ console.log('\n— an event answer stays at the event time but quiets bedtime �
     askBody:false, askApps:false, askLateNights:false, morning:false, care:false,
   } } })
   const miss = page.getByTestId('miss-sheet')
+  await openOffer(page, 'miss')
   await miss.getByTestId('mood-2').tap()
   await miss.getByRole('button', {name:'Save event check-in'}).tap()
   await miss.waitFor({state:'hidden'})

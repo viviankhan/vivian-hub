@@ -40,7 +40,7 @@ async function open(width = 430) {
   return { ctx, page }
 }
 const read = (page, k) => page.evaluate((k) => JSON.parse(localStorage.getItem('vivian_' + k) || 'null'), k)
-const sheet = (page) => page.getByTestId('med-check-sheet')
+const sheet = (page) => page.getByTestId('med-due')
 
 console.log('\n— yes, and taking them now —')
 {
@@ -49,13 +49,13 @@ console.log('\n— yes, and taking them now —')
   ok('and says there are two', /1 of 2/i.test(await sheet(page).innerText()))
   await page.getByTestId('med-took').click(); await page.waitForTimeout(300)
   ok('then today', /Today at 8:00/i.test(await sheet(page).innerText()))
-  await page.getByTestId('med-not').click()
-  await page.getByTestId('med-now').click(); await page.waitForTimeout(500)
+  ok('the day stays open underneath', await page.locator('.nav-btn').first().isEnabled())
+  await page.getByTestId('med-took').click(); await page.waitForTimeout(500)
   ok('the sheet goes away', !(await sheet(page).isVisible()))
   const done = await read(page, 'completions')
   ok('both doses are ticked', done['2026-11-05_r-med'] === true && done['2026-11-06_r-med'] === true, JSON.stringify(done))
   const notes = await read(page, 'day_notes')
-  ok('taking them now notes the time', !!notes?.['2026-11-06_r-med']?.takenAt, JSON.stringify(notes))
+  ok('“Taken” doesn’t make up a time it was taken', !notes?.['2026-11-06_r-med']?.takenAt, JSON.stringify(notes))
   await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1200)
   ok('answered doses are not asked again', !(await sheet(page).isVisible()))
   await ctx.close()
@@ -65,7 +65,6 @@ console.log('\n— skip —')
 {
   const { ctx, page } = await open()
   await page.getByTestId('med-took').click(); await page.waitForTimeout(300)
-  await page.getByTestId('med-not').click()
   await page.getByTestId('med-skip').click(); await page.waitForTimeout(500)
   const done = await read(page, 'completions')
   ok('a skipped dose is recorded as not taken', done['2026-11-06_r-med'] === false, JSON.stringify(done))

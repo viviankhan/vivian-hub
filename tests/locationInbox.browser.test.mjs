@@ -70,7 +70,7 @@ ok('it is off today’s schedule', (await page.evaluate(() => JSON.parse(localSt
   await page.evaluate(() => localStorage.getItem('vivian_recurring_exceptions')))
 
 console.log('\n— no sighting for the gym → asked —')
-const sheet = page.getByTestId('did-you-do-sheet')
+const sheet = page.getByTestId('did-you-do')
 ok('"Did you do Gym session?"', await sheet.isVisible() && /Did you do Gym session\?/.test(await sheet.innerText()), await sheet.innerText().catch(() => ''))
 // "It didn't happen" records that and keeps it out of the inbox; Undo asks again.
 await page.getByTestId('did-didnt').click(); await page.waitForTimeout(600)
@@ -78,7 +78,7 @@ const gymNote = () => page.evaluate(() => Object.values(JSON.parse(localStorage.
 ok('it didn’t happen → recorded on its day', (await gymNote())?.notDone === true, JSON.stringify(await gymNote()))
 ok('and nothing new in the inbox', (await page.getByTestId('inbox-item').count()) === 1)
 ok('and the sheet is gone', !(await sheet.isVisible()))
-ok('and no second question about it', !/Gym session/.test(await page.getByTestId('miss-sheet').innerText({ timeout: 500 }).catch(() => '')))
+ok('and no second question about it', !/Gym session/.test(await page.locator('[data-offer=miss]').innerText({ timeout: 500 }).catch(() => '')))
 await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1800)
 ok('it isn’t asked again after a reload', !(await sheet.isVisible()))
 await page.evaluate(() => { for (const k of ['day_notes','vivian_day_notes']) if (localStorage.getItem(k)) localStorage.removeItem(k)
@@ -121,7 +121,7 @@ ok('the inbox is empty', !(await page.getByTestId('inbox-card').isVisible()))
 
 console.log('\n— nothing asked twice —')
 await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
-ok('no sheet after a reload', !(await page.getByTestId('did-you-do-sheet').isVisible()))
+ok('no sheet after a reload', !(await page.getByTestId('did-you-do').isVisible()))
 ok('no inbox after a reload', !(await page.getByTestId('inbox-card').isVisible()))
 const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
 ok('no sideways scroll', wide <= 0, `${wide}px`)
