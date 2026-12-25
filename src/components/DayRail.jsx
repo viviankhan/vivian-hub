@@ -51,7 +51,7 @@ import { EffectIcon, InlineIcon } from './IconPicker.jsx'
 import IconSearchSheet from './IconSearchSheet.jsx'
 import { PhotoPicker, PhotoStrip } from './PhotoAttach.jsx'
 import TimeField from './TimeField.jsx'
-import { minsAtY, snapMins } from '../lib/holdDrag.js'
+import { snapMins } from '../lib/holdDrag.js'
 import { fmt12, minsToHHMM } from '../lib/importedTasks.js'
 import { savePhotos, deletePhoto, photoIds } from '../lib/photos.js'
 import {
@@ -343,7 +343,7 @@ export default function DayRail({
     const f = fracForMin((nowMs - dayStartMs) / 60000); return f != null ? f : nowFrac
   })()
 
-  // ── Hold the line at a past time ───────────────────────────────
+  // ── Tap or hold the line at a past time ───────────────────────────────
   // Press and hold beside the timeline (the time column and the line itself,
   // not a task's pill, which has its own hold to move it) and the same mood
   // and body sheet opens, already set to the time you held. Keep holding and
@@ -361,7 +361,7 @@ export default function DayRail({
   }, [gapMoment]) // a new tap, not a change of the viewed day, opens it
 
   const live = useRef({})
-  live.current = { nowMs, dayStartMs, isToday, busy: !!(menu || sheet || moodDetail) }
+  live.current = { nowMs, dayStartMs, isToday, timeMap, busy: !!(menu || sheet || moodDetail) }
   useEffect(() => {
     const host = railRef.current?.parentElement
     if (!host) return
@@ -370,25 +370,37 @@ export default function DayRail({
     const HOLD_MS = 450
     let st = null
     const root = document.documentElement
+    // Invert the same measured map that positions wellness markers, even
+    // after scrolling or on an empty timeline.
     const anchorsNow = () => {
-      const sy = window.scrollY, out = []
-      document.querySelectorAll('[data-task-span], [data-time-span]').forEach(el => {
-        const r = el.getBoundingClientRect(), sm = el.dataset.smin, em = el.dataset.emin
-        if (sm !== '' && sm != null) out.push({ y: r.top + sy, min: Number(sm) })
-        if (em !== '' && em != null) out.push({ y: r.bottom + sy, min: Number(em) })
-      })
-      const L = live.current
-      const nod = L.isToday ? document.querySelector('[data-now-nodule]') : null
-      if (nod) {
-        const r = nod.getBoundingClientRect()
-        out.push({ y: r.top + r.height / 2 + sy, min: (L.nowMs - L.dayStartMs) / 60000 })
-      }
-      return out
+      const rr = railRef.current?.getBoundingClientRect()
+      if (!rr || !rr.height) return []
+      const map = live.current.timeMap
+      return (map.length >= 2 ? map : [
+        { min: DAY_START * 60, frac: 0 }, { min: DAY_END * 60, frac: 1 }
+      ]).map(a => ({ y: rr.height * a.frac, min: a.min }))
     }
     const nowMin = () => { const L = live.current; return L.isToday ? (Date.now() - L.dayStartMs) / 60000 : 24 * 60 }
-    const minAt = (clientY) => {
-      const m = st && st.anchors.length ? minsAtY(st.anchors, clientY + window.scrollY) : null
-      return m == null ? null : snapMins(Math.min(m, nowMin()))
+    const rawAt = (anchors, clientY) => {
+      const rr = railRef.current?.getBoundingClientRect()
+      if (!rr || !anchors.length) return null
+      const y = clientY - rr.top
+      if (y < anchors[0].y) return anchors[0].min
+      // Several times can share an exact height (e.g. 6am and the first
+      // task's 8am start). Use the LAST one before the next visible span:
+      // skipping it would incorrectly stretch 6am across that first task.
+      for (let i = 1; i < anchors.length; i++) {
+        const p = anchors[i - 1], q = anchors[i]
+        if (y < q.y && q.y > p.y)
+          return p.min + (q.min - p.min) * (y - p.y) / (q.y - p.y)
+      }
+      return anchors.at(-1).min
+    }
+    const minAt = (clientY, exact = false) => {
+      const m = rawAt(st?.anchors || [], clientY)
+      if (m == null) return null
+      const bounded = Math.max(0, Math.min(1439, Math.floor(nowMin()), m))
+      return exact ? Math.min(Math.floor(nowMin()), Math.round(bounded)) : Math.min(Math.floor(nowMin()), snapMins(bounded))
     }
     const clear = () => {
       if (st) clearTimeout(st.timer)
@@ -411,13 +423,17 @@ export default function DayRail({
       if (x < 0 || x > ZONE) return
       const t = e.target
       if (t && t.closest && t.closest('button, a, input, textarea, select, label, [role="button"], [data-task-span], .rail-sheet, .rail-blob')) return
+      const rr = railRef.current?.getBoundingClientRect()
+      if (!rr || e.clientY < rr.top + (live.current.timeMap[0]?.frac || 0) * rr.height || e.clientY > rr.bottom) return
+      // Only the line (not the surrounding empty gutter) accepts a quick tap.
+      const tap = !!t?.closest?.('.rail-record-line') || (Math.abs(x - 78) <= 8 && !t?.closest?.('[data-time-span]'))
       clear()
-      st = { id: e.pointerId, x: e.clientX, y: e.clientY, active: false, anchors: [] }
+      st = { id: e.pointerId, x: e.clientX, y: e.clientY, active: false, anchors: anchorsNow(), tap }
       root.classList.add('line-holding')
       st.timer = setTimeout(() => {
         if (!st) return
         st.anchors = anchorsNow()
-        const raw = st.anchors.length ? minsAtY(st.anchors, st.y + window.scrollY) : null
+        const raw = rawAt(st.anchors, st.y)
         // On today, a press below "now" is in the future: let it go.
         if (raw == null || raw > nowMin() + 2) { clear(); return }
         st.active = true
@@ -439,7 +455,17 @@ export default function DayRail({
     }
     const up = (e) => {
       if (!st || e.pointerId !== st.id) return
-      if (!st.active) { clear(); return }
+      if (!st.active) {
+        const raw = rawAt(st.anchors, st.y)
+        const m = st.tap && raw != null && raw <= nowMin() ? minAt(st.y, true) : null
+        clear()
+        if (m == null) return
+        swallowClick()
+        setMenu(false); setMoodDetail(null)
+        setPreset({ start: minsToHHMM(m), end: '' })
+        setSheet('mood')
+        return
+      }
       const a = minAt(st.y), b = minAt(e.clientY)
       clear()
       if (a == null) return
@@ -768,6 +794,10 @@ export default function DayRail({
   return (
     <>
       <div className="day-rail" ref={railRef}>
+      {/* Blank wellness time has a dashed line. Existing recorded spans and
+          markers paint over it, keeping their end/detail actions. */}
+      <div className="rail-record-line" data-testid="rail-record-line" aria-hidden="true"
+        style={{ top: `${(timeMap[0]?.frac || 0) * 100}%` }} />
       {/* Status-effect trails (behind everything; run down to the blob). */}
       {todayEpisodes.map(e => {
         // Placed through the timeline map, so a running trail's foot meets the
