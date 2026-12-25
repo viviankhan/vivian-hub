@@ -57,6 +57,8 @@ try {
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('vivian_study_times')||'{}')['2026-12-14']?.length===1)
   const first=(await entries())[0]
   assert.deepEqual([first.start,first.end,first.mins],['10:00','10:40',20])
+  // On purpose, a second later: sooner counts as a double tap and is ignored.
+  await page.clock.fastForward(1000)
   await page.getByRole('button',{name:'Open Practice reading again',exact:true}).tap()
   await page.clock.fastForward(2*60000)
   await done.tap()
