@@ -7,6 +7,8 @@ const EDIT_LOG = [
     date: '2026-12-25',
     summary: 'Your profile works out how you’d like to see it',
     changes: [
+      'Every long page and list now has the same small jump button on the right edge, where your thumb is. Stop after scrolling up and it takes you to the top, then back to where you were. On Today, scroll down and it takes you to now. It moves over when a button is already there. Each page also stays where you left it.',
+      'With the layers open, the white strip over your day is gone. You can see your tasks and tick them; the sidebar itself is the same.',
       'The layers sidebar has its white background back, in front of your day. Cards no longer stick out over it.',
       'The blob is just buttons now: mood, sleep and food, all in your theme’s color. The speech bubble, quote, streak and clocks are gone. To log for another time, hold beside the timeline at that time, or open the day and tap the blob there.',
       'Logging a mood or a symptom is one tap now. Tap a face and it’s saved, with Undo. “Add details” opens the rest, for the same entry.',

@@ -6,6 +6,7 @@ import { occurrenceOnlyMovedTime } from '../lib/occurrenceEdit.js'
 import { sleepBandRecord, sleepBandWindow } from '../lib/sleep.js'
 import { currentOpenTimer, finishOpenTimer } from '../lib/openEndedTask.js'
 import { Fragment, useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react'
+import { useJumpPage } from './JumpControl.jsx'
 import { createPortal } from 'react-dom'
 import { recurringOccurrencesForDate, taskSegments, occKey, splitTimePrefix } from '../lib/occurrences.js'
 import { seriesTasksForAssistant, seriesActionEffect, parseOccTaskId } from '../lib/assistantSeries.js'
@@ -1562,53 +1563,6 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
   const sendingCutToInbox = useRef(new Set())
   const [nowJump, setNowJump] = useState(0)
   const pendingNowJump = useRef(false)
-  const [scrollShortcut, setScrollShortcut] = useState(null)
-  const shortcutFocused = useRef(false)
-  const shortcutIdle = useRef(null)
-  const moreButton = useRef(null)
-  const ignoreScrollUntil = useRef(0)
-  const hideShortcutSoon = () => {
-    clearTimeout(shortcutIdle.current)
-    shortcutIdle.current = setTimeout(() => {
-      if (!shortcutFocused.current) setScrollShortcut(null)
-    }, 1500)
-  }
-  const beginShortcutScroll = () => {
-    ignoreScrollUntil.current = performance.now() + 600
-    if (shortcutFocused.current) moreButton.current?.focus({ preventScroll:true })
-    setScrollShortcut(null)
-  }
-  useEffect(() => {
-    // Clamp iOS rubber-band positions so bouncing at either edge never
-    // masquerades as a change of direction.
-    const position = () => Math.max(0, Math.min(window.scrollY,
-      (document.scrollingElement?.scrollHeight ?? 0) - window.innerHeight))
-    let previous = position(), travel = 0
-    const reset = () => { previous = position(); travel = 0 }
-    const onScroll = () => {
-      const y = position(), delta = y - previous
-      previous = y
-      if (!delta) return
-      if (performance.now() < ignoreScrollUntil.current) {
-        ignoreScrollUntil.current = performance.now() + 160
-        travel = 0
-        return
-      }
-      if (shortcutFocused.current) return
-      travel = delta * travel < 0 ? delta : travel + delta
-      if (Math.abs(travel) < 12) return
-      setScrollShortcut(travel > 0 ? 'now' : 'top')
-      travel = 0
-      hideShortcutSoon()
-    }
-    window.addEventListener('scroll', onScroll, { passive:true })
-    window.addEventListener('resize', reset, { passive:true })
-    return () => {
-      window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', reset)
-      clearTimeout(shortcutIdle.current)
-    }
-  }, [])
   const scrollBehavior = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
   useEffect(() => {
     if (!pendingNowJump.current || viewDate !== today) return
@@ -1623,11 +1577,11 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
     return () => cancelAnimationFrame(frame)
   }, [nowJump, viewDate, today])
   const jumpToNow = () => {
-    beginShortcutScroll()
     pendingNowJump.current = true
     setViewDate(today)
     setNowJump(n => n + 1)
   }
+  useJumpPage({ view: viewDate, now: jumpToNow })
   // Set when we arrive here from another view (holding a task on the Calendar):
   // the id of the task to reveal on the timeline, plus a nonce so landing on the
   // same task twice re-runs the reveal.
@@ -6351,31 +6305,13 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
           and food is the blob's. It carries the assistant's badge while folded. */}
       {fabOpen && <div onClick={()=>setFabOpen(false)} style={{ position:'fixed', inset:0, zIndex:99 }} />}
       <div className={`today-fab-menu${fabOpen ? ' open' : ''}`}>
-        <button ref={moreButton} onClick={()=>{ setScrollShortcut(null); setFabOpen(v=>!v) }} className={`today-fab-more${!fabOpen && workingCount(queueItems) ? ' working' : ''}`}
+        <button onClick={()=>setFabOpen(v=>!v)} className={`today-fab-more${!fabOpen && workingCount(queueItems) ? ' working' : ''}`}
           title="More" aria-label={fabOpen ? 'Close' : 'More Timeline actions'} aria-expanded={fabOpen} data-testid="fab-more">
           <span style={{ display:'block', transform: fabOpen ? 'rotate(45deg)' : 'none', transition:'transform .15s', fontSize:20, lineHeight:1 }}>{fabOpen ? '+' : '⋯'}</span>
           {!fabOpen && aiScheduleAvailable && readyCount(queueItems) > 0 && (
             <span data-testid="assistant-badge" className={unseenCount(queueItems) ? 'aq-badge new' : 'aq-badge'}>{readyCount(queueItems)}</span>
           )}
         </button>
-        {!fabOpen && scrollShortcut && <button type="button" className="today-scroll-shortcut"
-          aria-label={scrollShortcut === 'now' ? 'Jump to now' : 'Scroll to top'}
-          title={scrollShortcut === 'now' ? 'Jump to now' : 'Scroll to top'}
-          onFocus={e=>{ shortcutFocused.current = e.currentTarget.matches(':focus-visible') }}
-          onBlur={()=>{ shortcutFocused.current = false; hideShortcutSoon() }}
-          onClick={()=>{
-            if (scrollShortcut === 'now') jumpToNow()
-            else {
-              beginShortcutScroll()
-              window.scrollTo({ top:0, behavior:scrollBehavior() })
-            }
-          }}>
-          <span aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none"
-            stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            {scrollShortcut === 'now' ? <><circle cx="10" cy="10" r="6.5"/><path d="M10 6.5V10l2.5 1.5"/></>
-              : <path d="M5 10l5-5 5 5M10 5v10"/>}
-          </svg></span>
-        </button>}
         {fabOpen && (<>
           <button onClick={()=>{ setFabOpen(false); setJournalOpen(true) }} className="today-fab-item" title="Thought journal" aria-label="Thought journal"
             style={{ background:'linear-gradient(135deg,#F3D9A4,#E9C7D6)' }}><InlineIcon id="thought" size={18} />Thought journal</button>

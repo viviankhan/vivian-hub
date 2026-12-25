@@ -145,6 +145,7 @@ import { hydratePrefs, pushPrefs, reconcileBackgroundImages, pushBackgroundImage
 import { RECURRING_FILTER_EVENT } from './lib/viewFilter.js'
 import SeasonalEffects from './components/SeasonalEffects.jsx'
 import ScreenGuard from './components/ScreenGuard.jsx'
+import JumpControl, { openingAnItem } from './components/JumpControl.jsx'
 
 // Build id baked in at build time (see vite.config.js). Shown in Settings so
 // it's obvious on-device which version is actually running after a deploy.
@@ -3147,6 +3148,7 @@ export default function App() {
     if (!go) return
     if (go.settings) { setSettingsFocus(go.focus || null); setSettingsTab(go.settings); setSettingsOpen(true); return }
     setSettingsOpen(false)
+    if (go.mind || go.view) openingAnItem()
     if (go.mind) { try { localStorage.setItem('bloom_insights_open', 'state') } catch {} ; openMindSettings(go.mind); setInsightsNonce(n => n + 1); setTab('informatics'); return }
     if (go.view) { try { localStorage.setItem('bloom_insights_open', go.view) } catch {} ; setInsightsNonce(n => n + 1) }
     if (go.tab) setTab(go.tab)
@@ -3785,7 +3787,7 @@ export default function App() {
           jumpTo={todayJump} onJumpConsumed={() => setTodayJump(null)} openSaved={openSaved} onSavedOpened={() => setOpenSaved(false)}
           onOpenWellness={() => setTab('wellness')} /></ScreenGuard>}
         {tab==='calendar' && <ScreenGuard name="calendar"><Calendar    {...sharedProps} jumpTo={jumpTo} dayBadges={mindWatch.badges} doneDays={mindWatch.doneDays}
-          openInToday={(date, taskId) => { setTodayJump({ date, taskId, nonce: Date.now() }); setTab('today') }} /></ScreenGuard>}
+          openInToday={(date, taskId) => { openingAnItem(); setTodayJump({ date, taskId, nonce: Date.now() }); setTab('today') }} /></ScreenGuard>}
         {tab==='thoughts' && <ScreenGuard name="thoughts"><ThoughtsBoard addCommitment={addCommitment} addRecurringTask={addRecurringTaskFn}
           categories={categories} routines={routines} taskTemplates={taskTemplates} labelModel={labelModel}
           appendLog={appendLog} pushUndo={pushUndo} /></ScreenGuard>}
@@ -3807,7 +3809,7 @@ export default function App() {
           emotionPrefs={wlEmotions} persistEmotionPrefs={persistWlEmotions}
           rules={wlRules} persistRules={persistWlRules}
           log={log} onOpenInsights={() => setTab('informatics')} /></ScreenGuard>}
-        {tab==='informatics' && <ScreenGuard name="informatics"><Informatics key={insightsNonce} stateCard={mindWatch.card} patternAnswers={mindWatch.patternAnswers} openTaskDate={(date, taskId) => { setTodayJump({ date, taskId, nonce: Date.now() }); setTab('today') }} scheduledOn={scheduledOn} placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }} commitments={commitmentsView} recurringTasks={recurringTasksEnriched} completions={completions} log={log} categories={categories} timeLogs={timeLogs} addTimeLog={addTimeLog} deleteTimeLog={deleteTimeLog} wlCheckins={wlCheckins} wlEffects={wlEffects} wlEpisodes={wlEpisodes} placeStops={placeStops} mapStops={mapStops} appUse={appUse} webRows={mindWatch.webRows} plays={mindWatch.plays} genres={mindWatch.genres} nights={mindWatch.nights} songFeels={mindWatch.songFeels} feelChoices={mindWatch.songPrefs?.choices || []} /></ScreenGuard>}
+        {tab==='informatics' && <ScreenGuard name="informatics"><Informatics key={insightsNonce} stateCard={mindWatch.card} patternAnswers={mindWatch.patternAnswers} openTaskDate={(date, taskId) => { openingAnItem(); setTodayJump({ date, taskId, nonce: Date.now() }); setTab('today') }} scheduledOn={scheduledOn} placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }} commitments={commitmentsView} recurringTasks={recurringTasksEnriched} completions={completions} log={log} categories={categories} timeLogs={timeLogs} addTimeLog={addTimeLog} deleteTimeLog={deleteTimeLog} wlCheckins={wlCheckins} wlEffects={wlEffects} wlEpisodes={wlEpisodes} placeStops={placeStops} mapStops={mapStops} appUse={appUse} webRows={mindWatch.webRows} plays={mindWatch.plays} genres={mindWatch.genres} nights={mindWatch.nights} songFeels={mindWatch.songFeels} feelChoices={mindWatch.songPrefs?.choices || []} /></ScreenGuard>}
         {tab==='records' && <ScreenGuard name="records"><Insights
           folders={trackerFolders} people={trackerPeople} entries={trackerEntries}
           addFolder={addTrackerFolder} updateFolder={updateTrackerFolder} deleteFolder={deleteTrackerFolder}
@@ -3818,6 +3820,7 @@ export default function App() {
           addCategory={addCategoryFn} updateLabelMeta={saveLabelMeta} pushUndo={pushUndo} /></ScreenGuard>}
         </SongPrefs.Provider>
       </main>
+      <JumpControl page={tab} />
 
       <SettingsDrawer
         open={settingsOpen} onClose={() => setSettingsOpen(false)} pushUndo={pushUndo}
@@ -3852,7 +3855,7 @@ export default function App() {
         commitments={commitmentsView} events={events} log={log} notes={notes}
         onOpenTab={(t) => setTab(t)}
         onGo={goToPlace}
-        onJump={date => { setTab('calendar'); setJumpTo({ date, nonce: Date.now() }) }} />
+        onJump={date => { openingAnItem(); setTab('calendar'); setJumpTo({ date, nonce: Date.now() }) }} />
 
       <InboxCheer cheer={inboxCheerShown} onDone={() => setInboxCheerShown(null)} />
 

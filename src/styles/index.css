@@ -3008,18 +3008,24 @@ body:has(.check-in-sheet, .rail-overlay > .rail-sheet) .bloom-feedback-stack { t
 .check-in-perspectives button.on { background: var(--forest); color: var(--green-light); }
 .med-check-in { z-index: 710; }
 
-/* Only show navigation inside the existing More menu. Keep touch targets
-   generous without covering the timeline when More is closed. */
-.today-scroll-shortcut {
-  width:44px; height:44px; flex:0 0 44px; margin-bottom:-5px; padding:0;
+/* The one small button for getting around a long page (components/JumpControl.jsx):
+   on the right edge, in reach of a thumb, just above ⋯ and +, the same place on
+   every page. A 44px target, a small disc. */
+.jump-button {
+  position:fixed; right:28px; bottom:136px; z-index:100;
+  width:44px; height:44px; padding:0;
   display:grid; place-items:center; border:0; border-radius:50%;
-  background:none; color:var(--text); cursor:pointer;
+  background:none; color:var(--text); cursor:pointer; animation:jump-in .16s ease-out;
 }
-.today-scroll-shortcut > span {
-  width:28px; height:28px; display:grid; place-items:center; border-radius:50%;
+@keyframes jump-in { from { opacity:0; } }
+.jump-button > span {
+  width:30px; height:30px; display:grid; place-items:center; border-radius:50%;
   background:var(--cream); box-shadow:0 1px 7px rgba(0,0,0,.16);
 }
-.today-scroll-shortcut:focus-visible { outline:2px solid var(--teal); outline-offset:-3px; }
+@media (max-width: 768px) {
+  .jump-button { right:2px; bottom:calc(200px + env(safe-area-inset-bottom)); }
+}
+.jump-button:focus-visible { outline:2px solid var(--teal); outline-offset:-3px; }
 
 /* Evidence-first task report on Insights. */
 .task-patterns { padding: 17px 18px; }

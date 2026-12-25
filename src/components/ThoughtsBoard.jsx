@@ -8,6 +8,7 @@
 // notes placed inside it.
 import { freeSpot } from '../lib/boardSpot.js'
 import { useState, useEffect, useRef } from 'react'
+import { useJumpPage } from './JumpControl.jsx'
 import { InlineIcon } from './IconPicker.jsx'
 import { getThoughts, setThoughts, getLogEntries, getThoughtFolders, setThoughtFolders } from '../lib/storage.js'
 import { setItemReminders } from '../lib/notifications.js'
@@ -201,6 +202,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
   // gone the note is simply back on the board.
   const folderOf = (t) => (t.folderId && folders.find(f => f.id === t.folderId)) || null
   const openFolder = folders.find(f => f.id === openId) || null
+  useJumpPage({ sub: openFolder?.id || '', view })
   const countIn = (fid) => thoughts.filter(t => t.folderId === fid).length
 
   // ── Drag a sticky note or a folder around the board ──────────
