@@ -122,7 +122,8 @@ await page.clock.runFor(12 * 60 * 1000)
 await page.locator('[data-testid="focus-step-check"][aria-checked="false"]').first().click(); await page.waitForTimeout(300)
 if (SHOTS) await page.screenshot({ path: SHOTS + '/focus-mid.png' })
 for (let i = 0; i < 2; i++) { await page.clock.runFor(20 * 1000); await page.locator('[data-testid="focus-step-check"][aria-checked="false"]').first().click(); await page.waitForTimeout(300) }
-ok('all done', await page.getByTestId('focus-current-name').innerText() === 'Routine complete')
+// Floss and Brush, inside Brush teeth, were never ticked: finished, not complete.
+ok('every step ticked but the two inside: Routine finished, 5 of 7', await page.getByTestId('focus-current-name').innerText() === 'Routine finished' && await page.getByTestId('focus-parent-label').innerText() === '5 of 7 steps ticked', await page.getByTestId('focus-top').innerText())
 done = await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_completions') || '{}'))
 ok('the last step ticks the task', done['2026-12-09_r-rise'] === true, JSON.stringify(done))
 if (SHOTS) await page.screenshot({ path: SHOTS + '/focus-done.png' })
