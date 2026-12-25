@@ -36,7 +36,7 @@ const base = { today: TODAY, now, checkins: [], entries: [], journal: [], episod
   const s = S.study({ ...base, checkins, data: { foodLog, checkins, episodes: [] } })
   const t = s.theories.find(x => x.driver === 'meal:lunch' && x.outcome === 'energy')
   ok('lunch recorded or not is compared with energy', t && t.gap > 1.5, JSON.stringify(s.theories.map(x => x.id)))
-  ok('without calling the other days a missed lunch', /When you used Bloom and no lunch was recorded,/.test(t?.text || '') && !/skipp|missed/.test(t?.text || ''), t?.text)
+  ok('without calling the other days a missed lunch', /on days you used Bloom and didn’t record lunch\./.test(t?.text || '') && !/skipp|missed/.test(t?.text || ''), t?.text)
 }
 {
   // The phone goes quiet at midnight and wakes at 5 or 9; a third day has no evening record.
@@ -47,7 +47,7 @@ const base = { today: TODAY, now, checkins: [], entries: [], journal: [], episod
   ok('a night’s quiet stretch is measured across midnight', Math.abs(table.find(r => r.date === key(2)).quiet - 541) < 2, table.find(r => r.date === key(2)).quiet)
   ok('and unknown when the evening before wasn’t recorded', table.find(r => r.date === key(6)).quiet === null, table.find(r => r.date === key(6)).quiet)
   const t = S.findTheories(table, { today: TODAY }).find(x => x.driver === 'quiet' && x.outcome === 'mood')
-  ok('a longer one is compared with that day’s mood', !!t && /your phone was quiet overnight for more than/.test(S.theoryText(t)) && !/sleep|slept/i.test(S.theoryText(t)), t && S.theoryText(t))
+  ok('a longer one is compared with that day’s mood', !!t && /your phone had been quiet overnight for more than/.test(S.theoryText(t)) && !/sleep|slept/i.test(S.theoryText(t)), t && S.theoryText(t))
 }
 {
   // A lower mood comes the day before a day with less logged.
@@ -55,7 +55,7 @@ const base = { today: TODAY, now, checkins: [], entries: [], journal: [], episod
   for (let i = 60; i >= 1; i--) { const low = (i * 3) % 7 < 3; checkins.push({ id: 'c' + i, ts: new Date(at(i, 12)).toISOString(), mood: low ? 2 : 4 }); for (let n = 0; n < (low ? 2 : 6); n++) entries.push({ date: key(i - 1), title: 'Laundry', mins: 10 }) }
   const table = S.dayTable({ ...base, checkins, entries }), found = S.findTheories(table, { today: TODAY })
   const t = found.find(x => x.driver === 'mood' && x.outcome === 'done')
-  ok('a mood can come first', t?.lag === 1 && /On the day after your logged mood averaged above .+, you logged or ticked off an average of 6\.0 things\./.test(S.theoryText(t)), JSON.stringify(found.map(x => x.id)))
+  ok('a mood can come first', t?.lag === 1 && /The day after you rated your mood above .+, you finished or logged 6 things on average/.test(S.theoryText(t)), JSON.stringify(found.map(x => x.id)))
   ok('a day with nothing logged is unknown, not zero', S.dayTable({ ...base, checkins }).every(r => r.done === null))
   ok('the kind of thing logged is never set against how much was logged', !found.some(x => /^(did:|moved|people|wrote|meal:)/.test(x.driver) && x.outcome === 'done'))
 }

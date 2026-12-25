@@ -139,7 +139,7 @@ export default function YouCard({ profile, told, onTell, fb, mark, texts, checki
   return (
     <section ref={box} className={'you-card you-who form-' + taste.form} data-testid="you-who" data-form={taste.form} aria-labelledby="you-who-title">
       <div className="you-who-head">
-        <h3 id="you-who-title">Bloom’s picture of you</h3>
+        <h3 id="you-who-title">What I’m learning about you</h3>
         <select aria-label="View as" data-testid="who-form" value={FORMS.includes(told.form) ? told.form : 'auto'} onChange={e => choose(e.target.value)}>
           <option value="auto">Let Bloom adapt</option>
           {FORMS.map(f => <option key={f} value={f}>{FORM_NAMES[f]}</option>)}
@@ -148,7 +148,7 @@ export default function YouCard({ profile, told, onTell, fb, mark, texts, checki
       {taste.type === 'lead' && <div data-testid="who-type">{type}</div>}
       {sections.slice(0, 2).map(part)}
       <details className="you-part you-more" data-testid="who-more">
-        <summary><span className="you-part-name">Explore your profile</span></summary>
+        <summary><span className="you-part-name">More about you</span></summary>
         {sections.slice(2).map(part)}
         {taste.type === 'fold' && <details ref={typeRow} className="you-part" data-testid="who-type" onToggle={e => { if (e.currentTarget.open) opened('type') }}>
           <summary><span className="you-part-name">Personality type (optional)</span><span className="you-part-first">Explore if you’re interested</span></summary>
@@ -156,8 +156,8 @@ export default function YouCard({ profile, told, onTell, fb, mark, texts, checki
         </details>}
         {taste.type === 'off' && <p className="you-quiet">Personality type is tucked away. <button type="button" className="you-not" data-testid="type-back" onClick={() => onTell({ ...told, type: 'lead' })}>Show personality type</button></p>}
         <details className="you-part" data-testid="who-why">
-          <summary><span className="you-part-name">Why this view?</span></summary>
-          <p className="you-quiet">{taste.formWhy} You can change it any time. The profile is from the last 60 days, worked out on this device.</p>
+          <summary><span className="you-part-name">Why I’ve shown it this way</span></summary>
+          <p className="you-quiet">{taste.formWhy} This is from your last 60 days, worked out on this device.</p>
         </details>
       </details>
     </section>

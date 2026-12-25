@@ -89,7 +89,7 @@ ok('beside the mood logged on them', /Logged mood averaged 2 of 5 on \d+ of thos
 ok('and how many plays have a genre', /known for 132 of 132 plays/.test(said), said)
 await cur.scrollIntoViewIfNeeded(); await shot(page, 'currents')
 const you = await page.getByTestId('study').evaluate(e => { e.querySelectorAll('details').forEach(d => { d.open = true }); return e.innerText })
-ok('the pattern is one being checked, not a claim', /music tagged “shoegaze” was recorded, your logged mood averaged 2\.0 of 5/.test(you) && !/can’t compare genres/.test(you), you.slice(0, 600))
+ok('the pattern is one being checked, not a claim', /Shoegaze tends to show up on your lower-mood days\./i.test(you) && /shoegaze showed up in your music, you rated your mood 2\/5/.test(you) && !/can’t compare genres/.test(you), you.slice(0, 600))
 ok('nothing runs off the side', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
 
 console.log('— food on Mind & body —')

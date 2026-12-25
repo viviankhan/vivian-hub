@@ -14,7 +14,8 @@ ok('used, so it stays', T({ seen: days(9, 'short', { body: 1 }) }).form === 'sho
 ok('viewed four days, never used: the next', T({ seen: days(4, 'short') }).form === 'pictures' && T({ seen: days(3, 'short') }).form === 'short')
 ok('a glance under three seconds is not a view', T({ seen: days(9, 'short', {}, 1) }).form === 'short')
 const all = { ...days(2, 'short', { body: 1 }), ...days(4, 'short', {}, 5, 3), ...days(4, 'pictures', {}, 5, 9), ...days(4, 'words', {}, 5, 13) }
-ok('each had a turn: the one used most per view', T({ seen: all }).form === 'short' && /on 2 of 6 days/.test(T({ seen: all }).formWhy), T({ seen: all }))
+ok('each had a turn: the one used most per view', T({ seen: all }).form === 'short' && /on 2 of the 6 days/.test(T({ seen: all }).formWhy), T({ seen: all }))
+ok('a tie keeps the first view and claims nothing', (() => { const t = T({ seen: { ...days(1, 'short', { body: 1 }), ...days(3, 'short', {}, 5, 2), ...days(1, 'pictures', { body: 1 }, 5, 5), ...days(3, 'pictures', {}, 5, 6), ...days(1, 'words', { body: 1 }, 5, 9), ...days(3, 'words', {}, 5, 10) } }); return t.form === 'short' && /None of them stood out/.test(t.formWhy) })())
 ok('none used at all: it settles instead of cycling', T({ seen: { ...days(4, 'short'), ...days(4, 'pictures', {}, 5, 5), ...days(4, 'words', {}, 5, 9) } }).form === 'short')
 const both = noteSeen(noteSeen({}, '2026-12-01', { form: 'short', seconds: 60, open: ['body'] }), '2026-12-01', { form: 'pictures', seconds: 2 })
 ok('time and opens stay with the form that had them', both['2026-12-01'].forms.short.s === 60 && both['2026-12-01'].forms.short.o.body === 1 && both['2026-12-01'].forms.pictures.s === 2 && !both['2026-12-01'].forms.pictures.o.body, both)

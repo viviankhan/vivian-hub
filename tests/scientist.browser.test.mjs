@@ -72,16 +72,16 @@ const saved = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('vivian_st
 
 const page = await start(390, 844)
 const lead = page.getByTestId('portrait-lead')
-ok('one lead, titled as something still being checked', await lead.count() === 1 && /A pattern being checked/.test(await lead.innerText()) && /you logged exercise, your logged mood averaged 5\.0 of 5/.test(await lead.innerText()), await lead.innerText())
-ok('it says this doesn’t show a cause', /doesn’t show that one causes the other/.test(await lead.innerText()))
+ok('one lead, with what was noticed as the headline', await lead.count() === 1 && /Your mood tends to be better on days you log exercise\./.test(await lead.locator('h2').innerText()) && /you logged exercise, you rated your mood 5\/5 on average, compared with 3\/5 on other days/.test(await lead.innerText()), await lead.innerText())
+ok('no lab talk (Vivian, Dec 25)', !/pattern being checked|comparable|causes the other|study began/i.test(await lead.evaluate(e => { const c = e.cloneNode(true); c.querySelectorAll('details').forEach(d => d.remove()); return c.textContent })))
 ok('one question box on the page', await page.locator('.in-wrap input:visible').count() === 1)
 await shot(page, 'you-390-top', false)
 const first = await saved(page), leadId = Object.values(first.theories || {}).find(t => t.driver === 'moved' && t.outcome === 'mood')?.id
 ok('the pattern is kept, with predictions beside it', first.theories?.[leadId]?.foundOn === '2026-12-19' && !!first.predictions, JSON.stringify(first).slice(0, 300))
-await lead.getByText('Evidence', { exact: true }).click()
+await lead.getByText('See the days', { exact: true }).click()
 const ev = await lead.innerText()
-ok('its evidence opens to dates, counts, timing, exceptions, alternatives, source and check', /When it was written down, Dec 19/.test(ev) && /Later check/.test(ev) && /\d+ of \d+ days from/.test(ev) && /same day/.test(ev) && /Nov \d+.*Dec \d+/.test(ev) && /went the other way/i.test(ev) && /Could also explain it/i.test(ev) && /logged by you/i.test(ev) && /at least 4 days with it recorded and 4 without/.test(ev), ev)
-ok('the lead’s pattern isn’t repeated in the list', !(await page.getByTestId('portrait-theories').locator('p').allTextContents()).some(t => /your logged mood averaged 5\.0/.test(t)))
+ok('its evidence opens to dates, counts, timing, exceptions, alternatives, source and check', /I first noticed this on Dec 19/.test(ev) && /I’ll look again/.test(ev) && /\d+ of \d+ days, Nov/.test(ev) && /I don’t know whether one caused the other/.test(ev) && /Nov \d+.*Dec \d+/.test(ev) && /didn’t fit/i.test(ev) && /What else was going on/i.test(ev) && /logged by you/i.test(ev) && /4 newer days with it and 4 without/.test(ev), ev)
+ok('the lead’s pattern isn’t repeated in the list', !(await page.getByTestId('portrait-theories').locator('p').allTextContents()).some(t => /you rated your mood 5\/5/.test(t)))
 const drawn = await page.getByTestId('you-waves').evaluate(e => ({ pts: e.querySelectorAll('.mood circle').length, parts: e.querySelectorAll('.mood path').length }))
 ok('the wave has one point for each logged mood and breaks at missing days', drawn.pts === 24 && drawn.parts === 3, JSON.stringify(drawn))
 const clouds = page.getByTestId('you-clouds')
@@ -96,15 +96,15 @@ ok('and open with a tap', await quote.isVisible())
 await said.getByRole('button', { name: /Not me/ }).first().click(); await page.waitForTimeout(300)
 ok('“Not me” hides a line', await page.getByTestId('portrait-said').count() === 0)
 await lead.getByRole('button', { name: 'Not me' }).click(); await page.waitForTimeout(400)
-ok('“Not me” on the lead moves on to something else', !/your logged mood averaged 5\.0/.test(await lead.innerText()), await lead.innerText())
+ok('“Not me” on the lead moves on to something else', !/you rated your mood 5\/5/.test(await lead.innerText()), await lead.innerText())
 await openYou(page)
 const after = await saved(page)
 ok('patterns are unchanged by a mark and a reload; the marks are kept', JSON.stringify(after.theories) === JSON.stringify(first.theories) && Object.values(after.feedback || {}).filter(v => v === 'no').length === 2, JSON.stringify(after.feedback))
-ok('still hidden after the reload, and still one lead', !/your logged mood averaged 5\.0/.test(await lead.innerText()) && await lead.count() === 1)
+ok('still hidden after the reload, and still one lead', !/you rated your mood 5\/5/.test(await lead.innerText()) && await lead.count() === 1)
 const hidden = await open(page, 'portrait-hidden')
-ok('hidden things are listed', /your logged mood averaged 5\.0/.test(await hidden.innerText()) && /I want more freedom/.test(await hidden.innerText()))
+ok('hidden things are listed', /mood tends to be better on days you log exercise/i.test(await hidden.innerText()) && /I want more freedom/.test(await hidden.innerText()))
 await hidden.getByRole('button', { name: 'Put back' }).first().click(); await page.waitForTimeout(400)
-ok('and can be put back', /your logged mood averaged 5\.0/.test(await lead.innerText()))
+ok('and can be put back', /you rated your mood 5\/5/.test(await lead.innerText()))
 // One box answers both kinds of question.
 const ask = async (q) => { await page.getByTestId('study-ask-input').fill(q); await page.getByTestId('study-ask-go').click(); await page.waitForTimeout(400) }
 await ask('How many hours did I spend on climbing?')
@@ -151,19 +151,19 @@ await Promise.all([[320, 640], [390, 844], [430, 932]].map(async ([w, h]) => {
   for (const [name, extra] of Object.entries(leads)) {
     const p = await start(w, h, extra), l = p.getByTestId('portrait-lead'), t = await l.innerText()
     const gap = await p.evaluate(() => Math.round(document.querySelector('.bottom-nav').getBoundingClientRect().top - document.querySelector('[data-testid="study-ask-input"]').getBoundingClientRect().bottom))
-    const title = { held: /A pattern that repeated in later records/, legacy: /A pattern that repeated in later records/, joined: /A recent change worth watching/, long: /A pattern being checked/ }[name]
+    const title = { held: /This keeps showing up\s+Your mood tends to be better on days you log exercise/, legacy: /This keeps showing up\s+Your mood tends to be better/, joined: /You’ve been on your phone more this week/, long: /The day after you log something about .+, your mood tends to be better/ }[name]
     ok(`${w}px, ${name} lead: right title, and the question box is on the first screen (${gap}px to spare)`, title.test(t) && gap >= 0, t)
     await shot(p, `lead-${w}-${name}`, false)
-    await l.getByText('Evidence', { exact: true }).click()
+    await l.getByText('See the days', { exact: true }).click()
     const cut = await l.locator('.you-say').evaluate(e => e.scrollHeight > e.clientHeight + 1), e = await l.innerText()
     ok(`${w}px, ${name} lead: opening Evidence shows the whole sentence`, !cut)
     if (w === 320) {
       if (name === 'held') {
         const kept = Object.values((await saved(p)).theories).find(x => x.driver === 'moved' && x.outcome === 'mood')
-        ok('a check made just now is saved with its exact days, and shown apart from the first ones', kept.check.days.withDates.length === kept.check.nWith && /Later check, Dec 20[\s\S]*Dec 2, 5, 8, 14, 17/.test(await p.getByTestId('evidence-check').first().innerText()) && /The exact days weren’t saved then\. It used 7 days/.test(await p.getByTestId('evidence-found').first().innerText()), e)
+        ok('a check made just now is saved with its exact days, and shown apart from the first ones', kept.check.days.withDates.length === kept.check.nWith && /I looked again on Dec 20[\s\S]*Dec 2, 5, 8, 14, 17/.test(await p.getByTestId('evidence-check').first().innerText()) && /I didn’t save the exact days back then\. There were 7 and 13/.test(await p.getByTestId('evidence-found').first().innerText()), e)
       }
-      if (name === 'legacy') ok('an older check says its days weren’t saved', /It used 6 days on the first side and 11 on the second.*Which days weren’t saved/.test(await p.getByTestId('evidence-check').first().innerText()), e)
-      if (name === 'joined') ok('a joined lead opens to the pattern it is about', /your phone recorded more than 3h 20m/.test(e), e)
+      if (name === 'legacy') ok('an older check says its days weren’t saved', /That’s 6 and 11 days, all after .*I didn’t save which ones/.test(await p.getByTestId('evidence-check').first().innerText()), e)
+      if (name === 'joined') ok('a joined lead opens to the pattern it is about', /you had more than 3h 20m of recorded phone time/.test(e), e)
       await shot(p, `lead-320-${name}-open`)
     }
     await p.context().close()
@@ -193,7 +193,7 @@ const f2 = await faint(dark); ok('and all text still reads', f2.length === 0, f2
 ok('nothing in it moves', await dark.getByTestId('study').evaluate(e => e.getAnimations({ subtree: true }).length === 0 && [...e.querySelectorAll('.you-lead, .you-lead *, .you-card, .you-card *')].every(x => getComputedStyle(x).animationName === 'none')))
 // A new account.
 const empty = await start(390, 844, { wellness_checkins: [], wellness_episodes: [], time_logs: [] })
-ok('with nothing recorded it says so plainly', /Not enough comparable days yet/.test(await empty.getByTestId('portrait-lead').innerText()) && await empty.getByTestId('you-days').count() === 0)
+ok('with nothing recorded it says so plainly', /Nothing stands out just yet/.test(await empty.getByTestId('portrait-lead').innerText()) && await empty.getByTestId('you-days').count() === 0)
 await shot(empty, 'you-390-empty', false)
 ok('no errors', errors.length === 0, errors.join('\n'))
 await browser.close(); server.close()

@@ -181,26 +181,29 @@ function covered(spans, from, to) {
 
 // ── 2. Theories ───────────────────────────────────────────────
 // What a day can hold. `cut` ones split at your own middle day. `say` gives
-// the two sides in words; {t} is the cut-off.
+const short = (v) => String(Math.round(v * 10) / 10)
+// in words (ChatGPT's, comms #50); {t} is the cut-off.
+//   did    "On days ___": what was recorded        do  the same, as a habit
+//   other  the days it's compared with, after "on" or "after"
 // `logs` ones come from the same log as how much was logged, so a day you log
 // more would show both: those two are never compared.
 const DRIVERS = [
-  { key: 'bed', cut: true, lags: [1], fmt: clock, yes: 'phone activity ran past {t}', no: 'it ended earlier' },
-  { key: 'phone', cut: true, lags: [1], fmt: dur, yes: 'your phone recorded more than {t} of use', no: 'it recorded less' },
-  { key: 'video', cut: true, lags: [1], fmt: dur, yes: 'your phone recorded more than {t} of video', no: 'it recorded less' },
-  { key: 'quiet', cut: true, lags: [0], fmt: dur, yes: 'your phone was quiet overnight for more than {t}', no: 'it was quiet for less' },
-  { key: 'wake', cut: true, lags: [0], fmt: clock, yes: 'you first used your phone after {t}', no: 'you first used it earlier' },
-  { key: 'work', cut: true, lags: [0, 1], fmt: dur, yes: 'location records put you at work more than {t}', no: 'they put you there less' },
-  { key: 'done', cut: true, lags: [0, 1], fmt: v => `${Math.floor(v)}`, yes: 'you logged or ticked off more than {t} things', no: 'it was that many or fewer' },
-  ...[['mood', 'mood'], ['energy', 'energy']].map(([key, n]) => ({ key, cut: true, lags: [1], fmt: v => v.toFixed(1), yes: `your logged ${n} averaged above {t}`, no: 'it averaged that or lower' })),
-  ...['breakfast', 'lunch'].map(m => ({ key: 'meal:' + m, logs: true, lags: [0, 1], yes: `${m} was recorded`, no: `you used Bloom and no ${m} was recorded` })),
-  { key: 'moved', logs: true, lags: [0, 1], yes: 'you logged exercise', no: 'you logged other things but no exercise' },
-  { key: 'people', logs: true, lags: [0, 1], yes: 'you logged something with someone', no: 'nobody was named in what you logged' },
-  { key: 'wrote', logs: true, lags: [0, 1], yes: 'you wrote in your thought journal', no: 'no entry was logged' },
-  { key: 'dose', logs: true, lags: [0, 1], yes: 'a dose was marked skipped', no: 'none was' },
-  ...THEMES.filter(t => !['people', 'body'].includes(t.id)).map(t => ({ key: 'did:' + t.id, logs: true, lags: [0, 1], yes: `something you logged matched “${t.name.toLowerCase()}”`, no: 'other things were logged but none matched' })),
+  { key: 'bed', cut: true, lags: [1], fmt: clock, did: 'your phone was in use past {t}', do: 'your phone stays in use past {t}', other: 'nights it stopped earlier' },
+  { key: 'phone', cut: true, lags: [1], fmt: dur, did: 'you had more than {t} of recorded phone time', do: 'you have more than {t} of phone time', other: 'days with less' },
+  { key: 'video', cut: true, lags: [1], fmt: dur, did: 'you had more than {t} of recorded video', do: 'you watch more than {t} of video', other: 'days with less' },
+  { key: 'quiet', cut: true, lags: [0], fmt: dur, did: 'your phone had been quiet overnight for more than {t}', do: 'your phone has been quiet overnight for more than {t}', other: 'days after shorter stretches' },
+  { key: 'wake', cut: true, lags: [0], fmt: clock, did: 'your first recorded phone use was after {t}', do: 'your first phone use is after {t}', other: 'days it was earlier' },
+  { key: 'work', cut: true, lags: [0, 1], fmt: dur, did: 'your phone was at work for more than {t}', do: 'your phone is at work for more than {t}', other: 'days it was there less' },
+  { key: 'done', cut: true, lags: [0, 1], fmt: v => `${Math.floor(v)}`, did: 'you finished or logged more than {t} things', do: 'you finish or log more than {t} things', other: 'days with {t} or fewer' },
+  ...['mood', 'energy'].map(key => ({ key, cut: true, lags: [1], fmt: v => short(v), did: `you rated your ${key} above {t}/5`, do: `you rate your ${key} above {t}/5`, other: 'days you rated it {t}/5 or lower' })),
+  ...['breakfast', 'lunch'].map(m => ({ key: 'meal:' + m, logs: true, lags: [0, 1], did: `you recorded ${m}`, do: `you record ${m}`, other: `days you used Bloom and didn’t record ${m}` })),
+  { key: 'moved', logs: true, lags: [0, 1], did: 'you logged exercise', do: 'you log exercise', other: 'other days you logged something' },
+  { key: 'people', logs: true, lags: [0, 1], did: 'you logged something with someone', do: 'you log something with someone', other: 'other days you logged something' },
+  { key: 'wrote', logs: true, lags: [0, 1], did: 'you wrote in your thought journal', do: 'you write in your thought journal', other: 'days with no entry' },
+  { key: 'dose', logs: true, lags: [0, 1], did: 'you marked a dose skipped', do: 'you mark a dose skipped', other: 'days you didn’t' },
+  ...THEMES.filter(t => !['people', 'body'].includes(t.id)).map(t => ({ key: 'did:' + t.id, logs: true, lags: [0, 1], did: `you logged something about “${t.name.toLowerCase()}”`, do: `you log something about “${t.name.toLowerCase()}”`, other: 'other days you logged something' })),
 ]
-const genreDriver = (key) => ({ key, lags: [0, 1], yes: `music tagged “${key.slice(6)}” was recorded`, no: 'other music was recorded, but none tagged that' })
+const genreDriver = (key) => ({ key, lags: [0, 1], did: `${key.slice(6)} showed up in your music`, do: `${key.slice(6)} shows up in your music`, other: 'days with other music' })
 const driversOf = (table) => [...DRIVERS, ...(table.genres || []).map(g => genreDriver('genre:' + g))]
 const driverOf = (key) => (String(key).startsWith('genre:') ? genreDriver(key) : DRIVERS.find(d => d.key === key))
 // Does the day come first, and then the music? A genre is also looked at as
@@ -278,12 +281,32 @@ export function findTheories(table, { today, skip = {} } = {}) {
   return Object.assign(kept.filter(t => { const k = t.driver + '>' + t.outcome; if (seen.has(k)) return false; seen.add(k); return true }), { tried: tried.length })
 }
 
-const amount = (key, v) => (key === 'mood' || key === 'body' ? `${v.toFixed(1)} of 5` : key === 'energy' ? `${v.toFixed(1)} of 5` : key === 'phone' ? dur(v) : key === 'done' ? `${v.toFixed(1)} things` : `${Math.round(v * 100)}% of days with ${key.startsWith('genre:') ? 'enough music recorded' : 'a check-in'}`)
-const outcomeName = (key, names = {}) => (key === 'mood' ? 'your logged mood averaged' : key === 'energy' ? 'your logged energy averaged' : key === 'body' ? 'how you rated your body averaged' : key === 'phone' ? 'your recorded phone time averaged' : key === 'done' ? 'you logged or ticked off an average of' : key.startsWith('genre:') ? `music tagged “${key.slice(6)}” was recorded on` : `you tagged ${names[key] || 'that'} on`)
-export function theoryText(t, g = t, names = {}) {
-  const d = driverOf(t.driver), side = (s) => s.replace('{t}', d.fmt ? d.fmt(t.cut) : '')
-  const name = t.outcomeName || names[t.outcome]
-  return `On ${t.lag ? 'the day after' : 'days when'} ${side(d.yes)}, ${outcomeName(t.outcome, { [t.outcome]: name })} ${amount(t.outcome, g.with)}. When ${side(d.no)}, ${amount(t.outcome, g.without)}.`
+const pct0 = (v) => `${Math.round(v * 100)}%`
+// Each outcome: how it tends to go (head), and the two numbers (say).
+function outcomeWords(key, name) {
+  if (key === 'mood') return { up: 'your mood tends to be better', down: 'your mood tends to be lower', say: (a) => `you rated your mood ${short(a)}/5 on average`, vs: (b) => `${short(b)}/5` }
+  if (key === 'energy') return { up: 'your energy tends to be higher', down: 'your energy tends to be lower', say: (a) => `you rated your energy ${short(a)}/5 on average`, vs: (b) => `${short(b)}/5` }
+  if (key === 'body') return { up: 'your body tends to feel better', down: 'your body tends to feel worse', say: (a) => `you rated how your body felt ${short(a)}/5 on average`, vs: (b) => `${short(b)}/5` }
+  if (key === 'phone') return { up: 'your phone time tends to be longer', down: 'your phone time tends to be shorter', say: (a) => `your recorded phone time averaged ${dur(a)}`, vs: (b) => dur(b) }
+  if (key === 'done') return { up: 'you tend to finish or log more', down: 'you tend to finish or log less', say: (a) => `you finished or logged ${short(a)} things on average`, vs: (b) => short(b) }
+  if (key.startsWith('genre:')) { const g = key.slice(6); return { up: `${g} tends to show up more in your music`, down: `${g} tends to show up less in your music`, say: (a) => `${g} showed up on ${pct0(a)} of days with enough music recorded`, vs: pct0 } }
+  const n = String(name || 'that').toLowerCase()
+  return { up: `you tend to tag ${n} more often`, down: `you tend to tag ${n} less often`, say: (a) => `you tagged ${n} on ${pct0(a)} of days with a check-in`, vs: pct0 }
+}
+const words = (t) => { const d = driverOf(t.driver), at = (x) => x.replace('{t}', d.fmt ? d.fmt(t.cut) : ''); return { did: at(d.did), do: at(d.do), other: at(d.other), o: outcomeWords(t.outcome, t.outcomeName) } }
+const cap = (x) => x[0].toUpperCase() + x.slice(1)
+// What was noticed, in one plain line.
+export function theoryHead(t, g = t) {
+  const w = words(t), out = g.with >= g.without ? w.o.up : w.o.down
+  // Music is said the other way round: it shows up on those days, it isn't
+  // something you chose for them.
+  if (String(t.driver).startsWith('genre:') && !t.lag && ['mood', 'energy'].includes(t.outcome)) return `${cap(t.driver.slice(6))} tends to show up on your ${g.with >= g.without ? 'higher' : 'lower'}-${t.outcome} days.`
+  return t.lag ? `The day after ${w.do}, ${out}.` : `${cap(out)} on days ${w.do}.`
+}
+// And what it rests on, both sides.
+export function theoryText(t, g = t) {
+  const w = words(t)
+  return `${t.lag ? 'The day after' : 'On days'} ${w.did}, ${w.o.say(g.with)}, compared with ${w.o.vs(g.without)} ${t.lag ? 'after' : 'on'} ${w.other}.`
 }
 
 // ── 3. The test ───────────────────────────────────────────────
@@ -369,13 +392,14 @@ export function evidenceFor(t, table) {
 
 // ── 4. What is different lately ───────────────────────────────
 // The last 7 finished days against the 4 weeks before them.
+const inWords = (mins) => dur(Math.round(mins / 5) * 5)
 const WATCH = [
-  { key: 'mood', min: 0.5, say: (a, b) => `Your logged mood averaged ${a.toFixed(1)} of 5 over the last 7 days. In the 4 weeks before, ${b.toFixed(1)}.` },
-  { key: 'energy', min: 0.5, say: (a, b) => `Your logged energy averaged ${a.toFixed(1)} of 5 over the last 7 days. In the 4 weeks before, ${b.toFixed(1)}.` },
-  { key: 'bed', min: 40, say: (a, b) => `Over the last 7 days your phone was last used around ${clock(a)} at night. In the 4 weeks before, around ${clock(b)}.` },
-  { key: 'wake', min: 40, say: (a, b) => `Over the last 7 days you first used your phone around ${clock(a)}. In the 4 weeks before, around ${clock(b)}.` },
-  { key: 'phone', min: 60, say: (a, b) => `Over the last 7 days you averaged ${dur(a)} a day on your phone. In the 4 weeks before, ${dur(b)}.` },
-  { key: 'work', min: 90, say: (a, b) => `Over the last 7 days location records put you at work ${dur(a)} a day on average, on days they cover. In the 4 weeks before, ${dur(b)}.` },
+  { key: 'mood', min: 0.5, head: (a, b) => `Your mood’s been ${a > b ? 'better' : 'lower'} this week.`, say: (a, b) => `You rated it ${short(a)}/5 on average, compared with ${short(b)}/5 in the 4 weeks before.` },
+  { key: 'energy', min: 0.5, head: (a, b) => `Your energy’s been ${a > b ? 'higher' : 'lower'} this week.`, say: (a, b) => `You rated it ${short(a)}/5 on average, compared with ${short(b)}/5 in the 4 weeks before.` },
+  { key: 'bed', min: 40, head: (a, b) => `Your nights have been ending ${inWords(Math.abs(a - b))} ${a > b ? 'later' : 'earlier'} this week.`, say: (a, b) => `Your last recorded phone use was around ${clock(a)}, compared with ${clock(b)} in the 4 weeks before.` },
+  { key: 'wake', min: 40, head: (a, b) => `You’ve been starting ${inWords(Math.abs(a - b))} ${a > b ? 'later' : 'earlier'} this week.`, say: (a, b) => `Your first recorded phone use was around ${clock(a)}, compared with ${clock(b)} in the 4 weeks before.` },
+  { key: 'phone', min: 60, head: (a, b) => `You’ve been on your phone ${a > b ? 'more' : 'less'} this week.`, say: (a, b) => `About ${dur(a)} a day, compared with ${dur(b)} in the 4 weeks before.` },
+  { key: 'work', min: 90, head: (a, b) => `You’ve been at work ${a > b ? 'longer' : 'less'} this week.`, say: (a, b) => `Your phone was there about ${dur(a)} a day, on days with location recorded, compared with ${dur(b)} in the 4 weeks before.` },
 ]
 export function changes(table, { today }) {
   const from = shift(today, -7), back = shift(today, -35), out = []
@@ -385,7 +409,7 @@ export function changes(table, { today }) {
     if (now.length < 4 || was.length < 8) continue
     const a = mean(now), b = mean(was), sd = Math.sqrt(mean(was.map(v => (v - b) ** 2))) || 1e-6
     if (Math.abs(a - b) < w.min || Math.abs(a - b) / sd < 0.7) continue
-    out.push({ key: w.key, now: a, before: b, size: Math.abs(a - b) / sd, text: w.say(a, b), n: now.length, nBefore: was.length, source: sourceOf(w.key) })
+    out.push({ key: w.key, now: a, before: b, size: Math.abs(a - b) / sd, head: w.head(a, b), text: w.say(a, b), n: now.length, nBefore: was.length, source: sourceOf(w.key) })
   }
   return out.sort((x, y) => y.size - x.size)
 }
@@ -532,12 +556,12 @@ export function leadOf({ changed = [], theories = [], values = null, feedback = 
   const usable = theories.filter(t => t.verdict !== 'dropped' && feedback[t.id] !== 'no').sort((a, b) => (b.verdict === 'held') - (a.verdict === 'held'))
   for (const c of changed) {
     const t = usable.find(x => x.driver === c.key && x.cut != null && (c.now > x.cut) !== (c.before > x.cut))
-    if (t) return { kind: 'joined', title: 'A recent change worth watching', lines: [c.text, theoryText(t)], theory: t.id, change: c }
+    if (t) return { kind: 'joined', title: c.head, lines: [c.text, theoryText(t)], theory: t.id, change: c }
   }
   const held = usable.find(t => t.verdict === 'held')
-  if (held) return { kind: 'held', title: 'A pattern that repeated in later records', lines: [theoryText(held, held.check)], theory: held.id }
-  if (changed.length) return { kind: 'change', title: 'Different this week', lines: [changed[0].text], change: changed[0] }
-  if (usable.length) return { kind: 'theory', title: 'A pattern being checked', lines: [theoryText(usable[0])], theory: usable[0].id }
+  if (held) return { kind: 'held', title: theoryHead(held, held.check || held), label: 'This keeps showing up', lines: [theoryText(held, held.check)], theory: held.id }
+  if (changed.length) return { kind: 'change', title: changed[0].head, lines: [changed[0].text], change: changed[0] }
+  if (usable.length) return { kind: 'theory', title: theoryHead(usable[0]), lines: [theoryText(usable[0])], theory: usable[0].id }
   const gap = values?.rows.find(r => r.gap && feedback['value:' + r.id] !== 'no')
   if (gap) return { kind: 'gap', title: gap.name, lines: [gap.gap], value: gap.id }
   return null
@@ -557,7 +581,7 @@ export function study(input, { ledger = {}, feedback = {}, told = {} } = {}) {
   const keep = Object.values(ledger || {}).filter(t => !t?.verdict).flatMap(t => [t?.driver, t?.outcome]).filter(Boolean)
   const table = dayTable({ ...input, skippedDoses: { known, skipped }, meals: health?.meals, keep })
   const review = reviewTheories(ledger, table, { today })
-  const theories = Object.values(review.ledger).filter(t => !outdated(t)).map(t => ({ ...t, text: theoryText(t), checkText: t.check ? theoryText(t, t.check) : '', soFar: progress(t, table, today), evidence: t.days || { ...evidenceFor(t, table), recomputed: true } }))
+  const theories = Object.values(review.ledger).filter(t => !outdated(t)).map(t => ({ ...t, head: theoryHead(t, t.verdict === 'held' && t.check ? t.check : t), did: words(t).did, text: theoryText(t), checkText: t.check ? theoryText(t, t.check) : '', soFar: progress(t, table, today), evidence: t.days || { ...evidenceFor(t, table), recomputed: true } }))
   const texts = writings({ journal: input.journal, checkins: input.checkins, episodes: input.episodes, dayNotes: data.dayNotes, thoughts })
   const values = valuesPortrait(texts, entries, { from, to: today })
   const changed = changes(table, { today })

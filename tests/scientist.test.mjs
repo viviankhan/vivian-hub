@@ -26,7 +26,7 @@ const table = (n, effect, flipAfter = null) => {
   const hit = found.find(x => x.id === 't:bed>mood:1')
   ok('a real pattern is found', hit && hit.gap < -0.6, JSON.stringify(found.map(x => x.id)))
   ok('and is the stronger kind', hit?.strength === 'early pattern', hit?.p)
-  ok('in plain words, with both sides', /^On the day after phone activity ran past .+, your logged mood averaged 2\.\d of 5\. When it ended earlier, 3\.\d of 5\.$/.test(S.theoryText(hit)), S.theoryText(hit))
+  ok('in plain words, with both sides', /^The day after your phone was in use past .+, you rated your mood 2(\.\d)?\/5 on average, compared with [34](\.\d)?\/5 after nights it stopped earlier\.$/.test(S.theoryText(hit)), S.theoryText(hit))
   ok('the same days give the same answer', JSON.stringify(S.findTheories(t, { today: TODAY })) === JSON.stringify(found))
 }
 {
@@ -63,7 +63,7 @@ ok('too few days say nothing', S.findTheories(table(8, 1), { today: TODAY }).len
 {
   const t = Object.assign(table(50, 0).map(r => ({ ...r, bed: r.date >= key(7) ? 1590 : 1400 + rand() * 60 })), { names: {} })
   const c = S.changes(t, { today: TODAY })
-  ok('a changed week is noticed', c.some(x => x.key === 'bed') && /last used around 2:30 AM/.test(c.find(x => x.key === 'bed').text), JSON.stringify(c))
+  ok('a changed week is noticed', c.some(x => x.key === 'bed') && /last recorded phone use was around 2:30 AM/.test(c.find(x => x.key === 'bed').text), JSON.stringify(c))
   const theory = { id: 't:bed>mood:1', driver: 'bed', outcome: 'mood', lag: 1, cut: 1500, with: 2.4, without: 3.4, gap: -1, strength: 'early pattern' }
   const lead = S.leadOf({ changed: c, theories: [theory] })
   ok('and joined to the theory about it', lead.kind === 'joined' && lead.lines.length === 2)
@@ -95,7 +95,7 @@ ok('too few days say nothing', S.findTheories(table(8, 1), { today: TODAY }).len
   const again = S.study({ today: TODAY, now: at(TODAY, 12), data: { checkins }, checkins, entries, effects: [] }, { ledger: s.ledger })
   ok('reading the same days again writes nothing new', !again.ledgerChanged && again.theories.length === s.theories.length, JSON.stringify(again.theories.map(t => t.id)))
   ok('from raw entries to a theory', s.theories.some(t => t.driver === 'moved' && t.outcome === 'mood') && s.ledgerChanged, JSON.stringify(s.theories.map(t => t.id)))
-  ok('feelings are connected too', s.theories.some(t => t.outcome === 'feel:anxiety' && /you tagged Anxiety on 0% of days with a check-in/.test(t.text)), JSON.stringify(s.theories.map(t => t.text)))
+  ok('feelings are connected too', s.theories.some(t => t.outcome === 'feel:anxiety' && /you tagged anxiety on 0% of days with a check-in/.test(t.text)), JSON.stringify(s.theories.map(t => t.text)))
 }
 // ── Coverage: a missing record is unknown ─────────────────────
 {
@@ -121,7 +121,7 @@ ok('too few days say nothing', S.findTheories(table(8, 1), { today: TODAY }).len
   ok('symptom days are only the logged ones', st.rows[0].dates.length === 5 && !st.rows[0].dates.includes(key(2)), JSON.stringify(st.rows))
   ok('a body rating is an observation', S.dayTable({ ...base, checkins: [{ ts: new Date(at(key(2), 12)).toISOString(), mood: 3, health: 2 }] }).find(r => r.date === key(2)).body === 2)
   const row = day({ entries: [{ date: '2026-12-18', title: 'Laundry', people: [] }] }, '2026-12-18')
-  ok('a day with other things logged says “not logged”, and its words say so', row.moved === 0 && /you logged other things but no exercise/.test(S.theoryText({ driver: 'moved', outcome: 'mood', lag: 0, with: 4, without: 3 })))
+  ok('a day with other things logged isn’t called a day without exercise', row.moved === 0 && /on other days you logged something\./.test(S.theoryText({ driver: 'moved', outcome: 'mood', lag: 0, with: 4, without: 3 })))
   ok('a day with nothing logged is unknown', day({}, '2026-12-18').moved === null)
 }
 // ── Low spells: nothing counted twice ─────────────────────────

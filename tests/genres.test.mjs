@@ -57,7 +57,7 @@ ok('too many songs with no genre is unknown on both sides', G.genreOn(D(10, 5, {
   const s = S.study({ today: TODAY, now, checkins, genres, plays: [], entries: [], journal: [], episodes: [], effects: [], sessions: [], placeStops: [], data: {} })
   const th = s.theories.find(x => x.driver === 'genre:shoegaze' && x.outcome === 'mood')
   ok('a planted genre and mood pattern is written down', !!th, JSON.stringify(s.theories.map(x => x.id)))
-  ok('in words that say what was recorded', /music tagged “shoegaze” was recorded, your logged mood averaged 2\.0 of 5\. When other music was recorded, but none tagged that, 4\.0 of 5\./.test(th?.text || ''), th?.text)
+  ok('in words that say what was recorded', /shoegaze showed up in your music, you rated your mood 2\/5 on average, compared with 4\/5 (on|after) days with other music\./.test(th?.text || ''), th?.text)
   ok('days with no music are on neither side', th && ![...th.evidence.withDates, ...th.evidence.withoutDates].some(k => !genres[k]))
   ok('and it says where genres come from', th?.evidence.sources.some(x => /MusicBrainz/.test(x)))
   const c = s.currents.rows.find(r => r.name === 'shoegaze')

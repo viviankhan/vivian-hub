@@ -38,11 +38,11 @@ const used = (v) => Object.keys(v.o || {}).length > 0 || (v.s || 0) >= TASTE.dwe
 
 function firstForm(texts, checkins) {
   const photos = checkins.filter(c => c?.photos?.length).length
-  if (checkins.length >= 10 && photos / checkins.length >= 0.25) return { form: 'pictures', why: `You added photos to ${photos} of ${checkins.length} check-ins, so Bloom is trying charts first.` }
+  if (checkins.length >= 10 && photos / checkins.length >= 0.25) return { form: 'pictures', why: `You added photos to ${photos} of ${checkins.length} check-ins, so I’m trying charts first.` }
   const n = texts.map(t => t.text.trim().split(/\s+/).length)
-  if (n.length < 10) return { form: 'short', why: 'There isn’t much to go on yet, so Bloom starts with quick facts.' }
+  if (n.length < 10) return { form: 'short', why: 'I’m starting with quick facts. You can change this anytime.' }
   const m = median(n), form = m <= 15 ? 'short' : 'words'
-  return { form, why: `Your notes tend to be ${form === 'short' ? 'short' : 'longer'} (median ${m} words), so Bloom is trying ${say(form)} first.` }
+  return { form, why: `Your notes tend to be ${form === 'short' ? 'short' : 'longer'} (median ${m} words), so I’m trying ${say(form)} first.` }
 }
 
 // What Bloom would do by itself.
@@ -52,22 +52,22 @@ export function tasteOf({ texts = [], checkins = [], seen = {}, told = {}, parts
   const views = days.flatMap(d => FORMS.filter(f => (d.forms[f]?.s || 0) >= TASTE.view || Object.keys(d.forms[f]?.o || {}).length).map(f => ({ f, ...d.forms[f] })))
   const tally = (f) => { const v = views.filter(x => x.f === f), n = v.filter(used).length; return { f, n, of: v.length, rate: v.length ? n / v.length : 0 } }
   const first = firstForm(texts, checkins)
-  let form = views[0]?.f || first.form, formWhy = form === first.form ? first.why : `Bloom started with ${say(form)}.`
+  let form = views[0]?.f || first.form, formWhy = form === first.form ? first.why : `I started with ${say(form)}.`
   const tried = [form]
   for (;;) {
     const v = views.filter(x => x.f === form)
     if (v.length < TASTE.stale || v.some(used)) break
     const next = FORMS.find(f => !tried.includes(f))
     if (!next) break
-    formWhy = `Trying ${say(next)} for now. The ${say(form)} were in view on ${v.length} days and not opened.`
+    formWhy = `I’m trying ${say(next)} for a change. ${FORM_NAMES[form]} have been on screen on ${v.length} days. Same things, shown another way. Switch back whenever you like.`
     form = next; tried.push(next)
   }
   // Each had a fair turn: keep the one used most often per view.
   const all = FORMS.map(tally)
   if (all.every(t => t.of >= TASTE.stale)) {
-    const best = [...all].sort((a, b) => b.rate - a.rate)[0]
-    if (best.rate > 0) { form = best.f; formWhy = `You used ${say(form)} on ${best.n} of ${best.of} days you saw them, more than the others.` }
-    else { form = first.form; formWhy = `None of the three stood out, so Bloom stays with ${say(form)}.` }
+    const [best, second] = [...all].sort((a, b) => b.rate - a.rate)
+    if (best.rate > second.rate) { form = best.f; formWhy = `You spent time with ${say(form)} on ${best.n} of the ${best.of} days you saw them, more than the others, so I’ve kept them.` }
+    else { form = first.form; formWhy = 'None of them stood out, so I’ve kept this view.' }
   }
   const opens = (p) => days.filter(d => FORMS.some(f => d.forms[f]?.o?.[p])).length
   const typeOpened = opens('type'), passed = days.filter(d => d.v?.type).length
@@ -78,7 +78,7 @@ export function tasteOf({ texts = [], checkins = [], seen = {}, told = {}, parts
 
 // Their own choices on top.
 export const withChoice = (t, told = {}) => ({ ...t,
-  ...(FORMS.includes(told.form) ? { form: told.form, formWhy: `You’re viewing ${say(told.form)} because you chose them.` } : {}),
+  ...(FORMS.includes(told.form) ? { form: told.form, formWhy: `You chose ${say(told.form)}.` } : {}),
   ...(told.type === 'off' || told.type === 'lead' ? { type: told.type } : {}) })
 
 // Add one stretch of use, under the form that was on screen at the time.

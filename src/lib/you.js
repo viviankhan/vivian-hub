@@ -102,7 +102,8 @@ export function typeOf(input) {
     let lean = w ? clamp(clues.reduce((n, c) => n + c.v * c.w, 0) / Math.max(w, 3)) : 0
     const picked = picks[axis.id] === axis.a || picks[axis.id] === axis.b ? picks[axis.id] : ''
     // Only their own answers settle a letter. Records are shown beside it.
-    const guess = clues.some(c => c.q) && Math.abs(lean) >= YOU.settle ? (lean < 0 ? axis.a : axis.b) : ''
+    const own = clues.filter(c => c.q).reduce((n, c) => n + c.v, 0)
+    const guess = own && own * lean > 0 && Math.abs(lean) >= YOU.settle ? (lean < 0 ? axis.a : axis.b) : ''
     if (picked) lean = picked === axis.a ? -1 : 1
     const letter = picked || guess
     const with_ = clues.filter(c => (c.v < 0 ? axis.a : axis.b) === letter).length
@@ -164,12 +165,12 @@ function goesFor({ genres, plays, sessions, entries, stops, from, now }) {
 
 function bodyLines({ table, health }) {
   const out = [], q = table.map(r => r.quiet).filter(has)
-  if (q.length >= 7) out.push(line('quiet', `Your phone is usually quiet overnight for ${dur(quant(q, 0.5))}.`, `${plural(q.length, 'night')}. Half fell between ${dur(quant(q, 0.25))} and ${dur(quant(q, 0.75))}. It’s the most sleep there was room for, not sleep itself.`, { big: dur(quant(q, 0.5)), label: 'phone quiet overnight' }))
+  if (q.length >= 7) out.push(line('quiet', `Your phone tends to go quiet for about ${dur(quant(q, 0.5))} overnight.`, `${plural(q.length, 'night')}. Half fell between ${dur(quant(q, 0.25))} and ${dur(quant(q, 0.75))}. This is phone activity, not a measure of how long you slept.`, { big: dur(quant(q, 0.5)), label: 'phone quiet overnight' }))
   for (const c of (health?.physical || []).filter(x => !x.good && x.days >= 2).slice(0, 3))
     out.push(line('fx-' + slug(c.id), `${c.name}: logged on ${plural(c.days, 'day')}${c.usual ? `, mostly ${inPart(c.usual)}` : ''}.`, [c.intensity ? `Rated ${c.intensity.avg} on average, ${c.intensity.peak} at most.` : '', ...c.with.map(w => w.line)].filter(Boolean).join(' ') || 'From the symptoms you logged. Other days are unknown.', { big: c.name, label: `logged on ${plural(c.days, 'day')}` }))
   const moved = table.filter(r => has(r.moved)), on = moved.filter(r => r.moved === 1).length
   if (moved.length >= 14 && on >= 2) out.push(line('moved', `Exercise was logged on ${on} of ${plural(moved.length, 'day')}, about ${one(on / moved.length * 7)} a week.`, 'Days with nothing logged at all are left out.', { big: `${on} of ${moved.length}`, label: 'recorded days with exercise' }))
-  for (const [k, n] of [['energy', 'energy'], ['body', 'physical health']]) { const v = table.map(r => r[k]).filter(has); if (v.length >= 5) out.push(line('avg-' + k, `Your logged ${n} averages ${one(mean(v))} of 5.`, `${plural(v.length, 'day')} with it logged.`, { big: one(mean(v)), label: `average ${n}, of 5` })) }
+  for (const [k, n] of [['energy', 'energy'], ['body', 'physical health']]) { const v = table.map(r => r[k]).filter(has); if (v.length >= 5) out.push(line('avg-' + k, `You usually rate your ${n} around ${one(mean(v))}/5.`, `${plural(v.length, 'day')} with it logged.`, { big: one(mean(v)), label: `average ${n}, of 5` })) }
   const due = (health?.meds || []).reduce((n, m) => n + m.due, 0), taken = (health?.meds || []).reduce((n, m) => n + m.taken, 0)
   if (due >= 7) out.push(line('meds', `Meds: ${taken} of ${due} doses marked taken.`, 'The rest were marked skipped or never answered, so some may have been taken.', { big: `${taken} of ${due}`, label: 'doses marked taken' }))
   return out
@@ -177,7 +178,7 @@ function bodyLines({ table, health }) {
 
 function habitLines({ table, sessions, now }) {
   const out = []
-  for (const [key, say] of [['wake', 'Your first phone use is usually around'], ['bed', 'Your last phone use is usually around']]) {
+  for (const [key, say] of [['wake', 'Your first recorded phone activity is usually around'], ['bed', 'Your last recorded phone activity is usually around']]) {
     const v = table.map(r => r[key]).filter(has)
     if (v.length < 7) continue
     const wk = table.filter(r => !r.weekend).map(r => r[key]).filter(has), we = table.filter(r => r.weekend).map(r => r[key]).filter(has)
@@ -208,16 +209,16 @@ function capacityLines({ table, health, doneAt, lengths, today }) {
     // Clearly under the usual night, not level with it.
     if (last <= cut && last <= quant(nights, 0.5) * 0.85) {
       const tell = e[0].length >= YOU.side && e[1].length >= YOU.side && mean(e[1]) - mean(e[0]) >= 0.3
-      out.push(line('today', `Your phone was quiet for ${dur(last)} overnight${tell ? `. On ${e[0].length} recorded days after similarly short nights, you rated your energy ${one(mean(e[0]))} of 5, against ${one(mean(e[1]))} on ${e[1].length} days after longer ones. Today may be different.` : ', less than usual.'}`, tell ? `${e[0].length} days after shorter nights, ${e[1].length} after longer ones.` : 'Your records don’t yet show how this relates to your energy.', { big: dur(last), label: 'phone quiet last night, shorter than usual' }))
+      out.push(line('today', tell ? `Your energy has tended to be lower after shorter overnight stretches of phone quiet. Last night your phone was quiet for ${dur(last)}. On ${e[0].length} similar days you rated your energy ${one(mean(e[0]))}/5 on average, compared with ${one(mean(e[1]))}/5 on ${e[1].length} days after longer quiet stretches.` : `Your phone was quiet for ${dur(last)} last night, shorter than usual. I don’t yet know what that means for how you’ll feel today.`, tell ? `${e[0].length} days after shorter nights, ${e[1].length} after longer ones.` : 'Your records don’t yet show how this relates to your energy.', { big: dur(last), label: 'phone quiet last night, shorter than usual' }))
     }
   }
   const done = before.map(r => r.done).filter(has)
   const mid = Math.round(quant(done.length ? done : [0], 0.5)), full = Math.round(quant(done.length ? done : [0], 0.75))
-  if (done.length >= 10 && full > mid) out.push(line('load', `On days with records, you usually finish or log about ${plural(mid, 'thing')}. Your busiest quarter had ${full} or more.`, `${plural(done.length, 'day')} with something logged. Steps you tick off inside a task count too.`, { big: String(mid), label: 'things on a usual day' }))
+  if (done.length >= 10 && full > mid) out.push(line('load', `You usually finish or log around ${plural(mid, 'thing')} on the days you keep track. On your busiest quarter of recorded days, it was ${full} or more.`, `${plural(done.length, 'day')} with something logged. Steps you tick off inside a task count too.`, { big: String(mid), label: 'things on a usual day' }))
   if (done.length >= 20) {
     const cut = quant(done, 0.75), next = new Map(table.map(r => [r.date, r])), a = [], b = []
     for (const r of before) { if (!has(r.done)) continue; const n = next.get(dayKey(new Date(r.date + 'T12:00:00').getTime() + DAY)); if (has(n?.energy)) (r.done >= cut ? a : b).push(n.energy) }
-    if (a.length >= YOU.side && b.length >= YOU.side && Math.abs(mean(a) - mean(b)) >= 0.3) out.push(line('after-full', `The day after one of your busiest, your logged energy averages ${one(mean(a))} of 5, against ${one(mean(b))} after other days.`, `${a.length} days after a busy one, ${b.length} after others.`))
+    if (a.length >= YOU.side && b.length >= YOU.side && Math.abs(mean(a) - mean(b)) >= 0.3) out.push(line('after-full', `After your fullest recorded days, you rated your energy ${mean(a) > mean(b) ? 'higher' : 'lower'}: ${one(mean(a))}/5 on average, compared with ${one(mean(b))}/5 after the others.`, `${a.length} days after a busy one, ${b.length} after others.`))
   }
   if (doneAt.length >= 20) {
     const by = Array(24).fill(0); for (const h of doneAt) by[h]++
@@ -225,7 +226,7 @@ function capacityLines({ table, health, doneAt, lengths, today }) {
     const n = by[best] + by[best + 1] + by[best + 2]
     if (n / doneAt.length >= 0.25) out.push(line('hours', `You start the most between ${clock(best * 60)} and ${clock((best + 3) * 60)}.`, `${n} of ${doneAt.length} finished things with a start time.`, { big: `${clock(best * 60).replace(':00', '')} to ${clock((best + 3) * 60).replace(':00', '')}`, label: 'when you start most', bars: bars([[5, 8], [8, 11], [11, 14], [14, 17], [17, 20], [20, 24]].map(([a, b]) => [clock(a * 60).replace(':00', ''), by.slice(a, b).reduce((x, y) => x + y, 0)])) }))
   }
-  if (lengths.length >= 12) out.push(line('stretch', `What you do usually lasts about ${dur(quant(lengths, 0.5))}.${quant(lengths, 0.85) >= quant(lengths, 0.5) * 1.25 ? ` A long stretch is ${dur(quant(lengths, 0.85))} or more.` : ''}`, `${plural(lengths.length, 'finished thing')} with a length. Rides, doses and Work are left out.`, { big: dur(quant(lengths, 0.5)), label: 'how long things usually last' }))
+  if (lengths.length >= 12) out.push(line('stretch', `The activities you record tend to last about ${dur(quant(lengths, 0.5))}.${quant(lengths, 0.85) >= quant(lengths, 0.5) * 1.25 ? ` A longer one is around ${dur(quant(lengths, 0.85))} or more.` : ''}`, `${plural(lengths.length, 'finished thing')} with a length. Rides, doses and Work are left out.`, { big: dur(quant(lengths, 0.5)), label: 'how long things usually last' }))
   const parts = Object.entries(health?.mood?.byPart || {}).filter(([, x]) => x.n >= 3).sort((x, y) => y[1].avg - x[1].avg)
   if (parts.length >= 2 && parts[0][1].avg - parts[parts.length - 1][1].avg >= 0.3) out.push(line('part', `Your mood is logged highest ${inPart(parts[0][0])}, at ${parts[0][1].avg} of 5, and lowest ${inPart(parts[parts.length - 1][0])}, at ${parts[parts.length - 1][1].avg}.`, parts.map(([k, x]) => `${k}: ${x.n}`).join(', ') + ' moods logged.', { big: parts[0][0][0].toUpperCase() + parts[0][0].slice(1), label: 'highest logged mood', bars: ['morning', 'afternoon', 'evening', 'night'].filter(k => parts.some(x => x[0] === k)).map(k => { const v = parts.find(x => x[0] === k)[1].avg; return { name: k, v, say: `${v} of 5`, of: 5 } }) }))
   const fs = (health?.mood?.feelings || []).slice(0, 3).filter(f => f.n >= 3)
@@ -268,10 +269,10 @@ export function youProfile({ table = [], texts = [], health = null, entries = []
   return {
     type: typeOf({ table: rows, texts: words, planned, answers, picks }),
     sections: [
-      { id: 'capacity', name: 'Energy and attention', lines: capacityLines({ table: rows, health, doneAt, lengths, today }) },
-      { id: 'habits', name: 'Your habits', lines: habitLines({ table: rows, sessions, now }) },
-      { id: 'body', name: 'Your body', lines: bodyLines({ table: rows, health }) },
-      { id: 'likes', name: 'What you return to', lines: goesFor({ genres, plays, sessions, entries: mine, stops: placeStops, from, now }) },
+      { id: 'capacity', name: 'Your energy and focus', lines: capacityLines({ table: rows, health, doneAt, lengths, today }) },
+      { id: 'habits', name: 'The rhythm of your days', lines: habitLines({ table: rows, sessions, now }) },
+      { id: 'body', name: 'How your body’s been feeling', lines: bodyLines({ table: rows, health }) },
+      { id: 'likes', name: 'Things you come back to', lines: goesFor({ genres, plays, sessions, entries: mine, stops: placeStops, from, now }) },
     ].filter(s => s.lines.length),
   }
 }

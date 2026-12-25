@@ -182,10 +182,10 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
 
       <StudyPortrait s={portrait} fb={fb} mark={mark} />
 
-      <Fold title="More evidence" testid="study-more">
+      <Fold title="Look a little closer" testid="study-more">
       {Q.length > 0 && (
         <section className="study-sec" data-testid="study-questions">
-          <h3>Bloom has a question for you</h3>
+          <h3>Something I’m wondering</h3>
           {Q.map(qu => (
             <div key={qu.id} className="study-card" data-testid="study-question">
               <p>{qu.text}</p>
@@ -203,14 +203,14 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
       )}
 
       <section className="study-sec">
-        <h3>Single findings</h3>
-        {F.length === 0 && <p className="study-thin">Not enough comparable days yet. Bloom needs three days with phone or mood records.</p>}
+        <h3>Other things I’ve noticed</h3>
+        {F.length === 0 && <p className="study-thin">I’ll get a clearer picture as you go about your days.</p>}
         {[1, 2, 3, 4].map(lv => {
           const rows = F.filter(f => f.level === lv)
           if (!rows.length && lv === 4 && F.length) return (
             <div key={lv} className="study-level">
               <div className="study-level-name">{LEVEL[lv]}</div>
-              <p className="study-thin" data-testid="study-links-thin">Nothing to say yet. Bloom sets each mood beside what came before it (a Claude or ChatGPT sitting of an hour or more, climbing or a workout, music, songs you said were good for you or hard on you, a tiring state you logged). It speaks once at least 3 moods were logged after one, on 2 days or more, and 3 at other times, counting only from when it could see that thing.</p>
+              <p className="study-thin" data-testid="study-links-thin">Nothing stands out just yet.</p>
             </div>
           )
           if (!rows.length) return null
@@ -225,7 +225,7 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
                     <span>from {f.basis}</span>
                     <Marks id={f.id} fb={fb} mark={mark} />
                   </div>
-                  {fb[f.id] === 'no' && <div className="study-thin">You said this isn’t you. Bloom keeps counting, but won’t lean on it.</div>}
+                  {fb[f.id] === 'no' && <div className="study-thin">You said this isn’t you. I’ll keep counting, but won’t lean on it.</div>}
                 </div>
               ))}
             </div>
@@ -260,7 +260,7 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
 
       {Object.keys(answers).length > 0 && (
         <section className="study-sec" data-testid="study-told">
-          <h3>What you have told it</h3>
+          <h3>Things you’ve told me</h3>
           {Object.entries(answers).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).map(([id, a]) => (
             <div key={id} className="study-row"><span className="study-dot">“</span><span><span className="study-thin" style={{ display: 'block', margin: 0 }}>{a.question}</span><b>{a.text || a.choice}</b></span></div>
           ))}
@@ -277,7 +277,7 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
 
       {children}
 
-      <p className="you-quiet">A day of records is one in the last 60 with your phone, a mood or an arrival on it. The study began when Bloom started writing patterns and predictions down. Bloom counts and compares your own records on this device. This isn’t a diagnosis.</p>
+      <p className="you-quiet">All of this comes from your own records and is worked out on this device. It isn’t a diagnosis.</p>
     </div>
   )
 }

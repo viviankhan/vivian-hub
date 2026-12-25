@@ -40,44 +40,44 @@ export function Marks({ id, fb, mark }) {
   </span>
 }
 
-const status = (t) => (t.verdict === 'held' ? 'Repeated in later records' : t.verdict === 'dropped' ? 'Did not repeat in later records' : 'Being checked')
+const status = (t) => (t.verdict === 'held' ? 'This keeps showing up' : t.verdict === 'dropped' ? 'This didn’t hold up' : 'Still figuring this out')
 
-// One set of days: how many could be compared, each side, and the exceptions.
-function Days({ d }) {
-  const odd = [d.against.length && `first side ${dates(d.against)}`, d.againstWithout?.length && `second side ${dates(d.againstWithout)}`].filter(Boolean)
+// One set of days: each side, the exceptions, and how many could be compared.
+function Days({ d, t }) {
+  const odd = [...d.against, ...(d.againstWithout || [])].sort()
   return <>
-    <dt>Days compared</dt><dd>{d.eligible} of {plural(d.total, 'day')} from {key(d.from)} to {key(d.to)}.{d.eligible < d.total ? ' The rest didn’t have both records.' : ''}</dd>
-    <dt>First side, {plural(d.withDates.length, 'day')}</dt><dd>{dates(d.withDates)}</dd>
-    <dt>Second side, {plural(d.withoutDates.length, 'day')}</dt><dd>{dates(d.withoutDates)}</dd>
-    <dt>Days that went the other way</dt><dd>{odd.length ? `${odd.join('; ')}.`.replace(/^./, c => c.toUpperCase()) : 'None.'}</dd>
+    <dt>{t.did ? `When ${t.did}` : 'When it happened'} ({plural(d.withDates.length, 'day')})</dt><dd>{dates(d.withDates)}</dd>
+    <dt>Other comparable days ({d.withoutDates.length})</dt><dd>{dates(d.withoutDates)}</dd>
+    <dt>When it didn’t fit</dt><dd>{odd.length ? `${dates(odd)}.` : 'None of them.'}</dd>
+    <dt>Where I found this</dt><dd>{d.eligible} of {plural(d.total, 'day')}, {key(d.from)} to {key(d.to)}.{d.eligible < d.total ? ' The rest were missing one of the two.' : ''}</dd>
   </>
 }
 
-// The days behind a pattern: first the ones it was written from, then the
-// separate ones it was checked on.
+// The days behind it: first the ones it was noticed on, then the newer ones it
+// was tried against.
 function Evidence({ t, first = null }) {
   const e = t.evidence, sided = t.cut != null, c = t.check
   return (
     <details className="you-evidence" data-testid="portrait-evidence">
-      <summary>Evidence</summary>
+      <summary>See the days</summary>
       {first}
+      <p>These two things have tended to happen together. I don’t know whether one caused the other.</p>
       <div data-testid="evidence-found">
-        <h4>When it was written down, {key(t.foundOn)}</h4>
+        <h4>I first noticed this on {key(t.foundOn)}</h4>
         <p>{t.text}</p>
-        {e.recomputed && <p className="you-quiet">The exact days weren’t saved then. It used {plural(t.nWith, 'day')} on the first side and {t.nWithout} on the second. The days below are how your records read now, so they may not match.</p>}
-        <dl><Days d={e} /></dl>
+        {e.recomputed && <p className="you-quiet">I didn’t save the exact days back then. There were {t.nWith} and {t.nWithout}. These are how your records read now, so they may not match.</p>}
+        <dl><Days d={e} t={t} /></dl>
       </div>
       <div data-testid="evidence-check">
-        <h4>{c ? `Later check, ${key(t.checkedOn)}` : 'Later check'}</h4>
+        <h4>{c ? `I looked again on ${key(t.checkedOn)}` : 'I’ll look again'}</h4>
         {c ? <>
           <p>{t.checkText}</p>
-          {c.days ? <dl><Days d={c.days} /></dl> : <p className="you-quiet">It used {plural(c.nWith, 'day')} on the first side and {c.nWithout} on the second, all after {key(t.foundOn)}. Which days weren’t saved.</p>}
-        </> : <p>Checked once, using only days after {key(t.foundOn)}, when there are at least {RULES.testSide} {sided ? 'on each side' : 'days with it recorded and 4 without'}. So far {t.soFar.with} and {t.soFar.without}.</p>}
+          {c.days ? <dl><Days d={c.days} t={t} /></dl> : <p className="you-quiet">That’s {c.nWith} and {plural(c.nWithout, 'day')}, all after {key(t.foundOn)}. I didn’t save which ones.</p>}
+        </> : <p>Once there are {RULES.testSide} newer days {sided ? 'of each kind' : 'with it and 4 without'}. So far there are {t.soFar.with} and {t.soFar.without}.</p>}
       </div>
       <dl>
-        <dt>Timing</dt><dd>{t.lag ? 'One day against the day after it. The dates are the day after.' : 'Both on the same day.'}</dd>
-        <dt>Could also explain it</dt><dd>{e.also.length ? <>{e.also.map(a => `${a.name[0].toUpperCase()}${a.name.slice(1)}: ${pct(a.with)} of first-side days and ${pct(a.without)} of the others.`).join(' ')} Things Bloom doesn’t record could too.</> : 'Nothing else Bloom records fell mostly on one side. Things it doesn’t record could still explain it.'}</dd>
-        <dt>Where it comes from</dt><dd>{e.sources.map(x => x[0].toUpperCase() + x.slice(1)).join('. ')}. The averages are Bloom’s arithmetic.</dd>
+        <dt>What else was going on</dt><dd>{e.also.length ? <>{e.also.map(a => `${a.name[0].toUpperCase()}${a.name.slice(1)} on ${pct(a.with)} of those days and ${pct(a.without)} of the others.`).join(' ')} There may be things I don’t record, too.</> : 'Nothing else I record stood out. There may be things I don’t.'}</dd>
+        <dt>Where it comes from</dt><dd>{e.sources.map(x => x[0].toUpperCase() + x.slice(1)).join('. ')}.{t.lag ? ' Each day is compared with the day before it, and the dates are the later day.' : ''}</dd>
       </dl>
     </details>
   )
@@ -87,7 +87,8 @@ function Theory({ t, fb, mark }) {
   return (
     <div className="study-card" data-testid="portrait-theory">
       <div className="you-status">{status(t)}</div>
-      <p>{t.text}</p>
+      <p>{t.head}</p>
+      <p className="you-quiet">{t.verdict === 'held' && t.checkText ? t.checkText : t.text}</p>
       <div className="you-under"><Evidence t={t} /><Marks id={t.id} fb={fb} mark={mark} /></div>
     </div>
   )
@@ -101,15 +102,14 @@ export function PortraitLead({ s, ready, since, recorded, fb, mark }) {
     <section className="you-lead" data-testid="portrait-lead" aria-labelledby="you-lead-title">
       <Stillwater />
       <div className="you-lead-in">
-        <div className="you-kicker">{plural(recorded, 'day')} of records · study began {key(since)}</div>
-        <h2 id="you-lead-title">{lead ? lead.title : ready ? 'Not enough comparable days yet' : 'Reading your records…'}</h2>
-        {lead ? lead.lines.slice(0, 1).map(l => <p key={l} className={t ? 'you-say long' : 'you-say'}>{l}</p>) : ready && <p>Bloom needs at least {RULES.minSide} recorded days on each side of a comparison before it writes one down.</p>}
-        {lead?.theory && <p className="you-quiet">{joined ? 'A pattern about this is under Evidence. It doesn’t show a cause.' : 'This doesn’t show that one causes the other.'}</p>}
-        {c && !t && <p className="you-quiet">From {plural(c.n, 'recorded day')} this week and {c.nBefore} in the 4 weeks before, {c.source}.</p>}
+        {lead?.label && <div className="you-kicker">{lead.label}</div>}
+        <h2 id="you-lead-title">{lead ? lead.title : ready ? 'Nothing stands out just yet.' : 'One moment…'}</h2>
+        {lead ? lead.lines.slice(0, 1).map(l => <p key={l} className={t ? 'you-say long' : 'you-say'}>{l}</p>) : ready && <p>{recorded >= 20 ? 'There’s plenty here to learn from. I don’t have enough similar days to make a useful comparison yet.' : 'I’ll get a clearer picture as you go about your days.'}</p>}
         {id && <div className="you-under">
-          {t && <Evidence t={t} first={joined && <div className="you-status">{status(t)}</div>} />}
+          {t && <Evidence t={t} first={joined && <><div className="you-status">{status(t)}</div><p>{t.head}</p></>} />}
           <Marks id={id} fb={fb} mark={mark} />
         </div>}
+        <p className="you-quiet you-days-n">{plural(recorded, 'day')} of records, looking back to {key(since)}{c && !t ? `. This week is ${plural(c.n, 'recorded day')}, before it ${c.nBefore}, ${c.source}` : ''}.</p>
       </div>
     </section>
   )
@@ -124,7 +124,7 @@ export default function StudyPortrait({ s, fb, mark }) {
   const values = s.values.rows.filter(r => !no('value:' + r.id)).slice(0, 7)
   const feelings = s.mood?.feelings || [], helped = s.helped.rows
   const hidden = [
-    ...s.theories.filter(t => no(t.id)).map(t => ({ id: t.id, text: t.text, note: status(t) })),
+    ...s.theories.filter(t => no(t.id)).map(t => ({ id: t.id, text: t.head, note: status(t) })),
     ...s.values.rows.filter(r => no('value:' + r.id)).map(r => ({ id: 'value:' + r.id, text: r.name, note: 'Writing and logging' })),
     ...s.saidHidden.map(l => ({ id: l.id, text: l.text, note: 'Your words' })),
   ]
@@ -132,18 +132,18 @@ export default function StudyPortrait({ s, fb, mark }) {
     <div data-testid="portrait" className="you-portrait">
       <LastDays waves={s.waves} strata={s.strata} currents={s.currents} />
 
-      <Fold title="Patterns and their checks" count={open.length} testid="portrait-theories">
-        {open.length === 0 && <p className="you-quiet">{s.lead?.theory ? 'No others right now.' : s.tried ? `Bloom compared ${s.tried} pairs of things from your days. None was clear enough to write down.` : `Not enough comparable days yet. Bloom needs at least ${RULES.minSide} on each side.`}</p>}
+      <Fold title="Things I’ve noticed" count={open.length} testid="portrait-theories">
+        {open.length === 0 && <p className="you-quiet">{s.lead?.theory ? 'No others right now.' : s.tried ? 'Nothing stands out just yet.' : 'I’ll get a clearer picture as you go about your days.'}</p>}
         {open.map(t => <Theory key={t.id} t={t} fb={fb} mark={mark} />)}
-        {gone.length > 0 && <Fold title="Did not repeat in later records" count={gone.length}>{gone.map(t => <Theory key={t.id} t={t} fb={fb} mark={mark} />)}</Fold>}
-        <p className="you-quiet">“Fits me” and “Not me” are your own marks. They don’t change the counts or the check.</p>
+        {gone.length > 0 && <Fold title="What didn’t hold up" count={gone.length}>{gone.map(t => <Theory key={t.id} t={t} fb={fb} mark={mark} />)}</Fold>}
+        <p className="you-quiet">“Fits me” and “Not me” are your own notes. They don’t change the numbers.</p>
       </Fold>
 
-      {rest.length > 0 && <Fold title="Different this week" count={rest.length} testid="portrait-changes">
-        {rest.map(c => <div key={c.key} className="study-card"><p>{c.text}</p><p className="you-quiet">From {plural(c.n, 'recorded day')} this week and {c.nBefore} before, {c.source}.</p></div>)}
+      {rest.length > 0 && <Fold title="What’s been different this week" count={rest.length} testid="portrait-changes">
+        {rest.map(c => <div key={c.key} className="study-card"><p>{c.head}</p><p>{c.text}</p><p className="you-quiet">From {plural(c.n, 'recorded day')} this week and {c.nBefore} before, {c.source}.</p></div>)}
       </Fold>}
 
-      {values.length > 0 && <Fold title="What you write about and what you log" count={values.length} testid="portrait-values">
+      {values.length > 0 && <Fold title="What’s on your mind, and what fills your days" count={values.length} testid="portrait-values">
         {values.map(r => (
           <div key={r.id} className="study-card">
             <p>{r.name}</p>
@@ -153,10 +153,10 @@ export default function StudyPortrait({ s, fb, mark }) {
             {s.lead?.value !== r.id && <div className="study-meta"><Marks id={'value:' + r.id} fb={fb} mark={mark} /></div>}
           </div>
         ))}
-        <p className="you-quiet">Last 60 days. Bloom matches words here, so it can count something you wrote about for another reason.</p>
+        <p className="you-quiet">Last 60 days. I’m matching words here, so I can get it wrong.</p>
       </Fold>}
 
-      {s.said.length > 0 && <Fold title="In your own words" count={s.said.reduce((n, g) => n + g.lines.length, 0)} testid="portrait-said">
+      {s.said.length > 0 && <Fold title="In your words" count={s.said.reduce((n, g) => n + g.lines.length, 0)} testid="portrait-said">
         {s.said.map(g => (
           <details key={g.id} className="you-evidence study-quotes">
             <summary>{g.name} · {g.lines.length}</summary>
@@ -165,7 +165,8 @@ export default function StudyPortrait({ s, fb, mark }) {
         ))}
       </Fold>}
 
-      {(s.mood?.count > 0 || helped.length > 0) && <Fold title="Low moods and what was recorded after" count={helped.length || null} testid="portrait-mood">
+      {(s.mood?.count > 0 || helped.length > 0) && <Fold title="When you’ve had a low day" count={helped.length || null} testid="portrait-mood">
+        <p className="you-quiet">What you recorded afterward</p>
         {s.mood?.count > 0 && <p>{plural(s.mood.count, 'mood')} on {plural(s.mood.days, 'day')}, averaging {s.mood.avg} of 5.{feelings.length > 0 ? ` You tagged ${feelings.slice(0, 3).map(f => `${emotionMeta(f.id)?.name || f.name} ${plural(f.n, 'time')}`).join(', ')}.` : ''}</p>}
         {helped.map(h => <div key={h.name} className="study-card" data-testid="portrait-helped">
           <p>{h.text}</p>
@@ -176,10 +177,10 @@ export default function StudyPortrait({ s, fb, mark }) {
             <dt>Could also explain it</dt><dd>{h.also.length ? `Also recorded in at least half of those spells: ${h.also.join(', ')}. ` : ''}Moods can also rise with time alone.</dd>
           </dl></details>}
         </div>)}
-        <p className="you-quiet">{helped.length ? 'Low moods close together count as one spell. This doesn’t show that anything helped.' : `${plural(s.helped.spells, 'low spell')} with a later mood. Not enough comparable days yet.`}{s.hasPlays && !s.currents.known ? ' None of the songs you played has a genre Bloom could find yet.' : ''}</p>
+        <p className="you-quiet">{helped.length ? 'Low moods close together count as one. I don’t know whether any of these helped.' : `${plural(s.helped.spells, 'low spell')} with a later mood. I’m not sure yet what tends to follow them.`}{s.hasPlays && !s.currents.known ? ' None of the songs you played has a genre Bloom could find yet.' : ''}</p>
       </Fold>}
 
-      {s.body.length > 0 && <Fold title="Symptoms and states you logged" count={s.body.length} testid="portrait-body">
+      {s.body.length > 0 && <Fold title="How you’ve been feeling" count={s.body.length} testid="portrait-body">
         {s.body.map(b => <div key={b.id} className="study-card"><p>{b.name}</p><div className="you-quiet">{[b.text, ...b.with].join(' ')}</div></div>)}
       </Fold>}
 
