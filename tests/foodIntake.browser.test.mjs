@@ -1,6 +1,7 @@
 // Typed food logging, label reading, and a photo note left from the earlier
 // food log. Synthetic, no signed-in or remote data. New photos: foodPhoto.browser.test.mjs.
 import { chromium } from 'playwright'
+import { tapLogFood, moreHasNoFood } from './_blobMenu.mjs'
 import { readFoodEntries } from '../src/lib/foodIntake.js'
 import { fileURLToPath } from 'node:url'
 import http from 'node:http'
@@ -68,11 +69,11 @@ try {
   }, photoAt)
   await page.reload({ waitUntil:'networkidle' })
   async function openFood() {
-    await page.getByTestId('fab-more').click()
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button',{name:'Log food',exact:true}).click()])
+    const chooser = await tapLogFood(page)
     await page.getByRole('dialog',{name:'Food log'}).waitFor()
     return chooser
   }
+  ok('the ⋯ menu has no Log food', await moreHasNoFood(page))
   ok('Log food asks for a photo, with typing underneath', !!await openFood())
   const log = page.getByRole('dialog',{name:'Food log'})
   await log.getByText('Recent food entries',{exact:true}).click()

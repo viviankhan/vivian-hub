@@ -5758,7 +5758,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
           rules={wlRules} absence={wlAbsence} onResolveAbsence={onResolveAbsence}
           countWaiting={(keys) => unfinishedOn(keys).length} onReleaseDays={releaseDays}
           media={{ sessions: appUse, plays, stops: placeStops, feels: songFeels, onRate: rateSong }} bedtime={bedtime} facts={isToday && lateFacts ? lateFacts : railFacts}
-          dateKey={viewDate} isToday={isToday} gapMoment={gapMoment} />
+          dateKey={viewDate} isToday={isToday} gapMoment={gapMoment} onLogFood={componentMode ? null : onLogFood} />
       )}
       {/* Structured-style header: big date + week strip + progress bar */}
       <WeekStrip
@@ -6389,8 +6389,6 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
           </svg></span>
         </button>}
         {fabOpen && (<>
-          {onLogFood && !componentMode && <button type="button" className="today-fab-item" data-testid="log-food" onClick={() => { setFabOpen(false); onLogFood() }}
-            style={{ background:'linear-gradient(135deg,#F6DDA6,#CFE3B4)' }}><InlineIcon id="utensils" size={18} />Log food</button>}
           <button onClick={()=>{ setFabOpen(false); setJournalOpen(true) }} className="today-fab-item" title="Thought journal" aria-label="Thought journal"
             style={{ background:'linear-gradient(135deg,#F3D9A4,#E9C7D6)' }}><InlineIcon id="thought" size={18} />Thought journal</button>
           <button onClick={()=>{ setFabOpen(false); setAiToast(null); setPasterOpen(readyCount(queueItems) ? 'queue' : 'new') }} className="today-fab-item"

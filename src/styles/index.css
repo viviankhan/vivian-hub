@@ -1855,10 +1855,11 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
 .rail-fx-part { margin-top: 16px; padding-top: 4px; border-top: 1px solid var(--border); }
 .rail-fx-part > .rail-emos-ask { margin-bottom: 10px; }
 @keyframes rail-pop { from { opacity: 0; transform: translate(-16px, 4px) scale(.4); } to { opacity: 1; transform: none; } }
-.rail-say { position: absolute; left: 146px; top: -30px; margin: 0; width: min(210px, 52vw); background: #fff; border-radius: 14px;
+/* Where it goes and how wide it is: SayBox in DayRail.jsx. */
+.rail-say { position: absolute; left: 146px; top: -30px; margin: 0; width: 210px; box-sizing: border-box; scroll-margin-bottom: env(safe-area-inset-bottom, 0px); background: #fff; border-radius: 14px;
   padding: 10px 13px; font-size: 12.5px; line-height: 1.45; color: var(--text); box-shadow: 0 8px 26px rgba(40,60,90,.26);
   animation: rail-pop .3s ease both .1s; }
-.rail-say::before { content: ''; position: absolute; left: -6px; top: 30px; width: 11px; height: 11px; background: #fff; transform: rotate(45deg); }
+.rail-say::before { content: ''; position: absolute; left: -6px; top: var(--say-tip, 30px); width: 11px; height: 11px; background: #fff; transform: rotate(45deg); }
 /* How the hold gesture introduces itself, since nothing on screen shows it. */
 .rail-say-hint { display: block; margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--border);
   font-size: 11px; font-weight: 700; color: var(--teal); }
@@ -2264,6 +2265,9 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
 .rail-bub-tag { position: absolute; bottom: -12px; left: 50%; transform: translateX(-50%);
   background: var(--forest); color: var(--green-light); border-radius: 999px; padding: 2px 7px;
   font-size: 8.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; line-height: 1.5; }
+/* A meal, straight to the camera. */
+.rail-bub-food { width: 52px; height: 52px; left: 54px; top: 58px; color: #B98235; animation-delay: .15s; }
+.rail-bub-food.up { left: 8px; top: -82px; }
 /* How far back a hand-logged streak reaches. */
 .rail-backs { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 12px; }
 .rail-back { border: 1.5px solid var(--border); background: #fff; border-radius: 999px; padding: 6px 12px;
@@ -2906,6 +2910,7 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 /* The blob's menu: today's facts, then a quote (lib/blobSays.js). */
 .rail-say-fact { display: block; }
 .rail-say-fact + .rail-say-fact { margin-top: 2px; }
+.rail-say.apart::before, .rail-say.short .rail-say-quote { display: none; }
 .rail-say-quote { display: block; margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--border); font-style: italic; }
 .rail-say-who { display: block; margin-top: 4px; font-style: normal; font-size: .82em; color: var(--muted); }
 .gn-quote { margin: 14px 0 4px; }

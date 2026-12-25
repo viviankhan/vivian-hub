@@ -7,6 +7,7 @@ const EDIT_LOG = [
     date: '2026-12-25',
     summary: 'Your profile works out how you’d like to see it',
     changes: [
+      'Log food is in the blob’s menu now, and gone from ⋯. Tap the blob on Today, then food, and the camera opens. What the blob says stays whole on a small screen now, too.',
       'End now keeps the length you picked. Tap 30m, then End now, and the start fills in as 30 minutes ago. It used to drop the length and leave the start alone. If you didn’t pick a length, End now still ends the task early, as before.',
       'Saved tasks and Inbox tasks are in the + sheet and nowhere else on Today: one row with a search button and the two lists. The strip of saved ones, “Show all” and the hints under it are gone. The ⋯ menu is just Assistant and Thought journal.',
       'Tap a saved task and it fills in the new one, so only the time is left. Notes, steps and labels you’d already added stay. To change a saved task, tap ⋯ beside it, then Edit.',

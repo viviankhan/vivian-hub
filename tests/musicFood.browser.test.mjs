@@ -1,5 +1,6 @@
 // Genres and food, end to end: a made-up listening record with genres, and a meal logged, detailed and listed.
 import { openOffer, offered } from './_offers.mjs'
+import { openBlobMenu, moreHasNoFood } from './_blobMenu.mjs'
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
 import http from 'node:http'
@@ -65,7 +66,8 @@ let list = await entries(page)
 ok('“I ate” is one entry with the time and no guesses', list.length === 1 && list[0].foodNameMissing && list[0].slot === 'lunch' && list[0].eatenAt > 0 && list[0].servings === null && list[0].labelKcal === null, JSON.stringify(list))
 ok('and isn’t written in the old list as well', !(await page.evaluate(() => (JSON.parse(localStorage.getItem('vivian_wellness_mind') || '{}').meals || []).length)))
 ok('it isn’t asked again', !(await eat.isVisible()))
-await page.getByTestId('fab-more').click(); await page.waitForTimeout(300); await shot(page, 'menu')
+ok('the ⋯ menu has no Log food', await moreHasNoFood(page))
+await openBlobMenu(page); await page.waitForTimeout(300); await shot(page, 'menu')
 await page.getByRole('button', { name: 'Log food', exact: true }).click()
 const log = page.getByRole('dialog', { name: 'Food log' })
 await log.waitFor()

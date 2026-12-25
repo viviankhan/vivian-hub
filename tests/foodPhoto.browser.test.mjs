@@ -1,5 +1,6 @@
 // A food photo from the tap to the log, against a stand-in server. Synthetic
 // drawn pictures, a made-up account and made-up places; nothing leaves the machine.
+import { openBlobMenu, tapLogFood, moreHasNoFood } from './_blobMenu.mjs'
 import { chromium } from 'playwright'
 import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
@@ -165,11 +166,17 @@ async function plate(page, { takenAt = null, gps = false, tint = '#C98B4A' } = {
     ;[[300, 10], [340, 20]].forEach(([o, g]) => [g, 0, 0].forEach((v, i) => { u32(o + i * 8, v); u32(o + i * 8 + 4, 1) })) }
   return Buffer.concat([jpg.subarray(0, 2), b, jpg.subarray(2)])
 }
-const camera = async (page) => {
-  await page.getByTestId('fab-more').click()
-  const [c] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name:'Log food', exact:true }).click()])
-  return c
-}
+const camera = tapLogFood
+// What's wrong with where the blob's words are, if anything.
+const sayFits = (page) => page.evaluate(() => {
+  const s = document.querySelector('.rail-say').getBoundingClientRect(), out = []
+  if (s.left < 0 || s.top < 0 || s.right > innerWidth || s.bottom > innerHeight) out.push(`cut off ${[s.left, s.top, s.right, s.bottom].map(Math.round)} in ${innerWidth}x${innerHeight}`)
+  for (const o of document.querySelectorAll('.rail-bub, .rail-bub-tag, .rail-anchor-blob')) {
+    const q = o.getBoundingClientRect()
+    if (q.left < s.right && q.right > s.left && q.top < s.bottom && q.bottom > s.top) out.push('over ' + o.className)
+  }
+  return out
+})
 // Through "Choose photo", as from the camera roll.
 async function choose(page, buffer, name = 'IMG_PRIVATE_NAME.jpg') {
   await camera(page)
@@ -255,7 +262,7 @@ await part('a clear meal', 'b', async () => {
   ok('an older photo: its own day, its own place, your name for it', /Burrito bowl\s+Lunch · Dec 9, 12:30 PM · Test Cafe/.test(u), u)
   await card.getByRole('button', { name:'Undo', exact:true }).click(); await card.waitFor({ state:'detached' })
   ok('Undo takes out only that one', (await entries(page)).map(x => x.food).join() === 'Burrito bowl')
-  await page.getByTestId('fab-more').click(); await page.getByRole('button', { name:'Log food', exact:true }).click()
+  await tapLogFood(page)
   await page.getByText('Recent food entries', { exact:true }).click(); await page.getByRole('button', { name:/Burrito bowl/ }).click()
   ok('it opens again from the list', await sheet.getByLabel('Food', { exact:true }).inputValue() === 'Burrito bowl')
   await sheet.getByLabel('When').fill('2026-12-10T08:00'); 
@@ -406,6 +413,39 @@ for (const [i, width] of [320, 390, 430].entries()) for (const scheme of i === 1
     ok(`${what}: 44 px or more, nothing covered or cut off`, !bad.length, bad.join(' | '))
   }
   const tag = `${scheme}-${width}`
+  ok('the ⋯ menu has no Log food', await moreHasNoFood(page))
+  // The blob in the middle of the screen, then low down, just above the bottom bar.
+  // (This day is too short to scroll, so the screen is cut short under the blob.)
+  const middle = () => page.locator('.rail-blob-btn').evaluate(b => Math.round(b.getBoundingClientRect().top + 27))
+  for (const where of ['mid-screen', 'near the foot']) {
+    const low = where !== 'mid-screen'
+    if (low) { await page.setViewportSize({ width, height:await middle() + 90 }); await page.waitForTimeout(300) }
+    await openBlobMenu(page); await page.clock.runFor(600); await page.waitForTimeout(500)
+    const bad = await page.getByTestId('log-food').evaluate(b => {
+      const r = b.getBoundingClientRect(), t = b.querySelector('.rail-bub-tag').getBoundingClientRect(), out = []
+      if (r.width < 44 || r.height < 44) out.push(`${r.width}x${r.height}`)
+      if (r.left < 0 || r.right > innerWidth || r.top < 0 || Math.max(r.bottom, t.bottom) > innerHeight) out.push(`off screen ${r.left},${r.top},${r.right},${t.bottom}`)
+      if (![[.5, .15], [.5, .5], [.15, .5], [.85, .5]].every(([x, y]) => b.contains(document.elementFromPoint(r.x + r.width * x, r.y + r.height * y)))) out.push('covered')
+      for (const o of document.querySelectorAll('.rail-bub, .rail-anchor-blob, .rail-say')) if (o !== b) {
+        const q = o.getBoundingClientRect(), round = !o.matches('.rail-say')
+        if (round ? Math.hypot(q.x + q.width / 2 - r.x - r.width / 2, q.y + q.height / 2 - r.y - r.height / 2) < (q.width + r.width) / 2 : q.left < r.right && q.top < r.bottom && q.bottom > r.top) out.push('touches ' + o.className)
+      }
+      if (document.documentElement.scrollWidth > innerWidth) out.push('runs off sideways')
+      return out
+    })
+    const blobAt = await page.evaluate(() => innerHeight) - await middle()
+    ok(`the blob’s menu, ${where} (${blobAt} px up): food is 44 px or more, whole and clear`, !bad.length && low === blobAt < 130, bad.join(' | '))
+    const cut = await sayFits(page)
+    ok(`what the blob says, ${where}: whole on screen, over no bubble`, !cut.length, cut.join(' | '))
+    await shot(page, `${tag}-0menu-${low ? 'low' : 'mid'}`)
+    await page.locator('.rail-film').click({ position:{ x:width - 10, y:10 } })
+    if (low) await page.setViewportSize({ width, height:844 })
+  }
+  await page.locator('[data-daykey="2026-12-09"]').click(); await page.locator('.rail-clock').click(); await page.clock.runFor(600); await page.waitForTimeout(500)
+  const cut = await sayFits(page)
+  ok('and on a past day', !cut.length, cut.join(' | '))
+  await shot(page, `${tag}-0menu-past`)
+  await page.locator('.rail-film').click({ position:{ x:width - 10, y:10 } }); await page.locator('[data-daykey="2026-12-10"]').click()
   await choose(page, await plate(page, { takenAt:NOW })); await state(page, 'eaten'); await fits('the card'); await shot(page, `${tag}-1meal`)
   const img = await card.locator('img').boundingBox(); ok('a 56–64 px picture', img.width >= 56 && img.width <= 64 && img.height === img.width)
   await card.getByRole('button', { name:'Change', exact:true }).click(); await page.getByText('Nutrition estimate').click(); await fits('Change'); await shot(page, `${tag}-2change`)

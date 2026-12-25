@@ -43,11 +43,11 @@
 // ─────────────────────────────────────────────────────────────
 import { energyToSave } from '../lib/energy.js'
 import { dayFacts, nextQuote, daySignals } from '../lib/blobSays.js'
-import { useState, useMemo, useEffect, useRef } from 'react'
+import { useState, useMemo, useEffect, useLayoutEffect, useRef } from 'react'
 import { Glyph, iconColorOn } from '../lib/glyphs.jsx'
 import { GuideBlob, MoodCloud } from '../lib/critters.jsx'
 import ColorPickRow from './ColorPickRow.jsx'
-import { EffectIcon } from './IconPicker.jsx'
+import { EffectIcon, InlineIcon } from './IconPicker.jsx'
 import IconSearchSheet from './IconSearchSheet.jsx'
 import { PhotoPicker, PhotoStrip } from './PhotoAttach.jsx'
 import TimeField from './TimeField.jsx'
@@ -163,6 +163,7 @@ export default function DayRail({
   facts = null,     // today's timeline as the blob tells it: { done, open, current, next } (lib/blobSays.js)
   gapMoment = null,
   bedtime = null,   // { due, start } while tonight's goodnight is waiting to be started (components/Mind.jsx)
+  onLogFood = null, // opens the camera for a meal; has to run inside the tap itself
 }) {
   // The day this rail represents. Today is interactive (the blob logs new
   // moments); a past day is a read-only record of what was tracked then.
@@ -969,7 +970,14 @@ export default function DayRail({
                   <span className="rail-bub-tag">sleep</span>
                 </button>
               )}
-              <div className="rail-say">
+              {/* A meal. Hangs under the blob, or over it when the blob is near the foot of the screen. */}
+              {onLogFood && (
+                <button className={`rail-bub rail-bub-food ${anchor.top > window.innerHeight - 130 ? 'up' : ''}`} data-testid="log-food" onClick={() => { closeAll(); onLogFood() }} aria-label="Log food">
+                  <InlineIcon id="utensils" size={24} />
+                  <span className="rail-bub-tag">food</span>
+                </button>
+              )}
+              <SayBox anchor={anchor}>
                 {isToday
                   ? (timed
                       ? 'I’m wearing my clock — you can say when a feeling started and when it lifted. Hold me to come back to the present.'
@@ -982,7 +990,7 @@ export default function DayRail({
                     somewhere. Only while it's off — once the blob is wearing its
                     clock, the line above already explains the way back. */}
                 {isToday && !timed && <span className="rail-say-hint">Hold me to log with times.</span>}
-              </div>
+              </SayBox>
             </div>
           )}
           {sheet === 'mood' && <MomentSheet key={preset ? preset.start + '/' + preset.end + '/' + !!preset.fromGap : 'manual'} onClose={closeAll} onLog={logMoment}
@@ -1007,6 +1015,44 @@ export default function DayRail({
       )}
     </>
   )
+}
+
+// ── What the blob says, beside its bubbles ──────────────────────
+// Always whole on screen and never over a bubble: beside them when there is
+// room, slid up or down to fit; on a narrow phone, under them, or over them
+// when the blob is low. If it still can't fit, the quote stays out.
+const SAY_EDGE = 12
+function SayBox({ anchor, children }) {
+  const box = useRef(null)
+  useLayoutEffect(() => {
+    const place = () => {
+      const el = box.current
+      if (!el) return
+      const foot = window.innerHeight - SAY_EDGE - (parseFloat(getComputedStyle(el).scrollMarginBottom) || 0)
+      const room = window.innerWidth - SAY_EDGE - (anchor.left + 146)
+      const beside = room >= 170
+      const width = beside ? Math.min(210, room) : Math.min(300, window.innerWidth - SAY_EDGE * 2)
+      el.classList.remove('short')
+      el.classList.toggle('apart', !beside)
+      el.style.width = `${width}px`
+      // The bubbles reach 92px over the blob and 94px under it; when the blob
+      // is low, food moves from under it to over it (110px, .rail-bub-food.up).
+      const low = anchor.top > window.innerHeight - 130
+      const under = anchor.top + 104, over = anchor.top - (low ? 120 : 102)
+      const space = beside ? foot - SAY_EDGE : Math.max(low ? 0 : foot - under, over - SAY_EDGE)
+      if (el.offsetHeight > space) el.classList.add('short')
+      const h = el.offsetHeight
+      const top = beside ? Math.max(SAY_EDGE, Math.min(anchor.top - 30, foot - h))
+        : !low && (under + h <= foot || foot - under > over - SAY_EDGE) ? under : over - h
+      el.style.left = `${(beside ? anchor.left + 146 : SAY_EDGE) - anchor.left}px`
+      el.style.top = `${top - anchor.top}px`
+      el.style.setProperty('--say-tip', `${Math.max(12, Math.min(h - 24, anchor.top - top))}px`)
+    }
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  })
+  return <div className="rail-say" ref={box}>{children}</div>
 }
 
 // ── When-row — timed mode's "when did this happen?" controls ────
