@@ -8,26 +8,25 @@
 // An outcome also has `min` (smallest gap worth a word) and `say`.
 import { shift, DAYS } from './episodes.js'
 import { dur } from '../study.js'
-import { MOVE } from '../scientist.js'
+import { isMove } from './move.js'
+import { isAct } from './purpose.js'
 
 const COFFEE = /\b(coffee|espresso|latte|cappuccino|americano|cold brew|mocha|macchiato|flat white)\b/i
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length
 const one = (v) => String(Math.round(v * 10) / 10)
 export const FOLLOW_MIN = 2   // planned tasks a day needs before its share ticked says anything
 
-// "Run" is exercise in "Run 5k" and "Run with Ann", not in "Run samples".
-export const isMove = (s) => MOVE.test(String(s).replace(/\b(?:re-?)?run(?:ning)?\s+(?!with\b|at\b|in\b|on\b|around\b|by\b|to\b|outside\b|and\b|club\b|home\b|\d)\p{L}+/giu, ''))
 // Was Bloom in use that day? A plan with no tick on a day with nothing else
 // recorded may only mean it wasn't opened. The plans' own ticks don't count
 // here: that would drop the days when nothing got ticked and keep the others.
 export const inUse = (l, not = () => false) => l.some(e => !not(e) && (['rating', 'note', 'food', 'time', 'symptom'].includes(e.kind) || (['dose', 'task'].includes(e.kind) && ['done', 'skipped'].includes(e.status))))
-export const isPlan = (e) => e.kind === 'task' && !e.routine && ['done', 'open', 'skipped'].includes(e.status)
+export const isPlan = (e) => isAct(e) && !e.routine && ['done', 'open', 'skipped'].includes(e.status)
 
 export function dayColumns(eps, { today, days = DAYS - 1, workPlace = '' } = {}) {
   const dates = Array.from({ length: days }, (_, i) => shift(today, i - days)), on = new Map(dates.map(d => [d, []]))   // up to yesterday: today isn't over
   for (const e of eps) on.get(e.date)?.push(e)
   const col = (o, f) => ({ order: 'same day', ...o, by: new Map(dates.flatMap(d => { const v = f(on.get(d), d); return v == null || !Number.isFinite(v) ? [] : [[d, v]] })) })
-  const did = (l) => l.filter(e => ['task', 'time'].includes(e.kind) && e.status === 'done'), plan = (l) => (inUse(l, isPlan) ? l.filter(isPlan) : [])
+  const did = (l) => l.filter(e => ['task', 'time', 'step'].includes(e.kind) && e.status === 'done'), plan = (l) => (inUse(l, isPlan) ? l.filter(isPlan) : [])
   const count = (f) => { const m = new Map(); for (const l of on.values()) for (const k of new Set(l.flatMap(f))) m.set(k, (m.get(k) || 0) + 1); return [...m].filter(([, n]) => n >= 10).sort((a, b) => b[1] - a[1]).map(([k]) => k) }
 
   // Minutes at work. A stop that never ended, or ran 20 hours, proves nothing.
@@ -45,8 +44,8 @@ export function dayColumns(eps, { today, days = DAYS - 1, workPlace = '' } = {})
     col({ key: 'moved', blob: 'body', logs: true, on: () => 'days with exercise logged', source: 'what you ticked or logged' }, l => { const d = did(l); return d.length ? +d.some(e => isMove(e.what)) : null }),
     col({ key: 'coffee', blob: 'body', on: () => 'days with coffee logged', source: 'your food log' }, l => { const f = l.filter(e => e.kind === 'food'); return f.length ? +f.some(e => COFFEE.test(e.what)) : null }),
     ...count(l => (l.kind === 'app' ? [l.what] : [])).slice(0, 4).map(a => col({ key: 'app:' + a, blob: 'mind', cut: true, on: (c) => `days with ${a} open for over ${dur(c)}`, source: 'app openings your phone reported' }, l => { const x = l.filter(e => e.kind === 'app'); return x.length ? x.filter(e => e.what === a).reduce((n, e) => n + e.actual.mins, 0) : null })),
-    ...count(e => (e.kind === 'task' && e.status === 'done' ? (e.who || []).map(p => p.name) : [])).slice(0, 4).map(n => col({ key: 'who:' + n, blob: 'mind', logs: true, on: () => `days with ${n} named in something you ticked`, source: 'what you ticked or logged' }, l => { const d = did(l); return d.length ? +d.some(e => (e.who || []).some(p => p.name === n)) : null })),
-    ...count(e => (['task', 'time'].includes(e.kind) && e.status === 'done' && e.purpose ? [e.purpose.id] : [])).slice(0, 5).map(id => { const name = eps.find(e => e.purpose?.id === id).purpose.name; return col({ key: 'for:' + id, blob: 'goals', logs: true, on: () => `days with something ticked for ${name}`, source: 'what you ticked or logged' }, l => { const d = did(l); return d.length ? +d.some(e => e.purpose?.id === id) : null }) }),
+    ...count(e => (['task', 'step'].includes(e.kind) && e.status === 'done' ? (e.who || []).map(p => p.name) : [])).slice(0, 4).map(n => col({ key: 'who:' + n, blob: 'mind', logs: true, on: () => `days with ${n} named in something you ticked`, source: 'what you ticked or logged' }, l => { const d = did(l); return d.length ? +d.some(e => (e.who || []).some(p => p.name === n)) : null })),
+    ...count(e => (['task', 'time', 'step'].includes(e.kind) && e.status === 'done' && e.purpose ? [e.purpose.id] : [])).slice(0, 5).map(id => { const name = eps.find(e => e.purpose?.id === id).purpose.name; return col({ key: 'for:' + id, blob: 'goals', logs: true, on: () => `days with something ticked for ${name}`, source: 'what you ticked or logged' }, l => { const d = did(l); return d.length ? +d.some(e => e.purpose?.id === id) : null }) }),
   ]
   const rated = (key, blob, what) => col({ key, blob, min: 0.4, say: (g) => `${what} averaged ${g.gap < 0 ? 'lower' : 'higher'}: ${one(g.with)}/5 vs ${one(g.without)}/5`, source: 'your check-ins' }, l => { const v = l.filter(e => e.kind === 'rating' && e.value[key] != null).map(e => e.value[key]); return v.length ? mean(v) : null })
   const follow = col({ key: 'follow', blob: 'goals', logs: true, min: 0.15, source: 'planned tasks and your ticks' }, l => { const p = plan(l); return p.length >= FOLLOW_MIN ? p.filter(e => e.status === 'done').length / p.length : null })

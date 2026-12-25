@@ -5,17 +5,22 @@
 //   time      how long something you repeat took, against what was planned
 //   steps     the step of a repeated task that's mostly left
 //   quiet     a goal that has gone longer without a tick than ever before
+//   effort    time recorded for a goal, against its usual week
 //   open      a goal whose recent plans are mostly still open
 //   place     days at a place longer or shorter than any recent week
 //   symptom   one you logged on more or fewer days than any recent week
+//   severe    one symptom you rated yourself, high for you, in the last two days
+//   music     an artist or a genre that took over the week, in plays
 //   theme     a phrase that has come up in several notes lately and not before
 //   day       a day rated above every other recent one
 //   habit     something repeated that became much rarer or more frequent. The
 //             turning point is picked from the records, so that one is checked
 //             against chance.
 import { shift } from './episodes.js'
+import { isAct } from './purpose.js'
 import { inUse, isPlan } from './days.js'
 import { stepUp } from './checks.js'
+import { effort } from './tree.js'
 import { computeTopics } from '../topics.js'
 import { groupBy, stem } from './totals.js'
 import { dur } from '../study.js'
@@ -27,6 +32,9 @@ export const FACT = {
   open: 3,                                       // open plans, and at least half of them
   weeks: 5, placeDays: 3, placeBy: 30,           // outside each of 5 earlier weeks, by half an hour a day
   notes: 3,                                      // different days a phrase is written on
+  effort: 1.5, effortBy: 60,                     // half as much time again as usual, and by an hour
+  severe: 8, severeOf: 5,                        // 8 of 10 or more, or the highest of at least 5 ratings
+  plays: 12, share: 0.4, shareBy: 2,             // 12 plays of 30 or more, 4 in 10 of the week's, twice the usual share
   dayOf: 12, dayBy: 0.8, dayRatings: 2,          // the highest of 12 rated days or more, by 0.8 over their average, from 2 ratings
   habit: 12, habitSide: 12, habitTimes: 2, habitP: 0.05,   // 12 times, 12 days in use on each side, twice as often
 }
@@ -37,7 +45,7 @@ const src = (l) => ({ ids: l.flatMap(e => e.src), dates: days(l) })
 const last = (a) => a[a.length - 1]
 
 export function facts(eps, { today, say, hush }) {
-  const byDay = groupBy(eps.filter(e => e.date <= today), e => e.date), tasks = eps.filter(e => e.kind === 'task' && !e.routine), begin = days(eps)[0]
+  const byDay = groupBy(eps.filter(e => e.date <= today), e => e.date), tasks = eps.filter(e => isAct(e) && !e.routine), begin = days(eps)[0]
   const about = (e) => (e.purpose ? ['goal:' + e.purpose.id] : []), rank = (e) => e.purpose?.rank
 
   // ── time ──
@@ -83,6 +91,15 @@ export function facts(eps, { today, say, hush }) {
       evidence: { from: shift(today, -14), to: shift(today, -1), n: lately.length, num: left.length, den: lately.length, open: left.map(e => `${e.what}, ${nice(e.date)}`), measures: 'plans on days Bloom was in use, with no tick. They may be done and not ticked', ...src(lately) } })
   }
 
+  // ── effort ── Minutes recorded on what each goal is for: timers, times you logged, and arrivals. Two at once count once.
+  for (const [id, l] of groupBy(eps.filter(e => ['task', 'step', 'time'].includes(e.kind) && e.purpose && e.actual?.mins > 0 && e.date <= today), e => e.purpose.id)) {
+    const wk = (n) => l.filter(e => e.date > shift(today, -7 * (n + 1)) && e.date <= shift(today, -7 * n)), now = effort(wk(0)), was = [1, 2, 3, 4].map(n => effort(wk(n))), some = was.filter(v => v > 0), usual = mean(was), full = effort(l.filter(e => e.date >= shift(today, -7) && e.date < today)), { name, rank: goal } = l[0].purpose
+    if (some.length < 3 || !now || Math.abs(now - usual) < FACT.effortBy || !(now / usual >= FACT.effort || (now / usual <= 1 / FACT.effort && full / usual <= 1 / FACT.effort))) { if (now) hush(`effort:${id}`, 'near your usual time, or too few weeks with any recorded', `${dur(now)}, usually ${dur(usual)}`); continue }
+    say({ id: `effort:${id}`, family: 'progress', pace: true, blobs: ['goals'], about: ['goal:' + id, 'effort'], goal, size: Math.min(1, Math.abs(now - usual) / Math.max(usual, 120)),
+      say: `${name}: ${dur(now)} recorded this week, ${now > usual ? 'up' : 'down'} from about ${dur(usual)} a week in the preceding four weeks.`,
+      evidence: { from: shift(today, -6), to: today, n: wk(0).length, num: Math.round(now), before: { avg: usual, weeks: was }, sources: [...new Set(wk(0).map(e => e.actual.from))], untimed: eps.filter(e => isAct(e) && e.purpose?.id === id && e.status === 'done' && !e.actual && e.date > shift(today, -7) && e.date <= today).map(e => e.what), measures: 'time that was recorded. Two things at the same time count once, and time on a step is part of its task’s', ...src(wk(0)) } })
+  }
+
   // ── place ──
   const stops = eps.filter(e => e.kind === 'place' && e.what && !/^home$/i.test(e.what) && e.actual.mins > 0 && e.actual.mins < 1200 && e.date < today)
   for (const [k, l] of groupBy(stops, e => e.what)) {
@@ -102,9 +119,33 @@ export function facts(eps, { today, say, hush }) {
     const now = on(0), was = [1, 2, 3, 4, 5, 6, 7, 8].filter(n => used(n) >= 3).map(on)
     if (now >= 3 && was.length >= FACT.weeks && now >= Math.max(...was) + 2) { const f = l.filter(e => e.date > shift(today, -7)), v = f.map(e => e.value).filter(x => x != null)
       say({ id: `symptom:${k}`, family: 'baseline', blobs: ['body'], about: ['sym:' + k], size: Math.min(1, (now - Math.max(...was)) / 4),
-        say: `You logged ${k.toLowerCase()} on ${now} days this week. In the ${was.length} earlier weeks with enough recorded, it was never more than ${Math.max(...was)}.${v.length >= 2 ? ` Intensity was ${Math.min(...v) === Math.max(...v) ? v[0] : `${Math.min(...v)} to ${Math.max(...v)}`} of 10.` : ''}`,
-        evidence: { from: shift(today, -6), to: today, n: now, before: { weeks: was }, scale: '1 to 10', measures: 'days you logged it. A day without an entry is unknown, not a day without it', ...src(f) } }) }
+        say: `${k} is recorded on ${now} days this week. In the ${was.length} earlier weeks with enough recorded, it was never more than ${Math.max(...was)}.${v.length >= 2 ? ` Intensity was ${Math.min(...v) === Math.max(...v) ? v[0] : `${Math.min(...v)} to ${Math.max(...v)}`} of 10.` : ''}`,
+        evidence: { from: shift(today, -6), to: today, n: now, before: { weeks: was }, scale: '1 to 10', measures: 'days it’s in your log or your notes. A day without an entry is unknown, not a day without it', ...src(f) } }) }
     else if (now) hush(`symptom:${k}`, 'within the usual number of days logged', `${now} days this week`)
+  }
+
+  // ── severe ── One entry you rated yourself. What it means isn't said.
+  for (const [k, l] of groupBy(eps.filter(e => e.kind === 'symptom' && e.value > 0 && e.date <= today), e => `${e.what}${e.region && !e.what.toLowerCase().includes(e.region) ? `, ${e.region}` : ''}`)) {
+    const late = l.filter(e => e.date >= shift(today, -1)).sort((a, b) => b.value - a.value || b.at - a.at)[0], old = l.filter(e => e.date < shift(today, -1))
+    if (!late) continue
+    const top = old.length >= FACT.severeOf && late.value > Math.max(...old.map(e => e.value))
+    if (late.value < FACT.severe && !(top && late.value >= 6)) continue
+    say({ id: `severe:${k}:${late.date}`, family: 'severe', blobs: ['body'], about: ['sym:' + late.what], size: late.value / 10, first: true,
+      say: `You rated ${k.toLowerCase()} ${late.value} of 10 ${late.date === today ? 'today' : 'yesterday'}${top ? `, the highest of ${old.length + 1} ratings since ${nice(old.sort((a, b) => a.date.localeCompare(b.date))[0].date)}` : ''}.`,
+      evidence: { from: old[0]?.date || late.date, to: late.date, n: old.length + 1, with: late.value, before: { ratings: old.map(e => e.value) }, scale: '1 to 10', dates: [late.date], ids: late.src, measures: late.from || 'the intensity you gave it' } })
+  }
+
+  // ── music ── Counted in plays. Minutes only when a play says how long it ran.
+  const plays = eps.filter(e => e.kind === 'play' && e.date <= today), thisWeek = plays.filter(e => e.date > shift(today, -7)), before = plays.filter(e => e.date > shift(today, -35) && e.date <= shift(today, -7))
+  if (thisWeek.length >= 30 && before.length >= 60 && days(before).length >= 10) for (const [type, of] of [['artist', e => [e.by]], ['genre', e => e.genre || []]]) {
+    const count = (l) => { const m = new Map(); for (const e of l) for (const k of of(e)) if (k) m.set(k, (m.get(k) || 0) + 1); return m }, known = (l) => l.filter(e => of(e).some(Boolean)), a = count(thisWeek), b = count(before), [k, n] = [...a].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))[0] || [], N = known(thisWeek).length, M = known(before).length
+    if (!k || N < 30 || M < 60) continue
+    const x = n / N, y = (b.get(k) || 0) / M
+    if (n < FACT.plays || x < FACT.share || x < y * FACT.shareBy) { hush(`music:${type}`, 'near your usual share', `${k}, ${n} of ${N}`); continue }
+    const mine = thisWeek.filter(e => of(e).includes(k)), timed = mine.every(e => e.actual?.mins)
+    say({ id: `music:${type}:${k.toLowerCase()}`, family: 'music', blobs: ['mind'], about: ['music:' + type], size: Math.min(1, x - y + 0.2), say: `${k} was ${n} of ${N} plays this week${timed ? ` (${dur(mine.reduce((s, e) => s + e.actual.mins, 0))})` : ''}, up from ${b.get(k) || 0} of ${M} in the preceding four weeks.`,
+      evidence: { from: shift(today, -6), to: today, n: N, num: n, den: N, before: { num: b.get(k) || 0, den: M }, measures: `plays your music service recorded${type === 'genre' ? ', where the genre is known' : ''}. ${timed ? '' : 'It doesn’t say how long each one ran, so there are no minutes'}`, ...src(mine) } })
+    break
   }
 
   // ── theme ── The phrase only, never what was said around it.
@@ -120,13 +161,13 @@ export function facts(eps, { today, say, hush }) {
   // ── day ── A one-off, and only the good ones. What was ticked is what's recorded, not why.
   const rated = [...byDay].map(([d, l]) => [d, l.filter(e => e.kind === 'rating' && e.value.mood != null).map(e => e.value.mood)]).filter(([, v]) => v.length).sort((a, b) => a[0].localeCompare(b[0])), [d, v] = last(rated) || [], was = rated.slice(0, -1).filter(([x]) => x >= shift(today, -56)).map(([, x]) => mean(x))
   if (d >= shift(today, -2) && d < today && v.length >= FACT.dayRatings && was.length >= FACT.dayOf && mean(v) > Math.max(...was) && mean(v) - mean(was) >= FACT.dayBy) {
-    const what = [...new Set(byDay.get(d).filter(e => ['task', 'time'].includes(e.kind) && e.status === 'done' && !e.routine && (e.purpose || e.who?.length || e.kind === 'time')).map(e => e.what))].slice(0, 2)
+    const what = [...new Set(byDay.get(d).filter(e => (isAct(e) || e.kind === 'time') && e.status === 'done' && !e.routine && (e.purpose || e.who?.length || e.kind === 'time')).map(e => e.what))].slice(0, 2)
     say({ id: `day:${d}`, family: 'day', blobs: ['mind'], about: ['day', 'mood'], size: Math.min(1, (mean(v) - mean(was)) / 1.5), say: `${d === shift(today, -1) ? 'Yesterday' : nice(d)} was your highest-rated day in eight weeks: ${one(mean(v))}/5, where ${one(mean(was))} is your average.${what.length ? ` You recorded ${what.map(w => `“${w}”`).join(' and ')} that day.` : ''}`,
       evidence: { from: shift(today, -56), to: d, n: was.length + 1, with: mean(v), without: mean(was), dates: [d], ids: byDay.get(d).filter(e => e.kind === 'rating').flatMap(e => e.src), measures: `${v.length} mood ratings that day, against ${was.length} other rated days` } })
   }
 
   // ── habit ──
-  const did = eps.filter(e => ['task', 'time'].includes(e.kind) && !e.routine && e.date < today && e.date > begin), found = []
+  const did = eps.filter(e => (isAct(e) || e.kind === 'time') && !e.routine && e.date < today && e.date > begin), found = []
   const groups = [...[...groupBy(did.filter(e => e.purpose), e => 'goal:' + e.purpose.id)].map(([k, l]) => ({ k, l, name: l[0].purpose.name, goal: l[0].purpose.rank })), ...[...groupBy(did, e => stem(e.what))].map(([k, l]) => ({ k: 'habit:' + k, l, name: `“${last(l).what}”`, goal: rank(last(l)) }))]
     .map(g => ({ ...g, on: new Set(g.l.filter(e => e.status === 'done').map(e => e.date)) })).filter(g => g.on.size >= FACT.habit).sort((a, b) => b.on.size - a.on.size || a.k.localeCompare(b.k)).slice(0, 8)
   for (const g of groups) {

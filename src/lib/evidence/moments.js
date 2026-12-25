@@ -6,7 +6,8 @@
 //             one can't pass for a pattern, and a few well-rated days are enough.
 //   moments   songs and apps in the 2 hours before a rating, and after it
 //   clock     what got ticked on one day, planned early against planned late
-import { inUse, isPlan, isMove } from './days.js'
+import { inUse, isPlan } from './days.js'
+import { isMove } from './move.js'
 import { perDay } from './checks.js'
 import { dayKey } from '../study.js'
 const HOUR = 3600000
@@ -60,7 +61,7 @@ export function changes(eps, { from }) {
   const ratings = moods(eps, from), gaps = []
   for (let i = 1; i < ratings.length; i++) { const a = ratings[i - 1], b = ratings[i]; if (a.date === b.date && b.at - a.at >= APART[0] && b.at - a.at <= APART[1]) gaps.push({ a, b, date: a.date, was: a.value.mood, now: b.value.mood }) }
   if (gaps.length < 16) return []
-  const did = eps.filter(e => ['task', 'time'].includes(e.kind) && e.status === 'done' && e.date >= from), byDay = new Map()
+  const did = eps.filter(e => ['task', 'time', 'step'].includes(e.kind) && e.status === 'done' && e.date >= from), byDay = new Map()
   for (const e of did) byDay.set(e.date, [...(byDay.get(e.date) || []), e])
   const rated = new Set(gaps.map(g => g.date))
   const most = (f) => { const m = new Map(); for (const d of rated) for (const k of new Set((byDay.get(d) || []).flatMap(f))) m.set(k, (m.get(k) || 0) + 1); return [...m].filter(([, n]) => n >= TIMES).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k]) => k) }

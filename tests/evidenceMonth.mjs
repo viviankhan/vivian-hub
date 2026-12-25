@@ -47,12 +47,12 @@ export function month({ seed = 5, plant = true, days = 118, turn = false } = {})
   task('an1', 'Lunch with Ann', key(2), true)
   task('hb', 'Harbor', key(3), true)
   const recurring = [{ id: 'z', label: '8:00 AM — Zentrol 25 mg', freq: 'daily', startDate: key(days) }, { id: 'q', label: '9:00 PM — Quillate', freq: 'daily', startDate: key(days) }]
-  for (let i = days; i >= 1; i--) { completions[`${key(i)}_q`] = true; if (![2, 4].includes(i)) completions[`${key(i)}_z`] = i === 5 ? false : true }
+  for (let i = days; i >= 1; i--) { completions[`${key(i)}_q`] = true; if (![2, 4, 5].includes(i)) completions[`${key(i)}_z`] = true }
   return {
     today: TODAY, now: at(TODAY, 12), log, timeLogs, nights, placeStops, sessions, plays, goals: GOALS, workPlace: 'Tern Station',
     people: [{ name: 'Priya Nair', role: 'survey lead' }, { name: 'Ann Lee' }, { name: 'Ann Bell' }],
     labelMeta: { field: { fields: [{ id: 'samples', type: 'number', name: 'Samples' }] } },
-    data: { commitments, completions, recurring, checkins, foodLog, medIds: { z: true, q: true }, dayNotes: {}, exceptions: {}, effects: [], episodes: [], journal: [] },
+    data: { commitments, completions, recurring, checkins, foodLog, medIds: { z: true, q: true }, dayNotes: { [`${key(5)}_z`]: { skipped: true } }, exceptions: {}, effects: [], episodes: [], journal: [] },
   }
 }
 

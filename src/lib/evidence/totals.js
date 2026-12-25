@@ -3,6 +3,7 @@
 // someone is close and still open, or a dose has no answer. A count with no such
 // reason goes to `quiet`, with why. These are facts, never put as patterns.
 import { shift } from './episodes.js'
+import { isAct } from './purpose.js'
 import { inUse, isPlan } from './days.js'
 import { DEFAULT_MIND_RULES } from '../mind.js'
 import { facts } from './facts.js'
@@ -33,7 +34,7 @@ export function totals(eps, table, { today, sleepNeedHours = null }) {
   const week = (e) => e.date >= from && e.date <= today, before = (e) => e.date >= back && e.date < from, wk = (e) => Math.floor((Date.parse(from) - Date.parse(e.date) - 1) / 604800000)
   const say = (f) => out.push({ kind: 'total', when: today, sure: 1, ...f }), hush = (id, why, what) => quiet.push({ id, why, what })
   const src = (l) => ({ ids: l.flatMap(e => e.src), dates: [...new Set(l.map(e => e.date))].sort() })
-  const tasks = eps.filter(e => e.kind === 'task' && !e.routine)
+  const tasks = eps.filter(e => isAct(e) && !e.routine)
   // Only weeks with enough recorded are compared. A week Bloom wasn't opened isn't a week nothing happened.
   const days = new Map(); for (const e of eps) if (e.date >= shift(today, -35) && e.date <= today) days.set(e.date, [...(days.get(e.date) || []), e])
   const usedIn = (a, b) => [...days].filter(([d, l]) => d >= a && d <= b && (inUse(l, isPlan) || l.some(e => isPlan(e) && e.status === 'done'))).length
@@ -44,7 +45,9 @@ export function totals(eps, table, { today, sleepNeedHours = null }) {
   const full = (e) => e.date >= shift(today, -7) && e.date < today
 
   // ── Goals: how each one moved, by what was finished ──
+  const noted = eps.filter(e => e.kind === 'amount' && e.purpose)   // amounts written in a note that no task has
   for (const [id, mine] of groupBy(tasks.filter(e => e.purpose), e => e.purpose.id)) {
+    const wrote = noted.filter(e => e.purpose.id === id), wrotePast = inGood(wrote.filter(before))
     const { name, rank } = mine[0].purpose, now = mine.filter(week), done = now.filter(e => e.status === 'done'), was = inGood(mine.filter(e => before(e) && e.status === 'done'))
     const weeks = new Set(was.map(wk)).size, usual = was.length / per, evidence = { from, to: today, num: done.length, den: now.length, n: now.length, before: { from: back, to: shift(from, -1), done: was.length, weeks }, ...src(now), open: now.filter(e => e.status !== 'done').map(e => e.what) }
     const base = { id: `goal:${id}`, blobs: ['goals'], about: ['goal:' + id], evidence, goal: rank }
@@ -56,12 +59,12 @@ export function totals(eps, table, { today, sleepNeedHours = null }) {
 
     // Amounts you typed in yourself, never a count of ticks. A finished task
     // with the field left empty is said, not guessed.
-    for (const unit of new Set(mine.flatMap(e => e.qty.map(q => q.unit)))) {
-      const of = (l) => sum(l.flatMap(e => e.qty.filter(q => q.unit === unit).map(q => q.n))), gave = done.filter(e => e.qty.some(q => q.unit === unit)), n = of(gave), wasN = of(was) / per, r = wasN ? n / wasN : 0
-      const kin = new Set(mine.filter(e => e.qty.some(q => q.unit === unit)).map(e => stem(e.what))), blank = done.filter(e => !gave.includes(e) && kin.has(stem(e.what)))
+    for (const unit of new Set([...mine, ...wrote].flatMap(e => e.qty.map(q => q.unit)))) {
+      const has = (e) => e.qty.some(q => q.unit === unit), of = (l) => sum(l.flatMap(e => e.qty.filter(q => q.unit === unit).map(q => q.n))), gave = [...done, ...wrote.filter(week)].filter(has), past = [...was, ...wrotePast].filter(has), n = of(gave), wasN = of(past) / per, r = wasN ? n / wasN : 0
+      const kin = new Set(mine.filter(has).map(e => stem(e.what))), blank = done.filter(e => !gave.includes(e) && kin.has(stem(e.what)))
       if (!gave.length) continue
-      if (new Set(was.filter(e => e.qty.some(q => q.unit === unit)).map(wk)).size >= TOTAL.weeksBefore && thisOk && (r >= TOTAL.pace || (r <= 1 / TOTAL.pace && fewer)))
-        say({ ...base, id: `amount:${id}:${unit}`, about: ['goal:' + id, `amount:${unit}`], family: 'progress', say: `${name}: ${one(n)} ${unit.toLowerCase()} recorded this week, ${n > wasN ? 'up' : 'down'} from about ${Math.round(wasN)} a week ${usually}.`, note: blank.length ? `${plural(blank.length, 'finished task')} had no recorded quantity.` : '', evidence: { ...evidence, num: n, den: null, n: gave.length, blank: blank.map(e => e.what), ...src(gave) }, size: 0.1 + Math.min(1, Math.abs(n - wasN) / wasN) })
+      if (new Set(past.map(wk)).size >= TOTAL.weeksBefore && thisOk && (r >= TOTAL.pace || (r <= 1 / TOTAL.pace && fewer)))
+        say({ ...base, id: `amount:${id}:${unit}`, about: ['goal:' + id, `amount:${unit}`], family: 'progress', say: `${name}: ${one(n)} ${unit.toLowerCase()} recorded this week, ${n > wasN ? 'up' : 'down'} from about ${Math.round(wasN)} a week ${usually}.`, note: blank.length ? `${plural(blank.length, 'finished task')} had no recorded quantity.` : '', evidence: { ...evidence, num: n, den: null, n: gave.length, read: [...new Set(gave.flatMap(e => e.qty.filter(q => q.unit === unit).map(q => (q.from === 'typed' ? 'numbers you typed in' : q.from))))], blank: blank.map(e => e.what), ...src(gave) }, size: 0.1 + Math.min(1, Math.abs(n - wasN) / wasN) })
       else hush(`amount:${id}:${unit}`, 'near your usual week', `${one(n)} ${unit}, usually about ${Math.round(wasN)}`)
     }
   }
@@ -90,10 +93,10 @@ export function totals(eps, table, { today, sleepNeedHours = null }) {
     else hush('sleep', 'near your usual', dur(avg))
   }
   // ── Body: each medicine by itself, only where a dose wasn't recorded as taken ──
-  for (const [name, mine] of groupBy(eps.filter(e => e.kind === 'dose' && week(e) && e.status !== 'open'), e => e.what)) {
+  for (const [name, mine] of groupBy(eps.filter(e => e.kind === 'dose' && week(e) && e.status !== 'open' && !(e.date === today && e.status === 'unknown')), e => e.what)) {
     const took = mine.filter(e => e.status === 'done'), no = mine.filter(e => e.status === 'skipped'), unknown = mine.filter(e => e.status === 'unknown'), units = [...new Set(mine.flatMap(e => e.qty.map(q => q.unit)))], every = units.length === 1 && mine.every(e => e.qty.length)
     const mg = (l) => one(sum(l.flatMap(e => e.qty.map(q => q.n))))
-    if (!no.length && !unknown.length && !mine.some(e => e.status === 'unavailable')) { hush(`dose:${name}`, 'every dose recorded, as usual', `${took.length} of ${mine.length}`); continue }
+    if (!no.length && unknown.length < 2 && !mine.some(e => e.status === 'unavailable')) { hush(`dose:${name}`, 'every dose recorded, as usual', `${took.length} of ${mine.length}`); continue }
     const count = (n) => ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'][n] || String(n), away = mine.filter(e => e.status === 'unavailable')
     const rest = [no.length && `${count(no.length)} skipped`, away.length && `${count(away.length)} you couldn’t take`, unknown.length && `${count(unknown.length)} unconfirmed`].filter(Boolean).map((x, i) => (i ? x[0].toLowerCase() + x.slice(1) : x))
     say({ id: `dose:${name}`, family: 'dose', blobs: ['body'], about: ['dose:' + name], size: (mine.length - took.length) / mine.length,

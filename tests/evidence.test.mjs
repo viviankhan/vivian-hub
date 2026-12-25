@@ -6,7 +6,7 @@ import { episodes } from '../src/lib/evidence/episodes.js'
 import { sortOut } from '../src/lib/evidence/purpose.js'
 import { matched, shuffled, judge, stepUp, foundOnDays, perDay, CHECK } from '../src/lib/evidence/checks.js'
 import { firstDay } from '../src/lib/evidence/patterns.js'
-import { isMove } from '../src/lib/evidence/days.js'
+import { isMove } from '../src/lib/evidence/move.js'
 import { changes } from '../src/lib/evidence/moments.js'
 let pass = 0, fail = 0
 const ok = (n, c, x = '') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, typeof x === 'string' ? x : JSON.stringify(x)) } }
@@ -104,7 +104,7 @@ ok('no scores, no praise, no advice, no “things”', !/productiv|score|great|p
   ok('a tick, its log line and logged time are one task', tasks.filter(x => /count plates/i.test(x.what)).length === 1 && task(e, 'a').actual.mins === 40 && task(e, 'a').src.join() === 'a,l1,tl')
   ok('steps sit under their task and aren’t tasks', e.filter(x => x.kind === 'step' && x.parent === 'a').length === 2 && !tasks.some(x => x.what === 'Label'))
   ok('time on a step inside a step isn’t added twice', task(e, 'b').actual.mins === 10)
-  ok('a task deleted since still counts, a block never does', tasks.some(x => x.what === 'Gone since') && !e.some(x => x.what === 'Work'))
+  ok('a task deleted since still counts, a block never does', tasks.some(x => x.what === 'Gone since') && e.find(x => x.what === 'Work').kind === 'block' && !tasks.some(x => x.what === 'Work'))
   ok('ticked by the clock isn’t done', task(e, `${key(1)}_r`).status === 'assumed' && task(e, 'n').status === 'skipped')
   ok('an app back within two minutes is one use', e.filter(x => x.kind === 'app').length === 1 && e.find(x => x.kind === 'app').actual.mins === 20)
   ok('coffee has no amount of caffeine unless one was recorded', e.find(x => x.kind === 'food').qty.length === 0 && !/caffeine|mg/.test(says(findings(o))))
@@ -120,7 +120,7 @@ ok('no scores, no praise, no advice, no “things”', !/productiv|score|great|p
   ok('your correction wins over its words, also for “none”', T('Harbor grant letters', {}, { corrections: { 'title:harbor grant letters': 'choir' } }).purpose.name === 'Choir' && T('Harbor grant letters', {}, { corrections: { a: null } }).purpose === null)
   ok('a goal’s words inside another word don’t count', T('Budgeting for plateshine').purpose === null)
   ok('its label counts only with nothing better', T('Net mending', { cats: ['field'] }).purpose.why === 'its label')
-  const s = sorted(bare({ data: { commitments: [c('a', 'Afternoon', 1, true, { subtasks: [{ id: 'x', text: 'Rehearsal notes', done: true }] })] } })); ok('a task takes its purpose from its steps, and they from it', task(s, 'a').purpose.id === 'choir' && task(s, 'a~x').purpose.why === 'its task')
+  const s = sorted(bare({ data: { commitments: [c('a', 'Long call', 1, true, { subtasks: [{ id: 'x', text: 'Rehearsal notes', done: true }] })] } })); ok('a task takes its purpose from its steps, and they from it', task(s, 'a').purpose.id === 'choir' && task(s, 'a').purpose.why === 'what’s inside it' && task(s, 'a~x').purpose.why === 'its words')
   const who = (text, more) => T(text, more).who.map(p => `${p.rel} ${p.name}${p.role ? ` (${p.role})` : ''}`).join()
   ok('“for” needs the words', who('Send Priya the map') === 'for Priya Nair (survey lead)' && who('Map', { person: 'Priya Nair' }) === 'with Priya Nair (survey lead)' && who('Walk with Ann Lee') === 'with Ann Lee', [who('Send Priya the map'), who('Map', { person: 'Priya Nair' }), who('Walk with Ann Lee')])
   ok('a first name two people share is left out', who('Lunch with Ann') === '')
