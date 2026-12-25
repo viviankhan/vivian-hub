@@ -257,7 +257,10 @@ export default function FocusSteps({ title, steps = [], subSteps = {}, runs = []
   const [more, setMore] = useState(null)
   const moreBox = useRef(null)
   useOutside(moreBox, !!more, () => setMore(null))
-  const openCount = list.filter(s => !(s.done || sess.done[s.id] != null)).length
+  // Every row on the list once: each step, and each one inside it.
+  const rows = list.flatMap(s => [[s.id, s.done], ...s.subs.map(c => [subKey(s.id, c.id), c.done])])
+  const count = { ticked: rows.filter(([k, d]) => d || sess.done[k] != null).length, total: rows.length }
+  const openCount = count.total - count.ticked
   const finish = repeating ? 'Finish routine' : 'Finish task'
 
   // One row: name, its time or Now, then the circle. The circle is one button
@@ -293,7 +296,7 @@ export default function FocusSteps({ title, steps = [], subSteps = {}, runs = []
               {onFinish && <button type="button" className="step-menu-row" onClick={() => setMore('finish')}>{finish}</button>}
             </> : <>
               <div className="step-menu-head"><span>{openCount === 1 ? '1 step isn’t ticked. It stays unticked.' : `${openCount} steps aren’t ticked. They stay unticked.`}</span></div>
-              <button type="button" className="step-menu-row" onClick={onFinish}>{finish}</button>
+              <button type="button" className="step-menu-row" onClick={() => onFinish(count)}>{finish}</button>
               <button type="button" className="step-menu-row" onClick={() => setMore(null)}>Cancel</button>
             </>}
           </div></div>}
@@ -301,12 +304,13 @@ export default function FocusSteps({ title, steps = [], subSteps = {}, runs = []
         <div className="fs-now">
           <div className="fs-names">
             {list.flatMap(s => [named(s.text, null, false), ...s.subs.map(c => named(c.text, s.text, false))])}
-            {named(centre ? centre.name : allDone ? (repeating ? 'Routine complete' : 'All done') : '', centre?.parent, true)}
+            {named(centre ? centre.name : !allDone ? '' : openCount ? (repeating ? 'Routine finished' : 'Task finished') : repeating ? 'Routine complete' : 'All done',
+              centre?.parent || (allDone && openCount ? `${count.ticked} of ${count.total} steps ticked` : null), true)}
           </div>
           <div className="fs-clock">
             {allDone ? (taskDone || !onFinish
               ? <button type="button" className="fs-main" data-solid="" onClick={onClose}>Back to Today</button>
-              : <button type="button" className="fs-main" data-solid="" onClick={onFinish}>{finish}</button>)
+              : <button type="button" className="fs-main" data-solid="" onClick={() => onFinish(count)}>{finish}</button>)
               : centre && <>
                 <span><b className="fs-time" data-testid="step-countdown">{fmtLeft(Math.abs(left ?? centre.ran))}</b>
                   <span className="fs-word" data-testid="step-clock-word">{paused ? 'paused' : left == null ? 'so far' : left < 0 ? 'over' : 'left'}</span></span>

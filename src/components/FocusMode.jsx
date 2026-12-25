@@ -80,7 +80,7 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
 
   if (withSteps) {
     // Finishing early records when it really ended, where the length can change.
-    const finish = onEndNow && endNowTrims && !done ? () => onEndNow({ elapsedMins: doneMin }) : onDone
+    const finish = onEndNow && endNowTrims && !done ? (count) => onEndNow({ elapsedMins: doneMin, count }) : onDone
     return (
       <div className="fs-screen" style={{ '--fc': color, '--fa': deepForWhite(color, 6.6) }}>
         <FocusSteps title={title} steps={steps} subSteps={subSteps} runs={runs} plannedMins={plannedMins} recordedMsByStep={recordedMsByStep} taskKey={taskKey} sessionKey={sessionKey} paused={paused} pausedAt={pausedAt}
@@ -120,7 +120,7 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
 
       <div style={{ display:'flex', gap:12, flexWrap:'wrap', justifyContent:'center' }}>
         {onDone && (
-          <button onClick={onDone}
+          <button onClick={() => onDone()}
             style={{ padding:'14px 26px', borderRadius:16, border:'none', background:fg, color:bg, fontWeight:700, fontSize:15, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
             ✓ Mark done
           </button>

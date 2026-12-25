@@ -141,6 +141,7 @@ for (const width of [320, 390, 430]) {
   ok('the round buttons and the blob step aside', await page.locator('.today-fab-more, .today-fab, .rail-blob').evaluateAll(b => b.length > 0 && b.every(x => getComputedStyle(x).visibility === 'hidden')))
   const menu = page.getByTestId('nested-step-menu')
   const sizes = await menu.getByRole('button').evaluateAll(b => b.map(x => { const r = x.getBoundingClientRect(), s = getComputedStyle(x); return [Math.round(r.width), Math.round(r.height), s.fontSize, s.fontWeight, s.paddingLeft, s.textAlign].join() }))
+  ok('three rows of exactly one size, 48 px high', new Set(sizes.map(s => s.split(',')[1])).size === 1 && sizes[0].split(',')[1] === '48', JSON.stringify(sizes))
   ok('three matching rows, 48 px or more', sizes.length === 3 && new Set(sizes.map(s => s.split(',').filter((_, k) => k !== 1).join())).size === 1 && sizes.every(s => Number(s.split(',')[1]) >= 48), JSON.stringify(sizes))
   ok('Set time, Move out, Remove', (await menu.getByRole('button').allInnerTexts()).join('|') === 'Set time|Move out|Remove')
   const mb = await menu.boundingBox()
@@ -303,12 +304,43 @@ for (const [name, color, scheme] of [['pale', '#F6E27A', 'light'], ['deep', '#1E
   ok('the minute away isn’t counted', /^0:1[5-8]$/.test(await page.getByTestId('step-countdown').innerText()), await page.getByTestId('step-countdown').innerText())
   await page.getByTestId('focus-more').tap()
   await page.getByRole('button', { name:'Finish routine', exact:true }).tap()
-  ok('Finish routine first says what isn’t ticked', await page.getByText('2 steps aren’t ticked. They stay unticked.', { exact:true }).isVisible() && !Object.values(await done()).some(Boolean))
+  ok('Finish routine first says what isn’t ticked', await page.getByText('4 steps aren’t ticked. They stay unticked.', { exact:true }).isVisible() && !Object.values(await done()).some(Boolean))
   await page.getByRole('button', { name:'Finish routine', exact:true }).tap()
   await page.getByTestId('focus-steps').waitFor({ state:'detached' })
   await page.clock.runFor(500)
   const after = Object.entries(await done()).filter(([, v]) => v).map(([k]) => k)
   ok('then only the routine is ticked, no step', after.join() === '2026-12-16_r-am', after.join())
+  ok('it says finished, not complete, with the count', (await page.getByTestId('undo-toast').innerText()).includes('Routine finished. 0 of 4 steps ticked.'), await page.getByTestId('undo-toast').innerText())
+  await undo(page); await page.clock.runFor(500)
+  ok('and Undo opens it again', !Object.values(await done()).some(Boolean))
+  // Both steps ticked, but only one of the two inside: three of four rows.
+  await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
+  for (const n of ['Make bed', 'Drink water', 'Brush teeth']) { await page.clock.runFor(1200); await box(page, n).tap() }
+  await page.clock.runFor(500)
+  const shown = await page.getByRole('checkbox', { checked:true }).count()
+  ok('one left open inside: Routine finished, 3 of 4, as shown', await page.getByTestId('focus-current-name').innerText() === 'Routine finished' && await page.getByTestId('focus-parent-label').innerText() === `${shown} of 4 steps ticked` && shown === 3, await page.getByTestId('focus-top').innerText())
+  await box(page, 'Take shower').tap(); await page.clock.runFor(500)
+  ok('the last one ticked: Routine complete', await page.getByTestId('focus-current-name').innerText() === 'Routine complete' && await page.getByRole('checkbox', { checked:true }).count() === 4)
+  await ctx.close()
+}
+for (const [w, h] of [[320, 420], [390, 460], [430, 480]]) {
+  // As small as the screen gets with a keyboard up.
+  console.log(`\n— the Undo note on a short screen, ${w} × ${h} —`)
+  const { ctx, page, row } = await open(w)
+  await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
+  await page.setViewportSize({ width:w, height:h })
+  await subRow(page, 'Take shower').getByTestId('nested-step-more').tap()
+  await page.getByRole('button', { name:'Remove', exact:true }).tap()
+  const clear = () => page.evaluate(() => {
+    const n = document.querySelector('.bloom-undo-toast')?.getBoundingClientRect(), l = document.querySelector('.fs-list').getBoundingClientRect(), top = document.querySelector('.fs-top').getBoundingClientRect()
+    return !!n && n.top >= l.bottom && n.top >= top.bottom && n.bottom <= innerHeight && l.height >= 60
+  })
+  ok('it is there, and over no control', await clear())
+  const reach = async (l) => { await l.scrollIntoViewIfNeeded(); return l.evaluate(b => { const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) }) }
+  ok('the last circle and + Add step can still be reached', await reach(box(page, 'Brush teeth')) && await reach(page.getByTestId('focus-add-step')))
+  await page.getByTestId('focus-add-step').tap()
+  await page.getByRole('button', { name:'After Drink water', exact:true }).tap()
+  ok('so can the name field and its buttons', await clear() && await reach(page.getByTestId('focus-add-name')) && await reach(page.getByTestId('focus-add').getByRole('button', { name:'Cancel', exact:true })))
   await ctx.close()
 }
 {

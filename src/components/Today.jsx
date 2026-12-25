@@ -5004,8 +5004,11 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
       if (tmpl) updateRecurringTask(tmpl.id, { ...tmpl, durationMins: mins })
     }
   }
-  const handleEndNow = (task, elapsedMins) => {
-    if (!effectiveDone(task)) syncToggle(task.id, task.label, task.tag, task.isCommitment ? null : dateKey, true, { keepSteps: true })
+  // Finished with steps still open: said as it is, with how many were ticked.
+  const finishedNote = (task, count) => count && count.ticked < count.total
+    ? `${repeats(task) ? 'Routine' : 'Task'} finished. ${count.ticked} of ${count.total} steps ticked.` : null
+  const handleEndNow = (task, elapsedMins, count = null) => {
+    if (!effectiveDone(task)) syncToggle(task.id, task.label, task.tag, task.isCommitment ? null : dateKey, true, { keepSteps: true, note: finishedNote(task, count) })
     if (task.isCommitment && updateCommitment && task._dur && !partPositions[task.id]) {
       setRowDur(task, Math.max(1, Math.round(elapsedMins || 0)))
     }
@@ -6460,11 +6463,11 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
         onAddStep={(focusLive || focusTask).subtasks?.length ? (sid, text, scope)=>addNextStep(focusLive || focusTask, sid, text, scope) : null} addStepAsks={repeats(focusLive || focusTask)} repeating={repeats(focusLive || focusTask)} taskDone={effectiveDone(focusLive || focusTask)}
         onRemoveSub={(sid, cid)=>removeNestedStep(focusLive || focusTask, sid, cid)}
         onOwnStep={(sid, cid, scope)=>makeOwnStep(focusLive || focusTask, sid, cid, scope)}
-        onDone={()=>{ if(!effectiveDone(focusTask)) syncToggle(focusTask.id, focusTask.label, focusTask.tag, focusTask.isCommitment?null:dateKey, true, { keepSteps: true }); closeFocus(focusTask) }}
+        onDone={(count)=>{ if(!effectiveDone(focusTask)) syncToggle(focusTask.id, focusTask.label, focusTask.tag, focusTask.isCommitment?null:dateKey, true, { keepSteps: true, note: finishedNote(focusTask, count) }); closeFocus(focusTask) }}
         onPause={()=>pauseFocus(focusTask)}
         onResume={()=>resumeFocus(focusTask)}
         endNowTrims={!!((focusLive || focusTask).isCommitment && (focusLive || focusTask)._dur && !partPositions[(focusLive || focusTask).id])}
-        onEndNow={({elapsedMins})=>handleEndNow(focusLive || focusTask, elapsedMins)}
+        onEndNow={({elapsedMins, count})=>handleEndNow(focusLive || focusTask, elapsedMins, count)}
         onClose={()=>closeFocus(focusTask)} />}
       {shiftPlan&&<ShiftChooser plan={shiftPlan} routines={routines}
         onApply={(ids)=>{

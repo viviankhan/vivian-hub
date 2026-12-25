@@ -12,7 +12,7 @@ const EDIT_LOG = [
       'Tap ⋯ beside a step that sits inside another for Move out or Remove, and on Today for Set time too. They’re matching rows now. On a repeating task, Move out asks if it’s just for today or for later days too. Undo works, and earlier days keep what you ticked.',
       '“+ Add step” in Focus Now asks if it goes after or inside the step you’re on, then its name. A new step doesn’t start by itself, and closing Focus Now no longer asks which steps to keep.',
       'A step counts down only from minutes you set, or once it’s been timed at least twice. Otherwise its clock counts up.',
-      'In Focus Now, ⋯ at the top has End session, which stops the clock and ticks nothing, and Finish routine, which ticks the routine and leaves the steps you didn’t tick open.',
+      'In Focus Now, ⋯ at the top has End session, which stops the clock and ticks nothing, and Finish routine, which ticks the routine and leaves the steps you didn’t tick open. It says how many you ticked.',
       'A step that lists three or more things, like “Floss and mouthwash and tongue scrape”, can become separate steps. Bloom asks first, once, on Today.',
       'The blob’s question waits while a card on Today is asking you something, so the card can’t cover its buttons.',
       'No more pop-ups. Nothing opens over your day by itself now: not check-ins, missed things, meals, “What was that for?”, breaks, the night report or goodnight. Bloom shows one quiet line on Today, and anything else waits under “Things to check”. A full screen opens only when you tap it, and “Dismiss” means it won’t ask that again.',

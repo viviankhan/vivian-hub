@@ -3167,10 +3167,10 @@ export default function App() {
 
     // Un-ticking a dose takes its time off with it; Undo puts both back.
     let doseWas = null
-    pushUndo((nowDone ? 'checked off' : 'unchecked') + ' “' + (label || 'task') + '”', () => {
+    pushUndo(opts.note || (nowDone ? 'checked off' : 'unchecked') + ' “' + (label || 'task') + '”', () => {
       syncToggle(id, label, tag, date, !!currentDone)
       if (doseWas) setDayNote(doseWas.date, id, { takenAt: doseWas.at, skipped: false }).catch(() => {})
-    })
+    }, { sentence: !!opts.note })
 
     // An event from a subscribed calendar that has been added to the schedule
     // exists twice over: the event itself, keyed by the feed, is what the
