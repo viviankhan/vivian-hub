@@ -43,13 +43,15 @@ export function chance(a, n, b, m) {
 }
 // Is `s` free for `t` among tomorrow's `list`? Blocks count as taken, unless `t`
 // is inside that block now and would stay in it. Travel time counts too.
-export function slotFree(list, t, s) {
-  return !list.some(x => {
-    if (x.id === t.id) return false
+export const slotFree = (list, t, s) => !slotTaken(list, t, s)
+// What's there instead, or null. `t.home`: the block it was in before a move.
+export function slotTaken(list, t, s) {
+  return list.find(x => {
+    if (x.id === t.id || (x.block && x.id === t.home)) return false
     if (x.block && t.mins >= x.mins && t.mins + t.dur <= x.mins + x.dur && s >= x.mins && s + t.dur <= x.mins + x.dur) return false
     const pad = x.block ? 0 : travelBetween(t.place, x.place)
     return s < x.mins + x.dur + pad && s + t.dur + pad > x.mins
-  })
+  }) || null
 }
 // One plan a day: which of two was "the" plan can't be told.
 const oneADay = (list) => {

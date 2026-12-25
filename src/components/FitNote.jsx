@@ -11,8 +11,18 @@ const NO_ROOM = {
   day: 'I couldn’t find another time for it today without moving your other plans.',
 }
 // moves: [{ id, name, from, to, at, wall }]   stuck: { id, name, wall, at } | null
-export default function FitNote({ moves = [], stuck = null, onUndo, onSeen, onTomorrow, onLeave }) {
+export default function FitNote({ moves = [], stuck = null, ask = null, onPutBack, onKeep, onUndo, onSeen, onTomorrow, onLeave }) {
   const [open, setOpen] = useState(false)
+  // Undo, when something is at the old time now.
+  if (ask) return (
+    <section className="work-off" data-testid="fit-back">
+      <p>{ask.wall ? <>{ask.wall.name} is {ask.wall.mins === ask.at ? 'still ' : ''}at {clock(ask.wall.mins)}. <strong>Put {ask.name} back at {clock(ask.from)}?</strong></> : <strong>{clock(ask.from)} is free. Put {ask.name} back?</strong>}</p>
+      <div className="work-off-actions">
+        <button type="button" onClick={onPutBack}>Put it back</button>
+        <button type="button" onClick={onKeep}>Keep current time</button>
+      </div>
+    </section>
+  )
   if (moves.length) {
     const m = moves[0], same = moves.every(x => x.at === m.at)
     return (
@@ -24,7 +34,7 @@ export default function FitNote({ moves = [], stuck = null, onUndo, onSeen, onTo
         {open && <ul className="fit-list">{moves.map(x => <li key={x.id}>{x.name}: {clock(x.from)} → {clock(x.to)}</li>)}</ul>}
         <div className="work-off-actions">
           <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)}>See changes</button>
-          <button type="button" onClick={onUndo}>Undo</button>
+          {moves.some(x => x.can) && <button type="button" onClick={onUndo}>Undo</button>}
           <button type="button" onClick={onSeen}>Okay</button>
         </div>
       </section>
@@ -40,4 +50,17 @@ export default function FitNote({ moves = [], stuck = null, onUndo, onSeen, onTo
       </div>
     </section>
   )
+}
+
+// What Bloom moved today, once you've said okay to it: one small line that
+// opens to a list. Undo is there only while it can still be done.
+export function MoveHistory({ moves = [], onUndo }) {
+  const [open, setOpen] = useState(false)
+  if (!moves.length) return null
+  return (<>
+    <button type="button" className="offer-more" data-testid="move-history" aria-expanded={open} onClick={() => setOpen(v => !v)}>What Bloom moved today ({moves.length})</button>
+    {open && <ul className="work-off move-list" data-testid="move-list">{moves.map(m => (
+      <li key={m.id}><span>Moved {m.name} from {clock(m.from)} to {clock(m.to)}{m.wall ? ` · made room for ${m.wall}` : ''}</span>
+        {m.can && <button type="button" onClick={() => onUndo(m)}>Undo</button>}</li>))}</ul>}
+  </>)
 }

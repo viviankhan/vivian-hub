@@ -3109,3 +3109,7 @@ html.line-holding, html.line-holding * { -webkit-user-select: none; user-select:
 .dose-when .work-off-actions { margin-top: 0; }
 .dose-when button:disabled { opacity: .5; }
 .dose-taken { margin-top: 10px; padding-top: 10px; border-top: 1px solid #F1EDF2; font-size: 14px; }
+
+.move-list { list-style: none; display: grid; gap: 8px; }
+.move-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.offer-more { -webkit-tap-highlight-color: transparent; }

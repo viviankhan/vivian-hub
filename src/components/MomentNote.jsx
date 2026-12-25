@@ -30,12 +30,16 @@ export function ShorterNote({ offer, made, onShort, onKeep, onLater, onUndo, onS
   )
 }
 
-export function EarlierNote({ offer, gone, tried, onTry, onNo, onUndo, onSeen }) {
+export function EarlierNote({ offer, gone, tried, wall = null, onTry, onNo, onUndo, onSeen }) {
   const [open, setOpen] = useState(false)
+  const [asking, setAsking] = useState(false)   // something is at the old time now
   if (tried) return (
     <section className="work-off" data-testid="earlier-done">
       <p><strong>{tried.name} is at {clock(tried.to)} tomorrow</strong> instead of {clock(tried.from)}.</p>
-      <div className="work-off-actions"><button type="button" onClick={onUndo}>Undo</button><button type="button" onClick={onSeen}>Okay</button></div>
+      {asking && wall && <p>{wall.name} is at {clock(wall.mins)} tomorrow. Put {tried.name} back at {clock(tried.from)}?</p>}
+      <div className="work-off-actions">{asking && wall
+        ? <><button type="button" onClick={onUndo}>Put it back</button><button type="button" onClick={() => setAsking(false)}>Keep current time</button></>
+        : <><button type="button" onClick={() => (wall ? setAsking(true) : onUndo())}>Undo</button><button type="button" onClick={onSeen}>Okay</button></>}</div>
     </section>
   )
   if (!offer) return null

@@ -1,5 +1,5 @@
 // Flexible tasks making room for something new (lib/fitDay.js). Made-up days.
-import { fitDay, noteFit, fitted, undoFit, fitTouched } from '../src/lib/fitDay.js'
+import { fitDay, noteFit, fitted, undoFit, fitTouched, inTheWay, sortUndo } from '../src/lib/fitDay.js'
 let pass = 0, fail = 0
 const ok = (n, c, x = '') => { c ? pass++ : fail++; console.log(c ? '  ok  ' : '  FAIL', n, c ? '' : JSON.stringify(x)) }
 const at = (h, m = 0) => h * 60 + m
@@ -46,5 +46,21 @@ ok('Work set aside on a possible day off is not free time (ChatGPT, comms #54)',
   const later = { ...noteFit({ ...day, c: 780 }, [{ id: 'c', from: 720, to: 780, wallMins: 720 }]), 'fitok:a': 1 }, two = undoFit(later, ['c'], id => later[id])
   ok('undoing the second move leaves the first one you said okay to (ChatGPT, comms #56)', two.back.length === 1 && two.back[0].id === 'c' && two.shifts.a === 660 && two.shifts['fit:a'] === 600 && two.shifts['fitok:a'] === 1, two)
   ok('one started or ticked since isn’t touched', !undoFit(later, ['c'], () => null).back.length && undoFit(later, ['c'], () => null).shifts.c === 780)
+}
+// ── Is the old time still free? One check for every Undo (ChatGPT, comms #58) ──
+{
+  const t = { id: 'a', mins: at(11, 30), dur: 20 }, w = (items, o = {}) => inTheWay(t, at(10), 20, { items: [t, ...items], ...o })
+  ok('a free old time', w([wall('x', at(10, 20), 30), task('y', at(9, 30), 30)]) === null)
+  ok('an appointment there', w([{ ...wall('x', at(10), 60), name: 'Dentist' }])?.name === 'Dentist')
+  ok('something that starts earlier and runs into it', w([task('y', at(9), 70)])?.id === 'y')
+  ok('something that starts just before its end', w([task('y', at(10, 15), 30)])?.id === 'y')
+  ok('a subscribed calendar’s event, by name', w([], { holds: [{ mins: at(9, 45), dur: 30, name: 'Seminar' }] })?.name === 'Seminar')
+  ok('a block it isn’t part of, but not the one it sits in', w([], { frames: [{ id: 'b', start: at(9), end: at(12), name: 'Work' }] })?.name === 'Work'
+    && inTheWay({ ...t, block: { id: 'b' } }, at(10), 20, { frames: [{ id: 'b', start: at(9), end: at(12), name: 'Work' }] }) === null)
+  ok('what keeps its time is named first', w([task('y', at(10), 10), wall('x', at(10, 10), 60)])?.id === 'x')
+  const ctx = { items: [{ id: 'a', mins: at(11, 30), dur: 20 }, { id: 'b', mins: at(12), dur: 20 }, wall('x', at(10), 15)] }
+  const m = (id, from) => ({ id, from, t: ctx.items.find(x => x.id === id) })
+  ok('two undone together: the clear one goes back, the other is asked about', JSON.stringify(sortUndo([m('a', at(10)), m('b', at(10, 30))], ctx)) === '{"clear":["b"],"ask":["a"]}', sortUndo([m('a', at(10)), m('b', at(10, 30))], ctx))
+  ok('one can’t go back to where the other is staying', JSON.stringify(sortUndo([m('a', at(10)), m('b', at(11, 30))], ctx)) === '{"clear":[],"ask":["a","b"]}', sortUndo([m('a', at(10)), m('b', at(11, 30))], ctx))
 }
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)
