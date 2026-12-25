@@ -48,13 +48,13 @@ import DayRecall from './DayRecall.jsx'
 import { aiScheduleAvailable, recurringFromTask } from '../lib/parseEvent.js'
 import FocusMode from './FocusMode.jsx'
 import StepMinutes from './StepMinutes.jsx'
-import { NestedStepEntry, NestedReuseDialog } from './NestedStepControls.jsx'
-import { nestedStepOn, nestedFor, pendingNestedSteps, chooseNestedReuse } from '../lib/nestedSteps.js'
+import { NestedStepEntry, NestedStepMenu, NestedReuseDialog } from './NestedStepControls.jsx'
+import { nestedStepOn, nestedFor, pendingNestedSteps, chooseNestedReuse, removeNested, restoreNested } from '../lib/nestedSteps.js'
 import { whatNow, stepPlanMins } from '../lib/doNow.js'
 import { focusSession } from './FocusSteps.jsx'
 import { deepForWhite } from '../lib/focusColor.js'
 import { dbGet, dbSet, getStepTimes, setStepTimes, getStudyTimes, setStudyTimes, STEP_TIMES_EVENT, currentStorageUser } from '../lib/storage.js'
-import { addRun, putStudyTime, usualTotalMins, timeLeft, stepTime, fmtLeft, subKey, recordedChecklistMs, stepPlans, liveLengthMins } from '../lib/stepTimer.js'
+import { seriesOf, addRun, putStudyTime, usualTotalMins, timeLeft, stepTime, fmtLeft, subKey, recordedChecklistMs, stepPlans, liveLengthMins } from '../lib/stepTimer.js'
 import TimeField from './TimeField.jsx'
 import { setItemReminders, notifyAssistantReady } from '../lib/notifications.js'
 import CalendarLegend from './CalendarLegend.jsx'
@@ -998,7 +998,7 @@ function OpenEndedTimerLine({ task, onEnd, busy }) {
   )
 }
 
-function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, onPlanMinutes = null, doneStepMs = {}, focusChecklist = [], nowStep = null, subStepsMap = {}, onSubStep = null, onAddNested = null, onDragTo = null, shownMins = null, sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, bandWindow = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub, onEndOpenTimer, openTimerBusy, notDone = null }) {
+function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, onPlanMinutes = null, doneStepMs = {}, focusChecklist = [], nowStep = null, subStepsMap = {}, onSubStep = null, onAddNested = null, onRemoveNested = null, onOwnStep = null, onDragTo = null, shownMins = null, sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, bandWindow = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onManage, onShiftToNow, onOpen, onFocus, onToggleSub, onEndOpenTimer, openTimerBusy, notDone = null }) {
   // A checklist starts open, one-off or repeating: its boxes are the point.
   const [subOpen, setSubOpen] = useState(() => (task?.subCount || 0) > 0)
   const catFound = (categories || []).find(x => x.id === task.tag)
@@ -1332,14 +1332,17 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
                     const subNow = isNow && nowStep.subId === c.id
                     return (
                       <div key={c.id} data-testid="checklist-substep" data-now={subNow ? '1' : undefined} onClick={()=>onSubStep && onSubStep(s.id, c.id, !c.done)}
-                        style={{ display:'flex', alignItems:'center', gap:8, marginLeft:26, padding:'6px 10px', borderRadius:12, cursor:'pointer',
+                        style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:8, marginLeft:26, padding:'6px 10px', borderRadius:12, cursor:'pointer',
                           background:'rgba(255,255,255,.62)', border:`${subNow ? 2 : 1}px solid ${subNow ? color : color + '40'}`, opacity: c.done ? .55 : 1 }}>
                         <span style={{ width:16, height:16, borderRadius:5, flexShrink:0, border: c.done?'none':`2px solid ${color}`, background:c.done?color:'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
                           {c.done && <span style={{ color:iconColorOn(color), fontSize:9, fontWeight:700 }}>✓</span>}
                         </span>
                         <span style={{ flex:1, minWidth:0, fontSize:12.5, fontWeight: subNow ? 750 : 600, color:'var(--text)', lineHeight:1.3, textDecoration:c.done?'line-through':'none' }}>{c.text}</span>
                         {c.done && doneStepMs[subKey(s.id, c.id)] > 0 && <span data-testid="checklist-elapsed" title="Time recorded in Focus" style={{ fontSize:11, fontWeight:700, color:'var(--muted)', fontVariantNumeric:'tabular-nums' }}>{fmtLeft(doneStepMs[subKey(s.id, c.id)])}</span>}
-                        {!c.done && onPlanMinutes && <StepMinutes label={c.text} minutes={plannedMins[subKey(s.id,c.id)]} explicit={plannedMins[subKey(s.id,c.id)]} active={subNow} onSave={v=>onPlanMinutes(subKey(s.id,c.id),v)} />}
+                        {!c.done && onPlanMinutes && (c.own || !onRemoveNested || plannedMins[subKey(s.id,c.id)] > 0) && <StepMinutes label={c.text} minutes={plannedMins[subKey(s.id,c.id)]} explicit={plannedMins[subKey(s.id,c.id)]} active={subNow} onSave={v=>onPlanMinutes(subKey(s.id,c.id),v)} />}
+                        {onRemoveNested && !c.own && <NestedStepMenu label={c.text} onRemove={()=>onRemoveNested(s.id, c.id)} onOwnStep={onOwnStep ? ()=>onOwnStep(s.id, c.id) : null}>
+                          {!c.done && onPlanMinutes && !(plannedMins[subKey(s.id,c.id)] > 0) && <StepMinutes label={c.text} minutes={plannedMins[subKey(s.id,c.id)]} explicit={plannedMins[subKey(s.id,c.id)]} active={subNow} onSave={v=>onPlanMinutes(subKey(s.id,c.id),v)} />}
+                        </NestedStepMenu>}
                       </div>
                     )
                   })}
@@ -3408,7 +3411,7 @@ export default function Today({ offers = [], arrangedAt = () => 0, workDaysOff =
         // without taking them away from the old series. Date-limited items
         // must not be promoted into a future series on a different date.
         const inherited = source.id !== id ? (sourceSteps[sid] || [])
-          .filter(c => scope === 'future' ? (!c.day || c.reuse === 'task' || c.reuse === 'future')
+          .filter(c => scope === 'future' ? !c.gone && (!c.day || c.reuse === 'task' || c.reuse === 'future')
             : nestedStepOn(c, originalDay))
           .map(c => scope === 'once' ? { ...c, day, reuse:'task' } : c) : []
         const additions = (draft[sid] || []).map(c => ({ ...c, day, reuse: scope === 'future' ? 'future' : scope }))
@@ -3432,6 +3435,43 @@ export default function Today({ offers = [], arrangedAt = () => 0, workDaysOff =
     })
     if (!fromFocus && entry.reuse === 'pending') setNestedReuse({ taskId: task.id, day: dateKey, entries: [entry] })
     return id
+  }
+  // Take a nested step off from this day on. Earlier days keep it.
+  const removeNestedStep = (task, stepId, subId, day = dateKey) => {
+    const c = (nestedFor(stepTimes.subs, task.id, day)[stepId] || []).find(x => x.id === subId)
+    if (!c) return
+    saveStepTimes(p => ({ ...p, subs: removeNested(p.subs, task.id, stepId, c, day) }))
+    if (pushUndo) pushUndo(`removed “${c.text}”`, () => saveStepTimes(p => ({ ...p, subs: restoreNested(p.subs, task.id, stepId, c, day) })))
+  }
+  // Take a nested step out of the step it sits in and put it right after it, as
+  // a step of its own with the same id. On a one-day copy of a repeating task
+  // both get it, because they share their nested steps.
+  const makeOwnStep = async (task, stepId, subId) => {
+    const c = (nestedFor(stepTimes.subs, task.id, dateKey)[stepId] || []).find(x => x.id === subId)
+    if (!c) return
+    const done = !!(todos || {})[`${dateKey}_${subTickId(task, stepId, subId)}`]
+    const after = (list, extra = {}) => list.some(s => s.id === c.id) ? list
+      : list.flatMap(s => s.id === stepId ? [s, { id: c.id, text: c.text, ...extra }] : [s])
+    const has = (x) => Array.isArray(x?.subtasks) && x.subtasks.some(s => s.id === stepId)
+    const tmpl = (recurringTasks || []).find(x => x.id === seriesOf(task.recurringId || task.id))
+    const one = task.isCommitment ? (commitments || []).find(x => x.id === task.id) : null
+    const saves = [], backs = []
+    if (updateRecurringTask && has(tmpl)) {
+      saves.push(() => updateRecurringTask(tmpl.id, { ...tmpl, subtasks: after(tmpl.subtasks), subtasksComplete: true }))
+      backs.push(() => updateRecurringTask(tmpl.id, { ...tmpl, subtasksComplete: true }))
+    }
+    if (updateCommitment && has(one)) {
+      saves.push(() => updateCommitment(one.id, { subtasks: after(one.subtasks, { done }) }))
+      backs.push(() => updateCommitment(one.id, { subtasks: one.subtasks }))
+    }
+    if (!saves.length) return
+    for (const save of saves) await save()
+    if (done && !task.isCommitment) syncToggle(`${task.id}~${c.id}`, c.text, task.tag, dateKey, true, { quiet: true })
+    saveStepTimes(p => ({ ...p, subs: removeNested(p.subs, task.id, stepId, c, dateKey) }))
+    if (pushUndo) pushUndo(`made “${c.text}” its own step`, async () => {
+      for (const back of backs) await back()
+      saveStepTimes(p => ({ ...p, subs: restoreNested(p.subs, task.id, stepId, c, dateKey) }))
+    })
   }
   const closeFocus = (task, { ended = false } = {}) => {
     if (!ended && task) {
@@ -6079,7 +6119,7 @@ export default function Today({ offers = [], arrangedAt = () => 0, workDaysOff =
                   {header}
                   <TimelineBlock
                     task={task} categories={categories} status={task._status} now={now}
-                    stepMins={stepMinsFor(task)} plannedMins={plannedMinutesFor(task)} onPlanMinutes={(sid, minutes)=>setPlannedMinutes(task,sid,minutes)} doneStepMs={doneStepMsFor(task)} focusChecklist={task.subtasks?.length ? task.subtasks : insideSteps(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => { markManualCheck(task, subKey(sid, cid)); setSubStep(task, sid, cid, next) }} onAddNested={(sid, text) => addNestedStep(task, sid, text)}
+                    stepMins={stepMinsFor(task)} plannedMins={plannedMinutesFor(task)} onPlanMinutes={(sid, minutes)=>setPlannedMinutes(task,sid,minutes)} doneStepMs={doneStepMsFor(task)} focusChecklist={task.subtasks?.length ? task.subtasks : insideSteps(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => { markManualCheck(task, subKey(sid, cid)); setSubStep(task, sid, cid, next) }} onRemoveNested={(sid, cid)=>removeNestedStep(task,sid,cid)} onOwnStep={(sid, cid)=>makeOwnStep(task,sid,cid)} onAddNested={(sid, text) => addNestedStep(task, sid, text)}
                     routineTint={historyBand?.color || r?.tint || null} filmTop filmBottom
                     outerTints={outerTintsOf(historyBand)}
                     tintOpacity={historyBand ? filmOpacity(task._mins, tEnd, historyBand) : .5}
@@ -6187,7 +6227,7 @@ export default function Today({ offers = [], arrangedAt = () => 0, workDaysOff =
                   onEndOpenTimer={() => requestEndTimer({ ...task, date:dateKey, time:task._time, done:effectiveDone(task) })}
                   openTimerBusy={timerBusy[task.id]}
                   onDragTo={partPositions[task.id] || (task.openEndedTimer && task.openEndedTimer.endAt == null && task.openEndedTimer.startAt <= Date.now()) ? null : (mins) => dragMoveTo(task, mins)}
-                  stepMins={stepMinsFor(task)} plannedMins={plannedMinutesFor(task)} onPlanMinutes={(sid, minutes)=>setPlannedMinutes(task,sid,minutes)} doneStepMs={doneStepMsFor(task)} focusChecklist={task.subtasks?.length ? task.subtasks : insideSteps(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => { markManualCheck(task, subKey(sid, cid)); setSubStep(task, sid, cid, next) }} onAddNested={(sid, text) => addNestedStep(task, sid, text)}
+                  stepMins={stepMinsFor(task)} plannedMins={plannedMinutesFor(task)} onPlanMinutes={(sid, minutes)=>setPlannedMinutes(task,sid,minutes)} doneStepMs={doneStepMsFor(task)} focusChecklist={task.subtasks?.length ? task.subtasks : insideSteps(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => { markManualCheck(task, subKey(sid, cid)); setSubStep(task, sid, cid, next) }} onRemoveNested={(sid, cid)=>removeNestedStep(task,sid,cid)} onOwnStep={(sid, cid)=>makeOwnStep(task,sid,cid)} onAddNested={(sid, text) => addNestedStep(task, sid, text)}
                   task={task} categories={categories} status={task._status} now={now}
                   routineTint={myTint} tintOpacity={inBlockId ? filmOpacity(task._mins, tEnd, blockById(inBlockId)) : 0.5} outerTints={myOuter}
                   filmTop={!prevSameRoutine && !joinHead && !routineIsBand} filmBottom={!nextSameRoutine && !joinTail}
@@ -6347,6 +6387,8 @@ export default function Today({ offers = [], arrangedAt = () => 0, workDaysOff =
         onSubUndo={(sid, cid)=>setSubStep(focusLive || focusTask, sid, cid, false)}
         onRun={(run)=>{ saveStepTimes(p=>({ ...p, runs: addRun(p.runs, { ...run, day: dateKey }) })); if (!run.parent) keepStudyTime(focusLive || focusTask, run) }}
         onAddSub={(sid, text)=>addNestedStep(focusLive || focusTask, sid, text, true)}
+        onRemoveSub={(sid, cid)=>removeNestedStep(focusLive || focusTask, sid, cid)}
+        onOwnStep={(sid, cid)=>makeOwnStep(focusLive || focusTask, sid, cid)}
         onDone={()=>{ if(!effectiveDone(focusTask)) syncToggle(focusTask.id, focusTask.label, focusTask.tag, focusTask.isCommitment?null:dateKey, true); closeFocus(focusTask) }}
         onPause={()=>pauseFocus(focusTask)}
         onResume={()=>resumeFocus(focusTask)}
@@ -6408,6 +6450,7 @@ export default function Today({ offers = [], arrangedAt = () => 0, workDaysOff =
       {editing&&<AddItemModal key={editing.id} existing={editing} openTime={editTimeOpen} hidden={!!componentMode} components={routineComponents} protectLayout={!!savedHosts[editing.id]} saveBusy={componentSaving}
         nestedSteps={editorNested(editing,editing.date || dateKey)}
         onToggleNested={(sid, cid, next)=>toggleEditorNested(editing, editing.date || dateKey, sid, cid, next)}
+        onRemoveNested={(sid, cid)=>removeNestedStep(editing, sid, cid, editing.date || dateKey)}
         onSaveNested={draft=>saveEditorNested(editing,editing.date || dateKey,draft)} categories={categories} routines={routines} clashCheck={clashNoteFor} onSave={handleSaveEdit}
         onSaveRecurring={addRecurringTask}
         onDelete={savedHosts[editing.id] ? null : c=>{ deleteCommitment&&deleteCommitment(c.id); if (c.date === dateKey) closeGapFor(c.id) }}
@@ -6421,6 +6464,7 @@ export default function Today({ offers = [], arrangedAt = () => 0, workDaysOff =
       {editingRec&&<AddItemModal key={editingRec.id + ':' + editingRecDate} existingRecurring={editingRec} openTime={editTimeOpen} hidden={!!componentMode} components={routineComponents} protectLayout={!!savedHosts[editingRec.id] || !!containerRecipes?.[editingRec.id]} saveBusy={componentSaving}
         nestedSteps={editorNested(editingRec,editingRecDate || dateKey)}
         onToggleNested={(sid, cid, next)=>toggleEditorNested(editingRec, editingRecDate || dateKey, sid, cid, next)}
+        onRemoveNested={(sid, cid)=>removeNestedStep(editingRec, sid, cid, editingRecDate || dateKey)}
         onSaveNested={draft=>saveEditorNested(editingRec,editingRecDate || dateKey,draft)} categories={categories} routines={routines} clashCheck={clashNoteFor}
         onSaveToSaved={addTaskTemplate ? (r=>saveTaskToSaved(taskTemplates, addTaskTemplate, r)) : null}
         onNotDone={notDoneRowFor(editingRec.id, editingRecDate || dateKey) ? (()=>{ const r = notDoneRowFor(editingRec.id, editingRecDate || dateKey); markNotDone(r, !markedNotDone(r)) }) : null}

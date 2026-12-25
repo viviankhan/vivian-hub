@@ -3090,6 +3090,9 @@ html.line-holding, html.line-holding * { -webkit-user-select: none; user-select:
 .work-off { margin: 10px 0 12px; padding: 11px 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--card, white); font-size: 13px; line-height: 1.45; color: var(--text); }
 /* The blob and the mood clouds drift down the left edge: these stay above them, so their buttons can be tapped. */
 .work-off, .med-due, .offer-more { position: relative; z-index: 46; }
+/* One question at a time: the blob's bubble waits while a card is asking, so
+   the card can't cover its buttons. */
+.today-root:has(.work-off) .rail-nudge { display: none; }
 .work-off p { margin: 0; }
 .offer-more { display: block; margin: 0 0 12px; padding: 10px 4px; min-height: 44px; border: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--muted); cursor: pointer; }
 .offer-sub { margin-top: 2px; font-size: 13px; color: var(--muted); }

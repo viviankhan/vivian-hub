@@ -19,6 +19,22 @@ export function NestedStepEntry({ label, onAdd, variant = 'timeline' }) {
   </form>
 }
 
+// What you can do with a step that sits inside another: it opens in place,
+// under the step, not over the screen.
+export function NestedStepMenu({ label, onOwnStep = null, onRemove, children = null }) {
+  const [open, setOpen] = useState(false)
+  const pick = (fn) => (e) => { e.stopPropagation(); setOpen(false); fn() }
+  return <>
+    <button type="button" className="nested-step-more" data-testid="nested-step-more" aria-expanded={open} aria-label={`Change ${label}`}
+      onClick={e => { e.stopPropagation(); setOpen(o => !o) }}>⋯</button>
+    {open && <div className="nested-step-menu" data-testid="nested-step-menu" onClick={e => e.stopPropagation()}>
+      {children}
+      {onOwnStep && <button type="button" onClick={pick(onOwnStep)}>Make it its own step</button>}
+      <button type="button" onClick={pick(onRemove)}>Remove</button>
+    </div>}
+  </>
+}
+
 export function NestedReuseDialog({ entries, onChoose }) {
   const [checked, setChecked] = useState(() => new Set(entries.map(c => c.id)))
   return <div style={{ position:'fixed', inset:0, zIndex:810, background:'rgba(0,0,0,.45)', display:'flex', alignItems:'center', justifyContent:'center', padding:16 }}>

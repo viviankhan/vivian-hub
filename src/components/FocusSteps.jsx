@@ -7,6 +7,7 @@
 // ticking the step itself records it as one time. The arithmetic is
 // lib/stepTimer.js.
 import { useState, useEffect, useMemo, useRef } from 'react'
+import { NestedStepMenu } from './NestedStepControls.jsx'
 import {
   usualTime, startShares, stepPlans, layout, timeLeft, finishWord, fmtLeft, subKey, emptySession,
   timeOn, stepTime, observedStepStart, recordedChecklistMs, nextKey, switchTo, pause, resume, bank,
@@ -47,7 +48,7 @@ function arc(cx, cy, r, a, b) {
   return `M ${x1} ${y1} A ${r} ${r} 0 ${b - a > 0.5 ? 1 : 0} 1 ${x2} ${y2}`
 }
 
-export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMins = null, startTs = null, endTs = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey, sessionKey, paused, pausedAt, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onAllDone }) {
+export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMins = null, startTs = null, endTs = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey, sessionKey, paused, pausedAt, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onRemoveSub = null, onOwnStep = null, onAllDone }) {
   const [now, setNow] = useState(Date.now())
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
   // The record as it was when the session opened, so shares don't shift under
@@ -131,6 +132,25 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
     setSess(curOpen ? s : switchTo(s, nextKey(s, list), at, paused))
   }, [list])
 
+  // The one being timed was taken off, or made a step of its own (it keeps its
+  // id then, and the time it already had goes with it).
+  useEffect(() => {
+    const has = (k) => { const [a, b] = k.split('/'); const st = list.find(x => x.id === a); return !!st && (!b || st.subs.some(c => c.id === b)) }
+    const at = Date.now()
+    let s = bank(latest.current, at), changed = false
+    for (const k of new Set([...Object.keys(s.acc), ...Object.keys(s.done), ...(s.cur ? [s.cur] : [])])) {
+      const id = k.split('/')[1]
+      if (!id || has(k) || !list.some(x => x.id === id)) continue
+      const move = (o) => { if (!o || o[k] == null) return o; const { [k]: v, ...rest } = o; return { ...rest, [id]: v } }
+      s = { ...s, acc: move(s.acc), done: move(s.done), doneAt: move(s.doneAt), firstAt: move(s.firstAt) }
+      if (s.cur === k) s = s.done[id] == null ? switchTo({ ...s, cur: null, since: null }, id, at, paused) : { ...s, cur: null, since: null }
+      changed = true
+    }
+    if (s.cur && !has(s.cur)) { s = switchTo({ ...s, cur: null, since: null }, nextKey(s, list), at, paused); changed = true }
+    else if (!s.cur && changed) s = switchTo(s, nextKey(s, list), at, paused)
+    if (changed) setSess(s)
+  }, [list])
+
   // Each open step's time: what it usually takes (lib/stepTimer.js stepPlans,
   // the same rule as the checklist on the day and the task's length on the
   // timeline), or an even split of the task's length when no step has been
@@ -148,7 +168,18 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
   const openSegs = lay.segs.filter(x => x.state !== 'done')
   const openMins = Object.fromEntries(openSegs.map(x => [x.id, Math.max(1, Math.round(x.allotMs / 60000))]))
 
-  // A step's sub-steps split its share the same way.
+  // A sub-step's own time: the minutes you gave it, or what it usually takes
+  // once it has been timed twice. With neither there is none: it is never
+  // given a slice of its step's time, which said 2 minutes for a shower.
+  const ownSubMs = (stepId, c) => {
+    if (!c) return null
+    const set = plannedMins[subKey(stepId, c.id)]
+    if (set > 0) return set * 60000
+    const usual = usualTime(record, { task: taskKey, step: c.id, parent: stepId, text: c.text })
+    return usual && usual.n >= 2 ? usual.ms : null
+  }
+
+  // A step's sub-steps split its arc of the ring (the drawing only).
   const subLayout = (s) => {
     const seg = segOf(s.id)
     const allot = seg ? seg.allotMs : null
@@ -169,19 +200,17 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
   const limits = sess.timerAllotments || {}
   const stepTarget = activeStep ? ((plannedMins[curStep] > 0 ? plannedMins[curStep] * 60000 : undefined) ?? limits[curStep] ?? segOf(curStep)?.allotMs ?? 0) : 0
   const subUsed = activeSub ? timeOn(sess, activeKey, clock) : 0
-  const subTarget = activeStep && activeSub ? ((plannedMins[activeKey] > 0 ? plannedMins[activeKey] * 60000 : undefined) ?? limits[activeKey] ?? Math.min(
-    subLayout(activeStep).segs.find(x => x.id === activeSub)?.allotMs ?? 0,
-    Math.max(0, stepTarget - Math.max(0, curRan - subUsed)),
-  )) : stepTarget
+  // Null for a sub-step with no time of its own: its clock counts up.
+  const subTarget = activeStep && activeSub ? ownSubMs(curStep, activeStep.subs.find(c => c.id === activeSub)) : stepTarget
   useEffect(() => {
     if (!activeKey || !activeStep) return
     setSess(s => {
       if (s.cur !== activeKey) return s
       const saved = s.timerAllotments || {}
-      if (saved[curStep] != null && saved[activeKey] != null) return s
-      return { ...s, timerAllotments: { ...saved, [curStep]: saved[curStep] ?? stepTarget, [activeKey]: saved[activeKey] ?? subTarget } }
+      if (saved[curStep] != null) return s
+      return { ...s, timerAllotments: { ...saved, [curStep]: stepTarget } }
     })
-  }, [activeKey, curStep, stepTarget, subTarget, !!activeStep])
+  }, [activeKey, curStep, stepTarget, !!activeStep])
 
   const record1 = (run) => { if (run.ms >= 5000 && onRun) onRun({ ...run, task: taskKey, title, at: Date.now() }) }
 
@@ -205,7 +234,7 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
     }
     if (subId) {
       const ms = timeOn(s, key, at)
-      const allot = (plannedMins[key] > 0 ? plannedMins[key] * 60000 : undefined) ?? limits[key] ?? subLayout(step).segs.find(x => x.id === subId)?.allotMs
+      const allot = ownSubMs(stepId, step.subs.find(c => c.id === subId))
       s = { ...s, done: { ...s.done, [key]: ms }, doneAt: { ...s.doneAt, [key]: at } }
       record1({ step: subId, parent: stepId, text: step.subs.find(c => c.id === subId)?.text || '', ms, planMs: allot ? Math.round(allot) : null })
       said = finishWord(ms, allot)
@@ -250,7 +279,7 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
     const [sid, cid] = sess.cur.split('/')
     const st = list.find(x => x.id === sid)
     if (cid) {
-      return { name: st?.subs.find(c => c.id === cid)?.text || '', parent: st?.text, left: subTarget - subUsed }
+      return { name: st?.subs.find(c => c.id === cid)?.text || '', parent: st?.text, left: subTarget == null ? null : subTarget - subUsed }
     }
     return { name: st?.text || '', left: stepTarget - curRan }
   })()
@@ -262,6 +291,15 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
 
   const [adding, setAdding] = useState(null)
   const [draft, setDraft] = useState('')
+  // One just added here is timed as soon as it is on the list.
+  const [added, setAdded] = useState(null)
+  useEffect(() => {
+    if (!added) return
+    const [sid, cid] = added.split('/')
+    if (!list.find(s => s.id === sid)?.subs.some(c => c.id === cid)) return
+    setSess(prev => switchTo(prev, added, Date.now(), paused))
+    setAdded(null)
+  }, [added, list])
 
   return (
     <div style={{ width:'100%', maxWidth:420, display:'flex', flexDirection:'column', alignItems:'center' }} data-testid="focus-steps">
@@ -308,8 +346,8 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
             <>
               {centre.parent && <div data-testid="focus-parent-label" title={centre.parent} style={{ fontSize:10, opacity:.87, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', marginBottom:3 }}>Subtask of {centre.parent}</div>}
               <div data-testid="focus-current-name" title={centre.name} style={{ fontSize:13, fontWeight:700, lineHeight:1.15, opacity:.92, overflow:'hidden', overflowWrap:'anywhere', display:'-webkit-box', WebkitBoxOrient:'vertical', WebkitLineClamp:3 }}>{centre.name}</div>
-              <div data-testid="step-countdown" style={{ fontSize:44, fontWeight:700, fontVariantNumeric:'tabular-nums', lineHeight:1.1, opacity: paused ? .55 : 1 }}>{fmtLeft(centre.left)}</div>
-              <div style={{ fontSize:12, opacity:.85 }}>{paused ? '❚❚ paused' : (centre.left < 0 ? 'over' : 'left')}</div>
+              <div data-testid="step-countdown" style={{ fontSize:44, fontWeight:700, fontVariantNumeric:'tabular-nums', lineHeight:1.1, opacity: paused ? .55 : 1 }}>{fmtLeft(centre.left ?? subUsed)}</div>
+              <div style={{ fontSize:12, opacity:.85 }}>{paused ? '❚❚ paused' : (centre.left == null ? 'so far' : centre.left < 0 ? 'over' : 'left')}</div>
             </>
           ) : (
             <div style={{ fontSize:20, fontWeight:700 }}>{allDone ? 'All done' : ''}</div>
@@ -332,7 +370,6 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
           const isDone = s.done || sess.done[s.id] != null
           const doneMs = isDone ? completedTimes[s.id] : null
           const used = stepTime(sess, s.id, s.subs.map(c => c.id), clock)
-          const sl = s.subs.length ? subLayout(s) : null
           const doneSubs = s.subs.filter(c => c.done || sess.done[subKey(s.id, c.id)] != null).length
           const activeChild = isCur && activeSub != null
           return (
@@ -354,7 +391,7 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
                 )}
                 {!isDone && (
                   <button type="button" data-testid="focus-step-done" onClick={() => tick(s.id)} aria-label={`${s.text} done`}
-                    style={{ width:34, height:34, borderRadius:'50%', flexShrink:0, border:`2px solid ${fg}`, background: isCur ? fg : 'transparent', color: isCur ? color : fg, fontWeight:800, fontSize:15, cursor:'pointer' }}>✓</button>
+                    style={{ width:34, height:34, borderRadius:'50%', flexShrink:0, border:`2px solid ${fg}`, background:'transparent', cursor:'pointer' }} />
                 )}
               </div>
               {s.subs.length > 0 && (
@@ -364,16 +401,16 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
                   </div>
                   {s.subs.map(c => {
                     const k = subKey(s.id, c.id), cDone = (sess.done[k] != null || c.done) ? (completedTimes[k] || 0) : null, cCur = sess.cur === k
-                    const cSeg = sl.segs.find(x => x.id === c.id)
+                    const ownMs = ownSubMs(s.id, c)
                     return (
-                      <div key={c.id} data-testid="focus-substep" style={{ display:'flex', alignItems:'center', gap:8, opacity: cDone != null ? .6 : 1 }}>
+                      <div key={c.id} data-testid="focus-substep" style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:8, opacity: cDone != null ? .6 : 1 }}>
                         <button type="button" onClick={() => cDone != null ? reopen(k) : pick(k)} aria-current={cCur ? 'step' : undefined}
                           style={{ flex:1, minWidth:0, overflowWrap:'anywhere', textAlign:'left', background:'none', border:'none', padding:0, color:fg, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:14, fontWeight: cCur ? 800 : 600, textDecoration: cDone != null ? 'line-through' : 'none' }}>
                           {cCur ? '▸ ' : ''}{c.text}
                         </button>
                         <span style={{ textAlign:'right', fontSize:12.5, fontWeight:700, fontVariantNumeric:'tabular-nums', opacity:.85 }}>
-                          {cDone != null ? (cDone > 0 ? `✓ ${fmtLeft(cDone)}` : '✓') : cCur ? fmtLeft(subTarget - subUsed) : cSeg?.allotMs >= 60000 && (openMins[s.id] ?? 0) > 0 ? `${Math.round(cSeg.allotMs / 60000)} min est.` : ''}
-                          {cCur && <small style={{ display:'block', fontSize:9 }}>{subTarget - subUsed < 0 ? 'subtask over' : 'subtask left'}</small>}
+                          {cDone != null ? (cDone > 0 ? `✓ ${fmtLeft(cDone)}` : '✓') : cCur ? fmtLeft(subTarget == null ? subUsed : subTarget - subUsed) : ownMs >= 60000 ? `${Math.round(ownMs / 60000)} min est.` : ''}
+                          {cCur && <small style={{ display:'block', fontSize:9 }}>{subTarget == null ? 'so far' : subTarget - subUsed < 0 ? 'subtask over' : 'subtask left'}</small>}
                         </span>
                         {cDone != null && (
                           <button type="button" data-testid="focus-substep-undo" onClick={() => reopen(k)} aria-label={`Open ${c.text} again`}
@@ -381,8 +418,10 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
                         )}
                         {cDone == null && (
                           <button type="button" data-testid="focus-substep-done" onClick={() => tick(k)} aria-label={`${c.text} done`}
-                            style={{ width:26, height:26, borderRadius:'50%', flexShrink:0, border:`1.5px solid ${fg}`, background: cCur ? fg : 'transparent', color: cCur ? color : fg, fontWeight:800, fontSize:12, cursor:'pointer' }}>✓</button>
+                            style={{ width:26, height:26, borderRadius:'50%', flexShrink:0, border:`1.5px solid ${fg}`, background:'transparent', cursor:'pointer' }} />
                         )}
+                        {onRemoveSub && !c.own && <NestedStepMenu label={c.text} onRemove={() => onRemoveSub(s.id, c.id)}
+                          onOwnStep={onOwnStep && !String(s.id).startsWith('in:') ? () => onOwnStep(s.id, c.id) : null} />}
                       </div>
                     )
                   })}
@@ -392,8 +431,7 @@ export default function FocusSteps({ title, color, fg, btnBg, btnBorder, totalMi
                 <form onSubmit={e => { e.preventDefault(); const t = draft.trim(); if (t) {
                     const id = onAddSub(s.id, t)
                     if (id) {
-                      const key = subKey(s.id, id)
-                      setSess(prev => switchTo({ ...prev, timerAllotments: { ...prev.timerAllotments, [key]:0 } }, key, Date.now(), paused))
+                      setAdded(subKey(s.id, id))
                     }
                   } setDraft(''); setAdding(null) }}
                   style={{ display:'flex', gap:6, marginTop:8, marginLeft:20 }}>

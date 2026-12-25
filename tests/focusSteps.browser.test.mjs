@@ -206,8 +206,10 @@ console.log('\n— overdue task on a phone-sized timeline —')
     const child = p.getByTestId('focus-substep').filter({ hasText:'Check first item' })
     // Dec 17: a step keeps its own time even when the task's slot has gone by
     // (Read checklist, never timed, 5 min); the task's end moves instead.
-    ok('the overdue nested timer counts down from its step\'s own time', /4:4[789]/.test(await child.innerText()))
-    ok('the main clock matches the nested countdown', /4:4[789]/.test(await p.getByTestId('step-countdown').innerText()))
+    // Dec 25: what sits inside it has no time of its own, so it counts up.
+    ok('the overdue step counts down from its own time', /4:4[789]/.test(await started.innerText()), await started.innerText())
+    ok('the untimed nested step counts up', /0:1[123]\s*so far/.test(await child.innerText()), await child.innerText())
+    ok('the main clock matches the nested one', /^0:1[123]$/.test(await p.getByTestId('step-countdown').innerText()))
     ok('Focus has no add-time buttons', await p.getByRole('button', { name:/^\+(5|10|15)m$/ }).count() === 0)
     await child.getByTestId('focus-substep-done').tap()
     ok('ticking a sub-step keeps its actual elapsed time', /✓ 0:1[123]/.test(await child.innerText()))
@@ -275,9 +277,9 @@ console.log('\n— documented routine timing is not its planned window —')
     await floss.evaluate(el => el.scrollHeight <= el.clientHeight + 1) &&
     (await p.getByTestId('focus-parent-label').innerText()) === 'Subtask of Brush teeth' &&
     await brushSubs.getByTestId('focus-substep').count() === 1)
-  ok('same parent budget and child countdown are labelled separately',
+  ok('the parent’s time and the untimed child’s clock are labelled separately',
     /step left|step over/.test(await p.getByTestId('focus-step').filter({ hasText:'Brush teeth' }).innerText()) &&
-    /subtask left|subtask over/.test(await brushSubs.innerText()))
+    /so far/.test(await brushSubs.innerText()))
   ok('ticking the inclusive parent does not add the child a second time', /Timed steps: 2:1[2-9]/.test(parentTotal), parentTotal)
   await p.getByRole('button',{ name:'Exit focus', exact:true }).tap()
   // Dec 17, Vivian: the steps set how long the task is, so the end can move;

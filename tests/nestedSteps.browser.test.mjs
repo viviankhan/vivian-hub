@@ -43,7 +43,7 @@ try {
   if (!/^(?:\+)?0:0[01]$/.test(start)) throw Error('new nested timer did not start near zero: ' + start)
   await page.clock.runFor(6500)
   const elapsed = await countdown.innerText()
-  if (!/^\+0:0[5-9]$/.test(elapsed)) throw Error('new nested timer did not count up: ' + elapsed)
+  if (!/^0:0[5-9]$/.test(elapsed)) throw Error('new nested timer did not count up: ' + elapsed)
   await addInFocus('Check labels')
   await page.getByRole('button',{name:'Exit focus',exact:true}).tap()
   let reuse=page.getByTestId('nested-reuse-dialog')

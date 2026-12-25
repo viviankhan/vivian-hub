@@ -356,7 +356,7 @@ function SelectablePreset({ label, onPick, onRemove, mode = null, style, childre
   </span>
 }
 
-function AddItemSheet({ savedTemplate = null, onSaveTemplate = null, templateFolders = [], newTemplate = false, requireDate = false, onPutBack = null, saveLabel = null, hidden = false, components = null, componentOnly = false, protectLayout = false, saveBusy = false, openTime = false, nestedSteps = {}, onSaveNested = null, onToggleNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetIcon = null, presetColor = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onMarkDone = null, notDoneOn = false, clashCheck = null, onClose, title = 'Add to calendar' }) {
+function AddItemSheet({ savedTemplate = null, onSaveTemplate = null, templateFolders = [], newTemplate = false, requireDate = false, onPutBack = null, saveLabel = null, hidden = false, components = null, componentOnly = false, protectLayout = false, saveBusy = false, openTime = false, nestedSteps = {}, onSaveNested = null, onToggleNested = null, onRemoveNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetIcon = null, presetColor = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onMarkDone = null, notDoneOn = false, clashCheck = null, onClose, title = 'Add to calendar' }) {
   const cats = (categories && categories.length) ? categories : DEFAULT_CATEGORIES
   const isEdit = !!existing
   const editingTemplate = !!savedTemplate
@@ -2157,11 +2157,13 @@ function AddItemSheet({ savedTemplate = null, onSaveTemplate = null, templateFol
                 {/* The steps inside this one, ticked for the day the editor is
                     open on (the same ticks as the checklist on Today). */}
                 {(nestedSteps[s.id] || []).map(c => onToggleNested
-                  ? <button type="button" key={c.id} className="editor-nested-item" data-testid="editor-nested-item" aria-pressed={!!c.done}
+                  ? <div key={c.id} style={{ display:'flex', alignItems:'center' }}><button type="button" className="editor-nested-item" data-testid="editor-nested-item" aria-pressed={!!c.done}
                       aria-label={`${c.text}, inside ${s.text}${c.done ? ', ticked' : ''}`} onClick={() => onToggleNested(s.id, c.id, !c.done)}
                       style={{ display:'flex', alignItems:'center', gap:6, width:'100%', textAlign:'left', background:'none', border:'none', padding:'4px 0', minHeight:36, cursor:'pointer', color:'inherit', font:'inherit' }}>
                       <span aria-hidden="true">{c.done ? '✓' : '□'}</span><span style={{ textDecoration:c.done ? 'line-through' : 'none' }}>{c.text}</span>
                     </button>
+                    {onRemoveNested && <button type="button" aria-label={`Remove ${c.text} from ${s.text}`} onClick={() => onRemoveNested(s.id, c.id)}
+                      style={{ width:44, minHeight:44, flexShrink:0, background:'none', border:'none', color:'var(--muted)', fontSize:15, cursor:'pointer' }}>✕</button>}</div>
                   : <div key={c.id} className="editor-nested-item" data-testid="editor-nested-item">
                       <span aria-hidden="true">{c.done ? '✓' : '↳'}</span><span style={{ textDecoration:c.done ? 'line-through' : 'none' }}>{c.text}</span>
                     </div>)}

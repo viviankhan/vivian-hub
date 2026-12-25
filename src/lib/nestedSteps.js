@@ -2,14 +2,18 @@
 // They are kept in step_times.subs: { taskId: { stepId: [{ id, text, day,
 // reuse }] } }. `reuse` says where one belongs: 'task' to the task it was
 // added on, 'future' to that day and every later one, 'once' to its own day
-// only, 'pending' while you haven't been asked yet.
+// only, 'pending' while you haven't been asked yet. `gone` is the day you took
+// it off: it shows on the days before that, with their ticks, and not after.
 import { seriesOf } from './stepTimer.js'
+
+const isGone = (entry, day) => !!entry.gone && day >= entry.gone
 
 // Whether one shows on `day` for the task it was saved under. Older nested
 // steps had no occurrence date and remain available as before. One you were
 // never asked about (still 'pending' from an earlier day) stays: only "This
 // occurrence only" keeps a step to its own day.
 export function nestedStepOn(entry, day) {
+  if (isGone(entry, day)) return false
   return !entry.day || entry.reuse === 'task' || entry.day === day
     || ((entry.reuse === 'future' || entry.reuse === 'pending') && entry.day < day)
 }
@@ -37,7 +41,7 @@ export function nestedFor(subs, taskId, day) {
       for (const c of list || []) {
         if (!c || !(c.text || '').trim()) continue
         const on = own ? nestedStepOn(c, day)
-          : (!c.day || c.day === day || (c.day < day && c.reuse !== 'once'))
+          : !isGone(c, day) && (!c.day || c.day === day || (c.day < day && c.reuse !== 'once'))
         if (!on) continue
         const k1 = 'id:' + c.id, k2 = 'tx:' + sid + '\u0000' + norm(c.text)
         if (seen.has(k1) || seen.has(k2)) continue
@@ -51,7 +55,7 @@ export function nestedFor(subs, taskId, day) {
 
 export function pendingNestedSteps(subs, day) {
   return Object.entries(subs || {}).flatMap(([parent, children]) =>
-    (children || []).filter(c => c.day === day && c.reuse === 'pending').map(c => ({ ...c, parent })))
+    (children || []).filter(c => c.day === day && c.reuse === 'pending' && !isGone(c, day)).map(c => ({ ...c, parent })))
 }
 
 // Declining reuse does not delete the item or its completion from this day.
@@ -59,4 +63,29 @@ export function chooseNestedReuse(subs, day, selected, offered) {
   return Object.fromEntries(Object.entries(subs || {}).map(([parent, children]) =>
     [parent, (children || []).map(c => c.day === day && c.reuse === 'pending' && (!offered || offered.has(c.id))
       ? { ...c, reuse: selected.has(c.id) ? 'future' : 'once' } : c)]))
+}
+
+// Take one nested step off, from `day` on. A repeating task and its one-day
+// copies share theirs, so the same words under the same step go from all of
+// them; otherwise another copy's would take its place.
+export function removeNested(subs, taskId, stepId, entry, day) {
+  const fam = seriesOf(taskId)
+  return Object.fromEntries(Object.entries(subs || {}).map(([key, steps]) => {
+    if (seriesOf(key) !== fam || !steps?.[stepId]) return [key, steps]
+    return [key, { ...steps, [stepId]: steps[stepId].map(c =>
+      c && !isGone(c, day) && (c.id === entry.id || norm(c.text) === norm(entry.text)) ? { ...c, gone: day } : c) }]
+  }))
+}
+
+// Undo that: only what was taken off on `day`.
+export function restoreNested(subs, taskId, stepId, entry, day) {
+  const fam = seriesOf(taskId)
+  return Object.fromEntries(Object.entries(subs || {}).map(([key, steps]) => {
+    if (seriesOf(key) !== fam || !steps?.[stepId]) return [key, steps]
+    return [key, { ...steps, [stepId]: steps[stepId].map(c => {
+      if (!c || c.gone !== day || (c.id !== entry.id && norm(c.text) !== norm(entry.text))) return c
+      const { gone, ...back } = c
+      return back
+    }) }]
+  }))
 }

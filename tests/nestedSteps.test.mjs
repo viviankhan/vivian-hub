@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { nestedStepOn, nestedFor, pendingNestedSteps, chooseNestedReuse } from '../src/lib/nestedSteps.js'
+import { nestedStepOn, nestedFor, pendingNestedSteps, chooseNestedReuse, removeNested, restoreNested } from '../src/lib/nestedSteps.js'
 import { pendingTodos } from '../src/lib/todoCatch.js'
 const d = '2026-12-14', n = '2026-12-15', prev = '2026-12-13'
 const subs = { s: [
@@ -59,3 +59,18 @@ const pending = { stepSubs:{ host:{ s:[entry] } }, tasks:[{ id:'host', done:true
 assert.equal(pendingTodos(pending).length,1)
 assert.equal(pendingTodos({ ...pending, stepSubs:{ host:{ s:[{ ...entry, day:d, reuse:'once' }] } } }).length,0)
 console.log('nested step date, reuse and catcher checks passed')
+
+// Taken off from a day on (Dec 25): earlier days keep it, every copy of the
+// repeating task drops it, a step kept elsewhere is untouched, and Undo is exact.
+{
+  const all = { r:{ a:[{ id:'x', text:'Take shower' }, { id:'y', text:'Make bed' }], b:[{ id:'z', text:'Take shower' }] },
+    'occ-r-2026-12-10':{ a:[{ id:'x2', text:'take  shower', day:'2026-12-10', reuse:'task' }] }, other:{ a:[{ id:'q', text:'Take shower' }] } }
+  const off = removeNested(all, 'r', 'a', all.r.a[0], d)
+  assert.deepEqual(nestedFor(off, 'r', n).a.map(c => c.id), ['y'])
+  assert.deepEqual(nestedFor(off, 'r', d).a.map(c => c.id), ['y'])
+  assert.deepEqual(nestedFor(off, 'r', prev).a.map(c => c.id), ['x', 'y'])
+  assert.deepEqual(nestedFor(off, 'r', n).b.map(c => c.id), ['z'])
+  assert.deepEqual(nestedFor(off, 'other', n).a.map(c => c.id), ['q'])
+  assert.deepEqual(restoreNested(off, 'r', 'a', all.r.a[0], d), all)
+}
+console.log('taking a nested step off passed')
