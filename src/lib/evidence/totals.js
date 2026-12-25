@@ -73,7 +73,7 @@ export function totals(eps, table, { today, sleepNeedHours = null }) {
     const now = mine.filter(week), soon = mine.filter(e => e.status === 'open' && e.date >= from && e.date <= shift(today, TOTAL.promiseDays)).sort((a, b) => a.date.localeCompare(b.date)), all = [...new Map([...now, ...soon].map(e => [e.id, e])).values()], done = all.filter(e => e.status === 'done')
     if (!all.length) continue
     const role = mine[0].p.role, who = role ? `${name} (${role})` : name, rel = all.every(e => e.p.rel === 'for') ? 'for' : 'with', next = soon.find(e => e.date >= today) || soon[0], purposes = [...new Set(all.map(e => e.purpose?.name).filter(Boolean))]
-    const base = { id: `who:${name}`, family: 'commitment', blobs: ['goals'], about: ['who:' + name], evidence: { from, to: shift(today, TOTAL.promiseDays), num: done.length, den: all.length, n: all.length, open: soon.map(e => e.what), relation: all.map(e => ({ what: e.what, rel: e.p.rel, from: e.p.from })), purposes, ...src(all) }, goal: Math.min(...all.map(e => e.purpose?.rank ?? 9)) }
+    const base = { id: `who:${name}`, family: 'commitment', due: next?.date, blobs: ['goals'], about: ['who:' + name], evidence: { from, to: shift(today, TOTAL.promiseDays), num: done.length, den: all.length, n: all.length, open: soon.map(e => e.what), relation: all.map(e => ({ what: e.what, rel: e.p.rel, from: e.p.from })), purposes, ...src(all) }, goal: Math.min(...all.map(e => e.purpose?.rank ?? 9)) }
     const left = next && (next.date < today ? `“${next.what}”, planned for ${dayName(next.date, today)}, isn’t checked off` : `“${next.what}” is planned for ${dayName(next.date, today)}`)
     if (next && all.length > 1) say({ ...base, say: `You’ve checked off ${done.length} of ${all.length} tasks linked to ${who}. ${cap(left)}.`, size: 0.5 + 0.5 * (soon.length / all.length), action: 1 })
     else if (next) say({ ...base, say: `${cap(left)}. It’s ${rel} ${who}.`, size: 0.5, action: 1 })
@@ -96,7 +96,10 @@ export function totals(eps, table, { today, sleepNeedHours = null }) {
   for (const [name, mine] of groupBy(eps.filter(e => e.kind === 'dose' && week(e) && e.status !== 'open' && !(e.date === today && e.status === 'unknown')), e => e.what)) {
     const took = mine.filter(e => e.status === 'done'), no = mine.filter(e => e.status === 'skipped'), unknown = mine.filter(e => e.status === 'unknown'), units = [...new Set(mine.flatMap(e => e.qty.map(q => q.unit)))], every = units.length === 1 && mine.every(e => e.qty.length)
     const mg = (l) => one(sum(l.flatMap(e => e.qty.map(q => q.n))))
-    if (!no.length && unknown.length < 2 && !mine.some(e => e.status === 'unavailable')) { hush(`dose:${name}`, 'every dose recorded, as usual', `${took.length} of ${mine.length}`); continue }
+    // Many people don't tick every dose. No answer is only news when you usually
+    // give one: at least a third fewer recorded than in the 4 weeks before.
+    const past = eps.filter(e => e.kind === 'dose' && e.what === name && before(e)), usual = past.length ? past.filter(e => e.status !== 'unknown').length / past.length : 0, fewer = unknown.length >= 2 && usual - (mine.length - unknown.length) / mine.length >= 0.33
+    if (!no.length && !fewer && !mine.some(e => e.status === 'unavailable')) { hush(`dose:${name}`, 'recorded about as usual', `${took.length} of ${mine.length}`); continue }
     const count = (n) => ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'][n] || String(n), away = mine.filter(e => e.status === 'unavailable')
     const rest = [no.length && `${count(no.length)} skipped`, away.length && `${count(away.length)} you couldn’t take`, unknown.length && `${count(unknown.length)} unconfirmed`].filter(Boolean).map((x, i) => (i ? x[0].toLowerCase() + x.slice(1) : x))
     say({ id: `dose:${name}`, family: 'dose', blobs: ['body'], about: ['dose:' + name], size: (mine.length - took.length) / mine.length,

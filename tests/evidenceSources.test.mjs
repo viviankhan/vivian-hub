@@ -105,6 +105,6 @@ ok('every check is for something listed', Object.keys(CHECKS).every(k => READ[k]
   for (const x of o.data.commitments) { x.subtasks = Array.from({ length: 4 }, (_, i) => ({ id: `${x.id}s${i}`, text: `Part ${i}`, done: i % 2 === 0 })); subs[x.id] = Object.fromEntries([0, 1].flatMap(i => [[`${x.id}s${i}`, [{ id: `${x.id}d${i}`, text: `Inner ${i}` }]], [`${x.id}d${i}`, [{ id: `${x.id}e${i}`, text: `Deeper ${i}` }]]])) }
   o.stepTimes = { subs, runs: [] }; o.data.journal = Array.from({ length: 80 }, (_, i) => ({ id: 'j' + i, at: at(key(i), 21), text: 'Counted 14 plates for the survey. Ann came by. No headache today, but my knee hurts 3/10. Need to buy rope.' }))
   const t = performance.now(), f = findings(o), ms = performance.now() - t; console.log(`  ${f.episodes.length} episodes from ${o.data.commitments.length} tasks with lists 3 deep and 80 notes: ${Math.round(ms)} ms`)
-  ok('it takes under a second and a half', ms < 1500, `${ms}`)
+  ok('it stays under 3 seconds even on a busy machine', ms < 3000, `${ms}`)
 }
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)

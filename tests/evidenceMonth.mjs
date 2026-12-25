@@ -111,3 +111,46 @@ export function sparse({ seed = 5, plant = true, mood = 'even', streaks = false,
   return { today: TODAY, now: at(TODAY, 12), log, timeLogs, nights, placeStops, sessions, plays, goals: GOALS, workPlace: 'Tern Station', people: [{ name: 'Priya Nair', role: 'survey lead' }], labelMeta: {},
     data: { commitments, completions, recurring, checkins, foodLog, medIds: { z: true }, dayNotes: {}, exceptions: {}, effects: [], episodes: [], journal } }
 }
+
+// The same thin records with everything else people record on top: steps in
+// steps, a heading with a list under it, notes with amounts in them, a journal,
+// timed steps, symptoms, calendar events and a weekly medicine.
+export function full(o = {}) {
+  const m = sparse(o), r = rng((o.seed || 5) * 104729 + 7), subs = {}, runs = [], c = cycles({ seed: o.seed || 5, n: 17 }), notes = { ...c.data.dayNotes }, comp = { ...m.data.completions, ...c.data.completions }, events = [], journal = []
+  for (let i = 0; i < 5; i++) r()
+  for (const x of [...m.data.commitments]) {
+    const on = x.done, ids = [0, 1, 2].map(i => `${x.id}s${i}`)
+    if (r() < 0.6) { x.subtasks = ids.map((id, i) => ({ id, text: ['Set out', 'Do it', 'Put away'][i], done: on && r() < 0.8 })); subs[x.id] = { [ids[1]]: [{ id: ids[1] + 'a', text: 'First half' }], [ids[1] + 'a']: [{ id: ids[1] + 'b', text: 'The hard part' }] }; if (on && r() < 0.5) { comp[`${x.id}~${ids[1]}/${ids[1]}a`] = true; runs.push({ task: x.id, step: ids[1], ms: (20 + r() * 50) * 60000, day: x.date }) } }
+    if (on && r() < 0.25) notes[`${x.date}_${x.id}`] = { text: `counted ${5 + Math.floor(r() * 20)} plates${r() < 0.3 ? ', headache after' : ''}` }
+  }
+  for (let i = 100; i > 0; i--) { const k = key(i); if (r() < 0.3) journal.push({ id: 'j' + i, at: at(k, 22), text: ['Quiet day by the harbor.', 'Rehearsal ran late. My knee hurts 4/10.', 'Read 12 pages. Need to buy rope.', 'Bad headache today.', 'Counted 9 plates for the survey.', 'No headache for once.'][Math.floor(r() * 6)] }); if (r() < 0.4) events.push({ id: 'v' + i, title: 'Boat check', date: k, start: at(k, 11), end: at(k, 12) })
+    if (r() < 0.4) m.data.commitments.push({ id: 'h' + i, text: 'Evening tasks', date: k, time: '19:00', done: r() < 0.5, subtasks: [{ id: 'h1', text: 'Climbing shoes away', done: r() < 0.5 }, { id: 'h2', text: 'Harbor survey labels', done: r() < 0.5 }] }) }
+  return { ...m, events, stepTimes: { subs, runs }, data: { ...m.data, completions: comp, journal, dayNotes: notes, recurring: [...m.data.recurring, ...c.data.recurring], medIds: { ...m.data.medIds, m: true }, effects: c.data.effects, episodes: c.data.episodes } }
+}
+
+// A medicine every `every` days, as a step with its own days inside a daily one,
+// for `n` cycles, and pain logged about `perWeek` days a week, more when it's bad.
+//   effect    points added in the day before it's due (0: nothing real)
+//   weekday   points added on one fixed weekday, whatever's due
+//   confirm   the share of doses ticked with a time; late: some of those days late
+export const DAYS7 = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+export function cycles({ seed = 1, n = 12, effect = 0, weekday = null, perWeek = 1.75, every = 7, confirm = 0.15, late = 0, wander = 0.6, checkins = 0.45, intensity = 0.85 } = {}) {
+  const r = rng(seed * 7919 + 31), g = () => (r() + r() + r() - 1.5) * 1.6, total = n * every + 3; for (let i = 0; i < 5; i++) r()
+  const due = (i) => (i - 2) % every === 0   // days back: the last one was due 2 days ago
+  const completions = {}, dayNotes = {}, episodes = [], cks = []; let m = 0, id = 0
+  const dow = DAYS7[new Date(key(2) + 'T12:00:00').getDay()]
+  for (let i = total; i >= 1; i--) {
+    const k = key(i); m = wander * m + g() * 0.7
+    completions[`${k}_m`] = r() < 0.8 || undefined
+    const before = due(i - 1) || due(i), w = weekday === new Date(k + 'T12:00:00').getDay() ? 2.5 : 0, pain = Math.max(0, 3.2 + m + (before ? effect : 0) + w + g() * 0.6)
+    if (due(i) && r() < confirm) { const d = r() < late ? 1 + Math.floor(r() * 2) : 0, id2 = `${k}_m~z`; completions[id2] = true; dayNotes[id2] = { takenAt: new Date(at(key(Math.max(0, i - d)), 20)).toISOString() } }
+    if (r() < checkins) cks.push({ id: 'c' + k, ts: new Date(at(k, 13)).toISOString(), mood: 3, moodFine: 3 + g() / 3 })
+    // Logged about that often, and likelier the worse it is.
+    if (r() < perWeek / 7 * (0.4 + pain / 5)) for (let j = 0; j < (r() < 0.25 ? 3 : 1); j++) episodes.push({ id: 'p' + id++, effectId: 'fx', start: at(k, 9 + j * 3), end: null, intensity: r() < intensity ? Math.max(1, Math.min(10, Math.round(pain + g() * 0.3))) : null, note: '' })
+  }
+  const step = { id: 'z', text: 'Zentrol 25 mg', days: [dow] }
+  const recurring = every === 7 ? [{ id: 'm', label: '8:00 PM — Morning and night pills', freq: 'daily', startDate: key(total), subtasks: [step, { id: 'v', text: 'Fish oil' }] }]
+    : [{ id: 'm', label: '8:00 PM — Zentrol 25 mg', freq: 'daily', interval: every, startDate: key(2 + every * n) }]
+  if (every !== 7) for (const k of Object.keys(completions)) { const d = k.replace('_m~z', '_m'); if (k.endsWith('_m~z')) { completions[d] = true; dayNotes[d] = dayNotes[k]; delete completions[k]; delete dayNotes[k] } else delete completions[k] }
+  return { today: TODAY, now: at(TODAY, 12), days: total + 10, goals: [], data: { commitments: [], completions, recurring, checkins: cks, medIds: { m: true }, dayNotes, exceptions: {}, effects: [{ id: 'fx', name: 'Shoulder pain' }], episodes, journal: [] } }
+}
