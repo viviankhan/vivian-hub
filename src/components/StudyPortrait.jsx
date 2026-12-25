@@ -15,7 +15,7 @@
 // ─────────────────────────────────────────────────────────────
 import { emotionMeta } from '../lib/wellness.js'
 import { fmtHours } from '../lib/insights.js'
-import { RULES, putAway } from '../lib/scientist.js'
+import { RULES, TURN, putAway } from '../lib/scientist.js'
 import { LastDays } from './YouLandscape.jsx'
 import { BothSides } from './LivingInsights.jsx'
 
@@ -42,7 +42,7 @@ export function Marks({ id, fb, mark, hide = true }) {
   </span>
 }
 
-const status = (t) => (t.verdict === 'held' ? 'This keeps showing up' : t.verdict === 'dropped' ? 'This didn’t hold up' : 'I’m still seeing whether this holds up')
+const status = (t) => (t.past ? TURN[t.lately.state].replace(/\.$/, '') : t.verdict === 'held' ? 'This keeps showing up' : t.verdict === 'dropped' ? 'This didn’t hold up' : 'I’m still seeing whether this holds up')
 
 // One set of days: each side, the exceptions, and how many could be compared.
 function Days({ d, t }) {
@@ -50,15 +50,34 @@ function Days({ d, t }) {
   return <>
     <dt>{t.did ? `When ${t.did}` : 'When it happened'} ({plural(d.withDates.length, 'day')})</dt><dd>{dates(d.withDates)}</dd>
     <dt>Other comparable days ({d.withoutDates.length})</dt><dd>{dates(d.withoutDates)}</dd>
-    <dt>When it didn’t fit</dt><dd>{odd.length ? `${dates(odd)}.` : 'None of them.'}</dd>
+    <dt>When it didn’t fit</dt><dd>{!odd.length ? 'None of them.' : odd.length > 1 && odd.length === d.eligible ? 'All of them.' : `${dates(odd)}.`}</dd>
     <dt>Where I found this</dt><dd>{d.eligible} of {plural(d.total, 'day')}, {key(d.from)} to {key(d.to)}.{d.eligible < d.total ? ' The rest were missing one of the two.' : ''}</dd>
   </>
+}
+
+// One that held up before and isn't so on the last 28 days: the newer days, then
+// the ones it was checked on, each with its own dates and never added together.
+function Turned({ t, turn = true }) {
+  const span = (d) => `${key(d.from)} to ${key(d.to)}`
+  return <div className="lv-turned" data-testid="portrait-turned">
+    {turn && <p className="lv-turn">{TURN[t.lately.state]}</p>}
+    <p><b>{span(t.lately.days)}</b>{t.lately.text}</p>
+    {t.span && <p><b>{span(t.span)}</b>{t.line}</p>}
+  </div>
 }
 
 // The days behind it: first the ones it was noticed on, then the newer ones it
 // was tried against.
 export function Evidence({ t, table = null, first = null, foot = null, open = false }) {
   const e = t.evidence, sided = t.cut != null, c = t.check
+  const lately = t.verdict === 'held' && t.span && t.lately && (t.past || t.span.to < t.lately.days.from) && (
+      <div data-testid="evidence-lately">
+        <h4>Lately</h4>
+        {t.span.to >= t.lately.days.from && <p className="you-quiet">Some of these days are also in the check under this.</p>}
+        <p>{t.lately.text}</p>
+        <BothSides t={t} table={table} d={t.lately.days} />
+        <dl><Days d={t.lately.days} t={t} /></dl>
+      </div>)
   // Two sets of days, never added together: the later ones it was tried on,
   // and the ones it was first noticed on.
   const found = (
@@ -72,7 +91,7 @@ export function Evidence({ t, table = null, first = null, foot = null, open = fa
       </div>)
   const later = (
       <div data-testid="evidence-check">
-        <h4>{c ? 'On later days' : 'Still to check'}</h4>
+        <h4>{c ? (lately ? 'When I checked it' : 'On later days') : 'Still to check'}</h4>
         {c ? <>
           <p className="you-quiet">Checked on {key(t.checkedOn)}, only on days after {key(t.foundOn)}.</p>
           <p>{t.checkText}</p>
@@ -84,8 +103,8 @@ export function Evidence({ t, table = null, first = null, foot = null, open = fa
     <details className="you-evidence" data-testid="portrait-evidence" open={open || undefined}>
       <summary>See the days</summary>
       {first}
-      <p>These two things have tended to happen together. I don’t know whether one caused the other.</p>
-      {c ? <>{later}{found}</> : <>{found}{later}</>}
+      <p>{t.past ? 'These two things tended to happen together before.' : 'These two things have tended to happen together.'} I don’t know whether one caused the other.</p>
+      {c ? <>{lately}{later}{found}</> : <>{found}{later}</>}
       <dl>
         {t.matched?.length > 0 && <><dt>What matched</dt><dd>I grouped activity entries by words in their titles and descriptions; some may be unrelated. {t.matched.slice(0, 8).map(m => `${m.title} (${key(m.date)})`).join(', ')}{t.matched.length > 8 ? `, and ${t.matched.length - 8} more` : ''}.</dd></>}
         <dt>What else was going on</dt><dd>{e.also.length ? <>{e.also.map(a => `${a.name[0].toUpperCase()}${a.name.slice(1)} on ${pct(a.with)} of those days and ${pct(a.without)} of the others.`).join(' ')} There may be things I don’t record, too.</> : 'Nothing else I record stood out. There may be things I don’t.'}</dd>
@@ -103,9 +122,9 @@ export function Theory({ t, fb, mark, table = null, n = null, open = false, onTo
     <div id={'lv-' + t.id} className="lv-finding" data-testid="portrait-theory">
       <button type="button" className="lv-row" aria-expanded={open} onClick={onToggle}>
         {n && <i className={t.verdict === 'held' ? '' : 'early'}>{n}</i>}
-        <span>{t.head}{t.verdict !== 'held' && <small>{status(t)}</small>}</span>
+        <span>{t.head}{(t.verdict !== 'held' || t.past) && <small>{status(t)}</small>}</span>
       </button>
-      {open && <div className="lv-finding-in"><p>{t.line}</p><Evidence t={t} table={table} open foot={<Marks id={t.id} fb={fb} mark={mark} />} /></div>}
+      {open && <div className="lv-finding-in">{t.past ? <Turned t={t} turn={false} /> : <p>{t.line}</p>}<Evidence t={t} table={table} open foot={<Marks id={t.id} fb={fb} mark={mark} />} /></div>}
     </div>
   )
 }
@@ -119,7 +138,7 @@ export function PortraitLead({ s, ready, since, recorded, fb, mark, table = null
       <div className="you-lead-in">
         {(lead?.label || n) && <div className="you-kicker">{n && <i className={t?.verdict === 'held' ? '' : 'early'}>{n}</i>}{lead.label || 'Different this week'}</div>}
         <h2 id="you-lead-title">{lead ? lead.title : ready ? 'Nothing stands out yet.' : 'One moment…'}</h2>
-        {lead ? [t && !joined ? t.line : lead.lines[0]].map(l => <p key={l} className={t ? 'you-say long' : 'you-say'}>{l}</p>) : ready && <p className="you-say">I’m getting to know your days.</p>}
+        {t?.past ? <Turned t={t} /> : lead ? [t && !joined ? t.line : lead.lines[0]].map(l => <p key={l} className={t ? 'you-say long' : 'you-say'}>{l}</p>) : ready && <p className="you-say">I’m getting to know your days.</p>}
         {id && <div className="you-under">
           {t && <Evidence t={t} table={table} first={joined && <><div className="you-status">{status(t)}</div><p>{t.head}</p><p>{t.line}</p></>} foot={<Marks id={id} fb={fb} mark={mark} />} />}
           {!t && <Marks id={id} fb={fb} mark={mark} />}
@@ -131,10 +150,11 @@ export function PortraitLead({ s, ready, since, recorded, fb, mark, table = null
   )
 }
 
-// Found and still standing first, then what was dropped.
+// Found and still standing first, then what held up before and isn't so lately
+// (or can't be told), then what was dropped.
 export const theoriesOf = (s, fb) => {
   const shown = (s?.theories || []).filter(t => !putAway(fb, t.id)).sort((a, b) => (b.verdict === 'held') - (a.verdict === 'held') || a.p - b.p)
-  return { open: shown.filter(t => t.verdict !== 'dropped'), gone: shown.filter(t => t.verdict === 'dropped') }
+  return { open: shown.filter(t => t.verdict !== 'dropped' && !t.past), before: shown.filter(t => t.past), gone: shown.filter(t => t.verdict === 'dropped') }
 }
 export const Recent = ({ s }) => (s ? <LastDays waves={s.waves} strata={s.strata} currents={s.currents} /> : null)
 
@@ -144,7 +164,7 @@ export default function StudyPortrait({ s, fb, mark }) {
   const values = s.values.rows.filter(r => !no('value:' + r.id)).slice(0, 7)
   const feelings = s.mood?.feelings || [], helped = s.helped.rows
   const hidden = [
-    ...s.theories.filter(t => no(t.id)).map(t => ({ id: t.id, text: t.head, note: status(t) })),
+    ...s.theories.filter(t => no(t.id)).map(t => ({ id: t.id, text: t.head, note: t.past ? 'This kept showing up before' : status(t) })),
     ...s.values.rows.filter(r => no('value:' + r.id)).map(r => ({ id: 'value:' + r.id, text: r.name, note: 'Writing and logging' })),
     ...s.saidHidden.map(l => ({ id: l.id, text: l.text, note: 'Your words' })),
   ]

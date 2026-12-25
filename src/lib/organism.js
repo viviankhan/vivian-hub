@@ -7,6 +7,7 @@
 //   strand        two lobes joined by something Bloom has noticed in both.
 //                 Solid kept showing up on newer days, dashed is still early,
 //                 and thicker is more days behind it. It never means a cause.
+//                 One the last 28 days don't back up isn't drawn.
 //   outer skin    follows the lobes; a lobe with fewer days recorded sits closer in
 //
 // Pure: tests/organism.test.mjs.
@@ -67,7 +68,9 @@ export function organism({ table = [], symptomDays = [], stops = [], genres = {}
     // Something you return to needs days behind it before it is a part of the map.
   }).filter(a => a.id !== 'love' || a.recorded >= 5)
   const on = new Set(areas.filter(a => a.recorded).map(a => a.id)), pairs = new Set()
-  const links = theories.filter(t => t.verdict !== 'dropped' && !hidden(t.id))
+  // The map is about these days, so a line needs them to go that way too
+  // (`lately`, lib/scientist.js), however well it held up before.
+  const links = theories.filter(t => t.verdict !== 'dropped' && !hidden(t.id) && (!t.lately || t.lately.state === 'holds'))
     .map(t => ({ id: t.id, from: areaOf(t.driver), to: areaOf(t.outcome), held: t.verdict === 'held', days: (t.evidence?.withDates?.length || 0) + (t.evidence?.withoutDates?.length || 0), head: t.head }))
     .filter(l => l.from !== l.to && on.has(l.from) && on.has(l.to))
     .sort((a, b) => b.held - a.held || b.days - a.days)

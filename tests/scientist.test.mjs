@@ -189,6 +189,54 @@ ok('too few days say nothing', S.findTheories(table(8, 1), { today: TODAY }).len
   const g = S.study(mk(40), { ledger: { [id]: legacy } })
   ok('a check saved without its days stays that way', JSON.stringify(g.ledger[id]) === JSON.stringify(legacy) && !g.theories.find(x => x.id === id).check.days)
 }
+// ── A pattern that held up, read against the days on the map ──
+// Checked 49 days ago. What it was found on and how its check came out never
+// change; whether it is still said as true depends on the last 28 days.
+{
+  const { organism } = await import('../src/lib/organism.js')
+  const id = 't:moved>mood:0', gym = (i) => i % 3 === 0
+  const run = (moodOn, { feedback = {}, skip = () => false, ledger = null } = {}) => { const checkins = [], entries = []
+    for (let i = 100; i >= 1; i--) { if (skip(i)) continue; checkins.push({ ts: new Date(at(key(i), 20)).toISOString(), mood: moodOn(i) }); entries.push({ date: key(i), title: gym(i) ? 'Climbing' : 'Laundry', mins: 60, people: [] }) }
+    const s = S.study({ today: TODAY, now: at(TODAY, 12), data: { checkins }, checkins, entries, effects: [] }, { ledger: ledger || kept, feedback })
+    const org = organism({ table: s.table, theories: s.theories, hidden: (x) => S.putAway(feedback, x) })
+    return { s, t: { lately: {}, ...s.theories.find(x => x.id === id) }, link: org.links.find(l => l.id === id), lead: s.lead } }
+  const span = (a, b, test) => { const l = []; for (let i = a; i >= b; i--) if (test(i)) l.push(key(i)); return l }
+  const days = (a, b) => ({ from: key(a), to: key(b), eligible: a - b + 1, total: a - b + 1, withDates: span(a, b, gym), withoutDates: span(a, b, i => !gym(i)), against: [], againstWithout: [] })
+  const kept = { [id]: { id, driver: 'moved', outcome: 'mood', lag: 0, cut: null, with: 5, without: 3, nWith: 10, nWithout: 20, gap: 2, p: 0.001, strength: 'early pattern', outcomeName: null, foundOn: key(71), days: { ...days(100, 71), also: [], sources: ['a', 'b'] },
+    verdict: 'held', checkedOn: key(49), check: { with: 5, without: 3, nWith: 7, nWithout: 14, gap: 2, days: days(70, 50) } } }
+  const same = (r) => JSON.stringify(r.s.ledger[id]) === JSON.stringify(kept[id])
+  const was = (i) => (gym(i) ? 5 : 3), flip = (i) => (i > 35 ? was(i) : gym(i) ? 1 : 5)
+
+  const old = run(was)
+  ok('checked long ago and still so: it leads, with a solid line', old.link?.held && old.lead.theory === id && old.lead.label === 'This keeps showing up' && old.t.lately.state === 'holds', JSON.stringify([old.link, old.lead, old.t.lately]))
+
+  const rev = run(flip), n = rev.t.lately
+  ok('reversed for 35 days: no line on the map', !rev.link, JSON.stringify(rev.link))
+  ok('and nothing says it keeps showing up or is so now', !/keeps showing up|tends to be better/.test(JSON.stringify([rev.lead, rev.t.head, rev.t.line])), JSON.stringify(rev.lead))
+  ok('it says that hasn’t been true lately', rev.lead?.theory === id && rev.lead.title === 'Your mood tended to be better on days you logged exercise.' && rev.lead.turn === 'That hasn’t been true lately.', JSON.stringify(rev.lead))
+  ok('the newer days have their own dates and counts', n?.state === 'reversed' && n.days.from === key(27) && n.days.to === key(1) && n.nWith === 9 && n.nWithout === 18 && n.with === 1 && n.without === 5 && n.text === 'On days you logged exercise, you rated your mood 1/5 on 9 days, compared with 5/5 on 18 other comparable days.', JSON.stringify(n))
+  ok('and the earlier check keeps its own', rev.t.check.nWith === 7 && rev.t.check.nWithout === 14 && rev.t.span?.from === key(70) && rev.t.span.to === key(50))
+  ok('what was found, and its check, are kept as they were, and nothing new is written', same(rev) && same(old))
+  ok('looking again changes nothing', JSON.stringify(run(flip, { ledger: rev.s.ledger }).s.ledger) === JSON.stringify(rev.s.ledger) && !run(flip, { ledger: rev.s.ledger }).s.ledgerChanged)
+
+  const thin = run(was, { skip: (i) => i < 28 && ![3, 6, 9, 10, 11, 13, 14, 16].includes(i) })
+  ok('three days on one side lately are too few: no line, not the lead, no claim', !thin.link && thin.lead?.theory !== id && thin.t.lately.state === 'thin' && thin.t.lately.nWith === 3 && /tended to be better/.test(thin.t.head) && same(thin), JSON.stringify([thin.t.lately, thin.lead]))
+  const none = run(was, { skip: (i) => i < 28 })
+  ok('nothing recorded lately: the same', !none.link && none.lead?.theory !== id && none.t.lately.state === 'thin' && none.t.lately.nWith === 0 && same(none), JSON.stringify(none.t.lately))
+  ok('a few odd days don’t turn it round', (() => { const r = run(i => ([3, 6].includes(i) ? 1 : was(i))); return r.link?.held && r.t.lately.state === 'holds' })())
+  const faint = run(i => (i > 35 ? was(i) : gym(i) ? 3.5 : 3))
+  ok('the same way but under half the difference isn’t called reversed', !faint.link && faint.t.lately.state === 'weaker' && faint.lead?.turn === 'It’s been less clear lately.', JSON.stringify([faint.t.lately, faint.lead]))
+  const back = run(i => (i > 60 || i < 25 ? was(i) : gym(i) ? 1 : 5))
+  ok('one that comes back is said as true again', back.link?.held && back.lead.label === 'This keeps showing up', JSON.stringify(back.t.lately))
+  for (const v of ['no', 'hide']) { const r = run(flip, { feedback: { [id]: v } }); ok(`put away (“${v}”): still away, whatever the newer days say`, !r.link && r.lead?.theory !== id && same(r), JSON.stringify(r.lead)) }
+  const gone = { [id]: { ...kept[id], verdict: 'dropped' } }, g = run(was, { ledger: gone })
+  ok('one that didn’t hold up isn’t opened again', g.t.verdict === 'dropped' && !g.link && g.lead?.theory !== id && JSON.stringify(g.s.ledger[id]) === JSON.stringify(gone[id]))
+  // A feeling that is rare now would lose its column, and with it any newer days.
+  const f = 'feel:joy', ft = { ...kept[id], id: 't:moved>feel:joy:0', outcome: f, outcomeName: 'Joy', with: .9, without: .1, gap: .8, check: { with: .9, without: .1, nWith: 7, nWithout: 14, gap: .8 } }
+  const cs = [], es = []; for (let i = 1; i < 100; i++) { cs.push({ ts: new Date(at(key(i), 20)).toISOString(), mood: 3, emotions: ['a', 'b', 'c', 'd', ...(i > 90 && gym(i) ? ['joy'] : [])] }); es.push({ date: key(i), title: gym(i) ? 'Climbing' : 'Laundry', people: [] }) }
+  const fs = S.study({ today: TODAY, now: at(TODAY, 12), data: { checkins: cs }, checkins: cs, entries: es, effects: [] }, { ledger: { [ft.id]: ft } }).theories.find(x => x.id === ft.id) || {}
+  ok('its feeling is still counted when it’s rare now', fs.lately?.nWith === 9 && fs.lately.state !== 'holds', JSON.stringify(fs.lately))
+}
 // ── The drawing only has what was logged ──────────────────────
 {
   const c = (i, h, extra) => ({ ts: new Date(at(key(i), h)).toISOString(), mood: 3, ...extra })

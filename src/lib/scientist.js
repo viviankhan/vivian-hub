@@ -16,6 +16,9 @@
 //   3. THE TEST       a theory is written down with its cut-off and direction,
 //                     then checked once, only on days AFTER it was written. It
 //                     holds up, or it is dropped. Nothing is adjusted later.
+//                     One that held up is then read against the last 28 days
+//                     by the same rule each time (`latelyOf`). That decides
+//                     only whether it is still said as true, and is never saved.
 //   4. THE PORTRAIT   what you write about against what you logged, things you
 //                     have said about yourself, what was recorded between a low
 //                     spell and a better mood, and what is different lately.
@@ -28,6 +31,7 @@
 //   dayTable(input)                    → [{ date, …values }]
 //   findTheories(table, { today })     → [theory]
 //   reviewTheories(ledger, table, …)   → the ledger with new theories and verdicts
+//   latelyOf(theory, table, today)     → whether the last 28 days still go that way
 //   changes(table, { today })          → what the last week did differently
 //   evidenceFor(theory, table)         → the days behind it, exceptions, what overlaps
 //   waves(…)  strata(…)                → logged points and symptom days, for drawing
@@ -53,6 +57,7 @@ export const RULES = {
   hunchP: 0.03,       // a weaker one is kept only as a first guess
   testSide: 4,        // new days needed on each side before the verdict
   maxOpen: 10,        // theories under test at once
+  lately: 28,         // days a pattern has to be true in to be said as true now
 }
 const has = (v) => v != null && Number.isFinite(v)
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length
@@ -320,12 +325,13 @@ const WHEN = {
   mood: ['', 'the day after you rate your mood higher'],
   energy: ['', 'the day after you rate your energy higher'],
 }
-export function theoryHead(t, g = t) {
-  const w = words(t), out = g.with >= g.without ? w.o.up : w.o.down
+// `past` is for one that isn't so on the newer days, or can't be told from them.
+export function theoryHead(t, g = t, past = false) {
+  const w = words(t), was = (x) => (past ? x.replace(/\btends? to\b/, 'tended to') : x), out = was(g.with >= g.without ? w.o.up : w.o.down)
   // Music is said the other way round: it shows up on those days, it isn't
   // something you chose for them.
-  if (String(t.driver).startsWith('genre:') && !t.lag && ['mood', 'energy'].includes(t.outcome)) return `${cap(t.driver.slice(6))} tends to show up on your ${g.with >= g.without ? 'higher' : 'lower'}-${t.outcome} days.`
-  return `${cap(out)} ${WHEN[t.driver]?.[t.lag ? 1 : 0] || `${t.lag ? 'the day after' : 'on days'} ${w.do}`}.`
+  if (String(t.driver).startsWith('genre:') && !t.lag && ['mood', 'energy'].includes(t.outcome)) return `${cap(t.driver.slice(6))} ${was('tends to')} show up on your ${g.with >= g.without ? 'higher' : 'lower'}-${t.outcome} days.`
+  return `${cap(out)} ${WHEN[t.driver]?.[t.lag ? 1 : 0] || `${t.lag ? 'the day after' : 'on days'} ${past ? w.did : w.do}`}.`
 }
 // And what it rests on, both sides.
 export function theoryText(t, g = t) {
@@ -336,8 +342,8 @@ export function theoryText(t, g = t) {
 // The same, short enough for the top of the page: how many days each side has,
 // and how many of them went the other way. `g` is the check when there is one,
 // so later days and the first ones are never added together.
-export function theoryLine(t) {
-  const g = t.verdict && t.check ? t.check : t, w = words(t), days = t.verdict && t.check ? t.check.days : t.days
+export function theoryLine(t, g = t.verdict && t.check ? t.check : t, days = t.verdict && t.check ? t.check.days : t.days) {
+  const w = words(t)
   const odd = days ? (days.against?.length || 0) + (days.againstWithout?.length || 0) : 0
   const start = t.driver === 'bed' && t.lag ? `After nights ${w.did.replace('your phone was in use', 'with recorded phone use')}` : `${t.lag ? 'The day after' : 'On days'} ${w.did}`
   return `${start}, ${w.o.say(g.with).replace(' on average', '')} on ${plural(g.nWith, 'day')}, compared with ${w.o.vs(g.without)} on ${g.nWithout} other comparable days.${odd ? ` ${odd} of those ${g.nWith + g.nWithout} didn’t fit.` : ''}`
@@ -353,6 +359,8 @@ export function theoryLine(t) {
 // record as "not at work", and days with no symptom logged as symptom-free.
 // They stay in the account untouched, but are not checked or shown.
 export const outdated = (t) => !driverOf(t?.driver) || String(t.outcome).startsWith('state:') || (t.driver === 'work' && !String(t.id).endsWith(':v2'))
+// The rule for a check: the same way, and at least half the difference first found.
+const agrees = (t, g) => Math.sign(g.gap) === Math.sign(t.gap) && Math.abs(g.gap) >= Math.abs(t.gap) / 2
 export function reviewTheories(ledger = {}, table, { today } = {}) {
   const next = {}
   let changed = false
@@ -361,7 +369,7 @@ export function reviewTheories(ledger = {}, table, { today } = {}) {
     if (outdated(t) || t.verdict) continue
     const g = gapOf(pairsFor(table, t, { after: t.foundOn, before: today }))
     if (!g || g.nWith < RULES.testSide || g.nWithout < RULES.testSide) continue
-    const held = Math.sign(g.gap) === Math.sign(t.gap) && Math.abs(g.gap) >= Math.abs(t.gap) / 2
+    const held = agrees(t, g)
     next[id] = { ...t, verdict: held ? 'held' : 'dropped', checkedOn: today, check: { ...g, days: daysBehind(t, table, { after: t.foundOn, before: today }) } }
     changed = true
   }
@@ -384,6 +392,23 @@ export function reviewTheories(ledger = {}, table, { today } = {}) {
   }
   return { ledger: next, changed, tried: found.tried }
 }
+// Whether the last 28 days still go the way a pattern says, by the same rule and
+// the same number of days on each side as its first check. One that held up is
+// read only on days after it was written down. Worked out fresh each time and
+// never saved, so the first check stays as it was.
+//   state  holds | reversed (not that way at all) | weaker (that way, by less
+//          than half) | thin (too few days on a side to say)
+export function latelyOf(t, table, today) {
+  const start = shift(today, -RULES.lately), after = t.verdict && t.foundOn > start ? t.foundOn : start
+  const ps = pairsFor(table, t, { after, before: today }), g = gapOf(ps), w = words(t)
+  const nWith = ps.filter(p => p.x === 1).length, nWithout = ps.length - nWith
+  const state = nWith < RULES.testSide || nWithout < RULES.testSide ? 'thin' : agrees(t, g) ? 'holds' : Math.sign(g.gap) === Math.sign(t.gap) ? 'weaker' : 'reversed'
+  const text = state === 'thin' ? `${plural(nWith, 'day')} ${t.lag ? 'after' : 'when'} ${w.did}, and ${plural(nWithout, 'other comparable day')}.` : theoryLine(t, g, null)
+  return { state, ...g, nWith, nWithout, text, days: daysBehind(t, table, { after, before: today }) }
+}
+export const TURN = { reversed: 'That hasn’t been true lately.', weaker: 'It’s been less clear lately.', thin: 'There aren’t enough recent days to say.' }
+// One that held up, but that the last 28 days don't back up now.
+export const isPast = (t) => t.verdict === 'held' && !!t.lately && t.lately.state !== 'holds'
 // How many later days the check has on each side so far.
 export function progress(t, table, today) {
   const ps = pairsFor(table, t, { after: t.foundOn, before: today })
@@ -587,15 +612,18 @@ export function strata(episodes = [], effects = [], { today, days = 28, now = Da
 
 // ── The one thing worth saying first ──────────────────────────
 // A change this week joined to a theory about it says the most; then a theory
-// that held up; then a change alone; then a gap between words and time.
+// that held up and still does; then one that did and lately doesn't; then a
+// change alone; then a gap between words and time.
 export function leadOf({ changed = [], theories = [], values = null, feedback = {} }) {
-  const usable = theories.filter(t => t.verdict !== 'dropped' && !putAway(feedback, t.id)).sort((a, b) => (b.verdict === 'held') - (a.verdict === 'held'))
+  const shown = theories.filter(t => t.verdict !== 'dropped' && !putAway(feedback, t.id)), usable = shown.filter(t => !isPast(t)).sort((a, b) => (b.verdict === 'held') - (a.verdict === 'held'))
   for (const c of changed) {
     const t = usable.find(x => x.driver === c.key && x.cut != null && (c.now > x.cut) !== (c.before > x.cut))
     if (t) return { kind: 'joined', title: c.head, lines: [c.text, theoryText(t)], theory: t.id, change: c }
   }
   const held = usable.find(t => t.verdict === 'held')
   if (held) return { kind: 'held', title: theoryHead(held, held.check || held), label: 'This keeps showing up', lines: [theoryText(held, held.check)], theory: held.id }
+  const turned = shown.find(t => isPast(t) && t.lately.state !== 'thin')
+  if (turned) return { kind: 'past', title: theoryHead(turned, turned.check || turned, true), turn: TURN[turned.lately.state], lines: [turned.lately.text], theory: turned.id }
   if (changed.length) return { kind: 'change', title: changed[0].head, lines: [changed[0].text], change: changed[0] }
   // One not checked yet can lead only when it cleared the bar for the number of pairs looked at.
   const early = usable.find(t => t.strength === 'early pattern')
@@ -616,7 +644,7 @@ export function study(input, { ledger = {}, feedback = {}, told = {} } = {}) {
   const skipped = new Set((health?.meds || []).flatMap(m => m.skipped.map(s => s.date))), known = new Set(skipped)
   const medIds = new Set((health?.meds || []).map(m => m.id))
   for (const [k, v] of Object.entries(data.completions || {})) { const m = /^(\d{4}-\d{2}-\d{2})_(.+)$/.exec(k); if (v && m && medIds.has(m[2])) known.add(m[1]) }
-  const keep = Object.values(ledger || {}).filter(t => !t?.verdict).flatMap(t => [t?.driver, t?.outcome]).filter(Boolean)
+  const keep = Object.values(ledger || {}).filter(t => t?.verdict !== 'dropped').flatMap(t => [t?.driver, t?.outcome]).filter(Boolean)
   const table = dayTable({ ...input, skippedDoses: { known, skipped }, meals: health?.meals, keep })
   const review = reviewTheories(ledger, table, { today })
   // What matched, for a theme: the entries themselves, newest first.
@@ -626,7 +654,14 @@ export function study(input, { ledger = {}, feedback = {}, told = {} } = {}) {
     const days = new Set([...(t.days?.withDates || []), ...(t.check?.days?.withDates || [])].map(d => (t.lag ? shift(d, -t.lag) : d)))
     return (input.entries || []).filter(e => e?.date && days.has(e.date) && theme.re.test(`${e.title} ${e.desc || ''}`)).sort((a, b) => b.date.localeCompare(a.date)).map(e => ({ title: e.title, date: e.date }))
   }
-  const theories = Object.values(review.ledger).filter(t => !outdated(t)).map(t => ({ ...t, matched: matched(t), head: theoryHead(t, t.verdict === 'held' && t.check ? t.check : t), did: words(t).did, line: theoryLine(t), text: theoryText(t), checkText: t.check ? theoryText(t, t.check) : '', soFar: progress(t, table, today), evidence: t.days || { ...evidenceFor(t, table), recomputed: true } }))
+  const theories = Object.values(review.ledger).filter(t => !outdated(t)).map(t => {
+    const lately = t.verdict === 'dropped' ? null : latelyOf(t, table, today), past = isPast({ ...t, lately }), checked = t.verdict && t.check
+    // The days its check used, or the days it could have used when they weren't saved.
+    const span = checked ? { from: t.check.days?.from || shift(t.foundOn, 1), to: t.check.days?.to || shift(t.checkedOn, -1) } : null
+    // Still so, but checked before the last 28 days: the newer numbers are the ones to read.
+    const newer = checked && lately?.state === 'holds' && span.to < lately.days.from
+    return { ...t, matched: matched(t), lately, past, span, head: theoryHead(t, t.verdict === 'held' && t.check ? t.check : t, past), did: words(t).did, line: newer ? theoryLine(t, lately, lately.days) : theoryLine(t), text: theoryText(t), checkText: t.check ? theoryText(t, t.check) : '', soFar: progress(t, table, today), evidence: t.days || { ...evidenceFor(t, table), recomputed: true } }
+  })
   const texts = writings({ journal: input.journal, checkins: input.checkins, episodes: input.episodes, dayNotes: data.dayNotes, thoughts })
   const values = valuesPortrait(texts, entries, { from, to: today })
   const changed = changes(table, { today })

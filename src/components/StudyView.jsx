@@ -166,12 +166,13 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
   // Each finding is on the page once: the lead at the top, the rest in one list,
   // with the ones drawn on the map first and under the same numbers.
   const numbers = new Map((org?.links || []).map(l => [l.id, l.n]))
-  const showing = T.open.filter(t => t.id !== lead?.theory).sort((a, b) => (numbers.get(a.id) || 9) - (numbers.get(b.id) || 9)), weekAgo = shift(today, -7)
+  const showing = T.open.filter(t => t.id !== lead?.theory).sort((a, b) => (numbers.get(a.id) || 9) - (numbers.get(b.id) || 9)), weekAgo = shift(today, -7), before = T.before.filter(t => t.id !== lead?.theory)
   // Opens the finding itself, with its numbers and days, and brings it into view.
   const toFinding = (id) => {
     if (id !== lead?.theory) { setOpenFinding(id); if (showing.findIndex(t => t.id === id) > 2) setMore(true) }
     setTimeout(() => {
       const el = document.getElementById(id === lead?.theory ? 'lv-lead' : 'lv-' + id); if (!el) return
+      const fold = el.closest('.you-fold'); if (fold) fold.open = true
       const d = el.querySelector('.you-evidence'); if (d) d.open = true
       el.scrollIntoView({ block: 'start' }); el.querySelector('.lv-row, .you-evidence > summary')?.focus({ preventScroll: true })
     }, 60)
@@ -181,7 +182,7 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean), hit = (s) => words.every(w => s.toLowerCase().includes(w))
   const found = words.length ? [
     ...all.filter(p => hit(`${p.title} ${p.note || ''} ${p.words || ''}`)).map(p => ({ id: p.id, text: p.title, go: () => openPart(p.id) })),
-    ...T.open.filter(t => hit(`${t.head} ${t.text}`)).slice(0, 4).map(t => ({ id: t.id, text: t.head, kind: 'Noticed', go: () => { setSearching(false); setTimeout(() => toFinding(t.id), 60) } })),
+    ...[...T.open, ...T.before].filter(t => hit(`${t.head} ${t.text}`)).slice(0, 4).map(t => ({ id: t.id, text: t.head, kind: t.past ? 'Before' : 'Noticed', go: () => { setSearching(false); setTimeout(() => toFinding(t.id), 60) } })),
   ].slice(0, 7) : all.map(p => ({ id: p.id, text: p.title, go: () => openPart(p.id) }))
 
   // Until everything has loaded nothing is called empty.
@@ -229,9 +230,10 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
 
       <LivingMap org={shape} opened={openFinding} onArea={id => toSection(quiet.some(a => a.id === id) ? 'lv-area-quiet' : 'lv-area-' + id)} onYou={() => toSection('lv-you')} onLink={toFinding} />
 
-      {(showing.length > 0 || T.gone.length > 0) && <Section id="lv-showing" title="What keeps showing up" testid="portrait-theories">
+      {(showing.length > 0 || before.length > 0 || T.gone.length > 0) && <Section id="lv-showing" title={showing.length > 0 ? 'What keeps showing up' : 'From before'} testid="portrait-theories">
         {showing.slice(0, more ? undefined : 3).map(show)}
         {showing.length > 3 && <button type="button" className="lv-more" onClick={() => setMore(v => !v)}>{more ? 'Show fewer' : `Show ${showing.length - 3} more`}</button>}
+        {before.length > 0 && <Fold title="What showed up before" count={before.length} testid="portrait-before">{before.map(show)}</Fold>}
         {T.gone.length > 0 && <Fold title="What didn’t hold up" count={T.gone.length} testid="portrait-gone">{T.gone.map(show)}</Fold>}
       </Section>}
 
