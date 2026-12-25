@@ -109,14 +109,14 @@ for (const width of [320, 390, 430]) {
   const line = (t) => row.getByTestId('checklist-substep').filter({ hasText:t })
   await line('Take shower').getByTestId('nested-step-more').tap()
   // Today's round buttons float at the right edge: one used to take this tap.
-  const right = await page.getByTestId('nested-step-menu').getByRole('button').evaluateAll(b => Math.max(...b.map(x => x.getBoundingClientRect().right)))
-  const fab = await page.locator('.today-fab-more').evaluateAll(b => Math.min(9999, ...b.map(x => x.getBoundingClientRect().left)))
-  if (process.env.SHOT_DIR && width === 320) await page.screenshot({ path:`${process.env.SHOT_DIR}/line320.png` })
+  ok('the round buttons step aside', !(await page.locator('.today-fab-more').isVisible()) && !(await page.locator('.today-fab').isVisible()))
+  const sizes = await page.getByTestId('nested-step-menu').getByRole('button').evaluateAll(b => b.map(x => { const r = x.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)] }))
+  ok('the choices are all one size, one line each', sizes.length === 3 && sizes.every(([w, h]) => w === sizes[0][0] && h <= 46 && h >= 44), JSON.stringify(sizes))
+  if (process.env.SHOT_DIR) { await page.waitForTimeout(700); await page.screenshot({ path:`${process.env.SHOT_DIR}/line${width}.png` }) }
   const wide = await row.getByTestId('checklist').evaluate(e => Math.max(...[...e.querySelectorAll('*')].map(x => x.getBoundingClientRect().right)))
   const covered = await row.getByTestId('checklist-step').evaluateAll(els => els.some(e => { const [, words, next] = e.children; const r = document.createRange(); r.selectNodeContents(words); const a = r.getBoundingClientRect(), b = next.getBoundingClientRect(); return a.right > b.left + 1 && a.bottom > b.top && b.bottom > a.top }))
   ok('no step’s words sit under its buttons', !covered)
   ok('the steps fit the screen', wide <= width, `${wide}`)
-  ok('the choices keep clear of the round buttons', right <= fab, `${right} vs ${fab}`)
   await page.getByRole('button', { name:'Remove', exact:true }).tap()
   await line('Take shower').waitFor({ state:'detached' })
   // Another copy of the task has its own Make bed: that must not take its place.
