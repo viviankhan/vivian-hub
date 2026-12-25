@@ -885,6 +885,10 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
   /* Bottom padding must clear the fixed bottom bar — keep it in the shorthand
      so it doesn't reset the mobile-shell clearance set above. */
   .content { padding: 16px 14px calc(84px + env(safe-area-inset-bottom)); }
+  /* On a very short day the fixed layers handle can cover a task tick, with
+     no scrolling available to uncover it. Keep a little clear scroll room
+     below the day only when there are ticks; never move or restyle the bar. */
+  .content:has(.today-root.has-rail [data-testid="task-check"]) { min-height: calc(100dvh + 64px); }
   .header { padding: max(14px, env(safe-area-inset-top)) 14px 0; }
   .header-title { font-size: clamp(24px, 8vw, 32px); }
   .nav-btn { padding: 11px 13px; font-size: 10px; letter-spacing: 1px; }

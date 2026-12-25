@@ -7,6 +7,7 @@ const EDIT_LOG = [
     date: '2026-12-25',
     summary: 'Your profile works out how you’d like to see it',
     changes: [
+      'On a short day, you can scroll past the layers handle to reach a task tick. The sidebar itself stays exactly as it was.',
       'Flick the new task sheet down, fast, to close it like ✕ does. A slow drag or a scroll won’t. If you’ve filled anything in, Bloom asks before closing.',
       'The layers sidebar on the right is back exactly how it was.',
       'A dose you can’t take has its own answer now. The medication card has “Can’t take it” beside Taken, Not yet and Skipped, and you can say why if you want: “Not with me” or “Other”. It isn’t counted as taken or skipped, it stays on its day, and Bloom stops asking about it.',
