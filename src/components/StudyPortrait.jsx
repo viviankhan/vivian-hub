@@ -17,18 +17,12 @@ import { emotionMeta } from '../lib/wellness.js'
 import { fmtHours } from '../lib/insights.js'
 import { RULES, TURN, putAway } from '../lib/scientist.js'
 import { LastDays } from './YouLandscape.jsx'
-import { BothSides } from './LivingInsights.jsx'
+import { BothSides, dates } from './LivingInsights.jsx'
 
 const day = (at) => new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const key = (k) => day(k + 'T12:00:00')
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
 const pct = (v) => `${Math.round(v * 100)}%`
-// "Nov 28, 30 · Dec 2, 5": the month once, then its days.
-const dates = (ks) => {
-  const by = new Map()
-  for (const k of [...ks].sort()) { const [m, d] = key(k).split(' '); by.set(m, [...(by.get(m) || []), d]) }
-  return [...by].map(([m, ds]) => `${m} ${ds.join(', ')}`).join(' · ') || 'none'
-}
 
 export function Fold({ title, count, testid, children }) {
   return <details className="you-fold" data-testid={testid}><summary><span>{title}</span>{count != null && <small>{count}</small>}</summary><div className="you-fold-in">{children}</div></details>

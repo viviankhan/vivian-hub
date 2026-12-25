@@ -1,6 +1,6 @@
 // The living map: every mark comes from a record, and nothing is drawn without one. Made-up days.
 import assert from 'node:assert/strict'
-import { AREAS, SPAN, areaOf, cellsOf, layout, organism, sidesOf, resting } from '../src/lib/organism.js'
+import { AREAS, SPAN, areaOf, cellsOf, layout, organism, sidesOf, resting, pack } from '../src/lib/organism.js'
 const key = (i) => { const d = new Date(2026, 11, 20 - i, 12); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 const table = Array.from({ length:60 }, (_, k) => { const i = 59 - k, off = [3, 4, 10].includes(i); return { date:key(i), mood:off ? null : 3 + (i % 3) * .5, bed:off ? null : 1300, phone:off ? null : 120, done:off ? null : 1 + (i % 4) } })
 const th = (o) => ({ id:'t', driver:'bed', outcome:'mood', verdict:null, head:'x', evidence:{ withDates:[key(1), key(2)], withoutDates:[key(5), key(6)] }, ...o })
@@ -61,5 +61,33 @@ assert.ok(rest.lobes.every(l => !l.dots.length && !l.edge.length && !l.fill) && 
   // Stops that don't say which days they were heard from: a night is both its days, a longer one only its first.
   const stop = (a, b, name = 'Home') => organism({ table, stops:[{ name, start:new Date(a).getTime(), end:b && new Date(b).getTime() }] }).areas.find(x => x.id === 'people').recorded
   assert.deepEqual([stop('2026-12-10T22:00', '2026-12-11T06:00'), stop('2026-12-10T22:00', '2026-12-11T00:00'), stop('2026-12-05T22:00', '2026-12-11T06:00'), stop('2026-12-05T22:00', null)], [2, 1, 1, 1])
+}
+// ── Dense days and lines keep clear of each other ─────────────
+{
+  // 50 days at the same value: every dot in the row, none on another.
+  for (const at of [0, .5, 1]) for (const n of [1, 5, 50, 120]) {
+    const { dots, rows } = pack(Array(n).fill(at))
+    assert.equal(new Set(dots.map(d => `${d.x},${d.row}`)).size, n, `${n} days at ${at} are ${n} dots`)
+    assert.ok(dots.every(d => d.x >= 0 && d.x <= 1 && d.row < rows && Math.abs(d.x - at) < .125), 'inside the row, and nearer their own rating than the next')
+  }
+  // Every rating at once, with halves between them.
+  const mixed = pack(Array.from({ length:90 }, (_, i) => (i % 9) / 8)); assert.equal(new Set(mixed.dots.map(d => `${d.x},${d.row}`)).size, 90)
+
+  // Every set of up to three lines, on every width, with four parts and five.
+  const cells = Array.from({ length:28 }, (_, i) => ({ date:'d' + i, level:.8 })), all = AREAS.map(a => ({ ...a, cells, recorded:28 }))
+  const at = (ps, w, five = true) => layout({ areas:five ? all : all.filter(a => a.id !== 'love'), links:ps.map(([from, to], i) => ({ id:i, from, to, days:40, n:i + 1 })) }, w)
+  const sets = (ids) => { const p = ids.flatMap((a, i) => ids.slice(i + 1).map(b => [a, b])), out = []; p.forEach((x, i) => { out.push([x]); p.slice(i + 1).forEach((y, j) => { out.push([x, y]); p.slice(i + j + 2).forEach(z => out.push([x, y, z])) }) }); return out }
+  for (const w of [288, 358, 398]) for (const five of [true, false]) for (const set of sets(all.filter(a => five || a.id !== 'love').map(a => a.id))) {
+    const m = at(set, w, five), half = m.tap ? 22 : 11, ks = m.strands.map(s => s.knot), what = `${w} ${five ? 5 : 4} ${set.join(' ')} ${m.tap ? 'to tap' : 'marks'}`
+    assert.equal(ks.length, set.length)
+    for (const [i, k] of ks.entries()) {
+      for (const o of ks.slice(i + 1)) assert.ok(Math.max(Math.abs(k[0] - o[0]), Math.abs(k[1] - o[1])) >= half * 2, `two numbers overlap: ${what}`)
+      for (const l of m.lobes) assert.ok(Math.abs(k[0] - l.c[0]) >= half + 44 || Math.abs(k[1] - l.c[1]) >= half + (l.lines.length > 1 ? 32 : 23), `a number is on ${l.id}’s label: ${what}`)
+      assert.ok(Math.hypot(Math.max(0, Math.abs(k[0] - m.you[0]) - half), Math.max(0, Math.abs(k[1] - m.you[1]) - half)) >= 23, `a number is on You: ${what}`)
+    }
+  }
+  const three = [['body', 'do'], ['body', 'love'], ['body', 'rhythms']]
+  assert.deepEqual([288, 358, 398].map(w => at(three, w).tap), [true, true, true], 'three lines from one part have room to be tapped at every width')
+  assert.deepEqual([288, 358].map(w => at([['do', 'love']], w).tap), [false, true], 'these two are too close on the narrowest, so the number is a mark')
 }
 console.log('The living map: gaps, lines, layout and pictures all passed')

@@ -135,15 +135,52 @@ export function layout(org, width) {
     }
   })
   const at = Object.fromEntries(lobes.map(l => [l.id, l]))
+  // The words in each lobe, which nothing else may cover.
+  const label = (l) => ({ c: l.c, w: 46, h: l.lines?.length > 1 ? 34 : 25 })
+  const over = (p, b, by) => Math.min(b.w + by - Math.abs(p[0] - b.c[0]), b.h + by - Math.abs(p[1] - b.c[1]))   // above 0 is on it
+  const far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1])
   const strands = org.links.map(l => {
-    const a = at[l.from].c, b = at[l.to].c, dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy), u = [dx / len, dy / len]
-    const p = around(a, R * 0.86, Math.atan2(dy, dx)), q = around(b, R * 0.86, Math.atan2(-dy, -dx))
-    // Bend around "You" rather than through it: a strand is between two parts, not from you.
-    const t = Math.max(0, Math.min(1, ((you[0] - a[0]) * u[0] + (you[1] - a[1]) * u[1]) / len)), near = [a[0] + dx * t, a[1] + dy * t]
-    const room = Math.hypot(near[0] - you[0], near[1] - you[1]), side = ((you[0] - a[0]) * -u[1] + (you[1] - a[1]) * u[0]) > 0 ? -1 : 1
-    const push = side * (room < 40 ? (40 - room) * 2 + 4 : 6), m = [(p[0] + q[0]) / 2 - u[1] * push, (p[1] + q[1]) / 2 + u[0] * push]
-    return { ...l, d: `M${pt(p)}Q${pt(m)} ${pt(q)}`, w: f1(2.5 + Math.min(1, l.days / 60) * 4), knot: [(p[0] + 2 * m[0] + q[0]) / 4, (p[1] + 2 * m[1] + q[1]) / 4] }
+    const a = at[l.from].c, b = at[l.to].c, turn = Math.atan2(b[1] - a[1], b[0] - a[0]), u = [Math.cos(turn), Math.sin(turn)]
+    const w = 2.5 + Math.min(1, l.days / 60) * 4
+    // Of the ways it could bend, the straightest that is clear of "You", of every
+    // label, and of the parts it isn't about: it is between two parts, not from you.
+    const others = lobes.filter(x => x.id !== l.from && x.id !== l.to)
+    const ways = []
+    for (const lean of [0, -0.45, 0.45]) for (const reach of [0, -0.45, 0.45]) for (let push = -120; push <= 120; push += 5) {
+      // Where it leaves one part and meets the other can shift a little round the edge.
+      const p = around(a, R * 0.86, turn + lean), q = around(b, R * 0.86, turn + Math.PI + reach)
+      const m = [(p[0] + q[0]) / 2 - u[1] * push, (p[1] + q[1]) / 2 + u[0] * push]
+      const line = Array.from({ length: 25 }, (_, i) => { const t = i / 24, k = 1 - t; return [0, 1].map(d => k * k * p[d] + 2 * k * t * m[d] + t * t * q[d]) })
+      const hits = line.reduce((sum, x) => sum + 30 * Math.max(0, 27 + w / 2 - far(x, you))
+        + lobes.reduce((z, o) => z + 30 * Math.max(0, over(x, label(o), w / 2 + 2)), 0) + others.reduce((z, o) => z + 6 * Math.max(0, o.base + 4 - far(x, o.c)), 0), 0)
+      ways.push({ cost: Math.abs(push) * 0.2 + (lean ? 4 : 0) + (reach ? 4 : 0) + hits, hits, line, d: `M${pt(p)}Q${pt(m)} ${pt(q)}` })
+    }
+    ways.sort((x, y) => x.cost - y.cost)
+    // Any other bend that is as clear may be used, if it leaves room for the number.
+    return { ...l, w: f1(w), ways: ways.filter(x => x.hits <= ways[0].hits + 1).slice(0, 24) }
   })
+  // Each line's number goes where nothing is under it, as near the middle as it
+  // can. `half` is half the room it needs, to be tapped (22) or only read (12).
+  const place = (half, clear) => {
+    const spots = strands.map(s => s.ways.flatMap(way => way.line.map((p, i) => ({ p, way, off: Math.abs(i - 12) + way.cost - s.ways[0].cost }))).filter(({ p }) =>
+      Math.hypot(Math.max(0, Math.abs(p[0] - you[0]) - half), Math.max(0, Math.abs(p[1] - you[1]) - half)) >= 24
+      && lobes.every(l => over(p, label(l), half) <= 0 && far(p, l.c) >= clear)).sort((x, y) => x.off - y.off))
+    let best = null
+    const pick = (i, taken, off) => {
+      if (best && off >= best.off) return
+      if (i === strands.length) { best = { off, at: taken }; return }
+      for (const s of spots[i]) {
+        if (best && off + s.off >= best.off) return
+        if (taken.every(k => Math.max(Math.abs(k.p[0] - s.p[0]), Math.abs(k.p[1] - s.p[1])) >= half * 2)) pick(i + 1, [...taken, s], off + s.off)
+      }
+    }
+    pick(0, [], 0)
+    return best?.at
+  }
+  // Too little room for every number to be tapped: they are marks, and the map
+  // has a list of its lines under it instead.
+  const tap = place(22, R), marks = tap || place(12, 0) || strands.map(s => ({ p: s.ways[0].line[12], way: s.ways[0] }))
+  strands.forEach((s, i) => { s.knot = marks[i].p; s.d = marks[i].way.d; delete s.ways })
   // The skin: the outermost line around the lobes at three depths.
   // Tissue also runs in to You, so it stays one body.
   const ties = lobes.flatMap(l => [.3, .62].map(k => ({ c: [you[0] + (l.c[0] - you[0]) * k, you[1] + (l.c[1] - you[1]) * k], r: R * .5 }))).concat({ c: you, r: R * .55 })
@@ -155,7 +192,7 @@ export function layout(org, width) {
     while (r > 20 && field(mid[0] + Math.cos(a) * r, mid[1] + Math.sin(a) * r) < level) r -= 2
     return [Math.max(-13, Math.min(w + 13, mid[0] + Math.cos(a) * r)), mid[1] + Math.sin(a) * r]
   }), true))
-  return { width: w, height, R, you, lobes, strands, skin }
+  return { width: w, height, R, you, lobes, strands, tap: !!tap, skin }
 }
 // The values behind a small picture: one cell a day, null when nothing was recorded.
 export function cellsOf(table, key, days = 35) {
@@ -171,4 +208,24 @@ export function sidesOf(t, table, d = t.evidence) {
   const rated = ['mood', 'energy', 'body'].includes(t.outcome), lo = rated ? 1 : Math.min(...all), hi = rated ? 5 : Math.max(...all)
   const place = (list) => list.map(x => ({ ...x, odd: odd.has(x.date), at: hi > lo ? (x.v - lo) / (hi - lo) : 0.5 })), avg = (l) => l.reduce((s, x) => s + x.v, 0) / l.length
   return { lo, hi, mean: [avg(a), avg(b)], with: place(a), without: place(b), withAvg: hi > lo ? (avg(a) - lo) / (hi - lo) : .5, withoutAvg: hi > lo ? (avg(b) - lo) / (hi - lo) : .5 }
+}
+
+// Where each day's dot goes in one row of a picture: as near its value as it
+// fits, days with about the same value in one block. `at` is 0..1. A dot is never dropped, never
+// lands on another, and never leaves the row: the pile only gets taller.
+// → { dots: [{ x: 0..1, row }], rows, wide }, in the order given. `wide` when a
+//   block is more than one dot across, so the picture can say what that means.
+export const DOT_COLUMNS = 37   // 9 to each point of a 1 to 5 rating, so two whole ratings can't mix
+export function pack(ats) {
+  const taken = new Set(), end = DOT_COLUMNS - 1, homes = ats.map(at => Math.round(Math.max(0, Math.min(1, at)) * end)), same = new Map()
+  for (const h of homes) same.set(h, (same.get(h) || 0) + 1)
+  const dots = homes.map(home => {
+    // Its block: a column for every six days, nearest first, at most four away.
+    const cols = [0, -1, 1, -2, 2, -3, 3, -4, 4].map(d => home + d).filter(c => c >= 0 && c <= end).slice(0, Math.ceil(same.get(home) / 6))
+    let best = null
+    for (const col of cols) { let row = 0; while (taken.has(`${col},${row}`)) row++; if (!best || row < best.row) best = { col, row } }
+    taken.add(`${best.col},${best.row}`)
+    return { x: best.col / end, row: best.row }
+  })
+  return { dots, rows: Math.max(0, ...dots.map(d => d.row + 1)), wide: [...same.values()].some(n => n > 6) }
 }
