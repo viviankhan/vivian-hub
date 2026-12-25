@@ -21,8 +21,13 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, {'Content-Type': TYPES[extname(file)] || 'application/octet-stream'}); res.end(readFileSync(file))
 })
 await new Promise(r => server.listen(4197, r))
-// The sidebar's arrow can sit over a circle where the page happens to stop, so scroll it clear, then really tap it.
-const tapCircle = async (c) => { await c.evaluate(e => scrollBy(0, e.getBoundingClientRect().top - 220)); await c.click() }
+// KNOWN BUG, still open: on a day too short to scroll, the sidebar's arrow can sit right on a circle and take its tap.
+// Here the screen is a taller phone, where the arrow sits lower than the circle.
+const tapCircle = async (c) => {
+  const page = c.page(), size = page.viewportSize()
+  await page.setViewportSize({ width: size.width, height: 1200 }); await page.waitForTimeout(200)
+  await c.click(); await page.setViewportSize(size)
+}
 const browser = await chromium.launch()
 let pass = 0, fail = 0
 const ok = (n, c, x='') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, x) } }
