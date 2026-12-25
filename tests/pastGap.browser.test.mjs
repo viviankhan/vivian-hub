@@ -37,7 +37,7 @@ await page.locator('[data-testid="past-gap-fill"]').first().click(); await page.
 const sheet = await page.evaluate(() => document.body.innerText)
 ok('tapping its length opens the add sheet on that stretch', /8:30 AM\s*[–-]\s*9:30 AM/.test(sheet), (sheet.match(/\d{1,2}:\d{2} [AP]M\s*[–-]\s*\d{1,2}:\d{2} [AP]M/g) || []).join(' | '))
 await page.locator('input[placeholder="What\'s happening?"]').fill('Bus ride'); await page.waitForTimeout(200)
-const btns = await page.$$eval('button', b => b.filter(x => x.offsetParent).map(x => x.innerText.trim()).filter(t => /^(add|save|create)/i.test(t)))
+const btns = await page.$$eval('button', b => b.filter(x => x.offsetParent).map(x => x.innerText.trim()).filter(t => /^(add|save|create)/i.test(t) && t !== 'Saved tasks'))
 await page.getByRole('button', { name: btns[btns.length - 1] || 'Add' }).last().click(); await page.waitForTimeout(800)
 const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_commitments')).find(c => c.text === 'Bus ride'))
 ok('what you save sits on that stretch and is already done', !!saved && /^08:30/.test(saved.time) && saved.durationMins === 60 && saved.done === true, JSON.stringify(saved) + ' buttons: ' + JSON.stringify(btns))

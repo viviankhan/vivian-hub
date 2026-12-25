@@ -138,7 +138,7 @@ await edit('Laundry')
 await editor.getByRole('button', {name:'More actions',exact:true}).click(); await editor.getByText('Remove from saved tasks',{exact:true}).click(); await page.waitForTimeout(300)
 ok('Remove takes it off the saved list', !(await saved()).some(t => t.text === 'Laundry') && !(await names()).includes('Laundry'))
 await page.locator('[data-testid="saved-row"]', { hasText: 'Run flow' }).click(); await page.waitForTimeout(200)
-await page.getByText(/no start time/).click(); await page.getByRole('button', { name: 'Start now', exact: true }).click();
+await page.getByText(/no start time/).click(); await page.locator('.task-clock-action', { hasText: 'Start now' }).click();
 await page.getByRole('button', {name:'Add to today',exact:true}).click(); await page.waitForTimeout(500)
 const placed = (await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_commitments')))).filter(c => c.text === 'Run flow')
 ok('a filed saved task still goes onto the day', placed.length === 2 && placed.some(c => /^11:00/.test(c.time)), JSON.stringify(placed))
