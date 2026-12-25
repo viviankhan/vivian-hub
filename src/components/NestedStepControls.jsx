@@ -32,11 +32,13 @@ export function StepScope({ heading, onPick, onCancel }) {
 }
 
 // `ask`: on a repeating task, which days it is for. onAdd(text, scope).
-export function NestedStepEntry({ label, onAdd, ask = false, variant = 'timeline' }) {
+// `onDraft`: told what is typed so far, for a screen that may close first.
+export function NestedStepEntry({ label, onAdd, ask = false, variant = 'timeline', onDraft = null }) {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState('')
   const [when, setWhen] = useState(false)
-  const close = () => { setOpen(false); setDraft(''); setWhen(false) }
+  const type = (v) => { setDraft(v); onDraft?.(v) }
+  const close = () => { setOpen(false); type(''); setWhen(false) }
   if (!open) return <button type="button" data-testid={variant === 'editor' ? 'editor-nested-add' : 'timeline-nested-add'} className={`nested-step-add nested-step-add--${variant}`}
     aria-label={`Add nested step to ${label}`} title="Add nested step"
     onClick={e => { e.stopPropagation(); setOpen(true) }}
@@ -48,7 +50,7 @@ export function NestedStepEntry({ label, onAdd, ask = false, variant = 'timeline
     e.preventDefault(); const t = draft.trim(); if (!t) return
     if (ask) setWhen(true); else { onAdd(t); close() }
   }}>
-    <input autoFocus value={draft} onChange={e => setDraft(e.target.value)} aria-label={`New nested step for ${label}`}
+    <input autoFocus value={draft} onChange={e => type(e.target.value)} aria-label={`New nested step for ${label}`}
       placeholder="New nested step" />
     <button type="submit" disabled={!draft.trim()} >Add</button>
     <button type="button" onClick={close} aria-label="Cancel adding step">✕</button>

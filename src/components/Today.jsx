@@ -1583,7 +1583,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function Today({ editSteps = null, moveStepTick = () => {}, offers = [], arrangedAt = () => 0, workDaysOff = {}, workOffAsk = null, putWorkBack, workUnsure = () => {}, addVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{},hosts:{},savedHosts:{},hostStarts:{},inactive:{}}), containerPartRows, saveContainerParts, events = [], locationSlot = null, onLogFood = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, lateFacts = null, todos, weekState, syncToggle, clearCompletion, pushUndo, commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
+export default function Today({ editSteps = null, moveStepTick = () => {}, offers = [], arrangedAt = () => 0, workDaysOff = {}, workOffAsk = null, putWorkBack, workUnsure = () => {}, addVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{},hosts:{},savedHosts:{},hostStarts:{},inactive:{}}), containerPartRows, saveContainerParts, events = [], locationSlot = null, onLogFood = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, lateFacts = null, todos, weekState, syncToggle, clearCompletion, pushUndo, asOneUndo = run => run(), commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlLog = [], wlEmotions, persistWlEmotions, onOpenWellness,
   wlRules, wlAbsence = null, onResolveAbsence,
   jumpTo = null, onJumpConsumed }) {
@@ -1686,6 +1686,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
   const [editingRoutine, setEditingRoutine] = useState(null)  // routine group being renamed/recolored
   const [shiftPlan,   setShiftPlan]   = useState(null)  // {pivot, rest, selected} — "start now" push chooser
   const [focusTask,   setFocusTask]   = useState(null)  // task shown in full-screen Focus mode
+  const [focusNext,   setFocusNext]   = useState(null)  // id of a task whose editor asked for Focus mode
   // Opening Bloom with ?now=1 (a Shortcut or a home-screen link) opens Focus
   // Now on the task Do this now points to.
   const [doNowOpen,   setDoNowOpen]   = useState(() => { try { return new URLSearchParams(window.location.search).get('now') === '1' } catch { return false } })
@@ -4865,6 +4866,27 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
   const dayRowOf = (id) => tasksWithStatus.find(t => t.id === id && !t._slot && t._mins != null) || null
   // Taken off this day: its time comes free (see closeGapAfter).
   const closeGapFor = (id) => { const row = dayRowOf(id); if (row) closeGapAfter(row, row._dur || 0) }
+  // Take a task off this day and close the gap it leaves, as one change: one
+  // Undo puts back the task and everything that moved up after it.
+  const removeAndClose = (id, remove) => asOneUndo(() => { remove(); closeGapFor(id) })
+  // End a series the day before `date`: that day and every later one drop off,
+  // past days stay in the history. (endDate is inclusive.)
+  const endSeriesFrom = (id, date) => {
+    // updateRecurringTask rebuilds the whole DB row from what it's given, so
+    // pass the full template (not just the changed field) or the other columns
+    // get wiped.
+    const tmpl = (recurringTasks || []).find(t => t.id === id)
+    if (!tmpl || !updateRecurringTask) return false
+    updateRecurringTask(tmpl.id, { ...tmpl, endDate: addDays(date, -1) })
+    pushUndo?.(`deleted “${stripTimePrefix(tmpl.label || tmpl.text || '') || 'task'}” from this day on`, () => updateRecurringTask(tmpl.id, tmpl))
+    return true
+  }
+  // Delete a series on every day.
+  const deleteSeries = (id) => {
+    const tmpl = (recurringTasks || []).find(t => t.id === id)
+    deleteRecurringTask(id)
+    if (tmpl && addRecurringTask) pushUndo?.(`deleted “${stripTimePrefix(tmpl.label || tmpl.text || '') || 'task'}” on every day`, () => addRecurringTask(tmpl))
+  }
   // You started a task at a different time from its card (the bus got in
   // early, so the walk began at 9:05, not 9:10). It now starts when you
   // started it and runs its own length. Started late, everything after it
@@ -4911,6 +4933,19 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
     }
     setFocusTask(task)
   }
+  // Focus Now in a task's editor opens this same screen. It waits for the
+  // editor to close, and for an answer if saving an edited time asked about
+  // the tasks after it, so it opens on the task as it is now.
+  const focusableNow = (id) => {
+    const t = isToday ? renderTasks.find(x => x.id === id && x._status === 'current' && x._mins != null) : null
+    return t && !effectiveDone(t) && !(t.openEndedTimer && t.openEndedTimer.endAt == null) ? t : null
+  }
+  useEffect(() => {
+    if (!focusNext || editing || shiftPlan) return
+    setFocusNext(null)
+    const task = focusableNow(focusNext)
+    if (task) openFocus(task)
+  }, [focusNext, editing, shiftPlan])   // eslint-disable-line react-hooks/exhaustive-deps
 
   // After a manual window edit is saved, preview the same optional shift for
   // ordinary tasks, inside tasks, containers and recurring occurrences.
@@ -5612,8 +5647,11 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
   // to Commitments as an unscheduled item (keeps everything else).
   const handleUnschedule = (task) => {
     if (task.isCommitment && updateCommitment) {
-      updateCommitment(task.id, { date: null, time: null })
-      closeGapFor(task.id)
+      const c = (commitments || []).find(x => x.id === task.id)
+      removeAndClose(task.id, () => {
+        updateCommitment(task.id, { date: null, time: null })
+        if (c) pushUndo?.(`unscheduled “${c.text || 'task'}”`, () => updateCommitment(c.id, { date: c.date, time: c.time }))
+      })
     }
   }
   // Preserve the explicit start for this occurrence, not just the series or
@@ -5644,24 +5682,27 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
     if (commitment.date === dateKey) maybePromptShift(id, hhmmToMins(commitment.time), { newDuration:commitment.durationMins })
   }
   const handleDelete = (task, reason) => {
-    if (task.isCommitment && deleteCommitment) {
-      // Commitment — remove from commitments array (syncs to Week, Calendar, Commitments tabs)
-      deleteCommitment(task.id)
-    } else if (task.isRecurring && skipRecurringOccurrence) {
-      // Recurring instance — skip just this occurrence (synced → hidden on
-      // Today, Week and Calendar everywhere).
-      skipRecurringOccurrence(task.id, dateKey)
-    } else {
-      // Legacy local custom task — add to local deleted list for today only
-      const next=[...deleted,task.id]
-      setDeleted(next)
-      localStorage.setItem('vivian_deleted_'+dateKey, JSON.stringify(next))
-    }
+    // What came after it moves up into the time it leaves (if it wasn't pinned).
+    removeAndClose(task.id, () => {
+      if (task.isCommitment && deleteCommitment) {
+        // Commitment — remove from commitments array (syncs to Week, Calendar, Commitments tabs)
+        deleteCommitment(task.id)
+      } else if (task.isRecurring && skipRecurringOccurrence) {
+        // Recurring instance — skip just this occurrence (synced → hidden on
+        // Today, Week and Calendar everywhere).
+        skipRecurringOccurrence(task.id, dateKey)
+      } else {
+        // Legacy local custom task — add to local deleted list for today only
+        const next=[...deleted,task.id]
+        setDeleted(next)
+        localStorage.setItem('vivian_deleted_'+dateKey, JSON.stringify(next))
+        pushUndo?.(`deleted “${task.title || task.text || 'task'}”`, () => {
+          setDeleted(deleted)
+          localStorage.setItem('vivian_deleted_'+dateKey, JSON.stringify(deleted))
+        })
+      }
+    })
     if (appendLog&&reason) appendLog({date:dateKey,dateLabel:dayLabel(dateKey),label:`${task.isRecurring?'Skipped':'Deleted'}: ${task.label||task.text} — ${reason}`,tag:'deleted',ts:new Date().toISOString()})
-    // What came after it moves up into the time it leaves (if it wasn't
-    // pinned). After the delete, so the first Undo puts the moves back and the
-    // next brings the task back.
-    closeGapFor(task.id)
   }
   // Delete the whole recurring series (every occurrence, all days).
   // A part has no series of its own: deleting it for good takes it out of its block.
@@ -5673,7 +5714,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
   }
   const handleDeleteSeries = (task) => {
     if (task.isPart) { removePart(task); return }
-    if (task.isRecurring && deleteRecurringTask) { deleteRecurringTask(task.id); closeGapFor(task.id) }
+    if (task.isRecurring && deleteRecurringTask) removeAndClose(task.id, () => deleteSeries(task.id))
   }
   // Delete this occurrence and every future one — cap the template's end date at
   // the day before this occurrence, so today and everything after it drop off
@@ -5681,16 +5722,9 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
   const handleDeleteFuture = (task) => {
     if (task.isPart) { removePart(task); return }
     if (!task.isRecurring || !updateRecurringTask) return
-    // updateRecurringTask rebuilds the whole DB row from what it's given, so we
-    // must pass the full template (not just the changed field) or the other
-    // columns get wiped. Spread the existing enriched template + new endDate.
-    const tmpl = (recurringTasks || []).find(t => t.id === (task.recurringId || task.id))
-    if (!tmpl) return
-    const x = new Date(dateKey + 'T12:00:00')
-    x.setDate(x.getDate() - 1)
-    const endDate = `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`
-    updateRecurringTask(tmpl.id, { ...tmpl, endDate })
-    closeGapFor(task.id)
+    let ended = false
+    removeAndClose(task.id, () => { ended = endSeriesFrom(task.recurringId || task.id, dateKey) })
+    if (!ended) return
     if (appendLog) appendLog({ date:dateKey, dateLabel:dayLabel(dateKey), label:`Ended recurring: ${task.label||task.text} — this day onward`, tag:'deleted', ts:new Date().toISOString() })
   }
   const handleReschedule = async (task, { date, time, durationMins }) => {
@@ -6513,11 +6547,12 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
         onRemoveNested={(sid, cid)=>removeNestedStep(editing, sid, cid, editing.date || dateKey)}
         onSaveNested={draft=>saveEditorNested(editing,editing.date || dateKey,draft)} categories={categories} routines={routines} clashCheck={clashNoteFor} onSave={handleSaveEdit}
         onSaveRecurring={addRecurringTask}
-        onDelete={savedHosts[editing.id] ? null : c=>{ deleteCommitment&&deleteCommitment(c.id); if (c.date === dateKey) closeGapFor(c.id) }}
+        onDelete={savedHosts[editing.id] ? null : c=>{ if (!deleteCommitment) return; if (c.date === dateKey) removeAndClose(c.id, ()=>deleteCommitment(c.id)); else deleteCommitment(c.id) }}
         onDuplicate={c=>addCommitment&&addCommitment({ ...c, id:'c-'+Date.now(), text:(c.text||'')+' (copy)', done:false, createdAt:new Date().toISOString() })}
         onMoveToThoughts={savedHosts[editing.id] ? null : c=>moveCommitmentToThoughts&&moveCommitmentToThoughts(c)}
         onSaveToSaved={addTaskTemplate ? (c=>saveTaskToSaved(taskTemplates, addTaskTemplate, c)) : null}
         onMarkDone={!editing.date && !editing.done ? (() => inboxActions().done?.(editing)) : null}
+        onFocus={focusableNow(editing.id) ? ()=>setFocusNext(editing.id) : null}
         onNotDone={notDoneRowFor(editing.id, editing.date) ? (()=>{ const r = notDoneRowFor(editing.id, editing.date); markNotDone(r, !markedNotDone(r)) }) : null}
         notDoneOn={notDoneOn(notDoneRowFor(editing.id, editing.date))}
         onClose={()=>{ if (componentPending.current) return; endComponentPick(); setEditing(null);setEditTimeOpen(false) }} title="Edit task"/>}
@@ -6601,20 +6636,13 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
             maybePromptShift(pivotId, next, { newDuration:t.durationMins })
           }
         }}
-        onDeleteOccurrence={(savedHosts[editingRec.id] || containerRecipes?.[editingRec.id]) ? null : date=>{ skipRecurringOccurrence&&skipRecurringOccurrence(editingRec.id, date); if (date === dateKey) closeGapFor(editingRec.id); setEditingRec(null); setEditingRecDate(null) }}
+        onDeleteOccurrence={(savedHosts[editingRec.id] || containerRecipes?.[editingRec.id]) ? null : date=>{ const skip = ()=>skipRecurringOccurrence&&skipRecurringOccurrence(editingRec.id, date); if (date === dateKey) removeAndClose(editingRec.id, skip); else skip(); setEditingRec(null); setEditingRecDate(null) }}
         onDeleteFuture={(savedHosts[editingRec.id] || containerRecipes?.[editingRec.id]) ? null : date=>{
-          // End the series the day before this occurrence — today onward drops
-          // off, past days stay in history. (endDate is inclusive.)
-          const tmpl=(recurringTasks||[]).find(t=>t.id===editingRec.id)
-          if (tmpl && updateRecurringTask) {
-            const x=new Date(date+'T12:00:00'); x.setDate(x.getDate()-1)
-            const endDate=`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`
-            updateRecurringTask(tmpl.id, { ...tmpl, endDate })
-          }
-          if (date === dateKey) closeGapFor(editingRec.id)
+          const end = ()=>endSeriesFrom(editingRec.id, date)
+          if (date === dateKey) removeAndClose(editingRec.id, end); else end()
           setEditingRec(null); setEditingRecDate(null)
         }}
-        onDelete={(savedHosts[editingRec.id] || containerRecipes?.[editingRec.id]) ? null : t=>{ deleteRecurringTask&&deleteRecurringTask(t.id); setEditingRec(null); setEditingRecDate(null) }}
+        onDelete={(savedHosts[editingRec.id] || containerRecipes?.[editingRec.id]) ? null : t=>{ if (deleteRecurringTask) deleteSeries(t.id); setEditingRec(null); setEditingRecDate(null) }}
         onClose={()=>{ if (componentPending.current) return; endComponentPick(); setEditingRec(null); setEditingRecDate(null); setEditTimeOpen(false) }} title="Edit recurring task"/>}
       {editingRoutine&&<RoutineEditor routine={editingRoutine}
         startMins={routineStartOnDay(editingRoutine.id)} onMoveStart={mins=>moveRoutineStart(editingRoutine.id, mins)}

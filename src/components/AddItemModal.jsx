@@ -13,7 +13,6 @@ import TimeField from './TimeField.jsx'
 import { TaskTimeFields } from './TaskSchedule.jsx'
 import { currentOpenTimer, finishOpenTimer, newOpenTimer } from '../lib/openEndedTask.js'
 import MiniCalendar from './MiniCalendar.jsx'
-import FocusMode from './FocusMode.jsx'
 import { nowProgress, taskProgress, splitTimePrefix, detachedOccurrenceId } from '../lib/occurrences.js'
 import { Icon, InlineIcon } from './IconPicker.jsx'
 import { venueFromNotes } from '../lib/assistantDetails.js'
@@ -341,7 +340,7 @@ const SaveIcon = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="no
 const TrashIcon2 = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 7h15M9 7V5.2A1.2 1.2 0 0 1 10.2 4h3.6A1.2 1.2 0 0 1 15 5.2V7M6.5 7l1 12.5h9L17.5 7"/></svg>)
 const TargetIcon = () => (<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>)
 
-function AddItemSheet({ savedList = {}, savedTemplate = null, onSaveTemplate = null, templateFolders = [], newTemplate = false, requireDate = false, onPutBack = null, saveLabel = null, hidden = false, components = null, componentOnly = false, protectLayout = false, saveBusy = false, openTime = false, nestedSteps = {}, onSaveNested = null, onToggleNested = null, onRemoveNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetIcon = null, presetColor = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onMarkDone = null, notDoneOn = false, clashCheck = null, onClose, title = 'Add to calendar' }) {
+function AddItemSheet({ onFocus = null, savedList = {}, savedTemplate = null, onSaveTemplate = null, templateFolders = [], newTemplate = false, requireDate = false, onPutBack = null, saveLabel = null, hidden = false, components = null, componentOnly = false, protectLayout = false, saveBusy = false, openTime = false, nestedSteps = {}, onSaveNested = null, onToggleNested = null, onRemoveNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetIcon = null, presetColor = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onMarkDone = null, notDoneOn = false, clashCheck = null, onClose, title = 'Add to calendar' }) {
   const cats = (categories && categories.length) ? categories : DEFAULT_CATEGORIES
   const isEdit = !!existing
   const editingTemplate = !!savedTemplate
@@ -743,11 +742,10 @@ function AddItemSheet({ savedList = {}, savedTemplate = null, onSaveTemplate = n
     const t = setInterval(() => forceTick(x => x + 1), 15000)
     return () => clearInterval(t)
   }, [isEdit])
-  // Time window drives "Xm remaining" + Focus Now; the icon fill reflects the
+  // Time window drives "Xm remaining" + Focus Now (canFocus); the icon fill reflects the
   // combined progress (time elapsed and/or live subtask completion).
   const timeProg = isEdit ? nowProgress(existing?.date, existing?.time, existing?.durationMins, existing?.startedAt) : null
   const fill = isEdit ? taskProgress({ date: existing?.date, time: existing?.time, durationMins: existing?.durationMins, subDone: subtasks.filter(s => s.done).length, subCount: subtasks.length, startedAt: existing?.startedAt }) : null
-  const [focusOpen, setFocusOpen] = useState(false)
 
   const spanDur = diffMinutes(time, endTime)               // from start→end; an earlier end is the next day
   const endInvalid = !!(time && endTime && !spanDur)       // end set to the same time as the start
@@ -1132,11 +1130,39 @@ function AddItemSheet({ savedList = {}, savedTemplate = null, onSaveTemplate = n
       saveMed(commitment.id)
       saveNested(commitment.id, commitment.date, 'task')
       onClose()
+      return true
     } finally {
       primarySavePending.current = false
       setSavingOccurrence(false)
     }
   }
+
+  // ── Focus Now ────────────────────────────────────────────────
+  // Only from Today, whose own focus screen it opens (`onFocus`), and only
+  // while the task, as this sheet shows it, is happening now. Anything you
+  // changed here is saved first, the way Save changes does it. If it can't be
+  // saved, the sheet stays open with your edits in it.
+  const draft = JSON.stringify([label, date, time, endTime, manualDur, selectedCats, description, subtasks, nestedDraft, newSub.trim(),
+    person, location, block, useDefault, reminders, color, icon, sound, repeatFreq, routine, autoComplete, fixed, during, duringDraft.trim(),
+    medTouched.current && isMed, recordValues, extraSlots])
+  const opened = useRef(draft)
+  const edited = draft !== opened.current
+  const canFocus = !!onFocus && !!timeProg && !repeatOn && !block && !!nowProgress(date, time, durationMins, existing?.startedAt)
+  const [focusing, setFocusing] = useState(false)
+  const typedInside = useRef({})   // a step being typed inside another, by that step's id
+  // A step typed but not yet added goes in with the rest, so the effect runs
+  // once the sheet has it.
+  const focusNow = () => {
+    addSub()
+    for (const [parent, text] of Object.entries(typedInside.current)) if (text.trim() && subtasks.some(s => s.id === parent)) stageNested(parent, text.trim())
+    setFocusing(true)
+  }
+  useEffect(() => {
+    if (!focusing) return
+    setFocusing(false)
+    if (!edited) { onClose(); onFocus(); return }
+    submit().then(saved => { if (saved) onFocus() })
+  }, [focusing])   // eslint-disable-line react-hooks/exhaustive-deps
 
   // Primary label drives the header color + icon. With no label (and no
   // prediction), fall back to the active theme's accent — the app's own default
@@ -2011,9 +2037,9 @@ function AddItemSheet({ savedList = {}, savedTemplate = null, onSaveTemplate = n
               })()}
             </div>
           </div>
-          {timeProg && (
-            <button type="button" onClick={() => setFocusOpen(true)}
-              style={{ marginTop:16, width:'100%', padding:'13px', borderRadius:16, border:'none', background:headerBtnBg, color:headerFg, fontWeight:700, fontSize:15, cursor:'pointer', fontFamily:'DM Sans,sans-serif', display:'flex', alignItems:'center', justifyContent:'center', gap:9 }}>
+          {canFocus && (
+            <button type="button" disabled={edited && !canSave} onClick={focusNow}
+              style={{ opacity: edited && !canSave ? .5 : 1, marginTop:16, width:'100%', padding:'13px', borderRadius:16, border:'none', background:headerBtnBg, color:headerFg, fontWeight:700, fontSize:15, cursor:'pointer', fontFamily:'DM Sans,sans-serif', display:'flex', alignItems:'center', justifyContent:'center', gap:9 }}>
               <TargetIcon /> Focus Now
             </button>
           )}
@@ -2094,7 +2120,7 @@ function AddItemSheet({ savedList = {}, savedTemplate = null, onSaveTemplate = n
                   <button type="button" aria-label={`Remove new step ${c.text}`} onClick={() => setNestedDraft(p=>({ ...p, [s.id]:p[s.id].filter(x=>x.id!==c.id) }))}>✕</button>
                 </div>)}
                 <div className="editor-step-actions">
-                  <NestedStepEntry variant="editor" label={s.text} onAdd={text=>stageNested(s.id,text)} />
+                  <NestedStepEntry variant="editor" label={s.text} onDraft={text=>{ typedInside.current[s.id] = text }} onAdd={text=>stageNested(s.id,text)} />
                   {subtasks.length > 1 && <SubtaskReorder first={i === 0} last={i === subtasks.length - 1} onMove={dir => moveSub(s.id, dir)} />}
                 </div>
               </div>}
@@ -2206,16 +2232,6 @@ function AddItemSheet({ savedList = {}, savedTemplate = null, onSaveTemplate = n
           color={color} icon={effectiveIcon}
           onColor={setColor} onIcon={chooseIcon}
           onClose={() => setShowColorIcon(false)} />
-      )}
-
-      {focusOpen && (
-        <FocusMode
-          title={label.trim() || 'Focus'}
-          icon={shownIcon}
-          color={headerColor}
-          time={time}
-          durationMins={durationMins || existing?.durationMins || null}
-          onClose={() => setFocusOpen(false)} />
       )}
 
       {alertPickerOpen && (

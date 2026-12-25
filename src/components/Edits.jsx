@@ -7,6 +7,8 @@ const EDIT_LOG = [
     date: '2026-12-25',
     summary: 'Your profile works out how you’d like to see it',
     changes: [
+      'One Undo now takes back the whole thing. Delete a task and Undo brings it back with its notes and steps, and everything that moved up goes back too. Tick a task and Undo un-ticks it, along with only the steps that tick had ticked.',
+      'Focus Now inside a task opens the same focus screen as the one on Today, with your steps. If you’d changed something in the task, it’s saved first. It’s only there when you open the task from Today.',
       'The Undo message sits beside the + and ⋯ buttons now, not over them.',
       'When something is still unchecked, Bloom asks one thing: “Did it happen?” “It didn’t happen” records that and closes. The day says “Didn’t happen”, not “Didn’t get to it”, and it isn’t counted as a miss. “It happened” ticks it off, then you can say how it felt or skip.',
       'Log food is in the blob’s menu now, and gone from ⋯. Tap the blob on Today, then food, and the camera opens. What the blob says stays whole on a small screen now, too.',

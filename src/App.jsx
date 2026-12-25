@@ -2008,9 +2008,15 @@ export default function App() {
       setRecurringExceptions(next).catch(reportSaveError)
       return next
     })
-    if (!opts.silent) pushUndo('removed a repeating task for the day', () => unskipRecurringOccurrence(recurringId, date))
     // Clear a stale completion for the hidden instance (storage key is date_id).
     const compKey = `${date}_${recurringId}`
+    const wasTicked = !!completionsRef.current[compKey]
+    if (!opts.silent) pushUndo('removed a repeating task for the day', () => {
+      unskipRecurringOccurrence(recurringId, date)
+      if (!wasTicked) return
+      setCompletions_(prev => ({ ...prev, [compKey]: true }))
+      setCompletion(compKey, true, { keep: true }).catch(reportSaveError)
+    })
     setCompletions_(prev => {
       if (!prev[compKey]) return prev
       const n = { ...prev }; delete n[compKey]
@@ -2220,6 +2226,7 @@ export default function App() {
   // `undoingRef` keeps an undo from itself being recorded as a new action.
   const undoStackRef = useRef([])
   const undoingRef = useRef(false)
+  const undoGroupRef = useRef(null)   // see asOneUndo
   // The toast is an object: { text, action }. When `action` is true it's the
   // "you just did X" prompt and carries a tappable Undo button (the only way to
   // undo on a phone, where there's no Ctrl+Z); otherwise it's a brief result
@@ -2238,11 +2245,21 @@ export default function App() {
   // An undo that returns 'changed' did nothing, because the thing was edited since.
   const pushUndo = useCallback((label, undo, { sentence = false } = {}) => {
     if (undoingRef.current) return
+    if (undoGroupRef.current) { undoGroupRef.current.push({ label, undo, sentence }); return }
     undoStackRef.current.push({ label, undo, sentence })
     if (undoStackRef.current.length > 25) undoStackRef.current.shift()
     // Surface the "Undo" affordance the moment the change lands.
     showToast(label, true, sentence)
   }, [showToast])
+  // One tap that changes several things (a delete, and what moves up after it)
+  // gets one Undo that puts all of it back, last change first. It's named
+  // after the first change, the one you asked for.
+  const asOneUndo = useCallback((run) => {
+    if (undoGroupRef.current) { run(); return }
+    const group = undoGroupRef.current = []
+    try { run() } finally { undoGroupRef.current = null }
+    if (group.length) pushUndo(group[0].label, () => { [...group].reverse().forEach(g => g.undo()) }, { sentence: group[0].sentence })
+  }, [pushUndo])
   const runUndo = useCallback(() => {
     const entry = undoStackRef.current.pop()
     if (!entry) { showToast('Nothing to undo'); return }
@@ -2660,11 +2677,13 @@ export default function App() {
       catch (e) { console.error(e); alert('Couldn’t remove this Inbox task. It may have been scheduled or completed elsewhere. Refresh Inbox and try again if it’s still there.'); return false }
     }
     // Snapshot what we're removing so Ctrl+Z can put it back exactly.
-    let snapC = null, snapMeta = null
-    setCommitments_(prev => { snapC = prev.find(c => c.id === id) || null; return prev.filter(c => c.id !== id) })
+    // Read before the change: React may not have run the updaters below yet, and
+    // a snapshot taken inside them came back without the notes, steps and color.
+    const snapC = commitmentsRef.current.find(c => c.id === id) || null
+    const snapMeta = commitmentMetaRef.current[id] || null
+    setCommitments_(prev => prev.filter(c => c.id !== id))
     setCompletions_(prev => { const n = {...prev}; delete n[id]; return n })
     setCommitmentMeta_(prev => {
-      snapMeta = prev[id] || null
       if (!(id in prev)) return prev
       const n = { ...prev }; delete n[id]
       setCommitmentMeta(n, prev).catch(reportSaveError)
@@ -3089,30 +3108,37 @@ export default function App() {
   // live in its meta; a repeating task's are ticked for that day only (the
   // same per-day keys the timeline writes, `${date}_${id}~${subId}`), and only
   // the ones that apply on that weekday. Unchecking the task leaves them be.
+  // Returns how to open again exactly the steps this ticked, for its Undo.
   const recurringMetaRef = useRef({})
   useEffect(() => { recurringMetaRef.current = recurringMeta }, [recurringMeta])
   const checkOffSubtasks = useCallback((id, date) => {
     const meta = commitmentMetaRef.current[id]
     if (!date && Array.isArray(meta?.subtasks) && meta.subtasks.some(s => !s.done)) {
-      setCommitmentMeta_(prev => {
+      const opened = new Set(meta.subtasks.filter(s => !s.done).map(s => s.id))
+      const setSteps = (which, done) => setCommitmentMeta_(prev => {
         const cur = prev[id]
         if (!cur || !Array.isArray(cur.subtasks)) return prev
-        const next = { ...prev, [id]: { ...cur, subtasks: cur.subtasks.map(s => ({ ...s, done: true })) } }
+        const next = { ...prev, [id]: { ...cur, subtasks: cur.subtasks.map(s => which(s) ? { ...s, done } : s) } }
         setCommitmentMeta(next, prev).catch(reportSaveError)
         return next
       })
-      return
+      setSteps(s => !s.done, true)
+      return () => setSteps(s => opened.has(s.id), false)
     }
     // A part inside a block (lib/blockParts.js) keeps its steps in the block's list.
     const subs = date ? (recurringMetaRef.current[id]?.subtasks || partForOccId(blockPartsSnapshot(), id)?.subtasks) : null
-    if (!Array.isArray(subs) || !subs.length) return
+    if (!Array.isArray(subs) || !subs.length) return null
     const keys = subs.filter(s => stepOnDay(s, date))
       .map(s => `${date}_${id}~${s.id}`)
-    if (!keys.length) return
-    setCompletions_(prev => keys.every(k => prev[k]) ? prev : { ...prev, ...Object.fromEntries(keys.map(k => [k, true])) })
-    // One at a time: the saved copy of the ticks is read, changed and written
-    // back, so two at once can lose one.
-    keys.reduce((p, k) => p.then(() => setCompletion(k, true, { keep: true })), Promise.resolve()).catch(reportSaveError)
+      .filter(k => !completionsRef.current[k])
+    if (!keys.length) return null
+    const setTicks = (done) => {
+      setCompletions_(prev => ({ ...prev, ...Object.fromEntries(keys.map(k => [k, done])) }))
+      // Written one after another (setCompletion queues them), so none is lost.
+      keys.forEach(k => setCompletion(k, done, { keep: true }).catch(reportSaveError))
+    }
+    setTicks(true)
+    return () => setTicks(false)
   }, [])
 
   // Change one task's steps, from what they are now (not from what a screen
@@ -3174,8 +3200,12 @@ export default function App() {
 
     // Un-ticking a dose takes its time off with it; Undo puts both back.
     let doseWas = null
+    // The steps this tick ticks (below), so Undo can open those and no others.
+    let takenBack = false, reopenSteps = null
     pushUndo(opts.note || (nowDone ? 'checked off' : 'unchecked') + ' “' + (label || 'task') + '”', () => {
-      syncToggle(id, label, tag, date, !!currentDone)
+      takenBack = true
+      syncToggle(id, label, tag, date, !!currentDone, { keepSteps: true })
+      reopenSteps?.()
       if (doseWas) setDayNote(doseWas.date, id, { takenAt: doseWas.at, skipped: false }).catch(() => {})
     }, { sentence: !!opts.note })
 
@@ -3211,7 +3241,8 @@ export default function App() {
       for (const k of twins) await setCompletion(k, nowDone, { keep: true })
     } catch (e) { reportSaveError(e) }
     // `keepSteps`: finished early from Focus Now, so its open steps stay open.
-    if (nowDone && !isStepTickId(id) && !opts.keepSteps) checkOffSubtasks(id, date)
+    // `takenBack`: Undo was tapped before we got here.
+    if (nowDone && !isStepTickId(id) && !opts.keepSteps && !takenBack) reopenSteps = checkOffSubtasks(id, date)
     // Ticked after all: the day's "Didn't get to it" (lib/notDone.js) comes off.
     if (nowDone && !isStepTickId(id)) {
       const markDate = date || commitments.find(c => c.id === id)?.date
@@ -3512,7 +3543,7 @@ export default function App() {
   const sharedProps = {
     // Every consumer reads todos[k] || weekState[k] — both point at the same
     // completions object rather than keeping two copies in sync.
-    todos: ticks, weekState: ticks, syncToggle, clearCompletion, pushUndo,
+    todos: ticks, weekState: ticks, syncToggle, clearCompletion, pushUndo, asOneUndo,
     log, appendLog, notes, updateNotes,
     fcProgress, updateFcProgress, fcStudied, updateFcStudied,
     scheduled, addScheduledTask,
