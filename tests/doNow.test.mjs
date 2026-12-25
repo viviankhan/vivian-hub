@@ -66,22 +66,18 @@ eq('all done: clear', D.whatNow(all, at(10)).mode, 'clear')
 console.log('\n— step time —')
 const s5 = day()[0].steps
 const T = await import(resolve(REPO, 'src/lib/stepTimer.js'))
-const sum = (o) => Object.values(o).reduce((a, v) => a + v, 0)
 eq('time left: the whole length before the task starts', T.timeLeft(at(7, 40), at(8, 10), at(7, 20)), 30)
 eq('time left: what is left once it has started', T.timeLeft(at(7, 40), at(8, 10), at(7, 53)), 17)
 eq('time left: none after its end', T.timeLeft(at(7, 40), at(8, 10), at(8, 30)), 0)
 eq('rounded minutes add up to the total', T.roundToSum({ a: 2.5 * M, b: 2.5 * M, c: 2.5 * M, d: 2.5 * M }, 10), { a: 3, b: 3, c: 2, d: 2 })
-eq('no step timed yet: an even split of the set length', D.stepPlanMins({ steps: s5, runs: [], task: 'rise', setMins: 30 }), { s0: 6, s1: 6, s2: 6, s3: 6, s4: 6 })
-eq('…which adds up to it', sum(D.stepPlanMins({ steps: s5, runs: [], task: 'rise', setMins: 30 })), 30)
-const runs = [{ task: 'rise', step: 's0', text: 'Drink water', ms: 2.5 * M }]
-// Dec 17: a step's minutes are its own usual time, not a share of what is
-// left of the task. Opened late or early, the rows read the same; the task's
-// end is what moves.
-const plan1 = D.stepPlanMins({ steps: s5, runs, task: 'rise', setMins: 30 })
-eq('a timed step reads its usual time (2.5 min), the others 5 min each', [[2, 3].includes(plan1.s0), plan1.s1, plan1.s4], [true, 5, 5])
-eq('the same with only three steps still open', D.stepPlanMins({ steps: s5.slice(2), all: s5, runs, task: 'rise', setMins: 30 }), { s2: 5, s3: 5, s4: 5 })
-eq('a 30-second step still shows a minute', D.stepPlanMins({ steps: s5.slice(0, 1), runs: [{ task: 'rise', step: 's0', text: 'Drink water', ms: 30000 }], task: 'rise' }), { s0: 1 })
-eq('a time set by hand for the day', D.stepPlanMins({ steps: s5.slice(0, 2), runs, task: 'rise', plannedMins: { s1: 9 } }).s1, 9)
+// Dec 25: "why does it say it's 2 minutes? To take a shower!" A step nobody
+// timed or set has no minutes; ten minutes over five steps isn't 2 min each.
+const timed = (step, text, mins, n) => Array.from({ length: n }, (_, i) => ({ task: 'rise', step, text, ms: mins * M, at: i }))
+eq('no step timed or set: none has minutes', D.stepPlanMins({ steps: s5, runs: [], task: 'rise' }), {})
+eq('timed once: still none', D.stepPlanMins({ steps: s5, runs: timed('s0', 'Drink water', 2, 1), task: 'rise' }), {})
+eq('timed twice: its own, and no other step gets any', D.stepPlanMins({ steps: s5, runs: timed('s0', 'Drink water', 2, 2), task: 'rise' }), { s0: 2 })
+eq('a 30-second step still shows a minute', D.stepPlanMins({ steps: s5.slice(0, 1), runs: timed('s0', 'Drink water', 0.5, 2), task: 'rise' }), { s0: 1 })
+eq('a time set by hand for the day', D.stepPlanMins({ steps: s5.slice(0, 2), runs: timed('s1', 'Brush teeth', 4, 3), task: 'rise', plannedMins: { s1: 9 } }), { s1: 9 })
 // Focus Now's ring is laid out from the same times.
 const items = s5.slice(2).map(x => ({ id: x.id, share: 5 * M }))
 const ring = T.layout([{ id: 's0', share: 0, doneMs: 2 * M }, { id: 's1', share: 0, doneMs: 7 * M }, ...items], null, 's2', 3 * M)

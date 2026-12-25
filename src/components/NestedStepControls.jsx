@@ -32,13 +32,14 @@ export function StepScope({ heading, onPick, onCancel }) {
 }
 
 // `ask`: on a repeating task, which days it is for. onAdd(text, scope).
+// `startOpen`, `onClose`: opened from a step's ⋯ instead of its own +.
 // `onDraft`: told what is typed so far, for a screen that may close first.
-export function NestedStepEntry({ label, onAdd, ask = false, variant = 'timeline', onDraft = null }) {
-  const [open, setOpen] = useState(false)
+export function NestedStepEntry({ label, onAdd, ask = false, variant = 'timeline', onDraft = null, startOpen = false, onClose = null }) {
+  const [open, setOpen] = useState(startOpen)
   const [draft, setDraft] = useState('')
   const [when, setWhen] = useState(false)
   const type = (v) => { setDraft(v); onDraft?.(v) }
-  const close = () => { setOpen(false); type(''); setWhen(false) }
+  const close = () => { setOpen(false); type(''); setWhen(false); onClose?.() }
   if (!open) return <button type="button" data-testid={variant === 'editor' ? 'editor-nested-add' : 'timeline-nested-add'} className={`nested-step-add nested-step-add--${variant}`}
     aria-label={`Add nested step to ${label}`} title="Add nested step"
     onClick={e => { e.stopPropagation(); setOpen(true) }}
@@ -57,27 +58,32 @@ export function NestedStepEntry({ label, onAdd, ask = false, variant = 'timeline
   </form>
 }
 
-// What you can do with a step that sits inside another. It opens in its own
+// What you can do with a step. It opens in its own
 // space under the step, over nothing. `ask`: a repeating task, so moving it
-// asks for which days. `time`: { minutes, onSave } to offer Set time.
-export function NestedStepMenu({ label, parent = '', ask = false, onOwnStep = null, onRemove, time = null }) {
-  const [mode, setMode] = useState(null)   // null | 'menu' | 'when' | 'time'
+// asks for which days; `askRemove`: so does removing it, onRemove(scope).
+// `own`: one of the task's own steps on Today; `onAdd`: to put a step inside it.
+// `time`: { minutes, onSave } to offer Set time.
+export function NestedStepMenu({ label, parent = '', ask = false, askRemove = false, own = false, onOwnStep = null, onAdd = null, onRemove, time = null }) {
+  const [mode, setMode] = useState(null)   // null | 'menu' | 'when' | 'remove' | 'time' | 'add'
   const box = useRef(null)
   const close = () => setMode(null)
-  useOutside(box, !!mode, close)
+  useOutside(box, !!mode && mode !== 'add', close)
   useEffect(() => { if (mode) box.current?.scrollIntoView({ block: 'nearest' }) }, [mode])
   const row = (fn, words, extra = {}) => <button type="button" className="step-menu-row" onClick={e => { e.stopPropagation(); fn() }} {...extra}>{words}</button>
+  if (mode === 'add') return <NestedStepEntry startOpen label={label} ask={ask} onAdd={onAdd} onClose={close} />
   return <>
-    <button type="button" className="nested-step-more" data-testid="nested-step-more" aria-expanded={!!mode} aria-label={`Change ${label}`}
+    <button type="button" className={`nested-step-more${own ? ' nested-step-more--own' : ''}`} data-testid="nested-step-more" aria-expanded={!!mode} aria-label={`Change ${label}`}
       onClick={e => { e.stopPropagation(); setMode('menu') }}>⋯</button>
     {mode && <div ref={box} role="group" aria-label={`Change ${label}`} className="step-menu step-menu--under" data-testid="nested-step-menu" onClick={e => e.stopPropagation()}>
       {mode === 'when' ? <StepScope heading="Change this routine?" onCancel={close} onPick={scope => { close(); onOwnStep(scope) }} />
+        : mode === 'remove' ? <StepScope heading={`Remove ${label}?`} onCancel={close} onPick={scope => { close(); onRemove(scope) }} />
         : mode === 'time' ? <div className="step-menu-time"><StepMinutes startOpen label={label} minutes={time.minutes} explicit={time.minutes}
             onSave={v => { close(); time.onSave(v) }} onCancel={close} /></div>
         : <>
           {time && row(() => setMode('time'), 'Set time')}
           {onOwnStep && row(() => { if (ask) setMode('when'); else { close(); onOwnStep() } }, 'Move out', { 'aria-label': `Move ${label} out of ${parent}` })}
-          {row(() => { close(); onRemove() }, 'Remove', { 'data-remove': '' })}
+          {onAdd && row(() => setMode('add'), 'Add a step inside')}
+          {row(() => { if (askRemove) setMode('remove'); else { close(); onRemove() } }, 'Remove', { 'data-remove': '' })}
         </>}
     </div>}
   </>

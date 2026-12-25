@@ -13,9 +13,20 @@
 // this both ways: they're filed under their routine, not nested by time, so one
 // landing inside an evening event would turn it into a block with nothing
 // visible in it.
+//
+// A repeating task with steps of its own (Rise and Shine) never holds another
+// task: its steps are what is in it, and only you put one there. A shower at
+// 8:10 is its own row, not something that happens during the routine.
 // ─────────────────────────────────────────────────────────────
 
-// items: [{ id, start (minutes), dur (minutes, 0 for a point in time), block, inRoutine, place }]
+import { seriesOf } from './stepTimer.js'
+
+// Whether a task is a routine with steps of its own: a repeating task, or a
+// one-day copy of one, that has a checklist.
+export const hasOwnSteps = (id, steps, repeating = false) =>
+  (repeating || seriesOf(id) !== String(id)) && (steps || []).some(s => (s?.text || '').trim())
+
+// items: [{ id, start (minutes), dur (minutes, 0 for a point in time), block, inRoutine, ownSteps, place }]
 // place: where it happens, when that is known (lib/placeClash.js). Coffee at
 // Bravo never holds a step at the lab: the two can't happen together, so they
 // stay side by side and the timeline flags them.
@@ -32,7 +43,7 @@ export function autoBlockIds(items) {
   const timed = (items || []).filter(x => x && x.id != null && Number.isFinite(x.start) && !x.inRoutine)
   // A quick task (check email, 15 min) never becomes a container: something
   // at the same time is just next to it, not inside it.
-  const can = timed.filter(c => !c.block && (c.dur || 0) >= MIN_CONTAINER_MINS)
+  const can = timed.filter(c => !c.block && !c.ownSteps && (c.dur || 0) >= MIN_CONTAINER_MINS)
   const holds = (c, x) => {
     const cDur = c.dur || 0, xDur = x.dur || 0, cEnd = c.start + cDur
     if (c.place && x.place && c.place !== x.place) return false

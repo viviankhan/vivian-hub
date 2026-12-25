@@ -9,7 +9,7 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import './focusSteps.css'
 import { NestedStepMenu, StepScope, useOutside } from './NestedStepControls.jsx'
 import {
-  usualTime, fmtLeft, subKey, emptySession,
+  usualTime, ENOUGH_RUNS, fmtLeft, subKey, emptySession,
   timeOn, stepTime, observedStepStart, nextKey, switchTo, pause, resume, bank,
 } from '../lib/stepTimer.js'
 
@@ -32,7 +32,7 @@ export const putFocusSession = (k, v) => {
   try { window.dispatchEvent(new CustomEvent('bloom-focus-steps', { detail: { key: k } })) } catch {}
 }
 
-export default function FocusSteps({ title, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey, sessionKey, preview = false, onStart = null, paused: onBreak, pausedAt, onPause = null, onResume = null, onClose = null, onFinish = null, taskDone = false, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onRemoveSub = null, onOwnStep = null, onAddStep = null, addStepAsks = false, repeating = false, onAllDone }) {
+export default function FocusSteps({ title, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey, sessionKey, preview = false, onStart = null, paused: onBreak, pausedAt, onPause = null, onResume = null, onClose = null, onFinish = null, taskDone = false, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onRemoveSub = null, onRemoveStep = null, onOwnStep = null, onAddStep = null, addStepAsks = false, repeating = false, onAllDone }) {
   // Not started yet: the clock waits, as it does on a break, and no time is
   // kept. Boxes still tick, on the day's own list.
   const paused = onBreak || preview
@@ -162,7 +162,7 @@ export default function FocusSteps({ title, steps = [], subSteps = {}, runs = []
     const set = plannedMins[subKey(stepId, c.id)]
     if (set > 0) return set * 60000
     const usual = usualTime(record, { task: taskKey, step: c.id, parent: stepId, text: c.text })
-    return usual && usual.n >= 2 ? usual.ms : null
+    return usual && usual.n >= ENOUGH_RUNS ? usual.ms : null
   }
 
   // A step's time to count down from: the minutes you set, or what it usually
@@ -171,7 +171,7 @@ export default function FocusSteps({ title, steps = [], subSteps = {}, runs = []
     if (!s) return null
     if (plannedMins[s.id] > 0) return plannedMins[s.id] * 60000
     const usual = usualTime(record, { task: taskKey, step: s.id, text: s.text })
-    return usual && usual.n >= 2 ? (sess.timerAllotments || {})[s.id] ?? usual.ms : null
+    return usual && usual.n >= ENOUGH_RUNS ? (sess.timerAllotments || {})[s.id] ?? usual.ms : null
   }
   const allDone = list.length > 0 && list.every(s => sess.done[s.id] != null || s.done)
 
@@ -348,7 +348,8 @@ export default function FocusSteps({ title, steps = [], subSteps = {}, runs = []
           const isCur = curStep === s.id && !allDone
           return (
             <div key={s.id} data-testid="focus-step" data-current={isCur ? '1' : undefined}>
-              {row({ key: s.id, text: s.text, done: s.done || sess.done[s.id] != null, cur: isCur && activeSub == null })}
+              {row({ key: s.id, text: s.text, done: s.done || sess.done[s.id] != null, cur: isCur && activeSub == null,
+                menu: onRemoveStep && !String(s.id).startsWith('in:') ? <NestedStepMenu label={s.text} askRemove={addStepAsks} onRemove={scope => onRemoveStep(s.id, scope)} /> : null })}
               {s.subs.length > 0 && (
                 <div className="fs-subs" role="group" aria-label={`Inside ${s.text}`} data-testid="focus-subtask-group">
                   {s.subs.map(c => {

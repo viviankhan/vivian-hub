@@ -41,6 +41,8 @@
   flex-shrink: 0; width: 44px; min-height: 44px; margin: -8px 0; padding: 0; border: 0;
   background: transparent; color: inherit; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer;
 }
+/* On a task's own step it has the place and size the + had. */
+.nested-step-more--own { margin: 0; }
 /* What it opens: one flat surface of matching rows, in its own space. */
 .step-menu {
   box-sizing: border-box; width: 100%; flex-basis: 100%; overflow: hidden; scroll-margin: 60px 0 170px;

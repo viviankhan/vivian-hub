@@ -64,5 +64,15 @@ eq('a task inside a later time block does not turn an earlier drive into a conta
 eq('…but something only inside the drive still does',
   ids([ev('drive', 1080, 120), { ...ev('after', 1260, 90), block:true }, ev('podcast', 1100, 30)]), ['drive'])
 
+// Dec 25, "why is take shower on here": a routine with steps of its own holds
+// only its steps.
+const { hasOwnSteps } = await import(resolve(REPO, 'src/lib/autoBlocks.js'))
+eq('a shower at 8:10 is not put inside a routine that has its own steps',
+  ids([{ ...ev('rise', 480, 30), ownSteps:true }, ev('shower', 490, 10)]), [])
+eq('something longer around them both still holds the shower',
+  ids([ev('morning', 420, 180), { ...ev('rise', 480, 30), ownSteps:true }, ev('shower', 490, 10)]), ['morning'])
+eq('a repeating task with steps, or its one-day copy, is one; a one-off isn’t, nor is one with no steps',
+  [hasOwnSteps('r-1', [{ text:'Drink water' }], true), hasOwnSteps('occ-r-1-2026-12-16', [{ text:'Drink water' }]), hasOwnSteps('c-1', [{ text:'Slides' }]), hasOwnSteps('r-1', [], true)], [true, true, false, false])
+
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

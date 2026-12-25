@@ -14,7 +14,7 @@
 //
 // Pure: no clock, no storage. tests/doNow.test.mjs.
 // ─────────────────────────────────────────────────────────────
-import { stepPlans, FALLBACK_MS } from './stepTimer.js'
+import { stepPlans } from './stepTimer.js'
 
 const MIN = 60000
 // A task stays "now" this long after its time is up, if it still isn't ticked.
@@ -82,19 +82,14 @@ export function minsWords(m) {
   return r ? `${h} h ${r} min` : `${h} h`
 }
 
-// Each open step's minutes, for the checklist on the day, by the same rule
-// as Focus Now's ring (lib/stepTimer.js stepPlans): what the step usually
-// takes from the times kept, or an even split of the task's set length when
-// no step has a record yet. A step's minutes don't change with how much of
-// the task's time is left; the task's end moves instead.
-//   steps: the steps still open; all: every step of the task (whether any
-//   has a record is read over all of them); setMins: the task's set length
-//   → { [stepId]: minutes }, at least 1 each
-export function stepPlanMins({ steps, all = null, runs = [], task, setMins = null, plannedMins = {} }) {
+// Each open step's minutes, for the checklist on the day: the minutes you set
+// for it today, or what it usually takes once it has been timed twice (the same
+// rule as Focus Now's countdown). A step with neither has none: it was once
+// given a slice of the task's length, which said 2 minutes for a shower.
+//   steps: the steps still open
+//   → { [stepId]: minutes }, at least 1 each, only the steps that have one
+export function stepPlanMins({ steps, runs = [], task, plannedMins = {} }) {
   const list = (steps || []).filter(s => s && (s.text || '').trim())
-  if (!list.length) return {}
-  const { plan } = stepPlans(runs, task, all || list, { setMins, plannedMins })
-  const out = {}
-  for (const s of list) out[s.id] = Math.max(1, Math.round((plan[s.id] || FALLBACK_MS) / MIN))
-  return out
+  const { plan, own } = stepPlans(runs, task, list, { plannedMins })
+  return Object.fromEntries(list.filter(s => own.has(s.id)).map(s => [s.id, Math.max(1, Math.round(plan[s.id] / MIN))]))
 }

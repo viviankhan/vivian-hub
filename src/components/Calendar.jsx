@@ -8,7 +8,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Icon } from './IconPicker.jsx'
 import AddItemModal from './AddItemModal.jsx'
 import { setItemReminders } from '../lib/notifications.js'
-import { autoBlockIds } from '../lib/autoBlocks.js'
+import { autoBlockIds, hasOwnSteps } from '../lib/autoBlocks.js'
 import { recurringOccurrencesForDate, splitTimePrefix, occKey } from '../lib/occurrences.js'
 import { blockPartsSnapshot, loadBlockParts, BLOCK_PARTS_EVENT, BLOCK_PARTS_UI_ENABLED, dayParts } from '../lib/blockParts.js'
 import { DAY_MOVES_EVENT, pushDayMoves } from '../lib/dayMoves.js'
@@ -359,8 +359,8 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
       return ends.length ? { start:h.start, end:Math.max(...ends) } : {start:hhmm(time),end:hhmm(time)+dur}
     }
     const auto = autoBlockIds([
-      ...dayCs.map(c => ({ id: c.id, start: hhmm(c.time), dur: c.durationMins || 0, block: !!c.block })),
-      ...occs.map(o => ({ id: o.id, start: hhmm(o._time), dur: o._dur || 0, block: !!o.block })),
+      ...dayCs.map(c => ({ id: c.id, start: hhmm(c.time), dur: c.durationMins || 0, block: !!c.block, ownSteps: hasOwnSteps(c.id, c.subtasks) })),
+      ...occs.map(o => ({ id: o.id, start: hhmm(o._time), dur: o._dur || 0, block: !!o.block, ownSteps: hasOwnSteps(o.id, o.subtasks, true) })),
     ])
     const shownRec = new Set(recurringOccurrencesForDate(calendarRecurring, dateStr, recurringExceptions).map(o => o.id))
     return [

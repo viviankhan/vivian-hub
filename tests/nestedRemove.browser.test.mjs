@@ -190,7 +190,7 @@ for (const width of [320, 390, 430]) {
   const bed = page.getByTestId('focus-step').filter({ hasText:'Make bed' }).filter({ hasNotText:'Drink water' })
   await bed.waitFor()
   await page.clock.runFor(500)
-  ok('a ticked one stays ticked, with its time', /0:16\s*✓/.test(await bed.innerText()), await bed.innerText())
+  ok('a ticked one stays ticked, with its time', /0:16[\s⋯]*✓/.test(await bed.innerText()), await bed.innerText())
   const kept = await store(() => ({ runs: JSON.parse(localStorage.getItem('vivian_step_times')).runs.filter(r => r.step === 'ss-bed').length, ticks: JSON.parse(localStorage.getItem('vivian_completions')) }))
   ok('its record is kept and its tick moved, not doubled', kept.runs === 1 && kept.ticks['2026-12-16_r-am~ss-bed'] === true && !kept.ticks['2026-12-16_r-am~water/ss-bed'], JSON.stringify(kept))
   const lines = () => store(() => JSON.parse(localStorage.getItem('vivian_log') || '[]').filter(e => e.label === 'Make bed').map(e => [e.storageKey, e.ts]))

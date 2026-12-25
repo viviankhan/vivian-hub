@@ -46,7 +46,8 @@ import { occKey, recurringOccurrencesForDate, splitTimePrefix, withDetachedExcep
 import { loadBlockParts, blockPartsSnapshot, BLOCK_PARTS_EVENT, BLOCK_PARTS_UI_ENABLED, visibleBlockParts, partOccId, layoutParts, dayParts, isStepTickId, partForOccId } from './lib/blockParts.js'
 import { registerEmotionPrefs } from './lib/wellness.js'
 import { workOff, withWorkOff, setWorkOffSkips, unsureKey } from './lib/timeOff.js'
-import { stepOnDay } from './lib/stepList.js'
+import { stepOnDay, stepDates } from './lib/stepList.js'
+import { hasOwnSteps } from './lib/autoBlocks.js'
 import { DEFAULT_ABSENCE_RULE, normalizeRule, evaluateAbsence } from './lib/absence.js'
 import { loadPresence, startPresence, markAbsenceHandled } from './lib/presence.js'
 import { runMigrationIfNeeded, seedCategoriesIfNeeded } from './lib/migrate.js'
@@ -1573,7 +1574,7 @@ export default function App() {
       const start = partHosts[row.id]?.start ?? (Number.isFinite(shifts[row.id]) ? shifts[row.id] : clock.getHours() * 60 + clock.getMinutes())
       layout.push({ id:row.id, start, dur:dur || 0, title:row.title, block:row.block,
         removed:row.removed, cut:row.cut, deferred:row.deferred, openTimer:row.openTimer, timer:!!timer, partsHost:!!partHosts[row.id],
-        inRoutine:!!source.routine && routineIdSet.has(source.routine), during:source.during,
+        inRoutine:!!source.routine && routineIdSet.has(source.routine), during:source.during, ownSteps:hasOwnSteps(row.id, source.subtasks, row.kind === 'recurring'),
         place:row.block ? null : placeOf({ ...source, title:row.title })?.key || null })
     }
     for (const c of commitments) {
@@ -1943,7 +1944,7 @@ export default function App() {
       // keyed by row id.
       const { freq, interval, monthDay, durationMins, routine, icon, color, block, location, autoComplete, fixed, subtasks, during } = task
     // A repeating task's checklist (template items: id, text, optional weekdays).
-    const checklist = Array.isArray(subtasks) ? subtasks.filter(x => x && (x.text || '').trim()).map(({ id, text, days, from, only }) => ({ ...(from ? { from } : {}), ...(only ? { only } : {}), id: id || 'st-' + Math.random().toString(36).slice(2, 8), text, ...(Array.isArray(days) && days.length ? { days } : {}) })) : undefined
+    const checklist = Array.isArray(subtasks) ? subtasks.filter(x => x && (x.text || '').trim()).map(({ id, text, days, ...x }) => ({ ...stepDates(x), id: id || 'st-' + Math.random().toString(36).slice(2, 8), text, ...(Array.isArray(days) && days.length ? { days } : {}) })) : undefined
       if ((freq && freq !== 'weekly') || (interval && interval > 1) || monthDay || durationMins || routine || icon || color || block || location || autoComplete || typeof fixed === 'boolean' || checklist?.length || cleanDuring(during).length) {
         setRecurringMeta_(prev => {
           const next = { ...prev, [created.id]: {
@@ -1977,7 +1978,7 @@ export default function App() {
     // to plain weekly with no duration and no routine.
     const { freq, interval, monthDay, durationMins, routine, icon, color, block, location, autoComplete, fixed, subtasks, during } = task
     // A repeating task's checklist (template items: id, text, optional weekdays).
-    const checklist = Array.isArray(subtasks) ? subtasks.filter(x => x && (x.text || '').trim()).map(({ id, text, days, from, only }) => ({ ...(from ? { from } : {}), ...(only ? { only } : {}), id: id || 'st-' + Math.random().toString(36).slice(2, 8), text, ...(Array.isArray(days) && days.length ? { days } : {}) })) : undefined
+    const checklist = Array.isArray(subtasks) ? subtasks.filter(x => x && (x.text || '').trim()).map(({ id, text, days, ...x }) => ({ ...stepDates(x), id: id || 'st-' + Math.random().toString(36).slice(2, 8), text, ...(Array.isArray(days) && days.length ? { days } : {}) })) : undefined
     const extra = {
       ...(freq && freq !== 'weekly' ? { freq } : {}),
       ...(interval && interval > 1 ? { interval } : {}),
@@ -1997,8 +1998,8 @@ export default function App() {
       // weekdays (zentrol on Fridays) and each item's weekdays are kept.
       const had = Array.isArray(prev[id]?.subtasks) ? prev[id].subtasks : []
       const keep = checklist === undefined ? had : task.subtasksComplete ? checklist : [
-        ...checklist.map(c => { const p = had.find(h => h.id === c.id); return { ...c, ...(c.days ? {} : p?.days ? { days: p.days } : {}), ...(p?.from ? { from: p.from } : {}), ...(p?.only ? { only: p.only } : {}) } }),
-        ...had.filter(h => (h.days?.length || h.from || h.only) && !checklist.some(c => c.id === h.id)),
+        ...checklist.map(c => { const p = had.find(h => h.id === c.id); return { ...c, ...(c.days ? {} : p?.days ? { days: p.days } : {}), ...stepDates(p) } }),
+        ...had.filter(h => (h.days?.length || Object.keys(stepDates(h)).length) && !checklist.some(c => c.id === h.id)),
       ]
       if (keep && keep.length) extra.subtasks = keep
       // What happens during it (lib/during.js): kept when this save didn't say.

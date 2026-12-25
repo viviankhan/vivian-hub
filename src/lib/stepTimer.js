@@ -62,6 +62,9 @@ function runsFor(runs, { task, step, text, parent = null }) {
 
 // How long this step usually takes, from the last five times it was timed.
 //   → { ms, n } | null
+// Once is not "usually": minutes are shown for a step, or counted down from,
+// only when it has been timed this many times.
+export const ENOUGH_RUNS = 2
 export function usualTime(runs, key) {
   const mine = runsFor(runs, key).sort((a, b) => (a.at || 0) - (b.at || 0)).slice(-5)
   const ms = median(mine.map(r => r.ms))
@@ -228,14 +231,17 @@ export function usualTotalMins(runs, task, steps) {
 // been timed; before any has, the steps without a time share what is left of
 // the task's set length evenly (or get FALLBACK_MS when nothing is left).
 //   steps: [{ id, text }]   plannedMins: { [stepId]: minutes } set for the day
-// → { plan: { [id]: ms }, known: how many steps have been timed, total: ms }
+// → { plan: { [id]: ms }, known: how many steps have been timed, total: ms,
+//     own: the ids whose time is yours: set by you, or timed at least twice }
 export function stepPlans(runs, task, steps, { setMins = null, plannedMins = {} } = {}) {
   const list = (steps || []).filter(s => s && (s.text || '').trim())
   const plan = {}
+  const own = new Set()
   let known = 0, setByHand = 0
   for (const s of list) {
     const set = Number((plannedMins || {})[s.id])
-    const usual = usualTime(runs, { task, step: s.id, text: s.text })?.ms
+    const timed = usualTime(runs, { task, step: s.id, text: s.text }), usual = timed?.ms
+    if (set > 0 || timed?.n >= ENOUGH_RUNS) own.add(s.id)
     if (Number.isFinite(usual) && usual > 0) known++
     if (set > 0) { plan[s.id] = set * MIN; setByHand += plan[s.id] }
     else if (Number.isFinite(usual) && usual > 0) plan[s.id] = usual
@@ -244,7 +250,7 @@ export function stepPlans(runs, task, steps, { setMins = null, plannedMins = {} 
   const left = Number.isFinite(setMins) && setMins > 0 ? setMins * MIN - setByHand : 0
   const each = !known && left > 0 && rest.length ? left / rest.length : FALLBACK_MS
   for (const s of rest) plan[s.id] = each
-  return { plan, known, total: Object.values(plan).reduce((a, v) => a + v, 0) }
+  return { plan, known, own, total: Object.values(plan).reduce((a, v) => a + v, 0) }
 }
 
 // The task's length in whole minutes: its steps' planned times added up.

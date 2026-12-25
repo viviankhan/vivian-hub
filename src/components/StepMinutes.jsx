@@ -1,13 +1,15 @@
 import { useState } from 'react'
 
-export default function StepMinutes({ label, minutes, explicit, active, onSave, startOpen = false, onCancel = null }) {
+// `narrow`: with no minutes, "Set time" is as wide as "5 min", on two lines, so
+// a step's row is no taller for having no time.
+export default function StepMinutes({ label, minutes, explicit, active, onSave, startOpen = false, onCancel = null, narrow = false }) {
   const [draft, setDraft] = useState(startOpen ? (minutes > 0 ? String(minutes) : '') : null)
   const value = Number(draft)
   const valid = Number.isInteger(value) && value >= 1 && value <= 1440
   const button = { minHeight:44, padding:'0 8px', border:'1px solid var(--border)', borderRadius:10, background:'var(--card, #fff)', color:'var(--text)', fontSize:12, fontWeight:700 }
   if (draft === null) return <button type="button" aria-label={`Set planned minutes for ${label}`} data-testid="step-plan-minutes"
-    onClick={e=>{ e.stopPropagation(); setDraft(minutes > 0 ? String(minutes) : '') }} style={{ ...button, whiteSpace:'nowrap', flexShrink:0 }}>
-    {minutes > 0 ? `${minutes} min` : active ? 'Now · set time' : 'Set time'}
+    onClick={e=>{ e.stopPropagation(); setDraft(minutes > 0 ? String(minutes) : '') }} style={{ ...button, whiteSpace:'nowrap', flexShrink:0, ...(narrow && !(minutes > 0) ? { whiteSpace:'normal', width:49, lineHeight:1.2 } : {}) }}>
+    {minutes > 0 ? `${minutes} min` : active && !narrow ? 'Now · set time' : 'Set time'}
   </button>
   return <form data-testid="step-plan-form" onClick={e=>e.stopPropagation()} onSubmit={e=>{
     e.preventDefault(); e.stopPropagation(); if (valid) { onSave(value); setDraft(null) }

@@ -29,7 +29,7 @@ export function plannedLength(task) {
 export function templateFromTask(task, now = new Date()) {
   const cats = (Array.isArray(task?.cats) && task.cats.length) ? task.cats.filter(Boolean)
     : (task?.cat || task?.tag) ? [task.cat || task.tag] : []
-  const subtasks = (Array.isArray(task?.subtasks) ? task.subtasks : [])
+  const subtasks = (Array.isArray(task?.subtasks) ? task.subtasks : []).filter(s => !s?.gone)
     .map(s => clean(typeof s === 'string' ? s : s?.text)).filter(Boolean)
     .map(text => ({ text }))
   return {

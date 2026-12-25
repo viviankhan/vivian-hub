@@ -32,7 +32,7 @@ const day = (iso) => (typeof iso === 'string' && iso.length >= 10 ? iso.slice(0,
 const localDay = (iso) => { const d = new Date(iso); return Number.isFinite(d.getTime()) ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : '' }
 const str = (v) => (typeof v === 'string' ? v : '')
 const join = (...parts) => parts.flat(3).map(p => (typeof p === 'string' || typeof p === 'number' ? String(p) : '')).filter(Boolean).join(' · ')
-const subs = (list) => (Array.isArray(list) ? list.map(s => str(s?.text ?? s?.label ?? s)).filter(Boolean) : [])
+const subs = (list) => (Array.isArray(list) ? list.filter(s => !s?.gone).map(s => str(s?.text ?? s?.label ?? s)).filter(Boolean) : [])
 
 export function buildIndex(d = {}) {
   const rows = []

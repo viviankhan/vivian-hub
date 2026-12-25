@@ -20,7 +20,7 @@ function addMin(time, mins) {
   const t = Math.min(h * 60 + m + mins, 23 * 60 + 59)
   return `${two(Math.floor(t / 60))}:${two(t % 60)}`
 }
-export default function FocusMode({ title, icon, color = '#4A9EB5', time, durationMins, preview = false, startedAt = null, onStart = null, pauses = [], pausedAt = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey = '', sessionKey = '', onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onRemoveSub, onOwnStep, onAddStep, addStepAsks, repeating = false, taskDone = false, onDone, onPause, onResume, onEndNow, endNowTrims = false, onClose }) {
+export default function FocusMode({ title, icon, color = '#4A9EB5', time, durationMins, preview = false, startedAt = null, onStart = null, pauses = [], pausedAt = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey = '', sessionKey = '', onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onRemoveSub, onRemoveStep = null, onOwnStep, onAddStep, addStepAsks, repeating = false, taskDone = false, onDone, onPause, onResume, onEndNow, endNowTrims = false, onClose }) {
   const [now, setNow] = useState(Date.now())
   const [openedAt] = useState(Date.now())
   // Pausing is now a live state owned by the parent (persisted so the pill can
@@ -93,7 +93,7 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
       <div ref={screen} tabIndex={-1} className="fs-screen" style={{ outline: 'none', '--fc': color, '--fa': deepForWhite(color, 6.6) }}>
         <FocusSteps title={title} steps={steps} subSteps={subSteps} runs={runs} plannedMins={plannedMins} recordedMsByStep={recordedMsByStep} taskKey={taskKey} sessionKey={sessionKey} preview={preview} onStart={onStart} paused={paused} pausedAt={pausedAt}
           onPause={onPause} onResume={onResume} onClose={onClose} onFinish={finish} taskDone={taskDone} repeating={repeating}
-          onStepDone={onStepDone} onStepUndo={onStepUndo} onSubDone={onSubDone} onSubUndo={onSubUndo} onRun={onRun} onAddSub={onAddSub} onRemoveSub={onRemoveSub} onAddStep={onAddStep} addStepAsks={addStepAsks} onOwnStep={onOwnStep} />
+          onStepDone={onStepDone} onStepUndo={onStepUndo} onSubDone={onSubDone} onSubUndo={onSubUndo} onRun={onRun} onAddSub={onAddSub} onRemoveSub={onRemoveSub} onRemoveStep={onRemoveStep} onAddStep={onAddStep} addStepAsks={addStepAsks} onOwnStep={onOwnStep} />
       </div>
     )
   }

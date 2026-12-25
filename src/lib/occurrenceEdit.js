@@ -1,10 +1,11 @@
 import { splitTimePrefix } from './occurrences.js'
+import { stepInUse } from './stepList.js'
 import { suggestGlyph } from './glyphs.jsx'
 
 // The steps a series shows on one day, as compared below. Ticks aren't part of
 // it: a series' steps are ticked per day, not in its editor.
 const stepsOn = (list, day) => JSON.stringify((list || [])
-  .filter(s => (!s.only || s.only === day) && (!s.from || s.from <= day))
+  .filter(s => stepInUse(s, day))
   .map(s => [s.id, s.text || '', s.days?.length ? s.days : null]))
 
 // `labelGuessed`: the label is Bloom's guess for a task without one, which is

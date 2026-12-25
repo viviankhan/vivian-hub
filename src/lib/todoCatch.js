@@ -85,7 +85,7 @@ export function sameTodo(a, b) {
 }
 
 const nameOf = (t) => splitTimePrefix(t?.text ?? t?.label ?? t?.title ?? '').title
-const stepsOf = (t) => (Array.isArray(t?.subtasks) ? t.subtasks : []).map(s => clean(typeof s === 'string' ? s : s?.text)).filter(Boolean)
+const stepsOf = (t) => (Array.isArray(t?.subtasks) ? t.subtasks : []).filter(s => !s?.gone).map(s => clean(typeof s === 'string' ? s : s?.text)).filter(Boolean)
 
 // Where a to-do is already saved, or null: { where, text }.
 //   tasks: the open tasks (Inbox and dated, with their checklists),
