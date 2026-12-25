@@ -5894,10 +5894,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
         summary={summary} todos={todos}
         recurringTasks={recurringTasks} recurringExceptions={recurringExceptions} />
 
-      {showRail && <div className="look-row">
-        <DayRecall key={viewDate} date={viewDate} sessions={appUse} plays={plays} stops={placeStops} log={wlLog} />
-        <div data-layer-slot="" />
-      </div>}
+      {showRail && <DayRecall key={viewDate} date={viewDate} sessions={appUse} plays={plays} stops={placeStops} log={wlLog} />}
 
       {/* Subscribed-calendar visibility toggles — hide/show each imported feed
           across the whole app right from the day view. */}

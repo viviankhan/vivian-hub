@@ -51,7 +51,6 @@ await page.waitForTimeout(800); await clearAsks()
 
 console.log('— the bar —')
 ok('only its handle shows at first', await page.locator('[data-testid="layer-handle"]').count() === 1 && await page.locator('.layer-btn').count() === 0)
-ok('the arrow scrolls with the page, so it never floats over a tick', await page.evaluate(() => { for (let e = document.querySelector('[data-testid="layer-handle"]'); e; e = e.parentElement) if (getComputedStyle(e).position === 'fixed') return false; return true }))
 ok('and no layer is drawn', await page.locator('.layer-lane').count() === 0)
 ok('the old left lane and the chips are gone', await page.locator('.rail-media').count() === 0 && !/Spotify \d+m|♪ Speed/.test(await page.evaluate(() => document.body.innerText)))
 await page.locator('[data-testid="layer-handle"]').click(); await page.waitForTimeout(250)

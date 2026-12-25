@@ -2133,10 +2133,6 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
 /* The bar: a handle on the right edge of the screen; open, the four layers. */
 .layer-bar { position: fixed; right: 0; top: 38%; z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
 .layer-bar > * { pointer-events: auto; }
-.look-row { position: relative; }
-.look-row .layer-bar { position: absolute; top: 0; flex-direction: row-reverse; align-items: center; gap: 4px; }
-.look-row .layer-btns { flex-direction: row; gap: 3px; padding: 3px; border-radius: 22px; }
-.look-row .layer-handle { width: 44px; height: 44px; border-radius: 22px; }
 .layer-handle { width: 20px; height: 46px; border: none; border-radius: 12px 0 0 12px; background: rgba(255,255,255,.82); color: #5B6B7A; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: -2px 2px 10px rgba(20,30,40,.14); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .layer-btns { display: flex; flex-direction: column; gap: 7px; padding: 8px 6px; border-radius: 16px 0 0 16px; background: rgba(255,255,255,.7); animation: layer-in .18s ease-out; }
 @keyframes layer-in { from { transform: translateX(100%); opacity: 0; } to { transform: none; opacity: 1; } }

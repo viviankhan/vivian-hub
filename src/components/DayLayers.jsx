@@ -60,12 +60,8 @@ const ICON = {
 // The bar on the right edge of the screen.
 export function LayerBar({ layers, edge = 0 }) {
   const { open, on, setOpen, toggle } = layers
-  // It lives at the right end of the Look back row, so it never floats over a
-  // tick circle further down the day.
-  const [slot, setSlot] = useState(null)
-  useEffect(() => { setSlot(document.querySelector('[data-layer-slot]')) }, [])
-  const bar = (
-    <div className={`layer-bar ${open ? 'open' : ''}`} data-testid="layer-bar" style={slot ? undefined : { right: edge }}>
+  return (
+    <div className={`layer-bar ${open ? 'open' : ''}`} data-testid="layer-bar" style={{ right: edge }}>
       <button type="button" className="layer-handle" data-testid="layer-handle" aria-expanded={open}
         aria-label={open ? 'Hide the layers bar' : 'Show the layers bar'} onClick={() => setOpen(!open)}>
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ transform: open ? 'rotate(180deg)' : 'none' }}><path d="M15 5l-7 7 7 7" /></svg>
@@ -82,7 +78,6 @@ export function LayerBar({ layers, edge = 0 }) {
       )}
     </div>
   )
-  return slot ? createPortal(bar, slot) : bar
 }
 
 // The colour each album cover trails, read off the picture itself and

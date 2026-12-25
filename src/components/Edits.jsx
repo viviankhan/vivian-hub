@@ -7,6 +7,7 @@ const EDIT_LOG = [
     date: '2026-12-25',
     summary: 'Your profile works out how you’d like to see it',
     changes: [
+      'The layers sidebar on the right is back exactly how it was.',
       'A dose you can’t take has its own answer now. The medication card has “Can’t take it” beside Taken, Not yet and Skipped, and you can say why if you want: “Not with me” or “Other”. It isn’t counted as taken or skipped, it stays on its day, and Bloom stops asking about it.',
       'If you take it later, even days later, open that day’s dose and tap “I took it”, then add when. It stays that day’s dose, and the days after it don’t move. “Clear answer” takes the answer off, and Undo works on all of it.',
       'When a step of a medication has its own days, Bloom asks about it by itself. Ticking the medication no longer ticks that step for you.',
@@ -18,7 +19,6 @@ const EDIT_LOG = [
       'Focus Now only opens the task now: nothing moves and no time counts until you tap Start now. If starting runs into what’s after it, Bloom asks what to move first.',
       'Above today’s timeline there is one line at a time now, the most pressing first, and the rest wait under “Things to check”. A dose that’s due keeps its own card. If your check-ins show when you left work, Bloom doesn’t ask; it offers your evening from then.',
       'Review evening shows the plan and its times first. Nothing moves until you tap Use these times, and Undo puts it back. Not now is for the rest of the day.',
-      'The small arrow that opens the layers is on the Look back row now, so it can’t cover the circle you tick.',
       'The blob no longer sits on top of Look back, or on Bloom’s line, early in the day or on an empty one.',
       'The small ··· beside each task is gone. Tap the task, then ⋯ at the top, for everything you can do to it.',
       'If you tap Later on “Did it happen?”, it comes back once. A second Later and it isn’t asked again.',
