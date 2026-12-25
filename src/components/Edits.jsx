@@ -8,6 +8,7 @@ const EDIT_LOG = [
     summary: 'Your profile works out how you’d like to see it',
     changes: [
       'Insights and Ask report your medications only from what was recorded. A dose you recorded still counts after you change its day. A weekly dose that was ticked along with its medication says “ticked but not confirmed”. A dose with no answer is never called missed, and “scheduled doses” is only said when the schedule back then is known.',
+      'Tap the line down the left of your day to log how you felt or a symptom at that time. Where nothing is recorded, the line is dashed.',
       'Overlapping tasks keep their own colours. Only checked tasks have a paler pill; the shape and scheduled times stay the same.',
       'Flick the new task sheet down, fast, to close it like ✕ does. A slow drag or a scroll won’t. If you’ve filled anything in, Bloom asks before closing.',
       'The layers sidebar on the right is back exactly how it was.',
