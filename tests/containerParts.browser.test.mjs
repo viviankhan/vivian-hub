@@ -192,7 +192,9 @@ try {
     await p.getByRole('button', {name:'Existing task',exact:true}).tap()
     if (saved) {
       await p.getByTestId('fab-more').tap()
-      await p.getByTestId('saved-open').tap()
+      if (await p.getByTestId('inbox-open').count()) throw new Error('an Inbox task was offered as a component')
+      await p.getByTestId('saved-search-open').tap()   // opened by search, the same list picks a component
+      await p.getByRole('button', {name:'Back',exact:true}).tap()
     }
   }
   const pickDay = async (p, name) => {

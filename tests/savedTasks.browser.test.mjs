@@ -160,7 +160,7 @@ await page.reload({waitUntil:'networkidle'})
 await page.waitForTimeout(800)
 for (let i = 0; i < 6 && await page.locator('.mind-scrim:not([data-testid])').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').last().click(); await page.waitForTimeout(400) }
 await page.getByTestId('fab-more').click()
-await page.getByTestId('saved-open').click()
+await page.getByTestId('inbox-open').click()
 await page.getByTestId('saved-row').filter({hasText:'Shopping'}).click()
 ok('Shopping in Inbox opens the same editable task, with its notes and checklist', await standardEditor.inputValue() === 'Shopping' && await page.getByPlaceholder('Add notes, details, anything to remember…').inputValue() === 'Bring reusable bags' && await page.locator('textarea,input').filter({visible:true}).evaluateAll(els=>els.some(e=>e.value==='Buy groceries')) && !(await scheduler.count()))
 await page.getByRole('button', {name:'More actions'}).click()

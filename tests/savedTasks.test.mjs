@@ -42,7 +42,8 @@ assert.deepEqual(all[2].items.map(x => x.id), ['b', 'd'])
 // One folder.
 assert.deepEqual(savedGroups(tpls, { folder: 'meals' }).flatMap(g => g.items.map(x => x.id)), ['b', 'd'])
 // Search looks in every folder, at names, folders, notes and steps.
-assert.deepEqual(savedGroups(tpls, { query: 'dinner', folder: 'Lab' }).flatMap(g => g.items.map(x => x.id)), ['b'])
+assert.deepEqual(savedGroups(tpls, { query: 'dinner', folder: 'Lab' }), [], 'a search stays in the open folder')
+assert.deepEqual(savedGroups(tpls, { query: 'dinner', folder: 'Meals' }).flatMap(g => g.items.map(x => x.id)), ['b'])
 assert.deepEqual(savedGroups(tpls, { query: 'meals' }).flatMap(g => g.items.map(x => x.id)), ['b', 'd'])
 assert.deepEqual(savedGroups(tpls, { query: 'cafeteria' }).flatMap(g => g.items.map(x => x.id)), ['d'])
 assert.deepEqual(savedGroups(tpls, { query: 'thaw' }).flatMap(g => g.items.map(x => x.id)), ['e'])
@@ -104,6 +105,12 @@ assert.deepEqual(suggestion.subtasks, [{ text:'Open notebook' }])
 assert.equal('date' in suggestion || 'time' in suggestion || 'freq' in suggestion, false)
 assert.deepEqual(savedTaskLook(suggestion, [{ id:'writing', color:'#52AB78', icon:'book' }]), { color:'#52AB78', icon:'book' })
 assert.deepEqual(savedTaskLook({ ...suggestion, color:'#123456', icon:'pen' }, [{ id:'writing', color:'#52AB78', icon:'book' }]), { color:'#123456', icon:'pen' })
+// A search ignores capitals and accents, and knows a few everyday words for the same thing.
+const plain = [{ id: 'k', text: 'Café with Zoë' }, { id: 'g', text: 'Gym' }, { id: 'm', text: 'Refill medication' }, { id: 'n', text: 'Gymnastics video' }]
+const finds = (q) => savedGroups(plain, { query: q }).flatMap(g => g.items.map(x => x.id))
+assert.deepEqual([finds('cafe zoe'), finds('CAFÉ'), finds('workout'), finds('meds'), finds('gym')], [['k'], ['k'], ['g'], ['m'], ['g', 'n']])
+assert.deepEqual(finds('work'), [], 'part of a word brings in nothing else')
+
 console.log('savedTasks explicit repeat suggestions and category colors: ok')
 
 // Dec 17 audit: one copy per name, sleep and blocks left out, names already

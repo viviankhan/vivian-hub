@@ -40,6 +40,9 @@ const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('vivian_
 const openTask = async (id) => { const p = page.locator(`[data-task-row="${id}"] [data-testid="task-pill"]`).first(); await p.scrollIntoViewIfNeeded(); await p.click(); await page.waitForTimeout(400) }
 const closeEditor = async () => { await page.locator('button[aria-label="Close"]').first().click(); await page.waitForTimeout(300) }
 const openSaved = async () => { await page.click('[data-testid="fab-more"]'); await page.waitForTimeout(200); await page.click('[data-testid="saved-open"]'); await page.waitForTimeout(400) }
+// The field is behind the round button; Back puts the list back.
+const search = async (q) => { if (!await page.getByTestId('saved-search').count()) await page.getByTestId('saved-search-icon').click(); await page.getByTestId('saved-search').fill(q) }
+const back = async () => { await page.getByRole('button', { name: 'Back', exact: true }).click(); await page.waitForTimeout(100) }
 const names = () => page.$$eval('[data-testid="saved-row"] .saved-name', e => e.map(x => x.textContent))
 
 console.log('\n— save a task from the day —')
@@ -62,17 +65,17 @@ await closeEditor()
 console.log('\n— search and folders on the Saved tasks sheet —')
 await openSaved()
 ok('the new one is on the list', (await names()).includes('Run flow'), JSON.stringify(await names()))
-ok('with nine saved, a search box shows', await page.locator('[data-testid="saved-search"]').count() === 1)
+ok('search is a round button until it is tapped', await page.getByTestId('saved-search').count() === 0 && await page.getByTestId('saved-search-icon').isVisible())
 ok('no folders yet, so no folder row', await page.locator('.saved-folders').count() === 0)
-await page.fill('[data-testid="saved-search"]', 'din')
+await search('din')
 ok('search narrows the list', JSON.stringify(await names()) === '["Eat Dinner"]', JSON.stringify(await names()))
-await page.fill('[data-testid="saved-search"]', 'drive')
+await search('drive')
 const found = await page.$$eval('[data-testid="saved-row"]', e => e.map(x => [x.querySelector('.saved-name')?.textContent, x.querySelector('[data-testid="saved-where"]')?.textContent || '']))
 ok('search finds a task waiting under After work, tagged with where it is', found.some(([n, w]) => n === 'Drive Home' && w === 'After work'), JSON.stringify(found))
 ok('…and the saved Drive Home, with no tag', found.some(([n, w]) => n === 'Drive Home' && w === ''), JSON.stringify(found))
-await page.fill('[data-testid="saved-search"]', 'aurora')
+await search('aurora')
 ok('search looks at notes too', JSON.stringify(await names()) === '["Run flow"]', JSON.stringify(await names()))
-await page.fill('[data-testid="saved-search"]', '')
+await back()
 await page.locator('[data-testid="saved-row"]', { hasText: 'Run flow' }).click(); await page.waitForTimeout(200)
 const editor = page.getByRole('dialog', {name:'Edit task', exact:true})
 await editor.getByLabel('Saved task folder').fill('Lab')
@@ -97,6 +100,7 @@ await page.evaluate(() => {
   Object.defineProperty(window.visualViewport, 'offsetTop', { configurable: true, value: 100 })
   window.visualViewport.dispatchEvent(new Event('resize'))
 })
+await search('')
 await page.locator('[data-testid="saved-search"]').focus()
 const fit = await page.evaluate(() => {
   const search = document.querySelector('.saved-search').getBoundingClientRect()
@@ -111,11 +115,14 @@ await page.evaluate(() => {
   delete window.visualViewport.offsetTop
   window.visualViewport.dispatchEvent(new Event('resize'))
 })
+await back()
 await page.click('[data-testid="saved-folder"]'); await page.waitForTimeout(200)
 ok('tapping a folder shows just its tasks', JSON.stringify(await names()) === '["Run flow"]', JSON.stringify(await names()))
-await page.fill('[data-testid="saved-search"]', 'gym')
-ok('a search looks in every folder', JSON.stringify(await names()) === '["Gym"]', JSON.stringify(await names()))
-await page.fill('[data-testid="saved-search"]', '')
+await search('gym')
+ok('a search stays in the open folder and says so', (await names()).length === 0 && /No saved task matches “gym” in Lab\./.test(await page.getByTestId('saved-tasks').innerText()), await page.getByTestId('saved-tasks').innerText())
+await page.getByRole('button', { name: '1 match in other folders' }).click()
+ok('what is in other folders is one tap away, with the search kept', JSON.stringify(await names()) === '["Gym"]' && await page.getByTestId('saved-search').inputValue() === 'gym', JSON.stringify(await names()))
+await back()
 await page.getByRole('tab', { name: 'All' }).click(); await page.waitForTimeout(200)
 const all = await names()
 ok('All shows the After work group, then loose tasks, then each folder', all.length === 10 && all[0] === 'Drive Home' && all[9] === 'Run flow' && all[1] === 'Bus Ride', JSON.stringify(all))

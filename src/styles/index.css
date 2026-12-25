@@ -2704,13 +2704,29 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .picker-remove-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0 4px; padding: 8px 10px 8px 12px; border-radius: 12px; background: #F6F1F3; font: 500 13px/1.3 'DM Sans', sans-serif; color: var(--text); }
 .picker-remove-done { border: none; background: var(--teal); color: #fff; border-radius: 999px; padding: 7px 14px; min-height: 32px; font: 700 13px/1 'DM Sans', sans-serif; cursor: pointer; }
 .saved-ico { flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 13px; }
-.saved-name { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.saved-name { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; color: var(--text); line-height: 1.3; overflow-wrap: anywhere; }
 .saved-dur { flex-shrink: 0; font-size: 12px; color: var(--muted); }
 .saved-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
 .saved-alt { border: 1.5px solid var(--border); background: #fff; border-radius: 14px; padding: 12px; font: 600 14px/1 'DM Sans', sans-serif; color: var(--text); cursor: pointer; }
 /* Saved tasks: search box, folder row, and filing a task in a folder. */
 .saved-alt.on { border-color: var(--teal); }
-.saved-search { width: 100%; box-sizing: border-box; margin: 10px 0 2px; border: 1.5px solid var(--border); border-radius: 12px; padding: 10px 12px; font: 400 16px/1.2 'DM Sans', sans-serif; color: var(--text); background: #fff; }
+/* Its top row: a round search button, then Saved tasks and Inbox tasks at equal
+   widths. Searching turns the row into the field, the glass still on the left. */
+.saved-pick { display: flex; align-items: stretch; gap: 8px; }
+.saved-search-open { flex: 0 0 auto; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; align-self: center; padding: 0; border: 1px solid var(--border); border-radius: 50%; background: #fff; color: #2F5D6B; cursor: pointer; }
+.saved-list { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 22px; background: #fff; color: var(--text); font: 600 14.5px/1.2 'DM Sans', sans-serif; cursor: pointer; }
+.saved-list[aria-pressed="true"] { background: var(--forest); border-color: var(--forest); color: #fff; }
+.saved-find { flex: 1; min-width: 0; display: flex; align-items: center; height: 44px; box-sizing: border-box; padding-left: 12px; border: 1px solid #2F5D6B; border-radius: 22px; background: #fff; color: #2F5D6B; }
+.saved-find > svg { flex: none; }
+.saved-search { flex: 1; min-width: 0; height: 42px; box-sizing: border-box; border: 0; padding: 0 8px; font: 400 16px/1.2 'DM Sans', sans-serif; color: var(--text); background: none; outline: none; -webkit-appearance: none; appearance: none; }
+.saved-search::-webkit-search-cancel-button { display: none; }
+.saved-find:focus-within { box-shadow: 0 0 0 2px rgba(47, 93, 107, .25); }
+.saved-clear { flex: none; width: 44px; height: 44px; border: 0; background: none; color: #55646F; font-size: 22px; line-height: 1; cursor: pointer; }
+.saved-back { flex: none; min-width: 44px; min-height: 44px; padding: 0 6px; border: 0; background: none; color: #2F5D6B; font: 600 15px/1 'DM Sans', sans-serif; cursor: pointer; }
+.saved-more { min-height: 44px; border: 0; background: none; color: #2F5D6B; font: 600 14px/1.3 'DM Sans', sans-serif; text-align: left; cursor: pointer; }
+.today-fab-pair { display: flex; align-items: center; gap: 8px; }
+.today-fab-pair .saved-search-open { box-shadow: 0 4px 16px rgba(0,0,0,.2); border: 0; animation: fab-in .16s ease both; }
+.today-fab-pair .today-fab-item { justify-content: center; width: 132px; height: 44px; padding: 0 12px; border-radius: 22px; }
 /* The folder chips: one row that scrolls sideways when it is wider than the
    phone. Its height is set outright (chip + room for the border), so the
    sheet's column layout can never squeeze it to half a chip on iPhone. */
@@ -2725,7 +2741,6 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .saved-chip.on { background: var(--forest); border-color: var(--forest); color: var(--green-light); }
 .saved-group { display: flex; flex-direction: column; gap: 10px; }
 .saved-new-folder { display: flex; gap: 8px; align-items: center; }
-.saved-new-folder .saved-search { margin: 0; flex: 1; min-width: 0; }
 .saved-new-folder .rail-log { width: auto; margin: 0; padding: 11px 16px; }
 .saved-new-folder .rail-log:disabled { opacity: .5; cursor: default; }
 
@@ -2737,7 +2752,7 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .today-fab-item span { font-size: 17px; }
 @keyframes fab-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (max-width: 768px) { .today-fab-menu { right: 22px; bottom: calc(152px + env(safe-area-inset-bottom)); } }
-@media (prefers-reduced-motion: reduce) { .today-fab-item { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .today-fab-item, .today-fab-pair .saved-search-open { animation: none; } }
 
 /* Settings on the "How you're running" card: groups that open one at a time,
    short labels, and the longer explanations tucked behind a "?". */

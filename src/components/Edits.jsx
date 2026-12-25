@@ -7,6 +7,8 @@ const EDIT_LOG = [
     date: '2026-12-25',
     summary: 'Your profile works out how you’d like to see it',
     changes: [
+      'In the ⋯ menu on Today, Saved tasks and Inbox tasks are two buttons now, each with its own round search button. Tap the name to browse the list, or the search button to open it ready to type. The list stays under the search, and Back puts it where you were.',
+      'Search looks in the list and folder you’re in, and tells you if there are matches somewhere else. Capitals and accents don’t matter, and some everyday words find each other, like “workout” and Gym. Looking never changes a task.',
       'Log food opens your camera. Take a photo, or choose one, and it’s saved with its own time. Name it, tap Save as eaten, and it goes on the day the photo was taken.',
       'Bloom fills in which meal from when you woke, when you usually eat and what’s already logged, and the place if your phone had checked in there. If it can’t tell, it leaves that part out.',
       'A photo never counts as a meal until you say you ate it. If you’d already tapped “I ate” around then, it asks if it’s the same meal.',

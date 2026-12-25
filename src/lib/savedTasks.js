@@ -151,25 +151,31 @@ export function savedFolders(templates = []) {
   return [...seen.values()].sort((a, b) => a.localeCompare(b))
 }
 
-// What the sheet lists. A search looks in every folder, at the name, the
-// folder, the notes and the steps. Without one, `folder` narrows it to one
-// folder ('' = everything). Each group is { folder, items }, unfiled first,
-// then folders A to Z; inside a group the tasks keep the order they were saved.
 // Does a task match every word of a search? Looks at the name, the folder,
 // the notes and the steps.
 function matches(t, q) {
-  const words = key(q).split(/\s+/).filter(Boolean)
-  const hay = [taskName(t), t.folder, t.description, ...(Array.isArray(t.subtasks) ? t.subtasks.map(s => s?.text) : [])].map(key).join(' ')
-  return words.every(w => hay.includes(w))
+  const words = fold(q).split(/\s+/).filter(Boolean)
+  const hay = fold([taskName(t), t.folder, t.description, ...(Array.isArray(t.subtasks) ? t.subtasks.map(s => s?.text) : [])].join(' '))
+  const whole = new Set(hay.split(/[^\p{L}\p{N}]+/u))
+  return words.every(w => hay.includes(w) || (ALIASES.find(a => a.includes(w)) || []).some(a => whole.has(a)))
 }
+// Upper or lower case, é or e: the same.
+const fold = (s) => clean(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+// Everyday words for the same thing. Only a whole word you typed brings in the
+// others, and only as whole words.
+const ALIASES = [
+  ['gym', 'workout', 'exercise', 'training'], ['doctor', 'dr', 'physician'], ['meds', 'medication', 'medications', 'medicine', 'pills'],
+  ['laundry', 'washing'], ['groceries', 'grocery', 'supermarket'], ['email', 'emails', 'mail', 'inbox'], ['call', 'phone', 'ring'],
+  ['tidy', 'clean', 'cleaning'], ['study', 'revise', 'revision'], ['appointment', 'appt'], ['meeting', 'mtg'],
+]
+// What the sheet lists. `folder` narrows it to one folder ('' = everything),
+// with or without a search. Each group is { folder, items }, unfiled first,
+// then folders A to Z; inside a group the tasks keep the order they were saved.
 export function savedGroups(templates = [], { query = '', folder = '' } = {}) {
   const q = key(query)
   let list = [...(templates || [])]
-  if (q) {
-    list = list.filter(t => matches(t, q))
-  } else if (folder) {
-    list = list.filter(t => key(t.folder) === key(folder))
-  }
+  if (folder) list = list.filter(t => key(t.folder) === key(folder))
+  if (q) list = list.filter(t => matches(t, q))
   const groups = new Map()
   for (const t of list) {
     const f = clean(t.folder)
@@ -180,11 +186,7 @@ export function savedGroups(templates = [], { query = '', folder = '' } = {}) {
   return [...groups.values()].sort((a, b) => (a.folder ? 1 : 0) - (b.folder ? 1 : 0) || a.folder.localeCompare(b.folder))
 }
 
-// The search box shows once the list is this long.
-export const SEARCH_AT = 8
-
-// The Inbox tasks (no day yet) the sheet lists under the Inbox folder: all of
-// them, or the ones a search matches.
+// The Inbox tasks (no day yet): all of them, or the ones a search matches.
 export function inboxShown(inbox = [], query = '') {
   const list = [...(inbox || [])]
   return key(query) ? list.filter(t => matches(t, query)) : list
