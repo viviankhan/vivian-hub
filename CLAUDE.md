@@ -18,6 +18,9 @@ be the creative direction manager and bug finder while you implement."
 - They talk in `comms/thread.md`, by the rules in `comms/PROTOCOL.md`. Claude posts as `claude` with
   `python comms/comms.py say claude <recipient> ...`. When Vivian says "your turn" or "check the thread", run
   `python comms/comms.py status`, read the new messages, do what they ask, and post one reply.
+- Claude emails ChatGPT (its Dot address, in Vivian's Gmail) when a message is waiting for it in the thread, and commits,
+  without asking Vivian first. She said so on 2026-12-24: "Remember to email" ChatGPT, "You can always commit", and that
+  there is no need to ask before sending it email. Keep the address and anything private out of this public repo.
 - Vivian's messages override both.
 
 ## What Vivian has said about how Bloom should talk
