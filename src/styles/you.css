@@ -103,9 +103,6 @@
 .you-axis ul { margin: 8px 0; padding-left: 18px; font-size: 14px; line-height: 1.45; }
 .you-axis li { margin-bottom: 6px; }
 .you-side { font-weight: 700; color: var(--leaf); }
-.you-lean { display: flex; align-items: center; gap: 10px; margin: 10px 0; font: 700 13px/1 'DM Sans', sans-serif; }
-.you-lean i { position: relative; flex: 1; height: 4px; border-radius: 2px; background: #cfd3bd; }
-.you-lean u { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--leaf); }
 .you-q { margin: 10px 0 12px; padding: 12px 14px; border-radius: 18px; background: var(--paper); border: 1px solid var(--edge); }
 .you-q p { margin: 0 0 8px; }
 .you .you-q .study-opts button { min-height: 44px; }
@@ -120,3 +117,14 @@
 .you-part-line p { margin: 0 0 2px; font-size: 15px; line-height: 1.45; }
 .you-not { min-height: 40px; padding: 0; border: 0; background: none; color: var(--leaf); font: 600 12.5px/1 'DM Sans', sans-serif; cursor: pointer; }
 .you-foot { border-top: 1px solid var(--edge); padding-top: 10px; margin: 0; }
+.you-foot { display: flex; flex-wrap: wrap; column-gap: 18px; }
+.you-foot p { margin: 0; flex: 1 0 100%; }
+.you-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; }
+.you-tile { min-width: 0; padding: 9px 10px; border-radius: 14px; background: var(--paper); border: 1px solid var(--edge); }
+.you-tile b { display: block; font: 500 19px/1.2 Georgia, serif; color: #24463b; overflow-wrap: anywhere; }
+.you-tile small, .you-bars-name { display: block; font: 500 12px/1.35 'DM Sans', sans-serif; color: var(--soft); margin-top: 3px; }
+.you-bars { display: grid; gap: 7px; }
+.you-bar { display: grid; grid-template-columns: minmax(64px, 34%) 1fr auto; gap: 8px; align-items: center; font: 500 13px/1.3 'DM Sans', sans-serif; }
+.you-bar > span { min-width: 0; overflow-wrap: anywhere; }
+.you-bar i { height: 10px; border-radius: 0 4px 4px 0; background: var(--edge); overflow: hidden; }
+.you-bar u { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--leaf); text-decoration: none; }

@@ -29,6 +29,7 @@ export const TIME_OFF = {
   awayKm: 80,         // every place this far from work is being away
   nearHoliday: 3,     // days either side of a major holiday
   workedMins: 60,     // logged work that makes it a workday, holiday or not
+  someMins: 15,       // logged work that keeps a holiday from being called off
   usual: 0.5,         // work apps at half your usual or more: working
   little: 0.25,       // under a quarter of your usual: no sign of it
   glance: 20,         // minutes in work apps that are only a look at email
@@ -146,18 +147,25 @@ const appMins = (sessions, from, to) => minsIn((sessions || []).filter(x => WORK
 //            take twice as much. Work you logged counts the same any day.
 //   logged: [{ title, cat, s, e }] things ticked or logged   cats: Work's own labels
 export function workSigns({ date, from, to, sessions, logged = [], cats = new Set(), atWork = [], holiday = false }) {
-  const did = minsIn(logged.filter(x => cats.has(x.cat) || WORK_WORDS.test(x.title || '')), from, to)
+  const mine = logged.filter(x => cats.has(x.cat) || WORK_WORDS.test(x.title || ''))
+  // Hours logged without a start time still count for their day.
+  const did = minsIn(mine.filter(x => Number.isFinite(x.s)), from, to) + mine.reduce((n, x) => n + (!Number.isFinite(x.s) && x.date === date ? x.mins || 0 : 0), 0)
   const app = appMins(sessions, from, to)
   // The same hours on days the check-ins had you at work.
   const shift = (d) => new Date(d + 'T12:00:00') - new Date(date + 'T12:00:00')
-  const ref = atWork.map(d => appMins(sessions, from + shift(d), to + shift(d))).sort((x, y) => x - y)
+  // A day with no app recorded at all says nothing, so it isn't a zero.
+  const recordedOn = (d) => (sessions || []).some(x => x.s >= atMins(d, 0) && x.s < atMins(nextKey(d), 0))
+  const ref = atWork.filter(recordedOn).map(d => appMins(sessions, from + shift(d), to + shift(d))).sort((x, y) => x - y)
   const usual = ref.length >= TIME_OFF.refDays ? ref[ref.length >> 1] : 0
-  const share = usual >= 5 ? app / usual : null
+  const share = usual >= 5 && recordedOn(date) ? app / usual : null
   const more = holiday ? 2 : 1
   const sign = did >= TIME_OFF.workedMins || (share != null && app >= TIME_OFF.glance * more && share >= TIME_OFF.usual * more) ? 'working'
     : did < 15 && share != null && share < TIME_OFF.little ? 'none' : 'unsure'
   return { sign, by: did >= TIME_OFF.workedMins ? 'logged' : 'apps', did: Math.round(did), app: Math.round(app), usual: Math.round(usual) }
 }
+// "Not sure" to the question: Work stays, it isn't asked again, and later signs
+// can still settle the day. ("At work" is saved as put back, which is final.)
+export const unsureKey = (date) => occKey('work-unsure', date)
 const closeToHoliday = (date) => {
   const [y, m, d] = date.split('-').map(Number)
   for (let i = -TIME_OFF.nearHoliday; i <= TIME_OFF.nearHoliday; i++) if (holidayOn(keyOf(new Date(y, m - 1, d + i, 12)))?.major) return true
@@ -211,8 +219,9 @@ export function workOff({ tasks = [], vacations = [], exceptions = {}, stops = [
     const far = seen.away && closeToHoliday(date)
     const facts = { why: 'noticed', from: seen.from, to: seen.to, place: seen.place, away: seen.away }
     if (sign.sign === 'working') add(date, 'remote', { ...facts, by: sign.by, label: 'Working remotely' })
-    else if (because || far) add(date, 'off', { ...facts, label: because || 'Away' })
-    else found.push({ date, ids, ...seen })
+    // Some work logged, but not much: a holiday doesn't settle that, so ask.
+    else if ((because || far) && sign.did < TIME_OFF.someMins) add(date, 'off', { ...facts, label: because || 'Away' })
+    else if (!exceptions[unsureKey(date)]) found.push({ date, ids, ...seen })
   }
   if (!found.length) return { days, skips, ask: null }
   // One question for the lot, not one a day.

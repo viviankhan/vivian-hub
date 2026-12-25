@@ -3,6 +3,9 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+    # Messages between Claude and ChatGPT aren't part of the app, and shouldn't
+    # cancel a release that's on its way.
+    paths-ignore: ['comms/**']
   # Lets a deploy be re-run by hand from the Actions tab.
   workflow_dispatch:
 

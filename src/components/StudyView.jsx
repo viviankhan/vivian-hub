@@ -32,6 +32,7 @@ import { getJournal } from '../lib/lifelog.js'
 import { study } from '../lib/scientist.js'
 import StudyPortrait, { PortraitLead, Marks, Fold } from './StudyPortrait.jsx'
 import YouCard from './YouCard.jsx'
+import { topicsOf } from '../lib/taste.js'
 import '../styles/you.css'
 
 const DAY = 86400000
@@ -118,6 +119,7 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
   if (!blob) return <div className="in-empty">Opening the notebook…</div>
   const askIt = () => {
     if (!q.trim()) return
+    window.dispatchEvent(new CustomEvent('you-asked', { detail: topicsOf(q) }))   // what you ask about moves up in the profile
     setOpenRow(null)
     if (time?.ask(q.trim())) { setReply(null); return }
     time?.clear()
@@ -175,7 +177,7 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
         </Fold>}
       </section>
 
-      <YouCard profile={portrait?.who} told={blob.told || {}} onTell={told => save({ ...latest.current, told })} fb={fb} mark={mark} />
+      <YouCard profile={portrait?.who} texts={portrait?.texts} checkins={checkins} webRows={webRows} today={today} told={blob.told || {}} onTell={told => save({ ...latest.current, told })} fb={fb} mark={mark} />
       <PortraitLead s={portrait} ready={!!recall} since={since} recorded={records.length} fb={fb} mark={mark} />
 
       <StudyPortrait s={portrait} fb={fb} mark={mark} />

@@ -4,6 +4,18 @@
 
 const EDIT_LOG = [
   {
+    date: '2026-12-25',
+    summary: 'Your profile works out how you’d like to see it',
+    changes: [
+      'Insights → You can show your profile as short facts, pictures or sentences. Bloom picks one from how you write, and says why. If you don’t use it, it tries another.',
+      'Personality type is no longer at the top for everyone. It leads only if you’ve written about it, looked it up, or keep opening it. If you pass it by for five days, it goes away. “Not for me” puts it away at once, and you can bring it back.',
+      'The parts you open, ask about and write about move up.',
+      'Fixed from ChatGPT’s review: walking with a friend no longer makes them a pet, nights of the same length are no longer called short, and what you write about at work no longer nudges your type. The type now goes mostly by your answers, and you can answer “Both, or it depends” or skip.',
+      'Days off: hours you add with Log time now count as work, a little logged work on a holiday gets a question instead of a day off, and “Not sure” lets later signs settle the day.',
+      'For this, Bloom notes which parts of your profile you open and how long it’s on screen. That stays in your account with the rest of your records.',
+    ],
+  },
+  {
     date: '2026-12-24',
     summary: 'Who you are so far: Bloom’s profile of you',
     changes: [

@@ -45,7 +45,7 @@ import { RECIPE_KEY, withRecipe, recipeFill } from './lib/containerRecipes.js'
 import { occKey, recurringOccurrencesForDate, splitTimePrefix, withDetachedExceptions } from './lib/occurrences.js'
 import { loadBlockParts, blockPartsSnapshot, BLOCK_PARTS_EVENT, BLOCK_PARTS_UI_ENABLED, visibleBlockParts, partOccId, layoutParts, dayParts, isStepTickId, partForOccId } from './lib/blockParts.js'
 import { registerEmotionPrefs } from './lib/wellness.js'
-import { workOff, withWorkOff, setWorkOffSkips } from './lib/timeOff.js'
+import { workOff, withWorkOff, setWorkOffSkips, unsureKey } from './lib/timeOff.js'
 import { DEFAULT_ABSENCE_RULE, normalizeRule, evaluateAbsence } from './lib/absence.js'
 import { loadPresence, startPresence, markAbsenceHandled } from './lib/presence.js'
 import { runMigrationIfNeeded, seedCategoriesIfNeeded } from './lib/migrate.js'
@@ -1289,10 +1289,11 @@ export default function App() {
     stops:[...placeStops, ...getVisits().filter(v => !v.checkin)],
     isMed:isMedSync, keepIds:new Set([...Object.keys(containerRecipes || {}), ...Object.keys(blockPartsSnapshot().blocks || {})]),
     sessions:appUse,
-    logged:commitments.filter(c => c.done && c.time && c.date).map(c => { const s = new Date(`${c.date}T${String(c.time).slice(0, 5)}:00`).getTime(); return { title:c.text, cat:c.cat, s, e:s + (c.durationMins || 15) * 60000 } }),
+    logged:commitments.filter(c => c.done && c.time && c.date).map(c => { const s = new Date(`${c.date}T${String(c.time).slice(0, 5)}:00`).getTime(); return { title:c.text, cat:c.cat, s, e:s + (c.durationMins || 15) * 60000 } })
+      .concat(timeLogs.filter(t => t?.date && t.mins > 0).map(t => ({ title:t.title, cat:t.cat, date:t.date, mins:t.mins, s:t.startMs, e:Number.isFinite(t.startMs) ? t.startMs + t.mins * 60000 : undefined }))),
     recorded:(id, date) => !!completions[`${date}_${id}`] || !!occStartedAll[occKey(id, date)],
     startOf:(id, date) => { try { const v = JSON.parse(localStorage.getItem('vivian_timeshift_' + date) || '{}')?.[id]; return Number.isFinite(v) ? v : null } catch { return null } },
-  })), [loading, recurringTasksEnriched, vacations, events, externalSpans, savedExceptions, placeStops, stopsNow, appUse, commitments, containerRecipes, completions, occStartedAll, dayEditsVer])
+  })), [loading, recurringTasksEnriched, vacations, events, externalSpans, savedExceptions, placeStops, stopsNow, appUse, commitments, timeLogs, containerRecipes, completions, occStartedAll, dayEditsVer])
   const workDaysOff = useMemo(() => JSON.parse(workOffText), [workOffText])
   const scheduleExceptions = useMemo(() => { setWorkOffSkips(workDaysOff.skips); return withWorkOff(savedExceptions, workDaysOff.skips) }, [savedExceptions, workDaysOff])
   // "Put work back": saved as false, so it isn't taken off that day again.
@@ -1300,6 +1301,13 @@ export default function App() {
     setRecurringExceptions_(prev => {
       const next = { ...prev }
       for (const [date, ids] of Object.entries(byDate)) for (const id of ids) next[occKey(id, date)] = false
+      setRecurringExceptions(next).catch(reportSaveError)
+      return next
+    })
+  }, [])
+  const workUnsure = useCallback((dates) => {
+    setRecurringExceptions_(prev => {
+      const next = { ...prev, ...Object.fromEntries(dates.map(d => [unsureKey(d), true])) }
       setRecurringExceptions(next).catch(reportSaveError)
       return next
     })
@@ -3458,7 +3466,7 @@ export default function App() {
     // Unified recurring schedule — the rule-enriched templates, the synced skip
     // map, and the operations Today/Week/Calendar share so all three stay in sync.
     recurringTasks: recurringTasksEnriched,
-    recurringExceptions: scheduleExceptions, workDaysOff: workDaysOff.days, workOffAsk: workDaysOff.ask, putWorkBack,
+    recurringExceptions: scheduleExceptions, workDaysOff: workDaysOff.days, workOffAsk: workDaysOff.ask, putWorkBack, workUnsure,
     occStarted: occStartedAll,
     // Check-ins and place visits have loaded, so Work reads as located if you checked in.
     placesReady: !loading && placeEventsRead,

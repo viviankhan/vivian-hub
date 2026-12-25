@@ -14,8 +14,9 @@ ok('two questions for each letter', AXES.every(a => QUESTIONS.filter(q => q.axis
 {
   const t = T({ answers: { EI1: 'b' } })
   ok('an answer settles a letter and is shown as a clue', ax(t, 'EI').letter === 'I' && /You answered “Time by myself”/.test(ax(t, 'EI').clues[0].text))
-  ok('the next question is about another letter', t.question.axis !== 'EI')
-  const split = T({ answers: { EI1: 'b', EI2: 'a', SN1: 'a', TF1: 'a', JP1: 'a' } })
+  ok('one answer is a lean, not settled', ax(t, 'EI').sure === 'lean', ax(t, 'EI').sure)
+  ok('both or skip counts for neither side, and is not asked again', ax(T({ answers: { EI1: 'c', EI2: 's' } }), 'EI').letter === '' && T({ answers: { EI1: 'c', EI2: 's' } }).question.axis !== 'EI')
+  const split = T({ answers: { EI1: 'b', EI2: 'a', SN1: 'a', SN2: 'a', TF1: 'a', TF2: 'a', JP1: 'a', JP2: 'a' } })
   ok('two answers that disagree leave it open, and it stops asking', ax(split, 'EI').letter === '' && split.question === null)
 }
 {
@@ -24,25 +25,29 @@ ok('two questions for each letter', AXES.every(a => QUESTIONS.filter(q => q.axis
   ok('less energy on days with people leans I, with both averages', e.letter === 'I' && /averaged 2\.0 of 5 on 12 days with someone named and 3\.5 on 12/.test(e.clues[0].text), JSON.stringify(e))
   ok('a pick wins over the clues, which stay visible', ax(T({ table, picks: { EI: 'E' } }), 'EI').letter === 'E' && ax(T({ table, picks: { EI: 'E' } }), 'EI').clues.length > 0)
 }
+ok('what someone writes about at work does not make a type (ChatGPT, comms #45)', T({ texts: Array.from({ length: 20 }, () => ({ at: now, text: 'Analyzed the data and evidence for my goals, it makes sense' })), planned: { of: 40, ahead: 4 } }).letters === '????')
 ok('a few words are not enough to go on', ax(T({ texts: [{ at: now, text: 'I love this, sorry' }] }), 'TF').letter === '')
 ok('your own type, written down, counts', T({ texts: [{ at: now, text: 'lol I’m an INFP and it shows' }] }).letters === 'INFP')
 ok('someone else’s does not', T({ texts: [{ at: now, text: 'she is an ESTJ' }] }).letters === '????')
 {
   const p = ax(T({ planned: { of: 40, ahead: 4 } }), 'JP'), j = ax(T({ planned: { of: 40, ahead: 38 } }), 'JP')
-  ok('starting things unplanned leans P, planning ahead J', p.letter === 'P' && j.letter === 'J', JSON.stringify([p.lean, j.lean]))
+  ok('what gets put in Bloom early hints at J or P but never settles it', p.letter === '' && j.letter === '' && p.lean > 0 && j.lean < 0, JSON.stringify([p.lean, j.lean]))
 }
 {
   const table = Array.from({ length: 40 }, (_, i) => { const short = i % 3 === 0; return { date: key(39 - i), quiet: i === 39 || short ? 300 : 480, energy: i === 39 ? null : short ? 2 : 3.5, wake: 490, bed: 1430, done: 3 + (i % 5), moved: i % 4 ? 0 : 1, 'did:learning': 1, 'did:making': 0 } })
   const entries = table.flatMap(r => [{ date: r.date, title: 'Reading: chapter ' + r.date, people: [] }, { date: r.date, title: 'Car ride', people: [] }])
   const run = (o) => youProfile({ table, entries, today, now, ...o }), text = (r, id) => r.sections.find(s => s.id === id)?.lines.map(l => l.text).join('\n') || ''
   const r = run()
-  ok('after a short night, today first, with what followed such nights', /^Today may hold less than usual\. Your phone was quiet for 5h last night, and after nights that short your logged energy averaged 2\.0 of 5, against 3\.5/.test(text(r, 'capacity')), text(r, 'capacity'))
-  ok('no such line after a usual night', !/Today may/.test(text(run({ table: [...table.slice(0, -1), { ...table[39], quiet: 480 }] }), 'capacity')))
-  ok('when nights change nothing, it doesn’t claim they do', /shorter than two thirds/.test(text(run({ table: table.map(x => ({ ...x, energy: x.energy && 3 })) }), 'capacity')))
-  ok('habits in clock times', /first pick up your phone around 8:10 AM/.test(text(r, 'habits')), text(r, 'habits'))
+  ok('after a short night, today first, with what followed such nights', /^Your phone was quiet for 5h overnight\. On \d+ recorded days after similarly short nights, you rated your energy 2\.0 of 5, against 3\.5/.test(text(r, 'capacity')), text(r, 'capacity'))
+  ok('no such line after a usual night', !/quiet for .* overnight/.test(text(run({ table: [...table.slice(0, -1), { ...table[39], quiet: 480 }] }), 'capacity')))
+  ok('when nights change nothing, it doesn’t claim they do', /quiet for 5h overnight, less than usual\./.test(text(run({ table: table.map(x => ({ ...x, energy: x.energy && 3 })) }), 'capacity')))
+  ok('habits in clock times', /first phone use is usually around 8:10 AM/.test(text(r, 'habits')), text(r, 'habits'))
   ok('rides are not something you go for', /Reading \(40\)/.test(text(r, 'likes')) && !/Car ride/.test(text(r, 'likes')))
   { const e = table.map((x, i) => ({ date: x.date, title: i % 2 ? 'Walk Prince' : 'Coffee with Ana', people: [i % 2 ? 'Prince' : 'Ana'] })), w = run({ entries: e })
     ok('a pet you walk is not company', /Ana \(20\)/.test(text(w, 'likes')) && !/Named most[^\n]*Prince/.test(text(w, 'likes')) && /on 20 of 40 days/.test(JSON.stringify(w.type)), text(w, 'likes')) }
+  ok('twenty nights the same length are not short nights', !/overnight/.test(text(run({ table: table.map(x => ({ ...x, quiet: 480 })) }), 'capacity')))
+  { const e = table.map((x, i) => ({ date: x.date, title: i % 2 ? 'Walk with Ana' : 'Coffee with Ana', people: ['Ana'] }))
+    ok('someone you walk with is not a pet', /Named most in what you do: Ana \(40\)/.test(text(run({ entries: e }), 'likes'))) }
   ok('quiet phone is never called sleep', /not sleep itself/.test(r.sections.find(s => s.id === 'body').lines[0].basis))
   ok('every line says what it rests on, and ids are unique', r.sections.every(s => s.lines.every(l => l.basis && l.id)) && new Set(r.sections.flatMap(s => s.lines.map(l => l.id))).size === r.sections.flatMap(s => s.lines).length)
 }

@@ -11,7 +11,7 @@ const list = (a) => a.length < 3 ? a.join(' and ') : `${a.slice(0, -1).join(', '
 const newId = (i = 0) => 'v-' + (Date.now() + i)
 const REMOTELY = 'Working remotely'
 
-const REASONS = ['Vacation', 'Sick', 'Appointment', 'Other']
+const REASONS = ['Vacation', 'Sick', 'Appointment']
 
 export function WorkOffNote({ day, date, now, onPutBack, addVacation }) {
   const [open, setOpen] = useState(false)
@@ -39,7 +39,7 @@ export function WorkOffNote({ day, date, now, onPutBack, addVacation }) {
   )
 }
 
-export function WorkOffAsk({ ask, today, onNo, addVacation }) {
+export function WorkOffAsk({ ask, today, onNo, onUnsure, addVacation }) {
   const [each, setEach] = useState(false)     // answering a day at a time
   const [why, setWhy] = useState(false)       // said "Day off"; the reason is optional
   if (!ask || !addVacation) return null
@@ -53,13 +53,13 @@ export function WorkOffAsk({ ask, today, onNo, addVacation }) {
         : <p><strong>{only ? `Were you working ${names === 'today' ? names : `on ${names}`}?` : `Were these days off, remote, or at work: ${names}?`}</strong> Your phone wasn’t near work for the part of the day recorded.</p>}
       <div className="work-off-actions">
         {why ? <>
-          {REASONS.map(r => <button key={r} type="button" onClick={() => save(r === 'Other' ? 'Time off' : r)}>{r}</button>)}
+          {REASONS.map(r => <button key={r} type="button" onClick={() => save(r)}>{r}</button>)}
           <button type="button" onClick={() => save('Time off')}>Skip</button>
         </> : <>
           <button type="button" onClick={() => setWhy(true)}>Day off</button>
           <button type="button" onClick={() => save(REMOTELY)}>Working remotely</button>
           <button type="button" onClick={leave}>At work</button>
-          <button type="button" onClick={leave}>Not sure</button>
+          <button type="button" onClick={() => onUnsure(dates)}>Not sure</button>
           {!only && <button type="button" onClick={() => setEach(true)}>Different days</button>}
         </>}
       </div>
