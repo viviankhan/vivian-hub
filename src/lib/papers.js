@@ -12,6 +12,7 @@
 // ─────────────────────────────────────────────────────────────
 import { supabase, isUsingSupabase, supabaseUrl, supabaseAnonKey } from './storage.js'
 import { getUserId } from './auth.js'
+import { readTable } from './paging.js'
 
 export const papersAvailable = isUsingSupabase
 
@@ -33,15 +34,20 @@ function check({ data, error }) {
 // (supabase_papers.sql not re-run) lacks them, and the shelf must still load.
 const SERVER_COLUMNS = ',processing,processing_error'
 let serverColumns = true
+// All of them, newest first.
+const shelf = async (columns) => {
+  const r = await readTable(supabase, 'papers', { columns })
+  return { data: r.rows.sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0)), error: r.rows.length ? null : r.error }
+}
 export async function listPapers() {
   need()
   if (serverColumns) {
-    const r = await supabase.from('papers').select(LIST_COLUMNS + SERVER_COLUMNS).order('created_at', { ascending: false })
+    const r = await shelf(LIST_COLUMNS + SERVER_COLUMNS)
     if (!r.error) return r.data || []
     if (!/processing/.test(r.error.message || '')) check(r)
     serverColumns = false
   }
-  return check(await supabase.from('papers').select(LIST_COLUMNS).order('created_at', { ascending: false })) || []
+  return check(await shelf(LIST_COLUMNS)) || []
 }
 export const serverReadingReady = () => serverColumns
 
@@ -124,7 +130,7 @@ function localProgress(id) {
 export async function listProgress(ids) {
   need()
   let rows = []
-  try { rows = check(await supabase.from('paper_progress').select('paper_id,position_seconds,section_index,updated_at')) || [] } catch {}
+  try { rows = (await readTable(supabase, 'paper_progress', { columns: 'paper_id,position_seconds,section_index,updated_at', order: ['paper_id'] })).rows } catch {}
   const server = {}
   for (const r of rows) server[r.paper_id] = r
   const out = {}
