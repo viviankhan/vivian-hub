@@ -79,21 +79,21 @@ try {
     await page.getByRole('button', { name:item, exact:true }).tap()
     await settle(page)
   }
-  const manage = async (page, id, ...items) => {
-    await row(page, id).getByRole('button', { name:'Task actions', exact:true }).tap()
-    for (const item of items) await page.getByRole('button', { name:item }).tap()
+  // Every way of taking a task off the day that moves the rest up.
+  const why = async (page, id, name, item) => {
+    await editorMenu(page, id, name, item)
+    await page.getByPlaceholder('Reason (optional)').fill('Not needed')
+    await page.getByLabel('Reason for deleting').locator('xpath=..').getByRole('button', { name:/^Delete/ }).tap()
     await settle(page)
   }
-  // Every way of taking a task off the day that moves the rest up.
   const ways = [
-    ['a one-time task, from its editor', 'c-tidy', 'r-read', p => editorMenu(p, 'c-tidy', 'Tidy desk', 'Delete')],
-    ['a one-time task, from the row’s ⋯', 'c-tidy', 'r-read', p => manage(p, 'c-tidy', /Delete & log why/, /^Delete/)],
-    ['a one-time task, unscheduled', 'c-tidy', 'r-read', p => manage(p, 'c-tidy', /Unschedule/)],
-    ['a repeating task for today, from its editor', 'r-water', 'r-sort', p => editorMenu(p, 'r-water', 'Water plants', 'Delete this event')],
-    ['a repeating task for today, from the row’s ⋯', 'r-water', 'r-sort', p => manage(p, 'r-water', /Delete just this day/, /^Delete/)],
-    ['a repeating task from today on, from its editor', 'r-water', 'r-sort', p => editorMenu(p, 'r-water', 'Water plants', 'Delete this & all future')],
-    ['a repeating task from today on, from the row’s ⋯', 'r-water', 'r-sort', p => manage(p, 'r-water', /Delete this & all future/)],
-    ['a repeating task on every day, from the row’s ⋯', 'r-water', 'r-sort', p => manage(p, 'r-water', /Delete every occurrence/)],
+    ['a one-time task', 'c-tidy', 'r-read', p => editorMenu(p, 'c-tidy', 'Tidy desk', 'Delete')],
+    ['a one-time task, with a reason', 'c-tidy', 'r-read', p => why(p, 'c-tidy', 'Tidy desk', 'Delete & log why')],
+    ['a one-time task, moved to Inbox tasks', 'c-tidy', 'r-read', p => editorMenu(p, 'c-tidy', 'Tidy desk', 'Move to Inbox tasks')],
+    ['a repeating task for today', 'r-water', 'r-sort', p => editorMenu(p, 'r-water', 'Water plants', 'Delete this event')],
+    ['a repeating task for today, with a reason', 'r-water', 'r-sort', p => why(p, 'r-water', 'Water plants', 'Delete this event & log why')],
+    ['a repeating task from today on', 'r-water', 'r-sort', p => editorMenu(p, 'r-water', 'Water plants', 'Delete this & all future')],
+    ['a repeating task on every day', 'r-water', 'r-sort', p => editorMenu(p, 'r-water', 'Water plants', 'Delete all events')],
   ]
   for (const [what, id, next, remove] of ways) {
     const { ctx, page } = await open()

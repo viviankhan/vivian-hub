@@ -753,7 +753,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     else if (scopePrompt) setScopePrompt(false)
     else if (showColorIcon) setShowColorIcon(false)
     else if (alertPickerOpen) setAlertPickerOpen(false)
-    else if (picker || focusOpen || document.querySelector('.photo-lightbox') || sheet.current?.querySelector('.step-menu')) return
+    else if (picker || document.querySelector('.photo-lightbox') || sheet.current?.querySelector('.step-menu')) return
     else if (at.matches?.('input, textarea, select')) sheet.current?.focus({ preventScroll: true })
     else onClose()
   }
