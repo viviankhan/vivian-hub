@@ -21,13 +21,14 @@ ok('two questions for each letter', AXES.every(a => QUESTIONS.filter(q => q.axis
 }
 {
   const table = Array.from({ length: 24 }, (_, i) => ({ date: key(i), people: i % 2, energy: i % 2 ? 2 : 3.5 }))
-  const e = ax(T({ table }), 'EI')
-  ok('less energy on days with people leans I, with both averages', e.letter === 'I' && /averaged 2\.0 of 5 on 12 days with someone named and 3\.5 on 12/.test(e.clues[0].text), JSON.stringify(e))
-  ok('a pick wins over the clues, which stay visible', ax(T({ table, picks: { EI: 'E' } }), 'EI').letter === 'E' && ax(T({ table, picks: { EI: 'E' } }), 'EI').clues.length > 0)
+  ok('energy on days with people never sets a letter (ChatGPT, comms #47)', T({ table }).letters === '????' && !/energy/.test(JSON.stringify(ax(T({ table }), 'EI').clues)))
+  const e = ax(T({ table: table.map(r => ({ ...r, people: r.date === key(0) || r.date === key(1) || r.date === key(2) ? 1 : 0 })), picks: { EI: 'E' } }), 'EI')
+  ok('a pick wins, and the clues stay visible', e.letter === 'E' && e.clues.length > 0, JSON.stringify(e))
 }
 ok('what someone writes about at work does not make a type (ChatGPT, comms #45)', T({ texts: Array.from({ length: 20 }, () => ({ at: now, text: 'Analyzed the data and evidence for my goals, it makes sense' })), planned: { of: 40, ahead: 4 } }).letters === '????')
 ok('a few words are not enough to go on', ax(T({ texts: [{ at: now, text: 'I love this, sorry' }] }), 'TF').letter === '')
-ok('your own type, written down, counts', T({ texts: [{ at: now, text: 'lol I’m an INFP and it shows' }] }).letters === 'INFP')
+{ const t = T({ texts: [{ at: now, text: 'The character says "I am an ESTJ" in the dialogue.' }] })
+  ok('a type found in writing is asked about, not believed', t.letters === '????' && t.mentioned === 'ESTJ' && T({ texts: [{ at: now, text: 'I am an ESTJ' }], answers: { stated: 'no' } }).mentioned === '') }
 ok('someone else’s does not', T({ texts: [{ at: now, text: 'she is an ESTJ' }] }).letters === '????')
 {
   const p = ax(T({ planned: { of: 40, ahead: 4 } }), 'JP'), j = ax(T({ planned: { of: 40, ahead: 38 } }), 'JP')
@@ -47,6 +48,7 @@ ok('someone else’s does not', T({ texts: [{ at: now, text: 'she is an ESTJ' }]
     ok('a pet you walk is not company', /Ana \(20\)/.test(text(w, 'likes')) && !/Named most[^\n]*Prince/.test(text(w, 'likes')) && /on 20 of 40 days/.test(JSON.stringify(w.type)), text(w, 'likes')) }
   ok('twenty nights the same length are not short nights', !/overnight/.test(text(run({ table: table.map(x => ({ ...x, quiet: 480 })) }), 'capacity')))
   { const e = table.map((x, i) => ({ date: x.date, title: i % 2 ? 'Walk with Ana' : 'Coffee with Ana', people: ['Ana'] }))
+    ok('nor someone you walk to school', /Named most in what you do: Ana/.test(text(run({ entries: e.map(x => ({ ...x, title: 'Walk Ana to school' })) }), 'likes')))
     ok('someone you walk with is not a pet', /Named most in what you do: Ana \(40\)/.test(text(run({ entries: e }), 'likes'))) }
   ok('quiet phone is never called sleep', /not sleep itself/.test(r.sections.find(s => s.id === 'body').lines[0].basis))
   ok('every line says what it rests on, and ids are unique', r.sections.every(s => s.lines.every(l => l.basis && l.id)) && new Set(r.sections.flatMap(s => s.lines.map(l => l.id))).size === r.sections.flatMap(s => s.lines).length)

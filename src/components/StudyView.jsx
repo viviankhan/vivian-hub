@@ -177,7 +177,7 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
         </Fold>}
       </section>
 
-      <YouCard profile={portrait?.who} texts={portrait?.texts} checkins={checkins} webRows={webRows} today={today} told={blob.told || {}} onTell={told => save({ ...latest.current, told })} fb={fb} mark={mark} />
+      <YouCard profile={portrait?.who} texts={portrait?.texts} checkins={checkins} today={today} told={blob.told || {}} onTell={told => save({ ...latest.current, told })} fb={fb} mark={mark} />
       <PortraitLead s={portrait} ready={!!recall} since={since} recorded={records.length} fb={fb} mark={mark} />
 
       <StudyPortrait s={portrait} fb={fb} mark={mark} />

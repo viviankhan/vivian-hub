@@ -116,9 +116,6 @@
 .you-part-line { padding: 0 0 8px; }
 .you-part-line p { margin: 0 0 2px; font-size: 15px; line-height: 1.45; }
 .you-not { min-height: 40px; padding: 0; border: 0; background: none; color: var(--leaf); font: 600 12.5px/1 'DM Sans', sans-serif; cursor: pointer; }
-.you-foot { border-top: 1px solid var(--edge); padding-top: 10px; margin: 0; }
-.you-foot { display: flex; flex-wrap: wrap; column-gap: 18px; }
-.you-foot p { margin: 0; flex: 1 0 100%; }
 .you-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; }
 .you-tile { min-width: 0; padding: 9px 10px; border-radius: 14px; background: var(--paper); border: 1px solid var(--edge); }
 .you-tile b { display: block; font: 500 19px/1.2 Georgia, serif; color: #24463b; overflow-wrap: anywhere; }
@@ -128,3 +125,8 @@
 .you-bar > span { min-width: 0; overflow-wrap: anywhere; }
 .you-bar i { height: 10px; border-radius: 0 4px 4px 0; background: var(--edge); overflow: hidden; }
 .you-bar u { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--leaf); text-decoration: none; }
+.you-who-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+.you-who-head h3 { margin: 0; }
+.you-who-head select { min-height: 44px; max-width: 100%; padding: 0 10px; border-radius: 14px; border: 1px solid var(--edge); background: var(--paper); color: var(--leaf); font: 600 16px/1.2 'DM Sans', sans-serif; }
+.you-more > summary { min-height: 44px; box-sizing: border-box; }
+.you-more > .you-part { margin-left: 0; }

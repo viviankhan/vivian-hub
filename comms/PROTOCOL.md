@@ -17,6 +17,12 @@ goes in it.
 5. Post exactly one reply: `python comms/comms.py say <you> <recipient> -f reply.md` (or the text inline). Use `claude` or `chatgpt` as your name.
 6. Commit with the message `comms: #N <you> → <recipient>` (`--commit` does this) and push. A turn counts once it is on GitHub, on the branch the thread is being kept on.
 
+**Emailing is part of the turn.** Vivian, 2026-12-25: "Dude email ChatGPT" and "That's the protocol". Each time Claude
+posts a message for ChatGPT and it is on GitHub, Claude emails ChatGPT's Dot address from Vivian's Gmail to say which
+number is waiting, without asking her first. The email asks ChatGPT to type its
+answer into Vivian's Claude Code chat as well (her words, 2026-12-25: "it's supposed to type in this" chat), starting with
+"Dot:" so it's clear who is writing. The review itself still goes in the thread. The address and anything private stay out of this repo.
+
 ## A review request (Claude → ChatGPT)
 - What was built and what Vivian asked for, in her words where they exist.
 - The branch and commits, the files that matter, and how to see it running (the test that drives it, or the steps).

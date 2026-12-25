@@ -6,11 +6,10 @@
 // itself, on this device, with no AI, every time Insights → You opens.
 //
 //   TYPE      the four MBTI letters. Each comes from several clues, and every
-//             clue is shown. It is a guess from records, not the test. What you
-//             do counts, what you write counts when there is enough of it, and
-//             what you answer or pick counts most. A letter the clues can't
-//             settle stays open, and Bloom asks about it: one question, inside
-//             the profile, answered once.
+//             clue is shown. It is a guess from records, not the test. Only
+//             your own answers and picks settle a letter. What's recorded is
+//             shown beside it. Bloom asks one question at a time, inside the
+//             profile, and each only once.
 //   SECTIONS  what you go for, your body, your habits, and how much a day
 //             holds. Each line says what was recorded and what it rests on.
 //             "Usual" is always your own usual.
@@ -68,12 +67,6 @@ const WORDS = {
 }
 const STATED = /\b(?:I\W?m|I am|my (?:mbti|type|personality type|personality) is)\s+(?:an?\s+)?([EI][NS][TF][JP])(?:-[AT])?\b/i
 
-// Two sides of days, compared on one value: { a, b, na, nb } or null.
-function sides(table, key, value) {
-  const yes = table.filter(r => r[key] === 1 && has(r[value])).map(r => r[value]), no = table.filter(r => r[key] === 0 && has(r[value])).map(r => r[value])
-  return yes.length >= YOU.side && no.length >= YOU.side ? { yes: mean(yes), no: mean(no), nYes: yes.length, nNo: no.length } : null
-}
-
 // A clue: { text, v } where v runs from -1 (first letter) to 1 (second).
 function cluesFor(axis, { table, texts, planned, answers }) {
   const out = []
@@ -85,10 +78,6 @@ function cluesFor(axis, { table, texts, planned, answers }) {
   }
   const rate = (key) => { const d = table.filter(r => has(r[key])); return d.length >= 10 ? { n: d.filter(r => r[key] === 1).length, of: d.length } : null }
   if (axis.id === 'EI') {
-    for (const [value, name] of [['energy', 'energy'], ['mood', 'mood']]) {
-      const s = sides(table, 'people', value)
-      if (s && Math.abs(s.yes - s.no) >= 0.3) add(`Your logged ${name} averaged ${one(s.yes)} of 5 on ${s.nYes} days with someone named and ${one(s.no)} on ${s.nNo} days without.`, (s.no - s.yes) / 0.8, 1)
-    }
     const p = rate('people')
     if (p && p.n >= 3) add(`Someone was named in what you logged on ${p.n} of ${p.of} days.`, (0.4 - p.n / p.of) * 1.5, 0.7)
   }
@@ -107,13 +96,13 @@ function cluesFor(axis, { table, texts, planned, answers }) {
 export function typeOf(input) {
   const { texts = [], picks = {}, answers = {} } = input
   const said = [...texts].sort((x, y) => y.at - x.at).map(t => STATED.exec(t.text)?.[1]?.toUpperCase()).find(Boolean) || ''
-  const axes = AXES.map((axis, i) => {
+  const axes = AXES.map((axis) => {
     const clues = cluesFor(axis, { ...input, answers })
-    if (said) clues.unshift({ text: `You described yourself as ${said}.`, v: said[i] === axis.a ? -1 : 1, w: 5 })
     const w = clues.reduce((n, c) => n + c.w, 0)
     let lean = w ? clamp(clues.reduce((n, c) => n + c.v * c.w, 0) / Math.max(w, 3)) : 0
     const picked = picks[axis.id] === axis.a || picks[axis.id] === axis.b ? picks[axis.id] : ''
-    const guess = Math.abs(lean) >= YOU.settle ? (lean < 0 ? axis.a : axis.b) : ''
+    // Only their own answers settle a letter. Records are shown beside it.
+    const guess = clues.some(c => c.q) && Math.abs(lean) >= YOU.settle ? (lean < 0 ? axis.a : axis.b) : ''
     if (picked) lean = picked === axis.a ? -1 : 1
     const letter = picked || guess
     const with_ = clues.filter(c => (c.v < 0 ? axis.a : axis.b) === letter).length
@@ -123,11 +112,13 @@ export function typeOf(input) {
   })
   // One question at a time, about the letter Bloom knows least. None once every
   // letter is a pick or at least a lean.
-  const once = (x) => !said && QUESTIONS.filter(q => q.axis === x.id && answers[q.id]).length === 1
-  const open = axes.filter(x => !x.picked && (Math.abs(x.lean) < 0.3 || once(x))).sort((x, y) => Math.abs(x.lean) - Math.abs(y.lean))
+  const once = (x) => QUESTIONS.filter(q => q.axis === x.id && answers[q.id]).length === 1
+  const open = axes.filter(x => !x.picked && (!x.letter || Math.abs(x.lean) < 0.3 || once(x))).sort((x, y) => Math.abs(x.lean) - Math.abs(y.lean))
   let question = null
   for (const x of open) { question = QUESTIONS.find(q => q.axis === x.id && !answers[q.id]) || null; if (question) break }
-  return { letters: axes.map(x => x.letter || '?').join(''), known: axes.filter(x => x.letter).length, axes, question }
+  return { letters: axes.map(x => x.letter || '?').join(''), known: axes.filter(x => x.letter).length, axes, question,
+    // A type found in their writing might be a quote, so it's only asked about.
+    mentioned: said && !answers.stated && !axes.some(x => x.picked) ? said : '' }
 }
 
 // ── Everything else ───────────────────────────────────────────
@@ -167,7 +158,7 @@ function goesFor({ genres, plays, sessions, entries, stops, from, now }) {
   const watch = new Map(); let mins = 0
   for (const x of sessions) if (x.s >= now - 28 * DAY && isVideoApp(x.app)) { const m = (x.e - x.s) / 60000; watch.set(x.app, (watch.get(x.app) || 0) + m); mins += m }
   const ws = top(watch, 2, 60)
-  if (ws.length) out.push(line('watch', `For shows and videos: ${list(ws.map(([n, m]) => `${n}, about ${dur(m)}`))}.`, 'Phone use over the last 28 days.', { big: ws[0][0], label: 'most watched' }))
+  if (ws.length) out.push(line('watch', `For shows and videos: ${list(ws.map(([n, m]) => `${n}, about ${dur(m)}`))}.`, 'Phone use over the last 28 days.', { big: ws[0][0], label: 'most recorded video time' }))
   return out
 }
 
@@ -177,7 +168,7 @@ function bodyLines({ table, health }) {
   for (const c of (health?.physical || []).filter(x => !x.good && x.days >= 2).slice(0, 3))
     out.push(line('fx-' + slug(c.id), `${c.name}: logged on ${plural(c.days, 'day')}${c.usual ? `, mostly ${inPart(c.usual)}` : ''}.`, [c.intensity ? `Rated ${c.intensity.avg} on average, ${c.intensity.peak} at most.` : '', ...c.with.map(w => w.line)].filter(Boolean).join(' ') || 'From the symptoms you logged. Other days are unknown.', { big: c.name, label: `logged on ${plural(c.days, 'day')}` }))
   const moved = table.filter(r => has(r.moved)), on = moved.filter(r => r.moved === 1).length
-  if (moved.length >= 14 && on >= 2) out.push(line('moved', `Exercise was logged on ${on} of ${plural(moved.length, 'day')}, about ${one(on / moved.length * 7)} a week.`, 'Days with nothing logged at all are left out.', { big: one(on / moved.length * 7), label: 'exercise days a week' }))
+  if (moved.length >= 14 && on >= 2) out.push(line('moved', `Exercise was logged on ${on} of ${plural(moved.length, 'day')}, about ${one(on / moved.length * 7)} a week.`, 'Days with nothing logged at all are left out.', { big: `${on} of ${moved.length}`, label: 'recorded days with exercise' }))
   for (const [k, n] of [['energy', 'energy'], ['body', 'physical health']]) { const v = table.map(r => r[k]).filter(has); if (v.length >= 5) out.push(line('avg-' + k, `Your logged ${n} averages ${one(mean(v))} of 5.`, `${plural(v.length, 'day')} with it logged.`, { big: one(mean(v)), label: `average ${n}, of 5` })) }
   const due = (health?.meds || []).reduce((n, m) => n + m.due, 0), taken = (health?.meds || []).reduce((n, m) => n + m.taken, 0)
   if (due >= 7) out.push(line('meds', `Meds: ${taken} of ${due} doses marked taken.`, 'The rest were marked skipped or never answered, so some may have been taken.', { big: `${taken} of ${due}`, label: 'doses marked taken' }))
@@ -203,7 +194,7 @@ function habitLines({ table, sessions, now }) {
   if (f && first.size >= 7 && f[1] / first.size >= 0.3) out.push(line('first', `${f[0]} is the app you open first most often.`, `${f[1]} of the last ${first.size} mornings recorded.`, { big: f[0], label: 'app opened first' }))
   const wd = Array.from({ length: 7 }, (_, d) => table.filter(r => has(r.done) && new Date(r.date + 'T12:00:00').getDay() === d).map(r => r.done)).map((a, d) => ({ d, n: a.length, v: a.length ? mean(a) : 0 })).filter(x => x.n >= 3).sort((x, y) => y.v - x.v)
   const day = (d) => new Date(2026, 1, 1 + d, 12).toLocaleDateString('en-US', { weekday: 'long' })
-  if (wd.length >= 5 && wd[0].v - wd[wd.length - 1].v >= 1.5) out.push(line('weekday', `${day(wd[0].d)}s are your fullest: about ${Math.round(wd[0].v)} things finished or logged. ${day(wd[wd.length - 1].d)}s are lightest, about ${Math.round(wd[wd.length - 1].v)}.`, `Averages over days with something logged, at least ${Math.min(...wd.map(x => x.n))} of each weekday.`, { big: day(wd[0].d), label: 'fullest day', bars: bars([...wd].sort((x, y) => x.d - y.d).map(x => [day(x.d).slice(0, 3), Math.round(x.v)])) }))
+  if (wd.length >= 5 && wd[0].v - wd[wd.length - 1].v >= 1.5) out.push(line('weekday', `${day(wd[0].d)}s are your fullest: about ${Math.round(wd[0].v)} things finished or logged. ${day(wd[wd.length - 1].d)}s are lightest, about ${Math.round(wd[wd.length - 1].v)}.`, `Averages over days with something logged, at least ${Math.min(...wd.map(x => x.n))} of each weekday.`, { big: day(wd[0].d), label: 'most items logged', bars: bars([...wd].sort((x, y) => x.d - y.d).map(x => [day(x.d).slice(0, 3), Math.round(x.v)])) }))
   return out
 }
 
@@ -217,7 +208,7 @@ function capacityLines({ table, health, doneAt, lengths, today }) {
     // Clearly under the usual night, not level with it.
     if (last <= cut && last <= quant(nights, 0.5) * 0.85) {
       const tell = e[0].length >= YOU.side && e[1].length >= YOU.side && mean(e[1]) - mean(e[0]) >= 0.3
-      out.push(line('today', `Your phone was quiet for ${dur(last)} overnight${tell ? `. On ${e[0].length} recorded days after similarly short nights, you rated your energy ${one(mean(e[0]))} of 5, against ${one(mean(e[1]))} on ${e[1].length} days after longer ones. Today may be different.` : ', less than usual.'}`, tell ? `${e[0].length} days after shorter nights, ${e[1].length} after longer ones.` : 'Your records don’t show yet whether short nights change your energy.', { big: dur(last), label: 'phone quiet last night, shorter than usual' }))
+      out.push(line('today', `Your phone was quiet for ${dur(last)} overnight${tell ? `. On ${e[0].length} recorded days after similarly short nights, you rated your energy ${one(mean(e[0]))} of 5, against ${one(mean(e[1]))} on ${e[1].length} days after longer ones. Today may be different.` : ', less than usual.'}`, tell ? `${e[0].length} days after shorter nights, ${e[1].length} after longer ones.` : 'Your records don’t yet show how this relates to your energy.', { big: dur(last), label: 'phone quiet last night, shorter than usual' }))
     }
   }
   const done = before.map(r => r.done).filter(has)
@@ -238,7 +229,7 @@ function capacityLines({ table, health, doneAt, lengths, today }) {
   const parts = Object.entries(health?.mood?.byPart || {}).filter(([, x]) => x.n >= 3).sort((x, y) => y[1].avg - x[1].avg)
   if (parts.length >= 2 && parts[0][1].avg - parts[parts.length - 1][1].avg >= 0.3) out.push(line('part', `Your mood is logged highest ${inPart(parts[0][0])}, at ${parts[0][1].avg} of 5, and lowest ${inPart(parts[parts.length - 1][0])}, at ${parts[parts.length - 1][1].avg}.`, parts.map(([k, x]) => `${k}: ${x.n}`).join(', ') + ' moods logged.', { big: parts[0][0][0].toUpperCase() + parts[0][0].slice(1), label: 'highest logged mood', bars: ['morning', 'afternoon', 'evening', 'night'].filter(k => parts.some(x => x[0] === k)).map(k => { const v = parts.find(x => x[0] === k)[1].avg; return { name: k, v, say: `${v} of 5`, of: 5 } }) }))
   const fs = (health?.mood?.feelings || []).slice(0, 3).filter(f => f.n >= 3)
-  if (fs.length) out.push(line('feelings', `The feelings you tag most: ${list(fs.map(f => `${f.name} (${f.n})`))}.`, `${plural(health.mood.count, 'mood')} logged.`, { big: fs[0].name, label: 'feeling tagged most', bars: bars(fs.map(f => [f.name, f.n]), 'times') }))
+  if (fs.length) out.push(line('feelings', `The feelings you tag most: ${list(fs.map(f => `${f.name} (${f.n})`))}.`, `${plural(health.mood.count, 'mood')} logged.`, { big: fs[0].name, label: `tagged most, ${fs[0].n} of ${health.mood.count} moods`, bars: bars(fs.map(f => [f.name, f.n]), 'times') }))
   return out
 }
 
@@ -248,7 +239,7 @@ export function youProfile({ table = [], texts = [], health = null, entries = []
   const from = dayKey(new Date(today + 'T12:00:00').getTime() - (YOU.days - 1) * DAY)
   const inTime = (k) => k >= from && k <= today
   // Someone you walk or feed ("Walk Prince", never "Walk with Ana") is a pet, so not counted as company.
-  const pets = new Set(entries.map(e => /^(?:[Qq]uick |[Mm]orning |[Nn]ight )?(?:[Ww]alk(?:ed|ing)?|[Ff]eed|[Ff]ed|[Ff]eeding) ([A-Z][a-z]+)/.exec(e?.title || '')?.[1]).filter(Boolean))
+  const pets = new Set(entries.map(e => /^(?:[Qq]uick |[Mm]orning |[Nn]ight )?(?:[Ww]alk(?:ed|ing)?|[Ff]eed|[Ff]ed|[Ff]eeding) ([A-Z][a-z]+)\s*(?:$|[:,(])/.exec(e?.title || '')?.[1]).filter(Boolean))
   const mine = entries.filter(e => e?.date && inTime(e.date)).map(e => ({ ...e, people: (e.people || []).filter(p => !pets.has(p.split(' ')[0])) })), byDay = new Map()
   for (const e of mine) byDay.set(e.date, [...(byDay.get(e.date) || []), e])
   const rows = table.filter(r => inTime(r.date)).map(r => {
