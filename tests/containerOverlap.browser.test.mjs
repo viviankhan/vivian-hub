@@ -118,6 +118,42 @@ await seed(day=>({
 pills=await getPills()
 eq('upcoming source remains an ordinary task row', await page.locator('[data-task-row="c-drive"]').count(),1)
 eq('upcoming ordinary source also uses the broad pill',pills.length > 0 && pills.every(keptStyle),true)
+
+// A task that holds another and runs into a separate block. Its own pill is
+// pale only when it is ticked, and it doesn't show through a ticked one inside.
+await page.evaluate(() => localStorage.setItem('bloom_effects', 'off'))
+const rgbAt = async (x, y) => page.evaluate(async ({ png, x, y }) => {
+  const img = new Image(); img.src = 'data:image/png;base64,' + png; await img.decode()
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height
+  const g = c.getContext('2d'); g.drawImage(img, 0, 0)
+  return [...g.getImageData(Math.round(x), Math.round(y), 1, 1).data].slice(0, 3)
+}, { png:(await page.screenshot()).toString('base64'), x, y })
+const near = (p, q) => p.every((v, i) => Math.abs(v - q[i]) <= 4)
+for (const width of [320, 390, 430]) {
+  await page.setViewportSize({ width, height:1100 })
+  const looks = {}
+  for (const [holder, inside] of [[false, false], [true, false], [false, true], [true, true]]) {
+    await seed(new Function('day', `return {
+      commitments:[
+        {id:'c-drive',text:'Drive Home',date:day,time:'18:00',durationMins:120,done:${holder}},
+        {id:'c-call',text:'Fold laundry',date:day,time:'18:10',durationMins:10,done:${inside}},
+        {id:'c-after',text:'After Work',date:day,time:'18:40',durationMins:240,done:false},
+      ], commitment_meta:{'c-drive':{color:'#D88762'},'c-call':{color:'#4A9EB5'},'c-after':{block:true,color:'#93B3D6'}},
+      routine_groups:[], recurring_tasks_v2:[], recurring_meta:{}, recurring_exceptions:{}, completions:{},
+    }`))
+    const tag = `${width}: holder ${holder ? 'ticked' : 'open'}, inside ${inside ? 'ticked' : 'open'}`
+    if (process.env.SHOTS) await page.screenshot({ path:`${process.env.SHOTS}/${width}-${holder ? 'ticked' : 'open'}-${inside ? 'ticked' : 'open'}.png` })
+    const fill = await page.getByTestId('layered-task-pill').evaluateAll(els => els.map(e => { const d = document.createElement('i')
+      d.style.color = 'color-mix(in srgb, #D88762 50%, var(--cream))'; document.body.append(d)
+      const pale = getComputedStyle(d).color; d.remove(); return getComputedStyle(e).backgroundColor === pale ? 'pale' : getComputedStyle(e).backgroundColor }))
+    eq(`${tag}: the holder’s pill is ${holder ? 'the ticked colour' : 'its own colour'}`, fill, [holder ? 'pale' : 'rgb(216, 135, 98)'])
+    const box = await page.locator('[data-task-row="c-call"]').getByTestId('task-pill').boundingBox()
+    const seen = await rgbAt(box.x + 6, box.y + 30), want = inside ? [161, 201, 211] : [74, 158, 181]
+    eq(`${tag}: the one inside is only its own colour ${seen}`, near(seen, want), true)
+    looks[tag] = [box, await page.getByTestId('layered-task-pill').first().boundingBox()].map(b => [b.x, b.width, b.height])
+  }
+  eq(`${width}: ticking changes no pill’s place or size`, new Set(Object.values(looks).map(x => JSON.stringify(x))).size, 1)
+}
 eq('no browser errors',errors,[])
 await browser.close(); server.close()
 console.log(`${pass} passed, ${fail} failed`)

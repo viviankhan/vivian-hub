@@ -395,8 +395,8 @@ const pills = await page.$$eval('[data-testid="layered-task-pill"]', els => els.
   height: el.getBoundingClientRect().height,
 })))
 eq('the earlier task keeps one continuous pill', pills.length === 1, true)
-eq('the pill is translucent, noninteractive and under the container film',
-  pills.every(p => p.pointer === 'none' && p.opacity > 0 && p.opacity < 0.5 && p.coat < -1 && p.width === 52), true)
+eq('the pill is in full colour, since it isn’t ticked, noninteractive and under the container film',
+  pills.every(p => p.pointer === 'none' && p.opacity === 1 && p.coat < -1 && p.width === 52), true)
 // A short task's row is taller than its pill, so the pill reaches a little
 // into the block to show the overlap (Vivian, 2026-12-14: "if it's
 // overlapping the pill above isn't showing that"), and rounds off there: it

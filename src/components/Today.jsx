@@ -502,7 +502,7 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
     return (
       <div data-time-span="1" data-smin={seg.start} data-emin={seg.end} style={{ position:'relative', zIndex:0, minHeight:54, margin: seg.outer?.length ? 0 : '4px 0', padding: seg.outer?.length ? '4px 0' : 0, opacity: done?.7:1 }}>
         <OuterFilms tints={seg.outer} />
-        {sourceOverlapMins > 0 && <div style={{position:'absolute',top:14,left:52,zIndex:-2,pointerEvents:'none'}}><LayeredPill mins={sourceOverlapMins} color={seg.color} /></div>}
+        {sourceOverlapMins > 0 && <div style={{position:'absolute',top:14,left:52,zIndex:-2,pointerEvents:'none'}}><LayeredPill mins={sourceOverlapMins} color={seg.color} done={done} /></div>}
         <div style={{ position:'absolute', top: seg.outer?.length ? 4 : 0, bottom: seg.outer?.length ? 4 : 0, left:nestLeft(seg.outer), right:nestRight(seg.outer), background:seg.color, opacity: (seg.opacity ?? BLOCK_FILM_OPACITY) * (done ? 0.6 : 1), zIndex:-1, borderRadius:16 }} />
         <div style={{ position:'absolute', top:0, bottom:0, left:76.5, width:3, borderRadius:3, background:seg.color, opacity:.5, zIndex:-1 }} />
         {/* "Now" is somewhere in this folded block: the dot rides its row, as
@@ -540,7 +540,7 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
     <div onClick={onAdd} title="Add a task in this block" data-time-span="1" data-smin={seg.start} data-emin={seg.end}
       style={{ position:'relative', zIndex:0, minHeight:h, cursor:'pointer' }}>
       <OuterFilms tints={seg.outer} />
-      {sourceOverlapMins > 0 && <div style={{position:'absolute',top:14,left:52,zIndex:-2,pointerEvents:'none'}}><LayeredPill mins={sourceOverlapMins} color={seg.color} /></div>}
+      {sourceOverlapMins > 0 && <div style={{position:'absolute',top:14,left:52,zIndex:-2,pointerEvents:'none'}}><LayeredPill mins={sourceOverlapMins} color={seg.color} done={checked} /></div>}
       <div data-band-shape={bandShape || ''} style={{ position:'absolute', top: seg.roundTop?6:0, bottom: seg.roundBottom?6:0, left:nestLeft(seg.outer), right:nestRight(seg.outer), background:seg.color, opacity:seg.opacity ?? BLOCK_FILM_OPACITY, zIndex:-1,
         borderTopLeftRadius:seg.roundTop?16:0, borderTopRightRadius:seg.roundTop?16:0, borderBottomLeftRadius:seg.roundBottom?16:0, borderBottomRightRadius:seg.roundBottom?16:0,
         ...(bandShape ? { clipPath: bandClip(bandShape), WebkitClipPath: bandClip(bandShape) } : {}) }} />
@@ -5992,8 +5992,12 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
           return starts.length ? Math.min(...starts) - task._mins : null
         }
         // This row starts while an earlier pill is still drawn behind it.
-        const underLayerAt = (task, i) => task._mins != null && renderTimed.slice(0, i).some((t, j) =>
+        // A task that holds others and runs into a separate block draws its own pill.
+        const holderRunsOn = b => !!b?.auto && blocks.some(next => next.start > b.start && next.start < (b.ownEnd ?? b.end) && !relatedBlocks(b, next))
+        const underLayerAt = (task, i) => task._mins != null && (renderTimed.slice(0, i).some((t, j) =>
           slotBeforeOverlap(t, j) != null && t._mins + t._dur > task._mins)
+          // A ticked one is pale, so the pill of a task holding it can't show through.
+          || (effectiveDone(task) && blocks.some(b => holderRunsOn(b) && b.start <= task._mins && (b.ownEnd ?? b.end) > task._mins)))
         const maybeGap = (startMins, nextColor, upcoming = null) => {
           if (cur.end == null || startMins == null) return null
           const g = startMins - cur.end
@@ -6068,7 +6072,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
           const bb = (seg, controls) => <BlockBand key={'seg-'+seg.id} seg={seg}
             sleepRecord={seg.label && isSleepItem(b) ? sleepBandRecord(b.start < 720 ? addDays(dateKey, -1) : dateKey, nights, sleepBadges) : null}
             sleepPlanned={!b?.sleepRecorded}
-            sourceOverlapMins={b?.auto && seg.start === b.start && blocks.some(next => next.start > b.start && next.start < (b.ownEnd ?? b.end) && !relatedBlocks(b, next)) ? (b.ownEnd ?? b.end) - b.start : 0}
+            sourceOverlapMins={holderRunsOn(b) && seg.start === b.start ? (b.ownEnd ?? b.end) - b.start : 0}
             look={taskLook({ startMs: dayStartMs + seg.start * 60000, endMs: dayStartMs + seg.end * 60000 }, wlCheckins)}
             layers={null}
             onEdit={()=>openContainer(s.bid)}
