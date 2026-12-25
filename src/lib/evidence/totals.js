@@ -104,7 +104,7 @@ export function totals(eps, table, { today, sleepNeedHours = null }) {
     const rest = [no.length && `${count(no.length)} skipped`, away.length && `${count(away.length)} you couldn’t take`, unknown.length && `${count(unknown.length)} unconfirmed`].filter(Boolean).map((x, i) => (i ? x[0].toLowerCase() + x.slice(1) : x))
     say({ id: `dose:${name}`, family: 'dose', blobs: ['body'], about: ['dose:' + name], size: (mine.length - took.length) / mine.length,
       say: `${name}: ${took.length} of ${mine.length} scheduled dose${mine.length === 1 ? '' : 's'} recorded as taken this week${every ? ` (${mg(took)} of ${mg(mine)} ${units[0]})` : ''}. ${rest.join('; ')}.`,
-      evidence: { from, to: today, num: took.length, den: mine.length, n: mine.length, skipped: no.map(e => e.date), unknown: unknown.map(e => e.date), amount: every ? 'the amount in its name, times the doses recorded taken' : null, ...src(mine) } })
+      evidence: { from, to: today, num: took.length, den: mine.length, n: mine.length, skipped: no.map(e => e.date), unknown: unknown.map(e => e.date), tickedWithTask: unknown.filter(e => e.withTask).map(e => e.date), amount: every ? 'the amount in its name, times the doses recorded taken' : null, ...src(mine) } })
   }
 
   // A week's average rating isn't compared with other weeks. Moods wander from day

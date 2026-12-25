@@ -144,6 +144,8 @@ export function cycles({ seed = 1, n = 12, effect = 0, weekday = null, perWeek =
     completions[`${k}_m`] = r() < 0.8 || undefined
     const before = due(i - 1) || due(i), w = weekday === new Date(k + 'T12:00:00').getDay() ? 2.5 : 0, pain = Math.max(0, 3.2 + m + (before ? effect : 0) + w + g() * 0.6)
     if (due(i) && r() < confirm) { const d = r() < late ? 1 + Math.floor(r() * 2) : 0, id2 = `${k}_m~z`; completions[id2] = true; dayNotes[id2] = { takenAt: new Date(at(key(Math.max(0, i - d)), 20)).toISOString() } }
+    // A weekly step used to be ticked along with the medicine, with nothing said about it.
+    if (every === 7 && due(i) && completions[`${k}_m`] && !completions[`${k}_m~z`]) completions[`${k}_m~z`] = true
     if (r() < checkins) cks.push({ id: 'c' + k, ts: new Date(at(k, 13)).toISOString(), mood: 3, moodFine: 3 + g() / 3 })
     // Logged about that often, and likelier the worse it is.
     if (r() < perWeek / 7 * (0.4 + pain / 5)) for (let j = 0; j < (r() < 0.25 ? 3 : 1); j++) episodes.push({ id: 'p' + id++, effectId: 'fx', start: at(k, 9 + j * 3), end: null, intensity: r() < intensity ? Math.max(1, Math.min(10, Math.round(pain + g() * 0.3))) : null, note: '' })

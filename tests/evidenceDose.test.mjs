@@ -30,13 +30,18 @@ ok('every due day on one weekday: it says these can’t be told apart', e?.sameW
 }
 // ── The day itself ──
 {
-  const dow = DAYS7[new Date(TODAY + 'T12:00:00').getDay()], day = (note, episodes = [], comp = {}) => findings({ today: TODAY, now: at(TODAY, 21), goals: [], data: { commitments: [], recurring: [{ id: 'm', label: '8:00 PM — Pills', freq: 'daily', startDate: key(20), subtasks: [{ id: 'z', text: 'Zentrol 25 mg', days: [dow] }] }], medIds: { m: true }, completions: comp, dayNotes: note ? { [`${TODAY}_m~z`]: note } : {}, exceptions: {}, checkins: [], effects: [{ id: 'fx', name: 'Upper body pain' }], episodes } })
+  const dow = DAYS7[new Date(TODAY + 'T12:00:00').getDay()], given = (note, episodes = [], comp = {}) => ({ today: TODAY, now: at(TODAY, 21), goals: [], data: { commitments: [], recurring: [{ id: 'm', label: '8:00 PM — Pills', freq: 'daily', startDate: key(20), subtasks: [{ id: 'z', text: 'Zentrol 25 mg', days: [dow] }] }], medIds: { m: true }, completions: comp, dayNotes: note ? { [`${TODAY}_m~z`]: note } : {}, exceptions: {}, checkins: [], effects: [{ id: 'fx', name: 'Upper body pain' }], episodes } }), day = (...a) => findings(given(...a))
   const pain = (v) => [{ id: 'p', effectId: 'fx', start: at(TODAY, 9), intensity: v }], away = day({ unavailable: true, unavailableReason: 'notWithMe' }), both = day(null, pain(6)), q = quietLine(away, { today: TODAY })
   ok('said you don’t have it: that, once, and nothing to do about it', away.body[0].say === 'Zentrol is scheduled today. You recorded that you don’t have it with you.' && q.say === away.body[0].say && q.id.endsWith(TODAY))
   ok('both recorded today: both facts, and no more', both.body[0].say === 'You recorded upper body pain today (6 of 10). Zentrol, scheduled every 7 days, was due today.' && !cyc(both).length && !/miss|late|skip/.test(both.body[0].say), both.body[0]?.say)
   ok('a mild one, or an unanswered dose alone, isn’t worth a line', !day(null, pain(2)).all.length && !day(null).all.length && quietLine(day(null), { today: TODAY }) === null)
-  const st = (n, c) => day(n, [], c).episodes.find(x => x.kind === 'dose' && x.date === TODAY && x.what === 'Zentrol').status
+  const one = (n, c, log = []) => findings({ ...given(n, [], c), log }).episodes.find(x => x.kind === 'dose' && x.date === TODAY && x.what === 'Zentrol'), st = (n, c) => one(n, c, [{ id: 'l', date: TODAY, label: 'Zentrol 25 mg', storageKey: `${TODAY}_m~z` }]).status
   ok('skipped, can’t take, taken and no answer are four different things', [st({ skipped: true }), st({ unavailable: true }), st(null, { [`${TODAY}_m~z`]: true }), st(null, { [`${TODAY}_m`]: true })].join() === 'skipped,unavailable,done,unknown')
+  const Z = `${TODAY}_m~z`, both2 = { [Z]: true, [`${TODAY}_m`]: true }, auto = one(null, both2), mine = one(null, both2, [{ id: 'l', date: TODAY, storageKey: Z }]), timed = one({ takenAt: new Date(at(TODAY, 20)).toISOString() }, both2)
+  ok('a weekly step ticked along with its medicine isn’t a confirmed dose; one you tapped or gave a time for is', auto.status === 'unknown' && auto.withTask && mine.status === 'done' && !mine.withTask && timed.status === 'done' && !timed.withTask, [auto, mine, timed].map(x => x.status))
+  ok('nor is it one after the medicine is unticked', one(null, { [Z]: true, [`${TODAY}_m`]: false }).status === 'unknown')
+  const g = given(null, [], { [`${key(10)}_m`]: true }); delete g.data.recurring[0].startDate; const due = findings(g).episodes.filter(x => x.kind === 'dose')
+  ok('no start date: due days begin with the first thing recorded, not months before', due.length > 10 && due.every(x => x.date >= key(10)), due[0]?.date)
   const all = [real, away, both].flatMap(r => r.all.map(x => x.say + (x.note || ''))).join(' '); ok('never advice about a dose', !/\bshould\b|double|take it now|catch up|stop taking|ask your|wear/i.test(all))
   const near = findings({ ...cycles({ seed: 4, n: 12, effect: 2.5, ...lots }) }); ok('a cycle is only for the quiet line on the days it’s about', !quietLine(near, { today: TODAY })?.id.startsWith('cycle:'))
 }
