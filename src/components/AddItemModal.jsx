@@ -35,6 +35,7 @@ import { activeAccent } from '../lib/appearance.js'
 import { fieldType, fieldsForCats, recordLinksForCats, hasValue, recordFolders, labelMetaFor } from '../lib/labels.js'
 import { reorderLabels, canReorderLabels, addLabel, canAddLabels, nextSortOrder } from '../lib/labelOrder.js'
 import { useDragReorder } from '../lib/reorder.js'
+import { useSwipeClose } from '../lib/swipeClose.js'
 import SubtaskReorder from './SubtaskReorder.jsx'
 import { NestedStepEntry } from './NestedStepControls.jsx'
 import { Glyph } from '../lib/glyphs.jsx'
@@ -142,7 +143,7 @@ const CheckIcon = () => (<svg viewBox="0 0 24 24" width="16" height="16" fill="n
 // optional expanded body underneath.
 function DetailRow({ icon, iconColor, text, textMuted, hint, open, onClick, children }) {
   return (
-    <div>
+    <div data-no-swipe={open ? '' : undefined}>
       <div onClick={onClick} {...(onClick ? { role:'button', tabIndex:0, 'aria-expanded':!!open,
         onKeyDown: e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onClick() } } } : {})}
         style={{ display:'flex', alignItems:'center', gap:12, padding:'13px 15px', cursor: onClick ? 'pointer' : 'default', userSelect:'none' }}>
@@ -1196,6 +1197,16 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   const canFocus = !!onFocus && !!timeProg && !repeatOn && !block && !!nowProgress(date, time, durationMins, existing?.startedAt)
   const [focusing, setFocusing] = useState(false)
   const typedInside = useRef({})   // a step being typed inside another, by that step's id
+  // Flicking a new task's sheet down closes it with the X's own `onClose`. A
+  // flick is easier to do by accident than a tap on X, so once something has
+  // been filled in it asks first.
+  useSwipeClose(sheet, {
+    enabled: !isEdit && !isRecEdit && !editingTemplate && !hidden && !listOnly,
+    onClose: () => {
+      const filled = edited || !!newLabelText.trim() || Object.values(typedInside.current).some(t => t.trim())
+      if (!filled || window.confirm('Close without adding this task?')) onClose()
+    },
+  })
   // A step typed but not yet added goes in with the rest, so the effect runs
   // once the sheet has it.
   const focusNow = () => {
