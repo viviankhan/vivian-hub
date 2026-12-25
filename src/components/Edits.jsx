@@ -5,6 +5,20 @@
 const EDIT_LOG = [
   {
     date: '2026-12-24',
+    summary: 'Who you are so far: Bloom’s profile of you',
+    changes: [
+      'Insights → You now opens with a profile Bloom works out by itself from the last 60 days: your MBTI letters, how much a day holds, your habits, your body, and what you go for. It updates as you record more.',
+      'Tap a letter to see every clue behind it, or to correct it. It’s a guess from your records, not the official test. A letter the clues can’t settle stays open.',
+      'For an open letter, Bloom asks one question right there in the profile. It never pops up, and it remembers your answer.',
+      'After a night shorter than your usual, it says today may hold less, and whether shorter nights have gone with lower energy before.',
+      'Tap a line to see what it’s based on. “Not me” hides it, and you can put it back.',
+      'Fixed: if you left the energy slider alone, Bloom saved a 3 as if you had chosen it, and used it in your averages and patterns. Now nothing is saved unless you move it, and old 3s are no longer counted.',
+      'The good-morning card now shows only the line you saved, word for word. The stock lines are gone. You can edit or hide it on the card, and with no line saved there’s no card.',
+      'Days off: an hour and a half of logged work now counts as working on a holiday too, and time logged twice counts once. The wording is clearer, the question has “Not sure” and “Different days”, and after “Day off” you can say what it was for.',
+    ],
+  },
+  {
+    date: '2026-12-24',
     summary: 'Bloom tells a day at work, a remote day and a day off apart',
     changes: [
       'When your phone isn’t at work during Work, Bloom looks at the rest: holidays, your calendar, how far away you are, the work you logged, and how much you used work apps like Outlook compared with your usual day at work.',

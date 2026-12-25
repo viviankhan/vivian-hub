@@ -72,7 +72,7 @@ export function normalizeMind(blob) {
       studyWords: (Array.isArray(r.studyWords) ? r.studyWords : DEFAULT_MIND_RULES.studyWords).map(w => String(w || '').trim().toLowerCase()).filter(Boolean).slice(0, 12),
       morning: r.morning !== false,
       morningMins: num(r.morningMins, 1, 60, 10),
-      mantra: String(r.mantra || '').trim() || DEFAULT_MANTRA,
+      mantra: r.mantra == null ? DEFAULT_MANTRA : String(r.mantra).trim(),   // cleared stays cleared
       music: r.music !== false,
       logPlaces: r.logPlaces !== false,
       goodnight: r.goodnight !== false,

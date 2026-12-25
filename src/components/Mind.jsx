@@ -23,8 +23,7 @@ import PromptCheckIn, { SleepSheetClose } from './PromptCheckIn.jsx'
 import { savePhotos } from '../lib/photos.js'
 import { nudgeFor, sleepPlan, bodyAskFor, appAskFor, justCheckedIn, automaticMoodAllowed } from '../lib/mind.js'
 import { setSleepPlan, setWakeAlarm } from '../lib/storage.js'
-import MorningAffirmation from './MorningSession.jsx'
-import { morningLine } from '../lib/morningWords.js'
+import MorningCard from './MorningSession.jsx'
 import { getWellnessMind, setWellnessMind } from '../lib/storage.js'
 import { dbGet, dbMergeSet, currentStorageUser } from '../lib/storage.js'
 import FoodLog from './FoodLog.jsx'
@@ -959,7 +958,9 @@ export function useMindWatch({
   }, [mind, overlay, blocked, forced, autoMorning, today])
   // It says good morning, so it goes at noon.
   const morningCard = morningOpen === today && new Date(now).getHours() < 12 ?
-    <MorningAffirmation dateKey={today} mantra={rules.mantra} onDismiss={() => setMorningOpen('')} /> : null
+    <MorningCard line={rules.mantra} onDismiss={() => setMorningOpen('')}
+      onSave={mantra => saveMind(m => ({ ...m, rules: { ...m.rules, mantra } }))}
+      onHide={() => { setMorningOpen(''); saveMind(m => ({ ...m, rules: { ...m.rules, morning: false } })) }} /> : null
   const card = mind ? (<>
     {rules.care && <WeekCare week={careWeekView} today={today} />}
     <MindCard read={read} days={days} today={today} lastNight={lastNight} usualBed={usualBedOffset(nights)}
@@ -1678,7 +1679,6 @@ function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = []
 
           <div className="mind-foot">
             <button type="button" className="mind-ghost" data-testid="mind-details" aria-expanded={details} onClick={() => setDetails(v => !v)}>{details ? 'Less' : 'Details'}</button>
-            {details && <details className="morning-read" data-testid="mind-morning"><summary className="mind-ghost"><InlineIcon id="sun" /> Morning affirmation</summary><p>{morningLine(today, rules.mantra)}</p></details>}
             {details && (!musicOn || !webSource) && <button type="button" className="mind-ghost" data-testid="music-connect" onClick={() => { setSettings(!musicOn ? 'music' : 'web') }}>＋ Connect {[!musicOn && 'music', !webSource && 'websites'].filter(Boolean).join(' · ')}</button>}
             {<button type="button" className="mind-ghost icon" data-testid="mind-settings" aria-label={settings ? 'Hide settings' : 'Settings'} aria-expanded={settings} onClick={() => setSettings(v => !v)}><InlineIcon id="settings" /> Settings</button>}
           </div>
@@ -1833,9 +1833,9 @@ function MindSettings({ rules, onRules, onGoodnight, nextWake = null, liftLines 
       </Section>
 
       <Section id="morning" open={open} onOpen={go} testid="ms-morning" title="Good morning" summary={rules.morning ? 'On' : 'Off'}>
-        <Toggle on={rules.morning} onChange={v => onRules({ morning: v })}>Show a good-morning line when I get up</Toggle>
+        <Toggle on={rules.morning} onChange={v => onRules({ morning: v })}>Show my morning line when I get up</Toggle>
         <label className="mind-field wide">
-          <span>Your own line (shown some mornings)</span>
+          <span>Morning line (optional) <i className="ms-hint">Shown before noon</i></span>
           <textarea rows={3} value={mantra} onChange={e => setMantra(e.target.value)} onBlur={() => onRules({ mantra })} />
         </label>
       </Section>

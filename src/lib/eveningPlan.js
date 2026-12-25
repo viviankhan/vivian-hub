@@ -13,6 +13,7 @@
 // These are patterns in your own records, not judgments or diagnoses, and
 // the card says so in those terms.
 
+import { energyOf } from './energy.js'
 const addDay = (key, n) => {
   const [y, m, d] = String(key).split('-').map(Number)
   const t = new Date(y, m - 1, d + n, 12)
@@ -26,7 +27,7 @@ export function dayReadings(checkins = []) {
     if (!c || !c.date) continue
     const r = by[c.date] || (by[c.date] = { mood: [], energy: [] })
     if (Number.isFinite(c.mood)) r.mood.push(c.mood)
-    if (Number.isFinite(c.energy)) r.energy.push(c.energy)
+    if (energyOf(c) != null) r.energy.push(energyOf(c))
   }
   const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null)
   const out = {}

@@ -36,11 +36,13 @@
 //
 // Pure: tests/scientist.test.mjs.
 // ─────────────────────────────────────────────────────────────
+import { energyOf } from './energy.js'
 import { dayRecords, dayKey, clock, dur } from './study.js'
 import { moodPoints } from './moodLinks.js'
 import { isGoodState, emotionMeta } from './wellness.js'
 import { healthProfile } from './healthProfile.js'
 import { genreOn, currents } from './genres.js'
+import { youProfile } from './you.js'
 
 const MIN = 60000, HOUR = 3600000, DAY = 86400000
 export const RULES = {
@@ -112,7 +114,7 @@ export function dayTable(input) {
   const out = []
   for (let i = RULES.days - 1; i >= 0; i--) {
     const date = shift(today, -i), r = base.get(date), ms = moods.get(date) || [], es = done.get(date) || []
-    const energy = ms.map(c => Number(c.energy)).filter(x => x > 0), body = ms.map(c => Number(c.health)).filter(x => x > 0)
+    const energy = ms.map(energyOf).filter(has), body = ms.map(c => Number(c.health)).filter(x => x > 0)
     const row = { date, weekend: [0, 6].includes(new Date(date + 'T12:00:00').getDay()),
       wake: r?.wake ?? null, bed: r?.bed ?? null, phone: r?.phone ?? null, video: r?.video ?? null, mood: r?.mood ?? null,
       energy: energy.length ? mean(energy) : null, body: body.length ? mean(body) : null,
@@ -508,7 +510,7 @@ export function waves(checkins = [], { today, days = 28 } = {}) {
     for (const p of pts) { const last = parts[parts.length - 1], prev = last?.[last.length - 1]; if (prev && shift(dayKey(prev.at), 1) >= dayKey(p.at)) last.push(p); else parts.push([p]) }
     return { points: pts, parts, days: new Set(pts.map(p => dayKey(p.at))).size }
   }
-  return { from, to, days, mood: line(c => c?.moodFine ?? c?.mood), energy: line(c => c?.energy) }
+  return { from, to, days, mood: line(c => c?.moodFine ?? c?.mood), energy: line(energyOf) }
 }
 // Physical symptoms you logged, by day. A day that isn't listed is unknown.
 export function strata(episodes = [], effects = [], { today, days = 28, now = Date.now() } = {}) {
@@ -543,7 +545,7 @@ export function leadOf({ changed = [], theories = [], values = null, feedback = 
 
 // ── All of it ─────────────────────────────────────────────────
 //   data: gatherRecallData()   ledger: the account's theories   feedback: your marks
-export function study(input, { ledger = {}, feedback = {} } = {}) {
+export function study(input, { ledger = {}, feedback = {}, told = {} } = {}) {
   const { data = {}, today, now = Date.now(), entries = [], thoughts = [] } = input
   const from = shift(today, -59)
   let health = null
@@ -561,6 +563,7 @@ export function study(input, { ledger = {}, feedback = {} } = {}) {
   const changed = changes(table, { today })
   const body = health ? [...health.physical, ...health.mental].filter(c => !c.good).slice(0, 5).map(c => ({ id: c.id, name: c.name, text: `Logged ${plural(c.times, 'time')} on ${plural(c.days, 'day')}${c.usual ? `, mostly in the ${c.usual}` : ''}.`, with: c.with.map(w => w.line) })) : []
   return {
+    who: youProfile({ ...input, table, texts, health, answers: told?.answers || {}, picks: told?.picks || {} }),
     ledger: review.ledger, ledgerChanged: review.changed, tried: review.tried, theories,
     lead: leadOf({ changed, theories, values, feedback }), changes: changed, values,
     said: selfStatements(texts, { hidden: feedback }), saidHidden: selfStatements(texts, { hidden: feedback, onlyHidden: true }).flatMap(g => g.lines), helped: whatHelped(input),

@@ -3,7 +3,9 @@
 // "The study of you": the You view of Insights. You are the subject and Bloom
 // keeps the notebook:
 //
-//   THE LEAD        one thing to read first (lib/scientist.js)
+//   WHO YOU ARE     your type and a line each on capacity, habits, body and
+//                   what you go for (YouCard.jsx, lib/you.js)
+//   THE LEAD        one pattern or change to read (lib/scientist.js)
 //   ASK             the only question box on the page. Questions about where
 //                   time went are answered by Insights (`time`), the rest from
 //                   everything recorded (lib/ask.js)
@@ -29,6 +31,7 @@ import { linksFrom } from '../lib/moodLinks.js'
 import { getJournal } from '../lib/lifelog.js'
 import { study } from '../lib/scientist.js'
 import StudyPortrait, { PortraitLead, Marks, Fold } from './StudyPortrait.jsx'
+import YouCard from './YouCard.jsx'
 import '../styles/you.css'
 
 const DAY = 86400000
@@ -105,7 +108,7 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
     if (!blob || !recall) return null
     const work = (recurringTasks || []).find(t => t.block && t.location?.name)?.location?.name || ''
     try {
-      return study({ today, now: Date.now(), sessions, checkins, journal, episodes, effects, entries, plays, genres, placeStops, workName: work, timeLogs: logged, thoughts: recall.thoughts, data: recall.data }, { ledger: blob.theories || {}, feedback: blob.feedback || {} })
+      return study({ today, now: Date.now(), sessions, checkins, journal, episodes, effects, entries, plays, genres, placeStops, workName: work, timeLogs: logged, thoughts: recall.thoughts, data: recall.data }, { ledger: blob.theories || {}, feedback: blob.feedback || {}, told: blob.told || {} })
     } catch (e) { console.error('The portrait could not be worked out', e); return null }
   }, [blob, recall, today, sessions, checkins, journal, episodes, effects, entries, plays, genres, placeStops, recurringTasks, logged])
   useEffect(() => {
@@ -125,7 +128,7 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
   const Q = questions(F, { feedback: blob.feedback || {}, answers, max: 2 })
   const tell = (qu, choice, text = '') => save({ ...blob, answers: { ...answers, [qu.id]: { choice, text, about: qu.about, question: qu.text, at: Date.now() } } })
   const fb = blob.feedback || {}
-  const mark = (id, v) => save({ ...blob, feedback: { ...fb, [id]: fb[id] === v ? undefined : v } })
+  const mark = (id, v) => { const f = latest.current?.feedback || {}; save({ ...latest.current, feedback: { ...f, [id]: f[id] === v ? undefined : v } }) }
   // Hide old task predictions that treated blanks as misses; don't rewrite the notebook.
   const preds = Object.fromEntries(Object.entries(blob.predictions || {}).map(([date, rows]) => [date, rows.filter(p => p.kind !== 'slip')]))
   const tomorrow = shift(today, 1)
@@ -141,8 +144,6 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
 
   return (
     <div className="study you" data-testid="study">
-      <PortraitLead s={portrait} ready={!!recall} since={since} recorded={records.length} fb={fb} mark={mark} />
-
       <section className="you-ask" data-testid="study-ask">
         <div className="study-askbar">
           <input value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') askIt() }} enterKeyHint="search" data-testid="study-ask-input"
@@ -173,6 +174,9 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
           </div>
         </Fold>}
       </section>
+
+      <YouCard profile={portrait?.who} told={blob.told || {}} onTell={told => save({ ...latest.current, told })} fb={fb} mark={mark} />
+      <PortraitLead s={portrait} ready={!!recall} since={since} recorded={records.length} fb={fb} mark={mark} />
 
       <StudyPortrait s={portrait} fb={fb} mark={mark} />
 

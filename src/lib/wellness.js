@@ -14,6 +14,7 @@
 // ── Dates ──────────────────────────────────────────────────────
 // The app keys every day as local YYYY-MM-DD; we match that exactly so a
 // wellness day lines up with the same day on the calendar and the task log.
+import { energyOf, energyToSave } from './energy.js'
 export function dayKey(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
 }
@@ -534,7 +535,7 @@ export function checkInRecords({ mood, condition, episodes = [], checkins = [], 
     const note = String(mood.note || '').trim()
     const entry = {
       id: 'ci-' + now.getTime().toString(36) + (retrospective ? '-then' : ''), date, ts,
-      mood: mood.mood, energy: mood.energy ?? 3, emotions: mood.emotions || [], note, photos: savePhotos(mood.photos),
+      mood: mood.mood, ...energyToSave(mood.energy), emotions: mood.emotions || [], note, photos: savePhotos(mood.photos),
       ...(mood.fine != null && mood.fine !== mood.mood ? { moodFine: mood.fine } : {}),
       ...(mood.health != null ? { health: mood.health } : {}),
       ...(via ? { via } : {}), ...(about ? { about } : {}),
@@ -674,7 +675,7 @@ export function buildDailyRecords({ checkins = [], episodes = [], log = [], effe
     if (c.mood == null) continue
     const a = byDay.get(c.date) || { mood: [], energy: [], emotions: new Set(), note: '' }
     a.mood.push(c.mood)
-    if (c.energy) a.energy.push(c.energy)
+    if (energyOf(c) != null) a.energy.push(energyOf(c))
     ;(c.emotions || []).forEach(e => a.emotions.add(e))
     if (c.note && !a.note) a.note = c.note
     byDay.set(c.date, a)
@@ -870,7 +871,7 @@ export function moodSeriesBetween(checkins, fromKey, toKey) {
     if (c.mood == null) continue
     const a = byDay.get(c.date) || { mood: [], energy: [], emotions: new Set() }
     a.mood.push(c.mood)
-    if (c.energy) a.energy.push(c.energy)
+    if (energyOf(c) != null) a.energy.push(energyOf(c))
     for (const e of c.emotions || []) a.emotions.add(e)
     byDay.set(c.date, a)
   }

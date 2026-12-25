@@ -54,7 +54,7 @@ export function HealthSlider({ value = null, onChange }) {
 
 // Energy, apart from mood: tucked behind one button until you want it. Slide
 // it and the cloud puffs up or shrinks. 1 (drained) to 5 (buzzing), saved on
-// the check-in as `energy`; left alone it stays 3 and the cloud its usual size.
+// the check-in as `energy`; left alone nothing is saved for it.
 export function EnergySlider({ value = null, onChange }) {
   const [open, setOpen] = useState(value != null && value !== 3)
   if (!open) return <button type="button" className="rail-addnote" data-testid="energy-open" onClick={() => setOpen(true)}>＋ Energy (optional)</button>

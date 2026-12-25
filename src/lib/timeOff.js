@@ -28,7 +28,7 @@ export const TIME_OFF = {
   holidayWaitMins: 60, // the same wait on a major holiday
   awayKm: 80,         // every place this far from work is being away
   nearHoliday: 3,     // days either side of a major holiday
-  workedMins: 60,     // logged work that makes it a workday (twice that on a holiday)
+  workedMins: 60,     // logged work that makes it a workday, holiday or not
   usual: 0.5,         // work apps at half your usual or more: working
   little: 0.25,       // under a quarter of your usual: no sign of it
   glance: 20,         // minutes in work apps that are only a look at email
@@ -134,13 +134,19 @@ export function reasonFor(date, { events = [] } = {}) {
 export const WORK_APP = /\b(outlook|teams|slack|zoom|webex|excel|word|powerpoint|onenote|sharepoint)\b/i
 const WORK_WORDS = /\b(work(?!\s*-?\s*(out|ing\s*out))|emails?|lab|meeting)\b/i
 const REMOTE = /\b(remote(ly)?|wfh|work(ing)? from home)\b/i
-const overlap = (a, b, c, d) => Math.max(0, Math.min(b, d) - Math.max(a, c))
-const appMins = (sessions, from, to) => (sessions || []).reduce((n, x) => n + (WORK_APP.test(x.app || '') ? overlap(x.s, x.e ?? x.s, from, to) : 0), 0) / MIN
+// Minutes these cover, with time that overlaps counted once.
+const minsIn = (spans, from, to) => {
+  let sum = 0, reach = from
+  for (const x of [...spans].sort((p, q) => p.s - q.s)) { const a = Math.max(x.s, reach), b = Math.min(x.e ?? x.s, to); if (b > a) { sum += b - a; reach = b } }
+  return sum / MIN
+}
+const appMins = (sessions, from, to) => minsIn((sessions || []).filter(x => WORK_APP.test(x.app || '')), from, to)
 // How much this stretch looks like work: 'working', 'none' or 'unsure'.
-//   holiday: a holiday or your calendar already explains the day, so it takes twice as much
+//   holiday: a holiday or your calendar already explains the day, so work apps, only a clue,
+//            take twice as much. Work you logged counts the same any day.
 //   logged: [{ title, cat, s, e }] things ticked or logged   cats: Work's own labels
 export function workSigns({ date, from, to, sessions, logged = [], cats = new Set(), atWork = [], holiday = false }) {
-  const did = logged.reduce((n, x) => n + (cats.has(x.cat) || WORK_WORDS.test(x.title || '') ? overlap(x.s, x.e, from, to) : 0), 0) / MIN
+  const did = minsIn(logged.filter(x => cats.has(x.cat) || WORK_WORDS.test(x.title || '')), from, to)
   const app = appMins(sessions, from, to)
   // The same hours on days the check-ins had you at work.
   const shift = (d) => new Date(d + 'T12:00:00') - new Date(date + 'T12:00:00')
@@ -148,9 +154,9 @@ export function workSigns({ date, from, to, sessions, logged = [], cats = new Se
   const usual = ref.length >= TIME_OFF.refDays ? ref[ref.length >> 1] : 0
   const share = usual >= 5 ? app / usual : null
   const more = holiday ? 2 : 1
-  const sign = did >= TIME_OFF.workedMins * more || (share != null && app >= TIME_OFF.glance * more && share >= TIME_OFF.usual * more) ? 'working'
+  const sign = did >= TIME_OFF.workedMins || (share != null && app >= TIME_OFF.glance * more && share >= TIME_OFF.usual * more) ? 'working'
     : did < 15 && share != null && share < TIME_OFF.little ? 'none' : 'unsure'
-  return { sign, did: Math.round(did), app: Math.round(app), usual: Math.round(usual) }
+  return { sign, by: did >= TIME_OFF.workedMins ? 'logged' : 'apps', did: Math.round(did), app: Math.round(app), usual: Math.round(usual) }
 }
 const closeToHoliday = (date) => {
   const [y, m, d] = date.split('-').map(Number)
@@ -201,10 +207,10 @@ export function workOff({ tasks = [], vacations = [], exceptions = {}, stops = [
     const all = due.map(t => elsewhereAllWork({ date, work: t, stops, now, startMins: startOf(t.id, date), waitMins: major ? TIME_OFF.holidayWaitMins : TIME_OFF.waitMins }))
     if (!all.every(Boolean)) continue
     const because = reasonFor(date, { events })
-    const seen = all[0], sign = workSigns({ date, from: seen.from, to: seen.to, sessions, logged, cats, atWork: atWork.filter(d => d !== date), holiday: !!because }).sign
+    const seen = all[0], sign = workSigns({ date, from: seen.from, to: seen.to, sessions, logged, cats, atWork: atWork.filter(d => d !== date), holiday: !!because })
     const far = seen.away && closeToHoliday(date)
     const facts = { why: 'noticed', from: seen.from, to: seen.to, place: seen.place, away: seen.away }
-    if (sign === 'working') add(date, 'remote', { ...facts, label: 'Working remotely' })
+    if (sign.sign === 'working') add(date, 'remote', { ...facts, by: sign.by, label: 'Working remotely' })
     else if (because || far) add(date, 'off', { ...facts, label: because || 'Away' })
     else found.push({ date, ids, ...seen })
   }

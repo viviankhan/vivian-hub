@@ -42,6 +42,11 @@ const away = [...past.slice(0, -1), home(at(22, 17, 50), at(22, 19)), FAR]
 {
   const xmas = (o) => run({ stops: away, sessions: used, now: at(25, 13), ...o }).days[day(25)]
   ok('Christmas with an hour of email is still off', xmas({ sessions: [...used, mail(25, 35)] })?.mode === 'off')
+  ok('ninety minutes of logged work on a holiday is a workday (ChatGPT, comms #43)', xmas({ logged: [{ title: 'Grant', cat: 'lab', s: at(25, 9), e: at(25, 10, 30) }] })?.mode === 'remote')
+  ok('the same stretch logged twice counts once', xmas({ logged: [1, 2].map(() => ({ title: 'Grant', cat: 'lab', s: at(25, 9), e: at(25, 9, 40) })) })?.mode === 'off')
+  ok('no app records and nothing logged: off, still reversible', xmas({ sessions: [] })?.mode === 'off' && xmas({ sessions: [], exceptions: { ['w@' + day(25)]: false } })?.mode !== 'off')
+  ok('later signs of work turn an off day into a remote one', xmas({ now: at(25, 11) })?.mode === 'off' && xmas({ now: at(25, 16), logged: [{ title: 'Grant', cat: 'lab', s: at(25, 13), e: at(25, 15) }] })?.mode === 'remote')
+  ok('a day you marked off stays off, whatever the signs', xmas({ vacations: [{ id: 'v-1', label: 'Vacation', startDate: day(25), endDate: day(25) }], logged: [{ title: 'Grant', cat: 'lab', s: at(25, 9), e: at(25, 12) }] })?.why === 'told')
   ok('Christmas spent working is a remote day', xmas({ logged: [{ title: 'Grant', cat: 'lab', s: at(25, 9), e: at(25, 12) }] })?.mode === 'remote')
 }
 {

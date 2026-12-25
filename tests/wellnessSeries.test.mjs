@@ -20,7 +20,7 @@ const eq = (name, got, want) => {
 const today = W.dayKey()
 const back = (n) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - n); return d }
 const key = (n) => W.dayKey(back(n))
-const ci = (n, mood, energy, emotions = []) => ({ id: `c${n}-${mood}`, date: key(n), mood, energy, emotions, ts: back(n).toISOString() })
+const ci = (n, mood, energy, emotions = []) => ({ id: `c${n}-${mood}`, date: key(n), mood, energy, energyPicked: true, emotions, ts: back(n).toISOString() })
 
 console.log('\n— the day series: one row per day, gaps kept honest —')
 const checkins = [ci(0, 4, 3, ['hope']), ci(0, 2, 2, ['anxiety']), ci(2, 5, 5, ['hope']), ci(6, 1, 1)]

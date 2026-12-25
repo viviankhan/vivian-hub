@@ -5447,7 +5447,7 @@ export default function Today({ workDaysOff = {}, workOffAsk = null, putWorkBack
           </button>
         )
       })()}
-      <WorkOffNote key={dateKey} day={workDaysOff[dateKey]} date={dateKey} onPutBack={putWorkBack} addVacation={addVacation} />
+      <WorkOffNote now={isToday} key={dateKey} day={workDaysOff[dateKey]} date={dateKey} onPutBack={putWorkBack} addVacation={addVacation} />
       {isToday && <WorkOffAsk ask={workOffAsk} today={dateKey} onNo={putWorkBack} addVacation={addVacation} />}
       {isToday && locationSlot}
       {showBusEvening && (

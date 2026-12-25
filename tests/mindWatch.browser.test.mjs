@@ -10,7 +10,6 @@
 
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
-import { morningLine } from '../src/lib/morningWords.js'
 import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
@@ -66,13 +65,13 @@ console.log('\n— you’re up: the morning affirmation —')
 {
   const { ctx, page } = await open({ justGreeting: true, lateNight: false })
   const greeting = page.getByTestId('morning-affirmation')
-  ok('Bloom shows the affirmation in the date-based rotation', await greeting.isVisible() &&
-    await greeting.getByTestId('morning-line').innerText() === morningLine('2026-12-07', 'I can take the next step.'))
+  ok('Bloom shows your own line, word for word', await greeting.isVisible() &&
+    await greeting.getByTestId('morning-line').innerText() === 'I can take the next step.')
   ok('the greeting is inline, with no timer, audio, modal, or confirmation step',
     await greeting.getAttribute('role') === null &&
     await page.getByTestId('morning-time').count() === 0 &&
     await page.getByTestId('morning-session').count() === 0 &&
-    await greeting.getByRole('button').count() === 1)
+    await greeting.getByRole('button').count() === 2)
   await shot(page, '1-morning-affirmation')
   await page.reload({ waitUntil: 'networkidle' })
   await page.waitForTimeout(500)
@@ -90,7 +89,7 @@ console.log('\n— an old notification opens the affirmation once —')
   const { ctx, page } = await open({ query: '?morning=1', lateNight: false, justGreeting: true })
   const greeting = page.getByTestId('morning-affirmation')
   ok('the old ?morning=1 link still shows the greeting', await greeting.isVisible() && !new URL(page.url()).searchParams.has('morning'))
-  await greeting.getByRole('button', { name: 'Dismiss morning affirmation' }).click()
+  await greeting.getByRole('button', { name: 'Dismiss good morning' }).click()
   ok('the greeting can be dismissed without a record', !(await greeting.isVisible()))
   await page.reload({ waitUntil: 'networkidle' })
   ok('the notification does not reopen on reload', !(await greeting.isVisible()))

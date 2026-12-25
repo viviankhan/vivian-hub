@@ -259,7 +259,6 @@ export function buildCatchUp(gap, { mood = null, emotions = [], note = '', condi
         id: 'ci-' + now.toString(36) + '-' + i,
         date: seg.key,
         mood,
-        energy: 3,
         emotions: [...(emotions || [])],
         // The words and any photo belong to the moment you wrote them, so they
         // ride the first day rather than being copied onto every one.

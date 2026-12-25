@@ -41,6 +41,7 @@
 // than asking again tomorrow — the rewind clock is still there if you change
 // your mind.
 // ─────────────────────────────────────────────────────────────
+import { energyToSave } from '../lib/energy.js'
 import { dayFacts, nextQuote, daySignals } from '../lib/blobSays.js'
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { Glyph, iconColorOn } from '../lib/glyphs.jsx'
@@ -551,7 +552,7 @@ export default function DayRail({
     // check-in — savePhotos hands the ids back straight away and uploads in the
     // background, so the sheet closes without waiting on the network.
     const entry = {
-      id: 'ci-' + Date.now().toString(36), date: today, mood, ...(moodFine != null && moodFine !== mood ? { moodFine } : {}), ...(health != null ? { health } : {}), energy: energy != null ? Math.round(energy * 10) / 10 : 3,
+      id: 'ci-' + Date.now().toString(36), date: today, mood, ...(moodFine != null && moodFine !== mood ? { moodFine } : {}), ...(health != null ? { health } : {}), ...energyToSave(energy),
       emotions: emotions || [], note: (note || '').trim(), photos: savePhotos(photos),
       ts: startIso, ...(endIso ? { endTs: endIso } : {}),
     }
