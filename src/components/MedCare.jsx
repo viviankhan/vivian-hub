@@ -34,7 +34,7 @@ function CantCard({ dose, onAnswer, onDone }) {
   if (!note) return null
   return (
     <section className="med-due" data-testid="med-cant-said" aria-label="Medication reminder">
-      <DoseCant dose={dose} reason={note.unavailableReason} onReason={r => onAnswer(dose, 'reason', r)} later="Taken later? Add it in the dose’s details. ">
+      <DoseCant dose={dose} reason={note.unavailableReason} onReason={r => onAnswer(dose, 'reason', r)} later="If you take it later, record when in Details. ">
         <button type="button" data-testid="med-cant-done" onClick={onDone}>Done</button>
       </DoseCant>
     </section>

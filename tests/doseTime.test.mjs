@@ -20,11 +20,11 @@ t('the box: empty, unreadable and future times are not times', () => {
 })
 t('couldn’t take it: the plan and what you recorded, by day', () => {
   const now = new Date(2026, 10, 6, 9, 0).getTime(), say = (date, reason) => cantTakeLine({ title: 'Zentrol', date, reason, now })
-  assert.equal(say('2026-11-06', 'notWithMe'), 'Zentrol is scheduled today; you recorded that you don’t have it with you.')
-  assert.equal(say('2026-11-06', null), 'Zentrol is scheduled today; you recorded that you can’t take it.')
-  assert.equal(say('2026-11-05', 'other'), 'Zentrol was scheduled yesterday; you recorded that you couldn’t take it.')
-  assert.equal(say('2026-11-02', 'notWithMe'), 'Zentrol was scheduled Mon, Nov 2; you recorded that you didn’t have it with you.')
-  assert.equal(say('2026-11-09', 'notWithMe'), 'Zentrol is scheduled Mon, Nov 9; you recorded that you don’t have it with you.')
+  assert.equal(say('2026-11-06', 'notWithMe'), 'Zentrol is scheduled today. You marked it unavailable.')
+  assert.equal(say('2026-11-06', null), 'Zentrol is scheduled today. You marked it unavailable.')
+  assert.equal(say('2026-11-05', 'other'), 'Zentrol was scheduled yesterday. You marked it unavailable.')
+  assert.equal(say('2026-11-02', 'notWithMe'), 'Zentrol was scheduled Mon, Nov 2. You marked it unavailable.')
+  assert.equal(say('2026-11-09', 'notWithMe'), 'Zentrol is scheduled Mon, Nov 9. You marked it unavailable.')
 })
 t('one answer per dose, and old notes are left alone', () => {
   const old = { skipped: true, text: 'x' }

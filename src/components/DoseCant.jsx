@@ -13,7 +13,7 @@ export function sendDoseAnswer(dose, answer, reason) {
 
 export default function DoseCant({ dose, reason, onReason, later = '', inPairs = false, children }) {
   return (<>
-    <p data-testid="dose-cant-line"><InlineIcon id="capsule" size={16} /> {cantTakeLine({ title: dose.title, date: dose.date, reason })}</p>
+    <p data-testid="dose-cant-line"><InlineIcon id="capsule" size={16} /> {cantTakeLine({ title: dose.title, date: dose.date })}</p>
     <div className={inPairs ? 'med-answers' : 'work-off-actions'} role="group" aria-label="Why, if you want to say">
       {[['notWithMe', 'Not with me'], ['other', 'Other']].map(([v, label]) => (
         <button key={v} type="button" data-testid={`dose-why-${v}`} aria-pressed={reason === v} onClick={() => onReason(reason === v ? null : v)}>{label}</button>

@@ -25,12 +25,11 @@ export function doseLabel({ done, note, date } = {}) {
 
 // Whether you said you couldn't take a dose, as one line. It says only that:
 // the plan as it was, and what you recorded.
-export function cantTakeLine({ title, date, reason, now = Date.now() }) {
+export function cantTakeLine({ title, date, now = Date.now() }) {
   const today = dayOf(now), t = new Date(now); t.setDate(t.getDate() - 1)
   const past = date < today
   const day = date === today ? 'today' : date === dayOf(t.getTime()) ? 'yesterday' : new Date(date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
-  const why = reason === 'notWithMe' ? (past ? 'didn’t have it with you' : 'don’t have it with you') : (past ? 'couldn’t take it' : 'can’t take it')
-  return `${title || 'Your medication'} ${past ? 'was' : 'is'} scheduled ${day}; you recorded that you ${why}.`
+  return `${title || 'Your medication'} ${past ? 'was' : 'is'} scheduled ${day}. You marked it unavailable.`
 }
 
 // What the date and time box holds → an ISO time, or '' when it is empty,

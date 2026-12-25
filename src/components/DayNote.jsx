@@ -113,6 +113,11 @@ function Doses({ date, taskId, meta }) {
   return doses.map(d => <DoseLine key={`${date}_${d.id}`} dose={d} named={doses.length > 1} meta={d.stepId ? { title: d.title } : meta} />)
 }
 
+// You tapped Not yet for this dose (App.jsx keeps when to ask again).
+function saidLater({ id, date }) {
+  try { return `${date}_${id}` in JSON.parse(localStorage.getItem('bloom_med_snooze') || '{}') } catch { return false }
+}
+
 // What is recorded for one dose, and the way to change it, any day later. A
 // dose you couldn't take can be marked taken here, at its real time; it stays
 // this day's dose, and the days after it don't move.
@@ -145,7 +150,7 @@ function DoseLine({ dose, named, meta }) {
   )
   return (
     <div className="dose-taken" data-testid={answer ? 'dose-skipped' : 'dose-open'}>
-      <p>{name}{answer ? 'Skipped' : 'No answer yet'}</p>
+      <p>{name}{answer ? 'You marked this dose skipped.' : saidLater(dose) ? 'You marked this dose for later.' : 'No answer yet'}</p>
       <div className="work-off-actions">{answer ? back : <button type="button" data-testid="dose-cant-take" onClick={() => say('cant')}>Can’t take it</button>}</div>
     </div>
   )
