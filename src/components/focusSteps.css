@@ -54,6 +54,7 @@
 .fs-check > span { box-sizing: border-box; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 16px; font-weight: 800; line-height: 1; color: var(--fs-ink); border: 1.5px solid color-mix(in srgb, var(--fs-ink) 62%, var(--fs-bg)); background: transparent; }
 .fs-check[aria-checked="true"] > span { background: #fff; }
 .fs-row[data-now] .fs-check > span { background: #fff; border: 3px solid var(--fa); }
+.fs .step-menu { scroll-margin: 8px 0 20px; }
 .fs-add { padding: 4px 8px 0 12px; }
 .fs-add > button { min-height: 44px; padding: 0; border: 0; background: none; font-size: 15px; font-weight: 500; }
 .fs-screen .fs-add > button { color: var(--fa); }

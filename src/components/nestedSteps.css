@@ -43,7 +43,7 @@
 }
 /* What it opens: one flat surface of matching rows, in its own space. */
 .step-menu {
-  box-sizing: border-box; width: 100%; flex-basis: 100%; overflow: hidden; scroll-margin: 60px 0 110px;
+  box-sizing: border-box; width: 100%; flex-basis: 100%; overflow: hidden; scroll-margin: 60px 0 170px;
   border-radius: 12px; background: #fff; color: var(--text);
   border: 1px solid color-mix(in srgb, var(--text) 18%, #fff); font-family: 'DM Sans', sans-serif; text-align: left;
 }
@@ -74,7 +74,8 @@
 .step-split { margin-left: 26px; width: auto; }
 .step-split ul { margin: 0; padding: 0 16px 10px 32px; font-size: 14px; line-height: 1.6; }
 .step-split ul + .step-menu-row { border-top: 1px solid color-mix(in srgb, var(--text) 12%, #fff); }
-/* The blob and the round buttons on Today step aside while one is open. */
-body:has(.step-menu:not(.step-split)) :is(.today-fab, .today-fab-menu, .rail-blob) { visibility: hidden; }
+/* The blob and the round buttons on Today step aside while one is open, and
+   while a split offer's two choices are where those buttons float. */
+body:has(.step-menu:not(.step-split), .step-split[data-under]) :is(.today-fab, .today-fab-menu, .rail-blob) { visibility: hidden; }
 /* No blue flash over the whole step when something in it is tapped. */
 [data-testid="checklist"], [data-testid="checklist"] *, [data-task-row], .fs-screen * { -webkit-tap-highlight-color: transparent; }

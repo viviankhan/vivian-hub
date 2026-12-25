@@ -145,6 +145,8 @@ for (const width of [320, 390, 430]) {
   ok('Set time, Move out, Remove', (await menu.getByRole('button').allInnerTexts()).join('|') === 'Set time|Move out|Remove')
   const mb = await menu.boundingBox()
   ok('the menu is all on screen', mb.x >= 0 && mb.x + mb.width <= width && mb.y >= 0 && mb.y + mb.height <= 844, JSON.stringify(mb))
+  ok('nothing floats over its rows', await menu.getByRole('button').evaluateAll(bs => bs.every(b => { const r = b.getBoundingClientRect(); const n = document.querySelector('.bloom-undo-toast')?.getBoundingClientRect()
+    return [8, r.width / 2, r.width - 8].every(x => b.contains(document.elementFromPoint(r.x + x, r.y + r.height / 2))) && (!n || n.top >= r.bottom || n.bottom <= r.top) })))
   if (process.env.SHOT_DIR) { await page.waitForTimeout(700); await page.screenshot({ path:`${process.env.SHOT_DIR}/line${width}.png` }) }
   const wide = await row.getByTestId('checklist').evaluate(e => Math.max(...[...e.querySelectorAll('*')].map(x => x.getBoundingClientRect().right)))
   const covered = await row.getByTestId('checklist-step').evaluateAll(els => els.some(e => { const [, words, next] = e.children; const r = document.createRange(); r.selectNodeContents(words); const a = r.getBoundingClientRect(), b = next.getBoundingClientRect(); return a.right > b.left + 1 && a.bottom > b.top && b.bottom > a.top }))
@@ -430,7 +432,14 @@ for (const [name, color, scheme] of [['pale', '#F6E27A', 'light'], ['deep', '#1E
   await seed(false); await page.reload({ waitUntil:'networkidle' }); await line(LONG).waitFor()
   const offer = page.getByTestId('split-offer')
   ok('it offers, and has changed nothing', /Split this into 3 steps\?\s*Floss\s*Mouthwash\s*Tongue scrape/.test(await offer.innerText()) && await row.getByTestId('checklist-substep').count() === 1, await offer.innerText())
-  if (process.env.SHOT_DIR) { await offer.scrollIntoViewIfNeeded(); await page.screenshot({ path:`${process.env.SHOT_DIR}/split.png` }) }
+  // Wherever it is scrolled to, no floating button lies on its choices.
+  for (const y of [560, 640, 700]) {
+    await offer.getByRole('button', { name:'Keep together', exact:true }).evaluate((b, y) => window.scrollBy(0, b.getBoundingClientRect().top - y), y)
+    await page.waitForTimeout(300)
+    const top = await offer.getByRole('button').evaluateAll(bs => bs.map(b => { const r = b.getBoundingClientRect(); return [8, r.width / 2, r.width - 8].every(x => b.contains(document.elementFromPoint(r.x + x, r.y + r.height / 2))) }))
+    ok(`no round button covers them (at ${y})`, top.every(Boolean), top.join())
+  }
+  if (process.env.SHOT_DIR) { await page.screenshot({ path:`${process.env.SHOT_DIR}/split.png` }) }
   await offer.getByRole('button', { name:'Split', exact:true }).tap()
   await line('Tongue scrape').waitFor()
   ok('Split makes three', (await row.getByTestId('checklist-substep').allInnerTexts()).map(x => x.split('\n')[0]).join('|') === 'Floss|Mouthwash|Tongue scrape')

@@ -84,7 +84,19 @@ export function NestedStepMenu({ label, parent = '', ask = false, onOwnStep = nu
 // A step that lists several things can become that many. Offered once, under
 // it, and only done if you say so.
 export function SplitOffer({ words, onSplit, onKeep }) {
-  return <div className="step-menu step-split" data-testid="split-offer" onClick={e => e.stopPropagation()}>
+  // Whether its choices are in the strip where Today's round buttons float.
+  const box = useRef(null)
+  const [under, setUnder] = useState(false)
+  useEffect(() => {
+    const inIt = new Set()
+    const watch = new IntersectionObserver(seen => {
+      for (const s of seen) if (s.isIntersecting) inIt.add(s.target); else inIt.delete(s.target)
+      setUnder(inIt.size > 0)
+    }, { rootMargin: `-${Math.max(0, window.innerHeight - 260)}px 0px -70px 0px` })
+    box.current?.querySelectorAll('button').forEach(b => watch.observe(b))
+    return () => watch.disconnect()
+  }, [])
+  return <div ref={box} data-under={under ? '' : undefined} className="step-menu step-split" data-testid="split-offer" onClick={e => e.stopPropagation()}>
     <div className="step-menu-head"><span>Split this into {words.length} steps?</span></div>
     <ul>{words.map(w => <li key={w}>{w}</li>)}</ul>
     <button type="button" className="step-menu-row" onClick={onSplit}>Split</button>
