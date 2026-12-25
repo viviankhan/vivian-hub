@@ -123,6 +123,11 @@ for (const width of [320, 390, 430]) {
     await page.clock.runFor(121 * 60000); await page.waitForTimeout(600)
     ok('later there is one question, not two', await offered(page, 'miss') && await page.locator('[data-offer]').count() === 1, await page.locator('[data-offer]').allInnerTexts())
     ok('and nothing was recorded meanwhile', !(await ticked(page)) && !(await read(page, 'day_notes'))?.[KEY] && (await read(page, 'wellness_checkins')).length === 0)
+    await openOffer(page, 'miss'); await ask.getByTestId('miss-later').tap(); await page.waitForTimeout(300)
+    await page.clock.runFor(121 * 60000); await page.waitForTimeout(600)
+    ok('a second Later is the last: it is not asked a third time', !(await offered(page, 'miss')))
+    await reload(page)
+    ok('nor after a reload, and still nothing is recorded', !(await offered(page, 'miss')) && !(await ticked(page)) && !(await read(page, 'day_notes'))?.[KEY] && (await read(page, 'wellness_checkins')).length === 0)
     await ctx.close()
   }
   console.log(`\n— ${width}px: a mood is already there —`)

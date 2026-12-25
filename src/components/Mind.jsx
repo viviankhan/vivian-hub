@@ -828,7 +828,13 @@ export function useMindWatch({
       // The tick or the mark is the answer, so Undo takes the answer back too.
       // Answering one of several keeps the sheet open for the rest.
       const stay = () => { if (ask.items.length > 1) setOpenKey('kind:miss') }
-      return <DidItHappen key={ask.key} items={ask.items} today={today} onLater={snooze} onClose={onClose}
+      // Later brings a thing back once. The second Later on it is the last.
+      const later = () => {
+        const asked = ask.keys.filter(k => mind?.answered?.[`${k}:later`])
+        markAnswered([...asked, ...ask.keys.filter(k => !asked.includes(k)).map(k => `${k}:later`)])
+        snooze()
+      }
+      return <DidItHappen key={ask.key} items={ask.items} today={today} onLater={later} onClose={onClose}
         onDid={item => { try { markDone?.(item) } catch {} ; if (!moodLogged(item, checkins)) setFelt(item); stay() }}
         onDidnt={async item => { stay(); try { await markDidnt?.(item) } catch {} }} />
     }
