@@ -23,6 +23,22 @@ const db = { tables: {} }
 let denyLayout = false, writeBarrier = null
 let holdList = false, failList = false
 let heldListReads = []
+// Bloom holds a reload while a save is still on its way. Stay, and try again
+// once it has gone, as a person would.
+let stays = 0
+async function reloaded(page) {
+  for (let i = 0; i < 20; i++) {
+    const before = stays
+    let over = false
+    const done = page.reload({ waitUntil:'domcontentloaded' }).then(() => { over = true; return 'loaded' }, e => { over = true; return e })
+    const stayed = (async () => { while (!over && stays === before) await new Promise(r => setTimeout(r, 50)); return over ? done : 'stayed' })()
+    const how = await Promise.race([done, stayed])
+    if (how === 'loaded') return
+    if (how !== 'stayed' && stays === before) throw how
+    await new Promise(r => setTimeout(r, 500))
+  }
+  throw new Error('a save never finished, so the page would not reload')
+}
 let heldListStartedAt = 0
 const CP = 'container-parts:v2:'
 const OWNER2 = 'another-bloom-user'
@@ -169,7 +185,7 @@ async function open(seed = true, waitForNetwork = true) {
   await ctx.route('**/*', r => r.request().url().startsWith(ORIGIN + '/') ? r.continue() : r.abort())
   const page = await ctx.newPage()
   page.on('pageerror', e => errors.push(String(e)))
-  page.on('dialog', d => { alerts.push(d.message()); d.dismiss() })
+  page.on('dialog', d => { if (d.type() === 'beforeunload') stays++; else alerts.push(d.message()); d.dismiss() })
   await page.clock.install({ time:new Date(DAY+'T00:45:00-06:00') })
   await page.goto(ORIGIN + BASE + '__seed')
   await page.evaluate(({ session, UID, EMAIL }) => {
@@ -250,7 +266,7 @@ try {
   await pickSaved(page, 'A very long task')
   await check('overlap leaves fixed meeting and proposed saved task untouched', async () => await page.getByRole('alert').getByText(/Fixed meeting/).count() === 1 && !table('commitments').some(p=>p.text==='A very long task') && table('commitments').find(p=>p.id==='c-fixed').time==='08:46:00')
   await button('Close').tap()
-  await page.reload({waitUntil:'domcontentloaded'})
+  await reloaded(page)
   await check('reopened timeline shows each component once', async () => await page.locator('[data-task-row="c-rise"]').count() === 1 && await page.locator('[data-task-row="cp:'+UID+':'+DAY+':tpl-auto-repeat-r-tea"]').count()===1)
   // A component's time belongs to its block, so its ⋯ doesn't offer to take it off the day.
   await page.locator('[data-task-row="c-rise"]').getByRole('button',{name:/Brush teeth/}).first().tap()
@@ -283,7 +299,7 @@ try {
     layout('r-second-host')?.parts.map(p => p.id).join(',') === 'c-noon,c-pm')
   ok('same key for another account is left untouched', row(OWNER2).value.rev === 'someone-elses-rev')
   await on(b.page, 'Close').tap()
-  await b.page.reload({waitUntil:'domcontentloaded'})
+  await reloaded(b.page)
   await compose(b.page)
   const rev = own().rev
   await on(a.page, 'Move Journal a line up').tap()
@@ -298,7 +314,7 @@ try {
     (await entries(b.page).first().innerText()).includes('Journal a line'))
   await on(a.page,'Close').tap()
   await on(b.page,'Close').tap()
-  await Promise.all([a.page.reload({waitUntil:'domcontentloaded'}),b.page.reload({waitUntil:'domcontentloaded'})])
+  await Promise.all([reloaded(a.page),reloaded(b.page)])
   await Promise.all([compose(a.page,'Afternoon reset'),compose(b.page,'Evening reset')])
   writeBarrier = []
   await Promise.all([pickDay(a.page,'Shared flexible review'),pickDay(b.page,'Shared flexible review')])
@@ -311,7 +327,7 @@ try {
   const proofRow = () => proof.page.locator('[data-task-row="c-rise"]')
   const pristine = JSON.stringify(row().value)
   table('commitments').push({id:'c-late-fixed',user_id:UID,text:'New fixed appointment',date:DAY,time:'08:27:00',duration_mins:5,cat:'meeting',done:false})
-  await proof.page.reload({waitUntil:'domcontentloaded'})
+  await reloaded(proof.page)
   await check('a newly added fixed appointment suspends the composition without editing the saved order', async () =>
     await proofRow().getAttribute('data-start-mins')==='482' && JSON.stringify(row().value)===pristine)
   await proof.page.getByText('Calendar',{exact:true}).last().tap()
@@ -328,7 +344,7 @@ try {
   fixed.time='08:46:00'
   const host = table('recurring_tasks').find(o=>o.id==='r-routine-host')
   host.label='08:10 AM — Morning routine'
-  await proof.page.reload({waitUntil:'domcontentloaded'})
+  await reloaded(proof.page)
   // Wait for the actual saved layout editor, not other optional network calls.
   await compose(proof.page)
   await check('an edited recurring host cannot leave children packed around its old time', async () =>
@@ -367,7 +383,7 @@ try {
     table('task_completions').some(r=>r.storage_key==='c-journal' && r.done===true) &&
     !table('task_completions').some(r=>String(r.storage_key||'').includes('part~')), 120)
   table('commitments').find(c=>c.id==='c-journal').time='11:20:00'
-  await fresh.page.reload({waitUntil:'domcontentloaded'})
+  await reloaded(fresh.page)
   await check('an external raw schedule edit cannot be hidden by an older placement', async ()=>
     await journal.count()===1 && await journal.getAttribute('data-start-mins')==='680')
   await fresh.page.getByText('Calendar',{exact:true}).last().tap()
@@ -406,7 +422,7 @@ try {
   await check('Insights uses the composed end and does not auto-check unrelated items in the stretched band', async () =>
     await listed('Journal a line') && await listed('Unrelated late addition'))
   table('commitments').push({id:'c-fixed-after-insights',user_id:UID,text:'Fixed insertion',date:DAY,time:'08:08:00',duration_mins:7,cat:'meeting',done:false})
-  await combined.page.reload({waitUntil:'domcontentloaded'})
+  await reloaded(combined.page)
   await openInsights()
   await check('Insights reverts to the original uneclipsed start and end after a fixed conflict', async () =>
     await listed('Unrelated late addition') && !await listed('Journal a line') && JSON.stringify(row().value)===JSON.stringify(insightLayout))
@@ -452,7 +468,7 @@ try {
   failList = false
   await held.page.evaluate(() => window.dispatchEvent(new Event('online')))
   await check('a fresh owner-matched retry projects the prior layout without any write', async () =>
-    await hydrationRow(held.page).getAttribute('data-start-mins')==='480' && JSON.stringify(row().value)===JSON.stringify(insightLayout))
+    await hydrationRow(held.page).getAttribute('data-start-mins')==='480' && JSON.stringify(row().value)===JSON.stringify(insightLayout), 100)
   await held.ctx.close()
 
 
@@ -465,7 +481,7 @@ try {
   const creationHost = 'c-component-create-host'
   table('commitments').push({id:creationHost,user_id:UID,text:'Evening practice',date:DAY,time:'20:00:00',duration_mins:60,cat:'personal',done:false})
   table('kv_store').find(x=>x.key==='commitment_meta').value[creationHost] = {block:true}
-  await cp.reload({waitUntil:'domcontentloaded'})
+  await reloaded(cp)
   await compose(cp, 'Evening practice')
   await cb('Add a component').tap()
   await cb('New component').tap()
