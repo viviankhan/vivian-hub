@@ -28,7 +28,7 @@ jobs:
       # #58): ticks, sleep, doses, extra pieces, moved repeats, and that
       # nothing Bloom asks opens over the day by itself.
       - name: Saved plans and records
-        run: echo calendarSavedMoves savedDone extraSlots sleepSchedule medCheck fitDay moments dragPill mindWatch patterns fixedShift | tr ' ' '\n' | xargs -P 2 -I{} node tests/{}.browser.test.mjs
+        run: echo calendarSavedMoves savedDone extraSlots sleepSchedule medCheck fitDay moments dragPill mindWatch patterns fixedShift smokeToday | tr ' ' '\n' | xargs -P 2 -I{} node tests/{}.browser.test.mjs
       - run: node tests/stepHistory.browser.test.mjs
       - run: node tests/nowPlaying.browser.test.mjs
         if: always()

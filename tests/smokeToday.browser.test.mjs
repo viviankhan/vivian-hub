@@ -42,9 +42,15 @@ async function walk(width) {
       { id: 'c-draw', text: 'Sketching', date: day, time: '14:00', durationMins: 30, cat: 'personal', done: false, createdAt: at },
       { id: 'c-exam', text: 'MCAT practice exam', date: '2026-12-14', time: '09:00', durationMins: 240, cat: 'study', done: false, createdAt: '2026-12-10T12:00:00.000Z' }])
     set('recurring_tasks_v2', [
-      { id: 'r-walk', label: '10:00 — Stretch', days: [], startDate: null }, { id: 'r-med', label: '08:00 — Morning meds', days: [], startDate: day }])
-    set('recurring_meta', { 'r-walk': { freq: 'daily', durationMins: 20 }, 'r-med': { freq: 'daily', durationMins: 5 } })
+      { id: 'r-walk', label: '10:00 — Stretch', days: [], startDate: null }, { id: 'r-med', label: '08:00 — Morning meds', days: [], startDate: day },
+      { id: 'r-read', label: '07:00 — MCAT practice', days: [], startDate: '2026-12-08' }])
+    set('recurring_meta', { 'r-walk': { freq: 'daily', durationMins: 20 }, 'r-med': { freq: 'daily', durationMins: 5 }, 'r-read': { freq: 'daily', durationMins: 30 } })
     set('med_tasks', { 'r-med': true })
+    // Up in the night, on the phone: with the missed practice, two questions.
+    const t = (d, h, m) => new Date(2026, 11, d, h, m).getTime(), seen = t(15, 8, 29)
+    set('wellness_mind', { since: t(1, 0, 0) })
+    const presence = { seen, handled: 'gap-' + Math.floor(seen / 60000), handledAt: seen, visits: [[t(14, 23, 30), t(15, 0, 15)], [t(15, 2, 40), t(15, 3, 5)], [t(15, 8, 28), seen]] }
+    localStorage.setItem('bloom_presence', JSON.stringify(presence)); set('wellness_presence', presence)
   }, { day, at: iso(8) })
   await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(1500)
   const covered = () => page.evaluate(() => [...document.querySelectorAll('.mind-scrim, .modal, [aria-modal="true"]')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && getComputedStyle(e).visibility !== 'hidden' }).map(e => e.className).join())
@@ -57,10 +63,7 @@ async function walk(width) {
     await page.getByTestId('med-due').waitFor()
     await shot('today')
     ok('nothing opened by itself, with a dose due', !(await covered()), await covered())
-    ok('questions are lines, one shown at a time', await page.locator('[data-offer]').count() === 1, String(await page.locator('[data-offer]').count()))
-    const more = page.getByTestId('offer-more')
-    ok('with the rest behind one line', await more.count() === 1)
-    if (await more.count()) { await more.tap(); ok('which opens to them', await page.locator('[data-offer]').count() > 1, String(await page.locator('[data-offer]').count())); await shot('offers'); await more.tap() }
+    ok('questions wait while Bloom is saying what it moved', await page.locator('[data-offer]').count() === 0)
     ok('nothing runs off the side', await wide() <= 0, String(await wide()))
   })
   await step('the dose', async () => {
@@ -87,6 +90,11 @@ async function walk(width) {
     await page.getByTestId('fit-back').getByRole('button', { name: 'Keep current time' }).tap()
     ok('and keeping it changes nothing', await row('r-walk') === '660'); await hist.tap()
   })
+  await step('the questions', async () => {
+    await until(async () => await page.locator('[data-offer]').count() > 0)
+    ok('questions are lines, one shown at a time', await page.locator('[data-offer]').count() === 1, String(await page.locator('[data-offer]').count()))
+    ok('and nothing opened by itself', !(await covered()), await covered())
+  })
   await step('a drag', async () => {
     const cdp = await ctx.newCDPSession(page), pill = page.locator('[data-task-row="c-draw"] [data-testid="task-pill"]')
     await pill.evaluate(e => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(400)
@@ -105,7 +113,7 @@ async function walk(width) {
   await step('Insights', async () => {
     await page.locator('.nav-btn', { hasText: 'Insights' }).first().dispatchEvent('click'); await page.getByTestId('study').waitFor()
     ok('Insights opens with nothing over it', !(await covered()) && await wide() <= 0, `${await covered()} ${await wide()}`); await shot('insights')
-    await page.locator('.nav-btn', { hasText: 'Timeline' }).first().dispatchEvent('click'); await page.locator('[data-task-row]').first().waitFor()
+    await page.locator('.nav-btn', { hasText: 'Today' }).first().dispatchEvent('click'); await page.locator('[data-task-row]').first().waitFor()
   })
   await step('midnight', async () => {
     await page.clock.setSystemTime(new Date(2026, 11, 15, 23, 59, 40)); await page.clock.runFor(1500); await page.waitForTimeout(500)
@@ -113,6 +121,10 @@ async function walk(width) {
     ok('the open app goes on to the 16th', await until(async () => /December 16/.test((await page.locator('#root').innerText()).replace(/\s+/g, ' '))))
     ok('yesterday’s change isn’t shown as today’s', await page.getByTestId('move-history').count() === 0 && await page.getByTestId('fit-note').count() === 0)
     ok('and nothing opened by itself', !(await covered()), await covered()); await shot('midnight')
+    ok('one question shown', await page.locator('[data-offer]').count() === 1)
+    const more = page.getByTestId('offer-more')
+    ok('with the rest behind one line', await more.count() === 1)
+    if (await more.count()) { await more.tap(); ok('which opens to them', await page.locator('[data-offer]').count() > 1, String(await page.locator('[data-offer]').count())); await shot('offers'); await more.tap() }
   })
   ok('no page errors', !errors.length, errors.join()); await ctx.close()
 }
