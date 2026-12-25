@@ -5,6 +5,7 @@
 // ticks it with the time; "No" → "Skip meds" marks it skipped without the
 // how-are-you sheet. Answered doses aren't asked again.
 
+import { openView } from './insightsView.mjs'
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
 import http from 'node:http'
@@ -146,12 +147,12 @@ console.log('\n— Insights → Places —')
   const { ctx, page } = await open(375)
   await page.getByTestId('med-later').click(); await page.getByTestId('med-later').click()
   await page.locator('.nav-btn', { hasText: 'Insights' }).first().dispatchEvent('click'); await page.waitForTimeout(500)
-  await page.locator('button:visible', { hasText: /^Places$/ }).first().click(); await page.waitForTimeout(400)
+  await openView(page, 'places')
   ok('the Places view opens', await page.getByTestId('places-empty').isVisible())
-  // The tile with the most time moved in with the other records, under Study.
-  await page.evaluate(() => localStorage.setItem('bloom_insights_view2', 'study')); await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(900)
+  // The tile with the most time moved in with the other records, under Task records.
+  await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(900)
   await page.locator('.nav-btn', { hasText: 'Insights' }).first().dispatchEvent('click'); await page.waitForTimeout(500)
-  await page.getByText('Dates, tasks and time', { exact: true }).click(); await page.waitForTimeout(300)
+  await openView(page, 'records')
   ok('“Most time at” is with the records', await page.getByText('Most time at').isVisible())
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   ok('no sideways scroll at phone width', wide <= 0, `${wide}px`)

@@ -1,5 +1,6 @@
 // Real block menu and saved component placement on a phone.
 // Build: VITE_SUPABASE_URL=http://localhost:4688 VITE_SUPABASE_ANON_KEY=fixture GITHUB_REPOSITORY= npx vite build --outDir dist-container-parts
+import { openView } from './insightsView.mjs'
 import { chromium } from 'playwright'
 import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
@@ -373,7 +374,7 @@ try {
   const setAt = text => combined.page.clock.setSystemTime(new Date(DAY+'T'+text+'-06:00'))
   const openInsights = async () => {
     await combined.page.locator('.nav-btn',{hasText:'Insights'}).first().dispatchEvent('click')
-    await combined.page.getByTestId('study').waitFor()
+    await openView(combined.page, 'records')
   }
   const listed = async (title) => (await combined.page.getByTestId('task-one-offs').locator('li').allTextContents()).some(x=>x.includes(title))
   await setAt('08:12:00')

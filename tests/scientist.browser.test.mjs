@@ -1,4 +1,5 @@
-// The portrait on Insights → You: a theory is written down and kept, words stay folded, marks are kept.
+// Insights, one page: the lead, the map and the views under it. a theory is written down and kept, words stay folded, marks are kept.
+import { openView, openAsk } from './insightsView.mjs'
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
 import http from 'node:http'
@@ -72,16 +73,18 @@ const saved = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('vivian_st
 
 const page = await start(390, 844)
 const lead = page.getByTestId('portrait-lead')
-ok('one lead, with what was noticed as the headline', await lead.count() === 1 && /Your mood tends to be better on days you log exercise\./.test(await lead.locator('h2').innerText()) && /you logged exercise, you rated your mood 5\/5 on average, compared with 3\/5 on other days/.test(await lead.innerText()), await lead.innerText())
-ok('no lab talk (Vivian, Dec 25)', !/pattern being checked|comparable|causes the other|study began/i.test(await lead.evaluate(e => { const c = e.cloneNode(true); c.querySelectorAll('details').forEach(d => d.remove()); return c.textContent })))
-ok('one question box on the page', await page.locator('.in-wrap input:visible').count() === 1)
+ok('one lead, with what was noticed as the headline', await lead.count() === 1 && /Your mood tends to be better on days you log exercise\./.test(await lead.locator('h2').innerText()) && /On days you logged exercise, you rated your mood 5\/5 on \d+ days, compared with 3\/5 on \d+ other comparable days\./.test(await lead.innerText()), await lead.innerText())
+ok('no lab talk (Vivian, Dec 25)', !/pattern being checked|causes the other|study began/i.test(await lead.evaluate(e => { const c = e.cloneNode(true); c.querySelectorAll('details').forEach(d => d.remove()); return c.textContent })))
+ok('no question box until you open it, then one', await page.locator('.in-wrap input:visible').count() === 0 && (await openAsk(page), await page.locator('.in-wrap input:visible').count() === 1) && await page.getByTestId('study-ask-input').evaluate(e => e === document.activeElement))
+await page.getByTestId('lv-search').click()
 await shot(page, 'you-390-top', false)
 const first = await saved(page), leadId = Object.values(first.theories || {}).find(t => t.driver === 'moved' && t.outcome === 'mood')?.id
 ok('the pattern is kept, with predictions beside it', first.theories?.[leadId]?.foundOn === '2026-12-19' && !!first.predictions, JSON.stringify(first).slice(0, 300))
 await lead.getByText('See the days', { exact: true }).click()
 const ev = await lead.innerText()
-ok('its evidence opens to dates, counts, timing, exceptions, alternatives, source and check', /I first noticed this on Dec 19/.test(ev) && /I’ll look again/.test(ev) && /\d+ of \d+ days, Nov/.test(ev) && /I don’t know whether one caused the other/.test(ev) && /Nov \d+.*Dec \d+/.test(ev) && /didn’t fit/i.test(ev) && /What else was going on/i.test(ev) && /logged by you/i.test(ev) && /4 newer days with it and 4 without/.test(ev), ev)
-ok('the lead’s pattern isn’t repeated in the list', !(await page.getByTestId('portrait-theories').locator('p').allTextContents()).some(t => /you rated your mood 5\/5/.test(t)))
+ok('its evidence opens to dates, counts, timing, exceptions, alternatives, source and check', /When I first noticed this\s+Dec 19, from the days up to then/.test(ev) && /Still to check/.test(ev) && /\d+ of \d+ days, Nov/.test(ev) && /I don’t know whether one caused the other/.test(ev) && /Nov \d+.*Dec \d+/.test(ev) && /didn’t fit/i.test(ev) && /What else was going on/i.test(ev) && /logged by you/i.test(ev) && /4 newer days with it and 4 without/.test(ev), ev)
+ok('the lead’s pattern isn’t repeated in the list', !(await page.getByTestId('portrait-theories').locator('.lv-row').allTextContents()).some(t => /Your mood tends to be better on days you log exercise/.test(t)))
+await openView(page, 'recent')
 const drawn = await page.getByTestId('you-waves').evaluate(e => ({ pts: e.querySelectorAll('.mood circle').length, parts: e.querySelectorAll('.mood path').length }))
 ok('the wave has one point for each logged mood and breaks at missing days', drawn.pts === 24 && drawn.parts === 3, JSON.stringify(drawn))
 const clouds = page.getByTestId('you-clouds')
@@ -107,6 +110,7 @@ await hidden.getByRole('button', { name: 'Put back' }).first().click(); await pa
 ok('and can be put back', /you rated your mood 5\/5/.test(await lead.innerText()))
 // One box answers both kinds of question.
 const ask = async (q) => { await page.getByTestId('study-ask-input').fill(q); await page.getByTestId('study-ask-go').click(); await page.waitForTimeout(400) }
+await openAsk(page)
 await ask('How many hours did I spend on climbing?')
 ok('the one box answers a question about time', /Climbing/i.test(await page.locator('.in-answer').innerText()) && await page.getByTestId('study-answer').count() === 0, await page.getByTestId('study-ask').innerText())
 await ask('How was my mood the last 3 days?')
@@ -122,19 +126,20 @@ await gapLead.context().close()
 for (const [w, h] of [[320, 640], [390, 844], [430, 932]]) {
   const p = w === 390 ? page : await start(w, h)
   if (w === 390) await openYou(p)
-  const box = await p.getByTestId('study-ask-input').boundingBox(), bar = await p.locator('.bottom-nav').boundingBox()
-  const top = await p.locator('#you-who-title').boundingBox()
-  ok(`${w}px: the question box and the start of your profile are both on the first screen`, box.y > 0 && box.y + box.height <= bar.y && top.y + top.height <= bar.y, JSON.stringify({ box, top, bar }))
+  const bar = (await p.locator('.bottom-nav').boundingBox()).y
+  const lobes = await p.locator('.lv-hit:not(.you)').evaluateAll(b => b.map(x => x.getBoundingClientRect().bottom)), seen = lobes.filter(y => y <= bar).length
+  const h2 = await p.locator('#you-lead-title').evaluate(e => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)))
+  ok(`${w}px: the headline is short enough and the map is on the first screen (${seen} of ${lobes.length} parts, ${h2} lines)`, h2 <= (w === 320 ? 4 : 3) && seen >= (w === 320 ? 1 : 4), JSON.stringify({ lobes, bar }))
   await shot(p, `you-${w}-top`, false); await shot(p, `you-${w}-page`)
   await openAll(p); await p.waitForTimeout(200)
-  ok(`${w}px: nothing runs off the side with everything open`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('[data-testid="study"] :is(.study-card, .you-card, .you-fold, .you-lead, .you-ask)')].every(e => e.scrollWidth <= e.clientWidth + 1)))
-  const small = await p.getByTestId('study').evaluate(r => [...r.querySelectorAll('.you-fold > summary, .you-evidence > summary, .you-portrait .study-marks button, .you-lead .study-marks button, .you-ask button:not(.in-pill), .you-who button, .you-who summary')].filter(e => e.getClientRects().length && e.getBoundingClientRect().height < 40).map(e => e.innerText))
+  ok(`${w}px: nothing runs off the side with everything open`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('[data-testid="study"] :is(.study-card, .you-card, .you-fold, .you-lead, .lv-map, .lv-sec, .lv-part)')].every(e => e.scrollWidth <= e.clientWidth + 1)))
+  const small = await p.getByTestId('study').evaluate(r => [...r.querySelectorAll('.you-fold > summary, .you-evidence > summary, .you-portrait .study-marks button, .you-lead .study-marks button, .lv-map button, .lv-top button, .lv-row, .lv-more, .lv-part h3 button, .lv-sec-head button, .you-who button, .you-who summary')].filter(e => e.getClientRects().length && e.getBoundingClientRect().height < 40).map(e => e.innerText))
   ok(`${w}px: things to tap are at least 40px tall`, small.length === 0, small.join(' | '))
   if (w === 390) { const f = await faint(p); ok('all text is at least 4.5:1 against its background', f.length === 0, f.slice(0, 12).join('\n')) }
   await shot(p, `you-${w}-open`)
   if (w !== 390) await p.context().close()
 }
-// Every kind of lead has to leave the question box on the first screen.
+// Every kind of lead has to leave the map on the first screen.
 const k = (i) => { const d = new Date(2026, 11, 20 - i); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 const saw = { with: 4.9, without: 3.1, nWith: 7, nWithout: 13, gap: 1.8, p: 0.001, strength: 'early pattern', cut: null, lag: 0, outcome: 'mood', outcomeName: null }
 const pattern = (driver, extra) => ({ [`t:${driver}>mood:${extra?.lag || 0}`]: { ...saw, id: `t:${driver}>mood:${extra?.lag || 0}`, driver, foundOn: k(21), ...extra } })
@@ -150,9 +155,9 @@ const leads = {
 await Promise.all([[320, 640], [390, 844], [430, 932]].map(async ([w, h]) => {
   for (const [name, extra] of Object.entries(leads)) {
     const p = await start(w, h, extra), l = p.getByTestId('portrait-lead'), t = await l.innerText()
-    const gap = await p.evaluate(() => Math.round(document.querySelector('.bottom-nav').getBoundingClientRect().top - document.querySelector('[data-testid="study-ask-input"]').getBoundingClientRect().bottom))
-    const title = { held: /This keeps showing up\s+Your mood tends to be better on days you log exercise/, legacy: /This keeps showing up\s+Your mood tends to be better/, joined: /You’ve recorded more phone time this week/, long: /The day after your logs mention independence or personal choices, your mood tends to be better/ }[name]
-    ok(`${w}px, ${name} lead: right title, and the question box is on the first screen (${gap}px to spare)`, title.test(t) && gap >= 0, t)
+    const gap = await p.evaluate(need => { const y = [...document.querySelectorAll('.lv-hit:not(.you)')].map(e => e.getBoundingClientRect().bottom).sort((a, b) => a - b); return Math.round(document.querySelector('.bottom-nav').getBoundingClientRect().top - (need ? y[need - 1] : document.querySelector('.lv-map').getBoundingClientRect().top)) }, w === 320 ? 0 : 4)
+    const title = { held: /This keeps showing up\s+Your mood tends to be better on days you log exercise/, legacy: /This keeps showing up\s+Your mood tends to be better/, joined: /You’ve recorded more phone time this week/, long: /Your mood tends to be better the day after your logs mention independence or personal choices/ }[name]
+    ok(`${w}px, ${name} lead: right title, and ${w === 320 ? 'the map starts' : 'four parts of the map are'} on the first screen (${gap}px to spare)`, title.test(t) && gap >= 0, t)
     await shot(p, `lead-${w}-${name}`, false)
     await l.getByText('See the days', { exact: true }).click()
     const cut = await l.locator('.you-say').evaluate(e => e.scrollHeight > e.clientHeight + 1), e = await l.innerText()
@@ -160,7 +165,7 @@ await Promise.all([[320, 640], [390, 844], [430, 932]].map(async ([w, h]) => {
     if (w === 320) {
       if (name === 'held') {
         const kept = Object.values((await saved(p)).theories).find(x => x.driver === 'moved' && x.outcome === 'mood')
-        ok('a check made just now is saved with its exact days, and shown apart from the first ones', kept.check.days.withDates.length === kept.check.nWith && /I looked again on Dec 20[\s\S]*Dec 2, 5, 8, 14, 17/.test(await p.getByTestId('evidence-check').first().innerText()) && /I didn’t save the exact days back then\. There were 7 and 13/.test(await p.getByTestId('evidence-found').first().innerText()), e)
+        ok('a check made just now is saved with its exact days, and shown apart from the first ones', kept.check.days.withDates.length === kept.check.nWith && /On later days\s+Checked on Dec 20, only on days after Nov 29[\s\S]*Dec 2, 5, 8, 14, 17/.test(await p.getByTestId('evidence-check').first().innerText()) && /I didn’t save the exact days back then\. There were 7 and 13/.test(await p.getByTestId('evidence-found').first().innerText()), e)
       }
       if (name === 'legacy') ok('an older check says its days weren’t saved', /That’s 6 and 11 days, all after .*I didn’t save which ones/.test(await p.getByTestId('evidence-check').first().innerText()), e)
       if (name === 'joined') ok('a joined lead opens to the pattern it is about', /you had more than 3h 20m of recorded phone time/.test(e), e)
@@ -169,23 +174,24 @@ await Promise.all([[320, 640], [390, 844], [430, 932]].map(async ([w, h]) => {
     await p.context().close()
   }
 }))
-// Other tabs still open, and share one timeframe.
+// Every view opens in two taps from the map, and the dated ones share one timeframe.
 {
   const p = await start(390, 844)
-  for (const v of ['Goals', 'Time', 'Skills', 'Places', 'Phone', 'Mind & body', 'How you’re running', 'You']) { await p.locator('.in-views .seg-btn', { hasText: v }).first().click(); await p.waitForTimeout(150)
-    ok(`the ${v} tab opens`, !/stopped working/.test(await p.locator('body').innerText()) && await p.locator('.in-views [aria-selected="true"]').innerText() === v) }
-  await p.locator('.in-views .seg-btn', { hasText: 'Time' }).first().click()
-  const total = () => p.locator('.in-card-meta').first().innerText()
-  await p.getByRole('tab', { name: '7 days', exact: true }).click(); const seven = await total()
-  await p.getByRole('tab', { name: '30 days', exact: true }).click(); const thirty = await total()
+  for (const v of ['recent', 'body', 'sleep', 'state', 'screen', 'places', 'time', 'skills', 'goals', 'records']) { const row = await openView(p, v)
+    ok(`${v} opens in two taps, in place`, !/stopped working/.test(await p.locator('body').innerText()) && (await row.locator('.lv-part-in').innerText()).trim().length > 0 && await row.locator('h3 button').getAttribute('aria-expanded') === 'true') }
+  const time = p.getByTestId('lv-part-time'), skills = p.getByTestId('lv-part-skills')
+  const total = () => time.locator('.in-card-meta').first().innerText()
+  await time.getByRole('tab', { name: '7 days', exact: true }).click(); const seven = await total()
+  await time.getByRole('tab', { name: '30 days', exact: true }).click(); const thirty = await total()
   ok('changing the dates changes the totals', parseInt(thirty) > parseInt(seven), `${seven} → ${thirty}`)
-  await p.locator('.in-views .seg-btn', { hasText: 'Skills' }).first().click()
-  ok('and the choice carries to the next tab', await p.getByRole('tab', { name: '30 days', exact: true }).getAttribute('aria-selected') === 'true')
+  ok('and the choice carries to the other views', await skills.getByRole('tab', { name: '30 days', exact: true }).getAttribute('aria-selected') === 'true')
+  await time.locator('h3 button').click()
+  ok('a view closes again where it is', await time.locator('.lv-part-in').count() === 0 && await skills.locator('.lv-part-in').isVisible())
   await p.context().close()
 }
 // The phone set to dark, with motion turned down. Bloom has no dark theme, so it should look the same.
 const dark = await start(390, 844, {}, { colorScheme: 'dark', reducedMotion: 'reduce' })
-const look = (p) => p.evaluate(() => { const c = (q) => { const s = getComputedStyle(document.querySelector(q)); return [s.color, s.backgroundColor] }; return JSON.stringify([c('.you-lead'), c('#you-lead-title'), c('[data-testid="study-ask-input"]'), c('.you-card')]) })
+const look = (p) => p.evaluate(() => { const c = (q) => { const s = getComputedStyle(document.querySelector(q)); return [s.color, s.backgroundColor] }; return JSON.stringify([c('.you-lead'), c('#you-lead-title'), c('.lv-hit.you'), c('.you-card')]) })
 ok('with the phone set to dark, the colours are the same', await look(dark) === await look(page))
 await shot(dark, 'you-390-dark-reduced', false)
 await openAll(dark)
@@ -193,7 +199,7 @@ const f2 = await faint(dark); ok('and all text still reads', f2.length === 0, f2
 ok('nothing in it moves', await dark.getByTestId('study').evaluate(e => e.getAnimations({ subtree: true }).length === 0 && [...e.querySelectorAll('.you-lead, .you-lead *, .you-card, .you-card *')].every(x => getComputedStyle(x).animationName === 'none')))
 // A new account.
 const empty = await start(390, 844, { wellness_checkins: [], wellness_episodes: [], time_logs: [] })
-ok('with nothing recorded it says so plainly', /Nothing stands out just yet/.test(await empty.getByTestId('portrait-lead').innerText()) && await empty.getByTestId('you-days').count() === 0)
+ok('with nothing recorded it says so plainly', /Nothing stands out yet\.\s+I’m getting to know your days\./.test(await empty.getByTestId('portrait-lead').innerText()) && await empty.getByTestId('you-days').count() === 0)
 await shot(empty, 'you-390-empty', false)
 ok('no errors', errors.length === 0, errors.join('\n'))
 await browser.close(); server.close()

@@ -10,14 +10,12 @@
 // the past 7 days unless you set another. The arithmetic lives in lib/insights.js,
 // lib/skills.js, lib/wellness.js and lib/timeframe.js; this file only lays it out.
 // ─────────────────────────────────────────────────────────────
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import PlacesDay from './PlacesDay.jsx'
 import StudyView from './StudyView.jsx'
-import { Fold } from './StudyPortrait.jsx'
 import TaskPatterns from './TaskPatterns.jsx'
 import { Icon } from './IconPicker.jsx'
 import { Glyph } from '../lib/glyphs.jsx'
-import Segmented, { useRememberedView } from './Segmented.jsx'
 import { useTimeframe, TimeframePicker } from './Timeframe.jsx'
 import MindBody from './WellnessInsights.jsx'
 import LifeCards from './LifeCards.jsx'
@@ -34,16 +32,7 @@ import {
   moodSeriesBetween, moodSummary, effectTotalsBetween,
 } from '../lib/wellness.js'
 
-const VIEWS = [
-  { id: 'study',  label: 'You',         glyph: 'sparkle' },
-  { id: 'goals',  label: 'Goals',       glyph: 'star' },
-  { id: 'time',   label: 'Time',        glyph: 'clock' },
-  { id: 'skills', label: 'Skills',      glyph: 'target' },
-  { id: 'places', label: 'Places',      glyph: 'pin' },
-  { id: 'screen', label: 'Phone',       glyph: 'phone' },
-  { id: 'body',   label: 'Mind & body', glyph: 'pulse' },
-  { id: 'state',  label: 'How you’re running', glyph: 'sparkle' },
-]
+const VIEWS = ['study', 'sleep', 'goals', 'time', 'skills', 'places', 'screen', 'body', 'state', 'recent', 'music', 'records']
 const DUR_CHIPS = [15, 30, 45, 60, 90, 120]
 const sessions = (n) => `${n} session${n === 1 ? '' : 's'}`
 
@@ -197,9 +186,13 @@ function LogTimeCard({ categories, onSave, onClose }) {
 }
 
 // ── The tab ────────────────────────────────────────────────────
-export default function Informatics({ commitments = [], recurringTasks = [], completions = {}, log = [], categories = [], timeLogs = [], addTimeLog, deleteTimeLog, wlCheckins = [], wlEffects, wlEpisodes = [], placeStops = [], appUse = [], webRows = [], genres = {}, plays = [], songFeels = [], feelChoices = [], stateCard = null, placesExtras = null, scheduledOn = null, patternAnswers, openTaskDate }) {
+export default function Informatics({ commitments = [], recurringTasks = [], completions = {}, log = [], categories = [], timeLogs = [], addTimeLog, deleteTimeLog, wlCheckins = [], wlEffects, wlEpisodes = [], placeStops = [], appUse = [], webRows = [], nights = [], genres = {}, plays = [], songFeels = [], feelChoices = [], stateCard = null, placesExtras = null, scheduledOn = null, patternAnswers, openTaskDate }) {
   const tf = useTimeframe()
-  const [view, setView] = useRememberedView('bloom_insights_view2', 'study', VIEWS.map(v => v.id))
+  // A link from elsewhere in Bloom leaves the view it wants here. It opens once,
+  // and the next visit starts at the top.
+  const [first] = useState(() => { try { const v = localStorage.getItem('bloom_insights_open'); return VIEWS.includes(v) ? v : null } catch { return null } })
+  useEffect(() => { try { localStorage.removeItem('bloom_insights_open') } catch { /* private mode */ } }, [])
+  const opener = useRef(() => {}), setView = (v) => opener.current(v)
   const [asked, setAsked] = useState('')      // the submitted question
   const [logOpen, setLogOpen] = useState(false)
   const [openSkill, setOpenSkill] = useState(null)   // expanded skill row (shows its tasks)
@@ -429,24 +422,35 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
 
   return (
     <div className="in-wrap">
-      <div className="in-head">
-        <div className="page-title">Insights</div>
-        {!logOpen && addTimeLog && (
-          <button type="button" className="in-log-btn" onClick={() => setLogOpen(true)}><Glyph id="plus" size={13} /> Log time</button>
-        )}
-      </div>
-
-      <Segmented ariaLabel="Section" className="in-views" items={VIEWS} value={view} onChange={setView} />
-
-      {logOpen && <LogTimeCard categories={categories} onSave={addTimeLog} onClose={() => setLogOpen(false)} />}
-
-      {/* One timeframe for every view but You, which has its own dates and keeps this in a fold. */}
-      {view !== 'study' && view !== 'state' && <div className="in-toolbar"><TimeframePicker /></div>}
-
-      {view === 'goals' && <GoalsView entries={entries} from={tf.from} to={tf.to} phrase={inRange} appUse={appUse} webRows={webRows} commitments={commitments} timeLogs={timeLogs} recurringTasks={recurringTasks} placeStops={placeStops} Log={EntryLog} />}
-
-      {view === 'time' && (
-        totalSessions === 0 ? (
+      {(() => {
+        const dated = <div className="in-toolbar"><TimeframePicker /></div>
+        const areas = {
+          body: [
+            { id: 'recent', title: 'The last 28 days', note: 'Mood, energy and symptoms, day by day', words: 'chart list feelings', render: () => null },
+            { id: 'body', title: 'Health, mood and food', note: 'Symptoms, medicine and check-ins', words: 'doses meals calories conditions symptoms energy emotions migraine period', render: () => <>{dated}
+        <HealthProfile from={tf.from} to={tf.to} phrase={inRange} />
+        <MindBody checkins={wlCheckins} effects={effectList} episodes={wlEpisodes} log={log}
+          days={days} rangeLabel={rangeLabel} phrase={inRange} series={series} summary={mood} fxRows={fxRows} />
+        <LifeCards from={tf.from} to={tf.to} phrase={inRange} />
+      </> },
+          ],
+          rhythms: [
+            { id: 'sleep', title: 'Sleep and waking', note: 'Nights, and when your phone was last and first used', words: 'bed bedtime wake morning night rest', render: () => null },
+            { id: 'state', title: 'How you’re running', note: 'Today, from sleep, phone and songs', words: 'sleep tired readiness state mood', render: () => stateCard || <div className="in-empty">Nothing to read yet.</div> },
+            { id: 'screen', title: 'Phone', note: 'When it’s in use, and which apps', words: 'screen time apps night video', render: () => <>{dated}<ScreenInsights sessions={appUse} from={tf.from} to={tf.to} phrase={inRange} /></> },
+          ],
+          people: [
+            { id: 'places', title: 'Places', note: 'Where you’ve been, and for how long', words: 'location map home work stops trips check-ins', render: () => <>{dated}
+        {/* Today's places, moved here from the top of the day. */}
+        <PlacesDay stops={placeStops} dateKey={new Date().toLocaleDateString('en-CA')} extras={placesExtras} />
+        <PlacesInsights data={placeData} phrase={inRange} />
+      </> },
+          ],
+          do: [
+            { id: 'time', title: 'Time', note: 'Areas, topics and projects', words: 'hours log work people topics', render: () => <>{dated}
+              {addTimeLog && !logOpen && <button type="button" className="in-log-btn" onClick={() => setLogOpen(true)}><Glyph id="plus" size={13} /> Log time</button>}
+              {logOpen && <LogTimeCard categories={categories} onSave={addTimeLog} onClose={() => setLogOpen(false)} />}
+              {totalSessions === 0 ? (
           <section className="in-card in-empty">
             <Glyph id="clock" size={22} color="var(--muted)" />
             <p>Nothing logged {inRange}. Check tasks off as you finish them and they’ll show up here — with hours wherever you gave the task a duration — or log time by hand above.</p>
@@ -532,11 +536,8 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
               </section>
             )}
           </>
-        )
-      )}
-
-      {view === 'skills' && (
-        skills.length === 0 ? (
+        )}</> },
+            { id: 'skills', title: 'Skills', note: 'What your tasks have used', words: 'practice learning momentum', render: () => <>{dated}{skills.length === 0 ? (
           <section className="in-card in-empty">
             <Glyph id="target" size={22} color="var(--muted)" />
             <p>No skills inferred {inRange}. Skills are read from the words in what you finish — titles, descriptions, subtasks. The more you write down, the more shows up here.</p>
@@ -593,14 +594,9 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
               </div>
             </section>
           </>
-        )
-      )}
-
-      {/* The front page: findings about you, predictions, and how they have gone. */}
-      {view === 'study' && <StudyView sessions={appUse} checkins={wlCheckins} placeStops={placeStops} recurringTasks={recurringTasks} webRows={webRows} episodes={wlEpisodes} effects={effectList} plays={plays} genres={genres} songFeels={songFeels} feelChoices={feelChoices} entries={allEntries}
-        time={{ ask, clear: clearAnswer, people: people.slice(0, 6), suggestions, answer: timeAnswer && <div className="you-time-answer">{timeAnswer}<TimeframePicker compact /></div> }}>
-        <Fold title="Dates, tasks and time" testid="study-records">
-          <div className="in-toolbar"><TimeframePicker /></div>
+        )}</> },
+            { id: 'goals', title: 'Goals', words: 'targets progress', render: () => <>{dated}<GoalsView entries={entries} from={tf.from} to={tf.to} phrase={inRange} appUse={appUse} webRows={webRows} commitments={commitments} timeLogs={timeLogs} recurringTasks={recurringTasks} placeStops={placeStops} Log={EntryLog} /></> },
+            { id: 'records', title: 'Task records', note: 'Plans beside what got done', words: 'dates history completed skipped late tasks totals', render: () => <>{dated}
           {scheduledOn && <TaskPatterns scheduledOn={scheduledOn} from={tf.from} to={tf.to} checkins={wlCheckins} answered={patternAnswers} openTaskDate={openTaskDate} />}
           {/* Headline tiles: each opens the view that explains it. */}
       <div className="in-tiles">
@@ -621,24 +617,13 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
             sub={placeData.top ? `${fmtHM(placeData.top.mins)} · ${placeData.places.filter(p => !p.elsewhere).length} place${placeData.places.filter(p => !p.elsewhere).length === 1 ? '' : 's'} ${inRange}`
               : placeData.totalMins ? `${fmtHM(placeData.totalMins)} at places you haven’t named` : 'No check-ins ' + inRange} />
       </div>
-        </Fold>
-      </StudyView>}
-      {view === 'places' && (<>
-        {/* Today's places, moved here from the top of the day. */}
-        <PlacesDay stops={placeStops} dateKey={new Date().toLocaleDateString('en-CA')} extras={placesExtras} />
-        <PlacesInsights data={placeData} phrase={inRange} />
-      </>)}
-      {/* Bloom's read on how you're running, with sleep, phone, songs and its
-          settings. It used to sit at the top of Today. */}
-      {view === 'state' && (stateCard || <div className="in-empty">Nothing to read yet.</div>)}
-      {view === 'screen' && <ScreenInsights sessions={appUse} from={tf.from} to={tf.to} phrase={inRange} />}
-
-      {view === 'body' && (<>
-        <HealthProfile from={tf.from} to={tf.to} phrase={inRange} />
-        <MindBody checkins={wlCheckins} effects={effectList} episodes={wlEpisodes} log={log}
-          days={days} rangeLabel={rangeLabel} phrase={inRange} series={series} summary={mood} fxRows={fxRows} />
-        <LifeCards from={tf.from} to={tf.to} phrase={inRange} />
-      </>)}
+</> },
+          ],
+          love: [{ id: 'music', title: 'Music that kept turning up', words: 'songs genres listening spotify', render: () => null }],
+        }
+        return <StudyView areas={areas} start={first} onOpened={opener} nights={nights} sessions={appUse} checkins={wlCheckins} placeStops={placeStops} recurringTasks={recurringTasks} webRows={webRows} episodes={wlEpisodes} effects={effectList} plays={plays} genres={genres} songFeels={songFeels} feelChoices={feelChoices} entries={allEntries}
+        time={{ ask, clear: clearAnswer, people: people.slice(0, 6), suggestions, answer: timeAnswer && <div className="you-time-answer">{timeAnswer}<TimeframePicker compact /></div> }} />
+      })()}
     </div>
   )
 }

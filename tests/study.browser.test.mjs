@@ -1,4 +1,5 @@
 // The study page: findings from the records, predictions written down, scored, and your marks kept.
+import { openView, openAsk } from './insightsView.mjs'
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
 import http from 'node:http'
@@ -68,12 +69,12 @@ await page.evaluate(() => {
 await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
 for (let i = 0; i < 6 && await page.locator('.mind-scrim').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').last().click(); await page.waitForTimeout(400) }
 await page.locator('.nav-btn', { hasText: 'Insights' }).first().dispatchEvent('click'); await page.waitForTimeout(900)
-// The older notebook and the dated records are each in a fold.
-const unfold = () => page.evaluate(() => { for (const id of ['study-more', 'study-records']) document.querySelector(`[data-testid="${id}"]`).open = true })
+// The older notebook is in a fold, and the dated records are a view of their own.
+const unfold = async () => { await openView(page, 'records'); await page.evaluate(() => { document.querySelector('[data-testid="study-more"]').open = true }) }
 ok('the older notebook starts folded', !(await page.locator('[data-testid="study-finding"]').first().isVisible()))
 await unfold()
 const text = async () => page.locator('[data-testid="study"]').innerText()
-ok('Insights opens on the study of you', await page.locator('[data-testid="study"]').count() === 1 && /1[12] days of records, looking back to Nov 27/.test(await text()), (await text().catch(() => 'none')).slice(0, 200))
+ok('Insights opens on the study of you', await page.locator('[data-testid="study"]').count() === 1 && await page.getByTestId('lv-map').isVisible() && /Nov 11 to Dec 8\. Each dot = a recorded day\. Gaps = no record\./.test(await text()), (await text().catch(() => 'none')).slice(0, 200))
 const found = await page.$$eval('[data-testid="study-finding"]', e => e.map(x => x.innerText))
 ok('it states your mood, with what it rests on', found.some(t => /Your mood ratings have averaged 3\.\d\/5 lately/.test(t) && /From 12 days/.test(t)), JSON.stringify(found).slice(0, 400))
 ok('and, with a week of records, when in the day it dips', found.some(t => /give your evenings the highest mood ratings and your mornings the lowest[\s\S]*4\.1\/5 across \d+ check-ins, compared with 2\.2\/5/.test(t)), JSON.stringify(found).slice(0, 600))
@@ -101,6 +102,7 @@ await page.locator('[data-testid="study-finding"]').first().getByRole('button', 
 ok('"This is wrong" is kept', Object.values(JSON.parse(await page.evaluate(() => localStorage.getItem('vivian_study'))).feedback || {}).includes('no') && /You’ve corrected this/.test(await text()))
 ok('it says what it is still learning, with no countdown', /What I’m still learning/i.test(await text()) && !/Opens after/.test(await text()))
 // Ask it something, and answer what it asks.
+await openAsk(page)
 await page.locator('[data-testid="study-ask-input"]').fill('How was my mood the last 3 days?'); await page.locator('[data-testid="study-ask-go"]').click(); await page.waitForTimeout(400)
 ok('it answers a question from the records', /Your mood the last 3 days averaged 3\.\d of 5 over 3 days/.test(await page.locator('[data-testid="study-answer"]').innerText().catch(() => '')), await page.locator('[data-testid="study-answer"]').innerText().catch(() => 'none'))
 await page.locator('[data-testid="study-ask-input"]').fill('breakfast'); await page.locator('[data-testid="study-ask-go"]').click(); await page.waitForTimeout(400)

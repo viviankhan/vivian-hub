@@ -8,6 +8,7 @@
 // one tap away. The card on Today carries the read, and your word for a day
 // replaces Bloom's guess.
 
+import { openInsights, openView } from './insightsView.mjs'
 import { openOffer, offered } from './_offers.mjs'
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
@@ -198,7 +199,7 @@ console.log('\n— the late night, then what was missed —')
 
   console.log('\n— the read —')
   ok('the card is no longer on Today', await page.getByTestId('mind-card').count() === 0)
-  await page.evaluate(() => localStorage.setItem('bloom_insights_view2', 'state')); await page.locator('.nav-btn', { hasText: 'Insights' }).first().dispatchEvent('click'); await page.waitForTimeout(600)
+  await openInsights(page); await openView(page, 'state')
   const card = page.getByTestId('mind-card')
   ok('the card is in Informatics', await card.isVisible(), await page.locator('body').innerText().then(t => t.slice(0, 300)))
   await card.locator('.mind-card-head').click(); await page.waitForTimeout(300)
@@ -334,11 +335,11 @@ console.log('\n— what you were listening to —')
     ].sort((a, b) => b.listened_at - a.listened_at) : [] } }) })
   })
   for (let i = 0; i < 4 && await page.locator('.mind-scrim').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').first().click(); await page.waitForTimeout(300) }
-  await page.evaluate(() => localStorage.setItem('bloom_insights_view2', 'state')); await page.locator('.nav-btn', { hasText: 'Insights' }).first().dispatchEvent('click'); await page.waitForTimeout(600)
-  const tabs = await page.locator('.in-views .seg-btn').evaluateAll(bs => bs.map(b => { const r = b.getBoundingClientRect(), t = b.querySelector('span').getBoundingClientRect(); return { l: r.left, r: r.right, tl: t.left, tr: t.right } }))
-  ok('the Insights tabs never run into each other', tabs.length >= 7 && tabs.every((b, i) => b.tl >= b.l - 0.5 && b.tr <= b.r + 0.5 && (i === 0 || b.l >= tabs[i - 1].r - 0.5)))
-  const sel = await page.locator('.in-views').evaluate(el => { const on = el.querySelector('[aria-selected="true"]').getBoundingClientRect(), box = el.getBoundingClientRect(); return on.left >= box.left - 1 && on.right <= box.right + 1 })
-  ok('and the chosen one is in sight', sel)
+  await openInsights(page); await openView(page, 'state')
+  await page.getByTestId('lv-map').evaluate(e => e.scrollIntoView())
+  const marks = await page.locator('.lv-map button').evaluateAll(bs => bs.map(b => { const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2, l: r.left, right: r.right } }))
+  ok('the parts of the map never run into each other', marks.length >= 5 && marks.every((a, i) => marks.every((b, j) => i === j || Math.hypot(a.x - b.x, a.y - b.y) >= Math.min(a.r + b.r, 60) - 1)))
+  ok('and all of them are on the screen side to side', marks.every(m => m.l >= -1 && m.right <= 391))
   await shot(page, '6c-insights-tabs')
   const card = page.getByTestId('mind-card')
   await card.locator('.mind-card-head').click(); await page.waitForTimeout(300)

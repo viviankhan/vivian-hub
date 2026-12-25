@@ -8,6 +8,7 @@
 // stops it for good.
 //
 // Then with no Lunch task at all: lunch is still asked about.
+import { openView } from './insightsView.mjs'
 import { openOffer, offered } from './_offers.mjs'
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
@@ -140,7 +141,7 @@ console.log('\n— repeating non-meal task is evidence, not a survey —')
   ok('dismissed, it isn’t asked about again', !(await offered(page, 'miss')))
   ok('no repeated non-meal survey after individual prompts', !(await offered(page, 'pattern')))
   await page.locator('.nav-btn',{hasText:'Insights'}).first().dispatchEvent('click')
-  await page.getByText('Dates, tasks and time', { exact:true }).click()
+  await openView(page, 'records')
   const row = page.getByTestId('task-pattern').filter({ hasText:'Review flashcards' })
   await row.locator('summary').click()
   ok('shows dated unchecked evidence despite a legacy prompt mute', /Unchecked when time ended:/.test(await row.innerText()))

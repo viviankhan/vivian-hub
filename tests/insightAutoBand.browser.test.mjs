@@ -1,4 +1,5 @@
 // The study page: findings from the records, predictions written down, scored, and your marks kept.
+import { openView } from './insightsView.mjs'
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
 import http from 'node:http'
@@ -47,6 +48,7 @@ try {
     return !!region && [...region.querySelectorAll('[title]')].some(x=>x.title==='Mark not done' && x.getAttribute('aria-pressed')==='true') && el.style.textDecoration==='line-through'
   }), await band.evaluate(el=>el.closest('[data-time-span]')?.innerText))
   await page.locator('.nav-btn',{hasText:'Insights'}).first().dispatchEvent('click')
+  await openView(page, 'records')
   const oneOff=page.getByTestId('task-one-offs')
   await oneOff.waitFor({state:'attached'})
   const entries=await oneOff.locator('li').allTextContents()

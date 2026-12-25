@@ -6,6 +6,7 @@
 // words "Sleep tight" and the day's coin. The coin moves with the mouse, is kept as the day's badge, and
 // is on the calendar. It is not shown twice in a night.
 
+import { openInsights, openView } from './insightsView.mjs'
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
 import http from 'node:http'
@@ -148,7 +149,7 @@ console.log('\n— the wording, from ChatGPT —')
   const c = await open({ hour: 15, minute: 0 })
   await c.ctx.grantPermissions(['clipboard-read', 'clipboard-write'])
   const p = c.page
-  await p.evaluate(() => localStorage.setItem('bloom_insights_view2', 'state')); await p.locator('.nav-btn', { hasText: 'Insights' }).first().dispatchEvent('click'); await p.waitForTimeout(600)
+  await openInsights(p); await openView(p, 'state')
   await p.getByTestId('mind-card').locator('.mind-card-head').click(); await p.waitForTimeout(300)
   await p.getByTestId('mind-details').click(); await p.waitForTimeout(200)
   await p.getByTestId('mind-settings').click(); await p.waitForTimeout(200)

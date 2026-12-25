@@ -3,6 +3,7 @@
 // Thursday Dec 10, 6 PM. Hungry was logged twice this week in the afternoon,
 // once with Vivian's own words; Lunch (inside Work) was ticked by hand only on
 // Monday; Tuesday's dose was skipped; the journal mentions folic acid.
+import { openView } from './insightsView.mjs'
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
 import http from 'node:http'
@@ -52,10 +53,10 @@ await page.evaluate(() => {
     { id: 'j3', at: iso(9, 18), text: 'I took prednisone again this morning', photos: [] }])
   set('wellness_mind', { since: Date.now(), rules: { morning: false, askLateNights: false, goodnight: false, askCheckins: false, askApps: false, askBody: false, askLate: false, askMissed: false } })
   localStorage.setItem('vivian_last_tab', 'informatics')
-  localStorage.setItem('bloom_insights_view2', 'body')
 })
 await page.goto(`http://localhost:4195${BASE}`, { waitUntil: 'networkidle' }); await page.waitForTimeout(2000)
 
+await openView(page, 'body')
 const hp = page.getByTestId('health-profile')
 ok('the health profile is on Mind & body', await hp.isVisible(), await page.locator('body').innerText().then(t => t.slice(0, 300)))
 const body = await page.getByTestId('hp-body').innerText().catch(() => '')
