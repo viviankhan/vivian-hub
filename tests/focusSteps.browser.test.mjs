@@ -199,7 +199,7 @@ console.log('\n— overdue task on a phone-sized timeline —')
   ok('the timeline shows recorded time for a completed step', (await completed.getByTestId('checklist-elapsed').innerText()) === '1:30')
   const visible = await focus.isVisible()
   ok('the overdue row offers Focus Now', visible)
-  ok('shifting the rest remains a separate action', await row.getByRole('button', { name:/Start now.*shift the rest/ }).isVisible())
+  ok('starting it is a separate action', await row.getByRole('button', { name:'Start now', exact:true }).isVisible())
   if (visible) {
     await focus.tap()
     const started = p.getByTestId('focus-step').filter({ hasText:'Read checklist' })

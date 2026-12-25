@@ -1331,7 +1331,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
           {!(task.openEndedTimer && task.openEndedTimer.endAt == null) && (isCurrent||isOverdue||offerStartNow) && !isFixed(task) && timeMins!==null && (
             <button onClick={e=>{ e.stopPropagation(); onShiftToNow() }}
               style={{ marginTop:9, padding:'7px 12px', borderRadius:9, border:`1px solid ${color}`, background:`${color}12`, color, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:11, fontWeight:600 }}>
-              <InlineIcon id="timer" /> Start now · shift the rest
+              <InlineIcon id="timer" /> Start now
             </button>
           )}
         </div>
