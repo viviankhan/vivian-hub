@@ -51,6 +51,8 @@ const seed = async (build) => {
     const data = new Function('today', `return (${src})(today)`)(today)
     for (const [k, v] of Object.entries(data)) localStorage.setItem('vivian_' + k, JSON.stringify(v))
     localStorage.removeItem('vivian_collapsed_blocks')
+    // This runs at the real time of day: no question from Bloom, so the day sits in the same place.
+    localStorage.setItem('vivian_wellness_mind', JSON.stringify({ since: Date.now(), rules: { morning:false, goodnight:false, askCheckins:false, askMissed:false, askLateNights:false, askLate:false, askBody:false, askApps:false, care:false } }))
   }, build.toString())
   await page.reload({ waitUntil: 'networkidle' })
   await page.waitForSelector('#root > *')

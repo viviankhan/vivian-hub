@@ -7,7 +7,7 @@
 //
 //   offers: [{ key, kind, text, sub, testId, actions: [{ label, onClick, testId }] }], most timely first
 //   hold:   something about the plan itself is on screen, so these all wait
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 function Offer({ o }) {
   return (
@@ -23,7 +23,12 @@ function Offer({ o }) {
 
 export default function QuietOffers({ offers = [], hold = false }) {
   const [open, setOpen] = useState(false)
-  const now = hold ? null : offers[0], rest = hold ? offers : offers.slice(1)
+  // While a task is being dragged nothing here comes or goes: that would slide
+  // the day under the finger, and the task would land at the wrong time.
+  const last = useRef(null)
+  const dragging = !!last.current && !!document.querySelector('[data-dragging="1"]')
+  const { now, rest } = dragging ? last.current : { now: hold ? null : offers[0], rest: hold ? offers : offers.slice(1) }
+  last.current = { now, rest }
   return (<>
     {now && <Offer key={now.key} o={now} />}
     {rest.length > 0 && <button type="button" className="offer-more" data-testid="offer-more" aria-expanded={open} onClick={() => setOpen(v => !v)}>Things to check ({rest.length})</button>}
