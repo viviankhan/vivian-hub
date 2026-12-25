@@ -2,7 +2,7 @@
 import { workOff, workRows, elsewhereAllWork, withWorkOff, holidayOn, reasonFor, daysToSpans, workSigns, unsureKey } from '../src/lib/timeOff.js'
 let pass = 0, fail = 0
 const ok = (n, c, extra = '') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, extra) } }
-const LAB = { lat: 44.02, lng: -92.46, radius: 200, name: 'Lab' }, HOME = { lat: 44.06, lng: -92.50 }
+const LAB = { lat: 45.3929, lng: -87.8417, radius: 200, name: 'Lab' }, HOME = { lat: 45.4329, lng: -87.8817 }
 const WD = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday']
 const at = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime()
 const day = (d) => `2026-12-${String(d).padStart(2, '0')}`

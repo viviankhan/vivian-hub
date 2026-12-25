@@ -1,8 +1,8 @@
 // src/lib/placeLookupPure.js
 // ─────────────────────────────────────────────────────────────
 // The name a person would give a spot, picked from OpenStreetMap's answers.
-// A check-in at 2438 18½ Ave NW is "Heritage Manor Apartments", not
-// "18 1/2 Avenue Northwest"; one in a Mayo ramp is "Mayo Clinic parking", not
+// A check-in at 1250 7½ Ave NW is "Maple Court Apartments", not
+// "7 1/2 Avenue Northwest"; one in a Mayo ramp is "Mayo Clinic parking", not
 // "4th Street Southwest".
 //
 // Two sources (lib/placeNames.js asks them):
@@ -93,7 +93,7 @@ export function nameFromNominatim(r) {
   return a.road ? shortRoad(a.road) : ''
 }
 
-// "West Frontage Road Northwest" → "W Frontage Rd NW".
+// "East Orchard Road Northeast" → "E Orchard Rd NE".
 export function shortRoad(road) {
   const words = { North: 'N', South: 'S', East: 'E', West: 'W', Northwest: 'NW', Northeast: 'NE', Southwest: 'SW', Southeast: 'SE',
     Street: 'St', Avenue: 'Ave', Road: 'Rd', Drive: 'Dr', Boulevard: 'Blvd', Lane: 'Ln', Court: 'Ct', Place: 'Pl', Parkway: 'Pkwy', Highway: 'Hwy' }

@@ -112,11 +112,11 @@ console.log('— a bus is a ride with a wait in it —')
   const D = await import('../src/lib/dayPath.js'); const K = await import('../src/lib/placeKinds.js')
   const t = (h, m) => new Date(2026, 11, 8, h, m).getTime()
   const stops = [
-    { key: 'home', name: 'Home', lat: 44.0487, lng: -92.4926, start: t(0, 0), end: t(9, 19) },
-    { key: '', name: '', lat: 44.06, lng: -92.5, start: t(9, 19), end: t(9, 25), trip: true },
-    { key: '', name: '', lat: 44.067, lng: -92.5079, start: t(9, 25), end: t(9, 34) },
-    { key: '', name: '', lat: 44.04, lng: -92.48, start: t(9, 34), end: t(9, 44), trip: true },
-    { key: 'work', name: 'Harborview Building', lat: 44.02, lng: -92.467, start: t(9, 44), end: null },
+    { key: 'home', name: 'Home', lat: 45.4216, lng: -87.8743, start: t(0, 0), end: t(9, 19) },
+    { key: '', name: '', lat: 45.4329, lng: -87.8817, start: t(9, 19), end: t(9, 25), trip: true },
+    { key: '', name: '', lat: 45.4399, lng: -87.8896, start: t(9, 25), end: t(9, 34) },
+    { key: '', name: '', lat: 45.4129, lng: -87.8617, start: t(9, 34), end: t(9, 44), trip: true },
+    { key: 'work', name: 'Harborview Building', lat: 45.3929, lng: -87.8487, start: t(9, 44), end: null },
   ]
   const rows = D.dayPath(stops, { from: t(0, 0), to: t(24, 0), now: t(11, 0), modeOf: (s) => (s.trip ? 'car' : ''), modeLabel: (m) => ({ car: 'In the car', bus: 'On the bus' }[m]) })
   const ride = rows.find(r => r.kind === 'travel')

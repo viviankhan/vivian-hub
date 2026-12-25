@@ -28,8 +28,8 @@ execFileSync('npx', ['vite', 'build', '--outDir', 'dist-busevening', '--logLevel
   env: { ...process.env, GITHUB_REPOSITORY: '', VITE_SUPABASE_URL: ORIGIN, VITE_SUPABASE_ANON_KEY: 'anon-key' },
 })
 
-const WORK = { name: 'Harborview Building', lat: 44.0207, lng: -92.4669, radius: 400, autoStart: true }
-const HOME = { lat: 44.0486, lng: -92.4924 }
+const WORK = { name: 'Harborview Building', lat: 45.3936, lng: -87.8486, radius: 400, autoStart: true }
+const HOME = { lat: 45.4215, lng: -87.8741 }
 const iso = (d, h, m) => new Date(2026, 10, d, h, m).toISOString()
 const isoDec = (d, h, m) => new Date(2026, 11, d, h, m).toISOString()
 
@@ -44,8 +44,8 @@ function seed({ moving = true } = {}) {
   pings.push({ task_id: null, kind: 'ping', lat: WORK.lat, lng: WORK.lng, at: isoDec(3, 9, 0) })   // today: at work
   if (moving) pings.push(
     { task_id: null, kind: 'ping', lat: WORK.lat, lng: WORK.lng, at: isoDec(3, 17, 50) },                // still at work at 5:50
-    { task_id: null, kind: 'ping', lat: 44.0300, lng: -92.4750, at: isoDec(3, 17, 54) },                 // on the road
-    { task_id: null, kind: 'ping', lat: 44.0400, lng: -92.4850, at: isoDec(3, 17, 58) })                 // still moving
+    { task_id: null, kind: 'ping', lat: 45.4029, lng: -87.8567, at: isoDec(3, 17, 54) },                 // on the road
+    { task_id: null, kind: 'ping', lat: 45.4129, lng: -87.8667, at: isoDec(3, 17, 58) })                 // still moving
   const rec = (id, label, cat, days = []) => ({ id, user_id: UID, type: 'today', label, cat, days, start_date: null, end_date: null, note: null, carry: false })
   return {
     place_events: pings.map(p => ({ task_id: p.task_id, kind: p.kind, lat: p.lat, lng: p.lng, at: p.at })),

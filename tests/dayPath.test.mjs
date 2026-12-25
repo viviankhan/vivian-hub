@@ -14,21 +14,21 @@ const eq = (name, got, want) => {
 }
 const ms = (s) => Date.parse(s)
 const from = ms('2026-11-06T00:00'), to = ms('2026-11-07T00:00'), now = ms('2026-11-06T09:25')
-const names = { '44.05222': 'Parking off W Frontage Rd NW', '44.06663': 'Parking off W Frontage Rd NW', '44.06538': 'Five Guys' }
+const names = { '45.42512': 'Parking off E Orchard Rd NE', '45.43953': 'Parking off E Orchard Rd NE', '45.43828': 'Five Guys' }
 const nameOf = (lat) => names[lat.toFixed(5)] || ''
 const morning = [
-  { key: 'home', name: 'Home', lat: 44.0488, lng: -92.4927, start: ms('2026-11-05T22:12'), end: ms('2026-11-06T08:06') },
-  { key: null, name: '', lat: 44.05222, lng: -92.4935, start: ms('2026-11-06T08:06'), end: ms('2026-11-06T08:08') },
-  { key: null, name: '', lat: 44.06663, lng: -92.50665, start: ms('2026-11-06T08:08'), end: ms('2026-11-06T08:19') },
-  { key: null, name: '', lat: 44.06538, lng: -92.50369, start: ms('2026-11-06T08:19'), end: ms('2026-11-06T08:30') },
-  { key: 'gugg', name: 'Harborview Building, Rochester', lat: 44.0207, lng: -92.4669, start: ms('2026-11-06T08:30'), end: null },
+  { key: 'home', name: 'Home', lat: 45.4217, lng: -87.8744, start: ms('2026-11-05T22:12'), end: ms('2026-11-06T08:06') },
+  { key: null, name: '', lat: 45.42512, lng: -87.8752, start: ms('2026-11-06T08:06'), end: ms('2026-11-06T08:08') },
+  { key: null, name: '', lat: 45.43953, lng: -87.88835, start: ms('2026-11-06T08:08'), end: ms('2026-11-06T08:19') },
+  { key: null, name: '', lat: 45.43828, lng: -87.88539, start: ms('2026-11-06T08:19'), end: ms('2026-11-06T08:30') },
+  { key: 'gugg', name: 'Harborview Building, Rochester', lat: 45.3936, lng: -87.8486, start: ms('2026-11-06T08:30'), end: null },
 ]
 const brief = (rows) => rows.map(r => [r.kind, r.label, r.mins, r.via, r.ongoing])
 
 console.log('\n— Nov 6 morning —')
 eq('home, on the way, work', brief(dayPath(morning, { from, to, now, nameOf })), [
   ['stay', 'Home', 486, [], false],
-  ['travel', 'On the way', 24, ['Parking off W Frontage Rd NW', 'Five Guys'], false],
+  ['travel', 'On the way', 24, ['Parking off E Orchard Rd NE', 'Five Guys'], false],
   ['stay', 'Harborview Building', 55, [], true],
 ])
 eq('home started yesterday', dayPath(morning, { from, to, now, nameOf })[0].fromBefore, true)
@@ -37,7 +37,7 @@ eq('three stops on the way', dayPath(morning, { from, to, now, nameOf })[1].stop
 console.log('\n— merging and keeping —')
 const lunch = [
   { key: 'gugg', name: 'Harborview Building', lat: 1, lng: 1, start: ms('2026-11-06T08:30'), end: ms('2026-11-06T12:00') },
-  { key: null, name: '', lat: 44.06538, lng: -92.50369, start: ms('2026-11-06T12:05'), end: ms('2026-11-06T12:50') },
+  { key: null, name: '', lat: 45.43828, lng: -87.88539, start: ms('2026-11-06T12:05'), end: ms('2026-11-06T12:50') },
   { key: 'gugg', name: 'Harborview Building', lat: 1, lng: 1, start: ms('2026-11-06T12:55'), end: null },
 ]
 eq('a long unnamed stop is its own row, by its looked-up name', brief(dayPath(lunch, { from, to, now: ms('2026-11-06T14:00'), nameOf })).map(r => r.slice(0, 3)),
@@ -47,7 +47,7 @@ const twice = [
   { key: 'gugg', name: 'Harborview Building', lat: 1, lng: 1, start: ms('2026-11-06T12:00'), end: null },
 ]
 eq('the same place twice in a row is one stay', brief(dayPath(twice, { from, to, now: ms('2026-11-06T14:00'), nameOf })).map(r => r.slice(0, 3)), [['stay', 'Harborview Building', 330]])
-eq('just arrived somewhere unnamed: a stay, not travel', brief(dayPath([{ key: null, lat: 44.06538, lng: -92.50369, start: ms('2026-11-06T09:20'), end: null }], { from, to, now, nameOf })),
+eq('just arrived somewhere unnamed: a stay, not travel', brief(dayPath([{ key: null, lat: 45.43828, lng: -87.88539, start: ms('2026-11-06T09:20'), end: null }], { from, to, now, nameOf })),
   [['stay', 'Five Guys', 5, [], true]])
 eq('no name found: Unnamed spot', dayPath([{ key: null, lat: 9, lng: 9, start: ms('2026-11-06T07:00'), end: null }], { from, to, now, nameOf })[0].label, 'Unnamed spot')
 

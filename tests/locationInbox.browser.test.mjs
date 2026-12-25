@@ -37,9 +37,9 @@ await page.goto(`http://localhost:4196${BASE}`, { waitUntil:'networkidle' })
 await page.evaluate(() => {
   const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
   const t = (d, h, m = 0) => new Date(2026, 10, d, h, m).getTime()
-  const MAYO = { name: 'Mayo Clinic', lat: 44.0225, lng: -92.4668 }
-  const HOME = { name: 'Home', lat: 44.0488, lng: -92.4927 }
-  const GYM = { name: 'Gym', lat: 44.0300, lng: -92.4800 }
+  const MAYO = { name: 'Mayo Clinic', lat: 45.3954, lng: -87.8485 }
+  const HOME = { name: 'Home', lat: 45.4217, lng: -87.8744 }
+  const GYM = { name: 'Gym', lat: 45.4029, lng: -87.8617 }
   set('commitments', []); set('commitment_meta', {}); set('recurring_exceptions', {}); set('completions', {})
   set('recurring_tasks_v2', [
     { id: 'r-lab', label: '13:00 — Weyand lab meeting', days: [], startDate: '2026-11-01' },

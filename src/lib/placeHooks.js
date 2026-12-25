@@ -3,7 +3,7 @@
 // Check-ins from iPhone Shortcuts automations.
 //
 // Bloom can only see your location while it's open. A Shortcuts automation
-// ("When I leave Heritage Manor → run Bloom check-in") runs in the background,
+// ("When I leave Maple Court → run Bloom check-in") runs in the background,
 // so Bloom can know where you were all day and when a located block really
 // started and ended. The check-in link carries your private key and the
 // phone's location (the older per-item arrive/leave links carry an item id);

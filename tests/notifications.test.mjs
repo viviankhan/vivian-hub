@@ -171,17 +171,17 @@ ok('ordinary tasks get none', !N.buildScheduledPushes([], [], [{ ...med(undefine
 console.log('\n— reminded on arrival —')
 reset()
 NOW = at(7, 0)
-const HOME = { name: 'Home, Rochester', lat: 44.0488, lng: -92.4927, radius: null }
+const HOME = { name: 'Home, Rochester', lat: 45.4217, lng: -87.8744, radius: null }
 const mtx = (extra = {}) => ({ id: 'rec:r-mtx@D', leadId: 'r-mtx', date: DAY, time: '20:00', text: 'Zentrol', arrive: { place: HOME, notBefore: null }, ...extra })
 const aq = N.buildScheduledPushes([], [], [mtx()])
 const atRow = aq.find(q => q.tag === 'rec:r-mtx@D:at'), arrRow = aq.find(q => q.tag === 'rec:r-mtx@D:arrive')
 ok('no 15/5-minute alerts', !aq.some(q => /in \d+ min|starting now/.test(q.title)))
-ok('a row at 8 PM that needs you home', atRow && atRow.kind === 'time' && new Date(atRow.at).getTime() === at(20, 0) && atRow.place?.lat === 44.0488)
+ok('a row at 8 PM that needs you home', atRow && atRow.kind === 'time' && new Date(atRow.at).getTime() === at(20, 0) && atRow.place?.lat === 45.4217)
 ok('a row waiting for you to get home, from 8 PM to midnight', arrRow && arrRow.kind === 'arrive' && new Date(arrRow.at).getTime() === at(20, 0) && new Date(arrRow.until).getTime() === at(23, 59) + 59000)
 ok('the two are a pair', atRow && arrRow && atRow.grp === arrRow.grp && atRow.grp === 'rec:r-mtx@D')
 ok('they say where', arrRow && arrRow.title === 'Zentrol' && arrRow.body === 'You just got to Home.')
 NOW = at(4, 0)
-const clock = N.buildScheduledPushes([], [], [mtx({ id: 'rec:r-clock@D', text: 'Clock In', time: '09:30', arrive: { place: { name: 'Harborview Building', lat: 44.0207, lng: -92.4669 }, notBefore: '05:00' } })])
+const clock = N.buildScheduledPushes([], [], [mtx({ id: 'rec:r-clock@D', text: 'Clock In', time: '09:30', arrive: { place: { name: 'Harborview Building', lat: 45.3936, lng: -87.8486 }, notBefore: '05:00' } })])
 ok('"not before" opens the wait earlier (clock in on arrival at 8:30)', new Date(clock.find(q => q.kind === 'arrive').at).getTime() === at(5, 0))
 ok('ordinary rows say they are time rows', N.buildScheduledPushes([], [task({ time: '13:30' })], []).every(q => q.kind === 'time' && q.place === null))
 

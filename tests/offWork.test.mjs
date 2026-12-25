@@ -7,8 +7,8 @@ const eq = (name, got, want) => {
   if (JSON.stringify(got) === JSON.stringify(want)) { pass++; console.log('  ok  ', name) }
   else { fail++; console.log('  FAIL', name, '\n        got ', JSON.stringify(got), '\n        want', JSON.stringify(want)) }
 }
-const WORK = { lat: 44.0207, lng: -92.4669 }
-const HOME = { lat: 44.0486, lng: -92.4924 }
+const WORK = { lat: 45.3936, lng: -87.8486 }
+const HOME = { lat: 45.4215, lng: -87.8741 }
 const at = (d, h, m) => new Date(2026, 10, d, h, m).getTime()
 // A day at work: arrive, leave at hh:mm (the next check-in is elsewhere).
 const day = (d, h, m) => ({ key: 'work', ...WORK, start: at(d, 9, 0), end: at(d, h, m) })

@@ -41,7 +41,7 @@ assert.ok(rest.lobes.every(l => !l.dots.length && !l.edge.length && !l.fill) && 
 // ── Places: a day counts when the phone checked in on it ──────
 {
   const { checkinStops } = await import('../src/lib/placeStamps.js')
-  const home = { name:'Home', lat:44.02, lng:-92.46, radius:100 }, work = { name:'Work', lat:44.05, lng:-92.49, radius:100 }, far = { lat:44.0912345, lng:-92.5212345 }
+  const home = { name:'Home', lat:45.3929, lng:-87.8417, radius:100 }, work = { name:'Work', lat:45.4229, lng:-87.8717, radius:100 }, far = { lat:45.4641345, lng:-87.9029345 }
   const last = table.slice(-SPAN).map(r => r.date), now = new Date(2026, 11, 20, 23, 30).getTime()
   const ping = (d, h, at, m = 0) => ({ kind:'ping', lat:at.lat, lng:at.lng, at:new Date(`${d}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`).toISOString() })
   const places = (events) => organism({ table, stops:checkinStops(events, [home, work], { now }) }).areas.find(a => a.id === 'people')

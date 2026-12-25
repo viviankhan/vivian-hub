@@ -10,7 +10,7 @@
 //   • OwnTracks (the iPhone app that reports where you are in the background,
 //     no Shortcuts). In its HTTP mode it POSTs JSON here:
 //         POST /functions/v1/place-hook?k=<your key>
-//         { "_type": "location", "lat": 44.02, "lon": -92.47, "tst": 1764803400 }
+//         { "_type": "location", "lat": 45.3929, "lon": -87.8517, "tst": 1764803400 }
 //     Each location becomes a check-in at the time it was taken (tst), so ones
 //     it queued without signal land when they happened. Anything else it sends
 //     (waypoints, status) is acknowledged and ignored. It wants a JSON reply.
@@ -285,7 +285,7 @@ const PING_REPEAT_MS = 60 * 1000
 const PING_REPEAT_DEG = 0.0003
 
 // Shortcuts writes a coordinate as text, in the phone's number format
-// ("44.0207" or "44,0207").
+// ("45.3936" or "45,3936").
 const coord = (s: string | null, max: number) => {
   const n = parseFloat(String(s || '').trim().replace(',', '.'))
   return Number.isFinite(n) && Math.abs(n) <= max ? n : null

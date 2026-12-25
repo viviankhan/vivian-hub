@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { homeSpot, isHomeStop } from '../src/lib/homeSpot.js'
 
 const DAY = new Date(2026, 11, 10).getTime(), H = 3600000
-const HOME = { lat: 44.0486, lng: -92.4924 }, WORK = { lat: 44.0210, lng: -92.4660 }
+const HOME = { lat: 45.4215, lng: -87.8741 }, WORK = { lat: 45.3939, lng: -87.8477 }
 const stops = []
 for (let d = 5; d >= 1; d--) {
   const s = DAY - d * 86400000

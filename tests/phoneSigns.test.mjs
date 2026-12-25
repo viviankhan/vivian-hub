@@ -13,7 +13,7 @@ const eq = (name, got, want) => {
 }
 // Rochester MN is at about −92.5°, so local sun time ≈ UTC − 6h10m.
 const at = (utc) => Date.parse(utc + 'Z')
-const r = (utc, batt, bs) => ({ at: at(utc), batt, bs, lng: -92.5 })
+const r = (utc, batt, bs) => ({ at: at(utc), batt, bs, lng: -87.8817 })
 
 console.log('\n— charging —')
 eq('plugged in between two close reports', phoneSigns(r('2026-12-08T05:00', 40, 1), r('2026-12-08T05:10', 41, 2), 0), ['plug'])

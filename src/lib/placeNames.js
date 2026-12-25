@@ -1,6 +1,6 @@
 // src/lib/placeNames.js
 // ─────────────────────────────────────────────────────────────
-// A name for a spot you haven't named: "Heritage Manor Apartments", "Mayo
+// A name for a spot you haven't named: "Maple Court Apartments", "Mayo
 // Clinic parking", "Five Guys". Looked up once per spot (about 10 m) from
 // OpenStreetMap (lib/placeLookup.js),
 // remembered on this device, and asked for at most once a second — the

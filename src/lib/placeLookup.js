@@ -47,7 +47,7 @@ async function fromOverpass(lat, lng) {
 }
 
 // Nominatim first: one quick request, and it usually knows the place
-// (Mayo Clinic College of Medicine and Science, Heritage Manor Apartments,
+// (Mayo Clinic College of Medicine and Science, Maple Court Apartments,
 // Five Guys). Only when all it has is a street, a bare house number or a
 // nameless lot does Overpass get asked what building / lot / campus the
 // point is inside. Whichever names it best wins; a street is the floor.

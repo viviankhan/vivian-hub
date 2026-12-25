@@ -9,7 +9,7 @@
 //   ● Home                         8h 6m
 //     until 8:06 AM
 //   ┊ On the way                     24m
-//     8:06 – 8:30 AM · via Parking off W Frontage Rd NW, Five Guys
+//     8:06 – 8:30 AM · via Parking off E Orchard Rd NE, Five Guys
 //   ◉ Harborview Building            55m
 //     8:30 AM – now
 //

@@ -15,7 +15,7 @@ eq('"at Bravo" names the place', [key({ title: 'Coffee at Bravo' }), P.placeOf({
 eq('"at the Irish pub, with Kay" names the pub', key({ title: "Kay's happy hour at the Irish pub, with Kay" }), 'loc:irish pub')
 eq('"at 9" is a time, not a place', key({ title: 'Call Mom at 9' }), null)
 eq('a Location line in the note wins', key({ title: 'CLL lab meeting', cat: 'meeting', note: 'Location: Stabile 6-62 Conference Room\nZoom…' }), 'loc:stabile 6 62 conference room')
-eq('a place set on the task wins over everything', key({ title: 'Thaw', location: { name: 'Gonda 4', lat: 44.02, lng: -92.46 } }), 'loc:gonda 4')
+eq('a place set on the task wins over everything', key({ title: 'Thaw', location: { name: 'Gonda 4', lat: 45.3929, lng: -87.8417 } }), 'loc:gonda 4')
 eq('a class with a lab word in its name is not at the bench', key({ title: 'Flow Class', cat: 'class' }), null)
 eq('everyday things have no known place', ['Breakfast', 'Walk Prince', 'Check email', 'Knoop chat!', 'Study block', 'Wash dishes', 'Spin class', 'Bench press'].map(title => key({ title })), Array(8).fill(null))
 eq('timer steps: thaw, start …, incubate, spin down', ['Thaw', 'Start thawing', 'Incubate cells', 'Spin down samples', 'Stain', 'Blocking'].map(title => P.isTimerStep({ title })), [true, true, true, true, false, false])
@@ -35,7 +35,7 @@ eq('Stain until 8:55, coffee at 9: 5 min to get there', [...P.findPlaceClashes([
 eq('15 min between them is enough', [...P.findPlaceClashes([it('stain', 465, 60, lab), it('coffee', 540, 60, coffee)])], [])
 eq('two things at the same place need no trip', [...P.findPlaceClashes([it('a', 480, 60, lab), it('b', 540, 60, lab)])], [])
 eq('unknown places are never flagged', [...P.findPlaceClashes([it('a', 480, 60, null), it('b', 500, 60, coffee)])], [])
-const near = { key: 'loc:a', kind: 'set', name: 'A', lat: 44.0225, lng: -92.4668 }, far = { key: 'loc:b', kind: 'set', name: 'B', lat: 44.0625, lng: -92.4668 }
+const near = { key: 'loc:a', kind: 'set', name: 'A', lat: 45.3954, lng: -87.8485 }, far = { key: 'loc:b', kind: 'set', name: 'B', lat: 45.4354, lng: -87.8485 }
 eq('with both places set, the trip comes from the distance (4.4 km → 15 min)', P.travelBetween(near, far), 15)
 
 console.log('— timer steps —')

@@ -70,8 +70,8 @@ async function evening(where) {
   await page.goto(`http://localhost:4202${BASE}`, { waitUntil:'networkidle' })
   await page.evaluate((where) => {
     const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
-    const HOME = { name:'Home', lat:44.0485681637716, lng:-92.49244473870289, radius:100 }
-    const WORK = { name:'Harborview Building', lat:44.0207422, lng:-92.4668928 }
+    const HOME = { name:'Home', lat:45.4214681637716, lng:-87.87414473870288, radius:100 }
+    const WORK = { name:'Harborview Building', lat:45.3936422, lng:-87.8485928 }
     set('commitments', []); set('commitment_meta', {}); set('recurring_exceptions', {}); set('completions', {})
     set('recurring_tasks_v2', [{ id:'r-meds', label:'20:00 — Take meds', days:[], startDate:'2026-11-01' }])
     set('recurring_meta', { 'r-meds': { freq:'daily', icon:'glyph:capsule', location: { ...HOME, autoStart:false, remindOnArrival:true, notBefore:null } } })

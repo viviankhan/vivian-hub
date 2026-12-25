@@ -47,8 +47,8 @@ execFileSync('npx', ['vite', 'build', '--outDir', 'dist-evening', '--logLevel', 
   env: { ...process.env, GITHUB_REPOSITORY: '', VITE_SUPABASE_URL: ORIGIN, VITE_SUPABASE_ANON_KEY: 'anon-key' },
 })
 
-const WORK = { lat: 44.0210, lng: -92.4660 }
-const HOME = { lat: 44.0486, lng: -92.4924 }
+const WORK = { lat: 45.3939, lng: -87.8477 }
+const HOME = { lat: 45.4215, lng: -87.8741 }
 const at = (mo, d, h, m) => new Date(2026, mo, d, h, m).toISOString()
 const hm = (h, m) => h * 60 + m
 

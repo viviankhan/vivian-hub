@@ -50,14 +50,14 @@ console.log('\n— what is not evidence —')
   // The phone reporting from the nightstand all night is not you awake.
   const marks = S.buildMarks({
     visits: [[ms('2026-12-05T22:00'), ms('2026-12-05T22:05')], [ms('2026-12-06T09:00'), ms('2026-12-06T09:01')]],
-    events: [ping('2026-12-05T21:00', 44.0488, -92.4927), ping('2026-12-06T01:00', 44.0488, -92.4927), ping('2026-12-06T04:00', 44.04881, -92.49271)],
+    events: [ping('2026-12-05T21:00', 45.4217, -87.8744), ping('2026-12-06T01:00', 45.4217, -87.8744), ping('2026-12-06T04:00', 45.42171, -87.87441)],
   })
   const n = S.findNight(marks, '2026-12-05', ms('2026-12-06T09:01'))
   eq('same-spot check-ins are ignored', [clock(n.bedMs), clock(n.wakeMs)], ['10:05 PM', '9:00 AM'])
   // A check-in from somewhere else at 2am is.
   const out = S.buildMarks({
     visits: [[ms('2026-12-05T22:00'), ms('2026-12-05T22:05')], [ms('2026-12-06T09:00'), ms('2026-12-06T09:01')]],
-    events: [ping('2026-12-05T21:00', 44.0488, -92.4927), ping('2026-12-06T02:00', 44.0207, -92.4669)],
+    events: [ping('2026-12-05T21:00', 45.4217, -87.8744), ping('2026-12-06T02:00', 45.3936, -87.8486)],
   })
   eq('a move at 2am is', clock(S.findNight(out, '2026-12-05', ms('2026-12-06T09:01')).bedMs), '2:00 AM')
   // Nothing all evening: no bedtime is claimed.
@@ -130,10 +130,10 @@ console.log('\n— what Bloom asks —')
   const misses = M.missedTasks(tasks, { now, graceMins: 30, studyWords: ['mcat'] })
   eq('over, not done, not a block', misses.map(m => [m.title, m.study]), [['MCAT practice', true], ['Gym', false]])
 
-  const place = { name: 'Lab', lat: 44.0207, lng: -92.4669, radius: 100 }
+  const place = { name: 'Lab', lat: 45.3936, lng: -87.8486, radius: 100 }
   const near = (pt, p) => Math.abs(pt.lat - p.lat) < 0.001 && Math.abs(pt.lng - p.lng) < 0.001
   const work = { key: 'w', title: 'Work', startMs: ms('2026-12-07T09:00'), endMs: ms('2026-12-07T17:00'), place }
-  const stop = (start, end, here = true) => ({ lat: here ? 44.0207 : 44.05, lng: -92.4669, start: ms(start), end: end ? ms(end) : null })
+  const stop = (start, end, here = true) => ({ lat: here ? 45.3936 : 45.4229, lng: -87.8486, start: ms(start), end: end ? ms(end) : null })
   eq('arrived 9:25 → 25 min late', M.lateArrivals([work], [stop('2026-12-07T07:00', '2026-12-07T09:25', false), stop('2026-12-07T09:25', null)], { now, graceMins: 10, near }).map(l => l.lateMins), [25])
   eq('there since 8:50 → on time', M.lateArrivals([work], [stop('2026-12-07T08:50', null)], { now, graceMins: 10, near }), [])
   eq('7 minutes is inside the grace', M.lateArrivals([work], [stop('2026-12-07T09:07', null)], { now, graceMins: 10, near }), [])
@@ -168,7 +168,7 @@ console.log('\n— what kind of place —')
   eq('a restaurant, from the map', K.kindFromOsm({ category: 'amenity', type: 'restaurant' }), 'food')
   eq('a climbing gym, from the map', K.kindFromOsm({ category: 'leisure', type: 'sports_centre', tags: { sport: 'climbing' } }), 'exercise')
   eq('a campus is not "studying"', K.kindFromOsm({ category: 'amenity', type: 'university' }), '')
-  eq('from the name', ['Roca Climbing Gym', 'Five Guys', "Mom's place", 'Home', 'Home Depot', 'Heritage Manor Apartments'].map(K.kindFromName), ['exercise', 'food', 'people', 'home', '', ''])
+  eq('from the name', ['Roca Climbing Gym', 'Five Guys', "Mom's place", 'Home', 'Home Depot', 'Maple Court Apartments'].map(K.kindFromName), ['exercise', 'food', 'people', 'home', '', ''])
   eq('what you chose wins', K.placeKind({ name: 'Five Guys', chosen: 'work', osm: 'food' }), 'work')
   eq('written down', [
     K.describeStay({ label: 'Roca Climbing Gym, Rochester', kind: 'exercise', sport: 'climbing' }).text,
@@ -180,12 +180,12 @@ console.log('\n— what kind of place —')
 
   const from = ms('2026-12-06T00:00'), to = ms('2026-12-07T00:00'), now = ms('2026-12-06T23:00')
   const stops = [
-    { key: 'home', name: 'Home', kind: 'home', lat: 44.0488, lng: -92.4927, start: ms('2026-12-05T22:00'), end: ms('2026-12-06T17:00') },
-    { key: null, name: '', lat: 44.06, lng: -92.5, start: ms('2026-12-06T17:00'), end: ms('2026-12-06T18:40') },
-    { key: null, name: '', lat: 44.07, lng: -92.51, start: ms('2026-12-06T18:40'), end: ms('2026-12-06T18:48') },
-    { key: 'mom', name: "Mom's place", kind: 'people', lat: 44.08, lng: -92.52, start: ms('2026-12-06T18:48'), end: null },
+    { key: 'home', name: 'Home', kind: 'home', lat: 45.4217, lng: -87.8744, start: ms('2026-12-05T22:00'), end: ms('2026-12-06T17:00') },
+    { key: null, name: '', lat: 45.4329, lng: -87.8817, start: ms('2026-12-06T17:00'), end: ms('2026-12-06T18:40') },
+    { key: null, name: '', lat: 45.4429, lng: -87.8917, start: ms('2026-12-06T18:40'), end: ms('2026-12-06T18:48') },
+    { key: 'mom', name: "Mom's place", kind: 'people', lat: 45.4529, lng: -87.9017, start: ms('2026-12-06T18:48'), end: null },
   ]
-  const names = { '44.06': 'Roca Climbing Gym', '44.07': 'Five Guys' }
+  const names = { '45.4329': 'Roca Climbing Gym', '45.4429': 'Five Guys' }
   const rows = dayPath(stops, { from, to, now, nameOf: (lat) => names[String(lat)] || '',
     kindOf: ({ stop, label }) => ({ kind: K.placeKind({ name: label, chosen: stop.kind || '' }), sport: '' }) })
   eq('rows carry their kind', rows.map(r => [r.label, r.placeKind]), [['Home', 'home'], ['Roca Climbing Gym', 'exercise'], ['On the way', 'food'], ["Mom's place", 'people']])

@@ -28,7 +28,7 @@ const errors = []
 const UID = '00000000-0000-4000-8000-0000000000ad', EMAIL = 'fixture@example.com', b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url'), exp = Date.UTC(2030, 0, 1) / 1000
 const user = { id: UID, aud: 'authenticated', role: 'authenticated', email: EMAIL, app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' }
 const session = { access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: UID, role: 'authenticated', exp })}.sig`, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r', user }
-const NOW = new Date(2026, 11, 20, 23, 30), spot = { home: [44.0212, -92.4612], work: [44.0534, -92.4934] }
+const NOW = new Date(2026, 11, 20, 23, 30), spot = { home: [45.3941, -87.8429], work: [45.4263, -87.8751] }
 // An hour apart, day and night. `where(d, h)` is a place, or null for no check-in.
 const pings = (where) => { const out = []; for (let i = 27; i >= 0; i--) for (let h = 0; h < 24; h++) { const d = new Date(2026, 11, 20 - i, h), at = where(d, h, i); if (at) out.push({ task_id: '', kind: 'ping', lat: spot[at][0], lng: spot[at][1], at: d.toISOString() }) } return out }
 const open = async (w, h, events) => {

@@ -2,7 +2,7 @@
 // ─────────────────────────────────────────────────────────────
 // A day's check-in stops as a person would tell it:
 //
-//   Heritage Manor Apartments   until 8:06 AM        8h 6m
+//   Maple Court Apartments   until 8:06 AM        8h 6m
 //   On the way                  8:06 – 8:30 AM        24m   (via 2 stops)
 //   Harborview Building         8:30 AM – now          55m
 //
