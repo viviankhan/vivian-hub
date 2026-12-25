@@ -1,29 +1,27 @@
 // src/lib/absence.js
 // ─────────────────────────────────────────────────────────────
-// The rule that lets the blob notice you were gone.
+// The rule for noticing it's been a while since your last check-in.
 //
 // Mood trackers only ever hear from the days you felt well enough to open them,
 // which is exactly backwards: the stretches worth recording are the ones you
-// disappear into. So Bloom watches the clock between visits. When you come back
-// after being away longer than your rule allows, the blob doesn't pretend the
-// silence didn't happen — it asks what that stretch was like and writes it onto
+// disappear into. So when it's been longer since your last check-in than your
+// rule allows, one quiet line on Today offers to note what that stretch was
+// like (Today.jsx), and what you say is written onto
 // the rail where it belongs, in the past, at the hours you actually lived.
 //
 // Two things make that honest rather than annoying:
 //
-//   • Sleep isn't absence. Eight hours away is a normal night, so a rule that
+//   • Sleep doesn't count. Eight hours is a normal night, so a rule that
 //     counted plain elapsed time would fire every single morning and train you
 //     to swipe it away. Only *waking* hours count — the ones outside the night
-//     window you set — so "8 hours" means eight hours you were awake and not
-//     here, which is the thing actually worth asking about.
+//     window you set.
 //   • A long gap is offered, never demanded. Declining files it away for good
-//     rather than asking again tomorrow; the rewind clock on any past day is
-//     still there if you change your mind.
+//     rather than asking again tomorrow. Any past day can still be filled in
+//     from its own timeline.
 //
 // Everything here is pure — no React, no storage, no clock of its own beyond
 // the `now` you hand it — so the rule can be reasoned about and unit-tested.
-// (See presence.js for the heartbeat that records when you were last here,
-// and DayRail for the blob that does the asking.)
+// (See presence.js for where your answer to the question is kept, and DayRail for the sheet that writes it down.)
 // ─────────────────────────────────────────────────────────────
 import { dayKey, fmtDuration } from './wellness.js'
 
@@ -33,17 +31,17 @@ import { dayKey, fmtDuration } from './wellness.js'
 // that phrase mean anything.
 export const DEFAULT_ABSENCE_RULE = {
   enabled: true,
-  hours: 8,              // waking hours away before the blob asks
+  hours: 8,              // waking hours without a check-in before Bloom asks
   skipSleep: true,       // don't count the night against you
   sleepStart: '22:00',   // the night window, in local clock time
   sleepEnd: '08:00',
   askConditions: true,   // offer the condition picker in the catch-up too
   maxDays: 14,           // never offer to fill in a stretch older than this
 }
-// The hours a rule can be set to. Below ~3 waking hours it fires over a long
-// afternoon out, which is noise; past a few days it stops being a nudge. Whole
-// days past 24h, so the row reads in one unit rather than two.
-export const HOUR_CHOICES = [3, 4, 6, 8, 12, 18, 24, 48, 72]
+// What a rule can be set to. A whole day without a check-in is the shortest that
+// is ever asked about (checkInGap), so anything under 24 is "a whole day".
+export const HOUR_CHOICES = [8, 24, 48, 72]
+export const hoursWords = (h) => h < 24 ? 'a whole day' : `${h}${'\u00a0'}hours`
 
 export function normalizeRule(rule) {
   const r = { ...DEFAULT_ABSENCE_RULE, ...(rule || {}) }
@@ -154,12 +152,35 @@ export function evaluateAbsence({ lastSeenMs, nowMs = Date.now(), rule, handledI
   }
 }
 
+// ── Since your last check-in ───────────────────────────────────
+// When you last logged a mood or a symptom, or null if you never have. One put
+// on an earlier day counts from when you logged it, which its id keeps.
+export function lastCheckInMs(checkins = [], episodes = [], nowMs = Date.now()) {
+  const made = (id) => { const ms = parseInt(/^(?:ci|ep)-([0-9a-z]{8})/.exec(id || '')?.[1] || '', 36); return ms > 1.5e12 ? ms : NaN }
+  const all = [
+    ...(checkins || []).flatMap(c => [c.ts, c.endTs, c.answeredAt].map(t => Date.parse(t)).concat(made(c.id))),
+    ...(episodes || []).flatMap(e => [e.start, e.end].map(t => Date.parse(t)).concat(made(e.id))),
+  ].filter(ms => Number.isFinite(ms) && ms <= nowMs)
+  return all.length ? Math.max(...all) : null
+}
+// The gap worth one line, or null. It is measured between check-ins, not visits:
+// Bloom not being open says nothing. However short your rule is, a whole day has
+// to have gone by without one. `marks` are your answers (lib/presence.js).
+export const AWAY_LATER_MS = 2 * 3600000
+export function checkInGap({ checkins, episodes, nowMs = Date.now(), rule, marks = null } = {}) {
+  const last = lastCheckInMs(checkins, episodes, nowMs)
+  if (last == null) return null
+  const noon = (ms) => new Date(ms).setHours(12, 0, 0, 0)
+  const sinceDays = Math.round((noon(nowMs) - noon(last)) / 86400000)
+  if (sinceDays < 2) return null
+  const gap = evaluateAbsence({ lastSeenMs: last, nowMs, rule, handledId: marks?.handled })
+  if (!gap || (marks?.later === gap.id && nowMs < (marks.laterAt || 0) + AWAY_LATER_MS)) return null
+  return { ...gap, sinceDays, wasLater: marks?.later === gap.id }
+}
+
 // ── A stretch you're logging on purpose ────────────────────────
-// The blob notices the absences it can, but plenty go unrecorded: a stretch
-// you came back from before it counted, one on a device this app wasn't on, or
-// a week you only recognise as a week once it's over. So the same sheet can be
-// opened by hand, with the span chosen rather than measured. Shaped exactly
-// like a found absence so everything downstream treats them identically.
+// The ends of a found absence can be moved, on a calendar. Shaped exactly like
+// a found one so everything downstream treats them the same.
 export function makeStretch(startMs, endMs = Date.now(), rule) {
   // Ordered, not assumed: a span handed over the wrong way round is the same
   // span, and silently keeping it backwards would make it cover no days at all.
@@ -175,24 +196,6 @@ export function makeStretch(startMs, endMs = Date.now(), rule) {
     days: splitByDay(from, to),
   }
 }
-// How far back a hand-logged stretch can be said to start, in days back from
-// this morning. 0 is "it started today".
-export const STRETCH_CHOICES = [
-  { days: 0, label: 'today' },
-  { days: 1, label: 'yesterday' },
-  { days: 2, label: '3 days' },
-  { days: 4, label: '5 days' },
-  { days: 6, label: 'a week' },
-  { days: 13, label: '2 weeks' },
-]
-// Local midnight `back` days ago — where a hand-logged stretch begins.
-export function daysAgoStart(back, now = Date.now()) {
-  const d = new Date(now)
-  d.setHours(0, 0, 0, 0)
-  d.setDate(d.getDate() - Math.max(0, back))
-  return d.getTime()
-}
-
 // ── Saying it out loud ─────────────────────────────────────────
 const clock = (ms) => { try { return new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) } catch { return '' } }
 // "yesterday 9:40 PM" / "Thursday 2:10 PM" / "Sep 3, 2:10 PM" — how far back a
@@ -207,14 +210,9 @@ export function whenPhrase(ms, nowMs = Date.now()) {
   if (diff < 7) return `${d.toLocaleDateString('en-US', { weekday: 'long' })} at ${clock(ms)}`
   return `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} at ${clock(ms)}`
 }
-// The one line the blob speaks when you come back.
-export function absenceLine(gap, rule, nowMs = Date.now()) {
-  if (!gap) return ''
-  const r = normalizeRule(rule)
-  const away = fmtDuration(gap.wakingMins)
-  const since = whenPhrase(gap.startMs, nowMs)
-  const waking = r.skipSleep && gap.awayMins - gap.wakingMins >= 60 ? ' awake' : ''
-  return `I haven't seen you since ${since} — about ${away}${waking}. Want to tell me how that stretch was?`
+// The one quiet line on Today about it.
+export function absenceLine(gap) {
+  return gap ? `It’s been ${gap.sinceDays} days since your last check-in. Want to log how you’ve been?` : ''
 }
 // "3 days" / "19h awake" — the compact length, for a chip or a sheet heading.
 export function absenceLength(gap, rule) {
@@ -343,26 +341,4 @@ export function activityByDay(intervals) {
     }
   }
   return map
-}
-
-// The stretch you most likely mean: the most recent quiet gap long enough to
-// count under your rule — from the last moment you were seen before it to the
-// first moment you were back. Failing that, the longest gap in the window.
-// Null when there is nothing to go on.
-export function suggestStretch(intervals, { nowMs = Date.now(), rule } = {}) {
-  const r = normalizeRule(rule)
-  const since = nowMs - r.maxDays * 86400000
-  const list = (intervals || []).filter(p => p[1] >= since && p[0] <= nowMs)
-  if (!list.length) return null
-  // You're here now — that's the far side of the newest gap.
-  const marks = [...list, [nowMs, nowMs]]
-  let best = null, bestMins = 0
-  for (let i = marks.length - 1; i > 0; i--) {
-    const startMs = Math.max(marks[i - 1][1], since), endMs = marks[i][0]
-    if (endMs <= startMs) continue
-    const mins = wakingMinutes(startMs, endMs, r)
-    if (mins >= r.hours * 60) return { startMs, endMs }
-    if (mins > bestMins) { bestMins = mins; best = { startMs, endMs } }
-  }
-  return bestMins >= 60 ? best : null
 }

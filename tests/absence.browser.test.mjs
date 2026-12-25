@@ -1,10 +1,10 @@
-// Real-browser test of the blob noticing you were gone.
+// Real-browser test of Bloom noticing you were gone.
 //
 // The whole point of the feature is the days you *didn't* open anything, so
 // there is no way to check it from the pure rule alone: it only works if the
 // app actually remembers when it last had you, asks on the way back in, and
 // writes the answer into the past rather than onto today. This drives that
-// end to end in a real browser — arrive after two days away, answer the blob,
+// end to end in a real browser — arrive after two days away, tap the line on Today,
 // and read back what landed in storage.
 //
 // Sits alongside browser.test.mjs / dayrail.browser.test.mjs and serves the
@@ -41,6 +41,7 @@ const dayKey = keyOf(today)
 // Two days and a bit ago — clear of any night window, so the stretch qualifies
 // under the default rule however the clock happens to sit when this runs.
 const awaySince = new Date(today.getTime() - 50 * 3600 * 1000)
+const dayGap = Math.round((new Date(dayKey) - new Date(keyOf(awaySince))) / 86400000)
 const COMMITMENTS = [
   { id: 'c1', text: 'Stats lecture', date: dayKey, cat: 'school', done: false, time: '10:00', durationMins: 90 },
   { id: 'c2', text: 'Lab write-up', date: dayKey, cat: 'school', done: false, time: '14:30', durationMins: 120 },
@@ -59,16 +60,19 @@ const ok = (name, cond, detail = '') => {
 
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
 const errors = []
-// A context that opens as though the app had been closed `hoursAgo` hours ago,
+// A context that opens with the last check-in `hoursAgo` hours ago,
 // with a schedule for the timeline to lay out. The seeding is an init script
 // rather than an evaluate-then-reload, because the app writes "I'm here" the
 // moment it boots: any presence planted after a first load is simply the
 // present again, and the absence under test never existed.
-const arriveAfter = async (hoursAgo, rules = null, cs = COMMITMENTS) => {
+const arriveAfter = async (hoursAgo, rules = null, cs = COMMITMENTS, { openedAgo = hoursAgo, checkins = null, episodes = [] } = {}) => {
+  const then = new Date(Date.now() - hoursAgo * 3600 * 1000)
+  const logged = checkins || [{ id: 'ci-' + then.getTime().toString(36), date: keyOf(then), ts: then.toISOString(), mood: 3, emotions: [], note: '' }]
   const ctx = await browser.newContext({ viewport: { width: 430, height: 940 } })
-  await ctx.addInitScript(({ seen, cs, rules }) => {
+  await ctx.addInitScript(({ seen, cs, rules, logged, episodes }) => {
     if (localStorage.getItem('__seeded')) return      // survive a reload untouched
     localStorage.setItem('__seeded', '1')
+    localStorage.setItem('vivian_wellness_checkins', JSON.stringify(logged)); localStorage.setItem('vivian_wellness_episodes', JSON.stringify(episodes))
     const rec = { seen, handled: null, handledAt: 0 }
     // Both copies: the local one and the synced mirror. Presence takes the
     // later of the two (an evening spent in the app on a laptop must not read
@@ -77,7 +81,7 @@ const arriveAfter = async (hoursAgo, rules = null, cs = COMMITMENTS) => {
     localStorage.setItem('vivian_wellness_presence', JSON.stringify(rec))
     localStorage.setItem('vivian_commitments', JSON.stringify(cs))
     if (rules) localStorage.setItem('vivian_wellness_rules', JSON.stringify(rules))
-  }, { seen: Date.now() - hoursAgo * 3600 * 1000, cs, rules })
+  }, { seen: Date.now() - openedAgo * 3600 * 1000, cs, rules, logged, episodes })
   const page = await ctx.newPage()
   page.on('pageerror', e => errors.push(String(e)))
   page.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load resource/i.test(m.text())) errors.push('console: ' + m.text()) })
@@ -86,12 +90,12 @@ const arriveAfter = async (hoursAgo, rules = null, cs = COMMITMENTS) => {
   return { ctx, page }
 }
 
-console.log('\n— coming back after two days —')
+console.log('\n— two days without a check-in —')
 const { ctx, page } = await arriveAfter(50)
 await seeLine(page, 'away-ask', 15000)
 const said = (await page.getByTestId('away-ask').locator('p').first().innerText()).trim()
-ok('Bloom says it has not seen you', /haven.t seen you since/i.test(said), said)
-ok('and says how long that was, in waking hours', /\d+\s*(d|h)\b/i.test(said), said)
+eq('Bloom says how long since the last check-in, and asks', said, `It’s been ${dayGap} days since your last check-in. Want to log how you’ve been?`)
+eq('one line, with Log it, Later and Dismiss', await page.getByTestId('away-ask').locator('button').allInnerTexts(), ['Log it', 'Later', 'Dismiss'])
 
 console.log('\n— filling the stretch in —')
 ok('the catch-up sheet waits for the tap', await page.locator('.rail-gap').count() === 0)
@@ -100,6 +104,7 @@ await page.waitForSelector('.rail-gap', { timeout: 5000 })
 const spanText = (await page.locator('.rail-gap').innerText()).replace(/\s+/g, ' ').trim()
 ok('the sheet states the span before writing anything', /→ now/.test(spanText), spanText)
 ok('and says how many days it covers', /3 days/.test(spanText), spanText)
+ok('and how long that was, in waking hours', /\d+\s*(d|h)\b.*awake/i.test(spanText), spanText)
 
 // The words for what you were carrying are yours, and they have to be usable
 // the moment you need them — not after a detour through a settings screen.
@@ -131,12 +136,14 @@ await page.locator('.rail-log').click()
 await page.waitForTimeout(900)
 
 const stored = await page.evaluate(() => ({
-  checkins: JSON.parse(localStorage.getItem('vivian_wellness_checkins') || '[]'),
+  all: JSON.parse(localStorage.getItem('vivian_wellness_checkins') || '[]'),
+  checkins: JSON.parse(localStorage.getItem('vivian_wellness_checkins') || '[]').filter(c => c.via),
   episodes: JSON.parse(localStorage.getItem('vivian_wellness_episodes') || '[]'),
   presence: JSON.parse(localStorage.getItem('bloom_presence') || '{}'),
   effects: JSON.parse(localStorage.getItem('vivian_wellness_effects') || '[]'),
 }))
 
+ok('the check-in from before is untouched', stored.all.length === stored.checkins.length + 1 && stored.all.some(c => !c.via && c.mood === 3))
 const days = [...new Set(stored.checkins.map(c => c.date))].sort()
 eq('a mood check-in for every day the absence touched', days.length, 3)
 ok('the earliest lands on the day you disappeared, not today',
@@ -158,10 +165,8 @@ ok('while the narrowed one starts a day later, at that day’s own beginning',
   anxious.start)
 ok('both are closed, not left running', !!mine.end && !!anxious.end)
 
-// The point of the whole feature is the feeling that those days are down.
-const flash = (await page.locator('.rail-blob-flash').innerText()).replace(/\s+/g, ' ').trim()
-ok('the blob says what it wrote down', /Written down: depressed and anxious/i.test(flash), flash)
-ok('and hands the day back', /today can start from here/i.test(flash), flash)
+const flash = (await page.getByTestId('undo-toast').innerText()).replace(/\s+/g, ' ').trim()
+ok('it says what it wrote down, with Undo', /Written down: depressed and anxious across 3 days\..*Undo/i.test(flash), flash)
 
 console.log('\n— and never asked twice —')
 ok('the absence is remembered as handled', !!stored.presence.handled, JSON.stringify(stored.presence))
@@ -172,30 +177,36 @@ eq('so coming back again asks nothing', await (await seeLine(page, 'away-ask')).
 ok('while the stretch it wrote is still on the rail',
   (await page.locator('.rail-mood').count()) > 0)
 
-// A night's sleep is not an absence — the rule's whole reason for existing, and
-// the difference between a nudge that means something and one you swipe away
-// every single morning. The night window is moved onto the last nine hours
-// rather than waiting for the test to be run at 7am, so the same nine-hour gap
-// that would otherwise qualify is read as a night and stays silent.
-console.log('\n— a normal night says nothing —')
-const hhmm = (msFromNow) => {
-  const d = new Date(Date.now() + msFromNow)
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}`
+// Only check-ins count. Not opening Bloom says nothing, and neither does a day
+// that isn't over.
+console.log('\n— when it stays quiet —')
+const quiet = async (name, ...how) => {
+  const a = await arriveAfter(...how); await a.page.waitForTimeout(1500)
+  eq(name, await (await seeLine(a.page, 'away-ask')).count(), 0)
+  await a.ctx.close()
 }
-const night = await arriveAfter(9, {
-  enabled: true, hours: 8, skipSleep: true,
-  sleepStart: hhmm(-9.5 * 3600 * 1000), sleepEnd: hhmm(0.5 * 3600 * 1000),
-  askConditions: true, maxDays: 14,
-})
-await night.page.waitForTimeout(1800)
-eq('nine hours inside the night window is not an absence', await (await seeLine(night.page, 'away-ask')).count(), 0)
-// …and the same nine hours, with the night switched off, is.
-const counted = await arriveAfter(9, {
-  enabled: true, hours: 8, skipSleep: false,
-  sleepStart: '22:00', sleepEnd: '08:00', askConditions: true, maxDays: 14,
-})
-eq('the very same gap, counting nights, is', await (await seeLine(counted.page, 'away-ask', 15000)).count(), 1)
-await night.ctx.close()
+await quiet('never checked in: no line, however long Bloom was closed', 200, null, COMMITMENTS, { checkins: [] })
+await quiet('a check-in earlier today, Bloom not opened for days', 0.02, null, COMMITMENTS, { openedAgo: 100 })
+await quiet('a day’s gap isn’t one, even with the old 3-hour setting', 20, { enabled: true, hours: 3, skipSleep: false })
+await quiet('a symptom logged an hour ago counts as a check-in', 80, null, COMMITMENTS, { episodes: [{ id: 'ep-x', effectId: 'fx-pain', start: new Date(Date.now() - 3600000).toISOString(), end: null, note: '' }] })
+await quiet('switched off', 80, { enabled: false, hours: 8 })
+
+console.log('\n— Later, then Dismiss —')
+const counted = await arriveAfter(80, null, COMMITMENTS, { openedAgo: 0.1 })
+eq('days without a check-in are asked about even with Bloom open all along', await (await seeLine(counted.page, 'away-ask', 15000)).count(), 1)
+await counted.page.getByTestId('away-later').click(); await counted.page.waitForTimeout(500)
+eq('Later puts it away', await (await seeLine(counted.page, 'away-ask')).count(), 0)
+await counted.page.reload({ waitUntil: 'networkidle' }); await counted.page.waitForTimeout(1200)
+eq('and it stays away for now', await (await seeLine(counted.page, 'away-ask')).count(), 0)
+// Three hours on, as the next open finds it.
+await counted.page.addInitScript(() => { if (localStorage.getItem('__aged')) return; localStorage.setItem('__aged', '1'); for (const k of ['bloom_presence', 'vivian_wellness_presence']) { const p = JSON.parse(localStorage.getItem(k)); if (p) localStorage.setItem(k, JSON.stringify({ ...p, laterAt: p.laterAt - 3 * 3600000 })) } })
+await counted.page.reload({ waitUntil: 'networkidle' })
+await seeLine(counted.page, 'away-ask', 8000)
+eq('then it comes back once, with no second Later', await counted.page.getByTestId('away-ask').locator('button').allInnerTexts(), ['Log it', 'Dismiss'])
+await counted.page.getByTestId('away-no').click()
+await counted.page.reload({ waitUntil: 'networkidle' }); await counted.page.waitForTimeout(1200)
+eq('Dismiss ends it', await (await seeLine(counted.page, 'away-ask')).count(), 0)
+eq('and none of that touched a check-in', await counted.page.evaluate(() => JSON.parse(localStorage.getItem('vivian_wellness_checkins')).length), 1)
 
 // The rule is the "condition" the whole feature hangs on, so it has to be
 // changeable — and the change has to actually reach storage, not just the
@@ -216,21 +227,20 @@ ok('the wellness tab carries the rule', await card.count() > 0)
 // Folded to one line until opened.
 await card.locator('.wl-rule-head').click()
 await rulePage.waitForTimeout(300)
-await card.getByRole('button', { name: '4h', exact: true }).click()
+await card.getByRole('button', { name: /48.hours/, exact: true }).click()
 await rulePage.waitForTimeout(600)
 const savedRule = await rulePage.evaluate(() => JSON.parse(localStorage.getItem('vivian_wellness_rules') || 'null'))
-eq('a shorter threshold is saved', savedRule.hours, 4)
+eq('a longer time is saved', savedRule.hours, 48)
 await card.locator('.wl-rule-intro .wl-rule-toggle').click()
 await rulePage.waitForTimeout(600)
 eq('and turning it off is saved too',
   await rulePage.evaluate(() => JSON.parse(localStorage.getItem('vivian_wellness_rules') || 'null').enabled), false)
 
-// The blob can only notice the absences it sees. A streak you came back from
-// before it counted — or one on a device this app wasn't on — still has to be
-// loggable, which is what the third bubble on the blob's crown is for.
-console.log('\n— logging a streak nobody asked about —')
+// What those days are still holding can be let go of in the same go, and one
+// Undo puts all of it back.
+console.log('\n— letting go of what was waiting, and Undo —')
 const past = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return keyOf(d) }
-const hand = await arriveAfter(1, null, [
+const hand = await arriveAfter(50, null, [
   { id: 'h0', text: 'Stats lecture', date: dayKey, cat: 'school', done: false, time: '10:00', durationMins: 90 },
   { id: 'h1', text: 'Email advisor', date: past(1), cat: 'school', done: false, time: '09:00', durationMins: 30 },
   { id: 'h2', text: 'Groceries', date: past(1), cat: 'home', done: false, time: '17:00', durationMins: 45 },
@@ -238,18 +248,8 @@ const hand = await arriveAfter(1, null, [
   { id: 'h4', text: 'Call mum', date: past(2), cat: 'home', done: true, time: '19:00', durationMins: 20 },
 ])
 await hand.page.waitForTimeout(1200)
-eq('an hour away raises no question of its own', await (await seeLine(hand.page, 'away-ask')).count(), 0)
-await hand.page.click('.rail-blob-btn')
-await hand.page.waitForTimeout(400)
-await hand.page.click('.rail-bub-streak')
+await seeLine(hand.page, 'away-ask', 8000); await hand.page.getByTestId('away-fill').click()
 await hand.page.waitForSelector('.rail-gap', { timeout: 5000 })
-ok('the sheet opens asking how far back it goes', await hand.page.locator('.rail-backs').count() > 0)
-eq('it starts on three days', (await hand.page.locator('.rail-gap').innerText()).includes('3 days'), true)
-await hand.page.getByRole('button', { name: 'a week', exact: true }).click()
-await hand.page.waitForTimeout(300)
-eq('and reaches back as far as you say', (await hand.page.locator('.rail-gap').innerText()).includes('7 days'), true)
-await hand.page.getByRole('button', { name: '3 days', exact: true }).click()
-await hand.page.waitForTimeout(300)
 
 // The pile those days are still holding. Offered, never assumed — and today's
 // own task is not part of it.
@@ -277,9 +277,17 @@ const after = await hand.page.evaluate(() => ({
 eq('what was waiting on those days is gone', after.left, ['Call mum', 'Stats lecture'])
 eq('the streak itself is one span', after.episodes.length, 1)
 eq('carrying the answer to what set it off', after.episodes[0].note, 'Three nights of no sleep.')
-const handFlash = (await hand.page.locator('.rail-blob-flash').innerText()).replace(/\s+/g, ' ').trim()
-ok('and the blob names it as a streak', /a depressed streak across 3 days/i.test(handFlash), handFlash)
+const handFlash = (await hand.page.getByTestId('undo-toast').innerText()).replace(/\s+/g, ' ').trim()
+ok('and it is named as a streak', /a depressed streak across 3 days/i.test(handFlash), handFlash)
 ok('…and says what it swept up', /3 things let go of/i.test(handFlash), handFlash)
+await hand.page.getByRole('button', { name: 'Undo', exact: true }).click()
+await hand.page.waitForTimeout(1200)
+const undone = await hand.page.evaluate(() => ({
+  left: JSON.parse(localStorage.getItem('vivian_commitments') || '[]').map(c => c.text).sort(),
+  written: JSON.parse(localStorage.getItem('vivian_wellness_episodes') || '[]').length + JSON.parse(localStorage.getItem('vivian_wellness_checkins') || '[]').length,
+}))
+eq('one Undo brings the tasks back and takes the note off', undone, { left: ['Call mum', 'Email advisor', 'Groceries', 'Lab write-up', 'Stats lecture'], written: 1 })
+eq('and the line is there to be answered again', await (await seeLine(hand.page, 'away-ask', 3000)).count(), 1)
 await hand.ctx.close()
 
 eq('no uncaught errors', errors, [])

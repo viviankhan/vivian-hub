@@ -79,6 +79,26 @@ eq('and it covers the rule’s window, no more', old.days.length, RULE.maxDays +
 eq('while still being named by the real last visit',
   old.id, A.absenceId(at(2026, 1, 1, 9)))
 
+console.log('\n— since your last check-in —')
+const mood = (ms, more = {}) => ({ id: 'ci-' + ms.toString(36), date: '', ts: new Date(ms).toISOString(), mood: 3, ...more })
+const since = (checkins, episodes, nowMs, more = {}) => A.checkInGap({ checkins, episodes, nowMs, rule: RULE, ...more })
+const noon10 = at(2026, 3, 10, 12), now13 = at(2026, 3, 13, 12)
+eq('never checked in: nothing to say', since([], [], now13), null)
+const three = since([mood(noon10)], [], now13)
+eq('three days', [three.sinceDays, three.startMs], [3, noon10])
+eq('the line says so', A.absenceLine(three), 'It’s been 3 days since your last check-in. Want to log how you’ve been?')
+eq('yesterday is not a gap', since([mood(noon10)], [], at(2026, 3, 11, 21), { rule: { ...RULE, hours: 3 } }), null)
+eq('a longer rule is kept to', since([mood(noon10)], [], now13, { rule: { ...RULE, hours: 72 } }), null)
+eq('a symptom counts as a check-in', since([mood(noon10)], [{ id: 'ep-1', effectId: 'fx', start: new Date(at(2026, 3, 13, 9)).toISOString(), end: null }], now13), null)
+eq('one logged today for an earlier day counts from today', since([{ ...mood(at(2026, 3, 13, 10)), ts: new Date(noon10).toISOString() }], [], now13), null)
+eq('a time still to come isn’t a check-in', since([mood(noon10), mood(at(2026, 3, 20))], [], now13).sinceDays, 3)
+eq('answered or dismissed: done', since([mood(noon10)], [], now13, { marks: { handled: three.id } }), null)
+const later = { later: three.id, laterAt: now13 }
+eq('Later: quiet for a while', since([mood(noon10)], [], now13 + 60000, { marks: later }), null)
+eq('then back, and it knows Later was used', since([mood(noon10)], [], now13 + A.AWAY_LATER_MS, { marks: later }).wasLater, true)
+eq('Later for one gap says nothing about the next', since([mood(noon10 + 60000)], [], now13 + 60000, { marks: later }).wasLater, false)
+eq('across the clock change it is still whole days', since([mood(at(2026, 3, 7, 12))], [], at(2026, 3, 9, 12)).sinceDays, 2)
+
 console.log('\n— cutting a stretch into the days it crossed —')
 const days = A.splitByDay(at(2026, 3, 10, 14), at(2026, 3, 12, 9))
 eq('one piece per calendar day', days.map(d => d.key), ['2026-03-10', '2026-03-11', '2026-03-12'])
@@ -139,11 +159,9 @@ eq('naming no conditions writes no episodes', A.buildCatchUp(week, { mood: 3 }).
 eq('…while the mood still covers every day', A.buildCatchUp(week, { mood: 3 }).checkins.length, 5)
 
 console.log('\n— a stretch logged on purpose —')
-const back = A.daysAgoStart(2, at(2026, 3, 12, 15))
-eq('“3 days” starts at local midnight two days back', new Date(back).getHours(), 0)
-eq('…on the right day', new Date(back).getDate(), 10)
+const back = at(2026, 3, 10)
 const hand = A.makeStretch(back, at(2026, 3, 12, 15), RULE)
-eq('a hand-logged stretch covers the same days a found one would',
+eq('a hand-set stretch covers the same days a found one would',
   hand.days.map(d => d.key), ['2026-03-10', '2026-03-11', '2026-03-12'])
 eq('and is shaped like one, so everything downstream treats them alike',
   [typeof hand.id, hand.manual, hand.clipped], ['string', true, false])
@@ -181,14 +199,6 @@ console.log('\n— picking a stretch on the calendar: when you were last around 
     iv, [[at(2026, 3, 2, 9), at(2026, 3, 2, 12)], [at(2026, 3, 3, 14), at(2026, 3, 3, 15)], [at(2026, 3, 3, 18), at(2026, 3, 3, 18)], [at(2026, 3, 9, 10), at(2026, 3, 9, 10, 20)]])
   const byDay = A.activityByDay(iv)
   eq('minutes per day', [byDay.get('2026-03-02').mins, byDay.get('2026-03-03').mins, byDay.has('2026-03-05')], [180, 60, false])
-  const now = at(2026, 3, 9, 10, 20)
-  eq('suggests the last time seen → the moment you came back',
-    A.suggestStretch(iv, { nowMs: now, rule: RULE }), { startMs: at(2026, 3, 3, 18), endMs: at(2026, 3, 9, 10) })
-  eq('nothing to go on → no suggestion', A.suggestStretch([], { nowMs: now, rule: RULE }), null)
-  // Only short gaps: the longest one is offered rather than nothing.
-  const busy = [[at(2026, 3, 9, 9), at(2026, 3, 9, 10)], [at(2026, 3, 9, 13), at(2026, 3, 9, 14)]]
-  eq('no gap long enough → the longest there is',
-    A.suggestStretch(busy, { nowMs: at(2026, 3, 9, 14), rule: RULE }), { startMs: at(2026, 3, 9, 10), endMs: at(2026, 3, 9, 13) })
   // A hand-chosen end in the past is kept, not stretched to now.
   const st = A.makeStretch(at(2026, 3, 3, 18), at(2026, 3, 5, 9), RULE)
   eq('a chosen end is honoured', [st.endMs, st.days.map(d => d.key)], [at(2026, 3, 5, 9), ['2026-03-03', '2026-03-04', '2026-03-05']])

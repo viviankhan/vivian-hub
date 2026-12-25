@@ -1,6 +1,7 @@
 // Real-browser test of the day-rail's time controls — the wheel picker inside
 // the "when" rows and the marker detail card's span editor — plus a condition
-// that was never ended following you into the next day.
+// that was never ended following you into the next day. The mood sheet has a
+// "when" row when it is opened for a time, by holding beside the timeline.
 //
 // The bug this guards against: those rows once wrapped TimeField (a composite —
 // text input, pop-out wheel, buttons of its own) in a <label>. The browser
@@ -52,6 +53,7 @@ page.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load reso
 const pad = n => String(n).padStart(2, '0')
 const today = new Date()
 const dayKey = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`
+const yesterdayKey = (() => { const d = new Date(today); d.setDate(d.getDate() - 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` })()
 const at = (h, m = 0) => { const d = new Date(today); d.setHours(h, m, 0, 0); return d.toISOString() }
 
 // One condition still running since 9:08am, and enough schedule for the
@@ -60,11 +62,12 @@ await page.goto(URL_, { waitUntil: 'networkidle' })
 await page.evaluate(({ eps, cs }) => {
   localStorage.setItem('vivian_wellness_episodes', JSON.stringify(eps))
   localStorage.setItem('vivian_commitments', JSON.stringify(cs))
-  localStorage.setItem('bloom_rail_timed', '1')
 }, {
   eps: [{ id: 'ep-live', effectId: 'fx-calm', start: at(9, 8), end: null, note: '', photos: [] }],
   cs: [
     { id: 'c1', text: 'Stats lecture', date: dayKey, cat: 'school', done: false, time: '10:00', durationMins: 90 },
+    { id: 'y1', text: 'Seminar', date: yesterdayKey, cat: 'school', done: true, time: '09:00', durationMins: 60 },
+    { id: 'y2', text: 'Library', date: yesterdayKey, cat: 'school', done: true, time: '14:00', durationMins: 60 },
     { id: 'c2', text: 'Lab write-up', date: dayKey, cat: 'school', done: false, time: '14:30', durationMins: 120 },
   ],
 })
@@ -139,10 +142,17 @@ console.log('\n— the cloud’s sheet: its body-and-mind "when" row uses the sa
 await page.keyboard.press('Escape')
 await page.click('.rail-film', { position: { x: 380, y: 120 } })
 await page.waitForTimeout(300)
-await page.click('.rail-blob-btn')
-await page.waitForTimeout(400)
-await page.click('.rail-bub-cloud')
-await page.waitForTimeout(300)
+await page.click('[data-daykey="' + yesterdayKey + '"]')
+await page.waitForTimeout(900)
+{
+  // Hold beside the timeline, between two tasks of yesterday.
+  const spot = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll('[data-task-span]')].map(e => e.getBoundingClientRect())
+    return { x: 40, y: Math.round((rows[0].bottom + rows[1].top) / 2) }
+  })
+  await page.mouse.move(spot.x, spot.y); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up(); await page.waitForTimeout(500)
+  eq('holding beside a past day’s timeline opens the sheet for that day and time', /^How were you yesterday at \d+:\d\d [AP]M\?$/.test((await page.locator('.rail-sheet-title').innerText()).trim()), true)
+}
 {
   // "Edit list": every tile shows a ✕; one tap removes that condition.
   const before = await page.locator('.rail-fxpick-wrap').count()

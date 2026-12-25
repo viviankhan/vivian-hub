@@ -981,7 +981,8 @@ export function useMindWatch({
   const foodSheet = ({ ask = null, ...at }) => <FoodLog key={at.editId || at.startId || 'new'} {...at} ask={ask} entries={foods || {}} drafts={foodDrafts}
     infer={foodPhoto.infer} nearAte={foodPhoto.ateNear} onClose={closeFood}
     takePhoto={async (file, typed) => {
-      const got = await foodPhoto.take(file, { typed, onLogged: () => ask?.onAte(), onLocal: photo => setFoodOpen({ photo, ask }) })
+      // For an earlier day it only joins the sheet: read by itself, it would be logged for today.
+      const got = await foodPhoto.take(file, { typed: typed || !!at.dayAt, onLogged: () => ask?.onAte(), onLocal: photo => setFoodOpen({ photo, ask }) })
       if (!got) closeFood()
       return got
     }}
@@ -1107,21 +1108,6 @@ export function useMindWatch({
       liftLines={mind.liftLines} onLiftLines={(v) => saveMind(m => ({ ...m, liftLines: v }))} nextWake={upNext} />
   </>) : null
   // What the blob on Today needs to show its "Zzz" thought: the night that is due and how to start it.
-  // Between midnight and 5 AM you are still in yesterday: the blob on Today
-  // talks about that day's timeline, not the one that has only just begun.
-  const stillYesterday = new Date(now).getHours() < 5
-  const lateFacts = useMemo(() => {
-    const scheduledOn = scheduledRef.current
-    if (!stillYesterday || !scheduledOn || !ready) return null
-    const rows = scheduledOn(shiftDay(today, -1)).filter(t => !t.block && Number.isFinite(t.startMs))
-    const cur = rows.find(t => !t.done && t.startMs <= now && now < t.endMs)
-    return {
-      done: rows.filter(t => t.done).map(t => t.title),
-      open: rows.filter(t => !t.done && t.endMs <= now).map(t => t.title),
-      current: cur ? { title: cur.title, endMs: cur.endMs } : null,
-      next: null,
-    }
-  }, [stillYesterday, ready, planVer, today, Math.floor(now / 60000)])   // eslint-disable-line react-hooks/exhaustive-deps
   // `due` is when the thought shows by itself; before that it can be started from the blob's menu.
   const bedDate = nightDue?.date || (new Date(now).getHours() < 5 ? shiftDay(today, -1) : today)
   const bedtime = mind && rules.goodnight && !nightSeen(bedDate) && !nightBegun && !nightOpen && !nightForced
@@ -1137,12 +1123,19 @@ export function useMindWatch({
   const foodOverlay = foodPhoto.ui ? null : foodOpen && foods ? foodSheet(foodOpen) : null
   // What you'd started comes back; else an "I ate" with nothing more said is
   // the entry to add to, not one to repeat.
-  const openFood = foods ? () => {
+  // From an earlier day it starts on that day, at this time by the clock.
+  const openFood = foods ? (day = today) => {
+    if (day !== today) {
+      const at = new Date(day + 'T12:00:00'), t = new Date()
+      at.setHours(t.getHours(), t.getMinutes(), 0, 0)
+      setFoodOpen({ dayAt: at.getTime() })
+      return
+    }
     const slot = foodSlotFor(Date.now())
     const bare = Object.values(foods).find(r => r.foodNameMissing && !r.guess && r.eatenAt != null && r.slot === slot && dayKeyOf(r.eatenAt) === today)
     setFoodOpen({ startId: bare?.id || null })
   } : null
-  return { card, overlay: foodPhoto.ui ? <>{foodPhoto.ui}{overlay}</> : foodOverlay || overlay, offers, openFood, patternAnswers: mind?.answered, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, lateFacts, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
+  return { card, overlay: foodPhoto.ui ? <>{foodPhoto.ui}{overlay}</> : foodOverlay || overlay, offers, openFood, patternAnswers: mind?.answered, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
 }
 
 // Open the card's own settings at one group ('ask' | 'night' | 'morning' |

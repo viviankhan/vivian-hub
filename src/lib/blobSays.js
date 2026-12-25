@@ -1,10 +1,7 @@
 // src/lib/blobSays.js
 // ─────────────────────────────────────────────────────────────
-// What the blob says when you open its menu on Today, and the closing quote
-// at goodnight.
+// The closing quote at goodnight.
 //
-//   dayFacts — a few plain lines of what the timeline actually holds right
-//              now: what is on, what is done, what is still open, what's next.
 //   QUOTES   — words from writers Vivian asked for (2026-12-09: "a quote from
 //              somebody that's a feminist and very well respected"), in place
 //              of lines Bloom made up. Each one was checked against more than
@@ -87,24 +84,4 @@ export function nextQuote(signals) {
   const q = pickQuote({ signals, seen })
   try { localStorage.setItem(SEEN_KEY, JSON.stringify([...seen, q.id].slice(-QUOTES.length))) } catch {}
   return q
-}
-
-const list = (names) => (names.length <= 2 ? names.join(' and ') : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`)
-
-// The day as the timeline has it, in at most three short lines.
-//   done    — titles finished today
-//   open    — titles whose time has passed and that aren't ticked
-//   current — { title, endMs } on right now, or null
-//   next    — { title, startMs } the next timed thing today, or null
-//   effects — names of status effects running now ('Tired', 'Focused')
-//   fmt     — ms → '3:00 PM'
-export function dayFacts({ done = [], open = [], current = null, next = null, effects = [], fmt = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) } = {}) {
-  const lines = []
-  if (current) lines.push(`Now: ${current.title}${Number.isFinite(current.endMs) ? `, until ${fmt(current.endMs)}` : ''}.`)
-  if (done.length) lines.push(`Done today: ${list(done)}.`)
-  if (open.length) lines.push(`Still open: ${list(open)}.`)
-  if (next && lines.length < 3) lines.push(`Next: ${next.title} at ${fmt(next.startMs)}.`)
-  if (effects.length && lines.length < 3) lines.push(`Logged right now: ${list(effects)}.`)
-  if (!lines.length) lines.push('Nothing on today’s timeline yet.')
-  return lines.slice(0, 3)
 }

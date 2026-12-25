@@ -253,7 +253,7 @@ console.log('\n— an ordinary night asks nothing —')
 
   console.log('\n— the rail’s own mood sheet —')
   await page.click('.rail-blob-btn'); await page.waitForTimeout(400)
-  await page.click('.rail-bub-cloud'); await page.waitForTimeout(300)
+  await page.click('[data-testid="log-mood"]'); await page.waitForTimeout(300)
   const sheet = page.locator('.rail-sheet')
   ok('no word under any cloud', (await sheet.locator('.rail-moodpick span').count()) === 0)
   ok('a gradient under them', await sheet.locator('.mood-grad').isVisible())

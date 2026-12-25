@@ -170,16 +170,6 @@ async function plate(page, { takenAt = null, gps = false, tint = '#C98B4A' } = {
 const camera = async (page) => { await tapLogFood(page); return tapPhoto(page) }
 const sheetOf = (page) => page.getByRole('dialog', { name:'Log food', exact:true })
 const more = (page) => page.getByTestId('food-more').getByText('More', { exact:true }).click()
-// What's wrong with where the blob's words are, if anything.
-const sayFits = (page) => page.evaluate(() => {
-  const s = document.querySelector('.rail-say').getBoundingClientRect(), out = []
-  if (s.left < 0 || s.top < 0 || s.right > innerWidth || s.bottom > innerHeight) out.push(`cut off ${[s.left, s.top, s.right, s.bottom].map(Math.round)} in ${innerWidth}x${innerHeight}`)
-  for (const o of document.querySelectorAll('.rail-bub, .rail-bub-tag, .rail-anchor-blob')) {
-    const q = o.getBoundingClientRect()
-    if (q.left < s.right && q.right > s.left && q.top < s.bottom && q.bottom > s.top) out.push('over ' + o.className)
-  }
-  return out
-})
 async function choose(page, buffer, name = 'IMG_PRIVATE_NAME.jpg') {
   await (await camera(page)).setFiles({ name, mimeType:'image/jpeg', buffer })
 }
@@ -439,30 +429,36 @@ for (const [i, width] of [320, 390, 430].entries()) for (const scheme of i === 1
     if (low) { await page.setViewportSize({ width, height:await middle() + 90 }); await page.waitForTimeout(300) }
     await openBlobMenu(page); await page.clock.runFor(600); await page.waitForTimeout(500)
     const bad = await page.getByTestId('log-food').evaluate(b => {
-      const r = b.getBoundingClientRect(), t = b.querySelector('.rail-bub-tag').getBoundingClientRect(), out = []
+      const r = b.getBoundingClientRect(), out = []
       if (r.width < 44 || r.height < 44) out.push(`${r.width}x${r.height}`)
-      if (r.left < 0 || r.right > innerWidth || r.top < 0 || Math.max(r.bottom, t.bottom) > innerHeight) out.push(`off screen ${r.left},${r.top},${r.right},${t.bottom}`)
+      if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) out.push(`off screen ${r.left},${r.top},${r.right},${r.bottom}`)
       if (![[.5, .15], [.5, .5], [.15, .5], [.85, .5]].every(([x, y]) => b.contains(document.elementFromPoint(r.x + r.width * x, r.y + r.height * y)))) out.push('covered')
-      for (const o of document.querySelectorAll('.rail-bub, .rail-anchor-blob, .rail-say')) if (o !== b) {
-        const q = o.getBoundingClientRect(), round = !o.matches('.rail-say')
-        if (round ? Math.hypot(q.x + q.width / 2 - r.x - r.width / 2, q.y + q.height / 2 - r.y - r.height / 2) < (q.width + r.width) / 2 : q.left < r.right && q.top < r.bottom && q.bottom > r.top) out.push('touches ' + o.className)
+      for (const o of document.querySelectorAll('.rail-bub, .rail-anchor-blob')) if (o !== b) {
+        const q = o.getBoundingClientRect()
+        if (Math.hypot(q.x + q.width / 2 - r.x - r.width / 2, q.y + q.height / 2 - r.y - r.height / 2) < (q.width + r.width) / 2) out.push('touches ' + o.className)
       }
       if (document.documentElement.scrollWidth > innerWidth) out.push('runs off sideways')
       return out
     })
     const blobAt = await page.evaluate(() => innerHeight) - await middle()
     ok(`the blob’s menu, ${where} (${blobAt} px up): food is 44 px or more, whole and clear`, !bad.length && low === blobAt < 130, bad.join(' | '))
-    const cut = await sayFits(page)
-    ok(`what the blob says, ${where}: whole on screen, over no bubble`, !cut.length, cut.join(' | '))
     await shot(page, `${tag}-0menu-${low ? 'low' : 'mid'}`)
     await page.locator('.rail-film').click({ position:{ x:width - 10, y:10 } })
     if (low) await page.setViewportSize({ width, height:844 })
   }
-  await page.locator('[data-daykey="2026-12-09"]').click(); await page.locator('.rail-clock').click(); await page.clock.runFor(600); await page.waitForTimeout(500)
-  const cut = await sayFits(page)
-  ok('and on a past day', !cut.length, cut.join(' | '))
+  await page.locator('[data-daykey="2026-12-09"]').click(); await page.locator('.rail-blob-btn').click(); await page.clock.runFor(600); await page.waitForTimeout(500)
   await shot(page, `${tag}-0menu-past`)
-  await page.locator('.rail-film').click({ position:{ x:width - 10, y:10 } }); await page.locator('[data-daykey="2026-12-10"]').click()
+  await page.getByRole('button', { name:'Log food', exact:true }).click()
+  { const n = sent.length, count = () => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('vivian_food_log') || '{}')).length), had = await count()
+    await sheetOf(page).waitFor()
+    ok('from a past day, Log food is set to that day', /yesterday|Dec 9/i.test(await sheetOf(page).innerText()), await sheetOf(page).innerText())
+    await (await tapPhoto(page)).setFiles({ name:'now.jpg', mimeType:'image/jpeg', buffer:await plate(page, { takenAt:NOW, tint:'#336699' }) })
+    await page.waitForTimeout(1200)
+    ok('a photo taken now joins it, still that day, and logs nothing by itself', /yesterday|Dec 9/i.test(await sheetOf(page).innerText()) && sent.length === n && await count() === had, await sheetOf(page).innerText())
+    await shot(page, `${tag}-0past-photo`)
+    await more(page); await sheetOf(page).getByRole('button', { name:/remove photo/i }).click()
+    await sheetOf(page).getByRole('button', { name:'Close' }).click() }
+  await page.locator('[data-daykey="2026-12-10"]').click()
   await choose(page, await plate(page, { takenAt:NOW })); await state(page, 'eaten'); await fits('the card'); await shot(page, `${tag}-1meal`)
   const img = await card.locator('img').boundingBox(); ok('a 56–64 px picture', img.width >= 56 && img.width <= 64 && img.height === img.width)
   await card.getByRole('button', { name:'Change', exact:true }).click(); await more(page); await fits('Change'); await shot(page, `${tag}-2change`)

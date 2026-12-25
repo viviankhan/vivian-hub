@@ -90,7 +90,8 @@ export function mergePresence(a, b) {
   const x = a || {}, y = b || {}
   const seen = Math.max(Number(x.seen) || 0, Number(y.seen) || 0)
   const at = (Number(x.handledAt) || 0) >= (Number(y.handledAt) || 0) ? x : y
-  return { seen, handled: at.handled || null, handledAt: Number(at.handledAt) || 0, visits: mergeVisits(x.visits, y.visits) }
+  const put = (Number(x.laterAt) || 0) >= (Number(y.laterAt) || 0) ? x : y
+  return { seen, handled: at.handled || null, handledAt: Number(at.handledAt) || 0, visits: mergeVisits(x.visits, y.visits), ...(put.later ? { later: put.later, laterAt: Number(put.laterAt) || 0 } : {}) }
 }
 
 let state = { seen: 0, handled: null, handledAt: 0, visits: [] }
@@ -138,11 +139,19 @@ export function touchPresence(force = false) {
 export function getVisits() { return cleanVisits(state.visits) }
 
 // Remember that an absence was answered — or declined — and start the clock
-// again from now, so neither answer leaves the blob asking twice.
+// again from now, so neither answer leaves Bloom asking twice.
 export function markAbsenceHandled(id) {
   state = { ...state, handled: id || null, handledAt: Date.now(), seen: Date.now() }
   writeLocal(state)
   push(true)
+  return { ...state }
+}
+// "Later" on it: quiet for a while, then once more (lib/absence.js).
+export function markAbsenceLater(id) {
+  state = { ...state, later: id, laterAt: Date.now() }
+  writeLocal(state)
+  push(true)
+  return { ...state }
 }
 
 // Start beating. Returns a stop function (the effect's cleanup).

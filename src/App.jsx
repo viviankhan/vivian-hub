@@ -48,8 +48,8 @@ import { registerEmotionPrefs } from './lib/wellness.js'
 import { workOff, withWorkOff, setWorkOffSkips, unsureKey } from './lib/timeOff.js'
 import { stepOnDay, stepDates } from './lib/stepList.js'
 import { hasOwnSteps } from './lib/autoBlocks.js'
-import { DEFAULT_ABSENCE_RULE, normalizeRule, evaluateAbsence } from './lib/absence.js'
-import { loadPresence, startPresence, markAbsenceHandled } from './lib/presence.js'
+import { DEFAULT_ABSENCE_RULE, normalizeRule, checkInGap } from './lib/absence.js'
+import { loadPresence, startPresence, markAbsenceHandled, markAbsenceLater } from './lib/presence.js'
 import { runMigrationIfNeeded, seedCategoriesIfNeeded } from './lib/migrate.js'
 import {
   registerLabelMeta, registerRecordFolders, normalizeLabelMeta,
@@ -890,10 +890,8 @@ export default function App() {
   const [wlGame,           setWlGame_]           = useState(null)
   const [wlEmotions,       setWlEmotions_]       = useState({ custom: [], hidden: [] })
   const [wlTreasures,      setWlTreasures_]      = useState([])
-  // The rule for when the blob should ask about a stretch you were gone, and
-  // the absence (if any) it found waiting when the app opened. See lib/absence.js.
+  // The rule for when to ask about days without a check-in. See lib/absence.js.
   const [wlRules,          setWlRules_]          = useState(DEFAULT_ABSENCE_RULE)
-  const [wlAbsence,        setWlAbsence_]        = useState(null)
   const [loading,          setLoading]          = useState(true)
 
   // Pull everything out of storage and into React state. Runs at launch, and
@@ -984,16 +982,8 @@ export default function App() {
 
   // ── When you go quiet ────────────────────────────────────────
   // While the app is in front of you it quietly records that it had you, every
-  // few minutes (lib/presence.js). Coming back in, whatever that record said
-  // BEFORE this visit overwrote it is the only witness to how long you were
-  // away — so it is read first, measured against your rule, and handed to the
-  // day rail as a question for the blob to ask. Then the heartbeat starts over.
-  //
-  // It waits for `loading` because the rule itself is one of the blobs being
-  // loaded, and runs exactly once: the rule is read through a ref so changing
-  // it later can't tear down a running heartbeat.
-  const wlRulesRef = useRef(wlRules)
-  useEffect(() => { wlRulesRef.current = wlRules }, [wlRules])
+  // few minutes (lib/presence.js). The same record keeps what you've answered
+  // about days without a check-in, so it is read first.
   const presenceStarted = useRef(false)
   useEffect(() => {
     if (loading || presenceStarted.current) return
@@ -1001,11 +991,7 @@ export default function App() {
     let stop = null, alive = true
     const begin = (prev) => {
       if (!alive) return
-      if (prev) {
-        try {
-          setWlAbsence_(evaluateAbsence({ lastSeenMs: prev.seen, rule: wlRulesRef.current, handledId: prev.handled }))
-        } catch (e) { console.warn('[Bloom] absence check failed:', e) }
-      }
+      if (prev) setAwayMarks(prev)
       stop = startPresence()
     }
     loadPresence().then(begin).catch(() => begin(null))
@@ -3096,14 +3082,18 @@ export default function App() {
     const clean = normalizeRule(next)
     setWlRules_(clean)
     setWellnessRules(clean).catch(reportSaveError)
-    // A rule loosened or switched off shouldn't leave an old question hanging
-    // on screen; one tightened can't conjure an absence mid-session either, so
-    // the pending nudge simply clears and the next arrival asks afresh.
-    setWlAbsence_(null)
   }, [])
-  // The blob's question, answered or declined: either way that absence is done
-  // with, and the clock starts again from this moment.
-  const resolveWlAbsence = useCallback(id => { markAbsenceHandled(id); setWlAbsence_(null) }, [])
+  // A few days since your last check-in (lib/absence.js), worth one line on
+  // Today. `awayMarks` is what you've already answered about it, from any of your
+  // devices; null until that has been read.
+  const [awayMarks, setAwayMarks] = useState(null)
+  const wlAbsence = useMemo(() => (loading || !awayMarks ? null
+    : checkInGap({ checkins: wlCheckins, episodes: wlEpisodes, rule: wlRules, marks: awayMarks })),
+  [loading, awayMarks, wlCheckins, wlEpisodes, wlRules, Math.floor(medNow / 600000)])   // eslint-disable-line react-hooks/exhaustive-deps
+  // Answered or dismissed, it's done with. Returns how to bring it back, for Undo.
+  const resolveWlAbsence = useCallback(id => { const was = awayMarks?.handled || null; setAwayMarks(markAbsenceHandled(id)); return () => setAwayMarks(markAbsenceHandled(was)) }, [awayMarks])
+  // Later brings it back once.
+  const laterWlAbsence = useCallback(id => setAwayMarks(markAbsenceLater(id)), [])
   // Bloom's read, and its questions: a late night, something missed, getting
   // somewhere late, the morning session. See components/Mind.jsx.
   // (planVer changes only when what's planned or ticked does, so the hook
@@ -3745,7 +3735,7 @@ export default function App() {
         <MedSkipSheet onAnswer={answerMedCheck} checkInProps={mindWatch.checkInProps} saveCheckIn={mindWatch.saveCheckIn} />
         <SongPrefs.Provider value={mindWatch.songPrefs || null}>
         {tab==='today' && <ScreenGuard name="today"><Today       {...sharedProps} offers={quietOffers} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment} usualLeaveMins={usualLeave} scheduledOn={scheduledOn} onLogFood={mindWatch.openFood}
-          appUse={appUse} plays={mindWatch.plays} bedtime={mindWatch.bedtime} sleepPlan={mindWatch.sleepPlan} nights={mindWatch.nights} sleepBadges={mindWatch.badges} sleepNeedHours={mindWatch.sleepNeedHours} lateFacts={mindWatch.lateFacts}
+          appUse={appUse} plays={mindWatch.plays} bedtime={mindWatch.bedtime} sleepPlan={mindWatch.sleepPlan} nights={mindWatch.nights} sleepBadges={mindWatch.badges} sleepNeedHours={mindWatch.sleepNeedHours}
           nowSong={mindWatch.nowSong} songFeels={mindWatch.songFeels} rateSong={mindWatch.rateSong}
           placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }}
           wlCheckins={wlCheckins} persistWlCheckins={persistWlCheckins}
@@ -3753,7 +3743,7 @@ export default function App() {
           wlEpisodes={wlEpisodes} persistWlEpisodes={persistWlEpisodes}
           wlGame={wlGame} persistWlGame={persistWlGame} wlLog={log}
           wlEmotions={wlEmotions} persistWlEmotions={persistWlEmotions}
-          wlRules={wlRules} wlAbsence={wlAbsence} onResolveAbsence={resolveWlAbsence}
+          wlRules={wlRules} wlAbsence={wlAbsence} onResolveAbsence={resolveWlAbsence} onLaterAbsence={laterWlAbsence}
           jumpTo={todayJump} onJumpConsumed={() => setTodayJump(null)} openSaved={openSaved} onSavedOpened={() => setOpenSaved(false)}
           onOpenWellness={() => setTab('wellness')} /></ScreenGuard>}
         {tab==='calendar' && <ScreenGuard name="calendar"><Calendar    {...sharedProps} jumpTo={jumpTo} dayBadges={mindWatch.badges} doneDays={mindWatch.doneDays}

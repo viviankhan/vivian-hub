@@ -12,7 +12,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { currentStorageUser } from '../lib/storage.js'
 import { writeFoodPhoto, readFoodPhoto, removeFoodPhoto } from '../lib/foodPhotoCache.js'
 import { foodAiOn } from '../lib/foodPhoto.js'
-import { FOOD_AMOUNTS, FOOD_SLOTS, calorieEstimate, foodAmount, suggestLabelCalories } from '../lib/foodIntake.js'
+import { FOOD_AMOUNTS, FOOD_SLOTS, calorieEstimate, foodAmount, localFoodTime, suggestLabelCalories } from '../lib/foodIntake.js'
 import { draftOf, draftTime, isStarted, newDraft, setDraft, toRecord, willCount, withPhoto, withoutPhoto } from '../lib/foodDraft.js'
 import { FOOD_AI_LINE, SLOT_WORD, pickPhoto, useFoodAi, whenWords } from './FoodPhoto.jsx'
 import { InlineIcon } from './IconPicker.jsx'
@@ -27,15 +27,18 @@ const savedWhen = r => r.eatenAt != null ? whenWords(r.eatenAt) : `Photo ${whenW
 // drafts:   a ref that outlives the sheet: { key: what was started and not saved }
 // editId:   open this entry; startId: an entry to finish, unless something was started
 // photo:    { photo, image } to begin with
+// dayAt:    a time on an earlier day it was opened from; it starts there
 // ask:      { slot, reason, onNo, onNever } when "Have you eaten?" opened it
 // infer(at) → { slot, place }; takePhoto(file, typed) (FoodPhoto.jsx); nearAte(at) → an "I ate" close to it
 // onSave(record, the entry it replaces, image) → false when it wasn't written
-export default function FoodLog({ entries = {}, drafts, editId = null, startId = null, photo = null, image = '', ask = null, infer, takePhoto, nearAte, onSave, onRemove, onClose }) {
+export default function FoodLog({ entries = {}, drafts, editId = null, startId = null, photo = null, image = '', dayAt = null, ask = null, infer, takePhoto, nearAte, onSave, onRemove, onClose }) {
   const owner = useRef(currentStorageUser()).current
   // Still yours, and the entry hasn't changed since.
   const kept = d => d && d.owner === owner && (d.updatedAt ?? null) === (entries[d.id]?.updatedAt ?? null)
-  const started = () => Object.values(drafts.current).filter(kept).pop()
-  const start = () => ({ ...newDraft({ slot: ask?.slot || infer(Date.now()).slot, keepSlot: !!ask }), mayBeBare: !!ask })
+  // From an earlier day, only something started for that day comes back.
+  const theDay = dayAt && localFoodTime(dayAt).split('T')[0]
+  const started = () => Object.values(drafts.current).filter(v => kept(v) && (!theDay || v.day === theDay)).pop()
+  const start = () => ({ ...newDraft({ now: dayAt || Date.now(), slot: ask?.slot || infer(dayAt || Date.now()).slot, keepSlot: !!ask }), mayBeBare: !!ask, ...(theDay ? { dayPicked: true } : {}) })
   const [first] = useState(() => {
     const left = editId ? [drafts.current[editId]].find(kept) : started(), entry = entries[editId || startId]
     const d = left || (entry ? { ...draftOf(entry), image } : start())
@@ -107,6 +110,8 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
 
   // A photo taken well away from an "I ate" isn't of that meal.
   function joined(v, { photo: p, image: picture }) {
+    // One taken on another day is still of what you had on this one.
+    if (theDay && v.day === theDay && localFoodTime(p.photoAt).split('T')[0] !== theDay && !v.touched.includes('when')) v = { ...v, touched: [...v.touched, 'when'] }
     const apart = v.bare && !v.touched.includes('when') && p.timeFrom !== 'added' && Math.abs(p.photoAt - v.at) >= 90 * 60000
     return withPhoto(apart ? { ...start(), food: v.food, touched: v.touched } : v, p, picture)
   }

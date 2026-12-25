@@ -32,7 +32,7 @@ import { PhotoStrip, PhotoAttacher } from './PhotoAttach.jsx'
 import TimeField from './TimeField.jsx'
 import { photoIds, savePhotos } from '../lib/photos.js'
 import {
-  HOUR_CHOICES, normalizeRule, wakingMinutes,
+  HOUR_CHOICES, hoursWords, normalizeRule,
 } from '../lib/absence.js'
 import { MoodGradient } from './MoodPick.jsx'
 import {
@@ -382,36 +382,18 @@ function DayDetail({ date, checkins, episodes, effects, log, treasures, onAddTre
 }
 
 // ── The tab ────────────────────────────────────────────────────
-// ── "When I go quiet" — the rule behind the blob's catch-up nudge ──
-// A mood tracker only ever hears from the days you were well enough to open
-// it. This is the setting that fixes that: how long you can be away before the
-// blob asks what the silence was like, and writes your answer onto the days you
-// missed rather than onto today.
-//
-// The night window is the part that makes it usable. Measured in plain elapsed
-// time, "8 hours away" is just a normal night's sleep, and a nudge that fires
-// every single morning is one you stop reading. Only waking hours count, so the
-// threshold means what it says. The preview line below spells that out with the
-// user's own numbers rather than asking them to take it on trust.
+// ── "When I go quiet" — the rule behind that line on Today ──
+// How long without a check-in before one line on Today asks how you've been.
+// Only waking hours count, unless you say otherwise.
 function QuietRule({ rule, onChange }) {
   const r = normalizeRule(rule)
   const set = (patch) => onChange?.({ ...r, ...patch })
 
-  // Last night, through this rule: the clearest possible answer to "will this
-  // pester me every morning?"
-  const preview = useMemo(() => {
-    const from = new Date(); from.setDate(from.getDate() - 1); from.setHours(22, 0, 0, 0)
-    const to = new Date(from); to.setDate(to.getDate() + 1); to.setHours(9, 0, 0, 0)
-    const mins = wakingMinutes(from.getTime(), to.getTime(), r)
-    return { mins, asks: mins >= r.hours * 60 }
-  }, [r.skipSleep, r.sleepStart, r.sleepEnd, r.hours])
-
   // Folded by default: a setting you touch once, read back in one line.
   const [open, setOpen] = useState(false)
-  const hoursLabel = r.hours >= 24 && r.hours % 24 === 0 ? `${r.hours / 24} day${r.hours === 24 ? '' : 's'}` : `${r.hours}h`
   const summary = r.enabled
-    ? `Asks after ${hoursLabel} away${r.skipSleep ? ' · nights don\u2019t count' : ''}`
-    : 'Off \u2014 Bloom won\u2019t ask about days away'
+    ? `Asks after ${hoursWords(r.hours)} without a check-in${r.skipSleep ? ' · nights don\u2019t count' : ''}`
+    : 'Off \u2014 Bloom won\u2019t ask about days without a check-in'
 
   return (
     <section className={`wl-card wl-rule ${open ? 'open' : ''}`}>
@@ -428,9 +410,8 @@ function QuietRule({ rule, onChange }) {
       <>
       <div className="wl-rule-intro">
         <p className="wl-card-sub" style={{ margin: 0 }}>
-          The days worth recording are often the ones you don't open anything. Come back after a long
-          stretch away and the blob will ask how it was — then write your answer onto the days it covered,
-          at the hours they really happened.
+          After a while with no mood or symptom logged, Bloom asks once, on Today, if you want to log
+          how you’ve been. What you say goes on the days it covers.
         </p>
         <button type="button" className={`wl-rule-toggle ${r.enabled ? 'on' : ''}`} onClick={() => set({ enabled: !r.enabled })} role="switch" aria-checked={r.enabled}>
           {r.enabled ? 'On' : 'Off'}
@@ -439,17 +420,17 @@ function QuietRule({ rule, onChange }) {
 
       {r.enabled ? (
         <>
-          <div className="wl-rule-ask">Ask me after I've been away this long</div>
+          <div className="wl-rule-ask">Ask me after this long without a check-in</div>
           <div className="wl-rule-chips">
             {HOUR_CHOICES.map(h => (
-              <button key={h} className={`wl-rule-chip ${r.hours === h ? 'on' : ''}`} onClick={() => set({ hours: h })}>
-                {h >= 24 && h % 24 === 0 ? `${h / 24}d` : `${h}h`}
+              <button key={h} className={`wl-rule-chip ${r.hours === h || (h < 24 && r.hours < 24) ? 'on' : ''}`} onClick={() => set({ hours: h })}>
+                {hoursWords(h).replace(/^a/, 'A')}
               </button>
             ))}
           </div>
 
           <div className="wl-rule-ask">
-            Sleeping isn't being away
+            Nights don’t count
             <button className={`wl-rule-toggle ${r.skipSleep ? 'on' : ''}`} onClick={() => set({ skipSleep: !r.skipSleep })}
               role="switch" aria-checked={r.skipSleep}>
               {r.skipSleep ? 'Skipping nights' : 'Counting nights'}
@@ -467,23 +448,17 @@ function QuietRule({ rule, onChange }) {
               </div>
             </div>
           )}
-          <div className={`wl-rule-preview ${preview.asks ? 'warn' : ''}`}>
-            {preview.asks
-              ? `Heads up: closing at 10pm and opening at 9am would count as ${fmtDuration(preview.mins)} away — so an ordinary night would set this off.`
-              : `Closing at 10pm and opening at 9am counts as ${fmtDuration(preview.mins)} away, well under ${r.hours}h — an ordinary night stays quiet.`}
-          </div>
-
           <button className={`wl-rule-toggle block ${r.askConditions ? 'on' : ''}`} onClick={() => set({ askConditions: !r.askConditions })}
             role="switch" aria-checked={r.askConditions}>
             {r.askConditions ? '✓ ' : ''}Also ask which conditions I was carrying
           </button>
           <div className="wl-rule-foot">
             Answering writes a mood across every day the stretch covered, and any condition you name as the
-            one long span it was. Saying no thanks closes that question for good — it won't come back tomorrow.
+            one long span it was. Dismiss ends the question for those days. Later brings it back once.
           </div>
         </>
       ) : (
-        <div className="wl-rule-foot">Bloom won't ask about the days you were away. You can still fill any of them in yourself from the rewind clock on the day rail.</div>
+        <div className="wl-rule-foot">Bloom won't ask about days without a check-in. You can still log on any past day from its own timeline.</div>
       )}
       </>
       )}

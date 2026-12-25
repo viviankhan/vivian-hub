@@ -3,7 +3,8 @@
 // The unintrusive wellness rail down the left of the Today tab. A luminescent
 // "mind" blob rides the left edge at the current time and drifts down as the day
 // goes on. Tapping it dims the rest of the screen (a film tinted to your accent)
-// and fans bubbles out to its right. The cloud opens one sheet for how you are:
+// and brings out a few round buttons: mood, sleep when it applies, and food.
+// The blob says nothing of its own there. Mood opens one sheet for how you are:
 // a mood moment (with an optional note about *why*) and a physical/mental
 // condition (with an optional description), either or both, logged together.
 // Both can carry photos — they are
@@ -16,34 +17,23 @@
 // behind it) while still active. Tapping a trail ends that effect (asking, the
 // first time). Markers that crowd the same time shrink and fan diagonally.
 //
-// Time travel. Feelings rarely get written down while they're happening, so the
+// Another time. Feelings rarely get written down while they're happening, so the
 // rail lets you place them after the fact:
-//   • A past day has no blob (there is no "now" on it) — instead a small clock
-//     winding backwards hovers at the top of the timeline and asks whether you
-//     want to record something for that day. It opens the same two bubbles.
-//   • Holding today's blob down toggles *timed mode*, and the blob wears the
-//     answer: a ring of clock ticks gathers around its amorphous edge, turning
-//     slowly backwards. Off, everything lands at this instant, exactly as it
-//     always has. On, both sheets grow a "when" row so a moment can be given a
-//     time, and a feeling or a condition a whole time frame. The choice is
-//     remembered between visits.
+//   • Hold beside the timeline, at the time it happened, and the same sheet
+//     opens set to that time. Drag while holding to cover a stretch. It works
+//     the same on a past day.
+//   • A past day has the same blob, at the top of its timeline. What you log
+//     from it goes on that day, and the sheet says the day and the time.
 //   • Tapping any marker opens its detail card, which reads back the span it
 //     covers and lets you correct either end of it.
 //
-// And the blob notices when you *stop* coming. A mood tracker only ever hears
-// from the days you were well enough to open it, which is precisely backwards:
-// the stretches worth recording are the ones you disappear into. So when you
-// come back after being away longer than your rule allows (see lib/absence.js —
-// measured in waking hours, so a night's sleep is never mistaken for absence),
-// the blob says so and offers to fill that stretch in: one mood, written across
-// every day it covered, and any condition you were carrying recorded as the one
-// long span it really was. Declining files the question away for good rather
-// than asking again tomorrow — the rewind clock is still there if you change
-// your mind.
+// A few days without a check-in (lib/absence.js) is one quiet line on Today with
+// Bloom's other questions (Today.jsx). Tapping it
+// opens the sheet for that stretch: one mood, written across every day it
+// covered, and any condition you had as the one long span it was.
 // ─────────────────────────────────────────────────────────────
 import { energyToSave } from '../lib/energy.js'
-import { dayFacts, nextQuote, daySignals } from '../lib/blobSays.js'
-import { useState, useMemo, useEffect, useLayoutEffect, useRef } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import { Glyph, iconColorOn } from '../lib/glyphs.jsx'
 import { GuideBlob, MoodCloud } from '../lib/critters.jsx'
 import ColorPickRow from './ColorPickRow.jsx'
@@ -55,9 +45,8 @@ import { snapMins } from '../lib/holdDrag.js'
 import { fmt12, minsToHHMM } from '../lib/importedTasks.js'
 import { savePhotos, deletePhoto, photoIds } from '../lib/photos.js'
 import {
-  DEFAULT_ABSENCE_RULE, absenceLength, whenPhrase, buildCatchUp,
-  makeStretch, daysAgoStart, STRETCH_CHOICES, streakPhrase,
-  activityIntervals, activityByDay, suggestStretch,
+  absenceLength, whenPhrase, buildCatchUp, makeStretch, streakPhrase,
+  activityIntervals, activityByDay,
 } from '../lib/absence.js'
 import { getVisits } from '../lib/presence.js'
 import StretchCalendar from './StretchCalendar.jsx'
@@ -65,7 +54,7 @@ import { MoodGradient, HealthSlider, EnergySlider, cloudOf, cloudSize } from './
 import { LayerBar, LayerLanes, useDayLayers } from './DayLayers.jsx'
 import {
   dayKey, keyToDate, MOODS, emotionsForMood, moodMeta, selectableEmotions, makeEmotion, emotionMeta, EMOTION_PALETTE, checkinsForDay,
-  DEFAULT_EFFECTS, POSITIVE_EFFECTS, makeEffect, EFFECT_COLORS, isActive, activeEpisode, startEpisode, endEpisode, setEpisodeNote,
+  DEFAULT_EFFECTS, makeEffect, EFFECT_COLORS, isActive, activeEpisode, startEpisode, endEpisode, setEpisodeNote,
   setEpisodePhotos, patchEpisode, patchCheckin, addEpisode, setEpisodeIntensity,
   atTimeOn, timeOf, spanOk, spanMinutes,
   INTENSITY_MAX, intensityLabel, intensityColor, conditionIntensityColor, conditionIntensityLabel, isGoodState, strengthLabel, strengthColor,
@@ -83,12 +72,6 @@ const fracInDay = (ms, dayStartMs) => {
   const h = (ms - dayStartMs) / 3600000
   return Math.max(0, Math.min(1, (h - DAY_START) / (DAY_END - DAY_START)))
 }
-
-// Timed mode is a preference, not a per-day choice: flip the blob's clock on and
-// every sheet keeps offering times until you flip it back.
-const TIMED_KEY = 'bloom_rail_timed'
-const readTimed = () => { try { return localStorage.getItem(TIMED_KEY) === '1' } catch { return false } }
-const writeTimed = (on) => { try { localStorage.setItem(TIMED_KEY, on ? '1' : '0') } catch {} }
 
 // "yesterday" reads wrong after "on", so the phrase and the bare name are two
 // different things: dayLabel gives the name, onDay the phrase you can drop into
@@ -121,35 +104,10 @@ function stampOn(iso, dayStartMs) {
   return `${dayLabel(dayKey(new Date(ms)))} ${clockTime(ms)}`
 }
 
-// A clock whose hands sweep *backwards* — the rail's little time machine. It
-// marks a day that has already happened and, tapped, opens the same two bubbles
-// the blob does.
-function RewindClock({ size = 34 }) {
-  return (
-    <svg className="rail-clockface" viewBox="0 0 40 40" width={size} height={size} aria-hidden="true">
-      <circle cx="20" cy="20" r="17" fill="#fff" stroke="currentColor" strokeWidth="2" opacity="0.95" />
-      {[0, 90, 180, 270].map(a => (
-        <line key={a} x1="20" y1="6.5" x2="20" y2="9.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"
-          opacity="0.5" transform={`rotate(${a} 20 20)`} />
-      ))}
-      <g className="rail-hand rail-hand-h"><line x1="20" y1="20" x2="20" y2="12.5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></g>
-      <g className="rail-hand rail-hand-m"><line x1="20" y1="20" x2="20" y2="9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></g>
-      <circle cx="20" cy="20" r="1.9" fill="currentColor" />
-    </svg>
-  )
-}
-
-
-// What the blob says once a stretch has been written down: what it was, how
-// long it ran, what was swept off those days, and then nothing more to do.
+// What Undo says once a stretch has been written down.
 function loggedLine({ names, dayCount, released }) {
   const what = streakPhrase(names, dayCount)
-  const over = dayCount > 1 ? ` across ${dayCount} days` : ''
-  const head = what ? `Written down: ${what}.` : `Written down${over}.`
-  const swept = released > 0
-    ? ` ${released} thing${released > 1 ? 's' : ''} let go of, too.`
-    : ''
-  return `${head}${swept} Those days are logged — today can start from here.`
+  return `Written down${what ? `: ${what}` : dayCount > 1 ? ` across ${dayCount} days` : ''}.${released > 0 ? ` ${released} thing${released > 1 ? 's' : ''} let go of.` : ''}`
 }
 
 export default function DayRail({
@@ -157,14 +115,14 @@ export default function DayRail({
   episodes = [], persistEpisodes, game, persistGame,
   emotionPrefs, persistEmotionPrefs,
   rules, absence = null, onResolveAbsence,
-  openCatchUp = 0,  // goes up when "Fill it in" is tapped on Today's line
+  openCatchUp = 0,  // goes up when the line about time since a check-in is tapped (Today.jsx)
   countWaiting, onReleaseDays,
   dateKey = dayKey(), isToday = true,
   media = null,
-  facts = null,     // today's timeline as the blob tells it: { done, open, current, next } (lib/blobSays.js)
   gapMoment = null,
+  pushUndo = null, asOneUndo = (run) => run(),
   bedtime = null,   // { due, start } while tonight's goodnight is waiting to be started (components/Mind.jsx)
-  onLogFood = null, // opens the camera for a meal; has to run inside the tap itself
+  onLogFood = null, // (day) opens Log food, set to that day when it isn't today
 }) {
   // The day this rail represents. Today is interactive (the blob logs new
   // moments); a past day is a read-only record of what was tracked then.
@@ -180,56 +138,8 @@ export default function DayRail({
   const [moodDetail, setMoodDetail] = useState(null)   // a tapped cloud
   const [openTip, setOpenTip] = useState(null)         // a tapped "opened at" tick
   const [mediaTip, setMediaTip] = useState(null)       // a tapped app bar or song dot on the media lane
-  // Timed mode: the sheets offer a time (and an end time) instead of stamping
-  // "now". It is a remembered preference on today, and simply how a past day
-  // works — there is no "now" back there to log against.
-  const [timedPref, setTimedPref] = useState(readTimed)
-  const timed = isToday ? timedPref : true
-  // The mode is switched by *holding* the blob, not by another bubble crowding
-  // its crown. A held press flips it, says so briefly, and is swallowed by the
-  // click that follows so the menu doesn't also open.
-  const [flash, setFlash] = useState(null)
-  const blobHold = useRef(null)
-  const heldFired = useRef(false)
-  const toggleTimed = () => {
-    const next = !timedPref
-    writeTimed(next)
-    setTimedPref(next)
-    setFlash(next
-      ? 'Timed mode — what you log can carry its own start and end.'
-      : 'Back to the present — everything lands at this moment.')
-    try { navigator.vibrate && navigator.vibrate(12) } catch {}
-  }
-  const startHoldBlob = () => {
-    heldFired.current = false
-    clearTimeout(blobHold.current)
-    blobHold.current = setTimeout(() => { heldFired.current = true; toggleTimed() }, 450)
-  }
-  const endHoldBlob = () => clearTimeout(blobHold.current)
-  const blobClick = () => {
-    if (heldFired.current) { heldFired.current = false; return }   // the press was a hold
-    if (menu) closeAll(); else openMenu()
-  }
-  useEffect(() => {
-    if (!flash) return
-    // Long enough to actually be read: a mode switch is a glance, but "those
-    // days are logged" is the one line the whole catch-up was for.
-    const t = setTimeout(() => setFlash(null), Math.min(9000, 2800 + flash.length * 45))
-    return () => clearTimeout(t)
-  }, [flash])
-  useEffect(() => () => clearTimeout(blobHold.current), [])
-  // The clock's invitation introduces itself when a past day opens, then gets
-  // out of the timeline's way. Hovering or focusing the clock brings it back.
-  const [asking, setAsking] = useState(false)
-  useEffect(() => { setAsking(!isToday) }, [isToday, dateKey])
-  useEffect(() => {
-    if (!asking) return
-    const t = setTimeout(() => setAsking(false), 6000)
-    return () => clearTimeout(t)
-  }, [asking])
   const nowFrac = fracInDay(nowMs, dayStartMs)
   const blobRef = useRef(null)
-  const clockRef = useRef(null)
   const railRef = useRef(null)
   const [anchor, setAnchor] = useState(null)       // blob centre in viewport px
   // The timeline lays tasks out proportionally (per-task minimums, blocks and
@@ -510,24 +420,35 @@ export default function DayRail({
   // module registry is kept in sync by App on load and on every save, so this
   // recomputes whenever the prefs blob changes.
   const emotionOptions = useMemo(() => selectableEmotions(), [emotionPrefs])
+  // Tapping that line opens its sheet, once per tap.
+  const catchUpSeen = useRef(openCatchUp)
+  useEffect(() => {
+    if (openCatchUp === catchUpSeen.current) return
+    catchUpSeen.current = openCatchUp
+    if (absence) { setMenu(false); setMoodDetail(null); setSheet('catchup') }
+  }, [openCatchUp, absence])
   const closeAll = () => { setMenu(false); setSheet(null); setMoodDetail(null); setPreset(null) }
-  // The menu fans out of whatever opened it — the blob today, the rewind clock
-  // on a past day — so the bubbles always appear to come out of that thing.
-  // A new quote every time the menu opens, fitted to what the day holds (lib/blobSays.js).
-  const [quote, setQuote] = useState(null)
+  // The buttons come out around the blob, wherever on the screen it is.
   const openMenu = () => {
-    if (isToday) {
-      const low = effectList.some(f => !f.good && isActive(episodes, f.id)) || (lastMoodToday != null && lastMoodToday <= 2)
-      setQuote(nextQuote(daySignals({ ...(facts || {}), low })))
-    }
-    const r = (isToday ? blobRef : clockRef).current?.getBoundingClientRect()
+    const r = blobRef.current?.getBoundingClientRect()
     if (r) setAnchor({ left: r.left + r.width / 2, top: r.top + r.height / 2 })
     setMenu(true)
   }
+  // On a past day there is no "now" to log against. The sheet opens set to
+  // that day, at the time it is now by the clock, and says so in its title.
+  const openMood = () => {
+    if (!isToday) setPreset({ start: nowHHMM(), end: '' })
+    setSheet('mood')
+  }
+  // Escape closes the buttons or the mood sheet, unless it is for a field in it.
+  useEffect(() => {
+    if (!menu && sheet !== 'mood') return
+    const key = (e) => { if (e.key === 'Escape' && !e.target.closest?.('input, textarea')) { e.preventDefault(); closeAll(); blobRef.current?.focus() } }
+    document.addEventListener('keydown', key)
+    return () => document.removeEventListener('keydown', key)
+  }, [menu, sheet])
 
   const todayMoments = useMemo(() => checkinsForDay(checkins, today), [checkins, today])
-  const lastMood = todayMoments.length ? todayMoments[todayMoments.length - 1].mood : 4
-  const lastMoodToday = todayMoments.length ? todayMoments[todayMoments.length - 1].mood : null
 
   // The viewed day's status episodes (any span that touches it), resolved with
   // their effect. An open episode is capped at "now" today, or at the day's end
@@ -574,8 +495,8 @@ export default function DayRail({
 
   // ── Actions ──────────────────────────────────────────────
   // `times` is { start, end } in "HH:MM" on the viewed day, and only arrives
-  // from a sheet in timed mode. With no start, a moment lands at this instant —
-  // the original behaviour, untouched. An end turns the moment into a span.
+  // from a sheet that was opened for a time. With no start, a moment lands at
+  // this instant. An end turns the moment into a span.
   const logMood = (mood, emotions, note, photos, times, moodFine, health, energy = null) => {
     const startIso = times?.start ? atTimeOn(today, times.start) : new Date().toISOString()
     const endIso = times?.end ? atTimeOn(today, times.end) : null
@@ -611,19 +532,18 @@ export default function DayRail({
     persistEffects?.([...base, fx])
     return fx
   }
-  // Fill in a stretch you were away for. The blob asked; this is the answer.
+  // Fill in the days since your last check-in.
   //
   // A mood becomes a check-in per calendar day the absence touched, each
-  // covering only that day's own hours — so it lands on the rail as a trail
-  // across the days it really spanned, and every chart, streak and insight
-  // counts it exactly as if it had been logged at the time. Each condition is
-  // written across the days you said it was there, its consecutive days joined
-  // into whole spans: what you lived through, not a row of daily fragments.
-  const logCatchUp = ({ stretch, mood, moodFine, note, conditions, release }) => {
-    const span = stretch || absence
-    if (!span) return
-    const built = buildCatchUp(span, { mood, note, conditions })
-    if (built.checkins.length) persistCheckins([...(checkins || []), ...built.checkins.map(c => (moodFine != null && moodFine !== mood ? { ...c, moodFine } : c))])
+  // covering only that day's own hours, so every chart and insight counts it as
+  // if it had been logged at the time. Each condition is written across the days
+  // you said it was there, its consecutive days joined into whole spans.
+  // One Undo takes all of it back, and puts back what those days let go of.
+  const logCatchUp = ({ stretch, mood, moodFine, note, conditions, release }) => asOneUndo(() => {
+    const was = { checkins, episodes, game }
+    const built = buildCatchUp(stretch, { mood, note, conditions })
+    const newCheckins = built.checkins.map(c => (moodFine != null && moodFine !== mood ? { ...c, moodFine } : c))
+    if (newCheckins.length) persistCheckins([...(checkins || []), ...newCheckins])
     if (built.episodes.length) {
       let next = episodes || []
       for (const ep of built.episodes) {
@@ -631,25 +551,26 @@ export default function DayRail({
       }
       persistEpisodes(next)
     }
-    // Writing down a hard stretch is tending, and is paid as such — but it
-    // never touches the check-in streak, which only a check-in made on its own
-    // day earns.
-    if (persistGame && game && (built.checkins.length || built.episodes.length)) {
-      persistGame(awardPetals(game, 8))
-    }
-    // And, if you asked, the days let go of what they were still holding.
-    const released = release ? (onReleaseDays?.(span.days.map(d => d.key)) || 0) : 0
-    // Say what was written, in the blob's own voice. The point of the whole
-    // feature is the feeling that those days are down — so it is said out loud
-    // once, and then the day is yours again.
-    setFlash(loggedLine({
+    // It never touches the check-in streak, which only a check-in made on its
+    // own day earns.
+    const wrote = newCheckins.length || built.episodes.length
+    if (persistGame && game && wrote) persistGame(awardPetals(game, 8))
+    const reopen = absence ? onResolveAbsence?.(absence.id) : null
+    const keys = stretch.days.map(d => d.key)
+    pushUndo?.(loggedLine({
       names: (conditions || []).map(c => byId.get(c.effectId)?.name).filter(Boolean),
-      dayCount: new Set(built.checkins.map(c => c.date)).size || span.days.length,
-      released,
-    }))
-    if (absence && (span === absence || span.fromAbsence === absence.id)) onResolveAbsence?.(absence.id)
+      dayCount: new Set(newCheckins.map(c => c.date)).size || stretch.days.length,
+      released: release ? (countWaiting?.(keys) || 0) : 0,
+    }), () => {
+      if (newCheckins.length) persistCheckins(was.checkins)
+      if (built.episodes.length) persistEpisodes(was.episodes)
+      if (persistGame && was.game && wrote) persistGame(was.game)
+      reopen?.()
+    }, { sentence: true })
+    // And, if you asked, the days let go of what they were still holding.
+    if (release) onReleaseDays?.(keys)
     setSheet(null); setMenu(false)
-  }
+  })
   // "Not this time." The absence is marked answered so it is never raised
   // again — a question re-asked every morning is one you stop reading.
   const dismissAbsence = () => { onResolveAbsence?.(absence?.id); setSheet(null); setMenu(false) }
@@ -777,17 +698,6 @@ export default function DayRail({
     persistEffects?.(base.map(f => f.id === id ? { ...f, hidden: true } : f))
   }
 
-  const activeEffects = effectList.filter(f => isActive(episodes, f.id))
-    .map(f => ({ id: f.id, name: f.name, good: POSITIVE_EFFECTS.has(f.id) }))
-
-  // Coming back after a while away is asked about on Today's one line
-  // (lib/oneLine.js); "Fill it in" there opens the catch-up sheet here.
-  const caughtUp = useRef(openCatchUp)
-  useEffect(() => {
-    if (openCatchUp === caughtUp.current) return
-    caughtUp.current = openCatchUp
-    setMenu(false); setSheet('catchup')
-  }, [openCatchUp])
   // Time to sleep: the blob thinks "Zzz" until the thought is tapped.
   const bang = isToday && !!bedtime?.due && !menu && !sheet && !moodDetail
 
@@ -914,37 +824,18 @@ export default function DayRail({
         )
       })}
 
-      {/* The mind blob — only on today. It centres on the timeline's live "now"
-          nodule when one is on screen, else on the fractional day scale. */}
-      {isToday && (
-        <div className={`rail-blob ${bang ? 'asking' : ''}`} style={{ top: `${blobFrac * 100}%`, transform: 'translateY(-50%)' }}>
-          <button ref={blobRef} className="rail-blob-btn" onClick={blobClick}
-            onPointerDown={startHoldBlob} onPointerUp={endHoldBlob} onPointerLeave={endHoldBlob} onPointerCancel={endHoldBlob}
-            onContextMenu={e => e.preventDefault()}
-            aria-pressed={timed}
-            aria-label={`Wellness — ${timed ? 'timed mode on' : 'logging in the present'}. Hold to switch.`}>
-            <GuideBlob size={54} tint="#8FB0D8" speaking={menu} timed={timed} />
-          </button>
-          {flash && <span className={`rail-blob-flash ${blobFrac > 0.5 ? 'up' : ''}`}>{flash}</span>}
-          {bang && !flash && (
-            <button type="button" className="rail-bang" data-testid="rail-bang" aria-label="Bloom wants to go to sleep. Start goodnight." onClick={() => bedtime.start()}><span className="rail-zzz" aria-hidden="true">Z<small>z</small><small>z</small></span></button>
-          )}
-        </div>
-      )}
-
-      {/* A past day has no "now" for the blob to ride, so it gets a little clock
-          winding backwards at the top of the timeline instead — the way back in
-          to a day you didn't get round to writing down. */}
-      {!isToday && (
-        <div className="rail-rewind">
-          <button ref={clockRef} className={`rail-clock ${menu ? 'on' : ''}`} onClick={() => (menu ? closeAll() : openMenu())}
-            onMouseEnter={() => setAsking(true)} onFocus={() => setAsking(true)}
-            aria-label={`Log a feeling or condition for ${dayLabel(dateKey)}`}>
-            <RewindClock size={34} />
-          </button>
-          {asking && !menu && <span className="rail-clock-ask">Log a feeling or condition for {dayLabel(dateKey)}?</span>}
-        </div>
-      )}
+      {/* The blob. Today it centres on the timeline's live "now" nodule when
+          one is on screen, else on the fractional day scale. On a past day it
+          waits beside the first thing on it, under any mark there. */}
+      <div className={`rail-blob ${bang ? 'asking' : ''} ${isToday ? '' : 'past'}`} style={isToday ? { top: `${blobFrac * 100}%`, transform: 'translateY(-50%)' } : { top: `${(timeMap.find(a => a.frac > 0 && a.min < DAY_END * 60)?.frac || 0) * 100}%` }}>
+        <button ref={blobRef} className="rail-blob-btn" onClick={() => (menu ? closeAll() : openMenu())}
+          aria-expanded={menu} aria-label={isToday ? 'Log something' : `Log something for ${dayLabel(dateKey)}`}>
+          <GuideBlob size={54} tint="#8FB0D8" speaking={menu} />
+        </button>
+        {bang && (
+          <button type="button" className="rail-bang" data-testid="rail-bang" aria-label="Bloom wants to go to sleep. Start goodnight." onClick={() => bedtime.start()}><span className="rail-zzz" aria-hidden="true">Z<small>z</small><small>z</small></span></button>
+        )}
+      </div>
       </div>
 
       {lineHold && (() => {
@@ -970,59 +861,23 @@ export default function DayRail({
         <div className="rail-overlay">
           <div className="rail-film" onClick={closeAll} />
           {menu && !sheet && !moodDetail && anchor && (
-            <div className={`rail-anchor ${isToday ? '' : 'past'}`} style={{ left: anchor.left, top: anchor.top }}>
-              <div className="rail-anchor-blob">
-                {isToday ? <GuideBlob size={54} tint="#8FB0D8" speaking timed={timed} /> : <span className="rail-clock lg on"><RewindClock size={38} /></span>}
-              </div>
-              <button className="rail-bub rail-bub-cloud" onClick={() => setSheet('mood')} aria-label="Log how you feel, in mood, body or mind">
-                <MoodCloud v={lastMood} size={40} />
-              </button>
-              {/* A stretch of days, logged on purpose — the same sheet the blob
-                  opens when it notices you were gone, for every streak it
-                  didn't catch. */}
-              <button className="rail-bub rail-bub-streak" onClick={() => setSheet('catchup')} aria-label="Log a streak of days">
-                <RewindClock size={26} />
-                <span className="rail-bub-tag">streak</span>
-              </button>
-              {/* Go to sleep now, without waiting for the blob to think of it. */}
-              {isToday && bedtime && (
-                <button className="rail-bub rail-bub-zzz" data-testid="rail-sleep-now" onClick={() => { closeAll(); bedtime.start() }} aria-label="Go to sleep now. Start goodnight.">
-                  <span className="rail-zzz-mark" aria-hidden="true">Z<small>z</small><small>z</small></span>
-                  <span className="rail-bub-tag">sleep</span>
-                </button>
-              )}
-              {/* A meal. Hangs under the blob, or over it when the blob is near the foot of the screen. */}
-              {onLogFood && (
-                <button className={`rail-bub rail-bub-food ${anchor.top > window.innerHeight - 130 ? 'up' : ''}`} data-testid="log-food" onClick={() => { closeAll(); onLogFood() }} aria-label="Log food">
-                  <InlineIcon id="utensils" size={24} />
-                  <span className="rail-bub-tag">food</span>
-                </button>
-              )}
-              <SayBox anchor={anchor}>
-                {isToday
-                  ? (timed
-                      ? 'I’m wearing my clock — you can say when a feeling started and when it lifted. Hold me to come back to the present.'
-                      : <>
-                          {dayFacts({ ...(facts || {}), effects: activeEffects.map(e => e.name) }).map((l, i) => <span key={i} className="rail-say-fact" data-testid="rail-fact">{l}</span>)}
-                          {quote && <span className="rail-say-quote" data-testid="rail-quote">“{quote.text}”<span className="rail-say-who">{quote.who}, {quote.where}</span></span>}
-                        </>)
-                  : `Looking back at ${dayLabel(dateKey)}. Anything you log here can carry the time it actually happened.`}
-                {/* The hold is the only way to the mode, so it has to be said
-                    somewhere. Only while it's off — once the blob is wearing its
-                    clock, the line above already explains the way back. */}
-                {isToday && !timed && <span className="rail-say-hint">Hold me to log with times.</span>}
-              </SayBox>
-            </div>
+            <BlobMenu anchor={anchor} items={[
+              { id: 'mood', icon: 'smiley', testId: 'log-mood', label: 'Log mood and health', onClick: openMood },
+              // Go to sleep now, without waiting for the blob to think of it.
+              isToday && bedtime && { id: 'sleep', icon: 'moon', testId: 'rail-sleep-now', label: 'Go to sleep now. Start goodnight.', onClick: () => { closeAll(); bedtime.start() } },
+              // A meal.
+              onLogFood && { id: 'food', icon: 'utensils', testId: 'log-food', label: 'Log food', onClick: () => { closeAll(); onLogFood(isToday ? undefined : dateKey) } },
+            ].filter(Boolean)} />
           )}
           {sheet === 'mood' && <MomentSheet key={preset ? preset.start + '/' + preset.end + '/' + !!preset.fromGap : 'manual'} onClose={closeAll} onLog={logMoment}
-            timed={preset ? true : timed} isToday={isToday} dayName={dayLabel(dateKey)}
+            timed={!!preset} isToday={isToday} dayName={dayLabel(dateKey)}
             initialStart={preset?.start} initialEnd={preset?.end} fromGap={!!preset?.fromGap}
             emotions={emotionOptions} onAddEmotion={addEmotion} onDeleteEmotion={deleteEmotion}
             effects={effectList} episodes={episodes} byId={byId}
             onEndEffect={(id) => endStatus(id, false)} onAddEffect={addEffect} onDeleteEffect={deleteEffect} />}
-          {sheet === 'catchup' && (
+          {sheet === 'catchup' && absence && (
             <CatchUpSheet gap={absence} rule={rules} effects={effectList}
-              onLog={logCatchUp} onSkip={absence ? dismissAbsence : closeAll} onCreateEffect={createEffect}
+              onLog={logCatchUp} onSkip={dismissAbsence} onCreateEffect={createEffect}
               countWaiting={countWaiting} activity={activityIntervals({ visits: getVisits(), checkins })} />
           )}
           {moodDetail && <DetailPopover item={moodDetail} dateKey={dateKey} isToday={isToday} onClose={closeAll}
@@ -1038,45 +893,36 @@ export default function DayRail({
   )
 }
 
-// ── What the blob says, beside its bubbles ──────────────────────
-// Always whole on screen and never over a bubble: beside them when there is
-// room, slid up or down to fit; on a narrow phone, under them, or over them
-// when the blob is low. If it still can't fit, the quote stays out.
-const SAY_EDGE = 12
-function SayBox({ anchor, children }) {
-  const box = useRef(null)
-  useLayoutEffect(() => {
-    const place = () => {
-      const el = box.current
-      if (!el) return
-      const foot = window.innerHeight - SAY_EDGE - (parseFloat(getComputedStyle(el).scrollMarginBottom) || 0)
-      const room = window.innerWidth - SAY_EDGE - (anchor.left + 146)
-      const beside = room >= 170
-      const width = beside ? Math.min(210, room) : Math.min(300, window.innerWidth - SAY_EDGE * 2)
-      el.classList.remove('short')
-      el.classList.toggle('apart', !beside)
-      el.style.width = `${width}px`
-      // The bubbles reach 92px over the blob and 94px under it; when the blob
-      // is low, food moves from under it to over it (110px, .rail-bub-food.up).
-      const low = anchor.top > window.innerHeight - 130
-      const under = anchor.top + 104, over = anchor.top - (low ? 120 : 102)
-      const space = beside ? foot - SAY_EDGE : Math.max(low ? 0 : foot - under, over - SAY_EDGE)
-      if (el.offsetHeight > space) el.classList.add('short')
-      const h = el.offsetHeight
-      const top = beside ? Math.max(SAY_EDGE, Math.min(anchor.top - 30, foot - h))
-        : !low && (under + h <= foot || foot - under > over - SAY_EDGE) ? under : over - h
-      el.style.left = `${(beside ? anchor.left + 146 : SAY_EDGE) - anchor.left}px`
-      el.style.top = `${top - anchor.top}px`
-      el.style.setProperty('--say-tip', `${Math.max(12, Math.min(h - 24, anchor.top - top))}px`)
-    }
-    place()
-    window.addEventListener('resize', place)
-    return () => window.removeEventListener('resize', place)
-  })
-  return <div className="rail-say" ref={box}>{children}</div>
+// ── The blob's buttons ──────────────────────────────────────────
+// Two or three of the same round button, close around the blob's right side so
+// they stay off the day itself. Near the top or the foot of the screen they
+// turn away from the edge. Each carries its own word.
+const BUB = 54
+function BlobMenu({ anchor, items }) {
+  const first = useRef(null)
+  useEffect(() => { first.current?.focus({ preventScroll: true }) }, [])
+  const foot = window.innerHeight - anchor.top < 96, head = anchor.top < 100
+  const three = items.length > 2
+  // Where the first one goes, how far to the next, and how far from the blob. A
+  // quarter turn, by an edge, holds three only a little further out.
+  const [from, step, r] = foot || head ? [foot ? -90 : 0, three ? 45 : 60, three ? 78 : 64] : three ? [-80, 62, 64] : [-48, 58, 64]
+  return (
+    <div className="rail-anchor" role="group" aria-label="Log" style={{ left: anchor.left, top: anchor.top }}>
+      <div className="rail-anchor-blob" aria-hidden="true"><GuideBlob size={54} tint="#8FB0D8" speaking /></div>
+      {items.map((it, i) => {
+        const a = (from + step * i) * Math.PI / 180
+        return (
+          <button key={it.id} type="button" ref={i ? undefined : first} className="rail-bub" data-testid={it.testId} aria-label={it.label} onClick={it.onClick}
+            style={{ left: Math.round(Math.cos(a) * r - BUB / 2), top: Math.round(Math.sin(a) * r - BUB / 2), animationDelay: `${i * .04}s` }}>
+            <InlineIcon id={it.icon} size={22} /><span>{it.id}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
 }
 
-// ── When-row — timed mode's "when did this happen?" controls ────
+// ── When-row — "when did this happen?" ──────────────────────────
 // Shared by both sheets. A start time, and an end you opt into: with no end an
 // entry is a single moment (or, for a condition, one that's still running);
 // with one it becomes a span the rail draws as a trail. Both fields speak the
@@ -1121,7 +967,6 @@ function WhenRow({ start, end, onStart, onEnd, isToday, dayName, openEndHint, en
   return (
     <div className="rail-when" onClick={e => e.stopPropagation()}>
       <div className="rail-when-head">
-        <RewindClock size={17} />
         <span>{isToday ? 'When did this happen?' : `When ${onDay(dayName)}?`}</span>
         {mins != null && <b className="rail-when-dur">{fmtDuration(mins)}</b>}
       </div>
@@ -1216,7 +1061,7 @@ export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options 
   return (
     <div className={`rail-sheet${inSheet ? ' in-sheet' : ''}`} onClick={(e) => { setArmed(null); e.stopPropagation() }}>
       {!inSheet && <div className="rail-sheet-title">{initialStart
-        ? (end && hhmmMins(end) > hhmmMins(start) ? `How were you from ${fmt12(start)} to ${fmt12(end)}?` : `How were you at ${fmt12(start)}?`)
+        ? `How were you ${isToday ? '' : `${onDay(dayName)} `}${end && hhmmMins(end) > hhmmMins(start) ? `from ${fmt12(start)} to ${fmt12(end)}` : `at ${fmt12(start)}`}?`
         : isToday ? 'How are you, right now?' : `How were you ${onDay(dayName)}?`}</div>}
       <div className="rail-moods">
         {MOODS.map(m => (
@@ -1308,10 +1153,8 @@ export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options 
 }
 
 // ── Catch-up sheet — a stretch of days, written down ────────────
-// The blob's question, opened out — and deliberately the shortest sheet in the
-// app. Someone surfacing from a depressive or manic streak is not in the mood
-// for a form; what they need is the feeling that those days are *down*, and a
-// short path back into today.
+// Deliberately the shortest sheet in the app: someone surfacing from a
+// depressive or manic streak is not in the mood for a form.
 //
 // So it asks one thing: what were you carrying? Conditions are chips you tap —
 // including ones you name here, on the spot, because nobody's list has your
@@ -1321,31 +1164,18 @@ export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options 
 // Mood is one optional row underneath, and so is the only question worth asking
 // in hindsight: looking back, what set it off?
 //
-// The same sheet serves both ways in: opened by the blob it arrives knowing the
-// span it found, and opened by hand it asks how far back the streak goes. And
-// because coming back to a column of OVERDUE is the opposite of a way back in,
-// it offers — never assumes — to let go of what those days were still holding.
+// It opens from the line about time away, knowing the span it found. It offers,
+// never assumes, to let go of what those days were still holding.
 function CatchUpSheet({ gap, rule, effects, onLog, onSkip, onCreateEffect, countWaiting, activity = [] }) {
-  const found = !!gap
-  // When you were last around, for the calendar — and the stretch it suggests:
-  // the newest quiet gap long enough to count under your rule.
-  const nowRef = useRef(Date.now())
+  // When you were around, for the calendar. The span it found is exact, so it
+  // is kept unless you choose to change it.
   const byDay = useMemo(() => activityByDay(activity), [activity])
-  const suggestion = useMemo(() => suggestStretch(activity, { nowMs: nowRef.current, rule }), [activity, rule])
-  // Hand-logged: it opens on the suggestion (or the last three days when there
-  // is none), on a calendar where both ends can be moved. The blob's own
-  // answer is exact, so it is kept — unless you choose to adjust it.
-  const [back, setBack] = useState(suggestion ? null : 2)
-  const [custom, setCustom] = useState(() => (found ? null : (suggestion || { startMs: daysAgoStart(2), endMs: nowRef.current })))
-  const [adjusting, setAdjusting] = useState(!found)
-  const stretch = useMemo(() => {
-    if (custom) return { ...makeStretch(custom.startMs, custom.endMs, rule), fromAbsence: found ? gap.id : null }
-    return found ? gap : makeStretch(daysAgoStart(back ?? 2), Date.now(), rule)
-  }, [found, gap, back, rule, custom])
+  const [custom, setCustom] = useState(null)
+  const [adjusting, setAdjusting] = useState(false)
+  const stretch = useMemo(() => (custom ? makeStretch(custom.startMs, custom.endMs, rule) : gap), [gap, rule, custom])
   const endIsNow = Date.now() - stretch.endMs < 90000
   const days = stretch.days || []
   const multiDay = days.length > 1
-  const r = { ...DEFAULT_ABSENCE_RULE, ...(rule || {}) }
   // effectId → the day keys it covered. Everything starts as the whole stretch.
   const [picked, setPicked] = useState({})
   const [mood, setMood] = useState(null)
@@ -1408,27 +1238,14 @@ function CatchUpSheet({ gap, rule, effects, onLog, onSkip, onCreateEffect, count
 
   return (
     <div className="rail-sheet" onClick={e => e.stopPropagation()}>
-      <div className="rail-sheet-title">{found ? 'Where were you?' : 'Log a streak'}</div>
+      <div className="rail-sheet-title">How have you been?</div>
 
-      {/* How far back it goes. The blob's own answer is a statement; a
-          hand-logged one is a question, asked in days rather than clock time. */}
-      {!found && (
-        <div className="rail-backs">
-          {STRETCH_CHOICES.map(c => (
-            <button key={c.days} className={`rail-back ${back === c.days ? 'on' : ''}`}
-              onClick={() => { setBack(c.days); setCustom({ startMs: daysAgoStart(c.days), endMs: Date.now() }) }}>
-              {c.label}
-            </button>
-          ))}
-        </div>
-      )}
       {/* The span, said plainly and up front — this writes into the past, so it
           never does so without showing exactly which hours it means. */}
       <div className="rail-gap">
-        <RewindClock size={18} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <b>{whenPhrase(stretch.startMs)} → {endIsNow ? 'now' : whenPhrase(stretch.endMs)}</b>
-          <span>{(found && !custom) ? absenceLength(stretch, r) : fmtDuration(stretch.awayMins)}{multiDay ? ` · ${days.length} days` : ''}</span>
+          <span>{!custom ? absenceLength(stretch, rule) : fmtDuration(stretch.awayMins)}{multiDay ? ` · ${days.length} days` : ''}</span>
         </div>
         <button type="button" className="rail-gap-adjust" data-testid="stretch-adjust"
           onClick={() => { if (!custom) setCustom({ startMs: stretch.startMs, endMs: stretch.endMs }); setAdjusting(a => !a) }}>
@@ -1437,9 +1254,9 @@ function CatchUpSheet({ gap, rule, effects, onLog, onSkip, onCreateEffect, count
       </div>
       {adjusting && (
         <StretchCalendar value={{ startMs: stretch.startMs, endMs: stretch.endMs }} byDay={byDay}
-          suggestion={found ? { startMs: gap.startMs, endMs: gap.endMs } : suggestion}
+          suggestion={{ startMs: gap.startMs, endMs: gap.endMs }}
           nowMs={Date.now()}
-          onChange={(v) => { setBack(null); setCustom(v) }} />
+          onChange={setCustom} />
       )}
 
       <div className="rail-gap-ask">What were you carrying?</div>
@@ -1536,7 +1353,7 @@ function CatchUpSheet({ gap, rule, effects, onLog, onSkip, onCreateEffect, count
         You can fix any of it later by tapping it on the rail.
       </div>
       <button className="rail-gap-skip" onClick={onSkip}>
-        {found ? 'Not this time — don’t ask about these days again' : 'Never mind'}
+        Not this time — don’t ask about these days again
       </button>
     </div>
   )
@@ -1798,7 +1615,6 @@ function DetailPopover({ item, dateKey, isToday, onClose, onRemovePhoto, onSaveT
     <div className="rail-span">
       {!editing ? (
         <button className="rail-span-read" onClick={openEdit} title="Edit the start and end time">
-          <RewindClock size={15} />
           <span>{spanText}</span>
           <span className="rail-span-edit">Edit</span>
         </button>

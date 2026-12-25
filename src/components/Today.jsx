@@ -1538,9 +1538,9 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function Today({ editSteps = null, moveStepTick = () => {}, offers = [], arrangedAt = () => 0, workDaysOff = {}, workOffAsk = null, putWorkBack, workUnsure = () => {}, addVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{}, hosts:{}, savedHosts:{}, hostStarts:{}, inactive:{} }), containerPartRows, saveContainerParts, events = [], onLogFood = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, lateFacts = null, todos, weekState, syncToggle, clearCompletion, pushUndo, asOneUndo = run => run(), commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
+export default function Today({ editSteps = null, moveStepTick = () => {}, offers = [], arrangedAt = () => 0, workDaysOff = {}, workOffAsk = null, putWorkBack, workUnsure = () => {}, addVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{}, hosts:{}, savedHosts:{}, hostStarts:{}, inactive:{} }), containerPartRows, saveContainerParts, events = [], onLogFood = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, todos, weekState, syncToggle, clearCompletion, pushUndo, asOneUndo = run => run(), commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlLog = [], wlEmotions, persistWlEmotions, onOpenWellness,
-  wlRules, wlAbsence = null, onResolveAbsence,
+  wlRules, wlAbsence = null, onResolveAbsence, onLaterAbsence,
   jumpTo = null, onJumpConsumed, openSaved = null, onSavedOpened }) {
   const [now,         setNow]         = useState(nowMins())
   // Which day IS today. Held in state and re-read as the clock moves, never
@@ -1642,7 +1642,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
   const [focusTask,   setFocusTask]   = useState(null)  // task shown in full-screen Focus mode
   const [focusNext,   setFocusNext]   = useState(null)  // id of a task whose editor asked for Focus mode
   const medNotes = useMedNotes()
-  const [catchUp, setCatchUp] = useState(0)   // tapped "Fill it in": the rail opens its sheet
+  const [catchUp, setCatchUp] = useState(0)   // tapped "Log it": the rail opens its sheet
   // Opening Bloom with ?now=1 (a Shortcut or a home-screen link) opens Focus
   // Now on the task Do this now points to.
   const [doNowOpen,   setDoNowOpen]   = useState(() => { try { return new URLSearchParams(window.location.search).get('now') === '1' } catch { return false } })
@@ -2543,6 +2543,11 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
       const next = [...dayDeletions(key), ...ids]
       try { localStorage.setItem('vivian_deleted_' + key, JSON.stringify(next)) } catch {}
       if (key === viewDate) setDeleted(next)
+      pushUndo?.('let go of a task', () => {
+        const back = dayDeletions(key).filter(id => !ids.includes(id))
+        try { localStorage.setItem('vivian_deleted_' + key, JSON.stringify(back)) } catch {}
+        if (key === viewDate) setDeleted(back)
+      })
     }
     if (appendLog) appendLog({
       date: today, dateLabel: dayLabel(today),
@@ -3336,19 +3341,6 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
   // A task done in pieces is still one task — count only its first row.
   const countedTasks = tasksWithStatus.filter(t => !t._slot)
   const doneCount = countedTasks.filter(t=>t._status==='past').length + autoBlockList.filter(autoBlockDone).length
-  // What the blob says it knows about today (lib/blobSays.js dayFacts).
-  const railFacts = (() => {
-    const name = (t) => String(t.title || t.label || t.text || '').replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)\s*(?:—\s*)?/i, '').trim() || 'Task'
-    const at = (mins) => new Date(viewDate + 'T00:00:00').getTime() + mins * 60000
-    const cur = countedTasks.find(t => t._status === 'current' && !t.block)
-    const nxt = countedTasks.find(t => t._status === 'upcoming' && t._mins != null && !t.block)
-    return {
-      done: countedTasks.filter(t => t._status === 'past').map(name),
-      open: countedTasks.filter(t => t._status === 'overdue').map(name),
-      current: cur ? { title: name(cur), endMs: (cur._dur ?? cur.durationMins) ? at(cur._mins + (cur._dur ?? cur.durationMins)) : null } : null,
-      next: nxt ? { title: name(nxt), startMs: at(nxt._mins) } : null,
-    }
-  })()
   // When a task is in progress, the "now" indicator is drawn inside that task's
   // pill (see TimelineBlock), so we don't also drop a separate marker in the gap
   // after it. Only when nothing is current does the between-tasks marker show,
@@ -5881,9 +5873,10 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
     (earlierShown || triedRow) && { key: 'earlier', kind: 'earlier', node: earlierNote },
     ...medNotes.map(a => ({ key: 'med-note:' + a.id, kind: 'med-note', testId: 'med-alerts', text: a.text,
       sub: `${a.title} · ${new Date(a.at).toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' })}`, actions: [{ label: 'Handled', onClick: a.clear }] })),
-    wlAbsence && { key: 'away:' + wlAbsence.id, kind: 'away', testId: 'away-ask', text: absenceLine(wlAbsence, wlRules), actions: [
-      { label: 'Fill it in', testId: 'away-fill', onClick: () => setCatchUp(n => n + 1) },
-      { label: 'Not this time', testId: 'away-no', onClick: () => onResolveAbsence?.(wlAbsence.id) }] },
+    wlAbsence && { key: 'away:' + wlAbsence.id, kind: 'away', testId: 'away-ask', text: absenceLine(wlAbsence), actions: [
+      { label: 'Log it', testId: 'away-fill', onClick: () => setCatchUp(n => n + 1) },
+      ...(wlAbsence.wasLater ? [] : [{ label: 'Later', testId: 'away-later', onClick: () => onLaterAbsence?.(wlAbsence.id) }]),   // it comes back once
+      { label: 'Dismiss', testId: 'away-no', onClick: () => onResolveAbsence?.(wlAbsence.id) }] },
     doNowUp && !timing && { key: 'do-now', kind: 'do-now', about: onDay([(doNow.item || doNow.upcoming).id]), node: doNowCard() },
     fitPast.length > 0 && { key: 'changes', kind: 'changes', node: <MoveHistory moves={fitPast} onUndo={m => undoMoves([m])} /> },
     hiddenLine,
@@ -5910,8 +5903,8 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
           emotionPrefs={wlEmotions} persistEmotionPrefs={persistWlEmotions}
           rules={wlRules} absence={wlAbsence} onResolveAbsence={onResolveAbsence} openCatchUp={catchUp}
           countWaiting={(keys) => unfinishedOn(keys).length} onReleaseDays={releaseDays}
-          media={{ sessions: appUse, plays, stops: placeStops, feels: songFeels, onRate: rateSong }} bedtime={bedtime} facts={isToday && lateFacts ? lateFacts : railFacts}
-          dateKey={viewDate} isToday={isToday} gapMoment={gapMoment} onLogFood={componentMode ? null : onLogFood} />
+          media={{ sessions: appUse, plays, stops: placeStops, feels: songFeels, onRate: rateSong }} bedtime={bedtime}
+          dateKey={viewDate} isToday={isToday} gapMoment={gapMoment} pushUndo={pushUndo} asOneUndo={asOneUndo} onLogFood={componentMode ? null : onLogFood} />
       )}
       {/* Structured-style header: big date + week strip + progress bar */}
       <WeekStrip

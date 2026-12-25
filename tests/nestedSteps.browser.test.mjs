@@ -28,6 +28,7 @@ try {
     set('recurring_tasks_v2', [{ id:'r-fixture', label:'08:00 — Morning checklist', days:[], startDate:'2026-11-01' }])
     set('recurring_meta', { 'r-fixture':{ freq:'daily', durationMins:15, subtasks:[{ id:'s-root', text:'Collect papers' }] } })
     set('step_times',{ runs:[],subs:{} })
+    set('wellness_checkins', [{ id:'ci-fixture', date:'2026-12-11', ts:new Date(2026,11,11,9).toISOString(), mood:3, emotions:[], note:'' }])
   })
   await page.reload({ waitUntil:'networkidle' })
   const row = page.locator('[data-task-row="r-fixture"]')
@@ -68,7 +69,7 @@ try {
   await page.reload({waitUntil:'networkidle'})
   await row.getByTestId('checklist-substep').filter({hasText:'Sort folders'}).waitFor()
   if (await row.getByTestId('checklist-substep').filter({hasText:/Check labels|Scan a page/}).count()) throw Error('one-off items leaked into the next occurrence')
-  // Dec 25: two things to ask, coming back after a while away being one. One is
+  // Dec 25: two things to ask, days without a check-in being one. One is
   // the line, the other waits, and neither counts as answered.
   {
     const handled = () => page.evaluate(() => JSON.parse(localStorage.getItem('bloom_presence') || '{}').handled ?? null)
@@ -76,17 +77,15 @@ try {
     if (await lines.count() !== 1 || !await page.getByTestId('offer-more').count()) throw Error('expected one line with more waiting: ' + await lines.allInnerTexts())
     if (await page.getByTestId('away-ask').count()) throw Error('looking back came before the rest')
     const away = await seeLine(page, 'away-ask')
-    if (!await away.count() || await handled()) throw Error('the time away was lost, or counted as answered')
+    if (!await away.count() || await handled()) throw Error('the check-in question was lost, or counted as answered')
     for (let i = 0; i < 6 && await page.getByTestId('offer-dismiss').count(); i++) { await page.getByTestId('offer-dismiss').first().tap(); await page.waitForTimeout(300) }
     if (!await (await seeLine(page, 'away-ask')).count() || await handled()) throw Error('dismissing another answered this one')
-    console.log('one line at a time; the time away waits and wasn’t answered for you')
+    console.log('one line at a time; the check-in question waits and wasn’t answered for you')
   }
   const reopenEditor = async () => {
     for (let i = 0; i < 4 && await page.locator('.mind-scrim').isVisible(); i++) {
       await page.locator('.mind-scrim .mind-link').last().tap()
     }
-    const absence = page.getByRole('button',{name:'Not this time',exact:true})
-    if (await absence.isVisible()) await absence.tap()
     await row.getByText('Morning checklist', {exact:true}).first().tap()
   }
   const addFromEditor = async (name) => {
