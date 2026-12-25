@@ -91,6 +91,36 @@ for (const width of [320, 390, 430]) {
     await ctx.close()
   }
 }
+console.log('\n— the blob never sits on Look back or the line —')
+// How far the blob covers what's above the timeline, in px.
+const over = (page) => page.evaluate(() => {
+  const b = document.querySelector('.rail-blob').getBoundingClientRect()
+  return [...document.querySelectorAll('.day-recall :is(button, textarea, input), .today-lines button, .today-lines p')].map(e => e.getBoundingClientRect())
+    .filter(r => r.width && r.height && Math.min(b.right, r.right) - Math.max(b.left, r.left) > 0)
+    .reduce((n, r) => Math.max(n, Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top)), 0)
+})
+await Promise.all([320, 390, 430].map(async (width) => {
+  for (const [what, h, m] of [['empty', 6, 5], ['empty', 9, 43], ['empty', 23, 30], ['stacked', 6, 10], ['stacked', 9, 43]]) {
+    const { ctx, page } = await openDay(browser, app.url, what, { width, now: new Date(2026, 11, 15, h, m) })
+    await page.waitForTimeout(2300)
+    const at = `${width}px, ${what}, ${h}:${String(m).padStart(2, '0')}`
+    ok(`${at}: clear of what’s above`, await over(page) <= 0, await over(page))
+    const look = page.locator('.day-recall-toggle'), r = await look.boundingBox()
+    ok(`${at}: Look back is big enough to tap`, r.height >= 43.5 && r.width >= 43.5, r)
+    if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${what}-${h}-${width}.png` })
+    if (what === 'empty' && h === 9) {
+      await look.tap(); await page.waitForTimeout(2300)
+      ok(`${at}: open, still clear`, await over(page) <= 0, await over(page))
+      const field = page.locator('.day-recall textarea').first(); await field.tap(); await field.fill('Walked by the river')
+      await page.setViewportSize({ width, height: 440 }); await page.waitForTimeout(2300)
+      ok(`${at}: with a keyboard up, still clear and typed`, await over(page) <= 0 && await field.inputValue() === 'Walked by the river', await over(page))
+      await page.setViewportSize({ width, height: 844 }); await page.waitForTimeout(300)
+      if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/open-${width}.png` })
+      ok(`${at}: the blob isn’t over the “No schedule yet” words`, await page.evaluate(() => { const b = document.querySelector('.rail-blob').getBoundingClientRect(), n = [...document.querySelectorAll('button')].find(e => e.innerText === 'Add a task'); const g = document.createRange(); g.selectNodeContents(n.parentElement); return [...g.getClientRects()].every(r => r.left >= b.right || r.top >= b.bottom || r.bottom <= b.top) }))
+    }
+    await ctx.close()
+  }
+}))
 console.log('\n— the morning greeting, from its notification —')
 {
   const { ctx, page } = await openDay(browser, app.url, 'stacked', { query: '?morning=1' })

@@ -1,5 +1,5 @@
 .day-recall { margin: 0 0 10px; font-size: 13px; color: var(--text); }
-.day-recall-toggle, .recall-link { border: 0; background: none; color: var(--teal); font: inherit; font-weight: 700; padding: 8px 4px; cursor: pointer; }
+.day-recall-toggle, .recall-link { border: 0; background: none; color: var(--teal); font: inherit; font-weight: 700; padding: 8px 4px; cursor: pointer; min-height: 44px; }
 .day-recall-toggle span { margin-inline-start: 4px; }
 .day-recall-body { padding: 12px 14px; border: 1px solid var(--border); border-radius: 15px; background: var(--white, #fff); }
 .recall-note-title { display: block; font-weight: 700; margin: 0 0 6px; }

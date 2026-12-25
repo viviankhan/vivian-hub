@@ -3978,7 +3978,8 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
   const offWorkStart = offWorkStartPick ?? leftWorkMins ?? Math.ceil(now / 5) * 5
   const [offWorkSkip, setOffWorkSkip] = useState(() => new Set())   // unchecked in the card
   const toggleOffWorkPick = (id) => setOffWorkSkip(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n })
-  const hideOffWork = () => { const v = String(Math.floor(now)); setOffWorkHiddenAt(v); try { localStorage.setItem(OFF_WORK_HIDE, v) } catch {} }
+  // “Not yet” comes back in half an hour. “Not now” is for the rest of the day.
+  const hideOffWork = (forToday) => { const v = forToday === true ? '1' : String(Math.floor(now)); setOffWorkHiddenAt(v); try { localStorage.setItem(OFF_WORK_HIDE, v) } catch {} }
   // Getting home comes first: the bus (or any commute) leads the line.
   const isCommuteRow = (t) => /\b(bus|commute|drive home|train|subway|ride home)\b/i.test(String(t.title || t.label || ''))
   const offWorkLine = (keep) => lineUpFrom(offWorkStart, [...keep.filter(isCommuteRow).map(t => ({ ...t, _mins: -1 })), ...keep.filter(t => !isCommuteRow(t))])
@@ -3997,7 +3998,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
   // you'll be home until you need to be asleep for tomorrow's first thing,
   // with the sleep your own records show your fine days came after
   // (lib/eveningPlan.js). Items that don't fit start unticked. Nothing moves
-  // until you tap Start my evening.
+  // until you tap Use these times.
   const BUS_ASKED = 'bloom_bus_evening_' + dateKey
   const [busAsked, setBusAsked] = useState(() => { try { return localStorage.getItem(BUS_ASKED) === '1' } catch { return false } })
   const markBusAsked = (on) => { setBusAsked(on); try { if (on) localStorage.setItem(BUS_ASKED, '1'); else localStorage.removeItem(BUS_ASKED) } catch {} }
@@ -5743,7 +5744,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
         ))}
       </div>
       <div className="work-off-actions">
-        <button type="button" data-testid="bus-evening-start" onClick={startBusEvening} className="line-main">Start my evening</button>
+        <button type="button" data-testid="bus-evening-start" onClick={startBusEvening} className="line-main">Use these times</button>
         <button type="button" data-testid="bus-evening-not-now" onClick={() => markBusAsked(true)}>Not now</button>
       </div>
       <div style={{ fontSize:11, color:'var(--muted)', marginTop:7, lineHeight:1.4 }}>Unticked one-off tasks wait in Saved tasks.</div>
@@ -5756,7 +5757,9 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
     const keep = offWorkItems.filter(t => !offWorkSkip.has(t.id))
     const at = new Map(offWorkLine(keep).placed.map(p => [p.id, p.start])), nameOf = lineName
     const from = `Here’s your evening from ${fmtTimeLabel(offWorkStart)}.`
-    return { key: 'off-work', kind: 'evening', testId: 'off-work', text: leftSeen ? from : 'Left work?', sub: leftSeen ? '' : from, body: <>
+    const ask = `${homeSince != null ? 'You’re home.' : 'It looks like you’ve finished work.'} Review your evening from ${fmtTimeLabel(offWorkStart)}?`
+    return { key: 'off-work', kind: 'evening', testId: 'off-work', text: leftSeen ? ask : 'Left work?', sub: leftSeen ? '' : from,
+      ...(leftSeen ? { review: 'Review evening', onNo: () => hideOffWork(true) } : {}), body: (close) => <>
       <div className="offer-sub">Untick anything you won’t do tonight.</div>
       <div>
         {offWorkItems.map(t => {
@@ -5782,8 +5785,9 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
         ))}
       </div>
       <div className="work-off-actions">
-        <button type="button" data-testid="off-work-start" onClick={startAfterWork} className="line-main">{leftSeen ? 'Start my evening' : 'Yes, I’ve left'}</button>
-        <button type="button" data-testid="off-work-not-yet" onClick={hideOffWork}>{leftSeen ? 'Not now' : 'Not yet'}</button>
+        <button type="button" data-testid="off-work-start" onClick={startAfterWork} className="line-main">{leftSeen ? 'Use these times' : 'Yes, I’ve left'}</button>
+        {leftSeen ? <button type="button" data-testid="off-work-cancel" onClick={close}>Cancel</button>
+          : <button type="button" data-testid="off-work-not-yet" onClick={hideOffWork}>Not yet</button>}
       </div>
       <div style={{ fontSize:11, color:'var(--muted)', marginTop:7, lineHeight:1.4 }}>Unticked one-off tasks wait in Saved tasks.</div>
     </> }
@@ -5920,11 +5924,14 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
             onTomorrow={isToday && updateCommitment ? moveToTomorrow : null} />
         </div>
       )}
-      <div className={hasAnytime ? 'today-split-main' : undefined}>
+      {/* data-timeline-top: where the rail beside it starts, so the blob never
+          sits on what's above. An empty day keeps room for it too. */}
+      <div className={hasAnytime ? 'today-split-main' : undefined} data-timeline-top=""
+        style={showRail ? { marginTop: 22, ...(renderTimed.length===0 && blockSegments.length===0 ? { minHeight: 300 } : {}) } : undefined}>
       {/* Timeline */}
       {renderTimed.length===0 && blockSegments.length===0 ? (
         hasAnytime ? null : (
-        <div style={{textAlign:'center',padding:'40px 20px',color:'var(--muted)',fontSize:13}}>
+        <div style={{textAlign:'center',padding: showRail ? '40px 20px 40px 64px' : '40px 20px',color:'var(--muted)',fontSize:13}}>
           No schedule yet.{' '}
           <button onClick={()=>setAddingTask(true)} style={{color:'var(--teal)',background:'none',border:'none',cursor:'pointer',fontSize:13,fontFamily:'DM Sans,sans-serif',textDecoration:'underline'}}>Add a task</button>
           {' '}or set up recurring tasks in the Recurring tab.

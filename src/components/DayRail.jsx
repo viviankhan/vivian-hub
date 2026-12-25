@@ -283,8 +283,11 @@ export default function DayRail({
       }
       setNodFrac(nodAt ? Math.max(0, Math.min(1, nodAt.frac)) : null)
       // Pin the rail's ends to the waking-day window so moments outside the
-      // scheduled range still land sensibly.
-      anchors.push({ min: DAY_START * 60, frac: 0 }, { min: DAY_END * 60, frac: 1 })
+      // scheduled range still land sensibly. It starts where the timeline does:
+      // above that are Look back and Bloom's line, which nothing here may cover.
+      const topEl = document.querySelector('[data-timeline-top]')
+      const first = topEl ? Math.min(at(topEl.getBoundingClientRect().top + BLOB_R + 4), ...anchors.map(a => a.frac)) : 0
+      anchors.push({ min: DAY_START * 60, frac: Math.max(0, first) }, { min: DAY_END * 60, frac: 1 })
       anchors.sort((a, b) => a.min - b.min)
       // Keep it monotonic: two tasks can share a start time (or a short task can
       // be drawn below a longer one that ends later), which would otherwise make

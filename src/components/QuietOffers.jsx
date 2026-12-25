@@ -10,22 +10,36 @@
 //   lines: ranked, each one of
 //     { key, kind, text, sub, testId, actions: [{ label, onClick, testId }] }
 //     { key, kind, text, sub, testId, body }   tap it and the rest opens under it
+//     { …, body, review, onNo }   the same, but a question: `review` opens it to look at, Not now puts it away
 //     { key, kind, node }                      it draws itself
 //   `topic` joins two that are one conversation (Work today: the question, and what it settled).
 import { useRef, useState } from 'react'
 import { URGENT } from '../lib/oneLine.js'
 
 // A line that opens in place.
-export function FoldLine({ text, sub, testId, kind, body, open, onToggle }) {
+export function FoldLine({ text, sub, testId, kind, body, review, onNo, open, onToggle }) {
   const [mine, setMine] = useState(false)
   const shown = open ?? mine
+  const toggle = onToggle || (() => setMine(v => !v))
+  // A body with its own Cancel folds the line back up.
+  const inside = shown && <div className="line-body">{typeof body === 'function' ? body(toggle) : body}</div>
+  if (review) return (
+    <section className="work-off" data-testid={testId} data-offer={kind}>
+      <p>{text}</p>
+      {sub && <p className="offer-sub">{sub}</p>}
+      {inside || <div className="work-off-actions">
+        <button type="button" data-testid="offer-open" aria-expanded={false} onClick={toggle}>{review}</button>
+        <button type="button" data-testid="offer-no" onClick={onNo}>Not now</button>
+      </div>}
+    </section>
+  )
   return (
     <section className="work-off" data-testid={testId} data-offer={kind}>
-      <button type="button" className="line-fold" data-testid="offer-open" aria-expanded={shown} onClick={onToggle || (() => setMine(v => !v))}>
+      <button type="button" className="line-fold" data-testid="offer-open" aria-expanded={shown} onClick={toggle}>
         <span><strong>{text}</strong>{sub && <span className="offer-sub">{sub}</span>}</span>
         <span className="line-fold-mark" aria-hidden="true">›</span>
       </button>
-      {shown && <div className="line-body">{body}</div>}
+      {inside}
     </section>
   )
 }
