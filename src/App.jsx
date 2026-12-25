@@ -1244,13 +1244,28 @@ export default function App() {
   // for a while becomes an arrival (lib/placeStamps.js), so this has to tick.
   const [stopsNow, setStopsNow] = useState(() => Date.now())
   useEffect(() => { const id = setInterval(() => setStopsNow(Date.now()), 5 * 60000); return () => clearInterval(id) }, [])
-  const placeStops = useMemo(() => {
+  const stopPlaces = useMemo(() => {
     const taskPlaces = [
       ...Object.values(commitmentMeta || {}).map(m => m && m.location),
       ...recurringTaskRows.map(r => recurringMeta[r.id]?.location),
     ].filter(l => l && l.name && Number.isFinite(l.lat) && Number.isFinite(l.lng))
-    return checkinStops(placeEvents, [...placeList, ...taskPlaces], { now: stopsNow })
-  }, [placeEvents, placeList, commitmentMeta, recurringTaskRows, recurringMeta, stopsNow])
+    return [...placeList, ...taskPlaces]
+  }, [placeList, commitmentMeta, recurringTaskRows, recurringMeta])
+  const placeStops = useMemo(() => checkinStops(placeEvents, stopPlaces, { now: stopsNow }), [placeEvents, stopPlaces, stopsNow])
+  // The map on Insights covers 28 days, and everything else here reads two
+  // weeks. The check-ins from before that are read when Insights opens.
+  const [olderPings, setOlderPings] = useState(null)
+  useEffect(() => {
+    if (tab !== 'informatics' || olderPings?.length || !placeEventsRead) return
+    let alive = true
+    fetchPlaceEvents(28, 13).then(rows => { if (alive) setOlderPings(rows) }).catch(() => {})
+    return () => { alive = false }
+  }, [tab, placeEventsRead])   // eslint-disable-line react-hooks/exhaustive-deps
+  const mapStops = useMemo(() => {
+    if (!olderPings?.length) return placeStops
+    const first = placeEvents.length ? Date.parse(placeEvents[0].at) : Infinity
+    return checkinStops([...olderPings.filter(e => Date.parse(e.at) < first), ...placeEvents], stopPlaces, { now: stopsNow })
+  }, [olderPings, placeEvents, placeStops, stopPlaces, stopsNow])
   // Time in Bloom itself, which Bloom notes on its own (lib/bloomUse.js).
   const [bloomUse, setBloomUse] = useState(() => bloomUseNow())
   useEffect(() => {
@@ -3718,7 +3733,7 @@ export default function App() {
           emotionPrefs={wlEmotions} persistEmotionPrefs={persistWlEmotions}
           rules={wlRules} persistRules={persistWlRules}
           log={log} onOpenInsights={() => setTab('informatics')} /></ScreenGuard>}
-        {tab==='informatics' && <ScreenGuard name="informatics"><Informatics key={insightsNonce} stateCard={mindWatch.card} patternAnswers={mindWatch.patternAnswers} openTaskDate={(date, taskId) => { setTodayJump({ date, taskId, nonce: Date.now() }); setTab('today') }} scheduledOn={scheduledOn} placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }} commitments={commitmentsView} recurringTasks={recurringTasksEnriched} completions={completions} log={log} categories={categories} timeLogs={timeLogs} addTimeLog={addTimeLog} deleteTimeLog={deleteTimeLog} wlCheckins={wlCheckins} wlEffects={wlEffects} wlEpisodes={wlEpisodes} placeStops={placeStops} appUse={appUse} webRows={mindWatch.webRows} plays={mindWatch.plays} genres={mindWatch.genres} nights={mindWatch.nights} songFeels={mindWatch.songFeels} feelChoices={mindWatch.songPrefs?.choices || []} /></ScreenGuard>}
+        {tab==='informatics' && <ScreenGuard name="informatics"><Informatics key={insightsNonce} stateCard={mindWatch.card} patternAnswers={mindWatch.patternAnswers} openTaskDate={(date, taskId) => { setTodayJump({ date, taskId, nonce: Date.now() }); setTab('today') }} scheduledOn={scheduledOn} placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }} commitments={commitmentsView} recurringTasks={recurringTasksEnriched} completions={completions} log={log} categories={categories} timeLogs={timeLogs} addTimeLog={addTimeLog} deleteTimeLog={deleteTimeLog} wlCheckins={wlCheckins} wlEffects={wlEffects} wlEpisodes={wlEpisodes} placeStops={placeStops} mapStops={mapStops} appUse={appUse} webRows={mindWatch.webRows} plays={mindWatch.plays} genres={mindWatch.genres} nights={mindWatch.nights} songFeels={mindWatch.songFeels} feelChoices={mindWatch.songPrefs?.choices || []} /></ScreenGuard>}
         {tab==='records' && <ScreenGuard name="records"><Insights
           folders={trackerFolders} people={trackerPeople} entries={trackerEntries}
           addFolder={addTrackerFolder} updateFolder={updateTrackerFolder} deleteFolder={deleteTrackerFolder}

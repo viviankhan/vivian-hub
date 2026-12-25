@@ -38,4 +38,28 @@ assert.deepEqual([l.with.length, l.without.length, l.without.filter(x => x.odd).
 const rest = layout(resting(), 390), bare = layout(organism({ table: table.map(r => ({ date: r.date })) }), 390)
 assert.deepEqual(rest.lobes.map(l => [l.id, l.c, l.recorded]), bare.lobes.map(l => [l.id, l.c, null]))
 assert.ok(rest.lobes.every(l => !l.dots.length && !l.edge.length && !l.fill) && !rest.strands.length)
+// ── Places: a day counts when the phone checked in on it ──────
+{
+  const { checkinStops } = await import('../src/lib/placeStamps.js')
+  const home = { name:'Home', lat:44.02, lng:-92.46, radius:100 }, work = { name:'Work', lat:44.05, lng:-92.49, radius:100 }, far = { lat:44.0912345, lng:-92.5212345 }
+  const last = table.slice(-SPAN).map(r => r.date), now = new Date(2026, 11, 20, 23, 30).getTime()
+  const ping = (d, h, at, m = 0) => ({ kind:'ping', lat:at.lat, lng:at.lng, at:new Date(`${d}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`).toISOString() })
+  const places = (events) => organism({ table, stops:checkinStops(events, [home, work], { now }) }).areas.find(a => a.id === 'people')
+  const gaps = (a) => a.cells.filter(c => c.level == null).map(c => c.date), hours = Array.from({ length:24 }, (_, h) => h), weekend = (d) => [0, 6].includes(new Date(d + 'T12:00:00').getDay())
+  assert.equal(places(last.flatMap(d => hours.map(h => ping(d, h, home)))).recorded, 28, '28 days at home, an hour apart')
+  assert.deepEqual(gaps(places(last.flatMap(d => hours.map(h => ping(d, h, !weekend(d) && h > 8 && h < 17 ? work : home))))), [], 'work in the week, home at weekends')
+  // Three days with nothing from the phone, inside what reads as one long stay.
+  const quiet = [last[9], last[10], last[11]]
+  assert.deepEqual(gaps(places(last.filter(d => !quiet.includes(d)).flatMap(d => hours.map(h => ping(d, h, home))))), quiet, 'days with no check-in stay empty')
+  assert.deepEqual(gaps(places([ping(last[0], 9, home)])), last.slice(1), 'one check-in and then silence is one day, however long it stays open')
+  assert.deepEqual(gaps(places([ping(last[0], 9, home), ping(last[27], 9, work)])), last.slice(1, 27), 'and so is a long stay that something ended')
+  assert.deepEqual(gaps(places([ping(last[3], 23, home, 50), ping(last[4], 0, home, 10)])), last.filter((_, i) => i !== 3 && i !== 4), 'past midnight counts on both days, by the local clock')
+  // Somewhere with no name counts, once a day, and its position goes nowhere.
+  const org = organism({ table, stops:checkinStops(last.flatMap(d => [ping(d, 12, far), ping(d, 15, far)]), [home], { now }) })
+  assert.equal(org.areas.find(a => a.id === 'people').recorded, 28, 'an unnamed place is still a record')
+  assert.ok(!/44\.09|92\.52/.test(JSON.stringify([org, layout(org, 358)])), 'without its position')
+  // Stops that don't say which days they were heard from: a night is both its days, a longer one only its first.
+  const stop = (a, b, name = 'Home') => organism({ table, stops:[{ name, start:new Date(a).getTime(), end:b && new Date(b).getTime() }] }).areas.find(x => x.id === 'people').recorded
+  assert.deepEqual([stop('2026-12-10T22:00', '2026-12-11T06:00'), stop('2026-12-10T22:00', '2026-12-11T00:00'), stop('2026-12-05T22:00', '2026-12-11T06:00'), stop('2026-12-05T22:00', null)], [2, 1, 1, 1])
+}
 console.log('The living map: gaps, lines, layout and pictures all passed')

@@ -34,6 +34,7 @@ const days = (list, mood, gym, more = () => ({})) => ({
 const start = async ([width, height], data, opts = {}) => {
   const p = await (await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block', deviceScaleFactor: 2, hasTouch: true, reducedMotion: 'reduce', ...opts })).newPage()
   p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (/portrait could not/.test(m.text())) errors.push(m.text()) })
+  await p.route(u => u.hostname !== '127.0.0.1', r => r.abort())
   await p.clock.install({ time: new Date(2026, 11, 20, 15) })
   await p.goto(HOME, { waitUntil: 'networkidle' })
   await p.evaluate(d => { for (const [k, v] of Object.entries(d)) localStorage.setItem('vivian_' + k, JSON.stringify(v)) }, data)

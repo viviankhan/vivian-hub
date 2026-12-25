@@ -51,7 +51,10 @@ export function placeForCheckin(pt, places) {
 const spotKey = (p) => `${(p.name || '').trim().toLowerCase()}@${p.lat.toFixed(4)},${p.lng.toFixed(4)}`
 
 // Check-ins → the stops of your days, oldest first:
-//   [{ key, name, lat, lng, start, end }]   (end null = you're still there)
+//   [{ key, name, lat, lng, start, end, days }]   (end null = you're still there)
+// `days` are the local dates the phone checked in on during the stop. A long stop
+// can have days with no check-in at all: those aren't in it, because nothing
+// recorded says where you were.
 // Every automation checks in as you come and go, so you were at a stop from
 // its first check-in until the next check-in somewhere else. A check-in
 // outside every place you've named is its own stop with no name (on the bus,
@@ -99,6 +102,7 @@ export function checkinStops(events, places, { now = Date.now() } = {}) {
   const stops = []
   const seen = (st, p) => {
     st.lastAt = p.at; st.pLat = p.lat; st.pLng = p.lng
+    ;(st.days ||= new Set()).add(localDay(p.at))
     // The path, thinned: a point each time you're 150 m on from the last kept.
     if (!st.key) {
       const t = st.track || (st.track = [])
@@ -189,6 +193,8 @@ export function checkinStops(events, places, { now = Date.now() } = {}) {
   const open = stops[stops.length - 1]
   if (open && open.trip && !open.key && open.end == null && now - open.lastAt > TRIP_FRESH_MS) settle(open)
   for (const st of stops) {
+    // A stop starts at a check-in, and one that ended isn't credited with a later one.
+    st.days = [...new Set([localDay(st.start), ...(st.days || [])])].filter(k => st.end == null || k <= localDay(st.end)).sort()
     if (st.trip) { st.seenAt = st.lastAt; if (st.end == null) { st.lat = st.pLat; st.lng = st.pLng } st.speed = Math.round((st.speed || 0) * 10) / 10; st.moved = Math.round(st.moved || 0) }
     if (!st.trip) { delete st.track; delete st.from }
     delete st.lastAt; delete st.pLat; delete st.pLng; delete st.aLat; delete st.aLng; delete st.aAt

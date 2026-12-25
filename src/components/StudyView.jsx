@@ -46,7 +46,7 @@ const nice = (key) => new Date(key + 'T12:00:00').toLocaleDateString('en-US', { 
 const short = (key) => new Date(key + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const LEVEL = { 1: 'The rhythm of your days', 2: 'How your days differ', 3: 'What tends to follow', 4: 'What shows up alongside your mood' }
 
-export default function StudyView({ sessions = [], checkins = [], placeStops = [], recurringTasks = [], webRows = [], episodes = [], effects = [], plays = [], genres = {}, songFeels = [], feelChoices = [], entries = [], areas = {}, nights = [], start = null, onOpened, time = null }) {
+export default function StudyView({ sessions = [], checkins = [], placeStops = [], mapStops = placeStops, recurringTasks = [], webRows = [], episodes = [], effects = [], plays = [], genres = {}, songFeels = [], feelChoices = [], entries = [], areas = {}, nights = [], start = null, onOpened, time = null }) {
   const today = dayKey(Date.now())
   const [blob, setBlob] = useState(null)
   const saved = useRef(false)
@@ -123,7 +123,7 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
   }, [portrait])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const feed = blob?.feedback || null
-  const org = useMemo(() => (portrait ? organism({ table: portrait.table, symptomDays: portrait.strata.rows.flatMap(r => r.dates), stops: placeStops, genres, theories: portrait.theories, hidden: id => putAway(feed || {}, id) }) : null), [portrait, placeStops, genres, feed])
+  const org = useMemo(() => (portrait ? organism({ table: portrait.table, symptomDays: portrait.strata.rows.flatMap(r => r.dates), stops: mapStops, genres, theories: portrait.theories, hidden: id => putAway(feed || {}, id) }) : null), [portrait, mapStops, genres, feed])
   const spot = (id) => (id === 'study' ? 'lv-you' : 'lv-part-' + id)   // where a link from elsewhere in Bloom lands
   const [openParts, setOpenParts] = useState(() => new Set(start ? [start] : []))
   const [more, setMore] = useState(false)

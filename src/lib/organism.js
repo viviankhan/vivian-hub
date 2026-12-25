@@ -32,6 +32,12 @@ export function areaOf(key) {
 
 const has = (v) => v != null && Number.isFinite(v)
 const n = (list) => list.filter(Boolean).length
+const localDay = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+// The days a stop is a record of: the ones the phone checked in on (`days`,
+// lib/placeStamps.js). One that doesn't say counts on the day it began, and on
+// the day it ended when that's under 20 hours later, like a night. The days in
+// between a longer one are not known.
+const daysAt = (s) => s.days || [...new Set([localDay(s.start), ...(Number.isFinite(s.end) && s.end > s.start && s.end - s.start < 20 * 3600000 ? [localDay(s.end - 1)] : [])])]
 // How much was recorded in each part of life on one day. 0 is nothing.
 function amounts(row, { symptoms, stops, genres }) {
   const by = genres?.[row.date]?.by || {}
@@ -53,10 +59,10 @@ export const resting = () => ({ days: [], any: 0, links: [], areas: AREAS.filter
 export function organism({ table = [], symptomDays = [], stops = [], genres = {}, theories = [], hidden = () => false } = {}) {
   const last = table.slice(-SPAN), places = new Map()
   for (const s of stops || []) {
-    if (!s?.name || !Number.isFinite(s.start)) continue
-    const d = new Date(s.start), k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-    if (!places.has(k)) places.set(k, new Set())
-    places.get(k).add(s.name)
+    if (!s || !Number.isFinite(s.start)) continue
+    // A place you haven't named (or the way somewhere) counts once a day, as
+    // somewhere. Its position is never passed on.
+    for (const k of daysAt(s)) places.set(k, (places.get(k) || new Set()).add(s.name || ''))
   }
   const ctx = { symptoms: new Set(symptomDays), stops: places, genres }
   const now = last.map(r => amounts(r, ctx))

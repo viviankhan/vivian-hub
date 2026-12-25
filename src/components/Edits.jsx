@@ -7,7 +7,7 @@ const EDIT_LOG = [
     date: '2026-12-25',
     summary: 'Your profile works out how you’d like to see it',
     changes: [
-      'Insights says so when a pattern hasn’t been true in the last 28 days.',
+      'Insights says so when a pattern hasn’t been true in the last 28 days, and its map counts every day your phone checked in from a place.',
       'Every long page and list now has the same small button on the right. Scroll up and it takes you to the top, then it takes you back to where you were. Each page also stays where you left it.',
       'Log food is one short sheet. Type what you had, or tap the camera for a photo, then Save. Bloom fills in the meal and time; tap them to change them. Everything else is under More.',
       'Tap the empty space above Log food to close it. Nothing is saved until you tap Save, and what you’d started is there next time. Save has Undo.',
