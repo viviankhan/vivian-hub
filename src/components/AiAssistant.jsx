@@ -11,9 +11,9 @@
 // request is read in the background, and its suggestions wait in the queue to
 // be edited, accepted, or deleted whenever you come back to them.
 import { useEffect, useRef, useState } from 'react'
-import { aiScheduleAvailable, runAssistantJob, MAX_ASSISTANT_IMAGES, REPEAT_FREQS, describeRepeat, normalizeRepeat } from '../lib/parseEvent.js'
+import { aiScheduleAvailable, runAssistantJob, readPart, MAX_ASSISTANT_IMAGES, REPEAT_FREQS, describeRepeat, normalizeRepeat } from '../lib/parseEvent.js'
 import { compressImage, dataUrlToBase64 } from '../lib/trackers.js'
-import { readDocument, docsToSend, docKind, DOC_ACCEPT, MAX_ASSISTANT_DOCS, MAX_SCAN_PICTURES } from '../lib/docText.js'
+import { readDocument, readLong, docsToSend, docKind, DOC_ACCEPT, MAX_ASSISTANT_DOCS, MAX_SCAN_PICTURES } from '../lib/docText.js'
 import { defaultLeadsLabel } from '../lib/notifications.js'
 import { needsMeetingVenue, normalizePlan } from '../lib/assistantDetails.js'
 import { pushDeviceId } from '../lib/push.js'
@@ -384,9 +384,14 @@ export function useAssistantQueue() {
 // base64 the AI needs is cut from them right before sending. It goes to the
 // server as a job, so the reading carries on if the app is closed; `job.save`
 // keeps the job's id on the queued item so reopening collects that answer.
-export function runQueued(item, { categories = [], tasks = [] } = {}, { save } = {}) {
+// A long file is read in parts first, while the app is open; what's been read is kept.
+export async function runQueued(item, { categories = [], tasks = [] } = {}, { save, keep, tell } = {}) {
   const device = pushDeviceId()
-  const { documents, pictures } = docsToSend(item.docs, (item.photos || []).length)
+  const docs = item.jobId ? item.docs : await readLong(item.docs || [], {
+    ask: (part, name, which) => readPart(part, name, which, item.command),
+    keep, tell: (done, all) => tell?.(`${done} of ${all} parts`),
+  })
+  const { documents, pictures } = docsToSend(docs, (item.photos || []).length)
   return runAssistantJob(item.command.trim(), {
     categories, tasks, today: item.today, askedAt: item.createdAt,
     images: [...(item.photos || []), ...pictures.map(url => ({ url }))].map(p => ({ data: dataUrlToBase64(p.url), mimeType: p.mimeType || 'image/jpeg' })).filter(p => p.data),
@@ -514,7 +519,7 @@ function QueueItem({ item, categories, titleOf, onAccept, onAsk }) {
 
   const setActions = (next) => updatePlan(item.id, { ...plan, actions: next })
   const statusPill = working
-    ? { text: item.status === STATUS.RUNNING ? 'Reading…' : 'Waiting…', bg:'#EEF4FA', fg:'#2D5B78' }
+    ? { text: item.status === STATUS.RUNNING ? (item.progress ? `Read ${item.progress}` : 'Reading…') : 'Waiting…', bg:'#EEF4FA', fg:'#2D5B78' }
     : item.status === STATUS.ERROR ? { text:'Couldn’t read', bg:'#FEF3F2', fg:'#B42318' }
     : { text: `${actions.length} suggestion${actions.length === 1 ? '' : 's'}`, bg:'rgba(62,156,134,.14)', fg:'var(--forest)' }
 
@@ -601,6 +606,7 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
   const [loadingPhotos, setLoadingPhotos] = useState(0)
   const [docs, setDocs]       = useState([])     // { id, name, kind, data?, mimeType?, text?, truncated? }
   const [loadingDocs, setLoadingDocs] = useState(0)
+  const [onPage, setOnPage] = useState('')       // how far into a long file it is
   // A "how long was I at…" question is answered right here, from the visit log
   // on this device — never queued, never sent to the AI.
   const [answer, setAnswer]   = useState(null)   // { q, text, note?, needsTracking? }
@@ -660,7 +666,7 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
     let room = MAX_SCAN_PICTURES - docs.reduce((n, d) => n + (d.scans || []).length, 0)
     for (const file of take) {
       try {
-        const d = await readDocument(file, { room })
+        const d = await readDocument(file, { room, onPage: (n, all) => setOnPage(all > 10 ? ` Page ${n} of ${all}` : '') })
         room -= (d.scans || []).length
         setDocs(prev => prev.length >= MAX_ASSISTANT_DOCS ? prev
           : [...prev, { ...d, id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}` }])
@@ -944,7 +950,7 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
               </button>
               <span style={{ fontSize:11.5, color:'var(--muted)' }}>
                 {loadingDocs > 0
-                  ? 'Reading the file…'
+                  ? `Reading the file…${onPage}`
                   : loadingPhotos > 0
                   ? 'Preparing photo…'
                   : (photos.length || docs.length)

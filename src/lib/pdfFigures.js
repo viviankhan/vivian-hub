@@ -107,7 +107,7 @@ export async function hasPicture(page) {
 // into a top and a bottom half, because small print on a whole page gets
 // misread. The halves overlap so no line is cut through. Nothing for a blank one.
 export async function pagePictures(doc, pageNo) {
-  const page = await renderPage(doc, pageNo)
+  const page = await renderPage(doc, pageNo, 1300)
   const small = document.createElement('canvas')
   small.width = small.height = 100
   const ctx = small.getContext('2d')
@@ -118,7 +118,7 @@ export async function pagePictures(doc, pageNo) {
   const cuts = high - low < 6 ? []
     : page.height <= page.width ? [['', [0, 0, 1000, 1000]]]
     : [['top', [0, 0, 540, 1000]], ['bottom', [460, 0, 1000, 1000]]]
-  const out = cuts.map(([part, box]) => ({ part, url: cropCanvas(page, box, 0).toDataURL('image/jpeg', 0.8) }))
+  const out = cuts.map(([part, box]) => ({ part, url: cropCanvas(page, box, 0).toDataURL('image/jpeg', 0.5) }))
   // Phones allow only so much canvas at once, so give this page's back.
   page.width = page.height = 0
   pageCache.get(doc)?.clear()

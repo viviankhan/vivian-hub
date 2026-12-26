@@ -139,6 +139,27 @@ function typedDay(words: string, said: Record<string, string>, guess: string): s
   return [0, -1, 1, -2, 2, -3, 3].map(k => addDays(guess, k)).find(d => DAY_WORDS[weekday(d)] === named[0]) || ''
 }
 
+// A long file is read a few pages at a time. This reads one part and copies out
+// what a planner needs, so the plan is then made from all of those notes at once.
+async function readPart(which: string, command: string, doc: { name: string; text: string } | undefined, images: Picture[]): Promise<Response> {
+  const prompt = `This is ${which} of a longer file${doc ? ` called "${doc.name}"` : ''}. Someone else will plan from your notes and will never see the file, so copy out everything here that belongs on a planner:
+- every item with a date, a weekday, a week number or a deadline: what it is, its exact date and time, place or link, how long, weight or points, and what to bring or hand in
+- what the whole file is about, when it says: the course or event name and code, the year or term, first and last day, and the days, time and room it regularly meets
+- holidays and days with no class
+${command ? `- anything else the person needs for what they asked: "${command.slice(0, 2000)}"\n` : ''}Copy dates, times, names, buildings and rooms letter by letter, exactly as printed, even when a more common name looks close. Never add a date, time or year that isn't printed. In a table, keep each row's cells together in one note. Leave out everything else. Nothing for a planner here means an empty list.
+${images.length ? 'The pictures are the pages in order, named below. The two halves of a page overlap a little: note a line once.\n' : ''}${doc ? `<<<\n${doc.text}\n>>>\n` : ''}Respond with ONLY this JSON: {"notes": ["p. 12: Quiz 1, Wed Jan 20", ...]}, each starting with its page when you know it.`
+  const { text, cut, status } = await askAi(prompt, images, { temperature: 0.1, maxTokens: 6000, ms: AI_MS })
+  if (status === 429) return json({ error: 'Today’s free AI allowance is used up, or it’s busy. Try again in a minute; the allowance is back at midnight UTC.' }, 503)
+  if (status !== 200 || !text) return json({ error: 'Part of that file couldn’t be read just now. Tap Try again; it carries on from where it stopped.' }, 502)
+  let notes: string[] | null = null
+  try { notes = JSON.parse(text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '')).notes } catch {
+    // Cut short: keep the notes that are whole.
+    if (cut) notes = [...text.slice(text.indexOf('[')).matchAll(/"((?:[^"\\]|\\.)*)"\s*,/g)].map(m => m[1])
+  }
+  if (!Array.isArray(notes)) return json({ error: 'Part of that file couldn’t be read just now. Tap Try again; it carries on from where it stopped.' }, 502)
+  return json({ notes: notes.map(n => String(n).trim().slice(0, 600)).filter(Boolean).slice(0, 200) })
+}
+
 // Reads one request and answers with the plan. Called directly for the app's
 // direct request, and from a background job (see runJob below).
 async function plan(req: Request): Promise<Response> {
@@ -152,15 +173,16 @@ async function plan(req: Request): Promise<Response> {
   const who = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: ANON, Authorization: req.headers.get('authorization') || '' } })
   if (!who.ok) return json({ error: 'Sign in first.' }, 401)
   const caller = await who.json().catch(() => null)
-  if (!(await underQuota(caller?.id, 'assistant', dailyLimit('AI_DAILY_ASSISTANT', 30)))) return quotaError('the assistant')
-
   let body: {
+    read?: string
     command?: string; text?: string; today?: string; nowTime?: string
     categories?: { id: string; label: string }[]; tasks?: Task[]
     images?: (string | { data?: string; mimeType?: string })[]
     documents?: { name?: string; mimeType?: string; data?: string; text?: string }[]
   }
   try { body = await req.json() } catch { return json({ error: 'Bad JSON body' }, 400) }
+  // Part of a long file counts apart from requests: one file can be twenty parts.
+  if (!(await underQuota(caller?.id, body.read ? 'assistant_parts' : 'assistant', body.read ? dailyLimit('AI_DAILY_PARTS', 120) : dailyLimit('AI_DAILY_ASSISTANT', 30)))) return quotaError('the assistant')
 
   // `command` is the field; `text` is accepted for backward-compat.
   const command = (body.command || body.text || '').trim()
@@ -193,6 +215,8 @@ async function plan(req: Request): Promise<Response> {
   if (!command && !images.length && !docs.length) return json({ error: 'Nothing to do — type an instruction, paste an event, or add a photo or document.' }, 400)
   const imageBytes = images.reduce((n, im) => n + im.data.length, 0)
   if (imageBytes > MAX_IMAGE_BYTES) return json({ error: 'Those photos are too large — try fewer, or smaller ones.' }, 413)
+
+  if (body.read) return await readPart(String(body.read).slice(0, 80), command, docs[0], images)
 
   const today = (body.today || new Date().toISOString().slice(0, 10)).slice(0, 10)
   // The clock time it was asked. Between midnight and 5 AM people still mean
