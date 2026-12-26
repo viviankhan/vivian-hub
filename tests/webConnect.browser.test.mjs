@@ -98,7 +98,7 @@ try {
   ;({ ctx, page, box } = await open(IPHONE, { width: 390, height: 844 }))
   const rows = await page.getByTestId('web-device').allInnerTexts()
   ok('each device is listed once, with when it was last seen', rows.length === 3 && /Laptop[^]*Seen in the last hour/.test(rows[0]) && /Unnamed device/.test(rows[1]) && /iPhone[^]*[A-Z][a-z]{2} \d/.test(rows[2]), JSON.stringify(rows))
-  ok('and the quiet one shows at the top', /iPhone is quiet/.test(await page.getByTestId('conn-web-status').innerText()))
+  ok('and the quiet one shows at the top', /No reports from iPhone for 12 days/.test(await page.getByTestId('conn-web-status').innerText()))
   ok('an iPhone gets its own button, with no key asked for again', /Set up this iPhone/.test(await box.innerText()) && !(await page.getByTestId('dns-key').isVisible()))
   ok('nothing runs off the side', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await shot(box, '2-iphone'); await ctx.close()

@@ -65,7 +65,8 @@ const now = new Date(2026, 11, 26, 9, 0).getTime(), day = 86400000
 assert.deepEqual(lastHeard(now - 5 * 60000, now), { quiet: false, words: 'Seen in the last hour' })
 assert.deepEqual(lastHeard(now - 12 * day, now), { quiet: true, words: 'Last seen Dec 14' })
 const src = { last_ok: new Date(now).toISOString() }
-assert.equal(webStatusWith(src, [{ name: 'Laptop', at: now }, { name: 'iPhone', at: now - 12 * day }], now).word, 'iPhone is quiet')
+assert.equal(webStatusWith(src, [{ name: 'Laptop', at: now }, { name: 'iPhone', at: now - 12 * day }], now).word, 'No reports from iPhone for 12 days')
+assert.equal(webStatusWith(src, [{ name: 'iPad', at: now - 5.5 * day }, { name: 'iPhone', at: now - 12 * day }], now).word, '2 devices haven’t reported for 5 days')
 assert.equal(webStatusWith(src, [{ name: 'Laptop', at: now }, { name: '', at: now - 12 * day }], now).word, 'Connected')
 assert.equal(webStatusWith({ last_error: 'NextDNS answered 403' }, [{ name: 'iPhone', at: 0 }], now).tone, 'bad')
 assert.equal(webStatusWith(null, null).word, 'Not connected')
