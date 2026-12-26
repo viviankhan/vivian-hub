@@ -663,16 +663,7 @@ export default function DayRail({
     deletePhoto(photoId)
     setMoodDetail(d => (d && d.epId === epId ? { ...d, photos: photoIds(d).filter(p => p !== photoId) } : d))
   }
-  const endStatus = (effectId, ask = true) => {
-    if (ask) {
-      let confirmed = false
-      try { confirmed = localStorage.getItem('bloom_fx_end_confirmed') === '1' } catch {}
-      if (!confirmed) {
-        const fx = byId.get(effectId)
-        if (!window.confirm(`End “${fx ? fx.name : 'this status'}”? It stops recording from now.`)) return
-        try { localStorage.setItem('bloom_fx_end_confirmed', '1') } catch {}
-      }
-    }
+  const endStatus = (effectId) => {
     persistEpisodes(endEpisode(episodes, effectId))
   }
 
@@ -714,8 +705,8 @@ export default function DayRail({
   return (
     <>
       <div className="day-rail" ref={railRef}>
-      {/* Blank wellness time has a dashed line. Existing recorded spans and
-          markers paint over it, keeping their end/detail actions. */}
+      {/* Blank wellness time has a dashed line. Recorded stretches
+          paint over it and let taps through; markers keep their own. */}
       <div className="rail-record-line" data-testid="rail-record-line" aria-hidden="true"
         style={{ top: `${(timeMap[0]?.frac || 0) * 100}%` }} />
       {/* Status-effect trails (behind everything; run down to the blob). */}
@@ -728,13 +719,11 @@ export default function DayRail({
         const top = railFrac(Math.max(Date.parse(e.start), dayStartMs))
         const bottom = e.end ? railFrac(Math.min(Date.parse(e.end), dayEndMs)) : (isToday ? blobFrac : 1)
         const h = Math.max(0, bottom - top)
-        const endable = isToday && !e.end
-        const when = `${e.carried ? 'since ' : ''}${stampOn(e.start, dayStartMs)}`
+        // Only a picture: a tap on it goes through to the line, which opens
+        // the mood and body sheet at that time. Its marker opens the condition.
         return (
-          <button key={'t' + e.id} className={`rail-trail ${e.carried ? 'carried' : ''}`}
-            title={`${e.fx.name} · ${when}${e.note ? ' · ' + e.note : ''}${endable ? ' · tap to end' : ''}`}
-            onClick={() => endable ? endStatus(e.effectId) : null}
-            style={{ top: `${top * 100}%`, height: `${h * 100}%`, background: `linear-gradient(${e.fx.color}, color-mix(in srgb, ${e.fx.color} 55%, transparent))`, cursor: endable ? 'pointer' : 'default' }} />
+          <div key={'t' + e.id} className={`rail-trail ${e.carried ? 'carried' : ''}`} aria-hidden="true"
+            style={{ top: `${top * 100}%`, height: `${h * 100}%`, background: `linear-gradient(${e.fx.color}, color-mix(in srgb, ${e.fx.color} 55%, transparent))` }} />
         )
       })}
 
@@ -884,7 +873,7 @@ export default function DayRail({
             initialStart={preset?.start} initialEnd={preset?.end} fromGap={!!preset?.fromGap}
             emotions={emotionOptions} onAddEmotion={addEmotion} onDeleteEmotion={deleteEmotion}
             effects={effectList} episodes={episodes} byId={byId}
-            onEndEffect={(id) => endStatus(id, false)} onAddEffect={addEffect} onDeleteEffect={deleteEffect} />}
+            onEndEffect={(id) => endStatus(id)} onAddEffect={addEffect} onDeleteEffect={deleteEffect} />}
           {sheet === 'catchup' && absence && (
             <CatchUpSheet gap={absence} rule={rules} effects={effectList}
               onLog={logCatchUp} onSkip={dismissAbsence} onCreateEffect={createEffect}
@@ -892,7 +881,7 @@ export default function DayRail({
           )}
           {moodDetail && <DetailPopover item={moodDetail} dateKey={dateKey} isToday={isToday} onClose={closeAll}
             onSaveTimes={(startIso, endIso) => (moodDetail.isFx ? saveFxTimes(moodDetail.epId, startIso, endIso) : saveMoodTimes(moodDetail.id, startIso, endIso))}
-            onEndNow={moodDetail.isFx && !moodDetail.end && isToday ? () => { endStatus(moodDetail.effectId, false); closeAll() } : null}
+            onEndNow={moodDetail.isFx && !moodDetail.end && isToday ? () => { endStatus(moodDetail.effectId); closeAll() } : null}
             onDeleteNote={() => (moodDetail.isFx ? deleteFxNote(moodDetail.epId) : deleteMoodNote(moodDetail.id))}
             onSaveNote={(text) => saveFxNote(moodDetail.epId, text)}
             onDetails={!moodDetail.isFx && onEditMoment ? () => { const id = moodDetail.id; closeAll(); onEditMoment({ checkinId: id }) } : null}
