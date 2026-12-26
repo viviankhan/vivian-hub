@@ -4,6 +4,13 @@
 
 const EDIT_LOG = [
   {
+    date: '2026-12-26',
+    summary: 'Log food is smaller and tidier',
+    changes: [
+      'Log food has smaller text and shorter boxes, so more of your day shows behind it. Under More, Package label and Earlier food are matching rows in one white box now, not loose links with big gaps.',
+    ],
+  },
+  {
     date: '2026-12-25',
     summary: 'Your profile works out how you’d like to see it',
     changes: [
