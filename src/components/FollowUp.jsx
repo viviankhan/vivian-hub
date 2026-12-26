@@ -16,9 +16,10 @@ const said = (d, today) => { const n = Math.round((Date.parse(today + 'T12:00:00
 
 // "your qualifying exam", "the MCAT", "Mara's recital".
 const called = (t) => /^(my|the|your)\b|[’']s\b/i.test(t) ? t.replace(/^my\b/i, 'your') : /^[A-Z]{3,}$|^(mcat|gre|lsat)$/i.test(t) && t.length < 5 ? `the ${t.toUpperCase()}` : `your ${/^(qualifying|final|midterm|oral|written|job|phone|thesis|lab|math|physics|biology|chem\w*|driving|road|first|second)\b/i.test(t) ? t[0].toLowerCase() + t.slice(1) : t}`
-function Ask({ it, ask, quote, onSave }) {
+function Ask({ it, ask, quote, onSave, onClose }) {
   const scored = isScored(it.title), [got, setGot] = useState(''), [found, setFound] = useState('')
   return <section className="work-off went" data-testid="went">
+    <button type="button" className="went-x" data-testid="went-close" aria-label="Close, and don’t ask again" onClick={onClose}>×</button>
     <p><strong>{ask}</strong></p>
     {quote && <p className="offer-sub">{quote}</p>}
     <input data-testid="went-got" aria-label={ask} value={got} onChange={e => setGot(e.target.value)} enterKeyHint="next" />
@@ -59,7 +60,7 @@ export function useFollowUp({ events, checkins, episodes, planOf, now, pushUndo 
   const wrote = it.from === 'wrote', name = called(it.title)
   return {
     key: it.key, kind: 'went', about: [`${it.date}_${it.id}`],
-    node: <Ask key={it.key} it={it} ask={isScored(it.title) ? `What score did you get on ${name}?` : `How did ${name} go?`} onSave={save}
+    node: <Ask key={it.key} it={it} ask={isScored(it.title) ? `What score did you get on ${name}?` : `How did ${name} go?`} onSave={save} onClose={() => put({ closed: now }).catch(() => {})}
       quote={it.quote ? `${said(it.quote.date, today)} you wrote “${it.quote.text}”` : wrote ? '' : said(it.date, today)} />,
     // Up as the line: it has been asked, so the next time needs more of an opening.
     onSeen: () => { if (!(now - rec.at < FOLLOW.open)) put({ at: now, asks: (rec.asks || 0) + 1, later: false }).catch(() => {}) },

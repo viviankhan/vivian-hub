@@ -21,6 +21,14 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'Close “How did it go?”, and theme colors for the cards on Today',
+    changes: [
+      'The “How did it go?” question has an × now. Close it and Bloom won’t ask about that one again, or put another in its place that day.',
+      'The cards above your timeline use your theme’s colors instead of plain white, and change when you change the theme.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Your morning routine stays, and starts when you open Bloom',
     changes: [
       'Rise and Shine was set to Home, so on mornings you woke up somewhere else, like Mom’s, Bloom took it off the day and put it in Inbox tasks. It doesn’t do that any more, for anything you repeat at home. Today’s goes back on the day by itself.',
