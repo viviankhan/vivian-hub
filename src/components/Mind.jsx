@@ -1044,7 +1044,7 @@ export function useMindWatch({
     } else if (careAsk.kind === 'easy') {
       offer({ key: careAsk.key, kind: 'easy', text: 'Want to give yourself a bit more room today?', sub: (careAsk.lines || [])[0] || '', open: 'See what could wait', dismiss: () => markAnswered(careAsk.keys),
         sheet: <EasierDaySheet key={careAsk.key} ask={careAsk} keep={easierDay((careToday?.items || []).filter(t => !t.block), now).keep} aside={careAside}
-        onAside={(picked) => { for (const t of picked) { try { setAside?.(t, 'easier-day') } catch {} } markAnswered(careAsk.keys) }}
+        onAside={(picked) => { setAside?.(picked, 'easier-day'); markAnswered(careAsk.keys) }}
         onKeep={() => markAnswered(careAsk.keys)}
         onNever={() => markAnswered([...careAsk.keys, `care:${today}:off`])} /> })
     } else if (careAsk.kind === 'break') {

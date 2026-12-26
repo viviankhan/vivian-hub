@@ -1557,6 +1557,8 @@ export default function App() {
     const pauses = forInsights ? readDay('bloom_focus_pauses', {}) : null
     const paused = (id) => forInsights && activeFocusPause(date, id, pauses)
     const cut = (id, placed = false) => !!(liveOff?.has(id) || dismissed?.has(id) || (!placed && Number.isFinite(shifts['aw:' + id])))
+    // Fixed time, a person or a place: an easier day leaves it alone (lib/care.js).
+    const staysPut = (x) => isFixed(x) || !!x.person || !!x.location
     const layout = []
     const describe = (row, source, dur, timer = null) => {
       const clock = new Date(row.startMs)
@@ -1580,7 +1582,7 @@ export default function App() {
       const stepEnd = forInsights && !timer && !reservedParts.has(c.id) ? observedInsightEnd(date, c.id, startMs, c.durationMins) : null
       const insightEnd = forInsights ? finalInsightEnd({ ...c, extraSlots:m.extraSlots }, { startMs, at, timerEnd:timer?.endAt ?? stepEnd }) : null
       out.push({ key: `${date}_${c.id}`, id: c.id, kind: 'commitment', date, title: c.text || 'Task', cat: c.cat || '', catName: catName(c.cat), icon: m.icon || catIcon(c.cat),
-        block: !!m.block, dose: isMedSync(c.id), cut: cut(c.id, !!part), removed: removed.has(c.id),
+        block: !!m.block, dose: isMedSync(c.id), stays: staysPut({ ...c, ...m }), cut: cut(c.id, !!part), removed: removed.has(c.id),
         canceled: note(c.id)?.skipped === true || (isMedSync(c.id) && note(c.id)?.unavailable === true), createdMs: Date.parse(c.createdAt),
         endKnown: insightEnd?.endKnown, pausedFocus: paused(c.id),
         explicitCompletion: c.done === true || completions[c.id] === true,
@@ -1596,7 +1598,7 @@ export default function App() {
       const startMs = Number.isFinite(ov) ? at(`${Math.floor(ov / 60)}:${ov % 60}`) : at(o._time)
       // Ticked, or answered some other way (skipped on purpose): not a miss.
       out.push({ key: `${date}_${o.id}`, id: o.id, kind: 'recurring', date, title: o.title || o.text || 'Task', cat: o.cat || '', catName: catName(o.cat), icon: o.icon || catIcon(o.cat),
-        block: !!o.block, deferred: deferred.has(o.id), canceled: note(o.id)?.skipped === true,
+        block: !!o.block, stays: staysPut(o), deferred: deferred.has(o.id), canceled: note(o.id)?.skipped === true,
         cut: cut(o.id), pausedFocus: paused(o.id), createdMs: Date.parse(o.createdAt), place: Number.isFinite(o.location?.lat) ? o.location : null,
         startMs, endMs: (forInsights && observedInsightEnd(date, o.id, startMs, o._dur)) || startMs + (o._dur || DEFAULT_TASK_MINS) * 60000,
         // Keep the explicit completion visible to Insights even during miss-note cleanup.
@@ -3172,7 +3174,7 @@ export default function App() {
     // Already asked about by where your phone was (didYouDoOffer), so not asked twice.
     askedElsewhere: placeAskKeys,
     // "An easier day?": move a plan to the inbox for later (moveToInbox is set up further down).
-    setAside: (t, reason) => setAsideRef.current?.(t, reason),
+    setAside: (list, reason) => setAsideRef.current?.(list, reason),
     // A logged "Walk" takes the name you give your walks ("Walk Prince").
     renameTask: (id, text) => updateCommitment(id, { text }),
     pushUndo,
@@ -3451,9 +3453,24 @@ export default function App() {
   }, [skipRecurringOccurrence, updateCommitment])   // eslint-disable-line react-hooks/exhaustive-deps
   // The easier-day sheet hands over plain timeline items, which carry the start
   // time as a clock reading rather than "HH:MM".
-  setAsideRef.current = (t, reason) => {
-    const d = new Date(t.startMs), time = Number.isFinite(t.startMs) ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : (t.time || null)
-    return moveToInbox({ ...t, time }, reason)
+  // All of them move together, and one Undo puts each back on its day and time.
+  setAsideRef.current = (list, reason) => {
+    const moves = list.map(t => {
+      const d = new Date(t.startMs), time = Number.isFinite(t.startMs) ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : (t.time || null)
+      const was = t.kind === 'commitment' ? commitmentsRef.current.find(c => c.id === t.id) : null
+      return { t, was: was && { date: was.date, time: was.time }, saved: moveToInbox({ ...t, time }, reason).catch(reportSaveError) }
+    })
+    if (!moves.length) return
+    pushUndo(moves.length === 1 ? `Moved ${list[0].title} to the inbox.` : `Moved ${moves.length} plans to the inbox.`, () => {
+      for (const { t, was, saved } of moves) saved.then(async () => {
+        const item = inboxSnapshot().items.find(i => i.key === t.key)
+        // Already dealt with from the inbox since: leave it as it is.
+        if (!item) return
+        if (t.kind === 'recurring') unskipRecurringOccurrence(t.id, t.date)
+        else if (was) await updateCommitment(t.id, was, { silent: true })
+        await removeFromInbox(item.id)
+      }).catch(reportSaveError)
+    }, { sentence: true })
   }
   const movingRef = useRef(new Set())
   useEffect(() => {
