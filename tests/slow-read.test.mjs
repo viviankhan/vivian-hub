@@ -44,6 +44,7 @@ writeFileSync(shimPath, src)
 const mock = await import(resolve(here, 'mock-supabase.mjs'))
 const off = await import(resolve(REPO, 'src/lib/offline.js'))
 const S = await import(shimPath)
+const { missing } = await import(resolve(REPO, 'src/lib/coverage.js'))
 rmSync(shimPath, { force: true })
 
 let pass = 0, fail = 0
@@ -95,6 +96,15 @@ console.log('\n— a fast answer is untouched —')
 mock.state.tables.kv_store = [{ key: 'notes', value: 'quick' }]
 ;[v, ms] = await timed(S.getNotes())
 eq('comes straight from the cloud', v, 'quick')
+
+console.log('\n— a record that can’t be read, with no copy here, isn’t taken for an empty one —')
+mock.state.offline = true
+eq('it comes back empty', await S.dbGet('day_notes'), null)
+eq('and that is noted', missing(['kv:day_notes?']), 'yes')
+eq('one with a copy here isn’t', (await S.getNotes(), missing(['kv:notes?'])), 'no')
+mock.state.offline = false; setOnline(false); setOnline(true)
+await S.dbGet('day_notes')
+eq('nor once it has been read, even when nothing is in it', missing(['kv:day_notes?']), 'no')
 
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

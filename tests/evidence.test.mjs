@@ -11,7 +11,7 @@ import { changes } from '../src/lib/evidence/moments.js'
 let pass = 0, fail = 0
 const ok = (n, c, x = '') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, typeof x === 'string' ? x : JSON.stringify(x)) } }
 const one = (r, id) => r.all.find(f => f.id === id), says = (r) => r.all.map(f => f.say).join('\n'), why = (r, id) => r.left.find(l => l.id === id)?.why
-const bare = (o = {}) => ({ today: TODAY, now: at(TODAY, 12), goals: GOALS, ...o, data: { commitments: [], recurring: [], completions: {}, dayNotes: {}, medIds: {}, exceptions: {}, checkins: [], effects: [], ...o.data } })
+const bare = (o = {}) => ({ missing: 'no', today: TODAY, now: at(TODAY, 12), goals: GOALS, ...o, data: { commitments: [], recurring: [], completions: {}, dayNotes: {}, medIds: {}, exceptions: {}, checkins: [], effects: [], ...o.data } })
 const c = (id, text, back, done = true, more = {}) => ({ id, text, date: key(back), done, ...more })
 const sorted = (o) => sortOut(episodes(o), o), task = (l, id) => l.find(e => e.id === id)
 
@@ -130,7 +130,7 @@ ok('no scores, no praise, no advice, no “things”', !/productiv|score|great|p
 // ── Totals ────────────────────────────────────────────────────
 {
   ok('amounts are the numbers typed, and an empty one is said', one(real, 'amount:survey:Samples')?.say === 'Harbor survey: 26 samples recorded this week, up from about 10 a week in the preceding four weeks.' && one(real, 'amount:survey:Samples').note === '1 finished task had no recorded quantity.', one(real, 'amount:survey:Samples')?.say)
-  const d = one(real, 'dose:Zentrol'); ok('a dose with no answer isn’t a missed one, and each medicine is alone', d?.say === 'Zentrol: 3 of 6 scheduled doses recorded as taken this week (75 of 150 mg). One skipped; two unconfirmed.' && !/Quillate/.test(says(real)), d?.say)
+  const d = one(real, 'dose:Zentrol'); ok('a dose with no answer isn’t a missed one, and each medicine is alone', d?.say === 'Zentrol: recorded 3 of 6 scheduled doses as taken this week; skipped Tuesday; no answer recorded Wednesday, Friday.' && !/Quillate/.test(says(real)), d?.say)
   ok('a total is never put as a pattern', real.all.filter(f => f.kind === 'total').every(f => !f.evidence.foundOn))
   const sleep = (n, mins, said, need) => findings(bare({ sleepNeedHours: need, nights: Array.from({ length: n }, (_, i) => ({ date: key(i + 1), sleepMins: i < 7 ? mins : 450, bedMs: at(key(i), 0), wakeMs: at(key(i), 6), said })) }))
   ok('3 recorded nights are too few for a week', !one(sleep(3, 300, false, 9), 'sleep') && why(sleep(3, 300, false, 9), 'sleep') === 'too few recorded nights')

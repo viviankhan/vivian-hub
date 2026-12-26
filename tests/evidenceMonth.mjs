@@ -49,7 +49,7 @@ export function month({ seed = 5, plant = true, days = 118, turn = false } = {})
   const recurring = [{ id: 'z', label: '8:00 AM — Zentrol 25 mg', freq: 'daily', startDate: key(days) }, { id: 'q', label: '9:00 PM — Quillate', freq: 'daily', startDate: key(days) }]
   for (let i = days; i >= 1; i--) { completions[`${key(i)}_q`] = true; if (![2, 4, 5].includes(i)) completions[`${key(i)}_z`] = true }
   return {
-    today: TODAY, now: at(TODAY, 12), log, timeLogs, nights, placeStops, sessions, plays, goals: GOALS, workPlace: 'Tern Station',
+    missing: 'no', today: TODAY, now: at(TODAY, 12), log, timeLogs, nights, placeStops, sessions, plays, goals: GOALS, workPlace: 'Tern Station',
     people: [{ name: 'Priya Nair', role: 'survey lead' }, { name: 'Ann Lee' }, { name: 'Ann Bell' }],
     labelMeta: { field: { fields: [{ id: 'samples', type: 'number', name: 'Samples' }] } },
     data: { commitments, completions, recurring, checkins, foodLog, medIds: { z: true, q: true }, dayNotes: { [`${key(5)}_z`]: { skipped: true } }, exceptions: {}, effects: [], episodes: [], journal: [] },
@@ -108,7 +108,7 @@ export function sparse({ seed = 5, plant = true, mood = 'even', streaks = false,
   }
   const recurring = [{ id: 'z', label: '8:00 AM — Zentrol 25 mg', freq: 'daily', startDate: key(days) }]
   for (const i of used) if (r() < 0.9) completions[`${key(i)}_z`] = true
-  return { today: TODAY, now: at(TODAY, 12), log, timeLogs, nights, placeStops, sessions, plays, goals: GOALS, workPlace: 'Tern Station', people: [{ name: 'Priya Nair', role: 'survey lead' }], labelMeta: {},
+  return { missing: 'no', today: TODAY, now: at(TODAY, 12), log, timeLogs, nights, placeStops, sessions, plays, goals: GOALS, workPlace: 'Tern Station', people: [{ name: 'Priya Nair', role: 'survey lead' }], labelMeta: {},
     data: { commitments, completions, recurring, checkins, foodLog, medIds: { z: true }, dayNotes: {}, exceptions: {}, effects: [], episodes: [], journal } }
 }
 
@@ -154,5 +154,5 @@ export function cycles({ seed = 1, n = 12, effect = 0, weekday = null, perWeek =
   const recurring = every === 7 ? [{ id: 'm', label: '8:00 PM — Morning and night pills', freq: 'daily', startDate: key(total), subtasks: [step, { id: 'v', text: 'Fish oil' }] }]
     : [{ id: 'm', label: '8:00 PM — Zentrol 25 mg', freq: 'daily', interval: every, startDate: key(2 + every * n) }]
   if (every !== 7) for (const k of Object.keys(completions)) { const d = k.replace('_m~z', '_m'); if (k.endsWith('_m~z')) { completions[d] = true; dayNotes[d] = dayNotes[k]; delete completions[k]; delete dayNotes[k] } else delete completions[k] }
-  return { today: TODAY, now: at(TODAY, 12), days: total + 10, goals: [], data: { commitments: [], completions, recurring, checkins: cks, medIds: { m: true }, dayNotes, exceptions: {}, effects: [{ id: 'fx', name: 'Shoulder pain' }], episodes, journal: [] } }
+  return { missing: 'no', today: TODAY, now: at(TODAY, 12), days: total + 10, goals: [], data: { commitments: [], completions, recurring, checkins: cks, medIds: { m: true }, dayNotes, exceptions: {}, effects: [{ id: 'fx', name: 'Shoulder pain' }], episodes, journal: [] } }
 }

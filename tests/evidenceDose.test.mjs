@@ -3,6 +3,8 @@ import { cycles, sparse, key, at, TODAY, DAYS7 } from './evidenceMonth.mjs'
 import { findings, quietLine } from '../src/lib/evidence/findings.js'
 import { makeKeeper, keepLast, readLast } from '../src/lib/evidence/kept.js'
 import { CYCLE, slowDoses } from '../src/lib/evidence/doseCycle.js'
+import { medAdherence } from '../src/lib/recall.js'
+import { setCoverage, clearCoverage } from '../src/lib/coverage.js'
 let pass = 0, fail = 0
 const ok = (n, c, x = '') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, typeof x === 'string' ? x : JSON.stringify(x)) } }
 const cyc = (r) => r.all.filter(f => f.family === 'cycle'), count = (o, n = 20) => { let k = 0; for (let s = 1; s <= n; s++) k += cyc(findings(cycles({ seed: s, ...o }))).length > 0; return k }
@@ -30,9 +32,9 @@ ok('every due day on one weekday: it says these can’t be told apart', e?.sameW
 }
 // ── The day itself ──
 {
-  const dow = DAYS7[new Date(TODAY + 'T12:00:00').getDay()], given = (note, episodes = [], comp = {}) => ({ today: TODAY, now: at(TODAY, 21), goals: [], data: { commitments: [], recurring: [{ id: 'm', label: '8:00 PM — Pills', freq: 'daily', startDate: key(20), subtasks: [{ id: 'z', text: 'Zentrol 25 mg', days: [dow] }] }], medIds: { m: true }, completions: comp, dayNotes: note ? { [`${TODAY}_m~z`]: note } : {}, exceptions: {}, checkins: [], effects: [{ id: 'fx', name: 'Upper body pain' }], episodes } }), day = (...a) => findings(given(...a))
+  const dow = DAYS7[new Date(TODAY + 'T12:00:00').getDay()], given = (note, episodes = [], comp = {}) => ({ missing: 'no', today: TODAY, now: at(TODAY, 21), goals: [], data: { commitments: [], recurring: [{ id: 'm', label: '8:00 PM — Pills', freq: 'daily', startDate: key(20), subtasks: [{ id: 'z', text: 'Zentrol 25 mg', days: [dow] }] }], medIds: { m: true }, completions: comp, dayNotes: note ? { [`${TODAY}_m~z`]: note } : {}, exceptions: {}, checkins: [], effects: [{ id: 'fx', name: 'Upper body pain' }], episodes } }), day = (...a) => findings(given(...a))
   const pain = (v) => [{ id: 'p', effectId: 'fx', start: at(TODAY, 9), intensity: v }], away = day({ unavailable: true, unavailableReason: 'notWithMe' }), both = day(null, pain(6)), q = quietLine(away, { today: TODAY })
-  ok('said you don’t have it: that, once, and nothing to do about it', away.body[0].say === 'Zentrol is scheduled today. You recorded that you don’t have it with you.' && q.say === away.body[0].say && q.id.endsWith(TODAY))
+  ok('said you don’t have it: that, once, and nothing to do about it', away.body[0].say === 'Zentrol is scheduled today. You marked it unavailable.' && q.say === away.body[0].say && q.id.endsWith(TODAY))
   ok('both recorded today: both facts, and no more', both.body[0].say === 'You recorded upper body pain today (6 of 10). Zentrol, scheduled every 7 days, was due today.' && !cyc(both).length && !/miss|late|skip/.test(both.body[0].say), both.body[0]?.say)
   ok('a mild one, or an unanswered dose alone, isn’t worth a line', !day(null, pain(2)).all.length && !day(null).all.length && quietLine(day(null), { today: TODAY }) === null)
   const one = (n, c, log = []) => findings({ ...given(n, [], c), log }).episodes.find(x => x.kind === 'dose' && x.date === TODAY && x.what === 'Zentrol'), st = (n, c) => one(n, c, [{ id: 'l', date: TODAY, label: 'Zentrol 25 mg', storageKey: `${TODAY}_m~z` }]).status
@@ -44,6 +46,31 @@ ok('every due day on one weekday: it says these can’t be told apart', e?.sameW
   ok('no start date: due days begin with the first thing recorded, not months before', due.length > 10 && due.every(x => x.date >= key(10)), due[0]?.date)
   const all = [real, away, both].flatMap(r => r.all.map(x => x.say + (x.note || ''))).join(' '); ok('never advice about a dose', !/\bshould\b|double|take it now|catch up|stop taking|ask your|wear/i.test(all))
   const near = findings({ ...cycles({ seed: 4, n: 12, effect: 2.5, ...lots }) }); ok('a cycle is only for the quiet line on the days it’s about', !quietLine(near, { today: TODAY })?.id.startsWith('cycle:'))
+}
+// ── One rule for a dose, the one Ask and Health use ──
+{
+  const report = (i) => medAdherence({ ...i.data, log: i.log || [] }, at(key(27), 0), at(key(-1), 0), i.now), tally = (i) => {
+    const eps = findings(i).episodes.filter(x => x.kind === 'dose' && x.date >= key(27) && x.date <= TODAY && !(x.date === TODAY && ['open', 'unknown'].includes(x.status) && !x.withTask))
+    return report(i).every(r => { const l = eps.filter(x => x.series.replace(/~$/, '') === r.id), n = (f) => l.filter(f).length; return l.length === r.due && n(x => x.status === 'done') === r.taken && n(x => x.withTask) === r.unconfirmed.length && n(x => x.status === 'unknown' && !x.withTask) === r.unanswered.length && n(x => x.status === 'skipped') === r.skipped.length })
+  }
+  ok('the same doses, answered the same way, as Ask and Health', [1, 2, 3, 4, 5].every(seed => tally(cycles({ seed, ...lots })) && tally(sparse({ seed }))))
+  const dow = (n) => DAYS7[new Date(key(n) + 'T12:00:00').getDay()], moved = { missing: 'no', today: TODAY, now: at(TODAY, 21), log: [], data: { recurring: [{ id: 'm', label: '8:00 PM — Pills', freq: 'daily', startDate: key(40), subtasks: [{ id: 'z', text: 'Zentrol 25 mg', days: [dow(3)] }] }], medIds: { m: true }, commitments: [], completions: {}, dayNotes: { [`${key(9)}_m~z`]: { skipped: true } }, exceptions: {}, checkins: [], effects: [], episodes: [] } }
+  const z = (i) => findings(i).episodes.filter(x => x.kind === 'dose' && x.what === 'Zentrol' && x.date <= TODAY)
+  ok('its day was changed: what you said stays on its own day, and no missed ones are made up', z(moved).map(x => `${x.date} ${x.status}`).join() === `${key(9)} skipped`, z(moved).map(x => `${x.date} ${x.status}`)); ok('and the two agree on that too', tally(moved))
+  const copy = { ...moved, data: { ...moved.data, dayNotes: { [`${key(10)}_m~z`]: { skipped: true } }, commitments: [{ id: `occ-m-${key(3)}`, text: 'Pills', date: key(3), time: '21:00', done: false, subtasks: [{ id: 'z', text: 'Zentrol 25 mg', days: [dow(3)], done: true }] }] } }, one = z({ ...copy, log: [{ id: 'l', date: key(3), storageKey: `occ-m-${key(3)}~z` }] }).filter(x => x.date === key(3))
+  ok('one changed day of a medicine keeps its weekly dose, once', one.length === 1 && one[0].status === 'done' && one[0].every === 7 && z(copy).find(x => x.date === key(3)).withTask, one)
+}
+// ── A history that was cut short ──
+{
+  const m = cycles({ seed: 4, n: 12, effect: 2.5, ...lots }), empty = (r) => ['all', 'body', 'mind', 'goals', 'across', 'past'].every(p => !r[p].length)
+  const cut = findings({ ...m, missing: 'yes' }), wait = findings({ ...m, missing: 'reading' }); ok('cut short, or not read yet: nothing is said, and it says which', cut.held === 'yes' && wait.held === 'reading' && empty(cut) && empty(wait) && !real.held && quietLine(cut, { today: TODAY }) === null)
+  const { missing: _, ...bare } = m; clearCoverage(); ok('it asks for itself, so nobody can forget to', findings(bare).held === 'reading')
+  for (const n of ['completions', 'log', 'commitments', 'recurring_tasks', 'place_events']) setCoverage(n, { status: 'complete' })
+  const k = makeKeeper(), whole = k(bare); ok('all in: the same findings', !whole.held && JSON.stringify(whole.all) === JSON.stringify(real.all))
+  setCoverage('log', { status: 'partial' }); const less = k(bare); setCoverage('log', { status: 'complete' }); ok('one list is cut short while it’s open: held at once, and back when it’s whole', less.held === 'yes' && JSON.stringify(k(bare).all) === JSON.stringify(whole.all))
+  setCoverage('kv:day_notes', { status: 'unknown' }); ok('a record that couldn’t be read counts too', findings(bare).held === 'yes'); clearCoverage()
+  const box = { d: {}, getItem(x) { return this.d[x] ?? null }, setItem(x, v) { this.d[x] = v }, removeItem(x) { delete this.d[x] } }, me = { account: 'one', today: TODAY, box }
+  keepLast(whole, me); const was = box.d.bloom_insights_last; keepLast(cut, me); ok('it never replaces what was saved from the whole history', box.d.bloom_insights_last === was)
 }
 // ── Another time zone: the clock moves, the due day stays the local one ──
 {

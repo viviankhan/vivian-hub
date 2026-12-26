@@ -148,6 +148,13 @@ console.log('\n— what did I do for work last week? —')
   ok('without “for work” it lists everything', (all.items || []).some(i => i.title === 'Groceries') && all.items.some(i => i.title === 'Call mom'))
 }
 
+console.log('\n— a list that was cut short —')
+{
+  const a = A('how did kayaking feel?'), p = R.sayIfPartly(a, 'yes')
+  ok('it says so, after the answer', p.text === `${a.text} Some of your records haven’t loaded, so this may leave something out.` && p.note === a.note, p.text)
+  ok('and nothing extra when everything loaded', R.sayIfPartly(a, 'no') === a)
+}
+
 console.log('\n— nothing found —')
 ok('says so plainly', /couldn’t find anything about “kayak”/.test(A('how did kayaking feel?').text), A('how did kayaking feel?').text)
 

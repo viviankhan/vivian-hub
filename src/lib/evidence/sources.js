@@ -27,6 +27,7 @@ export const READ = {
 export const NOT_READ = {
   'what a symptom means': 'no record says it', 'caffeine or any drug’s effect': 'nothing records an amount in the body',
   'a doctor’s hold on a dose': 'there is no field for it', 'when an unanswered dose was taken': 'it stays unanswered',
+  'a dose on a day nothing shows was scheduled': 'the schedule’s old days aren’t saved, so it’s left out and not called missed',
   'who ticked a weekly dose, when the log has no line for it and no time was given': 'it may have been ticked along with its medicine, so it isn’t counted as taken',
   'where a symptom is, as a field': 'conditions have a name and an intensity only. A place is read from the note when it’s written there',
   'how strong a feeling was': 'feelings are picked without a strength', 'focus or attention': 'an app being open is all the phone says',

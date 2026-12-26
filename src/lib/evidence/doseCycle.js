@@ -35,6 +35,7 @@
 import { shift } from './episodes.js'
 import { stepUp } from './checks.js'
 import { isMove } from './move.js'
+import { cantTakeLine } from '../doseTime.js'
 
 const DAY = 86400000, mean = (a) => a.reduce((x, y) => x + y, 0) / a.length, one = (v) => String(Math.round(v * 10) / 10), pct = (v) => `${Math.round(v * 100)}%`
 export const CYCLE = { min: 6, points: 1, share: 0.25, p: 0.01, every: [5, 35], days: 6, top: 2, keep: 0.5 }
@@ -121,7 +122,7 @@ export function doseToday(eps, { today }) {
   return slowDoses(eps).flatMap(({ name, every, list }) => {
     const d = list.find(d => d.date === today), base = { family: 'dose', kind: 'total', blobs: ['body'], about: ['dose:' + name], when: today, sure: 1 }
     if (!d) return []
-    if (d.status === 'unavailable') return [{ ...base, id: `dose-today:${d.id}`, size: 0.8, today: true, say: `${name} is scheduled today. You recorded that you ${d.reason === 'notWithMe' ? 'don’t have it with you' : 'can’t take it'}.`, evidence: { from: today, to: today, n: 1, ids: d.src, measures: 'the schedule, and what you tapped' } }]
+    if (d.status === 'unavailable') return [{ ...base, id: `dose-today:${d.id}`, size: 0.8, today: true, say: cantTakeLine({ title: name, date: today, now: Date.parse(today + 'T12:00:00') }), evidence: { from: today, to: today, n: 1, ids: d.src, measures: 'the schedule, and what you tapped' } }]
     const s = eps.filter(e => e.kind === 'symptom' && e.date === today && e.value >= 5).sort((a, b) => b.value - a.value)[0]
     return s ? [{ ...base, id: `dose-today:${d.id}:${label(s)}`, about: ['dose:' + name, 'sym:' + s.what, 'today'], size: s.value / 10, today: true, say: `You recorded ${label(s)} today (${s.value} of 10). ${name}, scheduled every ${every} days, was due today.`, evidence: { from: today, to: today, n: 1, ids: [...s.src, ...d.src], scale: '1 to 10', measures: 'two things recorded for the same day. One day can’t show that they go together' } }] : []
   })

@@ -7,6 +7,7 @@ const EDIT_LOG = [
     date: '2026-12-25',
     summary: 'Your profile works out how you’d like to see it',
     changes: [
+      'When some of your records haven’t loaded, Ask says so in its answer.',
       'The mood blob stays level with the now dot while your tasks move. It used to lag behind for a moment.',
       'Long histories load all the way. Your place check-ins, sites, ticks and log are read to the very end however many there are, and if some of it can’t load, Insights says so and doesn’t look for patterns until it has.',
       'Search and Ask now find the steps inside a step, on the days you ticked them.',

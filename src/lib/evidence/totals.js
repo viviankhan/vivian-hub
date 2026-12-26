@@ -8,6 +8,7 @@ import { inUse, isPlan } from './days.js'
 import { DEFAULT_MIND_RULES } from '../mind.js'
 import { facts } from './facts.js'
 import { dur } from '../study.js'
+import { doseSentence } from '../recall.js'
 
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length, sum = (a) => a.reduce((x, y) => x + y, 0)
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, one = (v) => String(Math.round(v * 10) / 10)
@@ -100,11 +101,11 @@ export function totals(eps, table, { today, sleepNeedHours = null }) {
     // give one: at least a third fewer recorded than in the 4 weeks before.
     const past = eps.filter(e => e.kind === 'dose' && e.what === name && before(e)), usual = past.length ? past.filter(e => e.status !== 'unknown').length / past.length : 0, fewer = unknown.length >= 2 && usual - (mine.length - unknown.length) / mine.length >= 0.33
     if (!no.length && !fewer && !mine.some(e => e.status === 'unavailable')) { hush(`dose:${name}`, 'recorded about as usual', `${took.length} of ${mine.length}`); continue }
-    const count = (n) => ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'][n] || String(n), away = mine.filter(e => e.status === 'unavailable')
-    const rest = [no.length && `${count(no.length)} skipped`, away.length && `${count(away.length)} you couldn’t take`, unknown.length && `${count(unknown.length)} unconfirmed`].filter(Boolean).map((x, i) => (i ? x[0].toLowerCase() + x.slice(1) : x))
+    // Said the way Ask and Health say it (doseSentence, lib/recall.js).
+    const days = (l) => l.map(e => e.date), row = { due: mine.length, known: mine.every(e => e.known), taken: took.length, takenDates: days(took), skipped: no, unavailable: mine.filter(e => e.status === 'unavailable'), unconfirmed: days(unknown.filter(e => e.withTask)), unanswered: days(unknown.filter(e => !e.withTask)) }
     say({ id: `dose:${name}`, family: 'dose', blobs: ['body'], about: ['dose:' + name], size: (mine.length - took.length) / mine.length,
-      say: `${name}: ${took.length} of ${mine.length} scheduled dose${mine.length === 1 ? '' : 's'} recorded as taken this week${every ? ` (${mg(took)} of ${mg(mine)} ${units[0]})` : ''}. ${rest.join('; ')}.`,
-      evidence: { from, to: today, num: took.length, den: mine.length, n: mine.length, skipped: no.map(e => e.date), unknown: unknown.map(e => e.date), tickedWithTask: unknown.filter(e => e.withTask).map(e => e.date), amount: every ? 'the amount in its name, times the doses recorded taken' : null, ...src(mine) } })
+      say: `${name}: ${doseSentence(row, k => dayName(k, today), 'this week')}.`,
+      evidence: { from, to: today, num: took.length, den: row.known ? mine.length : null, n: mine.length, skipped: no.map(e => e.date), unknown: unknown.map(e => e.date), tickedWithTask: unknown.filter(e => e.withTask).map(e => e.date), amount: every ? `${mg(took)} ${units[0]}, the amount in its name times the doses recorded taken` : null, ...src(mine) } })
   }
 
   // A week's average rating isn't compared with other weeks. Moods wander from day

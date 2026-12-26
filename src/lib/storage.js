@@ -2,7 +2,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { merge3 } from './merge3.js'
 import { readTable, joinCopy } from './paging.js'
-import { setCoverage, clearCoverage, coverageOnDevice } from './coverage.js'
+import { setCoverage, coverageOf, clearCoverage, coverageOnDevice } from './coverage.js'
 import {
   ready as offlineReady, cacheRead, cacheWrite, cacheClear,
   enqueue, hasPending, isOnline, isBrowserOnline, noteFailure, noteSuccess, isAuthError, requestReauth,
@@ -426,8 +426,12 @@ function kvBatchRead(key) {
 async function runKvBatch(batch) {
   const keys = [...batch.keys]
   const local = new Map()
-  const done = new Set()
-  const settle = (key, value) => {
+  const done = new Set(), held = new Set(), owner = kvUid
+  // One that couldn't be read and has no copy here looks just like an empty one,
+  // so that is noted, until it is read (lib/coverage.js).
+  const heard = (key, ok) => { if (owner === kvUid && (!ok || coverageOf('kv:' + key))) setCoverage('kv:' + key, { status: ok ? 'complete' : 'unknown' }) }
+  const settle = (key, value, read = held.has(key)) => {
+    if (!done.has(key)) heard(key, read)
     if (done.has(key)) return
     done.add(key)
     for (const fn of batch.waiters.get(key) || []) { try { fn(value) } catch {} }
@@ -438,6 +442,7 @@ async function runKvBatch(batch) {
     const savedSince = (k) => kvBusy(k) || (kvWriteGen.get(k) || 0) !== gens.get(k)
     const cached = await Promise.all(keys.map(k => cacheRead(kvMirrorKey(k))))
     keys.forEach((k, i) => local.set(k, cached[i] === undefined ? null : cached[i]))
+    keys.forEach((k, i) => { if (cached[i] !== undefined) held.add(k) })
 
     // A key with an edit still in the outbox is answered from the mirror: the
     // cloud is still showing the value that edit replaced.
@@ -480,13 +485,13 @@ async function runKvBatch(batch) {
           // A save this device made while the read was out wins: keep showing it.
           if (hasPending('kv_store', k) || savedSince(k)) {
             const mine = await cacheRead(kvMirrorKey(k))
-            settle(k, mine === undefined ? local.get(k) : mine)
+            settle(k, mine === undefined ? local.get(k) : mine, true)
             return
           }
           const value = got.has(k) ? got.get(k) : null
           await cacheWrite(kvMirrorKey(k), value)
           wsigSeen(k, value)
-          settle(k, value)
+          settle(k, value, true)
         }))
       } catch (e) {
         // Same three outcomes as every other read: a stale session renews

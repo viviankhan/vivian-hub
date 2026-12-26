@@ -21,8 +21,7 @@ import { dayKey } from '../study.js'
 import { cleanTitle } from '../insights.js'
 import { seriesOf } from '../stepTimer.js'
 import { trackKey } from '../music.js'
-import { doseRecords, ownDoseSteps, doseAnswer } from '../doseRecords.js'
-import { doseTakenAt } from '../doseTime.js'
+import { doseRecords, doseReport, recordedDose, doseId, ownDoseSteps } from '../doseRecords.js'
 import { stepOnDay } from '../stepList.js'
 import { nodesOf, roleOf } from './tree.js'
 import { readText, unitOf } from './text.js'
@@ -81,17 +80,44 @@ export function episodes(input) {
     }
     return e
   }
-  // One answer a dose, from the one record of them (lib/doseRecords.js). A step
-  // with days of its own is a dose of its own there.
-  //
-  // Ticking a medicine used to tick every step due that day too, so a ticked step
-  // may never have been answered. One you tapped has its own line in the log, or a
-  // time you gave. Without either it’s `withTask`, and counts as not answered.
-  const tapped = new Set((log || []).map(l => l?.storageKey).filter(Boolean))
-  const dose = (d) => { const amount = DOSE.exec(d.title), ticked = d.status === 'taken' && !!d.stepId && d.takenAtMs == null && !tapped.has(d.key)
-    add({ id: `dose:${d.key}`, kind: 'dose', what: d.title.replace(DOSE, '').replace(/\s+/g, ' ').trim(), date: d.date, at: d.dueMs, status: ticked ? 'unknown' : { taken: 'done', unanswered: 'unknown', notYet: 'open' }[d.status] || d.status, withTask: ticked, src: [d.key], due: d.dueMs, takenAt: d.takenAtMs, late: d.delayedMs, every: d.intervalDays, reason: d.reason, series: `${d.taskId}~${d.stepId || ''}`, taskTicked: d.taskTicked,
+  // One answer a dose, by the same rules as everything else that looks back at
+  // them (doseReport, lib/doseRecords.js): a day the schedule isn't known for
+  // isn't here at all, and one that may only have been ticked along with its
+  // medicine is `withTask`, and counts as not answered.
+  const all = (data.recurring || []).filter(Boolean), copies = (data.commitments || []).filter(c => c && !c.block && (meds[c.id] || meds[seriesOf(c.id)]))
+  const skips = withDetachedExceptions(data.exceptions, data.commitments), tapped = new Set((log || []).map(l => l?.storageKey).filter(Boolean)), used = new Set()
+  const dose = ({ id, date, status, takenAtMs = null, note = null, reason = null, dueMs = null, every = null, known = false, copy = null }) => {
+    const [taskId, stepId] = id.split('~'), r = all.find(t => t.id === taskId), c = copy || copies.find(c => c.id === taskId)
+    const title = String(stepId ? (c?.subtasks || r?.subtasks || []).find(x => x?.id === stepId)?.text || note?.title || 'Medication' : c ? cleanTitle(c.text) : r ? splitTimePrefix(r.label != null ? r.label : r.text || '').title : 'Medication'), amount = DOSE.exec(title), key = `${date}_${id}`
+    const key2 = used.has(key) ? `${key}#2` : key; used.add(key)
+    add({ id: `dose:${key2}`, kind: 'dose', what: title.replace(DOSE, '').replace(/\s+/g, ' ').trim() || 'Medication', date, at: dueMs, status: { taken: 'done', unconfirmed: 'unknown', unanswered: 'unknown', notYet: 'open' }[status] || status, withTask: status === 'unconfirmed', src: [key], due: dueMs, takenAt: takenAtMs, late: takenAtMs != null && dueMs != null ? takenAtMs - dueMs : null, every, reason, known, series: `${taskId}~${stepId || ''}`, taskTicked: comp[`${date}_${taskId}`] === true || c?.done === true,
       qty: amount ? [{ n: Number(amount[1]), unit: amount[2].toLowerCase(), from: 'the amount in its name' }] : [] })
-    const n = notes[d.key]; if (n?.text) texts.push({ text: n.text, on: null, from: 'your note on a dose', id: `note:${d.key}`, date: d.date, at: d.takenAtMs }) }
+    if (note?.text) texts.push({ text: note.text, on: null, from: 'your note on a dose', id: `note:${key2}`, date, at: takenAtMs })
+  }
+  const doseSteps = new Set()
+  {
+    const same = { recurring: all, exceptions: skips, completions: comp, dayNotes: notes, medIds: meds, now }, plan = doseRecords({ ...same, from, to: shift(today, 7) }), at = new Map(plan.map(d => [`${doseId(d.taskId, d.stepId)}|${d.date}`, d])), gaps = new Map(plan.map(d => [doseId(d.taskId, d.stepId), d.intervalDays]))
+    const back = { ...same, commitments: data.commitments, log, to: today }, week = doseReport({ ...back, from: shift(today, -6) }), told = doseReport({ ...back, from })
+    for (const d of plan) if (d.stepId) doseSteps.add(doseId(d.taskId, d.stepId))
+    const dueOf = (c) => (c?.time ? clockAt(c.date, c.time) : null), had = new Set()
+    for (const [id, r] of Object.entries(told)) for (const d of r.doses) {
+      const p = at.get(`${id}|${d.date}`), c = p ? null : copies.find(c => c.date === d.date && (c.id === id || seriesOf(c.id) === id))
+      had.add(`${id}|${d.date}`); dose({ ...d, id, dueMs: p ? p.dueMs : dueOf(c), every: gaps.get(id) ?? null, known: !!week[id]?.known, copy: c })
+    }
+    // Today's with no answer yet, and the ones still to come.
+    for (const d of plan) { const id = doseId(d.taskId, d.stepId); if (d.date >= today && !had.has(`${id}|${d.date}`)) dose({ id, date: d.date, status: d.status, dueMs: d.dueMs, every: d.intervalDays, known: !!week[id]?.known }) }
+    for (const c of copies) {
+      if (!c.date || !inRange(c.date)) continue
+      const series = seriesOf(c.id), due = dueOf(c), open = (due ?? clockAt(shift(c.date, 1), '00:00')) > now ? 'notYet' : 'unanswered', id = meds[c.id] ? c.id : series
+      if (c.date >= today && !had.has(`${id}|${c.date}`)) dose({ id, date: c.date, status: open, dueMs: due, every: gaps.get(series) ?? null, copy: c })
+      // The steps of a one-day copy with days of their own.
+      const own = new Set(ownDoseSteps(all.find(r => r.id === series)).map(x => x.id))
+      for (const x of c.subtasks || []) if (own.has(x?.id) && stepOnDay(x, c.date)) {
+        const key = `${c.id}~${x.id}`, a = recordedDose({ date: c.date, id: key, key, done: x.done === true || comp[key] === true, note: notes[`${c.date}_${key}`] || null, tapped })
+        dose({ ...a, id: doseId(series, x.id), status: a.status || open, dueMs: due, every: gaps.get(doseId(series, x.id)) ?? null, copy: c })
+      }
+    }
+  }
   const hostOf = (date, id) => { const h = Object.entries(layouts?.[date] || {}).find(([, l]) => (l?.parts || []).some(p => p?.id === id)); return h ? h[0] : null }
   for (const c of data.commitments || []) {
     if (!c?.date || !inRange(c.date)) continue
@@ -99,22 +125,9 @@ export function episodes(input) {
     const done = comp[c.id] === true || c.done ? true : comp[c.id]
     const t = { id: c.id, title: cleanTitle(c.text), time: c.time, durationMins: c.durationMins, desc: c.description, cats: c.cats?.length ? c.cats : [c.cat].filter(Boolean), person: c.person, place: c.location?.name, steps: c.subtasks || [], values: c.recordValues, startedAt: c.startedAt, endedAt: c.endedAt, auto: c.autoComplete || c.routine, goal: c.goal, series: c.id && seriesOf(c.id) !== c.id ? seriesOf(c.id) : null, repeats: !!c.routine || String(c.id).startsWith('occ-') }
     t.slots = c.extraSlots; t.within = hostOf(c.date, c.id)
-    // A one-day copy of a repeating medicine is still that dose. One that isn't from a series is a dose with nothing repeating.
-    if (meds[c.id] || meds[seriesOf(c.id)]) {
-      const due = t.time ? clockAt(c.date, t.time) : null, own = new Set(ownDoseSteps(all.find(r => r.id === seriesOf(c.id))).map(x => x.id))
-      const one = (id, title, yes) => { const n = notes[`${c.date}_${id}`] || {}, answer = doseAnswer({ done: yes, note: n }); return dose({ key: `${c.date}_${id}`, taskId: seriesOf(c.id), stepId: id === c.id ? null : id.slice(c.id.length + 1), title, date: c.date, dueMs: due, intervalDays: null, status: answer || ((due ?? clockAt(shift(c.date, 1), '00:00')) > now ? 'notYet' : 'unanswered'), reason: n.unavailableReason || null, takenAtMs: doseTakenAt({ done: yes, note: n }), delayedMs: null, taskTicked: done === true }) }
-      one(c.id, t.title, done === true)
-      for (const s of t.steps) if (own.has(s.id) && stepOnDay(s, c.date)) { one(`${c.id}~${s.id}`, s.text, s.done === true || comp[`${c.id}~${s.id}`] === true) }
-    }
-    else task(t, c.date, c.id, done)
+    if (!copies.includes(c)) task(t, c.date, c.id, done)   // a medicine is a dose, above
   }
-  const skips = withDetachedExceptions(data.exceptions, data.commitments), all = (data.recurring || []).filter(Boolean), rows = all.filter(r => !r.block), raw = new Map(rows.map(r => [r.id, r]))
-  // A medicine with no start date is due as far back as anyone looks. Nothing is
-  // known before the first thing you recorded, so its due days start there.
-  const firsts = [...Object.entries(comp).filter(([, v]) => v === true).map(([k]) => k.slice(0, 10)), ...Object.keys(notes).map(k => k.slice(0, 10)), ...(log || []).map(l => l?.date), ...(data.checkins || []).map(c => dayKey(Date.parse(c?.ts))), ...(data.episodes || []).map(e => dayKey(e?.start)), ...(data.journal || []).map(j => dayKey(j?.at))].filter(k => /^\d{4}-\d\d-\d\d$/.test(k || '')).sort()
-  const begins = firsts[0] > from ? firsts[0] : from
-  const taken = doseRecords({ recurring: all, exceptions: skips, completions: comp, dayNotes: notes, medIds: meds, from: begins, to: shift(today, 7), now }), doseSteps = new Set(taken.filter(d => d.stepId).map(d => `${d.taskId}~${d.stepId}`))
-  for (const d of taken) dose(d)
+  const rows = all.filter(r => !r.block), raw = new Map(rows.map(r => [r.id, r]))
   for (const r of all.filter(r => r.block)) for (let k = from; k <= today; k = shift(k, 1)) if (recurringActiveOn(r, k)) add({ id: `${k}_${r.id}`, kind: 'block', what: splitTimePrefix(r.label || r.text || '').title, date: k, planned: { at: null, mins: r.durationMins || null }, role: { is: 'container', from: 'saved as a time block' }, desc: r.note || r.description })
   for (let k = from; k <= today; k = shift(k, 1)) for (const o of recurringOccurrencesForDate(rows, k, skips)) {
     const r = raw.get(o.id), key = `${k}_${o.id}`, tick = comp[key]

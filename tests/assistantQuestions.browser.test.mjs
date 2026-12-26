@@ -47,9 +47,10 @@ function filterRows(rows, params) {
   }
   return out
 }
+let short = ''   // a list the server says is longer than what it sends
 function restApi(req, res, url, body) {
   const name = url.pathname.split('/')[3]
-  const send = (status, payload) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Content-Range': '*/' + (Array.isArray(payload) ? payload.length : 0) }); res.end(payload === undefined ? '' : JSON.stringify(payload)) }
+  const send = (status, payload) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Content-Range': '*/' + (Array.isArray(payload) ? payload.length + (name === short ? 5000 : 0) : 0) }); res.end(payload === undefined ? '' : JSON.stringify(payload)) }
   const wantsObject = (req.headers.accept || '').includes('vnd.pgrst.object')
   const returns = (req.headers.prefer || '').includes('return=representation')
   const reply = (status, rows) => {
@@ -183,6 +184,15 @@ try {
   await page.getByRole('button', { name:'Get answer' }).click()
   await answer.getByText(/Checked on this device/).waitFor()
   ok('general record questions stay read-only', planCalls === 0)
+  const partly = answer.getByText(/Some of your records haven’t loaded, so this may leave something out\./)
+  ok('nothing about missing records when everything loaded', await partly.count() === 0)
+  short = 'log_entries'
+  await page.getByRole('textbox', { name:'Ask about your records' }).fill('How did kayaking feel yesterday?')
+  await page.getByRole('button', { name:'Get answer' }).click()
+  await answer.getByText(/kayaking feel/).waitFor()
+  ok('an answer from a list that was cut short says so', await partly.waitFor({ timeout: 8000 }).then(() => true, () => false), await answer.innerText())
+  if (process.env.SHOT_DIR) await answer.screenshot({ path: process.env.SHOT_DIR + '/ask-partly.png' })
+  short = ''
   const screenshot = await page.evaluate(() => {
     const canvas = document.createElement('canvas')
     canvas.width = 1120; canvas.height = 340
