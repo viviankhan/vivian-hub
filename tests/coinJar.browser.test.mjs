@@ -37,11 +37,11 @@ if (!PART || PART === '1') { const s = await open(APR, () => ({ code: 1 }), fals
   await s.page.waitForTimeout(2500); const draws = await s.g.evaluate(async c => { const x = c.getContext('2d'), was = x.clearRect; let n = 0, least = 99; x.clearRect = function (...a) { n++; return was.apply(this, a) }; for (let i = 0; i < 4; i++) { n = 0; await new Promise(r => setTimeout(r, 700)); least = Math.min(least, n) } delete x.clearRect; return least })
   ok('settled, it rests', draws === 0, draws)
   const was = +(await at(s, 'data-total')); ok('it buys a medal', !!(await at(s, 'data-stuff')), was)
-  const medal = async () => { const m = await s.page.getByTestId('jar-medal').boundingBox(); await s.page.touchscreen.tap(m.x + m.width / 2, m.y + m.height / 2); await s.page.waitForTimeout(150) }
-  await medal(); ok('tap the medal: what it is, and what’s next', / in \d+$/.test(await s.page.getByTestId('jar-word').innerText()), await s.page.getByTestId('jar-word').innerText()); await s.shot('jar-medal')
+  const medal = async () => { const m = await s.g.boundingBox(); await s.page.touchscreen.tap(m.x + m.width / 2, m.y + m.height - 84 - 100); await s.page.waitForTimeout(150) }
+  await medal(); ok('tap the glass: what the medal is, and what’s next', / in \d+$/.test(await s.page.getByTestId('jar-word').innerText()), await s.page.getByTestId('jar-word').innerText()); await s.shot('jar-medal')
   await medal(); ok('and again closes it', await s.page.getByTestId('jar-word').count() === 0)
   const box = await s.g.boundingBox(); let named = ''
-  for (const dy of [14, 22, 30]) for (const dx of [0, -12, 14, 26]) { if (named) break; await s.page.touchscreen.tap(box.x + box.width * .42 + dx, box.y + box.height - 84 - dy); await s.page.waitForTimeout(120); if (await s.page.getByTestId('jar-word').count()) named = await s.page.getByTestId('jar-word').innerText() }
+  for (const dy of [8, 14, 22, 30]) for (const dx of [0, -12, 14, 26]) { if (named) break; await s.page.touchscreen.tap(box.x + box.width / 2 + dx, box.y + box.height - 84 - dy); await s.page.waitForTimeout(120); if (await s.page.getByTestId('jar-word').getByRole('button').count()) named = await s.page.getByTestId('jar-word').innerText() }
   ok('tap a coin: its name', lots(APR).some(t => named.includes(t.text)), named); await s.shot('jar-coin')
   const b = s.page.getByTestId('jar-word').getByRole('button', { name: 'A lot' }); const on = await b.getAttribute('aria-pressed'); await b.tap(); await s.page.waitForTimeout(300)
   ok('and she can say it counts a lot', on === 'false' && +(await at(s, 'data-total')) > was && await b.getAttribute('aria-pressed') === 'true', [was, await at(s, 'data-total')]); await s.ctx.close() }

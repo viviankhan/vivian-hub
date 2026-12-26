@@ -13,6 +13,7 @@
     "@supabase/supabase-js": "^2.39.0",
     "@tesseract.js-data/eng": "1.0.0",
     "pdfjs-dist": "^4.10.38",
+    "planck": "^1.5.1",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "tesseract.js": "7.0.0",
