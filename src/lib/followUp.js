@@ -40,7 +40,7 @@ const gap = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 
 const plain = (s) => String(s || '').toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ').trim()
 const word = (title) => (title.match(BIG) || [''])[0].toLowerCase()
 const wordsOf = (title) => word(title) ? [word(title)] : plain(title).split(' ').filter(w => w.length > 3 && !COMMON.test(w))
-const names = (text, title) => { const w = wordsOf(title), s = ` ${plain(text)} `; return w.length > 0 && w.every(x => s.includes(` ${x} `)) }
+export const names = (text, title) => { const w = wordsOf(title), s = ` ${plain(text)} `; return w.length > 0 && w.every(x => s.includes(` ${x} `)) }
 const parts = (text) => String(text || '').split(/(?<=[.!?])\s+|\n+/)
 // A sentence at a time: "worried about the exam. dinner went well" isn't an answer.
 const GOT = /\b(passed|failed|scored?|got (?:an?|the) \w+|\d{2,3} ?(?:%|percent|\/|out of|th)|[1-9]\d{2})\b/i

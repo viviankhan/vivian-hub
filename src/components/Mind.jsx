@@ -1288,7 +1288,7 @@ export function useMindWatch({
     where: wxSpot?.from === 'here' ? 'It’s for where you last were.' : wxSpot?.from === 'home' ? 'It’s for home.' : wxSpot ? 'It’s for the spot you gave.' : 'Bloom doesn’t know where you are yet. Good morning has a button for it.',
     show: (when) => { closeSettings?.(); when === 'morning' ? setMorningOpen(true) : setNightForced(true) },
   } : null
-  return { jar, asleep: mind && ready ? !!asleep : null, campfire: camp && !asleep ? { visit: () => setVisiting(true) } : null, nameAsk, weatherChip, daybreak, foods, openMeal, card, overlay: foodPhoto.ui ? <>{foodPhoto.ui}{overlay}</> : foodOverlay || overlay, offers, openFood, patternAnswers: mind?.answered, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
+  return { jar, asleep: mind && ready ? !!asleep : null, campfire: camp && !asleep ? { visit: () => setVisiting(true) } : null, nameAsk, askMissed: rules.askMissed, weatherChip, daybreak, foods, openMeal, card, overlay: foodPhoto.ui ? <>{foodPhoto.ui}{overlay}</> : foodOverlay || overlay, offers, openFood, patternAnswers: mind?.answered, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
 }
 
 // Open the card's own settings at one group ('ask' | 'night' | 'morning' |

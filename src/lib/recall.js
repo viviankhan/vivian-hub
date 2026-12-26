@@ -21,6 +21,8 @@
 import { recurringOccurrencesForDate, splitTimePrefix } from './occurrences.js'
 import { parsePlaceQuestion, answerPlaceQuestion, staysFor, nameScore, takeScope } from './visits.js'
 import { medAlerts, isMedAlert } from './lifelogPure.js'
+import { WHY } from './missWhy.js'
+import { saidNotDone } from './notDone.js'
 import { doseReport, doseId, ownDoseSteps } from './doseRecords.js'
 
 const MOOD_LABEL = { 1: 'Rough', 2: 'Low', 3: 'Okay', 4: 'Good', 5: 'Great' }
@@ -150,7 +152,7 @@ export function buildMoments(data) {
   for (const n of Object.values(dayNotes || {})) {
     if (!n || !n.date) continue
     const at = n.time ? dateOfKey(n.date) + (+n.time.slice(0, 2) * 60 + +n.time.slice(3, 5)) * 60000 : Date.parse(n.at || '') || dateOfKey(n.date) + 12 * 3600000
-    out.push({ kind: n.skipped ? 'skip' : 'note', at, date: n.date, title: n.title || '', text: n.text || '', mood: n.mood || null, photos: n.photos || [], place: n.place || placeAt(stays, at), mins: n.durationMins || null, time: n.time || '', taskId: n.taskId, skipped: !!n.skipped, unavailable: !!n.unavailable })
+    out.push({ kind: n.skipped ? 'skip' : 'note', at, date: n.date, title: n.title || '', text: n.text || (n.why && WHY[n.why.id] && saidNotDone(n) ? `${WHY[n.why.id]}, Bloom’s guess. ${n.why.say}` : ''), mood: n.mood || null, photos: n.photos || [], place: n.place || placeAt(stays, at), mins: n.durationMins || null, time: n.time || '', taskId: n.taskId, skipped: !!n.skipped, unavailable: !!n.unavailable })
   }
   // A one-off's own notes are part of what happened too.
   for (const c of commitments || []) {
