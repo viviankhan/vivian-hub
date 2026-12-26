@@ -2125,15 +2125,15 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 /* The bar: a handle on the right edge of the screen, low enough for a thumb,
    with room under it for the jump button and then ⋯ and +. Open, the three
    layers stack up above it, so the handle itself stays put. */
-.layer-bar { position: fixed; right: 0; bottom: calc(274px + env(safe-area-inset-bottom, 0px)); z-index: 40; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 8px; pointer-events: none; }
+.layer-bar { position: fixed; right: 0; bottom: calc(274px + env(safe-area-inset-bottom, 0px)); z-index: 40; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 12px; pointer-events: none; }
 .layer-bar > * { pointer-events: auto; }
 .layer-handle { width: 20px; height: 46px; border: none; border-radius: 12px 0 0 12px; background: rgba(255,255,255,.82); color: #5B6B7A; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: -2px 2px 10px rgba(20,30,40,.14); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 /* One white box on the edge, the same white as the handle, holds the three. */
-.layer-btns { display: flex; flex-direction: column; gap: 12px; padding: 12px 11px; border-radius: 18px 0 0 18px; background: rgba(255,255,255,.82); box-shadow: -2px 2px 10px rgba(20,30,40,.14); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); animation: layer-in .18s ease-out; }
+.layer-btns { display: flex; flex-direction: column; gap: 20px; padding: 16px 11px; border-radius: 20px 0 0 20px; background: rgba(255,255,255,.82); box-shadow: -2px 2px 10px rgba(20,30,40,.14); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); animation: layer-in .18s ease-out; }
 @keyframes layer-in { from { transform: translateX(100%); opacity: 0; } to { transform: none; opacity: 1; } }
 .layer-btn { position: relative; width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid #E3E8EE; background: #fff; color: #7A8794; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 /* Slim to look at, with a taller target for a thumb. They stand in one line with the jump button, ⋯ and + below them. */
-.layer-btn::after { content: ""; position: absolute; inset: -6px -8px; }
+.layer-btn::after { content: ""; position: absolute; inset: -10px -8px; }
 .layer-btn.on { background: var(--forest); border-color: var(--forest); color: #fff; }
 @media (prefers-reduced-motion: reduce) { .layer-btns { animation: none; } }
 .rail-media { position: absolute; left: 3px; top: 0; bottom: 0; width: 10px; pointer-events: none; }
