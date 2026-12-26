@@ -79,6 +79,7 @@ export function musicByDay(plays) {
     if (p.at < atHour(key, 5)) d.night++
     const k = trackKey(p.artist, p.track)
     const t = d.by.get(k) || { key: k, artist: p.artist, track: p.track, n: 0 }
+    if (p.cover && !t.cover) t.cover = p.cover
     t.n++; d.by.set(k, t)
   }
   const out = {}

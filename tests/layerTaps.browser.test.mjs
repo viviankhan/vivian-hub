@@ -3,6 +3,7 @@
 // five songs, a place opens a map to its left, and the night says when.
 //
 // Builds its own copy of the app (into dist-layertaps/) pointed at the stand-in.
+import { openInsights, openView } from './insightsView.mjs'
 import { chromium } from 'playwright'
 import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
@@ -53,6 +54,8 @@ function seed() {
       { id: 'c-dnd', user_id: UID, text: 'DnD', date: '2026-12-03', time: '19:30:00', duration_mins: 120, cat: 'social', done: false, created_at: '2026-12-01T00:00:00Z' },
       { id: 'c-call', user_id: UID, text: 'Call Mom back', date: '2026-12-03', time: '20:00:00', duration_mins: 15, cat: 'personal', done: false, created_at: '2026-12-01T00:00:00Z' },
     ],
+    web_sync_sources: [{ profile_id: 'abc123', last_ok: isoDec(3, 16, 20), last_error: null }],
+    web_visits: ['nature.com', 'reddit.com', 'nature.com'].map((root, i) => ({ user_id: UID, root, n: 2, device: '', bucket: isoDec(3, 14, i * 5) })),
     kv_store: [
       { user_id: UID, key: 'recurring_meta', value: {
         'r-work': { block: true, durationMins: 480, location: WORK },
@@ -126,6 +129,7 @@ const server = http.createServer((req, res) => {
     try { body = raw ? JSON.parse(raw) : null } catch {}
     const json = (status, payload) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(payload)) }
     const p = url.pathname
+    if (p === '/functions/v1/site-icon') { sitesAsked.push(url.searchParams.get('site')); return json(200, { icon: 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#2a7"/></svg>').toString('base64') }) }
     if (p.startsWith('/functions/v1/')) return json(404, {})
     if (p === '/auth/v1/user') return json(200, user)
     if (p === '/auth/v1/token') return json(200, session)
@@ -146,13 +150,19 @@ await new Promise(r => server.listen(PORT, r))
 let pass = 0, fail = 0
 const ok = (n, c, x = '') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, x) } }
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
-const errors = []
+const errors = [], sitesAsked = []
 
 async function openAt(clock) {
   db.tables = seed()
   const ctx = await browser.newContext({ viewport: { width: 393, height: 854 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, serviceWorkers: 'block' })
   await ctx.route('https://nominatim.openstreetmap.org/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }))
   await ctx.route('https://tile.openstreetmap.org/**', r => { const [z,x,y]=r.request().url().match(/\d+/g); r.fulfill({contentType:'image/svg+xml',body:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><rect width="256" height="256" fill="#eef0e6" stroke="#cdd3c4"/><path d="M0 90H256M150 0V256M0 200L256 150" stroke="#fff" stroke-width="12"/><text x="20" y="60" font-size="15" fill="#777">${z}/${x}/${y}</text></svg>`}) })
+  // Apple's search: apps by name (none called Maps), and a cover for each song.
+  await ctx.route('https://itunes.apple.com/**', r => {
+    const q = new URL(r.request().url()).searchParams, term = q.get('term'), app = q.get('entity') === 'software'
+    r.fulfill({ contentType: 'text/javascript', body: `${q.get('callback')}(${JSON.stringify({ results: [{ trackName: term === 'Maps' ? 'Mapster' : app ? term + ' - the app' : term, artworkUrl100: `https://pics.test/${app ? 'app' : 'song'}/${encodeURIComponent(term)}/100x100bb.jpg` }] })})` })
+  })
+  await ctx.route('https://pics.test/**', r => r.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="${/app/.test(r.request().url()) ? '#d4502a' : '#7a4bd0'}"/><circle cx="20" cy="20" r="9" fill="#fff"/></svg>` }))
   const page = await ctx.newPage()
   page.on('pageerror', e => errors.push(String(e)))
   await page.clock.install({ time: clock })
@@ -179,6 +189,11 @@ const bring = async (l) => { await l.evaluate(e => e.scrollIntoView({ block: 'ce
 
 const chrome = marks('apps').last(); await bring(chrome); await chrome.locator('.layer-icon').tap(); await pause()
 ok('an app icon lists every app its number counts', await count('app-line') === 6 && await chrome.locator('.layer-badge').innerText() === '6', await count('app-line'))
+await page.waitForTimeout(10000)   // Apple is asked for one app at a time
+const icons = await page.$$eval('[data-testid="app-line"]', l => l.map(e => [e.querySelector('b').innerText, decodeURIComponent(e.querySelector('.app-art')?.src || '')]))
+ok('each app shows its own icon', icons.filter(([n]) => n !== 'Maps').every(([n, u]) => u.includes(`/app/${n}/`)), JSON.stringify(icons))
+ok('and keeps its letters where the store has none called that', icons.find(([n]) => n === 'Maps')?.[1] === '', JSON.stringify(icons))
+if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/apps.png' })
 await page.locator('[data-testid="app-sheet"] .rail-log').tap(); await pause()
 
 ok('and only them, with the order they came in folded', await count('app-order') === 0)
@@ -204,6 +219,15 @@ ok('a tap outside closes it, and presses nothing else', await count('spot-card')
 const night = page.locator('.layer-night').first(); await bring(night); await night.tap({ position: { x: 20, y: 6 } }); await pause()
 const tip = page.locator('.layer-tip'), tb = await tip.boundingBox().catch(() => null), nb = await night.boundingBox()
 ok('the night says when you slept, beside your finger', /Asleep 1:00.AM – 7:30.AM/.test(await tip.innerText().catch(() => '')) && Math.abs(tb.y + tb.height / 2 - (nb.y + 6)) < 16, JSON.stringify([tb, nb]))
+// The websites and songs of the day, in Insights.
+await openInsights(page); await openView(page, 'state')
+await page.locator('[data-testid="mind-card"] .mind-card-head').click(); await pause()
+await page.getByTestId('mind-details').click(); await pause()
+await page.getByTestId('tile-sites').click(); await page.waitForTimeout(3500)
+const rows = await page.$$eval('[data-testid="web-row"]', l => l.map(e => [e.querySelector('b').innerText, e.querySelector('.app-art')?.src.slice(0, 30) || '']))
+ok('a site shows its own icon, and one with an app shows the app’s', rows.length === 2 && rows.some(([n, u]) => n === 'nature.com' && u.startsWith('data:image/png')) && rows.some(([n, u]) => n === 'Reddit' && u.startsWith('https://pics.test/app/')), JSON.stringify(rows))
+ok('only the site was asked for, once, from Bloom’s server', sitesAsked.join() === 'nature.com', sitesAsked.join())
+if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/sites.png' })
 ok('no errors', errors.length === 0, errors.join(' | '))
 
 console.log(`\n${pass} passed, ${fail} failed`)

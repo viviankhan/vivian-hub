@@ -32,6 +32,18 @@ export async function connectWeb({ apiKey, profileId = '' }) {
     return res.ok && data ? data : { error: data?.error || 'Bloom couldn’t connect. Try again in a minute.' }
   } catch { return { error: 'Bloom couldn’t be reached. Check your connection and try again.' } }
 }
+// A site's own icon, fetched by Bloom's server (the site-icon function), so
+// asking for it isn't logged as a visit. → data URL, null (it has none), or
+// undefined (no answer: ask another time)
+export async function fetchSiteIcon(site) {
+  if (!supabase) return undefined
+  try {
+    const { data: { session } = {} } = await supabase.auth.getSession()
+    if (!session?.access_token) return undefined
+    const res = await fetch(`${supabaseUrl}/functions/v1/site-icon?site=${encodeURIComponent(site)}`, { headers: { apikey: supabaseAnonKey, Authorization: `Bearer ${session.access_token}` } })
+    return res.ok ? (await res.json()).icon || null : undefined
+  } catch { return undefined }
+}
 // The settings profile this device installs (iPhone, iPad, Mac).
 export const deviceProfileUrl = (profileId, name) => `${supabaseUrl}/functions/v1/web-connect?id=${encodeURIComponent(profileId)}&name=${encodeURIComponent(name)}`
 

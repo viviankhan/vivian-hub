@@ -21,6 +21,7 @@ on:
       - 'supabase/functions/place-hook/**'
       - 'supabase/functions/web-sync/**'
       - 'supabase/functions/web-connect/**'
+      - 'supabase/functions/site-icon/**'
       - 'supabase/functions/parse-event/**'
       - 'supabase/functions/parse-meal/**'
       - 'supabase/functions/wake-alarm/**'
@@ -96,6 +97,10 @@ jobs:
       - name: Deploy web-connect
         if: steps.have.outputs.ok == 'yes'
         run: supabase functions deploy web-connect --project-ref "${{ steps.have.outputs.ref }}"
+      # The icons in the websites list.
+      - name: Deploy site-icon
+        if: steps.have.outputs.ok == 'yes'
+        run: supabase functions deploy site-icon --project-ref "${{ steps.have.outputs.ref }}"
       # The wake time for the alarm Shortcut (ALARM.md). Read-only.
       - name: Deploy wake-alarm
         if: steps.have.outputs.ok == 'yes'

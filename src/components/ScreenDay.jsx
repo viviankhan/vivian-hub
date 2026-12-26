@@ -14,6 +14,7 @@
 // ─────────────────────────────────────────────────────────────
 import { useState } from 'react'
 import { InlineIcon } from './IconPicker.jsx'
+import AppIcon from './AppIcon.jsx'
 import { sessionsOnDay, daySummary, appColor, isVideoApp } from '../lib/usage.js'
 import { shiftDay } from '../lib/sleep.js'
 
@@ -49,7 +50,7 @@ export function AppRows({ apps, max = 8 }) {
     <>
       {rows.map(a => (
         <div key={a.app} data-testid="screen-app" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, padding: '4px 0' }}>
-          <span style={{ width: 9, height: 9, borderRadius: '50%', background: appColor(a.app), flexShrink: 0 }} />
+          <AppIcon name={a.app} size={20} />
           <span style={{ width: 104, flexShrink: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text)' }}>{a.app}</span>
           <span style={{ flex: 1, height: 5, borderRadius: 3, background: 'color-mix(in srgb, var(--border) 55%, transparent)', overflow: 'hidden' }}>
             <span style={{ display: 'block', height: '100%', width: `${Math.max(3, (a.mins / top) * 100)}%`, background: appColor(a.app), borderRadius: 3 }} />
