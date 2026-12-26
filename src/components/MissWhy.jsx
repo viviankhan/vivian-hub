@@ -70,7 +70,7 @@ export function useMissWhy({ on = true, planOf, stops, sessions, texts, checkins
   const save = async (text) => { try { if (vent) await addJournalEntry({ text }); else await setDayNote(m.date, m.id, { text }, { title: m.title }); await put({ at: asked[it.key]?.at || now, done: true }) } catch { failed() } }
   const when = m && `${m.date === day(now) ? 'Today' : 'Yesterday'}${Number.isFinite(m.startMs) ? `, ${new Date(m.startMs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}`
   return { quietMood, askedToday, line: {
-    key: it.key, about: m ? [`${m.date}_${m.id}`] : [], think: vent ? 'Want to vent?' : 'What happened?',
+    key: it.key, about: m ? [`${m.date}_${m.id}`] : [], think: '?',
     say: vent ? 'Want to vent?' : `What got in the way of ${m.title}?`, sub: vent ? 'It goes in your Thought journal.' : when,
     onSave: ({ text }) => save(text), onClose: () => { put({ at: asked[it.key]?.at || now, done: true }) },
     onSeen: () => { if (!asked[it.key]) put({ at: now }) },

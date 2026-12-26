@@ -104,6 +104,8 @@ things to settle about the day.
 What it asks about (2026-12-26): not what she does regularly ("nothing unique or impactful"), but "ordinary things that inspire joy. Like a positive journal
 thought or a picture of something pretty or a positive sticky note anything like that across all instances of bloom". That is `src/lib/joy.js`. A new place she
 can write or keep a photo goes in `joyful` there.
+Of "How was this?": "dumb. Bloom is supposed to be growing and learning about you. It should be a question mark with the normal menu". So every question's thought is
+just "?", it opens the normal menu, and it asks about the thing itself, from what Bloom knows ("What is it about snow?"), never a line that fits anything.
 
 ## Components in a block
 

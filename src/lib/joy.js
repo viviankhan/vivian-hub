@@ -9,15 +9,22 @@
 //     from:  'journal' | 'sticky' | 'mood' | 'task' | 'song'
 //     quote: her own happy sentence, or '' when it's only a picture
 //     look:  it's only a picture, so it has to look like one first (pictureLike)
-//     rated: she already said how it felt, so only words are asked for
+//     mood:  what she already said it was, so the menu starts from it
+//     about: what it's about, 'snow' or 'Mara', or ''
+//     seen:  { n, since } how many of these are about the same thing
 //   nextJoy({ ..., asked, plan, looks, now }) → one of those, or null
 //     looks: { [photo id]: true | false } once a picture has been looked at
 //
+// It's there to learn her: what it is about a thing. So what keeps coming up is
+// asked about first, and a thing she has answered about isn't asked about again.
+// A place she closes twice without ever answering is left alone.
 // Each is asked about once, a few hours to ten days after, when she's free, and
 // not after a low mood. Left alone, it asks less and less often.
 //
 // Bloom can't tell what's in a picture. pictureLike only tells a colourful photo
 // from a page, a receipt or a screenshot. Pure. tests/joy.test.mjs.
+import { peopleIn } from './people.js'
+
 const HOUR = 3600000, DAY = 24 * HOUR
 export const JOY = { after: 3 * HOUR, days: 10, open: HOUR, low: 6 * HOUR, from: 9, to: 22, every: [2, 4, 7] }
 
@@ -39,6 +46,15 @@ export function gladIn(text, more = false) {
   const all = parts(text), s = all.find(p => says(GLAD, p)) || (more && all.find(p => says(NICE, p))) || ''
   return s.length > 140 ? s.slice(0, 138).replace(/\s+\S*$/, '') + '…' : s
 }
+// What a happy sentence is about: someone, something of hers, or a thing in the world. '' when it isn't clear.
+const THING = /\b(snow|rain|sunsets?|sunrises?|rainbows?|flowers|trees|leaves|clouds|stars|birds|sky|moon|ocean|beach|lake|river|coffee|tea|matcha|boba|cake|cookies|bread|soup|ramen|sushi|pizza|music|dancing|salsa|climbing|hiking|running|swimming|painting|drawing|singing|baking|cooking|reading|candles|cats?|dogs?|puppy|kittens?|bunny|bunnies)\b/i
+const THE = /^(?:sky|moon|ocean|beach|lake|river)$/, ONE = { sunset: 'sunsets', sunrise: 'sunrises', rainbow: 'rainbows', cat: 'cats', dog: 'dogs', puppy: 'puppies', kitten: 'kittens', bunny: 'bunnies' }
+const MINE = /\bmy ((?!day|life|own|favou?rite|best|first|last|new|old|whole|heart|head|mind|time|week|night|morning|evening|god|gosh|way|self|turn|back)[a-z]{3,})\b/i
+export function subjectOf(text) {
+  const who = peopleIn({ desc: String(text || '') })[0]; if (who) return who
+  const mine = MINE.exec(text || ''); if (mine) return `your ${mine[1].toLowerCase()}`
+  const w = THING.exec(text || '')?.[1].toLowerCase(); return !w ? '' : THE.test(w) ? `the ${w}` : ONE[w] || w
+}
 const HEAVY = new Set(['anxiety', 'regret', 'disgust', 'anger', 'sadness', 'overwhelm', 'loneliness'])
 const pics = (x) => (Array.isArray(x?.photos) ? x.photos : []).filter(p => typeof p === 'string')
 const time = (v) => (typeof v === 'number' ? v : Date.parse(v))
@@ -51,14 +67,16 @@ export function joyful({ journal = [], thoughts = [], checkins = [], notes = {},
     const quote = gladIn(text, good || photos.length > 0)
     // A picture by itself counts on a page she keeps for herself, or with a good mood.
     if (!quote && !(photos.length && (good || (alone && !LATER.test(text || ''))))) return
-    out.push({ key: `joy:${from}:${id}`, from, id, at: t, quote, photos, look: !quote && !good, rated: !!mood, title, note: String(text || '').trim() })
+    out.push({ key: `joy:${from}:${id}`, from, id, at: t, quote, photos, look: !quote && !good, mood: mood || null, about: title || subjectOf(quote), title, note: String(text || '').trim() })
   }
   for (const j of journal || []) if (j?.id) add('journal', j.id, j.at, j.text, j, { mood: j.mood, alone: true })
   for (const t of thoughts || []) if (t?.id && !t.scheduled && !t.done && !t.completed) add('sticky', t.id, t.createdAt, [t.title, t.text].filter(Boolean).join('. '), t, { alone: true })
   // An answer to one of these questions isn't another one to ask about.
   for (const c of checkins || []) if (c?.id && !c.eventKey && !(c.emotions || []).some(e => HEAVY.has(e))) add('mood', c.id, c.ts, c.note, c, { mood: c.mood })
   for (const [k, n] of Object.entries(notes || {})) if (n && !n.notDone && !n.skipped && !n.didntHappen && !n.takenAt && !n.unavailable && !n.med) add('task', k, n.at || `${n.date}T12:00:00`, n.text, n, { mood: n.mood, title: n.title || '' })
-  for (const f of feels || []) if (f?.stars === 5 && !HARD.test(f.note || '')) out.push({ key: `joy:song:${f.key}`, from: 'song', id: f.key, at: f.at, quote: '', photos: [], look: false, rated: true, title: f.track, artist: f.artist, note: f.note || '' })
+  for (const f of feels || []) if (f?.stars === 5 && !HARD.test(f.note || '')) out.push({ key: `joy:song:${f.key}`, from: 'song', id: f.key, at: f.at, quote: '', photos: [], look: false, mood: null, about: `“${f.track}”`, title: f.track, artist: f.artist, note: f.note || '' })
+  const by = new Map(); for (const x of out) if (x.about) by.set(x.about, [...(by.get(x.about) || []), x.at])
+  for (const x of out) { const l = by.get(x.about) || [x.at]; x.seen = { n: l.length, since: Math.min(...l) } }
   return out.sort((a, b) => b.at - a.at)
 }
 
@@ -75,7 +93,9 @@ export function nextJoy({ asked = {}, plan = [], looks = {}, now, ...from }) {
   const h = new Date(now).getHours()
   if (h < JOY.from || h >= JOY.to || plan.some(p => !p.block && !p.done && p.s < now + HOUR / 2 && p.e > now)) return null
   if ((from.checkins || []).some(c => c.mood && c.mood <= 2 && now - Date.parse(c.ts) >= 0 && now - Date.parse(c.ts) < JOY.low)) return null
-  return all.find(x => !asked[x.key] && !(x.from === 'task' && asked[`went:${x.id.slice(0, 10)}_${x.title.toLowerCase().trim()}`]) && now - x.at >= JOY.after && now - x.at < JOY.days * DAY && (!x.look || looks[x.photos[0]] === true)) || null
+  const known = new Set(mine.filter(([, r]) => r.answered && r.about).map(([, r]) => r.about)), shut = (f) => { const l = mine.filter(([k]) => k.startsWith(`joy:${f}:`)); return !l.some(([, r]) => r.answered) && l.filter(([, r]) => r.closed).length >= 2 }
+  return all.filter(x => !asked[x.key] && !known.has(x.about) && !shut(x.from) && !(x.from === 'task' && asked[`went:${x.id.slice(0, 10)}_${x.title.toLowerCase().trim()}`]) && now - x.at >= JOY.after && now - x.at < JOY.days * DAY && (!x.look || looks[x.photos[0]] === true))
+    .sort((a, b) => Math.min(b.seen.n, 3) - Math.min(a.seen.n, 3) || b.at - a.at)[0] || null
 }
 // The pictures worth looking at, for nextJoy's `looks`.
 export const toLook = (from, now) => joyful(from).filter(x => x.look && now - x.at < JOY.days * DAY).map(x => x.photos[0]).slice(0, 6)
