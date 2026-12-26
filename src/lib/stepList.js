@@ -3,6 +3,7 @@
 // (`days`), start on a day (`from`), or belong to one day only (`only`). One you
 // removed keeps its place in the list, so earlier days still have it: `gone` is
 // the day it was taken off from, `off` lists single days it was taken off.
+import { lastRule } from './fromLast.js'
 const WEEKDAYS = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday']
 
 // Whether it is part of the task on `day`, whatever weekday that is.
@@ -11,11 +12,14 @@ export function stepInUse(step, day) {
   return step.only ? step.only === day : !(step.from && day < step.from)
 }
 // What a step carries besides its words, for screens that save it again.
-export const stepDates = (s) => Object.fromEntries(['from', 'only', 'gone', 'off'].filter(k => s?.[k]?.length).map(k => [k, s[k]]))
+export const stepDates = (s) => Object.fromEntries(['from', 'only', 'gone', 'off', 'fromLast', 'of'].filter(k => s?.[k]?.length).map(k => [k, s[k]]))
 
 export function stepOnDay(step, day) {
   if (!step?.id || !stepInUse(step, day)) return false
   if (step.only) return true
+  // Weekly, counted from the last time it was done (lib/fromLast.js).
+  const counted = step.last && step.days?.length === 1 ? lastRule(step.last, 7, day) : null
+  if (counted != null) return counted
   return !Array.isArray(step.days) || !step.days.length || step.days.includes(WEEKDAYS[new Date(day + 'T12:00:00').getDay()])
 }
 
