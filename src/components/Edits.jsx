@@ -22,6 +22,14 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'The campfire is higher up the screen',
+    changes: [
+      'In sleep mode, the fire and everything around it sit about a third of the way up, with taller trees and less empty sky. The clouds have more ground to wander on, and “Open Bloom” no longer covers them.',
+      'The strip behind the clock should be night-colored there now, not grey.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'An inventory for your routines, and timers that follow you',
     changes: [
       'On a routine’s Focus page, a small tab on the left opens its inventory. Tap one to add it to that day’s steps only. Type under New to keep something there, and Edit takes one out.',
@@ -29,6 +37,14 @@ const EDIT_LOG = [
       'Something every other day can count from the last time you did it, also when you add it from the inventory.',
       'A weekly medication can count a week from the day you really took it. Early or late, the next one moves. If you tick it without a time, Bloom uses the day you ticked it, and you can correct it in its details.',
       'On days it isn’t due, Take meds’ details say when the next one is, with “I took it today”.',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    summary: 'Unchecking a medication asks why too',
+    changes: [
+      'If you uncheck a dose and say you missed it, you get the same questions as on the medication card: Skipped or Couldn’t take it, and why, if you want to say. Before, it closed without asking.',
+      'It takes the place of “Add a note” there.',
     ],
   },
   {

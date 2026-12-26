@@ -38,7 +38,6 @@ try {
   await startFocus(page)
   const addInFocus = async (text, days) => {
     await page.getByTestId('focus-add-step').tap()
-    await page.getByRole('button',{name:'Inside Collect papers',exact:true}).tap()
     await page.getByTestId('focus-add-name').fill(text)
     await page.getByTestId('focus-add-name').press('Enter')
     await page.getByRole('button',{name:days,exact:true}).tap()

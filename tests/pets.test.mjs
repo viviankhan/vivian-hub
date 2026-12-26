@@ -13,12 +13,13 @@ ok('one you made up goes by the mood it came with', natureOf({ kind: 'feeling', 
 ok('cold in snow, or by the thermometer; warm at 20', climateOf({ temp: 24, camp: { snowing: 1 } }) === 'cold' && climateOf({ temp: 3, camp: {} }) === 'cold' && climateOf({ temp: 22, camp: {} }) === 'warm' && climateOf({ temp: 14, camp: {} }) === 'mild')
 ok('with no forecast, by the season', climateOf({ camp: { season: 'winter' } }) === 'cold' && climateOf({ camp: { season: 'summer' } }) === 'warm')
 const env = (climate, x = {}) => ({ climate, wet: false, sleepy: 0, naps: [{ x: 93, y: -20 }, { x: -92, y: 9 }], medal: { x: 120, y: 54 }, rnd: roll(99), ...x })
-const time = (climate, x) => { const e = env(climate, x), pets = makePets(who, e), had = {}; let bad = 0
-  for (let i = 0; i < 20000; i++) { stepPets(pets, .05, e); for (const p of pets) { had[p.id] ??= {}; had[p.id][p.act] = (had[p.id][p.act] || 0) + 1 / 20000; const q = poseOf(p, i * .05); if (![q.x, q.y, q.sx, q.sy].every(Number.isFinite) || Math.abs(p.x) > 170 || p.y > 64 || (Math.abs(p.x) < 40 && p.y < 36)) bad++ } }
-  const all = (a) => Object.values(had).reduce((s, h) => s + (h[a] || 0), 0) / who.length; return { had, all, bad } }
+const time = (climate, x) => { const e = env(climate, x), pets = makePets(who, e), had = {}; let bad = 0, far = 0
+  for (let i = 0; i < 20000; i++) { stepPets(pets, .05, e); for (const p of pets) { had[p.id] ??= {}; had[p.id][p.act] = (had[p.id][p.act] || 0) + 1 / 20000; const q = poseOf(p, i * .05); far = Math.max(far, p.y); if (![q.x, q.y, q.sx, q.sy].every(Number.isFinite) || Math.abs(p.x) > 170 || p.y > (e.deep || 62) + 2 || (Math.abs(p.x) < 40 && p.y < 36)) bad++ } }
+  const all = (a) => Object.values(had).reduce((s, h) => s + (h[a] || 0), 0) / who.length; return { had, all, bad, far } }
 const cold = time('cold'), warm = time('warm')
 ok('cold: mostly in the pile, and nobody flat on the grass', cold.all('cuddle') > .45 && cold.had.anxiety.splay === undefined, cold.all('cuddle'))
 ok('warm: on the grass and playing, hardly any pile', warm.all('splay') > .2 && warm.all('cuddle') < .1 && warm.all('play') > cold.all('play') * 2, `${warm.all('splay')} ${warm.all('cuddle')} ${warm.all('play')} ${cold.all('play')}`)
+const roomy = time('mild', { deep: 110 }); ok('with more ground in front, they use it, and still not the fire', roomy.far > 90 && roomy.far <= 112, roomy.far)
 ok('nobody walks through the fire or off the edge', cold.bad + warm.bad === 0, cold.bad + warm.bad)
 const top = (id, kind = 'feeling', v = 3) => Object.entries(odds({ id, kind, v }, env('mild'))).sort((a, b) => b[1] - a[1])[0][0]
 ok('each does what it is', ['excitement', 'anger', 'hope', 'pride', 'gratitude', 'loneliness', 'anxiety', 'disgust', 'contentment'].map(i => top(i)).join() === 'play,stomp,gaze,stand,comfort,apart,pace,back,nap')

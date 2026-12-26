@@ -59,13 +59,13 @@ const Medals = ({ badges, month, date, size }) => <span className="cl-grid">
 </span>
 
 const quiet = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-function Pets({ list, camp, climate, late, naps }) {
+function Pets({ list, camp, climate, late, naps, deep }) {
   const els = useRef({}), [shut, setShut] = useState(''), want = useRef(null)
-  want.current = { climate, wet: camp.rain > 0, naps, medal: { x: MEDAL.x - 30, y: MEDAL.y + 10 }, rnd: Math.random }
+  want.current = { climate, wet: camp.rain > 0, deep, naps, medal: { x: MEDAL.x - 30, y: MEDAL.y + 10 }, rnd: Math.random }
   useEffect(() => {
     let raf = 0, last = 0, age = late ? 400 : 0, t = Math.random() * 50, was = ''
     const env = () => ({ ...want.current, sleepy: Math.max(0, Math.min(1, (age - 60) / 300)) }), pets = makePets(list, env())
-    const draw = () => { for (const p of pets) { const el = els.current[p.id]; if (!el) continue; const q = poseOf(p, t), foot = p.size * .73; el.style.transform = `translate(${(q.x - p.size / 2).toFixed(2)}px, ${(q.y - foot - q.lift).toFixed(2)}px) rotate(${q.rot.toFixed(2)}deg) scale(${q.sx.toFixed(3)}, ${q.sy.toFixed(3)})`; el.style.zIndex = Math.round(100 + (p.up > .5 ? 40 : q.y)); el.dataset.act = p.act }
+    const draw = () => { for (const p of pets) { const el = els.current[p.id]; if (!el) continue; const q = poseOf(p, t), foot = p.size * .73, near = 1 + Math.max(0, q.y - 50) * .004; el.style.transform = `translate(${(q.x - p.size / 2).toFixed(2)}px, ${(q.y - foot - q.lift).toFixed(2)}px) rotate(${q.rot.toFixed(2)}deg) scale(${(q.sx * near).toFixed(3)}, ${(q.sy * near).toFixed(3)})`; el.style.zIndex = Math.round(100 + (p.up > .5 ? 40 : q.y)); el.dataset.act = p.act }
       const now = pets.filter(asleepPet).map(p => p.id).join(); if (now !== was) setShut(was = now) }
     if (quiet()) { t = 0; draw(); return }
     const loop = (ms) => { raf = requestAnimationFrame(loop); if (ms - last < 32) return; const dt = Math.min(.08, (ms - last) / 1000 || .03); last = ms; t += dt; age += dt; stepPets(pets, dt, env()); draw() }
@@ -76,14 +76,16 @@ function Pets({ list, camp, climate, late, naps }) {
 }
 
 export default function CampLife({ camp, temp = null, date, outfit, wardrobe, badges, checkins, late = false }) {
-  const [k, setK] = useState(1), [open, setOpen] = useState(false)
-  useEffect(() => { const see = () => setK(Math.min(1.25, Math.max(.84, window.innerWidth / 390))); see(); window.addEventListener('resize', see); return () => window.removeEventListener('resize', see) }, [])
+  const root = useRef(null), [k, setK] = useState(1), [deep, setDeep] = useState(0), [open, setOpen] = useState(false)
+  useEffect(() => { const see = () => { const w = Math.min(1.25, Math.max(.84, window.innerWidth / 390)); setK(w)
+    // The clouds have the ground down to just above the buttons.
+    setDeep(Math.max(62, Math.min(130, ((parseFloat(getComputedStyle(root.current).bottom) || 138) - 122) / w))) }; see(); window.addEventListener('resize', see); return () => window.removeEventListener('resize', see) }, [])
   const ids = (outfit?.items || []).join(), pieces = useMemo(() => piecesOf(ids ? ids.split(',') : [], wardrobe), [ids, wardrobe]), pile = folded(pieces), top = pile.length ? pile.at(-1).y + pile.at(-1).h : 0
   // The same clouds until something about today changes, so they aren't set down afresh each minute.
   const who = JSON.stringify(cast(checkins, date)), list = useMemo(() => JSON.parse(who), [who]), medal = normalizeBadge(badges?.[date]), month = monthOf(badges, date), climate = climateOf({ temp, camp })
   const naps = [...(top ? [{ x: LOG_R.x - 6, y: LOG_R.y - 18 - top }] : [{ x: LOG_R.x - 8, y: LOG_R.y - 18 }]), { x: LOG_L.x + 20, y: LOG_L.y - 17 }, { x: LOG_L.x - 24, y: LOG_L.y - 17 }]
   return <>
-    <div className={`cl${camp.light > .5 ? ' day' : ''}`} data-testid="camp-life" data-climate={climate} style={{ scale: k, '--fire': camp.fire }}>
+    <div ref={root} className={`cl${camp.light > .5 ? ' day' : ''}`} data-testid="camp-life" data-climate={climate} style={{ scale: k, '--fire': camp.fire }}>
       {month.n > 0 && <button type="button" className="cl-board" data-testid="camp-board" aria-label={`${month.n} medal${month.n === 1 ? '' : 's'} in ${month.name}`} aria-expanded={open} onClick={() => setOpen(!open)}><s /><s /><Medals badges={badges} month={month} date={date} size={11.5} />{camp.snow > 0 && <em />}</button>}
       <Log at={LOG_L} snow={camp.snow > 0} /><Log at={LOG_R} snow={camp.snow > 0 && !pile.length} />
       {pieces.length > 0 && <Clothes pieces={pieces} pile={pile} top={top} />}
@@ -91,7 +93,7 @@ export default function CampLife({ camp, temp = null, date, outfit, wardrobe, ba
         <svg viewBox="-34 -112 50 114" width="50" height="114" aria-hidden="true"><path d="M4 0C3 -40 6 -70 3 -96Q0 -110 -14 -107Q-19 -105 -18 -99" fill="none" stroke="#3a2a30" strokeWidth="5.4" strokeLinecap="round" /><path d="M4 0C3 -40 6 -70 3 -96Q0 -110 -14 -107Q-19 -105 -18 -99" fill="none" stroke="#8d6652" strokeWidth="3" strokeLinecap="round" /></svg>
         <span className="cl-swing"><i /><DayCoin glyph={medal.glyph} metal={medal.metal} date={date} full={medal.full === true} size={40} live /></span>
       </div>}
-      <Pets list={list} camp={camp} climate={climate} late={late} naps={naps} />
+      {deep > 0 && <Pets list={list} camp={camp} climate={climate} late={late} naps={naps} deep={deep} />}
     </div>
     {open && <button type="button" className="cl-big" data-testid="camp-board-big" aria-label="Put the board back" onClick={() => setOpen(false)}><Medals badges={badges} month={month} date={date} size={36} /></button>}
   </>
