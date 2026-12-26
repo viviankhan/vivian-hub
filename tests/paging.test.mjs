@@ -21,7 +21,7 @@ const shim = async (name, extra = {}) => {
   return [await import(path), path]
 }
 const mock = await import(resolve(here, 'mock-supabase.mjs')), { readAll, readTable, laterThan } = await import('../src/lib/paging.js'), cov = await import('../src/lib/coverage.js'), off = await import('../src/lib/offline.js')
-const [S, storagePath] = await shim('storage'), [P] = await shim('placeHooks', { storage: storagePath }), [W] = await shim('webSync', { storage: storagePath })
+const [S, storagePath] = await shim('storage'), [, keptPath] = await shim('kept', { storage: storagePath }), [P] = await shim('placeHooks', { storage: storagePath, kept: keptPath }), [W] = await shim('webSync', { storage: storagePath, kept: keptPath })
 await off.ready(); S.setStorageUser('user-1')
 
 let pass = 0, fail = 0
@@ -87,8 +87,18 @@ console.log('\n— places and sites —')
 const now = Date.now(), at = (i) => new Date(now - 6 * 86400000 + (i >> 3) * 1000).toISOString()
 fresh(Array.from({ length: 8662 }, (_, i) => ({ id: i + 1000000, task_id: 't', kind: 'ping', lat: 1, lng: 1, at: at(i) })), 'place_events')
 r = await P.fetchPlaceEvents(); ok('8,662 check-ins, 8 at each time', r.rows.length === 8662 && r.status === 'complete' && r.requests === 9 && status('place_events') === 'complete', [r.rows.length, r.requests])
+let pe = db.tables.place_events, first = r.rows
+r = await P.fetchPlaceEvents(); ok('coming back with nothing new: one small question, the very same list', r.requests === 1 && r.rows === first && r.status === 'complete', r.requests)
+pe.push({ id: 1009000, task_id: 'open:X', kind: 'signal', lat: null, lng: null, at: new Date(now).toISOString() }, { id: 1009001, task_id: 't', kind: 'ping', lat: 2, lng: 2, at: new Date(now - 5 * 86400000 - 500).toISOString() })
+r = await P.fetchPlaceEvents(); ok('a new one, and an old one the phone sent late, are both in, in order', r.requests === 1 && r.rows.length === 8664 && r.rows.at(-1).id === 1009000 && r.rows.some(x => x.id === 1009001) && r.rows.every((x, i, l) => !i || l[i - 1].at <= x.at), r.rows.length)
+db.pages = {}; db.onPage = () => oops(503); r = await quiet(() => P.fetchPlaceEvents()); ok('the server fails: everything already here is kept, and it isn’t called complete', r.rows.length === 8664 && r.status === 'partial' && status('place_events') === 'partial', [r.rows.length, r.status])
+db.onPage = null; pe.splice(0, 10); const clock = Date.now; Date.now = () => clock() + 25 * 3600000
+r = await P.fetchPlaceEvents(); ok('a day later it’s read whole, and deleted ones go', r.rows.length === 8654 && r.requests === 9, [r.rows.length, r.requests]); Date.now = clock
+S.setStorageUser('user-3'); db.tables.place_events = []; r = await P.fetchPlaceEvents(); ok('another account never sees them', r.rows.length === 0); S.setStorageUser('user-2')
 fresh(Array.from({ length: 36828 }, (_, i) => ({ bucket: new Date(now - 6 * 86400000 + Math.floor(i / 40) * 300000).toISOString(), root: `site${i % 20}.example`, device: i % 40 < 20 ? '' : 'phone', n: 1 })), 'web_visits')
 r = await W.fetchWebVisits(28); ok('36,828 site rows, 40 in each five minutes', r.rows.length === 36828 && r.status === 'complete' && r.requests === 37, [r.rows.length, r.requests])
+{ const wv = db.tables.web_visits, end = wv.at(-1); end.n = 9; r = await W.fetchWebVisits(28); ok('sites again: only the last hours are asked for, and a count that grew is updated', r.requests <= 3 && r.rows.length === 36828 && r.rows.find(x => x.bucket === end.bucket && x.root === end.root && x.device === end.device).n === 9, [r.requests, r.rows.length]) }
+S.setStorageUser('user-4')
 db.pages = {}; db.onPage = (_, n) => (n >= 5 ? oops(503) : null); r = await quiet(() => W.fetchWebVisits(28)); ok('cut short: says so', r.status === 'partial' && r.rows.length === 4000 && cov.missing(['web_visits?']) === 'yes')
 db.pages = {}; db.tables.web_visits = db.tables.web_visits.filter(x => !x.device); db.onPage = (_, n, q) => (q._cols?.includes('device') ? { data: null, status: 400, error: new Error('column web_visits.device does not exist') } : null); r = await quiet(() => W.fetchWebVisits(28)); ok('an older table without devices is still read to its end', r.status === 'complete' && r.rows.length === 18420, [r.status, r.rows.length])
 

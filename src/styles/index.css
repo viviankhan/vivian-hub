@@ -2097,8 +2097,12 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 .night-sparkle { animation: night-sparkle 4.6s ease-in-out infinite; }
 @keyframes night-sparkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
 @media (prefers-reduced-motion: reduce) { .night-sparkle { animation: none; } }
+/* A shooting star: across in a second, then a long wait for the next. */
+.night-falling { opacity: 0; animation: night-falling 13s linear infinite; }
+@keyframes night-falling { 0% { opacity: 0; transform: translateX(-50px); } 2% { opacity: 1; } 7% { opacity: 0; transform: translateX(90px); } 100% { opacity: 0; transform: translateX(90px); } }
+@media (prefers-reduced-motion: reduce) { .night-falling { animation: none; } }
 /* On the right, over the buttons' column, where no lane's icon can sit on it. */
-.layer-night-moon { position: absolute; right: 16px; top: 5px; color: #FBEFCB; filter: drop-shadow(0 0 5px rgba(251,239,203,.65)); }
+.layer-night-moon { position: absolute; }
 .layer-none { position: absolute; transform: translateY(-160%); white-space: nowrap; font: 600 10px/1 'DM Sans', sans-serif; color: var(--muted); background: rgba(255,255,255,.8); border-radius: 999px; padding: 4px 8px; }
 /* Insights → Places: the globe, the street map it opens into, and the list. */
 /* The little globe at the top right of Insights, under its title. */
@@ -2158,7 +2162,7 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 .spot-none { position: absolute; inset: 0 0 60px; display: flex; align-items: center; justify-content: center; color: var(--muted); }
 .spot-credit { position: absolute; right: 0; bottom: 0; padding: 2px 6px; border-radius: 6px 0 0 0; background: rgba(255,255,255,.82); color: #4a5560; font-size: 9.5px; text-decoration: none; }
 .spot-open { display: block; padding: 12px; text-align: center; color: var(--forest); font-weight: 650; text-decoration: none; }
-.layer-tip { position: absolute; transform: translateY(-2px); z-index: 5; pointer-events: auto; white-space: pre-line; text-align: left; max-width: 230px; overflow: hidden; border: none; border-radius: 14px; padding: 6px 11px; font: 600 11.5px/1.1 'DM Sans', sans-serif; color: var(--forest); background: color-mix(in srgb, var(--teal) 28%, #fff); box-shadow: 0 6px 18px rgba(20,30,40,.25); cursor: pointer; }
+.layer-tip { position: absolute; transform: translateY(-2px); z-index: 5; pointer-events: auto; white-space: pre-line; text-align: left; max-width: 230px; overflow: hidden; border: none; border-radius: 14px; padding: 6px 11px; font: 600 11.5px/1.35 'DM Sans', sans-serif; color: var(--forest); background: color-mix(in srgb, var(--teal) 28%, #fff); box-shadow: 0 6px 18px rgba(20,30,40,.25); cursor: pointer; }
 /* The bar: a handle on the right edge of the screen, low enough for a thumb,
    with room under it for the jump button and then ⋯ and +. Open, the three
    layers stack up above it, so the handle itself stays put. */
