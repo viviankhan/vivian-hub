@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'The campfire turns into good morning',
+    changes: [
+      'After a night at the campfire, opening Bloom past your wake time goes straight to good morning. The fire fades into it if it’s still on the screen.',
+      'If you open Bloom before then, the fire asks “Good morning?” Yes starts the morning. No leaves you by the fire, and it asks again the next time you open Bloom. It doesn’t ask before midnight.',
+      'Going to the fire from the blob works the same way.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Your morning routine stays, and starts when you open Bloom',
     changes: [
       'Rise and Shine was set to Home, so on mornings you woke up somewhere else, like Mom’s, Bloom took it off the day and put it in Inbox tasks. It doesn’t do that any more, for anything you repeat at home. Today’s goes back on the day by itself.',
