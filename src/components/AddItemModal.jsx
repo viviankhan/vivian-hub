@@ -2235,7 +2235,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
                 {(nestedSteps[s.id] || []).map(c => onToggleNested
                   ? <div key={c.id} style={{ display:'flex', alignItems:'center' }}><div className="editor-nested-item step-tap" data-testid="editor-nested-item" onClick={tapBox}
                       style={{ display:'flex', alignItems:'center', gap:6, width:'100%', textAlign:'left', background:'none', border:'none', padding:'4px 0', minHeight:36, cursor:'pointer', color:'inherit', font:'inherit' }}>
-                      <StepBox done={!!c.done} {...stepMarks?.of(`${s.id}/${c.id}`, !!c.done, !!s.done)} color={ROW_ACCENT} size={16} radius={5} mark={9} name={`${c.text}, inside ${s.text}`} onDone={next => onToggleNested(s.id, c.id, next)}
+                      <StepBox done={!!c.done} {...stepMarks?.of(`${s.id}/${c.id}`, !!c.done, { stepDone: !!s.done })} color={ROW_ACCENT} size={16} radius={5} mark={9} name={`${c.text}, inside ${s.text}`} onDone={next => onToggleNested(s.id, c.id, next)}
                         onMissed={stepMarks ? on => stepMarks.set(`${s.id}/${c.id}`, c.text, on) : null} /><span style={{ textDecoration:c.done ? 'line-through' : 'none' }}>{c.text}</span>
                     </div>
                     {onRemoveNested && <button type="button" aria-label={`Remove ${c.text} from ${s.text}`} onClick={() => onRemoveNested(s.id, c.id)}

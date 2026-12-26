@@ -30,10 +30,9 @@ export const notDoneLabel = (state) => DOSE_LABELS[state] || NOT_DONE_LABEL
 // What a row on a day shows:
 //   'marked'    — you said you didn't get to it
 //   'dose-…'    — a medication you couldn't take
-//   null        — nothing to say (done, nothing said, a block, or a day that
-//                 hasn't come yet)
-export function notDoneState({ marked = false, done = false, block = false, openTimer = false, pastDay = false, today = false, dose = null } = {}) {
-  if (block || done || openTimer || !(pastDay || today)) return null
+//   null        — nothing to say (done, nothing said, or a block)
+export function notDoneState({ marked = false, done = false, block = false, openTimer = false, pastDay = false, dose = null } = {}) {
+  if (block || done || openTimer) return null
   if (marked || dose?.answer === 'skipped') return 'marked'
   if (dose?.answer === 'unavailable') return pastDay ? 'dose-couldnt' : 'dose-cant'
   return null
