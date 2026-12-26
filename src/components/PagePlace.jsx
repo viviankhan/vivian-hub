@@ -3,7 +3,8 @@
 // Keeps each page's own place: come back to a page (or reload it) and it is
 // where you left it, at the same item even if things above it got longer. A page
 // you haven't scrolled opens at its top, and a link to a certain day or task
-// goes there instead (openingAnItem). Nothing here is drawn on the screen; the
+// goes there instead (openingAnItem). A page with a `home` (Today: now) starts
+// from it each time Bloom is opened, new or after a while away. Nothing here is drawn on the screen; the
 // button that shows while you scroll is ScrollJump.jsx.
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useLayoutEffect, useReducer, useRef } from 'react'
@@ -13,12 +14,15 @@ const KEPT = 'bloom_page_places'
 // ── What the open page says about itself ─────────────────────
 // sub: a page inside the page (a folder, a paper), with a place of its own.
 // view: another look at the same page (a day, a list). The scroll stays put.
+// home: where the page starts when Bloom is opened. { spot: how far down it is, or null; go: show the right day first }
 const PLAIN = { sub: '', view: '' }
 let here = PLAIN, changed = () => {}
-export function usePagePlace({ sub = '', view = '', on = true }) {
+export function usePagePlace({ sub = '', view = '', on = true, home = null }) {
+  const homeNow = useRef(home)
+  homeNow.current = home
   useLayoutEffect(() => {
     if (!on) return
-    const mine = here = { sub, view }
+    const mine = here = { sub, view, home: homeNow }
     changed()
     return () => { if (here === mine) { here = PLAIN; changed() } }
   }, [on, sub, view])
@@ -33,6 +37,11 @@ export const openingAnItem = () => { itemAt = performance.now() }
 let touched = false
 if (typeof window !== 'undefined') for (const e of ['pointerdown', 'wheel', 'keydown'])
   window.addEventListener(e, () => { touched = true }, { capture: true, once: true, passive: true })
+
+// Away this long, coming back is opening Bloom again. Shorter, it's a glance at another app.
+const AWAY_MS = 5 * 60000
+// Something open over the page that she may be in the middle of. Good morning and the campfire aren't.
+const midway = () => !!document.querySelector('[aria-modal="true"]:not(.db):not(.db-screen)') || !!document.activeElement?.matches?.('input, textarea, [contenteditable="true"]')
 
 // ── Measuring ────────────────────────────────────────────────
 const rootOf = () => document.querySelector('main.content') || document.body
@@ -88,23 +97,23 @@ const keep = (all) => { try { sessionStorage.setItem(KEPT, JSON.stringify(all)) 
 export default function PagePlace({ page }) {
   const [version, bump] = useReducer(n => n + 1, 0)
   const live = useRef(null)
-  live.current ||= { kept: readKept(), open: null, area: null, landing: null }
+  live.current ||= { kept: readKept(), open: null, area: null, landing: null, opened: true }
 
   // ── Landing on a remembered place ────────────────────────────
   // The page may still be filling in, so this looks again until the item is
   // there and still. It gives up as soon as you touch the screen or something
   // else scrolls. A place that never turns up leaves the page at its top.
   const stopLanding = () => { const s = live.current; clearInterval(s.landing?.timer); s.landing = null }
-  const land = (place) => {
+  const land = (place, home = null) => {
     const s = live.current
     stopLanding()
-    const job = s.landing = { y: null, until: performance.now() + 4000 }
+    const job = s.landing = { y: null, home: !!home, until: performance.now() + (home ? 8000 : 4000) }
     const look = () => {
       if (s.landing !== job) return
-      const t = performance.now(), spot = whereIs(place), most = mostOf()
-      const y = spot !== null ? Math.max(0, Math.min(spot, most)) : most >= place.y ? place.y : null
+      const t = performance.now(), spot = home ? home.current?.spot() ?? null : whereIs(place), most = mostOf()
+      const y = spot !== null ? Math.max(0, Math.min(spot, most)) : place && most >= place.y ? place.y : null
       if (y !== null && Math.abs(at() - y) > 1) { window.scrollTo({ top: y, behavior: 'instant' }); job.y = at() }
-      if (spot !== null && spot <= most + 2 && !job.found) { job.found = true; job.until = Math.min(job.until, t + 1200) }
+      if (!home && spot !== null && spot <= most + 2 && !job.found) { job.found = true; job.until = Math.min(job.until, t + 1200) }
       if (t > job.until) stopLanding()
     }
     look()
@@ -119,11 +128,15 @@ export default function PagePlace({ page }) {
     const first = s.open === null, moved = area !== s.area
     s.open = open; s.area = area
     clearTimeout(s.saving)
-    stopLanding()
-    if (!moved || (first && touched)) return
-    const place = performance.now() - itemAt < 1000 ? null : s.kept[open]
+    if (moved || !s.landing?.home) stopLanding()   // going home can change the day on the way
+    if (!moved) return
+    const toItem = performance.now() - itemAt < 1000, home = here.home?.current ? here.home : null
+    const goHome = home && !toItem && (s.opened || !s.kept[open])
+    if (home) s.opened = false
+    if (first && touched && !goHome) return
     if (!first) window.scrollTo({ top: 0, behavior: 'instant' })
-    if (place) land(place)
+    if (goHome) land(null, home)
+    else if (!toItem && s.kept[open]) land(s.kept[open])
   }, [page, version])   // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -141,21 +154,38 @@ export default function PagePlace({ page }) {
       if (!s.landing) { clearTimeout(s.saving); s.saving = setTimeout(save, 150) }
     }
     // A finger or a wheel on the screen means you are choosing where to be.
-    const onDown = () => { save(); stopLanding() }
+    // One on good morning, over the page, isn't about the page.
+    const over = (e) => s.landing?.home && e.target.closest?.('[aria-modal="true"]')
+    const onDown = (e) => { if (over(e)) return; save(); stopLanding() }
+    const onMove = (e) => { if (!over(e)) stopLanding() }
+    // Back after a while: that is opening Bloom too.
+    let left = 0
+    const onSeen = () => {
+      if (document.hidden) { left = Date.now(); return }
+      if (!left || Date.now() - left < AWAY_MS) return
+      left = 0
+      if (performance.now() - itemAt < 1000 || midway()) return
+      const home = here.home
+      if (!home?.current) { s.opened = true; return }   // on another page: Today starts from now when it's next opened
+      home.current.go?.()
+      land(null, home)
+    }
     const quiet = { capture: true, passive: true }
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('pointerdown', onDown, quiet)
-    window.addEventListener('wheel', stopLanding, quiet)
-    window.addEventListener('touchmove', stopLanding, quiet)
+    window.addEventListener('wheel', onMove, quiet)
+    window.addEventListener('touchmove', onMove, quiet)
     window.addEventListener('keydown', stopLanding, true)
     window.addEventListener('pagehide', save)
+    document.addEventListener('visibilitychange', onSeen)
     return () => {
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('pointerdown', onDown, quiet)
-      window.removeEventListener('wheel', stopLanding, quiet)
-      window.removeEventListener('touchmove', stopLanding, quiet)
+      window.removeEventListener('wheel', onMove, quiet)
+      window.removeEventListener('touchmove', onMove, quiet)
       window.removeEventListener('keydown', stopLanding, true)
       window.removeEventListener('pagehide', save)
+      document.removeEventListener('visibilitychange', onSeen)
       clearTimeout(s.saving); stopLanding()
     }
   }, [])

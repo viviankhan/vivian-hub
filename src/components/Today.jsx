@@ -1555,7 +1555,15 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     setViewDate(today)
     setNowJump(n => n + 1)
   }
-  usePagePlace({ view: viewDate })
+  // Opening Bloom starts at now, in the middle of the screen (PagePlace.jsx). A
+  // day with nothing on it has no now to go to, so it stays at the top.
+  usePagePlace({ view: viewDate, home: {
+    go: () => setViewDate(todayKey()),
+    spot: () => {
+      const at = timelineRoot.current?.querySelector('[data-now-nodule]')?.getBoundingClientRect()
+      return at ? window.scrollY + at.top + at.height / 2 - window.innerHeight / 2 : null
+    },
+  } })
   // Set when we arrive here from another view (holding a task on the Calendar):
   // the id of the task to reveal on the timeline, plus a nonce so landing on the
   // same task twice re-runs the reveal.

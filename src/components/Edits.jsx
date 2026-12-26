@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Bloom opens at now',
+    changes: [
+      'Opening Bloom puts Today at the current time, in the middle of the screen, instead of at the top of the page. The top is still there when you scroll up.',
+      'It does the same when you come back after five minutes or more, even if you had left it on another day. After a quick look at another app, or with something open that you were filling in, it stays where you were.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'A block you didn’t get to doesn’t say done',
     changes: [
       'Morning said “done” with a check because its time was over, even after you marked what was in it as “Didn’t get to it”. A folded block goes by your answers now.',
