@@ -286,29 +286,27 @@ const nestRight = (outer) => (outer?.length || 0) * NEST_INSET
 // At an overlap the earlier task uses its usual pill dimensions. Only its
 // layout slot gets shorter, so the normal pill can paint behind the next row.
 // No second lane, continuation segment, label, or schedule edit.
-// Overlap alone must never make a task look completed. Keep each pill's
-// category colour solid when unchecked; a checked pill gets the same muted
-// colour in both its own segment and the continuation. Mix against cream
-// instead of making the pill transparent, so the pill behind cannot tint it.
-const overlapPillColor = (color, done) => done ? `color-mix(in srgb, ${color} 50%, var(--cream))` : color
+// The pill is always drawn in the task's full colour. A ticked task is faded
+// by its whole row (or band), overlapping or not, so ticked tasks all look
+// alike and two that overlap mix their colours where they cross.
+const DONE_OPACITY = .5
 const durationPillHeight = mins => Math.max(52, Math.round(spanHeight(mins)))
 // Rows have a minimum height, so a short pill can end before the next row
 // starts even though its time runs into it. Then it reaches just into the next
 // row (`overlapMins` of it, 18 to 40px) so the layering still shows.
-function LayeredPill({ mins, color, solidPx = 0, done = false, overlapMins = 0 }) {
+function LayeredPill({ mins, color, solidPx = 0, overlapMins = 0 }) {
   let full = durationPillHeight(mins)
   const own = Math.max(0, Math.round(solidPx))
   if (own > 0 && overlapMins > 0 && full < own + 18) full = own + Math.round(Math.max(18, Math.min(40, spanHeight(overlapMins))))
   const solid = Math.min(full, own)
-  const fill = overlapPillColor(color, done)
   return <>
     <div aria-hidden="true" data-testid="layered-task-pill" style={{
       position:'absolute', left:0, top:0, width:52, height:full,
-      borderRadius:26, background:fill, pointerEvents:'none', zIndex:-2,
+      borderRadius:26, background:color, pointerEvents:'none', zIndex:-2,
     }} />
     {solid > 0 && <div aria-hidden="true" data-testid="layered-task-pill-own" style={{
       position:'absolute', left:0, top:0, width:52, height:solid,
-      borderRadius: solid >= full ? 26 : '26px 26px 0 0', background:fill, pointerEvents:'none', zIndex:0,
+      borderRadius: solid >= full ? 26 : '26px 26px 0 0', background:color, pointerEvents:'none', zIndex:0,
     }} />}
   </>
 }
@@ -503,7 +501,8 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
     return (
       <div data-time-span="1" data-smin={seg.start} data-emin={seg.end} style={{ position:'relative', zIndex:0, minHeight:54, margin: seg.outer?.length ? 0 : '4px 0', padding: seg.outer?.length ? '4px 0' : 0, opacity: done?.7:1 }}>
         <OuterFilms tints={seg.outer} />
-        {sourceOverlapMins > 0 && <div style={{position:'absolute',top:14,left:52,zIndex:-2,pointerEvents:'none'}}><LayeredPill mins={sourceOverlapMins} color={seg.color} done={done} /></div>}
+        {/* A ticked folded row is already at .7, so this takes the pill the rest of the way. */}
+        {sourceOverlapMins > 0 && <div style={{position:'absolute',top:14,left:52,zIndex:-2,pointerEvents:'none',opacity:done ? DONE_OPACITY / .7 : 1}}><LayeredPill mins={sourceOverlapMins} color={seg.color} /></div>}
         <div style={{ position:'absolute', top: seg.outer?.length ? 4 : 0, bottom: seg.outer?.length ? 4 : 0, left:nestLeft(seg.outer), right:nestRight(seg.outer), background:seg.color, opacity: (seg.opacity ?? BLOCK_FILM_OPACITY) * (done ? 0.6 : 1), zIndex:-1, borderRadius:16 }} />
         <div style={{ position:'absolute', top:0, bottom:0, left:76.5, width:3, borderRadius:3, background:seg.color, opacity:.5, zIndex:-1 }} />
         {/* "Now" is somewhere in this folded block: the dot rides its row, as
@@ -541,7 +540,7 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
     <div onClick={onAdd} title="Add a task in this block" data-time-span="1" data-smin={seg.start} data-emin={seg.end}
       style={{ position:'relative', zIndex:0, minHeight:h, cursor:'pointer' }}>
       <OuterFilms tints={seg.outer} />
-      {sourceOverlapMins > 0 && <div style={{position:'absolute',top:14,left:52,zIndex:-2,pointerEvents:'none'}}><LayeredPill mins={sourceOverlapMins} color={seg.color} done={checked} /></div>}
+      {sourceOverlapMins > 0 && <div style={{position:'absolute',top:14,left:52,zIndex:-2,pointerEvents:'none',opacity:checked ? DONE_OPACITY : 1}}><LayeredPill mins={sourceOverlapMins} color={seg.color} /></div>}
       <div data-band-shape={bandShape || ''} style={{ position:'absolute', top: seg.roundTop?6:0, bottom: seg.roundBottom?6:0, left:nestLeft(seg.outer), right:nestRight(seg.outer), background:seg.color, opacity:seg.opacity ?? BLOCK_FILM_OPACITY, zIndex:-1,
         borderTopLeftRadius:seg.roundTop?16:0, borderTopRightRadius:seg.roundTop?16:0, borderBottomLeftRadius:seg.roundBottom?16:0, borderBottomRightRadius:seg.roundBottom?16:0,
         ...(bandShape ? { clipPath: bandClip(bandShape), WebkitClipPath: bandClip(bandShape) } : {}) }} />
@@ -1000,7 +999,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
   const spanDur = cut ? shownMins : task._dur
   const durH = spanDur && !sameTimeAs ? spanHeight(spanDur) : 0
   const pillH = durationPillHeight(spanDur)
-  const pillIconColor = openTimerPending ? color : isDone && (cut || underLayer) ? 'var(--text)' : iconColorOn(color)
+  const pillIconColor = openTimerPending ? color : iconColorOn(color)
   const blockMinH = cut || spanDur ? Math.max(84, Math.round(durH + 28)) : undefined
 
   // How far "now" sits into this task's pill (0–1), for the current task's
@@ -1068,7 +1067,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
   })
 
   return (
-    <div ref={rowRef} data-dragging={drag ? '1' : undefined} style={{ position:'relative', zIndex:drag ? 30 : 0, display:'flex', gap:0, minHeight:blockMinH, opacity:isDone && !cut && !underLayer ? .5 : 1, transition:drag ? 'none' : 'opacity .3s',
+    <div ref={rowRef} data-dragging={drag ? '1' : undefined} style={{ position:'relative', zIndex:drag ? 30 : 0, display:'flex', gap:0, minHeight:blockMinH, opacity:isDone ? DONE_OPACITY : 1, transition:drag ? 'none' : 'opacity .3s',
       ...(drag ? { transform:`translateY(${drag.dy}px)`, filter:'drop-shadow(0 8px 18px rgba(20,40,60,.22))' } : {}) }}>
       {drag && drag.mins != null && (
         <span data-testid="drag-time" style={{ position:'absolute', top:-14, left:52, zIndex:2, fontSize:12, fontWeight:700, color:'white', background:'var(--forest, #2F4A3A)', padding:'3px 9px', borderRadius:10, whiteSpace:'nowrap', pointerEvents:'none' }}>
@@ -1119,13 +1118,13 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
           data-smin={timeMins != null ? timeMins : ''}
           data-emin={(timeMins != null && spanDur) ? timeMins + spanDur : ''}
           data-shape={look?.shape || ''}
-          style={{ position:'relative', overflow:cut ? 'visible' : 'hidden', width:openTimerPending ? 36 : 52, height:openTimerPending ? 36 : pillH, borderRadius:26, flexShrink:0, background:openTimerPending || cut ? 'transparent' : underLayer ? overlapPillColor(color, isDone) : color, border:openTimerPending ? `2px solid ${color}` : 'none', display:'flex', alignItems:'center', justifyContent:'center',
+          style={{ position:'relative', overflow:cut ? 'visible' : 'hidden', width:openTimerPending ? 36 : 52, height:openTimerPending ? 36 : pillH, borderRadius:26, flexShrink:0, background:openTimerPending || cut ? 'transparent' : color, border:openTimerPending ? `2px solid ${color}` : 'none', display:'flex', alignItems:'center', justifyContent:'center',
           cursor: onDragTo ? (drag ? 'grabbing' : 'grab') : (onOpen ? 'pointer' : 'default'), userSelect:'none', WebkitUserSelect:'none', WebkitTouchCallout:'none',
           boxShadow:isCurrent && !look?.shape ?`0 0 0 4px ${color}33`:'none',
           // The mood it sat in decides its outline: a high that felt unwell is
           // spiky, a low that felt unwell drips (lib/dayLayers.js).
           ...(!openTimerPending && !cut && look?.shape ? { clipPath: `path('${pillPath(look.shape, 52, pillH)}')`, WebkitClipPath: `path('${pillPath(look.shape, 52, pillH)}')`, borderRadius: look.shape === 'spiky' ? 0 : 26 } : {}) }}>
-          {cut && <LayeredPill mins={task._dur} color={color} solidPx={rowH ?? pillH} done={isDone} overlapMins={task._dur - shownMins} />}
+          {cut && <LayeredPill mins={task._dur} color={color} solidPx={rowH ?? pillH} overlapMins={task._dur - shownMins} />}
           {/* …and its light: pale where you were high, dark where you were
               low, sliding from one to the other down the task. */}
           {/* Progress shade — lighter fill(s) marking how far along the task is:
@@ -1153,7 +1152,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
       {/* Card. When this row is also carrying its band's header (the block's
           name + its ⋯, laid over the top of the row), the card starts below it
           instead of underneath it. */}
-      <div style={{ flex:1, minWidth:0, paddingTop:(routineTint && bandLabel) ? 36 : 8, paddingBottom:12, paddingLeft:10, opacity:isDone && (cut || underLayer) ? .5 : 1 }}>
+      <div style={{ flex:1, minWidth:0, paddingTop:(routineTint && bandLabel) ? 36 : 8, paddingBottom:12, paddingLeft:10 }}>
         <div onClick={()=>onOpen&&onOpen()} style={{ cursor:onOpen?'pointer':'default', minHeight:44 }}>
           {timeLine && (
             <div style={{ fontSize:12, color:isCurrent?'var(--teal)':'var(--muted)', fontWeight:600, marginBottom:2, display:'flex', alignItems:'center', gap:6 }}>
@@ -5967,10 +5966,8 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
         // This row starts while an earlier pill is still drawn behind it.
         // A task that holds others and runs into a separate block draws its own pill.
         const holderRunsOn = b => !!b?.auto && blocks.some(next => next.start > b.start && next.start < (b.ownEnd ?? b.end) && !relatedBlocks(b, next))
-        const underLayerAt = (task, i) => task._mins != null && (renderTimed.slice(0, i).some((t, j) =>
+        const underLayerAt = (task, i) => task._mins != null && renderTimed.slice(0, i).some((t, j) =>
           slotBeforeOverlap(t, j) != null && t._mins + t._dur > task._mins)
-          // A ticked one is pale, so the pill of a task holding it can't show through.
-          || (effectiveDone(task) && blocks.some(b => holderRunsOn(b) && b.start <= task._mins && (b.ownEnd ?? b.end) > task._mins)))
         const maybeGap = (startMins, nextColor, upcoming = null) => {
           if (cur.end == null || startMins == null) return null
           const g = startMins - cur.end
