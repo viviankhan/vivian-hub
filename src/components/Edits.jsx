@@ -24,7 +24,7 @@ const EDIT_LOG = [
     date: '2026-12-26',
     summary: 'Waking up and going to bed are the same wherever you are',
     changes: [
-      'It had Home on it, carried over from your old 6:20 Rise and Shine when the 7:00 one replaced it. That’s off now.',
+      'Rise and Shine had Home on it, carried over from your old 6:20 one when the 7:00 one replaced it. That’s off now.',
       'Being somewhere else never takes your wake-up or bedtime things off the day: Rise and Shine, your morning and night routines, Wind down, meds, Sleep.',
       'Bloom can still suggest a place for other things you repeat, but not for those.',
     ],
