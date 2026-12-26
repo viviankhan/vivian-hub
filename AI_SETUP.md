@@ -27,7 +27,7 @@ meetings as one weekly repeating task that ends on the last day of classes. From
 an agenda it plans each session at its own time, with the speaker and room in
 the description. Add an instruction to narrow it down — "just the exams and due
 dates", "only Day 2". A PDF or Word file is turned into text in the browser
-first, so a scanned PDF needs photos of its pages instead. Old `.doc` files can't be read — save them as `.docx` or PDF.
+first. Scanned pages are turned into pictures and read from those, up to ten pages at a time. Old `.doc` files can't be read — save them as `.docx` or PDF.
 
 **Or ask about your days.** Questions are answered on the spot, on your phone,
 from what Bloom already has. They never go into the queue and never reach the
