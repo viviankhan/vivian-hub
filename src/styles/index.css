@@ -889,6 +889,12 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
      no scrolling available to uncover it. Keep a little clear scroll room
      below the day only when there are ticks; never move or restyle the bar. */
   .content:has(.today-root.has-rail [data-testid="task-check"]) { min-height: calc(100dvh + 64px); }
+  /* Only a day with routine-step menus needs room to scroll the last menu
+     completely out from under Today’s fixed + and more buttons. */
+  .content:has(.today-root.has-rail [data-testid="nested-step-more"]) {
+    min-height: calc(100dvh + 196px);
+    padding-bottom: calc(208px + env(safe-area-inset-bottom));
+  }
   .header { padding: max(14px, env(safe-area-inset-top)) 14px 0; }
   .header-title { font-size: clamp(24px, 8vw, 32px); }
   .nav-btn { padding: 11px 13px; font-size: 10px; letter-spacing: 1px; }
