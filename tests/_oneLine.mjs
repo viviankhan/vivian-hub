@@ -56,11 +56,14 @@ export async function openDay(browser, url, what, { width = 390, height = 844, q
     set('med_tasks', { 'r-med': true })
     set('commitments', [
       ...(what === 'focus' ? [] : [{ id: 'fixed', text: 'Bank appointment', date: DAY, time: '09:20', durationMins: 60, done: false, createdAt: iso(10, 8) }]),
+      { id: 'read', text: 'Read', date: DAY, time: '05:30', durationMins: 20, done: false, createdAt: iso(10, 8) },
       { id: 'dentist', text: 'Dentist', date: DAY, time: '13:00', durationMins: 60, cat: 'meeting', done: false, createdAt: iso(15, 8) },
       { id: 'exam', text: 'Practice exam', date: '2026-12-14', time: '09:00', durationMins: 120, cat: 'study', done: false, createdAt: iso(10, 8) },
       ...(what === 'focus' ? [{ id: 'write', text: 'Write report', date: DAY, time: '09:30', done: false, createdAt: iso(15, 8) }] : [])])
     set('commitment_meta', { fixed: { fixed: true }, ...(what === 'focus' ? { write: { openEndedTimer: { date: DAY, time: '09:30', startAt: t(15, 9, 30) } } } : {}) })
-    set('day_notes', { '2026-12-14_r-med': { taskId: 'r-med', date: '2026-12-14', title: 'Morning meds', text: 'Ran out of my morning meds, need a refill', at: iso(14, 9), updatedAt: iso(14, 9) } })
+    set('day_notes', { '2026-12-14_r-med': { taskId: 'r-med', date: '2026-12-14', title: 'Morning meds', text: 'Ran out of my morning meds, need a refill', at: iso(14, 9), updatedAt: iso(14, 9) },
+      // Two you said you didn't get to. An empty circle isn't counted as missed.
+      ...Object.fromEntries([['read', 'Read'], ['rise', 'Rise and Shine']].map(([id, title]) => [`${DAY}_${id}`, { taskId: id, date: DAY, title, notDone: true, at: iso(15, 9), updatedAt: iso(15, 9) }])) })
     set('missed_inbox', { items: [{ id: 'ib1', key: '2026-12-12_lab', kind: 'commitment', taskId: 'lab', date: '2026-12-12', time: '14:00', time12: '2:00 PM', title: 'Return library books', place: { name: 'Library' }, reason: 'said-no' }], decided: {} })
     localStorage.setItem('vivian_deleted_' + DAY, JSON.stringify(['tidy']))
   }, { what, DAY })
