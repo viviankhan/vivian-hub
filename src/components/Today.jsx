@@ -9,7 +9,7 @@ import { Fragment, useState, useEffect, useRef, useMemo, useLayoutEffect } from 
 import { usePagePlace } from './PagePlace.jsx'
 import ScrollJump from './ScrollJump.jsx'
 import { createPortal } from 'react-dom'
-import { recurringOccurrencesForDate, taskSegments, occKey, splitTimePrefix } from '../lib/occurrences.js'
+import { recurringOccurrencesForDate, recurringActiveOn, taskSegments, occKey, splitTimePrefix } from '../lib/occurrences.js'
 import { seriesTasksForAssistant, seriesActionEffect, parseOccTaskId } from '../lib/assistantSeries.js'
 import { Icon, InlineIcon } from './IconPicker.jsx'
 import SavedTasks from './SavedTasks.jsx'
@@ -1512,7 +1512,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function Today({ campfire = null, nameAsk = null, weatherChip = null, foods = null, onOpenMeal = null, editSteps = null, moveStepTick = () => {}, offers = [], arrangedAt = () => 0, workDaysOff = {}, workOffAsk = null, putWorkBack, workUnsure = () => {}, addVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{}, hosts:{}, savedHosts:{}, hostStarts:{}, inactive:{} }), containerPartRows, saveContainerParts, events = [], onLogFood = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, todos, weekState, syncToggle, markNotDone: saveNotDone = () => {}, isNotDone = null, clearCompletion, pushUndo, asOneUndo = run => run(), commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
+export default function Today({ campfire = null, nameAsk = null, weatherChip = null, foods = null, onOpenMeal = null, editSteps = null, editInventory = null, moveStepTick = () => {}, offers = [], arrangedAt = () => 0, workDaysOff = {}, workOffAsk = null, putWorkBack, workUnsure = () => {}, addVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{}, hosts:{}, savedHosts:{}, hostStarts:{}, inactive:{} }), containerPartRows, saveContainerParts, events = [], onLogFood = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, todos, weekState, syncToggle, markNotDone: saveNotDone = () => {}, isNotDone = null, clearCompletion, pushUndo, asOneUndo = run => run(), commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlLog = [], wlEmotions, persistWlEmotions, onOpenWellness,
   wlRules, wlAbsence = null, onResolveAbsence, onLaterAbsence, momentLogged = null, onEditMoment = null,
   jumpTo = null, onJumpConsumed, openSaved = null, onSavedOpened }) {
@@ -3424,6 +3424,28 @@ export default function Today({ campfire = null, nameAsk = null, weatherChip = n
     if (!clean) return
     const back = putStepAfter(task, stepId, { id: 'st-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6), text: clean }, scope, { done: false })
     if (back && pushUndo) pushUndo(`Added ${clean}.`, () => back() ? undefined : STEP_CHANGED, { sentence: true })
+  }
+  // The routine's inventory (FocusShelf): what isn't on this day, and isn't in
+  // the steps already. One that is a repeating task of its own (`of`) shows only
+  // on days that task isn't on. Not for medications: a dose is never added.
+  const shelfFor = (task) => {
+    const fam = seriesOf(task.recurringId || task.id), tmpl = (recurringTasks || []).find(x => x.id === fam)
+    const last = (task.subtasks || []).at(-1)
+    if (!editInventory || !tmpl || !last || isMedSync(fam)) return null
+    const mine = (x) => `inv-${x.id}-${dateKey}`
+    const onToday = (id) => { const t = (recurringTasks || []).find(x => x.id === id); return !!t && recurringActiveOn(t, dateKey) && !(recurringExceptions || {})[occKey(id, dateKey)] }
+    return {
+      items: (tmpl.inventory || []).filter(x => !(task.subtasks || []).some(s => s.id === mine(x)) && !(x.of && onToday(x.of))),
+      onAdd: (x) => {
+        const back = putStepAfter(task, last.id, { id: mine(x), text: x.text, ...(x.of ? { of: x.of } : {}) }, 'today', { done: false })
+        if (back && pushUndo) pushUndo(`Added ${x.text}.`, () => back() ? undefined : STEP_CHANGED, { sentence: true })
+      },
+      onSave: (text) => { const x = { id: Date.now().toString(36), text }; editInventory(fam, l => l.some(y => y.text.toLowerCase() === text.toLowerCase()) ? l : [...l, x]) },
+      onRemove: (x) => {
+        editInventory(fam, l => l.filter(y => y.id !== x.id))
+        if (pushUndo) pushUndo(`Removed ${x.text}.`, () => { editInventory(fam, l => l.some(y => y.id === x.id) ? l : [...l, x]) }, { sentence: true })
+      },
+    }
   }
   // One step that lists several: Today offers to split it, and never does it by
   // itself. Not while Focus is open, nor on a day it has been ticked or timed.
@@ -6352,6 +6374,7 @@ export default function Today({ campfire = null, nameAsk = null, weatherChip = n
         onRun={(run)=>{ saveStepTimes(p=>({ ...p, runs: addRun(p.runs, { ...run, day: dateKey }) })); if (!run.parent) keepStudyTime(focusLive || focusTask, run) }}
         onAddSub={(sid, text, scope)=>addNestedStep(focusLive || focusTask, sid, text, scope)}
         onAddStep={(focusLive || focusTask).subtasks?.length ? (sid, text, scope)=>addNextStep(focusLive || focusTask, sid, text, scope) : null} addStepAsks={repeats(focusLive || focusTask)} repeating={repeats(focusLive || focusTask)} taskDone={effectiveDone(focusLive || focusTask)}
+        shelf={shelfFor(focusLive || focusTask)}
         onRemoveSub={(sid, cid)=>removeNestedStep(focusLive || focusTask, sid, cid)}
         onRemoveStep={canRemoveStep(focusLive || focusTask) ? (sid, scope)=>removeStep(focusLive || focusTask, sid, scope) : null}
         onOwnStep={(sid, cid, scope)=>makeOwnStep(focusLive || focusTask, sid, cid, scope)}

@@ -14,6 +14,7 @@
 // screens via the add sheet's Repeat option).
 // ─────────────────────────────────────────────────────────────
 import { stepOnDay } from './stepList.js'
+import { everyDays, lastRule } from './fromLast.js'
 
 const DAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
 
@@ -71,6 +72,10 @@ function daysInMonth(year, monthIdx) {
 export function recurringActiveOn(task, dateStr) {
   if (task.startDate && dateStr < task.startDate) return false
   if (task.endDate && dateStr > task.endDate) return false
+
+  // Counted from the last time it was done (lib/fromLast.js).
+  const counted = task.last ? lastRule(task.last, everyDays(task), dateStr) : null
+  if (counted != null) return counted
 
   const freq = task.freq || 'weekly'
   const interval = Math.max(1, Number(task.interval) || 1)
@@ -171,7 +176,7 @@ export function recurringOccurrence(task, dateStr) {
     // ticked on a given day is read by the caller (completions 'date_id~sub').
     subtasks: (Array.isArray(task.subtasks) ? task.subtasks : [])
       .filter(s => stepOnDay(s, dateStr))
-      .map(s => ({ id: s.id, text: s.text || '' })),
+      .map(s => ({ id: s.id, text: s.text || '', ...(s.of ? { of: s.of } : {}) })),
     _time: time,
     _dur: task.durationMins || null,
   }

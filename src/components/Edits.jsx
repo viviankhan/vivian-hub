@@ -21,10 +21,31 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'Your Focus page is back',
+    changes: [
+      'Focus on a task with steps looks like your morning one again: the ring split into the steps with the time inside it, the title under it, your font, the dots, each step’s minutes, and Mark done, End now, Pause and Exit at the bottom.',
+      'Start now is under the title. Nothing moves or counts until you tap it.',
+      'To remove or move a step, use the ⋯ beside it on Today.',
+      'A step still only shows minutes if you set them or it’s been timed at least twice.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'The campfire is higher up the screen',
     changes: [
       'In sleep mode, the fire and everything around it sit about a third of the way up, with taller trees and less empty sky. The clouds have more ground to wander on, and “Open Bloom” no longer covers them.',
       'The strip behind the clock should be night-colored there now, not grey.',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    summary: 'An inventory for your routines, and timers that follow you',
+    changes: [
+      'On a routine’s Focus page, a small tab on the left opens its inventory. Tap one to add it to that day’s steps only. Type under New to keep something there, and Edit takes one out.',
+      'Something that’s already on that day doesn’t show in the inventory. Medications are never in it.',
+      'Something every other day can count from the last time you did it, also when you add it from the inventory.',
+      'A weekly medication can count a week from the day you really took it. Early or late, the next one moves. If you tick it without a time, Bloom uses the day you ticked it, and you can correct it in its details.',
+      'On days it isn’t due, Take meds’ details say when the next one is, with “I took it today”.',
     ],
   },
   {

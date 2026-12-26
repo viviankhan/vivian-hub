@@ -98,6 +98,13 @@ be considered the same way", in wording "soft and non punishing but clear": "Did
 - `saidNotDone` reads every old note (`notDone`, `didntHappen`, `skipped`) as the same thing. The medication card says "Missed" because she named its buttons (Taken, Missed, Start now, Reschedule); it is kept and counted as the same thing. A med's "Couldn't take it" is separate: the dose stays open.
 - An empty circle is never counted as missed.
 
+## The Focus page
+
+Vivian (2026-12-26), of Focus on a task with steps after it had been redrawn: "why must you butcher this gorgeous design", with pictures of the
+one before. So its look is settled: the ring split into the steps with the clock inside, the serif title, the bold steps with dots and times, and
+Mark done, End now, Pause, Exit. It is in `FocusSteps.jsx` and `focusSteps.css`. Fix how it works, not how it looks, unless she asks. The same goes for
+any screen she already likes: match what is there, and show a picture before changing its look.
+
 ## Weather and the sky
 
 Vivian (2026-12-26): "why is weather drifting across the page…?", of a version that moved clouds and rain over Today; pages of

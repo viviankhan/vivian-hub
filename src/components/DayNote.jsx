@@ -9,7 +9,7 @@
 // ─────────────────────────────────────────────────────────────
 import { NOT_DONE_LABEL } from '../lib/notDone.js'
 import { useEffect, useRef, useState } from 'react'
-import { getDayNote, setDayNote, LIFELOG_EVENT } from '../lib/lifelog.js'
+import { getDayNote, setDayNote, snapshot, LIFELOG_EVENT } from '../lib/lifelog.js'
 import { MOODS } from '../lib/wellness.js'
 import { PhotoAttacher } from './PhotoAttach.jsx'
 import { MovePhotoIcon, PhotoFace } from './PhotoFace.jsx'
@@ -17,8 +17,11 @@ import { taskPhoto } from '../lib/photoFace.js'
 import DoseTime from './DoseTime.jsx'
 import DoseCant, { sendDoseAnswer } from './DoseCant.jsx'
 import { doseLabel } from '../lib/doseTime.js'
-import { doseRecords, doseAnswer, doseId } from '../lib/doseRecords.js'
-import { getCompletions, getRecurringTasks, getRecurringMeta } from '../lib/storage.js'
+import { doseRecords, doseAnswer, doseId, ownDoseSteps } from '../lib/doseRecords.js'
+import { getCompletions, getRecurringTasks, getRecurringMeta, getLogEntries } from '../lib/storage.js'
+import { withLast } from '../lib/fromLast.js'
+import { stepOnDay } from '../lib/stepList.js'
+import { dayKey } from '../lib/medCheck.js'
 
 function prettyDay(date) {
   const d = new Date(date + 'T12:00:00')
@@ -105,20 +108,30 @@ export default function DayNote({ date, taskId, title = '', time = '', durationM
 function Doses({ date, taskId, meta }) {
   const v = useLifelogVersion()
   const [doses, setDoses] = useState([])
+  const [ahead, setAhead] = useState([])   // counted from the last time, and not due this day
   useEffect(() => {
     let live = true
     const load = async () => {
-      const [rows, more, ticks] = await Promise.all([getRecurringTasks(), getRecurringMeta(), getCompletions()])
+      const [rows, saved, ticks, log] = await Promise.all([getRecurringTasks(), getRecurringMeta(), getCompletions(), getLogEntries()])
+      const more = withLast({ meta: saved, completions: ticks, dayNotes: snapshot().dayNotes, medIds: { [taskId]: true }, log })
       const row = (rows || []).find(r => r.id === taskId)
       const found = row ? doseRecords({ recurring: [{ ...row, ...(more || {})[taskId] }], medIds: { [taskId]: true }, from: date, to: date }).map(d => ({ id: doseId(d.taskId, d.stepId), stepId: d.stepId, title: d.title, date })) : []
       const list = found.length ? found : [{ id: taskId, stepId: null, date }]
       const notes = await Promise.all(list.map(d => getDayNote(date, d.id)))
+      const next = (step) => { for (let i = 1; i < 60; i++) { const d = new Date(date + 'T12:00:00'); d.setDate(d.getDate() + i); const k = dayKey(d); if (stepOnDay(step, k)) return k } return null }
+      if (live) setAhead(row && date === dayKey(new Date()) ? ownDoseSteps({ ...row, ...(more || {})[taskId] }).filter(s => s.fromLast && !stepOnDay(s, date)).map(s => ({ id: doseId(taskId, s.id), date, title: s.text, next: next(s) })) : [])
       if (live) setDoses(list.map((d, i) => ({ ...d, title: d.stepId ? d.title : meta.title || d.title, note: notes[i], done: (ticks?.[`${date}_${d.id}`] ?? (d.stepId ? false : ticks?.[taskId])) === true })))
     }
     load().catch(() => {})
     return () => { live = false }
   }, [date, taskId, v])   // eslint-disable-line react-hooks/exhaustive-deps
-  return doses.map(d => <DoseLine key={`${date}_${d.id}`} dose={d} named={doses.length > 1} meta={d.stepId ? { title: d.title } : meta} />)
+  return <>
+    {doses.map(d => <DoseLine key={`${date}_${d.id}`} dose={d} named={doses.length > 1} meta={d.stepId ? { title: d.title } : meta} />)}
+    {ahead.map(d => <div key={d.id} className="dose-taken" data-testid="dose-ahead">
+      <p><strong>{d.title}: </strong>{d.next ? `next on ${new Date(d.next + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}.` : 'not today.'}</p>
+      <div className="work-off-actions"><button type="button" data-testid="dose-took-today" onClick={() => sendDoseAnswer({ id: d.id, date, title: d.title }, 'took')}>I took it today</button></div>
+    </div>)}
+  </>
 }
 
 // You started this dose, or moved it (App.jsx, answerMedCheck).
