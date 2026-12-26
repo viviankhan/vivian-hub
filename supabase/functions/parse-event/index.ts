@@ -100,6 +100,29 @@ type Task = { id: string; title: string; date?: string; time?: string; done?: bo
 // a time limit well inside that, and a slow one ends in an answer it can show.
 const AI_MS = 110_000
 
+// The words people use for a day, and the date each means when `now` is today.
+// "Friday" is the first one after today; "next Friday" is the one in the
+// Monday-to-Sunday week after this one. The model gets some of these wrong.
+const DAY_WORDS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+const addDays = (day: string, n: number) => { const d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+const weekday = (day: string) => new Date(day + 'T12:00:00Z').getUTCDay()
+function daysSaid(now: string): Record<string, string> {
+  const out: Record<string, string> = { today: now, tomorrow: addDays(now, 1), yesterday: addDays(now, -1) }
+  for (let n = 1; n <= 7; n++) out[DAY_WORDS[weekday(addDays(now, n))]] = addDays(now, n)
+  const monday = addDays(now, 7 - ((weekday(now) + 6) % 7))
+  for (let n = 0; n < 7; n++) out['next ' + DAY_WORDS[weekday(addDays(monday, n))]] = addDays(monday, n)
+  return out
+}
+// "on Fri at noon" → "friday"; "" for anything with a date in it, or not plain.
+function plainDay(words: string): string {
+  const w = String(words || '').toLowerCase().replace(/\b(at|by|from)? ?\d{1,2}(:\d\d)? ?(am|pm|o.?clock)\b/g, ' ').replace(/\bat \d{1,2}(:\d\d)?\b/g, ' ')
+  if (/\d/.test(w)) return ''
+  const day = w.replace(/\btonight\b/g, 'today').replace(/\b(tmrw|tmr)\b/g, 'tomorrow').replace(/[^a-z ]/g, ' ')
+    .replace(/\b(on|by|at|this|coming|the|due|from|until|till|to|through|morning|afternoon|evening|night|noon|midnight|early|late|first thing)\b/g, ' ').trim().replace(/\s+/g, ' ')
+    .replace(/\b(sun|mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat)\b/g, a => DAY_WORDS.find(d => d.startsWith(a.slice(0, 3))) || a)
+  return /^(today|tomorrow|yesterday|(next )?(sun|mon|tues|wednes|thurs|fri|satur)day)$/.test(day) ? day : ''
+}
+
 // Reads one request and answers with the plan. Called directly for the app's
 // direct request, and from a background job (see runJob below).
 async function plan(req: Request): Promise<Response> {
@@ -161,13 +184,10 @@ async function plan(req: Request): Promise<Response> {
   // said at 12:40 AM Wednesday is about Tuesday.
   const nowTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(body.nowTime || '')) ? String(body.nowTime) : ''
   const lateNight = !!nowTime && Number(nowTime.slice(0, 2)) < 5
-  // Weekdays for the days around now, so "Friday" is looked up, not worked out:
-  // left to itself the model gets some wrong.
-  const calendar = Array.from({ length: 29 }, (_, i) => {
-    const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + i - 7)
-    return `${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getUTCDay()]} ${d.toISOString().slice(0, 10)}${i === 7 ? ' (today)' : ''}`
-  }).join(', ')
   const yesterday = (() => { const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10) })()
+  // What each word for a day means right now. The model is told, and what it
+  // answers is checked against the same thing below.
+  const said = daysSaid(lateNight ? yesterday : today)
   const cats = Array.isArray(body.categories) ? body.categories.slice(0, 40) : []
   const tasks = Array.isArray(body.tasks) ? body.tasks.slice(0, 300) : []
 
@@ -246,9 +266,8 @@ ${command ? "- The user's instruction below says what to do with the document; w
 `You are the assistant for a personal planner. Turn the user's instruction${attached ? ' and ' + attached : ''} into a PLAN of concrete actions the app will carry out after they confirm.
 
 Today is ${today} (the user's local date)${nowTime ? `, and it is ${nowTime} there` : ''}. Resolve relative dates against it.
-Calendar: ${calendar}.
-Look every weekday up in that calendar. A weekday on its own ("Friday", "on Friday") is the first one after today; "next week" is the Monday–Sunday after this one.${lateNight ? `
-It is the middle of the night, so the user has very likely not slept yet and is still living ${yesterday}: when they say "today" or "tonight" they mean ${yesterday}, "tomorrow" means ${today}, and "yesterday" means the day before ${yesterday}. A weekday name still means that weekday's date. Say which date you took "today" to be in the summary.` : ''}
+Days, already worked out: ${Object.entries(said).map(([w, d]) => `${w} = ${d}`).join('; ')}.${lateNight ? `
+It is the middle of the night, so the user has very likely not slept yet and is still living ${yesterday}: when they say "today" or "tonight" they mean ${yesterday}, "tomorrow" means ${today}, and "yesterday" means the day before ${yesterday}. A weekday name still means that weekday's date. ` : ''}
 ${photoNote}${docNote}${docTextBlock}
 CATEGORIES (use ids only where a category applies):
 ${catList}
@@ -263,7 +282,7 @@ Each action object is one of these shapes. COPY the shape and fill in EVERY fiel
 - create — a new single-day TASK (something to do on one day):
   {"kind":"create","title":"Dentist","date":"2026-08-25","dateFrom":"Tues Aug 25","time":"15:00","durationMins":60,"categoryIds":[],"description":"Bring insurance card","icon":"tooth","subtasks":[{"text":"call to confirm","done":false}],"reminders":[]}
 - event — a multi-day calendar EVENT spanning a range of days (a trip, a vacation, someone away/out, a conference — anything covering more than one day or phrased as an absence/trip/period). date is the START day, endDate the END day:
-  {"kind":"event","title":"Danya trip to Mexico","date":"2026-08-14","dateFrom":"14–18th","endDate":"2026-08-18","allDay":true}
+  {"kind":"event","title":"Danya trip to Mexico","date":"2026-08-14","dateFrom":"14–18th","endDate":"2026-08-18","endFrom":"18th","allDay":true}
 - create in the INBOX — a task with no day yet, waiting until the user gives it one. inbox:true, date "", time "", and keep its length:
   {"kind":"create","title":"Refill LN2","inbox":true,"date":"","dateFrom":"","time":"","durationMins":20,"categoryIds":[],"description":"","icon":"flask","subtasks":[],"reminders":[]}
 - create that REPEATS — add a "repeat" object. Birthdays and anniversaries are ALWAYS yearly; "every Monday and Wednesday" is weekly with those days; "every day"/"daily" is daily; "on the 1st of every month" is monthly; "every other week" is interval 2. date is the FIRST occurrence on or after today (for a birthday, its next date). endDate only when an end is stated:
@@ -278,7 +297,7 @@ Each action object is one of these shapes. COPY the shape and fill in EVERY fiel
 - setDone — mark an existing task complete/incomplete:
   {"kind":"setDone","taskId":"<existing id>","done":true}
 - reschedule — change an existing task's date/time:
-  {"kind":"reschedule","taskId":"<existing id>","date":"2026-08-26","time":"09:00","durationMins":30}
+  {"kind":"reschedule","taskId":"<existing id>","date":"2026-08-26","dateFrom":"Wednesday","time":"09:00","durationMins":30}
 - skip — cancel an existing task (one day of a repeating task, or a one-off) that isn't happening and doesn't move anywhere:
   {"kind":"skip","taskId":"<existing id>"}
 
@@ -296,7 +315,7 @@ Rules:
 - WORK THAT DEPENDS ON EARLIER STEPS (lab experiments, protocols, prep → run → analyze): read the titles and times as a pipeline. A prep step (thaw, block, stain, prepare, set up) feeds the run that follows it; a run feeds its export or analysis. When the user says when they will now do each step ("I'll run them Wednesday, prep Thursday, run Friday"), place every affected task on the day of its step and keep each one's time unless a time is given, rather than shifting everything by the same amount. A booking or slot the user names ("I booked the Cytek 12–5 Friday") is when that day's instrument steps happen: move those tasks into the slot, keeping their order and the gaps between them, and leave tasks already inside it alone.
 - Choosing create vs event: if it happens on ONE day, use create (a task). If it covers MORE THAN ONE day, or reads as a trip / vacation / absence / stretch of days, use event and set date=start, endDate=end. Resolve durations like "6 weeks" into an actual endDate from today. When only a start is given for a clearly multi-day thing and no end is stated, make a sensible endDate rather than collapsing it to one day.
 - INBOX: when the user calls it an inbox task or a saved task, says to put it in their inbox, or says it has no day yet, make each such create with inbox:true, date "" and time "" — it goes in their Inbox, not on a day. Keep the length they gave in durationMins. If they also named a day ("tomorrow"), still leave date "" and start the description with that day as a date ("For Thu, Dec 10."), so they can see when they meant it. "No time yet" alone, with a day and no mention of the inbox, is a create on that day with time "" (not inbox).
-- On every create and event, "dateFrom" is the exact words in the instruction or photo that gave you the date ("Sat Oct 12", "tomorrow", "9/9"). If nothing stated a date, dateFrom is "" and so is date. When the date came from a photographed message, also give "sentOn": the day that message was sent (YYYY-MM-DD), else "".
+- On every create, event and reschedule, "dateFrom" is the exact words in the instruction or photo that gave you the date ("Sat Oct 12", "tomorrow", "9/9"). If nothing stated a date, dateFrom is "" and so is date. On an event, "endFrom" is the same for the end day ("the following Tuesday", "18th"). When the date came from a photographed message, also give "sentOn": the day that message was sent (YYYY-MM-DD), else "".
 - Every date MUST be a literal YYYY-MM-DD string (e.g. "2026-08-14"), never words like "August 14th".
 - The instruction may describe SEVERAL things at once — produce one action for each. Two people/plans mentioned means (at least) two actions.
 - Anything that recurs gets a "repeat" object — never create it as a one-off and never make separate copies for each date. Leave "repeat" out only for something that happens once.
@@ -419,7 +438,7 @@ ${command || fallbackCommand}
       if (end < start) end = start            // never let the range invert
       const allDay = a.allDay !== false
       actions.push({
-        kind, title, startDate: start, endDate: end, allDay, dateFrom: String(a.dateFrom || '').trim().slice(0, 120), sentOn: clampDate(a.sentOn),
+        kind, title, startDate: start, endDate: end, allDay, endFrom: String(a.endFrom || '').trim().slice(0, 120), dateFrom: String(a.dateFrom || '').trim().slice(0, 120), sentOn: clampDate(a.sentOn),
         startTime: allDay ? '' : clampTime(a.startTime),
         endTime:   allDay ? '' : clampTime(a.endTime),
       })
@@ -445,8 +464,40 @@ ${command || fallbackCommand}
       if (!validTaskIds.has(a.taskId)) continue
       const date = clampDate(a.date), time = clampTime(a.time)
       if (!date && !time) continue
-      actions.push({ kind, taskId: a.taskId, date, time, durationMins: Number.isFinite(a.durationMins) ? Math.max(0, Math.min(1440, Math.round(a.durationMins))) : 0 })
+      actions.push({ kind, taskId: a.taskId, date, dateFrom: date ? String(a.dateFrom || '').trim().slice(0, 120) : '', time, durationMins: Number.isFinite(a.durationMins) ? Math.max(0, Math.min(1440, Math.round(a.durationMins))) : 0 })
     }
+  }
+
+  // A day the person typed in plain words is worked out here, whatever the model
+  // made of it. Words read off a photo or a document count from another day, so
+  // those are left alone.
+  const typed = command.toLowerCase()
+  let corrected = false
+  const dayTyped = (a: any) => (a.dateFrom && !a.sentOn && !a.inbox && typed.includes(a.dateFrom.toLowerCase()) ? said[plainDay(a.dateFrom)] || '' : '')
+  for (const a of actions) {
+    if (a.kind === 'create') {
+      const day = a.repeat ? '' : dayTyped(a)
+      if (day && day !== a.date) { a.date = day; corrected = true }
+      // A weekly one starts on one of its own days.
+      if (a.repeat?.days?.length && a.date) {
+        for (let n = 0; n < 7 && !a.repeat.days.includes(DAY_WORDS[weekday(a.date)]); n++) { a.date = addDays(a.date, 1); corrected = true }
+      }
+    } else if (a.kind === 'event') {
+      const day = dayTyped(a), was = a.startDate + a.endDate
+      const long = Math.round((Date.parse(a.endDate) - Date.parse(a.startDate)) / 864e5)
+      if (day) { a.startDate = day; a.endDate = addDays(day, long) }
+      // "to the following Tuesday" is the first Tuesday from the start on.
+      const last = typed.includes(a.endFrom.toLowerCase()) ? plainDay(a.endFrom.replace(/\bfollowing\b/gi, '')) : ''
+      if (/day$/.test(last) && !/^(next|to|yes)/.test(last)) {
+        for (let n = 0; n < 7; n++) if (DAY_WORDS[weekday(addDays(a.startDate, n))] === last) a.endDate = addDays(a.startDate, n)
+      } else if (said[last] >= a.startDate) a.endDate = said[last]
+      if (was !== a.startDate + a.endDate) corrected = true
+    } else if (a.kind === 'reschedule') {
+      const day = dayTyped(a)
+      if (day && day !== a.date) { a.date = day; corrected = true }
+      delete a.dateFrom
+    }
+    delete a.endFrom
   }
 
   // A photo with no readable date — or a date that lives on a different photo
@@ -487,7 +538,11 @@ ${command || fallbackCommand}
     .filter((c: { date: string; time: string; title: string }) => c.date && c.time && c.title)
     .slice(0, 60)
 
-  const summary = String(parsed.summary || '').trim().slice(0, 300)
+  // The model's own sentence would still name the day it got wrong.
+  const nice = (d: string) => (d ? ' ' + new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '')
+  const summary = (corrected
+    ? actions.map(a => (a.title || tasks.find(t => t.id === a.taskId)?.title || '') + nice(a.date || a.startDate)).filter(Boolean).join('; ')
+    : String(parsed.summary || '').trim()).slice(0, 300)
   if (!actions.length && !seen.length) {
     // The model gave a summary but no action we could use. Echo what it actually
     // returned so the failure is diagnosable instead of a mystery empty plan.

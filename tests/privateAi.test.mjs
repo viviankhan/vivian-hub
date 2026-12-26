@@ -59,6 +59,29 @@ answer = '{"summary":"x","actions":[{'; finish = 'length'
 assert.equal((await call({ command:'x' }))[0], 422); finish = 'stop'
 await failsQuietly({ command:'x' })
 
+// Days in plain words are worked out by the code, even when the AI gets them wrong.
+const dayOf = async (today, nowTime, command, act) => {
+  answer = JSON.stringify({ summary:'On the wrong day, Dec 28', actions:[{ kind:'create', title:'It', date:'2026-12-28', taskId:'t', ...act }] })
+  return (await call({ command, today, nowTime, tasks:[{ id:'t', title:'Old one' }] }))[1]
+}
+for (const [today, now, words, want] of [
+  ['2026-12-26', '15:00', 'friday at noon', '2027-01-01'], ['2026-12-26', '15:00', 'on Thurs morning', '2026-12-31'], ['2026-12-26', '15:00', 'saturday 5pm', '2027-01-02'],
+  ['2026-12-26', '15:00', 'next thursday 9am', '2026-12-31'], ['2026-12-26', '15:00', 'next sunday', '2027-01-03'], ['2026-12-29', '10:00', 'next monday', '2027-01-04'], ['2026-12-29', '10:00', 'next thursday', '2027-01-07'],
+  ['2026-12-27', '10:00', 'next monday', '2026-12-28'], ['2026-12-26', '15:00', 'tmrw night', '2026-12-27'], ['2026-12-26', '00:40', 'tomorrow at 11am', '2026-12-26'], ['2026-12-26', '00:40', 'tonight', '2026-12-25'], ['2026-12-31', '15:00', 'tomorrow', '2027-01-01'],
+  // A real date, or words the code doesn't know, stay as the AI read them.
+  ['2026-12-26', '15:00', 'Mon Dec 28', '2026-12-28'], ['2026-12-26', '15:00', 'in two weeks on wednesday', '2026-12-28'],
+]) for (const kind of ['create', 'reschedule']) {
+  const got = await dayOf(today, now, 'do it ' + words, { kind, dateFrom:words })
+  assert.equal(got.actions[0].date, want, `${kind} "${words}" said ${today} ${now}`)
+  if (want !== '2026-12-28') assert.ok(!got.summary.includes('Dec 28'), 'the summary names the right day')
+}
+assert.equal((await dayOf('2026-12-26', '15:00', 'plan this', { dateFrom:'friday' })).actions[0].date, '2026-12-28', 'words that weren’t typed are left alone')
+assert.equal((await dayOf('2026-12-26', '15:00', 'yoga tuesdays and thursdays', { dateFrom:'tuesdays and thursdays', repeat:{ freq:'weekly', days:['tuesday', 'thursday'] } })).actions[0].date, '2026-12-29')
+for (const [words, from, to, start, end] of [['from friday to the following tuesday', 'friday', 'the following tuesday', '2027-01-01', '2027-01-05'], ['away monday through friday', 'monday', 'friday', '2026-12-28', '2027-01-01']]) {
+  const e = (await dayOf('2026-12-26', '15:00', words, { kind:'event', date:'2026-12-27', endDate:'2026-12-31', dateFrom:from, endFrom:to })).actions[0]
+  assert.deepEqual([e.startDate, e.endDate, 'endFrom' in e], [start, end, false])
+}
+
 await load('parse-receipt')
 answer = '{"vendor":"Ace","date":"12/20/2026","total":"$14.50","lineItems":[{"name":"Tape","amount":4}]}'
 r = await call({ image:'BBBB', today:'2026-12-26' })
