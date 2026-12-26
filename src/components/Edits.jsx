@@ -8,8 +8,9 @@ const EDIT_LOG = [
     summary: 'The button that shows while you scroll is back to its first version',
     changes: [
       'It sits right above ⋯ on Today and stays in that one spot. It no longer moves around looking for a free place, or disappears while you’re tapping it.',
+      'Its right edge lines up with ⋯, the ⋯ menu and +, down the side your thumb is on.',
       'Scroll up and it takes you to the top. Scroll down and it takes you to now. The down arrow is gone.',
-      'With ⋯ open, it moves above the menu and stays there until you close it. With the layers sidebar open, it’s still there, clear of the sidebar’s buttons.',
+      'With ⋯ open, it moves up above the menu and stays there until you close it. If the layers sidebar is open too, it goes above the sidebar’s buttons.',
       'Like the first version, it’s only on Today. Every page still opens where you left it.',
     ],
   },

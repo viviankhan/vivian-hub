@@ -20,8 +20,8 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream' })
   res.end(readFileSync(file))
 })
-await new Promise(r => server.listen(4267, r))
-const URL_ = `http://localhost:4267${BASE}`
+await new Promise(r => server.listen(0, r))
+const URL_ = `http://localhost:${server.address().port}${BASE}`
 
 let pass = 0, fail = 0
 const eq = (name, got, want) => {
@@ -85,8 +85,8 @@ await scroll(600)
 await nowButton.waitFor()
 eq('scrolling down shows only Jump to now', [await nowButton.count(),await topButton.count()],[1,0])
 const triggerBounds = await drawer.boundingBox(), buttonBounds = await nowButton.boundingBox()
-eq('one 44px target in line with More, right above it',
-  buttonBounds.width === 44 && buttonBounds.height === 44 && buttonBounds.x === triggerBounds.x && buttonBounds.y + 44 <= triggerBounds.y,true)
+eq('one 44px target, right above More',
+  buttonBounds.width === 44 && buttonBounds.height === 44 && buttonBounds.x + 36 === triggerBounds.x + triggerBounds.width && buttonBounds.y + 44 <= triggerBounds.y,true)
 eq('visible disc is smaller than tap target',await shortcut.locator('span').evaluate(e=>e.getBoundingClientRect().width),28)
 await nowButton.tap()
 await page.waitForFunction(() => {const r=document.querySelector('[data-now-nodule]')?.getBoundingClientRect();return !!r && r.top>100 && r.top<innerHeight-120 && window.scrollY>400})
@@ -135,6 +135,8 @@ for (const [width,height] of [[320,568],[390,664],[430,932],[1100,800]]) for (co
     for (const x of [2,22,42]) for (const y of [2,22,42]) if(!b.contains(document.elementFromPoint(q.left+x,q.top+y)) && Math.hypot(x-22,y-22)<22) bad.push([x,y])
     return bad })
   eq(`${at} clear of every other button, and in front`, hit, [])
+  const edges = await page.evaluate(() => ['.jump-button > span','.today-fab-more','.today-fab','.today-fab-item'].flatMap(s => [...document.querySelectorAll(s)]).map(e => e.getBoundingClientRect().right))
+  eq(`${at} every right edge lines up`, edges.length === (menu ? 5 : 3) && edges.every(x=>Math.abs(x-edges[0])<.6) || edges, true)
   if (process.env.SHOTS) await page.screenshot({path:`${process.env.SHOTS}/${width}${side?'-side':''}${menu?'-menu':''}.png`})
   await topButton.tap(); await page.waitForTimeout(200)
   eq(`${at} one tap goes to the top`, await page.evaluate(()=>scrollY), 0)
