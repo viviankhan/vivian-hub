@@ -174,9 +174,12 @@ more that day: "please take your meds, X". And "Bloom should ask for that inform
 Vivian (2026-12-26), of Good morning having been a card with Open and Dismiss: "It's supposed to START THE FIRST TIME YOU OPEN THE APP. You're
 supposed to be able to swipe down to exit if you're in a rush". So it opens by itself, once a day (`greet` in `Mind.jsx`), and any pull down closes it.
 
-The same day: "My morning should start when I open bloom and my morning routine is missing". It had gone because Rise and Shine is set to Home and she was
+The same day: "My morning should start when I open bloom and my morning routine is missing". It had gone because Rise and Shine had Home on it (which she never chose; it's off now) and she was
 at her mom's. Something repeated at home stays on the day wherever she is (`comesWithYou` in `src/lib/locationCheck.js`), the morning starts at the first
 opening of Bloom (`morningOpenShifts` in `src/lib/morningFit.js`), and the wake-up is never cut from a late day.
+
+Of that place (2026-12-26): "I NEVER SPECIFIED A LOCATION FOR THAT", and "It can suggest but OBVIOUSLY THINGS LIKE STUFF YOU DO WHEN YOU WAKE UP AND FALL
+ASKEEP DONT RLLY CHANGE DEPENDING ON WHERE YOU ARE". So where she is never moves, questions or places those (`wakeOrBed`, same file).
 
 ## Bedtime and meds
 

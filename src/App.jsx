@@ -3580,7 +3580,7 @@ export default function App() {
   useEffect(() => {
     if (loading) return
     for (const i of inbox.items) {
-      if (i.reason !== 'elsewhere' || i.date !== dayKey(medNow) || !comesWithYou(i)) continue
+      if (i.reason !== 'elsewhere' || i.date !== dayKey(medNow) || i.kind !== 'recurring' || !comesWithYou(i)) continue
       unskipRecurringOccurrence(i.taskId, i.date)
       removeFromInbox(i.id).catch(() => {})
     }
