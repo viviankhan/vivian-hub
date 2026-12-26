@@ -15,7 +15,7 @@
 // Left alone: an up-and-down move, two fingers, a finger that rests first (a
 // hold, which picks things up), and (while closed) a touch that starts in a
 // text box, in a sheet or button that floats over the page, in something
-// dragged sideways, or in a sideways list that isn't at its start.
+// dragged sideways, or in a list or chart that scrolls sideways.
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
@@ -35,7 +35,7 @@ const taken = (from) => {
   for (let el = from; el && el !== document.body; el = el.parentElement) {
     const s = getComputedStyle(el)
     if (/^(none|pan-y)$/.test(s.touchAction) || s.position === 'fixed') return true
-    if (/auto|scroll/.test(s.overflowX) && el.scrollLeft > 0) return true
+    if (/auto|scroll/.test(s.overflowX) && el.scrollWidth > el.clientWidth + 1) return true
   }
   return false
 }
