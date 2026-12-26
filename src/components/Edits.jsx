@@ -21,6 +21,14 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'Bloom only asks how something went when it was a real event',
+    changes: [
+      'Things you do regularly, like Bloom dev, are never asked about. Bloom can tell because they repeat, show up on other days, or come up in your writing all the time.',
+      'Exams, interviews and presentations are still asked about. Anything smaller has to be a one-off you said you were nervous or excited about, and only that day or the next.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Waking up and going to bed are the same wherever you are',
     changes: [
       'Rise and Shine had Home on it, carried over from your old 6:20 one when the 7:00 one replaced it. That’s off now.',

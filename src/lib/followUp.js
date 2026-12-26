@@ -5,7 +5,7 @@
 // to ask and organically asking".
 //
 // So there is no timetable. What to ask about comes from what she recorded: an
-// exam or an interview, or any one-off she wrote about beforehand. Before asking
+// exam or an interview, or a one-off she had feelings about beforehand, that day or the next. Before asking
 // it looks for the answer in everything written since. When to ask comes from
 // the moment: she just checked in or wrote, she brought it up again, her mood
 // has moved since, another one is coming, or she's free. Never in the middle of
@@ -14,6 +14,7 @@
 //
 //   nextFollowUp({ events, texts, notes, asked, checkins, plan, now }) → { key, id, date, title, from, quote } | null
 //     events: [{ id, date, title, end (ms), off }]
+//     repeats: the names of what repeats
 //     texts:  [{ date, at, text }]     everything you wrote
 //     notes:  the day notes, by `${date}_${id}`
 //     asked:  { [key]: { at, asks, answered, closed } }   closed: she put it away with ×
@@ -22,7 +23,7 @@
 //     quote:  { date, text } what you wrote about it before
 //
 // Pure: no clock, no storage. tests/followUp.test.mjs.
-export const FOLLOW = { first: 21, wrote: 2, after: 60 * 60000, just: 45 * 60000, open: 60 * 60000, need: 2, from: 8, to: 23 }
+export const FOLLOW = { first: 21, small: 1, usual: 4, wrote: 2, after: 60 * 60000, just: 45 * 60000, open: 60 * 60000, need: 2, from: 8, to: 23 }
 
 const NAMED = 'exams?|midterms?|finals|quiz(?:zes)?|quals?|orals?|mcat|gre|lsat|interviews?|presentations?|defen[cs]e|viva|auditions?|recitals?|talk|poster session|competitions?|tournaments?|race|marathon|(?:road|driving|chem\\w*|math|biology|physics|history) test'
 const BIG = new RegExp(`\\b(?:${NAMED})\\b`, 'i')
@@ -46,12 +47,19 @@ const parts = (text) => String(text || '').split(/(?<=[.!?])\s+|\n+/)
 const GOT = /\b(passed|failed|scored?|got (?:an?|the) \w+|\d{2,3} ?(?:%|percent|\/|out of|th)|[1-9]\d{2})\b/i
 export const isScored = (title) => /\b(exams?|midterms?|finals|quiz(?:zes)?|quals?|orals?|mcat|gre|lsat|test|viva)\b/i.test(title || '')
 const told = (texts, title, since) => texts.some(t => t.date >= since && parts(t.text).some(s => names(s, title) && (isScored(title) ? GOT : RESULT).test(s) && !AHEAD.test(s)))
-// Did it matter to you? An exam does. Anything else, if you wrote about it before it came.
-export function mattered(e, texts) {
+// Something you do regularly isn't an event. Vivian (2026-12-26), asked how her "Bloom dev" went: "I do bloom dev
+// regularly that's nothing unique or impactful." It's regular when it repeats, when it's on another day too under
+// about the same name, or when you write about it all the time.
+export function regular(e, { events = [], texts = [], repeats = [] }) {
+  const same = (t) => plain(t) === plain(e.title) || names(t, e.title)
+  return repeats.some(same) || events.some(x => x?.title && x.date !== e.date && Math.abs(gap(x.date, e.date)) <= 60 && same(x.title))
+    || new Set(texts.filter(t => Math.abs(gap(t.date, e.date)) <= 30 && names(t.text, e.title)).map(t => t.date)).size >= FOLLOW.usual
+}
+// Did it matter to you? An exam does. Anything else, only a one-off you said you were nervous or excited about that week.
+export function mattered(e, texts, events, repeats) {
   if (isBig(e.title)) return true
-  if (NOT.test(e.title)) return false
-  const before = texts.filter(t => t.date <= e.date && t.at < e.end && gap(t.date, e.date) <= 30 && names(t.text, e.title))
-  return new Set(before.map(t => t.date)).size >= FOLLOW.wrote || before.some(t => parts(t.text).some(s => names(s, e.title) && FEEL.test(s)))
+  if (NOT.test(e.title) || regular(e, { events, texts, repeats })) return false
+  return texts.some(t => t.date <= e.date && t.at < e.end && gap(t.date, e.date) <= 7 && parts(t.text).some(s => names(s, e.title) && FEEL.test(s)))
 }
 // How good a moment this is. Enough of an opening, less what it has already asked.
 export function opening(it, rec, { texts = [], checkins = [], plan = [], events = [], now }) {
@@ -69,11 +77,11 @@ export function opening(it, rec, { texts = [], checkins = [], plan = [], events 
     + (since.length && usual.length > 3 && Math.abs(mean(since) - mean(usual)) >= 1 ? 1 : 0)
     + (word(it.title) && events.some(e => e.end > now && e.end < now + 14 * 86400000 && isBig(e.title) && word(e.title) === word(it.title)) ? 1 : 0) - Math.min(2, rec?.asks || 0)
 }
-export function nextFollowUp({ events = [], texts = [], notes = {}, asked = {}, checkins = [], plan = [], now }) {
+export function nextFollowUp({ events = [], texts = [], notes = {}, asked = {}, checkins = [], plan = [], repeats = [], now }) {
   const today = key(now), found = []
   // She closed one today: another doesn't take its place.
   if (Object.values(asked).some(r => r?.closed && key(r.closed) === today)) return null
-  const big = events.filter(e => e && e.title && !e.off && e.end + FOLLOW.after <= now && (asked[`went:${e.date}_${plain(e.title)}`] || gap(e.date, today) <= FOLLOW.first) && mattered(e, texts))
+  const big = events.filter(e => e && e.title && !e.off && e.end + FOLLOW.after <= now && (isBig(e.title) ? asked[`went:${e.date}_${plain(e.title)}`] || gap(e.date, today) <= FOLLOW.first : gap(e.date, today) <= FOLLOW.small) && mattered(e, texts, events, repeats))
   for (const e of big) {
     const k = `went:${e.date}_${plain(e.title)}`, n = notes[`${e.date}_${e.id}`]
     if (n && (n.score || n.notDone || n.skipped || (isScored(e.title) ? GOT.test(n.text || '') : (n.text || '').trim() || n.mood)) || told(texts, e.title, e.date)) continue
