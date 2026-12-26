@@ -184,7 +184,7 @@ try {
   await page.getByRole('button', { name:'Get answer' }).click()
   await answer.getByText(/Checked on this device/).waitFor()
   ok('general record questions stay read-only', planCalls === 0)
-  const partly = answer.getByText(/Some of your records haven’t loaded, so this may leave something out\./)
+  const partly = answer.getByText(/Some records haven’t loaded yet, so this may leave something out\./)
   ok('nothing about missing records when everything loaded', await partly.count() === 0)
   short = 'log_entries'
   await page.getByRole('textbox', { name:'Ask about your records' }).fill('How did kayaking feel yesterday?')

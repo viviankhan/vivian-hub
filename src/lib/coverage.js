@@ -33,7 +33,7 @@ export function missing(names) {
 }
 // What a list can't be answered from without, by who asks. The `kv:` ones are
 // single records: they're only named here when one couldn't be read at all.
-export const RECALL = ['completions', 'log', 'commitments', 'recurring_tasks', ...['day_notes', 'journal', 'med_tasks', 'commitment_meta', 'recurring_meta', 'recurring_exceptions', 'wellness_checkins', 'wellness_episodes', 'wellness_effects', 'wellness_food_intake'].map(k => `kv:${k}?`)]
-export const EVIDENCE = [...RECALL, 'place_events', 'place_events:older?', 'web_visits?', 'events?', ...['time_logs', 'step_times', 'study_times', 'life_compass', 'label_meta'].map(k => `kv:${k}?`)]
+export const RECALL = ['completions', 'log', 'commitments', 'recurring_tasks', ...['day_notes', 'journal', 'med_tasks', 'step_times', 'commitment_meta', 'recurring_meta', 'recurring_exceptions', 'wellness_checkins', 'wellness_episodes', 'wellness_effects', 'wellness_food_intake'].map(k => `kv:${k}?`)]
+export const EVIDENCE = [...RECALL, 'place_events', 'place_events:older?', 'web_visits?', 'events?', ...['time_logs', 'study_times', 'life_compass', 'label_meta'].map(k => `kv:${k}?`)]
 export const onCoverage = (fn) => { heard.add(fn); return () => heard.delete(fn) }
 export const coverageVersion = () => version

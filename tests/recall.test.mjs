@@ -151,7 +151,7 @@ console.log('\n— what did I do for work last week? —')
 console.log('\n— a list that was cut short —')
 {
   const a = A('how did kayaking feel?'), p = R.sayIfPartly(a, 'yes')
-  ok('it says so, after the answer', p.text === `${a.text} Some of your records haven’t loaded, so this may leave something out.` && p.note === a.note, p.text)
+  ok('it says so, after the answer', p.text === `${a.text} Some records haven’t loaded yet, so this may leave something out.` && p.note === a.note, p.text)
   ok('and nothing extra when everything loaded', R.sayIfPartly(a, 'no') === a)
 }
 

@@ -511,7 +511,7 @@ export function answerRecall(question, data, now = Date.now()) {
 
 // The same answer, saying so when it came from a list that was cut short or
 // couldn't be read (`missing`, from lib/coverage.js).
-export const PARTLY = 'Some of your records haven’t loaded, so this may leave something out.'
+export const PARTLY = 'Some records haven’t loaded yet, so this may leave something out.'
 export const sayIfPartly = (a, missing) => (missing === 'no' || !a ? a : { ...a, text: `${a.text} ${PARTLY}` })
 
 // ── For Informatics ────────────────────────────────────────────

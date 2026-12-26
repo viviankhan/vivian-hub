@@ -76,11 +76,17 @@ await g.p.context().close()
 // Four check-ins an hour: more than one page. The second page never comes.
 const many = pings(() => 'home').flatMap(e => [0, 15, 30, 45].map(m => ({ ...e, id: e.id * 100 + m, at: new Date(Date.parse(e.at) + m * 60000).toISOString() }))).filter(e => Date.parse(e.at) < NOW)
 const later = (url) => url.searchParams.has('or')
-const c = await open(320, 640, many, later)
-ok('a history that was cut off: Insights says so and names no pattern', await c.p.getByTestId('cut-off').count() > 0 && /Some records haven’t loaded yet\.\s+Bloom will wait before looking for patterns\./.test(await c.p.getByTestId('portrait-lead').innerText()) && await c.p.getByTestId('portrait-theories').count() === 0, await c.p.getByTestId('portrait-lead').innerText())
+const c = await open(320, 640, many, later), CUT = /^\s*Some records haven’t loaded yet\.\s+Bloom will wait before looking for patterns\.\s*$/
+ok('a history that was cut off: Insights says so and names no pattern', await c.p.getByTestId('cut-off').count() > 0 && CUT.test(await c.p.getByTestId('ins-first').innerText()) && !/\d/.test(await c.p.getByTestId('lv-map').innerText()), `${await c.p.getByTestId('ins-first').innerText()} ${await c.p.getByTestId('lv-map').innerText()}`)
 ok('and nothing about it is saved to the account', !c.saved.some(x => /"key":"study"/.test(x)), c.saved.filter(x => /study/.test(x))[0])
 ok('it fits at 320 px', await c.p.evaluate(() => document.documentElement.scrollWidth <= 320))
 if (process.env.SHOT_DIR) await c.p.screenshot({ path: `${process.env.SHOT_DIR}/cut-off-320.png` })
+for (const [go, page] of [['lv-go-body', 'ins-body'], ['lv-go-mind', 'ins-mind'], ['lv-go-goals', 'ins-goals'], ['lv-synth', 'ins-links']]) {
+  await c.p.getByTestId(go).click()
+  const says = await c.p.getByTestId(page).locator('.bl-list').innerText()
+  ok(`${page} says so too, and nothing else`, CUT.test(says), says)
+  await c.p.getByTestId('ins-back').click(); await c.p.getByTestId('lv-map').waitFor()
+}
 await c.p.context().close()
 const d = await open(390, 844, many)
 ok('the same history whole: 28 of 28 days, and no such line', /28 of 28 days recorded/.test(await d.says()) && await d.p.getByTestId('cut-off').count() === 0, await d.says())
