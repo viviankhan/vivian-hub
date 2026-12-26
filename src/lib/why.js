@@ -40,7 +40,7 @@ export function whyOf(t, table, { today = '9999' } = {}) {
     const parts = [0, 1].map(z => gapOf(q.filter(p => p.z === z))).filter(g => g && g.nWith >= 3 && g.nWithout >= 3); if (!parts.length) continue
     const of = (g) => g.nWith * g.nWithout / (g.nWith + g.nWithout), left = parts.reduce((n, g) => n + g.gap * of(g), 0) / parts.reduce((n, g) => n + of(g), 0) / raw.gap
     const name = driverName(d.key), comes = `Those days ${apart > 0 ? 'often' : 'less often'} had ${name}`
-    if (left <= .5) out.push({ kind: 'instead', driver: d.key, rank: 2 + (1 - Math.max(0, left)) + Math.abs(apart) / 2, text: `${comes}${apart > 0 ? ' too' : ''}. That may be the reason instead.` })
+    if (left <= .5) out.push({ kind: 'instead', driver: d.key, rank: 2 + (1 - Math.max(0, left)) + Math.abs(apart) / 2, text: `${comes}${apart > 0 ? ' too' : ''}. I can’t separate the two links yet.` })
     else if (left >= .8 && apart > 0) out.push({ kind: 'still', driver: d.key, rank: Math.abs(apart), text: `${comes} too, but that doesn’t look like the reason.` })
   }
   out.sort((a, b) => b.rank - a.rank)

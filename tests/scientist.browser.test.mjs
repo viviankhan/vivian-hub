@@ -81,7 +81,7 @@ await shot(page, 'you-390-top', false)
 const first = await saved(page), leadId = Object.values(first.theories || {}).find(t => t.driver === 'task:Climbing' && t.outcome === 'mood')?.id
 ok('the pattern is kept, with predictions beside it', first.theories?.[leadId]?.foundOn === '2026-12-19' && !!first.predictions, JSON.stringify(first).slice(0, 300))
 await openLink(page); const ev = await lead.innerText()
-ok('its evidence opens to dates, counts, timing, exceptions, alternatives, source and check', /When I first noticed this\s+Dec 19, from the days up to then/.test(ev) && /Still to check/.test(ev) && /\d+ of \d+ days, Nov/.test(ev) && /I don’t know whether one caused the other/.test(ev) && /Nov \d+.*Dec \d+/.test(ev) && /didn’t fit/i.test(ev) && /What else was going on/i.test(ev) && /tasks you finished or logged/i.test(ev) && /4 newer days with it and 4 without/.test(ev), ev)
+ok('its evidence opens to dates, counts, timing, exceptions, alternatives, source and check', /When I first noticed this\s+Dec 19, from the days up to then/.test(ev) && /Still to check/.test(ev) && /\d+ of \d+ days, Nov/.test(ev) && /I don’t know whether one caused the other/.test(ev) && /Nov \d+.*Dec \d+/.test(ev) && /didn’t fit/i.test(ev) && /Also on those days/i.test(ev) && /tasks you finished or logged/i.test(ev) && /4 newer days with it and 4 without/.test(ev), ev)
 await openView(page, 'recent')
 const drawn = await page.getByTestId('you-waves').evaluate(e => ({ pts: e.querySelectorAll('.mood circle').length, parts: e.querySelectorAll('.mood path').length }))
 ok('the wave has one point for each logged mood and breaks at missing days', drawn.pts === 24 && drawn.parts === 3, JSON.stringify(drawn))
