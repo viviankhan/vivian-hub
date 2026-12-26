@@ -20,6 +20,16 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'Two taps work on steps, and the minus carries down',
+    changes: [
+      'Two taps on a step, or a step inside a step, mark it “Didn’t get to it”, the same as on a task. It works on Today, the Calendar and in the task’s own page.',
+      'When you mark something that way, everything under it that has no answer gets the minus too: its steps, the steps inside those, and tasks held inside it or its block. What you ticked stays ticked.',
+      'Clear it on the task and it clears from those as well. One tap on any of them still marks it done.',
+      'A medication under it is left alone, so Bloom never says you missed a dose unless you did.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Good morning opens by itself',
     changes: [
       'The first time you open Bloom in the morning, Good morning is what you see. The card with Open and Dismiss is gone.',

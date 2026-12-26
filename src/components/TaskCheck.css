@@ -5,6 +5,12 @@
 .task-check[data-state=done] { background:var(--tc); }
 .task-check[data-state=missed] { background:color-mix(in srgb, var(--tc) 18%, transparent); }
 .task-check[data-state=missed]::after { content:''; width:46%; height:2.5px; border-radius:2px; background:var(--tc); }
+/* The box on a step, saying the same three things. */
+.step-tap { touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+.step-box { cursor:pointer; box-sizing:border-box; flex-shrink:0; border:2px solid var(--tc); display:flex; align-items:center; justify-content:center; }
+.step-box[data-state=done] { border:0; background:var(--tc); }
+.step-box[data-state=missed] { background:color-mix(in srgb, var(--tc) 18%, transparent); }
+.step-box[data-state=missed]::after { content:''; width:50%; height:2.5px; border-radius:2px; background:var(--tc); }
 .not-done-chip { font-size:11px; font-weight:600; color:var(--muted); white-space:nowrap; }
 
 /* Settings → Look → Done icon */
