@@ -25,6 +25,7 @@ import { AddClothes, PieceEditor, useCloset } from './Wardrobe.jsx'
 import { mineOf, pieceOf, piecesOf } from '../lib/wardrobe.js'
 import DayCoin, { askTilt, needsTiltPermission } from './DayCoin.jsx'
 import { Icon } from './IconPicker.jsx'
+import { startFirstUp, useFirstUp } from '../lib/firstUp.js'
 import { skyHeight, skyLook } from '../lib/skyLook.js'
 import { shownIconFor } from '../lib/glyphs.jsx'
 import { nextQuote, daySignals } from '../lib/blobSays.js'
@@ -207,20 +208,29 @@ function MorningCamp({ outside, look, wx, now, date, on, clear, rise, weather, o
   </div>
 }
 
+const FirstUp = ({ first, outside }) => <div className={`db-first${Math.max(outside.sun ?? 0, outside.moon ?? 0) > .5 ? ' lower' : ''}`} data-testid="morning-first">
+  <span style={first.color ? { '--c': first.color } : undefined}>{first.icon && <Icon value={first.icon} size={40} color="currentColor" />}</span>
+  <h1>{first.title}</h1><p className="db-line">Start now?</p>
+</div>
+
 export function MorningSheet({ date, now, parts, ahead, beads, signals, sleep, prefs, nick, outfits, badges, onSpot, onDone, onClose, onEdit }) {
   const wx = useWeather(), has = (id) => parts.includes(id), outside = useSky(wx, now), sees = has('sunrise')
   const [quote] = useState(() => (has('quote') ? morningQuote(date, daySignals({ ...signals, hour: 8 })) : null))
   const cur = nowWeather(wx.fc, now), day = dayWeather(wx.fc, ...dayHours(date, now)), look = (id) => lookOf(outside, id === 'weather' ? day || cur : cur)
   const shows = (id) => sees || id === 'weather'
+  // The day's first task, last: "Start now?" and then Focus. It stays put once it's been seen.
+  const up = useFirstUp(), kept = useRef(null); if (up) kept.current = up
+  const first = kept.current
   const pages = [
     { id: 'hello', auto: sees ? 6200 : 2600, tap: true, node: <Big text="Good morning" nick={nick} outside={sees ? outside : {}} high={.66} /> },
     has('quote') && { id: 'quote', tap: true, node: <Quote quote={quote} testId="morning-quote" /> },
     has('weather') && { id: 'weather', node: <WearPage wx={wx} date={date} now={now} prefs={prefs} outfits={outfits} onSpot={onSpot} /> },
     has('ahead') && { id: 'ahead', node: <DayPath beads={beads} said={ahead.map(x => x.text).join(' ')} /> },
     has('sleep') && { id: 'sleep', node: <p className="db-line" data-testid="morning-sleep">{sleep || 'No sleep times for last night.'}</p> },
+    first && { id: 'first', node: <FirstUp first={first} outside={sees ? outside : {}} /> },
   ].filter(Boolean)
   const end = pages.at(-1)
-  end.next = { label: 'Start', testId: 'morning-done', onClick: onDone }; end.auto = 0
+  end.next = { label: 'Start', testId: 'morning-done', onClick: () => { onDone(); if (first) startFirstUp(first.key) } }; end.auto = 0
   return <Flow label={() => 'Good morning'} testId="morning" screenTestId="morning-scrim" closeLabel="Close good morning" pages={pages} onClose={onClose} onEdit={onEdit}
     cls={(id) => `${shows(id) && look(id).ink === 'light' ? 'dark' : ''}${sees ? ' camped' : ''}`}
     sky={(id) => (sees ? <MorningCamp outside={outside} look={look(id)} wx={wx} now={now} date={date} weather={cur} outfit={outfits?.[date]} badges={badges} on={id === 'hello' || id === 'quote'} clear={id === 'hello'} rise={outside.out.phase !== 'night'} /> : shows(id) && <Outside outside={outside} look={look(id)} />)} />

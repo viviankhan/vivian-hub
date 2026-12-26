@@ -202,6 +202,9 @@ Anything Bloom does take off has to be seen (2026-12-26): "if they're cut, they 
 daily thing gets deleted after the days end". That is the faded pills on Today (`offDayStrip` in `Today.jsx`). The wake-up and
 bedtime ones are never asked about or offered a place (`wakeOrBed`).
 
+The order (2026-12-26): "The campfire should be what I see when I first open bloom, then the morning sequence, then the first block/task of the day
+should be my 'start now?' And then enter focus mode for that." The last page is `FirstUp` in `Daybreak.jsx`; Today picks the task and starts it (`src/lib/firstUp.js`).
+
 ## Bedtime and meds
 
 Vivian (2026-12-26): Bloom should "nudge me gently that I need to sleep soon" and "tell me to exit X app", and know that she

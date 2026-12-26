@@ -26,6 +26,7 @@ import { slideTargets, followersOf, closeGapTargets, pullUpTargets, catchUpDelta
 import { WorkOffNote, WorkOffAsk } from './WorkOff.jsx'
 import { afterWorkWindow, refillPlan } from '../lib/afterWork.js'
 import { findClashes, planClashFix, clashesForTime, keepKey } from '../lib/clashes.js'
+import { firstUpFrom, publishFirstUp } from '../lib/firstUp.js'
 import { isWakeUp, morningOpenShifts, morningRunIn, morningKeepKey, holdsItsTime } from '../lib/morningFit.js'
 import { placeOf, presence, isTimerStep, findPlaceClashes, canShareTime } from '../lib/placeClash.js'
 import { fitDay, noteFit, fitted, fitTouched, seenFit, undoFit, FIT, inTheWay, sortUndo } from '../lib/fitDay.js'
@@ -4256,7 +4257,8 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   // keeps its time (fixed, a medication, or set in a container's order) or is
   // already there. If that runs it into something after it that can move, it
   // asks first what else should move, and nothing changes until you answer.
-  const handleShiftToNow = (task) => {
+  // From good morning nothing is asked: what comes after just moves along with it.
+  const handleShiftToNow = (task, { ask = true } = {}) => {
     const mins = task?._mins ?? parseTimeMins(task?.label)
     if (mins == null || !isToday) return
     heldTap()
@@ -4283,8 +4285,9 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     const items = slideItems(row.id)
     const targets = delta > 0 ? slideTargets(items, followersOf(items, { from:row._mins - 0.5, pivotId:row.id }), delta) : {}
     const clash = items.some(x => targets[x.id] != null && inTheWay({ _mins:x.mins, _dur:x.dur }))
-    if (clash && offerShiftChoices(row, delta, targets, { pivotTo:to, starts:task })) return
-    beginTask(task, () => applyTimeShift(row, delta, [row.id], { [row.id]:to }, { strictSelection:true }))
+    if (clash && ask && offerShiftChoices(row, delta, targets, { pivotTo:to, starts:task })) return
+    const along = clash && !ask ? targets : {}
+    beginTask(task, () => applyTimeShift(row, delta, [row.id, ...Object.keys(along)], { ...along, [row.id]:to }, { strictSelection:true, note:ask }))
   }
 
   // Start now on the medication card starts the dose's row here as well.
@@ -4303,7 +4306,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   // override. Re-timed routine/block/auto-complete steps drop their explicit
   // check so the checkmark re-derives from the clock — ticked once the new slot
   // has passed, unticked until then.
-  const applyTimeShift = (pivot, delta, selectedIds, targets = null, { quiet = false, strictSelection = false, manual = false } = {}) => {
+  const applyTimeShift = (pivot, delta, selectedIds, targets = null, { quiet = false, note = true, strictSelection = false, manual = false } = {}) => {
     if ((!delta && !targets) || !selectedIds.length) return
     const sel = new Set(selectedIds)
     const overrides = { ...timeOverrides }
@@ -4368,7 +4371,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     localStorage.setItem('vivian_timeshift_'+dateKey, JSON.stringify(overrides))
     // A quiet shift (the evening following Work as it runs over) shows no
     // banner and leaves no Undo: it happens every few minutes on its own.
-    if (!quiet) setShiftResult({ shifted, committed, dropped, fixed:0, wake })
+    if (!quiet && note) setShiftResult({ shifted, committed, dropped, fixed:0, wake })
     if (!quiet && pushUndo && (shifted || committed || dropped)) {
       pushUndo('moved the rest of the day', () => {
         setTimeOverrides(prevOverrides)
@@ -4841,6 +4844,13 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     }
     setFocusTask(task)
   }
+  // The last page of good morning (lib/firstUp.js): Start begins that task and opens Focus on it.
+  const firstUp = doNow ? firstUpFrom(doNow.item || doNow.upcoming, now) : null, firstTask = firstUp && doNowTask
+  const startFirst = useRef(null)
+  startFirst.current = (key) => { const t = doNowTasks.get(key); if (!t) return; openFocus(t); if (!isRunning(t)) handleShiftToNow(t, { ask:false }) }
+  const firstSig = JSON.stringify(firstTask ? { ...firstUp, icon: firstTask.icon || (categories || []).find(x => x.id === firstTask.tag)?.icon || '' } : null)
+  useEffect(() => { if (isToday) publishFirstUp(JSON.parse(firstSig), (key) => startFirst.current(key)) }, [firstSig, isToday])
+  useEffect(() => () => publishFirstUp(null, null), [])
   // Focus Now in a task's editor opens this same screen. It waits for the
   // editor to close, and for an answer if saving an edited time asked about
   // the tasks after it, so it opens on the task as it is now.

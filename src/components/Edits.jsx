@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Good morning ends with your first task',
+    changes: [
+      'After the campfire and the morning pages, the last page is the first thing on your day, with “Start now?” Tap Start and it begins, and Focus opens on it. What comes after it moves along, with no question.',
+      'To skip it, swipe down or tap the X. If nothing is due in the next hour and a half, that page isn’t there.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Morning at the campfire',
     changes: [
       'Good morning opens where the campfire was. The fire is down to ashes with a little smoke, the clouds are gone, and your medal board is still there. If you picked today’s outfit last night, it’s folded on the log.',
