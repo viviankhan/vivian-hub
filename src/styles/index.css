@@ -122,6 +122,8 @@ body {
   50%  { transform: translateY(50vh)  translateX(20px)  rotate(180deg); }
   100% { transform: translateY(112vh) translateX(-8px)  rotate(360deg); }
 }
+@keyframes rain-fall { from { transform: translate(0, 0) rotate(4deg); } to { transform: translate(-7vh, 116vh) rotate(4deg); } }
+@keyframes star-breathe { from { opacity: calc(var(--pk, .5) * .4); } to { opacity: var(--pk, .5); } }
 /* Bubbles rise from the bottom and fade at the very top; a separate sway on an
    inner wrapper makes them wave side to side like a just-blown bubble. */
 @keyframes bubble-rise {
@@ -3232,3 +3234,11 @@ body:has(.check-in-sheet, .rail-overlay > .rail-sheet) .bloom-feedback-stack { t
 .do-now.timing :is(small, .offer-sub, .line-fold-mark) { color: #fff; }
 /* One card about a dose at a time: the one you just unticked is asked first. */
 .content:has([data-testid="med-unticked"]) [data-testid="med-due"] { display: none; }
+
+/* The weather is two boxes: a wash over the page, and what falls. */
+.motion { position: fixed; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; } .motion:has(> .wash) { overflow: visible; z-index: auto; position: static; } .motion:has(> .wash) > * { position: fixed !important; inset: 0; z-index: 40; overflow: hidden; pointer-events: none; } .wash { mix-blend-mode: multiply; }
+/* The motions you can pick, numbered back to front */
+.motion-tile { display: grid; justify-items: center; gap: 7px; border: 0; background: none; padding: 0; cursor: pointer; font: 600 13px/1.2 'DM Sans', sans-serif; color: var(--muted); }
+.motion-tile > span { position: relative; width: 66px; height: 66px; display: grid; place-items: center; border-radius: 20px; color: var(--forest); background: color-mix(in srgb, var(--teal) 12%, var(--cream)); transition: background .25s; }
+.motion-tile[aria-pressed=true] { color: var(--text); } .motion-tile[aria-pressed=true] > span { background: linear-gradient(140deg, color-mix(in srgb, var(--teal) 46%, var(--cream)), color-mix(in srgb, var(--lavender) 60%, var(--cream))); box-shadow: 0 0 0 2.5px var(--teal); }
+.motion-tile b { position: absolute; top: -7px; right: -7px; min-width: 24px; height: 24px; display: grid; place-items: center; border-radius: 12px; font-size: 13px; color: #fff; background: var(--teal); }

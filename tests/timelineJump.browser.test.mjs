@@ -123,6 +123,7 @@ for (const [width,height] of [[320,568],[390,664],[430,932],[1100,800]].filter((
   await page.setViewportSize({width,height})
   await page.evaluate(open=>localStorage.setItem('bloom_day_layers',JSON.stringify({open,on:{apps:true,places:true,songs:true}})),side)
   await page.reload({waitUntil:'networkidle'}); await page.waitForTimeout(300)
+  await page.evaluate(()=>scrollTo(0,0)); await page.waitForTimeout(100)
   await scroll(700); await page.waitForTimeout(200)
   if (menu) { await drawer.tap(); await page.waitForTimeout(1900); eq(`${at} it stays while ⋯ is open`, await shortcut.count(),1) }
   // Every frame of a scroll both ways: always there, never anywhere else.

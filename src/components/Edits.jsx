@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'The weather drifts over Bloom, and you can stack the animations',
+    changes: [
+      'The weather outside is one of Bloom’s animations now, and it’s on unless you turned motion off. Clouds, sunlight, rain, snow, fog or stars drift lightly over the page.',
+      'In Settings, Look, Motion, pick as many as you like: weather, bubbles, petals, leaves, fall leaves and snowflakes. The last one you tap is in front, and each shows its number.',
+      'Changing your theme still changes its own animation, in the same place in the stack.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'The button that shows while you scroll is back to its first version',
     changes: [
       'On Today it sits right above ⋯ and stays in that one spot. It no longer moves around looking for a free place, or disappears while you’re tapping it.',
