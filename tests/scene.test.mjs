@@ -1,6 +1,6 @@
 // What the pictures on Insights are drawn from: made-up check-ins, and where each picture goes.
 import assert from 'node:assert/strict'
-import { bodyScene, boxOf, goalScene, guessRows, moodScene, pack, stageOf } from '../src/lib/scene.js'
+import { bodyScene, boxOf, goalScene, guessRows, moodScene, pack, stageOf, twoLines } from '../src/lib/scene.js'
 const today = '2026-12-20', key = (i) => { const d = new Date(2026, 11, 20 - i, 12); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 const c = (i, mood, more = {}) => ({ date: key(i), ts: `${key(i)}T12:00:00`, mood, ...more })
 // ── Moods: counted, most first, this week when there are 3, the feelings with the mood they came with ──
@@ -32,4 +32,9 @@ const R = dayRows({ today, table: [{ date: key(1), quiet: 420, moved: 1, phone: 
 assert.deepEqual([R.body, R.mind, R.goals].map(l => l.map(r => r.id)), [['fx:fx-migraine', 'quiet'], ['phone', 'songs'], ['did:learning']])
 assert.ok(R.body.concat(R.mind).every(r => r.days.length === 14)); assert.deepEqual([R.mind[0].days.at(-3).v, R.mind[0].days.at(-2).v, R.mind[1].days.at(-2).v], [null, 90, 2])
 assert.deepEqual(dayRows({ today }), { body: [], mind: [], goals: [] })
+// The longest names go on two lines, and all fit side by side on a small phone.
+assert.equal(twoLines('Exercise'), 'Exercise'); assert.equal(twoLines('Longer overnight phone inactivity'), 'Longer overnight\nphone inactivity')
+{ const names = ['Longer overnight phone inactivity', 'More time watching video', 'More time on phone', 'Late phone use', 'Helping others'], got = pack(names.map((n, i) => ({ id: n, size: 1 - i * .1, label: twoLines(n), sub: 'previous day' })), 288, 250, { most: 104, least: 36, gap: 8, tap: 44 })
+  for (const [n, h] of [[2, 164], [3, 220]]) assert.equal(pack(names.slice(0, n).map((x, i) => ({ id: x, size: 1 - i * .1, label: twoLines(x), sub: 'previous day' })), 288, h, { most: 104, least: 36, gap: 8, tap: 44 }).length, n)
+  assert.equal(got.length, 5); assert.ok(got.every(g => g.x - g.w / 2 >= 0 && g.x + g.w / 2 <= 288 && g.h >= 44)) }
 console.log('scene ok')
