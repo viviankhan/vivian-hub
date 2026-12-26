@@ -77,7 +77,8 @@ const open = async (w, h, events) => {
   return { p, tiles }
 }
 
-for (const [w, hh] of [[320, 640], [393, 854]]) {
+// Both sizes at once: each has its own page.
+await Promise.all([[320, 640], [393, 854]].map(async ([w, hh]) => {
   const { p, tiles } = await open(w, hh, events)
   p.setDefaultTimeout(6000)
   const pause = (t = 350) => p.waitForTimeout(t), n = (id) => p.getByTestId(id).count(), shot = async (name) => { if (process.env.SHOT_DIR) await p.screenshot({ path: `${process.env.SHOT_DIR}/${name}-${w}.png` }) }
@@ -106,7 +107,7 @@ for (const [w, hh] of [[320, 640], [393, 854]]) {
   const g = await p.getByTestId('globe').boundingBox(), hx = async () => (await p.getByTestId('globe-spot').first().boundingBox())?.x, was = await hx()
   await p.mouse.move(g.x + g.width * .3, g.y + 250); await p.mouse.down(); await p.mouse.move(g.x + g.width * .3 + 60, g.y + 250, { steps: 6 }); await p.mouse.up(); await pause()
   ok(`${w}px: it turns under your finger, and opens nothing`, await hx() > was + 15 && await n('area-map') === 0, `${was} ${await hx()}`)
-  ok(`${w}px: places, most time first`, (await p.getByTestId('place-row').allInnerTexts()).map(x => x.split('\n')[0]).join() === 'Home,Chem Lab,Cabin,Vertical Gym', (await p.getByTestId('place-row').allInnerTexts()).join('|'))
+  ok(`${w}px: places, most visits first, each with the time there`, (await p.getByTestId('place-row').allInnerTexts()).map(x => x.replace(/\n/g, ' ')).every((x, i) => [/^1 Home \d+ visits \d+h.*here now/, /^2 Chem Lab 10 visits/, /^3 Vertical Gym 2 visits/, /^4 Cabin 1 visit/][i].test(x)), (await p.getByTestId('place-row').allInnerTexts()).join('|'))
   await p.getByRole('button', { name: /Open the map around Home/ }).click(); await pause(600)
   ok(`${w}px: tap the glow and it opens into a street map, with a circle for each place there`, await n('area-map') === 1 && await n('area-spot') === 3 && await drawn() > 1, `${await n('area-spot')} ${tiles.length}`)
   ok(`${w}px: every circle is on it`, await p.evaluate(() => { const m = document.querySelector('.area-map').getBoundingClientRect(); return [...document.querySelectorAll('.area-spot i')].every(e => { const r = e.getBoundingClientRect(); return r.left >= m.left && r.right <= m.right && r.top >= m.top && r.bottom <= m.bottom }) }))
@@ -125,20 +126,66 @@ for (const [w, hh] of [[320, 640], [393, 854]]) {
   await shot('place')
   await p.getByTestId('place-row').filter({ hasText: 'Vertical Gym' }).click(); await pause()
   ok(`${w}px: and what you did there`, /Did\s+Climbing ×2/.test(await p.getByTestId('place-about').innerText()), await p.getByTestId('place-about').innerText())
-  await p.getByTestId('tr-routes').click(); await pause()
+  await p.getByTestId('tr-routes').click(); await pause(700)
   const routes = (await p.getByTestId('route-row').allInnerTexts()).map(x => x.replace(/\n/g, ' '))
-  ok(`${w}px: routes, most trips first, with how you went`, /Home ↔ Chem Lab\s+20 trips/.test(routes[0]) && /20 drives/.test(routes[0]) && /Vertical Gym/.test(routes[1]), routes.join(' | '))
-  await p.getByTestId('route-row').first().click(); await pause()
+  ok(`${w}px: routes, most trips first, with how you went`, /^1 Home\s+and\s+Chem Lab\s+20 trips/.test(routes[0]) && /20 drives/.test(routes[0]) && /Vertical Gym/.test(routes[1]), routes.join(' | '))
+  ok(`${w}px: Routes zooms to the ones you make most`, await p.evaluate(() => { const m = document.querySelector('.area-map').getBoundingClientRect(), q = (n) => { const r = document.querySelector(`.area-spot[aria-label="${n}"]`).getBoundingClientRect(); return { x: r.x + r.width / 2 - m.x, y: r.y + r.height / 2 - m.y } }, a = q('Home'), b = q('Chem Lab'); return [a, b].every(p => p.x > 20 && p.y > 20 && p.x < m.width - 20 && p.y < m.height - 20) && Math.hypot(a.x - b.x, a.y - b.y) > 150 }))
+  await shot('routes')
+  await p.getByTestId('route-row').first().click(); await pause(700)
   ok(`${w}px: tap one to see it on the map`, await p.locator('.area-route.on').count() === 1)
   await shot('route')
+  // Directions: you're at Home, so the way to the lab; to the gym from there, too.
+  const go = (i) => p.getByTestId('tr-go').nth(i)
+  ok(`${w}px: its arrow starts the way to the other end, in the device's maps`, /google\.com\/maps\/dir.*destination=45\.49\d*%2C-87\.95\d*&travelmode=driving/.test(await go(0).getAttribute('href')), await go(0).getAttribute('href'))
+  // The order, and the search beside it.
+  const names = () => p.locator('.tr-name').allInnerTexts().then(a => a.map(x => x.replace(/\s+/g, ' ')).join('|')), order = async (label) => { await p.getByTestId('tr-sort').click(); await p.getByTestId('tr-sorts').getByRole('button', { name: label, exact: true }).click(); await pause() }
+  const most = await names(); await p.getByTestId('tr-sort').click(); await shot('orders'); await p.getByTestId('tr-sort').click(); await order('Least traveled')
+  ok(`${w}px: least traveled turns the list round`, await names() === most.split('|').reverse().join('|') && most.includes('|'), await names())
+  await order('Furthest'); ok(`${w}px: furthest says how far`, /\d mi/.test(await p.locator('.tr-much').first().innerText()), await p.locator('.tr-much').first().innerText())
+  await order('Most recent'); ok(`${w}px: most recent says when`, /^Dec \d+$/.test(await p.locator('.tr-much').first().innerText()))
+  await order('Most traveled'); await p.getByTestId('tr-find').fill('gym'); await pause()
+  ok(`${w}px: search finds a route by either end, with its place in the order`, await n('route-row') === 1 && /^2\n/.test(await p.getByTestId('route-row').innerText()), await p.getByTestId('route-row').allInnerTexts().then(a => a.join()))
+  await p.getByTestId('tr-find').fill('zzz'); ok(`${w}px: and says when nothing matches`, /Nothing here matches/.test(await p.getByTestId('places-where').innerText())); await p.getByTestId('tr-find').fill('')
+  // Hands on the map: pinch, tap twice, tap with two fingers, and up and down without the page moving.
+  await p.getByTestId('area-map').evaluate(e => e.scrollIntoView({ block: 'center' })); await p.getByTestId('area-whole').click(); await pause(700)
+  const cdp = await p.context().newCDPSession(p), m = await p.getByTestId('area-map').boundingBox(), z = async () => Number(await p.getByTestId('area-map').getAttribute('data-z')), cx = m.x + m.width / 2, cy = m.y + m.height * .3
+  const touch = (type, ...pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) })
+  const z0 = await z(), top0 = await p.evaluate(() => document.querySelector('.area-map').getBoundingClientRect().top)
+  await touch('touchStart', [cx - 30, cy], [cx + 30, cy]); for (let i = 1; i <= 6; i++) await touch('touchMove', [cx - 30 - i * 5, cy], [cx + 30 + i * 5, cy]); await touch('touchEnd'); await pause()
+  const z1 = await z(); ok(`${w}px: fingers twice as far apart is one step closer`, Math.abs(z1 - z0 - 1) < .1, `${z0} ${z1}`)
+  const tap = async (...pts) => { await touch('touchStart', ...pts); await touch('touchEnd') }
+  const bare = await p.evaluate(() => { const m = document.querySelector('.area-map').getBoundingClientRect(); for (let y = 80; y < m.height - 90; y += 14) for (let x = 40; x < m.width - 80; x += 14) { const e = document.elementFromPoint(m.x + x, m.y + y); if (e?.classList.contains('area-map')) return [m.x + x, m.y + y] } })
+  await tap(bare); await tap(bare); await pause(700); const z2 = await z(); ok(`${w}px: tap twice to go in`, Math.abs(z2 - z1 - 1) < .05, `${z1} ${z2}`)
+  await pause(); await tap([cx - 40, cy], [cx + 40, cy]); await pause(700); const z3 = await z(); ok(`${w}px: tap with two fingers to go out`, Math.abs(z3 - z2 + 1) < .05, `${z2} ${z3}`)
+  await p.getByTestId('area-whole').click(); await pause(700)
+  const h0 = await p.locator('.area-spot[aria-label="Home"]').boundingBox(); await touch('touchStart', bare); for (let i = 1; i <= 8; i++) await touch('touchMove', [bare[0], bare[1] - i * 5]); await pause(120); await touch('touchEnd'); await pause()
+  const h1 = await p.locator('.area-spot[aria-label="Home"]').boundingBox(), top1 = await p.evaluate(() => document.querySelector('.area-map').getBoundingClientRect().top)
+  ok(`${w}px: one finger moves the map, and the page stays where it is`, h0.y - h1.y > 25 && top1 === top0, `${h0.y - h1.y} ${top0} ${top1}`)
+  // A line is tapped on the map itself.
+  await p.getByTestId('area-whole').click(); await pause(700); if (await p.locator('.tr-row.on').count()) throw new Error('something is still picked')
+  await p.getByTestId('area-touch').last().dispatchEvent('click'); await pause(700); ok(`${w}px: tap a line on the map and its row lights up`, await p.locator('.tr-row.on').count() === 1 && /Chem Lab/.test(await p.locator('.tr-row.on').innerText()))
+  // The map takes the theme's colours.
+  const look = async () => { const e = await p.evaluate(() => [getComputedStyle(document.querySelector('.area-tiles'), '::before').backgroundColor, getComputedStyle(document.querySelector('.area-route.on')).stroke, getComputedStyle(document.querySelector('.tr-find')).backgroundColor, getComputedStyle(document.querySelector('.study')).getPropertyValue('--leaf')]); return e.join() }
+  const c0 = await look(); await p.evaluate(() => { document.documentElement.style.setProperty('--teal', '#E58463'); document.documentElement.style.setProperty('--forest', '#7C3E2C') }); await pause(); await shot('theme')
+  ok(`${w}px: the map and its lines change with the theme`, await look().then(c => c.split(/,(?=rgb|color|#)/).every((x, i) => x !== c0.split(/,(?=rgb|color|#)/)[i]) && /124, 62, 44/.test(c)), `${c0} → ${await look()}`)
+  ok(`${w}px: no phone emoji`, !/(?![0-9#*©®™])\p{Emoji}/u.test(await p.getByTestId('places-where').innerText()))
   ok(`${w}px: it fits`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await p.getByTestId('area-back').click(); await pause(); ok(`${w}px: and back to the globe`, await n('globe') === 1)
   if (w === 393) {
     await p.getByTestId('lv-search').click().catch(() => p.locator('.lv-top button').last().click()); await pause()
     const ask = async (q) => { await p.getByTestId('study-ask-input').fill(q); await p.getByTestId('study-ask-go').click(); await pause(); return p.getByTestId('study-answer').innerText().catch(() => '') }
-    for (const [q, re] of [['Which routes do I drive the most?', /drove most.*Home ↔ Chem Lab, 20 times/], ['Where do I spend the most time?', /most time at Home/], ['Where is my mood lowest?', /mood was lowest at Chem Lab \(low/], ['Where do I go climbing most?', /most often at Vertical Gym \(2 times\)/]]) { const a = await ask(q); ok(`Ask: ${q}`, re.test(a), a) }
+    for (const [q, re] of [['Which routes do I drive the most?', /drove most.*between Home and Chem Lab, 20 times/], ['Where do I spend the most time?', /most time at Home/], ['Where is my mood lowest?', /mood was lowest at Chem Lab \(low/], ['Where do I go climbing most?', /most often at Vertical Gym \(2 times\)/]]) { const a = await ask(q); ok(`Ask: ${q}`, re.test(a), a) }
     await shot('ask')
   }
+  await p.context().close()
+}))
+// Somewhere else altogether: the arrow on Home and the lab can't know which way, so it asks.
+{
+  const { p } = await open(393, 854, [...events.filter(e => new Date(e.at) < new Date(2026, 11, 20, 15)), ...[16, 17, 18, 19, 20, 21].map((h, i) => ({ id: 9000 + i, task_id: '', kind: 'ping', lat: CABIN[0], lng: CABIN[1], at: new Date(2026, 11, 20, h, 10).toISOString() }))])
+  await p.getByTestId('lv-places').click(); await p.getByTestId('tr-routes').click(); await p.waitForTimeout(800)
+  await p.getByTestId('tr-go').first().click()
+  const ways = await p.getByTestId('tr-ways').locator('a').evaluateAll(a => a.map(x => [x.innerText, new URL(x.href).searchParams.get('destination')]))
+  ok('at neither end, the arrow asks which way', ways.map(x => x[0]).join() === 'To Chem Lab,To Home' && ways[0][1].startsWith('45.49') && ways[1][1].startsWith('45.394'), JSON.stringify(ways))
   await p.context().close()
 }
 ok('no errors', errors.length === 0, errors.join('\n'))
