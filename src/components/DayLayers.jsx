@@ -24,7 +24,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } fr
 import { createPortal } from 'react-dom'
 import { coverFailed } from '../lib/coverLookup.js'
 import AppIcon, { useAppIcons } from './AppIcon.jsx'
-import { LAYERS, appMarks, songMarks, placeMarks, moodStops, ribbonPieces, moodRuns, swellPath, sleepSpans, laneLayout, coverColor, songTimeline, appBreakdown, clearStretches, fadeMask } from '../lib/dayLanes.js'
+import { LAYERS, appMarks, songMarks, placeMarks, moodStops, ribbonPieces, moodRuns, meltRun, swellPath, sleepSpans, laneLayout, coverColor, songTimeline, appBreakdown, clearStretches, fadeMask, MELT } from '../lib/dayLanes.js'
 import { themeShade } from '../lib/usage.js'
 import { skyFor, skyWords, skyNote } from '../lib/nightSky.js'
 import { dayPath } from '../lib/dayPath.js'
@@ -190,7 +190,7 @@ function AppSheet({ mark, onClose }) {
         <ol className="song-rows">
           {b.apps.map((a, i) => (
             <li key={'a' + i} className="song-row app-row" data-testid="app-line">
-              <AppIcon name={a.app} size={30} />
+              <AppIcon name={a.app} size={30} pick />
               <span className="song-what"><b>{a.app}</b><span>opened {a.opens} time{a.opens === 1 ? '' : 's'}</span></span>
               <span className="song-dur">{dur(a.mins)}</span>
             </li>
@@ -297,7 +297,7 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
   const clear = clearStretches([
     ...shown.flatMap(l => ({ apps, places, songs })[l.id]).map(m => [px(m.s), Math.max(px(m.e), px(m.s) + 24)]),
     ...sleeps.map(z => [px(z.s), Math.max(px(z.e), px(z.s) + 26)]),
-    ...moods.map(run => [px(run[0].at), px(run[run.length - 1].at)]),
+    ...moods.map(run => [px(run[0].at) - MELT / 2, px(run[run.length - 1].at) + MELT / 2]),
   ], nowY, high)
   const PANEL_OVER = 8   // how far the panel reaches past the day, top and bottom
   const mask = clear.length ? fadeMask(clear, PANEL_OVER) : null
@@ -317,14 +317,14 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
       {/* Your moods, behind everything: a faint wash the full width, and the
           swell over it. Only to look at. */}
       {moods.length > 0 && (
-        <svg className="layer-moods" data-testid="layer-moods" aria-hidden="true" viewBox="0 0 100 1000" preserveAspectRatio="none" style={{ width: panelW }}>
-          {moods.map((run, i) => {
-            const pts = run.map(p => ({ ...p, y: frac(p.at) * 1000 })), y0 = pts[0].y, y1 = Math.max(pts[pts.length - 1].y, y0 + 1)
+        <svg className="layer-moods" data-testid="layer-moods" aria-hidden="true" viewBox={`0 0 100 ${high || 1}`} preserveAspectRatio="none" style={{ width: panelW }}>
+          {high > 0 && moods.map((run, i) => {
+            const pts = meltRun(run.map(p => ({ ...p, y: px(p.at) }))), y0 = pts[0].y, y1 = pts[pts.length - 1].y
             const id = `mood-wash-${i}`
             return (
               <g key={i} fill={`url(#${id})`}>
                 <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={y0} y2={y1}>
-                  {pts.map((p, k) => <stop key={k} offset={(p.y - y0) / (y1 - y0)} stopColor={p.color} stopOpacity={p.fade ? 0 : 1} />)}
+                  {pts.map((p, k) => <stop key={k} offset={(p.y - y0) / (y1 - y0)} stopColor={p.color} stopOpacity={Math.round(p.a * 1000) / 1000} />)}
                 </linearGradient>
                 <rect x="0" width="100" y={y0} height={y1 - y0} opacity=".3" />
                 <path d={swellPath(pts)} opacity=".7" />
@@ -334,13 +334,13 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
         </svg>
       )}
       {/* Asleep: the night sky behind the lanes, from when the phone went down
-          to when it was picked up. The moon and any meteors are that
+          to when it was picked up, coming in and going out softly. The moon and any meteors are that
           night's own. Tap it for the times and what was up there. */}
       {sleeps.map((z, i) => {
-        const a = frac(z.s), b = frac(z.e), mins = Math.round((z.fullE - z.fullS) / 60000)
+        const a = frac(z.s), b = frac(z.e), tall = Math.max(26, (b - a) * high), soft = (cut, most) => (cut ? '0px' : `${Math.round(Math.min(most, tall * .38))}px`), mins = Math.round((z.fullE - z.fullS) / 60000)
         return (
           <button key={'z' + i} type="button" className="layer-night" data-testid="layer-night" aria-label={`Asleep, ${clock(z.fullS)} – ${clock(z.fullE)}`}
-            style={{ top: `${a * 100}%`, height: `max(26px, ${(b - a) * 100}%)`, width: panelW }}
+            style={{ top: `${a * 100}%`, height: `max(26px, ${(b - a) * 100}%)`, width: panelW, '--in': soft(z.fullS < from, 120), '--out': soft(z.fullE > to, 220) }}
             onClick={(e) => { e.stopPropagation(); setTip({ top: besideTap(e, skyNote(z.sky) ? 110 : 60), right: panelW + 6, text: [`Asleep ${clock(z.fullS)} – ${clock(z.fullE)} · ${Math.floor(mins / 60)}h ${mins % 60}m`, ...skyWords(z.sky, clock)].join('\n'), note: skyNote(z.sky) }) }}>
             <NightSky sky={z.sky} />
           </button>

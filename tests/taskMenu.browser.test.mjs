@@ -95,24 +95,24 @@ const undoUntil = async (back) => {
 const find = async (id) => (await read('commitments')).find(c => c.id === id)
 
 console.log('\n— what each kind of task lists —')
-const KEEP = ['Duplicate', 'Move to Thoughts', 'Save to Saved tasks'], MISSED = 'I didn’t get to it', INBOX = 'Move to Inbox tasks'
+const KEEP = ['Duplicate', 'Move to Thoughts', 'Save to Saved tasks'], MISSED = 'Missed task', CANCEL = 'Cancel task', INBOX = 'Move to Inbox tasks'
 const GONE = ['Delete', 'Delete & log why']
 const SERIES = ['Delete this event', 'Delete this event & log why', 'Delete this & all future', 'Delete all events']
 const CASES = [
-  ['one-off', 'c-one', 'Email the lab', [...KEEP, MISSED, INBOX, ...GONE]],
+  ['one-off', 'c-one', 'Email the lab', [...KEEP, MISSED, CANCEL, INBOX, ...GONE]],
   ['no time', 'c-any', 'Buy stamps', [...KEEP, INBOX, ...GONE]],
-  ['fixed', 'c-fixed', 'Dentist', [...KEEP, MISSED, INBOX, ...GONE]],
-  ['added from a calendar', 'imp-1', 'Seminar', [...KEEP, MISSED, INBOX, ...GONE]],
+  ['fixed', 'c-fixed', 'Dentist', [...KEEP, MISSED, CANCEL, INBOX, ...GONE]],
+  ['added from a calendar', 'imp-1', 'Seminar', [...KEEP, MISSED, CANCEL, INBOX, ...GONE]],
   ['running without an end', 'c-timer', 'Sketching', [...KEEP, INBOX, ...GONE]],
-  ['marked “Didn’t get to it”', 'c-marked', 'Stretch', [...KEEP, 'Take off “Didn’t get to it”', INBOX, ...GONE]],
+  ['marked “Didn’t get to it”', 'c-marked', 'Stretch', [...KEEP, 'Take off “Missed”', INBOX, ...GONE]],
   ['ticked', 'c-ticked', 'Water plants', [...KEEP, ...GONE]],
   ['one-off block', 'c-block', 'Deep focus', [...KEEP, 'Delete']],
-  ['repeating', 'r-pack', 'Pack bag', ['Save to Saved tasks', MISSED, ...SERIES]],
-  ['routine part that ticks itself', 'r-auto', 'Tidy desk', ['Save to Saved tasks', MISSED, ...SERIES]],
+  ['repeating', 'r-pack', 'Pack bag', ['Save to Saved tasks', MISSED, CANCEL, ...SERIES]],
+  ['routine part that ticks itself', 'r-auto', 'Tidy desk', ['Save to Saved tasks', MISSED, CANCEL, ...SERIES]],
   ['medication', 'r-med', 'Vitamin D', ['Save to Saved tasks', MISSED, ...SERIES]],
   ['repeating block', 'r-block', 'Wind down', ['Save to Saved tasks', 'Delete this event', 'Delete this & all future', 'Delete all events']],
-  ['only on this device', 'old-1', 'Old local task', ['Duplicate', 'Save to Saved tasks', MISSED, ...GONE]],
-  ['past day', 'c-past', 'Read a chapter', [...KEEP, MISSED, INBOX, ...GONE], YESTERDAY],
+  ['only on this device', 'old-1', 'Old local task', ['Duplicate', 'Save to Saved tasks', MISSED, CANCEL, ...GONE]],
+  ['past day', 'c-past', 'Read a chapter', [...KEEP, MISSED, CANCEL, INBOX, ...GONE], YESTERDAY],
 ]
 await fresh()
 ok('no row on Today has a menu of its own', await page.getByRole('button', { name:'Task actions' }).count() === 0)

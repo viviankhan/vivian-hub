@@ -21,6 +21,7 @@ import ColorSwatchRow, { TASK_COLORS } from './ColorSwatchRow.jsx'
 import { suggestGlyph, iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
 import { isPhotoIcon, photoOfDay, taskPhoto } from '../lib/photoFace.js'
 import { snapshot as lifelogSnapshot } from '../lib/lifelog.js'
+import { CANCEL_TASK, MISSED_TASK } from '../lib/notDone.js'
 import { useLifelogVersion } from './DayNote.jsx'
 import { LEAD_OPTIONS, getItemReminders, getItemSound, setItemSound, setItemReminders, defaultLeadsLabel, leadsPhrase, getDefaultLeads } from '../lib/notifications.js'
 import { AlertPicker, alertName } from './AlertPicker.jsx'
@@ -345,7 +346,7 @@ const SaveIcon = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="no
 const TrashIcon2 = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 7h15M9 7V5.2A1.2 1.2 0 0 1 10.2 4h3.6A1.2 1.2 0 0 1 15 5.2V7M6.5 7l1 12.5h9L17.5 7"/></svg>)
 const TargetIcon = () => (<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>)
 
-function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, savedTemplate = null, onSaveTemplate = null, templateFolders = [], newTemplate = false, requireDate = false, onPutBack = null, saveLabel = null, hidden = false, components = null, componentOnly = false, protectLayout = false, saveBusy = false, openTime = false, nestedSteps = {}, onSaveNested = null, onToggleNested = null, onRemoveNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetIcon = null, presetColor = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onMoveToInbox = null, onDeleteWhy = null, onMarkDone = null, notDoneOn = false, clashCheck = null, onClose, title = 'Add to calendar' }) {
+function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, savedTemplate = null, onSaveTemplate = null, templateFolders = [], newTemplate = false, requireDate = false, onPutBack = null, saveLabel = null, hidden = false, components = null, componentOnly = false, protectLayout = false, saveBusy = false, openTime = false, nestedSteps = {}, onSaveNested = null, onToggleNested = null, onRemoveNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetIcon = null, presetColor = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onCancelTask = null, onMoveToInbox = null, onDeleteWhy = null, onMarkDone = null, notDoneOn = false, clashCheck = null, onClose, title = 'Add to calendar' }) {
   const cats = (categories && categories.length) ? categories : DEFAULT_CATEGORIES
   const isEdit = !!existing
   const editingTemplate = !!savedTemplate
@@ -2052,8 +2053,9 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
                   {onDuplicate && <MenuRow icon={<DupIcon />} label="Duplicate" onClick={() => runMenu(onDuplicate)} />}
                   {onMoveToThoughts && <MenuRow icon={<NoteIcon2 />} label="Move to Thoughts" onClick={() => runMenu(onMoveToThoughts)} />}
                   {onSaveToSaved && <MenuRow icon={<SaveIcon />} label="Save to Saved tasks" onClick={saveToSaved} />}
-                  {/* "I didn't get to it" for this day (lib/notDone.js). */}
-                  {onNotDone && <MenuRow testId="mark-not-done" icon={<SkipDayIcon />} label={notDoneOn ? `Take off “${notDoneOn}”` : 'I didn’t get to it'} onClick={() => runMenu(onNotDone)} />}
+                  {/* Missed or canceled, for this day (lib/notDone.js). */}
+                  {onNotDone && <MenuRow testId="mark-not-done" icon={<SkipDayIcon />} label={notDoneOn ? `Take off “${notDoneOn}”` : MISSED_TASK} onClick={() => runMenu(onNotDone)} />}
+                  {onCancelTask && <MenuRow testId="cancel-task" icon={<SkipDayIcon />} label={CANCEL_TASK} onClick={() => runMenu(onCancelTask)} />}
                   {/* Off the day, with no day or time: that is what Inbox tasks lists. */}
                   {onMoveToInbox && <MenuRow icon={<CalIcon />} label="Move to Inbox tasks" onClick={() => runMenu(onMoveToInbox)} />}
                   {(onDelete || canScopedDelete || onDeleteWhy) && <div style={{ height:1, background:'#EEEAF1', margin:'4px 0' }} />}

@@ -20,6 +20,7 @@
 // with a mood is also a check-in, so it lands on the rail and in the charts
 // with what it was about.
 // ─────────────────────────────────────────────────────────────
+import { CANCEL_TASK, MISSED_TASK } from '../lib/notDone.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import PromptCheckIn, { PromptSheet, SleepSheetClose } from './PromptCheckIn.jsx'
 import { MomentSheet, momentValues } from './DayRail.jsx'
@@ -901,7 +902,8 @@ export function useMindWatch({
       }
       return <DidItHappen key={ask.key} items={ask.items} today={today} onLater={later} onClose={onClose}
         onDid={item => { try { markDone?.(item) } catch {} ; if (!moodLogged(item, checkins)) setFelt(item); stay() }}
-        onDidnt={async item => { stay(); try { await markDidnt?.(item) } catch {} }} />
+        onMissed={async item => { stay(); try { await markDidnt?.(item, false) } catch {} }}
+        onDidnt={async item => { stay(); try { await markDidnt?.(item, true) } catch {} }} />
     }
     return <LateSheet key={ask.key} item={ask.item} checkInProps={checkInProps} onSave={onSave}
       onLater={snooze} onNever={onNever} onClose={onClose} />
@@ -1411,7 +1413,7 @@ function WeekCare({ week, today }) {
 // ── "Did it happen?" ───────────────────────────────────────────
 // Only the question and its answers. No mood here: that is asked after, and
 // only when it happened.
-function DidItHappen({ items, today, onDid, onDidnt, onLater, onClose }) {
+function DidItHappen({ items, today, onDid, onMissed, onDidnt, onLater, onClose }) {
   const [busy, setBusy] = useState(false)   // one tap, one answer
   const answer = async (fn, item) => { if (busy) return; setBusy(true); try { await fn(item) } finally { setBusy(false) } }
   const when = (t) => { const d = dayName(dayKeyOf(t.startMs), today); return `${d[0].toUpperCase()}${d.slice(1)} ${fmtClock(t.startMs)}` }
@@ -1419,8 +1421,9 @@ function DidItHappen({ items, today, onDid, onDidnt, onLater, onClose }) {
   const title = one ? `Did ${one.title} happen?` : 'Did these happen?'
   const buttons = (t) => (
     <div className="did-answers">
-      <button type="button" data-testid="did-happen" aria-label={one ? undefined : `${t.title} happened`} onClick={() => answer(onDid, t)}>{one ? 'It happened' : 'Yes'}</button>
-      <button type="button" data-testid="didnt-happen" aria-label={one ? undefined : `${t.title} didn’t happen`} onClick={() => answer(onDidnt, t)}>{one ? 'It didn’t happen' : 'No'}</button>
+      <button type="button" data-testid="did-happen" aria-label={one ? undefined : `${t.title}: done`} onClick={() => answer(onDid, t)}>Done</button>
+      <button type="button" data-testid="missed-task" aria-label={one ? undefined : `${t.title}: ${MISSED_TASK}`} onClick={() => answer(onMissed, t)}>{one ? MISSED_TASK : 'Missed'}</button>
+      <button type="button" data-testid="cancel-task" aria-label={one ? undefined : `${t.title}: ${CANCEL_TASK}`} onClick={() => answer(onDidnt, t)}>{one ? CANCEL_TASK : 'Cancel'}</button>
     </div>
   )
   return (
@@ -1508,7 +1511,7 @@ function WebDay({ day, any, source, onSetup }) {
       <ul className="song-list">
         {rows.map(s => (
           <li key={s.name} className="song-row" data-testid="web-row" style={{ cursor: 'default' }}>
-            <AppIcon name={s.name} site={s.root} size={24} />
+            <AppIcon name={s.name} site={s.root} size={24} pick />
             <span className="song-name"><b>{s.name}</b>{devices.length > 1 && s.devices?.length ? <span style={{ color: 'var(--muted)', fontWeight: 400 }}> · {s.devices.map(deviceLabel).join(', ')}</span> : null}</span>
             <span className="song-n">about {hm(s.mins)}</span>
           </li>

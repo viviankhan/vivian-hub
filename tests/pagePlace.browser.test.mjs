@@ -1,6 +1,5 @@
-// The one small button on the right edge (components/JumpControl.jsx) on every page,
-// subview and long sheet, at three phone widths, and each page keeping its own
-// place. Made-up data. SHOTS=<folder> also saves pictures.
+// Each page keeps its own place (components/PagePlace.jsx), and the button that
+// shows while you scroll Today is on no other page. Made-up data.
 import { chromium } from 'playwright'
 import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
@@ -339,12 +338,9 @@ const part = async (n, fn) => { if (only && !n.includes(only)) return; console.l
 const scrollBy = async (p, d, step = 300) => { await p.mouse.move(180, 420); for (let k = 0; k < Math.abs(d); k += step) await p.mouse.wheel(0, Math.sign(d) * Math.min(step, Math.abs(d) - k)), await p.waitForTimeout(60); await settle(p) }
 const y = p => p.evaluate(() => scrollY)
 
-for (const width of [320, 390, 430]) if (!wide || +wide === width) await part(`every page at ${width}`, async () => { for (const place of PLACES) if (!process.env.PLACE || place.n === process.env.PLACE) await everything(width, place) })
-
 await part('papers, from a stand-in account', async () => {
   if (!process.env.PAPERS_BUILT) execFileSync('npx', ['vite', 'build', '--outDir', 'dist-jump', '--logLevel', 'error'], { cwd:REPO, stdio:'inherit', env:{ ...process.env, GITHUB_REPOSITORY:'', VITE_SUPABASE_URL:API, VITE_SUPABASE_ANON_KEY:'anon' } })
   const { s:site, origin } = await start(join(REPO, 'dist-jump'))
-  for (const width of [320, 390, 430]) for (const place of PAPER_PAGES) await everything(width, place, origin)
   const { ctx, p } = await open(390, { page:'papers', site:origin })
   await p.getByText('Made-up paper number 3', { exact:true }).waitFor(); await scrollBy(p, 600); const shelf = await y(p)
   await p.locator('.papers-card').nth(8).click(); await p.locator('.papers-reader-foot').waitFor(); await p.waitForTimeout(300)
@@ -367,9 +363,6 @@ await part('each page keeps its own place', async () => {
   const again = await p.evaluate(t => [...document.querySelectorAll('main *')].filter(e => e.textContent === t).map(e => e.getBoundingClientRect().top), recText)
   ok('coming back shows the same item in the same spot', again.some(t => Math.abs(t - rec) <= 3), { rec, again })
   await go(p, 'Events'); ok('and the other page is where it was', Math.abs(await y(p) - ev) <= 3, [ev, await y(p)])
-  await scrollBy(p, -30); await jump(p).tap(); await settle(p); const offered = await name(p)
-  await go(p, 'MCAT'); await scrollBy(p, 40)
-  ok('the way back is never offered on another page', offered === 'Back to where you were' && await name(p) !== 'Back to where you were', [offered, await name(p)])
   await go(p, 'Records'); await scrollBy(p, 500)
   const book = p.locator('main button, main [role=button]', { hasText:/^.*Record book \d+/ }).nth(8); await book.scrollIntoViewIfNeeded(); await settle(p); const listY = await y(p)
   await book.click(); await p.waitForTimeout(300)
@@ -393,146 +386,10 @@ await part('after a reload', async () => {
   await ctx.close()
 })
 
-await part('back, when things have changed', async () => {
-  const { ctx, p } = await open(390, { page:'mcat' })
-  await scrollBy(p, 900); await scrollBy(p, -30)
-  const was = await probe(p, null, await measure(p))
-  await jump(p).tap(); await settle(p)
-  await p.evaluate(() => { const d = document.createElement('div'); d.id = 'grown'; d.style.height = '333px'; document.querySelector('main.content').prepend(d) })
-  await jump(p).tap(); await p.waitForTimeout(500)
-  ok('it’s the same item even though 333px came in above it', Math.abs(await probeTop(p) - was) <= 3, [was, await probeTop(p)])
-  await p.evaluate(() => document.getElementById('grown').remove()); await settle(p)
-  await scrollBy(p, -40); await jump(p).tap(); await settle(p); await p.waitForTimeout(5200)
-  ok('left alone, the way back goes too', await jump(p).count() === 0)
-  await scrollBy(p, 1000); await scrollBy(p, -40); await jump(p).tap(); await settle(p); const offered = await name(p)
-  await scrollBy(p, 60)
-  ok('any scroll of your own ends it: no down arrow while scrolling', offered === 'Back to where you were' && await name(p) !== offered, [offered, await name(p)])
-  await scrollBy(p, 1000); await scrollBy(p, -40)
-  ok('and further down it is the way up again', await name(p) === 'Scroll to top', await name(p))
-  await ctx.close()
-})
-
-await part('only with something to scroll, never with the keyboard up, each page its own place', async () => {
-  for (const w of [320, 390, 430]) {
-    { const { ctx, p } = await open(w, { short:true, height:900 })
-      const m = await measure(p); let seen = 0
-      for (const d of [500, -40, 200, -80, 60, -200]) { await scrollBy(p, d); seen += await jump(p).count() }
-      ok(`${w} · a short day: no button, with ${Math.round(m.most)}px to scroll`, m.most < 200 && !seen, [m, seen])
-      await shot(p, `short-day-${w}`); await ctx.close() }
-    { const { ctx, p } = await open(w, { page:'thoughts' })
-      await p.getByText('☰ List').click(); await scrollBy(p, 900); await scrollBy(p, -40)
-      const before = await name(p), box = p.getByPlaceholder("What's on your mind?")
-      await box.evaluate(e => e.focus({ preventScroll:true })); await p.setViewportSize({ width:w, height:430 }); await p.waitForTimeout(200)      // the keyboard comes up
-      await p.mouse.move(150, 250); await p.mouse.wheel(0, -120); await settle(p); const up = await jump(p).count(); await shot(p, `keyboard-up-${w}`)
-      await box.evaluate(e => e.blur()); await p.setViewportSize({ width:w, height:780 }); await p.waitForTimeout(200); await scrollBy(p, -40)
-      ok(`${w} · it goes when the keyboard comes up, and is there again after`, before === 'Scroll to top' && !up && await name(p) === 'Scroll to top', [before, up, await name(p)])
-      await ctx.close() }
-    { const { ctx, p } = await open(w, { page:'mcat' }), at = {}
-      const names = ['MCAT', 'Events', 'Records', 'Today', 'Thoughts']   // five with something to scroll
-      for (const [i, n] of names.entries()) { await go(p, n); await p.waitForTimeout(400); await scrollBy(p, 310 + 90 * i); await scrollBy(p, -30); at[n] = await y(p) }
-      const off = []
-      for (const n of [...names].reverse()) {
-        await go(p, n); await p.waitForTimeout(500); if (Math.abs(await y(p) - at[n]) > 3) off.push([n, 'opened at', await y(p), at[n]])
-        await scrollBy(p, 30); await scrollBy(p, -20); const from = await y(p); await jump(p).tap(); await settle(p); await jump(p).tap(); await p.waitForTimeout(450)
-        if (Math.abs(await y(p) - from) > 3) off.push([n, 'back went to', await y(p), from]); at[n] = await y(p)
-      }
-      ok(`${w} · five pages, each opened and returned to at its own place`, !off.length && new Set(Object.values(at)).size === 5, [off, at])
-      await ctx.close() }
-  }
-})
-
-await part('from a short page to a long one and back, and inside editors', async () => {
-  for (const w of [320, 390, 430]) {
-    { const { ctx, p } = await open(w, { page:'mcat', height:900, more:{ vivian_events:'[]', vivian_commitments:'[]' } }), off = []
-      await scrollBy(p, 900); await scrollBy(p, -30); let at = await y(p); const top = at
-      for (const short of ['Events', 'Today', 'Events']) {
-        await go(p, short); await p.waitForTimeout(300); const m = await measure(p)
-        if (m.most >= 200 || m.y !== 0) off.push([short, 'is short and opens at its top', m])
-        for (const d of [500, -60, 40, -30]) { await scrollBy(p, d); if (await jump(p).count()) off.push([short, 'has a button']) }
-        await go(p, 'MCAT'); await p.waitForTimeout(500); if (Math.abs(await y(p) - at) > 1) off.push(['the long page opened at', await y(p), at])
-        await scrollBy(p, 30); await scrollBy(p, -20); const from = await y(p); if (await name(p) !== 'Scroll to top') { off.push(['no way up', await name(p)]); break }
-        await jump(p).tap(); await settle(p); if (await y(p) !== 0) off.push(['not the real top', await y(p)])
-        await jump(p).tap(); await p.waitForTimeout(450); at = await y(p); if (Math.abs(at - from) > 1) off.push(['back went to', at, from])
-      }
-      ok(`${w} · short, long, short, long: the real top, and exactly back`, top > 500 && !off.length, off)
-      await ctx.close() }
-    { const { ctx, p } = await open(w, { more:TASK })
-      const into = async (sel, d) => { const m = await measure(p, sel); await p.mouse.move((m.left + m.right) / 2, m.top + 200); for (const k of [d, -20]) { await p.mouse.wheel(0, k); await settle(p) } return (await measure(p, sel)).y }
-      const there = async sel => (await measure(p, sel)).y
-      await openEditor(p); const day = await y(p), edit = await into(EDITOR, 420)
-      // The picture in its header opens the picker; it is scrolled away by now.
-      await p.getByRole('button', { name:'Choose color and icon' }).evaluate(e => e.click()); await p.getByPlaceholder('Search icons').waitFor(); await p.waitForTimeout(300)
-      await markPicker(p)
-      const kept = await there(EDITOR), deep = await into(PICKER, 1500), first = await name(p)
-      await jump(p).tap(); await settle(p); const top = await there(PICKER); await jump(p).tap(); await p.waitForTimeout(450)
-      ok(`${w} · in the picker over a task’s editor: its top, exactly back, and the editor stays put`, first === 'Scroll to top' && deep > 900 && top === 0 && Math.abs(await there(PICKER) - deep) <= 1 && kept === edit && await there(EDITOR) === edit, [first, deep, top, await there(PICKER), edit, kept])
-      await p.locator(PICKER).getByRole('button', { name:'Done', exact:true }).click(); await p.waitForTimeout(300)
-      const again = await into(EDITOR, 60), word = await name(p); await jump(p).tap(); await settle(p); const up = await there(EDITOR); await jump(p).tap(); await p.waitForTimeout(450)
-      ok(`${w} · and in the editor once the picker is closed`, word === 'Scroll to top' && again > 200 && up === 0 && Math.abs(await there(EDITOR) - again) <= 1 && await y(p) === day, [word, again, up, await there(EDITOR), day, await y(p)])
-      await ctx.close() }
-  }
-})
-
-await part('while the page is moving', async () => {
-  for (const w of [320, 390, 430]) for (const layers of [false, true]) {
-    const { ctx, p } = await open(w, { page:'today', more:{ bloom_day_layers:JSON.stringify({ open:layers, on:{ apps:true, places:true, songs:true } }) } }), cdp = await ctx.newCDPSession(p), at = `${w}${layers ? ', layers open' : ''} ·`
-    await scrollBy(p, 300); await p.waitForTimeout(1800)
-    // Scrolls without a stop, looking every frame from the first one that counts.
-    const watch = (step, n) => p.evaluate(([step, n]) => new Promise(done => {
-      const seen = []; let k = 0
-      const go = () => { window.scrollBy(0, step); const b = document.querySelector('[data-testid="jump-button"]'), q = b?.getBoundingClientRect(); seen.push(b ? `${b.getAttribute('aria-label')} ${Math.round(q.left)},${Math.round(q.top)}` : 'nothing'); ++k < n ? requestAnimationFrame(go) : done(seen) }
-      requestAnimationFrame(go)
-    }), [step, n])
-    const down = await watch(9, 40), late = down.slice(6)
-    ok(`${at} it comes up within a few frames of scrolling, and stays there, in one spot`, /^Jump to now/.test(late[0]) && new Set(late).size === 1, [...new Set(down)])
-    const back = (await watch(-9, 30)).slice(6)
-    ok(`${at} turn round and it changes at once, without a gap`, back.every(x => /^Scroll to top/.test(x)), [...new Set(back)])
-    // A tap in the middle of a scroll, before it has stopped.
-    await p.evaluate(() => { window.__go = setInterval(() => window.scrollBy(0, -4), 16); window.addEventListener('touchstart', () => clearInterval(window.__go), { once:true, capture:true }) })
-    await p.waitForTimeout(120); const q = await jump(p).boundingBox(), from = await y(p)
-    if (q) { await cdp.send('Input.dispatchTouchEvent', { type:'touchStart', touchPoints:[{ x:q.x + 22, y:q.y + 22 }] }); await p.waitForTimeout(200); await cdp.send('Input.dispatchTouchEvent', { type:'touchEnd', touchPoints:[] }) }
-    await p.waitForTimeout(900)
-    ok(`${at} a tap on it mid-scroll goes to the top`, !!q && from > 200 && await y(p) === 0, [q, from, await y(p)])
-    await ctx.close()
-  }
-})
-
-await part('on Today', async () => {
-  const { ctx, p } = await open(390)
-  await scrollBy(p, 900); await scrollBy(p, -30); await jump(p).tap(); await settle(p); await scrollBy(p, 90)
-  ok('scrolling down after going to the top is Jump to now, with no way back in between', await name(p) === 'Jump to now', await name(p))
-  await scrollBy(p, 1000); ok('and further down too', await name(p) === 'Jump to now', await name(p))
-  await scrollBy(p, -60); await jump(p).tap(); await settle(p)
-  await p.locator('[data-daykey="2026-12-15"]').tap(); await p.waitForTimeout(300); await scrollBy(p, 60)
-  ok('another day has no way back to this one', await name(p) !== 'Back to where you were', await name(p))
-  await p.locator('[data-daykey="2026-12-14"]').tap(); await p.waitForTimeout(400)
-  // The Undo message, while the button is up.
-  await scrollBy(p, 700); await p.locator('[data-task-row="c9"]').getByTestId('task-check').first().evaluate(e => e.click())
-  await p.waitForTimeout(400); await scrollBy(p, -30)
-  const toast = await p.locator('.bloom-undo-toast').count()
-  ok('it keeps clear of the Undo message, + and ⋯', toast === 1 && await name(p) === 'Scroll to top' && !(await over(p)).length, [toast, await name(p), await jump(p).count() ? await over(p) : null])
-  if (SHOTS) await shot(p, 'today-undo-message-390')
-  await p.getByTestId('fab-more').tap(); await scrollBy(p, 60)
-  ok('it isn’t there while the ⋯ menu is open', await jump(p).count() === 0)
-  await ctx.close()
-})
-
-// The button is still there with the layers sidebar open, in front of it. At
-// 320×568 there may be no clear spot at all; then it stays away.
-await part('beside the open layer buttons', async () => {
-  for (const [w, h] of [[320, 568], [390, 664], [390, 780], [430, 932]]) for (const on of ['{}', '{"apps":true,"places":true,"songs":true}']) {
-    const { ctx, p } = await open(w, { height:h, more:{ bloom_day_layers:`{"open":true,"on":${on}}` } })
-    if (await p.getByTestId('layer-handle').getAttribute('aria-expanded') !== 'true') await p.getByTestId('layer-handle').click()
-    await scrollBy(p, 700); let there = 0; const wrong = []
-    for (let i = 0; i < 8; i++) {
-      await scrollBy(p, 70); await scrollBy(p, -25)
-      if (!await jump(p).count()) continue
-      there++; wrong.push(...(await over(p)).filter(o => !/^not in its place/.test(o)))
-    }
-    const n = await p.locator('.layer-btn').count()
-    ok(`${w}×${h}, layers ${on === '{}' ? 'off' : 'on'}: ${there} of 8 there, over nothing`, n === 3 && (h === 568 || there >= 6) && !wrong.length, [n, there, wrong])
-    await scrollBy(p, 40); await scrollBy(p, -20); await shot(p, `today-layers-open-${on === '{}' ? 'none' : 'all'}-on-${w}x${h}`)
-    await ctx.close()
+await part('the button is only on Today', async () => {
+  for (const tab of ['mcat', 'events', 'thoughts', 'records']) {
+    const { ctx, p } = await open(390, { page:tab }); await scrollBy(p, 600); await scrollBy(p, -60)
+    ok(`${tab}: no button`, await y(p) > 200 && await jump(p).count() === 0, await y(p)); await ctx.close()
   }
 })
 
@@ -547,49 +404,6 @@ await part('a link to a certain task wins', async () => {
   await ctx.close()
 })
 
-await part('when it stays away', async () => {
-  for (const w of [320, 390, 430]) { const { ctx, p } = await open(w, { page:'wellness', short:true, height:900 }); const m = await measure(p); let seen = 0
-    for (const d of [600, -30, 60, -40, -200]) { await scrollBy(p, d); seen += await jump(p).count() }
-    ok(`${w} · Wellness with nothing in it: ${Math.round(m.most)}px to scroll, no button`, m.most < 200 && !seen, [m, seen]); await ctx.close() }
-  { const { ctx, p } = await open(390, { page:'events', short:true }); const m = await measure(p); await scrollBy(p, 400); await scrollBy(p, -60)
-    ok('a page with little to scroll never shows it', m.most < 260 && await jump(p).count() === 0, m); await ctx.close() }
-  const { ctx, p } = await open(390, { page:'thoughts' })
-  await p.getByText('☰ List').click()
-  const box = p.getByPlaceholder("What's on your mind?"); await box.fill('Half a thought, not pinned'); await box.focus()
-  await scrollBy(p, 900); await scrollBy(p, -60)
-  ok('not while you’re typing', await box.evaluate(e => e === document.activeElement) && await jump(p).count() === 0)
-  await box.evaluate(e => e.blur()); await scrollBy(p, -40); await jump(p).tap(); await settle(p); await jump(p).tap(); await p.waitForTimeout(400)
-  ok('to the top and back leaves the half-typed note alone', await box.inputValue() === 'Half a thought, not pinned')
-  await scrollBy(p, -40); const before = await name(p)
-  await p.getByRole('button', { name:'Move to a folder' }).nth(20).evaluate(e => e.click()); await p.waitForTimeout(200)
-  await p.mouse.move(20, 700); await p.mouse.wheel(0, -200); await settle(p)
-  const inSheet = await p.evaluate(() => { const b = document.querySelector('[data-testid="jump-button"]'); return b ? b.style.zIndex : null })
-  ok('the page’s own button goes when a sheet opens over it', before === 'Scroll to top' && !inSheet && await jump(p).count() === 0, [before, inSheet])
-  await ctx.close()
-  const t = await open(390); await scrollBy(t.p, 700); const under = await y(t.p); await openSaved(t.p)
-  const list = await measure(t.p, SAVED); await t.p.mouse.move(180, (list.top + list.bottom) / 2); for (let i = 0; i < 3; i++) { await t.p.mouse.wheel(0, 300); await settle(t.p) }
-  await t.p.mouse.wheel(0, -60); await settle(t.p); await jump(t.p).tap(); await settle(t.p)
-  ok('in a list it moves the list, keeps the sheet open and leaves the page', (await measure(t.p, SAVED)).y === 0 && await t.p.locator(SAVED).isVisible() && await y(t.p) === under)
-  await t.p.getByRole('button', { name:'Close', exact:true }).last().tap(); await t.p.waitForTimeout(300); await t.p.getByRole('dialog', { name:'Add to Today' }).getByRole('button', { name:'Close', exact:true }).tap(); await t.p.waitForTimeout(300); await scrollBy(t.p, 40)
-  ok('closing the list forgets its way back', await name(t.p) === 'Jump to now', await name(t.p))
-  await t.ctx.close()
-})
-
-await part('keyboard, and moving smoothly', async () => {
-  const { ctx, p } = await open(390, { page:'mcat', motion:'no-preference' })
-  await scrollBy(p, 1200); await scrollBy(p, -40)
-  const was = await probe(p, null, await measure(p))
-  await jump(p).focus(); await p.keyboard.press('Shift+Tab'); await p.keyboard.press('Tab')
-  ok('it can be reached with the keyboard and stays while it is', await jump(p).evaluate(e => e === document.activeElement))
-  await p.keyboard.press('Enter'); await p.waitForTimeout(150); const mid = await y(p); await p.waitForFunction(() => scrollY === 0)
-  ok('it glides when motion is allowed', mid > 0, mid)
-  ok('and still holds the focus, as the way back', await name(p) === 'Back to where you were' && await jump(p).evaluate(e => e === document.activeElement))
-  await p.keyboard.press('Enter'); await p.waitForTimeout(2200)
-  ok('back lands on the same item', Math.abs(await probeTop(p) - was) <= 3, [was, await probeTop(p)])
-  await ctx.close()
-})
-
-for (const [n, t] of Object.entries(tally)) t.words.length && console.log(`  on words ${t.words.length} times  ${n}: ${[...new Set(t.words)].slice(0, 5).join(' / ')}`), console.log(`  there first time ${t.shown} of ${t.asked}  ${n}${t.up.some(Boolean) ? `; higher by ${t.up.filter(Boolean).join(', ')}` : ''}`)
 ok('no errors on any page', errors.length === 0, errors.slice(0, 4))
 await browser.close(); plain.s.close()
 console.log(`\n${pass} passed, ${fail} failed`)

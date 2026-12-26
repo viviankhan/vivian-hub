@@ -10,6 +10,8 @@
 //     it there, or sends it to the inbox to do later.
 // ─────────────────────────────────────────────────────────────
 
+import { CANCEL_TASK, MISSED_TASK } from '../lib/notDone.js'
+
 const clock = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 const dayWord = (date) => {
   const d = new Date(), k = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`
@@ -25,7 +27,7 @@ export function inboxOffer(items = [], { onToday, onDone, onRemove }) {
   if (!items.length) return null
   return {
     key: 'inbox', kind: 'inbox', testId: 'inbox-card', about: items.map(i => i.key).filter(Boolean), text: `Inbox · ${items.length} to do`,
-    sub: items.every(i => i.reason === 'easier-day') ? 'Plans you set aside for later.' : items.some(i => i.reason === 'easier-day') ? 'Plans that didn’t happen, and ones you set aside for later.' : 'Tasks that needed a place and didn’t happen there.',
+    sub: items.every(i => i.reason === 'easier-day') ? 'Plans you set aside for later.' : items.some(i => i.reason === 'easier-day') ? 'Missed tasks, and ones you set aside for later.' : 'Tasks that needed a place and didn’t happen there.',
     body: items.map(i => (
       <div key={i.id} data-testid="inbox-item" className="line-item">
         <strong>{i.title}</strong>
@@ -45,17 +47,17 @@ export function inboxOffer(items = [], { onToday, onDone, onRemove }) {
 
 // One located task Bloom couldn't place you for, as a quiet line on Today
 // (components/QuietOffers.jsx).
-export function didYouDoOffer(pending, { onYes, onDidnt, onNo, onLater }) {
+export function didYouDoOffer(pending, { onYes, onDidnt, onNo }) {
   const t = pending?.[0]
   if (!t) return null
   return {
     key: `did:${t.key}`, kind: 'did', about: [t.key], testId: 'did-you-do', text: `Did you do ${t.title}?`,
     sub: `${dayWord(t.date)} ${clock(t.startMs)} at ${short(t.place.name)}. I couldn’t tell where you were.`,
     actions: [
-      { label: 'Yes', testId: 'did-yes', onClick: () => onYes(t) },
-      { label: 'It didn’t happen', testId: 'did-didnt', onClick: () => onDidnt(t) },
+      { label: 'Done', testId: 'did-yes', onClick: () => onYes(t) },
+      { label: MISSED_TASK, testId: 'did-didnt', onClick: () => onDidnt(t, false) },
+      { label: CANCEL_TASK, testId: 'did-cancel', onClick: () => onDidnt(t, true) },
       { label: 'Do it later', testId: 'did-no', onClick: () => onNo(t) },
-      { label: 'Ask later', testId: 'did-later', onClick: () => onLater(t) },
     ],
   }
 }

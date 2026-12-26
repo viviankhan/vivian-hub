@@ -47,6 +47,14 @@ eq('no phone record either side: no guess', L.sleepSpans([], day), [])
 const run = L.moodRuns(L.ribbonPieces(L.moodStops([{ ts: new Date(9 * H).toISOString(), mood: 5, emotions: ['gratitude'], health: 5 }, { ts: new Date(12 * H).toISOString(), mood: 1, emotions: ['sadness'], health: 1 }], day), z, 13 * H))
 eq('moods: one stretch, wide when buzzing and thin when drained, then it fades out', run.map(r => r.map(p => [p.at / H, p.w, p.fade])), [[[9, 1, false], [12, .25, false], [13, .125, true]]])
 eq('in the colours of how you felt', run[0].slice(0, 2).map(p => p.color), [W.cloudShade('#ead79a', 5), W.cloudShade('#7fa8c9', 1)])
+{
+  // A long grey stretch, then two feelings logged a minute apart, the last one short.
+  const m = L.meltRun([{ y: 400, color: '#808080', w: 1 }, { y: 1200, color: '#f0d090', w: .7 }, { y: 1202, color: '#c0b0e8', w: .4 }, { y: 1260, color: '#c0b0e8', w: .12, fade: true }])
+  const c = s => s.match(/\d+/g).map(Number), most = f => Math.max(...m.slice(1).map((p, i) => f(p, m[i])))
+  eq('the mood wash starts and ends clear', [m[0].a < .02, m[m.length - 1].a < .02, Math.max(...m.map(p => p.a))], [true, true, 1])
+  eq('and never steps: strength, width and colour all ease', [most((p, q) => Math.abs(p.a - q.a)) < .12, most((p, q) => Math.abs(p.w - q.w)) < .08, most((p, q) => (p.a > .05 && q.a > .05 ? Math.max(...c(p.color).map((v, k) => Math.abs(v - c(q.color)[k]))) : 0)) < 16], [true, true, true])
+  eq('a short one is still as strong', Math.max(...L.meltRun([{ y: 100, color: '#808080', w: .5 }, { y: 120, color: '#808080', w: .1, fade: true }]).map(p => p.a)), 1)
+}
 eq('moods stop at sleep', L.moodRuns(L.ribbonPieces([{ at: 0.5 * H, color: '#111111', width: 8 }, { at: 10 * H, color: '#222222', width: 10 }], z, 13 * H)).map(r => [r[0].at / H, r[1].at / H]), [[.5, 1.1], [10, 12]])
 const U = await import('../src/lib/usage.js')
 {

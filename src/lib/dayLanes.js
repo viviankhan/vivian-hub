@@ -238,14 +238,43 @@ export function moodRuns(pieces) {
   }
   return runs
 }
+// A stretch softened, so no colour or width ever starts, stops or changes at a
+// line: it eases in, melts from one feeling to the next however close together
+// they were logged, and eases out. `points` are moodRuns' with `y` in pixels.
+//   → [{ y, w, color, a }] every few pixels, `a` how strong it is there (0 to 1)
+export const MELT = 130   // how far it spreads either side, in pixels
+const rgb = (c) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16))
+export function meltRun(points, { reach = MELT, step = 12 } = {}) {
+  const pts = points.map(p => ({ ...p, c: rgb(p.color), a: p.fade ? 0 : 1 }))
+  const first = pts[0], last = pts[pts.length - 1]
+  // How it was before softening, at any height.
+  const raw = (y) => {
+    if (y < first.y) return { ...first, a: 0 }
+    const i = pts.findIndex(p => p.y > y)
+    if (i < 0) return { ...last, a: 0 }
+    const p = pts[i - 1], q = pts[i], t = (y - p.y) / (q.y - p.y), s = t * t * (3 - 2 * t), mix = (m, n, k) => m + (n - m) * k
+    return { w: mix(p.w, q.w, s), a: mix(p.a, q.a, t), c: p.c.map((v, k) => mix(v, q.c[k], t)) }
+  }
+  // Each height is the average of what's around it, the nearest counting most.
+  // Read finely, so a feeling that lasted only minutes isn't stepped over.
+  const fine = step / 4, n = Math.round(reach / fine)
+  const near = Array.from({ length: 2 * n + 1 }, (_, i) => (1 + Math.cos(Math.PI * (i - n) / (n + 1))) / 2)
+  const out = []
+  for (let y = first.y - reach; y < last.y + reach + step; y += step) {
+    let sum = 0, a = 0, w = 0; const c = [0, 0, 0]
+    near.forEach((k, i) => { const r = raw(y + (i - n) * fine), ka = k * r.a; sum += k; a += ka; w += k * r.w; r.c.forEach((v, j) => { c[j] += v * ka }) })
+    out.push({ y, w: w / sum, a: a / sum, c: a > 0 ? c.map(v => v / a) : null })
+  }
+  // A short one stays as strong as a long one; it only spreads out.
+  const top = Math.max(...out.map(o => o.a)) || 1
+  return out.map(o => ({ y: o.y, w: o.w, a: o.a / top, color: `rgb(${(o.c || (o.y < first.y ? first.c : last.c)).map(Math.round).join(',')})` }))
+}
 // Its outline: a smooth swell, `y` for each point and the middle at 50.
 export function swellPath(points) {
-  const side = (list, sign) => list.slice(1).map((q, i) => {
-    const p = list[i], m = (p.y + q.y) / 2, x = v => 50 + sign * v.w * 50
-    return `C${x(p)} ${m} ${x(q)} ${m} ${x(q)} ${q.y}`
-  }).join('')
+  const n = v => Math.round(v * 100) / 100
+  const side = (list, sign) => list.slice(1).map(q => `L${n(50 + sign * q.w * 50)} ${n(q.y)}`).join('')
   const back = [...points].reverse(), a = points[0], z = back[0]
-  return `M${50 - a.w * 50} ${a.y}${side(points, -1)}L${50 + z.w * 50} ${z.y}${side(back, 1)}Z`
+  return `M${n(50 - a.w * 50)} ${n(a.y)}${side(points, -1)}L${n(50 + z.w * 50)} ${n(z.y)}${side(back, 1)}Z`
 }
 
 // The colour an album cover leaves behind it. Given the cover's pixels (RGBA

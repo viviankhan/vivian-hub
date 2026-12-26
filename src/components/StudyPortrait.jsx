@@ -120,11 +120,11 @@ export function Say({ children, open, onTap }) {
   return <span role="button" tabIndex={0} className="lv-say" aria-expanded={open} onClick={onTap} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap() } }}>{children}</span>
 }
 // One finding: its sentence, and behind a tap the numbers and every day of it.
-export function Theory({ t, fb, mark, table = null, open = false, onToggle }) {
+export function Theory({ t, fb, mark, table = null, open = false, onToggle, bare = false, why = null }) {
   return (
     <span id={'lv-' + t.id} className="lv-finding" data-testid="portrait-theory">
-      <Say open={open} onTap={onToggle}>{t.head}</Say>{' '}
-      {open && <div className="lv-finding-in">{(t.verdict !== 'held' || t.past) && <p className="you-quiet">{status(t)}{!t.verdict && !t.past && early(t)}</p>}{t.past ? <Turned t={t} turn={false} /> : <p>{t.line}</p>}<Evidence t={t} table={table} open foot={<Marks id={t.id} fb={fb} mark={mark} />} /></div>}
+      {bare ? <strong className="lv-head">{t.head}</strong> : <><Say open={open} onTap={onToggle}>{t.head}</Say>{' '}</>}
+      {open && <div className="lv-finding-in">{why}{(t.verdict !== 'held' || t.past) && <p className="you-quiet">{status(t)}{!t.verdict && !t.past && early(t)}</p>}{t.past ? <Turned t={t} turn={false} /> : <p>{t.line}</p>}<Evidence t={t} table={table} open foot={<Marks id={t.id} fb={fb} mark={mark} />} /></div>}
     </span>
   )
 }
