@@ -11,6 +11,7 @@
 // request is read in the background, and its suggestions wait in the queue to
 // be edited, accepted, or deleted whenever you come back to them.
 import { useEffect, useRef, useState } from 'react'
+import { savedYou } from '../lib/callYou.js'
 import { aiScheduleAvailable, runAssistantJob, readPart, MAX_ASSISTANT_IMAGES, REPEAT_FREQS, describeRepeat, normalizeRepeat } from '../lib/parseEvent.js'
 import { compressImage, dataUrlToBase64 } from '../lib/trackers.js'
 import { readDocument, readLong, needsParts, docsToSend, docKind, DOC_ACCEPT, MAX_ASSISTANT_DOCS, MAX_SCAN_PICTURES } from '../lib/docText.js'
@@ -393,7 +394,7 @@ export async function runQueued(item, { categories = [], tasks = [] } = {}, { sa
   })
   const { documents, pictures } = docsToSend(docs, (item.photos || []).length)
   return runAssistantJob(item.command.trim(), {
-    categories, tasks, today: item.today, askedAt: item.createdAt,
+    categories, tasks, today: item.today, askedAt: item.createdAt, you: savedYou(),
     images: [...(item.photos || []), ...pictures.map(url => ({ url }))].map(p => ({ data: dataUrlToBase64(p.url), mimeType: p.mimeType || 'image/jpeg' })).filter(p => p.data),
     documents,
   }, {

@@ -57,7 +57,7 @@ const PEACE = 'I hope the rest of your evening is peaceful.'
 {
   const low = [{ date: '2026-12-09', ts: '2026-12-09T15:00', mood: 2 }, { date: '2026-12-09', ts: '2026-12-09T20:00', mood: 1 }, { date: '2026-12-08', ts: '2026-12-08T15:00', mood: 5 }]
   const r = G.dayRecap({ date: '2026-12-09', glyphOf, tasks: [task('MCAT practice', '07', 90, false)], checkins: low })
-  eq('a low day: the same plain count of check-ins, the same coin', [r.lines, r.kind, r.lift, r.badge.metal, r.badge.glyph], [['You checked in 2 times.'], 'heavy', '', 'silver', 'glyph:moon'])
+  eq('a low day: the same plain count of check-ins, the same coin', [r.lines, r.kind, r.lift, r.badge.metal, r.badge.glyph], [['You checked in twice.'], 'heavy', '', 'silver', 'glyph:moon'])
 }
 {
   const r = G.dayRecap({ date: '2026-12-09', glyphOf })

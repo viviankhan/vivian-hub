@@ -3,8 +3,8 @@ import { MomentSheet, momentValues } from './DayRail.jsx'
 import { isActive } from '../lib/wellness.js'
 import useVisibleViewport from './useVisibleViewport.js'
 
-export function SleepSheetClose({ onClose }) {
-  return <button type="button" className="sleep-sheet-close" aria-label="Close bedtime" data-testid="sleep-sheet-close" onClick={onClose}>×</button>
+export function SleepSheetClose({ onClose, label = 'Close bedtime' }) {
+  return <button type="button" className="sleep-sheet-close" aria-label={label} data-testid="sleep-sheet-close" onClick={onClose}>×</button>
 }
 
 // The sheet itself: the scrim, the title, and closing with Escape or ×.

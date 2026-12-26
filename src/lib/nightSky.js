@@ -40,6 +40,25 @@ export function sunHeight(ms, lat, lng) {
   return Math.asin(sin(lat) * sin(dec) + cos(lat) * cos(dec) * cos(hour)) / RAD
 }
 
+// How high the moon is at a place, in degrees: good to about a degree. Where it
+// is along the sun's path and either side of it, then turned to where you stand.
+export function moonHeight(ms, lat, lng) {
+  const d = days(ms), M = 357.529 + .98560028 * d, m = 134.963 + 13.064993 * d, F = 93.272 + 13.22935 * d, D = 297.85 + 12.190749 * d, tilt = 23.439
+  const L = 218.316 + 13.176396 * d + 6.289 * sin(m) + 1.274 * sin(2 * D - m) + .658 * sin(2 * D) + .214 * sin(2 * m) - .186 * sin(M) - .114 * sin(2 * F)
+  const B = 5.128 * sin(F) + .281 * sin(m + F) + .278 * sin(m - F) + .173 * sin(2 * D - F)
+  const dec = Math.asin(sin(B) * cos(tilt) + cos(B) * sin(tilt) * sin(L)) / RAD, ra = Math.atan2(sin(L) * cos(tilt) - Math.tan(B * RAD) * sin(tilt), cos(L)) / RAD
+  const hour = 280.46061837 + 360.98564736629 * d + lng - ra
+  const up = Math.asin(sin(lat) * sin(dec) + cos(lat) * cos(dec) * cos(hour)) / RAD
+  return up - .95 * cos(up)      // it is near enough that where you stand matters
+}
+
+// What is up right now: how high the sun and moon are, and whether it's day,
+// twilight (the sun is down but the sky is still light) or night.
+export function skyNow(ms, at = null) {
+  const lat = at?.lat ?? 40, lng = at?.lng ?? -new Date(ms).getTimezoneOffset() / 4, sun = sunHeight(ms, lat, lng)
+  return { sun, moon: moonHeight(ms, lat, lng), phase: sun > -.8 ? 'day' : sun > -12 ? 'twilight' : 'night' }
+}
+
 // Deepest moment, how much of the moon goes dark then, and how many minutes
 // either side of it the shadow, and the whole red moon, last.
 const ECLIPSES = [
@@ -128,6 +147,6 @@ export function skyWords(sky, clock) {
 
 // On a night with something special in it, what the picture is and isn't.
 export function skyNote(sky) {
-  if (!sky.eclipse && !sky.meteors && !sky.bluemoon) return ''
-  return `Illustrated night sky, based on the date${sky.placed ? ' and location' : ''}. ${sky.bluemoon ? 'Blue-moon color is artistic; clouds' : 'Clouds'} aren’t included.`
+  if (!sky.eclipse && !sky.meteors && !sky.bluemoon) return sky.cloud >= 40 ? 'Clouds are from the weather forecast.' : ''
+  return `Illustrated night sky, based on the date${sky.placed ? ' and location' : ''}. ${sky.cloud == null ? `${sky.bluemoon ? 'Blue-moon color is artistic; clouds' : 'Clouds'} aren’t included.` : `${sky.bluemoon ? 'Blue-moon color is artistic; clouds' : 'Clouds'} are from the weather forecast.`}`
 }

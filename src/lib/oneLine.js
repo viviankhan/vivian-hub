@@ -32,8 +32,12 @@ export const ORDER = [
   ...URGENT,
   'evening',     // you've left work, or it's past when you usually do
   'work-ask', 'work-maybe', 'shorter',
+<<<<<<< HEAD
   'eat', 'break', 'easy', 'mood', 'bed', 'report',
   'went',        // how an exam or an interview went, asked when there's an opening
+=======
+  'eat', 'break', 'easy', 'mood', 'bed', 'outfit',
+>>>>>>> origin/main
   'med-note',    // a medication problem you wrote down
   'morning',
   'work',        // what Bloom changed about work today, with a tap to correct it
