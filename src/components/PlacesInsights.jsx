@@ -2,16 +2,21 @@
 // ─────────────────────────────────────────────────────────────
 // Insights → Places: where your time went over the page's timeframe, from the
 // iPhone check-ins (and what the open app saw). One card per question:
-//   • Where — hours at each place, how many visits, a typical stay, and your
-//     average mood there when you logged one.
+//   • Where — a globe that opens into a street map (TravelMap.jsx), and under
+//     it each place, with what you did and logged there, or each route.
 //   • Day by day — each day's stops in order, so "what did Tuesday look like"
 //     reads straight off the page.
-// The arithmetic is lib/placeInsights.js; this file only lays it out.
+// The arithmetic is lib/placeInsights.js and lib/travels.js; this file only lays it out.
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useMemo, useState } from 'react'
 import { getVisits, VISITS_EVENT } from '../lib/visits.js'
 import { placeInsights } from '../lib/placeInsights.js'
-import { moodMeta } from '../lib/wellness.js'
+import { travels, timedActivities } from '../lib/travels.js'
+import { rated } from '../lib/ratingWords.js'
+import { modeMeta, tripMode } from '../lib/ride.js'
+import { spotName, PLACE_NAMES_EVENT } from '../lib/placeNames.js'
+import { splitTimePrefix } from '../lib/occurrences.js'
+import TravelMap from './TravelMap.jsx'
 
 export function fmtHM(mins) {
   const m = Math.round(mins); if (m < 60) return `${m}m`
@@ -44,12 +49,83 @@ export function usePlaceInsights({ placeStops = [], checkins = [], fromKey, toKe
   }), [stays, placeStops, checkins, fromKey, toKey, now])
 }
 
-export default function PlacesInsights({ data, phrase, onSetUp }) {
-  const [openDay, setOpenDay] = useState(null)
-  const { places, byDay, totalMins } = data
-  const max = Math.max(1, ...places.map(p => p.mins))
+// Where you were and how you got between, for any days asked for (`from` and
+// `to` as YYYY-MM-DD, or neither for the 28 days of check-ins Bloom reads).
+// Ask uses it too (lib/placeAnswer.js).
+export function useTravels({ stops = [], checkins = [], episodes = [], effects = [], commitments = [], recurringTasks = [], completions = {}, timeLogs = [] }) {
+  const stays = useStays(), [named, setNamed] = useState(0)
+  useEffect(() => { const h = () => setNamed(n => n + 1); window.addEventListener(PLACE_NAMES_EVENT, h); return () => window.removeEventListener(PLACE_NAMES_EVENT, h) }, [])
+  const activities = useMemo(() => timedActivities({ commitments, recurringTasks, completions, timeLogs, split: splitTimePrefix }), [commitments, recurringTasks, completions, timeLogs])
+  return useMemo(() => {
+    // What the open app saw counts only where the phone's own check-ins say nothing.
+    const seen = stays.filter(v => !v.checkin && !stops.some(s => s.start < v.end && (s.end ?? Infinity) > v.start)), all = [...stops, ...seen], kept = new Map()
+    return (from, to) => {
+      const id = `${from}|${to}`
+      if (!kept.has(id)) {
+        const now = Date.now(), a = from ? new Date(from + 'T00:00:00').getTime() : now - 28 * 86400000, b = to ? new Date(new Date(to + 'T12:00:00').setHours(24, 0, 0, 0)).getTime() : now
+        kept.set(id, travels({ stops: all, checkins, activities, episodes, effects, from: a, to: b, now, nameOf: spotName, modeOf: tripMode }))
+      }
+      return kept.get(id)
+    }
+  }, [stops, stays, checkins, activities, episodes, effects, named])   // eslint-disable-line react-hooks/exhaustive-deps
+}
 
-  if (!places.length) {
+const placeName = (p) => p.name || 'Unnamed spot'
+const MODES = { car: ['drive', 'drives'], walk: ['walk', 'walks'], bus: ['bus ride', 'bus rides'], bike: ['bike ride', 'bike rides'], train: ['train ride', 'train rides'] }
+
+// What was recorded while you were there. Beside it, the same thing everywhere
+// else, when both have enough check-ins to compare.
+function AboutPlace({ p }) {
+  const rate = [['mood', 'Mood'], ['energy', 'Energy'], ['body', 'Body']].filter(([k]) => p[k])
+  const some = (list) => list.slice(0, 5).map(x => <span key={x.what}>{x.what}{x.n > 1 ? ` ×${x.n}` : ''}</span>)
+  return (
+    <div className="tr-about" data-testid="place-about">
+      {rate.map(([k, word]) => <div key={k}><b>{word}</b><p><span>{rated(p[k].avg, k)}</span><small>{p[k].n} check-in{p[k].n === 1 ? '' : 's'}{p[k].elsewhere != null ? ` · elsewhere ${rated(p[k].elsewhere, k)}` : ''}</small></p></div>)}
+      {p.doing.length > 0 && <div><b>Did</b><p>{some(p.doing)}</p></div>}
+      {p.symptoms.length > 0 && <div><b>Began here</b><p>{some(p.symptoms)}</p></div>}
+      {!rate.length && !p.doing.length && !p.symptoms.length && <div><p>Nothing was logged while you were here.</p></div>}
+    </div>
+  )
+}
+
+function Travel({ data, phrase, cut }) {
+  const [tab, setTab] = useState('places'), [picked, setPicked] = useState(null), [all, setAll] = useState(false)
+  const { places, routes } = data, most = Math.max(1, ...places.map(p => p.mins)), trips = Math.max(1, ...routes.map(r => r.n))
+  const show = (id) => { setPicked(id); if (id) { const isPlace = places.some(p => p.id === id); setTab(isPlace ? 'places' : 'routes'); if (isPlace && places.findIndex(p => p.id === id) > 5) setAll(true) } }
+  const rows = tab === 'places' ? places : routes, shown = all ? rows : rows.slice(0, 6)
+  return (
+    <section className="in-card tr-card" data-testid="places-where">
+      <TravelMap data={data} picked={picked} onPick={show} />
+      <div className="tr-tabs" role="group" aria-label="What to list">
+        {[['places', 'Places'], ['routes', 'Routes']].map(([id, label]) => <button key={id} type="button" aria-pressed={tab === id} data-testid={`tr-${id}`} onClick={() => { setTab(id); setPicked(null); setAll(false) }}>{label}</button>)}
+      </div>
+      {cut && <p className="tr-none" data-testid="tr-cut">This covers the last 28 days.</p>}
+      {tab === 'routes' && !routes.length && <p className="tr-none">No trips between two places {phrase}.</p>}
+      {shown.map(r => {
+        const on = picked === r.id, place = tab === 'places'
+        const how = place ? '' : Object.entries(r.modes).sort((a, b) => b[1] - a[1]).map(([m, n]) => `${n} ${MODES[m] ? MODES[m][n === 1 ? 0 : 1] : modeMeta(m).label}`).join(', ')
+        return (
+          <div key={r.id} className={`tr-row ${on ? 'on' : ''}`}>
+            <button type="button" aria-expanded={place ? on : undefined} aria-pressed={place ? undefined : on} data-testid={place ? 'place-row' : 'route-row'} onClick={() => show(on ? null : r.id)}>
+              <span className="tr-name">{place ? placeName(r) : <>{placeName(r.a)} ↔ {placeName(r.b)}</>}</span>
+              <span className="tr-much">{place ? fmtHM(r.mins) : `${r.n} trip${r.n === 1 ? '' : 's'}`}</span>
+              <i style={{ width: `${100 * (place ? r.mins / most : r.n / trips)}%` }} />
+              <small>{place ? `${r.visits} visit${r.visits === 1 ? '' : 's'} · ${r.days} day${r.days === 1 ? '' : 's'}${r.here ? ' · here now' : ''}` : [r.mins && `usually ${fmtHM(r.mins)}`, how].filter(Boolean).join(' · ')}</small>
+            </button>
+            {on && place && <AboutPlace p={r} />}
+          </div>
+        )
+      })}
+      {rows.length > 6 && <button type="button" className="tr-more" onClick={() => setAll(v => !v)}>{all ? 'Show fewer' : `Show all ${rows.length}`}</button>}
+    </section>
+  )
+}
+
+export default function PlacesInsights({ data, travel = null, cut = false, phrase, onSetUp }) {
+  const [openDay, setOpenDay] = useState(null)
+  const { places, byDay } = data
+
+  if (!places.length && !travel?.places.length) {
     return (
       <section className="in-card" data-testid="places-empty">
         <div className="in-card-head"><h3 className="serif">Where you were</h3></div>
@@ -63,33 +139,7 @@ export default function PlacesInsights({ data, phrase, onSetUp }) {
 
   return (
     <>
-      <section className="in-card" data-testid="places-where">
-        <div className="in-card-head">
-          <h3 className="serif">Where your time went</h3>
-          <span className="in-card-meta">{fmtHM(totalMins)} {phrase}</span>
-        </div>
-        <div className="in-rows">
-          {places.map(p => (
-            <div key={p.name} className="in-row" data-testid="place-row">
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 14 }}>
-                <span style={{ fontWeight: 600, color: p.elsewhere ? 'var(--muted)' : 'var(--text)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
-                <span style={{ fontWeight: 700, flexShrink: 0 }}>{fmtHM(p.mins)}</span>
-              </div>
-              <div style={{ height: 7, borderRadius: 4, background: 'var(--border)', marginTop: 5 }}>
-                <div style={{ width: `${(p.mins / max) * 100}%`, height: '100%', borderRadius: 4, background: p.elsewhere ? '#B8C2CC' : 'var(--teal)' }} />
-              </div>
-              <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 4 }}>
-                {p.visits} visit{p.visits === 1 ? '' : 's'} · usually {fmtHM(p.avgStayMins)}
-                {p.days > 1 ? ` · ${p.days} days` : ''}
-                {p.mood != null && <> · mood here <b style={{ color: 'var(--text)' }}>{p.mood}</b> ({moodMeta(Math.round(p.mood)).label.toLowerCase()})</>}
-              </div>
-            </div>
-          ))}
-        </div>
-        {places.some(p => p.elsewhere) && (
-          <div className="in-card-foot">“Somewhere else” is time at places you haven’t named: travel, errands, anywhere new. Name a stop under Where you were on Today and it gets its own row.</div>
-        )}
-      </section>
+      {travel?.places.length > 0 && <Travel data={travel} phrase={phrase} cut={cut} />}
 
       <section className="in-card" data-testid="places-days">
         <div className="in-card-head"><h3 className="serif">Day by day</h3></div>

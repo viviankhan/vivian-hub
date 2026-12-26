@@ -20,7 +20,7 @@ import MindBody from './WellnessInsights.jsx'
 import LifeCards from './LifeCards.jsx'
 import HealthProfile from './HealthProfile.jsx'
 import { ScreenInsights } from './ScreenDay.jsx'
-import PlacesInsights, { usePlaceInsights, fmtHM } from './PlacesInsights.jsx'
+import PlacesInsights, { usePlaceInsights, useTravels, fmtHM } from './PlacesInsights.jsx'
 import GoalsView from './GoalsView.jsx'
 import { goalProgress } from '../lib/goalProgress.js'
 import { useGoalTime } from '../lib/useGoalTime.js'
@@ -266,6 +266,7 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
   const fxMins = fxRows.reduce((a, r) => a + r.mins, 0)
 
   // ── Places (the same window) ──────────────────────────────────
+  const travelIn = useTravels({ stops: mapStops, checkins: wlCheckins, episodes: wlEpisodes, effects: effectList, commitments, recurringTasks, completions, timeLogs })
   const placeData = usePlaceInsights({ placeStops, checkins: wlCheckins, fromKey: tf.from, toKey: tf.to })
 
   const hasHours = agg.totalMins > 0
@@ -599,10 +600,10 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
             </section>
           </>
         )}</> },
-            { id: 'places', title: 'Places', note: 'Where you’ve been, and for how long', words: 'location map home work stops trips check-ins', render: () => <>{dated}
+            { id: 'places', title: 'Places', note: 'A globe of where you’ve been, and your routes', words: 'location map globe home work stops trips routes drive check-ins', render: () => <>{dated}
         {/* Today's places, moved here from the top of the day. */}
         <PlacesDay stops={placeStops} dateKey={new Date().toLocaleDateString('en-CA')} extras={placesExtras} />
-        <PlacesInsights data={placeData} phrase={inRange} />
+        <PlacesInsights data={placeData} travel={travelIn(tf.from, tf.to)} cut={Date.now() - Date.parse(tf.from + 'T00:00:00') > 29 * 86400000} phrase={inRange} />
       </> },
             { id: 'records', title: 'Task records', note: 'Plans beside what got done', words: 'dates history completed skipped late tasks totals', render: () => <>{dated}
           {scheduledOn && <TaskPatterns scheduledOn={scheduledOn} from={tf.from} to={tf.to} checkins={wlCheckins} answered={patternAnswers} openTaskDate={openTaskDate} />}
@@ -628,7 +629,7 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
 </> },
           ],
         }
-        return <StudyView areas={areas} start={first} onOpened={opener} nights={nights} sessions={appUse} checkins={wlCheckins} placeStops={placeStops} mapStops={mapStops} recurringTasks={recurringTasks} webRows={webRows} episodes={wlEpisodes} effects={effectList} plays={plays} genres={genres} songFeels={songFeels} feelChoices={feelChoices} entries={allEntries} goalTime={goalTime}
+        return <StudyView areas={areas} start={first} onOpened={opener} nights={nights} sessions={appUse} checkins={wlCheckins} placeStops={placeStops} mapStops={mapStops} travelIn={travelIn} recurringTasks={recurringTasks} webRows={webRows} episodes={wlEpisodes} effects={effectList} plays={plays} genres={genres} songFeels={songFeels} feelChoices={feelChoices} entries={allEntries} goalTime={goalTime}
         time={{ ask, clear: clearAnswer, people: people.slice(0, 6), suggestions, answer: timeAnswer && <div className="you-time-answer">{timeAnswer}<TimeframePicker compact /></div> }} />
       })()}
     </div>

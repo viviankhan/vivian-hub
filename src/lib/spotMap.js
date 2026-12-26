@@ -6,6 +6,11 @@
 //
 //   spotMap([{ lat, lng }], w, h) → { tiles: [{ url, left, top, size }], pins: [{ x, y }] }
 //
+// And for a map you can move (components/TravelMap.jsx), a view is its middle
+// and how close in it is, { x, y, z }, x and y from 0 to 1 across the world:
+//   fitView(points, w, h) · tilesFor(view, w, h) · onView(view, point, w, h) → { x, y }
+//   moved(view, dx, dy) · zoomed(view, by, at, w, h)
+//
 // Pure: tests/spotMap.test.mjs.
 // ─────────────────────────────────────────────────────────────
 
@@ -20,20 +25,42 @@ function onWorld({ lat, lng }) {
   return { x: (lng + 180) / 360, y: 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI) }
 }
 
-export function spotMap(points, w, h) {
-  const at = (points || []).filter(p => p && Number.isFinite(p.lat) && Number.isFinite(p.lng)).map(onWorld)
+const located = (points) => (points || []).filter(p => p && Number.isFinite(p.lat) && Number.isFinite(p.lng))
+export const NEAREST = 18, FARTHEST = 2
+
+// As close in as still shows every point, with some room round them.
+export function fitView(points, w, h, { closest = CLOSEST, pad = PAD, whole = true } = {}) {
+  const at = located(points).map(onWorld)
   if (!at.length) return null
-  const xs = at.map(p => p.x), ys = at.map(p => p.y)
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys)
-  // As close in as still shows every pin.
-  let z = CLOSEST
-  while (z > 1 && ((x1 - x0) * SIZE * 2 ** z > w - PAD * 2 || (y1 - y0) * SIZE * 2 ** z > h - PAD * 2)) z--
-  const n = 2 ** z, left = (x0 + x1) / 2 * SIZE * n - w / 2, top = (y0 + y1) / 2 * SIZE * n - h / 2
-  const tiles = []
-  for (let ty = Math.max(0, Math.floor(top / SIZE)); ty <= Math.min(n - 1, Math.floor((top + h) / SIZE)); ty++) {
-    for (let tx = Math.floor(left / SIZE); tx <= Math.floor((left + w) / SIZE); tx++) {
-      tiles.push({ url: `https://tile.openstreetmap.org/${z}/${((tx % n) + n) % n}/${ty}.png`, left: tx * SIZE - left, top: ty * SIZE - top, size: SIZE })
+  const xs = at.map(p => p.x), ys = at.map(p => p.y), dx = Math.max(...xs) - Math.min(...xs), dy = Math.max(...ys) - Math.min(...ys)
+  const room = Math.min(dx > 0 ? (w - pad * 2) / (dx * SIZE) : Infinity, dy > 0 ? (h - pad * 2) / (dy * SIZE) : Infinity)
+  const z = Math.max(1, Math.min(closest, Math.log2(room)))
+  return { x: (Math.max(...xs) + Math.min(...xs)) / 2, y: (Math.max(...ys) + Math.min(...ys)) / 2, z: whole ? Math.floor(z) : z }
+}
+export function onView(view, point, w, h) {
+  const p = onWorld(point), n = SIZE * 2 ** view.z
+  return { x: (p.x - view.x) * n + w / 2, y: (p.y - view.y) * n + h / 2 }
+}
+export function tilesFor(view, w, h) {
+  const z = Math.max(0, Math.min(NEAREST, Math.round(view.z))), n = 2 ** z, size = SIZE * 2 ** (view.z - z), left = view.x * size * n - w / 2, top = view.y * size * n - h / 2, tiles = []
+  for (let ty = Math.max(0, Math.floor(top / size)); ty <= Math.min(n - 1, Math.floor((top + h) / size)); ty++) {
+    for (let tx = Math.floor(left / size); tx <= Math.floor((left + w) / size); tx++) {
+      tiles.push({ url: `https://tile.openstreetmap.org/${z}/${((tx % n) + n) % n}/${ty}.png`, left: tx * size - left, top: ty * size - top, size })
     }
   }
-  return { zoom: z, tiles, pins: at.map(p => ({ x: p.x * SIZE * n - left, y: p.y * SIZE * n - top })) }
+  return tiles
+}
+export function moved(view, dx, dy) {
+  const n = SIZE * 2 ** view.z
+  return { ...view, x: view.x - dx / n, y: Math.max(0, Math.min(1, view.y - dy / n)) }
+}
+// Closer or further, keeping what is under `at` where it is.
+export function zoomed(view, by, at, w, h) {
+  const z = Math.max(FARTHEST, Math.min(NEAREST, view.z + by)), a = SIZE * 2 ** view.z, b = SIZE * 2 ** z, ox = at.x - w / 2, oy = at.y - h / 2
+  return { z, x: view.x + ox / a - ox / b, y: Math.max(0, Math.min(1, view.y + oy / a - oy / b)) }
+}
+
+export function spotMap(points, w, h) {
+  const view = fitView(points, w, h)
+  return view && { zoom: view.z, tiles: tilesFor(view, w, h), pins: located(points).map(p => onView(view, p, w, h)) }
 }
