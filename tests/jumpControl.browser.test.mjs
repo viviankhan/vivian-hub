@@ -95,7 +95,7 @@ const probe = (p, sel, m) => p.evaluate(({ m, sel }) => {
   const root = sel ? document.querySelector(sel) : document.querySelector('main.content')
   for (const down of [20, 50, 80, 120, 170]) for (const x of [.5, .3, .7]) {
     const e = document.elementsFromPoint(m.left + (m.right - m.left) * x, m.top + down).find(e => root.contains(e) && e !== root)
-    if (e && (e.textContent || '').trim().length > 1 && e.getBoundingClientRect().height < 700) { e.setAttribute('data-probe', ''); return e.getBoundingClientRect().top }
+    if (e && ((e.textContent || '').trim().length > 1 || e.matches('button, button *')) && e.getBoundingClientRect().height < 700) { e.setAttribute('data-probe', ''); return e.getBoundingClientRect().top }
   }
   return null
 }, { m, sel })
@@ -140,7 +140,7 @@ const over = (p, sel) => p.evaluate(({ TAPS, sel }) => {
   } else {                                   // on a page it has one place, and only ever goes higher
     const up = innerHeight - 244 - r.y
     // (or left, past a column of row buttons)
-    if (innerWidth - 2 - r.right < -.6 || innerWidth - 2 - r.right > 49 || up < -.6 || up > 121) out.push(`not in its place: ${r.x},${r.y}`)
+    if (innerWidth - 2 - r.right < -.6 || innerWidth - 2 - r.right > 53 || up < -.6 || up > 121) out.push(`not in its place: ${r.x},${r.y}`)
   }
   // A row already scrolled away under the title bar couldn't be tapped anyway.
   const mine = all.filter(q => q.e.contains(document.elementFromPoint((q.l + q.r) / 2, (q.t + q.b) / 2)))
@@ -186,6 +186,21 @@ const tapped = async (p, q) => {
   await p.touchscreen.tap(q.x, q.y); await p.waitForTimeout(60)
   return p.evaluate(() => { window.__stop(); return window.__hit })
 }
+// Where everything that doesn't scroll is: the title bar, the tabs, ⋯ and +, the
+// layer buttons, a sheet's own buttons. Not the jump button, nor messages.
+const fixed = (p, sel) => p.evaluate(sel => {
+  const root = sel ? document.querySelector(sel) : document.body, out = {}
+  const list = e => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)
+  for (const e of root.querySelectorAll('button, a, input, [role="button"], header.header, nav')) {
+    if (e.closest('.jump-button, .bloom-feedback-stack')) continue
+    let f = null, moves = false
+    for (let a = e; a && a !== document.body; a = a.parentElement) { if (list(a)) moves = true; if (getComputedStyle(a).position === 'fixed' || a.matches('header.header')) { f = a; break } }
+    const r = e.getBoundingClientRect(); if (!f || moves || !r.width) continue
+    let k = e.getAttribute('aria-label') || e.textContent.trim().slice(0, 30) || e.className || e.tagName; while (out[k]) k += '′'
+    out[k] = [r.left, r.top, r.width, r.height].map(Math.round).join(',')
+  }
+  return out
+}, sel)
 const tally = {}      // per page: times it should have shown, times it did
 const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path:join(SHOTS, n + '.png') }) }
 
@@ -193,6 +208,18 @@ const openBook = async p => { await p.locator('main button', { hasText:/^\s*Reco
 // A day with a routine long enough to scroll in Focus.
 const LONG = { vivian_recurring_tasks_v2:JSON.stringify([{ id:'long', label:'12:15 — A routine with a rather long name to it', days:[], startDate:'2026-11-01' }]), vivian_commitments:'[]',
   vivian_recurring_meta:JSON.stringify({ long:{ freq:'daily', durationMins:60, subtasks:Array.from({ length:26 }, (_, i) => ({ id:'s' + i, text:`Made-up step ${i}${i % 3 ? '' : ' with a longer name than most of them'}` })) } }) }
+// A day in Wellness with a dozen check-ins, so there is something to scroll.
+const MOMENTS = { vivian_wellness_checkins:JSON.stringify(Array.from({ length:12 }, (_, i) => ({ id:'m' + i, date:DAY, ts:new Date(Date.UTC(2026, 11, 14, 12, 5 + 28 * i)).toISOString(), mood:1 + i % 5, energy:2, emotions:[], note:`Made-up moment ${i}` }))) }
+// Two weeks of logged time: a long list where every row ends in a small ✕.
+const LOGGED = { vivian_time_logs:JSON.stringify(Array.from({ length:60 }, (_, i) => { const d = `2026-12-${String(1 + i % 14).padStart(2, '0')}`; return { id:'l' + i, title:`Made-up thing ${i % 14}`, cat:['work', 'personal', 'health'][i % 3], mins:30 + i, date:d, ts:d + 'T15:00:00Z' } })) }
+// One task with a long list of steps, for its editor.
+const TASK = { vivian_commitments:JSON.stringify([{ id:'big', text:'A long made-up task', date:DAY, time:'12:30', durationMins:60, cats:[], done:false }]),
+  vivian_commitment_meta:JSON.stringify({ big:{ subtasks:Array.from({ length:22 }, (_, i) => ({ id:'s' + i, text:`Made-up step ${i}` })) } }) }
+const EDITOR = '[role="dialog"][aria-label="Edit task"]', PICKER = '[data-jump-picker]'
+const openEditor = async p => { await p.locator('[data-task-row="big"]').first().getByText('A long made-up task').first().click(); await p.locator(EDITOR).waitFor(); await p.waitForTimeout(300) }
+const markPicker = p => p.evaluate(() => { let e = document.querySelector('[placeholder="Search icons"]'); while (getComputedStyle(e.parentElement).position !== 'fixed') e = e.parentElement; e.setAttribute('data-jump-picker', '') })
+const openPicker = async p => { await p.getByRole('button', { name:'Choose color and icon' }).click(); await p.getByPlaceholder('Search icons').waitFor(); await p.waitForTimeout(300)
+  await markPicker(p) }
 const SAVED = '[data-testid="saved-tasks"]', SETTINGS = 'button[aria-label="Close settings"]'
 const settingsBox = '[data-jump-settings]'
 const openSettings = async (p, tab) => {
@@ -204,7 +231,7 @@ const openSaved = async (p) => { await p.locator('.today-fab').click(); await p.
 const PLACES = [
   { n:'Today', now:true, go:async () => {} },
   { n:'Calendar', tab:'calendar', go:async p => { await p.getByText('14', { exact:true }).first().click(); await p.waitForTimeout(250) } },
-  { n:'Wellness', tab:'wellness', go:async () => {} },
+  { n:'Wellness', tab:'wellness', more:MOMENTS, go:async () => {} },
   { n:'Wellness, conditions', tab:'wellness', go:async p => { await p.getByRole('group', { name:'Wellness view' }).or(p.getByRole('tablist', { name:'Wellness view' })).getByText('Conditions').first().click(); await p.waitForTimeout(250) } },
   { n:'Thoughts, list', tab:'thoughts', go:async p => { await p.getByText('☰ List').click(); await p.waitForTimeout(250) } },
   { n:'Thoughts, inside a folder', tab:'thoughts', go:async p => { await p.getByText('☰ List').click(); await p.getByRole('button', { name:'Open folder Folder 25', exact:true }).click(); await p.waitForTimeout(300) } },
@@ -212,7 +239,7 @@ const PLACES = [
   { n:'Events', tab:'events', go:async () => {} },
   { n:'Recurring', tab:'recurring', go:async p => { await p.getByRole('button', { name:'Sat', exact:true }).or(p.getByRole('button', { name:'All', exact:true })).first().click(); await p.waitForTimeout(250) } },
   { n:'Insights', tab:'informatics', go:async p => { await p.getByTestId('lv-map').waitFor(); await p.waitForTimeout(400) } },
-  { n:'Insights, a view opened in it', tab:'informatics', go:async p => { await openView(p, 'time'); await p.waitForTimeout(400) } },
+  { n:'Insights, a view opened in it', tab:'informatics', more:LOGGED, go:async p => { await openView(p, 'time'); await p.waitForTimeout(400) } },
   { n:'Records', tab:'records', go:async () => {} },
   { n:'Records, inside a folder', tab:'records', go:async p => { await openBook(p); await p.locator('main').getByRole('button', { name:/^Entries/ }).click(); await p.waitForTimeout(300) } },
   { n:'Settings, Look', sel:settingsBox, go:p => openSettings(p) },
@@ -220,6 +247,8 @@ const PLACES = [
   { n:'Saved tasks', sel:SAVED, clear:true, go:openSaved },
   { n:'Inbox tasks', sel:SAVED, clear:true, go:async p => { await openSaved(p); await p.getByTestId('saved-inbox-chip').click(); await p.waitForTimeout(250) } },
   { n:'The task editor', sel:'[role="dialog"][aria-modal="true"]', small:true, go:async p => { await p.locator('.today-fab').click(); await p.waitForTimeout(300); await p.evaluate(() => { document.activeElement.blur(); document.querySelector('[role="dialog"][aria-modal="true"]').style.maxHeight = '46vh' }) } },
+  { n:'A task’s own editor', sel:EDITOR, more:TASK, go:openEditor },
+  { n:'The icon picker over a task’s editor', sel:PICKER, more:TASK, go:async p => { await openEditor(p); await openPicker(p) } },
   { n:'Focus, a long list of steps', sel:'.fs-screen', clear:true, more:LONG, go:async p => { await p.locator('[data-task-row="long"]').getByRole('button', { name:'Focus Now', exact:true }).click(); await p.getByTestId('focus-steps').waitFor(); await p.waitForTimeout(300) } },
   { n:'Search results', sel:'.search-panel', go:async p => { await p.getByRole('button', { name:'Search', exact:true }).first().click(); await p.locator('.search-bar input').fill('thing'); await p.waitForTimeout(500); await p.evaluate(() => document.activeElement.blur()) } },
 ]
@@ -234,6 +263,7 @@ async function everything(width, place, site) {
   try {
     await place.go(p)
     ok(`${at} nothing before scrolling`, await jump(p).count() === 0, await name(p))
+    const still = await fixed(p, place.sel), moved = async when => { const now = await fixed(p, place.sel); for (const k in still) if (now[k] !== still[k]) strayed.push([when, k, still[k], now[k]]) }, strayed = []
     let m = await measure(p, place.sel)
     if (m.none || m.most < 230) { ok(`${at} is long enough to test`, false, m); return }
     const wheel = async (d) => { await p.mouse.move((m.left + m.right) / 2, (m.top + m.bottom) / 2 + 20); await p.mouse.wheel(0, d); await settle(p) }
@@ -275,11 +305,13 @@ async function everything(width, place, site) {
     await shot(p, `${place.n.replace(/[^a-z]+/gi, '-').toLowerCase()}-${width}`)
     m = await measure(p, place.sel)
     const was = await probe(p, place.sel, m)
-    await jump(p).tap(); await settle(p)
+    await moved('with the button there'); await jump(p).tap(); await settle(p); await moved('at the top')
     ok(`${at} it goes to the top, then the same button offers the way back`, (await measure(p, place.sel)).y === 0 && await name(p) === 'Back to where you were' && await jump(p).count() === 1, [(await measure(p, place.sel)).y, await name(p)])
     await jump(p).tap(); await p.waitForTimeout(500)
     const now = await probeTop(p)
     ok(`${at} back lands on the same item`, was !== null && now !== null && Math.abs(now - was) <= 3, { was, now, before:m.y, after:(await measure(p, place.sel)).y })
+    ok(`${at} at exactly the place you left`, Math.abs((await measure(p, place.sel)).y - m.y) <= 1, [m.y, (await measure(p, place.sel)).y])
+    await moved('back again'); ok(`${at} the ${Object.keys(still).length} fixed controls never move`, (place.sel || Object.keys(still).length >= 5) && !strayed.length, [still, strayed])
     ok(`${at} and the button is gone again`, await jump(p).count() === 0, await name(p))
     if (width === 390) { await wheel(-30); const seen = await name(p); await p.waitForTimeout(1700); ok(`${at} idle, it goes away`, seen === 'Scroll to top' && await jump(p).count() === 0, seen) }
   } catch (e) { ok(`${at} ran to the end`, false, String(e.message || e).slice(0, 500)) } finally { await ctx.close() }
@@ -389,6 +421,38 @@ await part('only with something to scroll, never with the keyboard up, each page
   }
 })
 
+await part('from a short page to a long one and back, and inside editors', async () => {
+  for (const w of [320, 390, 430]) {
+    { const { ctx, p } = await open(w, { page:'mcat', height:900, more:{ vivian_events:'[]', vivian_commitments:'[]' } }), off = []
+      await scrollBy(p, 900); await scrollBy(p, -30); let at = await y(p); const top = at
+      for (const short of ['Events', 'Today', 'Events']) {
+        await go(p, short); await p.waitForTimeout(300); const m = await measure(p)
+        if (m.most >= 200 || m.y !== 0) off.push([short, 'is short and opens at its top', m])
+        for (const d of [500, -60, 40, -30]) { await scrollBy(p, d); if (await jump(p).count()) off.push([short, 'has a button']) }
+        await go(p, 'MCAT'); await p.waitForTimeout(500); if (Math.abs(await y(p) - at) > 1) off.push(['the long page opened at', await y(p), at])
+        await scrollBy(p, 30); await scrollBy(p, -20); const from = await y(p); if (await name(p) !== 'Scroll to top') { off.push(['no way up', await name(p)]); break }
+        await jump(p).tap(); await settle(p); if (await y(p) !== 0) off.push(['not the real top', await y(p)])
+        await jump(p).tap(); await p.waitForTimeout(450); at = await y(p); if (Math.abs(at - from) > 1) off.push(['back went to', at, from])
+      }
+      ok(`${w} · short, long, short, long: the real top, and exactly back`, top > 500 && !off.length, off)
+      await ctx.close() }
+    { const { ctx, p } = await open(w, { more:TASK })
+      const into = async (sel, d) => { const m = await measure(p, sel); await p.mouse.move((m.left + m.right) / 2, m.top + 200); for (const k of [d, -20]) { await p.mouse.wheel(0, k); await settle(p) } return (await measure(p, sel)).y }
+      const there = async sel => (await measure(p, sel)).y
+      await openEditor(p); const day = await y(p), edit = await into(EDITOR, 420)
+      // The picture in its header opens the picker; it is scrolled away by now.
+      await p.getByRole('button', { name:'Choose color and icon' }).evaluate(e => e.click()); await p.getByPlaceholder('Search icons').waitFor(); await p.waitForTimeout(300)
+      await markPicker(p)
+      const kept = await there(EDITOR), deep = await into(PICKER, 1500), first = await name(p)
+      await jump(p).tap(); await settle(p); const top = await there(PICKER); await jump(p).tap(); await p.waitForTimeout(450)
+      ok(`${w} · in the picker over a task’s editor: its top, exactly back, and the editor stays put`, first === 'Scroll to top' && deep > 900 && top === 0 && Math.abs(await there(PICKER) - deep) <= 1 && kept === edit && await there(EDITOR) === edit, [first, deep, top, await there(PICKER), edit, kept])
+      await p.locator(PICKER).getByRole('button', { name:'Done', exact:true }).click(); await p.waitForTimeout(300)
+      const again = await into(EDITOR, 60), word = await name(p); await jump(p).tap(); await settle(p); const up = await there(EDITOR); await jump(p).tap(); await p.waitForTimeout(450)
+      ok(`${w} · and in the editor once the picker is closed`, word === 'Scroll to top' && again > 200 && up === 0 && Math.abs(await there(EDITOR) - again) <= 1 && await y(p) === day, [word, again, up, await there(EDITOR), day, await y(p)])
+      await ctx.close() }
+  }
+})
+
 await part('on Today', async () => {
   const { ctx, p } = await open(390)
   await scrollBy(p, 900); await scrollBy(p, -30); await jump(p).tap(); await settle(p); await scrollBy(p, 90)
@@ -440,6 +504,9 @@ await part('a link to a certain task wins', async () => {
 })
 
 await part('when it stays away', async () => {
+  for (const w of [320, 390, 430]) { const { ctx, p } = await open(w, { page:'wellness', short:true, height:900 }); const m = await measure(p); let seen = 0
+    for (const d of [600, -30, 60, -40, -200]) { await scrollBy(p, d); seen += await jump(p).count() }
+    ok(`${w} · Wellness with nothing in it: ${Math.round(m.most)}px to scroll, no button`, m.most < 200 && !seen, [m, seen]); await ctx.close() }
   { const { ctx, p } = await open(390, { page:'events', short:true }); const m = await measure(p); await scrollBy(p, 400); await scrollBy(p, -60)
     ok('a page with little to scroll never shows it', m.most < 260 && await jump(p).count() === 0, m); await ctx.close() }
   const { ctx, p } = await open(390, { page:'thoughts' })

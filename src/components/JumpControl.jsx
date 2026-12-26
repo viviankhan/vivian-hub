@@ -343,7 +343,7 @@ export default function JumpControl({ page }) {
     // short screen) there's no gap to go up to, so it sits just left of them. Steps in Focus end
     // in two, so in a sheet it may go further.
     const bar = !box && document.querySelector('.layer-bar.open')?.getBoundingClientRect()
-    const across = Array.from({ length: box ? 20 : 7 }, (_, i) => home.left - 24 - 4 * i).concat(bar ? bar.left - 46 : [])
+    const across = Array.from({ length: box ? 20 : 8 }, (_, i) => home.left - 24 - 4 * i).concat(bar ? bar.left - 46 : [])
     let spot = null
     const tryAt = (left, top, how) => { if (!spot && !inTheWay({ left, top }, sheet, how)) spot = { left, top, how } }
     for (const how of ['clear', 'taps', 'tight']) {
@@ -380,7 +380,12 @@ export default function JumpControl({ page }) {
       whenStill({ act: 'back', box, stay: BACK_MS })
       return
     }
-    if (act === 'back') { if (s.back) land(box, s.back.place, true); s.back = null }
+    if (act === 'back') {
+      // Kept straight away, in case you go to another page while it settles.
+      if (s.back && !box) { const { el: _, ...place } = s.back.place; s.kept[s.open] = place; keep(s.kept) }
+      if (s.back) land(box, s.back.place, true)
+      s.back = null
+    }
     else { s.quietUntil = performance.now() + 600; here.now?.() }
     // Reached with the keyboard, it stays under your fingers as the way up.
     if (s.held) { hide(); setShown({ act: 'top', box }) } else hide()
