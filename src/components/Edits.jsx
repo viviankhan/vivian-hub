@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Good morning opens by itself',
+    changes: [
+      'The first time you open Bloom in the morning, Good morning is what you see. The card with Open and Dismiss is gone.',
+      'In a rush, swipe down from anywhere on it and you’re on your day. That works on Goodnight and the weather too. Either way it doesn’t come back until tomorrow.',
+      'It opens once a day, on whichever device you pick up first, and never while you’re in the middle of something.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Components work after a block has started',
     changes: [
       'You can add a component to a block that’s already going. Tap Add a component, then Existing task, and the tasks on your day pulse for you to pick. Before, a block locked as soon as it started.',
