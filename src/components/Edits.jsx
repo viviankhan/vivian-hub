@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Connecting your websites takes one key and one button per device',
+    changes: [
+      'In Settings, Connections, Websites, you paste one NextDNS key and Bloom finds the rest. If your account has no configuration yet, Bloom makes one.',
+      'To add a device, open Bloom on it and tap Set up this iPhone, iPad or Mac. The file it downloads already has everything filled in, so you only install it. On Windows, it’s one address to copy into Chrome or Edge.',
+      'Each device shows when it was last seen. If one hasn’t reported for four days, Websites says so, even while another is still working. It used to just say Connected.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'A shorter side menu you can swipe, food fills itself in, and a private AI for the Assistant and receipts',
     changes: [
       'The side menu is shorter: Today, Calendar, Thoughts, Wellness and Insights, then Papers and MCAT, then Settings. The dots, the drag handles and the help box are gone.',

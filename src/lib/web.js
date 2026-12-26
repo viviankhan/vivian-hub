@@ -116,3 +116,34 @@ export function webStatus(src) {
   if (src.last_ok) return { word: 'Connected', tone: 'ok', detail: `Last read ${new Date(src.last_ok).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.` }
   return { word: 'Saved, waiting for first read', tone: 'wait', detail: 'The log is read every 15 minutes.' }
 }
+
+// ── The devices themselves ──────────────────────────────────────
+// What Bloom is open on, from what the browser says. An iPad calls itself a
+// Mac, but a Mac has no touch screen.
+// → { kind: 'iPhone' | 'iPad' | 'Mac' | 'computer' | 'Android', name }   (name: what the log will call it)
+export function thisDevice(ua = '', touch = 0) {
+  if (/iPhone|iPod/.test(ua)) return { kind: 'iPhone', name: 'iPhone' }
+  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && touch > 1)) return { kind: 'iPad', name: 'iPad' }
+  if (/Android/.test(ua)) return { kind: 'Android', name: 'Phone' }
+  return { kind: /Macintosh/.test(ua) ? 'Mac' : 'computer', name: 'Laptop' }
+}
+// The address a browser takes in its own "secure DNS" setting.
+export const dnsAddress = (profileId, name) => `https://dns.nextdns.io/${profileId}/${encodeURIComponent(name)}`
+
+// Longer than a weekend with the laptop shut.
+export const QUIET_DAYS = 4
+// When a device was last in the log, in words. `quiet`: long enough ago to show.
+export function lastHeard(at, now = Date.now()) {
+  const mins = Math.max(0, Math.round((now - at) / 60000))
+  const quiet = mins >= QUIET_DAYS * 1440
+  if (mins < 60) return { quiet, words: 'Seen in the last hour' }
+  if (mins < 1440) return { quiet, words: `Last seen ${Math.round(mins / 60)} h ago` }
+  return { quiet, words: `Last seen ${new Date(at).toLocaleDateString('en-US', mins < 6 * 1440 ? { weekday: 'long' } : { month: 'short', day: 'numeric' })}` }
+}
+// The connection's one-word state once its devices are known: a named device
+// that went quiet shows, even while another is still reporting.
+export function webStatusWith(src, devices, now = Date.now()) {
+  const st = webStatus(src)
+  const gone = st.tone === 'ok' ? (devices || []).filter(d => d.name && lastHeard(d.at, now).quiet) : []
+  return gone.length ? { ...st, tone: 'wait', word: gone.length === 1 ? `${gone[0].name} is quiet` : `${gone.length} devices are quiet` } : st
+}
