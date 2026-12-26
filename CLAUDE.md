@@ -101,6 +101,13 @@ tapped it opens the blob's own sheet (`MomentSheet` in `DayRail.jsx`, or `WordsS
 say it in words" in the box: "wtf", and "You have a TEMPLATE FOR THIS". Use the sheet that's there. No hint text. The lines above the timeline are for
 things to settle about the day.
 
+## Components in a block
+
+Vivian's ask is in her bug doc ("Routine title opens the normal task editor"): Components to the right of Subtasks; Add a component offers a new one or an existing
+one; existing "returns to the day page with the tasks there pulsing". On 2026-12-26 it was locked once a block had started: "WHY can't I click on components". So a block
+under way can still be arranged: what's done or started keeps its time, the rest go from now (`packRunning` in `src/lib/containerParts.js`). The same day: "I should see
+components as the icon of those tasks in little circles that I can move up and down to shuffle their order" (`RoutineComponents.jsx`).
+
 ## The circle on a task
 
 Vivian (2026-12-26): "A single tap is for done and the circle is filled in with a check mark (the done icon should be customizable by theme btw),
