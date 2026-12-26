@@ -6,5 +6,5 @@ export function useMissing(...names) {
   return missing(names)
 }
 // What a page says in place of a pattern.
-export const MISSING_TITLE = 'Some of your records haven’t loaded.'
-export const MISSING_LINE = 'Bloom isn’t looking for patterns until they have.'
+export const MISSING_TITLE = 'Some records haven’t loaded yet.'
+export const MISSING_LINE = 'Bloom will wait before looking for patterns.'
