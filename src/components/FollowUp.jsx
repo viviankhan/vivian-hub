@@ -21,7 +21,7 @@ export function eventsFor(commitments, spans) {
   return [...(commitments || []).filter(c => c.date && c.text).map(c => ({ id: c.id, date: c.date, title: c.text, end: at(c.date, c.time) + (c.time ? (c.durationMins || 60) * 60000 : 0), off: !!(c.canceled || c.cancelled) })),
     ...(spans || []).filter(s => s.startDate && s.label).map(s => ({ id: 'ext:' + (s.uid || s.label), date: s.endDate || s.startDate, title: s.label, end: at(s.endDate || s.startDate, s.allDay ? '' : s.endTime || s.startTime) }))]
 }
-export function useFollowUp({ events, checkins, episodes, planOf, now, pushUndo }) {
+export function useFollowUp({ events, repeats, checkins, episodes, planOf, now, pushUndo }) {
   const [thoughts, setThoughts] = useState([])
   const [asked, setAsked] = useState(null), [journal, setJournal] = useState(null), [tick, setTick] = useState(0)
   useEffect(() => {
@@ -35,8 +35,8 @@ export function useFollowUp({ events, checkins, episodes, planOf, now, pushUndo 
   const it = useMemo(() => {
     const notes = lifelogSnapshot().dayNotes
     if (!asked || !journal || !notes) return null
-    return nextFollowUp({ events, texts: writings({ journal, checkins, episodes, dayNotes: notes, thoughts }).map(t => ({ ...t, date: day(t.at) })), notes, asked, checkins, plan: planOf(day(now)), now })
-  }, [events, checkins, episodes, thoughts, journal, asked, tick, minute])   // eslint-disable-line react-hooks/exhaustive-deps
+    return nextFollowUp({ events, repeats, texts: writings({ journal, checkins, episodes, dayNotes: notes, thoughts }).map(t => ({ ...t, date: day(t.at) })), notes, asked, checkins, plan: planOf(day(now)), now })
+  }, [events, repeats, checkins, episodes, thoughts, journal, asked, tick, minute])   // eslint-disable-line react-hooks/exhaustive-deps
   if (!it) return null
   const today = day(now), rec = asked[it.key] || {}
   const put = (patch) => { const next = { ...asked, [it.key]: { ...rec, ...patch } }; setAsked(next); return dbSet(STORE, next) }
