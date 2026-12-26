@@ -39,8 +39,12 @@ const server = http.createServer((req, res) => {
     if (p.startsWith('/rest/v1/')) {
       if (req.method !== 'GET') return json(201, [])
       let rows = [...(db[p.split('/')[3]] || [])]
-      for (const [k, v] of url.searchParams) if (v.startsWith('neq.')) rows = rows.filter(r => r[k] !== v.slice(4))
-      if (/bucket\.desc/.test(url.searchParams.get('order') || '')) rows.sort((a, b) => b.bucket.localeCompare(a.bucket))
+      for (const [k, v] of url.searchParams) {
+        if (v.startsWith('neq.')) rows = rows.filter(r => r[k] !== v.slice(4))
+        if (k === 'kind') rows = rows.filter(r => r[k] === v.slice(3))
+        if (v.startsWith('like.')) rows = rows.filter(r => r[k].startsWith(v.slice(5).replace(/[%*]$/, '')))
+      }
+      const by = /^(bucket|at)\.desc/.exec(url.searchParams.get('order') || '')?.[1]; if (by) rows.sort((a, b) => b[by].localeCompare(a[by]))
       if (url.searchParams.get('limit')) rows = rows.slice(0, +url.searchParams.get('limit'))
       return json(200, rows)
     }
@@ -65,6 +69,7 @@ async function open(userAgent, viewport = { width: 1100, height: 900 }) {
   await page.goto(ORIGIN + BASE + '__seed')
   await page.evaluate(({ session, UID, EMAIL }) => {
     localStorage.setItem('sb-localhost-auth-token', JSON.stringify(session))
+    localStorage.setItem('bloom_saved_places', JSON.stringify([{ id: 'p1', name: 'Home', lat: 44.01, lng: -92.48 }, { id: 'p2', name: 'Gym', lat: 44.03, lng: -92.46 }]))
     localStorage.setItem('bloom_last_account', JSON.stringify({ id: UID, email: EMAIL, at: Date.now() }))
   }, { session, UID, EMAIL })
   await page.goto(ORIGIN + BASE); await page.waitForSelector('#root > *'); await page.waitForLoadState('networkidle'); await page.waitForTimeout(1200)
@@ -79,6 +84,7 @@ try {
   let { ctx, page, box } = await open(MAC)
   ok('not connected: a key is all it asks for', await box.locator('input').count() === 1 && /Not connected/.test(await box.innerText()))
   await shot(box, '1-start')
+  ok('on a computer, location says it is set up on the phone', await page.getByTestId('hook-on-phone').isVisible() && !(await page.getByTestId('setup-location').count()) && /Nothing yet/.test(await page.getByTestId('hook-location').innerText()))
   await page.getByTestId('dns-key').fill('wrongkey99'); await page.getByTestId('dns-save').click()
   await page.getByText('didn’t accept that key').waitFor(); ok('a wrong key says so', true)
   await page.getByTestId('dns-key').fill('goodkey123'); await page.getByTestId('dns-save').click()
@@ -95,13 +101,28 @@ try {
   const H = 3600000, now = Date.now()
   db.web_sync_sources = [{ profile_id: 'abc123', last_ok: new Date(now).toISOString(), last_error: null }]
   db.web_visits = [['Laptop', 0.2], ['Laptop', 3], ['', 5], ['iPhone', 12 * 24]].map(([device, h]) => ({ device, root: 'reddit.com', n: 1, bucket: new Date(now - h * H).toISOString() }))
+  db.place_hook_keys = [{ key: 'key123' }]
+  db.place_events = [['ping', 'x', 0.3], ['signal', 'open:YouTube', 3], ['signal', 'open:Claude', 5], ['signal', 'open:YouTube', 9], ['signal', 'awake', 1]].map(([kind, task_id, h], id) => ({ id, kind, task_id, lat: 44, lng: -92, at: new Date(now - h * H).toISOString() }))
   ;({ ctx, page, box } = await open(IPHONE, { width: 390, height: 844 }))
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'])
   const rows = await page.getByTestId('web-device').allInnerTexts()
   ok('each device is listed once, with when it was last seen', rows.length === 3 && /Laptop[^]*Seen in the last hour/.test(rows[0]) && /Unnamed device/.test(rows[1]) && /iPhone[^]*[A-Z][a-z]{2} \d/.test(rows[2]), JSON.stringify(rows))
   ok('and the quiet one shows at the top', /No reports from iPhone for 12 days/.test(await page.getByTestId('conn-web-status').innerText()))
   ok('an iPhone gets its own button, with no key asked for again', /Set up this iPhone/.test(await box.innerText()) && !(await page.getByTestId('dns-key').isVisible()))
   ok('nothing runs off the side', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-  await shot(box, '2-iphone'); await ctx.close()
+  await shot(box, '2-iphone')
+  // Location and phone signals, on the phone.
+  const place = page.getByTestId('conn-place')
+  ok('location and apps each say when they last arrived', /Seen in the last hour/.test(await page.getByTestId('hook-location').innerText()) && /Last seen 3 h ago/.test(await page.getByTestId('hook-apps').innerText()))
+  ok('and which apps report, each once', await page.getByTestId('hook-app-names').innerText() === 'Claude, YouTube')
+  const link = await page.getByTestId('owntracks-setup').getAttribute('href')
+  const conf = JSON.parse(Buffer.from(link.split('inline=')[1], 'base64').toString())
+  ok('one button sets up OwnTracks, saved places and all', link.startsWith('owntracks:///config?inline=') && conf.url === ORIGIN + '/functions/v1/place-hook?k=key123' && conf.waypoints.map(w => w.desc).join() === 'Home,Gym', JSON.stringify(conf))
+  ok('an app’s link waits for its name', await page.getByTestId('copy-app').isDisabled())
+  await page.getByTestId('app-name').fill('TikTok'); await page.getByTestId('copy-app').click(); await page.getByTestId('copy-app').getByText('Copied').waitFor()
+  ok('then it is one link for opening and leaving', /Copied/.test(await page.getByTestId('copy-app').innerText()) && await page.evaluate(() => navigator.clipboard.readText()) === ORIGIN + '/functions/v1/place-hook?k=key123&s=toggle&n=TikTok')
+  ok('still nothing off the side', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await shot(place, '4-place'); await ctx.close()
 
   ;({ ctx, page, box } = await open(WIN))
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'])
