@@ -3,11 +3,12 @@
 // icon observation and see correlational or predictive indicators as bigger and
 // less likely impacts as being smaller".
 //
-//   around(what, input) → { more, less, days }
+//   around(what, input) → { more, less, days, compared }
 //     what    'mood' | 'energy' | 'body' | 'feel:<id>' | 'sym:<id>'
 //     more    what came with more of it (or a better level), strongest first
 //     less    what came with less of it (or a lower level)
 //     days    how many days had an answer for it
+//     compared  how many things had enough days on both sides to compare
 //   Each: { id, driver, name, lag, size, stage, head, text, nWith, nWithout }
 //     lag     1 is the day before, so it can hint at tomorrow. 0 is the same day
 //     size    0 to 1: how big the difference is, and how rarely shuffled days
@@ -25,9 +26,12 @@ import { dayKey } from './study.js'
 import { emotionMeta } from './wellness.js'
 
 export const AROUND = { shuffles: 600, maxP: .2, each: 5 }
+// How much was logged or ticked off in all is many unrelated things added up, so
+// it isn't one of the things shown here (ChatGPT's #66 answers, 2026-12-26).
+const LEFT_OUT = ['done']
 const has = (v) => v != null && Number.isFinite(v)
-const NAMES = { bed: 'Late phone use', quiet: 'Long quiet night', wake: 'Later start', phone: 'More phone', video: 'More video', work: 'Longer at work', done: 'More logged', mood: 'Better mood', energy: 'More energy',
-  moved: 'Exercise', people: 'People', wrote: 'Journal', dose: 'Skipped dose', 'did:helping': 'Helping', 'did:learning': 'Learning', 'did:making': 'Creative', 'did:freedom': 'Independence', 'did:fairness': 'Fairness', 'did:achieve': 'Achieving', 'did:fun': 'Leisure', 'did:spirit': 'Faith' }
+const NAMES = { bed: 'Late phone use', quiet: 'Longer overnight phone inactivity', wake: 'Later start', phone: 'More time on phone', video: 'More time watching video', work: 'Longer at work', mood: 'Better mood', energy: 'More energy',
+  moved: 'Exercise', people: 'People', wrote: 'Journal', dose: 'Skipped dose', 'did:helping': 'Helping others', 'did:learning': 'Learning', 'did:making': 'Creative work', 'did:freedom': 'Independence', 'did:fairness': 'Fairness', 'did:achieve': 'Achieving', 'did:fun': 'Leisure', 'did:spirit': 'Faith' }
 const cap = (s) => s[0].toUpperCase() + s.slice(1)
 const nameOf = (d) => d.name || NAMES[d.key] || cap(d.key.replace(/^(genre|meal|did):/, ''))
 
@@ -44,8 +48,9 @@ export function daysWith(table, { feeling = null, checkins = [], episodes = [] }
 export function around(what, { table = [], checkins = [], episodes = [], effects = [], theories = [], feedback = {}, today }) {
   const feeling = what.startsWith('feel:') ? what.slice(5) : null, called = (id) => (effects || []).find(f => f.id === id)?.name || 'that'
   const rows = daysWith(table, { feeling, checkins, episodes }), days = rows.filter(r => r.date < today && has(r[what])).length
-  const drivers = [...driversOf(table), ...new Set((episodes || []).map(e => e?.effectId).filter(id => (effects || []).some(f => f.id === id)))].map(d => (typeof d === 'string' ? { ...symptomDriver('sym:' + d, called(d)), name: called(d) } : d)).filter(d => d.key !== what)
+  const drivers = [...driversOf(table), ...new Set((episodes || []).map(e => e?.effectId).filter(id => (effects || []).some(f => f.id === id)))].map(d => (typeof d === 'string' ? { ...symptomDriver('sym:' + d, called(d)), name: called(d) } : d)).filter(d => d.key !== what && !LEFT_OUT.includes(d.key))
   const outcomeName = feeling ? emotionMeta(feeling)?.name : what.startsWith('sym:') ? called(what.slice(4)) : null, found = []
+  let compared = 0
   for (const d of drivers) {
     let best = null
     // One that didn't hold up, or isn't so lately, isn't brought back by looking at the other day.
@@ -57,7 +62,9 @@ export function around(what, { table = [], checkins = [], episodes = [], effects
       if (putAway(feedback, id)) continue
       const t = { id, driver: d.key, driverName: d.name, outcome: what, outcomeName, lag, cut: known ? known.cut : d.cut ? cutOf(values) : null }
       const ps = pairsFor(rows, t, { before: today }), g = gapOf(ps)
-      if (!g || g.nWith < RULES.minSide || g.nWithout < RULES.minSide || !g.gap) continue
+      if (!g || g.nWith < RULES.minSide || g.nWithout < RULES.minSide ) continue
+      compared++
+      if (!g.gap) continue
       const p = shuffleP(ps, AROUND.shuffles)
       if (p > AROUND.maxP) continue
       const m = ps.reduce((n, x) => n + x.y, 0) / ps.length, sd = Math.sqrt(ps.reduce((n, x) => n + (x.y - m) ** 2, 0) / ps.length)
@@ -68,5 +75,5 @@ export function around(what, { table = [], checkins = [], episodes = [], effects
     if (best) found.push(best)
   }
   found.sort((a, b) => b.size - a.size || a.id.localeCompare(b.id))
-  return { days, more: found.filter(f => f.gap > 0).slice(0, AROUND.each), less: found.filter(f => f.gap < 0).slice(0, AROUND.each) }
+  return { days, compared, more: found.filter(f => f.gap > 0).slice(0, AROUND.each), less: found.filter(f => f.gap < 0).slice(0, AROUND.each) }
 }

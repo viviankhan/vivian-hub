@@ -95,7 +95,7 @@ for (const [w, h] of WIDTHS) { const p = await start([w, h], web), what = `${w}p
   await p.context().close()
 }
 for (const [w, h] of WIDTHS) { const p = await start([w, h], rich); await p.getByTestId('lv-go-mind').click(); await p.waitForTimeout(600); const b = await p.locator('button.pic').evaluateAll(l => l.map(e => { const r = e.getBoundingClientRect(); return [r.width, r.height] })); ok(`${w}px: with ten moods and feelings, all are there and big enough to tap`, b.length === 10 && b.every(x => x[0] >= 43.9 && x[1] >= 43.9), b); await p.context().close() }
-{ const p = await start(WIDTHS[0], thin); await p.getByTestId('lv-go-mind').click(); await p.waitForTimeout(500); await p.locator('button.pic.mood').first().click(); ok('a little recorded: it says how many days it has and needs', /There are \d+ days with this recorded\. It takes at least 10/.test(await p.getByTestId('around-none').innerText())); await p.context().close() }
+{ const p = await start(WIDTHS[0], thin); await p.getByTestId('lv-go-mind').click(); await p.waitForTimeout(500); await p.locator('button.pic.mood').first().click(); ok('a little recorded: it says there are too few days', /^Not enough comparable days yet\.$/.test(await p.getByTestId('around-none').innerText())); await p.context().close() }
 
 // Where things are on the front, and whether any words are cut or covered.
 const front = (p) => p.evaluate(() => {

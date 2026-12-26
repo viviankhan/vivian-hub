@@ -56,9 +56,9 @@ export const goalScene = (progress) => (progress || []).map(g => ({ kind: 'goal'
 // rows have a size; the others only say it was logged. `part` is the view that
 // has all of it.
 const ROWS = {
-  body: [['quiet', 'Quiet night', 'moon', 'sleep', 'mins'], ['moved', 'Exercise', 'run', 'body'], ['meal:breakfast', 'Breakfast', 'egg', 'body'], ['meal:lunch', 'Lunch', 'sandwich', 'body'], ['meal:dinner', 'Dinner', 'utensils', 'body']],
-  mind: [['phone', 'Phone', 'phone', 'screen', 'mins'], ['video', 'Video', 'tv', 'screen', 'mins'], ['songs', 'Songs', 'headphones', 'music', 'count'], ['people', 'People', 'personAdd', 'time'], ['wrote', 'Journal', 'journal', 'journal'], ['did:fun', 'Leisure', 'gamepad', 'time']],
-  goals: [['did:learning', 'Learning', 'book', 'time'], ['did:making', 'Creative', 'palette', 'time'], ['did:helping', 'Helping', 'heart', 'time'], ['work', 'At work', 'briefcase', 'places', 'mins']],
+  body: [['quiet', 'Overnight phone inactivity', 'moon', 'sleep', 'mins'], ['moved', 'Exercise', 'run', 'body'], ['meal:breakfast', 'Breakfast', 'egg', 'body'], ['meal:lunch', 'Lunch', 'sandwich', 'body'], ['meal:dinner', 'Dinner', 'utensils', 'body']],
+  mind: [['phone', 'Phone use', 'phone', 'screen', 'mins'], ['video', 'Video watching', 'tv', 'screen', 'mins'], ['songs', 'Music', 'headphones', 'music', 'count'], ['people', 'People', 'personAdd', 'time'], ['wrote', 'Journal', 'journal', 'journal'], ['did:fun', 'Leisure', 'gamepad', 'time']],
+  goals: [['did:learning', 'Learning', 'book', 'time'], ['did:making', 'Creative work', 'palette', 'time'], ['did:helping', 'Helping others', 'heart', 'time'], ['work', 'Work', 'briefcase', 'places', 'mins']],
 }
 export function dayRows({ table = [], plays = [], symptoms = [], today, days = 14 }) {
   const dates = Array.from({ length: days }, (_, i) => back(today, days - 1 - i)), on = new Map(table.map(r => [r.date, r])), songs = new Map(), key = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
@@ -71,9 +71,10 @@ export function dayRows({ table = [], plays = [], symptoms = [], today, days = 1
 
 // items: [{ size, label, sub, tall }], size relative to each other, label and sub
 // the lines under it, tall how much of its side the picture really fills. → the ones that fit, each with x, y (its middle) and s
-// (its side), in a box w by h.
+// (its side), in a box w by h. A label can be two lines (twoLines).
+export const twoLines = (s) => { const at = [...String(s)].map((c, i) => (c === ' ' ? i : -1)).filter(i => i > 0).sort((a, b) => Math.abs(a - s.length / 2) - Math.abs(b - s.length / 2))[0]; return s.length > 16 && at ? s.slice(0, at) + '\n' + s.slice(at + 1) : s }
 const LETTER = 6.6, LINE = 16
-export const boxOf = (it, s) => ({ w: Math.max(s * (it.wide || .92), Math.max(it.label?.length || 0, it.sub?.length || 0) * LETTER + 6), h: s * (it.tall || .84) + (it.label ? LINE : 0) + (it.sub ? LINE : 0) })
+export const boxOf = (it, s) => ({ w: Math.max(s * (it.wide || .92), Math.max(...(it.label || '').split('\n').map(l => l.length), it.sub?.length || 0) * LETTER + 6), h: s * (it.tall || .84) + (it.label ? LINE * it.label.split('\n').length : 0) + (it.sub ? LINE : 0) })
 export function pack(items, w, h, { most = 220, least = 34, gap = 4, clear = null, tap = 0 } = {}) {   // tap: the least room each has, when it's a button
   let list = [...items].sort((a, b) => b.size - a.size)
   for (; list.length; list = list.slice(0, -1)) {
