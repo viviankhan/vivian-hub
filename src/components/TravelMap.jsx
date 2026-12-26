@@ -58,12 +58,12 @@ function draw(el, { w, h, r, at, regions, every = 1, spot = 3 }) {
 
 // The little one at the top right of Insights, under its title, always turning. It opens Places.
 // It holds still for anyone whose phone is set to less motion.
-const LITTLE = 72
+const LITTLE = 40
 export function LittleGlobe({ regions, onOpen }) {
   const canvas = useRef(null)
   useEffect(() => {
     const el = canvas.current, at = { lat: 18, lng: regions[0]?.lng ?? -40 }, start = at.lng
-    const show = () => draw(el, { w: LITTLE, h: LITTLE, r: LITTLE / 2 - 1, at, regions, every: 3, spot: 2.4 })
+    const show = () => draw(el, { w: LITTLE, h: LITTLE, r: LITTLE / 2 - 1, at, regions, every: 4, spot: 1.7 })
     show(); if (calm()) return
     let id, last = 0, t0
     const step = (t) => { t0 ??= t; if (t - last > 45) { last = t; at.lng = start - (t - t0) / 1000 * 15; show(); el.dataset.turn = Math.round(at.lng) } id = requestAnimationFrame(step) }   // once round in 24 seconds

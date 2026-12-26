@@ -254,7 +254,7 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
         {at === 'front' && <>
           {travelIn && areas.places && <LittleGlobe regions={travelIn().regions} onOpen={() => go('places')} />}
           {first?.kind !== 'fact' && <First first={first} loading={stillLoading} onOpen={() => go(first.kind === 'lead' ? 'first' : 'area-' + first.area)} />}
-          <BlobField org={shape} waiting={!!waiting} scene={scene} goalsKnown={goalTime?.known} onArea={id => go('area-' + id)} onLinks={() => go('links')} fitKey={first?.title} corner={travelIn && areas.places && first?.kind === 'fact' ? 88 : 0} />
+          <BlobField org={shape} waiting={!!waiting} scene={scene} goalsKnown={goalTime?.known} onArea={id => go('area-' + id)} onLinks={() => go('links')} fitKey={first?.title} corner={travelIn && areas.places && first?.kind === 'fact' ? 52 : 0} />
           {!waiting && <Guesses rows={guessRows({ predictions: preds[tomorrow] || [], records, past, today })} />}
         </>}
         {at === 'first' && <PortraitLead s={portrait} ready={!!recall && loaded !== 'reading'} cutOff={cutOff} since={since} recorded={records.length} fb={fb} mark={mark} table={table}
