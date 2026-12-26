@@ -231,6 +231,7 @@ ATTACHED PHOTO${images.length > 1 ? `S (${images.length})` : ''}: the user photo
 ${images.length > 1 ? `- The ${images.length} photos were sent TOGETHER because they belong together — read them as ONE set before planning anything (a flyer and its agenda, an invitation and a schedule, two pages of one email, a screenshot and its follow-up). A date, event name, place, or year shown on one photo applies to the items on the others. An agenda or list of times with no date of its own takes its date from the photo that has one.
 - Don't produce duplicates: when two photos show the same event, make one action that combines what each adds.
 ` : ''}- Title it after the thing itself ("Immunology WIP Seminar", "BIO 210 midterm") — not after the app, the sender, or the subject line's boilerplate. If the image names a specific talk, class, or appointment, that name is the title.
+- Copy the names of people, buildings and rooms letter by letter, exactly as printed, even when a more common name looks close to it.
 - Use the date and time printed in the image${images.length > 1 ? 's' : ''}. Look through ${images.length > 1 ? 'every photo' : 'the whole image'} for the date before deciding there isn't one. A weekday paired with a date ("Next Wednesday (9/9)") means that calendar date — trust the number over the weekday word.
 - "Tomorrow", "tonight", "today" or a bare weekday INSIDE a photographed message counts from the day that message was SENT, not from now. Find when it was sent: a "Today 8:37 PM" / "Yesterday" divider, the time beside the message, an email's date line, or the phone's clock in the status bar. A screenshot's "Today" is the day it was taken; if the status-bar clock reads later in the day than it is now${nowTime ? ` (${nowTime})` : ''}, it was taken on an earlier day, most likely yesterday. Coffee "tomorrow" in a message sent yesterday is TODAY. Put the day the message was sent in "sentOn" (YYYY-MM-DD) on that create or event, or "" if you can't tell. With no sign it was sent earlier, resolve against today's date.
 - A reply that sets a time for its own meeting with a named person is its own appointment, even inside a thread about another event: "Baustin is coming!" → "when? we can chat about the project" → "3:30-4pm!" is a create titled after that chat (with Baustin, 15:30, 30 min) besides the happy hour itself. Take its date from the same messages. When only a month/day is shown, choose the year that puts it nearest today, upcoming if the wording points forward.
@@ -515,6 +516,10 @@ ${command || fallbackCommand}
     }
     delete a.endFrom
   }
+
+  // Read off a photo or a file, midnight with no length is how the model writes
+  // "no time given". Left in, a quiz would sit at 12 AM.
+  if (images.length || docs.length) for (const a of actions) if (a.kind === 'create' && a.time === '00:00' && !a.durationMins) a.time = ''
 
   // A photo with no readable date — or a date that lives on a different photo
   // than the item — used to come back as TODAY: the model's fallback, and a
