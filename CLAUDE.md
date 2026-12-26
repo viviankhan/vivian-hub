@@ -96,8 +96,10 @@ one thing is held or reached in several places, and fixes patched one place or a
 ## Questions come from the blob
 
 Vivian (2026-12-26), of "How did it go?" as a card with a text box at the top of Today: "It should be from the blob not a top of the screen thing. THIS FEELS
-SO STIFF". So a question Bloom has for her is a small thought beside the blob, and tapped, the blob says it (`BlobAsk.jsx`). Answer with a cloud where one
-fits, words optional, and always a × that ends it for good. Don't build a form for a question. The lines above the timeline are for things to settle about the day.
+SO STIFF". So a question is a small thought beside the blob, and
+tapped it opens the blob's own sheet (`MomentSheet` in `DayRail.jsx`, or `WordsSheet` there when it can't be a mood). Of a new bubble Claude drew for it, with "or
+say it in words" in the box: "wtf", and "You have a TEMPLATE FOR THIS". Use the sheet that's there. No hint text. The lines above the timeline are for
+things to settle about the day.
 
 ## The circle on a task
 

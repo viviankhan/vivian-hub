@@ -32,7 +32,7 @@ const EDIT_LOG = [
     date: '2026-12-26',
     summary: 'The blob asks how things went',
     changes: [
-      '“How did it go?” comes from the blob now, not a card at the top of Today. A small thought shows next to it. Tap it, then tap a cloud, or say it in words.',
+      '“How did it go?” comes from the blob now, not a card at the top of Today. A small thought shows next to it. Tap it and you get the same clouds as when you log your mood.',
       '“What got in the way?” and “Want to vent?” come from the blob the same way.',
       'Tap outside to leave a question for later. Tap × and Bloom won’t ask that one again. After you close “How did it go?”, it won’t ask about anything else that day either.',
       'The blob’s thoughts, and the cards above your timeline, use your theme’s colors instead of plain white.',
