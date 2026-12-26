@@ -5,7 +5,6 @@
 const EDIT_LOG = [
   {
     date: '2026-12-26',
-<<<<<<< HEAD
     summary: 'A new good morning and goodnight with the weather and what to wear, and Bloom can call you by name',
     changes: [
       'Good morning is a few full-screen pages that fade one into the next, each with one picture and very few words: Good morning, a quote, the weather with what to wear, and your day. It waits as one line on Today until noon. Tap Open, then tap the arrow or swipe.',
@@ -19,7 +18,10 @@ const EDIT_LOG = [
       'The temperature is beside the date on Today. Tap it for the day’s weather and clothes. The night in the layers sidebar has clouds if it was cloudy.',
       'The old morning line, its drone music and the nightly report are gone, because these cover them.',
       'The forecast comes from Open-Meteo, a free weather service. Bloom sends it a location rounded to about 7 miles, and nothing else about you. You can turn the weather off in Morning & night.',
-=======
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'The layers sidebar fades where nothing was recorded, and apps, sites and songs show their pictures',
     changes: [
       'In the layers sidebar, a past stretch with nothing recorded fades to clear, so your day shows through and you can tap it. The night you slept, and what’s still to come, stay as they were.',
@@ -48,7 +50,6 @@ const EDIT_LOG = [
       'The sheet wears your theme now: its soft colors are behind everything, and the conditions are glass tiles, each in a slightly different shade of it.',
       'After you save, Undo takes back everything you saved together.',
       'Bloom’s own check-ins and the Wellness page are back to this too.',
->>>>>>> origin/main
     ],
   },
   {
