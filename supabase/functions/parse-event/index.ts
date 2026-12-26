@@ -38,7 +38,8 @@ const ANON = Deno.env.get('SUPABASE_ANON_KEY') || ''
 // base64 each). Ten covers someone scrolling a long appointment list and
 // screenshotting as they go; the byte cap keeps a full-res upload from
 // stalling the request.
-const MAX_IMAGES = 10
+// A scanned PDF's pages come as pictures too, up to twenty more.
+const MAX_IMAGES = 30
 const MAX_IMAGE_BYTES = 12_000_000
 const MONTHS = [
   ['jan'], ['feb'], ['mar'], ['apr'], ['may'], ['jun'], ['jul'], ['aug'], ['sep'], ['oct'], ['nov'], ['dec'],

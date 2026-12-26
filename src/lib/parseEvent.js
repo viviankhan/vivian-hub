@@ -262,12 +262,14 @@ export function keepAskedReminders(actions, command = '') {
 // How many photos one request may carry, matching the function's own cap.
 // Ten covers a long appointment list screenshotted while scrolling.
 export const MAX_ASSISTANT_IMAGES = 10
+// Those, plus the pictures of a scanned file's pages (MAX_SCAN_PICTURES).
+const MAX_PICTURES = 30
 
 // Ask the assistant to plan actions for `command`, given the user's categories
 // and a snapshot of their current tasks (so it can act on existing ones).
 // `images` are downscaled photos as { data (base64, no data: prefix), mimeType }
-// `documents` come from readDocument(): { name, mimeType, data } for a PDF
-// sent whole, or { name, text } for a document sent as its text.
+// `documents` are { name, text }, made by docsToSend(); a scanned file's pages
+// are among the images.
 // — the command is optional when at least one photo or document is attached.
 // Returns { summary, actions }. Throws an Error with a readable message on
 // failure. A valid-but-empty plan comes back as { summary, actions: [], error }.
@@ -333,7 +335,7 @@ function buildRequest(command, { categories = [], tasks = [], images = [], docum
   const photos = (images || [])
     .map(im => (typeof im === 'string' ? { data: im, mimeType: 'image/jpeg' } : { data: im?.data || '', mimeType: im?.mimeType || 'image/jpeg' }))
     .filter(im => im.data)
-    .slice(0, MAX_ASSISTANT_IMAGES)
+    .slice(0, MAX_PICTURES)
   const docs = (documents || [])
     .filter(d => d && (d.data || d.text))
     .map(d => (d.data ? { name: d.name || 'document', mimeType: d.mimeType, data: d.data } : { name: d.name || 'document', text: d.text }))

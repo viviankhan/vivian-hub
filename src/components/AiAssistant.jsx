@@ -13,7 +13,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { aiScheduleAvailable, runAssistantJob, MAX_ASSISTANT_IMAGES, REPEAT_FREQS, describeRepeat, normalizeRepeat } from '../lib/parseEvent.js'
 import { compressImage, dataUrlToBase64 } from '../lib/trackers.js'
-import { readDocument, docKind, DOC_ACCEPT, MAX_ASSISTANT_DOCS } from '../lib/docText.js'
+import { readDocument, docsToSend, docKind, DOC_ACCEPT, MAX_ASSISTANT_DOCS, MAX_SCAN_PICTURES } from '../lib/docText.js'
 import { defaultLeadsLabel } from '../lib/notifications.js'
 import { needsMeetingVenue, normalizePlan } from '../lib/assistantDetails.js'
 import { pushDeviceId } from '../lib/push.js'
@@ -386,10 +386,11 @@ export function useAssistantQueue() {
 // keeps the job's id on the queued item so reopening collects that answer.
 export function runQueued(item, { categories = [], tasks = [] } = {}, { save } = {}) {
   const device = pushDeviceId()
+  const { documents, pictures } = docsToSend(item.docs, (item.photos || []).length)
   return runAssistantJob(item.command.trim(), {
     categories, tasks, today: item.today, askedAt: item.createdAt,
-    images: (item.photos || []).map(p => ({ data: dataUrlToBase64(p.url), mimeType: p.mimeType || 'image/jpeg' })).filter(p => p.data),
-    documents: (item.docs || []).map(d => d.data ? { name: d.name, mimeType: d.mimeType, data: d.data } : { name: d.name, text: d.text }),
+    images: [...(item.photos || []), ...pictures.map(url => ({ url }))].map(p => ({ data: dataUrlToBase64(p.url), mimeType: p.mimeType || 'image/jpeg' })).filter(p => p.data),
+    documents,
   }, {
     id: item.jobId || null,
     save,
@@ -644,21 +645,23 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
 
   const removePhoto = (id) => setPhotos(prev => prev.filter(p => p.id !== id))
 
-  // A syllabus or agenda as a file. A PDF is sent whole (the model reads it,
-  // tables and scans included); a Word file is turned into text right here.
+  // A syllabus or agenda as a file. Its words are pulled out right here, and a
+  // scanned page is turned into pictures.
   // The file itself never leaves the device any other way, and isn't saved to
   // your planner — only to this device's queue until you clear it.
   const addDocs = async (fileList) => {
     const files = Array.from(fileList || []).filter(Boolean)
     if (!files.length) return
-    const room = MAX_ASSISTANT_DOCS - docs.length
-    if (room <= 0) { setErr(`You can add up to ${MAX_ASSISTANT_DOCS} documents at a time.`); return }
-    const take = files.slice(0, room)
-    setErr(files.length > room ? `Only the first ${room} document${room > 1 ? 's' : ''} fit — up to ${MAX_ASSISTANT_DOCS} at a time.` : '')
+    const free = MAX_ASSISTANT_DOCS - docs.length
+    if (free <= 0) { setErr(`You can add up to ${MAX_ASSISTANT_DOCS} documents at a time.`); return }
+    const take = files.slice(0, free)
+    setErr(files.length > free ? `Only the first ${free} document${free > 1 ? 's' : ''} fit — up to ${MAX_ASSISTANT_DOCS} at a time.` : '')
     setLoadingDocs(n => n + take.length)
+    let room = MAX_SCAN_PICTURES - docs.reduce((n, d) => n + (d.scans || []).length, 0)
     for (const file of take) {
       try {
-        const d = await readDocument(file)
+        const d = await readDocument(file, { room })
+        room -= (d.scans || []).length
         setDocs(prev => prev.length >= MAX_ASSISTANT_DOCS ? prev
           : [...prev, { ...d, id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}` }])
         if (d.truncated) setErr(`“${d.name}” is very long, so only its first part will be read.`)
@@ -986,7 +989,7 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
               Plan it
             </button>
             <div style={{ fontSize:10.5, color:'var(--muted)', marginTop:10, textAlign:'center', lineHeight:1.5 }}>
-              Uses a free AI model — your text, any photos you add, the text of any files, and your tasks are sent to Gemma, an open model run by Cloudflare. Cloudflare says it doesn’t train AI on them. Photos are shrunk on your phone first. They wait in this device’s queue until you accept, delete, or clear them — never in your planner. Nothing changes until you tap Accept.
+              Uses a free AI model — your text, any photos and files you add, and your tasks are sent to Gemma, an open model run by Cloudflare. Cloudflare says it doesn’t train AI on them. Photos are shrunk on your phone first. They wait in this device’s queue until you accept, delete, or clear them — never in your planner. Nothing changes until you tap Accept.
             </div>
           </>) : (<>
             {justQueued && working > 0 && (

@@ -4,7 +4,7 @@
 // agenda — into something the parse-event function can send to the model.
 //
 //  • PDF: its text, pulled out here with pdf.js, so the file itself never leaves
-//    the phone. A scan has no text; the error says to add photos of the pages.
+//    the phone. A scanned page has no text, so that page goes as pictures of it.
 //  • Word (.docx): the text is pulled out here too.
 //    A .docx is a zip; word/document.xml holds the body. Tables are kept as
 //    one " | "-separated line per row, so "Week 3 | Sep 15 | Quiz 1" stays
@@ -18,6 +18,8 @@
 // The most text one document contributes. A long syllabus is ~40k characters.
 export const MAX_DOC_CHARS = 120_000
 export const MAX_ASSISTANT_DOCS = 3
+// The most pictures of scanned pages in one request: ten pages, two each.
+export const MAX_SCAN_PICTURES = 20
 
 // What the file picker offers alongside photos.
 export const DOC_ACCEPT = '.pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown'
@@ -142,10 +144,13 @@ export async function docxText(buf) {
 // ── PDF → text ─────────────────────────────────────────────────
 // Items on a page are grouped into lines by their baseline, left to right, so
 // a table row reads across.
-export async function pdfText(buf) {
-  const { openPdf } = await import('./pdfFigures.js')
+// A page that is a picture (a scan) is drawn instead: { page, part, url } each,
+// up to `room` pictures. `more` says there were scanned pages past that.
+export async function pdfText(buf, room = MAX_SCAN_PICTURES) {
+  const { openPdf, hasPicture, pagePictures } = await import('./pdfFigures.js')
   const doc = await openPdf(buf)
-  const pages = []
+  const pages = [], scans = []
+  let more = false
   for (let n = 1; n <= doc.numPages; n++) {
     const page = await doc.getPage(n)
     const { items } = await page.getTextContent()
@@ -158,22 +163,51 @@ export async function pdfText(buf) {
     }
     const lines = [...rows.entries()].sort((a, b) => b[0] - a[0])
       .map(([, r]) => r.sort((a, b) => a.x - b.x).map(i => i.s.trim()).join('  '))
-    pages.push(lines.join('\n'))
+    const text = lines.join('\n')
+    // A scan can still carry a line of real text, such as the scanner app's name.
+    if (!text || (text.length < 200 && await hasPicture(page))) {
+      const pics = more ? [] : await pagePictures(doc, n)
+      if (pics.length && scans.length + pics.length <= room) {
+        scans.push(...pics.map(p => ({ page: n, ...p })))
+        pages.push([`(Page ${n} is a scan. Read it from its picture.)`, text].filter(Boolean).join('\n'))
+        continue
+      }
+      if (pics.length) more = true
+    }
+    pages.push(text)
   }
-  return pages.join('\n\n')
+  await doc.destroy?.()
+  return { text: pages.join('\n\n'), scans, more }
 }
 
-// Read one picked file. Returns { name, kind, text, truncated }. Throws an Error
-// with a message fit to show.
-export async function readDocument(file) {
+// What goes to the AI for these documents: their words, and the pictures of any
+// scanned pages. The pictures follow the photos already in the request, so each
+// file says which ones are its own.
+export function docsToSend(docs, photosBefore = 0) {
+  let n = photosBefore
+  const pictures = []
+  const documents = (docs || []).map(d => {
+    if (d.data) return { name: d.name, mimeType: d.mimeType, data: d.data } // queued by an older Bloom
+    const scans = d.scans || []
+    if (!scans.length) return { name: d.name, text: d.text }
+    const list = scans.map(s => `picture ${++n}: page ${s.page}${s.part ? `, ${s.part} half` : ''}`).join('; ')
+    pictures.push(...scans.map(s => s.url))
+    return { name: d.name, text: `This file was scanned, so these attached pictures are its pages: ${list}. The two halves of a page overlap a little, so a line can show in both; it is still one item.\n\n${d.text}` }
+  })
+  return { documents, pictures }
+}
+
+// Read one picked file. Returns { name, kind, text, truncated }, with `scans` for
+// a PDF's scanned pages. Throws an Error with a message fit to show.
+export async function readDocument(file, { room } = {}) {
   const kind = docKind(file)
   const name = String(file?.name || 'document')
   if (kind === 'doc') throw new Error(`“${name}” is an older Word file (.doc). Open it and save it as .docx or PDF, then add it again.`)
   if (!kind) throw new Error(`“${name}” isn’t a file the assistant can read — use a PDF, a Word .docx, or a photo.`)
   const buf = await file.arrayBuffer()
-  let text
+  let text, scans = [], more = false
   if (kind === 'pdf') {
-    try { text = await pdfText(buf) } catch { throw new Error(`“${name}” couldn’t be opened as a PDF.`) }
+    try { ({ text, scans, more } = await pdfText(buf, room)) } catch { throw new Error(`“${name}” couldn’t be opened as a PDF.`) }
   } else if (kind === 'docx') {
     text = await docxText(buf)
   } else {
@@ -181,10 +215,10 @@ export async function readDocument(file) {
   }
   text = String(text || '').trim()
   if (!text) {
-    throw new Error(kind === 'pdf'
-      ? `“${name}” has no text to read (it may be a scan). Add photos or screenshots of the pages instead.`
+    throw new Error(more
+      ? `There isn’t room for more scanned pages. Send “${name}” by itself.`
       : `“${name}” looks empty.`)
   }
   const cut = text.length > MAX_DOC_CHARS
-  return { name, kind, text: cut ? text.slice(0, MAX_DOC_CHARS) : text, truncated: cut }
+  return { name, kind, text: cut ? text.slice(0, MAX_DOC_CHARS) : text, truncated: cut || more, ...(scans.length ? { scans } : {}) }
 }
