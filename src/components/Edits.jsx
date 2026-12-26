@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'The colors in the layers sidebar melt into each other',
+    changes: [
+      'Your moods fade in, blend from one into the next, and fade out. Two logged close together no longer meet at a hard line.',
+      'The night sky fades in as you fall asleep and out where you woke, instead of stopping at an edge.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'A bigger, easier map in Insights, with directions',
     changes: [
       'The map in Insights, Places fills more of the screen. Move it with one finger, pinch to zoom, or tap twice to go in and tap with two fingers to go out. You can also tap twice, hold, and slide down or up. It no longer goes blank while it zooms.',

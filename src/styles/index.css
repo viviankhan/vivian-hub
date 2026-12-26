@@ -2123,8 +2123,11 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
    at the top and warming to dawn where you woke. The stars and the moon are
    drawn in components/NightSky.jsx; they thin out as it gets light. */
 .layer-night { position: absolute; z-index: 0; right: 0; padding: 0; border: none; cursor: pointer; pointer-events: auto; overflow: hidden;
-  background: linear-gradient(#1B2350, #2C2F68 34%, #4F4688 62%, #8A6BA6 82%, #D79DB4 94%, #F6CDB4); }
-.night-stars { position: absolute; inset: 0; pointer-events: none; -webkit-mask-image: linear-gradient(#000 60%, transparent 94%); mask-image: linear-gradient(#000 60%, transparent 94%); }
+  background: linear-gradient(#1B2350, #2C2F68 30%, #4F4688 54%, #8A6BA6 72%, #D79DB4 86%, #F6CDB4);
+  /* --in and --out: how far it takes to come in and go out, 0 where the day itself ends. */
+  -webkit-mask-image: var(--soft); mask-image: var(--soft);
+  --soft: linear-gradient(rgba(0,0,0,0) calc(var(--in, 0px) * 0), rgba(0,0,0,0.09) calc(var(--in, 0px) * 0.2), rgba(0,0,0,0.3) calc(var(--in, 0px) * 0.4), rgba(0,0,0,0.58) calc(var(--in, 0px) * 0.6), rgba(0,0,0,0.86) calc(var(--in, 0px) * 0.8), rgba(0,0,0,1) calc(var(--in, 0px) * 1), rgba(0,0,0,1) calc(100% - var(--out, 0px) * 1), rgba(0,0,0,0.86) calc(100% - var(--out, 0px) * 0.8), rgba(0,0,0,0.58) calc(100% - var(--out, 0px) * 0.6), rgba(0,0,0,0.3) calc(100% - var(--out, 0px) * 0.4), rgba(0,0,0,0.09) calc(100% - var(--out, 0px) * 0.2), rgba(0,0,0,0) calc(100% - var(--out, 0px) * 0)); }
+.night-stars { position: absolute; inset: 0; pointer-events: none; -webkit-mask-image: linear-gradient(#000 50%, transparent 88%); mask-image: linear-gradient(#000 50%, transparent 88%); }
 .night-sparkle { animation: night-sparkle 4.6s ease-in-out infinite; }
 @keyframes night-sparkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
 @media (prefers-reduced-motion: reduce) { .night-sparkle { animation: none; } }
@@ -2134,7 +2137,8 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 @media (prefers-reduced-motion: reduce) { .night-falling { animation: none; } }
 .night-clouds { position: absolute; inset: 0; pointer-events: none; }
 /* On the right, over the buttons' column, where no lane's icon can sit on it. */
-.layer-night-moon { position: absolute; }
+/* Below where the night fades in, so the moon is never faded with it. */
+.layer-night-moon { position: absolute; margin-top: calc(var(--in, 0px) * .8); }
 .layer-none { position: absolute; transform: translateY(-160%); white-space: nowrap; font: 600 10px/1 'DM Sans', sans-serif; color: var(--side-ink); background: var(--side-box); border-radius: 999px; padding: 4px 8px; }
 /* Insights → Places: the globe, the street map it opens into, and the list. */
 /* The little globe at the top right of Insights, under its title. */
