@@ -17,6 +17,7 @@ const EDIT_LOG = [
     summary: 'Small fixes across the day',
     changes: [
       'The layers sidebar on the right has no mood line or button now. Your moods color its background instead, wider when you had more energy, in the color of how you felt. The night you slept is a starry sky there too; tap it for the times. Symptoms are only on the line down the left of your day. The sidebar is much slimmer too: with everything on, it’s half as wide as it was.',
+      'The small arrow that opens the layers sidebar is lower on the right edge now, where your thumb is. Its buttons open above it, and the arrow stays where it is.',
       'The streak flame is gone. The week at the top of Today always shows its colored dots, and the setting that switched them to flames is out of Look.',
       'The button for the top or for now is back on Today while the layers sidebar is open, in front of the white. It had been switched off there.',
       'Log food has smaller text and shorter boxes, so more of your day shows behind it. Under More, Package label and Earlier food are matching rows in one white box now, not loose links with big gaps.',
