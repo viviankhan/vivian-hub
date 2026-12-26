@@ -51,6 +51,7 @@ const EDIT_LOG = [
       'After a night at the campfire, opening Bloom past your wake time goes straight to good morning. The fire fades into it if it’s still on the screen.',
       'If you open Bloom before then, the fire asks “Good morning?” Yes starts the morning. No leaves you by the fire, and it asks again the next time you open Bloom. It doesn’t ask before midnight.',
       'Going to the fire from the blob works the same way.',
+      'Yes and No are words with a soft light in your theme’s color, not buttons, and so is the way out. A tap anywhere else counts as No.',
     ],
   },
   {
