@@ -96,7 +96,7 @@ ok('too few days say nothing', S.findTheories(table(8, 1), { today: TODAY }).len
   const s = S.study({ today: TODAY, now: at(TODAY, 12), data: { checkins }, checkins, entries, effects: [] }, {})
   const again = S.study({ today: TODAY, now: at(TODAY, 12), data: { checkins }, checkins, entries, effects: [] }, { ledger: s.ledger })
   ok('reading the same days again writes nothing new', !again.ledgerChanged && again.theories.length === s.theories.length, JSON.stringify(again.theories.map(t => t.id)))
-  ok('from raw entries to a theory', s.theories.some(t => t.driver === 'moved' && t.outcome === 'mood') && s.ledgerChanged, JSON.stringify(s.theories.map(t => t.id)))
+  ok('from raw entries to a theory', s.theories.some(t => t.driver === 'task:Climbing' && t.outcome === 'mood') && s.ledgerChanged, JSON.stringify(s.theories.map(t => t.id)))
   ok('feelings are connected too', s.theories.some(t => t.outcome === 'feel:anxiety' && /you tagged anxiety on 0% of days with a check-in/.test(t.text)), JSON.stringify(s.theories.map(t => t.text)))
 }
 // ── Coverage: a missing record is unknown ─────────────────────
@@ -246,5 +246,11 @@ ok('too few days say nothing', S.findTheories(table(8, 1), { today: TODAY }).len
   ok('a missing day breaks the line', w.mood.parts.length === 2 && w.mood.parts[0].length === 3, JSON.stringify(w.mood.parts))
   ok('energy that wasn’t logged has no point', w.energy.points.length === 1 && w.mood.days === 3)
 }
+{ // One stretch of days: a lower mood while waiting on a score.
+  const day = (i) => { const d = new Date(2026, 9, 1 + i, 12); return d.toLocaleDateString('en-CA') }, wait = (i) => i >= 40 && i < 50
+  const mk = (low) => ({ today: day(76), now: new Date(2026, 9, 77, 12).getTime(), entries: [], data: { dayNotes: { a: { title: 'Exam', date: day(40), score: '82', foundOut: day(50) } } }, checkins: Array.from({ length: 76 }, (_, i) => ({ ts: new Date(2026, 9, 1 + i, 20).toISOString(), mood: low(i) ? 2 : 3 + (i * 7 % 3 ? 1 : 0), energy: 3 })) })
+  const p = S.study(mk(wait), {}), t = p.theories.find(x => x.driver === 'wait:Exam' && x.outcome === 'mood')
+  ok('the wait to hear is looked at, and said as what happened', t && t.head === 'Your mood was lower while you waited to hear about Exam.' && /one stretch of days/.test(t.text), p.theories.map(x => [x.id, x.head]))
+  const q = S.study(mk(i => Math.floor(i / 10) % 2 === 0), {}); ok('not when other stretches were as low', !q.theories.some(x => x.driver === 'wait:Exam'), q.theories.map(x => x.id)) }
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

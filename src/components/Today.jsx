@@ -2778,16 +2778,16 @@ export default function Today({ weatherChip = null, foods = null, onOpenMeal = n
   const sheetRow = (id, date) => date === dateKey ? tasksWithStatus.find(x => x.id === id && !x._slot) || null : null
   const notDoneRowFor = (id, date) => (date && date !== dateKey) || !(isToday || isPastDay) ? null
     : (tasksWithStatus.find(x => x.id === id && canMarkNotDone(x)) || null)
-  const markNotDone = (task, on = true) => {
+  const markNotDone = (task, on = true, canceled = false) => {
     if (!canMarkNotDone(task)) return
     const title = task.title || stripTimePrefix(task.label || task.text || '') || 'Task'
     const was = { notDone: markedNotDone(task), didntHappen: saidDidntHappen(notDoneNote(task)) }, wasLabel = notDoneOn(task)
     const saveMark = (mark) => setDayNote(dateKey, task.id, mark, { title, time: task._time || '', durationMins: task._dur || task.durationMins || null })
     // This is a note about the plan, not a change to observed completion.
     // Clearing it re-enables normal schedule behavior without changing a tick.
-    const saved = saveMark({ notDone: !!on, didntHappen: false })
+    const saved = saveMark({ notDone: !!on, didntHappen: !!on && canceled })
     saved.catch(() => {})
-    if (pushUndo) pushUndo(on ? `marked “${title}” as not done` : `cleared “${wasLabel}” on “${title}”`,
+    if (pushUndo) pushUndo(on ? `${canceled ? 'canceled' : 'marked as missed:'} “${title}”` : `cleared “${wasLabel}” on “${title}”`,
       () => saved.then(() => saveMark(was)).catch(() => {}))
   }
 
@@ -5829,6 +5829,9 @@ export default function Today({ weatherChip = null, foods = null, onOpenMeal = n
     if (!earlierUp || !earlierName || !tries || (tries[earlierName]?.offered || []).includes(dateKey)) return
     saveTries({ ...tries, [earlierName]: { ...tries[earlierName], offered: [...(tries[earlierName]?.offered || []), dateKey].slice(-6) } })
   }, [earlierUp, earlierName, dateKey, tries])   // eslint-disable-line react-hooks/exhaustive-deps
+  // A follow-up counts as asked only when it was the line.
+  const wentUp = lines[0]?.kind === 'went' ? lines[0] : null
+  useEffect(() => { wentUp?.onSeen() }, [wentUp?.key, dateKey])   // eslint-disable-line react-hooks/exhaustive-deps
   const showRail = viewDate <= today
   return (
     <div ref={timelineRoot} className={showRail ? 'today-root has-rail' : 'today-root'}>
@@ -6442,6 +6445,7 @@ export default function Today({ weatherChip = null, foods = null, onOpenMeal = n
         onMarkDone={!editing.date && !editing.done ? (() => inboxActions().done?.(editing)) : null}
         onFocus={focusableNow(editing.id) ? ()=>setFocusNext(editing.id) : null}
         onNotDone={notDoneRowFor(editing.id, editing.date) ? (()=>{ const r = notDoneRowFor(editing.id, editing.date); markNotDone(r, !markedNotDone(r)) }) : null}
+        onCancelTask={notDoneRowFor(editing.id, editing.date) && !markedNotDone(notDoneRowFor(editing.id, editing.date)) && !isMedSync(editing.id) ? (() => markNotDone(notDoneRowFor(editing.id, editing.date), true, true)) : null}
         notDoneOn={notDoneOn(notDoneRowFor(editing.id, editing.date))}
         onClose={()=>{ if (componentPending.current) return; endComponentPick(); setEditing(null);setEditTimeOpen(false) }} title="Edit task"/>}
       {editingRec&&<AddItemModal key={editingRec.id + ':' + editingRecDate} existingRecurring={editingRec} openTime={editTimeOpen} hidden={!!componentMode} components={routineComponents} protectLayout={!!savedHosts[editingRec.id] || !!containerRecipes?.[editingRec.id]} saveBusy={componentSaving}
@@ -6451,6 +6455,7 @@ export default function Today({ weatherChip = null, foods = null, onOpenMeal = n
         onSaveNested={draft=>saveEditorNested(editingRec,editingRecDate || dateKey,draft)} categories={categories} routines={routines} clashCheck={clashNoteFor}
         onSaveToSaved={addTaskTemplate ? (r=>saveTaskToSaved(taskTemplates, addTaskTemplate, r)) : null}
         onNotDone={notDoneRowFor(editingRec.id, editingRecDate || dateKey) ? (()=>{ const r = notDoneRowFor(editingRec.id, editingRecDate || dateKey); markNotDone(r, !markedNotDone(r)) }) : null}
+        onCancelTask={notDoneRowFor(editingRec.id, editingRecDate || dateKey) && !markedNotDone(notDoneRowFor(editingRec.id, editingRecDate || dateKey)) && !isMedSync(editingRec.id) ? (() => markNotDone(notDoneRowFor(editingRec.id, editingRecDate || dateKey), true, true)) : null}
         notDoneOn={notDoneOn(notDoneRowFor(editingRec.id, editingRecDate || dateKey))}
         onDeleteWhy={sheetRow(editingRec.id, editingRecDate || dateKey) ? (reason => handleDelete(sheetRow(editingRec.id, editingRecDate || dateKey), reason)) : null}
         occurrenceDate={editingRecDate}

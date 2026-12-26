@@ -8,6 +8,7 @@
 //     more    what came with more of it (or a better level), strongest first
 //     less    what came with less of it (or a lower level)
 //     days    how many days had an answer for it
+//     rows      the days it looked at, for lib/why.js
 //     compared  how many things had enough days on both sides to compare
 //   Each: { id, driver, name, lag, size, stage, head, text, nWith, nWithout }
 //     lag     1 is the day before, so it can hint at tomorrow. 0 is the same day
@@ -30,10 +31,13 @@ export const AROUND = { shuffles: 600, maxP: .2, each: 5 }
 // it isn't one of the things shown here (ChatGPT's #66 answers, 2026-12-26).
 const LEFT_OUT = ['done']
 const has = (v) => v != null && Number.isFinite(v)
-const NAMES = { bed: 'Late phone use', quiet: 'Longer overnight phone inactivity', wake: 'Later start', phone: 'More time on phone', video: 'More time watching video', work: 'Longer at work', mood: 'Better mood', energy: 'More energy',
-  moved: 'Exercise', people: 'People', wrote: 'Journal', dose: 'Skipped dose', 'did:helping': 'Helping others', 'did:learning': 'Learning', 'did:making': 'Creative work', 'did:freedom': 'Independence', 'did:fairness': 'Fairness', 'did:achieve': 'Achieving', 'did:fun': 'Leisure', 'did:spirit': 'Faith' }
+export const NAMES = { bed: 'Late phone use', quiet: 'Longer overnight phone inactivity', wake: 'Later start', phone: 'More time on phone', video: 'More time watching video', work: 'Longer at work', mood: 'Better mood', energy: 'More energy',
+  moved: 'Exercise', people: 'People', done: 'More done that day', wrote: 'Journal', dose: 'Skipped dose', 'did:helping': 'Helping others', 'did:learning': 'Learning', 'did:making': 'Creative work', 'did:freedom': 'Independence', 'did:fairness': 'Fairness', 'did:achieve': 'Achieving', 'did:fun': 'Leisure', 'did:spirit': 'Faith' }
 const cap = (s) => s[0].toUpperCase() + s.slice(1)
-const nameOf = (d) => d.name || NAMES[d.key] || cap(d.key.replace(/^(genre|meal|did):/, ''))
+// A thing you did, wrote about or were at, and the small words over its name.
+const KIND = { said: 'You wrote about', task: 'You did', at: 'You were at', goal: 'Progress on', since: '3+ days without', med: 'You took', before: 'The week before', wait: 'Waiting to hear about', after: 'The week after finding out' }
+export const titleOf = (key) => { const [, k, n] = /^(\w+):(.*)$/.exec(key) || []; return KIND[k] ? { over: KIND[k], name: k === 'said' ? cap(n) : n } : { over: '', name: nameOf({ key }) } }
+export const nameOf = (d) => d.name || NAMES[d.key] || (d.key.startsWith('said:') ? `Wrote about ${d.key.slice(5)}` : d.key.startsWith('since:') ? `3+ days without ${d.key.slice(6)}` : d.key.startsWith('goal:') ? `Progress on ${d.key.slice(5)}` : d.key.startsWith('at:') ? `At ${d.key.slice(3)}` : null) || (/^(before|wait|after):/.test(d.key) ? `${KIND[d.key.split(':')[0]]} ${d.key.replace(/^\w+:/, '')}` : null) || cap(d.key.replace(/^(genre|meal|did|task|med|with|at|goal|since):/, ''))
 
 // The days again, with the feeling tapped and each symptom as columns. A symptom
 // is 1 on a day it was logged, and 0 only when something else was that day.
@@ -70,10 +74,10 @@ export function around(what, { table = [], checkins = [], episodes = [], effects
       const m = ps.reduce((n, x) => n + x.y, 0) / ps.length, sd = Math.sqrt(ps.reduce((n, x) => n + (x.y - m) ** 2, 0) / ps.length)
       const size = Math.sqrt(Math.min(1, -Math.log10(p) / 2.7) * Math.min(1, Math.abs(g.gap) / sd / 1.2))
       const full = { ...t, ...g }, stage = known ? (known.verdict === 'held' ? 'held' : 'checking') : p <= RULES.hunchP ? 'seen' : 'loose'
-      if (!best || size > best.size) best = { id, driver: d.key, name: nameOf(d), lag, size, stage, gap: g.gap, nWith: g.nWith, nWithout: g.nWithout, head: theoryHead(full), text: theoryText(full) }
+      if (!best || size > best.size) best = { id, driver: d.key, name: nameOf(d), lag, size, stage, gap: g.gap, nWith: g.nWith, nWithout: g.nWithout, t: full, head: theoryHead(full), text: theoryText(full) }
     }
     if (best) found.push(best)
   }
   found.sort((a, b) => b.size - a.size || a.id.localeCompare(b.id))
-  return { days, compared, more: found.filter(f => f.gap > 0).slice(0, AROUND.each), less: found.filter(f => f.gap < 0).slice(0, AROUND.each) }
+  return { days, compared, rows: Object.assign(rows, { things: table.things, covered: table.covered, genres: table.genres, names: table.names }), more: found.filter(f => f.gap > 0).slice(0, AROUND.each), less: found.filter(f => f.gap < 0).slice(0, AROUND.each) }
 }

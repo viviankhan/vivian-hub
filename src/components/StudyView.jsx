@@ -19,7 +19,7 @@
 // (the `study` blob), so the score is the same on every device.
 // ─────────────────────────────────────────────────────────────
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { dbGet, dbSet } from '../lib/storage.js'
+import { dbGet, dbMergeSet, dbSet } from '../lib/storage.js'
 import { dayRecords, findings, locked, predict, score, dayKey, questions, howItWent, madeLate } from '../lib/study.js'
 import { workOffSkips } from '../lib/timeOff.js'
 import { answer } from '../lib/ask.js'
@@ -27,12 +27,14 @@ import { LittleGlobe } from './TravelMap.jsx'
 import { placeAnswer } from '../lib/placeAnswer.js'
 import { buildIndex } from '../lib/searchIndex.js'
 import { gatherRecallData } from '../lib/recallData.js'
-import { getThoughts, getTimeLogs, getNotes } from '../lib/storage.js'
+import { getThoughts, getTimeLogs, getNotes, getTrackerEntries, getTrackerFolders } from '../lib/storage.js'
 import { listPapers, papersAvailable } from '../lib/papers.js'
 import { getSavedPlaces } from '../lib/places.js'
 import { emotionMeta } from '../lib/wellness.js'
 import { useMissing, MISSING_TITLE, MISSING_LINE } from '../lib/useCoverage.js'
 import { linksFrom } from '../lib/moodLinks.js'
+import { dayStory, filler } from '../lib/filled.js'
+import { makeDayReflection } from '../lib/dayRecall.js'
 import { getJournal } from '../lib/lifelog.js'
 import { study } from '../lib/scientist.js'
 import StudyPortrait, { PortraitLead, Recent, theoriesOf, Marks, Fold } from './StudyPortrait.jsx'
@@ -42,7 +44,7 @@ import { areaFacts, firstThing } from '../lib/areaFacts.js'
 import { organism, resting } from '../lib/organism.js'
 import { Guesses } from './InsightPictures.jsx'
 import { around } from '../lib/around.js'
-import { bodyScene, dayRows, goalScene, guessRows, moodScene } from '../lib/scene.js'
+import { bodyScene, goalScene, guessRows, moodScene } from '../lib/scene.js'
 import { putAway } from '../lib/scientist.js'
 import YouCard from './YouCard.jsx'
 import Journal from './Journal.jsx'
@@ -55,7 +57,7 @@ const DAY = 86400000
 const PLACE_ASKS = ['Which routes do I drive most?', 'Where do I spend the most time?', 'Where is my mood best?', 'Where do I feel worst physically?']
 const shift = (key, n) => dayKey(new Date(key + 'T12:00:00').getTime() + n * DAY)
 const nice = (key) => new Date(key + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
-const LEVEL = { 1: 'The rhythm of your days', 2: 'How your days differ', 3: 'What tends to follow', 4: 'What shows up alongside your mood' }
+const LEVEL = { 1: 'The rhythm of your days', 2: 'How your days differ' }
 
 export default function StudyView({ sessions = [], checkins = [], placeStops = [], mapStops = placeStops, travelIn = null, recurringTasks = [], webRows = [], episodes = [], effects = [], plays = [], genres = {}, songFeels = [], feelChoices = [], entries = [], areas = {}, nights = [], goalTime = null, start = null, onOpened, time = null }) {
   const today = dayKey(Date.now())
@@ -91,8 +93,8 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
   useEffect(() => {
     let alive = true
     const safe = (p, fb) => Promise.resolve().then(p).catch(() => fb)
-    Promise.all([safe(gatherRecallData, {}), safe(getThoughts, []), safe(getTimeLogs, []), safe(getNotes, ''), safe(() => (papersAvailable ? listPapers() : []), [])])
-      .then(([life, thoughts, timeLogs, notes, papers]) => { if (alive) setRecall({ data: life || {}, thoughts: Array.isArray(thoughts) ? thoughts : [] }); if (alive) setLogged(Array.isArray(timeLogs) ? timeLogs : []); if (alive) setIndex(buildIndex({ ...life, thoughts, timeLogs, notes, papers: Array.isArray(papers) ? papers : [], places: (() => { try { return getSavedPlaces() } catch { return [] } })(), emotionName: (id) => emotionMeta(id)?.name || '' })) })
+    Promise.all([safe(gatherRecallData, {}), safe(getThoughts, []), safe(getTimeLogs, []), safe(getNotes, ''), safe(() => (papersAvailable ? listPapers() : []), []), safe(getTrackerEntries, []), safe(getTrackerFolders, []), safe(() => Promise.all(Array.from({ length: 120 }, (_, i) => dbGet('wellness_day_recall_' + shift(today, -i)))), [])])
+      .then(([life, thoughts, timeLogs, notes, papers, records, folders, remembered]) => { if (alive) setRecall({ data: life || {}, thoughts: Array.isArray(thoughts) ? thoughts : [], records, folders, remembered: remembered.flat().filter(Boolean) }); if (alive) setLogged(Array.isArray(timeLogs) ? timeLogs : []); if (alive) setIndex(buildIndex({ ...life, thoughts, timeLogs, notes, papers: Array.isArray(papers) ? papers : [], places: (() => { try { return getSavedPlaces() } catch { return [] } })(), emotionName: (id) => emotionMeta(id)?.name || '' })) })
     return () => { alive = false }
   }, [])
   const [q, setQ] = useState('')
@@ -123,15 +125,23 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
     if (changed || !blob.since) { saved.current = true; save({ ...latest.current, since: blob.since || today, predictions: preds }) }
   }, [blob, records, whole])   // eslint-disable-line react-hooks/exhaustive-deps
 
+  // How a past day was, said afterwards: here, or in Look back on that day.
+  const recalled = useMemo(() => { const out = {}; for (const r of recall?.remembered || []) for (const k of ['mood', 'energy']) if (r?.[k] != null) (out[r.date] ||= {})[k] = r[k]; return out }, [recall])
+  const sayDay = async (date, k, v) => {
+    const entry = makeDayReflection(date, { [k]: v }, { id: `rcl-${k}-${date}` }), key = 'wellness_day_recall_' + date; if (!entry) return
+    try { const had = await dbGet(key), was = Array.isArray(had) ? had : []; await dbMergeSet(key, [...was.filter(r => r.id !== entry.id), entry], was); setRecall(r => r && { ...r, remembered: [...r.remembered.filter(x => x.id !== entry.id), entry] }) }
+    catch (e) { console.warn('That day could not be saved', e) }
+  }
+
   // The scientist reads everything once it is all loaded. Its theories are kept
   // in the account, so each is tested on the same terms on every device.
   const portrait = useMemo(() => {
     if (!blob || !recall || !whole) return null
     const work = (recurringTasks || []).find(t => t.block && t.location?.name)?.location?.name || ''
     try {
-      return study({ today, now: Date.now(), sessions, checkins, journal, episodes, effects, entries, plays, genres, placeStops, workName: work, timeLogs: logged, thoughts: recall.thoughts, data: recall.data }, { ledger: blob.theories || {}, feedback: blob.feedback || {}, told: blob.told || {} })
+      return study({ today, now: Date.now(), sessions, checkins, journal, episodes, effects, entries, plays, genres, placeStops, workName: work, timeLogs: logged, thoughts: recall.thoughts, data: recall.data, songFeels, goals: goalTime?.goals || [], remembered: recall.remembered, records: recall.records, folders: recall.folders, recalled }, { ledger: blob.theories || {}, feedback: blob.feedback || {}, told: blob.told || {} })
     } catch (e) { console.error('The portrait could not be worked out', e); return null }
-  }, [blob, recall, today, sessions, checkins, journal, episodes, effects, entries, plays, genres, placeStops, recurringTasks, logged, whole])
+  }, [blob, recall, today, sessions, checkins, journal, episodes, effects, entries, plays, genres, placeStops, recurringTasks, logged, songFeels, goalTime, whole])
   useEffect(() => {
     if (portrait?.ledgerChanged && latest.current) save({ ...latest.current, since: latest.current.since || today, theories: portrait.ledger })
   }, [portrait])   // eslint-disable-line react-hooks/exhaustive-deps
@@ -141,7 +151,9 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
   const facts = useMemo(() => areaFacts({ portrait, today, sessions, nights, plays, entries, effects, episodes, stops: mapStops, links, goalTime, feedback: feed || {} }), [portrait, today, sessions, nights, plays, entries, effects, episodes, mapStops, links, goalTime, feed])
   // The pictures, and a row of days for Mind and Body. Nothing is drawn from a history still loading, or cut off.
   const scene = useMemo(() => (!portrait ? { mind: moodScene([], today), body: bodyScene({ today }), goals: [] } : { mind: moodScene(checkins, today), body: bodyScene({ checkins, episodeDays: portrait?.strata.rows || [], effects, today }), goals: goalScene(goalTime?.progress) }), [checkins, portrait, effects, goalTime, today])
-  const rows = useMemo(() => dayRows({ table: portrait?.table || [], plays: portrait ? plays : [], symptoms: portrait ? portrait.strata.rows.map(r => ({ ...r, ...(({ icon, color }) => ({ icon, color }))((effects || []).find(f => f.id === r.id) || {}) })) : [], today }), [portrait, plays, effects, today])
+  // Days you didn't log, worked out from the rest, and what was recorded on a day.
+  const fill = useMemo(() => (portrait ? filler({ table: portrait.table, texts: portrait.texts, today }) : null), [portrait, today])
+  const storyOf = (date) => dayStory(date, { table: portrait?.table, texts: portrait?.texts, entries, episodes, effects })
   // What tends to come with a picture you tap. Worked out only when you do.
   const aroundIt = useCallback((what) => around(what, { table: portrait?.table || [], checkins, episodes, effects, theories: portrait?.theories || [], feedback: feed || {}, today }), [portrait, checkins, episodes, effects, feed, today])
   // Where you are: the front, then each page opened from it. Back goes to the
@@ -189,8 +201,6 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
     const rec = records.find(r => r.date === k)
     return { date: k, rec, items: preds[k].map(p => ({ ...p, hit: k < today || true ? score(p, rec) : null, late: madeLate(p) })) }
   })
-  const judged = past.filter(d => d.date < today).flatMap(d => d.items).filter(p => p.hit !== null)
-  const hits = judged.filter(p => p.hit).length, missed = past.filter(d => d.date < today).flatMap(d => d.items).filter(p => !p.late).length - judged.length
   const since = blob.since || today
 
   const table = portrait?.table || [], T = theoriesOf(portrait, fb), lead = portrait?.lead, weekAgo = shift(today, -7)
@@ -206,8 +216,8 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
   const cutOff = loaded === 'yes', stillLoading = !recall || loaded === 'reading' ? 'One moment…' : 'Nothing could be worked out just now.'
   const waiting = cutOff ? `${MISSING_TITLE} ${MISSING_LINE}` : portrait ? null : stillLoading   // what a blob’s page says instead of a count
   const shape = org || resting(), first = cutOff ? { kind: 'none', cutOff, title: MISSING_TITLE, note: MISSING_LINE } : firstThing({ portrait, facts, org }), area = shape.areas.find(a => 'area-' + a.id === at), part = all.find(p => p.id === at)
-  const lastDays = (k) => Array.from({ length: 14 }, (_, i) => { const date = shift(today, i - 13), v = table.find(r => r.date === date)?.[k]; return { date, v: Number.isFinite(v) ? v : null } })
-  const ctx = { fb, mark, table, weekAgo, scene, rows, effects, around: aroundIt, days: { mind: lastDays('mood'), body: lastDays('energy') } }, toggle = (id) => setMore(m => { const n = new Set(m); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const lastDays = (k) => Array.from({ length: 14 }, (_, i) => { const date = shift(today, i - 13), v = table.find(r => r.date === date)?.[k]; return { date, v: Number.isFinite(v) ? v : null, fill: Number.isFinite(v) ? null : fill?.(date, k) || null } })
+  const ctx = { story: storyOf, onJournal: () => setJournalOpen(true), say: { mind: (d, v) => sayDay(d, 'mood', v), body: (d, v) => sayDay(d, 'energy', v) }, fb, mark, table, weekAgo, scene, effects, today, texts: portrait?.texts, chains: (portrait?.chains || []).filter(c => !c.steps.some(t => putAway(feed || {}, t.id))), others: (portrait?.others || []).filter(t => !putAway(feed || {}, t.id)), around: aroundIt, days: { mind: lastDays('mood'), body: lastDays('energy') } }, toggle = (id) => setMore(m => { const n = new Set(m); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const partsOf = (id) => [...(areas[id] || []), ...(id === 'mind' ? [all[0]] : [])]
   const NAMES = { front: 'Insights', links: 'Synthesize', ...Object.fromEntries(shape.areas.map(a => ['area-' + a.id, a.name])), ...Object.fromEntries(all.map(p => [p.id, p.title])) }
   const known = trail.length > 1 && NAMES[trail.at(-2).id]
@@ -254,7 +264,7 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
         {at === 'front' && <>
           {travelIn && areas.places && <LittleGlobe regions={travelIn().regions} onOpen={() => go('places')} />}
           {first?.kind !== 'fact' && <First first={first} loading={stillLoading} onOpen={() => go(first.kind === 'lead' ? 'first' : 'area-' + first.area)} />}
-          <BlobField org={shape} waiting={!!waiting} scene={scene} goalsKnown={goalTime?.known} onArea={id => go('area-' + id)} onLinks={() => go('links')} fitKey={first?.title} corner={travelIn && areas.places && first?.kind === 'fact' ? 52 : 0} />
+          <BlobField org={shape} waiting={!!waiting} scene={scene} goalsKnown={goalTime?.known} onArea={id => go('area-' + id)} onLinks={() => go('links')} fitKey={first?.title} />
           {!waiting && <Guesses rows={guessRows({ predictions: preds[tomorrow] || [], records, past, today })} />}
         </>}
         {at === 'first' && <PortraitLead s={portrait} ready={!!recall && loaded !== 'reading'} cutOff={cutOff} since={since} recorded={records.length} fb={fb} mark={mark} table={table}
@@ -294,14 +304,8 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
       <section className="study-sec">
         <h3>Other things I’ve noticed</h3>
         {F.length === 0 && <p className="study-thin">I’ll get a clearer picture as you go about your days.</p>}
-        {[1, 2, 3, 4].map(lv => {
+        {[1, 2].map(lv => {   /* what goes with what is under Synthesize, and only there */
           const rows = F.filter(f => f.level === lv)
-          if (!rows.length && lv === 4 && F.length) return (
-            <div key={lv} className="study-level">
-              <div className="study-level-name">{LEVEL[lv]}</div>
-              <p className="study-thin" data-testid="study-links-thin">Nothing stands out just yet.</p>
-            </div>
-          )
           if (!rows.length) return null
           return (
             <div key={lv} className="study-level">
@@ -320,21 +324,6 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
             </div>
           )
         })}
-      </section>
-
-      <section className="study-sec">
-        <h3>How my guesses have held up</h3>
-        {judged.length === 0
-          ? <p className="study-thin">Nothing to compare just yet.</p>
-          : <div className="study-score" data-testid="study-score">So far, <b>{hits} of {judged.length}</b> guesses landed in the range I gave you ({Math.round((hits / judged.length) * 100)}%).{missed > 0 ? ` There wasn’t enough recorded to check ${missed} other${missed === 1 ? '' : 's'}.` : ''}</div>}
-        {past.filter(d => d.date < today).slice(0, 5).map(d => (
-          <div key={d.date} className="study-day">
-            <div className="study-level-name">{nice(d.date)}</div>
-            {d.items.map(p => (
-              <div key={p.id} className="study-row"><span>{howItWent(p, d.rec)} <b>{p.hit === true ? 'In range' : p.hit === false ? 'Outside the range' : p.late ? 'Not a prior guess' : 'Couldn’t check'}</b></span></div>
-            ))}
-          </div>
-        ))}
       </section>
 
       {Object.keys(answers).length > 0 && (

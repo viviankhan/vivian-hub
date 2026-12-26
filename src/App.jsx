@@ -84,6 +84,7 @@ import { refreshCalendar, loadCachedCalendar, clearCachedCalendar, eventsToSpans
 import { importedKey } from './lib/importedTasks.js'
 import { applyCalendarChange, rememberRemoved, forgetRemoved, pruneRemoved, canPutBack, asSubscription } from './lib/calendarList.js'
 import { pastValues } from './lib/versions.js'
+import { eventsFor, useFollowUp } from './components/FollowUp.jsx'
 import ThoughtsBoard from './components/ThoughtsBoard.jsx'
 import Papers from './components/Papers.jsx'
 import McatReport from './components/McatReport.jsx'
@@ -1614,8 +1615,7 @@ export default function App() {
     const dayNotes = lifelogSnapshot().dayNotes || {}
     return reviewLocatedTasks(tasks.filter(t => !isMedSync(t.id) && !dayNotes[noteKey(t.date, t.id)]?.notDone), locEvidence, { now: medNow, decided: k => k in inbox.decided })
   }, [loading, placeEventsRead, locatedTasksOn, locEvidence, medNow, inbox, lifelogVer])   // eslint-disable-line react-hooks/exhaustive-deps
-  const [askSnooze, setAskSnooze] = useState({})
-  const pendingAsks = locReview.filter(t => t.action === 'ask' && !(askSnooze[t.key] > medNow))
+  const pendingAsks = locReview.filter(t => t.action === 'ask')
   const todayLined = useMemo(() => lineUp(locatedTasksOn(dayKey(medNow)), locEvidence, medNow), [locatedTasksOn, locEvidence, medNow])
   const [rideVer, setRideVer] = useState(0)
   useEffect(() => { const h = () => setRideVer(v => v + 1); window.addEventListener(RIDE_EVENT, h); return () => window.removeEventListener(RIDE_EVENT, h) }, [])
@@ -3132,8 +3132,8 @@ export default function App() {
     emotionPrefs: wlEmotions, timeLogs, addTimeLog: addTimeLog,
     // "It did happen": tick it, the same as tapping its circle on the timeline.
     markDone: (t) => syncToggle(t.id, t.title, t.cat, t.kind === 'commitment' ? null : t.date, true),
-    // "It didn't happen": record that, and leave the task on its day.
-    markDidnt: (t) => didntHappenRef.current?.(t),
+    // Missed or canceled: record that, and leave the task on its day.
+    markDidnt: (t, canceled) => didntHappenRef.current?.(t, canceled),
     // Already asked about by where your phone was (didYouDoOffer), so not asked twice.
     askedElsewhere: placeAskKeys,
     // "An easier day?": move a plan to the inbox for later (moveToInbox is set up further down).
@@ -3449,17 +3449,16 @@ export default function App() {
     decide(t.key, 'done').catch(() => {})
   }, [syncToggle])
   const didNotDo = useCallback((t) => { moveToInbox(t, 'said-no').catch(() => {}) }, [moveToInbox])
-  // "It didn't happen": the day keeps the task, marked "Didn't happen"
+  // Missed or canceled: the day keeps the task, marked so
   // (lib/notDone.js), and nothing goes to the inbox.
-  const didntHappen = useCallback(async (t) => {
+  const didntHappen = useCallback(async (t, canceled = false) => {
     try {
-      await setDayNote(t.date, t.id, { notDone: true, didntHappen: true }, { title: t.title, time: t.time || '', durationMins: Number.isFinite(t.endMs) ? Math.round((t.endMs - t.startMs) / 60000) : null })
-      pushUndo(`${t.title} didn’t happen.`, () => setDayNote(t.date, t.id, { notDone: false, didntHappen: false }).catch(reportSaveError), { sentence: true })
+      await setDayNote(t.date, t.id, { notDone: true, didntHappen: canceled }, { title: t.title, time: t.time || '', durationMins: Number.isFinite(t.endMs) ? Math.round((t.endMs - t.startMs) / 60000) : null })
+      pushUndo(canceled ? `Canceled ${t.title}.` : `${t.title} is marked as missed.`, () => setDayNote(t.date, t.id, { notDone: false, didntHappen: false }).catch(reportSaveError), { sentence: true })
     } catch (e) { reportSaveError(e); throw e }
   }, [pushUndo])
   didntHappenRef.current = didntHappen
-  const didntDo = useCallback((t) => { didntHappen(t).then(() => decide(t.key, 'not-done')).catch(() => {}) }, [didntHappen])
-  const askLater = useCallback((t) => setAskSnooze(prev => ({ ...prev, [t.key]: Date.now() + 60 * 60000 })), [])
+  const didntDo = useCallback((t, canceled) => { didntHappen(t, canceled).then(() => decide(t.key, 'not-done')).catch(() => {}) }, [didntHappen])
   const inboxToday = useCallback((i) => {
     const today = dayKey(Date.now())
     if (i.kind === 'commitment') updateCommitment(i.taskId, { date: today, time: null })
@@ -3479,8 +3478,10 @@ export default function App() {
   const inboxRemove = useCallback((i) => { removeFromInbox(i.id).catch(() => {}) }, [])
   // What the rest of Bloom would say above today's timeline. Today puts these
   // in order with its own and shows one (lib/oneLine.js).
-  const quietOffers = [...(mindWatch.offers || []),
-    didYouDoOffer(pendingAsks, { onYes: didDo, onDidnt: didntDo, onNo: didNotDo, onLater: askLater }),
+  const bigDays = useMemo(() => eventsFor(commitments, externalSpans), [commitments, externalSpans])
+  const howItWent = useFollowUp({ planOf: (d) => scheduledOn(d).filter(t => Number.isFinite(t.startMs)).map(t => ({ s: t.startMs, e: t.endMs, done: t.done, block: t.block })), events: bigDays, checkins: wlCheckins, episodes: wlEpisodes, now: medNow, pushUndo })
+  const quietOffers = [...(mindWatch.offers || []), howItWent,
+    didYouDoOffer(pendingAsks, { onYes: didDo, onDidnt: didntDo, onNo: didNotDo }),
     inboxOffer(inbox.items, { onToday: inboxToday, onDone: inboxDone, onRemove: inboxRemove })].filter(Boolean)
   // ── Inbox tasks (no date, not done) ──────────────────────────
   // Published to a small shared store so the add sheet's "Inbox tasks" bubble

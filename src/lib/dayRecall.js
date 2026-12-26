@@ -40,11 +40,11 @@ export function recallCues(day, { sessions = [], plays = [], stops = [], log = [
 
 export function makeDayReflection(day, draft, { id, now = Date.now() } = {}) {
   const note = clean(draft?.note)
-  const mood = rating(draft?.mood), health = rating(draft?.health)
-  if (!DAY.test(day) || !id || (!note && mood == null && health == null)) return null
+  const mood = rating(draft?.mood), health = rating(draft?.health), energy = rating(draft?.energy)
+  if (!DAY.test(day) || !id || (!note && mood == null && health == null && energy == null)) return null
   const approximateTime = CLOCK.test(draft?.approximateTime) ? draft.approximateTime : null
   return {
-    id, date: day, recordedAt: new Date(now).toISOString(), note, mood, health,
+    id, date: day, recordedAt: new Date(now).toISOString(), note, mood, health, ...(energy != null ? { energy } : {}),
     timePrecision: approximateTime ? 'approximate' : 'unknown',
     ...(approximateTime ? { approximateTime } : {}),
   }

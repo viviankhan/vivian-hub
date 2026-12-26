@@ -48,7 +48,7 @@ export async function openAsk(page) {
 }
 // The first thing under Synthesize, opened: where a pattern still being checked is.
 export async function openLink(page) {
-  const row = (await openArea(page, 'synth')).getByTestId('portrait-theory').first()
-  if (await row.locator('.lv-say').getAttribute('aria-expanded') !== 'true') await row.locator('.lv-say').click()
+  const page_ = await openArea(page, 'synth'), row = page_.getByTestId('pattern-card').first(), joined = page_.getByTestId('chain-pic').first(), one = await joined.count() ? joined : row.locator('.lv-say').first()
+  if (await one.getAttribute('aria-expanded') !== 'true') await one.click()
   return row
 }

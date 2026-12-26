@@ -73,15 +73,15 @@ const saved = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('vivian_st
 
 const page = await start(390, 844)
 const front = await page.getByTestId('study').innerText(), lead = await openLink(page)
-ok('a pattern still being checked is under Synthesize, and what leads is something recorded', !/tends to|still seeing/i.test(front) && await lead.count() === 1 && /Your mood tends to be better on days you log exercise\./.test(await lead.innerText()) && /On days you logged exercise, you rated your mood great on \d+ days, compared with okay on \d+ other comparable days\./.test(await lead.innerText()), await lead.innerText())
+ok('a pattern still being checked is under Synthesize, and what leads is something recorded', !/tends to|still seeing/i.test(front) && await lead.count() === 1 && /Your mood tends to be better on days you do “Climbing”\./.test(await lead.innerText()) && /On days you did “Climbing”, you rated your mood great on \d+ days, compared with okay on \d+ other comparable days\./.test(await lead.innerText()), await lead.innerText())
 ok('no lab talk (Vivian, Dec 25)', !/pattern being checked|causes the other|study began/i.test(await lead.evaluate(e => { const c = e.cloneNode(true); c.querySelectorAll('details').forEach(d => d.remove()); return c.textContent })))
 ok('no question box until you open it, then one', await page.locator('.in-wrap input:visible').count() === 0 && (await openAsk(page), await page.locator('.in-wrap input:visible').count() === 1) && await page.getByTestId('study-ask-input').evaluate(e => e === document.activeElement))
 await page.getByTestId('lv-search').click()
 await shot(page, 'you-390-top', false)
-const first = await saved(page), leadId = Object.values(first.theories || {}).find(t => t.driver === 'moved' && t.outcome === 'mood')?.id
+const first = await saved(page), leadId = Object.values(first.theories || {}).find(t => t.driver === 'task:Climbing' && t.outcome === 'mood')?.id
 ok('the pattern is kept, with predictions beside it', first.theories?.[leadId]?.foundOn === '2026-12-19' && !!first.predictions, JSON.stringify(first).slice(0, 300))
 await openLink(page); const ev = await lead.innerText()
-ok('its evidence opens to dates, counts, timing, exceptions, alternatives, source and check', /When I first noticed this\s+Dec 19, from the days up to then/.test(ev) && /Still to check/.test(ev) && /\d+ of \d+ days, Nov/.test(ev) && /I don’t know whether one caused the other/.test(ev) && /Nov \d+.*Dec \d+/.test(ev) && /didn’t fit/i.test(ev) && /What else was going on/i.test(ev) && /logged by you/i.test(ev) && /4 newer days with it and 4 without/.test(ev), ev)
+ok('its evidence opens to dates, counts, timing, exceptions, alternatives, source and check', /When I first noticed this\s+Dec 19, from the days up to then/.test(ev) && /Still to check/.test(ev) && /\d+ of \d+ days, Nov/.test(ev) && /I don’t know whether one caused the other/.test(ev) && /Nov \d+.*Dec \d+/.test(ev) && /didn’t fit/i.test(ev) && /What else was going on/i.test(ev) && /tasks you finished or logged/i.test(ev) && /4 newer days with it and 4 without/.test(ev), ev)
 await openView(page, 'recent')
 const drawn = await page.getByTestId('you-waves').evaluate(e => ({ pts: e.querySelectorAll('.mood circle').length, parts: e.querySelectorAll('.mood path').length }))
 ok('the wave has one point for each logged mood and breaks at missing days', drawn.pts === 24 && drawn.parts === 3, JSON.stringify(drawn))
@@ -99,13 +99,13 @@ await said.getByRole('button', { name: 'Hide this' }).first().click(); await pag
 ok('“Hide this” hides a line', await page.getByTestId('portrait-said').count() === 0)
 await openLink(page); await lead.getByRole('button', { name: 'This is wrong' }).click(); await page.waitForTimeout(400)
 const links = page.getByTestId('ins-links')
-ok('“This is wrong” takes it away', !/mood tends to be better on days you log exercise/.test(await links.innerText()), await links.innerText())
+ok('“This is wrong” takes it away', !/mood tends to be better on days you do “Climbing”/.test(await links.innerText()), await links.innerText())
 await openYou(page); await openArea(page, 'synth')
 const after = await saved(page)
 ok('patterns are unchanged by a mark and a reload; the marks are kept', JSON.stringify(after.theories) === JSON.stringify(first.theories) && Object.values(after.feedback || {}).filter(v => v === 'no' || v === 'hide').length === 2, JSON.stringify(after.feedback))
-ok('still hidden after the reload', !/mood tends to be better on days you log exercise/.test(await links.innerText()))
+ok('still hidden after the reload', !/mood tends to be better on days you do “Climbing”/.test(await links.innerText()))
 await openView(page, 'study'); const hidden = await open(page, 'portrait-hidden')
-ok('hidden things are listed', /mood tends to be better on days you log exercise/i.test(await hidden.innerText()) && /I want more freedom/.test(await hidden.innerText()))
+ok('hidden things are listed', /mood tends to be better on days you do “Climbing”/i.test(await hidden.innerText()) && /I want more freedom/.test(await hidden.innerText()))
 await hidden.getByRole('button', { name: 'Put back' }).first().click(); await page.waitForTimeout(400); await openLink(page)
 ok('and can be put back', /you rated your mood great/.test(await lead.innerText()))
 // One box answers both kinds of question.
@@ -160,7 +160,7 @@ await Promise.all([[320, 640], [390, 844], [430, 932]].map(async ([w, h]) => {
     ok(`${w}px, ${name} lead: right title, and all of it is on the first screen (${gap}px to spare)`, title.test(t) && gap >= 0, t)
     await shot(p, `lead-${w}-${name}`, false); const l = await openFirst(p)
     if (/held|legacy/.test(name)) ok(`${w}px, ${name} lead: opened, it says it keeps showing up`, /This keeps showing up/.test(await l.innerText()))
-    if (name === 'change') { ok(`${w}px: what changed is said alone, and the pattern about it still being checked is only under Synthesize`, !/tends to|still seeing/i.test(t + await l.innerText()) && /Checking new days/.test(await (await openArea(p, 'synth')).innerText()), await l.innerText().catch(() => '')); await p.context().close(); continue }
+    if (name === 'change') { ok(`${w}px: what changed is said alone, and the pattern about it still being checked is only under Synthesize`, !/tends to|still seeing/i.test(t + await l.innerText()) && /Still checking/.test(await (await openArea(p, 'synth')).innerText()), await l.innerText().catch(() => '')); await p.context().close(); continue }
     await l.getByText('See the days', { exact: true }).click()
     const cut = await l.locator('.you-say').evaluate(e => e.scrollHeight > e.clientHeight + 1), e = await l.innerText()
     ok(`${w}px, ${name} lead: opening Evidence shows the whole sentence`, !cut)

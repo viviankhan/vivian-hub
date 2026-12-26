@@ -23,6 +23,14 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'The colors in the layers sidebar melt into each other',
+    changes: [
+      'Your moods fade in, blend from one into the next, and fade out. Two logged close together no longer meet at a hard line.',
+      'The night sky fades in as you fall asleep and out where you woke, instead of stopping at an edge.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'A bigger, easier map in Insights, with directions',
     changes: [
       'The map in Insights, Places fills more of the screen. Move it with one finger, pinch to zoom, or tap twice to go in and tap with two fingers to go out. You can also tap twice, hold, and slide down or up. It no longer goes blank while it zooms.',
@@ -121,6 +129,22 @@ const EDIT_LOG = [
     summary: '"Now" and the blob sit at the right time when only time blocks are left in the day',
     changes: [
       'On Mind and Body in Insights, tap a mood, a feeling, a symptom, your energy or how your body felt to see what tends to come with it, that day or the previous day. Bigger means a stronger association, and a faded one is less certain. Tap one to read it and how many days it’s from, or to say it’s wrong. Tap the middle to go back.',
+      'When something with a score is over, like an exam, Bloom can ask two things on the one line on Today: what score you got, and when you found out, if you know. From that, Insights looks at the week before it, the wait to hear and the week after you found out, next to everything else you recorded. For an interview, a talk or anything you wrote about beforehand, it asks how it went.',
+      'The rows of circles under Mind and Body are gone. Tap a day instead, and it tells you who you were with, what you did, how much you were on your phone if it was unusual, and what you wrote.',
+      'A day you didn’t log is filled in when Bloom has enough to go on: what you wrote about it, that day or in the next few, or days that looked like it together with the days around it. It’s faded with a dashed edge, tapping it shows why, and one tap sets it right. Your answer counts as logged. Bloom’s own guess isn’t used to find patterns.',
+      'A task that didn’t get done has the same two words everywhere: Missed task, or Cancel task. They’re in the task’s ⋯ menu, when Bloom asks if you did something, and on the day, where it says Missed or Canceled. A canceled one doesn’t count as a miss.',
+      'There’s no schedule for those questions. Bloom asks when there’s an opening, like when you’ve just checked in or written something, you bring it up again, or you’re free, and not in the middle of something or just after a rough mood. If you already wrote the answer somewhere, it won’t ask.',
+      'Some copies are gone. What goes together is only under Synthesize, how the predictions went is only on the front of Insights, and a link that’s part of a joined-up one isn’t shown a second time under it.',
+      'What you do counts as much as how you feel: Insights also looks at what comes before the tasks you do often, like doing less climbing the day after a lower mood.',
+      'On Insights, Mind, Body and Goals are living shapes now, each growing around what’s in it, with no titles. Your moods run from rough to great with your feelings in their own patch, and your symptoms are in theirs under your energy and body.',
+      'Synthesize compares the things that matter: your own tasks by name, what you wrote about, who came up, the places you were, and progress on each of your goals. It also looks at what goes with 3 days or more without progress on one. “Journal” and “more done” are gone, because they never said what about.',
+      'Everything you write counts: your journal, your thoughts board, notes with a mood or a symptom, notes on tasks and medications, notes under one-time tasks, notes on songs, “What do you want to remember?” and text in Records. Bloom finds the subjects on your device, with no AI. One has to come up on at least five days first.',
+      'Synthesize starts with links that join up, one thing leading into the next, like something you wrote about, a lower mood the next day, and less energy after that. Bloom checks each step and that the two ends go together too.',
+      'A link counts for more when it keeps coming back. Open one to see the past year a month at a time, and the days around it, from the day before to three days after. Weaker links are kept too, under More.',
+      'Every shape is filled with the colors of what’s inside it, running into each other. Synthesize is one of them too, made of the colors of the three it joins, in place of the dark circle.',
+      'The strongest links are biggest, and ones about the same area sit side by side. Open one for your own words from those days, and Why, maybe: something else that was often there on the same days, or that it was already that way beforehand. It’s a possible reason, never proof.',
+      'A goal with nothing this week says when you last logged progress on it.',
+      'The line with Noticed, Checking new days and Held up is gone.',
       'Insights is pictures now. The mood you logged most this week is the biggest cloud on the page, with your other moods and feelings around it, bigger the more you logged them. Your energy is a battery and how your body felt is a heart, each filled to its level, with a small mark where yours usually is. Symptoms and goals use their own icons, bigger with more days or more time.',
       'Under them is what Bloom expects tomorrow, drawn: the days you recorded, the range it leads to, and a dot for each earlier prediction, filled if the day was within its range. Tap one to read it.',
       'Mind and Body show the last two weeks, a cloud or a battery for each day. Under that is a row for each other thing Bloom has from you: symptoms, quiet nights, exercise, meals, phone, video, songs, people and your journal, with bigger dots for more. Goals has learning, creative things, helping and work under More. Tap a row to open all of it; your journal opens right there. Under Synthesize each pattern is drawn with the days with it beside the days without, and how far along it is: noticed, being checked on new days, or held up.',
