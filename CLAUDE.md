@@ -39,6 +39,16 @@ Claude's reading of that, for anything Bloom says to her: say what was recorded,
 how to feel, don't grant permission, don't claim more than the app knows. Wording the person reads goes past ChatGPT
 in the thread before it is treated as settled.
 
+## Colours
+
+Vivian (2026-12-26): "every time i say theme colors I mean it should change w theme btw- and match light or dark mode", and
+of the default colours of apps and songs, "Gradients of the theme colors but yeah not all the same color".
+
+- Use the theme's variables (`--teal`, `--forest`, and mixes of them), never a fixed colour or plain white for a surface.
+  For a shade per name there is `themeShade` in `src/lib/usage.js`.
+- Bloom has no dark mode yet. Offered a dark sidebar, Vivian said (2026-12-26): "forget dark version, for now. That's a
+  later thing." So build for light, from the variables, so that dark can come later in one place.
+
 ## How Bloom should think
 
 Vivian (2026-12-24), said "for all my requests":

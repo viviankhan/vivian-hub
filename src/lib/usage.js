@@ -144,16 +144,16 @@ export function usualMins(byDay, exceptKey = '') {
 export const VIDEO_APP = /crunchyroll|netflix|prime video|youtube|hulu|disney|max\b|twitch|tiktok|plex|vlc|tubi|peacock|paramount/i
 export const isVideoApp = (name) => VIDEO_APP.test(String(name || ''))
 
-// A steady colour for an app's name: video apps in warm reds, the rest spread
-// round the wheel, so the same app is the same colour every day.
-export function appColor(name) {
-  const n = String(name || 'Phone')
+// A steady colour for a name: a shade between the theme's own two colours, so
+// they change with the theme. The same app or song is the same shade every day,
+// and white letters can be read on each.
+const SHADES = [0, 14, 28, 42, 54, 66]
+export function themeShade(name) {
   let h = 0
-  for (let i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) % 360
-  if (isVideoApp(n)) return `hsl(${350 + (h % 30)} 62% 62%)`
-  if (n === 'Phone') return 'hsl(215 12% 62%)'
-  return `hsl(${60 + (h % 260)} 42% 58%)`
+  for (const c of String(name || '')) h = (h * 31 + c.charCodeAt(0)) % 9973
+  return `color-mix(in srgb, var(--teal) ${SHADES[h % SHADES.length]}%, var(--forest))`
 }
+export const appColor = (name) => themeShade(name || 'Phone')
 
 // The sessions that touch one day, cut to it, oldest first:
 //   [{ app, s, e, exact }]   plus dayStart/dayEnd for drawing a 24-hour strip.
