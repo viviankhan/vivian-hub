@@ -88,14 +88,14 @@ function AboutPlace({ p }) {
   )
 }
 
-function Travel({ data, phrase, cut, near }) {
+function Travel({ data, phrase, cut }) {
   const [tab, setTab] = useState('places'), [picked, setPicked] = useState(null), [all, setAll] = useState(false)
   const { places, routes } = data, most = Math.max(1, ...places.map(p => p.mins)), trips = Math.max(1, ...routes.map(r => r.n))
   const show = (id) => { setPicked(id); if (id) { const isPlace = places.some(p => p.id === id); setTab(isPlace ? 'places' : 'routes'); if (isPlace && places.findIndex(p => p.id === id) > 5) setAll(true) } }
   const rows = tab === 'places' ? places : routes, shown = all ? rows : rows.slice(0, 6)
   return (
     <section className="in-card tr-card" data-testid="places-where">
-      <TravelMap data={data} picked={picked} onPick={show} near={near} />
+      <TravelMap data={data} picked={picked} onPick={show} />
       <div className="tr-tabs" role="group" aria-label="What to list">
         {[['places', 'Places'], ['routes', 'Routes']].map(([id, label]) => <button key={id} type="button" aria-pressed={tab === id} data-testid={`tr-${id}`} onClick={() => { setTab(id); setPicked(null); setAll(false) }}>{label}</button>)}
       </div>
@@ -121,7 +121,7 @@ function Travel({ data, phrase, cut, near }) {
   )
 }
 
-export default function PlacesInsights({ data, travel = null, cut = false, near = null, phrase, onSetUp }) {
+export default function PlacesInsights({ data, travel = null, cut = false, phrase, onSetUp }) {
   const [openDay, setOpenDay] = useState(null)
   const { places, byDay } = data
 
@@ -139,7 +139,7 @@ export default function PlacesInsights({ data, travel = null, cut = false, near 
 
   return (
     <>
-      {travel?.places.length > 0 && <Travel data={travel} phrase={phrase} cut={cut} near={near} />}
+      {travel?.places.length > 0 && <Travel data={travel} phrase={phrase} cut={cut} />}
 
       <section className="in-card" data-testid="places-days">
         <div className="in-card-head"><h3 className="serif">Day by day</h3></div>

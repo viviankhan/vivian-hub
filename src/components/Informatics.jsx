@@ -623,12 +623,12 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
       </div>
 </> },
           ],
-          // Not under a blob: the globe on the front of Insights opens it.
+          // Not under a blob: the globe in the corner of Insights opens it.
           places: [
-            { id: 'places', title: 'Places', note: 'A globe of where you’ve been, and your routes', words: 'location map globe home work stops trips routes drive check-ins', render: (near) => <>{dated}
+            { id: 'places', title: 'Places', note: 'A globe of where you’ve been, and your routes', words: 'location map globe home work stops trips routes drive check-ins', render: () => <>{dated}
         {/* Today's places, moved here from the top of the day. */}
         <PlacesDay stops={placeStops} dateKey={new Date().toLocaleDateString('en-CA')} extras={placesExtras} />
-        <PlacesInsights data={placeData} travel={travelIn(tf.from, tf.to)} cut={Date.now() - Date.parse(tf.from + 'T00:00:00') > 29 * 86400000} phrase={inRange} near={near} />
+        <PlacesInsights data={placeData} travel={travelIn(tf.from, tf.to)} cut={Date.now() - Date.parse(tf.from + 'T00:00:00') > 29 * 86400000} phrase={inRange} />
       </> },
           ],
         }

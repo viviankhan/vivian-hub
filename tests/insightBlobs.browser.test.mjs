@@ -107,6 +107,8 @@ const front = (p) => p.evaluate(() => {
   pics.forEach((a, i) => pics.forEach((b, j) => { if (i < j && over(a, b)) meet.push(`${a.id}+${b.id}`) }))
   words.forEach((a, i) => words.forEach((b, j) => { if (i < j && over(a, b, 2)) meet.push(`${a.text}+${b.text}`) }))
   for (const p of pics) { const x = Math.max(p.l, Math.min(p.r, hub.l + 41)), y = Math.max(p.t, Math.min(p.b, hub.t + 41)); if (Math.hypot(x - hub.l - 41, y - hub.t - 41) < 39) meet.push(`${p.id}+Synthesize`) }
+  const world = box(q('[data-testid=lv-places]')); for (const p of [...pics, ...words]) if (over(p, world)) meet.push(`${p.id || p.text}+the globe`)
+  if (!q('[data-testid=lv-places]').contains(document.elementFromPoint(world.l + world.w / 2, world.t + world.h / 2))) meet.push('the globe is covered')
   return { hits, pics, words, meet, bar: q('.bottom-nav').getBoundingClientRect().top, wide: document.documentElement.scrollWidth <= innerWidth, y: scrollY,
     owns: hits.every(h => q(`[data-testid=${h.id}]`).contains(document.elementFromPoint(h.l + h.w * (h.id === 'lv-go-body' ? .3 : h.id === 'lv-go-goals' ? .7 : .5), h.t + h.h * .6))) }
 })

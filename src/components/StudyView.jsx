@@ -23,7 +23,7 @@ import { dbGet, dbSet } from '../lib/storage.js'
 import { dayRecords, findings, locked, predict, score, dayKey, questions, howItWent, madeLate } from '../lib/study.js'
 import { workOffSkips } from '../lib/timeOff.js'
 import { answer } from '../lib/ask.js'
-import { Globe } from './TravelMap.jsx'
+import { LittleGlobe } from './TravelMap.jsx'
 import { placeAnswer } from '../lib/placeAnswer.js'
 import { buildIndex } from '../lib/searchIndex.js'
 import { gatherRecallData } from '../lib/recallData.js'
@@ -154,8 +154,6 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
   const at = trail.at(-1).id, moved = useRef(false), page = useRef(null)
   // The journal is the same sheet Today opens, over this page.
   const go = (id) => { if (id === 'journal') { setJournalOpen(true); return } setSearching(false); if (id === at) return; moved.current = true; const y = window.scrollY; setTrail(t => [...t.slice(0, -1), { ...t.at(-1), y }, { id }]) }
-  const [near, setNear] = useState(null)   // the part of the globe tapped on the front
-  const toPlaces = (region) => { setNear(region ? { lat: region.lat, lng: region.lng } : null); go('places') }
   const back = () => { moved.current = true; setTrail(t => (t.length > 1 ? t.slice(0, -1) : t)) }
   onOpened.current = go
   useEffect(() => {
@@ -213,7 +211,7 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
   const partsOf = (id) => [...(areas[id] || []), ...(id === 'mind' ? [all[0]] : [])]
   const NAMES = { front: 'Insights', links: 'Synthesize', ...Object.fromEntries(shape.areas.map(a => ['area-' + a.id, a.name])), ...Object.fromEntries(all.map(p => [p.id, p.title])) }
   const known = trail.length > 1 && NAMES[trail.at(-2).id]
-  const body = !part ? null : part.id === 'music' && portrait && !portrait.currents?.rows?.length ? <p className="you-quiet">No kind of music kept turning up in the last 28 days.</p> : part.id === 'recent' || part.id === 'music' ? <Recent s={portrait} /> : part.id === 'sleep' ? <SleepWake nights={nights} table={table} since={weekAgo} go={go} /> : part.id === 'study' ? you() : part.render(at === 'places' ? near : null)
+  const body = !part ? null : part.id === 'music' && portrait && !portrait.currents?.rows?.length ? <p className="you-quiet">No kind of music kept turning up in the last 28 days.</p> : part.id === 'recent' || part.id === 'music' ? <Recent s={portrait} /> : part.id === 'sleep' ? <SleepWake nights={nights} table={table} since={weekAgo} go={go} /> : part.id === 'study' ? you() : part.render()
 
   return (
     <div className="study you living" data-testid="study">
@@ -254,12 +252,9 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
 
       {!searching && <div key={at} className="bl-turn" ref={page}>
         {at === 'front' && <>
+          {travelIn && areas.places && <LittleGlobe regions={travelIn().regions} onOpen={() => go('places')} />}
           {first?.kind !== 'fact' && <First first={first} loading={stillLoading} onOpen={() => go(first.kind === 'lead' ? 'first' : 'area-' + first.area)} />}
-          <BlobField org={shape} waiting={!!waiting} scene={scene} goalsKnown={goalTime?.known} onArea={id => go('area-' + id)} onLinks={() => go('links')} fitKey={first?.title} />
-          {travelIn && areas.places && <section className="fr-places" data-testid="front-places">
-            <button type="button" className="fr-places-go" data-testid="lv-places" onClick={() => toPlaces(null)}><b>Places</b><span aria-hidden="true">›</span></button>
-            {travelIn().regions.length > 0 && <Globe regions={travelIn().regions} onOpen={toPlaces} />}
-          </section>}
+          <BlobField org={shape} waiting={!!waiting} scene={scene} goalsKnown={goalTime?.known} onArea={id => go('area-' + id)} onLinks={() => go('links')} fitKey={first?.title} corner={travelIn && areas.places && first?.kind === 'fact' ? 88 : 0} />
           {!waiting && <Guesses rows={guessRows({ predictions: preds[tomorrow] || [], records, past, today })} />}
         </>}
         {at === 'first' && <PortraitLead s={portrait} ready={!!recall && loaded !== 'reading'} cutOff={cutOff} since={since} recorded={records.length} fb={fb} mark={mark} table={table}

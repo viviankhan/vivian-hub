@@ -37,7 +37,7 @@ function useSpace(box, key) {
 }
 
 // Your moods get the most room. Each space is one button to its own page.
-export function BlobField({ org, scene, goalsKnown, waiting, onArea, onLinks, fitKey }) {
+export function BlobField({ org, scene, goalsKnown, waiting, onArea, onLinks, fitKey, corner = 0 }) {
   const box = useRef(null), size = useSpace(box, fitKey)
   const w = size?.w || 0, h = size?.h || 0, top = Math.round(h * .55), low = h - top, side = Math.round(w / 2 - 6)
   const days = (id) => org.areas.find(a => a.id === id)?.recorded
@@ -50,7 +50,7 @@ export function BlobField({ org, scene, goalsKnown, waiting, onArea, onLinks, fi
     </button> }
   return <section className="bl-field" ref={box} data-testid="lv-map" aria-label="Mind, Body and Goals" style={{ minHeight: h || 300 }}>
     {size && <div className="bl-stage" style={{ width: w, height: h }}>
-      {spot('mind', 'Mind', { x: 0, y: 0, w, h: top - 26, head: 0, most: 260, clear: { w: 84, h: 38 } })}
+      {spot('mind', 'Mind', { x: 0, y: 0, w, h: top - 26, head: 0, most: 260, clear: { w: 84, h: 38, corner } })}
       {spot('body', 'Body', { x: 0, y: top + 12, w: side, h: low - 12, head: 34, most: 104, clear: { right: true, w: 38, h: 16 } })}
       {spot('goals', 'Goals', { x: w - side, y: top + 12, w: side, h: low - 12, head: 34, most: 116, clear: { w: 38, h: 16 } })}
       <button type="button" className="bl-hub" data-testid="lv-synth" onClick={onLinks} style={{ left: w / 2 - 41, top: top - 24 }} aria-label="Synthesize: what links Body, Mind and Goals"><span>Synthesize</span></button>

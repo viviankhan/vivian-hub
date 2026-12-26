@@ -1,6 +1,6 @@
 // How the browser tests reach something inside Insights: the way a person does.
 // The front has one thing to read and three blobs; each longer view is behind
-// More on the page of the blob it belongs to; Places opens from the front. Shared by every suite that needs one.
+// More on the page of the blob it belongs to; Places opens from the little globe. Shared by every suite that needs one.
 const AREA = { body: 'body', sleep: 'body', recent: 'mind', state: 'mind', screen: 'mind', music: 'mind', study: 'mind', goals: 'goals', time: 'goals', skills: 'goals', records: 'goals' }
 
 export async function openInsights(page) {
