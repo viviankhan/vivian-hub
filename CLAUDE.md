@@ -193,8 +193,14 @@ opening of Bloom (`morningOpenShifts` in `src/lib/morningFit.js`), and the wake-
 
 Of that place (2026-12-26): "I NEVER SPECIFIED A LOCATION FOR THAT", and "It can suggest but OBVIOUSLY THINGS LIKE STUFF YOU DO WHEN YOU WAKE UP AND FALL
 ASKEEP DONT RLLY CHANGE DEPENDING ON WHERE YOU ARE". Then: "idk why it's need to change
-where events show up". So where she is never moves a task or takes it off a day, whatever the task (`src/lib/locationCheck.js`), and the wake-up and
-bedtime ones are never asked about or offered a place either (`wakeOrBed`).
+where events show up". And, told that Bloom no longer
+goes by where she is: "This is supposed to just make it easier to have a late starting day. Everything is supposed to shift based on where I am, not
+fucking disappear!!!" So being late or somewhere else **shifts** things and never takes them off the day or cuts them: the whole day after the wake-up
+moves with a late opening (`morningOpenShifts`; Work too if she isn't there yet), and what lands on something fixed goes right after it (`stepAround` in
+`src/lib/fixed.js`). The one exception is the evening waiting in Saved tasks while she's still at work, which she asked for on 2026-12-10.
+Anything Bloom does take off has to be seen (2026-12-26): "if they're cut, they need to SHOW WHERE THEY are, something visual that if it's clearly a
+daily thing gets deleted after the days end". That is the faded pills on Today (`offDayStrip` in `Today.jsx`). The wake-up and
+bedtime ones are never asked about or offered a place (`wakeOrBed`).
 
 ## Bedtime and meds
 

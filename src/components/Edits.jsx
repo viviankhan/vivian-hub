@@ -21,6 +21,17 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'A late start moves the day, and nothing disappears',
+    changes: [
+      'When you open Bloom late, everything after Rise and Shine moves later by the same amount, not just the morning. Things with a fixed time stay, and so does bedtime (9 PM on), so Wind down doesn’t land on Sleep.',
+      'It uses where you are. If you aren’t at work yet, Work moves too, and once you get there it goes by when you arrived. If you’re already there, nothing moves.',
+      'If something lands on a fixed time, like a meeting, it goes right after it. Bloom used to take a walk or breakfast off the day for that.',
+      'When Work runs late and your evening tasks wait until you’re home, you can see them on Today as faded pills, and so are ones that don’t fit before bed. Tap one to put it back. Repeating ones clear when the day ends; one-offs stay in Saved tasks.',
+      'Rise and Shine is back on Dec 20 to 23, and Walk Prince on Dec 21 to 23.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Any task can go in any block',
     changes: [
       'Every task on your day can be picked as a component: Clock In, long ones, ones with a person or a place, ones with no time, ones whose time went by, even one that’s in another block.',
@@ -42,9 +53,9 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
-    summary: 'Where you are doesn’t move your tasks',
+    summary: 'Being somewhere else doesn’t take tasks off your day',
     changes: [
-      'Bloom used to take a task off your day and put it in Inbox tasks if your phone was somewhere other than the task’s place. It doesn’t do that anymore, for anything. Your tasks stay where you put them.',
+      'Bloom used to take a task off your day and put it in Inbox tasks if your phone was somewhere other than the task’s place. It doesn’t do that anymore, for anything.',
       'If you weren’t there, its circle just stays empty, and Bloom doesn’t ask about it.',
     ],
   },

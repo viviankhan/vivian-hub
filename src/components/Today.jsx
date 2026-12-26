@@ -14,14 +14,14 @@ import { seriesTasksForAssistant, seriesActionEffect, parseOccTaskId } from '../
 import { Icon, InlineIcon } from './IconPicker.jsx'
 import SavedTasks from './SavedTasks.jsx'
 import { publishInsightExclusions } from '../lib/insightSchedule.js'
-import { useInboxTasks, inboxActions, publishTakenOff, takenOffEntry, takenOffCopyId } from '../lib/inboxTasks.js'
+import { useInboxTasks, inboxActions, publishTakenOff } from '../lib/inboxTasks.js'
 import { iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
 import { isPhotoIcon, photoOfDay } from '../lib/photoFace.js'
 import TaskCheck, { StepBox, tapBox } from './TaskCheck.jsx'
 import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
 import { elsewhereDuring } from '../lib/placeLog.js'
-import { guessFixed, isFixed, fixedFor, arrivalShifts, wakeShifts, saneMoves, behindPlan } from '../lib/fixed.js'
+import { guessFixed, isFixed, fixedFor, arrivalShifts, wakeShifts, saneMoves, stepAround } from '../lib/fixed.js'
 import { slideTargets, followersOf, closeGapTargets, pullUpTargets, catchUpDelta, isSleepItem, manualScheduleShift, sleepEndAt } from '../lib/slideDay.js'
 import { WorkOffNote, WorkOffAsk } from './WorkOff.jsx'
 import { afterWorkWindow, refillPlan } from '../lib/afterWork.js'
@@ -1531,7 +1531,6 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   const [componentSaving, setComponentSaving] = useState(false)
   const componentPending = useRef(false)
   const timelineRoot = useRef(null)
-  const sendingCutToInbox = useRef(new Set())
   const [nowJump, setNowJump] = useState(0)
   const pendingNowJump = useRef(false)
   const scrollBehavior = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
@@ -1634,11 +1633,6 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   const [deleted, setDeleted] = useState(()=>{
     try { return JSON.parse(localStorage.getItem('vivian_deleted_'+todayKey())||'[]') } catch { return [] }
   })
-  // Tasks you said to keep on a day Bloom was cutting to catch up (see behindPlan).
-  const [keptToday, setKeptToday] = useState(()=>{
-    try { return JSON.parse(localStorage.getItem('bloom_keep_'+todayKey())||'[]') } catch { return [] }
-  })
-  const keepOne = (id) => setKeptToday(prev => { const next = prev.includes(id) ? prev : [...prev, id]; try { localStorage.setItem('bloom_keep_' + dateKey, JSON.stringify(next)) } catch {} return next })
   // time overrides: { taskId: newMins } — applied when user shifts a task
   const [timeOverrides, setTimeOverrides] = useState(()=>{
     try { return JSON.parse(localStorage.getItem('vivian_timeshift_'+todayKey())||'{}') } catch { return {} }
@@ -1739,7 +1733,6 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     const ro = k => { try { return JSON.parse(localStorage.getItem(k) || '{}') } catch { return {} } }
     setCustomTasks(ra('vivian_custom_' + viewDate))
     setDeleted(ra('vivian_deleted_' + viewDate))
-    setKeptToday(ra('bloom_keep_' + viewDate))
     setTimeOverrides(ro('vivian_timeshift_' + viewDate))
   }, [viewDate])
   // Moved times, and tasks taken off the day, are carried between your devices
@@ -1901,9 +1894,12 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     // (A block Bloom refilled this morning wasn't moved by you, so it still follows.)
     const refilled = new Set(Object.entries(partHosts).filter(([, h]) => h.auto).flatMap(([id, h]) => [id, ...h.parts.map(p => p.id)]))
     const spot = (o, base) => ({ id: o.id, title: o.title || o.text, base, at: moved[o.id] ?? arrivalShift[o.id] ?? base, dur: o._dur || o.durationMins || 0, moved: moved[o.id] != null && !refilled.has(o.id), isBlock: !!o.block })
+    // Where your phone was at that minute: away from a thing's place, or not known.
+    const awayFrom = (loc) => (m) => { const at = dayStart0 + m * 60000, s = (placeStops || []).filter(x => x && !x.trip && x.start <= at && (x.end ?? Infinity) >= at).at(-1); return !!s && !atPlace(s, loc) }
     const opens = appUse.filter(x => x.app === 'Bloom' && x.s >= dayStart0 && x.s < dayStart0 + 86400000).map(x => Math.floor((x.s - dayStart0) / 60000))
     arrivalShift = { ...arrivalShift, ...morningOpenShifts([
-      ...templateTodosAll.filter(o => o._time && !o.isPart).map(o => ({ ...spot(o, hhmmToMins(o._time)), fixed: isFixed(o) })),
+      ...templateTodosAll.filter(o => o._time && !o.isPart).map(o => ({ ...spot(o, hhmmToMins(o._time)), fixed: isFixed(o), begun: stampMins(o.startedAt),
+        ...(Number.isFinite(o.location?.lat) ? { away: awayFrom(o.location) } : {}) })),
       ...todayCommitments.filter(c => c.time).map(c => ({ ...spot(c, hhmmToMins(c.time)), fixed: true, done: !!c.done })),
     ], opens) }
   }
@@ -1928,10 +1924,9 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     }
   }
   // Running behind with something fixed ahead: what was slid and now lands on
-  // a fixed thing is cut for the day if it can be, or steps to just after it
-  // if it can't (lib/fixed.js behindPlan). Worked out, never saved; "Keep" on
-  // the day's note puts a cut one back, stepping around instead.
-  // Something already ticked happened where it was: it is never cut or stepped aside.
+  // a fixed thing goes to just after it (lib/fixed.js stepAround). Worked out,
+  // never saved.
+  // Something already ticked happened where it was: it is never stepped aside.
   // A block's parts ride with the block: wherever it starts today (moved by
   // you, slid by a late morning, or started when you got there), they start
   // from there, in their order. Where the block starts is read the way its
@@ -1948,22 +1943,19 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
       else if (arrivalShift[o.id] != null) { const { [o.id]: _, ...rest } = arrivalShift; arrivalShift = rest }
     }
   }
-  let cutBehind = []
   if (Object.keys(arrivalShift).length) {
     const fixedToday = [
       ...templateTodosAll.filter(o => o._time && isFixed(o)).map(o => { const st = moved[o.id] != null ? moved[o.id] : hhmmToMins(o._time); return { start: st, end: st + (o._dur || 30) } }),
       ...todayCommitments.filter(c => c.time && !c.block && isFixed({ fixed: c.fixed, tag: c.cat })).map(c => ({ start: hhmmToMins(c.time), end: hhmmToMins(c.time) + (c.durationMins || 30) })),
     ]
-    // The wake-up itself is never cut or put after something: it's how the day starts.
-    const plan = behindPlan(arrivalShift, templateTodosAll.filter(o => !(todos || {})[dateKey + '_' + o.id] && !(!o.block && isWakeUp(o.title || o.text))).map(o => ({ id: o.id, dur: o._dur || 0, tag: o.tag, med: isMedSync(o.id), isBlock: !!o.block, keep: keptToday.includes(o.id) })), fixedToday)
-    arrivalShift = plan.shifts
-    cutBehind = templateTodosAll.filter(o => plan.cut.includes(o.id))
+    // The wake-up itself is never put after something: it's how the day starts.
+    arrivalShift = stepAround(arrivalShift, templateTodosAll.filter(o => !(todos || {})[dateKey + '_' + o.id] && !(!o.block && isWakeUp(o.title || o.text))).map(o => ({ id: o.id, dur: o._dur || 0, isBlock: !!o.block })), fixedToday)
   }
   // The walk happened when the session it carries happened. "Walk Prince"
   // carries the MCAT walk; once that session is on the day as finished (the
   // tutor logged it at 6:44), the walk IS at 6:44, whatever time it was
   // planned for or slid to. That real time beats every other: the plan, a
-  // slide, a leftover move. And a walk that happened is never one that was cut.
+  // slide, a leftover move.
   for (const o of templateTodosAll) {
     const names = cleanDuring(o.during)
     if (!names.length || !o._time || o.block) continue
@@ -1976,87 +1968,13 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     if (!session) continue
     // Already overlapping where it is planned: nothing to move, and moving it
     // by a few minutes would only push it into whatever comes next.
-    if (session.mins >= at && session.mins < at + (o._dur || o.durationMins || 30)) { cutBehind = cutBehind.filter(x => x.id !== o.id); continue }
+    if (session.mins >= at && session.mins < at + (o._dur || o.durationMins || 30)) continue
     delete moved[o.id]
     arrivalShift = { ...arrivalShift, [o.id]: session.mins }
-    cutBehind = cutBehind.filter(x => x.id !== o.id)
   }
-  // An inferred conflict is not consent to rewrite the schedule. Keep the
-  // original findable here until the user chooses to keep it or move it.
-  const sendCutToInbox = async (task) => {
-    if (!addCommitment || !skipRecurringOccurrence) return
-    const id = inboxCopyId(task.id)
-    if (sendingCutToInbox.current.has(id)) return
-    sendingCutToInbox.current.add(id)
-    try {
-      const existing = (commitments || []).some(c => c.id === id)
-      if (!existing) {
-        const description = [task.note, `From ${dateKey}'s schedule${task._time ? ' at ' + task._time : ''}.`].filter(Boolean).join('\n')
-        const saved = await addCommitment({
-          id, text: stripTimePrefix(task.title || task.text || task.label || '') || 'Task', date: null, time: null,
-          durationMins: task._dur, cat: task.cat || task.tag, color: task.color, icon: task.icon,
-          done: false, description, subtasks: task.subtasks || [], during: task.during,
-          createdAt: new Date().toISOString(),
-        }, { silent: true, noUndo: true })
-        if (!saved) return
-      }
-      const seriesId = task.recurringId || task.id
-      skipRecurringOccurrence(seriesId, dateKey, { silent: true })
-      if (!existing && pushUndo && deleteCommitment && unskipRecurringOccurrence) pushUndo('moved task to Inbox', async () => {
-        if (await deleteCommitment(id, { silent: true, noUndo: true })) unskipRecurringOccurrence(seriesId, dateKey)
-      })
-    } finally { sendingCutToInbox.current.delete(id) }
-  }
-  const cutIds = new Set(cutBehind.map(o => o.id))
-  const templateTodos = cutIds.size ? templateTodosAll.filter(o => !cutIds.has(o.id)) : templateTodosAll
-  // What was cut to catch up also waits in Inbox tasks for the rest of today,
-  // with a way back (Dec 15: Walk Prince and the morning routine left the day
-  // and weren't in Inbox tasks). "Put back" keeps it on today, stepping around
-  // what's fixed; giving it a day or time makes a one-off copy there; ✓ ticks
-  // it off where it was; the ✕ only clears it from the inbox.
-  const [offDismissed, setOffDismissed] = useState(() => { try { return JSON.parse(localStorage.getItem('bloom_off_dismissed_' + todayKey()) || '[]') } catch { return [] } })
-  // These can run from the Thoughts page while Today isn't on screen, so each
-  // writes its own record first and only then tells Today (if it's open).
-  const addToList = (key, id) => { try { const cur = JSON.parse(localStorage.getItem(key) || '[]'); if (!cur.includes(id)) localStorage.setItem(key, JSON.stringify([...cur, id])) } catch {} }
-  const dismissOff = (taskId) => { addToList('bloom_off_dismissed_' + todayKey(), taskId); setOffDismissed(prev => prev.includes(taskId) ? prev : [...prev, taskId]) }
-  const keepOff = (e) => { addToList('bloom_keep_' + e.takenOff.date, e.taskId); setKeptToday(prev => prev.includes(e.taskId) ? prev : [...prev, e.taskId]) }
-  const offHandlers = useRef({})
-  offHandlers.current = {
-    putBack: (e) => e && keepOff(e),
-    schedule: async (e, changes = {}) => {
-      if (!e) return false
-      if (!changes.editorPlacement && (!changes.date || changes.date === e.takenOff.date) && !changes.time) { keepOff(e); return true }
-      if (!addCommitment || (todos || {})[`${e.takenOff.date}_${e.taskId}`]) return false
-      const id = takenOffCopyId(e)
-      if ((commitments || []).some(c => c.id === id)) return false
-      // The deterministic detached ID hides only the source occurrence.
-      // Removing the replacement with normal Undo makes the occurrence
-      // available again; no series, saved template, or original is rewritten.
-      const { editorPlacement, ...draft } = changes
-      const saved = await addCommitment({
-        ...(editorPlacement ? draft : {}),
-        id, text: editorPlacement ? draft.text : stripTimePrefix(e.text || 'Task'),
-        date: draft.date || e.takenOff.date, time: draft.time || null,
-        durationMins: editorPlacement ? draft.durationMins : (draft.durationMins || e.durationMins || null),
-        cat: editorPlacement ? draft.cat : e.cat || null,
-        color: editorPlacement ? draft.color : e.color || null, icon: editorPlacement ? draft.icon : e.icon || null,
-        block: editorPlacement ? draft.block : e.block, done: false, createdAt: new Date().toISOString(),
-      }, { quietError: true })
-      if (!saved) return false
-      return true
-    },
-    done: (e) => e && syncToggle && syncToggle(e.taskId, e.text, e.cat, e.takenOff.date, true),
-    dismiss: (e) => e && dismissOff(e.taskId),
-  }
-  const offList = isToday ? cutBehind.filter(o => !offDismissed.includes(o.id)).map(o => takenOffEntry(o, dateKey, 'cut')) : null
-  const offSig = offList ? JSON.stringify(offList) : null
-  useEffect(() => {
-    if (offSig == null) return          // another day on screen: leave today's list as it is
-    publishTakenOff(JSON.parse(offSig), {
-      putBack: (e) => offHandlers.current.putBack(e), schedule: (e, c) => offHandlers.current.schedule(e, c),
-      done: (e) => offHandlers.current.done(e), dismiss: (e) => offHandlers.current.dismiss(e),
-    })
-  }, [offSig])
+  const templateTodos = templateTodosAll
+  // Nothing is taken off today to catch up any more, so nothing waits in Inbox tasks for it.
+  useEffect(() => { publishTakenOff([]) }, [])
   // The open app's first sighting isn't an arrival: opening Bloom at 2pm after
   // a morning at work only says you were there by then. So a sighting moves
   // the block earlier (you got in early) but never later; a Shortcut's
@@ -2895,8 +2813,8 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   // Still at work, or left late and haven't started the evening yet: it waits
   // in the Off work card rather than sitting on the timeline as if it happened.
   const holdingEvening = (!!workBlock?.stillThere || leftLate) && now >= eveningFrom && !offWorkHidden && eveningTasks.length > 0
-  const heldIds = new Set(holdingEvening ? eveningTasks.map(t => t.id) : [])
-  const insightExclusions = JSON.stringify([...new Set([...cutIds, ...heldIds])].sort())
+  const heldIds = new Set(holdingEvening ? eveningTasks.filter(t => (timeOverrides || {})['awkeep:' + t.id] == null).map(t => t.id) : [])
+  const insightExclusions = JSON.stringify([...heldIds].sort())
   const insightStepEnds = JSON.stringify(timedSorted
     .filter(t => Number.isFinite(t._setDur) && Number.isFinite(t._dur) && !t._slot)
     .map(t => [t.id, dayStartMs + t._mins * 60000, t._setDur, dayStartMs + (t._mins + t._dur) * 60000]))
@@ -4561,7 +4479,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
         if (!t.isCommitment || t._slot || t._mins == null || t._mins < b.plannedEnd) continue
         if (blocks.some(x => x.id === t.id) || pinnedForEvening(t) || isTripRow(t) || tickedByHand(t)) continue
         const k = 'park:' + dateKey + ':' + t.id
-        if (seen.has(k)) continue
+        if (seen.has(k) || (timeOverrides || {})['awkeep:' + t.id] != null) continue
         seen.add(k)
         updateCommitment(t.id, { time: null, parked: { date: dateKey, time: minsToHHMM(t._mins), at: new Date().toISOString() } })
       }
@@ -4575,7 +4493,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
       for (const t of (b.located || afterWorkToday) ? [] : tasksWithStatus) {
         if (t.isCommitment || !t.isRecurring || t._slot || t._mins == null || t._mins < b.plannedEnd) continue
         if (REPEAT_STAYS.test(t.title || stripTimePrefix(t.label || '') || '')) continue
-        if (blocks.some(x => x.id === t.id) || pinnedForEvening(t) || isTripRow(t) || tickedByHand(t) || waiting[t.id] != null) continue
+        if (blocks.some(x => x.id === t.id) || pinnedForEvening(t) || isTripRow(t) || tickedByHand(t) || waiting[t.id] != null || (timeOverrides || {})['awkeep:' + t.id] != null) continue
         waiting[t.id] = { mins: t._mins, dur: t._dur || 0 }
       }
       if (Object.keys(waiting).length !== Object.keys(awRepeats).length) {
@@ -4628,7 +4546,8 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
       // The evening has begun: the card stops holding, and the repeating ones
       // that fit sit at their new times for today (carried to your other
       // devices with the day's moves). One that doesn't fit stays at its own time.
-      const next = { ...Object.fromEntries(Object.entries(timeOverrides || {}).filter(([k]) => !k.startsWith('aw:'))), ...moved }
+      const next = { ...Object.fromEntries(Object.entries(timeOverrides || {}).filter(([k]) => !k.startsWith('aw:'))), ...moved,
+        ...Object.fromEntries(heldRepeats.filter(t => moved[t.id] == null).map(t => ['awleft:' + t.id, t._mins])) }
       setTimeOverrides(next)
       try { localStorage.setItem('vivian_timeshift_' + dateKey, JSON.stringify(next)) } catch {}
       // The ones that waited come back on the day if they fit; the rest stay off today.
@@ -5870,30 +5789,45 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     </> }
   }
   const names3 = (list, n) => `${list.slice(0, n).map(t => t.title || t.text || t.label || 'Task').join(', ')}${list.length > n ? '…' : ''}`
-  // Cut to catch up: what was slid and landed on something fixed, with a way
-  // to keep each. Once its time is well past it can wait its turn.
-  const cutSoon = isToday && cutBehind.some(t => t._time && hhmmToMins(t._time) + (t._dur || 30) + 120 > now)
-  const cutLine = cutBehind.length > 0 && { key: 'cut', kind: cutSoon ? 'cut' : 'cut-later', testId: 'cut-behind', about: onDay(cutBehind.map(t => t.id)),
-    text: `${cutBehind.length} ${cutBehind.length === 1 ? 'needs' : 'need'} a new time`, sub: names3(cutBehind, 3), body: <>
-      {cutBehind.map(t => (
-        <div key={t.id} style={{ display:'flex', alignItems:'center', gap:10, padding:'4px 0', fontSize:13.5 }}>
-          <span style={{ flex:1, minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{t.title || t.text || 'Task'}</span>
-          <button type="button" data-testid="keep-cut" onClick={() => keepOne(t.id)}>Keep</button>
-          {addCommitment && skipRecurringOccurrence && <button type="button" data-testid="cut-to-inbox" onClick={()=>sendCutToInbox(t)}>Move to Inbox</button>}
-        </div>
-      ))}
-      <div style={{ fontSize:11, color:'var(--muted)', marginTop:8, lineHeight:1.45 }}>These would overlap a fixed item. Keep them on today or move them to the Inbox. Nothing is marked done.</div>
-    </> }
-  const hiddenLine = hiddenHere.length > 0 && { key: 'taken-off', kind: 'taken-off', testId: 'hidden-here',
-    text: `${hiddenHere.length} taken off ${isToday ? 'today' : 'this day'}`, sub: names3(hiddenHere, 2), body: <>
-      {hiddenHere.map(t => (
+  // What Bloom took off today (the evening, while you're still at work, and what
+  // didn't fit before bed once you got home) shows on the day, so you can see
+  // where it went. Vivian (2026-12-26): "if they're cut, they need to SHOW WHERE
+  // THEY are". A repeating one goes when the day ends; a one-off is still in
+  // Saved tasks. A tap puts it back, at its time or from now, and it stays.
+  const heldBack = (id) => timeOverrides?.['aw:' + id] ?? timeOverrides?.['awleft:' + id]
+  const offDay = !isToday ? [] : [
+    ...parkedToday.filter(c => !c.done && c.parked?.date === dateKey && c.parked.time).map(c => ({ id: c.id, title: c.text, icon: c.icon, mins: hhmmToMins(c.parked.time), oneOff: true })),
+    ...hiddenHere.filter(t => heldBack(t.id) != null).map(t => ({ id: t.id, title: t.title || t.text, icon: t.icon, mins: heldBack(t.id) })),
+    ...eveningTasks.filter(t => heldIds.has(t.id) && heldBack(t.id) == null).map(t => ({ id: t.id, title: t.title || stripTimePrefix(t.label || ''), icon: t.icon, mins: t._mins, oneOff: !!t.isCommitment })),
+  ].sort((a, b) => a.mins - b.mins)
+  const putOnDay = (t) => {
+    const mins = Math.max(t.mins, Math.ceil(now / 5) * 5), was = timeOverrides || {}
+    const save = (v) => { setTimeOverrides(v); try { localStorage.setItem('vivian_timeshift_' + dateKey, JSON.stringify(v)) } catch {} }
+    const { ['aw:' + t.id]: _a, ['awleft:' + t.id]: _b, ...rest } = was
+    save({ ...rest, ['awkeep:' + t.id]: 1, ...(t.oneOff ? {} : { [t.id]: mins }) })
+    if (t.oneOff) updateCommitment?.(t.id, { time: minsToHHMM(mins), parked: null })
+    else putBack(t.id)
+  }
+  const offDayStrip = offDay.length > 0 && (
+    <section className="off-day" data-testid="off-day">
+      <small>{homeSince == null ? 'Waiting until you’re home' : 'No room before bed'}</small>
+      <div>{offDay.map(t => (
+        <button key={t.id} type="button" data-off-id={t.id} aria-label={`Put ${t.title} back on today`} onClick={() => putOnDay(t)}>
+          {t.icon && <Icon value={t.icon} size={15} />}<span>{t.title}</span><i aria-hidden="true">+</i>
+        </button>))}</div>
+    </section>
+  )
+  const tookOff = hiddenHere.filter(t => !isToday || heldBack(t.id) == null)
+  const hiddenLine = tookOff.length > 0 && { key: 'taken-off', kind: 'taken-off', testId: 'hidden-here',
+    text: `${tookOff.length} taken off ${isToday ? 'today' : 'this day'}`, sub: names3(tookOff, 2), body: <>
+      {tookOff.map(t => (
         <div key={t.id} style={{ display:'flex', alignItems:'center', gap:10, padding:'4px 0', fontSize:13.5 }}>
           <span style={{ color:'var(--muted)', fontSize:12, minWidth:62, fontVariantNumeric:'tabular-nums' }}>{t._time ? fmtTimeLabel(hhmmToMins(t._time)) : 'Any time'}</span>
           <span style={{ flex:1, minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{t.title || t.text || t.label || 'Task'}</span>
           <button type="button" data-testid="put-back" onClick={() => putBack(t.id)}>Put back</button>
         </div>
       ))}
-      <div style={{ fontSize:11, color:'var(--muted)', marginTop:8, lineHeight:1.45 }}>Repeating tasks skipped for this day, or moved off it by a schedule shift.</div>
+      <div style={{ fontSize:11, color:'var(--muted)', marginTop:8, lineHeight:1.45 }}>Repeating tasks you took off this day.</div>
     </> }
   // A timer you started is running: Focus Now is up, or a task with no end time.
   const timing = isToday && (!!focusTask || tasksWithStatus.some(t => runningOpen(t) && !settled(t)))
@@ -5921,7 +5855,6 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     fitBack && { key: 'fit-back:' + askBack.id, kind: 'fit-back', about: onDay([askBack.id]), node: fitBack },
     fitAsk && { key: 'fit-ask:' + fitStuck.id, kind: 'fit-ask', about: onDay([fitStuck.id]), until: lineAt((fitItem(fitStuck.id)?.mins ?? 0) + (fitItem(fitStuck.id)?.dur ?? 0)), node: fitAsk },
     fitNote && { key: 'fit-note', kind: 'fit-note', about: onDay(fitMoves.map(m => m.id)), until: lineAt(Math.max(...fitMoves.map(m => m.to))), node: fitNote },
-    cutLine,
     showBusEvening && busEveningLine(),
     showOffWork && !showBusEvening && offWorkEvening(),
     dayOff && !dayOff.putBack && { key: 'work-off', topic: 'work', kind: dayOff.maybe ? 'work-maybe' : 'work', node: <WorkOffNote now day={dayOff} date={dateKey} onPutBack={putWorkBack} addVacation={addVacation} /> },
@@ -5984,9 +5917,8 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
 
       <BandActionsHost />
       {timing && doNowUp && doNowCard()}
-      {isToday ? <QuietOffers lines={lines} /> : <>
+      {isToday ? <><QuietOffers lines={lines} />{offDayStrip}</> : <>
         <WorkOffNote now={false} key={dateKey} day={workDaysOff[dateKey]} date={dateKey} onPutBack={putWorkBack} addVacation={addVacation} />
-        {cutLine && <FoldLine {...cutLine} />}
         {hiddenLine && <FoldLine {...hiddenLine} />}
       </>}
       <div className={hasAnytime ? 'today-split' : undefined}>
