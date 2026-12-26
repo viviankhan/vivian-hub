@@ -3820,7 +3820,7 @@ export default function App() {
         <MedDue nick={mindWatch.daybreak?.you?.nick} movedTo={medMovedTo} onPutBack={putMedBack} pending={pendingMeds} isTaken={d => completions[`${d.date}_${d.id}`] === true} onTime={timeDose} onAnswer={answerMedCheck} texts={doseTexts} />
         {momentEdit && <MomentDetails key={momentEdit.checkinId} {...mindWatch.checkInProps} checkinId={momentEdit.checkinId} checkins={wlCheckins} episodes={wlEpisodes}
           onSave={saveMomentDetails} onClose={() => setMomentEdit(null)} />}
-        <MedSkipSheet checkInProps={mindWatch.checkInProps} saveCheckIn={mindWatch.saveCheckIn} />
+        <MedSkipSheet texts={doseTexts} onAnswer={answerMedCheck} />
         <SongPrefs.Provider value={mindWatch.songPrefs || null}>
         {tab==='today' && <ScreenGuard name="today"><Today       {...sharedProps} campfire={mindWatch.campfire} nameAsk={mindWatch.nameAsk} weatherChip={mindWatch.weatherChip} offers={quietOffers} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment} usualLeaveMins={usualLeave} scheduledOn={scheduledOn} onLogFood={mindWatch.openFood} foods={mindWatch.foods} onOpenMeal={mindWatch.openMeal}
           appUse={appUse} plays={mindWatch.plays} bedtime={mindWatch.bedtime} sleepPlan={mindWatch.sleepPlan} nights={mindWatch.nights} sleepBadges={mindWatch.badges} sleepNeedHours={mindWatch.sleepNeedHours}

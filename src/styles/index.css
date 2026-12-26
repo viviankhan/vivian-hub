@@ -3134,7 +3134,6 @@ body:has(.check-in-sheet, .rail-overlay > .rail-sheet) .bloom-feedback-stack { t
 .check-in-perspectives { display: flex; gap: 4px; padding: 4px; margin-top: 12px; border: 1px solid var(--border); border-radius: 14px; }
 .check-in-perspectives button { flex: 1; padding: 8px; border: 0; border-radius: 10px; background: transparent; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
 .check-in-perspectives button.on { background: var(--forest); color: var(--green-light); }
-.med-check-in { z-index: 710; }
 
 /* The one small button that shows while you scroll (components/ScrollJump.jsx).
    On Today it is the top of the ⋯ stack, so the stack places it; on every other
@@ -3264,7 +3263,7 @@ body:has(.check-in-sheet, .rail-overlay > .rail-sheet) .bloom-feedback-stack { t
 .do-now.timing { border: 0; color: #fff; }
 .do-now.timing :is(small, .offer-sub, .line-fold-mark) { color: #fff; }
 /* One card about a dose at a time: the one you just unticked is asked first. */
-.content:has([data-testid="med-unticked"]) [data-testid="med-due"] { display: none; }
+.content:has([data-testid="med-unticked"], [data-testid="med-missed"]) :is([data-testid="med-due"], [data-testid="med-said"]) { display: none; }
 
 /* The weather is at the top of the page and scrolls away with it: a wash over the page, and what falls. */
 .motion { position: fixed; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; } .motion[data-motion=weather] { position: static; overflow: visible; z-index: auto; }

@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Unchecking a medication asks why too',
+    changes: [
+      'If you uncheck a dose and say you missed it, you get the same questions as on the medication card: Skipped or Couldn’t take it, and why, if you want to say. Before, it closed without asking.',
+      'It takes the place of “Add a note” there.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'The campfire has a sound, and is in the blob at night',
     changes: [
       'In sleep mode, tap the speaker beside “Open Bloom” to hear the fire crackle softly. It’s off until you turn it on, and it stays how you left it on that device. When rain keeps the fire low, the sound is lower too.',

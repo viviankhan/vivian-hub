@@ -3,17 +3,15 @@
 // The two places medications get extra care:
 //
 //   • <MedSkipSheet> — un-tick a med and one line asks whether you missed it.
-//     "Add a note" opens a sheet for a reason ("ran out", "felt sick") and how
-//     you are; it's filed as that day's note on the med, marked missed
-//     (saved as `skipped`).
+//     Missed (saved as `skipped`) opens the same card as on <MedDue>, which
+//     asks why, if you want to say.
 //   • useMedNotes — anything you wrote that reads like a med problem ("ran out
 //     of Novaline", "need a refill") stays on Today's lines until you say it's
 //     handled.
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useState } from 'react'
 import { InlineIcon } from './IconPicker.jsx'
-import PromptCheckIn from './PromptCheckIn.jsx'
-import { loadLifelog, snapshot, medAlerts, clearMedAlert, setDayNote, getDayNote } from '../lib/lifelog.js'
+import { loadLifelog, snapshot, medAlerts, clearMedAlert, setDayNote } from '../lib/lifelog.js'
 import { useLifelogVersion } from './DayNote.jsx'
 import DoseTime from './DoseTime.jsx'
 import { boxNow, doseLabel } from '../lib/doseTime.js'
@@ -27,64 +25,33 @@ export function announceMedSkip(detail) {
   try { window.dispatchEvent(new CustomEvent(MED_SKIPPED_EVENT, { detail })) } catch {}
 }
 
-export function MedSkipSheet({ checkInProps, saveCheckIn }) {
+export function MedSkipSheet({ texts = [], onAnswer }) {
   const [skip, setSkip] = useState(null)   // { taskId, date, title }
-  const [noting, setNoting] = useState(false)   // the note sheet, only when you ask for it
+  const [missed, setMissed] = useState(null)   // you said Missed: the same card asks why
   useEffect(() => {
     const h = (e) => {
       const d = e.detail || {}
       if (!d.taskId || !d.date) return
-      setSkip(d); setNoting(false)
+      setSkip(d); setMissed(null)
     }
     window.addEventListener(MED_SKIPPED_EVENT, h)
     return () => window.removeEventListener(MED_SKIPPED_EVENT, h)
   }, [])
   // Left alone, it goes before the card asks about the same dose (App.jsx, an hour).
-  useEffect(() => { if (!skip || noting) return; const t = setTimeout(() => setSkip(null), 59 * 60000); return () => clearTimeout(t) }, [skip, noting])
+  useEffect(() => { if (!skip) return; const t = setTimeout(() => setSkip(null), 59 * 60000); return () => clearTimeout(t) }, [skip])
+  if (missed) return <MissedCard key={`${missed.date}_${missed.id}`} dose={missed} texts={texts} onAnswer={onAnswer} onDone={() => setMissed(null)} />
   if (!skip) return null
-  const mark = () => { setDayNote(skip.date, skip.taskId, { skipped: true, takenAt: null }, { title: skip.title }).catch(() => {}); setSkip(null) }
-  if (!noting) return (
+  // When its next dose is due isn't known here, so this one isn't offered to move.
+  const dose = { id: skip.taskId, date: skip.date, title: skip.title || 'Your medication', dueMs: skip.aboutAt, stays: true }
+  return (
     <section className="med-due" data-testid="med-unticked">
-      <p>{skip.title || 'Your medication'} isn’t ticked now. Did you miss it?</p>
+      <p>{dose.title} isn’t ticked now. Did you miss it?</p>
       <div className="med-answers">
-        <button type="button" data-testid="med-unticked-skip" onClick={mark}>Missed</button>
+        <button type="button" data-testid="med-unticked-skip" onClick={() => { onAnswer(dose, 'skip'); setMissed(dose); setSkip(null) }}>Missed</button>
         <button type="button" data-testid="med-unticked-not" onClick={() => setSkip(null)}>No</button>
-        <button type="button" data-testid="med-unticked-note" onClick={() => setNoting(true)}>Add a note</button>
       </div>
     </section>
   )
-  return <MedSkipCheckIn key={`${skip.date}:${skip.taskId}`} skip={skip} onClose={() => setSkip(null)}
-    checkInProps={checkInProps} saveCheckIn={saveCheckIn} />
-}
-
-function MedSkipCheckIn({ skip, checkInProps, saveCheckIn, onClose }) {
-  const [text, setText] = useState(null)
-  const [previous, setPrevious] = useState(null)
-  useEffect(() => {
-    let live = true
-    getDayNote(skip.date, skip.taskId).then(note => { if (live) setPrevious(note) }).catch(() => {})
-    return () => { live = false }
-  }, [skip.date, skip.taskId])
-  const save = (moments, how) => {
-    const mood = moments.find(m => !m.aboutAt && m.mood)?.mood ?? moments.find(m => m.mood)?.mood
-    setDayNote(skip.date, skip.taskId, {
-      skipped: true, takenAt: null, ...(mood ? { mood: mood.mood } : {}), text: (text ?? previous?.text ?? '').trim(),
-    }, { title: skip.title }).catch(() => {})
-    saveCheckIn(moments, { kind: 'med', about: `Missed ${skip.title || 'medication'}` }, { ...how, undo: () => {
-      setDayNote(skip.date, skip.taskId, { skipped: !!previous?.skipped, takenAt: previous?.takenAt ?? null, mood: previous?.mood ?? null, text: previous?.text || '',
-        ...(previous?.unavailable ? { unavailable: true, unavailableReason: previous.unavailableReason || null } : {}) }, { title: skip.title }).catch(() => {})
-    } })
-    onClose()
-  }
-  const justMark = () => {
-    setDayNote(skip.date, skip.taskId, { skipped: true, takenAt: null }, { title: skip.title }).catch(() => {})
-    onClose()
-  }
-  return <PromptCheckIn title="How are you, right now?" reason={`Missed ${skip.title || 'your medication'}.`}
-    pastAt={skip.aboutAt} testId="med-skip-sheet" scrimClass="med-check-in" checkInProps={checkInProps}
-    onSave={save} onLater={justMark} allowEmpty={!!(text ?? previous?.text ?? '').trim()}
-    extra={<textarea className="rail-note" value={text ?? previous?.text ?? ''} onChange={e => setText(e.target.value)}
-      rows={2} aria-label="Medication note" placeholder="Medication note (optional)" />} />
 }
 
 // Each one still open, for the lines above today's timeline (Today.jsx).
@@ -158,7 +125,7 @@ function MissedCard({ dose, texts, onAnswer, onDone }) {
         </div>}
         <textarea className="rail-note" data-testid="med-why" rows={2} value={why} onChange={e => setWhy(e.target.value)} onBlur={() => keep(why)} aria-label="Why, if you want to say" placeholder="Why, if you want to say" />
         <div className="work-off-actions">
-          {latestMove(dose) > Date.now() + 60000 && <button type="button" data-testid="med-missed-move" onClick={() => setMoving(true)}>Reschedule</button>}
+          {!dose.stays && latestMove(dose) > Date.now() + 60000 && <button type="button" data-testid="med-missed-move" onClick={() => setMoving(true)}>Reschedule</button>}
           <button type="button" data-testid="med-missed-done" onClick={() => { keep(why); onDone() }}>Done</button>
         </div>
       </>}
