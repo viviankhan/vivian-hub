@@ -163,9 +163,9 @@ async function plan(req: Request): Promise<Response> {
   const lateNight = !!nowTime && Number(nowTime.slice(0, 2)) < 5
   // Weekdays for the days around now, so "Friday" is looked up, not worked out:
   // left to itself the model gets some wrong.
-  const calendar = Array.from({ length: 23 }, (_, i) => {
-    const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + i - 1)
-    return `${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getUTCDay()]} ${d.toISOString().slice(0, 10)}${i === 1 ? ' (today)' : ''}`
+  const calendar = Array.from({ length: 29 }, (_, i) => {
+    const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + i - 7)
+    return `${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getUTCDay()]} ${d.toISOString().slice(0, 10)}${i === 7 ? ' (today)' : ''}`
   }).join(', ')
   const yesterday = (() => { const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10) })()
   const cats = Array.isArray(body.categories) ? body.categories.slice(0, 40) : []
