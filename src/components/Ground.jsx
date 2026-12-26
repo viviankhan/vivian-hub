@@ -5,10 +5,9 @@
 // Look. It rests whenever it's off screen; with reduced motion it's a picture.
 // The coin jar stands on it (jarScene.js), so whatever the weather does, the jar
 // feels. Nothing stands beside it. Tap a coin for its name and how much it counts,
-// or the glass for the medal it buys so far and what's next.
+// or the glass for how much is saved up. The medal it buys isn't shown until goodnight.
 import { useEffect, useRef, useState } from 'react'
-import DayCoin, { askTilt, needsTiltPermission } from './DayCoin.jsx'
-import { stuffName } from '../lib/coinJar.js'
+import { askTilt, needsTiltPermission } from './DayCoin.jsx'
 import { themeRgb } from './LiveSky.jsx'
 
 export const GROUND_H = 250, JAR_H = 340   // px of page it takes up, and with the jar
@@ -25,7 +24,7 @@ const sawCoin = (date, id) => { try { localStorage.setItem(SEEN, JSON.stringify(
 
 export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm = false, sun = false, jar = null }) {
   const ref = useRef(null), want = useRef(null), scene = useRef(null), redraw = useRef(null), stirred = useRef(null), tall = jar ? JAR_H : GROUND_H
-  const [open, setOpen] = useState(null), picked = open && open !== 'medal' ? jar?.coins.find(c => c.id === open) : null
+  const [open, setOpen] = useState(null), picked = open && open !== 'jar' ? jar?.coins.find(c => c.id === open) : null
   // The jar and its physics come in only once there's a jar to show.
   const [ready, setReady] = useState(false), some = !!jar
   useEffect(() => { let on = true; if (some && !scene.current) import('./jarScene.js').then(m => { if (on) { scene.current ||= m.makeJar(); setReady(true) } }).catch(() => {}); return () => { on = false } }, [some])
@@ -168,14 +167,14 @@ export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm
   const tap = (e) => {
     stirred.current?.()
     const r = ref.current.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, j = jar ? scene.current : null, hit = j && j.at(px, py)
-    if (j?.inside(px, py)) { j.poke(px, py); const to = hit ? hit.id : 'medal'; setOpen(to === open ? null : to) } else { setOpen(null); poke.current?.(px) }
+    if (j?.inside(px, py)) { j.poke(px, py); const to = hit ? hit.id : 'jar'; setOpen(to === open ? null : to) } else { setOpen(null); poke.current?.(px) }
     if (!asked.current && needsTiltPermission()) { asked.current = true; askTilt() } }
   const canvas = <canvas ref={ref} className="ground" data-testid="ground" data-snow={ground.snow.toFixed(2)} data-water={ground.water.toFixed(2)} data-flowers={ground.flowers.toFixed(2)} aria-hidden="true" style={{ height: tall }} onClick={tap} />
   return <div className="ground-box" style={{ height: tall }}>
     {canvas}
-    {jar && <div className="jar" data-testid="coin-jar" data-coins={jar.coins.length} data-total={jar.total} data-stuff={jar.best || ''} role="group" aria-label={`Coin jar, ${jar.coins.length} coin${jar.coins.length === 1 ? '' : 's'}`}>
-      <button type="button" className="jar-ask" data-testid="jar-medal" aria-label={`Tonight’s medal: ${jar.best ? stuffName(jar.best) : 'not bought yet'}`} aria-expanded={open === 'medal'} onClick={() => setOpen(open === 'medal' ? null : 'medal')} />
-      {open === 'medal' && <p className="jar-word" data-testid="jar-word"><i className={`jar-medal ${jar.best ? '' : 'none'}`}><DayCoin glyph={jar.glyph} date={jar.date} stuff={jar.best} full={jar.full} size={30} /></i>{[jar.best && stuffName(jar.best), jar.next && `${jar.next.name} in ${jar.next.needs}`].filter(Boolean).join(' · ')}</p>}
+    {jar && <div className="jar" data-testid="coin-jar" data-coins={jar.coins.length} data-total={jar.total} role="group" aria-label={`Coin jar, ${jar.coins.length} coin${jar.coins.length === 1 ? '' : 's'}`}>
+      <button type="button" className="jar-ask" data-testid="jar-ask" aria-label={`${jar.total} saved up for tonight’s medal`} aria-expanded={open === 'jar'} onClick={() => setOpen(open === 'jar' ? null : 'jar')} />
+      {open === 'jar' && <p className="jar-word" data-testid="jar-word">{jar.total} saved up</p>}
       {picked && <div className="jar-word" data-testid="jar-word" role="group" aria-label={`How much ${picked.title} counts`}><span>{picked.title}</span>
         {[[1, 'A little'], [3, 'More'], [5, 'A lot']].map(([w, word]) => { const on = (picked.worth <= 1 ? 1 : picked.worth <= 3 ? 3 : 5) === w; return <button key={w} type="button" aria-label={word} aria-pressed={on} onClick={() => jar.onWorth(picked.title, w)}><i style={{ width: 9 + w * 2.6, height: 9 + w * 2.6 }} /></button> })}</div>}
     </div>}

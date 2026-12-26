@@ -93,6 +93,12 @@ one thing is held or reached in several places, and fixes patched one place or a
 - Labels are managed only in the label row of a task's sheet (Edit labels), not in Settings.
 - What's in good morning and goodnight, and the weather's settings, are in Settings → Morning & night.
 
+## Questions come from the blob
+
+Vivian (2026-12-26), of "How did it go?" as a card with a text box at the top of Today: "It should be from the blob not a top of the screen thing. THIS FEELS
+SO STIFF". So a question Bloom has for her is a small thought beside the blob, and tapped, the blob says it (`BlobAsk.jsx`). Answer with a cloud where one
+fits, words optional, and always a × that ends it for good. Don't build a form for a question. The lines above the timeline are for things to settle about the day.
+
 ## The circle on a task
 
 Vivian (2026-12-26): "A single tap is for done and the circle is filled in with a check mark (the done icon should be customizable by theme btw),
@@ -140,8 +146,10 @@ Vivian (2026-12-26): a finished task goes in "a coin jar at the bottom of the pa
 the day medal", which "can be different precious metals or other fantastical things, and operates the same as it does now", and the weather "can make the jar"
 do "fun things along with the current physics of it". The rules are `src/lib/coinJar.js` (what a coin is worth, prices from her own usual day), the picture
 `jarScene.js` inside `Ground.jsx`. Then (2026-12-26), of coins that moved like balls and the medal lying beside the jar:
-"The coins are supposed to. Be in the jar and like, those aren't coin physics." So nothing coin-like stands outside it (tap the glass for the medal), and coins are thin
-discs on a real physics engine (`planck`, loaded with the jar). The jar decides only what the medal is made of. What she says a task counts for is kept by its name (`worth` in the mind).
+"The coins are supposed to. Be in the jar and like, those aren't coin physics." So nothing coin-like stands outside it (tap the glass for how much is saved up), and coins are thin
+discs on a real physics engine (`planck`, loaded with the jar). Then (2026-12-26): "Tonight's medal? I shouldn't see that until the end of the day", and "what happened to
+the whole precious medals purchasing power thing". So by day nothing says which medal it will be. And of a shop Claude added at goodnight: "No it's automatically
+the most expensive you can buy with the merits of the day". "Only the metal. The symbol is predetermined by the day and you can change it", "LIKE BEFORE". So nothing about prices or picking a metal goes on the goodnight page. The jar decides only what the medal is made of. What she says a task counts for is kept by its name (`worth` in the mind).
 
 ## Her name and pronouns
 

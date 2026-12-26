@@ -34,10 +34,11 @@
 // ─────────────────────────────────────────────────────────────
 import { energyToSave } from '../lib/energy.js'
 import { applyDetails, draftFrom } from '../lib/quickLog.js'
-import { useState, useMemo, useEffect, useLayoutEffect, useRef } from 'react'
+import { useState, useCallback, useMemo, useEffect, useLayoutEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
 import { foodGlyph, Glyph, iconColorOn } from '../lib/glyphs.jsx'
 import { cloudFill, GuideBlob, MoodCloud } from '../lib/critters.jsx'
+import BlobAsk from './BlobAsk.jsx'
 import ColorPickRow from './ColorPickRow.jsx'
 import { EffectIcon, Icon, InlineIcon } from './IconPicker.jsx'
 import IconSearchSheet from './IconSearchSheet.jsx'
@@ -139,6 +140,7 @@ export default function DayRail({
   onEditMoment = null,   // ({ checkinId }) opens the full form on a mood already saved
   campfire = null,  // { visit } at night, to sit by the fire; null by day (components/Mind.jsx)
   nameAsk = null,   // { start } until the blob has asked what to call you (components/Mind.jsx)
+  blobAsk = null,   // a question it has for you, or null (components/BlobAsk.jsx)
   bedtime = null,   // { due, start } while tonight's goodnight is waiting to be started (components/Mind.jsx)
   foods = null, onOpenMeal = null, // the food log, and (id) opens one meal from it
   onLogFood = null, // (day) opens Log food, set to that day when it isn't today
@@ -727,6 +729,12 @@ export default function DayRail({
 
   // Time to sleep: the blob thinks "Zzz" until the thought is tapped.
   const wantsName = isToday && !!nameAsk && !bedtime?.due && !menu && !sheet && !moodDetail
+  // A question: a thought first, and the blob says it when that's tapped. One you have open stays.
+  const [heard, setHeard] = useState(null)
+  const wantsAsk = isToday && !!blobAsk && !heard && !wantsName && !bedtime?.due && !menu && !sheet && !moodDetail
+  useEffect(() => { if (wantsAsk) blobAsk.onSeen() }, [wantsAsk, blobAsk?.key])   // eslint-disable-line react-hooks/exhaustive-deps
+  const hush = useCallback(() => setHeard(null), [])
+  const hear = () => { const r = blobRef.current?.getBoundingClientRect(); if (r) setHeard({ ask: blobAsk, at: { left: r.left + r.width / 2, top: r.top + r.height / 2 } }) }
   const bang = isToday && !!bedtime?.due && !menu && !sheet && !moodDetail
 
   return (
@@ -861,13 +869,16 @@ export default function DayRail({
       {/* The blob. Today it centres on the timeline's live "now" nodule when
           one is on screen, else on the fractional day scale. On a past day it
           stays where the little clock used to be, at the top of the line. */}
-      <div className={`rail-blob ${bang ? 'asking' : ''} ${isToday ? '' : 'past'}`} style={isToday ? { top: `${blobFrac * 100}%`, transform: 'translateY(-50%)' } : { left: 44, top: 22, transform: 'translate(-50%, -50%)' }}>
+      <div className={`rail-blob ${bang ? 'asking' : ''} ${isToday ? '' : 'past'}`} style={isToday ? { visibility: heard ? 'hidden' : undefined, top: `${blobFrac * 100}%`, transform: 'translateY(-50%)' } : { left: 44, top: 22, transform: 'translate(-50%, -50%)' }}>
         <button ref={blobRef} className="rail-blob-btn" onClick={() => (menu ? closeAll() : openMenu())}
           aria-expanded={menu} aria-label={isToday ? 'Log something' : `Log something for ${dayLabel(dateKey)}`}>
           <GuideBlob size={54} tint="#8FB0D8" speaking={menu} />
         </button>
         {wantsName && (
           <button type="button" className="rail-bang" data-testid="rail-name" aria-label="Bloom wants to know what to call you." onClick={() => nameAsk.start()}><span className="rail-zzz" aria-hidden="true">Your name?</span></button>
+        )}
+        {wantsAsk && (
+          <button type="button" className="rail-bang" data-testid="rail-ask" aria-label={blobAsk.say} onClick={hear}><span className="rail-zzz" aria-hidden="true">{blobAsk.think}</span></button>
         )}
         {bang && (
           <button type="button" className="rail-bang" data-testid="rail-bang" aria-label="Bloom wants to go to sleep. Start goodnight." onClick={() => bedtime.start()}><span className="rail-zzz" aria-hidden="true">Z<small>z</small><small>z</small></span></button>
@@ -891,6 +902,9 @@ export default function DayRail({
           </>
         )
       })()}
+
+      {heard && <div className="rail-overlay"><div className="rail-film" data-testid="ask-film" onClick={hush} />
+        <BlobAsk key={heard.ask.key} ask={blobAsk?.key === heard.ask.key ? blobAsk : heard.ask} anchor={heard.at} onDone={hush} /></div>}
 
       {/* One fixed overlay holds the accent film AND everything that must sit on
           top of it — so stacking never depends on the rail's ancestor context. */}

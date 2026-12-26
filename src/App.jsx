@@ -3647,9 +3647,11 @@ export default function App() {
   const bigDays = useMemo(() => eventsFor(commitments, externalSpans), [commitments, externalSpans])
   const howItWent = useFollowUp({ planOf: (d) => scheduledOn(d).filter(t => Number.isFinite(t.startMs)).map(t => ({ s: t.startMs, e: t.endMs, done: t.done, block: t.block })), events: bigDays, checkins: wlCheckins, episodes: wlEpisodes, now: medNow, pushUndo })
   const missWhy = useMissWhy({ on: mindWatch.askMissed !== false, planOf: scheduledOn, stops: placeStops, sessions: appUse, texts: doseTexts, checkins: wlCheckins, episodes: wlEpisodes, effects: wlEffects, now: medNow, pushUndo })
-  const quietOffers = [...(mindWatch.offers || []).filter(o => !(missWhy.quietMood && o.kind === 'mood')), howItWent, missWhy.line,
+  const quietOffers = [...(mindWatch.offers || []).filter(o => !(missWhy.quietMood && o.kind === 'mood')),
     didYouDoOffer(pendingAsks, { onYes: didDo, onDidnt: didntDo, onNo: didNotDo }),
     inboxOffer(inbox.items, { onToday: inboxToday, onDone: inboxDone, onRemove: inboxRemove })].filter(Boolean)
+  // One question from the blob at a time, and not while "Did you do it?" about the same thing is waiting.
+  const blobAsk = [howItWent, missWhy.line].find(a => a && !quietOffers.some(o => o.kind === 'did' && o.about?.some(id => a.about.includes(id)))) || null
   // ── Inbox tasks (no date, not done) ──────────────────────────
   // Published to a small shared store so the add sheet's "Inbox tasks" bubble
   // and the Thoughts page show the same list. Giving one a day, finishing it or
@@ -3895,7 +3897,7 @@ export default function App() {
           onSave={saveMomentDetails} onClose={() => setMomentEdit(null)} />}
         <MedSkipSheet texts={doseTexts} onAnswer={answerMedCheck} />
         <SongPrefs.Provider value={mindWatch.songPrefs || null}>
-        {tab==='today' && <ScreenGuard name="today"><Today       {...sharedProps} campfire={mindWatch.campfire} nameAsk={mindWatch.nameAsk} weatherChip={mindWatch.weatherChip} offers={quietOffers} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment} usualLeaveMins={usualLeave} scheduledOn={scheduledOn} onLogFood={mindWatch.openFood} foods={mindWatch.foods} onOpenMeal={mindWatch.openMeal}
+        {tab==='today' && <ScreenGuard name="today"><Today       {...sharedProps} campfire={mindWatch.campfire} nameAsk={mindWatch.nameAsk} blobAsk={blobAsk} weatherChip={mindWatch.weatherChip} offers={quietOffers} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment} usualLeaveMins={usualLeave} scheduledOn={scheduledOn} onLogFood={mindWatch.openFood} foods={mindWatch.foods} onOpenMeal={mindWatch.openMeal}
           appUse={appUse} plays={mindWatch.plays} bedtime={mindWatch.bedtime} sleepPlan={mindWatch.sleepPlan} nights={mindWatch.nights} sleepBadges={mindWatch.badges} sleepNeedHours={mindWatch.sleepNeedHours}
           nowSong={mindWatch.nowSong} songFeels={mindWatch.songFeels} rateSong={mindWatch.rateSong}
           placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }}
