@@ -27,7 +27,9 @@ export function DoneMark({ size = 13, color = 'currentColor' }) {
 // onDone(true | false) ticks and un-ticks. onMissed(true | false) says you
 // didn't get to it, or takes that off; without it there is no second tap (a day
 // that hasn't come yet, a time block, a task with no day).
-export default function TaskCheck({ done = false, missed = false, color = 'var(--teal)', size = 24, onDone, onMissed = null, name = '', testId = 'task-check', style }) {
+// `held`: the dash comes from what this is inside (lib/notDone.js missedBelow),
+// not from this one. Two taps then say it of this one as well.
+function useTaps({ done, missed, held = false, burst = true, onDone, onMissed }) {
   const saved = done ? 'done' : missed ? 'missed' : 'empty'
   const [shown, setShown] = useState(null)   // what you tapped, until what's saved says the same
   const wait = useRef(null), settle = useRef(null), el = useRef(null), fns = useRef({})
@@ -35,9 +37,9 @@ export default function TaskCheck({ done = false, missed = false, color = 'var(-
   const state = shown ?? saved
 
   const write = (from, to) => {
-    if (to === from) return setShown(null)
-    if (to === 'done') bloomBurst(el.current)
-    if (to === 'missed' || (from === 'missed' && to === 'empty')) fns.current.onMissed?.(to === 'missed')
+    if (to === from && !(held && to === 'missed')) return setShown(null)
+    if (to === 'done' && burst) bloomBurst(el.current)
+    if (to === 'missed' || (from === 'missed' && to === 'empty' && !held)) fns.current.onMissed?.(to === 'missed')
     else fns.current.onDone?.(to === 'done')
     clearTimeout(settle.current)
     settle.current = setTimeout(() => setShown(null), 1500)
@@ -57,7 +59,7 @@ export default function TaskCheck({ done = false, missed = false, color = 'var(-
     const w = wait.current
     if (w) {
       clearTimeout(w.timer); wait.current = null
-      const to = doubleTapTo(w.from)
+      const to = held && w.from === 'missed' ? 'missed' : doubleTapTo(w.from)
       setShown(to); write(w.from, to)
       return
     }
@@ -67,6 +69,11 @@ export default function TaskCheck({ done = false, missed = false, color = 'var(-
     wait.current = { from, to, timer: setTimeout(flush, DOUBLE) }
   }
 
+  return { state, tap, el }
+}
+
+export default function TaskCheck({ done = false, missed = false, held = false, color = 'var(--teal)', size = 24, onDone, onMissed = null, name = '', testId = 'task-check', style }) {
+  const { state, tap, el } = useTaps({ done, missed, held, onDone, onMissed })
   return (
     <button ref={el} type="button" className="task-check" data-testid={testId} data-state={state} role="checkbox"
       aria-checked={state === 'done' ? true : state === 'missed' ? 'mixed' : false}
@@ -76,5 +83,22 @@ export default function TaskCheck({ done = false, missed = false, color = 'var(-
       style={{ '--tc': color, width: size, height: size, ...style }}>
       {state === 'done' && <DoneMark size={Math.round(size * .55)} color={iconColorOn(color)} />}
     </button>
+  )
+}
+
+// The box on a step: the same three things, by the same taps. A tap anywhere on
+// its row counts as one on the box: give the row `className="step-tap"` and
+// `onClick={tapBox}`.
+export const tapBox = (e) => { e.stopPropagation(); e.currentTarget.querySelector('.step-box')?.click() }
+export function StepBox({ done = false, missed = false, held = false, color = 'var(--teal)', size = 20, radius = 6, mark = 11, name = '', onDone, onMissed = null }) {
+  const { state, tap, el } = useTaps({ done, missed, held, burst: false, onDone, onMissed })
+  return (
+    <span ref={el} className="step-box" data-testid="step-box" data-state={state} role="checkbox" tabIndex={0}
+      aria-checked={state === 'done' ? true : state === 'missed' ? 'mixed' : false}
+      aria-label={[name, state === 'missed' ? NOT_DONE_LABEL : ''].filter(Boolean).join(': ') || 'Step'}
+      onClick={tap} onKeyDown={e => { e.stopPropagation(); if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); tap(e) } }}
+      style={{ '--tc': color, width: size, height: size, borderRadius: radius }}>
+      {state === 'done' && <DoneMark size={mark} color={iconColorOn(color)} />}
+    </span>
   )
 }

@@ -117,7 +117,7 @@ import { startVisitTracking, setExtraPlaces, setCheckinStops, getVisits, VISITS_
 import { LIFELOG_EVENT, loadLifelog, isMedSync, setDayNote, getDayNote, snapshot as lifelogSnapshot } from './lib/lifelog.js'
 import { noteKey, doseMarks, dosePlan } from './lib/lifelogPure.js'
 import { doseRecords, doseAnswer, doseId, ownDoseSteps } from './lib/doseRecords.js'
-import { NOT_DONE_LABEL, saidNotDone } from './lib/notDone.js'
+import { NOT_DONE_LABEL, saidNotDone, missedBelow } from './lib/notDone.js'
 import { DONE_ICON_EVENT } from './lib/doneIcon.js'
 import { MedSkipSheet, MedDue, announceMedSkip } from './components/MedCare.jsx'
 import { pendingMedChecks, dayKey, askAgainAt, plannedMins, moveDose, putDoseBack, takeNow } from './lib/medCheck.js'
@@ -1649,6 +1649,11 @@ export default function App() {
     const { autoIds, bands } = insightAutoBands(layout)
     const rowsById = new Map(layout.map(row => [row.id, row]))
     const blocks = out.filter(t => t.block && !partHosts[t.id])
+    // One you didn't get to carries that to what is in it and has no answer
+    // of its own (lib/notDone.js missedBelow), as Today shows it.
+    const missedBlocks = out.filter(b => (b.block || autoIds.has(b.id)) && marked(b.id))
+    for (const t of out) if (!t.block && !t.openTimer && !t.notDone && missedBlocks.some(b => b.id !== t.id && (partPositions[t.id] ? partPositions[t.id].host === b.id : t.startMs >= b.startMs && t.startMs < b.endMs))
+      && missedBelow(true, t)) { t.notDone = true; t.hasRecord = true }
     for (const t of out) {
       if (t.block || t.hasRecord || t.openTimer) continue
       const band = autoIds.has(t.id) ? rowsById.get(t.id) : null
@@ -2634,6 +2639,11 @@ export default function App() {
     // Given a day after waiting in the Inbox, or taken off its day: keep when
     // the wait started, so finishing it later can say how long it waited.
     const waitFrom = inboxSinceOnChange(beforeC, beforeMeta, core)
+    // A step ticked after all: its own "Didn't get to it" comes off.
+    if (Array.isArray(subtasks) && beforeC.date) for (const s of subtasks) {
+      const sid = `${id}~${s.id}`
+      if (s.done && !beforeMeta.subtasks?.find(x => x.id === s.id)?.done && saidNotDone(lifelogSnapshot().dayNotes[noteKey(beforeC.date, sid)])) setDayNote(beforeC.date, sid, { notDone: false, didntHappen: false, skipped: false }).catch(reportSaveError)
+    }
     const meaningful =
       coreKeys.some(k => k !== 'done') ||
       (description !== undefined && (beforeMeta.description || '') !== (description || '')) ||
@@ -3404,7 +3414,7 @@ export default function App() {
     // `takenBack`: Undo was tapped before we got here.
     if (nowDone && !isStepTickId(id) && !opts.keepSteps && !takenBack) reopenSteps = checkOffSubtasks(id, date)
     // Ticked after all: the day's "Didn't get to it" (lib/notDone.js) comes off.
-    if (nowDone && !isStepTickId(id)) {
+    if (nowDone) {
       const markDate = date || opts.day || commitments.find(c => c.id === id)?.date
       if (markDate) getDayNote(markDate, id).then(n => { if (saidNotDone(n)) return setDayNote(markDate, id, { notDone: false, didntHappen: false, skipped: false }) }).catch(() => {})
     }
@@ -3586,13 +3596,24 @@ export default function App() {
   // and one Undo puts both back. t: { id, date, title, cat, time, mins }, and
   // `once` when its tick isn't kept by day (a one-off, a synced event).
   const markNotDone = useCallback(async (t, on = true) => {
+    // Nothing to take off: its dash comes from what it is in.
+    if (!on && !saidNotDone(lifelogSnapshot().dayNotes[noteKey(t.date, importedAdoptions?.[t.id] || t.id)])) return
     const id = importedAdoptions?.[t.id] || t.id, { date, title } = t, oneOff = commitmentsRef.current.find(c => c.id === id)
     if (isMedSync(id) || isMedSync(String(id).split('~')[0])) { answerMedCheck({ id, date, title, cat: t.cat }, on ? 'skip' : 'clear'); return }
     const once = !!oneOff || !!t.once, was = lifelogSnapshot().dayNotes[noteKey(date, id)]
     const before = { notDone: !!was?.notDone, didntHappen: !!was?.didntHappen, skipped: !!was?.skipped }
     const meta = { title, time: t.time || '', durationMins: t.mins ?? (Number.isFinite(t.endMs) ? Math.round((t.endMs - t.startMs) / 60000) : null) }
+    // A step of a one-off task keeps its tick in the task's own list.
+    const [parent, sid] = String(id).split('~'), box = isStepTickId(id) && commitmentMetaRef.current[parent]?.subtasks?.find(s => s.id === sid)
+    const setBox = (done) => setCommitmentMeta_(prev => {
+      if (!Array.isArray(prev[parent]?.subtasks)) return prev
+      const next = { ...prev, [parent]: { ...prev[parent], subtasks: prev[parent].subtasks.map(s => s.id === sid ? { ...s, done } : s) } }
+      setCommitmentMeta(next, prev).catch(reportSaveError)
+      return next
+    })
     let saved
     asOneUndo(() => {
+      if (on && box?.done) { setBox(false); pushUndo(`${title}: ${NOT_DONE_LABEL.toLowerCase()}.`, () => setBox(true), { sentence: true }) }
       pushUndo(on ? `${title}: ${NOT_DONE_LABEL.toLowerCase()}.` : `${title}: cleared.`, () => { saved.then(() => setDayNote(date, id, before, meta)).catch(reportSaveError) }, { sentence: true })
       if (on && (oneOff?.done || t.ticked || completionsRef.current[once ? id : `${date}_${id}`] === true)) syncToggle(id, title, t.cat, once ? null : date, false, { quiet: true })
     })

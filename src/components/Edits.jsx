@@ -20,6 +20,25 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'Two taps work on steps, and the minus carries down',
+    changes: [
+      'Two taps on a step, or a step inside a step, mark it “Didn’t get to it”, the same as on a task. It works on Today, the Calendar and in the task’s own page.',
+      'When you mark something that way, everything under it that has no answer gets the minus too: its steps, the steps inside those, and tasks held inside it or its block. What you ticked stays ticked.',
+      'Clear it on the task and it clears from those as well. One tap on any of them still marks it done.',
+      'A medication under it is left alone, so Bloom never says you missed a dose unless you did.',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    summary: 'Good morning opens by itself',
+    changes: [
+      'The first time you open Bloom in the morning, Good morning is what you see. The card with Open and Dismiss is gone.',
+      'In a rush, swipe down from anywhere on it and you’re on your day. That works on Goodnight and the weather too. Either way it doesn’t come back until tomorrow.',
+      'It opens once a day, on whichever device you pick up first, and never while you’re in the middle of something.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Components work after a block has started',
     changes: [
       'You can add a component to a block that’s already going. Tap Add a component, then Existing task, and the tasks on your day pulse for you to pick. Before, a block locked as soon as it started.',
@@ -42,6 +61,7 @@ const EDIT_LOG = [
       'After a night at the campfire, opening Bloom past your wake time goes straight to good morning. The fire fades into it if it’s still on the screen.',
       'If you open Bloom before then, the fire asks “Good morning?” Yes starts the morning. No leaves you by the fire, and it asks again the next time you open Bloom. It doesn’t ask before midnight.',
       'Going to the fire from the blob works the same way.',
+      'Yes and No are words with a soft light in your theme’s color, not buttons, and so is the way out. A tap anywhere else counts as No.',
     ],
   },
   {

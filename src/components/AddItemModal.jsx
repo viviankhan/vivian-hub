@@ -21,6 +21,7 @@ import ColorSwatchRow, { TASK_COLORS } from './ColorSwatchRow.jsx'
 import { suggestGlyph, iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
 import { isPhotoIcon, photoOfDay, taskPhoto } from '../lib/photoFace.js'
 import { snapshot as lifelogSnapshot } from '../lib/lifelog.js'
+import { StepBox, tapBox } from './TaskCheck.jsx'
 import { NOT_DONE_LABEL, CLEAR_LABEL } from '../lib/notDone.js'
 import { useLifelogVersion } from './DayNote.jsx'
 import { LEAD_OPTIONS, getItemReminders, getItemSound, setItemSound, setItemReminders, defaultLeadsLabel, leadsPhrase, getDefaultLeads } from '../lib/notifications.js'
@@ -346,7 +347,7 @@ const SaveIcon = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="no
 const TrashIcon2 = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 7h15M9 7V5.2A1.2 1.2 0 0 1 10.2 4h3.6A1.2 1.2 0 0 1 15 5.2V7M6.5 7l1 12.5h9L17.5 7"/></svg>)
 const TargetIcon = () => (<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>)
 
-function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, savedTemplate = null, onSaveTemplate = null, templateFolders = [], newTemplate = false, requireDate = false, onPutBack = null, saveLabel = null, hidden = false, components = null, componentOnly = false, protectLayout = false, saveBusy = false, openTime = false, nestedSteps = {}, onSaveNested = null, onToggleNested = null, onRemoveNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetIcon = null, presetColor = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onCancelTask = null, onMoveToInbox = null, onDeleteWhy = null, onMarkDone = null, notDoneOn = false, clashCheck = null, onClose, title = 'Add to calendar' }) {
+function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, savedTemplate = null, onSaveTemplate = null, templateFolders = [], newTemplate = false, requireDate = false, onPutBack = null, saveLabel = null, hidden = false, components = null, componentOnly = false, protectLayout = false, saveBusy = false, openTime = false, nestedSteps = {}, onSaveNested = null, onToggleNested = null, onRemoveNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetIcon = null, presetColor = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onCancelTask = null, onMoveToInbox = null, onDeleteWhy = null, onMarkDone = null, notDoneOn = false, stepMarks = null, clashCheck = null, onClose, title = 'Add to calendar' }) {
   const cats = (categories && categories.length) ? categories : DEFAULT_CATEGORIES
   const isEdit = !!existing
   const editingTemplate = !!savedTemplate
@@ -2216,10 +2217,8 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
             {subtasks.map((s, i) => hiddenStep(s) ? null : (
               <Fragment key={s.id}>
               <div className={`subtask-editor-row${onSaveNested && !isMed ? ' subtask-with-nesting' : ''}`} style={{ display:'flex', alignItems:'center', gap:8, padding:'8px 0', borderBottom:'1px solid #F1EDF2' }}>
-                <div onClick={() => toggleSub(s.id)}
-                  style={{ width:20, height:20, borderRadius:6, flexShrink:0, cursor:'pointer', border: s.done ? 'none' : '2px solid #CDD3DA', background: s.done ? ROW_ACCENT : 'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
-                  {s.done && <span style={{ color:'white', fontSize:12, fontWeight:700 }}>✓</span>}
-                </div>
+                <StepBox done={!!s.done} {...stepMarks?.of(s.id, !!s.done)} color={ROW_ACCENT} name={s.text} onDone={() => toggleSub(s.id)}
+                  onMissed={stepMarks ? on => { if (on && s.done) toggleSub(s.id); stepMarks.set(s.id, s.text, on) } : null} />
                 <GrowField value={s.text} onChange={e => editSub(s.id, e.target.value)}
                   style={{ flex:1, minWidth:0, fontSize:14, padding:'2px 0', border:'none', background:'transparent', fontFamily:'DM Sans,sans-serif', outline:'none', textDecoration: s.done ? 'line-through' : 'none', color: s.done ? 'var(--muted)' : 'var(--text)' }} />
                 {repeatOn && (
@@ -2234,11 +2233,11 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
                 {/* The steps inside this one, ticked for the day the editor is
                     open on (the same ticks as the checklist on Today). */}
                 {(nestedSteps[s.id] || []).map(c => onToggleNested
-                  ? <div key={c.id} style={{ display:'flex', alignItems:'center' }}><button type="button" className="editor-nested-item" data-testid="editor-nested-item" aria-pressed={!!c.done}
-                      aria-label={`${c.text}, inside ${s.text}${c.done ? ', ticked' : ''}`} onClick={() => onToggleNested(s.id, c.id, !c.done)}
+                  ? <div key={c.id} style={{ display:'flex', alignItems:'center' }}><div className="editor-nested-item step-tap" data-testid="editor-nested-item" onClick={tapBox}
                       style={{ display:'flex', alignItems:'center', gap:6, width:'100%', textAlign:'left', background:'none', border:'none', padding:'4px 0', minHeight:36, cursor:'pointer', color:'inherit', font:'inherit' }}>
-                      <span aria-hidden="true">{c.done ? '✓' : '□'}</span><span style={{ textDecoration:c.done ? 'line-through' : 'none' }}>{c.text}</span>
-                    </button>
+                      <StepBox done={!!c.done} {...stepMarks?.of(`${s.id}/${c.id}`, !!c.done, !!s.done)} color={ROW_ACCENT} size={16} radius={5} mark={9} name={`${c.text}, inside ${s.text}`} onDone={next => onToggleNested(s.id, c.id, next)}
+                        onMissed={stepMarks ? on => stepMarks.set(`${s.id}/${c.id}`, c.text, on) : null} /><span style={{ textDecoration:c.done ? 'line-through' : 'none' }}>{c.text}</span>
+                    </div>
                     {onRemoveNested && <button type="button" aria-label={`Remove ${c.text} from ${s.text}`} onClick={() => onRemoveNested(s.id, c.id)}
                       style={{ width:44, minHeight:44, flexShrink:0, background:'none', border:'none', color:'var(--muted)', fontSize:15, cursor:'pointer' }}>✕</button>}</div>
                   : <div key={c.id} className="editor-nested-item" data-testid="editor-nested-item">

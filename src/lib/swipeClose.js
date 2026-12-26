@@ -2,10 +2,12 @@
 // ─────────────────────────────────────────────────────────────
 // Flick a bottom sheet down to close it, the same as tapping its X.
 //
-//   useSwipeClose(ref, { onClose, enabled })
+//   useSwipeClose(ref, { onClose, enabled, easy })
 //     ref       the sheet, which is also what scrolls. Its first child is its
 //               header.
 //     onClose   called when the sheet is flicked down
+//     easy      any clear pull down closes it, fast or slow: for a full page you
+//               may want gone in a hurry (good morning, goodnight)
 //
 // Only a really fast flick counts: far enough and fast enough, both, over the
 // whole pull and still fast as the finger lifts. A slow drag never closes it,
@@ -22,6 +24,7 @@ import { useEffect, useRef } from 'react'
 
 const SLOP = 6          // px before it is clear which way the finger is going
 const FAR = 120         // px down, at least
+const EASY = 80         // …and for an easy one, at any speed
 const FAST = 1          // px per millisecond, at least
 const LAST_MS = 80      // the end of the pull, which has to be fast too
 const KEYBOARD = 120    // px a keyboard takes, at the very least
@@ -34,17 +37,17 @@ const keyboardUp = () => {
 }
 
 // Does something between the touch and the sheet want this touch for itself?
-const taken = (from, sheet) => {
+const taken = (from, sheet, easy) => {
   if (from.closest(TEXT) || from.closest('[data-no-swipe]')) return true
   for (let el = from; el && el !== sheet; el = el.parentElement) {
     const s = getComputedStyle(el)
     if (s.touchAction === 'none' || s.position === 'fixed') return true
-    if (/auto|scroll/.test(s.overflowY) && el.scrollHeight > el.clientHeight + 1) return true
+    if (/auto|scroll/.test(s.overflowY) && el.scrollHeight > el.clientHeight + 1 && !(easy && el.scrollTop <= 0)) return true
   }
   return false
 }
 
-export function useSwipeClose(ref, { onClose, enabled = true }) {
+export function useSwipeClose(ref, { onClose, enabled = true, easy = false }) {
   const close = useRef(onClose)
   close.current = onClose
   useEffect(() => {
@@ -59,7 +62,7 @@ export function useSwipeClose(ref, { onClose, enabled = true }) {
       if (e.touches.length > 1) { back(); return }
       const p = e.touches[0]
       const onHeader = !!el.firstElementChild?.contains(e.target)
-      if ((!onHeader && el.scrollTop > 0) || taken(e.target, el)) { st = null; return }
+      if ((!onHeader && el.scrollTop > 0) || taken(e.target, el, easy)) { st = null; return }
       st = { id: p.identifier, x: p.clientX, y: p.clientY, on: false, keys: keyboardUp(), path: [{ dy: 0, t: e.timeStamp }] }
     }
     const move = (e) => {
@@ -80,6 +83,7 @@ export function useSwipeClose(ref, { onClose, enabled = true }) {
     }
     const flicked = (t) => {
       const { path } = st, end = path[path.length - 1]
+      if (easy) return end.dy >= EASY
       // Where the finger was as the last stretch began.
       const from = path.filter(p => p.t <= t - LAST_MS).pop() || path[0]
       const speed = p => (end.dy - p.dy) / Math.max(1, t - p.t)
@@ -102,5 +106,5 @@ export function useSwipeClose(ref, { onClose, enabled = true }) {
       el.removeEventListener('touchend', end)
       el.removeEventListener('touchcancel', back)
     }
-  }, [ref, enabled])
+  }, [ref, enabled, easy])
 }
