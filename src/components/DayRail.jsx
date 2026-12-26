@@ -1188,15 +1188,17 @@ export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options 
                 ? (mood != null ? 'No end time: the feeling is logged as a single moment, and the condition keeps running until you end it.' : 'No end time — this keeps running until you end it.')
                 : 'No end time — this gets logged as a single moment.'} />
           )}
-          <button className="rail-log rail-save" data-testid="rail-log" disabled={!whenOk(timed, start, end) || clash}
-            onClick={() => onLog({
-              ...momentValues(values),
-              times: timed ? { start, end } : null,
-            })}>
-            {saveLabel || (things > 2 ? `Log all ${things}` : things > 1 ? 'Log both'
-              : picked ? (timed && end ? 'Log this time frame' : 'Start tracking this')
-              : (timed && end ? 'Log this stretch' : 'Log this moment'))}
-          </button>
+          <div className="rail-save">
+            <button className="rail-log" data-testid="rail-log" disabled={!whenOk(timed, start, end) || clash}
+              onClick={() => onLog({
+                ...momentValues(values),
+                times: timed ? { start, end } : null,
+              })}>
+              {saveLabel || (things > 2 ? `Log all ${things}` : things > 1 ? 'Log both'
+                : picked ? (timed && end ? 'Log this time frame' : 'Start tracking this')
+                : (timed && end ? 'Log this stretch' : 'Log this moment'))}
+            </button>
+          </div>
         </>
       )}
     </div>
