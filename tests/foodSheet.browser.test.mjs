@@ -208,7 +208,7 @@ for (const width of [320, 390, 430]) {
     await page.getByLabel('How much').selectOption('half'); await page.getByRole('button', { name:'Save', exact:true }).click(); await sheet.waitFor({ state:'detached' })
     const f = (await fresh(page))[0]; ok('a change is only that change', f.amount === 'half' && f.eatenAt === e[0].eatenAt && f.food === 'Curry' && f.id === e[0].id)
     await toast.getByRole('button', { name:'Undo' }).click(); ok('and Undo puts it back as it was', JSON.stringify({ ...(await fresh(page))[0], updatedAt:0 }) === JSON.stringify({ ...e[0], updatedAt:0 }))
-    await tapLogFood(page); await page.getByRole('button', { name:'Earlier', exact:true }).click(); await page.getByRole('button', { name:/^Curry/ }).click()
+    await tapLogFood(page); await page.getByRole('button', { name:'Earlier', exact:true }).click(); await page.locator('.food-sheet').getByRole('button', { name:/^Curry/ }).click()
     await page.getByRole('button', { name:'Delete this entry' }).click(); await sheet.waitFor({ state:'detached' })
     ok('Delete takes it out', (await fresh(page)).length === 0)
     await toast.getByRole('button', { name:'Undo' }).click(); ok('with Undo', (await fresh(page))[0]?.food === 'Curry')

@@ -134,36 +134,36 @@ globalThis.fetch = async (url, o) => {
   if (String(url).includes('/rpc/')) return quota()
   sent.push(JSON.parse(o.body))
   if (status !== 200) return new Response('provider words about the photo', { status })
-  return new Response(JSON.stringify({ candidates:[{ content:{ parts:[{ text:reply }] } }] }))
+  return new Response(JSON.stringify({ choices:[{ message:{ content:reply } }] }))
 }
 const load = async (vars) => {
   env = vars
   const file = new URL(`./.parseMeal.${Math.random().toString(36).slice(2)}.tmp.mjs`, import.meta.url)
   writeFileSync(file, code); try { await import(file.href) } finally { rmSync(file) }
 }
-const VARS = { GEMINI_API_KEY:'k', SUPABASE_URL:'http://x', SUPABASE_ANON_KEY:'a', SUPABASE_SERVICE_ROLE_KEY:'s' }
+const VARS = { GROQ_API_KEY:'k', SUPABASE_URL:'http://x', SUPABASE_ANON_KEY:'a', SUPABASE_SERVICE_ROLE_KEY:'s' }
 const seg = (m, ...d) => [0xff, m, 0, d.length + 2, ...d]
 const pic = (...extra) => Buffer.from([0xff, 0xd8, ...seg(0xe0, 74, 70, 73, 70, 0), ...extra.flat(), ...seg(0xda, 1), ...Array(100).fill(7), 0xff, 0xd9]).toString('base64')
 const good = pic()
 const call = async (body, method = 'POST') => { const r = await handler(new Request('http://x', { method, ...(method === 'POST' ? { body:JSON.stringify(body) } : {}) })); return [r.status, await r.json()] }
-// Off until someone has checked the terms: nothing is read or sent on.
-for (const vars of [VARS, { ...VARS, MEAL_PHOTOS:'yes' }, { ...VARS, MEAL_PHOTOS:'paid-terms-checked', SUPABASE_SERVICE_ROLE_KEY:'' }]) {
+// Off without its key: nothing is read or sent on.
+for (const vars of [{ ...VARS, GROQ_API_KEY:'' }, { ...VARS, SUPABASE_SERVICE_ROLE_KEY:'' }]) {
   await load(vars)
   assert.deepEqual(await call(null, 'GET'), [200, { available:false }]); assert.equal((await call({ image:good }))[0], 503)
 }
 assert.equal(sent.length, 0)
-await load({ ...VARS, MEAL_PHOTOS:'paid-terms-checked' })
+await load(VARS)
 assert.deepEqual(await call(null, 'GET'), [200, { available:true }])
 reply = JSON.stringify({ kind:'meal', name:'  Rice   bowl ', items:[{ name:'Rice', amount:'1 cup' }, {}], size:'huge', fits:['lunch', 'tea'], shared:true, portion:' 1  bowl ', kcalLow:900, kcalHigh:'600', nutrients:{ protein:'20', fiber:3.14, sodium:-1, junk:4, caffeine:null }, sure:'yes', extra:1 })
 assert.deepEqual(await call({ image:good }), [200, { kind:'meal', name:'Rice bowl', items:[{ name:'Rice', amount:'1 cup' }], size:'meal', fits:['lunch'], shared:true, portion:'1 bowl', kcalLow:600, kcalHigh:900, nutrients:{ protein:20, fiber:3.1 }, sure:'low' }])
-assert.equal(sent[0].contents[0].parts[1].inline_data.data, good)
+assert.equal(sent[0].messages[0].content[1].image_url.url, 'data:image/jpeg;base64,' + good)
 reply = '{"kind":"meal","kcalLow":500}'
 assert.deepEqual((await call({ image:good }))[1].kcalHigh, 0, 'half a range is no range')
 // A word instead of a photo: only the words go, as a quoted string.
 sent = []; reply = '{"kind":"meal","name":"Black coffee","portion":"1 cup","kcalLow":0,"kcalHigh":5,"nutrients":{"caffeine":95},"sure":"high"}'
 let coffee = await call({ food:'  black\n coffee " ' })
-assert.deepEqual([coffee[0], coffee[1].kcalHigh, coffee[1].nutrients.caffeine, sent[0].contents[0].parts.length], [200, 5, 95, 1])
-assert.ok(sent[0].contents[0].parts[0].text.endsWith(JSON.stringify('black coffee "')))
+assert.deepEqual([coffee[0], coffee[1].kcalHigh, coffee[1].nutrients.caffeine, sent[0].messages[0].content.length], [200, 5, 95, 1])
+assert.ok(sent[0].messages[0].content[0].text.endsWith(JSON.stringify('black coffee "')))
 sent = []
 for (const body of [{ food:'x'.repeat(101) }, { food:'toast', image:good }, { food:'  ' }, { food:7 }]) assert.equal((await call(body))[0], 400)
 sent = []

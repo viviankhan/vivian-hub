@@ -2,20 +2,17 @@
 // ─────────────────────────────────────────────────────────────
 // Reads one food photo, or the food someone typed. The app posts a downscaled
 // photo (base64) or those words, and nothing else: no place, no sleep, no name.
-// Google Gemini says what it is, about how much, a rough calorie range and the
+// Qwen, an open model run by Groq on its free plan, says what it is, about how
+// much, a rough calorie range and
 // main nutrients. The app works out the
 // meal, the time and the place itself (src/lib/foodGuess.js). Nothing here
 // writes to the database and the photo is not kept here.
 //
-// Uses the same server-side key as parse-event and parse-receipt:
+// It needs one secret, a free key from console.groq.com, and is off until then:
+//     GROQ_API_KEY
+// MEAL_MODEL picks another of Groq's models that reads photos, if this one goes.
+// Deployed by .github/workflows/supabase.yml, or:
 //     supabase functions deploy parse-meal
-//
-// OFF until this is true: the Google project behind GEMINI_API_KEY has active
-// billing, so Google's paid-service terms apply (photos aren't used to improve
-// its products). On the unpaid terms a person's photos must not be sent. Whoever
-// has checked that sets the secret MEAL_PHOTOS=paid-terms-checked. Without it
-// every photo is refused before anything is read or sent on.
-// Terms: https://ai.google.dev/gemini-api/terms
 //
 // Nothing about a photo, or what was read from it, is logged or put in an error.
 //
@@ -31,14 +28,13 @@ const CORS = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
 
-// Flash models read images; fall through the list on any transient error, same
-// as parse-event.
-const MODELS = ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-flash-latest', 'gemini-1.5-flash']
-const GEMINI_KEY = Deno.env.get('GEMINI_API_KEY') || ''
+const GROQ = 'https://api.groq.com/openai/v1/chat/completions'
+const GROQ_KEY = Deno.env.get('GROQ_API_KEY') || ''
+const MODEL = Deno.env.get('MEAL_MODEL') || 'qwen/qwen3.8-27b'
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
 const ANON = Deno.env.get('SUPABASE_ANON_KEY') || ''
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
-const AVAILABLE = Deno.env.get('MEAL_PHOTOS') === 'paid-terms-checked' && !!GEMINI_KEY && !!SERVICE_KEY
+const AVAILABLE = !!GROQ_KEY && !!SERVICE_KEY
 
 // Daily AI allowance per account (see use_ai_quota in supabase_security_fixes.sql).
 // Counts this call and says whether it fits; set the AI_DAILY_* secrets to
@@ -76,7 +72,6 @@ function plainJpeg(b64: string): boolean {
   }
   return false
 }
-let cachedModel = ''
 
 Deno.serve(async (req) => {
  try {
@@ -87,7 +82,7 @@ Deno.serve(async (req) => {
   if (!AVAILABLE) return json({ error: 'Photo recognition isn’t available yet.', status: 'off' }, 503)
 
   // verify_jwt is off (for the CORS preflight), and every call spends the
-  // Gemini key, so only a signed-in Bloom user may make one.
+  // free allowance, so only a signed-in Bloom user may make one.
   const who = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: ANON, Authorization: req.headers.get('authorization') || '' } })
   if (!who.ok) return json({ error: 'Sign in first.' }, 401)
   const caller = await who.json().catch(() => null)
@@ -141,64 +136,25 @@ Rules:
 - "sure": "high", "medium" or "low", for the name.
 ${nutrition}`
 
+  const busy = (status = 0) => json({ error: 'The photo couldn’t be read right now.', status }, 502)
   const reqBody = JSON.stringify({
-    contents: [{ parts: [
-      { text: prompt },
-      ...(food ? [] : [{ inline_data: { mime_type: 'image/jpeg', data: image } }]),
+    model: MODEL,
+    messages: [{ role: 'user', content: [
+      { type: 'text', text: prompt },
+      ...(food ? [] : [{ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${image}` } }]),
     ] }],
-    generationConfig: { temperature: 0.1, responseMimeType: 'application/json' },
+    temperature: 0.1, max_completion_tokens: 1200,
+    // Straight to the answer: no thinking out loud, and only JSON.
+    ...(MODEL.startsWith('qwen/') ? { reasoning_effort: 'none' } : {}),
+    response_format: { type: 'json_object' },
   })
-
-  let resp: Response | null = null
-  let lastStatus = 0
-  let hardStop: Response | null = null
-  const busy = () => json({ error: 'The photo couldn’t be read right now.', status: lastStatus || 0 }, 502)
-
-  const tryModels = async (models: string[]): Promise<boolean> => {
-    for (const model of models) {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(GEMINI_KEY)}`
-      let r: Response
-      try {
-        r = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: reqBody })
-      } catch {
-        hardStop = busy()
-        return false
-      }
-      if (r.ok) { resp = r; cachedModel = model; return true }
-      lastStatus = r.status
-      if (r.status === 400 || r.status === 401 || r.status === 403) { hardStop = busy(); return false }
-      // 404 / 429 / 5xx — try the next model.
-    }
-    return false
-  }
-
-  const discoverModels = async (): Promise<string[]> => {
-    try {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(GEMINI_KEY)}&pageSize=200`)
-      if (!r.ok) return []
-      const d: any = await r.json().catch(() => null)
-      const all: any[] = Array.isArray(d?.models) ? d.models : []
-      const usable = all
-        .filter(m => Array.isArray(m?.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
-        .map(m => String(m?.name || '').replace(/^models\//, ''))
-        .filter(n => /gemini/i.test(n) && /flash|pro/i.test(n) && !/embedding|aqa|tts|audio/i.test(n))
-      const rank = (n: string) => (/flash/i.test(n) ? 0 : 1) * 100 + (/2\.5/.test(n) ? 0 : /2\.0/.test(n) ? 1 : 2)
-      return usable.sort((a, b) => rank(a) - rank(b)).filter(n => !MODELS.includes(n)).slice(0, 6)
-    } catch { return [] }
-  }
-
-  if (cachedModel) await tryModels([cachedModel])
-  if (!resp && !hardStop) await tryModels(MODELS.filter(m => m !== cachedModel))
-  if (!resp && !hardStop && lastStatus === 404) {
-    const discovered = await discoverModels()
-    if (discovered.length) await tryModels(discovered)
-  }
-  if (hardStop) return hardStop
-  if (!resp) return busy()
-
-  let data: any
-  try { data = await (resp as Response).json() } catch { return busy() }
-  const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text
+  let raw = ''
+  try {
+    const r = await fetch(GROQ, { method: 'POST', signal: AbortSignal.timeout(25000), headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${GROQ_KEY}` }, body: reqBody })
+    // Only the number, so a stopped reader can be told apart from a busy one.
+    if (!r.ok) { console.error('[parse-meal] reader said', r.status); return busy(r.status) }
+    raw = String((await r.json())?.choices?.[0]?.message?.content || '')
+  } catch { return busy() }
   if (!raw) return busy()
 
   let parsed: any
