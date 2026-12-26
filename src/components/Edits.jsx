@@ -20,6 +20,14 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'Unchecking a medication asks why too',
+    changes: [
+      'If you uncheck a dose and say you missed it, you get the same questions as on the medication card: Skipped or Couldn’t take it, and why, if you want to say. Before, it closed without asking.',
+      'It takes the place of “Add a note” there.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'One circle: tap for done, tap twice for “Didn’t get to it”',
     changes: [
       'One tap on a task’s circle is done, and it fills in with a check mark. Two taps is “Didn’t get to it”: a light circle with a small dash. Empty means nothing was said. The same tap again clears it, and so does Undo.',
