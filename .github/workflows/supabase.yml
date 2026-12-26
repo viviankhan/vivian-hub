@@ -83,8 +83,8 @@ jobs:
       - name: Deploy parse-event
         if: steps.have.outputs.ok == 'yes'
         run: supabase functions deploy parse-event --project-ref "${{ steps.have.outputs.ref }}"
-      # Reads a food photo for the food log. Refuses every photo until the two
-      # CLOUDFLARE_ secrets are set (see the function's own notes).
+      # Reads a food photo for the food log. Refuses every photo until
+      # ai_door is filled in (see the function's own notes).
       - name: Deploy parse-meal
         if: steps.have.outputs.ok == 'yes'
         run: supabase functions deploy parse-meal --project-ref "${{ steps.have.outputs.ref }}"

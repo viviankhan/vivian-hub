@@ -8,7 +8,7 @@
 // meal, the time and the place itself (src/lib/foodGuess.js). Nothing here
 // writes to the database and the photo is not kept here.
 //
-// Off until the AI's two secrets are set (below).
+// Off until the ai_door table is filled in (below).
 // Deployed by .github/workflows/supabase.yml, or:
 //     supabase functions deploy parse-meal
 //
@@ -31,25 +31,35 @@ const ANON = Deno.env.get('SUPABASE_ANON_KEY') || ''
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
 
 // ── The AI: Gemma 4, an open model, run by Cloudflare (Workers AI) ──
-// Chosen because Cloudflare says it doesn't train on what is sent, and doesn't
-// keep it once the answer is back:
+// Chosen because Cloudflare says it doesn't train on what is sent:
 // https://developers.cloudflare.com/workers-ai/platform/data-usage/
 // Free up to a daily allowance, then it stops. Nothing falls back to a service
-// that keeps or trains on what it's sent. Two secrets, never in the app:
-//     CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_AI_TOKEN
+// that trains on what it's sent. It is reached through a small private Worker
+// (cloudflare/bloom-ai.js); its address and key sit in the ai_door table, which
+// only these functions can read (supabase_ai_door.sql).
 // The same block is in parse-event, parse-receipt and parse-meal.
-const CF_ACCOUNT = (Deno.env.get('CLOUDFLARE_ACCOUNT_ID') || '').trim()
-const CF_TOKEN = (Deno.env.get('CLOUDFLARE_AI_TOKEN') || '').trim()
-const CF_MODEL = Deno.env.get('CLOUDFLARE_AI_MODEL') || '@cf/google/gemma-4-26b-a4b-it'
-const AI_READY = /^[0-9a-f]{32}$/i.test(CF_ACCOUNT) && !!CF_TOKEN
+let door: { url: string; key: string } | null = null
+async function aiDoor() {
+  if (door || !SERVICE_KEY) return door
+  const headers: Record<string, string> = { apikey: SERVICE_KEY }
+  if (SERVICE_KEY.startsWith('eyJ')) headers.Authorization = `Bearer ${SERVICE_KEY}`
+  try {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/ai_door?select=url,key`, { headers })
+    const row = r.ok ? (await r.json())?.[0] : null
+    if (row?.key && /^https:/.test(row?.url || '')) door = { url: row.url, key: row.key }
+  } catch { /* not reachable just now: asked again next time */ }
+  return door
+}
 type Picture = { data: string; mimeType: string }
-// → { text, cut } or { status }: 504 too slow, 0 no answer at all.
+// → what it said, whether it was cut short, and a status: 504 too slow, 0 no answer.
 async function askAi(prompt: string, pictures: Picture[], { temperature = 0.1, maxTokens = 2000, ms = 60_000 } = {}): Promise<{ text: string; cut: boolean; status: number }> {
   try {
-    const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/ai/v1/chat/completions`, {
-      method: 'POST', signal: AbortSignal.timeout(ms), headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${CF_TOKEN}` },
+    const at = await aiDoor()
+    if (!at) return { text: '', cut: false, status: 0 }
+    const r = await fetch(at.url, {
+      method: 'POST', signal: AbortSignal.timeout(ms), headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${at.key}` },
       body: JSON.stringify({
-        model: CF_MODEL, temperature, max_completion_tokens: maxTokens,
+        temperature, max_completion_tokens: maxTokens,
         messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, ...pictures.map(p => ({ type: 'image_url', image_url: { url: `data:${p.mimeType};base64,${p.data}` } }))] }],
         chat_template_kwargs: { enable_thinking: false }, response_format: { type: 'json_object' },
       }),
@@ -64,7 +74,6 @@ async function askAi(prompt: string, pictures: Picture[], { temperature = 0.1, m
     return { text: '', cut: false, status: slow ? 504 : 0 }
   }
 }
-const AVAILABLE = AI_READY && !!SERVICE_KEY
 
 // Daily AI allowance per account (see use_ai_quota in supabase_security_fixes.sql).
 // Counts this call and says whether it fits; set the AI_DAILY_* secrets to
@@ -107,9 +116,9 @@ Deno.serve(async (req) => {
  try {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   // Lets the app know whether to offer it at all.
-  if (req.method === 'GET') return json({ available: AVAILABLE })
+  if (req.method === 'GET') return json({ available: !!(await aiDoor()) })
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
-  if (!AVAILABLE) return json({ error: 'Photo recognition isn’t available yet.', status: 'off' }, 503)
+  if (!(await aiDoor())) return json({ error: 'Photo recognition isn’t available yet.', status: 'off' }, 503)
 
   // verify_jwt is off (for the CORS preflight), and every call spends the
   // free allowance, so only a signed-in Bloom user may make one.

@@ -51,8 +51,7 @@ if you've already done `AI_SETUP.md`, you only need to deploy one more function:
 supabase functions deploy parse-receipt
 ```
 
-The two Cloudflare secrets you already set are reused. If you haven't set them
-up yet, follow `AI_SETUP.md` first, then run the deploy above.
+If you haven't set it up yet, follow `AI_SETUP.md` first, then run the deploy above.
 
 ### Without the AI
 

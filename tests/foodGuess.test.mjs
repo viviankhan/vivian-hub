@@ -131,6 +131,7 @@ globalThis.Deno = { env:{ get:k => env[k] }, serve:f => { handler = f } }
 const realFetch = globalThis.fetch
 globalThis.fetch = async (url, o) => {
   if (String(url).includes('/auth/')) return new Response(who || '{}', { status:who ? 200 : 401 })
+  if (String(url).includes('/ai_door')) return new Response('[{"url":"https://door.example","key":"k"}]')
   if (String(url).includes('/rpc/')) return quota()
   sent.push(JSON.parse(o.body))
   if (status !== 200) return new Response('provider words about the photo', { status })
@@ -141,13 +142,13 @@ const load = async (vars) => {
   const file = new URL(`./.parseMeal.${Math.random().toString(36).slice(2)}.tmp.mjs`, import.meta.url)
   writeFileSync(file, code); try { await import(file.href) } finally { rmSync(file) }
 }
-const VARS = { CLOUDFLARE_AI_TOKEN:'k', CLOUDFLARE_ACCOUNT_ID:'a'.repeat(32), SUPABASE_URL:'http://x', SUPABASE_ANON_KEY:'a', SUPABASE_SERVICE_ROLE_KEY:'s' }
+const VARS = { SUPABASE_URL:'http://x', SUPABASE_ANON_KEY:'a', SUPABASE_SERVICE_ROLE_KEY:'s' }
 const seg = (m, ...d) => [0xff, m, 0, d.length + 2, ...d]
 const pic = (...extra) => Buffer.from([0xff, 0xd8, ...seg(0xe0, 74, 70, 73, 70, 0), ...extra.flat(), ...seg(0xda, 1), ...Array(100).fill(7), 0xff, 0xd9]).toString('base64')
 const good = pic()
 const call = async (body, method = 'POST') => { const r = await handler(new Request('http://x', { method, ...(method === 'POST' ? { body:JSON.stringify(body) } : {}) })); return [r.status, await r.json()] }
 // Off without its key: nothing is read or sent on.
-for (const vars of [{ ...VARS, CLOUDFLARE_AI_TOKEN:'' }, { ...VARS, CLOUDFLARE_ACCOUNT_ID:'' }, { ...VARS, SUPABASE_SERVICE_ROLE_KEY:'' }]) {
+for (const vars of [{ ...VARS, SUPABASE_SERVICE_ROLE_KEY:'' }]) {
   await load(vars)
   assert.deepEqual(await call(null, 'GET'), [200, { available:false }]); assert.equal((await call({ image:good }))[0], 503)
 }

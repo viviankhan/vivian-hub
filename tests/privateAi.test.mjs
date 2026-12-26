@@ -4,12 +4,13 @@ import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { transformSync } from 'esbuild'
 
-const VARS = { CLOUDFLARE_ACCOUNT_ID:'a'.repeat(32), CLOUDFLARE_AI_TOKEN:'secret-token', SUPABASE_URL:'http://db', SUPABASE_ANON_KEY:'anon', SUPABASE_SERVICE_ROLE_KEY:'s', GEMINI_API_KEY:'old' }
-let env, handler, asked = [], status = 200, answer = '{}', finish = 'stop', logged = []
+const VARS = { SUPABASE_URL:'http://db', SUPABASE_ANON_KEY:'anon', SUPABASE_SERVICE_ROLE_KEY:'s', GEMINI_API_KEY:'old' }
+let door = [{ url:'https://door.example', key:'secret-token' }], env, handler, asked = [], status = 200, answer = '{}', finish = 'stop', logged = []
 globalThis.Deno = { env:{ get:(k) => env[k] }, serve:(f) => { handler = f } }
 console.error = (...a) => logged.push(a.join(' '))
 globalThis.fetch = async (url, o = {}) => {
   url = String(url)
+  if (url.startsWith('http://db/rest/v1/ai_door')) return new Response(JSON.stringify(door))
   if (url.startsWith('http://db/auth')) return new Response('{"id":"u1"}')
   if (url.startsWith('http://db/')) return new Response('true')
   asked.push({ url, auth:o.headers?.Authorization, body:JSON.parse(o.body) })
@@ -32,9 +33,9 @@ assert.equal(block('parse-event'), block('parse-receipt')); assert.equal(block('
 const rightPlace = (pictures) => {
   assert.equal(asked.length, 1, 'asked once')
   const { url, auth, body } = asked[0]
-  assert.equal(url, `https://api.cloudflare.com/client/v4/accounts/${'a'.repeat(32)}/ai/v1/chat/completions`)
+  assert.equal(url, 'https://door.example')
   assert.equal(auth, 'Bearer secret-token')
-  assert.match(body.model, /gemma/); assert.equal(body.chat_template_kwargs.enable_thinking, false)
+  assert.equal(body.chat_template_kwargs.enable_thinking, false)
   assert.deepEqual(body.messages[0].content.slice(1).map(c => c.image_url.url), pictures)
 }
 const failsQuietly = async (body) => {
@@ -65,8 +66,20 @@ assert.deepEqual([r[0], r[1].vendor, r[1].date, r[1].total, r[1].lineItems], [20
 rightPlace(['data:image/jpeg;base64,BBBB'])
 await failsQuietly({ image:'BBBB' })
 
-for (const name of ['parse-event', 'parse-receipt']) for (const k of ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_AI_TOKEN']) {
-  await load(name, { ...VARS, [k]:'' }); assert.equal((await call({ command:'x', image:'BBBB' }))[0], 503); assert.equal(asked.length, 0)
+for (const name of ['parse-event', 'parse-receipt', 'parse-meal']) for (const d of [[], [{ url:'', key:'k' }], { message:'no such table' }]) {
+  door = d; await load(name); assert.equal((await call({ command:'x', image:'BBBB' }))[0], 503); assert.equal(asked.length, 0)
 }
+// The Worker lets in only the key whose hash it holds, and runs only Gemma.
+const { default: worker } = await import('../cloudflare/bloom-ai.js')
+const { createHash } = await import('node:crypto')
+let ran = [], fails = ''
+const wenv = { KEY_HASH:createHash('sha256').update('secret-token').digest('hex'), AI:{ run:async (m, a) => { ran.push(m); if (fails) throw new Error(fails); return { got:a } } } }
+const knock = (key, body = '{"messages":[]}') => worker.fetch(new Request('http://w', { method:'POST', headers:key ? { authorization:'Bearer ' + key } : {}, body }), wenv)
+for (const k of ['', 'wrong', wenv.KEY_HASH]) assert.equal((await knock(k)).status, 401)
+assert.equal(ran.length, 0)
+assert.equal((await worker.fetch(new Request('http://w'), wenv)).status, 404)
+assert.deepEqual(await (await knock('secret-token', '{"model":"other","x":1}')).json(), { got:{ model:'other', x:1 } }); assert.match(ran[0], /gemma/)
+fails = '3036: You have used up your daily free allocation'; assert.equal((await knock('secret-token')).status, 429)
+fails = 'could not generate'; assert.equal((await knock('secret-token')).status, 502)
 assert.ok(!/private|secret-token/.test(logged.join()), 'nothing sent or said is logged')
 console.log('One private AI for the Assistant, receipts and food: all passed')

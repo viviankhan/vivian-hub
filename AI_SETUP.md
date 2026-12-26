@@ -78,25 +78,19 @@ It runs on **Gemma 4, an open model, on Cloudflare Workers AI's free plan**. The
 key stays on the server (a Supabase Edge Function), never in the app's public
 code. You just do this once.
 
-## 1. Get a free Cloudflare key
+Claude set this up on 2026-12-26, so there is nothing to do unless you start over.
 
-1. Sign in at **https://dash.cloudflare.com** and open **Workers AI**.
-2. Choose **Use REST API**, then **Create a Workers AI API Token**. Copy the
-   token and the **Account ID**.
+## 1. The private AI door on Cloudflare
 
-## 2. Give the key to your Supabase project (as a secret)
+`cloudflare/bloom-ai.js` is a small Worker on a free Cloudflare account. Deploy
+it with an AI binding called `AI`, logs off, and a text variable `KEY_HASH`.
 
-You need the [Supabase CLI](https://supabase.com/docs/guides/cli) once. From the
-project folder:
+## 2. Tell Supabase where it is
 
-```bash
-supabase login                       # first time only
-supabase link --project-ref fdvfpbhrojniiqqdnoii   # your project ref
-supabase secrets set CLOUDFLARE_ACCOUNT_ID=YOUR_ACCOUNT_ID CLOUDFLARE_AI_TOKEN=YOUR_TOKEN
-```
-
-The secret lives only in Supabase — it is never committed and never shipped to
-the browser.
+Paste `supabase_ai_door.sql` into **Supabase → SQL Editor** and run it. It makes
+a key, keeps it in a table only the server functions can read, and shows the
+`KEY_HASH` to give the Worker. Put the Worker's address in that row's `url`.
+Neither the address nor the key belongs in this repository, which is public.
 
 ## 3. Deploy the function
 
@@ -109,8 +103,8 @@ That's it. Open the app, tap **✨** on Today, paste something, and tap
 
 ### Same key also powers receipt scanning
 
-The **B&B** tab's "Scan a receipt" feature reuses this exact key. To turn it on,
-deploy one more function with the secret you already set:
+The **B&B** tab's "Scan a receipt" feature reuses this setup. To turn it on,
+deploy one more function:
 
 ```bash
 supabase functions deploy parse-receipt
@@ -138,8 +132,8 @@ the function directly, the old way, and works only while it stays open.
 - **Privacy:** the text you paste and any photo or document you add are sent to
   Gemma, an open model run by Cloudflare. Cloudflare says it doesn't train on them. Nothing is saved to your planner until you
   review the draft and tap Save, and the photo or file itself is never stored.
-- **Model:** `@cf/google/gemma-4-26b-a4b-it`. To change it, set the
-  `CLOUDFLARE_AI_MODEL` secret. It reads pictures as well as text.
+- **Model:** `@cf/google/gemma-4-26b-a4b-it`. To change it, edit
+  `cloudflare/bloom-ai.js`. It reads pictures as well as text.
   (After updating the app,
   redeploy `parse-event` once so it accepts documents — and so it suggests an
   icon for each new task; without the redeploy icons are still matched from
