@@ -5,6 +5,20 @@
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'A new good morning and goodnight, with the weather and what to wear',
+    changes: [
+      'Good morning is a set of pages that fade one into the next: Good morning over the sky outside, a quote, today’s weather with pictures of clothes that suit it, and what’s ahead today. It waits as one line on Today until noon. Tap Open. Then tap Next or swipe.',
+      'The old morning line is gone, with its settings.',
+      'Goodnight is the same the other way round: your day in pictures like Insights, tomorrow’s weather and first thing, a quote, then “Sleep tight” over the sky, and your coin. The nightly report is gone, because this covers it.',
+      'The sky behind both is the real one for the time and where you are. The sun is there only if it’s up. After dark it’s stars, with the moon in its real shape, if the moon is up.',
+      'Settings, More, Morning & night is where you add or remove parts, turn either one off, and pick °F or °C. If you usually feel cold or warm, say so there and the clothes change with it.',
+      'Tomorrow’s outfit is a part you can add to goodnight. Tap pictures or type it, and it’s there in the morning. Bloom offers to add it once, if a few things about tomorrow say it could help, like an early start and rain. If it goes unused for five goodnights, Bloom offers once to take it out.',
+      'The temperature is beside the date on Today. Tap it for the day’s weather and clothes. The night in the layers sidebar has clouds if it was cloudy.',
+      'The forecast comes from Open-Meteo, a free weather service. Bloom sends it a location rounded to about 7 miles, and nothing else about you. You can turn the weather off in Morning & night.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Connecting your websites takes one key and one button per device',
     changes: [
       'In Settings, Connections, Websites, you paste one NextDNS key and Bloom finds the rest. If your account has no configuration yet, Bloom makes one.',

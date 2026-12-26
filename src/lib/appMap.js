@@ -52,6 +52,7 @@ export const APP_MAP = [
   set('Labels', 'Settings → Labels', 'labels categories colours colors icons fields tags folders', { settings: 'categories' }),
   set('Account', 'Settings → Account', 'account sign out log out logout email password signed in', { settings: 'account' }),
   set('Food', 'Settings → More → Food', 'food photo photos recognition gemma cloudflare ai picture meal privacy camera calories nutrients', { settings: 'foodphotos' }),
+  set('Morning & night', 'Settings → More → Morning & night', 'good morning goodnight sunrise sunset quote mantra affirmation routine weather forecast temperature fahrenheit celsius rain snow clothes outfit what to wear wake up recap nightly report coin check-in', { settings: 'daybreak' }),
   set('Undo history', 'Settings → More → Undo history', 'undo history changes take back restore mistake', { settings: 'history' }),
   set('Saved versions', 'Settings → More → Saved versions', 'saved versions backup restore earlier copy recover lost data', { settings: 'versions' }),
   set('What changed in Bloom', 'Settings → More → What changed in Bloom', 'what changed updates changelog new features release notes edits', { settings: 'edits' }),
@@ -66,7 +67,6 @@ export const APP_MAP = [
 
   // ── How you're running → Settings ──
   set('Check-ins Bloom asks for', 'Insights → How you’re running → Settings → Check-ins', 'check-ins checkins mood ask me missed plan arrive late body check rough day name long app sessions late nights questions prompts nudges', { mind: 'ask' }),
-  set('Sleep & evenings', 'Insights → How you’re running → Settings → Sleep & evenings', 'sleep hours i need nightly report evening bedtime', { mind: 'night' }),
-  set('Good morning', 'Insights → How you’re running → Settings → Good morning', 'morning line session mantra affirmation quote good morning wake up', { mind: 'morning' }),
+  set('Sleep & evenings', 'Insights → How you’re running → Settings → Sleep & evenings', 'sleep hours i need evening bedtime alarm shortcut up by goodnight wording', { mind: 'night' }),
   set('Places & study words', 'Insights → How you’re running → Settings → Places & study', 'log time at places gym restaurant activity study words skipped study', { mind: 'places' }),
 ]

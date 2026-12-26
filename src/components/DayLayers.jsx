@@ -35,6 +35,8 @@ import { feelFor } from '../lib/songFeel.js'
 import { FeelSheet, feelLine, useOwnArt, useSongPrefs } from './NowPlaying.jsx'
 import { Icon } from './IconPicker.jsx'
 import NightSky from './NightSky.jsx'
+import { useWeather } from '../lib/weatherStore.js'
+import { cloudOver } from '../lib/weather.js'
 import SpotMap, { SPOT_MAP_H } from './SpotMap.jsx'
 
 // A lane mark is a Bloom icon ("glyph:walk") or a short text mark like ♪.
@@ -258,6 +260,7 @@ function whereAt(stops, ms) {
 
 // frac(ms) → 0..1 down the rail (DayRail's railFrac). width: the timeline's px width.
 export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, sessions = [], plays = [], stops = [], checkins = [], feels = [], onRate = null }) {
+  const { fc } = useWeather()
   const [tip, setTip] = useState(null)
   const [songSheet, setSongSheet] = useState(null)   // the listening stretch opened as a popup
   const [appSheet, setAppSheet] = useState(null)     // a stretch on the phone opened as a popup
@@ -280,7 +283,7 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
   const places = useMemo(() => (on.places
     ? placeMarks(dayPath(stops, { from, to: until, now: nowMs, nameOf: spotName, kindOf: kindOfStop, modeOf: tripMode, modeLabel: (m) => modeMeta(m).label }))
     : []), [on.places, stops, from, until])   // eslint-disable-line react-hooks/exhaustive-deps
-  const sleeps = useMemo(() => (layers.open ? sleepSpans(sessions, { from, to }).map(z => ({ ...z, sky: skyFor(z.fullS, z.fullE, whereAt(stops, (z.fullS + z.fullE) / 2)) })) : []), [layers.open, sessions, stops, from])   // eslint-disable-line react-hooks/exhaustive-deps
+  const sleeps = useMemo(() => (layers.open ? sleepSpans(sessions, { from, to }).map(z => ({ ...z, sky: { ...skyFor(z.fullS, z.fullE, whereAt(stops, (z.fullS + z.fullE) / 2)), cloud: cloudOver(fc, z.fullS, z.fullE) } })) : []), [layers.open, sessions, stops, fc, from])   // eslint-disable-line react-hooks/exhaustive-deps
   const moods = useMemo(() => (layers.open ? moodRuns(ribbonPieces(moodStops(checkins, { from, to }), sleeps, until)) : []), [layers.open, checkins, sleeps, from, until])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!tip) return; const t = setTimeout(() => setTip(null), tip.note ? 10000 : 5000); return () => clearTimeout(t) }, [tip])
   const active = LAYERS.filter(l => on[l.id])
