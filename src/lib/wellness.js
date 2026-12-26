@@ -203,8 +203,9 @@ export function cloudScale(energy) {
   const e = Math.max(1, Math.min(5, Number(energy) || 3))
   return 1 + 0.15 * (e - 3)
 }
-// The energy slider: pale to full, in the theme's colours.
-export const ENERGY_GRADIENT = 'linear-gradient(90deg, color-mix(in srgb, var(--bloom-header-peach) 45%, var(--cream)), var(--bloom-header-rose), var(--teal))'
+// The energy slider: blue for drained to pink for buzzing (Vivian, 2026-12-26),
+// each blended with the theme's own colours so it still changes with the theme.
+export const ENERGY_GRADIENT = 'linear-gradient(90deg, color-mix(in srgb, var(--bloom-header-start) 40%, #8FBCE6), var(--bloom-header-mid), color-mix(in srgb, var(--bloom-header-rose) 40%, #F0709E))'
 export function energyMeta(v) { return ENERGY.find(m => m.v === v) || ENERGY[2] }
 
 // Resolve an id to its metadata — built-in first, then any custom emotion.
