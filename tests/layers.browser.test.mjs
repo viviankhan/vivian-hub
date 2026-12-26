@@ -97,6 +97,14 @@ ok('folded up, the check-ins made inside it stay on its row', !!pos && pos.marks
 ok('the "now" dot is on the folded Work row, not below it', !!pos && pos.now >= pos.top - 2 && pos.now <= pos.bottom + 2 && await page.locator('[data-testid="now-in-collapsed"]').count() === 1, JSON.stringify(pos))
 ok('and the blob stays with the timeline\'s own "now" dot', !!pos && Math.abs(pos.blob - pos.now) <= 20, JSON.stringify(pos))
 
+console.log('— easy to tap —')
+await page.evaluate(() => localStorage.setItem('bloom_day_layers', JSON.stringify({ open:true, on:{ songs:true } })))
+await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500); await clearAsks()
+const room = await page.evaluate(() => { const m = document.querySelector('.layer-mark'); m.scrollIntoView({ block:'center' }); const i = m.querySelector('.layer-icon').getBoundingClientRect(), x = i.x + i.width / 2, y = i.y + i.height / 2
+  const on = (dx, dy) => m.contains(document.elementFromPoint(x + dx, y + dy)); return { all:[on(0, 0), on(-18, 0), on(18, 0), on(0, -20), on(0, 20)], gap:document.querySelector('.layer-btns').getBoundingClientRect().left - i.right } })
+ok('an icon can be tapped a little way off it, on every side', room.all.every(Boolean), JSON.stringify(room))
+ok('and it is well clear of the buttons on the right', room.gap >= 24, room.gap)
+
 console.log('— the night —')
 await page.evaluate(() => {
   const ms = (h, m = 0) => new Date(2026, 11, 7, h, m).getTime()

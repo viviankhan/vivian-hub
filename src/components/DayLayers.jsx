@@ -272,8 +272,8 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
   // The buttons take the panel's right-hand strip (BTN_STRIP wide); the lanes
   // start clear of it, so a button never sits on top of a mark.
   // It is wider than their box, and than ⋯ and + below it, so there is a clear
-  // gap before the first line.
-  const BTN_STRIP = 70
+  // gap, bigger than the ones between the lines, before the first line.
+  const BTN_STRIP = 78
   const { laneW, panelW } = laneLayout(shown.length, BTN_STRIP)
   const rightOf = (id) => BTN_STRIP + shown.findIndex(l => l.id === id) * laneW
   return (

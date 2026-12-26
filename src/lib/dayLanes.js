@@ -23,10 +23,10 @@ export const LAYERS = [
   { id: 'songs', label: 'Songs' },
 ]
 
-// How wide the sidebar is: `strip` for the buttons, then a slim lane, an icon
-// and a little air, for each layer that has something in it.
-export const LANE_W = 30
-export const laneLayout = (count, strip) => ({ laneW: LANE_W, panelW: strip + count * LANE_W + (count ? 4 : 0) })
+// How wide the sidebar is: `strip` for the buttons, then a lane for each
+// layer that has something in it: a 22px icon and 16px clear before the next.
+export const LANE_W = 38
+export const laneLayout = (count, strip) => ({ laneW: LANE_W, panelW: strip + count * LANE_W - (count ? 4 : 0) })
 
 // Side-by-side columns for marks that overlap in time.
 export function spread(marks, max = 3) {
