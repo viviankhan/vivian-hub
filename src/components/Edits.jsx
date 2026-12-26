@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'The mood clouds and feelings are glass too',
+    changes: [
+      'On the mood sheet, the clouds and the feelings are glass in your theme’s colors, like the conditions. The one you pick fills with its own color.',
+      'The health and energy sliders, and the Energy, Why and Edit list buttons, match.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'The button that shows while you scroll is back to its first version',
     changes: [
       'It sits right above ⋯ on Today and stays in that one spot. It no longer moves around looking for a free place, or disappears while you’re tapping it.',

@@ -1115,7 +1115,7 @@ export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options 
       {head}
       <div className="rail-moods">
         {MOODS.map(m => (
-          <button key={m.v} className={`rail-moodpick ${mood === m.v ? 'on' : ''}`} onClick={() => { change({ mood: m.v, fine: m.v }) }}
+          <button key={m.v} className={`rail-moodpick ${mood === m.v ? 'on' : ''}`} style={{ '--fx': m.color }} onClick={() => { change({ mood: m.v, fine: m.v }) }}
             aria-label={m.label} aria-pressed={mood === m.v} data-testid={`mood-${m.v}`}>
             <MoodCloud v={m.v} size={cloudSize(46, m.v, fine)} animate={mood === m.v} health={mood === m.v ? health : null} energy={mood === m.v ? energy : null} emotions={mood === m.v ? emotions : []} />
           </button>
@@ -1135,7 +1135,7 @@ export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options 
                     <span key={e.id} className="rail-emo-wrap">
                       <button
                         className={`rail-emo ${emotions.includes(e.id) ? 'on' : ''} ${armed === e.id ? 'armed' : ''}`}
-                        style={emotions.includes(e.id) ? { borderColor: e.color, background: `color-mix(in srgb, ${e.color} 16%, #fff)` } : undefined}
+                        style={{ '--fx': e.color }} aria-pressed={emotions.includes(e.id)}
                         onClick={() => chipClick(e.id)}
                         onPointerDown={() => startHold(e.id)}
                         onPointerUp={endHold} onPointerLeave={endHold}
@@ -1395,7 +1395,7 @@ function CatchUpSheet({ gap, rule, effects, onLog, onSkip, onCreateEffect, count
       <div className="rail-gap-ask soft">And how did it feel, overall? <span>optional</span></div>
       <div className="rail-moods sm">
         {MOODS.map(m => (
-          <button key={m.v} className={`rail-moodpick ${mood === m.v ? 'on' : ''}`}
+          <button key={m.v} className={`rail-moodpick ${mood === m.v ? 'on' : ''}`} style={{ '--fx': m.color }}
             onClick={() => { const off = mood === m.v && fine === m.v; setMood(off ? null : m.v); setFine(off ? null : m.v) }}
             aria-label={m.label} aria-pressed={mood === m.v}>
             <MoodCloud v={m.v} size={cloudSize(38, m.v, fine, 8)} animate={mood === m.v} />
