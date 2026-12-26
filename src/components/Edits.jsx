@@ -8,6 +8,7 @@ const EDIT_LOG = [
     summary: 'Ticked tasks that overlap are see-through too',
     changes: [
       'Ticked tasks that overlap now fade like every other ticked task, so your background shows through them. Where two of them cross, their colors mix.',
+      'A task with another task inside it, like a drive with laundry in it, is just a block now. It used to be drawn as a block and a pill at once.',
     ],
   },
   {

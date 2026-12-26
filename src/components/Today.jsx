@@ -286,8 +286,9 @@ const nestRight = (outer) => (outer?.length || 0) * NEST_INSET
 // layout slot gets shorter, so the normal pill can paint behind the next row.
 // No second lane, continuation segment, label, or schedule edit.
 // The pill is always drawn in the task's full colour. A ticked task is faded
-// by its whole row (or band), overlapping or not, so ticked tasks all look
+// by its whole row, overlapping or not, so ticked tasks all look
 // alike and two that overlap mix their colours where they cross.
+// A task that holds others is drawn as a block, never as a block and a pill.
 const DONE_OPACITY = .5
 const durationPillHeight = mins => Math.max(52, Math.round(spanHeight(mins)))
 // Rows have a minimum height, so a short pill can end before the next row
@@ -487,7 +488,7 @@ function BandCheck({ checked, color, onToggle }) {
 }
 // A block is a big area with words on it: its mood tint is gentler than a pill's.
 const BAND_VEIL = 0.5
-function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = false, menu = [], look = null, layers = null, nowAt = null, sleepRecord = null, sleepPlanned = true, sourceOverlapMins = 0 }) {
+function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = false, menu = [], look = null, layers = null, nowAt = null, sleepRecord = null, sleepPlanned = true }) {
   // A block is often drawn in several pieces (one per task inside it). Drips
   // hang only off its real bottom edge, never off each piece.
   const bandShape = look?.shape === 'drippy' ? (seg.roundBottom ? 'drippy' : null) : (look?.shape || null)
@@ -500,8 +501,6 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
     return (
       <div data-time-span="1" data-smin={seg.start} data-emin={seg.end} style={{ position:'relative', zIndex:0, minHeight:54, margin: seg.outer?.length ? 0 : '4px 0', padding: seg.outer?.length ? '4px 0' : 0, opacity: done?.7:1 }}>
         <OuterFilms tints={seg.outer} />
-        {/* A ticked folded row is already at .7, so this takes the pill the rest of the way. */}
-        {sourceOverlapMins > 0 && <div style={{position:'absolute',top:14,left:52,zIndex:-2,pointerEvents:'none',opacity:done ? DONE_OPACITY / .7 : 1}}><LayeredPill mins={sourceOverlapMins} color={seg.color} /></div>}
         <div style={{ position:'absolute', top: seg.outer?.length ? 4 : 0, bottom: seg.outer?.length ? 4 : 0, left:nestLeft(seg.outer), right:nestRight(seg.outer), background:seg.color, opacity: (seg.opacity ?? BLOCK_FILM_OPACITY) * (done ? 0.6 : 1), zIndex:-1, borderRadius:16 }} />
         <div style={{ position:'absolute', top:0, bottom:0, left:76.5, width:3, borderRadius:3, background:seg.color, opacity:.5, zIndex:-1 }} />
         {/* "Now" is somewhere in this folded block: the dot rides its row, as
@@ -539,7 +538,6 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
     <div onClick={onAdd} title="Add a task in this block" data-time-span="1" data-smin={seg.start} data-emin={seg.end}
       style={{ position:'relative', zIndex:0, minHeight:h, cursor:'pointer' }}>
       <OuterFilms tints={seg.outer} />
-      {sourceOverlapMins > 0 && <div style={{position:'absolute',top:14,left:52,zIndex:-2,pointerEvents:'none',opacity:checked ? DONE_OPACITY : 1}}><LayeredPill mins={sourceOverlapMins} color={seg.color} /></div>}
       <div data-band-shape={bandShape || ''} style={{ position:'absolute', top: seg.roundTop?6:0, bottom: seg.roundBottom?6:0, left:nestLeft(seg.outer), right:nestRight(seg.outer), background:seg.color, opacity:seg.opacity ?? BLOCK_FILM_OPACITY, zIndex:-1,
         borderTopLeftRadius:seg.roundTop?16:0, borderTopRightRadius:seg.roundTop?16:0, borderBottomLeftRadius:seg.roundBottom?16:0, borderBottomRightRadius:seg.roundBottom?16:0,
         ...(bandShape ? { clipPath: bandClip(bandShape), WebkitClipPath: bandClip(bandShape) } : {}) }} />
@@ -6010,8 +6008,6 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
           return starts.length ? Math.min(...starts) - task._mins : null
         }
         // This row starts while an earlier pill is still drawn behind it.
-        // A task that holds others and runs into a separate block draws its own pill.
-        const holderRunsOn = b => !!b?.auto && blocks.some(next => next.start > b.start && next.start < (b.ownEnd ?? b.end) && !relatedBlocks(b, next))
         const underLayerAt = (task, i) => task._mins != null && renderTimed.slice(0, i).some((t, j) =>
           slotBeforeOverlap(t, j) != null && t._mins + t._dur > task._mins)
         const maybeGap = (startMins, nextColor, upcoming = null) => {
@@ -6088,7 +6084,6 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
           const bb = (seg, controls) => <BlockBand key={'seg-'+seg.id} seg={seg}
             sleepRecord={seg.label && isSleepItem(b) ? sleepBandRecord(b.start < 720 ? addDays(dateKey, -1) : dateKey, nights, sleepBadges) : null}
             sleepPlanned={!b?.sleepRecorded}
-            sourceOverlapMins={holderRunsOn(b) && seg.start === b.start ? (b.ownEnd ?? b.end) - b.start : 0}
             look={taskLook({ startMs: dayStartMs + seg.start * 60000, endMs: dayStartMs + seg.end * 60000 }, wlCheckins)}
             layers={null}
             onEdit={()=>openContainer(s.bid)}
