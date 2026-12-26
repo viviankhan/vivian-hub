@@ -284,21 +284,21 @@ export function Around({ it, found, w, effects, today, texts, onClose, foot, tim
 // usual? When I click on it, I expect that data." So: this week beside the usual,
 // and each day of it. For a symptom, the times it came and what those days shared.
 const LEVELS = ['mood', 'energy', 'body'], brief = (m) => clock(m).replace(':00', '').replace(/ (A|P)M/, (_, a) => a.toLowerCase())
-const FROM = { wake: 'From when you first pick up your phone.', bed: 'From when your phone was last used.', work: 'From when your phone was at work.' }
+const FROM = { wake: 'Estimated from your first recorded phone activity.', bed: 'Estimated from your last recorded phone activity.', work: 'Estimated from when your phone was recorded at work.' }
 const said1 = (d, v) => (LEVELS.includes(d.key) ? cap(rated(v, d.key)) : ['wake', 'bed'].includes(d.key) ? clock(v) : `${hm(v)} a day`)
 export function Data({ d }) {
   const day = (k) => new Date(k + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'narrow' }), art = (v, size) => (d.key === 'mood' ? <MoodCloud v={step(v)} size={size} /> : d.key === 'energy' ? <Battery v={v} size={size * .8} /> : null)
   if (d.kind === 'times') return <div className="data" data-testid="data-times">
-    {d.counts && <div className="data-two">{[['Last 4 weeks', d.counts[0]], ['The 4 before', d.counts[1]]].map(([name, n]) => <div key={name}><small>{name}</small><b>{n ? `${n} day${n === 1 ? '' : 's'}` : 'None'}</b></div>)}</div>}
-    {d.shared.length > 0 && <p>Those days often had <b>{d.shared.join(', ')}</b> too.</p>}
-    {d.every > 1 && <p>It comes about every {d.every} days.</p>}
+    {d.counts && <div className="data-two">{[['Last 4 weeks', d.counts[0]], ['Previous 4 weeks', d.counts[1]]].map(([name, n]) => <div key={name}><small>{name}</small><b>{n ? `${n} day${n === 1 ? '' : 's'}` : 'None'}</b></div>)}</div>}
+    {d.shared.length > 0 && <p>You also often logged <b>{new Intl.ListFormat('en-US').format(d.shared)}</b> on those days.</p>}
+    {d.every > 1 && <p>About {d.every} days between recorded episodes.</p>}
     {d.times.map((t, i) => <div key={i} className="data-time"><b>{shortDay(t.date)}</b><span>{t.at}{t.mins ? `, for ${hm(t.mins)}` : ''}</span>
       <span className="data-with">{t.mood != null && <span><MoodCloud v={step(t.mood)} size={24} />{rated(t.mood)}</span>}{t.energy != null && <span><Battery v={t.energy} size={20} />{rated(t.energy, 'energy')}</span>}{t.also.map(n => <span key={n}>{n}</span>)}</span>
       {t.note && <span className="day-quote">“{t.note}”</span>}</div>)}
   </div>
   const count = d.kind === 'count', times = (n) => (n === 0 ? 'None' : `${n} day${n === 1 ? '' : 's'}`)
   return <div className="data" data-testid="data-usual">
-    <div className="data-two">{[['This week', d.now], ['Usually', d.before]].map(([name, v]) => <div key={name}><small>{name}</small>{v != null && art(v, 54)}<b>{v == null ? 'Not enough earlier days yet' : count ? (name === 'Usually' ? `About ${times(Math.round(v))} a week` : times(v)) : said1(d, v)}</b></div>)}</div>
+    <div className="data-two">{[[d.soFar ? 'This week so far' : 'Last 7 days', d.now, [d.days[0].date, d.days.at(-1).date]], ['Usual week', d.before, d.base]].map(([name, v, dates]) => <div key={name}><small>{name}</small>{dates && <small className="data-dates">{shortDay(dates[0])} to {shortDay(dates[1])}</small>}{v != null && art(v, 54)}<b>{v == null ? 'Not enough earlier days yet' : count ? (name === 'Usual week' ? `About ${times(Math.round(v))}` : times(v)) : said1(d, v)}</b></div>)}</div>
     <div className="data-days">{d.days.map(x => <span key={x.date}>{x.v == null ? <em /> : count ? <Icon value="glyph:run" size={20} color="#6d63a3" /> : art(x.v, 30) || <b>{['wake', 'bed'].includes(d.key) ? brief(x.v) : hm(x.v).replace(/ .*/, '')}</b>}<small>{day(x.date)}</small></span>)}</div>
     {count && d.days.filter(x => x.names.length).map(x => <p key={x.date}><b>{new Date(x.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long' })}</b> {x.names.join(', ')}</p>)}
     {FROM[d.key] && <p className="you-quiet">{FROM[d.key]}</p>}

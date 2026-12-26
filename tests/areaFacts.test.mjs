@@ -76,7 +76,7 @@ assert.deepEqual([goalGlance([{ glance: null, aside: true }], 10), goalGlance([]
   assert.deepEqual(d.shared, ['Bloated']); assert.equal(d.times.length, 3); assert.equal(d.times[0].date, key(1)); assert.equal(d.times[0].mins, 60)
   assert.deepEqual(symptomDays(r('p'), { episodes: days.map(i => ep('p', i, 8)), effects, table: table(() => ({ mood: 3 })), today }).shared, [])
   const f = areaFacts({ portrait: portrait(i => ({ energy: i < 7 ? 2 : 4 })), today, now: new Date(2026, 11, 20, 15).getTime() }), e = f.body.find(x => x.id === 'avg:energy')
-  assert.deepEqual([e.data.now, e.data.before, e.data.days.length], [2, 4, 7]) }
+  assert.deepEqual([e.data.now, e.data.before, e.data.days.length, e.data.base], [2, 4, 7, [key(59), key(7)]]) }
 // A blob never gives a count of days or a rating out of 5.
 for (const x of ['body', 'mind', 'goals'].flatMap(k => [...seen[k]])) if (x.glance) assert.doesNotMatch(x.glance.text || x.glance, /of (5|7|28)\b|\/5/, x.id)
 console.log('What each blob says: all passed')
