@@ -1,15 +1,14 @@
-// The three blobs at the top of Insights: Body, Mind and Goals. Their size and
-// outline come only from what was recorded in the last 28 days:
+// The three shapes at the top of Insights: Body, Mind and Goals.
 //
-//   size       how many of those days have something recorded
-//   outline    the days run clockwise from the top, oldest first. It reaches out
-//              where more was recorded and dips where nothing was.
-//   specks     one for each recorded day, on that day's side
-//   threads    two blobs joined through Synthesize by something noticed in both.
-//              A line is solid once it has shown up again on newer days, dashed
-//              before that, and it never means a cause.
+//   size       how many of the last 28 days have something recorded
+//   outline    a smooth, slightly uneven round, each of the three its own, the
+//              same every day. It isn't a record of anything.
+//   stems      a thin line from a shape to Synthesize when something noticed
+//              links it to another. Solid once it has shown up again on newer
+//              days, dashed before that, and it never means a cause.
 //
-// The slow movement on screen is a ripple of about 1% (InsightBlobs.jsx).
+// Matte and still on purpose (Vivian, 2026-12-25: "feels gross. More organic
+// less weird goo"): no membrane round them, no specks, no gloss, no wobble.
 // Pure: tests/organism.test.mjs.
 
 export const SPAN = 28
@@ -79,31 +78,16 @@ export function smooth(ps, closed = false) {
   }
   return d + (closed ? 'Z' : '')
 }
-const POINTS = 72, TAU = Math.PI * 2
-const angle = (i, count) => -Math.PI / 2 + ((i + 0.5) / count) * TAU
-// How far out the outline is at each of 72 angles, 0.8 to 1 of the blob's size.
-// Each day pushes on its own side and a little on its neighbours'. With every
-// day the same, or none, it is a circle.
-export function outline(cells) {
-  const count = cells.length || 1, levels = cells.map(c => c.level ?? 0)
-  const at = Array.from({ length: POINTS }, (_, i) => {
-    let sum = 0, all = 0
-    for (let d = 0; d < count; d++) { let gap = Math.abs(i / POINTS * count - (d + .5)); gap = Math.min(gap, count - gap); const w = Math.exp(-((gap / 1.25) ** 2)); sum += w * levels[d]; all += w }
-    return all ? sum / all : 0
-  })
-  const hi = Math.max(...at), lo = Math.min(...at)
-  return at.map(v => 1 - Math.min(.2, (hi - v) * .36) * (hi > lo ? 1 : 0))
+const POINTS = 48, TAU = Math.PI * 2
+// How far out the edge is all the way round, up to 1: a pebble or a petal, not a circle.
+const LEAN = { body: [.5, 2.1], mind: [2.4, .4], goals: [4.1, 3.3] }
+export function outline(id) {
+  const [a, b] = LEAN[id] || LEAN.body
+  return Array.from({ length: POINTS }, (_, i) => { const t = i / POINTS * TAU; return .955 + .03 * Math.sin(2 * t + a) + .015 * Math.sin(3 * t + b) })
 }
-// The outline as a path. `t` is the ripple's time in seconds, or null for still.
-export function membrane(shape, c, r, t = null, seed = 0) {
-  return smooth(shape.map((v, i) => {
-    const a = -Math.PI / 2 + (i / POINTS) * TAU, ripple = t == null ? 0 : .007 * Math.sin(3 * a + t * .9 + seed) + .005 * Math.sin(5 * a - t * .7 + seed * 2)
-    return [c[0] + Math.cos(a) * r * (v * .988 + ripple), c[1] + Math.sin(a) * r * (v * .988 + ripple)]
-  }), true)
-}
-// Bigger with more days recorded: two days is about two thirds of a full one, and
-// an empty one is the smallest, still big enough to read and tap.
-export const share = (n) => (n == null ? .8 : n ? .68 + .32 * Math.sqrt(n / SPAN) : .58)
+export const edge = (shape, c, r) => smooth(shape.map((v, i) => { const a = -Math.PI / 2 + i / POINTS * TAU; return [c[0] + Math.cos(a) * r * v, c[1] + Math.sin(a) * r * v] }), true)
+// Bigger with more days recorded, and never so small that its words don't fit.
+export const share = (n) => (n == null ? .85 : n ? .8 + .2 * Math.sqrt(n / SPAN) : .74)
 const far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1])
 
 // Where the three and Synthesize sit in a space of this size: as big as fits
@@ -125,56 +109,26 @@ export function layout(org, width, height) {
     if (!best) continue
     const blobs = org.areas.map((a, i) => cell(a, best.spots[i], Math.max(44, R * share(a.recorded)))), linked = new Map()
     for (const l of org.links) for (const id of [l.from, l.to]) linked.set(id, linked.get(id) || l.held)
-    return { width, height, R, hub: best.hub, blobs, tissue: tissue(blobs, best.hub),
+    return { width, height, R, hub: best.hub, blobs,
       // A blob is joined to Synthesize only when something links it to another.
-      necks: blobs.filter(b => linked.has(b.id)).map(b => ({ id: b.id, held: linked.get(b.id), d: neck(b, best.hub) })) }
+      necks: blobs.filter(b => linked.has(b.id)).map(b => ({ id: b.id, held: linked.get(b.id), d: stem(b, best.hub) })) }
   }
   return null
 }
-// The bridge between a blob and the middle, wide where it meets each and narrow between.
-function neck(b, hub) {
+// The stem between a shape and the middle: a thin line with a slight bend, like a stalk.
+function stem(b, hub) {
   const turn = Math.atan2(hub.c[1] - b.c[1], hub.c[0] - b.c[0]), on = (c, r, a) => [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r]
-  const p = [on(b.c, b.r * .86, turn - .42), on(b.c, b.r * .86, turn + .42)], q = [on(hub.c, hub.r * .9, turn + Math.PI + .62), on(hub.c, hub.r * .9, turn + Math.PI - .62)]
-  const mid = on(b.c, (b.r + far(b.c, hub.c) - hub.r) / 2, turn), pull = (u, v) => { const m = [(u[0] + v[0]) / 2, (u[1] + v[1]) / 2]; return [mid[0] + (m[0] - mid[0]) * .3, mid[1] + (m[1] - mid[1]) * .3] }
-  return `M${pt(p[0])}Q${pt(pull(p[0], q[0]))} ${pt(q[0])}L${pt(q[1])}Q${pt(pull(p[1], q[1]))} ${pt(p[1])}Z`
+  const p = on(b.c, b.r * .9, turn - .12), q = on(hub.c, hub.r, turn + Math.PI + .12), m = on([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], 5, turn + Math.PI / 2)
+  return `M${pt(p)}Q${pt(m)} ${pt(q)}`
 }
-// One blob, placed.
-export function cell(a, c, r) {
-  const shape = outline(a.cells), count = a.cells.length || 1
-  return { ...a, c, r, shape, d: membrane(shape, c, r),
-    // Inside the edge, clear of the words, at depths and sizes that repeat every seven
-    // days so they don't sit in a row. Among those, more recorded is bigger.
-    specks: a.cells.map((x, i) => {
-      if (x.level == null) return null
-      const t = angle(i, count), depth = r * (shape[Math.round((i + .5) / count * POINTS) % POINTS] - [.1, .2, .13, .24, .08, .17, .22][i % 7])
-      return { p: [f1(c[0] + Math.cos(t) * depth), f1(c[1] + Math.sin(t) * depth)], r: f1((1.4 + x.level * [2.2, 4, 1.6, 3, 4.6, 2, 3.4][i % 7]) * r / 90) }
-    }).filter(Boolean) }
-}
+// One shape, placed.
+export const cell = (a, c, r) => ({ ...a, c, r, d: edge(outline(a.id), c, r) })
 // Each pair of blobs that something links, once: from one, through the middle, to the other.
 export function threads(links, at, via) {
   const seen = new Map()
   for (const l of links) { const k = [l.from, l.to].sort().join(), old = seen.get(k); if (!old || (l.held && !old.held)) seen.set(k, { ...l, k }) }
   return [...seen.values()].map(l => ({ k: l.k, from: l.from, to: l.to, held: l.held, w: f1(2.5 + Math.min(1, l.days / 60) * 3.5), d: smooth([at[l.from], via, at[l.to]]) }))
 }
-// The soft sheet they all sit in: a line followed around them, close in.
-function tissue(blobs, hub) {
-  // Small beads between each blob and the middle keep it one piece.
-  const balls = [...blobs.map(b => ({ c: b.c, r: b.r })), hub, ...blobs.flatMap(b => [.4, .6, .8].map(k => ({ c: [0, 1].map(i => b.c[i] + (hub.c[i] - b.c[i]) * k), r: hub.r * .62 })))]
-  const field = (x, y) => balls.reduce((s, b) => s + (b.r / Math.max(1, Math.hypot(x - b.c[0], y - b.c[1]))) ** 6, 0)
-  const slope = (x, y) => [field(x + .5, y) - field(x - .5, y), field(x, y + .5) - field(x, y - .5)]
-  return [.5, .8].map(level => {
-    let [x, y] = [blobs[0].c[0], blobs[0].c[1] - blobs[0].r]
-    const ps = [], onto = (times = 6) => { for (let i = 0; i < times; i++) { const g = slope(x, y), n = g[0] ** 2 + g[1] ** 2 || 1, k = Math.max(-9, Math.min(9, (level - field(x, y)) / n)); const far = Math.hypot(k * g[0], k * g[1]), cap = far > 6 ? 6 / far : 1; x += k * g[0] * cap; y += k * g[1] * cap } }
-    onto(60)
-    for (let i = 0; i < 900; i++) {
-      onto(); ps.push([x, y])
-      if (i > 20 && Math.hypot(x - ps[0][0], y - ps[0][1]) < 3.2) break
-      const g = slope(x, y), n = Math.hypot(...g) || 1; x += g[1] / n * 4; y -= g[0] / n * 4
-    }
-    return smooth(ps.filter((_, i) => i % 2 === 0 && i < ps.length - 2), true)
-  })
-}
-
 // The values behind a small picture: one cell a day, null when nothing was recorded.
 export function cellsOf(table, key, days = 35) {
   const rows = table.slice(-days), vals = rows.map(r => r[key]).filter(has), lo = Math.min(...vals), hi = Math.max(...vals)

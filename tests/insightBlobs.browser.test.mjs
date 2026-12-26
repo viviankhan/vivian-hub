@@ -72,9 +72,7 @@ const front = (p) => p.evaluate(() => {
   return { hits, out, first: f, cut: first.scrollWidth > first.clientWidth || [...first.children].some(e => e.scrollHeight > e.clientHeight + 2 && getComputedStyle(e).overflow !== 'visible'), bar: q('.bottom-nav').getBoundingClientRect().top, head: box(q('.header')).b, wide: document.documentElement.scrollWidth <= innerWidth, y: scrollY,
     owns: hits.every(h => q(`[data-testid=${h.id}]`).contains(document.elementFromPoint(h.x, h.y)) && [0, 1, 2, 3].every(k => q(`[data-testid=${h.id}]`).contains(document.elementFromPoint(h.x + Math.cos(k * 1.571) * h.w * .46, h.y + Math.sin(k * 1.571) * h.w * .46)))) }
 })
-const avg = (l) => String(Math.round(l.reduce((a, b) => a + b, 0) / l.length * 10) / 10)
-const inLast = (n) => full.wellness_checkins.filter(c => c.date > key(n)), moods = inLast(7).map(c => c.mood), energies = inLast(7).filter(c => c.energy).map(c => c.energy)
-const chemWeek = full.time_logs.filter(l => l.date > key(7) && /Chem/.test(l.title)), hm = (m) => `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`, climbs = full.time_logs.filter(l => l.title === 'Climbing' && l.date > key(28)).length
+const chemWeek = full.time_logs.filter(l => l.date > key(7) && /Chem/.test(l.title)), hm = (m) => `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`
 // The longest thing the front can have to say, for the least room it can have.
 const long = { ...full, life_compass: { goals: [{ id: 'chem', name: 'Organic chemistry, second semester, and all of the lab reports for it', words: 'chemistry' }] } }
 
@@ -89,7 +87,7 @@ for (const size of WIDTHS) {
     places[name] = m.hits.map(x => x.x); places[name + 'R'] = m.hits.slice(0, 3).map(x => x.w)
     await shot(p, `${w}-${name}`)
     if (name === 'empty') {
-      ok(`${what}: it says so, with no number but how far back it looked`, (await p.getByTestId('ins-first').innerText()).trim() === 'Nothing recorded in the last 28 days.' && (await p.getByTestId('lv-map').innerText()).match(/Nothing\s+recorded/g).length === 3 && !/\d/.test(await p.getByTestId('lv-map').innerText()) && await p.locator('.speck, .shine, .bl-neck').count() === 0, await p.getByTestId('study').innerText())
+      ok(`${what}: it says so, with no number but how far back it looked`, (await p.getByTestId('ins-first').innerText()).trim() === 'Nothing recorded in the last 28 days.' && (await p.getByTestId('lv-map').innerText()).match(/Nothing\s+recorded/g).length === 3 && !/\d/.test(await p.getByTestId('lv-map').innerText()) && await p.locator('.bl-neck').count() === 0, await p.getByTestId('study').innerText())
       const b = await openArea(p, 'body'); ok(`${what}: Body says there is nothing, and its views are still there`, (await b.getByTestId('ins-none').innerText()) === 'Nothing recorded for Body in the last 28 days.' && await b.getByTestId('ins-item').count() === 0)
       const l = await openArea(p, 'synth'); ok(`${what}: Synthesize says there are no links, in one line`, (await l.getByTestId('ins-none').innerText()) === 'Nothing recorded links Body, Mind and Goals yet.' && await l.getByTestId('bl-thread').count() === 0)
     }
@@ -109,32 +107,33 @@ for (const size of WIDTHS) {
     }
     if (name === 'thin') {
       const t = await p.getByTestId('study').innerText()
-      ok(`${what}: only what was recorded: two moods, and one done chore is not goal progress, nothing for Body`, /You rated your mood 3\.5 of 5 on average\.\s+2 days rated in the last 7 days\./.test(t) && /Mood 3\.5\/5/.test(t) && /No (goal )?progress\s+recorded\s+this week/.test(t) && !/done|plants/i.test(t) && /Body\s+Nothing\s+recorded/.test(t) && await p.locator('.bl-blob.mind .speck').count() === 2 && await p.locator('.bl-blob.goals .speck').count() === 1 && await p.locator('.bl-blob.body .speck').count() === 0, t)
+      ok(`${what}: only what was recorded: two moods, and one done chore is not goal progress, nothing for Body`, /Your mood has been between okay and good this week\.\s+From 2 days you rated it\./.test(t) && /Mood (between\s+)?okay\s+(and|to)\s+good/.test(t.replace(/\s+/g, ' ')) && !/of 5|\/5/.test(t) && /No (goal )?progress\s+logged\s+this week/.test(t) && !/done|plants/i.test(t) && /Body\s+Nothing\s+recorded/.test(t) && (await p.locator('.bl-blob').evaluateAll(e => e.map(x => x.dataset.days))).join() === '0,2,1', t)
       const l = await openArea(p, 'synth'); ok(`${what}: and no link is claimed`, await l.getByTestId('ins-none').count() === 1)
     }
     if (name === 'laundry') {
       const t = await p.getByTestId('study').innerText(), g = await openArea(p, 'goals'); await openMore(p)
-      ok(`${what}: laundry is nowhere on the front or under Goals, and it says there was no progress`, !/laundry|15h/i.test(t) && /No (goal )?progress\s+recorded\s+this week/.test(t) && (await g.getByTestId('ins-none').innerText()) === 'No goal progress recorded this week' && !/laundry|done|finished/i.test(await g.locator('.bl-list').innerText()), t)
+      ok(`${what}: laundry is nowhere on the front or under Goals, and it says there was no progress`, !/laundry|15h/i.test(t) && /No (goal )?progress\s+logged\s+this week/.test(t) && (await g.getByTestId('ins-none').innerText()) === 'No goal progress recorded this week' && !/laundry|done|finished/i.test(await g.locator('.bl-list').innerText()), t)
     }
     if (name === 'full') {
-      ok(`${what}: what leads is something recorded, not the pattern still being checked`, new RegExp(`^(You recorded .* toward Chemistry\\.|You rated your mood ${avg(moods).replace('.', '\\.')} of 5 on average\\.)\\s`).test((await p.getByTestId('ins-first').innerText()).trim()), await p.getByTestId('ins-first').innerText())
+      ok(`${what}: what leads is something recorded, not the pattern still being checked`, new RegExp(`^(You recorded .* toward Chemistry\\.|Your mood has been )\\s`).test((await p.getByTestId('ins-first').innerText()).trim()), await p.getByTestId('ins-first').innerText())
       ok(`${what}: Body and Mind are joined to the middle by it, and Goals isn’t`, await p.locator('.bl-neck.body, .bl-neck.mind').count() === 2 && await p.locator('.bl-neck.goals').count() === 0)
-      for (const [id, wants] of [['body', [/Migraine was logged on 4 days\./, new RegExp(`You rated your energy ${avg(energies).replace('.', '\\.')} of 5 on average\\.\\s+${energies.length} days rated`)]], ['mind', [new RegExp(`You rated your mood ${avg(moods).replace('.', '\\.')} of 5 on average\\.\\s+${moods.length} days rated`)]], ['goals', [new RegExp(`You recorded ${hm(chemWeek.reduce((a, l) => a + l.mins, 0))} toward Chemistry\\.\\s+Chemistry problem set\\. On ${chemWeek.length} of the last 7 days\\.`)]]]) {
-        const a = await openArea(p, id), t = await a.innerText(), rows = await a.locator('.lv-row').evaluateAll(b => b.map(x => x.getBoundingClientRect().height))
-        ok(`${what}: ${id} opens to its things, each a real number`, rows.length === (id === 'goals' ? 1 : 3) && !/still seeing|early evidence|laundry/i.test(t) && rows.every(x => x >= 44) && wants.every(r => r.test(t)), t)
+      for (const [id, wants] of [['body', [/Migraine usually starts in the morning\. The last one was 2 days ago\./, /Your energy has been .*(usual|this week)/]], ['mind', [/Your mood has been about the same as usual this week\./]], ['goals', [new RegExp(`You recorded ${hm(chemWeek.reduce((a, l) => a + l.mins, 0))} toward Chemistry\\.\\s+That was Chemistry problem set, on ${chemWeek.length} days this week\\.`)]]]) {
+        const a = await openArea(p, id), t = await a.innerText(), rows = await a.locator('.lv-say').evaluateAll(b => b.map(x => x.getBoundingClientRect().height))
+        ok(`${what}: ${id} opens to sentences, with no rating out of 5 and no row of anything`, rows.length === (id === 'goals' ? 1 : 3) && !/still seeing|early evidence|laundry/i.test(t) && rows.every(x => x >= 24) && !/of 5\b|\/5|of 28/.test(t) && await a.locator('.lv-row, li').count() === 0 && wants.every(r => r.test(t)), t)
         ok(`${what}: and starts at the top with its name in focus`, await p.evaluate(() => scrollY === 0 && document.activeElement.tagName === 'H1') && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
         await shot(p, `${w}-${name}-${id}`)
         await openMore(p); const all = await a.innerText(); ok(`${what}: nothing still being checked is under More either`, !/still seeing|early evidence/i.test(all), all); const views = await a.getByTestId('ins-parts').locator('button').count()
-        ok(`${what}: More adds the rest and at most five views`, await a.locator('.bl-list .lv-row').count() >= (id === 'goals' ? 1 : 3) && views >= 2 && views <= 5, String(views))
+        ok(`${what}: More adds the rest and at most five views`, await a.locator('.bl-list .lv-say').count() >= (id === 'goals' ? 1 : 3) && views >= 2 && views <= 5, String(views))
         if (id === 'mind') ok(`${what}: and Bloom’s own time open isn’t passed off as the app used most`, !/most used app/.test(all), all)
-        if (id === 'body') ok(`${what}: with exercise days counted`, all.includes(`Exercise was logged on ${climbs} days.`), all)
+        if (id === 'body') ok(`${what}: with exercise beside her usual week`, /exercise (as|than) usual this week\./.test(all), all)
         await shot(p, `${w}-${name}-${id}-more`)
       }
       const l = await openArea(p, 'synth')
-      ok(`${what}: Synthesize has the link, drawn once and dashed until it is checked`, /Your mood tends to be better on days you log exercise\./.test(await l.innerText()) && await l.locator('.bl-thread.early[data-k="body,mind"]').count() === 1 && await l.locator('.bl-list .lv-row').count() <= 3, await l.innerText())
-      ok(`${what}: with its dates and how many of those days it is from`, /I’m still seeing whether this holds up\. Nov \d+ to Dec \d+: \d+ of \d+ days could be compared, \d+ with it and \d+ without\./.test(await l.innerText()), await l.innerText())
+      ok(`${what}: Synthesize has the link, drawn once and dashed until it is checked`, /Your mood tends to be better on days you log exercise\./.test(await l.innerText()) && await l.locator('.bl-thread.early[data-k="body,mind"]').count() === 1 && await l.locator('.bl-list .lv-say').count() <= 3, await l.innerText())
+      ok(`${what}: and it says it is still being checked`, /I’m still seeing whether (this holds|these hold) up\./.test(await l.innerText()))
+      await l.locator('.lv-say').first().click(); ok(`${what}: with its dates and how many of those days it is from`, /I’m still seeing whether this holds up\. Nov \d+ to Dec \d+: \d+ of \d+ days could be compared, \d+ with it and \d+ without\./.test(await l.innerText()), await l.innerText())
       await shot(p, `${w}-${name}-synth`)
-      await l.locator('.lv-row').first().click(); ok(`${what}: and it opens to its days`, await l.getByTestId('portrait-evidence').isVisible() && /When it didn’t fit/i.test(await l.innerText()))
+      ok(`${what}: and it opens to its days`, await l.getByTestId('portrait-evidence').isVisible() && /When it didn’t fit/i.test(await l.innerText()))
       await p.getByTestId('ins-back').click(); ok(`${what}: Back is the front again`, await p.getByTestId('lv-synth').isVisible() && await p.getByTestId('ins-back').count() === 0)
       // Two deep, and back to where you were.
       await openArea(p, 'mind'); await openMore(p); const row = p.getByTestId('ins-view-screen'); await row.evaluate(e => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(100); const y = await p.evaluate(() => scrollY)
@@ -153,14 +152,14 @@ for (const size of WIDTHS) {
 // Something you planned once and kept is named, and so is a goal with something in it.
 {
   const p = await start([390, 844], { ...thin, commitments: [{ id: 'g1', text: 'Grant application', date: key(2), done: true, cat: 'deadline', durationMins: 0 }], log: [{ id: 'k1', date: key(2), label: 'Grant application', storageKey: 'g1', ts: iso(2, 12) }] })
-  await shot(p, '390-kept'); ok('and its name is in the blob', /Goals\s+Grant\s+application\s+this week/.test(await p.getByTestId('lv-go-goals').innerText()), await p.getByTestId('lv-go-goals').innerText())
+  await shot(p, '390-kept'); ok('and its name is in the blob', /Goals\s+Finished\s+Grant\s+application/.test(await p.getByTestId('lv-go-goals').innerText()), await p.getByTestId('lv-go-goals').innerText())
   const g = await openArea(p, 'goals'), t = await g.innerText()
   ok('a finished commitment is named in Goals, with its day', /You finished “Grant application”\.\s+On Fri, Dec 18\./.test(t), t); await p.context().close()
 }
-// Motion: the edge ripples, stops when the phone asks for less, and never carries a number.
+// The shapes keep still.
 {
   const edge = (p) => p.locator('.bl-blob.mind .skin').getAttribute('d')
-  const a = await start([390, 844], full), one = await edge(a); await a.waitForTimeout(700); ok('the edges move slowly', one !== await edge(a)); await a.context().close()
+  const a = await start([390, 844], full), one = await edge(a); await a.waitForTimeout(700); ok('the edges keep still', one === await edge(a)); await a.context().close()
   const b = await start([390, 844], full, { reducedMotion: 'reduce' }), two = await edge(b); await b.waitForTimeout(700)
   ok('with motion turned down nothing on the page moves', two === await edge(b) && await b.getByTestId('study').evaluate(e => e.getAnimations({ subtree: true }).length === 0))
   // By keyboard.
@@ -168,7 +167,7 @@ for (const size of WIDTHS) {
   ok('Tab goes from blob to blob, with an outline', await b.evaluate(() => document.activeElement.dataset.testid === 'lv-go-goals' && getComputedStyle(document.activeElement).outlineStyle !== 'none'))
   await b.keyboard.press('Enter'); await b.waitForTimeout(200); ok('and Enter opens it', await b.getByTestId('ins-goals').isVisible())
   // The words a screen reader gets.
-  await toFront(b); ok('each blob is read out with how much was recorded', /^Body\. \d+ of 28 days recorded\. Migraine, 4 of 28 days\.$/.test(await b.getByTestId('lv-go-body').getAttribute('aria-label')), await b.getByTestId('lv-go-body').getAttribute('aria-label'))
+  await toFront(b); ok('each blob is read out with what it says', /^Body\. Migraine starts in the mornings\.$/.test(await b.getByTestId('lv-go-body').getAttribute('aria-label')), await b.getByTestId('lv-go-body').getAttribute('aria-label'))
   for (const v of ['body', 'sleep', 'recent', 'state', 'screen', 'music', 'study', 'goals', 'time', 'skills', 'places', 'records']) { const view = await openView(b, v); ok(`${v} is behind its blob`, (await view.locator('.lv-part-in').innerText()).trim().length > 0 || v === 'music') }
   await b.context().close()
 }

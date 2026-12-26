@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { rated, beside } from '../lib/ratingWords.js'
 import { recordedTaskPatterns } from '../lib/taskOutcomes.js'
 import { taskMoodPattern } from '../lib/taskMoodPattern.js'
 import { dayKey, dayKeysBetween, keyToDate } from '../lib/wellness.js'
@@ -37,8 +38,8 @@ export default function TaskPatterns({ scheduledOn, from, to, checkins = [], ope
           <span>Compare checked-off and explicitly marked missed days</span>
         </summary>
         <div className="task-pattern-evidence">
-          <div><b>Checked off:</b> {comparison.done.mean.toFixed(1)}/5 average mood, from {comparison.done.dates.length} of {comparison.done.recorded} days.</div>
-          <div><b>Marked missed:</b> {comparison.missed.mean.toFixed(1)}/5 average mood, from {comparison.missed.dates.length} of {comparison.missed.recorded} days.</div>
+          <div><b>Checked off:</b> mood {rated(comparison.done.mean)} on average, from {comparison.done.dates.length} of {comparison.done.recorded} days.</div>
+          <div><b>Marked missed:</b> mood {beside(comparison.missed.mean, comparison.done.mean)} on average, from {comparison.missed.dates.length} of {comparison.missed.recorded} days.</div>
           <p>Same-day check-ins on past days only. This comparison excludes unchecked tasks, automatic checkmarks and days with no logged mood. Each day counts once.</p>
           <p>This doesn’t tell us whether mood and the task affected each other, or what came first.</p>
         </div>

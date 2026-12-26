@@ -27,6 +27,7 @@
 //
 // Pure: tests/moodLinks.test.mjs.
 // ─────────────────────────────────────────────────────────────
+import { rated, beside } from './ratingWords.js'
 import { isTiring } from './care.js'
 import { aiSessions } from './aiTime.js'
 import { songTone, answerTones } from './songFeel.js'
@@ -115,7 +116,7 @@ export function moodLinks(points = [], factors = []) {
     out.push({
       id: `link-${f.id}`, level: 4, factor: f.id, sure, n: yes.length + no.length,
       basis: `${yes.length} mood${yes.length === 1 ? '' : 's'} on ${days} days, against ${no.length}`,
-      text: `You rated your mood ${a.toFixed(1)}/5 on average ${f.when}, compared with ${b.toFixed(1)}/5 at other times.`,
+      text: `You rated your mood ${rated(a)} on average ${f.when}, compared with ${beside(b, a)} at other times.`,
       withMean: a, withoutMean: b, diff, nWith: yes.length, nWithout: no.length, days, first: Math.min(...at), last: Math.max(...at),
     })
   }
@@ -137,7 +138,7 @@ export function breakAsk({ links = [], feedback = {}, sittings = [], now = Date.
     id: `break-${Math.floor(cur.s / MIN)}`,
     lines: [
       `Claude or ChatGPT has been open since ${clockOf(cur.s)}, ${hm(mins)} so far, with no 12-minute break.`,
-      `Moods you logged within 3 hours after sittings of an hour or more average ${link.withMean.toFixed(1)} of 5, and ${link.withoutMean.toFixed(1)} at other times (${link.sure}, ${link.basis}).`,
+      `Moods you logged within 3 hours after sittings of an hour or more were ${rated(link.withMean)} on average, and ${beside(link.withoutMean, link.withMean)} at other times (${link.sure}, ${link.basis}).`,
     ],
   }
 }

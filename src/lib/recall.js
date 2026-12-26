@@ -309,7 +309,7 @@ function answerMood(q, data, moments, now) {
   const avg = avgMood(pool)
   const low = pool.filter(m => m.mood <= 2)
   return {
-    text: `Your mood${where}${scope ? ' ' + scope.label : ''} averaged ${moodWord(avg)} (${avg.toFixed(1)} out of 5) across ${pool.length} log${pool.length > 1 ? 's' : ''}.${low.length ? ` ${low.length} of them ${low.length > 1 ? 'were' : 'was'} Low or Rough.` : ''}`,
+    text: `Your mood${where}${scope ? ' ' + scope.label : ''} averaged ${moodWord(avg)} across ${pool.length} log${pool.length > 1 ? 's' : ''}.${low.length ? ` ${low.length} of them ${low.length > 1 ? 'were' : 'was'} Low or Rough.` : ''}`,
     items: pool.slice(0, 8).map(m => itemOf(m, now)),
   }
 }

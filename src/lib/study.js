@@ -29,6 +29,7 @@
 //
 // Pure: tests/study.test.mjs.
 // ─────────────────────────────────────────────────────────────
+import { rated, beside } from './ratingWords.js'
 const MIN = 60000, HOUR = 3600000, DAY = 86400000
 
 export const dayKey = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
@@ -97,7 +98,7 @@ export function findings(records) {
   const phones = col('phone')
   if (phones.length >= 3) add('phone', 1, `There’s usually about ${dur(median(phones))} of recorded phone time in your day.`, phones.length, true, 'That’s only time in the apps Bloom can see.')
   const moods = col('mood')
-  if (moods.length >= 3) add('mood', 1, moods.length < 5 ? `Your ${moods.length} recent mood ratings averaged ${mean(moods).toFixed(1)}/5.` : `Your mood ratings have averaged ${mean(moods).toFixed(1)}/5 lately, ranging from ${Math.min(...moods).toFixed(1)} to ${Math.max(...moods).toFixed(1)} across the days you checked in.`, moods.length)
+  if (moods.length >= 3) add('mood', 1, moods.length < 5 ? `Your ${moods.length} recent mood ratings were ${rated(mean(moods))} on average.` : `Your mood has been ${rated(mean(moods))} on average lately${rated(Math.min(...moods)) === rated(Math.max(...moods)) ? '' : `, going from ${rated(Math.min(...moods))} to ${rated(Math.max(...moods))}`}.`, moods.length)
   const arr = col('arrive')
   if (arr.length >= 3) add('arrive', 1, `Your workplace check-ins usually begin around ${clock(median(arr))}.`, arr.length, true, `Recorded arrivals have tended to be within about ${dur((quart(arr, 0.75) - quart(arr, 0.25)) / 2 || 5)} of that.`)
 
@@ -110,7 +111,7 @@ export function findings(records) {
     const parts = [['mornings', part(5, 12)], ['afternoons', part(12, 18)], ['evenings', part(18, 24)]].filter(p => p[1].length >= 3)
     if (parts.length >= 2) {
       const lo = [...parts].sort((a, b) => mean(a[1]) - mean(b[1]))[0], hi = [...parts].sort((a, b) => mean(b[1]) - mean(a[1]))[0]
-      if (mean(hi[1]) - mean(lo[1]) >= 0.5) add('mood-time', 2, `You tend to give your ${hi[0]} the highest mood ratings and your ${lo[0]} the lowest.`, all.length ? new Set(R.filter(r => r.moods.length).map(r => r.date)).size : 0, mean(hi[1]) - mean(lo[1]) >= 1, `${mean(hi[1]).toFixed(1)}/5 across ${hi[1].length} check-ins, compared with ${mean(lo[1]).toFixed(1)}/5 across ${lo[1].length}.`)
+      if (mean(hi[1]) - mean(lo[1]) >= 0.5) add('mood-time', 2, `You tend to give your ${hi[0]} the highest mood ratings and your ${lo[0]} the lowest.`, all.length ? new Set(R.filter(r => r.moods.length).map(r => r.date)).size : 0, mean(hi[1]) - mean(lo[1]) >= 1, `On average ${rated(mean(hi[1]))} across ${hi[1].length} check-ins, compared with ${beside(mean(lo[1]), mean(hi[1]))} across ${lo[1].length}.`)
     }
   }
 
@@ -123,10 +124,10 @@ export function findings(records) {
       const no = pairs.filter(([a, b]) => test(a) === false && has(pick(b))).map(([, b]) => pick(b))
       if (yes.length >= 3 && no.length >= 3 && Math.abs(mean(yes) - mean(no)) >= min) add(id, 3, say(mean(yes), mean(no), yes.length, no.length), yes.length + no.length, yes.length >= 5 && Math.abs(mean(yes) - mean(no)) >= min * 2, note)
     }
-    cmp('night-mood', a => (has(a.bed) ? a.bed >= 24 * 60 + 30 : null), b => b.mood, (y, n) => `After nights when your phone was still active past 12:30 AM, you rated your mood ${y.toFixed(1)}/5 on average the next day, compared with ${n.toFixed(1)}/5 after earlier nights.`)
+    cmp('night-mood', a => (has(a.bed) ? a.bed >= 24 * 60 + 30 : null), b => b.mood, (y, n) => `After nights when your phone was still active past 12:30 AM, you rated your mood ${rated(y)} on average the next day, compared with ${beside(n, y)} after earlier nights.`)
     cmp('night-wake', a => (has(a.bed) ? a.bed >= 24 * 60 + 30 : null), b => b.wake, (y, n) => `After nights your phone was active past 12:30 AM, your first recorded phone activity the next day tended to be around ${clock(y)}, compared with ${clock(n)} after earlier nights.`, 30)
-    cmp('low-phone', a => (has(a.mood) ? a.mood <= 2.5 : null), b => b.phone, (y, n) => `You recorded about ${dur(y)} of phone time the day after a low mood rating, compared with ${dur(n)} after other days.`, 30, 'Low means a day averaging 2.5/5 or less.')
-    cmp('mood-holds', a => (has(a.mood) ? a.mood <= 2.5 : null), b => b.mood, (y, n) => `After a day you rated 2.5/5 or lower, your next day’s mood averaged ${y.toFixed(1)}/5, compared with ${n.toFixed(1)}/5 after the other days.`, 0.5)
+    cmp('low-phone', a => (has(a.mood) ? a.mood <= 2.5 : null), b => b.phone, (y, n) => `You recorded about ${dur(y)} of phone time the day after a low mood rating, compared with ${dur(n)} after other days.`, 30, 'Low means a day rated between low and okay, or under.')
+    cmp('mood-holds', a => (has(a.mood) ? a.mood <= 2.5 : null), b => b.mood, (y, n) => `After a low day, your next day’s mood was ${rated(y)} on average, compared with ${beside(n, y)} after the other days.`, 0.5)
   }
   return out
 }
@@ -160,14 +161,14 @@ export function predict(records, forDate, { notIn = false } = {}) {
   range('arrive', 'time', weekend || notIn ? NONE : pool('arrive'), 10, (lo, hi) => `If you’re going in tomorrow, I’d expect your first workplace check-in between ${clock(lo)} and ${clock(hi)}.`)
   // Mood: yesterday's, pulled halfway back toward your usual.
   const moods = R.map(r => r.mood).filter(has), last = [...R].reverse().find(r => has(r.mood))
-  if (moods.length >= 3 && last) { const c = (last.mood + mean(moods)) / 2; out.push({ id: `${forDate}:mood`, kind: 'mood', forDate, lo: Math.round((c - 0.8) * 10) / 10, hi: Math.round((c + 0.8) * 10) / 10, text: `If you check in tomorrow, I’d expect your average rating to land around ${Math.max(1, c - 0.8).toFixed(1)}–${Math.min(5, c + 0.8).toFixed(1)}/5, based on your recent ratings.`, basis: `Based on your most recent recorded rating (${last.mood.toFixed(1)}/5) and your usual average (${mean(moods).toFixed(1)}/5).` }) }
+  if (moods.length >= 3 && last) { const c = (last.mood + mean(moods)) / 2; out.push({ id: `${forDate}:mood`, kind: 'mood', forDate, lo: Math.round((c - 0.8) * 10) / 10, hi: Math.round((c + 0.8) * 10) / 10, text: `If you check in tomorrow, I’d expect your mood to be around ${rated(c)}, based on your recent ratings.`, basis: `Based on your most recent recorded rating (${rated(last.mood)}) and your usual (${rated(mean(moods))}).` }) }
   return out
 }
 
 // A past guess beside what was recorded, in words.
 export function howItWent(p, rec) {
   const v = p.kind === 'wake' ? rec?.wake : p.kind === 'phone' ? rec?.phone : p.kind === 'arrive' ? rec?.arrive : p.kind === 'mood' ? rec?.mood : null
-  const f = p.kind === 'phone' ? (x) => dur(Math.max(0, x)) : p.kind === 'mood' ? (x) => `${Math.min(5, Math.max(1, x)).toFixed(1)}/5` : clock
+  const f = p.kind === 'phone' ? (x) => dur(Math.max(0, x)) : p.kind === 'mood' ? (x) => rated(x) : clock
   const what = { wake: 'First phone activity', phone: 'Phone time', arrive: 'Workplace check-in', mood: 'Mood' }[p.kind] || ''
   return `${what}: I guessed ${f(p.lo)} to ${f(p.hi)}. ${has(v) ? `You recorded ${f(v)}.` : 'I couldn’t check this one.'}`
 }

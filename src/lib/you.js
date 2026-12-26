@@ -20,6 +20,7 @@
 //
 // Pure: tests/you.test.mjs.
 // ─────────────────────────────────────────────────────────────
+import { rated, beside } from './ratingWords.js'
 import { clock, dur, dayKey } from './study.js'
 import { isVideoApp } from './usage.js'
 
@@ -172,7 +173,7 @@ function bodyLines({ table, health }) {
     out.push(line('fx-' + slug(c.id), `${c.name}: logged on ${plural(c.days, 'day')}${c.usual ? `, mostly ${inPart(c.usual)}` : ''}.`, [c.intensity ? `Rated ${c.intensity.avg} on average, ${c.intensity.peak} at most.` : '', ...c.with.map(w => w.line)].filter(Boolean).join(' ') || 'From the symptoms you logged. Other days are unknown.', { big: c.name, label: `logged on ${plural(c.days, 'day')}` }))
   const moved = table.filter(r => has(r.moved)), on = moved.filter(r => r.moved === 1).length
   if (moved.length >= 14 && on >= 2) out.push(line('moved', `Exercise was logged on ${on} of ${plural(moved.length, 'day')}, about ${one(on / moved.length * 7)} a week.`, 'Days with nothing logged at all are left out.', { big: `${on} of ${moved.length}`, label: 'recorded days with exercise' }))
-  for (const [k, n] of [['energy', 'energy'], ['body', 'physical health']]) { const v = table.map(r => r[k]).filter(has); if (v.length >= 5) out.push(line('avg-' + k, `You usually rate your ${n} around ${one(mean(v))}/5.`, `${plural(v.length, 'day')} with it logged.`, { big: one(mean(v)), label: `average ${n}, of 5` })) }
+  for (const [k, n] of [['energy', 'energy'], ['body', 'physical health']]) { const v = table.map(r => r[k]).filter(has); if (v.length >= 5) out.push(line('avg-' + k, `You usually rate your ${n} ${rated(mean(v), k)}.`, `${plural(v.length, 'day')} with it logged.`, { big: rated(mean(v), k).replace(/^./, c => c.toUpperCase()), label: `usual ${n}` })) }
   const due = (health?.meds || []).reduce((n, m) => n + m.due, 0), taken = (health?.meds || []).reduce((n, m) => n + m.taken, 0)
   // Counted out of the scheduled doses only when the schedule back then is known.
   const known = (health?.meds || []).every(m => m.known)
@@ -213,7 +214,7 @@ function capacityLines({ table, health, doneAt, lengths, today }) {
     // Clearly under the usual night, not level with it.
     if (last <= cut && last <= quant(nights, 0.5) * 0.85) {
       const tell = e[0].length >= YOU.side && e[1].length >= YOU.side && mean(e[1]) - mean(e[0]) >= 0.3
-      out.push(line('today', tell ? `Your energy has tended to be lower after shorter overnight stretches of phone quiet. Last night your phone was quiet for ${dur(last)}. On ${e[0].length} similar days you rated your energy ${one(mean(e[0]))}/5 on average, compared with ${one(mean(e[1]))}/5 on ${e[1].length} days after longer quiet stretches.` : `Your phone was quiet for ${dur(last)} last night, shorter than usual. I don’t yet know what that means for how you’ll feel today.`, tell ? `${e[0].length} days after shorter nights, ${e[1].length} after longer ones.` : 'Your records don’t yet show how this relates to your energy.', { big: dur(last), label: 'phone quiet last night, shorter than usual' }))
+      out.push(line('today', tell ? `Your energy has tended to be lower after shorter overnight stretches of phone quiet. Last night your phone was quiet for ${dur(last)}. On ${e[0].length} similar days you rated your energy ${rated(mean(e[0]), 'energy')} on average, compared with ${beside(mean(e[1]), mean(e[0]), 'energy')} on ${e[1].length} days after longer quiet stretches.` : `Your phone was quiet for ${dur(last)} last night, shorter than usual. I don’t yet know what that means for how you’ll feel today.`, tell ? `${e[0].length} days after shorter nights, ${e[1].length} after longer ones.` : 'Your records don’t yet show how this relates to your energy.', { big: dur(last), label: 'phone quiet last night, shorter than usual' }))
     }
   }
   const done = before.map(r => r.done).filter(has)
@@ -222,7 +223,7 @@ function capacityLines({ table, health, doneAt, lengths, today }) {
   if (done.length >= 20) {
     const cut = quant(done, 0.75), next = new Map(table.map(r => [r.date, r])), a = [], b = []
     for (const r of before) { if (!has(r.done)) continue; const n = next.get(dayKey(new Date(r.date + 'T12:00:00').getTime() + DAY)); if (has(n?.energy)) (r.done >= cut ? a : b).push(n.energy) }
-    if (a.length >= YOU.side && b.length >= YOU.side && Math.abs(mean(a) - mean(b)) >= 0.3) out.push(line('after-full', `After your fullest recorded days, you rated your energy ${mean(a) > mean(b) ? 'higher' : 'lower'}: ${one(mean(a))}/5 on average, compared with ${one(mean(b))}/5 after the others.`, `${a.length} days after a busy one, ${b.length} after others.`))
+    if (a.length >= YOU.side && b.length >= YOU.side && Math.abs(mean(a) - mean(b)) >= 0.3) out.push(line('after-full', `After your fullest recorded days, you rated your energy ${mean(a) > mean(b) ? 'higher' : 'lower'}: ${rated(mean(a), 'energy')} on average, compared with ${beside(mean(b), mean(a), 'energy')} after the others.`, `${a.length} days after a busy one, ${b.length} after others.`))
   }
   if (doneAt.length >= 20) {
     const by = Array(24).fill(0); for (const h of doneAt) by[h]++
@@ -232,7 +233,7 @@ function capacityLines({ table, health, doneAt, lengths, today }) {
   }
   if (lengths.length >= 12) out.push(line('stretch', `The activities you record tend to last about ${dur(quant(lengths, 0.5))}.${quant(lengths, 0.85) >= quant(lengths, 0.5) * 1.25 ? ` A longer one is around ${dur(quant(lengths, 0.85))} or more.` : ''}`, `${plural(lengths.length, 'finished thing')} with a length. Rides, doses and Work are left out.`, { big: dur(quant(lengths, 0.5)), label: 'how long things usually last' }))
   const parts = Object.entries(health?.mood?.byPart || {}).filter(([, x]) => x.n >= 3).sort((x, y) => y[1].avg - x[1].avg)
-  if (parts.length >= 2 && parts[0][1].avg - parts[parts.length - 1][1].avg >= 0.3) out.push(line('part', `Your mood is logged highest ${inPart(parts[0][0])}, at ${parts[0][1].avg} of 5, and lowest ${inPart(parts[parts.length - 1][0])}, at ${parts[parts.length - 1][1].avg}.`, parts.map(([k, x]) => `${k}: ${x.n}`).join(', ') + ' moods logged.', { big: parts[0][0][0].toUpperCase() + parts[0][0].slice(1), label: 'highest logged mood', bars: ['morning', 'afternoon', 'evening', 'night'].filter(k => parts.some(x => x[0] === k)).map(k => { const v = parts.find(x => x[0] === k)[1].avg; return { name: k, v, say: `${v} of 5`, of: 5 } }) }))
+  if (parts.length >= 2 && parts[0][1].avg - parts[parts.length - 1][1].avg >= 0.3) out.push(line('part', `Your mood is logged highest ${inPart(parts[0][0])} and lowest ${inPart(parts[parts.length - 1][0])}.`, parts.map(([k, x]) => `${k}: ${x.n}`).join(', ') + ' moods logged.', { big: parts[0][0][0].toUpperCase() + parts[0][0].slice(1), label: 'highest logged mood', bars: ['morning', 'afternoon', 'evening', 'night'].filter(k => parts.some(x => x[0] === k)).map(k => { const v = parts.find(x => x[0] === k)[1].avg; return { name: k, v, say: rated(v), of: 5 } }) }))
   const fs = (health?.mood?.feelings || []).slice(0, 3).filter(f => f.n >= 3)
   if (fs.length) out.push(line('feelings', `The feelings you tag most: ${list(fs.map(f => `${f.name} (${f.n})`))}.`, `${plural(health.mood.count, 'mood')} logged.`, { big: fs[0].name, label: `tagged most, ${fs[0].n} of ${health.mood.count} moods`, bars: bars(fs.map(f => [f.name, f.n]), 'times') }))
   return out

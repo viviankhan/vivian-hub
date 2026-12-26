@@ -77,8 +77,8 @@ ok('the older notebook starts folded', !(await page.locator('[data-testid="study
 await unfold()
 const text = async () => page.locator('[data-testid="study"]').innerText()
 const found = await page.$$eval('[data-testid="study-finding"]', e => e.map(x => x.innerText))
-ok('it states your mood, with what it rests on', found.some(t => /Your mood ratings have averaged 3\.\d\/5 lately/.test(t) && /From 12 days/.test(t)), JSON.stringify(found).slice(0, 400))
-ok('and, with a week of records, when in the day it dips', found.some(t => /give your evenings the highest mood ratings and your mornings the lowest[\s\S]*4\.1\/5 across \d+ check-ins, compared with 2\.2\/5/.test(t)), JSON.stringify(found).slice(0, 600))
+ok('it states your mood, with what it rests on', found.some(t => /Your mood has been okay on average lately/.test(t) && /From 12 days/.test(t)), JSON.stringify(found).slice(0, 400))
+ok('and, with a week of records, when in the day it dips', found.some(t => /give your evenings the highest mood ratings and your mornings the lowest[\s\S]*good across \d+ check-ins, compared with low/.test(t)), JSON.stringify(found).slice(0, 600))
 ok('does not render old task guesses', !found.some(t => /plan that slips most|of what you plan/i.test(t)) && !/Old guess/.test(await text()))
 await openView(page, 'records')
 const pattern = page.getByTestId('task-pattern')
@@ -107,7 +107,7 @@ ok('it says what it is still learning, with no countdown', /What I’m still lea
 // Ask it something, and answer what it asks.
 await openAsk(page)
 await page.locator('[data-testid="study-ask-input"]').fill('How was my mood the last 3 days?'); await page.locator('[data-testid="study-ask-go"]').click(); await page.waitForTimeout(400)
-ok('it answers a question from the records', /Your mood the last 3 days averaged 3\.\d of 5 over 3 days/.test(await page.locator('[data-testid="study-answer"]').innerText().catch(() => '')), await page.locator('[data-testid="study-answer"]').innerText().catch(() => 'none'))
+ok('it answers a question from the records', /Your mood the last 3 days was [a-z ]+ on average over 3 days/.test(await page.locator('[data-testid="study-answer"]').innerText().catch(() => '')), await page.locator('[data-testid="study-answer"]').innerText().catch(() => 'none'))
 await page.locator('[data-testid="study-ask-input"]').fill('breakfast'); await page.locator('[data-testid="study-ask-go"]').click(); await page.waitForTimeout(400)
 ok('and finds things by name, showing what it rests on', /“breakfast” appears 1 time/.test(await page.locator('[data-testid="study-answer"]').innerText()) && await page.locator('[data-testid="study-answer"] .study-ev').count() === 1, await page.locator('[data-testid="study-answer"]').innerText().catch(() => 'none'))
 await unfold()
@@ -159,7 +159,7 @@ ok('no task/mood association in a range without enough matched days', await comp
 await page.getByRole('tab', { name:'30 days', exact:true }).click()
 await compare.locator('summary').click()
 const compared = await compare.innerText()
-ok('comparison gives both logged averages and evidence coverage', /4.0\/5 average mood, from 6 of 7 days/.test(compared) && /2.0\/5 average mood, from 6 of 7 days/.test(compared), compared)
+ok('comparison gives both logged averages and evidence coverage', /mood good on average, from 6 of 7 days/.test(compared) && /mood low on average, from 6 of 7 days/.test(compared), compared)
 ok('comparison filters unchecked and automatic outcomes, shows no private notes and does not assert causation', !/Private note/.test(compared) &&
   /excludes unchecked tasks, automatic checkmarks/.test(compared) && /doesn’t tell us whether/.test(compared))
 ok('comparison fits at phone width', await compare.evaluate(el => el.scrollWidth <= el.clientWidth+1))

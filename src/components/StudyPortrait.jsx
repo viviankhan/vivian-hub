@@ -13,6 +13,7 @@
 // count or a check. Your own words stay folded until you open them, because
 // some are hard to meet again without asking to.
 // ─────────────────────────────────────────────────────────────
+import { rated } from '../lib/ratingWords.js'
 import { emotionMeta } from '../lib/wellness.js'
 import { fmtHours } from '../lib/insights.js'
 import { RULES, TURN, putAway } from '../lib/scientist.js'
@@ -111,17 +112,19 @@ export function Evidence({ t, table = null, first = null, foot = null, open = fa
   )
 }
 
+// A sentence you can tap for what is behind it. It is words in a paragraph, not
+// a row (Vivian, 2026-12-25: "nothing should look like bullets to read"), and a
+// real button can't run on from one line to the next, so it is said to be one.
+export function Say({ children, open, onTap }) {
+  return <span role="button" tabIndex={0} className="lv-say" aria-expanded={open} onClick={onTap} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap() } }}>{children}</span>
+}
 // One finding: its sentence, and behind a tap the numbers and every day of it.
-// `n` is its number on the map.
-export function Theory({ t, fb, mark, table = null, n = null, open = false, onToggle }) {
+export function Theory({ t, fb, mark, table = null, open = false, onToggle }) {
   return (
-    <div id={'lv-' + t.id} className="lv-finding" data-testid="portrait-theory">
-      <button type="button" className="lv-row" aria-expanded={open} onClick={onToggle}>
-        {n && <i className={t.verdict === 'held' ? '' : 'early'}>{n}</i>}
-        <span>{t.head}{(t.verdict !== 'held' || t.past) && <small>{status(t)}{!t.verdict && !t.past && early(t)}</small>}</span>
-      </button>
-      {open && <div className="lv-finding-in">{t.past ? <Turned t={t} turn={false} /> : <p>{t.line}</p>}<Evidence t={t} table={table} open foot={<Marks id={t.id} fb={fb} mark={mark} />} /></div>}
-    </div>
+    <span id={'lv-' + t.id} className="lv-finding" data-testid="portrait-theory">
+      <Say open={open} onTap={onToggle}>{t.head}</Say>{' '}
+      {open && <div className="lv-finding-in">{(t.verdict !== 'held' || t.past) && <p className="you-quiet">{status(t)}{!t.verdict && !t.past && early(t)}</p>}{t.past ? <Turned t={t} turn={false} /> : <p>{t.line}</p>}<Evidence t={t} table={table} open foot={<Marks id={t.id} fb={fb} mark={mark} />} /></div>}
+    </span>
   )
 }
 
@@ -190,7 +193,7 @@ export default function StudyPortrait({ s, fb, mark }) {
 
       {(s.mood?.count > 0 || helped.length > 0) && <Fold title="When you’ve had a low day" count={helped.length || null} testid="portrait-mood">
         <p className="you-quiet">What you recorded afterward</p>
-        {s.mood?.count > 0 && <p>{plural(s.mood.count, 'mood')} on {plural(s.mood.days, 'day')}, averaging {s.mood.avg} of 5.{feelings.length > 0 ? ` You tagged ${feelings.slice(0, 3).map(f => `${emotionMeta(f.id)?.name || f.name} ${plural(f.n, 'time')}`).join(', ')}.` : ''}</p>}
+        {s.mood?.count > 0 && <p>{plural(s.mood.count, 'mood')} on {plural(s.mood.days, 'day')}, {rated(Number(s.mood.avg))} on average.{feelings.length > 0 ? ` You tagged ${feelings.slice(0, 3).map(f => `${emotionMeta(f.id)?.name || f.name} ${plural(f.n, 'time')}`).join(', ')}.` : ''}</p>}
         {helped.map(h => <div key={h.name} className="study-card" data-testid="portrait-helped">
           <p>{h.text}</p>
           {h.observed ? <details className="you-evidence"><summary>Dates</summary><p>{dates(h.observed)}</p></details> : <details className="you-evidence"><summary>Dates and what was left out</summary><dl>

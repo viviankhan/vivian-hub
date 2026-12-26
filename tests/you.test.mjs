@@ -41,7 +41,7 @@ ok('someone else’s does not', T({ texts: [{ at: now, text: 'she is an ESTJ' }]
   const entries = table.flatMap(r => [{ date: r.date, title: 'Reading: chapter ' + r.date, people: [] }, { date: r.date, title: 'Car ride', people: [] }])
   const run = (o) => youProfile({ table, entries, today, now, ...o }), text = (r, id) => r.sections.find(s => s.id === id)?.lines.map(l => l.text).join('\n') || ''
   const r = run()
-  ok('after a short night, today first, with what followed such nights', /^Your energy has tended to be lower after shorter .*Last night your phone was quiet for 5h\. On \d+ similar days you rated your energy 2\.0\/5 on average, compared with 3\.5\/5/.test(text(r, 'capacity')), text(r, 'capacity'))
+  ok('after a short night, today first, with what followed such nights', /^Your energy has tended to be lower after shorter .*Last night your phone was quiet for 5h\. On \d+ similar days you rated your energy tired on average, compared with between steady and lively/.test(text(r, 'capacity')), text(r, 'capacity'))
   ok('no such line after a usual night', !/last night/i.test(text(run({ table: [...table.slice(0, -1), { ...table[39], quiet: 480 }] }), 'capacity')))
   ok('when nights change nothing, it doesn’t claim they do', /quiet for 5h last night, shorter than usual\. I don’t yet know/.test(text(run({ table: table.map(x => ({ ...x, energy: x.energy && 3 })) }), 'capacity')))
   ok('habits in clock times', /first recorded phone activity is usually around 8:10 AM/.test(text(r, 'habits')), text(r, 'habits'))

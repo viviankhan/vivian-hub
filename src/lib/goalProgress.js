@@ -51,10 +51,10 @@ export function goalProgress({ week = [], all = week, rank = null, goals = [], r
     const by = new Map(); for (const e of es) by.set(e.title, (by.get(e.title) || 0) + (Number(e.mins) || 0))
     const what = [...by].sort((a, b) => b[1] - a[1]).map(([t]) => t), days = new Set(es.map(e => e.date)).size
     out.push({ id: 'goal:' + g.id, head: mins ? `You recorded ${fmtHours(mins)} toward ${g.name}.` : `You finished ${what.length === 1 ? `“${what[0]}”` : `${what.length} things`} toward ${g.name}.`,
-      sub: `${what.slice(0, 2).join(', ')}${what.length > 2 ? `, and ${what.length - 2} more` : ''}. On ${days} of the last 7 days.`,
-      glance: [g.name, mins ? fmtHours(mins) : `${es.length} finished`, 'this week'] })
+      sub: `That was ${what.length === 2 ? what.join(' and ') : what.slice(0, 2).join(', ')}${what.length > 2 ? `, and ${what.length - 2} more` : ''}, on ${days} day${days === 1 ? '' : 's'} this week.`,
+      glance: mins ? { text: `${fmtHours(mins)} toward ${g.name} this week`, short: `${g.name}, ${fmtHours(mins)} this week`, name: g.name } : { text: `Progress on ${g.name} this week`, short: `${g.name} this week`, name: g.name } })
   }
   const kept = week.filter(e => e.once && e.set && !used.has(e) && !routine(e)).sort((a, b) => (a.date < b.date ? 1 : -1))
-  for (const e of kept) out.push({ id: `kept:${e.date}:${norm(e.title)}`, head: `You finished “${e.title}”.`, sub: `On ${day(e.date)}${Number(e.mins) > 0 ? `, ${fmtHours(e.mins)}` : ''}.`, glance: [e.title, 'this week'] })
+  for (const e of kept) out.push({ id: `kept:${e.date}:${norm(e.title)}`, head: `You finished “${e.title}”.`, sub: `On ${day(e.date)}${Number(e.mins) > 0 ? `, ${fmtHours(e.mins)}` : ''}.`, glance: { text: `Finished ${e.title} this week`, short: `Finished ${e.title}`, name: e.title } })
   return out
 }

@@ -10,6 +10,7 @@
 //                in a wave and a small dot under the clouds. Every point is
 //                also in the list underneath.
 // ─────────────────────────────────────────────────────────────
+import { rated, beside } from '../lib/ratingWords.js'
 import { useId, useState } from 'react'
 import { dayKey } from '../lib/study.js'
 
@@ -58,7 +59,7 @@ export function LastDays({ waves, strata, currents = null }) {
     <section className="you-card" data-testid="you-days" aria-labelledby="you-days-title">
       <h3 id="you-days-title">Your last {days} days, as logged</h3>
       {all.length > 0 && <>
-        <div className="you-legend"><span><i className="mood" />Mood</span>{energy.points.length > 0 && <span><i className="energy" />Energy</span>}<span className="you-quiet">{near ? `${near.name} ${one(near.v)} of 5 · ${when(near.at)}` : 'Tap the lines for a reading'}</span></div>
+        <div className="you-legend"><span><i className="mood" />Mood</span>{energy.points.length > 0 && <span><i className="energy" />Energy</span>}<span className="you-quiet">{near ? `${near.name}: ${rated(near.v, near.name.toLowerCase())} · ${when(near.at)}` : 'Tap the lines for a reading'}</span></div>
         <svg className="you-waves" data-testid="you-waves" viewBox={`0 0 ${W} ${bottom}`} role="img" aria-label={`Mood logged on ${mood.days} of ${days} days${energy.points.length ? `, energy on ${energy.days}` : ''}. Every reading is in the list below.`} onPointerMove={find} onPointerDown={find}>
           {[1, 3, 5].map(v => <g key={v}><line className="grid" x1={L} x2={W - R} y1={y(v)} y2={y(v)} /><text x={L - 8} y={y(v) + 4} textAnchor="end">{v}</text></g>)}
           {line(energy, 'energy')}{line(mood, 'mood')}
@@ -88,7 +89,7 @@ export function LastDays({ waves, strata, currents = null }) {
               ? <path key={k} className="current" d={`M${c - 6.5} 11c2.2-5 4.3-5 6.5 0s4.3 5 6.5 0`} />
               : currents.heard.includes(k) ? <circle key={k} className="unknown" cx={c} cy="11" r="1.2" /> : null })}
           </svg>
-          {r.mood && <p className="you-quiet">On {r.mood.with.days} days with {r.name} and a mood entry, the average was {one(r.mood.with.avg)}/5, compared with {one(r.mood.without.avg)}/5 on {r.mood.without.days} days with other music recorded.</p>}
+          {r.mood && <p className="you-quiet">On {r.mood.with.days} days with {r.name} and a mood entry, your mood was {rated(r.mood.with.avg)} on average, compared with {beside(r.mood.without.avg, r.mood.with.avg)} on {r.mood.without.days} days with other music recorded.</p>}
         </div>)}
         <p className="you-quiet">A dot is a day with other music recorded. A blank is a day with none recorded. Genres are what listeners tagged on MusicBrainz, known for {currents.known} of {currents.plays} plays. When a song has no tag, Bloom uses its album’s or artist’s.</p>
       </div>}

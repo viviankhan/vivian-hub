@@ -49,6 +49,6 @@ export async function openAsk(page) {
 // The first thing under Synthesize, opened: where a pattern still being checked is.
 export async function openLink(page) {
   const row = (await openArea(page, 'synth')).getByTestId('portrait-theory').first()
-  if (await row.locator('.lv-row').getAttribute('aria-expanded') !== 'true') await row.locator('.lv-row').click()
+  if (await row.locator('.lv-say').getAttribute('aria-expanded') !== 'true') await row.locator('.lv-say').click()
   return row
 }

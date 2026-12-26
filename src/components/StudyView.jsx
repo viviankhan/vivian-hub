@@ -124,7 +124,7 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
 
   const feed = blob?.feedback || null
   const org = useMemo(() => (portrait ? organism({ table: portrait.table, symptomDays: portrait.strata.rows.flatMap(r => r.dates), stops: mapStops, genres, theories: portrait.theories, hidden: id => putAway(feed || {}, id) }) : null), [portrait, mapStops, genres, feed])
-  const facts = useMemo(() => areaFacts({ portrait, today, sessions, nights, plays, entries, effects, stops: mapStops, links, goalTime, feedback: feed || {} }), [portrait, today, sessions, nights, plays, entries, effects, mapStops, links, goalTime, feed])
+  const facts = useMemo(() => areaFacts({ portrait, today, sessions, nights, plays, entries, effects, episodes, stops: mapStops, links, goalTime, feedback: feed || {} }), [portrait, today, sessions, nights, plays, entries, effects, episodes, mapStops, links, goalTime, feed])
   // Where you are: the front, then each page opened from it. Back goes to the
   // one before, at the place you left it. A blob's page is 'area-' and its id,
   // since Goals is also the name of a view.

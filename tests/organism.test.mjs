@@ -1,6 +1,6 @@
 // The three blobs: size and outline come from records and nothing else. Made-up days.
 import assert from 'node:assert/strict'
-import { AREAS, SPAN, areaOf, cellsOf, layout, organism, outline, membrane, sidesOf, resting, pack, share } from '../src/lib/organism.js'
+import { AREAS, SPAN, areaOf, cellsOf, layout, organism, outline, sidesOf, resting, pack, share } from '../src/lib/organism.js'
 const key = (i) => { const d = new Date(2026, 11, 20 - i, 12); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 const table = Array.from({ length:60 }, (_, k) => { const i = 59 - k, off = [3, 4, 10].includes(i); return { date:key(i), mood:off ? null : 3 + (i % 3) * .5, bed:off ? null : 1300, phone:off ? null : 120, done:off ? null : 1 + (i % 4) } })
 const th = (o) => ({ id:'t', driver:'bed', outcome:'mood', verdict:null, head:'x', evidence:{ withDates:[key(1), key(2)], withoutDates:[key(5), key(6)] }, ...o })
@@ -12,25 +12,21 @@ assert.equal(at('mind').cells[SPAN - 1 - 3].level, null, 'a missing day is a gap
 assert.deepEqual(o.links.map(l => [l.id, l.from, l.to, l.held]), [['h', 'goals', 'mind', true], ['t', 'body', 'mind', false]], 'inside one blob, not held up, or not so lately is not a link; kept ones first')
 assert.equal(organism({ table, theories:[th()], hidden:() => true }).links.length, 0, 'nor one you put away')
 assert.deepEqual(['bed', 'energy', 'meal:lunch', 'moved', 'dose', 'mood', 'phone', 'genre:jazz', 'feel:joy', 'did:people', 'done', 'work', 'did:learning'].map(areaOf), ['body', 'body', 'body', 'body', 'body', 'mind', 'mind', 'mind', 'mind', 'mind', 'goals', 'goals', 'goals'])
-// The outline: a circle when every day is the same, out where there is more, in where there is nothing.
-const same = outline(Array.from({ length:28 }, () => ({ level:.7 }))); assert.ok(Math.max(...same) - Math.min(...same) < 1e-9)
-const lump = outline(Array.from({ length:28 }, (_, i) => ({ level:i < 7 ? 1 : null }))), side = (from, to) => lump.slice(from, to).reduce((a, b) => a + b, 0) / (to - from)
-assert.ok(side(4, 14) > side(40, 60) + .1 && Math.max(...lump) === 1 && Math.min(...lump) >= .8, 'the first week is at the top right, and it is where it reaches out')
-// The ripple never takes it past its own size, or more than 1.5% from where it is.
-for (const t of [0, 1.7, 9]) { const ps = membrane(lump, [0, 0], 100, t, 1).match(/-?[\d.]+ -?[\d.]+/g).filter((_, i) => i % 3 === 0).slice(0, 72).map(x => Math.hypot(...x.split(' ').map(Number))); assert.ok(ps.every((r, i) => r <= 100.1 && Math.abs(r - lump[i] * 98.8) < 1.5)) }
+// The outline: never past its size, a little uneven, smooth, and each of the three its own. It says nothing about any day.
+for (const id of ['body', 'mind', 'goals']) { const e = outline(id); assert.ok(Math.max(...e) <= 1 && Math.min(...e) >= .9 && Math.max(...e) - Math.min(...e) > .03 && e.every((v, i) => Math.abs(v - e[(i + 1) % e.length]) < .016), id) }
+assert.equal(new Set(['body', 'mind', 'goals'].map(id => outline(id).join())).size, 3)
 assert.ok(share(0) < share(1) && share(1) < share(10) && share(10) < share(28) && share(28) === 1, 'more days recorded is always bigger')
 const none = organism({ table:table.map(r => ({ date:r.date })) }); assert.ok(none.any === 0 && none.areas.every(a => a.recorded === 0))
 for (const [w, h] of [[312, 258], [312, 300], [382, 466], [422, 515], [460, 561]]) {
   const some = layout(o, w, h), bare = layout(none, w, h), rest = layout(resting(), w, h)
   for (const m of [some, bare, rest]) {
-    assert.ok(m && !/NaN|undefined/.test(JSON.stringify([m.tissue, m.necks, m.blobs.map(b => b.d)])))
+    assert.ok(m && !/NaN|undefined/.test(JSON.stringify([m.necks, m.blobs.map(b => b.d)])))
     assert.deepEqual(m.blobs.map(b => b.c), some.blobs.map(b => b.c), 'each keeps its place whatever is recorded')
     assert.ok(m.hub.r * 2 >= 82)
     for (const b of m.blobs) {
       assert.ok(b.c[0] - b.r >= 0 && b.c[0] + b.r <= w && b.c[1] - b.r >= 0 && b.c[1] + b.r <= h, `${b.id} fits ${w}x${h}`)
       assert.ok(b.r * 2 >= 60 && Math.hypot(b.c[0] - m.hub.c[0], b.c[1] - m.hub.c[1]) >= b.r + m.hub.r, `${b.id} is clear of Synthesize at ${w}x${h}`)
       for (const c of m.blobs) if (b !== c) assert.ok(Math.hypot(b.c[0] - c.c[0], b.c[1] - c.c[1]) > b.r + c.r)
-      assert.equal(b.specks.length, b.recorded || 0, 'one speck a recorded day')
     }
   }
   assert.ok(bare.blobs.every((b, i) => b.r < some.blobs[i].r) && !bare.necks.length)

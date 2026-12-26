@@ -112,9 +112,9 @@ export function scoreDay(f) {
   }
 
   if (mood != null) {
-    if (mood >= 4.5) add(up, 1, `Mood very high (${mood.toFixed(1)} of 5)`)
-    if (mood <= 2) add(down, 2, `Mood very low (${mood.toFixed(1)} of 5)`)
-    else if (mood <= 2.6) add(down, 1, `Mood low (${mood.toFixed(1)} of 5)`)
+    if (mood >= 4.5) add(up, 1, `Mood very high`)
+    if (mood <= 2) add(down, 2, `Mood very low`)
+    else if (mood <= 2.6) add(down, 1, `Mood low`)
     if (moods.length >= 2 && Math.max(...moods) - Math.min(...moods) >= 3) { add(up, 1, 'Mood swung a long way in one day'); add(down, 1, 'Mood swung a long way in one day') }
   }
   // How healthy each mood felt (the second slider). A high that feels unwell
