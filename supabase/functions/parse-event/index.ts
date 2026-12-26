@@ -123,6 +123,21 @@ function plainDay(words: string): string {
   return /^(today|tomorrow|yesterday|(next )?(sun|mon|tues|wednes|thurs|fri|satur)day)$/.test(day) ? day : ''
 }
 
+// The date typed words give: worked out when they're plain ("friday", "in three
+// days"). Otherwise the AI's own date, moved to the nearest day of the weekday
+// it was named with ("in two weeks on wednesday"). '' leaves it as it is.
+const COUNTS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
+function typedDay(words: string, said: Record<string, string>, guess: string): string {
+  const plain = said[plainDay(words)]
+  if (plain) return plain
+  const w = words.toLowerCase(), ahead = w.match(/^in (an?|\w+) (day|week)s?( time)?$/)
+  const n = !ahead ? 0 : /^an?$/.test(ahead[1]) ? 1 : COUNTS.indexOf(ahead[1]) > 0 ? COUNTS.indexOf(ahead[1]) : Number(ahead[1]) || 0
+  if (n > 0 && n < 100) return addDays(said.today, n * (ahead![2] === 'week' ? 7 : 1))
+  const named = DAY_WORDS.filter(d => new RegExp(`\\b${d}\\b`).test(w))
+  if (named.length !== 1 || /\d/.test(w) || !guess) return ''
+  return [0, -1, 1, -2, 2, -3, 3].map(k => addDays(guess, k)).find(d => DAY_WORDS[weekday(d)] === named[0]) || ''
+}
+
 // Reads one request and answers with the plan. Called directly for the app's
 // direct request, and from a background job (see runJob below).
 async function plan(req: Request): Promise<Response> {
@@ -473,7 +488,7 @@ ${command || fallbackCommand}
   // those are left alone.
   const typed = command.toLowerCase()
   let corrected = false
-  const dayTyped = (a: any) => (a.dateFrom && !a.sentOn && !a.inbox && typed.includes(a.dateFrom.toLowerCase()) ? said[plainDay(a.dateFrom)] || '' : '')
+  const dayTyped = (a: any) => (a.dateFrom && !a.sentOn && !a.inbox && typed.includes(a.dateFrom.toLowerCase()) ? typedDay(a.dateFrom, said, a.date || a.startDate || '') : '')
   for (const a of actions) {
     if (a.kind === 'create') {
       const day = a.repeat ? '' : dayTyped(a)

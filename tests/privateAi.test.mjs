@@ -69,7 +69,8 @@ for (const [today, now, words, want] of [
   ['2026-12-26', '15:00', 'next thursday 9am', '2026-12-31'], ['2026-12-26', '15:00', 'next sunday', '2027-01-03'], ['2026-12-29', '10:00', 'next monday', '2027-01-04'], ['2026-12-29', '10:00', 'next thursday', '2027-01-07'],
   ['2026-12-27', '10:00', 'next monday', '2026-12-28'], ['2026-12-26', '15:00', 'tmrw night', '2026-12-27'], ['2026-12-26', '00:40', 'tomorrow at 11am', '2026-12-26'], ['2026-12-26', '00:40', 'tonight', '2026-12-25'], ['2026-12-31', '15:00', 'tomorrow', '2027-01-01'],
   // A real date, or words the code doesn't know, stay as the AI read them.
-  ['2026-12-26', '15:00', 'Mon Dec 28', '2026-12-28'], ['2026-12-26', '15:00', 'in two weeks on wednesday', '2026-12-28'],
+  ['2026-12-26', '15:00', 'Mon Dec 28', '2026-12-28'], ['2026-12-26', '15:00', 'the last week of December', '2026-12-28'],
+  ['2026-12-26', '15:00', 'in two days on wednesday', '2026-12-30'], ['2026-12-26', '15:00', 'in three days', '2026-12-29'], ['2026-12-26', '15:00', 'in a week', '2027-01-02'], ['2026-12-26', '15:00', 'in 2 weeks', '2027-01-09'],
 ]) for (const kind of ['create', 'reschedule']) {
   const got = await dayOf(today, now, 'do it ' + words, { kind, dateFrom:words })
   assert.equal(got.actions[0].date, want, `${kind} "${words}" said ${today} ${now}`)
