@@ -2179,17 +2179,17 @@ body {
 .tr-stage { position: relative; scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 72px); }
 .globe, .area-map { height: clamp(300px, 56vh, 580px); height: clamp(300px, 56svh, 580px); }
 .area-map { --paper: color-mix(in srgb, var(--teal) 14%, #fff); touch-action: none; isolation: isolate; background: var(--paper); }
-/* The map's pictures in the theme's colours: greys first, then its dark colour
-   for what was black and a pale tint of it for what was white. */
+/* The map's pictures keep their own roads, water, parks and buildings, washed
+   with the theme's colours over the top. */
 .area-tiles { position: absolute; inset: 0; isolation: isolate; pointer-events: none; }
-.area-tiles img { position: absolute; max-width: none; filter: grayscale(1) brightness(.68) contrast(3); }
+.area-tiles img { position: absolute; max-width: none; filter: brightness(.86) contrast(1.6); }
 .area-tiles::before, .area-tiles::after { content: ""; position: absolute; inset: 0; z-index: 1; }
-.area-tiles::before { background: var(--forest); mix-blend-mode: screen; }
-.area-tiles::after { background: var(--paper); mix-blend-mode: multiply; }
+.area-tiles::before { background: var(--teal); mix-blend-mode: color; opacity: .42; }
+.area-tiles::after { background: color-mix(in srgb, var(--teal) 9%, #fff); mix-blend-mode: multiply; }
 .area-map > svg { position: absolute; inset: 0; pointer-events: none; }
 .area-line polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .area-route { opacity: .3; }
-.area-line.strong .area-route { opacity: 1; }
+.area-line.strong .area-route { opacity: .82; }
 .area-edge { stroke: rgba(255,255,255,.85); }
 .area-route.guess { stroke-dasharray: 1 9; }
 .area-line .area-touch { stroke: transparent; stroke-width: 24; pointer-events: stroke; cursor: pointer; }
@@ -2203,6 +2203,7 @@ body {
 .area-zoom button { width: 46px; height: 46px; border: none; background: none; color: var(--forest); touch-action: manipulation; font: 500 23px/1 'DM Sans', sans-serif; cursor: pointer; }
 .area-none { position: absolute; z-index: 4; left: 10px; bottom: 56px; padding: 2px 8px; border-radius: 8px; background: rgba(255,255,255,.9); color: var(--muted); font: 500 11px/1.4 'DM Sans', sans-serif; }
 .area-map .spot-credit { z-index: 4; }
+.area-map .spot-credit a { color: inherit; text-decoration: none; }
 /* Places or Routes, on the map's bottom corner. */
 .tr-tabs { position: absolute; z-index: 5; left: 10px; bottom: 10px; display: flex; padding: 3px; border-radius: 21px; background: rgba(255,255,255,.94); box-shadow: 0 2px 8px rgba(20,30,40,.2); }
 .tr-tabs button { min-height: 36px; padding: 0 14px; border: none; border-radius: 18px; background: none; color: var(--forest); font: 650 13px/1 'DM Sans', sans-serif; cursor: pointer; }
