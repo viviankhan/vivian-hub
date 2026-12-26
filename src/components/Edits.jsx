@@ -25,7 +25,7 @@ const EDIT_LOG = [
     summary: 'The layers sidebar fades where nothing was recorded, and apps, sites and songs show their pictures',
     changes: [
       'In the layers sidebar, a past stretch with nothing recorded fades to clear, so your day shows through and you can tap it. The night you slept, and what’s still to come, stay as they were.',
-      'Apps show their real icon instead of a letter: in the sidebar, on your tasks and time blocks, and in phone time. Bloom looks them up by name in Apple’s App Store. One it can’t find keeps its letters.',
+      'Apps show their real icon instead of a letter: in the sidebar, on your tasks and time blocks, and in phone time. Bloom looks them up by name in Apple’s App Store. One it can’t find keeps its letters. Firefox and Chrome are found now too.',
       'Websites show their icons too. Bloom’s server gets them, so it doesn’t count as a visit in your log and no icon service sees your list.',
       'Songs show their album cover in the day’s song list and on the tasks they played during. If a cover stops loading, Bloom looks for another.',
     ],
