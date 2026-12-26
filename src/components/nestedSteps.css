@@ -43,8 +43,11 @@
 }
 /* On a task's own step it has the place and size the + had. */
 .nested-step-more--own { margin: 0; }
-/* What it opens: one flat surface of matching rows, in its own space. */
+/* What it opens: one flat surface of matching rows, in its own space. Its words
+   are the size of the steps around it: small on Today, larger in Focus
+   (focusSteps.css sets --step-menu-size there). */
 .step-menu {
+  --step-menu-size: 13px;
   box-sizing: border-box; width: 100%; flex-basis: 100%; overflow: hidden; scroll-margin: 60px 0 170px;
   border-radius: 12px; background: #fff; color: var(--text);
   border: 1px solid color-mix(in srgb, var(--text) 18%, #fff); font-family: 'DM Sans', sans-serif; text-align: left;
@@ -55,12 +58,12 @@
 .step-menu-row {
   display: block; box-sizing: border-box; width: 100%; min-height: 48px; padding: 8px 16px; margin: 0; text-align: left;
   border: 0; border-radius: 0; background: transparent; color: inherit;
-  font: 500 16px/1.3 'DM Sans', sans-serif; overflow-wrap: anywhere; cursor: pointer;
+  font: 500 var(--step-menu-size)/1.3 'DM Sans', sans-serif; overflow-wrap: anywhere; cursor: pointer;
 }
 .step-menu-row + .step-menu-row, .step-menu-head + .step-menu-row { border-top: 1px solid color-mix(in srgb, var(--text) 12%, #fff); }
 .step-menu .step-menu-row[data-remove] { color: #a13a3a; }
-.step-menu-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 0 4px 0 16px; font-size: 14px; line-height: 1.3; font-weight: 600; }
-.step-menu-head button { flex-shrink: 0; min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: inherit; font: 500 14px 'DM Sans', sans-serif; cursor: pointer; }
+.step-menu-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 0 4px 0 16px; font-size: var(--step-menu-size); line-height: 1.3; font-weight: 600; }
+.step-menu-head button { flex-shrink: 0; min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: inherit; font: 500 var(--step-menu-size) 'DM Sans', sans-serif; cursor: pointer; }
 .step-menu-time { padding: 12px 16px; }
 .step-menu-form { display: grid; gap: 8px; padding: 12px 16px; }
 .step-menu-form input {
@@ -74,7 +77,7 @@
 }
 .step-menu-form button:disabled { opacity: .5; }
 .step-split { margin-left: 26px; width: auto; }
-.step-split ul { margin: 0; padding: 0 16px 10px 32px; font-size: 14px; line-height: 1.6; }
+.step-split ul { margin: 0; padding: 0 16px 10px 32px; font-size: var(--step-menu-size); line-height: 1.6; }
 .step-split ul + .step-menu-row { border-top: 1px solid color-mix(in srgb, var(--text) 12%, #fff); }
 /* The blob and the round buttons on Today step aside while one is open, and
    while a split offer's two choices are where those buttons float. */

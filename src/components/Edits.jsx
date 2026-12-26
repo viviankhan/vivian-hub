@@ -23,12 +23,27 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'Focus Now is at the top of a task',
+    changes: [
+      'On Today, Focus Now and Start now sit right under the task’s name, above its steps, so you don’t have to scroll past a long checklist to reach them.',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    summary: 'The menu under a step is no longer oversized',
+    changes: [
+      'Set time, Move out, Remove and the rest of what a step’s ⋯ opens are now about the same size as the steps around them, on Today and in Focus. The rows are as easy to tap as before.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Tapping a mood or a condition opens the same card',
     changes: [
       'A mood you logged and a condition you logged open one matching card, in your theme’s colors: what it was, when, then its feelings or how strong it was, then your note.',
       'You can add or edit the note on a mood right there now, like on a condition.',
       'The feelings have their own Edit, which opens the full sheet. It replaces “Add or change details”.',
       'Only a condition that’s still going has “End this now”.',
+      'A condition’s name can be up to 60 characters now. It used to stop at 24.',
     ],
   },
   {

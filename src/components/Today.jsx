@@ -1219,6 +1219,21 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
               </button>
             )}
           </div>}
+          {/* Above the steps, so a long checklist never pushes them down. */}
+          <div style={{ display:'flex', flexWrap:'wrap', gap:8 }}>
+            {!(task.openEndedTimer && task.openEndedTimer.endAt == null) && (isCurrent || isOverdue || (offerStartNow && task.subCount>0 && !isDone)) && timeMins!==null && onFocus && (
+              <button type="button" onClick={e=>{ e.stopPropagation(); onFocus() }}
+                style={{ marginTop:9, padding:'7px 14px', borderRadius:9, border:'none', background:color, color:iconColorOn(color), cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:11, fontWeight:700, display:'inline-flex', alignItems:'center', gap:5 }}>
+                <TargetIcon /> Focus Now
+              </button>
+            )}
+            {!(task.openEndedTimer && task.openEndedTimer.endAt == null) && (isCurrent||isOverdue||offerStartNow) && !isFixed(task) && timeMins!==null && (
+              <button onClick={e=>{ e.stopPropagation(); onShiftToNow() }}
+                style={{ marginTop:9, padding:'7px 12px', borderRadius:9, border:`1px solid ${color}`, background:`${color}12`, color, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:11, fontWeight:600 }}>
+                <InlineIcon id="timer" /> Start now
+              </button>
+            )}
+          </div>
           {/* What else is going on through this one: tasks at the same time,
               nested here instead of stacked underneath as if they came after. */}
           {companions.length > 0 && (
@@ -1328,20 +1343,6 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
             </button>
           </div>
         )}
-        <div style={{ display:'flex', flexWrap:'wrap', gap:8 }}>
-          {!(task.openEndedTimer && task.openEndedTimer.endAt == null) && (isCurrent || isOverdue || (offerStartNow && task.subCount>0 && !isDone)) && timeMins!==null && onFocus && (
-            <button type="button" onClick={e=>{ e.stopPropagation(); onFocus() }}
-              style={{ marginTop:9, padding:'7px 14px', borderRadius:9, border:'none', background:color, color:iconColorOn(color), cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:11, fontWeight:700, display:'inline-flex', alignItems:'center', gap:5 }}>
-              <TargetIcon /> Focus Now
-            </button>
-          )}
-          {!(task.openEndedTimer && task.openEndedTimer.endAt == null) && (isCurrent||isOverdue||offerStartNow) && !isFixed(task) && timeMins!==null && (
-            <button onClick={e=>{ e.stopPropagation(); onShiftToNow() }}
-              style={{ marginTop:9, padding:'7px 12px', borderRadius:9, border:`1px solid ${color}`, background:`${color}12`, color, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:11, fontWeight:600 }}>
-              <InlineIcon id="timer" /> Start now
-            </button>
-          )}
-        </div>
       </div>
       {/* NOW — a ringed dot on the spine at the elapsed point of the current
           task. The time itself is in the task's time line: laid next to the

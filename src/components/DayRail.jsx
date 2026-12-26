@@ -1373,7 +1373,7 @@ function CatchUpSheet({ gap, rule, effects, onLog, onSkip, onCreateEffect, count
       </div>
       {naming && (
         <div className="rail-cond-adder">
-          <input className="rail-emo-input" autoFocus value={draft} maxLength={24} placeholder="manic, depressed, numb…"
+          <input className="rail-emo-input" autoFocus value={draft} maxLength={60} placeholder="manic, depressed, numb…"
             onChange={e => setDraft(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') commitName(); if (e.key === 'Escape') { setDraft(''); setNaming(false) } }} />
           <button className="rail-emo-ok" disabled={!draft.trim()} onClick={commitName}>Add</button>
@@ -1558,7 +1558,7 @@ function ConditionPart({ effects, episodes, byId, timed, isToday, retrospective,
               style={{ background: draft.color, color: iconColorOn(draft.color), border: 'none', cursor: 'pointer', flexShrink: 0 }}>
               <EffectIcon icon={draft.icon} size={15} />
             </button>
-            <input className="rail-emo-input" autoFocus value={draft.name} maxLength={24}
+            <input className="rail-emo-input" autoFocus value={draft.name} maxLength={60}
               placeholder="name a condition…" onChange={ev => setDraft({ ...draft, name: ev.target.value })}
               onKeyDown={ev => { if (ev.key === 'Enter') commitAdd(); if (ev.key === 'Escape') setDraft(null) }} />
             <button className="rail-emo-ok" disabled={!draft.name.trim()} onClick={commitAdd}>Add</button>
