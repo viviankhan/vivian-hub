@@ -8,7 +8,7 @@ import { openBlobMenu } from './_blobMenu.mjs'
 const menuFaults = (page) => page.evaluate(() => {
   const out = [], bubs = [...document.querySelectorAll('.rail-bub')], at = b => b.getBoundingClientRect()
   for (const b of bubs) {
-    const r = at(b), name = b.textContent
+    const r = at(b), name = b.textContent || 'mood'
     if (r.width < 44 || r.height < 44) out.push(`${name} is ${r.width}x${r.height}`)
     if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push(`${name} is off the screen`)
     if (![[.5, .5], [.5, .1], [.5, .9], [.1, .5], [.9, .5]].every(([x, y]) => b.contains(document.elementFromPoint(r.x + r.width * x, r.y + r.height * y)))) out.push(`${name} is covered`)
@@ -18,7 +18,11 @@ const menuFaults = (page) => page.evaluate(() => {
     if (!b.getAttribute('aria-label')) out.push(`${name} has no label`)
   }
   const look = b => { const c = getComputedStyle(b), i = getComputedStyle(b.querySelector('svg')); return [c.backgroundColor, c.color, i.color, c.width, c.height].join() }
-  if (new Set(bubs.map(look)).size !== 1) out.push('not alike: ' + bubs.map(look).join(' | '))
+  const [cloud, ...plain] = bubs
+  if (new Set(plain.map(look)).size !== 1) out.push('not alike: ' + plain.map(look).join(' | '))
+  // Mood is the cloud with its face, as it was before the menu was made: 40 px in a 58 px circle, no word.
+  const c = at(cloud), face = cloud.querySelector('.rail-bub-cloud > *')
+  if (!cloud.matches('.rail-bub-cloud') || c.width !== 58 || c.height !== 58 || !face || cloud.textContent) out.push('mood is not the cloud')
   // Nothing in the menu but the blob, its film and the buttons.
   const rest = [...document.querySelectorAll('.rail-anchor > *')].filter(e => !e.matches('.rail-bub, .rail-anchor-blob'))
   if (rest.length) out.push('also there: ' + rest.map(e => e.className).join())
@@ -27,7 +31,7 @@ const menuFaults = (page) => page.evaluate(() => {
   if (document.documentElement.scrollWidth > innerWidth) out.push('runs off sideways')
   return out
 })
-const words = (page) => page.locator('.rail-bub').allInnerTexts().then(t => t.map(x => x.trim()).join())
+const words = (page) => page.locator('.rail-bub').evaluateAll(b => b.map(x => x.matches('.rail-bub-cloud') ? 'mood' : x.textContent.trim()).join())
 const noClock = (page) => page.evaluate(() => !document.querySelector('.rail-clock, .rail-clockface, .guide-dial, .rail-say, .rail-blob-flash, .rail-nudge') && !/streak|hold me|timed mode|logged right now|done today/i.test(document.body.innerText))
 
 for (const width of [320, 390, 430]) {
@@ -41,7 +45,7 @@ for (const width of [320, 390, 430]) {
   ok('it keeps to the left edge, off the day', wide <= 140, wide)
   await shot(page, `${width}-1-menu-mid`)
   // A different theme colour reaches every button.
-  const icon = () => page.locator('.rail-bub svg').evaluateAll(s => [...new Set(s.map(x => getComputedStyle(x).color))].join())
+  const icon = () => page.locator('.rail-bub:not(.rail-bub-cloud) svg').evaluateAll(s => [...new Set(s.map(x => getComputedStyle(x).color))].join())
   const before = await icon(); await page.evaluate(() => document.documentElement.style.setProperty('--teal', 'rgb(180, 20, 90)'))
   ok('the icons follow the theme', before !== 'rgb(180, 20, 90)' && await icon() === 'rgb(180, 20, 90)', `${before} → ${await icon()}`)
   await page.evaluate(() => document.documentElement.style.removeProperty('--teal'))
