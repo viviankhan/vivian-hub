@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { InlineIcon } from './IconPicker.jsx'
 import { gatherRecallData } from '../lib/recallData.js'
 import { medAdherence, medTasks } from '../lib/recall.js'
+import { useMissing, MISSING_TITLE } from '../lib/useCoverage.js'
 import { moodMeta } from '../lib/wellness.js'
 import { doseLabel } from '../lib/doseTime.js'
 import { useLifelogVersion } from './DayNote.jsx'
@@ -19,6 +20,7 @@ export default function LifeCards({ from, to, phrase }) {
   const v = useLifelogVersion()
   const [data, setData] = useState(null)
   useEffect(() => { let live = true; gatherRecallData().then(d => { if (live) setData(d) }).catch(() => {}); return () => { live = false } }, [v])
+  const whole = useMissing('completions', 'log', 'commitments', 'recurring_tasks') === 'no'
   if (!data) return null
   const a = toMs(from), b = toMs(to, true), now = Date.now()
   const meds = medAdherence(data, a, b, now).filter(m => m.due)
@@ -31,7 +33,7 @@ export default function LifeCards({ from, to, phrase }) {
           <h3 className="serif">Medications</h3>
           <span className="in-card-meta">{phrase}</span>
         </div>
-        {!meds.length ? (
+        {!whole ? <p style={{ fontSize: 13, color: 'var(--muted)', margin: 0 }} data-testid="cut-off">{MISSING_TITLE}</p> : !meds.length ? (
           <p style={{ fontSize: 13, color: 'var(--muted)', margin: 0 }}>{medTasks(data).length ? `Nothing recorded for your medications ${phrase}.` : 'No medications set up. Open a med’s daily task → More options → turn on “Medication”.'}</p>
         ) : meds.map(m => (
           <div key={m.id} style={{ padding: '6px 0' }}>

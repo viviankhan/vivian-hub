@@ -135,7 +135,7 @@ import InboxCheer from './components/InboxCheer.jsx'
 import { getFontPref, setFontPref, applyFont, getThemePref, setThemePref, applyTheme,
   getCustomColor, setCustomColor,
   getLayoutPref, setLayoutPref, applyLayout, getSoundEnabled, setSoundEnabled,
-  getSummaryPref, setSummaryPref, getEffectsEnabled, setEffectsEnabled,
+  getEffectsEnabled, setEffectsEnabled,
   getSeasonPref, setSeasonPref, applyLook, resolveSeason,
   getBackgroundPref, setBackgroundPref, applyBackground,
   getCustomBackground, setCustomBackground,
@@ -259,7 +259,7 @@ function AccountPanel() {
 }
 
 // ── Settings Drawer ────────────────────────────────────────────
-function SettingsDrawer({ open, onClose, pushUndo, settingsTab, setSettingsTab, notes, updateNotes, categories, addCategory, updateCategory, deleteCategory, reorderCategories, labelMeta, updateLabelMeta, trackerFolders, events, commitments, recurring, locatedCount, changeHistory, undoChange, clearChangeHistory, connect, settingsFocus, externalCalendars, calendarStatuses, addCalendar, toggleCalendar, removeCalendar, refreshOneCalendar, updateCalendar, removedCalendars, putBackCalendar, font, setFont, theme, setTheme, season, setSeason, customColor, setCustom, background, setBackground, customBg, setCustomBg, mobileBackground, setMobileBackground, mobileCustomBg, setMobileCustomBg, layout, setLayout, soundOn, setSound, summary, setSummary, effectsOn, setEffects, admin, persistArt }) {
+function SettingsDrawer({ open, onClose, pushUndo, settingsTab, setSettingsTab, notes, updateNotes, categories, addCategory, updateCategory, deleteCategory, reorderCategories, labelMeta, updateLabelMeta, trackerFolders, events, commitments, recurring, locatedCount, changeHistory, undoChange, clearChangeHistory, connect, settingsFocus, externalCalendars, calendarStatuses, addCalendar, toggleCalendar, removeCalendar, refreshOneCalendar, updateCalendar, removedCalendars, putBackCalendar, font, setFont, theme, setTheme, season, setSeason, customColor, setCustom, background, setBackground, customBg, setCustomBg, mobileBackground, setMobileBackground, mobileCustomBg, setMobileCustomBg, layout, setLayout, soundOn, setSound, effectsOn, setEffects, admin, persistArt }) {
   if (!open) return null
   // The bar holds what gets used. Everything else (never customised, or only
   // there for looking back) is one tap further in, under More, so nothing is
@@ -319,7 +319,7 @@ function SettingsDrawer({ open, onClose, pushUndo, settingsTab, setSettingsTab, 
                 </div>
               </div>
             )}
-            {settingsTab==='customize'  && <Customization font={font} onFont={setFont} theme={theme} onTheme={setTheme} season={season} onSeason={setSeason} customColor={customColor} onCustomColor={setCustom} background={background} onBackground={setBackground} customBackground={customBg} onCustomBackground={setCustomBg} mobileBackground={mobileBackground} onMobileBackground={setMobileBackground} mobileCustomBackground={mobileCustomBg} onMobileCustomBackground={setMobileCustomBg} layout={layout} onLayout={setLayout} soundOn={soundOn} onSound={setSound} summary={summary} onSummary={setSummary} effectsOn={effectsOn} onEffects={setEffects} />}
+            {settingsTab==='customize'  && <Customization font={font} onFont={setFont} theme={theme} onTheme={setTheme} season={season} onSeason={setSeason} customColor={customColor} onCustomColor={setCustom} background={background} onBackground={setBackground} customBackground={customBg} onCustomBackground={setCustomBg} mobileBackground={mobileBackground} onMobileBackground={setMobileBackground} mobileCustomBackground={mobileCustomBg} onMobileCustomBackground={setMobileCustomBg} layout={layout} onLayout={setLayout} soundOn={soundOn} onSound={setSound} effectsOn={effectsOn} onEffects={setEffects} />}
 
             {settingsTab==='reminders'  && <NotificationsSettings events={events} commitments={commitments} recurring={recurring} locatedCount={locatedCount} pushUndo={pushUndo} />}
             {settingsTab==='connections' && <Connections music={connect} focus={settingsFocus} />}
@@ -493,7 +493,6 @@ export default function App() {
   const [season, setSeasonState] = useState(getSeasonPref)
   const [layout, setLayoutState] = useState(getLayoutPref)
   const [soundOn,setSoundState]  = useState(getSoundEnabled)
-  const [summary,setSummaryState]= useState(getSummaryPref)
   // Ambient seasonal motion (falling leaves / petals / snow / bubbles) on/off.
   const [effectsOn,setEffectsState] = useState(getEffectsEnabled)
   // Arrival-started recurring occurrences (device-local): occKey → timestamp.
@@ -541,7 +540,6 @@ export default function App() {
   const setMobileCustomBg   = useCallback(uri => { setMobileCustomBackground(uri); setMobileCustomBgState(uri); setMobileBackgroundState('custom'); setMobileBackgroundPref('custom'); applyBackground(); pushPrefs(); pushBackgroundImage('bloom_bg_custom_mobile') }, [])
   const setLayout  = useCallback(v  => { setLayoutState(v);  setLayoutPref(v);  applyLayout(v); pushPrefs() }, [])
   const setSound   = useCallback(on => { setSoundState(on);  setSoundEnabled(on); pushPrefs() }, [])
-  const setSummary = useCallback(v  => { setSummaryState(v); setSummaryPref(v); pushPrefs() }, [])
   // Ambient motion toggle — flips the drifting particles without touching the
   // season's banner/accent. SeasonalEffects renders nothing when this is off.
   const setEffects = useCallback(on => { setEffectsState(on); setEffectsEnabled(on); pushPrefs() }, [])
@@ -684,7 +682,7 @@ export default function App() {
           setFontState(getFontPref()); setThemeState(getThemePref()); setSeasonState(getSeasonPref())
           setCustomColorState(getCustomColor()); setBackgroundState(getBackgroundPref()); setCustomBgState(getCustomBackground())
           setMobileBackgroundState(getMobileBackgroundPref()); setMobileCustomBgState(getMobileCustomBackground())
-          setLayoutState(getLayoutPref()); setSoundState(getSoundEnabled()); setSummaryState(getSummaryPref())
+          setLayoutState(getLayoutPref()); setSoundState(getSoundEnabled())
           setEffectsState(getEffectsEnabled())
           applySavedAppearance()   // re-apply theme/season/background/font/layout from the hydrated values
           // Nudge components that read their own device-local stores to refresh.
@@ -1246,7 +1244,7 @@ export default function App() {
   useEffect(() => {
     if (tab !== 'informatics' || olderPings?.length || !placeEventsRead) return
     let alive = true
-    fetchPlaceEvents(28, 13).then(rows => { if (alive) setOlderPings(rows) }).catch(() => {})
+    fetchPlaceEvents(28, 13).then(({ rows }) => { if (alive) setOlderPings(rows) }).catch(() => {})
     return () => { alive = false }
   }, [tab, placeEventsRead])   // eslint-disable-line react-hooks/exhaustive-deps
   const mapStops = useMemo(() => {
@@ -1759,9 +1757,10 @@ export default function App() {
     const load = () => {
       if (document.visibilityState !== 'visible') return
       const request = ++read
-      fetchPlaceEvents().then(rows => {
+      fetchPlaceEvents().then(({ rows, status }) => {
         if (!alive || request !== read) return
-        setPlaceEvents(rows)
+        // Cut short, it doesn't replace a longer list already here.
+        setPlaceEvents(prev => (status !== 'complete' && prev.length > rows.length ? prev : rows))
         setPlaceEventsRead(true)
         setMedNow(Date.now())
       })
@@ -3717,7 +3716,6 @@ export default function App() {
     // …and its changes, so a task on the day can be saved into it and the
     // Saved tasks sheet can file them in folders and remove them.
     addTaskTemplate, updateTaskTemplate, deleteTaskTemplate,
-    summary,
   }
 
   return (
@@ -3862,7 +3860,6 @@ export default function App() {
         mobileBackground={mobileBackground} setMobileBackground={setMobileBackground}
         mobileCustomBg={mobileCustomBg} setMobileCustomBg={setMobileCustomBg}
         layout={layout} setLayout={setLayout} soundOn={soundOn} setSound={setSound}
-        summary={summary} setSummary={setSummary}
         effectsOn={effectsOn} setEffects={setEffects}
         admin={admin} persistArt={persistArt} />
 

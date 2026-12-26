@@ -12,7 +12,7 @@
 // here, so a richer kind of finding needs nothing new on this side.
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SPAN, cell, layout, membrane, share, threads } from '../lib/organism.js'
-import { glanceOf } from '../lib/areaFacts.js'
+import { glanceOf, goalGlance } from '../lib/areaFacts.js'
 import { NO_PROGRESS } from '../lib/goalProgress.js'
 import { DayCells } from './LivingInsights.jsx'
 import { Fold, Marks, Theory } from './StudyPortrait.jsx'
@@ -79,7 +79,7 @@ export function BlobField({ org, facts, goalsKnown, onArea, onLinks, fitKey }) {
   useRipple(box, m?.blobs)
   // With days recorded and nothing toward a goal, Goals says that and not a count.
   const some = facts.goals.some(x => !x.aside), quiet = (b) => b.id === 'goals' && goalsKnown && b.recorded > 0 && !some
-  const label = (b) => { const room = Math.floor(b.r * 1.6 / 7.4), g = glanceOf(facts[b.id], room); return quiet(b) ? (room >= 16 ? ['No goal progress', 'recorded', 'this week'] : ['No progress', 'recorded', 'this week']) : g || (b.id === 'goals' && some ? ['Progress', 'recorded', 'this week'] : b.recorded ? [`${b.recorded} of ${SPAN}`, 'days'] : b.recorded == null ? null : ['Nothing', 'recorded']) }
+  const label = (b) => { const room = Math.floor(b.r * 1.6 / 7.4), g = (b.id === 'goals' ? goalGlance : glanceOf)(facts[b.id], room); return quiet(b) ? (room >= 16 ? ['No goal progress', 'recorded', 'this week'] : ['No progress', 'recorded', 'this week']) : g || (b.recorded ? [`${b.recorded} of ${SPAN}`, 'days'] : b.recorded == null ? null : ['Nothing', 'recorded']) }
   return <section className="bl-field" ref={box} data-testid="lv-map" aria-label="Body, Mind and Goals" style={{ minHeight: size?.h || 300 }}>
     {m && <div className="bl-stage" style={{ width: m.width, height: m.height }}>
       <svg width={m.width} height={m.height} viewBox={`0 0 ${m.width} ${m.height}`} aria-hidden="true">
@@ -97,11 +97,11 @@ export function BlobField({ org, facts, goalsKnown, onArea, onLinks, fitKey }) {
   </section>
 }
 
-export function First({ first, loading = 'One moment…', onOpen }) {
+export function First({ first, loading, onOpen }) {
   const Tag = first && first.kind !== 'none' ? 'button' : 'div', long = (first?.title || '').length
   return <Tag type={Tag === 'button' ? 'button' : undefined} className={`bl-first${long > 78 ? ' longer' : long > 58 ? ' long' : ''}`} data-testid="ins-first" onClick={Tag === 'button' ? onOpen : undefined}>
     <strong role="heading" aria-level="2">{first ? first.title : loading}</strong>
-    {first?.note && <span>{first.note}</span>}
+    {first?.note && <span data-testid={first.cutOff ? 'cut-off' : undefined}>{first.note}</span>}
   </Tag>
 }
 
@@ -122,7 +122,7 @@ const Older = ({ list, ...rest }) => <>
   {[['What showed up before', 'portrait-before', list.filter(x => x.t.verdict !== 'dropped')], ['What didn’t hold up', 'portrait-gone', list.filter(x => x.t.verdict === 'dropped')]].map(([title, id, rows]) => rows.length > 0 && <Fold key={id} title={title} count={rows.length} testid={id}><Items list={rows} more {...rest} /></Fold>)}
 </>
 
-export function AreaPage({ area, items: all, goalsKnown, before, parts, more, onMore, onPart, ctx }) {
+export function AreaPage({ area, waiting, items: all, goalsKnown, before, parts, more, onMore, onPart, ctx }) {
   const box = useRef(null), id = 'a' + useId().replaceAll(':', ''), [open, setOpen] = useState(null)
   const b = useMemo(() => cell(area, [92, 92], 88 * Math.max(.72, share(area.recorded))), [area]), one = useMemo(() => [b], [b]), items = more ? all : all.filter(x => !x.aside), none = !all.some(x => !x.aside)
   useRipple(box, one)
@@ -132,7 +132,7 @@ export function AreaPage({ area, items: all, goalsKnown, before, parts, more, on
       <h1 tabIndex={-1}>{area.name}</h1>
     </div>
     <div className="bl-list">
-      {none && <p className="bl-none" data-testid="ins-none">{area.id === 'goals' && goalsKnown ? NO_PROGRESS : area.recorded ? `Something was recorded for ${area.name} on ${area.recorded} of the last ${SPAN} days.` : `Nothing recorded for ${area.name} in the last ${SPAN} days.`}</p>}
+      {none && <p className="bl-none" data-testid="ins-none">{waiting || (area.id === 'goals' && goalsKnown ? NO_PROGRESS : area.recorded ? `Something was recorded for ${area.name} on ${area.recorded} of the last ${SPAN} days.` : `Nothing recorded for ${area.name} in the last ${SPAN} days.`)}</p>}
       <Items list={items} more={more} open={open} setOpen={setOpen} onPart={onPart} ctx={ctx} />
     </div>
     <button type="button" className="lv-more" data-testid="ins-more" aria-expanded={more} onClick={onMore}>{more ? 'Show less' : 'More'}</button>
@@ -144,7 +144,7 @@ export function AreaPage({ area, items: all, goalsKnown, before, parts, more, on
   </section>
 }
 
-export function LinksPage({ org, items, before, more, onMore, onPart, ctx }) {
+export function LinksPage({ org, waiting, items, before, more, onMore, onPart, ctx }) {
   const box = useRef(null), id = 's' + useId().replaceAll(':', ''), [open, setOpen] = useState(null)
   const m = useMemo(() => {
     const at = { body: [58, 66], mind: [242, 58], goals: [150, 142] }, blobs = org.areas.map(a => cell(a, at[a.id], 50 * share(a.recorded)))
@@ -159,7 +159,7 @@ export function LinksPage({ org, items, before, more, onMore, onPart, ctx }) {
     </div>
     <h1 tabIndex={-1}>{items.length ? 'What goes together' : 'Synthesize'}</h1>
     <div className="bl-list">
-      {items.length === 0 && <p className="bl-none" data-testid="ins-none">Nothing recorded links Body, Mind and Goals yet.</p>}
+      {items.length === 0 && <p className="bl-none" data-testid="ins-none">{waiting || 'Nothing recorded links Body, Mind and Goals yet.'}</p>}
       <Items list={items} more={more} open={open} setOpen={setOpen} onPart={onPart} ctx={ctx} />
     </div>
     {(items.length > 3 || before.length > 0) && <button type="button" className="lv-more" data-testid="ins-more" aria-expanded={more} onClick={onMore}>{more ? 'Show less' : 'More'}</button>}

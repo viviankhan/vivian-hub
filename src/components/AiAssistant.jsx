@@ -26,7 +26,8 @@ import {
   markAllSeen, itemLabel,
 } from '../lib/assistantQueue.js'
 import { trackingEnabled, setTracking } from '../lib/visits.js'
-import { isRecallQuestion, answerRecall, isLogOfPast } from '../lib/recall.js'
+import { isRecallQuestion, answerRecall, isLogOfPast, sayIfPartly } from '../lib/recall.js'
+import { missing, RECALL } from '../lib/coverage.js'
 import { isAvailabilityQuestion, offeredWindows, compareOfferedWindows, availabilityHint } from '../lib/assistantAvailability.js'
 import { extractAvailabilityOptions } from '../lib/availabilityFromPhoto.js'
 import { gatherRecallData } from '../lib/recallData.js'
@@ -702,12 +703,12 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
       if (isAvailabilityQuestion(q) || windows) {
         if (!windows) { setAnswer({ q, text: availabilityHint }); return }
         if (!busyForDay) { setAnswer({ q, text: 'I couldn’t read your Bloom schedule.' }); return }
-        setAnswer({ q, text: 'Here’s how the offered times compare with Bloom.',
+        setAnswer(sayIfPartly({ q, text: 'Here’s how the offered times compare with Bloom.',
           items: compareOfferedWindows(windows, busyForDay),
-          note: 'Based on the timed plan and calendars loaded in Bloom. It can’t confirm outside calendars or travel time.' })
+          note: 'Based on the timed plan and calendars loaded in Bloom. It can’t confirm outside calendars or travel time.' }, missing(['commitments', 'recurring_tasks', 'events?', 'kv:commitment_meta?', 'kv:recurring_meta?', 'kv:recurring_exceptions?'])))
         return
       }
-      const a = answerRecall(q, await gatherRecallData(), Date.now())
+      const a = sayIfPartly(answerRecall(q, await gatherRecallData(), Date.now()), missing(RECALL))
       setAnswer({ q, ...a })
     } catch (e) {
       setAnswer({ q, text: 'Something went wrong reading your notes. Try again in a moment.' })

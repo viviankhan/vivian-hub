@@ -2,6 +2,8 @@
 // Reading the DNS log's summary rows and keeping its settings
 // (supabase_web_sync.sql; the web-sync function fills the rows).
 import { supabase } from './storage.js'
+import { readTable } from './paging.js'
+import { setCoverage } from './coverage.js'
 
 export const webSyncAvailable = !!supabase
 
@@ -21,22 +23,15 @@ export async function saveWebSource({ profileId, apiKey }) {
   return error ? error.message : ''
 }
 export { webErrorWords, webStatus } from './web.js'
+// → { rows, status }, like fetchPlaceEvents.
 export async function fetchWebVisits(days = 30) {
-  if (!supabase) return []
+  if (!supabase) return { rows: [], status: 'complete' }
   const since = new Date(Date.now() - days * 86400000).toISOString()
-  const out = []
+  const read = (extra) => readTable(supabase, 'web_visits', { columns: ['bucket', 'root', 'n', ...extra].join(', '), order: ['bucket', 'root', ...extra], where: q => q.gte('bucket', since) })
   // `device` came later (supabase_web_sync.sql, run again): without it the
   // rows are still read, as one unnamed device.
-  let cols = 'bucket, root, n, device'
-  for (let from = 0; from < 80000; from += 1000) {
-    let { data, error } = await supabase.from('web_visits').select(cols).gte('bucket', since).order('bucket', { ascending: true }).range(from, from + 999)
-    if (error && from === 0 && cols.includes('device')) {
-      cols = 'bucket, root, n'
-      ;({ data, error } = await supabase.from('web_visits').select(cols).gte('bucket', since).order('bucket', { ascending: true }).range(from, from + 999))
-    }
-    if (error) return out
-    out.push(...(data || []))
-    if (!data || data.length < 1000) break
-  }
-  return out
+  let r = await read(['device'])
+  if (r.error && !r.rows.length && /device/.test(r.error.message || '')) r = await read([])
+  setCoverage('web_visits', { status: r.status, rows: r.rows.length, total: r.total })
+  return r
 }

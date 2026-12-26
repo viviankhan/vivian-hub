@@ -1395,21 +1395,10 @@ function addDays(key, delta) {
 // to feel endless while you flick, bounded so the strip stays light.
 const WHEEL_BACK = 120
 const WHEEL_FWD  = 120
-function WeekStrip({ viewDate, setViewDate, today, commitments, categories, doneCount, total, dayProgress, isToday, summary, todos, recurringTasks, recurringExceptions, centerNonce = 0 }) {
+function WeekStrip({ viewDate, setViewDate, today, commitments, categories, doneCount, total, dayProgress, isToday, centerNonce = 0 }) {
   const base = new Date(viewDate + 'T12:00:00')
   const wheelRef = useRef(null)
   const colorFor = (c) => c.color || (categories || []).find(x => x.id === c.cat)?.color || TAG_COLORS[c.cat] || '#9CA3AF'
-  // Streak mode: a day "lights up" when it has scheduled items and every one is
-  // done (commitments + recurring instances, matching the timeline).
-  const dayAllDone = (key) => {
-    const cs = (commitments || []).filter(c => c.date === key && !c.block)
-    const rs = recurringOccurrencesForDate(recurringTasks, key, recurringExceptions).filter(o=>!o.block)
-    const items = [
-      ...cs.map(c => !!(todos?.[c.id] || c.done)),
-      ...rs.map(o => !!(todos?.[`${key}_${o.id}`])),
-    ]
-    return items.length > 0 && items.every(Boolean)
-  }
   const monthDay = base.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })
   const year = base.getFullYear()
 
@@ -1420,18 +1409,16 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
     for (let i = -WHEEL_BACK; i <= WHEEL_FWD; i++) arr.push(addDays(today, i))
     return arr
   }, [today])
-  // Per-day markers (dots or streak flame), memoized so a 30s "now" re-render
-  // of the parent doesn't recompute recurring occurrences for every day.
+  // Each day's dots, memoized so a 30s "now" re-render of the parent doesn't
+  // work them out again for every day.
   const dayMeta = useMemo(() => {
     const m = {}
     for (const key of days) {
-      m[key] = summary === 'streak'
-        ? { streak: dayAllDone(key) }
-        : { dots: (commitments || []).filter(c => c.date === key && !c.block).slice(0, 5).map(colorFor) }
+      m[key] = { dots: (commitments || []).filter(c => c.date === key && !c.block).slice(0, 5).map(colorFor) }
     }
     return m
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [days, summary, commitments, categories, todos, recurringTasks, recurringExceptions])
+  }, [days, commitments, categories])
 
   // Center a given day in the wheel by setting scrollLeft directly — no page
   // scroll side effects, unlike scrollIntoView. Selection is never touched here;
@@ -1500,9 +1487,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
                 background: sel ? 'var(--teal)' : (isTod ? 'rgba(14,158,142,.14)' : 'transparent'),
                 color: sel ? 'white' : (isTod ? 'var(--teal)' : 'var(--text)') }}>{d.getDate()}</span>
               <span style={{ display:'flex', gap:2, height:15, alignItems:'center', justifyContent:'center' }}>
-                {summary === 'streak'
-                  ? (meta.streak ? <Icon value="glyph:flame" size={14} color="#E8863A" /> : null)
-                  : (meta.dots || []).map((c, i) => <span key={i} style={{ width:5, height:5, borderRadius:'50%', background:c }} />)}
+                {(meta.dots || []).map((c, i) => <span key={i} style={{ width:5, height:5, borderRadius:'50%', background:c }} />)}
               </span>
             </button>
           )
@@ -1536,7 +1521,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function Today({ editSteps = null, moveStepTick = () => {}, offers = [], arrangedAt = () => 0, workDaysOff = {}, workOffAsk = null, putWorkBack, workUnsure = () => {}, addVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{}, hosts:{}, savedHosts:{}, hostStarts:{}, inactive:{} }), containerPartRows, saveContainerParts, events = [], onLogFood = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, todos, weekState, syncToggle, clearCompletion, pushUndo, asOneUndo = run => run(), commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
+export default function Today({ editSteps = null, moveStepTick = () => {}, offers = [], arrangedAt = () => 0, workDaysOff = {}, workOffAsk = null, putWorkBack, workUnsure = () => {}, addVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{}, hosts:{}, savedHosts:{}, hostStarts:{}, inactive:{} }), containerPartRows, saveContainerParts, events = [], onLogFood = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, todos, weekState, syncToggle, clearCompletion, pushUndo, asOneUndo = run => run(), commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlLog = [], wlEmotions, persistWlEmotions, onOpenWellness,
   wlRules, wlAbsence = null, onResolveAbsence, onLaterAbsence, momentLogged = null, onEditMoment = null,
   jumpTo = null, onJumpConsumed, openSaved = null, onSavedOpened }) {
@@ -5862,9 +5847,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
         viewDate={viewDate} setViewDate={setViewDate} today={today}
         commitments={commitments} categories={categories}
         doneCount={doneCount} total={countedTasks.length + autoBlockList.length}
-        dayProgress={dayProgress} isToday={isToday} centerNonce={spotNonce}
-        summary={summary} todos={todos}
-        recurringTasks={recurringTasks} recurringExceptions={recurringExceptions} />
+        dayProgress={dayProgress} isToday={isToday} centerNonce={spotNonce} />
 
       {showRail && <DayRecall key={viewDate} date={viewDate} sessions={appUse} plays={plays} stops={placeStops} log={wlLog} />}
 

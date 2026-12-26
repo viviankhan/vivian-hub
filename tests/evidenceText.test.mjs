@@ -1,0 +1,50 @@
+// What's read out of messy, made-up notes, and what's left alone.
+import { readText } from '../src/lib/evidence/text.js'
+let pass = 0, fail = 0
+const ok = (n, c, x = '') => { if (c) pass++; else { fail++; console.log('  FAIL', n, JSON.stringify(x)) } }
+const short = (l) => l.map(f => (f.type === 'amount' ? `${f.n} ${f.unit}` : f.type === 'symptom' ? [f.name, f.region, f.value].filter(v => v != null).join(' ') : 'exercise')).join('; ')
+// [note, what a careful person would read from it]. '' means nothing.
+const NOTES = [
+  ['Counted 14 plates before lunch was ready', '14 plates'], ['counted 14 plates and 3 were cracked', '14 plates'], ['Read 12 pages, slow going', '12 pages'], ['wrote 300 words of the aims page', '300 words'],
+  ['Labelled 20 tubes and spilled one', '20 tubes'], ['ran 5 km by the harbor', '5 km; exercise'], ['Sorted twelve receipts', '12 receipts'], ['Drank 2 cups of tea', '2 cups'], ['did 30 problems. brain is mush', '30 problems'],
+  ['Processed 8 samples; two failed', '8 samples'], ['mended 4 nets', '4 nets'], ['Sent 6 emails', '6 emails'], ['14 plates done!!', '14 plates'], ['finished 2.5 miles', '2.5 miles'],
+  ['headache 7/10', 'headache 7'], ['Bad headache all afternoon', 'headache'], ['my knee hurts, 6 out of 10', 'pain knee 6'], ['Counted the boats', ''], ['Tern Station was busy, headache by noon 6/10', 'headache 6'], ['Woke up with a stiff neck', 'stiffness neck'], ['joint pain in my hands today 5/10', 'pain joint 5'], ['Nauseous on the bus', 'nausea'],
+  ['Felt dizzy after standing up', 'dizziness'], ['shoulder is sore', 'pain shoulder'], ['Migraine. Lay down.', 'migraine'], ['went climbing with Ann', 'exercise'], ['did yoga and felt great', 'exercise'], ['Climbed for two hours', 'exercise; 2 hours'], ['went for a run, legs are sore', 'exercise; pain legs'],
+  ['Didn’t run but counted 9 plates', '9 plates'], ['no headache today, slept well', ''], ['No pain!', ''], ['didnt climb', ''], ['Not nauseous anymore', ''], ['skipped yoga', ''], ['never got to the 12 pages', ''], ['without a migraine for once', ''],
+  ['need to count 14 plates', ''], ['Need to read 12 pages', ''], ['should go for a run', ''], ['going to write 300 words tonight', ''], ['plan: run 5 km', ''], ['might have a migraine coming', ''], ['if my knee hurts I will stop', ''], ['want to do 30 problems', ''], ['Remember to send 6 emails', ''], ['I’ll count 20 plates', ''], ['is this a headache?', ''], ['tried to read 12 pages', ''],
+  ['Mom has a headache', ''], ['Mom’s migraine is back', ''], ['Priya had a migraine so we left', ''], ['her knee hurts', ''], ['She ran 5 km', ''], ['Ann read 12 pages', ''], ['my sister counted 14 plates', ''], ['the dog was nauseous', ''], ['talked to Priya, says Ann has a sore back', ''],
+  ['headache yesterday', ''], ['Yesterday I ran 5 km', ''], ['last week I counted 14 plates', ''], ['had a migraine on Monday', ''], ['I used to run 5 km', ''], ['the pain started in March', ''], ['wrote 300 words three days ago', ''], ['always get headaches from this', ''],
+  ['Chapter 4 is dense', ''], ['plate 3 cracked', ''], ['Room 12, 3 pm', ''], ['ran out of tape', ''], ['Ran into Ann', ''], ['ran the gel', ''], ['this form is a pain in the neck', ''], ['Bus was 20 minutes late', ''], ['did 10-12 problems', ''], ['got 8 of 10 right', ''], ['lost about 20 minutes', ''], ['Worked with 3 people', ''], ['the 5 k race poster looks good', ''], ['', ''], ['quiet day', ''],
+  // Ones it's expected to miss or trip on.
+  ['my head is killing me', 'headache'], ['threw up twice', 'vomiting'], ['fourteen plates counted', '14 plates'], ['hedache again', 'headache'], ['Plates: 14', '14 plates'], ['Ann and I ran 5 km', '5 km; exercise'], ['couldn’t sleep because my back hurts', 'pain back'], ['yesterday was fine, headache now', 'headache'], ['knees at a 6 today', 'pain knees 6'], ['We counted 14 plates', '14 plates'],
+]
+// Three more, each written after the rules and run on them once: 9, then 6, then
+// 0 wrong readings the first time. What was wrong was then put right.
+const LATER = [
+  ['got through 40 cards on the bus','40 cards'],['neck stiff again, maybe the pillow','stiffness neck'],['Swam 20 laps','exercise; 20 laps'],['Emptied 6 crates, back is aching 4/10','6 crates; pain back 4'],['the headache is gone',''],['pain is finally gone',''],['no more nausea thank god',''],['Took 2 pills',''],['pages 12 to 40 done',''],['drew 3 maps for the survey','3 maps'],
+['bf climbed, I watched',''],['Harbor grant: 2 letters sent','2 letters'],['ate 3 cookies oops','3 cookies'],['everything hurts',"pain"],['heart hurts for them',''],['this budget is painful',''],['headache from the paint fumes','headache'],['reading about migraines for class',''],['wrote a card for Ben about his migraine',''],['Bought headache pills',''],
+['watched a climbing video',''],['bought running shoes',''],['yoga class got cancelled',''],['gym was closed',''],['went to the gym','exercise'],['quick run before work','exercise'],['Counted 22 plates, Priya counted 30','22 plates'],['Priya and I mended 4 nets','4 nets'],['redid all 5 figures','5 figures'],['12 samples left',''],
+['got 3 new samples in','3 samples'],['spent 40 min on hold','40 min'],['fixed 2 of the 7 bugs',''],['My pain is 3/10, down from 8/10','pain 3'],['sore throat','pain throat'],['upper body pain, hands worst','pain upper body'],['full body ache 8 out of 10','pain full body 8'],['joints are bad today','pain joints'],['dizzy spell at 3pm','dizziness'],['cried a lot. tired.',''],
+['Wrote 2 emails and called the bank','2 emails'],['asked for 10 tubes',''],['ordered 50 tubes','50 tubes'],['needs 3 signatures',''],['she said I looked sick',''],['Ran 3 miles in the rain, knee twinge','exercise; 3 miles'],['picked up 4 books','4 books'],['Practiced 45 min','45 min'],['two hours of rehearsal','2 hours'],['rehearsal ran 2 hours','2 hours'],
+  ['Packed 9 boxes, arms dead','9 boxes'],['Tiny headache, fine otherwise','headache'],['hip hurts from the long drive 3/10','pain hip 3'],['Called about the joint pain study',''],['cramps all morning','cramps'],['Edited 7 slides then gave up','7 slides'],['the talk had 40 slides',''],['Grandpa in pain after surgery',''],['stomach ache','pain stomach'],['nausea came back around 4','nausea'],
+['Yoga was full so I walked home',''],['biked 10 km','10 km'],['Finished 3 chapters of the tide book','3 chapters'],['Recorded 2 songs with choir','2 songs'],['choir sang 5 songs','5 songs'],['Paid 30 dollars for nets',''],['My back! 8/10. Lying down.',''],['pain level 6/10 in both wrists','pain wrists 6'],['less pain than usual',''],['Ben says I should see someone about the headaches',''],
+['Fatigued. Did 1 load of washing.','fatigue'],['Collected 11 shells for the survey','11 shells'],['The boat needs 4 new ropes',''],['swept, mopped, washed 12 windows','12 windows'],['woke up nauseous','nausea'],['throat sore, voice gone','pain throat'],['had a run of bad luck',''],['did a run-through of the talk',''],['climbed out of bed at noon',''],['hiked the ridge, 6 miles','exercise; 6 miles'],
+['Ann gave me 6 plates',''],['got 6 plates from Ann','6 plates'],['It took 45 minutes',''],['Brain fog so bad','brain fog'],['pain-free day',''],['painless dentist visit',''],['Printed 3 posters. Hung 2 of them.','3 posters'],['checked 15 of 30 traps',''],['set 15 traps','15 traps'],['ran 3 errands','3 errands'],
+  ['Glued 5 frames','5 frames'],['frames glued, all of them',''],['Slept badly, wrists hurt 4/10','pain wrists 4'],['Watered 3 beds and picked beans','3 beds'],['tea with Ben, he has a sore throat',''],['foggy brain all day',''],['mild nausea after lunch','nausea'],['lunch gave me nausea','nausea'],['Climbed with Ann at the wall','exercise'],['Ann climbed with me',''],
+['headaches run in the family',''],['feeling sick to my stomach',''],['Ran the dishwasher',''],['Ran to the shop',''],['ran 40 minutes','exercise; 40 minutes'],['Checked the traps, 6 crabs','6 crabs'],['found 6 crabs','6 crabs'],['crab count 6','6 crab'],['Total 6 crabs, 2 dead','6 crabs'],['Sang for 2 hours','2 hours'],
+['My jaw aches','pain jaw'],['jaw pain is worse, 7/10 now','pain jaw 7'],['aches and pains','pain'],['new glasses, no headaches',''],['Got a headache from Ben’s music','headache'],['Meeting with Priya: she has 12 samples',''],['Priya sent 12 samples',''],['Received 12 samples from Priya','12 samples'],['Wrote page 4',''],['Wrote 4 pages','4 pages'],
+['this chair hurts my back','pain back'],['tooth pain','pain'],['Exam covers 5 chapters',''],['revised 5 chapters','5 chapters'],['Did 3x10 squats',''],['half a page written',''],['walked 8000 steps','8000 steps'],['walked home',''],['took 3 photos of the plates','3 photos'],['Feeling better, headache lifted',''],
+]
+NOTES.push(...LATER)
+let right = 0, missed = 0, wrong = 0, want = 0; const bad = []
+for (const [note, truth] of NOTES) {
+  const got = short(readText(note, { units: ['Samples'], done: /done/.test(note) })), g = got ? got.split('; ') : [], t = truth ? truth.split('; ') : []
+  want += t.length; for (const x of t) (g.includes(x) ? right++ : missed++); for (const x of g) if (!t.includes(x)) { wrong++; bad.push([note, x]) }
+  if (process.argv.includes('--show') && got !== truth) console.log(`  “${note}”  read: ${got || 'nothing'}  there: ${truth || 'nothing'}`)
+}
+console.log(`  ${NOTES.length} notes, ${want} facts in them: ${right} read, ${missed} missed, ${wrong} wrong`)
+ok('nothing made up from these', wrong === 0, bad); ok('at least 2 in 3 are read', right / want >= 0.66, [right, want])
+{ const s = 'Ok. Counted 14 plates, then headache 7/10'; ok('each fact points at its own words', readText(s).map(f => s.slice(...f.span)).join('|') === '14 plates|headache', readText(s)) }
+ok('your own names for symptoms are known', readText('Tide sickness again', { symptoms: ['Tide sickness'] })[0]?.name === 'Tide sickness')
+ok('one rating and two symptoms: whose it is isn’t guessed', readText('headache and nausea 7/10').every(f => f.value === null) && readText('headache and nausea 7/10').length === 2)
+console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)
