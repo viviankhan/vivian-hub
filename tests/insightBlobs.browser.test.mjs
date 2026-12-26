@@ -166,7 +166,7 @@ for (const size of WIDTHS) {
       }
       const l = await openArea(p, 'synth')
       ok(`${what}: Synthesize has the link, drawn, and dashed until it is checked`, /Your mood tends to be better on days you log exercise\./.test(await l.innerText()) && await l.getByTestId('pattern-pic').first().locator('svg.early').count() === 1 && await l.locator('.bl-list .lv-say').count() <= 4, await l.innerText())
-      ok(`${what}: and it shows how far along it is`, /Noticed\s+Trying it on new days\s+Held up/.test(await l.innerText()) && await l.locator('[data-stage="2"]').count() === 0, await l.innerText())
+      ok(`${what}: and it shows how far along it is`, /Noticed\s+Checking new days\s+Held up/.test(await l.innerText()) && await l.locator('[data-stage="2"]').count() === 0, await l.innerText())
       await l.locator('.lv-say').first().click(); ok(`${what}: with its dates and how many of those days it is from`, /I’m still seeing whether this holds up\. Nov \d+ to Dec \d+: \d+ of \d+ days could be compared, \d+ with it and \d+ without\./.test(await l.innerText()), await l.innerText())
       await shot(p, `${w}-${name}-synth`)
       ok(`${what}: and it opens to its days`, await l.getByTestId('portrait-evidence').isVisible() && /When it didn’t fit/i.test(await l.innerText()))

@@ -118,17 +118,17 @@ function Flow({ g }) {
 export function Guesses({ rows }) {
   const [open, setOpen] = useState(null)
   return <section className="guesses" data-testid="guesses" aria-label="What Bloom expects tomorrow">
-    {rows.length ? <div className="guess-head" aria-hidden="true"><span>Recorded</span><b>Tomorrow</b><span>Earlier</span></div> : <div className="guess-head"><b style={{ margin: 0 }}>Tomorrow</b></div>}
+    {rows.length ? <div className="guess-head" aria-hidden="true"><span>Recorded</span><b>Tomorrow</b><span>Earlier predictions</span></div> : <div className="guess-head"><b style={{ margin: 0 }}>Tomorrow</b></div>}
     {rows.length === 0 && <p className="you-quiet" data-testid="guess-none">There aren’t enough days recorded to guess from yet.</p>}
     {rows.map(g => <div key={g.kind} className="guess" data-testid="guess" data-kind={g.kind}>
-      <button type="button" aria-expanded={open === g.kind} onClick={() => setOpen(open === g.kind ? null : g.kind)} aria-label={`${g.name}. ${g.p.text} ${g.tried.length ? `Earlier guesses: ${g.tried.map(t => (t.hit ? 'landed' : 'missed')).join(', ')}.` : 'No earlier guess checked yet.'}`}>
+      <button type="button" aria-expanded={open === g.kind} onClick={() => setOpen(open === g.kind ? null : g.kind)} aria-label={`${g.name}. ${g.p.text} ${g.tried.length ? `Earlier predictions: ${g.tried.map(t => (t.hit ? 'within range' : 'outside range')).join(', ')}.` : 'No earlier prediction checked yet.'}`}>
         <small>{g.name}</small><Flow g={g} />
         <strong>{said(g).map(l => <span key={l}>{l}</span>)}</strong>
         <span className="tried">{g.tried.length ? g.tried.map(t => <i key={t.date} className={t.hit ? 'hit' : 'miss'} />) : <em>new</em>}</span>
       </button>
       {open === g.kind && <p data-testid="study-prediction">{g.p.text} <span className="you-quiet">{g.p.basis}</span></p>}
     </div>)}
-    {rows.some(g => g.tried.length) && <p className="guess-key" aria-hidden="true"><i className="hit" /> landed <i className="miss" /> missed</p>}
+    {rows.some(g => g.tried.length) && <p className="guess-key" aria-hidden="true"><i className="hit" /> Within range <i className="miss" /> Outside range</p>}
   </section>
 }
 
@@ -150,7 +150,7 @@ export function PatternPic({ t, icon }) {
     <span className="pattern-row"><span className="pattern-in">{what}</span>
       <svg viewBox="0 0 60 90" preserveAspectRatio="none" className={t.verdict === 'held' ? '' : 'early'}><path d="M2 45C30 45 28 24 56 24" strokeWidth="6" vectorEffect="non-scaling-stroke" /><path d="M2 45C30 45 28 70 56 70" strokeWidth="2.5" opacity=".5" vectorEffect="non-scaling-stroke" /></svg>
       <span className="pattern-out"><span><Side k={t.outcome} v={g.with} big={g.with >= g.without} /><i>with it</i></span><span className="off"><Side k={t.outcome} v={g.without} big={g.without > g.with} /><i>without</i></span></span></span>
-    {!t.past && t.verdict !== 'dropped' && <span className="stage"><i className="on">Noticed</i><u><b style={{ width: `${Math.round((st.at === 2 ? 1 : st.part) * 100)}%` }} /></u><i className={st.at >= 1 ? 'on' : ''}>Trying it on new days</i><u><b style={{ width: st.at === 2 ? '100%' : 0 }} /></u><i className={st.at === 2 ? 'on' : ''}>Held up</i></span>}
+    {!t.past && t.verdict !== 'dropped' && <span className="stage"><i className="on">Noticed</i><u><b style={{ width: `${Math.round((st.at === 2 ? 1 : st.part) * 100)}%` }} /></u><i className={st.at >= 1 ? 'on' : ''}>Checking new days</i><u><b style={{ width: st.at === 2 ? '100%' : 0 }} /></u><i className={st.at === 2 ? 'on' : ''}>Held up</i></span>}
   </span>
 }
 // The picture for one thing on a page.
