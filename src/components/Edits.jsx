@@ -45,6 +45,8 @@ const EDIT_LOG = [
     changes: [
       'On the mood sheet, the clouds and the feelings are glass in your theme’s colors, like the conditions. Each cloud’s tile is the color of its cloud, and changes color and size with it.',
       'The health slider is in your theme’s colors. Energy goes from blue for drained to pink for buzzing, blended with your theme. The Energy, Why and Edit list buttons match.',
+      'Every fifth feeling and condition looked picked when it wasn’t. Now only the ones you pick stand out.',
+      'The check-in version of the sheet has your theme’s background too. It was plain cream.',
     ],
   },
   {
