@@ -28,6 +28,11 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'Focus is filled with the task’s color again',
+    changes: ['The page is the color of your task with white on it, like your morning used to be, instead of cream. Wind down is blue. A pale task no longer comes out grey.'],
+  },
+  {
+    date: '2026-12-26',
     summary: 'A nudge before bed, your meds, and the blob asks your name',
     changes: [
       'Half an hour before the bedtime on your schedule, Bloom tells you it’s coming. If your meds aren’t checked off, it asks you to take them.',
