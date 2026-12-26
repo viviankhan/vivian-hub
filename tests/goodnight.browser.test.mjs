@@ -269,10 +269,67 @@ console.log('\n— tap Close from every bedtime step on a short phone screen —
     ok('Sleep tight still has a separate Done action for the Shortcut',
       (await page.getByTestId('goodnight-close').getAttribute('data-shortcut')) === 'Bloom Sleep')
     await close.tap()
-    ok('Close leaves Sleep tight without a new write and stays on the Timeline',
-      !(await bedtime.isVisible()) && page.url().startsWith('http://localhost:4197/') && JSON.stringify(await snapshot()) === JSON.stringify(after))
+    const left = await snapshot(), woke = left.mind.answered['awake:2026-12-09']; delete left.mind.answered['awake:2026-12-09']
+    ok('Close leaves Sleep tight for the Timeline, writing only that you’re still up',
+      !(await bedtime.isVisible()) && !(await page.getByTestId('sleep-mode').isVisible()) && page.url().startsWith('http://localhost:4197/') && woke > 0 && JSON.stringify(left) === JSON.stringify(after))
   }
   await ctx.close()
+}
+
+console.log('\n— sleep mode —')
+{
+  const { ctx, page } = await open(), sky = page.getByTestId('sleep-mode'), out = page.getByTestId('sleep-wake')
+  await begin(page); await toEnd(page)
+  await page.getByTestId('goodnight-go').click(); await coinUp(page)
+  await page.getByTestId('goodnight-close').click(); await page.waitForTimeout(600)
+  ok('Done leaves only the sky, and the way out', await sky.isVisible() && (await sky.innerText()) === 'Open Bloom' && !(await page.getByTestId('goodnight').isVisible()))
+  ok('nothing is on top of it, and the day doesn’t show through', await page.evaluate(() => [[195, 30], [195, 400], [30, 820], [360, 820]].every(([x, y]) => document.elementFromPoint(x, y)?.closest('[data-testid="sleep-mode"]'))) && await sky.evaluate(el => getComputedStyle(el).opacity) === '1')
+  const camp = page.getByTestId('campfire')
+  ok('over a campfire, with December around it', await camp.getAttribute('data-season') === 'winter' && await camp.locator('canvas').first().evaluate(c => { const d = c.getContext('2d').getImageData(c.width / 2 - 20, c.height * .7, 40, 40).data; return d.some((v, i) => i % 4 === 0 && v > 180) }))
+  await shot(page, '7-sleep')
+  await page.clock.runFor(7000); await page.waitForTimeout(2200)
+  ok('then the way out fades', (await out.evaluate(el => getComputedStyle(el).opacity)) === '0' && (await out.evaluate(el => getComputedStyle(el).pointerEvents)) === 'none')
+  await page.waitForTimeout(SHOTS ? 7000 : 0); await shot(page, '7b-sleep-dim')
+  await page.clock.setFixedTime(new Date(2026, 11, 10, 3, 0)); await page.goto(`http://localhost:4197${BASE}`, { waitUntil:'networkidle' }); await page.waitForTimeout(1500)
+  ok('opened at 3 AM, it’s still the sky', await sky.isVisible())
+  await page.clock.setFixedTime(new Date(2026, 11, 10, 7, 30)); await page.goto(`http://localhost:4197${BASE}`, { waitUntil:'networkidle' }); await page.waitForTimeout(1500)
+  ok('gone once it’s time to wake', !(await sky.isVisible()))
+  await page.clock.setFixedTime(new Date(2026, 11, 10, 3, 0)); await page.goto(`http://localhost:4197${BASE}`, { waitUntil:'networkidle' }); await page.waitForTimeout(1500)
+  await sky.click({ position: { x: 195, y: 300 } }); await out.click(); await page.waitForTimeout(400)
+  const today = !(await sky.isVisible())
+  await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
+  ok('“Open Bloom” goes to Today and stays there', today && !(await sky.isVisible()))
+  await ctx.close()
+  const off = await open({ mind: { rules: { wakeTime:'07:26', parts:{ night:{ sleep:false } }, askMissed:false, askCheckins:false, askLate:false, askBody:false, askApps:false, askLateNights:false, morning:false, care:false } } })
+  await begin(off.page); await toEnd(off.page); await off.page.getByTestId('goodnight-go').click(); await coinUp(off.page)
+  await off.page.getByTestId('goodnight-close').click(); await off.page.waitForTimeout(400)
+  ok('taken out in settings, Done goes back to Today', !(await off.page.getByTestId('sleep-mode').isVisible()) && !(await off.page.getByTestId('goodnight').isVisible()))
+  await off.ctx.close()
+}
+
+console.log('\n— the day, round the fire —')
+{
+  const day = { badges: { '2026-12-08': { glyph:'glyph:moon', metal:'gold', at: 1 } }, outfits: { '2026-12-09': { items:['w1a', 'boots'] } }, wardrobe: { w1a: { kind:'sweater', color:'#3f7a5a', name:'Green sweater', at: 1 } } }
+  const { ctx, page } = await open({ mind: day }), sky = page.getByTestId('sleep-mode'), pets = page.getByTestId('camp-pet')
+  await page.evaluate(() => localStorage.setItem('vivian_wellness_checkins', JSON.stringify([
+    { id:'k0', date:'2026-12-08', ts:new Date(2026, 11, 8, 15).toISOString(), mood:1, emotions:['anger'] }, { id:'k1', date:'2026-12-09', ts:new Date(2026, 11, 9, 15).toISOString(), mood:4, emotions:['gratitude', 'anxiety'] }])))
+  await page.goto(`http://localhost:4197${BASE}`, { waitUntil:'networkidle' }); await page.waitForTimeout(1500)
+  await begin(page); await toEnd(page); await page.getByTestId('goodnight-go').click(); await coinUp(page)
+  await page.getByTestId('goodnight-close').click(); await sky.waitFor()
+  ok('today’s clothes are folded on the log', await page.getByTestId('camp-clothes').getAttribute('data-ids') === 'w1a boots')
+  ok('today’s medal hangs beside them', await page.getByTestId('camp-medal').locator('.coin').count() === 1)
+  ok('today’s moods are the clouds, and not yesterday’s', (await pets.evaluateAll(e => e.map(x => x.dataset.id))).sort().join() === 'anxiety,gratitude,mood:4', await pets.evaluateAll(e => e.map(x => x.dataset.id).join()))
+  await page.clock.runFor(3000); await shot(page, '7c-camp')
+  ok('the board has the medal from the day before, and not tonight’s', await page.getByTestId('camp-board').locator('.coin').count() === 1)
+  await page.getByTestId('camp-board').click(); const big = page.getByTestId('camp-board-big')
+  ok('tap it to see it large, tap again to put it back', await big.isVisible() && (await big.click(), !(await big.isVisible())) && await sky.isVisible())
+  await ctx.close()
+  const none = await open({ reducedMotion:'reduce', mind: { answered: { 'asleep:2026-12-09': new Date(2026, 11, 9, 22, 50).getTime() } } })
+  await none.page.getByTestId('sleep-mode').waitFor()
+  ok('nothing is made up: no clothes, medal or board when there are none', !(await none.page.getByTestId('camp-clothes').count()) && !(await none.page.getByTestId('camp-medal').count()) && !(await none.page.getByTestId('camp-board').count()))
+  const at = () => none.page.getByTestId('camp-pet').first().evaluate(e => e.style.transform), a = await at(); await none.page.clock.runFor(4000)
+  ok('with reduced motion the clouds keep still', a && a === await at())
+  await none.ctx.close()
 }
 
 await browser.close(); server.close()

@@ -26,6 +26,31 @@
 .db .gn-quote { margin: 0; } .db .gn-quote blockquote, .db .gn-lift { font: 500 clamp(27px, 7.6vw, 34px)/1.28 'Cormorant Garamond', Georgia, serif; color: var(--ink); text-align: center; } .db .gn-quote figcaption { margin-top: 20px; font-size: 13.5px; opacity: .8; }
 .db.gn-sheet { background: none; padding: 0; }
 
+/* Sleep mode: over everything, and dark from the first moment so the day never shows through. */
+.db-screen.slp { z-index: 8990; background: #0a0e2a; animation: none; }
+.camp, .camp > canvas { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; } .camp { height: min(100%, 560px); pointer-events: none; animation: fl-fade 2.4s ease both; } .camp > .camp-flame { width: 190px; height: 210px; visibility: hidden; }
+/* Round the fire (CampLife.jsx), measured from its foot, 138px up. */
+.cl { position: absolute; left: 50%; bottom: 138px; width: 0; height: 0; transform-origin: 0 0; animation: fl-fade 2.4s ease .3s both; } .cl > *, .cl-clothes > * { position: absolute; }
+.cl-log, .cl-clothes > *, .cl-medal > svg { filter: brightness(.74) saturate(.95); } .cl.day :is(.cl-log, .cl-clothes > *, .cl-medal > svg) { filter: none; } .cl-clothes { left: 0; top: 0; } .cl-clothes .gm { display: block; }
+.cl-pet { left: 0; top: 0; transform-origin: 50% 73%; will-change: transform; filter: brightness(.86) drop-shadow(0 2px 2px #0a0e2a59); } .cl.day .cl-pet { filter: none; } .cl-pet > svg ellipse[fill-opacity] { fill-opacity: 1; }
+.cl-board { left: -178px; top: -112px; width: 106px; height: 118px; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; font: inherit; }
+.cl-board s { position: absolute; bottom: 0; width: 6px; height: 40px; border-radius: 3px; background: linear-gradient(90deg, #3a2a34, #6b4b42); } .cl-board s:first-child { left: 16px; } .cl-board s:nth-child(2) { right: 16px; }
+.cl-board > .cl-grid { position: absolute; left: 0; right: 0; top: 0; padding: 4px 6px 7px; gap: 1.5px; border-radius: 7px; background: linear-gradient(100deg, #3b2b38, #6d4a40 70%, #8f6048); box-shadow: inset 0 0 0 2px #2c202c, inset 0 0 0 3px #a0705466; }
+.cl-board em { position: absolute; left: 1px; right: 3px; top: -4px; height: 8px; border-radius: 6px 8px 5px 4px; background: #dfe6f7; }
+.cl-grid { display: grid; grid-template-columns: repeat(7, 1fr); place-items: center; } .cl-grid b { grid-column: 1 / -1; font: 600 10px/1.2 'Cormorant Garamond', Georgia, serif; color: #f3dcc0; } .cl-grid i { width: 3px; height: 3px; margin: 4.3px; border-radius: 50%; background: #f3dcc04d; } .cl-grid i.none { opacity: 0; } .cl-grid i.now { background: #ffd58a; }
+.cl-grid .coin-spark { display: none; } .cl-board .coin-body { box-shadow: 0 0 0 .5px var(--r-3, var(--m-3)); } .cl-board .coin-full { filter: none; }
+.cl-big { position: absolute; z-index: 3; left: 50%; top: 14%; translate: -50% 0; width: min(348px, calc(100vw - 28px)); padding: 0; border: 0; background: none; font: inherit; cursor: pointer; animation: cl-up .45s cubic-bezier(.2,.8,.3,1) both; transform-origin: 20% 160%; } @keyframes cl-up { from { opacity: 0; transform: scale(.4); } }
+.cl-big .cl-grid { padding: 14px 14px 18px; gap: 7px 5px; border-radius: 22px; background: linear-gradient(120deg, #3b2b38, #6d4a40 75%, #8f6048); box-shadow: inset 0 0 0 3px #2c202c, inset 0 0 0 5px #a0705466, 0 18px 40px #04061a99; } .cl-big .cl-grid b { font-size: 25px; margin-bottom: 4px; } .cl-big .cl-grid i { width: 36px; height: 36px; margin: 0; display: grid; place-items: center; font: 500 12.5px/1 'DM Sans', sans-serif; font-style: normal; color: #f3dcc0a6; background: none; } .cl-big .cl-grid i.now { box-shadow: inset 0 0 0 1.5px #ffd58a99; }
+.cl-medal > svg { position: absolute; left: -34px; top: -112px; } .cl-swing { position: absolute; left: -18px; top: -99px; width: 0; transform-origin: 0 0; } .cl-swing i { position: absolute; left: -3.5px; top: 0; width: 7px; height: 17px; background: linear-gradient(90deg, #c98aa6, #f0b6c6 50%, #b77595); } .cl-swing .coin { position: absolute; left: -20px; top: 14px; }
+@media (prefers-reduced-motion: no-preference) {
+  .cl-swing { animation: cl-sway 5.2s ease-in-out infinite alternate; } .cl-medal.rain .cl-swing { animation: cl-rain 2.3s ease-in-out infinite alternate; } .cl-medal.twist .cl-swing { animation: cl-twist 8s ease-in-out infinite alternate; } .cl-medal.fly .cl-swing { animation: cl-fly 2.6s ease-in-out infinite; }
+}
+@keyframes cl-sway { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } } @keyframes cl-rain { from { transform: rotate(-7deg); } 60% { transform: rotate(3deg); } to { transform: rotate(9deg); } }
+@keyframes cl-twist { from { transform: rotate(-3deg) scaleX(1); } 35% { transform: rotate(2deg) scaleX(.45); } 65% { transform: rotate(4deg) scaleX(.95); } to { transform: rotate(-1deg) scaleX(.6); } }
+@keyframes cl-fly { 0%, 100% { transform: rotate(-24deg); } 22% { transform: rotate(-52deg) scaleX(.86); } 40% { transform: rotate(-38deg); } 58% { transform: rotate(-60deg) scaleX(.8); } 80% { transform: rotate(-34deg) scaleX(.95); } }
+.slp-dim { position: absolute; inset: 0; background: #04061a; opacity: .42; transition: opacity 8s ease; pointer-events: none; } .slp.up .slp-dim { opacity: 0; transition-duration: .8s; }
+.slp > .fl-word { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 28px); translate: -50% 0; color: #FBF5E9; background: #0a0e2a80; opacity: 0; pointer-events: none; transition: opacity 1.6s ease; } .slp.up > .fl-word { opacity: 1; pointer-events: auto; transition-duration: .4s; }
+
 /* The clothes, laid out */
 .wx-temp { display: block; font: 500 58px/1 'Cormorant Garamond', Georgia, serif; font-variant-numeric: lining-nums; padding-left: .2em; }
 .wx-art { display: block; position: relative; width: min(100%, 48vh); margin: 14px auto 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
