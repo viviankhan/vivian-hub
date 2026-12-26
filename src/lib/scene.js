@@ -89,6 +89,7 @@ export function pack(items, w, h, { most = 220, least = 34, gap = 4, clear = nul
           const a = k / n * 6.2832 + .5 + out.length * 2.4, x = w * ax + Math.cos(a) * r * (w >= h ? 1.25 : 1), y = h * ay + Math.sin(a) * r
           if (x - b.w / 2 < 0 || x + b.w / 2 > w || y - b.h / 2 < 0 || y + b.h / 2 > h) continue
           if (clear && (clear.right ? x + b.w / 2 > w - clear.w : x - b.w / 2 < clear.w) && y - b.h / 2 < clear.h) continue
+          if (clear?.corner && x + b.w / 2 > w - clear.corner && y - b.h / 2 < clear.corner) continue   // the globe's corner, top right
           if (out.some(o => Math.abs(o.x - x) < (o.w + b.w) / 2 + gap && Math.abs(o.y - y) < (o.h + b.h) / 2 + gap)) continue
           found = { ...it, x, y, s, w: b.w, h: b.h }; break
         }

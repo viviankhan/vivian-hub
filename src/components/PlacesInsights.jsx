@@ -62,7 +62,7 @@ export function useTravels({ stops = [], checkins = [], episodes = [], effects =
     return (from, to) => {
       const id = `${from}|${to}`
       if (!kept.has(id)) {
-        const now = Date.now(), a = from ? new Date(from + 'T00:00:00').getTime() : now - 28 * 86400000, b = to ? new Date(new Date(to + 'T12:00:00').setHours(24, 0, 0, 0)).getTime() : now
+        const now = Date.now(), tonight = new Date(now).setHours(24, 0, 0, 0), a = from ? new Date(from + 'T00:00:00').getTime() : now - 28 * 86400000, b = to ? new Date(new Date(to + 'T12:00:00').setHours(24, 0, 0, 0)).getTime() : tonight
         kept.set(id, travels({ stops: all, checkins, activities, episodes, effects, from: a, to: b, now, nameOf: spotName, modeOf: tripMode }))
       }
       return kept.get(id)
