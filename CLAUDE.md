@@ -87,8 +87,12 @@ one thing is held or reached in several places, and fixes patched one place or a
 
 Vivian (2026-12-26): "why is weather drifting across the page…?", of a version that moved clouds and rain over Today; pages of
 good morning and goodnight "should fade through" one into the next; and of the sky, "it should match the actual state of the
-lunar or solar progression". So weather moves only on the morning, night and weather pages, and a sun or moon is drawn only
-when it is really up (`skyNow` in `src/lib/nightSky.js`).
+lunar or solar progression". A sun or moon is drawn only when it is really
+up (`skyNow` in `src/lib/nightSky.js`).
+
+Later the same day she asked for it over the app after all, as a choice: "The weather animation for the app should be toggle able like the
+other theme animations", on by default, and "The order of which you select the animations should determine which are over top the
+others". That is Settings → Look → Motion (`src/lib/motion.js`, `AppWeather.jsx`). It tints the page, so words stay dark.
 
 Of a draft of those pages (2026-12-26): "Not gorgeous love… We want a LITTLE TO NO text. As little text as possible. The clothing
 should be layered and kitty cornered with a gentl 'dress warm. Layer up, X'", and "there's clearly a glitching repeated picture". So
