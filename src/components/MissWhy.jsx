@@ -1,8 +1,8 @@
 // src/components/MissWhy.jsx
 // Why something didn't get done (lib/missWhy.js). When the day already says, it's
 // kept with that task's note, and its details show it with a tap to take it off
-// (GuessedWhy). When it doesn't, and it's a good moment, it's one of the quiet
-// lines on Today. Nothing opens by itself.
+// (GuessedWhy). When it doesn't, and it's a good moment, the blob asks
+// (BlobAsk.jsx). Nothing opens by itself.
 import { useEffect, useMemo, useState } from 'react'
 import { dbGet, dbSet } from '../lib/storage.js'
 import { addJournalEntry, isMedSync, setDayNote, snapshot, LIFELOG_EVENT } from '../lib/lifelog.js'
@@ -23,19 +23,6 @@ export function GuessedWhy({ note, onWrong }) {
     <p><strong>{WHY[note.why.id]}?</strong> {note.why.say}</p>
     <button type="button" className="mind-link" data-testid="why-wrong" onClick={onWrong}>That’s not it</button>
   </div>
-}
-
-function Ask({ ask, sub, onSave, onNo }) {
-  const [text, setText] = useState(''), [busy, setBusy] = useState(false)
-  return <section className="work-off went" data-testid="miss-why">
-    <p><strong>{ask}</strong></p>
-    {sub && <p className="offer-sub">{sub}</p>}
-    <textarea data-testid="why-text" aria-label={ask} rows={2} value={text} onChange={e => setText(e.target.value)} />
-    <div className="work-off-actions">
-      {text.trim() && <button type="button" data-testid="why-save" disabled={busy} onClick={() => { setBusy(true); onSave(text.trim()).finally(() => setBusy(false)) }}>Save</button>}
-      <button type="button" data-testid="why-no" onClick={onNo}>No thanks</button>
-    </div>
-  </section>
 }
 
 export function useMissWhy({ on = true, planOf, stops, sessions, texts, checkins, episodes, effects, now, pushUndo }) {
@@ -81,8 +68,9 @@ export function useMissWhy({ on = true, planOf, stops, sessions, texts, checkins
   const save = async (text) => { try { if (vent) await addJournalEntry({ text }); else await setDayNote(m.date, m.id, { text }, { title: m.title }); await put({ at: asked[it.key]?.at || now, done: true }) } catch { failed() } }
   const when = m && `${m.date === day(now) ? 'Today' : 'Yesterday'}${Number.isFinite(m.startMs) ? `, ${new Date(m.startMs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}`
   return { quietMood, line: {
-    key: it.key, kind: 'why', about: m ? [`${m.date}_${m.id}`] : [],
-    node: <Ask key={it.key} ask={vent ? 'Want to vent?' : `What got in the way of ${m.title}?`} sub={vent ? 'It goes in your Thought journal.' : when} onSave={save} onNo={() => put({ at: asked[it.key]?.at || now, done: true })} />,
+    key: it.key, about: m ? [`${m.date}_${m.id}`] : [], think: vent ? 'Want to vent?' : 'What happened?',
+    say: vent ? 'Want to vent?' : `What got in the way of ${m.title}?`, sub: vent ? 'It goes in your Thought journal.' : when, hint: vent ? 'Say anything' : 'If you want to say',
+    onSave: ({ text }) => save(text), onClose: () => { put({ at: asked[it.key]?.at || now, done: true }) },
     onSeen: () => { if (!asked[it.key]) put({ at: now }) },
   } }
 }
