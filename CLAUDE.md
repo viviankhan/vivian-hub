@@ -139,8 +139,10 @@ Vivian (2026-12-26): a finished task goes in "a coin jar at the bottom of the pa
 the day medal", which "can be different precious metals or other fantastical things, and operates the same as it does now", and the weather "can make the jar"
 do "fun things along with the current physics of it". The rules are `src/lib/coinJar.js` (what a coin is worth, prices from her own usual day), the picture
 `jarScene.js` inside `Ground.jsx`. Then (2026-12-26), of coins that moved like balls and the medal lying beside the jar:
-"The coins are supposed to. Be in the jar and like, those aren't coin physics." So nothing coin-like stands outside it (tap the glass for the medal), and coins are thin
-discs on a real physics engine (`planck`, loaded with the jar). The jar decides only what the medal is made of. What she says a task counts for is kept by its name (`worth` in the mind).
+"The coins are supposed to. Be in the jar and like, those aren't coin physics." So nothing coin-like stands outside it (tap the glass for how much is saved up), and coins are thin
+discs on a real physics engine (`planck`, loaded with the jar). Then (2026-12-26): "Tonight's medal? I shouldn't see that until the end of the day", and "what happened to
+the whole precious medals purchasing power thing". So by day nothing says which medal it will be. And of a shop Claude added at goodnight: "No it's automatically
+the most expensive you can buy with the merits of the day". "Only the metal. The symbol is predetermined by the day and you can change it", "LIKE BEFORE". So nothing about prices or picking a metal goes on the goodnight page. The jar decides only what the medal is made of. What she says a task counts for is kept by its name (`worth` in the mind).
 
 ## Her name and pronouns
 

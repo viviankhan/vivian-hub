@@ -246,7 +246,7 @@ export const glyphLabel = (glyph) => {
 }
 export const normalizeBadge = (b) => {
   if (!b || typeof b !== 'object' || typeof b.glyph !== 'string' || !b.glyph) return null
-  return { glyph: b.glyph, metal: METALS.includes(b.metal) ? b.metal : 'silver', full: b.full === true, why: String(b.why || glyphLabel(b.glyph)), at: Number(b.at) || 0, ...(stuffRank(b.stuff) >= 0 ? { stuff: b.stuff, ...(b.chose ? { chose: true } : {}) } : {}) }
+  return { glyph: b.glyph, metal: METALS.includes(b.metal) ? b.metal : 'silver', full: b.full === true, why: String(b.why || glyphLabel(b.glyph)), at: Number(b.at) || 0, ...(stuffRank(b.stuff) >= 0 ? { stuff: b.stuff } : {}) }
 }
 // The coin the goodnight sheet shows. One already saved keeps its symbol and,
 // as a memento, the finished-day look it was given; it also gets that look if
@@ -258,8 +258,8 @@ export const normalizeBadge = (b) => {
 export function goodnightCoin(saved, recap) {
   const fresh = recap?.badge || { glyph: 'glyph:moon', why: 'Moon', metal: 'silver', full: false }
   const badge = saved ? { ...saved, full: saved.full === true || fresh.full === true } : fresh
-  // What the coin jar bought (lib/coinJar.js): the one you chose, or the best since.
-  if (saved && !saved.chose && stuffRank(fresh.stuff) > stuffRank(saved.stuff)) badge.stuff = fresh.stuff
+  // What the coin jar bought (lib/coinJar.js): always the most expensive the day can buy.
+  if (saved && stuffRank(fresh.stuff) > stuffRank(saved.stuff)) badge.stuff = fresh.stuff
   return { badge, saysDone: recap?.finished === true }
 }
 // Symbols always offered, after the ones the day's own tasks suggest.
