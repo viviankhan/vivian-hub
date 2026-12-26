@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Undo when you change a task to what its steps take',
+    changes: [
+      'Tapping “Use 22 min” under “Your steps usually take 22 min” now shows Undo, which puts the old length back. If the task repeats, the message says the change is for every time.',
+      'Undo after End now, or after finishing Work late, puts the length back too. Before, it only took the check mark off.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'The campfire turns into good morning',
     changes: [
       'After a night at the campfire, opening Bloom past your wake time goes straight to good morning. The fire fades into it if it’s still on the screen.',
