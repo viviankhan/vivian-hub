@@ -28,6 +28,7 @@ const EDIT_LOG = [
       'A swipe in Settings should now move Settings, not the page behind it. Each section opens at its top, and the bar at the bottom fits without sliding.',
       'The theme and background tiles in Look are no longer cut off at the edges.',
       'Also gone: the Simplified layout, which had stopped doing anything, the note saying Bloom is installed, and the old Notes page if nothing is written on it. The steps for finding a calendar link show only while you add one.',
+      'Remember where I spend time moved from Reminders to Connections, under Location & phone signals. It’s now called Only while Bloom is open. If it was on, it’s still on, and what it remembered is still there.',
     ],
   },
   {
