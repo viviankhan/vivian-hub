@@ -14,10 +14,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { currentStorageUser } from '../lib/storage.js'
 import { writeFoodPhoto, readFoodPhoto, removeFoodPhoto } from '../lib/foodPhotoCache.js'
 import { foodAiOn } from '../lib/foodPhoto.js'
-import { FOOD_AMOUNTS, FOOD_SLOTS, calorieEstimate, localFoodTime, nutritionWords } from '../lib/foodIntake.js'
+import { FOOD_AMOUNTS, FOOD_SLOTS, calorieEstimate, knownFoodIcon, localFoodTime, nutritionWords } from '../lib/foodIntake.js'
 import { draftOf, draftTime, isStarted, newDraft, setDraft, toRecord, willCount, withPhoto, withoutPhoto } from '../lib/foodDraft.js'
 import { FOOD_AI_LINE, SLOT_WORD, pickPhoto, useFoodAi, whenWords } from './FoodPhoto.jsx'
-import { InlineIcon } from './IconPicker.jsx'
+import { Icon, InlineIcon } from './IconPicker.jsx'
+import IconSearchSheet from './IconSearchSheet.jsx'
+import { foodGlyph } from '../lib/glyphs.jsx'
 import { MovePhoto, PhotoFace } from './PhotoFace.jsx'
 import { photoIcon } from '../lib/photoFace.js'
 import TimeField from './TimeField.jsx'
@@ -52,6 +54,7 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
   const [when, setWhen] = useState(first.d.at == null && !first.d.time)   // the meal and time rows are open
   const [phase, setPhase] = useState('')   // 'photo' | 'save'
   const [moving, setMoving] = useState(false)   // the photo, in its circle on the timeline
+  const [picking, setPicking] = useState(false)   // choosing its icon
   const [problem, setProblem] = useState('')
   const [note, setNote] = useState('')
   const [many, setMany] = useState(0)   // how many earlier foods are showing
@@ -61,6 +64,9 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
   const live = useRef(true), busy = useRef(false)
   const box = useRef(null), name = useRef(null), body = useRef(null)
 
+  // The icon you picked, here or the last time you had this. Without one the
+  // timeline shows the photo, or the icon Bloom picks from the name.
+  const icon = d.icon ?? (d.updatedAt || d.photoAt ? '' : knownFoodIcon(entries, d.food))
   const set = (key, value) => { setProblem(''); setNote(''); setD(v => setDraft(v, key, value, { infer: at => infer(at, v.id) })) }
 
   // Kept as you go, so nothing that closes the sheet can lose it.
@@ -85,6 +91,7 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
   }, [first])
   useEffect(() => {
     const key = e => {
+      if (picking) { if (e.key === 'Escape') { e.preventDefault(); setPicking(false) } return }
       if (e.key === 'Escape') { e.preventDefault(); if (!busy.current) onClose(); return }
       if (e.key !== 'Tab') return
       const all = [...box.current.querySelectorAll('button, input, select')].filter(x => !x.disabled && x.tabIndex >= 0 && x.offsetParent)
@@ -93,7 +100,7 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
     }
     document.addEventListener('keydown', key)
     return () => document.removeEventListener('keydown', key)
-  }, [onClose])
+  }, [onClose, picking])
   // A saved photo's picture, while this device still has it.
   useEffect(() => {
     if (!d.savedPhoto || d.image) return
@@ -154,7 +161,7 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
     // "No" typed after "Have you eaten?" is a no, not a meal.
     if (ask?.onNo?.(d.food)) { drop(d); onClose(); return }
     let record
-    try { record = toRecord(d) }
+    try { record = toRecord({ ...d, icon }) }
     catch (e) {
       setProblem(e.message)
       if (/time/.test(e.message)) setWhen(true); else if (/Type what/.test(e.message)) name.current?.focus()
@@ -178,7 +185,11 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
   const aside = (words, label, go) => <p className="food-note"><span>{words}</span>{label && <button type="button" onClick={go}>{label}</button>}</p>
   return <div className="mind-scrim food-scrim" style={viewport} data-testid="food-scrim" onPointerDown={onDown} onClick={onTap}>
     <div className="mind-sheet food-sheet" ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Log food">
-      <div className="food-head"><div className="mind-title">Log food</div><button type="button" className="food-x" aria-label="Close" onClick={() => !busy.current && onClose()}>×</button></div>
+      <div className="food-head">
+        <button type="button" className="food-icon" data-testid="food-icon" aria-label="Change icon" disabled={phase === 'save'} onClick={() => setPicking(true)}><span>
+          {!icon && d.image && !d.savedPhoto ? <img src={d.image} alt="" /> : !icon && d.face ? <PhotoFace value={photoIcon(d.face)} size={34} fallback={<Icon value={foodGlyph(d.food)} size={19} />} /> : <Icon value={icon || foodGlyph(d.food)} size={19} />}
+        </span></button>
+        <div className="mind-title">Log food</div><button type="button" className="food-x" aria-label="Close" onClick={() => !busy.current && onClose()}>×</button></div>
       <div className="food-body" ref={body}><fieldset disabled={phase === 'save'}>
         <div className="food-what">
           <input ref={name} aria-label="Food" value={d.food} maxLength={100} placeholder="What did you have?" autoComplete="off" enterKeyHint="done"
@@ -221,6 +232,8 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
         <button type="button" className="food-btn" data-main="" disabled={!!phase} onClick={save}>{d.photoAt && counts && entries[d.id]?.eatenAt == null ? 'Save as eaten' : 'Save'}</button>
       </div>
     </div>
+    {picking && <IconSearchSheet icon={icon || foodGlyph(d.food)} tint={getComputedStyle(document.documentElement).getPropertyValue('--teal').trim()} first="Food & Drink" upload={false}
+      onAuto={icon ? () => set('icon', '') : null} autoLabel={d.photoAt ? 'Use the photo' : 'Let Bloom pick'} onPick={v => set('icon', v)} onClose={() => setPicking(false)} />}
     {moving && <MovePhoto src={d.image} crop={d.crop} onClose={() => setMoving(false)} onDone={at => { set('crop', at); setMoving(false) }} />}
   </div>
 }

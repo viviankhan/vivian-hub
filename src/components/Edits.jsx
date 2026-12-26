@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Pick the icon for what you ate',
+    changes: [
+      'Log food has the icon at the top, next to the title. Tap it to pick another, with the food ones first. The next time you log the same thing, it starts with the one you picked.',
+      'You can pick one for a meal with a photo too. It shows on Today in place of the photo, and “Use the photo” puts the photo back.',
+      'Bloom goes by the first food you wrote now. A soup or noodle word anywhere in the line used to win, so deviled eggs with a few spoonfuls of something else got a noodle bowl. The noodle bowl is only for noodles and pasta now.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'A photo button on the blob',
     changes: [
       'Tap the blob, then Photo, and pick one or a few. Bloom works out if it’s what you’re wearing, food or something else, and logs it at the time the photo was taken. If the photo doesn’t say when that was, it uses now, and you can change it.',

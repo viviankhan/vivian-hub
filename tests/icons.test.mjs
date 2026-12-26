@@ -51,6 +51,7 @@ assert.equal(g.shownIconFor('Coffee with Ann', null, 'glyph:heart', 'photo:p'), 
 assert.equal(g.shownIconFor('Coffee with Ann', g.suggestGlyph('Coffee with Ann'), '', 'photo:p'), 'photo:p')
 assert.equal(g.shownIconFor('Coffee with Ann', 'glyph:heart', '', 'photo:p'), 'glyph:heart')
 // A meal with no photo gets an icon for the food.
-for (const [food, id] of [['Lentil soup', 'bowl'], ['Toast', 'bread'], ['Pizza', 'pizza'], ['Leftover curry', 'bowl'], ['Black coffee', 'coffee'], ['Salad', 'salad'], ['Zzyzx', 'utensils'], ['Lunch', 'utensils'], ['', 'utensils']]) assert.equal(g.foodGlyph(food), 'glyph:' + id, food)
+for (const [food, id] of [['2 deviled eggs, 1 Krumkaka, and 3 spoonfuls of soup', 'egg'], ['1 Krumkaka', 'cookie'], ['Ramen', 'bowl'], ['Chicken noodle soup', 'pot'], ['Coffee cake', 'cake'], ['Hot chocolate', 'coffee'], ['Chicken with rice', 'drumstick'], ['Lentil soup', 'pot'], ['Toast', 'bread'], ['Pizza', 'pizza'], ['Leftover curry', 'pot'], ['Black coffee', 'coffee'], ['Salad', 'salad'], ['Zzyzx', 'utensils'], ['Lunch', 'utensils'], ['', 'utensils']]) assert.equal(g.foodGlyph(food), 'glyph:' + id, food)
+for (const [, id] of g.FOOD_WORDS_FOR_TESTS) assert.ok(ICONS[id], id)
 
 console.log('icons: ok')

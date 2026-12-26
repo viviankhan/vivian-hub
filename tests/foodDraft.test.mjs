@@ -1,7 +1,7 @@
 // What the Log food sheet holds, and the entry Save makes of it (src/lib/foodDraft.js).
 import assert from 'node:assert/strict'
 import { draftOf, draftTime, isStarted, newDraft, setDraft, toRecord, withPhoto, withoutPhoto } from '../src/lib/foodDraft.js'
-import { ateRecord, foodRecord, photoRecord, photoState } from '../src/lib/foodIntake.js'
+import { ateRecord, foodRecord, knownFoodIcon, photoRecord, photoState } from '../src/lib/foodIntake.js'
 import { guessFood } from '../src/lib/foodGuess.js'
 
 const T = (d, h, m = 0, s = 0) => new Date(2026, 11, d, h, m, s).getTime()
@@ -67,4 +67,10 @@ assert.equal(draftTime(draftOf(photoRecord(photo, { now }))), T(17, 13))
 const note = { ...foodRecord({ id: 'n', food: 'Yogurt', slot: 'lunch', photoAt: T(16, 9), photoSource: 'import' }, { now }) }
 assert.equal(draftTime(draftOf(note)), null)
 assert.equal(draftTime(set(draftOf(note), 'time', '10:00')), T(16, 10))
+// An icon you picked stays with the entry, through a rename, until it's taken off. The next time you have it, it starts with it.
+const egg = toRecord(set(blank, 'food', 'Eggs', 'icon', 'glyph:pan'), { now })
+assert.equal(egg.icon, 'glyph:pan')
+assert.equal(toRecord(set(draftOf(egg), 'food', 'Two eggs'), { now }).icon, 'glyph:pan')
+assert.equal('icon' in toRecord(set(draftOf(egg), 'icon', ''), { now }), false)
+assert.deepEqual([knownFoodIcon({ a: egg }, ' eggs '), knownFoodIcon({ a: egg }, 'Toast'), knownFoodIcon({ a: egg, b: { ...toast, food: 'Eggs', updatedAt: egg.updatedAt + 1 } }, 'Eggs')], ['glyph:pan', '', ''])
 console.log('Log food drafts: time, meal, photo, label and old entries checks passed')

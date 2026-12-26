@@ -854,11 +854,11 @@ export default function DayRail({
         }
         if (m.type === 'food') {
           const f = m.data, say = `${f.food} · ${clockTime(f.eatenAt)}`
-          const drawn = <Icon value={foodGlyph(f.food)} size={19} color="currentColor" />
+          const drawn = <Icon value={f.icon || foodGlyph(f.food)} size={19} color="currentColor" />
           return (
             <button key={m.key} type="button" className={`rail-mark rail-food ${held ? 'held' : ''}`} data-testid="rail-food" style={held ? heldStyle : restStyle}
               title={say} aria-label={say} onClick={() => onOpenMeal?.(f.id)}>
-              {f.face ? <PhotoFace value={photoIcon(f.face)} size={34} fallback={drawn} /> : drawn}
+              {f.face && !f.icon ? <PhotoFace value={photoIcon(f.face)} size={34} fallback={drawn} /> : drawn}
             </button>
           )
         }

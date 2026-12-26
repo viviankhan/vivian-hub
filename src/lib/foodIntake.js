@@ -53,9 +53,18 @@ export function knownNutrition(entries, food) {
   const hit = Object.values(entries || {}).filter(r => r && !r.foodNameMissing && String(r.food).trim().toLowerCase() === key && nutritionOf(r.nutrition)).sort((a, b) => b.updatedAt - a.updatedAt)[0]
   return hit ? nutritionOf(hit.nutrition) : null
 }
+// The icon you picked the last time you had this. A new entry starts with it.
+export function knownFoodIcon(entries, food) {
+  const key = String(food || '').trim().toLowerCase()
+  if (!key) return ''
+  const last = Object.values(entries || {}).filter(r => r && !r.foodNameMissing && String(r.food).trim().toLowerCase() === key && (r.icon || r.photoAt == null)).sort((a, b) => b.updatedAt - a.updatedAt)[0]
+  return last?.icon || ''
+}
+// `icon` is one you picked; it shows in place of Bloom's, or of the photo.
 // `face` is the id of the small round picture on the timeline, `crop` the part
 // of the photo it shows (lib/photoFace.js).
 const extras = d => ({
+  ...(/^glyph:\w+$/.test(d?.icon || '') ? { icon: d.icon } : {}),
   ...(d?.face ? { face: String(d.face) } : {}), ...(d?.crop ? { crop: d.crop } : {}),
   ...(FOOD_AMOUNTS.some(([id]) => id === d?.amount) ? { amount: d.amount } : {}),
   ...(nutritionOf(d?.nutrition) ? { nutrition: nutritionOf(d.nutrition) } : {}),

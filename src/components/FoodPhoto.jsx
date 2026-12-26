@@ -160,7 +160,7 @@ export function useFoodPhoto({ foods, save, known, onChange }) {
     const { record, image } = view, ate = foodsNow.current?.[record.maybe]
     if (!ate) { change(record, { eatenAt: record.photoAt, answer: 'yes' }, true); return }
     try {
-      const next = photoRecord({ ...record, id: ate.id, slot: ate.slot, eatenAt: ate.eatenAt, recordedAt: ate.recordedAt, maybe: '', answer: 'yes', timeFrom: 'you', checked: [...new Set([...record.checked, 'slot', 'when'])] }, { now: Math.max(Date.now(), ate.updatedAt + 1) })
+      const next = photoRecord({ ...record, icon: record.icon || ate.icon, id: ate.id, slot: ate.slot, eatenAt: ate.eatenAt, recordedAt: ate.recordedAt, maybe: '', answer: 'yes', timeFrom: 'you', checked: [...new Set([...record.checked, 'slot', 'when'])] }, { now: Math.max(Date.now(), ate.updatedAt + 1) })
       if ((await save(ate.id, next, ate.updatedAt)) === false || (await save(record.id, null, record.updatedAt)) === false) throw new Error('Write failed')
       const owner = currentStorageUser()
       removeFoodPhoto(owner, record.id, allowed(owner)).then(() => image && writeFoodPhoto(owner, next.id, next.photoAt, image, allowed(owner))).catch(() => {})

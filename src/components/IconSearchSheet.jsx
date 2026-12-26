@@ -11,11 +11,13 @@ import { ICON_GROUPS, ICON_ALL } from '../lib/iconset.js'
 
 const GLYPH_DARK = '#33373F'
 
-export default function IconSearchSheet({ icon, tint = '#2A9D8F', onPick, onClose }) {
+export default function IconSearchSheet({ icon, tint = '#2A9D8F', onPick, onClose, first = '', upload = true, onAuto = null, autoLabel = 'Let Bloom pick' }) {
   const [q, setQ] = useState('')
   const [err, setErr] = useState('')
   const fileRef = useRef(null)
   const selColor = tint || '#2A9D8F'
+  // first: the group to start with. onAuto: go back to the icon Bloom picks.
+  const groups = first ? [...ICON_GROUPS].sort((a, b) => (b[0] === first) - (a[0] === first)) : ICON_GROUPS
 
   const term = q.trim().toLowerCase()
   const words = term ? term.split(/\s+/) : []
@@ -67,6 +69,9 @@ export default function IconSearchSheet({ icon, tint = '#2A9D8F', onPick, onClos
             style={{ width: '100%', fontSize: 14, padding: '10px 14px', borderRadius: 20, border: 'none', background: '#F0EEF3', fontFamily: 'DM Sans,sans-serif', outline: 'none', boxSizing: 'border-box', color: 'var(--text)' }} />
         </div>
 
+        {onAuto && <button onClick={() => { onAuto(); onClose() }}
+          style={{ alignSelf: 'flex-start', flexShrink: 0, minHeight: 44, margin: '-8px 18px 0', padding: '0 2px', border: 'none', background: 'none', color: 'var(--forest)', cursor: 'pointer', font: "600 14px/1.2 'DM Sans', sans-serif" }}>{autoLabel}</button>}
+
         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '2px 18px calc(16px + env(safe-area-inset-bottom))' }}>
           {term ? (
             results.length ? (
@@ -77,7 +82,7 @@ export default function IconSearchSheet({ icon, tint = '#2A9D8F', onPick, onClos
               <div style={{ fontSize: 13, color: 'var(--muted)', padding: '20px 0', textAlign: 'center' }}>No icons match “{q}”.</div>
             )
           ) : (
-            ICON_GROUPS.map(([group, items]) => (
+            groups.map(([group, items]) => (
               <div key={group} style={{ marginBottom: 16 }}>
                 <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700, letterSpacing: .6, textTransform: 'uppercase', margin: '10px 0 8px' }}>{group}</div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
@@ -87,13 +92,13 @@ export default function IconSearchSheet({ icon, tint = '#2A9D8F', onPick, onClos
             ))
           )}
 
-          <div style={{ display: 'flex', gap: 8, marginTop: 8, paddingTop: 12, borderTop: '1px solid #F1EDF2' }}>
+          {upload && <div style={{ display: 'flex', gap: 8, marginTop: 8, paddingTop: 12, borderTop: '1px solid #F1EDF2' }}>
             <button onClick={() => fileRef.current?.click()}
               style={{ flex: 1, fontSize: 12, padding: '10px', borderRadius: 10, border: '1px solid var(--border)', background: 'white', color: 'var(--text)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif', fontWeight: 600 }}>
               <InlineIcon id="upload" /> Upload image
             </button>
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
-          </div>
+          </div>}
           {isImageIcon(icon) && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 8 }}>Custom image in use.</div>}
           {err && <div style={{ fontSize: 11, color: '#EF4444', marginTop: 8 }}>{err}</div>}
         </div>

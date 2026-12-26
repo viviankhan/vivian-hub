@@ -403,16 +403,51 @@ export function shownIconFor(title, icon, labelIcon, photo = '') {
   return confidentGlyph(title) || labelIcon || suggestGlyph(title) || ''
 }
 
-// The icon for a meal with no photo: one for the food when there is one, else
-// a knife and fork.
-const FOOD_ICONS = new Set(['coffee', 'mug', 'droplet', ...(ICON_GROUPS.find(([g]) => g === 'Food & Drink')?.[1] || []).map(([id]) => id).filter(id => id !== 'restaurant')])
-const FOOD_WORDS = [[/\b(soup|stew|curry|chili|ramen|pasta|noodles?|spaghetti|cereal|oats|oatmeal|porridge|yogh?urt|bowl|dal|lentils?)\b/i, 'bowl'], [/\b(toast|bagel|croissant)\b/i, 'bread'], [/\b(burrito|quesadilla)\b/i, 'taco'], [/\b(sushi|salmon|tuna|shrimp)\b/i, 'fish'], [/\b(omelett?e)\b/i, 'egg'], [/\b(tea|cocoa|latte|matcha)\b/i, 'coffee']]
+// The icon for a meal with no photo: the first food you named, or a knife and
+// fork when Bloom doesn't know it. In "2 deviled eggs and 3 spoonfuls of soup"
+// that is the egg. Within one food the last word says what it is: chicken
+// soup is a soup, coffee cake is a cake. An icon you picked comes before this.
+const FOOD_WORDS = [
+  [/\b(ice creams?|gelato|sorbet|frozen yogh?urt|froyo|popsicles?|sundaes?|milkshakes?)\b/, 'icecream'],
+  [/\b(corn ?dogs?|hot ?dogs?|bratwursts?|brats?|sausages?)\b/, 'hotdog'],
+  [/\b(egg rolls?|spring rolls?|dumplings?|potstickers?|gyoza|takeout|orange chicken)\b/, 'mealPrep'],
+  [/\b(ramen|pho|udon|soba|lo mein|pad thai|pasta|noodles?|spaghetti|macaroni|penne|lasagna|ravioli)\b/, 'bowl'],
+  [/\b(soups?|stews?|curry|curries|chili|chowder|broth|gumbo|ragu|hot ?pot)\b/, 'pot'],
+  [/\b(salads?|coleslaw|cereal|granola|oats|oatmeal|porridge|grits|yogh?urt|parfaits?|acai|dal|lentils?|beans?|chickpeas?|hummus|mashed potato(es)?|pudding)\b/, 'salad'],
+  [/\b(rice|risotto|bibimbap|poke|quinoa|couscous)\b/, 'rice'],
+  [/\b(krumkak[ae]r?|cookies?|biscotti|biscuits?|brownies?|oreos?|shortbread|snickerdoodles?|crackers?|do(ugh)?nuts?)\b/, 'cookie'],
+  [/\b(cupcakes?)\b/, 'cupcake'], [/\b(muffins?|scones?)\b/, 'muffin'], [/\b(cakes?|cheesecakes?|tiramisu)\b/, 'cake'],
+  [/\b(pies?|quiches?|tarts?)\b/, 'pie'], [/\b(croissants?|pastry|pastries|danish)\b/, 'croissant'],
+  [/\b(pancakes?|waffles?|crepes?|french toast|stir ?fry)\b/, 'pan'],
+  [/\b(bread|toast|bagels?|naan|pita|rolls?|garlic knots?)\b/, 'bread'],
+  [/\b(sandwich(es)?|subs?|wraps?|paninis?|blt|grilled cheese|hoagies?)\b/, 'sandwich'],
+  [/\b(burgers?|cheeseburgers?|hamburgers?|sliders?)\b/, 'burger'], [/\b(pizzas?|calzones?)\b/, 'pizza'],
+  [/\b(tacos?|burritos?|quesadillas?|enchiladas?|fajitas?|tamales?)\b/, 'taco'],
+  [/\b(fries|tater tots|hash ?browns?)\b/, 'fries'], [/\b(popcorn)\b/, 'popcorn'],
+  [/\b(eggs?|omelett?es?|frittatas?)\b/, 'egg'],
+  [/\b(chicken|turkey|wings?|nuggets?|drumsticks?)\b/, 'drumstick'],
+  [/\b(steaks?|beef|pork|ham|bacon|ribs?|lamb|brisket|meatballs?|meatloaf)\b/, 'steak'],
+  [/\b(fish|sushi|sashimi|salmon|tuna|tilapia|cod|shrimp|lobster|crab|seafood)\b/, 'fish'],
+  [/\b(cheese|mozzarella|cheddar|brie)\b/, 'cheese'], [/\b(carrots?)\b/, 'carrot'], [/\b(corn)\b/, 'corn'],
+  [/\b(mushrooms?)\b/, 'mushroom'], [/\b(avocados?|guacamole|guac)\b/, 'avocado'],
+  [/\b(apples?|applesauce|fruits?)\b/, 'apple'], [/\b(cherry|cherries)\b/, 'fruitCherries'], [/\b(grapes?)\b/, 'fruitGrapes'],
+  [/\b(oranges?|clementines?|mandarins?|tangerines?|grapefruits?|lemons?|limes?)\b/, 'fruitCitrus'],
+  [/\b(pineapples?)\b/, 'fruitPineapple'], [/\b(watermelons?|melons?)\b/, 'fruitWatermelon'],
+  [/\b(coffee|espresso|lattes?|cappuccinos?|americanos?|mochas?|cold brew|tea|chai|matcha|cocoa|hot chocolate)\b/, 'coffee'],
+  [/\b(cand(y|ies)|chocolates?|gumm(y|ies)|skittles)\b/, 'candy'],
+  [/\b(juice|smoothies?|lemonade|milk|sodas?|coke|sprite|protein shakes?|shakes?|boba|cider)\b/, 'juice'],
+  [/\b(water)\b/, 'droplet'], [/\b(beers?|ales?|lagers?)\b/, 'beerMug'], [/\b(wines?|sangria)\b/, 'wine'],
+  [/\b(champagne|prosecco)\b/, 'whiskey'], [/\b(cocktails?|margaritas?|martinis?|mojitos?)\b/, 'cocktail'],
+]
 export function foodGlyph(name) {
-  const own = FOOD_WORDS.find(([re, id]) => re.test(name || '') && ICONS[id])
-  if (own) return 'glyph:' + own[1]
-  const g = suggestGlyph(name)
-  return g && FOOD_ICONS.has(g.slice(6)) ? g : 'glyph:utensils'
+  for (const food of String(name || '').toLowerCase().split(/[,;+&\n]|\b(?:and|with|plus|on|over|then)\b/)) {
+    let end = 0, id = ''
+    for (const [re, icon] of FOOD_WORDS) for (const m of food.matchAll(new RegExp(re, 'g'))) if (m.index + m[0].length > end) { end = m.index + m[0].length; id = icon }
+    if (id) return 'glyph:' + id
+  }
+  return 'glyph:utensils'
 }
 
 // For tests/icons.test.mjs: the title-word map, to check every target exists.
 export const INTENT_FOR_TESTS = INTENT
+export const FOOD_WORDS_FOR_TESTS = FOOD_WORDS
