@@ -8,6 +8,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Icon, InlineIcon } from './IconPicker.jsx'
 import { focusShade, deeper } from '../lib/focusColor.js'
 import FocusSteps from './FocusSteps.jsx'
+import { useTwoTaps } from './TaskCheck.jsx'
 
 function fmt12(t) {
   if (!t) return ''
@@ -20,9 +21,10 @@ function addMin(time, mins) {
   const t = Math.min(h * 60 + m + mins, 23 * 60 + 59)
   return `${two(Math.floor(t / 60))}:${two(t % 60)}`
 }
-export default function FocusMode({ title, icon, color = '#4A9EB5', time, durationMins, preview = false, startedAt = null, onStart = null, pauses = [], pausedAt = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey = '', sessionKey = '', onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onRemoveSub, onRemoveStep = null, onOwnStep, onAddStep, shelf = null, addStepAsks, repeating = false, taskDone = false, onDone, onPause, onResume, onEndNow, endNowTrims = false, onClose }) {
+export default function FocusMode({ markAt = null, onMissed = null, title, icon, color = '#4A9EB5', time, durationMins, preview = false, startedAt = null, onStart = null, pauses = [], pausedAt = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey = '', sessionKey = '', onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onRemoveSub, onRemoveStep = null, onOwnStep, onAddStep, shelf = null, addStepAsks, repeating = false, taskDone = false, onDone, onPause, onResume, onEndNow, endNowTrims = false, onClose }) {
   const [now, setNow] = useState(Date.now())
   const [openedAt] = useState(Date.now())
+  const tapDone = useTwoTaps(() => onDone(), onMissed)
   // Pausing is now a live state owned by the parent (persisted so the pill can
   // draw the unshaded gap): `pausedAt` is the moment the current break began, or
   // null while running. When paused the clock freezes there so the ring and
@@ -90,7 +92,7 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
     return (
       <div ref={screen} tabIndex={-1} className="fs-screen" style={{ outline: 'none', '--fb': bg, '--fd': deeper(bg) }}>
         <button type="button" className="fs-x" aria-label="Exit focus" onClick={onClose}>✕</button>
-        <FocusSteps shelf={shelf} title={title} color={bg} totalMins={effDur} planned={time ? `${fmt12(time)}${effDur ? ` – ${fmt12(addMin(time, effDur))} · ${effDur} min` : ''}` : ''}
+        <FocusSteps markAt={markAt} onMissed={onMissed} shelf={shelf} title={title} color={bg} totalMins={effDur} planned={time ? `${fmt12(time)}${effDur ? ` – ${fmt12(addMin(time, effDur))} · ${effDur} min` : ''}` : ''}
           steps={steps} subSteps={subSteps} runs={runs} plannedMins={plannedMins} recordedMsByStep={recordedMsByStep} taskKey={taskKey} sessionKey={sessionKey} preview={preview} onStart={onStart} paused={paused} pausedAt={pausedAt}
           onPause={onPause} onResume={onResume} onClose={onClose} onFinish={onDone} onEndNow={onEndNow && !done ? count => onEndNow({ elapsedMins: doneMin, count }) : null} taskDone={taskDone} repeating={repeating}
           onStepDone={onStepDone} onStepUndo={onStepUndo} onSubDone={onSubDone} onSubUndo={onSubUndo} onRun={onRun} onAddSub={onAddSub} addStepAsks={addStepAsks} />
@@ -134,7 +136,7 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
           </button>
         )}
         {onDone && (
-          <button onClick={() => onDone()}
+          <button onClick={tapDone}
             style={{ padding:'14px 26px', borderRadius:16, ...(preview ? { border:`1.5px solid ${btnBorder}`, background:btnBg, color:fg } : { border:'none', background:fg, color:bg }), fontWeight:700, fontSize:15, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
             ✓ Mark done
           </button>
