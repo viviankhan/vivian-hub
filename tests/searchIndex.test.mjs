@@ -62,4 +62,36 @@ eq('the snippet shows the words around the match', /…?T cell subsets figure: T
     eq('and the connection has one word for how it is', [Wb.webStatus(null).word, Wb.webStatus({ last_error: 'x' }).word, Wb.webStatus({}).word, Wb.webStatus({ last_ok: '2026-12-09T05:00:00Z' }).word], ['Not connected', 'Needs a look', 'Saved, waiting for first read', 'Connected'])
   } else { fail++; console.log('  FAIL web.js could not be loaded') }
 }
+// Steps inside a step are kept apart from the task. Each is found as its own
+// record, on the days it was ticked, without adding to the task around it.
+{
+  const A = await import('../src/lib/ask.js')
+  const data = {
+    recurring: [{ id: 'r9', label: '8:00 AM — Open the lab', durationMins: 30, subtasks: [{ id: 's1', text: 'Check freezers' }] }],
+    commitments: [{ id: 'c9', text: 'Pack the kit', date: '2026-12-07', durationMins: 60, subtasks: [{ id: 'p1', text: 'Labels' }] }],
+    stepTimes: { subs: {
+      r9: { s1: [{ id: 'n1', text: 'Read the gauge', note: 'second shelf sticks', day: '2026-12-01', reuse: 'future' }, { id: 'n4', text: 'Old valve', gone: '2026-12-03' }, { id: 'n5', text: 'Never did this', gone: '2026-12-03' }],
+        n1: [{ id: 'n2', text: 'Write it down' }], n2: [{ id: 'n3', text: 'Initial the sheet' }, { id: 'n1', text: 'Loop back' }] },
+      'occ-r9-2026-12-05': { s1: [{ id: 'n1b', text: 'read the  gauge' }] },
+      c9: { p1: [{ id: 'q1', text: 'Print spares' }] },
+      deleted: { z: [{ id: 'z1', text: 'Orphan step' }] },
+    } },
+    completions: { '2026-12-02_r9~s1/n1': true, '2026-12-04_r9~s1/n1': false, '2026-12-05_occ-r9-2026-12-05~s1/n1b': true, '2026-12-05_r9~s1/n1': true, '2026-12-05_r9~n2/n3': true, '2026-12-02_r9~s1/n4': true, '2026-12-05_r9': true },
+  }
+  const all = S.buildIndex(data), before = JSON.stringify(data)
+  const got = (q) => S.searchIndex(all, q).map(r => [r.kind, r.date, r.title])
+  eq('a step inside a step is a row on each day it was ticked, once per day across copies', got('gauge'), [['Done', '2026-12-05', 'Read the gauge'], ['Done', '2026-12-02', 'Read the gauge']])
+  eq('its note is found', got('shelf sticks').length, 2)
+  eq('three steps deep, with what it sits inside and its own ids', (({ date, done, within, taskId, stepId, id }) => ({ date, done, within, taskId, stepId, id }))(S.searchIndex(all, 'initial sheet')[0]),
+    { date: '2026-12-05', done: true, within: ['8:00 AM — Open the lab', 'Check freezers', 'Read the gauge', 'Write it down'], taskId: 'r9', stepId: 'n2', id: 'n3' })
+  eq('its own tick, not its parent\'s or the task\'s', got('write down'), [['Step', '', 'Write it down']])
+  eq('one never ticked on a one-off is on that day, not done', got('spares'), [['Step', '2026-12-07', 'Print spares']])
+  eq('one taken off keeps the day it was ticked; never ticked, or its task deleted, is left out', [got('valve'), got('never'), got('orphan')], [[['Done', '2026-12-02', 'Old valve']], [], []])
+  eq('steps that loop still end', got('loop back').length, 1)
+  eq('the task and its own step are each found once, steps inside are not added to them', [got('open lab').length, got('freezers').length, got('pack kit').length], [1, 1, 1])
+  const now = new Date('2026-12-08T15:00:00').getTime()
+  eq('no time is added for steps', [all.reduce((n, r) => n + (r.mins || 0), 0), A.answer('how long did I pack the kit', { rows: all, now }).text], [60, '1h 0m across 1 recorded time matching “pack kit”.'])
+  eq('the question box finds the last time', /Dec 5: Read the gauge/.test(A.answer('when did I last read the gauge', { rows: all, now }).text), true)
+  eq('nothing saved is changed', JSON.stringify(data), before)
+}
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)
