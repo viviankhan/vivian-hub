@@ -97,6 +97,7 @@ function planted(c) {
     // Low and at the sides, so the logs, the clothes and the clouds have the middle (CampLife.jsx).
     ['grass', .7, -.55, 32], ['grass', .33, -.75, 20], ['grass', .62, -.75, 21], [low, .9, -.45, few ? 40 : 56], ['grass', .0, .1, 58], ['grass', 1, .1, 60],
     [bit, .3, -.5, bit === 'mushroom' ? 17 : 32], [bit, .79, -.5, bit === 'mushroom' ? 16 : 34], [low, .04, .8, few ? 52 : 84], [low, .97, .85, few ? 54 : 88], ['grass', .17, .97, 34], ['grass', .84, 1, 34],
+    ['grass', .0, .42, 46], ['grass', .985, .5, 44], ['grass', .13, .66, 22], ['grass', .9, .62, 20],
   ]
 }
 
@@ -111,7 +112,7 @@ export default function Campfire({ camp }) {
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.bindAttribLocation(pr, 0, 'p'); gl.vertexAttribPointer(gl.getAttribLocation(pr, 'p'), 2, gl.FLOAT, false, 0, 0)
       for (const k of ['R', 'T', 'fire', 'wind', 'kick']) at[k] = gl.getUniformLocation(pr, k)
     }
-    let W = 0, H = 0, K = 1, fx = 0, fy = 0, plants = [], bed = null, bedLit = null, sparks = [], falls = [], drift = [], flies = [], raf = 0, last = 0, kick = 0, nextPop = 1.5, t = 20 + Math.random() * 200
+    let W = 0, H = 0, foot = 138, deep = 118, K = 1, fx = 0, fy = 0, plants = [], bed = null, bedLit = null, sparks = [], falls = [], drift = [], flies = [], raf = 0, last = 0, kick = 0, nextPop = 1.5, t = 20 + Math.random() * 200
     const blank = (w, h) => { const c = document.createElement('canvas'); c.width = Math.ceil(w * K); c.height = Math.ceil(h * K); const g = c.getContext('2d'); g.scale(K, K); return [c, g] }
     // The night's colour of a thing, and the fire's.
     const night = (c) => (tone, k) => css(tone === SNOW ? mix(mix(SNOW, [84, 94, 158], .62 - k * .3), SNOW, c.light) : mix(mix(mix(tone, [30, 34, 78], .74), [6, 8, 26], .5 - k * .34), tone, c.light * .8))
@@ -119,22 +120,24 @@ export default function Campfire({ camp }) {
     const setUp = () => {
       const c = want.current; W = el.clientWidth; H = el.clientHeight; if (!W || !H) return
       K = Math.min(2, devicePixelRatio || 1); el.width = W * K; el.height = H * K; x.setTransform(K, 0, 0, K, 0, 0)
-      const wide = Math.min(1.25, Math.max(.86, W / 390)), rnd = seeded(4211), tones = TONES[c.season]; fx = W / 2; fy = H - 138
+      const wide = Math.min(1.25, Math.max(.86, W / 390)), rnd = seeded(4211), tones = TONES[c.season]; fx = W / 2
+      // How high up the screen the fire stands is one number in the styles (--foot), shared with CampLife.
+      foot = parseFloat(getComputedStyle(flame.current).bottom) || 138; fy = H - foot; deep = foot - 20
       const f = flame.current; f.width = Math.round(f.clientWidth * 1.25); f.height = Math.round(f.clientHeight * 1.25); gl?.viewport(0, 0, f.width, f.height)
-      const rise = (px) => H - 196 + 16 * Math.sin(px / W * 3.6 + .5) - 14 * ((px - fx) / (W / 2)) ** 2 * wide
+      const rise = (px) => fy - 58 + 16 * Math.sin(px / W * 3.6 + .5) - 14 * ((px - fx) / (W / 2)) ** 2 * wide
       // the ground, in both lights
       const land = (g, ink, lit) => { g.beginPath(); g.moveTo(0, H); for (let px = 0; px <= W + 8; px += 8) g.lineTo(px, rise(px)); g.lineTo(W, H); g.closePath()
-        const base = c.snow ? mix(tones.earth, SNOW, Math.min(1, .55 + c.snow * .45)) : tones.earth, q = g.createLinearGradient(0, H - 200, 0, H); q.addColorStop(0, ink(base, .85)); q.addColorStop(1, ink(base, lit ? .4 : .05)); g.fillStyle = q; g.fill(); g.save(); g.clip()
-        const r = seeded(77); for (let i = 0; i < W * 1.7; i++) { const px = r() * W, py = H - 190 + r() * 190, k = r(); if (c.snow) { g.fillStyle = ink(SNOW, k); g.globalAlpha = .07; g.beginPath(); g.ellipse(px, py, 8 + k * 14, 1.6 + k * 2, 0, 0, 7); g.fill() } else if (c.season === 'fall' && k < .5) { g.save(); g.translate(px, py); g.fillStyle = ink(pick(tones.leaf, r()), .3 + k); leaf(g, r() * 6, 2.2, 6.5); g.restore() } else { g.globalAlpha = .7; g.strokeStyle = ink(pick(tones.grass, r()), k * .7); g.lineWidth = 1; g.beginPath(); g.moveTo(px, py); g.lineTo(px + (r() - .5) * 4, py - 3 - k * 5); g.stroke() } g.globalAlpha = 1 }
+        const base = c.snow ? mix(tones.earth, SNOW, Math.min(1, .55 + c.snow * .45)) : tones.earth, q = g.createLinearGradient(0, fy - 62, 0, H); q.addColorStop(0, ink(base, .85)); q.addColorStop(1, ink(base, lit ? .4 : .05)); g.fillStyle = q; g.fill(); g.save(); g.clip()
+        const r = seeded(77); for (let i = 0; i < W * 1.7 * (foot + 52) / 190; i++) { const px = r() * W, py = fy - 52 + r() * (foot + 52), k = r(); if (c.snow) { g.fillStyle = ink(SNOW, k); g.globalAlpha = .07; g.beginPath(); g.ellipse(px, py, 8 + k * 14, 1.6 + k * 2, 0, 0, 7); g.fill() } else if (c.season === 'fall' && k < .5) { g.save(); g.translate(px, py); g.fillStyle = ink(pick(tones.leaf, r()), .3 + k); leaf(g, r() * 6, 2.2, 6.5); g.restore() } else { g.globalAlpha = .7; g.strokeStyle = ink(pick(tones.grass, r()), k * .7); g.lineWidth = 1; g.beginPath(); g.moveTo(px, py); g.lineTo(px + (r() - .5) * 4, py - 3 - k * 5); g.stroke() } g.globalAlpha = 1 }
         g.restore() }
       const lightOn = (g, ox, oy, w, h, far) => { g.globalCompositeOperation = 'destination-in'; const q = g.createRadialGradient(fx - ox, fy - 30 - oy, 0, fx - ox, fy - 30 - oy, far); q.addColorStop(0, 'rgba(0,0,0,1)'); q.addColorStop(.32, 'rgba(0,0,0,.62)'); q.addColorStop(.7, 'rgba(0,0,0,.18)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h) }
-      let g; [bed, g] = blank(W, H); land(g, night(c)); ;[bedLit, g] = blank(W, H); land(g, warm, true); lightOn(g, 0, 0, W, H, W * .56)
+      let g; [bed, g] = blank(W, H); land(g, night(c)); ;[bedLit, g] = blank(W, H); land(g, warm, true); lightOn(g, 0, 0, W, H, W * .56 + (deep - 118) * .75)
       plants = planted(c).map(([kind, px, fwd, tall, side = 0], i) => {
-        const h = tall * wide, w = h * (kind === 'tree' ? 1.5 : kind === 'pine' ? .7 : 2.2) + 20, X = px * W, Y = fwd <= -.4 ? rise(X) + 26 + (fwd + 1.4) * 14 : fy + fwd * 118 + 14, hh = h * 1.35 + 10, ox = X - w / 2, oy = Y - hh + 6, make = (ink) => { const [cv, q] = blank(w, hh); q.translate(w / 2, hh - 6); DRAW[kind](q, h, seeded(91 + i * 53), ink, tones, c, side); return [cv, q] }
+        const h = tall * wide * (fwd > .1 ? 1 + fwd * (deep - 118) / 420 : kind === 'pine' || kind === 'tree' ? 1 + (deep - 118) / 620 : 1), w = h * (kind === 'tree' ? 1.5 : kind === 'pine' ? .7 : 2.2) + 20, X = px * W, Y = fwd <= -.4 ? rise(X) + 26 + (fwd + 1.4) * 14 : fy + fwd * deep + 14, hh = h * 1.35 + 10, ox = X - w / 2, oy = Y - hh + 6, make = (ink) => { const [cv, q] = blank(w, hh); q.translate(w / 2, hh - 6); DRAW[kind](q, h, seeded(91 + i * 53), ink, tones, c, side); return [cv, q] }
         const [cold] = make(night(c)), [hot, q] = make(warm); q.setTransform(K, 0, 0, K, 0, 0); lightOn(q, ox, oy, w, hh, W * (fwd < -.8 ? .5 : .62))
         return { cold, hot, X, Y, w, hh, fwd, lit: fwd > .5 ? .5 : fwd < -.8 ? .55 : 1, stiff: kind === 'pine' ? .012 : kind === 'tree' ? .018 : kind === 'mushroom' ? 0 : .06, p: rnd() * 6 }
       })
-      flies = c.fireflies ? Array.from({ length: 9 }, () => ({ x: rnd() * W, y: H - 120 - rnd() * 230, p: rnd() * 9, s: .3 + rnd() * .5 })) : []
+      flies = c.fireflies ? Array.from({ length: 9 }, () => ({ x: rnd() * W, y: fy + 18 - rnd() * 230, p: rnd() * 9, s: .3 + rnd() * .5 })) : []
     }
     const glow = (px, py, r, c, a) => { const q = x.createRadialGradient(px, py, 0, px, py, r); q.addColorStop(0, css(c, a)); q.addColorStop(.4, css(c, a * .36)); q.addColorStop(1, css(c, 0)); x.fillStyle = q; x.fillRect(px - r, py - r, r * 2, r * 2) }
     const log = (x1, y1, x2, y2, w, heat) => { x.save(); x.translate(x1, y1); const l = Math.hypot(x2 - x1, y2 - y1); x.rotate(Math.atan2(y2 - y1, x2 - x1)); const q = x.createLinearGradient(0, -w / 2, 0, w / 2); q.addColorStop(0, css(mix([92, 48, 30], [255, 132, 44], heat * .5))); q.addColorStop(.5, '#2c1a1a'); q.addColorStop(1, '#130d16'); x.fillStyle = q; x.beginPath(); x.roundRect(0, -w / 2, l, w, w * .4); x.fill()
@@ -176,9 +179,9 @@ export default function Campfire({ camp }) {
       if (nextPop < 0) { nextPop = (2.4 + Math.random() * 5) / (.4 + c.fire * .6); kick = 1; for (let i = 0; i < 4 + Math.random() * 7 * c.fire; i++) spark(1.5) }
       if (Math.random() < dt * 1.1 * c.fire) spark(.9)
       sparks = sparks.filter(p => { p.life -= dt * .62; p.vx += (Math.sin(t * 2 + p.p) * 16 + c.wind * 22) * dt; p.vy += 3 * dt; p.x += p.vx * dt; p.y += p.vy * dt; return p.life > 0 })
-      const many = c.snowing ? c.snowing * W * .11 : c.rain ? c.rain * W * .13 : 0; for (let i = 0; i < 3 && falls.length < many; i++) if (Math.random() < .6) falls.push({ snow: !!c.snowing, x: Math.random() * (W + 60) - 40, y: c.snowing ? Math.random() * H * .6 : -14, born: t, r: .9 + Math.random() * 1.7, v: c.snowing ? 20 + Math.random() * 22 : 470 + Math.random() * 160, p: Math.random() * 9, end: H - 170 + Math.random() * 170 })
+      const many = c.snowing ? c.snowing * W * .11 : c.rain ? c.rain * W * .13 : 0; for (let i = 0; i < 3 && falls.length < many; i++) if (Math.random() < .6) falls.push({ snow: !!c.snowing, x: Math.random() * (W + 60) - 40, y: c.snowing ? Math.random() * H * .6 : -14, born: t, r: .9 + Math.random() * 1.7, v: c.snowing ? 20 + Math.random() * 22 : 470 + Math.random() * 160, p: Math.random() * 9, end: fy - 32 + Math.random() * (foot + 32) })
       falls = falls.filter(f => { f.y += f.v * dt; f.x += (f.snow ? Math.sin(t * .8 + f.p) * 9 + c.wind * 24 : f.v * c.wind * .3) * dt; return f.y < f.end && !(f.snow && Math.hypot(f.x - fx, f.y - fy + 40) < 34) })
-      if (c.leaves && drift.length < 7 && Math.random() < dt * .55 * c.leaves) drift.push({ x: (Math.random() < .5 ? .02 + Math.random() * .2 : .78 + Math.random() * .2) * W, y: H - 420 + Math.random() * 90, a: Math.random() * 6, s: .5 + Math.random(), p: Math.random() * 9, c: pick(TONES.fall.leaf, Math.random()), end: H - 150 + Math.random() * 120 })
+      if (c.leaves && drift.length < 7 && Math.random() < dt * .55 * c.leaves) drift.push({ x: (Math.random() < .5 ? .02 + Math.random() * .2 : .78 + Math.random() * .2) * W, y: fy - 282 + Math.random() * 90, a: Math.random() * 6, s: .5 + Math.random(), p: Math.random() * 9, c: pick(TONES.fall.leaf, Math.random()), end: fy - 12 + Math.random() * (foot - 18) })
       drift = drift.filter(l => { l.y += (17 + 7 * Math.sin(t * 1.5 + l.p)) * dt; l.x += (Math.sin(t * 1.2 + l.p) * 24 + c.wind * 30) * dt; l.a += l.s * Math.cos(t + l.p) * dt; return l.y < l.end })
     }
     // About 24 pictures a second is plenty for a slow fire, and kinder to the battery all night.

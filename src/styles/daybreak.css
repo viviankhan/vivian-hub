@@ -27,10 +27,12 @@
 .db.gn-sheet { background: none; padding: 0; }
 
 /* Sleep mode: over everything, and dark from the first moment so the day never shows through. */
+/* The phone tints the strip behind the clock from the page underneath, so that goes dark too. */
+html:has(.db-screen.slp), html:has(.db-screen.slp) body { background: #1f2654; }
 .db-screen.slp { z-index: 8990; background: #0a0e2a; animation: none; }
-.camp, .camp > canvas { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; } .camp { height: min(100%, 560px); pointer-events: none; animation: fl-fade 2.4s ease both; } .camp > .camp-flame { width: 190px; height: 210px; visibility: hidden; }
-/* Round the fire (CampLife.jsx), measured from its foot, 138px up. */
-.cl { position: absolute; left: 50%; bottom: 138px; width: 0; height: 0; transform-origin: 0 0; animation: fl-fade 2.4s ease .3s both; } .cl > *, .cl-clothes > * { position: absolute; }
+.camp, .camp > canvas { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; } /* How far up the fire stands: about a third of the screen, so the scene has as much of it as the sky. */ .slp { --foot: clamp(138px, 31dvh, 300px); } .camp { height: min(100%, calc(var(--foot) + 500px)); pointer-events: none; animation: fl-fade 2.4s ease both; } .camp > .camp-flame { bottom: var(--foot); width: 190px; height: 210px; visibility: hidden; }
+/* Round the fire (CampLife.jsx), measured from its foot (--foot). */
+.cl { position: absolute; left: 50%; bottom: var(--foot); width: 0; height: 0; transform-origin: 0 0; animation: fl-fade 2.4s ease .3s both; } .cl > *, .cl-clothes > * { position: absolute; }
 .cl-log, .cl-clothes > *, .cl-medal > svg { filter: brightness(.74) saturate(.95); } .cl.day :is(.cl-log, .cl-clothes > *, .cl-medal > svg) { filter: none; } .cl-clothes { left: 0; top: 0; } .cl-clothes .gm { display: block; }
 .cl-pet { left: 0; top: 0; transform-origin: 50% 73%; will-change: transform; filter: brightness(.86) drop-shadow(0 2px 2px #0a0e2a59); } .cl.day .cl-pet { filter: none; } .cl-pet > svg ellipse[fill-opacity] { fill-opacity: 1; }
 .cl-board { left: -178px; top: -112px; width: 106px; height: 118px; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; font: inherit; }

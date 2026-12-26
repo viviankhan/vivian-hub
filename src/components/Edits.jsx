@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'The campfire is higher up the screen',
+    changes: [
+      'In sleep mode, the fire and everything around it sit about a third of the way up, with taller trees and less empty sky. The clouds have more ground to wander on, and “Open Bloom” no longer covers them.',
+      'The strip behind the clock should be night-colored there now, not grey.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'One circle: tap for done, tap twice for “Didn’t get to it”',
     changes: [
       'One tap on a task’s circle is done, and it fills in with a check mark. Two taps is “Didn’t get to it”: a light circle with a small dash. Empty means nothing was said. The same tap again clears it, and so does Undo.',

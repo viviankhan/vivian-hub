@@ -9,7 +9,7 @@
 //   stepPets(pets, dt, env)   moves them on
 //   poseOf(pet, t)            → { x, y, sx, sy, rot, lift } to draw it
 // Places are in pixels from the foot of the fire: x to the right, y down.
-//   env: { climate, wet, sleepy 0–1, naps: [{ x, y }], medal, rnd }
+//   env: { climate, wet, sleepy 0–1, deep (how far forward the grass goes), naps: [{ x, y }], medal, rnd }
 // Pure: tests/pets.test.mjs.
 import { moodScene } from './scene.js'
 
@@ -69,7 +69,7 @@ export function odds(pet, env) {
 const LONG = { cuddle: 26, nap: 34, splay: 22, apart: 18, gaze: 14, stand: 20, comfort: 17, play: 9, stroll: 6, stomp: 7, pace: 9, back: 10 }
 const near = (p, q) => Math.hypot(p.x - q.x, (p.y - q.y) * 1.6)
 // Anywhere on the grass in front, never in the fire.
-const free = (env) => { const x = -160 + env.rnd() * 320; return { x, y: Math.abs(x) < 66 ? 48 + env.rnd() * 14 : 32 + env.rnd() * 30 } }
+const free = (env) => { const x = -160 + env.rnd() * 320; return { x, y: Math.abs(x) < 66 ? 48 + env.rnd() * ((env.deep || 62) - 48) : 32 + env.rnd() * ((env.deep || 62) - 32) } }
 function begin(pet, pets, env) {
   const all = odds(pet, env), others = pets.filter(q => q !== pet), used = (a) => others.filter(q => q.act === a).map(q => q.slot)
   const down = others.filter(q => natureOf(q).need > natureOf(pet).need).sort((a, b) => natureOf(b).need - natureOf(a).need || near(a, pet) - near(b, pet))[0] || (others.length ? others[Math.floor(env.rnd() * others.length)] : null)
@@ -79,7 +79,7 @@ function begin(pet, pets, env) {
   const slot = act === 'cuddle' ? Math.max(0, PILE.findIndex((_, i) => !used('cuddle').includes(i))) : act === 'nap' ? naps[Math.floor(env.rnd() * naps.length)] : act === 'apart' ? Math.floor(env.rnd() * 2) : 0
   const side = down && (down.x > 60 ? -1 : down.x < -120 ? 1 : pet.x < down.x ? -1 : 1)
   const to = act === 'cuddle' ? { x: PILE[slot][0], y: PILE[slot][1] } : act === 'nap' ? { ...env.naps[slot], up: true } : act === 'comfort' ? { x: down.x + side * (pet.size + down.size) * .36, y: Math.max(34, down.y + 2) }
-    : act === 'apart' ? { x: EDGE[slot][0], y: EDGE[slot][1] } : act === 'stand' ? { x: env.medal.x, y: env.medal.y } : act === 'back' ? { x: others.reduce((a, q) => a + q.x, 0) > 0 ? -150 : 118, y: 60 } : free(env)
+    : act === 'apart' ? { x: EDGE[slot][0], y: Math.max(EDGE[slot][1], (env.deep || 0) * (slot ? .62 : .8)) } : act === 'stand' ? { x: env.medal.x, y: env.medal.y } : act === 'back' ? { x: others.reduce((a, q) => a + q.x, 0) > 0 ? -150 : 118, y: Math.max(60, (env.deep || 0) * .9) } : free(env)
   Object.assign(pet, { act, slot, to, by: act === 'comfort' ? down.id : null, there: false, left: LONG[act] * (.7 + env.rnd() * .7) * (1 + env.sleepy * 2) })
 }
 export function makePets(list, env) {
