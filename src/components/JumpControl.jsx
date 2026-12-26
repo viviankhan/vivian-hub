@@ -341,11 +341,12 @@ export default function JumpControl({ page }) {
     el.style.pointerEvents = 'none'
     // Where every row ends in a small button there's no gap to go up to, so it
     // sits just left of them. Steps in Focus end in two, so in a sheet it may go
-    // further. While the layers menu is open on Today nothing floats over it.
-    const menu = !box && document.querySelector('.layer-bar.open')
-    const across = Array.from({ length: box ? 20 : 8 }, (_, i) => home.left - 24 - 4 * i)
+    // further. With the layers sidebar open on Today it is in front of the white,
+    // under the layer buttons, or just left of them on a short screen.
+    const bar = !box && document.querySelector('.layer-bar.open')?.getBoundingClientRect()
+    const across = Array.from({ length: box ? 20 : 8 }, (_, i) => home.left - 24 - 4 * i).concat(bar ? bar.left - 46 : [])
     let spot = null
-    const tryAt = (left, top, how) => { if (!menu && !spot && !inTheWay({ left, top }, sheet, how)) spot = { left, top, how } }
+    const tryAt = (left, top, how) => { if (!spot && !inTheWay({ left, top }, sheet, how)) spot = { left, top, how } }
     for (const how of ['clear', 'taps', 'tight']) {
       if (box && low >= 50) for (const left of [home.left, side]) tryAt(left, home.top + 52, how)
       for (let up = 0; up <= HIGHER; up += 4) tryAt(home.left, home.top - up, how)

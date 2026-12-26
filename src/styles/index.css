@@ -2129,8 +2129,8 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 .layer-btns { display: flex; flex-direction: column; gap: 12px; padding: 8px 4px; border-radius: 16px 0 0 16px; background: rgba(255,255,255,.7); animation: layer-in .18s ease-out; }
 @keyframes layer-in { from { transform: translateX(100%); opacity: 0; } to { transform: none; opacity: 1; } }
 .layer-btn { position: relative; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid #E3E8EE; background: #fff; color: #7A8794; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-/* Slim to look at, still a full-size target for a thumb. */
-.layer-btn::after { content: ""; position: absolute; inset: -7px -6px -7px -9px; }
+/* Slim to look at, with a taller target for a thumb. It stays inside the bar, so the jump button has room beside it. */
+.layer-btn::after { content: ""; position: absolute; inset: -7px -4px; }
 .layer-btn.on { background: var(--forest); border-color: var(--forest); color: #fff; }
 @media (prefers-reduced-motion: reduce) { .layer-btns { animation: none; } }
 .rail-media { position: absolute; left: 3px; top: 0; bottom: 0; width: 10px; pointer-events: none; }
@@ -3017,9 +3017,9 @@ body:has(.check-in-sheet, .rail-overlay > .rail-sheet) .bloom-feedback-stack { t
 
 /* The one small button for getting around a long page (components/JumpControl.jsx):
    on the right edge, in reach of a thumb, just above ⋯ and +, the same place on
-   every page. A 44px target, a small disc. */
+   every page. A 44px target, a small disc. In front of the layers sidebar (101). */
 .jump-button {
-  position:fixed; right:28px; bottom:136px; z-index:100;
+  position:fixed; right:28px; bottom:136px; z-index:102;
   width:44px; height:44px; padding:0;
   display:grid; place-items:center; border:0; border-radius:50%;
   background:none; color:var(--text); cursor:pointer; animation:jump-in .16s ease-out;
