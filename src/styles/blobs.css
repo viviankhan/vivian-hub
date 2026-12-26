@@ -19,7 +19,7 @@ button.bl-first { cursor: pointer; }
 .living :is(.bl-hit, .bl-hub, .bl-first, .lv-back, .lv-more, .lv-side > button, .lv-top button, .lv-row, .lv-found button):focus-visible { outline: 3px solid var(--leaf); outline-offset: 2px; }
 .bl-page h1:focus, .lv-part h1:focus { outline: none; }
 
-.lv-top .lv-back { display: flex; align-items: center; gap: 9px; width: auto; margin: 0 0 0 -4px; padding: 0 12px 0 4px; font: 600 15.5px/1 'DM Sans', sans-serif; color: var(--leaf); }
+.lv-top { position: relative; z-index: 3; } .lv-top .lv-back { display: flex; align-items: center; gap: 9px; width: auto; margin: 0 0 0 -4px; padding: 0 12px 0 4px; font: 600 15.5px/1 'DM Sans', sans-serif; color: var(--leaf); }
 .bl-page h1, .lv-part h1 { font: 600 34px/1.05 'Cormorant Garamond', Georgia, serif; letter-spacing: -.012em; margin: 0; color: var(--ink); }
 :is(.bl-page, .bl-hit).body { --c: var(--c-body); } :is(.bl-page, .bl-hit).mind { --c: var(--c-mind); } :is(.bl-page, .bl-hit).goals { --c: var(--c-goals); }
 .bl-page.links h1 { margin: 6px 0 2px; }

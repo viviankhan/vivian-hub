@@ -244,12 +244,14 @@ export const driverOf = (key) => isThing(key) ? thingDriver(key) : (String(key).
 // Does the day come first, and then the music? A genre is also looked at as
 // something a day leads to, but only from these.
 const BEFORE_MUSIC = ['mood', 'energy', 'work', 'done', 'quiet']
-const compared = (d, o) => d.key !== o.key && !(d.logs && (o.key === 'done' || o.key.startsWith('goal:'))) && !(o.key.startsWith('genre:') && !BEFORE_MUSIC.includes(d.key))
+const compared = (d, o) => d.key !== o.key && !(d.logs && (o.key === 'done' || /^(goal|task):/.test(o.key))) && !(o.key.startsWith('genre:') && !BEFORE_MUSIC.includes(d.key))
 // How a day can go, with the smallest gap worth a word.
 const outcomesOf = (table) => [
   { key: 'mood', min: 0.4 }, { key: 'energy', min: 0.4 }, { key: 'body', min: 0.4 }, { key: 'phone', min: 40 }, { key: 'done', min: 1.5 },
   ...[...Object.keys(table.names || {}), ...(table.genres || []).map(g => 'genre:' + g)].map(key => ({ key, min: 0.25 })),
   ...(table.things || []).filter(k => k.startsWith('goal:')).slice(0, 2).map(key => ({ key, min: 0.25 })),
+  // What you do counts as much as how you feel (Vivian, 2026-12-26: "Behavior matters a lot").
+  ...(table.things || []).filter(k => k.startsWith('task:')).slice(0, 3).map(key => ({ key, min: 0.25 })),
 ]
 
 // A shuffle that gives the same answer every time for the same days.
@@ -329,6 +331,7 @@ function outcomeWords(key, name) {
   if (key === 'done') return { up: 'you tend to finish or log more', down: 'you tend to finish or log less', say: (a) => `you finished or logged ${short(a)} things on average`, vs: (b) => short(b) }
   if (key.startsWith('genre:')) { const g = key.slice(6); return { up: `${g} tends to show up more in your music`, down: `${g} tends to show up less in your music`, say: (a) => `${g} showed up on ${pct0(a)} of days with enough music recorded`, vs: pct0 } }
   if (key.startsWith('goal:')) { const n = key.slice(5); return { up: `you tend to make progress on ${n} more often`, down: `you tend to make progress on ${n} less often`, say: (a) => `you logged progress on ${n} on ${pct0(a)} of days`, vs: pct0 } }
+  if (key.startsWith('task:')) { const n = key.slice(5); return { up: `you tend to do ${n} more often`, down: `you tend to do ${n} less often`, say: (a) => `you did ${n} on ${pct0(a)} of days`, vs: pct0 } }
   const n = String(name || 'that').toLowerCase()
   if (key.startsWith('sym:')) return { up: `you tend to log ${n} more often`, down: `you tend to log ${n} less often`, say: (a) => `you logged ${n} on ${pct0(a)} of days`, vs: pct0 }
   return { up: `you tend to tag ${n} more often`, down: `you tend to tag ${n} less often`, say: (a) => `you tagged ${n} on ${pct0(a)} of days with a check-in`, vs: pct0 }

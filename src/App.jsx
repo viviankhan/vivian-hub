@@ -82,6 +82,7 @@ import { refreshCalendar, loadCachedCalendar, clearCachedCalendar, eventsToSpans
 import { importedKey } from './lib/importedTasks.js'
 import { applyCalendarChange, rememberRemoved, forgetRemoved, pruneRemoved, canPutBack, asSubscription } from './lib/calendarList.js'
 import { pastValues } from './lib/versions.js'
+import { eventsFor, useFollowUp } from './components/FollowUp.jsx'
 import ThoughtsBoard from './components/ThoughtsBoard.jsx'
 import Papers from './components/Papers.jsx'
 import McatReport from './components/McatReport.jsx'
@@ -3475,7 +3476,9 @@ export default function App() {
   const inboxRemove = useCallback((i) => { removeFromInbox(i.id).catch(() => {}) }, [])
   // What the rest of Bloom would say above today's timeline. Today puts these
   // in order with its own and shows one (lib/oneLine.js).
-  const quietOffers = [...(mindWatch.offers || []),
+  const bigDays = useMemo(() => eventsFor(commitments, externalSpans), [commitments, externalSpans])
+  const howItWent = useFollowUp({ events: bigDays, checkins: wlCheckins, episodes: wlEpisodes, now: medNow, pushUndo })
+  const quietOffers = [...(mindWatch.offers || []), howItWent,
     didYouDoOffer(pendingAsks, { onYes: didDo, onDidnt: didntDo, onNo: didNotDo, onLater: askLater }),
     inboxOffer(inbox.items, { onToday: inboxToday, onDone: inboxDone, onRemove: inboxRemove })].filter(Boolean)
   // ── Inbox tasks (no date, not done) ──────────────────────────

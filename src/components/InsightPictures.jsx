@@ -174,8 +174,8 @@ const causeOf = (k) => k === 'mood' ? { kind: 'mood', v: 4 } : k === 'energy' ? 
 const HIGH = { mood: ['Better mood', 'Lower mood'], energy: ['More energy', 'Less energy'], body: ['Felt physically better', 'Felt physically worse'], phone: ['More time on phone', 'Less time on phone'], done: ['More finished or logged', 'Less finished or logged'] }
 const LIKE = { mood: 'mind', phone: 'mind', energy: 'body', body: 'body', done: 'goals' }
 const outOf = (t) => { const g = t.check && t.verdict ? t.check : t, up = g.with >= g.without, k = String(t.outcome), name = k.startsWith('feel:') ? (emotionMeta(k.slice(5))?.name || t.outcomeName || 'that').toLowerCase() : k.replace('genre:', '')
-  return { up, area: LIKE[k] || (k.startsWith('goal:') ? 'goals' : 'mind'), label: k.startsWith('goal:') ? `${up ? 'More' : 'Less'} progress on ${k.slice(5)}` : HIGH[k]?.[up ? 0 : 1] || `${up ? 'More' : 'Less'} ${name}`,
-    it: k === 'mood' ? { kind: 'mood', v: step(g.with) } : k === 'energy' ? { kind: 'energy', v: g.with } : k === 'body' ? { kind: 'health', v: g.with } : k.startsWith('feel:') && emotionMeta(k.slice(5)) ? { kind: 'feeling', id: k.slice(5), v: 3 } : k.startsWith('goal:') ? { kind: 'goal', name: k.slice(5) } : { icon: iconOf(k), color: '#6a5fa0' } } }
+  return { up, area: LIKE[k] || (/^(goal|task):/.test(k) ? 'goals' : 'mind'), label: k.startsWith('task:') ? `${k.slice(5)} ${up ? 'more' : 'less'} often` : k.startsWith('goal:') ? `${up ? 'More' : 'Less'} progress on ${k.slice(5)}` : HIGH[k]?.[up ? 0 : 1] || `${up ? 'More' : 'Less'} ${name}`,
+    it: k === 'mood' ? { kind: 'mood', v: step(g.with) } : k === 'energy' ? { kind: 'energy', v: g.with } : k === 'body' ? { kind: 'health', v: g.with } : k.startsWith('feel:') && emotionMeta(k.slice(5)) ? { kind: 'feeling', id: k.slice(5), v: 3 } : /^(goal|task):/.test(k) ? { kind: 'goal', name: k.slice(5) } : { icon: iconOf(k), color: '#6a5fa0' } } }
 // What might explain it: the likeliest first, or that nothing recorded does.
 export function Why({ t, table, today, texts }) {
   const said = useMemo(() => wroteOn(t, texts), [t, texts])

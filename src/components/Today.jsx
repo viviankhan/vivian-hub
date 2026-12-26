@@ -5826,6 +5826,9 @@ export default function Today({ foods = null, onOpenMeal = null, editSteps = nul
     if (!earlierUp || !earlierName || !tries || (tries[earlierName]?.offered || []).includes(dateKey)) return
     saveTries({ ...tries, [earlierName]: { ...tries[earlierName], offered: [...(tries[earlierName]?.offered || []), dateKey].slice(-6) } })
   }, [earlierUp, earlierName, dateKey, tries])   // eslint-disable-line react-hooks/exhaustive-deps
+  // A follow-up counts as asked only when it was the line.
+  const wentUp = lines[0]?.kind === 'went' ? lines[0] : null
+  useEffect(() => { wentUp?.onSeen() }, [wentUp?.key, dateKey])   // eslint-disable-line react-hooks/exhaustive-deps
   const showRail = viewDate <= today
   return (
     <div ref={timelineRoot} className={showRail ? 'today-root has-rail' : 'today-root'}>
