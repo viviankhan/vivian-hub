@@ -47,7 +47,8 @@ eq('no duration: 30 minutes', L.reviewLocatedTasks([{ ...meeting, endMs: null }]
 
 const rise = { ...meeting, kind: 'recurring', title: 'Rise and Shine', place: HOME }, atMoms = { points: [{ lat: 45.9, lng: -88.4, at: ms('2026-11-06T13:10'), name: 'Mom’s Place' }] }
 eq('something you repeat at home stays on the day when you are somewhere else', L.reviewLocatedTasks([rise], atMoms, { now: NOW }), [])
-eq('a one-off at home, or a repeat at another place, still goes to the inbox', L.reviewLocatedTasks([{ ...rise, kind: 'commitment' }, { ...rise, key: 'k3', place: GYM }], atMoms, { now: NOW }).map(t => t.action), ['inbox', 'inbox'])
+eq('a one-off at home, or a repeat at another place, still goes to the inbox', L.reviewLocatedTasks([{ ...rise, title: 'Laundry', kind: 'commitment' }, { ...rise, title: 'Climb', key: 'k3', place: GYM }], atMoms, { now: NOW }).map(t => t.action), ['inbox', 'inbox'])
+eq('the wake-up stays, whatever place is on it, one-off or repeating', L.reviewLocatedTasks([{ ...rise, kind: 'commitment' }, { ...rise, key: 'k3', place: GYM }], atMoms, { now: NOW }), [])
 
 console.log('\n— today, lined up —')
 const day = [meeting, { ...meeting, key: 'k2', title: 'Gym', place: GYM, startMs: ms('2026-11-06T19:00'), endMs: ms('2026-11-06T20:00') }]
@@ -59,6 +60,9 @@ console.log('\n— suggesting a place —')
 const occ = (d) => ({ taskId: 'r-lab', title: 'Weyand lab meeting', startMs: ms(`2026-11-0${d}T13:00`), endMs: ms(`2026-11-0${d}T14:00`) })
 const atMayo = (d) => stop(MAYO, `2026-11-0${d}T08:00`, `2026-11-0${d}T17:00`)
 eq('seen at Mayo twice → suggest Mayo', L.suggestTaskPlaces([occ(2), occ(3)], [MAYO, HOME], { stops: [atMayo(2), atMayo(3)] }, { now: NOW }).map(s => [s.taskId, s.place.name, s.times]), [['r-lab', 'Mayo Clinic', 2]])
+for (const t of ['Rise and Shine', 'Morning routine', 'Night routine', 'Wind down', 'Take meds', 'Sleep', 'Bedtime']) eq(`${t} is the same anywhere`, L.wakeOrBed(t), true)
+for (const t of ['Sleep study', 'Work', 'Clock In', 'Walk Prince', 'After Work', 'Pick up meds', 'Salsa night', 'Morning run']) eq(`${t} isn't a wake-up or bedtime thing`, L.wakeOrBed(t), false)
+eq('a place is never offered for the wake-up', L.suggestTaskPlaces([occ(2), occ(3)].map(o => ({ ...o, title: 'Rise and Shine' })), [MAYO, HOME], { stops: [atMayo(2), atMayo(3)] }, { now: NOW }), [])
 eq('once is not a habit', L.suggestTaskPlaces([occ(2), occ(3)], [MAYO, HOME], { stops: [atMayo(2)] }, { now: NOW }), [])
 eq('mixed places → no suggestion', L.suggestTaskPlaces([occ(2), occ(3), occ(4)], [MAYO, HOME],
   { stops: [atMayo(2), atMayo(3), stop(HOME, '2026-11-04T07:00', '2026-11-04T20:00')], points: [] }, { now: NOW }).map(s => s.times), [])
