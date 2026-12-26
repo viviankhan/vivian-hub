@@ -14,6 +14,7 @@ import { MOODS } from '../lib/wellness.js'
 import { PhotoAttacher } from './PhotoAttach.jsx'
 import { MovePhotoIcon, PhotoFace } from './PhotoFace.jsx'
 import { taskPhoto } from '../lib/photoFace.js'
+import { GuessedWhy } from './MissWhy.jsx'
 import DoseTime from './DoseTime.jsx'
 import DoseCant, { sendDoseAnswer } from './DoseCant.jsx'
 import { doseLabel } from '../lib/doseTime.js'
@@ -35,6 +36,7 @@ export default function DayNote({ date, taskId, title = '', time = '', durationM
   const [face, setFace] = useState(null), [moving, setMoving] = useState(false)
   const [mood, setMood] = useState(null)
   const [loaded, setLoaded] = useState(false)
+  const [note, setNote] = useState(null)   // as it was when this opened
   const [saved, setSaved] = useState('')
   const timer = useRef(null)
   const pending = useRef(null)
@@ -44,7 +46,7 @@ export default function DayNote({ date, taskId, title = '', time = '', durationM
     let live = true
     getDayNote(date, taskId).then(n => {
       if (!live) return
-      setText(n?.text || ''); setPhotos(n?.photos || []); setFace(n?.face || null); setMood(n?.mood || null); setLoaded(true)
+      setNote(n); setText(n?.text || ''); setPhotos(n?.photos || []); setFace(n?.face || null); setMood(n?.mood || null); setLoaded(true)
     })
     return () => { live = false }
   }, [date, taskId])
@@ -78,6 +80,7 @@ export default function DayNote({ date, taskId, title = '', time = '', durationM
         </div>
         <div style={{ fontSize:10.5, color:'var(--muted)' }}>{saved}</div>
       </div>
+      {!text.trim() && <GuessedWhy note={note} onWrong={() => { setNote({ ...note, why: null }); write({ why: null, whyNot: true }) }} />}
       <textarea value={text} onChange={e => onText(e.target.value)} onBlur={flush} disabled={!loaded}
         placeholder={isMed ? 'Side effects, ran out, didn’t take it on purpose… anything worth knowing.' : 'What it was like, how you felt, anything you’ll want to remember.'}
         rows={3}

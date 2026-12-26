@@ -126,7 +126,7 @@ function MissedCard({ dose, texts, onAnswer, onDone }) {
         <textarea className="rail-note" data-testid="med-why" rows={2} value={why} onChange={e => setWhy(e.target.value)} onBlur={() => keep(why)} aria-label="Why, if you want to say" placeholder="Why, if you want to say" />
         <div className="work-off-actions">
           {!dose.stays && latestMove(dose) > Date.now() + 60000 && <button type="button" data-testid="med-missed-move" onClick={() => setMoving(true)}>Reschedule</button>}
-          <button type="button" data-testid="med-missed-done" onClick={() => { keep(why); onDone() }}>Done</button>
+          <button type="button" data-testid="med-missed-done" onClick={() => { keep(why); if (!why.trim()) setDayNote(dose.date, dose.id, { askedWhy: true }).catch(() => {}); onDone() }}>Done</button>
         </div>
       </>}
       {(away || moving) && UNSURE}

@@ -85,6 +85,7 @@ import { importedKey } from './lib/importedTasks.js'
 import { applyCalendarChange, rememberRemoved, forgetRemoved, pruneRemoved, canPutBack, asSubscription } from './lib/calendarList.js'
 import { pastValues } from './lib/versions.js'
 import { eventsFor, useFollowUp } from './components/FollowUp.jsx'
+import { useMissWhy } from './components/MissWhy.jsx'
 import ThoughtsBoard from './components/ThoughtsBoard.jsx'
 import Papers from './components/Papers.jsx'
 import McatReport from './components/McatReport.jsx'
@@ -3590,7 +3591,8 @@ export default function App() {
   // in order with its own and shows one (lib/oneLine.js).
   const bigDays = useMemo(() => eventsFor(commitments, externalSpans), [commitments, externalSpans])
   const howItWent = useFollowUp({ planOf: (d) => scheduledOn(d).filter(t => Number.isFinite(t.startMs)).map(t => ({ s: t.startMs, e: t.endMs, done: t.done, block: t.block })), events: bigDays, checkins: wlCheckins, episodes: wlEpisodes, now: medNow, pushUndo })
-  const quietOffers = [...(mindWatch.offers || []), howItWent,
+  const missWhy = useMissWhy({ on: mindWatch.askMissed !== false, planOf: scheduledOn, stops: placeStops, sessions: appUse, texts: doseTexts, checkins: wlCheckins, episodes: wlEpisodes, effects: wlEffects, now: medNow, pushUndo })
+  const quietOffers = [...(mindWatch.offers || []).filter(o => !(missWhy.quietMood && o.kind === 'mood')), howItWent, missWhy.line,
     didYouDoOffer(pendingAsks, { onYes: didDo, onDidnt: didntDo, onNo: didNotDo }),
     inboxOffer(inbox.items, { onToday: inboxToday, onDone: inboxDone, onRemove: inboxRemove })].filter(Boolean)
   // ── Inbox tasks (no date, not done) ──────────────────────────

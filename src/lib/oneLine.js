@@ -34,6 +34,7 @@ export const ORDER = [
   'work-ask', 'work-maybe', 'shorter',
   'eat', 'break', 'easy', 'mood', 'bed', 'outfit',
   'went',        // how an exam or an interview went, asked when there's an opening
+  'why',         // what got in the way of something, or a place to vent (lib/missWhy.js)
   'med-note',    // a medication problem you wrote down
   'morning',
   'work',        // what Bloom changed about work today, with a tap to correct it

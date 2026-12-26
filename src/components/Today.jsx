@@ -5813,7 +5813,7 @@ export default function Today({ campfire = null, nameAsk = null, weatherChip = n
     saveTries({ ...tries, [earlierName]: { ...tries[earlierName], offered: [...(tries[earlierName]?.offered || []), dateKey].slice(-6) } })
   }, [earlierUp, earlierName, dateKey, tries])   // eslint-disable-line react-hooks/exhaustive-deps
   // A follow-up counts as asked only when it was the line.
-  const wentUp = lines[0]?.kind === 'went' ? lines[0] : null
+  const wentUp = ['went', 'why'].includes(lines[0]?.kind) ? lines[0] : null
   useEffect(() => { wentUp?.onSeen() }, [wentUp?.key, dateKey])   // eslint-disable-line react-hooks/exhaustive-deps
   const showRail = viewDate <= today
   return (

@@ -12,6 +12,17 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Bloom works out why you didn’t get to something',
+    changes: [
+      'When you mark something “Didn’t get to it”, Bloom looks at your day first. If you left for somewhere else about when it ended, or it was planned right between two other things, it notes “Ran short on time?” in that task’s details, with what it saw. Tap “That’s not it” if it’s wrong.',
+      'It can also tell when you logged feeling sick around then, or when it was a morning plan and your phone wasn’t used until after. It never guesses about a medication.',
+      'When it can’t tell, it only asks at a good moment: on the bus or train, or when you’re free and it keeps happening or you just wrote or checked in. Never while you’re driving, biking, in a work or study app, or in the middle of a plan.',
+      'If you logged a low mood in the last few hours and you’re free, it may offer “Want to vent?” in place of “How are you feeling?”. That goes in your Thought journal.',
+      'It’s one line on Today, once a day at most, and the same thing is never asked twice. To turn it off: the check-in setting “After a plan left empty”.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'The campfire is higher up the screen',
     changes: [
       'In sleep mode, the fire and everything around it sit about a third of the way up, with taller trees and less empty sky. The clouds have more ground to wander on, and “Open Bloom” no longer covers them.',

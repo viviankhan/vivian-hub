@@ -66,6 +66,11 @@ already has, and weigh several clues, never one alone. When they settle it, log 
 and give one tap to correct it. Compare with her own usual, not a general rule. Ask only when the clues don't settle it,
 once, and remember the answer.
 
+Of a task she didn't get to (2026-12-26): Bloom "should be able to notice what the reason is or know when it should ask for clarification.
+If it's like a really scheduled thing or I end up transitioning to a different location pretty quickly after the task, it can guess I just ran
+short on time", and ask "when it's helpful ... for me emotionally especially if perhaps I just want to vent and it notices I'm not in a productive
+app and in a bus". That is `src/lib/missWhy.js`. Don't ask why on every miss.
+
 ## One job, one place
 
 Vivian (2026-12-25), of a menu Claude had added buttons to: "way too busy and unnecessary", "What did we say about
