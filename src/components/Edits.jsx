@@ -21,6 +21,23 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'Waking up and going to bed are the same wherever you are',
+    changes: [
+      'It had Home on it, carried over from your old 6:20 Rise and Shine when the 7:00 one replaced it. That’s off now.',
+      'Being somewhere else never takes your wake-up or bedtime things off the day: Rise and Shine, your morning and night routines, Wind down, meds, Sleep.',
+      'Bloom can still suggest a place for other things you repeat, but not for those.',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    summary: 'Undo when you change a task to what its steps take',
+    changes: [
+      'Tapping “Use 22 min” under “Your steps usually take 22 min” now shows Undo, which puts the old length back. If the task repeats, the message says the change is for every time.',
+      'Undo after End now, or after finishing Work late, puts the length back too. Before, it only took the check mark off.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Two taps work on steps, and the minus carries down',
     changes: [
       'Two taps on a step, or a step inside a step, mark it “Didn’t get to it”, the same as on a task. It works on Today, the Calendar and in the task’s own page.',
