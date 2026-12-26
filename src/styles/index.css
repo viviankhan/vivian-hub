@@ -2101,6 +2101,11 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 .layer-night-moon { position: absolute; right: 16px; top: 5px; color: #FBEFCB; filter: drop-shadow(0 0 5px rgba(251,239,203,.65)); }
 .layer-none { position: absolute; transform: translateY(-160%); white-space: nowrap; font: 600 10px/1 'DM Sans', sans-serif; color: var(--muted); background: rgba(255,255,255,.8); border-radius: 999px; padding: 4px 8px; }
 /* Insights → Places: the globe, the street map it opens into, and the list. */
+/* The front's globe. */
+.fr-places { margin: 14px 0 22px; }
+.fr-places-go { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0 4px; border: none; background: none; color: var(--forest); cursor: pointer; }
+.fr-places-go b { font: 600 24px/1.1 'Cormorant Garamond', Georgia, serif; }
+.fr-places-go span { font-size: 22px; }
 .tr-card { padding: 0 0 8px; overflow: hidden; }
 .globe, .area-map { position: relative; overflow: hidden; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .globe canvas { display: block; }

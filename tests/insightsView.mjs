@@ -1,7 +1,7 @@
 // How the browser tests reach something inside Insights: the way a person does.
 // The front has one thing to read and three blobs; each longer view is behind
-// More on the page of the blob it belongs to. Shared by every suite that needs one.
-const AREA = { body: 'body', sleep: 'body', recent: 'mind', state: 'mind', screen: 'mind', music: 'mind', study: 'mind', goals: 'goals', time: 'goals', skills: 'goals', places: 'goals', records: 'goals' }
+// More on the page of the blob it belongs to; Places opens from the front. Shared by every suite that needs one.
+const AREA = { body: 'body', sleep: 'body', recent: 'mind', state: 'mind', screen: 'mind', music: 'mind', study: 'mind', goals: 'goals', time: 'goals', skills: 'goals', records: 'goals' }
 
 export async function openInsights(page) {
   await page.locator('.nav-btn', { hasText: 'Insights' }).first().dispatchEvent('click')
@@ -29,8 +29,8 @@ export async function openMore(page) {
 }
 // The blob, More, then the view. Returns the view.
 export async function openView(page, id) {
-  await openArea(page, AREA[id]); await openMore(page)
-  await page.getByTestId('ins-view-' + id).click()
+  if (id === 'places') { await toFront(page); await page.getByTestId('lv-places').click() }
+  else { await openArea(page, AREA[id]); await openMore(page); await page.getByTestId('ins-view-' + id).click() }
   const view = page.getByTestId('lv-part-' + id)
   await view.locator('.lv-part-in').waitFor()
   return view

@@ -62,7 +62,7 @@ export function useTravels({ stops = [], checkins = [], episodes = [], effects =
     return (from, to) => {
       const id = `${from}|${to}`
       if (!kept.has(id)) {
-        const now = Date.now(), a = from ? new Date(from + 'T00:00:00').getTime() : now - 28 * 86400000, b = to ? new Date(new Date(to + 'T12:00:00').setHours(24, 0, 0, 0)).getTime() : now
+        const now = Date.now(), tonight = new Date(now).setHours(24, 0, 0, 0), a = from ? new Date(from + 'T00:00:00').getTime() : now - 28 * 86400000, b = to ? new Date(new Date(to + 'T12:00:00').setHours(24, 0, 0, 0)).getTime() : tonight
         kept.set(id, travels({ stops: all, checkins, activities, episodes, effects, from: a, to: b, now, nameOf: spotName, modeOf: tripMode }))
       }
       return kept.get(id)
@@ -88,14 +88,14 @@ function AboutPlace({ p }) {
   )
 }
 
-function Travel({ data, phrase, cut }) {
+function Travel({ data, phrase, cut, near }) {
   const [tab, setTab] = useState('places'), [picked, setPicked] = useState(null), [all, setAll] = useState(false)
   const { places, routes } = data, most = Math.max(1, ...places.map(p => p.mins)), trips = Math.max(1, ...routes.map(r => r.n))
   const show = (id) => { setPicked(id); if (id) { const isPlace = places.some(p => p.id === id); setTab(isPlace ? 'places' : 'routes'); if (isPlace && places.findIndex(p => p.id === id) > 5) setAll(true) } }
   const rows = tab === 'places' ? places : routes, shown = all ? rows : rows.slice(0, 6)
   return (
     <section className="in-card tr-card" data-testid="places-where">
-      <TravelMap data={data} picked={picked} onPick={show} />
+      <TravelMap data={data} picked={picked} onPick={show} near={near} />
       <div className="tr-tabs" role="group" aria-label="What to list">
         {[['places', 'Places'], ['routes', 'Routes']].map(([id, label]) => <button key={id} type="button" aria-pressed={tab === id} data-testid={`tr-${id}`} onClick={() => { setTab(id); setPicked(null); setAll(false) }}>{label}</button>)}
       </div>
@@ -121,7 +121,7 @@ function Travel({ data, phrase, cut }) {
   )
 }
 
-export default function PlacesInsights({ data, travel = null, cut = false, phrase, onSetUp }) {
+export default function PlacesInsights({ data, travel = null, cut = false, near = null, phrase, onSetUp }) {
   const [openDay, setOpenDay] = useState(null)
   const { places, byDay } = data
 
@@ -139,7 +139,7 @@ export default function PlacesInsights({ data, travel = null, cut = false, phras
 
   return (
     <>
-      {travel?.places.length > 0 && <Travel data={travel} phrase={phrase} cut={cut} />}
+      {travel?.places.length > 0 && <Travel data={travel} phrase={phrase} cut={cut} near={near} />}
 
       <section className="in-card" data-testid="places-days">
         <div className="in-card-head"><h3 className="serif">Day by day</h3></div>

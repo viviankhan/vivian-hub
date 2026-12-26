@@ -600,11 +600,6 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
             </section>
           </>
         )}</> },
-            { id: 'places', title: 'Places', note: 'A globe of where you’ve been, and your routes', words: 'location map globe home work stops trips routes drive check-ins', render: () => <>{dated}
-        {/* Today's places, moved here from the top of the day. */}
-        <PlacesDay stops={placeStops} dateKey={new Date().toLocaleDateString('en-CA')} extras={placesExtras} />
-        <PlacesInsights data={placeData} travel={travelIn(tf.from, tf.to)} cut={Date.now() - Date.parse(tf.from + 'T00:00:00') > 29 * 86400000} phrase={inRange} />
-      </> },
             { id: 'records', title: 'Task records', note: 'Plans beside what got done', words: 'dates history completed skipped late tasks totals', render: () => <>{dated}
           {scheduledOn && <TaskPatterns scheduledOn={scheduledOn} from={tf.from} to={tf.to} checkins={wlCheckins} answered={patternAnswers} openTaskDate={openTaskDate} />}
           {/* Headline tiles: each opens the view that explains it. */}
@@ -627,6 +622,14 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
               : placeData.totalMins ? `${fmtHM(placeData.totalMins)} at places you haven’t named` : 'No check-ins ' + inRange} />
       </div>
 </> },
+          ],
+          // Not under a blob: the globe on the front of Insights opens it.
+          places: [
+            { id: 'places', title: 'Places', note: 'A globe of where you’ve been, and your routes', words: 'location map globe home work stops trips routes drive check-ins', render: (near) => <>{dated}
+        {/* Today's places, moved here from the top of the day. */}
+        <PlacesDay stops={placeStops} dateKey={new Date().toLocaleDateString('en-CA')} extras={placesExtras} />
+        <PlacesInsights data={placeData} travel={travelIn(tf.from, tf.to)} cut={Date.now() - Date.parse(tf.from + 'T00:00:00') > 29 * 86400000} phrase={inRange} near={near} />
+      </> },
           ],
         }
         return <StudyView areas={areas} start={first} onOpened={opener} nights={nights} sessions={appUse} checkins={wlCheckins} placeStops={placeStops} mapStops={mapStops} travelIn={travelIn} recurringTasks={recurringTasks} webRows={webRows} episodes={wlEpisodes} effects={effectList} plays={plays} genres={genres} songFeels={songFeels} feelChoices={feelChoices} entries={allEntries} goalTime={goalTime}

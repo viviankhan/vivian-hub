@@ -1,6 +1,6 @@
 // src/components/TravelMap.jsx
 // ─────────────────────────────────────────────────────────────
-// Insights → Places: a globe with a glow over each part of the world you have
+// Insights: a globe, on its front and on its Places page, with a glow over each part of the world you have
 // been in, bigger for more time. Turn it with a finger. Tap a glow and it opens
 // into a street map of that area: a circle for each place, bigger for more time,
 // and a line for each route, thicker for more trips. Both only draw what
@@ -10,6 +10,7 @@
 // pictures come from OpenStreetMap, and are asked for only once you open it.
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { metres } from '../lib/travels.js'
 import { landDots } from '../lib/landDots.js'
 import { fitView, tilesFor, onView, moved, zoomed, NEAREST } from '../lib/spotMap.js'
 
@@ -34,7 +35,7 @@ function turned(p, c) {
   return { x: Math.cos(f) * Math.sin(a), y: -(Math.cos(f0) * Math.sin(f) - Math.sin(f0) * Math.cos(f) * Math.cos(a)), z: Math.sin(f0) * Math.sin(f) + Math.cos(f0) * Math.cos(f) * Math.cos(a) }
 }
 
-function Globe({ regions, onOpen }) {
+export function Globe({ regions, onOpen }) {
   const [box, w] = useWidth(), canvas = useRef(null), hand = useRef(null), spun = useRef(false)
   const home = regions[0], [at, setAt] = useState(() => (calm() ? { lat: home.lat, lng: home.lng } : { lat: 12, lng: home.lng - 80 }))
   // It turns to where you are once, as it opens; after that it's yours to turn.
@@ -152,8 +153,9 @@ function AreaMap({ region, routes, picked, onPick, onBack }) {
   )
 }
 
-export default function TravelMap({ data, picked, onPick }) {
-  const [open, setOpen] = useState(null)
+// `near`: the part of the world tapped on the front of Insights, open from the start.
+export default function TravelMap({ data, picked, onPick, near = null }) {
+  const [open, setOpen] = useState(() => (near && data.regions.find(r => r.places.some(p => metres(p, near) < 1000))?.id) || null)
   // Something picked from the list opens the area it's in.
   const wanted = picked && data.regions.find(r => r.places.some(p => p.id === picked || data.routes.some(x => x.id === picked && x.a.id === p.id)))
   useEffect(() => { if (wanted) setOpen(wanted.id) }, [picked])   // eslint-disable-line react-hooks/exhaustive-deps
