@@ -114,12 +114,13 @@ the morning ("Good morning, X") and once at night ("Sleep tight, X"), and nowher
 - `npm ci`, then `npm run build`. `npm test` runs the unit tests (plain Node scripts in `tests/*.test.mjs`).
   `npm run test:browser` builds and runs the browser tests (`tests/*.browser.test.mjs`); they import `playwright`,
   which is not in `package.json` and has to be available on the machine.
-- **No big test runs before a change goes live.** Vivian (2026-12-26), of the tests: "I told another iteration of you to
-  get rid of those damn things". ChatGPT, the same day: she has "repeatedly objected to the enormous pre-deploy test runs
-  slowing every small change." So the quick check is: build, `npm test`, and only the one or two browser tests for the
-  screen that changed, about a minute in all. Then merge. Don't run `npm run test:browser` or a long list of browser
-  tests, and don't keep her waiting on them or report on them. For a change that could lose or corrupt what she has
-  recorded (saving, sync, migrations), also run the tests for that part.
+- **Quick check first, bigger runs when they're worth it.** Before a change goes live: build, `npm test`, and the one or
+  two browser tests for the screen that changed, about a minute in all. Then merge. Vivian (2026-12-26) had asked for the
+  big runs to go, because they slowed every small change, and later that day said "Maybe these big tests aren't horrible
+  for big projects", and to soften this rule. So for a big change, a fuller run is fine when it seems useful, preferably
+  in the background after it's live, fixing what it finds. Don't keep her waiting on tests or report on them at length.
+  For a change that could lose or corrupt what she has recorded (saving, sync, migrations), run the tests for that part
+  before it goes live.
 - Every change the person can see gets an entry at the top of `src/components/Edits.jsx`, written for Vivian, not for
   developers (that file's own header asks for this).
 - Comments in the code say what a thing is for in plain words. Keep to that.
