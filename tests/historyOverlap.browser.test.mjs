@@ -96,10 +96,12 @@ if (process.env.SHOT) {
   await row('c-ride').scrollIntoViewIfNeeded()
   await page.screenshot({path:process.env.SHOT})
 }
-eq('a checked layered pill uses one consistent opaque muted color', a.color,
+eq('a checked layered pill is one color from top to bottom', a.color,
   await row('c-first').getByTestId('layered-task-pill-own').evaluate(e => getComputedStyle(e).backgroundColor))
-eq('the later checked ordinary pill is also visibly muted rather than fully saturated',
-  await row('c-music').getByTestId('task-pill').evaluate(e => getComputedStyle(e).backgroundColor.startsWith('color(srgb')),true)
+// Vivian (2026-12-26): overlapping past events "can be transparent and mixed
+// coloring where they overlap". The whole row fades, as any ticked row does.
+eq('checked rows that overlap are see-through like any other checked row',
+  await Promise.all(['c-first','c-ride','c-music'].map(id=>row(id).getByTestId('task-pill').evaluate(e=>Number(getComputedStyle(e.parentElement.parentElement).opacity)))),[.5,.5,.5])
 eq('the ride still reads its own original time and completed state',
   /6:42.*8:35 PM/.test(await row('c-ride').innerText()) && await row('c-ride').getByTestId('task-check').innerText() === '✓', true)
 eq('completed items do not show buttons to move them', await page.getByTestId('clash-fix').count(),0)

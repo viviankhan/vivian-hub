@@ -120,7 +120,8 @@ eq('upcoming source remains an ordinary task row', await page.locator('[data-tas
 eq('upcoming ordinary source also uses the broad pill',pills.length > 0 && pills.every(keptStyle),true)
 
 // A task that holds another and runs into a separate block. Its own pill is
-// pale only when it is ticked, and it doesn't show through a ticked one inside.
+// faded only when it is ticked. A ticked one inside is see-through, so the two
+// colours mix; one that isn't ticked is only its own colour.
 await page.evaluate(() => localStorage.setItem('bloom_effects', 'off'))
 const rgbAt = async (x, y) => page.evaluate(async ({ png, x, y }) => {
   const img = new Image(); img.src = 'data:image/png;base64,' + png; await img.decode()
@@ -143,13 +144,15 @@ for (const width of [320, 390, 430]) {
     }`))
     const tag = `${width}: holder ${holder ? 'ticked' : 'open'}, inside ${inside ? 'ticked' : 'open'}`
     if (process.env.SHOTS) await page.screenshot({ path:`${process.env.SHOTS}/${width}-${holder ? 'ticked' : 'open'}-${inside ? 'ticked' : 'open'}.png` })
-    const fill = await page.getByTestId('layered-task-pill').evaluateAll(els => els.map(e => { const d = document.createElement('i')
-      d.style.color = 'color-mix(in srgb, #D88762 50%, var(--cream))'; document.body.append(d)
-      const pale = getComputedStyle(d).color; d.remove(); return getComputedStyle(e).backgroundColor === pale ? 'pale' : getComputedStyle(e).backgroundColor }))
-    eq(`${tag}: the holder’s pill is ${holder ? 'the ticked colour' : 'its own colour'}`, fill, [holder ? 'pale' : 'rgb(216, 135, 98)'])
+    const faded = await page.getByTestId('layered-task-pill').evaluateAll(els => els.map(e => {
+      let o = 1; for (let n = e; n; n = n.parentElement) o *= Number(getComputedStyle(n).opacity)
+      return Math.round(o * 100) / 100 }))
+    eq(`${tag}: the holder’s pill is ${holder ? 'see-through' : 'solid'}`, faded, [holder ? .5 : 1])
     const box = await page.locator('[data-task-row="c-call"]').getByTestId('task-pill').boundingBox()
-    const seen = await rgbAt(box.x + 6, box.y + 30), want = inside ? [161, 201, 211] : [74, 158, 181]
-    eq(`${tag}: the one inside is only its own colour ${seen}`, near(seen, want), true)
+    const seen = await rgbAt(box.x + 6, box.y + 30)
+    const mix = (p, q) => p.map((v, i) => (v + q[i]) / 2)
+    const own = [74, 158, 181], cream = [248, 244, 241], under = holder ? mix([216, 135, 98], cream) : [216, 135, 98]
+    eq(`${tag}: the one inside is ${inside ? 'mixed with the holder’s colour' : 'only its own colour'} ${seen}`, near(seen, inside ? mix(own, under) : own), true)
     looks[tag] = [box, await page.getByTestId('layered-task-pill').first().boundingBox()].map(b => [b.x, b.width, b.height])
   }
   eq(`${width}: ticking changes no pill’s place or size`, new Set(Object.values(looks).map(x => JSON.stringify(x))).size, 1)

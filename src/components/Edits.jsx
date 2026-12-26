@@ -4,6 +4,13 @@
 
 const EDIT_LOG = [
   {
+    date: '2026-12-26',
+    summary: 'Ticked tasks that overlap are see-through too',
+    changes: [
+      'Ticked tasks that overlap now fade like every other ticked task, so your background shows through them. Where two of them cross, their colors mix.',
+    ],
+  },
+  {
     date: '2026-12-25',
     summary: 'Your profile works out how you’d like to see it',
     changes: [
