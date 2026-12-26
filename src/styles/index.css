@@ -2801,13 +2801,14 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .saved-new-folder .rail-log:disabled { opacity: .5; cursor: default; }
 
 /* The corner: + to add, and one "more" button that fans out the rest. */
-.today-fab-menu { position: fixed; right: 28px; bottom: 88px; z-index: 100; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 9px; pointer-events: none; }
+/* Its right edge is the +'s: the scroll button, ⋯, its menu and + line up on the right (Vivian, 2026-12-26). */
+.today-fab-menu { position: fixed; right: 24px; bottom: 88px; z-index: 100; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 9px; pointer-events: none; }
 .today-fab-menu > * { pointer-events: auto; }
 .today-fab-more { position: relative; width: 44px; height: 44px; border-radius: 50%; border: none; cursor: pointer; background: rgba(255,255,255,.92); color: #3B4856; box-shadow: 0 4px 16px rgba(0,0,0,.2); display: flex; align-items: center; justify-content: center; font-weight: 700; }
 .today-fab-item { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 16px 0 12px; border: none; border-radius: 21px; cursor: pointer; color: #17313f; font: 600 14px/1 'DM Sans', sans-serif; box-shadow: 0 4px 16px rgba(0,0,0,.2); white-space: nowrap; animation: fab-in .14s ease-out; }
 .today-fab-item span { font-size: 17px; }
 @keyframes fab-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@media (max-width: 768px) { .today-fab-menu { right: 22px; bottom: calc(160px + env(safe-area-inset-bottom)); } }
+@media (max-width: 768px) { .today-fab-menu { right: 18px; bottom: calc(160px + env(safe-area-inset-bottom)); } }
 @media (prefers-reduced-motion: reduce) { .today-fab-item { animation: none; } }
 
 /* Settings on the "How you're running" card: groups that open one at a time,
@@ -3108,23 +3109,25 @@ body:has(.check-in-sheet, .rail-overlay > .rail-sheet) .bloom-feedback-stack { t
 .check-in-perspectives button.on { background: var(--forest); color: var(--green-light); }
 .med-check-in { z-index: 710; }
 
-/* The one small button for getting around a long page (components/JumpControl.jsx):
-   on the right edge, in reach of a thumb, just above ⋯ and +, the same place on
-   every page. A 44px target, a small disc. In front of the layers sidebar (101). */
+/* The one small button on Today that shows while you scroll (components/
+   TimelineJump.jsx). It is the top of the ⋯ stack, so the stack places it. A
+   44px target, a small disc. */
 .jump-button {
-  position:fixed; right:28px; bottom:136px; z-index:102;
-  width:44px; height:44px; padding:0;
+  width:44px; height:44px; flex:0 0 44px; margin:0 -8px -5px 0; padding:0;   /* the disc, not the target, is on the right edge */
   display:grid; place-items:center; border:0; border-radius:50%;
-  background:none; color:var(--text); cursor:pointer; animation:jump-in .16s ease-out;
+  background:none; color:var(--text); cursor:pointer; touch-action:manipulation;
 }
-@keyframes jump-in { from { opacity:0; } }
 .jump-button > span {
-  width:30px; height:30px; display:grid; place-items:center; border-radius:50%;
+  width:28px; height:28px; display:grid; place-items:center; border-radius:50%;
   background:var(--cream); box-shadow:0 1px 7px rgba(0,0,0,.16);
 }
+/* On the same right edge wherever it is: only its height changes. On a phone,
+   above the open ⋯ menu that column has the sidebar's handle in it, and its
+   buttons when it is open, so it goes above them. */
 @media (max-width: 768px) {
-  .jump-button { right:2px; bottom:calc(212px + env(safe-area-inset-bottom)); }
-  body:has(.layer-bar.open) .jump-button { right:22px; }   /* in line with the sidebar’s buttons */
+  .today-fab-menu.open { z-index:102; }   /* in front of the sidebar's (101) */
+  .today-fab-menu.open .jump-button { margin-bottom:10px; }
+  body:has(.layer-bar.open) .today-fab-menu.open .jump-button { margin-bottom:159px; }
 }
 .jump-button:focus-visible { outline:2px solid var(--teal); outline-offset:-3px; }
 
