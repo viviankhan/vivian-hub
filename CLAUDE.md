@@ -105,6 +105,9 @@ one before. So its look is settled: the ring split into the steps with the clock
 Mark done, End now, Pause, Exit. It is in `FocusSteps.jsx` and `focusSteps.css`. Fix how it works, not how it looks, unless she asks. The same goes for
 any screen she already likes: match what is there, and show a picture before changing its look.
 
+Then, of the ring (2026-12-26): "sub segments are beneath and when they are completed, they fuse and commit to the bigger segment piece", which "expands or
+shrinks ti accommodate the extra or less time it took", and "The full completed ring can do a spin". That is `FocusRing.jsx`, from `src/lib/focusRing.js`.
+
 ## Weather and the sky
 
 Vivian (2026-12-26): "why is weather drifting across the page…?", of a version that moved clouds and rain over Today; pages of
