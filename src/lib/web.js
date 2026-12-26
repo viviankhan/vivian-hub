@@ -135,7 +135,7 @@ export const QUIET_DAYS = 4
 // When a device was last in the log, in words. `quiet`: long enough ago to show.
 export function lastHeard(at, now = Date.now()) {
   const mins = Math.max(0, Math.round((now - at) / 60000))
-  const quiet = mins >= QUIET_DAYS * 1440
+  const quiet = now - at >= QUIET_DAYS * 86400000
   if (mins < 60) return { quiet, words: 'Seen in the last hour' }
   if (mins < 1440) return { quiet, words: `Last seen ${Math.round(mins / 60)} h ago` }
   return { quiet, words: `Last seen ${new Date(at).toLocaleDateString('en-US', mins < 6 * 1440 ? { weekday: 'long' } : { month: 'short', day: 'numeric' })}` }
@@ -145,5 +145,8 @@ export function lastHeard(at, now = Date.now()) {
 export function webStatusWith(src, devices, now = Date.now()) {
   const st = webStatus(src)
   const gone = st.tone === 'ok' ? (devices || []).filter(d => d.name && lastHeard(d.at, now).quiet) : []
-  return gone.length ? { ...st, tone: 'wait', word: gone.length === 1 ? `${gone[0].name} is quiet` : `${gone.length} devices are quiet` } : st
+  if (!gone.length) return st
+  // Whole days since the last report; for several, the days that are true of all of them.
+  const days = Math.floor((now - Math.max(...gone.map(d => d.at))) / 86400000)
+  return { ...st, tone: 'wait', word: gone.length === 1 ? `No reports from ${gone[0].name} for ${days} days` : `${gone.length} devices haven’t reported for ${days} days` }
 }

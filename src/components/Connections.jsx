@@ -12,7 +12,7 @@ import PlaceHookSetup from './PlaceHookSetup.jsx'
 const TONE = { ok: ['#E7F3EC', '#2F6B4F'], bad: ['#FBE4E1', '#A63A2B'], wait: ['#FDEFD9', '#9A4B0B'], off: ['#EEF0F3', '#5F6B7A'] }
 export function StatusPill({ tone = 'off', children, testid }) {
   const [bg, fg] = TONE[tone] || TONE.off
-  return <span data-testid={testid} style={{ display: 'inline-block', padding: '2px 9px', borderRadius: 999, background: bg, color: fg, fontSize: 11.5, fontWeight: 600, whiteSpace: 'nowrap' }}>{children}</span>
+  return <span data-testid={testid} style={{ display: 'inline-block', padding: '2px 9px', borderRadius: 12, background: bg, color: fg, fontSize: 11.5, fontWeight: 600, overflowWrap: 'anywhere' }}>{children}</span>
 }
 
 const go = { display: 'block', width: '100%', boxSizing: 'border-box', padding: '10px', borderRadius: 10, border: '1px solid var(--border)', background: 'white', color: 'var(--text)', fontWeight: 600, fontSize: 13, textAlign: 'center', textDecoration: 'none', cursor: 'pointer', fontFamily: 'inherit' }
@@ -42,7 +42,7 @@ export function WebConnect({ onChange, onStatus }) {
     if (r.error) return setNote(r.error)
     if (r.choose) { setChoose(r.choose); return setNote('') }
     setChoose(null); setKey('')
-    setNote(r.logsOff ? 'Connected, but logs are off in NextDNS, so there’s nothing to read. Turn them on in its Settings tab.' : 'Connected.')
+    setNote(r.logsOff ? 'NextDNS is connected, but website logging is off. Turn on Logs in NextDNS Settings.' : 'Connected.')
     await load(); onChange?.()
   }
 
@@ -63,7 +63,7 @@ export function WebConnect({ onChange, onStatus }) {
     <>
       <input type="password" value={key} placeholder="NextDNS API key" autoComplete="off" autoCapitalize="off" autoCorrect="off" aria-label="NextDNS API key" data-testid="dns-key" onChange={e => { setKey(e.target.value); setChoose(null) }} />
       {choose
-        ? <div data-testid="dns-choose"><span>Your NextDNS account has more than one configuration. Which one are your devices on?</span>
+        ? <div data-testid="dns-choose"><span>Which NextDNS configuration do your devices use?</span>
             <div className="mind-links left">{choose.map(p => <button key={p.id} type="button" className="mind-link" disabled={busy} onClick={() => connect(p.id)}>{p.name}{p.name !== p.id && ` (${p.id})`}</button>)}</div></div>
         : <div className="mind-links left"><button type="button" className="mind-link" data-testid="dns-save" disabled={!key.trim() || busy} onClick={() => connect()}>Connect</button></div>}
     </>
@@ -74,8 +74,8 @@ export function WebConnect({ onChange, onStatus }) {
       {!src && (
         <>
           <ol className="mind-steps">
-            <li>Make an account at <a href="https://my.nextdns.io/signup" target="_blank" rel="noreferrer">NextDNS</a>, or sign in.</li>
-            <li>Copy the API key at the bottom of its <a href="https://my.nextdns.io/account" target="_blank" rel="noreferrer">Account page</a> and paste it here.</li>
+            <li><a href="https://my.nextdns.io/signup" target="_blank" rel="noreferrer">Create a NextDNS account</a> or sign in.</li>
+            <li>Copy your API key from the bottom of the <a href="https://my.nextdns.io/account" target="_blank" rel="noreferrer">NextDNS Account page</a>. Paste it here and keep it private.</li>
           </ol>
           {keyForm}
         </>
@@ -84,7 +84,7 @@ export function WebConnect({ onChange, onStatus }) {
       {src && (
         <>
           {devices === null ? <span>Bloom couldn’t check your devices just now.</span>
-            : !devices.length ? <span data-testid="web-devices-none">No device has reported yet.</span>
+            : !devices.length ? <span data-testid="web-devices-none">No devices have reported yet.</span>
             : <div data-testid="web-devices-heard">{devices.map(d => {
                 const h = lastHeard(d.at)
                 return <div key={d.name} data-testid="web-device" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 0', fontSize: 13, color: 'var(--text)' }}>
@@ -103,7 +103,7 @@ export function WebConnect({ onChange, onStatus }) {
                   {here.kind === 'Mac'
                     ? <><li>Open the file that downloads.</li><li>In System Settings → General → Device Management, double-click <b>Bloom websites</b> and install it. On an older Mac it’s under Privacy &amp; Security → Profiles.</li></>
                     : <><li>Tap <b>Allow</b> to download the profile.</li><li>Open Settings, tap <b>Profile Downloaded</b> near the top, then <b>Install</b>.</li></>}
-                  <li>If there’s an older NextDNS profile {here.kind === 'Mac' ? 'there' : 'in General → VPN & Device Management'}, remove it.</li>
+                  <li>If an older NextDNS profile conflicts, replace only that profile, not unrelated profiles.{here.kind !== 'Mac' && ' They’re in General → VPN & Device Management.'}</li>
                 </ol>
                 {here.kind !== 'Mac' && <div className="mind-links left"><button type="button" className="mind-link" data-testid="dns-copy-profile" onClick={() => copy('profile', deviceProfileUrl(src.profile_id, called))}>{copied === 'profile' ? 'Copied' : 'Nothing downloaded? Copy the link for Safari'}</button></div>}
               </>
@@ -119,7 +119,7 @@ export function WebConnect({ onChange, onStatus }) {
                 <span>That covers this browser. For every app on a Windows computer, use the NextDNS app with the ID <b>{src.profile_id}</b>.</span>
               </>
             )}
-            <span>For another device, open Bloom on it and come to this page.</span>
+            <span>Setting up another device? Open this page on it.</span>
           </div>
 
           <details className="ms-steps" open={st.tone === 'bad' || !!choose || undefined}>
