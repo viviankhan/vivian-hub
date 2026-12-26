@@ -74,6 +74,8 @@ function Globe({ regions, onOpen }) {
   return (
     <div ref={box} className="globe" data-testid="globe" style={{ height: H }} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
       <canvas ref={canvas} aria-hidden="true" style={{ width: w || '100%', height: H }} />
+      {/* The road map of where you are; its own button in this corner comes back. */}
+      <button type="button" className="area-back" data-testid="globe-map" onPointerDown={e => e.stopPropagation()} onClick={() => onOpen(regions.find(r => r.places.some(p => p.here)) || home)}>Map ›</button>
       {w > 0 && regions.map(r => {
         const q = turned(r, at); if (q.z < .12) return null
         const size = 22 + 26 * Math.sqrt(r.mins / most), here = r.places.some(p => p.here)

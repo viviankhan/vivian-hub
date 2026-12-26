@@ -2118,7 +2118,7 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 .area-spot i { box-sizing: border-box; width: var(--s); height: var(--s); border-radius: 50%; border: 2px solid #fff; background: color-mix(in srgb, var(--teal) 66%, transparent); box-shadow: 0 1px 6px rgba(20,30,40,.3); }
 .area-spot.on i { background: var(--forest); }
 .area-spot.here i::after { margin-top: calc(var(--s) / 2 - 7px); }
-.area-back { position: absolute; z-index: 4; left: 10px; top: 10px; min-height: 40px; padding: 0 14px; border: none; border-radius: 20px; background: rgba(255,255,255,.94); color: var(--forest); font: 650 13px/1 'DM Sans', sans-serif; box-shadow: 0 2px 8px rgba(20,30,40,.2); cursor: pointer; }
+.area-back { position: absolute; z-index: 12; left: 10px; top: 10px; min-height: 40px; padding: 0 14px; border: none; border-radius: 20px; background: rgba(255,255,255,.94); color: var(--forest); font: 650 13px/1 'DM Sans', sans-serif; box-shadow: 0 2px 8px rgba(20,30,40,.2); cursor: pointer; }
 .area-zoom { position: absolute; z-index: 4; right: 10px; top: 10px; display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; background: rgba(255,255,255,.94); box-shadow: 0 2px 8px rgba(20,30,40,.2); }
 .area-zoom button { width: 40px; height: 40px; border: none; background: none; color: var(--forest); font: 500 20px/1 'DM Sans', sans-serif; cursor: pointer; }
 .area-none { position: absolute; z-index: 4; left: 10px; bottom: 8px; padding: 2px 8px; border-radius: 8px; background: rgba(255,255,255,.9); color: var(--muted); font: 500 11px/1.4 'DM Sans', sans-serif; }
