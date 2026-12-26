@@ -34,7 +34,8 @@
 // ─────────────────────────────────────────────────────────────
 import { energyToSave } from '../lib/energy.js'
 import { applyDetails, commonEffects, draftFrom, isPoint } from '../lib/quickLog.js'
-import { useState, useMemo, useEffect, useRef } from 'react'
+import { useState, useMemo, useEffect, useLayoutEffect, useRef } from 'react'
+import { flushSync } from 'react-dom'
 import { Glyph, iconColorOn } from '../lib/glyphs.jsx'
 import { GuideBlob, MoodCloud } from '../lib/critters.jsx'
 import ColorPickRow from './ColorPickRow.jsx'
@@ -167,6 +168,7 @@ export default function DayRail({
   const [hostW, setHostW] = useState(0)   // the timeline's width, for the layers on its right
   const [hostEdge, setHostEdge] = useState(0)   // gap between the timeline's right edge and the screen's
   const dayLayers = useDayLayers()
+  const measureRef = useRef(null), dotAt = useRef(null)
   useEffect(() => {
     const measure = () => {
       const rail = railRef.current
@@ -203,6 +205,7 @@ export default function DayRail({
           anchors.push(nodAt)
         }
       }
+      dotAt.current = nodAt ? nodAt.frac : null
       setNodFrac(nodAt ? Math.max(0, Math.min(1, nodAt.frac)) : null)
       // Pin the rail's ends to the waking-day window so moments outside the
       // scheduled range still land sensibly. It starts where the timeline does:
@@ -227,7 +230,9 @@ export default function DayRail({
       setTimeMap(clean)
     }
     measure()
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
+    measureRef.current = measure
+    // Drawn before the screen is, so the blob is never seen away from the dot.
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => flushSync(measure)) : null
     const host = railRef.current?.parentElement
     if (ro && host) ro.observe(host)
     window.addEventListener('resize', measure)
@@ -236,6 +241,16 @@ export default function DayRail({
     const t = setInterval(measure, 2000)
     return () => { ro && ro.disconnect(); window.removeEventListener('resize', measure); clearInterval(t) }
   }, [isToday, nowMs, dayStartMs, checkins, episodes])
+  // When the day is drawn again (tasks moved, something checked off) and the now
+  // dot has shifted, measure at once instead of at the next two-second look.
+  useLayoutEffect(() => {
+    const rail = railRef.current, nod = isToday && document.querySelector('[data-now-nodule]')
+    if (!rail || !nod || !measureRef.current) return
+    const rr = rail.getBoundingClientRect(), nr = nod.getBoundingClientRect()
+    if (!rr.height || !nr.height) return
+    const frac = (nr.top + nr.height / 2 - rr.top) / rr.height
+    if (dotAt.current == null || Math.abs(frac - dotAt.current) * rr.height > 0.5) measureRef.current()
+  })
 
   // Interpolate a minute-of-day onto the rail through the measured map; null
   // until it is ready, so callers fall back to the fractional day scale.
