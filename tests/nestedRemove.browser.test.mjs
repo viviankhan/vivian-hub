@@ -7,7 +7,7 @@ import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
 import { startFocus } from './_focus.mjs'
-const DIST = fileURLToPath(new URL('../dist', import.meta.url)).replace(/\/$/, ''), BASE = '/bloom/', PORT = 4391
+const DIST = fileURLToPath(new URL('../dist', import.meta.url)).replace(/\/$/, ''), BASE = '/bloom/', PORT = 4391 + Number(process.argv[2] || 0)
 const TYPES = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css' }
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0]); if (!p.startsWith(BASE)) { res.writeHead(404); res.end(); return }
@@ -59,11 +59,13 @@ const saved = (page) => page.evaluate(() => ({
   subs: JSON.parse(localStorage.getItem('vivian_step_times')).subs,
   steps: JSON.parse(localStorage.getItem('vivian_recurring_meta'))['r-am'].subtasks.map(s => s.text),
 }))
-// The ⋯ beside each step shows while editing.
-const edit = (page) => page.getByTestId('focus-edit').tap()
+const leave = async (page) => { await page.getByRole('button', { name:'Exit focus', exact:true }).tap(); await page.getByTestId('focus-steps').waitFor({ state:'detached' }) }
+const session = (page) => page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('bloom_focus_steps_')))))
 const undo = (page) => page.getByRole('button', { name:'Undo', exact:true }).last().tap()
 
-for (const width of [320, 390, 430]) {
+// The whole file, or one part of it: node tests/nestedRemove.browser.test.mjs 1 (to 4).
+const PART = Number(process.argv[2] || 0), part = (n) => !PART || PART === n
+if (part(1)) for (const width of [320, 390, 430]) {
   console.log(`\n— ${width} px —`)
   const { ctx, page, row } = await open(width)
   await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
@@ -89,62 +91,12 @@ for (const width of [320, 390, 430]) {
   ok('the one you’re on is white, the others aren’t', await white(box(page, 'Take shower')) && !(await white(box(page, 'Brush teeth'))) && /so far/.test(await subRow(page, 'Take shower').innerText()))
   ok('the shower’s clock counts up, with no limit', /^0:0\d$/.test(await page.getByTestId('step-countdown').innerText()) && await page.getByTestId('step-clock-word').innerText() === 'so far')
   ok('no praise, and no made-up minutes', !/good job|\d min est/i.test(await page.getByTestId('focus-steps').innerText()))
-  ok('no ⋯ until Edit', await page.locator('.fs').getByTestId('nested-step-more').count() === 0)
-  await edit(page)
-  const more = subRow(page, 'Take shower').getByTestId('nested-step-more')
-  const dots = await more.boundingBox()
-  ok('its ⋯ is 44 px and on screen', dots.width >= 44 && dots.height >= 44 && dots.x + dots.width <= width, JSON.stringify(dots))
+  // Vivian's own Focus page: steps are taken off and moved on Today, not here.
+  ok('no ⋯ and no Edit on it', await page.locator('.fs').getByTestId('nested-step-more').count() === 0 && await page.locator('.fs').getByRole('button', { name:/edit/i }).count() === 0)
   ok('nothing runs off the side', await page.getByTestId('focus-steps').evaluate(e => e.scrollWidth <= e.clientWidth + 1))
-  if (process.env.SHOT_DIR && width === 390) { await more.tap(); await page.screenshot({ path:`${process.env.SHOT_DIR}/nestedRemove.png`, fullPage:false }); await page.touchscreen.tap(width / 2, 60) }
+  await leave(page)
 
-  // A tap elsewhere only closes the menu, even right on a circle.
-  await more.scrollIntoViewIfNeeded()
-  const open0 = await spots()
-  await more.tap()
-  const menuUp = page.getByTestId('nested-step-menu')
-  const now = await spots()
-  ok('opening it moves no circle above it', new Set(now.slice(0, 3).map((x, i) => x.split(',')[1] - open0[i].split(',')[1])).size === 1, `${open0.join(' ')} → ${now.join(' ')}`)
-  const hit = await menuUp.evaluate(m => { const a = m.getBoundingClientRect(); return [...document.querySelectorAll('.fs-check, .fs-label, .fs .nested-step-more, .fs-add > button, .fs-main')].filter(x => { const b = x.getBoundingClientRect(); return !(b.right <= a.left || b.left >= a.right || b.bottom <= a.top + 1 || b.top >= a.bottom - 1) }).map(x => x.className + x.getAttribute('aria-label') + x.getBoundingClientRect().bottom + ' ' + a.top) })
-  ok('it lies over nothing', !hit.length, hit.join())
-  ok('Move out and Remove, matching rows', (await menuUp.getByRole('button').allInnerTexts()).join('|') === 'Move out|Remove' && new Set(await menuUp.getByRole('button').evaluateAll(b => b.map(x => { const q = x.getBoundingClientRect(); return [q.x, q.width].map(Math.round).join() + getComputedStyle(x).font }))).size === 1)
-  const at = (await spots())[0].split(',').map(Number)
-  await page.touchscreen.tap(at[0] + 22, at[1] + 22)
-  await menuUp.waitFor({ state:'detached' })
-  ok('a tap outside closes it and does nothing else', !(await ticked(box(page, 'Drink water'))) && await subRow(page, 'Take shower').count() === 1)
-  await more.tap()
-  await page.getByTestId('nested-step-menu').getByRole('button', { name:'Remove', exact:true }).tap()
-  await subRow(page, 'Take shower').waitFor({ state:'detached' })
-  ok('Remove takes it off, and the clock goes on to Drink water', /Drink water/.test(await page.getByTestId('focus-current-name').innerText()))
-  const note = page.getByTestId('undo-toast')
-  ok('the note says what happened, for which days', (await note.innerText()).includes('Removed Take shower. Today and later days.'), await note.innerText())
-  ok('the page scrolls clear of it', await note.evaluate(n => { const p = document.querySelector('.fs-screen'), was = p.scrollTop; p.scrollTo(0, 99999); const clear = n.getBoundingClientRect().top >= document.querySelector('.fs-buttons').getBoundingClientRect().bottom && n.scrollWidth <= n.clientWidth; p.scrollTo(0, was); return clear }))
-  await undo(page)
-  await subRow(page, 'Take shower').waitFor()
-  ok('Undo brings it back', !(await saved(page)).subs['r-am'].water.some(c => c.gone))
-
-  await subRow(page, 'Take shower').getByRole('button').first().tap()
-  await page.clock.runFor(20000)
-  await subRow(page, 'Take shower').getByTestId('nested-step-more').tap()
-  await page.getByRole('button', { name:'Move Take shower out of Drink water', exact:true }).tap()
-  ok('moving it asks which days', await page.getByText('Change this routine?', { exact:true }).isVisible())
-  await page.getByTestId('nested-step-menu').getByRole('button', { name:'Cancel', exact:true }).tap()
-  ok('Cancel changes nothing', await subRow(page, 'Take shower').count() === 1)
-  await subRow(page, 'Take shower').getByTestId('nested-step-more').tap()
-  await own(page, 'Today and later days')
-  await page.getByTestId('focus-step').filter({ hasText:'Take shower' }).filter({ hasNotText:'Drink water' }).waitFor()
-  await page.clock.runFor(500)
-  ok('it comes right after Drink water', (await saved(page)).steps.join('|') === 'Drink water|Take shower|Brush teeth', JSON.stringify((await saved(page)).steps))
-  ok('its clock carries on where it was', /Take shower/.test(await page.getByTestId('focus-current-name').innerText()) && await page.evaluate(() => {
-    const k = Object.keys(localStorage).find(x => x.startsWith('bloom_focus_steps_')); const s = JSON.parse(localStorage.getItem(k)); return s.cur === 'ss-shower' && s.acc['ss-shower'] >= 19000
-  }))
-  ok('and it isn’t left inside too', await subRow(page, 'Take shower').count() === 0)
-  await undo(page)
-  await subRow(page, 'Take shower').waitFor()
-  await page.clock.runFor(500)
-  ok('Undo puts it back inside', (await saved(page)).steps.join('|') === 'Drink water|Brush teeth')
-  await page.getByRole('button', { name:'Exit focus', exact:true }).tap()
-
-  // The same two choices on the Timeline.
+  // Changing it, on the Timeline.
   const line = (t) => row.getByTestId('checklist-substep').filter({ hasText:t })
   await line('Take shower').getByTestId('nested-step-more').tap()
   // Today's round buttons float at the right edge: one used to take this tap.
@@ -163,6 +115,33 @@ for (const width of [320, 390, 430]) {
   const covered = await row.getByTestId('checklist-step').evaluateAll(els => els.some(e => { const [, words, next] = e.children; const r = document.createRange(); r.selectNodeContents(words); const a = r.getBoundingClientRect(), b = next.getBoundingClientRect(); return a.right > b.left + 1 && a.bottom > b.top && b.bottom > a.top }))
   ok('no step’s words sit under its buttons', !covered)
   ok('the steps fit the screen', wide <= width, `${wide}`)
+  // A tap elsewhere only closes the menu.
+  await page.touchscreen.tap(width / 2, 60)
+  await menu.waitFor({ state:'detached' })
+  ok('a tap outside closes it and does nothing else', await line('Take shower').count() === 1)
+  const more = () => line('Take shower').getByTestId('nested-step-more').tap()
+  await more()
+  await page.getByRole('button', { name:'Move Take shower out of Drink water', exact:true }).tap()
+  ok('moving it asks which days', await page.getByText('Change this routine?', { exact:true }).isVisible())
+  await menu.getByRole('button', { name:'Cancel', exact:true }).tap()
+  ok('Cancel changes nothing', await line('Take shower').count() === 1 && (await saved(page)).steps.join('|') === 'Drink water|Brush teeth')
+  await more()
+  await own(page, 'Today and later days')
+  await line('Take shower').waitFor({ state:'detached' })
+  await page.clock.runFor(500)
+  ok('it comes right after Drink water', (await saved(page)).steps.join('|') === 'Drink water|Take shower|Brush teeth', JSON.stringify((await saved(page)).steps))
+  await undo(page)
+  await line('Take shower').waitFor()
+  await page.clock.runFor(500)
+  ok('Undo puts it back inside', (await saved(page)).steps.join('|') === 'Drink water|Brush teeth')
+  await more()
+  await page.getByRole('button', { name:'Remove', exact:true }).tap()
+  await line('Take shower').waitFor({ state:'detached' })
+  ok('the note says what happened, for which days', (await page.getByTestId('undo-toast').innerText()).includes('Removed Take shower. Today and later days.'), await page.getByTestId('undo-toast').innerText())
+  await undo(page)
+  await line('Take shower').waitFor()
+  ok('Undo brings it back', !(await saved(page)).subs['r-am'].water.some(c => c.gone))
+  await more()
   await page.getByRole('button', { name:'Remove', exact:true }).tap()
   await line('Take shower').waitFor({ state:'detached' })
   // Another copy of the task has its own Make bed: that must not take its place.
@@ -175,7 +154,7 @@ for (const width of [320, 390, 430]) {
   ok('both stay gone the next day', await row.getByTestId('checklist-step').count() === 2 && await row.getByTestId('checklist-substep').count() === 0)
   await ctx.close()
 }
-{
+if (part(2)) {
   console.log('\n— ticks, times and another device —')
   const { ctx, page, row } = await open(390)
   const store = (fn, arg) => page.evaluate(fn, arg)
@@ -184,39 +163,45 @@ for (const width of [320, 390, 430]) {
   await page.clock.runFor(16000)
   await page.getByRole('checkbox', { name:'Make bed', exact:true }).tap()
   await page.clock.runFor(500)
+  await leave(page)
+  // On Today only a ticked step is crossed out.
+  const isOn = (r) => r.evaluate(e => [...e.querySelectorAll('span')].some(x => x.textContent === 'Make bed' && getComputedStyle(x).textDecorationLine === 'line-through'))
+  const inside = (t) => row.getByTestId('checklist-substep').filter({ hasText:t })
   const before = await saved(page)
   const loggedAt = await store(() => JSON.parse(localStorage.getItem('vivian_log') || '[]').find(e => e.label === 'Make bed')?.ts)
-  await subRow(page, 'Take shower').getByTestId('nested-step-more').tap()
+  await inside('Take shower').getByTestId('nested-step-more').tap()
   await page.getByRole('button', { name:'Remove', exact:true }).tap()
-  await subRow(page, 'Take shower').waitFor({ state:'detached' })
+  await inside('Take shower').waitFor({ state:'detached' })
   await undo(page)
-  await subRow(page, 'Take shower').waitFor()
+  await inside('Take shower').waitFor()
   await page.clock.runFor(500)
   ok('Remove then Undo leaves every id, day and answer as it was', JSON.stringify((await saved(page)).subs) === JSON.stringify(before.subs))
-  await subRow(page, 'Make bed').getByTestId('nested-step-more').tap()
+  await inside('Make bed').getByTestId('nested-step-more').tap()
   await own(page, 'Today and later days')
-  const bed = page.getByTestId('focus-step').filter({ hasText:'Make bed' }).filter({ hasNotText:'Drink water' })
+  const bed = row.getByTestId('checklist-step').filter({ hasText:'Make bed' })
   await bed.waitFor()
   await page.clock.runFor(500)
-  ok('a ticked one stays ticked, with its time', /0:16[\s⋯]*✓/.test(await bed.innerText()), await bed.innerText())
+  ok('a ticked one stays ticked, with its time', /0:16/.test(await bed.innerText()) && await isOn(bed), await bed.innerText())
   const kept = await store(() => ({ runs: JSON.parse(localStorage.getItem('vivian_step_times')).runs.filter(r => r.step === 'ss-bed').length, ticks: JSON.parse(localStorage.getItem('vivian_completions')) }))
   ok('its record is kept and its tick moved, not doubled', kept.runs === 1 && kept.ticks['2026-12-16_r-am~ss-bed'] === true && !kept.ticks['2026-12-16_r-am~water/ss-bed'], JSON.stringify(kept))
   const lines = () => store(() => JSON.parse(localStorage.getItem('vivian_log') || '[]').filter(e => e.label === 'Make bed').map(e => [e.storageKey, e.ts]))
   const moved = await lines()
   ok('the log has it once, at the time it was ticked', moved.length === 1 && moved[0][0] === '2026-12-16_r-am~ss-bed' && moved[0][1] === loggedAt, JSON.stringify([loggedAt, moved]))
   await undo(page)
-  await subRow(page, 'Make bed').waitFor()
+  await inside('Make bed').waitFor()
   await page.clock.runFor(500)
   const undone = await lines()
-  ok('Undo puts the tick, time and log line back, once', /0:16[\s⋯]*✓/.test(await subRow(page, 'Make bed').innerText()) && undone.length === 1 && undone[0][0] === '2026-12-16_r-am~water/ss-bed' && undone[0][1] === loggedAt
-    && (await saved(page)).steps.join('|') === 'Drink water|Brush teeth', JSON.stringify(undone) + await subRow(page, 'Make bed').innerText())
-  await subRow(page, 'Make bed').getByTestId('nested-step-more').tap()
+  ok('Undo puts the tick, time and log line back, once', /0:16/.test(await inside('Make bed').innerText()) && await isOn(inside('Make bed')) && undone.length === 1 && undone[0][0] === '2026-12-16_r-am~water/ss-bed' && undone[0][1] === loggedAt
+    && (await saved(page)).steps.join('|') === 'Drink water|Brush teeth', JSON.stringify(undone) + await inside('Make bed').innerText())
+  await inside('Make bed').getByTestId('nested-step-more').tap()
   await own(page, 'Today and later days')
   await bed.waitFor()
   await page.clock.runFor(500)
-  await page.getByRole('button', { name:'Exit focus', exact:true }).tap()
-  const bedRow = row.getByTestId('checklist-step').filter({ hasText:'Make bed' })
-  ok('Today shows the same time', /0:16/.test(await bedRow.innerText()), await bedRow.innerText())
+  await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
+  const there = page.getByTestId('focus-step').filter({ hasText:'Make bed' }).filter({ hasNotText:'Drink water' })
+  await there.waitFor()
+  ok('Focus shows it as its own step, ticked, at the same time', /✓ 0:16/.test(await there.innerText()) && await ticked(box(page, 'Make bed')), await there.innerText())
+  await leave(page)
   // Another device moved the shower out, but its nested copy hasn't been cleared here yet.
   await store(() => {
     const k = 'vivian_recurring_meta', m = JSON.parse(localStorage.getItem(k))
@@ -230,36 +215,35 @@ for (const width of [320, 390, 430]) {
   ok('moved on two devices, it is there once', (await saved(page)).steps.filter(t => t === 'Take shower').length === 1, JSON.stringify((await saved(page)).steps))
   await ctx.close()
 }
-{
+if (part(2)) {
   console.log('\n— adding in Focus —')
   const { ctx, page, row } = await open(320)
   await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
   await startFocus(page)
-  ok('one quiet + Add step', await page.getByTestId('focus-steps').getByRole('button', { name:/add/i }).count() === 1)
-  await page.getByTestId('focus-add-step').tap()
+  ok('one quiet + Add subtask', await page.getByTestId('focus-list').getByRole('button', { name:/^\+ Add/ }).allInnerTexts().then(t => t.join() === '+ Add subtask'))
   const panel = page.getByTestId('focus-add')
-  ok('it asks where, naming the step', (await panel.getByRole('button').allInnerTexts()).join('|') === 'After Drink water|Inside Drink water|Cancel')
-  await panel.getByRole('button', { name:'After Drink water', exact:true }).tap()
-  await page.getByTestId('focus-add-name').fill('Open blinds')
-  await panel.getByRole('button', { name:'Add', exact:true }).tap()
-  ok('then which days', await panel.getByText('Add this step to your routine?', { exact:true }).isVisible())
-  ok('and nothing is added yet', (await saved(page)).steps.length === 2)
-  await panel.getByRole('button', { name:'Just today', exact:true }).tap()
-  await page.getByTestId('focus-step').filter({ hasText:'Open blinds' }).waitFor()
-  await page.clock.runFor(500)
-  ok('After puts it after, not inside', (await saved(page)).steps.join('|') === 'Drink water|Open blinds|Brush teeth' && await subRow(page, 'Open blinds').count() === 0)
-  ok('the step you’re on doesn’t change', await page.getByTestId('focus-step').first().getAttribute('data-current') === '1')
-  ok('the note says so', (await page.getByTestId('undo-toast').innerText()).includes('Added Open blinds.'))
-  await undo(page)
-  await page.getByTestId('focus-step').filter({ hasText:'Open blinds' }).waitFor({ state:'detached' })
-  ok('and Undo takes it away', true)
-  const was = await page.getByTestId('focus-current-name').innerText()
   await page.getByTestId('focus-add-step').tap()
-  await panel.getByRole('button', { name:'Inside Drink water', exact:true }).tap()
-  await page.getByTestId('focus-add-name').fill('Take vitamins')
   await panel.getByRole('button', { name:'Add', exact:true }).tap()
-  await panel.getByRole('button', { name:'Today and later days', exact:true }).tap()
-  await subRow(page, 'Take vitamins').waitFor()
+  ok('added with no name: it only closes', await panel.count() === 0 && await page.getByTestId('focus-substep').count() === 2)
+  const was = await page.getByTestId('focus-current-name').innerText(), had = JSON.stringify((await saved(page)).subs)
+  const put = async (when) => {
+    await page.getByTestId('focus-add-step').tap()
+    await page.getByTestId('focus-add-name').fill('Take vitamins')
+    await panel.getByRole('button', { name:'Add', exact:true }).tap()
+    ok('it asks which days', await panel.getByText('Add this step to your routine?', { exact:true }).isVisible())
+    ok('and nothing is added yet', JSON.stringify((await saved(page)).subs) === had)
+    await panel.getByRole('button', { name:when, exact:true }).tap()
+    await subRow(page, 'Take vitamins').waitFor()
+    await page.clock.runFor(500)
+  }
+  await put('Just today')
+  ok('it goes inside the step you’re on', (await saved(page)).steps.join('|') === 'Drink water|Brush teeth' && await page.getByTestId('focus-step').first().getByTestId('focus-substep').count() === 3)
+  ok('the note says so', (await page.getByTestId('undo-toast').innerText()).includes('Added Take vitamins'), await page.getByTestId('undo-toast').innerText())
+  await undo(page)
+  await subRow(page, 'Take vitamins').waitFor({ state:'detached' })
+  await page.clock.runFor(500)
+  ok('and Undo takes it away', JSON.stringify((await saved(page)).subs) === had, JSON.stringify((await saved(page)).subs))
+  await put('Today and later days')
   ok('one added inside doesn’t start by itself', await page.getByTestId('focus-current-name').innerText() === was)
   await page.getByRole('button', { name:'Exit focus', exact:true }).tap()
   ok('leaving Focus asks nothing', await page.getByRole('dialog').count() === 0)
@@ -267,7 +251,7 @@ for (const width of [320, 390, 430]) {
 }
 // A pale task colour and a deep one, with the phone set to light and to dark.
 // Bloom has no dark theme, so the second must look the same as the first.
-for (const [name, color, scheme] of [['pale', '#F6E27A', 'light'], ['deep', '#1E2A44', 'dark'], ['purple', '#8B3FD9', 'dark']]) {
+if (part(3)) for (const [name, color, scheme] of [['pale', '#F6E27A', 'light'], ['deep', '#1E2A44', 'dark'], ['purple', '#8B3FD9', 'dark']]) {
   console.log(`\n— a ${name} task, phone set to ${scheme}, to the end —`)
   const { ctx, page, row } = await open(320)
   await page.emulateMedia({ colorScheme:scheme })
@@ -302,7 +286,7 @@ for (const [name, color, scheme] of [['pale', '#F6E27A', 'light'], ['deep', '#1E
   ok('and back to Today', true)
   await ctx.close()
 }
-{
+if (part(3)) {
   console.log('\n— stopping early —')
   const { ctx, page, row } = await open(320)
   const done = () => page.evaluate(() => JSON.parse(localStorage.getItem('vivian_completions') || '{}'))
@@ -334,26 +318,28 @@ for (const [name, color, scheme] of [['pale', '#F6E27A', 'light'], ['deep', '#1E
   ok('the last one ticked: All done', await page.getByTestId('focus-current-name').innerText() === 'All done' && await page.locator('.fs').getByRole('checkbox', { checked:true }).count() === 4)
   await ctx.close()
 }
-for (const [w, h] of [[320, 420], [390, 460], [430, 480]]) {
+if (part(3)) for (const [w, h] of [[320, 420], [390, 460], [430, 480]]) {
   // As small as the screen gets with a keyboard up.
   console.log(`\n— the Undo note on a short screen, ${w} × ${h} —`)
   const { ctx, page, row } = await open(w)
   await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
   await startFocus(page)
   await page.setViewportSize({ width:w, height:h })
-  await edit(page)
-  await subRow(page, 'Take shower').getByTestId('nested-step-more').tap()
-  await page.getByRole('button', { name:'Remove', exact:true }).tap()
+  const panel = page.getByTestId('focus-add')
+  await page.getByTestId('focus-add-step').tap()
+  await page.getByTestId('focus-add-name').fill('Take vitamins')
+  await panel.getByRole('button', { name:'Add', exact:true }).tap()
+  await panel.getByRole('button', { name:'Just today', exact:true }).tap()
+  await subRow(page, 'Take vitamins').waitFor()
   const clear = () => page.evaluate(() => { const n = document.querySelector('.bloom-undo-toast')?.getBoundingClientRect(); return !!n && n.bottom <= innerHeight })
   ok('it is there, on screen', await clear())
   const reach = async (l) => { return l.evaluate(b => { b.scrollIntoView({ block:'center' }); const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) }) }
-  ok('the last circle and + Add step can still be reached', await reach(box(page, 'Brush teeth')) && await reach(page.getByTestId('focus-add-step')))
+  ok('the last circle and + Add subtask can still be reached', await reach(box(page, 'Brush teeth')) && await reach(page.getByTestId('focus-add-step')))
   await page.getByTestId('focus-add-step').tap()
-  await page.getByRole('button', { name:'After Drink water', exact:true }).tap()
-  ok('so can the name field and its buttons', await clear() && await reach(page.getByTestId('focus-add-name')) && await reach(page.getByTestId('focus-add').getByRole('button', { name:'Cancel', exact:true })))
+  ok('so can the name field and its button', await clear() && await reach(page.getByTestId('focus-add-name')) && await reach(panel.getByRole('button', { name:'Add', exact:true })))
   await ctx.close()
 }
-{
+if (part(4)) {
   console.log('\n— when a step counts down —')
   const { ctx, page, row } = await open(390)
   const clock = async (runs, plans = {}) => {
@@ -383,7 +369,7 @@ for (const [w, h] of [[320, 420], [390, 460], [430, 480]]) {
   ok('minutes you set: always down', down(g), g.join())
   await ctx.close()
 }
-{
+if (part(4)) {
   console.log('\n— moved from Today —')
   const { ctx, page, row } = await open(390)
   await row.getByTestId('checklist-substep').filter({ hasText:'Take shower' }).getByTestId('nested-step-more').tap()
@@ -392,7 +378,28 @@ for (const [w, h] of [[320, 420], [390, 460], [430, 480]]) {
   ok('Today says it moved', (await page.getByTestId('undo-toast').innerText()).includes('Moved Take shower after Drink water.'))
   await ctx.close()
 }
-{
+if (part(2)) {
+  console.log('\n— changed on Today while Focus was timing it —')
+  for (const how of ['moved', 'removed']) {
+    const { ctx, page, row } = await open(390)
+    await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
+    await startFocus(page)
+    await subRow(page, 'Take shower').getByRole('button').first().tap()
+    await page.clock.runFor(20000)
+    await leave(page)
+    const inside = row.getByTestId('checklist-substep').filter({ hasText:'Take shower' })
+    await inside.getByTestId('nested-step-more').tap()
+    if (how === 'moved') await own(page, 'Today and later days'); else await page.getByRole('button', { name:'Remove', exact:true }).tap()
+    await inside.waitFor({ state:'detached' })
+    await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
+    await page.clock.runFor(1000)
+    const name = await page.getByTestId('focus-current-name').innerText(), s = await session(page)
+    if (how === 'moved') ok('moved: its clock carries on where it was', name === 'Take shower' && s.cur === 'ss-shower' && s.acc['ss-shower'] >= 19000 && await subRow(page, 'Take shower').count() === 0, JSON.stringify([name, s]))
+    else ok('removed: the clock goes on to what’s left', name === 'Make bed' && await page.locator('.fs').getByText('Take shower').count() === 0, JSON.stringify([name, s]))
+    await ctx.close()
+  }
+}
+if (part(4)) {
   console.log('\n— ticking twice by accident —')
   const { ctx, page, row } = await open(390)
   await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
@@ -414,17 +421,16 @@ for (const [w, h] of [[320, 420], [390, 460], [430, 480]]) {
   ok('a later tap still unticks it on purpose', !(await isTicked()))
   await ctx.close()
 }
-{
+if (part(4)) {
   console.log('\n— which days —')
   const { ctx, page, row } = await open(390)
-  const steps = async () => (await row.getByTestId('checklist-step').allInnerTexts()).map(x => x.split('\n')[0])
+  const inside = async () => (await row.getByTestId('checklist-substep').allInnerTexts()).map(x => x.split('\n')[0])
   const add = async (name, when) => {
     await page.getByTestId('focus-add-step').tap()
-    await page.getByRole('button', { name:'After Drink water', exact:true }).tap()
-    await page.getByTestId('focus-add-name').fill(name)
+      await page.getByTestId('focus-add-name').fill(name)
     await page.getByTestId('focus-add').getByRole('button', { name:'Add', exact:true }).tap()
     await page.getByRole('button', { name:when, exact:true }).tap()
-    await page.getByTestId('focus-step').filter({ hasText:name }).waitFor()
+    await page.getByTestId('focus-substep').filter({ hasText:name }).waitFor()
   }
   // Tomorrow was edited on its own, so it is a separate copy with its own steps.
   await page.evaluate(() => {
@@ -439,17 +445,19 @@ for (const [w, h] of [[320, 420], [390, 460], [430, 480]]) {
   await add('Open blinds', 'Just today')
   await add('Feed cat', 'Today and later days')
   await page.getByRole('button', { name:'Exit focus', exact:true }).tap()
-  ok('today has both', (await steps()).join('|') === 'Drink water|Feed cat|Open blinds|Brush teeth', JSON.stringify(await steps()))
+  ok('today has both', (await inside()).join('|') === 'Make bed|Take shower|Open blinds|Feed cat', JSON.stringify(await inside()))
   const at = async (d) => { await page.clock.setSystemTime(new Date(2026, 11, d, 8, 10)); await page.reload({ waitUntil:'networkidle' }) }
   await at(15); await row.waitFor()
-  ok('the day before has neither', (await steps()).join('|') === 'Drink water|Brush teeth', JSON.stringify(await steps()))
+  ok('the day before has neither', (await inside()).join('|') === 'Make bed|Take shower', JSON.stringify(await inside()))
   await at(18); await row.waitFor()
-  ok('a later day has only the one for later days', (await steps()).join('|') === 'Drink water|Feed cat|Brush teeth', JSON.stringify(await steps()))
-  const copy = await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_commitment_meta'))['occ-r-am-2026-12-17'].subtasks.map(s => s.text).join('|'))
-  ok('tomorrow keeps its own wording and gets the later-days one', copy === 'Drink cold water|Feed cat|Brush teeth', copy)
+  ok('a later day has only the one for later days', (await inside()).join('|') === 'Make bed|Take shower|Feed cat', JSON.stringify(await inside()))
+  await at(17)
+  const copy = page.locator('[data-task-row="occ-r-am-2026-12-17"]'); await copy.waitFor()
+  const texts = async (id) => (await copy.getByTestId(id).allInnerTexts()).map(x => x.split('\n')[0])
+  ok('tomorrow keeps its own wording and gets the later-days one', (await texts('checklist-step')).join('|') === 'Drink cold water|Brush teeth' && (await texts('checklist-substep')).includes('Feed cat') && !(await texts('checklist-substep')).includes('Open blinds'), JSON.stringify([await texts('checklist-step'), await texts('checklist-substep')]))
   await ctx.close()
 }
-{
+if (part(4)) {
   console.log('\n— its own step, just today —')
   const { ctx, page, row } = await open(390)
   const inside = row.getByTestId('checklist-substep').filter({ hasText:'Take shower' })
@@ -462,7 +470,7 @@ for (const [w, h] of [[320, 420], [390, 460], [430, 480]]) {
   ok('tomorrow it is inside again, and not twice', await top.count() === 0 && await inside.count() === 1)
   await ctx.close()
 }
-{
+if (part(4)) {
   console.log('\n— three things written as one step —')
   const { ctx, page, row } = await open(320)
   const line = (t) => row.getByTestId('checklist-substep').filter({ hasText:t })
@@ -496,7 +504,7 @@ for (const [w, h] of [[320, 420], [390, 460], [430, 480]]) {
   ok('Keep together is not asked again', await offer.count() === 0 && await row.getByTestId('checklist-substep').count() === 1)
   await ctx.close()
 }
-{
+if (part(4)) {
   console.log('\n— the editor —')
   const { ctx, page, row } = await open(390)
   await row.getByText('Morning steps', { exact:true }).first().tap()
