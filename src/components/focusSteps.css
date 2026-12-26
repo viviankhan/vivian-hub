@@ -43,6 +43,7 @@
 .fs-check { width: 44px; height: 44px; margin: -5px; flex-shrink: 0; display: grid; place-items: center; padding: 0; border: 0; background: none; }
 .fs-check > span { box-sizing: border-box; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; border: 2px solid #fff; font-size: 15px; font-weight: 800; line-height: 1; }
 .fs-screen :is(.fs-check[aria-checked="true"], .fs-row[data-now] .fs-check, .fs-step[data-current] > .fs-row .fs-check) > span { background: #fff; color: var(--fb); }
+.fs-check[data-state=missed] > span::after { content: ''; width: 46%; height: 2.5px; border-radius: 2px; background: currentColor; }
 .fs-subs { margin: 9px 0 0 19px; padding-left: 11px; border-left: 1.5px solid rgba(255,255,255,.6); display: grid; gap: 6px; }
 .fs-count { font-size: 11px; font-weight: 700; display: flex; justify-content: space-between; gap: 5px; }
 .fs-subs .fs-row { gap: 0 8px; }

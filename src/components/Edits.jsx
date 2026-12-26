@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Two taps work everywhere',
+    changes: [
+      'Two taps mean “Didn’t get to it” on every circle and box that belongs to a day: in Focus, on days that haven’t come yet, on time blocks and Work, and in a task’s own page opened from anywhere.',
+      'In Focus, a step you mark that way gets the minus and the clock moves on to the next one. Two taps on Mark done there say it about the whole task.',
+      'Do this now skips those steps too.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Undo when you change a task to what its steps take',
     changes: [
       'Tapping “Use 22 min” under “Your steps usually take 22 min” now shows Undo, which puts the old length back. If the task repeats, the message says the change is for every time.',

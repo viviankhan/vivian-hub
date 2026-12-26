@@ -76,7 +76,7 @@ import { useMedNotes } from './MedCare.jsx'
 import Journal from './Journal.jsx'
 import { useLifelogVersion } from './DayNote.jsx'
 import { isMedSync, setDayNote, snapshot as lifelogSnapshot } from '../lib/lifelog.js'
-import { ownDoseSteps } from '../lib/doseRecords.js'
+import { stepMarks } from '../lib/stepMarks.js'
 import { noteKey } from '../lib/lifelogPure.js'
 import { doseAnswer } from '../lib/doseRecords.js'
 import { notDoneState, notDoneLabel, saidNotDone, missedBelow, NOT_DONE_LABEL } from '../lib/notDone.js'
@@ -944,7 +944,7 @@ function OpenEndedTimerLine({ task, onEnd, busy }) {
   )
 }
 
-function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, onPlanMinutes = null, doneStepMs = {}, focusChecklist = [], nowStep = null, subStepsMap = {}, onSubStep = null, asksDays = false, splitOffer = null, onSplit = null, onKeepTogether = null, onAddNested = null, onRemoveNested = null, onRemoveStep = null, onOwnStep = null, onDragTo = null, shownMins = null, sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionMissed = null, companionHeld = null, onMissedCompanion = null, onMissed = null, onMissedStep = null, companionDone = null, task, categories, status, now, held = false, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, bandWindow = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onShiftToNow, onOpen, onFocus, onToggleSub, onEndOpenTimer, openTimerBusy, notDone = null }) {
+function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, onPlanMinutes = null, doneStepMs = {}, focusChecklist = [], nowStep = null, subStepsMap = {}, onSubStep = null, asksDays = false, splitOffer = null, onSplit = null, onKeepTogether = null, onAddNested = null, onRemoveNested = null, onRemoveStep = null, onOwnStep = null, onDragTo = null, shownMins = null, sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionMissed = null, companionHeld = null, onMissedCompanion = null, onMissed = null, marks = null, companionDone = null, task, categories, status, now, held = false, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, bandWindow = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onShiftToNow, onOpen, onFocus, onToggleSub, onEndOpenTimer, openTimerBusy, notDone = null }) {
   // A checklist starts open, one-off or repeating: its boxes are the point.
   const [subOpen, setSubOpen] = useState(() => (task?.subCount || 0) > 0)
   const catFound = (categories || []).find(x => x.id === task.tag)
@@ -960,14 +960,8 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
   // A photo it has for the day comes before one Bloom suggested.
   const shownIcon = shownIconFor(title, task.icon, catIcon, photoOfDay(task, dateKey, lifelogSnapshot().dayNotes))
 
-  // A step's box (lib/notDone.js): its own dash, or the one from the task or
-  // the step it is in. `path` is the step's id, or '<step>/<step inside it>'.
-  const saidStep = (path) => saidNotDone((lifelogSnapshot().dayNotes || {})[noteKey(dateKey, `${task.id}~${path}`)])
-  const ownDose = new Set(isMedSync(task.id) ? ownDoseSteps(task).map(s => s.id) : [])
-  const stepTaps = (step, path, above = notDone === 'marked') => {
-    const said = saidStep(path), held = !said && missedBelow(above, { done: !!step.done, dose: ownDose.has(path) })
-    return { done: !!step.done, missed: said || held, held, name: step.text, onMissed: onMissedStep ? on => onMissedStep(path, step.text, on) : null }
-  }
+  // A step's box (lib/stepMarks.js).
+  const stepTaps = (step, path, up) => ({ done: !!step.done, name: step.text, ...marks?.of(path, !!step.done, up), onMissed: marks ? on => marks.set(path, step.text, on) : null })
   const openTimerPending = !!task.openEndedTimer && task.openEndedTimer.endAt == null
   const isCurrent = status==='current' && !isDone
   const isOverdue = status==='overdue' && !isDone
@@ -1263,7 +1257,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
                     data-testid="checklist-substep" onClick={tapBox}
                     style={{ cursor:'pointer', display:'flex', alignItems:'center', gap:8, textAlign:'left', minHeight:44, padding:'6px 10px', marginLeft:26, borderRadius:12,
                       border:`1px solid ${color}40`, background:'rgba(255,255,255,.62)', color:'var(--text)', fontSize:12.5, opacity:x.done ? .55 : 1 }}>
-                    <StepBox {...stepTaps(x, subKey(nestedId, x.id), !done && !!companionMissed?.(c))} color={c.color || color} size={16} radius={5} mark={9} onDone={next=>onSubStep && onSubStep(nestedId, x.id, next)} /> <span style={{ flex:1, textDecoration:x.done?'line-through':'none' }}>{x.text}</span>
+                    <StepBox {...stepTaps(x, subKey(nestedId, x.id), { above: !done && !!companionMissed?.(c) })} color={c.color || color} size={16} radius={5} mark={9} onDone={next=>onSubStep && onSubStep(nestedId, x.id, next)} /> <span style={{ flex:1, textDecoration:x.done?'line-through':'none' }}>{x.text}</span>
                     {x.done && doneStepMs[subKey(nestedId, x.id)] > 0 && <span data-testid="checklist-elapsed" title="Time recorded in Focus">{fmtLeft(doneStepMs[subKey(nestedId, x.id)])}</span>}
                   </div>)}
                   </Fragment>
@@ -1300,7 +1294,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
                       <div data-testid="checklist-substep" className="step-tap" data-now={subNow ? '1' : undefined} onClick={tapBox}
                         style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:8, marginLeft:26, padding:'6px 10px', borderRadius:12, cursor:'pointer',
                           background:'rgba(255,255,255,.62)', border:`${subNow ? 2 : 1}px solid ${subNow ? color : color + '40'}`, opacity: c.done ? .55 : 1 }}>
-                        <StepBox {...stepTaps(c, subKey(s.id, c.id), notDone === 'marked' || (!s.done && saidStep(s.id)))} color={color} size={16} radius={5} mark={9} onDone={next=>onSubStep && onSubStep(s.id, c.id, next)} />
+                        <StepBox {...stepTaps(c, subKey(s.id, c.id), { stepDone: !!s.done })} color={color} size={16} radius={5} mark={9} onDone={next=>onSubStep && onSubStep(s.id, c.id, next)} />
                         <span style={{ flex:'1 1 72px', minWidth:'min-content', fontSize:12.5, fontWeight: subNow ? 750 : 600, color:'var(--text)', lineHeight:1.3, textDecoration:c.done?'line-through':'none' }}>{c.text}</span>
                         {c.done && doneStepMs[subKey(s.id, c.id)] > 0 && <span data-testid="checklist-elapsed" title="Time recorded in Focus" style={{ fontSize:11, fontWeight:700, color:'var(--muted)', fontVariantNumeric:'tabular-nums' }}>{fmtLeft(doneStepMs[subKey(s.id, c.id)])}</span>}
                         {!c.done && onPlanMinutes && (c.own || !onRemoveNested || plannedMins[subKey(s.id,c.id)] > 0) && <StepMinutes label={c.text} minutes={plannedMins[subKey(s.id,c.id)]} explicit={plannedMins[subKey(s.id,c.id)]} active={subNow} onSave={v=>onPlanMinutes(subKey(s.id,c.id),v)} />}
@@ -2515,7 +2509,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   const saidIt = (task) => saidNotDone(notDoneNote(task))
   // Said of the task, or of the block it is in when nothing was said of the
   // task itself (lib/notDone.js missedBelow).
-  const inMissedBlock = (task) => !!task && task._mins != null && !task.isBlockBand && !task.isBlock && blocks.some(b => b.auto && b.id !== task.id && saidIt(b)
+  const inMissedBlock = (task) => !!task && task._mins != null && !task.isBlockBand && !task.isBlock && blocks.some(b => b.id !== task.id && saidIt(b)
     && (partPositions[task.id] ? partPositions[task.id].host === b.id : task._mins >= b.start && task._mins < b.end))
   const markedNotDone = (task) => saidIt(task) || (inMissedBlock(task)
     && missedBelow(true, { done: hasCompletionRecord(task) && isDoneCheck(task.id, task.isCommitment), dose: isMedSync(task.id) }))
@@ -2565,7 +2559,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   // done. Until you mark it done (or tap Start now on what comes next), the
   // evening after it waits instead of going overdue one item at a time.
   const workRunsOver = (b) => !!b && isToday && isWorkItem({ title: b.label }) && (b.plannedEnd ?? b.end) != null && now >= (b.plannedEnd ?? b.end)
-    && !(hasCompletionRecord(blockAsTask(b)) && isDoneCheck(b.id, b.isCommitment))
+    && !saidIt(b) && !(hasCompletionRecord(blockAsTask(b)) && isDoneCheck(b.id, b.isCommitment))
   const openWorkEnd = () => {
     const over = blocks.filter(workRunsOver)
     return over.length ? Math.min(...over.map(b => b.plannedEnd ?? b.end)) : null
@@ -2774,9 +2768,9 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   const notDoneOf = (task) => notDoneState({
     marked: markedNotDone(task), done: effectiveDone(task), block: !!(task.isBlock || task.isBlockBand || task._placeholder),
     openTimer: !!task.openEndedTimer && task.openEndedTimer.endAt == null,
-    pastDay: isPastDay, today: isToday, dose: doseOf(task),
+    pastDay: isPastDay, dose: doseOf(task),
   })
-  const canMarkNotDone = (task) => !!task && (isToday || isPastDay)
+  const canMarkNotDone = (task) => !!task
     && !(task.isBlock || task.isBlockBand || task._placeholder)
     && !(task.openEndedTimer && task.openEndedTimer.endAt == null)
   // The timeline row behind a task sheet, when the sheet is for this day's
@@ -2784,7 +2778,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   // The row on this day that an open task sheet is for (none for a time block,
   // or a task waiting without a day).
   const sheetRow = (id, date) => date === dateKey ? tasksWithStatus.find(x => x.id === id && !x._slot) || null : null
-  const notDoneRowFor = (id, date) => (date && date !== dateKey) || !(isToday || isPastDay) ? null
+  const notDoneRowFor = (id, date) => (date && date !== dateKey) ? null
     : (tasksWithStatus.find(x => x.id === id && canMarkNotDone(x) && !(x.isCommitment && x.done) && !(tickedByHand(x) && !markedNotDone(x))) || null)
   // Saved in one place for the whole app (App.jsx markNotDone).
   const markNotDone = (task, on = true) => {
@@ -2793,19 +2787,10 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
       mins: task._dur || task.durationMins || null, ticked: hostLogged.has(task.id) || tickedByHand(task) }, on)
   }
 
-  // The same for one step (path: its id, or '<step>/<step inside it>').
-  const markStepNotDone = (task, path, text, on = true) => {
-    if (canMarkNotDone(task)) saveNotDone({ id: `${task.id}~${path}`, date: dateKey, title: text || 'Step', cat: task.tag }, on)
-  }
-  // The steps' dashes for an open task sheet on this day, or none to give.
-  const stepMarksFor = (id, date) => {
-    const row = sheetRow(id, date)
-    if (!canMarkNotDone(row)) return null
-    const above = !effectiveDone(row) && markedNotDone(row), own = new Set(isMedSync(id) ? ownDoseSteps(row).map(s => s.id) : [])
-    const said = (path) => saidIt({ id: `${id}~${path}` })
-    return { set: (path, text, on) => markStepNotDone(row, path, text, on),
-      of: (path, done, stepDone) => { const mine = said(path), held = !mine && missedBelow(above || (path.includes('/') && !stepDone && said(path.split('/')[0])), { done, dose: own.has(path) }); return { missed: mine || held, held } } }
-  }
+  // The same for the steps of a task here (lib/stepMarks.js).
+  const marksOf = (task) => canMarkNotDone(task) ? stepMarks(task, dateKey, { above: !effectiveDone(task) && markedNotDone(task), save: saveNotDone }) : null
+  // …and of an open task sheet, whichever day it is for.
+  const sheetMarks = (task, date) => marksOf(sheetRow(task.id, date)) || stepMarks(task, date, { above: !!isNotDone?.(task.id, date), save: saveNotDone })
 
   function getStatus(task) {
     if (effectiveDone(task)) return 'past'
@@ -3539,6 +3524,21 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   // Is this really inside the task (not just going on at the same time)?
   const heldIn = (task, c) => !!c._during || [outingHost, duringHost, riderHost].some(m => m.get(c.id) === task.id)
   const heldMissed = (task, c) => heldIn(task, c) && missedBelow(markedNotDone(task), { done: effectiveDone(c), dose: isMedSync(c.id) })
+  // Any step Focus or Do this now shows, where its answer is kept: a step of
+  // the task, or a task held inside it (and that one's own steps).
+  const markAt = (task, path, done, stepDone = false) => {
+    const [sid, cid] = String(path).split('/')
+    const x = sid.startsWith('in:') ? insideOf(task).find(y => 'in:' + y.key === sid) : null
+    const own = marksOf(task)
+    if (!x) return own && { ...own.of(path, done, { stepDone }), set: (text, on) => own.set(path, text, on) }
+    if (x.c._placeholder) return null
+    const missed = !x.done && (markedNotDone(x.c) || heldMissed(task, x.c))
+    if (!cid) return { missed, held: !saidIt(x.c), set: (text, on) => markNotDone(x.c, on) }
+    const list = x.subs.some(c => c.id === cid) ? marksOf(x.c) : own, at = list === own ? path : cid
+    return list && { ...list.of(at, done, { above: missed }), set: (text, on) => list.set(at, text, on) }
+  }
+  // Ticked, or said you didn't get to it: not the one to do next.
+  const answered = (task, path, x, stepDone) => !!x.done || !!markAt(task, path, false, stepDone)?.missed
   // Tick or untick one sub-step, in the record its box lives in. Never ticks
   // the step it sits in.
   const setSubStep = (task, stepId, subId, next) => {
@@ -3561,8 +3561,8 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     if (!sess || !sess.cur) return null
     const [sid, cid] = String(sess.cur).split('/')
     const st = stepsOf(task).find(x => x.id === sid)
-    if (!st || st.done) return null
-    const sub = cid ? (subStepsOf(task)[sid] || []).find(c => c.id === cid && !c.done) : null
+    if (!st || answered(task, sid, st)) return null
+    const sub = cid ? (subStepsOf(task)[sid] || []).find(c => c.id === cid && !answered(task, subKey(sid, cid), c)) : null
     return { id: sid, subId: sub ? cid : null, text: sub ? sub.text : st.text, stepText: st.text }
   }
   // Tick one of those steps: the box in that task's checklist, or the task itself.
@@ -3609,7 +3609,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
         key, id: t.id, title: t.title || stripTimePrefix(t.label || ''),
         start: t._mins, dur: runningOpen(t) ? Math.max(1, now - t._mins + 1) : (t._dur || 0), done: settled(t), fixed: isFixed(t),
         color: t.color || (categories || []).find(x => x.id === t.tag)?.color || TAG_COLORS[t.tag] || null,
-        steps: stepsOf(t).map(x => ({ id: x.id, text: x.text, done: !!x.done })),
+        steps: stepsOf(t).map(x => ({ id: x.id, text: x.text, done: answered(t, x.id, x) })),
         along: [],
       }
     })
@@ -3623,7 +3623,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     const f = focusAt(task)
     if (f) return f
     if (!doNow || doNow.mode !== 'do' || !doNow.step || doNow.item.key !== (task._key || task.id)) return null
-    const sub = (subStepsOf(task)[doNow.step.id] || []).find(c => !c.done)
+    const sub = (subStepsOf(task)[doNow.step.id] || []).find(c => !answered(task, subKey(doNow.step.id, c.id), c))
     return { id: doNow.step.id, subId: sub ? sub.id : null, text: sub ? sub.text : doNow.step.text, stepText: doNow.step.text }
   }
   // The task Do this now points to (the one being done, else the next one).
@@ -5958,7 +5958,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
       {/* Imported events for this day, as unscheduled tasks with recommended
           times — tick them off, or add them into your own schedule. */}
       <ImportedCalendarCard rows={importedRows} adoptions={importedAdoptions}
-        isDone={isImportedDone} onToggle={onToggleImported} isMissed={row => !!isNotDone?.(row.key, dateKey)} onMissed={isToday || isPastDay ? missImported : null} onAdopt={onAdoptImported} onOpen={openImported}
+        isDone={isImportedDone} onToggle={onToggleImported} isMissed={row => !!isNotDone?.(row.key, dateKey)} onMissed={missImported} onAdopt={onAdoptImported} onOpen={openImported}
         dayLabel={isToday ? 'today' : new Date(dateKey+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})} />
 
       <BandActionsHost />
@@ -5975,7 +5975,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
           <AnytimeCard dateKey={dateKey} componentTargets={componentTargets} chooseComponent={chooseComponent} tasks={anytimeTasks} categories={categories}
             isDoneOf={effectiveDone}
             onToggle={(t, next)=>syncToggle(t.id,t.label,t.tag,t.isCommitment?null:dateKey, next)}
-            isMissed={markedNotDone} onMissed={isToday || isPastDay ? markNotDone : null}
+            isMissed={markedNotDone} onMissed={markNotDone}
             onOpen={openTask} spotlight={spotlight}
             onTomorrow={isToday && updateCommitment ? moveToTomorrow : null} />
         </div>
@@ -6129,8 +6129,8 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
             onAdd={b ? ()=>addInBlock(b, seg.start) : undefined}
             onCollapse={controls ? ()=>toggleBlockCollapsed(s.bid, !!seg.collapsed) : undefined}
             nowAt={seg.collapsed && wantNow && now > seg.start && now < seg.end ? now : null}
-            missed={!!b?.auto && !autoBlockDone(b) && markedNotDone(blockAsTask(b))}
-            onMissed={b?.auto && (isToday || isPastDay) ? on=>saveNotDone({ id:b.id, once:b.isCommitment, date:dateKey, title:b.label, cat:b.cat, mins:b.end - b.start, ticked:tickedByHand(blockAsTask(b)) }, on) : null}
+            missed={!!b && !autoBlockDone(b) && saidIt(b)}
+            onMissed={b ? on=>saveNotDone({ id:b.id, once:b.isCommitment, date:dateKey, title:b.label, cat:b.cat, mins:b.end - b.start, ticked:tickedByHand(blockAsTask(b)) }, on) : null}
             onToggle={b?.auto ? ()=>toggleAutoBlock(b) : (b && isWorkItem({ title: b.label }) && isToday ? ()=>finishWork(b) : null)} checked={b?.auto ? autoBlockDone(b) : (b && isWorkItem({ title: b.label }) ? (hasCompletionRecord(blockAsTask(b)) && isDoneCheck(b.id, b.isCommitment)) : false)} />
           // Gap before this segment — only for a block's true top (roundTop),
           // since head→task→tail within one block are contiguous by construction.
@@ -6228,7 +6228,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
                     outerTints={outerTintsOf(historyBand)}
                     tintOpacity={historyBand ? filmOpacity(task._mins, tEnd, historyBand) : .5}
                     shownMins={slotBeforeOverlap(task,i)} underLayer={underLayerAt(task,i)}
-                    isDone dateKey={dateKey} onMissed={canMarkNotDone(task) ? on => markNotDone(task, on) : null} onMissedStep={canMarkNotDone(task) ? (path, text, on) => markStepNotDone(task, path, text, on) : null}
+                    isDone dateKey={dateKey} onMissed={canMarkNotDone(task) ? on => markNotDone(task, on) : null} marks={marksOf(task)}
                     onToggle={next=>syncToggle(task.id,task.label,task.tag,task.isCommitment?null:dateKey, typeof next === 'boolean' ? next : !effectiveDone(task))}
                     onOpen={()=>openTask(task)}
                     onShiftToNow={()=>handleShiftToNow(task)} onFocus={()=>openFocus(task)}
@@ -6322,7 +6322,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
                   companions={companionsOf.get(task.id) || []}
                   onOpenCompanion={(c, openTime) => openTask(c._placeholder ? task : c, openTime)}
                   onToggleCompanion={(c, next) => syncToggle(c.id, c.label, c.tag, c.isCommitment ? null : dateKey, next)}
-                  companionMissed={(c) => markedNotDone(c) || heldMissed(task, c)} companionHeld={(c) => !saidIt(c)} onMissedCompanion={isToday || isPastDay ? markNotDone : null}
+                  companionMissed={(c) => markedNotDone(c) || heldMissed(task, c)} companionHeld={(c) => !saidIt(c)} onMissedCompanion={markNotDone}
                   companionDone={(c) => { if (c._placeholder) return effectiveDone(task); if (effectiveDone(c)) return true; const hid = outingHost.get(c.id) || duringHost.get(c.id) || riderHost.get(c.id); const host = hid === task.id ? task : (companionsOf.get(task.id) || []).find(x => x.id === hid); return !!host && !host._placeholder && effectiveDone(host) }}
                   look={task._mins != null ? taskLook({ startMs: dayStartMs + task._mins * 60000, endMs: dayStartMs + (task._mins + (task._dur || 0)) * 60000 }, wlCheckins) : null}
                   layers={null}
@@ -6343,7 +6343,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
                   onBandCollapse={(inBlockId && isFirstInBand && !joinHead) ? () => toggleBlockCollapsed(inBlockId, false) : null}
                   prevColor={colorOf(prev)} nextColor={colorOf(next)}
                   isDone={task._status==='past'}
-                  notDone={notDoneOf(task)} held={!saidIt(task)} onMissed={canMarkNotDone(task) ? on => markNotDone(task, on) : null} onMissedStep={canMarkNotDone(task) ? (path, text, on) => markStepNotDone(task, path, text, on) : null}
+                  notDone={notDoneOf(task)} held={!saidIt(task)} onMissed={canMarkNotDone(task) ? on => markNotDone(task, on) : null} marks={marksOf(task)}
                   elapsed={isToday && task._mins!==null && task._mins<=now}
                   dateKey={dateKey}
                   pauseData={focusPauses[`${dateKey}:${task.id}`] || null}
@@ -6452,7 +6452,8 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
         runs={stepTimes.runs}
         plannedMins={plannedMinutesFor(focusLive || focusTask)}
         recordedMsByStep={doneStepMsFor(focusLive || focusTask)}
-        taskKey={focusTask.id}
+        taskKey={focusTask.id} markAt={(path, done, stepDone)=>markAt(focusLive || focusTask, path, done, stepDone)}
+        onMissed={canMarkNotDone(focusLive || focusTask) ? ()=>{ markNotDone(focusLive || focusTask); closeFocus(focusTask) } : null}
         sessionKey={pauseKeyFor(focusTask)}
         onStepDone={(sid)=>{ const t = focusLive || focusTask; if (String(sid).startsWith('in:')) { tickInside(t, sid); return } const sub = (t.subtasks||[]).find(x=>x.id===sid); if (sub && !sub.done) toggleSubtask(t, sid) }}
         onStepUndo={(sid)=>{ const t = focusLive || focusTask; if (String(sid).startsWith('in:')) { untickInside(t, sid); return } const sub = (t.subtasks||[]).find(x=>x.id===sid); if (sub && sub.done) toggleSubtask(t, sid) }}
@@ -6542,7 +6543,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
         onMarkDone={!editing.date && !editing.done ? (() => inboxActions().done?.(editing)) : null}
         onFocus={focusableNow(editing.id) ? ()=>setFocusNext(editing.id) : null}
         onNotDone={notDoneRowFor(editing.id, editing.date) ? (()=>{ const r = notDoneRowFor(editing.id, editing.date); markNotDone(r, !saidIt(r)) }) : null}
-        notDoneOn={saidIt(notDoneRowFor(editing.id, editing.date))} stepMarks={stepMarksFor(editing.id, editing.date)}
+        notDoneOn={saidIt(notDoneRowFor(editing.id, editing.date))} stepMarks={sheetMarks(editing, editing.date)}
         onClose={()=>{ if (componentPending.current) return; endComponentPick(); setEditing(null);setEditTimeOpen(false) }} title="Edit task"/>}
       {editingRec&&<AddItemModal key={editingRec.id + ':' + editingRecDate} existingRecurring={editingRec} openTime={editTimeOpen} hidden={!!componentMode} components={routineComponents} protectLayout={!!savedHosts[editingRec.id] || !!containerRecipes?.[editingRec.id]} saveBusy={componentSaving}
         nestedSteps={editorNested(editingRec,editingRecDate || dateKey)}
@@ -6551,7 +6552,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
         onSaveNested={draft=>saveEditorNested(editingRec,editingRecDate || dateKey,draft)} categories={categories} routines={routines} clashCheck={clashNoteFor}
         onSaveToSaved={addTaskTemplate ? (r=>saveTaskToSaved(taskTemplates, addTaskTemplate, r)) : null}
         onNotDone={notDoneRowFor(editingRec.id, editingRecDate || dateKey) ? (()=>{ const r = notDoneRowFor(editingRec.id, editingRecDate || dateKey); markNotDone(r, !saidIt(r)) }) : null}
-        notDoneOn={saidIt(notDoneRowFor(editingRec.id, editingRecDate || dateKey))} stepMarks={stepMarksFor(editingRec.id, editingRecDate || dateKey)}
+        notDoneOn={saidIt(notDoneRowFor(editingRec.id, editingRecDate || dateKey))} stepMarks={sheetMarks(editingRec, editingRecDate || dateKey)}
         onDeleteWhy={sheetRow(editingRec.id, editingRecDate || dateKey) ? (reason => handleDelete(sheetRow(editingRec.id, editingRecDate || dateKey), reason)) : null}
         occurrenceDate={editingRecDate}
         onSaveOccurrence={async (origDate, occ, reminderMins, { labelGuessed } = {})=>{
