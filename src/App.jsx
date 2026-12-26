@@ -1337,12 +1337,12 @@ export default function App() {
         ...recurringOccurrencesForDate(recurringTasksEnriched,date,scheduleExceptions).map(o =>
           wired({ ...o, recurring:true, time:o._time, durationMins:o._dur, startedAt:occStartedAll[occKey(o.id,date)], endedAt:occEndedAll[occKey(o.id,date)] })),
       ]
-      const projected = resolveContainerDay(containerParts,date,{ rows, events:[...events,...externalSpans],
+      const projected = resolveContainerDay(containerParts,date,{ rows,
         moves:readDay('vivian_timeshift_' + date, {}), removed:readDay('vivian_deleted_' + date, []) })
       cache.set(date,projected)
       return projected
     }
-  }, [containerParts, commitments, commitmentMeta, recurringTasksEnriched, scheduleExceptions, completions, events, externalSpans, placeByOcc, occStartedAll, occEndedAll, dayEditsVer])
+  }, [containerParts, commitments, commitmentMeta, recurringTasksEnriched, scheduleExceptions, completions, placeByOcc, occStartedAll, occEndedAll, dayEditsVer])
   // Parts inside blocks (lib/blockParts.js) for the next week, as Today lays
   // them out: each part's time from its block's start (moved for the day, if
   // it was), and the tasks they were made from, which Today hides on those
@@ -2530,9 +2530,9 @@ export default function App() {
       if (recipePending.current.has(tag) || recipeTried.current.get(tag) === epoch) continue
       const occ = occs.find(o => o.id === hostId)
       if (!occ || !occ.block || removed.includes(hostId)) continue
-      const plan = recipeFill({ uid, date, hostId, recipe, hostStart: day.hostStarts?.[hostId],
+      const plan = recipeFill({ uid, date, hostId, recipe, hostStart: day.hostStarts?.[hostId], hostLen: occ._dur || 0,
         dayEntry: containerPartRows[key]?.value?.blocks?.[hostId], existing,
-        repeats: new Map(occs.filter(o => !o.block && !removed.includes(o.id)).map(o => [o.id, { id: o.id, time: ownTime(o.id, o._time, readShifts(date)), durationMins: o._dur, done: completions[`${date}_${o.id}`] === true }])) })
+        repeats: new Map(occs.filter(o => !o.block && !removed.includes(o.id)).map(o => [o.id, { id: o.id, time: ownTime(o.id, o._time, readShifts(date)), durationMins: o._dur, fixed: isFixed(o), done: completions[`${date}_${o.id}`] === true }])) })
       if (!plan) continue
       recipeTried.current.set(tag, epoch)
       recipePending.current.add(tag)
@@ -3631,7 +3631,7 @@ export default function App() {
   const bigDays = useMemo(() => eventsFor(commitments, externalSpans), [commitments, externalSpans])
   const repeats = useMemo(() => recurringTaskRows.map(r => String(r?.label || '').replace(/^\d\d?:\d\d\s*—\s*/, '')), [recurringTaskRows])
   const missWhy = useMissWhy({ on: mindWatch.askMissed !== false, planOf: scheduledOn, stops: placeStops, sessions: appUse, texts: doseTexts, checkins: wlCheckins, episodes: wlEpisodes, effects: wlEffects, now: medNow, pushUndo })
-  const howItWent = useFollowUp({ repeats, planOf: (d) => scheduledOn(d).filter(t => Number.isFinite(t.startMs)).map(t => ({ s: t.startMs, e: t.endMs, done: t.done, block: t.block })), events: bigDays, checkins: wlCheckins, persistCheckins: persistWlCheckins, feels: mindWatch.songFeels, rateSong: mindWatch.rateSong, quiet: !!missWhy.line || missWhy.askedToday, episodes: wlEpisodes, now: medNow, pushUndo })
+  const howItWent = useFollowUp({ repeats, planOf: (d) => scheduledOn(d).filter(t => Number.isFinite(t.startMs)).map(t => ({ s: t.startMs, e: t.endMs, done: t.done, block: t.block })), events: bigDays, checkins: wlCheckins, feels: mindWatch.songFeels, quiet: !!missWhy.line || missWhy.askedToday, episodes: wlEpisodes, now: medNow, pushUndo })
   const quietOffers = [...(mindWatch.offers || []).filter(o => !(missWhy.quietMood && o.kind === 'mood')),
     didYouDoOffer(pendingAsks, { onYes: didDo, onDidnt: didntDo, onNo: didNotDo }),
     inboxOffer(inbox.items, { onToday: inboxToday, onDone: inboxDone, onRemove: inboxRemove })].filter(Boolean)
@@ -3879,7 +3879,7 @@ export default function App() {
       <main className="content">
         <MedDue nick={mindWatch.daybreak?.you?.nick} movedTo={medMovedTo} onPutBack={putMedBack} pending={pendingMeds} isTaken={d => completions[`${d.date}_${d.id}`] === true} onTime={timeDose} onAnswer={answerMedCheck} texts={doseTexts} />
         {momentEdit && <MomentDetails key={momentEdit.checkinId} {...mindWatch.checkInProps} checkinId={momentEdit.checkinId} checkins={wlCheckins} episodes={wlEpisodes}
-          onSave={saveMomentDetails} onClose={() => setMomentEdit(null)} />}
+          title={momentEdit.title} sub={momentEdit.sub} pics={momentEdit.pics} onSave={(next) => { saveMomentDetails(next); momentEdit.onSaved?.() }} onClose={() => setMomentEdit(null)} />}
         <MedSkipSheet texts={doseTexts} onAnswer={answerMedCheck} />
         <SongPrefs.Provider value={mindWatch.songPrefs || null}>
         {tab==='today' && <ScreenGuard name="today"><Today       {...sharedProps} campfire={mindWatch.campfire} nameAsk={mindWatch.nameAsk} blobAsk={blobAsk} weatherChip={mindWatch.weatherChip} offers={quietOffers} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment} usualLeaveMins={usualLeave} scheduledOn={scheduledOn} onLogFood={mindWatch.openFood} foods={mindWatch.foods} onOpenMeal={mindWatch.openMeal}

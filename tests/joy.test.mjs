@@ -1,5 +1,5 @@
 // The small good things the blob asks about (src/lib/joy.js).
-import { gladIn, joyful, nextJoy, pictureLike } from '../src/lib/joy.js'
+import { subjectOf, gladIn, joyful, nextJoy, pictureLike } from '../src/lib/joy.js'
 let bad = 0, n = 0; const ok = (name, c, got) => { n++; if (!c) { bad++; console.log('  FAIL', name, got ?? '') } }
 const at = (d, h = 12) => new Date(2026, 11, d, h).getTime(), iso = (d, h) => new Date(at(d, h)).toISOString()
 for (const t of ['The sky was so pretty', 'I love my cat', 'Lunch with Mara was fun', 'Pretty lights downtown', 'My painting is beautiful', 'laughed so hard 😂', 'Best night 💕']) ok(`glad: ${t}`, gladIn(t), t)
@@ -21,6 +21,11 @@ ok('it stays up for its hour', ask({ asked: { 'joy:journal:j': { at: at(15, 12) 
 const other = (d, x = {}) => ({ [`joy:journal:o${d}`]: { at: at(d), ...x } })
 ok('one question a day', !ask({ asked: { 'went:x': { at: at(15, 9) } } }))
 ok('every other day, further apart when left alone', !ask({ asked: other(14) }) && !ask({ asked: other(13) }) && ask({ asked: other(13, { answered: at(13) }) }) && ask({ asked: other(11) }) && !ask({ asked: { ...other(11), ...other(8), ...other(5) } }))
+for (const [t, w] of [['Dinner with Mara was so fun', 'Mara'], ['The snow on the trees was beautiful', 'snow'], ['I love my cat', 'your cat'], ['The sky was so pretty', 'the sky'], ['Gorgeous sunset', 'sunsets'], ['This made my day', ''], ['So happy', '']]) ok(`about: ${t}`, subjectOf(t) === w, subjectOf(t))
+{ const two = { journal: [{ id: 'a', at: iso(14), text: 'I love my cat' }, { id: 'b', at: iso(13), text: 'The snow was beautiful' }, { id: 'c', at: iso(5), text: 'I love snow' }] }
+  ok('what keeps coming up is asked first', ask(two)?.id === 'b' && ask(two).seen.n === 2)
+  ok('answered about it, it moves on', ask({ ...two, asked: { 'joy:journal:z': { at: at(10), answered: at(10), about: 'snow' } } })?.id === 'a')
+  ok('a place closed twice is left alone', !ask({ ...two, asked: { 'joy:journal:y': { at: at(1), closed: at(1) }, 'joy:journal:z': { at: at(2), closed: at(2) } } })) }
 const px = (f) => Uint8ClampedArray.from({ length: 48 * 48 * 4 }, (_, i) => f(i >> 2)[i % 4])
 ok('a photo looks like a picture, a page doesn’t', pictureLike(px(i => [200 - i % 90, 90 + (i >> 6) * 3, 60 + i % 50, 255])) && !pictureLike(px(i => i % 7 ? [250, 250, 250, 255] : [20, 20, 20, 255])))
 console.log(`${n - bad} passed, ${bad} failed`); process.exit(bad ? 1 : 0)

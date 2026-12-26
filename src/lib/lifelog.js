@@ -118,10 +118,6 @@ export async function addJournalEntry({ text = '', photos = [], mood = null } = 
   await save('journal', [entry, ...all])
   return entry
 }
-export async function addToJournalEntry(id, text) {
-  const all = await load('journal')
-  await save('journal', all.map(j => j.id === id ? { ...j, text: [j.text, text].filter(Boolean).join('\n') } : j))
-}
 export async function deleteJournalEntry(id) {
   const all = await load('journal')
   await save('journal', all.filter(j => j.id !== id))

@@ -104,6 +104,8 @@ things to settle about the day.
 What it asks about (2026-12-26): not what she does regularly ("nothing unique or impactful"), but "ordinary things that inspire joy. Like a positive journal
 thought or a picture of something pretty or a positive sticky note anything like that across all instances of bloom". That is `src/lib/joy.js`. A new place she
 can write or keep a photo goes in `joyful` there.
+Of "How was this?": "dumb. Bloom is supposed to be growing and learning about you. It should be a question mark with the normal menu". So every question's thought is
+just "?", it opens the normal menu, and it asks about the thing itself, from what Bloom knows ("What is it about snow?"), never a line that fits anything.
 
 ## Components in a block
 
@@ -114,6 +116,9 @@ components as the icon of those tasks in little circles that I can move up and d
 
 Repeating tasks can be picked too, as themselves and never copied. Claude had left them out; Vivian (2026-12-26): "THATS INTUITIVELY THE MOST COMMON TASK THAT WOULD GET A
 BLOCK". And of how the pick looked: "NOT IN THEME", then "THE COLOR SHOULD BE THE SAME AS THE" task "AND PUSLE ONLY ON THE ICON". So only the icon pulses, in its task's own color.
+
+Then (2026-12-26), after Claude listed what still couldn't be picked: "Stop making there exceptions to the goddamn rule". So any task goes in any block, and a pick is
+never turned down. Don't add a filter back. A fixed task goes in at its time; only what already happened isn't moved (`recordedPart` in `src/lib/containerParts.js`).
 
 ## The circle on a task
 

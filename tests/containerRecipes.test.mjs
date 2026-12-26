@@ -52,10 +52,10 @@ const rows = [
 const day = resolveContainerDay(layouts, '2026-12-18', { rows })
 assert.deepEqual(Object.keys(day.hosts), ['r-morning'])
 assert.equal(day.where[fill.adds[1].id].start, 480)
-// A fixed meeting in the way switches the order off for that day rather than moving the meeting.
+// A fixed meeting in the way doesn't undo the block, and isn't moved.
 const clash = resolveContainerDay(layouts, '2026-12-18', { rows:[...rows, { id:'m', time:'08:00', durationMins:30, fixed:true }] })
-assert.deepEqual(Object.keys(clash.hosts), [])
-assert.ok(clash.inactive['r-morning'])
+assert.deepEqual(Object.keys(clash.hosts), ['r-morning'])
+assert.equal(clash.where.m, undefined)
 
 console.log('containerRecipes: all checks pass')
 // A repeating task in a repeating block: it is there as itself, never copied,

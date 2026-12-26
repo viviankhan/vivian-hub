@@ -24,10 +24,26 @@ const EDIT_LOG = [
   {
     date: '2026-12-26',
     summary: 'The blob asks about the little good things',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    summary: 'Any task can go in any block',
     changes: [
-      'Something happy in your journal, on a sticky note, in a mood check-in or in a task’s note, a photo you kept, or a song you gave 5 stars: the blob may ask about it a few hours to ten days later, with your words or picture right there.',
-      'What you say is kept with that thing. It asks about each one once, at most every other day, and less often if you leave them alone.',
-      'It leaves out anything with a hard word or a low mood in it, to-dos, and photos that look like a page or a screenshot, and it waits if you’ve been low in the last few hours.',
+      'Every task on your day can be picked as a component: Clock In, long ones, ones with a person or a place, ones with no time, ones whose time went by, even one that’s in another block.',
+      'Any block can hold them, Work and a block you already started included.',
+      'A fixed-time task goes in at its own time and the others go around it. Something you already did stays when it happened.',
+      'Bloom doesn’t say there’s not enough room anymore. The block gets longer if it has to.',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    summary: 'The blob gets curious about what you love',
+    changes: [
+      'When the blob has a question it’s a small ? next to it. Tap it and your normal menu opens.',
+      'It asks what it is about something that made you happy, like snow, someone you were with, your cat or a song you gave 5 stars. That comes from your journal, sticky notes, mood check-ins, task notes and photos, and your words or picture are right there.',
+      'What keeps coming up is asked about first. Once you’ve answered about something, it doesn’t ask about that again, and a place you close twice without answering is left alone.',
+      'It asks at most every other day, and less often if you leave it alone. It skips to-dos, anything with a hard word or a low mood in it, and photos that look like a page or a screenshot.',
       'Bloom can’t see what’s in a photo. It only tells a colorful picture from a page, and that happens on your phone.',
     ],
   },
@@ -159,7 +175,7 @@ const EDIT_LOG = [
     date: '2026-12-26',
     summary: 'The blob asks how things went',
     changes: [
-      '“How did it go?” comes from the blob now, not a card at the top of Today. A small thought shows next to it. Tap it and you get the same clouds as when you log your mood.',
+      '“How did it go?” comes from the blob now, not a card at the top of Today. Tap the small ? next to it and you get the same clouds as when you log your mood.',
       '“What got in the way?” and “Want to vent?” come from the blob the same way.',
       'Tap outside to leave a question for later. Tap × and Bloom won’t ask that one again. After you close “How did it go?”, it won’t ask about anything else that day either.',
       'The blob’s thoughts, and the cards above your timeline, use your theme’s colors instead of plain white.',

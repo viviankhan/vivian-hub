@@ -735,10 +735,10 @@ export default function DayRail({
   useEffect(() => { if (wantsAsk) blobAsk.onSeen() }, [wantsAsk, blobAsk?.key])   // eslint-disable-line react-hooks/exhaustive-deps
   const hush = () => setHeard(null), said = blobAsk?.key === heard?.key ? blobAsk : heard
   // It's a mood about that thing, and that thing's own note.
-  const logAsked = ({ mood: m }) => {
-    const { note, ...mood } = m, saved = said.onSave({ text: String(note || '').trim(), mood: m.mood })
-    const next = checkInRecords({ mood: said.keepNote ? m : mood, checkins, episodes, game, savePhotos, aboutAt: said.at, via: 'event', about: said.title, eventKey: said.key })
-    persistCheckins?.(next.checkins); if (next.game) persistGame?.(next.game)
+  const logAsked = ({ mood: m, conditions = [] }) => {
+    const { note, ...bare } = m || {}, mood = m && (said.keepNote ? m : bare), saved = said.onSave({ text: String(note || '').trim(), mood: m?.mood })
+    const next = checkInRecords({ mood, conditions, checkins, episodes, game, savePhotos, aboutAt: said.at, via: 'event', about: said.title, eventKey: said.key })
+    if (next.checkins) persistCheckins?.(next.checkins); if (next.episodes) persistEpisodes?.(next.episodes); if (next.game) persistGame?.(next.game)
     hush(); momentLogged?.({ checkins, episodes, game }, next, () => saved.then(undo => undo?.()))
   }
   const bang = isToday && !!bedtime?.due && !menu && !sheet && !moodDetail
@@ -884,7 +884,7 @@ export default function DayRail({
           <button type="button" className="rail-bang" data-testid="rail-name" aria-label="Bloom wants to know what to call you." onClick={() => nameAsk.start()}><span className="rail-zzz" aria-hidden="true">Your name?</span></button>
         )}
         {wantsAsk && (
-          <button type="button" className="rail-bang" data-testid="rail-ask" aria-label={blobAsk.say} onClick={() => setHeard(blobAsk)}><span className="rail-zzz" aria-hidden="true">{blobAsk.think}</span></button>
+          <button type="button" className="rail-bang" data-testid="rail-ask" aria-label={blobAsk.say} onClick={() => (blobAsk.checkinId && onEditMoment ? onEditMoment({ checkinId: blobAsk.checkinId, title: blobAsk.say, sub: blobAsk.sub, pics: blobAsk.photos, onSaved: blobAsk.onDone }) : setHeard(blobAsk))}><span className="rail-zzz" aria-hidden="true">{blobAsk.think}</span></button>
         )}
         {bang && (
           <button type="button" className="rail-bang" data-testid="rail-bang" aria-label="Bloom wants to go to sleep. Start goodnight." onClick={() => bedtime.start()}><span className="rail-zzz" aria-hidden="true">Z<small>z</small><small>z</small></span></button>
@@ -911,7 +911,7 @@ export default function DayRail({
 
       {heard && <div className="rail-overlay" data-testid="blob-ask"><div className="rail-film" data-testid="ask-film" onClick={hush} />
         {heard.clouds
-          ? <MomentSheet key={heard.key} title={heard.say} sub={heard.sub} pics={heard.photos} onClose={() => { said.onClose(); hush() }} onLog={logAsked} moodOnly timed={false} isToday saveLabel="Save"
+          ? <MomentSheet key={heard.key} title={heard.say} sub={heard.sub} pics={heard.photos} onClose={() => { said.onClose(); hush() }} onLog={logAsked} moodOnly={!heard.full} retrospective={!!heard.full} begin={heard.begin} timed={false} isToday saveLabel="Save"
               emotions={emotionOptions} onAddEmotion={addEmotion} onDeleteEmotion={deleteEmotion} effects={effectList} episodes={episodes} byId={byId} />
           : <WordsSheet key={heard.key} ask={heard} onClose={() => { said.onClose(); hush() }} onSave={(v) => { said.onSave(v); hush() }} />}</div>}
 
@@ -1116,13 +1116,13 @@ function WordsSheet({ ask, onSave, onClose }) {
 
 export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options = [], onAddEmotion, onDeleteEmotion,
   effects = [], episodes = [], byId, onEndEffect, onAddEffect, onDeleteEffect, inSheet = false,
-  initialStart = '', initialEnd = '', draft: controlledDraft, onDraftChange, retrospective = false, fromGap = false, moodOnly = false, onClose, saveLabel = '', title: asked = '', sub = '', pics = [] }) {
+  initialStart = '', initialEnd = '', draft: controlledDraft, onDraftChange, retrospective = false, fromGap = false, moodOnly = false, onClose, saveLabel = '', title: asked = '', sub = '', pics = [], begin = null }) {
   const sheetRef = useRef(null)
   const aboveKeys = useAboveKeyboard(sheetRef)
   useEffect(() => { if (!inSheet) sheetRef.current?.focus({ preventScroll: true }) }, [inSheet])
   const [start, setStart] = useState(() => initialStart || nowHHMM())
   const [end, setEnd] = useState(initialEnd || '')
-  const [localDraft, setLocalDraft] = useState(emptyMoment)
+  const [localDraft, setLocalDraft] = useState(() => ({ ...emptyMoment, ...begin }))
   const [noting, setNoting] = useState(!!controlledDraft?.note || fromGap)
   const values = controlledDraft ?? localDraft
   const change = (patch) => (onDraftChange ?? setLocalDraft)(prev => ({ ...prev, ...patch }))
@@ -1233,7 +1233,7 @@ export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options 
           {!noting
             ? <button className="rail-addnote" data-testid="mood-why" onClick={() => setNoting(true)}>＋ Why? (optional)</button>
             : <>
-                <textarea className="rail-note" autoFocus={!fromGap} placeholder={fromGap ? "What were you doing? (optional)" : "What's behind this feeling? (only if you want to)"} value={note} onChange={e => change({ note: e.target.value })} rows={2} />
+                <textarea className="rail-note" autoFocus={!fromGap && !(asked && controlledDraft)} placeholder={fromGap ? "What were you doing? (optional)" : "What's behind this feeling? (only if you want to)"} value={note} onChange={e => change({ note: e.target.value })} rows={2} />
                 <PhotoPicker photos={photos} onChange={photos => change({ photos })} label="Add a photo" />
               </>}
         </>

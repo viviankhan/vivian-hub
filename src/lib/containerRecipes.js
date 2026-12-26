@@ -7,7 +7,7 @@
 // Today, Calendar and reminders all read the same thing they read for a day
 // you arranged by hand. A day you already arranged, or cleared, keeps what you
 // did; the recipe only fills a day that has nothing saved for that block.
-import { packContainer } from './containerParts.js'
+import { packRunning, partLen } from './containerParts.js'
 
 export const RECIPE_KEY = 'container-recipes:v1'
 
@@ -81,13 +81,20 @@ export function recipeCommitment(uid, date, part) {
   }
 }
 
+// One with a fixed time keeps it.
+const fixedAt = (o, from) => {
+  if (!o.fixed || !o.time) return {}
+  const [h, m] = o.time.split(':').map(Number)
+  return h * 60 + m >= from ? { at: h * 60 + m, fixed: true } : {}
+}
+
 // What to do for one repeating block on one day. Returns null when there is
 // nothing to fill: no recipe yet, the block isn't on that day, or that day
 // already has a layout for the block (one you made, or one you cleared).
 //   hostStart   the block's start that day, in minutes (with any shift for the day)
 //   dayEntry    containerPartRows[key].value.blocks[hostId], if any
 //   existing    that day's tasks, by id
-export function recipeFill({ uid, date, hostId, recipe, hostStart, dayEntry, existing = new Map(), repeats = new Map() }) {
+export function recipeFill({ uid, date, hostId, recipe, hostStart, hostLen = 0, dayEntry, existing = new Map(), repeats = new Map() }) {
   if (!recipe?.parts?.length || !DATE.test(date || '') || !DATE.test(recipe.from || '')) return null
   if (date < recipe.from) return null
   if (dayEntry) return null
@@ -99,7 +106,7 @@ export function recipeFill({ uid, date, hostId, recipe, hostStart, dayEntry, exi
       const o = repeats.get(part.key.slice(REC.length))
       if (!o) continue                 // not on this day
       if (o.done) return null          // you've taken this day in hand
-      rows.push({ id: o.id, dur: Number(o.durationMins), baseTime: o.time ? o.time.slice(0, 5) : null, title: part.text })
+      rows.push({ id: o.id, dur: partLen(o), baseTime: o.time ? o.time.slice(0, 5) : null, title: part.text, ...fixedAt(o, hostStart) })
       continue
     }
     const c = recipeCommitment(uid, date, part)
@@ -113,7 +120,8 @@ export function recipeFill({ uid, date, hostId, recipe, hostStart, dayEntry, exi
   if (!rows.length) return null
   // Recorded and fixed times are checked when the day is read, the same as
   // for a layout you saved by hand, so nothing else is passed in here.
-  const { error, layout } = packContainer(hostStart, rows, [], 0)
+  const { error, layout } = packRunning(hostStart, rows, [])
   if (error) return null
-  return { adds, layout: { ...layout, auto: true } }
+  delete layout.until
+  return { adds, layout: { ...layout, auto: true, ...(hostLen > 0 ? { until: hostStart + hostLen } : {}) } }
 }
