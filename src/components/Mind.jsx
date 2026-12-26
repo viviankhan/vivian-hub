@@ -32,7 +32,7 @@ import { WeatherPic } from './WeatherPics.jsx'
 import { aheadFor, dayBeads, dayPictures, firstTomorrow, outfitClues, outfitUnused, partsOf, togglePart } from '../lib/daybreak.js'
 import { dayHours, dayWeather, dayWords, degrees, nowWeather, usesF, weatherSpot } from '../lib/weather.js'
 import { givenSpot, keepWeather, useWeather } from '../lib/weatherStore.js'
-import { called, fill } from '../lib/callYou.js'
+import { fill } from '../lib/callYou.js'
 import { homeSpot } from '../lib/homeSpot.js'
 import { getSavedPlaces } from '../lib/places.js'
 import { getWellnessMind, setWellnessMind } from '../lib/storage.js'
@@ -755,7 +755,7 @@ export function useMindWatch({
     if (!mind) return
     setExtraReminders('goodnight', !rules.goodnight ? [] : upcomingGoodnights({ now: Date.now(), askAt, seen: nightSeen }).map(g => ({
       id: `goodnight:${g.date}`, at: g.at, name: 'Bloom',
-      body: `${called('Bloom wants to go to sleep with you', mind?.you?.nick)}.`, url: import.meta.env.BASE_URL || '/',
+      body: 'Bloom wants to go to sleep with you.', url: import.meta.env.BASE_URL || '/',
     })))
   }, [!!mind, nightQueueKey])   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -939,7 +939,7 @@ export function useMindWatch({
   // Bedtime's own check-in is left out when you answered one in the last half hour.
   else if (nightBegun && nightAsk && nightParts.includes('checkin') && !justCheckedIn(checkins, now)) {
     const bed = { kind: 'bedtime', key: `bedcheck:${nightBegun}`, keys: [`bedcheck:${nightBegun}`] }
-    overlay = <PromptCheckIn key={bed.key} title={called('How are you?', mind?.you?.nick)} testId="nudge-sheet" saveId="nudge-save"
+    overlay = <PromptCheckIn key={bed.key} title="How are you?" testId="nudge-sheet" saveId="nudge-save"
       checkInProps={checkInProps} laterId="nudge-skip" laterLabel="Skip" onClose={closeBedtime}
       onSave={(moments, how) => { saveCheckIn(moments, bed, how); setNightAsk(false) }} onLater={() => setNightAsk(false)} />
   }
@@ -964,7 +964,7 @@ export function useMindWatch({
       sleep={lastNight && !lastNight.noSleep && Number.isFinite(lastNight.bedMs) && Number.isFinite(lastNight.wakeMs) ? `${fmtClock(lastNight.bedMs)} to ${fmtClock(lastNight.wakeMs)}, from ${srcWord(lastNight.wakeSrc)}.` : ''}
       prefs={wxPrefs} nick={mind.you?.nick} outfits={mind.outfits} onSpot={() => setSpotVer(v => v + 1)} onDone={close} onClose={close} onEdit={() => { close(); openDaybreak?.() }} />
   }
-  else if (mind && weatherOpen) overlay = <WeatherSheet date={weatherOpen} today={today} now={now} prefs={wxPrefs} nick={mind.you?.nick} outfits={mind.outfits} onSpot={() => setSpotVer(v => v + 1)} onClose={() => setWeatherOpen(null)} />
+  else if (mind && weatherOpen) overlay = <WeatherSheet date={weatherOpen} today={today} now={now} prefs={wxPrefs} outfits={mind.outfits} onSpot={() => setSpotVer(v => v + 1)} onClose={() => setWeatherOpen(null)} />
 
   if (patternAsk) {
     const meal = String(patternAsk.title || '').toLowerCase()
@@ -987,7 +987,7 @@ export function useMindWatch({
   if (nudge && allowMood(nudge.key)) {
     if (openKey === nudge.key) visibleMood = nudge.key
     offer({ key: nudge.key, kind: 'mood', text: 'How are you feeling?', sub: nudge.reason, open: 'Check in', dismiss: () => finishMood('done'),
-      sheet: <PromptCheckIn key={nudge.key} title={called('How are you?', mind?.you?.nick)} reason={nudge.reason} pastAt={nudge.aboutAt}
+      sheet: <PromptCheckIn key={nudge.key} title="How are you?" reason={nudge.reason} pastAt={nudge.aboutAt}
       testId="nudge-sheet" saveId="nudge-save" laterId="nudge-later" neverId="nudge-never" checkInProps={checkInProps}
       onSave={(moments, how) => { saveCheckIn(moments, nudge, { ...how, marks: [`${moodOffer}:done`, `${moodOffer}:shown`] }); finishMood('done') }}
       onLater={() => finishMood('later')}
@@ -1152,7 +1152,7 @@ export function useMindWatch({
   useEffect(() => { if (mind && forced) { setForced(false); setMorningOpen(true); morningSaid() } }, [!!mind, forced, morningSaid])   // eslint-disable-line react-hooks/exhaustive-deps
   if (morningDue && !morningOpen) {
     const day = partsOf(rules.parts, 'morning').includes('weather') ? wxDay(today) : null
-    offers.push({ key: `morning:${today}`, kind: 'morning', testId: 'morning-offer', until: atHour(today, 12), text: called('Good morning', mind.you?.nick), sub: day ? dayWords(day, { f: wxF, now }).join(' · ') : '', actions: [
+    offers.push({ key: `morning:${today}`, kind: 'morning', testId: 'morning-offer', until: atHour(today, 12), text: 'Good morning', sub: day ? dayWords(day, { f: wxF, now }).join(' · ') : '', actions: [
       { label: 'Open', testId: 'offer-open', onClick: () => { setMorningOpen(true); morningSaid() } },
       { label: 'Dismiss', testId: 'offer-dismiss', onClick: morningSaid },
     ] })
