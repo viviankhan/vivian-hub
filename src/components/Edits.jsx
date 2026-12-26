@@ -21,6 +21,15 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'Your morning routine stays, and starts when you open Bloom',
+    changes: [
+      'Rise and Shine was set to Home, so on mornings you woke up somewhere else, like Mom’s, Bloom took it off the day and put it in Inbox tasks. It doesn’t do that any more, for anything you repeat at home. Today’s goes back on the day by itself.',
+      'Your morning starts from when you first open Bloom, even if you were on your phone before that. Rise and Shine, what follows it and the Morning routine around it move together. If you open Bloom early, they keep their planned time, and so does a morning where something else, like Work, had already started.',
+      'Rise and Shine is never cut from a day that’s running late.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'A coin jar that buys your medal',
     changes: [
       'At the very bottom of Today there’s a jar. Everything you finish drops in as a coin, and the bigger it is to you, the better the coin: meds, your goals (your first one most), set times and long tasks count more.',

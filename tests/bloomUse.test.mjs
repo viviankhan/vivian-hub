@@ -29,6 +29,7 @@ eq('nothing at all is nothing', mergeSessions(null, null, NOW), [])
 eq('as app use: named Bloom, exact',
   bloomAppSessions([{ id: 'a', s: NOW, e: NOW + 2 * MIN }]), [{ app: 'Bloom', s: NOW, e: NOW + 2 * MIN, exact: true }])
 eq('a few seconds is not counted', bloomAppSessions([{ id: 'a', s: NOW, e: NOW + 3000 }]), [])
+eq('the one running now counts from the moment it opens', bloomAppSessions([{ id: 'a', s: NOW, e: NOW, live: true }]).length, 1)
 eq('a tab left open for hours counts three hours at most',
   bloomAppSessions([{ id: 'a', s: NOW, e: NOW + 9 * 3600000 }])[0].e - NOW, CAP_MS)
 

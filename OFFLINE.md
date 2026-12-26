@@ -186,9 +186,6 @@ npm test              # the queue's coalescing/ordering/failures, the full
                       # read → queue → replay round trip against a mock
                       # database, and the sign-out rules
 
-npm run test:browser  # builds, serves dist, then loads it in a real headless
-                      # browser, kills the server, and reloads — proving the app
-                      # still opens. Needs `npm i -D playwright`.
 ```
 
 - `tests/offline.test.mjs` — the outbox: coalescing rules, replay ordering,
@@ -203,9 +200,6 @@ npm run test:browser  # builds, serves dist, then loads it in a real headless
 - `tests/auth-signout.test.mjs` — exactly which failures may sign someone out.
   Pins the rule that "auth session missing" (a 400 meaning *this device has no
   tokens*) must never be mistaken for the server refusing the sign-in.
-- `tests/browser.test.mjs` — a real Chromium session: checks the shell cache
-  holds the JS and CSS bundles, then reloads with the server destroyed and the
-  context offline, and asserts the app still renders.
 
 ---
 
