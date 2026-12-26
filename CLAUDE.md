@@ -1,6 +1,6 @@
 # Bloom (vivian-hub)
 
-Vivian's personal planner and wellness app. React 18 + Vite, served from GitHub Pages at the sub-path `/bloom/`;
+Vivian's personal planner and wellness app. React 18 + Vite, served from GitHub Pages at the sub-path `/vivian-hub/` (`/bloom/` locally);
 Supabase for sync, push and edge functions. A push to `main` deploys (`.github/workflows/deploy.yml`).
 
 This file is the shared brief for Claude and for ChatGPT (who reaches it through `AGENTS.md`). It was written by
