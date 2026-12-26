@@ -64,7 +64,7 @@ button.bl-first { cursor: pointer; }
 .pic-disc { display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--c) 24%, #fffdf9); } .pic-disc.none { background: none; border: 2px dashed #9dbab1; }
 .living .pic-none { display: grid; justify-items: center; align-content: center; gap: 4px; height: calc(100% - 34px); } .pic-none i { white-space: normal !important; max-width: 15ch; } .ghost { opacity: .35; filter: grayscale(.7); }
 button.pic { border: 0; padding: 0; background: none; font: inherit; color: inherit; cursor: pointer; border-radius: 18px; }
-.around { outline: none; padding-bottom: 4px; } .around h3 { font: 600 19px/1.2 'Cormorant Garamond', Georgia, serif; color: var(--ink); text-align: center; margin: 4px 0 2px; } .around .pic.loose .pic-art { opacity: .5; }
+.around { outline: none; padding-bottom: 4px; } .around h3 { font: 600 19px/1.2 'Cormorant Garamond', Georgia, serif; color: var(--ink); text-align: center; margin: 4px 0 2px; } .living .around .pic i { white-space: pre; } .around .pic.loose .pic-art { opacity: .5; }
 .living .around-mid { display: grid; justify-items: center; position: relative; margin: 4px auto; padding: 8px 26px 10px; border: 0; border-radius: 34px; background: #fffdf9d9; box-shadow: 0 4px 18px #57507f1f; font: inherit; color: var(--ink); cursor: pointer; } .around-mid b { font: 600 20px/1.1 'Cormorant Garamond', Georgia, serif; } .around-mid > .shut { position: absolute; right: 11px; top: 8px; font-size: 12px; color: var(--soft); }
 .around-say { background: #fffdf9e0; border-radius: 18px; padding: 10px 14px; margin: 4px 0 10px; font: 400 14.5px/1.45 'DM Sans', sans-serif; } .around-say p { margin: 0 0 6px; }
 .living .pic-note { text-align: center; margin: 2px 0 10px; }

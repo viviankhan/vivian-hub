@@ -29,7 +29,7 @@ const EDIT_LOG = [
     date: '2026-12-26',
     summary: '"Now" and the blob sit at the right time when only time blocks are left in the day',
     changes: [
-      'On Mind and Body in Insights, tap a mood, a feeling, a symptom, your energy or how your body felt to see what tends to come with it, that day or the day before. Bigger means a clearer link. A faded one could still be chance. Tap one to read it and how many days it’s from, or to say it’s wrong. Tap the middle to go back.',
+      'On Mind and Body in Insights, tap a mood, a feeling, a symptom, your energy or how your body felt to see what tends to come with it, that day or the previous day. Bigger means a stronger association, and a faded one is less certain. Tap one to read it and how many days it’s from, or to say it’s wrong. Tap the middle to go back.',
       'Insights is pictures now. The mood you logged most this week is the biggest cloud on the page, with your other moods and feelings around it, bigger the more you logged them. Your energy is a battery and how your body felt is a heart, each filled to its level, with a small mark where yours usually is. Symptoms and goals use their own icons, bigger with more days or more time.',
       'Under them is what Bloom expects tomorrow, drawn: the days you recorded, the range it leads to, and a dot for each earlier prediction, filled if the day was within its range. Tap one to read it.',
       'Mind and Body show the last two weeks, a cloud or a battery for each day. Under that is a row for each other thing Bloom has from you: symptoms, quiet nights, exercise, meals, phone, video, songs, people and your journal, with bigger dots for more. Goals has learning, creative things, helping and work under More. Tap a row to open all of it; your journal opens right there. Under Synthesize each pattern is drawn with the days with it beside the days without, and how far along it is: noticed, being checked on new days, or held up.',
@@ -44,6 +44,9 @@ const EDIT_LOG = [
     summary: 'Small fixes across the day',
     changes: [
       'The layers sidebar on the right has no mood line or button now. Your moods color its background instead, wider when you had more energy, in the color of how you felt. The night you slept is a starry sky there too; tap it for the times. Symptoms are only on the line down the left of your day.',
+      'Tap a place in the sidebar and a small map opens to its left, with the name, the times and how long you were there. A trip shows where it started and ended. Tap outside the map, or tap the line again, to close it. The map pictures come from OpenStreetMap.',
+      'A long listen is split into lists of five songs, each with its times and covers. The first is open; tap another to open it. The song and app lists line up neatly now.',
+      'The bubble with your sleep times opens beside your finger now, not at the top of the night, where you might not see it.',
       'The little number on a sidebar icon, and the bubble you get when you tap one, are in your theme’s colors now, not black.',
       'The small arrow that opens the layers sidebar is lower on the right edge now, where your thumb is. Its buttons open above it, and the arrow stays where it is. The three sit together in one white box in line with ⋯ and +, and nothing in the sidebar runs under them. The lines are further apart and further from the buttons, with bigger icons that are easier to tap.',
       'The streak flame is gone. The week at the top of Today always shows its colored dots, and the setting that switched them to flames is out of Look.',

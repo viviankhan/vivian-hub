@@ -19,6 +19,13 @@ eq('the popup: time and opens per app, then the order', [bd.apps.map(a => [a.app
 const songs = L.songMarks([{ at: 8 * H, track: 'A', artist: 'x' }, { at: 8 * H + 4 * 60000, track: 'B', artist: 'y' }, { at: 12 * H, track: 'C', artist: 'z' }], day)
 eq('songs close together are one stretch', songs.map(s => s.label), ['2 songs, from A · x', 'C · z'])
 eq('places: a pin for a stay, the way you went for a trip', L.placeMarks([{ kind: 'stay', label: 'Home', start: 0, end: H }, { kind: 'travel', mode: 'walk', label: 'Walk', start: H, end: 2 * H }]).map(p => [p.glyph, p.label, p.travel]), [['glyph:pin', 'Home', false], ['glyph:walk', 'Walk', true]])
+{
+  const home = { kind: 'stay', label: 'Home', start: 0, end: H, lat: 1, lng: 2 }, go = { kind: 'travel', label: 'Walk', start: H, end: 2 * H, lat: 5, lng: 6 }, gym = { kind: 'stay', label: 'Gym', start: 2 * H, end: 3 * H, lat: 3, lng: 4 }
+  eq('on the map: a stay is one spot, a trip is where it began and ended', L.placeMarks([home, go, gym]).map(m => m.spots.map(p => [p.lat, p.lng])), [[[1, 2]], [[1, 2], [3, 4]], [[3, 4]]])
+  eq('still on the way: where you were last seen', L.placeMarks([home, go])[1].spots.map(p => p.lat), [1, 5])
+  const rows = Array.from({ length: 12 }, (_, i) => ({ kind: 'song', songs: [{}], times: i ? 1 : 3, s: i, e: i + 1 }))
+  eq('a long listen comes in lists of five', L.songSets(rows).map(x => [x.rows.length, x.count, x.s, x.e]), [[5, 7, 0, 5], [5, 5, 5, 10], [2, 2, 10, 12]])
+}
 eq('the sidebar is only as wide as its layers need', [0, 1, 2, 3].map(n => L.laneLayout(n, 78).panelW), [78, 120, 158, 196])
 console.log('— asleep —')
 const use = [{ app: 'A', s: -1.5 * H, e: -1 * H }, { app: 'A', s: 1 * H, e: 1.1 * H }, { app: 'A', s: 7.95 * H, e: 8.2 * H }, { app: 'A', s: 12 * H, e: 12.5 * H }, { app: 'A', s: 22 * H, e: 22.6 * H }]

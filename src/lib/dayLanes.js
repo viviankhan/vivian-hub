@@ -111,7 +111,12 @@ export function songMarks(plays, { from, to }) {
 // Bloom icons for each way of getting somewhere; DayLayers draws them.
 const MODE_GLYPH = { walk: 'glyph:walk', bike: 'glyph:bike', car: 'glyph:car', bus: 'glyph:bus', train: 'glyph:train' }
 export function placeMarks(rows) {
-  return (rows || []).map(r => ({
+  // Where it is on the map: the spot itself, or a trip's two ends (the stay
+  // before it, and the one after or, still going, the last place it was seen).
+  const at = (r) => (r && Number.isFinite(r.lat) && Number.isFinite(r.lng) ? { lat: r.lat, lng: r.lng } : null)
+  return (rows || []).map((r, i, all) => ({
+    spots: (r.kind === 'travel' ? [at(all[i - 1]), at(all[i + 1]) || at(r)] : [at(r)]).filter(Boolean),
+    ongoing: !!r.ongoing, unnamed: r.label === 'Unnamed spot',
     s: r.start, e: r.end, col: 0, travel: r.kind === 'travel',
     color: r.kind === 'travel' ? '#9AA7B5' : '#4A9EB5',
     glyph: r.kind === 'travel' ? (MODE_GLYPH[r.mode] || '→') : 'glyph:pin',
@@ -261,6 +266,17 @@ export function songTimeline(plays) {
       times: took / period, s, e, mins: Math.max(1, Math.round((e - s) / MIN)),
     })
     i += took
+  }
+  return out
+}
+
+// A long listen in lists of five rows, each with the time it covers and how
+// many songs it was, so fifty songs are ten short lists and not one long one.
+export function songSets(rows, size = 5) {
+  const out = []
+  for (let i = 0; i < rows.length; i += size) {
+    const list = rows.slice(i, i + size)
+    out.push({ rows: list, s: list[0].s, e: list.at(-1).e, count: list.reduce((n, r) => n + r.songs.length * r.times, 0) })
   }
   return out
 }

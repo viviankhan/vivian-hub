@@ -18,7 +18,7 @@ import { moodMeta, ENERGY, emotionMeta } from '../lib/wellness.js'
 import { rated } from '../lib/ratingWords.js'
 import { shownIconFor } from '../lib/glyphs.jsx'
 import { RULES } from '../lib/scientist.js'
-import { GUESSES, pack, stageOf } from '../lib/scene.js'
+import { GUESSES, pack, stageOf, twoLines } from '../lib/scene.js'
 import { EffectIcon, Icon } from './IconPicker.jsx'
 
 const ENERGY_INK = ['#A9B4C6', '#C9BB9C', '#EDBE6E', '#F0A550', '#EE8C3A'], step = (v) => Math.max(1, Math.min(5, Math.round(v)))
@@ -161,7 +161,7 @@ export function PatternPic({ t, icon }) {
 // The thing you tapped in the middle. Above and below it, what came with more
 // and with less of it: bigger for a bigger difference that chance rarely gives,
 // faded for one that could well be chance (lib/around.js).
-const SIDES = { mood: ['Better mood with', 'Lower mood with'], energy: ['More energy with', 'Less energy with'], body: ['Felt better with', 'Felt worse with'] }
+const SIDES = { mood: ['Better mood with', 'Lower mood with'], energy: ['More energy with', 'Less energy with'], body: ['Felt physically better with', 'Felt physically worse with'] }
 export const aroundOf = (it) => (it.kind === 'mood' ? 'mood' : it.kind === 'energy' ? 'energy' : it.kind === 'health' ? 'body' : it.kind === 'feeling' ? 'feel:' + it.id : it.kind === 'symptom' ? 'sym:' + it.id : null)
 const STAGE = { held: 'This held up on later days.', checking: 'Bloom is checking this on new days.', seen: 'Bloom hasn’t checked this on new days yet.', loose: 'This could still be chance.' }
 export function Around({ it, found, w, effects, onClose, foot }) {
@@ -171,7 +171,7 @@ export function Around({ it, found, w, effects, onClose, foot }) {
   if (it.kind === 'mood' && it.v <= 2) sides.reverse()      // a low mood: what comes with low ones first
   const art = (f) => { const s = f.driver.startsWith('sym:') && effects.find(e => e.id === f.driver.slice(4)); return s ? { kind: 'symptom', icon: s.icon || 'pulse', color: s.color || '#B5838D' } : f.driver === 'mood' ? { kind: 'mood', v: 4 } : f.driver === 'energy' ? { kind: 'energy', v: 4.5 } : { icon: iconOf(f.driver), color: '#6a5fa0' } }
   const side = ([title, list, id]) => { if (!list.length) return null
-    const h = list.length > 3 ? 200 : list.length > 1 ? 136 : 124, top = Math.max(...list.map(f => f.size)), placed = pack(list.map(f => ({ ...f, size: Math.sqrt(f.size), label: f.name, sub: f.lag ? 'day before' : 'same day', tall: f.driver === 'energy' ? 1 : .84 })), w, h, { most: 104 * Math.sqrt(top), least: 36, gap: 8, tap: 44 })
+    const tall = list.some(f => twoLines(f.name).includes('\n')), h = list.length > 3 ? (tall ? 250 : 200) : tall ? (list.length > 2 ? 220 : 164) : list.length > 1 ? 136 : 124, top = Math.max(...list.map(f => f.size)), placed = pack(list.map(f => ({ ...f, size: Math.sqrt(f.size), label: twoLines(f.name), sub: f.lag ? 'previous day' : 'same day', tall: f.driver === 'energy' ? 1 : .84 })), w, h, { most: 104 * Math.sqrt(top), least: 36, gap: 8, tap: 44 })
     return <div key={id} className={`around-side ${id}`} data-testid={`around-${id}`}><h3>{title}</h3>
       <div className="pic-scene" style={{ width: w, height: h }}>{placed.map(f => <button key={f.id} type="button" className={`pic ${f.stage}`} data-testid="around-one" data-driver={f.driver} data-size={f.size.toFixed(2)} data-s={Math.round(f.s)} aria-expanded={open === f.id} aria-label={`${f.name}, ${f.sub}. ${f.head} ${STAGE[f.stage]}`} onClick={() => setOpen(open === f.id ? null : f.id)} style={{ left: f.x - f.w / 2, top: f.y - f.h / 2, width: f.w, height: f.h }}>
         <span className="pic-art" style={{ height: f.s * f.tall }}><Pic it={art(f)} size={f.s} /></span><i>{f.label}</i><i className="sub">{f.sub}</i></button>)}</div>
@@ -182,8 +182,8 @@ export function Around({ it, found, w, effects, onClose, foot }) {
     {side(sides[0])}
     <button type="button" className="around-mid" data-testid="around-close" onClick={onClose} aria-label={`${wordOf(it)}. Back to all of them`}><Pic it={it} size={it.kind === 'mood' ? 96 : 74} /><b>{wordOf(it)}</b><span className="shut" aria-hidden="true">✕</span></button>
     {side(sides[1])}
-    {none ? <p className="you-quiet pic-note" data-testid="around-none">{found.days < 10 ? `There are ${found.days} days with this recorded. It takes at least 10 to compare.` : 'Nothing recorded stands out with this yet.'}</p>
-      : <p className="you-quiet pic-note">Bigger means a clearer link. Faded ones could still be chance. Things that come together, not one causing the other.</p>}
+    {none ? <p className="you-quiet pic-note" data-testid="around-none">{found.compared ? 'No clear pattern yet.' : 'Not enough comparable days yet.'}</p>
+      : <p className="you-quiet pic-note">Larger icons show stronger associations. Faded links are less certain. A link doesn’t establish a cause.</p>}
   </section>
 }
 

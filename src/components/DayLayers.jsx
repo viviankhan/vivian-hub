@@ -20,10 +20,10 @@
 //
 // Nothing shows until you ask for it; what you switch on is remembered.
 // ─────────────────────────────────────────────────────────────
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { findCover, knownCover, COVER_FOUND_EVENT } from '../lib/coverLookup.js'
-import { LAYERS, appMarks, songMarks, placeMarks, moodStops, ribbonPieces, moodRuns, swellPath, sleepSpans, laneLayout, coverColor, coverFallbackColor, songTimeline, appBreakdown } from '../lib/dayLanes.js'
+import { LAYERS, appMarks, songMarks, placeMarks, moodStops, ribbonPieces, moodRuns, swellPath, sleepSpans, laneLayout, coverColor, coverFallbackColor, songTimeline, songSets, appBreakdown } from '../lib/dayLanes.js'
 import { dayPath } from '../lib/dayPath.js'
 import { spotName } from '../lib/placeNames.js'
 import { kindOfStop } from '../lib/placeLog.js'
@@ -31,6 +31,7 @@ import { tripMode, modeMeta } from '../lib/ride.js'
 import { feelFor } from '../lib/songFeel.js'
 import { FeelSheet, feelLine, useOwnArt, useSongPrefs } from './NowPlaying.jsx'
 import { InlineIcon, Icon } from './IconPicker.jsx'
+import SpotMap, { SPOT_MAP_H } from './SpotMap.jsx'
 
 // A lane mark is a Bloom icon ("glyph:walk") or a short text mark like ♪.
 const glyphOf = g => typeof g === 'string' && g.startsWith('glyph:') ? <Icon value={g} size={15} style={{ display: 'inline-block' }} /> : g
@@ -139,6 +140,8 @@ function SongSheet({ mark, feels = [], onRate = null, onClose }) {
   const rows = songTimeline(mark.plays)
   const coverOf = useSongCovers(rows.flatMap(r => r.songs))
   const [rating, setRating] = useState(null)   // the play being rated
+  const sets = songSets(rows)
+  const [shown, setShown] = useState({ 0: true })   // which lists of five are open
   const total = Math.max(1, Math.round((mark.e - mark.s) / 60000))
   const dur = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${m % 60}m`)
   // One song in a row, as something to tap when rating is possible.
@@ -163,8 +166,16 @@ function SongSheet({ mark, feels = [], onRate = null, onClose }) {
         <div className="mind-ask">What you listened to</div>
         <div className="mind-sub">{clock(mark.s)} – {clock(mark.e)} · {dur(total)} · {mark.plays.length} song{mark.plays.length === 1 ? '' : 's'}</div>
         <ol className="song-rows">
-          {rows.map((r, i) => (
-            <li key={i} className="song-row" data-testid="song-line">
+          {sets.map((set, n) => [
+            sets.length > 1 && <li key={'s' + n}>
+              <button type="button" className="song-set" data-testid="song-set" aria-expanded={!!shown[n]} onClick={() => setShown(v => ({ ...v, [n]: !v[n] }))}>
+                <span className="song-what"><b>{clock(set.s)} – {clock(set.e)}</b><span>{set.count} song{set.count === 1 ? '' : 's'}</span></span>
+                {!shown[n] && <span className="song-covers">{set.rows.map((r, k) => <SheetCover key={k} song={r.songs[0]} size={28} coverOf={coverOf} />)}</span>}
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, transform: shown[n] ? 'rotate(180deg)' : 'none' }}><path d="M5 9l7 7 7-7" /></svg>
+              </button>
+            </li>,
+            (sets.length === 1 || shown[n]) && set.rows.map((r, i) => (
+            <li key={n + '.' + i} className="song-row" data-testid="song-line">
               <span className="song-time">{clock(r.s)}</span>
               <span className="song-covers">{r.songs.slice(0, 3).map((sg, k) => <SheetCover key={k} song={sg} size={r.songs.length > 1 ? 30 : 40} coverOf={coverOf} />)}</span>
               <span className="song-what">
@@ -174,7 +185,8 @@ function SongSheet({ mark, feels = [], onRate = null, onClose }) {
               </span>
               <span className="song-dur">{dur(r.mins)}</span>
             </li>
-          ))}
+            )),
+          ])}
         </ol>
         <div className="mind-links"><button type="button" className="rail-log" onClick={onClose}>Close</button></div>
       </div>
@@ -218,7 +230,7 @@ function AppSheet({ mark, onClose }) {
   )
 }
 
-function Lane({ id, marks, frac, right, onTip, onOpen = null }) {
+function Lane({ id, marks, frac, right, onOpen, openAt = null }) {
   const lead = (m) => (m.plays && !m.cover ? m.plays[0] : null)
   const found = useSongCovers(marks.map(lead).filter(Boolean))
   marks = marks.map(m => (lead(m) && found(lead(m)) ? { ...m, cover: found(lead(m)) } : m))
@@ -228,9 +240,9 @@ function Lane({ id, marks, frac, right, onTip, onOpen = null }) {
       {marks.map((m, i) => {
         const a = frac(m.s), b = frac(m.e)
         return (
-          <button key={i} type="button" className={`layer-mark ${m.travel ? 'travel' : ''} ${m.cover ? 'cover' : ''}`} aria-label={`${m.label}, ${span(m)}`}
+          <button key={i} type="button" className={`layer-mark ${m.travel ? 'travel' : ''} ${m.cover ? 'cover' : ''} ${openAt === m.s ? 'showing' : ''}`} aria-label={`${m.label}, ${span(m)}`}
             style={{ top: `${a * 100}%`, height: `max(22px, ${(b - a) * 100}%)`, right: (m.col || 0) * 12, '--c': m.cover ? colorOf(m.cover) : m.color }}
-            onClick={(e) => { e.stopPropagation(); if (onOpen && (m.plays || m.uses)) { onOpen(m); return } onTip({ top: a, right: right + (m.col || 0) * 12 + 30, text: m.lines ? [span(m), ...m.lines].join('\n') : `${m.label} · ${span(m)}` }) }}>
+            onClick={(e) => { e.stopPropagation(); onOpen(m, e) }}>
             <span className="layer-trail" />
             {m.cover
               ? <span className="layer-icon cover">{glyphOf(m.glyph)}<img src={m.cover} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none' }} /></span>
@@ -248,6 +260,16 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
   const [tip, setTip] = useState(null)
   const [songSheet, setSongSheet] = useState(null)   // the listening stretch opened as a popup
   const [appSheet, setAppSheet] = useState(null)     // a stretch on the phone opened as a popup
+  const [spot, setSpot] = useState(null)             // the place whose map is open: { mark, top }
+  const root = useRef(null)
+  const closeSpot = useCallback(() => setSpot(null), [])
+  // Beside your finger, not at the top of the line: a stay can be longer than
+  // the screen. Kept clear of the header and the bar at the bottom.
+  const besideTap = (e, tall) => {
+    const y = e.clientY || e.currentTarget.getBoundingClientRect().top   // a keyboard has no finger
+    return Math.max(120, Math.min(y - tall / 2, window.innerHeight - 110 - tall)) - root.current.getBoundingClientRect().top
+  }
+  const openSpot = (mark, e) => setSpot(spot?.mark.s === mark.s ? null : { mark, top: besideTap(e, SPOT_MAP_H) })
   const on = layers.on
   const from = dayStartMs, to = dayStartMs + 86400000
   const until = isToday ? Math.min(nowMs, to) : to
@@ -277,7 +299,7 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
   const { laneW, panelW } = laneLayout(shown.length, BTN_STRIP)
   const rightOf = (id) => BTN_STRIP + shown.findIndex(l => l.id === id) * laneW
   return (
-    <div className="rail-layers" data-testid="rail-layers" style={{ width }}>
+    <div className="rail-layers" ref={root} data-testid="rail-layers" style={{ width }}>
       {/* The tab's own space: a frosted column down the right of the day. The
           lanes sit in it, lined up with the tasks beside it, not on them. */}
       <div className="layer-panel" data-testid="layer-panel" style={{ width: panelW }} />
@@ -307,19 +329,24 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
         return (
           <button key={'z' + i} type="button" className="layer-night" data-testid="layer-night" aria-label={`Asleep, ${clock(z.fullS)} – ${clock(z.fullE)}`}
             style={{ top: `${a * 100}%`, height: `max(26px, ${(b - a) * 100}%)`, width: panelW }}
-            onClick={(e) => { e.stopPropagation(); setTip({ top: a, right: panelW + 6, text: `Asleep ${clock(z.fullS)} – ${clock(z.fullE)} · ${Math.floor(mins / 60)}h ${mins % 60}m` }) }}>
+            onClick={(e) => { e.stopPropagation(); setTip({ top: besideTap(e, 24), right: panelW + 6, text: `Asleep ${clock(z.fullS)} – ${clock(z.fullE)} · ${Math.floor(mins / 60)}h ${mins % 60}m` }) }}>
             <span className="layer-night-moon"><InlineIcon id="moon" size={15} /></span>
           </button>
         )
       })}
-      {on.apps && (apps.length ? <Lane id="apps" marks={apps} frac={frac} right={rightOf('apps')} onTip={setTip} onOpen={setAppSheet} /> : empty('apps'))}
-      {on.places && (places.length ? <Lane id="places" marks={places} frac={frac} right={rightOf('places')} onTip={setTip} /> : empty('places'))}
-      {on.songs && (songs.length ? <Lane id="songs" marks={songs} frac={frac} right={rightOf('songs')} onTip={setTip} onOpen={setSongSheet} /> : empty('songs'))}
+      {on.apps && (apps.length ? <Lane id="apps" marks={apps} frac={frac} right={rightOf('apps')} onOpen={setAppSheet} /> : empty('apps'))}
+      {on.places && (places.length ? <Lane id="places" marks={places} frac={frac} right={rightOf('places')} onOpen={openSpot} openAt={spot?.mark.s} /> : empty('places'))}
+      {on.songs && (songs.length ? <Lane id="songs" marks={songs} frac={frac} right={rightOf('songs')} onOpen={setSongSheet} /> : empty('songs'))}
       {bare.length > 0 && <span className="layer-none" data-testid="layer-none" style={{ top: `${frac(isToday ? nowMs : from + 12 * 3600000) * 100}%`, right: panelW + 6 }}>nothing recorded for {bare.join(', ')}</span>}
       {/* Over the whole app, not inside the lane's own layer. */}
       {appSheet && createPortal(<AppSheet mark={appSheet} onClose={() => setAppSheet(null)} />, document.body)}
       {songSheet && createPortal(<SongSheet mark={songSheet} feels={feels} onRate={onRate} onClose={() => setSongSheet(null)} />, document.body)}
-      {tip && <button type="button" className="layer-tip" style={{ top: `${tip.top * 100}%`, right: tip.right }} onClick={() => setTip(null)}>{tip.text}</button>}
+      {spot && on.places && (() => {
+        const m = spot.mark, right = rightOf('places') + 32, mins = Math.max(1, Math.round((m.e - m.s) / 60000))
+        return <SpotMap key={m.s} mark={m} top={spot.top} right={right} width={Math.min(240, width - right)} onClose={closeSpot}
+          when={`${clock(m.s)} – ${m.ongoing ? 'now' : clock(m.e)} · ${mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)}h ${mins % 60}m`}`} />
+      })()}
+      {tip && <button type="button" className="layer-tip" style={{ top: tip.top, right: tip.right }} onClick={() => setTip(null)}>{tip.text}</button>}
     </div>
   )
 }
