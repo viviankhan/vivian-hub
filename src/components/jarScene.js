@@ -65,6 +65,9 @@ export function makeJar() {
     if (dt) for (let i = 0; i < 2; i++) step(dt / 2, side, fill * TALL + Math.sin(ms / 600) * 1.5)
     if (now.sun && coins.length && (!glint || ms > glint.t + 1100)) glint = { t: ms + Math.random() * 1500, c: coins[Math.floor(Math.random() * coins.length)] }
   }
+  // Nothing in it is moving, so there is nothing new to draw.
+  jar.resting = (ms) => !waiting.length && !flash && !(glint && ms > glint.t && ms < glint.t + 600) && coins.every(c => Math.abs(c.vx) + Math.abs(c.vy) < 9)
+  jar.shine = (ms) => { if (coins.length) glint = { t: ms + 60, c: coins[Math.floor(Math.random() * coins.length)] } }
   jar.poke = (px, py) => { const [lx, ly] = local(px, py); for (const c of coins) { const d = Math.hypot(c.x - lx, c.y - ly); if (d < 60) { c.vy += (60 - d) * 6; c.vx += (c.x - lx) * 3 } } }
   const local = (px, py) => { const dx = px - jar.x, dy = py - jar.y, s = Math.sin(-jar.a), k = Math.cos(-jar.a); return [dx * k - dy * s, -(dx * s + dy * k)] }
   jar.at = (px, py) => { const [lx, ly] = local(px, py); return coins.map(c => [c, Math.hypot(c.x - lx, c.y - ly) - c.r]).filter(([, d]) => d < 7).sort((a, b) => a[1] - b[1])[0]?.[0] || null }

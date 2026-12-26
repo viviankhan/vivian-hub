@@ -33,6 +33,9 @@ if (!PART || PART === '1') { const s = await open(APR, () => ({ code: 1 }), fals
   await s.page.waitForTimeout(700); await s.shot('jar-drop'); await s.page.waitForTimeout(3600); await s.shot('jar')
   const seen = () => s.page.evaluate(() => JSON.parse(localStorage.getItem('bloom_jar_seen') || '{}').ids?.length)
   ok('each one dropped in', await seen() === 8, await seen())
+  // Settled, it stops drawing: a phone left on Today isn't kept busy.
+  await s.page.waitForTimeout(2500); const draws = await s.g.evaluate(async c => { const x = c.getContext('2d'), was = x.clearRect; let n = 0, least = 99; x.clearRect = function (...a) { n++; return was.apply(this, a) }; for (let i = 0; i < 4; i++) { n = 0; await new Promise(r => setTimeout(r, 700)); least = Math.min(least, n) } delete x.clearRect; return least })
+  ok('settled, it rests', draws === 0, draws)
   const was = +(await at(s, 'data-total')); ok('it buys a medal', !!(await at(s, 'data-stuff')), was)
   const medal = async () => { const m = await s.page.getByTestId('jar-medal').boundingBox(); await s.page.touchscreen.tap(m.x + m.width / 2, m.y + m.height / 2); await s.page.waitForTimeout(150) }
   await medal(); ok('tap the medal: what it is, and what’s next', / in \d+$/.test(await s.page.getByTestId('jar-word').innerText()), await s.page.getByTestId('jar-word').innerText()); await s.shot('jar-medal')

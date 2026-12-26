@@ -25,7 +25,7 @@ const seenOn = (date) => { try { const s = JSON.parse(localStorage.getItem(SEEN)
 const sawCoin = (date, id) => { try { localStorage.setItem(SEEN, JSON.stringify({ date, ids: [...seenOn(date).add(id)] })) } catch {} }
 
 export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm = false, sun = false, jar = null }) {
-  const ref = useRef(null), want = useRef(null), scene = useRef(null), medal = useRef(null), redraw = useRef(null), tall = jar ? JAR_H : GROUND_H
+  const ref = useRef(null), want = useRef(null), scene = useRef(null), medal = useRef(null), redraw = useRef(null), stirred = useRef(null), tall = jar ? JAR_H : GROUND_H
   const [open, setOpen] = useState(null), picked = open && open !== 'medal' ? jar?.coins.find(c => c.id === open) : null
   if (jar && !scene.current) scene.current = makeJar()
   want.current = { ground, rain, snowing, wind, storm, sun, picked: picked?.id }
@@ -33,7 +33,7 @@ export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm
   useEffect(() => {
     const el = ref.current, x = el.getContext('2d'); if (!x) return
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches, rnd = seeded(Math.floor(Date.now() / 86400000) % 99991 + 7)
-    let W = 0, H = tall, floor = H, n = 0, h = [], v = [], s = [], bits = [], falls = [], plants = [], raf = 0, last = 0, tilt = 0, lean = 0, seen = 0, up = 0, C = null, sinceFall = 0
+    let W = 0, H = tall, floor = H, n = 0, h = [], v = [], s = [], bits = [], falls = [], plants = [], raf = 0, last = 0, tilt = 0, lean = 0, seen = 0, up = 0, C = null, sinceFall = 0, calm = 0, nap = 0, inView = false
     const deep = (k) => k * 96, wet = (g) => deep(g.water) * (1 - .82 * g.flowers)   // flowers stand in what's left of the shower, not under it
     const colours = () => { C = { teal: themeRgb('--teal'), lav: themeRgb('--lavender'), peach: themeRgb('--peach'), pink: themeRgb('--rose') || themeRgb('--peach'), forest: themeRgb('--forest') } }
     const setUp = () => {
@@ -133,31 +133,40 @@ export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm
       for (const f of falls) { if (f.r) { x.fillStyle = '#fff'; x.shadowColor = css(C.lav); x.shadowBlur = 4; x.beginPath(); x.arc(f.x, f.y, f.r, 0, 7); x.fill(); x.shadowBlur = 0 } else { const q = x.createLinearGradient(0, f.y - 16, 0, f.y); q.addColorStop(0, css(drop, 0)); q.addColorStop(1, css(drop, .75)); x.strokeStyle = q; x.lineWidth = 1.6; x.beginPath(); x.moveTo(f.x - lean * 5, f.y - 16); x.lineTo(f.x, f.y); x.stroke() } }
       for (const b of bits) { x.fillStyle = isSnow() ? '#fff' : css(drop, .8); if (isSnow()) { x.shadowColor = css(C.lav); x.shadowBlur = 3 } x.beginPath(); x.ellipse(b.x, b.y, b.r, b.r * (isSnow() ? 1 : 1.35), 0, 0, 7); x.fill(); x.shadowBlur = 0 }
     }
-    const loop = (ms) => { raf = requestAnimationFrame(loop); const dt = Math.min(.033, (ms - last) / 1000 || 0); if (ms - last < 15) return; last = ms; if (ms - seen > 4000) { seen = ms; colours() } move(dt, ms); paint(ms) }
+    const loop = (ms) => { raf = requestAnimationFrame(loop); const dt = Math.min(.033, (ms - last) / 1000 || 0); if (ms - last < 15) return; last = ms; if (ms - seen > 4000) { seen = ms; colours() }
+      // On bare ground with everything settled it stops, until a coin, a tap, a tilt or a new theme. In the sun a coin glints now and then.
+      const w = want.current, bare = jar && !w.ground.water && !w.ground.snow && !w.ground.flowers && !w.rain && !w.snowing && !w.storm && w.wind <= .5
+      if (bare && !bits.length && Math.abs(tilt - lean) < .01 && scene.current.resting(ms)) calm += dt; else calm = 0
+      if (calm > 1) { stop(); if (w.sun) nap = setTimeout(() => { scene.current.shine(performance.now()); stir(); calm = .9 }, 4000 + Math.random() * 5000) }
+      move(dt, ms); paint(ms) }
     const start = () => { setUp(); if (!W) return; if (still) { up = 1; if (jar) { scene.current.settle(); scene.current.move(0, 0, stand()) } paint(0) } else if (!raf) { last = 0; raf = requestAnimationFrame(loop) } }
     redraw.current = () => { if (still && W) start() }
-    const stop = () => { cancelAnimationFrame(raf); raf = 0 }
-    const see = new IntersectionObserver(([e]) => (e.isIntersecting ? start() : stop())); see.observe(el)
-    const size = new ResizeObserver(() => { if (raf || still) start() }); size.observe(el)
+    const stop = () => { cancelAnimationFrame(raf); clearTimeout(nap); raf = 0 }
+    const stir = () => { calm = 0; if (inView && !raf && !still) start() }
+    stirred.current = stir
+    const see = new IntersectionObserver(([e]) => { inView = e.isIntersecting; if (inView) { calm = 0; start() } else stop() }); see.observe(el)
+    const size = new ResizeObserver(() => { if (raf || still) start(); else stir() }); size.observe(el)
+    const theme = new MutationObserver(() => { seen = 0; stir() }); theme.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class', 'data-theme'] })
     // How fast you scrolled in is how hard it splashes.
     let sy = scrollY, st = performance.now(), hit = 0
     const onScroll = () => { const now = performance.now(), sp = (scrollY - sy) / Math.max(8, now - st); sy = scrollY; st = now; if (!raf || still || Math.abs(sp) < .15) return
       if (!isSnow() && want.current.ground.water > 0) { const f = clamp(sp, -2.5, 2.5); for (let i = 0; i < n; i++) v[i] += f * 26 * Math.sin(i * .16 + st / 300) }
       if (now - hit > 90 && Math.abs(sp) > .4) { hit = now; for (let k = 0; k < 3; k++) splash(Math.random() * W, clamp(Math.abs(sp) / 3, .15, .8), 5) } }
-    const onTilt = (e) => { if (e.gamma != null) { const to = Math.abs(e.beta || 0) > 90 ? -e.gamma : e.gamma; const was = tilt; tilt = clamp(to / 45, -1, 1); if (raf && Math.abs(tilt - was) > .12) splash(tilt > was ? W * .9 : W * .1, .5, 8) } }
+    const onTilt = (e) => { if (e.gamma != null) { const to = Math.abs(e.beta || 0) > 90 ? -e.gamma : e.gamma; const was = tilt; tilt = clamp(to / 45, -1, 1); if (Math.abs(tilt - lean) > .02) stir(); if (raf && Math.abs(tilt - was) > .12) splash(tilt > was ? W * .9 : W * .1, .5, 8) } }
     if (!still) { addEventListener('scroll', onScroll, { passive: true }); addEventListener('deviceorientation', onTilt) }
-    return () => { stop(); see.disconnect(); size.disconnect(); removeEventListener('scroll', onScroll); removeEventListener('deviceorientation', onTilt) }
+    return () => { stop(); see.disconnect(); size.disconnect(); theme.disconnect(); removeEventListener('scroll', onScroll); removeEventListener('deviceorientation', onTilt) }
   }, [Math.round(ground.water * 20), Math.round(ground.snow * 20), Math.round(ground.flowers * 10), tall])   // eslint-disable-line react-hooks/exhaustive-deps
   const inJar = jar ? JSON.stringify(jar.coins) : ''
   useEffect(() => {
     if (!jar) return
     scene.current.onDrop = (id) => sawCoin(jar.date, id)
-    scene.current.set(jar.coins, seenOn(jar.date)); redraw.current?.()
+    scene.current.set(jar.coins, seenOn(jar.date)); stirred.current?.(); redraw.current?.()
   }, [inJar, jar?.date])   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { redraw.current?.() }, [picked?.id])
+  useEffect(() => { stirred.current?.(); redraw.current?.() }, [picked?.id, rain, snowing, wind, storm, sun])
   // An iPhone only reports its tilt after a tap and a yes; the tap is this one.
   const asked = useRef(false)
   const tap = (e) => {
+    stirred.current?.()
     const r = ref.current.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, j = jar && scene.current, hit = j && j.at(px, py)
     // The water and snow lie over the medal, so a tap on it lands here first.
     const m = medal.current?.getBoundingClientRect(), on = m && e.clientX > m.left - 4 && e.clientX < m.right + 4 && e.clientY > m.top - 4 && e.clientY < m.bottom + 4

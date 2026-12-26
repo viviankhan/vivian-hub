@@ -19,6 +19,7 @@ const EDIT_LOG = [
       'The coins buy tonight’s medal: copper, silver, gold, rose gold, platinum, opal, moonstone, meteorite, aurora or stardust. It’s priced by your own usual day. Tap the medal by the jar to see what’s next.',
       'At goodnight the medal comes in the best one you can buy, and Change symbol lets you pick another you can afford. Its symbol, the day’s color and the finished-day glow are as before.',
       'Weather gets to the jar: it floats and rocks when it’s rained, sits in the snow, stands in the spring flowers, rattles in wind, and hops with thunder. Tilting your phone slides the coins.',
+      'When nothing in the jar is moving it rests completely, so it doesn’t use up your battery.',
     ],
   },
   {
