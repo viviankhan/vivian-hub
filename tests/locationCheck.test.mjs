@@ -45,6 +45,10 @@ eq('already decided → nothing', L.reviewLocatedTasks([meeting], ev, { now: NOW
 eq('a week old → left alone', L.reviewLocatedTasks([meeting], ev, { now: ms('2026-11-13T18:00') }), [])
 eq('no duration: 30 minutes', L.reviewLocatedTasks([{ ...meeting, endMs: null }], ev, { now: ms('2026-11-06T13:31') }).length, 1)
 
+const rise = { ...meeting, kind: 'recurring', title: 'Rise and Shine', place: HOME }, atMoms = { points: [{ lat: 45.9, lng: -88.4, at: ms('2026-11-06T13:10'), name: 'Mom’s Place' }] }
+eq('something you repeat at home stays on the day when you are somewhere else', L.reviewLocatedTasks([rise], atMoms, { now: NOW }), [])
+eq('a one-off at home, or a repeat at another place, still goes to the inbox', L.reviewLocatedTasks([{ ...rise, kind: 'commitment' }, { ...rise, key: 'k3', place: GYM }], atMoms, { now: NOW }).map(t => t.action), ['inbox', 'inbox'])
+
 console.log('\n— today, lined up —')
 const day = [meeting, { ...meeting, key: 'k2', title: 'Gym', place: GYM, startMs: ms('2026-11-06T19:00'), endMs: ms('2026-11-06T20:00') }]
 eq('past one at home, later one upcoming', L.lineUp(day, ev, NOW).map(t => t.status), ['elsewhere', 'upcoming'])

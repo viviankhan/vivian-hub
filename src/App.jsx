@@ -122,7 +122,7 @@ import { DONE_ICON_EVENT } from './lib/doneIcon.js'
 import { MedSkipSheet, MedDue, announceMedSkip } from './components/MedCare.jsx'
 import { pendingMedChecks, dayKey, askAgainAt, plannedMins, moveDose, putDoseBack, takeNow } from './lib/medCheck.js'
 import { DOSE_ANSWER_EVENT } from './components/DoseCant.jsx'
-import { reviewLocatedTasks, lineUp, suggestTaskPlaces, DEFAULT_TASK_MINS } from './lib/locationCheck.js'
+import { comesWithYou, reviewLocatedTasks, lineUp, suggestTaskPlaces, DEFAULT_TASK_MINS } from './lib/locationCheck.js'
 import { loadInbox, inboxSnapshot, addToInbox, removeFromInbox, decide, INBOX_EVENT } from './lib/inbox.js'
 import { activeFocusPause, finalInsightEnd, observedInsightEnd, insightAutoBands, temporaryInsightExclusions } from './lib/insightSchedule.js'
 import { isInboxTask, publishInboxTasks } from './lib/inboxTasks.js'
@@ -3566,6 +3566,15 @@ export default function App() {
       moveToInbox(t, 'elsewhere').catch(() => movingRef.current.delete(t.key))
     }
   }, [locReview, moveToInbox])
+  // One of today's that was taken off for being away from home goes back on the day.
+  useEffect(() => {
+    if (loading) return
+    for (const i of inbox.items) {
+      if (i.reason !== 'elsewhere' || i.date !== dayKey(medNow) || !comesWithYou(i)) continue
+      unskipRecurringOccurrence(i.taskId, i.date)
+      removeFromInbox(i.id).catch(() => {})
+    }
+  }, [loading, inbox, medNow, unskipRecurringOccurrence])
   const didDo = useCallback((t) => {
     syncToggle(t.id, t.title, t.cat, t.kind === 'recurring' ? t.date : null, true)
     decide(t.key, 'done').catch(() => {})

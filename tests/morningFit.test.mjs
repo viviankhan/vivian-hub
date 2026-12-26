@@ -47,6 +47,18 @@ eq('an earlier run that would hit a fixed thing cannot fit', M.morningRunIn([
 ])?.canFit, false)
 eq('keep-as-is is keyed by both and their times', M.morningKeepKey(r), 'wake:rise@510>coffee@540')
 
+console.log('— it starts when Bloom is opened —')
+const planned = [
+  { id: 'blk', title: 'Morning routine', base: 420, at: 420, dur: 90, isBlock: true }, { id: 'rise', title: 'Rise and Shine', base: 420, at: 420, dur: 30 },
+  { id: 'walk', title: 'Walk Prince', base: 435, at: 435, dur: 30 }, { id: 'night', title: 'Night routine', base: 1290, at: 1290, dur: 80, isBlock: true },
+]
+eq('opened at 8:49: the wake-up, the walk and their block start then; the evening stays', M.morningOpenShifts(planned, [529, 560]), { rise: 530, walk: 545, blk: 530 })
+eq('opened early, or not at all: as planned', [M.morningOpenShifts(planned, [405, 529]), M.morningOpenShifts(planned, [])], [{}, {}])
+eq('a look in the small hours does not count as opening it', M.morningOpenShifts(planned, [250, 529]).rise, 530)
+eq('already slid by a late waking: nothing more', M.morningOpenShifts(planned.map(t => ({ ...t, at: t.base + 110 })), [529]), {})
+eq('Work had already started: left alone', M.morningOpenShifts([...planned, { id: 'work', title: 'Work', base: 510, at: 510, dur: 500, isBlock: true }], [529]), {})
+eq('you moved it yourself: left alone', M.morningOpenShifts(planned.map(t => ({ ...t, moved: t.id === 'rise' })), [529]), {})
+
 console.log('— the overlap fix stays clear of an event —')
 // Walk Prince starts before Rise and Shine ends. Pushing the walk to 9:00
 // would land it on the coffee, so Rise and Shine moves earlier instead.

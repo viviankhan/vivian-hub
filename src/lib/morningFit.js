@@ -24,6 +24,8 @@ export const EVENT_MIN_MINS = 30       // a one-off this long is an event, not a
 
 const WAKE_WORDS = /\b(rise|wake|wake-?up|get up|alarm|morning routine)\b/i
 
+export const isWakeUp = (title) => WAKE_WORDS.test(String(title || ''))
+
 // Does this keep its time when the morning moves? Anything marked fixed, and
 // an event put on this one day (coffee with Ann, an appointment) that isn't
 // a routine step and isn't the wake-up itself.
@@ -105,6 +107,34 @@ export function morningRunIn(items) {
     delta, wakeTo, moves,
     canFit: wakeTo >= MORNING_FROM && !blocked,
   }
+}
+
+// The morning starts when you open Bloom. Vivian (2026-12-26): "My morning should
+// start when I open bloom". Up for a while on your phone first, the wake-up task,
+// what runs on from it and the block it sits in begin at that opening instead.
+// Not when something else on the day had already begun by then (Work, a class).
+//   items: [{ id, title, base, at, dur, moved, fixed, isBlock, done }]
+//          base: the time planned; at: where it sits now (slid by a late waking)
+//   opens: when Bloom was opened today, minutes from midnight
+// → { id: newStart }, empty when nothing moves.
+export function morningOpenShifts(items, opens) {
+  const list = (items || []).filter(x => x && Number.isFinite(x.base) && Number.isFinite(x.at)).sort((a, b) => a.at - b.at)
+  const can = (x) => !x.moved && !x.fixed
+  const wake = list.find(x => !x.isBlock && can(x) && WAKE_WORDS.test(String(x.title || '')) && x.base >= MORNING_FROM && x.base < MORNING_UNTIL)
+  if (!wake) return {}
+  const open = Math.min(...(opens || []).filter(m => m >= wake.base - 60 && m < MORNING_UNTIL))
+  const delta = Math.ceil((open - wake.at) / 5) * 5
+  if (!Number.isFinite(delta) || delta < 5 || delta > 240) return {}
+  const run = [wake]
+  let end = wake.at + (wake.dur || 0)
+  for (const t of list) {
+    if (t === wake || t.isBlock || t.at < wake.at || !can(t)) continue
+    if (t.at > end + CHAIN_GAP) break
+    run.push(t); end = Math.max(end, t.at + (t.dur || 0))
+  }
+  for (const b of list) if (b.isBlock && can(b) && b.at <= wake.at + CHAIN_GAP && b.at + (b.dur || 0) > wake.at) run.push(b)
+  if (list.some(x => !run.includes(x) && !x.done && x.at >= wake.at && x.at < open)) return {}
+  return Object.fromEntries(run.map(t => [t.id, t.at + delta]))
 }
 
 // "Keep as is" is remembered for that morning at those times. If the wake-up
