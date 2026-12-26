@@ -5,6 +5,7 @@
 // and when located items really started and ended, even with Bloom closed.
 // See lib/placeHooks.js.
 import { useState, useEffect } from 'react'
+import { InlineIcon } from './IconPicker.jsx'
 import { getPlaceHookKey, checkinUrl, owntracksUrl, signalUrl, heyBloomUrl, wakeAlarmUrl, fetchLastReceived } from '../lib/placeHooks.js'
 
 const btn = { width:'100%', padding:'10px', borderRadius:10, border:'1px solid var(--border)', background:'white', color:'var(--text)', fontWeight:600, fontSize:13, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }
@@ -148,7 +149,7 @@ export default function PlaceHookSetup({ startOpen = false }) {
           <ol start={4} style={steps}>
             <li>In the pasted link, select <b>LAT</b>, tap <b>Current Location</b> above the keyboard, then tap the blue bubble and pick <b>Latitude</b>.</li>
             <li>Do the same for <b>LNG</b> with <b>Longitude</b>.</li>
-            <li>Tap ▶︎ to test it: it should say <b>Bloom: checked in.</b></li>
+            <li>Tap <InlineIcon id="play" /> to test it: it should say <b>Bloom: checked in.</b></li>
           </ol>
           <div style={head}>For each place</div>
           <ol style={steps}>

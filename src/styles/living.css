@@ -1,7 +1,7 @@
 /* The pages of Insights: type, findings and the small pictures behind them
    (LivingInsights.jsx, StudyPortrait.jsx). The blobs are in blobs.css. Bloom has
    no dark theme, so this has none either. */
-.you.living { --ink: #22344a; --soft: #56657a; --leaf: #2b6476; --edge: #dfe3ee; --bg: #fbfbfe; --moss: #2f8a7c; gap: 0; color: var(--ink); background-color: var(--bg);
+.you.living { --ink: #22344a; --soft: #56657a; --leaf: color-mix(in srgb, var(--accent) 25%, var(--forest)); --edge: #dfe3ee; --bg: #fbfbfe; --moss: #2f8a7c; gap: 0; color: var(--ink); background-color: var(--bg);
   background-image: radial-gradient(90% 46vh at 0 0, color-mix(in srgb, var(--bloom-header-peach) 34%, transparent), transparent), radial-gradient(80% 50vh at 100% 14vh, color-mix(in srgb, var(--bloom-header-mid) 36%, transparent), transparent), radial-gradient(90% 50vh at 40% 74vh, color-mix(in srgb, var(--bloom-header-start) 34%, transparent), transparent);
   margin: 0 -16px; padding: 6px 16px 24px; min-height: calc(100vh - 134px); margin-bottom: -20px; }
 .living .lv-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

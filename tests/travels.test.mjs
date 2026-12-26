@@ -1,5 +1,5 @@
 // Where you were, how you got between, what goes with a place, and what Ask says about it.
-import { travels, timedActivities } from '../src/lib/travels.js'
+import { travels, timedActivities, busiest } from '../src/lib/travels.js'
 import { placeAnswer } from '../src/lib/placeAnswer.js'
 import { splitTimePrefix } from '../src/lib/occurrences.js'
 let bad = 0
@@ -26,6 +26,11 @@ eq('time, visits and days', [by('Harborview').mins, by('Harborview').visits, by(
 eq('there and back are one route, most trips first', t.routes.map(r => [r.a.name, r.b.name, r.n, r.modes]), [['Home', 'Harborview', 10, { car: 10 }], ['Home', 'Gym', 4, { walk: 4 }]])
 eq('how long it usually takes', t.routes[0].mins, 30)
 eq('its path runs from the first place to the second', [t.routes[0].track[0], t.routes[0].track.at(-1)], [{ lat: 45.4, lng: -87.87 }, { lat: 45.43, lng: -87.84 }])
+eq('when you last made a route, and were last at a place', [t.routes[1].last, by('Gym').last], [at(2, 21), at(2, 20, 30)])
+ok('how far apart its ends are', Math.abs(t.routes[0].far - 4080) < 150, t.routes[0].far)
+eq('the busiest routes: half your trips or more', busiest(t.routes).map(r => r.n), [10])
+eq('or up to four', busiest([5, 5, 5, 5, 5, 5, 5, 5, 5, 5].map(n => ({ n, a: { id: 'x' }, b: { id: 'y' } }))).length, 4)
+eq('those near the main places first', busiest([{ n: 9, a: { id: 'x' }, b: { id: 'far' } }, { n: 2, a: { id: 'x' }, b: { id: 'y' } }], ['x', 'y']).map(r => r.n), [2])
 ok('a long gap between two places is not a trip', !t.routes.some(r => r.b.name === 'Cabin'))
 eq('places a finger’s width apart on the globe share a glow, with a dot for each town', t.regions.map(r => [r.name, r.places.length, r.areas.length]), [['Home', 4, 2]])
 
@@ -41,9 +46,9 @@ eq('an activity needs a known time; a tick alone is not one', timedActivities({ 
 console.log('— asking —')
 const says = (q) => placeAnswer(q, ask, { now: at(7, 12) })?.text ?? null
 const like = (q, re) => ok(q, re.test(says(q) || ''), says(q))
-like('Which routes do I drive the most?', /^The route you drove most in the last 28 days: Home ↔ Harborview, 10 times, usually about 30 min\.$/)
-like('what route do I walk most often', /walked most.*Home ↔ Gym, 4 times/)
-like('which routes do I bike most', /^None of your trips .* read as bike rides\. The route you made most, however you went: Home ↔ Harborview/)
+like('Which routes do I drive the most?', /^The route you drove most in the last 28 days: between Home and Harborview, 10 times, usually about 30 min\.$/)
+like('what route do I walk most often', /walked most.*between Home and Gym, 4 times/)
+like('which routes do I bike most', /^None of your trips .* read as bike rides\. The route you made most, however you went: between Home and Harborview/)
 like('Where do I spend the most time?', /^You spent the most time at Home.*Then Harborview \(43h 20m\), Cabin \(12h\) and Gym/)
 like('Where is my mood best?', /mood was highest at Home \(.*3 check-ins\) and lowest at Harborview .*not proof/)
 like('Where do I feel worst physically?', /body was lowest at Harborview/)

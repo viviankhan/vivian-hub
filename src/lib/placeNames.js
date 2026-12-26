@@ -70,6 +70,19 @@ export function mapsUrl(lat, lng, label = '') {
   return `https://maps.apple.com/?ll=${lat.toFixed(6)},${lng.toFixed(6)}&q=${q}`
 }
 
+// A link that starts the way there from where you are, in the device's own maps:
+// Apple Maps on an iPhone, iPad or Mac, Google Maps on anything else.
+// `mode` is how you usually go (lib/ride.js); left out, the maps app decides.
+export function directionsUrl(lat, lng, mode = '', agent = navigator.userAgent) {
+  const to = `${lat.toFixed(6)},${lng.toFixed(6)}`
+  if (/iPhone|iPad|iPod|Macintosh/.test(agent)) {
+    const how = { car: 'd', walk: 'w', bus: 'r', train: 'r' }[mode]
+    return `https://maps.apple.com/?daddr=${to}${how ? `&dirflg=${how}` : ''}`
+  }
+  const how = { car: 'driving', walk: 'walking', bus: 'transit', train: 'transit', bike: 'bicycling' }[mode]
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(to)}${how ? `&travelmode=${how}` : ''}`
+}
+
 // The spot's name if known; otherwise '' (and it's looked up in the background).
 export function spotName(lat, lng) {
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return ''
