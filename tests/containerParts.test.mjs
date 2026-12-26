@@ -75,4 +75,9 @@ assert.deepEqual({ ...rep.partMoves }, { r:485 })
 const filled = { start:420, auto:true, parts:[{ id:'r', host:'h', start:420, dur:30, baseTime:'07:00' }] }
 assert.deepEqual(slideLayout(filled, 420, 555), { start:555, base:420, parts:[{ id:'r', start:555, dur:30, baseTime:'07:00' }] })
 assert.equal(slideLayout({ ...filled, auto:false }, 420, 555), null)
-console.log('container parts: 45 checks passed')
+// A place on it is fine (Home). Moved by hand since: it goes where you put it, the rest keep their order.
+const repTwo = { '2026-12-14':{ host:{ start:480, parts:[{ id:'r', start:485, dur:20, baseTime:'07:00' }, { id:'s', start:505, dur:10, baseTime:'21:35' }] } } }
+const reps = [projectedRows[0], { id:'r', time:'07:00', durationMins:20, recurring:true, location:{ name:'Home', autoStart:false } }, { id:'s', time:'21:35', durationMins:10, recurring:true }]
+assert.deepEqual({ ...resolveContainerDay(repTwo, '2026-12-14', { rows:reps }).partMoves }, { r:485, s:505 })
+assert.deepEqual({ ...resolveContainerDay(repTwo, '2026-12-14', { rows:reps, moves:{ s:1300 } }).partMoves }, { r:485 })
+console.log('container parts: 47 checks passed')

@@ -15,9 +15,18 @@ const EDIT_LOG = [
     summary: 'Repeating tasks can go in a block',
     changes: [
       'When you add an existing task to a block, your repeating tasks can be picked too, like Rise and Shine. It’s the same task, with its steps, not a copy.',
+      'Tasks with a place on them can be picked too, like Shower with Home, and so can meds. The reminder moves with it.',
       'Only the icon of a task you can pick pulses, in that task’s own color. The bar at the bottom is one slim line in your theme’s colors.',
       'You can arrange a block that slid because your morning started late. If its components repeat with it, they start when your morning does.',
       'The minutes button on a step uses your theme’s colors instead of white.',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    summary: 'Bloom only asks how something went when it was a real event',
+    changes: [
+      'Things you do regularly, like Bloom dev, are never asked about. Bloom can tell because they repeat, show up on other days, or come up in your writing all the time.',
+      'Exams, interviews and presentations are still asked about. Anything smaller has to be a one-off you said you were nervous or excited about, and only that day or the next.',
     ],
   },
   {

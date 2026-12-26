@@ -1,5 +1,5 @@
 import RoutineComponents from './RoutineComponents.jsx'
-import { packContainer, packRunning, slideLayout, recordedPart, placedPartClock, protectedPartSource, partSourceClock, containerPartKey, partRevision } from '../lib/containerParts.js'
+import { ownTime, packContainer, packRunning, slideLayout, recordedPart, placedPartClock, protectedPartSource, partSourceClock, containerPartKey, partRevision } from '../lib/containerParts.js'
 import { partKeyOf, recurringPartKey, recipePart, makeRecipe } from '../lib/containerRecipes.js'
 import ShiftChooser from './ShiftChooser.jsx'
 import { occurrenceOnlyMovedTime } from '../lib/occurrenceEdit.js'
@@ -1834,7 +1834,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     return time ? { ...c, time } : c
   })
   // A repeating task on this day, in the shape the block's layout reads.
-  const repeatRow = id => { const o = recurringToday.find(x => x.id === id); return o ? { ...o, time: o._time || null, durationMins: o._dur } : null }
+  const repeatRow = id => { const o = recurringToday.find(x => x.id === id); return o ? { ...o, time: ownTime(id, o._time, timeOverrides), durationMins: o._dur } : null }
   const partSpan = (id, base) => {
     const host = partHosts[id]
     if (!host) return base
@@ -5457,13 +5457,13 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     // Done, started or answered: it keeps its place when the rest are arranged.
     const settled = !!c.done || !!c.startedAt || !!c.endedAt || !!t?.startedAt || !!t?.endedAt || (!!t && (tickedByHand(t) || markedNotDone(t)))
     return { id:c.id, title:c.text || 'Task', dur:c.durationMins, time, baseTime:partSourceClock(c), look:{ color:savedTaskLook(c, categories).color, icon:shownIconFor(c.text || '', c.icon, (categories || []).find(x => x.id === c.cat)?.icon) }, settled,
-      // Could never be a component: an appointment, a trip, a med, another block.
-      apart: !t || isBlockLike(c) || isMedSync(c.id) || isFixed(t) || (protectedPartSource(c) && !recordedPart(c)), holds: !!t && keepsTime(t),
+      // Could never be a component: an appointment, a trip, another block.
+      apart: !t || isBlockLike(c) || isFixed(t) || (protectedPartSource(c) && !recordedPart(c)), holds: !!t && keepsTime(t),
       // A 30-minute task already placed in a block was chosen as a part of it,
       // so it doesn't count as an event that holds its own time there.
       locked: !t || protectedPartSource(c) || isBlockLike(c) || (keepsTime(t) && (isFixed(t) || !reservedPartIds.has(c.id))) || !!c.done ||
         !!(partPositions[c.id] && !placedPartClock(c,partPositions[c.id])) ||
-        isMedSync(c.id) || tickedByHand(t) || markedNotDone(t) || (isToday && time != null && time <= now) }
+        tickedByHand(t) || markedNotDone(t) || (isToday && time != null && time <= now) }
   }
   const partRows = composeHost ? [...rawPartRows.values()].map(componentRow) : []
   const originalParts = !composeHost ? [] : savedHosts[composeHost.id]
@@ -5480,7 +5480,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     !partPositions[p.id] && !originalParts.some(x => x.id === p.id))
   const savedPartId = templateId => 'cp:' + (currentStorageUser() || 'local') + ':' + dateKey + ':' + encodeURIComponent(templateId)
   const chooseSavedParts = (taskTemplates || []).filter(t => composeHost && !t.block && !isFixed(t) && !t.person &&
-    !t.openEndedTimer && !t.location && !rawPartRows.has(savedPartId(t.id)))
+    !t.openEndedTimer && !t.location?.autoStart && !rawPartRows.has(savedPartId(t.id)))
     .map(t => ({ id:savedPartId(t.id), dur:t.durationMins, title:t.text || 'Task', baseTime:null, template:t }))
   const hostRepeats = !!composeHost && (recurringTasks || []).some(t => t.id === composeHost.id)
   const saveComponents = async (ids, extra) => {

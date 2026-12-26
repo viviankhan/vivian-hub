@@ -2,7 +2,7 @@ import TaskCheck, { StepBox, tapBox } from './TaskCheck.jsx'
 import { missedBelow } from '../lib/notDone.js'
 import { isMedSync } from '../lib/lifelog.js'
 import { useLifelogVersion } from './DayNote.jsx'
-import { placedPartClock } from '../lib/containerParts.js'
+import { placedPartClock, ownTime } from '../lib/containerParts.js'
 import ShiftChooser from './ShiftChooser.jsx'
 import { occurrenceOnlyMovedTime } from '../lib/occurrenceEdit.js'
 import { manualScheduleShift } from '../lib/slideDay.js'
@@ -362,7 +362,7 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
       if (!h) return { start:hhmm(time), end:hhmm(time) + dur }
       const ends = h.parts.map(p => {
         const o = occs.find(x => x.id === p.id)
-        const source = (commitments || []).find(c => c.id === p.id && c.date === dateStr) || (o && { ...o, time:o._time, durationMins:o._dur })
+        const source = (commitments || []).find(c => c.id === p.id && c.date === dateStr) || (o && { ...o, time:ownTime(o.id, o._time, savedMoves(dateStr)), durationMins:o._dur })
         const projected = placedPartClock(source,p)
         return projected ? hhmm(projected) + p.dur : null
       }).filter(x => x != null)
