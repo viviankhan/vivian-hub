@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'The campfire has a sound, and is in the blob at night',
+    changes: [
+      'In sleep mode, tap the speaker beside “Open Bloom” to hear the fire crackle softly. It’s off until you turn it on, and it stays how you left it on that device. When rain keeps the fire low, the sound is lower too.',
+      'It stops when you leave sleep mode. Your phone may also stop it when the screen locks.',
+      'You can go and sit by the fire from the blob’s menu, any time between your bedtime and when you wake, even after leaving it. During the day it isn’t there.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Today, around the campfire',
     changes: [
       'In sleep mode, the clothes you logged today are folded on a log by the fire. Today’s medal hangs on a stick beside them and moves with the weather: a slow sway, a twist in the snow, flying in the wind.',

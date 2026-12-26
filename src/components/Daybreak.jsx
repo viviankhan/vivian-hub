@@ -16,6 +16,8 @@ import LiveSky from './LiveSky.jsx'
 import Campfire from './Campfire.jsx'
 import CampLife from './CampLife.jsx'
 import { campNow } from '../lib/camp.js'
+import { audio } from '../lib/sounds.js'
+import { crackleOn, playCrackle, setCrackleOn } from '../lib/crackle.js'
 import { groundNow } from '../lib/ground.js'
 import { Garment, Outfit } from './Clothes.jsx'
 import { AddClothes, PieceEditor, useCloset } from './Wardrobe.jsx'
@@ -330,6 +332,19 @@ export function SleepMode({ now, date, since, outfit, wardrobe, badges, checkins
   const camp = campNow({ now, lat: wx.spot?.lat, weather, ground: groundNow(wx.fc, now, wx.spot?.lat), phase: outside.out.phase })
   const [stir, setStir] = useState(1), wake = () => setStir(n => Math.abs(n) + 1)
   useSheet(box, onWake, 'sleep')
+  // The fire's sound, off until you turn it on. Rain keeps it low, like the fire.
+  // Opened again in the night, a phone lets no sound out before the first tap.
+  const [heard, setHeard] = useState(crackleOn), sound = useRef(null), low = useRef(1); low.current = camp.fire
+  useEffect(() => {
+    if (!heard) return
+    const go = () => { if (!sound.current) sound.current = playCrackle(low.current) }, el = box.current
+    if (navigator.userActivation?.hasBeenActive ?? true) go()
+    // Tapped, or back from another app: a sound the phone had paused goes on.
+    const again = () => { if (document.visibilityState === 'visible') { go(); audio() } }
+    el.addEventListener('click', again); document.addEventListener('visibilitychange', again)
+    return () => { el.removeEventListener('click', again); document.removeEventListener('visibilitychange', again); sound.current?.stop(); sound.current = null }
+  }, [heard])
+  useEffect(() => { sound.current?.level(camp.fire) }, [camp.fire])
   useEffect(() => { if (stir < 0) return; const t = setTimeout(() => setStir(-stir), 6000); return () => clearTimeout(t) }, [stir])
   return <div ref={box} className={`db-screen slp${stir > 0 ? ' up' : ''}`} role="dialog" aria-modal="true" aria-label="Sleep mode" data-testid="sleep-mode" onClick={wake} onKeyDown={wake}>
     <Outside outside={outside} look={look} clear />
@@ -337,5 +352,8 @@ export function SleepMode({ now, date, since, outfit, wardrobe, badges, checkins
     <CampLife camp={camp} temp={weather?.temp ?? null} date={date} outfit={outfit} wardrobe={wardrobe} badges={badges} checkins={checkins} late={now - since > 1800000} />
     <i className="slp-dim" />
     <button type="button" className="fl-word" data-autofocus data-testid="sleep-wake" onClick={onWake}>Open Bloom</button>
+    <button type="button" className="slp-sound" data-testid="sleep-sound" aria-label="Fire sound" aria-pressed={heard} onClick={() => { setCrackleOn(!heard); setHeard(!heard) }}>
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.4L12 18.5v-13L7.4 9.5Z" />{heard ? <path d="M15.4 9.2a4 4 0 0 1 0 5.6M18 6.6a7.6 7.6 0 0 1 0 10.8" /> : <path d="M16 9.8l4.4 4.4M20.4 9.8 16 14.2" />}</svg>
+    </button>
   </div>
 }

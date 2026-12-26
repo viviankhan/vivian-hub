@@ -199,6 +199,10 @@ console.log('\n— sleep mode —')
   eq('leaving it ends it for the night; goodnight again starts it again', [at('2026-12-10T03:00', { answered: { ...said, 'awake:2026-12-09': ms('2026-12-10T02:00') } }), at('2026-12-10T03:00', { answered: { 'asleep:2026-12-09': ms('2026-12-10T02:30'), 'awake:2026-12-09': ms('2026-12-10T02:00') } })], [null, '2026-12-09'])
   eq('good morning opened early: up', at('2026-12-10T06:30', { mornings: { '2026-12-10': { at: ms('2026-12-10T06:20') } } }), null)
   eq('no waking time: 8½ hours', [at('2026-12-10T07:29', { wakeOn: () => null }), at('2026-12-10T07:30', { wakeOn: () => null })], ['2026-12-09', null])
+  const fire = (t, x = {}) => G.campOpen({ now: ms(t), askAt: (d) => ms(`${d}T22:56`), wakeOn: () => null, ...x, ...(x.wakeOn ? {} : { wakeOn }) })?.date ?? null
+  eq('the campfire: from bedtime until you wake, said goodnight or not, and never by day', [fire('2026-12-09T22:55'), fire('2026-12-09T22:56'), fire('2026-12-10T03:00'), fire('2026-12-10T07:25'), fire('2026-12-10T07:26'), fire('2026-12-10T14:00')], [null, '2026-12-09', '2026-12-09', '2026-12-09', null, null])
+  eq('still there after leaving sleep mode; gone once good morning is opened', [fire('2026-12-10T03:00', { answered: { ...said, 'awake:2026-12-09': ms('2026-12-10T02:00') } }), fire('2026-12-10T06:30', { mornings: { '2026-12-10': { at: ms('2026-12-10T06:20') } } })], ['2026-12-09', null])
+  eq('no bedtime known and no goodnight: not there', fire('2026-12-10T01:00', { askAt: () => null }), null)
   eq('a late first thing doesn’t hold it past 12 hours', at('2026-12-10T11:00', { wakeOn: () => ms('2026-12-10T13:00') }), null)
 }
 

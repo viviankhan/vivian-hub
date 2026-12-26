@@ -75,7 +75,7 @@ import { fetchGenres, genreDays, mergeGenreDays } from '../lib/genres.js'
 import { mealGaps, isMealTitle } from '../lib/meals.js'
 import { walkName, loggedTitle } from '../lib/walkName.js'
 import { dayFacts, roughStretch, easierDay, careFor, carePushes, weekView, isHunger, MEALS as CARE_MEALS, hmText as careHm, saysNotYet, addMeal, mealTexts, slotAt as foodSlotFor } from '../lib/care.js'
-import { asleepNow, wakeFor, goodnightDue, nightReminders, sleepClock, sleepAskMs, nextWake, alarmLabel, shortcutRunLink, dayRecap, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
+import { asleepNow, campOpen, wakeFor, goodnightDue, nightReminders, sleepClock, sleepAskMs, nextWake, alarmLabel, shortcutRunLink, dayRecap, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
 import { setExtraReminders } from '../lib/notifications.js'
 import { confidentGlyph } from '../lib/glyphs.jsx'
 import { PickerRemoveBar, PickerRemoveButton, usePickerRemove, usePickerRemoveMode } from './PickerRemove.jsx'
@@ -756,15 +756,20 @@ export function useMindWatch({
   const nightParts = partsOf(rules.parts, 'night')
   // Sleep mode: from goodnight until you wake, leave it, or tap one of Bloom's notifications.
   const sleeps = rules.goodnight && nightParts.includes('sleep')
-  const asleep = mind && ready && sleeps ? asleepNow({ now: Math.max(now, Date.now()), answered: mind.answered, mornings: mind.mornings,
-    wakeOn: (date) => wakeFor({ date, morning: scheduledRef.current ? scheduledRef.current(date) : [], wake: rules.wakeTime, readyMins: rules.readyMins })?.at ?? null }) : null
+  const night = mind && ready && sleeps ? { now: Math.max(now, Date.now()), answered: mind.answered, mornings: mind.mornings, askAt,
+    wakeOn: (date) => wakeFor({ date, morning: scheduledRef.current ? scheduledRef.current(date) : [], wake: rules.wakeTime, readyMins: rules.readyMins })?.at ?? null } : null
+  const asleep = night && asleepNow(night)
+  // The campfire can also be visited from the blob at night. It says nothing about
+  // whether you're asleep, and it goes with the night (lib/goodnight.js campOpen).
+  const camp = night && campOpen(night), [visiting, setVisiting] = useState(false)
+  const campGone = !camp; useEffect(() => { if (campGone) setVisiting(false) }, [campGone])
   const [tapped, setTapped] = useState(false)
   useEffect(() => {
     const onMsg = (e) => { if (e.data?.type === 'notification-click') setTapped(true) }
     try { navigator.serviceWorker?.addEventListener('message', onMsg) } catch {}
     return () => { try { navigator.serviceWorker?.removeEventListener('message', onMsg) } catch {} }
   }, [])
-  const wakeUp = () => { if (asleep) markAnswered([`awake:${asleep.date}`]) }
+  const wakeUp = () => { setVisiting(false); if (asleep) markAnswered([`awake:${asleep.date}`]) }
   useEffect(() => { if (tapped && mind) { setTapped(false); wakeUp() } }, [tapped, !!mind])   // eslint-disable-line react-hooks/exhaustive-deps
   // The day in pictures, from the same records the lines come from.
   const picturesFor = (date) => {
@@ -1167,7 +1172,8 @@ export function useMindWatch({
   useEffect(() => { if (tappedKey) { setOpenKey(tappedKey); setAskedCare(false) } }, [tappedKey])
   const opened = openKey ? offers.find(o => o.key === openKey || 'kind:' + o.kind === openKey) : null
   if (!overlay && opened) overlay = opened.sheet
-  if (!overlay && asleep) overlay = <SleepMode now={now} date={asleep.date} since={mind.answered[`asleep:${asleep.date}`]} outfit={mind.outfits?.[asleep.date]} wardrobe={mind.wardrobe} badges={badges} checkins={checkins} onWake={wakeUp} />
+  const fire = asleep ? { date: asleep.date, since: mind.answered[`asleep:${asleep.date}`] } : visiting && camp
+  if (!overlay && fire) overlay = <SleepMode now={now} date={fire.date} since={fire.since} outfit={mind.outfits?.[fire.date]} wardrobe={mind.wardrobe} badges={badges} checkins={checkins} onWake={wakeUp} />
   // Every page that draws an outfit can reach your own clothes.
   if (overlay) overlay = <Closet.Provider value={closet}>{overlay}</Closet.Provider>
   // Answered or put away: closed for good, so it can't come back open later.
@@ -1266,7 +1272,7 @@ export function useMindWatch({
     where: wxSpot?.from === 'here' ? 'It’s for where you last were.' : wxSpot?.from === 'home' ? 'It’s for home.' : wxSpot ? 'It’s for the spot you gave.' : 'Bloom doesn’t know where you are yet. Good morning has a button for it.',
     show: (when) => { closeSettings?.(); when === 'morning' ? setMorningOpen(true) : setNightForced(true) },
   } : null
-  return { asleep: mind && ready ? !!asleep : null, nameAsk, weatherChip, daybreak, foods, openMeal, card, overlay: foodPhoto.ui ? <>{foodPhoto.ui}{overlay}</> : foodOverlay || overlay, offers, openFood, patternAnswers: mind?.answered, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
+  return { asleep: mind && ready ? !!asleep : null, campfire: camp && !asleep ? { visit: () => setVisiting(true) } : null, nameAsk, weatherChip, daybreak, foods, openMeal, card, overlay: foodPhoto.ui ? <>{foodPhoto.ui}{overlay}</> : foodOverlay || overlay, offers, openFood, patternAnswers: mind?.answered, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
 }
 
 // Open the card's own settings at one group ('ask' | 'night' | 'morning' |

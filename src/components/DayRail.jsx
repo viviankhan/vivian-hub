@@ -137,6 +137,7 @@ export default function DayRail({
   pushUndo = null, asOneUndo = (run) => run(),
   momentLogged = null,   // (was, next) says what was just saved, with Undo (App.jsx)
   onEditMoment = null,   // ({ checkinId }) opens the full form on a mood already saved
+  campfire = null,  // { visit } at night, to sit by the fire; null by day (components/Mind.jsx)
   nameAsk = null,   // { start } until the blob has asked what to call you (components/Mind.jsx)
   bedtime = null,   // { due, start } while tonight's goodnight is waiting to be started (components/Mind.jsx)
   foods = null, onOpenMeal = null, // the food log, and (id) opens one meal from it
@@ -901,6 +902,8 @@ export default function DayRail({
               { id: 'mood', cloud: todayMoments.length ? todayMoments[todayMoments.length - 1].mood : 4, testId: 'log-mood', label: 'Log mood and health', onClick: openMood },
               // Go to sleep now, without waiting for the blob to think of it.
               isToday && bedtime && { id: 'sleep', icon: 'moon', testId: 'rail-sleep-now', label: 'Go to sleep now. Start goodnight.', onClick: () => { closeAll(); bedtime.start() } },
+              // By the fire, only at night. By day it's gone, and nothing says where it went.
+              isToday && campfire && { id: 'fire', icon: 'flame', testId: 'rail-fire', label: 'Sit by the campfire', onClick: () => { closeAll(); campfire.visit() } },
               // A meal.
               onLogFood && { id: 'food', icon: 'utensils', testId: 'log-food', label: 'Log food', onClick: () => { closeAll(); onLogFood(isToday ? undefined : dateKey) } },
             ].filter(Boolean)} />
@@ -940,10 +943,10 @@ function BlobMenu({ anchor, items }) {
   const first = useRef(null)
   useEffect(() => { first.current?.focus({ preventScroll: true }) }, [])
   const foot = window.innerHeight - anchor.top < 96, head = anchor.top < 100
-  const three = items.length > 2
+  const three = items.length > 2, four = items.length > 3
   // Where the first one goes, how far to the next, and how far from the blob. A
-  // quarter turn, by an edge, holds three only a little further out.
-  const [from, step, r] = foot || head ? [foot ? -90 : 0, three ? 45 : 60, three ? 78 : 64] : three ? [-80, 62, 64] : [-48, 58, 64]
+  // quarter turn, by an edge, holds three only a little further out, and four further still.
+  const [from, step, r] = four ? (foot || head ? [foot ? -90 : 0, 30, 106] : [-80, 50, 78]) : foot || head ? [foot ? -90 : 0, three ? 45 : 60, three ? 78 : 64] : three ? [-80, 62, 64] : [-48, 58, 64]
   return (
     <div className="rail-anchor" role="group" aria-label="Log" style={{ left: anchor.left, top: anchor.top }}>
       <div className="rail-anchor-blob" aria-hidden="true"><GuideBlob size={54} tint="#8FB0D8" speaking /></div>

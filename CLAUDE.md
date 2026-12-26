@@ -129,9 +129,12 @@ Vivian (2026-12-26): "After sleep tight, bloom should enter a sleep mode where i
 She added: "A campfire or something slowly crackling at the bottom could be nice with like foliage that reflects the season and weather". That is
 `Campfire.jsx`, from `src/lib/camp.js`.
 
-Around it is the day (`CampLife.jsx`). She asked (2026-12-26) for "today's clothes ... folded next to the fire on surrounding logs", "a medal for today if
+Around it is the day (`CampLife.jsx`), and its sound, off until turned on there (`src/lib/crackle.js`). She asked (2026-12-26) for "today's clothes ... folded next to the fire on surrounding logs", "a medal for today if
 one was earned" moving with the weather, "A board of medals off to the left", and the mood clouds as "cute pets": "The clouds change every day so ... yeah
 they don't carry over" and "their behaviors reflect what they are". How each one behaves is `NATURE` in `src/lib/pets.js`. Only what was logged is there.
+She added: "I want it to be accessible between sleep and wake times on bloom too via blob but to disappear during the day", and "Something's fun about the
+inaccessibility". So it's in the blob's menu at night only (`campOpen` in `src/lib/goodnight.js`), and nothing by day points to it. A wellness part of the app
+where these places can be found is a maybe, for later.
 
 ## Working in the repo
 

@@ -6,7 +6,7 @@
 // chime; the system push still uses the phone's default.)
 
 let ctx = null
-function audio() {
+export function audio() {
   if (typeof window === 'undefined') return null
   try {
     if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)()
