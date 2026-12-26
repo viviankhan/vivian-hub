@@ -35,6 +35,7 @@ import { SLOT_WORD, useFoodPhoto, whenWords } from './FoodPhoto.jsx'
 import { mealEvidenceFromFood, readFoodEntries, updateFoodEntry } from '../lib/foodIntake.js'
 import { removeFoodPhoto, sweepFoodPhotos, writeFoodPhoto } from '../lib/foodPhotoCache.js'
 import { getJournal } from '../lib/lifelog.js'
+import { useMissing } from '../lib/useCoverage.js'
 import { linksFrom, breakAsk as findBreakAsk } from '../lib/moodLinks.js'
 import { getVisits as presenceVisits, PRESENCE_EVENT } from '../lib/presence.js'
 import { atPlace } from '../lib/locationCheck.js'
@@ -337,7 +338,9 @@ export function useMindWatch({
     if (!webSyncAvailable) return
     const src = await getWebSource()
     setWebSource(src)
-    if (src) setWebRows(await fetchWebVisits(HISTORY_DAYS))
+    if (!src) return
+    const { rows, status } = await fetchWebVisits(HISTORY_DAYS)
+    setWebRows(prev => (status !== 'complete' && prev.length > rows.length ? prev : rows))
   }, [])
   useEffect(() => {
     if (!ready) return
@@ -756,8 +759,10 @@ export function useMindWatch({
       .then(([journal, study]) => { if (alive) setLinkExtra({ journal: Array.isArray(journal) ? journal : [], feedback: (study && study.feedback) || {} }) })
     return () => { alive = false }
   }, [ready, linkTick])
-  const moodLinked = useMemo(() => linksFrom({ appUse: sessions, webRows, checkins, journal: linkExtra.journal, timeLogs, episodes, effects: careFx, plays, songFeels, feelChoices, now }),
-    [sessions, webRows, checkins, linkExtra, timeLogs, episodes, careFx, plays, songFeels, feelChoices, Math.floor(now / 300000)])   // eslint-disable-line react-hooks/exhaustive-deps
+  // Not from a history that was cut off (lib/coverage.js).
+  const cutOff = useMissing('place_events', 'web_visits?') !== 'no'
+  const moodLinked = useMemo(() => cutOff ? { links: [], sittings: [] } : linksFrom({ appUse: sessions, webRows, checkins, journal: linkExtra.journal, timeLogs, episodes, effects: careFx, plays, songFeels, feelChoices, now }),
+    [sessions, webRows, checkins, linkExtra, timeLogs, episodes, careFx, plays, songFeels, feelChoices, cutOff, Math.floor(now / 300000)])   // eslint-disable-line react-hooks/exhaustive-deps
   const careBreak = useMemo(() => findBreakAsk({ links: moodLinked.links, feedback: linkExtra.feedback, sittings: moodLinked.sittings, now }), [moodLinked, linkExtra, now])
   const careAsk = useMemo(() => {
     if (!mind || careSnooze > now) return null
@@ -1044,7 +1049,7 @@ export function useMindWatch({
     } else if (careAsk.kind === 'easy') {
       offer({ key: careAsk.key, kind: 'easy', text: 'Want to give yourself a bit more room today?', sub: (careAsk.lines || [])[0] || '', open: 'See what could wait', dismiss: () => markAnswered(careAsk.keys),
         sheet: <EasierDaySheet key={careAsk.key} ask={careAsk} keep={easierDay((careToday?.items || []).filter(t => !t.block), now).keep} aside={careAside}
-        onAside={(picked) => { for (const t of picked) { try { setAside?.(t, 'easier-day') } catch {} } markAnswered(careAsk.keys) }}
+        onAside={(picked) => { setAside?.(picked, 'easier-day'); markAnswered(careAsk.keys) }}
         onKeep={() => markAnswered(careAsk.keys)}
         onNever={() => markAnswered([...careAsk.keys, `care:${today}:off`])} /> })
     } else if (careAsk.kind === 'break') {

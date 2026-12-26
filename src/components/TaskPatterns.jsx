@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { rated, beside } from '../lib/ratingWords.js'
 import { recordedTaskPatterns } from '../lib/taskOutcomes.js'
+import { useMissing, MISSING_TITLE, MISSING_LINE } from '../lib/useCoverage.js'
 import { taskMoodPattern } from '../lib/taskMoodPattern.js'
 import { dayKey, dayKeysBetween, keyToDate } from '../lib/wellness.js'
 
@@ -19,6 +20,9 @@ export default function TaskPatterns({ scheduledOn, from, to, checkins = [], ope
   const { marked, unchecked, done, auto, ambiguous } = totals
   const today = dayKey(new Date(now))
   const comparison = useMemo(() => taskMoodPattern(patterns, checkins, { today, now }), [patterns, checkins, today, now])
+  // A tick that didn't load would look like a miss.
+  const loaded = useMissing('completions', 'commitments', 'recurring_tasks')
+  if (loaded !== 'no') return loaded === 'yes' ? <section className="in-card task-patterns" data-testid="cut-off"><p className="task-patterns-empty">{MISSING_TITLE} {MISSING_LINE}</p></section> : null
   return (
     <section className="in-card task-patterns" aria-labelledby="task-patterns-title">
       <div className="task-patterns-kicker">Task records</div>

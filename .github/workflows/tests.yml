@@ -1,9 +1,9 @@
-# The checks, on any branch but main. They don't hold up a deploy (deploy.yml).
+# The checks, run by hand from the Actions tab. They used to run on every push
+# and held up the live app's own update in the queue (Vivian, 2026-12-25).
 name: Tests
 
 on:
-  push:
-    branches-ignore: [main]
+  workflow_dispatch:
 
 jobs:
   test:

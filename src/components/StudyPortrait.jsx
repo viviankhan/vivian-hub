@@ -15,6 +15,7 @@
 // ─────────────────────────────────────────────────────────────
 import { rated } from '../lib/ratingWords.js'
 import { emotionMeta } from '../lib/wellness.js'
+import { MISSING_TITLE, MISSING_LINE } from '../lib/useCoverage.js'
 import { fmtHours } from '../lib/insights.js'
 import { RULES, TURN, putAway } from '../lib/scientist.js'
 import { LastDays } from './YouLandscape.jsx'
@@ -128,7 +129,7 @@ export function Theory({ t, fb, mark, table = null, open = false, onToggle }) {
   )
 }
 
-export function PortraitLead({ s, ready, since, recorded, fb, mark, table = null, n = null, picture = null }) {
+export function PortraitLead({ s, ready, cutOff = false, since, recorded, fb, mark, table = null, n = null, picture = null }) {
   const lead = s?.lead, t = lead?.theory && s.theories.find(x => x.id === lead.theory), c = lead?.change
   const joined = !!(t && c)   // a change this week that a pattern is about
   const id = lead?.theory || (lead?.value ? 'value:' + lead.value : null)
@@ -136,8 +137,8 @@ export function PortraitLead({ s, ready, since, recorded, fb, mark, table = null
     <section className="you-lead" data-testid="portrait-lead" aria-labelledby="you-lead-title">
       <div className="you-lead-in">
         {(lead?.label || n) && <div className="you-kicker">{n && <i className={t?.verdict === 'held' ? '' : 'early'}>{n}</i>}{lead.label || 'Different this week'}</div>}
-        <h2 id="you-lead-title">{lead ? lead.title : ready ? 'Nothing stands out yet.' : 'One moment…'}</h2>
-        {t?.past ? <Turned t={t} /> : lead ? [t && !joined ? t.line : lead.lines[0]].map(l => <p key={l} className={t ? 'you-say long' : 'you-say'}>{l}</p>) : ready && <p className="you-say">I’m getting to know your days.</p>}
+        <h2 id="you-lead-title">{lead ? lead.title : cutOff ? MISSING_TITLE : ready ? 'Nothing stands out yet.' : 'One moment…'}</h2>
+        {t?.past ? <Turned t={t} /> : lead ? [t && !joined ? t.line : lead.lines[0]].map(l => <p key={l} className={t ? 'you-say long' : 'you-say'}>{l}</p>) : cutOff ? <p className="you-say" data-testid="cut-off">{MISSING_LINE}</p> : ready && <p className="you-say">I’m getting to know your days.</p>}
         {id && <div className="you-under">
           {t && <Evidence t={t} table={table} first={joined && <><div className="you-status">{status(t)}</div><p>{t.head}</p><p>{t.line}</p></>} foot={<Marks id={id} fb={fb} mark={mark} />} />}
           {!t && <Marks id={id} fb={fb} mark={mark} />}

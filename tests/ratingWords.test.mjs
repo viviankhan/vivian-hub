@@ -21,5 +21,5 @@ const mixed = [[1, 6], [4, 14], [8, 19], [12, 23], [40, 9], [70, 15]].map(x => e
 assert.equal(symptomSays(row(12, 8, 4, 1), mixed, today).head, 'Migraine has been logged more often lately.')
 assert.match(symptomSays(row(12, 8, 4, 1), mixed.slice(0, 5), today).head, /last logged yesterday/, 'not called more often when logging had only just begun')
 // And nowhere in what Bloom says is a rating given out of 5. (MoodPick is the slider itself, read out by a screen reader.)
-for (const dir of ['../src/lib/', '../src/components/']) for (const f of readdirSync(new URL(dir, import.meta.url))) if (/\.jsx?$/.test(f) && !['Edits.jsx', 'MoodPick.jsx'].includes(f)) assert.ok(!/\}(\/5\b| (out )?of 5\b)/.test(readFileSync(new URL(dir + f, import.meta.url), 'utf8')), f)
+for (const dir of ['../src/lib/', '../src/lib/evidence/', '../src/components/']) for (const f of readdirSync(new URL(dir, import.meta.url))) if (/\.jsx?$/.test(f) && !['Edits.jsx', 'MoodPick.jsx'].includes(f)) assert.ok(!/\}(\/5\b| (out )?of 5\b)/.test(readFileSync(new URL(dir + f, import.meta.url), 'utf8')), f)
 console.log('Ratings in words: all passed')

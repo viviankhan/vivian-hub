@@ -88,4 +88,44 @@ try {
   rows=await page.evaluate(()=>JSON.parse(localStorage.getItem('vivian_wellness_checkins')))
   assert.equal(rows.at(-1).date,'2026-12-24'); assert.equal(rows.at(-1).ts,'2026-12-24T15:00:00.000Z')
   console.log('PASS empty prior day selection persists exact date and time')
+  // A coloured stretch over the line (one that ended, one still going, a mood
+  // with an end time) used to swallow the tap, or end what was still going.
+  await page.evaluate(()=>{
+    localStorage.setItem('vivian_wellness_checkins',JSON.stringify([
+      {id:'m',date:'2026-12-25',ts:'2026-12-25T08:10:00.000Z',endTs:'2026-12-25T09:00:00.000Z',mood:4,emotions:[],note:''}]))
+    localStorage.setItem('vivian_wellness_episodes',JSON.stringify([
+      {id:'done',effectId:'fx-pain',start:'2026-12-25T08:05:00.000Z',end:'2026-12-25T12:00:00.000Z',note:''},
+      {id:'going',effectId:'fx-migraine',start:'2026-12-25T12:30:00.000Z',end:null,note:''}]))
+    localStorage.setItem('bloom_fx_end_confirmed','1')
+    // An opening of the app, whose small time label reaches over the line.
+    const p = JSON.parse(localStorage.getItem('bloom_presence') || '{}'), at = Date.parse('2026-12-25T13:40:00Z')
+    localStorage.setItem('bloom_presence',JSON.stringify({...p,visits:[[at,at+300000],...(p.visits||[])]}))
+  })
+  await page.reload({waitUntil:'domcontentloaded'}); await line.waitFor(); await page.waitForTimeout(1500)
+  assert.equal(await page.locator('.rail-trail').count(),3)
+  const before = await page.evaluate(()=>localStorage.getItem('vivian_wellness_episodes'))
+  assert.ok(await page.locator('.rail-open-time').count()>=1)
+  // Every point down the coloured line reaches the line, a marker or the blob.
+  const odd = await page.evaluate(async () => {
+    const found = {}
+    for (let top = 0; ; top += 400) {
+      window.scrollTo(0,top); await new Promise(r=>requestAnimationFrame(r))
+      const r = document.querySelector('.rail-record-line').getBoundingClientRect(), x = r.left + r.width/2
+      const nav = document.querySelector('nav')?.getBoundingClientRect().top || innerHeight
+      for (let y = Math.max(120,r.top+2); y < Math.min(innerHeight-120,r.bottom-2,nav); y += 4) {
+        const el = document.elementFromPoint(x,y)
+        if (!el?.closest('.rail-record-line, .rail-mark, .rail-blob')) found[el?.className || el?.tagName] = Math.round(y)
+      }
+      if (top + innerHeight >= document.documentElement.scrollHeight) break
+    }
+    return found
+  })
+  assert.deepEqual(odd,{})
+  for (const [i,time] of [[0,/8:30 AM/],[1,/2:00 PM/]]) {
+    await tapAtTaskMiddle(i)
+    assert.match(await title.innerText(),time)
+    await page.locator('.rail-film').tap({position:{x:360,y:80},force:true}); await page.waitForTimeout(500)
+  }
+  assert.equal(await page.evaluate(()=>localStorage.getItem('vivian_wellness_episodes')),before)
+  console.log('PASS a tap on a coloured stretch opens the sheet and ends nothing')
 } finally { await browser.close(); await new Promise(resolve=>server.close(resolve)) }

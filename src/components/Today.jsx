@@ -286,29 +286,28 @@ const nestRight = (outer) => (outer?.length || 0) * NEST_INSET
 // At an overlap the earlier task uses its usual pill dimensions. Only its
 // layout slot gets shorter, so the normal pill can paint behind the next row.
 // No second lane, continuation segment, label, or schedule edit.
-// Overlap alone must never make a task look completed. Keep each pill's
-// category colour solid when unchecked; a checked pill gets the same muted
-// colour in both its own segment and the continuation. Mix against cream
-// instead of making the pill transparent, so the pill behind cannot tint it.
-const overlapPillColor = (color, done) => done ? `color-mix(in srgb, ${color} 50%, var(--cream))` : color
+// The pill is always drawn in the task's full colour. A ticked task is faded
+// by its whole row, overlapping or not, so ticked tasks all look
+// alike and two that overlap mix their colours where they cross.
+// A task that holds others is drawn as a block, never as a block and a pill.
+const DONE_OPACITY = .5
 const durationPillHeight = mins => Math.max(52, Math.round(spanHeight(mins)))
 // Rows have a minimum height, so a short pill can end before the next row
 // starts even though its time runs into it. Then it reaches just into the next
 // row (`overlapMins` of it, 18 to 40px) so the layering still shows.
-function LayeredPill({ mins, color, solidPx = 0, done = false, overlapMins = 0 }) {
+function LayeredPill({ mins, color, solidPx = 0, overlapMins = 0 }) {
   let full = durationPillHeight(mins)
   const own = Math.max(0, Math.round(solidPx))
   if (own > 0 && overlapMins > 0 && full < own + 18) full = own + Math.round(Math.max(18, Math.min(40, spanHeight(overlapMins))))
   const solid = Math.min(full, own)
-  const fill = overlapPillColor(color, done)
   return <>
     <div aria-hidden="true" data-testid="layered-task-pill" style={{
       position:'absolute', left:0, top:0, width:52, height:full,
-      borderRadius:26, background:fill, pointerEvents:'none', zIndex:-2,
+      borderRadius:26, background:color, pointerEvents:'none', zIndex:-2,
     }} />
     {solid > 0 && <div aria-hidden="true" data-testid="layered-task-pill-own" style={{
       position:'absolute', left:0, top:0, width:52, height:solid,
-      borderRadius: solid >= full ? 26 : '26px 26px 0 0', background:fill, pointerEvents:'none', zIndex:0,
+      borderRadius: solid >= full ? 26 : '26px 26px 0 0', background:color, pointerEvents:'none', zIndex:0,
     }} />}
   </>
 }
@@ -490,7 +489,7 @@ function BandCheck({ checked, color, onToggle }) {
 }
 // A block is a big area with words on it: its mood tint is gentler than a pill's.
 const BAND_VEIL = 0.5
-function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = false, menu = [], look = null, layers = null, nowAt = null, sleepRecord = null, sleepPlanned = true, sourceOverlapMins = 0 }) {
+function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = false, menu = [], look = null, layers = null, nowAt = null, sleepRecord = null, sleepPlanned = true }) {
   // A block is often drawn in several pieces (one per task inside it). Drips
   // hang only off its real bottom edge, never off each piece.
   const bandShape = look?.shape === 'drippy' ? (seg.roundBottom ? 'drippy' : null) : (look?.shape || null)
@@ -503,7 +502,6 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
     return (
       <div data-time-span="1" data-smin={seg.start} data-emin={seg.end} style={{ position:'relative', zIndex:0, minHeight:54, margin: seg.outer?.length ? 0 : '4px 0', padding: seg.outer?.length ? '4px 0' : 0, opacity: done?.7:1 }}>
         <OuterFilms tints={seg.outer} />
-        {sourceOverlapMins > 0 && <div style={{position:'absolute',top:14,left:52,zIndex:-2,pointerEvents:'none'}}><LayeredPill mins={sourceOverlapMins} color={seg.color} done={done} /></div>}
         <div style={{ position:'absolute', top: seg.outer?.length ? 4 : 0, bottom: seg.outer?.length ? 4 : 0, left:nestLeft(seg.outer), right:nestRight(seg.outer), background:seg.color, opacity: (seg.opacity ?? BLOCK_FILM_OPACITY) * (done ? 0.6 : 1), zIndex:-1, borderRadius:16 }} />
         <div style={{ position:'absolute', top:0, bottom:0, left:76.5, width:3, borderRadius:3, background:seg.color, opacity:.5, zIndex:-1 }} />
         {/* "Now" is somewhere in this folded block: the dot rides its row, as
@@ -541,7 +539,6 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
     <div onClick={onAdd} title="Add a task in this block" data-time-span="1" data-smin={seg.start} data-emin={seg.end}
       style={{ position:'relative', zIndex:0, minHeight:h, cursor:'pointer' }}>
       <OuterFilms tints={seg.outer} />
-      {sourceOverlapMins > 0 && <div style={{position:'absolute',top:14,left:52,zIndex:-2,pointerEvents:'none'}}><LayeredPill mins={sourceOverlapMins} color={seg.color} done={checked} /></div>}
       <div data-band-shape={bandShape || ''} style={{ position:'absolute', top: seg.roundTop?6:0, bottom: seg.roundBottom?6:0, left:nestLeft(seg.outer), right:nestRight(seg.outer), background:seg.color, opacity:seg.opacity ?? BLOCK_FILM_OPACITY, zIndex:-1,
         borderTopLeftRadius:seg.roundTop?16:0, borderTopRightRadius:seg.roundTop?16:0, borderBottomLeftRadius:seg.roundBottom?16:0, borderBottomRightRadius:seg.roundBottom?16:0,
         ...(bandShape ? { clipPath: bandClip(bandShape), WebkitClipPath: bandClip(bandShape) } : {}) }} />
@@ -1000,7 +997,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
   const spanDur = cut ? shownMins : task._dur
   const durH = spanDur && !sameTimeAs ? spanHeight(spanDur) : 0
   const pillH = durationPillHeight(spanDur)
-  const pillIconColor = openTimerPending ? color : isDone && (cut || underLayer) ? 'var(--text)' : iconColorOn(color)
+  const pillIconColor = openTimerPending ? color : iconColorOn(color)
   const blockMinH = cut || spanDur ? Math.max(84, Math.round(durH + 28)) : undefined
 
   // How far "now" sits into this task's pill (0–1), for the current task's
@@ -1068,7 +1065,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
   })
 
   return (
-    <div ref={rowRef} data-dragging={drag ? '1' : undefined} style={{ position:'relative', zIndex:drag ? 30 : 0, display:'flex', gap:0, minHeight:blockMinH, opacity:isDone && !cut && !underLayer ? .5 : 1, transition:drag ? 'none' : 'opacity .3s',
+    <div ref={rowRef} data-dragging={drag ? '1' : undefined} style={{ position:'relative', zIndex:drag ? 30 : 0, display:'flex', gap:0, minHeight:blockMinH, opacity:isDone ? DONE_OPACITY : 1, transition:drag ? 'none' : 'opacity .3s',
       ...(drag ? { transform:`translateY(${drag.dy}px)`, filter:'drop-shadow(0 8px 18px rgba(20,40,60,.22))' } : {}) }}>
       {drag && drag.mins != null && (
         <span data-testid="drag-time" style={{ position:'absolute', top:-14, left:52, zIndex:2, fontSize:12, fontWeight:700, color:'white', background:'var(--forest, #2F4A3A)', padding:'3px 9px', borderRadius:10, whiteSpace:'nowrap', pointerEvents:'none' }}>
@@ -1119,13 +1116,13 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
           data-smin={timeMins != null ? timeMins : ''}
           data-emin={(timeMins != null && spanDur) ? timeMins + spanDur : ''}
           data-shape={look?.shape || ''}
-          style={{ position:'relative', overflow:cut ? 'visible' : 'hidden', width:openTimerPending ? 36 : 52, height:openTimerPending ? 36 : pillH, borderRadius:26, flexShrink:0, background:openTimerPending || cut ? 'transparent' : underLayer ? overlapPillColor(color, isDone) : color, border:openTimerPending ? `2px solid ${color}` : 'none', display:'flex', alignItems:'center', justifyContent:'center',
+          style={{ position:'relative', overflow:cut ? 'visible' : 'hidden', width:openTimerPending ? 36 : 52, height:openTimerPending ? 36 : pillH, borderRadius:26, flexShrink:0, background:openTimerPending || cut ? 'transparent' : color, border:openTimerPending ? `2px solid ${color}` : 'none', display:'flex', alignItems:'center', justifyContent:'center',
           cursor: onDragTo ? (drag ? 'grabbing' : 'grab') : (onOpen ? 'pointer' : 'default'), userSelect:'none', WebkitUserSelect:'none', WebkitTouchCallout:'none',
           boxShadow:isCurrent && !look?.shape ?`0 0 0 4px ${color}33`:'none',
           // The mood it sat in decides its outline: a high that felt unwell is
           // spiky, a low that felt unwell drips (lib/dayLayers.js).
           ...(!openTimerPending && !cut && look?.shape ? { clipPath: `path('${pillPath(look.shape, 52, pillH)}')`, WebkitClipPath: `path('${pillPath(look.shape, 52, pillH)}')`, borderRadius: look.shape === 'spiky' ? 0 : 26 } : {}) }}>
-          {cut && <LayeredPill mins={task._dur} color={color} solidPx={rowH ?? pillH} done={isDone} overlapMins={task._dur - shownMins} />}
+          {cut && <LayeredPill mins={task._dur} color={color} solidPx={rowH ?? pillH} overlapMins={task._dur - shownMins} />}
           {/* …and its light: pale where you were high, dark where you were
               low, sliding from one to the other down the task. */}
           {/* Progress shade — lighter fill(s) marking how far along the task is:
@@ -1153,7 +1150,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
       {/* Card. When this row is also carrying its band's header (the block's
           name + its ⋯, laid over the top of the row), the card starts below it
           instead of underneath it. */}
-      <div style={{ flex:1, minWidth:0, paddingTop:(routineTint && bandLabel) ? 36 : 8, paddingBottom:12, paddingLeft:10, opacity:isDone && (cut || underLayer) ? .5 : 1 }}>
+      <div style={{ flex:1, minWidth:0, paddingTop:(routineTint && bandLabel) ? 36 : 8, paddingBottom:12, paddingLeft:10 }}>
         <div onClick={()=>onOpen&&onOpen()} style={{ cursor:onOpen?'pointer':'default', minHeight:44 }}>
           {timeLine && (
             <div style={{ fontSize:12, color:isCurrent?'var(--teal)':'var(--muted)', fontWeight:600, marginBottom:2, display:'flex', alignItems:'center', gap:6 }}>
@@ -1398,21 +1395,10 @@ function addDays(key, delta) {
 // to feel endless while you flick, bounded so the strip stays light.
 const WHEEL_BACK = 120
 const WHEEL_FWD  = 120
-function WeekStrip({ viewDate, setViewDate, today, commitments, categories, doneCount, total, dayProgress, isToday, summary, todos, recurringTasks, recurringExceptions, centerNonce = 0 }) {
+function WeekStrip({ viewDate, setViewDate, today, commitments, categories, doneCount, total, dayProgress, isToday, centerNonce = 0 }) {
   const base = new Date(viewDate + 'T12:00:00')
   const wheelRef = useRef(null)
   const colorFor = (c) => c.color || (categories || []).find(x => x.id === c.cat)?.color || TAG_COLORS[c.cat] || '#9CA3AF'
-  // Streak mode: a day "lights up" when it has scheduled items and every one is
-  // done (commitments + recurring instances, matching the timeline).
-  const dayAllDone = (key) => {
-    const cs = (commitments || []).filter(c => c.date === key && !c.block)
-    const rs = recurringOccurrencesForDate(recurringTasks, key, recurringExceptions).filter(o=>!o.block)
-    const items = [
-      ...cs.map(c => !!(todos?.[c.id] || c.done)),
-      ...rs.map(o => !!(todos?.[`${key}_${o.id}`])),
-    ]
-    return items.length > 0 && items.every(Boolean)
-  }
   const monthDay = base.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })
   const year = base.getFullYear()
 
@@ -1423,18 +1409,16 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
     for (let i = -WHEEL_BACK; i <= WHEEL_FWD; i++) arr.push(addDays(today, i))
     return arr
   }, [today])
-  // Per-day markers (dots or streak flame), memoized so a 30s "now" re-render
-  // of the parent doesn't recompute recurring occurrences for every day.
+  // Each day's dots, memoized so a 30s "now" re-render of the parent doesn't
+  // work them out again for every day.
   const dayMeta = useMemo(() => {
     const m = {}
     for (const key of days) {
-      m[key] = summary === 'streak'
-        ? { streak: dayAllDone(key) }
-        : { dots: (commitments || []).filter(c => c.date === key && !c.block).slice(0, 5).map(colorFor) }
+      m[key] = { dots: (commitments || []).filter(c => c.date === key && !c.block).slice(0, 5).map(colorFor) }
     }
     return m
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [days, summary, commitments, categories, todos, recurringTasks, recurringExceptions])
+  }, [days, commitments, categories])
 
   // Center a given day in the wheel by setting scrollLeft directly — no page
   // scroll side effects, unlike scrollIntoView. Selection is never touched here;
@@ -1503,9 +1487,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
                 background: sel ? 'var(--teal)' : (isTod ? 'rgba(14,158,142,.14)' : 'transparent'),
                 color: sel ? 'white' : (isTod ? 'var(--teal)' : 'var(--text)') }}>{d.getDate()}</span>
               <span style={{ display:'flex', gap:2, height:15, alignItems:'center', justifyContent:'center' }}>
-                {summary === 'streak'
-                  ? (meta.streak ? <Icon value="glyph:flame" size={14} color="#E8863A" /> : null)
-                  : (meta.dots || []).map((c, i) => <span key={i} style={{ width:5, height:5, borderRadius:'50%', background:c }} />)}
+                {(meta.dots || []).map((c, i) => <span key={i} style={{ width:5, height:5, borderRadius:'50%', background:c }} />)}
               </span>
             </button>
           )
@@ -1539,7 +1521,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function Today({ editSteps = null, moveStepTick = () => {}, offers = [], arrangedAt = () => 0, workDaysOff = {}, workOffAsk = null, putWorkBack, workUnsure = () => {}, addVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{}, hosts:{}, savedHosts:{}, hostStarts:{}, inactive:{} }), containerPartRows, saveContainerParts, events = [], onLogFood = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, todos, weekState, syncToggle, clearCompletion, pushUndo, asOneUndo = run => run(), commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, summary, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
+export default function Today({ editSteps = null, moveStepTick = () => {}, offers = [], arrangedAt = () => 0, workDaysOff = {}, workOffAsk = null, putWorkBack, workUnsure = () => {}, addVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{}, hosts:{}, savedHosts:{}, hostStarts:{}, inactive:{} }), containerPartRows, saveContainerParts, events = [], onLogFood = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, todos, weekState, syncToggle, clearCompletion, pushUndo, asOneUndo = run => run(), commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlLog = [], wlEmotions, persistWlEmotions, onOpenWellness,
   wlRules, wlAbsence = null, onResolveAbsence, onLaterAbsence, momentLogged = null, onEditMoment = null,
   jumpTo = null, onJumpConsumed, openSaved = null, onSavedOpened }) {
@@ -5865,9 +5847,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
         viewDate={viewDate} setViewDate={setViewDate} today={today}
         commitments={commitments} categories={categories}
         doneCount={doneCount} total={countedTasks.length + autoBlockList.length}
-        dayProgress={dayProgress} isToday={isToday} centerNonce={spotNonce}
-        summary={summary} todos={todos}
-        recurringTasks={recurringTasks} recurringExceptions={recurringExceptions} />
+        dayProgress={dayProgress} isToday={isToday} centerNonce={spotNonce} />
 
       {showRail && <DayRecall key={viewDate} date={viewDate} sessions={appUse} plays={plays} stops={placeStops} log={wlLog} />}
 
@@ -5965,12 +5945,8 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
           return starts.length ? Math.min(...starts) - task._mins : null
         }
         // This row starts while an earlier pill is still drawn behind it.
-        // A task that holds others and runs into a separate block draws its own pill.
-        const holderRunsOn = b => !!b?.auto && blocks.some(next => next.start > b.start && next.start < (b.ownEnd ?? b.end) && !relatedBlocks(b, next))
-        const underLayerAt = (task, i) => task._mins != null && (renderTimed.slice(0, i).some((t, j) =>
+        const underLayerAt = (task, i) => task._mins != null && renderTimed.slice(0, i).some((t, j) =>
           slotBeforeOverlap(t, j) != null && t._mins + t._dur > task._mins)
-          // A ticked one is pale, so the pill of a task holding it can't show through.
-          || (effectiveDone(task) && blocks.some(b => holderRunsOn(b) && b.start <= task._mins && (b.ownEnd ?? b.end) > task._mins)))
         const maybeGap = (startMins, nextColor, upcoming = null) => {
           if (cur.end == null || startMins == null) return null
           const g = startMins - cur.end
@@ -6045,7 +6021,6 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
           const bb = (seg, controls) => <BlockBand key={'seg-'+seg.id} seg={seg}
             sleepRecord={seg.label && isSleepItem(b) ? sleepBandRecord(b.start < 720 ? addDays(dateKey, -1) : dateKey, nights, sleepBadges) : null}
             sleepPlanned={!b?.sleepRecorded}
-            sourceOverlapMins={holderRunsOn(b) && seg.start === b.start ? (b.ownEnd ?? b.end) - b.start : 0}
             look={taskLook({ startMs: dayStartMs + seg.start * 60000, endMs: dayStartMs + seg.end * 60000 }, wlCheckins)}
             layers={null}
             onEdit={()=>openContainer(s.bid)}

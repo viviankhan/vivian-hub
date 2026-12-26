@@ -65,6 +65,17 @@ assert.equal(isHunger(fx[2]), true)
   assert.deepEqual(keep.map(t => t.title), ['Coffee with Ann', 'Lunch', 'Errand', 'Project chat with Baustin', 'Wind down'])
 }
 
+// A medication, and a plan with a fixed time, a person or a place, stay whatever they are called.
+{
+  const items = [
+    task(T, 'Examplex 10', 9, { dose: true }), task(T, 'Budget sync', 10, { stays: true }),
+    task(T, 'Sort photos', 11, { stays: false, dose: false }),
+  ]
+  const { keep, aside } = easierDay(items, at(T, 8))
+  assert.deepEqual(keep.map(t => t.title), ['Examplex 10', 'Budget sync'])
+  assert.deepEqual(aside.map(t => t.title), ['Sort photos'])
+}
+
 // "Have you eaten?"
 const noMeals = { meals: { breakfast: false, lunch: false, dinner: false } }
 {

@@ -92,7 +92,7 @@ ok('genres that kept turning up are drawn, with the days they rest on', /shoegaz
 ok('beside the mood logged on them', /On \d+ days with shoegaze and a mood entry, your mood was low on average, compared with good on \d+ days with other music recorded/.test(said), said)
 ok('and how many plays have a genre', /known for 132 of 132 plays/.test(said), said)
 await cur.scrollIntoViewIfNeeded(); await shot(page, 'currents')
-await openArea(page, 'mind'); await openMore(page)
+await openArea(page, 'synth'); await openMore(page).catch(() => {})
 await page.locator('.lv-say', { hasText: /shoegaze tends/i }).first().click()
 const you = await page.getByTestId('study').evaluate(e => { e.querySelectorAll('details').forEach(d => { d.open = true }); return e.innerText })
 ok('the pattern is one being checked, not a claim', /Shoegaze tends to show up on your lower-mood days\./i.test(you) && /shoegaze showed up in your music, you rated your mood low/.test(you) && !/can’t compare genres/.test(you), you.slice(0, 600))

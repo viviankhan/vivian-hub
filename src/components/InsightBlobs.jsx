@@ -70,11 +70,11 @@ export function BlobField({ org, facts, goalsKnown, onArea, onLinks, fitKey }) {
   </section>
 }
 
-export function First({ first, loading = 'One moment…', onOpen }) {
+export function First({ first, loading, onOpen }) {
   const Tag = first && first.kind !== 'none' ? 'button' : 'div', long = (first?.title || '').length
   return <Tag type={Tag === 'button' ? 'button' : undefined} className={`bl-first${long > 78 ? ' longer' : long > 58 ? ' long' : ''}`} data-testid="ins-first" onClick={Tag === 'button' ? onOpen : undefined}>
     <strong role="heading" aria-level="2">{first ? first.title : loading}</strong>
-    {first?.note && <span>{first.note}</span>}
+    {first?.note && <span data-testid={first.cutOff ? 'cut-off' : undefined}>{first.note}</span>}
   </Tag>
 }
 
@@ -97,7 +97,7 @@ const Older = ({ list, ...rest }) => <>
   {[['What showed up before', 'portrait-before', list.filter(x => x.t.verdict !== 'dropped')], ['What didn’t hold up', 'portrait-gone', list.filter(x => x.t.verdict === 'dropped')]].map(([title, id, rows]) => rows.length > 0 && <Fold key={id} title={title} count={rows.length} testid={id}><Items list={rows} more {...rest} /></Fold>)}
 </>
 
-export function AreaPage({ area, items: all, goalsKnown, before, parts, more, onMore, onPart, ctx }) {
+export function AreaPage({ area, waiting, items: all, goalsKnown, before, parts, more, onMore, onPart, ctx }) {
   const id = 'a' + useId().replaceAll(':', ''), [open, setOpen] = useState(null)
   const b = useMemo(() => cell(area, [92, 92], 88 * Math.max(.72, share(area.recorded))), [area]), items = more ? all : all.filter(x => !x.aside), none = !all.some(x => !x.aside)
   return <section className={`bl-page ${area.id}`} data-testid={`ins-${area.id}`}>
@@ -106,7 +106,7 @@ export function AreaPage({ area, items: all, goalsKnown, before, parts, more, on
       <h1 tabIndex={-1}>{area.name}</h1>
     </div>
     <div className="bl-list">
-      {none && <p className="bl-none" data-testid="ins-none">{area.id === 'goals' && goalsKnown ? NO_PROGRESS : area.recorded ? `Nothing to point out for ${area.name} yet.` : `Nothing recorded for ${area.name} in the last ${SPAN} days.`}</p>}
+      {none && <p className="bl-none" data-testid="ins-none">{waiting || (area.id === 'goals' && goalsKnown ? NO_PROGRESS : area.recorded ? `Nothing to point out for ${area.name} yet.` : `Nothing recorded for ${area.name} in the last ${SPAN} days.`)}</p>}
       <Items list={items} more={more} open={open} setOpen={setOpen} onPart={onPart} ctx={ctx} />
     </div>
     {!none && <p className="you-quiet">Tap a sentence for what’s behind it.</p>}
@@ -119,7 +119,7 @@ export function AreaPage({ area, items: all, goalsKnown, before, parts, more, on
   </section>
 }
 
-export function LinksPage({ org, items, before, more, onMore, onPart, ctx }) {
+export function LinksPage({ org, waiting, items, before, more, onMore, onPart, ctx }) {
   const id = 's' + useId().replaceAll(':', ''), [open, setOpen] = useState(null)
   const m = useMemo(() => {
     const at = { body: [58, 66], mind: [242, 58], goals: [150, 142] }, blobs = org.areas.map(a => cell(a, at[a.id], 50 * share(a.recorded)))
@@ -134,7 +134,7 @@ export function LinksPage({ org, items, before, more, onMore, onPart, ctx }) {
     </div>
     <h1 tabIndex={-1}>{items.length ? 'What goes together' : 'Synthesize'}</h1>
     <div className="bl-list">
-      {items.length === 0 && <p className="bl-none" data-testid="ins-none">Nothing recorded links Body, Mind and Goals yet.</p>}
+      {items.length === 0 && <p className="bl-none" data-testid="ins-none">{waiting || 'Nothing recorded links Body, Mind and Goals yet.'}</p>}
       <Items list={items} more={more} open={open} setOpen={setOpen} onPart={onPart} ctx={ctx} />
       {early > 0 && <span className="bl-early">{early === shown.length ? (early === 1 ? 'I’m still seeing whether this holds up.' : 'I’m still seeing whether these hold up.') : 'I’m still seeing whether some of these hold up.'}</span>}
     </div>
