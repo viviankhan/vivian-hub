@@ -5,9 +5,12 @@
 const EDIT_LOG = [
   {
     date: '2026-12-26',
-    summary: 'Log food is smaller and tidier',
+    summary: 'Food fills itself in',
     changes: [
-      'Log food has smaller text and shorter boxes, so more of your day shows behind it. Under More, Package label and Earlier food are matching rows in one white box now, not loose links with big gaps.',
+      'Log food is one box now. Take a photo or type a word, then Save. Bloom fills in the calories, protein, fiber and the rest for a usual portion of that food, and caffeine or alcohol if there’s any. If you type an amount, like “half a bagel”, it uses that. The numbers are estimates.',
+      'The package label form and everything else that was under More are gone. To fix the meal or time, tap it. Earlier opens foods you’ve already logged.',
+      'A small card shows what was filled in, with Change and Undo. When you log the same food again, Bloom uses the numbers it already has.',
+      'Google Gemini does the estimating. Bloom asks you once before it sends anything, and only the photo or the food you typed goes. You can turn it off in Settings, More, Food.',
     ],
   },
   {

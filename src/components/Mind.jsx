@@ -994,6 +994,7 @@ export function useMindWatch({
       return got
     }}
     onSave={async (record, before, image) => {
+      record = foodPhoto.recall(record)
       const ate = record.eatenAt != null && dayKeyOf(record.eatenAt) === today
       try { if (!await saveFoodChange(record.id, record, before?.updatedAt ?? null)) throw new Error('Write failed') }
       catch (e) {
@@ -1004,6 +1005,8 @@ export function useMindWatch({
       }
       if (record.maybe) { foodPhoto.askSame(record, image); return true }
       const also = ate ? ask?.onAte() : null
+      // Its calories are being filled in: the card has the Undo.
+      if (foodPhoto.fill(record, { before, also })) return true
       const said = [record.foodNameMissing && !record.guess ? '' : record.food, record.eatenAt == null ? 'not eaten' : `${SLOT_WORD[record.slot]}, ${whenWords(record.eatenAt)}`].filter(Boolean).join(' · ')
       pushUndo?.(`${before && !before.foodNameMissing ? 'Saved' : 'Logged'} ${said}`, foodUndo(record.id, before, image, record, also), { sentence: true })
       return true

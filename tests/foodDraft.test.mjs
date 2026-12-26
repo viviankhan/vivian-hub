@@ -54,13 +54,14 @@ assert.deepEqual([both.id, both.eatenAt, both.slot, both.food, both.guess.photo,
 
 // Entries already there come back out exactly as they went in.
 const label = foodRecord({ id: 'l', food: 'Yogurt', slot: 'snack', eatenAt: T(17, 9, 5, 7), servings: '1/2', labelKcal: '180', servingSize: '170 g', labelConfirmed: true }, { now: T(17, 10), confirm: true })
-const photoOld = photoRecord({ ...photo, food: 'Pasta', eatenAt: photo.photoAt, answer: 'yes', amount: 'most', photoKcal: [400, 600] }, { now: T(17, 14) })
+const photoOld = photoRecord({ ...photo, food: 'Pasta', eatenAt: photo.photoAt, answer: 'yes', amount: 'most', nutrition: { kcal: [400, 600], portion: '1 plate' } }, { now: T(17, 14) })
 for (const was of [label, photoOld]) assert.deepEqual({ ...toRecord(draftOf(was), { now }), updatedAt: was.updatedAt }, was)
 assert.equal(toRecord(draftOf({ ...label, updatedAt: now + 50 }), { now }).updatedAt, now + 51)
-// A label is on a photo's entry too; changing the number unchecks it.
-r = toRecord(set(draftOf(photoOld), 'servings', '2', 'labelKcal', '100', 'labelConfirmed', true), { now })
-assert.deepEqual([r.servings, r.labelKcal, r.labelSource, r.amount], [2, 100, 'package-confirmed', 'most'])
-assert.equal(set(draftOf(label), 'labelKcal', '190').labelConfirmed, false)
+// Another food: the old one's label and estimate don't stay with it.
+r = toRecord(set(draftOf(label), 'food', 'Toast'), { now })
+assert.deepEqual([r.food, r.labelKcal, r.labelSource], ['Toast', null, null])
+assert.equal(toRecord(set(draftOf(photoOld), 'food', 'Soup'), { now }).nutrition, undefined)
+assert.deepEqual(toRecord(set(draftOf(photoOld), 'amount', 'half'), { now }).nutrition.kcal, [400, 600])
 // A photo waiting: a time it was taken is suggested, a time it was added isn't, and choosing one starts from its day.
 assert.equal(draftTime(draftOf(photoRecord(photo, { now }))), T(17, 13))
 const note = { ...foodRecord({ id: 'n', food: 'Yogurt', slot: 'lunch', photoAt: T(16, 9), photoSource: 'import' }, { now }) }

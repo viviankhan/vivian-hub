@@ -137,9 +137,9 @@ export default function HealthProfile({ from, to, phrase }) {
         {p.food.length > 0 && (
           <div className="hp-sec" data-testid="hp-food">
             <div className="hp-sec-head">Food</div>
-            {(allFood ? p.food : p.food.slice(0, 6)).map(f => <div key={f.id} className="hp-facts"><span><b>{f.name || SLOT_NAME[f.slot]}</b> · {fmtStamp(f.at)} · {f.kcal == null ? 'calories unknown' : `about ${f.kcal} kcal`}</span></div>)}
+            {(allFood ? p.food : p.food.slice(0, 6)).map(f => <div key={f.id} className="hp-facts"><span><b>{f.name || SLOT_NAME[f.slot]}</b> · {fmtStamp(f.at)} · {f.kcal != null ? `about ${f.kcal} kcal` : f.facts || 'calories unknown'}</span></div>)}
             {p.food.length > 6 && !allFood && <button type="button" className="hp-more" onClick={() => setAllFood(true)}>{p.food.length - 6} more</button>}
-            <p className="hp-foot">Calories are an estimate, shown only when you checked a package label and entered a portion. Bloom doesn’t add them up for a day, because not everything eaten is logged.</p>
+            <p className="hp-foot">Calories and nutrients are estimates for one portion. Bloom doesn’t add them up for a day, because not everything eaten is logged.</p>
           </div>
         )}
         {p.meals.length > 0 && (

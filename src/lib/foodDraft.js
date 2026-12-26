@@ -14,7 +14,7 @@ import { foodRecord, localFoodTime, readLocalFoodTime } from './foodIntake.js'
 const newId = () => 'food-' + (globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random())
 const shown = ms => { const [day = '', time = ''] = localFoodTime(ms).split('T'); return { at: ms ?? null, day, time } }
 const NO_LABEL = { servings: '', labelKcal: '', servingSize: '', labelConfirmed: false }
-const NO_PHOTO = { guess: null, photoAt: null, photoSource: null, photoKcal: null, place: '', placeNear: false, timeFrom: null, checked: [], inferred: false }
+const NO_PHOTO = { guess: null, photoAt: null, photoSource: null, nutrition: null, place: '', placeNear: false, timeFrom: null, checked: [], inferred: false }
 
 export function newDraft({ now = Date.now(), slot = 'meal', keepSlot = false } = {}) {
   const id = newId()
@@ -40,13 +40,14 @@ export function draftTime(d) {
   return d.at != null && localFoodTime(d.at) === s ? d.at : readLocalFoodTime(s)
 }
 
-// key: 'food' | 'slot' | 'time' | 'day' | 'place' | 'amount' | the label's fields.
+// key: 'food' | 'slot' | 'time' | 'day' | 'place' | 'amount'.
 // infer(at) → { slot, place }: the meal and the place follow a new time, unless you set them.
 export function setDraft(d, key, value, { now = Date.now(), infer = null } = {}) {
   const part = key === 'time' || key === 'day' ? 'when' : key
   const next = { ...d, [key]: value, touched: d.touched.includes(part) ? d.touched : [...d.touched, part] }
   if (key === 'place') next.placeNear = false
-  if (key === 'labelKcal') next.labelConfirmed = false
+  // Another food: what was worked out, or read off a label, was for the last one.
+  if (key === 'food' && value.trim() !== d.food.trim()) Object.assign(next, NO_LABEL, { nutrition: null })
   if (key === 'day') next.dayPicked = true
   if (part !== 'when') return next
   // 11 PM set just after midnight, with no day picked, was last night.
@@ -69,7 +70,7 @@ export function withPhoto(d, photo, image) {
   const timed = photo.timeFrom !== 'added' && !base.touched.includes('when') && !base.updatedAt
   return {
     ...base, id: base.updatedAt ? base.id : photo.id, image, noPhoto: { at: base.at, day: base.day, time: base.time, slot: base.slot },
-    guess: photo.guess, inferred: true, photoAt: photo.photoAt, photoSource: photo.photoSource, place: photo.place, placeNear: photo.placeNear,
+    guess: photo.guess, nutrition: photo.nutrition || base.nutrition, inferred: true, photoAt: photo.photoAt, photoSource: photo.photoSource, place: photo.place, placeNear: photo.placeNear,
     timeFrom: base.updatedAt ? 'you' : photo.timeFrom, checked: base.updatedAt ? ['slot', 'when'] : [],
     ...(timed ? { ...shown(photo.photoAt), slot: base.keepSlot || base.touched.includes('slot') ? base.slot : photo.slot } : {}),
   }

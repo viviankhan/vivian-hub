@@ -12,6 +12,7 @@
 .food-card-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding-top: 2px; }
 .food-card-words b { font-size: 17px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
 .food-card-words > span { font-size: 14px; line-height: 1.35; color: #55646F; }
+.food-card-words > .food-facts { margin: 0; color: var(--text); font-weight: 600; }
 .food-card-words small { font-size: 12.5px; line-height: 1.35; color: #5F6E79; }
 .food-part { white-space: nowrap; }
 [data-testid='food-photo-settings'] .page-sub { font-size: 14px; line-height: 1.45; color: #55646F; }
@@ -39,18 +40,20 @@
 .food-foot { flex: none; padding: 8px 18px calc(16px + env(safe-area-inset-bottom)); }
 .food-foot .food-btn { display: block; width: 100%; font-size: 14px; }
 .food-foot .food-btn:disabled { opacity: .6; }
-.food-what { display: flex; gap: 8px; }
-.food-what > input { flex: 1; min-width: 0; height: 44px; box-sizing: border-box; padding: 0 14px; border: 1px solid var(--border); border-radius: 12px; background: #fff; color: var(--text); font: 500 16px/1.3 'DM Sans', sans-serif; }
+/* One box: what you had, with the camera inside it. */
+.food-what { display: flex; align-items: center; height: 46px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden; }
+.food-what:focus-within { outline: 2px solid var(--forest); outline-offset: -1px; }
 /* What's typed stays 16px: an iPhone can zoom the page in on anything smaller. */
+.food-what > input { flex: 1; min-width: 0; height: 44px; box-sizing: border-box; padding: 0 14px; border: 0; background: none; color: var(--text); font: 500 16px/1.3 'DM Sans', sans-serif; outline-color: var(--forest); outline-width: 0; }
 .food-what > input::placeholder, .food-rows input::placeholder { font-size: 14px; }
-.food-what > input:focus { outline: 2px solid var(--forest); outline-offset: -1px; }
-.food-shoot { flex: none; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: #fff; color: var(--forest); cursor: pointer; }
+.food-shoot { flex: none; width: 48px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; background: none; color: var(--forest); cursor: pointer; }
 .food-shoot[aria-busy='true'] { opacity: .5; }
-.food-what img { width: 44px; height: 44px; object-fit: cover; border-radius: 12px; }
+.food-what img { width: 36px; height: 36px; margin-right: 4px; object-fit: cover; border-radius: 8px; }
+.food-shoot img { margin: 0; }
 .food-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 2px 0; font-size: 14px; line-height: 1.35; color: #55646F; }
 .food-note > span { min-width: 0; }
 .food-note button { flex: none; min-height: 44px; padding: 0 2px; margin: -8px 0; border: 0; background: none; color: var(--forest); font: 600 14px/1.2 'DM Sans', sans-serif; cursor: pointer; }
-.food-rows { margin-top: 8px; background: #fff; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.food-rows { margin: 0 0 8px; background: #fff; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
 .food-rows > label { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; font: 400 14px/1.3 'DM Sans', sans-serif; }
 .food-rows > * + * { border-top: 1px solid var(--border) !important; }
 .food-rows > label > span, .food-time > span { flex: none; color: #55646F; }
@@ -58,9 +61,10 @@
 .food-rows input[type='checkbox'] { flex: none; width: 24px; height: 24px; margin: 0 0 0 auto; accent-color: var(--forest); }
 .food-rows > label:focus-within, .food-time:focus-within { box-shadow: inset 0 0 0 2px var(--forest); border-radius: 12px; }
 .food-rows input:focus, .food-rows select:focus { outline: none; }
-.food-when { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 0 14px; border: 0; background: none; color: var(--text); font: 500 14px/1.3 'DM Sans', sans-serif; text-align: left; cursor: pointer; }
-.food-when:focus-visible { outline: 2px solid var(--forest); outline-offset: -2px; border-radius: 12px; }
-.food-when::after { content: '›'; color: #55646F; font-size: 16px; }
+.food-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.food-when, .food-earlier { min-width: 44px; min-height: 44px; padding: 0 2px; border: 0; background: none; color: #55646F; font: 500 13px/1.3 'DM Sans', sans-serif; text-align: left; cursor: pointer; }
+.food-when:focus-visible, .food-earlier:focus-visible { outline: 2px solid var(--forest); outline-offset: -2px; border-radius: 12px; }
+.food-when::after { content: '›'; display: inline-block; margin-left: 6px; }
 .food-when[aria-expanded='true']::after { transform: rotate(90deg); }
 /* The app's own time control, laid out in the row: its wheel opens under the
    field instead of over what's below it, and its buttons are thumb-sized. */
@@ -70,25 +74,11 @@
 .food-time button[aria-label='Pick time'] { width: 44px !important; height: 44px !important; right: -10px !important; }
 .food-time > div > div { position: static !important; width: auto !important; min-width: 0 !important; margin-bottom: 12px; padding: 0 !important; border: 0 !important; box-shadow: none !important; }
 .food-time > div > div > button { min-height: 44px; font-size: 14px !important; }
-.food-past { display: block; width: 100%; min-height: 44px; padding: 8px 14px; border: 0; border-top: 1px solid var(--border); background: none; color: #55646F; font: 400 13px/1.35 'DM Sans', sans-serif; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.food-past { display: block; width: 100%; min-height: 44px; padding: 8px 14px; border: 0; background: none; color: #55646F; font: 400 13px/1.35 'DM Sans', sans-serif; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .food-past span { display: block; }
 .food-past b { color: var(--text); font-weight: 600; }
-.food-more { margin-top: 2px; font-size: 13px; color: #55646F; }
-.food-more summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
-.food-more summary::after { content: '›'; margin-left: 8px; }
-.food-more details[open] > summary::after, .food-more[open] > summary::after { transform: rotate(90deg); }
-.food-more p { margin: 0 0 6px; line-height: 1.4; }
-/* What's under More: rows in one white box, like the meal and time above. */
-.food-more > details { background: #fff; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
-.food-more > details + details { border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
-.food-more > details:has(+ details) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-.food-more > .food-rows { margin: 0 0 8px; }
-.food-more > details > summary { justify-content: space-between; padding: 0 14px; color: var(--text); font-size: 14px; font-weight: 500; }
-.food-more > details > summary::after { color: #55646F; font-size: 16px; }
-.food-more > details > summary:focus-visible { outline: 2px solid var(--forest); outline-offset: -2px; border-radius: 12px; }
-.food-more > details > .food-rows { margin: 0; border-width: 1px 0; border-radius: 0; }
-.food-more > details > .food-btns { margin: 10px 14px; }
-.food-more > details > p { padding: 0 14px; }
+.food-facts { margin: 10px 2px 0; color: var(--text); font: 600 14px/1.4 'DM Sans', sans-serif; }
+.food-facts small { display: block; margin-top: 2px; color: #55646F; font-size: 12.5px; font-weight: 400; }
 .food-problem { margin: 0 0 8px; color: #A12A2A; font-size: 14px; }
 .food-switch { display: flex; justify-content: space-between; align-items: center; min-height: 52px; font: 600 16px/1.3 'DM Sans', sans-serif; }
 .food-switch input { width: 24px; height: 24px; accent-color: var(--forest); }

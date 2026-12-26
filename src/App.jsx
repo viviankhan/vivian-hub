@@ -275,7 +275,7 @@ function SettingsDrawer({ open, onClose, pushUndo, settingsTab, setSettingsTab, 
   const MORE = [
     ['history','Undo history','Things you changed, with a way to take each one back.'],
     ['versions','Saved versions','Earlier copies of your planner to restore from.'],
-    ['foodphotos','Food photos','Whether Bloom may use Google Gemini to name the food.'],
+    ['foodphotos','Food','Whether Bloom may use Google Gemini to fill in calories and nutrients.'],
     ['edits','What changed in Bloom','The list of updates to the app.'],
     ['taskmenu','Task editor rows','Which rows show when you add or edit a task.'],
     ['notes','Notes','A scratch page.'],
