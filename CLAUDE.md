@@ -80,6 +80,8 @@ one thing is held or reached in several places, and fixes patched one place or a
   the wrong place.
 - On Today: the + sheet has Saved and Inbox tasks, the blob has what you log (food, mood), and ⋯ has only the Assistant
   and the Thought journal.
+- Focus Now on a task is above its steps. It shows on the current task, an overdue one, and the next one with steps when nothing
+  is on. Vivian (2026-12-26), of showing it on every task with steps: "leave those, just don't add it anywhere else".
 - The side menu has the pages opened often. Recurring, Events and Records are in Settings → More; Saved tasks is in +.
 - Labels are managed only in the label row of a task's sheet (Edit labels), not in Settings.
 - What's in good morning and goodnight, and the weather's settings, are in Settings → More → Morning & night.
