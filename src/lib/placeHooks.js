@@ -10,7 +10,7 @@
 // the place-hook function turns each into a place_events row (see
 // supabase_place_hooks.sql), and Bloom reads those rows here.
 // ─────────────────────────────────────────────────────────────
-import { readTable } from './paging.js'
+import { readKept } from './kept.js'
 import { setCoverage } from './coverage.js'
 import { supabase, supabaseUrl } from './storage.js'
 
@@ -97,7 +97,10 @@ export async function fetchPlaceEvents(days = 14, until = 0) {
   if (!supabase) return { rows: [], status: 'complete' }
   const since = new Date(Date.now() - days * 86400000).toISOString()
   const to = until ? new Date(Date.now() - until * 86400000).toISOString() : null
-  const r = await readTable(supabase, 'place_events', { columns: 'id, task_id, kind, lat, lng, at', order: ['at', 'id'], where: q => (to ? q.gte('at', since).lt('at', to) : q.gte('at', since)) })
+  // New ones are told by their number, not their time: a phone that was offline
+  // sends old check-ins late. A few numbers back, in case two landed out of turn.
+  const r = await readKept(supabase, 'place_events', { name: until ? 'place_events:older' : 'place_events', columns: 'id, task_id, kind, lat, lng, at', order: ['at', 'id'], key: ['id'], at: 'at', since, to,
+    newer: (q, rows) => q.gt('id', rows.reduce((m, x) => Math.max(m, x.id), 0) - 50) })
   if (r.error && !r.notSetUp) console.warn('[Bloom] place events:', r.error.message)
   setCoverage(until ? 'place_events:older' : 'place_events', { status: r.status, rows: r.rows.length, total: r.total })
   return r

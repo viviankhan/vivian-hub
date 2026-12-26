@@ -119,6 +119,8 @@ await night.scrollIntoViewIfNeeded()
 if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/night.png' })
 await night.click({ position: { x: 54, y: 10 } }); await page.waitForTimeout(200)
 ok('tap it for when you slept', /Asleep 1:00.AM – 7:30.AM · 6h 30m/.test(await page.locator('.layer-tip').innerText().catch(() => '')))
+ok('and the moon that was up, which is the one drawn', /Waning crescent moon, \d+% lit/.test(await page.locator('.layer-tip').innerText()) && await page.locator('[data-testid="night-moon"]').getAttribute('data-moon') === 'Waning crescent', await page.locator('.layer-tip').innerText())
+ok('no meteors on a night without a shower', await page.locator('[data-testid="night-meteors"]').count() === 0)
 await page.locator('[data-testid="layer-handle"]').click(); await page.waitForTimeout(250)
 ok('closed, there is no shading on the day', await night.count() === 0)
 
