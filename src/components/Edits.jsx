@@ -36,8 +36,8 @@ const EDIT_LOG = [
     date: '2026-12-26',
     summary: 'Small fixes across the day',
     changes: [
-      'The layers sidebar on the right has no mood line or button now. Your moods color its background instead, wider when you had more energy, in the color of how you felt. The night you slept is a starry sky there too; tap it for the times. Symptoms are only on the line down the left of your day. The sidebar is slimmer too: with everything on, it’s about three quarters as wide as it was.',
-      'The small arrow that opens the layers sidebar is lower on the right edge now, where your thumb is. Its buttons open above it, and the arrow stays where it is. The three sit together in one white box in line with ⋯ and +, and nothing in the sidebar runs under them. The lines beside them are further apart.',
+      'The layers sidebar on the right has no mood line or button now. Your moods color its background instead, wider when you had more energy, in the color of how you felt. The night you slept is a starry sky there too; tap it for the times. Symptoms are only on the line down the left of your day. The sidebar is slimmer too: with everything on, it’s about four fifths as wide as it was.',
+      'The small arrow that opens the layers sidebar is lower on the right edge now, where your thumb is. Its buttons open above it, and the arrow stays where it is. The three sit together in one white box in line with ⋯ and +, and nothing in the sidebar runs under them. The lines are further apart and further from the buttons, with bigger icons.',
       'The streak flame is gone. The week at the top of Today always shows its colored dots, and the setting that switched them to flames is out of Look.',
       'The button for the top or for now is back on Today while the layers sidebar is open, in front of the white. It had been switched off there.',
       'Ticked tasks that overlap now fade like every other ticked task, so your background shows through them. Where two of them cross, their colors mix.',
