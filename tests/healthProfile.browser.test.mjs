@@ -60,6 +60,7 @@ await page.goto(`http://localhost:4195${BASE}`, { waitUntil: 'networkidle' }); a
 await openView(page, 'body')
 const hp = page.getByTestId('health-profile')
 ok('the health profile is on Mind & body', await hp.isVisible(), await page.locator('body').innerText().then(t => t.slice(0, 300)))
+for (const b of await hp.locator('.hp-row-head, summary').all()) await b.click()
 const body = await page.getByTestId('hp-body').innerText().catch(() => '')
 ok('Hungry is under Body, with how often', /Hungry/.test(body) && /2 times/.test(body), body)
 ok('usually in the afternoon', /Usually in the afternoon/.test(body), body)
@@ -70,11 +71,11 @@ ok('and the skipped dose', /A dose was marked skipped that day or the day before
 const mind = await page.getByTestId('hp-mind').innerText().catch(() => '')
 ok('Anxious is under Mind, kept apart', /Anxious/.test(mind) && !/Anxious/.test(body), mind)
 const meds = await page.getByTestId('hp-meds').innerText().catch(() => '')
-ok('the medication and its skipped day', /Take meds/.test(meds) && /skipped Tue, Dec 8/.test(meds), meds)
+ok('the medication and its skipped day', /Take meds/.test(meds) && /skipped Tue, Dec 8/i.test(meds), meds)
 ok('the journal entry about folic acid', /Started folic acid today/.test(meds) && !/Lab all day/.test(meds), meds)
 ok('a medicine written about that isn’t on the list', /Written about, not on your med list/.test(meds) && /Prednisone: Wed, Dec 9/.test(meds) && /I took prednisone again this morning/.test(meds), meds)
-const meals = await page.getByTestId('hp-meals').innerText().catch(() => '')
-ok('lunch, counted by what says you had it', /Lunch: recorded on 1 of \d+ days/.test(meals), meals)
+const meals = await page.getByTestId('hp-food').innerText().catch(() => '')
+ok('lunch, counted by what says you had it', /Lunch: recorded on \w+, Dec \d+/.test(meals), meals)
 if (process.env.SHOTS) { await hp.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.SHOTS}/health-profile.png`, fullPage: true }) }
 
 await browser.close(); server.close()

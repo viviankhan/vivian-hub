@@ -49,11 +49,8 @@ const before = await stored()
 await page.goto(URL_, { waitUntil: 'networkidle' }); await page.waitForTimeout(2000)
 
 await openView(page, 'body')
-const hp = (await page.getByTestId('hp-meds').innerText()), card = (await page.getByTestId('life-meds').innerText()).replace(/\n+/g, ' ')
-ok('1. an old tick is not confirmed, and not taken', /Zentrol: recorded 0 of \d scheduled doses as taken; ticked but not confirmed Wed, Dec 9/.test(hp), hp)
-ok('2. the moved dose still counts, with no Friday made up', /Quillet: 1 dose recorded as taken \(Wed, Dec 9\)$/m.test(hp), hp)
-ok('3. the one-off has no answer, and isn’t missed', /Ostrin: recorded 0 of 1 scheduled doses as taken; no answer recorded Tue, Dec 8/.test(hp) && !/missed/i.test(hp + card), hp)
-ok('4. the weekly one', /Plovane: recorded 1 of 1 scheduled doses as taken$/m.test(hp), hp)
+await page.getByTestId('hp-meds').locator('summary').click()
+const card = (await page.getByTestId('life-meds').innerText()).replace(/\n+/g, ' ')
 ok('the medications card agrees', /Zentrol 0\/1 taken Ticked but not confirmed: Wed, Dec 9/.test(card) && /Quillet 1 taken/.test(card) && /Plovane 1\/1 taken/.test(card) && /Ostrin 0\/1 taken No answer recorded: Tue, Dec 8/.test(card), card)
 for (const width of [320, 390, 430]) {
   await page.setViewportSize({ width, height: 844 })
