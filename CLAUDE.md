@@ -142,7 +142,7 @@ She added: "A campfire or something slowly crackling at the bottom could be nice
 Vivian (2026-12-26): the scene "could be pushed further up the phone screen", as "most of the screen is sky". How high the fire stands is `--foot` in
 `daybreak.css`.
 
-Around it is the day (`CampLife.jsx`), and its sound, off until turned on there (`src/lib/crackle.js`). She asked (2026-12-26) for "today's clothes ... folded next to the fire on surrounding logs", "a medal for today if
+Around it is the day (`CampLife.jsx`), and its sound, off until turned on there (`src/lib/crackle.js`: a real recording, CC BY, credited in Settings; she said of a made-up one "that... ain't fire crackling"). She asked (2026-12-26) for "today's clothes ... folded next to the fire on surrounding logs", "a medal for today if
 one was earned" moving with the weather, "A board of medals off to the left", and the mood clouds as "cute pets": "The clouds change every day so ... yeah
 they don't carry over" and "their behaviors reflect what they are". How each one behaves is `NATURE` in `src/lib/pets.js`. Only what was logged is there.
 She added: "I want it to be accessible between sleep and wake times on bloom too via blob but to disappear during the day", and "Something's fun about the

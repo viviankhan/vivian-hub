@@ -11,18 +11,42 @@ import { piecesOf } from '../lib/wardrobe.js'
 import { Garment, TINT } from './Clothes.jsx'
 import DayCoin from './DayCoin.jsx'
 
-const LOG_L = { x: -112, y: 26, w: 92 }, LOG_R = { x: 99, y: 34, w: 84 }, MEDAL = { x: 150, y: 44 }
+// Where each log lies: its foot, length, thickness and lean. SEAT is how high its top is.
+const LOG_L = { x: -122, y: 30, w: 100, r: 14, tilt: 7 }, LOG_R = { x: 101, y: 38, w: 92, r: 13.5, tilt: -3 }, SEAT = 26, MEDAL = { x: 150, y: 44 }
 const SHELF = ['coat', 'jacket', 'raincoat', 'trousers', 'skirt', 'dress', 'shorts', 'sweater', 'longsleeve', 'tee', 'scarf']   // folded, bottom to top
 const FEET = ['boots', 'rainboots', 'shoes', 'sandals'], TOPS = ['hat', 'sunhat', 'gloves', 'sunglasses'], THICK = { coat: 13, sweater: 11, jacket: 10, raincoat: 9 }
 const box = (x, y, w, h) => ({ left: x - w / 2, top: y - h, width: w, height: h })
 
-function Log({ at, snow }) {
-  const w = at.w
-  return <svg className="cl-log" viewBox={`0 0 ${w} 24`} style={box(at.x, at.y, w, 24)} aria-hidden="true">
-    <defs><linearGradient id={`lg${w}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#8a6350" /><stop offset=".45" stopColor="#5b4040" /><stop offset="1" stopColor="#2a2032" /></linearGradient></defs>
-    <rect x="3" y="4" width={w - 8} height="18" rx="8" fill={`url(#lg${w})`} /><path d={`M16 9h${w * .3}M${w * .52} 12h${w * .26}M22 16h${w * .22}`} stroke="#2f2230" strokeWidth="1.1" strokeLinecap="round" opacity=".6" />
-    <ellipse cx={w - 8} cy="13" rx="6" ry="9" fill="#c39a78" /><ellipse cx={w - 8} cy="13" rx="3.7" ry="5.8" fill="none" stroke="#8f6a52" /><ellipse cx={w - 8} cy="13" rx="1.4" ry="2.4" fill="#8f6a52" />
-    {snow && <path d={`M7 6Q${w * .2} -1 ${w * .42} 3T${w - 12} 4Q${w - 9} 8 ${w - 20} 7T8 9Q4 9 7 6Z`} fill="#dfe6f7" />}
+// A log to sit on: thick, a little crooked, tapering, with bark, a knot, the stub of
+// a branch and a sawn end with its rings. Drawn once from a number, so each is its own.
+const seeded = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647 }
+function Log({ at, snow, moss, seed }) {
+  const art = useMemo(() => {
+    const rnd = seeded(seed), w = at.w, L = -w / 2, R = w / 2 - 9, n = 9, side = [], under = []
+    // The far end is thinner. Its top and belly wander, as a trunk does.
+    for (let i = 0; i <= n; i++) { const k = i / n, x = L + (R - L) * k, r = at.r * (.8 + .2 * k), bow = Math.sin(k * 3.1) * -2.2; side.push([x, bow - r + (rnd() - .5) * 2.4 * (i % n ? 1 : .3), r]); under.push([x, bow + r + (rnd() - .5) * 2 * (i % n ? 1 : .3)]) }
+    const run = (pts) => pts.slice(1).map(([x, y], i) => { const [a, b] = pts[i]; return `Q${a.toFixed(1)} ${b.toFixed(1)} ${((a + x) / 2).toFixed(1)} ${((b + y) / 2).toFixed(1)}` }).join('') + `L${pts.at(-1)[0].toFixed(1)} ${pts.at(-1)[1].toFixed(1)}`
+    const back = [...under].reverse(), r0 = at.r * .8, body = `M${L} ${side[0][1]}${run(side)}L${back[0][0]} ${back[0][1]}${run(back)}Q${L - 5} ${r0 * .3} ${L - 3} ${-r0 * .4}Q${L - 2} ${-r0} ${L} ${side[0][1]}Z`
+    // Bark: broken ridges that run along it, dark in the cracks and light on their backs.
+    const bark = Array.from({ length: 46 }, () => { const k = rnd() * .94, v = rnd() * 2 - 1, x = L + (R - L) * k, l = 5 + rnd() * 15, y = (q) => Math.sin(q * 3.1) * -2.2 + v * at.r * (.8 + .2 * q) * .93, k2 = Math.min(1, k + l / (R - L)), m = (rnd() - .5) * 2.6; return { d: `M${x.toFixed(1)} ${y(k).toFixed(1)}q${(l / 2).toFixed(1)} ${m.toFixed(1)} ${((k2 - k) * (R - L)).toFixed(1)} ${(y(k2) - y(k)).toFixed(1)}`, w: .6 + rnd() * 1.3, lite: rnd() < .36 && v < .35, o: .35 + rnd() * .5 } })
+    const ring = (q) => { const p = Array.from({ length: 14 }, (_, i) => { const a = i / 14 * Math.PI * 2, m = q * (1 + (Math.sin(a * 3 + seed) * .05 + Math.sin(a * 2 + 1) * .04)); return `${(R + 1 + Math.cos(a) * at.r * .56 * m).toFixed(1)} ${(Math.sin(a) * at.r * m).toFixed(1)}` }); return `M${p.join('L')}Z` }
+    const cap = side.slice(0, -1).map(([x, y], i) => [x + 2, i % 8 ? y - 2 - rnd() * 2 : y + 2]), drip = side.slice(0, -1).reverse().map(([x, y], i) => [x + 2, y + (i % 8 ? 2 + rnd() * 3.6 : 2.6)])
+    return { body, bark, ring, knot: L + w * (.28 + rnd() * .3), snow: `M${cap[0][0]} ${cap[0][1]}${run(cap)}L${drip[0][0]} ${drip[0][1]}${run(drip)}Z`, moss: Array.from({ length: 16 }, () => { const k = .05 + rnd() * .5; return [L + (R - L) * k, Math.sin(k * 3.1) * -2.2 - at.r * (.8 + .2 * k) * (.96 - rnd() * .3), 1.5 + rnd() * 3.4] }) }
+  }, [at, seed]), id = `lg${seed}`, r = at.r
+  return <svg className="cl-log" viewBox={`${-at.w / 2 - 8} ${-r - 16} ${at.w + 16} ${r * 2 + 22}`} style={box(at.x, at.y + 6, at.w + 16, r * 2 + 22)} aria-hidden="true">
+    <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#a07a5e" /><stop offset=".28" stopColor="#7a5746" /><stop offset=".68" stopColor="#46323a" /><stop offset="1" stopColor="#221a2c" /></linearGradient><clipPath id={id + 'c'}><path d={art.body} /></clipPath>
+      <radialGradient id={id + 'e'} cx=".42" cy=".4"><stop offset="0" stopColor="#e2bd92" /><stop offset=".75" stopColor="#c4986f" /><stop offset="1" stopColor="#94694e" /></radialGradient></defs>
+    <ellipse cx="0" cy={r - 1} rx={at.w * .5} ry="4.5" fill="#07061a" opacity=".5" />
+    <g transform={`rotate(${at.tilt})`}>
+      <path d={`M${art.knot + 17} ${-r + 4}q1 -9 6 -13l6.5 2.5q-3.5 5 -2.5 11Z`} fill="#6a4b40" /><ellipse cx={art.knot + 26.4} cy={-r - 7.6} rx="3.7" ry="2" transform={`rotate(21 ${art.knot + 26.4} ${-r - 7.6})`} fill="#c89d76" />
+      <path d={art.body} fill={`url(#${id})`} />
+      <g clipPath={`url(#${id}c)`} fill="none" strokeLinecap="round">{art.bark.map((b, i) => <path key={i} d={b.d} stroke={b.lite ? '#c09a78' : '#24182a'} strokeWidth={b.w} opacity={b.lite ? b.o * .6 : b.o} />)}
+        <ellipse cx={art.knot} cy="-1" rx="6.5" ry="4.3" fill="#33232f" stroke="#8d6a55" strokeWidth="1.3" /><ellipse cx={art.knot} cy="-1" rx="3" ry="1.8" stroke="#7a5a4a" strokeWidth=".9" /><path d={`M${art.knot - 14} -3q7 -6 14 -5.500t14 5M${art.knot - 13} 2q7 5 13 4.500t13 -4`} stroke="#24182a" strokeWidth="1" opacity=".7" />
+        {moss && art.moss.map(([x, y, q], i) => <ellipse key={i} cx={x} cy={y} rx={q * 1.7} ry={q * .8} fill={i % 3 ? '#6f8f55' : '#8fae69'} opacity=".8" />)}</g>
+      <path d={art.ring(1.02)} fill="#4a3336" /><path d={art.ring(.87)} fill={`url(#${id}e)`} />{[.68, .5, .33, .16].map(q => <path key={q} d={art.ring(q)} fill="none" stroke="#8c6248" strokeWidth=".9" opacity=".75" />)}
+      <path d={`M${at.w / 2 - 8} 0l${r * .36} ${-r * .5}M${at.w / 2 - 8} 0l${-r * .3} ${r * .4}`} stroke="#74503e" strokeWidth=".9" fill="none" opacity=".8" />
+      {snow && <path d={art.snow} fill="#dfe6f7" />}
+    </g>
   </svg>
 }
 
@@ -35,7 +59,7 @@ function Clothes({ pieces, pile, top }) {
   const feet = pieces.find(p => FEET.includes(p.kind)), over = pieces.find(p => TOPS.includes(p.kind)), rain = pieces.find(p => p.kind === 'umbrella'), as = (p) => (p.color ? p : null), H = Math.max(1, top + 2)
   return <div className="cl-clothes" data-testid="camp-clothes" data-ids={pieces.map(p => p.id).join(' ')}>
     {rain && <span style={{ ...box(LOG_R.x + 44, LOG_R.y - 2, 42, 42), rotate: '24deg' }}><Garment id="umbrella" piece={as(rain)} size={42} /></span>}
-    <svg viewBox={`-32 ${-H} 64 ${H}`} style={{ ...box(LOG_R.x - 6, LOG_R.y - 19, 64, H), overflow: 'visible' }} aria-hidden="true">
+    <svg viewBox={`-32 ${-H} 64 ${H}`} style={{ ...box(LOG_R.x - 6, LOG_R.y - SEAT + 1, 64, H), overflow: 'visible' }} aria-hidden="true">
       {pile.map(({ p, h, y, w, dx }) => { const c = p.color || TINT[p.kind], X = dx - w / 2, Y = -y - h, dark = `color-mix(in srgb, ${c} 66%, #2c2f58)`, lite = `color-mix(in srgb, ${c} 74%, #fff)`
         return <g key={p.id}><rect x={X} y={Y} width={w} height={h} rx={h * .46} style={{ fill: c }} /><rect x={X + 2} y={Y + .7} width={w - 5} height={h * .36} rx={h * .18} style={{ fill: lite }} opacity=".7" />
           {p.pattern === 'stripes' && [1, 2, 3, 4, 5, 6].map(i => <rect key={i} x={X + i * w / 7.4} y={Y} width="2" height={h} style={{ fill: p.color2 || '#fff' }} opacity=".7" />)}
@@ -43,8 +67,8 @@ function Clothes({ pieces, pile, top }) {
           {p.pattern === 'checks' && <path d={`M${X + 4} ${Y + h * .5}h${w - 8}M${X + w * .25} ${Y}v${h}M${X + w * .5} ${Y}v${h}M${X + w * .75} ${Y}v${h}`} style={{ stroke: p.color2 || '#fff' }} strokeWidth="1.6" opacity=".6" />}
           <path d={`M${X + 4} ${Y + h * .56}H${X + w - 6}`} style={{ stroke: dark }} strokeWidth=".9" strokeLinecap="round" opacity=".55" /><path d={`M${X + 2} ${Y + h - .5}H${X + w - 3}`} style={{ stroke: dark }} strokeWidth="1.2" opacity=".7" /></g> })}
     </svg>
-    {over && <span style={box(LOG_R.x - 5, LOG_R.y - 13 - top, 30, 30)}><Garment id={over.kind} piece={as(over)} size={30} /></span>}
-    {feet && <span style={box(LOG_R.x + 24, LOG_R.y + 14, 34, 34)}><Garment id={feet.kind} piece={as(feet)} size={34} /></span>}
+    {over && <span style={box(LOG_R.x - 5, LOG_R.y - SEAT + 7 - top, 30, 30)}><Garment id={over.kind} piece={as(over)} size={30} /></span>}
+    {feet && <span style={box(LOG_R.x + 24, LOG_R.y + 13, 34, 34)}><Garment id={feet.kind} piece={as(feet)} size={34} /></span>}
   </div>
 }
 
@@ -82,12 +106,12 @@ export default function CampLife({ camp, temp = null, date, outfit, wardrobe, ba
     setDeep(Math.max(62, Math.min(130, ((parseFloat(getComputedStyle(root.current).bottom) || 138) - 122) / w))) }; see(); window.addEventListener('resize', see); return () => window.removeEventListener('resize', see) }, [])
   const ids = (outfit?.items || []).join(), pieces = useMemo(() => piecesOf(ids ? ids.split(',') : [], wardrobe), [ids, wardrobe]), pile = folded(pieces), top = pile.length ? pile.at(-1).y + pile.at(-1).h : 0
   // The same clouds until something about today changes, so they aren't set down afresh each minute.
-  const who = JSON.stringify(cast(checkins, date)), list = useMemo(() => JSON.parse(who), [who]), medal = normalizeBadge(badges?.[date]), month = monthOf(badges, date), climate = climateOf({ temp, camp })
-  const naps = [...(top ? [{ x: LOG_R.x - 6, y: LOG_R.y - 18 - top }] : [{ x: LOG_R.x - 8, y: LOG_R.y - 18 }]), { x: LOG_L.x + 20, y: LOG_L.y - 17 }, { x: LOG_L.x - 24, y: LOG_L.y - 17 }]
+  const who = JSON.stringify(cast(checkins, date)), list = useMemo(() => JSON.parse(who), [who]), medal = normalizeBadge(badges?.[date]), month = monthOf(badges, date), climate = climateOf({ temp, camp }), green = !camp.snow && (camp.season === 'spring' || camp.season === 'summer')
+  const naps = [...(top ? [{ x: LOG_R.x - 6, y: LOG_R.y - SEAT + 2 - top }] : [{ x: LOG_R.x - 8, y: LOG_R.y - SEAT + 3 }]), { x: LOG_L.x + 22, y: LOG_L.y - SEAT + 6 }, { x: LOG_L.x - 24, y: LOG_L.y - SEAT + 1 }]
   return <>
     <div ref={root} className={`cl${camp.light > .5 ? ' day' : ''}`} data-testid="camp-life" data-climate={climate} style={{ scale: k, '--fire': camp.fire }}>
       {month.n > 0 && <button type="button" className="cl-board" data-testid="camp-board" aria-label={`${month.n} medal${month.n === 1 ? '' : 's'} in ${month.name}`} aria-expanded={open} onClick={() => setOpen(!open)}><s /><s /><Medals badges={badges} month={month} date={date} size={11.5} />{camp.snow > 0 && <em />}</button>}
-      <Log at={LOG_L} snow={camp.snow > 0} /><Log at={LOG_R} snow={camp.snow > 0 && !pile.length} />
+      <Log at={LOG_L} seed={41} snow={camp.snow > 0} moss={green} /><Log at={LOG_R} seed={97} snow={camp.snow > 0 && !pile.length} moss={green} />
       {pieces.length > 0 && <Clothes pieces={pieces} pile={pile} top={top} />}
       {medal && <div className={`cl-medal ${camp.wind >= .8 ? 'fly' : camp.snowing ? 'twist' : camp.rain ? 'rain' : ''}`} data-testid="camp-medal" style={{ left: MEDAL.x, top: MEDAL.y }}>
         <svg viewBox="-34 -112 50 114" width="50" height="114" aria-hidden="true"><path d="M4 0C3 -40 6 -70 3 -96Q0 -110 -14 -107Q-19 -105 -18 -99" fill="none" stroke="#3a2a30" strokeWidth="5.4" strokeLinecap="round" /><path d="M4 0C3 -40 6 -70 3 -96Q0 -110 -14 -107Q-19 -105 -18 -99" fill="none" stroke="#8d6652" strokeWidth="3" strokeLinecap="round" /></svg>
