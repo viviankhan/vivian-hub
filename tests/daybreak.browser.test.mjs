@@ -21,7 +21,7 @@ function forecast(kind, from = T(8, 0)) {
   const days = [8, 9, 10, 11]
   return { hourly: h, daily: { sunrise: days.map(d => T(d, 7, 46) / 1000), sunset: days.map(d => T(d, 16, 38) / 1000) } }
 }
-async function open({ now = new Date(2026, 11, 9, 8, 10), kind = 'snow', rules = {}, mind = {}, more = [], still = false, place = true, query = '', width = 390, height = 844 } = {}) {
+async function open({ now = new Date(2026, 11, 9, 8, 10), kind = 'snow', rules = {}, mind = {}, more = [], still = false, place = true, query = '', greet = false, width = 390, height = 844 } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, serviceWorkers: 'block', deviceScaleFactor: 2, timezoneId: 'America/Chicago', reducedMotion: still ? 'reduce' : 'no-preference', permissions: ['geolocation'], geolocation: { latitude: 44.0221, longitude: -92.4699 } })
   const asked = []
   await ctx.route('**/*', r => {
@@ -33,7 +33,7 @@ async function open({ now = new Date(2026, 11, 9, 8, 10), kind = 'snow', rules =
   page.on('pageerror', e => { fail++; console.log('  FAIL page error:', e.message) })
   await page.clock.install({ time: now })
   await page.goto(app.url, { waitUntil: 'networkidle' })
-  await page.evaluate(({ rules, mind, more, place, at, now }) => {
+  await page.evaluate(({ greet, rules, mind, more, place, at, now }) => {
     const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v)), iso = (ms) => new Date(ms).toISOString()
     localStorage.clear()
     for (const k of ['commitment_meta', 'recurring_exceptions', 'completions', 'recurring_meta']) set(k, {})
@@ -41,11 +41,11 @@ async function open({ now = new Date(2026, 11, 9, 8, 10), kind = 'snow', rules =
     const c = (id, text, date, time, mins, done = false) => ({ id, text, date, time, durationMins: mins, cat: '', done })
     set('commitments', [c('a', 'Lab meeting', '2026-12-09', '09:30', 60), c('b', 'MCAT practice', '2026-12-09', '07:00', 60, true), c('d', 'Dentist appointment', '2026-12-09', '12:30', 45), c('e', 'Write up results', '2026-12-09', '16:00', 90), c('f', 'Laundry', '2026-12-09', '17:30', 30), ...more])
     set('wellness_checkins', [{ id: 'k1', date: '2026-12-09', ts: iso(at.am), mood: 4, energy: 3, health: 4, emotions: [] }, { id: 'k2', date: '2026-12-09', ts: iso(at.am + 60000), mood: 4, emotions: [] }])
-    set('wellness_mind', { since: at.since, rules: { wakeTime: '07:26', askMissed: false, askCheckins: false, askLate: false, askBody: false, askApps: false, askLateNights: false, care: false, ...rules }, ...mind })
+    set('wellness_mind', { since: at.since, rules: { wakeTime: '07:26', askMissed: false, askCheckins: false, askLate: false, askBody: false, askApps: false, askLateNights: false, care: false, ...rules }, ...(greet ? {} : { mornings: { [new Date(now).toLocaleDateString('en-CA')]: { at: now - 60000, done: true } } }), ...mind })
     const visits = [[at.eve - 5400000, at.eve], [at.am, now - 60000]], presence = { seen: now - 60000, handled: 'gap-1', handledAt: now - 60000, visits }
     localStorage.setItem('bloom_presence', JSON.stringify(presence)); set('wellness_presence', presence)
     if (place) localStorage.setItem('bloom_saved_places', JSON.stringify([{ id: 'p', name: 'Home', lat: 44.02216, lng: -92.46991 }]))
-  }, { rules, mind, more, place, now: now.getTime(), at: { am: T(9, 7, 20), eve: T(8, 23), since: T(1, 0) } })
+  }, { greet, rules, mind, more, place, now: now.getTime(), at: { am: T(9, 7, 20), eve: T(8, 23), since: T(1, 0) } })
   await page.goto(app.url + query, { waitUntil: 'networkidle' }); await page.waitForTimeout(1200)
   return { ctx, page, asked, mind: () => page.evaluate(() => JSON.parse(localStorage.getItem('vivian_wellness_mind'))) }
 }
@@ -60,19 +60,18 @@ const only = process.argv[2], part = (n) => !only || only === n
 if (part('morning')) {
 console.log('\n— good morning —')
 {
-  const { ctx, page, asked, mind } = await open({ mind: { you: { nick: 'Sunny', pronouns: 'she/her' } } })
-  ok('nothing opens by itself', await page.getByTestId('morning').count() === 0)
-  const line = page.getByTestId('morning-offer')
-  ok('one quiet line, with the weather', /Good morning/.test(await line.innerText()) && /Snow from about 9 AM to 1 PM/.test(await line.innerText()), await line.innerText().catch(() => 'no line'))
+  const { ctx, page, asked, mind } = await open({ greet: true, mind: { you: { nick: 'Sunny', pronouns: 'she/her' } } })
   ok('the old morning line is gone', !/grateful to pursue/.test(await page.locator('body').innerText()))
-  ok('the temperature is by the date', (await page.getByTestId('wx-chip').innerText()).trim() === '27°', await page.getByTestId('wx-chip').innerText().catch(() => 'none'))
   await shot(page, 'm0-today')
   ok('asked once, for a rounded place, with nothing about you', asked.length === 1 && /latitude=44&longitude=-92\.5&/.test(asked[0].u) && !asked[0].h.referer && !asked[0].h.cookie, asked)
-  await line.getByTestId('offer-open').tap(); await page.waitForTimeout(900); await shot(page, 'm1-dawn')
+  if (await page.getByTestId('flow-back').count()) { await page.getByTestId('flow-back').tap(); await page.waitForTimeout(1200) }   // it may have gone on while this loaded
+  await shot(page, 'm1-dawn')
   const sheet = page.getByTestId('morning'), here = () => sheet.getAttribute('data-page')
+  ok('it opens by itself, and there is no card for it', await sheet.isVisible() && await page.getByTestId('morning-offer').count() === 0)
   ok('a page of its own for “Good morning”, by name, with nothing else', await here() === 'hello' && await read(page) === 'Good morning, Sunny', await read(page))
   ok('the sky is really painted', await page.locator('.ls canvas').evaluate(c => new Promise(done => requestAnimationFrame(() => { const k = document.createElement('canvas'); k.width = 8; k.height = 8; const x = k.getContext('2d'); const see = (n) => { x.drawImage(c, 0, 0, 8, 8); const d = x.getImageData(0, 0, 8, 8).data; const on = d.some((v, i) => i % 4 < 3 && v > 20); on || !n ? done(on) : requestAnimationFrame(() => see(n - 1)) }; see(40) }))))
   await page.waitForTimeout(3200); await shot(page, 'm2-risen')
+  if (await here() === 'quote') { await page.getByTestId('flow-back').tap(); await page.waitForTimeout(1000) }
   await page.waitForFunction(() => document.querySelector('.db')?.dataset.page === 'quote', null, { timeout: 7000 })
   const both = await page.locator('.fl-page').evaluateAll(l => l.map(x => [x.dataset.step, getComputedStyle(x).animationName]))
   ok('it fades into the quote by itself, one over the other', both.length === 2 && both.some(x => x.join() === 'hello,fl-gone') && both.some(x => x.join() === 'quote,fl-fade'), both)
@@ -105,9 +104,10 @@ console.log('\n— good morning —')
   ok('no bead sits on another', gaps.every(g => g > 44), gaps)
   await page.locator('.bead').first().tap(); await page.waitForTimeout(200); ok('tap one to read it', (await page.getByTestId('ahead-line').innerText()).replace('\u00a0', ' ') === 'Lab meeting, 9:30 AM')
   await page.getByTestId('morning-done').tap(); await page.waitForTimeout(300)
-  ok('Start the day closes it, and the line is gone', !(await sheet.isVisible()) && await line.count() === 0 && !!(await mind()).mornings['2026-12-09'])
+  ok('Start the day closes it', !(await sheet.isVisible()) && !!(await mind()).mornings['2026-12-09'])
   await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(600)
-  ok('and it isn’t offered again', await line.count() === 0)
+  ok('and it doesn’t open again', await sheet.count() === 0)
+  ok('the temperature is by the date', (await page.getByTestId('wx-chip').innerText()).trim() === '27°', await page.getByTestId('wx-chip').innerText().catch(() => 'none'))
   await page.getByTestId('wx-chip').tap(); await page.waitForTimeout(2600)
   ok('the temperature opens the weather', await page.getByTestId('weather-sheet').isVisible() && await page.getByTestId('outfit-art').isVisible())
   await shot(page, 'm5-weather-sheet')
@@ -115,6 +115,20 @@ console.log('\n— good morning —')
   ok('Escape closes it', await page.getByTestId('weather-sheet').count() === 0)
   ok('no sideways scroll', await wide(page) <= 0)
   await ctx.close()
+}
+{
+  const { ctx, page, mind } = await open({ greet: true }), sheet = page.getByTestId('morning')
+  const cdp = await ctx.newCDPSession(page)
+  const pull = async (dy) => { const at = (y) => [{ x: 195, y }]; await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(300) }); for (let k = 1; k <= 10; k++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(300 + dy * k / 10) }); await page.waitForTimeout(40) } await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(500) }
+  await pull(40); ok('a small slip leaves it open', await sheet.isVisible())
+  await step(page, 'weather'); await pull(150)
+  ok('an unhurried swipe down closes it, from any page', await sheet.count() === 0 && !!(await mind()).mornings['2026-12-09'])
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(900); ok('and it stays closed for the day', await sheet.count() === 0)
+  await ctx.close()
+  const x = await open({ greet: true }), b = await x.page.getByRole('button', { name: 'Close good morning' }).boundingBox()
+  ok('an × in the top right', b.x > 320 && b.y < 40, b); await x.page.getByRole('button', { name: 'Close good morning' }).tap(); await x.page.waitForTimeout(400)
+  ok('which closes it too', await x.page.getByTestId('morning').count() === 0); await x.ctx.close()
+  const late = await open({ greet: true, now: new Date(2026, 11, 9, 15, 0) }); ok('it doesn’t open in the afternoon', await late.page.getByTestId('morning').count() === 0); await late.ctx.close()
 }
 {
   const { ctx, page } = await open({ query: '?morning=1', still: true, mind: { outfits: { '2026-12-09': { items: ['coat', 'dress'], note: 'the green one', at: 1 } } } })
@@ -217,8 +231,8 @@ const EVE = new Date(2026, 11, 9, 20, 40)
 
 console.log('\n— the menu —')
 for (const width of [320, 390]) {
-  const { ctx, page, mind } = await open({ width })
-  await page.getByTestId('morning-offer').getByTestId('offer-open').tap(); await step(page, 'ahead'); await page.getByTestId('morning-edit').tap(); await page.waitForTimeout(400)
+  const { ctx, page, mind } = await open({ width, greet: true })
+  await step(page, 'ahead'); await page.getByTestId('morning-edit').tap(); await page.waitForTimeout(400)
   const menu = page.getByTestId('daybreak-settings')
   ok(`${width}: Change what’s here opens the menu`, await menu.isVisible() && await page.getByTestId('morning').count() === 0)
   await shot(page, `s1-menu-${width}`)
@@ -233,7 +247,7 @@ for (const width of [320, 390]) {
   await page.getByTestId('wx-chip').tap(); await page.keyboard.press('Escape')
   await page.evaluate(() => { const m = JSON.parse(localStorage.getItem('vivian_wellness_mind')); m.rules.weather = false; m.rules.morning = false; delete m.mornings; localStorage.setItem('vivian_wellness_mind', JSON.stringify(m)) })
   await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(700)
-  ok(`${width}: both off: no line, no temperature`, await page.getByTestId('morning-offer').count() === 0 && await page.getByTestId('wx-chip').count() === 0); r = null
+  ok(`${width}: both off: no line, no temperature`, await page.getByTestId('morning').count() === 0 && await page.getByTestId('wx-chip').count() === 0); r = null
   await ctx.close()
 }
 }

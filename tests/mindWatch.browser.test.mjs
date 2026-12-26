@@ -59,6 +59,7 @@ async function open({ query = '', lateNight = true, justGreeting = false } = {})
     set('wellness_presence', presence)
   }, { lateNight, justGreeting })
   await page.goto(`http://localhost:4193${BASE}${query}`, { waitUntil:'networkidle' }); await page.waitForTimeout(1500)
+  const x = page.getByRole('button', { name: 'Close good morning' }); if (!lateNight && await x.count()) { await x.click(); await page.waitForTimeout(400) }
   return { ctx, page }
 }
 const read = (page, k) => page.evaluate((k) => JSON.parse(localStorage.getItem('vivian_' + k) || 'null'), k)
@@ -66,8 +67,9 @@ const read = (page, k) => page.evaluate((k) => JSON.parse(localStorage.getItem('
 console.log('\n— the late night, then what was missed —')
 {
   const { ctx, page } = await open()
-  ok('nothing opens over the day by itself (ChatGPT, comms #56)', !(await page.locator('.mind-scrim').isVisible()))
-  ok('one quiet line instead, good morning first', await page.locator('[data-offer]').count() === 1 && await page.getByTestId('morning-offer').isVisible(), await page.locator('[data-offer]').allInnerTexts())
+  ok('good morning opens first', await page.getByTestId('morning').isVisible())
+  await page.getByRole('button', { name: 'Close good morning' }).click(); await page.waitForTimeout(400)
+  ok('and nothing else opens over the day by itself (ChatGPT, comms #56)', !(await page.locator('.mind-scrim').isVisible()))
   await shot(page, '2-quiet-line')
   ok('the late night waits under Things to check', await offered(page, 'night') && /It looks like you were awake for part of last night\. Want to add a note\?/.test(await page.locator('[data-offer=night]').innerText()), await page.locator('[data-offer]').allInnerTexts())
   // The same after anything that isn't a tap on it.

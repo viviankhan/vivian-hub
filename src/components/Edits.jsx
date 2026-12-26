@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Good morning opens by itself',
+    changes: [
+      'The first time you open Bloom in the morning, Good morning is what you see. The card with Open and Dismiss is gone.',
+      'In a rush, swipe down from anywhere on it and you’re on your day. That works on Goodnight and the weather too. Either way it doesn’t come back until tomorrow.',
+      'It opens once a day, on whichever device you pick up first, and never while you’re in the middle of something.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Your morning routine stays, and starts when you open Bloom',
     changes: [
       'Rise and Shine was set to Home, so on mornings you woke up somewhere else, like Mom’s, Bloom took it off the day and put it in Inbox tasks. It doesn’t do that any more, for anything you repeat at home. Today’s goes back on the day by itself.',

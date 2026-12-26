@@ -8,7 +8,7 @@
 //     running (lib/phase.js); and it returns the card for Today plus whatever
 //     question is due:
 //
-//       <MorningSheet>                    good morning, from a quiet line (Daybreak.jsx)
+//       <MorningSheet>                    good morning, the first time Bloom is opened that day (Daybreak.jsx)
 //       <GoodnightSheet>                  goodnight, from the blob's "Zzz" (Daybreak.jsx)
 //       <SleepMode>                       only the sky, from goodnight until you wake (Daybreak.jsx)
 //       <PromptCheckIn>                   a shared mood and condition check-in
@@ -614,8 +614,12 @@ export function useMindWatch({
   const [morningOpen, setMorningOpen] = useState(false)
   const [weatherOpen, setWeatherOpen] = useState(null)
   const woke = useMemo(() => justWoke(marks, now), [marks, now])
-  // From when you got up, or from 5 AM when there's no telling. It goes at noon.
-  const morningDue = !!mind && rules.morning && !mind.mornings[today] && now < atHour(today, 12) && (!!woke || now >= atHour(today, 5))
+  // From when you got up, or from 5 AM to noon when there's no telling.
+  const morningDue = !!mind && rules.morning && !mind.mornings[today] && (!!woke || (now >= atHour(today, 5) && now < atHour(today, 12)))
+  // When Bloom last came to the front, so good morning opens as you open Bloom
+  // and never over something you're in the middle of.
+  const cameUp = useRef(Date.now())
+  useEffect(() => { const on = () => { if (document.visibilityState === 'visible') cameUp.current = Date.now() }; document.addEventListener('visibilitychange', on); return () => document.removeEventListener('visibilitychange', on) }, [])
   const morningSaid = useCallback(() => saveMind(m => (m.mornings?.[today] ? m : { ...m, mornings: { ...(m.mornings || {}), [today]: { at: Date.now(), done: true } } })), [saveMind, today])
 
   // ── The weather (lib/weather.js) ─────────────────────────────
@@ -1203,16 +1207,15 @@ export function useMindWatch({
     activeMood.current = visibleMood
     markAnswered([`${moodOffer}:shown`])
   }, [visibleMood, moodOffer, markAnswered])
-  // Good morning is one quiet line until noon, on every device until it's opened
-  // or put away on one. A tapped notification opens it straight away.
+  // Good morning opens by itself the first time Bloom is opened that day. Vivian
+  // (2026-12-26): "It's supposed to START THE FIRST TIME YOU OPEN THE APP". Once a
+  // day across devices. A tapped notification opens it too.
   useEffect(() => { if (mind && forced) { setForced(false); setMorningOpen(true); morningSaid() } }, [!!mind, forced, morningSaid])   // eslint-disable-line react-hooks/exhaustive-deps
-  if (morningDue && !morningOpen) {
-    const day = partsOf(rules.parts, 'morning').includes('weather') ? wxDay(today) : null
-    offers.push({ key: `morning:${today}`, kind: 'morning', testId: 'morning-offer', until: atHour(today, 12), text: 'Good morning', sub: day ? dayWords(day, { f: wxF, now }).join(' · ') : '', actions: [
-      { label: 'Open', testId: 'offer-open', onClick: () => { setMorningOpen(true); morningSaid() } },
-      { label: 'Dismiss', testId: 'offer-dismiss', onClick: morningSaid },
-    ] })
-  }
+  const greet = ready && morningDue && !morningOpen && !overlay
+  useEffect(() => {
+    if (!greet || document.visibilityState !== 'visible' || Date.now() - cameUp.current > 90000 || document.activeElement?.matches?.('input, textarea')) return
+    setMorningOpen(true); morningSaid()
+  }, [greet, now, morningSaid])
   // Tomorrow's outfit, offered once when several things about tomorrow say it
   // could help, and offered back out when it goes unused (lib/daybreak.js).
   // Either answer is remembered for good.
