@@ -99,7 +99,7 @@ export const THEMES = [
 //            keep: keys of theories already written down, so their columns stay }
 //   entries: lib/insights.js entries tagged with .people
 export function dayTable(input) {
-  const { sessions = [], checkins = [], entries = [], placeStops = [], workName = '', today, now = Date.now(), skippedDoses = null, meals = [], genres = {}, keep = [], days = RULES.days } = input
+  const { sessions = [], checkins = [], entries = [], placeStops = [], workName = '', today, now = Date.now(), recalled = {}, skippedDoses = null, meals = [], genres = {}, keep = [], days = RULES.days } = input
   const base = new Map(dayRecords({ sessions, checkins, today, days }).map(r => [r.date, r]))
   const byDay = (list, at) => { const m = new Map(); for (const x of list || []) { const k = at(x); if (k) m.set(k, [...(m.get(k) || []), x]) } return m }
   const local = (iso) => { const t = typeof iso === 'number' ? iso : Date.parse(iso); return Number.isFinite(t) ? dayKey(t) : null }
@@ -125,8 +125,8 @@ export function dayTable(input) {
     const date = shift(today, -i), r = base.get(date), ms = moods.get(date) || [], es = done.get(date) || []
     const energy = ms.map(energyOf).filter(has), body = ms.map(c => Number(c.health)).filter(x => x > 0)
     const row = { date, weekend: [0, 6].includes(new Date(date + 'T12:00:00').getDay()),
-      wake: r?.wake ?? null, bed: r?.bed ?? null, phone: r?.phone ?? null, video: r?.video ?? null, mood: r?.mood ?? null,
-      energy: energy.length ? mean(energy) : null, body: body.length ? mean(body) : null,
+      wake: r?.wake ?? null, bed: r?.bed ?? null, phone: r?.phone ?? null, video: r?.video ?? null, mood: r?.mood ?? recalled[date]?.mood ?? null,
+      energy: energy.length ? mean(energy) : recalled[date]?.energy ?? null, body: body.length ? mean(body) : null,
       work: work(date) }
     // These are about what was LOGGED: 1 is "logged", 0 is "other things were
     // logged that day, but not this". 0 never means it didn't happen.

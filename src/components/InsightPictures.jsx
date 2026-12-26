@@ -5,8 +5,8 @@
 //
 //   Scene       a space filled with pictures, each as big as how much was logged
 //   Pic         one of them: a cloud, a battery, a heart, a symptom, a goal
-//   DayRow      the last two weeks, a cloud or a battery for each day
-//   DayRows     the same two weeks of everything else, bigger for more
+//   DayRow      the last two weeks, a cloud or a battery for each day, and what
+//               was recorded on the one you tap
 //   Guesses     recorded days → tomorrow's range → how earlier guesses went
 //   Around      what tends to come with one picture you tapped
 //   Patterns    each thing patterns start from, and what tends to come with it
@@ -112,27 +112,36 @@ export function Scene({ items, w, h, most, animate = false, onPick, body }) {
   </span>
 }
 
-// Two weeks, a picture a day. A day with nothing is a small dot, not a zero.
-export function DayRow({ days, kind }) {
-  return <div className="pic-days" role="img" data-testid={`days-${kind}`} aria-label={`The last ${days.length} days. ${days.filter(d => d.v != null).map(d => `${new Date(d.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short' })} ${rated(step(d.v), kind)}`).join(', ')}`}>
-    {days.map(d => <span key={d.date}>{d.v == null ? <em /> : kind === 'mood' ? <MoodCloud v={step(d.v)} size={30} /> : <Battery v={d.v} size={26} />}<small>{new Date(d.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'narrow' })}</small></span>)}
-  </div>
-}
-
-// A row for each kind of thing, with its own icon. A dot's area is the amount
-// that day beside the most in the row; a day it was only logged has one size.
-const INKS = { body: '#d98a7d', mind: '#8f84c4', goals: '#5fa58d' }
-const amountOf = (r, v) => (r.amount === 'mins' ? hm(v) : r.amount === 'count' ? `${v}` : '')
-export function DayRows({ rows, area, onPart, more, letters = false }) {
-  const list = more ? rows : rows.slice(0, 5)
-  return list.length > 0 && <div className="day-rows" data-testid={`rows-${area}`} style={{ '--ink': INKS[area] }}>
-    {list.map(r => { const got = r.days.filter(d => d.v > 0), top = Math.max(...got.map(d => d.v)), Tag = r.part ? 'button' : 'div'
-      return <Tag key={r.id} type={r.part ? 'button' : undefined} className="day-line" data-testid="day-line" data-row={r.id} onClick={r.part ? () => onPart(r.part) : undefined} aria-label={r.part ? `${r.name}, recorded on ${got.length} of the last ${r.days.length} days${r.amount ? `, ${amountOf(r, Math.min(...got.map(d => d.v)))} to ${amountOf(r, top)}` : ''}. Open all of it` : undefined}>
-        <span className="day-name">{r.fx ? <EffectIcon icon={r.fx} size={18} color={r.color} /> : <Icon value={'glyph:' + r.icon} size={18} color="var(--ink)" />}<b>{r.name}</b></span>
-        <span className="day-dots" aria-hidden="true">{r.days.map(d => <span key={d.date}>{d.v > 0 ? <i style={{ width: `${Math.round(100 * (r.amount ? Math.max(.3, Math.sqrt(d.v / top)) : .72))}%`, background: r.color }} /> : <em />}</span>)}</span>
-      </Tag> })}
-    {letters && <div className="day-line letters" aria-hidden="true"><span className="day-dots">{list[0].days.map(d => <small key={d.date}>{new Date(d.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'narrow' })}</small>)}</span></div>}
-  </div>
+// Two weeks, a picture a day. A day you didn't log is worked out from the rest
+// when there's enough to go on (lib/filled.js), and drawn faded with a dashed
+// edge so it's never taken for one you logged. Tap a day for what was recorded,
+// what a worked-out one rests on, and to say how it was.
+const longDay = (k) => new Date(k + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }), shortDay = (k) => new Date(k + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+const Level = ({ v, kind, size }) => (kind === 'mood' ? <MoodCloud v={step(v)} size={size} /> : <Battery v={v} size={size * .86} />)
+const hours = (m) => (m < 60 ? `${Math.round(m)} minutes` : `${Math.round(m / 30) / 2} hour${Math.round(m / 30) === 2 ? '' : 's'}`)
+const because = (c, kind) => (c.kind === 'like' ? `It looked most like ${c.days.map(d => `${shortDay(d.date)}, which you logged as ${rated(d.v, kind)}`).join(', and ')}.` : `You logged ${c.days.map(d => `${rated(d.v, kind)} on ${shortDay(d.date)}`).join(' and ')}.`)
+export function DayRow({ days, kind, story, onSay, onJournal }) {
+  const [open, setOpen] = useState(null), d = days.find(x => x.date === open), s = d && story(open), v = d && (d.v ?? d.fill?.v), Name = kind === 'mood' ? 'mood' : 'energy'
+  return <>
+    <div className="pic-days" role="group" data-testid={`days-${kind}`} aria-label={`The last ${days.length} days`}>
+      {days.map(x => <button type="button" key={x.date} data-date={x.date} className={x.v == null && x.fill ? 'filled' : undefined} aria-expanded={open === x.date} onClick={() => setOpen(open === x.date ? null : x.date)}
+        aria-label={`${longDay(x.date)}: ${x.v != null ? rated(x.v, kind) : x.fill ? `probably ${rated(x.fill.v, kind)}, not logged` : 'not logged'}`}>
+        {x.v == null && !x.fill ? <em /> : <span><Level v={x.v ?? x.fill.v} kind={kind} size={30} /></span>}<small>{new Date(x.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'narrow' })}</small></button>)}
+    </div>
+    {d && <div className="day-open" data-testid="day-open" style={{ '--k': v == null ? '#cfc8e6' : kind === 'mood' ? moodMeta(step(v)).color : ENERGY_INK[step(v) - 1] }}>
+      <b>{longDay(open)}</b>
+      <p>{d.v != null ? `You logged your ${Name} as ${rated(d.v, kind)}.` : d.fill ? `Probably ${rated(d.fill.v, kind)}. You didn’t log it.` : `You didn’t log your ${Name}.`}</p>
+      {d.v == null && d.fill?.clues.map(c => (c.kind === 'words' ? <p key={c.kind} className="day-quote">“{c.text}” <small>{c.date === open ? 'that day' : shortDay(c.date)}</small></p> : <p key={c.kind}>{because(c, kind)}</p>))}
+      <div className="day-had">
+        {s.felt.map(f => <span key={f.id}><EffectIcon icon={f.icon || 'pulse'} size={18} color={f.color} />{f.name}</span>)}
+        {s.people.length > 0 && <span><Icon value="glyph:personAdd" size={18} color="#6d63a3" />{s.people.join(', ')}</span>}
+        {s.did.map(x => <span key={x}>{x}</span>)}{s.more > 0 && <span>and {s.more} more</span>}
+        {s.phone && <span><Icon value="glyph:phone" size={18} color="#6d63a3" />{hours(s.phone.mins)}, {s.phone.way} than usual</span>}
+      </div>
+      {s.wrote.filter(w => !d.fill?.clues.some(c => c.text && w.text.includes(c.text.replace(/…$/, '')))).map(w => (w.journal ? <button type="button" key={w.text} className="day-quote" data-testid="day-journal" onClick={onJournal}>“{w.text}” <small>Open journal</small></button> : <p key={w.text} className="day-quote">“{w.text}”</p>))}
+      {d.v == null && open < days.at(-1).date && <div className="day-say" role="group" aria-label={`Log your ${Name} for ${longDay(open)}`}>{(kind === 'mood' ? [1, 2, 3, 4, 5].map(n => moodMeta(n)) : ENERGY).map(m => <button type="button" key={m.v} data-v={m.v} className={v != null && step(v) === m.v ? 'likely' : undefined} onClick={() => onSay(open, m.v)}><Level v={m.v} kind={kind} size={34} />{m.label}</button>)}</div>}
+    </div>}
+  </>
 }
 
 // ── The guesses ───────────────────────────────────────────────

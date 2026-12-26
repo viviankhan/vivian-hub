@@ -12,7 +12,7 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SPAN } from '../lib/organism.js'
 import { MoodCloud } from '../lib/critters.jsx'
-import { Around, aroundOf, DayRow, DayRows, Heart, Chains, Living, Others, Over, colorOf, Patterns, Why, Pic, Scene, factPic, itemsFor } from './InsightPictures.jsx'
+import { Around, aroundOf, DayRow, Heart, Chains, Living, Others, Over, colorOf, Patterns, Why, Pic, Scene, factPic, itemsFor } from './InsightPictures.jsx'
 import { Icon } from './IconPicker.jsx'
 import { NO_PROGRESS } from '../lib/goalProgress.js'
 import { cellPath } from '../lib/blob.js'
@@ -109,8 +109,7 @@ export function AreaPage({ area, waiting, items: all, goalsKnown, before, parts,
     <div ref={box} style={{ minHeight: high }}>{w > 0 && found ? <Around key={picked.id} it={picked} found={found} w={w} today={ctx.today} texts={ctx.texts} effects={ctx.effects} onClose={() => setPicked(null)} foot={id => <Marks id={id} fb={ctx.fb} mark={ctx.mark} />} /> : w > 0 && pics.length > 0 && <Scene onPick={setPicked} items={pics} w={w} h={high} most={area.id === 'mind' ? 280 : 170} animate body={{ w, h: high + 24, x: 0, y: 12, seed: area.id === 'mind' ? 1 : 2.2 }} />}</div>
     {pics.length > 0 && !found && <p className="you-quiet pic-note">{area.id === 'mind' ? `${ctx.scene.mind.name}. Bigger clouds mean you logged that mood more often.` : area.id === 'body' ? `${ctx.scene.body.symptoms.length ? 'A bigger symptom was logged on more of the last 28 days. ' : ''}${ctx.scene.body.energy?.usual != null || ctx.scene.body.health?.usual != null ? 'Marker: your usual level.' : ''}` : ''}</p>}
     {area.id === 'goals' && ctx.scene.goals.length > 1 && <p className="you-quiet pic-note">This week. Bigger means more time.</p>}
-    {days?.some(d => d.v != null) && <DayRow days={days} kind={area.id === 'mind' ? 'mood' : 'energy'} />}
-    {(area.id !== 'goals' || more) && <DayRows rows={ctx.rows[area.id]} area={area.id} more={more} onPart={onPart} letters={!days?.some(d => d.v != null)} />}
+    {days?.some(d => d.v != null || d.fill) && <DayRow days={days} kind={area.id === 'mind' ? 'mood' : 'energy'} story={ctx.story} onJournal={ctx.onJournal} onSay={ctx.say[area.id]} />}
     <div className="bl-list">
       {none && <p className="bl-none" data-testid="ins-none">{waiting || (area.id === 'goals' && goalsKnown ? NO_PROGRESS : area.recorded ? `Nothing to point out for ${area.name} yet.` : `Nothing recorded for ${area.name} in the last ${SPAN} days.`)}</p>}
       <Items list={items} more={more} open={open} setOpen={setOpen} onPart={onPart} ctx={ctx} />

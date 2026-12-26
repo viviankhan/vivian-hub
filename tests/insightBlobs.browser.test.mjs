@@ -147,13 +147,12 @@ for (const size of WIDTHS) {
       const row = p.locator('[data-testid=guess][data-kind=mood]')
       ok(`${what}: with how the earlier guesses went`, await row.locator('.tried .hit').count() === 4 && await row.locator('.tried .miss').count() === 1)
       await row.locator('button').click(); ok(`${what}: and a guess opens to what it says`, /I’d expect your mood to be around/.test(await row.getByTestId('study-prediction').innerText())); await row.locator('button').click()
-      const mind = await openArea(p, 'mind'); ok(`${what}: Mind has every mood and two weeks of clouds`, await mind.locator('.pic.mood').count() >= 4 && await mind.getByTestId('days-mood').locator('svg').count() === 14)
-      ok(`${what}: Mind has a row for your phone, and every row is tall enough to tap`, await mind.locator('[data-row="phone"] .day-dots i').count() >= 10 && (await mind.getByTestId('day-line').evaluateAll(l => l.every(e => e.getBoundingClientRect().height >= 44))))
-      const jr = mind.locator('[data-row="wrote"]'); await jr.evaluate(e => e.scrollIntoView({ block: 'center' })); const y0 = await p.evaluate(() => scrollY); await jr.click()
-      const sheet = p.getByTestId('journal-sheet'); ok(`${what}: the journal row opens your journal, with no keyboard`, /A made-up thought/.test(await sheet.innerText()) && await p.evaluate(() => document.activeElement.tagName !== 'TEXTAREA'))
+      const mind = await openArea(p, 'mind'); ok(`${what}: Mind has every mood and two weeks of clouds`, await mind.locator('.pic.mood').count() >= 4 && await mind.getByTestId('days-mood').getByRole('button').count() === 14)
+      await mind.locator(`[data-date="${key(4)}"]`).click(); const jr = mind.getByTestId('day-journal'); await jr.evaluate(e => e.scrollIntoView({ block: 'center' })); const y0 = await p.evaluate(() => scrollY); await jr.click()
+      const sheet = p.getByTestId('journal-sheet'); ok(`${what}: what you wrote that day opens your journal, with no keyboard`, /A made-up thought/.test(await sheet.innerText()) && await p.evaluate(() => document.activeElement.tagName !== 'TEXTAREA'))
       ok(`${what}: over everything, the bar at the bottom included`, await sheet.evaluate(e => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(innerWidth / 2, innerHeight - 20)) && r.bottom <= innerHeight + 1 })); await shot(p, `${w}-rich-journal`)
       await sheet.getByRole('button', { name: 'Close' }).click(); ok(`${what}: and closing it leaves you where you were`, await sheet.count() === 0 && await p.evaluate(() => scrollY) === y0 && await jr.isVisible())
-      ok(`${what}: Body has two weeks of batteries`, await (await openArea(p, 'body')).getByTestId('days-energy').locator('svg').count() === 14)
+      ok(`${what}: Body has two weeks of batteries`, await (await openArea(p, 'body')).getByTestId('days-energy').getByRole('button').count() === 14)
       const g = await openArea(p, 'goals'), sizes = await g.locator('.tile .pic-disc').evaluateAll(e => e.map(x => x.offsetWidth)); ok(`${what}: Goals has each goal, as big as its time`, sizes.length === 3 && sizes[0] > sizes[1] && sizes[1] > sizes[2], sizes.join())
       ok(`${what}: nothing runs off the side`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       await p.context().close(); continue
@@ -216,6 +215,19 @@ for (const size of WIDTHS) {
       await openArea(p, 'body'); await p.getByTestId('ins-back').click() }
     await p.context().close()
   }
+}
+// Days with nothing logged: one she wrote about afterwards, one like the others around it, and one with nothing to go on.
+for (const w of WIDTHS) {
+  const said = { ...rich, wellness_checkins: rich.wellness_checkins.filter(c => c.date !== key(5)).map(c => (c.id === 'm4-20' ? { ...c, note: 'Better now. Yesterday was awful, I cried a lot.' } : c)) }
+  const p = await start(w, said), at = `${w[0]}px, a day not logged`, mind = await openArea(p, 'mind'), day = (i) => mind.locator(`[data-date="${key(i)}"]`)
+  ok(`${at}: worked out from what she wrote the next day, and drawn as not logged`, /probably rough, not logged/.test(await day(5).getAttribute('aria-label')) && await day(5).evaluate(e => e.className === 'filled'), await day(5).getAttribute('aria-label'))
+  await day(5).click(); const open = mind.getByTestId('day-open'), text = await open.innerText()
+  ok(`${at}: opened, it says so and shows her words`, /Probably rough\. You didn’t log it\./.test(text) && /“Yesterday was awful, I cried a lot\.”/.test(text), text); await shot(p, `day-${w[0]}`)
+  ok(`${at}: everything in it can be tapped and nothing runs off`, await open.getByRole('button').evaluateAll(b => b.length === 5 && b.every(e => e.getBoundingClientRect().height >= 44)) && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await open.locator('[data-v="2"]').click(); await p.waitForTimeout(500)
+  ok(`${at}: one tap corrects it, and it counts as logged from then on`, /You logged your mood as low\./.test(await open.innerText()) && /: low$/.test(await day(5).getAttribute('aria-label')), await open.innerText())
+  await day(3).click(); ok(`${at}: a logged day tells what was recorded, by name`, /You logged/.test(await open.innerText()) && /Climbing/.test(await open.innerText()) && /Migraine/.test(await open.innerText()) && await open.getByRole('button').count() <= 1, await open.innerText())
+  await p.context().close()
 }
 // Her own tasks and what she writes about, each with what may be behind it, grouped by colour.
 for (const w of WIDTHS) {
