@@ -34,9 +34,9 @@ const EDIT_LOG = [
     summary: 'A bigger, easier map in Insights, with directions',
     changes: [
       'The map in Insights, Places fills more of the screen. Move it with one finger, pinch to zoom, or tap twice to go in and tap with two fingers to go out. You can also tap twice, hold, and slide down or up. It no longer goes blank while it zooms.',
-      'Routes opens zoomed in on the trips you make most. The routes in the list are bold on the map and the rest are faint. Tap a line or its row to go to it. The third button by + and − brings the view back.',
+      'Places opens on the map, zoomed in on the trips you make most. The globe is still there: tap Globe in the corner. The routes in the list are bold on the map and the rest are faint. Tap a line or its row to go to it. The third button by + and − brings the view back.',
       'The map, its lines and the list are in your theme’s colors and change with it. The rest of Insights had one fixed teal in places; that follows your theme now too.',
-      'The heavy bars are gone. The list is numbered, with a search box and an order: most or least traveled, most or least recent, furthest or shortest.',
+      'The heavy bars are gone. The list is numbered, with a search box and an order: most or least traveled (visited, for places), most or least recent, furthest or shortest.',
       'The arrow on a row opens directions in Apple Maps on an iPhone, iPad or Mac, and in Google Maps on anything else. On a route it goes to the other end from where you are. If you’re at neither end, it asks which one.',
       'The blue arrow emoji between two places is a Bloom icon now. Bloom also checks its own screens for characters a phone would turn into emojis, before a change goes live.',
     ],
