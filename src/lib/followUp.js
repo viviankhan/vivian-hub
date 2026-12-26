@@ -16,7 +16,7 @@
 //     events: [{ id, date, title, end (ms), off }]
 //     texts:  [{ date, at, text }]     everything you wrote
 //     notes:  the day notes, by `${date}_${id}`
-//     asked:  { [key]: { at, asks, answered } }
+//     asked:  { [key]: { at, asks, answered, closed } }   closed: she put it away with ×
 //     checkins: [{ ts, mood }]   plan: today's [{ s, e, done, block }]
 //     from:   'calendar', or 'wrote' with `date` the last day you wrote about it
 //     quote:  { date, text } what you wrote about it before
@@ -55,7 +55,7 @@ export function mattered(e, texts) {
 }
 // How good a moment this is. Enough of an opening, less what it has already asked.
 export function opening(it, rec, { texts = [], checkins = [], plan = [], events = [], now }) {
-  if (rec?.answered) return -1
+  if (rec?.answered || rec?.closed) return -1
   if (rec?.at && now - rec.at >= 0 && now - rec.at < FOLLOW.open) return 99   // it's up now: it stays a while
   if (rec?.at && key(rec.at) === key(now)) return -1
   const h = new Date(now).getHours(), lately = (ms) => now - ms >= 0 && now - ms < FOLLOW.just
@@ -71,6 +71,8 @@ export function opening(it, rec, { texts = [], checkins = [], plan = [], events 
 }
 export function nextFollowUp({ events = [], texts = [], notes = {}, asked = {}, checkins = [], plan = [], now }) {
   const today = key(now), found = []
+  // She closed one today: another doesn't take its place.
+  if (Object.values(asked).some(r => r?.closed && key(r.closed) === today)) return null
   const big = events.filter(e => e && e.title && !e.off && e.end + FOLLOW.after <= now && (asked[`went:${e.date}_${plain(e.title)}`] || gap(e.date, today) <= FOLLOW.first) && mattered(e, texts))
   for (const e of big) {
     const k = `went:${e.date}_${plain(e.title)}`, n = notes[`${e.date}_${e.id}`]

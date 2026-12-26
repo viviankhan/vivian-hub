@@ -27,6 +27,7 @@ const twice = { asked: { [K]: { at: at(17, 18), asks: 3 } } }
 ok('asked more, a check-in alone isn’t', !ask({ ...twice, now: at(20, 18, 10), checkins: [C(20, 18, 4)] }))
 ok('bringing it up is, however often it was asked', ask({ ...twice, now: at(27, 20, 10), texts: [W(27, 'Thinking about the exam again')] })?.id === 'c1')
 ok('answered, it stops', ['answered'].every(k => !ask({ asked: { [K]: { [k]: 1 } }, now: at(17, 18, 10), checkins: [C(17, 18, 4)] })))
+ok('closed, it never comes back, and nothing takes its place that day', [14, 17, 27].every(d => !ask({ asked: { [K]: { closed: at(14, 18) } }, now: at(d, 18, 10), checkins: [C(d, 18, 4)] })) && !nextFollowUp({ events: [exam, { id: 'c2', date: D(14), title: 'Interview', end: at(14, 10) }], asked: { [K]: { closed: at(14, 18) } }, now: at(14, 18, 10) }))
 ok('it starts from what you wrote', ask({ texts: [W(12, 'Lab was fine. Worried about the qualifying exam.')] })?.quote?.text === 'Worried about the qualifying exam.' && ask()?.quote === null)
 { const w = [W(10, 'Worried about the qualifying exam again.'), W(12, 'My qualifying exam is so soon')], C1 = { checkins: [C(15, 18, 4)], now: at(15, 18, 10) }, q = nextFollowUp({ texts: w, ...C1 }), k = 'went:wrote_qualifying exam'
   ok('one only written about is asked about too', q?.from === 'wrote' && q.title === 'qualifying exam' && q.date === D(12), q)
