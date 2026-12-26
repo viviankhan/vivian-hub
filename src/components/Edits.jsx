@@ -5,6 +5,7 @@
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+<<<<<<< HEAD
     summary: 'A new good morning and goodnight with the weather and what to wear, and Bloom can call you by name',
     changes: [
       'Good morning is a few full-screen pages that fade one into the next, each with one picture and very few words: Good morning, a quote, the weather with what to wear, and your day. It waits as one line on Today until noon. Tap Open, then tap the arrow or swipe.',
@@ -18,6 +19,36 @@ const EDIT_LOG = [
       'The temperature is beside the date on Today. Tap it for the day’s weather and clothes. The night in the layers sidebar has clouds if it was cloudy.',
       'The old morning line, its drone music and the nightly report are gone, because these cover them.',
       'The forecast comes from Open-Meteo, a free weather service. Bloom sends it a location rounded to about 7 miles, and nothing else about you. You can turn the weather off in Morning & night.',
+=======
+    summary: 'The layers sidebar fades where nothing was recorded, and apps, sites and songs show their pictures',
+    changes: [
+      'In the layers sidebar, a past stretch with nothing recorded fades to clear, so your day shows through and you can tap it. The night you slept, and what’s still to come, stay as they were.',
+      'Apps show their real icon instead of a letter: in the sidebar, on your tasks and time blocks, and in phone time. Bloom looks them up by name in Apple’s App Store. One it can’t find keeps its letters.',
+      'Websites show their icons too. Bloom’s server gets them, so it doesn’t count as a visit in your log and no icon service sees your list.',
+      'Songs show their album cover in the day’s song list and on the tasks they played during. If a cover stops loading, Bloom looks for another.',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    summary: 'Location and app use are quicker to set up',
+    changes: [
+      'In Settings, Connections, Location & phone signals, one button on your phone sets up OwnTracks. It also adds your saved places, so you don’t add them there one by one. Tap it again after you save a new place.',
+      'Recording an app takes one Shortcuts automation now, not two. Tick both Is Opened and Is Closed and paste one link. Automations you already made still work.',
+      'The top shows when your location and your apps last came in, and which apps are reporting.',
+      'The older ways to set these up are gone from the page, because these cover them. So are the copies of these steps in Reminders and in the task editor.',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    summary: 'Logging how you are is back to the full sheet, with as many conditions as you like',
+    changes: [
+      'Tapping a face or a condition no longer saves and closes. The whole sheet is there again: pick what fits, add what you like, then tap the button at the bottom to save.',
+      'You can pick more than one condition. Each one gets its own strength, note and photo.',
+      'There’s an × at the top to close it without saving.',
+      'The sheet wears your theme now: its soft colors are behind everything, and the conditions are glass tiles, each in a slightly different shade of it.',
+      'After you save, Undo takes back everything you saved together.',
+      'Bloom’s own check-ins and the Wellness page are back to this too.',
+>>>>>>> origin/main
     ],
   },
   {

@@ -1842,8 +1842,7 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
 /* While the buttons are out, a message low on the screen waits behind them. */
 body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 /* The body-and-mind half of the cloud's sheet, under the mood. */
-.rail-fx-part { margin-top: 16px; padding-top: 4px; border-top: 1px solid var(--border); }
-.rail-fx-part > .rail-emos-ask { margin-bottom: 10px; }
+.rail-fx-part { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
 @keyframes rail-pop { from { opacity: 0; transform: translate(-16px, 4px) scale(.4); } to { opacity: 1; transform: none; } }
 /* ── Sheets (mood moment / status effect) ─────────────────────── */
 .rail-sheet { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 340;
@@ -1857,21 +1856,33 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 .rail-moodpick { flex: 1; min-width: 0; border: none; background: none; cursor: pointer; font-family: inherit; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 2px; border-radius: 14px; transition: background .15s; }
 .rail-moodpick span { font-size: 10.5px; font-weight: 600; color: var(--muted); }
 .rail-moodpick > :not(span) { max-width: 100%; }
-.rail-moodpick.on { background: #fff; }
+.rail-moodpick.on { background: color-mix(in srgb, var(--cream) 72%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--teal) 40%, transparent); }
 .rail-moodpick.on span { color: var(--forest); }
-/* One tap: the conditions you log most, under the faces, then a way to the rest. */
-.rail-often { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
-.rail-often button { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 6px 14px 6px 8px; border: 1px solid var(--border); border-radius: 999px; background: #fff;
-  color: var(--text); font: 600 13px/1.2 'DM Sans', sans-serif; cursor: pointer; }
-.rail-often .rail-fxpick-ico { width: 24px; height: 24px; }
-.rail-more { display: block; min-height: 44px; margin: 8px auto -8px; padding: 0 16px; border: none; background: none; color: var(--teal); font: 600 13px/1.2 'DM Sans', sans-serif; cursor: pointer; }
+/* The title and × stay in reach while the details scroll. */
+.rail-sheet-head { position: sticky; top: -18px; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -8px -8px 12px 0; padding: 4px 0; }
+.rail-sheet-head .rail-sheet-title { margin: 0; text-align: left; }
+.rail-sheet-close { flex: none; width: 44px; height: 44px; border: 1px solid var(--glass-edge); border-radius: 50%; background: var(--glass); color: var(--forest); font-family: inherit; font-size: 26px; line-height: 1; cursor: pointer; }
 .rail-sheet:focus { outline: none; }
-/* What was saved, then its two buttons; they go under the words when there isn't room beside them. */
-.undo-acts { display: contents; }
-.bloom-undo-toast[data-more] { flex-wrap: wrap; row-gap: 4px; }
-.bloom-undo-toast[data-more] > span { flex: 0 1 auto; max-width: 100%; }
-[data-more] .undo-acts { display: flex; align-items: center; gap: 14px; margin-left: auto; }
-.undo-more { flex-shrink: 0; min-height: 32px; padding: 0 2px; border: none; background: none; color: #fff; font: 600 13px/1.2 'DM Sans', sans-serif; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* However many conditions are picked, saving is always in reach. */
+.rail-sheet:not(.in-sheet) > .rail-save { position: sticky; bottom: -20px; z-index: 3; margin: 14px -18px -20px; padding: 10px 18px 20px; }
+.rail-save > .rail-log { margin-top: 0; }
+.rail-sheet:not(.in-sheet) > .rail-save > .rail-log:disabled { opacity: 1; background: color-mix(in srgb, var(--forest) 45%, var(--cream)); }
+/* The sheet wears the theme: its soft washes behind, and everything on it glass.
+   The top and the save bar frost what scrolls under them. */
+.rail-sheet:not(.in-sheet), .check-in-sheet {
+  --glass: linear-gradient(160deg, color-mix(in srgb, var(--cream) 78%, transparent), color-mix(in srgb, var(--cream) 38%, transparent));
+  --glass-edge: color-mix(in srgb, var(--teal) 24%, color-mix(in srgb, var(--cream) 80%, transparent));
+  background:
+    radial-gradient(90% 46% at 8% 0%, var(--bloom-wash-1), transparent 72%),
+    radial-gradient(90% 50% at 100% 26%, var(--bloom-wash-2), transparent 72%),
+    radial-gradient(100% 52% at 0% 74%, var(--bloom-wash-3), transparent 74%),
+    radial-gradient(90% 44% at 96% 100%, var(--bloom-wash-4), transparent 74%), var(--cream);
+  border-color: color-mix(in srgb, var(--teal) 20%, var(--cream)); }
+.rail-sheet-head::before, .rail-sheet:not(.in-sheet) > .rail-save::before { content: ''; position: absolute; z-index: -1; inset: -18px -10px -10px -18px; pointer-events: none;
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); -webkit-mask-image: linear-gradient(#000 78%, transparent); mask-image: linear-gradient(#000 78%, transparent); }
+.rail-sheet:not(.in-sheet) > .rail-save::before { inset: -6px 0 0; background: color-mix(in srgb, color-mix(in srgb, var(--teal) 7%, var(--cream)) 94%, transparent); -webkit-mask-image: linear-gradient(transparent, #000 22%); mask-image: linear-gradient(transparent, #000 22%); }
+:is(.rail-sheet:not(.in-sheet), .check-in-sheet) :is(.rail-scale, .rail-note, .rail-when, .rail-emo, .photo-add) { background: var(--glass); border-color: var(--glass-edge); }
+.rail-fx-part .rail-note { min-height: 56px; }
 .rail-addnote { margin: 14px auto 0; display: block; border: 1px dashed var(--border); background: none; color: var(--teal); font-weight: 600; font-size: 12.5px; border-radius: 999px; padding: 8px 16px; cursor: pointer; font-family: inherit; }
 .rail-emos { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 10px; justify-content: center; }
 .rail-emo { border: 1.5px solid var(--border); background: #fff; border-radius: 999px; padding: 5px 11px; font-size: 12px; font-weight: 600; color: var(--text); cursor: pointer; font-family: inherit; }
@@ -1912,10 +1923,19 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 .rail-active-chip { display: inline-flex; align-items: center; gap: 7px; border: none; border-radius: 999px; padding: 8px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; font-family: inherit; }
 .rail-x { margin-left: auto; opacity: .85; font-size: 11px; }
 .rail-fxgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.rail-fxpick { display: flex; flex-direction: column; align-items: center; gap: 6px; border: 1.5px solid var(--border); background: #fff; border-radius: 14px; padding: 11px 6px 9px; font-size: 11.5px; font-weight: 600; color: var(--text); cursor: pointer; font-family: inherit; }
+/* Each tile is glass in its own shade of the theme. */
+.rail-fxpick { --tint: var(--teal); display: flex; flex-direction: column; align-items: center; gap: 6px; border: 1px solid color-mix(in srgb, var(--tint) 45%, color-mix(in srgb, var(--cream) 80%, transparent));
+  background: linear-gradient(155deg, color-mix(in srgb, var(--cream) 82%, transparent), color-mix(in srgb, color-mix(in srgb, var(--tint) 42%, var(--cream)) 58%, transparent));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--cream) 90%, transparent), 0 3px 10px color-mix(in srgb, var(--forest) 9%, transparent);
+  border-radius: 18px; padding: 12px 6px 10px; font-size: 11.5px; font-weight: 600; color: var(--text); cursor: pointer; font-family: inherit; }
+.rail-fxpick-wrap:nth-child(5n+2) > .rail-fxpick { --tint: var(--bloom-header-mid, var(--teal)); }
+.rail-fxpick-wrap:nth-child(5n+3) > .rail-fxpick { --tint: var(--bloom-header-rose, var(--teal)); }
+.rail-fxpick-wrap:nth-child(5n+4) > .rail-fxpick { --tint: var(--bloom-header-peach, var(--teal)); }
+.rail-fxpick-wrap:nth-child(5n) > .rail-fxpick { --tint: var(--bloom-header-start, var(--teal)); }
+.rail-fxpick.sel { border-color: var(--fx); background: linear-gradient(155deg, color-mix(in srgb, var(--fx) 16%, var(--cream)), color-mix(in srgb, var(--fx) 42%, var(--cream))); box-shadow: 0 0 0 1.5px var(--fx), 0 5px 16px color-mix(in srgb, var(--fx) 34%, transparent); }
 .rail-fxpick:disabled { opacity: .45; cursor: default; }
 .rail-fxpick.armed { border-color: #d98a8a; }
-.rail-fxpick-ico { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; }
+.rail-fxpick-ico { width: 32px; height: 32px; border-radius: 11px; display: grid; place-items: center; }
 .rail-fxpick-ico.sm { width: 26px; height: 26px; border-radius: 8px; flex-shrink: 0; }
 .rail-fxpick-wrap { position: relative; display: flex; }
 /* The same for feeling chips: no text selection on a hold, and a wiggle while editing. */
@@ -2053,7 +2073,8 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 }
 .day-rail > .rail-layers { position: absolute; left: 0; top: 0; bottom: 0; pointer-events: none; z-index: 4; }
 .day-rail > .layer-bar { z-index: 101; }
-.layer-panel { position: absolute; right: 0; top: -8px; bottom: -8px; border-radius: 18px 0 0 18px; background: color-mix(in srgb, var(--side) 92%, transparent); box-shadow: -3px 0 16px rgba(20,30,40,.12); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); pointer-events: auto; z-index: 0; }
+.layer-panel { position: absolute; right: 0; top: -8px; bottom: -8px; border-radius: 18px 0 0 18px; background: color-mix(in srgb, var(--side) 92%, transparent); box-shadow: -3px 0 16px rgba(20,30,40,.12); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); pointer-events: auto; z-index: 0; -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x; mask-clip: no-clip; }
+.layer-solid { position: absolute; left: 0; right: 0; pointer-events: auto; }
 /* Open, the sidebar is in front of the whole day: these cards sit above
    everything else on the page, and must not stick out over it. */
 .today-root:has(.layer-bar.open) :is(.do-now, .work-off, .med-due, .offer-more, .move-list) { z-index: 0; }
@@ -2086,6 +2107,11 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 .song-what > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app-badge { flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(145deg, color-mix(in srgb, var(--c) 62%, var(--teal)), var(--c)); color: #fff; display: flex; align-items: center; justify-content: center; font: 700 11px/1 'DM Sans', sans-serif; box-shadow: 0 1px 4px rgba(20,30,40,.2), 0 0 0 1.5px rgba(255,255,255,.9); }
 .song-rows > .song-row.app-row { grid-template-columns: auto 1fr auto; }
+/* An app's or a site's own icon, over its letters until it loads. */
+.app-badge { position: relative; overflow: hidden; }
+.app-badge.tiny { box-shadow: none; }
+.app-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; background: color-mix(in srgb, var(--teal) 8%, #fff); }
+.song-cover.tiny { display: inline-flex; vertical-align: -3px; border-radius: 3px; font-size: 9px; box-shadow: none; }
 .app-sep { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: none; background: none; cursor: pointer; font: 700 10.5px/1 'DM Sans', sans-serif; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
 /* The small bubbles here, the count on an icon and what a tap tells you, are a
    pale tint of the theme's own colour with its dark one for the words. */

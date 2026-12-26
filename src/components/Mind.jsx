@@ -54,6 +54,8 @@ import { tripMode, modeMeta, RIDE_EVENT } from '../lib/ride.js'
 import { appSessions, usageByDay, usualMins, daySummary, isVideoApp } from '../lib/usage.js'
 import { DayStrip, AppRows } from './ScreenDay.jsx'
 import { webByDay, deviceLabel } from '../lib/web.js'
+import { Cover } from './NowPlaying.jsx'
+import AppIcon from './AppIcon.jsx'
 import { webSyncAvailable, getWebSource, fetchWebVisits, webStatus } from '../lib/webSync.js'
 import { WebConnect, MusicConnect } from './Connections.jsx'
 import { SONG_STATES, fetchRecent, mergePlays, musicByDay, songSigns, suggestTags, fetchListens, readFrom, fetchNowPlaying, pickNowPlaying } from '../lib/music.js'
@@ -826,9 +828,8 @@ export function useMindWatch({
   const careWeekView = useMemo(() => weekView({ facts: careWeek, nights }), [careWeek, nights])
 
   const fxList = effects && effects.length ? effects : DEFAULT_EFFECTS
-  // `quick`: one tap saved it, so the message says what, with Undo and Add
-  // details. Undo brings the question back too (`marks` are its answers).
-  const saveCheckIn = (moments, ask, { quick = false, marks = [], undo } = {}) => {
+  // The message says what was saved, with Undo. Undo brings the question back too (`marks` are its answers).
+  const saveCheckIn = (moments, ask, { marks = [], undo } = {}) => {
     const stamp = new Date()
     const eventPrompt = ask.kind === 'late'
     let nextEpisodes = episodes, nextCheckins = checkins, nextGame = game
@@ -848,7 +849,7 @@ export function useMindWatch({
     if (nextCheckins !== checkins) persistCheckins?.(nextCheckins)
     if (nextGame !== game) persistGame?.(nextGame)
     if (ask.keys) markAnswered(ask.keys)
-    if (quick) momentLogged?.({ checkins, episodes, game }, { checkins: nextCheckins, episodes: nextEpisodes, game: nextGame }, () => {
+    momentLogged?.({ checkins, episodes, game }, { checkins: nextCheckins, episodes: nextEpisodes, game: nextGame }, () => {
       const gone = [...(ask.keys || []), ...marks]
       if (gone.length) saveMind(m => ({ ...m, answered: Object.fromEntries(Object.entries(m.answered || {}).filter(([k]) => !gone.includes(k))) }))
       undo?.()
@@ -1439,8 +1440,8 @@ function HowItFelt({ item, checkInProps, onSave, onSkip }) {
   return (
     <PromptSheet title="How did it feel?" testId="felt-sheet">
       <div className="mind-sub">{item.title}</div>
-      <MomentSheet inSheet moodOnly retrospective isToday={false} {...checkInProps} draft={draft} onDraftChange={setDraft} onQuick={moment => onSave(moment, { quick: true })} />
-      {mood && <button type="button" className="rail-log" data-testid="felt-save" onClick={() => onSave({ mood })}>Save</button>}
+      <MomentSheet inSheet moodOnly retrospective isToday={false} {...checkInProps} draft={draft} onDraftChange={setDraft} />
+      <button type="button" className="rail-log" data-testid="felt-save" disabled={!mood} onClick={() => onSave({ mood })}>Save</button>
       <div className="mind-links"><button type="button" className="mind-link" data-testid="felt-skip" onClick={onSkip}>Skip</button></div>
     </PromptSheet>
   )
@@ -1507,6 +1508,7 @@ function WebDay({ day, any, source, onSetup }) {
       <ul className="song-list">
         {rows.map(s => (
           <li key={s.name} className="song-row" data-testid="web-row" style={{ cursor: 'default' }}>
+            <AppIcon name={s.name} site={s.root} size={24} />
             <span className="song-name"><b>{s.name}</b>{devices.length > 1 && s.devices?.length ? <span style={{ color: 'var(--muted)', fontWeight: 400 }}> · {s.devices.map(deviceLabel).join(', ')}</span> : null}</span>
             <span className="song-n">about {hm(s.mins)}</span>
           </li>
@@ -1524,7 +1526,7 @@ function WebDay({ day, any, source, onSetup }) {
 function SongFeels({ feels = [], choices = [] }) {
   const sum = feelSummary(feels, { from: Date.now() - 30 * 86400000, choices })
   if (!sum.rated) return null
-  const list = (songs) => songs.map(s => `${s.track} · ${s.artist}${s.n > 1 ? ` (${s.n})` : ''}`).join(', ')
+  const list = (songs) => songs.map((s, i) => <span key={s.key || i}>{i > 0 && ', '}<Cover song={s} size={16} /> {s.track} · {s.artist}{s.n > 1 ? ` (${s.n})` : ''}</span>)
   return (
     <div className="mind-note" data-testid="song-feels">
       How songs felt, last 30 days: {sum.rated} rated. {sum.byFeel.slice(0, 4).map(f => `${f.label} ${f.n}`).join(' · ')}
@@ -1557,6 +1559,7 @@ function Listening({ day, any, connected, tags, onTag, suggestions = [], onSetup
           <li key={t.key}>
             <button type="button" className="song-row" data-testid="song-row" aria-expanded={open === t.key} onClick={() => setOpen(open === t.key ? null : t.key)}>
               <span className="song-dot" style={{ background: tags[t.key] ? STATE_META[tags[t.key]].color : 'transparent', borderColor: tags[t.key] ? STATE_META[tags[t.key]].color : 'var(--border)' }} aria-hidden="true" />
+              <Cover song={t} size={30} />
               <span className="song-name"><b>{t.track}</b> · {t.artist}</span>
               <span className="song-n">{t.n > 1 ? `×${t.n}` : ''}{tags[t.key] ? ` ${STATE_META[tags[t.key]].short}` : ''}</span>
             </button>
@@ -1570,7 +1573,7 @@ function Listening({ day, any, connected, tags, onTag, suggestions = [], onSetup
           Keeps turning up on days you named:
           {suggestions.map(s => (
             <span key={s.key} className="song-suggest">
-              {s.track} · {s.artist} — {s.days} {STATE_META[s.state].short} days
+              <Cover song={s} size={16} /> {s.track} · {s.artist} — {s.days} {STATE_META[s.state].short} days
               <button type="button" className="mind-link inline" onClick={() => onTag(s.key, s.state)}>Call it a {STATE_META[s.state].short} song</button>
             </span>
           ))}

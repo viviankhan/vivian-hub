@@ -47,23 +47,21 @@ function PromptMoments({ pastAt, eventFirst, checkInProps, onSave, saveId, extra
   const [view, setView] = useState(eventFirst ? 'then' : 'now')
   const [thenDraft, setThenDraft] = useState({})
   const [nowDraft, setNowDraft] = useState({})
-  const [full, setFull] = useState(false)   // "Add details" was tapped: the rest of the form, and a save button
   const { effects, episodes } = checkInProps
   const byId = useMemo(() => new Map(effects.map(fx => [fx.id, fx])), [effects])
   const past = Number.isFinite(pastAt)
   const then = past && view === 'then'
   const thenValues = momentValues(thenDraft)
   const nowValues = momentValues(nowDraft)
-  const clash = nowValues.condition && isActive(episodes, nowValues.condition.effectId)
-  const ready = !clash && (allowEmpty || nowValues.mood || nowValues.condition || (past && (thenValues.mood || thenValues.condition)))
+  const any = v => !!v.mood || v.conditions.length > 0
+  const clash = nowValues.conditions.some(c => isActive(episodes, c.effectId))
+  const ready = !clash && (allowEmpty || any(nowValues) || (past && any(thenValues)))
   const log = () => {
     const moments = []
-    if (past && (thenValues.mood || thenValues.condition)) moments.push({ ...thenValues, aboutAt: pastAt })
-    if (nowValues.mood || nowValues.condition) moments.push(nowValues)
+    if (past && any(thenValues)) moments.push({ ...thenValues, aboutAt: pastAt })
+    if (any(nowValues)) moments.push(nowValues)
     onSave(moments)
   }
-  // One tap: that alone, at the time on screen.
-  const logQuick = (moment) => onSave([then ? { ...moment, aboutAt: pastAt } : moment], { quick: true })
   return (
     <>
       {past && (
@@ -73,11 +71,11 @@ function PromptMoments({ pastAt, eventFirst, checkInProps, onSave, saveId, extra
         </div>
       )}
       {then && <div className="mind-sub">{new Date(pastAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</div>}
-      <MomentSheet key={then ? 'then' : 'now'} inSheet isToday={!then} retrospective={then} byId={byId} {...checkInProps} full={full} onFull={() => setFull(true)} onQuick={logQuick}
+      <MomentSheet key={then ? 'then' : 'now'} inSheet isToday={!then} retrospective={then} byId={byId} {...checkInProps}
         draft={then ? thenDraft : nowDraft} onDraftChange={then ? setThenDraft : setNowDraft} />
       {extra}
       {clash && <div className="mind-sub" role="status">That condition is already running. Clear it from “Right now” before saving.</div>}
-      {(full || allowEmpty) && <button type="button" className="rail-log" data-testid={saveId} disabled={!ready} onClick={log}>{eventFirst && then && !nowValues.mood && !nowValues.condition ? 'Save event check-in' : 'Save check-in'}</button>}
+      <button type="button" className="rail-log" data-testid={saveId} disabled={!ready} onClick={log}>{eventFirst && then && !any(nowValues) ? 'Save event check-in' : 'Save check-in'}</button>
     </>
   )
 }

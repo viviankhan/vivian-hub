@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { transformSync } from 'esbuild'
-import { thisDevice, dnsAddress, lastHeard, webStatusWith } from '../src/lib/web.js'
+import { thisDevice, dnsAddress, lastHeard, lastReport, webStatusWith } from '../src/lib/web.js'
 
 const VARS = { SUPABASE_URL: 'http://db', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 's' }
 let handler, signedIn, had, profiles, listStatus, logs, saved, made
@@ -64,6 +64,7 @@ assert.equal(dnsAddress('abc123', 'My Laptop'), 'https://dns.nextdns.io/abc123/M
 const now = new Date(2026, 11, 26, 9, 0).getTime(), day = 86400000
 assert.deepEqual(lastHeard(now - 5 * 60000, now), { quiet: false, words: 'Seen in the last hour' })
 assert.deepEqual(lastHeard(now - 12 * day, now), { quiet: true, words: 'Last seen Dec 14' })
+assert.deepEqual([5 / 60, 3, 288].map(h => lastReport(now - h * 3600000, now)), ['Last report within the hour', 'Last report 3 h ago', 'Last report Dec 14'])
 const src = { last_ok: new Date(now).toISOString() }
 assert.equal(webStatusWith(src, [{ name: 'Laptop', at: now }, { name: 'iPhone', at: now - 12 * day }], now).word, 'No reports from iPhone for 12 days')
 assert.equal(webStatusWith(src, [{ name: 'iPad', at: now - 5.5 * day }, { name: 'iPhone', at: now - 12 * day }], now).word, '2 devices haven’t reported for 5 days')
