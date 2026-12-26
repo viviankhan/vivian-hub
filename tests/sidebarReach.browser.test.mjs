@@ -90,6 +90,7 @@ for (const width of [320,390,430]) {
       } return {n,out:out.slice(0,3)}})
     looked+=r.n; assert.deepEqual(r.out,[],'something of the day is in front of the sidebar at scroll '+y)
   }
+  assert.equal(await page.locator('.today-scroll-shortcut:visible').count(),0,'no floating clock over the open sidebar')
   const places=page.getByTestId('layer-places'); await places.tap()
   assert.equal(await places.getAttribute('aria-pressed'),'true','the sidebar buttons work')
   await arrow.tap(); await page.waitForTimeout(250)

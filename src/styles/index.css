@@ -2074,6 +2074,8 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 /* Open, the white sidebar is in front of the whole day: these cards sit above
    everything else on the page, and must not stick out over it. */
 .today-root:has(.layer-bar.open) :is(.do-now, .work-off, .med-due, .offer-more, .morning-greeting, .move-list) { z-index: 0; }
+/* The floating clock button would sit on the open sidebar, so it is behind it. */
+body:has(.layer-bar.open) .today-scroll-shortcut { display: none; }
 .layer-lane { position: absolute; z-index: 1; top: 0; bottom: 0; width: 34px; pointer-events: none; }
 .layer-mark { position: absolute; width: 20px; padding: 0; border: none; background: none; cursor: pointer; pointer-events: auto; }
 .layer-trail { position: absolute; left: 8px; top: 9px; bottom: 0; width: 4px; border-radius: 3px; background: linear-gradient(var(--c), color-mix(in srgb, var(--c) 30%, transparent)); opacity: .85; }
