@@ -55,7 +55,6 @@ import {
 import { getVisits } from '../lib/presence.js'
 import StretchCalendar from './StretchCalendar.jsx'
 import useVisibleViewport from './useVisibleViewport.js'
-import BodyNet from './BodyNet.jsx'
 import { MoodGradient, HealthSlider, EnergySlider, cloudOf, cloudSize } from './MoodPick.jsx'
 import { LayerBar, LayerLanes, useDayLayers } from './DayLayers.jsx'
 import {
@@ -1492,7 +1491,6 @@ function ConditionPart({ effects, episodes, byId, timed, isToday, retrospective,
         </div>
       )}
       <div className={`rail-fxgrid ${editing ? 'editing' : ''}`}>
-        <BodyNet />
         {options.map(f => {
           const on = isActive(episodes, f.id)
           // Untimed, picking a running condition is meaningless — it's already

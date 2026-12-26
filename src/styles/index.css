@@ -1906,23 +1906,7 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 .rail-active { display: flex; flex-direction: column; gap: 7px; margin-bottom: 14px; }
 .rail-active-chip { display: inline-flex; align-items: center; gap: 7px; border: none; border-radius: 999px; padding: 8px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; font-family: inherit; }
 .rail-x { margin-left: auto; opacity: .85; font-size: 11px; }
-/* The veins and neurons behind the conditions (components/BodyNet.jsx), all in
-   theme colours, seen through the tiles. */
-.body-net { position: absolute; inset: -12px -14px; width: calc(100% + 28px); height: calc(100% + 24px); z-index: -1; pointer-events: none; overflow: hidden;
-  -webkit-mask-image: linear-gradient(transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(transparent, #000 7%, #000 93%, transparent); }
-.body-net path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.net-veins { stroke: color-mix(in srgb, var(--teal) 72%, var(--bloom-header-rose, var(--cream))); opacity: .5; }
-.net-twigs, .net-axons { stroke: color-mix(in srgb, var(--forest) 62%, var(--bloom-header-mid, var(--teal))); opacity: .6; }
-.net-axons { stroke-width: 1.1; }
-.net-sheaths { stroke: color-mix(in srgb, var(--teal) 45%, var(--bloom-header-mid, var(--cream))); stroke-width: 3.4; stroke-dasharray: 9 7; opacity: .6; }
-.net-glow { stop-color: var(--teal); }
-.net-cell > circle:nth-child(2), .net-cell > path { fill: color-mix(in srgb, var(--forest) 55%, var(--teal)); opacity: .75; }
-.net-cell > .net-heart { fill: var(--cream); opacity: .9; }
-.net-sparks { stroke: var(--cream); stroke-width: 2.2; }
-.net-sparks path { stroke-dasharray: 5 195; stroke-dashoffset: 5; animation: net-spark 9s linear infinite; }
-@keyframes net-spark { to { stroke-dashoffset: -105; } }
-@media (prefers-reduced-motion: reduce) { .net-sparks { display: none; } }
-.rail-fxgrid { position: relative; isolation: isolate; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.rail-fxgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .rail-fxpick { display: flex; flex-direction: column; align-items: center; gap: 6px; border: 1.5px solid color-mix(in srgb, var(--teal) 30%, var(--border)); background: color-mix(in srgb, color-mix(in srgb, var(--teal) 13%, var(--cream)) 66%, transparent); border-radius: 14px; padding: 11px 6px 9px; font-size: 11.5px; font-weight: 600; color: var(--text); cursor: pointer; font-family: inherit; }
 .rail-fxpick.sel { border-color: var(--fx); background: color-mix(in srgb, color-mix(in srgb, var(--fx) 34%, var(--cream)) 82%, transparent); box-shadow: 0 0 0 1px var(--fx); }
 .rail-fxpick:disabled { opacity: .45; cursor: default; }

@@ -10,7 +10,7 @@ const EDIT_LOG = [
       'Tapping a face or a condition no longer saves and closes. The whole sheet is there again: pick what fits, add what you like, then tap the button at the bottom to save.',
       'You can pick more than one condition. Each one gets its own strength, note and photo.',
       'There’s an × at the top to close it without saving.',
-      'Behind the conditions there’s a drawing of veins and neurons running across, in your theme’s colors, with a slow light moving along them. The tiles are tinted with your theme and see-through, so it shows. The light stays off if your phone is set to reduce motion.',
+      'The condition tiles are tinted with your theme’s color instead of white.',
       'After you save, Undo takes back everything you saved together.',
       'Bloom’s own check-ins and the Wellness page are back to this too.',
     ],
