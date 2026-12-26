@@ -58,3 +58,14 @@ assert.deepEqual(Object.keys(clash.hosts), [])
 assert.ok(clash.inactive['r-morning'])
 
 console.log('containerRecipes: all checks pass')
+// A repeating task in a repeating block: it is there as itself, never copied,
+// and left out on a day it isn't on.
+{
+  const { recurringPartKey, recipePart, makeRecipe, recipeFill } = await import('../src/lib/containerRecipes.js')
+  const { default: assert } = await import('node:assert/strict')
+  const recipe = makeRecipe('2026-12-26', [recipePart(recurringPartKey('r-rise'), { text:'Rise and Shine', durationMins:30 })])
+  const day = { uid:'u', date:'2026-12-27', hostId:'h', recipe, hostStart:420 }
+  const plan = recipeFill({ ...day, repeats:new Map([['r-rise', { id:'r-rise', time:'07:05', durationMins:30 }]]) })
+  assert.deepEqual(plan, { adds:[], layout:{ start:420, parts:[{ id:'r-rise', start:420, dur:30, baseTime:'07:05' }], auto:true } })
+  assert.equal(recipeFill(day), null)
+}

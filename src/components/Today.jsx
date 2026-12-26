@@ -1,6 +1,6 @@
 import RoutineComponents from './RoutineComponents.jsx'
-import { packContainer, packRunning, recordedPart, placedPartClock, protectedPartSource, partSourceClock, containerPartKey, partRevision } from '../lib/containerParts.js'
-import { partKeyOf, recipePart, makeRecipe } from '../lib/containerRecipes.js'
+import { packContainer, packRunning, slideLayout, recordedPart, placedPartClock, protectedPartSource, partSourceClock, containerPartKey, partRevision } from '../lib/containerParts.js'
+import { partKeyOf, recurringPartKey, recipePart, makeRecipe } from '../lib/containerRecipes.js'
 import ShiftChooser from './ShiftChooser.jsx'
 import { occurrenceOnlyMovedTime } from '../lib/occurrenceEdit.js'
 import { sleepBandRecord, sleepBandWindow } from '../lib/sleep.js'
@@ -887,7 +887,7 @@ function AnytimeCard({ dateKey, componentTargets = null, chooseComponent = null,
             <div key={task.id} onClick={()=>onOpen&&onOpen(task)}
               data-task-row={task.id} className={choose ? 'component-target' : spotlight===task.id ? 'task-spotlight' : undefined}
               style={{ display:'flex', alignItems:'center', gap:10, minHeight:44, cursor:onOpen?'pointer':'default', opacity:isDone?.5:1, transition:'opacity .3s' }}>
-              <div style={{ width:34, height:34, borderRadius:'50%', flexShrink:0, background:color, display:'flex', alignItems:'center', justifyContent:'center' }}>
+              <div className={choose ? 'pick-ico' : undefined} style={{ '--ico':color, width:34, height:34, borderRadius:'50%', flexShrink:0, background:color, display:'flex', alignItems:'center', justifyContent:'center' }}>
                 {shownIcon
                   ? <Icon value={shownIcon} size={isPhotoIcon(shownIcon) ? 30 : 17} color={iconColorOn(color)} />
                   : <span style={{ color:iconColorOn(color), fontWeight:700, fontSize:15 }}>{(title || '?').charAt(0).toUpperCase()}</span>}
@@ -1105,12 +1105,12 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
         {/* The lines between pills are left out where an earlier pill is
             layered behind, so nothing is drawn on top of it. */}
         <div style={{ width:3, height:14, borderRadius:3, background: underLayer ? 'transparent' : prevColor ? `linear-gradient(to bottom, ${prevColor}, ${color})` : color }} />
-        <div data-task-span="1" ref={pillRef} data-testid={openTimerPending ? 'open-timer-marker' : 'task-pill'}
+        <div data-task-span="1" className="task-ico" ref={pillRef} data-testid={openTimerPending ? 'open-timer-marker' : 'task-pill'}
           title={onDragTo ? 'Tap to open · hold and drag to move' : undefined}
           data-smin={timeMins != null ? timeMins : ''}
           data-emin={(timeMins != null && spanDur) ? timeMins + spanDur : ''}
           data-shape={look?.shape || ''}
-          style={{ position:'relative', overflow:cut ? 'visible' : 'hidden', width:openTimerPending ? 36 : 52, height:openTimerPending ? 36 : pillH, borderRadius:26, flexShrink:0, background:openTimerPending || cut ? 'transparent' : color, border:openTimerPending ? `2px solid ${color}` : 'none', display:'flex', alignItems:'center', justifyContent:'center',
+          style={{ '--ico':color, position:'relative', overflow:cut ? 'visible' : 'hidden', width:openTimerPending ? 36 : 52, height:openTimerPending ? 36 : pillH, borderRadius:26, flexShrink:0, background:openTimerPending || cut ? 'transparent' : color, border:openTimerPending ? `2px solid ${color}` : 'none', display:'flex', alignItems:'center', justifyContent:'center',
           cursor: onDragTo ? (drag ? 'grabbing' : 'grab') : (onOpen ? 'pointer' : 'default'), userSelect:'none', WebkitUserSelect:'none', WebkitTouchCallout:'none',
           boxShadow:isCurrent && !look?.shape ?`0 0 0 4px ${color}33`:'none',
           // The mood it sat in decides its outline: a high that felt unwell is
@@ -1822,19 +1822,21 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     })
   // Keep done ones too — a finished task stays on the timeline, crossed off,
   // rather than vanishing.
-  const { where: partPositions, hosts: partHosts, savedHosts, hostStarts, inactive: inactiveParts } = containerDayFor(dateKey)
+  const { where: partPositions, hosts: partHosts, savedHosts, hostStarts, inactive: inactiveParts, partMoves = {} } = containerDayFor(dateKey)
   const reservedPartIds = new Set(Object.values(savedHosts).flatMap(host => host.parts.map(p => p.id)))
   const todayCommitmentsAll = (commitments||[]).filter(c=>c.date===dateKey).map(c => {
     const time = placedPartClock(c, partPositions[c.id])
     return time ? { ...c, time } : c
   })
+  // A repeating task on this day, in the shape the block's layout reads.
+  const repeatRow = id => { const o = recurringToday.find(x => x.id === id); return o ? { ...o, time: o._time || null, durationMins: o._dur } : null }
   const partSpan = (id, base) => {
     const host = partHosts[id]
     if (!host) return base
     // Keep the film around every remaining component, even if its duration
     // was subsequently edited. A removed task does not hold the end open.
     const ends = host.parts.map(p => {
-      const row = (commitments || []).find(c => c.id === p.id && c.date === dateKey)
+      const row = (commitments || []).find(c => c.id === p.id && c.date === dateKey) || repeatRow(p.id)
       const clock = placedPartClock(row, p)
       return clock ? hhmmToMins(clock) + p.dur : null
     }).filter(x => x != null)
@@ -1873,6 +1875,8 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   // block's order puts it (below). A time saved for one by an older shift is
   // left out, so it can't pin the part after the block or the order changes.
   for (const o of templateTodosAll) if (o.isPart) delete moved[o.id]
+  // A repeating task that is a component is where its block puts it.
+  Object.assign(moved, partMoves)
   let arrivalShift = {}
   const blockStart = (id, baseMins) => partHosts[id]?.start ?? (moved[id] != null ? moved[id] : arrivalShift[id] != null ? arrivalShift[id] : baseMins)
   // A located block (Work at the office) runs on where you are, not the clock:
@@ -1894,7 +1898,9 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
         Math.round((woke - new Date(dateKey + 'T00:00:00').getTime()) / 60000))
     }
     // …and the morning itself starts when Bloom is opened (lib/morningFit.js).
-    const spot = (o, base) => ({ id: o.id, title: o.title || o.text, base, at: moved[o.id] ?? arrivalShift[o.id] ?? base, dur: o._dur || o.durationMins || 0, moved: moved[o.id] != null, isBlock: !!o.block })
+    // (A block Bloom refilled this morning wasn't moved by you, so it still follows.)
+    const refilled = new Set(Object.entries(partHosts).filter(([, h]) => h.auto).flatMap(([id, h]) => [id, ...h.parts.map(p => p.id)]))
+    const spot = (o, base) => ({ id: o.id, title: o.title || o.text, base, at: moved[o.id] ?? arrivalShift[o.id] ?? base, dur: o._dur || o.durationMins || 0, moved: moved[o.id] != null && !refilled.has(o.id), isBlock: !!o.block })
     const opens = appUse.filter(x => x.app === 'Bloom' && x.s >= dayStart0 && x.s < dayStart0 + 86400000).map(x => Math.floor((x.s - dayStart0) / 60000))
     arrivalShift = { ...arrivalShift, ...morningOpenShifts([
       ...templateTodosAll.filter(o => o._time && !o.isPart).map(o => ({ ...spot(o, hhmmToMins(o._time)), fixed: isFixed(o) })),
@@ -2719,7 +2725,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   const followSteps = (t) => {
     if (!isToday || tickedByHand(t) || markedNotDone(t) || hostLogged.has(t.id) || t.startedAt || t.endedAt || t.startExact ||
       (t.isCommitment && recordedCommitments.has(t.id))) return t
-    if (reservedPartIds.has(t.id) || partHosts[t.id] || !(t.subtasks || []).length || !(t._dur > 0) || t.isBlock || t.block || t.isPart || t._slot || t._totalDur != null || t.openEndedTimer || isFixed(t)) return t
+    if ((t.isCommitment && reservedPartIds.has(t.id)) || partHosts[t.id] || !(t.subtasks || []).length || !(t._dur > 0) || t.isBlock || t.block || t.isPart || t._slot || t._totalDur != null || t.openEndedTimer || isFixed(t)) return t
     const steps = t.subtasks.filter(s => (s.text || '').trim())
     if (!steps.length) return t
     const { plan, known, total } = stepPlans(stepTimes.runs, t.id, steps, { setMins: t._dur, plannedMins: stepTimes.plans?.[dateKey]?.[t.id] || {} })
@@ -5350,6 +5356,24 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   // "today": clearing one day is the common ask (a holiday, a day off), and it
   // must never sit next to something that changes the block for every day
   // without saying so.
+  // The components Bloom put back this morning start when the morning did.
+  const slideOf = !isToday || !saveContainerParts ? null : Object.entries(partHosts).map(([id, plan]) => {
+    if (plan.parts.some(p => { const t = tasksWithStatus.find(x => x.id === p.id); return !t || tickedByHand(t) || markedNotDone(t) || t.startedAt })) return null
+    // The wake-up in it begins when Bloom was opened, so the block does too.
+    const wake = plan.parts.find(p => arrivalShift[p.id] != null && isWakeUp(tasksWithStatus.find(x => x.id === p.id)?.title))
+    const layout = slideLayout(plan, hostStarts[id], wake ? arrivalShift[wake.id] : arrivalShift[id])
+    return layout && { id, layout }
+  }).find(Boolean) || null
+  const [slideTry, setSlideTry] = useState(0)
+  const slideKey = slideOf ? dateKey + ':' + slideOf.id + ':' + slideOf.layout.start : ''
+  useEffect(() => {
+    if (!slideOf) return
+    let timer = null, gone = false
+    // The refill itself may still be saving: try again in a moment, a few times.
+    saveContainerParts(dateKey, slideOf.id, slideOf.layout, partRevision(containerPartRows?.[containerPartKey(dateKey)]?.value, slideOf.id))
+      .then(status => { if (status !== 'saved' && !gone && slideTry < 5) timer = setTimeout(() => setSlideTry(n => n + 1), 700) })
+    return () => { gone = true; clearTimeout(timer) }
+  }, [slideKey, slideTry])   // eslint-disable-line react-hooks/exhaustive-deps
   const explicitHost = (id) => {
     const block = blocks.find(x => x.id === id)
     const saved = (commitments || []).find(c => c.id === id) || templateTodosAll.find(t => t.id === id)
@@ -5357,7 +5381,13 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   }
   const componentHostId = editing?.id ?? (editingRecDate === dateKey ? editingRec?.id : null)
   const composeHost = saveContainerParts && componentHostId ? explicitHost(componentHostId) : null
-  const rawPartRows = new Map((commitments || []).filter(c => c.date === dateKey).map(c => [c.id, c]))
+  // Everything on the day that could be a component: its one-off tasks, and the
+  // ones that repeat.
+  const rawPartRows = new Map([
+    ...templateTodosAll.filter(o => !o.isPart && !o.block && recurringToday.some(x => x.id === o.id)).map(o => { const r = repeatRow(o.id)
+      return { ...r, text:o.title || o.text, cat:o.cat || o.tag || null, startedAt:o.startedAt || null, endedAt:o.endedAt || null, recurring:true } }),
+    ...(commitments || []).filter(c => c.date === dateKey),
+  ].map(c => [c.id, c]))
   const componentRow = (c) => {
     const t = tasksWithStatus.find(x => x.id === c.id && !x._slot)
     const time = t?._mins ?? (c.time ? hhmmToMins(c.time) : null)
@@ -5392,7 +5422,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   const hostRepeats = !!composeHost && (recurringTasks || []).some(t => t.id === composeHost.id)
   const saveComponents = async (ids, extra) => {
     if (!composeHost || componentBusy || !saveContainerParts) return 'This block is no longer available to rearrange.'
-    if (!hostRunning && hostStarts[composeHost.id] !== composeHost.start) return 'This block is following a temporary time shift. Set its time explicitly before arranging components.'
+    if (hostStarts[composeHost.id] == null) return 'This block is no longer available to rearrange.'
     const expected = partRevision(containerPartRows?.[containerPartKey(dateKey)]?.value, composeHost.id)
     const allowed = new Set([...originalParts, ...chooseDayParts].map(p => p.id))
     if (new Set(ids).size !== ids.length || (extra && ids.includes(extra.id)) || ids.some(id => !allowed.has(id))) return 'That task is no longer available. No existing schedule was changed.'
@@ -5401,7 +5431,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     const blockedOnDay = [
       ...tasksWithStatus.filter(t => t.id !== composeHost.id && t._mins != null)
         .map(t => ({ id:t.id, title:t.title, start:t._mins, end:t._mins + Math.max(1, t._dur || 30) })),
-      ...[...rawPartRows.values()].filter(c => c.id !== composeHost.id && c.time && (protectedPartSource(c) || c.done))
+      ...[...rawPartRows.values()].filter(c => !c.recurring && c.id !== composeHost.id && c.time && (protectedPartSource(c) || c.done))
         .flatMap(c => [{ time:c.time, durationMins:c.durationMins }, ...(c.extraSlots || [])].filter(x => x.time).map(x => {
           const start = hhmmToMins(x.time)
           return {id:c.id, title:c.text, start, end:start + Math.max(1,x.durationMins || 30)}
@@ -5431,11 +5461,13 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     const shuffled = !extra && ids.length === originalParts.length && ids.some((id, i) => id !== originalParts[i].id)
     const placed = r => r.time != null && r.time >= composeHost.start && (r.settled || (!shuffled && (originalParts.includes(r) || inHostSoFar(r))))
     const over = isToday && composeHost.end <= now
-    const { error, layout } = hostRunning
+    const { error, layout: packed } = hostRunning
       ? packRunning(composeHost.start, rows.filter(r => !r.settled || placed(r)).map(r => ({ id:r.id, dur:r.dur, baseTime:r.baseTime, at:placed(r) ? r.time : null })),
         blockedOnDay, { min:isToday && !over ? now + 1 : 0, base:hostStarts[composeHost.id] ?? composeHost.start, until:composeHost.end })
       : packContainer(composeHost.start, rows, rows.length ? blockedOnDay : [], isToday ? now + 1 : 0)
     if (error) return error
+    // Today it starts at another time than it's scheduled for: it stays there.
+    const layout = packed.base == null && hostStarts[composeHost.id] !== packed.start ? { ...packed, base:hostStarts[composeHost.id] } : packed
     if (extra && !rawPartRows.has(extra.id)) {
       const t = extra.template
       if (!addCommitment || !await addCommitment({ id:extra.id, text:extra.title, date:dateKey, time:null,
@@ -5449,7 +5481,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
       if (componentFuture && hostRepeats && saveContainerRecipe) {
         const parts = rows.map(r => r === extra
           ? recipePart(partKeyOf(extra.id), extra.template)
-          : recipePart(partKeyOf(r.id), rawPartRows.get(r.id)))
+          : recipePart(rawPartRows.get(r.id).recurring ? recurringPartKey(r.id) : partKeyOf(r.id), rawPartRows.get(r.id)))
         const ok = await saveContainerRecipe(composeHost.id, makeRecipe(dateKey, parts))
         if (!ok) return 'Saved for this day. Bloom could not keep it for the days after; try again when connected.'
       }
@@ -6314,9 +6346,9 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
 
       {componentMode && !composeHost && <button className="component-pick-notice" onClick={endComponentPick}>This block is no longer available. Back to task</button>}
       {componentMode === 'day' && composeHost && <div className="component-pick-notice" data-testid="component-day-picker">
-        <span role="status">Choose a task on your day, or</span>
-        <button type="button" data-testid="saved-open" className={componentTargets ? 'component-pulse' : undefined} disabled={componentSaving} onClick={() => { setComponentMode('saved'); setSavedOpen(true) }}>Saved tasks</button>
-        <button type="button" disabled={componentSaving} onClick={endComponentPick}>Back to task</button>
+        <span role="status">{componentTargets && !componentTargets.size ? 'Nothing to add here' : 'Tap a task'}</span>
+        <button type="button" data-testid="saved-open" disabled={componentSaving} onClick={() => { setComponentMode('saved'); setSavedOpen(true) }}>Saved tasks</button>
+        <button type="button" className="pick-close" aria-label="Back to task" disabled={componentSaving} onClick={endComponentPick}>×</button>
       </div>}
       {/* FAB — position lives in CSS (.today-fab) so it can lift above the
           mobile bottom bar; inline styles would otherwise override it. */}

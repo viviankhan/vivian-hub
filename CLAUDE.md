@@ -108,6 +108,9 @@ one; existing "returns to the day page with the tasks there pulsing". On 2026-12
 under way can still be arranged: what's done or started keeps its time, the rest go from now (`packRunning` in `src/lib/containerParts.js`). The same day: "I should see
 components as the icon of those tasks in little circles that I can move up and down to shuffle their order" (`RoutineComponents.jsx`).
 
+Repeating tasks can be picked too, as themselves and never copied. Claude had left them out; Vivian (2026-12-26): "THATS INTUITIVELY THE MOST COMMON TASK THAT WOULD GET A
+BLOCK". And of how the pick looked: "NOT IN THEME", then "THE COLOR SHOULD BE THE SAME AS THE" task "AND PUSLE ONLY ON THE ICON". So only the icon pulses, in its task's own color.
+
 ## The circle on a task
 
 Vivian (2026-12-26): "A single tap is for done and the circle is filled in with a check mark (the done icon should be customizable by theme btw),

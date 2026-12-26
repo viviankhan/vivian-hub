@@ -1401,7 +1401,7 @@ export default function App() {
     for (let d = 0; d < 8; d++) {
       const day = new Date(base.getFullYear(), base.getMonth(), base.getDate() + d)
       const key = `${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}`
-      const shifts = readDay('vivian_timeshift_' + key, {})
+      const shifts = { ...readDay('vivian_timeshift_' + key, {}), ...containerDayFor(key).partMoves }
       const removed = new Set(readDay('vivian_deleted_' + key, []))
       // A block's parts remind at their own times; a task made into a part is
       // announced as the part, not at its old time.
@@ -1587,7 +1587,7 @@ export default function App() {
     const marked = (id) => saidNotDone(note(id))
     const deferredPrefix = 'deferred:' + date + ':'
     const deferred = new Set(commitments.filter(c => typeof c.id === 'string' && c.id.startsWith(deferredPrefix)).map(c => c.id.slice(deferredPrefix.length)))
-    const shifts = readDay('vivian_timeshift_' + date, {})
+    const shifts = { ...readDay('vivian_timeshift_' + date, {}), ...containerDayFor(date).partMoves }
     const removed = new Set(readDay('vivian_deleted_' + date, []))
     const dismissed = forInsights ? new Set(readDay('bloom_off_dismissed_' + date, [])) : null
     const liveOff = forInsights ? temporaryInsightExclusions(date) : null
@@ -2526,7 +2526,8 @@ export default function App() {
       const occ = occs.find(o => o.id === hostId)
       if (!occ || !occ.block || removed.includes(hostId)) continue
       const plan = recipeFill({ uid, date, hostId, recipe, hostStart: day.hostStarts?.[hostId],
-        dayEntry: containerPartRows[key]?.value?.blocks?.[hostId], existing })
+        dayEntry: containerPartRows[key]?.value?.blocks?.[hostId], existing,
+        repeats: new Map(occs.filter(o => !o.block && !removed.includes(o.id)).map(o => [o.id, { id: o.id, time: o._time, durationMins: o._dur, done: completions[`${date}_${o.id}`] === true }])) })
       if (!plan) continue
       recipeTried.current.set(tag, epoch)
       recipePending.current.add(tag)

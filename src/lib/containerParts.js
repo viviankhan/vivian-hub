@@ -15,7 +15,7 @@ export function partsForDay(layouts, date) {
       Number.isInteger(p.dur) && p.dur > 0 && p.start >= layout.start && p.start + p.dur <= 1440 && !where[p.id])
     if (!members.length) continue
     hosts[id] = { start: layout.start, parts: members, end: Math.max(...members.map(p => p.start + p.dur)),
-      ...(validMinute(layout.base) ? { base: layout.base } : {}), ...(Number.isInteger(layout.until) ? { until: layout.until } : {}) }
+      ...(validMinute(layout.base) ? { base: layout.base } : {}), ...(Number.isInteger(layout.until) ? { until: layout.until } : {}), ...(layout.auto ? { auto: true } : {}) }
     for (const p of members) where[p.id] = { ...p, host: id }
   }
   return { where, hosts }
@@ -71,6 +71,16 @@ export function packRunning(start, ordered, occupied, { min = 0, base = start, u
   if (parts.some(p => p.start < start || p.start + p.dur > 1440)) return { error: 'These tasks would run past midnight.' }
   parts.sort((a, b) => a.start - b.start)
   return { layout: { start, parts, until, ...(base !== start ? { base } : {}) } }
+}
+
+// A block Bloom filled in for the day follows a late morning: the whole order
+// slides to when the block really begins, once, unless something in it is done.
+export function slideLayout(plan, scheduled, start) {
+  if (!plan?.auto || !validMinute(start) || !validMinute(scheduled) || start <= plan.start) return null
+  const by = start - plan.start
+  const parts = plan.parts.map(({ host, ...p }) => ({ ...p, start: p.start + by }))
+  if (parts.some(p => p.start + p.dur > 1440)) return null
+  return { start, parts, base: scheduled }
 }
 
 // One owner/day record makes a component reservation atomic even across
@@ -195,5 +205,9 @@ export function resolveContainerDay(layouts, date, { rows = [], events = [], mov
       }
     }
   }
-  return { where, hosts, inactive, savedHosts:saved.hosts, hostStarts }
+  // A repeating task can be a component too, as itself (Vivian, 2026-12-26). Its
+  // time that day is its place in the block, read like any other move for the day.
+  const partMoves = Object.create(null)
+  for (const [id, p] of Object.entries(where)) if (byId.get(id)?.recurring) partMoves[id] = p.start
+  return { where, hosts, inactive, savedHosts:saved.hosts, hostStarts, partMoves }
 }
