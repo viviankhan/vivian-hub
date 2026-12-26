@@ -100,7 +100,7 @@ export function AreaPage({ area, waiting, items: all, goalsKnown, before, parts,
     {pics.length > 0 && <p className="you-quiet pic-note">{area.id === 'mind' ? `${ctx.scene.mind.name}. Bigger means you logged it more.` : area.id === 'body' ? `${ctx.scene.body.symptoms.length ? 'A bigger symptom was logged on more of the last 28 days. ' : ''}${ctx.scene.body.energy?.usual != null || ctx.scene.body.health?.usual != null ? 'The small mark is your usual level.' : ''}` : ''}</p>}
     {area.id === 'goals' && ctx.scene.goals.length > 1 && <p className="you-quiet pic-note">This week. Bigger means more time.</p>}
     {days?.some(d => d.v != null) && <DayRow days={days} kind={area.id === 'mind' ? 'mood' : 'energy'} />}
-    {(area.id !== 'goals' || more) && <DayRows rows={ctx.rows[area.id]} area={area.id} more={more} onPart={onPart} />}
+    {(area.id !== 'goals' || more) && <DayRows rows={ctx.rows[area.id]} area={area.id} more={more} onPart={onPart} letters={!days?.some(d => d.v != null)} />}
     <div className="bl-list">
       {none && <p className="bl-none" data-testid="ins-none">{waiting || (area.id === 'goals' && goalsKnown ? NO_PROGRESS : area.recorded ? `Nothing to point out for ${area.name} yet.` : `Nothing recorded for ${area.name} in the last ${SPAN} days.`)}</p>}
       <Items list={items} more={more} open={open} setOpen={setOpen} onPart={onPart} ctx={ctx} />

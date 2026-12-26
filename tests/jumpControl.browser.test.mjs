@@ -212,6 +212,8 @@ const LONG = { vivian_recurring_tasks_v2:JSON.stringify([{ id:'long', label:'12:
 const MOMENTS = { vivian_wellness_checkins:JSON.stringify(Array.from({ length:12 }, (_, i) => ({ id:'m' + i, date:DAY, ts:new Date(Date.UTC(2026, 11, 14, 12, 5 + 28 * i)).toISOString(), mood:1 + i % 5, energy:2, emotions:[], note:`Made-up moment ${i}` }))) }
 // A month of check-ins, so a page of Insights is long enough to scroll.
 const MONTH = { vivian_wellness_checkins:JSON.stringify(Array.from({ length:40 }, (_, i) => { const d = new Date(Date.UTC(2026, 11, 14 - i)).toISOString().slice(0, 10); return { id:'mo' + i, date:d, ts:d + 'T18:00:00.000Z', mood:3 + i % 3, energy:2 + i % 3, physical:3 + i % 2 } })),
+  vivian_wellness_episodes:JSON.stringify([2, 5, 9, 12].map(i => { const d = new Date(Date.UTC(2026, 11, 14 - i, 15)); return { id:'ep' + i, effectId:'fx-migraine', start:d.toISOString(), end:new Date(+d + 3 * 3600000).toISOString() } })),
+  vivian_time_logs:JSON.stringify([1, 3, 6, 8, 11].map(i => { const d = new Date(Date.UTC(2026, 11, 14 - i, 15)).toISOString(); return { id:'cl' + i, title:'Climbing', mins:60, date:d.slice(0, 10), createdAt:d } })),
   bloom_use_local:JSON.stringify(Array.from({ length:20 }, (_, i) => { const s = Date.UTC(2026, 11, 14 - i, 15); return { id:'u' + i, s, e:s + (20 + i) * 60000 } })) }
 // Two weeks of logged time: a long list where every row ends in a small ✕.
 const LOGGED = { vivian_time_logs:JSON.stringify(Array.from({ length:60 }, (_, i) => { const d = `2026-12-${String(1 + i % 14).padStart(2, '0')}`; return { id:'l' + i, title:`Made-up thing ${i % 14}`, cat:['work', 'personal', 'health'][i % 3], mins:30 + i, date:d, ts:d + 'T15:00:00Z' } })) }
@@ -241,7 +243,8 @@ const PLACES = [
   { n:'MCAT', tab:'mcat', go:async () => {} },
   { n:'Events', tab:'events', go:async () => {} },
   { n:'Recurring', tab:'recurring', go:async p => { await p.getByRole('button', { name:'Sat', exact:true }).or(p.getByRole('button', { name:'All', exact:true })).first().click(); await p.waitForTimeout(250) } },
-  { n:'Insights', tab:'informatics', more:MONTH, go:async p => { await p.getByTestId('lv-go-mind').click(); await p.getByTestId('ins-more').click(); await p.waitForTimeout(400) } },
+  { n:'Insights', tab:'informatics', more:MONTH, height:560,   // a short phone, since its pages are short
+     go:async p => { await p.getByTestId('lv-go-body').click(); await p.getByTestId('ins-more').click(); await p.waitForTimeout(400) } },
   { n:'Insights, a view opened in it', tab:'informatics', more:LOGGED, go:async p => { await openView(p, 'time'); await p.waitForTimeout(400) } },
   { n:'Records', tab:'records', go:async () => {} },
   { n:'Records, inside a folder', tab:'records', go:async p => { await openBook(p); await p.locator('main').getByRole('button', { name:/^Entries/ }).click(); await p.waitForTimeout(300) } },
@@ -262,7 +265,7 @@ const PAPER_PAGES = [
 
 async function everything(width, place, site) {
   const at = `${width} · ${place.n}:`
-  const { ctx, p } = await open(width, { page:place.tab || 'today', site, more:place.more || {} })
+  const { ctx, p } = await open(width, { page:place.tab || 'today', site, more:place.more || {}, ...(place.height ? { height:place.height } : {}) })
   try {
     await place.go(p)
     ok(`${at} nothing before scrolling`, await jump(p).count() === 0, await name(p))
@@ -410,7 +413,7 @@ await part('only with something to scroll, never with the keyboard up, each page
       await box.evaluate(e => e.blur()); await p.setViewportSize({ width:w, height:780 }); await p.waitForTimeout(200); await scrollBy(p, -40)
       ok(`${w} · it goes when the keyboard comes up, and is there again after`, before === 'Scroll to top' && !up && await name(p) === 'Scroll to top', [before, up, await name(p)])
       await ctx.close() }
-    { const { ctx, p } = await open(w, { page:'mcat' }), at = {}
+    { const { ctx, p } = await open(w, { page:'mcat', height:560, more:MONTH }), at = {}
       const names = ['MCAT', 'Events', 'Records', 'Today', 'Insights']
       for (const [i, n] of names.entries()) { await go(p, n); await p.waitForTimeout(400); await scrollBy(p, 310 + 90 * i); await scrollBy(p, -30); at[n] = await y(p) }
       const off = []

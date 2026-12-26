@@ -89,7 +89,7 @@ export function DayRow({ days, kind }) {
 // that day beside the most in the row; a day it was only logged has one size.
 const INKS = { body: '#d98a7d', mind: '#8f84c4', goals: '#5fa58d' }
 const amountOf = (r, v) => (r.amount === 'mins' ? hm(v) : r.amount === 'count' ? `${v}` : '')
-export function DayRows({ rows, area, onPart, more }) {
+export function DayRows({ rows, area, onPart, more, letters = false }) {
   const list = more ? rows : rows.slice(0, 5)
   return list.length > 0 && <div className="day-rows" data-testid={`rows-${area}`} style={{ '--ink': INKS[area] }}>
     {list.map(r => { const got = r.days.filter(d => d.v > 0), top = Math.max(...got.map(d => d.v)), Tag = r.part ? 'button' : 'div'
@@ -97,7 +97,7 @@ export function DayRows({ rows, area, onPart, more }) {
         <span className="day-name">{r.fx ? <EffectIcon icon={r.fx} size={18} color={r.color} /> : <Icon value={'glyph:' + r.icon} size={18} color="var(--ink)" />}<b>{r.name}</b></span>
         <span className="day-dots" aria-hidden="true">{r.days.map(d => <span key={d.date}>{d.v > 0 ? <i style={{ width: `${Math.round(100 * (r.amount ? Math.max(.3, Math.sqrt(d.v / top)) : .72))}%`, background: r.color }} /> : <em />}</span>)}</span>
       </Tag> })}
-    <div className="day-line letters" aria-hidden="true"><span /><span className="day-dots">{list[0].days.map(d => <small key={d.date}>{new Date(d.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'narrow' })}</small>)}</span></div>
+    {letters && <div className="day-line letters" aria-hidden="true"><span className="day-dots">{list[0].days.map(d => <small key={d.date}>{new Date(d.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'narrow' })}</small>)}</span></div>}
   </div>
 }
 
