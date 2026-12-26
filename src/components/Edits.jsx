@@ -20,6 +20,23 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'Components work after a block has started',
+    changes: [
+      'You can add a component to a block that’s already going. Tap Add a component, then Existing task, and the tasks on your day pulse for you to pick. Before, a block locked as soon as it started.',
+      'What’s done or started stays at its time. A new one goes in the next open spot from now.',
+      'Each component is its task’s icon in a little circle. Drag the circle up or down to change the order.',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    summary: 'Your medal waits for goodnight',
+    changes: [
+      'During the day, tapping the jar only says how much you’ve saved up. It doesn’t show or name your medal anymore.',
+      'At goodnight your coins buy the most expensive medal they can, by themselves. The symbol still comes from your day, and Change symbol still changes it, but only the symbol.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'The campfire turns into good morning',
     changes: [
       'After a night at the campfire, opening Bloom past your wake time goes straight to good morning. The fire fades into it if it’s still on the screen.',
@@ -32,7 +49,7 @@ const EDIT_LOG = [
     summary: 'Coins that act like coins',
     changes: [
       'The coins in your jar are thin and heavy now, not little balls. They tumble in, clatter, lie flat, lean on the glass and stack up. Tilt your phone and they slide. In rainwater they sink.',
-      'The medal that sat next to the jar is gone, so nothing looks like a coin that missed. Tap the glass to see the medal you can buy so far and what’s next.',
+      'The medal that sat next to the jar is gone, so nothing looks like a coin that missed. ',
       'The jar sits in the middle and higher on the snow, so snow doesn’t bury the coins.',
     ],
   },
@@ -40,7 +57,7 @@ const EDIT_LOG = [
     date: '2026-12-26',
     summary: 'The blob asks how things went',
     changes: [
-      '“How did it go?” comes from the blob now, not a card at the top of Today. A small thought shows next to it. Tap it, then tap a cloud, or say it in words.',
+      '“How did it go?” comes from the blob now, not a card at the top of Today. A small thought shows next to it. Tap it and you get the same clouds as when you log your mood.',
       '“What got in the way?” and “Want to vent?” come from the blob the same way.',
       'Tap outside to leave a question for later. Tap × and Bloom won’t ask that one again. After you close “How did it go?”, it won’t ask about anything else that day either.',
       'The blob’s thoughts, and the cards above your timeline, use your theme’s colors instead of plain white.',

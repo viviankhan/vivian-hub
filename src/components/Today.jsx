@@ -1,5 +1,5 @@
 import RoutineComponents from './RoutineComponents.jsx'
-import { packContainer, placedPartClock, protectedPartSource, partSourceClock, containerPartKey, partRevision } from '../lib/containerParts.js'
+import { packContainer, packRunning, recordedPart, placedPartClock, protectedPartSource, partSourceClock, containerPartKey, partRevision } from '../lib/containerParts.js'
 import { partKeyOf, recipePart, makeRecipe } from '../lib/containerRecipes.js'
 import ShiftChooser from './ShiftChooser.jsx'
 import { occurrenceOnlyMovedTime } from '../lib/occurrenceEdit.js'
@@ -79,7 +79,7 @@ import { isMedSync, setDayNote, snapshot as lifelogSnapshot } from '../lib/lifel
 import { noteKey } from '../lib/lifelogPure.js'
 import { doseAnswer } from '../lib/doseRecords.js'
 import { notDoneState, notDoneLabel, saidNotDone, NOT_DONE_LABEL } from '../lib/notDone.js'
-import { saveTaskToSaved } from '../lib/savedTasks.js'
+import { saveTaskToSaved, savedTaskLook } from '../lib/savedTasks.js'
 import { visibleBlockParts, BLOCK_PARTS_UI_ENABLED, partOccId, parsePartOccId, layoutParts, partFromTask, editBlockParts, addPartTo, movePartIn, setPartMins, loadBlockParts, blockPartsSnapshot, BLOCK_PARTS_EVENT } from '../lib/blockParts.js'
 import BlockPartsSheet from './BlockPartsSheet.jsx'
 import NowPlaying, { Cover } from './NowPlaying.jsx'
@@ -1838,7 +1838,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
       const clock = placedPartClock(row, p)
       return clock ? hhmmToMins(clock) + p.dur : null
     }).filter(x => x != null)
-    return ends.length ? Math.max(1, Math.max(...ends) - host.start) : base
+    return ends.length ? Math.max(1, Math.max(host.until ?? 0, ...ends) - host.start) : base
   }
   // Taken off the day while Work ran over (After work, below): they wait in
   // Saved tasks until you're home, not on the timeline.
@@ -5396,7 +5396,11 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   const componentRow = (c) => {
     const t = tasksWithStatus.find(x => x.id === c.id && !x._slot)
     const time = t?._mins ?? (c.time ? hhmmToMins(c.time) : null)
-    return { id:c.id, title:c.text || 'Task', dur:c.durationMins, time, baseTime:partSourceClock(c),
+    // Done, started or answered: it keeps its place when the rest are arranged.
+    const settled = !!c.done || !!c.startedAt || !!c.endedAt || !!t?.startedAt || !!t?.endedAt || (!!t && (tickedByHand(t) || markedNotDone(t)))
+    return { id:c.id, title:c.text || 'Task', dur:c.durationMins, time, baseTime:partSourceClock(c), look:{ color:savedTaskLook(c, categories).color, icon:shownIconFor(c.text || '', c.icon, (categories || []).find(x => x.id === c.cat)?.icon) }, settled,
+      // Could never be a component: an appointment, a trip, a med, another block.
+      apart: !t || isBlockLike(c) || isMedSync(c.id) || isFixed(t) || (protectedPartSource(c) && !recordedPart(c)), holds: !!t && keepsTime(t),
       // A 30-minute task already placed in a block was chosen as a part of it,
       // so it doesn't count as an event that holds its own time there.
       locked: !t || protectedPartSource(c) || isBlockLike(c) || (keepsTime(t) && (isFixed(t) || !reservedPartIds.has(c.id))) || !!c.done ||
@@ -5407,8 +5411,14 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   const originalParts = !composeHost ? [] : savedHosts[composeHost.id]
     ? savedHosts[composeHost.id].parts.map(p => partRows.find(c => c.id === p.id)).filter(Boolean)
     : []
-  const componentBusy = composeHost && (isPastDay || (isToday && composeHost.start <= now) || originalParts.some(p => p.locked))
-  const chooseDayParts = partRows.filter(p => p.id !== composeHost?.id && !p.locked && Number.isInteger(p.dur) && p.dur > 0 &&
+  const componentBusy = composeHost && isPastDay
+  // Under way: its start has passed, or one of its components has. It can still
+  // be arranged; what already happened stays where it is (packRunning).
+  const hostRunning = !!composeHost && !isPastDay && ((isToday && composeHost.start <= now) || originalParts.some(p => p.locked))
+  const inHostSoFar = p => p.time != null && p.time >= composeHost.start && p.time <= now && p.time < Math.max(composeHost.end, composeHost.start + 1)
+  const canCompose = p => !hostRunning ? !p.locked
+    : !p.apart && (isToday && inHostSoFar(p) || (!p.settled && !p.holds))
+  const chooseDayParts = partRows.filter(p => p.id !== composeHost?.id && canCompose(p) && Number.isInteger(p.dur) && p.dur > 0 &&
     !partPositions[p.id] && !originalParts.some(x => x.id === p.id))
   const savedPartId = templateId => 'cp:' + (currentStorageUser() || 'local') + ':' + dateKey + ':' + encodeURIComponent(templateId)
   const chooseSavedParts = (taskTemplates || []).filter(t => composeHost && !t.block && !isFixed(t) && !t.person &&
@@ -5417,11 +5427,12 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   const hostRepeats = !!composeHost && (recurringTasks || []).some(t => t.id === composeHost.id)
   const saveComponents = async (ids, extra) => {
     if (!composeHost || componentBusy || !saveContainerParts) return 'This block is no longer available to rearrange.'
-    if (hostStarts[composeHost.id] !== composeHost.start) return 'This block is following a temporary time shift. Set its time explicitly before arranging components.'
+    if (!hostRunning && hostStarts[composeHost.id] !== composeHost.start) return 'This block is following a temporary time shift. Set its time explicitly before arranging components.'
     const expected = partRevision(containerPartRows?.[containerPartKey(dateKey)]?.value, composeHost.id)
     const allowed = new Set([...originalParts, ...chooseDayParts].map(p => p.id))
     if (new Set(ids).size !== ids.length || (extra && ids.includes(extra.id)) || ids.some(id => !allowed.has(id))) return 'That task is no longer available. No existing schedule was changed.'
-    const rows = [...ids.map(id => partRows.find(c => c.id === id)), ...(extra ? [rawPartRows.has(extra.id) ? partRows.find(p=>p.id === extra.id && !p.locked) : extra] : [])]
+    const rows = [...ids.map(id => partRows.find(c => c.id === id)), ...(extra ? [rawPartRows.has(extra.id) ? partRows.find(p=>p.id === extra.id && canCompose(p)) : extra] : [])]
+    if (rows.some(r => !r)) return 'That task is no longer available. No existing schedule was changed.'
     const blockedOnDay = [
       ...tasksWithStatus.filter(t => t.id !== composeHost.id && t._mins != null)
         .map(t => ({ id:t.id, title:t.title, start:t._mins, end:t._mins + Math.max(1, t._dur || 30) })),
@@ -5446,11 +5457,19 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
       if (previous !== -1) blockedOnDay.splice(previous, 1)
       if (c?.time) {
         const start = hhmmToMins(c.time)
-        if (isToday && start <= now) return 'That task’s original time has passed. Its schedule was not changed.'
+        if (isToday && start <= now && !hostRunning) return 'That task’s original time has passed. Its schedule was not changed.'
         blockedOnDay.push({ id:c.id, title:c.text, start, end:start + removed.dur })
       }
     }
-    const { error, layout } = packContainer(composeHost.start, rows, rows.length ? blockedOnDay : [], isToday ? now + 1 : 0)
+    // Under way: adding or removing leaves the others where they are. Changing
+    // the order arranges the ones still to do, from now.
+    const shuffled = !extra && ids.length === originalParts.length && ids.some((id, i) => id !== originalParts[i].id)
+    const placed = r => r.time != null && r.time >= composeHost.start && (r.settled || (!shuffled && (originalParts.includes(r) || inHostSoFar(r))))
+    const over = isToday && composeHost.end <= now
+    const { error, layout } = hostRunning
+      ? packRunning(composeHost.start, rows.filter(r => !r.settled || placed(r)).map(r => ({ id:r.id, dur:r.dur, baseTime:r.baseTime, at:placed(r) ? r.time : null })),
+        blockedOnDay, { min:isToday && !over ? now + 1 : 0, base:hostStarts[composeHost.id] ?? composeHost.start, until:composeHost.end })
+      : packContainer(composeHost.start, rows, rows.length ? blockedOnDay : [], isToday ? now + 1 : 0)
     if (error) return error
     if (extra && !rawPartRows.has(extra.id)) {
       const t = extra.template
@@ -5538,7 +5557,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   const routineComponents = composeHost && <RoutineComponents parts={originalParts} result={componentResult}
     notice={inactiveParts[composeHost.id]} readOnly={componentBusy} saving={componentSaving} future={componentFuture}
     onFuture={hostRepeats && saveContainerRecipe ? setComponentFuture : null}
-    onNext={hostRepeats && (isPastDay || isToday && composeHost.start <= now) ? openNextComponentOccurrence : null}
+    onNext={hostRepeats && isPastDay ? openNextComponentOccurrence : null}
     onChange={changeComponents} onCreate={() => { setComponentPreset({ id:'c-' + (crypto.randomUUID?.() || Date.now()), template:{} }); setComponentMode('create') }}
     onChoose={() => { setFabOpen(false); setComponentMode('day') }} />
   const openRoutineTask = (rid) => {
