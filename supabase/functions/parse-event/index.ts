@@ -161,6 +161,12 @@ async function plan(req: Request): Promise<Response> {
   // said at 12:40 AM Wednesday is about Tuesday.
   const nowTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(body.nowTime || '')) ? String(body.nowTime) : ''
   const lateNight = !!nowTime && Number(nowTime.slice(0, 2)) < 5
+  // Weekdays for the days around now, so "Friday" is looked up, not worked out:
+  // left to itself the model gets some wrong.
+  const calendar = Array.from({ length: 23 }, (_, i) => {
+    const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + i - 1)
+    return `${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getUTCDay()]} ${d.toISOString().slice(0, 10)}${i === 1 ? ' (today)' : ''}`
+  }).join(', ')
   const yesterday = (() => { const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10) })()
   const cats = Array.isArray(body.categories) ? body.categories.slice(0, 40) : []
   const tasks = Array.isArray(body.tasks) ? body.tasks.slice(0, 300) : []
@@ -239,7 +245,9 @@ ${command ? "- The user's instruction below says what to do with the document; w
   const prompt =
 `You are the assistant for a personal planner. Turn the user's instruction${attached ? ' and ' + attached : ''} into a PLAN of concrete actions the app will carry out after they confirm.
 
-Today is ${today} (the user's local date)${nowTime ? `, and it is ${nowTime} there` : ''}. Resolve relative dates against it.${lateNight ? `
+Today is ${today} (the user's local date)${nowTime ? `, and it is ${nowTime} there` : ''}. Resolve relative dates against it.
+Calendar: ${calendar}.
+Look every weekday up in that calendar. A weekday on its own ("Friday", "on Friday") is the first one after today; "next week" is the Monday–Sunday after this one.${lateNight ? `
 It is the middle of the night, so the user has very likely not slept yet and is still living ${yesterday}: when they say "today" or "tonight" they mean ${yesterday}, "tomorrow" means ${today}, and "yesterday" means the day before ${yesterday}. A weekday name still means that weekday's date. Say which date you took "today" to be in the summary.` : ''}
 ${photoNote}${docNote}${docTextBlock}
 CATEGORIES (use ids only where a category applies):
