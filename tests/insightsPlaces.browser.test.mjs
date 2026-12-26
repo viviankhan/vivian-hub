@@ -58,7 +58,7 @@ const open = async (w, h, events, cut = () => false) => {
   await p.goto(ORIGIN + BASE); await p.waitForSelector('.nav-btn', { state: 'attached' }); await p.waitForTimeout(2500)
   await p.locator('.nav-btn', { hasText: 'Insights' }).first().dispatchEvent('click'); await p.getByTestId('lv-go-goals').waitFor()
   await p.waitForTimeout(2500)
-  return { p, asked, saved, says: () => p.getByTestId('lv-go-goals').getAttribute('aria-label'), dots: async () => Number(await p.locator('.bl-blob.goals').getAttribute('data-days')) }
+  return { p, asked, saved, says: () => p.getByTestId('lv-go-goals').getAttribute('aria-label'), dots: async () => Number(await p.locator('.bl-hit.goals').getAttribute('data-days')) }
 }
 const weekday = (d) => ![0, 6].includes(d.getDay())
 for (const [w, h] of [[320, 640], [390, 844], [430, 932]]) {

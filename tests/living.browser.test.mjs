@@ -88,8 +88,8 @@ const inView = (p, sel) => p.locator(sel).first().evaluate(e => { const r = e.ge
 // One check-in, made today.
 {
   const now = await start(390, 844, { wellness_checkins: [{ id: 'a', date: day(0), mood: 4, emotions: [], photos: [], ts: new Date(2026, 11, 20, 9).toISOString() }], wellness_episodes: [], time_logs: [] })
-  ok('today counts as soon as something is recorded: one day', await now.locator('.bl-blob.mind').getAttribute('data-days') === '1')
-  const m = await openArea(now, 'mind'); ok('and it says how it was, not an average over many', /Your mood has been good this week\./.test(await m.innerText()), await m.innerText())
+  ok('today counts as soon as something is recorded: one day', await now.locator('.bl-hit.mind').getAttribute('data-days') === '1')
+  const m = await openArea(now, 'mind'); ok('and it says how it was, not an average over many', /Mood good this week/.test(await m.innerText()), await m.innerText())
   await now.context().close()
 }
 // Looking doesn’t change what is saved.

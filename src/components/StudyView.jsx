@@ -37,6 +37,8 @@ import { DayCells, SleepWake } from './LivingInsights.jsx'
 import { BlobField, First, AreaPage, LinksPage } from './InsightBlobs.jsx'
 import { areaFacts, firstThing } from '../lib/areaFacts.js'
 import { organism, resting } from '../lib/organism.js'
+import { Guesses } from './InsightPictures.jsx'
+import { bodyScene, goalScene, guessRows, moodScene } from '../lib/scene.js'
 import { putAway } from '../lib/scientist.js'
 import YouCard from './YouCard.jsx'
 import { topicsOf } from '../lib/taste.js'
@@ -129,6 +131,8 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
   const feed = blob?.feedback || null
   const org = useMemo(() => (portrait ? organism({ table: portrait.table, symptomDays: portrait.strata.rows.flatMap(r => r.dates), stops: mapStops, genres, theories: portrait.theories, hidden: id => putAway(feed || {}, id) }) : null), [portrait, mapStops, genres, feed])
   const facts = useMemo(() => areaFacts({ portrait, today, sessions, nights, plays, entries, effects, episodes, stops: mapStops, links, goalTime, feedback: feed || {} }), [portrait, today, sessions, nights, plays, entries, effects, episodes, mapStops, links, goalTime, feed])
+  // The pictures, and a row of days for Mind and Body. Nothing is drawn from a history still loading, or cut off.
+  const scene = useMemo(() => (!portrait ? { mind: moodScene([], today), body: bodyScene({ today }), goals: [] } : { mind: moodScene(checkins, today), body: bodyScene({ checkins, episodeDays: portrait?.strata.rows || [], effects, today }), goals: goalScene(goalTime?.progress) }), [checkins, portrait, effects, goalTime, today])
   // Where you are: the front, then each page opened from it. Back goes to the
   // one before, at the place you left it. A blob's page is 'area-' and its id,
   // since Goals is also the name of a view.
@@ -188,7 +192,8 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
   const cutOff = loaded === 'yes', stillLoading = !recall || loaded === 'reading' ? 'One moment…' : 'Nothing could be worked out just now.'
   const waiting = cutOff ? `${MISSING_TITLE} ${MISSING_LINE}` : portrait ? null : stillLoading   // what a blob’s page says instead of a count
   const shape = org || resting(), first = cutOff ? { kind: 'none', cutOff, title: MISSING_TITLE, note: MISSING_LINE } : firstThing({ portrait, facts, org }), area = shape.areas.find(a => 'area-' + a.id === at), part = all.find(p => p.id === at)
-  const ctx = { fb, mark, table, weekAgo }, toggle = (id) => setMore(m => { const n = new Set(m); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const lastDays = (k) => Array.from({ length: 14 }, (_, i) => { const date = shift(today, i - 13), v = table.find(r => r.date === date)?.[k]; return { date, v: Number.isFinite(v) ? v : null } })
+  const ctx = { fb, mark, table, weekAgo, scene, days: { mind: lastDays('mood'), body: lastDays('energy') } }, toggle = (id) => setMore(m => { const n = new Set(m); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const partsOf = (id) => [...(areas[id] || []), ...(id === 'mind' ? [all[0]] : [])]
   const NAMES = { front: 'Insights', links: 'Synthesize', ...Object.fromEntries(shape.areas.map(a => ['area-' + a.id, a.name])), ...Object.fromEntries(all.map(p => [p.id, p.title])) }
   const known = trail.length > 1 && NAMES[trail.at(-2).id]
@@ -231,13 +236,14 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
 
       {!searching && <div key={at} className="bl-turn" ref={page}>
         {at === 'front' && <>
-          <First first={first} loading={stillLoading} onOpen={() => go(first.kind === 'lead' ? 'first' : 'area-' + first.area)} />
-          <BlobField org={shape} facts={facts} goalsKnown={goalTime?.known} onArea={id => go('area-' + id)} onLinks={() => go('links')} fitKey={first?.title} />
+          {first?.kind !== 'fact' && <First first={first} loading={stillLoading} onOpen={() => go(first.kind === 'lead' ? 'first' : 'area-' + first.area)} />}
+          <BlobField org={shape} waiting={!!waiting} scene={scene} goalsKnown={goalTime?.known} onArea={id => go('area-' + id)} onLinks={() => go('links')} fitKey={first?.title} />
+          {!waiting && <Guesses rows={guessRows({ predictions: preds[tomorrow] || [], records, past, today })} />}
         </>}
         {at === 'first' && <PortraitLead s={portrait} ready={!!recall && loaded !== 'reading'} cutOff={cutOff} since={since} recorded={records.length} fb={fb} mark={mark} table={table}
           picture={lead?.change ? <DayCells table={table} k={lead.change.key} since={weekAgo} label={lead.change.text} /> : null} />}
         {area && <AreaPage area={area} waiting={waiting} items={facts[area.id]} goalsKnown={goalTime?.known} before={facts.before[area.id]} parts={partsOf(area.id)} more={more.has(at)} onMore={() => toggle(at)} onPart={go} ctx={ctx} />}
-        {at === 'links' && <LinksPage org={shape} waiting={waiting} items={facts.links} before={facts.before.links} more={more.has('links')} onMore={() => toggle('links')} onPart={go} ctx={ctx} />}
+        {at === 'links' && <LinksPage waiting={waiting} items={facts.links} before={facts.before.links} more={more.has('links')} onMore={() => toggle('links')} onPart={go} ctx={ctx} />}
         {part && <section className="lv-part" id={`lv-part-${part.id}`} data-testid={`lv-part-${part.id}`}><h1 tabIndex={-1}>{part.title}</h1><div className="lv-part-in">{body}</div></section>}
       </div>}
     </div>
@@ -297,16 +303,6 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
             </div>
           )
         })}
-      </section>
-
-      <section className="study-sec">
-        <h3>A guess about tomorrow</h3>
-        {(preds[tomorrow] || []).length === 0
-          ? <p className="study-thin">I don’t have enough to make a useful guess yet.</p>
-          : (preds[tomorrow] || []).map(p => (
-            <div key={p.id} className="study-card" data-testid="study-prediction"><p>{p.text}</p><div className="study-meta"><span>{p.basis}</span></div></div>
-          ))}
-        {(preds[tomorrow] || []).length > 0 && <p className="study-thin">I saved these guesses before the day began. I’ll compare them with what you actually record.</p>}
       </section>
 
       <section className="study-sec">

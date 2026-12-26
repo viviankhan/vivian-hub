@@ -1,14 +1,5 @@
-// The three shapes at the top of Insights: Body, Mind and Goals.
-//
-//   size       how many of the last 28 days have something recorded
-//   outline    a smooth, slightly uneven round, each of the three its own, the
-//              same every day. It isn't a record of anything.
-//   stems      a thin line from a shape to Synthesize when something noticed
-//              links it to another. Solid once it has shown up again on newer
-//              days, dashed before that, and it never means a cause.
-//
-// Matte and still on purpose (Vivian, 2026-12-25: "feels gross. More organic
-// less weird goo"): no membrane round them, no specks, no gloss, no wobble.
+// What was recorded for Body, Mind and Goals on each of the last 28 days, and
+// which two of them a pattern joins. The pictures are lib/scene.js.
 // Pure: tests/organism.test.mjs.
 
 export const SPAN = 28
@@ -63,32 +54,6 @@ export function organism({ table = [], symptomDays = [], stops = [], genres = {}
   const links = theories.map(t => linkOf(t, hidden)).filter(Boolean).sort((a, b) => b.held - a.held || b.days - a.days)
   return { days: last.map(r => r.date), any: now.filter(x => Object.values(x).some(Boolean)).length, areas, links }
 }
-
-// ── Drawing ───────────────────────────────────────────────────
-const f1 = (v) => Math.round(v * 10) / 10
-const pt = (p) => `${f1(p[0])} ${f1(p[1])}`
-// A smooth line through points (Catmull-Rom); `closed` joins the ends.
-export function smooth(ps, closed = false) {
-  if (ps.length < 2) return ''
-  const at = (i) => (closed ? ps[(i + ps.length) % ps.length] : ps[Math.max(0, Math.min(ps.length - 1, i))])
-  let d = `M${pt(ps[0])}`
-  for (let i = 0; i < ps.length - (closed ? 0 : 1); i++) {
-    const [a, b, c, e] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
-    d += `C${pt([b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6])} ${pt([c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6])} ${pt(c)}`
-  }
-  return d + (closed ? 'Z' : '')
-}
-const POINTS = 48, TAU = Math.PI * 2
-// How far out the edge is all the way round, up to 1: a pebble or a petal, not a circle.
-const LEAN = { body: [.5, 2.1], mind: [2.4, .4], goals: [4.1, 3.3] }
-export function outline(id) {
-  const [a, b] = LEAN[id] || LEAN.body
-  return Array.from({ length: POINTS }, (_, i) => { const t = i / POINTS * TAU; return .955 + .03 * Math.sin(2 * t + a) + .015 * Math.sin(3 * t + b) })
-}
-export const edge = (shape, c, r) => smooth(shape.map((v, i) => { const a = -Math.PI / 2 + i / POINTS * TAU; return [c[0] + Math.cos(a) * r * v, c[1] + Math.sin(a) * r * v] }), true)
-// Bigger with more days recorded, and never so small that its words don't fit.
-export const share = (n) => (n == null ? .85 : n ? .8 + .2 * Math.sqrt(n / SPAN) : .74)
-const far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1])
 
 // Where the three and Synthesize sit in a space of this size: as big as fits
 // with all three full, none touching another. The places and the scale are the

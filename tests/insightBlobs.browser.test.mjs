@@ -1,6 +1,6 @@
-// The front of Insights in the real app: one thing to read and three blobs,
-// Body, Mind and Goals, with Synthesize between them. With a lot recorded, a
-// little, and nothing, on three phone widths. Made-up records only.
+// The front of Insights in the real app: your moods, body and goals as pictures,
+// with Synthesize between them and tomorrow's guesses under. With everything
+// recorded, a lot, a little, and nothing, on three phone widths. Made-up records only.
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
 import http from 'node:http'
@@ -20,7 +20,7 @@ const browser = await chromium.launch(process.env.BLOOM_CHROMIUM ? { executableP
 let pass = 0, fail = 0
 const ok = (n, c, x = '') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, x) } }
 const errors = [], WIDTHS = [[320, 640], [390, 844], [430, 932]], HOME = `http://127.0.0.1:${server.address().port}${BASE}`
-const shot = async (p, name) => { if (process.env.SHOT_DIR) await p.waitForTimeout(900); if (process.env.SHOT_DIR) await p.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png` }) }
+const shot = async (p, name) => { if (process.env.SHOT_DIR) await p.waitForTimeout(900); if (process.env.SHOT_DIR) await p.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png`, fullPage: !!process.env.FULL }) }
 const key = (i) => { const d = new Date(2026, 11, 20 - i); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 const at = (i, h, m = 0) => new Date(2026, 11, 20 - i, h, m), iso = (...a) => at(...a).toISOString(), range = (a, b) => Array.from({ length: a - b + 1 }, (_, k) => a - k)
 
@@ -32,6 +32,16 @@ const full = {
   time_logs: range(40, 1).flatMap(i => [...(i % 7 === 4 ? [] : [{ id: 'l' + i, date: key(i), title: gym(i) ? 'Climbing' : 'Laundry', mins: 60, createdAt: iso(i, 18) }]), ...(i % 2 ? [{ id: 's' + i, date: key(i), title: 'Chemistry problem set', mins: 45 + i, createdAt: iso(i, 16) }] : [])]),
   life_compass: { goals: [{ id: 'chem', name: 'Chemistry', words: 'chemistry' }] },
   commitments: [], bloom_use_local: range(30, 0).map(i => ({ id: `u${i}`, s: at(i, 9).getTime(), e: at(i, 9, 40).getTime() })),
+}
+// Everything at once: five moods, several feelings, two symptoms, three goals, and guesses from earlier days.
+const MOODS7 = [4, 4, 3, 5, 4, 2, 4], FELT = [['contentment'], ['excitement', 'hope'], ['anxiety'], ['pride'], ['contentment', 'hope'], ['overwhelm', 'anxiety'], ['contentment']]
+const rich = { ...full,
+  wellness_checkins: range(40, 0).flatMap(i => [10, 20].filter(h => i || h < 15).map(h => ({ id: `m${i}-${h}`, date: key(i), mood: MOODS7[(i * 2 + h / 10) % 7], energy: [4, 3.4, 2, 4.4, 3.6, 1.6, 4][(i * 2 + h / 10) % 7], energyPicked: true, health: [4, 4, 3, 5, 3, 2, 4][(i + h / 10) % 7], emotions: FELT[(i * 2 + h / 10) % 7], note: '', photos: [], ts: iso(i, h) }))),
+  wellness_episodes: [...[2, 3, 6, 11, 12, 19, 24].map(i => ({ id: 'e' + i, effectId: 'fx-migraine', start: iso(i, 10), end: iso(i, 15) })), ...[5, 14].map(i => ({ id: 'n' + i, effectId: 'fx-nausea', start: iso(i, 9), end: iso(i, 11) }))],
+  time_logs: [...full.time_logs, ...[1, 3, 4].map(i => ({ id: 'd' + i, date: key(i), title: 'Duet sketches', mins: 35, createdAt: iso(i, 12) })), { id: 'p1', date: key(2), title: 'Portfolio page', mins: 25, createdAt: iso(2, 12) }],
+  life_compass: { goals: [{ id: 'chem', name: 'Chemistry', words: 'chemistry' }, { id: 'duet', name: 'Duet development', words: 'duet' }, { id: 'port', name: 'Portfolio', words: 'portfolio' }] },
+  study: { since: key(20), predictions: Object.fromEntries([1, 2, 3, 4, 5].map(i => [key(i), [{ id: key(i) + ':mood', kind: 'mood', forDate: key(i), lo: i === 3 ? 1 : 1.5, hi: i === 3 ? 1.2 : 5, text: '', basis: '', madeAt: at(i + 1, 12).getTime() }, { id: key(i) + ':wake', kind: 'wake', forDate: key(i), lo: i === 2 ? 600 : 520, hi: i === 2 ? 640 : 560, text: '', basis: '', madeAt: at(i + 1, 12).getTime() }]])) },
+  bloom_use_local: range(30, 0).map(i => ({ id: `u${i}`, s: at(i, 8, 30 + (i * 17) % 60).getTime(), e: at(i, 10, 10 + (i * 23) % 50).getTime() })),
 }
 // A little: two moods and one thing done, all this week.
 const thin = { wellness_checkins: [1, 3].map(i => ({ id: 'm' + i, date: key(i), mood: i === 1 ? 4 : 3, emotions: [], photos: [], ts: iso(i, 20) })), wellness_episodes: [], time_logs: [{ id: 'l1', date: key(2), title: 'Watered plants', mins: 20, createdAt: iso(2, 18) }], commitments: [] }
@@ -52,7 +62,7 @@ const start = async ([width, height], data, opts = {}) => {
   return p
 }
 if (process.env.LOOK) {
-  for (const size of WIDTHS) for (const [name, data] of Object.entries({ full, thin, laundry, empty })) { if (process.env.LOOK !== '1' && !process.env.LOOK.includes(`${size[0]}-${name}`)) continue
+  for (const size of WIDTHS) for (const [name, data] of Object.entries({ rich, full, thin, laundry, empty })) { if (process.env.LOOK !== '1' && !process.env.LOOK.split(',').includes(`${size[0]}-${name}`)) continue
     const p = await start(size, data), w = size[0]
     await shot(p, `${w}-${name}-1-front`)
     for (const id of ['lv-go-body', 'lv-go-mind', 'lv-go-goals', 'lv-synth']) { if (name === 'empty' && id !== 'lv-synth' && id !== 'lv-go-body') continue
@@ -65,37 +75,57 @@ if (process.env.LOOK) {
 // Where things are on the front, and whether any words are cut or covered.
 const front = (p) => p.evaluate(() => {
   const box = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height } }, q = (s) => document.querySelector(s)
-  const hits = [...document.querySelectorAll('.bl-hit, .bl-hub')].map(e => ({ id: e.dataset.testid, ...box(e), x: box(e).l + box(e).w / 2, y: box(e).t + box(e).h / 2, words: [...e.querySelectorAll('b, i, span')].filter(x => !x.children.length).map(x => { const g = document.createRange(); g.selectNodeContents(x); const r = g.getBoundingClientRect(); return { text: x.textContent, size: parseFloat(getComputedStyle(x).fontSize), l: r.left, r: r.right, t: r.top, b: r.bottom } }) }))
-  // The corners of each word box have to be inside its own circle.
-  const out = hits.flatMap(h => h.words.filter(w => [[w.l, w.t + 3], [w.r, w.t + 3], [w.l, w.b - 3], [w.r, w.b - 3]].some(([x, y]) => Math.hypot(x - h.x, y - h.y) > h.w / 2)).map(w => `${h.id}: ${w.text}`))
-  const first = q('[data-testid=ins-first]'), f = box(first)
-  return { hits, out, first: f, cut: first.scrollWidth > first.clientWidth || [...first.children].some(e => e.scrollHeight > e.clientHeight + 2 && getComputedStyle(e).overflow !== 'visible'), bar: q('.bottom-nav').getBoundingClientRect().top, head: box(q('.header')).b, wide: document.documentElement.scrollWidth <= innerWidth, y: scrollY,
-    owns: hits.every(h => q(`[data-testid=${h.id}]`).contains(document.elementFromPoint(h.x, h.y)) && [0, 1, 2, 3].every(k => q(`[data-testid=${h.id}]`).contains(document.elementFromPoint(h.x + Math.cos(k * 1.571) * h.w * .46, h.y + Math.sin(k * 1.571) * h.w * .46)))) }
+  const hits = [...document.querySelectorAll('.bl-hit, .bl-hub')].map(e => ({ id: e.dataset.testid, ...box(e) })), hub = hits.find(x => x.id === 'lv-synth')
+  const pics = [...document.querySelectorAll('.bl-hit .pic')].map(e => ({ area: e.closest('.bl-hit').dataset.testid.slice(6), kind: e.dataset.kind, id: e.dataset.id, n: Number(e.dataset.n), s: Number(e.dataset.s), ...box(e) }))
+  const words = [...document.querySelectorAll('.bl-hit i, .bl-hit > b')].map(e => { const g = document.createRange(); g.selectNodeContents(e); return { text: e.textContent, size: parseFloat(getComputedStyle(e).fontSize), ...box(g) } })
+  const over = (a, b, d = 1) => a.l < b.r - d && b.l < a.r - d && a.t < b.b - d && b.t < a.b - d, meet = []
+  pics.forEach((a, i) => pics.forEach((b, j) => { if (i < j && over(a, b)) meet.push(`${a.id}+${b.id}`) }))
+  words.forEach((a, i) => words.forEach((b, j) => { if (i < j && over(a, b, 2)) meet.push(`${a.text}+${b.text}`) }))
+  for (const p of pics) { const x = Math.max(p.l, Math.min(p.r, hub.l + 41)), y = Math.max(p.t, Math.min(p.b, hub.t + 41)); if (Math.hypot(x - hub.l - 41, y - hub.t - 41) < 39) meet.push(`${p.id}+Synthesize`) }
+  return { hits, pics, words, meet, bar: q('.bottom-nav').getBoundingClientRect().top, wide: document.documentElement.scrollWidth <= innerWidth, y: scrollY,
+    owns: hits.every(h => q(`[data-testid=${h.id}]`).contains(document.elementFromPoint(h.l + h.w * (h.id === 'lv-go-body' ? .3 : h.id === 'lv-go-goals' ? .7 : .5), h.t + h.h * .6))) }
 })
 const chemWeek = full.time_logs.filter(l => l.date > key(7) && /Chem/.test(l.title)), hm = (m) => `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`
 // The longest thing the front can have to say, for the least room it can have.
 const long = { ...full, life_compass: { goals: [{ id: 'chem', name: 'Organic chemistry, second semester, and all of the lab reports for it', words: 'chemistry' }] } }
 
 for (const size of WIDTHS) {
-  const [w, h] = size, places = {}
-  for (const [name, data] of Object.entries({ full, thin, laundry, empty, long })) {
+  const [w] = size
+  for (const [name, data] of Object.entries({ rich, full, thin, laundry, empty, long })) {
     const p = await start(size, data), m = await front(p), what = `${w}px, ${name}`
-    ok(`${what}: the first thing and all three blobs are on the first screen, whole`, m.y === 0 && m.first.t >= m.head - 1 && m.first.b <= Math.min(...m.hits.map(x => x.t)) + 1 && m.hits.length === 4 && m.hits.every(x => x.l >= 0 && x.r <= w && x.b <= m.bar + 1) && m.wide && !m.cut, JSON.stringify([m.first, m.bar, m.hits.map(x => [x.id, x.t, x.b])]))
-    ok(`${what}: nothing touches anything, and every tap lands on its own blob`, m.hits.every((a, i) => m.hits.every((b, j) => i >= j || Math.hypot(a.x - b.x, a.y - b.y) >= (a.w + b.w) / 2 - 1)) && m.hits.every(x => x.w >= 44 && x.h >= 44) && m.owns, JSON.stringify(m.hits.map(x => [x.id, x.x, x.y, x.w])))
-    ok(`${what}: words are 14px or more and inside their blob`, m.out.length === 0 && m.hits.every(x => x.words.length && x.words.every(y => y.size >= 14)), m.out.join(' | '))
-    ok(`${what}: no row of tabs, no list and one search button`, await p.locator('.living [role=tab], .living li').count() === 0 && await p.locator('.living button').count() <= 6)
-    places[name] = m.hits.map(x => x.x); places[name + 'R'] = m.hits.slice(0, 3).map(x => x.w)
+    ok(`${what}: Mind, Body, Goals and Synthesize are on the first screen, whole`, m.y === 0 && m.hits.length === 4 && m.hits.every(x => x.l >= 0 && x.r <= w && x.b <= m.bar + 1) && m.wide, JSON.stringify([m.bar, m.hits.map(x => [x.id, x.t, x.b])]))
+    ok(`${what}: no picture or word is on another, and every tap lands on its own`, m.meet.length === 0 && m.owns && m.hits.every(x => x.w >= 44 && x.h >= 44), m.meet.join(' | '))
+    ok(`${what}: words can be read and stay on the page`, m.words.every(x => x.size >= 12 && x.l >= 0 && x.r <= w), JSON.stringify(m.words.map(x => [x.text, x.l, x.r])))
+    ok(`${what}: no tabs, no list, and no rating out of 5`, await p.locator('.living [role=tab], .living li').count() === 0 && !/\/5|of 5|of 28/.test(await p.getByTestId('study').innerText()))
+    if (name === 'rich' || name === 'full') {
+      const mind = m.pics.filter(x => x.area === 'mind'), [top, ...rest] = mind, moods = mind.filter(x => x.kind === 'mood')
+      ok(`${what}: the mood logged most is the biggest thing on the page, by far`, top.kind === 'mood' && moods.every(x => x.n <= top.n) && m.pics.every(x => x === top || x.s <= top.s * .8) && rest.every(x => x.s <= top.s * .55 || x.s <= 40), JSON.stringify(mind.map(x => [x.id, x.n, x.s])))
+      ok(`${what}: more check-ins is never a smaller cloud`, rest.every(a => rest.every(b => a.n <= b.n || a.s >= b.s)))
+      const body = m.pics.filter(x => x.area === 'body')
+      ok(`${what}: Body has energy as a battery and the symptoms' own icons`, body.some(x => x.kind === 'energy') && body.some(x => x.id === 'fx-migraine') && await p.locator('.bl-hit.body [data-level]').count() >= 1, JSON.stringify(body.map(x => x.id)))
+      const goals = m.pics.filter(x => x.area === 'goals'), t = await p.getByTestId('lv-go-goals').innerText()
+      ok(`${what}: Goals has the goal's icon, name and time`, goals.length >= 1 && /Chemistry\s+\dh/.test(t) && goals.every(a => goals.every(b => a.n <= b.n || a.s >= b.s)), t)
+      ok(`${what}: tomorrow is drawn from the days behind it`, await p.getByTestId('guess').count() >= 2 && await p.locator('[data-testid=guess][data-kind=mood] svg.flow svg').count() >= 4)
+    }
+    if (name === 'rich') {
+      const row = p.locator('[data-testid=guess][data-kind=mood]')
+      ok(`${what}: with how the earlier guesses went`, await row.locator('.tried .hit').count() === 4 && await row.locator('.tried .miss').count() === 1)
+      await row.locator('button').click(); ok(`${what}: and a guess opens to what it says`, /I’d expect your mood to be around/.test(await row.getByTestId('study-prediction').innerText())); await row.locator('button').click()
+      const mind = await openArea(p, 'mind'); ok(`${what}: Mind has every mood and two weeks of clouds`, await mind.locator('.pic.mood').count() >= 4 && await mind.getByTestId('days-mood').locator('svg').count() === 14)
+      ok(`${what}: Body has two weeks of batteries`, await (await openArea(p, 'body')).getByTestId('days-energy').locator('svg').count() === 14)
+      const g = await openArea(p, 'goals'), sizes = await g.locator('.tile .pic-disc').evaluateAll(e => e.map(x => x.offsetWidth)); ok(`${what}: Goals has each goal, as big as its time`, sizes.length === 3 && sizes[0] > sizes[1] && sizes[1] > sizes[2], sizes.join())
+      ok(`${what}: nothing runs off the side`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      await p.context().close(); continue
+    }
     await shot(p, `${w}-${name}`)
     if (name === 'empty') {
-      ok(`${what}: it says so, with no number but how far back it looked`, (await p.getByTestId('ins-first').innerText()).trim() === 'Nothing recorded in the last 28 days.' && (await p.getByTestId('lv-map').innerText()).match(/Nothing\s+recorded/g).length === 3 && !/\d/.test(await p.getByTestId('lv-map').innerText()) && await p.locator('.bl-neck').count() === 0, await p.getByTestId('study').innerText())
+      ok(`${what}: it says so, with no number but how far back it looked`, (await p.getByTestId('ins-first').innerText()).trim() === 'Nothing recorded in the last 28 days.' && (await p.getByTestId('lv-map').innerText()).match(/Nothing\s+recorded/g).length === 3 && !/\d/.test(await p.getByTestId('lv-map').innerText()) && await p.locator('.pic').count() === 0, await p.getByTestId('study').innerText())
       const b = await openArea(p, 'body'); ok(`${what}: Body says there is nothing, and its views are still there`, (await b.getByTestId('ins-none').innerText()) === 'Nothing recorded for Body in the last 28 days.' && await b.getByTestId('ins-item').count() === 0)
-      const l = await openArea(p, 'synth'); ok(`${what}: Synthesize says there are no links, in one line`, (await l.getByTestId('ins-none').innerText()) === 'Nothing recorded links Body, Mind and Goals yet.' && await l.getByTestId('bl-thread').count() === 0)
+      const l = await openArea(p, 'synth'); ok(`${what}: Synthesize says there are no links, in one line`, (await l.getByTestId('ins-none').innerText()) === 'Nothing recorded links Body, Mind and Goals yet.' && await l.getByTestId('pattern-pic').count() === 0)
     }
-    // What a blob says is worth nothing without the time it is about.
-    if (name !== 'empty') { const says = await p.locator('.bl-hit span').evaluateAll(e => e.map(x => [...x.children].map(i => i.textContent).join(' '))); ok(`${what}: each number in a blob says over what time`, says.every(t => !/\d/.test(t) || /this week$|in (28|60) days$|of (7|28) days$/.test(t)), says.join(' | ')) }
     if (name === 'empty') {
       // Nothing recorded: every word on the front and the four pages, with More open, is one of these.
-      const plain = /^(Insights|Back to|Body|Mind|Goals|Synthesize|Nothing|recorded|More|Show less|Nothing recorded in the last 28 days\.|Nothing recorded for (Body|Mind|Goals) in the last 28 days\.|Nothing recorded links Body, Mind and Goals yet\.|No goal progress recorded this week)$/, extra = []
+      const plain = /^(Insights|Back to|Body|Mind|Goals|Synthesize|Nothing|recorded|Nothing recorded|More|Show less|Nothing recorded in the last 28 days\.|Nothing recorded for (Body|Mind|Goals) in the last 28 days\.|Nothing recorded links Body, Mind and Goals yet\.|No goal progress recorded this week|Tomorrow|There aren’t enough days recorded to guess from yet\.)$/, extra = []
       for (const a of ['front', 'body', 'mind', 'goals', 'synth']) { if (a === 'front') await toFront(p); else { await openArea(p, a); await openMore(p) }
         extra.push(...await p.getByTestId('study').evaluate(r => { const c = r.cloneNode(true); c.querySelectorAll('[data-testid=ins-parts]').forEach(e => e.remove()); const w = document.createTreeWalker(c, 4), out = []; while (w.nextNode()) if (w.currentNode.textContent.trim()) out.push(w.currentNode.textContent.trim()); return out })) }
       ok(`${what}: no example sentence or number anywhere in it`, extra.length > 20 && extra.every(t => plain.test(t)), extra.filter(t => !plain.test(t)).join(' | '))
@@ -107,7 +137,7 @@ for (const size of WIDTHS) {
     }
     if (name === 'thin') {
       const t = await p.getByTestId('study').innerText()
-      ok(`${what}: only what was recorded: two moods, and one done chore is not goal progress, nothing for Body`, /Your mood has been between okay and good this week\.\s+From 2 days you rated it\./.test(t) && /Mood (between\s+)?okay\s+(and|to)\s+good/.test(t.replace(/\s+/g, ' ')) && !/of 5|\/5/.test(t) && /No (goal )?progress\s+logged\s+this week/.test(t) && !/done|plants/i.test(t) && /Body\s+Nothing\s+recorded/.test(t) && (await p.locator('.bl-blob').evaluateAll(e => e.map(x => x.dataset.days))).join() === '0,2,1', t)
+      ok(`${what}: only what was recorded: two moods, and one done chore is not goal progress, nothing for Body`, m.pics.map(x => x.id).sort().join() === 'mood:3,mood:4' && /No progress logged this week/.test(t) && !/done|plants/i.test(t) && /Body\s+Nothing\s+recorded/.test(t) && (await p.locator('.bl-hit').evaluateAll(e => e.map(x => x.dataset.days))).join() === '2,0,1', t)
       const l = await openArea(p, 'synth'); ok(`${what}: and no link is claimed`, await l.getByTestId('ins-none').count() === 1)
     }
     if (name === 'laundry') {
@@ -115,22 +145,22 @@ for (const size of WIDTHS) {
       ok(`${what}: laundry is nowhere on the front or under Goals, and it says there was no progress`, !/laundry|15h/i.test(t) && /No (goal )?progress\s+logged\s+this week/.test(t) && (await g.getByTestId('ins-none').innerText()) === 'No goal progress recorded this week' && !/laundry|done|finished/i.test(await g.locator('.bl-list').innerText()), t)
     }
     if (name === 'full') {
-      ok(`${what}: what leads is something recorded, not the pattern still being checked`, new RegExp(`^(You recorded .* toward Chemistry\\.|Your mood has been )\\s`).test((await p.getByTestId('ins-first').innerText()).trim()), await p.getByTestId('ins-first').innerText())
-      ok(`${what}: Body and Mind are joined to the middle by it, and Goals isn’t`, await p.locator('.bl-neck.body, .bl-neck.mind').count() === 2 && await p.locator('.bl-neck.goals').count() === 0)
-      for (const [id, wants] of [['body', [/Migraine usually starts in the morning\. The last one was 2 days ago\./, /Your energy has been .*(usual|this week)/]], ['mind', [/Your mood has been about the same as usual this week\./]], ['goals', [new RegExp(`You recorded ${hm(chemWeek.reduce((a, l) => a + l.mins, 0))} toward Chemistry\\.\\s+That was Chemistry problem set, on ${chemWeek.length} days this week\\.`)]]]) {
+      ok(`${what}: nothing is said in words on top that the pictures already show, and no pattern still being checked`, await p.getByTestId('ins-first').count() === 0 && !/tends to/.test(await p.getByTestId('study').innerText()))
+      for (const [id, wants] of [['body', [/Migraine starts\s+in the mornings/, /Energy (about|higher|lower)/]], ['mind', [/Mood about the\s+same as usual/]], ['goals', [new RegExp(`${hm(chemWeek.reduce((a, l) => a + l.mins, 0))} toward Chemistry this week`)]]]) {
         const a = await openArea(p, id), t = await a.innerText(), rows = await a.locator('.lv-say').evaluateAll(b => b.map(x => x.getBoundingClientRect().height))
-        ok(`${what}: ${id} opens to sentences, with no rating out of 5 and no row of anything`, rows.length === (id === 'goals' ? 1 : 3) && !/still seeing|early evidence|laundry/i.test(t) && rows.every(x => x >= 24) && !/of 5\b|\/5|of 28/.test(t) && await a.locator('.lv-row, li').count() === 0 && wants.every(r => r.test(t)), t)
+        ok(`${what}: ${id} opens to pictures with a few words each`, rows.length >= 1 && rows.length === await a.locator('.tile-art svg').evaluateAll(e => new Set(e.map(x => x.closest('.tile'))).size) && !/still seeing|early evidence|laundry/i.test(t) && rows.every(x => x >= 44) && !/of 5\b|\/5/.test(t) && wants.every(r => r.test(t)), t)
         ok(`${what}: and starts at the top with its name in focus`, await p.evaluate(() => scrollY === 0 && document.activeElement.tagName === 'H1') && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+        const first = a.locator('.lv-say').first(); await first.click(); ok(`${what}: and one opens to what was recorded`, /\.\s*/.test(await a.locator('.lv-finding-in').innerText()) && await a.getByTestId('ins-all').count() === 1); await first.click()
         await shot(p, `${w}-${name}-${id}`)
         await openMore(p); const all = await a.innerText(); ok(`${what}: nothing still being checked is under More either`, !/still seeing|early evidence/i.test(all), all); const views = await a.getByTestId('ins-parts').locator('button').count()
-        ok(`${what}: More adds the rest and at most five views`, await a.locator('.bl-list .lv-say').count() >= (id === 'goals' ? 1 : 3) && views >= 2 && views <= 5, String(views))
+        ok(`${what}: More adds the rest and at most five views`, await a.locator('.bl-list .lv-say').count() >= rows.length && views >= 2 && views <= 5, String(views))
         if (id === 'mind') ok(`${what}: and Bloom’s own time open isn’t passed off as the app used most`, !/most used app/.test(all), all)
-        if (id === 'body') ok(`${what}: with exercise beside her usual week`, /exercise (as|than) usual this week\./.test(all), all)
+        if (id === 'body') ok(`${what}: with exercise beside her usual week`, /exercise (as|than) usual/i.test(all), all)
         await shot(p, `${w}-${name}-${id}-more`)
       }
       const l = await openArea(p, 'synth')
-      ok(`${what}: Synthesize has the link, drawn once and dashed until it is checked`, /Your mood tends to be better on days you log exercise\./.test(await l.innerText()) && await l.locator('.bl-thread.early[data-k="body,mind"]').count() === 1 && await l.locator('.bl-list .lv-say').count() <= 3, await l.innerText())
-      ok(`${what}: and it says it is still being checked`, /I’m still seeing whether (this holds|these hold) up\./.test(await l.innerText()))
+      ok(`${what}: Synthesize has the link, drawn, and dashed until it is checked`, /Your mood tends to be better on days you log exercise\./.test(await l.innerText()) && await l.getByTestId('pattern-pic').first().locator('svg.early').count() === 1 && await l.locator('.bl-list .lv-say').count() <= 4, await l.innerText())
+      ok(`${what}: and it shows how far along it is`, /Noticed\s+Trying it on new days\s+Held up/.test(await l.innerText()) && await l.locator('[data-stage="2"]').count() === 0, await l.innerText())
       await l.locator('.lv-say').first().click(); ok(`${what}: with its dates and how many of those days it is from`, /I’m still seeing whether this holds up\. Nov \d+ to Dec \d+: \d+ of \d+ days could be compared, \d+ with it and \d+ without\./.test(await l.innerText()), await l.innerText())
       await shot(p, `${w}-${name}-synth`)
       ok(`${what}: and it opens to its days`, await l.getByTestId('portrait-evidence').isVisible() && /When it didn’t fit/i.test(await l.innerText()))
@@ -140,34 +170,29 @@ for (const size of WIDTHS) {
       await row.click(); await p.getByTestId('lv-part-screen').waitFor(); await p.waitForTimeout(200)
       const top = await p.evaluate(() => scrollY); await p.getByTestId('ins-back').click(); await p.waitForTimeout(200)
       ok(`${what}: a view opens at its top, and Back returns to the same place in Mind`, top === 0 && Math.abs(await p.evaluate(() => scrollY) - y) <= 2 && await row.isVisible(), `${y} ${top} ${await p.evaluate(() => scrollY)}`)
-      await toFront(p); await p.getByTestId('ins-first').click(); ok(`${what}: the first thing opens the blob it is from`, await p.locator('[data-testid=ins-goals], [data-testid=ins-mind]').count() === 1)
-      await shot(p, `${w}-${name}-first`)
     }
     if (name === 'long') { const g = await p.getByTestId('lv-go-goals').innerText(); ok(`${what}: Goals still names the goal and how much, never only that there was progress`, /Organic/.test(g) && /\dh/.test(g) && !/^Progress/m.test(g), g)
       await openArea(p, 'body'); await p.getByTestId('ins-back').click() }
     await p.context().close()
   }
-  ok(`${w}px: the blobs keep their places, and an empty one is smaller than a little, which is smaller than a lot`, places.full.every((x, i) => Math.abs(x - places.empty[i]) <= 14) && places.emptyR.every((r, i) => r < places.fullR[i]) && places.thinR[1] < places.fullR[1] && places.thinR[1] > places.thinR[0], JSON.stringify(places))
 }
 // Something you planned once and kept is named, and so is a goal with something in it.
 {
   const p = await start([390, 844], { ...thin, commitments: [{ id: 'g1', text: 'Grant application', date: key(2), done: true, cat: 'deadline', durationMins: 0 }], log: [{ id: 'k1', date: key(2), label: 'Grant application', storageKey: 'g1', ts: iso(2, 12) }] })
-  await shot(p, '390-kept'); ok('and its name is in the blob', /Goals\s+Finished\s+Grant\s+application/.test(await p.getByTestId('lv-go-goals').innerText()), await p.getByTestId('lv-go-goals').innerText())
-  const g = await openArea(p, 'goals'), t = await g.innerText()
+  await shot(p, '390-kept'); ok('and its name is in the blob', /Goals\s+Grant\s+applic/.test(await p.getByTestId('lv-go-goals').innerText()), await p.getByTestId('lv-go-goals').innerText())
+  const g = await openArea(p, 'goals'); await g.locator('.lv-say').first().click(); const t = await g.innerText()
   ok('a finished commitment is named in Goals, with its day', /You finished “Grant application”\.\s+On Fri, Dec 18\./.test(t), t); await p.context().close()
 }
-// The shapes keep still.
+// Motion, the keyboard, and what is read out.
 {
-  const edge = (p) => p.locator('.bl-blob.mind .skin').getAttribute('d')
-  const a = await start([390, 844], full), one = await edge(a); await a.waitForTimeout(700); ok('the edges keep still', one === await edge(a)); await a.context().close()
-  const b = await start([390, 844], full, { reducedMotion: 'reduce' }), two = await edge(b); await b.waitForTimeout(700)
-  ok('with motion turned down nothing on the page moves', two === await edge(b) && await b.getByTestId('study').evaluate(e => e.getAnimations({ subtree: true }).length === 0))
+  const b = await start([390, 844], full, { reducedMotion: 'reduce' })
+  ok('with motion turned down nothing on the page moves', await b.getByTestId('study').evaluate(e => e.getAnimations({ subtree: true }).length === 0))
   // By keyboard.
-  await b.getByTestId('lv-go-body').focus(); await b.keyboard.press('Tab'); await b.keyboard.press('Tab')
+  await b.getByTestId('lv-go-body').focus(); await b.keyboard.press('Tab')
   ok('Tab goes from blob to blob, with an outline', await b.evaluate(() => document.activeElement.dataset.testid === 'lv-go-goals' && getComputedStyle(document.activeElement).outlineStyle !== 'none'))
   await b.keyboard.press('Enter'); await b.waitForTimeout(200); ok('and Enter opens it', await b.getByTestId('ins-goals').isVisible())
   // The words a screen reader gets.
-  await toFront(b); ok('each blob is read out with what it says', /^Body\. Migraine starts in the mornings\.$/.test(await b.getByTestId('lv-go-body').getAttribute('aria-label')), await b.getByTestId('lv-go-body').getAttribute('aria-label'))
+  await toFront(b); ok('each blob is read out with what it says', /^Body\. \w+, Migraine\.$/.test(await b.getByTestId('lv-go-body').getAttribute('aria-label')), await b.getByTestId('lv-go-body').getAttribute('aria-label'))
   for (const v of ['body', 'sleep', 'recent', 'state', 'screen', 'music', 'study', 'goals', 'time', 'skills', 'places', 'records']) { const view = await openView(b, v); ok(`${v} is behind its blob`, (await view.locator('.lv-part-in').innerText()).trim().length > 0 || v === 'music') }
   await b.context().close()
 }
