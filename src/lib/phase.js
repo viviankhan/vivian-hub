@@ -167,9 +167,9 @@ export function scoreDay(f) {
     if (f.seen !== null && f.tasksDone <= usual * 0.35) { add(down, 1, `Finished ${f.tasksDone} thing${f.tasksDone === 1 ? '' : 's'} (you usually finish about ${Math.round(usual)})`); hasData = true }
   }
   if (Number.isFinite(f.scheduled) && f.scheduled >= 3 && Number.isFinite(f.missed) && f.missed / f.scheduled >= 0.5) {
-    add(down, 1, `Missed ${f.missed} of ${f.scheduled} planned things`); hasData = true
+    add(down, 1, `Didn’t get to ${f.missed} of ${f.scheduled} planned things`); hasData = true
   }
-  if ((f.missedStudy || []).length) { add(down, 1, `Skipped ${f.missedStudy.slice(0, 2).join(', ')}`); hasData = true }
+  if ((f.missedStudy || []).length) { add(down, 1, `Didn’t get to ${f.missedStudy.slice(0, 2).join(', ')}`); hasData = true }
   if (f.seen === false) { add(down, 1, 'Didn’t open Bloom all day'); hasData = true }
   if (f.seen === true) hasData = true
 

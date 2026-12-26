@@ -5,6 +5,7 @@
 // records it as one time. Made for doing, half awake: one tap ticks, the list
 // never moves under your finger, and it asks and says nothing extra. Editing
 // lives on Today. The arithmetic is lib/stepTimer.js.
+import { DoneMark } from './TaskCheck.jsx'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import './focusSteps.css'
 import { NestedStepMenu, StepScope, useOutside } from './NestedStepControls.jsx'
@@ -290,7 +291,7 @@ export default function FocusSteps({ title, steps = [], subSteps = {}, runs = []
       <span className="fs-side">{done ? (completedTimes[key] > 0 ? fmtLeft(completedTimes[key]) : '') : cur ? 'Now' : ''}</span>
       {menu}
       <button type="button" className="fs-check" role="checkbox" aria-checked={done} aria-label={text} data-testid={key.includes('/') ? 'focus-substep-check' : 'focus-step-check'} onClick={() => done ? reopen(key) : tick(key)}>
-        <span aria-hidden="true" data-circle>{done ? '✓' : ''}</span>
+        <span aria-hidden="true" data-circle>{done ? <DoneMark /> : ''}</span>
       </button>
     </div>
   )

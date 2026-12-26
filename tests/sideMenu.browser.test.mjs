@@ -126,8 +126,9 @@ for (const [width, height] of [[320, 568], [402, 874]]) {
   for (let i = 1; i <= 8; i++) { await touch('touchMove', width * .4 + i * width * .06, ty); await page.waitForTimeout(16) }
   await touch('touchEnd'); await page.waitForTimeout(450)
   ok('nor does a task that is held and dragged sideways', await shut(), await left())
-  await page.evaluate(() => localStorage.setItem('vivian_last_tab', 'wellness')); await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1200)
-  await page.getByRole('group', { name:'Wellness view' }).or(page.getByRole('tablist', { name:'Wellness view' })).getByText('Journal').first().click(); await page.waitForTimeout(500)
+  await page.evaluate(() => { localStorage.setItem('vivian_last_tab', 'wellness') }); await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1200)
+  await page.getByRole('group', { name:'Wellness view' }).or(page.getByRole('tablist', { name:'Wellness view' })).getByText('Past days').first().click(); await page.waitForTimeout(500)
+  await page.getByTestId('wl-to-insights').click(); await page.waitForTimeout(900)
   const chart = page.locator('.mc-svg').first()
   ok('the mood chart is there to try', await chart.count() === 1)
   if (await chart.count()) {

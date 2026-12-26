@@ -34,15 +34,15 @@ export default function LifeCards({ from, to, phrase }) {
           <div key={m.id} style={{ padding: '6px 0' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
               <b><InlineIcon id="capsule" /> {m.title}</b>
-              <span style={{ color: m.taken + m.unavailable.length < m.due ? '#B45309' : '#2F6B4F', fontWeight: 600 }}>{m.known ? `${m.taken}/${m.due}` : m.taken} taken</span>
+              <span style={{ color: 'var(--text)', fontWeight: 600 }}>{m.known ? `${m.taken}/${m.due}` : m.taken} taken</span>
             </div>
             <div style={{ height: 6, borderRadius: 3, background: 'var(--border)', marginTop: 5, display: 'flex', overflow: 'hidden' }}>
-              <div style={{ width: `${(m.taken / Math.max(1, m.due)) * 100}%`, background: '#2F6B4F' }} />
-              <div style={{ width: `${(m.skipped.length / Math.max(1, m.due)) * 100}%`, background: '#D97706' }} />
+              <div style={{ width: `${(m.taken / Math.max(1, m.due)) * 100}%`, background: 'var(--teal)' }} />
+              <div style={{ width: `${(m.skipped.length / Math.max(1, m.due)) * 100}%`, background: 'color-mix(in srgb, var(--teal) 35%, white)' }} />
             </div>
             {m.skipped.map(s => (
               <div key={s.date} style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 4, lineHeight: 1.45 }}>
-                Skipped {shortDay(s.date)}{s.mood ? ` · mood ${moodMeta(s.mood).label}` : ''}{s.text ? ` — “${s.text}”` : ''}
+                Didn’t get to it {shortDay(s.date)}{s.mood ? ` · mood ${moodMeta(s.mood).label}` : ''}{s.text ? ` — “${s.text}”` : ''}
               </div>
             ))}
             {m.unavailable.map(s => (

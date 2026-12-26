@@ -1,18 +1,17 @@
-// An expired scheduled task that is still unchecked counts as missed. Keep
-// this schedule-based inference distinct from the person's explicit mark.
+// What is known about a task whose time is over:
+//   'done' ticked   'auto' ticked by the clock   'marked' you didn't get to it
+//   'unchecked' an empty circle: you forgot, or weren't on Bloom. It is never
+//               counted as not done (lib/notDone.js).
 export function taskOutcome(t, now = Date.now()) {
   if (!t || t.block || t.openTimer || t.canceled || t.cancelled || t.deferred || t.cut || t.removed ||
       t.endKnown === false || !Number.isFinite(t.startMs) || !Number.isFinite(t.endMs) ||
       t.endMs <= t.startMs || t.endMs > now) return null
   // Explicit completion supersedes an older miss note if note cleanup is late.
   if (t.explicitCompletion === true) return 'done'
+  if (t.notDone === true) return 'marked'
   // A dose with no answer is unknown, never missed (lib/doseRecords.js).
   if (t.dose) return null
   if (t.pausedFocus) return null
-  // You said it didn't happen, which isn't a miss: a one-off is left out, and
-  // a repeating one counts only as not checked off.
-  if (t.notDone === true && t.didntHappen === true) return t.kind === 'commitment' ? null : 'unchecked'
-  if (t.notDone === true) return 'marked'
   // A current template doesn't prove its window existed before creation.
   if (Number.isFinite(t.createdMs) && t.createdMs >= t.endMs) return null
   if (t.done === true) return t.hasRecord && !t.assumed ? 'done' : 'auto'
@@ -42,16 +41,16 @@ export function recordedTaskPatterns(days, { now = Date.now(), minMisses = 3 } =
   for (const row of byId.values()) {
     const markedMissedDates = [], uncheckedDates = [], doneDates = [], autoDates = [], unknownDates = []
     for (const [date, outcomes] of row.days) {
-      // Contradictory duplicate data is not a missed or completed occurrence.
+      // Contradictory duplicate data is neither.
       const missed = outcomes.has('marked') || outcomes.has('unchecked')
       const checked = outcomes.has('done') || outcomes.has('auto')
       const type = missed && checked ? 'ambiguous' : missed ? (outcomes.has('marked') ? 'marked' : 'unchecked') : (outcomes.has('done') ? 'done' : 'auto')
       totals[type]++
       const target = { marked:markedMissedDates, unchecked:uncheckedDates, done:doneDates, auto:autoDates, ambiguous:unknownDates }[type]
       target.push(date)
-      if (row.kind === 'commitment' && (type === 'marked' || type === 'unchecked')) oneOffMisses.push({ id:row.id, title:row.title, date, type })
+      if (row.kind === 'commitment' && type === 'marked') oneOffMisses.push({ id:row.id, title:row.title, date, type })
     }
-    const missedDates = [...markedMissedDates, ...uncheckedDates].sort()
+    const missedDates = markedMissedDates.sort()
     const eligible = missedDates.length + doneDates.length + autoDates.length
     if (row.kind === 'recurring' && missedDates.length >= minMisses) {
       patterns.push({ id:row.id, title:row.title, missedDates, markedMissedDates, uncheckedDates, doneDates, autoDates, unknownDates, eligible })

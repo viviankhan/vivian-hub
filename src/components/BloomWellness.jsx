@@ -6,14 +6,11 @@
 // take in rather than one long scroll:
 //   • Today        check in (a new moment each time), read today back, and see
 //                  which conditions are running right now;
-//   • Journal      six weeks of clouds laid out as a calendar, the mood and
-//                  energy chart over the chosen timeframe, the patterns Bloom
-//                  has noticed, and the rule for when you go quiet;
-//   • Conditions   the status-effect tiles you flip on and off, and how long
-//                  each one held you over the chosen timeframe.
-// Nothing on the tab is a running total: the chart and the ledger read the
-// same timeframe the Insights tab does (the past 7 days unless you set
-// another — see lib/timeframe.js), and the scene counts this week's check-ins.
+//   • Past days    six weeks of clouds laid out as a calendar, and the rule for
+//                  when you go quiet;
+//   • Conditions   the status-effect tiles you flip on and off.
+// The mood chart, how long each condition lasted and what goes with what are in
+// Insights, and only there. The scene counts this week's check-ins.
 // The game/analysis logic is all in lib/wellness.js; this file only lays it out
 // and persists through the callbacks App.jsx hands it.
 // ─────────────────────────────────────────────────────────────
@@ -25,9 +22,7 @@ import ColorPickRow from './ColorPickRow.jsx'
 import { EffectIcon } from './IconPicker.jsx'
 import IconSearchSheet from './IconSearchSheet.jsx'
 import Segmented, { useRememberedView } from './Segmented.jsx'
-import { useTimeframe, TimeframePicker } from './Timeframe.jsx'
 import { shiftKey } from '../lib/timeframe.js'
-import MoodChart from './MoodChart.jsx'
 import { MomentSheet } from './DayRail.jsx'
 import { PhotoStrip, PhotoAttacher } from './PhotoAttach.jsx'
 import TimeField from './TimeField.jsx'
@@ -43,7 +38,7 @@ import {
   DEFAULT_EFFECTS, POSITIVE_EFFECTS, makeEffect, EFFECT_COLORS,
   activeEpisode, isActive, toggleEpisode, endEpisode, patchEpisode, episodeMinutes, fmtDuration,
   INTENSITY_MAX, intensityColor, conditionIntensityColor,
-  buildDailyRecords, computeInsights, moodSeriesBetween, effectTotalsBetween, calendarWeeks, shareText,
+  calendarWeeks, shareText,
 } from '../lib/wellness.js'
 
 // The theme's deep surface colour, read live from the variable the theme sets,
@@ -54,7 +49,7 @@ function themeDeep() {
 
 const VIEWS = [
   { id: 'today',      label: 'Today',      glyph: 'sun' },
-  { id: 'journal',    label: 'Journal',    glyph: 'calendar' },
+  { id: 'journal',    label: 'Past days',  glyph: 'calendar' },
   { id: 'conditions', label: 'Conditions', glyph: 'pulse' },
 ]
 
@@ -522,7 +517,6 @@ export default function BloomWellness({
   const today = dayKey()
   const [view, setView] = useRememberedView('bloom_wellness_view', 'today', VIEWS.map(v => v.id))
   usePagePlace({ view })
-  const tf = useTimeframe()
 
   // Live "now" tick so active-effect timers (and the day cloud's proportions)
   // stay current while the tab is open.
@@ -617,17 +611,8 @@ export default function BloomWellness({
     return new Set((checkins || []).filter(c => c.date >= from && c.date <= today).map(c => c.date)).size
   }, [checkins, today])
 
-  // ── Journal derived ──────────────────────────────────────────
+  // ── Past days ──────────────────────────────────────────
   const [weeks, setWeeks] = useState(6)
-  const series = useMemo(() => moodSeriesBetween(checkins, tf.from, tf.to), [checkins, tf.from, tf.to])
-  const { insights } = useMemo(
-    () => computeInsights({ records: buildDailyRecords({ checkins, episodes, log, effects: effectList, windowDays: 60 }), effects: effectList }),
-    [checkins, episodes, log, effectList],
-  )
-  const totals = useMemo(() => effectTotalsBetween(episodes, tf.from, tf.to), [episodes, tf.from, tf.to])
-  const ledger = effectList.filter(f => totals.get(f.id)).map(f => ({ fx: f, ...totals.get(f.id) })).sort((a, b) => b.mins - a.mins)
-  const ledgerMax = ledger.reduce((m, r) => Math.max(m, r.mins), 1)
-
   const story = editing
     ? 'A quiet moment for yourself. How are you, really?'
     : streak >= 3
@@ -785,7 +770,7 @@ export default function BloomWellness({
         </>
       )}
 
-      {/* ── Journal ── */}
+      {/* ── Past days ── */}
       {view === 'journal' && (
         <>
           <section className="wl-card">
@@ -798,40 +783,9 @@ export default function BloomWellness({
             <div className="wl-cal-grad"><MoodGradient /></div>
           </section>
 
-          <section className="wl-card">
-            <div className="wl-card-head">
-              <h3 className="serif">Mood &amp; energy</h3>
-            </div>
-            <TimeframePicker compact />
-            <MoodChart series={series} height={150} label={tf.phrase}
-              emptyText={(checkins || []).length ? `No check-ins ${tf.phrase}.` : undefined} />
-          </section>
-
-          <section className="wl-card">
-            <div className="wl-card-head">
-              <h3 className="serif">Patterns</h3>
-              <span className="wl-card-meta">
-                past 60 days
-                {onOpenInsights && <> · <button type="button" className="wl-link sm" onClick={onOpenInsights}>More in Insights ›</button></>}
-              </span>
-            </div>
-            {insights.length === 0 ? (
-              <p className="wl-empty">
-                Keep checking in and logging conditions for a couple of weeks — once there's
-                enough history, Bloom starts surfacing how your mood, energy, conditions and
-                finished tasks relate to one another.
-              </p>
-            ) : (
-              <div className="wl-insights">
-                {insights.slice(0, 4).map(ins => (
-                  <div key={ins.id} className={`wl-insight ${ins.good ? 'good' : ins.strength < 0 ? 'watch' : ''}`}>
-                    <span className="wl-insight-dot" />
-                    <span className="wl-insight-text">{ins.text}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
+          {onOpenInsights && <button type="button" className="wl-hint" data-testid="wl-to-insights" onClick={onOpenInsights}>
+            <Glyph id="pulse" size={14} /> Mood chart, conditions and what goes together · <b>Insights ›</b>
+          </button>}
 
           <QuietRule rule={rules} onChange={persistRules} />
         </>
@@ -866,30 +820,6 @@ export default function BloomWellness({
               ))}
             </div>
           </section>
-
-          {/* The "how long have I felt this" ledger, over the chosen timeframe. */}
-          {(episodes || []).length > 0 && (
-            <section className="wl-card">
-              <div className="wl-card-head">
-                <h3 className="serif">Time by condition</h3>
-              </div>
-              <TimeframePicker compact />
-              {ledger.length === 0 && <p className="wl-empty">Nothing ran {tf.phrase}.</p>}
-              <div className="wl-ledger">
-                {ledger.map(r => (
-                  <div key={r.fx.id} className="wl-ledger-row">
-                    <div className="wl-ledger-top">
-                      <span className="wl-ledger-ico" style={{ background: r.fx.color, color: iconColorOn(r.fx.color) }}><EffectIcon icon={r.fx.icon} size={13} /></span>
-                      <span className="wl-ledger-name">{r.fx.name}</span>
-                      <span className="wl-ledger-count">{r.count}×</span>
-                      <span className="wl-ledger-val">{fmtDuration(r.mins)}</span>
-                    </div>
-                    <div className="in-bar" aria-hidden="true"><div className="in-bar-fill" style={{ width: `${Math.max(2, (r.mins / ledgerMax) * 100)}%`, background: r.fx.color }} /></div>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
         </>
       )}
 

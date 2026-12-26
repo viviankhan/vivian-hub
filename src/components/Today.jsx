@@ -17,7 +17,7 @@ import { publishInsightExclusions } from '../lib/insightSchedule.js'
 import { useInboxTasks, inboxActions, publishTakenOff, takenOffEntry, takenOffCopyId } from '../lib/inboxTasks.js'
 import { iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
 import { isPhotoIcon, photoOfDay } from '../lib/photoFace.js'
-import { bloomBurst } from '../lib/bloom.js'
+import TaskCheck, { DoneMark } from './TaskCheck.jsx'
 import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
 import { elsewhereDuring } from '../lib/placeLog.js'
@@ -78,7 +78,7 @@ import { useLifelogVersion } from './DayNote.jsx'
 import { isMedSync, setDayNote, snapshot as lifelogSnapshot } from '../lib/lifelog.js'
 import { noteKey } from '../lib/lifelogPure.js'
 import { doseAnswer } from '../lib/doseRecords.js'
-import { notDoneState, notDoneLabel, saidDidntHappen } from '../lib/notDone.js'
+import { notDoneState, notDoneLabel, saidNotDone, NOT_DONE_LABEL } from '../lib/notDone.js'
 import { saveTaskToSaved } from '../lib/savedTasks.js'
 import { visibleBlockParts, BLOCK_PARTS_UI_ENABLED, partOccId, parsePartOccId, layoutParts, partFromTask, editBlockParts, addPartTo, movePartIn, setPartMins, loadBlockParts, blockPartsSnapshot, BLOCK_PARTS_EVENT } from '../lib/blockParts.js'
 import BlockPartsSheet from './BlockPartsSheet.jsx'
@@ -478,21 +478,12 @@ function BandActionsHost() {
 // own — EXCEPT for an event that only became a block because something is
 // scheduled inside it: that's still an event you do, so it keeps its own
 // checkbox (`onToggle` / `checked`).
-function BandCheck({ checked, color, onToggle }) {
-  const title = checked ? 'Mark not done' : 'Mark done'
-  return (
-    <button type="button" title={title} aria-label={title} aria-pressed={checked}
-      onClick={e=>{ e.stopPropagation(); if (!checked) bloomBurst(e.currentTarget); onToggle() }}
-      style={{ ...hitBox(28), cursor:'pointer' }}>
-      <span style={dot(28, { border:`2px solid ${color}`, background:checked?color:'rgba(255,255,255,.72)' })}>
-        {checked && <span style={{ color:iconColorOn(color), fontSize:14, fontWeight:700 }}>✓</span>}
-      </span>
-    </button>
-  )
+function BandCheck({ checked, missed = false, color, onToggle, onMissed = null }) {
+  return <TaskCheck testId="band-check" done={checked} missed={missed} color={color} size={28} onDone={onToggle} onMissed={onMissed} />
 }
 // A block is a big area with words on it: its mood tint is gentler than a pill's.
 const BAND_VEIL = 0.5
-function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = false, menu = [], look = null, layers = null, nowAt = null, sleepRecord = null, sleepPlanned = true }) {
+function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = false, missed = false, onMissed = null, menu = [], look = null, layers = null, nowAt = null, sleepRecord = null, sleepPlanned = true }) {
   // A block is often drawn in several pieces (one per task inside it). Drips
   // hang only off its real bottom edge, never off each piece.
   const bandShape = look?.shape === 'drippy' ? (seg.roundBottom ? 'drippy' : null) : (look?.shape || null)
@@ -526,7 +517,7 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
             <span style={{ fontSize:11, color:'var(--muted)', flexShrink:1, minWidth:0, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{done?'done · ':''}{planned}{rangeLabel(seg.start, seg.end)}{seg.count>0?` · ${seg.count} inside`:''}</span>
             <span style={{ marginLeft:'auto', flexShrink:0, display:'flex', alignItems:'center', gap:14 }}>
               {seg.label && <BandMore name={seg.label} menu={menu} />}
-              {onToggle && <BandCheck checked={checked} color={seg.color} onToggle={onToggle} />}
+              {onToggle && <BandCheck checked={checked} missed={missed} color={seg.color} onToggle={onToggle} onMissed={onMissed} />}
               <BandChevron collapsed onClick={onCollapse} />
             </span>
           </div>
@@ -571,7 +562,7 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
             )}
             <span style={{ marginLeft:'auto', marginRight:nestRight(seg.outer), flexShrink:0, display:'flex', alignItems:'center', gap:14 }}>
               {seg.label && <BandMore name={seg.label} menu={menu} />}
-              {onToggle && seg.label && <BandCheck checked={checked} color={seg.color} onToggle={onToggle} />}
+              {onToggle && seg.label && <BandCheck checked={checked} missed={missed} color={seg.color} onToggle={onToggle} onMissed={onMissed} />}
               {onCollapse && <BandChevron collapsed={false} onClick={onCollapse} />}
             </span>
           </div>
@@ -874,7 +865,7 @@ function TaskName({ style, children }) {
 // Unscheduled ("anytime") tasks — a day but no set time. Rendered as a compact
 // standalone list rather than on the timeline spine, since they have no place
 // on the clock. Sits at the top of the day on mobile and beside it on desktop.
-function AnytimeCard({ dateKey, componentTargets = null, chooseComponent = null, tasks, categories, isDoneOf, onToggle, onOpen, onTomorrow = null, spotlight = null }) {
+function AnytimeCard({ dateKey, componentTargets = null, chooseComponent = null, tasks, categories, isDoneOf, isMissed = null, onMissed = null, onToggle, onOpen, onTomorrow = null, spotlight = null }) {
   if (!tasks.length) return null
   return (
     <div style={{ background:'linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.72))', border:'1px solid var(--border)', borderRadius:14, padding:'12px 14px', marginBottom:16 }}>
@@ -902,15 +893,14 @@ function AnytimeCard({ dateKey, componentTargets = null, chooseComponent = null,
                   : <span style={{ color:iconColorOn(color), fontWeight:700, fontSize:15 }}>{(title || '?').charAt(0).toUpperCase()}</span>}
               </div>
               <TaskName style={{ fontSize:14, fontWeight:600, color:isDone?'var(--muted)':'var(--text)', textDecoration:isDone?'line-through':'none', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{title}</TaskName>
+              {isMissed?.(task) && <span data-testid="not-done-chip" className="not-done-chip" style={{ flexShrink:0 }}>{NOT_DONE_LABEL}</span>}
               {choose && <button type="button" className="component-pulse component-hit" aria-label={`Add ${title}`} onClick={e=>{ e.stopPropagation(); chooseComponent(task.id) }} />}
-              {!isDone && onTomorrow && task.isCommitment && (
+              {!isDone && !isMissed?.(task) && onTomorrow && task.isCommitment && (
                 <button type="button" data-testid="anytime-tomorrow" aria-label={`Move ${title} to tomorrow`} onClick={e=>{ e.stopPropagation(); onTomorrow(task) }}
                   style={{ fontSize:11, fontWeight:700, padding:'5px 9px', minHeight:28, borderRadius:999, border:'1px solid var(--border)', background:'white', color:'var(--muted)', cursor:'pointer', flexShrink:0 }}>Tomorrow</button>
               )}
-              <div onClick={e=>{ e.stopPropagation(); if(!isDone) bloomBurst(e.currentTarget); onToggle(task) }}
-                style={{ width:22, height:22, borderRadius:'50%', flexShrink:0, cursor:'pointer', border:`2px solid ${color}`, background:isDone?color:'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
-                {isDone && <span style={{ color:iconColorOn(color), fontSize:12, fontWeight:700 }}>✓</span>}
-              </div>
+              <TaskCheck testId="anytime-check" name={title} done={isDone} missed={isMissed?.(task)} color={color} size={22}
+                onDone={next=>onToggle(task, next)} onMissed={onMissed ? on=>onMissed(task, on) : null} />
             </div>
           )
         })}
@@ -953,7 +943,7 @@ function OpenEndedTimerLine({ task, onEnd, busy }) {
   )
 }
 
-function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, onPlanMinutes = null, doneStepMs = {}, focusChecklist = [], nowStep = null, subStepsMap = {}, onSubStep = null, asksDays = false, splitOffer = null, onSplit = null, onKeepTogether = null, onAddNested = null, onRemoveNested = null, onRemoveStep = null, onOwnStep = null, onDragTo = null, shownMins = null, sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, bandWindow = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onShiftToNow, onOpen, onFocus, onToggleSub, onEndOpenTimer, openTimerBusy, notDone = null }) {
+function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, onPlanMinutes = null, doneStepMs = {}, focusChecklist = [], nowStep = null, subStepsMap = {}, onSubStep = null, asksDays = false, splitOffer = null, onSplit = null, onKeepTogether = null, onAddNested = null, onRemoveNested = null, onRemoveStep = null, onOwnStep = null, onDragTo = null, shownMins = null, sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionMissed = null, onMissedCompanion = null, onMissed = null, companionDone = null, task, categories, status, now, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, bandWindow = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onShiftToNow, onOpen, onFocus, onToggleSub, onEndOpenTimer, openTimerBusy, notDone = null }) {
   // A checklist starts open, one-off or repeating: its boxes are the point.
   const [subOpen, setSubOpen] = useState(() => (task?.subCount || 0) > 0)
   const catFound = (categories || []).find(x => x.id === task.tag)
@@ -1162,7 +1152,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
               {nowFrac !== null && <span data-testid="now-in-task" style={{ fontWeight:800, whiteSpace:'nowrap' }}>· now {fmtTimeLabel(now)}</span>}
               {task.isRecurring && <Icon value="glyph:repeat" size={12} color={isCurrent?'var(--teal)':'#9AA6B2'} />}
               {isOverdue && !notDone && <span style={{ fontSize:10, color:'#EF4444', fontWeight:700 }}>OVERDUE</span>}
-              {notDone && <span data-testid="not-done-chip" data-kind={notDone} style={{ fontSize:10, color:'#8A6A3A', fontWeight:700, letterSpacing:.3, textTransform:'uppercase', whiteSpace:'nowrap' }}>{notDoneLabel(notDone)}</span>}
+              {notDone && <span data-testid="not-done-chip" data-kind={notDone} className="not-done-chip">{notDoneLabel(notDone)}</span>}
               {isFixed(task) && <span data-testid="fixed-chip" title="Fixed time: stays put when you shift your day" style={{ fontSize:10, color:'#7A6A8E', fontWeight:700, letterSpacing:.3, textTransform:'uppercase', whiteSpace:'nowrap' }}><InlineIcon id="pushpin" /> fixed</span>}
               {clash && clash.kept && (
                 <button type="button" data-testid="clash-kept" title="Show the overlap again"
@@ -1199,10 +1189,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
           )}
           <div style={{ display:'flex', alignItems:'flex-start', gap:10 }}>
             <TaskName style={{ fontSize:16, fontWeight:700, color:isDone?'var(--muted)':'var(--text)', textDecoration:isDone?'line-through':'none', lineHeight:1.25 }}>{title}</TaskName>
-            {!(task.openEndedTimer && task.openEndedTimer.endAt == null) && <div data-testid="task-check" onClick={e=>{ e.stopPropagation(); if(!isDone) bloomBurst(e.currentTarget); onToggle() }}
-              style={{ width:24, height:24, borderRadius:'50%', flexShrink:0, marginTop:1, cursor:'pointer', border:`2px solid ${color}`, background:isDone?color:'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
-              {isDone && <span style={{ color:iconColorOn(color), fontSize:13, fontWeight:700 }}>✓</span>}
-            </div>}
+            {!(task.openEndedTimer && task.openEndedTimer.endAt == null) && <TaskCheck name={title} done={isDone} missed={notDone === 'marked'} color={color} onDone={onToggle} onMissed={onMissed} style={{ marginTop:1 }} />}
           </div>
           {task.openEndedTimer && task.openEndedTimer.endAt == null && onEndOpenTimer &&
             <OpenEndedTimerLine task={{ ...task, text:title }} onEnd={onEndOpenTimer} busy={openTimerBusy} />}
@@ -1259,10 +1246,8 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
                       </span>
                     </span>
                     {!c._placeholder && onOpenCompanion && <button type="button" data-testid="companion-edit-time" aria-label={`Edit time for ${cTitle}`} onClick={e=>{e.stopPropagation();onOpenCompanion(c,true)}} style={{ border:0, borderRadius:12, padding:'0 9px', minHeight:44, color:'var(--text)', background:'var(--card, #fff)', fontSize:12, fontWeight:700 }}>{c._dur > 0 ? `${c._dur} min` : 'Time'}</button>}
-                    <span data-testid="companion-check" onClick={e => { e.stopPropagation(); if (!c._placeholder && onToggleCompanion) onToggleCompanion(c) }}
-                      style={{ width:20, height:20, borderRadius:'50%', flexShrink:0, border:`2px solid ${c.color || color}`, background: done ? (c.color || color) : 'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
-                      {done && <span style={{ color:'#fff', fontSize:11, fontWeight:700 }}>✓</span>}
-                    </span>
+                    {!c._placeholder && onToggleCompanion && <TaskCheck testId="companion-check" name={cTitle} done={done} missed={companionMissed?.(c)} color={c.color || color} size={20}
+                      onDone={next => onToggleCompanion(c, next)} onMissed={onMissedCompanion ? on => onMissedCompanion(c, on) : null} />}
                     {onAddNested && !task.subCount && !c._placeholder && <NestedStepEntry label={cTitle} ask={asksDays} onAdd={(text, scope)=>onAddNested(nestedId, text, scope)} />}
                   </div>
                   {nested.map(x => <button key={x.id} type="button" aria-pressed={x.done}
@@ -1292,7 +1277,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
                     style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:9, padding:'8px 10px', borderRadius:14, cursor:'pointer',
                       background:'rgba(255,255,255,.62)', border:`${isNow ? 2 : 1}px solid ${isNow ? color : color + '55'}`, opacity: s.done ? .55 : 1 }}>
                     <span style={{ width:20, height:20, borderRadius:6, flexShrink:0, border: s.done?'none':`2px solid ${color}`, background:s.done?color:'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
-                      {s.done && <span style={{ color:iconColorOn(color), fontSize:11, fontWeight:700 }}>✓</span>}
+                      {s.done && <DoneMark size={11} color={iconColorOn(color)} />}
                     </span>
                     <span style={{ flex:'1 1 72px', minWidth:'min-content', fontSize:13.5, fontWeight: isNow ? 750 : 600, color:'var(--text)', lineHeight:1.3, textDecoration:s.done?'line-through':'none' }}>{s.text}</span>
                     {s.done && doneStepMs[s.id] > 0 && <span data-testid="checklist-elapsed" title="Time recorded in Focus" style={{ fontSize:11.5, fontWeight:700, color:'var(--muted)', fontVariantNumeric:'tabular-nums' }}>{fmtLeft(doneStepMs[s.id])}</span>}
@@ -1309,7 +1294,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
                         style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:8, marginLeft:26, padding:'6px 10px', borderRadius:12, cursor:'pointer',
                           background:'rgba(255,255,255,.62)', border:`${subNow ? 2 : 1}px solid ${subNow ? color : color + '40'}`, opacity: c.done ? .55 : 1 }}>
                         <span style={{ width:16, height:16, borderRadius:5, flexShrink:0, border: c.done?'none':`2px solid ${color}`, background:c.done?color:'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
-                          {c.done && <span style={{ color:iconColorOn(color), fontSize:9, fontWeight:700 }}>✓</span>}
+                          {c.done && <DoneMark size={9} color={iconColorOn(color)} />}
                         </span>
                         <span style={{ flex:'1 1 72px', minWidth:'min-content', fontSize:12.5, fontWeight: subNow ? 750 : 600, color:'var(--text)', lineHeight:1.3, textDecoration:c.done?'line-through':'none' }}>{c.text}</span>
                         {c.done && doneStepMs[subKey(s.id, c.id)] > 0 && <span data-testid="checklist-elapsed" title="Time recorded in Focus" style={{ fontSize:11, fontWeight:700, color:'var(--muted)', fontVariantNumeric:'tabular-nums' }}>{fmtLeft(doneStepMs[subKey(s.id, c.id)])}</span>}
@@ -1527,7 +1512,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function Today({ campfire = null, nameAsk = null, weatherChip = null, foods = null, onOpenMeal = null, editSteps = null, moveStepTick = () => {}, offers = [], arrangedAt = () => 0, workDaysOff = {}, workOffAsk = null, putWorkBack, workUnsure = () => {}, addVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{}, hosts:{}, savedHosts:{}, hostStarts:{}, inactive:{} }), containerPartRows, saveContainerParts, events = [], onLogFood = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, todos, weekState, syncToggle, clearCompletion, pushUndo, asOneUndo = run => run(), commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
+export default function Today({ campfire = null, nameAsk = null, weatherChip = null, foods = null, onOpenMeal = null, editSteps = null, moveStepTick = () => {}, offers = [], arrangedAt = () => 0, workDaysOff = {}, workOffAsk = null, putWorkBack, workUnsure = () => {}, addVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{}, hosts:{}, savedHosts:{}, hostStarts:{}, inactive:{} }), containerPartRows, saveContainerParts, events = [], onLogFood = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, todos, weekState, syncToggle, markNotDone: saveNotDone = () => {}, isNotDone = null, clearCompletion, pushUndo, asOneUndo = run => run(), commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlLog = [], wlEmotions, persistWlEmotions, onOpenWellness,
   wlRules, wlAbsence = null, onResolveAbsence, onLaterAbsence, momentLogged = null, onEditMoment = null,
   jumpTo = null, onJumpConsumed, openSaved = null, onSavedOpened }) {
@@ -2514,9 +2499,7 @@ export default function Today({ campfire = null, nameAsk = null, weatherChip = n
   // clock because its time went by. Only the first stays put when the day shifts.
   const tickedByHand = (task) => hasCompletionRecord(task) && isDoneCheck(task.id, task.isCommitment)
   const notDoneNote = (task) => (task && (lifelogSnapshot().dayNotes || {})[noteKey(dateKey, task.id)]) || null
-  const markedNotDone = (task) => !!notDoneNote(task)?.notDone
-  // The mark's own words, for the menu that takes it off. '' when there is none.
-  const notDoneOn = (task) => (markedNotDone(task) ? notDoneLabel(saidDidntHappen(notDoneNote(task)) ? 'didnt-happen' : 'marked') : '')
+  const markedNotDone = (task) => saidNotDone(notDoneNote(task))
   const effectiveDone = (task) => {
     if (task.openEndedTimer && task.openEndedTimer.endAt == null) return false
     if (hasCompletionRecord(task)) return isDoneCheck(task.id, task.isCommitment)
@@ -2760,36 +2743,25 @@ export default function Today({ campfire = null, nameAsk = null, weatherChip = n
   const doseClosed = (task) => ['skipped', 'unavailable'].includes(doseOf(task)?.answer)
   const settled = (task) => effectiveDone(task) || markedNotDone(task) || doseClosed(task)
   const notDoneOf = (task) => notDoneState({
-    marked: markedNotDone(task), didntHappen: saidDidntHappen(notDoneNote(task)), done: effectiveDone(task),
-    timed: task._mins != null, block: !!(task.isBlock || task.isBlockBand || task._placeholder),
+    marked: markedNotDone(task), done: effectiveDone(task), block: !!(task.isBlock || task.isBlockBand || task._placeholder),
     openTimer: !!task.openEndedTimer && task.openEndedTimer.endAt == null,
-    pastDay: isPastDay, today: isToday,
-    endMins: task._mins == null ? null : (task._lastEnd ?? (task._mins + (task._dur || 0))), now, hasRecord: hasCompletionRecord(task), dose: doseOf(task),
+    pastDay: isPastDay, today: isToday, dose: doseOf(task),
   })
-  const canMarkNotDone = (task) => !!task && (isToday || isPastDay) && task._mins != null
-    && !(task.isBlock || task.isBlockBand || task._placeholder || task._slot)
+  const canMarkNotDone = (task) => !!task && (isToday || isPastDay)
+    && !(task.isBlock || task.isBlockBand || task._placeholder)
     && !(task.openEndedTimer && task.openEndedTimer.endAt == null)
-    // An explicit completion is an observed event. Leave it intact unless
-    // you uncheck it yourself; a clock-only tick may still be corrected.
-    && !hostLogged.has(task.id) && !tickedByHand(task) && !(task.isCommitment && commitments.find(c => c.id === task.id)?.done)
   // The timeline row behind a task sheet, when the sheet is for this day's
   // copy of it and it has a time: that is what the sheet's menu marks.
   // The row on this day that an open task sheet is for (none for a time block,
   // or a task waiting without a day).
   const sheetRow = (id, date) => date === dateKey ? tasksWithStatus.find(x => x.id === id && !x._slot) || null : null
   const notDoneRowFor = (id, date) => (date && date !== dateKey) || !(isToday || isPastDay) ? null
-    : (tasksWithStatus.find(x => x.id === id && canMarkNotDone(x)) || null)
-  const markNotDone = (task, on = true, canceled = false) => {
+    : (tasksWithStatus.find(x => x.id === id && canMarkNotDone(x) && !(x.isCommitment && x.done) && !(tickedByHand(x) && !markedNotDone(x))) || null)
+  // Saved in one place for the whole app (App.jsx markNotDone).
+  const markNotDone = (task, on = true) => {
     if (!canMarkNotDone(task)) return
-    const title = task.title || stripTimePrefix(task.label || task.text || '') || 'Task'
-    const was = { notDone: markedNotDone(task), didntHappen: saidDidntHappen(notDoneNote(task)) }, wasLabel = notDoneOn(task)
-    const saveMark = (mark) => setDayNote(dateKey, task.id, mark, { title, time: task._time || '', durationMins: task._dur || task.durationMins || null })
-    // This is a note about the plan, not a change to observed completion.
-    // Clearing it re-enables normal schedule behavior without changing a tick.
-    const saved = saveMark({ notDone: !!on, didntHappen: !!on && canceled })
-    saved.catch(() => {})
-    if (pushUndo) pushUndo(on ? `${canceled ? 'canceled' : 'marked as missed:'} “${title}”` : `cleared “${wasLabel}” on “${title}”`,
-      () => saved.then(() => saveMark(was)).catch(() => {}))
+    saveNotDone({ id: task.id, once: !!task.isCommitment, date: dateKey, title: task.title || stripTimePrefix(task.label || task.text || '') || 'Task', cat: task.tag, time: task._time || '',
+      mins: task._dur || task.durationMins || null, ticked: hostLogged.has(task.id) || tickedByHand(task) }, on)
   }
 
   function getStatus(task) {
@@ -3207,11 +3179,12 @@ export default function Today({ campfire = null, nameAsk = null, weatherChip = n
     }
     return !!(todos[row.key] || weekState[row.key])
   }
-  const onToggleImported = (row) => {
+  const onToggleImported = (row, next) => {
     const c = adoptedTaskFor(row)
-    if (c) { syncToggle(c.id, c.text, c.cat, null, !isImportedDone(row)); return }
-    syncToggle(row.key, row.span.label || 'Busy', null, null, !isImportedDone(row))
+    if (c) { syncToggle(c.id, c.text, c.cat, null, next); return }
+    syncToggle(row.key, row.span.label || 'Busy', null, null, next, { day: dateKey })
   }
+  const missImported = (row, on) => saveNotDone({ id: row.key, once: true, date: dateKey, title: row.span.label || 'Busy', cat: '', time: row.timeHHMM || '', mins: row.dur || null, ticked: isImportedDone(row) }, on)
   const onAdoptImported  = (row) => {
     if (!adoptImportedEvent) return
     adoptImportedEvent(row.span, dateKey, row.timeHHMM, row.dur)
@@ -4753,7 +4726,7 @@ export default function Today({ campfire = null, nameAsk = null, weatherChip = n
       // Added or given its time after the fact: not a plan, so not counted.
       if (arrangedAt(t.id) >= t.startMs) continue
       const how = taskOutcome(t)
-      if (how && how !== 'auto') past.push({ name: t.title, date: t.date, mins: Math.round((t.startMs - new Date(t.date + 'T00:00:00').getTime()) / 60000), done: how === 'done' })
+      if (how === 'done' || how === 'marked') past.push({ name: t.title, date: t.date, mins: Math.round((t.startMs - new Date(t.date + 'T00:00:00').getTime()) / 60000), done: how === 'done' })
     }
     return earlierTry({ past, tomorrow: tomorrowList(), tries, today: dateKey })
   }, [evening, scheduledOn, tries, dateKey])   // eslint-disable-line react-hooks/exhaustive-deps
@@ -4766,7 +4739,7 @@ export default function Today({ campfire = null, nameAsk = null, weatherChip = n
     const how = (t) => {
       const x = (scheduledOn(t.date) || []).find(r => r.id === t.id), o = x && taskOutcome(x)
       if (!x || Math.round((x.startMs - new Date(t.date + 'T00:00:00').getTime()) / 60000) !== t.to) return 'changed'
-      return o === 'done' ? 'done' : o === 'marked' || x.didntHappen ? 'not done' : 'unknown'
+      return o === 'done' ? 'done' : o === 'marked' ? 'not done' : 'unknown'
     }
     saveTries({ ...tries, ...Object.fromEntries(due.map(([k, t]) => [k, { ...t, how: how(t) }])) })
   }, [tries, dateKey, scheduledOn])   // eslint-disable-line react-hooks/exhaustive-deps
@@ -5292,7 +5265,7 @@ export default function Today({ campfire = null, nameAsk = null, weatherChip = n
     if (c && deleteCommitment) { deleteCommitment(id); what = 'Deleted block' }
     else if (tmpl) {
       if (scope === 'day' && skipRecurringOccurrence) {
-        skipRecurringOccurrence(id, dateKey); what = 'Skipped block for the day'
+        skipRecurringOccurrence(id, dateKey); what = 'Removed block for the day'
       } else if (scope === 'future' && updateRecurringTask) {
         // updateRecurringTask rebuilds the whole row, so pass the full template
         // plus the new end date or the other columns get wiped. (endDate is
@@ -5658,7 +5631,7 @@ export default function Today({ campfire = null, nameAsk = null, weatherChip = n
         pushUndo?.(`deleted “${name}”`, () => putBack(task.id))
       }
     })
-    if (appendLog&&reason) appendLog({date:dateKey,dateLabel:dayLabel(dateKey),label:`${task.isRecurring?'Skipped':'Deleted'}: ${task.label||task.text} — ${reason}`,tag:'deleted',ts:new Date().toISOString()})
+    if (appendLog&&reason) appendLog({date:dateKey,dateLabel:dayLabel(dateKey),label:`${task.isRecurring?'Removed':'Deleted'}: ${task.label||task.text} — ${reason}`,tag:'deleted',ts:new Date().toISOString()})
   }
   // Show the wellness rail for today and any past day (a read-only record of
   // what was tracked then); future days have nothing to show, so no rail.
@@ -5876,7 +5849,7 @@ export default function Today({ campfire = null, nameAsk = null, weatherChip = n
       {/* Imported events for this day, as unscheduled tasks with recommended
           times — tick them off, or add them into your own schedule. */}
       <ImportedCalendarCard rows={importedRows} adoptions={importedAdoptions}
-        isDone={isImportedDone} onToggle={onToggleImported} onAdopt={onAdoptImported} onOpen={openImported}
+        isDone={isImportedDone} onToggle={onToggleImported} isMissed={row => !!isNotDone?.(row.key, dateKey)} onMissed={isToday || isPastDay ? missImported : null} onAdopt={onAdoptImported} onOpen={openImported}
         dayLabel={isToday ? 'today' : new Date(dateKey+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})} />
 
       <BandActionsHost />
@@ -5892,7 +5865,8 @@ export default function Today({ campfire = null, nameAsk = null, weatherChip = n
         <div className="today-split-aside">
           <AnytimeCard dateKey={dateKey} componentTargets={componentTargets} chooseComponent={chooseComponent} tasks={anytimeTasks} categories={categories}
             isDoneOf={effectiveDone}
-            onToggle={(t)=>syncToggle(t.id,t.label,t.tag,t.isCommitment?null:dateKey, !effectiveDone(t))}
+            onToggle={(t, next)=>syncToggle(t.id,t.label,t.tag,t.isCommitment?null:dateKey, next)}
+            isMissed={markedNotDone} onMissed={isToday || isPastDay ? markNotDone : null}
             onOpen={openTask} spotlight={spotlight}
             onTomorrow={isToday && updateCommitment ? moveToTomorrow : null} />
         </div>
@@ -6046,6 +6020,8 @@ export default function Today({ campfire = null, nameAsk = null, weatherChip = n
             onAdd={b ? ()=>addInBlock(b, seg.start) : undefined}
             onCollapse={controls ? ()=>toggleBlockCollapsed(s.bid, !!seg.collapsed) : undefined}
             nowAt={seg.collapsed && wantNow && now > seg.start && now < seg.end ? now : null}
+            missed={!!b?.auto && !autoBlockDone(b) && markedNotDone(blockAsTask(b))}
+            onMissed={b?.auto && (isToday || isPastDay) ? on=>saveNotDone({ id:b.id, once:b.isCommitment, date:dateKey, title:b.label, cat:b.cat, mins:b.end - b.start, ticked:tickedByHand(blockAsTask(b)) }, on) : null}
             onToggle={b?.auto ? ()=>toggleAutoBlock(b) : (b && isWorkItem({ title: b.label }) && isToday ? ()=>finishWork(b) : null)} checked={b?.auto ? autoBlockDone(b) : (b && isWorkItem({ title: b.label }) ? (hasCompletionRecord(blockAsTask(b)) && isDoneCheck(b.id, b.isCommitment)) : false)} />
           // Gap before this segment — only for a block's true top (roundTop),
           // since head→task→tail within one block are contiguous by construction.
@@ -6143,8 +6119,8 @@ export default function Today({ campfire = null, nameAsk = null, weatherChip = n
                     outerTints={outerTintsOf(historyBand)}
                     tintOpacity={historyBand ? filmOpacity(task._mins, tEnd, historyBand) : .5}
                     shownMins={slotBeforeOverlap(task,i)} underLayer={underLayerAt(task,i)}
-                    isDone dateKey={dateKey}
-                    onToggle={()=>syncToggle(task.id,task.label,task.tag,task.isCommitment?null:dateKey, !effectiveDone(task))}
+                    isDone dateKey={dateKey} onMissed={canMarkNotDone(task) ? on => markNotDone(task, on) : null}
+                    onToggle={next=>syncToggle(task.id,task.label,task.tag,task.isCommitment?null:dateKey, typeof next === 'boolean' ? next : !effectiveDone(task))}
                     onOpen={()=>openTask(task)}
                     onShiftToNow={()=>handleShiftToNow(task)} onFocus={()=>openFocus(task)}
                     onToggleSub={sid=>{ markManualCheck(task, sid); toggleSubtask(task, sid) }} />
@@ -6236,7 +6212,8 @@ export default function Today({ campfire = null, nameAsk = null, weatherChip = n
                 <TimelineBlock
                   companions={companionsOf.get(task.id) || []}
                   onOpenCompanion={(c, openTime) => openTask(c._placeholder ? task : c, openTime)}
-                  onToggleCompanion={(c) => syncToggle(c.id, c.label, c.tag, c.isCommitment ? null : dateKey, !effectiveDone(c))}
+                  onToggleCompanion={(c, next) => syncToggle(c.id, c.label, c.tag, c.isCommitment ? null : dateKey, next)}
+                  companionMissed={markedNotDone} onMissedCompanion={isToday || isPastDay ? markNotDone : null}
                   companionDone={(c) => { if (c._placeholder) return effectiveDone(task); if (effectiveDone(c)) return true; const hid = outingHost.get(c.id) || duringHost.get(c.id) || riderHost.get(c.id); const host = hid === task.id ? task : (companionsOf.get(task.id) || []).find(x => x.id === hid); return !!host && !host._placeholder && effectiveDone(host) }}
                   look={task._mins != null ? taskLook({ startMs: dayStartMs + task._mins * 60000, endMs: dayStartMs + (task._mins + (task._dur || 0)) * 60000 }, wlCheckins) : null}
                   layers={null}
@@ -6257,7 +6234,7 @@ export default function Today({ campfire = null, nameAsk = null, weatherChip = n
                   onBandCollapse={(inBlockId && isFirstInBand && !joinHead) ? () => toggleBlockCollapsed(inBlockId, false) : null}
                   prevColor={colorOf(prev)} nextColor={colorOf(next)}
                   isDone={task._status==='past'}
-                  notDone={notDoneOf(task)}
+                  notDone={notDoneOf(task)} onMissed={canMarkNotDone(task) ? on => markNotDone(task, on) : null}
                   elapsed={isToday && task._mins!==null && task._mins<=now}
                   dateKey={dateKey}
                   pauseData={focusPauses[`${dateKey}:${task.id}`] || null}
@@ -6265,7 +6242,7 @@ export default function Today({ campfire = null, nameAsk = null, weatherChip = n
                   showNow={nowTaskKey!=null && (task._key||task.id)===nowTaskKey}
                   usualMins={task.subCount>0 ? usualTotalMins(stepTimes.runs, task.id, task.subtasks) : null}
                   onUseDuration={(mins)=>applyStepDuration(task, mins)}
-                  onToggle={()=>syncToggle(task.id,task.label,task.tag,task.isCommitment?null:dateKey, !effectiveDone(task))}
+                  onToggle={next=>syncToggle(task.id,task.label,task.tag,task.isCommitment?null:dateKey, typeof next === 'boolean' ? next : !effectiveDone(task))}
                   onOpen={()=>openTask(task)}
                   onShiftToNow={()=>handleShiftToNow(task)}
                   onFocus={()=>openFocus(task)}
@@ -6455,8 +6432,7 @@ export default function Today({ campfire = null, nameAsk = null, weatherChip = n
         onMarkDone={!editing.date && !editing.done ? (() => inboxActions().done?.(editing)) : null}
         onFocus={focusableNow(editing.id) ? ()=>setFocusNext(editing.id) : null}
         onNotDone={notDoneRowFor(editing.id, editing.date) ? (()=>{ const r = notDoneRowFor(editing.id, editing.date); markNotDone(r, !markedNotDone(r)) }) : null}
-        onCancelTask={notDoneRowFor(editing.id, editing.date) && !markedNotDone(notDoneRowFor(editing.id, editing.date)) && !isMedSync(editing.id) ? (() => markNotDone(notDoneRowFor(editing.id, editing.date), true, true)) : null}
-        notDoneOn={notDoneOn(notDoneRowFor(editing.id, editing.date))}
+        notDoneOn={markedNotDone(notDoneRowFor(editing.id, editing.date))}
         onClose={()=>{ if (componentPending.current) return; endComponentPick(); setEditing(null);setEditTimeOpen(false) }} title="Edit task"/>}
       {editingRec&&<AddItemModal key={editingRec.id + ':' + editingRecDate} existingRecurring={editingRec} openTime={editTimeOpen} hidden={!!componentMode} components={routineComponents} protectLayout={!!savedHosts[editingRec.id] || !!containerRecipes?.[editingRec.id]} saveBusy={componentSaving}
         nestedSteps={editorNested(editingRec,editingRecDate || dateKey)}
@@ -6465,8 +6441,7 @@ export default function Today({ campfire = null, nameAsk = null, weatherChip = n
         onSaveNested={draft=>saveEditorNested(editingRec,editingRecDate || dateKey,draft)} categories={categories} routines={routines} clashCheck={clashNoteFor}
         onSaveToSaved={addTaskTemplate ? (r=>saveTaskToSaved(taskTemplates, addTaskTemplate, r)) : null}
         onNotDone={notDoneRowFor(editingRec.id, editingRecDate || dateKey) ? (()=>{ const r = notDoneRowFor(editingRec.id, editingRecDate || dateKey); markNotDone(r, !markedNotDone(r)) }) : null}
-        onCancelTask={notDoneRowFor(editingRec.id, editingRecDate || dateKey) && !markedNotDone(notDoneRowFor(editingRec.id, editingRecDate || dateKey)) && !isMedSync(editingRec.id) ? (() => markNotDone(notDoneRowFor(editingRec.id, editingRecDate || dateKey), true, true)) : null}
-        notDoneOn={notDoneOn(notDoneRowFor(editingRec.id, editingRecDate || dateKey))}
+        notDoneOn={markedNotDone(notDoneRowFor(editingRec.id, editingRecDate || dateKey))}
         onDeleteWhy={sheetRow(editingRec.id, editingRecDate || dateKey) ? (reason => handleDelete(sheetRow(editingRec.id, editingRecDate || dateKey), reason)) : null}
         occurrenceDate={editingRecDate}
         onSaveOccurrence={async (origDate, occ, reminderMins, { labelGuessed } = {})=>{

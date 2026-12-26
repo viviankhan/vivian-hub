@@ -40,12 +40,12 @@ export const APP_MAP = [
   view('Health, mood and food', 'body', 'mind & body mood food sleep conditions correlations health profile symptoms physical mental medications meds meals lunch'),
   view('The last 28 days', 'recent', 'mood energy symptoms day by day chart'),
   view('Sleep and waking', 'sleep', 'sleep nights bedtime bed wake up waking morning'),
-  view('Task records', 'records', 'task records totals dates history missed completed skipped plans beside what got done'),
+  view('Task records', 'records', 'task records totals dates history didn’t get to it missed completed skipped plans beside what got done'),
   view('Music that kept turning up', 'music', 'music genres songs listening'),
   view('How you’re running', 'state', 'how you are running read manic depressive mixed stable high low sleep phone songs sites websites'),
 
   // ── Settings ──
-  set('Look', 'Settings → Look', 'look appearance theme colour color accent font text size background wallpaper photo scene season dark light sound effects motion animation weather bubbles petals leaves snow layout week strip dots customize customise', { settings: 'customize' }),
+  set('Look', 'Settings → Look', 'look appearance done icon check mark tick circle theme colour color accent font text size background wallpaper photo scene season dark light sound effects motion animation weather bubbles petals leaves snow layout week strip dots customize customise', { settings: 'customize' }),
   set('Reminders', 'Settings → Reminders', 'reminders notifications push alerts lead time before home screen install turn on notify', { settings: 'reminders' }),
   set('Saved places', 'Settings → Reminders → Saved places', 'saved places home work gym address location arrival remind me when i get', { settings: 'reminders' }),
   set('Calendars', 'Settings → Calendars', 'calendars google calendar apple icloud outlook ical ics subscribe link external family shared sync', { settings: 'calendars' }),

@@ -151,7 +151,7 @@ export function areaFacts({ portrait: s, today, now = Date.now(), entries = [], 
       glance: way ? { same: 'As much exercise as usual', more: 'More exercise than usual', less: 'Less exercise than usual' }[way] : `Exercise ${ago(lastMove, today)}` })
   }
   const doses = month.filter(r => has(r.dose)), skipped = doses.filter(r => r.dose === 1).length
-  if (skipped) add('body', { id: 'dose', head: `A dose was marked missed on ${plural(skipped, 'day')}.`, sub: `Of ${plural(doses.length, 'day')} with an answer, in ${MONTH}.`, rank: 55, part: 'body' })
+  if (skipped) add('body', { id: 'dose', head: `You didn’t get to a dose on ${plural(skipped, 'day')}.`, sub: `Of ${plural(doses.length, 'day')} with an answer, in ${MONTH}.`, rank: 55, part: 'body' })
   for (const slot of ['breakfast', 'lunch', 'dinner']) {
     const had = week.filter(r => r['meal:' + slot] === 1).length
     if (had) add('body', { id: 'meal:' + slot, head: `${slot[0].toUpperCase() + slot.slice(1)} was recorded ${had >= 7 ? 'every day' : had >= 5 ? 'most days' : had >= 2 ? 'some days' : 'once'} this week.`, sub: `A day without one may just not have been logged.`, rank: 50, part: 'body' })

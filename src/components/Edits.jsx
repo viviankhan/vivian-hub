@@ -20,6 +20,18 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'One circle: tap for done, tap twice for “Didn’t get to it”',
+    changes: [
+      'One tap on a task’s circle is done, and it fills in with a check mark. Two taps is “Didn’t get to it”: a light circle with a small dash. Empty means nothing was said. The same tap again clears it, and so does Undo.',
+      'It works the same on Today, in Anytime, inside blocks, on the Calendar and for meds. Days that haven’t come yet only have the one tap.',
+      'Missed, canceled, skipped and “didn’t happen” are all one thing now, called “Didn’t get to it”. The ones you marked before read that way too. “Missed” on the medication card counts as the same thing. “Couldn’t take it” is separate, because that dose stays open.',
+      'An empty circle is no longer counted as missed anywhere. Only what you marked is.',
+      'Pick your done icon in Settings → Look → Done icon. Each theme keeps its own.',
+      'Wellness no longer repeats what Insights shows: its mood chart, patterns and time by condition are gone, with one link to Insights. Its Journal tab is now “Past days”, so only the Thought journal is called a journal. Task records lost the number tiles that repeated other pages.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'The campfire has a sound, and is in the blob at night',
     changes: [
       'In sleep mode, tap the speaker beside “Open Bloom” to hear the fire crackle softly. It’s off until you turn it on, and it stays how you left it on that device. When rain keeps the fire low, the sound is lower too.',

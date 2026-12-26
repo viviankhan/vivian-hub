@@ -76,7 +76,7 @@ test('3. a one-off with no answer is unknown, and never missed', () => {
   assert.deepEqual(of(one, 'c1'), [true, [['11-10', 'unanswered']]])
   assert.equal(ask(one, 'did I take my Quillet'), 'Quillet: recorded 0 of 1 scheduled doses as taken in the last 7 days; no answer recorded Tuesday.')
   const row = { id: 'c1', kind: 'commitment', title: 'Quillet', startMs: 0, endMs: 1, dose: true }
-  assert.equal(taskOutcome(row, 5), null); assert.equal(taskOutcome({ ...row, notDone: true }, 5), null)
+  assert.equal(taskOutcome(row, 5), null); assert.equal(taskOutcome({ ...row, notDone: true }, 5), 'marked')
   assert.equal(taskOutcome({ ...row, explicitCompletion: true }, 5), 'done'); assert.equal(taskOutcome({ ...row, dose: false }, 5), 'unchecked')
   assert.deepEqual(recordedTaskPatterns({ '2026-11-10': [row] }, { now: 5 }).oneOffMisses, [])
 })
