@@ -16,6 +16,7 @@ import { travels, timedActivities } from '../lib/travels.js'
 import { rated } from '../lib/ratingWords.js'
 import { modeMeta, tripMode } from '../lib/ride.js'
 import { spotName, directionsUrl, PLACE_NAMES_EVENT } from '../lib/placeNames.js'
+import { usualMode } from '../lib/roads.js'
 import { SORTS, sortedBy, listed, farOf } from '../lib/travelList.js'
 import { splitTimePrefix } from '../lib/occurrences.js'
 import TravelMap, { routeShade } from './TravelMap.jsx'
@@ -96,7 +97,6 @@ const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`
 const howFar = (m) => { const us = /-US\b/i.test(navigator.language || 'en-US'), v = m / (us ? 1609.344 : 1000); return `${v < 10 ? Math.max(.1, v).toFixed(1) : Math.round(v)} ${us ? 'mi' : 'km'}` }
 const orderName = (s, onPlaces) => (onPlaces && s.places) || s.label
 const lastDay = (t) => { const key = new Date(t).toLocaleDateString('en-CA'); return key === new Date().toLocaleDateString('en-CA') ? 'Today' : new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) }
-const usualMode = (r) => Object.entries(r.modes).sort((a, b) => b[1] - a[1])[0]?.[0] || ''
 
 // The arrow at the end of a row: the way there in the phone's own maps. On a route
 // it's the way to the other end from the one you're at. At neither, it asks which.
