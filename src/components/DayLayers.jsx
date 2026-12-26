@@ -57,9 +57,45 @@ const ICON = {
   songs: <><path d="M9 18V6l10-2v12" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="16.5" cy="16" r="2.5" /></>,
 }
 
+// The sidebar is painted behind the day, so a task row's blank space lies over
+// its buttons and marks. What you see is what you tap: anything drawn in front
+// (a circle, a button, a card, a pill) keeps its tap, and blank space hands the
+// tap to the sidebar button or mark showing through it.
+const SIDEBAR = '.layer-btn, .layer-handle, .layer-mark, .layer-ribbon, .layer-sleep'
+const seen = (color) => { const m = /rgba?\(([^)]+)\)/.exec(color); const p = m ? m[1].split(',') : []; return p.length === 3 || +p[3] > 0.3 }
+const drawnAt = (el, x, y) => {
+  const s = getComputedStyle(el)
+  if (s.position === 'fixed' || s.backgroundImage !== 'none' || seen(s.backgroundColor)) return true
+  if (parseFloat(s.borderTopWidth) > 0 && seen(s.borderTopColor)) return true
+  if (el.matches('svg, svg *, img, canvas, input, textarea, select')) return true
+  // A small button is all button; a wide one (a task's name) is only its words.
+  if (el.matches('button, a, [role="button"]') && el.getBoundingClientRect().width <= 60) return true
+  for (const n of el.childNodes) {
+    if (n.nodeType !== 3 || !n.data.trim()) continue
+    const r = document.createRange(); r.selectNodeContents(n)
+    if ([...r.getClientRects()].some(b => x >= b.left - 3 && x <= b.right + 3 && y >= b.top - 3 && y <= b.bottom + 3)) return true
+  }
+  return false
+}
+function useTapThrough() {
+  useEffect(() => {
+    const onClick = (e) => {
+      if (!e.isTrusted || !e.detail || !e.target?.closest?.('.today-root')) return
+      const stack = document.elementsFromPoint(e.clientX, e.clientY)
+      const at = stack.findIndex(el => el.closest(SIDEBAR))
+      if (at <= 0 || stack.slice(0, at).some(el => drawnAt(el, e.clientX, e.clientY))) return
+      e.stopPropagation(); e.preventDefault()
+      stack[at].closest(SIDEBAR).click()
+    }
+    document.addEventListener('click', onClick, true)
+    return () => document.removeEventListener('click', onClick, true)
+  }, [])
+}
+
 // The bar on the right edge of the screen.
 export function LayerBar({ layers, edge = 0 }) {
   const { open, on, setOpen, toggle } = layers
+  useTapThrough()
   return (
     <div className={`layer-bar ${open ? 'open' : ''}`} data-testid="layer-bar" style={{ right: edge }}>
       <button type="button" className="layer-handle" data-testid="layer-handle" aria-expanded={open}

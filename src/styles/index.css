@@ -2068,13 +2068,16 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 /* ── Layers of the day (components/DayLayers.jsx) ─────────────────────
    The lanes sit over the right of the timeline and let taps through; only
    their marks take them. */
-.day-rail > .rail-layers { position: absolute; left: 0; top: 0; bottom: 0; pointer-events: none; z-index: 4; }
-.day-rail > .layer-bar { z-index: 45; }
-/* The lane column measures the layer area but is not a drawer or a hit target.
-   Keep the actual sidebar controls and layer marks as they are; the day and
-   its task circles remain visible and tappable through unoccupied lane space. */
-.layer-panel { position: absolute; right: 0; top: -8px; bottom: -8px; border-radius: 18px 0 0 18px; background: transparent; pointer-events: none; z-index: 0; }
-.layer-lane { position: absolute; z-index: 1; top: 0; bottom: 0; width: 34px; pointer-events: none; }
+.day-rail > .rail-layers { position: absolute; left: 0; top: 0; bottom: 0; pointer-events: none; }
+/* The sidebar lies on the page and the day lies on the sidebar: its frosted
+   panel, marks and buttons are all behind the cards, circles and task names.
+   Where a row is only blank space over it, DayLayers.jsx hands the tap down. */
+.day-rail > .layer-bar { z-index: 0; }
+.today-root.has-rail > .today-lines { position: relative; }
+/* An empty circle in front of a sidebar button hides the button's icon. */
+.today-root:has(.layer-bar.open) { --tick-fill: #fff; }
+.layer-panel { position: absolute; right: 0; top: -8px; bottom: -8px; border-radius: 18px 0 0 18px; background: rgba(252,251,249,.9); box-shadow: -3px 0 16px rgba(20,30,40,.12); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); pointer-events: auto; z-index: 0; }
+.layer-lane { position: absolute; z-index: 0; top: 0; bottom: 0; width: 34px; pointer-events: none; }
 .layer-mark { position: absolute; width: 20px; padding: 0; border: none; background: none; cursor: pointer; pointer-events: auto; }
 .layer-trail { position: absolute; left: 8px; top: 9px; bottom: 0; width: 4px; border-radius: 3px; background: linear-gradient(var(--c), color-mix(in srgb, var(--c) 30%, transparent)); opacity: .85; }
 .layer-mark.travel .layer-trail { background: repeating-linear-gradient(var(--c) 0 5px, transparent 5px 9px); }
@@ -2108,7 +2111,7 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 .layer-sleep-z i { font-style: normal; font-size: 11px; margin-left: 1px; } .layer-sleep-z b { font-size: 13px; margin-left: 1px; }
 @keyframes layer-z { 0%, 100% { transform: translateY(0); opacity: .55; } 50% { transform: translateY(-3px); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .layer-sleep-z { animation: none; } }
-.layer-none { position: absolute; transform: translateY(-160%); white-space: nowrap; font: 600 10px/1 'DM Sans', sans-serif; color: var(--muted); background: rgba(255,255,255,.8); border-radius: 999px; padding: 4px 8px; }
+.layer-none { position: absolute; z-index: 4; transform: translateY(-160%); white-space: nowrap; font: 600 10px/1 'DM Sans', sans-serif; color: var(--muted); background: rgba(255,255,255,.8); border-radius: 999px; padding: 4px 8px; }
 .layer-tip { position: absolute; transform: translateY(-2px); z-index: 5; pointer-events: auto; white-space: pre-line; text-align: left; max-width: 230px; overflow: hidden; border: none; border-radius: 14px; padding: 6px 11px; font: 600 11.5px/1.1 'DM Sans', sans-serif; color: #fff; background: rgba(40,52,64,.92); box-shadow: 0 6px 18px rgba(20,30,40,.25); cursor: pointer; }
 /* The bar: a handle on the right edge of the screen; open, the four layers. */
 .layer-bar { position: fixed; right: 0; top: 38%; z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }

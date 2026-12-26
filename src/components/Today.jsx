@@ -1198,7 +1198,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
           <div style={{ display:'flex', alignItems:'flex-start', gap:10 }}>
             <TaskName style={{ fontSize:16, fontWeight:700, color:isDone?'var(--muted)':'var(--text)', textDecoration:isDone?'line-through':'none', lineHeight:1.25 }}>{title}</TaskName>
             {!(task.openEndedTimer && task.openEndedTimer.endAt == null) && <div data-testid="task-check" onClick={e=>{ e.stopPropagation(); if(!isDone) bloomBurst(e.currentTarget); onToggle() }}
-              style={{ width:24, height:24, borderRadius:'50%', flexShrink:0, marginTop:1, cursor:'pointer', border:`2px solid ${color}`, background:isDone?color:'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
+              style={{ width:24, height:24, borderRadius:'50%', flexShrink:0, marginTop:1, cursor:'pointer', border:`2px solid ${color}`, background:isDone?color:'var(--tick-fill, transparent)', display:'flex', alignItems:'center', justifyContent:'center' }}>
               {isDone && <span style={{ color:iconColorOn(color), fontSize:13, fontWeight:700 }}>✓</span>}
             </div>}
           </div>

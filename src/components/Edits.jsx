@@ -7,7 +7,7 @@ const EDIT_LOG = [
     date: '2026-12-25',
     summary: 'Your profile works out how you’d like to see it',
     changes: [
-      'With the layers open, the white strip over your day is gone. You can see your tasks and tick them; the sidebar itself is the same.',
+      'The layers sidebar has its white background back, and it sits behind your day: cards, circles and task names are in front of its buttons, and tapping one does what you see there.',
       'The blob is just buttons now: mood, sleep and food, all in your theme’s color. The speech bubble, quote, streak and clocks are gone. To log for another time, hold beside the timeline at that time, or open the day and tap the blob there.',
       'Logging a mood or a symptom is one tap now. Tap a face and it’s saved, with Undo. “Add details” opens the rest, for the same entry.',
       'The food screen’s buttons follow your theme’s colours now.',

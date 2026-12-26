@@ -46,6 +46,9 @@ await page.evaluate(() => {
   localStorage.setItem('bloom_music_cache', JSON.stringify([{ at: ms(9, 40), track:'Speed Drive', artist:'Charli XCX' }, { at: ms(9, 44), track:'360', artist:'Charli XCX' }]))
 })
 await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
+// The sidebar is painted behind the day, so press the spot on the screen, the
+// way a finger does, and let Bloom decide what is there.
+const press = async (sel) => { const b = await page.locator(sel).first().boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + Math.min(b.height / 2, 12)) }
 const clearAsks = async () => { for (let i = 0; i < 6 && await page.locator('.mind-scrim').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').last().click(); await page.waitForTimeout(400) } }
 await page.waitForTimeout(800); await clearAsks()
 
@@ -53,25 +56,25 @@ console.log('— the bar —')
 ok('only its handle shows at first', await page.locator('[data-testid="layer-handle"]').count() === 1 && await page.locator('.layer-btn').count() === 0)
 ok('and no layer is drawn', await page.locator('.layer-lane').count() === 0)
 ok('the old left lane and the chips are gone', await page.locator('.rail-media').count() === 0 && !/Spotify \d+m|♪ Speed/.test(await page.evaluate(() => document.body.innerText)))
-await page.locator('[data-testid="layer-handle"]').click(); await page.waitForTimeout(250)
+await press('[data-testid="layer-handle"]'); await page.waitForTimeout(250)
 ok('the handle slides it out: four layers', await page.locator('.layer-btn').count() === 4)
-await page.locator('[data-testid="layer-songs"]').click(); await page.waitForTimeout(300)
+await press('[data-testid="layer-songs"]'); await page.waitForTimeout(300)
 ok('songs: one stretch for two close songs', await page.locator('[data-testid="lane-songs"] .layer-mark').count() === 1)
-await page.locator('[data-testid="lane-songs"] .layer-mark').first().click(); await page.waitForTimeout(200)
+await press('[data-testid="lane-songs"] .layer-mark'); await page.waitForTimeout(200)
 ok('tap it for the popup: each song, when, and for how long', await page.locator('[data-testid="song-sheet"]').count() === 1 && await page.locator('[data-testid="song-line"]').count() === 2 && /Speed Drive/.test(await page.locator('[data-testid="song-sheet"]').innerText()) && /min/.test(await page.locator('[data-testid="song-sheet"]').innerText()), await page.locator('[data-testid="song-sheet"]').innerText().catch(() => 'no sheet'))
 await page.waitForTimeout(4200)
 ok('a song with no cover has one found online', await page.$$eval('[data-testid="song-sheet"] .song-cover img', im => im.map(i => i.src)).then(a => a.length === 2 && a.every(u => /covers\.test\/Charli.*200x200bb\.jpg$/.test(u))), JSON.stringify(await page.$$eval('[data-testid="song-sheet"] .song-cover img', im => im.map(i => i.src))))
 await page.locator('[data-testid="song-sheet"] .rail-log').click(); await page.waitForTimeout(200)
-await page.locator('[data-testid="layer-mood"]').click(); await page.waitForTimeout(300)
+await press('[data-testid="layer-mood"]'); await page.waitForTimeout(300)
 ok('mood: a ribbon from each check-in', await page.locator('.layer-ribbon').count() === 2)
-await page.locator('[data-testid="layer-apps"]').click(); await page.waitForTimeout(300)
+await press('[data-testid="layer-apps"]'); await page.waitForTimeout(300)
 ok('a layer with nothing recorded says so, once', /nothing recorded for apps/.test(await page.locator('[data-testid="layer-none"]').innerText().catch(() => '')))
 ok('the lanes sit inside the tab\'s own panel', await page.evaluate(() => { const p = document.querySelector('[data-testid="layer-panel"]')?.getBoundingClientRect(); return !!p && [...document.querySelectorAll('.layer-mark, .layer-ribbon')].every(m => { const r = m.getBoundingClientRect(); return r.left >= p.left - 1 && r.right <= p.right + 1 }) }))
-ok('active lanes have no painted or hit-blocking underlay', await page.getByTestId('layer-panel').evaluate(e=>{const s=getComputedStyle(e);return s.backgroundColor==='rgba(0, 0, 0, 0)'&&s.backdropFilter==='none'&&s.boxShadow==='none'&&s.pointerEvents==='none'}))
+ok('the panel has its frosted white backing', await page.getByTestId('layer-panel').evaluate(e=>{const s=getComputedStyle(e);return s.backgroundColor==='rgba(252, 251, 249, 0.9)'&&s.backdropFilter==='blur(10px)'&&s.boxShadow.includes('-3px 0px 16px')}))
 ok('and no button sits on top of a mark', await page.evaluate(() => { const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; const btns = [...document.querySelectorAll('.layer-btn, .layer-handle')].map(e => e.getBoundingClientRect()); return [...document.querySelectorAll('.layer-mark, .layer-ribbon, .layer-sleep, .layer-tip')].every(m => { const r = m.getBoundingClientRect(); return btns.every(b => !hit(r, b)) }) }))
-await page.locator('[data-testid="layer-handle"]').click(); await page.waitForTimeout(250)
+await press('[data-testid="layer-handle"]'); await page.waitForTimeout(250)
 ok('closing the tab clears the day', await page.locator('.layer-btn').count() === 0 && await page.locator('.layer-ribbon').count() === 0 && await page.locator('[data-testid="layer-panel"]').count() === 0)
-await page.locator('[data-testid="layer-handle"]').click(); await page.waitForTimeout(250)
+await press('[data-testid="layer-handle"]'); await page.waitForTimeout(250)
 ok('opening it again brings back what was switched on', await page.locator('.layer-ribbon').count() === 2)
 await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(2300); await clearAsks()
 ok('and it is remembered', await page.locator('.layer-ribbon').count() === 2 && await page.locator('[data-testid="lane-songs"]').count() === 1)
@@ -88,7 +91,7 @@ const where = async () => page.evaluate(() => {
   const marks = [...document.querySelectorAll('.rail-mood')].map(mid)
   return row ? { top: Math.round(row.top), bottom: Math.round(row.bottom), marks: marks.map(Math.round), blob: Math.round(mid(document.querySelector('.rail-blob-btn'))), now: Math.round(mid(document.querySelector('[data-now-nodule]'))) } : null
 })
-if (await page.locator('.layer-btn').count()) { await page.locator('[data-testid="layer-handle"]').click(); await page.waitForTimeout(250) }   // the open tab covers the right edge
+if (await page.locator('.layer-btn').count()) { await press('[data-testid="layer-handle"]'); await page.waitForTimeout(250) }   // the open tab covers the right edge
 await page.locator('button[aria-label="Collapse time block"]').first().click(); await page.waitForTimeout(2600)
 const pos = await where()
 ok('folded up, the check-ins made inside it stay on its row', !!pos && pos.marks.length === 2 && pos.marks.every(y => y >= pos.top - 20 && y <= pos.bottom + 20), JSON.stringify(pos))
