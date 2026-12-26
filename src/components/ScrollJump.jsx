@@ -1,9 +1,11 @@
-// src/components/TimelineJump.jsx
+// src/components/ScrollJump.jsx
 // ─────────────────────────────────────────────────────────────
-// The one small button on Today that shows while you scroll: up takes you to
-// the top, down takes you to now. It is part of the ⋯ stack, so it always sits
-// right on top of it: above ⋯, or above the open ⋯ menu. It never looks for
-// another place. It goes shortly after you stop, except while ⋯ is open.
+// The one small button that shows while you scroll, on every page: up takes you
+// to the top and, on Today, down takes you to now. It has one spot and never
+// looks for another. On Today it is part of the ⋯ stack, on top of ⋯ or of its
+// open menu; everywhere else (`alone`) it is fixed at that same spot. It goes
+// shortly after you stop, except while ⋯ is open. `box` is a panel that scrolls
+// itself (Settings); without it, it follows the page.
 // This is its first version (Dec 14), put back at Vivian's request, 2026-12-26.
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useRef, useState } from 'react'
@@ -11,18 +13,21 @@ import { useEffect, useRef, useState } from 'react'
 const IDLE_MS = 1500
 const behavior = () => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth')
 // Held inside the ends, so iOS bouncing at an edge isn't a change of direction.
-const position = () => Math.max(0, Math.min(window.scrollY, (document.scrollingElement?.scrollHeight ?? 0) - window.innerHeight))
+const positionOf = (el) => (el ? Math.max(0, Math.min(el.scrollTop, el.scrollHeight - el.clientHeight))
+  : Math.max(0, Math.min(window.scrollY, (document.scrollingElement?.scrollHeight ?? 0) - window.innerHeight)))
 
-export default function TimelineJump({ menuOpen, toNow }) {
+export default function ScrollJump({ menuOpen = false, toNow = null, box = null, alone = false }) {
+  const position = () => positionOf(box?.current)
   const [way, setWay] = useState(null)          // 'now' | 'top' | null
   const live = useRef({ idle: 0, focused: false, pressed: null, byHand: false, menuOpen }).current
-  live.menuOpen = menuOpen
+  live.menuOpen = menuOpen; live.hasNow = !!toNow
   const hideSoon = () => {
     clearTimeout(live.idle)
     live.idle = setTimeout(() => { if (!live.focused && !live.pressed && !live.menuOpen) setWay(null) }, IDLE_MS)
   }
 
   useEffect(() => {
+    const scroller = box?.current || window
     let previous = position(), travel = 0
     const reset = () => { previous = position(); travel = 0 }
     // Only your own scrolling counts, not Bloom moving the page for you.
@@ -35,16 +40,16 @@ export default function TimelineJump({ menuOpen, toNow }) {
       if (live.focused || live.pressed) return
       travel = delta * travel < 0 ? delta : travel + delta
       if (Math.abs(travel) < 12) return
-      setWay(travel > 0 ? 'now' : 'top')
+      setWay(travel > 0 ? (live.hasNow ? 'now' : null) : y > 0 ? 'top' : null)
       travel = 0
       hideSoon()
     }
     const quiet = { capture: true, passive: true }, hands = ['pointerdown', 'touchmove', 'wheel', 'keydown']
-    window.addEventListener('scroll', onScroll, { passive: true })
+    scroller.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('resize', reset, { passive: true })
     for (const e of hands) window.addEventListener(e, byHand, quiet)
     return () => {
-      window.removeEventListener('scroll', onScroll)
+      scroller.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', reset)
       for (const e of hands) window.removeEventListener(e, byHand, quiet)
       clearTimeout(live.idle)
@@ -62,11 +67,11 @@ export default function TimelineJump({ menuOpen, toNow }) {
     live.pressed = null
     setWay(null)
     if (way === 'now') toNow()
-    else window.scrollTo({ top: 0, behavior: behavior() })
+    else (box?.current || window).scrollTo({ top: 0, behavior: behavior() })
   }
   const name = way === 'now' ? 'Jump to now' : 'Scroll to top'
   return (
-    <button type="button" className="jump-button" data-testid="jump-button" aria-label={name} title={name}
+    <button type="button" className={`jump-button${alone ? ' alone' : ''}`} data-testid="jump-button" aria-label={name} title={name}
       onFocus={e => { live.focused = e.currentTarget.matches(':focus-visible') }}
       onBlur={() => { live.focused = false; hideSoon() }}
       // A tap while the page is still gliding can stop it without a click, so the

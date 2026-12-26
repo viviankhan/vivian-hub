@@ -7,7 +7,7 @@ import { sleepBandRecord, sleepBandWindow } from '../lib/sleep.js'
 import { currentOpenTimer, finishOpenTimer } from '../lib/openEndedTask.js'
 import { Fragment, useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react'
 import { usePagePlace } from './PagePlace.jsx'
-import TimelineJump from './TimelineJump.jsx'
+import ScrollJump from './ScrollJump.jsx'
 import { createPortal } from 'react-dom'
 import { recurringOccurrencesForDate, taskSegments, occKey, splitTimePrefix } from '../lib/occurrences.js'
 import { seriesTasksForAssistant, seriesActionEffect, parseOccTaskId } from '../lib/assistantSeries.js'
@@ -6313,7 +6313,7 @@ export default function Today({ weatherChip = null, foods = null, onOpenMeal = n
             style={{ background:'linear-gradient(135deg,#7BBFD4,#C8BFDF)' }}><InlineIcon id="sparkles" size={18} />Assistant{readyCount(queueItems) > 0 ? ` (${readyCount(queueItems)})` : ''}</button>
         </>)}
         {/* Last, so it is on top of whatever the stack holds. */}
-        <TimelineJump menuOpen={fabOpen} toNow={jumpToNow} />
+        <ScrollJump menuOpen={fabOpen} toNow={jumpToNow} />
       </div>
       {componentMode === 'create' && composeHost && <AddItemModal openTime componentOnly title="New component"
         presetDate={dateKey} lockDate presetText={componentPreset?.template.text || ''}

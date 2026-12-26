@@ -118,7 +118,7 @@ eq('Jump to now returns from yesterday and scrolls on today',true,true)
 
 // One spot, whatever is open: above More, or above its open menu, beside the
 // open sidebar. Over nothing, and a tap on it always lands.
-for (const [width,height] of [[320,568],[390,664],[430,932],[1100,800]]) for (const side of [false,true]) for (const menu of [false,true]) {
+for (const [width,height] of [[320,568],[390,664],[430,932],[1100,800]].filter(([w])=>!process.env.WIDTH||+process.env.WIDTH===w)) for (const side of [false,true]) for (const menu of [false,true]) {
   const at = `${width}×${height}${side?', sidebar open':''}${menu?', ⋯ open':''}:`
   await page.setViewportSize({width,height})
   await page.evaluate(open=>localStorage.setItem('bloom_day_layers',JSON.stringify({open,on:{apps:true,places:true,songs:true}})),side)
