@@ -126,7 +126,7 @@ export function placeMarks(rows) {
     spots: (r.kind === 'travel' ? [at(all[i - 1]), at(all[i + 1]) || at(r)] : [at(r)]).filter(Boolean),
     ongoing: !!r.ongoing, unnamed: r.label === 'Unnamed spot',
     s: r.start, e: r.end, col: 0, travel: r.kind === 'travel',
-    color: r.kind === 'travel' ? '#9AA7B5' : '#4A9EB5',
+    color: r.kind === 'travel' ? 'color-mix(in srgb, var(--forest) 45%, #C3C8CC)' : 'var(--teal)',
     glyph: r.kind === 'travel' ? (MODE_GLYPH[r.mode] || '→') : 'glyph:pin',
     label: r.label,
   }))

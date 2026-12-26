@@ -69,7 +69,7 @@ for (const width of [320,390,430]) {
   assert.equal(await arrow.getAttribute('aria-expanded'),'true','the original sidebar handle still opens')
   await arrow.tap()
   assert.equal(await arrow.getAttribute('aria-expanded'),'false','the original sidebar handle still closes')
-  // Open, the white sidebar is in front of the whole day: no card, circle or
+  // Open, the sidebar is in front of the whole day: no card, circle or
   // task name shows or takes a tap over it, however far the day is scrolled.
   await page.evaluate(()=>{
     const at=(id,time)=>({id,text:'A task with quite a long name '+id,date:'2026-12-25',time,durationMins:60,done:false,cat:'personal'})
@@ -77,8 +77,14 @@ for (const width of [320,390,430]) {
     localStorage.setItem('bloom_day_layers',JSON.stringify({open:true,on:{}}))
   })
   await page.reload({waitUntil:'networkidle'}); await page.waitForTimeout(400)
-  const look=await page.getByTestId('layer-panel').evaluate(e=>{const s=getComputedStyle(e);return [s.backgroundColor,s.backdropFilter,s.boxShadow.includes('-3px 0px 16px'),s.pointerEvents].join('|')})
-  assert.equal(look,'rgba(252, 251, 249, 0.9)|blur(10px)|true|auto','the panel is the original frosted white')
+  // Frosted, and tinted with the theme: it changes when the theme does, and is deep when the phone is dark.
+  const look=()=>page.getByTestId('layer-panel').evaluate(e=>{const s=getComputedStyle(e),c=document.createElement('canvas').getContext('2d',{willReadFrequently:true});c.fillStyle=s.backgroundColor;c.fillRect(0,0,1,1);const [r,g,b,a]=c.getImageData(0,0,1,1).data;return {r,g,b,a:a/255,rest:[s.backdropFilter,s.boxShadow.includes('-3px 0px 16px'),s.pointerEvents].join('|')}})
+  const theme=(teal,deep)=>page.evaluate(([a,b])=>{const r=document.documentElement.style;r.setProperty('--teal',a);r.setProperty('--forest',b)},[teal,deep]), light=c=>(c.r+c.g+c.b)/3
+  const mine=await page.evaluate(()=>['--teal','--forest'].map(v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim()))
+  const cool=await look(); assert.equal(cool.rest,'blur(10px)|true|auto'); assert.ok(cool.a>.88&&light(cool)>200&&cool.b>cool.r,'a pale tint of the theme, not white: '+JSON.stringify(cool))
+  await theme('#E8956F','#7E4636'); const warm=await look(); assert.ok(warm.r>warm.b+8,'another theme, another tint: '+JSON.stringify(warm))
+  await page.emulateMedia({colorScheme:'dark'}); const deep=await look(); assert.ok(light(deep)<110&&deep.r>deep.b,'deep when the phone is dark: '+JSON.stringify(deep))
+  await page.emulateMedia({colorScheme:'light'}); await theme(...mine)
   assert.ok(await page.getByTestId('do-now-card').count(),'there is a card that could stick out')
   let looked=0
   for(const y of [0,120,300,500]) {
