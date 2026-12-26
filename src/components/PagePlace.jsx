@@ -4,7 +4,7 @@
 // where you left it, at the same item even if things above it got longer. A page
 // you haven't scrolled opens at its top, and a link to a certain day or task
 // goes there instead (openingAnItem). Nothing here is drawn on the screen; the
-// button on Today that shows while you scroll is TimelineJump.jsx.
+// button that shows while you scroll is ScrollJump.jsx.
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useLayoutEffect, useReducer, useRef } from 'react'
 
