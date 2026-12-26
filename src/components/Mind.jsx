@@ -75,7 +75,7 @@ import { fetchGenres, genreDays, mergeGenreDays } from '../lib/genres.js'
 import { mealGaps, isMealTitle } from '../lib/meals.js'
 import { walkName, loggedTitle } from '../lib/walkName.js'
 import { dayFacts, roughStretch, easierDay, careFor, carePushes, weekView, isHunger, MEALS as CARE_MEALS, hmText as careHm, saysNotYet, addMeal, mealTexts, slotAt as foodSlotFor } from '../lib/care.js'
-import { asleepNow, campOpen, morningReady, wakeFor, goodnightDue, nightReminders, sleepClock, sleepAskMs, nextWake, alarmLabel, shortcutRunLink, dayRecap, goodnightCoin, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
+import { asleepNow, campOpen, morningReady, wakeFor, goodnightDue, nightReminders, sleepClock, sleepAskMs, nextWake, alarmLabel, shortcutRunLink, dayRecap, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
 import { setExtraReminders } from '../lib/notifications.js'
 import { confidentGlyph } from '../lib/glyphs.jsx'
 import { coinsFrom, jarOf, totalOf, usualTotal, worthKey } from '../lib/coinJar.js'
@@ -750,8 +750,8 @@ export function useMindWatch({
       glyphOf: confidentGlyph, liftLines: normalizeLiftLines(mind?.liftLines), stuffs: usual == null ? [] : jarOf(coinsOn(date), usual).can,
     })
   }
-  // The coin jar at the bottom of Today (lib/coinJar.js): what you ticked, and what
-  // it buys, priced against your own usual day from the last three weeks.
+  // The coin jar at the bottom of Today (lib/coinJar.js): what you ticked. What it
+  // buys is for goodnight, priced against your own usual day from the last three weeks.
   const [goals, setGoals] = useState(null)
   useEffect(() => { if (ready && todayVisible) readCompass().then(v => setGoals(was => { const now = goalsOf(v); return JSON.stringify(was) === JSON.stringify(now) ? was : now })).catch(() => {}) }, [ready, todayVisible])
   const untimedDoneRef = useRef(null); untimedDoneRef.current = doneUntimedOn
@@ -759,9 +759,8 @@ export function useMindWatch({
   const usual = useMemo(() => (mind && ready ? usualTotal(Array.from({ length: 21 }, (_, i) => totalOf(coinsOn(shiftDay(today, -1 - i))))) : null), [today, ready, !!mind, mind?.worth, goals])   // eslint-disable-line react-hooks/exhaustive-deps
   const jarNow = useMemo(() => {
     if (usual == null) return null
-    const j = jarOf(coinsOn(today), usual), day = recapFor(today), b = goodnightCoin(normalizeBadge(badges?.[today]), day).badge
-    return { ...j, date: today, best: b.stuff || null, glyph: b.glyph, full: b.full === true }
-  }, [usual, today, planVer, doneUntimedOn, scheduledOn, mind?.worth, goals, badges, askAt, log])   // eslint-disable-line react-hooks/exhaustive-deps
+    return { ...jarOf(coinsOn(today), usual), date: today }
+  }, [usual, today, planVer, doneUntimedOn, scheduledOn, mind?.worth, goals])   // eslint-disable-line react-hooks/exhaustive-deps
   const jar = useMemo(() => jarNow && { ...jarNow, onWorth: (title, n) => saveMind(m => ({ ...m, worth: { ...(m.worth || {}), [worthKey(title)]: n } })) }, [jarNow, saveMind])
   const recap = useMemo(() => (nightDate && mind ? recapFor(nightDate) : null),
     [nightDate, !!mind, mind?.liftLines, planVer, askAt, checkins, timeLogs, log, Math.floor(now / 60000)])   // eslint-disable-line react-hooks/exhaustive-deps

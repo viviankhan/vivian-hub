@@ -1,6 +1,6 @@
 // src/components/FollowUp.jsx
 // "How did it go?" for an exam or an interview, asked by the blob
-// (BlobAsk.jsx; lib/followUp.js senses what and when). What you answer is saved as that
+// (DayRail.jsx; lib/followUp.js senses what and when). What you answer is saved as that
 // thing's own "How did it go?" note, so it's the same answer everywhere and
 // Insights reads it.
 import { useEffect, useMemo, useState } from 'react'
@@ -42,15 +42,16 @@ export function useFollowUp({ events, checkins, episodes, planOf, now, pushUndo 
   const put = (patch) => { const next = { ...asked, [it.key]: { ...rec, ...patch } }; setAsked(next); return dbSet(STORE, next) }
   // The score and the day are kept as such for Insights, and in words in the note you can read.
   const scored = isScored(it.title)
-  const save = async ({ text: got, mood, found }) => { const had = lifelogSnapshot().dayNotes?.[`${it.date}_${it.id}`]?.text?.trim(), nice = found && new Date(found + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  const save = async ({ text: got, mood, found }) => { const was = lifelogSnapshot().dayNotes?.[`${it.date}_${it.id}`], had = was?.text?.trim(), nice = found && new Date(found + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
     const line = scored ? `Score: ${got}.${nice ? ` Found out ${nice}.` : ''}` : got
-    try { await setDayNote(it.date, it.id, { text: [had, line].filter(Boolean).join('\n'), ...(mood ? { mood } : {}), ...(scored ? { score: got, foundOut: found || '', undated: it.from === 'wrote' } : {}) }, { title: it.title }); await put({ answered: now }) } catch { pushUndo?.('That didn’t save. Check your connection.', null, { sentence: true }) } }
+    try { await setDayNote(it.date, it.id, { text: [had, line].filter(Boolean).join('\n'), ...(mood ? { mood } : {}), ...(scored ? { score: got, foundOut: found || '', undated: it.from === 'wrote' } : {}) }, { title: it.title }); await put({ answered: now })
+      return async () => { await setDayNote(it.date, it.id, { text: was?.text || '', mood: was?.mood || null }); await put({ answered: undefined }) } } catch { pushUndo?.('That didn’t save. Check your connection.', null, { sentence: true }) } }
   const name = called(it.title)
   return {
     key: it.key, about: [`${it.date}_${it.id}`], think: scored ? 'Your score?' : 'How’d it go?',
     say: scored ? `What score did you get on ${name}?` : `How did ${name} go?`,
     sub: it.quote ? `${said(it.quote.date, today)} you wrote “${it.quote.text}”` : it.from === 'wrote' ? '' : said(it.date, today),
-    score: scored, clouds: !scored, hint: scored ? 'Your score' : 'or say it in words',
+    score: scored, clouds: !scored, title: it.title, at: it.from === 'wrote' ? undefined : it.end,
     onSave: save, onClose: () => { put({ closed: now }).catch(() => {}) },
     // Up beside the blob: it has been asked, so the next time needs more of an opening.
     onSeen: () => { if (!(now - rec.at < FOLLOW.open)) put({ at: now, asks: (rec.asks || 0) + 1, later: false }).catch(() => {}) },

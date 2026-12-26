@@ -2,7 +2,7 @@
 // Why something didn't get done (lib/missWhy.js). When the day already says, it's
 // kept with that task's note, and its details show it with a tap to take it off
 // (GuessedWhy). When it doesn't, and it's a good moment, the blob asks
-// (BlobAsk.jsx). Nothing opens by itself.
+// (DayRail.jsx). Nothing opens by itself.
 import { useEffect, useMemo, useState } from 'react'
 import { dbGet, dbSet } from '../lib/storage.js'
 import { addJournalEntry, isMedSync, setDayNote, snapshot, LIFELOG_EVENT } from '../lib/lifelog.js'
@@ -69,7 +69,7 @@ export function useMissWhy({ on = true, planOf, stops, sessions, texts, checkins
   const when = m && `${m.date === day(now) ? 'Today' : 'Yesterday'}${Number.isFinite(m.startMs) ? `, ${new Date(m.startMs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}`
   return { quietMood, line: {
     key: it.key, about: m ? [`${m.date}_${m.id}`] : [], think: vent ? 'Want to vent?' : 'What happened?',
-    say: vent ? 'Want to vent?' : `What got in the way of ${m.title}?`, sub: vent ? 'It goes in your Thought journal.' : when, hint: vent ? 'Say anything' : 'If you want to say',
+    say: vent ? 'Want to vent?' : `What got in the way of ${m.title}?`, sub: vent ? 'It goes in your Thought journal.' : when,
     onSave: ({ text }) => save(text), onClose: () => { put({ at: asked[it.key]?.at || now, done: true }) },
     onSeen: () => { if (!asked[it.key]) put({ at: now }) },
   } }
