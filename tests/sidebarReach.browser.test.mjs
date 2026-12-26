@@ -90,7 +90,9 @@ for (const width of [320,390,430]) {
       } return {n,out:out.slice(0,3)}})
     looked+=r.n; assert.deepEqual(r.out,[],'something of the day is in front of the sidebar at scroll '+y)
   }
-  assert.equal(await page.locator('.jump-button:visible').count(),0,'no floating clock over the open sidebar')
+  // The jump button still comes up, and is in front of the sidebar, not under it.
+  await page.mouse.move(100,400); await page.mouse.wheel(0,200); await page.waitForTimeout(260); await page.mouse.wheel(0,-60); await page.waitForTimeout(260)
+  assert.ok(await page.getByTestId('jump-button').evaluate(b=>{const r=b.getBoundingClientRect();return b.contains(document.elementFromPoint(r.x+22,r.y+22))}),'the jump button is in front of the open sidebar')
   const places=page.getByTestId('layer-places'); await places.tap()
   assert.equal(await places.getAttribute('aria-pressed'),'true','the sidebar buttons work')
   await arrow.tap(); await page.waitForTimeout(250)

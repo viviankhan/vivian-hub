@@ -473,8 +473,8 @@ await part('on Today', async () => {
   await ctx.close()
 })
 
-// The layers menu is in front of everything on Today, so while it is open the
-// button stays away.
+// The button is still there with the layers sidebar open, in front of it. At
+// 320×568 there may be no clear spot at all; then it stays away.
 await part('beside the open layer buttons', async () => {
   for (const [w, h] of [[320, 568], [390, 664], [390, 780], [430, 932]]) for (const on of ['{}', '{"apps":true,"places":true,"mood":true,"songs":true}']) {
     const { ctx, p } = await open(w, { height:h, more:{ bloom_day_layers:`{"open":true,"on":${on}}` } })
@@ -486,7 +486,7 @@ await part('beside the open layer buttons', async () => {
       there++; wrong.push(...(await over(p)).filter(o => !/^not in its place/.test(o)))
     }
     const n = await p.locator('.layer-btn').count()
-    ok(`${w}×${h}, layers ${on === '{}' ? 'off' : 'on'}: ${there} of 8 there, wanted none`, n === 4 && there === 0, [n, there, wrong])
+    ok(`${w}×${h}, layers ${on === '{}' ? 'off' : 'on'}: ${there} of 8 there, over nothing`, n === 4 && (h === 568 || there >= 6) && !wrong.length, [n, there, wrong])
     await scrollBy(p, 40); await scrollBy(p, -20); await shot(p, `today-layers-open-${on === '{}' ? 'none' : 'all'}-on-${w}x${h}`)
     await ctx.close()
   }
