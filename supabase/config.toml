@@ -46,3 +46,9 @@ verify_jwt = false
 # as the check-in links; it only reads (kv_store 'wake_alarm').
 [functions.wake-alarm]
 verify_jwt = false
+
+# Connects the websites log (NextDNS) from one pasted key, and hands out the
+# settings profile a device installs. A download can't carry a sign-in; saving
+# a key checks the caller's session itself.
+[functions.web-connect]
+verify_jwt = false

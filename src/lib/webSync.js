@@ -1,7 +1,7 @@
 // src/lib/webSync.js
 // Reading the DNS log's summary rows and keeping its settings
 // (supabase_web_sync.sql; the web-sync function fills the rows).
-import { supabase } from './storage.js'
+import { supabase, supabaseUrl, supabaseAnonKey } from './storage.js'
 import { readTable } from './paging.js'
 import { setCoverage } from './coverage.js'
 
@@ -14,13 +14,41 @@ export async function getWebSource() {
   if (error || !data) return null
   return { ...data, hasKey: true }
 }
-export async function saveWebSource({ profileId, apiKey }) {
-  if (!supabase) return 'Not signed in to the cloud.'
-  // A key is one short run of plain characters. Anything else (a paragraph
-  // pasted by mistake) would be saved and then fail on every read.
-  if (!/^[\x21-\x7e]{8,200}$/.test(String(apiKey || '').trim())) return 'That doesn’t look like an API key. Copy only the key from the bottom of NextDNS’s Account page.'
-  const { error } = await supabase.from('web_sync_sources').upsert({ profile_id: String(profileId || '').trim(), api_key: String(apiKey || '').trim(), last_error: null }, { onConflict: 'user_id' })
-  return error ? error.message : ''
+// Hands the key to the web-connect function, which checks it with NextDNS and
+// finds (or makes) the configuration to read.
+// → { profileId, logsOff } | { choose: [{ id, name }] } | { error }
+export async function connectWeb({ apiKey, profileId = '' }) {
+  if (!supabase) return { error: 'Sign in first.' }
+  // A key is one short run of plain characters, not a paragraph pasted by mistake.
+  if (!/^[\x21-\x7e]{8,200}$/.test(String(apiKey || '').trim())) return { error: 'That doesn’t look like an API key. Copy only the key from the bottom of NextDNS’s Account page.' }
+  try {
+    const { data: { session } = {} } = await supabase.auth.getSession()
+    const res = await fetch(`${supabaseUrl}/functions/v1/web-connect`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: supabaseAnonKey, Authorization: `Bearer ${session?.access_token || supabaseAnonKey}` },
+      body: JSON.stringify({ apiKey: String(apiKey).trim(), profileId }),
+    })
+    const data = await res.json().catch(() => null)
+    return res.ok && data ? data : { error: data?.error || 'Bloom couldn’t connect. Try again in a minute.' }
+  } catch { return { error: 'Bloom couldn’t be reached. Check your connection and try again.' } }
+}
+// The settings profile this device installs (iPhone, iPad, Mac).
+export const deviceProfileUrl = (profileId, name) => `${supabaseUrl}/functions/v1/web-connect?id=${encodeURIComponent(profileId)}&name=${encodeURIComponent(name)}`
+
+// Every device in the log and when it was last in it: the newest row, then the
+// newest from any other device, and so on. → [{ name, at }], or null if unread.
+export async function fetchWebDevices() {
+  if (!supabase) return []
+  const out = []
+  while (out.length < 8) {
+    let q = supabase.from('web_visits').select('device, bucket').order('bucket', { ascending: false }).limit(1)
+    for (const d of out) q = q.neq('device', d.name)
+    const { data, error } = await q
+    if (error) return null
+    if (!data?.length) break
+    out.push({ name: data[0].device || '', at: Date.parse(data[0].bucket) })
+  }
+  return out
 }
 export { webErrorWords, webStatus } from './web.js'
 // → { rows, status }, like fetchPlaceEvents.
