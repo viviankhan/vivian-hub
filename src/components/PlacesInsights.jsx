@@ -2,7 +2,7 @@
 // ─────────────────────────────────────────────────────────────
 // Insights → Places: where your time went over the page's timeframe, from the
 // iPhone check-ins (and what the open app saw). One card per question:
-//   • Where — a globe that opens into a street map (TravelMap.jsx), and under
+//   • Where — a street map, or a globe (TravelMap.jsx), and under
 //     it each place, with what you did and logged there, or each route, in
 //     the order you choose (lib/travelList.js), with directions to it.
 //   • Day by day — each day's stops in order, so "what did Tuesday look like"
@@ -94,6 +94,7 @@ function AboutPlace({ p }) {
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`
 // Miles in the US, kilometres elsewhere.
 const howFar = (m) => { const us = /-US\b/i.test(navigator.language || 'en-US'), v = m / (us ? 1609.344 : 1000); return `${v < 10 ? Math.max(.1, v).toFixed(1) : Math.round(v)} ${us ? 'mi' : 'km'}` }
+const orderName = (s, onPlaces) => (onPlaces && s.places) || s.label
 const lastDay = (t) => { const key = new Date(t).toLocaleDateString('en-CA'); return key === new Date().toLocaleDateString('en-CA') ? 'Today' : new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) }
 const usualMode = (r) => Object.entries(r.modes).sort((a, b) => b[1] - a[1])[0]?.[0] || ''
 
@@ -107,7 +108,7 @@ function Go({ to, mode, onAsk, asking }) {
 }
 
 function Travel({ data, phrase, cut }) {
-  const [tab, setTab] = useState('places'), [picked, setPicked] = useState(null), [all, setAll] = useState(false), [asking, setAsking] = useState(null)
+  const [tab, setTab] = useState(() => (data.routes.length ? 'routes' : 'places')), [picked, setPicked] = useState(null), [all, setAll] = useState(false), [asking, setAsking] = useState(null)
   const [sort, setSort] = useState('most'), [sorting, setSorting] = useState(false), [find, setFind] = useState('')
   const stage = useRef(null)
   const { places, routes } = data, onPlaces = tab === 'places', by = sortedBy(sort)
@@ -139,12 +140,12 @@ function Travel({ data, phrase, cut }) {
       </div>
       <div className="tr-tools">
         <label className="tr-find"><InlineIcon id="search" size={17} /><input type="search" data-testid="tr-find" value={find} placeholder="Search" aria-label={onPlaces ? 'Find a place' : 'Find a route'} onChange={e => { setFind(e.target.value); setPicked(null) }} /></label>
-        <button type="button" className="tr-sort" data-testid="tr-sort" aria-expanded={sorting} onClick={() => setSorting(v => !v)}><InlineIcon id="sort" size={17} />{SORTS.find(s => s.id === sort).label}</button>
+        <button type="button" className="tr-sort" data-testid="tr-sort" aria-expanded={sorting} onClick={() => setSorting(v => !v)}><InlineIcon id="sort" size={17} />{orderName(SORTS.find(s => s.id === sort), onPlaces)}</button>
       </div>
-      {sorting && <div className="tr-sorts" role="group" aria-label="Order" data-testid="tr-sorts">{SORTS.map(s => <button key={s.id} type="button" aria-pressed={sort === s.id} onClick={() => { setSort(s.id); setSorting(false) }}>{s.id === 'near' && onPlaces ? 'Nearest' : s.label}</button>)}</div>}
+      {sorting && <div className="tr-sorts" role="group" aria-label="Order" data-testid="tr-sorts">{SORTS.map(s => <button key={s.id} type="button" aria-pressed={sort === s.id} onClick={() => { setSort(s.id); setSorting(false) }}>{orderName(s, onPlaces)}</button>)}</div>}
       {cut && <p className="tr-none" data-testid="tr-cut">This covers the last 28 days.</p>}
       {!onPlaces && !routes.length && <p className="tr-none">No trips between two places {phrase}.</p>}
-      {find.trim() && !rows.length && <p className="tr-none">Nothing here matches “{find.trim()}”.</p>}
+      {find.trim() && !rows.length && <p className="tr-none">No matching {onPlaces ? 'places' : 'routes'}</p>}
       {shown.map(({ row: r, rank }) => {
         const on = picked === r.id, count = onPlaces ? plural(r.visits, 'visit') : plural(r.n, 'trip')
         const how = onPlaces ? '' : Object.entries(r.modes).sort((a, b) => b[1] - a[1]).map(([m, n]) => `${n} ${MODES[m] ? MODES[m][n === 1 ? 0 : 1] : modeMeta(m).label}`).join(', ')

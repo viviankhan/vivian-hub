@@ -3,6 +3,7 @@
 // The list under the map on Insights → Places: which order, and what a search finds.
 //
 //   SORTS                                   the orders, in pairs, each with its opposite
+//                                           (`places` is its name for places, if different)
 //   listed(rows, { sort, find, from }) →    [{ row, rank }], rank being its place in
 //                                           that order before the search
 //
@@ -13,9 +14,9 @@
 import { metres } from './travels.js'
 
 export const SORTS = [
-  { id: 'most', label: 'Most traveled' }, { id: 'least', label: 'Least traveled' },
+  { id: 'most', label: 'Most traveled', places: 'Most visited' }, { id: 'least', label: 'Least traveled', places: 'Least visited' },
   { id: 'recent', label: 'Most recent' }, { id: 'oldest', label: 'Least recent' },
-  { id: 'far', label: 'Furthest' }, { id: 'near', label: 'Shortest' },
+  { id: 'far', label: 'Furthest' }, { id: 'near', label: 'Shortest', places: 'Nearest' },
 ]
 // What an order goes by: 'n' trips or visits, 'last' when, 'far' distance.
 export const sortedBy = (sort) => ({ most: 'n', least: 'n', recent: 'last', oldest: 'last', far: 'far', near: 'far' })[sort] || 'n'

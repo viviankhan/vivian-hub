@@ -1,9 +1,9 @@
 // src/components/TravelMap.jsx
 // ─────────────────────────────────────────────────────────────
-// Insights → Places: a globe with a glow over each part of the world you have
-// been in, bigger for more time. Turn it with a finger. Tap a glow and it opens
-// into a street map of that area: a circle for each place, bigger for more time,
-// and a line for each route, thicker for more trips. Both only draw what
+// Insights → Places: a street map of where you've been, opening on the routes you
+// make most: a line for each route, thicker for more trips, and a circle for each
+// place, bigger for more time. Globe, in its corner, is a globe with a glow over
+// each part of the world you've been in; tap a glow for that area's map. Both only draw what
 // lib/travels.js worked out; the list under them is PlacesInsights.jsx.
 //
 // The map moves with one finger and pinches with two. Tap twice to go in, or tap
@@ -13,7 +13,7 @@
 // LittleGlobe is the small turning one in the corner of Insights that opens it.
 //
 // The globe is drawn from the app's own dots (lib/landDots.js). The street map's
-// pictures come from OpenStreetMap, and are asked for only once you open it.
+// pictures come from OpenStreetMap, and are asked for once Places is open.
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { landDots } from '../lib/landDots.js'
@@ -294,14 +294,17 @@ function AreaMap({ region, routes, tab, front, picked, onPick, onBack }) {
 // `tab` is what the list under it shows, 'places' or 'routes', and `front` the ids
 // of the routes in it: those are drawn strongly and the rest faintly.
 export default function TravelMap({ data, tab, front, picked, onPick, onGlobe }) {
-  const [open, setOpen] = useState(null)
+  // The map comes first, on the part of the world you're in; the globe is a tap away.
+  const here = data.regions.find(r => r.places.some(p => p.here)) || data.regions[0]
+  const [open, setOpen] = useState(null), [globe, setGlobe] = useState(false)
+  const show = (id) => { setOpen(id); setGlobe(false) }
   // Something picked from the list opens the area it's in.
   const wanted = picked && data.regions.find(r => r.places.some(p => p.id === picked || data.routes.some(x => x.id === picked && x.a.id === p.id)))
-  useEffect(() => { if (wanted) setOpen(wanted.id) }, [picked])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (wanted) show(wanted.id) }, [picked])   // eslint-disable-line react-hooks/exhaustive-deps
   // Routes are only on the map, so asking for them opens it.
-  useEffect(() => { if (tab === 'routes') setOpen(o => o || (data.regions.find(r => r.places.some(p => p.here)) || data.regions[0])?.id || null) }, [tab])   // eslint-disable-line react-hooks/exhaustive-deps
-  const region = data.regions.find(r => r.id === open)
-  return region
-    ? <AreaMap key={region.id} region={region} routes={data.routes} tab={tab} front={front} picked={picked} onPick={onPick} onBack={() => { setOpen(null); onGlobe() }} />
-    : <Globe regions={data.regions} onOpen={(r) => setOpen(r.id)} />
+  useEffect(() => { if (tab === 'routes') setGlobe(false) }, [tab])
+  const region = data.regions.find(r => r.id === open) || here
+  return globe
+    ? <Globe regions={data.regions} onOpen={(r) => show(r.id)} />
+    : <AreaMap key={region.id} region={region} routes={data.routes} tab={tab} front={front} picked={picked} onPick={onPick} onBack={() => { setGlobe(true); onGlobe() }} />
 }
