@@ -1,11 +1,13 @@
-/* Focus Now for a task with steps. Bloom's own cream and ink; the task's
-   colour is only an accent (--fa, set in FocusMode, dark enough to read). */
+/* Focus Now for a task with steps: the page is filled with the task's own colour
+   and everything on it is white (Vivian, 2026-12-26, sending her morning Focus
+   page as the one to match). --fb and --fd, set in FocusMode, are that colour
+   deep enough for white to read on, and its far end. */
 .fs-screen {
-  --fs-bg: var(--pearl, #F8F4F0); --fs-ink: var(--text, #2A3848);
-  --fs-soft: color-mix(in srgb, var(--fs-ink) 78%, var(--fs-bg));
-  --fs-line: color-mix(in srgb, var(--fs-ink) 16%, var(--fs-bg));
-  --fs-tint: color-mix(in srgb, var(--fc) 13%, var(--fs-bg));
-  position: fixed; inset: 0; z-index: 800; background: var(--fs-bg); color: var(--fs-ink);
+  --fs-ink: #fff; --fa: #fff;
+  --fs-soft: rgba(255,255,255,.86);
+  --fs-line: rgba(255,255,255,.4);
+  --fs-tint: rgba(255,255,255,.22);
+  position: fixed; inset: 0; z-index: 800; background: linear-gradient(165deg, var(--fb), var(--fd)); color: var(--fs-ink);
   padding-top: env(safe-area-inset-top); display: flex; flex-direction: column; align-items: center;
   font-family: 'DM Sans', sans-serif;
 }
@@ -14,7 +16,7 @@
 .fs { width: 100%; max-width: 460px; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .fs-top { flex-shrink: 0; }
 .fs-head { display: flex; align-items: center; height: 48px; padding: 0 8px 0 20px; }
-.fs-title { flex: 1; min-width: 0; font-size: 16px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fs-title { font-family: 'Cormorant Garamond', serif; flex: 1; min-width: 0; font-size: 24px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fs-head button { width: 44px; height: 44px; padding: 0; border: 0; background: none; font-size: 20px; line-height: 1; }
 .fs-panel { padding: 4px 16px 8px; }
 .fs-now { padding: 16px 20px 0; }
@@ -31,13 +33,13 @@
 .fs-word { font-size: 13px; color: var(--fs-soft); }
 .fs-main { flex-shrink: 0; min-height: 44px; padding: 0 18px; border-radius: 22px; border: 0; font-size: 15px; font-weight: 600; background: var(--fs-tint); }
 .fs-screen .fs-main { color: var(--fa); }
-.fs-screen .fs-main[data-solid] { background: var(--fa); color: #fff; }
+.fs-screen .fs-main[data-solid] { background: #fff; color: var(--fd); }
 .fs-bar { height: 3px; margin: 6px 0 13px; border-radius: 2px; overflow: hidden; }
 .fs-bar[data-on] { background: var(--fs-line); }
 .fs-bar i { display: block; height: 100%; background: var(--fa); }
 .fs-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--fs-line); padding: 8px 8px calc(20px + env(safe-area-inset-bottom)); }
 .fs-row { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; border-radius: 12px; padding: 0 4px 0 12px; }
-.fs-row[data-now] { background: var(--fs-tint); }
+.fs-row[data-now] { background: var(--fs-tint); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.6); }
 .fs-subs { margin-left: 12px; padding-left: 4px; border-left: 2px solid var(--fs-line); }
 /* The bold width is always allowed for, so becoming the current step can't
    push a word onto another line. */
@@ -51,9 +53,11 @@
 .fs-row[data-now] .fs-side { color: var(--fa); font-weight: 700; }
 .fs-row .nested-step-more { margin: 0; font-size: 20px; }
 .fs-check { width: 44px; height: 44px; flex-shrink: 0; display: grid; place-items: center; padding: 0; border: 0; background: none; }
-.fs-check > span { box-sizing: border-box; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 16px; font-weight: 800; line-height: 1; color: var(--fs-ink); border: 1.5px solid color-mix(in srgb, var(--fs-ink) 62%, var(--fs-bg)); background: transparent; }
+.fs-check > span { box-sizing: border-box; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 16px; font-weight: 800; line-height: 1; color: var(--fd); border: 2px solid #fff; background: transparent; }
 .fs-check[aria-checked="true"] > span { background: #fff; }
 .fs-row[data-now] .fs-check > span { background: #fff; border: 3px solid var(--fa); }
+/* The ⋯ choices and the boxes you type in stay on their own white. */
+.fs-screen :is(.step-menu, input) { color: var(--text); }
 .fs .step-menu { --step-menu-size: 15px; scroll-margin: 8px 0 20px; }
 .fs-add { padding: 4px 8px 0 12px; }
 .fs-add > button { min-height: 44px; padding: 0; border: 0; background: none; font-size: 15px; font-weight: 500; }

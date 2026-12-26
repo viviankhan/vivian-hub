@@ -12,6 +12,11 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Focus is filled with the task’s color again',
+    changes: ['The page is the color of your task with white on it, like your morning used to be, instead of cream. Wind down is blue. A pale task no longer comes out grey.'],
+  },
+  {
+    date: '2026-12-26',
     summary: 'The menu under a step is no longer oversized',
     changes: [
       'Set time, Move out, Remove and the rest of what a step’s ⋯ opens are now about the same size as the steps around them, on Today and in Focus. The rows are as easy to tap as before.',
