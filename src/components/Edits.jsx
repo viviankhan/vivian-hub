@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'A real fire’s crackle, and real logs',
+    changes: [
+      'The campfire’s sound is a recording of a real fire now, by dobroide on Freesound. Its pieces are played in a changing order, so it doesn’t loop the same few seconds. They’re named in Settings → Morning & night.',
+      'The logs by the fire are thick and a bit crooked, with bark, a knot, a branch stub and rings on the sawn end. They get moss in spring and summer.',
+      'The medal board is further back, up the hill, so the clouds aren’t boxed in.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Your Focus page is back',
     changes: [
       'Focus on a task with steps looks like your morning one again: the ring split into the steps with the time inside it, the title under it, your font, the dots, each step’s minutes, and Mark done, End now, Pause and Exit at the bottom.',
