@@ -160,7 +160,7 @@ async function openAt(clock) {
   // Apple's search: apps by name (none called Maps), and a cover for each song.
   await ctx.route('https://itunes.apple.com/**', r => {
     const q = new URL(r.request().url()).searchParams, term = q.get('term'), app = q.get('entity') === 'software'
-    r.fulfill({ contentType: 'text/javascript', body: `${q.get('callback')}(${JSON.stringify({ results: [{ trackName: term === 'Maps' ? 'Mapster' : app ? term + ' - the app' : term, artworkUrl100: `https://pics.test/${app ? 'app' : 'song'}/${encodeURIComponent(term)}/100x100bb.jpg` }] })})` })
+    r.fulfill({ contentType: 'text/javascript', body: `${q.get('callback')}(${JSON.stringify({ results: [{ trackName: term === 'Apple Maps' ? 'Mapster' : app ? term + ' - the app' : term, artworkUrl100: `https://pics.test/${app ? 'app' : 'song'}/${encodeURIComponent(term)}/100x100bb.jpg` }] })})` })
   })
   await ctx.route('https://pics.test/**', r => r.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="${/app/.test(r.request().url()) ? '#d4502a' : '#7a4bd0'}"/><circle cx="20" cy="20" r="9" fill="#fff"/></svg>` }))
   const page = await ctx.newPage()
@@ -194,6 +194,11 @@ const icons = await page.$$eval('[data-testid="app-line"]', l => l.map(e => [e.q
 ok('each app shows its own icon', icons.filter(([n]) => n !== 'Maps').every(([n, u]) => u.includes(`/app/${n}/`)), JSON.stringify(icons))
 ok('and keeps its letters where the store has none called that', icons.find(([n]) => n === 'Maps')?.[1] === '', JSON.stringify(icons))
 if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/apps.png' })
+await page.locator('[data-testid="app-line"]', { hasText: 'Maps' }).getByTestId('icon-pick').tap(); await page.waitForTimeout(800)
+if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/choose.png' })
+await page.getByTestId('icon-choice').first().tap(); await pause()
+ok('tap an icon to choose it yourself, and the list is still there', await count('icon-chooser') === 0 && await count('app-line') === 6 && await page.locator('[data-testid="app-line"]', { hasText: 'Maps' }).locator('.app-art').count() === 1)
+ok('the choice is saved with your settings', await page.evaluate(() => /pics\.test/.test(JSON.parse(localStorage.getItem('bloom_icon_picks')).Maps)))
 await page.locator('[data-testid="app-sheet"] .rail-log').tap(); await pause()
 
 ok('and only them, with the order they came in folded', await count('app-order') === 0)

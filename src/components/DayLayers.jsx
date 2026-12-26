@@ -190,7 +190,7 @@ function AppSheet({ mark, onClose }) {
         <ol className="song-rows">
           {b.apps.map((a, i) => (
             <li key={'a' + i} className="song-row app-row" data-testid="app-line">
-              <AppIcon name={a.app} size={30} />
+              <AppIcon name={a.app} size={30} pick />
               <span className="song-what"><b>{a.app}</b><span>opened {a.opens} time{a.opens === 1 ? '' : 's'}</span></span>
               <span className="song-dur">{dur(a.mins)}</span>
             </li>
