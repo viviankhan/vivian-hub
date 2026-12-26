@@ -27,7 +27,7 @@ const HOURLY = ['temperature_2m', 'apparent_temperature', 'precipitation_probabi
 export const roundSpot = ({ lat, lng }) => ({ lat: Math.round(lat * 10) / 10, lng: Math.round(lng * 10) / 10 })
 export function forecastUrl(spot) {
   const { lat, lng } = roundSpot(spot)
-  return `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&hourly=${HOURLY.join(',')}&daily=sunrise,sunset&timeformat=unixtime&timezone=auto&past_days=1&forecast_days=7`
+  return `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&hourly=${HOURLY.join(',')}&daily=sunrise,sunset&timeformat=unixtime&timezone=auto&past_days=3&forecast_days=7`
 }
 export function readForecast(json, at = Date.now()) {
   const h = json?.hourly

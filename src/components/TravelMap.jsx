@@ -19,6 +19,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { landDots } from '../lib/landDots.js'
 import { fitView, tilesFor, tileLevel, onView, moved, zoomed, between, NEAREST } from '../lib/spotMap.js'
 import { busiest } from '../lib/travels.js'
+import { roadFor, findRoads, ROADS_EVENT } from '../lib/roads.js'
 import { InlineIcon } from './IconPicker.jsx'
 
 const RAD = Math.PI / 180
@@ -134,6 +135,11 @@ function AreaMap({ region, routes, tab, front, picked, onPick, onBack }) {
   const [box, w, h] = useSize(), [view, setView] = useState(null), [missing, setMissing] = useState(false)
   const live = useRef(null), going = useRef(0), hand = useRef({ fingers: new Map(), dragged: false }), loaded = useRef(new Set()), level = useRef({ now: null, was: null })
   const ids = useMemo(() => new Set(region.places.map(p => p.id)), [region])
+  // The roads for the routes drawn strongly, as they come in (lib/roads.js).
+  const [, setRoads] = useState(0), strongIds = tab === 'routes' ? [picked, ...front].join() : ''
+  useEffect(() => { const h = () => setRoads(n => n + 1); window.addEventListener(ROADS_EVENT, h); return () => window.removeEventListener(ROADS_EVENT, h) }, [])
+  useEffect(() => { if (strongIds) findRoads(routes.filter(r => picked === r.id || front.has(r.id)).sort((a, b) => (b.id === picked) - (a.id === picked))) }, [strongIds, routes])   // eslint-disable-line react-hooks/exhaustive-deps
+  const wayOf = (r) => roadFor(r) || r.track || []
   const put = (v) => { live.current = v; setView(v) }
   const stop = () => cancelAnimationFrame(going.current)
   useEffect(() => stop, [])
@@ -145,7 +151,7 @@ function AreaMap({ region, routes, tab, front, picked, onPick, onBack }) {
     const step = (t) => { t0 ??= t; const k = Math.min(1, (t - t0) / 380); put(between(from, to, 1 - (1 - k) ** 3)); if (k < 1) going.current = requestAnimationFrame(step) }
     going.current = requestAnimationFrame(step)
   }
-  const ends = (list) => list.flatMap(r => [r.a, r.b, ...(r.track || [])])
+  const ends = (list) => list.flatMap(r => [r.a, r.b, ...wayOf(r)])
   const fit = (points, pad = 56) => fitView(points, w, h, { pad, whole: false })
   // What there is to see first: the routes you make most, or the places where you spend the most time.
   const whole = () => {
@@ -240,7 +246,7 @@ function AreaMap({ region, routes, tab, front, picked, onPick, onBack }) {
   const onRoutes = tab === 'routes', most = Math.max(...region.places.map(p => p.mins), 1), trips = Math.max(...routes.map(r => r.n), 1)
   const sizeOf = (p) => (onRoutes ? 12 + 10 * Math.sqrt(p.mins / most) : 16 + 28 * Math.sqrt(p.mins / most))
   const lines = view ? routes.map((r, i) => ({ r, i })).filter(({ r }) => ids.has(r.a.id) || ids.has(r.b.id)).reverse().map(({ r, i }) => ({ r, i, on: picked === r.id,
-    strong: onRoutes && (pickedRoute ? picked === r.id : front.has(r.id)), pts: [r.a, ...(r.track || []), r.b].map(p => onView(view, p, w, h)).map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ') })).sort((a, b) => a.strong - b.strong) : []
+    strong: onRoutes && (pickedRoute ? picked === r.id : front.has(r.id)), road: !!roadFor(r), pts: [r.a, ...wayOf(r), r.b].map(p => onView(view, p, w, h)).map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ') })).sort((a, b) => a.strong - b.strong) : []
   // Names on as many places as fit without covering each other: what's picked, then
   // the ends of the routes you make most, then where you spend the most time.
   const named = new Set()
@@ -260,12 +266,12 @@ function AreaMap({ region, routes, tab, front, picked, onPick, onBack }) {
           {tiles.map(t => <img key={t.id} src={t.url} alt="" draggable="false" style={{ left: t.left, top: t.top, width: t.size + .5, height: t.size + .5 }} onLoad={() => { loaded.current.add(t.url); setMissing(false) }} onError={(e) => { e.currentTarget.style.visibility = 'hidden'; setMissing(true) }} />)}
         </div>
         <svg width={w} height={h} aria-hidden="true">
-          {lines.map(({ r, i, on, strong, pts }) => {
+          {lines.map(({ r, i, on, strong, road, pts }) => {
             const wide = strong ? 3 + 5 * r.n / trips : 1.5
             return (
               <g key={r.id} className={`area-line ${strong ? 'strong' : ''}`}>
                 {strong && <polyline points={pts} className="area-edge" strokeWidth={wide + 3.5} />}
-                <polyline points={pts} className={`area-route ${r.track ? '' : 'guess'} ${on ? 'on' : ''}`} strokeWidth={wide} style={{ stroke: routeShade(i) }} />
+                <polyline points={pts} className={`area-route ${road || r.track ? '' : 'guess'} ${on ? 'on' : ''}`} strokeWidth={wide} style={{ stroke: routeShade(i) }} />
                 {onRoutes && <polyline points={pts} className="area-touch" data-testid="area-touch" onClick={() => { if (!justMoved()) onPick(on ? null : r.id) }} />}
               </g>
             )
@@ -286,7 +292,8 @@ function AreaMap({ region, routes, tab, front, picked, onPick, onBack }) {
         <button type="button" aria-label="Further out" onClick={() => step(-1)}>−</button>
         <button type="button" data-testid="area-whole" aria-label={onRoutes ? 'Show the routes you make most' : 'Show the places you’re at most'} onClick={() => { onPick(null); fly(whole()) }}><InlineIcon id={onRoutes ? "route" : "target"} size={20} /></button>
       </div>
-      <a className="spot-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>
+      {/* The route finder asks for both links. */}
+      <span className="spot-credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Fix the map</a></span>
     </div>
   )
 }

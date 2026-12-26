@@ -148,6 +148,7 @@ import { getFontPref, setFontPref, applyFont, getThemePref, setThemePref, applyT
 import { hydratePrefs, pushPrefs, reconcileBackgroundImages, pushBackgroundImage } from './lib/prefs.js'
 import { RECURRING_FILTER_EVENT } from './lib/viewFilter.js'
 import SeasonalEffects from './components/SeasonalEffects.jsx'
+import { WeatherGround } from './components/AppWeather.jsx'
 import { drawn } from './lib/motion.js'
 import ScreenGuard from './components/ScreenGuard.jsx'
 import { useSwipeNav } from './lib/swipeNav.js'
@@ -3692,9 +3693,10 @@ export default function App() {
   }
 
   return (
-    <div>
+    <div className="app-page">
       <div className="shimmer-bg" aria-hidden="true" />
       <div className="bg-illustration" aria-hidden="true" />
+      {tab === 'today' && motions.includes('weather') && <WeatherGround />}
       <SeasonalEffects layers={drawn(motions, resolveSeason(season).effect)} />
       <header className="header">
         <div className="header-top">

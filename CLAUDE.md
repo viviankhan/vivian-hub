@@ -94,6 +94,10 @@ Later the same day she asked for it over the app after all, as a choice: "The we
 other theme animations", on by default, and "The order of which you select the animations should determine which are over top the
 others". That is Settings → Look → Motion (`src/lib/motion.js`, `AppWeather.jsx`). It tints the page, so words stay dark.
 
+Then (2026-12-26): the weather belongs "near the top most part of the screen that you can scroll away from". Snow or water should move with "the
+tilt of the phone" and "accumulate faithfully", "At the very bottom of the interface ... so no one notices unless they scroll to the very bottom",
+with flowers "during spring time after a shower". That is `Ground.jsx`, from what really fell (`src/lib/ground.js`). Don't point to it on the page.
+
 Of a draft of those pages (2026-12-26): "Not gorgeous love… We want a LITTLE TO NO text. As little text as possible. The clothing
 should be layered and kitty cornered with a gentl 'dress warm. Layer up, X'", and "there's clearly a glitching repeated picture". So
 a page there is one picture and at most one short line, with the rest behind a tap. The sky is painted (`src/components/LiveSky.jsx`),

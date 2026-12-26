@@ -1,0 +1,126 @@
+// The ground at the very bottom of Today, past everything: the snow or rain that
+// really fell (lib/ground.js), and in spring, flowers after a shower. It's only
+// there to be found. Scrolling into it makes it splash, tilting the phone makes
+// it slosh or slide, and so does a tap. Part of the Weather motion in Settings →
+// Look. It rests whenever it's off screen; with reduced motion it's a picture.
+import { useEffect, useRef } from 'react'
+import { askTilt, needsTiltPermission } from './DayCoin.jsx'
+import { themeRgb } from './LiveSky.jsx'
+
+export const GROUND_H = 250   // px of page it takes up
+const STEP = 5, clamp = (n, a, b) => Math.max(a, Math.min(b, n))
+const css = (c, a = 1) => `rgba(${c.map(v => Math.round(v * 255)).join(',')},${a})`
+const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k)
+const WHITE = [1, 1, 1]
+const seeded = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647 }
+
+export default function Ground({ ground, rain = 0, snowing = 0, wind = .3 }) {
+  const ref = useRef(null), want = useRef(null); want.current = { ground, rain, snowing, wind }
+  const poke = useRef(null)
+  useEffect(() => {
+    const el = ref.current, x = el.getContext('2d'); if (!x) return
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches, rnd = seeded(Math.floor(Date.now() / 86400000) % 99991 + 7)
+    let W = 0, H = GROUND_H, floor = H, n = 0, h = [], v = [], s = [], bits = [], falls = [], plants = [], raf = 0, last = 0, tilt = 0, lean = 0, seen = 0, up = 0, C = null, sinceFall = 0
+    const deep = (k) => k * 96, wet = (g) => deep(g.water) * (1 - .82 * g.flowers)   // flowers stand in what's left of the shower, not under it
+    const colours = () => { C = { teal: themeRgb('--teal'), lav: themeRgb('--lavender'), peach: themeRgb('--peach'), pink: themeRgb('--rose') || themeRgb('--peach'), forest: themeRgb('--forest') } }
+    const setUp = () => {
+      const w = el.clientWidth; if (!w || w === W) return
+      const k = Math.min(2, devicePixelRatio || 1); W = w; el.width = W * k; el.height = H * k; x.setTransform(k, 0, 0, k, 0, 0)
+      const nav = document.querySelector('.bottom-nav'); floor = H - (nav && getComputedStyle(nav).display !== 'none' ? nav.offsetHeight : 0)
+      n = Math.ceil(W / STEP) + 1; const g = want.current.ground, a = rnd() * 9, b = rnd() * 9
+      h = Array(n).fill(wet(g)); v = Array(n).fill(0)
+      s = Array.from({ length: n }, (_, i) => Math.max(0, deep(g.snow) * (1 + .16 * Math.sin(i * .055 + a) + .09 * Math.sin(i * .13 + b))))
+      plants = g.flowers > .04 ? Array.from({ length: Math.round(W / 9) }, (_, i, all) => ({ x: (i + rnd()) / Math.round(W / 9) * W, tall: 34 + rnd() * 96, kind: rnd() < .44 ? 'grass' : ['daisy', 'tulip', 'bell', 'daisy', 'poppy'][Math.floor(rnd() * 5)], tone: rnd(), sway: rnd() * 6, late: rnd() * .5, size: 1 + rnd() * .6 })).sort((p, q) => q.tall - p.tall) : []
+      falls = []; bits = []; colours()
+    }
+    const top = (i) => { const j = clamp(Math.round(i), 0, n - 1); return Math.max(h[j], s[j]) }
+    const isSnow = () => want.current.ground.snow > 0
+    // Something lands or stirs at x, this hard (0 to 1).
+    const splash = (px, hard, count = 4) => {
+      const i = clamp(Math.round(px / STEP), 0, n - 1), y = floor - top(i)
+      if (want.current.ground.water > 0 && !isSnow()) for (let d = -4; d <= 4; d++) if (v[i + d] != null) v[i + d] -= hard * 150 * Math.cos(d / 4 * Math.PI / 2)
+      if (isSnow() && hard > .5) for (let d = -5; d <= 5; d++) { const j = i + d, to = j + Math.sign(d || 1) * 6; if (s[j] > 6 && s[to] != null) { const m = Math.min(s[j] * .22, 6) * (1 - Math.abs(d) / 6); s[j] -= m; s[to] += m } }
+      for (let k = 0; k < count && bits.length < 160; k++) bits.push({ x: px + (Math.random() - .5) * 10, y, vx: (Math.random() - .5) * 150 * (.4 + hard), vy: -(50 + Math.random() * 190) * (.35 + hard), r: isSnow() ? 1.2 + Math.random() * 2.4 : 1 + Math.random() * 2.2 })
+    }
+    poke.current = (px) => splash(px, .9, 16)
+    const move = (dt, ms) => {
+      const w = want.current, g = w.ground, mid = (n - 1) / 2
+      lean += (tilt - lean) * Math.min(1, dt * 5)
+      if (g.water > 0 && !isSnow()) {
+        const level = wet(g)
+        for (let r = 0; r < 2; r++) { const d = dt / 2
+          for (let i = 0; i < n; i++) { const to = Math.max(0, level + (i - mid) * STEP * lean * .55), l = h[i - 1] ?? h[i], q = h[i + 1] ?? h[i]; v[i] += ((to - h[i]) * 9 + (l + q - 2 * h[i]) * 420) * d; v[i] *= 1 - .9 * d }
+          for (let i = 0; i < n; i++) h[i] = clamp(h[i] + v[i] * d, 0, H * .85) }
+        // The same amount of water, wherever it has gone.
+        const off = level - h.reduce((a, b) => a + b, 0) / n; for (let i = 0; i < n; i++) h[i] = Math.max(0, h[i] + off * .2)
+      }
+      if (isSnow()) for (let r = 0; r < 4; r++) for (let i = 0; i < n - 1; i++) {   // snow slides once it's too steep
+        const drop = s[i] - s[i + 1] + lean * STEP * 1.5, over = Math.abs(drop) - STEP * .62; if (over <= 0) continue
+        const m = Math.min(over * .24, (drop > 0 ? s[i] : s[i + 1])); if (drop > 0) { s[i] -= m; s[i + 1] += m } else { s[i + 1] -= m; s[i] += m } }
+      sinceFall += dt; const every = w.rain ? .075 / w.rain : w.snowing ? .16 / w.snowing : 0
+      if (every && sinceFall > every) { sinceFall = 0; falls.push(w.rain ? { x: Math.random() * W, y: -12, vy: 430 + Math.random() * 160, r: 0 } : { x: Math.random() * W, y: -6, vy: 24 + Math.random() * 22, r: 1.4 + Math.random() * 2, p: Math.random() * 6 }) }
+      falls = falls.filter(f => { f.y += f.vy * dt; f.x += (f.r ? Math.sin(ms / 900 + f.p) * 9 : 0) * dt + lean * (f.r ? 60 : 120) * dt
+        const i = Math.round(f.x / STEP); if (f.y < floor - top(i)) return f.x > -20 && f.x < W + 20
+        if (f.r) { if (s[i] != null) { const level = s.reduce((a, b) => a + b, 0) / n; if (level < deep(g.snow) + 9) for (let d = -3; d <= 3; d++) if (s[i + d] != null) s[i + d] += f.r * .2 * (1 - Math.abs(d) / 4) } } else splash(f.x, .13, 2)
+        return false })
+      bits = bits.filter(b => { b.vy += (isSnow() ? 260 : 620) * dt; b.vx += lean * 260 * dt; b.x += b.vx * dt; b.y += b.vy * dt; return b.y < floor - top(b.x / STEP) + 3 && b.x > -9 && b.x < W + 9 })
+      up = Math.min(1, up + dt / 2.6)
+    }
+    const line = (a) => { x.beginPath(); x.moveTo(0, floor - a[0]); for (let i = 1; i < n - 1; i++) x.quadraticCurveTo(i * STEP, floor - a[i], (i + .5) * STEP, floor - (a[i] + a[i + 1]) / 2); x.lineTo(W, floor - a[n - 1]) }
+    const body = (a) => { line(a); x.lineTo(W, H); x.lineTo(0, H); x.closePath() }
+    const plant = (p, ms) => {
+      const g = want.current.ground, k = clamp((Math.min(g.flowers, still ? 1 : up * 1.5) - p.late * .5) / .6, 0, 1); if (k <= 0) return
+      const e = 1 - (1 - k) ** 3, tall = p.tall * e, b = (still ? 0 : Math.sin(ms / 1500 + p.sway) * (2 + want.current.wind * 3)) + lean * tall * .7, bx = p.x, by = floor + 4, tx = bx + b, ty = by - tall
+      const stem = mix(mix(C.forest, [.42, .68, .4], .7), WHITE, p.tone * .22); x.lineCap = 'round'; x.strokeStyle = css(stem); x.fillStyle = css(stem)
+      if (p.kind === 'grass') { x.beginPath(); x.moveTo(bx - 2, by); x.quadraticCurveTo(bx, by - tall * .4, tx * 1 + 3, ty + tall * .3); x.quadraticCurveTo(bx + 2.4, by - tall * .3, bx + 2, by); x.fill(); return }
+      x.lineWidth = 2; x.beginPath(); x.moveTo(bx, by); x.quadraticCurveTo(bx, by - tall * .55, tx, ty); x.stroke()
+      for (const d of [-1, 1]) { x.save(); x.translate(bx + b * .1, by - tall * (.2 + .1 * d)); x.rotate(d * .9 + lean * .3); x.beginPath(); x.ellipse(0, -8 * e, 2.6 * e, 9 * e, 0, 0, 7); x.fill(); x.restore() }
+      const open = clamp((k - .45) / .55, 0, 1) * p.size; if (open <= 0) return
+      x.save(); x.translate(tx, ty); x.rotate(b / Math.max(20, tall) * .8); x.scale(open, open)
+      const tones = [[.96, .66, .76], C.lav, C.peach, [.98, .84, .5], mix(C.lav, [.55, .5, .9], .5)], c = mix(tones[Math.floor(p.tone * 5)], [.95, .5, .62], .12), lite = mix(c, WHITE, .55), dark = mix(c, [.45, .2, .42], .25)
+      const petal = (r, w, l, y = 0) => { x.save(); x.rotate(r); const f = x.createLinearGradient(0, y, 0, y - l); f.addColorStop(0, css(dark)); f.addColorStop(.45, css(c)); f.addColorStop(1, css(lite)); x.fillStyle = f; x.beginPath(); x.moveTo(0, y); x.bezierCurveTo(-w, y - l * .35, -w * .8, y - l, 0, y - l); x.bezierCurveTo(w * .8, y - l, w, y - l * .35, 0, y); x.fill(); x.restore() }
+      if (p.kind === 'daisy') { for (let i = 0; i < 11; i++) petal(i / 11 * Math.PI * 2, 3.8, 11); const f = x.createRadialGradient(-1, -1, 0, 0, 0, 4.4); f.addColorStop(0, '#ffe28a'); f.addColorStop(1, '#e8a93c'); x.fillStyle = f; x.beginPath(); x.arc(0, 0, 4, 0, 7); x.fill() }
+      else if (p.kind === 'tulip') { petal(-.34, 8, 19, 5); petal(.34, 8, 19, 5); petal(0, 9, 20, 6) }
+      else if (p.kind === 'poppy') { for (let i = 0; i < 5; i++) petal(i / 5 * Math.PI * 2 + .3, 9.5, 13); x.fillStyle = css(mix(dark, [.25, .15, .3], .5)); x.beginPath(); x.arc(0, 0, 2.8, 0, 7); x.fill() }
+      else for (const [a, y] of [[-1.9, 4], [1.9, 9], [-2.1, 15], [2.7, 0]]) { x.save(); x.translate(0, y); petal(a, 5, 11); x.restore() }
+      x.restore()
+    }
+    const paint = (ms) => {
+      const g = want.current.ground; x.clearRect(0, 0, W, H); for (const p of plants) plant(p, ms)
+      if (g.water > 0 && !isSnow()) {
+        const f = x.createLinearGradient(0, floor - wet(g) - 12, 0, floor + 6), blue = mix(C.teal, [.5, .72, .95], .4)
+        body(h.map((a, i) => a + 3 + Math.sin(i * .09 + ms / 1700) * 1.6)); x.fillStyle = css(mix(blue, C.lav, .5), .3); x.fill()
+        f.addColorStop(0, css(mix(blue, WHITE, .5), .62)); f.addColorStop(.4, css(blue, .6)); f.addColorStop(1, css(mix(blue, C.forest, .3), .78)); body(h); x.fillStyle = f; x.fill()
+        x.save(); x.clip(); x.globalCompositeOperation = 'soft-light'; for (let i = 0; i < 7; i++) { const cx = ((i * 97 + ms / 60 * (i % 2 ? 1 : -1) * .5) % (W + 160) + W + 160) % (W + 160) - 80, cy = floor - 8 - (i * 37 % 60) * g.water, q = x.createRadialGradient(cx, cy, 0, cx, cy, 60); q.addColorStop(0, 'rgba(255,255,255,.6)'); q.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = q; x.save(); x.translate(0, cy); x.scale(1, .3); x.translate(0, -cy); x.fillRect(cx - 60, cy - 60, 120, 120); x.restore() } x.restore()
+        line(h); x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 1.6; x.stroke()
+      }
+      if (isSnow()) {
+        const cold = mix(mix(C.lav, C.teal, .45), [.66, .76, .93], .55), f = x.createLinearGradient(0, floor - deep(g.snow) * 1.2, 0, floor + 10)
+        x.save(); x.shadowColor = css(cold, .7); x.shadowBlur = 14; x.shadowOffsetY = -3; body(s); f.addColorStop(0, '#fff'); f.addColorStop(.35, css(mix(cold, WHITE, .78))); f.addColorStop(1, css(mix(cold, WHITE, .3))); x.fillStyle = f; x.fill(); x.restore()
+        // Hollows and rises, from the pile's own slope.
+        x.save(); body(s); x.clip(); for (let i = 2; i < n - 2; i += 2) { const sl = s[i + 2] - s[i - 2], q = x.createRadialGradient(i * STEP, floor - s[i] + 10, 0, i * STEP, floor - s[i] + 10, 26); q.addColorStop(0, sl < 0 ? css(cold, clamp(-sl * .05, 0, .3)) : `rgba(255,255,255,${clamp(sl * .08, 0, .5)})`); q.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = q; x.fillRect(i * STEP - 26, floor - s[i] - 16, 52, 52) } x.restore()
+        line(s); x.strokeStyle = 'rgba(255,255,255,.95)'; x.lineWidth = 2; x.stroke()
+      }
+      const drop = mix(C.teal, WHITE, .3)
+      for (const f of falls) { if (f.r) { x.fillStyle = '#fff'; x.shadowColor = css(C.lav); x.shadowBlur = 4; x.beginPath(); x.arc(f.x, f.y, f.r, 0, 7); x.fill(); x.shadowBlur = 0 } else { const q = x.createLinearGradient(0, f.y - 16, 0, f.y); q.addColorStop(0, css(drop, 0)); q.addColorStop(1, css(drop, .75)); x.strokeStyle = q; x.lineWidth = 1.6; x.beginPath(); x.moveTo(f.x - lean * 5, f.y - 16); x.lineTo(f.x, f.y); x.stroke() } }
+      for (const b of bits) { x.fillStyle = isSnow() ? '#fff' : css(drop, .8); if (isSnow()) { x.shadowColor = css(C.lav); x.shadowBlur = 3 } x.beginPath(); x.ellipse(b.x, b.y, b.r, b.r * (isSnow() ? 1 : 1.35), 0, 0, 7); x.fill(); x.shadowBlur = 0 }
+    }
+    const loop = (ms) => { raf = requestAnimationFrame(loop); const dt = Math.min(.033, (ms - last) / 1000 || 0); if (ms - last < 15) return; last = ms; if (ms - seen > 4000) { seen = ms; colours() } move(dt, ms); paint(ms) }
+    const start = () => { setUp(); if (!W) return; if (still) { up = 1; paint(0) } else if (!raf) { last = 0; raf = requestAnimationFrame(loop) } }
+    const stop = () => { cancelAnimationFrame(raf); raf = 0 }
+    const see = new IntersectionObserver(([e]) => (e.isIntersecting ? start() : stop())); see.observe(el)
+    const size = new ResizeObserver(() => { if (raf || still) start() }); size.observe(el)
+    // How fast you scrolled in is how hard it splashes.
+    let sy = scrollY, st = performance.now(), hit = 0
+    const onScroll = () => { const now = performance.now(), sp = (scrollY - sy) / Math.max(8, now - st); sy = scrollY; st = now; if (!raf || still || Math.abs(sp) < .15) return
+      if (!isSnow() && want.current.ground.water > 0) { const f = clamp(sp, -2.5, 2.5); for (let i = 0; i < n; i++) v[i] += f * 26 * Math.sin(i * .16 + st / 300) }
+      if (now - hit > 90 && Math.abs(sp) > .4) { hit = now; for (let k = 0; k < 3; k++) splash(Math.random() * W, clamp(Math.abs(sp) / 3, .15, .8), 5) } }
+    const onTilt = (e) => { if (e.gamma != null) { const to = Math.abs(e.beta || 0) > 90 ? -e.gamma : e.gamma; const was = tilt; tilt = clamp(to / 45, -1, 1); if (raf && Math.abs(tilt - was) > .12) splash(tilt > was ? W * .9 : W * .1, .5, 8) } }
+    if (!still) { addEventListener('scroll', onScroll, { passive: true }); addEventListener('deviceorientation', onTilt) }
+    return () => { stop(); see.disconnect(); size.disconnect(); removeEventListener('scroll', onScroll); removeEventListener('deviceorientation', onTilt) }
+  }, [Math.round(ground.water * 20), Math.round(ground.snow * 20), Math.round(ground.flowers * 10)])   // eslint-disable-line react-hooks/exhaustive-deps
+  // An iPhone only reports its tilt after a tap and a yes; the tap is this one.
+  const asked = useRef(false)
+  const tap = (e) => { poke.current?.(e.clientX - ref.current.getBoundingClientRect().left); if (!asked.current && needsTiltPermission()) { asked.current = true; askTilt() } }
+  return <canvas ref={ref} className="ground" data-testid="ground" data-snow={ground.snow.toFixed(2)} data-water={ground.water.toFixed(2)} data-flowers={ground.flowers.toFixed(2)} aria-hidden="true" style={{ height: GROUND_H }} onClick={tap} />
+}

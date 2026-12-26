@@ -46,12 +46,16 @@ for (let d = 7; d <= 20; d++) {
 const checkins = [8, 9, 10, 14, 15].flatMap(d => [[12, 2, 3], [22, 4, 4]].map(([h, mood, health]) => ({ id: `c${d}${h}`, date: `2026-12-${String(d).padStart(2, '0')}`, mood, moodFine: mood, health, emotions: [], note: '', photos: [], ts: new Date(2026, 11, d, h, 45).toISOString() })))
 const commitments = [8, 15].map(d => ({ id: 'climb' + d, user_id: UID, text: 'Climbing', date: `2026-12-${String(d).padStart(2, '0')}`, time: '20:00:00', duration_mins: 45, cat: 'health', done: true, created_at: '2026-12-01T00:00:00Z' }))
 const TILE = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><rect width="256" height="256" fill="#eef0e6" stroke="#d3d8ca"/><path d="M0 90H256M150 0V256M0 210L256 150" stroke="#fff" stroke-width="10"/></svg>'
+const pack = (pts) => { let s = '', la = 0, ln = 0; const one = (v) => { v = v < 0 ? ~(v << 1) : v << 1; while (v >= 32) { s += String.fromCharCode((32 | (v & 31)) + 63); v >>= 5 } s += String.fromCharCode(v + 63) }; for (const [a, b] of pts) { const x = Math.round(a * 1e5), y = Math.round(b * 1e5); one(x - la); one(y - ln); la = x; ln = y } return s }
 const open = async (w, h, events) => {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, serviceWorkers: 'block', reducedMotion: 'reduce' }), asked = [], tiles = []
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, serviceWorkers: 'block', reducedMotion: 'reduce' }), asked = [], tiles = [], roads = []
   await ctx.route('**/*', async (route) => {
     const req = route.request(), url = new URL(req.url())
     if (url.origin === ORIGIN) return route.continue()
     if (url.hostname === 'tile.openstreetmap.org') { tiles.push(url.pathname); return route.fulfill({ contentType: 'image/svg+xml', body: TILE }) }
+    // The route finder: a road with eleven bends between the first point asked for and the last.
+    if (url.hostname === 'routing.openstreetmap.de') { roads.push(url.pathname); const q = url.pathname.split('/').pop().split(';').map(x => x.split(',').map(Number)), a = q[0], b = q.at(-1)
+      return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ code: 'Ok', routes: [{ geometry: pack([...Array(13)].map((_, i) => [a[1] + (b[1] - a[1]) * i / 12 + (i % 12 ? (i % 2 ? .003 : 0) : 0), a[0] + (b[0] - a[0]) * i / 12])) }] }) }) }
     if (url.origin !== API) return route.abort()
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }, json = (status, body) => route.fulfill({ status, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(body) })
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors })
@@ -74,12 +78,12 @@ const open = async (w, h, events) => {
   await p.goto(ORIGIN + BASE); await p.waitForSelector('.nav-btn', { state: 'attached' }); await p.waitForTimeout(2500)
   await p.locator('.nav-btn', { hasText: 'Insights' }).first().dispatchEvent('click'); await p.getByTestId('lv-go-goals').waitFor()
   await p.waitForTimeout(2500)
-  return { p, tiles }
+  return { p, tiles, roads }
 }
 
 // Both sizes at once: each has its own page.
 await Promise.all([[320, 640], [393, 854]].map(async ([w, hh]) => {
-  const { p, tiles } = await open(w, hh, events)
+  const { p, tiles, roads } = await open(w, hh, events)
   p.setDefaultTimeout(6000)
   const pause = (t = 350) => p.waitForTimeout(t), n = (id) => p.getByTestId(id).count(), shot = async (name) => { if (process.env.SHOT_DIR) await p.screenshot({ path: `${process.env.SHOT_DIR}/${name}-${w}.png` }) }
   const drawn = () => p.evaluate(() => [...document.querySelectorAll('.area-map img')].filter(i => i.complete && i.naturalWidth).length)
@@ -133,6 +137,8 @@ await Promise.all([[320, 640], [393, 854]].map(async ([w, hh]) => {
   const routes = (await p.getByTestId('route-row').allInnerTexts()).map(x => x.replace(/\n/g, ' '))
   ok(`${w}px: routes, most trips first, with how you went`, /^1 Home\s+and\s+Chem Lab\s+20 trips/.test(routes[0]) && /20 drives/.test(routes[0]) && /Vertical Gym/.test(routes[1]), routes.join(' | '))
   ok(`${w}px: Routes zooms to the ones you make most`, await p.evaluate(() => { const m = document.querySelector('.area-map').getBoundingClientRect(), q = (n) => { const r = document.querySelector(`.area-spot[aria-label="${n}"]`).getBoundingClientRect(); return { x: r.x + r.width / 2 - m.x, y: r.y + r.height / 2 - m.y } }, a = q('Home'), b = q('Chem Lab'); return [a, b].every(p => p.x > 20 && p.y > 20 && p.x < m.width - 20 && p.y < m.height - 20) && Math.hypot(a.x - b.x, a.y - b.y) > 150 }))
+  await p.waitForFunction(() => [...document.querySelectorAll('.area-line.strong .area-route')].every(l => l.getAttribute('points').split(' ').length >= 13), null, { timeout: 9000 }).catch(() => {})
+  ok(`${w}px: the routes follow roads, each asked for once`, await p.evaluate(() => { const l = [...document.querySelectorAll('.area-line.strong .area-route')]; return l.length > 1 && l.every(x => x.getAttribute('points').split(' ').length >= 13) }) && roads.length >= 2 && new Set(roads).size === roads.length, roads.join(' '))
   await shot('routes')
   await p.getByTestId('route-row').first().click(); await pause(700)
   ok(`${w}px: tap one to see it on the map`, await p.locator('.area-route.on').count() === 1)
@@ -168,9 +174,9 @@ await Promise.all([[320, 640], [393, 854]].map(async ([w, hh]) => {
   await p.getByTestId('area-whole').click(); await pause(700); if (await p.locator('.tr-row.on').count()) throw new Error('something is still picked')
   await p.getByTestId('area-touch').last().dispatchEvent('click'); await pause(700); ok(`${w}px: tap a line on the map and its row lights up`, await p.locator('.tr-row.on').count() === 1 && /Chem Lab/.test(await p.locator('.tr-row.on').innerText()))
   // The map takes the theme's colours.
-  const look = async () => { const e = await p.evaluate(() => [getComputedStyle(document.querySelector('.area-tiles'), '::before').backgroundColor, getComputedStyle(document.querySelector('.area-route.on')).stroke, getComputedStyle(document.querySelector('.tr-find')).backgroundColor, getComputedStyle(document.querySelector('.study')).getPropertyValue('--leaf')]); return e.join() }
+  const look = async () => { const e = await p.evaluate(() => [getComputedStyle(document.querySelector('.area-route.on')).stroke, getComputedStyle(document.querySelector('.area-tiles'), '::before').backgroundColor, getComputedStyle(document.querySelector('.tr-find')).backgroundColor, getComputedStyle(document.querySelector('.study')).getPropertyValue('--leaf')]); return e.join() }
   const c0 = await look(); await p.evaluate(() => { document.documentElement.style.setProperty('--teal', '#E58463'); document.documentElement.style.setProperty('--forest', '#7C3E2C') }); await pause(); await shot('theme')
-  ok(`${w}px: the map and its lines change with the theme`, await look().then(c => c.split(/,(?=rgb|color|#)/).every((x, i) => x !== c0.split(/,(?=rgb|color|#)/)[i]) && /124, 62, 44/.test(c)), `${c0} → ${await look()}`)
+  ok(`${w}px: the map and its lines change with the theme`, await look().then(c => c.split(/,(?=rgb|color|#)/).every((x, i) => x !== c0.split(/,(?=rgb|color|#)/)[i]) && /229, 132, 99/.test(c)), `${c0} → ${await look()}`)
   ok(`${w}px: no phone emoji`, !/(?![0-9#*©®™])\p{Emoji}/u.test(await p.getByTestId('places-where').innerText()))
   ok(`${w}px: it fits`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await p.getByTestId('area-back').click(); await pause(); ok(`${w}px: and back to the globe`, await n('globe') === 1)

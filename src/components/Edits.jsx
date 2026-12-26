@@ -22,6 +22,25 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'Routes on the map follow real roads',
+    changes: [
+      'In Insights, Places, a route now follows the roads between its two ends, instead of straight lines between check-ins. It’s the likely way, picked to match your check-ins, so it can differ from the exact streets you took.',
+      'The map keeps its real roads, water, parks and buildings, with your theme’s colors washed over them. Zoom in to see buildings.',
+      'Bloom gets the roads from OpenStreetMap’s route finder. It sends the two ends of the route, and sometimes a few points between, and nothing else about you. That service keeps a log of requests. The answer is kept on your device, so each route is asked for once.',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    summary: 'Something to find at the very bottom of Today',
+    changes: [
+      'The weather stays at the top of the page now, so you can scroll away from it.',
+      'At the very bottom of Today is what really fell where you are: snow that piles up and melts, or rain that makes a puddle and drains.',
+      'It splashes when you scroll into it, and sloshes or slides when you tilt your phone. On an iPhone, tap it once first so it can ask to feel the tilt.',
+      'In spring, flowers come up there in the hours after a shower.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'The mood clouds and feelings are glass too',
     changes: [
       'On the mood sheet, the clouds and the feelings are glass in your theme’s colors, like the conditions. Each cloud’s tile is the color of its cloud, and changes color and size with it.',

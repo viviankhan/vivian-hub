@@ -58,7 +58,7 @@ export function symptomSays(r, episodes = [], today) {
   const known = mine.some(at => dayKey(at) <= back(today, 56)), way = known && Math.abs(now - was) >= 2 && Math.max(now, was) >= Math.min(now, was) * 1.5 ? (now > was ? 'more' : 'less') : null
   const latest = `The last one was ${last}.`, often = way ? `Logged ${way} often than in the 4 weeks before.` : ''
   if (usually) return { head: `${r.name} usually starts ${part === 'night' ? 'at night' : `in the ${part}`}.`, also: latest, sub: [latest, often].filter(Boolean).join(' '), glance: `${r.name} starts ${part === 'night' ? 'at night' : `in the ${part}s`}` }
-  if (way) return { head: `${r.name} has been logged ${way} often lately.`, sub: `Compared with the 4 weeks before. ${latest}`, also: latest, glance: `${r.name} ${way} often lately` }
+  if (way) return { counts: [now, was], head: `${r.name} has been logged ${way} often lately.`, sub: `Compared with the 4 weeks before. ${latest}`, also: latest, glance: `${r.name} ${way} often lately` }
   return { plain: true, head: `${r.name} was last logged ${last}.`, sub: r.dates.length > 1 ? `Before that, ${say(r.dates.at(-2))}.` : `The only time in ${MONTH}.`, glance: `${r.name} last logged ${last}` }
 }
 
@@ -129,7 +129,7 @@ export function areaFacts({ portrait: s, today, now = Date.now(), entries = [], 
   for (const [i, r] of (s.strata?.rows || []).entries()) {
     // When it was last logged says nothing you don't know, so by itself it waits
     // under More. What those days shared is worth a place.
-    const { plain, ...says } = symptomSays(r, episodes, today), data = symptomDays(r, { episodes, table: s.table, effects, today }), often = data.shared[0]
+    const { plain, counts = null, ...says } = symptomSays(r, episodes, today), data = { ...symptomDays(r, { episodes, table: s.table, effects, today }), counts }, often = data.shared[0]
     add('body', { id: 'fx:' + r.id, ...says, ...(plain && often ? { head: `${cap(r.name)} often comes on the same days as ${often}.`, sub: says.head, glance: `${cap(r.name)} and ${often}, often the same day` } : {}), data, aside: !!plain && !often, rank: i ? 56 - i : 80, part: 'body' })
   }
   const known = nights.filter(n => n.bedMs && n.wakeMs && n.date >= back(today, 7) && n.date <= today)

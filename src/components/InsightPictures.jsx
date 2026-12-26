@@ -289,6 +289,7 @@ const said1 = (d, v) => (LEVELS.includes(d.key) ? cap(rated(v, d.key)) : ['wake'
 export function Data({ d }) {
   const day = (k) => new Date(k + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'narrow' }), art = (v, size) => (d.key === 'mood' ? <MoodCloud v={step(v)} size={size} /> : d.key === 'energy' ? <Battery v={v} size={size * .8} /> : null)
   if (d.kind === 'times') return <div className="data" data-testid="data-times">
+    {d.counts && <div className="data-two">{[['Last 4 weeks', d.counts[0]], ['The 4 before', d.counts[1]]].map(([name, n]) => <div key={name}><small>{name}</small><b>{n ? `${n} day${n === 1 ? '' : 's'}` : 'None'}</b></div>)}</div>}
     {d.shared.length > 0 && <p>Those days often had <b>{d.shared.join(', ')}</b> too.</p>}
     {d.every > 1 && <p>It comes about every {d.every} days.</p>}
     {d.times.map((t, i) => <div key={i} className="data-time"><b>{shortDay(t.date)}</b><span>{t.at}{t.mins ? `, for ${hm(t.mins)}` : ''}</span>
