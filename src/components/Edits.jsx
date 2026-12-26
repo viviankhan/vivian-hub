@@ -20,6 +20,17 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'Repeating tasks can go in a block',
+    changes: [
+      'When you add an existing task to a block, your repeating tasks can be picked too, like Rise and Shine. It’s the same task, with its steps, not a copy.',
+      'Tasks with a place on them can be picked too, like Shower with Home, and so can meds. The reminder moves with it.',
+      'Only the icon of a task you can pick pulses, in that task’s own color. The bar at the bottom is one slim line in your theme’s colors.',
+      'You can arrange a block that slid because your morning started late. If its components repeat with it, they start when your morning does.',
+      'The minutes button on a step uses your theme’s colors instead of white.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'The real sky over the campfire',
     changes: [
       'The stars over the campfire are the ones really above you: every star is in its true place for the minute and where you are, and they move through the night. The Milky Way is where it really runs.',

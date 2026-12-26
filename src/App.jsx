@@ -40,7 +40,7 @@ import {
 import { savedMatch } from './lib/savedTasks.js'
 import useSavedRepeats from './lib/useSavedRepeats.js'
 import { getContainerPartRows, compareSetContainerPart } from './lib/containerPartStorage.js'
-import { containerPartKey, containerLayoutMap, partsForDay, resolveContainerDay, placedPartClock } from './lib/containerParts.js'
+import { containerPartKey, containerLayoutMap, partsForDay, resolveContainerDay, placedPartClock, ownTime } from './lib/containerParts.js'
 import { RECIPE_KEY, withRecipe, recipeFill } from './lib/containerRecipes.js'
 import { occKey, recurringOccurrencesForDate, splitTimePrefix, withDetachedExceptions } from './lib/occurrences.js'
 import { loadBlockParts, blockPartsSnapshot, BLOCK_PARTS_EVENT, BLOCK_PARTS_UI_ENABLED, visibleBlockParts, partOccId, layoutParts, dayParts, isStepTickId, partForOccId } from './lib/blockParts.js'
@@ -1401,7 +1401,7 @@ export default function App() {
     for (let d = 0; d < 8; d++) {
       const day = new Date(base.getFullYear(), base.getMonth(), base.getDate() + d)
       const key = `${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}`
-      const shifts = readDay('vivian_timeshift_' + key, {})
+      const shifts = { ...readDay('vivian_timeshift_' + key, {}), ...containerDayFor(key).partMoves }
       const removed = new Set(readDay('vivian_deleted_' + key, []))
       // A block's parts remind at their own times; a task made into a part is
       // announced as the part, not at its old time.
@@ -1456,14 +1456,14 @@ export default function App() {
     const { medIds, dayNotes } = lifelogSnapshot()
     const doses = doseRecords({ recurring: enriched, exceptions: scheduleExceptions, completions, dayNotes, medIds, from: dayKey(new Date(medNow).setHours(12) - 8 * 86400000), to: dayKey(medNow), now: medNow })
       .map(d => {
-        const task = enriched.find(t => t.id === d.taskId), mins = plannedMins(d.taskId, readShifts(d.date), d.plannedTime)
+        const task = enriched.find(t => t.id === d.taskId), mins = plannedMins(d.taskId, { ...readShifts(d.date), ...containerDayFor(d.date).partMoves }, d.plannedTime)
         const at = task?.location?.remindOnArrival ? task.location : null
         return { ...d, movedMs: Date.parse(dayNotes[d.key]?.movedTo || '') || null, startedMs: Date.parse(dayNotes[d.key]?.startedAt || '') || null, id: doseId(d.taskId, d.stepId), cat: task?.cat, time: mins == null ? null : hhmmOf(mins),
           away: !!at && !!lastSpot && medNow - Date.parse(lastSpot.at) < 12 * 3600000 && distanceMeters(lastSpot, at) > (at.radius || 150) + 50 }
       })
     const answered = new Set(doses.filter(d => !['unanswered', 'notYet'].includes(d.status)).map(d => d.key))
     return { ask: pendingMedChecks({ doses, answered: (date, id) => answered.has(`${date}_${id}`), snoozed: medSnooze, now: medNow }), moved: doses.filter(d => !answered.has(d.key) && d.movedMs > medNow) }
-  }, [loading, recurringTaskRows, recurringMeta, scheduleExceptions, completions, medSnooze, medNow, lifelogVer, dayEditsVer, lastSpot])
+  }, [loading, recurringTaskRows, recurringMeta, scheduleExceptions, completions, medSnooze, medNow, lifelogVer, dayEditsVer, lastSpot, containerDayFor])
   // Opening Bloom with today's dose still not checked off moves it to now, on
   // Today too. Once per opening; "Put it back" leaves it alone for the day.
   const saveShifts = useCallback((date, next) => {
@@ -1502,10 +1502,10 @@ export default function App() {
     return doseRecords({ recurring: enriched, exceptions: scheduleExceptions, completions, dayNotes, medIds, from: date, to: date, now: Date.now() })
       .some(d => {
         if (d.stepId || !['unanswered', 'notYet'].includes(d.status)) return false
-        const mins = plannedMins(d.taskId, readShifts(date), d.plannedTime)
+        const mins = plannedMins(d.taskId, { ...readShifts(date), ...containerDayFor(date).partMoves }, d.plannedTime)
         return mins == null || new Date(`${date}T00:00:00`).getTime() + mins * 60000 <= untilMs
       })
-  }, [recurringTaskRows, recurringMeta, scheduleExceptions, completions, lifelogVer, dayEditsVer])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [recurringTaskRows, recurringMeta, scheduleExceptions, completions, lifelogVer, dayEditsVer, containerDayFor])   // eslint-disable-line react-hooks/exhaustive-deps
   // What you've written, for what may be behind a missed dose (lib/doseWhy.js).
   const doseTexts = useMemo(() => {
     const { journal, dayNotes } = lifelogSnapshot()
@@ -1587,7 +1587,7 @@ export default function App() {
     const marked = (id) => saidNotDone(note(id))
     const deferredPrefix = 'deferred:' + date + ':'
     const deferred = new Set(commitments.filter(c => typeof c.id === 'string' && c.id.startsWith(deferredPrefix)).map(c => c.id.slice(deferredPrefix.length)))
-    const shifts = readDay('vivian_timeshift_' + date, {})
+    const shifts = { ...readDay('vivian_timeshift_' + date, {}), ...containerDayFor(date).partMoves }
     const removed = new Set(readDay('vivian_deleted_' + date, []))
     const dismissed = forInsights ? new Set(readDay('bloom_off_dismissed_' + date, [])) : null
     const liveOff = forInsights ? temporaryInsightExclusions(date) : null
@@ -2531,7 +2531,8 @@ export default function App() {
       const occ = occs.find(o => o.id === hostId)
       if (!occ || !occ.block || removed.includes(hostId)) continue
       const plan = recipeFill({ uid, date, hostId, recipe, hostStart: day.hostStarts?.[hostId],
-        dayEntry: containerPartRows[key]?.value?.blocks?.[hostId], existing })
+        dayEntry: containerPartRows[key]?.value?.blocks?.[hostId], existing,
+        repeats: new Map(occs.filter(o => !o.block && !removed.includes(o.id)).map(o => [o.id, { id: o.id, time: ownTime(o.id, o._time, readShifts(date)), durationMins: o._dur, done: completions[`${date}_${o.id}`] === true }])) })
       if (!plan) continue
       recipeTried.current.set(tag, epoch)
       recipePending.current.add(tag)

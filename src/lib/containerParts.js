@@ -15,7 +15,7 @@ export function partsForDay(layouts, date) {
       Number.isInteger(p.dur) && p.dur > 0 && p.start >= layout.start && p.start + p.dur <= 1440 && !where[p.id])
     if (!members.length) continue
     hosts[id] = { start: layout.start, parts: members, end: Math.max(...members.map(p => p.start + p.dur)),
-      ...(validMinute(layout.base) ? { base: layout.base } : {}), ...(Number.isInteger(layout.until) ? { until: layout.until } : {}) }
+      ...(validMinute(layout.base) ? { base: layout.base } : {}), ...(Number.isInteger(layout.until) ? { until: layout.until } : {}), ...(layout.auto ? { auto: true } : {}) }
     for (const p of members) where[p.id] = { ...p, host: id }
   }
   return { where, hosts }
@@ -73,6 +73,16 @@ export function packRunning(start, ordered, occupied, { min = 0, base = start, u
   return { layout: { start, parts, until, ...(base !== start ? { base } : {}) } }
 }
 
+// A block Bloom filled in for the day follows a late morning: the whole order
+// slides to when the block really begins, once, unless something in it is done.
+export function slideLayout(plan, scheduled, start) {
+  if (!plan?.auto || !validMinute(start) || !validMinute(scheduled) || start <= plan.start) return null
+  const by = start - plan.start
+  const parts = plan.parts.map(({ host, ...p }) => ({ ...p, start: p.start + by }))
+  if (parts.some(p => p.start + p.dur > 1440)) return null
+  return { start, parts, base: scheduled }
+}
+
 // One owner/day record makes a component reservation atomic even across
 // different blocks. Individual host revisions still let disjoint edits rebase.
 export const PARTS_PREFIX = 'container-parts:v2:'
@@ -85,8 +95,11 @@ export function parsePartKey(key) {
 export const validPartHost = id => typeof id === 'string' && !!id && !['__proto__', 'constructor', 'prototype'].includes(id)
 export const partRevision = (value, host) => value?.blocks?.[host]?.rev ?? null
 export const partSourceClock = row => row?.time ? row.time.slice(0, 5) : null
+// Where you do something doesn't keep it out of a block: a shower has Home on
+// it. Only a place that starts the task by itself does (Work).
+const placeStarts = c => !!c.location?.autoStart
 export function protectedPartSource(c) {
-  return !c || c.block || isFixed(c) || !!c.person || !!c.location || !!c.startedAt || !!c.endedAt ||
+  return !c || c.block || isFixed(c) || !!c.person || placeStarts(c) || !!c.startedAt || !!c.endedAt ||
     !!c.startExact || !!c.parked || !!c.openEndedTimer || !!c.extraSlots?.length || !!c.during?.length ||
     /^(c-pl-|c-app-|c-owntracks-|owntracks:)/i.test(c.id || '')
 }
@@ -95,6 +108,9 @@ export function protectedPartSource(c) {
 // out of its block, or the block's other tasks out of their order.
 export const recordedPart = c => !!c && (!!c.startedAt || !!c.endedAt) &&
   !protectedPartSource({ ...c, startedAt:null, endedAt:null, startExact:null })
+
+// A repeating task's own time that day: where you moved it, or its usual one.
+export const ownTime = (id, time, moves) => validMinute(moves?.[id]) ? partsClock(moves[id]) : time ? time.slice(0, 5) : null
 
 // The same source projection is used by the timeline, Calendar and reminder
 // schedules. If another editor changed the task's clock or duration, or a
@@ -151,15 +167,18 @@ const observedMinute = (ts, date) => {
 export function resolveContainerDay(layouts, date, { rows = [], events = [], moves = {}, removed = [] } = {}) {
   const saved = partsForDay(layouts, date)
   const hidden = new Set(removed)
-  const byId = new Map(rows.filter(r => !hidden.has(r.id)).map(r => [r.id,r]))
-  const startOf = r => r.recurring && validMinute(moves[r.id]) ? moves[r.id] : clockMins(r.time)
+  const byId = new Map(rows.filter(r => !hidden.has(r.id)).map(r => [r.id, r.recurring ? { ...r, time:ownTime(r.id, r.time, moves) } : r]))
+  const startOf = r => clockMins(r.time)
+  // A repeating task you moved or resized since is at its own time that day. The
+  // others keep their order.
+  const wentOwnWay = r => !!r?.recurring && !protectedPartSource(r)
   const hostStarts = Object.create(null)
   for (const r of byId.values()) {
-    if (r.block && !r.location && !r.startedAt && !r.endedAt && !isFixed(r)) hostStarts[r.id] = startOf(r)
+    if (r.block && !placeStarts(r) && !r.startedAt && !r.endedAt && !isFixed(r)) hostStarts[r.id] = startOf(r)
   }
   const anchors = []
   for (const r of byId.values()) {
-    const anchored = r.block ? (isFixed(r) || r.startedAt || r.endedAt || r.location) : (r.recorded || r.done || protectedPartSource(r))
+    const anchored = r.block ? (isFixed(r) || r.startedAt || r.endedAt || placeStarts(r)) : (r.recorded || r.done || protectedPartSource(r))
     if (!anchored) continue
     const observed = observedMinute(r.startedAt ?? r.openEndedTimer?.startAt, date)
     const start = observed ?? startOf(r)
@@ -184,16 +203,20 @@ export function resolveContainerDay(layouts, date, { rows = [], events = [], mov
     const own = new Set(plan.parts.map(p => p.id))
     if (hostStarts[id] !== (plan.base ?? plan.start)) {
       inactive[id] = 'The block’s scheduled start changed. Its tasks stay at their individual times until you save a new order.'
-    } else if (plan.parts.some(p => !placedPartClock(byId.get(p.id),p) && !recordedPart(byId.get(p.id)))) {
+    } else if (plan.parts.some(p => !placedPartClock(byId.get(p.id),p) && !recordedPart(byId.get(p.id)) && !wentOwnWay(byId.get(p.id)))) {
       inactive[id] = 'One of these tasks was changed or recorded elsewhere. Their individual times take priority.'
     } else {
       const clash = anchors.find(a => a.id !== id && !own.has(a.id) && plan.parts.some(p => a.start < p.start + p.dur && p.start < a.end))
       if (clash) inactive[id] = 'A saved order would overlap ' + clash.title + '. Its tasks stay at their individual times.'
       else {
         hosts[id] = plan
-        for (const p of plan.parts) if (!recordedPart(byId.get(p.id))) where[p.id] = saved.where[p.id]
+        for (const p of plan.parts) if (placedPartClock(byId.get(p.id),p)) where[p.id] = saved.where[p.id]
       }
     }
   }
-  return { where, hosts, inactive, savedHosts:saved.hosts, hostStarts }
+  // A repeating task can be a component too, as itself (Vivian, 2026-12-26). Its
+  // time that day is its place in the block, read like any other move for the day.
+  const partMoves = Object.create(null)
+  for (const [id, p] of Object.entries(where)) if (byId.get(id)?.recurring) partMoves[id] = p.start
+  return { where, hosts, inactive, savedHosts:saved.hosts, hostStarts, partMoves }
 }

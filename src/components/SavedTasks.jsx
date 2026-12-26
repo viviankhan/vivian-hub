@@ -42,7 +42,7 @@ export function SearchGlyph() {
 function SavedBadge({ item, categories }) {
   const look = savedTaskLook(item, categories)
   const fg = iconColorOn(look.color)
-  return <span className="saved-ico" style={{ background: look.color, color: fg }}>{look.icon ? <Icon value={look.icon} size={16} color={fg} /> : (taskName(item) || '?').slice(0, 1).toUpperCase()}</span>
+  return <span className="saved-ico" style={{ '--ico': look.color, background: look.color, color: fg }}>{look.icon ? <Icon value={look.icon} size={16} color={fg} /> : (taskName(item) || '?').slice(0, 1).toUpperCase()}</span>
 }
 
 function SavedRow({ kind, item, componentPick = false, where = '', onPick, onEdit = null, onDelete, categories, mode }) {

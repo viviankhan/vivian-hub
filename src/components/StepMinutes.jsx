@@ -6,7 +6,7 @@ export default function StepMinutes({ label, minutes, explicit, active, onSave, 
   const [draft, setDraft] = useState(startOpen ? (minutes > 0 ? String(minutes) : '') : null)
   const value = Number(draft)
   const valid = Number.isInteger(value) && value >= 1 && value <= 1440
-  const button = { minHeight:44, padding:'0 8px', border:'1px solid var(--border)', borderRadius:10, background:'var(--card, #fff)', color:'var(--text)', fontSize:12, fontWeight:700 }
+  const button = { minHeight:44, padding:'0 8px', border:'1px solid color-mix(in srgb, var(--teal) 34%, var(--cream))', borderRadius:10, background:'color-mix(in srgb, var(--teal) 16%, var(--cream))', color:'var(--text)', fontSize:12, fontWeight:700 }
   if (draft === null) return <button type="button" aria-label={`Set planned minutes for ${label}`} data-testid="step-plan-minutes"
     onClick={e=>{ e.stopPropagation(); setDraft(minutes > 0 ? String(minutes) : '') }} style={{ ...button, whiteSpace:'nowrap', flexShrink:0, ...(narrow && !(minutes > 0) ? { whiteSpace:'normal', width:49, lineHeight:1.2 } : {}) }}>
     {minutes > 0 ? `${minutes} min` : active && !narrow ? 'Now · set time' : 'Set time'}
@@ -17,7 +17,7 @@ export default function StepMinutes({ label, minutes, explicit, active, onSave, 
     <label style={{ display:'grid', gap:2, fontSize:11 }}>
       Planned minutes
       <input autoFocus name="minutes" aria-label={`Planned minutes for ${label}`} type="number" inputMode="numeric" min="1" max="1440" step="1" value={draft}
-        onChange={e=>setDraft(e.target.value)} style={{ width:84, height:44, padding:'0 7px', border:'1px solid var(--border)', borderRadius:10, fontSize:16 }} />
+        onChange={e=>setDraft(e.target.value)} style={{ width:84, height:44, padding:'0 7px', border:'1px solid color-mix(in srgb, var(--teal) 34%, var(--cream))', borderRadius:10, fontSize:16 }} />
     </label>
     <button type="submit" disabled={!valid} style={button}>Save</button>
     {explicit > 0 && <button type="button" onClick={()=>{ onSave(null);setDraft(null) }} style={button}>Auto</button>}
