@@ -15,7 +15,7 @@ const EDIT_LOG = [
     summary: 'The mood clouds and feelings are glass too',
     changes: [
       'On the mood sheet, the clouds and the feelings are glass in your theme’s colors, like the conditions. Each cloud’s tile is the color of its cloud, and changes color and size with it.',
-      'The health and energy sliders are in your theme’s colors, and the Energy, Why and Edit list buttons match.',
+      'The health slider is in your theme’s colors. Energy goes from blue for drained to pink for buzzing, blended with your theme. The Energy, Why and Edit list buttons match.',
     ],
   },
   {
