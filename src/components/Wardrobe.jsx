@@ -1,0 +1,100 @@
+// Your wardrobe: your own clothes in Bloom's drawing style.
+//   Closet            the clothes you have, for every page that draws an outfit
+//   AddClothes        the camera tile: one photo → the pieces in it
+//   PieceEditor       what a piece is, its colour and pattern, or take it out
+//   WardrobePage      Settings → More → Wardrobe
+// A photo is only read after you say yes, once. A redrawn copy goes (no place or
+// time in it), only the pieces are kept, and the photo isn't (lib/foodPhoto.js).
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Garment } from './Clothes.jsx'
+import { Icon } from './IconPicker.jsx'
+import { PIECES } from '../lib/weather.js'
+import { PATTERNS, newPieceId, normalizePiece, takeIn } from '../lib/wardrobe.js'
+import { clothesAiOn, setClothesAi, clothesAiReady, readClothesPhoto, openFoodPhoto } from '../lib/foodPhoto.js'
+import { currentStorageUser } from '../lib/storage.js'
+import '../styles/daybreak.css'
+
+export const Closet = createContext({ wardrobe: {}, onPieces: null })
+export const useCloset = () => useContext(Closet)
+
+// Above everything, and a tap or swipe in it never reaches the page behind.
+function Over({ label, testId, onClose, children }) {
+  const box = useRef(null), stop = (e) => e.stopPropagation()
+  useEffect(() => {
+    const was = document.activeElement; box.current?.focus()
+    const key = (e) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); onClose() } }
+    window.addEventListener('keydown', key, true); return () => { window.removeEventListener('keydown', key, true); was?.focus?.() }
+  }, [])   // eslint-disable-line react-hooks/exhaustive-deps
+  return createPortal(<div className="wd-over" onClick={e => { stop(e); if (e.target === e.currentTarget) onClose() }} onTouchStart={stop} onTouchEnd={stop} onKeyDown={stop}>
+    <div ref={box} tabIndex={-1} className="wd-card" role="dialog" aria-modal="true" aria-label={label} data-testid={testId}>{children}</div>
+  </div>, document.body)
+}
+
+export function PieceEditor({ id = null, piece = null, onClose }) {
+  const { onPieces } = useCloset(), [p, setP] = useState(piece || { kind: 'sweater', color: '#7fb0b8', color2: '', pattern: 'plain', name: '' })
+  const put = (patch) => setP(x => ({ ...x, ...patch }))
+  const save = () => { const n = normalizePiece({ ...p, at: p.at || Date.now() }), key = id || newPieceId(); if (n) onPieces({ [key]: n }); onClose(n ? key : null) }
+  return <Over label={id ? 'Change this piece' : 'Add a piece'} testId="wd-editor" onClose={() => onClose(null)}>
+    <div className="wd-big"><Garment id={p.kind} piece={p} size={150} /></div>
+    <div className="wd-row wd-colors">
+      <label className="wd-color" style={{ background: p.color }}><input type="color" value={p.color} aria-label="Color" data-testid="wd-color" onChange={e => put({ color: e.target.value })} /></label>
+      {p.pattern !== 'plain' && <label className="wd-color" style={{ background: p.color2 || '#ffffff' }}><input type="color" value={p.color2 || '#ffffff'} aria-label="Second color" data-testid="wd-color2" onChange={e => put({ color2: e.target.value })} /></label>}
+      {PATTERNS.map(k => <button key={k} type="button" className="wd-chip" aria-label={k} aria-pressed={p.pattern === k} data-testid={`wd-${k}`} onClick={() => put({ pattern: k })}><Garment id="tee" piece={{ ...p, pattern: k }} size={34} /></button>)}
+    </div>
+    <div className="wd-row wd-kinds" role="group" aria-label="What it is">{Object.keys(PIECES).filter(k => k !== 'sunscreen').map(k => <button key={k} type="button" className="wd-chip" data-kind={k} aria-label={PIECES[k]} aria-pressed={p.kind === k} onClick={() => put({ kind: k })}><Garment id={k} piece={{ ...p, kind: k }} size={48} /></button>)}</div>
+    <input className="rail-emo-input" value={p.name} maxLength={40} placeholder={PIECES[p.kind]} aria-label="Name" data-testid="wd-name" onChange={e => put({ name: e.target.value })} />
+    <div className="wd-end">{id && <button type="button" className="mind-link" data-testid="wd-remove" onClick={() => { onPieces({ [id]: null }); onClose(null) }}>Remove</button>}<button type="button" className="fl-word" data-testid="wd-save" onClick={save}>Save</button></div>
+  </Over>
+}
+
+function Ask({ onYes, onHand, onClose }) {
+  return <Over label="Read clothes from photos" testId="wd-ask" onClose={onClose}>
+    <p>Bloom can find the clothes in your photos and draw them. A copy of the photo goes through Bloom’s server to Gemma, an open AI model run by Cloudflare. That includes anyone in the photo. Bloom doesn’t keep the photo.</p>
+    <p>Cloudflare says it doesn’t train AI on what’s sent. <a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/" target="_blank" rel="noreferrer">How Cloudflare handles data</a></p>
+    <div className="wd-end"><button type="button" className="mind-link" data-testid="wd-by-hand" onClick={onHand}>Add by hand</button><button type="button" className="fl-word" data-testid="wd-yes" onClick={onYes}>Read my photos</button></div>
+  </Over>
+}
+
+// onFound: the ids in the photo, old and new, and which are new.
+export function AddClothes({ onFound }) {
+  const { wardrobe, onPieces } = useCloset(), input = useRef(null), alive = useRef(true), [step, setStep] = useState(''), [said, setSaid] = useState('')
+  useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
+  const owner = currentStorageUser(), choose = () => input.current?.click()
+  const start = async () => { setSaid(''); if (!(await clothesAiReady())) { setStep('hand'); return } if (clothesAiOn(owner)) choose(); else setStep('ask') }
+  const read = async (file) => {
+    if (!file) return
+    setStep('reading')
+    let found = null
+    try { found = await readClothesPhoto((await openFoodPhoto(file)).image, owner) } catch {}
+    if (!alive.current) return
+    setStep('')
+    const got = found ? takeIn(found, wardrobe) : null
+    if (!got?.wear.length) { setSaid(found ? 'No clothes found in that one.' : 'That photo couldn’t be read.'); return }
+    if (Object.keys(got.add).length) onPieces(got.add)
+    onFound?.(got.wear, Object.keys(got.add))
+  }
+  return <>
+    <button type="button" className={`wd-add${step === 'reading' ? ' busy' : ''}`} data-testid="wd-add" aria-label={step === 'reading' ? 'Finding the clothes' : 'Add clothes from a photo'} disabled={step === 'reading'} onClick={start}><Icon value="glyph:camera" size={30} color="currentColor" /></button>
+    <input ref={input} type="file" accept="image/*" hidden data-testid="wd-file" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; read(f) }} />
+    {said && <button type="button" className="wd-said" role="status" onClick={() => { setSaid(''); setStep('hand') }}>{said} <b>Add by hand</b></button>}
+    {step === 'ask' && <Ask onYes={() => { setClothesAi(owner, true); setStep(''); choose() }} onHand={() => setStep('hand')} onClose={() => setStep('')} />}
+    {step === 'hand' && <PieceEditor onClose={(id) => { setStep(''); if (id) onFound?.([id], []) }} />}
+  </>
+}
+
+// Settings → More → Wardrobe. Tap a piece to change it or take it out.
+export function WardrobePage({ closet }) {
+  const [edit, setEdit] = useState(null), owner = currentStorageUser(), [on, setOn] = useState(() => clothesAiOn(owner)), [hand, setHand] = useState(false)
+  if (!closet) return null
+  const own = Object.entries(closet.wardrobe).sort((a, b) => Object.keys(PIECES).indexOf(a[1].kind) - Object.keys(PIECES).indexOf(b[1].kind) || b[1].at - a[1].at)
+  return <Closet.Provider value={closet}><div className="db-settings" data-testid="wardrobe">
+    <div className="page-title">Wardrobe</div>
+    <div className="wx-pieces wd-page"><AddClothes onFound={() => setOn(clothesAiOn(owner))} />
+      {own.map(([id, p]) => <button key={id} type="button" data-id={id} aria-label={p.name || PIECES[p.kind]} onClick={() => setEdit(id)}><Garment id={p.kind} piece={p} size={78} /></button>)}</div>
+    <div className="wd-foot"><button type="button" className="mind-link" data-testid="wd-hand" onClick={() => setHand(true)}>Add by hand</button>
+      {on && <button type="button" className="mind-link" data-testid="wd-off" onClick={() => { setClothesAi(owner, false); setOn(false) }}>Stop reading photos</button>}</div>
+    {edit && closet.wardrobe[edit] && <PieceEditor key={edit} id={edit} piece={closet.wardrobe[edit]} onClose={() => setEdit(null)} />}
+    {hand && <PieceEditor onClose={() => setHand(false)} />}
+  </div></Closet.Provider>
+}

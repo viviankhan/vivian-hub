@@ -137,9 +137,9 @@ export function normalizeOutfits(v) {
 }
 export const hasOutfit = (o) => !!o && (o.items?.length > 0 || !!o.note)
 // Pieces suggested on four or more nights that you picked other things, and never took.
-export function neverPicked(outfits) {
+export function neverPicked(outfits, wardrobe = {}) {
   const shown = {}, took = new Set()
-  for (const o of Object.values(obj(outfits))) if (o.items?.length) { for (const id of o.shown || []) shown[id] = (shown[id] || 0) + 1; for (const id of o.items) took.add(id) }
+  for (const o of Object.values(obj(outfits))) if (o.items?.length) { for (const id of o.shown || []) shown[id] = (shown[id] || 0) + 1; for (const id of o.items) took.add(wardrobe?.[id]?.kind || id) }
   return Object.keys(shown).filter(id => shown[id] >= 4 && !took.has(id))
 }
 // What you wore the last time it felt about like this.

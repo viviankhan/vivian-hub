@@ -3,7 +3,7 @@
 //   Outfit   the whole look, laid out corner to corner and overlapping, the way
 //            you'd put clothes on the bed the night before
 import { useId } from 'react'
-import { PIECES } from '../lib/weather.js'
+import { piecesOf } from '../lib/wardrobe.js'
 
 const mix = (a, n, b) => `color-mix(in srgb, ${a} ${n}%, ${b})`
 // Each piece's own colour, so an outfit goes together and nothing is one flat shade.
@@ -85,7 +85,14 @@ const ART = {
   sunhat: ({ b, b2, s, l, e, knit }) => <><ellipse {...b2} cx="100" cy="124" rx="86" ry="34" /><ellipse {...knit} cx="100" cy="124" rx="86" ry="34" /><path {...s} d="M46 126Q100 156 156 124L152 112H50Z" /><path {...b} d="M54 118Q50 50 100 48Q150 50 146 118Q100 140 54 118Z" /><path {...knit} d="M54 118Q50 50 100 48Q150 50 146 118Q100 140 54 118Z" /><path {...e} d="M53 98Q100 120 147 98L146 119Q100 141 54 119Z" /><path {...l} d="M66 72Q74 58 90 56Q76 70 72 94L64 91Q62 80 66 72Z" /></>,
   sunscreen: ({ b, s, l, e, line }) => <><path {...e} d="M78 22H122V52H78Z" /><path {...b} d="M66 52H134Q144 60 144 76L138 178Q100 186 62 178L56 76Q56 60 66 52Z" /><path {...s} d="M116 54C124 90 122 146 118 182L138 178L144 76Q144 60 134 52Z" /><path {...l} d="M68 66L72 164H80L78 66Z" /><circle cx="100" cy="112" r="15" fill="#f7c566" /><path stroke="#f7c566" strokeWidth="5" strokeLinecap="round" d="M100 86v-7M100 145v-7M74 112h-7M133 112h-7M82 94l-5-5M123 135l-5-5M118 94l5-5M77 135l5-5" /></>,
 }
-export function Garment({ id, size = 64, className = '' }) {
+const PRINT = {
+  stripes: (c) => [18, <rect key="a" y="0" width="18" height="7" fill={c} />],
+  checks: (c) => [22, <g key="a" fill={c}><rect width="22" height="8" opacity=".55" /><rect width="8" height="22" opacity=".55" /></g>],
+  dots: (c) => [18, <g key="a" fill={c}><circle cx="5" cy="5" r="3" /><circle cx="14" cy="14" r="3" /></g>],
+  floral: (c) => [34, <g key="a" fill={c}>{[[9, 10], [26, 26]].map(([x, y]) => <g key={x}>{[0, 72, 144, 216, 288].map(r => <ellipse key={r} cx={x} cy={y - 4.4} rx="2.6" ry="4" transform={`rotate(${r} ${x} ${y})`} />)}<circle cx={x} cy={y} r="1.9" fill="#f2c25b" /></g>)}</g>],
+}
+// piece: one of your own (lib/wardrobe.js), in its own colour and pattern.
+export function Garment({ id, piece = null, size = 64, className = '' }) {
   const u = 'g' + useId().replace(/:/g, ''), draw = ART[id]
   if (!draw) return null
   const lite = mix('var(--gt)', 80, '#fff'), dark = mix('var(--gt)', 74, '#2c2f58')
@@ -94,36 +101,42 @@ export function Garment({ id, size = 64, className = '' }) {
     s: { fill: `url(#${u}s)` }, l: { fill: `url(#${u}l)` }, knit: { fill: `url(#${u}k)`, opacity: .3 },
     line: { fill: 'none', stroke: mix('var(--gt)', 58, '#2c2f58'), strokeWidth: 2.4, strokeLinecap: 'round', strokeLinejoin: 'round', opacity: .6 }, dot: { fill: mix('var(--gt)', 48, '#2c2f58') }, white: { fill: mix('var(--gt)', 12, '#fffaf3') },
   }
-  return <svg className={`gm ${className}`} data-piece={id} viewBox="0 0 200 200" width={size} height={size} aria-hidden="true" style={{ '--gt': TINT[id] }}>
+  // The pattern is laid over the cloth alone: the same shapes again, everything else left out.
+  const print = piece && PRINT[piece.pattern]?.(piece.color2 || '#ffffff'), none = { display: 'none' }
+  const only = { b: { fill: `url(#${u}p)` }, b2: { fill: `url(#${u}p)` }, e: none, s: none, l: none, knit: none, line: none, dot: none, white: none }
+  return <svg className={`gm ${className}`} data-piece={id} viewBox="0 0 200 200" width={size} height={size} aria-hidden="true" style={{ '--gt': piece?.color || TINT[id] }}>
     <defs>
       <linearGradient id={`${u}b`} x1=".1" y1="0" x2=".7" y2="1"><stop offset="0" stopColor={lite} /><stop offset=".55" stopColor="var(--gt)" /><stop offset="1" stopColor={mix('var(--gt)', 86, '#2c2f58')} /></linearGradient>
       <linearGradient id={`${u}d`} x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stopColor={mix('var(--gt)', 92, '#fff')} /><stop offset="1" stopColor={dark} /></linearGradient>
       <linearGradient id={`${u}s`} x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stopColor="#23264f" stopOpacity="0" /><stop offset="1" stopColor="#23264f" stopOpacity=".24" /></linearGradient>
       <linearGradient id={`${u}l`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".34" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
       <pattern id={`${u}k`} width="7" height="8" patternUnits="userSpaceOnUse"><path d="M0 1L3.5 5L7 1M0 5L3.5 9L7 5" fill="none" stroke={mix('var(--gt)', 50, '#2c2f58')} strokeWidth="1.1" /></pattern>
+      {print && <pattern id={`${u}p`} width={print[0]} height={print[0]} patternUnits="userSpaceOnUse">{print[1]}</pattern>}
     </defs>
     {draw(p)}
+    {print && <g opacity=".82">{draw(only)}</g>}
   </svg>
 }
 
 // Where each piece goes: across and down in %, how big, how far turned, what's in front.
 const MAIN = ['coat', 'raincoat', 'jacket', 'dress', 'sweater', 'longsleeve', 'tee']
 const SPOT = {
-  main: [42, 47, 78, -9, 4], under: [68, 38, 64, 12, 3], under2: [31, 32, 54, -18, 2], legs: [69, 69, 58, 9, 2], head: [22, 15, 40, -16, 6], neck: [78, 57, 46, 14, 6], hands: [19, 81, 38, -14, 7], feet: [71, 85, 46, 7, 7], hold: [80, 18, 52, 20, 1], face: [24, 38, 36, -12, 8], tube: [87, 60, 28, 14, 6],
+  main: [42, 47, 78, -9, 4], under: [68, 38, 64, 12, 3], under2: [31, 32, 54, -18, 2], legs: [68, 66, 60, 9, 2], head: [22, 15, 40, -16, 6], neck: [78, 57, 46, 14, 6], hands: [19, 81, 38, -14, 7], feet: [79, 87, 41, 7, 7], hold: [80, 18, 52, 20, 1], face: [24, 38, 36, -12, 8], tube: [87, 60, 28, 14, 6],
 }
 const PLACE = { trousers: 'legs', shorts: 'legs', skirt: 'legs', boots: 'feet', rainboots: 'feet', shoes: 'feet', sandals: 'feet', hat: 'head', sunhat: 'head', scarf: 'neck', gloves: 'hands', umbrella: 'hold', sunglasses: 'face', sunscreen: 'tube' }
-export function layout(ids) {
-  const tops = MAIN.filter(id => ids.includes(id)), spots = ['main', 'under', 'under2'], seen = {}
-  return ids.filter(id => PIECES[id]).map(id => {
-    const at = tops.includes(id) ? spots[tops.indexOf(id)] : PLACE[id]
+export function layout(pieces) {
+  const top = (p) => MAIN.indexOf(p.kind), tops = pieces.filter(p => top(p) >= 0).sort((a, b) => top(a) - top(b)), spots = ['main', 'under', 'under2'], seen = {}
+  return pieces.map(p => {
+    const at = tops.includes(p) ? spots[tops.indexOf(p)] : PLACE[p.kind]
     if (!at || seen[at]) return null
     seen[at] = 1; const [x, y, w, r, z] = SPOT[at]
-    return { id, x, y, w, r, z }
+    return { p, x, y, w, r, z }
   }).filter(Boolean)
 }
-export function Outfit({ ids, onTap, label }) {
-  const list = layout(ids)
-  return <div className="outfit-art" data-testid="outfit-art" role="img" aria-label={label || ids.map(id => PIECES[id]).filter(Boolean).join(', ')} onClick={onTap}>
-    {list.map((p, i) => <span key={p.id} data-id={p.id} style={{ left: `${p.x - p.w / 2}%`, top: `${p.y - p.w / 2}%`, width: `${p.w}%`, zIndex: p.z, '--r': `${p.r}deg`, '--n': i }}><Garment id={p.id} size="100%" /></span>)}
+// ids: your own pieces and stand-ins, as an outfit holds them.
+export function Outfit({ ids, wardrobe = {}, label }) {
+  const pieces = piecesOf(ids, wardrobe)
+  return <div className="outfit-art" data-testid="outfit-art" role="img" aria-label={label || pieces.map(p => p.name).join(', ')}>
+    {layout(pieces).map(({ p, ...at }, i) => <span key={p.id} data-id={p.id} data-kind={p.kind} style={{ left: `${at.x - at.w / 2}%`, top: `${at.y - at.w / 2}%`, width: `${at.w}%`, zIndex: at.z, '--r': `${at.r}deg`, '--n': i }}><Garment id={p.kind} piece={p.color ? p : null} size="100%" /></span>)}
   </div>
 }
