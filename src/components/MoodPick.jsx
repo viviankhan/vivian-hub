@@ -35,7 +35,7 @@ export function MoodGradient({ value = null, onChange }) {
 // How healthy the mood feels, apart from how high it is: a high can feel
 // unwell and a low can feel sound. Unset until you touch it; 1 (unhealthy) to
 // 5 (healthy), saved on the check-in as `health`.
-export const HEALTH_GRADIENT = 'linear-gradient(90deg, #D49A9A, #E6CDA6, #A9D3B4)'
+export const HEALTH_GRADIENT = 'linear-gradient(90deg, var(--bloom-header-mid), var(--bloom-header-start), var(--teal))'
 export function HealthSlider({ value = null, onChange }) {
   return (
     <div className="health-pick">

@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'The mood clouds and feelings are glass too',
+    changes: [
+      'On the mood sheet, the clouds and the feelings are glass in your theme’s colors, like the conditions. Each cloud’s tile is the color of its cloud, and changes color and size with it.',
+      'The health slider is in your theme’s colors, and the Energy, Why and Edit list buttons match.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'The weather drifts over Bloom, and you can stack the animations',
     changes: [
       'The weather outside is one of Bloom’s animations now, and it’s on unless you turned motion off. Clouds, sunlight, rain, snow, fog or stars drift lightly over the page.',
@@ -43,9 +51,9 @@ const EDIT_LOG = [
     summary: 'A bigger, easier map in Insights, with directions',
     changes: [
       'The map in Insights, Places fills more of the screen. Move it with one finger, pinch to zoom, or tap twice to go in and tap with two fingers to go out. You can also tap twice, hold, and slide down or up. It no longer goes blank while it zooms.',
-      'Routes opens zoomed in on the trips you make most. The routes in the list are bold on the map and the rest are faint. Tap a line or its row to go to it. The third button by + and − brings the view back.',
+      'Places opens on the map, zoomed in on the trips you make most. The globe is still there: tap Globe in the corner. The routes in the list are bold on the map and the rest are faint. Tap a line or its row to go to it. The third button by + and − brings the view back.',
       'The map, its lines and the list are in your theme’s colors and change with it. The rest of Insights had one fixed teal in places; that follows your theme now too.',
-      'The heavy bars are gone. The list is numbered, with a search box and an order: most or least traveled, most or least recent, furthest or shortest.',
+      'The heavy bars are gone. The list is numbered, with a search box and an order: most or least traveled (visited, for places), most or least recent, furthest or shortest.',
       'The arrow on a row opens directions in Apple Maps on an iPhone, iPad or Mac, and in Google Maps on anything else. On a route it goes to the other end from where you are. If you’re at neither end, it asks which one.',
       'The blue arrow emoji between two places is a Bloom icon now. Bloom also checks its own screens for characters a phone would turn into emojis, before a change goes live.',
     ],
@@ -152,7 +160,7 @@ const EDIT_LOG = [
       'Synthesize starts with links that join up, one thing leading into the next, like something you wrote about, a lower mood the next day, and less energy after that. Bloom checks each step and that the two ends go together too.',
       'A link counts for more when it keeps coming back. Open one to see the past year a month at a time, and the days around it, from the day before to three days after. Weaker links are kept too, under More.',
       'Every shape is filled with the colors of what’s inside it, running into each other. Synthesize is one of them too, made of the colors of the three it joins, in place of the dark circle.',
-      'The strongest links are biggest, and ones about the same area sit side by side. Open one for your own words from those days, and Why, maybe: something else that was often there on the same days, or that it was already that way beforehand. It’s a possible reason, never proof.',
+      'The strongest links are biggest, and ones about the same area sit side by side. Open one for your own words from those days, and What else was going on: something else that was often there on the same days, or that it was already that way beforehand. It’s a possible reason, never proof.',
       'A goal with nothing this week says when you last logged progress on it.',
       'The line with Noticed, Checking new days and Held up is gone.',
       'Insights is pictures now. The mood you logged most this week is the biggest cloud on the page, with your other moods and feelings around it, bigger the more you logged them. Your energy is a battery and how your body felt is a heart, each filled to its level, with a small mark where yours usually is. Symptoms and goals use their own icons, bigger with more days or more time.',
