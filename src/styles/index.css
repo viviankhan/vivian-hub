@@ -3208,17 +3208,26 @@ body:has(.check-in-sheet, .rail-overlay > .rail-sheet) .bloom-feedback-stack { t
 .work-off-more label { flex: 1; min-width: 150px; font-size: 12px; color: var(--muted); }
 .work-off-more input { display: block; width: 100%; box-sizing: border-box; min-height: 44px; margin-top: 4px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: var(--text); font: 16px 'DM Sans', sans-serif; }
 /* A dose that's due: hard to miss, never in the way (components/MedCare.jsx). */
-.med-due { margin: 10px 0 12px; padding: 12px 14px; border-radius: 14px; border: 2px solid var(--forest); background: var(--card, white); font-size: 14px; line-height: 1.45; color: var(--text); }
+/* The theme's own wash, like the header: no outline, soft pills. */
+.med-due { margin: 10px 0 14px; padding: 18px 16px 14px; border-radius: 24px; border: 0; font-size: 14px; line-height: 1.45; color: var(--text);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--bloom-header-start) 55%, var(--cream)), color-mix(in srgb, var(--bloom-header-mid) 45%, var(--cream)) 52%, color-mix(in srgb, var(--bloom-header-peach) 55%, var(--cream)));
+  box-shadow: 0 8px 26px color-mix(in srgb, var(--teal) 16%, transparent); }
+.med-orb { display: grid; place-items: center; width: 44px; height: 44px; margin: 0 auto 6px; border-radius: 50%; color: var(--forest);
+  background: radial-gradient(circle at 32% 28%, var(--cream), color-mix(in srgb, var(--teal) 34%, var(--cream)) 78%); box-shadow: 0 3px 10px color-mix(in srgb, var(--teal) 28%, transparent); }
+.med-ask { margin: 0; text-align: center; font: 500 27px/1.15 'Cormorant Garamond', serif; color: var(--forest); text-wrap: balance; }
 .med-due p, .dose-taken p { margin: 0; }
-.med-due .med-plan { margin-top: 2px; font-size: 13px; color: var(--muted); }
-.med-due .med-plan button { min-height: 0; border: 0; border-radius: 0; font: inherit; font-weight: 600; text-decoration: underline; }
-.med-due button, .dose-taken button { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--border); background: transparent; color: var(--text); font: 600 14px 'DM Sans', sans-serif; cursor: pointer; }
+.med-due .med-plan { margin-top: 4px; font-size: 13px; text-align: center; text-wrap: balance; color: color-mix(in srgb, var(--forest) 78%, var(--cream)); }
+.med-due .med-plan button { min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; font: inherit; font-weight: 600; text-decoration: underline; }
+.med-due button, .dose-taken button { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 0; background: color-mix(in srgb, var(--cream) 72%, transparent); color: var(--forest); font: 600 14.5px 'DM Sans', sans-serif; cursor: pointer; }
+.dose-taken button { background: color-mix(in srgb, var(--teal) 12%, var(--cream)); }
+.med-due button.yes { background: var(--forest); color: var(--cream); }
+.med-due .med-answers button.quiet { min-height: 40px; background: none; font-size: 13.5px; }
 
 /* Four answers, two to a row, so none is left alone on a line. */
-.med-answers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; max-width: 420px; }
+.med-answers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px auto 0; max-width: 420px; }
 .med-due .med-answers button, .dose-taken .med-answers button { padding: 0 8px; }
 .med-due [role="group"].work-off-actions button { padding: 0 12px; }
-.med-due button[aria-pressed="true"], .dose-taken button[aria-pressed="true"] { border-color: var(--forest); background: #F1FBF5; color: var(--forest); }
+.med-due button[aria-pressed="true"], .dose-taken button[aria-pressed="true"] { background: var(--forest); color: var(--cream); }
 .med-due .dose-unsure, .dose-taken .dose-unsure { margin-top: 10px; font-size: 13px; }
 
 .dose-when { display: grid; gap: 8px; margin-top: 10px; }
@@ -3276,3 +3285,4 @@ body:has(.check-in-sheet, .rail-overlay > .rail-sheet) .bloom-feedback-stack { t
 .set-group i { font-style: normal; font-size: 18px; color: var(--muted); }
 .set-back { height: 100%; min-height: 44px; border: none; background: none; padding: 0 14px; font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 600; color: var(--teal); cursor: pointer; }
 [data-testid="rail-name"] .rail-zzz { bottom: 4px; }   /* the card above would cover its top */
+.med-plan .nb { white-space: nowrap; }

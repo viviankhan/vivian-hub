@@ -12,6 +12,13 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'The meds card looks like Bloom',
+    changes: [
+      'The meds card on Today is in your theme’s colors, with no outline. Taken is the main button, Not yet is beside it, and Skipped and Can’t take it are quieter below.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Settings is one list',
     changes: [
       'Everything in Settings is in one list with four groups: You, Planner, App and Looking back. The row of tabs along the bottom and the long “More” page are gone.',
