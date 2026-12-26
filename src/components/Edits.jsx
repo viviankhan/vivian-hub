@@ -12,6 +12,13 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'The corner buttons are centered',
+    changes: [
+      'The small scroll button, ⋯ and + in the bottom right are centered over each other now. They were lined up by their right edges.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Pick the icon for what you ate',
     changes: [
       'Log food has the icon at the top, next to the title. Tap it to pick another, with the food ones first. The next time you log the same thing, it starts with the one you picked.',
