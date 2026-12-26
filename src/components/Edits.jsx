@@ -7,6 +7,10 @@ const EDIT_LOG = [
     date: '2026-12-26',
     summary: '"Now" and the blob sit at the right time when only time blocks are left in the day',
     changes: [
+      'Insights is pictures now. The mood you logged most this week is the biggest cloud on the page, with your other moods and feelings around it, bigger the more you logged them. Your energy is a battery and how your body felt is a heart, each filled to its level, with a small mark where yours usually is. Symptoms and goals use their own icons, bigger with more days or more time.',
+      'Under them is what Bloom expects tomorrow, drawn: the days you recorded, the range it leads to, and a filled or empty dot for each earlier guess that landed or missed. Tap one to read it.',
+      'Mind and Body show the last two weeks, a cloud or a battery for each day. Under Synthesize each pattern is drawn with the days with it beside the days without, and how far along it is: noticed, being tried on new days, or held up.',
+      'Your mood and energy are never a number out of 5 in what Bloom tells you, and a symptom isn’t “4 of 28 days”. It’s said in words, next to your own usual.',
       'When everything still to come is a time block (Shower, After work, Wind down), "now" and the blob sat at the very bottom of the day, below the last block. They now sit at the current time, above the blocks still to come',
       'Right when something inside a block ends, "now" sits under it, at the top of the block\'s empty rest, instead of below it',
       'A block split by "now" shows its ⋯ once instead of twice',
@@ -28,10 +32,6 @@ const EDIT_LOG = [
     date: '2026-12-25',
     summary: 'Your profile works out how you’d like to see it',
     changes: [
-      'Insights is pictures now. The mood you logged most this week is the biggest cloud on the page, with your other moods and feelings around it, bigger the more you logged them. Your energy is a battery and how your body felt is a heart, each filled to its level, with a small mark where yours usually is. Symptoms and goals use their own icons, bigger with more days or more time.',
-      'Under them is what Bloom expects tomorrow, drawn: the days you recorded, the range it leads to, and a filled or empty dot for each earlier guess that landed or missed. Tap one to read it.',
-      'Mind and Body show the last two weeks, a cloud or a battery for each day. Under Synthesize each pattern is drawn with the days with it beside the days without, and how far along it is: noticed, being tried on new days, or held up.',
-      'Your mood and energy are never a number out of 5 in what Bloom tells you, and a symptom isn’t “4 of 28 days”. It’s said in words, next to your own usual.',
       'Tapping the line down the left of your day opens mood and health on its coloured parts too. Before, a coloured part did nothing, or ended that condition if it was still going. To end one, tap its icon, then “End this now”.',
       'On Insights, Goals always names the goal. A long name is cut short instead of just saying “Progress recorded”.',
       'When some records haven’t loaded yet, Ask says so in its answer.',
