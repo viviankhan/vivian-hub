@@ -177,7 +177,7 @@ function bodyLines({ table, health }) {
   const due = (health?.meds || []).reduce((n, m) => n + m.due, 0), taken = (health?.meds || []).reduce((n, m) => n + m.taken, 0)
   // Counted out of the scheduled doses only when the schedule back then is known.
   const known = (health?.meds || []).every(m => m.known)
-  if (due >= 7) out.push(line('meds', known ? `Meds: recorded ${taken} of ${due} scheduled doses as taken.` : `Meds: ${taken} dose${taken === 1 ? '' : 's'} recorded as taken.`, taken === due ? 'From what you recorded.' : 'Others were marked skipped, couldn’t be taken, weren’t confirmed, or have no answer, so some may have been taken.', { big: known ? `${taken} of ${due}` : String(taken), label: known ? 'scheduled doses recorded as taken' : 'doses recorded as taken' }))
+  if (due >= 7) out.push(line('meds', known ? `Meds: recorded ${taken} of ${due} scheduled doses as taken.` : `Meds: ${taken} dose${taken === 1 ? '' : 's'} recorded as taken.`, taken === due ? 'From what you recorded.' : 'Others were marked missed, couldn’t be taken, weren’t confirmed, or have no answer, so some may have been taken.', { big: known ? `${taken} of ${due}` : String(taken), label: known ? 'scheduled doses recorded as taken' : 'doses recorded as taken' }))
   return out
 }
 

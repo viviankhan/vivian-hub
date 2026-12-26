@@ -21,7 +21,7 @@ export const DIDNT_HAPPEN_LABEL = 'Canceled'
 export const saidDidntHappen = (note) => note?.notDone === true && note.didntHappen === true
 // A dose says what you recorded about it, or that you haven't: with no answer
 // it isn't something you didn't get to.
-const DOSE_LABELS = { 'dose-skipped': 'Skipped', 'dose-cant': 'Can’t take it', 'dose-couldnt': 'Couldn’t take it', 'dose-open': 'No answer yet' }
+const DOSE_LABELS = { 'dose-skipped': 'Missed', 'dose-cant': 'Can’t take it', 'dose-couldnt': 'Couldn’t take it', 'dose-open': 'No answer yet' }
 export const notDoneLabel = (state) => (state === 'didnt-happen' ? DIDNT_HAPPEN_LABEL : DOSE_LABELS[state] || NOT_DONE_LABEL)
 
 // What a timed row on a day shows:

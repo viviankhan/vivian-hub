@@ -4316,6 +4316,15 @@ export default function Today({ nameAsk = null, weatherChip = null, foods = null
     beginTask(task, () => applyTimeShift(row, delta, [row.id], { [row.id]:to }, { strictSelection:true }))
   }
 
+  // Start now on the medication card starts the dose's row here as well.
+  const startDose = useRef(null)
+  startDose.current = (id) => { const t = tasksWithStatus.find(x => x.id === id); if (t && isToday && !effectiveDone(t)) handleShiftToNow(t) }
+  useEffect(() => {
+    const h = (e) => startDose.current?.(e.detail.id)
+    window.addEventListener('bloom-start-dose', h)
+    return () => window.removeEventListener('bloom-start-dose', h)
+  }, [])
+
   // ── Reschedule the rest after a time edit ────────────────────
   // Slide the chosen later tasks by the SAME amount the edited task moved
   // (keeping their spacing), instead of packing them to "now" like the Start-now

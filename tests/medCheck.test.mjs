@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 
 process.env.TZ = 'America/Chicago'
 const REPO = fileURLToPath(new URL('..', import.meta.url))
-const { pendingMedChecks, askAgainAt } = await import(resolve(REPO, 'src/lib/medCheck.js'))
+const { pendingMedChecks, askAgainAt, latestMove } = await import(resolve(REPO, 'src/lib/medCheck.js'))
 
 let pass = 0, fail = 0
 const eq = (name, got, want) => {
@@ -36,8 +36,19 @@ eq('an answer (taken or skipped) stops the question', ids(pendingMedChecks({ dos
 eq('ask me later, for a while', ids(pendingMedChecks({ doses: doses('2026-11-06'), snoozed: { '2026-11-06_r-am': ms('2026-11-06T10:00') }, now: ms('2026-11-06T09:00') })), [])
 eq('then again', ids(pendingMedChecks({ doses: doses('2026-11-06'), snoozed: { '2026-11-06_r-am': ms('2026-11-06T10:00') }, now: ms('2026-11-06T10:01') })), ['2026-11-06 r-am'])
 
-eq('Not yet waits an hour, every time', [askAgainAt({}, true, 0), askAgainAt({ taskTicked: true }, false, 0)], [3600000, 3600000])
-eq('a dose whose task is ticked isn’t asked a third time', askAgainAt({ taskTicked: true }, true, 0), Number.MAX_SAFE_INTEGER)
+eq('un-ticked: the card waits an hour', askAgainAt(0), 3600000)
+
+console.log('\n— started and moved —')
+const one = (extra, now) => ids(pendingMedChecks({ doses: [{ ...pm, date: '2026-11-05', ...extra }], now: ms(now) }))
+eq('moved: quiet until the new time', one({ movedMs: ms('2026-11-06T19:00') }, '2026-11-06T18:59'), [])
+eq('then asked at once', one({ movedMs: ms('2026-11-06T19:00') }, '2026-11-06T19:00'), ['2026-11-05 r-pm'])
+eq('still asked the day after the new time', one({ movedMs: ms('2026-11-08T19:00') }, '2026-11-09T09:00'), ['2026-11-05 r-pm'])
+eq('and not for ever', one({ movedMs: ms('2026-11-06T19:00') }, '2026-11-08T09:00'), [])
+eq('started: it stays', one({ startedMs: ms('2026-11-06T00:05') }, '2026-11-06T00:06'), ['2026-11-05 r-pm'])
+const last = (every) => new Date(latestMove({ dueMs: ms('2026-11-05T20:00'), intervalDays: every }, ms('2026-11-06T00:05'))).toString().slice(0, 21)
+eq('a daily one moves up to just before the next', last(1), 'Fri Nov 06 2026 19:59')
+eq('a weekly one, up to just before next week’s', last(7), 'Thu Nov 12 2026 19:59')
+eq('uneven days: the end of tomorrow', last(null), 'Sat Nov 07 2026 23:59')
 
 {
   const { plannedMins, moveDose, putDoseBack, takeNow } = await import(resolve(REPO, 'src/lib/medCheck.js'))
