@@ -48,6 +48,18 @@ export function notDoneState({ marked = false, done = false, block = false, open
 // is left as it is: only you say whether a dose was taken.
 export const missedBelow = (parentMissed, { done = false, dose = false } = {}) => !!parentMissed && !done && !dose
 
+// What a folded block says for what is in it, once its time is over. The clock
+// alone never makes it done (Vivian, 2026-12-26: Morning said "done" after she
+// marked what was in it as not gotten to).
+//   'missed'  you said so of the block, or of everything in it
+//   'done'    its time is over and nothing in it is missed or still open
+//   null      some of each, or still open: only its time is shown
+// inside: [{ done, missed }]
+export function blockSays({ said = false, over = false, inside = [] } = {}) {
+  if (said || (inside.length > 0 && inside.every(x => x.missed && !x.done))) return 'missed'
+  return over && inside.every(x => x.done) ? 'done' : null
+}
+
 // What a tap on the circle turns it into. One tap is done, or off again. Two
 // taps are "didn't get to it", or off again.
 export const tapTo = (state) => (state === 'done' ? 'empty' : 'done')

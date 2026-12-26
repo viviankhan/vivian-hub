@@ -80,7 +80,7 @@ import { isMedSync, setDayNote, snapshot as lifelogSnapshot } from '../lib/lifel
 import { stepMarks } from '../lib/stepMarks.js'
 import { noteKey } from '../lib/lifelogPure.js'
 import { doseAnswer } from '../lib/doseRecords.js'
-import { notDoneState, notDoneLabel, saidNotDone, missedBelow, NOT_DONE_LABEL } from '../lib/notDone.js'
+import { notDoneState, notDoneLabel, saidNotDone, missedBelow, blockSays, NOT_DONE_LABEL } from '../lib/notDone.js'
 import { saveTaskToSaved, savedTaskLook } from '../lib/savedTasks.js'
 import { visibleBlockParts, BLOCK_PARTS_UI_ENABLED, partOccId, parsePartOccId, layoutParts, partFromTask, editBlockParts, addPartTo, movePartIn, setPartMins, loadBlockParts, blockPartsSnapshot, BLOCK_PARTS_EVENT } from '../lib/blockParts.js'
 import BlockPartsSheet from './BlockPartsSheet.jsx'
@@ -495,6 +495,7 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
   // Collapsed: one compact row standing in for the whole block + its tasks.
   if (seg.collapsed) {
     const done = onToggle ? checked : !!seg.done
+    const notDone = onToggle ? missed : !!seg.missed
     return (
       <div data-time-span="1" data-smin={seg.start} data-emin={seg.end} style={{ position:'relative', zIndex:0, minHeight:54, margin: seg.outer?.length ? 0 : '4px 0', padding: seg.outer?.length ? '4px 0' : 0, opacity: done?.7:1 }}>
         <OuterFilms tints={seg.outer} />
@@ -514,9 +515,11 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
           <div onClick={onCollapse} title="Expand time block"
             style={{ flex:1, minWidth:0, paddingLeft:11, paddingRight:8, display:'flex', alignItems:'center', gap:9, cursor:'pointer', minHeight:54 }}>
             <BandIcon icon={seg.icon} color={seg.color} onEdit={onEdit} menu={menu} name={seg.label} />
-            <span style={{ maxWidth:'40%', minWidth:0, display:'flex' }}><BandName name={seg.label} menu={menu} onEdit={onEdit} done={done} size={12} /></span>
+            <span style={{ maxWidth:'40%', minWidth:0, flexShrink:0, display:'flex' }}><BandName name={seg.label} menu={menu} onEdit={onEdit} done={done} size={12} /></span>
             {done && <span style={{ flexShrink:0, display:'inline-flex', color:'#5C8A5C' }}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>}
-            <span style={{ fontSize:11, color:'var(--muted)', flexShrink:1, minWidth:0, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{done?'done · ':''}{planned}{rangeLabel(seg.start, seg.end)}{seg.count>0?` · ${seg.count} inside`:''}</span>
+            {/* With a circle of its own, the dash is in the circle. */}
+            {notDone && !onToggle && <span data-testid="band-missed" aria-hidden="true" style={{ flexShrink:0, width:11, height:3, borderRadius:2, background:'var(--muted)' }} />}
+            <span style={{ fontSize:11, color:'var(--muted)', flexShrink:1, minWidth:0, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{done?'done · ':notDone?`${NOT_DONE_LABEL.toLowerCase()} · `:''}{planned}{rangeLabel(seg.start, seg.end)}{seg.count>0?` · ${seg.count} inside`:''}</span>
             <span style={{ marginLeft:'auto', flexShrink:0, display:'flex', alignItems:'center', gap:14 }}>
               {seg.label && <BandMore name={seg.label} menu={menu} />}
               {onToggle && <BandCheck checked={checked} missed={missed} color={seg.color} onToggle={onToggle} onMissed={onMissed} />}
@@ -2894,7 +2897,11 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     // inner tasks (which get filtered out of the render list below).
     if (isBlockCollapsed(b)) {
       collapsedBlockIds.add(b.id)
-      blockSegments.push({ id:b.id+':collapsed', bid:b.id, depth, outer, overlaps, opacity:segFilm(b.start, b.end), collapsed:true, start:b.start, end:b.end, color:b.color, label:b.label, icon:b.icon, count:inside.length + kids.length, done:blockPastWindow(b), roundTop:true, roundBottom:true })
+      const says = blockSays({ said: saidIt(b), over: blockPastWindow(b), inside: [
+        ...inside.filter(t => !t._placeholder && !t._slot).map(t => ({ done: t._status === 'past', missed: t._status === 'missed' })),
+        ...kids.filter(saidIt).map(() => ({ missed: true })),
+      ] })
+      blockSegments.push({ id:b.id+':collapsed', bid:b.id, depth, outer, overlaps, opacity:segFilm(b.start, b.end), collapsed:true, start:b.start, end:b.end, color:b.color, label:b.label, icon:b.icon, count:inside.length + kids.length, done:says === 'done', missed:says === 'missed', roundTop:true, roundBottom:true })
       continue
     }
     if (!inside.length && !kids.length) {

@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'A block you didn’t get to doesn’t say done',
+    changes: [
+      'Morning said “done” with a check because its time was over, even after you marked what was in it as “Didn’t get to it”. A folded block goes by your answers now.',
+      'If you didn’t get to anything in it, it has the dash and “didn’t get to it”. If you did some of it, or something in it is still open, it only shows its time. It says done when everything in it is done.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Dinner isn’t an exam',
     changes: [
       'The blob asked what score you got on “Dinner + MCAT dinner quiz” because it took any name with “quiz” or “MCAT” in it for a real exam. Meals, walks, tutor sessions and anything that repeats aren’t asked about that way anymore.',

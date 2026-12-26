@@ -1,6 +1,6 @@
 // tests/notDone.test.mjs — what a circle says: done, didn't get to it, or nothing.
 import assert from 'node:assert/strict'
-import { notDoneState, NOT_DONE_LABEL, notDoneLabel, saidNotDone, missedBelow, tapTo, doubleTapTo } from '../src/lib/notDone.js'
+import { notDoneState, NOT_DONE_LABEL, notDoneLabel, saidNotDone, missedBelow, blockSays, tapTo, doubleTapTo } from '../src/lib/notDone.js'
 
 let n = 0
 const t = (name, fn) => { fn(); n++; console.log('ok -', name) }
@@ -33,5 +33,11 @@ t('a dose you couldn’t take keeps its own words', () => {
 })
 t('what is below one takes it, unless it has an answer or is a dose', () => {
   assert.deepEqual([missedBelow(true), missedBelow(true, { done: true }), missedBelow(true, { dose: true }), missedBelow(false)], [true, false, false, false])
+})
+t('a folded block goes by what you said, not only the clock', () => {
+  const D = { done: true }, M = { missed: true }, says = (inside, o) => blockSays({ over: true, inside, ...o })
+  assert.deepEqual([says([M]), says([M, M]), says([D], { said: true }), says([M], { over: false })], ['missed', 'missed', 'missed', 'missed'])
+  assert.deepEqual([says([D, M]), says([D, {}]), says([D], { over: false })], [null, null, null])
+  assert.deepEqual([says([D, D]), says([])], ['done', 'done'])
 })
 console.log(`notDone: ${n} passed`)
