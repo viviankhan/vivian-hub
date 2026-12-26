@@ -8,10 +8,11 @@
 //   DayRow      the last two weeks, a cloud or a battery for each day
 //   DayRows     the same two weeks of everything else, bigger for more
 //   Guesses     recorded days → tomorrow's range → how earlier guesses went
+//   Around      what tends to come with one picture you tapped
 //   PatternPic  one pattern: what you did → how the day went, with and without
 //
 // What to draw and how big comes from lib/scene.js.
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { MoodCloud } from '../lib/critters.jsx'
 import { moodMeta, ENERGY, emotionMeta } from '../lib/wellness.js'
 import { rated } from '../lib/ratingWords.js'
@@ -69,12 +70,14 @@ export function itemsFor(area, scene, most = 12) {
   if (area === 'body') { const top = Math.max(1, ...scene.body.symptoms.map(s => s.n)); return [...[scene.body.energy, scene.body.health].filter(Boolean).map(x => ({ ...x, size: .84, wide: 1.02, tall: .96, label: wordOf(x) })), ...scene.body.symptoms.map(x => ({ ...x, size: Math.sqrt(x.n / top), label: wordOf(x) }))] }
   const top = Math.max(1, ...scene.goals.map(g => g.mins)); return scene.goals.slice(0, 5).map(g => ({ ...g, size: Math.sqrt(Math.max(.1, g.mins / top)), label: wordOf(g), sub: g.mins ? hm(g.mins) : '' }))
 }
-export function Scene({ items, w, h, most, clear, animate = false }) {
+// With `onPick` each picture is a button, for what goes with it.
+export function Scene({ items, w, h, most, clear, animate = false, onPick }) {
+  const Tag = onPick ? 'button' : 'span'
   return <span className="pic-scene" style={{ width: w, height: h }} data-testid="pic-scene">
-    {pack(items, w, h, { most, clear }).map((it, i) => <span key={it.id} className={`pic ${it.kind}`} data-kind={it.kind} data-id={it.id} data-n={it.n ?? it.mins ?? ''} data-s={Math.round(it.s)} style={{ left: it.x - it.w / 2, top: it.y - it.h / 2, width: it.w, height: it.h }}>
+    {pack(items, w, h, { most, clear, tap: onPick ? 44 : 0 }).map((it, i) => <Tag key={it.id} {...(onPick ? { type: 'button', onClick: () => onPick(it), 'aria-label': `${it.label}. See what goes with it` } : {})} className={`pic ${it.kind}`} data-kind={it.kind} data-id={it.id} data-n={it.n ?? it.mins ?? ''} data-s={Math.round(it.s)} style={{ left: it.x - it.w / 2, top: it.y - it.h / 2, width: it.w, height: it.h }}>
       <span className="pic-art" style={{ height: it.s * (it.tall || .84) }}><Pic it={it} size={it.s} animate={animate && i === 0} /></span>
       <i>{it.label}</i>{it.sub && <i className="sub">{it.sub}</i>}
-    </span>)}
+    </Tag>)}
   </span>
 }
 
@@ -153,6 +156,37 @@ export function PatternPic({ t, icon }) {
     {!t.past && t.verdict !== 'dropped' && <span className="stage"><i className="on">Noticed</i><u><b style={{ width: `${Math.round((st.at === 2 ? 1 : st.part) * 100)}%` }} /></u><i className={st.at >= 1 ? 'on' : ''}>Checking new days</i><u><b style={{ width: st.at === 2 ? '100%' : 0 }} /></u><i className={st.at === 2 ? 'on' : ''}>Held up</i></span>}
   </span>
 }
+
+// ── What goes with one thing ──────────────────────────────────
+// The thing you tapped in the middle. Above and below it, what came with more
+// and with less of it: bigger for a bigger difference that chance rarely gives,
+// faded for one that could well be chance (lib/around.js).
+const SIDES = { mood: ['Better mood with', 'Lower mood with'], energy: ['More energy with', 'Less energy with'], body: ['Felt better with', 'Felt worse with'] }
+export const aroundOf = (it) => (it.kind === 'mood' ? 'mood' : it.kind === 'energy' ? 'energy' : it.kind === 'health' ? 'body' : it.kind === 'feeling' ? 'feel:' + it.id : it.kind === 'symptom' ? 'sym:' + it.id : null)
+const STAGE = { held: 'This held up on later days.', checking: 'Bloom is checking this on new days.', seen: 'Bloom hasn’t checked this on new days yet.', loose: 'This could still be chance.' }
+export function Around({ it, found, w, effects, onClose, foot }) {
+  const [open, setOpen] = useState(null), box = useRef(null), names = SIDES[aroundOf(it)] || ['More often with', 'Less often with']
+  useEffect(() => { box.current?.focus({ preventScroll: true }); box.current?.scrollIntoView({ block: 'nearest' }) }, [])
+  const sides = [[names[0], found.more, 'more'], [names[1], found.less, 'less']]
+  if (it.kind === 'mood' && it.v <= 2) sides.reverse()      // a low mood: what comes with low ones first
+  const art = (f) => { const s = f.driver.startsWith('sym:') && effects.find(e => e.id === f.driver.slice(4)); return s ? { kind: 'symptom', icon: s.icon || 'pulse', color: s.color || '#B5838D' } : f.driver === 'mood' ? { kind: 'mood', v: 4 } : f.driver === 'energy' ? { kind: 'energy', v: 4.5 } : { icon: iconOf(f.driver), color: '#6a5fa0' } }
+  const side = ([title, list, id]) => { if (!list.length) return null
+    const h = list.length > 3 ? 200 : list.length > 1 ? 136 : 124, top = Math.max(...list.map(f => f.size)), placed = pack(list.map(f => ({ ...f, size: Math.sqrt(f.size), label: f.name, sub: f.lag ? 'day before' : 'same day', tall: f.driver === 'energy' ? 1 : .84 })), w, h, { most: 104 * Math.sqrt(top), least: 36, gap: 8, tap: 44 })
+    return <div key={id} className={`around-side ${id}`} data-testid={`around-${id}`}><h3>{title}</h3>
+      <div className="pic-scene" style={{ width: w, height: h }}>{placed.map(f => <button key={f.id} type="button" className={`pic ${f.stage}`} data-testid="around-one" data-driver={f.driver} data-size={f.size.toFixed(2)} data-s={Math.round(f.s)} aria-expanded={open === f.id} aria-label={`${f.name}, ${f.sub}. ${f.head} ${STAGE[f.stage]}`} onClick={() => setOpen(open === f.id ? null : f.id)} style={{ left: f.x - f.w / 2, top: f.y - f.h / 2, width: f.w, height: f.h }}>
+        <span className="pic-art" style={{ height: f.s * f.tall }}><Pic it={art(f)} size={f.s} /></span><i>{f.label}</i><i className="sub">{f.sub}</i></button>)}</div>
+      {list.filter(f => f.id === open).map(f => <div key={f.id} className="around-say" data-testid="around-say"><p><b>{f.head}</b> {f.text}</p><p className="you-quiet">{STAGE[f.stage]} From {f.nWith} days with it and {f.nWithout} without.</p>{foot(f.id)}</div>)}
+    </div> }
+  const none = !found.more.length && !found.less.length
+  return <section className="around" ref={box} tabIndex={-1} data-testid="around" aria-label={`What goes with ${wordOf(it)}`}>
+    {side(sides[0])}
+    <button type="button" className="around-mid" data-testid="around-close" onClick={onClose} aria-label={`${wordOf(it)}. Back to all of them`}><Pic it={it} size={it.kind === 'mood' ? 96 : 74} /><b>{wordOf(it)}</b><span className="shut" aria-hidden="true">✕</span></button>
+    {side(sides[1])}
+    {none ? <p className="you-quiet pic-note" data-testid="around-none">{found.days < 10 ? `There are ${found.days} days with this recorded. It takes at least 10 to compare.` : 'Nothing recorded stands out with this yet.'}</p>
+      : <p className="you-quiet pic-note">Bigger means a clearer link. Faded ones could still be chance. Things that come together, not one causing the other.</p>}
+  </section>
+}
+
 // The picture for one thing on a page.
 export function factPic(x, scene) {
   const id = x.id, fx = id.startsWith('fx:') && scene.body.symptoms.find(s => 'fx:' + s.id === id)

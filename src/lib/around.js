@@ -1,0 +1,72 @@
+// What tends to come with one thing you tapped on Insights: a mood, a feeling,
+// your energy, how your body felt, a symptom. Vivian (2026-12-26): "click on an
+// icon observation and see correlational or predictive indicators as bigger and
+// less likely impacts as being smaller".
+//
+//   around(what, input) → { more, less, days }
+//     what    'mood' | 'energy' | 'body' | 'feel:<id>' | 'sym:<id>'
+//     more    what came with more of it (or a better level), strongest first
+//     less    what came with less of it (or a lower level)
+//     days    how many days had an answer for it
+//   Each: { id, driver, name, lag, size, stage, head, text, nWith, nWithout }
+//     lag     1 is the day before, so it can hint at tomorrow. 0 is the same day
+//     size    0 to 1: how big the difference is, and how rarely shuffled days
+//             give one like it (lib/scientist.js shuffleP). Not scaled to the
+//             biggest, so a page of weak ones is a page of small ones
+//     stage   held | checking (a pattern Bloom wrote down) | seen (rare by
+//             chance, but not checked on later days) | loose (chance gives one
+//             like it often enough, and many things are looked at here)
+//
+// It says what goes together, never why. A pattern that didn't hold up, isn't so
+// lately, or that you marked as not you, is left out.
+// Pure: tests/around.test.mjs.
+import { RULES, cutOf, driversOf, gapOf, isPast, pairsFor, putAway, shuffleP, symptomDriver, theoryHead, theoryText } from './scientist.js'
+import { dayKey } from './study.js'
+import { emotionMeta } from './wellness.js'
+
+export const AROUND = { shuffles: 600, maxP: .2, each: 5 }
+const has = (v) => v != null && Number.isFinite(v)
+const NAMES = { bed: 'Late phone use', quiet: 'Long quiet night', wake: 'Later start', phone: 'More phone', video: 'More video', work: 'Longer at work', done: 'More logged', mood: 'Better mood', energy: 'More energy',
+  moved: 'Exercise', people: 'People', wrote: 'Journal', dose: 'Skipped dose', 'did:helping': 'Helping', 'did:learning': 'Learning', 'did:making': 'Creative', 'did:freedom': 'Independence', 'did:fairness': 'Fairness', 'did:achieve': 'Achieving', 'did:fun': 'Leisure', 'did:spirit': 'Faith' }
+const cap = (s) => s[0].toUpperCase() + s.slice(1)
+const nameOf = (d) => d.name || NAMES[d.key] || cap(d.key.replace(/^(genre|meal|did):/, ''))
+
+// The days again, with the feeling tapped and each symptom as columns. A symptom
+// is 1 on a day it was logged, and 0 only when something else was that day.
+export function daysWith(table, { feeling = null, checkins = [], episodes = [] }) {
+  const felt = new Map(), sym = new Map()
+  for (const c of feeling ? checkins || [] : []) { const at = Date.parse(c?.ts); if (Number.isFinite(at)) felt.set(dayKey(at), felt.get(dayKey(at)) || (c.emotions || []).includes(feeling)) }
+  for (const e of episodes || []) { const at = Date.parse(e?.start); if (e?.effectId && Number.isFinite(at)) sym.set(e.effectId, (sym.get(e.effectId) || new Set()).add(dayKey(at))) }
+  return table.map(r => ({ ...r, ...(feeling ? { ['feel:' + feeling]: felt.has(r.date) ? +felt.get(r.date) : null } : {}),
+    ...Object.fromEntries([...sym].map(([id, on]) => ['sym:' + id, on.has(r.date) ? 1 : has(r.mood) || has(r.done) || has(r.energy) || [...sym.values()].some(s => s.has(r.date)) ? 0 : null])) }))
+}
+
+export function around(what, { table = [], checkins = [], episodes = [], effects = [], theories = [], feedback = {}, today }) {
+  const feeling = what.startsWith('feel:') ? what.slice(5) : null, called = (id) => (effects || []).find(f => f.id === id)?.name || 'that'
+  const rows = daysWith(table, { feeling, checkins, episodes }), days = rows.filter(r => r.date < today && has(r[what])).length
+  const drivers = [...driversOf(table), ...new Set((episodes || []).map(e => e?.effectId).filter(id => (effects || []).some(f => f.id === id)))].map(d => (typeof d === 'string' ? { ...symptomDriver('sym:' + d, called(d)), name: called(d) } : d)).filter(d => d.key !== what)
+  const outcomeName = feeling ? emotionMeta(feeling)?.name : what.startsWith('sym:') ? called(what.slice(4)) : null, found = []
+  for (const d of drivers) {
+    let best = null
+    // One that didn't hold up, or isn't so lately, isn't brought back by looking at the other day.
+    if (theories.some(t => t.driver === d.key && t.outcome === what && (t.verdict === 'dropped' || isPast(t)))) continue
+    const values = rows.filter(r => r.date < today).map(r => r[d.key]).filter(has)
+    if (values.length < RULES.minSide * 2) continue
+    for (const lag of d.lags) {
+      const id = `t:${d.key}>${what}:${lag}${d.key === 'work' ? ':v2' : ''}`, known = theories.find(t => t.id === id)
+      if (putAway(feedback, id)) continue
+      const t = { id, driver: d.key, driverName: d.name, outcome: what, outcomeName, lag, cut: known ? known.cut : d.cut ? cutOf(values) : null }
+      const ps = pairsFor(rows, t, { before: today }), g = gapOf(ps)
+      if (!g || g.nWith < RULES.minSide || g.nWithout < RULES.minSide || !g.gap) continue
+      const p = shuffleP(ps, AROUND.shuffles)
+      if (p > AROUND.maxP) continue
+      const m = ps.reduce((n, x) => n + x.y, 0) / ps.length, sd = Math.sqrt(ps.reduce((n, x) => n + (x.y - m) ** 2, 0) / ps.length)
+      const size = Math.sqrt(Math.min(1, -Math.log10(p) / 2.7) * Math.min(1, Math.abs(g.gap) / sd / 1.2))
+      const full = { ...t, ...g }, stage = known ? (known.verdict === 'held' ? 'held' : 'checking') : p <= RULES.hunchP ? 'seen' : 'loose'
+      if (!best || size > best.size) best = { id, driver: d.key, name: nameOf(d), lag, size, stage, gap: g.gap, nWith: g.nWith, nWithout: g.nWithout, head: theoryHead(full), text: theoryText(full) }
+    }
+    if (best) found.push(best)
+  }
+  found.sort((a, b) => b.size - a.size || a.id.localeCompare(b.id))
+  return { days, more: found.filter(f => f.gap > 0).slice(0, AROUND.each), less: found.filter(f => f.gap < 0).slice(0, AROUND.each) }
+}

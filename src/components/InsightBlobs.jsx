@@ -9,10 +9,10 @@
 //
 // The pictures are InsightPictures.jsx, and how big each is comes from
 // lib/scene.js. What was found comes from lib/areaFacts.js.
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SPAN } from '../lib/organism.js'
 import { MoodCloud } from '../lib/critters.jsx'
-import { DayRow, DayRows, Heart, PatternPic, Pic, Scene, factPic, itemsFor } from './InsightPictures.jsx'
+import { Around, aroundOf, DayRow, DayRows, Heart, PatternPic, Pic, Scene, factPic, itemsFor } from './InsightPictures.jsx'
 import { Icon } from './IconPicker.jsx'
 import { NO_PROGRESS } from '../lib/goalProgress.js'
 import { DayCells } from './LivingInsights.jsx'
@@ -92,12 +92,13 @@ export function AreaPage({ area, waiting, items: all, goalsKnown, before, parts,
   const [open, setOpen] = useState(null), box = useRef(null), [w, setW] = useState(0)
   useLayoutEffect(() => { const el = box.current, see = () => setW(Math.round(el.clientWidth)); see(); const o = new ResizeObserver(see); o.observe(el); return () => o.disconnect() }, [])
   const items = (more ? all : all.filter(x => !x.aside)).filter(x => x.id !== 'felt'), none = !all.some(x => !x.aside), pics = area.id === 'goals' ? [] : itemsFor(area.id, ctx.scene), days = ctx.days[area.id]
+  const [picked, setPicked] = useState(null), what = picked && aroundOf(picked), found = useMemo(() => (what ? ctx.around(what) : null), [what, ctx.around])
   // Known before it is measured, so Back finds the page as long as it was.
   const high = !pics.length ? 0 : area.id === 'mind' ? Math.min(330, Math.round(window.innerWidth * .8)) : pics.length > 2 ? 230 : 170
   return <section className={`bl-page ${area.id}`} data-testid={`ins-${area.id}`}>
     <h1 tabIndex={-1}>{area.name}</h1>
-    <div ref={box} style={{ minHeight: high }}>{w > 0 && pics.length > 0 && <Scene items={pics} w={w} h={high} most={area.id === 'mind' ? 280 : 170} animate />}</div>
-    {pics.length > 0 && <p className="you-quiet pic-note">{area.id === 'mind' ? `${ctx.scene.mind.name}. Bigger clouds mean you logged that mood more often.` : area.id === 'body' ? `${ctx.scene.body.symptoms.length ? 'A bigger symptom was logged on more of the last 28 days. ' : ''}${ctx.scene.body.energy?.usual != null || ctx.scene.body.health?.usual != null ? 'Marker: your usual level.' : ''}` : ''}</p>}
+    <div ref={box} style={{ minHeight: high }}>{w > 0 && found ? <Around key={picked.id} it={picked} found={found} w={w} effects={ctx.effects} onClose={() => setPicked(null)} foot={id => <Marks id={id} fb={ctx.fb} mark={ctx.mark} />} /> : w > 0 && pics.length > 0 && <Scene onPick={setPicked} items={pics} w={w} h={high} most={area.id === 'mind' ? 280 : 170} animate />}</div>
+    {pics.length > 0 && !found && <p className="you-quiet pic-note">{area.id === 'mind' ? `${ctx.scene.mind.name}. Bigger clouds mean you logged that mood more often.` : area.id === 'body' ? `${ctx.scene.body.symptoms.length ? 'A bigger symptom was logged on more of the last 28 days. ' : ''}${ctx.scene.body.energy?.usual != null || ctx.scene.body.health?.usual != null ? 'Marker: your usual level.' : ''}` : ''}</p>}
     {area.id === 'goals' && ctx.scene.goals.length > 1 && <p className="you-quiet pic-note">This week. Bigger means more time.</p>}
     {days?.some(d => d.v != null) && <DayRow days={days} kind={area.id === 'mind' ? 'mood' : 'energy'} />}
     {(area.id !== 'goals' || more) && <DayRows rows={ctx.rows[area.id]} area={area.id} more={more} onPart={onPart} letters={!days?.some(d => d.v != null)} />}
