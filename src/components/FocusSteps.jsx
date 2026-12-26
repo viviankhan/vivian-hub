@@ -12,7 +12,7 @@
 import { InlineIcon } from './IconPicker.jsx'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import './focusSteps.css'
-import { useTaps, useTwoTaps } from './TaskCheck.jsx'
+import { DoneMark, useTaps, useTwoTaps } from './TaskCheck.jsx'
 import FocusRing from './FocusRing.jsx'
 import { NOT_DONE_LABEL } from '../lib/notDone.js'
 import { ringPieces } from '../lib/focusRing.js'
@@ -63,7 +63,7 @@ function FocusCheck({ done, missed, held, name, testId, onDone, onMissed }) {
   const { state, tap, el } = useTaps({ done, missed, held, burst: false, onDone, onMissed })
   return <button ref={el} type="button" className="fs-check" role="checkbox" data-state={state} aria-checked={state === 'done' ? true : state === 'missed' ? 'mixed' : false}
     aria-label={name} title={state === 'missed' ? NOT_DONE_LABEL : undefined} data-testid={testId} onClick={tap}>
-    <span aria-hidden="true" data-circle>{state === 'missed' ? '' : '✓'}</span>
+    <span aria-hidden="true" data-circle>{state === 'done' && <DoneMark size={testId === 'focus-substep-check' ? 12 : 15} />}</span>
   </button>
 }
 

@@ -20,6 +20,14 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'Focus circles stay empty until you finish a step',
+    changes: [
+      'On the Focus page, a step’s circle is empty until you tap it. Before, every circle already had a check mark, and the one you were on was filled in, so it looked done when it wasn’t.',
+      'When you tap it, it fills in with your done icon and the step is crossed off.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Two taps work everywhere',
     changes: [
       'Two taps mean “Didn’t get to it” on every circle and box that belongs to a day: in Focus, on days that haven’t come yet, on time blocks and Work, and in a task’s own page opened from anywhere.',
