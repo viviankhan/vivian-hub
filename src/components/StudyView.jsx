@@ -12,7 +12,8 @@
 //                   folded sections and the older notebook (lib/study.js)
 //   SEARCH          finds a view or answers a question. Questions about where
 //                   time went are answered by Insights (`time`), the rest from
-//                   everything recorded (lib/ask.js)
+//                   everything recorded (lib/ask.js). Where you were, and what
+//                   goes with a place, is lib/placeAnswer.js
 //
 // The predictions and your marks are kept in your account
 // (the `study` blob), so the score is the same on every device.
@@ -22,6 +23,7 @@ import { dbGet, dbSet } from '../lib/storage.js'
 import { dayRecords, findings, locked, predict, score, dayKey, questions, howItWent, madeLate } from '../lib/study.js'
 import { workOffSkips } from '../lib/timeOff.js'
 import { answer } from '../lib/ask.js'
+import { placeAnswer } from '../lib/placeAnswer.js'
 import { buildIndex } from '../lib/searchIndex.js'
 import { gatherRecallData } from '../lib/recallData.js'
 import { getThoughts, getTimeLogs, getNotes, getTrackerEntries, getTrackerFolders } from '../lib/storage.js'
@@ -49,11 +51,12 @@ import { topicsOf } from '../lib/taste.js'
 import '../styles/you.css'
 
 const DAY = 86400000
+const PLACE_ASKS = ['Which routes do I drive most?', 'Where do I spend the most time?', 'Where is my mood best?', 'Where do I feel worst physically?']
 const shift = (key, n) => dayKey(new Date(key + 'T12:00:00').getTime() + n * DAY)
 const nice = (key) => new Date(key + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
 const LEVEL = { 1: 'The rhythm of your days', 2: 'How your days differ', 3: 'What tends to follow', 4: 'What shows up alongside your mood' }
 
-export default function StudyView({ sessions = [], checkins = [], placeStops = [], mapStops = placeStops, recurringTasks = [], webRows = [], episodes = [], effects = [], plays = [], genres = {}, songFeels = [], feelChoices = [], entries = [], areas = {}, nights = [], goalTime = null, start = null, onOpened, time = null }) {
+export default function StudyView({ sessions = [], checkins = [], placeStops = [], mapStops = placeStops, travelIn = null, recurringTasks = [], webRows = [], episodes = [], effects = [], plays = [], genres = {}, songFeels = [], feelChoices = [], entries = [], areas = {}, nights = [], goalTime = null, start = null, onOpened, time = null }) {
   const today = dayKey(Date.now())
   const [blob, setBlob] = useState(null)
   const saved = useRef(false)
@@ -165,6 +168,8 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
     if (!q.trim()) return
     window.dispatchEvent(new CustomEvent('you-asked', { detail: topicsOf(q) }))   // what you ask about moves up in the profile
     setOpenRow(null)
+    const where = travelIn && placeAnswer(q, travelIn)
+    if (where) { time?.clear(); setReply({ q: q.trim(), ...where }); return }
     if (time?.ask(q.trim())) { setReply(null); return }
     time?.clear()
     setReply({ q: q.trim(), ...answer(q, { rows: index, records, findings: F, now: Date.now() }) })
@@ -235,10 +240,11 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
             )}
           </div>
         )}
-        {(time?.people.length > 0 || time?.suggestions.length > 0) && <Fold title="Things you can ask" testid="study-ask-ideas">
+        {(travelIn || time?.people.length > 0 || time?.suggestions.length > 0) && <Fold title="Things you can ask" testid="study-ask-ideas">
           <div className="in-try">
-            {time.suggestions.map(t => <button type="button" key={t} className="in-pill" onClick={() => askTime(t)}>{t}</button>)}
-            {time.people.map(p => <button type="button" key={p.name} className="in-pill" onClick={() => askTime(p.name)}>{p.name}</button>)}
+            {travelIn && PLACE_ASKS.map(t => <button type="button" key={t} className="in-pill" onClick={() => { setQ(t); time?.clear(); setReply({ q: t, ...placeAnswer(t, travelIn) }) }}>{t}</button>)}
+            {(time?.suggestions || []).map(t => <button type="button" key={t} className="in-pill" onClick={() => askTime(t)}>{t}</button>)}
+            {(time?.people || []).map(p => <button type="button" key={p.name} className="in-pill" onClick={() => askTime(p.name)}>{p.name}</button>)}
           </div>
         </Fold>}
       </section>}
