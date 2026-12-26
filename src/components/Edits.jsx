@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Components work after a block has started',
+    changes: [
+      'You can add a component to a block that’s already going. Tap Add a component, then Existing task, and the tasks on your day pulse for you to pick. Before, a block locked as soon as it started.',
+      'What’s done or started stays at its time. A new one goes in the next open spot from now.',
+      'Each component is its task’s icon in a little circle. Drag the circle up or down to change the order.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Coins that act like coins',
     changes: [
       'The coins in your jar are thin and heavy now, not little balls. They tumble in, clatter, lie flat, lean on the glass and stack up. Tilt your phone and they slide. In rainwater they sink.',
