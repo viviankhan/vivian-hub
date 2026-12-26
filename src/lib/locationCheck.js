@@ -10,8 +10,10 @@
 //                 at some point in the window. Nothing to do.
 //   • elsewhere — Bloom saw you somewhere else during it: a check-in or app
 //                 sighting away from the place, or a stop at another named
-//                 place (Home) that covers the whole window. The task goes to
-//                 the inbox.
+//                 place (Home) that covers the whole window. The task stays where
+//                 it is, and Bloom doesn't ask about it. Where you are never moves
+//                 anything. Vivian (2026-12-26): "idk why it's need to change where
+//                 events show up".
 //   • unknown   — no sighting either way (phone off, a place with no
 //                 automation). Bloom asks "Did you do it?" instead of guessing.
 //
@@ -58,22 +60,16 @@ export function whereDuring(place, a, b, { stops = [], points = [], stays = [] }
   return { status: 'unknown', seen: null }
 }
 
-// Something you repeat at home (Rise and Shine, walking the dog) comes with you
-// when you sleep somewhere else, so being away is no reason to take it off the
-// day. Vivian (2026-12-26), at her mom's: "my morning routine is missing".
-const isHome = (name) => /^home$/i.test(String(name || '').split(',')[0].trim())
-
 // What you do when you wake up and when you go to sleep is the same wherever you
-// are, so a place on it means nothing here: it's never taken off the day, asked
-// about, or offered a place. Vivian (2026-12-26): "stuff you do when you wake up
+// are, so a place on it means nothing here: it's never asked about or
+// offered a place. Vivian (2026-12-26): "stuff you do when you wake up
 // and fall asleep" doesn't change "depending on where you are".
 const WAKE_OR_BED = /\b(rise (and|&) shine|(wake|get|getting|waking)[ -]?up|(morning|night|nighttime|evening|bed ?time) routine|bed ?time|(go|get) to (bed|sleep)|lights out|wind(ing)?[ -]?down|(take|night|morning|evening|bedtime) (my )?(meds?|pills?|medications?)|(brush|floss) (my )?teeth|wash (my )?face)\b|^\s*(sleep|bed)\s*$/i
 export const wakeOrBed = (title) => WAKE_OR_BED.test(String(title || ''))
-export const comesWithYou = (t) => wakeOrBed(t?.title) || (t?.kind === 'recurring' && isHome(t.place?.name))
 
 // tasks: [{ key, id, date, title, startMs, endMs, place, done }] — located tasks.
 // decided(key) → true once moved, answered or kept.
-// → [{ ...task, status, seen, action: 'inbox' | 'ask' }] for tasks whose
+// → [{ ...task, status, seen, action: 'away' | 'ask' }] for tasks whose
 //   window is over, not done, not decided, from the last REVIEW_DAYS days.
 export function reviewLocatedTasks(tasks, evidence, { now = Date.now(), decided = () => false } = {}) {
   const oldest = now - REVIEW_DAYS * 86400000
@@ -83,8 +79,8 @@ export function reviewLocatedTasks(tasks, evidence, { now = Date.now(), decided 
     const end = t.endMs ?? t.startMs + DEFAULT_TASK_MINS * 60000
     if (end > now || end < oldest || decided(t.key)) continue
     const w = whereDuring(t.place, t.startMs, end, evidence, now)
-    if (w.status === 'there' || (w.status === 'elsewhere' && comesWithYou(t))) continue
-    out.push({ ...t, endMs: end, status: w.status, seen: w.seen, action: w.status === 'elsewhere' ? 'inbox' : 'ask' })
+    if (w.status === 'there') continue
+    out.push({ ...t, endMs: end, status: w.status, seen: w.seen, action: w.status === 'elsewhere' ? 'away' : 'ask' })
   }
   return out.sort((x, y) => x.startMs - y.startMs)
 }

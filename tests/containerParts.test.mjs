@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { packContainer, packRunning, partsForDay, partsClock, containerPartKey, parsePartKey, containerLayoutMap, proposeDayLayout, partRevision, placedPartClock, resolveContainerDay } from '../src/lib/containerParts.js'
+import { slideLayout, packContainer, packRunning, partsForDay, partsClock, containerPartKey, parsePartKey, containerLayoutMap, proposeDayLayout, partRevision, placedPartClock, resolveContainerDay } from '../src/lib/containerParts.js'
 const A = { id:'a', dur:20 }, B = { id:'b', dur:35 }
 const { layout } = packContainer(480, [B, A], [{ id:'f', start:540, end:560 }])
 assert.deepEqual(layout, { start:480, parts:[{ id:'b', start:480, dur:35 }, {id:'a', start:515, dur:20}] })
@@ -68,4 +68,16 @@ const two = { '2026-12-14': { host:{ start:480, parts:[placement, { id:'b', star
 const begun = resolveContainerDay(two, '2026-12-14', { rows:[projectedRows[0], { ...source, startedAt:'2026-12-14T08:02:00' }, { id:'b', durationMins:35 }] })
 assert.equal(begun.where.b.start, 500)
 assert.equal(begun.where.actual, undefined)
-console.log('container parts: 42 checks passed')
+// A repeating task as a component: its place in the block is its time that day.
+const rep = resolveContainerDay({ '2026-12-14':{ host:{ start:480, parts:[{ id:'r', start:485, dur:20, baseTime:'07:00' }] } } }, '2026-12-14', { rows:[projectedRows[0], { id:'r', time:'07:00', durationMins:20, recurring:true }] })
+assert.deepEqual({ ...rep.partMoves }, { r:485 })
+// A filled-in block slides with a late morning, once; one arranged by hand doesn't.
+const filled = { start:420, auto:true, parts:[{ id:'r', host:'h', start:420, dur:30, baseTime:'07:00' }] }
+assert.deepEqual(slideLayout(filled, 420, 555), { start:555, base:420, parts:[{ id:'r', start:555, dur:30, baseTime:'07:00' }] })
+assert.equal(slideLayout({ ...filled, auto:false }, 420, 555), null)
+// A place on it is fine (Home). Moved by hand since: it goes where you put it, the rest keep their order.
+const repTwo = { '2026-12-14':{ host:{ start:480, parts:[{ id:'r', start:485, dur:20, baseTime:'07:00' }, { id:'s', start:505, dur:10, baseTime:'21:35' }] } } }
+const reps = [projectedRows[0], { id:'r', time:'07:00', durationMins:20, recurring:true, location:{ name:'Home', autoStart:false } }, { id:'s', time:'21:35', durationMins:10, recurring:true }]
+assert.deepEqual({ ...resolveContainerDay(repTwo, '2026-12-14', { rows:reps }).partMoves }, { r:485, s:505 })
+assert.deepEqual({ ...resolveContainerDay(repTwo, '2026-12-14', { rows:reps, moves:{ s:1300 } }).partMoves }, { r:485 })
+console.log('container parts: 47 checks passed')

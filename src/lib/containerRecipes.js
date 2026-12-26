@@ -28,6 +28,11 @@ export function partKeyOf(id) {
   return 'copy:' + id
 }
 
+// A repeating task in the block is kept by reference: it's already on the days
+// it repeats, so it is never copied.
+const REC = 'rec:'
+export const recurringPartKey = id => REC + id
+
 // What the recipe keeps about each component: what's needed to make the task
 // again on another day, with its checklist unticked.
 export function recipePart(partKey, src) {
@@ -82,7 +87,7 @@ export function recipeCommitment(uid, date, part) {
 //   hostStart   the block's start that day, in minutes (with any shift for the day)
 //   dayEntry    containerPartRows[key].value.blocks[hostId], if any
 //   existing    that day's tasks, by id
-export function recipeFill({ uid, date, hostId, recipe, hostStart, dayEntry, existing = new Map() }) {
+export function recipeFill({ uid, date, hostId, recipe, hostStart, dayEntry, existing = new Map(), repeats = new Map() }) {
   if (!recipe?.parts?.length || !DATE.test(date || '') || !DATE.test(recipe.from || '')) return null
   if (date < recipe.from) return null
   if (dayEntry) return null
@@ -90,6 +95,13 @@ export function recipeFill({ uid, date, hostId, recipe, hostStart, dayEntry, exi
   const adds = []
   const rows = []
   for (const part of recipe.parts) {
+    if (part.key.startsWith(REC)) {
+      const o = repeats.get(part.key.slice(REC.length))
+      if (!o) continue                 // not on this day
+      if (o.done) return null          // you've taken this day in hand
+      rows.push({ id: o.id, dur: Number(o.durationMins), baseTime: o.time ? o.time.slice(0, 5) : null, title: part.text })
+      continue
+    }
     const c = recipeCommitment(uid, date, part)
     const have = existing.get(c.id)
     // A copy that's already there is used as it is; one you since changed or
@@ -98,9 +110,10 @@ export function recipeFill({ uid, date, hostId, recipe, hostStart, dayEntry, exi
     if (!have) adds.push(c)
     rows.push({ id: c.id, dur: part.dur, baseTime: null, title: part.text })
   }
+  if (!rows.length) return null
   // Recorded and fixed times are checked when the day is read, the same as
   // for a layout you saved by hand, so nothing else is passed in here.
   const { error, layout } = packContainer(hostStart, rows, [], 0)
   if (error) return null
-  return { adds, layout }
+  return { adds, layout: { ...layout, auto: true } }
 }

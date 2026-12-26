@@ -2,7 +2,7 @@ import TaskCheck, { StepBox, tapBox } from './TaskCheck.jsx'
 import { stepMarks } from '../lib/stepMarks.js'
 import { isMedSync } from '../lib/lifelog.js'
 import { useLifelogVersion } from './DayNote.jsx'
-import { placedPartClock } from '../lib/containerParts.js'
+import { placedPartClock, ownTime } from '../lib/containerParts.js'
 import ShiftChooser from './ShiftChooser.jsx'
 import { occurrenceOnlyMovedTime } from '../lib/occurrenceEdit.js'
 import { manualScheduleShift } from '../lib/slideDay.js'
@@ -69,6 +69,8 @@ function endTimeFrom(start, mins) {
 }
 
 export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}}), commitments, vacations, events, log, categories, jumpTo, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, todos, weekState, syncToggle, markNotDone, isNotDone = null, recurringTasks, recurringExceptions, skipRecurringOccurrence, pushUndo, addRecurringTask, updateRecurringTask, deleteRecurringTask, routines = [], taskTemplates = [], addTaskTemplate = null, deleteTaskTemplate = null, labelModel = null, externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, openInToday, dayBadges = {}, doneDays = {} }) {
+  // Where each repeating task was moved to on a day, a block's order included.
+  const dayMoves = date => ({ ...savedMoves(date), ...containerDayFor(date).partMoves })
   // monthOffset shifts by whole months from the current month: 0 = this month,
   // -1 = last month, +1 = next month, and so on — unbounded either way.
   const [monthOffset, setMonthOffset] = useState(0)
@@ -190,7 +192,7 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
   const openRecurring = (id, dateStr) => {
     const t = (recurringTasks || []).find(r => r.id === id)
     if (t) {
-      const clock = movedClock(savedMoves(dateStr)[id])
+      const clock = movedClock(dayMoves(dateStr)[id])
       setEditingRecDate(dateStr)
       setEditingRec(clock ? { ...t, label: atTime(t.label,clock), savedOccurrenceTime:clock } : t)
     }
@@ -337,7 +339,7 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
   // they don't land on every cell.
   const calendarRecurring = visibleRecurring(recurringTasks, recFilter)
   const recurringEventsOn = (dateStr) => {
-    const moves = savedMoves(dateStr)
+    const moves = dayMoves(dateStr)
     return recurringOccurrencesForDate(calendarRecurring, dateStr, recurringExceptions).filter(o => !o.block).map(o => {
     const clock = movedClock(moves[o.id])
     const cat = resolveCat(o.cat)
@@ -365,7 +367,8 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
       const h = layout.hosts[id]
       if (!h) return { start:hhmm(time), end:hhmm(time) + dur }
       const ends = h.parts.map(p => {
-        const source = (commitments || []).find(c => c.id === p.id && c.date === dateStr)
+        const o = occs.find(x => x.id === p.id)
+        const source = (commitments || []).find(c => c.id === p.id && c.date === dateStr) || (o && { ...o, time:ownTime(o.id, o._time, savedMoves(dateStr)), durationMins:o._dur })
         const projected = placedPartClock(source,p)
         return projected ? hhmm(projected) + p.dur : null
       }).filter(x => x != null)
@@ -406,7 +409,7 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
 
   const keepsTime = task => isFixed(task) || (task.fixed !== false && !!task.person)
   const shiftRows = date => {
-    const moves = savedMoves(date)
+    const moves = dayMoves(date)
     const repeating = recurringOccurrencesForDate(recurringTasks, date, recurringExceptions)
     const rows = [
       ...(commitments || []).filter(c=>c.date === date && c.time && !c.parked).map(c=>({ ...c, mins:hhmm(composedTime(c)), dur:c.durationMins || 0, fixed:containerDayFor(date).where[c.id] ? true : c.fixed })),

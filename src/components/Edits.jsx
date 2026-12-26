@@ -22,6 +22,25 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'Where you are doesn’t move your tasks',
+    changes: [
+      'Bloom used to take a task off your day and put it in Inbox tasks if your phone was somewhere other than the task’s place. It doesn’t do that anymore, for anything. Your tasks stay where you put them.',
+      'If you weren’t there, its circle just stays empty, and Bloom doesn’t ask about it.',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    summary: 'Repeating tasks can go in a block',
+    changes: [
+      'When you add an existing task to a block, your repeating tasks can be picked too, like Rise and Shine. It’s the same task, with its steps, not a copy.',
+      'Tasks with a place on them can be picked too, like Shower with Home, and so can meds. The reminder moves with it.',
+      'Only the icon of a task you can pick pulses, in that task’s own color. The bar at the bottom is one slim line in your theme’s colors.',
+      'You can arrange a block that slid because your morning started late. If its components repeat with it, they start when your morning does.',
+      'The minutes button on a step uses your theme’s colors instead of white.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'The real sky over the campfire',
     changes: [
       'The stars over the campfire are the ones really above you: every star is in its true place for the minute and where you are, and they move through the night. The Milky Way is where it really runs.',
@@ -59,8 +78,7 @@ const EDIT_LOG = [
     summary: 'Waking up and going to bed are the same wherever you are',
     changes: [
       'Rise and Shine had Home on it, carried over from your old 6:20 one when the 7:00 one replaced it. That’s off now.',
-      'Being somewhere else never takes your wake-up or bedtime things off the day: Rise and Shine, your morning and night routines, Wind down, meds, Sleep.',
-      'Bloom can still suggest a place for other things you repeat, but not for those.',
+      'Bloom can still suggest a place for things you repeat, but not for what you do when you wake up or go to bed.',
     ],
   },
   {

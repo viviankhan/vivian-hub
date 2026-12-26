@@ -101,6 +101,10 @@ tapped it opens the blob's own sheet (`MomentSheet` in `DayRail.jsx`, or `WordsS
 say it in words" in the box: "wtf", and "You have a TEMPLATE FOR THIS". Use the sheet that's there. No hint text. The lines above the timeline are for
 things to settle about the day.
 
+What it asks about (2026-12-26): not what she does regularly ("nothing unique or impactful"), but "ordinary things that inspire joy. Like a positive journal
+thought or a picture of something pretty or a positive sticky note anything like that across all instances of bloom". That is `src/lib/joy.js`. A new place she
+can write or keep a photo goes in `joyful` there.
+
 ## Components in a block
 
 Vivian's ask is in her bug doc ("Routine title opens the normal task editor"): Components to the right of Subtasks; Add a component offers a new one or an existing
@@ -108,9 +112,8 @@ one; existing "returns to the day page with the tasks there pulsing". On 2026-12
 under way can still be arranged: what's done or started keeps its time, the rest go from now (`packRunning` in `src/lib/containerParts.js`). The same day: "I should see
 components as the icon of those tasks in little circles that I can move up and down to shuffle their order" (`RoutineComponents.jsx`).
 
-What it asks about (2026-12-26): not what she does regularly ("nothing unique or impactful"), but "ordinary things that inspire joy. Like a positive journal
-thought or a picture of something pretty or a positive sticky note anything like that across all instances of bloom". That is `src/lib/joy.js`. A new place she
-can write or keep a photo goes in `joyful` there.
+Repeating tasks can be picked too, as themselves and never copied. Claude had left them out; Vivian (2026-12-26): "THATS INTUITIVELY THE MOST COMMON TASK THAT WOULD GET A
+BLOCK". And of how the pick looked: "NOT IN THEME", then "THE COLOR SHOULD BE THE SAME AS THE" task "AND PUSLE ONLY ON THE ICON". So only the icon pulses, in its task's own color.
 
 ## The circle on a task
 
@@ -180,11 +183,13 @@ Vivian (2026-12-26), of Good morning having been a card with Open and Dismiss: "
 supposed to be able to swipe down to exit if you're in a rush". So it opens by itself, once a day (`greet` in `Mind.jsx`), and any pull down closes it.
 
 The same day: "My morning should start when I open bloom and my morning routine is missing". It had gone because Rise and Shine had Home on it (which she never chose; it's off now) and she was
-at her mom's. Something repeated at home stays on the day wherever she is (`comesWithYou` in `src/lib/locationCheck.js`), the morning starts at the first
+at her mom's. Now the morning starts at the first
 opening of Bloom (`morningOpenShifts` in `src/lib/morningFit.js`), and the wake-up is never cut from a late day.
 
 Of that place (2026-12-26): "I NEVER SPECIFIED A LOCATION FOR THAT", and "It can suggest but OBVIOUSLY THINGS LIKE STUFF YOU DO WHEN YOU WAKE UP AND FALL
-ASKEEP DONT RLLY CHANGE DEPENDING ON WHERE YOU ARE". So where she is never moves, questions or places those (`wakeOrBed`, same file).
+ASKEEP DONT RLLY CHANGE DEPENDING ON WHERE YOU ARE". Then: "idk why it's need to change
+where events show up". So where she is never moves a task or takes it off a day, whatever the task (`src/lib/locationCheck.js`), and the wake-up and
+bedtime ones are never asked about or offered a place either (`wakeOrBed`).
 
 ## Bedtime and meds
 
