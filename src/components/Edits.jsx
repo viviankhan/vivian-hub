@@ -18,6 +18,7 @@ const EDIT_LOG = [
       'You can add or edit the note on a mood right there now, like on a condition.',
       'The feelings have their own Edit, which opens the full sheet. It replaces “Add or change details”.',
       'Only a condition that’s still going has “End this now”.',
+      'A condition’s name can be up to 60 characters now. It used to stop at 24.',
     ],
   },
   {
