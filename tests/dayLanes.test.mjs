@@ -19,7 +19,7 @@ eq('the popup: time and opens per app, then the order', [bd.apps.map(a => [a.app
 const songs = L.songMarks([{ at: 8 * H, track: 'A', artist: 'x' }, { at: 8 * H + 4 * 60000, track: 'B', artist: 'y' }, { at: 12 * H, track: 'C', artist: 'z' }], day)
 eq('songs close together are one stretch', songs.map(s => s.label), ['2 songs, from A · x', 'C · z'])
 eq('places: a pin for a stay, the way you went for a trip', L.placeMarks([{ kind: 'stay', label: 'Home', start: 0, end: H }, { kind: 'travel', mode: 'walk', label: 'Walk', start: H, end: 2 * H }]).map(p => [p.glyph, p.label, p.travel]), [['glyph:pin', 'Home', false], ['glyph:walk', 'Walk', true]])
-eq('the sidebar is only as wide as its layers need', [0, 1, 2, 3].map(n => L.laneLayout(n, 78).panelW), [78, 112, 150, 188])
+eq('the sidebar is only as wide as its layers need', [0, 1, 2, 3].map(n => L.laneLayout(n, 78).panelW), [78, 120, 158, 196])
 console.log('— asleep —')
 const use = [{ app: 'A', s: -1.5 * H, e: -1 * H }, { app: 'A', s: 1 * H, e: 1.1 * H }, { app: 'A', s: 7.95 * H, e: 8.2 * H }, { app: 'A', s: 12 * H, e: 12.5 * H }, { app: 'A', s: 22 * H, e: 22.6 * H }]
 const z = L.sleepSpans(use, day)

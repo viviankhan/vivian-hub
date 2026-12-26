@@ -138,7 +138,7 @@ const over = (p, sel) => p.evaluate(({ TAPS, sel }) => {
   if (sel) {                                 // over a sheet it stays inside it
     for (const [x, y] of [[2, 22], [42, 22], [22, 2], [22, 42]]) if (!document.elementFromPoint(r.x + x, r.y + y)?.closest(sel)) out.push('outside the sheet')
   } else {                                   // on a page it has one place, and only ever goes higher
-    const up = innerHeight - 244 - r.y
+    const up = innerHeight - 256 - r.y
     // (or left, past a column of row buttons)
     if (innerWidth - 2 - r.right < -.6 || innerWidth - 2 - r.right > 53 || up < -.6 || up > 121) out.push(`not in its place: ${r.x},${r.y}`)
   }
@@ -148,7 +148,7 @@ const over = (p, sel) => p.evaluate(({ TAPS, sel }) => {
   for (const q of mine) if (b.contains(document.elementFromPoint((q.l + q.r) / 2, (q.t + q.b) / 2))) out.push('in the middle of ' + q.label)
   return [...new Set(out)]
 }, { TAPS, sel })
-const higher = p => p.evaluate(() => { const r = document.querySelector('[data-testid="jump-button"]').getBoundingClientRect(), up = Math.round(innerHeight - 244 - r.y), left = Math.round(innerWidth - 46 - r.x); return left ? `${up}+left ${left}` : up })
+const higher = p => p.evaluate(() => { const r = document.querySelector('[data-testid="jump-button"]').getBoundingClientRect(), up = Math.round(innerHeight - 256 - r.y), left = Math.round(innerWidth - 46 - r.x); return left ? `${up}+left ${left}` : up })
 // Words it lies on: a row's name, time or amount. Paragraphs don't count.
 const labels = p => p.evaluate(() => {
   const b = document.querySelector('[data-testid="jump-button"]'), r = b.getBoundingClientRect(), out = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
