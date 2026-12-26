@@ -44,6 +44,7 @@ const EDIT_LOG = [
     date: '2026-12-26',
     summary: 'Small fixes across the day',
     changes: [
+      'Bloom opens faster when the connection or the server is slow. It shows what’s already on your phone after about two seconds, then updates by itself. It used to wait up to five seconds, twice in a row.',
       'The layers sidebar on the right has no mood line or button now. Your moods color its background instead, wider when you had more energy, in the color of how you felt. The night you slept is a starry sky there too; tap it for the times. Symptoms are only on the line down the left of your day.',
       'Insights has a globe now, under Goals, then Places. It glows where you’ve been, bigger for more time. Turn it with your finger, and tap a glow, or Map in the corner, to open a real map with roads, with a circle for each place and a line for each route. Under it, tap a place for how much time you spent there, your mood, energy and body while you were there, what you did, and symptoms that began there. Tap Routes for the trips you make most.',
       'You can ask Insights about places: which routes you drive most, where you spend the most time, where your mood is best, or where a symptom or an activity comes up most.',

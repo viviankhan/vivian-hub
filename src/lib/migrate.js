@@ -10,7 +10,7 @@
 // existing id, so re-running just overwrites identical rows rather than
 // duplicating anything. Old blob rows are never modified or deleted here —
 // they stay as a frozen snapshot/safety net.
-import { supabase, isUsingSupabase, dbGet, dbSet, getCategories, commitmentChangesToDb, recurringTaskToDb } from './storage.js'
+import { supabase, isUsingSupabase, dbCopy, dbGet, dbSet, getCategories, commitmentChangesToDb, recurringTaskToDb } from './storage.js'
 import { isOnline } from './offline.js'
 import { DEFAULT_CATEGORIES } from '../data/categories.js'
 
@@ -135,6 +135,9 @@ export async function runMigrationIfNeeded() {
   // queued — marking the migration complete without it ever having run. So it
   // simply waits for a connection.
   if (!isOnline()) return
+  // Once done it stays done, so this device's own note is enough. Asking the
+  // cloud here held up every open before any of the day could load.
+  if ((await dbCopy('migration_v2_done'))?.done) return
   const flag = await dbGet('migration_v2_done')
   if (flag?.done) return
   try {
