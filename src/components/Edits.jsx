@@ -42,6 +42,9 @@ const EDIT_LOG = [
     summary: 'Small fixes across the day',
     changes: [
       'The layers sidebar on the right has no mood line or button now. Your moods color its background instead, wider when you had more energy, in the color of how you felt. The night you slept is a starry sky there too; tap it for the times. Symptoms are only on the line down the left of your day.',
+      'Tap a place in the sidebar and a small map opens to its left, with the name, the times and how long you were there. A trip shows where it started and ended. Tap outside the map, or tap the line again, to close it. The map pictures come from OpenStreetMap.',
+      'A long listen is split into lists of five songs, each with its times and covers. The first is open; tap another to open it. The song and app lists line up neatly now.',
+      'The bubble with your sleep times opens beside your finger now, not at the top of the night, where you might not see it.',
       'The little number on a sidebar icon, and the bubble you get when you tap one, are in your theme’s colors now, not black.',
       'The small arrow that opens the layers sidebar is lower on the right edge now, where your thumb is. Its buttons open above it, and the arrow stays where it is. The three sit together in one white box in line with ⋯ and +, and nothing in the sidebar runs under them. The lines are further apart and further from the buttons, with bigger icons that are easier to tap.',
       'The streak flame is gone. The week at the top of Today always shows its colored dots, and the setting that switched them to flames is out of Look.',

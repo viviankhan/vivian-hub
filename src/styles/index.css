@@ -2068,7 +2068,10 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 .rail-layers .mind-scrim { pointer-events: auto; }
 .song-sheet { max-height: 80vh; display: flex; flex-direction: column; }
 .song-rows { list-style: none; margin: 12px 0 6px; padding: 0; overflow-y: auto; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
-.song-row { display: grid; grid-template-columns: 58px auto 1fr auto; align-items: center; gap: 10px; }
+.song-rows > .song-row { display: grid; grid-template-columns: 58px auto 1fr auto; align-items: center; gap: 10px; padding: 0; cursor: default; }
+/* The heading of five songs: the time they cover, and their covers while shut. */
+.song-set { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 5px 12px; box-sizing: border-box; border: none; border-radius: 14px; background: color-mix(in srgb, var(--teal) 12%, transparent); color: var(--forest); font: inherit; text-align: left; cursor: pointer; }
+.song-set .song-what { flex: 1; }
 .song-time, .song-dur { font: 600 11.5px/1.2 'DM Sans', sans-serif; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .song-covers { display: flex; }
 .song-covers .song-cover + .song-cover { margin-left: -10px; }
@@ -2078,7 +2081,7 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 .song-what b { font-weight: 650; font-size: 13.5px; color: var(--text); }
 .song-what > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app-badge { flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%; color: #fff; display: flex; align-items: center; justify-content: center; font: 700 11px/1 'DM Sans', sans-serif; box-shadow: 0 1px 4px rgba(20,30,40,.2), 0 0 0 1.5px rgba(255,255,255,.9); }
-.song-row.app-row { grid-template-columns: auto 1fr auto; }
+.song-rows > .song-row.app-row { grid-template-columns: auto 1fr auto; }
 .app-sep { font: 700 10.5px/1 'DM Sans', sans-serif; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
 /* The small bubbles here, the count on an icon and what a tap tells you, are a
    pale tint of the theme's own colour with its dark one for the words. */
@@ -2095,6 +2098,20 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 /* On the right, over the buttons' column, where no lane's icon can sit on it. */
 .layer-night-moon { position: absolute; right: 20px; top: 6px; line-height: 1; color: #F3E9C8; }
 .layer-none { position: absolute; transform: translateY(-160%); white-space: nowrap; font: 600 10px/1 'DM Sans', sans-serif; color: var(--muted); background: rgba(255,255,255,.8); border-radius: 999px; padding: 4px 8px; }
+/* A place's map, to the left of its line, in front of the moods and the blob
+   on the left line while it is open. */
+.day-rail > .rail-layers:has(.spot-card) { z-index: 30; }
+.spot-card { position: absolute; z-index: 6; pointer-events: auto; box-sizing: border-box; overflow: hidden; border-radius: 16px; background: var(--card, #fff); color: var(--text); box-shadow: 0 8px 26px rgba(20,30,40,.28); font: 400 12px/1.35 'DM Sans', sans-serif; }
+.spot-words { display: flex; flex-direction: column; gap: 1px; padding: 10px 12px 9px; }
+.spot-words b { font-weight: 650; font-size: 13.5px; }
+.spot-words span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.spot-map { position: relative; overflow: hidden; background: color-mix(in srgb, var(--teal) 12%, #fff); }
+.spot-map img { position: absolute; max-width: none; user-select: none; -webkit-user-select: none; }
+.spot-pin { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; box-sizing: border-box; border-radius: 50%; border: 3px solid #fff; background: var(--forest); box-shadow: 0 1px 6px rgba(20,30,40,.5); }
+.spot-pin.began { background: #fff; border-color: var(--forest); }
+.spot-none { position: absolute; inset: 0 0 60px; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+.spot-credit { position: absolute; right: 0; bottom: 0; padding: 2px 6px; border-radius: 6px 0 0 0; background: rgba(255,255,255,.82); color: #4a5560; font-size: 9.5px; text-decoration: none; }
+.spot-open { display: block; padding: 12px; text-align: center; color: var(--forest); font-weight: 650; text-decoration: none; }
 .layer-tip { position: absolute; transform: translateY(-2px); z-index: 5; pointer-events: auto; white-space: pre-line; text-align: left; max-width: 230px; overflow: hidden; border: none; border-radius: 14px; padding: 6px 11px; font: 600 11.5px/1.1 'DM Sans', sans-serif; color: var(--forest); background: color-mix(in srgb, var(--teal) 28%, #fff); box-shadow: 0 6px 18px rgba(20,30,40,.25); cursor: pointer; }
 /* The bar: a handle on the right edge of the screen, low enough for a thumb,
    with room under it for the jump button and then ⋯ and +. Open, the three
