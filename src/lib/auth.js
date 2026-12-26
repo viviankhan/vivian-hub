@@ -270,7 +270,9 @@ export function initAuth() {
     // Put the tokens back first if they went missing, so getSession finds them.
     await restoreSessionFromMirror().catch(() => false)
 
-    const res = await withTimeout(supabase.auth.getSession(), 8000, 'getSession')
+    // On a device that knows whose app this is, a slow server isn't waited out:
+    // the app opens on that account, and the sign-in is checked behind it.
+    const res = await withTimeout(supabase.auth.getSession(), readRememberedUser() ? 2500 : 8000, 'getSession')
     const session = res.value?.data?.session || null
     const sessionErr = res.error || res.value?.error || null
     let user = session?.user || null

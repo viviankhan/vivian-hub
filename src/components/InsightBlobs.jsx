@@ -52,8 +52,8 @@ export function BlobField({ org, scene, goalsKnown, waiting, onArea, onLinks, fi
     </button> }
   return <section className="bl-field" ref={box} data-testid="lv-map" aria-label="Mind, Body and Goals" style={{ minHeight: h || 300 }}>
     {size && <div className="bl-stage" style={{ width: w, height: h }}>
-      {spot('mind', 'Mind', { x: 0, y: 0, w, h: top - 4, head: 10, foot: 56, most: 260 })}
-      {spot('body', 'Body', { x: 0, y: top + 6, w: side + 1, h: low - 6, head: 52, foot: 8, most: Math.min(96, Math.round(w * .24)) })}
+      {spot('mind', 'Mind', { x: 0, y: 0, w, h: top - 4, head: 10, foot: 56, most: Math.round(w * .52) })}
+      {spot('body', 'Body', { x: 0, y: top + 6, w: side + 1, h: low - 6, head: w < 360 ? 52 : 60, foot: 8, most: Math.min(96, Math.round(w * .24)) })}
       {spot('goals', 'Goals', { x: w - side - 1, y: top + 6, w: side + 1, h: low - 6, head: 60, foot: 8, most: Math.min(96, Math.round(w * .24)) })}
       <button type="button" className="bl-hub" data-testid="lv-synth" onClick={onLinks} style={{ left: w / 2 - 41, top: top - 34 }} aria-label="Synthesize: what links Body, Mind and Goals"><span>Synthesize</span></button>
     </div>}

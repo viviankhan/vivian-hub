@@ -6,6 +6,8 @@
 // and a line for each route, thicker for more trips. Both only draw what
 // lib/travels.js worked out; the list under them is PlacesInsights.jsx.
 //
+// LittleGlobe is the small turning one in the corner of Insights that opens it.
+//
 // The globe is drawn from the app's own dots (lib/landDots.js). The street map's
 // pictures come from OpenStreetMap, and are asked for only once you open it.
 // ─────────────────────────────────────────────────────────────
@@ -34,6 +36,43 @@ function turned(p, c) {
   return { x: Math.cos(f) * Math.sin(a), y: -(Math.cos(f0) * Math.sin(f) - Math.sin(f0) * Math.cos(f) * Math.cos(a)), z: Math.sin(f0) * Math.sin(f) + Math.cos(f0) * Math.cos(f) * Math.cos(a) }
 }
 
+// The globe itself, turned to `at`: sea, land in dots, and a darker dot for each town.
+function draw(el, { w, h, r, at, regions, every = 1, spot = 3 }) {
+  const d = Math.min(3, window.devicePixelRatio || 1), g = el.getContext('2d'), tone = getComputedStyle(el)
+  if (el.width !== Math.round(w * d)) { el.width = Math.round(w * d); el.height = Math.round(h * d) }
+  g.setTransform(d, 0, 0, d, w / 2 * d, h / 2 * d); g.globalAlpha = 1; g.clearRect(-w, -h, w * 2, h * 2)
+  const teal = tone.getPropertyValue('--teal').trim() || '#4A9EB5'
+  g.beginPath(); g.arc(0, 0, r, 0, 7); g.fillStyle = '#fff'; g.fill()
+  const sea = g.createRadialGradient(-r * .35, -r * .4, r * .1, 0, 0, r); sea.addColorStop(0, 'rgba(255,255,255,.95)'); sea.addColorStop(1, teal)
+  g.globalAlpha = .28; g.fillStyle = sea; g.fill()
+  g.fillStyle = teal
+  const land = landDots(), big = r > 60
+  for (let i = 0; i < land.length; i += every) { const q = turned(land[i], at); if (q.z <= 0) continue; g.globalAlpha = .25 + .75 * q.z; g.beginPath(); g.arc(q.x * r, q.y * r, big ? .6 + q.z * .8 : .5 + q.z * .4, 0, 7); g.fill() }
+  g.fillStyle = tone.getPropertyValue('--forest').trim() || '#2A4858'
+  for (const a of regions.flatMap(x => x.areas)) {
+    const q = turned(a, at); if (q.z <= 0) continue
+    if (!big) { g.globalAlpha = q.z * .3; g.beginPath(); g.arc(q.x * r, q.y * r, spot * 2.2, 0, 7); g.fill() }
+    g.globalAlpha = q.z; g.beginPath(); g.arc(q.x * r, q.y * r, spot, 0, 7); g.fill()
+  }
+}
+
+// The little one at the top right of Insights, under its title, always turning. It opens Places.
+// It holds still for anyone whose phone is set to less motion.
+const LITTLE = 40
+export function LittleGlobe({ regions, onOpen }) {
+  const canvas = useRef(null)
+  useEffect(() => {
+    const el = canvas.current, at = { lat: 18, lng: regions[0]?.lng ?? -40 }, start = at.lng
+    const show = () => draw(el, { w: LITTLE, h: LITTLE, r: LITTLE / 2 - 1, at, regions, every: 4, spot: 1.7 })
+    show(); if (calm()) return
+    let id, last = 0, t0
+    const step = (t) => { t0 ??= t; if (t - last > 45) { last = t; at.lng = start - (t - t0) / 1000 * 15; show(); el.dataset.turn = Math.round(at.lng) } id = requestAnimationFrame(step) }   // once round in 24 seconds
+    id = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(id)
+  }, [regions])
+  return <button type="button" className="lv-globe" data-testid="lv-places" aria-label="Places" onClick={onOpen}><canvas ref={canvas} aria-hidden="true" /></button>
+}
+
 function Globe({ regions, onOpen }) {
   const [box, w] = useWidth(), canvas = useRef(null), hand = useRef(null), spun = useRef(false)
   const home = regions[0], [at, setAt] = useState(() => (calm() ? { lat: home.lat, lng: home.lng } : { lat: 12, lng: home.lng - 80 }))
@@ -47,19 +86,7 @@ function Globe({ regions, onOpen }) {
     return () => cancelAnimationFrame(id)
   }, [])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const el = canvas.current; if (!el || !w) return
-    const d = Math.min(3, window.devicePixelRatio || 1), g = el.getContext('2d'), tone = getComputedStyle(el)
-    el.width = w * d; el.height = H * d; g.setTransform(d, 0, 0, d, w / 2 * d, H / 2 * d); g.clearRect(-w, -H, w * 2, H * 2)
-    const teal = tone.getPropertyValue('--teal').trim() || '#4A9EB5'
-    g.beginPath(); g.arc(0, 0, R, 0, 7); g.fillStyle = '#fff'; g.fill()
-    const sea = g.createRadialGradient(-R * .35, -R * .4, R * .1, 0, 0, R); sea.addColorStop(0, 'rgba(255,255,255,.95)'); sea.addColorStop(1, teal)
-    g.globalAlpha = .28; g.fillStyle = sea; g.fill()
-    g.fillStyle = teal
-    for (const p of landDots()) { const q = turned(p, at); if (q.z <= 0) continue; g.globalAlpha = .25 + .75 * q.z; g.beginPath(); g.arc(q.x * R, q.y * R, .6 + q.z * .8, 0, 7); g.fill() }
-    // A dot for each town, over the glow they share.
-    g.fillStyle = tone.getPropertyValue('--forest').trim() || '#2A4858'
-    for (const a of regions.flatMap(r => r.areas)) { const q = turned(a, at); if (q.z <= 0) continue; g.globalAlpha = q.z; g.beginPath(); g.arc(q.x * R, q.y * R, 3, 0, 7); g.fill() }
-    g.globalAlpha = 1
+    if (canvas.current && w) draw(canvas.current, { w, h: H, r: R, at, regions })
   }, [at, w, regions])
   const down = (e) => { spun.current = true; hand.current = { id: e.pointerId, x: e.clientX, y: e.clientY, at, far: false } }
   const move = (e) => {

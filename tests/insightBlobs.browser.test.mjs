@@ -116,6 +116,8 @@ const front = (p) => p.evaluate(() => {
   pics.forEach((a, i) => pics.forEach((b, j) => { if (i < j && over(a, b)) meet.push(`${a.id}+${b.id}`) }))
   words.forEach((a, i) => words.forEach((b, j) => { if (i < j && over(a, b, 2)) meet.push(`${a.text}+${b.text}`) }))
   for (const p of pics) { const x = Math.max(p.l, Math.min(p.r, hub.l + 41)), y = Math.max(p.t, Math.min(p.b, hub.t + 41)); if (Math.hypot(x - hub.l - 41, y - hub.t - 41) < 39) meet.push(`${p.id}+Synthesize`) }
+  const world = box(q('[data-testid=lv-places]')); for (const p of [...pics, ...words]) if (over(p, world)) meet.push(`${p.id || p.text}+the globe`)
+  if (!q('[data-testid=lv-places]').contains(document.elementFromPoint(world.l + world.w / 2, world.t + world.h / 2))) meet.push('the globe is covered')
   return { hits, pics, words, meet, bar: q('.bottom-nav').getBoundingClientRect().top, wide: document.documentElement.scrollWidth <= innerWidth, y: scrollY,
     owns: hits.every(h => q(`[data-testid=${h.id}]`).contains(document.elementFromPoint(h.l + h.w * (h.id === 'lv-go-body' ? .3 : h.id === 'lv-go-goals' ? .7 : .5), h.t + h.h * .6))) }
 })
@@ -220,13 +222,15 @@ for (const w of WIDTHS) {
   const p = await start(w, like), at = `${w[0]}px, tasks and writing`
   const over = await p.evaluate(() => { const h = document.querySelector('.bl-hub').getBoundingClientRect(), cx = h.x + h.width / 2, cy = h.y + h.height / 2, r = h.width / 2; return [...document.querySelectorAll('.bl-hit .pic i')].filter(e => { const b = e.getBoundingClientRect(), x = Math.max(b.left, Math.min(cx, b.right)), y = Math.max(b.top + 2, Math.min(cy, b.bottom - 2)); return Math.hypot(x - cx, y - cy) < r - 3 }).map(e => e.textContent) })
   ok(`${at}: Synthesize covers no word`, over.length === 0, over.join())
-  ok(`${at}: each area is one soft shape`, await p.locator('.bl-shape path').count() === 3)
+  ok(`${at}: each area is one soft shape`, await p.locator('.bl-shape .edge').count() === 3)
   const l = await openArea(p, 'synth'), card = (d) => l.locator(`[data-driver="${d}"]`)
   const from = await l.getByTestId('pattern-card').evaluateAll(e => e.map(x => x.dataset.driver)), heads = await l.innerText()
   ok(`${at}: it starts from who, what or where, never only that she wrote or did a lot`, from.some(d => /Mara/.test(d)) && !from.some(d => ['wrote', 'done'].includes(d)), from.join())
   const exam = card('said:' + (from.find(d => /exam/.test(d)) || '').slice(5)); ok(`${at}: and from what she wrote about`, /You wrote about\s+.*exam/i.test(await exam.innerText()), heads)
   const force = await l.locator('.pattern-round').evaluateAll(e => e.map(x => [Number(x.dataset.force), x.offsetWidth])); ok(`${at}: a stronger one is bigger`, force.every(([f, s]) => force.every(([g, z]) => f <= g || s >= z)) && force[0][0] > 0, JSON.stringify(force))
-  await exam.getByTestId('pattern-pic').first().click(); const why = await l.getByTestId('why').innerText()
+  const chain = await l.getByTestId('chain').first().innerText(); ok(`${at}: links join up: the exam, a lower mood after it, less energy after that`, /exam[\s\S]*next day[\s\S]*Lower mood[\s\S]*next day[\s\S]*Less energy/i.test(chain), chain)
+  await exam.getByTestId('pattern-pic').first().click(); ok(`${at}: opened, it shows the months it held and the days around it`, /Month by month: .*Nov yes/.test(await l.getByTestId('over-months').getAttribute('aria-label')) && /biggest next day/.test(await l.getByTestId('over-days').getAttribute('aria-label')))
+  const why = await l.getByTestId('why').innerText()
   ok(`${at}: opened, it quotes what she wrote, and claims no cause`, /What you wrote\s+Worried about the qualifying exam again\./.test(why) && /Why, maybe/.test(why) && !/because|causes/i.test(why), why)
   ok(`${at}: nothing runs off the side`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && await l.locator('.pattern-out').evaluateAll(e => e.every(x => x.scrollWidth <= x.clientWidth + 1)))
   await p.context().close()

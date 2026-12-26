@@ -37,7 +37,8 @@ const src = readFileSync(resolve(REPO, 'src/lib/storage.js'), 'utf8')
   .replace('import.meta.env.VITE_SUPABASE_URL', JSON.stringify('https://proj.supabase.co'))
   .replace('import.meta.env.VITE_SUPABASE_ANON_KEY', JSON.stringify('anon-key'))
   // Same logic, test-sized clock.
-  .replace('const READ_DEADLINE_MS = 5000', 'const READ_DEADLINE_MS = 150')
+  .replace('const STILL_SLOW_MS = 150', 'const STILL_SLOW_MS = 30')
+  .replace('const READ_DEADLINE_MS = 2000', 'const READ_DEADLINE_MS = 250')
 const shimPath = resolve(here, '.slow-read.shim.mjs')
 writeFileSync(shimPath, src)
 
@@ -96,6 +97,22 @@ console.log('\n— a fast answer is untouched —')
 mock.state.tables.kv_store = [{ key: 'notes', value: 'quick' }]
 ;[v, ms] = await timed(S.getNotes())
 eq('comes straight from the cloud', v, 'quick')
+
+console.log('\n— opening asks one thing after another: only the first is waited for —')
+await S.dbGet('fc_progress')
+mock.state.delay = 700
+let took
+;[, took] = await timed(S.getNotes())
+eq('the first waits its turn', took >= 240 && took < 450, true)
+;[, took] = await timed(S.dbGet('fc_progress'))
+eq('the next one hardly waits', took < 150, true)
+await wait(900)
+mock.state.delay = 100
+mock.state.tables.kv_store = [{ key: 'notes', value: 'back to normal' }]
+eq('once the cloud answers again, it is waited for as before', await S.getNotes(), 'back to normal')
+mock.state.delay = 0
+eq('what this device has can be read without asking', await S.dbCopy('notes'), 'back to normal')
+eq('and says so when it has nothing', await S.dbCopy('never_read') === undefined, true)
 
 console.log('\n— a record that can’t be read, with no copy here, isn’t taken for an empty one —')
 mock.state.offline = true

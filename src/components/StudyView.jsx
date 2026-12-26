@@ -23,6 +23,7 @@ import { dbGet, dbSet } from '../lib/storage.js'
 import { dayRecords, findings, locked, predict, score, dayKey, questions, howItWent, madeLate } from '../lib/study.js'
 import { workOffSkips } from '../lib/timeOff.js'
 import { answer } from '../lib/ask.js'
+import { LittleGlobe } from './TravelMap.jsx'
 import { placeAnswer } from '../lib/placeAnswer.js'
 import { buildIndex } from '../lib/searchIndex.js'
 import { gatherRecallData } from '../lib/recallData.js'
@@ -147,7 +148,7 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
   // one before, at the place you left it. A blob's page is 'area-' and its id,
   // since Goals is also the name of a view.
   const parentOf = (id) => (id === 'study' ? 'mind' : Object.keys(areas).find(k => areas[k].some(p => p.id === id)))
-  const [trail, setTrail] = useState(() => (start && parentOf(start) ? [{ id: 'front' }, { id: 'area-' + parentOf(start) }, { id: start }] : [{ id: 'front' }]))
+  const [trail, setTrail] = useState(() => (start && parentOf(start) ? [{ id: 'front' }, ...(parentOf(start) === 'places' ? [] : [{ id: 'area-' + parentOf(start) }]), { id: start }] : [{ id: 'front' }]))
   const [more, setMore] = useState(() => new Set())
   const [searching, setSearching] = useState(false)
   const at = trail.at(-1).id, moved = useRef(false), page = useRef(null)
@@ -251,6 +252,7 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
 
       {!searching && <div key={at} className="bl-turn" ref={page}>
         {at === 'front' && <>
+          {travelIn && areas.places && <LittleGlobe regions={travelIn().regions} onOpen={() => go('places')} />}
           {first?.kind !== 'fact' && <First first={first} loading={stillLoading} onOpen={() => go(first.kind === 'lead' ? 'first' : 'area-' + first.area)} />}
           <BlobField org={shape} waiting={!!waiting} scene={scene} goalsKnown={goalTime?.known} onArea={id => go('area-' + id)} onLinks={() => go('links')} fitKey={first?.title} />
           {!waiting && <Guesses rows={guessRows({ predictions: preds[tomorrow] || [], records, past, today })} />}

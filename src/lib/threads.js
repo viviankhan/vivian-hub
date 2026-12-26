@@ -47,5 +47,6 @@ export function chainsOf(theories, table, today) {
     if (!g || g.nWith < THREADS.chain || g.nWithout < THREADS.chain || Math.sign(g.gap) !== way || shuffleP(ps, 400) > THREADS.chainP) continue
     out.push({ id: a.id + '+' + b.id, steps: [a, b], way, days: a.lag + b.lag, size: Math.min(a.salience || 0, b.salience || 0) })
   }
-  return out.sort((x, y) => y.size - x.size).slice(0, 3)
+  // One for each ending: the strongest way there.
+  const seen = new Set(); return out.sort((x, y) => y.size - x.size).filter(c => { const k = c.steps[1].id + c.way; if (seen.has(k)) return false; seen.add(k); return true }).slice(0, 2)
 }

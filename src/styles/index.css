@@ -2101,6 +2101,11 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 .layer-night-moon { position: absolute; right: 16px; top: 5px; color: #FBEFCB; filter: drop-shadow(0 0 5px rgba(251,239,203,.65)); }
 .layer-none { position: absolute; transform: translateY(-160%); white-space: nowrap; font: 600 10px/1 'DM Sans', sans-serif; color: var(--muted); background: rgba(255,255,255,.8); border-radius: 999px; padding: 4px 8px; }
 /* Insights → Places: the globe, the street map it opens into, and the list. */
+/* The little globe at the top right of Insights, under its title. */
+.lv-globe { position: absolute; z-index: 2; top: 0; right: -4px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; opacity: .7; border: none; border-radius: 50%; background: none; cursor: pointer; }
+.bl-turn:has(> .lv-globe) { position: relative; }
+.lv-globe ~ .bl-first { box-sizing: border-box; min-height: 48px; padding-right: 52px; }
+.lv-globe canvas { display: block; width: 40px; height: 40px; }
 .tr-card { padding: 0 0 8px; overflow: hidden; }
 .globe, .area-map { position: relative; overflow: hidden; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .globe canvas { display: block; }
