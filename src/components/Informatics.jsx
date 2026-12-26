@@ -435,10 +435,8 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
         const areas = {
           body: [
             { id: 'body', title: 'Health, mood and food', note: 'Symptoms, medicine and check-ins', words: 'doses meals calories conditions symptoms energy emotions migraine period', render: () => <>{dated}
-        <HealthProfile from={tf.from} to={tf.to} phrase={inRange} />
-        <MindBody checkins={wlCheckins} effects={effectList} episodes={wlEpisodes} log={log}
-          days={days} rangeLabel={rangeLabel} phrase={inRange} series={series} summary={mood} fxRows={fxRows} />
-        <LifeCards from={tf.from} to={tf.to} phrase={inRange} />
+        <MindBody checkins={wlCheckins} episodes={wlEpisodes} phrase={inRange} series={series} summary={mood} fxRows={fxRows} />
+        <HealthProfile from={tf.from} to={tf.to} phrase={inRange} meds={<LifeCards from={tf.from} to={tf.to} phrase={inRange} />} />
       </> },
             { id: 'sleep', title: 'Sleep and waking', note: 'Nights, and when your phone was last and first used', words: 'bed bedtime wake morning night rest', render: () => null },
           ],

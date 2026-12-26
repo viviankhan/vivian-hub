@@ -1,7 +1,7 @@
 // src/components/LifeCards.jsx
 // ─────────────────────────────────────────────────────────────
-// Informatics → Mind & body: the medications and journal cards. They
-// cover the same date range as the rest of the page.
+// Informatics → Mind & body: your medications. It covers
+// the same date range as the rest of the page.
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useState } from 'react'
 import { InlineIcon } from './IconPicker.jsx'
@@ -24,15 +24,10 @@ export default function LifeCards({ from, to, phrase }) {
   if (!data) return null
   const a = toMs(from), b = toMs(to, true), now = Date.now()
   const meds = medAdherence(data, a, b, now).filter(m => m.due)
-  const journal = (data.journal || []).filter(j => { const t = Date.parse(j.at); return t >= a && t < b })
 
   return (
     <>
-      <section className="in-card" data-testid="life-meds">
-        <div className="in-card-head">
-          <h3 className="serif">Medications</h3>
-          <span className="in-card-meta">{phrase}</span>
-        </div>
+      <section data-testid="life-meds">
         {!whole ? <p style={{ fontSize: 13, color: 'var(--muted)', margin: 0 }} data-testid="cut-off">{MISSING_TITLE}</p> : !meds.length ? (
           <p style={{ fontSize: 13, color: 'var(--muted)', margin: 0 }}>{medTasks(data).length ? `Nothing recorded for your medications ${phrase}.` : 'No medications set up. Open a med’s daily task → More options → turn on “Medication”.'}</p>
         ) : meds.map(m => (
@@ -70,21 +65,6 @@ export default function LifeCards({ from, to, phrase }) {
                 No answer recorded: {m.unanswered.map(shortDay).join(', ')}
               </div>
             )}
-          </div>
-        ))}
-      </section>
-
-      <section className="in-card" data-testid="life-journal">
-        <div className="in-card-head">
-          <h3 className="serif">Journal</h3>
-          <span className="in-card-meta">{journal.length} thought{journal.length === 1 ? '' : 's'} {phrase}</span>
-        </div>
-        {!journal.length ? (
-          <p style={{ fontSize: 13, color: 'var(--muted)', margin: 0 }}>Nothing written {phrase}. On Today, tap ⋯ in the corner, then Thought journal, to jot one.</p>
-        ) : journal.slice(0, 6).map(j => (
-          <div key={j.id} style={{ padding: '6px 0', borderTop: '1px solid var(--border)' }}>
-            <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{fmtStamp(j.at)}{j.place ? ` · ${j.place}` : ''}{j.mood ? ` · ${moodMeta(j.mood).label}` : ''}</div>
-            <div style={{ fontSize: 13.5, lineHeight: 1.5, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{j.text}</div>
           </div>
         ))}
       </section>

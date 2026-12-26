@@ -12,6 +12,8 @@
 //     also    a sentence that follows it on the page
 //     glance  one short phrase for the blob, or null. { text, short, name } when
 //             a long name in it may be cut
+//     data    what it says when it's opened: this week beside your usual, the
+//             days a symptom came. The sentence is the headline, this is the rest
 //     part    the view that has all of it            t/c   the pattern or change it is
 //     mark    the id to keep "This is wrong" under
 //     aside   only under More, never a blob's own line: true of Goals for
@@ -26,8 +28,9 @@ import { areaOf } from './organism.js'
 import { clock, dur, dayKey } from './study.js'
 import { usageByDay } from './usage.js'
 import { trackKey } from './music.js'
-import { putAway } from './scientist.js'
+import { MOVE, putAway } from './scientist.js'
 import { rated, beside, usual } from './ratingWords.js'
+import { nameOf } from './around.js'
 
 const has = (v) => v != null && Number.isFinite(v)
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length
@@ -55,11 +58,33 @@ export function symptomSays(r, episodes = [], today) {
   const known = mine.some(at => dayKey(at) <= back(today, 56)), way = known && Math.abs(now - was) >= 2 && Math.max(now, was) >= Math.min(now, was) * 1.5 ? (now > was ? 'more' : 'less') : null
   const latest = `The last one was ${last}.`, often = way ? `Logged ${way} often than in the 4 weeks before.` : ''
   if (usually) return { head: `${r.name} usually starts ${part === 'night' ? 'at night' : `in the ${part}`}.`, also: latest, sub: [latest, often].filter(Boolean).join(' '), glance: `${r.name} starts ${part === 'night' ? 'at night' : `in the ${part}s`}` }
-  if (way) return { head: `${r.name} has been logged ${way} often lately.`, sub: `Compared with the 4 weeks before. ${latest}`, also: latest, glance: `${r.name} ${way} often lately` }
-  return { head: `${r.name} was last logged ${last}.`, sub: r.dates.length > 1 ? `Before that, ${say(r.dates.at(-2))}.` : `The only time in ${MONTH}.`, glance: `${r.name} last logged ${last}` }
+  if (way) return { counts: [now, was], head: `${r.name} has been logged ${way} often lately.`, sub: `Compared with the 4 weeks before. ${latest}`, also: latest, glance: `${r.name} ${way} often lately` }
+  return { plain: true, head: `${r.name} was last logged ${last}.`, sub: r.dates.length > 1 ? `Before that, ${say(r.dates.at(-2))}.` : `The only time in ${MONTH}.`, glance: `${r.name} last logged ${last}` }
 }
 
-export function areaFacts({ portrait: s, today, now = Date.now(), sessions = [], nights = [], plays = [], effects = [], episodes = [], stops = [], links = [], goalTime = null, feedback = {} }) {
+// The times it came, newest first, and what those days had that others didn't:
+// something else logged, or energy and mood away from your other days. From 3
+// days up, on most of them, and clearly more than on days without it.
+const cap = (t) => t[0].toUpperCase() + t.slice(1)
+export function symptomDays(r, { episodes = [], table = [], effects = [], today }) {
+  const from = back(today, 60), mine = (episodes || []).filter(e => e?.effectId === r.id && has(Date.parse(e.start)) && dayKey(Date.parse(e.start)) > from && dayKey(Date.parse(e.start)) <= today).sort((a, b) => Date.parse(b.start) - Date.parse(a.start))
+  const on = new Set(mine.map(e => dayKey(Date.parse(e.start)))), row = new Map(table.map(x => [x.date, x])), other = new Map(), shared = []
+  for (const e of episodes || []) { const at = Date.parse(e?.start); if (has(at) && e.effectId !== r.id && dayKey(at) > from) other.set(e.effectId, (other.get(e.effectId) || new Set()).add(dayKey(at))) }
+  const times = mine.slice(0, 4).map(e => { const date = dayKey(Date.parse(e.start)), len = e.end ? Math.round((Date.parse(e.end) - Date.parse(e.start)) / 60000) : null, x = row.get(date) || {}
+    return { date, at: clock(new Date(e.start).getHours() * 60 + new Date(e.start).getMinutes()), mins: len >= 5 && len < 960 ? len : null, note: String(e.note || '').trim(), energy: has(x.energy) ? x.energy : null, mood: has(x.mood) ? x.mood : null, also: [...other].filter(([, d]) => d.has(date)).map(([id]) => (effects || []).find(f => f.id === id)?.name).filter(Boolean) } })
+  if (on.size >= 3) {
+    const known = table.filter(x => x.date > from && x.date <= today && (on.has(x.date) || has(x.mood) || has(x.done) || has(x.energy))), yes = known.filter(x => on.has(x.date)), no = known.filter(x => !on.has(x.date))
+    const add = (name, is, rows = [yes, no]) => { const [a, b] = rows.map(l => l.map(is).filter(v => v != null)); if (a.length < 3 || b.length < 5) return; const p = mean(a), q = mean(b); if (p >= .6 && p - q >= .35) shared.push({ name, by: p - q }) }
+    for (const [id, d] of other) { const f = (effects || []).find(x => x.id === id); if (f) add(f.name, x => +d.has(x.date)) }
+    for (const k of table.things || []) if (/^(task|with|at|said|med):/.test(k)) add(k.startsWith('said:') ? `writing about ${k.slice(5)}` : k.replace(/^\w+:/, ''), x => (has(x[k]) ? x[k] : null))
+    for (const k of ['moved', 'dose', 'did:fun', 'did:learning']) add(nameOf({ key: k }).toLowerCase(), x => (has(x[k]) ? x[k] : null))
+    for (const [k, w] of [['energy', 'energy'], ['mood', 'mood']]) { const a = yes.map(x => x[k]).filter(has), b = no.map(x => x[k]).filter(has); if (a.length >= 3 && b.length >= 5 && Math.abs(mean(a) - mean(b)) >= .6) shared.push({ name: `${mean(a) < mean(b) ? 'lower' : 'higher'} ${w}`, by: Math.abs(mean(a) - mean(b)) / 2 }) }
+  }
+  const dates = [...on].sort(), gaps = dates.slice(1).map((d, i) => Math.round((new Date(d + 'T12:00:00') - new Date(dates[i] + 'T12:00:00')) / 86400000))
+  return { kind: 'times', times, shared: shared.sort((a, b) => b.by - a.by).slice(0, 3).map(x => x.name), every: gaps.length >= 2 ? Math.round(median(gaps)) : null }
+}
+
+export function areaFacts({ portrait: s, today, now = Date.now(), entries = [], sessions = [], nights = [], plays = [], effects = [], episodes = [], stops = [], links = [], goalTime = null, feedback = {} }) {
   const out = { body: [], mind: [], goals: [], links: [], before: { body: [], mind: [], goals: [], links: [] } }
   if (!s) return out
   const off = (id) => putAway(feedback, id), add = (area, item) => { if (!off(item.mark || item.id)) out[area].push({ glance: null, ...item }) }
@@ -76,12 +101,17 @@ export function areaFacts({ portrait: s, today, now = Date.now(), sessions = [],
     if (t.verdict === 'dropped' || t.past || (t.lately && t.lately.state !== 'holds')) out.before[t.verdict ? where : 'links'].push(item)
     else out[t.verdict === 'held' && where !== 'goals' ? where : 'links'].push({ glance: null, ...item })
   }
+  // This week beside your usual: what each day was, and the two put next to each
+  // other. `past` is 1 when the week is the last 7 finished days, without today.
+  // `base` is the first and last day the usual was worked out from.
+  const firstLast = (rows) => (rows.length ? [rows[0].date, rows.at(-1).date] : null)
+  const beside7 = (key, now, before, past = 0, rows = s.table.filter(r => r.date >= back(today, 35) && r.date < back(today, 7) && has(r[key]))) => ({ kind: 'usual', key, now, soFar: !past, base: has(before) ? firstLast(rows) : null, before: has(before) ? before : null, days: Array.from({ length: 7 }, (_, i) => { const date = back(today, 6 - i + past), v = s.table.find(r => r.date === date)?.[key]; return { date, v: has(v) ? v : null } }) })
   // ── What is different this week ──
   const changed = new Set()
   for (const [i, c] of (s.changes || []).entries()) {
     changed.add(c.key)
     const name = { mood: 'Mood', energy: 'Energy' }[c.key]
-    add(areaOf(c.key), { id: 'change:' + c.key, c, aside: areaOf(c.key) === 'goals', head: c.head, sub: c.text, rank: 90 - i, glance: name ? `${name} ${c.now > c.before ? 'higher' : 'lower'} than usual this week` : ['phone', 'work'].includes(c.key) ? `${dur(c.now)} a day ${c.key === 'phone' ? 'on your phone' : 'at work'}` : null })
+    add(areaOf(c.key), { id: 'change:' + c.key, c, data: beside7(c.key, c.now, c.before, 1), aside: areaOf(c.key) === 'goals', head: c.head, sub: c.text, rank: 90 - i, glance: name ? `${name} ${c.now > c.before ? 'higher' : 'lower'} than usual this week` : c.key === 'wake' ? c.head.replace('You’ve been beginning', 'Beginning').replace(/\.$/, '') : ['phone', 'work'].includes(c.key) ? `${dur(c.now)} a day ${c.key === 'phone' ? 'on your phone' : 'at work'}` : null })
   }
   // ── Ratings: this week beside your own usual, in words. A number out of 5
   // says little, so none is given (lib/ratingWords.js). ──
@@ -91,13 +121,19 @@ export function areaFacts({ portrait: s, today, now = Date.now(), sessions = [],
     const inWeek = v.name === WEEK, u = inWeek ? usual(s.table, key, today) : null, word = rated(mean(v.rows.map(r => r[key])), key)
     const ends = u?.high && u?.low ? `${u.high} was the highest and ${u.low} the lowest.` : u?.high ? `${u.high} was the highest.` : u?.low ? `${u.low} was the lowest.` : ''
     const head = u?.way === 'same' ? `${what} has been about the same as usual this week.` : u?.way ? `${what} has been ${u.little ? 'a little ' : ''}${u.way} than usual this week.` : `${what} has ${v.rows.length > 1 && !word.startsWith('between') ? 'mostly ' : ''}been ${word} ${inWeek ? 'this week' : `in ${MONTH}`}.`
-    add(area, { id: 'avg:' + key, head, sub: [ends, u?.way ? 'Compared with your last few weeks.' : `From ${plural(v.rows.length, 'day')} you rated it.`].filter(Boolean).join(' '), rank, part,
+    const was = s.table.filter(r => r.date <= back(today, 7) && has(r[key])), earlier = was.map(r => r[key])
+    add(area, { id: 'avg:' + key, data: inWeek ? beside7(key, mean(v.rows.map(r => r[key])), earlier.length >= 8 ? mean(earlier) : null, 0, was) : null, head, sub: [ends, u?.way ? 'Compared with your last few weeks.' : `From ${plural(v.rows.length, 'day')} you rated it.`].filter(Boolean).join(' '), rank, part,
       also: ends || undefined,
       glance: u?.way ? { same: `${name} about the same as usual`, higher: `${name} higher than usual this week`, lower: `${name} lower than usual this week` }[u.way] : { text: `${name} ${word} ${inWeek ? 'this week' : 'lately'}`, short: `${name} ${word.replace(/^between (.*) and (.*)$/, '$1 to $2')}` } })
   }
 
   // ── Body ──
-  for (const [i, r] of (s.strata?.rows || []).entries()) add('body', { id: 'fx:' + r.id, ...symptomSays(r, episodes, today), rank: i ? 56 - i : 80, part: 'body' })
+  for (const [i, r] of (s.strata?.rows || []).entries()) {
+    // When it was last logged says nothing you don't know, so by itself it waits
+    // under More. What those days shared is worth a place.
+    const { plain, counts = null, ...says } = symptomSays(r, episodes, today), data = { ...symptomDays(r, { episodes, table: s.table, effects, today }), counts }, often = data.shared[0]
+    add('body', { id: 'fx:' + r.id, ...says, ...(plain && often ? { head: `${cap(r.name)} and ${often} often occur together.`, sub: says.head, glance: `${cap(r.name)} and ${often} often occur together` } : {}), data, aside: !!plain && !often, rank: i ? 56 - i : 80, part: 'body' })
+  }
   const known = nights.filter(n => n.bedMs && n.wakeMs && n.date >= back(today, 7) && n.date <= today)
   if (known.length && !changed.has('bed') && !changed.has('wake')) {
     const mins = (ms) => { const d = new Date(ms); return d.getHours() * 60 + d.getMinutes() }
@@ -110,7 +146,8 @@ export function areaFacts({ portrait: s, today, now = Date.now(), sessions = [],
   if (lastMove && lastMove > back(today, 28)) {
     const now = moves.filter(k => k > back(today, 7)).length, was = [1, 2, 3, 4].map(w => s.table.filter(r => r.date > back(today, 7 * w + 7) && r.date <= back(today, 7 * w))).filter(w => w.some(r => has(r.moved)))
     const per = was.length >= 3 ? was.reduce((a, w) => a + w.filter(r => r.moved === 1).length, 0) / was.length : null, way = per == null ? null : now - per >= 1 ? 'more' : per - now >= 1 ? 'less' : 'same'
-    add('body', { id: 'moved', head: way === 'same' ? 'You’ve logged about as much exercise as usual this week.' : way ? `You’ve logged ${way} exercise than usual this week.` : `Exercise was last logged ${ago(lastMove, today)}.`, sub: way ? `The latest was ${ago(lastMove, today)}.` : `In ${MONTH}.`, rank: 65, part: 'time',
+    const did = (date) => [...new Set((entries || []).filter(e => e?.date === date && MOVE.test(e.title)).map(e => e.title))]
+    add('body', { id: 'moved', data: { kind: 'count', now, before: per, soFar: true, base: per == null ? null : firstLast(was.flat().sort((a, b) => (a.date < b.date ? -1 : 1))), days: Array.from({ length: 7 }, (_, i) => back(today, 6 - i)).map(date => ({ date, v: moves.includes(date) ? 1 : null, names: did(date) })) }, head: way === 'same' ? 'You’ve logged about as much exercise as usual this week.' : way ? `You’ve logged ${way} exercise than usual this week.` : `Exercise was last logged ${ago(lastMove, today)}.`, sub: way ? `The latest was ${ago(lastMove, today)}.` : `In ${MONTH}.`, rank: 65, part: 'time',
       glance: way ? { same: 'As much exercise as usual', more: 'More exercise than usual', less: 'Less exercise than usual' }[way] : `Exercise ${ago(lastMove, today)}` })
   }
   const doses = month.filter(r => has(r.dose)), skipped = doses.filter(r => r.dose === 1).length

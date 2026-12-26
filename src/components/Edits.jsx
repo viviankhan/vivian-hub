@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Tap an insight and see what your usual is',
+    changes: [
+      'Tap one in Insights and it shows this week next to your usual, and each day of the week. Exercise names what you did and when.',
+      '“You’ve been starting earlier” now says you’ve been beginning your morning routine earlier, with the times.',
+      'A symptom says what its days often had in common, and lists the last times it came, with your mood, energy and what you wrote. If all Bloom knows is when you last logged it, it stays under More.',
+      '“See all of it” is gone. The Health, mood and food page is short now: one chart and your symptoms, with medications and food folded away.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Settings, cleaned out',
     changes: [
       'Labels is gone from Settings. When you add or edit a task, open the label row and tap Edit labels to rename, recolor, change the icon or delete one. Hold a label to move it, as before.',
