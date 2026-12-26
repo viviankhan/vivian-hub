@@ -3,59 +3,135 @@
 // Settings → Connections. Websites (NextDNS), music (ListenBrainz), and the
 // phone's location and signals. The same Websites and Music forms are also in
 // the How you're running card's own settings.
-import { useState, useEffect, useRef } from 'react'
-import { webSyncAvailable, getWebSource, saveWebSource, webStatus } from '../lib/webSync.js'
+import { useState, useEffect, useRef, useMemo } from 'react'
+import { webSyncAvailable, getWebSource, connectWeb, deviceProfileUrl, fetchWebDevices } from '../lib/webSync.js'
+import { webStatus, webStatusWith, thisDevice, dnsAddress, lastHeard, deviceLabel } from '../lib/web.js'
 import { placeHooksAvailable } from '../lib/placeHooks.js'
 import PlaceHookSetup from './PlaceHookSetup.jsx'
 
 const TONE = { ok: ['#E7F3EC', '#2F6B4F'], bad: ['#FBE4E1', '#A63A2B'], wait: ['#FDEFD9', '#9A4B0B'], off: ['#EEF0F3', '#5F6B7A'] }
 export function StatusPill({ tone = 'off', children, testid }) {
   const [bg, fg] = TONE[tone] || TONE.off
-  return <span data-testid={testid} style={{ display: 'inline-block', padding: '2px 9px', borderRadius: 999, background: bg, color: fg, fontSize: 11.5, fontWeight: 600, whiteSpace: 'nowrap' }}>{children}</span>
+  return <span data-testid={testid} style={{ display: 'inline-block', padding: '2px 9px', borderRadius: 12, background: bg, color: fg, fontSize: 11.5, fontWeight: 600, overflowWrap: 'anywhere' }}>{children}</span>
 }
 
-// The NextDNS form. `source` and `onSave` come from the card when it is shown
-// there; left out (Settings), it reads and saves by itself.
-export function WebConnect({ source, onSave }) {
-  const own = source === undefined
-  const [mine, setMine] = useState(null)
-  const load = () => getWebSource().then(setMine).catch(() => {})
-  useEffect(() => { if (own && webSyncAvailable) load() }, [own])
-  const src = own ? mine : source
-  const [dnsId, setDnsId] = useState(src?.profile_id || '')
-  useEffect(() => { if (src?.profile_id && !dnsId) setDnsId(src.profile_id) }, [src?.profile_id])   // eslint-disable-line react-hooks/exhaustive-deps
-  const [dnsKey, setDnsKey] = useState('')
-  const [note, setNote] = useState('')
-  const save = async () => {
-    setNote('Saving…')
-    const err = own ? await saveWebSource({ profileId: dnsId, apiKey: dnsKey }) : await onSave({ profileId: dnsId, apiKey: dnsKey })
-    if (own) await load()
-    setNote(err ? `Couldn’t save: ${err}` : 'Saved. The first sites appear within 15 minutes.')
-    if (!err) setDnsKey('')
+const go = { display: 'block', width: '100%', boxSizing: 'border-box', padding: '10px', borderRadius: 10, border: '1px solid var(--border)', background: 'white', color: 'var(--text)', fontWeight: 600, fontSize: 13, textAlign: 'center', textDecoration: 'none', cursor: 'pointer', fontFamily: 'inherit' }
+const APPLE = ['iPhone', 'iPad', 'Mac']
+
+// Websites (NextDNS): paste one key, then one button on each device. `onChange`
+// tells whoever shows it that the connection changed; `onStatus` hands up the
+// state for a pill.
+export function WebConnect({ onChange, onStatus }) {
+  const [src, setSrc] = useState(undefined)      // undefined until read
+  const [devices, setDevices] = useState(null)
+  const load = async () => {
+    const s = await getWebSource().catch(() => null)
+    const d = s ? await fetchWebDevices().catch(() => null) : null
+    setSrc(s); setDevices(d); onStatus?.(webStatusWith(s, d))
   }
-  const st = webStatus(src)
+  useEffect(() => { if (webSyncAvailable) load(); else onStatus?.(webStatus(null)) }, [])   // eslint-disable-line react-hooks/exhaustive-deps
+
+  const [key, setKey] = useState('')
+  const [note, setNote] = useState('')
+  const [choose, setChoose] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const connect = async (profileId = '') => {
+    setBusy(true); setNote('Checking with NextDNS…')
+    const r = await connectWeb({ apiKey: key, profileId })
+    setBusy(false)
+    if (r.error) return setNote(r.error)
+    if (r.choose) { setChoose(r.choose); return setNote('') }
+    setChoose(null); setKey('')
+    setNote(r.logsOff ? 'NextDNS is connected, but website logging is off. Turn on Logs in NextDNS Settings.' : 'Connected.')
+    await load(); onChange?.()
+  }
+
+  const here = useMemo(() => thisDevice(navigator.userAgent, navigator.maxTouchPoints), [])
+  const [name, setName] = useState(here.name)
+  const [copied, setCopied] = useState('')
+  const copy = async (what, text) => {
+    try { await navigator.clipboard.writeText(text); setCopied(what); setTimeout(() => setCopied(''), 2000) } catch { window.prompt('Copy this:', text) }
+  }
+
   if (!webSyncAvailable) return <div className="mind-field wide" data-testid="web-setup"><span>Sign in to connect websites.</span></div>
+  if (src === undefined) return <div className="mind-field wide" data-testid="web-setup"><span>Loading…</span></div>
+
+  const st = webStatus(src)
+  const apple = APPLE.includes(here.kind)
+  const called = name.trim() || here.name
+  const keyForm = (
+    <>
+      <input type="password" value={key} placeholder="NextDNS API key" autoComplete="off" autoCapitalize="off" autoCorrect="off" aria-label="NextDNS API key" data-testid="dns-key" onChange={e => { setKey(e.target.value); setChoose(null) }} />
+      {choose
+        ? <div data-testid="dns-choose"><span>Which NextDNS configuration do your devices use?</span>
+            <div className="mind-links left">{choose.map(p => <button key={p.id} type="button" className="mind-link" disabled={busy} onClick={() => connect(p.id)}>{p.name}{p.name !== p.id && ` (${p.id})`}</button>)}</div></div>
+        : <div className="mind-links left"><button type="button" className="mind-link" data-testid="dns-save" disabled={!key.trim() || busy} onClick={() => connect()}>Connect</button></div>}
+    </>
+  )
   return (
     <div className="mind-field wide" data-testid="web-setup">
       {st.tone === 'bad' && <div data-testid="dns-problem" style={{ padding: '8px 10px', borderRadius: 10, background: TONE.bad[0], color: TONE.bad[1], fontSize: 12.5, lineHeight: 1.45 }}>{st.detail}</div>}
-      <details className="ms-steps" open={!src}>
-        <summary>How to connect (NextDNS)</summary>
-        <ol className="mind-steps">
-          <li>Make an account at <a href="https://my.nextdns.io/signup" target="_blank" rel="noreferrer">my.nextdns.io/signup</a>.</li>
-          <li>On your iPhone open <a href="https://apple.nextdns.io" target="_blank" rel="noreferrer">apple.nextdns.io</a>, enter your ID and a device name (<b>iPhone</b>), download the profile, then Settings → Profile Downloaded → Install.</li>
-          <li>On your laptop, use the same ID with a different device name (<b>Laptop</b>). A Mac takes the same page: download the profile, then System Settings → Privacy &amp; Security → Profiles → install. On Windows, install the NextDNS app from the Setup tab’s Windows section and enter the ID and name in its settings.</li>
-          <li>Your <b>ID</b> is on NextDNS’s Setup tab. Your <b>API key</b> is at the bottom of its <a href="https://my.nextdns.io/account" target="_blank" rel="noreferrer">Account page</a>. Devices only use the ID; the key is only for Bloom, so making a new key changes nothing on your devices.</li>
-        </ol>
-      </details>
-      <input type="text" value={dnsId} placeholder="NextDNS ID (6 characters)" autoCapitalize="off" autoCorrect="off" data-testid="dns-id" onChange={e => setDnsId(e.target.value)} />
-      <input type="password" value={dnsKey} placeholder={src?.hasKey ? 'API key (saved; paste to replace)' : 'NextDNS API key'} autoCapitalize="off" autoCorrect="off" data-testid="dns-key" onChange={e => setDnsKey(e.target.value)} />
-      <div className="mind-links left">
-        <button type="button" className="mind-link" data-testid="dns-save" disabled={!dnsId.trim() || !dnsKey.trim()} onClick={save}>Save</button>
-      </div>
-      <span data-testid="dns-note">{note || (st.tone === 'bad' ? '' : st.detail)}</span>
+      {!src && (
+        <>
+          <ol className="mind-steps">
+            <li><a href="https://my.nextdns.io/signup" target="_blank" rel="noreferrer">Create a NextDNS account</a> or sign in.</li>
+            <li>Copy your API key from the bottom of the <a href="https://my.nextdns.io/account" target="_blank" rel="noreferrer">NextDNS Account page</a>. Paste it here and keep it private.</li>
+          </ol>
+          {keyForm}
+        </>
+      )}
+      {note && <span role="status" data-testid="dns-note">{note}</span>}
+      {src && (
+        <>
+          {devices === null ? <span>Bloom couldn’t check your devices just now.</span>
+            : !devices.length ? <span data-testid="web-devices-none">No devices have reported yet.</span>
+            : <div data-testid="web-devices-heard">{devices.map(d => {
+                const h = lastHeard(d.at)
+                return <div key={d.name} data-testid="web-device" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 0', fontSize: 13, color: 'var(--text)' }}>
+                  <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{deviceLabel(d.name)}</span>
+                  <StatusPill tone={h.quiet ? 'wait' : 'ok'}>{h.words}</StatusPill>
+                </div>
+              })}</div>}
+
+          <div data-testid="web-this" style={{ borderTop: '1px solid var(--border)', paddingTop: 10, marginTop: 4 }}>
+            <label style={{ display: 'block', fontSize: 12.5, color: 'var(--text)' }}>Name for this {here.kind}
+              <input type="text" value={name} maxLength={40} data-testid="dns-name" onChange={e => setName(e.target.value.replace(/[|/]/g, ' '))} /></label>
+            {apple ? (
+              <>
+                <a href={deviceProfileUrl(src.profile_id, called)} target="_blank" rel="noreferrer" data-testid="dns-profile" style={{ ...go, marginTop: 8 }}>Set up this {here.kind}</a>
+                <ol className="mind-steps">
+                  {here.kind === 'Mac'
+                    ? <><li>Open the file that downloads.</li><li>In System Settings → General → Device Management, double-click <b>Bloom websites</b> and install it. On an older Mac it’s under Privacy &amp; Security → Profiles.</li></>
+                    : <><li>Tap <b>Allow</b> to download the profile.</li><li>Open Settings, tap <b>Profile Downloaded</b> near the top, then <b>Install</b>.</li></>}
+                  <li>If an older NextDNS profile conflicts, replace only that profile, not unrelated profiles.{here.kind !== 'Mac' && ' They’re in General → VPN & Device Management.'}</li>
+                </ol>
+                {here.kind !== 'Mac' && <div className="mind-links left"><button type="button" className="mind-link" data-testid="dns-copy-profile" onClick={() => copy('profile', deviceProfileUrl(src.profile_id, called))}>{copied === 'profile' ? 'Copied' : 'Nothing downloaded? Copy the link for Safari'}</button></div>}
+              </>
+            ) : here.kind === 'Android' ? (
+              <span>On Android, install the NextDNS app and enter the ID <b>{src.profile_id}</b> in its settings.</span>
+            ) : (
+              <>
+                <button type="button" data-testid="dns-copy" style={{ ...go, marginTop: 8 }} onClick={() => copy('dns', dnsAddress(src.profile_id, called))}>{copied === 'dns' ? 'Copied' : 'Copy the address'}</button>
+                <ol className="mind-steps">
+                  <li>In Chrome or Edge settings, search for <b>secure DNS</b>.</li>
+                  <li>Choose a custom provider and paste the address.</li>
+                </ol>
+                <span>That covers this browser. For every app on a Windows computer, use the NextDNS app with the ID <b>{src.profile_id}</b>.</span>
+              </>
+            )}
+            <span>Setting up another device? Open this page on it.</span>
+          </div>
+
+          <details className="ms-steps" open={st.tone === 'bad' || !!choose || undefined}>
+            <summary>Change the API key</summary>
+            <p className="ms-more">It’s at the bottom of NextDNS’s <a href="https://my.nextdns.io/account" target="_blank" rel="noreferrer">Account page</a>. Your devices don’t use it, so nothing changes on them.</p>
+            {keyForm}
+          </details>
+        </>
+      )}
       <details className="ms-steps">
         <summary>What it can see</summary>
-        <p className="ms-more">Which site or service each device contacted and when, from every app and browser, with the phone and the laptop shown apart by the names you gave them. Never the page, the video or what you typed. Minutes are an estimate, counted in fives: a device checking mail on its own counts too, and a browser set to its own “secure DNS” provider, a VPN or iCloud Private Relay can hide lookups from it.</p>
+        <p className="ms-more">Which site or service each device contacted and when. Never the page, the video or what you typed. Minutes are an estimate, counted in fives: a device checking mail on its own counts too. A VPN, iCloud Private Relay or a browser’s own “secure DNS” can hide lookups from it.</p>
       </details>
     </div>
   )
@@ -100,20 +176,18 @@ const sub = { fontSize: 12, color: 'var(--muted)', lineHeight: 1.45, margin: '0 
 // mind watch (absent until it has loaded). `focus`: 'web' | 'music' | 'place',
 // the part to bring into view (search lands here).
 export default function Connections({ music = null, focus = null }) {
-  const [web, setWeb] = useState(undefined)
-  useEffect(() => { if (webSyncAvailable) getWebSource().then(setWeb).catch(() => setWeb(null)); else setWeb(null) }, [])
+  const [ws, setWs] = useState(null)
   const refs = { web: useRef(null), music: useRef(null), place: useRef(null) }
   useEffect(() => { const el = focus && refs[focus]?.current; if (el) setTimeout(() => el.scrollIntoView({ block: 'start', behavior: 'smooth' }), 80) }, [focus])   // eslint-disable-line react-hooks/exhaustive-deps
-  const ws = webStatus(web)
   return (
     <div data-testid="connections">
       <div className="page-title" style={{ marginBottom: 4 }}>Connections</div>
       <div className="page-sub">Everything Bloom reads from outside itself, and whether it is working.</div>
 
       <div style={box} ref={refs.web} data-testid="conn-web">
-        <div style={head}><span style={h}>Websites</span>{web !== undefined && <StatusPill tone={ws.tone} testid="conn-web-status">{ws.word}</StatusPill>}</div>
-        <p style={sub}>Which sites and services your phone and laptop use, read from NextDNS every 15 minutes.</p>
-        <div className="mind-settings" style={{ border: 'none', padding: 0, margin: 0 }}><WebConnect /></div>
+        <div style={head}><span style={h}>Websites</span>{ws && <StatusPill tone={ws.tone} testid="conn-web-status">{ws.word}</StatusPill>}</div>
+        <p style={sub}>Which sites and services your devices use, read from NextDNS every 15 minutes.</p>
+        <div className="mind-settings" style={{ border: 'none', padding: 0, margin: 0 }}><WebConnect onStatus={setWs} /></div>
       </div>
 
       <div style={box} ref={refs.music} data-testid="conn-music">

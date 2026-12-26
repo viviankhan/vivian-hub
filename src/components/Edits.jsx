@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Connecting your websites takes one key and one button per device',
+    changes: [
+      'In Settings, Connections, Websites, you paste one NextDNS key and Bloom finds the rest. If your account has no configuration yet, Bloom makes one.',
+      'To add a device, open Bloom on it and tap Set up this iPhone, iPad or Mac. The file it downloads already has everything filled in, so you only install it. On Windows, it’s one address to copy into Chrome or Edge.',
+      'Each device shows when it was last seen. If one hasn’t reported for four days, Websites says so, even while another is still working. It used to just say Connected.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'A shorter side menu you can swipe, food fills itself in, and a private AI for the Assistant and receipts',
     changes: [
       'The side menu is shorter: Today, Calendar, Thoughts, Wellness and Insights, then Papers and MCAT, then Settings. The dots, the drag handles and the help box are gone.',
@@ -14,6 +23,7 @@ const EDIT_LOG = [
       'The button for the top or for now shows as soon as you start scrolling, and stays while you scroll. It used to wait until you stopped. Scrolling only ever shows up or now; the down arrow, back to where you were, is there for a few seconds after you go to the top.',
       'The night you slept, in the layers sidebar, is a proper night sky again: scattered stars, a few that sparkle, a faint milky way and a crescent moon, turning to dawn colors where you woke up.',
       'The moon in that sky is the real one for the night, in the shape it had. It turns copper red for a total lunar eclipse you could have seen from where you were, is bigger for a supermoon and glows blue for a blue moon. On nights with a meteor shower there are shooting stars. Tap the night to read what was up there.',
+      'What the night says when you tap it stays on the screen, in front of the blob and the mood clouds.',
       'Log food is one box now. Take a photo or type a word, then Save. Bloom fills in the calories, protein, fiber and the rest for a usual portion of that food, and caffeine or alcohol if there’s any. If you type an amount, like “half a bagel”, it uses that. The numbers are estimates.',
       'The package label form and everything else that was under More are gone. To fix the meal or time, tap it. Earlier opens foods you’ve already logged.',
       'A small card shows what was filled in, with Change and Undo. When you log the same food again, Bloom uses the numbers it already has.',

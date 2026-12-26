@@ -73,12 +73,15 @@ const SHOWERS = [
 ]
 const FEWEST = 5      // an hour; fewer than this is just an ordinary sky
 
-export function meteorsOn(ms, lat = 40) {
-  const at = sunLon(ms) - days(ms) / 365.25 * .01397      // the lists measure from the year 2000
-  const up = SHOWERS.map(s => {
-    const off = Math.abs(mod(at - s.sun + 180, 360) - 180), high = Math.max(0, sin(90 - Math.abs(lat - s.dec)))
-    return { name: s.name, few: s.few || FEWEST, rate: s.rate * high * 10 ** (-s.fade * off), peak: off <= .5 }
-  }).filter(s => s.rate >= s.few).sort((a, b) => b.rate - a.rate)
+const sunOnList = (ms) => sunLon(ms) - days(ms) / 365.25 * .01397      // the lists measure from the year 2000
+
+// ms: the middle of the night. s, e: its ends, to tell whether the peak itself fell in it.
+export function meteorsOn(ms, lat = 40, s = ms, e = ms) {
+  const at = sunOnList(ms), from = sunOnList(s), to = sunOnList(e)
+  const up = SHOWERS.map(q => {
+    const off = Math.abs(mod(at - q.sun + 180, 360) - 180), high = Math.max(0, sin(90 - Math.abs(lat - q.dec)))
+    return { name: q.name, few: q.few || FEWEST, rate: q.rate * high * 10 ** (-q.fade * off), near: off <= .5, peak: mod(q.sun - from, 360) <= mod(to - from, 360) }
+  }).filter(q => q.rate >= q.few).sort((a, b) => b.rate - a.rate)
   return up[0] || null
 }
 
@@ -108,7 +111,7 @@ export function skyFor(s, e, at = null) {
     angle, lit, name, south: lat < 0, eclipse,
     supermoon: full && SUPERMOONS.some(d => Math.abs(Date.parse(d + 'T12:00:00Z') - moment) < DAY),
     bluemoon: full && same(moment, fullMoonNear(moment - 29.53 * DAY)),
-    meteors: meteorsOn(mid, lat),
+    meteors: meteorsOn(mid, lat, s, e), placed: !!at,
   }
 }
 
@@ -118,7 +121,13 @@ export function skyWords(sky, clock) {
   const moon = /^W/.test(sky.name) ? `${plain}, ${Math.max(1, Math.min(99, Math.round(sky.lit * 100)))}% lit` : [plain, sky.supermoon && 'supermoon', sky.bluemoon && 'blue moon'].filter(Boolean).join(' · ')
   return [
     moon,
-    sky.eclipse && `${sky.eclipse.total ? 'Total' : 'Partial'} lunar eclipse, deepest at ${clock(sky.eclipse.at)}`,
-    sky.meteors && `${sky.meteors.name} meteor shower${sky.meteors.peak ? ', at its peak' : ''}`,
+    sky.eclipse && `${sky.eclipse.total ? 'Total' : 'Partial'} lunar eclipse · maximum at ${clock(sky.eclipse.at)}`,
+    sky.meteors && `${sky.meteors.name} meteor shower${sky.meteors.peak ? ' · at its peak' : sky.meteors.near ? ' · near its peak' : ''}`,
   ].filter(Boolean)
+}
+
+// On a night with something special in it, what the picture is and isn't.
+export function skyNote(sky) {
+  if (!sky.eclipse && !sky.meteors && !sky.bluemoon) return ''
+  return `Illustrated night sky, based on the date${sky.placed ? ' and location' : ''}. ${sky.bluemoon ? 'Blue-moon color is artistic; clouds' : 'Clouds'} aren’t included.`
 }

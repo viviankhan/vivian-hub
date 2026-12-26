@@ -48,7 +48,7 @@ import { tripMode, modeMeta, RIDE_EVENT } from '../lib/ride.js'
 import { appSessions, usageByDay, usualMins, daySummary, isVideoApp } from '../lib/usage.js'
 import { DayStrip, AppRows } from './ScreenDay.jsx'
 import { webByDay, deviceLabel } from '../lib/web.js'
-import { webSyncAvailable, getWebSource, saveWebSource, fetchWebVisits, webStatus } from '../lib/webSync.js'
+import { webSyncAvailable, getWebSource, fetchWebVisits, webStatus } from '../lib/webSync.js'
 import { WebConnect, MusicConnect } from './Connections.jsx'
 import { SONG_STATES, fetchRecent, mergePlays, musicByDay, songSigns, suggestTags, fetchListens, readFrom, fetchNowPlaying, pickNowPlaying } from '../lib/music.js'
 import { setFeel, normalizeFeels, feelSummary, normalizeChoices, normalizeArt, makeChoice, ownMatch, setArt } from '../lib/songFeel.js'
@@ -1136,7 +1136,7 @@ export function useMindWatch({
     {rules.care && <WeekCare week={careWeekView} today={today} />}
     <MindCard read={read} days={days} today={today} lastNight={lastNight} usualBed={usualBedOffset(nights)}
       rules={rules} sessions={sessions} music={music} songTags={songTags || {}} songFeels={songFeels} feelChoices={feelChoices} onTagSong={tagSong}
-      web={web} webSource={webSource} onWebSource={async (v) => { const err = await saveWebSource(v); await loadWeb(); return err }}
+      web={web} webSource={webSource} onWebSource={loadWeb}
       lastfm={{ ...(mind.lastfm || {}), lb: mind.listenbrainz?.user || '' }} musicNote={musicNote} onSyncMusic={syncMusic}
       onLastfm={(patch) => saveMind(m => ('lb' in patch ? { ...m, listenbrainz: { user: patch.lb } } : { ...m, lastfm: { ...(m.lastfm || {}), ...patch } }))}
       phases={mind.phases} fixes={mind.nightFix || {}} nights={nights} onNightFix={saveNightFix} onPhase={setPhase}
@@ -1999,7 +1999,7 @@ function MindSettings({ rules, onRules, onGoodnight, nextWake = null, liftLines 
       </Section>
 
       <Section id="web" open={open} onOpen={go} title="Websites" summary={webSum} testid="web-head">
-        <WebConnect source={webSource} onSave={onWebSource} />
+        <WebConnect onChange={onWebSource} />
       </Section>
 
       <Section id="music" open={open} onOpen={go} title="Music" summary={musicSum} testid="music-head">
